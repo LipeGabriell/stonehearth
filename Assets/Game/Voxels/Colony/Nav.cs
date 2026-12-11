@@ -10,6 +10,9 @@ namespace Hearth.Village
     /// ladder) underneath, and CharacterScale.BodyCells free voxels for the body. It steps to any of
     /// the eight neighbouring columns, up or down at most MaxClimb, never squeezing diagonally
     /// past a corner. Ladders and scaffold columns are climbed straight up and down.
+    /// Placed objects (machines, workshops, furniture, axles) are not blocks, but the body never
+    /// goes through one: a path only enters an object's voxels when that voxel is its goal (the
+    /// chair a villager sits on, the bed it lies in).
     /// </summary>
     public static class Nav
     {
@@ -25,7 +28,18 @@ namespace Hearth.Village
 
         static bool Solid(ref VoxelReader w, int3 v) => w.IsSolid(v);
 
+        /// <summary>Room for the body in a column of voxels: no solid block and no placed object.</summary>
         static bool Clear(ref VoxelReader w, int3 feet, int cells)
+        {
+            for (int h = 0; h < cells; h++)
+            {
+                int3 v = feet + new int3(0, h, 0);
+                if (Solid(ref w, v) || w.HasObject(v)) return false;
+            }
+            return true;
+        }
+
+        static bool ClearOfBlocks(ref VoxelReader w, int3 feet, int cells)
         {
             for (int h = 0; h < cells; h++)
                 if (Solid(ref w, feet + new int3(0, h, 0))) return false;
@@ -34,13 +48,48 @@ namespace Hearth.Village
 
         public static bool IsLadder(ref VoxelReader w, int3 v) => w.Block(v) == BlockIds.Ladder;
 
-        /// <summary>Can a villager stand with its feet in this voxel?</summary>
-        public static bool IsWalkable(ref VoxelReader w, int3 feet)
+        /// <summary>Can a villager stand with its feet in this voxel, its body clear of blocks and objects?</summary>
+        public static bool IsWalkable(ref VoxelReader w, int3 feet) => IsStandable(ref w, feet) && !InObject(ref w, feet);
+
+        /// <summary>The terrain alone lets a villager stand here (blocks only, placed objects ignored):
+        /// true on a chair or bed it is using.</summary>
+        public static bool IsStandable(ref VoxelReader w, int3 feet)
         {
             if (!w.IsLoaded(feet)) return false;
-            if (!Clear(ref w, feet, CharacterScale.BodyCells)) return false;
+            if (!ClearOfBlocks(ref w, feet, CharacterScale.BodyCells)) return false;
             int3 below = feet - new int3(0, 1, 0);
             return Solid(ref w, below) || IsLadder(ref w, feet) || IsLadder(ref w, below);
+        }
+
+        /// <summary>Would a villager's body standing here be inside a placed object?</summary>
+        public static bool InObject(ref VoxelReader w, int3 feet)
+        {
+            for (int h = 0; h < CharacterScale.BodyCells; h++)
+                if (w.HasObject(feet + new int3(0, h, 0))) return true;
+            return false;
+        }
+
+        /// <summary>Can a villager standing here take a step out (somewhere walkable next to it)?</summary>
+        public static bool HasWayOut(ref VoxelReader w, int3 feet)
+        {
+            Neighbours(ref w, feet, s_neighbours, null);
+            return s_neighbours.Count > 0;
+        }
+
+        static bool IsGoal(int3 cell, IReadOnlyList<int3> goals)
+        {
+            if (goals == null) return false;
+            for (int g = 0; g < goals.Count; g++)
+                if (goals[g].Equals(cell)) return true;
+            return false;
+        }
+
+        /// <summary>Walkable, or a goal the villager steps onto although an object is there (a chair,
+        /// a bed): the one place a path enters an object.</summary>
+        static bool CanEnter(ref VoxelReader w, int3 cell, IReadOnlyList<int3> goals)
+        {
+            if (!IsStandable(ref w, cell)) return false;
+            return !InObject(ref w, cell) || IsGoal(cell, goals);
         }
 
         /// <summary>The walkable feet voxel in a column nearest to a height, within a range.</summary>
@@ -87,7 +136,7 @@ namespace Hearth.Village
             public float Cost;
         }
 
-        static void Neighbours(ref VoxelReader w, int3 p, List<Neighbour> result)
+        static void Neighbours(ref VoxelReader w, int3 p, List<Neighbour> result, IReadOnlyList<int3> goals)
         {
             result.Clear();
             for (int s = 0; s < 8; s++)
@@ -100,7 +149,7 @@ namespace Hearth.Village
                     int dy = k == 0 ? 0 : (k & 1) == 1 ? (k + 1) / 2 : -(k / 2);
                     if (diagonal && dy != 0) continue;
                     var q = new int3(p.x + d.x, p.y + dy, p.z + d.y);
-                    if (!IsWalkable(ref w, q)) continue;
+                    if (!CanEnter(ref w, q, goals)) continue;
                     // Room for the head while stepping up or down.
                     if (dy > 0 && !Clear(ref w, p + new int3(0, CharacterScale.BodyCells, 0), dy)) continue;
                     if (dy < 0 && !Clear(ref w, q + new int3(0, CharacterScale.BodyCells, 0), -dy)) continue;
@@ -210,7 +259,8 @@ namespace Hearth.Village
 
         /// <summary>
         /// A* from a feet voxel to the nearest of several goal feet voxels. The path excludes the
-        /// start and ends on a goal. False if none can be reached within MaxExpansions.
+        /// start and ends on a goal. False if none can be reached within MaxExpansions. Only the
+        /// goals may be inside a placed object; the start may be too (getting up from a chair).
         /// </summary>
         public static bool FindPath(ref VoxelReader w, int3 start, IReadOnlyList<int3> goals, List<int3> path)
         {
@@ -241,7 +291,7 @@ namespace Hearth.Village
                     return true;
                 }
                 float baseCost = s_cost[current];
-                Neighbours(ref w, current, s_neighbours);
+                Neighbours(ref w, current, s_neighbours, goals);
                 foreach (Neighbour n in s_neighbours)
                 {
                     float cost = baseCost + n.Cost;
@@ -280,7 +330,7 @@ namespace Hearth.Village
             {
                 int3 p = queue.Dequeue();
                 region.Add(p);
-                Neighbours(ref w, p, neighbours);
+                Neighbours(ref w, p, neighbours, null);
                 foreach (Neighbour n in neighbours)
                     if (seen.Add(n.Cell)) queue.Enqueue(n.Cell);
             }

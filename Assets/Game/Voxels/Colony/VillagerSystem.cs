@@ -189,7 +189,10 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             VillagerBody body = em.GetComponentData<VillagerBody>(v);
             int3 feet = body.Feet;
-            if (!Nav.IsWalkable(ref _w, feet))
+            // On a chair or bed it was using, a villager just walks off; boxed in by an object placed
+            // around it, it steps out like from a wall.
+            bool boxedIn = Nav.InObject(ref _w, feet) && !Nav.HasWayOut(ref _w, feet);
+            if (!Nav.IsStandable(ref _w, feet) || boxedIn)
             {
                 // Pushed into a wall by an edit, or standing on something removed: step out.
                 if (Nav.TryRescue(ref _w, feet, out int3 free))
@@ -230,6 +233,17 @@ namespace Hearth.Village
             float budget = VillagerRules.WalkSpeed * _dt * pace;
             while (budget > 0f && state.Next < steps.Length)
             {
+                // Something was placed on the way since the path was planned: find another way to
+                // the same end rather than walk through it, or stop here if there is none.
+                if (state.Next < steps.Length - 1 && Nav.InObject(ref _w, steps[state.Next].Cell))
+                {
+                    int3 end = steps[steps.Length - 1].Cell;
+                    em.SetComponentData(v, body);
+                    if (StartWalk(v, end)) return;
+                    body = em.GetComponentData<VillagerBody>(v); // it may have stepped out of something
+                    state.Active = false;
+                    break;
+                }
                 float3 target = VillagerBody.Centre(steps[state.Next].Cell);
                 float3 delta = target - body.Position;
                 float dist = math.length(delta);

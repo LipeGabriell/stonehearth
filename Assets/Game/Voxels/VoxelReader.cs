@@ -15,6 +15,9 @@ namespace Hearth.Voxels
         VoxelWorldConfig _config;
         NativeHashMap<int3, Entity> _loaded;
         BlobAssetReference<BlockDefinitionsBlob> _blocks;
+        // Placed objects (machines, workshops, furniture): voxel to the part that reserves it.
+        // Read only; a native map, so it can go into a job as [ReadOnly] with the rest of the walk.
+        NativeHashMap<int3, Entity> _objects;
         // Last subchunk read: most lookups of a tool or system stay in the same one. Only the
         // entity is cached: a buffer handle would be invalidated by any structural change.
         int3 _lastSub;
@@ -30,14 +33,20 @@ namespace Hearth.Voxels
             using var configQuery = em.CreateEntityQuery(typeof(VoxelWorldConfig));
             using var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState));
             using var registryQuery = em.CreateEntityQuery(typeof(BlockRegistry));
+            using var objectsQuery = em.CreateEntityQuery(typeof(Mechanics.MechanicsState));
             return new VoxelReader
             {
                 _em = em,
                 _config = configQuery.GetSingleton<VoxelWorldConfig>(),
                 _loaded = stateQuery.GetSingleton<VoxelWorldState>().LoadedSubchunks,
                 _blocks = registryQuery.GetSingleton<BlockRegistry>().Value,
+                _objects = objectsQuery.IsEmpty ? default : objectsQuery.GetSingleton<Mechanics.MechanicsState>().Occupancy,
             };
         }
+
+        /// <summary>Is this voxel reserved by a placed object (a machine, workshop or piece of furniture)?
+        /// Objects are not blocks: they never make a voxel solid, but nobody walks through them.</summary>
+        public bool HasObject(int3 voxel) => _objects.IsCreated && !_objects.IsEmpty && _objects.ContainsKey(voxel);
 
         bool Locate(int3 voxel, out Entity entity, out int index)
         {
