@@ -137,6 +137,40 @@ namespace Hearth.Voxels
         public static void RequestUnload(EntityManager em, int3 subchunk) =>
             em.GetBuffer<SubchunkUnloadRequest>(StateEntity(em)).Add(new SubchunkUnloadRequest { Coord = subchunk });
 
+        /// <summary>Set the water in a voxel (0..Water.Max); the water simulation applies it on its next update.</summary>
+        public static void RequestWater(EntityManager em, int3 voxel, byte amount) =>
+            em.GetBuffer<WaterEditRequest>(StateEntity(em)).Add(new WaterEditRequest { Voxel = voxel, Amount = amount });
+
+        /// <summary>Water units in a loaded voxel; false if not loaded or outside the world.</summary>
+        public static bool TryGetWater(EntityManager em, int3 voxel, out byte amount)
+        {
+            amount = 0;
+            using var configQuery = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            var config = configQuery.GetSingleton<VoxelWorldConfig>();
+            if (!VoxelMath.IsVoxelInWorld(voxel, config))
+                return false;
+            var state = em.GetComponentData<VoxelWorldState>(StateEntity(em));
+            int3 sub = VoxelMath.WorldToSubchunk(voxel, config.SubchunkSize);
+            if (!state.LoadedSubchunks.TryGetValue(sub, out Entity entity))
+                return false;
+            var water = em.GetBuffer<WaterCell>(entity, true);
+            int local = VoxelMath.LocalIndex(VoxelMath.WorldToLocal(voxel, config.SubchunkSize), config.SubchunkSize);
+            amount = water.Length == 0 ? (byte)0 : water[local].Amount;
+            return true;
+        }
+
+        /// <summary>Total water units in all loaded subchunks.</summary>
+        public static long TotalWater(EntityManager em)
+        {
+            using var query = em.CreateEntityQuery(typeof(WaterCell));
+            using var entities = query.ToEntityArray(Allocator.Temp);
+            long total = 0;
+            foreach (Entity entity in entities)
+                foreach (WaterCell cell in em.GetBuffer<WaterCell>(entity, true))
+                    total += cell.Amount;
+            return total;
+        }
+
         public static void RequestEdit(EntityManager em, int3 voxel, ushort block) =>
             em.GetBuffer<VoxelEditRequest>(StateEntity(em)).Add(new VoxelEditRequest { Voxel = voxel, Block = block });
 

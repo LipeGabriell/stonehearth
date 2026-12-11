@@ -131,7 +131,7 @@ namespace Hearth.Voxels.DebugTools
                 return;
             GUI.Label(new Rect(10, 10, 640, 110),
                 "WASD mover · Q/E descer/subir · Shift rápido · botão direito girar\n" +
-                "Clique esquerdo cavar · Ctrl+clique colocar pedra · F5 salvar\n" +
+                "Clique esquerdo cavar · Ctrl+clique colocar pedra · Shift+clique água · F5 salvar\n" +
                 _status);
         }
     }

@@ -29,14 +29,23 @@ namespace Hearth.Voxels
         public int MeshesBuiltLastUpdate { get; private set; }
 
         readonly Dictionary<int3, Mesh> _meshes = new Dictionary<int3, Mesh>();
+        readonly Dictionary<int3, Mesh> _waterMeshes = new Dictionary<int3, Mesh>();
         readonly List<Mesh> _batchMeshes = new List<Mesh>();
         readonly List<int3> _unloaded = new List<int3>();
 
         EntityQuery _dirtyQuery;
+        EntityQuery _waterDirtyQuery;
         BufferLookup<VoxelCell> _cells;
+        BufferLookup<WaterCell> _water;
         NativeArray<VertexAttributeDescriptor> _layout;
         Material _material;
+        Material _waterMaterial;
         Texture2D _palette;
+
+        /// <summary>For tests and profiling: subchunk water meshes built in the last update.</summary>
+        public int WaterMeshesBuiltLastUpdate { get; private set; }
+
+        public bool TryGetWaterMesh(int3 subchunk, out Mesh mesh) => _waterMeshes.TryGetValue(subchunk, out mesh);
 
         public bool TryGetMesh(int3 subchunk, out Mesh mesh) => _meshes.TryGetValue(subchunk, out mesh);
 
@@ -50,7 +59,9 @@ namespace Hearth.Voxels
 
             // Enableable components: the query only matches subchunks with MeshDirty enabled.
             _dirtyQuery = GetEntityQuery(ComponentType.ReadOnly<SubchunkCoord>(), ComponentType.ReadWrite<MeshDirty>());
+            _waterDirtyQuery = GetEntityQuery(ComponentType.ReadOnly<SubchunkCoord>(), ComponentType.ReadWrite<WaterMeshDirty>());
             _cells = GetBufferLookup<VoxelCell>(true);
+            _water = GetBufferLookup<WaterCell>(true);
             _layout = VoxelVertex.CreateLayout(Allocator.Persistent);
         }
 
@@ -59,7 +70,11 @@ namespace Hearth.Voxels
             foreach (Mesh mesh in _meshes.Values)
                 DestroyObject(mesh);
             _meshes.Clear();
+            foreach (Mesh mesh in _waterMeshes.Values)
+                DestroyObject(mesh);
+            _waterMeshes.Clear();
             DestroyObject(_material);
+            DestroyObject(_waterMaterial);
             DestroyObject(_palette);
             if (_layout.IsCreated)
                 _layout.Dispose();
@@ -73,6 +88,7 @@ namespace Hearth.Voxels
 
             EnsureMaterial(registry);
             MeshesBuiltLastUpdate = RebuildDirty(config, world, registry);
+            WaterMeshesBuiltLastUpdate = RebuildWater(config, world, registry);
             Draw(config, world);
         }
 
@@ -87,6 +103,88 @@ namespace Hearth.Voxels
             _palette = BlockCatalog.CreatePaletteTexture(ref registry.Value.Value);
             _material = new Material(template) { name = "VoxelTerrain (runtime)", hideFlags = HideFlags.DontSave };
             _material.SetTexture("_BaseMap", _palette);
+
+            // Same palette, as a transparent surface: URP Simple Lit with alpha blending.
+            _waterMaterial = new Material(template) { name = "VoxelWater (runtime)", hideFlags = HideFlags.DontSave };
+            _waterMaterial.SetTexture("_BaseMap", _palette);
+            _waterMaterial.SetColor("_BaseColor", new Color(1f, 1f, 1f, 0.72f));
+            _waterMaterial.SetFloat("_Surface", 1f);
+            _waterMaterial.SetFloat("_Blend", 0f);
+            _waterMaterial.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            _waterMaterial.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            _waterMaterial.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            _waterMaterial.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            _waterMaterial.SetFloat("_ZWrite", 0f);
+            _waterMaterial.SetFloat("_Smoothness", 0.6f);
+            _waterMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            _waterMaterial.SetOverrideTag("RenderType", "Transparent");
+            _waterMaterial.SetShaderPassEnabled("DepthOnly", false);
+            _waterMaterial.SetShaderPassEnabled("ShadowCaster", false);
+            _waterMaterial.renderQueue = (int)RenderQueue.Transparent;
+        }
+
+        int RebuildWater(VoxelWorldConfig config, VoxelWorldState world, BlockRegistry registry)
+        {
+            if (_waterDirtyQuery.IsEmpty)
+                return 0;
+
+            using var allEntities = _waterDirtyQuery.ToEntityArray(Allocator.Temp);
+            int count = math.min(allEntities.Length, MaxMeshesPerUpdate);
+            var entities = new NativeArray<Entity>(count, Allocator.TempJob);
+            var coords = new NativeArray<int3>(count, Allocator.TempJob);
+            for (int i = 0; i < count; i++)
+            {
+                entities[i] = allEntities[i];
+                coords[i] = EntityManager.GetComponentData<SubchunkCoord>(allEntities[i]).Value;
+            }
+
+            int texel = BlockCatalog.PaletteIndex(BlockIds.Water, BlockFace.Top);
+            var uv = new float2(
+                (texel % BlockCatalog.PaletteWidth + 0.5f) / BlockCatalog.PaletteWidth,
+                (texel / BlockCatalog.PaletteWidth + 0.5f) / BlockCatalog.PaletteHeight);
+
+            Mesh.MeshDataArray meshData = Mesh.AllocateWritableMeshData(count);
+            _cells.Update(ref CheckedStateRef);
+            _water.Update(ref CheckedStateRef);
+            Dependency = new SubchunkWaterMeshJob
+            {
+                Entities = entities,
+                Coords = coords,
+                Cells = _cells,
+                Water = _water,
+                Loaded = world.LoadedSubchunks,
+                Blocks = registry.Value,
+                Layout = _layout,
+                Output = meshData,
+                Config = config,
+                Uv = uv,
+            }.Schedule(count, 1, Dependency);
+            Dependency.Complete();
+
+            _batchMeshes.Clear();
+            for (int i = 0; i < count; i++)
+            {
+                if (!_waterMeshes.TryGetValue(coords[i], out Mesh mesh))
+                {
+                    mesh = new Mesh { name = $"Water {coords[i]}", hideFlags = HideFlags.DontSave };
+                    mesh.MarkDynamic();
+                    _waterMeshes.Add(coords[i], mesh);
+                }
+                _batchMeshes.Add(mesh);
+            }
+            Mesh.ApplyAndDisposeWritableMeshData(meshData, _batchMeshes,
+                MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
+
+            Vector3 extent = (float3)config.SubchunkSize;
+            for (int i = 0; i < count; i++)
+            {
+                _batchMeshes[i].bounds = new Bounds(extent * 0.5f, extent);
+                EntityManager.SetComponentEnabled<WaterMeshDirty>(entities[i], false);
+            }
+
+            entities.Dispose();
+            coords.Dispose();
+            return count;
         }
 
         int RebuildDirty(VoxelWorldConfig config, VoxelWorldState world, BlockRegistry registry)
@@ -175,6 +273,30 @@ namespace Hearth.Voxels
             {
                 DestroyObject(_meshes[coord]);
                 _meshes.Remove(coord);
+            }
+
+            var waterParams = new RenderParams(_waterMaterial)
+            {
+                shadowCastingMode = ShadowCastingMode.Off,
+                receiveShadows = true,
+            };
+            _unloaded.Clear();
+            foreach (KeyValuePair<int3, Mesh> pair in _waterMeshes)
+            {
+                if (!world.LoadedSubchunks.ContainsKey(pair.Key))
+                {
+                    _unloaded.Add(pair.Key);
+                    continue;
+                }
+                if (pair.Value.vertexCount == 0)
+                    continue;
+                Vector3 origin = (float3)VoxelMath.SubchunkOrigin(pair.Key, config.SubchunkSize);
+                Graphics.RenderMesh(waterParams, pair.Value, 0, Matrix4x4.Translate(origin));
+            }
+            foreach (int3 coord in _unloaded)
+            {
+                DestroyObject(_waterMeshes[coord]);
+                _waterMeshes.Remove(coord);
             }
         }
 

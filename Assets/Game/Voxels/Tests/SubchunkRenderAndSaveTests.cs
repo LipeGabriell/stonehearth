@@ -209,8 +209,8 @@ namespace Hearth.Voxels.Tests
                 VoxelWorldBootstrap.RequestLoad(world.EntityManager, new int3(0, y, 0));
             streaming.Update(world.Unmanaged);
 
-            // The ray stops at the first non-air voxel: the water surface if a river or the sea is there.
-            int surface = TerrainGenerator.Column(7, 9, VoxelWorldBootstrap.TerrainContextOf(world.EntityManager)).TopHeight;
+            // Water is not solid: the ray passes through it and stops on the ground (or river/sea bed).
+            int surface = TerrainGenerator.SurfaceHeight(7, 9, VoxelWorldBootstrap.TerrainContextOf(world.EntityManager));
             Assert.IsTrue(VoxelRaycast.Cast(world.EntityManager, new float3(7.5f, 60.5f, 9.5f), new float3(0, -1, 0), 200f, out VoxelHit hit));
             Assert.AreEqual(new int3(7, surface, 9), hit.Voxel);
             Assert.AreEqual(new int3(0, 1, 0), hit.Normal);

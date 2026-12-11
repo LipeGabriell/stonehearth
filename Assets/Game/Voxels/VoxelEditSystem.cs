@@ -1,4 +1,5 @@
 using Unity.Burst;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 
@@ -31,6 +32,7 @@ namespace Hearth.Voxels
             var config = SystemAPI.GetSingleton<VoxelWorldConfig>();
             var world = em.GetComponentData<VoxelWorldState>(stateEntity);
             int3 size = config.SubchunkSize;
+            bool hasWater = SystemAPI.TryGetSingleton(out WaterState water);
 
             // No structural changes in this loop, so the request buffer stays valid.
             for (int i = 0; i < edits.Length; i++)
@@ -62,9 +64,48 @@ namespace Hearth.Voxels
                 em.SetComponentData(entity, version);
                 em.SetComponentEnabled<MeshDirty>(entity, true);
                 SubchunkDirty.MarkBorderNeighbours(em, world.LoadedSubchunks, sub, local3, size);
+
+                // Water: building into it pushes it up one voxel (what does not fit is lost), and
+                // any change wakes the water around, so digging next to a river lets it flow.
+                if (edit.Block != BlockIds.Air)
+                    DisplaceWater(em, world.LoadedSubchunks, config, edit.Voxel);
+                if (hasWater)
+                    WaterAccess.Wake(water.Active, edit.Voxel);
             }
 
             edits.Clear();
+        }
+
+        static void DisplaceWater(EntityManager em, in NativeHashMap<int3, Entity> loaded, in VoxelWorldConfig config, int3 voxel)
+        {
+            if (!TryWater(em, loaded, config, voxel, out DynamicBuffer<WaterCell> here, out int index, out Entity entity) || here.Length == 0)
+                return;
+            int amount = here[index].Amount;
+            if (amount == 0) return;
+            here[index] = default;
+            em.SetComponentEnabled<WaterMeshDirty>(entity, true);
+
+            int3 up = voxel + new int3(0, 1, 0);
+            if (!TryWater(em, loaded, config, up, out DynamicBuffer<WaterCell> above, out int upIndex, out Entity upEntity))
+                return;
+            if (above.Length == 0)
+                above.Resize(config.SubchunkVolume, NativeArrayOptions.ClearMemory);
+            above[upIndex] = new WaterCell { Amount = (byte)math.min(Water.Max, above[upIndex].Amount + amount) };
+            em.SetComponentEnabled<WaterMeshDirty>(upEntity, true);
+        }
+
+        static bool TryWater(EntityManager em, in NativeHashMap<int3, Entity> loaded, in VoxelWorldConfig config, int3 voxel,
+            out DynamicBuffer<WaterCell> water, out int index, out Entity entity)
+        {
+            water = default;
+            index = 0;
+            entity = Entity.Null;
+            if (!VoxelMath.IsVoxelInWorld(voxel, config)) return false;
+            int3 sub = VoxelMath.WorldToSubchunk(voxel, config.SubchunkSize);
+            if (!loaded.TryGetValue(sub, out entity)) return false;
+            index = VoxelMath.LocalIndex(voxel - sub * config.SubchunkSize, config.SubchunkSize);
+            water = em.GetBuffer<WaterCell>(entity);
+            return true;
         }
     }
 }

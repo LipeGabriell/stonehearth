@@ -601,7 +601,7 @@ namespace Hearth.Voxels
         public static ushort BlockAt(int y, in TerrainColumn column, int minY)
         {
             if (y == minY) return BlockIds.Bedrock;
-            if (y > column.Surface) return y <= column.WaterTop ? BlockIds.Water : BlockIds.Air;
+            if (y > column.Surface) return BlockIds.Air; // water, if any, lives in the water layer
             if (column.HasCave && y > column.CaveFloor && y <= column.CaveFloor + column.CaveHeight)
                 return BlockIds.Air;
             if (y == column.Surface) return TopBlock(column);
@@ -610,21 +610,31 @@ namespace Hearth.Voxels
             return Rock(y, column);
         }
 
-        /// <summary>Fill one subchunk's cells (length must equal the subchunk volume).</summary>
-        public static void Fill(NativeArray<VoxelCell> cells, int3 subchunk, in VoxelWorldConfig config, in TerrainContext ctx)
+        /// <summary>Generated water in one voxel: full from just above the ground up to the column's water top.</summary>
+        public static byte WaterAt(int y, in TerrainColumn column) =>
+            y > column.Surface && y <= column.WaterTop ? Water.Max : (byte)0;
+
+        /// <summary>Fill one subchunk's cells and water (both the subchunk volume long). Returns
+        /// whether it holds any water.</summary>
+        public static bool Fill(NativeArray<VoxelCell> cells, NativeArray<WaterCell> water, int3 subchunk, in VoxelWorldConfig config, in TerrainContext ctx)
         {
             int3 size = config.SubchunkSize;
             int3 origin = VoxelMath.SubchunkOrigin(subchunk, size);
+            bool anyWater = false;
             for (int z = 0; z < size.z; z++)
             for (int x = 0; x < size.x; x++)
             {
                 TerrainColumn column = Column(origin.x + x, origin.z + z, ctx);
                 for (int y = 0; y < size.y; y++)
                 {
-                    ushort block = BlockAt(origin.y + y, column, config.MinY);
-                    cells[VoxelMath.LocalIndex(new int3(x, y, z), size)] = new VoxelCell(block);
+                    int i = VoxelMath.LocalIndex(new int3(x, y, z), size);
+                    cells[i] = new VoxelCell(BlockAt(origin.y + y, column, config.MinY));
+                    byte amount = WaterAt(origin.y + y, column);
+                    water[i] = new WaterCell { Amount = amount };
+                    anyWater |= amount > 0;
                 }
             }
+            return anyWater;
         }
     }
 
@@ -635,8 +645,9 @@ namespace Hearth.Voxels
         [ReadOnly] public NativeArray<Entity> Entities;
         [ReadOnly] public NativeArray<int3> Coords;
 
-        // Each index writes only its own entity's buffer.
+        // Each index writes only its own entity's buffers.
         [NativeDisableParallelForRestriction] public BufferLookup<VoxelCell> Cells;
+        [NativeDisableParallelForRestriction] public BufferLookup<WaterCell> WaterCells;
 
         [ReadOnly] public NativeHashMap<VoxelDeltaKey, ushort> Deltas;
         [ReadOnly] public NativeParallelMultiHashMap<int3, int> DeltaIndex;
@@ -648,14 +659,29 @@ namespace Hearth.Voxels
         {
             int3 coord = Coords[i];
             NativeArray<VoxelCell> cells = Cells[Entities[i]].AsNativeArray();
-            TerrainGenerator.Fill(cells, coord, Config, Context);
+            var water = new NativeArray<WaterCell>(cells.Length, Allocator.Temp);
+            bool anyWater = TerrainGenerator.Fill(cells, water, coord, Config, Context);
 
             if (DeltaIndex.TryGetFirstValue(coord, out int local, out var it))
             {
                 do
                 {
-                    cells[local] = new VoxelCell(Deltas[new VoxelDeltaKey(coord, local)]);
+                    ushort block = Deltas[new VoxelDeltaKey(coord, local)];
+                    cells[local] = new VoxelCell(block);
+                    if (block != BlockIds.Air)
+                        water[local] = default; // something was built where generated water stood
                 } while (DeltaIndex.TryGetNextValue(out local, ref it));
+            }
+
+            DynamicBuffer<WaterCell> waterBuffer = WaterCells[Entities[i]];
+            if (anyWater)
+            {
+                waterBuffer.ResizeUninitialized(cells.Length);
+                waterBuffer.AsNativeArray().CopyFrom(water);
+            }
+            else
+            {
+                waterBuffer.Clear();
             }
         }
     }

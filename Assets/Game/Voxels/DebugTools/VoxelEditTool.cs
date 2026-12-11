@@ -6,7 +6,8 @@ using UnityEngine.InputSystem;
 namespace Hearth.Voxels.DebugTools
 {
     /// <summary>Debug editing: left click removes the voxel under the cursor, Ctrl+click places
-    /// stone on the face under the cursor. Goes through VoxelEditRequest like any other edit.</summary>
+    /// stone on the face under the cursor, Shift+click pours a full voxel of water there. Goes
+    /// through edit requests like any other change.</summary>
     [RequireComponent(typeof(Camera))]
     public class VoxelEditTool : MonoBehaviour
     {
@@ -34,7 +35,13 @@ namespace Hearth.Voxels.DebugTools
                 return;
 
             bool place = keyboard != null && (keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed);
-            if (place)
+            bool pour = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
+            if (pour)
+            {
+                if (!hit.Normal.Equals(int3.zero))
+                    VoxelWorldBootstrap.RequestWater(em, hit.Voxel + hit.Normal, Water.Max);
+            }
+            else if (place)
             {
                 if (!hit.Normal.Equals(int3.zero))
                     VoxelWorldBootstrap.RequestEdit(em, hit.Voxel + hit.Normal, placeBlock);

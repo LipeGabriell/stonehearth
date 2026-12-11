@@ -24,6 +24,7 @@ namespace Hearth.Voxels
     {
         EntityArchetype _subchunkArchetype;
         BufferLookup<VoxelCell> _cells;
+        BufferLookup<WaterCell> _water;
         Entity _stateEntity;
         VoxelWorldState _owned;
 
@@ -37,8 +38,11 @@ namespace Hearth.Voxels
                 ComponentType.ReadWrite<SubchunkCoord>(),
                 ComponentType.ReadWrite<SubchunkVersion>(),
                 ComponentType.ReadWrite<MeshDirty>(),
-                ComponentType.ReadWrite<VoxelCell>());
+                ComponentType.ReadWrite<VoxelCell>(),
+                ComponentType.ReadWrite<WaterCell>(),
+                ComponentType.ReadWrite<WaterMeshDirty>());
             _cells = state.GetBufferLookup<VoxelCell>();
+            _water = state.GetBufferLookup<WaterCell>();
 
             _owned = new VoxelWorldState
             {
@@ -51,7 +55,8 @@ namespace Hearth.Voxels
                 ComponentType.ReadWrite<VoxelWorldState>(),
                 ComponentType.ReadWrite<SubchunkLoadRequest>(),
                 ComponentType.ReadWrite<SubchunkUnloadRequest>(),
-                ComponentType.ReadWrite<VoxelEditRequest>());
+                ComponentType.ReadWrite<VoxelEditRequest>(),
+                ComponentType.ReadWrite<WaterEditRequest>());
             em.SetName(_stateEntity, "VoxelWorldState");
             em.SetComponentData(_stateEntity, _owned);
         }
@@ -97,6 +102,7 @@ namespace Hearth.Voxels
                 loaded.Remove(coord);
                 em.DestroyEntity(entity);
                 SubchunkDirty.MarkFaceNeighbours(em, loaded, coord);
+                SubchunkDirty.MarkWaterFaceNeighbours(em, loaded, coord);
             }
 
             var newCoords = new NativeList<int3>(loads.Length, Allocator.Temp);
@@ -123,7 +129,10 @@ namespace Hearth.Voxels
             // Neighbours' border faces now depend on the new subchunks. New subchunks start with
             // MeshDirty enabled, as enableable components do.
             for (int i = 0; i < coords.Length; i++)
+            {
                 SubchunkDirty.MarkFaceNeighbours(em, loaded, coords[i]);
+                SubchunkDirty.MarkWaterFaceNeighbours(em, loaded, coords[i]);
+            }
 
             // Feature sites for every cell these subchunks can touch, computed once for the batch.
             int2 minVoxel = new int2(int.MaxValue);
@@ -138,11 +147,13 @@ namespace Hearth.Voxels
             TerrainContext ctx = TerrainContext.For(config.Seed, map).WithSites(minVoxel, maxVoxel, Allocator.TempJob);
 
             _cells.Update(ref state);
+            _water.Update(ref state);
             var job = new GenerateSubchunksJob
             {
                 Entities = entities,
                 Coords = coords,
                 Cells = _cells,
+                WaterCells = _water,
                 Deltas = _owned.Deltas,
                 DeltaIndex = _owned.DeltaIndex,
                 Config = config,
@@ -161,6 +172,22 @@ namespace Hearth.Voxels
 
     static class SubchunkDirty
     {
+        public static void MarkWaterIfLoaded(EntityManager em, in NativeHashMap<int3, Entity> loaded, int3 coord)
+        {
+            if (loaded.TryGetValue(coord, out Entity entity))
+                em.SetComponentEnabled<WaterMeshDirty>(entity, true);
+        }
+
+        public static void MarkWaterFaceNeighbours(EntityManager em, in NativeHashMap<int3, Entity> loaded, int3 coord)
+        {
+            MarkWaterIfLoaded(em, loaded, coord + new int3(1, 0, 0));
+            MarkWaterIfLoaded(em, loaded, coord + new int3(-1, 0, 0));
+            MarkWaterIfLoaded(em, loaded, coord + new int3(0, 1, 0));
+            MarkWaterIfLoaded(em, loaded, coord + new int3(0, -1, 0));
+            MarkWaterIfLoaded(em, loaded, coord + new int3(0, 0, 1));
+            MarkWaterIfLoaded(em, loaded, coord + new int3(0, 0, -1));
+        }
+
         public static void MarkIfLoaded(EntityManager em, in NativeHashMap<int3, Entity> loaded, int3 coord)
         {
             if (loaded.TryGetValue(coord, out Entity entity))

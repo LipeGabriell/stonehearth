@@ -47,7 +47,8 @@ namespace Hearth.Voxels.Tests
             using var terrain = new TestTerrain(seed, 1024);
             int2 origin = VoxelMath.SubchunkOrigin(coord, config.SubchunkSize).xz;
             TerrainContext ctx = terrain.WithSites(origin, origin + config.SubchunkSize.xz - 1);
-            TerrainGenerator.Fill(cells, coord, config, ctx);
+            using var water = new NativeArray<WaterCell>(config.SubchunkVolume, Allocator.Temp);
+            TerrainGenerator.Fill(cells, water, coord, config, ctx);
             ctx.Sites.Dispose();
             var result = new ushort[cells.Length];
             for (int i = 0; i < cells.Length; i++) result[i] = cells[i].Block;
@@ -481,7 +482,8 @@ namespace Hearth.Voxels.Tests
             using var expected = new NativeArray<VoxelCell>(config.SubchunkVolume, Allocator.Temp);
             int2 origin = VoxelMath.SubchunkOrigin(coord, config.SubchunkSize).xz;
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(_em).WithSites(origin, origin + config.SubchunkSize.xz - 1, Allocator.TempJob);
-            TerrainGenerator.Fill(expected, coord, config, ctx);
+            using var expectedWater = new NativeArray<WaterCell>(config.SubchunkVolume, Allocator.Temp);
+            TerrainGenerator.Fill(expected, expectedWater, coord, config, ctx);
             ctx.Sites.Dispose();
             var cells = _em.GetBuffer<VoxelCell>(e);
             for (int i = 0; i < cells.Length; i++)
