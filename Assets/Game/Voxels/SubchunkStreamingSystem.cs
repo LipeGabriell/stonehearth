@@ -118,6 +118,18 @@ namespace Hearth.Voxels
             for (int i = 0; i < coords.Length; i++)
                 SubchunkDirty.MarkFaceNeighbours(em, loaded, coords[i]);
 
+            // Feature sites for every cell these subchunks can touch, computed once for the batch.
+            int2 minVoxel = new int2(int.MaxValue);
+            int2 maxVoxel = new int2(int.MinValue);
+            for (int i = 0; i < coords.Length; i++)
+            {
+                int2 origin = VoxelMath.SubchunkOrigin(coords[i], config.SubchunkSize).xz;
+                minVoxel = math.min(minVoxel, origin);
+                maxVoxel = math.max(maxVoxel, origin + config.SubchunkSize.xz - 1);
+            }
+            float2 seedOffset = TerrainGenerator.SeedOffset(config.Seed);
+            var sites = FeatureSiteGrid.Create(minVoxel, maxVoxel, seedOffset, Allocator.TempJob);
+
             _cells.Update(ref state);
             var job = new GenerateSubchunksJob
             {
@@ -127,13 +139,15 @@ namespace Hearth.Voxels
                 Deltas = _owned.Deltas,
                 DeltaIndex = _owned.DeltaIndex,
                 Config = config,
-                SeedOffset = TerrainGenerator.SeedOffset(config.Seed),
+                SeedOffset = seedOffset,
+                Sites = sites,
             };
             // Completed here for now: callers can read a subchunk right after the update that
             // loaded it. Spreading generation across frames is a later, measured change.
             state.Dependency = job.Schedule(entities.Length, 1, state.Dependency);
             state.Dependency.Complete();
 
+            sites.Dispose();
             entities.Dispose();
             coords.Dispose();
         }

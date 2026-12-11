@@ -1,5 +1,7 @@
 using System;
+using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Mathematics;
 
 namespace Hearth.Voxels
@@ -57,6 +59,69 @@ namespace Hearth.Voxels
 
         public static void RequestLoad(EntityManager em, int3 subchunk) =>
             em.GetBuffer<SubchunkLoadRequest>(StateEntity(em)).Add(new SubchunkLoadRequest { Coord = subchunk });
+
+        /// <summary>
+        /// Request every subchunk in a rectangle of columns that holds generated surface, plus
+        /// <paramref name="layersBelow"/> extra layers underneath. Returns how many were requested.
+        /// Uses the generator's heights, so it ignores edits: deep digging needs more layers later.
+        /// </summary>
+        public static int RequestLoadAroundSurface(EntityManager em, in VoxelWorldConfig config, int2 minColumn, int2 maxColumn, int layersBelow = 1)
+        {
+            minColumn = math.max(minColumn, int2.zero);
+            maxColumn = math.min(maxColumn, config.WorldSizeInColumns - 1);
+            if (math.any(maxColumn < minColumn))
+                return 0;
+
+            int3 size = config.SubchunkSize;
+            int2 columns = maxColumn - minColumn + 1;
+            // One extra voxel on every side: a cliff face in this column reaches down to the
+            // height of the lower column next to it, so its bottom must be loaded too.
+            int2 area = columns * size.xz + 2;
+            int requested = 0;
+            using var heights = new NativeArray<int>(area.x * area.y, Allocator.TempJob);
+            using var topBlocks = new NativeArray<ushort>(area.x * area.y, Allocator.TempJob);
+            using var lowestFloors = new NativeArray<int>(area.x * area.y, Allocator.TempJob);
+            int2 origin = minColumn * size.xz - 1;
+            float2 seedOffset = TerrainGenerator.SeedOffset(config.Seed);
+            var sites = FeatureSiteGrid.Create(origin, origin + area - 1, seedOffset, Allocator.TempJob);
+            new TerrainColumnJob
+            {
+                Width = area.x,
+                Origin = origin,
+                SeedOffset = seedOffset,
+                Sites = sites,
+                Heights = heights,
+                TopBlocks = topBlocks,
+                LowestFloors = lowestFloors,
+            }.Schedule(heights.Length, 256).Complete();
+            sites.Dispose();
+
+            for (int cz = 0; cz < columns.y; cz++)
+            for (int cx = 0; cx < columns.x; cx++)
+            {
+                // Down to the lowest floor (cave floors included) of this column and its border,
+                // up to the highest surface.
+                int lo = int.MaxValue, hi = int.MinValue;
+                for (int z = 0; z < size.z + 2; z++)
+                for (int x = 0; x < size.x + 2; x++)
+                {
+                    int i = cx * size.x + x + (cz * size.z + z) * area.x;
+                    lo = math.min(lo, lowestFloors[i]);
+                    hi = math.max(hi, heights[i]);
+                }
+                int yFrom = VoxelMath.FloorDiv(new int3(lo - 1), size).y - layersBelow;
+                int yTo = VoxelMath.FloorDiv(new int3(hi), size).y;
+                for (int y = yFrom; y <= yTo; y++)
+                {
+                    var coord = new int3(minColumn.x + cx, y, minColumn.y + cz);
+                    if (!VoxelMath.IsSubchunkInWorld(coord, config))
+                        continue;
+                    RequestLoad(em, coord);
+                    requested++;
+                }
+            }
+            return requested;
+        }
 
         public static void RequestUnload(EntityManager em, int3 subchunk) =>
             em.GetBuffer<SubchunkUnloadRequest>(StateEntity(em)).Add(new SubchunkUnloadRequest { Coord = subchunk });

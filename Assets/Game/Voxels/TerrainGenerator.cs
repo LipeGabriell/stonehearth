@@ -6,20 +6,143 @@ using Unity.Mathematics;
 
 namespace Hearth.Voxels
 {
+    public enum Biome : byte
+    {
+        Temperate = 0,
+        Desert = 1,
+        Cold = 2,
+    }
+
+    /// <summary>Everything the generator decides once per voxel column.</summary>
+    public struct TerrainColumn
+    {
+        public int Surface;
+        public Biome Biome;
+        /// <summary>High ground where bare rock shows instead of soil, like a mountain top.</summary>
+        public bool Rocky;
+        /// <summary>Darker ground patch, so large flat areas are not a single colour.</summary>
+        public bool Patch;
+        /// <summary>Floor of a cave under the surface: the solid voxel a villager stands on.</summary>
+        public int CaveFloor;
+        /// <summary>Open height above <see cref="CaveFloor"/> (air from CaveFloor+1 to
+        /// CaveFloor+CaveHeight); 0 when the column has no cave.</summary>
+        public int CaveHeight;
+
+        public bool HasCave => CaveHeight > 0;
+
+        /// <summary>Lowest ground a villager can stand on in this column: the cave floor if
+        /// there is a cave, otherwise the surface.</summary>
+        public int LowestFloor => HasCave ? math.min(Surface, CaveFloor) : Surface;
+    }
+
+    /// <summary>Terrain features that sit on a cliff line and change how two levels meet.</summary>
+    public enum FeatureKind : byte
+    {
+        /// <summary>A notch cut into the plateau: the whole area drops to the lower level, with a
+        /// flat floor and cliffs around, as if a hole had been opened in the mountain.</summary>
+        Valley = 1,
+        /// <summary>The same cut but only in the bottom layers: the rock above stays as a roof. A
+        /// tunnel runs into the mountain at the lower level and ends in a chamber.</summary>
+        CaveMouth = 2,
+    }
+
+    /// <summary>One feature, anchored on a real cliff wall and oriented across it.</summary>
+    public struct FeatureSite
+    {
+        /// <summary>False for a cell without a feature.</summary>
+        public bool Exists;
+        /// <summary>Point on the wall the feature crosses: the boundary between the last column
+        /// of the lower level and the first column of the plateau.</summary>
+        public float2 Anchor;
+        /// <summary>Axis-aligned unit vector pointing uphill, perpendicular to the wall.</summary>
+        public float2 Uphill;
+        public FeatureKind Kind;
+        /// <summary>Height of the level below the cliff, and of the plateau above it.</summary>
+        public int LowerLevel;
+        public int UpperLevel;
+        /// <summary>Valley: how deep the notch cuts into the plateau. Cave: tunnel length.</summary>
+        public float Length;
+        /// <summary>Valley: half width of its mouth. Cave: half the tunnel width.</summary>
+        public float HalfWidth;
+        /// <summary>Valley only: half width of the narrower inner part.</summary>
+        public float InnerHalfWidth;
+        /// <summary>Cave only: tunnel clearance, chamber radius and chamber clearance, in voxels.</summary>
+        public float TunnelHeight;
+        public float ChamberRadius;
+        public float ChamberHeight;
+        /// <summary>Per-site noise offset, so tunnels meander differently.</summary>
+        public float Wiggle;
+
+        public float2 Across => new float2(-Uphill.y, Uphill.x);
+
+        /// <summary>Cave only: sideways offset of the tunnel axis at distance u from the anchor.</summary>
+        public float TunnelOffset(float u) => noise.snoise(new float2(u * 0.05f, Wiggle)) * 4f;
+    }
+
     /// <summary>
     /// Deterministic terrain. Every voxel depends only on the seed, the generator version and its
     /// own world coordinates, never on which subchunks were generated before, so borders always
     /// match whatever order subchunks load in.
     ///
-    /// Version 1 is a placeholder heightmap (bedrock, stone, dirt, grass) so the ECS foundation has
-    /// something to store and edit. Macrogeography, rivers, biomes and caves replace it later; bump
-    /// <see cref="CurrentVersion"/> whenever output for an existing seed changes.
+    /// Version 11, in the Stonehearth spirit:
+    /// - Shape: wide flat terraces separated by hard cliffs averaging 12.5 voxels (five 2.5-voxel
+    ///   villagers); climbing between levels always needs stairs. No natural slopes or ramps:
+    ///   smooth one-voxel slopes, stepped slopes, ramps and landslides were all tried and rejected.
+    /// - Cliff walls are smooth: each wall runs along an axis, straight for at least WallRun
+    ///   cells of WallGrain voxels before it may fold, cleaned by a 3x3 majority filter, plus big
+    ///   bays and spurs from EdgeWarp. Every wall shows the same rock pattern: light at the bottom and under the
+    ///   topsoil, dark in the middle.
+    /// - Features, placed sparsely (at most one per <see cref="FeatureCellSize"/> cell) and only
+    ///   on real cliff walls: valleys (a notch with straight walls where the area drops to the
+    ///   lower level, flat floor) and cave mouths (the same cut only in the bottom layers, with a roof,
+    ///   leading through a tunnel to a chamber; the future cave network connects there).
+    /// - Colour: ground is painted by biome (temperate, desert, cold), from large temperature and
+    ///   humidity fields, with temperature dropping with altitude. The highest levels show bare
+    ///   rock. Cliff faces show horizontal rock bands; flat ground has darker patches.
+    /// TerrainPreview / the Hearth > Terrain menu exports a relief map for judging a seed.
+    /// Rivers, lakes and the cave network come later; bump <see cref="CurrentVersion"/> whenever output for
+    /// an existing seed changes.
     /// </summary>
     public static class TerrainGenerator
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 11;
 
-        const int DirtDepth = 3;
+        /// <summary>
+        /// Average height of one terrace step, so of a typical cliff: 12.5 voxels, five times a
+        /// 2.5-voxel villager. Levels sit at floor(k * 12.5), so steps alternate 12 and 13 voxels.
+        /// </summary>
+        public const float TerraceStep = 12.5f;
+
+        /// <summary>Side of the grid cell that holds at most one feature: features are at least
+        /// ~40% of this apart. Prototype value.</summary>
+        public const int FeatureCellSize = 192;
+
+        /// <summary>Chance that a cell has a feature (it also needs a cliff line nearby).</summary>
+        public const float FeatureChance = 0.45f;
+
+        /// <summary>Share of valleys among features; the rest are cave mouths.</summary>
+        public const float ValleyShare = 0.6f;
+
+        /// <summary>Least rock left above a cave, so its roof never becomes a paper-thin shell.</summary>
+        public const int MinCaveRoof = 3;
+
+        /// <summary>How far outside its cell a feature can reach; cells farther away are skipped.</summary>
+        public const int FeatureReach = 128;
+
+        /// <summary>How far from its candidate point a feature looks for the real wall.</summary>
+        const int WallSearch = 48;
+
+        /// <summary>Surface height from which ground is bare rock (terrace level 3).</summary>
+        public const int RockyFromHeight = 37;
+
+        /// <summary>Thickness of the light rock bands at the bottom and top of every cliff step;
+        /// the middle of the step is dark.</summary>
+        public const int EdgeBand = 3;
+
+        const int SoilDepth = 3;
+
+        /// <summary>Below this height a desert's sandstone gives way to ordinary stone.</summary>
+        const int SandstoneBottom = -40;
 
         /// <summary>Per-seed noise offset. Kept small so float precision stays good far from the origin.</summary>
         public static float2 SeedOffset(ulong seed)
@@ -31,37 +154,406 @@ namespace Hearth.Voxels
             return new float2(a % 4096u, b % 4096u) * 0.25f;
         }
 
-        public static int SurfaceHeight(int x, int z, float2 seedOffset)
+        /// <summary>Height of terrace level k: floor(k * 12.5), so ..., -13, 0, 12, 25, 37, 50, ...</summary>
+        public static int TerraceLevel(int k) => (int)math.floor(k * TerraceStep);
+
+        /// <summary>True if a surface height lies exactly on a terrace level.</summary>
+        public static bool IsTerraceLevel(int height) => TerraceLevel((int)math.round(height / TerraceStep)) == height;
+
+        /// <summary>
+        /// The continuous height field everything is shaped from: broad features only, so terraces
+        /// come out as wide plateaus rather than many small mesas. Spans several 12.5-voxel levels.
+        /// </summary>
+        public static float SmoothHeight(float2 p, float2 seedOffset)
         {
-            float2 p = new float2(x, z);
-            float h = 12f
-                + noise.snoise(p * 0.004f + seedOffset) * 24f
-                + noise.snoise(p * 0.02f + seedOffset * 1.7f) * 6f
-                + noise.snoise(p * 0.08f + seedOffset * 2.3f) * 1.5f;
-            return (int)math.floor(h);
+            // Warp the domain so cliff outlines wander instead of tracing clean noise contours.
+            float2 warp = new float2(
+                noise.snoise(p * 0.006f + seedOffset * 1.3f),
+                noise.snoise(p * 0.006f + seedOffset * 1.9f + 31.7f)) * 22f;
+            float2 q = p + warp;
+            return 12f
+                + noise.snoise(q * 0.0028f + seedOffset) * 42f
+                + noise.snoise(q * 0.0075f + seedOffset * 2.1f) * 8f;
         }
 
-        public static ushort BlockAt(int y, int surface, int minY)
+        /// <summary>
+        /// Broad horizontal displacement applied only where terrace levels are cut, so cliff
+        /// outlines get large bays and spurs. Low frequency on purpose: big inlets, no small
+        /// notches. Being a displacement (not added height), it never scatters islands over flat
+        /// ground.
+        /// </summary>
+        public static float2 EdgeWarp(float2 p, float2 seedOffset)
+        {
+            return new float2(
+                noise.snoise(p * 0.02f + seedOffset * 5.1f),
+                noise.snoise(p * 0.02f + seedOffset * 5.3f + 17.3f)) * 10f;
+        }
+
+        /// <summary>
+        /// Terraces are decided on a grid of this many voxels, so cliff walls run in long,
+        /// straight, axis-aligned stretches instead of zig-zagging voxel by voxel.
+        /// </summary>
+        public const int WallGrain = 8;
+
+        /// <summary>
+        /// How many WallGrain cells a wall runs straight before it may fold: 6 x 8 = 48 voxels.
+        /// </summary>
+        public const int WallRun = 6;
+
+        /// <summary>
+        /// Terrace level index of one WallGrain cell. Each wall picks the axis it runs closest
+        /// to (from the slope of the height field): along that axis the level is sampled once per
+        /// WallRun cells, so the wall stays straight for that whole run and only folds between
+        /// runs. Across the wall the sampling stays fine, so the wall still sits where the
+        /// terrain puts it.
+        /// </summary>
+        static int RawTerraceIndex(int2 cell, float2 seedOffset)
+        {
+            float2 centre = ((float2)cell + 0.5f) * WallGrain;
+            // The axis is chosen once per WallRun x WallRun block, so all cells of a block agree
+            // and walls near 45 degrees do not flip between axes cell by cell.
+            float2 block = (math.floor((float2)cell / WallRun) * WallRun + WallRun * 0.5f) * WallGrain;
+            const float h = 12f;
+            float2 slope = new float2(
+                SmoothHeight(block + new float2(h, 0), seedOffset) - SmoothHeight(block - new float2(h, 0), seedOffset),
+                SmoothHeight(block + new float2(0, h), seedOffset) - SmoothHeight(block - new float2(0, h), seedOffset));
+
+            float2 sample = centre;
+            if (math.abs(slope.y) >= math.abs(slope.x))
+                sample.x = (math.floor(cell.x / (float)WallRun) * WallRun + WallRun * 0.5f) * WallGrain; // wall runs along x
+            else
+                sample.y = (math.floor(cell.y / (float)WallRun) * WallRun + WallRun * 0.5f) * WallGrain; // wall runs along z
+            return (int)math.floor(SmoothHeight(sample + EdgeWarp(sample, seedOffset), seedOffset) / TerraceStep);
+        }
+
+        /// <summary>
+        /// Terrace level index of a cell after a 3x3 majority filter: the cell takes the level
+        /// most common in its 3x3 neighbourhood (keeping its own on ties). One-cell folds along a
+        /// wall, pillars and pits disappear; large bays and spurs stay.
+        /// </summary>
+        static int MajorityTerraceIndex(int2 cell, float2 seedOffset)
+        {
+            var values = new FixedList64Bytes<int>();
+            for (int dz = -1; dz <= 1; dz++)
+            for (int dx = -1; dx <= 1; dx++)
+                values.Add(RawTerraceIndex(cell + new int2(dx, dz), seedOffset));
+
+            int own = values[4];
+            int best = own;
+            int bestCount = 0;
+            for (int i = 0; i < values.Length; i++)
+            {
+                int count = 0;
+                for (int j = 0; j < values.Length; j++)
+                    if (values[j] == values[i]) count++;
+                if (count > bestCount || (count == bestCount && values[i] == own))
+                {
+                    best = values[i];
+                    bestCount = count;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>Surface height. Without a FeatureSiteGrid, feature sites are computed on the
+        /// spot: fine for a few columns, slow in bulk.</summary>
+        public static int SurfaceHeight(int x, int z, float2 seedOffset)
+        {
+            var noGrid = default(FeatureSiteGrid);
+            return SurfaceHeight(x, z, seedOffset, noGrid);
+        }
+
+        public static int SurfaceHeight(int x, int z, float2 seedOffset, in FeatureSiteGrid sites)
+        {
+            Shape(new float2(x, z), seedOffset, sites, out int surface, out _, out _);
+            return surface;
+        }
+
+        /// <summary>Terrace level index of the column containing a point, after the majority filter.</summary>
+        static int TerraceIndexAt(float2 p, float2 seedOffset) =>
+            MajorityTerraceIndex((int2)math.floor(p / WallGrain), seedOffset);
+
+        /// <summary>Surface height plus any cave opening under it.</summary>
+        static void Shape(float2 p, float2 seedOffset, in FeatureSiteGrid sites, out int surface, out int caveFloor, out int caveHeight)
+        {
+            // Snapped to terrace levels: flat plateaus, vertical cliffs between them, decided on
+            // the WallGrain grid and cleaned by the majority filter.
+            surface = TerraceLevel(MajorityTerraceIndex((int2)math.floor(p / WallGrain), seedOffset));
+            caveFloor = 0;
+            caveHeight = 0;
+
+            var cell = (int2)math.floor(p / FeatureCellSize);
+            for (int dz = -1; dz <= 1; dz++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                int2 c = cell + new int2(dx, dz);
+                float2 lo = (float2)c * FeatureCellSize - FeatureReach;
+                float2 hi = (float2)(c + 1) * FeatureCellSize + FeatureReach;
+                if (math.any(p < lo) || math.any(p > hi))
+                    continue;
+                if (!sites.TryGet(c, seedOffset, out FeatureSite site))
+                    continue;
+
+                // Measured from the column centre: u = 0.5 on the first plateau column, -0.5 on
+                // the last column of the lower level, whichever way the wall faces.
+                float2 d = p + 0.5f - site.Anchor;
+                float u = math.dot(d, site.Uphill);
+                float v = math.dot(d, site.Across);
+                switch (site.Kind)
+                {
+                    case FeatureKind.Valley:
+                    {
+                        // A notch with straight, axis-aligned walls, like the rest of the cliffs:
+                        // a wide mouth at the wall, then a narrower inner part. Inside, the ground
+                        // drops to the lower level.
+                        float halfWidth = u < site.Length * 0.55f ? site.HalfWidth : site.InnerHalfWidth;
+                        if (u > 0f && u < site.Length && math.abs(v) < halfWidth)
+                            surface = math.min(surface, site.LowerLevel);
+                        break;
+                    }
+                    case FeatureKind.CaveMouth:
+                    {
+                        // Tunnel along Uphill from just outside the cliff, then a round chamber.
+                        float offset = v - site.TunnelOffset(u);
+                        float top = 0f;
+                        // Starts just outside the wall; carving above open ground does nothing.
+                        if (u > -4f && u < site.Length && math.abs(offset) < site.HalfWidth)
+                        {
+                            float across = offset / site.HalfWidth;
+                            top = site.TunnelHeight * math.sqrt(1f - across * across);
+                        }
+                        float toChamber = math.distance(new float2(u, offset), new float2(site.Length, 0f));
+                        if (toChamber < site.ChamberRadius)
+                        {
+                            float r = toChamber / site.ChamberRadius;
+                            top = math.max(top, site.ChamberHeight * math.sqrt(1f - r * r));
+                        }
+                        int height = (int)math.floor(top);
+                        if (height > caveHeight)
+                        {
+                            caveFloor = site.LowerLevel;
+                            caveHeight = height;
+                        }
+                        break;
+                    }
+                }
+            }
+
+            if (caveHeight > 0)
+            {
+                // Keep a roof: never open the cave closer than MinCaveRoof to the surface. Where
+                // the ground is already at or below the cave floor (outside the cliff) there is
+                // nothing to carve.
+                caveHeight = math.min(caveHeight, surface - MinCaveRoof - caveFloor);
+                if (caveHeight <= 0)
+                    caveHeight = 0;
+            }
+        }
+
+        static uint SeedHash(float2 seedOffset) => math.hash(math.asuint(seedOffset));
+
+        /// <summary>
+        /// The feature of one grid cell, if it has one. Deterministic per seed and cell. Starts
+        /// from the best of a few random points by closeness to a cliff line, then walks across
+        /// the wall to anchor the feature exactly where the real terrace steps up one level, so
+        /// the floor of a valley or cave meets the ground outside. A cell with no such wall
+        /// nearby gets none. Expensive: generation reads sites from a FeatureSiteGrid.
+        /// </summary>
+        public static bool TryGetFeatureSite(int2 cell, float2 seedOffset, out FeatureSite site)
+        {
+            site = default;
+            uint hash = math.hash(new uint3((uint)cell.x, (uint)cell.y, SeedHash(seedOffset)));
+            var random = Unity.Mathematics.Random.CreateFromIndex(hash);
+            if (random.NextFloat() >= FeatureChance)
+                return false;
+
+            float2 origin = (float2)cell * FeatureCellSize;
+            float bestDistance = float.MaxValue;
+            float2 best = origin;
+            for (int i = 0; i < 4; i++)
+            {
+                float2 candidate = origin + random.NextFloat2(new float2(0.2f), new float2(0.8f)) * FeatureCellSize;
+                float level = SmoothHeight(candidate, seedOffset) / TerraceStep;
+                float distance = math.abs(level - math.round(level)); // 0 = right on a cliff line
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = candidate;
+                }
+            }
+            if (bestDistance > 0.3f)
+                return false;
+
+            // Walls run along an axis, so the feature crosses the wall along the other one.
+            const float h = 4f;
+            float2 gradient = new float2(
+                SmoothHeight(best + new float2(h, 0), seedOffset) - SmoothHeight(best - new float2(h, 0), seedOffset),
+                SmoothHeight(best + new float2(0, h), seedOffset) - SmoothHeight(best - new float2(0, h), seedOffset));
+            if (math.lengthsq(gradient) < 1e-6f)
+                return false;
+            float2 uphill = math.abs(gradient.y) >= math.abs(gradient.x)
+                ? new float2(0f, math.sign(gradient.y))
+                : new float2(math.sign(gradient.x), 0f);
+
+            // Walk along that axis looking for the real wall: the nearest place where the
+            // terrace goes up exactly one level. Coarse steps first, then voxel by voxel.
+            const int coarse = 4;
+            int previous = TerraceIndexAt(best - uphill * WallSearch, seedOffset);
+            float wallStart = float.NaN;
+            int lowIndex = 0;
+            for (int t = -WallSearch + coarse; t <= WallSearch; t += coarse)
+            {
+                int current = TerraceIndexAt(best + uphill * t, seedOffset);
+                if (current == previous + 1 && (float.IsNaN(wallStart) || math.abs(t) < math.abs(wallStart + coarse)))
+                {
+                    wallStart = t - coarse;
+                    lowIndex = previous;
+                }
+                previous = current;
+            }
+            if (float.IsNaN(wallStart))
+                return false;
+
+            float wall = wallStart + coarse;
+            for (int t = 1; t <= coarse; t++)
+            {
+                if (TerraceIndexAt(best + uphill * (wallStart + t), seedOffset) > lowIndex)
+                {
+                    wall = wallStart + t;
+                    break;
+                }
+            }
+
+            site.Exists = true;
+            site.Anchor = math.floor(best + uphill * wall) + 0.5f - uphill * 0.5f;
+            site.Uphill = uphill;
+            site.LowerLevel = TerraceLevel(lowIndex);
+            site.UpperLevel = TerraceLevel(lowIndex + 1);
+            site.Wiggle = random.NextFloat(0f, 1000f);
+
+            if (random.NextFloat() < ValleyShare)
+            {
+                site.Kind = FeatureKind.Valley;
+                // Whole voxels, so the notch walls fall exactly on column boundaries.
+                site.Length = math.round(random.NextFloat(24f, 40f));
+                site.HalfWidth = math.round(random.NextFloat(8f, 14f));
+                site.InnerHalfWidth = math.round(site.HalfWidth * random.NextFloat(0.5f, 0.75f));
+            }
+            else
+            {
+                site.Kind = FeatureKind.CaveMouth;
+                site.Length = random.NextFloat(22f, 40f);
+                site.HalfWidth = random.NextFloat(3.5f, 5.5f);
+                site.TunnelHeight = random.NextFloat(6f, 8f);
+                site.ChamberRadius = random.NextFloat(8f, 12f);
+                site.ChamberHeight = random.NextFloat(8f, 11f);
+            }
+            return true;
+        }
+
+        /// <summary>One column. Without a FeatureSiteGrid, feature sites are computed on the
+        /// spot: fine for a few columns, slow in bulk.</summary>
+        public static TerrainColumn Column(int x, int z, float2 seedOffset)
+        {
+            var noGrid = default(FeatureSiteGrid);
+            return Column(x, z, seedOffset, noGrid);
+        }
+
+        public static TerrainColumn Column(int x, int z, float2 seedOffset, in FeatureSiteGrid sites)
+        {
+            float2 p = new float2(x, z);
+            Shape(p, seedOffset, sites, out int surface, out int caveFloor, out int caveHeight);
+
+            // Climate fields vary over hundreds of voxels; a little fine noise breaks up the
+            // borders so biomes meet along a ragged edge instead of a smooth curve.
+            float jitter = noise.snoise(p * 0.06f + seedOffset * 3.1f) * 0.025f;
+            float temperature = noise.snoise(p * 0.0011f + seedOffset * 0.37f + 7.1f) * 0.5f + 0.5f
+                                - math.max(0, surface) * 0.004f + jitter;
+            float humidity = noise.snoise(p * 0.0011f + seedOffset * 0.53f + 53.9f) * 0.5f + 0.5f + jitter;
+
+            Biome biome = temperature < 0.24f ? Biome.Cold
+                : humidity < 0.38f && temperature > 0.45f ? Biome.Desert
+                : Biome.Temperate;
+
+            return new TerrainColumn
+            {
+                Surface = surface,
+                Biome = biome,
+                Rocky = surface >= RockyFromHeight,
+                Patch = noise.snoise(p * 0.025f + seedOffset * 1.7f + 211.4f) > 0.35f,
+                CaveFloor = caveFloor,
+                CaveHeight = caveHeight,
+            };
+        }
+
+        /// <summary>
+        /// Index k of the terrace step a voxel height belongs to: TerraceLevel(k) &lt; y &lt;=
+        /// TerraceLevel(k + 1), so the voxels of a cliff face between two levels share one k.
+        /// </summary>
+        public static int StepIndex(int y)
+        {
+            int k = (int)math.ceil(y / TerraceStep) - 1;
+            if (TerraceLevel(k + 1) < y) k++;
+            else if (TerraceLevel(k) >= y) k--;
+            return k;
+        }
+
+        /// <summary>
+        /// Bare rock at height y. The pattern is measured inside the cliff step, so every wall in
+        /// a region looks the same: light rock at the bottom of the step and just under the
+        /// topsoil, dark rock in the middle.
+        /// </summary>
+        static ushort Rock(int y, in TerrainColumn column)
+        {
+            bool sandstone = column.Biome == Biome.Desert && y >= SandstoneBottom;
+            int k = StepIndex(y);
+            int floor = TerraceLevel(k);
+            int stepHeight = TerraceLevel(k + 1) - floor;
+            int rel = y - floor - 1; // 0 = first voxel above the lower level
+            int soil = column.Rocky ? 0 : SoilDepth + 1;
+            bool dark = rel >= EdgeBand && rel < stepHeight - soil - EdgeBand;
+            if (sandstone)
+                return dark ? BlockIds.SandstoneDark : BlockIds.Sandstone;
+            return dark ? BlockIds.StoneDark : BlockIds.Stone;
+        }
+
+        public static ushort TopBlock(in TerrainColumn column)
+        {
+            if (column.Rocky)
+                return column.Biome == Biome.Cold ? BlockIds.Snow : Rock(column.Surface, column);
+            switch (column.Biome)
+            {
+                case Biome.Desert: return column.Patch ? BlockIds.SandDark : BlockIds.Sand;
+                // Snow only on high ground (see Rocky above), so cold lowlands do not look speckled.
+                case Biome.Cold: return BlockIds.ColdGrass;
+                default: return column.Patch ? BlockIds.GrassDark : BlockIds.Grass;
+            }
+        }
+
+        public static ushort BlockAt(int y, in TerrainColumn column, int minY)
         {
             if (y == minY) return BlockIds.Bedrock;
-            if (y > surface) return BlockIds.Air;
-            if (y == surface) return BlockIds.Grass;
-            if (y >= surface - DirtDepth) return BlockIds.Dirt;
-            return BlockIds.Stone;
+            if (y > column.Surface) return BlockIds.Air;
+            if (column.HasCave && y > column.CaveFloor && y <= column.CaveFloor + column.CaveHeight)
+                return BlockIds.Air;
+            if (y == column.Surface) return TopBlock(column);
+            if (!column.Rocky && y >= column.Surface - SoilDepth)
+                return column.Biome == Biome.Desert ? BlockIds.Sand : BlockIds.Dirt;
+            return Rock(y, column);
         }
 
         /// <summary>Fill one subchunk's cells (length must equal the subchunk volume).</summary>
-        public static void Fill(NativeArray<VoxelCell> cells, int3 subchunk, in VoxelWorldConfig config, float2 seedOffset)
+        public static void Fill(NativeArray<VoxelCell> cells, int3 subchunk, in VoxelWorldConfig config, float2 seedOffset, in FeatureSiteGrid sites)
         {
             int3 size = config.SubchunkSize;
             int3 origin = VoxelMath.SubchunkOrigin(subchunk, size);
             for (int z = 0; z < size.z; z++)
             for (int x = 0; x < size.x; x++)
             {
-                int surface = SurfaceHeight(origin.x + x, origin.z + z, seedOffset);
+                TerrainColumn column = Column(origin.x + x, origin.z + z, seedOffset, sites);
                 for (int y = 0; y < size.y; y++)
                 {
-                    ushort block = BlockAt(origin.y + y, surface, config.MinY);
+                    ushort block = BlockAt(origin.y + y, column, config.MinY);
                     cells[VoxelMath.LocalIndex(new int3(x, y, z), size)] = new VoxelCell(block);
                 }
             }
@@ -83,12 +575,13 @@ namespace Hearth.Voxels
 
         public VoxelWorldConfig Config;
         public float2 SeedOffset;
+        [ReadOnly] public FeatureSiteGrid Sites;
 
         public void Execute(int i)
         {
             int3 coord = Coords[i];
             NativeArray<VoxelCell> cells = Cells[Entities[i]].AsNativeArray();
-            TerrainGenerator.Fill(cells, coord, Config, SeedOffset);
+            TerrainGenerator.Fill(cells, coord, Config, SeedOffset, Sites);
 
             if (DeltaIndex.TryGetFirstValue(coord, out int local, out var it))
             {

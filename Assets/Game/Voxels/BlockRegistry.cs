@@ -1,0 +1,145 @@
+using Unity.Collections;
+using Unity.Entities;
+using UnityEngine;
+
+namespace Hearth.Voxels
+{
+    /// <summary>Which face of a block a colour belongs to. Order matters: it is part of the palette index.</summary>
+    public enum BlockFace : byte
+    {
+        Top = 0,
+        Side = 1,
+        Bottom = 2,
+    }
+
+    public struct BlockDefinition
+    {
+        public const byte SolidFlag = 1;
+        public const byte OpaqueFlag = 2;
+
+        public byte Flags;
+        public Color32 Top;
+        public Color32 Side;
+        public Color32 Bottom;
+
+        public bool IsSolid => (Flags & SolidFlag) != 0;
+        public bool IsOpaque => (Flags & OpaqueFlag) != 0;
+    }
+
+    /// <summary>Immutable block table, indexed by block id. Shared read-only by Burst jobs.</summary>
+    public struct BlockDefinitionsBlob
+    {
+        public BlobArray<BlockDefinition> Blocks;
+
+        /// <summary>Unknown ids count as opaque so a bad id shows up as a visible block, not a hole.</summary>
+        public bool IsOpaque(ushort block) => block >= Blocks.Length || Blocks[block].IsOpaque;
+    }
+
+    /// <summary>Singleton holding the block table. Owned and disposed by <see cref="BlockRegistrySystem"/>.</summary>
+    public struct BlockRegistry : IComponentData
+    {
+        public BlobAssetReference<BlockDefinitionsBlob> Value;
+    }
+
+    /// <summary>
+    /// The block set and how its colours map into the palette texture the terrain material samples.
+    /// Each (block, face) pair is one texel; greedy quads point all four corners at that texel.
+    /// </summary>
+    public static class BlockCatalog
+    {
+        public const int PaletteWidth = 16;
+        public const int PaletteHeight = 16;
+
+        public static int PaletteIndex(ushort block, BlockFace face) => block * 3 + (int)face;
+
+        public static BlobAssetReference<BlockDefinitionsBlob> CreateDefault(Allocator allocator)
+        {
+            using var builder = new BlobBuilder(Allocator.Temp);
+            ref BlockDefinitionsBlob root = ref builder.ConstructRoot<BlockDefinitionsBlob>();
+            BlobBuilderArray<BlockDefinition> blocks = builder.Allocate(ref root.Blocks, BlockIds.Count);
+
+            // Our own palette: soft, slightly desaturated colours. Grass and snow have a coloured
+            // side, so cliff tops show a thin lip and natural slopes stay green instead of striped.
+            var dirt = new Color32(122, 92, 64, 255);
+            var sand = new Color32(224, 206, 160, 255);
+            blocks[BlockIds.Air] = default;
+            blocks[BlockIds.Stone] = Solid(new Color32(146, 146, 150, 255));
+            blocks[BlockIds.StoneDark] = Solid(new Color32(118, 118, 126, 255));
+            blocks[BlockIds.Dirt] = Solid(dirt);
+            blocks[BlockIds.Grass] = Solid(new Color32(118, 172, 78, 255), new Color32(96, 148, 62, 255), dirt);
+            blocks[BlockIds.GrassDark] = Solid(new Color32(100, 156, 68, 255), new Color32(86, 136, 56, 255), dirt);
+            blocks[BlockIds.Sand] = Solid(sand, new Color32(210, 190, 144, 255), sand);
+            blocks[BlockIds.SandDark] = Solid(new Color32(206, 186, 140, 255), new Color32(196, 176, 130, 255), sand);
+            blocks[BlockIds.Sandstone] = Solid(new Color32(216, 184, 138, 255));
+            blocks[BlockIds.SandstoneDark] = Solid(new Color32(192, 158, 114, 255));
+            blocks[BlockIds.Snow] = Solid(new Color32(238, 242, 246, 255), new Color32(222, 228, 236, 255), dirt);
+            blocks[BlockIds.ColdGrass] = Solid(new Color32(150, 178, 140, 255), new Color32(128, 156, 122, 255), dirt);
+            blocks[BlockIds.Bedrock] = Solid(new Color32(52, 52, 58, 255));
+
+            return builder.CreateBlobAssetReference<BlockDefinitionsBlob>(allocator);
+        }
+
+        const byte SolidOpaque = BlockDefinition.SolidFlag | BlockDefinition.OpaqueFlag;
+
+        static BlockDefinition Solid(Color32 color) => Uniform(SolidOpaque, color);
+
+        static BlockDefinition Solid(Color32 top, Color32 side, Color32 bottom) =>
+            new BlockDefinition { Flags = SolidOpaque, Top = top, Side = side, Bottom = bottom };
+
+        static BlockDefinition Uniform(byte flags, Color32 color) =>
+            new BlockDefinition { Flags = flags, Top = color, Side = color, Bottom = color };
+
+        /// <summary>Build the palette texture from the block table. Point-filtered, no mipmaps, so
+        /// neighbouring texels never bleed into a face.</summary>
+        public static Texture2D CreatePaletteTexture(ref BlockDefinitionsBlob blocks)
+        {
+            var texture = new Texture2D(PaletteWidth, PaletteHeight, TextureFormat.RGBA32, false)
+            {
+                name = "VoxelPalette",
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.DontSave,
+            };
+            var pixels = new Color32[PaletteWidth * PaletteHeight];
+            for (int i = 0; i < pixels.Length; i++)
+                pixels[i] = new Color32(255, 0, 255, 255); // unused: magenta, easy to spot
+
+            for (int b = 0; b < blocks.Blocks.Length; b++)
+            {
+                ref BlockDefinition def = ref blocks.Blocks[b];
+                pixels[PaletteIndex((ushort)b, BlockFace.Top)] = def.Top;
+                pixels[PaletteIndex((ushort)b, BlockFace.Side)] = def.Side;
+                pixels[PaletteIndex((ushort)b, BlockFace.Bottom)] = def.Bottom;
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, false);
+            return texture;
+        }
+    }
+
+    /// <summary>Creates the <see cref="BlockRegistry"/> singleton and frees its blob when the world goes away.</summary>
+    [UpdateInGroup(typeof(InitializationSystemGroup))]
+    public partial struct BlockRegistrySystem : ISystem
+    {
+        BlobAssetReference<BlockDefinitionsBlob> _blob;
+
+        public void OnCreate(ref SystemState state)
+        {
+            _blob = BlockCatalog.CreateDefault(Allocator.Persistent);
+            Entity entity = state.EntityManager.CreateEntity(typeof(BlockRegistry));
+            state.EntityManager.SetName(entity, "BlockRegistry");
+            state.EntityManager.SetComponentData(entity, new BlockRegistry { Value = _blob });
+            state.Enabled = false; // static data, nothing to update
+        }
+
+        public void OnUpdate(ref SystemState state)
+        {
+        }
+
+        public void OnDestroy(ref SystemState state)
+        {
+            if (_blob.IsCreated)
+                _blob.Dispose();
+        }
+    }
+}

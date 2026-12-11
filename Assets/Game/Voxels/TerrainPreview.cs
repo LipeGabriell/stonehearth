@@ -1,0 +1,266 @@
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Jobs;
+using Unity.Mathematics;
+using UnityEngine;
+
+namespace Hearth.Voxels
+{
+    /// <summary>Computes surface heights for a rectangle of columns in parallel.</summary>
+    [BurstCompile]
+    public struct SurfaceHeightJob : IJobParallelFor
+    {
+        public int Width;
+        public int2 Origin;
+        public float2 SeedOffset;
+        [ReadOnly] public FeatureSiteGrid Sites;
+        [WriteOnly] public NativeArray<int> Heights;
+
+        public void Execute(int i)
+        {
+            int x = i % Width;
+            int z = i / Width;
+            Heights[i] = TerrainGenerator.SurfaceHeight(Origin.x + x, Origin.y + z, SeedOffset, Sites);
+        }
+    }
+
+    /// <summary>Computes, per column, the surface height, the block on top and the lowest floor
+    /// a villager can stand on (a cave floor under the surface, if any).</summary>
+    [BurstCompile]
+    public struct TerrainColumnJob : IJobParallelFor
+    {
+        public int Width;
+        public int2 Origin;
+        public float2 SeedOffset;
+        [ReadOnly] public FeatureSiteGrid Sites;
+        [WriteOnly] public NativeArray<int> Heights;
+        [WriteOnly] public NativeArray<ushort> TopBlocks;
+        [WriteOnly] public NativeArray<int> LowestFloors;
+
+        public void Execute(int i)
+        {
+            TerrainColumn column = TerrainGenerator.Column(Origin.x + i % Width, Origin.y + i / Width, SeedOffset, Sites);
+            Heights[i] = column.Surface;
+            TopBlocks[i] = TerrainGenerator.TopBlock(column);
+            LowestFloors[i] = column.LowestFloor;
+        }
+    }
+
+    /// <summary>Computes full columns on a strided grid: column (i, j) is at Origin + (i, j) * Step.</summary>
+    [BurstCompile]
+    public struct ColumnGridJob : IJobParallelFor
+    {
+        public int Width;
+        public int2 Origin;
+        public int Step;
+        public float2 SeedOffset;
+        [ReadOnly] public FeatureSiteGrid Sites;
+        [WriteOnly] public NativeArray<TerrainColumn> Columns;
+
+        public void Execute(int i)
+        {
+            int2 p = Origin + new int2(i % Width, i / Width) * Step;
+            Columns[i] = TerrainGenerator.Column(p.x, p.y, SeedOffset, Sites);
+        }
+    }
+
+    /// <summary>
+    /// Top-down shaded relief map of the generated surface, one pixel per voxel column, for judging
+    /// how a seed's terrain is laid out without loading it. Each pixel takes the colour of the
+    /// block on top, so biomes and bare rock show; columns over a cave are drawn dark purple.
+    /// Cliff edges (a rise of 2 or more,
+    /// needing stairs) are drawn dark; natural one-voxel steps lighter. A grid line every
+    /// <paramref name="gridEverySubchunks"/> subchunks gives scale. North (+z) is up.
+    /// </summary>
+    public static class TerrainPreview
+    {
+        public struct Stats
+        {
+            /// <summary>Share of columns exactly on a terrace level.</summary>
+            public float OnTerraceLevel;
+            /// <summary>Share of neighbouring column pairs at the same height.</summary>
+            public float Flat;
+            /// <summary>Share of neighbouring pairs a villager climbs on foot (1 to CharacterScale.MaxClimb).</summary>
+            public float WalkableSteps;
+            /// <summary>Share of neighbouring pairs exactly one voxel apart (should stay rare).</summary>
+            public float OneVoxelSteps;
+            /// <summary>Share of neighbouring pairs taller than a villager climbs: cliffs that need stairs.</summary>
+            public float Cliffs;
+            /// <summary>Mean rise across cliffs, including partial ones where terraces blend into slopes.</summary>
+            public float MeanCliffHeight;
+            /// <summary>Mean rise across cliffs whose top and bottom both sit on terrace levels:
+            /// the designed cliff, 12.5 voxels between adjacent levels.</summary>
+            public float MeanTerraceCliffHeight;
+            public int MinHeight;
+            public int MaxHeight;
+
+            public override string ToString() =>
+                $"on terrace level {OnTerraceLevel:P1}, flat {Flat:P1}, walkable steps {WalkableSteps:P2} (1-voxel {OneVoxelSteps:P2}), " +
+                $"cliffs needing stairs {Cliffs:P2}, mean cliff {MeanCliffHeight:F1} (terrace-to-terrace {MeanTerraceCliffHeight:F1}), height {MinHeight}..{MaxHeight}";
+        }
+
+        public static Stats Measure(NativeArray<int> heights, int2 size)
+        {
+            int onLevel = 0, pairs = 0, flat = 0, walkable = 0, oneVoxel = 0, cliffs = 0, terraceCliffs = 0;
+            long cliffRise = 0, terraceCliffRise = 0;
+            int minH = int.MaxValue, maxH = int.MinValue;
+            for (int z = 0; z < size.y; z++)
+            for (int x = 0; x < size.x; x++)
+            {
+                int c = heights[x + z * size.x];
+                minH = math.min(minH, c);
+                maxH = math.max(maxH, c);
+                if (TerrainGenerator.IsTerraceLevel(c)) onLevel++;
+                if (x + 1 < size.x) Count(c, heights[x + 1 + z * size.x]);
+                if (z + 1 < size.y) Count(c, heights[x + (z + 1) * size.x]);
+            }
+
+            void Count(int a, int b)
+            {
+                int rise = math.abs(a - b);
+                pairs++;
+                if (rise == 0) flat++;
+                else if (rise <= CharacterScale.MaxClimb)
+                {
+                    walkable++;
+                    if (rise == 1) oneVoxel++;
+                }
+                else
+                {
+                    cliffs++;
+                    cliffRise += rise;
+                    if (TerrainGenerator.IsTerraceLevel(a) && TerrainGenerator.IsTerraceLevel(b))
+                    {
+                        terraceCliffs++;
+                        terraceCliffRise += rise;
+                    }
+                }
+            }
+
+            return new Stats
+            {
+                OnTerraceLevel = onLevel / (float)(size.x * size.y),
+                Flat = flat / (float)pairs,
+                WalkableSteps = walkable / (float)pairs,
+                OneVoxelSteps = oneVoxel / (float)pairs,
+                Cliffs = cliffs / (float)pairs,
+                MeanCliffHeight = cliffs > 0 ? cliffRise / (float)cliffs : 0f,
+                MeanTerraceCliffHeight = terraceCliffs > 0 ? terraceCliffRise / (float)terraceCliffs : 0f,
+                MinHeight = minH,
+                MaxHeight = maxH,
+            };
+        }
+
+        /// <summary>Columns at Origin + (i, j) * step for i, j below count, computed in a Burst job.</summary>
+        public static NativeArray<TerrainColumn> ComputeColumns(ulong seed, int2 origin, int2 count, int step, Allocator allocator)
+        {
+            var columns = new NativeArray<TerrainColumn>(count.x * count.y, allocator);
+            float2 seedOffset = TerrainGenerator.SeedOffset(seed);
+            var sites = FeatureSiteGrid.Create(origin, origin + (count - 1) * step, seedOffset, Allocator.TempJob);
+            new ColumnGridJob
+            {
+                Width = count.x,
+                Origin = origin,
+                Step = step,
+                SeedOffset = seedOffset,
+                Sites = sites,
+                Columns = columns,
+            }.Schedule(columns.Length, 64).Complete();
+            sites.Dispose();
+            return columns;
+        }
+
+        public static NativeArray<int> ComputeHeights(ulong seed, int2 origin, int2 size, Allocator allocator)
+        {
+            var heights = new NativeArray<int>(size.x * size.y, allocator);
+            float2 seedOffset = TerrainGenerator.SeedOffset(seed);
+            var sites = FeatureSiteGrid.Create(origin, origin + size - 1, seedOffset, Allocator.TempJob);
+            new SurfaceHeightJob
+            {
+                Width = size.x,
+                Origin = origin,
+                SeedOffset = seedOffset,
+                Sites = sites,
+                Heights = heights,
+            }.Schedule(heights.Length, 256).Complete();
+            sites.Dispose();
+            return heights;
+        }
+
+        public static Texture2D RenderReliefMap(ulong seed, int2 sizeInVoxels, int subchunkWidth = 16, int gridEverySubchunks = 10)
+        {
+            int w = sizeInVoxels.x;
+            int h = sizeInVoxels.y;
+            using var heights = new NativeArray<int>(w * h, Allocator.TempJob);
+            using var topBlocks = new NativeArray<ushort>(w * h, Allocator.TempJob);
+            using var lowestFloors = new NativeArray<int>(w * h, Allocator.TempJob);
+            float2 seedOffset = TerrainGenerator.SeedOffset(seed);
+            var sites = FeatureSiteGrid.Create(int2.zero, sizeInVoxels - 1, seedOffset, Allocator.TempJob);
+            new TerrainColumnJob
+            {
+                Width = w,
+                Origin = int2.zero,
+                SeedOffset = seedOffset,
+                Sites = sites,
+                Heights = heights,
+                TopBlocks = topBlocks,
+                LowestFloors = lowestFloors,
+            }.Schedule(heights.Length, 256).Complete();
+            sites.Dispose();
+
+            int minH = int.MaxValue, maxH = int.MinValue;
+            for (int i = 0; i < heights.Length; i++)
+            {
+                minH = math.min(minH, heights[i]);
+                maxH = math.max(maxH, heights[i]);
+            }
+
+            int H(int x, int z) => heights[math.clamp(x, 0, w - 1) + math.clamp(z, 0, h - 1) * w];
+
+            BlobAssetReference<BlockDefinitionsBlob> blocks = BlockCatalog.CreateDefault(Allocator.Persistent);
+            var topColors = new float3[blocks.Value.Blocks.Length];
+            for (int b = 0; b < topColors.Length; b++)
+            {
+                Color32 c = blocks.Value.Blocks[b].Top;
+                topColors[b] = new float3(c.r, c.g, c.b) / 255f;
+            }
+            blocks.Dispose();
+
+            float3 sun = math.normalize(new float3(-1f, 1.6f, 1f));
+            int grid = subchunkWidth * gridEverySubchunks;
+
+            var pixels = new Color32[w * h];
+            for (int z = 0; z < h; z++)
+            for (int x = 0; x < w; x++)
+            {
+                int c = H(x, z);
+                float t = maxH > minH ? (c - minH) / (float)(maxH - minH) : 0f;
+                float3 color = topColors[topBlocks[x + z * w]] * (0.8f + 0.35f * t);
+
+                float3 normal = math.normalize(new float3(H(x - 1, z) - H(x + 1, z), 2f, H(x, z - 1) - H(x, z + 1)));
+                color *= 0.6f + 0.55f * math.max(0f, math.dot(normal, sun));
+
+                int rise = math.max(
+                    math.max(math.abs(H(x + 1, z) - c), math.abs(H(x - 1, z) - c)),
+                    math.max(math.abs(H(x, z + 1) - c), math.abs(H(x, z - 1) - c)));
+                if (rise > CharacterScale.MaxClimb) color *= 0.35f;  // cliff: needs stairs
+                else if (rise > 0) color *= 0.8f;                    // step a villager climbs on foot
+
+                if (lowestFloors[x + z * w] < c)
+                    color = math.lerp(color * 0.45f, new float3(0.25f, 0.15f, 0.35f), 0.35f); // cave underneath
+
+                if (grid > 0 && (x % grid == 0 || z % grid == 0))
+                    color = math.lerp(color, new float3(1f), 0.35f);
+
+                color = math.saturate(color);
+                pixels[x + z * w] = new Color32((byte)(color.x * 255f), (byte)(color.y * 255f), (byte)(color.z * 255f), 255);
+            }
+
+            var texture = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = $"Relief seed {seed}" };
+            texture.SetPixels32(pixels);
+            texture.Apply(false, false);
+            return texture;
+        }
+    }
+}

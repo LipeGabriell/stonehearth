@@ -28,5 +28,15 @@ namespace Hearth.Voxels
         public const ushort Dirt = 2;
         public const ushort Grass = 3;
         public const ushort Bedrock = 4;
+        public const ushort StoneDark = 5;
+        public const ushort Sand = 6;
+        public const ushort Sandstone = 7;
+        public const ushort SandstoneDark = 8;
+        public const ushort GrassDark = 9;
+        public const ushort SandDark = 10;
+        public const ushort Snow = 11;
+        public const ushort ColdGrass = 12;
+
+        public const int Count = 13;
     }
 }
