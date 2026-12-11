@@ -264,3 +264,46 @@ namespace Hearth.Voxels
         }
     }
 }
+
+namespace Hearth.Voxels
+{
+    /// <summary>
+    /// For the world map shown while generating: the columns of a batch of chunks, sampled every
+    /// <see cref="Step"/> voxels with a one-sample border (for shading), plus where trees stand.
+    /// Chunk c's samples are at [c * N², (c + 1) * N²) with N = Pixels + 2; its trees at
+    /// [c * Pixels², ...) as 0 (none) or the TreeKind.
+    /// </summary>
+    [BurstCompile]
+    public struct MapChunkJob : IJobParallelFor
+    {
+        public int Step;
+        public int Pixels;
+        public int ChunkWidth;
+        [ReadOnly] public NativeArray<int2> Chunks;
+        [ReadOnly] public TerrainContext Context;
+        [WriteOnly] public NativeArray<TerrainColumn> Columns;
+        [WriteOnly, NativeDisableParallelForRestriction] public NativeArray<byte> Trees;
+
+        public void Execute(int i)
+        {
+            int n = Pixels + 2;
+            int c = i / (n * n);
+            int k = i % (n * n);
+            int x = k % n, z = k / n;
+            int2 voxel = Chunks[c] * ChunkWidth + (new int2(x, z) - 1) * Step;
+            Columns[i] = TerrainGenerator.Column(voxel.x, voxel.y, Context);
+            if (x < 1 || z < 1 || x > Pixels || z > Pixels) return;
+            // A tree whose trunk stands in this sample's Step x Step voxels (their grid cells).
+            byte tree = 0;
+            for (int corner = 0; corner < 4 && tree == 0; corner++)
+            {
+                int2 v = voxel + new int2(corner & 1, corner >> 1) * (Step - 1);
+                int2 cell = (int2)math.floor((float2)v / Flora.Grid);
+                if (Flora.TryTree(cell, Context, out TreeSite site)
+                    && site.Base.x >= voxel.x && site.Base.x < voxel.x + Step && site.Base.z >= voxel.y && site.Base.z < voxel.y + Step)
+                    tree = (byte)site.Kind;
+            }
+            Trees[c * Pixels * Pixels + (x - 1) + (z - 1) * Pixels] = tree;
+        }
+    }
+}

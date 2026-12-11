@@ -1,0 +1,3 @@
+Sprites da interface: Kenney (www.kenney.nl), licença CC0 (domínio público).
+Pacotes: UI Pack - Adventure, Board Game Icons, Generic Items.
+Recoloridos para a paleta do jogo. Pão, cama, mesa, cadeira e saco de farinha desenhados para o jogo no mesmo estilo.

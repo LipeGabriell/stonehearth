@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using Hearth.Voxels.Construction;
 using Unity.Entities;
 using Unity.Mathematics;
 using UnityEngine;
@@ -26,6 +27,8 @@ namespace Hearth.Voxels.DebugTools
         [SerializeField] bool loadSaveOnStart = true;
         [SerializeField] bool addCameraTools = true;
         [SerializeField] bool showHelp = true;
+        [Tooltip("Speeds up construction and machines (not the water).")]
+        [SerializeField, Min(0f)] float colonyTimeScale = 1f;
 
         string _status = "";
 
@@ -69,6 +72,10 @@ namespace Hearth.Voxels.DebugTools
                 _status = $"Mundo novo, seed {seed}";
             }
 
+            // Starting stock for the construction and machine sandbox.
+            Colony.SetStock(em, new ColonyStock { Plank = 400, Stone = 300, Log = 30, Grain = 30 });
+            Colony.SetClock(em, new ColonyClock { TimeScale = colonyTimeScale });
+
             var center = new int2(centerColumn.x, centerColumn.y);
             int requested = VoxelWorldBootstrap.RequestLoadAroundSurface(em, config,
                 center - columnRadius, center + columnRadius, layersBelowSurface);
@@ -82,6 +89,7 @@ namespace Hearth.Voxels.DebugTools
                 {
                     if (!cam.TryGetComponent<DebugFlyCamera>(out _)) cam.gameObject.AddComponent<DebugFlyCamera>();
                     if (!cam.TryGetComponent<VoxelEditTool>(out _)) cam.gameObject.AddComponent<VoxelEditTool>();
+                    if (!cam.TryGetComponent<ColonyDebugTool>(out _)) cam.gameObject.AddComponent<ColonyDebugTool>();
                 }
             }
             Debug.Log($"[VoxelSandbox] {_status}. Save path: {SavePath}");

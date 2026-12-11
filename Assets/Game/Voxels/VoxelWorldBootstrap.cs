@@ -121,7 +121,7 @@ namespace Hearth.Voxels
                     hi = math.max(hi, heights[i]);
                 }
                 int yFrom = VoxelMath.FloorDiv(new int3(lo - 1), size).y - layersBelow;
-                int yTo = VoxelMath.FloorDiv(new int3(hi), size).y;
+                int yTo = VoxelMath.FloorDiv(new int3(hi + Flora.MaxHeight), size).y; // room for trees
                 for (int y = yFrom; y <= yTo; y++)
                 {
                     var coord = new int3(minColumn.x + cx, y, minColumn.y + cz);

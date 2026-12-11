@@ -49,6 +49,7 @@ namespace Hearth.Voxels
                 LoadedSubchunks = new NativeHashMap<int3, Entity>(256, Allocator.Persistent),
                 Deltas = new NativeHashMap<VoxelDeltaKey, ushort>(1024, Allocator.Persistent),
                 DeltaIndex = new NativeParallelMultiHashMap<int3, int>(1024, Allocator.Persistent),
+                Explored = new NativeParallelHashSet<int3>(1024, Allocator.Persistent),
             };
 
             _stateEntity = em.CreateEntity(
@@ -68,6 +69,7 @@ namespace Hearth.Voxels
             if (_owned.LoadedSubchunks.IsCreated) _owned.LoadedSubchunks.Dispose();
             if (_owned.Deltas.IsCreated) _owned.Deltas.Dispose();
             if (_owned.DeltaIndex.IsCreated) _owned.DeltaIndex.Dispose();
+            if (_owned.Explored.IsCreated) _owned.Explored.Dispose();
 
             // The world map lives on the config entity; this system outlives every reader of it.
             using var maps = state.EntityManager.CreateEntityQuery(typeof(WorldMapData));

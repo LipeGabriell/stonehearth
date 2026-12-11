@@ -158,6 +158,8 @@ namespace Hearth.Voxels
         public Mesh.MeshDataArray Output;
         public VoxelWorldConfig Config;
         public float2 Uv;
+        /// <summary>Highest voxel y drawn (see <see cref="ViewSlice"/>).</summary>
+        public int SliceY;
 
         public void Execute(int index)
         {
@@ -176,6 +178,11 @@ namespace Hearth.Voxels
                 int outside = (x < 0 || x >= size.x ? 1 : 0) + (y < 0 || y >= size.y ? 1 : 0) + (z < 0 || z >= size.z ? 1 : 0);
                 if (outside > 1) continue; // edges and corners are never read
                 int pi = WaterMesher.PaddedIndex(p, size);
+                if ((long)coord.y * size.y + p.y > SliceY)
+                {
+                    open[pi] = true; // above the cut: as if empty
+                    continue;
+                }
                 int3 sub = coord + VoxelMath.FloorDiv(p, size);
                 if (!Loaded.TryGetValue(sub, out Entity e))
                 {

@@ -52,6 +52,10 @@ namespace Hearth.Voxels
 
         public static int PaletteIndex(ushort block, BlockFace face) => block * 3 + (int)face;
 
+        /// <summary>Palette entries for unexplored ground: what a cave nobody has seen looks like.</summary>
+        public static int UnknownIndex(BlockFace face) => PaletteWidth * PaletteHeight - 4 + (int)face;
+
+
         public static BlobAssetReference<BlockDefinitionsBlob> CreateDefault(Allocator allocator)
         {
             using var builder = new BlobBuilder(Allocator.Temp);
@@ -75,6 +79,29 @@ namespace Hearth.Voxels
             blocks[BlockIds.Snow] = Solid(new Color32(238, 242, 246, 255), new Color32(222, 228, 236, 255), dirt);
             blocks[BlockIds.ColdGrass] = Solid(new Color32(150, 178, 140, 255), new Color32(128, 156, 122, 255), dirt);
             blocks[BlockIds.Bedrock] = Solid(new Color32(52, 52, 58, 255));
+            blocks[BlockIds.Planks] = Solid(new Color32(190, 146, 96, 255), new Color32(172, 128, 82, 255), new Color32(150, 110, 70, 255));
+            blocks[BlockIds.StoneBrick] = Solid(new Color32(176, 172, 164, 255), new Color32(156, 152, 146, 255), new Color32(140, 136, 130, 255));
+            blocks[BlockIds.RoofTiles] = Solid(new Color32(170, 82, 62, 255), new Color32(146, 66, 52, 255), new Color32(120, 56, 46, 255));
+            blocks[BlockIds.Scaffold] = Solid(new Color32(214, 180, 120, 255), new Color32(196, 160, 104, 255), new Color32(176, 142, 92, 255));
+            blocks[BlockIds.DarkWood] = Solid(new Color32(112, 80, 54, 255));
+            blocks[BlockIds.Log] = Solid(new Color32(176, 136, 92, 255), new Color32(118, 86, 60, 255), new Color32(176, 136, 92, 255));
+            blocks[BlockIds.OakLeaves] = Solid(new Color32(126, 176, 92, 255), new Color32(108, 158, 80, 255), new Color32(92, 138, 70, 255));
+            blocks[BlockIds.PineLeaves] = Solid(new Color32(84, 132, 92, 255), new Color32(72, 118, 82, 255), new Color32(62, 102, 72, 255));
+            blocks[BlockIds.BerryBush] = new BlockDefinition
+            {
+                Flags = BlockDefinition.OpaqueFlag,
+                Top = new Color32(132, 168, 92, 255),
+                Side = new Color32(112, 150, 82, 255), // berries are drawn over it as little props
+                Bottom = new Color32(96, 132, 70, 255),
+            };
+            blocks[BlockIds.Farmland] = Solid(new Color32(132, 96, 66, 255), new Color32(122, 92, 64, 255), new Color32(122, 92, 64, 255));
+            blocks[BlockIds.Ladder] = new BlockDefinition
+            {
+                Flags = BlockDefinition.OpaqueFlag,
+                Top = new Color32(150, 112, 74, 255),
+                Side = new Color32(168, 126, 84, 255),
+                Bottom = new Color32(150, 112, 74, 255),
+            };
             blocks[BlockIds.Water] = new BlockDefinition
             {
                 Flags = BlockDefinition.OpaqueFlag, // drawn like a block for now, but not solid ground
@@ -118,6 +145,9 @@ namespace Hearth.Voxels
                 pixels[PaletteIndex((ushort)b, BlockFace.Side)] = def.Side;
                 pixels[PaletteIndex((ushort)b, BlockFace.Bottom)] = def.Bottom;
             }
+            pixels[UnknownIndex(BlockFace.Top)] = new Color32(74, 64, 60, 255);
+            pixels[UnknownIndex(BlockFace.Side)] = new Color32(60, 52, 50, 255);
+            pixels[UnknownIndex(BlockFace.Bottom)] = new Color32(50, 43, 42, 255);
             texture.SetPixels32(pixels);
             texture.Apply(false, false);
             return texture;

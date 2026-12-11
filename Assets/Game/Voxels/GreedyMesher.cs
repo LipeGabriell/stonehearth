@@ -49,8 +49,21 @@ namespace Hearth.Voxels
         /// </summary>
         public static void Build(
             NativeArray<ushort> padded, int3 size, ref BlockDefinitionsBlob blocks,
+            NativeList<VoxelVertex> vertices, NativeList<uint> indices) =>
+            Build(padded, default, size, ref blocks, vertices, indices);
+
+        /// <summary>Bit set on a mask entry whose face looks into unexplored ground.</summary>
+        const ushort HiddenBit = 0x8000;
+
+        /// <summary>
+        /// As above; a face whose open neighbour is marked in <paramref name="hidden"/> (padded,
+        /// optional) is drawn in the plain colours of unexplored ground instead of its block's.
+        /// </summary>
+        public static void Build(
+            NativeArray<ushort> padded, NativeArray<bool> hidden, int3 size, ref BlockDefinitionsBlob blocks,
             NativeList<VoxelVertex> vertices, NativeList<uint> indices)
         {
+            bool anyHidden = hidden.IsCreated;
             int maxLayer = math.max(size.x * size.y, math.max(size.y * size.z, size.x * size.z));
             var mask = new NativeArray<ushort>(maxLayer, Allocator.Temp);
 
@@ -80,6 +93,7 @@ namespace Hearth.Voxels
                             ushort block = padded[PaddedIndex(p, size)];
                             ushort neighbour = padded[PaddedIndex(p + step, size)];
                             bool visible = block != BlockIds.Air && blocks.IsOpaque(block) && !blocks.IsOpaque(neighbour);
+                            if (visible && anyHidden && hidden[PaddedIndex(p + step, size)]) block |= HiddenBit;
                             mask[i + j * uSize] = visible ? block : (ushort)0;
                         }
 
@@ -140,7 +154,9 @@ namespace Hearth.Voxels
             float3 normal = float3.zero;
             normal[d] = sign;
 
-            int paletteIndex = BlockCatalog.PaletteIndex(block, face);
+            int paletteIndex = (block & HiddenBit) != 0
+                ? BlockCatalog.UnknownIndex(face)
+                : BlockCatalog.PaletteIndex(block, face);
             float2 uv = new float2(
                 (paletteIndex % BlockCatalog.PaletteWidth + 0.5f) / BlockCatalog.PaletteWidth,
                 (paletteIndex / BlockCatalog.PaletteWidth + 0.5f) / BlockCatalog.PaletteHeight);
@@ -182,6 +198,10 @@ namespace Hearth.Voxels
         [ReadOnly] public NativeArray<VertexAttributeDescriptor> Layout;
         public Mesh.MeshDataArray Output;
         public VoxelWorldConfig Config;
+        /// <summary>Regions the villagers have explored (see <see cref="Exploration"/>); optional.</summary>
+        [ReadOnly] public NativeParallelHashSet<int3> Explored;
+        /// <summary>Highest voxel y drawn (see <see cref="ViewSlice"/>); int.MaxValue for all.</summary>
+        public int SliceY;
 
         public void Execute(int index)
         {
@@ -205,9 +225,14 @@ namespace Hearth.Voxels
                 CopyNeighbourFace(padded, coord, d, -1);
             }
 
+            NativeArray<bool> hidden = default;
+            if (Explored.IsCreated)
+                hidden = MarkHidden(padded, coord);
+            ApplySlice(padded, coord);
+
             var vertices = new NativeList<VoxelVertex>(1024, Allocator.Temp);
             var indices = new NativeList<uint>(1536, Allocator.Temp);
-            GreedyMesher.Build(padded, size, ref Blocks.Value, vertices, indices);
+            GreedyMesher.Build(padded, hidden, size, ref Blocks.Value, vertices, indices);
 
             Mesh.MeshData mesh = Output[index];
             mesh.SetVertexBufferParams(vertices.Length, Layout);
@@ -221,6 +246,75 @@ namespace Hearth.Voxels
                 bounds = new Bounds(extent * 0.5f, extent),
                 vertexCount = vertices.Length,
             }, MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontNotifyMeshUsers);
+        }
+
+        /// <summary>
+        /// Open cells (and cells above the cut) that lie under natural ground in a region nobody
+        /// has explored: faces looking into them are drawn as unknown rock.
+        /// </summary>
+        NativeArray<bool> MarkHidden(NativeArray<ushort> padded, int3 coord)
+        {
+            int3 size = Config.SubchunkSize;
+            int3 ps = GreedyMesher.PaddedSize(size);
+            var hidden = new NativeArray<bool>(ps.x * ps.y * ps.z, Allocator.Temp);
+            var groundTop = new NativeArray<int>(ps.x * ps.z, Allocator.Temp);
+            for (int i = 0; i < groundTop.Length; i++) groundTop[i] = int.MaxValue; // not computed yet
+            int3 origin = coord * size;
+            ref BlockDefinitionsBlob blocks = ref Blocks.Value;
+            for (int y = -1; y <= size.y; y++)
+            for (int z = -1; z <= size.z; z++)
+            for (int x = -1; x <= size.x; x++)
+            {
+                int outside = (x < 0 || x >= size.x ? 1 : 0) + (y < 0 || y >= size.y ? 1 : 0) + (z < 0 || z >= size.z ? 1 : 0);
+                if (outside > 1) continue; // edges and corners are never read
+                var p = new int3(x, y, z);
+                int pi = GreedyMesher.PaddedIndex(p, size);
+                int3 world = origin + p;
+                if (blocks.IsOpaque(padded[pi]) && world.y <= SliceY) continue;
+                int column = (x + 1) + (z + 1) * ps.x;
+                if (groundTop[column] == int.MaxValue) groundTop[column] = GroundTop(world.xz, coord);
+                if (world.y >= groundTop[column]) continue;
+                hidden[pi] = !Explored.Contains(Exploration.RegionOf(world));
+            }
+            groundTop.Dispose();
+            return hidden;
+        }
+
+        /// <summary>Highest natural ground in a world column, from the top of what is loaded down
+        /// to this subchunk's layer; int.MinValue if there is none there.</summary>
+        int GroundTop(int2 world, int3 coord)
+        {
+            int3 size = Config.SubchunkSize;
+            int cx = VoxelMath.FloorDiv(new int3(world.x, 0, world.y), size).x;
+            int cz = VoxelMath.FloorDiv(new int3(world.x, 0, world.y), size).z;
+            int lx = world.x - cx * size.x;
+            int lz = world.y - cz * size.z;
+            int top = coord.y;
+            while (top - coord.y < 24 && Loaded.ContainsKey(new int3(cx, top + 1, cz))) top++;
+            for (int sy = top; sy >= coord.y; sy--)
+            {
+                if (!Loaded.TryGetValue(new int3(cx, sy, cz), out Entity e)) continue;
+                DynamicBuffer<VoxelCell> cells = Cells[e];
+                for (int ly = size.y - 1; ly >= 0; ly--)
+                    if (Exploration.IsNaturalGround(cells[VoxelMath.LocalIndex(new int3(lx, ly, lz), size)].Block))
+                        return sy * size.y + ly;
+            }
+            return int.MinValue;
+        }
+
+        /// <summary>Everything above the cut level becomes air, so the cut shows as a floor.</summary>
+        void ApplySlice(NativeArray<ushort> padded, int3 coord)
+        {
+            int3 size = Config.SubchunkSize;
+            if (SliceY == int.MaxValue) return;
+            long firstCutLong = (long)SliceY - (long)coord.y * size.y + 1; // local y of the first row above the cut
+            if (firstCutLong > size.y) return;
+            int firstCut = (int)math.max(firstCutLong, -1L);
+            int3 ps = GreedyMesher.PaddedSize(size);
+            for (int y = math.max(-1, firstCut); y <= size.y; y++)
+            for (int z = -1; z <= size.z; z++)
+            for (int x = -1; x <= size.x; x++)
+                padded[GreedyMesher.PaddedIndex(new int3(x, y, z), size)] = BlockIds.Air;
         }
 
         /// <summary>

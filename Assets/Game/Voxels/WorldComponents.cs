@@ -111,5 +111,8 @@ namespace Hearth.Voxels
         /// <summary>Subchunk to the local indices it has in <see cref="Deltas"/>, so loading a
         /// subchunk does not scan every edit in the world.</summary>
         public NativeParallelMultiHashMap<int3, int> DeltaIndex;
+
+        /// <summary>Regions (see <see cref="Exploration"/>) the villagers have seen underground.</summary>
+        public NativeParallelHashSet<int3> Explored;
     }
 }

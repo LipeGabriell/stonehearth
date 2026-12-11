@@ -70,6 +70,10 @@ namespace Hearth.Voxels
         /// <summary>Voxels whose water may move this step. Everything else is asleep.</summary>
         public NativeParallelHashSet<int3> Active;
         public NativeList<WaterSpring> Springs;
+        /// <summary>Voxels whose falling water is counted (water wheels). Each step adds the units
+        /// that fall out of the voxel into the one below: summed over a wheel's voxels, that is
+        /// flow times drop. Whoever registers a voxel reads and resets its count.</summary>
+        public NativeParallelHashMap<int3, int> FlowProbes;
         /// <summary>Steps run since the world started; also alternates the lateral order to avoid bias.</summary>
         public long Step;
     }

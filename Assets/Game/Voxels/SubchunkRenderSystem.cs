@@ -104,24 +104,36 @@ namespace Hearth.Voxels
             _material = new Material(template) { name = "VoxelTerrain (runtime)", hideFlags = HideFlags.DontSave };
             _material.SetTexture("_BaseMap", _palette);
 
-            // Same palette, as a transparent surface: URP Simple Lit with alpha blending.
-            _waterMaterial = new Material(template) { name = "VoxelWater (runtime)", hideFlags = HideFlags.DontSave };
-            _waterMaterial.SetTexture("_BaseMap", _palette);
-            _waterMaterial.SetColor("_BaseColor", new Color(1f, 1f, 1f, 0.72f));
-            _waterMaterial.SetFloat("_Surface", 1f);
-            _waterMaterial.SetFloat("_Blend", 0f);
-            _waterMaterial.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            _waterMaterial.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-            _waterMaterial.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
-            _waterMaterial.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
-            _waterMaterial.SetFloat("_ZWrite", 0f);
+            // Same palette, as a transparent surface.
+            _waterMaterial = CreateTransparent(_material, new Color(1f, 1f, 1f, 0.72f), "VoxelWater (runtime)");
             _waterMaterial.SetFloat("_Smoothness", 0.6f);
-            _waterMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            _waterMaterial.SetOverrideTag("RenderType", "Transparent");
-            _waterMaterial.SetShaderPassEnabled("DepthOnly", false);
-            _waterMaterial.SetShaderPassEnabled("ShadowCaster", false);
-            _waterMaterial.renderQueue = (int)RenderQueue.Transparent;
         }
+
+        /// <summary>The opaque palette material (terrain, buildings, machines); null until the first update.</summary>
+        public Material TerrainMaterial => _material;
+
+        /// <summary>A transparent copy of a palette material: URP Simple Lit with alpha blending,
+        /// no depth write and no shadows. The caller owns (and destroys) the result.</summary>
+        public static Material CreateTransparent(Material source, Color baseColor, string name)
+        {
+            var material = new Material(source) { name = name, hideFlags = HideFlags.DontSave };
+            material.SetColor("_BaseColor", baseColor);
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 0f);
+            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            material.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.SetShaderPassEnabled("DepthOnly", false);
+            material.SetShaderPassEnabled("ShadowCaster", false);
+            material.renderQueue = (int)RenderQueue.Transparent;
+            return material;
+        }
+
+        public static void Destroy(Object obj) => DestroyObject(obj);
 
         int RebuildWater(VoxelWorldConfig config, VoxelWorldState world, BlockRegistry registry)
         {
@@ -158,6 +170,7 @@ namespace Hearth.Voxels
                 Output = meshData,
                 Config = config,
                 Uv = uv,
+                SliceY = ViewSlice.Level,
             }.Schedule(count, 1, Dependency);
             Dependency.Complete();
 
@@ -214,6 +227,8 @@ namespace Hearth.Voxels
                 Layout = _layout,
                 Output = meshData,
                 Config = config,
+                Explored = world.Explored,
+                SliceY = ViewSlice.Level,
             };
             // Completed in the same frame for now; a subchunk edited while its mesh is being built
             // would need its result discarded once this goes async (compare SubchunkVersion).
@@ -262,7 +277,7 @@ namespace Hearth.Voxels
                     _unloaded.Add(pair.Key);
                     continue;
                 }
-                if (pair.Value.vertexCount == 0)
+                if (pair.Value.vertexCount == 0 || AboveSlice(pair.Key, config))
                     continue;
 
                 Vector3 origin = (float3)VoxelMath.SubchunkOrigin(pair.Key, config.SubchunkSize);
@@ -288,7 +303,7 @@ namespace Hearth.Voxels
                     _unloaded.Add(pair.Key);
                     continue;
                 }
-                if (pair.Value.vertexCount == 0)
+                if (pair.Value.vertexCount == 0 || AboveSlice(pair.Key, config))
                     continue;
                 Vector3 origin = (float3)VoxelMath.SubchunkOrigin(pair.Key, config.SubchunkSize);
                 Graphics.RenderMesh(waterParams, pair.Value, 0, Matrix4x4.Translate(origin));
@@ -299,6 +314,10 @@ namespace Hearth.Voxels
                 _waterMeshes.Remove(coord);
             }
         }
+
+        /// <summary>Whole subchunk above the cut level: nothing of it is drawn.</summary>
+        static bool AboveSlice(int3 coord, VoxelWorldConfig config) =>
+            ViewSlice.Active && (long)coord.y * config.SubchunkSize.y > ViewSlice.Level;
 
         static void DestroyObject(Object obj)
         {

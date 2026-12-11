@@ -1,0 +1,755 @@
+using System.Collections.Generic;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+
+namespace Hearth.Voxels.Construction
+{
+    /// <summary>
+    /// Works on construction sites. Each builder turns work time into one voxel at a time:
+    ///  1. scaffolding nothing needs any more comes down first (its plank returns to the stock);
+    ///  2. only the earliest unfinished stage is worked on (foundation, walls, mechanisms, roof);
+    ///  3. a voxel is placed only if something structural is under or beside it, so the building
+    ///     never floats while it goes up, and only if the stock has its material;
+    ///  4. the builder must reach it from a standing position (feet on something solid, room for
+    ///     a body): up to CharacterScale.Reach above the feet and ReachRadius columns away. One
+    ///     stands on the ground, the floor, scaffolding or roof already laid, never on top of a
+    ///     wall. When nothing in the stage is reachable, it raises a scaffold column next to the work.
+    /// Edits go through VoxelEditRequest like any other change, so meshes, saves and water follow.
+    ///
+    /// Placeholder until villagers exist: builders have no position or path, so "reachable" does
+    /// not check that a villager could walk to the standing spot, and materials come straight
+    /// from the stock counts.
+    /// </summary>
+    [UpdateInGroup(typeof(VoxelWorldSystemGroup))]
+    [UpdateAfter(typeof(SubchunkStreamingSystem))]
+    [UpdateBefore(typeof(VoxelEditSystem))]
+    public partial class ConstructionSystem : SystemBase
+    {
+        public const int MaxScaffoldHeight = 24;
+        /// <summary>Game seconds a blocked site waits before looking again.</summary>
+        public const float BlockedRetrySeconds = 0.5f;
+
+        readonly Dictionary<Entity, NativeHashMap<int3, BuildStage>> _planCells = new Dictionary<Entity, NativeHashMap<int3, BuildStage>>();
+        NativeHashMap<int3, BuildStage> _plan; // of the site being worked on
+        readonly List<Entity> _stale = new List<Entity>();
+        readonly Dictionary<Entity, float> _cooldown = new Dictionary<Entity, float>();
+        NativeHashMap<int3, ushort> _overlay;
+        /// <summary>Voxels scaffolding must keep clear: stockpiles, placed objects and the banner.</summary>
+        readonly HashSet<int3> _avoid = new HashSet<int3>();
+        /// <summary>Scaffold bases villagers could not get to; never planned again.</summary>
+        readonly HashSet<int3> _rejectedBases = new HashSet<int3>();
+
+        /// <summary>A villager could not reach where a scaffold column was to stand.</summary>
+        public void RejectScaffoldBase(int3 baseVoxel) => _rejectedBases.Add(baseVoxel);
+        VoxelReader _world;
+        EntityQuery _sites;
+
+        protected override void OnCreate()
+        {
+            RequireForUpdate<VoxelWorldConfig>();
+            RequireForUpdate<VoxelWorldState>();
+            RequireForUpdate<BlockRegistry>();
+            _sites = GetEntityQuery(typeof(ConstructionSite), typeof(BuildTask), typeof(ScaffoldTower));
+            RequireForUpdate(_sites);
+            _overlay = new NativeHashMap<int3, ushort>(64, Allocator.Persistent);
+            Colony.Ensure(EntityManager);
+        }
+
+        protected override void OnDestroy()
+        {
+            foreach (NativeHashMap<int3, BuildStage> map in _planCells.Values)
+                map.Dispose();
+            _planCells.Clear();
+            if (_overlay.IsCreated) _overlay.Dispose();
+        }
+
+        protected override void OnUpdate()
+        {
+            EntityManager em = EntityManager;
+            Entity colony = Colony.Ensure(em);
+            float dt = em.GetComponentData<ColonyClock>(colony).DeltaTime(SystemAPI.Time.DeltaTime);
+            if (dt <= 0f)
+                return;
+
+            ForgetRemovedSites();
+            _world = VoxelReader.Create(em);
+            CollectAvoid();
+            _overlay.Clear();
+            ColonyStock stock = em.GetComponentData<ColonyStock>(colony);
+            DynamicBuffer<VoxelEditRequest> edits = em.GetBuffer<VoxelEditRequest>(SystemAPI.GetSingletonEntity<VoxelWorldState>());
+
+            using NativeArray<Entity> sites = _sites.ToEntityArray(Allocator.Temp);
+            foreach (Entity entity in sites)
+            {
+                ConstructionSite site = em.GetComponentData<ConstructionSite>(entity);
+                if (site.Status == SiteStatus.Complete)
+                    continue;
+                DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(entity);
+                DynamicBuffer<ScaffoldTower> towers = em.GetBuffer<ScaffoldTower>(entity);
+                NativeHashMap<int3, BuildStage> planCells = PlanCells(entity, tasks);
+                _plan = planCells;
+
+                if (site.Builders <= 0)
+                {
+                    // Villagers do this site's work (see the worker API below); keep its summary current.
+                    for (int i = 0; i < tasks.Length; i++)
+                    {
+                        BuildTask t = tasks[i];
+                        if (t.Done || !IsSatisfied(t)) continue;
+                        t.Done = true;
+                        tasks[i] = t;
+                        site.Version++;
+                    }
+                    site.ReasonAge += dt;
+                    BlockReason kept = site.ReasonAge < 3f ? site.Reason : BlockReason.None;
+                    Summarize(ref site, tasks, towers, kept != BlockReason.None, kept, site.ReasonVoxel);
+                    em.SetComponentData(entity, site);
+                    continue;
+                }
+
+                site.Work = math.min(site.Work + dt * site.Builders / math.max(site.SecondsPerVoxel, 0.01f), site.Builders + 1);
+                if (_cooldown.TryGetValue(entity, out float wait) && wait > 0f)
+                {
+                    _cooldown[entity] = wait - dt;
+                }
+                else
+                {
+                    BlockReason reason = BlockReason.None;
+                    int3 reasonVoxel = default;
+                    bool stuck = false;
+                    while (site.Work >= 1f)
+                    {
+                        if (!Step(ref site, tasks, towers, planCells, ref stock, edits, ref reason, ref reasonVoxel))
+                        {
+                            stuck = true;
+                            break;
+                        }
+                        site.Work -= 1f;
+                    }
+                    Summarize(ref site, tasks, towers, stuck, reason, reasonVoxel);
+                    _cooldown[entity] = stuck ? BlockedRetrySeconds : 0f;
+                }
+                em.SetComponentData(entity, site);
+            }
+            em.SetComponentData(colony, stock);
+        }
+
+        bool Step(ref ConstructionSite site, DynamicBuffer<BuildTask> tasks, DynamicBuffer<ScaffoldTower> towers,
+            NativeHashMap<int3, BuildStage> planCells, ref ColonyStock stock, DynamicBuffer<VoxelEditRequest> edits,
+            ref BlockReason reason, ref int3 reasonVoxel)
+        {
+            // 1. Take down scaffolding that no remaining work needs, one voxel at a time.
+            for (int i = 0; i < towers.Length; i++)
+            {
+                ScaffoldTower tower = towers[i];
+                if (TowerNeeded(tower, tasks)) continue;
+                Edit(edits, new int3(tower.Base.x, tower.Top, tower.Base.z), BlockIds.Air);
+                tower.Height--;
+                if (tower.Height <= 0)
+                {
+                    towers.RemoveAt(i);
+                    stock.Plank++;
+                }
+                else
+                {
+                    towers[i] = tower;
+                }
+                return true;
+            }
+
+            // 2. The earliest stage with work left.
+            int stage = int.MaxValue;
+            for (int i = 0; i < tasks.Length; i++)
+                if (!tasks[i].Done) stage = math.min(stage, (int)tasks[i].Stage);
+            if (stage == int.MaxValue)
+                return false;
+            site.Stage = (BuildStage)stage;
+
+            // 3. The lowest voxel of the stage that can be placed from where a builder can stand.
+            int scaffoldFor = -1;
+            for (int i = 0; i < tasks.Length; i++)
+            {
+                BuildTask task = tasks[i];
+                if (task.Done || (int)task.Stage != stage) continue;
+                if (IsSatisfied(task))
+                {
+                    task.Done = true;
+                    tasks[i] = task;
+                    site.Version++;
+                    continue;
+                }
+                if (task.Block != BlockIds.Air)
+                {
+                    if (!IsSupported(task.Voxel))
+                    {
+                        Note(ref reason, ref reasonVoxel, BlockReason.WaitingForSupport, task.Voxel);
+                        continue;
+                    }
+                    if (Colony.CostOf(task.Block, out Item item) && stock.Get(item) < 1)
+                    {
+                        Note(ref reason, ref reasonVoxel, BlockReason.NoMaterial, task.Voxel);
+                        continue;
+                    }
+                }
+                if (!CanReach(task.Voxel))
+                {
+                    if (scaffoldFor < 0) scaffoldFor = i;
+                    continue;
+                }
+
+                if (task.Block != BlockIds.Air && Colony.CostOf(task.Block, out Item cost))
+                    stock.Add(cost, -1);
+                Edit(edits, task.Voxel, task.Block);
+                task.Done = true;
+                tasks[i] = task;
+                site.Version++;
+                return true;
+            }
+
+            // 4. Nothing reachable: scaffolding toward the lowest waiting voxel.
+            if (scaffoldFor < 0)
+                return false;
+            int3 target = tasks[scaffoldFor].Voxel;
+            switch (RaiseScaffold(target, towers, planCells, ref stock, edits))
+            {
+                case ScaffoldResult.Raised:
+                    return true;
+                case ScaffoldResult.NoPlank:
+                    Note(ref reason, ref reasonVoxel, BlockReason.NoScaffoldMaterial, target);
+                    return false;
+                default:
+                    Note(ref reason, ref reasonVoxel, BlockReason.Unreachable, target);
+                    return false;
+            }
+        }
+
+        static void Summarize(ref ConstructionSite site, DynamicBuffer<BuildTask> tasks, DynamicBuffer<ScaffoldTower> towers,
+            bool stuck, BlockReason reason, int3 reasonVoxel)
+        {
+            int remaining = 0;
+            int stage = int.MaxValue;
+            for (int i = 0; i < tasks.Length; i++)
+            {
+                if (tasks[i].Done) continue;
+                remaining++;
+                stage = math.min(stage, (int)tasks[i].Stage);
+            }
+            site.Remaining = remaining;
+            if (stage != int.MaxValue) site.Stage = (BuildStage)stage;
+
+            if (remaining == 0 && towers.Length == 0)
+            {
+                site.Status = SiteStatus.Complete;
+                site.Reason = BlockReason.None;
+            }
+            else if (stuck && remaining > 0)
+            {
+                site.Status = SiteStatus.Blocked;
+                site.Reason = reason;
+                site.ReasonVoxel = reasonVoxel;
+            }
+            else
+            {
+                site.Status = SiteStatus.Building;
+                site.Reason = BlockReason.None;
+            }
+        }
+
+        /// <summary>Keeps the most important reason: missing material first, then scaffold
+        /// material, then no room to reach, then support (which usually resolves itself).</summary>
+        static void Note(ref BlockReason reason, ref int3 voxel, BlockReason candidate, int3 at)
+        {
+            if (Priority(candidate) <= Priority(reason)) return;
+            reason = candidate;
+            voxel = at;
+        }
+
+        static int Priority(BlockReason r) => r switch
+        {
+            BlockReason.NoMaterial => 4,
+            BlockReason.NoScaffoldMaterial => 3,
+            BlockReason.Unreachable => 2,
+            BlockReason.WaitingForSupport => 1,
+            _ => 0,
+        };
+
+        // ---- World reads, with this update's own edits applied on top ----
+
+        void Edit(DynamicBuffer<VoxelEditRequest> edits, int3 voxel, ushort block)
+        {
+            edits.Add(new VoxelEditRequest { Voxel = voxel, Block = block });
+            _overlay[voxel] = block;
+        }
+
+        ushort BlockAt(int3 voxel) => _overlay.TryGetValue(voxel, out ushort block) ? block : _world.Block(voxel);
+
+        bool IsSolid(int3 voxel) => _world.IsSolidBlock(BlockAt(voxel));
+
+        bool IsStructural(int3 voxel)
+        {
+            ushort block = BlockAt(voxel);
+            return block != BlockIds.Scaffold && _world.IsSolidBlock(block);
+        }
+
+        bool IsSatisfied(in BuildTask task) =>
+            task.Block == BlockIds.Air ? !IsSolid(task.Voxel) : BlockAt(task.Voxel) == task.Block || IsStructural(task.Voxel);
+
+        bool IsSupported(int3 voxel)
+        {
+            for (int d = 0; d < 6; d++)
+                if (IsStructural(voxel + VoxelMath.FaceDirections[d]))
+                    return true;
+            return false;
+        }
+
+        /// <summary>Feet in voxel (c, f): something solid underneath and room for the body. Walls
+        /// of the building are not a place to stand: nobody walks up there without scaffolding.</summary>
+        bool IsStandable(int2 column, int feet)
+        {
+            var under = new int3(column.x, feet - 1, column.y);
+            if (!IsSolid(under)) return false;
+            if (_plan.IsCreated && _plan.TryGetValue(under, out BuildStage stage)
+                && (stage == BuildStage.Walls || stage == BuildStage.Mechanisms)) return false;
+            for (int h = 0; h < CharacterScale.BodyCells; h++)
+                if (IsSolid(new int3(column.x, feet + h, column.y))) return false;
+            return true;
+        }
+
+        /// <summary>Some standing position has the voxel within reach: at most Reach above the
+        /// feet, one below, ReachRadius columns away, and not inside the builder's own body.</summary>
+        bool CanReach(int3 target)
+        {
+            int r = CharacterScale.ReachRadius;
+            for (int dz = -r; dz <= r; dz++)
+            for (int dx = -r; dx <= r; dx++)
+            {
+                var column = new int2(target.x + dx, target.z + dz);
+                for (int feet = target.y + 1; feet >= target.y - CharacterScale.Reach; feet--)
+                {
+                    if (dx == 0 && dz == 0 && target.y >= feet - 1 && target.y < feet + CharacterScale.BodyCells)
+                        continue;
+                    if (IsStandable(column, feet))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>A tower stays while any remaining work of the site is out of reach from the
+        /// ground it stands on: it may be the way up onto a roof whose top is reached by walking on it.</summary>
+        static bool TowerNeeded(in ScaffoldTower tower, DynamicBuffer<BuildTask> tasks)
+        {
+            for (int i = 0; i < tasks.Length; i++)
+            {
+                BuildTask task = tasks[i];
+                if (!task.Done && task.Voxel.y > tower.Base.y + CharacterScale.Reach)
+                    return true;
+            }
+            return false;
+        }
+
+        enum ScaffoldResult { Raised, NoPlank, NoSpot }
+
+        /// <summary>
+        /// Raise scaffolding so a builder standing on top reaches the target: a new column (one
+        /// plank) or a taller existing one, next to the work, clear of the plan and of solid
+        /// ground, with headroom for the body on top. One scaffold voxel per call.
+        /// </summary>
+        ScaffoldResult RaiseScaffold(int3 target, DynamicBuffer<ScaffoldTower> towers, NativeHashMap<int3, BuildStage> planCells,
+            ref ColonyStock stock, DynamicBuffer<VoxelEditRequest> edits)
+        {
+            if (!BestScaffold(target, towers, planCells, out int bestTower, out int3 bestBase))
+                return ScaffoldResult.NoSpot;
+            if (bestTower < 0)
+            {
+                if (stock.Plank < 1)
+                    return ScaffoldResult.NoPlank;
+                stock.Plank--;
+                towers.Add(new ScaffoldTower { Base = bestBase, Height = 1 });
+                Edit(edits, bestBase, BlockIds.Scaffold);
+                return ScaffoldResult.Raised;
+            }
+
+            ScaffoldTower raised = towers[bestTower];
+            raised.Height++;
+            towers[bestTower] = raised;
+            Edit(edits, new int3(raised.Base.x, raised.Top, raised.Base.z), BlockIds.Scaffold);
+            return ScaffoldResult.Raised;
+        }
+
+        /// <summary>
+        /// The best column for scaffolding that lets a builder standing on top reach the target:
+        /// an existing tower to raise (index) or a new one (index -1, its base voxel), next to the
+        /// work, clear of the plan and of solid ground, with headroom for the body on top.
+        /// </summary>
+        bool BestScaffold(int3 target, DynamicBuffer<ScaffoldTower> towers, NativeHashMap<int3, BuildStage> planCells,
+            out int bestTower, out int3 bestBase)
+        {
+            int top = target.y - CharacterScale.Reach - 1; // feet at top + 1
+            int r = CharacterScale.ReachRadius;
+            float bestCost = float.MaxValue;
+            bestTower = -1;
+            bestBase = default;
+
+            for (int dz = -r; dz <= r; dz++)
+            for (int dx = -r; dx <= r; dx++)
+            {
+                if (dx == 0 && dz == 0) continue;
+                var column = new int2(target.x + dx, target.z + dz);
+                int existing = -1;
+                for (int t = 0; t < towers.Length; t++)
+                    if (towers[t].Base.xz.Equals(column)) existing = t;
+
+                int from;
+                float cost;
+                int3 baseVoxel;
+                if (existing >= 0)
+                {
+                    ScaffoldTower tower = towers[existing];
+                    if (tower.Top >= top) continue;
+                    from = tower.Top + 1;
+                    baseVoxel = tower.Base;
+                    cost = top - tower.Top;
+                }
+                else
+                {
+                    int ground = int.MinValue;
+                    for (int y = top; y >= top - MaxScaffoldHeight; y--)
+                    {
+                        if (IsSolid(new int3(column.x, y, column.y))) { ground = y; break; }
+                    }
+                    if (ground != int.MinValue && !IsScaffoldGround(new int3(column.x, ground, column.y))) continue;
+                    if (ground == int.MinValue || ground >= top) continue;
+                    from = ground + 1;
+                    baseVoxel = new int3(column.x, from, column.y);
+                    cost = top - ground + 3f; // a new column also costs a plank
+                }
+                if (math.max(math.abs(dx), math.abs(dz)) > 1) cost += 0.5f;
+                if (cost >= bestCost) continue;
+
+                bool clear = true;
+                for (int y = from; y <= top + CharacterScale.BodyCells && clear; y++)
+                {
+                    var cell = new int3(column.x, y, column.y);
+                    clear = !IsSolid(cell) && !planCells.ContainsKey(cell) && !_avoid.Contains(cell);
+                }
+                if (!clear) continue;
+
+                bestCost = cost;
+                bestTower = existing;
+                bestBase = baseVoxel;
+            }
+            return bestCost != float.MaxValue;
+        }
+
+        // ---- Worker API: villagers take work from sites with no abstract builders ----
+
+        public enum WorkKind : byte { None, Place, Scaffold, TakeDown }
+
+        public struct SiteWork
+        {
+            public WorkKind Kind;
+            public int TaskIndex;
+            public int3 Voxel;
+            public ushort Block;
+            public int TowerIndex;
+            public int3 TowerBase;
+            public int TowerTop;
+        }
+
+        /// <summary>Call once before using the worker API in an update.</summary>
+        public void BeginWork()
+        {
+            CollectAvoid();
+            _world = VoxelReader.Create(EntityManager);
+            _overlay.Clear();
+        }
+
+        void Select(Entity site)
+        {
+            _plan = PlanCells(site, EntityManager.GetBuffer<BuildTask>(site));
+        }
+
+        /// <summary>Scaffolding the site no longer needs, if any.</summary>
+        public bool FindTakeDown(Entity site, out SiteWork work)
+        {
+            work = default;
+            DynamicBuffer<BuildTask> tasks = EntityManager.GetBuffer<BuildTask>(site);
+            DynamicBuffer<ScaffoldTower> towers = EntityManager.GetBuffer<ScaffoldTower>(site);
+            for (int i = 0; i < towers.Length; i++)
+            {
+                if (TowerNeeded(towers[i], tasks)) continue;
+                work = new SiteWork { Kind = WorkKind.TakeDown, TowerIndex = i, TowerBase = towers[i].Base, TowerTop = towers[i].Top };
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Voxels of the current stage that can be worked on now (supported, not reserved), lowest
+        /// first, with the feet voxels a villager could stand in to reach each. The caller picks
+        /// one it can walk to.
+        /// </summary>
+        public void Candidates(Entity site, System.Func<int3, bool> reserved, List<(int Index, List<int3> Spots)> result, int max)
+        {
+            result.Clear();
+            Select(site);
+            DynamicBuffer<BuildTask> tasks = EntityManager.GetBuffer<BuildTask>(site);
+            int stage = int.MaxValue;
+            for (int i = 0; i < tasks.Length; i++)
+                if (!tasks[i].Done) stage = math.min(stage, (int)tasks[i].Stage);
+            if (stage == int.MaxValue) return;
+            for (int i = 0; i < tasks.Length && result.Count < max; i++)
+            {
+                BuildTask task = tasks[i];
+                if (task.Done || (int)task.Stage != stage || reserved(task.Voxel)) continue;
+                if (IsSatisfied(task)) continue;
+                if (task.Block != BlockIds.Air && !IsSupported(task.Voxel)) continue;
+                var spots = new List<int3>();
+                StandSpots(task.Voxel, spots);
+                result.Add((i, spots));
+            }
+        }
+
+        /// <summary>Feet voxels from which a voxel of a site is within reach.</summary>
+        public void StandSpots(Entity site, int3 target, List<int3> spots)
+        {
+            Select(site);
+            StandSpots(target, spots);
+        }
+
+        /// <summary>Feet voxels from which a voxel is within reach (see CanReach).</summary>
+        public void StandSpots(int3 target, List<int3> spots)
+        {
+            int r = CharacterScale.ReachRadius;
+            for (int dz = -r; dz <= r; dz++)
+            for (int dx = -r; dx <= r; dx++)
+            {
+                var column = new int2(target.x + dx, target.z + dz);
+                for (int feet = target.y + 1; feet >= target.y - CharacterScale.Reach; feet--)
+                {
+                    if (dx == 0 && dz == 0 && target.y >= feet - 1 && target.y < feet + CharacterScale.BodyCells)
+                        continue;
+                    if (IsStandable(column, feet))
+                        spots.Add(new int3(column.x, feet, column.y));
+                }
+            }
+        }
+
+        /// <summary>Where scaffolding would let a villager reach a voxel, without building it.</summary>
+        public bool PlanScaffoldFor(Entity site, int3 target, out SiteWork work)
+        {
+            work = default;
+            Select(site);
+            DynamicBuffer<ScaffoldTower> towers = EntityManager.GetBuffer<ScaffoldTower>(site);
+            if (!BestScaffold(target, towers, _plan, out int towerIndex, out int3 baseVoxel))
+                return false;
+            work = new SiteWork
+            {
+                Kind = WorkKind.Scaffold,
+                Voxel = target,
+                TowerIndex = towerIndex,
+                TowerBase = baseVoxel,
+                TowerTop = target.y - CharacterScale.Reach - 1,
+            };
+            return true;
+        }
+
+        /// <summary>
+        /// Scaffolding that gives access to a place to stand rather than reach from: a column
+        /// right beside one of the spots, whose top is at most a climbable step below it (the way
+        /// onto a roof). For work that no column can reach directly.
+        /// </summary>
+        public bool PlanAccessScaffold(Entity site, List<int3> spots, out SiteWork work)
+        {
+            work = default;
+            Select(site);
+            DynamicBuffer<ScaffoldTower> towers = EntityManager.GetBuffer<ScaffoldTower>(site);
+            float bestCost = float.MaxValue;
+            foreach (int3 spot in spots)
+            {
+                for (int dz = -1; dz <= 1; dz++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    if (dx == 0 && dz == 0) continue;
+                    var column = new int2(spot.x + dx, spot.z + dz);
+                    for (int top = spot.y - 1; top >= spot.y - 1 - CharacterScale.MaxClimb; top--)
+                    {
+                        int existing = -1;
+                        for (int t = 0; t < towers.Length; t++)
+                            if (towers[t].Base.xz.Equals(column)) existing = t;
+                        int from;
+                        int3 baseVoxel;
+                        float cost;
+                        if (existing >= 0)
+                        {
+                            if (towers[existing].Top >= top) continue;
+                            from = towers[existing].Top + 1;
+                            baseVoxel = towers[existing].Base;
+                            cost = top - towers[existing].Top;
+                        }
+                        else
+                        {
+                            int ground = int.MinValue;
+                            for (int y = top; y >= top - MaxScaffoldHeight; y--)
+                                if (IsSolid(new int3(column.x, y, column.y))) { ground = y; break; }
+                            if (ground != int.MinValue && !IsScaffoldGround(new int3(column.x, ground, column.y))) continue;
+                            if (ground == int.MinValue || ground >= top) continue;
+                            from = ground + 1;
+                            baseVoxel = new int3(column.x, from, column.y);
+                            cost = top - ground + 3f;
+                        }
+                        if (cost >= bestCost) continue;
+                        bool clear = true;
+                        for (int y = from; y <= top + CharacterScale.BodyCells && clear; y++)
+                        {
+                            var cell = new int3(column.x, y, column.y);
+                            clear = !IsSolid(cell) && !_plan.ContainsKey(cell) && !_avoid.Contains(cell);
+                        }
+                        if (!clear) continue;
+                        bestCost = cost;
+                        work = new SiteWork { Kind = WorkKind.Scaffold, Voxel = spot, TowerIndex = existing, TowerBase = baseVoxel, TowerTop = top };
+                    }
+                }
+            }
+            return bestCost != float.MaxValue;
+        }
+
+        /// <summary>Place a planned voxel (the villager brought its material).</summary>
+        public void CompletePlace(Entity site, int taskIndex)
+        {
+            DynamicBuffer<BuildTask> tasks = EntityManager.GetBuffer<BuildTask>(site);
+            BuildTask task = tasks[taskIndex];
+            Edit(EditBuffer(), task.Voxel, task.Block);
+            task.Done = true;
+            tasks[taskIndex] = task;
+            Bump(site);
+        }
+
+        /// <summary>Raise (or start) a scaffold column to a height in one go.</summary>
+        public void CompleteScaffold(Entity site, in SiteWork work)
+        {
+            DynamicBuffer<ScaffoldTower> towers = EntityManager.GetBuffer<ScaffoldTower>(site);
+            DynamicBuffer<VoxelEditRequest> edits = EditBuffer();
+            int index = -1;
+            for (int t = 0; t < towers.Length; t++)
+                if (towers[t].Base.Equals(work.TowerBase)) index = t;
+            if (index < 0)
+            {
+                towers.Add(new ScaffoldTower { Base = work.TowerBase, Height = 0 });
+                index = towers.Length - 1;
+            }
+            ScaffoldTower tower = towers[index];
+            for (int y = tower.Top + 1; y <= work.TowerTop; y++)
+                Edit(edits, new int3(tower.Base.x, y, tower.Base.z), BlockIds.Scaffold);
+            tower.Height = math.max(tower.Height, work.TowerTop - tower.Base.y + 1);
+            towers[index] = tower;
+            Bump(site);
+        }
+
+        public void CompleteTakeDown(Entity site, int towerIndex)
+        {
+            DynamicBuffer<ScaffoldTower> towers = EntityManager.GetBuffer<ScaffoldTower>(site);
+            if (towerIndex >= towers.Length) return;
+            ScaffoldTower tower = towers[towerIndex];
+            DynamicBuffer<VoxelEditRequest> edits = EditBuffer();
+            for (int y = tower.Base.y; y <= tower.Top; y++)
+                Edit(edits, new int3(tower.Base.x, y, tower.Base.z), BlockIds.Air);
+            towers.RemoveAt(towerIndex);
+            Bump(site);
+        }
+
+        /// <summary>A villager could not do any work here: say why, for the interface.</summary>
+        public void ReportBlocked(Entity site, BlockReason reason, int3 voxel)
+        {
+            ConstructionSite s = EntityManager.GetComponentData<ConstructionSite>(site);
+            s.Reason = reason;
+            s.ReasonVoxel = voxel;
+            s.ReasonAge = 0f;
+            EntityManager.SetComponentData(site, s);
+        }
+
+        public ushort CurrentBlock(int3 voxel) => BlockAt(voxel);
+
+        void Bump(Entity site)
+        {
+            ConstructionSite s = EntityManager.GetComponentData<ConstructionSite>(site);
+            s.Version++;
+            EntityManager.SetComponentData(site, s);
+        }
+
+        DynamicBuffer<VoxelEditRequest> EditBuffer() =>
+            EntityManager.GetBuffer<VoxelEditRequest>(SystemAPI.GetSingletonEntity<VoxelWorldState>());
+
+        /// <summary>Scaffolding stands on the ground or a floor, never on the building's walls or roof.</summary>
+        bool IsScaffoldGround(int3 voxel)
+        {
+            ushort block = BlockAt(voxel);
+            if (block == BlockIds.Scaffold || block == BlockIds.OakLeaves || block == BlockIds.PineLeaves
+                || block == BlockIds.Log || block == BlockIds.BerryBush) return false;
+            if (_rejectedBases.Contains(voxel + new int3(0, 1, 0))) return false;
+            if (_plan.IsCreated && _plan.TryGetValue(voxel, out BuildStage stage) && stage != BuildStage.Foundation) return false;
+            return true;
+        }
+
+        void CollectAvoid()
+        {
+            _avoid.Clear();
+            EntityManager em = EntityManager;
+            using (var piles = em.CreateEntityQuery(typeof(Hearth.Village.Stockpile)))
+            using (var all = piles.ToComponentDataArray<Hearth.Village.Stockpile>(Allocator.Temp))
+            {
+                foreach (Hearth.Village.Stockpile p in all)
+                    for (int i = 0; i < p.Size.x * p.Size.y; i++)
+                        for (int h = 0; h < CharacterScale.BodyCells; h++)
+                            _avoid.Add(p.SlotCell(i) + new int3(0, h, 0));
+            }
+            using (var mech = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicsState)))
+            {
+                if (!mech.IsEmpty)
+                {
+                    using var keys = mech.GetSingleton<Hearth.Voxels.Mechanics.MechanicsState>().Occupancy.GetKeyArray(Allocator.Temp);
+                    foreach (int3 k in keys) _avoid.Add(k);
+                }
+            }
+            using (var banner = em.CreateEntityQuery(typeof(Hearth.Village.ColonyBanner)))
+            {
+                if (!banner.IsEmpty)
+                {
+                    int3 b = banner.GetSingleton<Hearth.Village.ColonyBanner>().Cell;
+                    for (int h = 0; h < 5; h++) _avoid.Add(b + new int3(0, h, 0));
+                }
+            }
+        }
+
+        // ---- Plan cells: where scaffolding must never go ----
+
+        NativeHashMap<int3, BuildStage> PlanCells(Entity site, DynamicBuffer<BuildTask> tasks)
+        {
+            if (_planCells.TryGetValue(site, out NativeHashMap<int3, BuildStage> cells))
+                return cells;
+            // Every planned voxel, cleared ones included: scaffolding never goes where the plan
+            // wants air (a doorway) or a block.
+            cells = new NativeHashMap<int3, BuildStage>(tasks.Length, Allocator.Persistent);
+            for (int i = 0; i < tasks.Length; i++)
+                cells.TryAdd(tasks[i].Voxel, tasks[i].Block == BlockIds.Air ? BuildStage.Foundation : tasks[i].Stage);
+            _planCells.Add(site, cells);
+            return cells;
+        }
+
+        void ForgetRemovedSites()
+        {
+            _stale.Clear();
+            foreach (Entity site in _planCells.Keys)
+                if (!EntityManager.Exists(site) || !EntityManager.HasComponent<ConstructionSite>(site))
+                    _stale.Add(site);
+            foreach (Entity site in _stale)
+            {
+                _planCells[site].Dispose();
+                _planCells.Remove(site);
+                _cooldown.Remove(site);
+            }
+        }
+    }
+}

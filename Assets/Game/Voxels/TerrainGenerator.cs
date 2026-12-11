@@ -117,7 +117,7 @@ namespace Hearth.Voxels
     /// </summary>
     public static class TerrainGenerator
     {
-        public const int CurrentVersion = 12;
+        public const int CurrentVersion = 13;
 
         /// <summary>
         /// Average height of one terrace step, so of a typical cliff: 12.5 voxels, five times a
@@ -621,19 +621,53 @@ namespace Hearth.Voxels
             int3 size = config.SubchunkSize;
             int3 origin = VoxelMath.SubchunkOrigin(subchunk, size);
             bool anyWater = false;
+            var columns = new NativeArray<TerrainColumn>(size.x * size.z, Allocator.Temp);
+            int lowest = int.MaxValue, highest = int.MinValue;
             for (int z = 0; z < size.z; z++)
             for (int x = 0; x < size.x; x++)
             {
-                TerrainColumn column = Column(origin.x + x, origin.z + z, ctx);
+                TerrainColumn c = Column(origin.x + x, origin.z + z, ctx);
+                columns[x + z * size.x] = c;
+                lowest = math.min(lowest, c.Surface);
+                highest = math.max(highest, c.Surface);
+            }
+
+            var trees = new NativeList<TreeSite>(16, Allocator.Temp);
+            var bushes = new NativeList<int3>(8, Allocator.Temp);
+            // Flora only matters where this subchunk spans the ground and the air above it.
+            if (origin.y + size.y > lowest && origin.y <= highest + Flora.MaxHeight)
+                Flora.Collect(origin.xz, origin.xz + size.xz - 1, ctx, trees, bushes);
+            for (int t = trees.Length - 1; t >= 0; t--)
+            {
+                // Keep only trees that reach into this subchunk's height range.
+                if (trees[t].Base.y > origin.y + size.y - 1 || trees[t].Top < origin.y) trees.RemoveAtSwapBack(t);
+            }
+
+            for (int z = 0; z < size.z; z++)
+            for (int x = 0; x < size.x; x++)
+            {
+                TerrainColumn column = columns[x + z * size.x];
                 for (int y = 0; y < size.y; y++)
                 {
                     int i = VoxelMath.LocalIndex(new int3(x, y, z), size);
-                    cells[i] = new VoxelCell(BlockAt(origin.y + y, column, config.MinY));
-                    byte amount = WaterAt(origin.y + y, column);
+                    var v = new int3(origin.x + x, origin.y + y, origin.z + z);
+                    ushort block = BlockAt(v.y, column, config.MinY);
+                    if (block == BlockIds.Air && v.y > column.Surface && !column.HasWater)
+                    {
+                        for (int t = 0; t < trees.Length && block == BlockIds.Air; t++)
+                            block = Flora.TreeBlock(trees[t], v);
+                        for (int b = 0; b < bushes.Length && block == BlockIds.Air; b++)
+                            if (bushes[b].Equals(v)) block = BlockIds.BerryBush;
+                    }
+                    cells[i] = new VoxelCell(block);
+                    byte amount = block == BlockIds.Air ? WaterAt(v.y, column) : (byte)0;
                     water[i] = new WaterCell { Amount = amount };
                     anyWater |= amount > 0;
                 }
             }
+            trees.Dispose();
+            bushes.Dispose();
+            columns.Dispose();
             return anyWater;
         }
     }

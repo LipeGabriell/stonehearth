@@ -1,0 +1,69 @@
+# Aconchego (nome provisório)
+
+Uma vila voxel tranquila: aldeões com profissões constroem, plantam, cozinham e negociam com cidades vizinhas.
+
+## Como abrir
+
+1. Abra o projeto no Unity 6.7 (6000.7.0f1).
+2. Abra a cena `Assets/Scenes/Game.unity` e aperte **Play**.
+3. No menu, escolha a semente do mundo e clique em **Começar uma vila**. Depois escolha 4 dos 6 moradores sorteados.
+
+A cena `SampleScene` continua sendo o sandbox técnico (F6 casa, F7 roda d'água, F8 itens).
+
+## A tela
+
+A interface segue o jeito dos jogos de colônia no estilo do Stonehearth: o mundo ocupa a tela e as janelas só abrem quando você pede.
+
+- **Embaixo, no meio:** a barra de comandos — Cidade, Moradores, Construir, Colocar, Colher, Zonas, Ofícios, Vizinhos e Diário. Os de ferramenta abrem uma fileira de opções logo acima.
+- **Embaixo, à esquerda:** o quadro do aldeão selecionado (busto, vida, ofício, o que está fazendo), com **Ficha** e **Seguir**.
+- **Embaixo, à direita:** o corte do subterrâneo e a velocidade do jogo.
+- **Em cima, à direita:** o relógio com a barra do dia (clique para o menu) e os números da vila.
+- **Em cima, à esquerda:** avisos que somem sozinhos (clique para abrir o diário) e o pedido de quem quer morar na vila.
+- **Janelas:** Moradores (todos numa tabela, com ficha e trabalhos gerais), Ficha (atributos, necessidades, trocar de ofício), Ofícios (receitas em ícones, ingredientes que você tem, fazer agora / manter no estoque / repetir, e a aba de pedidos) e Cidade (geral, estoque, metas, diário, vizinhos).
+
+## Controles
+
+| Ação | Tecla |
+| --- | --- |
+| Mover a câmera | WASD ou setas (Shift mais rápido) |
+| Girar e inclinar | segurar o botão direito (ou o do meio) e arrastar; Q / E também giram |
+| Aproximar | roda do mouse |
+| Selecionar aldeão | clique nele, ou no rosto dele na janela Moradores |
+| Cancelar ferramenta / fechar janela | clique com o botão direito (sem arrastar) ou Esc |
+| Cidade, Moradores, Ofícios, Vizinhos, Diário | I, C, K, T, J |
+| Construir, Colocar, Zonas (abrem as opções) | B, P, Z |
+| Cortar árvores, Escavar, Estoque, Campo, Escada | H, M, O, F, L |
+| Velocidade: pausa, 1×, 2×, 4× | 1, 2, 3, 4 |
+| Ver o subterrâneo | [ e ] (ou Page Down / Page Up, ou Ctrl + roda), uma camada por vez; \ ou Home voltam à superfície |
+| Girar objeto ao colocar | R |
+| Pausa, salvar, ajuda | Esc (sem nada aberto nem selecionado) ou clique no relógio |
+
+## O que existe
+
+- **Mundo:** terreno em patamares e paredões, rios até o mar, erosão, cavernas, vales, árvores e arbustos de frutinhas; água com simulação por voxels.
+- **Aldeões:** andam por caminho (sobem até 2 voxels; escadas e andaimes para mais), comem do estoque (mesa e cadeira dão ânimo), dormem (cama dá ânimo), têm ânimo, pensamentos, traços de personalidade e experiência por profissão (iniciante, experiente, especialista). Cada um nasce com três atributos principais de 1 a 6 — mente, corpo e espírito, somando 10 — e oito atributos derivados, cada um 10 × o principal + um bônus sorteado de 1 a 9: diligência (descansa mais depressa) e curiosidade (experiência extra) vêm da mente; músculo (cortar, minerar, carregar), velocidade (77 + 3 × corpo + 0 a 5; andar) e resistência (pontos de vida) vêm do corpo; coragem, força de vontade (recupera vida) e compaixão vêm do espírito. Construir e plantar usam o corpo, fabricar usa a mente. A vida cai com fome ou exaustão (ninguém morre; fraco, só fica lento). Coragem e compaixão ainda não fazem nada: esperam combate, animais e cura. A ficha mostra o busto, os atributos e para que ofício a pessoa leva jeito. Fila de até 7 tarefas de produção.
+- **Profissões:** lenhador (machado), minerador (picareta), fazendeiro (enxada), carpinteiro (serrote), cozinheiro (concha); trabalhadores fazem o resto. Cada aldeão pode ou não construir e carregar.
+- **Trabalho físico:** tudo é carregado de verdade, entre estoque, obra e oficina. Ferramentas: estoque, campo, cortar, colher, escavar, casa (3 tamanhos), escada, oficinas (bancada, forno, serraria, moinho), móveis (cama, mesa, cadeira) e engenharia (roda d'água, eixos, caixas de engrenagem, manivela).
+- **Construção:** planta, depois etapas (fundação, paredes, telhado), depois andaimes montados e desmontados sozinhos. Faltou tábua? A obra pede ao carpinteiro.
+- **Produção:** pedidos de fazer, repetir ou manter estoque, com motivo de bloqueio visível e pedidos automáticos para insumos que faltam (pão → farinha → trigo).
+- **Máquinas:** a roda d'água gera força com a água que cai; eixos e engrenagens levam a força à serraria e ao moinho, que trabalham até 3× mais rápido.
+- **Cidades vizinhas:** Pedravale e Ribeirão do Sol. Comerciantes vêm a pé, há compra e venda pelo estoque, pedidos das cidades e relação que melhora com o comércio. Imigrantes pedem para morar na vila.
+- **Metas:** 8 marcos opcionais com recompensa em moedas.
+- **Ambiente:** ciclo de dia e noite, fogueira, vaga-lumes, fumaça nas chaminés, coelhos e cervos, sons.
+- **Salvar:** a vila é salva sozinha a cada dia; pelo menu também. O menu inicial continua a vila salva.
+
+## Limites conhecidos
+
+- **Água:** a que se moveu não é salva (volta ao estado gerado). Não há correnteza, e só a roda de cima funciona.
+- **Peças mecânicas e móveis:** não são voxels; a água os atravessa.
+- **Comerciantes:** os de passagem não são salvos; o próximo chega no horário normal.
+- **Animais:** só de ambiente (sem caça ou criação ainda).
+- **Shader dos brilhos (fogueira e vaga-lumes):** para um build, inclua `Universal Render Pipeline/Unlit` nos shaders sempre incluídos.
+
+## Créditos
+
+- Sprites da interface e sons: [Kenney](https://kenney.nl), licença CC0 (UI Pack Adventure, Board Game Icons, Generic Items, Interface Sounds, RPG Audio, Impact Sounds). Recoloridos para a paleta do jogo. Licenças em `Assets/Game/Client/Resources/Sprites` e `.../Sounds`.
+
+## Testes
+
+Unity: Window → General → Test Runner. São 98 testes no modo de edição (mundo, água, construção, máquinas, aldeões, profissões, comida, comércio, save, desempenho com 12 aldeões) e testes no modo de jogo. As capturas (`*Capture`) só rodam quando escolhidas.

@@ -1,0 +1,174 @@
+using System.Collections.Generic;
+using Hearth.Village;
+using Hearth.Voxels;
+using Unity.Entities;
+using Unity.Mathematics;
+using UnityEngine;
+
+namespace Hearth.Client
+{
+    /// <summary>
+    /// Rabbits and deer wandering around the view, for life in the landscape. Ambient only (no
+    /// hunting or herding yet): they graze, hop or walk to a nearby spot on the same level, and keep
+    /// their distance from villagers. They are not saved; new ones appear around the camera.
+    /// </summary>
+    public class Wildlife : MonoBehaviour
+    {
+        public Camera Camera;
+        public int Count = 10;
+
+        enum Kind { Rabbit, Deer }
+
+        class Critter
+        {
+            public Kind Kind;
+            public Vector3 Position;
+            public Vector3 Target;
+            public float Heading;
+            public float Wait;
+            public float Phase;
+        }
+
+        readonly List<Critter> _critters = new List<Critter>();
+        Unity.Mathematics.Random _random = new Unity.Mathematics.Random(4242);
+        readonly List<Vector3> _villagers = new List<Vector3>();
+
+        static readonly Color RabbitFur = Cozy.Hex(0xC9B49A);
+        static readonly Color RabbitBelly = Cozy.Hex(0xF2E8D8);
+        static readonly Color DeerFur = Cozy.Hex(0xA8714A);
+        static readonly Color DeerDark = Cozy.Hex(0x6E4A32);
+        static readonly Color Nose = Cozy.Hex(0x4B3B2C);
+
+        void LateUpdate()
+        {
+            if (!GameBootstrap.Playing || !Cubes.Ready || Camera == null) return;
+            var world = World.DefaultGameObjectInjectionWorld;
+            if (world == null) return;
+            EntityManager em = world.EntityManager;
+            // Animals follow the game's speed (and stop when it is paused).
+            float dt = Time.deltaTime * em.GetComponentData<Hearth.Voxels.Construction.ColonyClock>(Hearth.Voxels.Construction.Colony.Ensure(em)).TimeScale;
+
+            _villagers.Clear();
+            using (var q = em.CreateEntityQuery(typeof(VillagerBody)))
+            using (var bodies = q.ToComponentDataArray<VillagerBody>(Unity.Collections.Allocator.Temp))
+                foreach (VillagerBody b in bodies) _villagers.Add(b.Position);
+
+            VoxelReader reader = VoxelReader.Create(em);
+            Vector3 focus = Camera.transform.position + Camera.transform.forward * 40f;
+            while (_critters.Count < Count)
+            {
+                if (!TrySpot(ref reader, focus, 45f, out Vector3 spot)) break;
+                _critters.Add(new Critter
+                {
+                    Kind = _random.NextFloat() < 0.65f ? Kind.Rabbit : Kind.Deer,
+                    Position = spot,
+                    Target = spot,
+                    Heading = _random.NextFloat(0f, 360f),
+                    Wait = _random.NextFloat(0f, 4f),
+                    Phase = _random.NextFloat(0f, 10f),
+                });
+            }
+
+            for (int i = _critters.Count - 1; i >= 0; i--)
+            {
+                Critter c = _critters[i];
+                if (Vector3.Distance(c.Position, focus) > 90f) { _critters.RemoveAt(i); continue; }
+                Step(ref reader, c, dt);
+                Draw(c);
+            }
+        }
+
+        bool TrySpot(ref VoxelReader reader, Vector3 around, float radius, out Vector3 spot)
+        {
+            for (int attempt = 0; attempt < 6; attempt++)
+            {
+                float2 offset = _random.NextFloat2Direction() * _random.NextFloat(8f, radius);
+                var column = new int2((int)math.floor(around.x + offset.x), (int)math.floor(around.z + offset.y));
+                if (Hearth.Village.Nav.TryStandNear(ref reader, column, (int)around.y, 14, out int3 feet)
+                    && !reader.IsSolid(feet) && reader.Block(feet - new int3(0, 1, 0)) is BlockIds.Grass or BlockIds.GrassDark or BlockIds.ColdGrass)
+                {
+                    spot = new Vector3(feet.x + 0.5f, feet.y, feet.z + 0.5f);
+                    return true;
+                }
+            }
+            spot = default;
+            return false;
+        }
+
+        void Step(ref VoxelReader reader, Critter c, float dt)
+        {
+            // Keep away from villagers.
+            foreach (Vector3 v in _villagers)
+            {
+                Vector3 away = c.Position - v;
+                away.y = 0f;
+                if (away.sqrMagnitude < 25f && away.sqrMagnitude > 0.01f)
+                {
+                    Vector3 flee = c.Position + away.normalized * 6f;
+                    var column = new int2((int)math.floor(flee.x), (int)math.floor(flee.z));
+                    if (Hearth.Village.Nav.TryStandNear(ref reader, column, (int)c.Position.y, 1, out int3 feet))
+                    {
+                        c.Target = new Vector3(feet.x + 0.5f, feet.y, feet.z + 0.5f);
+                        c.Wait = 0f;
+                    }
+                }
+            }
+
+            Vector3 to = c.Target - c.Position;
+            to.y = 0f;
+            if (to.magnitude < 0.1f)
+            {
+                c.Wait -= dt;
+                if (c.Wait > 0f) return;
+                c.Wait = _random.NextFloat(2f, 7f);
+                float2 o = _random.NextFloat2Direction() * _random.NextFloat(2f, 6f);
+                var column = new int2((int)math.floor(c.Position.x + o.x), (int)math.floor(c.Position.z + o.y));
+                if (Hearth.Village.Nav.TryStandNear(ref reader, column, (int)c.Position.y, 1, out int3 feet))
+                    c.Target = new Vector3(feet.x + 0.5f, feet.y, feet.z + 0.5f);
+                return;
+            }
+            float speed = c.Kind == Kind.Rabbit ? 2.4f : 1.8f;
+            Vector3 move = to.normalized * Mathf.Min(to.magnitude, speed * dt);
+            c.Position += move;
+            c.Position.y = Mathf.MoveTowards(c.Position.y, c.Target.y, dt * 3f);
+            c.Heading = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+            c.Phase += dt * (c.Kind == Kind.Rabbit ? 9f : 7f);
+        }
+
+        void Draw(Critter c)
+        {
+            bool moving = (c.Target - c.Position).sqrMagnitude > 0.01f;
+            float hop = c.Kind == Kind.Rabbit && moving ? Mathf.Abs(Mathf.Sin(c.Phase)) * 0.35f : 0f;
+            float graze = !moving ? Mathf.Max(0f, Mathf.Sin(Time.time * 0.8f + c.Phase)) : 0f;
+            Matrix4x4 root = Matrix4x4.TRS(c.Position + new Vector3(0, hop, 0), Quaternion.Euler(0, c.Heading, 0), Vector3.one);
+            if (c.Kind == Kind.Rabbit)
+            {
+                Cubes.Box(root, new Vector3(0, 0.22f, -0.05f), new Vector3(0.34f, 0.3f, 0.5f), RabbitFur);
+                Cubes.Box(root, new Vector3(0, 0.18f, 0.02f), new Vector3(0.26f, 0.2f, 0.36f), RabbitBelly);
+                Matrix4x4 head = root * Matrix4x4.TRS(new Vector3(0, 0.36f - graze * 0.15f, 0.24f), Quaternion.Euler(graze * 30f, 0, 0), Vector3.one);
+                Cubes.Box(head, Vector3.zero, new Vector3(0.26f, 0.24f, 0.26f), RabbitFur);
+                Cubes.Box(head, new Vector3(-0.07f, 0.22f, -0.04f), new Vector3(0.07f, 0.26f, 0.05f), RabbitFur);
+                Cubes.Box(head, new Vector3(0.07f, 0.22f, -0.04f), new Vector3(0.07f, 0.26f, 0.05f), RabbitFur);
+                Cubes.Box(head, new Vector3(0, -0.02f, 0.135f), new Vector3(0.06f, 0.05f, 0.02f), Nose, null, false);
+                Cubes.Box(root, new Vector3(0, 0.26f, -0.32f), new Vector3(0.12f, 0.12f, 0.1f), RabbitBelly);
+                return;
+            }
+            float step = moving ? Mathf.Sin(c.Phase) * 25f : 0f;
+            Cubes.Box(root, new Vector3(0, 1.05f, 0), new Vector3(0.5f, 0.5f, 1.1f), DeerFur);
+            for (int i = 0; i < 4; i++)
+            {
+                float side = (i & 1) == 0 ? -0.17f : 0.17f;
+                float front = i < 2 ? 0.4f : -0.4f;
+                Matrix4x4 hip = root * Matrix4x4.TRS(new Vector3(side, 0.85f, front), Quaternion.Euler((i == 0 || i == 3 ? step : -step), 0, 0), Vector3.one);
+                Cubes.Box(hip, new Vector3(0, -0.42f, 0), new Vector3(0.12f, 0.85f, 0.12f), DeerDark);
+            }
+            Matrix4x4 neck = root * Matrix4x4.TRS(new Vector3(0, 1.25f, 0.5f), Quaternion.Euler(-35f + graze * 85f, 0, 0), Vector3.one);
+            Cubes.Box(neck, new Vector3(0, 0.25f, 0), new Vector3(0.22f, 0.55f, 0.22f), DeerFur);
+            Cubes.Box(neck, new Vector3(0, 0.58f, 0.12f), new Vector3(0.28f, 0.28f, 0.42f), DeerFur);
+            Cubes.Box(neck, new Vector3(-0.1f, 0.78f, 0.02f), new Vector3(0.08f, 0.16f, 0.06f), DeerDark);
+            Cubes.Box(neck, new Vector3(0.1f, 0.78f, 0.02f), new Vector3(0.08f, 0.16f, 0.06f), DeerDark);
+            Cubes.Box(neck, new Vector3(0, 0.56f, 0.34f), new Vector3(0.1f, 0.08f, 0.04f), Nose, null, false);
+            Cubes.Box(root, new Vector3(0, 1.2f, -0.58f), new Vector3(0.14f, 0.18f, 0.08f), RabbitBelly);
+        }
+    }
+}

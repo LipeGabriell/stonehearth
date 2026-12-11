@@ -47,6 +47,7 @@ namespace Hearth.Voxels
             {
                 Active = new NativeParallelHashSet<int3>(4096, Allocator.Persistent),
                 Springs = new NativeList<WaterSpring>(64, Allocator.Persistent),
+                FlowProbes = new NativeParallelHashMap<int3, int>(64, Allocator.Persistent),
             };
             _entity = state.EntityManager.CreateEntity(typeof(WaterState), typeof(WaterSettings));
             state.EntityManager.SetName(_entity, "WaterSimulation");
@@ -62,6 +63,7 @@ namespace Hearth.Voxels
         {
             if (_owned.Active.IsCreated) _owned.Active.Dispose();
             if (_owned.Springs.IsCreated) _owned.Springs.Dispose();
+            if (_owned.FlowProbes.IsCreated) _owned.FlowProbes.Dispose();
         }
 
         [BurstCompile]
@@ -125,6 +127,7 @@ namespace Hearth.Voxels
                     Access = access,
                     Active = _owned.Active,
                     Springs = _owned.Springs,
+                    Probes = _owned.FlowProbes,
                     MaxCells = settings.MaxCellsPerStep,
                     Step = waterState.Step,
                 }.Run();
@@ -132,6 +135,7 @@ namespace Hearth.Voxels
             }
             waterState.Active = _owned.Active;
             waterState.Springs = _owned.Springs;
+            waterState.FlowProbes = _owned.FlowProbes;
             state.EntityManager.SetComponentData(_entity, waterState);
         }
 
@@ -250,6 +254,7 @@ namespace Hearth.Voxels
         public WaterAccess Access;
         public NativeParallelHashSet<int3> Active;
         [ReadOnly] public NativeList<WaterSpring> Springs;
+        public NativeParallelHashMap<int3, int> Probes;
         public int MaxCells;
         public long Step;
 
@@ -306,6 +311,8 @@ namespace Hearth.Voxels
                     int fall = math.min(a, Water.Max - b);
                     if (fall > 0)
                     {
+                        if (Probes.TryGetValue(p, out int counted))
+                            Probes[p] = counted + fall;
                         Access.Set(below, (byte)(b + fall));
                         WaterAccess.Wake(Active, below);
                         a -= fall;

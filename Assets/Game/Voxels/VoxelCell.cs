@@ -40,6 +40,26 @@ namespace Hearth.Voxels
         /// Drawn as an opaque block for now; not solid for walking.</summary>
         public const ushort Water = 13;
 
-        public const int Count = 14;
+        // Building materials and construction helpers.
+        public const ushort Planks = 14;
+        public const ushort StoneBrick = 15;
+        public const ushort RoofTiles = 16;
+        /// <summary>Temporary scaffolding: solid to stand on, but never counts as support for a building.</summary>
+        public const ushort Scaffold = 17;
+        /// <summary>Dark wood, for axles, gearboxes and machine frames.</summary>
+        public const ushort DarkWood = 18;
+
+        // Flora and farming.
+        public const ushort Log = 19;
+        public const ushort OakLeaves = 20;
+        public const ushort PineLeaves = 21;
+        /// <summary>A berry bush: not solid (villagers walk through it), harvested for berries.</summary>
+        public const ushort BerryBush = 22;
+        /// <summary>Tilled soil of a field.</summary>
+        public const ushort Farmland = 23;
+        /// <summary>A ladder: not solid, and villagers climb up and down through it.</summary>
+        public const ushort Ladder = 24;
+
+        public const int Count = 25;
     }
 }

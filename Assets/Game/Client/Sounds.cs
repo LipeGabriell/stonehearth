@@ -1,0 +1,129 @@
+using System.Collections.Generic;
+using Hearth.Village;
+using Hearth.Voxels.Mechanics;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+using UnityEngine;
+
+namespace Hearth.Client
+{
+    /// <summary>Short sounds from Resources/Sounds (Kenney CC0 packs), played quietly: the village should sound calm.</summary>
+    public static class Sounds
+    {
+        public static float Volume = 0.6f;
+        static AudioSource s_ui;
+        static readonly Dictionary<string, AudioClip> s_clips = new Dictionary<string, AudioClip>();
+
+        static AudioClip Clip(string name)
+        {
+            if (!s_clips.TryGetValue(name, out AudioClip clip))
+            {
+                clip = Resources.Load<AudioClip>("Sounds/" + name);
+                s_clips[name] = clip;
+            }
+            return clip;
+        }
+
+        /// <summary>A two-dimensional interface sound.</summary>
+        public static void Ui(string name, float volume = 0.5f)
+        {
+            AudioClip clip = Clip(name);
+            if (clip == null) return;
+            if (s_ui == null)
+            {
+                var go = new GameObject("Interface sounds");
+                Object.DontDestroyOnLoad(go);
+                s_ui = go.AddComponent<AudioSource>();
+                s_ui.spatialBlend = 0f;
+                s_ui.playOnAwake = false;
+            }
+            s_ui.PlayOneShot(clip, volume * Volume);
+        }
+
+        /// <summary>A sound in the world: one of name_0..name_2 at random, quieter with distance.</summary>
+        public static void At(string name, Vector3 position, float volume = 0.35f)
+        {
+            AudioClip clip = Clip(name + "_" + UnityEngine.Random.Range(0, 3));
+            if (clip == null) return;
+            AudioSource.PlayClipAtPoint(clip, position, volume * Volume);
+        }
+    }
+
+    /// <summary>
+    /// The sounds of a working village: axes on wood, picks on stone, planks being laid, pots in
+    /// the kitchen, hoes in the field; plus gentle chimes for news in the diary.
+    /// </summary>
+    public class VillageSounds : MonoBehaviour
+    {
+        public Camera Camera;
+        readonly Dictionary<Entity, float> _next = new Dictionary<Entity, float>();
+        int _lastLog = -1;
+        string _lastLine = "";
+
+        static string SoundFor(EntityManager em, in VillagerTask task)
+        {
+            switch (task.Kind)
+            {
+                case TaskKind.Chop: return "chop";
+                case TaskKind.Mine: return "mine";
+                case TaskKind.Build:
+                case TaskKind.Scaffold:
+                case TaskKind.TakeDown:
+                case TaskKind.BuildObject: return "build";
+                case TaskKind.Till:
+                case TaskKind.Plant:
+                case TaskKind.Harvest:
+                case TaskKind.Forage: return "farm";
+                case TaskKind.Craft:
+                    if (em.Exists(task.Entity) && em.HasComponent<MechanicalPart>(task.Entity))
+                    {
+                        PartKind station = em.GetComponentData<MechanicalPart>(task.Entity).Kind;
+                        if (station == PartKind.Oven || station == PartKind.Millstone) return "cook";
+                    }
+                    return "craft";
+                default: return null;
+            }
+        }
+
+        void Update()
+        {
+            if (!GameBootstrap.Playing || Camera == null) return;
+            var world = World.DefaultGameObjectInjectionWorld;
+            if (world == null) return;
+            EntityManager em = world.EntityManager;
+            float scale = em.GetComponentData<Hearth.Voxels.Construction.ColonyClock>(Hearth.Voxels.Construction.Colony.Ensure(em)).TimeScale;
+            if (scale <= 0f) return;
+
+            using (var q = em.CreateEntityQuery(typeof(VillagerBody), typeof(VillagerTask)))
+            using (var entities = q.ToEntityArray(Allocator.Temp))
+            {
+                foreach (Entity v in entities)
+                {
+                    VillagerBody body = em.GetComponentData<VillagerBody>(v);
+                    if (!body.Working) continue;
+                    string sound = SoundFor(em, em.GetComponentData<VillagerTask>(v));
+                    if (sound == null) continue;
+                    Vector3 at = (Vector3)(float3)body.Position + Vector3.up;
+                    if (Vector3.Distance(at, Camera.transform.position) > 70f) continue;
+                    _next.TryGetValue(v, out float next);
+                    if (Time.time < next) continue;
+                    _next[v] = Time.time + UnityEngine.Random.Range(0.55f, 0.8f) / Mathf.Max(1f, scale * 0.5f);
+                    Sounds.At(sound, at);
+                }
+            }
+
+            // News in the diary.
+            DynamicBuffer<ColonyMessage> log = em.GetBuffer<ColonyMessage>(Hearth.Voxels.Construction.Colony.Ensure(em));
+            if (log.Length == 0) return;
+            string line = log[log.Length - 1].Text.ToString();
+            if (_lastLog < 0) { _lastLog = log.Length; _lastLine = line; return; }
+            if (line == _lastLine) return;
+            _lastLine = line;
+            if (line.StartsWith("Meta cumprida")) Sounds.Ui("goal", 0.45f);
+            else if (line.Contains("comerciante")) Sounds.Ui("coins", 0.5f);
+            else if (line.StartsWith("Não")) Sounds.Ui("error", 0.4f);
+            else Sounds.Ui("message", 0.3f);
+        }
+    }
+}
