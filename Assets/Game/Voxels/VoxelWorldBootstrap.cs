@@ -35,7 +35,8 @@ namespace Hearth.Voxels
                 throw new ArgumentException($"Generator version {config.GeneratorVersion} is not available (current: {TerrainGenerator.CurrentVersion}).");
         }
 
-        /// <summary>Create the config singleton. Throws if the world already has one.</summary>
+        /// <summary>Create the config singleton and build the world map (sea, rivers, erosion)
+        /// for the whole world. Throws if the world already has one.</summary>
         public static Entity CreateWorld(EntityManager em, VoxelWorldConfig config)
         {
             Validate(config);
@@ -45,10 +46,22 @@ namespace Hearth.Voxels
                     throw new InvalidOperationException("This ECS world already has a VoxelWorldConfig.");
             }
 
-            Entity entity = em.CreateEntity(typeof(VoxelWorldConfig));
+            Entity entity = em.CreateEntity(typeof(VoxelWorldConfig), typeof(WorldMapData));
             em.SetName(entity, "VoxelWorldConfig");
             em.SetComponentData(entity, config);
+            int2 worldSize = config.WorldSizeInColumns * config.SubchunkSize.xz;
+            em.SetComponentData(entity, new WorldMapData { Map = WorldMap.Create(config.Seed, worldSize, Allocator.Persistent) });
             return entity;
+        }
+
+        /// <summary>The terrain context of a created world (seed and world map, no feature-site
+        /// table): enough to query single columns from main-thread code.</summary>
+        public static TerrainContext TerrainContextOf(EntityManager em)
+        {
+            using var query = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+            var config = query.GetSingleton<VoxelWorldConfig>();
+            var map = query.GetSingleton<WorldMapData>().Map;
+            return TerrainContext.For(config.Seed, map);
         }
 
         static Entity StateEntity(EntityManager em)
@@ -82,25 +95,23 @@ namespace Hearth.Voxels
             using var topBlocks = new NativeArray<ushort>(area.x * area.y, Allocator.TempJob);
             using var lowestFloors = new NativeArray<int>(area.x * area.y, Allocator.TempJob);
             int2 origin = minColumn * size.xz - 1;
-            float2 seedOffset = TerrainGenerator.SeedOffset(config.Seed);
-            var sites = FeatureSiteGrid.Create(origin, origin + area - 1, seedOffset, Allocator.TempJob);
+            TerrainContext ctx = TerrainContextOf(em).WithSites(origin, origin + area - 1, Allocator.TempJob);
             new TerrainColumnJob
             {
                 Width = area.x,
                 Origin = origin,
-                SeedOffset = seedOffset,
-                Sites = sites,
+                Context = ctx,
                 Heights = heights,
                 TopBlocks = topBlocks,
                 LowestFloors = lowestFloors,
             }.Schedule(heights.Length, 256).Complete();
-            sites.Dispose();
+            ctx.Sites.Dispose();
 
             for (int cz = 0; cz < columns.y; cz++)
             for (int cx = 0; cx < columns.x; cx++)
             {
-                // Down to the lowest floor (cave floors included) of this column and its border,
-                // up to the highest surface.
+                // Down to the lowest floor (cave and river floors included) of this column and its
+                // border, up to the highest surface or water.
                 int lo = int.MaxValue, hi = int.MinValue;
                 for (int z = 0; z < size.z + 2; z++)
                 for (int x = 0; x < size.x + 2; x++)

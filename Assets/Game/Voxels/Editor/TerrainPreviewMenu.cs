@@ -47,14 +47,24 @@ namespace Hearth.Voxels.EditorTools
             const int subchunkWidth = 16;
             var size = new int2(subchunks * subchunkWidth);
 
-            Texture2D map = TerrainPreview.RenderReliefMap(seed, size, subchunkWidth);
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
-            File.WriteAllBytes(path, map.EncodeToPNG());
-            UnityEngine.Object.DestroyImmediate(map);
+            using var worldMap = WorldMap.Create(seed, size, Allocator.TempJob);
+            TerrainContext ctx = TerrainContext.For(seed, worldMap);
 
-            using NativeArray<int> heights = TerrainPreview.ComputeHeights(seed, int2.zero, size, Allocator.TempJob);
+            Texture2D relief = TerrainPreview.RenderReliefMap(ctx, size, subchunkWidth);
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+            File.WriteAllBytes(path, relief.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(relief);
+
+            using NativeArray<int> heights = TerrainPreview.ComputeHeights(ctx, int2.zero, size, Allocator.TempJob);
             TerrainPreview.Stats stats = TerrainPreview.Measure(heights, size);
-            Debug.Log($"[TerrainPreview] seed {seed}, {subchunks}x{subchunks} subchunks ({size.x}x{size.y} voxels): {stats}. Saved {path}");
+            int rivers = 0, sea = 0;
+            for (int i = 0; i < worldMap.Height.Length; i++)
+            {
+                if (worldMap.IsSea(i)) sea++;
+                else if (worldMap.IsRiver(i)) rivers++;
+            }
+            Debug.Log($"[TerrainPreview] seed {seed}, {subchunks}x{subchunks} subchunks ({size.x}x{size.y} voxels): {stats}. " +
+                      $"Sea {sea / (float)worldMap.Height.Length:P0} of the map, river cells {rivers}, coast side {worldMap.CoastSide}. Saved {path}");
         }
     }
 }

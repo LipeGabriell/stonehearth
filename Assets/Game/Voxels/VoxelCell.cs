@@ -36,7 +36,10 @@ namespace Hearth.Voxels
         public const ushort SandDark = 10;
         public const ushort Snow = 11;
         public const ushort ColdGrass = 12;
+        /// <summary>Static water for rivers and the sea, until the water simulation takes over.
+        /// Drawn as an opaque block for now; not solid for walking.</summary>
+        public const ushort Water = 13;
 
-        public const int Count = 13;
+        public const int Count = 14;
     }
 }

@@ -30,6 +30,7 @@ namespace Hearth.Voxels
         public void OnCreate(ref SystemState state)
         {
             state.RequireForUpdate<VoxelWorldConfig>();
+            state.RequireForUpdate<WorldMapData>();
 
             var em = state.EntityManager;
             _subchunkArchetype = em.CreateArchetype(
@@ -62,6 +63,12 @@ namespace Hearth.Voxels
             if (_owned.LoadedSubchunks.IsCreated) _owned.LoadedSubchunks.Dispose();
             if (_owned.Deltas.IsCreated) _owned.Deltas.Dispose();
             if (_owned.DeltaIndex.IsCreated) _owned.DeltaIndex.Dispose();
+
+            // The world map lives on the config entity; this system outlives every reader of it.
+            using var maps = state.EntityManager.CreateEntityQuery(typeof(WorldMapData));
+            using var mapData = maps.ToComponentDataArray<WorldMapData>(Allocator.Temp);
+            foreach (WorldMapData data in mapData)
+                data.Map.Dispose();
         }
 
         [BurstCompile]
@@ -127,8 +134,8 @@ namespace Hearth.Voxels
                 minVoxel = math.min(minVoxel, origin);
                 maxVoxel = math.max(maxVoxel, origin + config.SubchunkSize.xz - 1);
             }
-            float2 seedOffset = TerrainGenerator.SeedOffset(config.Seed);
-            var sites = FeatureSiteGrid.Create(minVoxel, maxVoxel, seedOffset, Allocator.TempJob);
+            var map = SystemAPI.GetSingleton<WorldMapData>().Map;
+            TerrainContext ctx = TerrainContext.For(config.Seed, map).WithSites(minVoxel, maxVoxel, Allocator.TempJob);
 
             _cells.Update(ref state);
             var job = new GenerateSubchunksJob
@@ -139,15 +146,14 @@ namespace Hearth.Voxels
                 Deltas = _owned.Deltas,
                 DeltaIndex = _owned.DeltaIndex,
                 Config = config,
-                SeedOffset = seedOffset,
-                Sites = sites,
+                Context = ctx,
             };
             // Completed here for now: callers can read a subchunk right after the update that
             // loaded it. Spreading generation across frames is a later, measured change.
             state.Dependency = job.Schedule(entities.Length, 1, state.Dependency);
             state.Dependency.Complete();
 
-            sites.Dispose();
+            ctx.Sites.Dispose();
             entities.Dispose();
             coords.Dispose();
         }

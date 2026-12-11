@@ -96,7 +96,7 @@ namespace Hearth.Voxels.Tests
             yield return Capture("terrain-closer.png");
 
             // One close look at the valley and cave mouth nearest the middle of the area.
-            float2 offset = TerrainGenerator.SeedOffset(Seed);
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             float2 middle = (float2)area * 0.5f;
             foreach (FeatureKind kind in new[] { FeatureKind.Valley, FeatureKind.CaveMouth })
             {
@@ -106,7 +106,7 @@ namespace Hearth.Voxels.Tests
                 for (int cx = 1; cx < cells - 1; cx++)
                 for (int cz = 1; cz < cells - 1; cz++)
                 {
-                    if (!TerrainGenerator.TryGetFeatureSite(new int2(cx, cz), offset, out FeatureSite site) || site.Kind != kind)
+                    if (!TerrainGenerator.TryGetFeatureSite(new int2(cx, cz), ctx, out FeatureSite site) || site.Kind != kind)
                         continue;
                     float d = math.distance(site.Anchor, middle);
                     if (d < nearestDistance)
@@ -128,6 +128,37 @@ namespace Hearth.Voxels.Tests
                 _camera.transform.LookAt(focus);
                 Debug.Log($"[TerrainOverviewCapture] {kind} at {nearest.Anchor}, levels {nearest.LowerLevel}->{nearest.UpperLevel}");
                 yield return Capture($"terrain-{kind.ToString().ToLowerInvariant()}.png");
+            }
+
+            // A waterfall: the river cell nearest the middle whose downstream cell is a level lower.
+            WorldMap map = ctx.Map;
+            int fall = -1, mouth = -1;
+            float fallDistance = float.MaxValue, mouthDistance = float.MaxValue;
+            for (int i = 0; i < map.Height.Length; i++)
+            {
+                if (!map.IsRiver(i)) continue;
+                int r = map.Downstream[i];
+                float d = math.distance(WorldMap.CellCentre(map.CellOfIndex(i)), middle);
+                bool steps = math.floor(map.Height[i] / TerrainGenerator.TerraceStep) > math.floor(math.max(map.Height[r], WorldMap.SeaLevel) / TerrainGenerator.TerraceStep);
+                if (steps && !map.IsSea(r) && d < fallDistance) { fallDistance = d; fall = i; }
+                if (map.IsSea(r) && d < mouthDistance) { mouthDistance = d; mouth = i; }
+            }
+            Assert.GreaterOrEqual(fall, 0, "the area has a waterfall");
+            Assert.GreaterOrEqual(mouth, 0, "a river reaches the sea");
+            foreach ((int cell, string name, float distance, float height) in new[] { (fall, "waterfall", 45f, 30f), (mouth, "river-mouth", 90f, 70f) })
+            {
+                float2 a = TerrainGenerator.RiverPoint(map.CellOfIndex(cell), ctx.SeedOffset);
+                float2 b = TerrainGenerator.RiverPoint(map.CellOfIndex(map.Downstream[cell]), ctx.SeedOffset);
+                float2 mid = (a + b) * 0.5f;
+                int top = TerrainGenerator.Column((int)mid.x, (int)mid.y, ctx).TopHeight;
+                var focus = new Vector3(mid.x, top, mid.y);
+                float2 flow = math.normalizesafe(b - a);
+                // Look upstream at it, from downstream and a little to the side.
+                var from = new Vector3(flow.x, 0f, flow.y) * distance + new Vector3(-flow.y, 0f, flow.x) * distance * 0.4f;
+                _camera.transform.position = focus + from + Vector3.up * height;
+                _camera.transform.LookAt(focus);
+                Debug.Log($"[TerrainOverviewCapture] {name} at {mid}");
+                yield return Capture($"terrain-{name}.png");
             }
         }
 

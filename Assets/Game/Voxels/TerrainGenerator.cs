@@ -28,7 +28,15 @@ namespace Hearth.Voxels
         /// CaveFloor+CaveHeight); 0 when the column has no cave.</summary>
         public int CaveHeight;
 
+        /// <summary>Top of the water standing on this column (sea or river): water fills
+        /// Surface+1..WaterTop. At or below Surface when the column is dry.</summary>
+        public int WaterTop;
+
         public bool HasCave => CaveHeight > 0;
+        public bool HasWater => WaterTop > Surface;
+
+        /// <summary>Highest voxel that is not air: the water surface if any, else the ground.</summary>
+        public int TopHeight => math.max(Surface, WaterTop);
 
         /// <summary>Lowest ground a villager can stand on in this column: the cave floor if
         /// there is a cave, otherwise the surface.</summary>
@@ -84,7 +92,11 @@ namespace Hearth.Voxels
     /// own world coordinates, never on which subchunks were generated before, so borders always
     /// match whatever order subchunks load in.
     ///
-    /// Version 11, in the Stonehearth spirit:
+    /// Version 12, in the Stonehearth spirit:
+    /// - Macro shape: a WorldMap computed once per world (sea on one coast, drainage, stream-power
+    ///   and hillslope erosion) gives the height the terraces are cut from, so valleys follow
+    ///   where water runs. Rivers are channels along the map's drainage, stepping down at
+    ///   cliffs as waterfalls, ending in the sea. Water is a static block for now.
     /// - Shape: wide flat terraces separated by hard cliffs averaging 12.5 voxels (five 2.5-voxel
     ///   villagers); climbing between levels always needs stairs. No natural slopes or ramps:
     ///   smooth one-voxel slopes, stepped slopes, ramps and landslides were all tried and rejected.
@@ -100,12 +112,12 @@ namespace Hearth.Voxels
     ///   humidity fields, with temperature dropping with altitude. The highest levels show bare
     ///   rock. Cliff faces show horizontal rock bands; flat ground has darker patches.
     /// TerrainPreview / the Hearth > Terrain menu exports a relief map for judging a seed.
-    /// Rivers, lakes and the cave network come later; bump <see cref="CurrentVersion"/> whenever output for
+    /// Lakes, flowing water and the cave network come later; bump <see cref="CurrentVersion"/> whenever output for
     /// an existing seed changes.
     /// </summary>
     public static class TerrainGenerator
     {
-        public const int CurrentVersion = 11;
+        public const int CurrentVersion = 12;
 
         /// <summary>
         /// Average height of one terrace step, so of a typical cliff: 12.5 voxels, five times a
@@ -207,7 +219,7 @@ namespace Hearth.Voxels
         /// runs. Across the wall the sampling stays fine, so the wall still sits where the
         /// terrain puts it.
         /// </summary>
-        static int RawTerraceIndex(int2 cell, float2 seedOffset)
+        static int RawTerraceIndex(int2 cell, in TerrainContext ctx)
         {
             float2 centre = ((float2)cell + 0.5f) * WallGrain;
             // The axis is chosen once per WallRun x WallRun block, so all cells of a block agree
@@ -215,15 +227,15 @@ namespace Hearth.Voxels
             float2 block = (math.floor((float2)cell / WallRun) * WallRun + WallRun * 0.5f) * WallGrain;
             const float h = 12f;
             float2 slope = new float2(
-                SmoothHeight(block + new float2(h, 0), seedOffset) - SmoothHeight(block - new float2(h, 0), seedOffset),
-                SmoothHeight(block + new float2(0, h), seedOffset) - SmoothHeight(block - new float2(0, h), seedOffset));
+                ctx.Map.HeightAt(block + new float2(h, 0)) - ctx.Map.HeightAt(block - new float2(h, 0)),
+                ctx.Map.HeightAt(block + new float2(0, h)) - ctx.Map.HeightAt(block - new float2(0, h)));
 
             float2 sample = centre;
             if (math.abs(slope.y) >= math.abs(slope.x))
                 sample.x = (math.floor(cell.x / (float)WallRun) * WallRun + WallRun * 0.5f) * WallGrain; // wall runs along x
             else
                 sample.y = (math.floor(cell.y / (float)WallRun) * WallRun + WallRun * 0.5f) * WallGrain; // wall runs along z
-            return (int)math.floor(SmoothHeight(sample + EdgeWarp(sample, seedOffset), seedOffset) / TerraceStep);
+            return (int)math.floor(ctx.Map.HeightAt(sample + EdgeWarp(sample, ctx.SeedOffset)) / TerraceStep);
         }
 
         /// <summary>
@@ -231,12 +243,12 @@ namespace Hearth.Voxels
         /// most common in its 3x3 neighbourhood (keeping its own on ties). One-cell folds along a
         /// wall, pillars and pits disappear; large bays and spurs stay.
         /// </summary>
-        static int MajorityTerraceIndex(int2 cell, float2 seedOffset)
+        static int MajorityTerraceIndex(int2 cell, in TerrainContext ctx)
         {
             var values = new FixedList64Bytes<int>();
             for (int dz = -1; dz <= 1; dz++)
             for (int dx = -1; dx <= 1; dx++)
-                values.Add(RawTerraceIndex(cell + new int2(dx, dz), seedOffset));
+                values.Add(RawTerraceIndex(cell + new int2(dx, dz), ctx));
 
             int own = values[4];
             int best = own;
@@ -255,32 +267,73 @@ namespace Hearth.Voxels
             return best;
         }
 
-        /// <summary>Surface height. Without a FeatureSiteGrid, feature sites are computed on the
-        /// spot: fine for a few columns, slow in bulk.</summary>
-        public static int SurfaceHeight(int x, int z, float2 seedOffset)
+        /// <summary>Ground height (river and sea beds included). Without a feature-site table in
+        /// the context, sites are computed on the spot: fine for a few columns, slow in bulk.</summary>
+        public static int SurfaceHeight(int x, int z, in TerrainContext ctx)
         {
-            var noGrid = default(FeatureSiteGrid);
-            return SurfaceHeight(x, z, seedOffset, noGrid);
-        }
-
-        public static int SurfaceHeight(int x, int z, float2 seedOffset, in FeatureSiteGrid sites)
-        {
-            Shape(new float2(x, z), seedOffset, sites, out int surface, out _, out _);
+            Shape(new float2(x, z), ctx, out int surface, out _, out _, out _);
             return surface;
         }
 
         /// <summary>Terrace level index of the column containing a point, after the majority filter.</summary>
-        static int TerraceIndexAt(float2 p, float2 seedOffset) =>
-            MajorityTerraceIndex((int2)math.floor(p / WallGrain), seedOffset);
+        static int TerraceIndexAt(float2 p, in TerrainContext ctx) =>
+            MajorityTerraceIndex((int2)math.floor(p / WallGrain), ctx);
 
-        /// <summary>Surface height plus any cave opening under it.</summary>
-        static void Shape(float2 p, float2 seedOffset, in FeatureSiteGrid sites, out int surface, out int caveFloor, out int caveHeight)
+        /// <summary>Depth of a river bed below its banks, and of the water surface below the banks.</summary>
+        public const int RiverBedDepth = 3;
+        public const int RiverWaterDepth = 1;
+
+        /// <summary>Where a river passes through a map cell: its centre, nudged by smooth noise
+        /// so that consecutive cells make the river meander instead of running in straight
+        /// 45/90-degree lines. Shared by both segments that meet there, so the channel is unbroken.</summary>
+        public static float2 RiverPoint(int2 cell, float2 seedOffset)
         {
+            float2 q = (float2)cell * 0.23f + seedOffset * 2.3f;
+            return WorldMap.CellCentre(cell) + new float2(noise.snoise(q), noise.snoise(q + 47.3f)) * 3.2f;
+        }
+
+        /// <summary>
+        /// If the column lies in a river channel, the level of the river's banks there. The channel
+        /// follows the map's drainage from cell to downstream cell (through RiverPoint); its level
+        /// comes from the eroded height along that segment, so it only ever steps down
+        /// (waterfalls at cliffs) and never sits below the shore.
+        /// </summary>
+        public static bool RiverLevel(float2 p, in TerrainContext ctx, out int level)
+        {
+            ref readonly WorldMap map = ref ctx.Map;
+            level = int.MaxValue;
+            float2 centre = p + 0.5f;
+            int2 cell = WorldMap.CellOf(centre);
+            for (int dz = -2; dz <= 2; dz++)
+            for (int dx = -2; dx <= 2; dx++)
+            {
+                int2 c = cell + new int2(dx, dz);
+                if (!map.InBounds(c)) continue;
+                int i = map.Index(c);
+                if (!map.IsRiver(i)) continue;
+                int r = map.Downstream[i];
+                float2 a = RiverPoint(c, ctx.SeedOffset);
+                float2 b = RiverPoint(map.CellOfIndex(r), ctx.SeedOffset);
+                float2 ab = b - a;
+                float t = math.saturate(math.dot(centre - a, ab) / math.lengthsq(ab));
+                if (math.distance(centre, a + ab * t) >= map.RiverHalfWidth(i))
+                    continue;
+                float h = math.max(math.lerp(map.Height[i], map.Height[r], t), WorldMap.SeaLevel);
+                level = math.min(level, TerraceLevel((int)math.floor(h / TerraceStep)));
+            }
+            return level != int.MaxValue;
+        }
+
+        /// <summary>Ground height, any cave opening under it, and the water standing on it.</summary>
+        static void Shape(float2 p, in TerrainContext ctx, out int surface, out int caveFloor, out int caveHeight, out int waterTop)
+        {
+            float2 seedOffset = ctx.SeedOffset;
             // Snapped to terrace levels: flat plateaus, vertical cliffs between them, decided on
             // the WallGrain grid and cleaned by the majority filter.
-            surface = TerraceLevel(MajorityTerraceIndex((int2)math.floor(p / WallGrain), seedOffset));
+            surface = TerraceLevel(MajorityTerraceIndex((int2)math.floor(p / WallGrain), ctx));
             caveFloor = 0;
             caveHeight = 0;
+            waterTop = int.MinValue;
 
             var cell = (int2)math.floor(p / FeatureCellSize);
             for (int dz = -1; dz <= 1; dz++)
@@ -291,7 +344,7 @@ namespace Hearth.Voxels
                 float2 hi = (float2)(c + 1) * FeatureCellSize + FeatureReach;
                 if (math.any(p < lo) || math.any(p > hi))
                     continue;
-                if (!sites.TryGet(c, seedOffset, out FeatureSite site))
+                if (!ctx.Sites.TryGet(c, ctx, out FeatureSite site))
                     continue;
 
                 // Measured from the column centre: u = 0.5 on the first plateau column, -0.5 on
@@ -339,13 +392,26 @@ namespace Hearth.Voxels
                 }
             }
 
+            if (surface < WorldMap.SeaLevel)
+            {
+                // Below the shore: sea floor, flooded up to the sea surface.
+                waterTop = WorldMap.SeaWaterTop;
+            }
+            else if (RiverLevel(p, ctx, out int riverLevel))
+            {
+                // A channel cut into the terrace floor, water one voxel below the banks.
+                int banks = math.min(surface, riverLevel);
+                surface = banks - RiverBedDepth;
+                waterTop = banks - RiverWaterDepth;
+            }
+
             if (caveHeight > 0)
             {
                 // Keep a roof: never open the cave closer than MinCaveRoof to the surface. Where
-                // the ground is already at or below the cave floor (outside the cliff) there is
-                // nothing to carve.
+                // the ground is already at or below the cave floor (outside the cliff), or under
+                // water, there is nothing to carve.
                 caveHeight = math.min(caveHeight, surface - MinCaveRoof - caveFloor);
-                if (caveHeight <= 0)
+                if (caveHeight <= 0 || waterTop > surface)
                     caveHeight = 0;
             }
         }
@@ -359,8 +425,9 @@ namespace Hearth.Voxels
         /// the floor of a valley or cave meets the ground outside. A cell with no such wall
         /// nearby gets none. Expensive: generation reads sites from a FeatureSiteGrid.
         /// </summary>
-        public static bool TryGetFeatureSite(int2 cell, float2 seedOffset, out FeatureSite site)
+        public static bool TryGetFeatureSite(int2 cell, in TerrainContext ctx, out FeatureSite site)
         {
+            float2 seedOffset = ctx.SeedOffset;
             site = default;
             uint hash = math.hash(new uint3((uint)cell.x, (uint)cell.y, SeedHash(seedOffset)));
             var random = Unity.Mathematics.Random.CreateFromIndex(hash);
@@ -373,7 +440,7 @@ namespace Hearth.Voxels
             for (int i = 0; i < 4; i++)
             {
                 float2 candidate = origin + random.NextFloat2(new float2(0.2f), new float2(0.8f)) * FeatureCellSize;
-                float level = SmoothHeight(candidate, seedOffset) / TerraceStep;
+                float level = ctx.Map.HeightAt(candidate) / TerraceStep;
                 float distance = math.abs(level - math.round(level)); // 0 = right on a cliff line
                 if (distance < bestDistance)
                 {
@@ -387,8 +454,8 @@ namespace Hearth.Voxels
             // Walls run along an axis, so the feature crosses the wall along the other one.
             const float h = 4f;
             float2 gradient = new float2(
-                SmoothHeight(best + new float2(h, 0), seedOffset) - SmoothHeight(best - new float2(h, 0), seedOffset),
-                SmoothHeight(best + new float2(0, h), seedOffset) - SmoothHeight(best - new float2(0, h), seedOffset));
+                ctx.Map.HeightAt(best + new float2(h, 0)) - ctx.Map.HeightAt(best - new float2(h, 0)),
+                ctx.Map.HeightAt(best + new float2(0, h)) - ctx.Map.HeightAt(best - new float2(0, h)));
             if (math.lengthsq(gradient) < 1e-6f)
                 return false;
             float2 uphill = math.abs(gradient.y) >= math.abs(gradient.x)
@@ -398,12 +465,12 @@ namespace Hearth.Voxels
             // Walk along that axis looking for the real wall: the nearest place where the
             // terrace goes up exactly one level. Coarse steps first, then voxel by voxel.
             const int coarse = 4;
-            int previous = TerraceIndexAt(best - uphill * WallSearch, seedOffset);
+            int previous = TerraceIndexAt(best - uphill * WallSearch, ctx);
             float wallStart = float.NaN;
             int lowIndex = 0;
             for (int t = -WallSearch + coarse; t <= WallSearch; t += coarse)
             {
-                int current = TerraceIndexAt(best + uphill * t, seedOffset);
+                int current = TerraceIndexAt(best + uphill * t, ctx);
                 if (current == previous + 1 && (float.IsNaN(wallStart) || math.abs(t) < math.abs(wallStart + coarse)))
                 {
                     wallStart = t - coarse;
@@ -417,12 +484,15 @@ namespace Hearth.Voxels
             float wall = wallStart + coarse;
             for (int t = 1; t <= coarse; t++)
             {
-                if (TerraceIndexAt(best + uphill * (wallStart + t), seedOffset) > lowIndex)
+                if (TerraceIndexAt(best + uphill * (wallStart + t), ctx) > lowIndex)
                 {
                     wall = wallStart + t;
                     break;
                 }
             }
+
+            if (TerraceLevel(lowIndex) < WorldMap.SeaLevel)
+                return false; // the foot of this wall is under the sea
 
             site.Exists = true;
             site.Anchor = math.floor(best + uphill * wall) + 0.5f - uphill * 0.5f;
@@ -451,18 +521,13 @@ namespace Hearth.Voxels
             return true;
         }
 
-        /// <summary>One column. Without a FeatureSiteGrid, feature sites are computed on the
-        /// spot: fine for a few columns, slow in bulk.</summary>
-        public static TerrainColumn Column(int x, int z, float2 seedOffset)
+        /// <summary>One column. Without a feature-site table in the context, sites are computed on
+        /// the spot: fine for a few columns, slow in bulk.</summary>
+        public static TerrainColumn Column(int x, int z, in TerrainContext ctx)
         {
-            var noGrid = default(FeatureSiteGrid);
-            return Column(x, z, seedOffset, noGrid);
-        }
-
-        public static TerrainColumn Column(int x, int z, float2 seedOffset, in FeatureSiteGrid sites)
-        {
+            float2 seedOffset = ctx.SeedOffset;
             float2 p = new float2(x, z);
-            Shape(p, seedOffset, sites, out int surface, out int caveFloor, out int caveHeight);
+            Shape(p, ctx, out int surface, out int caveFloor, out int caveHeight, out int waterTop);
 
             // Climate fields vary over hundreds of voxels; a little fine noise breaks up the
             // borders so biomes meet along a ragged edge instead of a smooth curve.
@@ -483,6 +548,7 @@ namespace Hearth.Voxels
                 Patch = noise.snoise(p * 0.025f + seedOffset * 1.7f + 211.4f) > 0.35f,
                 CaveFloor = caveFloor,
                 CaveHeight = caveHeight,
+                WaterTop = waterTop,
             };
         }
 
@@ -519,6 +585,8 @@ namespace Hearth.Voxels
 
         public static ushort TopBlock(in TerrainColumn column)
         {
+            if (column.HasWater)
+                return BlockIds.Sand; // river and sea beds
             if (column.Rocky)
                 return column.Biome == Biome.Cold ? BlockIds.Snow : Rock(column.Surface, column);
             switch (column.Biome)
@@ -533,7 +601,7 @@ namespace Hearth.Voxels
         public static ushort BlockAt(int y, in TerrainColumn column, int minY)
         {
             if (y == minY) return BlockIds.Bedrock;
-            if (y > column.Surface) return BlockIds.Air;
+            if (y > column.Surface) return y <= column.WaterTop ? BlockIds.Water : BlockIds.Air;
             if (column.HasCave && y > column.CaveFloor && y <= column.CaveFloor + column.CaveHeight)
                 return BlockIds.Air;
             if (y == column.Surface) return TopBlock(column);
@@ -543,14 +611,14 @@ namespace Hearth.Voxels
         }
 
         /// <summary>Fill one subchunk's cells (length must equal the subchunk volume).</summary>
-        public static void Fill(NativeArray<VoxelCell> cells, int3 subchunk, in VoxelWorldConfig config, float2 seedOffset, in FeatureSiteGrid sites)
+        public static void Fill(NativeArray<VoxelCell> cells, int3 subchunk, in VoxelWorldConfig config, in TerrainContext ctx)
         {
             int3 size = config.SubchunkSize;
             int3 origin = VoxelMath.SubchunkOrigin(subchunk, size);
             for (int z = 0; z < size.z; z++)
             for (int x = 0; x < size.x; x++)
             {
-                TerrainColumn column = Column(origin.x + x, origin.z + z, seedOffset, sites);
+                TerrainColumn column = Column(origin.x + x, origin.z + z, ctx);
                 for (int y = 0; y < size.y; y++)
                 {
                     ushort block = BlockAt(origin.y + y, column, config.MinY);
@@ -574,14 +642,13 @@ namespace Hearth.Voxels
         [ReadOnly] public NativeParallelMultiHashMap<int3, int> DeltaIndex;
 
         public VoxelWorldConfig Config;
-        public float2 SeedOffset;
-        [ReadOnly] public FeatureSiteGrid Sites;
+        [ReadOnly] public TerrainContext Context;
 
         public void Execute(int i)
         {
             int3 coord = Coords[i];
             NativeArray<VoxelCell> cells = Cells[Entities[i]].AsNativeArray();
-            TerrainGenerator.Fill(cells, coord, Config, SeedOffset, Sites);
+            TerrainGenerator.Fill(cells, coord, Config, Context);
 
             if (DeltaIndex.TryGetFirstValue(coord, out int local, out var it))
             {

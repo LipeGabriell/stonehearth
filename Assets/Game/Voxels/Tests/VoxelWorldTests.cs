@@ -44,10 +44,11 @@ namespace Hearth.Voxels.Tests
         {
             var config = VoxelWorldBootstrap.DefaultConfig(seed);
             using var cells = new NativeArray<VoxelCell>(config.SubchunkVolume, Allocator.Temp);
-            float2 offset = TerrainGenerator.SeedOffset(seed);
+            using var terrain = new TestTerrain(seed, 1024);
             int2 origin = VoxelMath.SubchunkOrigin(coord, config.SubchunkSize).xz;
-            using var sites = FeatureSiteGrid.Create(origin, origin + config.SubchunkSize.xz - 1, offset, Allocator.TempJob);
-            TerrainGenerator.Fill(cells, coord, config, offset, sites);
+            TerrainContext ctx = terrain.WithSites(origin, origin + config.SubchunkSize.xz - 1);
+            TerrainGenerator.Fill(cells, coord, config, ctx);
+            ctx.Sites.Dispose();
             var result = new ushort[cells.Length];
             for (int i = 0; i < cells.Length; i++) result[i] = cells[i].Block;
             return result;
@@ -77,7 +78,8 @@ namespace Hearth.Voxels.Tests
         public void Surface_IsHardTerraces_WithNoSlopes(ulong seed)
         {
             var size = new int2(512, 512);
-            using NativeArray<int> heights = TerrainPreview.ComputeHeights(seed, int2.zero, size, Allocator.TempJob);
+            using var terrain = new TestTerrain(seed, size.x);
+            using NativeArray<int> heights = TerrainPreview.ComputeHeights(terrain.Context, int2.zero, size, Allocator.TempJob);
             TerrainPreview.Stats stats = TerrainPreview.Measure(heights, size);
             UnityEngine.Debug.Log($"[terrain seed {seed}] {stats}");
 
@@ -89,25 +91,28 @@ namespace Hearth.Voxels.Tests
                 "a cliff between terrace levels averages 12.5 voxels (five 2.5-voxel villagers); a few span two levels");
         }
 
-        static System.Collections.Generic.List<FeatureSite> SitesIn(ulong seed, int cells)
+        /// <summary>Feature sites of the first cells x cells feature cells, read from a precomputed table.</summary>
+        static System.Collections.Generic.List<FeatureSite> SitesIn(in TerrainContext ctx, int cells)
         {
-            float2 offset = TerrainGenerator.SeedOffset(seed);
             var sites = new System.Collections.Generic.List<FeatureSite>();
             for (int cx = 0; cx < cells; cx++)
             for (int cz = 0; cz < cells; cz++)
-                if (TerrainGenerator.TryGetFeatureSite(new int2(cx, cz), offset, out FeatureSite site))
+                if (ctx.Sites.TryGet(new int2(cx, cz), ctx, out FeatureSite site))
                     sites.Add(site);
             return sites;
         }
 
-        static TerrainColumn ColumnAt(FeatureSite site, float u, float v, float2 offset, in FeatureSiteGrid sites)
+        static TerrainColumn ColumnAt(FeatureSite site, float u, float v, in TerrainContext ctx)
         {
             float2 p = math.floor(site.Anchor + site.Uphill * u + site.Across * v);
-            return TerrainGenerator.Column((int)p.x, (int)p.y, offset, sites);
+            return TerrainGenerator.Column((int)p.x, (int)p.y, ctx);
         }
 
-        static FeatureSiteGrid SitesFor(ulong seed, int cells) =>
-            FeatureSiteGrid.Create(int2.zero, new int2(cells * TerrainGenerator.FeatureCellSize), TerrainGenerator.SeedOffset(seed), Allocator.TempJob);
+        /// <summary>A world of cells x cells feature cells, and a context with its site table.</summary>
+        static TestTerrain TerrainFor(ulong seed, int cells) => new TestTerrain(seed, cells * TerrainGenerator.FeatureCellSize);
+
+        static TerrainContext SitesFor(TestTerrain terrain, int cells) =>
+            terrain.WithSites(int2.zero, new int2(cells * TerrainGenerator.FeatureCellSize));
 
         [TestCase(1UL)]
         [TestCase(12345UL)]
@@ -115,7 +120,10 @@ namespace Hearth.Voxels.Tests
         public void Features_AreSparse_Spaced_AndOfEveryKind(ulong seed)
         {
             const int cells = 16; // 3072 x 3072 voxels
-            var sites = SitesIn(seed, cells);
+            using var terrain = TerrainFor(seed, cells);
+            TerrainContext ctx = SitesFor(terrain, cells);
+            var sites = SitesIn(ctx, cells);
+            ctx.Sites.Dispose();
             int valleys = sites.Count(s => s.Kind == FeatureKind.Valley);
             int caves = sites.Count(s => s.Kind == FeatureKind.CaveMouth);
             float minDistance = float.MaxValue;
@@ -141,10 +149,10 @@ namespace Hearth.Voxels.Tests
         [TestCase(12345UL)]
         public void Valleys_AreFlatNotches_WithStraightWalls(ulong seed)
         {
-            float2 offset = TerrainGenerator.SeedOffset(seed);
-            using var sites = SitesFor(seed, 12);
+            using var terrain = TerrainFor(seed, 12);
+            TerrainContext ctx = SitesFor(terrain, 12);
             int inside = 0, flat = 0, outside = 0, walled = 0;
-            foreach (FeatureSite site in SitesIn(seed, 12).Where(s => s.Kind == FeatureKind.Valley))
+            foreach (FeatureSite site in SitesIn(ctx, 12).Where(s => s.Kind == FeatureKind.Valley))
             {
                 for (int i = 1; i < (int)site.Length - 1; i++)
                 {
@@ -153,15 +161,16 @@ namespace Hearth.Voxels.Tests
                     foreach (int v in new[] { -(halfWidth - 1), 0, halfWidth - 1 })
                     {
                         inside++;
-                        if (ColumnAt(site, u, v, offset, sites).Surface == site.LowerLevel) flat++;
+                        if (ColumnAt(site, u, v, ctx).Surface == site.LowerLevel) flat++;
                     }
                     foreach (int v in new[] { -halfWidth, halfWidth })
                     {
                         outside++;
-                        if (ColumnAt(site, u, v, offset, sites).Surface > site.LowerLevel) walled++;
+                        if (ColumnAt(site, u, v, ctx).Surface > site.LowerLevel) walled++;
                     }
                 }
             }
+            ctx.Sites.Dispose();
             UnityEngine.Debug.Log($"[valleys seed {seed}] floor flat {flat}/{inside}, wall right past the edge {walled}/{outside}");
             Assert.Greater(inside, 0);
             Assert.Greater(flat / (float)inside, 0.98f, "the floor is flat at the lower level right up to the edge");
@@ -173,11 +182,11 @@ namespace Hearth.Voxels.Tests
         [TestCase(987654321UL)]
         public void CaveMouths_OpenAtTheLowerLevel_UnderARoof_AndVillagersFit(ulong seed)
         {
-            float2 offset = TerrainGenerator.SeedOffset(seed);
             int caves = 0, reachable = 0, tunnelSamples = 0, tunnelOpen = 0;
             int clearanceNeeded = (int)math.ceil(CharacterScale.Height);
-            using var sites = SitesFor(seed, 16);
-            foreach (FeatureSite site in SitesIn(seed, 16).Where(s => s.Kind == FeatureKind.CaveMouth))
+            using var terrain = TerrainFor(seed, 16);
+            TerrainContext ctx = SitesFor(terrain, 16);
+            foreach (FeatureSite site in SitesIn(ctx, 16).Where(s => s.Kind == FeatureKind.CaveMouth))
             {
                 caves++;
                 // Walk in along the tunnel axis: the floor stays at the lower level, there is
@@ -186,7 +195,7 @@ namespace Hearth.Voxels.Tests
                 int previousFloor = int.MinValue;
                 for (float u = -8f; u <= site.Length * 0.75f; u += 1f)
                 {
-                    TerrainColumn c = ColumnAt(site, u, site.TunnelOffset(u), offset, sites);
+                    TerrainColumn c = ColumnAt(site, u, site.TunnelOffset(u), ctx);
                     int floor = c.HasCave ? c.CaveFloor : c.Surface;
                     if (c.HasCave)
                     {
@@ -205,6 +214,7 @@ namespace Hearth.Voxels.Tests
                 }
                 if (entered) reachable++;
             }
+            ctx.Sites.Dispose();
             UnityEngine.Debug.Log($"[caves seed {seed}] {caves} cave mouths, {reachable} walkable from outside, tunnel open {tunnelOpen}/{tunnelSamples}");
             Assert.Greater(caves, 0);
             // Caves are anchored on the real wall, so the ground outside the mouth is the level
@@ -221,19 +231,19 @@ namespace Hearth.Voxels.Tests
         public void Biomes_FormLargeRegions_AndHighGroundIsBare(ulong seed)
         {
             const int n = 2560, step = 8;
-            float2 offset = TerrainGenerator.SeedOffset(seed);
             int cells = n / step;
             var biomes = new Biome[cells, cells];
             var counts = new int[3];
             int rockyChecked = 0;
-            using var columns = TerrainPreview.ComputeColumns(seed, int2.zero, new int2(cells), step, Allocator.TempJob);
+            using var terrain = new TestTerrain(seed, n);
+            using var columns = TerrainPreview.ComputeColumns(terrain.Context, int2.zero, new int2(cells), step, Allocator.TempJob);
             for (int i = 0; i < cells; i++)
             for (int j = 0; j < cells; j++)
             {
                 TerrainColumn c = columns[i + j * cells];
                 biomes[i, j] = c.Biome;
                 counts[(int)c.Biome]++;
-                if (c.Rocky)
+                if (c.Rocky && !c.HasWater)
                 {
                     rockyChecked++;
                     ushort top = TerrainGenerator.TopBlock(c);
@@ -259,25 +269,31 @@ namespace Hearth.Voxels.Tests
         [TestCase(12345UL)]
         public void Walls_HaveNoOneCellPillarsPitsOrNotches(ulong seed)
         {
-            float2 offset = TerrainGenerator.SeedOffset(seed);
             const int cells = 160;
             int g = TerrainGenerator.WallGrain;
             var h = new int[cells, cells];
-            using (var columns = TerrainPreview.ComputeColumns(seed, new int2(g / 2), new int2(cells), g, Allocator.TempJob))
+            var wet = new bool[cells, cells];
+            using (var terrain = new TestTerrain(seed, cells * g))
+            using (var columns = TerrainPreview.ComputeColumns(terrain.Context, new int2(g / 2), new int2(cells), g, Allocator.TempJob))
                 for (int x = 0; x < cells; x++)
                 for (int z = 0; z < cells; z++)
+                {
                     h[x, z] = columns[x + z * cells].Surface;
+                    wet[x, z] = columns[x + z * cells].HasWater;
+                }
 
+            // River beds sit below their banks on purpose; only dry ground counts.
             int specks = 0;
             for (int x = 1; x < cells - 1; x++)
             for (int z = 1; z < cells - 1; z++)
             {
+                if (wet[x, z] || wet[x + 1, z] || wet[x - 1, z] || wet[x, z + 1] || wet[x, z - 1]) continue;
                 int e = h[x + 1, z], w = h[x - 1, z], n = h[x, z + 1], s = h[x, z - 1];
                 if (e == w && w == n && n == s && h[x, z] != e)
                     specks++;
             }
             UnityEngine.Debug.Log($"[walls seed {seed}] {specks} one-cell specks in {cells * cells} cells");
-            Assert.Less(specks / (float)(cells * cells), 0.0005f, "no lone pillars or pits on the wall grid (landslide rubble aside)");
+            Assert.Less(specks / (float)(cells * cells), 0.0005f, "no lone pillars or pits on the wall grid");
         }
 
         /// <summary>Walls run in long straight stretches: most wall segments on the WallGrain grid
@@ -287,11 +303,11 @@ namespace Hearth.Voxels.Tests
         [TestCase(987654321UL)]
         public void Walls_AreMostlyStraight(ulong seed)
         {
-            float2 offset = TerrainGenerator.SeedOffset(seed);
             const int cells = 160;
             int g = TerrainGenerator.WallGrain;
             var h = new int[cells, cells];
-            using (var columns = TerrainPreview.ComputeColumns(seed, new int2(g / 2), new int2(cells), g, Allocator.TempJob))
+            using (var terrain = new TestTerrain(seed, cells * g))
+            using (var columns = TerrainPreview.ComputeColumns(terrain.Context, new int2(g / 2), new int2(cells), g, Allocator.TempJob))
                 for (int x = 0; x < cells; x++)
                 for (int z = 0; z < cells; z++)
                     h[x, z] = columns[x + z * cells].Surface;
@@ -464,8 +480,9 @@ namespace Hearth.Voxels.Tests
             var config = VoxelWorldBootstrap.DefaultConfig(99);
             using var expected = new NativeArray<VoxelCell>(config.SubchunkVolume, Allocator.Temp);
             int2 origin = VoxelMath.SubchunkOrigin(coord, config.SubchunkSize).xz;
-            using var sites = FeatureSiteGrid.Create(origin, origin + config.SubchunkSize.xz - 1, TerrainGenerator.SeedOffset(99), Allocator.TempJob);
-            TerrainGenerator.Fill(expected, coord, config, TerrainGenerator.SeedOffset(99), sites);
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(_em).WithSites(origin, origin + config.SubchunkSize.xz - 1, Allocator.TempJob);
+            TerrainGenerator.Fill(expected, coord, config, ctx);
+            ctx.Sites.Dispose();
             var cells = _em.GetBuffer<VoxelCell>(e);
             for (int i = 0; i < cells.Length; i++)
                 Assert.AreEqual(expected[i].Block, cells[i].Block);
@@ -480,17 +497,17 @@ namespace Hearth.Voxels.Tests
             Tick();
             Assert.AreEqual(requested, State.LoadedSubchunks.Count, "requests are clamped to the 4x4 world, no duplicates");
 
-            float2 offset = TerrainGenerator.SeedOffset(config.Seed);
-            using var sites = FeatureSiteGrid.Create(int2.zero, new int2(64), offset, Allocator.TempJob);
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(_em).WithSites(int2.zero, new int2(64), Allocator.TempJob);
             for (int x = 0; x < 64; x += 7)
             for (int z = 0; z < 32; z += 5)
             {
-                TerrainColumn column = TerrainGenerator.Column(x, z, offset, sites);
+                TerrainColumn column = TerrainGenerator.Column(x, z, ctx);
                 int surface = column.Surface;
                 Assert.AreEqual(TerrainGenerator.TopBlock(column), Block(new int3(x, surface, z)));
                 Assert.AreNotEqual(BlockIds.Air, Block(new int3(x, surface - 1, z)), "the layer under the surface is loaded too");
-                Assert.AreEqual(BlockIds.Air, Block(new int3(x, surface + 1, z)));
+                Assert.AreEqual(BlockIds.Air, Block(new int3(x, column.TopHeight + 1, z)));
             }
+            ctx.Sites.Dispose();
         }
 
         [Test]
@@ -501,17 +518,16 @@ namespace Hearth.Voxels.Tests
             VoxelWorldBootstrap.RequestLoadAroundSurface(_em, config, int2.zero, new int2(3, 3), layersBelow: 0);
             Tick();
 
-            float2 offset = TerrainGenerator.SeedOffset(config.Seed);
-            using var sites = FeatureSiteGrid.Create(int2.zero, new int2(64), offset, Allocator.TempJob);
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(_em).WithSites(int2.zero, new int2(64), Allocator.TempJob);
             var loaded = State.LoadedSubchunks;
             int cliffVoxels = 0;
             for (int x = 0; x < 63; x++)
             for (int z = 0; z < 63; z++)
             {
-                int h = TerrainGenerator.SurfaceHeight(x, z, offset, sites);
+                int h = TerrainGenerator.SurfaceHeight(x, z, ctx);
                 foreach (var n in new[] { new int2(x + 1, z), new int2(x, z + 1) })
                 {
-                    int hn = TerrainGenerator.SurfaceHeight(n.x, n.y, offset, sites);
+                    int hn = TerrainGenerator.SurfaceHeight(n.x, n.y, ctx);
                     // The exposed face belongs to the taller column, from just above the lower
                     // neighbour's surface up to its own surface.
                     int2 tall = h >= hn ? new int2(x, z) : n;
@@ -522,6 +538,7 @@ namespace Hearth.Voxels.Tests
                     }
                 }
             }
+            ctx.Sites.Dispose();
             Assert.Greater(cliffVoxels, 0, "the sample area should contain some rises");
         }
 

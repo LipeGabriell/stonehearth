@@ -75,6 +75,13 @@ namespace Hearth.Voxels
             blocks[BlockIds.Snow] = Solid(new Color32(238, 242, 246, 255), new Color32(222, 228, 236, 255), dirt);
             blocks[BlockIds.ColdGrass] = Solid(new Color32(150, 178, 140, 255), new Color32(128, 156, 122, 255), dirt);
             blocks[BlockIds.Bedrock] = Solid(new Color32(52, 52, 58, 255));
+            blocks[BlockIds.Water] = new BlockDefinition
+            {
+                Flags = BlockDefinition.OpaqueFlag, // drawn like a block for now, but not solid ground
+                Top = new Color32(70, 150, 210, 255),
+                Side = new Color32(56, 128, 190, 255),
+                Bottom = new Color32(56, 128, 190, 255),
+            };
 
             return builder.CreateBlobAssetReference<BlockDefinitionsBlob>(allocator);
         }

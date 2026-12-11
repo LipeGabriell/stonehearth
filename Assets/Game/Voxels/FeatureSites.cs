@@ -19,7 +19,7 @@ namespace Hearth.Voxels
 
         public bool IsCreated => Sites.IsCreated;
 
-        public bool TryGet(int2 cell, float2 seedOffset, out FeatureSite site)
+        public bool TryGet(int2 cell, in TerrainContext ctx, out FeatureSite site)
         {
             int2 local = cell - MinCell;
             if (Sites.IsCreated && math.all(local >= 0) && math.all(local < Size))
@@ -27,12 +27,12 @@ namespace Hearth.Voxels
                 site = Sites[local.x + local.y * Size.x];
                 return site.Exists;
             }
-            return TerrainGenerator.TryGetFeatureSite(cell, seedOffset, out site);
+            return TerrainGenerator.TryGetFeatureSite(cell, ctx, out site);
         }
 
         /// <summary>Sites for every feature cell that can affect voxel columns from
         /// <paramref name="minVoxel"/> to <paramref name="maxVoxel"/> (inclusive, x and z).</summary>
-        public static FeatureSiteGrid Create(int2 minVoxel, int2 maxVoxel, float2 seedOffset, Allocator allocator)
+        public static FeatureSiteGrid Create(int2 minVoxel, int2 maxVoxel, in TerrainContext ctx, Allocator allocator)
         {
             int2 minCell = (int2)math.floor((float2)(minVoxel - TerrainGenerator.FeatureReach) / TerrainGenerator.FeatureCellSize) - 1;
             int2 maxCell = (int2)math.floor((float2)(maxVoxel + TerrainGenerator.FeatureReach) / TerrainGenerator.FeatureCellSize) + 1;
@@ -43,13 +43,18 @@ namespace Hearth.Voxels
                 MinCell = minCell,
                 Size = size,
             };
+            // Jobs need every container allocated: an empty table, so lookups fall back to
+            // computing (the job only asks about its own cell).
+            TerrainContext withoutSites = ctx;
+            withoutSites.Sites = new FeatureSiteGrid { Sites = new NativeArray<FeatureSite>(0, Allocator.TempJob) };
             new FeatureSiteJob
             {
                 MinCell = minCell,
                 Width = size.x,
-                SeedOffset = seedOffset,
+                Context = withoutSites,
                 Sites = grid.Sites,
             }.Schedule(grid.Sites.Length, 1).Complete();
+            withoutSites.Sites.Dispose();
             return grid;
         }
 
@@ -65,13 +70,13 @@ namespace Hearth.Voxels
     {
         public int2 MinCell;
         public int Width;
-        public float2 SeedOffset;
+        [ReadOnly] public TerrainContext Context;
         [WriteOnly] public NativeArray<FeatureSite> Sites;
 
         public void Execute(int i)
         {
             int2 cell = MinCell + new int2(i % Width, i / Width);
-            TerrainGenerator.TryGetFeatureSite(cell, SeedOffset, out FeatureSite site);
+            TerrainGenerator.TryGetFeatureSite(cell, Context, out FeatureSite site);
             Sites[i] = site;
         }
     }

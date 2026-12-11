@@ -77,7 +77,7 @@ namespace Hearth.Voxels.DebugTools
             Camera cam = Camera.main;
             if (cam != null)
             {
-                PlaceCamera(cam.transform, config);
+                PlaceCamera(cam.transform, config, VoxelWorldBootstrap.TerrainContextOf(em));
                 if (addCameraTools)
                 {
                     if (!cam.TryGetComponent<DebugFlyCamera>(out _)) cam.gameObject.AddComponent<DebugFlyCamera>();
@@ -87,10 +87,10 @@ namespace Hearth.Voxels.DebugTools
             Debug.Log($"[VoxelSandbox] {_status}. Save path: {SavePath}");
         }
 
-        void PlaceCamera(Transform cam, VoxelWorldConfig config)
+        void PlaceCamera(Transform cam, VoxelWorldConfig config, in TerrainContext ctx)
         {
             int2 column = new int2(centerColumn.x, centerColumn.y) * config.SubchunkSize.xz + config.SubchunkSize.xz / 2;
-            float surface = TerrainGenerator.SurfaceHeight(column.x, column.y, TerrainGenerator.SeedOffset(config.Seed));
+            float surface = TerrainGenerator.SurfaceHeight(column.x, column.y, ctx);
             var target = new Vector3(column.x, surface, column.y);
             cam.position = target + new Vector3(-48f, 56f, -48f);
             cam.LookAt(target);

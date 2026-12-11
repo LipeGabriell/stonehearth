@@ -43,17 +43,17 @@ namespace Hearth.Voxels.Tests
 
             // Dig a stepped pit at the centre, so edits show up in the capture.
             int2 c = center * 16 + 8;
-            float2 offset = TerrainGenerator.SeedOffset(seed);
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             for (int dx = -6; dx <= 6; dx++)
             for (int dz = -6; dz <= 6; dz++)
             {
                 int depth = 8 - math.max(math.abs(dx), math.abs(dz));
-                int top = TerrainGenerator.SurfaceHeight(c.x + dx, c.y + dz, offset);
+                int top = TerrainGenerator.SurfaceHeight(c.x + dx, c.y + dz, ctx);
                 for (int d = 0; d < depth; d++)
                     VoxelWorldBootstrap.RequestEdit(em, new int3(c.x + dx, top - d, c.y + dz), BlockIds.Air);
             }
 
-            int surface = TerrainGenerator.SurfaceHeight(c.x, c.y, offset);
+            int surface = TerrainGenerator.SurfaceHeight(c.x, c.y, ctx);
             var target = new Vector3(c.x, surface, c.y);
 
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;

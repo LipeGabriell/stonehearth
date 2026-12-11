@@ -13,36 +13,34 @@ namespace Hearth.Voxels
     {
         public int Width;
         public int2 Origin;
-        public float2 SeedOffset;
-        [ReadOnly] public FeatureSiteGrid Sites;
+        [ReadOnly] public TerrainContext Context;
         [WriteOnly] public NativeArray<int> Heights;
 
         public void Execute(int i)
         {
             int x = i % Width;
             int z = i / Width;
-            Heights[i] = TerrainGenerator.SurfaceHeight(Origin.x + x, Origin.y + z, SeedOffset, Sites);
+            Heights[i] = TerrainGenerator.SurfaceHeight(Origin.x + x, Origin.y + z, Context);
         }
     }
 
-    /// <summary>Computes, per column, the surface height, the block on top and the lowest floor
-    /// a villager can stand on (a cave floor under the surface, if any).</summary>
+    /// <summary>Computes, per column, the top height (water surface or ground), the block on top
+    /// (water included) and the lowest floor (a cave or river bed under it, if any).</summary>
     [BurstCompile]
     public struct TerrainColumnJob : IJobParallelFor
     {
         public int Width;
         public int2 Origin;
-        public float2 SeedOffset;
-        [ReadOnly] public FeatureSiteGrid Sites;
+        [ReadOnly] public TerrainContext Context;
         [WriteOnly] public NativeArray<int> Heights;
         [WriteOnly] public NativeArray<ushort> TopBlocks;
         [WriteOnly] public NativeArray<int> LowestFloors;
 
         public void Execute(int i)
         {
-            TerrainColumn column = TerrainGenerator.Column(Origin.x + i % Width, Origin.y + i / Width, SeedOffset, Sites);
-            Heights[i] = column.Surface;
-            TopBlocks[i] = TerrainGenerator.TopBlock(column);
+            TerrainColumn column = TerrainGenerator.Column(Origin.x + i % Width, Origin.y + i / Width, Context);
+            Heights[i] = column.TopHeight;
+            TopBlocks[i] = column.HasWater ? BlockIds.Water : TerrainGenerator.TopBlock(column);
             LowestFloors[i] = column.LowestFloor;
         }
     }
@@ -54,21 +52,21 @@ namespace Hearth.Voxels
         public int Width;
         public int2 Origin;
         public int Step;
-        public float2 SeedOffset;
-        [ReadOnly] public FeatureSiteGrid Sites;
+        [ReadOnly] public TerrainContext Context;
         [WriteOnly] public NativeArray<TerrainColumn> Columns;
 
         public void Execute(int i)
         {
             int2 p = Origin + new int2(i % Width, i / Width) * Step;
-            Columns[i] = TerrainGenerator.Column(p.x, p.y, SeedOffset, Sites);
+            Columns[i] = TerrainGenerator.Column(p.x, p.y, Context);
         }
     }
 
     /// <summary>
     /// Top-down shaded relief map of the generated surface, one pixel per voxel column, for judging
     /// how a seed's terrain is laid out without loading it. Each pixel takes the colour of the
-    /// block on top, so biomes and bare rock show; columns over a cave are drawn dark purple.
+    /// block on top, so biomes, bare rock, rivers and the sea show; columns over a cave are drawn
+    /// dark purple.
     /// Cliff edges (a rise of 2 or more,
     /// needing stairs) are drawn dark; natural one-voxel steps lighter. A grid line every
     /// <paramref name="gridEverySubchunks"/> subchunks gives scale. North (+z) is up.
@@ -153,61 +151,63 @@ namespace Hearth.Voxels
         }
 
         /// <summary>Columns at Origin + (i, j) * step for i, j below count, computed in a Burst job.</summary>
-        public static NativeArray<TerrainColumn> ComputeColumns(ulong seed, int2 origin, int2 count, int step, Allocator allocator)
+        public static NativeArray<TerrainColumn> ComputeColumns(in TerrainContext ctx, int2 origin, int2 count, int step, Allocator allocator)
         {
             var columns = new NativeArray<TerrainColumn>(count.x * count.y, allocator);
-            float2 seedOffset = TerrainGenerator.SeedOffset(seed);
-            var sites = FeatureSiteGrid.Create(origin, origin + (count - 1) * step, seedOffset, Allocator.TempJob);
+            TerrainContext withSites = ctx.WithSites(origin, origin + (count - 1) * step, Allocator.TempJob);
             new ColumnGridJob
             {
                 Width = count.x,
                 Origin = origin,
                 Step = step,
-                SeedOffset = seedOffset,
-                Sites = sites,
+                Context = withSites,
                 Columns = columns,
             }.Schedule(columns.Length, 64).Complete();
-            sites.Dispose();
+            withSites.Sites.Dispose();
             return columns;
         }
 
-        public static NativeArray<int> ComputeHeights(ulong seed, int2 origin, int2 size, Allocator allocator)
+        /// <summary>Ground heights (river and sea beds) of a rectangle of columns.</summary>
+        public static NativeArray<int> ComputeHeights(in TerrainContext ctx, int2 origin, int2 size, Allocator allocator)
         {
             var heights = new NativeArray<int>(size.x * size.y, allocator);
-            float2 seedOffset = TerrainGenerator.SeedOffset(seed);
-            var sites = FeatureSiteGrid.Create(origin, origin + size - 1, seedOffset, Allocator.TempJob);
+            TerrainContext withSites = ctx.WithSites(origin, origin + size - 1, Allocator.TempJob);
             new SurfaceHeightJob
             {
                 Width = size.x,
                 Origin = origin,
-                SeedOffset = seedOffset,
-                Sites = sites,
+                Context = withSites,
                 Heights = heights,
             }.Schedule(heights.Length, 256).Complete();
-            sites.Dispose();
+            withSites.Sites.Dispose();
             return heights;
         }
 
+        /// <summary>Relief map of a whole world of the given size (its world map is built here).</summary>
         public static Texture2D RenderReliefMap(ulong seed, int2 sizeInVoxels, int subchunkWidth = 16, int gridEverySubchunks = 10)
+        {
+            using var map = WorldMap.Create(seed, sizeInVoxels, Allocator.TempJob);
+            return RenderReliefMap(TerrainContext.For(seed, map), sizeInVoxels, subchunkWidth, gridEverySubchunks);
+        }
+
+        public static Texture2D RenderReliefMap(in TerrainContext ctx, int2 sizeInVoxels, int subchunkWidth = 16, int gridEverySubchunks = 10)
         {
             int w = sizeInVoxels.x;
             int h = sizeInVoxels.y;
             using var heights = new NativeArray<int>(w * h, Allocator.TempJob);
             using var topBlocks = new NativeArray<ushort>(w * h, Allocator.TempJob);
             using var lowestFloors = new NativeArray<int>(w * h, Allocator.TempJob);
-            float2 seedOffset = TerrainGenerator.SeedOffset(seed);
-            var sites = FeatureSiteGrid.Create(int2.zero, sizeInVoxels - 1, seedOffset, Allocator.TempJob);
+            TerrainContext withSites = ctx.WithSites(int2.zero, sizeInVoxels - 1, Allocator.TempJob);
             new TerrainColumnJob
             {
                 Width = w,
                 Origin = int2.zero,
-                SeedOffset = seedOffset,
-                Sites = sites,
+                Context = withSites,
                 Heights = heights,
                 TopBlocks = topBlocks,
                 LowestFloors = lowestFloors,
             }.Schedule(heights.Length, 256).Complete();
-            sites.Dispose();
+            withSites.Sites.Dispose();
 
             int minH = int.MaxValue, maxH = int.MinValue;
             for (int i = 0; i < heights.Length; i++)
@@ -247,7 +247,7 @@ namespace Hearth.Voxels
                 if (rise > CharacterScale.MaxClimb) color *= 0.35f;  // cliff: needs stairs
                 else if (rise > 0) color *= 0.8f;                    // step a villager climbs on foot
 
-                if (lowestFloors[x + z * w] < c)
+                if (lowestFloors[x + z * w] < c && topBlocks[x + z * w] != BlockIds.Water)
                     color = math.lerp(color * 0.45f, new float3(0.25f, 0.15f, 0.35f), 0.35f); // cave underneath
 
                 if (grid > 0 && (x % grid == 0 || z % grid == 0))
@@ -257,7 +257,7 @@ namespace Hearth.Voxels
                 pixels[x + z * w] = new Color32((byte)(color.x * 255f), (byte)(color.y * 255f), (byte)(color.z * 255f), 255);
             }
 
-            var texture = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = $"Relief seed {seed}" };
+            var texture = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "Relief map" };
             texture.SetPixels32(pixels);
             texture.Apply(false, false);
             return texture;

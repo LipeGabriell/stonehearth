@@ -28,6 +28,15 @@ namespace Hearth.Voxels
         public int SubchunkVolume => SubchunkSize.x * SubchunkSize.y * SubchunkSize.z;
     }
 
+    /// <summary>
+    /// The world map (eroded height, rivers, sea), built once by VoxelWorldBootstrap.CreateWorld
+    /// on the config entity and disposed by SubchunkStreamingSystem when the ECS world goes away.
+    /// </summary>
+    public struct WorldMapData : IComponentData
+    {
+        public WorldMap Map;
+    }
+
     /// <summary>Which subchunk this entity holds, in subchunk coordinates.</summary>
     public struct SubchunkCoord : IComponentData
     {
