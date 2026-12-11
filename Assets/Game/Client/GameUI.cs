@@ -413,9 +413,9 @@ namespace Hearth.Client
                     _tags.Add(tag);
                     _nameTags[v] = tag;
                 }
-                Vector3 world = (Vector3)(float3)em.GetComponentData<VillagerBody>(v).Position + new Vector3(0, 3f, 0);
+                Vector3 world = (Vector3)(float3)em.GetComponentData<VillagerBody>(v).Position + new Vector3(0, CharacterScale.Height + 0.6f, 0);
                 Vector3 screen = _camera.WorldToScreenPoint(world);
-                bool visible = screen.z > 0 && screen.z < 90f && !ViewSlice.HidesThingAt(world.y - 2f);
+                bool visible = screen.z > 0 && screen.z < 90f && !ViewSlice.HidesThingAt(world.y - CharacterScale.Height);
                 tag.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
                 if (!visible) continue;
                 Vector2 panel = RuntimePanelUtils.ScreenToPanel(_root.panel, new Vector2(screen.x, Screen.height - screen.y));

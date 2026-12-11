@@ -1,0 +1,225 @@
+"""
+Tiny voxel-art toolkit for Aconchego: a shared cozy palette, a Model you paint with boxes,
+and a MagicaVoxel .vox writer. Models are authored in the game's axes (x right, y up,
+z forward = the way the model faces) in model voxels of a tenth of a block.
+
+Files open in MagicaVoxel: there the model faces -y (towards the default camera), z is up.
+The pivot (the point the game rotates and places the model by) is a voxel painted with the
+PIVOT colour (palette index 255); the importer removes it and fills its place from the
+neighbours, so it can sit inside the model.
+"""
+import os
+import struct
+
+# ---------------------------------------------------------------------------- palette
+#
+# Indices 1..15 are swappable slots: the game repaints them per villager (skin, hair,
+# clothes). Their colours here are only defaults so files look right in an editor.
+# From 16 on the colours are fixed, all from the game's cozy palette.
+
+SLOTS = [
+    ("SKIN", "E3B48C"), ("SKIN_SHADE", "C99A74"), ("SKIN_BLUSH", "E39A8C"),
+    ("HAIR", "6B4426"), ("HAIR_SHADE", "553520"), ("HAIR_LIGHT", "8A5A34"),
+    ("SHIRT", "93AF7F"), ("SHIRT_SHADE", "7A9668"), ("SHIRT_LIGHT", "A9C295"),
+    ("PANTS", "5E5446"), ("PANTS_SHADE", "4C4438"),
+    ("CLOTH", "D38B6A"), ("CLOTH_SHADE", "B8735A"), ("CLOTH_LIGHT", "E0A486"),
+    ("EYE", "4B3B2C"),
+]
+
+FIXED = [
+    ("INK", "4B3B2C"), ("PAPER", "FBF6EC"), ("CREAM", "F5ECDA"), ("CREAM_SHADE", "E9DCC2"),
+    ("MOUTH", "B86E5E"),
+    ("BOOT", "5A4230"), ("BOOT_SHADE", "463324"), ("BELT", "7A5A3E"), ("BUCKLE", "E6B867"),
+    ("LEATHER", "9C6B48"), ("LEATHER_SHADE", "835838"),
+    ("DENIM", "5B7393"), ("DENIM_SHADE", "4A5F7B"),
+    ("WHITE", "FAF6EE"), ("WHITE_SHADE", "E6DED0"),
+    ("WOOD_LIGHT", "C49A6C"), ("WOOD", "A9825A"), ("WOOD_DARK", "7A5A3E"), ("WOOD_DEEP", "5E4430"),
+    ("METAL_LIGHT", "D6D9DC"), ("METAL", "B4B8BD"), ("METAL_DARK", "8C9196"),
+    ("HONEY", "E6B867"), ("HONEY_DARK", "C99A4E"),
+    ("TERRACOTTA", "D38B6A"), ("TERRACOTTA_DARK", "B2483C"),
+    ("SAGE", "93AF7F"), ("SAGE_DARK", "6E8C5C"),
+    ("BERRY", "B76E86"), ("BERRY_DARK", "8E4E66"),
+    ("SKY", "8DB4C8"), ("SKY_DARK", "6E94A8"),
+    ("STRAW", "E3C77E"), ("STRAW_SHADE", "C9AC62"), ("STRAW_LIGHT", "F0DA9C"),
+    ("PLUM", "7E5E9C"), ("PLUM_DARK", "5C4474"),
+    ("STONE_LIGHT", "BDB6AC"), ("STONE", "A39C92"), ("STONE_DARK", "857E75"),
+    ("LEAF", "7EB05C"), ("LEAF_DARK", "5E8C46"), ("LEAF_LIGHT", "9CC77A"),
+    ("WHEAT", "E8C770"), ("WHEAT_DARK", "C9A54E"),
+    ("CRUST", "C98A4E"), ("BREAD", "EBC58C"),
+    ("FLAME_1", "FFE7A0"), ("FLAME_2", "F7B65A"), ("FLAME_3", "E5793F"),
+    ("ASH", "6B625A"), ("CHARCOAL", "3F3934"),
+    ("FUR", "A9825A"), ("FUR_LIGHT", "C9A47E"), ("FUR_CREAM", "EFE2CC"), ("FUR_DARK", "7A5A3E"),
+    ("ROSE", "E39AA8"), ("NOSE", "4B3B2C"),
+    ("CLAY", "C47A5A"), ("CLAY_DARK", "A0604A"),
+    ("FLOUR", "F6EFE2"), ("SACK", "D8C39C"), ("SACK_SHADE", "BBA67E"),
+]
+
+PIVOT = 255
+PIVOT_HEX = "FF00FF"
+
+INDEX = {}
+COLORS = {}
+for i, (name, hex_) in enumerate(SLOTS):
+    INDEX[name] = 1 + i
+    COLORS[1 + i] = hex_
+for i, (name, hex_) in enumerate(FIXED):
+    INDEX[name] = 16 + i
+    COLORS[16 + i] = hex_
+assert 16 + len(FIXED) < PIVOT
+INDEX["PIVOT"] = PIVOT
+COLORS[PIVOT] = PIVOT_HEX
+NAME = {i: n for n, i in INDEX.items()}
+
+
+def c(name):
+    """Palette index of a colour name."""
+    return INDEX[name]
+
+
+def write_palette_text(path):
+    """The palette as text (index hex name), for the game to read."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("# Aconchego cozy palette: index hex name. 1-15 are per-villager slots.\n")
+        for name, i in sorted(INDEX.items(), key=lambda kv: kv[1]):
+            f.write(f"{i} {COLORS[i]} {name}\n")
+
+
+# ---------------------------------------------------------------------------- model
+
+class Model:
+    def __init__(self, name):
+        self.name = name
+        self.v = {}  # (x, y, z) -> palette index
+        self.pivot = None
+
+    # Painting. Ranges are inclusive, in model voxels.
+    def box(self, x0, y0, z0, x1, y1, z1, color):
+        color = c(color) if isinstance(color, str) else color
+        for x in range(min(x0, x1), max(x0, x1) + 1):
+            for y in range(min(y0, y1), max(y0, y1) + 1):
+                for z in range(min(z0, z1), max(z0, z1) + 1):
+                    self.v[(x, y, z)] = color
+        return self
+
+    def set(self, x, y, z, color):
+        self.v[(x, y, z)] = c(color) if isinstance(color, str) else color
+        return self
+
+    def clear(self, x0, y0, z0, x1, y1, z1):
+        for x in range(min(x0, x1), max(x0, x1) + 1):
+            for y in range(min(y0, y1), max(y0, y1) + 1):
+                for z in range(min(z0, z1), max(z0, z1) + 1):
+                    self.v.pop((x, y, z), None)
+        return self
+
+    def paint(self, x0, y0, z0, x1, y1, z1, color, where=None):
+        """Recolour existing voxels in a box (optionally only those of a given colour)."""
+        color = c(color) if isinstance(color, str) else color
+        where = c(where) if isinstance(where, str) else where
+        for x in range(min(x0, x1), max(x0, x1) + 1):
+            for y in range(min(y0, y1), max(y0, y1) + 1):
+                for z in range(min(z0, z1), max(z0, z1) + 1):
+                    if (x, y, z) in self.v and (where is None or self.v[(x, y, z)] == where):
+                        self.v[(x, y, z)] = color
+        return self
+
+    def speckle(self, color, chance, seed=1, where=None, only_surface=True):
+        """Sprinkle a colour over some voxels, deterministically (texture)."""
+        color = c(color) if isinstance(color, str) else color
+        where = c(where) if isinstance(where, str) else where
+        h = seed * 2654435761 & 0xFFFFFFFF
+        for p in sorted(self.v):
+            if where is not None and self.v[p] != where:
+                continue
+            if only_surface and not self.exposed(p):
+                continue
+            h = (h * 1103515245 + 12345 + p[0] * 73856093 ^ p[1] * 19349663 ^ p[2] * 83492791) & 0xFFFFFFFF
+            if (h >> 8) % 1000 < chance * 1000:
+                self.v[p] = color
+        return self
+
+    def exposed(self, p):
+        x, y, z = p
+        return any((x + dx, y + dy, z + dz) not in self.v
+                   for dx, dy, dz in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)))
+
+    # Material families for bevel(): base colour -> (lighter, darker).
+    BEVEL = {
+        "WOOD": ("WOOD_LIGHT", "WOOD_DARK"),
+        "WOOD_DARK": ("WOOD", "WOOD_DEEP"),
+        "WOOD_LIGHT": ("CREAM_SHADE", "WOOD"),
+        "STONE": ("STONE_LIGHT", "STONE_DARK"),
+        "STONE_LIGHT": ("CREAM_SHADE", "STONE"),
+        "METAL": ("METAL_LIGHT", "METAL_DARK"),
+        "METAL_DARK": ("METAL", "CHARCOAL"),
+    }
+
+    def bevel(self, only=None):
+        """Hand-shading: voxels on a top edge (open above and at a side) get the lighter tone of
+        their material, voxels on a bottom edge the darker one. Gives forms a crafted look."""
+        light, dark = {}, {}
+        for p, col in self.v.items():
+            name = NAME.get(col)
+            if name not in self.BEVEL or (only and name not in only):
+                continue
+            x, y, z = p
+            side = any((x + dx, y, z + dz) not in self.v for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            if not side:
+                continue
+            if (x, y + 1, z) not in self.v:
+                light[p] = INDEX[self.BEVEL[name][0]]
+            elif (x, y - 1, z) not in self.v:
+                dark[p] = INDEX[self.BEVEL[name][1]]
+        self.v.update(light)
+        self.v.update(dark)
+        return self
+
+    def mirrored(self, name):
+        """A copy mirrored left-right (x -> -x)."""
+        m = Model(name)
+        m.v = {(-x, y, z): col for (x, y, z), col in self.v.items()}
+        if self.pivot:
+            m.pivot = (-self.pivot[0], self.pivot[1], self.pivot[2])
+        return m
+
+    def set_pivot(self, x, y, z):
+        """The game places and turns the model about this voxel's centre."""
+        self.pivot = (x, y, z)
+        return self
+
+    # ------------------------------------------------------------------ writing
+
+    def save(self, path):
+        cells = dict(self.v)
+        if self.pivot:
+            cells[self.pivot] = PIVOT
+        if not cells:
+            raise ValueError(f"{self.name}: empty model")
+        # Game axes -> MagicaVoxel axes, without mirroring: vox x = x, vox y = -z, vox z = y.
+        pts = [(x, -z, y) for (x, y, z) in cells]
+        mn = [min(p[i] for p in pts) for i in range(3)]
+        mx = [max(p[i] for p in pts) for i in range(3)]
+        size = [mx[i] - mn[i] + 1 for i in range(3)]
+        if max(size) > 256:
+            raise ValueError(f"{self.name}: larger than 256 voxels")
+        xyzi = bytearray()
+        for (x, y, z), col in cells.items():
+            vx, vy, vz = x - mn[0], -z - mn[1], y - mn[2]
+            xyzi += bytes((vx, vy, vz, col))
+
+        def chunk(cid, content, children=b""):
+            return cid + struct.pack("<ii", len(content), len(children)) + content + children
+
+        size_chunk = chunk(b"SIZE", struct.pack("<iii", *size))
+        xyzi_chunk = chunk(b"XYZI", struct.pack("<i", len(cells)) + bytes(xyzi))
+        rgba = bytearray()
+        for i in range(1, 257):  # file entry k holds palette index k + 1
+            hex_ = COLORS.get(i, "000000") if i < 256 else "000000"
+            rgba += bytes((int(hex_[0:2], 16), int(hex_[2:4], 16), int(hex_[4:6], 16), 255))
+        rgba_chunk = chunk(b"RGBA", bytes(rgba))
+        main = chunk(b"MAIN", b"", size_chunk + xyzi_chunk + rgba_chunk)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(b"VOX " + struct.pack("<i", 150) + main)
+        return path

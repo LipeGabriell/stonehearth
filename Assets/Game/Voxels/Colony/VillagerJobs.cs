@@ -51,6 +51,7 @@ namespace Hearth.Village
                 if (TryStore(v)) return;
             }
             if (TryCraft(v)) return;
+            if (TryShutter(v)) return;
             switch (villager.Profession)
             {
                 case Profession.Woodcutter: if (TryChop(v)) return; break;
@@ -93,6 +94,7 @@ namespace Hearth.Village
                 case TaskKind.BuildObject: DoBuildObject(v, task); break;
                 case TaskKind.TakeProfession: DoTakeProfession(v, task); break;
                 case TaskKind.Visit: DoVisit(v, task); break;
+                case TaskKind.Shutter: DoShutter(v, task); break;
                 default: Finish(v); break;
             }
         }
@@ -112,6 +114,22 @@ namespace Hearth.Village
             task.Timer = timer;
             EntityManager.SetComponentData(v, task);
         }
+
+        /// <summary>Walk to a free cell beside a placed object's footprint (Workplaces), not into it;
+        /// if no side is free, as close as the old rule allows.</summary>
+        bool WalkToStation(Entity v, Entity station, int3 target)
+        {
+            if (!EntityManager.Exists(station) || !EntityManager.HasComponent<MechanicalPart>(station))
+                return WalkToWork(v, target, includeTarget: true);
+            Workplaces.Spots(EntityManager, ref _w, station, _goals);
+            return _goals.Count > 0 ? StartWalk(v, _goals) : WalkToWork(v, target);
+        }
+
+        /// <summary>The footprint cell of a station to face while working at it.</summary>
+        int3 StationFacing(Entity v, Entity station, int3 target) =>
+            EntityManager.Exists(station) && EntityManager.HasComponent<MechanicalPart>(station)
+                ? Workplaces.Facing(EntityManager, station, EntityManager.GetComponentData<VillagerBody>(v).Feet)
+                : target;
 
         bool WalkToWork(Entity v, int3 target, bool includeTarget = false)
         {
@@ -144,6 +162,67 @@ namespace Hearth.Village
             if (task.Timer <= 0f) Finish(v);
         }
 
+        // ------------------------------------------------------------------ windows
+
+        EntityQuery _windows;
+
+        /// <summary>Windows stand open by day (6:30 to 20:00) and shut at night and in the rain.</summary>
+        bool WindowsWantOpen => _time.Hour >= 6.5f && _time.Hour < 20f && !WeatherSystem.IsRaining(EntityManager);
+
+        /// <summary>Whoever is free sees to a window that is not as it should be: walks to it from
+        /// inside the house and opens or shuts it.</summary>
+        bool TryShutter(Entity v)
+        {
+            EntityManager em = EntityManager;
+            if (_windows == default) _windows = em.CreateEntityQuery(typeof(MechanicalPart), typeof(Hinged));
+            if (_windows.IsEmpty) return false;
+            bool open = WindowsWantOpen;
+            int3 feet = em.GetComponentData<VillagerBody>(v).Feet;
+            using NativeArray<Entity> windows = _windows.ToEntityArray(Allocator.Temp);
+            Entity best = Entity.Null;
+            float bestDistance = float.MaxValue;
+            foreach (Entity w in windows)
+            {
+                if (em.GetComponentData<MechanicalPart>(w).Kind != PartKind.Window) continue; // doors open by themselves
+                if (em.GetComponentData<Hinged>(w).Open == open) continue;
+                if (_objectUse.TryGetValue(w, out Entity user) && user != v && em.Exists(user)) continue;
+                float d = math.lengthsq(em.GetComponentData<MechanicalPart>(w).Anchor - feet);
+                if (d < bestDistance) { bestDistance = d; best = w; }
+            }
+            if (best == Entity.Null) return false;
+            MechanicalPart window = em.GetComponentData<MechanicalPart>(best);
+            PartCatalog.WindowStand(window.Anchor, window.Orientation, out int3 stand, out _);
+            if (!StartWalk(v, stand)) return false;
+            _objectUse[best] = v;
+            Begin(v, new VillagerTask { Kind = TaskKind.Shutter, Entity = best, Index = open ? 1 : 0, Target = stand },
+                open ? "abrindo a janela" : "fechando a janela");
+            return true;
+        }
+
+        void DoShutter(Entity v, VillagerTask task)
+        {
+            EntityManager em = EntityManager;
+            if (!em.Exists(task.Entity) || !em.HasComponent<Hinged>(task.Entity)) { Finish(v); return; }
+            if (task.Step == 0)
+            {
+                // Arrived inside, in front of it: face it and reach out.
+                MechanicalPart window = em.GetComponentData<MechanicalPart>(task.Entity);
+                PartCatalog.WindowStand(window.Anchor, window.Orientation, out _, out float heading);
+                VillagerBody body = em.GetComponentData<VillagerBody>(v);
+                body.Position = PartCatalog.WindowStandPoint(window.Anchor, window.Orientation); // in front of its middle
+                body.Heading = heading;
+                body.Working = true;
+                em.SetComponentData(v, body);
+                Next(v, ref task, 1, 1.2f);
+                return;
+            }
+            task.Timer -= _dt;
+            em.SetComponentData(v, task);
+            if (task.Timer > 0f) return;
+            em.SetComponentData(task.Entity, new Hinged { Open = task.Index == 1 });
+            Finish(v);
+        }
+
         // ------------------------------------------------------------------ food and sleep
 
         bool CoolingDown(Entity v, TaskKind kind) => _needCooldown.TryGetValue((v, kind), out double until) && until > _now;
@@ -174,12 +253,25 @@ namespace Hearth.Village
                 {
                     _objectUse[chair] = v;
                     task.Index = 1;
+                    task.Entity = chair;
                 }
                 Next(v, ref task, 2, 4f);
                 SetStatus(v, "comendo");
                 return;
             }
-            if (!Work(v, ref task, em.GetComponentData<VillagerBody>(v).Feet + new int3(0, 0, 1))) return;
+            if (task.Index == 1 && em.Exists(task.Entity) && em.HasComponent<MechanicalPart>(task.Entity))
+            {
+                // Seated on the chair's use spot, facing as it does.
+                MechanicalPart chairPart = em.GetComponentData<MechanicalPart>(task.Entity);
+                VillagerBody seated = em.GetComponentData<VillagerBody>(v);
+                PartCatalog.UseInWorld(chairPart.Kind, chairPart.Anchor, chairPart.Orientation, out seated.Position, out seated.Heading, out _);
+                seated.Working = true;
+                em.SetComponentData(v, seated);
+                task.Timer -= _dt * WorkSpeed(v);
+                em.SetComponentData(v, task);
+                if (task.Timer > 0f) return;
+            }
+            else if (!Work(v, ref task, em.GetComponentData<VillagerBody>(v).Feet + new int3(0, 0, 1))) return;
             Carrying c = Carried(v);
             if (c.Item == task.Item && c.Count > 0) SetCarried(v, c.Item, c.Count - 1);
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
@@ -217,9 +309,9 @@ namespace Hearth.Village
             body.Sleeping = true;
             if (task.Entity != Entity.Null && em.Exists(task.Entity))
             {
+                // Laid in the bed's use spot (the drawing lays them down from there).
                 MechanicalPart bed = em.GetComponentData<MechanicalPart>(task.Entity);
-                body.Position = VillagerBody.Centre(bed.Anchor) + new float3(0f, 0.45f, 0f);
-                body.Heading = bed.Orientation * math.PI / 4f + math.PI / 2f;
+                PartCatalog.UseInWorld(bed.Kind, bed.Anchor, bed.Orientation, out body.Position, out body.Heading, out _);
             }
             em.SetComponentData(v, body);
             SetStatus(v, task.Entity != Entity.Null ? "dormindo na cama" : "dormindo no chão");
@@ -938,7 +1030,7 @@ namespace Hearth.Village
             }
             if (task.Step == 2)
             {
-                if (!WalkToWork(v, task.Target, includeTarget: true)) { UnreserveObject(task.Entity, v); Fail(v, task.Target, "sem caminho até a obra"); return; }
+                if (!WalkToStation(v, task.Entity, task.Target)) { UnreserveObject(task.Entity, v); Fail(v, task.Target, "sem caminho até a obra"); return; }
                 Next(v, ref task, 3, 3f);
                 return;
             }
@@ -963,7 +1055,7 @@ namespace Hearth.Village
                 Next(v, ref task, 4, 3f);
                 return;
             }
-            if (!Work(v, ref task, task.Target)) return;
+            if (!Work(v, ref task, StationFacing(v, task.Entity, task.Target))) return;
             b.Built = true;
             b.ReservedBy = Entity.Null;
             em.SetComponentData(task.Entity, b);
@@ -1061,7 +1153,7 @@ namespace Hearth.Village
                     return;
                 }
                 case 2:
-                    if (!WalkToWork(v, task.Target, includeTarget: true)) { Fail(v, task.Target, "sem caminho até a oficina"); return; }
+                    if (!WalkToStation(v, task.Entity, task.Target)) { Fail(v, task.Target, "sem caminho até a oficina"); return; }
                     Next(v, ref task, 3);
                     return;
                 case 3:
@@ -1075,7 +1167,7 @@ namespace Hearth.Village
                     return;
                 }
                 case 4:
-                    if (!WalkToWork(v, task.Target, includeTarget: true)) { Fail(v, task.Target, "sem caminho até a oficina"); return; }
+                    if (!WalkToStation(v, task.Entity, task.Target)) { Fail(v, task.Target, "sem caminho até a oficina"); return; }
                     Next(v, ref task, 5, r.Seconds);
                     return;
                 case 5:
@@ -1089,7 +1181,7 @@ namespace Hearth.Village
                         em.SetComponentData(task.Entity, machine);
                     }
                     task.Timer -= _dt * (boost - 1f) * WorkSpeed(v); // the extra speed from power
-                    if (!Work(v, ref task, task.Target)) return;
+                    if (!Work(v, ref task, StationFacing(v, task.Entity, task.Target))) return;
                     // Done: the output goes to the stockpile.
                     Carrying c = Carried(v);
                     if (c.Count > 0 && c.Item != r.Out)

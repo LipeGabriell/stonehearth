@@ -205,14 +205,46 @@ namespace Hearth.Client
             float bestDistance = 42f;
             foreach (Entity v in all)
             {
-                Vector3 p = em.GetComponentData<VillagerBody>(v).Position + new float3(0, 1.3f, 0);
+                Vector3 p = em.GetComponentData<VillagerBody>(v).Position + new float3(0, CharacterScale.Height * 0.5f, 0);
                 Vector3 s = _camera.WorldToScreenPoint(p);
                 if (s.z < 0) continue;
                 float d = Vector2.Distance(screen, s);
                 if (d < bestDistance) { bestDistance = d; best = v; }
             }
+            if (best == Entity.Null && GameUI.Instance != null)
+            {
+                // No villager there: a configurable part (a gearbox) under the cursor opens its window.
+                Entity part = PartUnder(_camera.ScreenPointToRay(screen));
+                if (part != Entity.Null)
+                {
+                    GameUI.Instance.OpenGearbox(part);
+                    return;
+                }
+            }
             if (best != Entity.Null && best != ColonyRenderSystem.Selected) Sounds.Ui("select", 0.4f);
             ColonyRenderSystem.Selected = best;
+        }
+
+        /// <summary>The first configurable part along a ray, before the ground it hits.</summary>
+        Entity PartUnder(Ray ray)
+        {
+            EntityManager em = Em;
+            using (var q = em.CreateEntityQuery(typeof(MechanicsState)))
+                if (q.IsEmpty) return Entity.Null;
+            MechanicsState state = MechanicsApi.State(em);
+            float reach = _hasHover ? _hover.Distance + 1f : 200f;
+            int3 last = new int3(int.MinValue);
+            for (float t = 0f; t < reach; t += 0.08f)
+            {
+                int3 cell = (int3)math.floor((float3)(ray.origin + ray.direction * t));
+                if (cell.Equals(last)) continue;
+                last = cell;
+                if (cell.y > ViewSlice.Level) continue;
+                if (state.Occupancy.TryGetValue(cell, out Entity e) && em.Exists(e)
+                    && PartCatalog.Configurable(em.GetComponentData<MechanicalPart>(e).Kind))
+                    return e;
+            }
+            return Entity.Null;
         }
 
         void ApplyRect(int3 min, int3 max)

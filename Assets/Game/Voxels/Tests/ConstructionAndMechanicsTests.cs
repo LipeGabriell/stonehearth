@@ -88,7 +88,7 @@ namespace Hearth.Voxels.Tests
         {
             Corner = new int3(20, Floor, 20),
             Size = new int2(7, 6),
-            WallHeight = 4,
+            WallHeight = 5,
             Floor = BlockIds.StoneBrick,
             Wall = BlockIds.Planks,
             Roof = BlockIds.RoofTiles,
@@ -126,11 +126,11 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(walls, 2 * (7 + 6 - 2) * 4 - 10, "walls all round, minus the openings");
             Assert.Greater(roof, 7 * 6, "the roof covers the room with an overhang");
 
-            // Door: middle of the -z wall, three voxels tall (a 2.5-voxel villager fits).
+            // Door: middle of the -z wall, four tall and three wide (a villager with a hat fits).
             int doorX = (20 + 26) / 2;
             for (int h = 1; h <= BuildPlanner.DoorHeight; h++)
                 Assert.IsFalse(cells.Contains(new int3(doorX, Floor + h, 20)), "door is open");
-            Assert.IsTrue(cells.Contains(new int3(doorX, Floor + 4, 20)), "lintel above the door");
+            Assert.IsTrue(cells.Contains(new int3(doorX, Floor + BuildPlanner.DoorHeight + 1, 20)), "lintel above the door");
             cells.Dispose();
         }
 
@@ -271,6 +271,41 @@ namespace Hearth.Voxels.Tests
             PlaceError error = MechanicsApi.TryPlace(_em, kind, anchor, orientation, out Entity part);
             Assert.AreEqual(PlaceError.None, error, $"{kind} at {anchor}");
             return part;
+        }
+
+        [Test]
+        public void Gearbox_ClosedSides_RefuseConnections()
+        {
+            int y = Floor;
+            // crank -> shaft -> gearbox A | gearbox B -> shaft; and a shaft off A's +z side.
+            Entity crank = Place(PartKind.HandCrank, new int3(20, y, 30));
+            Place(PartKind.Shaft, new int3(21, y, 30));
+            Entity a = Place(PartKind.Gearbox, new int3(22, y, 30));
+            Entity b = Place(PartKind.Gearbox, new int3(23, y, 30));
+            Entity beyond = Place(PartKind.Shaft, new int3(24, y, 30));
+            Entity side = Place(PartKind.Shaft, new int3(22, y, 31), 2);
+            Entity diagonal = Place(PartKind.Shaft, new int3(23, y, 31), 1); // +x+z of A
+            Tick();
+            int net = _em.GetComponentData<MechanicalPart>(crank).Network;
+            Assert.AreEqual(net, _em.GetComponentData<MechanicalPart>(beyond).Network, "open gearboxes side by side join");
+
+            // A closes its +x side: B and what is past it stop turning with the crank; the +z side
+            // stays; the diagonal between +x (closed) and +z (open) closes too.
+            MechanicsApi.SetClosed(_em, a, 1 << 0);
+            Tick();
+            net = _em.GetComponentData<MechanicalPart>(crank).Network;
+            Assert.AreEqual(net, _em.GetComponentData<MechanicalPart>(a).Network);
+            Assert.AreEqual(net, _em.GetComponentData<MechanicalPart>(side).Network, "an open side still connects");
+            Assert.AreNotEqual(net, _em.GetComponentData<MechanicalPart>(b).Network, "a closed side refuses the gearbox beside it");
+            Assert.AreNotEqual(net, _em.GetComponentData<MechanicalPart>(beyond).Network);
+            Assert.AreNotEqual(net, _em.GetComponentData<MechanicalPart>(diagonal).Network, "a diagonal next to a closed side is closed");
+
+            // Closing also works from the other gearbox's side alone.
+            MechanicsApi.SetClosed(_em, a, 0);
+            MechanicsApi.SetClosed(_em, b, 1 << 4);
+            Tick();
+            Assert.AreNotEqual(_em.GetComponentData<MechanicalPart>(a).Network, _em.GetComponentData<MechanicalPart>(b).Network);
+            Assert.AreEqual(1 << 4, _em.GetComponentData<MechanicalPart>(b).Closed);
         }
 
         [Test]

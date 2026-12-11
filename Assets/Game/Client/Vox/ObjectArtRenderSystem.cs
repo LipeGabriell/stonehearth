@@ -1,0 +1,412 @@
+using Hearth.Voxels;
+using Hearth.Voxels.Mechanics;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+using UnityEngine;
+
+namespace Hearth.Client
+{
+    /// <summary>
+    /// Draws placed objects with their voxel-art models: workshops and furniture (workbench,
+    /// oven, bed, table, chair) standing on their anchor voxel, and machines (shafts, gearbox,
+    /// crank, water wheel, millstone, frame saw) whose moving parts follow their network's angle:
+    /// mechanisms are open, so the power can be followed from the source to the tool.
+    /// A piece still waiting to be built shows as a see-through ghost; the oven's fire flickers.
+    /// </summary>
+    [UpdateInGroup(typeof(PresentationSystemGroup))]
+    public partial class ObjectArtRenderSystem : SystemBase
+    {
+        EntityQuery _parts;
+        readonly System.Collections.Generic.HashSet<Entity> _worked = new System.Collections.Generic.HashSet<Entity>();
+        readonly System.Collections.Generic.HashSet<Entity> _sleepers = new System.Collections.Generic.HashSet<Entity>(); // beds slept in
+
+        /// <summary>Captures and tests: show every station as if someone were working at it.</summary>
+        public static bool ShowWork;
+        /// <summary>Tests and captures: hold every door open (true) or shut (false) instead of
+        /// opening them for whoever comes.</summary>
+        public static bool? DoorsOpen;
+        /// <summary>Tests: hold every sawmill's log this far through (blocks, 0..2.4) instead of feeding it.</summary>
+        public static float? ForceFeed;
+
+        protected override void OnCreate()
+        {
+            _parts = GetEntityQuery(typeof(MechanicalPart));
+            RequireForUpdate(_parts);
+            MechanicsRenderSystem.UseBoxes = false; // machines are voxel art here
+        }
+
+        protected override void OnDestroy() => MechanicsRenderSystem.UseBoxes = true;
+
+        struct Turn
+        {
+            public string Model;
+            public Vector3 Axis, Pivot; // the axle, and where it is in the machine (blocks)
+            public float Speed;         // relative to the network (gears mesh the other way)
+            public Turn(string model, Vector3 axis, Vector3 pivot = default, float speed = 1f)
+            {
+                Model = model; Axis = axis; Pivot = pivot; Speed = speed;
+            }
+        }
+
+        struct Machine
+        {
+            public string Fixed;
+            public Turn[] Turning;
+        }
+
+        /// <summary>Voxel art of a machine: its fixed body and its turning parts. The millstone's
+        /// runner is driven by the crown wheel on the drive axle, a big wheel by a small one, so it
+        /// turns at 3/8 of the axle's speed (its art repeats every eighth of a turn, so the angle
+        /// wrapping round each lap does not show).</summary>
+        static bool MachineOf(PartKind kind, out Machine machine)
+        {
+            machine = kind switch
+            {
+                PartKind.Shaft => new Machine { Turning = new[] { new Turn("machines/shaft", Vector3.right) } },
+                PartKind.VerticalShaft => new Machine { Turning = new[] { new Turn("machines/vshaft", Vector3.up) } },
+                PartKind.Gearbox => new Machine { Fixed = "machines/gearbox", Turning = new Turn[0] },
+                PartKind.HandCrank => new Machine { Fixed = "machines/crank_base", Turning = new[] { new Turn("machines/crank_arm", Vector3.right) } },
+                PartKind.WaterWheel => new Machine { Turning = new[] { new Turn("machines/waterwheel", Vector3.right) } },
+                PartKind.Millstone => new Machine
+                {
+                    Fixed = "machines/millstone",
+                    Turning = new[] { new Turn("machines/mill_crown", Vector3.right), new Turn("machines/millstone_runner", Vector3.up, default, 0.375f) },
+                },
+                PartKind.Sawmill => new Machine { Fixed = "machines/sawmill", Turning = new[] { new Turn("machines/saw_crank", Vector3.right) } },
+                _ => default,
+            };
+            return machine.Turning != null;
+        }
+
+        static void Part(string model, Matrix4x4 m, bool built)
+        {
+            if (built) VoxArt.Draw(model, m);
+            else VoxArt.DrawGhost(VoxArt.Mesh(model), m);
+        }
+
+        void DrawMachine(EntityManager em, Entity e, MechanicalPart part, Machine machine, bool built, bool worked, float time, float dt)
+        {
+            float angle = 0f, speed = 0f;
+            if (SystemAPI.HasSingleton<MechanicsState>())
+            {
+                var networks = SystemAPI.GetSingleton<MechanicsState>().Networks;
+                if (part.Network >= 0 && part.Network < networks.Length)
+                {
+                    angle = networks[part.Network].Angle;
+                    speed = networks[part.Network].Speed;
+                }
+            }
+            if (ShowWork) // captures: every machine turns, even with the game's clock stopped
+            {
+                speed = MechanicsSystem.FullSpeed;
+                angle = Mathf.Repeat(time * speed, 2f * Mathf.PI);
+            }
+            // Diagonal shafts stretch to reach the centre of the next diagonal voxel.
+            Vector3 scale = part.Kind == PartKind.Shaft && (part.Orientation & 1) != 0 ? new Vector3(math.SQRT2, 1f, 1f) : Vector3.one;
+            Matrix4x4 placed = Matrix4x4.TRS((float3)part.Anchor + 0.5f, (Quaternion)Directions.Rotation(part.Orientation), scale);
+            if (machine.Fixed != null) Part(machine.Fixed, placed, built);
+            foreach (Turn turn in machine.Turning)
+                Part(turn.Model, placed * Matrix4x4.Translate(turn.Pivot) * Matrix4x4.Rotate(Quaternion.AngleAxis(angle * turn.Speed * Mathf.Rad2Deg, turn.Axis)), built);
+            if (part.Kind == PartKind.Sawmill) DrawFrameSaw(e, placed, angle, speed, worked && built, built, time, dt);
+            if (part.Kind == PartKind.Millstone && worked && built) DrawMilling(placed, time);
+            if (part.Kind == PartKind.Gearbox) DrawGearboxSides(e, part, angle, built);
+            if (part.Kind == PartKind.WaterWheel) DrawWheelEnds(e, part, placed, angle, built);
+        }
+
+        static readonly int3[] Sides = { new int3(1, 0, 0), new int3(-1, 0, 0), new int3(0, 0, 1), new int3(0, 0, -1), new int3(0, 1, 0), new int3(0, -1, 0) };
+        static readonly Quaternion[] SideTurns =
+        {
+            Quaternion.identity, Quaternion.Euler(0, 180f, 0), Quaternion.Euler(0, -90f, 0),
+            Quaternion.Euler(0, 90f, 0), Quaternion.Euler(0, 0, 90f), Quaternion.Euler(0, 0, -90f),
+        };
+
+        /// <summary>A gearbox is an open cage. A closed side (the player shut it) is planked over.
+        /// On an open side joined to something in its network, it shows a bearing bar and, just
+        /// inside, a crown wheel turning with that axle, so the power can be seen going in on one
+        /// side and out on the others.</summary>
+        void DrawGearboxSides(Entity gearbox, MechanicalPart part, float angle, bool built)
+        {
+            EntityManager em = EntityManager;
+            Vector3 centre = (float3)part.Anchor + 0.5f;
+            for (int i = 0; i < Sides.Length; i++)
+            {
+                Matrix4x4 side = Matrix4x4.TRS(centre, SideTurns[i], Vector3.one);
+                if ((part.Closed & (1 << PartCatalog.Sides[i])) != 0)
+                {
+                    Part("machines/gear_panel", side, built);
+                    continue;
+                }
+                if (!_occupied.TryGetValue(part.Anchor + Sides[i], out Entity other) || other == gearbox) continue;
+                if (em.GetComponentData<MechanicalPart>(other).Network != part.Network) continue;
+                float spin = (i & 1) == 0 ? angle : -angle;
+                Part("machines/gear_bearing", side, built);
+                Part("machines/gear_crown", side * Matrix4x4.Rotate(Quaternion.AngleAxis(spin * Mathf.Rad2Deg, Vector3.right)), built);
+            }
+        }
+
+        /// <summary>
+        /// A water wheel's ends: a rim on spokes where it ends, or the paddles carried on where
+        /// another wheel turns beside it on the same axle, so wheels in a row make one wide wheel.
+        /// </summary>
+        void DrawWheelEnds(Entity wheel, MechanicalPart part, Matrix4x4 placed, float angle, bool built)
+        {
+            Matrix4x4 turned = placed * Matrix4x4.Rotate(Quaternion.AngleAxis(angle * Mathf.Rad2Deg, Vector3.right));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                int3 next = part.Anchor + Directions.RotateOffset(new int3(side, 0, 0), part.Orientation);
+                bool joined = false;
+                if (_occupied.TryGetValue(next, out Entity other) && other != wheel)
+                {
+                    MechanicalPart o = EntityManager.GetComponentData<MechanicalPart>(other);
+                    joined = o.Kind == PartKind.WaterWheel && o.Anchor.Equals(next) && (o.Orientation & 3) == (part.Orientation & 3) && o.Network == part.Network;
+                }
+                Part($"machines/waterwheel_{(joined ? "join" : "end")}_{(side > 0 ? "pos" : "neg")}", turned, built);
+            }
+        }
+
+        /// <summary>How far each door stands open (0 shut .. 1 open).</summary>
+        readonly System.Collections.Generic.Dictionary<Entity, float> _doors = new System.Collections.Generic.Dictionary<Entity, float>();
+        /// <summary>Where the villagers are this frame (doors open as they come).</summary>
+        readonly System.Collections.Generic.List<Vector3> _walkers = new System.Collections.Generic.List<Vector3>();
+
+        /// <summary>A door beside this one on the same wall (three cells along its +x or -x), if any.</summary>
+        bool DoorBeside(EntityManager em, MechanicalPart part, int side)
+        {
+            int3 next = part.Anchor + Directions.RotateOffset(new int3(3 * side, 0, 0), part.Orientation);
+            if (!_occupied.TryGetValue(next, out Entity other)) return false;
+            MechanicalPart o = em.GetComponentData<MechanicalPart>(other);
+            return o.Kind == PartKind.Door && o.Anchor.Equals(next) && o.Orientation == part.Orientation;
+        }
+
+        /// <summary>
+        /// A door: jambs, a carved lintel and two leaves swinging into the room as someone comes
+        /// up to it. Two side by side make one wide door: the lintel runs across and the jambs
+        /// between them go.
+        /// </summary>
+        void DrawDoor(EntityManager em, Entity e, MechanicalPart part, bool built, float dt)
+        {
+            Matrix4x4 placed = Matrix4x4.TRS((float3)part.Anchor + 0.5f, (Quaternion)Directions.Rotation(part.Orientation), Vector3.one);
+            Part("furniture/door_lintel", placed, built);
+            if (!DoorBeside(em, part, -1)) Part("furniture/door_jamb_left", placed, built);
+            if (!DoorBeside(em, part, 1)) Part("furniture/door_jamb_right", placed, built);
+
+            // Open while anyone is within reach of the doorway (either side), shut otherwise.
+            Vector3 centre = placed.MultiplyPoint3x4(new Vector3(0f, 0.5f, -0.5f));
+            bool someone = false;
+            foreach (Vector3 w in _walkers)
+            {
+                Vector3 d = w - centre;
+                if (Mathf.Abs(d.y) < 3f && d.x * d.x + d.z * d.z < 2.4f * 2.4f) { someone = true; break; }
+            }
+            if (!_doors.TryGetValue(e, out float amount)) amount = 0f;
+            amount = Mathf.MoveTowards(amount, DoorsOpen ?? someone ? 1f : 0f, dt * 1.6f);
+            _doors[e] = amount;
+            float swing = Mathf.SmoothStep(0f, 1f, amount) * 90f;
+            Part("furniture/door_leaf_left", placed * Matrix4x4.Translate(new Vector3(-1.4f, 0f, -0.1f)) * Matrix4x4.Rotate(Quaternion.AngleAxis(swing, Vector3.up)), built);
+            Part("furniture/door_leaf_right", placed * Matrix4x4.Translate(new Vector3(1.3f, 0f, -0.1f)) * Matrix4x4.Rotate(Quaternion.AngleAxis(-swing, Vector3.up)), built);
+        }
+
+        /// <summary>How far each window's shutters stand open (0 shut .. 1 open), easing toward
+        /// what the window is set to.</summary>
+        readonly System.Collections.Generic.Dictionary<Entity, float> _shutters = new System.Collections.Generic.Dictionary<Entity, float>();
+
+        /// <summary>A window, two cells wide: its frame and lattice, and two shutters swinging on
+        /// their hinges, out to square with the wall when open (in the row outside, which the
+        /// window holds).</summary>
+        void DrawWindow(EntityManager em, Entity e, MechanicalPart part, float dt)
+        {
+            bool open = em.HasComponent<Hinged>(e) && em.GetComponentData<Hinged>(e).Open;
+            if (!_shutters.TryGetValue(e, out float amount)) amount = open ? 1f : 0f;
+            amount = Mathf.MoveTowards(amount, open ? 1f : 0f, dt * 1.4f);
+            _shutters[e] = amount;
+            float swing = Mathf.SmoothStep(0f, 1f, amount) * 90f;
+            Matrix4x4 placed = Matrix4x4.TRS((float3)part.Anchor + 0.5f, (Quaternion)Directions.Rotation(part.Orientation), Vector3.one);
+            VoxArt.Draw("furniture/window_frame", placed);
+            VoxArt.Draw("furniture/window_shutter_left", placed * Matrix4x4.Translate(new Vector3(-0.5f, 0f, 0.5f)) * Matrix4x4.Rotate(Quaternion.AngleAxis(-swing, Vector3.up)));
+            VoxArt.Draw("furniture/window_shutter_right", placed * Matrix4x4.Translate(new Vector3(1.4f, 0f, 0.5f)) * Matrix4x4.Rotate(Quaternion.AngleAxis(swing, Vector3.up)));
+        }
+
+        /// <summary>Which placed object fills each voxel (rebuilt every frame; there are few).</summary>
+        readonly System.Collections.Generic.Dictionary<int3, Entity> _occupied = new System.Collections.Generic.Dictionary<int3, Entity>();
+
+        void IndexFootprints(EntityManager em, NativeArray<Entity> parts)
+        {
+            _occupied.Clear();
+            var cells = new NativeList<int3>(16, Allocator.Temp);
+            foreach (Entity e in parts)
+            {
+                MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
+                cells.Clear();
+                PartCatalog.Footprint(p.Kind, p.Anchor, p.Orientation, cells);
+                foreach (int3 c in cells) _occupied[c] = e;
+            }
+            cells.Dispose();
+        }
+
+        // The frame saw's linkage, in blocks (as the art in Tools/voxart/world.py).
+        const float SawCrank = 0.3f, SawPitman = 0.9f, SawPinX = -1.2f;
+        /// <summary>How far each sawmill's carriage has fed its log through, in blocks.</summary>
+        readonly System.Collections.Generic.Dictionary<Entity, float> _feed = new System.Collections.Generic.Dictionary<Entity, float>();
+        const float FeedLength = 2.4f;
+        /// <summary>Nearest the sawyer comes to the blade: their reaching hands stop short of the
+        /// guide frame (which reaches 0.35 out from the blade).</summary>
+        const float SawyerClosest = 1.95f;
+
+        /// <summary>Where the sawyer pushing a sawmill's log stands (feet, facing the blade), and
+        /// how far the log has gone (for the steps); only while someone works it.</summary>
+        public struct Sawyer { public Matrix4x4 Spot; public float Fed; public bool Contact; }
+        public static readonly System.Collections.Generic.Dictionary<Entity, Sawyer> Sawyers = new System.Collections.Generic.Dictionary<Entity, Sawyer>();
+
+        /// <summary>
+        /// The frame saw: the crank on the drive axle swings the pitman, which lifts and drops
+        /// the sash with its blade between the guide posts. While someone works it, the log rides
+        /// the carriage through the blade a little on each up stroke (the blade cuts going down),
+        /// sawdust spilling from the cut; a sawn log gives way to the next one.
+        /// </summary>
+        void DrawFrameSaw(Entity e, Matrix4x4 placed, float angle, float speed, bool worked, bool built, float time, float dt)
+        {
+            float sin = Mathf.Sin(angle), cos = Mathf.Cos(angle);
+            float lift = SawCrank * cos + Mathf.Sqrt(SawPitman * SawPitman - SawCrank * SawCrank * sin * sin) - SawPitman;
+            float swing = Mathf.Asin(-SawCrank * sin / SawPitman) * Mathf.Rad2Deg;
+            Part("machines/saw_sash", placed * Matrix4x4.Translate(new Vector3(0f, lift, 0f)), built);
+            Part("machines/saw_pitman", placed * Matrix4x4.Translate(new Vector3(SawPinX, SawPitman + lift, 0f)) * Matrix4x4.Rotate(Quaternion.AngleAxis(swing, Vector3.right)), built);
+
+            _feed.TryGetValue(e, out float fed);
+            if (ForceFeed.HasValue) fed = ForceFeed.Value;
+            else if (worked)
+            {
+                // Powered, it feeds on the up stroke; unpowered, the sawyer can only inch it along.
+                // A log goes through in about six strokes.
+                fed += speed > 0f ? dt * speed * 0.2f * Mathf.Max(0f, -sin) : dt * 0.05f;
+                if (fed > FeedLength) fed -= FeedLength;
+                _feed[e] = fed;
+            }
+            float carriageZ = FeedLength * 0.5f - fed;
+            Matrix4x4 carriage = placed * Matrix4x4.Translate(new Vector3(0f, 0f, carriageZ));
+            Part("machines/saw_carriage", carriage, built);
+            if (!worked)
+            {
+                Sawyers.Remove(e);
+                return;
+            }
+            VoxArt.Draw("machines/saw_log", carriage);
+            // The kerf: a dark slit along the part of the log the blade has been through.
+            const float half = 1.15f; // the log's half length
+            float cutFrom = carriageZ - half, cutTo = Mathf.Min(0f, carriageZ + half);
+            if (cutTo > cutFrom)
+                Cubes.Draw(placed * Matrix4x4.TRS(new Vector3(0f, 1.1f, (cutFrom + cutTo) * 0.5f), Quaternion.identity,
+                    new Vector3(0.035f, 0.76f, cutTo - cutFrom + 0.01f)), Cozy.Hex(0x5E4430), false);
+            // The sawyer walks behind the log between the rails, hands on its end (they reach
+            // 1.4 blocks ahead, past the beard), until a step more would take them into the saw's
+            // frame; there they let it go on alone.
+            float stand = Mathf.Max(carriageZ + half + 1.4f, SawyerClosest);
+            Sawyers[e] = new Sawyer
+            {
+                Spot = placed * Matrix4x4.TRS(new Vector3(0f, -0.5f, stand), Quaternion.Euler(0f, 180f, 0f), Vector3.one),
+                Fed = Mathf.Min(fed, FeedLength * 0.5f + half + 1.4f - SawyerClosest),
+                Contact = carriageZ + half + 1.4f >= SawyerClosest,
+            };
+            if (speed <= 0f || sin <= 0f) return;
+            for (int i = 0; i < 6; i++)
+            {
+                float life = Mathf.Repeat(time * 1.8f + i / 6f, 1f);
+                Vector3 p = new Vector3(Mathf.Sin(i * 2.1f + time) * 0.15f, 0.7f - life * 1.1f, 0.12f + Mathf.Cos(i * 1.7f) * 0.1f);
+                float size = 0.05f * (1f - life * 0.6f);
+                Cubes.Draw(placed * Matrix4x4.TRS(p, Quaternion.Euler(life * 200f, i * 40f, 0), Vector3.one * size), Cozy.Hex(0xF0DA9C), false);
+            }
+        }
+
+        /// <summary>The millstone at work: grain trickles from the shoe into the runner's eye and
+        /// flour runs from the spout into the sack.</summary>
+        static void DrawMilling(Matrix4x4 placed, float time)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                float life = Mathf.Repeat(time * 1.5f + i / 4f, 1f);
+                Vector3 grain = new Vector3(Mathf.Sin(i * 1.9f) * 0.03f, 0.75f - life * 0.5f, 0.17f - life * 0.1f);
+                Cubes.Draw(placed * Matrix4x4.TRS(grain, Quaternion.identity, Vector3.one * 0.04f), Cozy.Hex(0xE8C770), false);
+                Vector3 flour = new Vector3(1.1f + Mathf.Sin(i * 2.3f) * 0.02f, -0.15f - life * 0.12f, Mathf.Cos(i * 1.3f) * 0.03f);
+                Cubes.Draw(placed * Matrix4x4.TRS(flour, Quaternion.identity, Vector3.one * 0.045f * (1f - life * 0.5f)), Cozy.Hex(0xF6EFE2), false);
+            }
+        }
+
+        /// <summary>The model of a placed object kind, or null when it has none (machines for now).</summary>
+        public static string ModelOf(PartKind kind) => kind switch
+        {
+            PartKind.Workbench => "furniture/workbench",
+            PartKind.Oven => "furniture/oven",
+            PartKind.Bed => "furniture/bed",
+            PartKind.Table => "furniture/table",
+            PartKind.Chair => "furniture/chair",
+            _ => null,
+        };
+
+        protected override void OnUpdate()
+        {
+            if (!VoxArt.Ready) return;
+            EntityManager em = EntityManager;
+            float time = (float)SystemAPI.Time.ElapsedTime, dt = SystemAPI.Time.DeltaTime;
+            // Stations someone is working at right now (crafting there, hands busy).
+            _worked.Clear();
+            _sleepers.Clear();
+            _walkers.Clear();
+            using (var vq = em.CreateEntityQuery(typeof(Hearth.Village.VillagerTask), typeof(Hearth.Village.VillagerBody)))
+            using (var villagers = vq.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in villagers)
+                {
+                    _walkers.Add(em.GetComponentData<Hearth.Village.VillagerBody>(v).Position);
+                    var task = em.GetComponentData<Hearth.Village.VillagerTask>(v);
+                    if (task.Kind == Hearth.Village.TaskKind.Craft && task.Entity != Entity.Null && em.GetComponentData<Hearth.Village.VillagerBody>(v).Working)
+                        _worked.Add(task.Entity);
+                    if (task.Kind == Hearth.Village.TaskKind.Sleep && task.Entity != Entity.Null && em.GetComponentData<Hearth.Village.VillagerBody>(v).Sleeping)
+                        _sleepers.Add(task.Entity);
+                }
+            using NativeArray<Entity> parts = _parts.ToEntityArray(Allocator.Temp);
+            IndexFootprints(em, parts);
+            foreach (Entity e in parts)
+            {
+                MechanicalPart part = em.GetComponentData<MechanicalPart>(e);
+                if (part.Anchor.y > ViewSlice.Level) continue;
+                ClipProbe.Owner = $"{part.Kind}#{e.Index}";
+                if (MachineOf(part.Kind, out Machine machine))
+                {
+                    DrawMachine(em, e, part, machine, MechanicsSystem.IsBuilt(em, e), _worked.Contains(e) || ShowWork, time, dt);
+                    continue;
+                }
+                if (part.Kind == PartKind.Window)
+                {
+                    DrawWindow(em, e, part, dt);
+                    continue;
+                }
+                if (part.Kind == PartKind.Door)
+                {
+                    DrawDoor(em, e, part, MechanicsSystem.IsBuilt(em, e), dt);
+                    continue;
+                }
+                string model = ModelOf(part.Kind);
+                if (model == null) continue;
+                Matrix4x4 at = Matrix4x4.TRS(
+                    new Vector3(part.Anchor.x + 0.5f, part.Anchor.y + VoxMesher.VoxelSize * 0.5f, part.Anchor.z + 0.5f),
+                    (Quaternion)Directions.Rotation(part.Orientation), Vector3.one);
+                Mesh mesh = VoxArt.Mesh(model);
+                if (!MechanicsSystem.IsBuilt(em, e))
+                {
+                    VoxArt.DrawGhost(mesh, at);
+                    continue;
+                }
+                VoxArt.Draw(mesh, at);
+                if (part.Kind == PartKind.Bed)
+                    VoxArt.Draw(_sleepers.Contains(e) ? "furniture/bed_blanket" : "furniture/bed_pillow", at); // tucked in, or made
+                if (part.Kind == PartKind.Oven)
+                {
+                    // The fire in its mouth flickers.
+                    float flicker = 0.75f + 0.25f * Mathf.PerlinNoise(time * 6f, part.Anchor.x * 0.37f);
+                    Matrix4x4 fire = at * Matrix4x4.TRS(new Vector3(0, 0.3f, 0.36f), Quaternion.identity, new Vector3(1f, flicker * 1.2f, 1f));
+                    VoxArt.Draw("furniture/oven_fire", fire, null, false);
+                }
+            }
+            ClipProbe.Owner = "other";
+        }
+    }
+}

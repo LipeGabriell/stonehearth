@@ -97,6 +97,23 @@ namespace Hearth.Client
 
         void DrawCampfire(Vector3 foot, float night, float t)
         {
+            float flicker = 0.85f + 0.15f * Mathf.Sin(t * 11f) * Mathf.Sin(t * 7.3f + 1f);
+            if (VoxArt.Ready)
+            {
+                // Stones, logs and embers, and two flames that flicker and turn.
+                VoxArt.Draw("props/campfire", Matrix4x4.Translate(foot + new Vector3(0, 0.05f, 0)));
+                VoxArt.Draw("props/flame_big", Matrix4x4.TRS(foot + new Vector3(0, 0.2f, 0), Quaternion.Euler(0, Mathf.Sin(t * 3f) * 25f, Mathf.Sin(t * 5.1f) * 4f), new Vector3(1f, flicker * 1.15f, 1f)), null, false);
+                VoxArt.Draw("props/flame_small", Matrix4x4.TRS(foot + new Vector3(0.12f, 0.55f + Mathf.Sin(t * 6f) * 0.05f, -0.05f), Quaternion.Euler(0, -t * 70f, 0), new Vector3(1f, 0.9f + 0.3f * Mathf.Sin(t * 9f), 1f)), null, false);
+                for (int s = 0; s < 3; s++)
+                {
+                    float life = Mathf.Repeat(t * 0.7f + s / 3f, 1f);
+                    Glow(Matrix4x4.TRS(foot + new Vector3(Mathf.Sin(t * 3f + s) * 0.2f, 0.9f + life * 1.6f, Mathf.Cos(t * 2f + s) * 0.2f), Quaternion.identity, Vector3.one * 0.07f * (1f - life)), Cozy.Hex(0xFFC060));
+                }
+                _fireLight.transform.position = foot + new Vector3(0, 1.2f, 0);
+                _fireLight.enabled = night > 0.02f;
+                _fireLight.intensity = Mathf.Lerp(0f, 4.5f, night) * flicker;
+                return;
+            }
             // A ring of stones, two crossed logs and a flame of stacked glowing cubes.
             for (int i = 0; i < 8; i++)
             {
@@ -105,7 +122,6 @@ namespace Hearth.Client
             }
             Cubes.Draw(Matrix4x4.TRS(foot + new Vector3(0, 0.15f, 0), Quaternion.Euler(0, 35f, 0), new Vector3(1.0f, 0.18f, 0.2f)), Cozy.WoodDark);
             Cubes.Draw(Matrix4x4.TRS(foot + new Vector3(0, 0.15f, 0), Quaternion.Euler(0, -35f, 0), new Vector3(1.0f, 0.18f, 0.2f)), Cozy.WoodDark);
-            float flicker = 0.85f + 0.15f * Mathf.Sin(t * 11f) * Mathf.Sin(t * 7.3f + 1f);
             Glow(Matrix4x4.TRS(foot + new Vector3(0, 0.42f, 0), Quaternion.Euler(0, t * 60f, 0), new Vector3(0.45f, 0.5f * flicker, 0.45f)), Cozy.Hex(0xF29A4A));
             Glow(Matrix4x4.TRS(foot + new Vector3(0, 0.78f, 0), Quaternion.Euler(0, -t * 80f, 0), new Vector3(0.28f, 0.38f * flicker, 0.28f)), Cozy.Hex(0xFFD27A));
             for (int s = 0; s < 3; s++)

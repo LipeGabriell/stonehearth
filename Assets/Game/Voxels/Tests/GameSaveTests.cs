@@ -80,6 +80,9 @@ namespace Hearth.Voxels.Tests
                 ProductionApi.AddOrder(em, 9, OrderMode.KeepStock, 3);
                 VoxelWorldBootstrap.RequestEdit(em, banner + new int3(-6, -1, -6), BlockIds.Air);
                 game.Tick(400);
+                // A gearbox with some sides closed, floating clear of the village.
+                MechanicsApi.TryPlace(em, PartKind.Gearbox, banner + new int3(-9, 12, -9), 0, out Entity gearbox, built: true, check: false);
+                MechanicsApi.SetClosed(em, gearbox, (1 << 0) | (1 << Directions.Up));
 
                 stockBefore = Colony.Stock(em);
                 coins = em.GetComponentData<Treasury>(Colony.Ensure(em)).Coins;
@@ -109,6 +112,18 @@ namespace Hearth.Voxels.Tests
                 Assert.AreEqual(sites, Count(em, typeof(ConstructionSite)));
                 Assert.AreEqual(parts, Count(em, typeof(MechanicalPart)));
                 Assert.AreEqual(orders, Count(em, typeof(ProductionOrder)));
+                using (var gq = em.CreateEntityQuery(typeof(MechanicalPart)))
+                using (var all = gq.ToComponentDataArray<MechanicalPart>(Unity.Collections.Allocator.Temp))
+                {
+                    bool found = false;
+                    foreach (MechanicalPart p in all)
+                        if (p.Kind == PartKind.Gearbox && p.Anchor.Equals(banner + new int3(-9, 12, -9)))
+                        {
+                            found = true;
+                            Assert.AreEqual((1 << 0) | (1 << Directions.Up), p.Closed, "a gearbox keeps its closed sides");
+                        }
+                    Assert.IsTrue(found, "the gearbox is back");
+                }
                 Assert.AreEqual(2, Count(em, typeof(Town)), "the neighbouring towns are remembered, not made again");
                 Assert.IsTrue(VoxelWorldBootstrap.TryGetBlock(em, banner + new int3(-6, -1, -6), out ushort dug));
                 Assert.AreEqual(BlockIds.Air, dug, "voxel edits are restored");

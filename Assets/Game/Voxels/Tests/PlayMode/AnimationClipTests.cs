@@ -1,0 +1,292 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Text;
+using Hearth.Client;
+using Hearth.Village;
+using Hearth.Voxels.Construction;
+using Hearth.Voxels.Mechanics;
+using NUnit.Framework;
+using Unity.Entities;
+using Unity.Mathematics;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace Hearth.Voxels.Tests
+{
+    /// <summary>
+    /// The voxel art must not clip through itself while it moves: every machine at work, a
+    /// villager of each trade working, carrying, sleeping (on the floor and in bed) and standing,
+    /// villagers working at stations where the game puts them, and a sawyer pushing a log all
+    /// the way through the saw, all on a real floor, are drawn for a few seconds of animation. No
+    /// model may have a voxel inside a voxel of another (apart from the few joints made to touch)
+    /// or inside the ground, and every object's art must stay inside the blocks it holds on the
+    /// building grid (which must be free to place it).
+    /// </summary>
+    public class AnimationClipTests
+    {
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            ClipProbe.Recording = false;
+            ClipProbe.Frame.Clear();
+            ObjectArtRenderSystem.ShowWork = false;
+            ObjectArtRenderSystem.ForceFeed = null;
+            ObjectArtRenderSystem.DoorsOpen = null;
+            Time.captureFramerate = 0;
+            GameBootstrap.AutoStartSeed = null;
+            foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+                Object.Destroy(root);
+            yield return null;
+            GameBootstrap.ResetWorld();
+            yield return null;
+        }
+
+        /// <summary>How many voxels two models of one thing may share because they are made to touch:
+        /// a pin in its eye, pegs of gears in mesh, a tool in the hand, the blade in the log it cuts.</summary>
+        static int Allowed(string a, string b)
+        {
+            bool Is(string x, string y) => (a == x && b == y) || (a == y && b == x);
+            if (Is("machines/saw_pitman", "machines/saw_crank") || Is("machines/saw_pitman", "machines/saw_sash")) return 3;
+            if (Is("machines/mill_crown", "machines/millstone_runner")) return 3;
+            if (Is("machines/gear_crown", "machines/gear_crown")) return 3;
+            if (Is("machines/saw_sash", "machines/saw_log")) return 16; // the blade, through the cut
+            bool hand = a.StartsWith("villager/hand") || b.StartsWith("villager/hand");
+            bool tool = a.StartsWith("villager/tool_") || b.StartsWith("villager/tool_");
+            return hand && tool ? int.MaxValue : 0;
+        }
+
+        static void Note(Dictionary<string, (int voxels, int frames, string where)> worst, string key, int voxels, string where)
+        {
+            worst.TryGetValue(key, out var w);
+            worst[key] = (Mathf.Max(w.voxels, voxels), w.frames + 1, w.where ?? where);
+        }
+
+        /// <summary>A villager may brush what is around: a decorative frame (a window's, a door's
+        /// jambs and lintel) a little more, anything else a touch. Nothing more.</summary>
+        static int Touch(ClipProbe.Hit h)
+        {
+            bool villager = Kind(h.OwnerA) == "villager" || Kind(h.OwnerB) == "villager";
+            if (!villager) return 0;
+            bool Decorative(string path) => path == "furniture/window_frame" || path.StartsWith("furniture/door_jamb") || path == "furniture/door_lintel";
+            return Decorative(h.PathA) || Decorative(h.PathB) ? 30 : 6;
+        }
+
+        static string Kind(string owner) => owner.Contains("#") ? owner.Substring(0, owner.IndexOf('#')) : owner;
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator VoxelArt_DoesNotClipWhileAnimating()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            int3 banner = Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            // A flat stone floor with open air above, beside the village: everything stands on it
+            // as it would in the game, on the building grid.
+            int3 o = banner + new int3(0, 10, 26);
+            for (int x = -6; x <= 42; x++)
+            for (int z = -6; z <= 26; z++)
+            {
+                VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, -1, z), BlockIds.Stone);
+                for (int y = 0; y <= 8; y++) VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, y, z), BlockIds.Air);
+            }
+            // A bit of house wall with a 2 x 2 window opening (x 32..33, a block up).
+            for (int x = 30; x <= 35; x++)
+            for (int y = 0; y <= 3; y++)
+                if (!((x == 32 || x == 33) && (y == 1 || y == 2)))
+                    VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, y, 20), BlockIds.Planks);
+            // And a wall with two doors side by side (x 29..34, one wide door) and one alone (x 37..39).
+            for (int x = 27; x <= 41; x++)
+            for (int y = 0; y <= 4; y++)
+                if (!(((x >= 29 && x <= 34) || (x >= 37 && x <= 39)) && y <= 3))
+                    VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, y, 25), BlockIds.Planks);
+            VoxelReader reader = default;
+            for (int i = 0; i < 600; i++)
+            {
+                yield return null;
+                reader = VoxelReader.Create(em);
+                if (reader.IsSolid(o + new int3(42, -1, 26)) && reader.Block(o + new int3(-6, 8, -6)) == BlockIds.Air) break;
+            }
+            Assert.IsTrue(reader.IsSolid(o + new int3(42, -1, 26)) && reader.IsSolid(o + new int3(-6, -1, -6)), "the test floor is in place");
+
+            var parts = new Dictionary<string, HashSet<Vector3Int>>(); // owner -> its footprint blocks
+            Entity Put(PartKind kind, int3 at, byte orientation = 0, ushort closed = 0)
+            {
+                // Windows go in by themselves when a house is done (into its openings), unchecked.
+                Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, kind, o + at, orientation, out Entity e, built: true, check: kind != PartKind.Window && kind != PartKind.Door), $"{kind} placed on the grid");
+                if (closed != 0) MechanicsApi.SetClosed(em, e, closed);
+                var cells = new Unity.Collections.NativeList<int3>(32, Unity.Collections.Allocator.Temp);
+                PartCatalog.Footprint(kind, o + at, orientation, cells);
+                var set = new HashSet<Vector3Int>();
+                foreach (int3 c in cells) set.Add(new Vector3Int(c.x, c.y, c.z));
+                cells.Dispose();
+                parts[$"{kind}#{e.Index}"] = set;
+                return e;
+            }
+            // A crank driving a gearbox, which passes the power on two ways; a closed-off gearbox beside it.
+            Put(PartKind.HandCrank, new int3(0, 0, 0));
+            Put(PartKind.Shaft, new int3(1, 0, 0));
+            Put(PartKind.Gearbox, new int3(2, 0, 0));
+            Put(PartKind.Shaft, new int3(3, 0, 0));
+            Put(PartKind.Shaft, new int3(2, 0, 1), 2);
+            Put(PartKind.VerticalShaft, new int3(2, 1, 0));
+            Put(PartKind.Gearbox, new int3(4, 0, 0), 0, 1 << 4);
+            Put(PartKind.Shaft, new int3(1, 0, 6));
+            Entity mill = Put(PartKind.Millstone, new int3(3, 0, 6));
+            Put(PartKind.Shaft, new int3(-1, 0, 12));
+            Entity saw = Put(PartKind.Sawmill, new int3(1, 0, 12));
+            Put(PartKind.WaterWheel, new int3(12, 3, 0));
+            Put(PartKind.Shaft, new int3(13, 3, 0));
+            for (int x = 20; x <= 22; x++) Put(PartKind.WaterWheel, new int3(x, 3, -4)); // three in a row: one wide wheel
+            Entity bench = Put(PartKind.Workbench, new int3(8, 0, 9));
+            Entity oven = Put(PartKind.Oven, new int3(12, 0, 9));
+            Entity bed = Put(PartKind.Bed, new int3(16, 0, 9));
+            Put(PartKind.Table, new int3(8, 0, 14));
+            Entity chair = Put(PartKind.Chair, new int3(12, 0, 14));
+            Entity window = Put(PartKind.Window, new int3(32, 1, 20));
+            foreach (int x in new[] { 30, 33, 38 }) Put(PartKind.Door, new int3(x, 0, 25));
+
+            // Villagers: one of each trade at work, two carrying, one asleep on the floor and one in
+            // bed, one standing, a trader; one at each station where the game puts them to work (a
+            // free cell beside it, facing it); and a sawyer at the saw.
+            Profession[] jobs = { Profession.Worker, Profession.Woodcutter, Profession.Miner, Profession.Farmer, Profession.Carpenter, Profession.Cook };
+            var poses = new List<(Entity v, float3 at, float heading, bool working, bool sleeping, int carry, Entity station)>();
+            for (int i = 0; i < jobs.Length; i++)
+                poses.Add((ColonySetup.SpawnVillager(em, $"V{i}", o, jobs[i], (uint)(i * 2654435761u + 7u)), o + new float3(20.5f + i * 3, 0, 0.5f), 0f, true, false, -1, Entity.Null));
+            poses.Add((ColonySetup.SpawnVillager(em, "Carrega", o, Profession.Worker, 11u), o + new float3(20.5f, 0, 5.5f), 0f, false, false, (int)Item.Log, Entity.Null));
+            poses.Add((ColonySetup.SpawnVillager(em, "Carrega2", o, Profession.Cook, 12u), o + new float3(23.5f, 0, 5.5f), 0f, false, false, (int)Item.Grain, Entity.Null));
+            poses.Add((ColonySetup.SpawnVillager(em, "Dorme", o, Profession.Farmer, 13u), o + new float3(26.5f, 0, 5.5f), 0f, false, true, -1, Entity.Null));
+            poses.Add((ColonySetup.SpawnVillager(em, "Parado", o, Profession.Miner, 14u), o + new float3(29.5f, 0, 5.5f), 0f, false, false, -1, Entity.Null));
+            poses.Add((ColonySetup.SpawnVillager(em, "Mascate", o, Profession.Worker, 15u, trader: true), o + new float3(32.5f, 0, 5.5f), 0f, false, false, -1, Entity.Null));
+            var spots = new List<int3>();
+            foreach (var (station, job) in new[] { (bench, Profession.Carpenter), (oven, Profession.Cook), (mill, Profession.Cook) })
+            {
+                Workplaces.Spots(em, ref reader, station, spots);
+                Assert.Greater(spots.Count, 0, "a free cell to work at the station from");
+                int3 facing = Workplaces.Facing(em, station, spots[0]);
+                float3 feet = VillagerBody.Centre(spots[0]);
+                float3 d = (float3)facing + 0.5f - feet;
+                poses.Add((ColonySetup.SpawnVillager(em, "Oficina", o, job, 21u), feet, math.atan2(d.x, d.z), true, false, -1, station));
+            }
+            // In bed and on the chair, at their use spots, as the game puts them there.
+            var tasks = new Dictionary<Entity, VillagerTask>();
+            foreach (var (piece, name, task, sleeping) in new[]
+            {
+                (bed, "NaCama", new VillagerTask { Kind = TaskKind.Sleep, Entity = bed, Step = 1, Timer = 9999f }, true),
+                (chair, "Sentado", new VillagerTask { Kind = TaskKind.Eat, Entity = chair, Index = 1, Step = 2, Timer = 9999f }, false),
+            })
+            {
+                MechanicalPart part = em.GetComponentData<MechanicalPart>(piece);
+                PartCatalog.UseInWorld(part.Kind, part.Anchor, part.Orientation, out float3 point, out float heading, out _);
+                Entity who = ColonySetup.SpawnVillager(em, name, o, Profession.Farmer, 22u);
+                poses.Add((who, point, heading, !sleeping, sleeping, -1, Entity.Null));
+                tasks[who] = task;
+            }
+            {
+                // Inside, at the window, opening and shutting it.
+                MechanicalPart w = em.GetComponentData<MechanicalPart>(window);
+                PartCatalog.WindowStand(w.Anchor, w.Orientation, out int3 stand, out float facing);
+                Entity opener = ColonySetup.SpawnVillager(em, "Janela", o, Profession.Worker, 24u);
+                poses.Add((opener, PartCatalog.WindowStandPoint(w.Anchor, w.Orientation), facing, true, false, -1, Entity.Null));
+                tasks[opener] = new VillagerTask { Kind = TaskKind.Shutter, Entity = window, Step = 1, Timer = 9999f };
+            }
+            // Someone in each doorway as they pass through, down its middle column (the way the
+            // paths take): one half of the wide door, and the lone door.
+            poses.Add((ColonySetup.SpawnVillager(em, "Porta", o, Profession.Farmer, 25u), o + new float3(30.5f, 0f, 25.5f), 0f, false, false, -1, Entity.Null));
+            poses.Add((ColonySetup.SpawnVillager(em, "Porta2", o, Profession.Cook, 26u), o + new float3(38.5f, 0f, 25.5f), 0f, false, false, -1, Entity.Null));
+            {
+                Entity eater = ColonySetup.SpawnVillager(em, "ComeEmPe", o, Profession.Worker, 23u);
+                poses.Add((eater, o + new float3(35.5f, 0, 5.5f), 0f, true, false, -1, Entity.Null));
+                tasks[eater] = new VillagerTask { Kind = TaskKind.Eat, Index = 0, Step = 2, Timer = 9999f };
+            }
+            Entity sawyer = ColonySetup.SpawnVillager(em, "Serrador", o, Profession.Carpenter, 16u);
+            void Pose()
+            {
+                foreach (var p in poses)
+                {
+                    VillagerBody b = em.GetComponentData<VillagerBody>(p.v);
+                    b.Position = p.at;
+                    b.Heading = p.heading;
+                    b.Working = p.working;
+                    b.Sleeping = p.sleeping;
+                    em.SetComponentData(p.v, b);
+                    em.SetComponentData(p.v, tasks.TryGetValue(p.v, out VillagerTask given) ? given
+                        : p.station != Entity.Null ? new VillagerTask { Kind = TaskKind.Craft, Entity = p.station, Timer = 9999f }
+                        : new VillagerTask { Kind = TaskKind.Wander, Timer = 9999f });
+                    if (em.HasComponent<Carrying>(p.v))
+                        em.SetComponentData(p.v, new Carrying { Item = p.carry < 0 ? Item.Log : (Item)p.carry, Count = p.carry < 0 ? 0 : 1 });
+                }
+                VillagerBody s = em.GetComponentData<VillagerBody>(sawyer);
+                s.Position = (float3)(o + new int3(1, 0, 16));
+                s.Working = true;
+                em.SetComponentData(sawyer, s);
+                em.SetComponentData(sawyer, new VillagerTask { Kind = TaskKind.Craft, Entity = saw, Target = o + new int3(1, 0, 12), Timer = 9999f });
+            }
+
+            ObjectArtRenderSystem.ShowWork = true;
+            // Doors stand open: in the game they open as someone comes within reach (2.4 blocks),
+            // before they reach the doorway, and the test has people standing in two doorways.
+            ObjectArtRenderSystem.DoorsOpen = true;
+            Time.captureFramerate = 15;
+            for (int i = 0; i < 10; i++) { Pose(); yield return null; }
+
+            // Six seconds of animation (more than a turn of the axles and several work strokes),
+            // the saw's log fed from one end to the other meanwhile.
+            const int frames = 90;
+            var worst = new Dictionary<string, (int voxels, int frames, string where)>();
+            ClipProbe.Frame.Clear();
+            ClipProbe.Recording = true;
+            for (int f = 0; f < frames; f++)
+            {
+                ObjectArtRenderSystem.ForceFeed = 2.4f * f / (frames - 1);
+                em.SetComponentData(window, new Hinged { Open = f / 30 % 2 == 0 }); // swinging open and shut
+
+                Pose();
+                yield return null; // the frame is drawn after this point; read it on the next
+                // What the scene sets up is checked; the village below (its own villagers,
+                // the banner, ...) and two villagers standing in one another are not animation.
+                List<ClipProbe.Hit> hits = ClipProbe.Overlaps(ClipProbe.Frame, (a, b) =>
+                    a.Owner != "other" && b.Owner != "other"
+                    && !(Kind(a.Owner) == "villager" && Kind(b.Owner) == "villager" && a.Owner != b.Owner));
+                // Every object's art inside its own footprint (the blocks it holds on the grid), and
+                // nothing inside the ground.
+                foreach (ClipProbe.Instance inst in ClipProbe.Frame)
+                {
+                    if (inst.Owner == "other") continue;
+                    Vector3 at0 = inst.Matrix.GetColumn(3);  // only this scene, not the village
+                    if (at0.x < o.x - 8 || at0.x > o.x + 44 || at0.z < o.z - 8 || at0.z > o.z + 28) continue;
+                    if (parts.TryGetValue(inst.Owner, out HashSet<Vector3Int> own))
+                    {
+                        int n = ClipProbe.Outside(inst, own.Contains, out Vector3Int at);
+                        if (n > 0) Note(worst, $"{Kind(inst.Owner)} {inst.Path} outside its blocks", n, $"{inst.Path} {at}");
+                    }
+                    VoxelReader ground = reader;
+                    int g = ClipProbe.Outside(inst, c => !ground.IsSolid(new int3(c.x, c.y, c.z)), out Vector3Int gat);
+                    if (g > 0) Note(worst, $"{Kind(inst.Owner)} {inst.Path} in the ground", g, $"{inst.Path} {gat}");
+                }
+                foreach (ClipProbe.Hit h in hits)
+                {
+                    bool same = h.OwnerA == h.OwnerB;
+                    if (same && h.Voxels <= Allowed(h.PathA, h.PathB)) continue;
+                    if (!same && h.Voxels <= Touch(h)) continue;
+                    string key = (string.CompareOrdinal(h.PathA, h.PathB) <= 0
+                        ? $"{Kind(h.OwnerA)} {h.PathA}  x  {Kind(h.OwnerB)} {h.PathB}"
+                        : $"{Kind(h.OwnerB)} {h.PathB}  x  {Kind(h.OwnerA)} {h.PathA}") + (same ? " (same thing)" : "");
+                    worst.TryGetValue(key, out var w);
+                    worst[key] = (Mathf.Max(w.voxels, h.Voxels), w.frames + 1, w.where ?? $"{h.WhereModel} {h.Where}");
+                }
+                ClipProbe.Frame.Clear();
+            }
+            ClipProbe.Recording = false;
+
+            var report = new StringBuilder();
+            foreach (var pair in worst)
+                report.AppendLine($"{pair.Key}: up to {pair.Value.voxels} voxels, in {pair.Value.frames} of {frames} frames, e.g. {pair.Value.where}");
+            Debug.Log("[AnimationClip]\n" + report);
+            Assert.AreEqual(0, worst.Count, "voxel art clipping through itself:\n" + report);
+        }
+    }
+}

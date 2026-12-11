@@ -19,6 +19,7 @@ namespace Hearth.Voxels.Tests
         StockSystem _stockSystem;
         VillagerSystem _villagers;
         MechanicsSystem _mechanics;
+        WindowFittingSystem _windowFitting;
         Entity _pile;
 
         const int Floor = -124;
@@ -39,6 +40,7 @@ namespace Hearth.Voxels.Tests
             _edit = _world.CreateSystem<VoxelEditSystem>();
             _water = _world.CreateSystem<WaterSimulationSystem>();
             _mechanics = _world.CreateSystemManaged<MechanicsSystem>();
+            _windowFitting = _world.CreateSystemManaged<WindowFittingSystem>();
 
             var config = VoxelWorldBootstrap.DefaultConfig(5);
             config.WorldSizeInColumns = new int2(4, 4);
@@ -82,6 +84,7 @@ namespace Hearth.Voxels.Tests
                 _edit.Update(_world.Unmanaged);
                 _water.Update(_world.Unmanaged);
                 _mechanics.Update();
+                _windowFitting.Update();
             }
         }
 
@@ -188,6 +191,52 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(SiteStatus.Complete, done.Status, done.Describe() + " at " + done.ReasonVoxel);
             Assert.IsTrue(sawScaffold, "the roof needed scaffolding");
             Assert.AreEqual(0, _em.GetBuffer<ScaffoldTower>(site).Length);
+        }
+
+        [Test]
+        public void Windows_GoIntoAFinishedHouse_OpenByDay_AndShutInTheRain()
+        {
+            Stock(Item.Plank, 300);
+            Stock(Item.Stone, 150);
+            var spec = RoomSpec.Cottage(new int3(26, Floor, 20));
+            spec.Size = new int2(7, 7);
+            Assert.IsTrue(ConstructionApi.SubmitRoom(_em, spec, out Entity site, builders: 4).Ok);
+            for (int tick = 0; tick < 6000 && _em.GetComponentData<ConstructionSite>(site).Status != SiteStatus.Complete; tick++)
+                Tick();
+            Assert.AreEqual(SiteStatus.Complete, _em.GetComponentData<ConstructionSite>(site).Status);
+            Tick(2);
+            var windows = new List<Entity>();
+            int doors = 0;
+            using (var q = _em.CreateEntityQuery(typeof(MechanicalPart), typeof(Hinged)))
+            using (var all = q.ToEntityArray(Unity.Collections.Allocator.Temp))
+                foreach (Entity e in all)
+                {
+                    PartKind kind = _em.GetComponentData<MechanicalPart>(e).Kind;
+                    if (kind == PartKind.Window) windows.Add(e);
+                    if (kind == PartKind.Door) doors++;
+                }
+            Assert.AreEqual(3, windows.Count, "a window in each wall but the door's");
+            Assert.AreEqual(1, doors, "and a door in the doorway");
+            foreach (Entity w in windows)
+                Assert.IsFalse(_em.GetComponentData<Hinged>(w).Open, "windows come shut");
+
+            // Morning, dry: someone inside goes round opening them.
+            Entity colony = Colony.Ensure(_em);
+            _em.SetComponentData(colony, new WorldTime { Seconds = WorldTime.DayLength * 9.0 / 24.0 });
+            WeatherSystem.Set(_em, false, 12f);
+            Entity v = Villager(new int3(29, Floor + 1, 23));
+            bool AllAre(bool open)
+            {
+                foreach (Entity w in windows) if (_em.GetComponentData<Hinged>(w).Open != open) return false;
+                return true;
+            }
+            for (int tick = 0; tick < 3000 && !AllAre(true); tick++) { FeedAndRest(v); Tick(); }
+            Assert.IsTrue(AllAre(true), "windows open in the morning");
+
+            // Rain: they go and shut them.
+            WeatherSystem.Set(_em, true, 4f);
+            for (int tick = 0; tick < 3000 && !AllAre(false); tick++) { FeedAndRest(v); Tick(); }
+            Assert.IsTrue(AllAre(false), "windows shut when it rains");
         }
 
         [Test]

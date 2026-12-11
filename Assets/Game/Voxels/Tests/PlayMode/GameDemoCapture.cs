@@ -28,6 +28,9 @@ namespace Hearth.Voxels.Tests
         public IEnumerator TearDown()
         {
             GameBootstrap.AutoStartSeed = null;
+            ObjectArtRenderSystem.ShowWork = false;
+            ObjectArtRenderSystem.DoorsOpen = null;
+            Time.captureFramerate = 0;
             if (_scene != null) _scene.Release();
             if (_ui != null) _ui.Release();
             foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
@@ -106,6 +109,8 @@ namespace Hearth.Voxels.Tests
             rig.SetView(20f, 52f, 24f);
             for (int i = 0; i < 30; i++) yield return null;
             yield return Capture("game-village-close.png");
+            rig.JumpTo(new Vector3(banner.x + 2, banner.y, banner.z + 2));
+            rig.SetView(20f, 52f, 24f);
             GameUI.Instance.OpenWindow("moradores");
             yield return Capture("game-citizens.png");
             GameUI.Instance.OpenSheet(ColonyRenderSystem.Selected);
@@ -251,6 +256,329 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(GameBootstrap.Playing, "the game started after the map");
         }
 
+        /// <summary>
+        /// A row of villagers on open ground, time stopped, seen low from the front: every
+        /// profession, the hair styles, beards and a trader, some at work with their tools.
+        /// </summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator VillagerLineup()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+
+            // Open, flat ground: a 12 x 5 strip with nothing above it.
+            VoxelReader reader = VoxelReader.Create(em);
+            int3 spot = default;
+            bool found = false;
+            for (int r = 6; r <= 48 && !found; r += 2)
+            for (int dz = -r; dz <= r && !found; dz += 2)
+            for (int dx = -r; dx <= r && !found; dx += 2)
+            {
+                if (math.max(math.abs(dx), math.abs(dz)) != r) continue;
+                int3 c = new int3(banner.x + dx, banner.y, banner.z + dz);
+                for (int dy = -3; dy <= 3 && !found; dy++)
+                {
+                    int3 f = c + new int3(0, dy, 0);
+                    bool ok = true;
+                    for (int x = -6; x <= 6 && ok; x++)
+                    for (int z = -2; z <= 6 && ok; z++)
+                    {
+                        int3 p = f + new int3(x, 0, z);
+                        ok = reader.IsLoaded(p) && reader.IsSolid(p - new int3(0, 1, 0));
+                        for (int h = 0; h < 5 && ok; h++) ok = reader.Block(p + new int3(0, h, 0)) == BlockIds.Air;
+                    }
+                    if (ok) { spot = f; found = true; }
+                }
+            }
+            Assert.IsTrue(found, "open ground for the lineup");
+            // A second open patch, for a sawmill (3 x 5 blocks) at work.
+            int3 sawSpot = default;
+            Entity saw = Entity.Null;
+            bool sawFound = false;
+            for (int r = 12; r <= 60 && !sawFound; r += 2)
+            for (int dz = -r; dz <= r && !sawFound; dz += 2)
+            for (int dx = -r; dx <= r && !sawFound; dx += 2)
+            {
+                if (math.max(math.abs(dx), math.abs(dz)) != r) continue;
+                for (int dy = -3; dy <= 3 && !sawFound; dy++)
+                {
+                    int3 f = spot + new int3(dx, dy, dz);
+                    if (math.abs(f.x - spot.x) < 10 && math.abs(f.z - spot.z) < 12) continue;
+                    bool ok = true;
+                    for (int x = -3; x <= 3 && ok; x++)
+                    for (int z = -4; z <= 4 && ok; z++)
+                    {
+                        int3 p = f + new int3(x, 0, z);
+                        ok = reader.IsLoaded(p) && reader.IsSolid(p - new int3(0, 1, 0));
+                        for (int h = 0; h < 5 && ok; h++) ok = reader.Block(p + new int3(0, h, 0)) == BlockIds.Air;
+                    }
+                    if (ok) { sawSpot = f; sawFound = true; }
+                }
+            }
+
+            Profession[] jobs = { Profession.Worker, Profession.Woodcutter, Profession.Miner, Profession.Farmer, Profession.Carpenter, Profession.Cook, Profession.Worker, Profession.Farmer };
+            uint[] looks = { 0x00000000u, 0x00001111u, 0x00002202u, 0x00003323u, 0x00004434u, 0x00009140u, 0x0000A251u, 0x0000F362u };
+            var lineup = new System.Collections.Generic.List<Entity>();
+            for (int i = 0; i < jobs.Length; i++)
+            {
+                int3 feet = spot + new int3(-5 + i * 1 + (i >= 4 ? 2 : 0), 0, 0);
+                if (i >= 4) feet = spot + new int3(-6 + (i - 4) * 3, 0, 3);
+                else feet = spot + new int3(-6 + i * 3, 0, 0);
+                Entity v = ColonySetup.SpawnVillager(em, $"Modelo {i}", feet, jobs[i], looks[i] * 2654435761u + (uint)i * 0x111u);
+                lineup.Add(v);
+            }
+            Entity trader = ColonySetup.SpawnVillager(em, "Mascate", spot + new int3(6, 0, 3), Profession.Worker, 77u, trader: true);
+            lineup.Add(trader);
+            for (int i = 0; i < lineup.Count; i++)
+            {
+                VillagerBody b = em.GetComponentData<VillagerBody>(lineup[i]);
+                b.Heading = 0f; // facing +z, towards the camera
+                b.Working = i % 2 == 1;
+                em.SetComponentData(lineup[i], b);
+                em.SetComponentData(lineup[i], new VillagerTask { Kind = TaskKind.Wander, Timer = 9999f });
+            }
+
+            // Workshops and furniture behind them, a heap of every item in front.
+            MechanicsApi.TryPlace(em, PartKind.Workbench, spot + new int3(-6, 0, -2), 0, out _, built: true, check: false);
+            MechanicsApi.TryPlace(em, PartKind.Oven, spot + new int3(-4, 0, -2), 0, out _, built: true, check: false);
+            MechanicsApi.TryPlace(em, PartKind.Table, spot + new int3(-1, 0, -2), 0, out _, built: true, check: false);
+            MechanicsApi.TryPlace(em, PartKind.Chair, spot + new int3(0, 0, -2), 0, out Entity chair, built: true, check: false);
+            MechanicsApi.TryPlace(em, PartKind.Bed, spot + new int3(2, 0, -2), 0, out Entity bed, built: true, check: false);
+            MechanicsApi.TryPlace(em, PartKind.Workbench, spot + new int3(6, 0, 0), 0, out _, built: false, check: false);
+            // A little power train and two machines, for the machine art.
+            MechanicsApi.TryPlace(em, PartKind.HandCrank, spot + new int3(-6, 0, 1), 0, out _, built: true, check: false);
+            for (int x = -5; x <= -3; x++)
+                MechanicsApi.TryPlace(em, PartKind.Shaft, spot + new int3(x, 0, 1), 0, out _, built: true, check: false);
+            MechanicsApi.TryPlace(em, PartKind.Gearbox, spot + new int3(-2, 0, 1), 0, out Entity gearbox, built: true, check: false);
+            MechanicsApi.TryPlace(em, PartKind.Shaft, spot + new int3(-2, 0, 2), 2, out _, built: true, check: false);
+            MechanicsApi.TryPlace(em, PartKind.Shaft, spot + new int3(-2, 0, 3), 2, out _, built: true, check: false);
+            MechanicsApi.TryPlace(em, PartKind.Millstone, spot + new int3(1, 0, 2), 0, out _, built: true, check: false);
+            MechanicsApi.TryPlace(em, PartKind.WaterWheel, spot + new int3(5, 2, 2), 0, out _, built: true, check: false);
+            if (sawFound)
+                MechanicsApi.TryPlace(em, PartKind.Sawmill, sawSpot, 0, out saw, built: true, check: false);
+            Item[] goods = { Item.Log, Item.Plank, Item.Stone, Item.Grain, Item.Flour, Item.Bread, Item.Berries, Item.Axe };
+            for (int i = 0; i < goods.Length; i++)
+                StockpileOps.Drop(em, goods[i], 3 + i * 2, spot + new int3(-6 + i * 2 - (i >= 7 ? 1 : 0), 0, 5));
+
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var rig = cam.GetComponent<CameraRig>();
+            rig.JumpTo(new Vector3(spot.x + 0.5f, spot.y + 1.2f, spot.z + 1.5f));
+            rig.SetView(180f, 14f, 13f);
+            for (int i = 0; i < 60; i++) { KeepPose(em, lineup); yield return null; }
+            yield return Capture("villagers-lineup-front.png");
+            rig.SetView(215f, 22f, 9f);
+            for (int i = 0; i < 60; i++) { KeepPose(em, lineup); yield return null; }
+            yield return Capture("villagers-lineup-close.png");
+            // The workshops, furniture and heaps on their own: the villagers step aside.
+            foreach (Entity v in lineup)
+            {
+                VillagerBody b = em.GetComponentData<VillagerBody>(v);
+                b.Position += new float3(40f, 0f, 0f);
+                em.SetComponentData(v, b);
+            }
+            rig.JumpTo(new Vector3(spot.x + 0.5f, spot.y, spot.z + 1.5f));
+            rig.SetView(195f, 34f, 11f);
+            for (int i = 0; i < 60; i++) yield return null;
+            yield return Capture("voxart-objects.png");
+            ObjectArtRenderSystem.ShowWork = true; // machines turning and stations at work
+            rig.JumpTo(new Vector3(spot.x - 3f, spot.y, spot.z + 1.5f));
+            rig.SetView(215f, 34f, 6f);
+            for (int i = 0; i < 50; i++) yield return null;
+            yield return Capture("voxart-gearbox.png");
+            rig.JumpTo(new Vector3(spot.x + 1.5f, spot.y + 0.5f, spot.z + 2.5f));
+            rig.SetView(200f, 32f, 6f);
+            for (int i = 0; i < 50; i++) yield return null;
+            yield return Capture("voxart-mill.png");
+            if (sawFound)
+            {
+                rig.JumpTo(new Vector3(sawSpot.x + 0.5f, sawSpot.y + 0.8f, sawSpot.z + 0.5f));
+                rig.SetView(140f, 28f, 9f);
+                for (int i = 0; i < 70; i++) yield return null;
+                yield return Capture("voxart-sawmill.png");
+            }
+            // Short frame sequences of the machines at work, for animated previews (GIFs).
+            if (sawFound)
+            {
+                // A villager at the saw (the clock stopped, so it stays at it), pushing the log.
+                Entity sawyer = lineup[1];
+                VillagerBody before = em.GetComponentData<VillagerBody>(sawyer);
+                void Saw()
+                {
+                    VillagerBody b = em.GetComponentData<VillagerBody>(sawyer);
+                    b.Position = new float3(sawSpot.x + 0.5f, sawSpot.y, sawSpot.z + 3.5f);
+                    b.Working = true;
+                    em.SetComponentData(sawyer, b);
+                    em.SetComponentData(sawyer, new VillagerTask { Kind = TaskKind.Craft, Entity = saw, Target = sawSpot, Timer = 9999f });
+                }
+                Saw();
+                rig.JumpTo(new Vector3(sawSpot.x + 0.5f, sawSpot.y + 0.8f, sawSpot.z + 0.5f));
+                rig.SetView(140f, 26f, 7.5f);
+                yield return Record("anim-sawmill", 75, Saw);
+                rig.JumpTo(new Vector3(sawSpot.x + 0.5f, sawSpot.y + 1.3f, sawSpot.z + 1.2f));
+                rig.SetView(250f, 36f, 11f);
+                yield return Record("anim-sawyer", 90, Saw);
+                em.SetComponentData(sawyer, before);
+                em.SetComponentData(sawyer, new VillagerTask { Kind = TaskKind.Wander, Timer = 9999f });
+            }
+            rig.JumpTo(new Vector3(spot.x + 1.5f, spot.y + 0.3f, spot.z + 2.5f));
+            rig.SetView(200f, 36f, 5f);
+            yield return Record("anim-mill", 60);
+            rig.JumpTo(new Vector3(spot.x - 2.5f, spot.y + 0.3f, spot.z + 1.5f));
+            rig.SetView(215f, 40f, 3.5f);
+            yield return Record("anim-gearbox", 60);
+            {
+                // Someone asleep in the bed and someone eating at the chair, posed by the furniture.
+                Entity sleeper = lineup[2], eater = lineup[3];
+                VillagerBody sb = em.GetComponentData<VillagerBody>(sleeper), eb = em.GetComponentData<VillagerBody>(eater);
+                void Use()
+                {
+                    MechanicalPart b = em.GetComponentData<MechanicalPart>(bed), c = em.GetComponentData<MechanicalPart>(chair);
+                    VillagerBody s1 = em.GetComponentData<VillagerBody>(sleeper);
+                    PartCatalog.UseInWorld(b.Kind, b.Anchor, b.Orientation, out s1.Position, out s1.Heading, out _);
+                    s1.Sleeping = true; s1.Working = false;
+                    em.SetComponentData(sleeper, s1);
+                    em.SetComponentData(sleeper, new VillagerTask { Kind = TaskKind.Sleep, Entity = bed, Step = 1, Timer = 9999f });
+                    VillagerBody e1 = em.GetComponentData<VillagerBody>(eater);
+                    PartCatalog.UseInWorld(c.Kind, c.Anchor, c.Orientation, out e1.Position, out e1.Heading, out _);
+                    e1.Working = true; e1.Sleeping = false;
+                    em.SetComponentData(eater, e1);
+                    em.SetComponentData(eater, new VillagerTask { Kind = TaskKind.Eat, Entity = chair, Index = 1, Step = 2, Timer = 9999f });
+                }
+                rig.JumpTo(new Vector3(spot.x + 3.5f, spot.y + 1f, spot.z - 1f));
+                rig.SetView(20f, 40f, 6.5f);
+                yield return Record("anim-furniture", 45, Use);
+                em.SetComponentData(sleeper, sb);
+                em.SetComponentData(eater, eb);
+                em.SetComponentData(sleeper, new VillagerTask { Kind = TaskKind.Wander, Timer = 9999f });
+                em.SetComponentData(eater, new VillagerTask { Kind = TaskKind.Wander, Timer = 9999f });
+            }
+            // Closed sides are planked over; the window chooses them.
+            MechanicsApi.SetClosed(em, gearbox, (1 << 0) | (1 << 6) | (1 << Directions.Up));
+            yield return Record("anim-gearbox-closed", 30);
+            GameUI.Instance.OpenGearbox(gearbox);
+            yield return Capture("voxart-gearbox-window.png");
+            GameUI.Instance.CloseWindow();
+            MechanicsApi.SetClosed(em, gearbox, 0);
+            ObjectArtRenderSystem.ShowWork = false;
+            foreach (Entity v in lineup)
+            {
+                VillagerBody b = em.GetComponentData<VillagerBody>(v);
+                b.Position -= new float3(40f, 0f, 0f);
+                em.SetComponentData(v, b);
+            }
+            GameUI.Instance.OpenWindow("moradores");
+            for (int i = 0; i < 10; i++) { KeepPose(em, lineup); yield return null; }
+            yield return Capture("voxart-citizens.png");
+            GameUI.Instance.CloseWindow();
+            ColonyRenderSystem.Selected = lineup[3];
+            GameUI.Instance.OpenSheet(lineup[3]);
+            for (int i = 0; i < 10; i++) { KeepPose(em, lineup); yield return null; }
+            yield return Capture("villagers-lineup-sheet.png");
+        }
+
+        /// <summary>A little room built on the spot (walls of planks, a double door, a window, a bed
+        /// with someone asleep in it): the house details at work, for review.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator HouseDetails()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            // A grass floor beside the village, clear above, and a room of planks on it: x 0..8,
+            // z 0..6, walls 5 tall (no roof), a door in the -z wall (x 3..5), a window in the +x
+            // wall (z 2..3, a block up).
+            int3 o = banner + new int3(14, 6, 14);
+            for (int x = -8; x <= 16; x++)
+            for (int z = -10; z <= 14; z++)
+            {
+                VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, -1, z), BlockIds.Grass);
+                for (int y = 0; y <= 10; y++) VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, y, z), BlockIds.Air);
+            }
+            for (int x = 0; x <= 8; x++)
+            for (int z = 0; z <= 6; z++)
+            for (int y = 0; y <= 4; y++)
+            {
+                bool wall = x == 0 || x == 8 || z == 0 || z == 6;
+                bool doorway = z == 0 && x >= 3 && x <= 5 && y <= 3;
+                bool opening = x == 8 && (z == 2 || z == 3) && (y == 1 || y == 2);
+                if (wall && !doorway && !opening) VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, y, z), BlockIds.Planks);
+            }
+            // Wait for the edits to land before building on them.
+            for (int i = 0; i < 600; i++)
+            {
+                yield return null;
+                VoxelReader r = VoxelReader.Create(em);
+                if (r.IsSolid(o + new int3(16, -1, 14)) && r.IsSolid(o + new int3(8, 4, 6)) && r.Block(o + new int3(4, 1, 0)) == BlockIds.Air) break;
+            }
+            MechanicsApi.TryPlace(em, PartKind.Door, o + new int3(4, 0, 0), 4, out _, built: true, check: false);
+            MechanicsApi.TryPlace(em, PartKind.Window, o + new int3(8, 1, 3), 6, out Entity window, built: true, check: false);
+            MechanicsApi.TryPlace(em, PartKind.Bed, o + new int3(1, 0, 4), 0, out Entity bed, built: true, check: false);
+            Entity sleeper = ColonySetup.SpawnVillager(em, "Dorminhoco", o + new int3(2, 0, 2), Profession.Farmer, 31u);
+            void Sleep()
+            {
+                MechanicalPart b = em.GetComponentData<MechanicalPart>(bed);
+                VillagerBody s1 = em.GetComponentData<VillagerBody>(sleeper);
+                PartCatalog.UseInWorld(b.Kind, b.Anchor, b.Orientation, out s1.Position, out s1.Heading, out _);
+                s1.Sleeping = true;
+                em.SetComponentData(sleeper, s1);
+                em.SetComponentData(sleeper, new VillagerTask { Kind = TaskKind.Sleep, Entity = bed, Step = 1, Timer = 9999f });
+            }
+
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var rig = cam.GetComponent<CameraRig>();
+            // The front: the double door opening and shutting.
+            rig.JumpTo(new Vector3(o.x + 4.5f, o.y + 2f, o.z + 0.5f));
+            rig.SetView(12f, 24f, 9f);    // from the -z side, in front of the door
+            int frame = 0;
+            void Doors() { Sleep(); ObjectArtRenderSystem.DoorsOpen = frame++ / 30 % 2 == 0; }
+            yield return Record("anim-door", 75, Doors);
+            ObjectArtRenderSystem.DoorsOpen = null;
+            // The side: the window's shutters.
+            rig.JumpTo(new Vector3(o.x + 8.5f, o.y + 2f, o.z + 3f));
+            rig.SetView(255f, 22f, 6.5f); // from the +x side, outside the window
+            frame = 0;
+            void Shutters() { Sleep(); em.SetComponentData(window, new Hinged { Open = frame++ / 30 % 2 == 0 }); }
+            yield return Record("anim-window", 75, Shutters);
+            // Inside, from above (the roof is off): the bed and its sleeper.
+            rig.JumpTo(new Vector3(o.x + 3f, o.y + 1f, o.z + 4.5f));
+            rig.SetView(200f, 55f, 8f);
+            for (int i = 0; i < 60; i++) { Sleep(); yield return null; }
+            yield return Capture("house-bed.png");
+            ObjectArtRenderSystem.DoorsOpen = null;
+        }
+
+        /// <summary>Hold the lineup still (the villager systems may move them between frames).</summary>
+        static void KeepPose(EntityManager em, System.Collections.Generic.List<Entity> lineup)
+        {
+            for (int i = 0; i < lineup.Count; i++)
+            {
+                if (!em.Exists(lineup[i])) continue;
+                VillagerBody b = em.GetComponentData<VillagerBody>(lineup[i]);
+                b.Heading = 0f;
+                b.Working = i % 2 == 1;
+                b.Sleeping = false;
+                em.SetComponentData(lineup[i], b);
+                em.SetComponentData(lineup[i], new PathState());
+            }
+        }
+
         static void Profile(EntityManager em)
         {
             var world = World.DefaultGameObjectInjectionWorld;
@@ -304,6 +632,27 @@ namespace Hearth.Voxels.Tests
             UnityEngine.Object.Destroy(scene);
             UnityEngine.Object.Destroy(ui);
             Debug.Log($"[GameDemoCapture] Saved {path}");
+        }
+
+        /// <summary>The scene alone, one PNG per frame at a fixed 15 frames per second of game
+        /// time (however long each frame takes to save), after a moment to settle.</summary>
+        IEnumerator Record(string prefix, int frames, Action eachFrame = null)
+        {
+            Time.captureFramerate = 15;
+            for (int i = 0; i < 60; i++) { eachFrame?.Invoke(); yield return null; } // the camera glides into place first
+            string dir = Environment.GetEnvironmentVariable("HEARTH_CAPTURE_DIR");
+            if (string.IsNullOrEmpty(dir)) dir = Application.temporaryCachePath;
+            Directory.CreateDirectory(dir);
+            for (int f = 0; f < frames; f++)
+            {
+                eachFrame?.Invoke();
+                yield return null;
+                Texture2D scene = Read(_scene);
+                File.WriteAllBytes(Path.Combine(dir, $"{prefix}-{f:000}.png"), scene.EncodeToPNG());
+                UnityEngine.Object.Destroy(scene);
+            }
+            Time.captureFramerate = 0;
+            Debug.Log($"[GameDemoCapture] Recorded {frames} frames of {prefix}");
         }
 
         static Texture2D Read(RenderTexture rt)

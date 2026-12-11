@@ -141,6 +141,11 @@ namespace Hearth.Client
             float hop = c.Kind == Kind.Rabbit && moving ? Mathf.Abs(Mathf.Sin(c.Phase)) * 0.35f : 0f;
             float graze = !moving ? Mathf.Max(0f, Mathf.Sin(Time.time * 0.8f + c.Phase)) : 0f;
             Matrix4x4 root = Matrix4x4.TRS(c.Position + new Vector3(0, hop, 0), Quaternion.Euler(0, c.Heading, 0), Vector3.one);
+            if (VoxArt.Ready)
+            {
+                DrawArt(c, root, moving, graze);
+                return;
+            }
             if (c.Kind == Kind.Rabbit)
             {
                 Cubes.Box(root, new Vector3(0, 0.22f, -0.05f), new Vector3(0.34f, 0.3f, 0.5f), RabbitFur);
@@ -169,6 +174,39 @@ namespace Hearth.Client
             Cubes.Box(neck, new Vector3(0.1f, 0.78f, 0.02f), new Vector3(0.08f, 0.16f, 0.06f), DeerDark);
             Cubes.Box(neck, new Vector3(0, 0.56f, 0.34f), new Vector3(0.1f, 0.08f, 0.04f), Nose, null, false);
             Cubes.Box(root, new Vector3(0, 1.2f, -0.58f), new Vector3(0.14f, 0.18f, 0.08f), RabbitBelly);
+        }
+    
+        /// <summary>The voxel-art animals: a rabbit that hops, wiggles its ears and nibbles; a
+        /// deer that walks on four swinging legs and lowers its head to graze.</summary>
+        void DrawArt(Critter c, Matrix4x4 root, bool moving, float graze)
+        {
+            const float V = VoxMesher.VoxelSize;
+            float t = Time.time;
+            if (c.Kind == Kind.Rabbit)
+            {
+                // Squash as it lands, stretch in the air.
+                float air = moving ? Mathf.Abs(Mathf.Sin(c.Phase)) : 0f;
+                Matrix4x4 body = root * Matrix4x4.Scale(new Vector3(1f, 0.9f + air * 0.2f, 1.05f - air * 0.1f));
+                VoxArt.Draw("animals/rabbit_body", body * Matrix4x4.Translate(new Vector3(0, 0.05f, 0)));
+                float nibble = graze > 0f ? Mathf.Sin(t * 14f) * 3f : 0f;
+                float ears = Mathf.Sin(t * 2.3f + c.Phase) * 8f + (moving ? -15f * air : 0f);
+                Matrix4x4 head = body * Matrix4x4.TRS(new Vector3(0, 3.5f, 2f) * V, Quaternion.Euler(graze * 35f + nibble, Mathf.Sin(t * 0.9f + c.Phase) * 10f, ears * 0.2f), Vector3.one);
+                VoxArt.Draw("animals/rabbit_head", head);
+                return;
+            }
+            float step = moving ? Mathf.Sin(c.Phase) * 28f : 0f;
+            float bob = moving ? Mathf.Abs(Mathf.Sin(c.Phase)) * 0.04f : 0f;
+            Matrix4x4 deer = root * Matrix4x4.Translate(new Vector3(0, 0.95f + bob, 0));
+            VoxArt.Draw("animals/deer_body", deer);
+            for (int i = 0; i < 4; i++)
+            {
+                float side = (i & 1) == 0 ? -2.5f : 1.5f;
+                float front = i < 2 ? 4.5f : -5.5f;
+                float swing = i == 0 || i == 3 ? step : -step;
+                VoxArt.Draw("animals/deer_leg", deer * Matrix4x4.TRS(new Vector3(side, 0.5f, front) * V, Quaternion.Euler(swing, 0, 0), Vector3.one));
+            }
+            Matrix4x4 neck = deer * Matrix4x4.TRS(new Vector3(0, 4f, 5f) * V, Quaternion.Euler(-10f + graze * 95f, Mathf.Sin(t * 0.6f + c.Phase) * 12f * (1f - graze), 0), Vector3.one);
+            VoxArt.Draw("animals/deer_neck", neck);
         }
     }
 }

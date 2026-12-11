@@ -87,15 +87,7 @@ namespace Hearth.Client
         public static Entity Selected;
 
         EntityQuery _villagers, _items, _piles, _fields;
-        public static Color SkinOf(uint look) => Skins[look % (uint)Skins.Length];
-        public static Color HairOf(uint look) => Hairs[(look >> 4) % (uint)Hairs.Length];
-        /// <summary>0 short, 1 long, 2 with a bun.</summary>
-        public static int HairStyleOf(uint look) => (int)((look >> 8) % 3u);
-
-        static readonly Color[] Skins = { Cozy.Hex(0xF2CDA8), Cozy.Hex(0xE3B48C), Cozy.Hex(0xC48D64), Cozy.Hex(0x9C6B48), Cozy.Hex(0x75502F) };
-        static readonly Color[] Hairs = { Cozy.Hex(0x3B2A1E), Cozy.Hex(0x6B4426), Cozy.Hex(0xA8683A), Cozy.Hex(0xD9B26A), Cozy.Hex(0x8A8A8A), Cozy.Hex(0x2C2C34) };
-        static readonly Color Trousers = Cozy.Hex(0x5E5446);
-        static readonly Color Boots = Cozy.Hex(0x4A3826);
+        public static Color SkinOf(uint look) => VillagerLooks.Skin(look);
 
         protected override void OnCreate()
         {
@@ -114,12 +106,14 @@ namespace Hearth.Client
                 Material terrain = World.GetExistingSystemManaged<SubchunkRenderSystem>()?.TerrainMaterial;
                 if (terrain == null) return;
                 Cubes.Init(terrain);
+                VoxArt.Init(terrain);
             }
             EntityManager em = EntityManager;
             float time = (float)SystemAPI.Time.ElapsedTime;
 
             using (NativeArray<Entity> villagers = _villagers.ToEntityArray(Allocator.Temp))
-                foreach (Entity v in villagers) DrawVillager(em, v, time);
+                foreach (Entity v in villagers) VillagerModel.Draw(em, v, time, v == Selected);
+            ClipProbe.Owner = "other";
             using (NativeArray<GroundItem> items = _items.ToComponentDataArray<GroundItem>(Allocator.Temp))
                 foreach (GroundItem g in items) DrawCrates(new Vector3(g.Cell.x + 0.5f, g.Cell.y, g.Cell.z + 0.5f), g.Item, g.Count);
             using (NativeArray<Entity> piles = _piles.ToEntityArray(Allocator.Temp))
@@ -175,6 +169,23 @@ namespace Hearth.Client
                     if (reader.Block(bush) == BlockIds.BerryBush) s_bushes.Add(new Vector3(x + 0.5f, bush.y + 0.5f, z + 0.5f));
                 }
             }
+            if (VoxArt.Ready)
+            {
+                // Bunches of berries on the sides and top of each bush, nodding a little.
+                float t = UnityEngine.Time.time;
+                foreach (Vector3 p in s_bushes)
+                {
+                    for (int k = 0; k < 5; k++)
+                    {
+                        float a = k * 72f + p.x * 13f;
+                        Vector3 side = k == 4 ? new Vector3(0, 0.52f, 0) : Quaternion.Euler(0, a, 0) * new Vector3(0, 0.05f + (k % 2) * 0.2f, 0.52f);
+                        Quaternion face = k == 4 ? Quaternion.identity : Quaternion.Euler(0, a, 0);
+                        float nod = Mathf.Sin(t * 1.3f + p.x + k) * 6f;
+                        VoxArt.Draw("props/berry_cluster", Matrix4x4.TRS(p + side, face * Quaternion.Euler(nod, 0, 0), Vector3.one), null, false);
+                    }
+                }
+                return;
+            }
             Color berry = Cozy.Hex(0xB2456A);
             foreach (Vector3 p in s_bushes)
             {
@@ -188,6 +199,12 @@ namespace Hearth.Client
 
         static void DrawCrates(Vector3 feet, Item item, int count)
         {
+            int seed = (int)(feet.x * 7 + feet.z * 13);
+            if (ItemArt.Has(item))
+            {
+                ItemArt.DrawHeap(feet + new Vector3(0, 0.005f, 0), item, count, seed);
+                return;
+            }
             Color color = ItemCatalog.Color(item);
             Color lid = Color.Lerp(color, Color.black, 0.18f);
             int crates = Mathf.Clamp((count + 4) / 5, 1, 4);
@@ -208,11 +225,29 @@ namespace Hearth.Client
             // A low wooden border around the zone.
             Vector3 min = new Vector3(pile.Min.x, pile.Min.y, pile.Min.z);
             Vector3 size = new Vector3(pile.Size.x, 0f, pile.Size.y);
+            if (VoxArt.Ready)
+            {
+                // A low fence around the zone, a block of fence per cell of each side.
+                Mesh fence = VoxArt.Mesh("props/fence");
+                for (int x = 0; x < pile.Size.x; x++)
+                {
+                    VoxArt.Draw(fence, Matrix4x4.TRS(min + new Vector3(x + 0.5f, 0.05f, 0.05f), Quaternion.identity, Vector3.one));
+                    VoxArt.Draw(fence, Matrix4x4.TRS(min + new Vector3(x + 0.5f, 0.05f, size.z - 0.05f), Quaternion.Euler(0, 180f, 0), Vector3.one));
+                }
+                for (int z = 0; z < pile.Size.y; z++)
+                {
+                    VoxArt.Draw(fence, Matrix4x4.TRS(min + new Vector3(0.05f, 0.05f, z + 0.5f), Quaternion.Euler(0, 90f, 0), Vector3.one));
+                    VoxArt.Draw(fence, Matrix4x4.TRS(min + new Vector3(size.x - 0.05f, 0.05f, z + 0.5f), Quaternion.Euler(0, -90f, 0), Vector3.one));
+                }
+            }
+            else
+            {
             Color frame = Cozy.Wood;
             Cubes.Draw(Matrix4x4.TRS(min + new Vector3(size.x * 0.5f, 0.04f, 0.05f), Quaternion.identity, new Vector3(size.x, 0.08f, 0.1f)), frame, false);
             Cubes.Draw(Matrix4x4.TRS(min + new Vector3(size.x * 0.5f, 0.04f, size.z - 0.05f), Quaternion.identity, new Vector3(size.x, 0.08f, 0.1f)), frame, false);
             Cubes.Draw(Matrix4x4.TRS(min + new Vector3(0.05f, 0.04f, size.z * 0.5f), Quaternion.identity, new Vector3(0.1f, 0.08f, size.z)), frame, false);
             Cubes.Draw(Matrix4x4.TRS(min + new Vector3(size.x - 0.05f, 0.04f, size.z * 0.5f), Quaternion.identity, new Vector3(0.1f, 0.08f, size.z)), frame, false);
+            }
             for (int i = 0; i < slots.Length; i++)
             {
                 if (slots[i].Count <= 0) continue;
@@ -231,6 +266,19 @@ namespace Hearth.Client
                 Vector3 top = new Vector3(g.x + 0.5f, g.y + 1f, g.z + 0.5f);
                 FieldCell c = cells[i];
                 float sway = Mathf.Sin(time * 1.7f + g.x * 0.7f + g.z * 0.3f) * 3f;
+                if (VoxArt.Ready)
+                {
+                    // Wheat in four looks as it grows, swaying in the breeze.
+                    string model = c.Stage switch
+                    {
+                        CropStage.Untilled => "props/seed_stake",
+                        CropStage.Ripe => "props/wheat_ripe",
+                        _ => c.Growth < 0.3f ? "props/wheat_sprout" : c.Growth < 0.65f ? "props/wheat_young" : "props/wheat_grown",
+                    };
+                    float bend = c.Stage == CropStage.Untilled ? 0f : sway * (c.Stage == CropStage.Ripe ? 1.6f : 1f);
+                    VoxArt.Draw(model, Matrix4x4.TRS(top + new Vector3(0, 0.05f, 0), Quaternion.Euler(bend, (g.x * 37 + g.z * 11) % 4 * 90f, bend * 0.5f), Vector3.one));
+                    continue;
+                }
                 switch (c.Stage)
                 {
                     case CropStage.Untilled:
@@ -263,111 +311,22 @@ namespace Hearth.Client
         static void DrawBanner(int3 cell, float time)
         {
             Vector3 foot = new Vector3(cell.x + 0.5f, cell.y, cell.z + 0.5f);
-            Cubes.Draw(Matrix4x4.TRS(foot + new Vector3(0, 2.2f, 0), Quaternion.identity, new Vector3(0.18f, 4.4f, 0.18f)), Cozy.WoodDark);
-            float wave = Mathf.Sin(time * 2.2f) * 6f;
-            Matrix4x4 flag = Matrix4x4.TRS(foot + new Vector3(0.1f, 3.6f, 0), Quaternion.Euler(0, wave, 0), Vector3.one);
-            Cubes.Box(flag, new Vector3(0.75f, 0f, 0f), new Vector3(1.4f, 1.1f, 0.08f), Cozy.Terracotta);
-            Cubes.Box(flag, new Vector3(0.75f, -0.25f, 0f), new Vector3(1.42f, 0.18f, 0.1f), Cozy.Honey);
-            Cubes.Draw(Matrix4x4.TRS(foot + new Vector3(0, 4.5f, 0), Quaternion.identity, new Vector3(0.3f, 0.3f, 0.3f)), Cozy.Honey);
-        }
-
-        public static Color HatFor(Profession p, out Vector3 size, out Vector3 offset)
-        {
-            size = new Vector3(0.78f, 0.18f, 0.78f);
-            offset = new Vector3(0, 0.42f, 0);
-            switch (p)
+            if (!VoxArt.Ready)
             {
-                case Profession.Farmer: size = new Vector3(1.25f, 0.1f, 1.25f); offset = new Vector3(0, 0.38f, 0); return Cozy.Hex(0xE3C77E);
-                case Profession.Miner: return Cozy.Hex(0x8C8F94);
-                case Profession.Woodcutter: return Cozy.Hex(0xB2483C);
-                case Profession.Carpenter: return Cozy.Hex(0x8A6239);
-                case Profession.Cook: size = new Vector3(0.6f, 0.45f, 0.6f); offset = new Vector3(0, 0.55f, 0); return Cozy.Hex(0xFAF6EE);
-                default: return Color.clear;
+                Cubes.Draw(Matrix4x4.TRS(foot + new Vector3(0, 2.2f, 0), Quaternion.identity, new Vector3(0.18f, 4.4f, 0.18f)), Cozy.WoodDark);
+                return;
+            }
+            VoxArt.Draw("props/banner_pole", Matrix4x4.Translate(foot + new Vector3(0, 0.05f, 0)));
+            // Three strips hinged one after the other: the wave runs down the flag.
+            Matrix4x4 strip = Matrix4x4.Translate(foot + new Vector3(0.05f, 3.65f, 0f));
+            for (int i = 0; i < 3; i++)
+            {
+                float wave = Mathf.Sin(time * 2.4f - i * 0.9f) * (8f + i * 5f) + 6f;
+                strip = strip * Matrix4x4.Rotate(Quaternion.Euler(0, wave, 0));
+                VoxArt.Draw("props/banner_flag_" + i, strip);
+                strip = strip * Matrix4x4.Translate(new Vector3(0.5f, 0, 0));
             }
         }
 
-        static void DrawVillager(EntityManager em, Entity v, float time)
-        {
-            Hearth.Village.Villager villager = em.GetComponentData<Hearth.Village.Villager>(v);
-            VillagerBody body = em.GetComponentData<VillagerBody>(v);
-            Carrying carrying = em.HasComponent<Carrying>(v) ? em.GetComponentData<Carrying>(v) : default;
-            bool walking = em.HasComponent<PathState>(v) && em.GetComponentData<PathState>(v).Active;
-
-            uint look = villager.Look;
-            Color skin = Skins[look % (uint)Skins.Length];
-            Color hair = Hairs[(look >> 4) % (uint)Hairs.Length];
-            Color shirt = villager.IsTrader ? Cozy.Hex(0x7E5E9C) : (Color)(Color32)Professions.Shirt(villager.Profession);
-
-            Quaternion facing = Quaternion.Euler(0, body.Heading * Mathf.Rad2Deg, 0);
-            Matrix4x4 root = Matrix4x4.TRS(body.Position, facing, Vector3.one);
-            if (body.Sleeping)
-                root = Matrix4x4.TRS((Vector3)body.Position + new Vector3(0, 0.25f, 0), facing * Quaternion.Euler(-90f, 0, 0), Vector3.one) * Matrix4x4.Translate(new Vector3(0, -1.2f, 0));
-
-            float swing = walking ? Mathf.Sin(body.Walk) * 28f : 0f;
-            float work = body.Working ? Mathf.Sin(time * 9f) * 40f - 30f : 0f;
-            float bob = walking ? Mathf.Abs(Mathf.Sin(body.Walk)) * 0.06f : 0f;
-            Matrix4x4 torsoBase = root * Matrix4x4.Translate(new Vector3(0, bob, 0));
-
-            // Legs: pivot at the hip.
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Matrix4x4 hip = torsoBase * Matrix4x4.TRS(new Vector3(side * 0.18f, 0.9f, 0), Quaternion.Euler(side * swing, 0, 0), Vector3.one);
-                Cubes.Box(hip, new Vector3(0, -0.4f, 0), new Vector3(0.3f, 0.8f, 0.34f), Trousers);
-                Cubes.Box(hip, new Vector3(0, -0.84f, 0.04f), new Vector3(0.32f, 0.14f, 0.42f), Boots);
-            }
-            // Torso and belt.
-            Cubes.Box(torsoBase, new Vector3(0, 1.32f, 0), new Vector3(0.78f, 0.86f, 0.48f), shirt);
-            Cubes.Box(torsoBase, new Vector3(0, 0.95f, 0), new Vector3(0.8f, 0.1f, 0.5f), Cozy.WoodDark);
-            // Arms: pivot at the shoulder; carrying holds them forward.
-            bool carryingSomething = carrying.Count > 0;
-            for (int side = -1; side <= 1; side += 2)
-            {
-                float angle = carryingSomething ? -70f : body.Working && side > 0 ? work : -side * swing;
-                Matrix4x4 shoulder = torsoBase * Matrix4x4.TRS(new Vector3(side * 0.51f, 1.68f, 0), Quaternion.Euler(angle, 0, 0), Vector3.one);
-                Cubes.Box(shoulder, new Vector3(0, -0.36f, 0), new Vector3(0.24f, 0.74f, 0.28f), shirt);
-                Cubes.Box(shoulder, new Vector3(0, -0.78f, 0), new Vector3(0.22f, 0.16f, 0.24f), skin);
-            }
-            // Head, hair, eyes and hat.
-            Matrix4x4 head = torsoBase * Matrix4x4.Translate(new Vector3(0, 2.1f, 0));
-            Color hat = HatFor(villager.Profession, out Vector3 hatSize, out Vector3 hatOffset);
-            Cubes.Box(head, Vector3.zero, new Vector3(0.66f, 0.66f, 0.62f), skin);
-            Cubes.Box(head, new Vector3(0, 0.3f, -0.06f), new Vector3(0.7f, 0.14f, 0.66f), hair);
-            Cubes.Box(head, new Vector3(0, 0.05f, -0.3f), new Vector3(0.7f, 0.45f, 0.1f), hair);
-            int style = HairStyleOf(look);
-            if (style == 1)
-            {
-                // Long: down the back and the sides to the shoulders.
-                Cubes.Box(head, new Vector3(0, -0.25f, -0.31f), new Vector3(0.72f, 0.5f, 0.12f), hair);
-                Cubes.Box(head, new Vector3(-0.35f, -0.05f, -0.05f), new Vector3(0.06f, 0.55f, 0.5f), hair);
-                Cubes.Box(head, new Vector3(0.35f, -0.05f, -0.05f), new Vector3(0.06f, 0.55f, 0.5f), hair);
-            }
-            else if (style == 2 && hat.a == 0f && !villager.IsTrader)
-            {
-                Cubes.Box(head, new Vector3(0, 0.45f, -0.18f), new Vector3(0.28f, 0.22f, 0.28f), hair);
-            }
-            Cubes.Box(head, new Vector3(-0.15f, 0.02f, 0.315f), new Vector3(0.09f, 0.12f, 0.02f), Cozy.Ink, null, false);
-            Cubes.Box(head, new Vector3(0.15f, 0.02f, 0.315f), new Vector3(0.09f, 0.12f, 0.02f), Cozy.Ink, null, false);
-            Cubes.Box(head, new Vector3(0, -0.16f, 0.315f), new Vector3(0.16f, 0.04f, 0.02f), Cozy.Hex(0xB86E5E), null, false);
-            if (villager.IsTrader)
-            {
-                Cubes.Box(head, new Vector3(0, 0.42f, 0), new Vector3(0.8f, 0.16f, 0.8f), Cozy.Hex(0x5C4474));
-                Cubes.Box(torsoBase, new Vector3(0, 1.35f, -0.42f), new Vector3(0.7f, 0.8f, 0.4f), Cozy.Hex(0x9B7449));
-            }
-            else if (hat.a > 0f)
-            {
-                Cubes.Box(head, hatOffset, hatSize, hat);
-            }
-            if (carryingSomething)
-            {
-                Color c = ItemCatalog.Color(carrying.Item);
-                Cubes.Box(torsoBase, new Vector3(0, 1.25f, 0.55f), new Vector3(0.5f, 0.42f, 0.42f), c);
-            }
-            if (v == Selected)
-            {
-                Vector3 p = (Vector3)body.Position + new Vector3(0, 0.03f, 0);
-                float pulse = 1.1f + Mathf.Sin(time * 4f) * 0.06f;
-                Cubes.Draw(Matrix4x4.TRS(p, Quaternion.Euler(0, time * 40f, 0), new Vector3(pulse, 0.03f, pulse)), Cozy.Honey, false);
-            }
-        }
     }
 }

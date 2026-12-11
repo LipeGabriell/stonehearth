@@ -26,6 +26,10 @@ namespace Hearth.Voxels.Mechanics
         }
 
         readonly Dictionary<PartKind, KindMeshes> _meshes = new Dictionary<PartKind, KindMeshes>();
+
+        /// <summary>Draw the placeholder boxes. The game client turns this off: it draws the
+        /// machines with voxel art (the sandbox scene keeps the boxes).</summary>
+        public static bool UseBoxes = true;
         Material _material;
         EntityQuery _parts;
 
@@ -48,6 +52,7 @@ namespace Hearth.Voxels.Mechanics
 
         protected override void OnUpdate()
         {
+            if (!UseBoxes) return;
             if (_material == null)
             {
                 _material = World.GetExistingSystemManaged<SubchunkRenderSystem>()?.TerrainMaterial;

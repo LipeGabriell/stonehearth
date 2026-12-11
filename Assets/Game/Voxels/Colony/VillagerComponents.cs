@@ -281,6 +281,8 @@ namespace Hearth.Village
         BuildObject,
         TakeProfession,
         Visit,
+        /// <summary>Opening or shutting a window (Index 1 opens, 0 shuts).</summary>
+        Shutter,
     }
 
     /// <summary>What a villager is doing: a small state machine. Step counts up through the

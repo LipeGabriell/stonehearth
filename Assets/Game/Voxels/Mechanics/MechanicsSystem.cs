@@ -48,6 +48,7 @@ namespace Hearth.Voxels.Mechanics
             _owned = new MechanicsState
             {
                 Occupancy = new NativeHashMap<int3, Entity>(256, Allocator.Persistent),
+                Passable = new NativeHashSet<int3>(16, Allocator.Persistent),
                 Networks = new NativeList<NetworkInfo>(16, Allocator.Persistent),
             };
             _entity = EntityManager.CreateEntity(typeof(MechanicsState));
@@ -61,6 +62,7 @@ namespace Hearth.Voxels.Mechanics
         protected override void OnDestroy()
         {
             if (_owned.Occupancy.IsCreated) _owned.Occupancy.Dispose();
+            if (_owned.Passable.IsCreated) _owned.Passable.Dispose();
             if (_owned.Networks.IsCreated) _owned.Networks.Dispose();
         }
 
@@ -256,7 +258,7 @@ namespace Hearth.Voxels.Mechanics
                     MechanicalPart part = em.GetComponentData<MechanicalPart>(current);
                     if (!IsBuilt(em, current)) continue; // a part still being built passes nothing on
                     ports.Clear();
-                    PartCatalog.Ports(part.Kind, part.Anchor, part.Orientation, ports);
+                    PartCatalog.Ports(part, ports);
                     foreach (Port port in ports)
                     {
                         int3 next = port.Cell + Directions.Offset(port.Direction);
@@ -265,7 +267,7 @@ namespace Hearth.Voxels.Mechanics
                         if (!IsBuilt(em, other)) continue;
                         MechanicalPart otherPart = em.GetComponentData<MechanicalPart>(other);
                         otherPorts.Clear();
-                        PartCatalog.Ports(otherPart.Kind, otherPart.Anchor, otherPart.Orientation, otherPorts);
+                        PartCatalog.Ports(otherPart, otherPorts);
                         byte facing = Directions.Opposite(port.Direction);
                         bool connects = false;
                         foreach (Port o in otherPorts)
@@ -346,6 +348,8 @@ namespace Hearth.Voxels.Mechanics
             }
             if (PartCatalog.IsMachine(kind))
                 em.AddComponentData(part, new Machine { Recipe = PartCatalog.RecipeOf(kind) });
+            if (kind == PartKind.Window || kind == PartKind.Door)
+                em.AddComponentData(part, new Hinged());
             if (!built)
                 em.AddComponentData(part, Hearth.Village.ObjectCosts.For(kind));
 
@@ -362,6 +366,10 @@ namespace Hearth.Voxels.Mechanics
                     state.Occupancy[cell] = part;
                     if (probes) water.FlowProbes.TryAdd(cell, 0);
                 }
+                var through = new NativeList<int3>(16, Allocator.Temp);
+                PartCatalog.PassableCells(kind, anchor, orientation, through);
+                foreach (int3 cell in through) state.Passable.Add(cell);
+                through.Dispose();
             }
             cells.Dispose();
             state.Dirty = true;
@@ -384,12 +392,31 @@ namespace Hearth.Voxels.Mechanics
                 WaterState water = probes ? waterQuery.GetSingleton<WaterState>() : default;
                 foreach (int3 cell in cells)
                 {
-                    if (state.Occupancy.TryGetValue(cell, out Entity e) && e == part) state.Occupancy.Remove(cell);
+                    if (state.Occupancy.TryGetValue(cell, out Entity e) && e == part)
+                    {
+                        state.Occupancy.Remove(cell);
+                        state.Passable.Remove(cell);
+                    }
                     if (probes) water.FlowProbes.Remove(cell);
                 }
             }
             cells.Dispose();
             em.DestroyEntity(part);
+            state.Dirty = true;
+            em.SetComponentData(stateEntity, state);
+        }
+
+        /// <summary>Open or close a configurable part's sides (a bit per direction, as
+        /// MechanicalPart.Closed); the networks are rebuilt to match.</summary>
+        public static void SetClosed(EntityManager em, Entity part, ushort closed)
+        {
+            if (!em.Exists(part) || !em.HasComponent<MechanicalPart>(part)) return;
+            MechanicalPart p = em.GetComponentData<MechanicalPart>(part);
+            if (!PartCatalog.Configurable(p.Kind) || p.Closed == closed) return;
+            p.Closed = closed;
+            em.SetComponentData(part, p);
+            Entity stateEntity = StateEntity(em);
+            MechanicsState state = em.GetComponentData<MechanicsState>(stateEntity);
             state.Dirty = true;
             em.SetComponentData(stateEntity, state);
         }

@@ -46,7 +46,7 @@ A interface segue o jeito dos jogos de colônia no estilo do Stonehearth: o mund
 - **Trabalho físico:** tudo é carregado de verdade, entre estoque, obra e oficina. Ferramentas: estoque, campo, cortar, colher, escavar, casa (3 tamanhos), escada, oficinas (bancada, forno, serraria, moinho), móveis (cama, mesa, cadeira) e engenharia (roda d'água, eixos, caixas de engrenagem, manivela).
 - **Construção:** planta, depois etapas (fundação, paredes, telhado), depois andaimes montados e desmontados sozinhos. Faltou tábua? A obra pede ao carpinteiro.
 - **Produção:** pedidos de fazer, repetir ou manter estoque, com motivo de bloqueio visível e pedidos automáticos para insumos que faltam (pão → farinha → trigo).
-- **Máquinas:** a roda d'água gera força com a água que cai; eixos e engrenagens levam a força à serraria e ao moinho, que trabalham até 3× mais rápido.
+- **Máquinas:** a roda d'água gera força com a água que cai; eixos e engrenagens levam a força à serraria e ao moinho, que trabalham até 3× mais rápido. Clique numa caixa de engrenagem (com a seleção normal) para escolher por quais lados ela aceita eixos: um lado fechado fica tapado com tábuas e não encaixa em nada, nem numa caixa vizinha, então duas caixas lado a lado não se afetam.
 - **Cidades vizinhas:** Pedravale e Ribeirão do Sol. Comerciantes vêm a pé, há compra e venda pelo estoque, pedidos das cidades e relação que melhora com o comércio. Imigrantes pedem para morar na vila.
 - **Metas:** 8 marcos opcionais com recompensa em moedas.
 - **Ambiente:** ciclo de dia e noite, fogueira, vaga-lumes, fumaça nas chaminés, coelhos e cervos, sons.

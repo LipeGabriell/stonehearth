@@ -28,6 +28,13 @@ namespace Hearth.Voxels.Mechanics
         Bed,
         Table,
         Chair,
+        /// <summary>A house's window, 2 x 2 (as Stonehearth's): shutters on the outside of the
+        /// opening (local +z outwards), and the row in front, where they swing open.</summary>
+        Window,
+        /// <summary>A house's door, 3 wide and 4 tall (a villager with a hat and hands passes
+        /// clear): two leaves in the doorway (local +z outwards) and the two rows inside where they
+        /// swing open; villagers walk through all of it. Two side by side make one wide door.</summary>
+        Door,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -76,6 +83,18 @@ namespace Hearth.Voxels.Mechanics
         public static quaternion Rotation(byte orientation) => quaternion.RotateY(-orientation * math.PI / 4f);
     }
 
+    /// <summary>How a villager uses a piece of furniture: the pose, and where (on the floor, in the
+    /// piece's own frame: blocks from its anchor's centre, +z its front) and facing which way.</summary>
+    public enum UsePose : byte { None, Sit, Lie }
+
+    public struct UseSpot
+    {
+        public UsePose Pose;
+        public float3 Local;
+        /// <summary>Radians in the piece's frame; 0 faces its +z.</summary>
+        public float Heading;
+    }
+
     /// <summary>What a machine makes per cycle, how fast by hand and with full power, and the
     /// power it asks for while it has work. Prototype numbers (the notebook's 10 vs 30 example).</summary>
     public struct Recipe
@@ -110,6 +129,8 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Oven => "forno",
             PartKind.Bed => "cama",
             PartKind.Table => "mesa",
+            PartKind.Window => "janela",
+            PartKind.Door => "porta",
             _ => "cadeira",
         };
 
@@ -132,11 +153,10 @@ namespace Hearth.Voxels.Mechanics
         {
             switch (kind)
             {
-                case PartKind.WaterWheel:
+                case PartKind.WaterWheel: // the whole square the wheel turns in: its paddles reach 2.5 blocks out
                     for (int y = -WheelRadius; y <= WheelRadius; y++)
                     for (int z = -WheelRadius; z <= WheelRadius; z++)
-                        if (y * y + z * z <= WheelRadius * WheelRadius + 1)
-                            cells.Add(new int3(0, y, z));
+                        cells.Add(new int3(0, y, z));
                     break;
                 case PartKind.Millstone:
                     for (int y = 0; y <= 1; y++)
@@ -144,15 +164,34 @@ namespace Hearth.Voxels.Mechanics
                     for (int x = -1; x <= 1; x++)
                         cells.Add(new int3(x, y, z));
                     break;
-                case PartKind.Sawmill:
-                    for (int y = 0; y <= 1; y++)
+                case PartKind.Sawmill: // a frame saw: its guide posts stand three blocks tall
+                    for (int y = 0; y <= 2; y++)
                     for (int z = -2; z <= 2; z++)
                     for (int x = -1; x <= 1; x++)
                         cells.Add(new int3(x, y, z));
                     break;
-                case PartKind.Bed:
+                case PartKind.Bed: // two wide, four long (a villager lies three and a bit), three tall (the blanket over a sleeper)
+                    for (int y = 0; y <= 2; y++)
+                    for (int z = 0; z <= 1; z++)
+                    for (int x = 0; x <= 3; x++)
+                        cells.Add(new int3(x, y, z));
+                    break;
+                case PartKind.Door: // the doorway (3 wide, 4 tall, the anchor its middle), and the two rows inside where its leaves swing
+                    for (int x = -1; x <= 1; x++)
+                    for (int y = 0; y <= 3; y++)
+                    for (int z = -2; z <= 0; z++)
+                        cells.Add(new int3(x, y, z));
+                    break;
+                case PartKind.Window: // the opening (2 wide, 2 tall, the anchor its left cell), and the row outside where the shutters swing
+                    for (int x = 0; x <= 1; x++)
+                    for (int y = 0; y <= 1; y++)
+                    for (int z = 0; z <= 1; z++)
+                        cells.Add(new int3(x, y, z));
+                    break;
+                case PartKind.Oven:  // taller than a block: the dome and chimney
+                case PartKind.Chair: // the back
                     cells.Add(int3.zero);
-                    cells.Add(new int3(1, 0, 0));
+                    cells.Add(new int3(0, 1, 0));
                     break;
                 default:
                     cells.Add(int3.zero);
@@ -197,6 +236,86 @@ namespace Hearth.Voxels.Mechanics
                 cells[i] = anchor + Directions.RotateOffset(cells[i], orientation);
         }
 
+        /// <summary>Where and how a villager uses a piece of furniture, if it is used in place
+        /// (stations are worked from beside them instead: see Workplaces).</summary>
+        public static UseSpot UseOf(PartKind kind) => kind switch
+        {
+            // Sitting on the seat, back clear of the chair's back.
+            PartKind.Chair => new UseSpot { Pose = UsePose.Sit, Local = new float3(0f, 0f, 0.2f), Heading = 0f },
+            // Lying along the bed, head to the headboard (-x): the point is the feet, 3.25 from the
+            // head end's anchor centre (the boots against the footboard), half way across.
+            PartKind.Bed => new UseSpot { Pose = UsePose.Lie, Local = new float3(3.25f, 0f, 0.45f), Heading = math.PI / 2f },
+            _ => default,
+        };
+
+        /// <summary>Where a villager stands to open or shut a window: the cell inside the house in
+        /// front of it (the window starts a block above the floor), facing it.</summary>
+        public static void WindowStand(int3 anchor, byte orientation, out int3 feet, out float heading)
+        {
+            feet = anchor + Directions.RotateOffset(new int3(0, -1, -1), orientation);
+            heading = -orientation * math.PI / 4f; // facing the window: the window's +z
+        }
+
+        /// <summary>Where the opener stands, exactly: in front of the middle of the window (between its two cells).</summary>
+        public static float3 WindowStandPoint(int3 anchor, byte orientation)
+        {
+            WindowStand(anchor, orientation, out int3 feet, out _);
+            return new float3(feet.x + 0.5f, feet.y, feet.z + 0.5f) + math.mul(Directions.Rotation(orientation), new float3(0.5f, 0f, 0f));
+        }
+
+        /// <summary>A use spot in the world: the point on the floor and the heading.</summary>
+        public static void UseInWorld(PartKind kind, int3 anchor, byte orientation, out float3 point, out float heading, out UsePose pose)
+        {
+            UseSpot u = UseOf(kind);
+            pose = u.Pose;
+            point = new float3(anchor.x + 0.5f, anchor.y, anchor.z + 0.5f) + math.mul(Directions.Rotation(orientation), u.Local);
+            heading = u.Heading - orientation * math.PI / 4f;
+        }
+
+        /// <summary>Parts villagers walk through although they hold their cells (nothing else can
+        /// be put there).</summary>
+        public static bool Passable(PartKind kind) => kind == PartKind.Door;
+
+        /// <summary>The cells of a passable part villagers walk through: a door's middle column
+        /// (through its doorway and the rows inside), so they pass clear of its open leaves and of
+        /// the wall beside it.</summary>
+        public static void PassableCells(PartKind kind, int3 anchor, byte orientation, NativeList<int3> cells)
+        {
+            if (kind != PartKind.Door) return;
+            for (int y = 0; y <= 3; y++)
+            for (int z = -2; z <= 0; z++)
+                cells.Add(anchor + Directions.RotateOffset(new int3(0, y, z), orientation));
+        }
+
+        /// <summary>Parts whose sides the player can open and close (two gearboxes side by side can
+        /// then stay apart, each turning its own axles).</summary>
+        public static bool Configurable(PartKind kind) => kind == PartKind.Gearbox;
+
+        /// <summary>The six sides that can be closed, as directions: +x, -x, +z, -z, up, down.</summary>
+        public static readonly byte[] Sides = { 0, 4, 2, 6, Directions.Up, Directions.Down };
+
+        /// <summary>The ports a closed-sides mask shuts: the closed sides themselves, and each
+        /// diagonal next to a closed side (a diagonal stays open only between two open sides).</summary>
+        public static ushort ClosedPorts(ushort closed)
+        {
+            ushort ports = closed;
+            for (int d = 1; d < 8; d += 2)
+                if ((closed & (1 << (d - 1))) != 0 || (closed & (1 << ((d + 1) & 7))) != 0)
+                    ports |= (ushort)(1 << d);
+            return ports;
+        }
+
+        /// <summary>A placed part's ports, without those on its closed sides.</summary>
+        public static void Ports(in MechanicalPart part, NativeList<Port> ports)
+        {
+            int start = ports.Length;
+            Ports(part.Kind, part.Anchor, part.Orientation, ports);
+            if (part.Closed == 0) return;
+            ushort shut = ClosedPorts(part.Closed);
+            for (int i = ports.Length - 1; i >= start; i--)
+                if ((shut & (1 << ports[i].Direction)) != 0) ports.RemoveAt(i);
+        }
+
         public static void Ports(PartKind kind, int3 anchor, byte orientation, NativeList<Port> ports)
         {
             int start = ports.Length;
@@ -223,6 +342,15 @@ namespace Hearth.Voxels.Mechanics
         public byte Orientation;
         /// <summary>Index into MechanicsState.Networks, rebuilt when parts change.</summary>
         public int Network;
+        /// <summary>Sides a gearbox refuses to connect on, a bit per world direction (only the four
+        /// horizontal sides, up and down are set; see PartCatalog.ClosedPorts). 0: every side open.</summary>
+        public ushort Closed;
+    }
+
+    /// <summary>Something that opens and shuts: a window's shutters.</summary>
+    public struct Hinged : IComponentData
+    {
+        public bool Open;
     }
 
     /// <summary>A part that puts power into its network.</summary>
@@ -280,6 +408,8 @@ namespace Hearth.Voxels.Mechanics
     {
         /// <summary>Voxel to the part that occupies it.</summary>
         public NativeHashMap<int3, Entity> Occupancy;
+        /// <summary>Occupied voxels villagers may walk through all the same: a door's.</summary>
+        public NativeHashSet<int3> Passable;
         public NativeList<NetworkInfo> Networks;
         /// <summary>Set when parts are placed or removed: connectivity is rebuilt only then.</summary>
         public bool Dirty;

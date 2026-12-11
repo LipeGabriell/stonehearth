@@ -1,0 +1,18 @@
+{
+    "name": "Hearth.Client.Editor",
+    "rootNamespace": "Hearth.Client.Editor",
+    "references": [
+        "Hearth.Client"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

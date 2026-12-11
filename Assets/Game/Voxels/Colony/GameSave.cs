@@ -44,6 +44,8 @@ namespace Hearth.Village
         [Serializable] public class PartDto
         {
             public int kind, orientation; public V3 anchor; public bool hasBuild, built; public int have1, have2, produced;
+            public int closed; // gearbox sides that refuse to connect (MechanicalPart.Closed)
+            public bool open;  // a window's shutters (Hinged)
         }
         [Serializable] public class OrderDto { public int recipe, mode, amount, made; public bool automatic, finished; }
         [Serializable] public class TownDto
@@ -55,6 +57,7 @@ namespace Hearth.Village
         {
             public int version = Version;
             public double time; public float timeScale; public int coins; public V3 banner; public int milestones;
+            public bool raining; public double weatherUntil; public uint weatherSeed;
             /// <summary>Underground regions the villagers have seen (see Exploration).</summary>
             public List<V3> explored = new List<V3>();
             public List<HarvestDto> harvest = new List<HarvestDto>();
@@ -92,6 +95,9 @@ namespace Hearth.Village
             var dto = new ColonyDto
             {
                 time = em.GetComponentData<WorldTime>(colony).Seconds,
+                raining = em.HasComponent<Weather>(colony) && em.GetComponentData<Weather>(colony).Raining,
+                weatherUntil = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony).Until : 0,
+                weatherSeed = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony).Seed : 0,
                 timeScale = math.max(1f, em.GetComponentData<ColonyClock>(colony).TimeScale),
                 coins = em.GetComponentData<Treasury>(colony).Coins,
                 banner = em.HasComponent<ColonyBanner>(colony) ? new V3(em.GetComponentData<ColonyBanner>(colony).Cell) : default,
@@ -165,7 +171,8 @@ namespace Hearth.Village
             foreach (Entity e in All(em, typeof(MechanicalPart)))
             {
                 MechanicalPart part = em.GetComponentData<MechanicalPart>(e);
-                var pd = new PartDto { kind = (int)part.Kind, orientation = part.Orientation, anchor = new V3(part.Anchor) };
+                var pd = new PartDto { kind = (int)part.Kind, orientation = part.Orientation, anchor = new V3(part.Anchor), closed = part.Closed,
+                    open = em.HasComponent<Hearth.Voxels.Mechanics.Hinged>(e) && em.GetComponentData<Hearth.Voxels.Mechanics.Hinged>(e).Open };
                 if (em.HasComponent<ObjectBuild>(e))
                 {
                     ObjectBuild ob = em.GetComponentData<ObjectBuild>(e);
@@ -228,6 +235,8 @@ namespace Hearth.Village
             em.SetComponentData(colony, new ColonyBanner { Cell = dto.banner.I });
             em.SetComponentData(colony, new Treasury { Coins = dto.coins });
             em.SetComponentData(colony, new WorldTime { Seconds = dto.time });
+            if (dto.weatherUntil > 0)
+                em.AddComponentData(colony, new Weather { Raining = dto.raining, Until = dto.weatherUntil, Seed = dto.weatherSeed });
             em.SetComponentData(colony, new ColonyClock { TimeScale = dto.timeScale });
             if (!em.HasComponent<ColonyMilestones>(colony)) em.AddComponent<ColonyMilestones>(colony);
             em.SetComponentData(colony, new ColonyMilestones { Reached = dto.milestones });
@@ -316,6 +325,8 @@ namespace Hearth.Village
                     ob.Have2 = p.have2;
                     em.SetComponentData(part, ob);
                 }
+                if (p.closed != 0) MechanicsApi.SetClosed(em, part, (ushort)p.closed);
+                if (p.open && em.HasComponent<Hinged>(part)) em.SetComponentData(part, new Hinged { Open = true });
                 if (em.HasComponent<Machine>(part))
                 {
                     Machine m = em.GetComponentData<Machine>(part);

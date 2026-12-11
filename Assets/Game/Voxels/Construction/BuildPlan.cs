@@ -1,4 +1,5 @@
 using Unity.Collections;
+using Unity.Entities;
 using Unity.Mathematics;
 
 namespace Hearth.Voxels.Construction
@@ -95,7 +96,11 @@ namespace Hearth.Voxels.Construction
     public static class BuildPlanner
     {
         /// <summary>A door is one voxel wide and tall enough for a 2.5-voxel villager.</summary>
-        public const int DoorHeight = 3;
+        public const int DoorHeight = 4;
+        /// <summary>A house's doorway is three wide, centred on its wall: a villager with a hat and
+        /// hands (2.4 wide) passes clear. Windows are two wide.</summary>
+        public const int DoorWidth = 3;
+        public const int WindowWidth = 2;
         /// <summary>Deepest foundation a floor fills under itself on uneven ground.</summary>
         public const int MaxFoundationDepth = 12;
 
@@ -143,10 +148,12 @@ namespace Hearth.Voxels.Construction
                     _ => new int3(x0, y0, (z0 + z1) / 2),
                 };
                 int3 outward = spec.DoorSide switch { 0 => new int3(0, 0, -1), 1 => new int3(1, 0, 0), 2 => new int3(0, 0, 1), _ => new int3(-1, 0, 0) };
+                int3 along = spec.DoorSide == 0 || spec.DoorSide == 2 ? new int3(1, 0, 0) : new int3(0, 0, 1);
+                for (int w = -1; w <= 1; w++)
                 for (int h = 1; h <= DoorHeight; h++)
                 {
-                    Add(plan, seen, door + outward + new int3(0, h, 0), BlockIds.Air, BuildStage.Foundation);
-                    Add(plan, seen, door - outward + new int3(0, h, 0), BlockIds.Air, BuildStage.Foundation);
+                    Add(plan, seen, door + along * w + outward + new int3(0, h, 0), BlockIds.Air, BuildStage.Foundation);
+                    Add(plan, seen, door + along * w - outward + new int3(0, h, 0), BlockIds.Air, BuildStage.Foundation);
                 }
             }
 
@@ -192,6 +199,32 @@ namespace Hearth.Voxels.Construction
             seen.Dispose();
         }
 
+        /// <summary>The room's door and windows: the lower cell of each opening and its outward orientation
+        /// (wall 0 = -z faces out with orientation 4, 1 = +x with 6, 2 = +z with 0, 3 = -x with 2).</summary>
+        public static void Openings(in RoomSpec spec, DynamicBuffer<SiteOpening> openings)
+        {
+            int x0 = spec.Corner.x, z0 = spec.Corner.z;
+            int x1 = x0 + spec.Size.x - 1, z1 = z0 + spec.Size.y - 1;
+            int mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+            for (int side = 0; side < 4; side++)
+            {
+                bool door = side == spec.DoorSide;
+                if (!door && (!spec.Windows || spec.WallHeight < 4)) continue;
+                int y = spec.Corner.y + (door ? 1 : 2);
+                int3 cell = side switch { 0 => new int3(mx, y, z0), 1 => new int3(x1, y, mz), 2 => new int3(mx, y, z1), _ => new int3(x0, y, mz) };
+                byte orientation = side switch { 0 => (byte)4, 1 => (byte)6, 2 => (byte)0, _ => (byte)2 };
+                if (!door)
+                {
+                    // The window's anchor is its left cell as it faces out: whichever of the two
+                    // its local +x leads from to the other.
+                    int3 along = side == 0 || side == 2 ? new int3(1, 0, 0) : new int3(0, 0, 1);
+                    int3 right = Hearth.Voxels.Mechanics.Directions.RotateOffset(new int3(1, 0, 0), orientation);
+                    if (!right.Equals(along)) cell += along;
+                }
+                openings.Add(new SiteOpening { Cell = cell, Orientation = orientation, Door = door });
+            }
+        }
+
         /// <summary>Door (centre of its wall, DoorHeight tall) and windows (centre of the other
         /// walls, two voxels tall, one above the floor).</summary>
         static bool IsOpening(in RoomSpec spec, int x, int y, int z)
@@ -204,9 +237,9 @@ namespace Hearth.Voxels.Construction
             if (corner) return false;
             int along = side == 0 || side == 2 ? x : z;
             int middle = side == 0 || side == 2 ? (x0 + x1) / 2 : (z0 + z1) / 2;
-            if (along != middle) return false;
             int h = y - spec.Corner.y;
-            if (side == spec.DoorSide) return h >= 1 && h <= DoorHeight;
+            if (side == spec.DoorSide) return math.abs(along - middle) <= DoorWidth / 2 && h >= 1 && h <= DoorHeight;
+            if (along < middle || along >= middle + WindowWidth) return false;
             return spec.Windows && h >= 2 && h <= 3 && spec.WallHeight >= 4;
         }
 

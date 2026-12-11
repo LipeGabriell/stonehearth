@@ -17,6 +17,16 @@ namespace Hearth.Voxels.Construction
     /// <summary>A column of scaffolding the site put up to reach high work. Cells Base.y up to
     /// Base.y + Height - 1. Costs one plank while it stands; the plank comes back when it is taken down.</summary>
     [InternalBufferCapacity(4)]
+    /// <summary>A window or door a room's plan leaves open: its lower cell (in the wall) and which
+    /// way is out (an orientation, as placed parts use). Put in when the room is finished.</summary>
+    public struct SiteOpening : IBufferElementData
+    {
+        public int3 Cell;
+        public byte Orientation;
+        /// <summary>A door rather than a window (its cell is the doorway's lowest).</summary>
+        public bool Door;
+    }
+
     public struct ScaffoldTower : IBufferElementData
     {
         public int3 Base;
@@ -139,6 +149,11 @@ namespace Hearth.Voxels.Construction
             BuildPlanner.Room(spec, ref world, plan);
             PlanCheck check = Submit(em, plan, out site, builders);
             plan.Dispose();
+            if (check.Ok)
+            {
+                var openings = em.AddBuffer<SiteOpening>(site);
+                BuildPlanner.Openings(spec, openings);
+            }
             return check;
         }
 

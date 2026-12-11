@@ -1,0 +1,156 @@
+using System.Collections.Generic;
+using Hearth.Village;
+using UnityEngine;
+
+namespace Hearth.Client
+{
+    /// <summary>
+    /// Villager busts for the interface, drawn from the very voxel-art meshes the 3D villager is
+    /// made of (head, hair, beard, hat, torso, hands) with their own palette, by a small software
+    /// rasteriser: a three-quarter view from the front, lit from the side, transparent around.
+    /// So the face in a card is the face walking around, with no extra camera.
+    /// </summary>
+    public static class VoxPortrait
+    {
+        public const int Size = 96;
+
+        static readonly Dictionary<string, Texture2D> s_cache = new Dictionary<string, Texture2D>();
+
+        struct Part
+        {
+            public Mesh Mesh;
+            public Matrix4x4 Matrix;
+        }
+
+        /// <summary>The bust, or null when the voxel art is not available.</summary>
+        public static Texture2D Get(uint look, Profession job, bool trader)
+        {
+            string key = $"{look}:{(int)job}:{trader}";
+            if (s_cache.TryGetValue(key, out Texture2D t) && t != null) return t;
+            if (!VoxArt.EnsureData()) return null;
+            t = Render(look, job, trader);
+            if (t != null) s_cache[key] = t;
+            return t;
+        }
+
+        static Texture2D Render(uint look, Profession job, bool trader)
+        {
+            var parts = new List<Part>();
+            void Add(string path, Matrix4x4 m)
+            {
+                Mesh mesh = VoxArt.Mesh(path);
+                if (mesh != null && mesh.isReadable) parts.Add(new Part { Mesh = mesh, Matrix = m });
+            }
+            const float V = VoxMesher.VoxelSize;
+            Matrix4x4 torso = Matrix4x4.Translate(new Vector3(0, 5.5f, 0) * V);
+            Matrix4x4 head = Matrix4x4.Translate(new Vector3(0, 15.5f, 0) * V) * Matrix4x4.Rotate(Quaternion.Euler(0, 0, -3f));
+            string hat = VillagerModel.HatName(job, trader);
+            Add("villager/torso_" + VillagerModel.OutfitName(job, trader), torso);
+            Add("villager/hand", Matrix4x4.Translate(new Vector3(9f, 8.5f, 1f) * V));
+            Add("villager/hand_left", Matrix4x4.Translate(new Vector3(-9f, 8.5f, 1f) * V));
+            Add("villager/head", head);
+            Add("villager/hair_" + VillagerModel.HairName(VillagerLooks.HairStyle(look)) + (hat != null ? "_hat" : ""), head);
+            if (VillagerLooks.Beard(look)) Add("villager/beard", head);
+            if (hat != null) Add("villager/hat_" + hat, head);
+            if (parts.Count < 3) return null;
+
+            Texture2D paletteTexture = VillagerModel.PaletteOf(look, job, trader);
+            Color32[] palette = paletteTexture.GetPixels32(); // 256 x 4 rows, brightest last
+            int rows = VoxMesher.AoLevels;
+
+            // The view: turned a little to the right and looking slightly down at the face.
+            Quaternion view = Quaternion.Inverse(Quaternion.Euler(8f, 200f, 0f));
+            Vector3 light = new Vector3(-0.45f, 0.7f, -0.55f).normalized; // towards the light, in view space
+            Vector3 centre = new Vector3(0, 2.2f, 0); // the bust's middle, in blocks
+            float scale = Size / 2.05f;                // pixels per block: about two blocks fit across
+
+            var colour = new Color32[Size * Size];
+            var depth = new float[Size * Size];
+            for (int i = 0; i < depth.Length; i++) depth[i] = float.NegativeInfinity;
+
+            var screen = new Vector3[3];
+            var uvs = new Vector2[3];
+            foreach (Part part in parts)
+            {
+                Vector3[] verts = part.Mesh.vertices;
+                Vector3[] normals = part.Mesh.normals;
+                Vector2[] uv = part.Mesh.uv;
+                int[] tris = part.Mesh.triangles;
+                for (int t = 0; t < tris.Length; t += 3)
+                {
+                    for (int k = 0; k < 3; k++)
+                    {
+                        Vector3 w = part.Matrix.MultiplyPoint3x4(verts[tris[t + k]]) - centre;
+                        Vector3 v = view * w;
+                        // Camera looks along +z in view space; nearer is smaller z.
+                        screen[k] = new Vector3(Size * 0.5f + v.x * scale, Size * 0.5f + v.y * scale, -v.z);
+                        uvs[k] = uv[tris[t + k]];
+                    }
+                    Vector3 n = Vector3.Cross(screen[1] - screen[0], screen[2] - screen[0]);
+                    if (n.z >= 0f) continue; // facing away (Unity winds front faces clockwise on screen)
+                    Vector3 normal = (view * part.Matrix.MultiplyVector(normals[tris[t]])).normalized;
+                    float lit = 0.7f + 0.4f * Mathf.Max(0f, Vector3.Dot(normal, light));
+                    int index = Mathf.Clamp((int)(uvs[0].x * 256f), 0, 255);
+                    Raster(screen, uvs, index, lit, palette, rows, colour, depth);
+                }
+            }
+
+            // A soft dark outline around the figure, like the cards' other art.
+            var outlined = (Color32[])colour.Clone();
+            var ink = new Color32(58, 45, 34, 255);
+            for (int y = 0; y < Size; y++)
+            for (int x = 0; x < Size; x++)
+            {
+                if (colour[x + y * Size].a != 0) continue;
+                bool edge = false;
+                for (int k = 0; k < 4 && !edge; k++)
+                {
+                    int nx = x + (k == 0 ? 1 : k == 1 ? -1 : 0), ny = y + (k == 2 ? 1 : k == 3 ? -1 : 0);
+                    if (nx < 0 || ny < 0 || nx >= Size || ny >= Size) continue;
+                    edge = colour[nx + ny * Size].a != 0;
+                }
+                if (edge) outlined[x + y * Size] = ink;
+            }
+
+            var texture = new Texture2D(Size, Size, TextureFormat.RGBA32, false)
+            {
+                name = "Voxel portrait",
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.DontSave,
+            };
+            texture.SetPixels32(outlined);
+            texture.Apply(false, true);
+            return texture;
+        }
+
+        static void Raster(Vector3[] p, Vector2[] uv, int index, float lit, Color32[] palette, int rows, Color32[] colour, float[] depth)
+        {
+            int minX = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(p[0].x, Mathf.Min(p[1].x, p[2].x))));
+            int maxX = Mathf.Min(Size - 1, Mathf.CeilToInt(Mathf.Max(p[0].x, Mathf.Max(p[1].x, p[2].x))));
+            int minY = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(p[0].y, Mathf.Min(p[1].y, p[2].y))));
+            int maxY = Mathf.Min(Size - 1, Mathf.CeilToInt(Mathf.Max(p[0].y, Mathf.Max(p[1].y, p[2].y))));
+            float area = (p[1].x - p[0].x) * (p[2].y - p[0].y) - (p[2].x - p[0].x) * (p[1].y - p[0].y);
+            if (Mathf.Abs(area) < 1e-6f) return;
+            for (int y = minY; y <= maxY; y++)
+            for (int x = minX; x <= maxX; x++)
+            {
+                float px = x + 0.5f, py = y + 0.5f;
+                float w0 = ((p[1].x - px) * (p[2].y - py) - (p[2].x - px) * (p[1].y - py)) / area;
+                float w1 = ((p[2].x - px) * (p[0].y - py) - (p[0].x - px) * (p[2].y - py)) / area;
+                float w2 = 1f - w0 - w1;
+                if (w0 < -1e-4f || w1 < -1e-4f || w2 < -1e-4f) continue;
+                float z = w0 * p[0].z + w1 * p[1].z + w2 * p[2].z;
+                int i = x + y * Size;
+                if (z <= depth[i]) continue;
+                depth[i] = z;
+                float v = w0 * uv[0].y + w1 * uv[1].y + w2 * uv[2].y;
+                float row = Mathf.Clamp(v * rows - 0.5f, 0f, rows - 1);
+                int r0 = Mathf.FloorToInt(row), r1 = Mathf.Min(rows - 1, r0 + 1);
+                Color c = Color.Lerp(palette[index + r0 * 256], palette[index + r1 * 256], row - r0) * lit;
+                c.a = 1f;
+                colour[i] = c;
+            }
+        }
+    }
+}

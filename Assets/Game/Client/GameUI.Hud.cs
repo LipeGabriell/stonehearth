@@ -442,7 +442,7 @@ namespace Hearth.Client
             if (tab != "") _windowTab = tab;
             else if (changed) _windowTab = kind switch { "cidade" => "Geral", "oficina" => "Receitas", _ => "" };
             _window.style.display = DisplayStyle.Flex;
-            _window.style.width = kind switch { "moradores" => 860, "oficina" => 820, "ficha" => 700, _ => 680 };
+            _window.style.width = kind switch { "moradores" => 860, "oficina" => 820, "ficha" => 700, "caixa" => 420, _ => 680 };
             if (changed) Sounds.Ui("open", 0.35f);
             RenderWindow();
         }
@@ -483,6 +483,9 @@ namespace Hearth.Client
                     break;
                 case "ficha":
                     FichaWindow();
+                    break;
+                case "caixa":
+                    GearboxWindow();
                     break;
                 case "oficina":
                     _windowTitle.text = "Ofícios";
@@ -1233,7 +1236,8 @@ namespace Hearth.Client
             WorldTime time = em.GetComponentData<WorldTime>(colony);
             ColonyStock stock = em.GetComponentData<ColonyStock>(colony);
             float scale = em.GetComponentData<ColonyClock>(colony).TimeScale;
-            _clock.text = $"{(time.IsNight ? "☾" : "☀")}  {time}";
+            bool rain = WeatherSystem.IsRaining(em);
+            _clock.text = $"{(rain ? "☂" : time.IsNight ? "☾" : "☀")}  {time}{(rain ? " · chuva" : "")}";
             float dayPart = (float)(time.Seconds % WorldTime.DayLength / WorldTime.DayLength);
             Cozy.Fill(_dayBar, dayPart);
             float[] scales = { 0f, 1f, 2f, 4f };

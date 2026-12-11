@@ -20,7 +20,9 @@ namespace Hearth.Client
         {
             var key = (look, profession, trader);
             if (s_cache.TryGetValue(key, out Texture2D texture) && texture != null) return texture;
-            texture = Draw(look, profession, trader);
+            // The voxel-art bust, from the same models as the 3D villager; the pixel drawing only
+            // if the voxel art is missing.
+            texture = VoxPortrait.Get(look, profession, trader) ?? Draw(look, profession, trader);
             s_cache[key] = texture;
             return texture;
         }
@@ -51,11 +53,11 @@ namespace Hearth.Client
         static Texture2D Draw(uint look, Profession profession, bool trader)
         {
             s_pixels = new Color32[Width * Height];
-            Color skin = ColonyRenderSystem.SkinOf(look);
-            Color hair = ColonyRenderSystem.HairOf(look);
-            int style = ColonyRenderSystem.HairStyleOf(look);
-            Color shirt = trader ? Cozy.Hex(0x7E5E9C) : (Color)(Color32)Professions.Shirt(profession);
-            Color hat = trader ? Cozy.Hex(0x5C4474) : ColonyRenderSystem.HatFor(profession, out _, out _);
+            Color skin = VillagerLooks.Skin(look);
+            Color hair = VillagerLooks.Hair(look);
+            int style = VillagerLooks.HairStyle(look);
+            Color shirt = VillagerLooks.Shirt(profession, trader);
+            Color hat = trader ? VillagerLooks.TraderHat : VillagerLooks.Hat(profession);
 
             // Shoulders and shirt, with sleeve seams and an open collar.
             Rect(5, 0, 26, 6, shirt);
@@ -67,19 +69,49 @@ namespace Hearth.Client
             Rect(13, 8, 18, 8, Dark(skin, 0.9f));
             Rect(14, 7, 17, 7, Dark(skin, 0.9f));
             Rect(15, 6, 16, 6, Dark(skin, 0.9f));
+            // The outfit of the trade, as on the 3D body.
+            if (!trader) switch (profession)
+            {
+                case Profession.Farmer:
+                    Rect(11, 0, 20, 4, VillagerLooks.Denim);
+                    Rect(11, 4, 12, 8, VillagerLooks.Denim);
+                    Rect(19, 4, 20, 8, VillagerLooks.Denim);
+                    break;
+                case Profession.Carpenter:
+                    Rect(10, 0, 21, 5, Cozy.Hex(0x9C6B48));
+                    break;
+                case Profession.Cook:
+                    Rect(10, 0, 21, 6, Cozy.Paper);
+                    break;
+                case Profession.Miner:
+                    Rect(6, 0, 10, 7, Cozy.Hex(0x4E4A48));
+                    Rect(21, 0, 25, 7, Cozy.Hex(0x4E4A48));
+                    break;
+                case Profession.Woodcutter:
+                    Rect(5, 2, 26, 2, Dark(shirt, 0.7f));
+                    Rect(5, 5, 26, 5, Dark(shirt, 0.7f));
+                    break;
+            }
             // Neck and head, shaded on the right and under the chin.
             Rect(13, 9, 18, 10, Dark(skin, 0.84f));
             Rect(8, 11, 23, 26, skin);
             Rect(22, 11, 23, 26, Dark(skin, 0.9f));
             Rect(8, 11, 23, 11, Dark(skin, 0.9f));
 
-            // Hair.
+            // Hair (the same five styles as the 3D body).
             bool hatOn = hat.a > 0f;
-            Rect(7, 24, 24, 27, hair);
-            Rect(8, 23, 13, 23, hair);
-            Rect(17, 23, 23, 23, hair);
-            Rect(7, 18, 7, 27, hair);
-            Rect(24, 18, 24, 27, hair);
+            if (style == 4)
+            {
+                Rect(8, 25, 23, 27, hair); // cropped
+            }
+            else
+            {
+                Rect(7, 24, 24, 27, hair);
+                Rect(8, 23, 13, 23, hair);
+                Rect(17, 23, 23, 23, hair);
+                Rect(7, 18, 7, 27, hair);
+                Rect(24, 18, 24, 27, hair);
+            }
             if (style == 1)
             {
                 Rect(6, 9, 8, 26, hair);
@@ -92,20 +124,38 @@ namespace Hearth.Client
                 Rect(13, 28, 18, 30, hair);
                 Rect(14, 31, 17, 31, hair);
             }
-            Rect(8, 27, 24, 27, Color.Lerp(hair, Color.white, 0.15f)); // a little shine
+            else if (style == 3)
+            {
+                Rect(25, 13, 27, 21, hair); // ponytail, seen beside the head
+                Rect(25, 13, 27, 13, Dark(hair, 0.85f));
+            }
+            Rect(8, 27, 23, 27, Color.Lerp(hair, Color.white, 0.15f)); // a little shine
 
-            // Face: big friendly eyes with a highlight, rosy cheeks, a small smile.
+            // Face: tall dark eyes with a light, brows, rosy cheeks, a small smile (or a beard).
             Color eye = Cozy.Ink;
             Rect(11, 17, 12, 19, eye);
             Rect(19, 17, 20, 19, eye);
-            Set(11, 19, Cozy.Paper);
+            Set(12, 19, Cozy.Paper);
             Set(19, 19, Cozy.Paper);
+            Color brow = Color.Lerp(hair, Cozy.Ink, 0.3f);
+            Rect(10, 21, 12, 21, brow);
+            Rect(19, 21, 21, 21, brow);
             Color blush = Color.Lerp(skin, Cozy.Berry, 0.35f);
             Rect(9, 15, 10, 15, blush);
             Rect(21, 15, 22, 15, blush);
-            Rect(15, 14, 16, 14, Cozy.Hex(0xB86E5E));
-            Set(14, 15, Cozy.Hex(0xB86E5E));
-            Set(17, 15, Cozy.Hex(0xB86E5E));
+            if (VillagerLooks.Beard(look))
+            {
+                Rect(9, 11, 22, 14, hair);
+                Rect(8, 13, 8, 17, hair);
+                Rect(23, 13, 23, 17, hair);
+                Rect(14, 14, 17, 14, VillagerLooks.Mouth);
+            }
+            else
+            {
+                Rect(15, 14, 16, 14, VillagerLooks.Mouth);
+                Set(14, 15, VillagerLooks.Mouth);
+                Set(17, 15, VillagerLooks.Mouth);
+            }
 
             // Hat of the profession.
             if (trader)
