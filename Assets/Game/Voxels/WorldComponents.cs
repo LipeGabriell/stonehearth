@@ -1,0 +1,106 @@
+using System;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+
+namespace Hearth.Voxels
+{
+    /// <summary>
+    /// Singleton describing the finite world. Created once per game by <see cref="VoxelWorldBootstrap"/>.
+    /// The world spans x in [0, WorldSizeInColumns.x * SubchunkSize.x), z likewise, and y in [MinY, MaxY).
+    /// </summary>
+    public struct VoxelWorldConfig : IComponentData
+    {
+        public ulong Seed;
+        public int GeneratorVersion;
+
+        /// <summary>Voxels per subchunk on each axis. Kept as data, not a constant, so layouts
+        /// such as 16x16x16 and 16x32x16 can be compared in the profiler.</summary>
+        public int3 SubchunkSize;
+
+        /// <summary>Number of subchunk columns along x and z.</summary>
+        public int2 WorldSizeInColumns;
+
+        /// <summary>Lowest voxel y (inclusive) and highest (exclusive).</summary>
+        public int MinY;
+        public int MaxY;
+
+        public int SubchunkVolume => SubchunkSize.x * SubchunkSize.y * SubchunkSize.z;
+    }
+
+    /// <summary>Which subchunk this entity holds, in subchunk coordinates.</summary>
+    public struct SubchunkCoord : IComponentData
+    {
+        public int3 Value;
+    }
+
+    /// <summary>Incremented on every voxel edit, so async work (meshing, navigation) can tell
+    /// whether its result is stale.</summary>
+    public struct SubchunkVersion : IComponentData
+    {
+        public uint EditVersion;
+    }
+
+    /// <summary>Enabled when the subchunk's visible faces may have changed: on load, on an edit
+    /// inside it, or on an edit/load/unload touching its border.</summary>
+    public struct MeshDirty : IComponentData, IEnableableComponent
+    {
+    }
+
+    /// <summary>Ask the streaming system to load a subchunk. Appended to the buffer on the
+    /// <see cref="VoxelWorldState"/> entity.</summary>
+    public struct SubchunkLoadRequest : IBufferElementData
+    {
+        public int3 Coord;
+    }
+
+    /// <summary>Ask the streaming system to unload a subchunk. Edits survive in the delta store.</summary>
+    public struct SubchunkUnloadRequest : IBufferElementData
+    {
+        public int3 Coord;
+    }
+
+    /// <summary>Set one voxel, in world voxel coordinates. Works whether or not the subchunk is loaded.</summary>
+    public struct VoxelEditRequest : IBufferElementData
+    {
+        public int3 Voxel;
+        public ushort Block;
+    }
+
+    /// <summary>Key of one edited voxel in the delta store.</summary>
+    public struct VoxelDeltaKey : IEquatable<VoxelDeltaKey>
+    {
+        public int3 Subchunk;
+        public int LocalIndex;
+
+        public VoxelDeltaKey(int3 subchunk, int localIndex)
+        {
+            Subchunk = subchunk;
+            LocalIndex = localIndex;
+        }
+
+        public bool Equals(VoxelDeltaKey other) => Subchunk.Equals(other.Subchunk) && LocalIndex == other.LocalIndex;
+
+        public override bool Equals(object obj) => obj is VoxelDeltaKey other && Equals(other);
+
+        public override int GetHashCode() => (int)math.hash(new int4(Subchunk, LocalIndex));
+    }
+
+    /// <summary>
+    /// Runtime state of the voxel world, owned by <see cref="SubchunkStreamingSystem"/>, which
+    /// allocates the containers in OnCreate and disposes them in OnDestroy.
+    /// </summary>
+    public struct VoxelWorldState : IComponentData
+    {
+        /// <summary>Subchunk coordinate to the entity holding its cells, for loaded subchunks only.</summary>
+        public NativeHashMap<int3, Entity> LoadedSubchunks;
+
+        /// <summary>Every voxel the player or the simulation changed, relative to what the
+        /// generator produces. This is what a save stores; generation plus deltas rebuilds a subchunk.</summary>
+        public NativeHashMap<VoxelDeltaKey, ushort> Deltas;
+
+        /// <summary>Subchunk to the local indices it has in <see cref="Deltas"/>, so loading a
+        /// subchunk does not scan every edit in the world.</summary>
+        public NativeParallelMultiHashMap<int3, int> DeltaIndex;
+    }
+}
