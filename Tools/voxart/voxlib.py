@@ -75,6 +75,10 @@ FIXED = [
     ("GOLD_ORE", "ECBE42"), ("GOLD_ORE_LIGHT", "F8DC84"),
     ("TIN_ORE", "A8B6AA"), ("TIN_ORE_DARK", "8A988C"), ("SILVER_ORE", "D6DEE8"), ("SILVER_ORE_DARK", "AEB8C6"),
     ("BRONZE", "C49252"), ("BRONZE_DARK", "9C7040"),
+    # Items in the Stonehearth manner (Tools/voxart/GUIA-ESTILO-ITENS.md): a blue-grey iron (never a
+    # neutral grey), a red-brown leather for straps and bindings, the dark foot of a loaf.
+    ("IRON_LIGHT", "B3BECB"), ("IRON", "8A97A8"), ("IRON_DARK", "687385"), ("IRON_DEEP", "4E5767"),
+    ("STRAP", "8A4A36"), ("STRAP_DARK", "6E392B"), ("CRUST_DARK", "A86C3A"),
 ]
 
 PIVOT = 255

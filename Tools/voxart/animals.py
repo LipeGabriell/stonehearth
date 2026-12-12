@@ -108,9 +108,16 @@ def orc_captor(full=False):
 
 
 def egg_item():
+    """Two big eggs, their tops chipped round, a pale shadow at the foot."""
     m = Model("egg")
-    for (x, z) in ((-1, 0), (1, 1), (0, -1)):
-        m.box(x, 0, z, x, 1, z, "CREAM")
+    for (x, z) in ((-3, -2), (0, 0)):
+        m.box(x, 0, z, x + 2, 3, z + 2, "CREAM")
+        for cx in (x, x + 2):
+            for cz in (z, z + 2):
+                m.clear(cx, 3, cz, cx, 3, cz)
+                m.clear(cx, 0, cz, cx, 0, cz)
+        m.paint(x, 0, z, x + 2, 0, z + 2, "CREAM_SHADE")
+        m.box(x + 1, 4, z + 1, x + 1, 4, z + 1, "WHITE")
     m.set_pivot(0, 0, 0)
     return m
 

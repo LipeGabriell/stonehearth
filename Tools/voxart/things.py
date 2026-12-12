@@ -15,68 +15,129 @@ def _round_edges(m, x0, y0, z0, x1, y1, z1):
 
 
 # ---------------------------------------------------------------------------- items
+#
+# In the Stonehearth manner (Tools/voxart/GUIA-ESTILO-ITENS.md): a few big shapes that read like a
+# 16-bit sprite, chunky and soft (corners chipped once, never round), each material in two or
+# three close tones (a lighter top or band, a darker foot; the game's light does the shading),
+# wood grain in bands, a blue-grey iron. Things in a pile stay within 8 x 8 (four to a cell).
+
+def _chip(m, x0, x1, z0, z1, y0, y1=None):
+    """Chip the four vertical corners of a box from y0 to y1 (implied roundness)."""
+    y1 = y0 if y1 is None else y1
+    for x in (x0, x1):
+        for z in (z0, z1):
+            m.clear(x, y0, z, x, y1, z)
+
+
+def _lump(m, x0, y0, z0, x1, y1, z1, colour, top=None):
+    """A rounded lump: a block with its vertical edges chipped and its top a step in, the top
+    a tone lighter if `top` is given."""
+    m.box(x0, y0, z0, x1, y1, z1, colour)
+    _chip(m, x0, x1, z0, z1, y0, y1)
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            if x in (x0, x1) or z in (z0, z1):
+                m.clear(x, y1, z, x, y1, z)
+    if top:
+        m.paint(x0, y1, z0, x1, y1, z1, top)
+        m.paint(x0, y1 - 1, z0, x1, y1 - 1, z1, top, where=colour)
+        m.paint(x0 + 1, y1 - 1, z0 + 1, x1 - 1, y1 - 1, z1 - 1, colour, where=top)
+
+
+def _basket(m, x0, x1, z0, z1, h):
+    """A woven basket: walls in bands of two straw tones, a light rim, rounded corners; open."""
+    m.box(x0, 0, z0, x1, h, z1, "STRAW_SHADE")
+    m.clear(x0 + 1, 1, z0 + 1, x1 - 1, h, z1 - 1)
+    for y in range(1, h, 2):
+        m.paint(x0, y, z0, x1, y, z1, "WOOD_LIGHT")
+    m.paint(x0, h, z0, x1, h, z1, "STRAW")
+    m.paint(x0, 0, z0, x1, 0, z1, "WOOD")
+    _chip(m, x0, x1, z0, z1, 0, h)
+
+
+def _heap(m, fruit, dark, leaf):
+    """A woven basket heaped with big square fruit: four at the corners with gaps between, one
+    on top in the middle, a leaf on it."""
+    _basket(m, -4, 3, -4, 3, 3)
+    m.box(-3, 1, -3, 2, 3, 2, dark)
+    for (x, z) in ((-3, -3), (1, -3), (-3, 1), (1, 1)):
+        m.box(x, 4, z, x + 1, 5, z + 1, fruit)
+    m.box(-1, 5, -1, 0, 6, 0, fruit)
+    if leaf:
+        m.set(0, 7, 0, leaf)
+
+
+def _lay(tool, name, length=None):
+    """A tool lying on its side on the ground: the head's broad face flat, the grip where it was
+    (so it is carried and piled from the hand's end), its lowest voxel on the ground."""
+    m = Model(name)
+    cells = {(y, -x, z): col for (x, y, z), col in tool.v.items()}
+    low = min(p[1] for p in cells)
+    m.v = {(x, y - low, z): col for (x, y, z), col in cells.items()}
+    m.set_pivot(0, 0, 0)
+    return m
+
 
 def log():
+    """A log: bark in bands of one brown (a lighter band along its top), the cut ends pale with
+    square growth rings."""
     m = Model("log")
-    for x in range(-2, 3):
-        for y in range(0, 5):
-            if abs(x) == 2 and y in (0, 4):
-                continue
-            m.box(x, y, -4, x, y, 4, "WOOD_DARK")
-    m.bevel(only={"WOOD_DARK"})            # worn top edges, no specks
-    for z in (-4, 4):                     # cut ends with rings
-        m.paint(-2, 0, z, 2, 4, z, "WOOD_LIGHT")
-        m.paint(-1, 1, z, 1, 3, z, "WOOD")
-        m.paint(0, 2, z, 0, 2, z, "WOOD_LIGHT")
+    m.box(-2, 0, -4, 2, 4, 4, "BARK")
+    for x in (-2, 2):
+        for y in (0, 4):
+            m.clear(x, y, -4, x, y, 4)
+    m.paint(-1, 4, -4, 1, 4, 4, "BARK_LIGHT")
+    m.paint(-2, 3, -4, -2, 3, 4, "BARK_LIGHT"); m.paint(2, 3, -4, 2, 3, 4, "BARK_LIGHT")
+    m.paint(-2, 1, -4, 2, 1, 4, "BARK_DARK")
+    for z in (-4, 4):
+        m.paint(-2, 0, z, 2, 4, z, "STRAW_LIGHT")
+        m.paint(-1, 1, z, 1, 3, z, "STRAW_SHADE")
+        m.paint(0, 2, z, 0, 2, z, "STRAW_LIGHT")
     m.set_pivot(0, 0, 0)
     return m
 
 
 def plank():
+    """A bundle of three thick boards, two below and one on top, a cord round them; the cut ends
+    a tone lighter."""
     m = Model("plank")
-    for i, (y, dx) in enumerate(((0, 0), (1, 1), (2, -1))):
-        m.box(-2 + dx, y, -4, 1 + dx, y, 4, "WOOD_LIGHT" if i % 2 == 0 else "WOOD")
-        m.box(-2 + dx, y, -4, -2 + dx, y, 4, "WOOD")
-    m.box(-2, 0, 0, 2, 2, 0, "LEATHER_SHADE")   # a strap round the bundle
+    m.box(-4, 0, -4, -1, 1, 4, "WOOD_LIGHT")
+    m.box(0, 0, -4, 3, 1, 4, "WOOD")
+    m.box(-2, 2, -4, 1, 3, 4, "WOOD_LIGHT")
+    m.paint(-2, 3, -4, -2, 3, 4, "WOOD")                 # a grain band down the top board
+    for z in (-4, 4):
+        m.paint(-4, 0, z, 3, 3, z, "CREAM_SHADE")
+    m.paint(-4, 0, 1, 3, 3, 1, "STRAP")                  # the cord
     m.set_pivot(0, 0, 0)
     return m
 
 
 def stone():
     m = Model("stone")
-    m.box(-2, 0, -2, 2, 2, 2, "STONE")
-    m.box(-1, 3, -1, 1, 3, 1, "STONE")
-    m.box(-3, 0, -1, -3, 1, 1, "STONE")
-    m.box(3, 0, -1, 3, 1, 0, "STONE")
-    m.clear(2, 2, 2, 2, 2, 2)
-    m.bevel(only={"STONE"})                # one stone colour, its top edges worn lighter
+    _lump(m, -3, 0, -3, 2, 4, 2, "STONE", top="STONE_LIGHT")
+    m.paint(-3, 0, -3, 2, 0, 2, "STONE_DARK")
     m.set_pivot(0, 0, 0)
     return m
 
 
 def coal():
-    """Lumps of coal in a little heap: big square lumps, a lighter one catching the light."""
+    """A big rounded lump of coal, a lighter facet catching the light."""
     m = Model("coal")
-    m.box(-2, 0, -2, 2, 1, 2, "COAL")
-    m.box(-1, 2, -2, 2, 3, 0, "COAL")
-    m.box(-2, 2, 1, 0, 2, 2, "COAL_LIGHT")
-    m.box(3, 0, -1, 3, 1, 1, "COAL_LIGHT")
-    m.box(-3, 0, 0, -3, 0, 1, "COAL")
+    _lump(m, -3, 0, -3, 2, 4, 2, "COAL", top="COAL_LIGHT")
     m.set_pivot(0, 0, 0)
     return m
 
 
 def _ore_lump(name, ore, shade):
-    """A lump broken out of a vein: grey rock with big square chunks of ore showing on it."""
+    """A lump of rock broken from a vein: big chunks of ore stand out of it at the corners."""
     m = Model(name)
-    m.box(-2, 0, -2, 2, 2, 2, "STONE")
-    m.box(-1, 3, -1, 1, 3, 1, "STONE")
-    m.box(-3, 0, -1, -3, 1, 1, "STONE_DARK")
-    m.box(3, 0, 0, 3, 1, 1, "STONE")
-    m.box(0, 1, -2, 1, 2, -2, ore)        # front
-    m.box(-2, 0, 1, -2, 1, 2, shade)      # side
-    m.box(0, 2, 0, 1, 3, 1, ore)          # top
-    m.box(2, 0, 1, 2, 1, 2, shade)
+    _lump(m, -3, 0, -3, 2, 4, 2, "STONE", top="STONE_LIGHT")
+    m.paint(-3, 0, -3, 2, 0, 2, "STONE_DARK")
+    m.box(1, 1, 1, 3, 2, 3, ore)                         # a chunk at the front corner
+    m.box(1, 1, 3, 3, 1, 3, shade)
+    m.box(-4, 2, -1, -3, 3, 0, ore)                      # one on the left
+    m.box(-1, 4, -2, 0, 5, -1, ore)                      # and one on top
+    m.box(-1, 5, -2, 0, 5, -2, shade)
     m.set_pivot(0, 0, 0)
     return m
 
@@ -103,265 +164,439 @@ def silverore():
 
 def darkstone():
     m = Model("darkstone")
-    m.box(-2, 0, -2, 2, 2, 2, "COAL_LIGHT")
-    m.box(-1, 3, -1, 1, 3, 1, "COAL_LIGHT")
-    m.box(-3, 0, -1, -3, 1, 1, "COAL_LIGHT")
+    _lump(m, -3, 0, -3, 2, 4, 2, "COAL_LIGHT", top="STONE_DARK")
     m.set_pivot(0, 0, 0)
     return m
 
 
 def sandstone():
     m = Model("sandstone")
-    m.box(-2, 0, -2, 2, 2, 2, "STRAW_SHADE")
-    m.box(-1, 3, -1, 1, 3, 1, "STRAW_SHADE")
-    m.box(3, 0, -1, 3, 1, 0, "STRAW_SHADE")
-    m.bevel(only={"STRAW_SHADE"})
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def mushroom_item():
-    m = Model("mushroom")
-    for (x, z) in ((-1, 0), (1, 1), (0, -1)):
-        m.box(x, 0, z, x, 1, z, "CREAM_SHADE")
-        m.box(x - 1, 2, z - 1, x + 1, 2, z + 1, "TERRACOTTA_DARK")
-        m.set(x, 3, z, "TERRACOTTA")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def carrot_item():
-    m = Model("carrot")
-    for i, (x, z) in enumerate(((-1, -1), (1, 0), (-1, 1))):
-        m.box(x, 0, z, x + 1, 0, z, "CARROT")
-        m.set(x + 2 if i != 1 else x - 1, 0, z, "LEAF")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def turnip_item():
-    m = Model("turnip")
-    for (x, z) in ((-1, -1), (1, 1)):
-        m.box(x, 0, z, x + 1, 1, z + 1, "TURNIP")
-        m.box(x, 2, z, x + 1, 2, z + 1, "TURNIP_TOP")
-        m.set(x, 3, z, "LEAF")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def corn_item():
-    m = Model("corn")
-    for (x, z) in ((-2, -1), (-2, 1), (1, 0)):
-        m.box(x, 0, z, x + 2, 0, z, "CORN")
-        m.set(x + 3, 0, z, "CORN_HUSK")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def pumpkin_item():
-    m = Model("pumpkin")
-    m.box(-2, 0, -2, 2, 2, 2, "PUMPKIN")
-    m.paint(-2, 0, -2, 2, 0, 2, "PUMPKIN_DARK", where="PUMPKIN")
-    m.set(0, 3, 0, "WOOD_DARK")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def flax_item():
-    m = Model("flax")
-    m.box(-2, 0, -1, 2, 1, 1, "STRAW")
-    m.box(-1, 0, -1, -1, 1, 1, "SACK")
-    m.box(3, 1, -1, 3, 1, 1, "FLAX_FLOWER")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def dye_item():
-    m = Model("dye")
-    m.box(-1, 0, -1, 1, 2, 1, "CLAY")
-    m.box(-1, 3, -1, 1, 3, 1, "DYE_FLOWER")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def sapling_item():
-    m = Model("sapling")
-    m.box(-1, 0, -1, 1, 1, 1, "SACK")                          # root ball in sacking
-    m.box(0, 2, 0, 0, 5, 0, "BARK")
-    m.box(-1, 4, -1, 1, 5, 0, "OAK_LIGHT")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def fishingrod_item():
-    m = Model("fishingrod")
-    m.box(-6, 0, 0, -4, 0, 0, "WOOD_DARK")
-    m.box(-3, 0, 0, 6, 0, 0, "WOOD_LIGHT")
-    m.box(6, 0, 1, 6, 0, 2, "WHITE_SHADE")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def fish_item(name="fish", body="SKY", dark="SKY_DARK"):
-    m = Model(name)
-    for i, (x, z) in enumerate(((-1, -1), (0, 1))):
-        m.box(x - 2, 0, z, x + 1, 1, z, body)
-        m.box(x - 2, 0, z, x + 1, 0, z, dark)
-        m.box(x + 2, 0, z, x + 2, 1, z, dark)                 # tail
-        m.set(x - 2, 1, z, "INK")                             # eye
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def roastfish_item():
-    return fish_item("roastfish", "CRUST", "CLAY_DARK")
-
-
-def honey_item():
-    m = Model("honey")
-    m.box(-2, 0, -2, 1, 3, 1, "CLAY")                         # a clay pot
-    m.box(-2, 4, -2, 1, 4, 1, "HONEY")
-    m.box(-1, 5, -1, 0, 5, 0, "SACK")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def wax_item():
-    m = Model("wax")
-    m.box(-2, 0, -2, 1, 1, 1, "STRAW_LIGHT")
-    m.box(-1, 2, -1, 0, 2, 0, "STRAW_LIGHT")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def candle_item():
-    m = Model("candle")
-    for x in (-1, 1):
-        m.box(x, 0, 0, x, 3, 0, "WHITE")
-        m.set(x, 4, 0, "FLAME_1")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def crook_item():
-    m = Model("crook")
-    m.box(-6, 0, 0, 4, 0, 0, "WOOD")
-    m.box(5, 0, 0, 5, 0, 2, "WOOD")
-    m.set(4, 0, 2, "WOOD_DARK")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def wool_item():
-    m = Model("wool")
-    m.box(-2, 0, -2, 1, 2, 1, "FUR_CREAM")
-    m.box(-1, 3, -1, 0, 3, 0, "FUR_CREAM")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def meat_item():
-    m = Model("meat")
-    m.box(-2, 0, -1, 1, 1, 1, "TERRACOTTA")
-    m.box(2, 0, 0, 3, 0, 0, "WHITE")                         # the bone
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def snare_item():
-    m = Model("snare")
-    m.box(-2, 0, -2, 1, 0, 1, "STRAW")
-    m.box(-1, 0, -1, 0, 0, 0, "STRAW_SHADE")
-    m.box(2, 0, -1, 2, 3, -1, "WOOD_DARK")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def bow_item():
-    m = Model("bow")
-    m.box(-1, 0, 0, 1, 0, 0, "LEATHER")
-    m.box(2, 0, 0, 5, 0, 0, "WOOD"); m.box(-5, 0, 0, -2, 0, 0, "WOOD")
-    m.box(-5, 0, 1, 5, 0, 1, "WHITE_SHADE")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def shield_item():
-    m = Model("shield")
-    m.box(-3, 0, -3, 2, 0, 2, "WOOD")
-    m.box(-3, 0, -3, 2, 0, -3, "METAL"); m.box(-3, 0, 2, 2, 0, 2, "METAL")
-    m.box(-1, 1, -1, 0, 1, 0, "METAL_LIGHT")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def bandage_item():
-    m = Model("bandage")
-    m.box(-2, 0, -1, 1, 1, 1, "WHITE")
-    m.box(-1, 2, 0, 0, 2, 0, "WHITE_SHADE")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def helmet_item():
-    m = Model("helmet")
-    m.box(-3, 0, -3, 2, 2, 2, "METAL")
-    m.box(-2, 3, -2, 1, 3, 1, "METAL_LIGHT")
-    m.box(-3, 0, 2, 2, 0, 2, "METAL_DARK")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def vest_item():
-    m = Model("vest")
-    m.box(-3, 0, -1, 2, 1, 1, "FUR_LIGHT")
-    m.box(-3, 2, -1, -2, 2, 1, "FUR_LIGHT"); m.box(1, 2, -1, 2, 2, 1, "FUR_LIGHT")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def trophy_item():
-    m = Model("trophy")
-    m.box(0, 0, 0, 0, 6, 0, "WOOD_DARK")
-    m.box(1, 3, 0, 4, 6, 0, "TERRACOTTA_DARK")
-    m.box(2, 4, 0, 3, 5, 0, "INK")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def compass_item():
-    m = Model("compass")
-    m.box(-2, 0, -2, 1, 0, 1, "BRONZE" if False else "HONEY_DARK")
-    m.box(-1, 1, -1, 0, 1, 0, "CREAM")
-    m.set(0, 1, -1, "TERRACOTTA_DARK")
+    _lump(m, -3, 0, -3, 2, 4, 2, "STRAW_SHADE", top="STRAW")
+    m.paint(-3, 1, -3, 2, 1, 2, "WHEAT_DARK")            # a layer in the stone
     m.set_pivot(0, 0, 0)
     return m
 
 
 def clay_item():
-    """A lump of river clay, reddish and wet."""
+    """A lump of wet river clay, rounded, a smaller lump pressed on top."""
     m = Model("clay")
-    m.box(-2, 0, -2, 1, 1, 1, "CLAY")
-    m.box(-1, 2, -1, 1, 2, 0, "CLAY_DARK")
+    _lump(m, -3, 0, -3, 2, 3, 2, "CLAY_DARK", top="CLAY")
+    _lump(m, -2, 3, -2, 1, 5, 1, "CLAY", top="TERRACOTTA")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def grain():
+    """A bale of wheat with chipped ends, tied twice, ears peeking from the top."""
+    m = Model("grain")
+    m.box(-4, 0, -3, 3, 4, 2, "WHEAT")
+    for x in (-4, 3):
+        _chip(m, x, x, -3, 2, 0, 4)                      # the ends rounded off
+        m.clear(x, 4, -3, x, 4, 2)
+        m.paint(x, 0, -3, x, 4, 2, "STRAW_LIGHT")        # the cut stalks, pale
+    m.paint(-4, 0, -3, 3, 0, 2, "WHEAT_DARK")
+    for x in (-2, 1):
+        m.paint(x, 0, -3, x, 4, 2, "WOOD_DEEP")          # the ties
+    m.box(-3, 5, -1, 2, 5, 0, "WHEAT")                   # ears on top
+    m.box(-2, 6, -1, -1, 6, -1, "WHEAT_DARK")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def flour():
+    """A sack of flour: a fat sack with its mouth rolled down, the flour heaped in it."""
+    m = Model("flour")
+    m.box(-3, 0, -3, 2, 4, 2, "SACK")
+    _chip(m, -3, 2, -3, 2, 0, 4)
+    m.paint(-3, 0, -3, 2, 0, 2, "SACK_SHADE")
+    m.box(-3, 5, -3, 2, 5, 2, "SACK_SHADE")              # the rolled mouth, a tone darker
+    m.clear(-2, 5, -2, 1, 5, 1)
+    m.box(-2, 5, -2, 1, 5, 1, "FLOUR")
+    m.box(-1, 6, -1, 0, 6, 0, "FLOUR")
+    m.box(-1, 2, 3, 0, 3, 3, "SACK_SHADE")               # a patch
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def bread():
+    """A plump loaf: one golden crust (the light does the shading), its top edges chipped once,
+    a darker foot and two scores of pale crumb across the crown."""
+    m = Model("bread")
+    m.box(-4, 0, -3, 3, 3, 2, "CRUST")
+    m.box(-3, 4, -2, 2, 4, 1, "CRUST")
+    _chip(m, -4, 3, -3, 2, 3)
+    m.paint(-4, 0, -3, 3, 0, 2, "CRUST_DARK")
+    for x in (-2, 1):
+        m.paint(x, 4, -2, x, 4, 1, "BREAD")
+        m.paint(x, 3, -3, x, 3, -3, "BREAD"); m.paint(x, 3, 2, x, 3, 2, "BREAD")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def berries():
+    m = Model("berries")
+    _heap(m, "BERRY", "BERRY_DARK", "LEAF")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def apple():
+    m = Model("apple")
+    _heap(m, "APPLE_RED", "APPLE_RED_DARK", "LEAF")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def orange():
+    m = Model("orange")
+    _heap(m, "ORANGE_FRUIT", "ORANGE_FRUIT_DARK", "LEAF_DARK")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def mushroom_item():
+    """Two fat mushrooms: pale stems, rounded caps a step wider."""
+    m = Model("mushroom")
+    for (x, z, h) in ((-3, -2, 2), (1, 0, 1)):
+        m.box(x, 0, z, x + 1, h, z + 1, "CREAM_SHADE")
+        m.box(x - 1, h + 1, z - 1, x + 2, h + 2, z + 2, "TERRACOTTA_DARK")
+        _chip(m, x - 1, x + 2, z - 1, z + 2, h + 2)
+        m.paint(x, h + 2, z, x + 1, h + 2, z + 1, "TERRACOTTA")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def carrot_item():
+    """Two carrots side by side: fat orange roots with rings, a tuft of green on each."""
+    m = Model("carrot")
+    for (z, dx) in ((-3, 0), (1, -1)):
+        m.box(-2 + dx, 0, z, 1 + dx, 1, z + 1, "CARROT")
+        m.box(2 + dx, 0, z, 3 + dx, 0, z + 1, "CARROT")          # the tapering tip
+        m.paint(0 + dx, 0, z, 0 + dx, 1, z + 1, "PUMPKIN_DARK")   # a ring
+        m.box(-4 + dx, 0, z, -3 + dx, 2, z + 1, "LEAF")           # the tops
+        m.box(-4 + dx, 2, z, -4 + dx, 3, z + 1, "LEAF_DARK")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def turnip_item():
+    """Two big turnips: white below, purple shoulders, green leaves."""
+    m = Model("turnip")
+    for (x, z) in ((-4, -3), (0, 0)):
+        m.box(x, 0, z, x + 3, 3, z + 3, "TURNIP")
+        _chip(m, x, x + 3, z, z + 3, 0)
+        _chip(m, x, x + 3, z, z + 3, 3)
+        m.paint(x, 2, z, x + 3, 3, z + 3, "TURNIP_TOP")
+        m.box(x + 1, 4, z + 1, x + 2, 5, z + 2, "LEAF")
+        m.box(x + 1, 6, z + 1, x + 1, 6, z + 2, "LEAF_DARK")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def corn_item():
+    """Two cobs of corn: chunky yellow cobs in bands, the husk folded back."""
+    m = Model("corn")
+    for (z, dx) in ((-3, 0), (1, -1)):
+        m.box(-2 + dx, 0, z, 3 + dx, 1, z + 1, "CORN")
+        for x in (-1, 1, 3):
+            m.paint(x + dx, 0, z, x + dx, 1, z + 1, "WHEAT_DARK")
+        m.box(-4 + dx, 0, z, -3 + dx, 1, z + 1, "CORN_HUSK")
+        m.box(-4 + dx, 2, z, -4 + dx, 2, z + 1, "SAGE")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def pumpkin_item():
+    """A fat pumpkin with ribs, a stem and a leaf."""
+    m = Model("pumpkin")
+    m.box(-3, 0, -3, 2, 4, 2, "PUMPKIN")
+    _chip(m, -3, 2, -3, 2, 0)
+    _chip(m, -3, 2, -3, 2, 4)
+    m.paint(-1, 0, -3, -1, 4, 2, "PUMPKIN_DARK")          # ribs, in bands
+    m.paint(-3, 0, -1, 2, 4, -1, "PUMPKIN_DARK")
+    m.paint(-3, 0, 0, 2, 0, 2, "PUMPKIN_DARK", where="PUMPKIN")
+    m.box(-1, 5, -1, 0, 6, 0, "WOOD_DARK")                # the stem
+    m.box(1, 5, -1, 2, 5, 0, "LEAF")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def flax_item():
+    """A sheaf of flax: pale stalks tied in the middle, blue flowers at their heads."""
+    m = Model("flax")
+    m.box(-4, 0, -2, 2, 2, 1, "STRAW_SHADE")
+    m.paint(-4, 2, -2, 2, 2, 1, "STRAW")
+    m.paint(-1, 0, -2, -1, 2, 1, "STRAP")                 # the tie
+    m.box(3, 0, -2, 3, 3, 1, "FLAX_FLOWER")               # the flowers
+    m.box(3, 3, -1, 3, 3, 0, "SKY")
+    m.box(-4, 0, -2, -4, 2, 1, "SAGE_DARK")               # cut stalk ends
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def dye_item():
+    """A little clay bowl of dye, a dye flower laid on its rim."""
+    m = Model("dye")
+    m.box(-3, 0, -3, 2, 2, 2, "CLAY")
+    _chip(m, -3, 2, -3, 2, 0, 2)
+    m.clear(-2, 2, -2, 1, 2, 1)
+    m.box(-2, 2, -2, 1, 2, 1, "DYE_FLOWER")
+    m.paint(-3, 0, -3, 2, 0, 2, "CLAY_DARK")
+    m.box(1, 3, 1, 2, 3, 2, "ROSE")                       # the flower
+    m.set(0, 3, 2, "LEAF")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def sapling_item():
+    """A sapling with its root ball in sacking, a chunky crown in two greens."""
+    m = Model("sapling")
+    m.box(-2, 0, -2, 1, 2, 1, "SACK")
+    _chip(m, -2, 1, -2, 1, 0, 2)
+    m.paint(-2, 2, -2, 1, 2, 1, "SACK_SHADE")
+    m.box(-1, 3, -1, 0, 5, 0, "BARK")
+    m.box(-3, 6, -3, 2, 8, 2, "OAK")
+    _chip(m, -3, 2, -3, 2, 6, 8)
+    m.paint(-3, 8, -3, 2, 8, 2, "OAK_LIGHT")
+    m.box(-2, 9, -2, 1, 9, 1, "OAK_LIGHT")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def herbs_item():
+    """A bunch of herbs: a fan of green leaves, their stems tied with a strip of leather."""
+    m = Model("herbs")
+    m.box(-4, 0, -1, -1, 1, 0, "SAGE_DARK")               # stems
+    m.paint(-2, 0, -1, -2, 1, 0, "STRAP")                 # the tie
+    m.box(0, 0, -3, 3, 1, 2, "SAGE")                      # the leaves, fanned out
+    m.box(1, 2, -2, 3, 2, 1, "LEAF_LIGHT")
+    _chip(m, 0, 3, -3, 2, 0, 1)
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def herbaltea_item():
+    """A wide clay cup of herbal tea, a leaf floating in it, its handle on the side."""
+    m = Model("herbaltea")
+    m.box(-3, 0, -3, 2, 2, 2, "CLAY")
+    _chip(m, -3, 2, -3, 2, 0, 2)
+    m.paint(-3, 0, -3, 2, 0, 2, "CLAY_DARK")
+    m.box(-2, 2, -2, 1, 2, 1, "WOOD")                       # the tea
+    m.box(-1, 2, -1, 0, 2, -1, "SAGE")                      # a leaf in it
+    m.box(3, 1, -1, 3, 2, 0, "CLAY_DARK")                   # the handle
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def fish_item(name="fish", body="SKY", dark="SKY_DARK", belly="WHITE_SHADE", fins="SKY_DARK", eye="INK"):
+    """A chunky fish lying on its side: a deep body, a lighter belly, a darker back, a fanned
+    tail and an eye."""
+    m = Model(name)
+    m.box(-2, 0, -2, 3, 1, 1, body)
+    m.box(-1, 0, 2, 2, 1, 2, dark)                        # the back
+    m.box(-1, 0, -3, 2, 1, -3, belly)                     # the belly
+    m.paint(-2, 0, -2, 3, 1, -2, belly)
+    _chip(m, -2, 3, -2, 1, 0, 1)
+    m.box(-4, 0, -2, -3, 1, 1, fins)                      # the tail, fanned
+    m.clear(-4, 0, -1, -4, 1, 0)
+    m.box(4, 0, -1, 4, 1, 0, body)                        # the snout
+    m.set(3, 1, 0, eye)
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def roastfish_item():
+    m = fish_item("roastfish", "CRUST", "CRUST_DARK", "BREAD", "CRUST_DARK", "CHARCOAL")
+    for x in (-1, 2):
+        m.paint(x, 1, -3, x, 1, 2, "CRUST_DARK")          # grill bars
+    return m
+
+
+def meat_item():
+    """A joint of meat: a red chunk with a pale fat cap and a bone out of one end."""
+    m = Model("meat")
+    m.box(-3, 0, -2, 1, 2, 1, "TERRACOTTA_DARK")
+    _chip(m, -3, 1, -2, 1, 0, 2)
+    m.paint(-3, 2, -2, 1, 2, 1, "TERRACOTTA")             # the fat cap, lighter
+    m.box(2, 1, -1, 3, 1, 0, "WHITE")                     # the bone
+    m.box(4, 0, -1, 4, 2, 0, "WHITE_SHADE")               # its knob
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def honey_item():
+    """A clay pot of honey: a fat pot, a step-in neck, honey brimming over the lip."""
+    m = Model("honey")
+    m.box(-3, 0, -3, 2, 3, 2, "CLAY")
+    _chip(m, -3, 2, -3, 2, 0, 3)
+    m.paint(-3, 0, -3, 2, 0, 2, "CLAY_DARK")
+    m.box(-2, 4, -2, 1, 4, 1, "CLAY_DARK")                # the neck
+    m.box(-2, 5, -2, 1, 5, 1, "HONEY")                    # brimming
+    m.box(-2, 3, 2, -1, 4, 2, "HONEY")                    # a drip down the side
+    m.box(1, 6, -1, 1, 7, -1, "WOOD")                     # the dipper
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def wax_item():
+    """Two cakes of beeswax, one on the other."""
+    m = Model("wax")
+    m.box(-3, 0, -3, 2, 1, 2, "STRAW_SHADE")
+    _chip(m, -3, 2, -3, 2, 0, 1)
+    m.paint(-3, 1, -3, 2, 1, 2, "STRAW_LIGHT")
+    m.box(-2, 2, -2, 1, 3, 1, "STRAW_SHADE")
+    _chip(m, -2, 1, -2, 1, 2, 3)
+    m.paint(-2, 3, -2, 1, 3, 1, "STRAW_LIGHT")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def candle_item():
+    """Two fat candles on a wooden board, their flames lit."""
+    m = Model("candle")
+    m.box(-3, 0, -2, 2, 0, 1, "WOOD_DARK")
+    for (x, h) in ((-2, 4), (0, 3)):
+        m.box(x, 1, -1, x + 1, h, 0, "WHITE")
+        m.paint(x, h, -1, x + 1, h, 0, "CREAM_SHADE")
+        m.set(x, h + 1, -1, "FLAME_2")
+        m.set(x, h + 2, -1, "FLAME_1")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def lantern_item():
+    """An iron lantern: a square cage on a base, a flame in it, a ring to carry it by."""
+    m = Model("lantern")
+    m.box(-2, 0, -2, 1, 0, 1, "IRON_DARK")
+    for x in (-2, 1):
+        for z in (-2, 1):
+            m.box(x, 1, z, x, 3, z, "IRON_DARK")
+    m.box(-1, 1, -1, 0, 2, 0, "FLAME_2")
+    m.box(-1, 3, -1, 0, 3, 0, "FLAME_1")
+    m.box(-2, 4, -2, 1, 4, 1, "IRON")
+    m.box(-1, 5, -1, 0, 5, 0, "IRON_DARK")
+    m.box(-1, 6, 0, 0, 6, 0, "IRON_DARK")                 # the ring
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def wool_item():
+    """A fluffy bundle of wool: three soft blobs, their tops whiter."""
+    m = Model("wool")
+    for (x, z, s) in ((-3, -3, 4), (0, -1, 4), (-2, 0, 3)):
+        m.box(x, 0, z, x + s - 1, s - 1, z + s - 1, "FUR_CREAM")
+        _chip(m, x, x + s - 1, z, z + s - 1, s - 1)
+    for p in [p for p in m.v if p[1] > 0 and (p[0], p[1] + 1, p[2]) not in m.v]:
+        m.set(*p, "WHITE")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def shield_item():
+    """A round wooden shield lying face up: boards in two tones, an iron rim and a boss."""
+    m = Model("shield")
+    m.box(-4, 0, -4, 3, 1, 3, "WOOD")
+    _chip(m, -4, 3, -4, 3, 0, 1)
+    for x in range(-4, 4, 2):
+        m.paint(x, 1, -4, x, 1, 3, "WOOD_LIGHT")
+    rim = [(x, z) for x in range(-4, 4) for z in range(-4, 4) if (x, 1, z) in m.v and any(
+        (x + dx, 1, z + dz) not in m.v for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+    for x, z in rim:                                      # the iron rim
+        m.set(x, 0, z, "IRON_DARK"); m.set(x, 1, z, "IRON_DARK")
+    m.box(-1, 2, -1, 0, 2, 0, "IRON")                     # the boss
+    m.box(-1, 1, -1, 0, 1, 0, "IRON_DARK")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def bandage_item():
+    """A rolled bandage, its loose end trailing."""
+    m = Model("bandage")
+    m.box(-2, 0, -2, 1, 3, 1, "WHITE")
+    _chip(m, -2, 1, -2, 1, 0)
+    _chip(m, -2, 1, -2, 1, 3)
+    m.paint(-1, 3, -1, 0, 3, 0, "WHITE_SHADE")            # the roll's hole
+    m.box(-1, 0, 2, 0, 0, 3, "WHITE_SHADE")               # the loose end
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def helmet_item():
+    """An iron helmet: a stepped dome, a brim, a nose guard at the front."""
+    m = Model("helmet")
+    m.box(-4, 0, -4, 3, 0, 3, "IRON_DARK")                # the brim
+    _chip(m, -4, 3, -4, 3, 0)
+    m.box(-3, 1, -3, 2, 3, 2, "IRON")                     # the dome
+    _chip(m, -3, 2, -3, 2, 1, 3)
+    m.box(-2, 4, -2, 1, 4, 1, "IRON_LIGHT")
+    m.box(-1, 5, -1, 0, 5, 0, "IRON_DARK")                # a knob
+    m.box(-1, 0, 4, 0, 2, 4, "IRON_DARK")                 # nose guard
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def vest_item():
+    """A padded leather vest, standing: arm holes cut, fleece on the shoulders, a belt, laced
+    up the front."""
+    m = Model("vest")
+    m.box(-3, 0, -1, 2, 4, 1, "LEATHER")
+    for x in (-3, 2):
+        m.clear(x, 3, -1, x, 4, 1)                          # the arm holes
+    m.box(-3, 5, -1, -2, 5, 1, "FUR_LIGHT"); m.box(1, 5, -1, 2, 5, 1, "FUR_LIGHT")
+    m.paint(-2, 4, -1, -2, 4, 1, "FUR_LIGHT"); m.paint(1, 4, -1, 1, 4, 1, "FUR_LIGHT")
+    m.paint(-3, 1, -1, 2, 1, 1, "STRAP_DARK")             # the belt
+    m.paint(-1, 2, 1, 0, 4, 1, "LEATHER_SHADE")           # the lacing
+    m.paint(-3, 0, -1, 2, 0, 1, "LEATHER_SHADE")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def trophy_item():
+    """The orc chief's war standard: a stout pole, a ragged red banner with a dark mark."""
+    m = Model("trophy")
+    m.box(-1, 0, -1, 0, 7, 0, "WOOD_DARK")
+    m.box(-2, 8, -1, 1, 8, 0, "IRON_DARK")                # a spiked cap
+    m.box(1, 3, -1, 4, 7, -1, "TERRACOTTA_DARK")
+    m.clear(4, 3, -1, 4, 3, -1)                           # ragged
+    m.box(2, 5, -1, 3, 6, -1, "CHARCOAL")                 # the mark
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def compass_item():
+    """A brass compass, octagonal: a cream face and a red needle."""
+    m = Model("compass")
+    m.box(-3, 0, -3, 2, 1, 2, "BRONZE")
+    _chip(m, -3, 2, -3, 2, 0, 1)
+    m.paint(-3, 0, -3, 2, 0, 2, "BRONZE_DARK")
+    m.box(-2, 1, -2, 1, 1, 1, "CREAM")
+    m.box(-1, 2, -2, 0, 2, -1, "TERRACOTTA_DARK")         # the needle
+    m.box(-1, 2, 0, 0, 2, 1, "IRON_DARK")
+    m.box(-1, 2, 3, 0, 2, 3, "BRONZE")                    # the loop
     m.set_pivot(0, 0, 0)
     return m
 
 
 def claybrick_item():
-    """Three fired clay bricks, stacked crosswise."""
+    """Fired clay bricks, two below and one across them."""
     m = Model("claybrick")
-    m.box(-3, 0, -2, 2, 1, -1, "TERRACOTTA"); m.box(-3, 0, 1, 2, 1, 2, "TERRACOTTA")
-    m.box(-1, 2, -3, 0, 3, 2, "TERRACOTTA_DARK")
+    m.box(-4, 0, -3, 3, 1, -1, "TERRACOTTA"); m.box(-4, 0, 1, 3, 1, 3, "TERRACOTTA")
+    m.box(-1, 2, -3, 1, 3, 3, "TERRACOTTA")
+    m.paint(-4, 0, -3, 3, 0, 3, "TERRACOTTA_DARK", where="TERRACOTTA")
+    m.paint(-1, 2, -3, 1, 2, 3, "TERRACOTTA_DARK")
     m.set_pivot(0, 0, 0)
     return m
 
 
 def vase_item():
-    """A small fired vase with a painted band."""
+    """A fired vase: a foot, a fat belly, a narrow neck and a lip, a painted band."""
     m = Model("vase")
-    m.box(-2, 0, -2, 1, 3, 1, "TERRACOTTA")
-    m.box(-2, 2, -2, 1, 2, 1, "DYE_FLOWER")
-    m.box(-1, 4, -1, 0, 5, 0, "TERRACOTTA_DARK")
+    m.box(-2, 0, -2, 1, 0, 1, "TERRACOTTA_DARK")
+    m.box(-3, 1, -3, 2, 3, 2, "TERRACOTTA")
+    _chip(m, -3, 2, -3, 2, 1, 3)
+    m.paint(-3, 2, -3, 2, 2, 2, "SKY_DARK")               # the band
+    m.box(-1, 4, -1, 0, 4, 0, "TERRACOTTA")
+    m.box(-2, 5, -2, 1, 5, 1, "TERRACOTTA_DARK")
     m.set_pivot(0, 0, 0)
     return m
 
@@ -369,58 +604,57 @@ def vase_item():
 def pot_item():
     """A lidded clay pot for keeping food."""
     m = Model("pot")
-    m.box(-2, 0, -2, 1, 3, 1, "CLAY")
-    m.box(-2, 4, -2, 1, 4, 1, "CLAY_DARK")
-    m.set(0, 5, 0, "CLAY_DARK")
+    m.box(-3, 0, -3, 2, 3, 2, "CLAY")
+    _chip(m, -3, 2, -3, 2, 0, 3)
+    m.paint(-3, 0, -3, 2, 0, 2, "CLAY_DARK")
+    m.box(-2, 4, -2, 1, 4, 1, "CLAY_DARK")                # the lid
+    m.box(-1, 5, -1, 0, 5, 0, "CLAY")
     m.set_pivot(0, 0, 0)
     return m
 
 
 def cloth_item():
-    """A folded bolt of cloth."""
+    """A bolt of cloth folded in thick layers, a ribbon round it."""
     m = Model("cloth")
-    m.box(-3, 0, -2, 2, 2, 1, "CREAM")
-    m.box(-3, 1, -2, 2, 1, 1, "CREAM_SHADE")
-    m.box(-3, 0, 1, 2, 2, 1, "CLOTH_LIGHT")
+    m.box(-4, 0, -2, 3, 3, 2, "CREAM")
+    for y in (1, 3):
+        m.paint(-4, y, -2, 3, y, 2, "CREAM_SHADE")
+    m.paint(-1, 0, -2, 0, 3, 2, "TERRACOTTA")             # the ribbon
+    m.box(-1, 4, -1, 0, 4, 0, "TERRACOTTA_DARK")          # its knot
     m.set_pivot(0, 0, 0)
     return m
 
 
-def spindle_item():
-    """The weaver's spindle (their talisman), lying down."""
-    m = Model("spindle")
-    m.box(-3, 0, 0, 3, 0, 0, "WOOD_LIGHT")
-    m.box(-2, 0, -1, -2, 1, 1, "WOOD_DARK")
-    m.box(0, 0, -1, 2, 1, 1, "FUR_CREAM")
+def _ingot(name, base, light, dark):
+    """A cast ingot: a wide bar, its top a step in, a darker foot."""
+    m = Model(name)
+    m.box(-4, 0, -2, 3, 1, 1, base)
+    m.paint(-4, 0, -2, 3, 0, 1, dark)
+    m.box(-3, 2, -1, 2, 2, 0, light)
     m.set_pivot(0, 0, 0)
     return m
 
 
-def spatula_item():
-    """The potter's wooden rib (their talisman)."""
-    m = Model("spatula")
-    m.box(-3, 0, 0, 1, 0, 0, "WOOD")
-    m.box(2, 0, -1, 3, 0, 1, "WOOD_LIGHT")
-    m.set(3, 1, 0, "CLAY")
-    m.set_pivot(0, 0, 0)
-    return m
+def ironbar():
+    return _ingot("ironbar", "IRON", "IRON_LIGHT", "IRON_DARK")
 
 
-def smoker_item():
-    """The beekeeper's smoker (their talisman): a tin can with a spout and leather bellows."""
-    m = Model("smoker")
-    m.box(-1, 0, -1, 1, 3, 1, "METAL")
-    m.box(0, 4, 0, 0, 5, 0, "METAL_DARK")
-    m.box(-3, 0, -1, -2, 2, 1, "LEATHER")
-    m.set_pivot(0, 0, 0)
-    return m
+def copperbar():
+    return _ingot("copperbar", "CLAY", "TERRACOTTA", "CLAY_DARK")
 
 
 def bronzebar():
-    m = Model("bronzebar")
-    m.box(-3, 0, -2, 3, 1, -1, "BRONZE_DARK")
-    m.box(-3, 0, 1, 3, 1, 2, "BRONZE_DARK")
-    m.box(-2, 2, -1, 2, 3, 1, "BRONZE")
+    return _ingot("bronzebar", "BRONZE", "HONEY_DARK", "BRONZE_DARK")
+
+
+def stonebrick():
+    """Dressed stone blocks: two below, one across them, seams a tone darker."""
+    m = Model("stonebrick")
+    m.box(-4, 0, -2, -1, 2, 2, "STONE"); m.box(0, 0, -2, 3, 2, 2, "STONE")
+    m.box(-2, 3, -2, 1, 5, 2, "STONE")
+    m.paint(-4, 2, -2, 3, 2, 2, "STONE_LIGHT"); m.paint(-2, 5, -2, 1, 5, 2, "STONE_LIGHT")
+    m.paint(-1, 0, -2, -1, 2, 2, "STONE_DARK")
+    m.paint(-4, 0, -2, 3, 0, 2, "STONE_DARK")
     m.set_pivot(0, 0, 0)
     return m
 
@@ -439,35 +673,121 @@ def wheelbarrow():
         m.box(x, 4, -9, x, 4, -8, "LEATHER_SHADE")          # grips
     m.box(-1, 2, 5, 0, 2, 7, "WOOD_DARK")                   # the wheel's fork
     m.box(-1, 0, 5, 0, 4, 8, "WOOD_DEEP")                   # the wheel, square and chunky
-    m.box(-1, 1, 6, 0, 3, 7, "METAL_DARK")                  # its hub
+    m.box(-1, 1, 6, 0, 3, 7, "IRON_DARK")                   # its hub
     m.set_pivot(0, 0, 0)
     return m
 
 
 def stew():
-    """A wooden bowl of stew: a square bowl, the stew in it with chunks of apple and grain."""
+    """A wooden bowl of stew: a narrow foot, the bowl widening to a light rim, the stew in it
+    with chunks of carrot and meat."""
     m = Model("stew")
-    m.box(-3, 0, -3, 3, 2, 3, "WOOD")
-    m.clear(-2, 1, -2, 2, 2, 2)
-    m.paint(-3, 2, -3, 3, 2, 3, "WOOD_LIGHT", where="WOOD")
-    m.box(-2, 1, -2, 2, 1, 2, "CRUST")                       # the stew
-    m.box(-1, 2, -1, 0, 2, 0, "APPLE_RED")                    # chunks
-    m.box(1, 2, 0, 1, 2, 1, "WHEAT")
+    m.box(-2, 0, -2, 1, 0, 1, "WOOD_DARK")                  # the foot
+    m.box(-3, 1, -3, 2, 1, 2, "WOOD")
+    _chip(m, -3, 2, -3, 2, 1)
+    m.box(-4, 2, -4, 3, 3, 3, "WOOD")                       # widening to the rim
+    _chip(m, -4, 3, -4, 3, 2, 3)
+    m.paint(-4, 3, -4, 3, 3, 3, "WOOD_LIGHT")
+    m.box(-3, 3, -3, 2, 3, 2, "CRUST")                      # the stew
+    m.box(-2, 4, -2, -1, 4, -1, "CARROT")                   # chunks
+    m.box(1, 4, 0, 1, 4, 1, "TERRACOTTA_DARK")
+    m.set(-1, 4, 1, "SAGE")
     m.set_pivot(0, 0, 0)
     return m
 
 
 def applepie():
-    """An apple pie: a thick golden crust with a lattice on top and red filling showing."""
+    """An apple pie: a golden crust rim, red filling under a lattice of pastry strips."""
     m = Model("applepie")
-    m.box(-3, 0, -3, 3, 2, 3, "CRUST")
-    m.box(-2, 2, -2, 2, 2, 2, "APPLE_RED_DARK")              # the filling
-    for x in (-2, 0, 2):
-        m.box(x, 3, -2, x, 3, 2, "BREAD")                     # the lattice
-    m.box(-2, 3, 0, 2, 3, 0, "BREAD")
+    m.box(-4, 0, -4, 3, 2, 3, "CRUST")
+    _chip(m, -4, 3, -4, 3, 0, 2)
+    m.paint(-4, 0, -4, 3, 0, 3, "CRUST_DARK")
+    m.box(-3, 2, -3, 2, 2, 2, "APPLE_RED_DARK")             # the filling
+    for k in (-2, 1):
+        m.box(k, 3, -3, k, 3, 2, "BREAD")                    # the lattice
+        m.box(-3, 3, k, 2, 3, k, "BREAD")
     m.set_pivot(0, 0, 0)
     return m
 
+
+# Tools as items: the villagers' own tools, laid down on their side (see villager.tool).
+
+def _tool_item(kind, name=None, metal=None):
+    import villager
+    return _lay(villager.tool(kind, metal=metal), name or kind)
+
+
+def axe_item():
+    return _tool_item("axe")
+
+
+def pickaxe_item():
+    return _tool_item("pickaxe")
+
+
+def hoe_item():
+    return _tool_item("hoe")
+
+
+def saw_item():
+    return _tool_item("saw")
+
+
+def ladle_item():
+    return _tool_item("ladle")
+
+
+def ironaxe():
+    import villager
+    return _tool_item("axe", "ironaxe", villager.IRON_HEAD)
+
+
+def ironpickaxe():
+    import villager
+    return _tool_item("pickaxe", "ironpickaxe", villager.IRON_HEAD)
+
+
+def sword():
+    return _tool_item("sword")
+
+
+def hammer():
+    return _tool_item("hammer")
+
+
+def chisel():
+    return _tool_item("chisel")
+
+
+def fishingrod_item():
+    return _tool_item("rod", "fishingrod")
+
+
+def crook_item():
+    return _tool_item("crook")
+
+
+def snare_item():
+    return _tool_item("snare")
+
+
+def bow_item():
+    return _tool_item("bow")
+
+
+def spindle_item():
+    return _tool_item("spindle")
+
+
+def spatula_item():
+    return _tool_item("spatula")
+
+
+def smoker_item():
+    return _tool_item("smoker")
+
+
+# ---------------------------------------------------------------------------- furniture
 
 def _crate(m, x0, x1, z0, z1, height):
     """A slatted wooden crate, open at the top."""
@@ -482,61 +802,6 @@ def _crate(m, x0, x1, z0, z1, height):
     mid = height // 2
     m.paint(x0, mid, z0, x1, mid, z1, "WOOD_DARK", where="WOOD")  # a slat gap line
 
-
-def grain():
-    """A bale of wheat, tied twice."""
-    m = Model("grain")
-    m.box(-3, 0, -2, 3, 4, 2, "WHEAT")
-    m.box(-3, 0, -2, 3, 0, 2, "WHEAT_DARK")
-    for x in (-3, 3):
-        m.paint(x, 0, -2, x, 4, 2, "STRAW_LIGHT")              # cut ends
-    for x in (-1, 1):
-        m.paint(x, 0, -2, x, 4, 2, "TERRACOTTA")               # the ties
-    m.box(-2, 5, -1, 2, 5, 1, "WHEAT")                          # ears peeking out on top
-    m.set(-2, 6, 0, "WHEAT_DARK"); m.set(1, 6, -1, "WHEAT")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def flour():
-    """A little wooden bin of flour."""
-    m = Model("flour")
-    m.box(-2, 0, -2, 2, 4, 2, "WOOD_DARK")
-    m.paint(-2, 4, -2, 2, 4, 2, "WOOD")
-    m.box(-1, 4, -1, 1, 4, 1, "FLOUR")
-    m.set(0, 5, 0, "FLOUR")
-    m.box(-1, 1, 2, 1, 2, 2, "WOOD_LIGHT")                      # a label board
-    m.set(0, 2, 2, "FLOUR")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def bread():
-    """A plump loaf with a scored, golden top."""
-    m = Model("bread")
-    m.box(-3, 0, -2, 3, 2, 2, "CRUST")
-    _round_edges(m, -3, 0, -2, 3, 2, 2)
-    m.box(-2, 3, -1, 2, 3, 1, "BREAD")
-    m.paint(-3, 0, -2, 3, 0, 2, "HONEY_DARK")
-    for x in (-2, 0, 2):
-        m.set(x, 3, 0, "CRUST")                                 # scoring
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def berries():
-    """A crate of berries, heaped."""
-    m = Model("berries")
-    _crate(m, -3, 3, -3, 3, 3)
-    m.box(-2, 1, -2, 2, 3, 2, "BERRY_DARK")                     # full to the brim
-    m.box(-2, 4, -2, 2, 4, 2, "BERRY")                          # a blocky heap: a full layer
-    m.box(-1, 5, -2, 2, 5, 1, "BERRY")                          # and a smaller one off-centre
-    m.box(-1, 6, -1, 0, 6, 0, "LEAF")                           # a leaf on top
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-# ---------------------------------------------------------------------------- furniture
 
 def _within_block(m):
     """Keep a one-block object inside its block: nothing above its top (y 0..9)."""
@@ -611,51 +876,57 @@ def _post(m, x0, z0, top, cap="WOOD_LIGHT"):
 
 
 def bed():
-    """A sturdy bed two blocks wide and four long (a villager is three and a bit), along +x from
-    the anchor; the head is the -x end. Voxels x -5..34, z -5..14; the mattress's top is 0.8 up.
-    Thick 3 x 3 posts with carved rings and knobs (taller at the head), thick side rails with a
-    groove, and at the head a heavier, taller board with a carved top, so it is plain which end
-    is the head while the sleeper's head still shows over it. Empty, it shows its pillow
-    (bed_pillow); slept in, a thick blanket (bed_blanket) covers the sleeper up to the neck."""
+    """A sturdy bed two blocks wide and three long (a sleeper shows only a head on the pillow and
+    a blanket, the boots tucked away), along +x from the anchor; the head is the -x end. Voxels
+    x -5..24, z -5..14; the mattress's top is 0.8 up. Chunky 3 x 3 posts with stepped knobs at
+    the head, low ones at the foot (the blanket passes over them), deep rails in two bands, a tall
+    head board of wide boards with an arched top in two steps, and a low foot board. Empty, it
+    shows its pillow (bed_pillow); slept in, a thick blanket (bed_blanket) covers the sleeper."""
     m = Model("bed")
     for z0 in (-5, 12):
-        _post(m, -5, z0, 13)                              # head posts
-        _post(m, 32, z0, 9)                               # foot posts
-    for z in (-5, -4, 13, 14):                            # thick side rails with a groove
-        m.box(-2, 2, z, 31, 5, z, "WOOD")
+        _post(m, -5, z0, 13)                              # head posts, knobs to 1.5
+        m.box(22, 0, z0, 24, 7, z0 + 2, "WOOD_DARK")      # foot posts, level with the mattress
+        m.paint(22, 0, z0, 24, 1, z0 + 2, "WOOD_DEEP")
+        m.paint(22, 7, z0, 24, 7, z0 + 2, "WOOD")
+    for z in (-5, -4, 13, 14):                            # deep side rails in two bands
+        m.box(-2, 2, z, 21, 5, z, "WOOD")
     for z in (-5, 14):
-        m.paint(-2, 3, z, 31, 3, z, "WOOD_DARK")
-        m.paint(-2, 5, z, 31, 5, z, "WOOD_LIGHT")
-    m.box(-5, 2, -2, -4, 11, 11, "WOOD")                  # head board: two thick, up to 1.2
-    for z in range(-2, 12):                               # its carved top: a wave
-        m.set(-5, 11 + (1 if z % 4 in (1, 2) else 0), z, "WOOD_DARK")
-    m.paint(-5, 6, -2, -5, 6, 11, "WOOD_DARK")
-    m.box(33, 2, -2, 33, 7, 11, "WOOD")                   # low foot board
-    m.paint(33, 7, -2, 33, 7, 11, "WOOD_DARK")
-    m.box(-3, 4, -3, 31, 4, 12, "WOOD_DARK")              # slats
-    m.box(-3, 5, -3, 31, 7, 12, "CREAM")                  # mattress, top 0.8 up
-    m.paint(-3, 7, -3, 31, 7, -3, "WHITE_SHADE"); m.paint(-3, 7, 12, 31, 7, 12, "WHITE_SHADE")
-    m.bevel(only={"WOOD"})
+        m.paint(-2, 2, z, 21, 3, z, "WOOD_DARK")
+        m.paint(-2, 5, z, 21, 5, z, "WOOD_LIGHT")
+    m.box(-5, 2, -2, -4, 11, 11, "WOOD")                  # head board: wide boards
+    m.planks(-5, 2, -2, -4, 11, 11, along="x", width=3, tones=("WOOD", "WOOD_LIGHT"), edge=None)
+    m.box(-5, 12, 0, -4, 12, 9, "WOOD")                   # its arched top, in two steps
+    m.box(-5, 13, 2, -4, 13, 7, "WOOD_LIGHT")
+    m.paint(-5, 2, -2, -4, 2, 11, "WOOD_DARK")
+    m.box(24, 2, -2, 24, 7, 11, "WOOD")                   # low foot board
+    m.paint(24, 7, -2, 24, 7, 11, "WOOD_LIGHT")
+    m.paint(24, 2, -2, 24, 2, 11, "WOOD_DARK")
+    m.box(-3, 4, -3, 23, 4, 12, "WOOD_DARK")              # slats
+    m.box(-3, 5, -3, 23, 7, 12, "CREAM")                  # mattress, top 0.8 up
+    m.paint(-3, 5, -3, 23, 5, 12, "CREAM_SHADE")
     m.set_pivot(0, 0, 0)
     return m
 
 
 def bed_pillow():
-    """The pillow and the folded blanket, while the bed is empty."""
+    """The plumped pillow and the quilt folded at the foot, while the bed is empty."""
     m = Model("bed_pillow")
     m.box(-2, 8, -1, 3, 9, 10, "WHITE")
-    m.set(-2, 9, -1, "WHITE_SHADE"); m.set(-2, 9, 10, "WHITE_SHADE")
-    m.box(24, 8, -3, 31, 8, 12, "BERRY")
-    m.box(24, 8, -3, 24, 8, 12, "ROSE")
+    m.box(-1, 10, 0, 2, 10, 9, "WHITE")
+    m.paint(-2, 8, -1, 3, 8, 10, "WHITE_SHADE")
+    m.box(14, 8, -3, 23, 8, 12, "BERRY")
+    m.box(14, 9, -3, 16, 9, 12, "BERRY")
+    m.paint(14, 9, -3, 14, 9, 12, "ROSE")
     m.set_pivot(0, 0, 0)
     return m
 
 
 def bed_cross():
-    """The infirmary's mark: a green cross painted on the outer face of the foot board."""
+    """The infirmary's mark: a green cross standing on the head board's arched top."""
     m = Model("bed_cross")
-    m.box(34, 3, 4, 34, 7, 5, "SAGE_DARK")
-    m.box(34, 4, 2, 34, 5, 7, "SAGE_DARK")
+    m.box(-5, 14, 4, -4, 18, 5, "SAGE_DARK")
+    m.box(-5, 16, 2, -4, 17, 7, "SAGE_DARK")
+    m.paint(-5, 18, 4, -4, 18, 5, "SAGE")
     m.set_pivot(0, 0, 0)
     return m
 
@@ -664,14 +935,14 @@ def bed_blanket():
     """Over a sleeper: a thick blanket the bed's width, from the neck to the foot, rolled over at
     the neck; hollow, the sleeper lies inside it (the body hidden, the head on the mattress)."""
     m = Model("bed_blanket")
-    m.box(23, 23, -4, 31, 24, 13, "BERRY")                # top
-    for x in range(25, 32, 3):
+    m.box(19, 23, -4, 24, 24, 13, "BERRY")                # top
+    for x in (21, 24):
         m.paint(x, 24, -4, x, 24, 13, "ROSE")
-    m.box(20, 23, -4, 22, 25, 13, "WHITE")                # the sheet rolled over at the neck
-    m.box(20, 25, -4, 22, 25, 13, "WHITE_SHADE")
+    m.box(16, 23, -4, 18, 25, 13, "WHITE")                # the sheet rolled over at the neck
+    m.box(16, 25, -4, 18, 25, 13, "WHITE_SHADE")
     for z in (-4, 13):
-        m.box(20, 8, z, 31, 22, z, "BERRY")               # sides, down to the mattress
-    m.box(31, 8, -3, 31, 22, 12, "BERRY")                 # foot end
+        m.box(16, 8, z, 24, 22, z, "BERRY")               # sides, down to the mattress
+    m.box(24, 8, -3, 24, 22, 12, "BERRY")                 # foot end, over the foot board
     m.set_pivot(0, 0, 0)
     return m
 
@@ -696,39 +967,49 @@ def table():
     return _within_block(m)
 
 
-def chest():
-    """A wooden chest two blocks wide (along +x from its anchor) and a block and a half tall:
-    upright boards in two tones, darker corner posts, two iron straps over the body and the lid,
-    a lid with a worn lip, and a clasp on the front (+z)."""
-    m = Model("chest")
-    m.box(-4, 0, -4, 13, 10, 3, "WOOD")
-    m.planks(-4, 0, -4, 13, 10, 3, along="z", edge=None)    # upright boards
-    for x in (-4, 13):
+# A chest's lid across it (z -4..3): rows (y, z0, z1), an arch in steps.
+_LID = [(6, -4, 3), (7, -4, 3), (8, -3, 2), (9, -2, 1)]
+
+
+def _framed_chest(name, band, bright, dark):
+    """A chest on one block and a block tall, the classic shape: a barrel lid arched in steps over
+    a body of boards lying in two tones, a metal frame along every edge of the body and round the
+    lid's arched ends, a foot at each corner, and a hasp hanging from the lid in front (+z)."""
+    m = Model(name)
+    m.box(-4, 1, -3, 3, 5, 2, "WOOD")                       # the body, inset in its frame
+    m.paint(-4, 3, -3, 3, 3, 2, "WOOD_LIGHT")
+    for i, (y, z0, z1) in enumerate(_LID):                  # the lid's boards, along its length
+        m.box(-4, y, z0, 3, y, z1, "WOOD_LIGHT" if i % 2 else "WOOD")
+    for y in (1, 5):                                        # bottom bar and top rim
+        for x in range(-5, 5):
+            for z in range(-4, 4):
+                if x in (-5, 4) or z in (-4, 3):
+                    m.set(x, y, z, band)
+    for x in (-5, 4):
         for z in (-4, 3):
-            m.box(x, 0, z, x, 10, z, "WOOD_DARK")           # corner posts
-    m.box(-5, 11, -5, 14, 13, 4, "WOOD_LIGHT")              # the lid, overhanging
-    m.planks(-5, 11, -5, 14, 13, 4, along="x", tones=("WOOD_LIGHT", "WOOD"), edge=None)
-    _round_edges(m, -5, 13, -5, 14, 13, 4)
-    for x0 in (-1, 9):                                      # iron straps, two voxels wide
-        m.strap(x0, 0, -5, x0 + 1, 13, 4, "METAL_DARK")
-    m.box(3, 8, 5, 6, 11, 5, "METAL")                       # the clasp
-    m.box(4, 8, 5, 5, 9, 5, "METAL_DARK")
+            m.box(x, 1, z, x, 5, z, band)                   # corner posts
+            m.box(x, 0, z, x + (1 if x < 0 else -1), 0, z + (1 if z < 0 else -1), dark)   # feet
+        for i, (y, z0, z1) in enumerate(_LID):              # the lid's arched ends
+            above = _LID[i + 1] if i + 1 < len(_LID) else None
+            for z in range(z0, z1 + 1):
+                edge = above is None or z in (z0, z1) or not (above[1] <= z <= above[2])
+                m.set(x, y, z, band if edge else "WOOD_DARK")
+    m.paint(-5, 9, -2, 4, 9, 1, bright, where=band)         # the arch's crown catches the light
+    m.box(-2, 3, 4, 1, 6, 4, bright)                        # the hasp, a ring hanging from the lid
+    m.clear(-1, 4, 4, 0, 5, 4)
     m.set_pivot(0, 0, 0)
     return m
 
 
+def chest():
+    """The chest: one block, iron-framed."""
+    return _framed_chest("chest", "IRON", "IRON_LIGHT", "IRON_DARK")
+
+
 def strongbox():
-    """The village's strongbox: a squat iron-banded box, its lid flat to carry coin piles."""
-    m = Model("strongbox")
-    m.box(-4, 0, -3, 4, 5, 3, "WOOD_DARK")
-    m.box(-4, 5, -3, 4, 5, 3, "WOOD_DEEP")
-    for x in (-4, 4):
-        m.box(x, 0, -3, x, 5, 3, "METAL_DARK")               # iron sides
-    m.strap(-3, 2, -3, 3, 3, 3, "METAL_DARK")               # one band round it, two voxels wide
-    m.box(-1, 2, 4, 1, 3, 4, "METAL")                        # the lock
-    m.box(0, 2, 4, 0, 2, 4, "CHARCOAL")
-    m.set_pivot(0, 0, 0)
-    return _within_block(m)
+    """The village's strongbox: the chest's shape framed in gold; its coin piles sit on the arch
+    of the lid (a block up)."""
+    return _framed_chest("strongbox", "GOLD_ORE", "GOLD_ORE_LIGHT", "HONEY_DARK")
 
 
 def coins():
@@ -801,17 +1082,6 @@ def lamppost():
     return m
 
 
-def lantern_item():
-    m = Model("lantern")
-    m.box(-1, 0, -1, 1, 0, 1, "METAL_DARK")
-    for x in (-1, 1):
-        for z in (-1, 1):
-            m.box(x, 1, z, x, 2, z, "METAL_DARK")
-    m.box(0, 1, 0, 0, 2, 0, "FLAME_2")
-    m.box(-1, 3, -1, 1, 3, 1, "METAL")
-    m.set(0, 4, 0, "METAL_DARK")
-    m.set_pivot(0, 0, 0)
-    return m
 
 
 def beehive():
@@ -1076,70 +1346,22 @@ def masonbench():
     return _within_block(m)
 
 
-def ironbar():
-    m = Model("ironbar")
-    m.box(-3, 0, -2, 3, 1, -1, "METAL_DARK")
-    m.box(-3, 0, 1, 3, 1, 2, "METAL_DARK")
-    m.box(-2, 2, -1, 2, 3, 1, "METAL")
-    m.set_pivot(0, 0, 0)
-    return m
 
 
-def copperbar():
-    m = Model("copperbar")
-    m.box(-3, 0, -2, 3, 1, -1, "TERRACOTTA_DARK")
-    m.box(-3, 0, 1, 3, 1, 2, "TERRACOTTA_DARK")
-    m.box(-2, 2, -1, 2, 3, 1, "TERRACOTTA")
-    m.set_pivot(0, 0, 0)
-    return m
 
 
-def stonebrick():
-    m = Model("stonebrick")
-    m.box(-3, 0, -2, 0, 1, 2, "STONE")
-    m.box(1, 0, -2, 3, 1, 2, "STONE_LIGHT")
-    m.box(-2, 2, -2, 2, 3, 2, "STONE")
-    m.set_pivot(0, 0, 0)
-    return m
 
 
-def _tool_bundle(name, head):
-    """An iron tool lying on the ground: a wooden handle and a chunky iron head."""
-    m = Model(name)
-    m.box(-4, 0, -1, 4, 1, 0, "WOOD")
-    for (x0, y0, z0, x1, y1, z1) in head:
-        m.box(x0, y0, z0, x1, y1, z1, "METAL")
-    m.set_pivot(0, 0, 0)
-    return m
 
 
-def ironpickaxe():
-    return _tool_bundle("ironpickaxe", [(3, 0, -4, 4, 1, 3)])
 
 
-def ironaxe():
-    return _tool_bundle("ironaxe", [(3, 0, -1, 5, 1, 3)])
 
 
-def sword():
-    m = Model("sword")
-    m.box(-5, 0, -1, 2, 1, 0, "METAL_LIGHT")                # blade
-    m.box(3, 0, -3, 3, 1, 2, "METAL_DARK")                   # guard
-    m.box(4, 0, -1, 6, 1, 0, "LEATHER")                      # grip
-    m.set_pivot(0, 0, 0)
-    return m
 
 
-def hammer():
-    return _tool_bundle("hammer", [(3, 0, -2, 5, 2, 1)])
 
 
-def chisel():
-    m = Model("chisel")
-    m.box(-3, 0, -1, 1, 1, 0, "WOOD")
-    m.box(2, 0, -1, 4, 1, 0, "METAL")
-    m.set_pivot(0, 0, 0)
-    return m
 
 
 def dummy():
@@ -1371,36 +1593,32 @@ def door_lintel():
     return m
 
 
-def _fruit_crate(name, colour, dark, leaf):
-    """A crate of fruit heaped in big square fruit: a full layer and a smaller one off-centre."""
-    m = Model(name)
-    _crate(m, -3, 3, -3, 3, 3)
-    m.box(-2, 1, -2, 2, 3, 2, dark)
-    m.box(-2, 4, -2, -1, 5, -1, colour)                         # four big fruit in the top layer
-    m.box(1, 4, -2, 2, 5, -1, colour)
-    m.box(-2, 4, 1, -1, 5, 2, colour)
-    m.box(1, 4, 1, 2, 5, 2, colour)
-    m.box(0, 5, 0, 1, 6, 1, colour)                             # and one on top
-    m.set(0, 7, 0, leaf)
-    m.set_pivot(0, 0, 0)
-    return m
 
 
-def apple():
-    return _fruit_crate("apple", "APPLE_RED", "APPLE_RED_DARK", "LEAF")
 
 
-def orange():
-    return _fruit_crate("orange", "ORANGE_FRUIT", "ORANGE_FRUIT_DARK", "LEAF_DARK")
 
 
 ITEMS = [log, plank, stone, grain, flour, bread, berries, apple, orange, coal, copperore, ironore, goldore, wheelbarrow, stew, applepie,
+         axe_item, pickaxe_item, hoe_item, saw_item, ladle_item, herbs_item, herbaltea_item, clay_item,
          ironbar, copperbar, ironpickaxe, ironaxe, sword, stonebrick, hammer, chisel, tinore, silverore, bronzebar, darkstone, sandstone, mushroom_item, lantern_item, carrot_item, turnip_item, corn_item, pumpkin_item, flax_item, dye_item, sapling_item, fishingrod_item, fish_item, roastfish_item, honey_item, wax_item, candle_item, crook_item, wool_item, meat_item, snare_item, bow_item, shield_item, bandage_item, helmet_item, vest_item, trophy_item, compass_item,
-         clay_item, claybrick_item, vase_item, pot_item, cloth_item, spindle_item, spatula_item, smoker_item]
+         claybrick_item, vase_item, pot_item, cloth_item, spindle_item, spatula_item, smoker_item]
 FURNITURE = [workbench, oven, oven_fire, bed, bed_pillow, bed_blanket, bed_cross, table, chair, chest, crate, strongbox, coins, rug, flowerpot, lamp, stall, forge, anvil, masonbench, dummy, apprenticebench, villagehearth, shrine, lamppost, beehive, gate, watchtower, trap, trophystand, statue, fountain, loom, kiln, vase_part, clothbanner,
              window_frame, lambda: window_shutter(-1), lambda: window_shutter(1),
              lambda: door_leaf(-1), lambda: door_leaf(1), lambda: door_jamb(-1), lambda: door_jamb(1), door_lintel]
 
 
+# Metal on furniture is the items' blue-grey iron, never a neutral grey.
+_IRON = {"METAL_LIGHT": "IRON_LIGHT", "METAL": "IRON", "METAL_DARK": "IRON_DARK"}
+
+
+def _ironed(m):
+    from voxlib import INDEX, NAME
+    for p, col in m.v.items():
+        if NAME.get(col) in _IRON:
+            m.v[p] = INDEX[_IRON[NAME[col]]]
+    return m
+
+
 def groups():
-    return [("items", [f() for f in ITEMS]), ("furniture", [f() for f in FURNITURE])]
+    return [("items", [f() for f in ITEMS]), ("furniture", [_ironed(f()) for f in FURNITURE])]

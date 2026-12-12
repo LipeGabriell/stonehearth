@@ -435,13 +435,14 @@ namespace Hearth.Client
                 }
                 if (part.Kind == PartKind.Strongbox)
                 {
-                    // Coin piles on its lid as the treasury grows (none, then one, two, three).
+                    // Coin piles on the arch of its lid (a block up) as the treasury grows (none,
+                    // then one, two, three).
                     int coins = 0;
                     using (var tq = em.CreateEntityQuery(typeof(Hearth.Village.Treasury)))
                         if (!tq.IsEmpty) coins = tq.GetSingleton<Hearth.Village.Treasury>().Coins;
                     int piles = Hearth.Village.StackLayout.CoinPiles(coins);
                     for (int i = 0; i < piles; i++)
-                        VoxArt.Draw("furniture/coins", at * Matrix4x4.Translate(new Vector3((i - (piles - 1) * 0.5f) * 0.28f, 0.6f, 0f)));
+                        VoxArt.Draw("furniture/coins", at * Matrix4x4.Translate(new Vector3((i - (piles - 1) * 0.5f) * 0.28f, 1.0f, 0f)));
                 }
                 int seed = part.Anchor.x * 31 + part.Anchor.z * 17 + part.Anchor.y;
                 float top = mesh != null ? mesh.bounds.max.y : 1f;

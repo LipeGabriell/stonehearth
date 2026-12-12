@@ -252,10 +252,10 @@ namespace Hearth.Voxels.Mechanics
                     for (int x = -1; x <= 1; x++)
                         cells.Add(new int3(x, y, z));
                     break;
-                case PartKind.Bed: // two wide, four long (a villager lies three and a bit), three tall (the blanket over a sleeper)
+                case PartKind.Bed: // two wide, three long (a sleeper shows a head and a blanket, the boots tucked away), three tall (the blanket over a sleeper)
                     for (int y = 0; y <= 2; y++)
                     for (int z = 0; z <= 1; z++)
-                    for (int x = 0; x <= 3; x++)
+                    for (int x = 0; x <= 2; x++)
                         cells.Add(new int3(x, y, z));
                     break;
                 case PartKind.Door: // the doorway (3 wide, 4 tall, the anchor its middle), and the two rows inside where its leaves swing
@@ -290,10 +290,8 @@ namespace Hearth.Voxels.Mechanics
                     for (int x = 0; x <= 1; x++)
                         cells.Add(new int3(x, 0, z));
                     break;
-                case PartKind.Chest: // two wide, a block and a half tall
-                    for (int y = 0; y <= 1; y++)
-                    for (int x = 0; x <= 1; x++)
-                        cells.Add(new int3(x, y, 0));
+                case PartKind.Chest: // a square chest, its barrel lid arched: one block
+                    cells.Add(int3.zero);
                     break;
                 case PartKind.Oven:  // taller than a block: the dome and chimney
                 case PartKind.Chair: // the back
@@ -373,9 +371,10 @@ namespace Hearth.Voxels.Mechanics
         {
             // Sitting on the seat, back clear of the chair's back.
             PartKind.Chair => new UseSpot { Pose = UsePose.Sit, Local = new float3(0f, 0f, 0.2f), Heading = 0f },
-            // Lying along the bed, head to the headboard (-x): the point is the feet, 3.25 from the
-            // head end's anchor centre (the boots against the footboard), half way across.
-            PartKind.Bed => new UseSpot { Pose = UsePose.Lie, Local = new float3(3.25f, 0f, 0.45f), Heading = math.PI / 2f },
+            // Lying along the bed, head to the headboard (-x): the point is in the foot cell, 2.35 from
+            // the head end's anchor centre, half way across (the body is drawn half a block further
+            // on, so the head rests by the headboard and the blanket reaches the foot).
+            PartKind.Bed => new UseSpot { Pose = UsePose.Lie, Local = new float3(2.35f, 0f, 0.45f), Heading = math.PI / 2f },
             _ => default,
         };
 

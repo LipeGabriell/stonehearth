@@ -319,71 +319,198 @@ def boot():
 
 # ---------------------------------------------------------------------------- tools
 
-def tool(kind):
+# Tools in the Stonehearth manner (Tools/voxart/GUIA-ESTILO-ITENS.md): a 2 x 2 handle through the
+# mitten (x 0..1, y 0..1, so half a voxel off the grip), a lighter grain band along its top, a
+# leather grip; a big head that is most of the silhouette, at most four voxels across (x -1..2,
+# so it passes beside the hair in the swing) and nothing below y -7 (clear of the ground at the
+# end of the stroke). The edge that bites is on -y: that side leads the downward swing.
+
+STONE_HEAD = ("STONE_LIGHT", "STONE", "STONE_DARK")
+IRON_HEAD = ("IRON_LIGHT", "IRON", "IRON_DARK")
+
+
+def _handle(m, z0, z1, wood="WOOD_DARK", grain="WOOD", cap="WOOD_DEEP"):
+    """A 2 x 2 handle along z: one tone, a lighter band of grain down its top, a dark butt."""
+    m.box(0, 0, z0, 1, 1, z1, wood)
+    m.box(0, 1, z0, 0, 1, z1, grain)
+    m.box(0, 0, z0, 1, 1, z0, cap)
+
+
+def _grip(m, z0, z1, leather="LEATHER", band="LEATHER_SHADE"):
+    """A leather wrap over the handle, with a darker band at each end."""
+    m.box(0, 0, z0, 1, 1, z1, leather)
+    m.box(0, 0, z0, 1, 1, z0, band)
+    m.box(0, 0, z1, 1, 1, z1, band)
+
+
+def _profile(m, rows, colour, x0=0, x1=1):
+    """Fill a profile in the y-z plane, two voxels thick: rows {y: (z0, z1)}."""
+    for y, (z0, z1) in rows.items():
+        m.box(x0, y, z0, x1, y, z1, colour)
+
+
+def tool(kind, metal=None):
     """Held at the grip (the pivot, inside the hand), pointing forward (+z)."""
     m = Model("tool_" + kind)
     if kind == "axe":
-        m.box(0, 0, -2, 0, 0, 9, "WOOD")
-        m.box(0, -1, 7, 0, 3, 9, "METAL")
-        m.box(0, 4, 7, 0, 4, 8, "METAL_LIGHT")
+        light, base, dark = metal or STONE_HEAD
+        _handle(m, -3, 12)
+        _grip(m, -2, 2)
+        m.box(-1, -1, 9, 2, 2, 11, dark)                       # the eye round the handle
+        m.box(-1, 2, 9, 2, 2, 11, base)
+        _profile(m, {3: (9, 11), 4: (8, 12), 5: (7, 12), 6: (6, 13), 7: (5, 13), 8: (5, 13)}, base)
+        m.box(0, 8, 5, 1, 8, 13, light)                        # the edge, the brightest
+        m.box(0, 7, 5, 1, 7, 5, light)
+        m.box(0, 7, 13, 1, 7, 13, light)
+        m.box(0, -2, 9, 1, -2, 11, dark)                       # the poll
     elif kind == "pickaxe":
-        m.box(0, 0, -2, 0, 0, 8, "WOOD")
-        m.box(0, -3, 8, 0, 3, 8, "METAL_DARK")
-        m.set(0, -4, 7, "METAL"); m.set(0, 4, 7, "METAL")
+        light, base, dark = metal or STONE_HEAD
+        _handle(m, -3, 11)
+        _grip(m, -2, 2)
+        m.box(-1, -1, 9, 2, 2, 11, dark)                       # the eye
+        # A long curved point sweeping back towards the hand, a short adze below.
+        _profile(m, {3: (9, 11), 4: (9, 11), 5: (8, 10), 6: (7, 9), 7: (6, 8), -2: (9, 12)}, base)
+        m.box(0, 7, 6, 1, 7, 7, light)                         # the bright point
+        m.box(0, -2, 12, 1, -2, 12, light)                     # and the adze's edge
+        m.box(-1, 2, 9, 2, 2, 11, base)
     elif kind == "hoe":
-        m.box(0, 0, -2, 0, 0, 10, "WOOD")
-        m.box(0, -3, 10, 0, -1, 10, "METAL")
-        m.box(-1, -3, 10, 1, -3, 10, "METAL_LIGHT")
+        light, base, dark = metal or STONE_HEAD
+        _handle(m, -3, 13)
+        _grip(m, -2, 2)
+        m.box(0, 2, 12, 1, 2, 13, dark)                        # the neck
+        m.box(0, 3, 12, 3, 7, 13, base)                        # a wide flat blade, square to the handle,
+        m.box(0, 7, 12, 3, 7, 13, light)                       # reaching out from the hat's brim
+        m.box(0, 3, 12, 3, 3, 13, dark)                        # the socket band
     elif kind == "saw":
-        m.box(-1, -1, -1, 1, 1, 1, "WOOD")
-        m.box(0, -2, 2, 0, 0, 10, "METAL")
-        for z in range(3, 11, 2):
-            m.set(0, -3, z, "METAL_DARK")
+        light, base, dark = metal or STONE_HEAD
+        # The D-shaped wooden handle round the hand, the blade reaching forward, teeth along it.
+        m.box(0, -3, -3, 1, 2, 2, "WOOD")
+        m.clear(0, -2, -2, 1, 1, 1)                            # the hand's hole
+        m.box(0, 2, -3, 1, 2, 2, "WOOD_LIGHT")
+        m.box(0, -3, -3, 1, -3, 2, "WOOD_DARK")
+        _profile(m, {0: (3, 7), 1: (3, 11), 2: (3, 12), 3: (3, 12), 4: (3, 12), 5: (3, 12)}, base)
+        m.box(0, 0, 3, 1, 0, 7, light)                         # the spine catches the light
+        for z in range(3, 13):
+            m.box(0, 6, z, 1, 6, z, dark if z % 2 else base)   # teeth
+        for z in range(4, 13, 2):
+            m.clear(0, 6, z, 1, 6, z)
+        m.box(0, -2, 2, 1, 1, 2, dark)                         # rivets where blade meets handle
     elif kind == "ladle":
-        m.box(0, 0, -1, 0, 0, 7, "WOOD")
-        m.box(-1, -1, 8, 1, 0, 10, "METAL")
-        m.box(-1, 0, 8, 1, 0, 10, "METAL_DARK")
-    elif kind == "rod":
-        m.box(0, 0, -2, 0, 0, 1, "WOOD_DARK")                 # the grip
-        m.box(0, 0, 2, 0, 0, 10, "WOOD_LIGHT")                # the rod
-        m.set(0, -1, 10, "WHITE_SHADE")                       # the line's start at the tip
-        m.set(0, -2, 10, "WHITE_SHADE")
-    elif kind == "crook":
-        m.box(0, 0, -2, 0, 0, 9, "WOOD")                      # the staff
-        m.box(0, 1, 9, 0, 3, 9, "WOOD")                       # its hook
-        m.set(0, 3, 8, "WOOD_DARK")
-    elif kind == "snare":
-        m.box(0, 0, -1, 0, 0, 5, "WOOD_DARK")                 # a stake
-        m.box(-1, -2, 5, 1, 0, 7, "STRAW")                    # the coiled cord
-        m.set(0, -1, 6, "STRAW_SHADE")
-    elif kind == "sword":
-        m.box(-1, 0, -1, 1, 0, 1, "WOOD_DARK")                # the grip's guard
-        m.box(0, 0, -3, 0, 0, -2, "LEATHER")                  # the grip
-        m.box(0, 0, 2, 0, 0, 9, "METAL_LIGHT")                # the blade
-        m.box(0, 1, 2, 0, 1, 8, "METAL")
-    elif kind == "bow":
-        m.box(0, 0, -1, 0, 0, 1, "LEATHER")                   # the grip
-        m.box(0, 1, 1, 0, 1, 4, "WOOD")                       # the limbs, a chunky arc
-        m.box(0, -1, 1, 0, -1, 4, "WOOD")
-        m.box(0, 2, 4, 0, 3, 5, "WOOD_DARK")
-        m.box(0, -3, 4, 0, -2, 5, "WOOD_DARK")
-        m.box(0, -2, 3, 0, 2, 3, "WHITE_SHADE")               # the string
+        _handle(m, -3, 6)
+        m.box(0, 0, 7, 1, 1, 7, "IRON_DARK")                   # the collar
+        m.box(-1, -2, 8, 2, 1, 12, "IRON")                     # the bowl, its mouth up
+        m.clear(0, 0, 9, 1, 1, 11)
+        m.box(0, -1, 9, 1, -1, 11, "IRON_DEEP")                # inside, the bottom
+        m.box(-1, 1, 8, 2, 1, 12, "IRON_LIGHT")                # the rim
+        m.clear(0, 1, 9, 1, 1, 11)
+        for x in (-1, 2):                                      # rounded: chip the bowl's lower corners
+            for z in (8, 12):
+                m.clear(x, -2, z, x, -2, z)
     elif kind == "mallet":
-        m.box(0, 0, -1, 0, 0, 6, "WOOD")
-        m.box(-1, -1, 6, 1, 1, 9, "WOOD_DARK")
-    elif kind == "spindle":                                   # the weaver's: a stick, a whorl, wool wound on
-        m.box(0, 0, -1, 0, 0, 7, "WOOD_LIGHT")
-        m.box(-1, -1, 1, 1, 1, 1, "WOOD_DARK")
-        m.box(-1, -1, 3, 1, 1, 5, "FUR_CREAM")
-    elif kind == "smoker":                                    # the beekeeper's: a tin can with a spout, bellows behind
-        m.box(0, 0, -1, 0, 0, 3, "WOOD")
-        m.box(-1, -1, 4, 1, 2, 6, "METAL")
-        m.box(0, 3, 5, 0, 4, 6, "METAL_DARK")
-        m.box(-1, -1, 3, 1, 0, 3, "LEATHER")
-    elif kind == "spatula":                                   # the potter's wooden rib, a little clay on it
-        m.box(0, 0, -1, 0, 0, 4, "WOOD")
-        m.box(0, -1, 5, 0, 1, 7, "WOOD_LIGHT")
-        m.set(0, 1, 7, "CLAY")
+        _handle(m, -3, 8)
+        _grip(m, -2, 2)
+        m.box(-1, -2, 8, 2, 4, 12, "WOOD")                     # a big wooden head
+        m.box(-1, -2, 8, 2, -2, 12, "WOOD_LIGHT")              # its worn striking faces
+        m.box(-1, 4, 8, 2, 4, 12, "WOOD_LIGHT")
+        m.box(-1, -1, 8, 2, -1, 12, "IRON_DARK")               # iron hoops near each face
+        m.box(-1, 3, 8, 2, 3, 12, "IRON_DARK")
+        for x in (-1, 2):
+            for y in (-2, 4):
+                for z in (8, 12):
+                    m.clear(x, y, z, x, y, z)                  # chipped corners
+    elif kind == "rod":
+        _grip(m, -3, 2, "LEATHER", "LEATHER_SHADE")            # a long cork-and-leather grip
+        m.box(0, 0, -1, 1, 1, 0, "STRAW_SHADE")
+        m.box(-1, -2, 1, 1, -1, 2, "IRON_DARK")                # the reel under the grip
+        m.box(-1, -2, 1, 1, -2, 1, "IRON")
+        m.box(0, 0, 3, 1, 1, 9, "WOOD")                        # the rod, thick near the hand
+        m.box(0, 1, 3, 0, 1, 9, "WOOD_LIGHT")
+        m.box(0, 1, 10, 0, 1, 16, "WOOD_LIGHT")                # then a thin tip
+        m.box(0, 0, 10, 0, 0, 13, "WOOD")
+        m.box(0, 2, 16, 0, 3, 16, "CREAM_SHADE")               # the line, caught up at the tip
+        m.box(0, 4, 15, 1, 5, 16, "TERRACOTTA_DARK")           # and its float
+        m.box(0, 5, 15, 1, 5, 16, "WHITE")
+    elif kind == "crook":
+        _handle(m, -3, 13, "WOOD", "WOOD_LIGHT", "WOOD_DARK")
+        m.box(0, 0, 11, 1, 1, 12, "STRAP")                     # a leather binding under the hook
+        # The hook: up, over and down, two thick.
+        _profile(m, {0: (14, 14), 1: (14, 15), 2: (14, 15), 3: (14, 15), 4: (14, 15),
+                     5: (11, 14), 6: (12, 13)}, "WOOD")
+        m.box(0, 3, 11, 1, 4, 11, "WOOD")                      # its end, hanging down
+        m.box(0, 6, 12, 1, 6, 13, "WOOD_LIGHT")
+        m.box(0, 3, 11, 1, 3, 11, "WOOD_DARK")
+    elif kind == "snare":
+        _handle(m, -2, 6)                                      # a stake
+        m.box(0, 0, -3, 1, 1, -3, "WOOD_LIGHT")                # its sharpened, pale end
+        _profile(m, {2: (6, 11), -3: (6, 11)}, "STRAW")        # a loop of cord, wound
+        m.box(0, -3, 6, 1, 2, 6, "STRAW")
+        m.box(0, -3, 11, 1, 2, 11, "STRAW")
+        m.box(0, -3, 6, 1, -3, 11, "STRAW_SHADE")
+        m.box(0, 0, 4, 1, 1, 6, "STRAW_SHADE")                 # tied to the stake
+    elif kind == "sword":
+        light, base, dark = metal or IRON_HEAD
+        _grip(m, -2, 1)
+        m.box(-1, -1, -3, 2, 2, -3, "HONEY_DARK")              # the pommel
+        m.box(0, -2, 2, 1, 3, 2, dark)                         # the cross-guard
+        m.box(-1, 0, 2, 2, 1, 2, dark)
+        m.box(0, -1, 3, 1, 2, 14, light)                       # the blade: bright edges
+        m.box(0, 0, 3, 1, 1, 13, base)                         # its fuller
+        m.box(0, 0, 15, 1, 1, 15, light)                       # the point
+    elif kind == "bow":
+        # A bow with a real bend: the limbs curve back towards the archer (-z) from the wrapped
+        # grip and their tips flick forward again (a recurve); the string runs straight. Held a
+        # little below the grip's middle, so the lower tip clears the ground in the swing.
+        g = 2                                                  # the grip's middle, above the hand
+        m.box(0, g - 2, -1, 1, g + 2, 1, "LEATHER")
+        m.box(0, g, -1, 1, g, 1, "LEATHER_SHADE")
+        for s in (1, -1):
+            m.box(0, g + s * 3, -1, 1, g + s * 3, 1, "HONEY")  # brass bands either side
+            for y, (z0, z1) in {4: (0, 1), 5: (-1, 0), 6: (-2, -1), 7: (-3, -2)}.items():
+                m.box(0, g + s * y, z0, 1, g + s * y, z1, "WOOD_DARK")
+                m.box(0, g + s * y, z1, 1, g + s * y, z1, "WOOD")   # the belly catches the light
+            m.box(0, g + s * 8, -2, 1, g + s * 8, -2, "WOOD_DEEP")  # the tip, flicked forward
+        m.box(0, g - 6, -3, 0, g + 6, -3, "CREAM_SHADE")       # the string
+    elif kind == "spindle":                                    # the weaver's: a stick, a whorl, a fat cop of wool
+        _handle(m, -3, 12, "WOOD_LIGHT", "CREAM_SHADE", "WOOD")
+        m.box(-1, -1, 2, 2, 2, 3, "WOOD_DARK")                 # the whorl
+        m.box(-1, -1, 5, 2, 2, 9, "FUR_CREAM")                 # wool wound on
+        m.box(0, -1, 4, 1, 2, 4, "FUR_CREAM")
+        m.box(0, -1, 10, 1, 2, 10, "FUR_CREAM")
+        m.box(-1, 2, 5, 2, 2, 9, "WHITE")                      # its top catches the light
+        m.box(-1, 0, 7, 2, 0, 7, "CREAM_SHADE")                # a strand round it
+        m.box(0, 1, 13, 1, 1, 13, "IRON_DARK")                 # the hook
+    elif kind == "spatula":                                    # the potter's wooden rib, clay on it
+        _handle(m, -3, 4, "WOOD", "WOOD_LIGHT", "WOOD_DARK")
+        _profile(m, {-2: (6, 10), -1: (5, 11), 0: (5, 11), 1: (5, 11), 2: (5, 11), 3: (6, 10)}, "WOOD_LIGHT")
+        m.box(0, 3, 6, 1, 3, 10, "CREAM_SHADE")
+        m.box(0, -1, 9, 1, 1, 11, "CLAY")                      # wet clay on the blade
+        m.box(0, -1, 9, 1, -1, 9, "CLAY_DARK")
+    elif kind == "smoker":                                     # the beekeeper's: bellows, a can, a spout
+        _handle(m, -3, 2)
+        _grip(m, -2, 1)
+        m.box(-1, -1, 3, 2, 2, 5, "LEATHER")                   # the bellows
+        m.box(-1, -1, 4, 2, 2, 4, "LEATHER_SHADE")
+        m.box(-1, -2, 6, 2, 3, 10, "BRONZE")                   # the can
+        m.box(-1, 3, 6, 2, 3, 10, "BRONZE_DARK")               # its lid
+        m.box(-1, -2, 8, 2, -2, 8, "BRONZE_DARK")              # a band
+        m.box(0, 4, 8, 1, 5, 10, "BRONZE_DARK")                # the spout, up
+        m.box(0, 6, 9, 1, 6, 10, "ASH")                        # a puff of smoke
+    elif kind == "hammer":                                     # the smith's: iron head, square faces
+        light, base, dark = metal or IRON_HEAD
+        _handle(m, -3, 10)
+        _grip(m, -2, 2)
+        m.box(-1, -4, 8, 2, 4, 11, base)
+        m.box(-1, -4, 8, 2, -4, 11, light)                     # the striking face
+        m.box(-1, 4, 8, 2, 4, 11, dark)                        # the peen
+        m.box(-1, 0, 8, 2, 1, 8, dark)
+    elif kind == "chisel":                                     # the mason's: a stout wooden grip, an iron blade
+        light, base, dark = metal or IRON_HEAD
+        m.box(-1, -1, -3, 2, 2, -3, "WOOD_DARK")               # a mushroomed striking end
+        _handle(m, -2, 3, "WOOD", "WOOD_LIGHT", "WOOD")
+        m.box(0, 0, 4, 1, 1, 4, dark)                          # the ferrule
+        _profile(m, {0: (5, 9), 1: (5, 9)}, base)               # a narrow blade
+        m.box(0, -1, 10, 1, 2, 10, light)                      # flaring to the cutting edge
+        m.box(0, 0, 10, 1, 1, 10, base)
     m.set_pivot(0, 0, 0)
     return m
 

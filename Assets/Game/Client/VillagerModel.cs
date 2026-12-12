@@ -86,6 +86,9 @@ namespace Hearth.Client
         const float BootY = 1.5f, TorsoY = 5.5f, HandY = 8.5f, HeadY = 15.5f;
         /// <summary>Lying in bed: the body's axis this high above the floor.</summary>
         const float LieHeight = 1.75f;
+        /// <summary>Lying in bed: the body drawn this far on from the use point (in the bed's foot
+        /// cell) towards the foot, so the head rests by the headboard of a three-block bed.</summary>
+        const float LieAlong = 0.5f;
         /// <summary>Seated on a chair: the torso's bottom voxel on the cushion (its top 0.9 up).</summary>
         const float SeatTorsoY = 9.5f;
         /// <summary>How far back from a station's edge a villager stands, past the cell's middle.</summary>
@@ -257,7 +260,7 @@ namespace Hearth.Client
                     // On the back along the bed, head to the headboard: the body's axis 1.75 above
                     // the floor rests the head on the mattress (top 0.8); the body, a little above
                     // it, is inside the thick blanket (its top from 2.3), hands and boots too.
-                    root = Matrix4x4.TRS((Vector3)body.Position + new Vector3(0f, LieHeight, 0f), facing * Quaternion.Euler(-90f, 0f, 0f), Vector3.one);
+                    root = Matrix4x4.TRS((Vector3)body.Position + facing * Vector3.forward * LieAlong + new Vector3(0f, LieHeight, 0f), facing * Quaternion.Euler(-90f, 0f, 0f), Vector3.one);
                     break;
                 case Use.Sit:
                     torsoY = SeatTorsoY; // on the chair's cushion (top 0.9, a villager's hip)
@@ -491,15 +494,11 @@ namespace Hearth.Client
             Matrix4x4 pose = Matrix4x4.identity;
             switch (item)
             {
-                case Item.Axe: path = "villager/tool_axe"; pose = Matrix4x4.TRS(new Vector3(0, 0.05f, 0), Quaternion.Euler(0, 0, 90f), Vector3.one); break;
-                case Item.Pickaxe: path = "villager/tool_pickaxe"; pose = Matrix4x4.TRS(new Vector3(0, 0.05f, 0), Quaternion.Euler(0, 0, 90f), Vector3.one); break;
-                case Item.Hoe: path = "villager/tool_hoe"; pose = Matrix4x4.TRS(new Vector3(0, 0.05f, 0), Quaternion.Euler(0, 0, 90f), Vector3.one); break;
-                case Item.Saw: path = "villager/tool_saw"; pose = Matrix4x4.TRS(new Vector3(0, 0.05f, 0), Quaternion.Euler(0, 0, 90f), Vector3.one); break;
-                case Item.Ladle: path = "villager/tool_ladle"; pose = Matrix4x4.TRS(new Vector3(0, 0.05f, 0), Quaternion.Euler(0, 0, 90f), Vector3.one); break;
-                case Item.Bed: path = "furniture/bed"; pose = Matrix4x4.TRS(new Vector3(-0.15f, 0, 0), Quaternion.identity, Vector3.one * 0.3f); break;
+                // Tools lie on their side (items/axe ... are the villagers' tools laid down).
+                case Item.Bed: path = "furniture/bed"; pose = Matrix4x4.TRS(new Vector3(-0.28f, 0, 0), Quaternion.identity, Vector3.one * 0.3f); break;
                 case Item.Table: path = "furniture/table"; pose = Matrix4x4.Scale(Vector3.one * 0.4f); break;
                 case Item.Chair: path = "furniture/chair"; pose = Matrix4x4.Scale(Vector3.one * 0.45f); break;
-                case Item.Chest: path = "furniture/chest"; pose = Matrix4x4.Scale(Vector3.one * 0.45f); break;
+                case Item.Chest: path = "furniture/chest"; pose = Matrix4x4.Scale(Vector3.one * 0.55f); break;
                 case Item.Crate: path = "furniture/crate"; pose = Matrix4x4.Scale(Vector3.one * 0.5f); break;
                 default: path = "items/" + item.ToString().ToLowerInvariant(); break;
             }
