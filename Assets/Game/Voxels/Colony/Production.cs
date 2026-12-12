@@ -23,6 +23,9 @@ namespace Hearth.Village
         public int MinLevel;
         /// <summary>A recipe of one origin only (1 + ColonySetup.Origin); 0 for every village.</summary>
         public int Origin;
+        /// <summary>Forged (Smithing): made at the anvil with a forge near it, the metal heated in
+        /// the forge, shaped on the anvil and quenched in the forge's water.</summary>
+        public bool Forged;
     }
 
     public static class Recipes
@@ -60,17 +63,17 @@ namespace Hearth.Village
             // The smith and the mason (the tree of trades).
             new RecipeDef { Name = "Martelo", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 1, In2 = Item.Stone, N2 = 2, Out = Item.Hammer, OutCount = 1, Seconds = 10f },
             new RecipeDef { Name = "Cinzel", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 1, In2 = Item.Stone, N2 = 1, Out = Item.Chisel, OutCount = 1, Seconds = 8f },
-            new RecipeDef { Name = "Barra de ferro", Profession = Profession.Smith, Station = PartKind.Forge, In1 = Item.IronOre, N1 = 2, In2 = Item.Coal, N2 = 1, Out = Item.IronBar, OutCount = 1, Seconds = 12f },
-            new RecipeDef { Name = "Barra de cobre", Profession = Profession.Smith, Station = PartKind.Forge, In1 = Item.CopperOre, N1 = 2, In2 = Item.Coal, N2 = 1, Out = Item.CopperBar, OutCount = 1, Seconds = 12f },
-            new RecipeDef { Name = "Picareta de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 2, In2 = Item.Plank, N2 = 1, Out = Item.IronPickaxe, OutCount = 1, Seconds = 16f, MinLevel = 1 },
-            new RecipeDef { Name = "Machado de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 2, In2 = Item.Plank, N2 = 1, Out = Item.IronAxe, OutCount = 1, Seconds = 16f, MinLevel = 1 },
-            new RecipeDef { Name = "Espada do guarda", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 3, In2 = Item.Plank, N2 = 1, Out = Item.Sword, OutCount = 1, Seconds = 20f, MinLevel = 2 },
+            new RecipeDef { Name = "Barra de ferro", Profession = Profession.Smith, Station = PartKind.Smelter, In1 = Item.IronOre, N1 = 2, In2 = Item.Coal, N2 = 1, Out = Item.IronBar, OutCount = 1, Seconds = 12f },
+            new RecipeDef { Name = "Barra de cobre", Profession = Profession.Smith, Station = PartKind.Smelter, In1 = Item.CopperOre, N1 = 2, In2 = Item.Coal, N2 = 1, Out = Item.CopperBar, OutCount = 1, Seconds = 12f },
+            new RecipeDef { Name = "Picareta de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 2, In2 = Item.Plank, N2 = 1, Out = Item.IronPickaxe, OutCount = 1, Seconds = 16f, MinLevel = 1, Forged = true },
+            new RecipeDef { Name = "Machado de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 2, In2 = Item.Plank, N2 = 1, Out = Item.IronAxe, OutCount = 1, Seconds = 16f, MinLevel = 1, Forged = true },
+            new RecipeDef { Name = "Espada do guarda", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 3, In2 = Item.Plank, N2 = 1, Out = Item.Sword, OutCount = 1, Seconds = 20f, MinLevel = 2, Forged = true },
             new RecipeDef { Name = "Tijolos de pedra", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 2, Out = Item.StoneBrick, OutCount = 3, Seconds = 10f },
             // The origins' own recipes.
             new RecipeDef { Name = "Ensopado do vale", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Grain, N1 = 1, In2 = Item.Berries, N2 = 2, Out = Item.Stew, OutCount = 2, Seconds = 10f, Origin = 1 + (int)ColonySetup.Origin.Valley },
             new RecipeDef { Name = "Picareta de pedra", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 1, In2 = Item.Stone, N2 = 3, Out = Item.Pickaxe, OutCount = 1, Seconds = 10f, Origin = 1 + (int)ColonySetup.Origin.Mountain },
             new RecipeDef { Name = "Caixote da costa", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 2, Out = Item.Crate, OutCount = 1, Seconds = 8f, Origin = 1 + (int)ColonySetup.Origin.Coast },
-            new RecipeDef { Name = "Liga de bronze", Profession = Profession.Smith, Station = PartKind.Forge, In1 = Item.CopperOre, N1 = 1, In2 = Item.TinOre, N2 = 1, Out = Item.BronzeBar, OutCount = 1, Seconds = 12f },
+            new RecipeDef { Name = "Liga de bronze", Profession = Profession.Smith, Station = PartKind.Smelter, In1 = Item.CopperOre, N1 = 1, In2 = Item.TinOre, N2 = 1, Out = Item.BronzeBar, OutCount = 1, Seconds = 12f },
             new RecipeDef { Name = "Lanterna", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 1, In2 = Item.Coal, N2 = 1, Out = Item.Lantern, OutCount = 1, Seconds = 8f },
             new RecipeDef { Name = "Sopa de legumes", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Carrot, N1 = 1, In2 = Item.Turnip, N2 = 1, Out = Item.Stew, OutCount = 2, Seconds = 10f },
             new RecipeDef { Name = "Torta de abóbora", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Pumpkin, N1 = 1, In2 = Item.Flour, N2 = 1, Out = Item.ApplePie, OutCount = 2, Seconds = 12f },
@@ -82,9 +85,9 @@ namespace Hearth.Village
             new RecipeDef { Name = "Cajado de pastor", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 2, Out = Item.Crook, OutCount = 1, Seconds = 8f },
             new RecipeDef { Name = "Armadilhas de laço", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 1, In2 = Item.Flax, N2 = 1, Out = Item.Snare, OutCount = 1, Seconds = 8f },
             new RecipeDef { Name = "Arco", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 2, In2 = Item.Flax, N2 = 1, Out = Item.Bow, OutCount = 1, Seconds = 10f },
-            new RecipeDef { Name = "Escudo", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 1, In2 = Item.Plank, N2 = 2, Out = Item.Shield, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Escudo", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 1, In2 = Item.Plank, N2 = 2, Out = Item.Shield, OutCount = 1, Seconds = 14f, Forged = true },
             new RecipeDef { Name = "Ataduras", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Flax, N1 = 1, In2 = Item.Herbs, N2 = 1, Out = Item.Bandage, OutCount = 3, Seconds = 6f },
-            new RecipeDef { Name = "Elmo de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 2, Out = Item.Helmet, OutCount = 1, Seconds = 16f, MinLevel = 1 },
+            new RecipeDef { Name = "Elmo de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 2, Out = Item.Helmet, OutCount = 1, Seconds = 16f, MinLevel = 1, Forged = true },
             new RecipeDef { Name = "Colete acolchoado", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Wool, N1 = 3, Out = Item.Vest, OutCount = 1, Seconds = 10f },
             new RecipeDef { Name = "Bússola", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.CopperBar, N1 = 1, In2 = Item.Plank, N2 = 1, Out = Item.Compass, OutCount = 1, Seconds = 10f },
             new RecipeDef { Name = "Espátula de oleiro", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 1, In2 = Item.Clay, N2 = 1, Out = Item.Spatula, OutCount = 1, Seconds = 8f },
@@ -128,7 +131,19 @@ namespace Hearth.Village
                 foreach (Entity p in parts)
                     station |= em.GetComponentData<MechanicalPart>(p).Kind == r.Station && MechanicsSystem.IsBuilt(em, p);
             if (!station) return $"precisa de {Article(r.Station)} {PartCatalog.Name(r.Station)}";
+            if (r.Forged && !AnvilWithForge(em)) return "precisa de uma forja perto da bigorna";
             return null;
+        }
+
+        /// <summary>Is there a built anvil with a forge near enough to it (Smithing)?</summary>
+        static bool AnvilWithForge(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var parts = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity p in parts)
+                if (em.GetComponentData<MechanicalPart>(p).Kind == PartKind.Anvil && MechanicsSystem.IsBuilt(em, p)
+                    && Smithing.ForgeNear(em, p) != Entity.Null) return true;
+            return false;
         }
 
         static string Article(PartKind kind) => PartCatalog.Name(kind).Split(' ')[0].EndsWith("a") ? "uma" : "um";

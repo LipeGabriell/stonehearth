@@ -356,6 +356,8 @@ namespace Hearth.Client
             PartKind.Fountain => "furniture/fountain",
             PartKind.Loom => "furniture/loom",
             PartKind.Kiln => "furniture/kiln",
+            // Until its own model is made, the smelter borrows the kiln's (a domed stone furnace).
+            PartKind.Smelter => VoxArt.Has("furniture/smelter") ? "furniture/smelter" : "furniture/kiln",
             PartKind.Vase => "furniture/vase_big",
             PartKind.ClothBanner => "furniture/clothbanner",
             PartKind.Bed => "furniture/bed",
@@ -459,9 +461,10 @@ namespace Hearth.Client
                     FountainSpray(at, time, seed);
                 else if (part.Kind == PartKind.Forge)
                 {
-                    // Lit only while the smith works at it: a fire of glowing cubes in the pit (the
-                    // middle of its three by three), sparks off it and smoke from both chimneys.
-                    if (_worked.Contains(e) || ShowWork)
+                    // Lit only while the smith works at it (heating or quenching the metal for the
+                    // anvil, Smithing): a fire of glowing cubes in the pit (the middle of its three
+                    // by three), sparks off it and smoke from both chimneys.
+                    if (_worked.Contains(e) || ShowWork || Hearth.Village.Smithing.IsLit(e))
                     {
                         CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(1f, 0.86f, 1f)), 0.9f, time, seed, 20, 12);
                         CubeFx.Sparks(at.MultiplyPoint3x4(new Vector3(1f, 1.1f, 1f)), time, seed, 6);
@@ -472,6 +475,16 @@ namespace Hearth.Client
                 else if (part.Kind == PartKind.Kiln)
                     // Always kept lit: smoke from the top.
                     CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0, top, 0)), time, seed, 0.7f, 6);
+                else if (part.Kind == PartKind.Smelter)
+                {
+                    // Smelting: a fire in its mouth (low on the front) and thick smoke from the top.
+                    if (_worked.Contains(e) || ShowWork)
+                    {
+                        CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(0.5f, 0.15f, 1.3f)), 0.45f, time, seed, 14, 8);
+                        CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.5f, top, 0.5f)), time, seed, 0.9f, 7);
+                    }
+                    else CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.5f, top, 0.5f)), time, seed, 0.25f, 4);
+                }
             }
             ClipProbe.Owner = "other";
             CubeFx.Flush();

@@ -790,8 +790,8 @@ namespace Hearth.Voxels.Tests
             Tick(20);
             Assert.AreEqual(Profession.Miner, _em.GetComponentData<Hearth.Village.Villager>(v).Profession, "still a miner");
 
-            // An experienced smith forges iron bars from ore and coal at the forge.
-            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Forge, new int3(34, Floor, 22), 0, out _, built: true));
+            // An experienced smith smelts iron bars from ore and coal in the smelter.
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Smelter, new int3(34, Floor, 22), 0, out _, built: true));
             Stock(Item.IronOre, 2);
             Stock(Item.Coal, 1);
             Entity smith = Villager(new int3(32, Floor, 26), Profession.Smith);
@@ -799,7 +799,7 @@ namespace Hearth.Voxels.Tests
             s.Experience = 25;
             _em.SetComponentData(smith, s);
             int bar = System.Array.FindIndex(Recipes.All, r => r.Out == Item.IronBar);
-            Assert.IsNull(Recipes.Missing(_em, bar), "a smith and a forge: nothing missing");
+            Assert.IsNull(Recipes.Missing(_em, bar), "a smith and a smelter: nothing missing");
             Entity order = ProductionApi.AddOrder(_em, bar, OrderMode.Once, 1);
             for (int i = 0; i < 1500 && !_em.GetComponentData<ProductionOrder>(order).Finished; i++) { FeedAndRest(smith); FeedAndRest(v); Tick(); }
             Assert.IsTrue(_em.GetComponentData<ProductionOrder>(order).Finished, _em.GetComponentData<ProductionOrder>(order).Blocked.ToString());
@@ -811,6 +811,99 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual("precisa de uma bigorna", Recipes.Missing(_em, pick), "without an anvil the recipe says what it lacks");
             int sword = System.Array.FindIndex(Recipes.All, r => r.Out == Item.Sword);
             Assert.AreEqual("precisa de um ferreiro especialista", Recipes.Missing(_em, sword));
+        }
+
+        [Test]
+        public void ASmith_ForgesAtTheAnvil_HeatingAndQuenchingInTheForge()
+        {
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Anvil, new int3(38, Floor, 25), 0, out Entity anvil, built: true));
+            Entity smith = Villager(new int3(32, Floor, 26), Profession.Smith);
+            Hearth.Village.Villager s = _em.GetComponentData<Hearth.Village.Villager>(smith);
+            s.Experience = 25;
+            _em.SetComponentData(smith, s);
+            Stock(Item.IronBar, 2);
+            Stock(Item.Plank, 1);
+            int pick = System.Array.FindIndex(Recipes.All, r => r.Out == Item.IronPickaxe);
+            Assert.IsTrue(Recipes.All[pick].Forged, "tools are forged");
+            Assert.AreEqual("precisa de uma forja perto da bigorna", Recipes.Missing(_em, pick), "an anvil alone is not enough");
+
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Forge, new int3(34, Floor, 22), 0, out Entity forge, built: true));
+            Assert.AreEqual(forge, Smithing.ForgeNear(_em, anvil), "the forge is near the anvil");
+            Assert.IsNull(Recipes.Missing(_em, pick), "a smith, an anvil and a forge by it: nothing missing");
+            Entity order = ProductionApi.AddOrder(_em, pick, OrderMode.Once, 1);
+            bool heated = false, shaped = false, quenched = false, lit = false;
+            for (int i = 0; i < 3000 && !_em.GetComponentData<ProductionOrder>(order).Finished; i++)
+            {
+                FeedAndRest(smith);
+                Tick();
+                VillagerTask t = _em.GetComponentData<VillagerTask>(smith);
+                if (t.Kind != TaskKind.Craft) continue;
+                heated |= t.Step == 6;
+                shaped |= t.Step == 5 && heated;
+                quenched |= t.Step == 7 && shaped;
+                lit |= Smithing.IsLit(forge);
+            }
+            Assert.IsTrue(_em.GetComponentData<ProductionOrder>(order).Finished, _em.GetComponentData<ProductionOrder>(order).Blocked.ToString());
+            Assert.IsTrue(heated && shaped && quenched, $"heated in the forge {heated}, shaped on the anvil {shaped}, quenched in the forge {quenched}");
+            Assert.IsTrue(lit, "the forge burns while the metal is in it");
+            Tick(100);
+            Assert.AreEqual(1, InStock(Item.IronPickaxe), "an iron pickaxe");
+            Assert.AreEqual(0, InStock(Item.IronBar), "the bars went into it");
+        }
+
+        [Test]
+        public void AStall_IsEnteredByItsOpenSides_AndASellerMindsItWhileATravellerShops()
+        {
+            Entity colony = Colony.Ensure(_em);
+            if (!_em.HasComponent<ColonyBanner>(colony)) _em.AddComponentData(colony, new ColonyBanner { Cell = new int3(30, Floor, 24) });
+            var stallAt = new int3(40, Floor, 26);
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.MarketStall, stallAt, 0, out Entity stall, built: true));
+            Tick();
+            // Three by three (40..42, 26..28), the counter on +z: ways in on both sides and the back,
+            // the corners beside them too, never over the counter.
+            var spots = new System.Collections.Generic.List<int3>();
+            VoxelReader w = VoxelReader.Create(_em);
+            Stalls.Entrances(_em, ref w, stall, spots);
+            Assert.Contains(new int3(43, Floor, 27), spots, "the +x side");
+            Assert.Contains(new int3(39, Floor, 27), spots, "the -x side");
+            Assert.Contains(new int3(41, Floor, 25), spots, "the back");
+            Assert.Contains(new int3(39, Floor, 25), spots, "a corner beside an open side");
+            Assert.IsFalse(spots.Contains(new int3(41, Floor, 29)), "not over the counter");
+
+            // Shelves on both sides: only the back (and its corners) is a way in.
+            MechanicsApi.SetClosed(_em, stall, (ushort)((1 << 0) | (1 << 4)));
+            MechanicalPart part = _em.GetComponentData<MechanicalPart>(stall);
+            Assert.IsTrue(Stalls.HasShelf(part, 0) && Stalls.HasShelf(part, 4) && !Stalls.HasShelf(part, 6));
+            w = VoxelReader.Create(_em);
+            Stalls.Entrances(_em, ref w, stall, spots);
+            Assert.Greater(spots.Count, 0);
+            Assert.IsTrue(spots.TrueForAll(c => c.z == 25), "only the back's row: " + string.Join(" ", spots));
+
+            // Goods on it and a traveller who has not shopped: someone goes in behind the counter.
+            Entity store = Entity.Null;
+            using (var q = _em.CreateEntityQuery(typeof(Stockpile)))
+            using (var piles = q.ToEntityArray(Unity.Collections.Allocator.Temp))
+                foreach (Entity p in piles)
+                    if (_em.GetComponentData<Stockpile>(p).Container == stall) store = p;
+            StockpileOps.Deposit(_em.GetBuffer<StockpileSlot>(store), Item.Bread, 4);
+            Entity seller = Villager(new int3(36, Floor, 22));
+            Entity traveller = ColonySetup.SpawnVillager(_em, "Viajante", new int3(30, Floor, 24), Profession.Worker, 4242u, trader: true);
+            _em.AddComponentData(traveller, new Traveller { LeaveAt = 1e9, Exit = new int3(30, Floor, 24) });
+            bool inside = false;
+            for (int i = 0; i < 1500 && !inside; i++)
+            {
+                FeedAndRest(seller);
+                Tick();
+                VillagerTask t = _em.GetComponentData<VillagerTask>(seller);
+                inside = t.Kind == TaskKind.TendStall && t.Step == 2 && _em.GetComponentData<VillagerBody>(seller).Feet.Equals(Stalls.Middle(part));
+            }
+            Assert.IsTrue(inside, "a seller stands in the middle behind the counter");
+
+            // The traveller buys; with nobody left to sell to, the seller comes out by a way in.
+            for (int i = 0; i < 3000 && _em.GetComponentData<VillagerTask>(seller).Kind == TaskKind.TendStall; i++) { FeedAndRest(seller); Tick(); }
+            Assert.AreNotEqual(TaskKind.TendStall, _em.GetComponentData<VillagerTask>(seller).Kind, "done selling");
+            Assert.IsTrue(_em.GetComponentData<Traveller>(traveller).Shopped, "the traveller bought");
+            Assert.IsFalse(Stalls.Inside(_em, _em.GetComponentData<VillagerBody>(seller).Feet, out _), "out from behind the counter");
         }
 
         [Test]

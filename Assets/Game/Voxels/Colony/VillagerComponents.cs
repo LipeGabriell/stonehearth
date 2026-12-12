@@ -358,6 +358,9 @@ namespace Hearth.Village
         HelpUp,
         /// <summary>A fighter picking up a helmet or vest from the stock (Item).</summary>
         Equip,
+        /// <summary>Selling at a market stall (Entity): in by a way in, behind the counter in the
+        /// middle while a traveller may come to buy, then out again.</summary>
+        TendStall,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to
@@ -835,6 +838,7 @@ namespace Hearth.Village
             PartKind.Fountain => Cost(Item.Stone, 12, Item.IronBar, 1), // the pipe
             PartKind.Loom => Cost(Item.Plank, 5),
             PartKind.Kiln => Cost(Item.Clay, 6, Item.Stone, 2),
+            PartKind.Smelter => Cost(Item.Stone, 10, Item.Clay, 4),
             PartKind.Vase => Cost(Item.Vase, 1),
             PartKind.ClothBanner => Cost(Item.Cloth, 2, Item.Plank, 1),
             PartKind.Rug => Cost(Item.Grain, 3),            // a woven straw rug

@@ -529,7 +529,7 @@ namespace Hearth.Client
                     }
                     break;
                 default: // colocar
-                    AddGroup("Oficinas", new[] { PartKind.Workbench, PartKind.Oven, PartKind.Sawmill, PartKind.Millstone, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench, PartKind.Loom, PartKind.Kiln });
+                    AddGroup("Oficinas", new[] { PartKind.Workbench, PartKind.Oven, PartKind.Sawmill, PartKind.Millstone, PartKind.Smelter, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench, PartKind.Loom, PartKind.Kiln });
                     AddGroup("Treino", new[] { PartKind.TrainingDummy, PartKind.ApprenticeBench });
                     AddGroup("Criação", new[] { PartKind.Beehive, PartKind.Gate });
                     AddGroup("Defesa", new[] { PartKind.Watchtower, PartKind.Trap, PartKind.TrophyStand });
@@ -734,7 +734,7 @@ namespace Hearth.Client
             if (tab != "") _windowTab = tab;
             else if (changed) _windowTab = kind switch { "cidade" => "Geral", "oficina" => "Receitas", _ => "" };
             _window.style.display = DisplayStyle.Flex;
-            _window.style.width = kind switch { "moradores" => 860, "oficina" => 820, "ficha" => 700, "caixa" => 420, "cama" => 460, _ => 680 };
+            _window.style.width = kind switch { "moradores" => 860, "oficina" => 820, "ficha" => 700, "caixa" => 420, "barraca" => 420, "cama" => 460, _ => 680 };
             if (changed) Sounds.Ui("open", 0.35f);
             RenderWindow();
         }
@@ -778,6 +778,9 @@ namespace Hearth.Client
                     break;
                 case "caixa":
                     GearboxWindow();
+                    break;
+                case "barraca":
+                    StallWindow();
                     break;
                 case "cama":
                     BedWindow();

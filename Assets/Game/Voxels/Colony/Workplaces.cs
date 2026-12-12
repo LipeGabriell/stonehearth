@@ -21,6 +21,13 @@ namespace Hearth.Village
         {
             spots.Clear();
             MechanicalPart p = em.GetComponentData<MechanicalPart>(part);
+            // A market stall is used from its ways in (its open sides and their corners); one shut
+            // on every side but the counter is used from all round, as before.
+            if (p.Kind == PartKind.MarketStall)
+            {
+                Stalls.Entrances(em, ref w, part, spots);
+                if (spots.Count > 0) return;
+            }
             var footprint = new NativeList<int3>(32, Allocator.Temp);
             PartCatalog.Footprint(p.Kind, p.Anchor, p.Orientation, footprint);
             NativeHashMap<int3, Entity> occupied = MechanicsApi.State(em).Occupancy;

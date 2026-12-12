@@ -124,6 +124,7 @@ namespace Hearth.Village
         {
             bought = default;
             if (stall == Entity.Null || !em.Exists(stall)) return 0;
+            ContainerUse.Touch(em.GetComponentData<Stockpile>(stall).Container);
             DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(stall);
             int paid = 0, taken = 0;
             while (taken < MostBought)

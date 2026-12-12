@@ -517,11 +517,12 @@ namespace Hearth.Client
                     GameUI.Instance.OpenBed(bed);
                     return;
                 }
-                // No villager there: a configurable part (a gearbox) under the cursor opens its window.
+                // No villager there: a configurable part (a gearbox, a market stall) under the cursor opens its window.
                 Entity part = PartUnder(_camera.ScreenPointToRay(screen));
                 if (part != Entity.Null)
                 {
-                    GameUI.Instance.OpenGearbox(part);
+                    if (Em.GetComponentData<MechanicalPart>(part).Kind == PartKind.MarketStall) GameUI.Instance.OpenStall(part);
+                    else GameUI.Instance.OpenGearbox(part);
                     return;
                 }
             }

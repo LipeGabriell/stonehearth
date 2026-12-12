@@ -107,6 +107,7 @@ namespace Hearth.Village
             if (mayHaul && villager.Profession == Profession.Worker && TryTakeCart(v)) return;
             if (mayHaul && TryHaul(v)) return;
             if (mayHaul && TryRestock(v)) return;
+            if (TryTendStall(v)) return;
             if (TryGetDown(v)) return;
             if (TryTrain(v)) return;
             if (TryLeisure(v)) return;
@@ -739,6 +740,7 @@ namespace Hearth.Village
                 case TaskKind.Defend: DoDefend(v, task); break;
                 case TaskKind.HelpUp: DoHelpUp(v, task); break;
                 case TaskKind.Equip: DoEquip(v, task); break;
+                case TaskKind.TendStall: DoTendStall(v, task); break;
                 case TaskKind.Eat: DoEat(v, task); break;
                 case TaskKind.Sleep: DoSleep(v, task); break;
                 case TaskKind.Haul: DoHaul(v, task); break;
@@ -1614,6 +1616,7 @@ namespace Hearth.Village
                     {
                         int put = StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), c.Item, c.Count, em.GetComponentData<Stockpile>(pile).PerSlot);
                         SetCarried(v, c.Item, c.Count - put);
+                        if (put > 0) ContainerUse.Touch(em.GetComponentData<Stockpile>(pile).Container); // a chest's lid opens
                     }
                     if (Carried(v).Count > 0) { Next(v, ref task, 2); return; }
                     Finish(v);
@@ -1782,6 +1785,87 @@ namespace Hearth.Village
                 _needCooldown[(v, TaskKind.None)] = _now + 20.0; // no way down found: look again later
             }
             return false;
+        }
+
+        /// <summary>A traveller in the village who has not bought yet, and goods on a stall nobody
+        /// minds: someone goes in behind its counter to sell.</summary>
+        bool TryTendStall(Entity v)
+        {
+            EntityManager em = EntityManager;
+            if (!Stalls.ShopperAround(em)) return false;
+            using NativeArray<Entity> objects = _objects.ToEntityArray(Allocator.Temp);
+            foreach (Entity o in objects)
+            {
+                MechanicalPart part = em.GetComponentData<MechanicalPart>(o);
+                if (part.Kind != PartKind.MarketStall || !MechanicsSystem.IsBuilt(em, o)) continue;
+                if (_objectUse.TryGetValue(o, out Entity user) && user != v && em.Exists(user)) continue;
+                if (Unreachable(part.Anchor) || !Stalls.HasGoods(em, o)) continue;
+                _objectUse[o] = v;
+                Begin(v, new VillagerTask { Kind = TaskKind.TendStall, Entity = o, Target = part.Anchor }, "indo vender na barraca");
+                return true;
+            }
+            return false;
+        }
+
+        void DoTendStall(Entity v, VillagerTask task)
+        {
+            EntityManager em = EntityManager;
+            if (!em.Exists(task.Entity) || !em.HasComponent<MechanicalPart>(task.Entity)) { StepOutOfStall(v, Entity.Null); Finish(v); return; }
+            MechanicalPart stall = em.GetComponentData<MechanicalPart>(task.Entity);
+            switch (task.Step)
+            {
+                case 0:
+                    // To a way in: an open side, or a corner beside one.
+                    Stalls.Entrances(em, ref _w, task.Entity, _goals);
+                    if (_goals.Count == 0 || !StartWalk(v, _goals)) { Fail(v, task.Target, "sem entrada livre na barraca"); return; }
+                    Next(v, ref task, 1);
+                    return;
+                case 1:
+                {
+                    // In, to the middle behind the counter, facing out over it.
+                    VillagerBody body = em.GetComponentData<VillagerBody>(v);
+                    body.Position = VillagerBody.Centre(Stalls.Middle(stall));
+                    body.Heading = Stalls.CounterHeading(stall);
+                    body.Working = true;
+                    em.SetComponentData(v, body);
+                    em.SetComponentData(v, new PathState());
+                    SetStatus(v, "vendendo na barraca");
+                    Next(v, ref task, 2, Stalls.LongestShift);
+                    return;
+                }
+                case 2:
+                {
+                    // Selling while someone may still come to buy (and there is something to sell).
+                    VillagerBody body = em.GetComponentData<VillagerBody>(v);
+                    body.Heading = Stalls.CounterHeading(stall);
+                    body.Working = true;
+                    em.SetComponentData(v, body);
+                    task.Timer -= _dt;
+                    em.SetComponentData(v, task);
+                    bool stay = task.Timer > 0f && Stalls.ShopperAround(em) && Stalls.HasGoods(em, task.Entity);
+                    if (stay) return;
+                    StepOutOfStall(v, task.Entity);
+                    Finish(v);
+                    return;
+                }
+            }
+        }
+
+        /// <summary>Out from behind a stall's counter, by its nearest way in.</summary>
+        void StepOutOfStall(Entity v, Entity stall)
+        {
+            EntityManager em = EntityManager;
+            VillagerBody body = em.GetComponentData<VillagerBody>(v);
+            if (stall == Entity.Null && !Stalls.Inside(em, body.Feet, out stall)) return;
+            if (stall == Entity.Null || !em.Exists(stall)) return;
+            Stalls.Entrances(em, ref _w, stall, _goals);
+            int3 to;
+            if (_goals.Count > 0) to = _goals[0];
+            else if (!Nav.TryRescue(ref _w, body.Feet, out to)) return;
+            body.Position = VillagerBody.Centre(to);
+            body.Working = false;
+            em.SetComponentData(v, body);
+            em.SetComponentData(v, new PathState());
         }
 
         bool SomeoneUpOn(Entity site)
@@ -2452,6 +2536,26 @@ namespace Hearth.Village
             return best;
         }
 
+        /// <summary>The nearest free built anvil with a forge near it (Smithing), for a forged recipe.</summary>
+        Entity ForgedAnvil(Entity v)
+        {
+            EntityManager em = EntityManager;
+            float3 at = em.GetComponentData<VillagerBody>(v).Position;
+            Entity best = Entity.Null;
+            float bestDistance = float.MaxValue;
+            using NativeArray<Entity> objects = _objects.ToEntityArray(Allocator.Temp);
+            foreach (Entity o in objects)
+            {
+                MechanicalPart part = em.GetComponentData<MechanicalPart>(o);
+                if (part.Kind != PartKind.Anvil || !MechanicsSystem.IsBuilt(em, o)) continue;
+                if (_objectUse.TryGetValue(o, out Entity user) && user != v && em.Exists(user)) continue;
+                if (Unreachable(part.Anchor) || Smithing.ForgeNear(em, o) == Entity.Null) continue;
+                float d = math.distancesq(at, part.Anchor);
+                if (d < bestDistance) { bestDistance = d; best = o; }
+            }
+            return best;
+        }
+
         bool StationExists(PartKind kind)
         {
             using NativeArray<Entity> objects = _objects.ToEntityArray(Allocator.Temp);
@@ -2471,7 +2575,7 @@ namespace Hearth.Village
                 RecipeDef r = Recipes.All[job.Recipe];
                 if (em.GetComponentData<Villager>(v).Profession != r.Profession) { queue.RemoveAt(i); i--; CraftReleased(job.Order); continue; }
                 if (em.GetComponentData<ProductionOrder>(job.Order).Paused) continue; // held by the player: keeps its place
-                Entity station = Station(r.Station, v);
+                Entity station = r.Forged ? ForgedAnvil(v) : Station(r.Station, v);
                 if (station == Entity.Null) continue; // paused: keeps its place in the queue
                 if (!Available(v, r.In1, r.N1) || (r.N2 > 0 && !Available(v, r.In2, r.N2))) continue;
                 queue.RemoveAt(i);
@@ -2518,9 +2622,39 @@ namespace Hearth.Village
                     return;
                 }
                 case 4:
+                    if (r.Forged)
+                    {
+                        // First the metal is heated in the forge beside the anvil.
+                        if (!WalkToForge(v, task.Entity)) return;
+                        SetStatus(v, "esquentando o metal na forja");
+                        Next(v, ref task, 6, r.Seconds * Smithing.HeatShare);
+                        return;
+                    }
                     if (!WalkToStation(v, task.Entity, task.Target)) { Fail(v, task.Target, "sem caminho até a oficina"); return; }
                     Next(v, ref task, 5, r.Seconds);
                     return;
+                case 6:
+                {
+                    // Heating: then to the anvil, to shape it while it is hot.
+                    Entity forge = Smithing.ForgeNear(em, task.Entity);
+                    if (forge == Entity.Null) { Fail(v, task.Target, "sem forja perto da bigorna"); return; }
+                    Smithing.Light(forge);
+                    if (!Work(v, ref task, StationFacing(v, forge, task.Target))) return;
+                    if (!WalkToStation(v, task.Entity, task.Target)) { Fail(v, task.Target, "sem caminho até a bigorna"); return; }
+                    SetStatus(v, "dando forma na bigorna");
+                    Next(v, ref task, 5, r.Seconds * Smithing.ShapeShare);
+                    return;
+                }
+                case 7:
+                {
+                    // Quenching in the forge's water: then it is done.
+                    Entity forge = Smithing.ForgeNear(em, task.Entity);
+                    if (forge == Entity.Null) { Fail(v, task.Target, "sem forja perto da bigorna"); return; }
+                    Smithing.Light(forge);
+                    if (!Work(v, ref task, StationFacing(v, forge, task.Target))) return;
+                    FinishCraft(v, task, r, bag);
+                    return;
+                }
                 case 5:
                 {
                     float boost = 1f;
@@ -2533,40 +2667,65 @@ namespace Hearth.Village
                     }
                     task.Timer -= _dt * (boost - 1f) * WorkSpeed(v); // the extra speed from power
                     if (!Work(v, ref task, StationFacing(v, task.Entity, task.Target))) return;
-                    // Done: the output goes to the stockpile.
-                    Carrying c = Carried(v);
-                    if (c.Count > 0 && c.Item != r.Out)
-                        StockpileOps.Drop(em, c.Item, c.Count, em.GetComponentData<VillagerBody>(v).Feet);
-                    SetCarried(v, r.Out, (c.Item == r.Out ? c.Count : 0) + r.OutCount);
-                    if (Qualities.Applies(r.Out))
+                    if (r.Forged)
                     {
-                        // Each piece comes out common or better, by the maker's skill.
-                        Villager maker = em.GetComponentData<Villager>(v);
-                        DynamicBuffer<FineGoods> fine = FineStock.Of(em);
-                        for (int n = 0; n < r.OutCount; n++)
-                        {
-                            int band = Professions.Level(maker.Experience) + (_craftPath ? 1 : 0); // the path of Ofício
-                            Quality q = Qualities.Roll(math.min(2, band), _random.NextFloat());
-                            if (q == Quality.Common) continue;
-                            FineStock.Add(fine, r.Out, q);
-                            ColonyLog.Post(em, $"{maker.Name} fez {ItemCatalog.Name(r.Out).ToLowerInvariant()} {Qualities.Name(q)}!", MessageKind.Work, null, v);
-                        }
+                        // Shaped: back to the forge to quench it.
+                        if (!WalkToForge(v, task.Entity)) return;
+                        SetStatus(v, "temperando no balde d'água");
+                        Next(v, ref task, 7, r.Seconds * Smithing.QuenchShare);
+                        return;
                     }
-                    em.SetComponentData(v, new CraftBag());
-                    CraftDone(bag.Order, task.Index);
-                    Deeds.Add(em, v, DeedKind.Crafted);
-                    if (em.HasComponent<Machine>(task.Entity))
-                    {
-                        Machine machine = em.GetComponentData<Machine>(task.Entity);
-                        machine.Produced++;
-                        em.SetComponentData(task.Entity, machine);
-                    }
-                    GainExperience(v);
-                    ReleaseAll(v);
-                    Begin(v, new VillagerTask { Kind = TaskKind.Haul, Step = 2 }, "guardando " + ItemCatalog.Name(r.Out).ToLowerInvariant());
+                    FinishCraft(v, task, r, bag);
                     return;
                 }
             }
+        }
+
+        /// <summary>To the forge near an anvil (Smithing); false (and the task given up) if there is none or no way.</summary>
+        bool WalkToForge(Entity v, Entity anvil)
+        {
+            EntityManager em = EntityManager;
+            Entity forge = Smithing.ForgeNear(em, anvil);
+            int3 target = em.GetComponentData<VillagerTask>(v).Target;
+            if (forge == Entity.Null) { Fail(v, target, "sem forja perto da bigorna"); return false; }
+            if (!WalkToStation(v, forge, em.GetComponentData<MechanicalPart>(forge).Anchor)) { Fail(v, target, "sem caminho até a forja"); return false; }
+            return true;
+        }
+
+        /// <summary>A craft is done: the output goes to the stockpile.</summary>
+        void FinishCraft(Entity v, VillagerTask task, RecipeDef r, CraftBag bag)
+        {
+            EntityManager em = EntityManager;
+            Carrying c = Carried(v);
+            if (c.Count > 0 && c.Item != r.Out)
+                StockpileOps.Drop(em, c.Item, c.Count, em.GetComponentData<VillagerBody>(v).Feet);
+            SetCarried(v, r.Out, (c.Item == r.Out ? c.Count : 0) + r.OutCount);
+            if (Qualities.Applies(r.Out))
+            {
+                // Each piece comes out common or better, by the maker's skill.
+                Villager maker = em.GetComponentData<Villager>(v);
+                DynamicBuffer<FineGoods> fine = FineStock.Of(em);
+                for (int n = 0; n < r.OutCount; n++)
+                {
+                    int band = Professions.Level(maker.Experience) + (_craftPath ? 1 : 0); // the path of Ofício
+                    Quality q = Qualities.Roll(math.min(2, band), _random.NextFloat());
+                    if (q == Quality.Common) continue;
+                    FineStock.Add(fine, r.Out, q);
+                    ColonyLog.Post(em, $"{maker.Name} fez {ItemCatalog.Name(r.Out).ToLowerInvariant()} {Qualities.Name(q)}!", MessageKind.Work, null, v);
+                }
+            }
+            em.SetComponentData(v, new CraftBag());
+            CraftDone(bag.Order, task.Index);
+            Deeds.Add(em, v, DeedKind.Crafted);
+            if (em.HasComponent<Machine>(task.Entity))
+            {
+                Machine machine = em.GetComponentData<Machine>(task.Entity);
+                machine.Produced++;
+                em.SetComponentData(task.Entity, machine);
+            }
+            GainExperience(v);
+            ReleaseAll(v);
+            Begin(v, new VillagerTask { Kind = TaskKind.Haul, Step = 2 }, "guardando " + ItemCatalog.Name(r.Out).ToLowerInvariant());
         }
 
         void CraftDone(Entity order, int recipe)

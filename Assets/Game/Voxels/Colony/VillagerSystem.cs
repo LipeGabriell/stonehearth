@@ -671,6 +671,13 @@ namespace Hearth.Village
             if (em.GetComponentData<PathState>(v).Active) return;
             VillagerBody body = em.GetComponentData<VillagerBody>(v);
             int3 feet = body.Feet;
+            // Behind a stall's counter without selling (the selling broken off, a save loaded):
+            // out by a way in.
+            if (_w.HasObject(feet) && em.GetComponentData<VillagerTask>(v).Kind != TaskKind.TendStall && Stalls.Inside(em, feet, out Entity stall))
+            {
+                StepOutOfStall(v, stall);
+                return;
+            }
             if (!_w.IsSolid(feet) && !_w.IsSolid(feet + new int3(0, 1, 0))) return;
             if (!Nav.TryRescue(ref _w, feet, out int3 free)) return;
             body.Position = VillagerBody.Centre(free);
@@ -893,6 +900,7 @@ namespace Hearth.Village
             // Builders take an armful, so the next voxels need no trip.
             int want = (task.Kind == TaskKind.Build ? math.max(count, CarryLimitFor(v, item)) : count) - have;
             int got = here == Entity.Null ? 0 : StockpileOps.Withdraw(em.GetBuffer<StockpileSlot>(here), item, want);
+            if (got > 0) ContainerUse.Touch(em.GetComponentData<Stockpile>(here).Container); // a chest's lid opens
             if (have + got <= 0)
             {
                 task.Step = 0; // someone took it; look again

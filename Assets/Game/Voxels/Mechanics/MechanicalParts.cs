@@ -49,9 +49,9 @@ namespace Hearth.Voxels.Mechanics
         Lamp,
         /// <summary>A market stall: what is put on it is for sale to travellers passing through.</summary>
         MarketStall,
-        /// <summary>The smith's forge: ore and coal become bars.</summary>
+        /// <summary>The smith's forge: the metal is heated in it and quenched in its water (Smithing).</summary>
         Forge,
-        /// <summary>The smith's anvil: bars become iron tools and the guard's sword.</summary>
+        /// <summary>The smith's anvil: with a forge near it, bars are shaped into tools, weapons and armour.</summary>
         Anvil,
         /// <summary>The mason's bench: stone becomes bricks.</summary>
         MasonBench,
@@ -90,6 +90,8 @@ namespace Hearth.Voxels.Mechanics
         Vase,
         /// <summary>A cloth banner on a pole from the weaver: beauty.</summary>
         ClothBanner,
+        /// <summary>The smelter: a stone furnace where ore and coal become bars (two by two, three tall).</summary>
+        Smelter,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -213,6 +215,7 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Kiln => "forno de oleiro",
             PartKind.Vase => "vaso pintado",
             PartKind.ClothBanner => "estandarte de tecido",
+            PartKind.Smelter => "fornalha de fundição",
             _ => "cadeira",
         };
 
@@ -320,6 +323,7 @@ namespace Hearth.Voxels.Mechanics
                 case PartKind.Trap: // flush with the ground
                     cells.Add(int3.zero);
                     break;
+                case PartKind.Smelter: // two by two, three tall: the furnace and its chimney
                 case PartKind.Statue: // two by two, three tall
                     for (int y = 0; y < 3; y++)
                     for (int z = 0; z <= 1; z++)
@@ -459,9 +463,10 @@ namespace Hearth.Voxels.Mechanics
                 cells.Add(anchor + Directions.RotateOffset(new int3(0, y, z), orientation));
         }
 
-        /// <summary>Parts whose sides the player can open and close (two gearboxes side by side can
-        /// then stay apart, each turning its own axles).</summary>
-        public static bool Configurable(PartKind kind) => kind == PartKind.Gearbox;
+        /// <summary>Parts whose sides the player can open and close: two gearboxes side by side can
+        /// then stay apart, each turning its own axles; a market stall's sides are ways in or
+        /// shelves (Stalls).</summary>
+        public static bool Configurable(PartKind kind) => kind == PartKind.Gearbox || kind == PartKind.MarketStall;
 
         /// <summary>The six sides that can be closed, as directions: +x, -x, +z, -z, up, down.</summary>
         public static readonly byte[] Sides = { 0, 4, 2, 6, Directions.Up, Directions.Down };

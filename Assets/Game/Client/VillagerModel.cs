@@ -289,6 +289,8 @@ namespace Hearth.Client
                 use = Use.Window;
             else if (body.Working && task.Kind == TaskKind.Leisure)
                 use = task.Index == Leisure.Campfire ? Use.SitGround : task.Index == Leisure.Stretch ? Use.Stretch : Use.Chat;
+            else if (body.Working && task.Kind == TaskKind.TendStall)
+                use = Use.Chat; // selling behind the counter: talking with whoever comes by
             // A hauler with a wheelbarrow pushes it everywhere (put aside while working).
             if (use == Use.None && !working && !body.Sleeping && em.HasComponent<HaulGear>(v) && em.GetComponentData<HaulGear>(v).Cart)
                 use = Use.Cart;

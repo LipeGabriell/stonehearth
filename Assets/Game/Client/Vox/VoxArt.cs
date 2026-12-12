@@ -114,6 +114,16 @@ namespace Hearth.Client
         static readonly Dictionary<string, Texture2D> s_palettes = new Dictionary<string, Texture2D>();
         static readonly Dictionary<Mesh, string> s_paths = new Dictionary<Mesh, string>();
 
+        static readonly Dictionary<string, bool> s_has = new Dictionary<string, bool>();
+
+        /// <summary>Is there a model at this path (asked once; no warning when there is none)?</summary>
+        public static bool Has(string path)
+        {
+            if (s_meshes.TryGetValue(path, out Mesh known)) return known != null;
+            if (!s_has.TryGetValue(path, out bool has)) s_has[path] = has = Resources.Load<Mesh>("Vox/" + path) != null;
+            return has;
+        }
+
         /// <summary>A model by path under Resources/Vox ("villager/head"); null if missing.</summary>
         public static Mesh Mesh(string path)
         {
