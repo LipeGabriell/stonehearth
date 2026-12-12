@@ -361,6 +361,8 @@ namespace Hearth.Village
         /// <summary>Selling at a market stall (Entity): in by a way in, behind the counter in the
         /// middle while a traveller may come to buy, then out again.</summary>
         TendStall,
+        /// <summary>An archer keeping watch at a lookout post high up (Target the post).</summary>
+        Lookout,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to

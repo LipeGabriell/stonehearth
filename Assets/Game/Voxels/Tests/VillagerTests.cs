@@ -907,6 +907,53 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void AnArcher_KeepsWatchAtALookoutPost_OnlyByAWayUp()
+        {
+            // A tower of stone, two by two and five tall, with a lookout post on top.
+            for (int y = Floor; y <= Floor + 4; y++)
+            for (int x = 36; x <= 37; x++)
+            for (int z = 22; z <= 23; z++)
+                VoxelWorldBootstrap.RequestEdit(_em, new int3(x, y, z), BlockIds.Stone);
+            Tick();
+            var post = new int3(36, Floor + 5, 22);
+            Assert.IsTrue(Lookouts.Toggle(_em, post, out bool added) && added, "a post marked");
+            VoxelReader w = VoxelReader.Create(_em);
+            Assert.GreaterOrEqual(Lookouts.Height(ref w, post), 5, "five blocks above the ground around");
+            Assert.Greater(Lookouts.WarningFactor(5), 1.5f, "a raid seen well earlier from up there");
+            Assert.Greater(Lookouts.ReachBonus(5), 2f, "and the bow reaching farther");
+
+            // Nobody climbs a wall: without a way up the archer says so.
+            Entity archer = Villager(new int3(30, Floor, 26), Profession.Archer);
+            bool told = false;
+            for (int i = 0; i < 400 && !told; i++)
+            {
+                FeedAndRest(archer);
+                Tick();
+                told = _em.GetComponentData<VillagerStatus>(archer).Text.ToString().Contains("não consigo chegar");
+            }
+            Assert.IsTrue(told, "without a ladder: 'não consigo chegar ao posto de vigia'");
+            Assert.IsFalse(Lookouts.OnWatch(_em, archer, out _));
+
+            // A ladder up the side: up it, and on watch at the post.
+            for (int y = Floor; y <= Floor + 5; y++) VoxelWorldBootstrap.RequestEdit(_em, new int3(35, y, 22), BlockIds.Ladder);
+            Tick();
+            bool onWatch = false;
+            for (int i = 0; i < 3000 && !onWatch; i++)
+            {
+                FeedAndRest(archer);
+                Tick();
+                onWatch = Lookouts.OnWatch(_em, archer, out _);
+            }
+            Assert.IsTrue(onWatch, "up the ladder and keeping watch: " + _em.GetComponentData<VillagerStatus>(archer).Text);
+            Assert.AreEqual(post, _em.GetComponentData<VillagerBody>(archer).Feet);
+
+            // Taking the post away sends them down to other things.
+            Lookouts.Toggle(_em, post, out _);
+            Tick(4);
+            Assert.AreNotEqual(TaskKind.Lookout, _em.GetComponentData<VillagerTask>(archer).Kind);
+        }
+
+        [Test]
         public void AMiner_TakesUpAnIronPickaxe_AndDigsFaster()
         {
             Stock(Item.IronPickaxe, 1);

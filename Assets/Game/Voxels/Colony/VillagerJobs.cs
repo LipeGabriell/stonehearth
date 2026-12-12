@@ -101,6 +101,7 @@ namespace Hearth.Village
                 case Profession.Fisher: if (mayTrade && TryFish(v)) return; break;
                 case Profession.Shepherd: if (mayTrade && (TryShear(v) || TryFeedAnimals(v, AnimalKind.Sheep))) return; break;
                 case Profession.Trapper: if (mayTrade && TryCheckSnares(v)) return; break;
+                case Profession.Archer: if (TryLookout(v)) return; break;
             }
             if (mayBuild && (TryBuildObject(v) || TryBuild(v))) return;
             if (TryForage(v)) return;
@@ -498,6 +499,8 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             if (!_raid && !_defense.Alert) return TryEquip(v);
             Villager villager = em.GetComponentData<Villager>(v);
+            // An archer with a lookout post to go to fights from up there, the bow reaching farther.
+            if (villager.Profession == Profession.Archer && TryLookout(v)) return true;
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             int3 rally = Defense.RallyPoint(em);
             float health = em.GetComponentData<VillagerNeeds>(v).Health;
@@ -741,6 +744,7 @@ namespace Hearth.Village
                 case TaskKind.HelpUp: DoHelpUp(v, task); break;
                 case TaskKind.Equip: DoEquip(v, task); break;
                 case TaskKind.TendStall: DoTendStall(v, task); break;
+                case TaskKind.Lookout: DoLookout(v, task); break;
                 case TaskKind.Eat: DoEat(v, task); break;
                 case TaskKind.Sleep: DoSleep(v, task); break;
                 case TaskKind.Haul: DoHaul(v, task); break;
@@ -1866,6 +1870,87 @@ namespace Hearth.Village
             body.Working = false;
             em.SetComponentData(v, body);
             em.SetComponentData(v, new PathState());
+        }
+
+        /// <summary>Lookout posts nobody could get up to, until when (they are tried again then).</summary>
+        readonly Dictionary<int3, double> _lookoutBlocked = new Dictionary<int3, double>();
+        /// <summary>When each post's "cannot get there" was last told (once a day at most).</summary>
+        readonly Dictionary<int3, double> _lookoutTold = new Dictionary<int3, double>();
+
+        /// <summary>An archer goes up to the nearest free lookout post and keeps watch there.</summary>
+        bool TryLookout(Entity v)
+        {
+            EntityManager em = EntityManager;
+            if (!em.HasBuffer<LookoutPost>(_colony)) return false;
+            DynamicBuffer<LookoutPost> posts = em.GetBuffer<LookoutPost>(_colony);
+            float3 at = em.GetComponentData<VillagerBody>(v).Position;
+            int3 best = default;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < posts.Length; i++)
+            {
+                int3 cell = posts[i].Cell;
+                if (IsReserved(cell, v)) continue;
+                if (_lookoutBlocked.TryGetValue(cell, out double until) && until > _now) continue;
+                float d = math.distancesq(at, cell);
+                if (d < bestD) { bestD = d; best = cell; }
+            }
+            if (bestD == float.MaxValue) return false;
+            Reserve(best, v);
+            Begin(v, new VillagerTask { Kind = TaskKind.Lookout, Target = best }, "subindo ao posto de vigia");
+            return true;
+        }
+
+        void DoLookout(Entity v, VillagerTask task)
+        {
+            EntityManager em = EntityManager;
+            if (!Lookouts.IsPost(em, task.Target)) { Finish(v); return; } // the post was taken away
+            int3 post = task.Target;
+            switch (task.Step)
+            {
+                case 0:
+                {
+                    if (em.GetComponentData<VillagerBody>(v).Feet.Equals(post)) { Next(v, ref task, 1); return; }
+                    _goals.Clear();
+                    _goals.Add(post);
+                    if (!Nav.IsWalkable(ref _w, post) || !StartWalk(v, _goals))
+                    {
+                        // Nobody climbs a wall: without a way up (a ladder, stairs) they cannot get there.
+                        SetStatus(v, "não consigo chegar ao posto de vigia");
+                        if (!_lookoutTold.TryGetValue(post, out double told) || _now - told >= WorldTime.DayLength)
+                        {
+                            _lookoutTold[post] = _now;
+                            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} não consegue chegar ao posto de vigia: falta uma escada ou um caminho até lá em cima.",
+                                MessageKind.Work, null, v);
+                        }
+                        _lookoutBlocked[post] = _now + WorldTime.DayLength / 8.0;
+                        Finish(v, failed: true);
+                        return;
+                    }
+                    Next(v, ref task, 1);
+                    return;
+                }
+                case 1:
+                    // The walk ends at the post, or short of it (something in the way): try again.
+                    if (!em.GetComponentData<VillagerBody>(v).Feet.Equals(post)) { Next(v, ref task, 0); return; }
+                    _lookoutBlocked.Remove(post);
+                    SetStatus(v, "de vigia no alto");
+                    Next(v, ref task, 2, Lookouts.WatchSeconds);
+                    return;
+                case 2:
+                {
+                    // Keeping watch, looking out over the land, away from the village.
+                    VillagerBody body = em.GetComponentData<VillagerBody>(v);
+                    float3 away = (float3)post - (float3)Defense.RallyPoint(em);
+                    if (math.lengthsq(away.xz) > 0.01f) body.Heading = math.atan2(away.x, away.z);
+                    body.Working = false;
+                    em.SetComponentData(v, body);
+                    if (_raid) return; // through a raid they stay up there and shoot from the height
+                    task.Timer -= _dt;
+                    em.SetComponentData(v, task);
+                    if (task.Timer <= 0f) Finish(v); // a break: eat, sleep, then back up
+                    return;
+                }
+            }
         }
 
         bool SomeoneUpOn(Entity site)

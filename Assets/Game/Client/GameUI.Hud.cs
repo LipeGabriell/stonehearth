@@ -460,6 +460,7 @@ namespace Hearth.Client
                         _submenu.Add(b);
                     }
                     AddSubButton("Ponto de reunião", "icons/flag", false, "", () => UseTool(Tool.Rally));
+                    AddSubButton("Posto de vigia", "icons/flag", false, "", () => UseTool(Tool.Lookout));
                     using (var wq = Em.CreateEntityQuery(typeof(RaidWarning)))
                         if (!wq.IsEmpty)
                             AddSubButton($"Pagar pedágio ({Defense.TollCoins} moedas)", "icons/coins", false, "", () =>
@@ -532,7 +533,8 @@ namespace Hearth.Client
                     AddGroup("Oficinas", new[] { PartKind.Workbench, PartKind.Oven, PartKind.Sawmill, PartKind.Millstone, PartKind.Smelter, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench, PartKind.Loom, PartKind.Kiln });
                     AddGroup("Treino", new[] { PartKind.TrainingDummy, PartKind.ApprenticeBench });
                     AddGroup("Criação", new[] { PartKind.Beehive, PartKind.Gate });
-                    AddGroup("Defesa", new[] { PartKind.Watchtower, PartKind.Trap, PartKind.TrophyStand });
+                    // No wooden watchtower to place any more: towers are built of blocks, with a lookout post on top.
+                    AddGroup("Defesa", new[] { PartKind.Trap, PartKind.TrophyStand });
                     AddGroup("Marcos", new[] { PartKind.VillageHearth, PartKind.Shrine });
                     AddGroup("Praça", new[] { PartKind.Statue, PartKind.Fountain });
                     AddGroup("Móveis", new[] { PartKind.Bed, PartKind.Table, PartKind.Chair, PartKind.Chest, PartKind.Crate, PartKind.Strongbox, PartKind.MarketStall });

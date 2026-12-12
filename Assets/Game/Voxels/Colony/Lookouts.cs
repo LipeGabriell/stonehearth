@@ -1,0 +1,95 @@
+using Hearth.Voxels;
+using Hearth.Voxels.Construction;
+using Unity.Entities;
+using Unity.Mathematics;
+
+namespace Hearth.Village
+{
+    /// <summary>A lookout post the player marked, high up (on a tower they built): an archer goes
+    /// up there and keeps watch. On the colony.</summary>
+    [InternalBufferCapacity(4)]
+    public struct LookoutPost : IBufferElementData
+    {
+        /// <summary>Where the archer stands (the cell over the block clicked).</summary>
+        public int3 Cell;
+    }
+
+    /// <summary>
+    /// Watchtowers are built, not made: the player raises a tower of blocks as they like, marks a
+    /// lookout post on top, and an archer climbs up there and keeps watch. Only by a real way up:
+    /// a ladder, stairs, a slope (like any walk; nobody climbs a wall), or they say they cannot
+    /// get there. The higher the post above the ground around it, the earlier a raid is seen and
+    /// the farther the archer up there shoots.
+    /// </summary>
+    public static class Lookouts
+    {
+        public const int Most = 6;
+        /// <summary>Blocks of height for each extra share of warning: 6 blocks up, twice the warning; 12, three times.</summary>
+        public const float BlocksPerWarning = 6f;
+        public const float MostWarningFactor = 3f;
+        /// <summary>The bow reaches this much farther for each block the archer stands above the ground around.</summary>
+        public const float ReachPerBlock = 0.6f;
+        public const float MostReachBonus = 6f;
+        /// <summary>How long an archer keeps watch before seeing to themselves (eating, sleeping).</summary>
+        public const float WatchSeconds = WorldTime.DayLength / 24f;
+
+        public static DynamicBuffer<LookoutPost> Of(EntityManager em)
+        {
+            Entity colony = Colony.Ensure(em);
+            if (!em.HasBuffer<LookoutPost>(colony)) em.AddBuffer<LookoutPost>(colony);
+            return em.GetBuffer<LookoutPost>(colony);
+        }
+
+        public static bool IsPost(EntityManager em, int3 cell)
+        {
+            foreach (LookoutPost p in Of(em)) if (p.Cell.Equals(cell)) return true;
+            return false;
+        }
+
+        /// <summary>Mark a post there, or take away the one there. False when there are already the most.</summary>
+        public static bool Toggle(EntityManager em, int3 cell, out bool added)
+        {
+            DynamicBuffer<LookoutPost> posts = Of(em);
+            for (int i = 0; i < posts.Length; i++)
+                if (posts[i].Cell.Equals(cell)) { posts.RemoveAt(i); added = false; return true; }
+            added = true;
+            if (posts.Length >= Most) return false;
+            posts.Add(new LookoutPost { Cell = cell });
+            return true;
+        }
+
+        /// <summary>
+        /// How high a post stands above the ground around it: the drop to the lowest of the
+        /// grounds three blocks off on each side (the tower's foot, a cliff below it).
+        /// </summary>
+        public static int Height(ref VoxelReader w, int3 post)
+        {
+            int lowest = post.y;
+            foreach (int3 side in new[] { new int3(3, 0, 0), new int3(-3, 0, 0), new int3(0, 0, 3), new int3(0, 0, -3) })
+            {
+                int3 c = post + side;
+                int y = c.y;
+                // Down to the first solid ground (a little way at most).
+                while (y > post.y - 32 && !w.IsSolid(new int3(c.x, y - 1, c.z))) y--;
+                lowest = math.min(lowest, y);
+            }
+            return math.max(0, post.y - lowest);
+        }
+
+        /// <summary>How many times earlier a raid is seen with a lookout this many blocks up.</summary>
+        public static float WarningFactor(int height) => math.min(MostWarningFactor, 1f + height / BlocksPerWarning);
+
+        public static float ReachBonus(int height) => math.min(MostReachBonus, height * ReachPerBlock);
+
+        /// <summary>Is this villager keeping watch at a post now (up there, the watch begun)?</summary>
+        public static bool OnWatch(EntityManager em, Entity v, out int3 post)
+        {
+            post = default;
+            if (!em.HasComponent<VillagerTask>(v)) return false;
+            VillagerTask t = em.GetComponentData<VillagerTask>(v);
+            if (t.Kind != TaskKind.Lookout || t.Step < 2) return false;
+            post = t.Target;
+            return em.GetComponentData<VillagerBody>(v).Feet.Equals(post);
+        }
+    }
+}

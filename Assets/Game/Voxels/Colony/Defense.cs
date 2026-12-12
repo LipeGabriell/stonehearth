@@ -516,8 +516,11 @@ namespace Hearth.Village
                 return;
             }
             OrcCamp camp = em.GetComponentData<OrcCamp>(colony);
-            float warn = Combat.WarningHours * (HasWatchtower() ? 2f : 1f) * WorldTime.DayLength / 24f;
-            if (!em.HasComponent<RaidWarning>(colony) && now >= camp.NextRaid - warn)
+            // Seen coming earlier from high up: a lookout on watch (or an old wooden watchtower).
+            float hour = WorldTime.DayLength / 24f;
+            bool soon = !em.HasComponent<RaidWarning>(colony) && now >= camp.NextRaid - Combat.WarningHours * Lookouts.MostWarningFactor * hour;
+            float warn = Combat.WarningHours * (soon ? WatchFactor() : 1f) * hour;
+            if (soon && now >= camp.NextRaid - warn)
             {
                 int people;
                 using (var q = em.CreateEntityQuery(typeof(Villager))) people = q.CalculateEntityCount();
@@ -543,6 +546,24 @@ namespace Hearth.Village
                 em.SetComponentData(colony, camp);
             }
         }
+
+        /// <summary>How many times earlier a raid is seen: by the highest lookout on watch, or
+        /// twice with a wooden watchtower (from an old save; it is no longer made).</summary>
+        float WatchFactor()
+        {
+            EntityManager em = EntityManager;
+            float factor = HasWatchtower() ? 2f : 1f;
+            VoxelReader world = VoxelReader.Create(em);
+            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerTask), typeof(VillagerBody));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity v in all)
+                if (Lookouts.OnWatch(em, v, out int3 post))
+                    factor = math.max(factor, Lookouts.WarningFactor(Lookouts.Height(ref world, post)));
+            return factor;
+        }
+
+        /// <summary>Archers on watch at a post: how much farther their bows reach from up there.</summary>
+        readonly Dictionary<Entity, float> _watchReach = new Dictionary<Entity, float>();
 
         bool HasWatchtower()
         {
@@ -627,6 +648,10 @@ namespace Hearth.Village
                     if (Professions.Fights(villager.Profession))
                         fighters.Add((v, at, villager.Profession, em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default));
                 }
+            _watchReach.Clear();
+            foreach (var f in fighters)
+                if (f.p == Profession.Archer && Lookouts.OnWatch(em, f.v, out int3 post))
+                    _watchReach[f.v] = Lookouts.ReachBonus(Lookouts.Height(ref world, post));
 
             foreach (Entity e in raiders)
             {
@@ -636,7 +661,7 @@ namespace Hearth.Village
                 bool hurt = false, engaged = false;
                 foreach (var f in fighters)
                 {
-                    float reach = f.p == Profession.Archer ? Combat.BowReach : Combat.MeleeReach;
+                    float reach = f.p == Profession.Archer ? Combat.BowReach + (_watchReach.TryGetValue(f.v, out float up) ? up : 0f) : Combat.MeleeReach;
                     float d = math.distance(f.at, r.Position);
                     if (f.p != Profession.Archer && d <= Combat.HoldReach) engaged = true; // held by the guard coming at it
                     if (d > reach) continue;

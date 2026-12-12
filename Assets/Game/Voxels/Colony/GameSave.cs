@@ -120,6 +120,8 @@ namespace Hearth.Village
             public List<int> cavesFound = new List<int>();
             /// <summary>Defence: difficulty, stance, rally, alert; the orc camp and a raid on its way.</summary>
             public int difficulty, stance; public bool hasRally, alert; public V3 rally;
+            /// <summary>Lookout posts marked high up (none in older saves).</summary>
+            public List<V3> lookouts = new List<V3>();
             public bool hasCamp; public int campX, campZ, raids; public double nextRaid;
             public bool raidComing; public double raidAt; public int raidStrength; public bool raidChief;
             /// <summary>What the trapper does with a catch (0 let go, 1 a pet, 2 meat).</summary>
@@ -178,6 +180,13 @@ namespace Hearth.Village
         }
 
         public static string Folder => Path.Combine(Application.persistentDataPath, "aconchego");
+        static List<V3> LookoutsOf(EntityManager em)
+        {
+            var list = new List<V3>();
+            foreach (LookoutPost p in Lookouts.Of(em)) list.Add(new V3(p.Cell));
+            return list;
+        }
+
         static string WorldFile(string folder) => Path.Combine(folder, "world.vox");
         static string ColonyFile(string folder) => Path.Combine(folder, "colony.json");
 
@@ -215,6 +224,7 @@ namespace Hearth.Village
                 catchPolicy = (int)TrapperRules.Of(em),
                 difficulty = (int)Defense.Rules(em).Difficulty, stance = (int)Defense.Rules(em).Stance,
                 hasRally = Defense.Rules(em).HasRally, rally = new V3(Defense.Rules(em).Rally), alert = Defense.Rules(em).Alert,
+                lookouts = LookoutsOf(em),
                 hasCamp = em.HasComponent<OrcCamp>(colony),
                 campX = em.HasComponent<OrcCamp>(colony) ? em.GetComponentData<OrcCamp>(colony).Location.x : 0,
                 campZ = em.HasComponent<OrcCamp>(colony) ? em.GetComponentData<OrcCamp>(colony).Location.y : 0,
@@ -498,6 +508,8 @@ namespace Hearth.Village
             }
             if (dto.catchPolicy != 0) TrapperRules.Set(em, (CatchPolicy)dto.catchPolicy);
             Defense.SetRules(em, new DefenseRules { Difficulty = (Difficulty)dto.difficulty, Stance = (Stance)dto.stance, HasRally = dto.hasRally, Rally = dto.rally.I, Alert = dto.alert });
+            if (dto.lookouts != null)
+                foreach (V3 post in dto.lookouts) Lookouts.Toggle(em, post.I, out _);
             if (dto.hasCamp) em.AddComponentData(colony, new OrcCamp { Location = new int2(dto.campX, dto.campZ), Raids = dto.raids, NextRaid = dto.nextRaid });
             if (dto.raidComing) em.AddComponentData(colony, new RaidWarning { ArriveAt = dto.raidAt, Strength = dto.raidStrength, Chief = dto.raidChief });
             if (dto.pets != null)

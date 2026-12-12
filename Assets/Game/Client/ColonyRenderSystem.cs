@@ -132,6 +132,7 @@ namespace Hearth.Client
             using (NativeArray<Entity> fields = _fields.ToEntityArray(Allocator.Temp))
                 foreach (Entity f in fields) DrawField(em, f, time);
             DrawPens(em, time);
+            DrawLookouts(em, time);
             DrawPets(em);
             DrawRaiders(em, time);
 
@@ -152,6 +153,20 @@ namespace Hearth.Client
                 }
             }
             CubeFx.Flush();
+        }
+
+        /// <summary>Lookout posts: a little pennant on a pole at the corner of the post's cell.</summary>
+        static void DrawLookouts(EntityManager em, float time)
+        {
+            Entity colony = Colony.Ensure(em);
+            if (!em.HasBuffer<LookoutPost>(colony)) return;
+            foreach (LookoutPost p in em.GetBuffer<LookoutPost>(colony))
+            {
+                var corner = new Vector3(p.Cell.x + 0.85f, p.Cell.y, p.Cell.z + 0.85f);
+                Cubes.Draw(Matrix4x4.TRS(corner + new Vector3(0f, 0.6f, 0f), Quaternion.identity, new Vector3(0.08f, 1.2f, 0.08f)), Cozy.WoodDark, false);
+                float wave = Mathf.Sin(time * 3f + p.Cell.x) * 0.04f;
+                Cubes.Draw(Matrix4x4.TRS(corner + new Vector3(-0.2f, 1.05f + wave, 0f), Quaternion.identity, new Vector3(0.36f, 0.22f, 0.04f)), Cozy.Terracotta, false);
+            }
         }
 
         static void DrawCrates(Vector3 feet, Item item, int count)

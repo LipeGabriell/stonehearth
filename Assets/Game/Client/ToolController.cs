@@ -49,6 +49,8 @@ namespace Hearth.Client
         Rally,
         /// <summary>Drag over the tops of walls: a roof alone, in the chosen shape.</summary>
         Roof,
+        /// <summary>Click the top of a block (a tower one built): an archer keeps watch there; click a post to take it away.</summary>
+        Lookout,
     }
 
     /// <summary>
@@ -131,6 +133,7 @@ namespace Hearth.Client
             Tool.Pasture => "Arraste no chão para cercar um pasto para ovelhas (o pastor cuida delas).",
             Tool.Fence => "Clique onde a cerca começa e onde termina. Para um portão, use Colocar › Portão.",
             Tool.Rally => "Clique no chão para marcar o ponto de reunião dos guardas.",
+            Tool.Lookout => "Clique no alto da sua torre para marcar um posto de vigia (o arqueiro sobe por escada). Clique num posto para tirá-lo.",
             _ => "Clique num aldeão para ver seus detalhes.",
         };
 
@@ -271,6 +274,19 @@ namespace Hearth.Client
                         Message = check.Ok ? $"{_pendingBlocks.Count} blocos planejados." : "Não dá: " + check;
                         Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
                         if (check.Ok) _pendingBlocks.Clear();
+                    }
+                    break;
+                }
+                case Tool.Lookout:
+                {
+                    if (_hover.Normal.y != 1) return;
+                    DrawRect(feet - new int3(0, 1, 0), feet - new int3(0, 1, 0));
+                    if (m.leftButton.wasPressedThisFrame && !overUi)
+                    {
+                        bool ok = Lookouts.Toggle(Em, feet, out bool added);
+                        Message = !ok ? $"Já há {Lookouts.Most} postos de vigia." : added ? "Posto de vigia marcado: um arqueiro sobe para vigiar." : "Posto de vigia tirado.";
+                        Sounds.Ui(ok ? "confirm" : "error", 0.4f);
+                        SetTool(Tool.Select);
                     }
                     break;
                 }

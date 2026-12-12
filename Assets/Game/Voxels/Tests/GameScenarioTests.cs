@@ -432,7 +432,9 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(breadMade, 0, "grain was grown, milled and baked: " + em.GetComponentData<ProductionOrder>(order).Blocked);
         }
 
-        [Test]
+        // Wall-clock frame times: with other Unity runs sharing the machine they say nothing about
+        // the game, so it runs with the stress benchmarks, on a quiet machine.
+        [Test, Category("Stress")]
         public void TwelveVillagers_StayWithinTheFrameBudget()
         {
             using var world = new Unity.Entities.World("Twelve");

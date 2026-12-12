@@ -445,6 +445,7 @@ namespace Hearth.Village
             {
                 _finishedSeen = Hearth.Voxels.Construction.ConstructionSystem.Finished;
                 _noWay.Clear();
+                _lookoutBlocked.Clear(); // a ladder up a tower may have just been built
             }
             // Somewhere that could not be reached a moment ago is not searched for again until the
             // ground around it has changed (a scaffold, a ladder, a wall taken down: after a short
