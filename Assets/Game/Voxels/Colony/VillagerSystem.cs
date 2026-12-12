@@ -103,6 +103,7 @@ namespace Hearth.Village
             using (var captiveQuery = EntityManager.CreateEntityQuery(typeof(Captive))) _anyCaptive = !captiveQuery.IsEmpty;
             using (var raidQuery = EntityManager.CreateEntityQuery(typeof(Raider))) _raid = !raidQuery.IsEmpty;
             _defense = Defense.Rules(EntityManager);
+            NavIslands.Update(EntityManager);
             CheerBySquare();
             FindLights();
             _festival = Spending.FestivalOn(EntityManager);
@@ -427,6 +428,8 @@ namespace Hearth.Village
             // pause) or, if nothing changes there, until its wait runs out.
             // Remembered per goals and per starting place (its subchunk): from somewhere else the
             // way may well exist, and the ground watched for changes is round both ends.
+            // The islands first: a goal on no island the villager stands on needs no search at all.
+            if (NavIslands.Ask(em, feet, goals) == Reach.No) return false;
             ulong key = GoalsKey(goals, feet);
             if (_noWay.TryGetValue(key, out NoWay no) && _now < no.Until
                 && (_now < no.Failed + RetryAfterAChange || EditsNear(goals, feet) == no.Edits))
@@ -469,15 +472,19 @@ namespace Hearth.Village
 
         /// <summary>How many edits the subchunks holding the first goals (and those just above and
         /// below) have had: it moves when something is built or dug near them.</summary>
-        EntityQuery _voxelWorld;
+        EntityQuery _voxelWorld, _voxelConfig;
 
         int EditsNear(List<int3> goals, int3 start)
         {
             EntityManager em = EntityManager;
-            if (_voxelWorld == default) _voxelWorld = em.CreateEntityQuery(typeof(VoxelWorldState), typeof(VoxelWorldConfig));
-            if (_voxelWorld.IsEmpty) return 0;
+            if (_voxelWorld == default)
+            {
+                _voxelWorld = em.CreateEntityQuery(typeof(VoxelWorldState));
+                _voxelConfig = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            }
+            if (_voxelWorld.IsEmpty || _voxelConfig.IsEmpty) return 0;
             NativeHashMap<int3, Entity> loaded = _voxelWorld.GetSingleton<VoxelWorldState>().LoadedSubchunks;
-            int3 size = _voxelWorld.GetSingleton<VoxelWorldConfig>().SubchunkSize;
+            int3 size = _voxelConfig.GetSingleton<VoxelWorldConfig>().SubchunkSize;
             int sum = 0;
             int3 last = new int3(int.MinValue);
             for (int g = -1; g < goals.Count && g < 4; g++)

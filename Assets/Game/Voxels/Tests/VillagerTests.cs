@@ -706,6 +706,53 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(3, InStock(Item.Honey) + GroundItems(Item.Honey), "two combs and half again, from the beekeeper");
         }
 
+        /// <summary>The islands: a plateau four blocks high is cut off (and the search agrees, and
+        /// no "no" is ever wrong), until a ladder goes up its side.</summary>
+        [Test]
+        public void Islands_KnowAPlateauIsCutOff_UntilALadderGoesUp()
+        {
+            for (int x = 38; x <= 43; x++)
+            for (int z = 24; z <= 29; z++)
+            for (int y = Floor; y <= Floor + 3; y++)
+                VoxelWorldBootstrap.RequestEdit(_em, new int3(x, y, z), BlockIds.Stone);
+            Tick();
+            NavIslands.LabelAll(_em);
+            var ground = new int3(30, Floor, 24);
+            var top = new int3(40, Floor + 4, 26);
+            var path = new List<int3>();
+            VoxelReader w = VoxelReader.Create(_em);
+            Assert.IsTrue(Nav.IsStandable(ref w, ground) && Nav.IsStandable(ref w, top));
+            Assert.AreEqual(Reach.No, NavIslands.Ask(_em, ground, new List<int3> { top }), "the plateau is an island");
+            Assert.IsFalse(Nav.FindPath(ref w, ground, new List<int3> { top }, path), "and the search agrees");
+            Assert.AreEqual(Reach.Maybe, NavIslands.Ask(_em, ground, new List<int3> { top, new int3(34, Floor, 28) }), "one goal on the ground is enough");
+
+            // Never a wrong "no": every pair the islands turn down, the search turns down too.
+            var cells = new List<int3>();
+            for (int x = 17; x <= 46; x += 3)
+            for (int z = 17; z <= 30; z += 3)
+            for (int y = Floor; y <= Floor + 4; y++)
+                if (Nav.IsStandable(ref w, new int3(x, y, z))) cells.Add(new int3(x, y, z));
+            int no = 0;
+            for (int i = 0; i < cells.Count; i += 4)
+            foreach (int3 b in cells)
+            {
+                var one = new List<int3> { b };
+                if (NavIslands.Ask(_em, cells[i], one) != Reach.No) continue;
+                no++;
+                Assert.IsFalse(Nav.FindPath(ref w, cells[i], one, path), $"the islands said no from {cells[i]} to {b}, but there is a way");
+            }
+            Assert.Greater(no, 0, "some pairs were turned down");
+
+            // A ladder up the side: one island, and the way is there.
+            for (int y = Floor; y <= Floor + 3; y++)
+                VoxelWorldBootstrap.RequestEdit(_em, new int3(37, y, 26), BlockIds.Ladder);
+            Tick();
+            NavIslands.LabelAll(_em);
+            w = VoxelReader.Create(_em);
+            Assert.AreEqual(Reach.Maybe, NavIslands.Ask(_em, ground, new List<int3> { top }), "the ladder joins them");
+            Assert.IsTrue(Nav.FindPath(ref w, ground, new List<int3> { top }, path), "and there is a way up");
+        }
+
         [Test]
         public void Cook_MakesStew_AtTheOven()
         {

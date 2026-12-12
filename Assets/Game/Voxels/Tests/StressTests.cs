@@ -208,6 +208,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 90; i++) c.Tick(false); // warm up
             c.ResetClock();
             Nav.FailureLog = new List<(int3, int3, int, bool)>();
+            NavIslands.Refused = NavIslands.Rebuilt = 0;
             const int frames = 2700; // a minute and a half of play at 30 fps, six game minutes at 4x
             for (int i = 0; i < frames; i++)
             {
@@ -219,7 +220,7 @@ namespace Hearth.Voxels.Tests
                 }
             }
             c.AssertSane("the end");
-            Debug.Log($"[Stress] forty, failed searches: {FailureSummary(Nav.FailureLog)}");
+            Debug.Log($"[Stress] forty, failed searches: {FailureSummary(Nav.FailureLog)}; turned down by the islands without a search: {NavIslands.Refused}, columns labelled: {NavIslands.Rebuilt}");
             Nav.FailureLog = null;
             Debug.Log($"[Stress] 40 villagers, every system, 4x: {c.Average:0.00} ms a frame on average, worst {c.Worst:0.0} ms, {c.Slow} frames over 16 ms ({c.SlowFromPaths} of them mostly path search, worst search frame {c.WorstPathMs:0.0} ms); by system: {c.Costs()}");
             Assert.Less(c.Average, 10.0, "the whole simulation per frame with forty villagers");

@@ -172,8 +172,12 @@ namespace Hearth.Village
             Neighbours(ref w, p, ref result, goals, backwards, start, ref none);
         }
 
-        /// <summary>The same, remembering cells in `memo` (a search's own) when it is given.</summary>
         static void Neighbours(ref VoxelReader w, int3 p, ref NativeList<NavStep> result, NativeArray<int3> goals, bool backwards, int3 start, ref NativeHashMap<int3, byte> memo)
+            => Neighbours(ref w, p, ref result, goals, backwards, start, ref memo, false);
+
+        /// <summary>The same, remembering cells in `memo` (a search's own) when it is given; with
+        /// `terrain`, placed objects are ignored (the islands: only blocks keep people apart).</summary>
+        static void Neighbours(ref VoxelReader w, int3 p, ref NativeList<NavStep> result, NativeArray<int3> goals, bool backwards, int3 start, ref NativeHashMap<int3, byte> memo, bool terrain)
         {
             result.Clear();
             for (int s = 0; s < 8; s++)
@@ -186,14 +190,14 @@ namespace Hearth.Village
                     int dy = k == 0 ? 0 : (k & 1) == 1 ? (k + 1) / 2 : -(k / 2);
                     if (diagonal && dy != 0) continue;
                     var q = new int3(p.x + d.x, p.y + dy, p.z + d.y);
-                    if (!CanEnterM(ref w, q, goals, backwards, start, ref memo)) continue;
+                    if (terrain ? !IsStandable(ref w, q) : !CanEnterM(ref w, q, goals, backwards, start, ref memo)) continue;
                     // Room for the head while stepping up or down.
-                    if (dy > 0 && !ClearM(ref w, p + new int3(0, Body, 0), dy, ref memo)) continue;
-                    if (dy < 0 && !ClearM(ref w, q + new int3(0, Body, 0), -dy, ref memo)) continue;
+                    if (dy > 0 && !(terrain ? ClearOfBlocks(ref w, p + new int3(0, Body, 0), dy) : ClearM(ref w, p + new int3(0, Body, 0), dy, ref memo))) continue;
+                    if (dy < 0 && !(terrain ? ClearOfBlocks(ref w, q + new int3(0, Body, 0), -dy) : ClearM(ref w, q + new int3(0, Body, 0), -dy, ref memo))) continue;
                     if (diagonal)
                     {
-                        if (!ClearM(ref w, new int3(p.x + d.x, p.y, p.z), Body, ref memo)) continue;
-                        if (!ClearM(ref w, new int3(p.x, p.y, p.z + d.y), Body, ref memo)) continue;
+                        if (!(terrain ? ClearOfBlocks(ref w, new int3(p.x + d.x, p.y, p.z), Body) : ClearM(ref w, new int3(p.x + d.x, p.y, p.z), Body, ref memo))) continue;
+                        if (!(terrain ? ClearOfBlocks(ref w, new int3(p.x, p.y, p.z + d.y), Body) : ClearM(ref w, new int3(p.x, p.y, p.z + d.y), Body, ref memo))) continue;
                     }
                     result.Add(new NavStep { Cell = q, Cost = (diagonal ? 1.414f : 1f) * FloorFactor(w.Block(q - new int3(0, 1, 0))) + math.abs(dy) * 0.6f });
                     if (!backwards) break;
@@ -211,13 +215,13 @@ namespace Hearth.Village
                 if (IsLadder(ref w, p) || IsLadder(ref w, p + new int3(0, 1, 0)))
                 {
                     var up = p + new int3(0, 1, 0);
-                    if (IsWalkable(ref w, up) || (IsLadder(ref w, up) && Clear(ref w, up, Body)))
+                    if ((terrain ? IsStandable(ref w, up) : IsWalkable(ref w, up)) || (IsLadder(ref w, up) && (terrain ? ClearOfBlocks(ref w, up, Body) : Clear(ref w, up, Body))))
                         result.Add(new NavStep { Cell = up, Cost = 1.5f });
                 }
                 if (IsLadder(ref w, p - new int3(0, 1, 0)))
                 {
                     var down = p - new int3(0, 1, 0);
-                    if (Clear(ref w, down, Body))
+                    if (terrain ? ClearOfBlocks(ref w, down, Body) : Clear(ref w, down, Body))
                         result.Add(new NavStep { Cell = down, Cost = 1.5f });
                 }
             }
@@ -232,7 +236,7 @@ namespace Hearth.Village
                     int top = side.y;
                     while (w.Block(new int3(side.x, top + 1, side.z)) == BlockIds.Scaffold) top++;
                     var onTop = new int3(side.x, top + 1, side.z);
-                    bool can = backwards ? CanEnter(ref w, onTop, goals, true, start) : IsWalkable(ref w, onTop);
+                    bool can = terrain ? IsStandable(ref w, onTop) : backwards ? CanEnter(ref w, onTop, goals, true, start) : IsWalkable(ref w, onTop);
                     if (top - side.y >= MaxClimb && can)
                         result.Add(new NavStep { Cell = onTop, Cost = 1f + (top - side.y) * 1.2f });
                 }
@@ -250,7 +254,7 @@ namespace Hearth.Village
                     {
                         int2 d = Step(s);
                         var beside = new int3(p.x + d.x, y, p.z + d.y);
-                        bool can = backwards ? CanEnter(ref w, beside, goals, true, start) : IsWalkable(ref w, beside);
+                        bool can = terrain ? IsStandable(ref w, beside) : backwards ? CanEnter(ref w, beside, goals, true, start) : IsWalkable(ref w, beside);
                         if (can) result.Add(new NavStep { Cell = beside, Cost = 1f + (p.y - y) * 1.2f });
                     }
                 }
@@ -268,6 +272,108 @@ namespace Hearth.Village
                 best = math.min(best, flat + d.y * 0.6f);
             }
             return goals.Length > 8 ? best * 0.5f : best; // stay admissible-ish with many goals
+        }
+
+        // ------------------------------------------------------------------ islands
+
+        /// <summary>
+        /// One subchunk column of ground for the islands: its standing cells (one pass down each
+        /// column, then the exact check), flood-filled into regions by the terrain-only steps
+        /// both ways (every cell it reaches and every cell that reaches it), and the steps that
+        /// leave the column (to join regions across columns).
+        /// </summary>
+        [BurstCompile(DisableSafetyChecks = true)]
+        public static void FloodColumn(ref VoxelReader w, in int2 column, in int2 size, int lowest, int highest,
+            ref NativeList<int3> cells, ref NativeList<int> region, ref NativeList<int3> linkFrom, ref NativeList<int3> linkTo,
+            ref NativeHashMap<int3, int> index, ref NativeList<NavStep> steps, ref NativeList<int> queue, out int regions)
+        {
+            cells.Clear(); region.Clear(); linkFrom.Clear(); linkTo.Clear(); index.Clear(); queue.Clear();
+            regions = 0;
+            int x0 = column.x * size.x, z0 = column.y * size.y;
+            for (int z = 0; z < size.y; z++)
+            for (int x = 0; x < size.x; x++)
+            {
+                // Down the column: a cell over something solid with room above, or by a ladder.
+                bool solidAbove = false;
+                int air = Body; // above the loaded part counts as open
+                for (int y = highest + Body; y >= lowest; y--)
+                {
+                    var c = new int3(x0 + x, y, z0 + z);
+                    ushort block = w.Block(c);
+                    bool solid = w.IsSolidBlock(block);
+                    bool ladder = block == BlockIds.Ladder;
+                    if (y <= highest && (ladder || (!solid && (w.IsSolid(c - new int3(0, 1, 0)) || w.Block(c - new int3(0, 1, 0)) == BlockIds.Ladder) && air >= Body - 1)))
+                    {
+                        if (IsStandable(ref w, c) && !index.ContainsKey(c))
+                        {
+                            index.Add(c, cells.Length);
+                            cells.Add(c);
+                            region.Add(-1);
+                        }
+                    }
+                    air = solid ? 0 : air + 1;
+                    solidAbove = solid;
+                }
+            }
+            NativeArray<int3> none = default;
+            NativeHashMap<int3, byte> noMemo = default;
+            int3 nowhere = new int3(int.MinValue);
+            for (int i = 0; i < cells.Length; i++)
+            {
+                if (region[i] >= 0) continue;
+                int r = regions++;
+                region[i] = r;
+                queue.Clear();
+                queue.Add(i);
+                for (int head = 0; head < queue.Length; head++)
+                {
+                    int3 c = cells[queue[head]];
+                    for (int pass = 0; pass < 2; pass++)
+                    {
+                        Neighbours(ref w, c, ref steps, none, pass == 1, nowhere, ref noMemo, true);
+                        for (int s = 0; s < steps.Length; s++)
+                        {
+                            int3 n = steps[s].Cell;
+                            if (index.TryGetValue(n, out int j))
+                            {
+                                if (region[j] < 0) { region[j] = r; queue.Add(j); }
+                            }
+                            else if (n.x < x0 || n.x >= x0 + size.x || n.z < z0 || n.z >= z0 + size.y)
+                            {
+                                linkFrom.Add(c);
+                                linkTo.Add(n);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        static int Find(ref NativeHashMap<int, int> parent, int a)
+        {
+            int root = a;
+            while (parent.TryGetValue(root, out int p) && p != root) root = p;
+            while (parent.TryGetValue(a, out int p) && p != root) { parent[a] = root; a = p; }
+            return root;
+        }
+
+        /// <summary>The islands: regions joined by every step between columns (union-find), each
+        /// region given its island's number.</summary>
+        [BurstCompile(DisableSafetyChecks = true)]
+        public static void LabelIslands(ref NativeHashMap<int3, int> cellRegion, ref NativeParallelMultiHashMap<int2, int3x2> links, ref NativeHashMap<int, int> island)
+        {
+            island.Clear();
+            using (var regions = cellRegion.GetValueArray(Allocator.Temp))
+                foreach (int r in regions) island.TryAdd(r, r);
+            using (var all = links.GetValueArray(Allocator.Temp))
+                foreach (int3x2 link in all)
+                {
+                    if (!cellRegion.TryGetValue(link.c0, out int a) || !cellRegion.TryGetValue(link.c1, out int b)) continue;
+                    int ra = Find(ref island, a), rb = Find(ref island, b);
+                    if (ra != rb) island[math.max(ra, rb)] = math.min(ra, rb);
+                }
+            using (var keys = island.GetKeyArray(Allocator.Temp))
+                foreach (int r in keys) island[r] = Find(ref island, r);
         }
 
         // ------------------------------------------------------------------ the search
