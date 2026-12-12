@@ -3,7 +3,11 @@ using Unity.Entities;
 
 namespace Hearth.Voxels.Construction
 {
-    /// <summary>Everything a villager can carry, store, craft or trade.</summary>
+    /// <summary>
+    /// Everything a villager can carry, store, craft or trade. Saved as its number: a new item
+    /// goes at the end (and becomes <see cref="ItemCatalog.Last"/>), with its own case in every
+    /// ItemCatalog switch; a missing case is reported as an error, not quietly drawn as a chair.
+    /// </summary>
     public enum Item : byte
     {
         Log = 0,
@@ -23,6 +27,79 @@ namespace Hearth.Voxels.Construction
         Chair = 14,
         Apple = 15,
         Orange = 16,
+        Coal = 17,
+        CopperOre = 18,
+        IronOre = 19,
+        GoldOre = 20,
+        Chest = 21,
+        Crate = 22,
+        Wheelbarrow = 23,
+        Stew = 24,
+        ApplePie = 25,
+        IronBar = 26,
+        CopperBar = 27,
+        IronPickaxe = 28,
+        IronAxe = 29,
+        Sword = 30,
+        StoneBrick = 31,
+        /// <summary>The smith's tool (taken up to become a smith).</summary>
+        Hammer = 32,
+        /// <summary>The mason's tool.</summary>
+        Chisel = 33,
+        TinOre = 34,
+        SilverOre = 35,
+        BronzeBar = 36,
+        /// <summary>Dark stone, dug from the dark rock: the dark bricks.</summary>
+        DarkStone = 37,
+        /// <summary>Sandstone, dug from the yellow rock: the sandstone bricks.</summary>
+        Sandstone = 38,
+        /// <summary>Cave mushrooms: plain food, picked in the caverns.</summary>
+        Mushroom = 39,
+        /// <summary>A candle lantern: who carries one works at night as by day.</summary>
+        Lantern = 40,
+        Carrot = 41,
+        Turnip = 42,
+        Corn = 43,
+        Pumpkin = 44,
+        /// <summary>Flax: the weaver's fibre (for later), sold meanwhile.</summary>
+        Flax = 45,
+        /// <summary>Dye from the dye flower: for cloth and paint (for later), sold meanwhile.</summary>
+        Dye = 46,
+        /// <summary>A tree sapling, left by a felled tree: an experienced farmer plants it.</summary>
+        Sapling = 47,
+        /// <summary>The fisher's rod (makes a villager a fisher).</summary>
+        FishingRod = 48,
+        /// <summary>A raw fish: plain food, better roasted.</summary>
+        Fish = 49,
+        RoastFish = 50,
+        Honey = 51,
+        /// <summary>Beeswax: candles are made of it.</summary>
+        Wax = 52,
+        Candle = 53,
+        /// <summary>Herbs, found with the berries: for tea.</summary>
+        Herbs = 54,
+        /// <summary>Herbal tea: drinking it cures a cold.</summary>
+        HerbalTea = 55,
+        Egg = 56,
+        /// <summary>Wool, shorn from the sheep: sold, or for the weaver later.</summary>
+        Wool = 57,
+        /// <summary>The shepherd's crook (makes a villager a shepherd).</summary>
+        Crook = 58,
+        Meat = 59,
+        /// <summary>The trapper's snares (makes a villager a trapper).</summary>
+        Snare = 60,
+        /// <summary>The archer's bow.</summary>
+        Bow = 61,
+        /// <summary>The knight's shield.</summary>
+        Shield = 62,
+        /// <summary>The healer's bandages.</summary>
+        Bandage = 63,
+        /// <summary>An iron helmet: a fighter is harder to knock down.</summary>
+        Helmet = 64,
+        /// <summary>A padded wool vest: a little protection.</summary>
+        Vest = 65,
+        /// <summary>The orc chief's banner, taken: a trophy for the village (beauty).</summary>
+        Trophy = 66,
     }
 
     /// <summary>
@@ -32,8 +109,8 @@ namespace Hearth.Voxels.Construction
     /// </summary>
     public struct ColonyStock : IComponentData
     {
-        public const int ItemCount = 17;
-        FixedList128Bytes<int> _counts; // room for 31 items
+        public const int ItemCount = ItemCatalog.Count;
+        FixedList512Bytes<int> _counts; // room for 127 items
 
         public int Log { get => Get(Item.Log); set => Set(Item.Log, value); }
         public int Plank { get => Get(Item.Plank); set => Set(Item.Plank, value); }
@@ -98,6 +175,17 @@ namespace Hearth.Voxels.Construction
     /// <summary>Names, colours and values of items. Prototype numbers.</summary>
     public static class ItemCatalog
     {
+        /// <summary>The last item of the enum: move it when an item is added at the end.</summary>
+        public const Item Last = Item.Trophy;
+        public const int Count = (int)Last + 1;
+
+        /// <summary>An item a switch has no case for: reported (tests fail on it), never silent.</summary>
+        static T Missing<T>(Item item, T fallback, string what)
+        {
+            UnityEngine.Debug.LogError($"ItemCatalog: item {item} ({(int)item}) não tem {what}.");
+            return fallback;
+        }
+
         public static string Name(Item item) => item switch
         {
             Item.Log => "Tora",
@@ -116,7 +204,58 @@ namespace Hearth.Voxels.Construction
             Item.Table => "Mesa",
             Item.Apple => "Maçã",
             Item.Orange => "Laranja",
-            _ => "Cadeira",
+            Item.Coal => "Carvão",
+            Item.CopperOre => "Minério de cobre",
+            Item.IronOre => "Minério de ferro",
+            Item.GoldOre => "Minério de ouro",
+            Item.Chair => "Cadeira",
+            Item.Chest => "Baú",
+            Item.Crate => "Caixote",
+            Item.Wheelbarrow => "Carrinho de mão",
+            Item.Stew => "Ensopado",
+            Item.ApplePie => "Torta de maçã",
+            Item.IronBar => "Barra de ferro",
+            Item.CopperBar => "Barra de cobre",
+            Item.IronPickaxe => "Picareta de ferro",
+            Item.IronAxe => "Machado de ferro",
+            Item.Sword => "Espada",
+            Item.StoneBrick => "Tijolo de pedra",
+            Item.Hammer => "Martelo",
+            Item.Chisel => "Cinzel",
+            Item.TinOre => "Minério de estanho",
+            Item.SilverOre => "Minério de prata",
+            Item.BronzeBar => "Barra de bronze",
+            Item.DarkStone => "Pedra escura",
+            Item.Sandstone => "Arenito",
+            Item.Mushroom => "Cogumelos",
+            Item.Lantern => "Lanterna",
+            Item.Carrot => "Cenoura",
+            Item.Turnip => "Nabo",
+            Item.Corn => "Milho",
+            Item.Pumpkin => "Abóbora",
+            Item.Flax => "Linho",
+            Item.Dye => "Tinta",
+            Item.Sapling => "Muda de árvore",
+            Item.FishingRod => "Vara de pescar",
+            Item.Fish => "Peixe",
+            Item.RoastFish => "Peixe assado",
+            Item.Honey => "Mel",
+            Item.Wax => "Cera",
+            Item.Candle => "Vela",
+            Item.Herbs => "Ervas",
+            Item.HerbalTea => "Chá de ervas",
+            Item.Egg => "Ovos",
+            Item.Wool => "Lã",
+            Item.Crook => "Cajado",
+            Item.Meat => "Carne",
+            Item.Snare => "Armadilhas",
+            Item.Bow => "Arco",
+            Item.Shield => "Escudo",
+            Item.Bandage => "Ataduras",
+            Item.Helmet => "Elmo de ferro",
+            Item.Vest => "Colete acolchoado",
+            Item.Trophy => "Troféu do chefe",
+            _ => Missing(item, "?", "nome"),
         };
 
         /// <summary>Colour of the crate or bundle that shows the item in the world and in the interface.</summary>
@@ -131,9 +270,57 @@ namespace Hearth.Voxels.Construction
             Item.Berries => new UnityEngine.Color32(178, 74, 108, 255),
             Item.Apple => new UnityEngine.Color32(200, 67, 58, 255),
             Item.Orange => new UnityEngine.Color32(238, 148, 50, 255),
+            Item.Coal => new UnityEngine.Color32(56, 54, 60, 255),
+            Item.CopperOre => new UnityEngine.Color32(92, 166, 142, 255),
+            Item.IronOre => new UnityEngine.Color32(176, 94, 70, 255),
+            Item.GoldOre => new UnityEngine.Color32(236, 190, 66, 255),
             Item.Bed => new UnityEngine.Color32(196, 110, 96, 255),
             Item.Table or Item.Chair => new UnityEngine.Color32(170, 122, 80, 255),
-            _ => new UnityEngine.Color32(120, 128, 140, 255), // tools
+            Item.Chest => new UnityEngine.Color32(150, 104, 66, 255),
+            Item.Crate => new UnityEngine.Color32(200, 160, 104, 255),
+            Item.Wheelbarrow => new UnityEngine.Color32(176, 128, 82, 255),
+            Item.Stew => new UnityEngine.Color32(176, 104, 64, 255),
+            Item.ApplePie => new UnityEngine.Color32(214, 158, 92, 255),
+            Item.IronBar => new UnityEngine.Color32(150, 156, 166, 255),
+            Item.CopperBar => new UnityEngine.Color32(196, 120, 82, 255),
+            Item.IronPickaxe or Item.IronAxe or Item.Sword => new UnityEngine.Color32(176, 184, 194, 255),
+            Item.StoneBrick => new UnityEngine.Color32(150, 156, 163, 255),
+            Item.Hammer or Item.Chisel => new UnityEngine.Color32(140, 145, 150, 255),
+            Item.TinOre => new UnityEngine.Color32(168, 182, 170, 255),
+            Item.SilverOre => new UnityEngine.Color32(214, 222, 232, 255),
+            Item.BronzeBar => new UnityEngine.Color32(196, 146, 82, 255),
+            Item.DarkStone => new UnityEngine.Color32(118, 118, 126, 255),
+            Item.Sandstone => new UnityEngine.Color32(216, 184, 138, 255),
+            Item.Mushroom => new UnityEngine.Color32(190, 120, 96, 255),
+            Item.Lantern => new UnityEngine.Color32(230, 184, 103, 255),
+            Item.Carrot => new UnityEngine.Color32(229, 138, 62, 255),
+            Item.Turnip => new UnityEngine.Color32(239, 230, 214, 255),
+            Item.Corn => new UnityEngine.Color32(240, 200, 80, 255),
+            Item.Pumpkin => new UnityEngine.Color32(224, 138, 52, 255),
+            Item.Flax => new UnityEngine.Color32(138, 166, 216, 255),
+            Item.Dye => new UnityEngine.Color32(192, 70, 110, 255),
+            Item.Sapling => new UnityEngine.Color32(117, 169, 91, 255),
+            Item.FishingRod => new UnityEngine.Color32(172, 129, 82, 255),
+            Item.Fish => new UnityEngine.Color32(141, 180, 200, 255),
+            Item.RoastFish => new UnityEngine.Color32(201, 138, 78, 255),
+            Item.Honey => new UnityEngine.Color32(230, 184, 103, 255),
+            Item.Wax => new UnityEngine.Color32(240, 218, 156, 255),
+            Item.Candle => new UnityEngine.Color32(250, 246, 238, 255),
+            Item.Herbs => new UnityEngine.Color32(110, 140, 92, 255),
+            Item.HerbalTea => new UnityEngine.Color32(160, 120, 70, 255),
+            Item.Egg => new UnityEngine.Color32(245, 236, 218, 255),
+            Item.Wool => new UnityEngine.Color32(239, 226, 204, 255),
+            Item.Crook => new UnityEngine.Color32(143, 105, 66, 255),
+            Item.Meat => new UnityEngine.Color32(184, 110, 94, 255),
+            Item.Snare => new UnityEngine.Color32(138, 104, 72, 255),
+            Item.Bow => new UnityEngine.Color32(143, 105, 66, 255),
+            Item.Shield => new UnityEngine.Color32(120, 128, 150, 255),
+            Item.Bandage => new UnityEngine.Color32(250, 246, 238, 255),
+            Item.Helmet => new UnityEngine.Color32(180, 184, 189, 255),
+            Item.Vest => new UnityEngine.Color32(201, 164, 126, 255),
+            Item.Trophy => new UnityEngine.Color32(178, 72, 60, 255),
+            Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => new UnityEngine.Color32(120, 128, 140, 255),
+            _ => Missing(item, new UnityEngine.Color32(255, 0, 255, 255), "cor"),
         };
 
         /// <summary>Price in coins at a neutral town.</summary>
@@ -147,32 +334,114 @@ namespace Hearth.Voxels.Construction
             Item.Bread => 6,
             Item.Berries => 1,
             Item.Apple or Item.Orange => 2,
+            Item.Coal => 3,
+            Item.CopperOre => 5,
+            Item.IronOre => 6,
+            Item.GoldOre => 18,
             Item.Bed => 30,
             Item.Table => 20,
             Item.Chair => 12,
-            _ => 25,
+            Item.Chest => 22,
+            Item.Crate => 9,
+            Item.Wheelbarrow => 16,
+            Item.Stew => 9,
+            Item.ApplePie => 10,
+            Item.IronBar => 14,
+            Item.CopperBar => 12,
+            Item.IronPickaxe or Item.IronAxe => 45,
+            Item.Sword => 60,
+            Item.StoneBrick => 3,
+            Item.Hammer or Item.Chisel => 25,
+            Item.TinOre => 5,
+            Item.SilverOre => 12,
+            Item.BronzeBar => 16,
+            Item.DarkStone or Item.Sandstone => 1,
+            Item.Mushroom => 1,
+            Item.Lantern => 6,
+            Item.Carrot or Item.Turnip or Item.Corn => 1,
+            Item.Pumpkin => 3,
+            Item.Flax or Item.Dye => 2,
+            Item.Sapling => 2,
+            Item.FishingRod => 20,
+            Item.Fish => 2,
+            Item.RoastFish => 5,
+            Item.Honey => 6,
+            Item.Wax => 3,
+            Item.Candle => 4,
+            Item.Herbs => 1,
+            Item.HerbalTea => 3,
+            Item.Egg => 1,
+            Item.Wool => 3,
+            Item.Crook => 20,
+            Item.Meat => 3,
+            Item.Snare => 18,
+            Item.Bow => 25,
+            Item.Shield => 40,
+            Item.Bandage => 4,
+            Item.Helmet => 45,
+            Item.Vest => 15,
+            Item.Trophy => 80,
+            Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => 25,
+            _ => Missing(item, 1, "valor"),
         };
 
         /// <summary>How much of the food need one portion fills (0 for things you cannot eat).</summary>
         public static float FoodValue(Item item) => item switch
         {
+            Item.Stew => 0.8f,
+            Item.ApplePie => 0.75f,
             Item.Bread => 0.7f,
             Item.Apple or Item.Orange => 0.45f,
             Item.Berries => 0.35f,
+            Item.Mushroom => 0.3f,
+            Item.Pumpkin => 0.5f,
+            Item.Carrot or Item.Corn => 0.4f,
+            Item.Turnip => 0.35f,
+            Item.Fish => 0.3f,
+            Item.RoastFish => 0.65f,
+            Item.Honey => 0.55f,
+            Item.Egg => 0.3f,
+            Item.Meat => 0.4f,
             _ => 0f,
         };
 
         /// <summary>Everything that can be eaten, best first.</summary>
-        public static readonly Item[] Foods = { Item.Bread, Item.Apple, Item.Orange, Item.Berries };
+        public static readonly Item[] Foods = { Item.Stew, Item.ApplePie, Item.Bread, Item.RoastFish, Item.Honey, Item.Pumpkin, Item.Apple, Item.Orange, Item.Carrot, Item.Corn, Item.Meat, Item.Berries, Item.Turnip, Item.Egg, Item.Mushroom };
+
+        /// <summary>A cooked dish: eating one gives a small lift until bedtime (MealBuff) and a good thought.</summary>
+        public static bool IsDish(Item item) => item == Item.Stew || item == Item.ApplePie;
 
         public static bool IsFood(Item item) => FoodValue(item) > 0f;
+
+        /// <summary>Furniture carried as one piece (two fit in a wheelbarrow).</summary>
+        public static bool IsFurniture(Item item) =>
+            item == Item.Bed || item == Item.Table || item == Item.Chair || item == Item.Chest || item == Item.Crate;
+
+        /// <summary>Ore dug out of the rock, as it comes from the mine.</summary>
+        public static readonly Item[] Ores = { Item.Coal, Item.CopperOre, Item.IronOre, Item.GoldOre, Item.TinOre, Item.SilverOre };
+
+        public static bool IsOre(Item item) => (item >= Item.Coal && item <= Item.GoldOre) || item == Item.TinOre || item == Item.SilverOre;
+
+        /// <summary>What digging out one ore block gives.</summary>
+        public static Item OreOf(ushort block) => block switch
+        {
+            BlockIds.Tin => Item.TinOre,
+            BlockIds.Silver => Item.SilverOre,
+            _ => (Item)((int)Item.Coal + (block - BlockIds.Coal)),
+        };
 
         /// <summary>Most of one item a villager carries in one trip.</summary>
         public static int CarryLimit(Item item) => item switch
         {
-            Item.Log or Item.Stone => 4,
-            Item.Bed or Item.Table or Item.Chair => 1,
-            Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => 1,
+            Item.Log or Item.Stone or Item.DarkStone or Item.Sandstone => 4,
+            Item.Coal or Item.CopperOre or Item.IronOre or Item.GoldOre or Item.TinOre or Item.SilverOre => 4,
+            Item.BronzeBar => 4,
+            Item.Bed or Item.Table or Item.Chair or Item.Chest or Item.Crate or Item.Wheelbarrow => 1,
+            Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle or Item.FishingRod or Item.Crook or Item.Snare => 1,
+            Item.Bow or Item.Shield or Item.Helmet or Item.Vest or Item.Trophy => 1,
+            Item.IronPickaxe or Item.IronAxe or Item.Sword or Item.Hammer or Item.Chisel => 1,
+            Item.IronBar or Item.CopperBar => 4,
+            Item.Lantern => 2,
             _ => 10,
         };
     }
@@ -229,7 +498,17 @@ namespace Hearth.Voxels.Construction
                     return true;
                 case BlockIds.StoneBrick:
                 case BlockIds.Stone:
+                case BlockIds.Road:
                     item = Item.Stone;
+                    return true;
+                case BlockIds.StoneBrickDark:
+                case BlockIds.StoneDark:
+                    item = Item.DarkStone;
+                    return true;
+                case BlockIds.SandstoneBrick:
+                case BlockIds.Sandstone:
+                case BlockIds.SandstoneDark:
+                    item = Item.Sandstone;
                     return true;
                 default:
                     item = default;

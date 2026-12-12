@@ -20,6 +20,9 @@ namespace Hearth.Client
         public Camera Camera;
 
         Light _fireLight;
+        /// <summary>Little warm lights for the lamps nearest the view, at night.</summary>
+        readonly List<Light> _lampLights = new List<Light>();
+        const int MaxLampLights = 8;
         Material _glow;
         readonly List<Vector3> _chimneys = new List<Vector3>();
         float _nextChimneyScan;
@@ -90,7 +93,8 @@ namespace Hearth.Client
             float night = Night(hour);
             float t = Time.time;
 
-            DrawCampfire(new Vector3(banner.x - 2.5f, banner.y, banner.z + 3.5f), night, t);
+            DrawCampfire((Vector3)(float3)Hearth.Village.VillageSpots.Campfire(banner), night, t);
+            LightLamps(em, night, t);
             if (night > 0.05f) DrawFireflies(night, t);
             DrawSmoke(em, t);
         }
@@ -133,6 +137,57 @@ namespace Hearth.Client
             _fireLight.transform.position = foot + new Vector3(0, 1.2f, 0);
             _fireLight.enabled = night > 0.02f;
             _fireLight.intensity = Mathf.Lerp(0f, 4.5f, night) * flicker;
+        }
+
+        /// <summary>The built lamps nearest the camera's focus glow at night, each flickering a
+        /// little on its own.</summary>
+        void LightLamps(EntityManager em, float night, float t)
+        {
+            int used = 0;
+            if (night > 0.02f)
+            {
+                Vector3 focus = Camera != null && Camera.TryGetComponent(out CameraRig rig) ? rig.Focus : Vector3.zero;
+                using var q = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicalPart));
+                using var parts = q.ToEntityArray(Allocator.Temp);
+                // Lamp posts keep the village's hours: lit from nine at night to six.
+                bool postsLit = false;
+                using (var tq = em.CreateEntityQuery(typeof(WorldTime)))
+                    if (!tq.IsEmpty) postsLit = tq.GetSingleton<WorldTime>().IsNight;
+                var lamps = new List<(float d, Vector3 at, int seed)>();
+                foreach (Entity e in parts)
+                {
+                    Hearth.Voxels.Mechanics.MechanicalPart p = em.GetComponentData<Hearth.Voxels.Mechanics.MechanicalPart>(e);
+                    if (p.Kind != Hearth.Voxels.Mechanics.PartKind.Lamp && p.Kind != Hearth.Voxels.Mechanics.PartKind.LampPost) continue;
+                    if (!Hearth.Voxels.Mechanics.MechanicsSystem.IsBuilt(em, e)) continue;
+                    if (p.Anchor.y > ViewSlice.Level) continue;
+                    bool post = p.Kind == Hearth.Voxels.Mechanics.PartKind.LampPost;
+                    if (post && !postsLit) continue;
+                    var at = new Vector3(p.Anchor.x + 0.5f, p.Anchor.y + (post ? 1.8f : 1.1f), p.Anchor.z + 0.5f);
+                    lamps.Add(((at - focus).sqrMagnitude, at, e.Index));
+                }
+                lamps.Sort((a, b) => a.d.CompareTo(b.d));
+                for (int i = 0; i < lamps.Count && used < MaxLampLights; i++, used++)
+                {
+                    if (_lampLights.Count <= used)
+                    {
+                        var go = new GameObject("Lamp light") { hideFlags = HideFlags.DontSave };
+                        go.transform.SetParent(transform, false);
+                        Light l = go.AddComponent<Light>();
+                        l.type = LightType.Point;
+                        l.range = 7f;
+                        l.color = Cozy.Hex(0xFFC27A);
+                        l.shadows = LightShadows.None;
+                        _lampLights.Add(l);
+                    }
+                    Light light = _lampLights[used];
+                    float s = lamps[i].seed * 1.7f;
+                    float flicker = 0.9f + 0.1f * Mathf.Sin(t * 9f + s) * Mathf.Sin(t * 5.3f + s * 0.5f);
+                    light.transform.position = lamps[i].at;
+                    light.intensity = Mathf.Lerp(0f, 1.6f, night) * flicker;
+                    light.enabled = true;
+                }
+            }
+            for (int i = used; i < _lampLights.Count; i++) _lampLights[i].enabled = false;
         }
 
         void DrawFireflies(float night, float t)

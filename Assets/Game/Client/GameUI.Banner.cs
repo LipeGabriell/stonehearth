@@ -18,7 +18,7 @@ namespace Hearth.Client
     {
         Label _regionLand, _bannerStatus;
         VisualElement _faunaPips, _orePips;
-        Label _faunaNone, _oreNone;
+        Label _faunaNone, _oreNone, _oreKinds;
         readonly Dictionary<int2, RegionRatings> _regions = new Dictionary<int2, RegionRatings>();
         int2? _shownRegion;
         string _statusOverride;
@@ -50,8 +50,8 @@ namespace Hearth.Client
             VisualElement title = Cozy.Banner("Onde vai ser a vila?", 24f);
             title.pickingMode = PickingMode.Ignore;
             top.Add(title);
-            top.Add(Shadowed(Cozy.Text("Voe pelo vale e finque o estandarte em chão firme. Os moradores chegam em volta dele.", 15f, Cozy.Paper, bold: true)));
-            top.Add(Shadowed(Cozy.Text("WASD move · botão direito arrastado gira e inclina · roda aproxima · Q/E giram", 13f, Cozy.Paper)));
+            top.Add(Shadowed(Cozy.Text("Voe pelo vale e finque o estandarte em chão firme. Os moradores chegam em volta dele.", 15f, Cozy.Creme, bold: true)));
+            top.Add(Shadowed(Cozy.Text("WASD move · botão direito arrastado gira e inclina · roda aproxima · Q/E giram", 13f, Cozy.Creme)));
             _menu.Add(top);
 
             // Top left: the region.
@@ -66,6 +66,8 @@ namespace Hearth.Client
             card.Add(_regionLand);
             card.Add(RatingRow("Fauna", "animais selvagens para caçar", out _faunaPips, out _faunaNone));
             card.Add(RatingRow("Minérios", "veios no subsolo para minerar", out _orePips, out _oreNone));
+            _oreKinds = Cozy.Text("", 11f, Cozy.InkSoft);
+            card.Add(_oreKinds);
             var note = Cozy.Text("De 0 a 5 para a região toda: 5 é muito por aqui, mas não diz onde. As árvores você vê.", 11f, Cozy.InkSoft);
             note.style.whiteSpace = WhiteSpace.Normal;
             note.style.marginTop = 4;
@@ -79,7 +81,7 @@ namespace Hearth.Client
             bottom.style.left = bottom.style.right = 0;
             bottom.style.alignItems = Align.Center;
             bottom.pickingMode = PickingMode.Ignore;
-            _bannerStatus = Shadowed(Cozy.Text("", 16f, Cozy.Paper, bold: true));
+            _bannerStatus = Shadowed(Cozy.Text("", 16f, Cozy.Creme, bold: true));
             bottom.Add(_bannerStatus);
             _menu.Add(bottom);
 
@@ -190,6 +192,13 @@ namespace Hearth.Client
                 _regionLand.text = LandName(r);
                 ShowRating(_faunaPips, _faunaNone, r.Fauna, "nenhuma nesta região");
                 ShowRating(_orePips, _oreNone, r.Ores, "nenhum nesta região");
+                // Which ores, from the sample of the veins within reach.
+                var kinds = new System.Collections.Generic.List<string>();
+                if (r.Coal > 0) kinds.Add("carvão");
+                if (r.Copper > 0) kinds.Add("cobre");
+                if (r.Iron > 0) kinds.Add("ferro");
+                if (r.Gold > 0) kinds.Add("ouro");
+                _oreKinds.text = kinds.Count > 0 ? "Tem: " + string.Join(", ", kinds) : "";
             }
         }
     }

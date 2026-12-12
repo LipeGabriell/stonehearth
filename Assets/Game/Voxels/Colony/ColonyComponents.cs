@@ -14,11 +14,31 @@ namespace Hearth.Village
         Farmer = 3,
         Carpenter = 4,
         Cook = 5,
+        /// <summary>A specialisation of an experienced miner: works iron and copper at the forge and anvil.</summary>
+        Smith = 6,
+        /// <summary>An advanced trade: cuts stone into bricks at the mason's bench.</summary>
+        Mason = 7,
+        /// <summary>Fishes at the water's edge with a rod.</summary>
+        Fisher = 8,
+        /// <summary>Tends the pastures: shears, feeds and sees to the surplus.</summary>
+        Shepherd = 9,
+        /// <summary>Sets snares in the wild: catches animals alive (let go, or a pet); meat only if the player says so.</summary>
+        Trapper = 10,
+        /// <summary>Defends the village with a sword.</summary>
+        Guard = 11,
+        /// <summary>Defends from a distance with a bow.</summary>
+        Archer = 12,
+        /// <summary>Holds the line with a shield: hard to knock down.</summary>
+        Knight = 13,
+        /// <summary>Gets the knocked-down back on their feet and tends the hurt.</summary>
+        Healer = 14,
     }
 
     public static class Professions
     {
-        public const int Count = 6;
+        public const int Count = 15;
+
+        public static bool Fights(Profession p) => p == Profession.Guard || p == Profession.Archer || p == Profession.Knight;
 
         public static string Name(Profession p) => p switch
         {
@@ -27,8 +47,45 @@ namespace Hearth.Village
             Profession.Farmer => "Fazendeiro",
             Profession.Carpenter => "Carpinteiro",
             Profession.Cook => "Cozinheiro",
+            Profession.Smith => "Ferreiro",
+            Profession.Mason => "Pedreiro",
+            Profession.Fisher => "Pescador",
+            Profession.Shepherd => "Pastor",
+            Profession.Trapper => "Caçador",
+            Profession.Guard => "Guarda",
+            Profession.Archer => "Arqueiro",
+            Profession.Knight => "Cavaleiro",
+            Profession.Healer => "Curandeiro",
             _ => "Trabalhador",
         };
+
+        /// <summary>Why a villager cannot take up a trade now (null when they can): a smith must
+        /// be an experienced miner first; a mason needs a mason's bench in the village.</summary>
+        public static string Requirement(Profession p, in Villager v, in TradeExperience kept, bool masonsBench)
+        {
+            if (p == Profession.Smith)
+            {
+                int mining = v.Profession == Profession.Miner ? v.Experience : kept.Get(Profession.Miner);
+                return Level(mining) >= 1 ? null : "só um minerador experiente vira ferreiro";
+            }
+            if (p == Profession.Mason && !masonsBench) return "precisa de uma bancada de pedreiro na vila";
+            return null;
+        }
+
+        /// <summary>The iron version of a trade's tool (works faster), if there is one.</summary>
+        public static bool IronTool(Profession p, out Item tool)
+        {
+            tool = p switch
+            {
+                Profession.Miner => Item.IronPickaxe,
+                Profession.Woodcutter => Item.IronAxe,
+                _ => default,
+            };
+            return p == Profession.Miner || p == Profession.Woodcutter;
+        }
+
+        /// <summary>How much faster an iron tool works.</summary>
+        public const float IronToolSpeed = 1.3f;
 
         /// <summary>The tool that makes a villager this profession; false for Worker.</summary>
         public static bool Tool(Profession p, out Item tool)
@@ -40,6 +97,15 @@ namespace Hearth.Village
                 Profession.Farmer => Item.Hoe,
                 Profession.Carpenter => Item.Saw,
                 Profession.Cook => Item.Ladle,
+                Profession.Smith => Item.Hammer,
+                Profession.Mason => Item.Chisel,
+                Profession.Fisher => Item.FishingRod,
+                Profession.Shepherd => Item.Crook,
+                Profession.Trapper => Item.Snare,
+                Profession.Guard => Item.Sword,
+                Profession.Archer => Item.Bow,
+                Profession.Knight => Item.Shield,
+                Profession.Healer => Item.Bandage,
                 _ => default,
             };
             return p != Profession.Worker;
@@ -52,6 +118,15 @@ namespace Hearth.Village
             Profession.Farmer => new UnityEngine.Color32(120, 152, 84, 255),
             Profession.Carpenter => new UnityEngine.Color32(190, 140, 70, 255),
             Profession.Cook => new UnityEngine.Color32(236, 228, 210, 255),
+            Profession.Smith => new UnityEngine.Color32(96, 86, 82, 255),
+            Profession.Mason => new UnityEngine.Color32(150, 156, 163, 255),
+            Profession.Fisher => new UnityEngine.Color32(92, 134, 160, 255),
+            Profession.Shepherd => new UnityEngine.Color32(160, 132, 96, 255),
+            Profession.Trapper => new UnityEngine.Color32(108, 126, 84, 255),
+            Profession.Guard => new UnityEngine.Color32(150, 64, 56, 255),
+            Profession.Archer => new UnityEngine.Color32(86, 112, 70, 255),
+            Profession.Knight => new UnityEngine.Color32(120, 128, 150, 255),
+            Profession.Healer => new UnityEngine.Color32(236, 230, 214, 255),
             _ => new UnityEngine.Color32(176, 150, 112, 255),
         };
 
@@ -63,6 +138,30 @@ namespace Hearth.Village
             2 => "especialista",
             1 => "experiente",
             _ => "iniciante",
+        };
+    }
+
+    public enum Season : byte { Spring, Summer, Autumn, Winter }
+
+    /// <summary>Crops and the seasons: nothing grows or is sown in winter.</summary>
+    public static class Seasons
+    {
+        public static float Growth(Season s) => s switch
+        {
+            Season.Winter => 0f,
+            Season.Autumn => 0.8f,
+            _ => 1f,
+        };
+
+        public static bool CanSow(Season s) => s != Season.Winter;
+
+        /// <summary>How long a dry spell lasts, in hours (spring is the wettest).</summary>
+        public static float2 DryHours(Season s) => s switch
+        {
+            Season.Spring => new float2(8f, 24f),
+            Season.Summer => new float2(18f, 42f),
+            Season.Autumn => new float2(12f, 30f),
+            _ => new float2(14f, 36f),
         };
     }
 
@@ -78,7 +177,37 @@ namespace Hearth.Village
 
         public int Day => (int)(Seconds / DayLength) + 1;
         public float Hour => (float)(Seconds % DayLength / DayLength * 24.0);
-        public bool IsNight => Hour >= NightStarts || Hour < NightEnds;
+        /// <summary>Night by the season: long winter nights, short summer ones (spring: 21 h to 6 h).</summary>
+        public bool IsNight => Hour >= NightStartsIn(Season) || Hour < NightEndsIn(Season);
+
+        /// <summary>Days in each season: the year is four of them.</summary>
+        public const int DaysPerSeason = 6;
+        public Season Season => (Season)((Day - 1) / DaysPerSeason % 4);
+        public int DayOfSeason => (Day - 1) % DaysPerSeason + 1;
+
+        public static float NightStartsIn(Season s) => s switch
+        {
+            Season.Summer => 22f,
+            Season.Autumn => 20f,
+            Season.Winter => 19f,
+            _ => NightStarts,
+        };
+
+        public static float NightEndsIn(Season s) => s switch
+        {
+            Season.Summer => 5f,
+            Season.Autumn => 6.5f,
+            Season.Winter => 7f,
+            _ => NightEnds,
+        };
+
+        public static string SeasonName(Season s) => s switch
+        {
+            Season.Summer => "Verão",
+            Season.Autumn => "Outono",
+            Season.Winter => "Inverno",
+            _ => "Primavera",
+        };
 
         public static WorldTime StartOfGame => new WorldTime { Seconds = DayLength * 8.0 / 24.0 }; // day 1, 8:00
 
@@ -98,6 +227,33 @@ namespace Hearth.Village
         /// <summary>Lowest corner; y is the level villagers stand on (the voxel above the ground).</summary>
         public int3 Min;
         public int2 Size;
+        /// <summary>Items it takes, one bit per item number; 0 takes everything.</summary>
+        public ulong Allowed;
+        /// <summary>1 (lowest) to 5 (highest); 0 is the default, 3. Haulers move items from lower to
+        /// higher piles that take them.</summary>
+        public byte Priority;
+
+        public const int DefaultPriority = 3;
+
+        /// <summary>Most of one item a slot holds; 0 is an open cell's SlotCapacity (a chest holds less).</summary>
+        public int SlotLimit;
+        /// <summary>The chest or crate this storage is (Null for an open stockpile zone): items
+        /// are put in and taken out from beside it.</summary>
+        public Entity Container;
+        /// <summary>Kept out of the weather and the mice (chests): food lasts longer there.</summary>
+        public bool Protected;
+
+        public int PerSlot => SlotLimit > 0 ? SlotLimit : SlotCapacity;
+
+        public int Rank => Priority == 0 ? DefaultPriority : Priority;
+
+        /// <summary>Items 64 to 127 it takes (with Allowed; both 0 takes everything).</summary>
+        public ulong Allowed2;
+
+        public bool Accepts(Item item) => (Allowed == 0 && Allowed2 == 0)
+            || ((int)item < 64 ? (Allowed & (1ul << (int)item)) != 0 : (int)item < 128 && (Allowed2 & (1ul << ((int)item - 64))) != 0);
+
+        public static ulong Bit(Item item) => (int)item < 64 ? 1ul << (int)item : 0ul;
 
         public int3 SlotCell(int slot) => new int3(Min.x + slot % Size.x, Min.y, Min.z + slot / Size.x);
 
@@ -110,15 +266,30 @@ namespace Hearth.Village
     {
         public Item Item;
         public int Count;
+        /// <summary>How far gone the food in it is, 0 (fresh) to 1 (spoiled: it goes). Mixed in by count.</summary>
+        public float Spoil;
     }
 
     /// <summary>Items lying on the ground (dropped by work, or by a villager), waiting to be hauled.</summary>
+    /// <summary>How full the stockpiles are, and which items lie on the ground with no room
+    /// anywhere (one bit per item number). Worked out by StockSystem every update.</summary>
+    public struct StorageStatus : IComponentData
+    {
+        public int Used;
+        public int Capacity;
+        public ulong FullFor;
+
+        public bool IsFullFor(Item item) => (int)item < 64 && (FullFor & (1ul << (int)item)) != 0;
+    }
+
     public struct GroundItem : IComponentData
     {
         public Item Item;
         public int Count;
         public int3 Cell;
         public Entity ReservedBy;
+        /// <summary>How far gone food lying here is (as in a stockpile slot).</summary>
+        public float Spoil;
     }
 
     /// <summary>The colony's coins, for trade. Abstract: coins are not hauled.</summary>
@@ -150,8 +321,75 @@ namespace Hearth.Village
         /// <summary>Lowest corner; y is the ground voxel that becomes farmland.</summary>
         public int3 Min;
         public int2 Size;
+        /// <summary>What this field grows (wheat by default), or fallow.</summary>
+        public Crop Crop;
 
         public int3 Ground(int index) => new int3(Min.x + index % Size.x, Min.y, Min.z + index / Size.x);
+    }
+
+    /// <summary>What a field grows. Fallow: it rests, nothing is sown.</summary>
+    public enum Crop : byte { Wheat, Carrot, Turnip, Corn, Pumpkin, Flax, DyeFlower, Fallow }
+
+    /// <summary>The crops: what each gives, how long it takes and the season it likes (half as fast
+    /// again then).</summary>
+    public static class Crops
+    {
+        public const int Count = 8;
+
+        public static string Name(Crop c) => c switch
+        {
+            Crop.Carrot => "cenoura",
+            Crop.Turnip => "nabo",
+            Crop.Corn => "milho",
+            Crop.Pumpkin => "abóbora",
+            Crop.Flax => "linho",
+            Crop.DyeFlower => "flor de tinta",
+            Crop.Fallow => "pousio",
+            _ => "trigo",
+        };
+
+        public static Hearth.Voxels.Construction.Item Yield(Crop c, out int count)
+        {
+            count = c switch { Crop.Pumpkin => 1, Crop.Corn => 3, Crop.Wheat => Farming.GrainPerCell, _ => 2 };
+            return c switch
+            {
+                Crop.Carrot => Hearth.Voxels.Construction.Item.Carrot,
+                Crop.Turnip => Hearth.Voxels.Construction.Item.Turnip,
+                Crop.Corn => Hearth.Voxels.Construction.Item.Corn,
+                Crop.Pumpkin => Hearth.Voxels.Construction.Item.Pumpkin,
+                Crop.Flax => Hearth.Voxels.Construction.Item.Flax,
+                Crop.DyeFlower => Hearth.Voxels.Construction.Item.Dye,
+                _ => Hearth.Voxels.Construction.Item.Grain,
+            };
+        }
+
+        public static float DaysToGrow(Crop c) => c switch
+        {
+            Crop.Carrot or Crop.Turnip => 1f,
+            Crop.Corn => 1.75f,
+            Crop.Pumpkin => 2.5f,
+            Crop.Flax or Crop.DyeFlower => 1.5f,
+            _ => Farming.DaysToGrow,
+        };
+
+        public static Season Likes(Crop c) => c switch
+        {
+            Crop.Carrot or Crop.Turnip => Season.Autumn,
+            Crop.Corn or Crop.Pumpkin => Season.Summer,
+            _ => Season.Spring,
+        };
+
+        /// <summary>Growth per day's share, the season counted.</summary>
+        public static float Speed(Crop c, Season now) =>
+            c == Crop.Fallow ? 0f : Seasons.Growth(now) * (Likes(c) == now ? 1.5f : 1f) / DaysToGrow(c);
+
+        /// <summary>Its look in the field (the props model names start with it).</summary>
+        public static string Model(Crop c) => c switch
+        {
+            Crop.DyeFlower => "dyeflower",
+            Crop.Fallow => "wheat",
+            _ => c.ToString().ToLowerInvariant(),
+        };
     }
 
     public enum CropStage : byte
@@ -178,23 +416,144 @@ namespace Hearth.Village
         public const int GrainPerCell = 2;
     }
 
+    /// <summary>Where the village's settlers came from.</summary>
+    public struct ColonyOrigin : IComponentData
+    {
+        public ColonySetup.Origin Origin;
+
+        public static ColonySetup.Origin Of(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(ColonyOrigin));
+            return q.IsEmpty ? ColonySetup.Origin.Valley : q.GetSingleton<ColonyOrigin>().Origin;
+        }
+    }
+
+    /// <summary>Who speaks for the village (Villager.Id; 0 for nobody). One at a time.</summary>
+    public struct ColonyLeader : IComponentData
+    {
+        public int MayorId;
+    }
+
+    public static class Mayors
+    {
+        /// <summary>Mood the village needs to attract newcomers; a mayor lowers it a little.</summary>
+        public const float ImmigrationMood = 0.55f, ImmigrationMoodWithMayor = 0.50f;
+
+        public static int MayorId(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(ColonyLeader));
+            return q.IsEmpty ? 0 : q.GetSingleton<ColonyLeader>().MayorId;
+        }
+
+        /// <summary>Name someone mayor (0 for nobody); there is only ever one.</summary>
+        public static void Appoint(EntityManager em, int villagerId)
+        {
+            Entity colony = Hearth.Voxels.Construction.Colony.Ensure(em);
+            if (em.HasComponent<ColonyLeader>(colony)) em.SetComponentData(colony, new ColonyLeader { MayorId = villagerId });
+            else em.AddComponentData(colony, new ColonyLeader { MayorId = villagerId });
+        }
+
+        /// <summary>Who would suit it best: the most compassion and willpower together.</summary>
+        public static Entity Suggest(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(Villager));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            Entity best = Entity.Null;
+            int bestScore = int.MinValue;
+            foreach (Entity v in all)
+            {
+                Villager villager = em.GetComponentData<Villager>(v);
+                if (villager.IsTrader) continue;
+                int score = villager.Stats.Compassion + villager.Stats.Willpower;
+                if (score > bestScore) { bestScore = score; best = v; }
+            }
+            return best;
+        }
+    }
+
+    /// <summary>Places of the village fixed by its banner, shared by the drawing and the villagers.</summary>
+    public static class VillageSpots
+    {
+        /// <summary>The campfire beside the banner (its centre, on the ground).</summary>
+        public static float3 Campfire(int3 banner) => new float3(banner.x - 2.5f, banner.y, banner.z + 3.5f);
+    }
+
     /// <summary>Where the colony's banner stands: traders and new arrivals walk here.</summary>
     public struct ColonyBanner : IComponentData
     {
         public int3 Cell;
     }
 
-    /// <summary>A short message for the player's log (arrivals, finished orders, blocked work).</summary>
+    /// <summary>What a log message is about: each kind has its own colour and icon, and the
+    /// diary filters by it. Saved as its number: add new kinds at the end.</summary>
+    public enum MessageKind : byte
+    {
+        Info = 0,
+        /// <summary>Someone arrived, learned a trade, got lost.</summary>
+        Villager = 1,
+        /// <summary>Orders, building sites, harvests.</summary>
+        Work = 2,
+        /// <summary>Neighbours, traders and their requests.</summary>
+        Trade = 3,
+        /// <summary>Something the player should look at soon (food running out, later raids).</summary>
+        Danger = 4,
+        /// <summary>Goals reached.</summary>
+        Goal = 5,
+        /// <summary>Someone waits for an answer (encounters).</summary>
+        Decision = 6,
+    }
+
+    public static class MessageKinds
+    {
+        public const int Count = 7;
+
+        public static string Name(MessageKind kind) => kind switch
+        {
+            MessageKind.Villager => "Moradores",
+            MessageKind.Work => "Trabalho",
+            MessageKind.Trade => "Comércio",
+            MessageKind.Danger => "Perigo",
+            MessageKind.Goal => "Metas",
+            MessageKind.Decision => "Decisões",
+            _ => "Geral",
+        };
+    }
+
+    /// <summary>A short message for the player's log (arrivals, finished orders, blocked work),
+    /// with what it is about and, when it has one, the place and the villager it concerns, so a
+    /// click on it takes the camera there.</summary>
     [InternalBufferCapacity(0)]
     public struct ColonyMessage : IBufferElementData
     {
         public FixedString128Bytes Text;
         public double Time;
+        public MessageKind Kind;
+        public bool HasAt;
+        public int3 At;
+        /// <summary>Villager.Id of who it is about; 0 for nobody (ids are saved, entities are not).</summary>
+        public int Who;
     }
 
     public static class ColonyLog
     {
-        public static void Post(EntityManager em, string text)
+        public const int Capacity = 40;
+
+        public static void Post(EntityManager em, string text) => Post(em, text, MessageKind.Info);
+
+        /// <summary>How many messages the log holds now.</summary>
+        public static int Count(EntityManager em)
+        {
+            using var query = em.CreateEntityQuery(typeof(ColonyMessage));
+            return query.IsEmpty ? 0 : em.GetBuffer<ColonyMessage>(query.GetSingletonEntity()).Length;
+        }
+
+        public static void Post(EntityManager em, string text, MessageKind kind, int3? at = null, Entity who = default)
+        {
+            int id = who != Entity.Null && em.Exists(who) && em.HasComponent<Villager>(who) ? em.GetComponentData<Villager>(who).Id : 0;
+            Post(em, text, kind, at, id);
+        }
+
+        public static void Post(EntityManager em, string text, MessageKind kind, int3? at, int whoId)
         {
             using var query = em.CreateEntityQuery(typeof(ColonyMessage));
             if (query.IsEmpty) return;
@@ -204,8 +563,23 @@ namespace Hearth.Village
                 if (!timeQuery.IsEmpty) time = timeQuery.GetSingleton<WorldTime>().Seconds;
             var fixedText = new FixedString128Bytes();
             fixedText.CopyFromTruncated(text);
-            log.Add(new ColonyMessage { Text = fixedText, Time = time });
-            if (log.Length > 40) log.RemoveAt(0);
+            log.Add(new ColonyMessage
+            {
+                Text = fixedText, Time = time, Kind = kind,
+                HasAt = at.HasValue, At = at ?? default, Who = whoId,
+            });
+            if (log.Length > Capacity) log.RemoveAt(0);
+        }
+
+        /// <summary>The villager with this id, if there is one.</summary>
+        public static Entity Find(EntityManager em, int id)
+        {
+            if (id == 0) return Entity.Null;
+            using var query = em.CreateEntityQuery(typeof(Villager));
+            using var all = query.ToEntityArray(Unity.Collections.Allocator.Temp);
+            foreach (Entity e in all)
+                if (em.GetComponentData<Villager>(e).Id == id) return e;
+            return Entity.Null;
         }
     }
 }

@@ -135,6 +135,118 @@ namespace Hearth.Voxels.Tests
             yield return Capture("game-pause.png");
         }
 
+        /// <summary>
+        /// The caves of the world: a cave mouth from outside (ore showing in the cliff), then its
+        /// network cut open from above once explored, and the same for a deep cavern.
+        /// </summary>
+        [UnityTest, Timeout(1200000)]
+        public IEnumerator CavesAndOre()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var rig = cam.GetComponent<CameraRig>();
+
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            VoxelWorldConfig config;
+            using (var configQuery = em.CreateEntityQuery(typeof(VoxelWorldConfig)))
+                config = configQuery.GetSingleton<VoxelWorldConfig>();
+            int2 world = config.WorldSizeInColumns * config.SubchunkSize.xz;
+            FeatureSite mouth = default, cavern = default;
+            float mouthDistance = float.MaxValue, cavernDistance = float.MaxValue;
+            int2 lastCell = world / TerrainGenerator.FeatureCellSize;
+            for (int cz = 0; cz <= lastCell.y; cz++)
+            for (int cx = 0; cx <= lastCell.x; cx++)
+            {
+                if (!TerrainGenerator.TryGetFeatureSite(new int2(cx, cz), ctx, out FeatureSite site)) continue;
+                float2 at = site.ChamberCentre;
+                if (math.any(at < 24f) || math.any(at > world - 24)) continue;
+                float d = math.distance(at, banner.xz);
+                if (site.Kind == FeatureKind.CaveMouth && d < mouthDistance) { mouth = site; mouthDistance = d; }
+                if (site.Kind == FeatureKind.Cavern && d < cavernDistance) { cavern = site; cavernDistance = d; }
+            }
+            Debug.Log($"[GameDemoCapture] nearest cave mouth {(mouth.Exists ? mouth.Anchor + " floor " + mouth.LowerLevel : "none")}, cavern {(cavern.Exists ? cavern.Anchor + " floor " + cavern.LowerLevel : "none")}");
+
+            if (mouth.Exists)
+            {
+                // From outside, looking into the cliff.
+                float yaw = math.degrees(math.atan2(mouth.Uphill.x, mouth.Uphill.y));
+                float2 front = mouth.Anchor - mouth.Uphill * 3f;
+                yield return LoadAround(em, config, mouth.ChamberCentre);
+                rig.JumpTo(new Vector3(front.x, mouth.LowerLevel + 3, front.y));
+                rig.SetView(yaw + 25f, 18f, 30f);
+                for (int i = 0; i < 60; i++) yield return null;
+                yield return Capture("caves-mouth.png");
+                yield return CutOpen(em, rig, mouth, "caves-network.png", "caves-chamber.png");
+            }
+            if (cavern.Exists)
+            {
+                yield return LoadAround(em, config, cavern.ChamberCentre);
+                yield return CutOpen(em, rig, cavern, "caves-cavern.png", "caves-cavern-close.png");
+            }
+            ViewSlice.Set(em, ViewSlice.Off);
+            for (int i = 0; i < 10; i++) yield return null;
+        }
+
+        /// <summary>Load the chunks around a point far from the village (the game only keeps the
+        /// village's surroundings loaded) and wait until they are there.</summary>
+        static IEnumerator LoadAround(EntityManager em, VoxelWorldConfig config, float2 at)
+        {
+            int2 centre = (int2)math.floor(at) / config.SubchunkSize.xz;
+            VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, centre - 7, centre + 7, 1);
+            for (int i = 0; i < 2000; i++)
+            {
+                yield return null;
+                using var pending = em.CreateEntityQuery(typeof(VoxelWorldState));
+                if (i > 60 && em.GetBuffer<SubchunkLoadRequest>(pending.GetSingletonEntity()).Length == 0) break;
+            }
+            for (int i = 0; i < 120; i++) yield return null;
+        }
+
+        /// <summary>Explore a cave network (as villagers walking through would) and look at it
+        /// with the view cut just above its floor: the whole network, then its main chamber.</summary>
+        IEnumerator CutOpen(EntityManager em, CameraRig rig, FeatureSite site, string wide, string close)
+        {
+            float2 hub = site.ChamberCentre;
+            rig.JumpTo(new Vector3(hub.x, site.LowerLevel + 1, hub.y));
+            rig.SetView(30f, 62f, 95f);
+            for (int i = 0; i < 60; i++) yield return null;
+            VoxelReader reader = VoxelReader.Create(em);
+            void RevealAt(float2 p)
+            {
+                var cell = new int3((int)math.floor(p.x), site.LowerLevel + 1, (int)math.floor(p.y));
+                if (reader.IsLoaded(cell) && reader.Block(cell) == BlockIds.Air) Exploration.Reveal(em, ref reader, cell);
+            }
+            RevealAt(hub);
+            for (int i = 0; i < site.Passages.Length; i++)
+            {
+                CavePassage passage = site.Passages[i];
+                float length = math.distance(passage.A, passage.B);
+                for (float t = 0f; t <= length; t += 4f)
+                {
+                    float2 p = passage.A + (passage.B - passage.A) * (t / math.max(length, 1f));
+                    for (int side = -2; side <= 2; side++)
+                        RevealAt(p + new float2(side, 0) * 1.5f);
+                }
+                RevealAt(passage.B);
+            }
+            ViewSlice.Set(em, site.LowerLevel + 5);
+            for (int i = 0; i < 60; i++) yield return null;
+            yield return Capture(wide);
+            rig.SetView(40f, 48f, 34f);
+            for (int i = 0; i < 40; i++) yield return null;
+            yield return Capture(close);
+            ViewSlice.Set(em, ViewSlice.Off);
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator MainMenu_AndChoosingTheSettlers()
         {
@@ -373,8 +485,9 @@ namespace Hearth.Voxels.Tests
             // Workshops and furniture behind them, a heap of every item in front.
             MechanicsApi.TryPlace(em, PartKind.Workbench, spot + new int3(-6, 0, -2), 0, out _, built: true, check: false);
             MechanicsApi.TryPlace(em, PartKind.Oven, spot + new int3(-4, 0, -2), 0, out _, built: true, check: false);
-            MechanicsApi.TryPlace(em, PartKind.Table, spot + new int3(-1, 0, -2), 0, out _, built: true, check: false);
-            MechanicsApi.TryPlace(em, PartKind.Chair, spot + new int3(0, 0, -2), 0, out Entity chair, built: true, check: false);
+            MechanicsApi.TryPlace(em, PartKind.Table, spot + new int3(-2, 0, -3), 0, out _, built: true, check: false);
+            MechanicsApi.TryPlace(em, PartKind.Chair, spot + new int3(0, 0, -2), 6, out Entity chair, built: true, check: false);
+            MechanicsApi.TryPlace(em, PartKind.Chest, spot + new int3(7, 0, -2), 0, out _, built: true, check: false);
             MechanicsApi.TryPlace(em, PartKind.Bed, spot + new int3(2, 0, -2), 0, out Entity bed, built: true, check: false);
             MechanicsApi.TryPlace(em, PartKind.Workbench, spot + new int3(6, 0, 0), 0, out _, built: false, check: false);
             // A little power train and two machines, for the machine art.

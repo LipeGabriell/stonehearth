@@ -1,4 +1,5 @@
 using Hearth.Village;
+using Hearth.Voxels;
 using Hearth.Voxels.Construction;
 using NUnit.Framework;
 using Unity.Collections;
@@ -9,6 +10,382 @@ namespace Hearth.Voxels.Tests
 {
     public class TownTests
     {
+        [Test]
+        public void BetterRelations_BringTradersMoreOften_AndCheaper()
+        {
+            var cold = new Town { Relation = 0f, Produces1 = Item.Stone, Produces2 = Item.Log, Wants1 = Item.Bread, Wants2 = Item.Grain };
+            var friends = cold;
+            friends.Relation = 1f;
+            Assert.Less(Trade.VisitInterval(friends), Trade.VisitInterval(cold), "friends visit more often");
+            Assert.Less(Trade.BuyPrice(friends, Item.Bed), Trade.BuyPrice(cold, Item.Bed), "and sell for less");
+            Assert.LessOrEqual(Trade.BuyPrice(friends, Item.Log), Trade.BuyPrice(cold, Item.Log));
+            Assert.GreaterOrEqual(Trade.SellPrice(friends, Item.Bread), Trade.SellPrice(cold, Item.Bread));
+            var foes = cold;
+            foes.Relation = -1f;
+            Assert.Greater(Trade.VisitInterval(foes), Trade.VisitInterval(cold));
+            Assert.AreEqual("amigos", Trade.Mood(friends));
+            Assert.AreEqual("desconfiados", Trade.Mood(foes));
+        }
+
+        [TestCase(WorldSize.Small, 1)]
+        [TestCase(WorldSize.Medium, 2)]
+        [TestCase(WorldSize.Large, 3)]
+        public void TheWorldsSize_SetsHowManyNeighbours_AndWhereTheyStand(WorldSize size, int towns)
+        {
+            using var world = new Unity.Entities.World("Sizes");
+            EntityManager em = world.EntityManager;
+            VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor(42, size);
+            VoxelWorldBootstrap.CreateWorld(em, config);
+            int2 land = config.WorldSizeInColumns * config.SubchunkSize.xz;
+            Entity colony = Colony.Ensure(em);
+            var banner = new int3(land.x / 3, 5, land.y / 2);
+            em.AddComponentData(colony, new ColonyBanner { Cell = banner });
+            world.CreateSystemManaged<TownSystem>().Update();
+            using var q = em.CreateEntityQuery(typeof(Town));
+            using var all = q.ToComponentDataArray<Town>(Allocator.Temp);
+            Assert.AreEqual(towns, all.Length, $"a {size} world has {towns} neighbour(s)");
+            foreach (Town t in all)
+            {
+                Assert.IsTrue(math.all(t.Location >= 0) && math.all(t.Location < land), $"{t.Name} stands inside the land");
+                Assert.Greater(math.distance((float2)t.Location, (float2)banner.xz), math.min(land.x, land.y) * 0.2f, $"{t.Name} is a fair way off");
+            }
+            for (int i = 0; i < all.Length; i++)
+            for (int j = i + 1; j < all.Length; j++)
+                Assert.Greater(math.distance((float2)all[i].Location, (float2)all[j].Location), 40f, "the towns are apart");
+            Assert.AreEqual(size, WorldSizes.Of(config));
+
+            // The size is in the world's save (its config is written with it).
+            using var stream = new System.IO.MemoryStream();
+            VoxelWorldSave.Write(stream, new VoxelWorldSaveData { Config = config });
+            stream.Position = 0;
+            Assert.AreEqual(size, WorldSizes.Of(VoxelWorldSave.Read(stream).Config));
+        }
+
+        [Test]
+        public void WildAnimals_AreCountedByRegion_UpToTheHabitatsCap_AndGrowBackSlowly()
+        {
+            Assert.Greater(Fauna.Cap(5).x, Fauna.Cap(1).x, "good grazing holds more rabbits than desert");
+            Assert.AreEqual(int2.zero, Fauna.Cap(0), "no habitat, no animals");
+            using var world = new Unity.Entities.World("Fauna");
+            EntityManager em = world.EntityManager;
+            VoxelWorldBootstrap.CreateWorld(em, VoxelWorldBootstrap.DefaultConfig(42));
+            Entity colony = Colony.Ensure(em);
+            // A region with some animals in it.
+            int2 region = default;
+            int rating = 0;
+            for (int i = 0; i < 64 && rating < 2; i++) { region = new int2(i % 8, i / 8); rating = Fauna.RatingOf(em, region); }
+            Assert.GreaterOrEqual(rating, 2, "some region has game");
+            FaunaPopulation p = Fauna.Get(em, colony, region);
+            int2 cap = Fauna.Cap(rating);
+            Assert.AreEqual(cap.x, p.Rabbits);
+            for (int i = 0; i < 3; i++) Assert.IsTrue(Fauna.Take(em, colony, region, false));
+            Assert.AreEqual(cap.x - 3, Fauna.Get(em, colony, region).Rabbits);
+            Fauna.Day(em, colony, 1);
+            Assert.AreEqual(cap.x - 3, Fauna.Get(em, colony, region).Rabbits, "not every day");
+            for (int day = 2; day <= 20; day++) Fauna.Day(em, colony, day);
+            Assert.AreEqual(cap.x, Fauna.Get(em, colony, region).Rabbits, "back to the cap, never past it");
+        }
+
+        [Test]
+        public void Coop_FedHens_LayEggs_StayInTheFence_AndUnfedOnesJustStop()
+        {
+            using var world = new Unity.Entities.World("Coop");
+            EntityManager em = world.EntityManager;
+            Colony.Ensure(em);
+            Entity coop = Pens.Create(em, new int3(10, 5, 10), new int2(4, 3), AnimalKind.Hen);
+            for (uint i = 0; i < 3; i++) Pens.Add(em, coop, AnimalKind.Hen, i + 1);
+            Pen p = em.GetComponentData<Pen>(coop);
+            p.Feed = 3;
+            em.SetComponentData(coop, p);
+            Pens.Morning(em, 1);
+            int Eggs()
+            {
+                int n = 0;
+                using var q = em.CreateEntityQuery(typeof(GroundItem));
+                using var all = q.ToComponentDataArray<GroundItem>(Allocator.Temp);
+                foreach (GroundItem g in all) if (g.Item == Item.Egg) n += g.Count;
+                return n;
+            }
+            Assert.AreEqual(3, Eggs(), "three fed hens, three eggs");
+            Assert.AreEqual(0, em.GetComponentData<Pen>(coop).Feed, "a ration each");
+            Pens.Morning(em, 2);
+            Assert.AreEqual(3, Eggs(), "no grain: no eggs");
+            Assert.AreEqual(3, Pens.Count(em, coop), "and nobody goes hungry to death");
+
+            var random = new Unity.Mathematics.Random(3);
+            for (int i = 0; i < 2000; i++) Pens.Wander(em, 0.1f, ref random);
+            using (var q = em.CreateEntityQuery(typeof(Animal)))
+            using (var all = q.ToComponentDataArray<Animal>(Allocator.Temp))
+                foreach (Animal a in all)
+                    Assert.IsTrue(em.GetComponentData<Pen>(coop).Contains((int3)math.floor(a.Position)), "inside the fence");
+        }
+
+        [Test]
+        public void SurplusSheep_AreSoldToTheTrader_OrSlaughtered_AndThePastureKeepsItsCap()
+        {
+            using var world = new Unity.Entities.World("Pasture");
+            EntityManager em = world.EntityManager;
+            Entity colony = Colony.Ensure(em);
+            Entity pasture = Pens.Create(em, new int3(0, 5, 0), new int2(4, 4), AnimalKind.Sheep);
+            Assert.AreEqual(2, em.GetComponentData<Pen>(pasture).Cap, "sixteen cells, two sheep");
+            for (uint i = 0; i < 4; i++) Pens.Add(em, pasture, AnimalKind.Sheep, i + 1);
+            Assert.AreEqual(0, Surplus.Settle(em), "to sell, they wait for a trader");
+            em.CreateEntity(typeof(TraderVisit));
+            int coins = em.GetComponentData<Treasury>(colony).Coins;
+            Assert.AreEqual(2, Surplus.Settle(em));
+            Assert.AreEqual(2, Pens.Count(em, pasture), "back to the cap");
+            Assert.AreEqual(coins + 2 * Surplus.Price(AnimalKind.Sheep), em.GetComponentData<Treasury>(colony).Coins, "the surplus became coins");
+
+            Pen p = em.GetComponentData<Pen>(pasture);
+            p.Policy = SurplusPolicy.Slaughter;
+            em.SetComponentData(pasture, p);
+            Pens.Add(em, pasture, AnimalKind.Sheep, 9u);
+            Assert.AreEqual(1, Surplus.Settle(em));
+            int meat = 0;
+            using (var q = em.CreateEntityQuery(typeof(GroundItem)))
+            using (var all = q.ToComponentDataArray<GroundItem>(Allocator.Temp))
+                foreach (GroundItem g in all) if (g.Item == Item.Meat) meat += g.Count;
+            Assert.AreEqual(3, meat, "the meat goes to the stock");
+
+            // Fed and under the cap they have young, but never more than one past it.
+            p.Feed = 1000;
+            em.SetComponentData(pasture, p);
+            for (int day = 1; day <= 60; day++) Pens.Morning(em, day);
+            Assert.LessOrEqual(Pens.Count(em, pasture), em.GetComponentData<Pen>(pasture).Cap + 1);
+        }
+
+        [Test]
+        public void Berries_Spoil_InTheOpen_ButKeepInTheGranary()
+        {
+            using var world = new Unity.Entities.World("Spoil");
+            EntityManager em = world.EntityManager;
+            Colony.Ensure(em);
+            Entity open = StockpileOps.Create(em, new int3(0, 5, 0), new int2(2, 2));
+            Entity chest = StockpileOps.Create(em, new int3(10, 5, 0), new int2(2, 1));
+            Stockpile c = em.GetComponentData<Stockpile>(chest);
+            c.Protected = true;
+            em.SetComponentData(chest, c);
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(open), Item.Berries, 10);
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(open), Item.Grain, 10);
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(chest), Item.Berries, 10);
+            int days = 0;
+            while (StockpileOps.Count(em.GetBuffer<StockpileSlot>(open), Item.Berries) > 0 && days < 30) { Spoilage.Day(em); days++; }
+            Assert.That(days, Is.InRange(6, 8), "berries in the open go in about a week");
+            Assert.AreEqual(10, StockpileOps.Count(em.GetBuffer<StockpileSlot>(chest), Item.Berries), "in the chest they are still good");
+            Assert.AreEqual(10, StockpileOps.Count(em.GetBuffer<StockpileSlot>(open), Item.Grain), "grain keeps");
+            int chestDays = days;
+            while (StockpileOps.Count(em.GetBuffer<StockpileSlot>(chest), Item.Berries) > 0 && chestDays < 60) { Spoilage.Day(em); chestDays++; }
+            Assert.That(chestDays, Is.InRange(25, 29), "a chest keeps them four times as long as the open rate (the mice made the open pile a little quicker)");
+
+            // The oldest stack goes first.
+            DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(open);
+            slots.Clear();
+            slots.Add(new StockpileSlot { Item = Item.Bread, Count = 5, Spoil = 0.1f });
+            slots.Add(new StockpileSlot { Item = Item.Bread, Count = 5, Spoil = 0.6f });
+            StockpileOps.Withdraw(slots, Item.Bread, 3);
+            Assert.AreEqual(2, slots[1].Count, "the older bread is eaten first");
+            Assert.AreEqual(5, slots[0].Count);
+        }
+
+        [Test]
+        public void GoldBuysAFestival_ARareOrder_AndAMaster_ButNotWithoutTheCoins()
+        {
+            using var world = new Unity.Entities.World("Spending");
+            EntityManager em = world.EntityManager;
+            Entity colony = Colony.Ensure(em);
+            em.AddComponentData(colony, new ColonyBanner { Cell = new int3(10, 5, 10) });
+            em.SetComponentData(colony, new Treasury { Coins = 10 });
+            Entity pile = StockpileOps.Create(em, new int3(10, 5, 12), new int2(2, 2));
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Bread, 20);
+            ColonyStock stock = Colony.Stock(em);
+            stock.Add(Item.Bread, 20);
+            Colony.SetStock(em, stock);
+
+            Assert.IsFalse(Spending.HoldFestival(em, out string why), "not without the coins");
+            StringAssert.Contains("moedas", why);
+            Assert.IsFalse(Spending.FestivalOn(em));
+            em.SetComponentData(colony, new Treasury { Coins = 1000 });
+            Assert.IsTrue(Spending.HoldFestival(em, out _), "with them, the festival is on");
+            Assert.IsTrue(Spending.FestivalOn(em));
+            em.SetComponentData(colony, new Treasury { Coins = 1000 });
+
+            // A rare order: only a friend takes it; it costs the coins now and arrives in two days.
+            Entity town = em.CreateEntity(typeof(Town));
+            var t = new Town { Relation = 0.2f, Produces1 = Item.Stone, Produces2 = Item.Log };
+            t.Name.CopyFromTruncated("Pedravale");
+            em.SetComponentData(town, t);
+            Assert.IsFalse(Spending.OrderRare(em, town, Item.GoldOre, out _), "not a friend yet");
+            t.Relation = 0.8f;
+            em.SetComponentData(town, t);
+            Assert.IsTrue(Spending.OrderRare(em, town, Item.GoldOre, out _));
+            Assert.AreEqual(1000 - Spending.RareOrderPrice(Item.GoldOre), em.GetComponentData<Treasury>(colony).Coins, "paid up front");
+            Spending.Deliver(em);
+            Assert.AreEqual(1, em.GetBuffer<RareOrder>(colony).Length, "not yet");
+            WorldTime time = em.GetComponentData<WorldTime>(colony);
+            time.Seconds += WorldTime.DayLength * (Spending.RareOrderDays + 0.1);
+            em.SetComponentData(colony, time);
+            Spending.Deliver(em);
+            Assert.AreEqual(0, em.GetBuffer<RareOrder>(colony).Length, "it arrived on time");
+
+            // A visiting master: their trade learns twice as fast for the day.
+            Assert.AreEqual(1, Spending.ExperienceFor(em, Profession.Carpenter));
+            Assert.IsTrue(Spending.InviteMaster(em, Profession.Carpenter, out _));
+            Assert.AreEqual(2, Spending.ExperienceFor(em, Profession.Carpenter), "more than one point per piece of work");
+            Assert.AreEqual(1, Spending.ExperienceFor(em, Profession.Cook));
+            Assert.AreEqual(15, Thoughts.Value(ThoughtKind.Festival), "a festival lifts everyone");
+        }
+
+        [Test]
+        public void TheNewcomerChecklist_FollowsTheImmigrationRule()
+        {
+            using var world = new Unity.Entities.World("Checklist");
+            EntityManager em = world.EntityManager;
+            Colony.Ensure(em);
+            for (int i = 0; i < 4; i++)
+            {
+                Entity v = em.CreateEntity(typeof(Hearth.Village.Villager), typeof(VillagerNeeds));
+                em.SetComponentData(v, new VillagerNeeds { Mood = 0.6f });
+            }
+            ColonyStock stock = Colony.Stock(em);
+            stock.Add(Item.Bread, 5);
+            Colony.SetStock(em, stock);
+            ImmigrationCheck c = ImmigrationCheck.Of(em);
+            Assert.IsTrue(c.MoodOk, "60% against 55%");
+            Assert.IsFalse(c.FoodOk, "5 food for 4 people: 8 needed");
+            Assert.AreEqual(8, c.FoodNeeded);
+            Assert.IsFalse(c.All, "so nobody comes yet");
+            stock.Add(Item.Bread, 5);
+            Colony.SetStock(em, stock);
+            Assert.IsTrue(ImmigrationCheck.Of(em).All, "with 10 food, the village is ready");
+        }
+
+        [Test]
+        public void ATreaty_OnlyWithFriends_BetterTerms_AndLapsesWithoutIllWill()
+        {
+            using var world = new Unity.Entities.World("Treaty");
+            EntityManager em = world.EntityManager;
+            Entity colony = Colony.Ensure(em);
+            Entity town = em.CreateEntity(typeof(Town));
+            var t = new Town { Relation = 0.3f, Produces1 = Item.Stone, Produces2 = Item.Log, Wants1 = Item.Bread, Wants2 = Item.Plank };
+            t.Name.CopyFromTruncated("Pedravale");
+            em.SetComponentData(town, t);
+            Assert.IsFalse(Trade.CanSignTreaty(t), "not offered below the friendship threshold");
+            Assert.IsFalse(Trade.SignTreaty(em, town));
+            int plainBuy = Trade.BuyPrice(t, Item.Bed), plainSell = Trade.SellPrice(t, Item.Bread);
+            float plainVisits = Trade.VisitInterval(t);
+
+            t.Relation = 0.7f;
+            em.SetComponentData(town, t);
+            Assert.IsTrue(Trade.SignTreaty(em, town));
+            Town signed = em.GetComponentData<Town>(town);
+            var compare = signed;
+            compare.Treaty = false;
+            Assert.Less(Trade.BuyPrice(signed, Item.Bed), Trade.BuyPrice(compare, Item.Bed), "cheaper to buy under the treaty");
+            Assert.Less(Trade.VisitInterval(signed), Trade.VisitInterval(compare), "and traders come more often");
+
+            // A week passes with no request answered: the treaty lapses, the friendship stays as it was.
+            float before = signed.Relation;
+            WorldTime time = em.GetComponentData<WorldTime>(colony);
+            time.Seconds += WorldTime.DayLength * (Trade.TreatyWeek + 0.5);
+            em.SetComponentData(colony, time);
+            Assert.IsTrue(Trade.CheckTreaty(em, town, time.Seconds));
+            Town after = em.GetComponentData<Town>(town);
+            Assert.IsFalse(after.Treaty, "undone");
+            Assert.AreEqual(before, after.Relation, 1e-5f, "without hostility");
+            bool told = false;
+            foreach (ColonyMessage m in em.GetBuffer<ColonyMessage>(colony)) told |= m.Text.ToString().Contains("se desfez");
+            Assert.IsTrue(told, "and said so");
+        }
+
+        /// <summary>A new colony is a camp; with six people and two finished houses it becomes a
+        /// hamlet, said in the diary and paid for, and the title is never lost.</summary>
+        [Test]
+        public void TheVillageTitle_RisesWithPeopleAndHouses_AndIsKept()
+        {
+            var score = new TownScore { People = 4, Mood = 0.6f, StockValue = 200 };
+            Assert.AreEqual(0, TownRanks.RankOf(score.Total), "a new colony: a camp");
+            score.People = 6;
+            score.Houses = 2;
+            Assert.AreEqual(1, TownRanks.RankOf(score.Total), "six people and two houses: a hamlet");
+            Assert.AreEqual(0, TownRanks.RankOf(new TownScore { People = 6, Mood = 0.6f, StockValue = 200 }.Total), "not without houses");
+
+            using var world = new Unity.Entities.World("Rank");
+            EntityManager em = world.EntityManager;
+            Entity colony = Colony.Ensure(em);
+            em.SetComponentData(colony, new Treasury { Coins = 0 });
+            for (int i = 0; i < 6; i++)
+            {
+                Entity v = em.CreateEntity(typeof(Hearth.Village.Villager), typeof(VillagerNeeds));
+                em.SetComponentData(v, new VillagerNeeds { Mood = 0.6f });
+            }
+            for (int h = 0; h < 2; h++)
+            {
+                Entity site = em.CreateEntity(typeof(ConstructionSite));
+                em.SetComponentData(site, new ConstructionSite { Status = SiteStatus.Complete, Total = 120 });
+            }
+            TownRanks.Update(em);
+            Assert.AreEqual(0, TownRanks.Of(em).Rank, "points enough, but no landmark yet: the title waits");
+            Entity hearth = em.CreateEntity(typeof(Hearth.Voxels.Mechanics.MechanicalPart));
+            em.SetComponentData(hearth, new Hearth.Voxels.Mechanics.MechanicalPart { Kind = Hearth.Voxels.Mechanics.PartKind.VillageHearth });
+            TownRanks.Update(em);
+            Assert.AreEqual(1, TownRanks.Of(em).Rank, "the village hearth built: a hamlet");
+            Assert.AreEqual(TownRanks.Reward[1], em.GetComponentData<Treasury>(colony).Coins, "paid for the new title");
+
+            // The herald offers the paths: one is taken, with its lasting bonus; no second pick for one title.
+            Assert.AreEqual(1, TownPaths.Of(em).Pending, "the herald waits for a choice");
+            Assert.IsTrue(TownPaths.Choose(em, TownPath.Commerce));
+            Assert.IsTrue(TownPaths.Has(em, TownPath.Commerce));
+            Assert.IsFalse(TownPaths.Choose(em, TownPath.Cozy), "one path per new title");
+            Assert.AreEqual(Spending.FestivalCoins, Spending.FestivalPrice(em), "festivals at full price without Aconchego");
+            bool posted = false;
+            foreach (ColonyMessage m in em.GetBuffer<ColonyMessage>(colony)) posted |= m.Kind == MessageKind.Goal && m.Text.ToString().Contains("Aldeia");
+            Assert.IsTrue(posted, "the diary says so");
+
+            using (var q = em.CreateEntityQuery(typeof(ConstructionSite))) em.DestroyEntity(q);
+            TownRanks.Update(em);
+            Assert.AreEqual(1, TownRanks.Of(em).Rank, "the title stays when the points dip");
+        }
+
+        /// <summary>A mayor lowers the mood a village needs to attract newcomers, and there is only one.</summary>
+        [Test]
+        public void AMayor_HelpsNewcomersCome_AndThereIsOnlyOne()
+        {
+            using var world = new Unity.Entities.World("Mayor");
+            EntityManager em = world.EntityManager;
+            Assert.AreEqual(0, Mayors.MayorId(em));
+            Mayors.Appoint(em, 5);
+            Mayors.Appoint(em, 7);
+            Assert.AreEqual(7, Mayors.MayorId(em), "naming another replaces the first");
+            Assert.Less(Mayors.ImmigrationMoodWithMayor, Mayors.ImmigrationMood);
+            Assert.LessOrEqual(Mayors.ImmigrationMoodWithMayor, 0.52f, "with a mayor, a village at 0.52 attracts people");
+            Assert.Greater(Mayors.ImmigrationMood, 0.52f, "without, it does not");
+        }
+
+        /// <summary>The immigrant who arrives is the one the card showed: same looks, attributes and trait.</summary>
+        [Test]
+        public void AcceptedImmigrant_IsWhoTheCardShowed()
+        {
+            using var world = new Unity.Entities.World("Immigrant");
+            EntityManager em = world.EntityManager;
+            Entity colony = Colony.Ensure(em);
+            em.AddComponentData(colony, new ColonyBanner { Cell = new int3(10, 5, 10) });
+            var p = new PendingImmigrant { Active = true, Until = 300, Look = 123, Trait = Trait.Cheerful };
+            p.Name.CopyFromTruncated("Teste");
+            em.AddComponentData(colony, p);
+
+            Trade.AcceptImmigrant(em);
+
+            using var q = em.CreateEntityQuery(typeof(Villager));
+            using NativeArray<Entity> all = q.ToEntityArray(Allocator.Temp);
+            Assert.AreEqual(1, all.Length);
+            Villager v = em.GetComponentData<Villager>(all[0]);
+            Assert.AreEqual("Teste", v.Name.ToString());
+            Assert.AreEqual(123u, v.Look);
+            Assert.AreEqual(VillagerStats.FromLook(123), v.Stats, "the attributes shown on the card");
+            Assert.AreEqual(Trait.Cheerful, v.Trait, "and the trait");
+            Assert.IsFalse(em.GetComponentData<PendingImmigrant>(colony).Active, "the request is answered");
+        }
+
         [Test]
         public void Traders_Visit_AndTradeWithTheStockpile()
         {
@@ -64,6 +441,51 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(Trade.Buy(em, town, t.Produces1, 1), "buy the town's speciality");
             Assert.Less(em.GetComponentData<Treasury>(Colony.Ensure(em)).Coins, afterSale);
             Assert.Greater(em.GetComponentData<Town>(town).Relation, 0.1f, "trading improves relations");
+
+            // The town's trader is a person who comes back: the next visit is the same name and face.
+            Entity first = em.GetComponentData<Town>(town).Trader;
+            Villager firstLooks = em.GetComponentData<Villager>(first);
+            TownTrader roster = em.GetBuffer<TownTrader>(town)[0];
+            Assert.Greater(roster.Friendship, 0f, "the deals made them a bit of a friend");
+            em.DestroyEntity(first);
+            t = em.GetComponentData<Town>(town);
+            t.NextTrader = 0;
+            em.SetComponentData(town, t);
+            arrived = false;
+            for (int i = 0; i < 2000 && !arrived; i++)
+            {
+                Tick();
+                arrived = Trade.TraderPresent(em, town);
+            }
+            Assert.IsTrue(arrived, "came back");
+            Villager again = em.GetComponentData<Villager>(em.GetComponentData<Town>(town).Trader);
+            Assert.AreEqual(firstLooks.Name.ToString(), again.Name.ToString(), "the same name");
+            Assert.AreEqual(firstLooks.Look, again.Look, "and the same face");
+            Assert.AreEqual(2, em.GetBuffer<TownTrader>(town)[0].Visits);
+
+            // A good friend, as they leave, asks to move to the village and arrives as they were.
+            DynamicBuffer<TownTrader> traders = em.GetBuffer<TownTrader>(town);
+            TownTrader friend = traders[0];
+            friend.Friendship = 0.9f;
+            friend.Visits = TownTrader.AskAfterVisits;
+            traders[0] = friend;
+            Entity visitor = em.GetComponentData<Town>(town).Trader;
+            TraderVisit visit = em.GetComponentData<TraderVisit>(visitor);
+            visit.LeaveAt = 0;
+            em.SetComponentData(visitor, visit);
+            em.SetComponentData(Colony.Ensure(em), new PendingImmigrant());
+            for (int i = 0; i < 5 && !em.GetComponentData<PendingImmigrant>(Colony.Ensure(em)).Active; i++) Tick();
+            PendingImmigrant asks = em.GetComponentData<PendingImmigrant>(Colony.Ensure(em));
+            Assert.IsTrue(asks.Active, "the trader asks to live here");
+            Assert.AreEqual(firstLooks.Name.ToString(), asks.Name.ToString());
+            Trade.AcceptImmigrant(em);
+            bool joined = false;
+            using (var vq = em.CreateEntityQuery(typeof(Villager)))
+            using (var everyone = vq.ToComponentDataArray<Villager>(Allocator.Temp))
+                foreach (Villager v in everyone)
+                    joined |= !v.IsTrader && v.Name == firstLooks.Name && v.Look == firstLooks.Look && v.Trait == firstLooks.Trait;
+            Assert.IsTrue(joined, "moved in with the looks, attributes and trait they had");
+            Assert.AreNotEqual(firstLooks.Name.ToString(), em.GetBuffer<TownTrader>(town)[0].Name.ToString(), "the town found someone else for the road");
         }
     }
 }

@@ -31,12 +31,67 @@ namespace Hearth.Village
         public int RequestReward;
         public double RequestUntil;
         public double NextDay;
+        /// <summary>A trade treaty: better prices and more traders, for one request answered a week.</summary>
+        public bool Treaty;
+        /// <summary>When the next answered request is due under the treaty.</summary>
+        public double TreatyDue;
+    }
+
+    /// <summary>
+    /// A trader who works for a town and comes back, visit after visit: kept as data on the town,
+    /// made a villager only while visiting. Deals with them build a friendship of their own; a
+    /// good friend may one day ask to live in the village (once).
+    /// </summary>
+    [InternalBufferCapacity(2)]
+    public struct TownTrader : IBufferElementData
+    {
+        public FixedString32Bytes Name;
+        public uint Look;
+        public Trait Trait;
+        public int Visits;
+        /// <summary>0..1, from the deals made with them.</summary>
+        public float Friendship;
+        /// <summary>Already asked to move to the village.</summary>
+        public bool Asked;
+
+        public const float AskFrom = 0.6f;
+        public const int AskAfterVisits = 3;
+
+        public static TownTrader Roll(ref Random random)
+        {
+            var t = new TownTrader { Look = random.NextUInt(), Trait = (Trait)random.NextInt(1, Traits.Count) };
+            t.Name.CopyFromTruncated(ColonySetup.RandomName(ref random));
+            return t;
+        }
+
+        /// <summary>A trader for a town that has none (a new town, or one from an older save).
+        /// A second one joins after the first has come a few times.</summary>
+        public static void Ensure(EntityManager em, Entity town)
+        {
+            if (!em.HasBuffer<TownTrader>(town)) em.AddBuffer<TownTrader>(town);
+            DynamicBuffer<TownTrader> traders = em.GetBuffer<TownTrader>(town);
+            if (traders.Length > 0) return;
+            var random = new Random(math.max(1u, math.hash(em.GetComponentData<Town>(town).Location)));
+            traders.Add(Roll(ref random));
+        }
+
+        public const int SecondJoinsAfter = 3;
+
+        /// <summary>Who visits next: whoever has come the least.</summary>
+        public static int Next(DynamicBuffer<TownTrader> traders)
+        {
+            int best = 0;
+            for (int i = 1; i < traders.Length; i++) if (traders[i].Visits < traders[best].Visits) best = i;
+            return best;
+        }
     }
 
     /// <summary>On a visiting trader: where it came from and when it leaves.</summary>
     public struct TraderVisit : IComponentData
     {
         public Entity Town;
+        /// <summary>Which of the town's traders it is (TownTrader index).</summary>
+        public int Person;
         public double LeaveAt;
         public bool Arrived;
         public bool Leaving;
@@ -49,6 +104,48 @@ namespace Hearth.Village
         public FixedString32Bytes Name;
         public double Until;
         public bool Active;
+        /// <summary>Their looks (which also set their attributes) and trait, rolled when they ask,
+        /// so the card shows exactly who would arrive.</summary>
+        public uint Look;
+        public Trait Trait;
+        /// <summary>A town's trader asking to move here: the town and which of its traders (-1 for none).</summary>
+        public FixedString32Bytes FromTown;
+        public int Person;
+    }
+
+    /// <summary>What a newcomer looks for before asking to live in the village (the rule
+    /// TownSystem.Immigration uses), for the checklist in the town window.</summary>
+    public struct ImmigrationCheck
+    {
+        public int People;
+        public float Mood, MoodNeeded;
+        public int Food, FoodNeeded;
+        public const int MostPeople = 20;
+
+        public bool MoodOk => People > 0 && Mood >= MoodNeeded;
+        public bool FoodOk => Food >= FoodNeeded;
+        public bool RoomOk => People < MostPeople;
+        public bool All => MoodOk && FoodOk && RoomOk;
+
+        public static ImmigrationCheck Of(EntityManager em)
+        {
+            var c = new ImmigrationCheck();
+            float mood = 0f;
+            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerNeeds)))
+            using (var villagers = q.ToComponentDataArray<Villager>(Allocator.Temp))
+            using (var needs = q.ToComponentDataArray<VillagerNeeds>(Allocator.Temp))
+                for (int i = 0; i < villagers.Length; i++)
+                {
+                    if (villagers[i].IsTrader) continue;
+                    mood += needs[i].Mood;
+                    c.People++;
+                }
+            c.Mood = c.People > 0 ? mood / c.People : 0f;
+            c.MoodNeeded = Mayors.MayorId(em) != 0 ? Mayors.ImmigrationMoodWithMayor : Mayors.ImmigrationMood;
+            c.Food = Colony.Stock(em).Food;
+            c.FoodNeeded = c.People * 2;
+            return c;
+        }
     }
 
     public static class Trade
@@ -56,17 +153,63 @@ namespace Hearth.Village
         static bool Makes(in Town t, Item item) => t.Produces1 == item || t.Produces2 == item;
         static bool Wants(in Town t, Item item) => t.Wants1 == item || t.Wants2 == item;
 
+        /// <summary>Days between traders: about every 2.2 days when relations are bad, 0.9 when
+        /// they are friends; a little jitter either way.</summary>
+        public static float VisitInterval(in Town t) => math.lerp(2.2f, 0.9f, math.saturate((t.Relation + 1f) * 0.5f)) * (t.Treaty ? 0.75f : 1f);
+
+        /// <summary>How the neighbours feel about the village, in words.</summary>
+        public static string Mood(in Town t) => t.Relation < -0.2f ? "desconfiados" : t.Relation < 0.35f ? "cordiais" : "amigos";
+
+        /// <summary>A request that ran out with no answer.</summary>
+        public const float UnansweredRequest = 0.08f;
+
+        /// <summary>Friendship from which a town will sign a trade treaty.</summary>
+        public const float TreatyFrom = 0.6f;
+        public const float TreatyWeek = 7f;
+
+        public static bool CanSignTreaty(in Town t) => !t.Treaty && t.Relation >= TreatyFrom;
+
+        /// <summary>Sign a trade treaty: prices 10% better each way and traders a quarter more often,
+        /// for one of their requests answered each week.</summary>
+        public static bool SignTreaty(EntityManager em, Entity town)
+        {
+            Town t = em.GetComponentData<Town>(town);
+            if (!CanSignTreaty(t)) return false;
+            t.Treaty = true;
+            t.TreatyDue = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds + WorldTime.DayLength * TreatyWeek;
+            em.SetComponentData(town, t);
+            ColonyLog.Post(em, $"Tratado de comércio assinado com {t.Name}: preços melhores e mais visitas, um pedido atendido por semana.", MessageKind.Trade);
+            return true;
+        }
+
+        /// <summary>A week with no request answered: the treaty lapses, said plainly, without ill will.</summary>
+        public static bool CheckTreaty(EntityManager em, Entity town, double now)
+        {
+            Town t = em.GetComponentData<Town>(town);
+            if (!t.Treaty || now <= t.TreatyDue) return false;
+            t.Treaty = false;
+            em.SetComponentData(town, t);
+            ColonyLog.Post(em, $"O tratado com {t.Name} se desfez: uma semana sem pedido atendido. Sem ressentimentos; dá para assinar de novo.", MessageKind.Trade);
+            return true;
+        }
+
+        static float TreatyBuy(in Town t) => t.Treaty ? 0.9f : 1f;
+        static float TreatySell(in Town t) => (t.Treaty ? 1.1f : 1f) * (s_coast ? 1.05f : 1f);
+
+        /// <summary>Coast folk sell a little dearer (set by the town system each frame).</summary>
+        public static bool s_coast;
+
         /// <summary>Coins the colony pays the town for one item.</summary>
         public static int BuyPrice(in Town t, Item item)
         {
-            float price = ItemCatalog.Value(item) * (Makes(t, item) ? 0.8f : 1.3f) * (1.1f - 0.2f * t.Relation);
+            float price = ItemCatalog.Value(item) * (Makes(t, item) ? 0.8f : 1.3f) * (1.1f - 0.2f * t.Relation) * TreatyBuy(t);
             return math.max(1, (int)math.round(price));
         }
 
         /// <summary>Coins the town pays the colony for one item.</summary>
         public static int SellPrice(in Town t, Item item)
         {
-            float price = ItemCatalog.Value(item) * (Wants(t, item) ? 1.3f : 0.55f) * (0.9f + 0.2f * t.Relation);
+            float price = ItemCatalog.Value(item) * (Wants(t, item) ? 1.3f : 0.55f) * (0.9f + 0.2f * t.Relation) * TreatySell(t);
             return math.max(1, (int)math.round(price));
         }
 
@@ -92,7 +235,21 @@ namespace Hearth.Village
             t.Relation = math.min(1f, t.Relation + 0.01f * count);
             t.Prosperity += 0.02f * count;
             em.SetComponentData(town, t);
+            Befriend(em, town, count);
             return true;
+        }
+
+        /// <summary>A deal makes the trader who is here a little more of a friend.</summary>
+        static void Befriend(EntityManager em, Entity town, int count)
+        {
+            Town t = em.GetComponentData<Town>(town);
+            if (t.Trader == Entity.Null || !em.Exists(t.Trader) || !em.HasComponent<TraderVisit>(t.Trader) || !em.HasBuffer<TownTrader>(town)) return;
+            int who = em.GetComponentData<TraderVisit>(t.Trader).Person;
+            DynamicBuffer<TownTrader> traders = em.GetBuffer<TownTrader>(town);
+            if (who < 0 || who >= traders.Length) return;
+            TownTrader trader = traders[who];
+            trader.Friendship = math.min(1f, trader.Friendship + 0.02f * count);
+            traders[who] = trader;
         }
 
         /// <summary>Sell to a present trader, straight from the stockpiles.</summary>
@@ -103,11 +260,19 @@ namespace Hearth.Village
             Town t = em.GetComponentData<Town>(town);
             Entity colony = Colony.Ensure(em);
             Treasury money = em.GetComponentData<Treasury>(colony);
-            money.Coins += SellPrice(t, item) * count;
+            int coins = 0;
+            for (int n = 0; n < count; n++)
+            {
+                // A fine piece sells for more (the best ones go first).
+                float factor = Qualities.Applies(item) ? Qualities.ValueFactor(FineStock.TakeBest(FineStock.Of(em), item)) : 1f;
+                coins += (int)System.MathF.Round(SellPrice(t, item) * factor);
+            }
+            money.Coins += coins;
             em.SetComponentData(colony, money);
             t.Relation = math.min(1f, t.Relation + 0.01f * count);
             t.Prosperity += 0.02f * count;
             em.SetComponentData(town, t);
+            Befriend(em, town, count);
             return true;
         }
 
@@ -123,11 +288,15 @@ namespace Hearth.Village
             em.SetComponentData(colony, money);
             t.Relation = math.min(1f, t.Relation + 0.15f);
             t.Prosperity += 0.5f;
-            ColonyLog.Post(em, $"{t.Name} agradece pelas {ItemCatalog.Name(t.RequestItem).ToLowerInvariant()}s (+{t.RequestReward} moedas).");
+            ColonyLog.Post(em, $"{t.Name} agradece pelas {ItemCatalog.Name(t.RequestItem).ToLowerInvariant()}s (+{t.RequestReward} moedas).", MessageKind.Trade);
             t.RequestCount = 0;
+            if (t.Treaty) t.TreatyDue = em.GetComponentData<WorldTime>(colony).Seconds + WorldTime.DayLength * TreatyWeek; // the week's request answered
             em.SetComponentData(town, t);
             return true;
         }
+
+        /// <summary>Take items from the stock, all or nothing.</summary>
+        public static bool TakeFromStock(EntityManager em, Item item, int count) => Take(em, item, count) >= count;
 
         /// <summary>Take items out of the stockpiles; returns how many (all or nothing).</summary>
         static int Take(EntityManager em, Item item, int count)
@@ -149,12 +318,31 @@ namespace Hearth.Village
             PendingImmigrant p = em.GetComponentData<PendingImmigrant>(colony);
             if (!p.Active) return;
             int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
-            Entity v = ColonySetup.SpawnVillager(em, p.Name.ToString(), banner + new int3(1, 0, 1), Profession.Worker, (uint)(p.Until * 7919));
+            // Older pending requests (from before looks were rolled up front) fall back to the old formula.
+            uint look = p.Look != 0 ? p.Look : (uint)(p.Until * 7919);
+            Trait trait = p.Look != 0 ? p.Trait : (Trait)(1 + (int)(p.Until * 31) % (Traits.Count - 1));
+            Entity v = ColonySetup.SpawnVillager(em, p.Name.ToString(), banner + new int3(1, 0, 1), Profession.Worker, look);
             Villager newcomer = em.GetComponentData<Villager>(v);
-            newcomer.Trait = (Trait)(1 + (int)(p.Until * 31) % (Traits.Count - 1));
+            newcomer.Trait = trait;
             em.SetComponentData(v, newcomer);
-            ColonyLog.Post(em, $"{p.Name} agora mora na vila.");
-            em.SetComponentData(colony, new PendingImmigrant());
+            ColonyLog.Post(em, $"{p.Name} agora mora na vila.", MessageKind.Villager, banner, v);
+            if (p.Person >= 0 && p.FromTown.Length > 0)
+            {
+                // A trader who moved here: their town finds someone else for the road.
+                using var q = em.CreateEntityQuery(typeof(Town));
+                using var towns = q.ToEntityArray(Allocator.Temp);
+                foreach (Entity town in towns)
+                {
+                    if (em.GetComponentData<Town>(town).Name != p.FromTown || !em.HasBuffer<TownTrader>(town)) continue;
+                    DynamicBuffer<TownTrader> traders = em.GetBuffer<TownTrader>(town);
+                    if (p.Person < traders.Length)
+                    {
+                        var random = new Random(math.max(1u, look ^ 0xA5A5A5u));
+                        traders[p.Person] = TownTrader.Roll(ref random);
+                    }
+                }
+            }
+            em.SetComponentData(colony, new PendingImmigrant { Person = -1 });
         }
 
         public static void DeclineImmigrant(EntityManager em)
@@ -186,6 +374,7 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             Entity colony = Colony.Ensure(em);
             double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            Trade.s_coast = ColonyOrigin.Of(em) == ColonySetup.Origin.Coast;
             if (!em.HasComponent<PendingImmigrant>(colony)) em.AddComponent<PendingImmigrant>(colony);
             if (_towns.IsEmpty) CreateTowns(now);
 
@@ -193,6 +382,7 @@ namespace Hearth.Village
             foreach (Entity e in towns)
             {
                 Town t = em.GetComponentData<Town>(e);
+                if (Trade.CheckTreaty(em, e, now)) t = em.GetComponentData<Town>(e);
                 if (now >= t.NextDay)
                 {
                     t.NextDay = now + WorldTime.DayLength;
@@ -205,17 +395,22 @@ namespace Hearth.Village
                         t.RequestCount = _random.NextInt(6, 16);
                         t.RequestReward = (int)(ItemCatalog.Value(t.RequestItem) * t.RequestCount * 1.6f) + 10;
                         t.RequestUntil = now + WorldTime.DayLength * 2;
-                        ColonyLog.Post(em, $"{t.Name} pede {t.RequestCount} {ItemCatalog.Name(t.RequestItem).ToLowerInvariant()}.");
+                        ColonyLog.Post(em, $"{t.Name} pede {t.RequestCount} {ItemCatalog.Name(t.RequestItem).ToLowerInvariant()}.", MessageKind.Trade);
                     }
                     else if (t.RequestCount > 0 && now > t.RequestUntil)
                     {
+                        // Left unanswered: they take it a little to heart.
                         t.RequestCount = 0;
+                        t.Relation = math.clamp(t.Relation - Trade.UnansweredRequest, -1f, 1f);
+                        ColonyLog.Post(em, $"{t.Name} ficou sem resposta ao pedido.", MessageKind.Trade);
                     }
                 }
                 if ((t.Trader == Entity.Null || !em.Exists(t.Trader)) && now >= t.NextTrader && t.Relation > -0.5f)
                 {
                     t.Trader = SendTrader(e, t, now);
-                    t.NextTrader = now + WorldTime.DayLength * _random.NextFloat(1.2f, 2f);
+                    float commerce = (TownPaths.Has(em, TownPath.Commerce) ? 0.7f : 1f)       // the path of Comércio
+                        * (ColonyOrigin.Of(em) == ColonySetup.Origin.Coast ? 0.8f : 1f);       // coast folk
+                    t.NextTrader = now + WorldTime.DayLength * Trade.VisitInterval(t) * commerce * _random.NextFloat(0.85f, 1.15f);
                 }
                 if (t.Trader != Entity.Null && em.Exists(t.Trader))
                 {
@@ -225,12 +420,55 @@ namespace Hearth.Village
                         visit.Leaving = true;
                         em.SetComponentData(t.Trader, visit);
                         em.SetComponentData(t.Trader, new VillagerTask());
-                        ColonyLog.Post(em, $"O comerciante de {t.Name} foi embora.");
+                        ColonyLog.Post(em, $"{em.GetComponentData<Villager>(t.Trader).Name} foi embora para {t.Name}.", MessageKind.Trade);
+                        MaybeAskToMove(colony, e, t, visit.Person, now);
                     }
                 }
                 em.SetComponentData(e, t);
             }
             Immigration(colony, now);
+            Travel(colony, now);
+            Spending.Deliver(em);
+        }
+
+        double _nextTravellerDay;
+
+        /// <summary>Once a day, maybe someone passes through (more often in a pretty village).</summary>
+        void Travel(Entity colony, double now)
+        {
+            EntityManager em = EntityManager;
+            if (_nextTravellerDay == 0) _nextTravellerDay = now + WorldTime.DayLength * 0.5;
+            if (now < _nextTravellerDay) return;
+            _nextTravellerDay = now + WorldTime.DayLength;
+            using (var q = em.CreateEntityQuery(typeof(Traveller)))
+                if (!q.IsEmpty) return; // one at a time
+            float chance = Travellers.ChancePerDay(Travellers.Beauty(em)) + (TownPaths.Has(em, TownPath.Commerce) ? 0.15f : 0f);
+            if (_random.NextFloat() >= chance) return;
+            SendTraveller(now);
+        }
+
+        /// <summary>A traveller walks in from a random side; with a travellers' bed free they stay
+        /// the night, otherwise they leave at dusk.</summary>
+        public Entity SendTraveller(double now)
+        {
+            EntityManager em = EntityManager;
+            int3 banner = SystemAPI.GetSingleton<ColonyBanner>().Cell;
+            VoxelReader reader = VoxelReader.Create(em);
+            float angle = _random.NextFloat(0f, 2f * math.PI);
+            float2 dir = new float2(math.cos(angle), math.sin(angle));
+            int3 start = default;
+            bool found = false;
+            for (int r = 36; r >= 8 && !found; r -= 4)
+                found = Nav.TryStandNear(ref reader, (int2)math.round(banner.xz + dir * r), banner.y, 14, out start);
+            if (!found) return Entity.Null;
+            var random = new Random(math.max(1u, (uint)(now * 17) | 1));
+            Entity v = ColonySetup.SpawnVillager(em, ColonySetup.RandomName(ref random), start, Profession.Worker, random.NextUInt(), trader: true);
+            Entity bed = Travellers.FreeBed(em);
+            double leave = Travellers.LeaveAt(now, bed != Entity.Null);
+            em.AddComponentData(v, new Traveller { LeaveAt = leave, Exit = start, Bed = bed });
+            em.SetComponentData(v, new VillagerNeeds { Food = 1f, Energy = 1f, Mood = 1f, Health = 1f });
+            ColonyLog.Post(em, $"Um viajante, {em.GetComponentData<Villager>(v).Name}, está passando pela vila.", MessageKind.Trade, start, v);
+            return v;
         }
 
         void CreateTowns(double now)
@@ -239,15 +477,33 @@ namespace Hearth.Village
             var config = SystemAPI.GetSingleton<VoxelWorldConfig>();
             int2 size = config.WorldSizeInColumns * config.SubchunkSize.xz;
             int3 banner = SystemAPI.GetSingleton<ColonyBanner>().Cell;
-            // Two towns on opposite sides of the colony, near the world's edges.
-            // The banner is now wherever the player planted it. Towns are still abstract (no
-            // voxels); when they get a place on the map, they may spawn anywhere at a minimum
-            // distance from the player's banner instead of these fixed offsets.
-            int2 dir = banner.x < size.x / 2 ? new int2(1, 0) : new int2(-1, 0);
-            Make("Pedravale", "vila de mineiros nas montanhas", banner.xz + dir * size.x / 3 + new int2(0, size.y / 5),
-                Item.Stone, Item.Pickaxe, Item.Bread, Item.Plank, now + WorldTime.DayLength * 0.25);
-            Make("Ribeirão do Sol", "aldeia de lavradores à beira do rio", banner.xz - dir * size.x / 4 - new int2(0, size.y / 5),
-                Item.Grain, Item.Flour, Item.Plank, Item.Table, now + WorldTime.DayLength * 0.9);
+            // As many towns as the world's size allows, each with a place on the map: spread
+            // round the banner, at least a third of the world away, inside the land.
+            int count = WorldSizes.Towns(WorldSizes.Of(config));
+            for (int k = 0; k < count && k < TownTemplates.Length; k++)
+            {
+                int2 at = TownSite(banner.xz, size, k, count, config.Seed);
+                (string name, string description, Item p1, Item p2, Item w1, Item w2) t = TownTemplates[k];
+                Make(t.name, t.description, at, t.p1, t.p2, t.w1, t.w2, now + WorldTime.DayLength * (0.25 + 0.65 * k));
+            }
+        }
+
+        static readonly (string, string, Item, Item, Item, Item)[] TownTemplates =
+        {
+            ("Pedravale", "vila de mineiros nas montanhas", Item.Stone, Item.Pickaxe, Item.Bread, Item.Plank),
+            ("Ribeirão do Sol", "aldeia de lavradores à beira do rio", Item.Grain, Item.Flour, Item.Plank, Item.Table),
+            ("Bosque Alto", "vila de lenhadores entre os pinheiros", Item.Log, Item.Plank, Item.Stone, Item.Bread),
+        };
+
+        /// <summary>Where the k-th of the towns stands: round the banner, evenly apart with a little
+        /// jitter, about two fifths of the world away, kept inside the land.</summary>
+        public static int2 TownSite(int2 banner, int2 worldSize, int k, int count, ulong seed)
+        {
+            var random = Random.CreateFromIndex((uint)(seed ^ (seed >> 32)) + (uint)k * 7919u);
+            float angle = (k + 0.5f) * 2f * math.PI / count + random.NextFloat(-0.4f, 0.4f) + (float)(seed % 628) * 0.01f;
+            float distance = math.min(worldSize.x, worldSize.y) * random.NextFloat(0.36f, 0.45f);
+            float2 at = banner + new float2(math.cos(angle), math.sin(angle)) * distance;
+            return (int2)math.clamp(at, 16f, (float2)worldSize - 17f);
         }
 
         void Make(string name, string description, int2 location, Item p1, Item p2, Item w1, Item w2, double firstTrader)
@@ -267,6 +523,7 @@ namespace Hearth.Village
             t.Name.CopyFromTruncated(name);
             t.Description.CopyFromTruncated(description);
             em.SetComponentData(e, t);
+            TownTrader.Ensure(em, e);
         }
 
         /// <summary>A trader walks in from the side of the map facing its town.</summary>
@@ -278,18 +535,66 @@ namespace Hearth.Village
             float2 dir = math.normalizesafe((float2)(t.Location - banner.xz), new float2(1, 0));
             int3 start = default;
             bool found = false;
-            for (int r = 40; r >= 8 && !found; r -= 4)
+            // From the side facing the town; if that way is cut off (a cliff, the sea), the nearest
+            // side round from it that has a way to the banner.
+            var goals = new System.Collections.Generic.List<int3>(1);
+            if (Nav.TryStandNear(ref reader, banner.xz + new int2(2, 2), banner.y, 4, out int3 home)) goals.Add(home);
+            var path = new System.Collections.Generic.List<int3>();
+            float[] turns = { 0f, 0.785f, -0.785f, 1.571f, -1.571f, 2.356f, -2.356f, 3.142f };
+            foreach (float turn in turns)
             {
-                var column = (int2)math.round(banner.xz + dir * r);
-                found = Nav.TryStandNear(ref reader, column, banner.y, 14, out start);
+                float2 d = new float2(dir.x * math.cos(turn) - dir.y * math.sin(turn), dir.x * math.sin(turn) + dir.y * math.cos(turn));
+                for (int r = 40; r >= 8 && !found; r -= 4)
+                {
+                    var column = (int2)math.round(banner.xz + d * r);
+                    if (!Nav.TryStandNear(ref reader, column, banner.y, 14, out int3 spot)) continue;
+                    if (goals.Count > 0 && !Nav.FindPath(ref reader, spot, goals, path)) break; // cut off this way: turn
+                    start = spot;
+                    found = true;
+                }
+                if (found) break;
             }
             if (!found) return Entity.Null;
-            var random = new Random((uint)(now * 13) | 1);
-            Entity trader = ColonySetup.SpawnVillager(em, ColonySetup.RandomName(ref random), start, Profession.Worker, random.NextUInt(), trader: true);
-            em.AddComponentData(trader, new TraderVisit { Town = town, LeaveAt = now + WorldTime.DayLength * 0.45, Exit = start });
+            // The town's own trader: the same name and face as last time.
+            TownTrader.Ensure(em, town);
+            DynamicBuffer<TownTrader> traders = em.GetBuffer<TownTrader>(town);
+            if (traders.Length == 1 && traders[0].Visits >= TownTrader.SecondJoinsAfter)
+            {
+                var roll = new Random(math.max(1u, traders[0].Look * 31u + 7u));
+                traders.Add(TownTrader.Roll(ref roll));
+            }
+            int who = TownTrader.Next(traders);
+            TownTrader person = traders[who];
+            person.Visits++;
+            traders[who] = person;
+            Entity trader = ColonySetup.SpawnVillager(em, person.Name.ToString(), start, Profession.Worker, person.Look, trader: true);
+            Villager v = em.GetComponentData<Villager>(trader);
+            v.Trait = person.Trait;
+            em.SetComponentData(trader, v);
+            em.AddComponentData(trader, new TraderVisit { Town = town, Person = who, LeaveAt = now + WorldTime.DayLength * 0.45, Exit = start });
             em.SetComponentData(trader, new VillagerNeeds { Food = 1f, Energy = 1f, Mood = 1f, Health = 1f });
-            ColonyLog.Post(em, $"Um comerciante de {t.Name} está a caminho.");
+            ColonyLog.Post(em, person.Visits > 1 ? $"{person.Name}, de {t.Name}, está voltando com mercadorias." : $"{person.Name}, comerciante de {t.Name}, está a caminho.", MessageKind.Trade);
             return trader;
+        }
+
+        /// <summary>A trader who has become a good friend asks, once, to live in the village.</summary>
+        void MaybeAskToMove(Entity colony, Entity town, in Town t, int who, double now)
+        {
+            EntityManager em = EntityManager;
+            if (!em.HasBuffer<TownTrader>(town)) return;
+            DynamicBuffer<TownTrader> traders = em.GetBuffer<TownTrader>(town);
+            if (who < 0 || who >= traders.Length) return;
+            TownTrader person = traders[who];
+            if (person.Asked || person.Friendship < TownTrader.AskFrom || person.Visits < TownTrader.AskAfterVisits) return;
+            if (em.GetComponentData<PendingImmigrant>(colony).Active) return;
+            person.Asked = true;
+            traders[who] = person;
+            em.SetComponentData(colony, new PendingImmigrant
+            {
+                Name = person.Name, Look = person.Look, Trait = person.Trait, Active = true, Until = now + WorldTime.DayLength,
+                FromTown = t.Name, Person = who,
+            });
+            ColonyLog.Post(em, $"{person.Name}, o comerciante de {t.Name}, gostou tanto da vila que quer morar aqui!", MessageKind.Villager);
         }
 
         void Immigration(Entity colony, double now)
@@ -316,13 +621,16 @@ namespace Hearth.Village
                     count++;
                 }
             }
-            ColonyStock stock = em.GetComponentData<ColonyStock>(colony);
-            int food = stock.Food;
-            if (count == 0 || mood / count < 0.55f || food < count * 2 || count >= 20) return;
-            var p = new PendingImmigrant { Until = now + WorldTime.DayLength * 0.5, Active = true };
+            if (count == 0 || !ImmigrationCheck.Of(em).All) return;
+            var p = new PendingImmigrant
+            {
+                Until = now + WorldTime.DayLength * 0.5, Active = true,
+                Look = _random.NextUInt(1, uint.MaxValue),
+                Trait = (Trait)_random.NextInt(1, Traits.Count),
+            };
             p.Name.CopyFromTruncated(ColonySetup.RandomName(ref _random));
             em.SetComponentData(colony, p);
-            ColonyLog.Post(em, $"{p.Name} gostaria de morar na vila.");
+            ColonyLog.Post(em, $"{p.Name} gostaria de morar na vila.", MessageKind.Villager);
         }
     }
 }

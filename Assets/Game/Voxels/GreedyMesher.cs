@@ -54,6 +54,11 @@ namespace Hearth.Voxels
 
         /// <summary>Bit set on a mask entry whose face looks into unexplored ground.</summary>
         const ushort HiddenBit = 0x8000;
+        /// <summary>A mask entry's strata band sits in these bits (block ids stay below 4096).</summary>
+        const int BandShift = 12;
+        const ushort IdMask = 0x0FFF;
+        /// <summary>No strata (tests, previews): every side its plain colour.</summary>
+        public const int NoStrata = int.MinValue;
 
         /// <summary>
         /// As above; a face whose open neighbour is marked in <paramref name="hidden"/> (padded,
@@ -61,8 +66,19 @@ namespace Hearth.Voxels
         /// </summary>
         public static void Build(
             NativeArray<ushort> padded, NativeArray<bool> hidden, int3 size, ref BlockDefinitionsBlob blocks,
-            NativeList<VoxelVertex> vertices, NativeList<uint> indices)
+            NativeList<VoxelVertex> vertices, NativeList<uint> indices) =>
+            Build(padded, hidden, size, ref blocks, vertices, indices, NoStrata);
+
+        /// <summary>
+        /// As above; with the world height of the subchunk's first layer (originY), the sides of
+        /// rock and earth take their strata band's colour (BlockCatalog.Band), and only faces of the
+        /// same band merge.
+        /// </summary>
+        public static void Build(
+            NativeArray<ushort> padded, NativeArray<bool> hidden, int3 size, ref BlockDefinitionsBlob blocks,
+            NativeList<VoxelVertex> vertices, NativeList<uint> indices, int originY)
         {
+            bool strata = originY != NoStrata;
             bool anyHidden = hidden.IsCreated;
             int maxLayer = math.max(size.x * size.y, math.max(size.y * size.z, size.x * size.z));
             var mask = new NativeArray<ushort>(maxLayer, Allocator.Temp);
@@ -93,6 +109,8 @@ namespace Hearth.Voxels
                             ushort block = padded[PaddedIndex(p, size)];
                             ushort neighbour = padded[PaddedIndex(p + step, size)];
                             bool visible = block != BlockIds.Air && blocks.IsOpaque(block) && !blocks.IsOpaque(neighbour);
+                            if (visible && strata && d != 1 && BlockCatalog.HasStrata(block))
+                                block |= (ushort)(BlockCatalog.Band(originY + p.y) << BandShift);
                             if (visible && anyHidden && hidden[PaddedIndex(p + step, size)]) block |= HiddenBit;
                             mask[i + j * uSize] = visible ? block : (ushort)0;
                         }
@@ -154,9 +172,11 @@ namespace Hearth.Voxels
             float3 normal = float3.zero;
             normal[d] = sign;
 
-            int paletteIndex = (block & HiddenBit) != 0
-                ? BlockCatalog.UnknownIndex(face)
-                : BlockCatalog.PaletteIndex(block, face);
+            int band = (block >> BandShift) & 3;
+            ushort id = (ushort)(block & IdMask);
+            int paletteIndex = (block & HiddenBit) != 0 ? BlockCatalog.UnknownIndex(face)
+                : band != 0 ? BlockCatalog.StrataIndex(id, band)
+                : BlockCatalog.PaletteIndex(id, face);
             float2 uv = new float2(
                 (paletteIndex % BlockCatalog.PaletteWidth + 0.5f) / BlockCatalog.PaletteWidth,
                 (paletteIndex / BlockCatalog.PaletteWidth + 0.5f) / BlockCatalog.PaletteHeight);
@@ -202,6 +222,9 @@ namespace Hearth.Voxels
         [ReadOnly] public NativeParallelHashSet<int3> Explored;
         /// <summary>Highest voxel y drawn (see <see cref="ViewSlice"/>); int.MaxValue for all.</summary>
         public int SliceY;
+        /// <summary>Voxels of finished buildings left out of the view (see <see cref="BuildingView"/>).</summary>
+        [ReadOnly] public NativeParallelHashSet<int3> Cutaway;
+        public bool UseCutaway;
 
         public void Execute(int index)
         {
@@ -227,12 +250,16 @@ namespace Hearth.Voxels
 
             NativeArray<bool> hidden = default;
             if (Explored.IsCreated)
+            {
+                HideUnseenOre(padded, coord);
                 hidden = MarkHidden(padded, coord);
+            }
             ApplySlice(padded, coord);
+            if (UseCutaway) ApplyCutaway(padded, coord);
 
             var vertices = new NativeList<VoxelVertex>(1024, Allocator.Temp);
             var indices = new NativeList<uint>(1536, Allocator.Temp);
-            GreedyMesher.Build(padded, hidden, size, ref Blocks.Value, vertices, indices);
+            GreedyMesher.Build(padded, hidden, size, ref Blocks.Value, vertices, indices, VoxelMath.SubchunkOrigin(coord, size).y);
 
             Mesh.MeshData mesh = Output[index];
             mesh.SetVertexBufferParams(vertices.Length, Layout);
@@ -300,6 +327,46 @@ namespace Hearth.Voxels
                         return sy * size.y + ly;
             }
             return int.MinValue;
+        }
+
+        /// <summary>Ore in a region nobody has seen is drawn as the rock around it (the notebook:
+        /// the free camera does not give the veins away).</summary>
+        void HideUnseenOre(NativeArray<ushort> padded, int3 coord)
+        {
+            int3 size = Config.SubchunkSize;
+            int3 origin = coord * size;
+            for (int y = -1; y <= size.y; y++)
+            for (int z = -1; z <= size.z; z++)
+            for (int x = -1; x <= size.x; x++)
+            {
+                var p = new int3(x, y, z);
+                int pi = GreedyMesher.PaddedIndex(p, size);
+                if (!BlockIds.IsOre(padded[pi]) || Explored.Contains(Exploration.RegionOf(origin + p))) continue;
+                ushort rock = BlockIds.Stone;
+                for (int k = 0; k < 6; k++)
+                {
+                    int3 n = p + (k == 0 ? new int3(1, 0, 0) : k == 1 ? new int3(-1, 0, 0) : k == 2 ? new int3(0, 1, 0)
+                        : k == 3 ? new int3(0, -1, 0) : k == 4 ? new int3(0, 0, 1) : new int3(0, 0, -1));
+                    if (math.any(n < -1) || math.any(n > size)) continue;
+                    ushort b = padded[GreedyMesher.PaddedIndex(n, size)];
+                    if (Geology.IsHostRock(b)) { rock = b; break; }
+                }
+                padded[pi] = rock;
+            }
+        }
+
+        /// <summary>Roofs and walls the building view takes off become air.</summary>
+        void ApplyCutaway(NativeArray<ushort> padded, int3 coord)
+        {
+            int3 size = Config.SubchunkSize;
+            int3 origin = coord * size;
+            for (int y = -1; y <= size.y; y++)
+            for (int z = -1; z <= size.z; z++)
+            for (int x = -1; x <= size.x; x++)
+            {
+                var p = new int3(x, y, z);
+                if (Cutaway.Contains(origin + p)) padded[GreedyMesher.PaddedIndex(p, size)] = BlockIds.Air;
+            }
         }
 
         /// <summary>Everything above the cut level becomes air, so the cut shows as a floor.</summary>

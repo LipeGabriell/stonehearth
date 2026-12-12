@@ -77,6 +77,8 @@ namespace Hearth.Voxels.Construction
         public uint Version;
         /// <summary>A dig: only miners work on it, and what they remove drops as items.</summary>
         public bool Mining;
+        /// <summary>Taking something built down: what the builders remove goes back as its material.</summary>
+        public bool Refund;
         /// <summary>Seconds since a worker last reported Reason (villager-built sites).</summary>
         public float ReasonAge;
 
@@ -142,6 +144,188 @@ namespace Hearth.Voxels.Construction
         }
 
         /// <summary>Plan a room and submit it.</summary>
+        /// <summary>Single blocks placed (or, with Air, taken out: their material comes back), with
+        /// the usual cost and support rules.</summary>
+        public static PlanCheck SubmitBlocks(EntityManager em, System.Collections.Generic.IReadOnlyList<int3> cells, ushort block, out Entity site)
+        {
+            var plan = new NativeList<PlannedVoxel>(cells.Count, Allocator.Temp);
+            foreach (int3 c in cells) plan.Add(new PlannedVoxel { Voxel = c, Block = block, Stage = BuildStage.Walls });
+            PlanCheck check = Submit(em, plan, out site);
+            plan.Dispose();
+            if (check.Ok && block == BlockIds.Air)
+            {
+                ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
+                s.Refund = true;
+                em.SetComponentData(site, s);
+            }
+            return check;
+        }
+
+        /// <summary>A straight wall from A to B (same row), Height blocks tall from A's level.</summary>
+        public static PlanCheck SubmitWall(EntityManager em, int3 a, int3 b, int height, ushort block, out Entity site)
+        {
+            var plan = new NativeList<PlannedVoxel>(64, Allocator.Temp);
+            BuildPlanner.WallLine(a, b, height, block, plan);
+            PlanCheck check = Submit(em, plan, out site);
+            if (check.Ok) em.AddComponentData(site, new WallSegment { A = a, B = b, Height = height, Block = block });
+            plan.Dispose();
+            return check;
+        }
+
+        /// <summary>Take a wall down: builders remove it and its material comes back. Refused, with
+        /// Floating, when what rests on it would be left hanging.</summary>
+        public static PlanCheck SubmitRemoveWall(EntityManager em, in WallSegment wall, out Entity site)
+        {
+            site = Entity.Null;
+            VoxelReader world = VoxelReader.Create(em);
+            var built = new NativeList<PlannedVoxel>(64, Allocator.Temp);
+            BuildPlanner.WallLine(wall.A, wall.B, wall.Height, wall.Block, built);
+            var plan = new NativeList<PlannedVoxel>(built.Length, Allocator.Temp);
+            var removed = new NativeHashSet<int3>(built.Length, Allocator.Temp);
+            foreach (PlannedVoxel p in built)
+                if (world.Block(p.Voxel) == wall.Block)
+                {
+                    plan.Add(new PlannedVoxel { Voxel = p.Voxel, Block = BlockIds.Air, Stage = BuildStage.Walls });
+                    removed.Add(p.Voxel);
+                }
+            built.Dispose();
+            PlanCheck check = BuildPlanner.CheckRemoval(removed, ref world);
+            removed.Dispose();
+            if (!check.Ok) { plan.Dispose(); return check; }
+            check = Submit(em, plan, out site);
+            plan.Dispose();
+            if (check.Ok)
+            {
+                ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
+                s.Refund = true;
+                em.SetComponentData(site, s);
+            }
+            return check;
+        }
+
+        /// <summary>The wall (as it was planned) holding this voxel, if any.</summary>
+        public static bool TryWallAt(EntityManager em, int3 voxel, out WallSegment wall, out Entity site)
+        {
+            wall = default;
+            site = Entity.Null;
+            using var q = em.CreateEntityQuery(typeof(WallSegment));
+            using var walls = q.ToComponentDataArray<WallSegment>(Allocator.Temp);
+            using var sites = q.ToEntityArray(Allocator.Temp);
+            for (int i = 0; i < walls.Length; i++)
+            {
+                WallSegment w = walls[i];
+                int3 lo = math.min(w.A, w.B), hi = math.max(w.A, w.B);
+                if (voxel.x >= lo.x && voxel.x <= hi.x && voxel.z >= lo.z && voxel.z <= hi.z && voxel.y >= w.A.y && voxel.y < w.A.y + w.Height)
+                {
+                    wall = w;
+                    site = sites[i];
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>A door or window added to a finished building: a small site that opens the
+        /// wall there; the part is fitted when it is done.</summary>
+        public static PlanCheck SubmitOpening(EntityManager em, in RoomSpec room, int3 wallVoxel, bool door, out Entity site)
+        {
+            site = Entity.Null;
+            var cells = new NativeList<int3>(16, Allocator.Temp);
+            if (!BuildPlanner.OpeningAt(room, wallVoxel, door, cells, out SiteOpening opening))
+            {
+                cells.Dispose();
+                return new PlanCheck { Problem = PlanProblem.Empty };
+            }
+            var plan = new NativeList<PlannedVoxel>(cells.Length, Allocator.Temp);
+            foreach (int3 c in cells) plan.Add(new PlannedVoxel { Voxel = c, Block = BlockIds.Air, Stage = BuildStage.Walls });
+            PlanCheck check = Submit(em, plan, out site);
+            if (check.Ok) em.AddBuffer<SiteOpening>(site).Add(opening);
+            plan.Dispose();
+            cells.Dispose();
+            return check;
+        }
+
+        /// <summary>A door or window taken out of a wall: the part goes and the wall is filled
+        /// with the building's own material (a small site).</summary>
+        public static PlanCheck SubmitCloseOpening(EntityManager em, Entity part, ushort wall, out Entity site)
+        {
+            site = Entity.Null;
+            if (!em.Exists(part) || !em.HasComponent<Hearth.Voxels.Mechanics.MechanicalPart>(part)) return new PlanCheck { Problem = PlanProblem.Empty };
+            var p = em.GetComponentData<Hearth.Voxels.Mechanics.MechanicalPart>(part);
+            var cells = new NativeList<int3>(16, Allocator.Temp);
+            Hearth.Voxels.Mechanics.PartCatalog.Footprint(p.Kind, p.Anchor, p.Orientation, cells);
+            Hearth.Voxels.Mechanics.MechanicsApi.Remove(em, part);
+            var plan = new NativeList<PlannedVoxel>(cells.Length, Allocator.Temp);
+            foreach (int3 c in cells) plan.Add(new PlannedVoxel { Voxel = c, Block = wall, Stage = BuildStage.Walls });
+            PlanCheck check = Submit(em, plan, out site);
+            plan.Dispose();
+            cells.Dispose();
+            return check;
+        }
+
+        /// <summary>The finished building whose walls hold this voxel, if any.</summary>
+        public static bool TryBuildingAt(EntityManager em, int3 voxel, out RoomSpec room)
+        {
+            room = default;
+            using var q = em.CreateEntityQuery(typeof(BuildingSpec));
+            using var specs = q.ToComponentDataArray<BuildingSpec>(Allocator.Temp);
+            foreach (BuildingSpec s in specs)
+            {
+                RoomSpec r = s.Room;
+                bool inFootprint = voxel.x >= r.Corner.x && voxel.x < r.Corner.x + r.Size.x && voxel.z >= r.Corner.z && voxel.z < r.Corner.z + r.Size.y;
+                if (inFootprint && voxel.y > r.Corner.y && voxel.y <= r.Corner.y + r.WallHeight) { room = r; return true; }
+            }
+            return false;
+        }
+
+        /// <summary>What a plan would take before it is ordered: each material it needs (and what
+        /// the stock holds), and every voxel with a problem (floating, outside the loaded land).</summary>
+        public static PlanCheck Preview(EntityManager em, NativeList<PlannedVoxel> plan, PlanCost cost, NativeList<int3> problems)
+        {
+            VoxelReader world = VoxelReader.Create(em);
+            cost.Clear();
+            ColonyStock stock = Colony.Stock(em);
+            foreach (PlannedVoxel p in plan)
+            {
+                if (p.Block == BlockIds.Air || world.Block(p.Voxel) == p.Block) continue;
+                if (Colony.CostOf(p.Block, out Item item)) cost.Add(item, 1);
+            }
+            cost.Have(stock);
+            if (problems.IsCreated) problems.Clear();
+            return BuildPlanner.Check(plan.AsArray(), ref world, problems);
+        }
+
+        public static PlanCheck PreviewRoom(EntityManager em, in RoomSpec spec, PlanCost cost, NativeList<int3> problems)
+        {
+            VoxelReader world = VoxelReader.Create(em);
+            var plan = new NativeList<PlannedVoxel>(512, Allocator.Temp);
+            BuildPlanner.Room(spec, ref world, plan);
+            PlanCheck check = Preview(em, plan, cost, problems);
+            plan.Dispose();
+            return check;
+        }
+
+        /// <summary>A house of two storeys, with stairs inside (one site; the upper floor waits for the walls below).</summary>
+        public static PlanCheck SubmitTwoStoreys(EntityManager em, in RoomSpec spec, out Entity site, int builders = DefaultBuilders)
+        {
+            site = Entity.Null;
+            if (!BuildPlanner.FitsStairs(spec)) return new PlanCheck { Problem = PlanProblem.Empty };
+            VoxelReader world = VoxelReader.Create(em);
+            var plan = new NativeList<PlannedVoxel>(1024, Allocator.Temp);
+            BuildPlanner.TwoStoreys(spec, ref world, plan);
+            PlanCheck check = Submit(em, plan, out site, builders);
+            plan.Dispose();
+            if (check.Ok)
+            {
+                var openings = em.AddBuffer<SiteOpening>(site);
+                BuildPlanner.Openings(spec, openings);
+                BuildPlanner.Openings(BuildPlanner.UpperOf(spec), openings);
+                MarkTreesInTheWay(em, spec);
+                em.AddComponentData(site, new BuildingSpec { Room = spec, Storeys = 2 });
+            }
+            return check;
+        }
+
         public static PlanCheck SubmitRoom(EntityManager em, in RoomSpec spec, out Entity site, int builders = DefaultBuilders)
         {
             VoxelReader world = VoxelReader.Create(em);
@@ -154,6 +338,7 @@ namespace Hearth.Voxels.Construction
                 var openings = em.AddBuffer<SiteOpening>(site);
                 BuildPlanner.Openings(spec, openings);
                 MarkTreesInTheWay(em, spec);
+                em.AddComponentData(site, new BuildingSpec { Room = spec });
             }
             return check;
         }
@@ -205,6 +390,31 @@ namespace Hearth.Voxels.Construction
                 s.Mining = true;
                 em.SetComponentData(site, s);
             }
+            return check;
+        }
+
+        /// <summary>A road over the ground: in each column of the rectangle the top of the ground
+        /// (the solid voxel under open air, near the given height) becomes gravel.</summary>
+        public static PlanCheck SubmitRoad(EntityManager em, int3 min, int3 max, out Entity site)
+        {
+            VoxelReader world = VoxelReader.Create(em);
+            var plan = new NativeList<PlannedVoxel>(64, Allocator.Temp);
+            for (int z = min.z; z <= max.z; z++)
+            for (int x = min.x; x <= max.x; x++)
+            {
+                // The ground's top near the clicked height (roads follow small rises).
+                for (int y = max.y + 3; y >= min.y - 3; y--)
+                {
+                    var v = new int3(x, y, z);
+                    if (!world.IsStructural(v) || world.IsStructural(v + new int3(0, 1, 0))) continue;
+                    ushort top = world.Block(v);
+                    if (top != BlockIds.Road && top != BlockIds.Bedrock && top != BlockIds.Farmland)
+                        plan.Add(new PlannedVoxel { Voxel = v, Block = BlockIds.Road, Stage = BuildStage.Foundation });
+                    break;
+                }
+            }
+            PlanCheck check = Submit(em, plan, out site);
+            plan.Dispose();
             return check;
         }
 

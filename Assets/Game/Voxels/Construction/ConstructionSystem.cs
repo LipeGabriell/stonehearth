@@ -64,9 +64,17 @@ namespace Hearth.Voxels.Construction
             if (_overlay.IsCreated) _overlay.Dispose();
         }
 
+        /// <summary>A site was finished this frame: the building view takes in its roof and walls.</summary>
+        static bool s_finishedOne;
+
         protected override void OnUpdate()
         {
             EntityManager em = EntityManager;
+            if (s_finishedOne)
+            {
+                s_finishedOne = false;
+                BuildingView.Refresh(em);
+            }
             Entity colony = Colony.Ensure(em);
             float dt = em.GetComponentData<ColonyClock>(colony).DeltaTime(SystemAPI.Time.DeltaTime);
             if (dt <= 0f)
@@ -200,6 +208,9 @@ namespace Hearth.Voxels.Construction
 
                 if (task.Block != BlockIds.Air && Colony.CostOf(task.Block, out Item cost))
                     stock.Add(cost, -1);
+                if (task.Block == BlockIds.Air && site.Refund && Colony.CostOf(BlockAt(task.Voxel), out Item back))
+                    stock.Add(back, 1); // taken down: the material comes back
+                if (task.Block == BlockIds.Road) RoadIndex.Mark(EntityManager);
                 Edit(edits, task.Voxel, task.Block);
                 task.Done = true;
                 tasks[i] = task;
@@ -240,6 +251,7 @@ namespace Hearth.Voxels.Construction
 
             if (remaining == 0 && towers.Length == 0)
             {
+                if (site.Status != SiteStatus.Complete) s_finishedOne = true;
                 site.Status = SiteStatus.Complete;
                 site.Reason = BlockReason.None;
             }
@@ -293,7 +305,11 @@ namespace Hearth.Voxels.Construction
         }
 
         bool IsSatisfied(in BuildTask task) =>
-            task.Block == BlockIds.Air ? !IsSolid(task.Voxel) : BlockAt(task.Voxel) == task.Block || IsStructural(task.Voxel);
+            task.Block == BlockIds.Air ? !IsSolid(task.Voxel)
+            : BlockAt(task.Voxel) == task.Block || (IsStructural(task.Voxel) && !Resurfaces(task.Block));
+
+        /// <summary>Blocks laid in place of the ground's top (a road): the ground there does not count as done.</summary>
+        public static bool Resurfaces(ushort block) => block == BlockIds.Road;
 
         bool IsSupported(int3 voxel)
         {
@@ -621,6 +637,7 @@ namespace Hearth.Voxels.Construction
         {
             DynamicBuffer<BuildTask> tasks = EntityManager.GetBuffer<BuildTask>(site);
             BuildTask task = tasks[taskIndex];
+            if (task.Block == BlockIds.Road) RoadIndex.Mark(EntityManager);
             Edit(EditBuffer(), task.Voxel, task.Block);
             task.Done = true;
             tasks[taskIndex] = task;
@@ -668,6 +685,24 @@ namespace Hearth.Voxels.Construction
             s.ReasonVoxel = voxel;
             s.ReasonAge = 0f;
             EntityManager.SetComponentData(site, s);
+            Announce(site, s, reason, voxel);
+        }
+
+        /// <summary>Last block posted to the log per site: a reason is posted when it is new for the
+        /// site, or again after a day, never every time a worker runs into it.</summary>
+        readonly Dictionary<Entity, (BlockReason Reason, double At)> _announced = new Dictionary<Entity, (BlockReason, double)>();
+
+        void Announce(Entity site, in ConstructionSite s, BlockReason reason, int3 voxel)
+        {
+            if (reason == BlockReason.None) return;
+            double now = 0;
+            using (var timeQuery = EntityManager.CreateEntityQuery(typeof(Hearth.Village.WorldTime)))
+                if (!timeQuery.IsEmpty) now = timeQuery.GetSingleton<Hearth.Village.WorldTime>().Seconds;
+            if (_announced.TryGetValue(site, out var last) && last.Reason == reason && now - last.At < Hearth.Village.WorldTime.DayLength)
+                return;
+            _announced[site] = (reason, now);
+            string what = s.Mining ? "Escavação parada" : "Obra parada";
+            Hearth.Village.ColonyLog.Post(EntityManager, $"{what}: {ConstructionSite.ReasonText(reason)}.", Hearth.Village.MessageKind.Work, voxel);
         }
 
         public ushort CurrentBlock(int3 voxel) => BlockAt(voxel);
@@ -687,7 +722,7 @@ namespace Hearth.Voxels.Construction
         {
             ushort block = BlockAt(voxel);
             if (block == BlockIds.Scaffold || block == BlockIds.OakLeaves || block == BlockIds.PineLeaves
-                || block == BlockIds.Log || block == BlockIds.BerryBush) return false;
+                || block == BlockIds.Log || block == BlockIds.BerryBush || block == BlockIds.Mushroom) return false;
             if (_rejectedBases.Contains(voxel + new int3(0, 1, 0))) return false;
             if (_plan.IsCreated && _plan.TryGetValue(voxel, out BuildStage stage) && stage != BuildStage.Foundation) return false;
             return true;

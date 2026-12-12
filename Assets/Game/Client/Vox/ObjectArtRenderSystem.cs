@@ -336,9 +336,27 @@ namespace Hearth.Client
         {
             PartKind.Workbench => "furniture/workbench",
             PartKind.Oven => "furniture/oven",
+            PartKind.Forge => "furniture/forge",
+            PartKind.Anvil => "furniture/anvil",
+            PartKind.MasonBench => "furniture/masonbench",
+            PartKind.TrainingDummy => "furniture/dummy",
+            PartKind.ApprenticeBench => "furniture/apprenticebench",
+            PartKind.VillageHearth => "furniture/villagehearth",
+            PartKind.Shrine => "furniture/shrine",
+            PartKind.LampPost => "furniture/lamppost",
+            PartKind.Beehive => "furniture/beehive",
+            PartKind.Fence => "props/fence",
+            PartKind.Gate => "furniture/gate",
             PartKind.Bed => "furniture/bed",
             PartKind.Table => "furniture/table",
             PartKind.Chair => "furniture/chair",
+            PartKind.Chest => "furniture/chest",
+            PartKind.Crate => "furniture/crate",
+            PartKind.Strongbox => "furniture/strongbox",
+            PartKind.Rug => "furniture/rug",
+            PartKind.FlowerPot => "furniture/flowerpot",
+            PartKind.Lamp => "furniture/lamp",
+            PartKind.MarketStall => "furniture/stall",
             _ => null,
         };
 
@@ -359,7 +377,7 @@ namespace Hearth.Client
                     var task = em.GetComponentData<Hearth.Village.VillagerTask>(v);
                     if (task.Kind == Hearth.Village.TaskKind.Craft && task.Entity != Entity.Null && em.GetComponentData<Hearth.Village.VillagerBody>(v).Working)
                         _worked.Add(task.Entity);
-                    if (task.Kind == Hearth.Village.TaskKind.Sleep && task.Entity != Entity.Null && em.GetComponentData<Hearth.Village.VillagerBody>(v).Sleeping)
+                    if ((task.Kind == Hearth.Village.TaskKind.Sleep || task.Kind == Hearth.Village.TaskKind.Visit) && task.Entity != Entity.Null && em.GetComponentData<Hearth.Village.VillagerBody>(v).Sleeping)
                         _sleepers.Add(task.Entity);
                 }
             using NativeArray<Entity> parts = _parts.ToEntityArray(Allocator.Temp);
@@ -368,6 +386,9 @@ namespace Hearth.Client
             {
                 MechanicalPart part = em.GetComponentData<MechanicalPart>(e);
                 if (part.Anchor.y > ViewSlice.Level) continue;
+                // Doors and windows go with the walls the building view takes down.
+                if (BuildingView.Active && (part.Kind == PartKind.Door || part.Kind == PartKind.Window)
+                    && (BuildingView.Hides(part.Anchor) || BuildingView.Hides(part.Anchor + new int3(0, 1, 0)) || BuildingView.Hides(part.Anchor + new int3(0, 2, 0)))) continue;
                 ClipProbe.Owner = $"{part.Kind}#{e.Index}";
                 if (MachineOf(part.Kind, out Machine machine))
                 {
@@ -397,7 +418,20 @@ namespace Hearth.Client
                 }
                 VoxArt.Draw(mesh, at);
                 if (part.Kind == PartKind.Bed)
+                {
                     VoxArt.Draw(_sleepers.Contains(e) ? "furniture/bed_blanket" : "furniture/bed_pillow", at); // tucked in, or made
+                    if (Hearth.Village.Colds.IsInfirmary(em, e)) VoxArt.Draw("furniture/bed_cross", at); // the infirmary's green cross
+                }
+                if (part.Kind == PartKind.Strongbox)
+                {
+                    // Coin piles on its lid as the treasury grows (none, then one, two, three).
+                    int coins = 0;
+                    using (var tq = em.CreateEntityQuery(typeof(Hearth.Village.Treasury)))
+                        if (!tq.IsEmpty) coins = tq.GetSingleton<Hearth.Village.Treasury>().Coins;
+                    int piles = Hearth.Village.StackLayout.CoinPiles(coins);
+                    for (int i = 0; i < piles; i++)
+                        VoxArt.Draw("furniture/coins", at * Matrix4x4.Translate(new Vector3((i - (piles - 1) * 0.5f) * 0.28f, 0.6f, 0f)));
+                }
                 if (part.Kind == PartKind.Oven)
                 {
                     // The fire in its mouth flickers.

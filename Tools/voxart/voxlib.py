@@ -33,16 +33,20 @@ FIXED = [
     ("LEATHER", "9C6B48"), ("LEATHER_SHADE", "835838"),
     ("DENIM", "5B7393"), ("DENIM_SHADE", "4A5F7B"),
     ("WHITE", "FAF6EE"), ("WHITE_SHADE", "E6DED0"),
-    ("WOOD_LIGHT", "C49A6C"), ("WOOD", "A9825A"), ("WOOD_DARK", "7A5A3E"), ("WOOD_DEEP", "5E4430"),
+    ("WOOD_LIGHT", "AC8152"), ("WOOD", "8F6942"), ("WOOD_DARK", "6E4F33"), ("WOOD_DEEP", "553B27"),
     ("METAL_LIGHT", "D6D9DC"), ("METAL", "B4B8BD"), ("METAL_DARK", "8C9196"),
     ("HONEY", "E6B867"), ("HONEY_DARK", "C99A4E"),
     ("TERRACOTTA", "D38B6A"), ("TERRACOTTA_DARK", "B2483C"),
     ("SAGE", "93AF7F"), ("SAGE_DARK", "6E8C5C"),
     ("BERRY", "B76E86"), ("BERRY_DARK", "8E4E66"),
+    # Crops: carrot, turnip, corn, pumpkin, flax and the dye flower.
+    ("CARROT", "E58A3E"), ("TURNIP", "EFE6D6"), ("TURNIP_TOP", "A86AA0"),
+    ("CORN", "F0C850"), ("CORN_HUSK", "B8C27A"), ("PUMPKIN", "E08A34"), ("PUMPKIN_DARK", "C06E24"),
+    ("FLAX_FLOWER", "8AA6D8"), ("DYE_FLOWER", "C0466E"),
     ("SKY", "8DB4C8"), ("SKY_DARK", "6E94A8"),
     ("STRAW", "E3C77E"), ("STRAW_SHADE", "C9AC62"), ("STRAW_LIGHT", "F0DA9C"),
     ("PLUM", "7E5E9C"), ("PLUM_DARK", "5C4474"),
-    ("STONE_LIGHT", "BDB6AC"), ("STONE", "A39C92"), ("STONE_DARK", "857E75"),
+    ("STONE_LIGHT", "B0B6BF"), ("STONE", "969CA3"), ("STONE_DARK", "7A7E85"),
     ("LEAF", "7EB05C"), ("LEAF_DARK", "5E8C46"), ("LEAF_LIGHT", "9CC77A"),
     ("WHEAT", "E8C770"), ("WHEAT_DARK", "C9A54E"),
     ("CRUST", "C98A4E"), ("BREAD", "EBC58C"),
@@ -64,6 +68,13 @@ FIXED = [
     ("APPLE_RED", "C8433A"), ("APPLE_RED_DARK", "962E2A"),
     ("ORANGE_LEAF", "477C40"), ("ORANGE_LEAF_LIGHT", "649653"), ("ORANGE_LEAF_DARK", "2D5630"),
     ("ORANGE_FRUIT", "EE9432"), ("ORANGE_FRUIT_DARK", "C8701E"),
+    # Ore, the same colours as the ore blocks in the rock.
+    ("COAL", "38363C"), ("COAL_LIGHT", "57555E"),
+    ("COPPER_ORE", "5CA68E"), ("COPPER_ORE_DARK", "3F806C"),
+    ("IRON_ORE", "B05E46"), ("IRON_ORE_DARK", "874431"),
+    ("GOLD_ORE", "ECBE42"), ("GOLD_ORE_LIGHT", "F8DC84"),
+    ("TIN_ORE", "A8B6AA"), ("TIN_ORE_DARK", "8A988C"), ("SILVER_ORE", "D6DEE8"), ("SILVER_ORE_DARK", "AEB8C6"),
+    ("BRONZE", "C49252"), ("BRONZE_DARK", "9C7040"),
 ]
 
 PIVOT = 255
@@ -167,9 +178,10 @@ class Model:
         "METAL_DARK": ("METAL", "CHARCOAL"),
     }
 
-    def bevel(self, only=None):
-        """Hand-shading: voxels on a top edge (open above and at a side) get the lighter tone of
-        their material, voxels on a bottom edge the darker one. Gives forms a crafted look."""
+    def bevel(self, only=None, shade=False):
+        """Wear: voxels on a top edge (open above and at a side) get the lighter tone of their
+        material. The style guide paints no shadows (the light makes them), so the darker bottom
+        edge is only added when asked for (shade=True)."""
         light, dark = {}, {}
         for p, col in self.v.items():
             name = NAME.get(col)
@@ -181,11 +193,31 @@ class Model:
                 continue
             if (x, y + 1, z) not in self.v:
                 light[p] = INDEX[self.BEVEL[name][0]]
-            elif (x, y - 1, z) not in self.v:
+            elif shade and (x, y - 1, z) not in self.v:
                 dark[p] = INDEX[self.BEVEL[name][1]]
         self.v.update(light)
         self.v.update(dark)
         return self
+
+    def planks(self, x0, y0, z0, x1, y1, z1, along="x", width=5, tones=("WOOD", "WOOD_LIGHT"), edge="WOOD_LIGHT"):
+        """Paint boards on what is already there in a box: boards run along `along` ("x" or "z"),
+        about `width` voxels wide, in two alternating tones of one wood, and the outer edge of the
+        top one tone lighter (the guide's planks: a painted pattern, no relief)."""
+        t0, t1 = (c(t) for t in tones)
+        e = c(edge) if edge else None
+        for (x, y, z), col in list(self.v.items()):
+            if not (min(x0, x1) <= x <= max(x0, x1) and min(y0, y1) <= y <= max(y0, y1) and min(z0, z1) <= z <= max(z0, z1)):
+                continue
+            across = (z - min(z0, z1)) if along == "x" else (x - min(x0, x1))
+            self.v[(x, y, z)] = t0 if (across // width) % 2 == 0 else t1
+            if e is not None and (x, y + 1, z) not in self.v and (
+                    x in (x0, x1) or z in (z0, z1)):
+                self.v[(x, y, z)] = e
+        return self
+
+    def strap(self, x0, y0, z0, x1, y1, z1, color="METAL_DARK"):
+        """A metal band two voxels wide over what is already there in a box."""
+        return self.paint(x0, y0, z0, x1, y1, z1, color)
 
     def mirrored(self, name):
         """A copy mirrored left-right (x -> -x)."""

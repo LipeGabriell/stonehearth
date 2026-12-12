@@ -377,6 +377,13 @@ namespace Hearth.Voxels.Mechanics
             return PlaceError.None;
         }
 
+        /// <summary>The placed part holding this cell (Entity.Null if none).</summary>
+        public static Entity PartAt(EntityManager em, int3 cell)
+        {
+            MechanicsState state = State(em);
+            return state.Occupancy.IsCreated && state.Occupancy.TryGetValue(cell, out Entity part) ? part : Entity.Null;
+        }
+
         public static void Remove(EntityManager em, Entity part)
         {
             if (!em.Exists(part) || !em.HasComponent<MechanicalPart>(part))

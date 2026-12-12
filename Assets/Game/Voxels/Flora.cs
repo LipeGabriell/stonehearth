@@ -280,7 +280,7 @@ namespace Hearth.Voxels
             float forest = roll.Forest;
 
             TerrainColumn column = TerrainGenerator.Column(p.x, p.y, ctx);
-            if (column.HasWater || column.Rocky || column.Biome == Biome.Desert || column.HasCave) return false;
+            if (column.HasWater || column.Rocky || column.Biome == Biome.Desert) return false;
             // Flat ground around the trunk: no trees hanging over cliff edges or in river banks.
             for (int d = 0; d < 4; d++)
             {
@@ -356,7 +356,7 @@ namespace Hearth.Voxels
             if (Unit(h) >= 0.09f) return false;
             int2 p = cell * Grid + new int2((int)((h >> 8) % Grid), (int)((h >> 16) % Grid));
             TerrainColumn column = TerrainGenerator.Column(p.x, p.y, ctx);
-            if (column.HasWater || column.Rocky || column.Biome != Biome.Temperate || column.HasCave) return false;
+            if (column.HasWater || column.Rocky || column.Biome != Biome.Temperate) return false;
             voxel = new int3(p.x, column.Surface + 1, p.y);
             return true;
         }

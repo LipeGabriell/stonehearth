@@ -14,6 +14,174 @@ namespace Hearth.Voxels.Tests
         /// <summary>A fruit tree near the village: its fruit is picked into the stockpile as food,
         /// and grows back on it the next mornings.</summary>
         [Test]
+        public void ANewExpedition_BringsItsVeterans_AndItems_ToTheNextVillage()
+        {
+            string root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aconchego-expedition-test");
+            if (System.IO.Directory.Exists(root)) System.IO.Directory.Delete(root, true);
+            try
+            {
+                using var world = new Unity.Entities.World("Expedition");
+                EntityManager em = world.EntityManager;
+                Entity old = em.CreateEntity(typeof(Villager));
+                var vet = new Villager { Profession = Profession.Smith, Experience = 75, Look = 4242u, Face = Appearance.FromLook(4242u), Trait = Trait.Cheerful };
+                vet.Name.CopyFromTruncated("Brasa");
+                em.SetComponentData(old, vet);
+                var plan = Expedition.Make(em, new[] { old }, new[] { (Item.IronBar, 8), (Item.GoldOre, 5) }, "Vila Velha");
+                Assert.AreEqual(Expedition.MostItems, plan.ItemCount, "never more than ten items");
+                Expedition.Write(root, plan);
+
+                var veterans = Expedition.Candidates(Expedition.Take(root));
+                Assert.IsNull(Expedition.Peek(root), "the plan is used once");
+                Assert.AreEqual(1, veterans.Count);
+
+                using var next = new Unity.Entities.World("NextVillage");
+                EntityManager nem = next.EntityManager;
+                next.CreateSystem<BlockRegistrySystem>();
+                SystemHandle streaming = next.CreateSystem<SubchunkStreamingSystem>();
+                VoxelWorldConfig config = VoxelWorldBootstrap.DefaultConfig(12345);
+                VoxelWorldBootstrap.CreateWorld(nem, config);
+                TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(nem);
+                var banner = new int3(192, TerrainGenerator.SurfaceHeight(192, 368, ctx) + 1, 368);
+                VoxelWorldBootstrap.RequestLoadAroundSurface(nem, config, banner.xz / 16 - 2, banner.xz / 16 + 2, 1);
+                streaming.Update(next.Unmanaged);
+                var settlers = new System.Collections.Generic.List<ColonySetup.Candidate>(veterans);
+                settlers.AddRange(ColonySetup.RollCandidates(3, 3));
+                Entity pile = ColonySetup.StartColony(nem, banner, 3, settlers: settlers);
+                Expedition.Unpack(nem.GetBuffer<StockpileSlot>(pile), plan);
+                bool arrived = false;
+                using (var q = nem.CreateEntityQuery(typeof(Villager)))
+                using (var all = q.ToComponentDataArray<Villager>(Allocator.Temp))
+                    foreach (Villager v in all)
+                        arrived |= v.Name.ToString() == "Brasa" && v.Profession == Profession.Smith && v.Experience == 75 && v.Look == 4242u && v.Trait == Trait.Cheerful;
+                Assert.IsTrue(arrived, "the veteran arrives with name, looks, trait, trade and experience");
+                DynamicBuffer<StockpileSlot> slots = nem.GetBuffer<StockpileSlot>(pile);
+                Assert.AreEqual(8, StockpileOps.Count(slots, Item.IronBar));
+                Assert.AreEqual(2, StockpileOps.Count(slots, Item.GoldOre), "up to ten items in all");
+                Assert.AreEqual(1, StockpileOps.Count(slots, Item.Hammer), "and the tool of their trade");
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(root)) System.IO.Directory.Delete(root, true);
+            }
+        }
+
+        [Test]
+        public void EachOrigin_ChangesTheKit_HasItsRecipe_AndIsSaved()
+        {
+            var seen = new System.Collections.Generic.HashSet<string>();
+            foreach (ColonySetup.Origin origin in System.Enum.GetValues(typeof(ColonySetup.Origin)))
+            {
+                using var world = new Unity.Entities.World("Origin");
+                EntityManager em = world.EntityManager;
+                world.CreateSystem<BlockRegistrySystem>();
+                SystemHandle streaming = world.CreateSystem<SubchunkStreamingSystem>();
+                VoxelWorldConfig config = VoxelWorldBootstrap.DefaultConfig(12345);
+                VoxelWorldBootstrap.CreateWorld(em, config);
+                TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+                var banner = new int3(192, TerrainGenerator.SurfaceHeight(192, 368, ctx) + 1, 368);
+                VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, banner.xz / 16 - 2, banner.xz / 16 + 2, 1);
+                streaming.Update(world.Unmanaged);
+                Entity pile = ColonySetup.StartColony(em, banner, 7, origin: origin);
+                DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(pile);
+                string kit = $"{StockpileOps.Count(slots, Item.Stone)}/{StockpileOps.Count(slots, Item.Grain)}/{em.GetComponentData<Treasury>(Colony.Ensure(em)).Coins}";
+                Assert.IsTrue(seen.Add(kit), $"{origin} starts with a kit of its own");
+                Assert.AreEqual(origin, ColonyOrigin.Of(em));
+                int own = System.Array.FindIndex(Recipes.All, r => r.Origin == 1 + (int)origin);
+                Assert.GreaterOrEqual(own, 0, "a recipe of its own");
+                Assert.IsTrue(Recipes.ForVillage(em, own));
+                for (int r = 0; r < Recipes.All.Length; r++)
+                    if (Recipes.All[r].Origin != 0 && Recipes.All[r].Origin != 1 + (int)origin)
+                        Assert.IsFalse(Recipes.ForVillage(em, r), "not the other origins' recipes");
+                Assert.AreEqual((int)origin, GameSave.Capture(em).origin, "kept in the save");
+            }
+        }
+
+        [Test]
+        public void AnEncounter_ComesOnceInItsMoment_AndEachChoiceDoesWhatItSays()
+        {
+            using var world = new Unity.Entities.World("Encounters");
+            EntityManager em = world.EntityManager;
+            Entity colony = Colony.Ensure(em);
+            em.AddComponentData(colony, new ColonyBanner { Cell = new int3(10, 5, 10) });
+            em.SetComponentData(colony, new Treasury { Coins = 100 });
+            Encounters.Update(em);
+            Assert.AreEqual(0, Encounters.Of(em).Pending, "day one, no towns: nothing yet");
+
+            // The fruit seller's day comes (day 6): the encounter waits for an answer, once.
+            WorldTime time = em.GetComponentData<WorldTime>(colony);
+            time.Seconds = WorldTime.DayLength * 6.2;
+            em.SetComponentData(colony, time);
+            Encounters.Update(em);
+            Assert.AreEqual(3, Encounters.Of(em).Pending, "the fruit seller (the third) waits");
+            Assert.IsTrue(Encounters.Choose(em, 0, out _));
+            Assert.AreEqual(85, em.GetComponentData<Treasury>(colony).Coins, "15 coins for the apples");
+            Encounters.Update(em);
+            Assert.AreEqual(0, Encounters.Of(em).Pending, "never twice");
+
+            // A neighbour in trouble: refusing costs a little friendship, no more.
+            Entity town = em.CreateEntity(typeof(Town));
+            em.SetComponentData(town, new Town { Relation = 0.2f });
+            Encounters.Update(em);
+            Assert.AreEqual(1, Encounters.Of(em).Pending);
+            Assert.IsFalse(Encounters.Choose(em, 0, out string why), "no bread to send");
+            Assert.IsNotNull(why);
+            Assert.IsTrue(Encounters.Choose(em, 1, out _));
+            Assert.AreEqual(0.15f, em.GetComponentData<Town>(town).Relation, 1e-4f);
+        }
+
+        [Test]
+        public void AGuide_WaitsForItsMoment_AndShowsOnce()
+        {
+            using var world = new Unity.Entities.World("Guides");
+            EntityManager em = world.EntityManager;
+            Entity colony = Colony.Ensure(em);
+            Entity v = em.CreateEntity(typeof(Villager));
+            em.SetComponentData(v, new Villager { Profession = Profession.Worker });
+            Guides.Update(em);
+            Assert.AreEqual(0, Guides.Of(em).Shown & 1, "no miner yet: the underground guide waits");
+            Assert.AreEqual(0, Guides.CurrentStep(Guides.Of(em)), "the tutorial starts at its first step");
+
+            em.SetComponentData(v, new Villager { Profession = Profession.Miner });
+            Guides.Update(em);
+            Assert.AreNotEqual(0, Guides.Of(em).Shown & 1, "a miner: the guide shows");
+            Assert.AreEqual(1, Guides.CurrentStep(Guides.Of(em)), "and a trade was given: the first step is done");
+            int messages = em.GetBuffer<ColonyMessage>(colony).Length;
+            Guides.Update(em);
+            Assert.AreEqual(messages, em.GetBuffer<ColonyMessage>(colony).Length, "never twice");
+
+            GuideState s = Guides.Of(em);
+            s.TutorialDismissed = true;
+            Guides.Set(em, s);
+            Assert.AreEqual(-1, Guides.CurrentStep(Guides.Of(em)), "put away, the tutorial does not come back by itself");
+        }
+
+        [Test]
+        public void EachStartingKit_FillsTheStockDifferently()
+        {
+            var seen = new System.Collections.Generic.HashSet<string>();
+            foreach (ColonySetup.StartKit kit in System.Enum.GetValues(typeof(ColonySetup.StartKit)))
+            {
+                using var world = new Unity.Entities.World("Kit");
+                EntityManager em = world.EntityManager;
+                world.CreateSystem<BlockRegistrySystem>();
+                SystemHandle streaming = world.CreateSystem<SubchunkStreamingSystem>();
+                VoxelWorldConfig config = VoxelWorldBootstrap.DefaultConfig(12345);
+                VoxelWorldBootstrap.CreateWorld(em, config);
+                TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+                var banner = new int3(192, TerrainGenerator.SurfaceHeight(192, 368, ctx) + 1, 368);
+                VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, banner.xz / 16 - 2, banner.xz / 16 + 2, 1);
+                streaming.Update(world.Unmanaged);
+                Entity pile = ColonySetup.StartColony(em, banner, 7, kit: kit);
+                DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(pile);
+                int food = StockpileOps.Count(slots, Item.Bread) + StockpileOps.Count(slots, Item.Berries) + StockpileOps.Count(slots, Item.Apple);
+                int tools = StockpileOps.Count(slots, Item.Axe) + StockpileOps.Count(slots, Item.Pickaxe) + StockpileOps.Count(slots, Item.Hoe)
+                            + StockpileOps.Count(slots, Item.Saw) + StockpileOps.Count(slots, Item.Ladle);
+                int coins = em.GetComponentData<Treasury>(Colony.Ensure(em)).Coins;
+                Assert.IsTrue(seen.Add($"{food}/{tools}/{coins}"), $"{kit} gives a start of its own");
+            }
+        }
+
+        [Test]
         public void FruitTrees_ArePicked_AndGrowBack()
         {
             using var world = new Unity.Entities.World("Fruit");

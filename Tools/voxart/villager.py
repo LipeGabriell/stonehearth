@@ -102,12 +102,16 @@ def _fringe_jagged(x):
 
 
 def _hair_texture(m, seed):
-    # Strands: darker and lighter flecks, a little lighter on the crown.
-    m.speckle("HAIR_SHADE", 0.22, seed=seed, where="HAIR")
-    m.speckle("HAIR_LIGHT", 0.08, seed=seed + 11, where="HAIR")
+    # Strands as a painted pattern (the style guide: no specks): a darker strand every third
+    # column down the back and sides, and the crown one tone lighter where the light falls.
+    hair, shade, light = 4, 5, 6   # HAIR, HAIR_SHADE, HAIR_LIGHT slots
     for (x, y, z) in list(m.v):
-        if y >= HTOP + 1 and m.v[(x, y, z)] == 4 and (x * 3 + z * 5 + seed) % 4 == 0:
-            m.v[(x, y, z)] = 6  # HAIR_LIGHT on the crown
+        if m.v[(x, y, z)] != hair:
+            continue
+        if y >= HTOP + 1 and (x, y + 1, z) not in m.v:
+            m.v[(x, y, z)] = light
+        elif y <= HTOP and (x + z + seed) % 3 == 0:
+            m.v[(x, y, z)] = shade
     return m
 
 
@@ -141,8 +145,8 @@ def hair(style, hatted=False):
     return _hair_texture(m, 3 + style)
 
 
-def beard():
-    m = Model("beard")
+def beard(name="beard"):
+    m = Model(name)
     f = HFRONT + 1
     for x in range(-6, 7):
         bottom = -2 if abs(x) < 4 else -1 if abs(x) < 6 else 1
@@ -174,8 +178,8 @@ def hat(kind):
         _rounded_box(m, -6, top + 1, -6, 6, top + 4, 5, "STRAW")
         m.box(-6, top + 1, -6, 6, top + 1, 5, "TERRACOTTA")
         m.clear(-6, top + 1, -6, -6, top + 1, -6)
-        m.speckle("STRAW_SHADE", 0.25, seed=5, where="STRAW")
-        m.speckle("STRAW_LIGHT", 0.12, seed=9, where="STRAW")
+        for x in range(-11, 12, 3):                       # woven rings on the brim, painted
+            m.paint(x, top, -11, x, top, 10, "STRAW_SHADE", where="STRAW")
     elif kind == "miner":
         _rounded_box(m, -9, top, -9, 9, top, 8, "METAL_DARK")
         _rounded_box(m, -8, top + 1, -8, 8, top + 3, 7, "METAL")
@@ -183,7 +187,7 @@ def hat(kind):
         m.box(-1, top + 1, 8, 1, top + 2, 8, "HONEY")
         m.box(-2, top + 1, 8, -2, top + 2, 8, "METAL_DARK")
         m.box(2, top + 1, 8, 2, top + 2, 8, "METAL_DARK")
-        m.speckle("METAL_LIGHT", 0.08, seed=4, where="METAL")
+        m.paint(-6, top + 4, -6, 6, top + 4, 5, "METAL_LIGHT", where="METAL")   # its worn crown
     elif kind == "woodcutter":
         _rounded_box(m, -8, top, -8, 8, top + 1, 7, "TERRACOTTA")
         _rounded_box(m, -8, top + 2, -8, 8, top + 4, 7, "TERRACOTTA_DARK")
@@ -201,7 +205,14 @@ def hat(kind):
         _rounded_box(m, -7, top + 2, -7, 7, top + 6, 6, "WHITE")
         _rounded_box(m, -8, top + 6, -8, 8, top + 8, 7, "WHITE")
         _rounded_box(m, -6, top + 9, -6, 6, top + 9, 5, "WHITE")
-        m.speckle("WHITE_SHADE", 0.2, seed=8, where="WHITE")
+        m.paint(-8, top + 6, -8, 8, top + 6, 7, "WHITE_SHADE", where="WHITE")  # the band where it puffs out
+    elif kind == "mayor":
+        # A tall dark hat with a honey band and a little gold buckle: the village's mayor.
+        _rounded_box(m, -9, top, -9, 9, top, 8, "CHARCOAL")
+        _rounded_box(m, -6, top + 1, -6, 6, top + 6, 5, "CHARCOAL")
+        m.box(-6, top + 1, -6, 6, top + 2, 5, "HONEY")
+        m.box(-1, top + 1, 6, 1, top + 2, 6, "GOLD_ORE")
+        m.clear(-6, top + 1, -6, -6, top + 2, -6)
     elif kind == "trader":
         _rounded_box(m, -11, top, -11, 11, top, 10, "PLUM_DARK")
         _rounded_box(m, -6, top + 1, -6, 6, top + 5, 5, "PLUM_DARK")
@@ -255,7 +266,6 @@ def torso(outfit):
     elif outfit == "cook":
         m.box(-4, 0, TZ1 + 1, 4, 7, TZ1 + 1, "WHITE")
         m.box(-1, 8, TZ1 + 1, 1, 8, TZ1 + 1, "WHITE")
-        m.speckle("WHITE_SHADE", 0.12, seed=12, where="WHITE")
         m.box(-TX, 4, TZ0, TX, 4, TZ0, "WHITE")         # apron strings at the back
     elif outfit == "miner":
         for x0, x1 in ((-TX, -2), (2, TX)):
@@ -273,7 +283,6 @@ def torso(outfit):
         m.box(-4, 1, TZ0 - 4, 4, 6, TZ0 - 1, "LEATHER")  # backpack
         m.box(-4, 5, TZ0 - 4, 4, 6, TZ0 - 4, "LEATHER_SHADE")
         m.box(-5, 7, TZ0 - 3, 5, 8, TZ0 - 1, "CLOTH")    # rolled blanket, clear of the head
-        m.speckle("SHIRT_SHADE", 0.1, seed=31, where="SHIRT")
     m.set_pivot(0, 0, 0)
     return m
 
@@ -332,6 +341,19 @@ def tool(kind):
         m.box(0, 0, -1, 0, 0, 7, "WOOD")
         m.box(-1, -1, 8, 1, 0, 10, "METAL")
         m.box(-1, 0, 8, 1, 0, 10, "METAL_DARK")
+    elif kind == "rod":
+        m.box(0, 0, -2, 0, 0, 1, "WOOD_DARK")                 # the grip
+        m.box(0, 0, 2, 0, 0, 10, "WOOD_LIGHT")                # the rod
+        m.set(0, -1, 10, "WHITE_SHADE")                       # the line's start at the tip
+        m.set(0, -2, 10, "WHITE_SHADE")
+    elif kind == "crook":
+        m.box(0, 0, -2, 0, 0, 9, "WOOD")                      # the staff
+        m.box(0, 1, 9, 0, 3, 9, "WOOD")                       # its hook
+        m.set(0, 3, 8, "WOOD_DARK")
+    elif kind == "snare":
+        m.box(0, 0, -1, 0, 0, 5, "WOOD_DARK")                 # a stake
+        m.box(-1, -2, 5, 1, 0, 7, "STRAW")                    # the coiled cord
+        m.set(0, -1, 6, "STRAW_SHADE")
     elif kind == "mallet":
         m.box(0, 0, -1, 0, 0, 6, "WOOD")
         m.box(-1, -1, 6, 1, 1, 9, "WOOD_DARK")
@@ -340,8 +362,8 @@ def tool(kind):
 
 
 OUTFITS = ["worker", "farmer", "carpenter", "cook", "miner", "woodcutter", "trader"]
-HATS = ["farmer", "miner", "woodcutter", "carpenter", "cook", "trader"]
-TOOLS = ["axe", "pickaxe", "hoe", "saw", "ladle", "mallet"]
+HATS = ["farmer", "miner", "woodcutter", "carpenter", "cook", "trader", "mayor"]
+TOOLS = ["axe", "pickaxe", "hoe", "saw", "ladle", "mallet", "rod", "crook", "snare"]
 
 
 def _carve(model, *solids):
@@ -355,7 +377,9 @@ def _carve(model, *solids):
 
 def all_models():
     the_head = head()
-    models = [the_head, head(closed=True), _carve(beard(), the_head), hand(), boot(),
+    # With long hair the locks cover the sideburns: a beard cut back to sit beside them.
+    models = [the_head, head(closed=True), _carve(beard(), the_head),
+              _carve(beard("beard_long"), the_head, hair(1), hair(1, hatted=True)), hand(), boot(),
               hand().mirrored("hand_left"), boot().mirrored("boot_left")]
     hats = [_carve(hat(k), the_head) for k in HATS]
     models += [_carve(hair(s), the_head) for s in range(5)]

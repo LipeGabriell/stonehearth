@@ -52,6 +52,26 @@ namespace Hearth.Voxels
 
         public static int PaletteIndex(ushort block, BlockFace face) => block * 3 + (int)face;
 
+        /// <summary>The side of a stratified block (rock, earth) in one of its strata bands (1, 2:
+        /// lighter and darker than its plain side, which is band 0).</summary>
+        public static int StrataIndex(ushort block, int band) => 128 + block * 2 + (band - 1);
+
+        /// <summary>Rock and earth show horizontal strata on their sides.</summary>
+        public static bool HasStrata(ushort block) =>
+            block == BlockIds.Stone || block == BlockIds.StoneDark || block == BlockIds.Dirt
+            || block == BlockIds.Sandstone || block == BlockIds.SandstoneDark;
+
+        /// <summary>Which strata band a world height is in (0 plain, 1 lighter, 2 darker): the same at
+        /// every place, so a band runs level along a whole cliff; bands one to three blocks thick in
+        /// an uneven pattern that repeats every 13 blocks.</summary>
+        public static int Band(int worldY)
+        {
+            // Rows 0..12: 0 0 1 1 0 0 0 2 2 1 0 0 2, two bits each.
+            const uint pattern = 0b10_00_00_01_10_10_00_00_00_01_01_00_00;
+            int k = ((worldY % 13) + 13) % 13;
+            return (int)((pattern >> (2 * k)) & 3u);
+        }
+
         /// <summary>Palette entries for unexplored ground: what a cave nobody has seen looks like.</summary>
         public static int UnknownIndex(BlockFace face) => PaletteWidth * PaletteHeight - 4 + (int)face;
 
@@ -63,27 +83,45 @@ namespace Hearth.Voxels
             BlobBuilderArray<BlockDefinition> blocks = builder.Allocate(ref root.Blocks, BlockIds.Count);
 
             // Our own palette: soft, slightly desaturated colours. Grass and snow have a coloured
-            // side, so cliff tops show a thin lip and natural slopes stay green instead of striped.
+            // side, lighter than their top (the light shades sides darker), so each terrace's edge
+            // shows a light lip, as Stonehearth's do; rock and earth sides show strata.
             var dirt = new Color32(122, 92, 64, 255);
             var sand = new Color32(224, 206, 160, 255);
             blocks[BlockIds.Air] = default;
             blocks[BlockIds.Stone] = Solid(new Color32(146, 146, 150, 255));
             blocks[BlockIds.StoneDark] = Solid(new Color32(118, 118, 126, 255));
             blocks[BlockIds.Dirt] = Solid(dirt);
-            blocks[BlockIds.Grass] = Solid(new Color32(118, 172, 78, 255), new Color32(96, 148, 62, 255), dirt);
-            blocks[BlockIds.GrassDark] = Solid(new Color32(100, 156, 68, 255), new Color32(86, 136, 56, 255), dirt);
+            blocks[BlockIds.Grass] = Solid(new Color32(118, 172, 78, 255), new Color32(140, 190, 94, 255), dirt);
+            blocks[BlockIds.GrassDark] = Solid(new Color32(100, 156, 68, 255), new Color32(122, 174, 82, 255), dirt);
             blocks[BlockIds.Sand] = Solid(sand, new Color32(210, 190, 144, 255), sand);
             blocks[BlockIds.SandDark] = Solid(new Color32(206, 186, 140, 255), new Color32(196, 176, 130, 255), sand);
             blocks[BlockIds.Sandstone] = Solid(new Color32(216, 184, 138, 255));
             blocks[BlockIds.SandstoneDark] = Solid(new Color32(192, 158, 114, 255));
             blocks[BlockIds.Snow] = Solid(new Color32(238, 242, 246, 255), new Color32(222, 228, 236, 255), dirt);
-            blocks[BlockIds.ColdGrass] = Solid(new Color32(150, 178, 140, 255), new Color32(128, 156, 122, 255), dirt);
+            blocks[BlockIds.ColdGrass] = Solid(new Color32(150, 178, 140, 255), new Color32(170, 194, 160, 255), dirt);
             blocks[BlockIds.Bedrock] = Solid(new Color32(52, 52, 58, 255));
             blocks[BlockIds.Planks] = Solid(new Color32(190, 146, 96, 255), new Color32(172, 128, 82, 255), new Color32(150, 110, 70, 255));
             blocks[BlockIds.StoneBrick] = Solid(new Color32(176, 172, 164, 255), new Color32(156, 152, 146, 255), new Color32(140, 136, 130, 255));
             blocks[BlockIds.RoofTiles] = Solid(new Color32(170, 82, 62, 255), new Color32(146, 66, 52, 255), new Color32(120, 56, 46, 255));
             blocks[BlockIds.Scaffold] = Solid(new Color32(214, 180, 120, 255), new Color32(196, 160, 104, 255), new Color32(176, 142, 92, 255));
             blocks[BlockIds.DarkWood] = Solid(new Color32(112, 80, 54, 255));
+            // Ore: one flat colour each, easy to tell from the rock around it.
+            blocks[BlockIds.Coal] = Solid(new Color32(56, 54, 60, 255));
+            blocks[BlockIds.Copper] = Solid(new Color32(92, 166, 142, 255));  // green, like weathered copper
+            blocks[BlockIds.Iron] = Solid(new Color32(176, 94, 70, 255));     // rust
+            blocks[BlockIds.Gold] = Solid(new Color32(236, 190, 66, 255));
+            blocks[BlockIds.Tin] = Solid(new Color32(168, 182, 170, 255));
+            blocks[BlockIds.Silver] = Solid(new Color32(214, 222, 232, 255));
+            blocks[BlockIds.StoneBrickDark] = Solid(new Color32(122, 122, 130, 255), new Color32(108, 108, 116, 255), new Color32(96, 96, 104, 255));
+            blocks[BlockIds.Road] = Solid(new Color32(184, 170, 148, 255), new Color32(160, 146, 126, 255), dirt);
+            blocks[BlockIds.Mushroom] = new BlockDefinition
+            {
+                Flags = 0, // drawn as a model
+                Top = new Color32(214, 196, 168, 255),
+                Side = new Color32(190, 120, 96, 255),
+                Bottom = new Color32(170, 150, 128, 255),
+            };
+            blocks[BlockIds.SandstoneBrick] = Solid(new Color32(214, 180, 132, 255), new Color32(196, 162, 118, 255), new Color32(178, 146, 104, 255));
             // Trees and bushes are drawn as voxel-art models over their blocks (the client's
             // FloraRenderSystem): the blocks stay solid for walking and felling but are not meshed.
             // Their colours still paint the world map.
@@ -119,6 +157,9 @@ namespace Hearth.Voxels
 
         const byte SolidOpaque = BlockDefinition.SolidFlag | BlockDefinition.OpaqueFlag;
 
+        static Color32 Shade(Color32 c, float k) => new Color32(
+            (byte)Mathf.Clamp(c.r * k, 0, 255), (byte)Mathf.Clamp(c.g * k, 0, 255), (byte)Mathf.Clamp(c.b * k, 0, 255), c.a);
+
         static BlockDefinition Solid(Color32 color) => Uniform(SolidOpaque, color);
 
         static BlockDefinition Hidden(byte flags, Color32 top, Color32 side) =>
@@ -151,6 +192,12 @@ namespace Hearth.Voxels
                 pixels[PaletteIndex((ushort)b, BlockFace.Top)] = def.Top;
                 pixels[PaletteIndex((ushort)b, BlockFace.Side)] = def.Side;
                 pixels[PaletteIndex((ushort)b, BlockFace.Bottom)] = def.Bottom;
+                if (HasStrata((ushort)b))
+                {
+                    // Strata: a band a little lighter, a band a little darker (flat colours, no texture).
+                    pixels[StrataIndex((ushort)b, 1)] = Shade(def.Side, 1.08f);
+                    pixels[StrataIndex((ushort)b, 2)] = Shade(def.Side, 0.9f);
+                }
             }
             pixels[UnknownIndex(BlockFace.Top)] = new Color32(74, 64, 60, 255);
             pixels[UnknownIndex(BlockFace.Side)] = new Color32(60, 52, 50, 255);

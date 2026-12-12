@@ -11,6 +11,14 @@ namespace Hearth.Voxels
     {
         /// <summary>Starting values for the foundation. Subchunk size and world width are prototype
         /// numbers to measure, not design decisions.</summary>
+        /// <summary>A new world at one of the three sizes (the notebook: small, medium, large).</summary>
+        public static VoxelWorldConfig ConfigFor(ulong seed, WorldSize size)
+        {
+            VoxelWorldConfig config = DefaultConfig(seed);
+            config.WorldSizeInColumns = new int2(WorldSizes.Columns(size));
+            return config;
+        }
+
         public static VoxelWorldConfig DefaultConfig(ulong seed) => new VoxelWorldConfig
         {
             Seed = seed,

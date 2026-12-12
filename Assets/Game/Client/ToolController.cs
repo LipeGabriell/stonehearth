@@ -23,6 +23,28 @@ namespace Hearth.Client
         Ladder,
         /// <summary>Holding the banner at the start: click firm ground to found the village there.</summary>
         Banner,
+        /// <summary>Drag a road: the top of the ground becomes gravel (quicker to walk on).</summary>
+        Road,
+        /// <summary>Click the ground to mark a spot for a sapling (an experienced farmer plants it).</summary>
+        PlantTree,
+        /// <summary>Build a saved blueprint: R turns it, a click plans it.</summary>
+        Blueprint,
+        /// <summary>Click a finished house's wall: a door there (or a window, with <see cref="ToolController.OpeningIsWindow"/>).</summary>
+        AddOpening,
+        /// <summary>Click a door or window: the wall is closed there.</summary>
+        CloseOpening,
+        /// <summary>Click where a wall starts, click where it ends: a straight wall between.</summary>
+        Wall,
+        /// <summary>Click a wall drawn with the wall tool: it is taken down and its material comes back.</summary>
+        RemoveWall,
+        /// <summary>Single blocks: clicks mark them (Ctrl+Z takes the last back), Enter orders them.</summary>
+        Blocks,
+        /// <summary>Drag a fenced coop for hens.</summary>
+        Coop,
+        /// <summary>Drag a fenced pasture for sheep.</summary>
+        Pasture,
+        /// <summary>Click where a fence starts and where it ends: a straight fence of fence pieces.</summary>
+        Fence,
     }
 
     /// <summary>
@@ -38,6 +60,20 @@ namespace Hearth.Client
         public PartKind PlaceKind = PartKind.Workbench;
         public byte Orientation;
         public int HouseSize = 1;
+        /// <summary>Storeys of new houses (1 or 2).</summary>
+        public int HouseStoreys = 1;
+        int3? _wallStart;
+        readonly System.Collections.Generic.List<int3> _pendingBlocks = new System.Collections.Generic.List<int3>();
+        /// <summary>The block tool's material (Air takes blocks out).</summary>
+        public ushort BlockMaterial = BlockIds.StoneBrick;
+        /// <summary>The opening tool makes windows rather than doors.</summary>
+        public bool OpeningIsWindow;
+        /// <summary>The blueprint the Blueprint tool builds.</summary>
+        public Blueprint ChosenBlueprint;
+        /// <summary>The crop new fields grow (and that a click on a field gives it).</summary>
+        public Crop FieldCrop = Crop.Wheat;
+        /// <summary>The walls' material for new houses (0: the cottage's own, planks).</summary>
+        public ushort HouseWall;
         public string Message = "";
 
         Camera _camera;
@@ -58,6 +94,8 @@ namespace Hearth.Client
         {
             Current = tool;
             _dragging = false;
+            _wallStart = null;
+            _pendingBlocks.Clear();
             Message = Help(tool);
         }
 
@@ -72,6 +110,17 @@ namespace Hearth.Client
             Tool.Place => "Clique para colocar. R gira. Os aldeões trazem o material e montam.",
             Tool.Ladder => "Clique na face de um paredão para pôr uma escada.",
             Tool.Banner => "Clique em chão firme para fincar o estandarte.",
+            Tool.Road => "Arraste no chão para abrir uma estrada de cascalho (1 pedra por bloco). Anda-se mais rápido nela.",
+            Tool.PlantTree => "Clique no chão para marcar onde plantar uma muda (um fazendeiro experiente planta).",
+            Tool.Blueprint => "Clique no chão para construir a planta. R gira.",
+            Tool.AddOpening => "Clique na parede de uma casa pronta para abrir uma porta ou janela ali.",
+            Tool.CloseOpening => "Clique numa porta ou janela para fechar a parede ali.",
+            Tool.Wall => "Clique onde a parede começa e onde termina (em linha reta).",
+            Tool.RemoveWall => "Clique numa parede feita em linha para desmontá-la (o material volta).",
+            Tool.Blocks => "Clique para marcar blocos (Ctrl+Z desfaz o último), Enter manda construir.",
+            Tool.Coop => "Arraste no chão para cercar um galinheiro (o fazendeiro leva grão; cada galinha alimentada põe um ovo por dia).",
+            Tool.Pasture => "Arraste no chão para cercar um pasto para ovelhas (o pastor cuida delas).",
+            Tool.Fence => "Clique onde a cerca começa e onde termina. Para um portão, use Colocar › Portão.",
             _ => "Clique num aldeão para ver seus detalhes.",
         };
 
@@ -94,10 +143,12 @@ namespace Hearth.Client
             }
             if (!GameBootstrap.Playing) return;
             if (k == null || m == null) return;
+            HoverVillager = GameUI.PointerOverUI || _camera == null ? Entity.Null : VillagerAt(m.position.ReadValue());
 
             // Esc closes an open window or submenu first, like any other game window.
             if (k.escapeKey.wasPressedThisFrame && GameUI.Instance != null && !GameUI.Instance.Paused && GameUI.Instance.CloseWindow())
                 return;
+            if (GameUI.Instance != null && GameUI.Instance.Rebinding) return; // the keys card is listening
             if (k.escapeKey.wasPressedThisFrame && GameUI.Instance != null
                 && (GameUI.Instance.Paused || (Current == Tool.Select && ColonyRenderSystem.Selected == Entity.Null)))
             {
@@ -111,7 +162,7 @@ namespace Hearth.Client
                 if (Current != Tool.Select) SetTool(Tool.Select);
                 else ColonyRenderSystem.Selected = Entity.Null;
             }
-            if (k.rKey.wasPressedThisFrame)
+            if (KeyBindings.Pressed(GameAction.Rotate))
                 Orientation = (byte)((Orientation + (PartCatalog.AllowsDiagonal(PlaceKind) ? 1 : 2)) & 7);
 
             Ray ray = _camera.ScreenPointToRay(m.position.ReadValue());
@@ -124,7 +175,8 @@ namespace Hearth.Client
                 return;
             }
 
-            bool dragTool = Current == Tool.Stockpile || Current == Tool.Field || Current == Tool.Chop || Current == Tool.Forage || Current == Tool.Mine;
+            bool dragTool = Current == Tool.Stockpile || Current == Tool.Field || Current == Tool.Chop || Current == Tool.Forage || Current == Tool.Mine || Current == Tool.Road
+                            || Current == Tool.Coop || Current == Tool.Pasture;
             if (dragTool)
             {
                 if (m.leftButton.wasPressedThisFrame && !overUi && _hasHover)
@@ -156,13 +208,168 @@ namespace Hearth.Client
                     int2 size = HouseSizes[math.clamp(HouseSize, 0, 2)];
                     int3 corner = feet - new int3(size.x / 2, 0, size.y / 2);
                     DrawRect(corner - new int3(0, 1, 0), corner + new int3(size.x - 1, -1, size.y - 1));
+                    RoomSpec previewed = RoomSpec.Cottage(corner);
+                    previewed.Size = size;
+                    if (HouseWall != 0) previewed.Wall = HouseWall;
+                    UpdateHousePreview(previewed);
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
                         RoomSpec spec = RoomSpec.Cottage(corner);
                         spec.Size = size; // walls of the house's own height (six blocks: the door is four)
-                        PlanCheck check = ConstructionApi.SubmitRoom(Em, spec, out _, builders: 0);
+                        if (HouseWall != 0) spec.Wall = HouseWall; // the material chosen in the menu
+                        PlanCheck check = HouseStoreys >= 2 ? ConstructionApi.SubmitTwoStoreys(Em, spec, out _, builders: 0)
+                                                            : ConstructionApi.SubmitRoom(Em, spec, out _, builders: 0);
                         Message = check.Ok ? "Casa planejada: os aldeões trazem o material e constroem." : "Não dá para construir aqui: " + check;
                         Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
+                    }
+                    break;
+                }
+                case Tool.AddOpening:
+                {
+                    int3 wall = _hover.Voxel;
+                    if (!ConstructionApi.TryBuildingAt(Em, wall, out RoomSpec house)) return;
+                    var cells = new NativeList<int3>(16, Allocator.Temp);
+                    if (BuildPlanner.OpeningAt(house, wall, !OpeningIsWindow, cells, out _))
+                        foreach (int3 c in cells)
+                            Cubes.Draw(Matrix4x4.TRS(new Vector3(c.x + 0.5f, c.y + 0.5f, c.z + 0.5f), Quaternion.identity, Vector3.one * 1.03f), new Color(0.9f, 0.75f, 0.4f, 0.5f), false);
+                    if (m.leftButton.wasPressedThisFrame && !overUi)
+                    {
+                        PlanCheck check = ConstructionApi.SubmitOpening(Em, house, wall, !OpeningIsWindow, out _);
+                        Message = check.Ok ? (OpeningIsWindow ? "Janela planejada." : "Porta planejada.") : "Não cabe uma abertura aqui (perto demais do canto ou da borda).";
+                        Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
+                    }
+                    cells.Dispose();
+                    break;
+                }
+                case Tool.Wall:
+                {
+                    if (_hover.Normal.y != 1) return;
+                    if (_wallStart.HasValue)
+                    {
+                        int3 a = _wallStart.Value, b = new int3(feet.x, a.y, feet.z);
+                        bool alongX = math.abs(b.x - a.x) >= math.abs(b.z - a.z);
+                        b = alongX ? new int3(b.x, a.y, a.z) : new int3(a.x, a.y, b.z);
+                        DrawRect(math.min(a, b) - new int3(0, 1, 0), math.max(a, b) - new int3(0, 1, 0));
+                        if (m.leftButton.wasPressedThisFrame && !overUi)
+                        {
+                            ushort block = HouseWall != 0 ? HouseWall : BlockIds.Planks;
+                            PlanCheck check = ConstructionApi.SubmitWall(Em, a, b, BuildPlanner.DoorHeight + 2, block, out _);
+                            Message = check.Ok ? "Parede planejada." : "Não dá para erguer a parede aqui: " + check;
+                            Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
+                            _wallStart = null;
+                        }
+                    }
+                    else
+                    {
+                        DrawRect(feet - new int3(0, 1, 0), feet - new int3(0, 1, 0));
+                        if (m.leftButton.wasPressedThisFrame && !overUi) _wallStart = feet;
+                    }
+                    break;
+                }
+                case Tool.Blocks:
+                {
+                    bool removing = BlockMaterial == BlockIds.Air;
+                    int3 cell = removing ? _hover.Voxel : _hover.Voxel + _hover.Normal;
+                    DrawRect(cell - new int3(0, 1, 0), cell - new int3(0, 1, 0));
+                    if (m.leftButton.wasPressedThisFrame && !overUi && !_pendingBlocks.Contains(cell)) _pendingBlocks.Add(cell);
+                    if (k.zKey.wasPressedThisFrame && k.ctrlKey.isPressed && _pendingBlocks.Count > 0) _pendingBlocks.RemoveAt(_pendingBlocks.Count - 1);
+                    foreach (int3 c in _pendingBlocks)
+                        Cubes.Draw(Matrix4x4.TRS(new Vector3(c.x + 0.5f, c.y + 0.5f, c.z + 0.5f), Quaternion.identity, Vector3.one * (removing ? 1.04f : 0.96f)),
+                            removing ? new Color(0.85f, 0.3f, 0.25f, 0.45f) : new Color(0.9f, 0.8f, 0.5f, 0.5f), false);
+                    if (k.enterKey.wasPressedThisFrame && _pendingBlocks.Count > 0)
+                    {
+                        PlanCheck check = ConstructionApi.SubmitBlocks(Em, _pendingBlocks, BlockMaterial, out _);
+                        Message = check.Ok ? $"{_pendingBlocks.Count} blocos planejados." : "Não dá: " + check;
+                        Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
+                        if (check.Ok) _pendingBlocks.Clear();
+                    }
+                    break;
+                }
+                case Tool.Fence:
+                {
+                    if (_hover.Normal.y != 1) return;
+                    if (_wallStart.HasValue)
+                    {
+                        int3 a = _wallStart.Value, b = new int3(feet.x, a.y, feet.z);
+                        bool alongX = math.abs(b.x - a.x) >= math.abs(b.z - a.z);
+                        b = alongX ? new int3(b.x, a.y, a.z) : new int3(a.x, a.y, b.z);
+                        DrawRect(math.min(a, b) - new int3(0, 1, 0), math.max(a, b) - new int3(0, 1, 0));
+                        if (m.leftButton.wasPressedThisFrame && !overUi)
+                        {
+                            int placed = 0;
+                            int from = alongX ? math.min(a.x, b.x) : math.min(a.z, b.z), to = alongX ? math.max(a.x, b.x) : math.max(a.z, b.z);
+                            for (int c = from; c <= to; c++)
+                            {
+                                var cell = alongX ? new int3(c, a.y, a.z) : new int3(a.x, a.y, c);
+                                if (MechanicsApi.TryPlace(Em, PartKind.Fence, cell, (byte)(alongX ? 0 : 2), out _, built: false) == PlaceError.None) placed++;
+                            }
+                            Message = placed > 0 ? $"Cerca de {placed} blocos planejada." : "Não cabe cerca aqui.";
+                            Sounds.Ui(placed > 0 ? "confirm" : "error", 0.45f);
+                            _wallStart = null;
+                        }
+                    }
+                    else
+                    {
+                        DrawRect(feet - new int3(0, 1, 0), feet - new int3(0, 1, 0));
+                        if (m.leftButton.wasPressedThisFrame && !overUi) _wallStart = feet;
+                    }
+                    break;
+                }
+                case Tool.RemoveWall:
+                {
+                    if (!m.leftButton.wasPressedThisFrame || overUi) break;
+                    if (!ConstructionApi.TryWallAt(Em, _hover.Voxel, out WallSegment wall, out _)) { Message = "Clique numa parede feita com a ferramenta Parede."; break; }
+                    PlanCheck check = ConstructionApi.SubmitRemoveWall(Em, wall, out _);
+                    Message = check.Ok ? "A parede vai ser desmontada; o material volta para o estoque."
+                        : check.Problem == PlanProblem.Floating ? "Não dá: algo apoiado nela ficaria no ar." : "Não deu para desmontar: " + check;
+                    Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
+                    break;
+                }
+                case Tool.CloseOpening:
+                {
+                    if (!m.leftButton.wasPressedThisFrame || overUi) break;
+                    Entity part = MechanicsApi.PartAt(Em, _hover.Voxel);
+                    if (part == Entity.Null || !Em.HasComponent<MechanicalPart>(part)) { Message = "Clique numa porta ou janela."; break; }
+                    PartKind kind = Em.GetComponentData<MechanicalPart>(part).Kind;
+                    if (kind != PartKind.Door && kind != PartKind.Window) { Message = "Clique numa porta ou janela."; break; }
+                    ushort wallBlock = ConstructionApi.TryBuildingAt(Em, _hover.Voxel, out RoomSpec owner) ? owner.Wall : BlockIds.Planks;
+                    PlanCheck check = ConstructionApi.SubmitCloseOpening(Em, part, wallBlock, out _);
+                    Message = check.Ok ? "A parede vai ser fechada ali." : "Não deu para fechar: " + check;
+                    Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
+                    break;
+                }
+                case Tool.Blueprint:
+                {
+                    if (_hover.Normal.y != 1 || ChosenBlueprint == null) return;
+                    System.Collections.Generic.List<RoomSpec> rooms = Blueprints.Place(ChosenBlueprint, feet, Orientation / 2);
+                    foreach (RoomSpec r in rooms)
+                        DrawRect(r.Corner - new int3(0, 1, 0), r.Corner + new int3(r.Size.x - 1, -1, r.Size.y - 1));
+                    if (rooms.Count > 0) UpdateHousePreview(rooms[0]);
+                    if (m.leftButton.wasPressedThisFrame && !overUi)
+                    {
+                        string problem = null;
+                        foreach (RoomSpec r in rooms)
+                        {
+                            PlanCheck check = ConstructionApi.SubmitRoom(Em, r, out _, builders: 0);
+                            if (!check.Ok) problem = check.ToString();
+                        }
+                        Message = problem == null ? $"Planta “{ChosenBlueprint.name}” planejada." : "Não dá para construir aqui: " + problem;
+                        Sounds.Ui(problem == null ? "confirm" : "error", 0.45f);
+                    }
+                    break;
+                }
+                case Tool.PlantTree:
+                {
+                    if (_hover.Normal.y != 1) return;
+                    DrawRect(feet - new int3(0, 1, 0), feet - new int3(0, 1, 0));
+                    if (m.leftButton.wasPressedThisFrame && !overUi)
+                    {
+                        Entity colony = Colony.Ensure(Em);
+                        if (!Em.HasBuffer<TreePlantOrder>(colony)) Em.AddBuffer<TreePlantOrder>(colony);
+                        Em.GetBuffer<TreePlantOrder>(colony).Add(new TreePlantOrder { Spot = feet });
+                        int saplings = Colony.Stock(Em).Get(Item.Sapling);
+                        Message = saplings > 0 ? "Cova marcada: um fazendeiro experiente planta a muda." : "Cova marcada (sem mudas no estoque: corte árvores para ter mudas).";
+                        Sounds.Ui("confirm", 0.4f);
                     }
                     break;
                 }
@@ -243,7 +450,15 @@ namespace Hearth.Client
             }
         }
 
-        void Pick(Vector2 screen)
+        /// <summary>The villager under the mouse (within 42 pixels of its middle), recomputed every
+        /// frame: its name shows even when the others are hidden.</summary>
+        public static Entity HoverVillager { get; private set; }
+
+        Entity _lastClickPart;
+        float _lastClickTime;
+
+        /// <summary>The villager nearest a screen point, within 42 pixels; Null for none.</summary>
+        Entity VillagerAt(Vector2 screen)
         {
             EntityManager em = Em;
             using var query = em.CreateEntityQuery(typeof(Hearth.Village.Villager), typeof(VillagerBody));
@@ -258,8 +473,36 @@ namespace Hearth.Client
                 float d = Vector2.Distance(screen, s);
                 if (d < bestDistance) { bestDistance = d; best = v; }
             }
+            return best;
+        }
+
+        void Pick(Vector2 screen)
+        {
+            Entity best = VillagerAt(screen);
             if (best == Entity.Null && GameUI.Instance != null)
             {
+                // A double click on a station (workbench, oven…) opens its recipes.
+                Entity station = PartUnder(_camera.ScreenPointToRay(screen), Hearth.Village.Recipes.IsStation);
+                if (station != Entity.Null)
+                {
+                    bool twice = station == _lastClickPart && Time.unscaledTime - _lastClickTime <= 0.35f;
+                    _lastClickPart = station;
+                    _lastClickTime = Time.unscaledTime;
+                    if (twice)
+                    {
+                        _lastClickPart = Entity.Null;
+                        GameUI.Instance.OpenWorkshop(station);
+                        return;
+                    }
+                }
+                else _lastClickPart = Entity.Null;
+                // A bed: whose it is.
+                Entity bed = PartUnder(_camera.ScreenPointToRay(screen), kind => kind == PartKind.Bed);
+                if (bed != Entity.Null)
+                {
+                    GameUI.Instance.OpenBed(bed);
+                    return;
+                }
                 // No villager there: a configurable part (a gearbox) under the cursor opens its window.
                 Entity part = PartUnder(_camera.ScreenPointToRay(screen));
                 if (part != Entity.Null)
@@ -273,7 +516,10 @@ namespace Hearth.Client
         }
 
         /// <summary>The first configurable part along a ray, before the ground it hits.</summary>
-        Entity PartUnder(Ray ray)
+        Entity PartUnder(Ray ray) => PartUnder(ray, PartCatalog.Configurable);
+
+        /// <summary>The first part of a kind along a ray, before the ground it hits.</summary>
+        Entity PartUnder(Ray ray, System.Func<PartKind, bool> wanted)
         {
             EntityManager em = Em;
             using (var q = em.CreateEntityQuery(typeof(MechanicsState)))
@@ -288,11 +534,29 @@ namespace Hearth.Client
                 last = cell;
                 if (cell.y > ViewSlice.Level) continue;
                 if (state.Occupancy.TryGetValue(cell, out Entity e) && em.Exists(e)
-                    && PartCatalog.Configurable(em.GetComponentData<MechanicalPart>(e).Kind))
+                    && wanted(em.GetComponentData<MechanicalPart>(e).Kind))
                     return e;
             }
             return Entity.Null;
         }
+
+        /// <summary>Largest area a dragging tool makes; null when it has no limit.</summary>
+        public static int2? MaxSize(Tool tool) => tool switch
+        {
+            Tool.Stockpile => new int2(12, 12),
+            Tool.Field => new int2(14, 14),
+            Tool.Road => new int2(40, 40),
+            Tool.Coop => new int2(10, 10),
+            Tool.Pasture => new int2(16, 16),
+            _ => null,
+        };
+
+        /// <summary>A dragging tool's rectangle while the mouse is held (for the size label).</summary>
+        public bool Dragging => _dragging;
+        public int2 DragSize => math.abs(_dragEnd.xz - _dragStart.xz) + 1;
+        public int2? DragLimit => MaxSize(Current);
+        /// <summary>The house tool's size while it is held over the ground.</summary>
+        public int2? HouseFootprint => Current == Tool.House && _hasHover && _hover.Normal.y == 1 ? HouseSizes[math.clamp(HouseSize, 0, 2)] : (int2?)null;
 
         void ApplyRect(int3 min, int3 max)
         {
@@ -302,20 +566,40 @@ namespace Hearth.Client
             switch (Current)
             {
                 case Tool.Stockpile:
-                    size = math.min(size, new int2(12, 12));
+                    size = math.min(size, MaxSize(Tool.Stockpile).Value);
                     StockpileOps.Create(em, new int3(min.x, min.y + 1, min.z), size);
                     Message = $"Estoque de {size.x}×{size.y} criado.";
                     break;
                 case Tool.Field:
                 {
-                    size = math.min(size, new int2(14, 14));
+                    // On an existing field: it changes to the chosen crop (what is growing is resown).
+                    using (var fq = em.CreateEntityQuery(typeof(Field)))
+                    using (var existing = fq.ToEntityArray(Unity.Collections.Allocator.Temp))
+                        foreach (Entity e in existing)
+                        {
+                            Field old = em.GetComponentData<Field>(e);
+                            bool inside = min.x >= old.Min.x && min.x < old.Min.x + old.Size.x && min.z >= old.Min.z && min.z < old.Min.z + old.Size.y
+                                          && math.abs(min.y - old.Min.y) <= 1;
+                            if (!inside) continue;
+                            if (old.Crop != FieldCrop)
+                            {
+                                old.Crop = FieldCrop;
+                                em.SetComponentData(e, old);
+                                DynamicBuffer<FieldCell> sown = em.GetBuffer<FieldCell>(e);
+                                for (int i = 0; i < sown.Length; i++)
+                                    if (sown[i].Stage == CropStage.Growing) sown[i] = new FieldCell { Stage = CropStage.Tilled };
+                            }
+                            Message = FieldCrop == Crop.Fallow ? "O campo fica em pousio." : $"O campo agora planta {Crops.Name(FieldCrop)}.";
+                            return;
+                        }
+                    size = math.min(size, MaxSize(Tool.Field).Value);
                     Entity f = em.CreateEntity(typeof(Field), typeof(FieldCell));
                     em.SetName(f, "Field");
-                    em.SetComponentData(f, new Field { Min = min, Size = size });
+                    em.SetComponentData(f, new Field { Min = min, Size = size, Crop = FieldCrop });
                     DynamicBuffer<FieldCell> cells = em.GetBuffer<FieldCell>(f);
                     cells.ResizeUninitialized(size.x * size.y);
                     for (int i = 0; i < cells.Length; i++) cells[i] = default;
-                    Message = $"Campo de {size.x}×{size.y} marcado.";
+                    Message = $"Campo de {Crops.Name(FieldCrop)} de {size.x}×{size.y} marcado.";
                     break;
                 }
                 case Tool.Chop:
@@ -333,7 +617,7 @@ namespace Hearth.Client
                     {
                         var v = new int3(x, y, z);
                         ushort b = reader.Block(v);
-                        bool hit = trees ? b == BlockIds.Log && reader.Block(v - new int3(0, 1, 0)) != BlockIds.Log : b == BlockIds.BerryBush || b == BlockIds.Fruit;
+                        bool hit = trees ? b == BlockIds.Log && reader.Block(v - new int3(0, 1, 0)) != BlockIds.Log : b == BlockIds.BerryBush || b == BlockIds.Mushroom || b == BlockIds.Fruit;
                         if (!hit) continue;
                         HarvestKind kind = trees ? HarvestKind.Tree : HarvestKind.Bush;
                         if (b == BlockIds.Fruit)
@@ -377,7 +661,75 @@ namespace Hearth.Client
                     Message = check.Ok ? "Escavação marcada." : "Nada para escavar aqui.";
                     break;
                 }
+                case Tool.Coop:
+                case Tool.Pasture:
+                {
+                    AnimalKind kind = Current == Tool.Coop ? AnimalKind.Hen : AnimalKind.Sheep;
+                    size = math.min(size, MaxSize(Current).Value);
+                    size = math.max(size, new int2(3, 3));
+                    bool first;
+                    using (var pq = em.CreateEntityQuery(typeof(Hearth.Village.Pen)))
+                    using (var pens = pq.ToComponentDataArray<Hearth.Village.Pen>(Allocator.Temp))
+                    {
+                        first = true;
+                        foreach (Hearth.Village.Pen other in pens) if (other.Kind == kind) first = false;
+                    }
+                    Entity pen = Pens.Create(em, new int3(min.x, min.y + 1, min.z), size, kind);
+                    // The first one of each kind: a neighbour gives two animals to start with.
+                    if (first)
+                    {
+                        Pens.Add(em, pen, kind, 11u);
+                        Pens.Add(em, pen, kind, 29u);
+                    }
+                    string what = kind == AnimalKind.Hen ? "Galinheiro" : "Pasto";
+                    Message = $"{what} de {size.x}×{size.y} cercado" + (first ? (kind == AnimalKind.Hen ? ": um vizinho deu duas galinhas para começar." : ": um vizinho deu duas ovelhas para começar.") : ".");
+                    break;
+                }
+                case Tool.Road:
+                {
+                    PlanCheck check = ConstructionApi.SubmitRoad(em, min, max, out _);
+                    Message = check.Ok ? "Estrada planejada: os aldeões trazem pedra e assentam." : "Não dá para abrir estrada aqui: " + check;
+                    break;
+                }
             }
+        }
+
+        // ------------------------------------------------------------------ the house preview
+
+        /// <summary>The bill of the house under the cursor and its problems, for the size label.</summary>
+        public string PreviewText { get; private set; }
+        readonly PlanCost _previewCost = new PlanCost();
+        NativeList<int3> _previewProblems;
+        RoomSpec _previewed = new RoomSpec { Corner = new int3(int.MinValue) };
+        PlanCheck _previewCheck;
+
+        /// <summary>Re-plan only when the house moved or changed; its floating voxels are drawn in red.</summary>
+        void UpdateHousePreview(in RoomSpec spec)
+        {
+            if (!_previewProblems.IsCreated) _previewProblems = new NativeList<int3>(64, Allocator.Persistent);
+            if (!spec.Corner.Equals(_previewed.Corner) || !spec.Size.Equals(_previewed.Size) || spec.Wall != _previewed.Wall || spec.DoorSide != _previewed.DoorSide)
+            {
+                _previewed = spec;
+                _previewCheck = ConstructionApi.PreviewRoom(Em, spec, _previewCost, _previewProblems);
+                string reason = _previewCheck.Problem switch
+                {
+                    PlanProblem.Floating => $" · {_previewCheck.ProblemCount} sem apoio",
+                    PlanProblem.NotLoaded => " · fora da área carregada",
+                    _ => "",
+                };
+                PreviewText = _previewCost.Describe() + reason;
+            }
+            int shown = 0;
+            foreach (int3 p in _previewProblems)
+            {
+                if (shown++ > 400) break;
+                Cubes.Draw(Matrix4x4.TRS(new Vector3(p.x + 0.5f, p.y + 0.5f, p.z + 0.5f), Quaternion.identity, Vector3.one * 1.02f), new Color(0.85f, 0.3f, 0.25f, 0.45f), false);
+            }
+        }
+
+        void OnDestroy()
+        {
+            if (_previewProblems.IsCreated) _previewProblems.Dispose();
         }
 
         /// <summary>Outline a rectangle of voxels (top faces at y + 1) with thin honey-coloured bars.</summary>

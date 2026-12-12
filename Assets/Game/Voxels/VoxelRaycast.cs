@@ -65,6 +65,8 @@ namespace Hearth.Voxels
         {
             if (!VoxelMath.IsVoxelInWorld(voxel, config))
                 return false;
+            if (voxel.y > ViewSlice.Level || BuildingView.Hides(voxel))
+                return false; // cut away from the view: the pointer goes through it
             int3 sub = VoxelMath.WorldToSubchunk(voxel, config.SubchunkSize);
             if (!state.LoadedSubchunks.TryGetValue(sub, out Entity entity))
                 return false;

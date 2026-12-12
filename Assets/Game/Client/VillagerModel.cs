@@ -18,14 +18,19 @@ namespace Hearth.Client
         public const int HairStyles = 5; // short, long, bun, ponytail, cropped
 
         static readonly Color[] Skins = { Cozy.Hex(0xF2CDA8), Cozy.Hex(0xE3B48C), Cozy.Hex(0xC48D64), Cozy.Hex(0x9C6B48), Cozy.Hex(0x75502F) };
-        static readonly Color[] Hairs = { Cozy.Hex(0x3B2A1E), Cozy.Hex(0x6B4426), Cozy.Hex(0xA8683A), Cozy.Hex(0xD9B26A), Cozy.Hex(0x8A8A8A), Cozy.Hex(0x2C2C34), Cozy.Hex(0xB5523B) };
+        // The first seven are the old colours; then three reds: copper, ginger, strawberry.
+        static readonly Color[] Hairs = { Cozy.Hex(0x3B2A1E), Cozy.Hex(0x6B4426), Cozy.Hex(0xA8683A), Cozy.Hex(0xD9B26A), Cozy.Hex(0x8A8A8A), Cozy.Hex(0x2C2C34), Cozy.Hex(0xB5523B),
+            Cozy.Hex(0xA34A26), Cozy.Hex(0xC9692E), Cozy.Hex(0xC98466) };
 
-        public static Color Skin(uint look) => Skins[look % (uint)Skins.Length];
-        public static Color Hair(uint look) => Hairs[(look >> 4) % (uint)Hairs.Length];
+        // A villager's "look" here is their face (Villager.VisualLook): chosen fields, or derived
+        // from the look as before (Appearance).
+        public static Color Skin(uint look) => Skins[Appearance.Skin(look)];
+        public static Color Hair(uint look) => Hairs[Appearance.Hair(look)];
         /// <summary>0 short, 1 long, 2 bun, 3 ponytail, 4 cropped.</summary>
-        public static int HairStyle(uint look) => (int)((look >> 8) % HairStyles);
+        public static int HairStyle(uint look) => Appearance.Style(look);
         /// <summary>About one in four has a beard.</summary>
-        public static bool Beard(uint look) => (look >> 12) % 4u == 0u;
+        public static bool Beard(uint look) => Appearance.Beard(look);
+        public static int AccentIndex(uint look) => Appearance.Accent(look);
         /// <summary>A slimmer torso for some.</summary>
         public static bool Slim(uint look) => ((look >> 15) & 1u) == 1u;
 
@@ -46,6 +51,15 @@ namespace Hearth.Client
             Profession.Woodcutter => Cozy.Hex(0xB2483C),
             Profession.Carpenter => Cozy.Hex(0x8A6239),
             Profession.Cook => Cozy.Hex(0xFAF6EE),
+            Profession.Smith => Cozy.Hex(0x5E5446),
+            Profession.Mason => Cozy.Hex(0xB0B6BF),
+            Profession.Fisher => Cozy.Hex(0x5C86A0),
+            Profession.Shepherd => Cozy.Hex(0xA08460),
+            Profession.Trapper => Cozy.Hex(0x6C7E54),
+            Profession.Guard => Cozy.Hex(0x96403A),
+            Profession.Archer => Cozy.Hex(0x567046),
+            Profession.Knight => Cozy.Hex(0x788096),
+            Profession.Healer => Cozy.Hex(0xECE6D6),
             _ => Color.clear,
         };
     }
@@ -68,12 +82,16 @@ namespace Hearth.Client
         const float BootY = 1.5f, TorsoY = 5.5f, HandY = 8.5f, HeadY = 15.5f;
         /// <summary>Lying in bed: the body's axis this high above the floor.</summary>
         const float LieHeight = 1.75f;
-        /// <summary>Seated on a chair: the torso's bottom voxel on the cushion (its top 0.7 up).</summary>
-        const float SeatTorsoY = 7.5f;
+        /// <summary>Seated on a chair: the torso's bottom voxel on the cushion (its top 0.9 up).</summary>
+        const float SeatTorsoY = 9.5f;
         /// <summary>How far back from a station's edge a villager stands, past the cell's middle.</summary>
         const float StationGap = 0.5f;
 
-        enum Use { None, Push, Lie, Nap, Sit, Eat, Station, Window }
+        enum Use { None, Push, Lie, Nap, Sit, Eat, Station, Window, Cart, SitGround, Stretch, Chat }
+
+        /// <summary>How far ahead of the feet a wheelbarrow stands while pushed (its handles in
+        /// the hands), in blocks.</summary>
+        const float CartAhead = 1.8f;
 
         static readonly string[] HairNames = { "short", "long", "bun", "ponytail", "cropped" };
 
@@ -88,6 +106,8 @@ namespace Hearth.Client
             Profession.Cook => "cook",
             Profession.Miner => "miner",
             Profession.Woodcutter => "woodcutter",
+            Profession.Smith => "carpenter",  // a leather apron
+            Profession.Mason => "carpenter",
             _ => "worker",
         };
 
@@ -101,6 +121,20 @@ namespace Hearth.Client
             _ => null,
         };
 
+        static int s_mayorFrame = -1, s_mayorId;
+
+        /// <summary>The mayor's id, looked up once a frame.</summary>
+        static int MayorIdNow(EntityManager em)
+        {
+            if (s_mayorFrame != Time.frameCount)
+            {
+                s_mayorFrame = Time.frameCount;
+                s_mayorId = Mayors.MayorId(em);
+                Origin = ColonyOrigin.Of(em);
+            }
+            return s_mayorId;
+        }
+
         static string ToolOf(Profession p) => p switch
         {
             Profession.Woodcutter => "axe",
@@ -108,6 +142,12 @@ namespace Hearth.Client
             Profession.Farmer => "hoe",
             Profession.Carpenter => "saw",
             Profession.Cook => "ladle",
+            Profession.Fisher => "rod",
+            Profession.Shepherd => "crook",
+            Profession.Trapper => "snare",
+            Profession.Guard or Profession.Knight => "sword",
+            Profession.Archer => "bow",
+            Profession.Healer => "ladle",
             _ => "mallet",
         };
 
@@ -117,14 +157,24 @@ namespace Hearth.Client
         static Color Shade(Color c, float k) => new Color(c.r * k, c.g * k, c.b * k, 1f);
 
         /// <summary>The villager's palette: their skin, hair, clothes and accent colour.</summary>
+        /// <summary>The village's origin colours the trousers (set once a frame by the drawing).</summary>
+        public static ColonySetup.Origin Origin;
+
+        static Color OriginTrousers(ColonySetup.Origin o) => o switch
+        {
+            ColonySetup.Origin.Mountain => Cozy.Hex(0x5A6270),
+            ColonySetup.Origin.Coast => Cozy.Hex(0x3F5674),
+            _ => VillagerLooks.Trousers,
+        };
+
         public static Texture2D PaletteOf(uint look, Profession job, bool trader)
         {
-            string key = $"{look}:{(int)job}:{trader}";
+            string key = $"{look}:{(int)job}:{trader}:{(int)Origin}";
             Color skin = VillagerLooks.Skin(look);
             Color hair = VillagerLooks.Hair(look);
             Color shirt = VillagerLooks.Shirt(job, trader);
-            Color pants = job == Profession.Farmer && !trader ? VillagerLooks.Denim : VillagerLooks.Trousers;
-            Color accent = Accents[(look >> 17) % (uint)Accents.Length];
+            Color pants = job == Profession.Farmer && !trader ? VillagerLooks.Denim : trader ? VillagerLooks.Trousers : OriginTrousers(Origin);
+            Color accent = Accents[VillagerLooks.AccentIndex(look) % Accents.Length];
             var slots = new Dictionary<string, Color>
             {
                 ["SKIN"] = skin, ["SKIN_SHADE"] = Shade(skin, 0.86f), ["SKIN_BLUSH"] = Color.Lerp(skin, Cozy.Berry, 0.35f),
@@ -147,7 +197,7 @@ namespace Hearth.Client
             VillagerBody body = em.GetComponentData<VillagerBody>(v);
             Carrying carrying = em.HasComponent<Carrying>(v) ? em.GetComponentData<Carrying>(v) : default;
             bool walking = em.HasComponent<PathState>(v) && em.GetComponentData<PathState>(v).Active;
-            uint look = villager.Look;
+            uint look = villager.VisualLook;
             bool trader = villager.IsTrader;
             Profession job = villager.Profession;
             Texture2D palette = PaletteOf(look, job, trader);
@@ -158,7 +208,8 @@ namespace Hearth.Client
             // ---- where the body is, and how it is used: each piece of furniture or station has its
             // pose (PartCatalog.UseOf / Workplaces), and the body takes it there.
             Quaternion facing = Quaternion.Euler(0, body.Heading * Mathf.Rad2Deg, 0);
-            Matrix4x4 root = Matrix4x4.TRS(body.Position, facing, Vector3.one);
+            // Children are drawn smaller (the same model, scaled: no new overlaps).
+            Matrix4x4 root = Matrix4x4.TRS(body.Position, facing, Vector3.one * (em.HasComponent<Child>(v) ? Families.ChildScale : 1f));
             VillagerTask task = em.HasComponent<VillagerTask>(v) ? em.GetComponentData<VillagerTask>(v) : default;
             bool Placed(Entity e) => e != Entity.Null && em.Exists(e) && em.HasComponent<MechanicalPart>(e);
             Use use = Use.None;
@@ -173,14 +224,24 @@ namespace Hearth.Client
                 body.Walk = sawyer.Fed * 9f;
             }
             else if (body.Sleeping)
-                use = task.Kind == TaskKind.Sleep && Placed(task.Entity) ? Use.Lie : Use.Nap;
+                use = (task.Kind == TaskKind.Sleep || task.Kind == TaskKind.Visit) && Placed(task.Entity) ? Use.Lie : Use.Nap;
             else if (task.Kind == TaskKind.Eat && body.Working)
                 use = task.Index == 1 && Placed(task.Entity) ? Use.Sit : Use.Eat;
-            else if (working && (task.Kind == TaskKind.Craft || task.Kind == TaskKind.BuildObject) && Placed(task.Entity))
+            else if (working && (task.Kind == TaskKind.Craft || task.Kind == TaskKind.BuildObject
+                         || (task.Kind == TaskKind.Train && Placed(task.Entity) && em.GetComponentData<MechanicalPart>(task.Entity).Kind == PartKind.ApprenticeBench))
+                     && Placed(task.Entity))
                 use = Use.Station;
             else if (body.Working && task.Kind == TaskKind.Shutter)
                 use = Use.Window;
+            else if (body.Working && task.Kind == TaskKind.Leisure)
+                use = task.Index == Leisure.Campfire ? Use.SitGround : task.Index == Leisure.Stretch ? Use.Stretch : Use.Chat;
+            // A hauler with a wheelbarrow pushes it everywhere (put aside while working).
+            if (use == Use.None && !working && !body.Sleeping && em.HasComponent<HaulGear>(v) && em.GetComponentData<HaulGear>(v).Cart)
+                use = Use.Cart;
             if (use != Use.None) working = false; // a pose of its own: no tool swinging
+            else if (working && task.Kind == TaskKind.Train)
+                // Practising at the dummy: half a block back from it, so the swing meets it, not the face.
+                root = Matrix4x4.TRS((Vector3)body.Position - facing * Vector3.forward * StationGap, facing, Vector3.one);
 
             float torsoY = TorsoY;
             switch (use)
@@ -192,10 +253,11 @@ namespace Hearth.Client
                     root = Matrix4x4.TRS((Vector3)body.Position + new Vector3(0f, LieHeight, 0f), facing * Quaternion.Euler(-90f, 0f, 0f), Vector3.one);
                     break;
                 case Use.Sit:
-                    torsoY = SeatTorsoY; // on the chair's cushion (top 0.7)
+                    torsoY = SeatTorsoY; // on the chair's cushion (top 0.9, a villager's hip)
                     break;
                 case Use.Nap:
-                    torsoY = 0.5f;       // sat on the floor, nodding off
+                case Use.SitGround:
+                    torsoY = 0.5f;       // sat on the floor (nodding off, or by the fire)
                     break;
                 case Use.Station:
                 case Use.Eat:
@@ -205,7 +267,7 @@ namespace Hearth.Client
                     break;
             }
             bool pushing = use == Use.Push;
-            bool seated = use == Use.Sit || use == Use.Nap;
+            bool seated = use == Use.Sit || use == Use.Nap || use == Use.SitGround;
 
             float w = body.Walk;
             float bounce = walking ? Mathf.Abs(Mathf.Sin(w)) * 0.9f : 0f;
@@ -220,7 +282,7 @@ namespace Hearth.Client
                 strike = cycle < 0.72f ? 1f - Mathf.SmoothStep(0f, 1f, cycle / 0.72f) : Mathf.SmoothStep(0f, 1f, (cycle - 0.72f) / 0.28f);
                 strike = 1f - strike; // 0 raised .. 1 struck
             }
-            float lean = pushing || use != Use.None ? 0f : working ? Mathf.Lerp(-5f, 12f, strike) : walking ? 5f : 0f;
+            float lean = use == Use.Cart ? 6f : pushing || use != Use.None ? 0f : working ? Mathf.Lerp(-5f, 12f, strike) : walking ? 5f : 0f;
 
             // Standing about: look around now and then, blink.
             bool still = !walking && !working && !body.Sleeping && use == Use.None;
@@ -228,7 +290,7 @@ namespace Hearth.Client
             // Small enough that the head's edges never dip into the shoulders (3° is under half a
             // voxel at the head's edge).
             float lookTilt = still ? Mathf.Sin(time * 0.53f + seed) * 3f : 0f;
-            float nod = working ? Mathf.Lerp(-3f, 3f, strike) : use == Use.Nap ? 3f : walking ? Mathf.Sin(w * 2f) * 2f : 0f;
+            float nod = working ? Mathf.Lerp(-3f, 3f, strike) : use == Use.Nap ? 3f : use == Use.Chat ? Mathf.Sin(time * 3.3f + seed) * 2f : walking ? Mathf.Sin(w * 2f) * 2f : 0f;
             bool blink = body.Sleeping || Mathf.Repeat(time / 3.7f + seed * 0.21f, 1f) < 0.035f;
 
             // ---- boots: stepping, each lifted as it swings forward; seated, set down in front
@@ -266,7 +328,26 @@ namespace Hearth.Client
                 right = new Vector3(4f, handY + 4.5f, 10.5f + shove);
                 left = new Vector3(-4f, handY + 4.5f, 10.5f + shove);
             }
-            else if (use == Use.Nap)
+            else if (use == Use.Cart)
+            {
+                // Both hands down and forward on the handles' grips, out past the beard.
+                right = new Vector3(5.5f, handY - 1.5f, 10.5f);
+                left = new Vector3(-5.5f, handY - 1.5f, 10.5f);
+            }
+            else if (use == Use.Stretch)
+            {
+                // Arms up and out, above the sideburns and clear of the hat's brim, a slow stretch.
+                float reach = Mathf.Sin(time * 1.6f + seed) * 0.6f;
+                right = new Vector3(12.5f, HeadY - TorsoY + 7f + reach, 0f);   // wide of the hair and sideburns
+                left = new Vector3(-12.5f, HeadY - TorsoY + 7f + reach, 0f);
+            }
+            else if (use == Use.Chat)
+            {
+                // Talking with the hands, a little in front (behind the beard's line).
+                right = new Vector3(8.5f, handY + 1f + busy * 0.8f, 4f);
+                left = new Vector3(-8.5f, handY + 0.5f - busy * 0.4f, 3f);
+            }
+            else if (use == Use.Nap || use == Use.SitGround)
             {
                 right = new Vector3(8.5f, 2.5f, 4f);   // beside the knees, clear of the boots in front
                 left = new Vector3(-8.5f, 2.5f, 4f);
@@ -328,6 +409,18 @@ namespace Hearth.Client
             }
             if (working && !trader)
                 DrawPart("villager/tool_" + ToolOf(job), rightHand, palette);
+            if (use == Use.Cart)
+            {
+                // The wheelbarrow on the ground ahead, what is carried riding in its tray.
+                Matrix4x4 barrow = root * Matrix4x4.Translate(new Vector3(0f, 0f, CartAhead));
+                Mesh mesh = VoxArt.Mesh("items/wheelbarrow");
+                if (mesh != null) VoxArt.Draw(mesh, barrow);
+                if (holding)
+                {
+                    Matrix4x4 load = barrow * Matrix4x4.Translate(new Vector3(0f, 0.35f, 0.05f));
+                    ItemArt.DrawHeap(load.GetPosition(), carrying.Item, carrying.Count, villager.Id);
+                }
+            }
             if (holding && use == Use.None)
             {
                 Matrix4x4 item = At(torso, 0, handY - 1f, 9f, Quaternion.identity);
@@ -338,10 +431,10 @@ namespace Hearth.Client
             // ---- head, with hair, beard and hat stacked on the neck (hat off in bed)
             Matrix4x4 head = At(torso, 0, HeadY - TorsoY, 0, Quaternion.Euler(nod, lookYaw, lookTilt));
             DrawPart(blink ? "villager/head_closed" : "villager/head", head, palette);
-            string hat = use == Use.Lie ? null : HatOf(job, trader);
+            string hat = use == Use.Lie ? null : villager.Id == MayorIdNow(em) && !trader ? "mayor" : HatOf(job, trader);
             int style = VillagerLooks.HairStyle(look);
             DrawPart("villager/hair_" + HairNames[style] + (hat != null ? "_hat" : ""), head, palette);
-            if (VillagerLooks.Beard(look)) DrawPart("villager/beard", head, palette);
+            if (VillagerLooks.Beard(look)) DrawPart(style == 1 ? "villager/beard_long" : "villager/beard", head, palette); // long locks cover the sideburns
             if (hat != null) DrawPart("villager/hat_" + hat, head, palette);
 
             if (body.Sleeping)
@@ -398,6 +491,8 @@ namespace Hearth.Client
                 case Item.Bed: path = "furniture/bed"; pose = Matrix4x4.TRS(new Vector3(-0.15f, 0, 0), Quaternion.identity, Vector3.one * 0.3f); break;
                 case Item.Table: path = "furniture/table"; pose = Matrix4x4.Scale(Vector3.one * 0.4f); break;
                 case Item.Chair: path = "furniture/chair"; pose = Matrix4x4.Scale(Vector3.one * 0.45f); break;
+                case Item.Chest: path = "furniture/chest"; pose = Matrix4x4.Scale(Vector3.one * 0.45f); break;
+                case Item.Crate: path = "furniture/crate"; pose = Matrix4x4.Scale(Vector3.one * 0.5f); break;
                 default: path = "items/" + item.ToString().ToLowerInvariant(); break;
             }
             Mesh mesh = Resources.Load<Mesh>("Vox/" + path);
@@ -419,24 +514,32 @@ namespace Hearth.Client
             return true;
         }
 
+        static readonly List<StackPlace> s_places = new List<StackPlace>();
+
         /// <summary>
-        /// A small heap of an item on a cell: one model for every few, side by side and then in
-        /// layers, each turned a little so the heap looks handmade.
+        /// An item's pile on a cell, shaped by its kind (StackLayout): logs in rows of 3-2-1,
+        /// plank bundles crossing layer over layer, produce in a mound, the rest in a heap. It
+        /// grows with the count up to a full cell.
         /// </summary>
         public static void DrawHeap(Vector3 feet, Item item, int count, int seed)
         {
             Art art = ArtOf(item);
             if (art.Mesh == null) return;
-            int shown = Mathf.Clamp((count + 2) / 3, 1, 8);
+            StackStyle style = StackLayout.StyleOf(item);
+            StackLayout.Layout(style, count, s_places, seed);
             bool tall = art.Height > 0.7f;
-            for (int k = 0; k < shown; k++)
+            float scale = StackLayout.ModelScale(style);
+            float layerHeight = style switch
             {
-                int layer = tall ? 0 : k / 4;
-                if (tall && k >= 4) break;
-                int spot = k % 4;
-                Vector3 offset = shown == 1 ? Vector3.zero : new Vector3((spot & 1) * 0.44f - 0.22f, layer * art.Height, (spot >> 1) * 0.44f - 0.22f);
-                float turn = ((k * 37 + seed * 13) % 7 - 3) * 9f + (layer % 2) * 90f;
-                VoxArt.Draw(art.Mesh, Matrix4x4.TRS(feet + offset, Quaternion.Euler(0, turn, 0), Vector3.one) * art.Pose);
+                StackStyle.Pyramid => art.Height * scale * 0.8f,   // each row nests between the logs below
+                StackStyle.Mound => art.Height * 0.9f,
+                _ => art.Height,
+            };
+            foreach (StackPlace p in s_places)
+            {
+                if (tall && p.Layer > 0) continue; // tall things stand side by side only
+                var offset = new Vector3(p.Offset.x, p.Layer * layerHeight, p.Offset.y);
+                VoxArt.Draw(art.Mesh, Matrix4x4.TRS(feet + offset, Quaternion.Euler(0, p.TurnDegrees, 0), Vector3.one * scale) * art.Pose);
             }
         }
     }

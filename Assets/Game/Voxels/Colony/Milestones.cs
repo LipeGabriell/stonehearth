@@ -131,7 +131,7 @@ namespace Hearth.Village
                 Treasury money = em.GetComponentData<Treasury>(colony);
                 money.Coins += Milestones.All[g].Reward;
                 em.SetComponentData(colony, money);
-                ColonyLog.Post(em, $"Meta cumprida: {Milestones.All[g].Name}! (+{Milestones.All[g].Reward} moedas)");
+                ColonyLog.Post(em, $"Meta cumprida: {Milestones.All[g].Name}! (+{Milestones.All[g].Reward} moedas)", MessageKind.Goal);
             }
             em.SetComponentData(colony, reached);
         }

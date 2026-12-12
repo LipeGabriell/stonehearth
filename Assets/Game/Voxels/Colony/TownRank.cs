@@ -1,0 +1,255 @@
+using Hearth.Voxels;
+using Hearth.Voxels.Construction;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+
+namespace Hearth.Village
+{
+    /// <summary>The village's title so far (0 camp, 1 hamlet, 2 village, 3 town). Once reached, kept.</summary>
+    public struct ColonyRank : IComponentData
+    {
+        public int Rank;
+        /// <summary>The points at the last count, for the clock's bar.</summary>
+        public int Points;
+        /// <summary>The rank whose missing landmark was last pointed out (so it is said once).</summary>
+        public int ToldLandmarkFor;
+    }
+
+    /// <summary>The ways a village can grow (the Stonehearth's paths), one chosen at each new
+    /// title from the herald's offer, each with a lasting bonus.</summary>
+    public enum TownPath : byte
+    {
+        /// <summary>Spirits: everyone a little happier, festivals at half price.</summary>
+        Cozy = 0,
+        /// <summary>Craft: better pieces more often, and the strongbox earns a little each day.</summary>
+        Craft = 1,
+        /// <summary>Commerce: traders come more often, travellers too.</summary>
+        Commerce = 2,
+    }
+
+    public struct ColonyPaths : IComponentData
+    {
+        /// <summary>Paths chosen, one bit each.</summary>
+        public int Chosen;
+        /// <summary>Choices the herald is waiting for (one per new title).</summary>
+        public int Pending;
+        public int LastInterestDay;
+    }
+
+    public static class TownPaths
+    {
+        public const int Count = 3;
+
+        public static string Name(TownPath p) => p switch
+        {
+            TownPath.Cozy => "Aconchego",
+            TownPath.Craft => "Ofício",
+            _ => "Comércio",
+        };
+
+        public static string Description(TownPath p) => p switch
+        {
+            TownPath.Cozy => "todos um pouco mais animados; festas pela metade do preço",
+            TownPath.Craft => "peças finas com mais frequência; o cofre rende 2% ao dia",
+            _ => "mercadores e viajantes vêm mais vezes",
+        };
+
+        public static ColonyPaths Of(EntityManager em)
+        {
+            Entity colony = Colony.Ensure(em);
+            return em.HasComponent<ColonyPaths>(colony) ? em.GetComponentData<ColonyPaths>(colony) : default;
+        }
+
+        public static void Set(EntityManager em, ColonyPaths p)
+        {
+            Entity colony = Colony.Ensure(em);
+            if (em.HasComponent<ColonyPaths>(colony)) em.SetComponentData(colony, p);
+            else em.AddComponentData(colony, p);
+        }
+
+        public static bool Has(EntityManager em, TownPath p) => (Of(em).Chosen & (1 << (int)p)) != 0;
+
+        /// <summary>Answer the herald: take a path not chosen yet.</summary>
+        public static bool Choose(EntityManager em, TownPath p)
+        {
+            ColonyPaths paths = Of(em);
+            int bit = 1 << (int)p;
+            if (paths.Pending <= 0 || (paths.Chosen & bit) != 0) return false;
+            paths.Chosen |= bit;
+            paths.Pending--;
+            Set(em, paths);
+            ColonyLog.Post(em, $"A vila seguiu o caminho do {Name(p)}: {Description(p)}.", MessageKind.Goal);
+            return true;
+        }
+
+        /// <summary>The Craft path: the strongbox earns 2% a day (paid once a day).</summary>
+        public static void PayInterest(EntityManager em)
+        {
+            if (!Has(em, TownPath.Craft)) return;
+            Entity colony = Colony.Ensure(em);
+            int day = em.GetComponentData<WorldTime>(colony).Day;
+            ColonyPaths paths = Of(em);
+            if (paths.LastInterestDay >= day) return;
+            paths.LastInterestDay = day;
+            Set(em, paths);
+            Treasury money = em.GetComponentData<Treasury>(colony);
+            money.Coins += money.Coins / 50;
+            em.SetComponentData(colony, money);
+        }
+    }
+
+    /// <summary>What the village's points are made of: people, finished houses, the stock's
+    /// worth, the goals met and how happy everyone is.</summary>
+    public struct TownScore
+    {
+        public int People, Houses, StockValue, Goals;
+        public float Mood;
+
+        public const int PerPerson = 20, PerHouse = 40, PerGoal = 15, ForMood = 60, StockDivisor = 10;
+
+        public int FromPeople => People * PerPerson;
+        public int FromHouses => Houses * PerHouse;
+        public int FromStock => StockValue / StockDivisor;
+        public int FromGoals => Goals * PerGoal;
+        public int FromMood => (int)math.round(Mood * ForMood);
+        public int Total => FromPeople + FromHouses + FromStock + FromGoals + FromMood;
+
+        public static TownScore Compute(EntityManager em)
+        {
+            var score = new TownScore();
+            float mood = 0f;
+            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerNeeds)))
+            using (var villagers = q.ToComponentDataArray<Villager>(Allocator.Temp))
+            using (var needs = q.ToComponentDataArray<VillagerNeeds>(Allocator.Temp))
+                for (int i = 0; i < villagers.Length; i++)
+                {
+                    if (villagers[i].IsTrader) continue;
+                    score.People++;
+                    mood += needs[i].Mood;
+                }
+            score.Mood = score.People > 0 ? mood / score.People : 0f;
+            using (var q = em.CreateEntityQuery(typeof(ConstructionSite)))
+            using (var sites = q.ToComponentDataArray<ConstructionSite>(Allocator.Temp))
+                foreach (ConstructionSite s in sites)
+                    if (!s.Mining && s.Status == SiteStatus.Complete && s.Total > 40) score.Houses++;
+            ColonyStock stock = Colony.Stock(em);
+            for (int i = 0; i < ColonyStock.ItemCount; i++) score.StockValue += stock.Get((Item)i) * ItemCatalog.Value((Item)i);
+            Entity colony = Colony.Ensure(em);
+            if (em.HasComponent<ColonyMilestones>(colony))
+            {
+                ColonyMilestones reached = em.GetComponentData<ColonyMilestones>(colony);
+                for (int g = 0; g < Milestones.All.Length; g++) if (reached.Has(g)) score.Goals++;
+            }
+            return score;
+        }
+    }
+
+    public static class TownRanks
+    {
+        public static readonly string[] Names = { "Acampamento", "Aldeia", "Vila", "Cidade" };
+        /// <summary>Points each title starts at.</summary>
+        public static readonly int[] From = { 0, 220, 650, 1600 };
+        /// <summary>Coins paid on reaching each title.</summary>
+        public static readonly int[] Reward = { 0, 50, 150, 400 };
+
+        public static int Top => Names.Length - 1;
+
+        /// <summary>The landmark a title needs built: the village hearth for a hamlet, a shrine after.</summary>
+        public static Hearth.Voxels.Mechanics.PartKind Landmark(int rank) =>
+            rank <= 1 ? Hearth.Voxels.Mechanics.PartKind.VillageHearth : Hearth.Voxels.Mechanics.PartKind.Shrine;
+
+        static bool Built(EntityManager em, Hearth.Voxels.Mechanics.PartKind kind)
+        {
+            using var q = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicalPart));
+            using var parts = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in parts)
+                if (em.GetComponentData<Hearth.Voxels.Mechanics.MechanicalPart>(e).Kind == kind && Hearth.Voxels.Mechanics.MechanicsSystem.IsBuilt(em, e)) return true;
+            return false;
+        }
+
+        /// <summary>The highest title the village's landmarks allow.</summary>
+        public static int LandmarkLimit(EntityManager em)
+        {
+            int limit = 0;
+            for (int r = 1; r <= Top; r++)
+            {
+                if (!Built(em, Landmark(r))) break;
+                limit = r;
+            }
+            return limit;
+        }
+
+        public static int RankOf(int points)
+        {
+            int rank = 0;
+            for (int r = 1; r < From.Length; r++) if (points >= From[r]) rank = r;
+            return rank;
+        }
+
+        /// <summary>Share of the way from this title to the next (1 at the top).</summary>
+        public static float Progress(int rank, int points) =>
+            rank >= Top ? 1f : math.saturate((points - From[rank]) / (float)(From[rank + 1] - From[rank]));
+
+        public static ColonyRank Of(EntityManager em)
+        {
+            Entity colony = Colony.Ensure(em);
+            return em.HasComponent<ColonyRank>(colony) ? em.GetComponentData<ColonyRank>(colony) : default;
+        }
+
+        /// <summary>Count the points; a higher title is reached (never lost), posted in the diary
+        /// and paid for.</summary>
+        public static void Update(EntityManager em)
+        {
+            Entity colony = Colony.Ensure(em);
+            if (!em.HasComponent<ColonyRank>(colony)) em.AddComponent<ColonyRank>(colony);
+            ColonyRank rank = em.GetComponentData<ColonyRank>(colony);
+            rank.Points = TownScore.Compute(em).Total;
+            int byPoints = RankOf(rank.Points);
+            int reached = math.min(byPoints, LandmarkLimit(em));
+            if (byPoints > rank.Rank && reached <= rank.Rank && rank.ToldLandmarkFor != rank.Rank + 1)
+            {
+                // Points enough, but the title wants its landmark first: said once.
+                rank.ToldLandmarkFor = rank.Rank + 1;
+                ColonyLog.Post(em, $"A vila já tem pontos para ser {Article(rank.Rank + 1)} {Names[rank.Rank + 1]}: falta construir {Article(rank.Rank + 1)} {Hearth.Voxels.Mechanics.PartCatalog.Name(Landmark(rank.Rank + 1))} (Colocar › Marcos).", MessageKind.Goal);
+            }
+            while (rank.Rank < reached)
+            {
+                rank.Rank++;
+                ColonyPaths paths = TownPaths.Of(em);
+                if (math.countbits(paths.Chosen) + paths.Pending < TownPaths.Count)
+                {
+                    paths.Pending++;
+                    TownPaths.Set(em, paths);
+                }
+                if (em.HasComponent<Treasury>(colony))
+                {
+                    Treasury money = em.GetComponentData<Treasury>(colony);
+                    money.Coins += Reward[rank.Rank];
+                    em.SetComponentData(colony, money);
+                }
+                ColonyLog.Post(em, $"A vila cresceu: agora é {Article(rank.Rank)} {Names[rank.Rank]}! (+{Reward[rank.Rank]} moedas) Um arauto espera a escolha do caminho (Cidade › Geral).", MessageKind.Goal);
+            }
+            em.SetComponentData(colony, rank);
+            TownPaths.PayInterest(em);
+        }
+
+        static string Article(int rank) => rank == 0 ? "um" : "uma";
+    }
+
+    /// <summary>Counts the village's points every couple of seconds.</summary>
+    [UpdateInGroup(typeof(VoxelWorldSystemGroup))]
+    [UpdateAfter(typeof(MilestoneSystem))]
+    public partial class TownRankSystem : SystemBase
+    {
+        int _frames;
+
+        protected override void OnCreate() => RequireForUpdate<ColonyBanner>();
+
+        protected override void OnUpdate()
+        {
+            if (_frames++ % 60 != 0) return;
+            TownRanks.Update(EntityManager);
+        }
+    }
+}

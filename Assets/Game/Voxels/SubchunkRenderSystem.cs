@@ -67,6 +67,7 @@ namespace Hearth.Voxels
 
         protected override void OnDestroy()
         {
+            BuildingView.Dispose();
             foreach (Mesh mesh in _meshes.Values)
                 DestroyObject(mesh);
             _meshes.Clear();
@@ -87,9 +88,34 @@ namespace Hearth.Voxels
             var registry = SystemAPI.GetSingleton<BlockRegistry>();
 
             EnsureMaterial(registry);
+            if (_tintedSeason != SeasonTint) TintGrass(registry);
             MeshesBuiltLastUpdate = RebuildDirty(config, world, registry);
             WaterMeshesBuiltLastUpdate = RebuildWater(config, world, registry);
             Draw(config, world);
+        }
+
+        /// <summary>The season the grass is coloured for (0 spring .. 3 winter); the client sets it.</summary>
+        public static int SeasonTint;
+        int _tintedSeason;
+
+        /// <summary>Autumn yellows the grass and winter frosts it: the palette's grass texels change,
+        /// no mesh is rebuilt (still flat colours, no texture).</summary>
+        void TintGrass(BlockRegistry registry)
+        {
+            if (_palette == null) return;
+            _tintedSeason = SeasonTint;
+            ref BlockDefinitionsBlob blocks = ref registry.Value.Value;
+            Color32 towards = SeasonTint == 2 ? new Color32(196, 164, 84, 255) : new Color32(222, 228, 232, 255);
+            float amount = SeasonTint == 2 ? 0.45f : SeasonTint == 3 ? 0.55f : 0f;
+            foreach (ushort grass in new[] { BlockIds.Grass, BlockIds.GrassDark, BlockIds.ColdGrass })
+            {
+                ref BlockDefinition def = ref blocks.Blocks[grass];
+                _palette.SetPixel(BlockCatalog.PaletteIndex(grass, BlockFace.Top) % BlockCatalog.PaletteWidth,
+                    BlockCatalog.PaletteIndex(grass, BlockFace.Top) / BlockCatalog.PaletteWidth, Color32.Lerp(def.Top, towards, amount));
+                _palette.SetPixel(BlockCatalog.PaletteIndex(grass, BlockFace.Side) % BlockCatalog.PaletteWidth,
+                    BlockCatalog.PaletteIndex(grass, BlockFace.Side) / BlockCatalog.PaletteWidth, Color32.Lerp(def.Side, towards, amount * 0.8f));
+            }
+            _palette.Apply(false, false);
         }
 
         void EnsureMaterial(BlockRegistry registry)
@@ -229,6 +255,8 @@ namespace Hearth.Voxels
                 Config = config,
                 Explored = world.Explored,
                 SliceY = ViewSlice.Level,
+                Cutaway = BuildingView.Hidden,
+                UseCutaway = BuildingView.Active,
             };
             // Completed in the same frame for now; a subchunk edited while its mesh is being built
             // would need its result discarded once this goes async (compare SubchunkVersion).

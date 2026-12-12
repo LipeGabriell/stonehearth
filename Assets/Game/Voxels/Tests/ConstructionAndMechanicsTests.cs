@@ -240,6 +240,208 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void DarkBricks_TakeOnlyDarkStone_AndEachRockGivesItsOwnStone()
+        {
+            Assert.AreEqual(Item.DarkStone, Hearth.Village.VillagerSystem.DropFor(BlockIds.StoneDark), "dark rock gives dark stone");
+            Assert.AreEqual(Item.Sandstone, Hearth.Village.VillagerSystem.DropFor(BlockIds.SandstoneDark), "yellow rock gives sandstone");
+            Assert.AreEqual(Item.Stone, Hearth.Village.VillagerSystem.DropFor(BlockIds.Stone));
+            Assert.IsTrue(Colony.CostOf(BlockIds.StoneBrickDark, out Item cost));
+            Assert.AreEqual(Item.DarkStone, cost);
+
+            var plan = new NativeList<PlannedVoxel>(Allocator.Temp);
+            for (int x = 30; x < 33; x++)
+                plan.Add(new PlannedVoxel { Voxel = new int3(x, Floor, 24), Block = BlockIds.StoneBrickDark, Stage = BuildStage.Walls });
+            Colony.SetStock(_em, new ColonyStock { Stone = 50 });
+            Assert.IsTrue(ConstructionApi.Submit(_em, plan, out Entity site).Ok);
+            plan.Dispose();
+            Tick(20);
+            Assert.AreEqual(BlockReason.NoMaterial, _em.GetComponentData<ConstructionSite>(site).Reason, "plain stone will not do for dark bricks");
+            ColonyStock stock = Colony.Stock(_em);
+            stock.Add(Item.DarkStone, 3);
+            Colony.SetStock(_em, stock);
+            Tick(60);
+            Assert.AreEqual(SiteStatus.Complete, _em.GetComponentData<ConstructionSite>(site).Status, "with dark stone the wall goes up");
+            Assert.AreEqual(50, Colony.Stock(_em).Get(Item.Stone), "and the plain stone is untouched");
+        }
+
+        [Test]
+        public void ABlueprint_RebuildsTheSamePlan_Shifted_AndTurnsItsDoorWithItsWall()
+        {
+            string folder = System.IO.Path.Combine(UnityEngine.Application.temporaryCachePath, "plantas-test");
+            string old = Blueprints.Folder;
+            Blueprints.Folder = folder;
+            try
+            {
+                Assert.IsTrue(ConstructionApi.SubmitRoom(_em, SmallHouse(), out Entity site).Ok);
+                RoomSpec kept = _em.GetComponentData<BuildingSpec>(site).Room;
+                string path = Blueprints.Write(Blueprints.FromRooms("Casinha do teste", new[] { kept }));
+                Blueprint read = Blueprints.Read(path, out string error);
+                Assert.IsNull(error);
+                Assert.AreEqual("Casinha do teste", read.name);
+
+                // The same plan, only shifted.
+                var shift = new int3(6, 0, 3);
+                RoomSpec again = Blueprints.Place(read, kept.Corner + shift, 0)[0];
+                VoxelReader world = VoxelReader.Create(_em);
+                var a = new NativeList<PlannedVoxel>(Allocator.Temp);
+                var b = new NativeList<PlannedVoxel>(Allocator.Temp);
+                BuildPlanner.Room(kept, ref world, a);
+                BuildPlanner.Room(again, ref world, b);
+                var shifted = new System.Collections.Generic.HashSet<(int3, ushort)>();
+                foreach (PlannedVoxel p in a) shifted.Add((p.Voxel + shift, p.Block));
+                int same = 0;
+                foreach (PlannedVoxel p in b) if (shifted.Contains((p.Voxel, p.Block))) same++;
+                Assert.Greater(same, b.Length * 9 / 10, "the same plan, moved (the ground below may differ a little)");
+                a.Dispose();
+                b.Dispose();
+
+                // Turned a quarter: the footprint swaps and the door follows its wall.
+                RoomSpec turned = Blueprints.Place(read, kept.Corner, 1)[0];
+                Assert.AreEqual(new int2(kept.Size.y, kept.Size.x), turned.Size);
+                Assert.AreEqual((kept.DoorSide + 1) % 4, turned.DoorSide);
+                RoomSpec round = Blueprints.Place(read, kept.Corner, 4)[0];
+                Assert.AreEqual(kept.Corner, round.Corner, "four quarters: back where it was");
+
+                // A broken file: an error, no exception.
+                string broken = System.IO.Path.Combine(folder, "estragada.json");
+                System.IO.File.WriteAllText(broken, "{ isto não é json");
+                Assert.IsNull(Blueprints.Read(broken, out error));
+                Assert.IsNotNull(error);
+                Assert.AreEqual(1, Blueprints.List().Count, "the broken one is left out of the list");
+            }
+            finally
+            {
+                Blueprints.Folder = old;
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [Test]
+        public void AWallLine_HasItsColumns_AndComesDownForItsMaterial_UnlessSomethingRestsOnIt()
+        {
+            var plan = new NativeList<PlannedVoxel>(Allocator.Temp);
+            BuildPlanner.WallLine(new int3(30, Floor, 24), new int3(34, Floor, 24), 4, BlockIds.Planks, plan);
+            Assert.AreEqual(5 * 4, plan.Length, "|B-A|+1 columns times the height");
+            plan.Dispose();
+
+            Colony.SetStock(_em, new ColonyStock { Plank = 40 });
+            Assert.IsTrue(ConstructionApi.SubmitWall(_em, new int3(30, Floor, 24), new int3(34, Floor, 24), 4, BlockIds.Planks, out Entity site).Ok);
+            Tick(120);
+            Assert.AreEqual(SiteStatus.Complete, _em.GetComponentData<ConstructionSite>(site).Status);
+            Assert.AreEqual(20, Colony.Stock(_em).Get(Item.Plank));
+            Assert.IsTrue(ConstructionApi.TryWallAt(_em, new int3(32, Floor + 2, 24), out WallSegment wall, out _));
+
+            // A beam resting only on this wall: taking the wall down is refused.
+            VoxelWorldBootstrap.RequestEdit(_em, new int3(32, Floor + 4, 24), BlockIds.Planks);
+            VoxelWorldBootstrap.RequestEdit(_em, new int3(32, Floor + 4, 25), BlockIds.Planks);
+            Tick();
+            Assert.AreEqual(PlanProblem.Floating, ConstructionApi.SubmitRemoveWall(_em, wall, out _).Problem, "the beam would hang");
+            VoxelWorldBootstrap.RequestEdit(_em, new int3(32, Floor + 4, 24), BlockIds.Air);
+            VoxelWorldBootstrap.RequestEdit(_em, new int3(32, Floor + 4, 25), BlockIds.Air);
+            Tick();
+
+            Assert.IsTrue(ConstructionApi.SubmitRemoveWall(_em, wall, out Entity down).Ok);
+            Tick(120);
+            for (int x = 30; x <= 34; x++) Assert.AreEqual(BlockIds.Air, Block(new int3(x, Floor + 1, 24)));
+            Assert.AreEqual(40, Colony.Stock(_em).Get(Item.Plank), "every plank came back");
+        }
+
+        [Test]
+        public void FiveBricks_TakeFiveStones_AndABlockInMidAirIsRefused()
+        {
+            Colony.SetStock(_em, new ColonyStock { Stone = 9 });
+            var cells = new System.Collections.Generic.List<int3>();
+            for (int x = 30; x < 35; x++) cells.Add(new int3(x, Floor, 24));
+            Assert.IsTrue(ConstructionApi.SubmitBlocks(_em, cells, BlockIds.StoneBrick, out Entity site).Ok);
+            Tick(60);
+            Assert.AreEqual(SiteStatus.Complete, _em.GetComponentData<ConstructionSite>(site).Status);
+            Assert.AreEqual(4, Colony.Stock(_em).Get(Item.Stone), "five bricks, five stones");
+            PlanCheck floating = ConstructionApi.SubmitBlocks(_em, new[] { new int3(30, Floor + 6, 28) }, BlockIds.StoneBrick, out _);
+            Assert.AreEqual(PlanProblem.Floating, floating.Problem);
+            StringAssert.Contains("sem apoio", floating.ToString());
+        }
+
+        [Test]
+        public void ATwoStoreyHouse_IsBuiltWithoutFloating_AndItsStairsLeadUp()
+        {
+            RoomSpec spec = SmallHouse();
+            spec.Size = new int2(9, 7);
+            spec.WallHeight = 4; // two storeys inside the test hall's height
+            spec.RoofStyle = RoofStyle.Flat;
+            Assert.IsTrue(BuildPlanner.FitsStairs(spec));
+            VoxelReader world = VoxelReader.Create(_em);
+            var plan = new NativeList<PlannedVoxel>(Allocator.Temp);
+            BuildPlanner.TwoStoreys(spec, ref world, plan);
+            Assert.IsTrue(BuildPlanner.Check(plan.AsArray(), ref world).Ok, "the whole house checks out");
+            Colony.SetStock(_em, new ColonyStock { Plank = 2000, Stone = 2000 });
+            Assert.IsTrue(ConstructionApi.SubmitTwoStoreys(_em, spec, out Entity site, builders: 4).Ok);
+            for (int tick = 0; tick < 6000; tick++)
+            {
+                Tick();
+                ConstructionSite state = _em.GetComponentData<ConstructionSite>(site);
+                if (state.Status == SiteStatus.Complete) break;
+                Assert.AreNotEqual(SiteStatus.Blocked, state.Status, $"blocked: {state.Describe()} at {state.ReasonVoxel}");
+                if (tick % 20 == 0) AssertNothingFloats(plan);
+            }
+            Assert.AreEqual(SiteStatus.Complete, _em.GetComponentData<ConstructionSite>(site).Status);
+            plan.Dispose();
+
+            // From the ground floor up the stairs to the upper floor.
+            world = VoxelReader.Create(_em);
+            RoomSpec upper = BuildPlanner.UpperOf(spec);
+            var path = new System.Collections.Generic.List<int3>();
+            int3 below = new int3(spec.Corner.x + 3, spec.Corner.y + 1, spec.Corner.z + 2);
+            int3 above = new int3(spec.Corner.x + 2, upper.Corner.y + 1, spec.Corner.z + 2);
+            Assert.IsTrue(Hearth.Village.Nav.IsWalkable(ref world, below), "room to stand downstairs");
+            Assert.IsTrue(Hearth.Village.Nav.IsWalkable(ref world, above), "and upstairs");
+            Assert.IsTrue(Hearth.Village.Nav.FindPath(ref world, below, new[] { above }, path), "a way up the stairs");
+            int highest = int.MinValue;
+            foreach (int3 p in path) highest = math.max(highest, p.y);
+            Assert.AreEqual(upper.Corner.y + 1, highest, "and it reaches the upper floor");
+        }
+
+        [Test]
+        public void ThePreview_ShowsTheBill_AndWhereItWouldFloat()
+        {
+            Colony.SetStock(_em, new ColonyStock { Plank = 30, Stone = 500 });
+            var cost = new PlanCost();
+            var problems = new NativeList<int3>(16, Allocator.Temp);
+            PlanCheck check = ConstructionApi.PreviewRoom(_em, SmallHouse(), cost, problems);
+            Assert.IsTrue(check.Ok, check.ToString());
+            Assert.AreEqual(0, problems.Length);
+            Assert.Greater(cost.Need(Item.Plank), 30, "the walls take planks");
+            Assert.Greater(cost.Need(Item.Stone), 0, "the floor and foundation take stone");
+            Assert.IsFalse(cost.Covered, "not enough planks yet");
+            StringAssert.Contains("(tem 30)", cost.Describe());
+
+            // A beam in mid-air: every voxel of it shows as floating.
+            var plan = new NativeList<PlannedVoxel>(Allocator.Temp);
+            for (int x = 30; x < 34; x++) plan.Add(new PlannedVoxel { Voxel = new int3(x, Floor + 6, 24), Block = BlockIds.Planks, Stage = BuildStage.Walls });
+            check = ConstructionApi.Preview(_em, plan, cost, problems);
+            Assert.AreEqual(PlanProblem.Floating, check.Problem);
+            Assert.AreEqual(4, problems.Length, "each floating voxel is listed");
+            Assert.AreEqual(4, cost.Need(Item.Plank));
+            plan.Dispose();
+            problems.Dispose();
+        }
+
+        [Test]
+        public void ARoad_ResurfacesTheGround_StoneByStone()
+        {
+            Colony.SetStock(_em, new ColonyStock { Stone = 10 });
+            Assert.IsTrue(ConstructionApi.SubmitRoad(_em, new int3(30, Floor - 1, 24), new int3(34, Floor - 1, 24), out Entity site).Ok);
+            Assert.AreEqual(5, _em.GetBuffer<BuildTask>(site).Length, "one gravel block per column, on top of the ground");
+            Tick(80);
+            for (int x = 30; x <= 34; x++)
+            {
+                Assert.AreEqual(BlockIds.Road, Block(new int3(x, Floor - 1, 24)), "the ground's top became road");
+                Assert.AreEqual(BlockIds.Air, Block(new int3(x, Floor, 24)), "nothing piled on it");
+            }
+            Assert.AreEqual(5, Colony.Stock(_em).Get(Item.Stone), "a stone a block");
+            Assert.AreEqual(SiteStatus.Complete, _em.GetComponentData<ConstructionSite>(site).Status);
+        }
+
+        [Test]
         public void Site_NeedsAPlankForScaffolding_WhenTheWorkIsHigh()
         {
             // A column eight voxels tall: the top half is out of reach from the floor.

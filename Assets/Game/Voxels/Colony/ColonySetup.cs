@@ -18,6 +18,9 @@ namespace Hearth.Village
 
         static int s_nextId = 1;
 
+        /// <summary>A loaded villager keeps its saved id; new ones are numbered after it.</summary>
+        public static void KeepId(int id) => s_nextId = math.max(s_nextId, id + 1);
+
         public static string RandomName(ref Random random) => Names[random.NextInt(Names.Length)];
 
         /// <summary>Mark the trees nearest the banner for chopping, so the first woodcutter has work:
@@ -110,7 +113,7 @@ namespace Hearth.Village
         {
             Entity v = em.CreateEntity(typeof(Villager), typeof(VillagerNeeds), typeof(VillagerBody), typeof(VillagerTask),
                 typeof(Carrying), typeof(PathStep), typeof(PathState), typeof(QueuedCraft), typeof(VillagerStatus),
-                typeof(CraftBag), typeof(ProfessionRequest));
+                typeof(CraftBag), typeof(ProfessionRequest), typeof(Thought), typeof(HaulGear), typeof(VillagerPolicy), typeof(Lunch), typeof(MealMemory), typeof(MealBuff), typeof(Tastes), typeof(MoodHistory), typeof(TradeExperience), typeof(ToolGrade));
             em.SetName(v, name);
             var fixedName = new FixedString32Bytes();
             fixedName.CopyFromTruncated(name);
@@ -120,12 +123,14 @@ namespace Hearth.Village
                 Id = s_nextId++,
                 Profession = profession,
                 Look = look,
+                Face = Appearance.FromLook(look),
                 CanHaul = true,
                 CanBuild = true,
                 IsTrader = trader,
                 Stats = VillagerStats.FromLook(look),
             });
             em.SetComponentData(v, new VillagerNeeds { Food = 0.8f, Energy = 0.9f, Mood = 0.6f, Health = 1f });
+            em.SetComponentData(v, Tastes.Roll(look ^ 0x9E3779B9u));
             em.SetComponentData(v, new VillagerBody { Position = VillagerBody.Centre(feet), Heading = 0f });
             return v;
         }
@@ -140,8 +145,31 @@ namespace Hearth.Village
         {
             public string Name;
             public uint Look;
+            /// <summary>Their looks, editable on the embark screen (the attributes stay with Look).</summary>
+            public uint Face;
             public Trait Trait;
             public VillagerStats Stats => VillagerStats.FromLook(Look);
+            /// <summary>A veteran of a former village (new expedition): their trade and experience come along.</summary>
+            public bool Veteran;
+            public Profession Profession;
+            public int Experience;
+        }
+
+        /// <summary>One more candidate, for re-rolling a single one on the embark screen.</summary>
+        public static Candidate RollOne(uint seed, System.Collections.Generic.IList<Candidate> others)
+        {
+            var random = new Random(math.max(1u, seed));
+            for (int tries = 0; tries < 20; tries++)
+            {
+                string name = RandomName(ref random);
+                bool taken = false;
+                foreach (Candidate c in others) taken |= c.Name == name;
+                if (taken) continue;
+                uint look = random.NextUInt();
+                return new Candidate { Name = name, Look = look, Face = Appearance.FromLook(look), Trait = (Trait)random.NextInt(1, Traits.Count) };
+            }
+            uint fallback = random.NextUInt();
+            return new Candidate { Name = RandomName(ref random), Look = fallback, Face = Appearance.FromLook(fallback), Trait = Trait.None };
         }
 
         /// <summary>Settlers to choose the first villagers from (the notebook: roll, then pick four).</summary>
@@ -162,13 +190,132 @@ namespace Hearth.Village
             {
                 string name = RandomName(ref random);
                 if (!used.Add(name)) continue;
-                list.Add(new Candidate { Name = name, Look = random.NextUInt(), Trait = deck[list.Count % deck.Count] });
+                uint look = random.NextUInt();
+                list.Add(new Candidate { Name = name, Look = look, Face = Appearance.FromLook(look), Trait = deck[list.Count % deck.Count] });
             }
             return list;
         }
 
+        /// <summary>Where the settlers come from (the Stonehearth's kingdoms, our own): it changes
+        /// the kit, the colour of their trousers, a small bonus and a recipe of their own.</summary>
+        public enum Origin : byte
+        {
+            /// <summary>Gente do vale: farmers work a fifth faster; the valley stew.</summary>
+            Valley = 0,
+            /// <summary>Gente das montanhas: miners dig a fifth faster; more stone; a stone pickaxe.</summary>
+            Mountain = 1,
+            /// <summary>Gente da costa: traders come more often and pay a little more; more coins.</summary>
+            Coast = 2,
+        }
+
+        public static string OriginName(Origin o) => o switch
+        {
+            Origin.Mountain => "Gente das montanhas",
+            Origin.Coast => "Gente da costa",
+            _ => "Gente do vale",
+        };
+
+        public static string OriginDescription(Origin o) => o switch
+        {
+            Origin.Mountain => "mineradores 20% mais rápidos, pedra a mais; boa para relevo alto",
+            Origin.Coast => "mercadores mais frequentes e preços melhores, moedas a mais; boa perto do mar",
+            _ => "fazendeiros 20% mais rápidos, um ensopado próprio; boa em vales férteis",
+        };
+
+        /// <summary>The kit of an origin on top of the chosen kit.</summary>
+        static void OriginKit(DynamicBuffer<StockpileSlot> slots, Origin o, ref int coins)
+        {
+            switch (o)
+            {
+                case Origin.Mountain: StockpileOps.Deposit(slots, Item.Stone, 20); StockpileOps.Deposit(slots, Item.Coal, 6); break;
+                case Origin.Coast: coins += 60; break;
+                default: StockpileOps.Deposit(slots, Item.Grain, 10); StockpileOps.Deposit(slots, Item.Berries, 10); break;
+            }
+        }
+
+        /// <summary>The starting kits to choose from (as Stonehearth offers three): what the
+        /// first stockpile holds and the coins.</summary>
+        public enum StartKit : byte
+        {
+            /// <summary>The usual mix: food, the first tools, wood and stone.</summary>
+            Balanced = 0,
+            /// <summary>Plenty of food, fewer tools.</summary>
+            Plenty = 1,
+            /// <summary>Tools for every trade and more planks, less food.</summary>
+            Workshop = 2,
+            /// <summary>A purse of coins to trade with, less of the rest.</summary>
+            Purse = 3,
+        }
+
+        public static string KitName(StartKit kit) => kit switch
+        {
+            StartKit.Plenty => "Fartura",
+            StartKit.Workshop => "Oficina",
+            StartKit.Purse => "Bolsa cheia",
+            _ => "Equilibrado",
+        };
+
+        public static string KitDescription(StartKit kit) => kit switch
+        {
+            StartKit.Plenty => "muita comida e o machado; o resto se faz depois",
+            StartKit.Workshop => "ferramenta de todo ofício e tábuas de sobra, pouca comida",
+            StartKit.Purse => "200 moedas para negociar com os vizinhos, pouco do resto",
+            _ => "comida, as primeiras ferramentas, madeira e pedra",
+        };
+
+        static void FillKit(DynamicBuffer<StockpileSlot> slots, StartKit kit, out int coins)
+        {
+            switch (kit)
+            {
+                case StartKit.Plenty:
+                    coins = 40;
+                    StockpileOps.Deposit(slots, Item.Bread, 30);
+                    StockpileOps.Deposit(slots, Item.Berries, 20);
+                    StockpileOps.Deposit(slots, Item.Apple, 10);
+                    StockpileOps.Deposit(slots, Item.Plank, 40);
+                    StockpileOps.Deposit(slots, Item.Log, 10);
+                    StockpileOps.Deposit(slots, Item.Stone, 10);
+                    StockpileOps.Deposit(slots, Item.Axe, 1);
+                    break;
+                case StartKit.Workshop:
+                    coins = 40;
+                    StockpileOps.Deposit(slots, Item.Bread, 10);
+                    StockpileOps.Deposit(slots, Item.Berries, 6);
+                    StockpileOps.Deposit(slots, Item.Plank, 80);
+                    StockpileOps.Deposit(slots, Item.Log, 10);
+                    StockpileOps.Deposit(slots, Item.Stone, 30);
+                    StockpileOps.Deposit(slots, Item.Axe, 1);
+                    StockpileOps.Deposit(slots, Item.Pickaxe, 1);
+                    StockpileOps.Deposit(slots, Item.Hoe, 1);
+                    StockpileOps.Deposit(slots, Item.Saw, 1);
+                    StockpileOps.Deposit(slots, Item.Ladle, 1);
+                    break;
+                case StartKit.Purse:
+                    coins = 200;
+                    StockpileOps.Deposit(slots, Item.Bread, 10);
+                    StockpileOps.Deposit(slots, Item.Berries, 6);
+                    StockpileOps.Deposit(slots, Item.Plank, 30);
+                    StockpileOps.Deposit(slots, Item.Stone, 10);
+                    StockpileOps.Deposit(slots, Item.Axe, 1);
+                    StockpileOps.Deposit(slots, Item.Saw, 1);
+                    break;
+                default:
+                    coins = 60;
+                    StockpileOps.Deposit(slots, Item.Bread, 16);
+                    StockpileOps.Deposit(slots, Item.Berries, 10);
+                    StockpileOps.Deposit(slots, Item.Plank, 60);
+                    StockpileOps.Deposit(slots, Item.Log, 10);
+                    StockpileOps.Deposit(slots, Item.Stone, 20);
+                    StockpileOps.Deposit(slots, Item.Axe, 1);
+                    StockpileOps.Deposit(slots, Item.Pickaxe, 1);
+                    StockpileOps.Deposit(slots, Item.Hoe, 1);
+                    StockpileOps.Deposit(slots, Item.Saw, 1);
+                    break;
+            }
+        }
+
         public static Entity StartColony(EntityManager em, int3 banner, uint seed, int villagers = 4,
-            System.Collections.Generic.IList<Candidate> settlers = null)
+            System.Collections.Generic.IList<Candidate> settlers = null, StartKit kit = StartKit.Balanced, Origin origin = Origin.Valley)
         {
             Entity colony = Colony.Ensure(em);
             if (!em.HasComponent<ColonyRules>(colony)) em.AddComponent<ColonyRules>(colony);
@@ -184,15 +331,11 @@ namespace Hearth.Village
             int3 pileMin = PileSpot(ref reader, banner, pileSize);
             Entity pile = StockpileOps.Create(em, pileMin, pileSize);
             DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(pile);
-            StockpileOps.Deposit(slots, Item.Bread, 16);
-            StockpileOps.Deposit(slots, Item.Berries, 10);
-            StockpileOps.Deposit(slots, Item.Plank, 60);
-            StockpileOps.Deposit(slots, Item.Log, 10);
-            StockpileOps.Deposit(slots, Item.Stone, 20);
-            StockpileOps.Deposit(slots, Item.Axe, 1);
-            StockpileOps.Deposit(slots, Item.Pickaxe, 1);
-            StockpileOps.Deposit(slots, Item.Hoe, 1);
-            StockpileOps.Deposit(slots, Item.Saw, 1);
+            FillKit(slots, kit, out int coins);
+            OriginKit(slots, origin, ref coins);
+            em.SetComponentData(colony, new Treasury { Coins = coins });
+            if (em.HasComponent<ColonyOrigin>(colony)) em.SetComponentData(colony, new ColonyOrigin { Origin = origin });
+            else em.AddComponentData(colony, new ColonyOrigin { Origin = origin });
 
             // A workbench to start with, so wood can become planks from day one.
             using (var mechanics = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicsState)))
@@ -209,10 +352,19 @@ namespace Hearth.Village
                 Entity v = SpawnVillager(em, settlers[i].Name, feet, Profession.Worker, settlers[i].Look);
                 Villager villager = em.GetComponentData<Villager>(v);
                 villager.Trait = settlers[i].Trait;
+                if (settlers[i].Face != 0) villager.Face = settlers[i].Face; // as edited on the embark screen
+                if (settlers[i].Veteran)
+                {
+                    // A veteran keeps their trade and what they knew, and brings the tool along.
+                    villager.Profession = settlers[i].Profession;
+                    villager.Experience = settlers[i].Experience;
+                    // A villager was just made (a structural change): the pile's buffer is looked up again.
+                    if (Professions.Tool(villager.Profession, out Item tool)) StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), tool, 1);
+                }
                 em.SetComponentData(v, villager);
             }
             MarkNearbyTrees(em, banner, 8, logs: 30);
-            ColonyLog.Post(em, "Os primeiros moradores chegaram.");
+            ColonyLog.Post(em, "Os primeiros moradores chegaram.", MessageKind.Villager, banner);
             return pile;
         }
 

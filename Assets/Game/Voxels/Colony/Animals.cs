@@ -1,0 +1,239 @@
+using Hearth.Voxels;
+using Hearth.Voxels.Construction;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+
+namespace Hearth.Village
+{
+    public enum AnimalKind : byte { Hen, Sheep }
+
+    /// <summary>What a pen does with animals over its cap (the shepherd's choice; selling is the default).</summary>
+    public enum SurplusPolicy : byte { Sell, Slaughter, Release }
+
+    /// <summary>A fenced pen: a coop for hens or a pasture for sheep. Feed is the grain in its trough.</summary>
+    public struct Pen : IComponentData
+    {
+        public int3 Min;
+        public int2 Size;
+        public AnimalKind Kind;
+        public int Feed;
+        public SurplusPolicy Policy;
+
+        /// <summary>The most animals it keeps: one hen for every 4 cells, one sheep for every 8.</summary>
+        public int Cap => math.max(1, Size.x * Size.y / (Kind == AnimalKind.Hen ? 4 : 8));
+
+        public bool Contains(int3 cell) => cell.x >= Min.x && cell.x < Min.x + Size.x && cell.z >= Min.z && cell.z < Min.z + Size.y;
+    }
+
+    /// <summary>A farm animal: a light body that wanders inside its pen (simpler than a villager's).</summary>
+    public struct Animal : IComponentData
+    {
+        public AnimalKind Kind;
+        public Entity Pen;
+        public float3 Position;
+        public float3 Target;
+        public float Heading;
+        public float Wait;
+        /// <summary>Fed today (a ration from the trough this morning).</summary>
+        public bool Fed;
+        /// <summary>Wool grown since the last shearing (sheep), 0..1.</summary>
+        public float Wool;
+    }
+
+    /// <summary>Pens and their animals: wandering inside, a ration of grain each morning, an egg a
+    /// day from each fed hen, slow young up to the cap. Nobody starves: unfed animals only stop
+    /// giving.</summary>
+    public static class Pens
+    {
+        public const float Speed = 1.2f;
+        /// <summary>Days between young when the pen is fed and below its cap.</summary>
+        public const int DaysPerYoung = 3;
+
+        public static Entity Create(EntityManager em, int3 min, int2 size, AnimalKind kind)
+        {
+            Entity e = em.CreateEntity(typeof(Pen));
+            em.SetName(e, kind == AnimalKind.Hen ? "Coop" : "Pasture");
+            em.SetComponentData(e, new Pen { Min = min, Size = size, Kind = kind });
+            return e;
+        }
+
+        public static Entity Add(EntityManager em, Entity pen, AnimalKind kind, uint seed)
+        {
+            Pen p = em.GetComponentData<Pen>(pen);
+            var random = Random.CreateFromIndex(seed);
+            float3 at = new float3(p.Min.x + random.NextFloat(0.3f, p.Size.x - 0.3f), p.Min.y, p.Min.z + random.NextFloat(0.3f, p.Size.y - 0.3f));
+            Entity a = em.CreateEntity(typeof(Animal));
+            em.SetName(a, kind == AnimalKind.Hen ? "Hen" : "Sheep");
+            em.SetComponentData(a, new Animal { Kind = kind, Pen = pen, Position = at, Target = at, Heading = random.NextFloat(0f, 6.28f) });
+            return a;
+        }
+
+        public static int Count(EntityManager em, Entity pen)
+        {
+            int n = 0;
+            using var q = em.CreateEntityQuery(typeof(Animal));
+            using var all = q.ToComponentDataArray<Animal>(Allocator.Temp);
+            foreach (Animal a in all) if (a.Pen == pen) n++;
+            return n;
+        }
+
+        /// <summary>Walk each animal toward a spot of its pen; pick a new one after a pause.</summary>
+        public static void Wander(EntityManager em, float dt, ref Random random)
+        {
+            using var q = em.CreateEntityQuery(typeof(Animal));
+            using var animals = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in animals)
+            {
+                Animal a = em.GetComponentData<Animal>(e);
+                if (!em.Exists(a.Pen)) { em.DestroyEntity(e); continue; }
+                Pen p = em.GetComponentData<Pen>(a.Pen);
+                float3 d = a.Target - a.Position;
+                d.y = 0f;
+                float dist = math.length(d);
+                if (dist < 0.05f)
+                {
+                    a.Wait -= dt;
+                    if (a.Wait <= 0f)
+                    {
+                        a.Target = new float3(p.Min.x + random.NextFloat(0.3f, p.Size.x - 0.3f), p.Min.y, p.Min.z + random.NextFloat(0.3f, p.Size.y - 0.3f));
+                        a.Wait = random.NextFloat(1.5f, 6f);
+                    }
+                }
+                else
+                {
+                    float step = math.min(dist, Speed * dt);
+                    a.Position += d / dist * step;
+                    a.Heading = math.atan2(d.x, d.z);
+                }
+                // Inside the fence, whatever happens.
+                a.Position.x = math.clamp(a.Position.x, p.Min.x + 0.2f, p.Min.x + p.Size.x - 0.2f);
+                a.Position.z = math.clamp(a.Position.z, p.Min.z + 0.2f, p.Min.z + p.Size.y - 0.2f);
+                a.Position.y = p.Min.y;
+                em.SetComponentData(e, a);
+            }
+        }
+
+        /// <summary>The morning round: each animal eats a ration if the trough has one; fed hens lay
+        /// an egg, fed sheep grow wool; a fed pen under its cap has young every few days.</summary>
+        public static void Morning(EntityManager em, int day)
+        {
+            using var pq = em.CreateEntityQuery(typeof(Pen));
+            using var pens = pq.ToEntityArray(Allocator.Temp);
+            using var aq = em.CreateEntityQuery(typeof(Animal));
+            foreach (Entity pen in pens)
+            {
+                Pen p = em.GetComponentData<Pen>(pen);
+                int fed = 0, count = 0;
+                using (var animals = aq.ToEntityArray(Allocator.Temp))
+                    foreach (Entity e in animals)
+                    {
+                        Animal a = em.GetComponentData<Animal>(e);
+                        if (a.Pen != pen) continue;
+                        count++;
+                        a.Fed = p.Feed > 0;
+                        if (a.Fed)
+                        {
+                            p.Feed--;
+                            fed++;
+                            if (a.Kind == AnimalKind.Hen)
+                                StockpileOps.Drop(em, Item.Egg, 1, (int3)math.floor(a.Position));
+                            else
+                                a.Wool = math.min(1f, a.Wool + 0.34f);
+                        }
+                        em.SetComponentData(e, a);
+                    }
+                em.SetComponentData(pen, p);
+                // Young keep coming one past the cap: the shepherd sees to the surplus.
+                if (fed == count && count >= 2 && count <= p.Cap && day % DaysPerYoung == 0)
+                    Add(em, pen, p.Kind, (uint)(day * 977 + pen.Index));
+            }
+        }
+    }
+
+    public static class Surplus
+    {
+        /// <summary>Coins a trader pays for an animal.</summary>
+        public static int Price(AnimalKind kind) => kind == AnimalKind.Sheep ? 18 : 6;
+
+        /// <summary>Animals over a pen's cap go by its policy: sold to a trader who is in the village
+        /// (the default: otherwise they wait for one), slaughtered for meat (and wool), or let go.
+        /// Returns how many went.</summary>
+        public static int Settle(EntityManager em)
+        {
+            int gone = 0;
+            bool trader;
+            using (var tq = em.CreateEntityQuery(typeof(TraderVisit))) trader = !tq.IsEmpty;
+            using var pq = em.CreateEntityQuery(typeof(Pen));
+            using var pens = pq.ToEntityArray(Allocator.Temp);
+            foreach (Entity pen in pens)
+            {
+                Pen p = em.GetComponentData<Pen>(pen);
+                int over = Pens.Count(em, pen) - p.Cap;
+                if (over <= 0) continue;
+                if (p.Policy == SurplusPolicy.Sell && !trader) continue;
+                using var aq = em.CreateEntityQuery(typeof(Animal));
+                using var animals = aq.ToEntityArray(Allocator.Temp);
+                foreach (Entity e in animals)
+                {
+                    if (over <= 0) break;
+                    Animal a = em.GetComponentData<Animal>(e);
+                    if (a.Pen != pen) continue;
+                    var at = (int3)math.floor(a.Position);
+                    switch (p.Policy)
+                    {
+                        case SurplusPolicy.Sell:
+                            Entity colony = Colony.Ensure(em);
+                            Treasury t = em.GetComponentData<Treasury>(colony);
+                            t.Coins += Price(a.Kind);
+                            em.SetComponentData(colony, t);
+                            break;
+                        case SurplusPolicy.Slaughter:
+                            StockpileOps.Drop(em, Item.Meat, a.Kind == AnimalKind.Sheep ? 3 : 1, at);
+                            if (a.Wool >= 0.5f) StockpileOps.Drop(em, Item.Wool, 1, at);
+                            break;
+                    }
+                    em.DestroyEntity(e);
+                    over--;
+                    gone++;
+                }
+            }
+            if (gone > 0)
+                ColonyLog.Post(em, $"Excedente do cercado resolvido: {gone} {(gone == 1 ? "animal" : "animais")} a menos.", MessageKind.Work);
+            return gone;
+        }
+    }
+
+    /// <summary>Animals wander every frame; once a day, in the morning, they eat and give.</summary>
+    [UpdateInGroup(typeof(SimulationSystemGroup))]
+    public partial class AnimalSystem : SystemBase
+    {
+        int _lastDay = -1;
+        float _settle = 30f;
+        Random _random = new Random(4242);
+
+        protected override void OnCreate() => RequireForUpdate<WorldTime>();
+
+        protected override void OnUpdate()
+        {
+            EntityManager em = EntityManager;
+            Entity colony = SystemAPI.GetSingletonEntity<WorldTime>();
+            float dt = em.HasComponent<ColonyClock>(colony) ? em.GetComponentData<ColonyClock>(colony).DeltaTime(SystemAPI.Time.DeltaTime) : 0f;
+            if (dt > 0f) Pens.Wander(em, dt, ref _random);
+            // Every half minute, the surplus (a trader may have come in the meantime).
+            _settle -= dt;
+            if (_settle <= 0f)
+            {
+                _settle = 30f;
+                Surplus.Settle(em);
+            }
+            WorldTime time = SystemAPI.GetSingleton<WorldTime>();
+            if (time.Hour < WorldTime.NightEnds) return;
+            int day = time.Day;
+            if (_lastDay < 0) { _lastDay = day; return; }
+            if (day == _lastDay) return;
+            _lastDay = day;
+            Pens.Morning(em, day);
+        }
+    }
+}

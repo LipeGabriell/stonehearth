@@ -1,0 +1,323 @@
+using Unity.Entities;
+using Unity.Mathematics;
+
+namespace Hearth.Village
+{
+    /// <summary>What a villager is thinking about: each thought has a reason the player can read
+    /// and a value for the mood. Saved as its number: add new kinds at the end.</summary>
+    public enum ThoughtKind : byte
+    {
+        None = 0,
+        // States: on while their condition holds.
+        WellFed = 1,
+        Hungry = 2,
+        Starving = 3,
+        Rested = 4,
+        Tired = 5,
+        Exhausted = 6,
+        Weak = 7,
+        HasATrade = 8,
+        GoodAtTheirTrade = 9,
+        Cheerful = 10,
+        // Memories: last a while after something happened.
+        SleptInBed = 11,
+        AteAtTable = 12,
+        // Traits.
+        EnjoyingSolitude = 13,
+        SavoredAMeal = 14,
+        TimeInNature = 15,
+        VariedMenu = 16,
+        SleptInOwnBed = 17,
+        // Beauty (Rooms): only good thoughts, in levels.
+        AteInANicePlace = 18,
+        AteInALovelyPlace = 19,
+        SleptInACozyRoom = 20,
+        SleptInALovelyRoom = 21,
+        SleptInOwnRoom = 22,
+        // Free time.
+        HadAChat = 23,
+        SatByTheFire = 24,
+        GotAFruit = 25,
+        HasAMayor = 26,
+        AteFavouriteFood = 27,
+        FavouriteThingNearby = 28,
+        SatInAFineChair = 29,
+        Festival = 30,
+        CozyVillage = 31,
+        /// <summary>Out in the snow with nothing over their head (a light thought, never more).</summary>
+        ColdOutside = 32,
+        HasACold = 33,
+        PlayedWithPet = 34,
+        HasAFamily = 35,
+    }
+
+    /// <summary>
+    /// One thought in a villager's mind. Value is in hundredths of mood (+10 = +0.10). A memory
+    /// lasts until Until (world seconds); a state lasts while its condition holds
+    /// (Until = infinity), removed when it stops.
+    /// </summary>
+    [InternalBufferCapacity(8)]
+    public struct Thought : IBufferElementData
+    {
+        public ThoughtKind Kind;
+        public sbyte Value;
+        public double Until;
+    }
+
+    /// <summary>
+    /// The catalogue of thoughts and the mood they add up to: 0.5 plus the sum of the values,
+    /// kept between a floor and 1. Thoughts explain the mood; no thought makes a villager refuse
+    /// work (the notebook's rule), and the floor keeps a bad day from going lower.
+    /// </summary>
+    public static class Thoughts
+    {
+        public const float Base = 0.5f;
+        /// <summary>Mood never goes below this, whatever the thoughts.</summary>
+        public const float Floor = 0.2f;
+
+        public static string Name(ThoughtKind kind) => kind switch
+        {
+            ThoughtKind.WellFed => "De barriga cheia",
+            ThoughtKind.Hungry => "Com fome",
+            ThoughtKind.Starving => "Faminto",
+            ThoughtKind.Rested => "Descansado",
+            ThoughtKind.Tired => "Cansado",
+            ThoughtKind.Exhausted => "Exausto",
+            ThoughtKind.Weak => "Fraco, precisa comer e dormir",
+            ThoughtKind.HasATrade => "Tem um ofício",
+            ThoughtKind.GoodAtTheirTrade => "Leva jeito para o ofício",
+            ThoughtKind.Cheerful => "Alegre por natureza",
+            ThoughtKind.SleptInBed => "Dormiu numa cama",
+            ThoughtKind.AteAtTable => "Comeu à mesa",
+            ThoughtKind.EnjoyingSolitude => "Curtindo um tempo sozinho",
+            ThoughtKind.SavoredAMeal => "Saboreou um prato caprichado",
+            ThoughtKind.TimeInNature => "Passou um tempo na natureza",
+            ThoughtKind.VariedMenu => "Cardápio variado",
+            ThoughtKind.SleptInOwnBed => "Dormiu na própria cama",
+            ThoughtKind.AteInANicePlace => "Comeu num lugar bonito",
+            ThoughtKind.AteInALovelyPlace => "Comeu num lugar lindo",
+            ThoughtKind.SleptInACozyRoom => "Dormiu num quarto aconchegante",
+            ThoughtKind.SleptInALovelyRoom => "Dormiu num quarto lindo",
+            ThoughtKind.SleptInOwnRoom => "Tem um quarto só seu",
+            ThoughtKind.HadAChat => "Conversou com um amigo",
+            ThoughtKind.SatByTheFire => "Sentou perto da fogueira",
+            ThoughtKind.GotAFruit => "Ganhou uma fruta",
+            ThoughtKind.HasAMayor => "A vila tem quem a represente",
+            ThoughtKind.AteFavouriteFood => "Comeu a comida favorita",
+            ThoughtKind.FavouriteThingNearby => "Tem por perto algo de que gosta",
+            ThoughtKind.SatInAFineChair => "Comeu numa cadeira caprichada",
+            ThoughtKind.Festival => "Festa da colheita!",
+            ThoughtKind.CozyVillage => "Vive numa vila aconchegante",
+            ThoughtKind.ColdOutside => "Frio ao relento",
+            ThoughtKind.HasACold => "Está resfriado",
+            ThoughtKind.PlayedWithPet => "Brincou com o mascote",
+            ThoughtKind.HasAFamily => "Tem uma família",
+            _ => "",
+        };
+
+        /// <summary>What a villager might say about a thought in the diary (a praise for a good
+        /// one, a mild complaint for a bad one).</summary>
+        public static string Comment(ThoughtKind kind) => kind switch
+        {
+            ThoughtKind.SleptInBed or ThoughtKind.SleptInOwnBed => "Que bom dormir numa cama de verdade.",
+            ThoughtKind.AteAtTable or ThoughtKind.AteInANicePlace or ThoughtKind.AteInALovelyPlace => "Comer à mesa faz toda a diferença.",
+            ThoughtKind.SavoredAMeal or ThoughtKind.AteFavouriteFood => "Que comida boa a de hoje!",
+            ThoughtKind.VariedMenu => "Adoro quando o cardápio muda.",
+            ThoughtKind.HadAChat => "Foi bom conversar com os vizinhos.",
+            ThoughtKind.SatByTheFire => "A fogueira à noite é a melhor parte do dia.",
+            ThoughtKind.HasATrade or ThoughtKind.GoodAtTheirTrade => "Gosto do meu ofício.",
+            ThoughtKind.HasAMayor => "Bom ter alguém cuidando da vila.",
+            ThoughtKind.SleptInACozyRoom or ThoughtKind.SleptInALovelyRoom or ThoughtKind.SleptInOwnRoom or ThoughtKind.FavouriteThingNearby => "Nosso cantinho está ficando bonito.",
+            ThoughtKind.TimeInNature => "O ar livre faz bem.",
+            ThoughtKind.EnjoyingSolitude => "Um tempinho sozinho de vez em quando é ótimo.",
+            ThoughtKind.GotAFruit => "Ganhei uma fruta de presente!",
+            ThoughtKind.Hungry or ThoughtKind.Starving => "A barriga está roncando…",
+            ThoughtKind.Tired or ThoughtKind.Exhausted => "Preciso descansar um pouco.",
+            ThoughtKind.Weak => "Ando me sentindo fraco.",
+            _ => "Dia tranquilo na vila.",
+        };
+
+        /// <summary>Mood change, in hundredths.</summary>
+        public static sbyte Value(ThoughtKind kind) => kind switch
+        {
+            ThoughtKind.WellFed => 8,
+            ThoughtKind.Hungry => -10,
+            ThoughtKind.Starving => -25,
+            ThoughtKind.Rested => 5,
+            ThoughtKind.Tired => -8,
+            ThoughtKind.Exhausted => -20,
+            ThoughtKind.Weak => -8,
+            ThoughtKind.HasATrade => 6,
+            ThoughtKind.GoodAtTheirTrade => 6,
+            ThoughtKind.Cheerful => 10,
+            ThoughtKind.SleptInBed => 10,
+            ThoughtKind.AteAtTable => 8,
+            ThoughtKind.EnjoyingSolitude => 5,
+            ThoughtKind.SavoredAMeal => 6,
+            ThoughtKind.TimeInNature => 6,
+            ThoughtKind.VariedMenu => 6,
+            ThoughtKind.SleptInOwnBed => 4,
+            ThoughtKind.AteInANicePlace => 4,
+            ThoughtKind.AteInALovelyPlace => 8,
+            ThoughtKind.SleptInACozyRoom => 5,
+            ThoughtKind.SleptInALovelyRoom => 9,
+            ThoughtKind.SleptInOwnRoom => 5,
+            ThoughtKind.HadAChat => 5,
+            ThoughtKind.SatByTheFire => 4,
+            ThoughtKind.GotAFruit => 4,
+            ThoughtKind.HasAMayor => 5,
+            ThoughtKind.AteFavouriteFood => 6,
+            ThoughtKind.FavouriteThingNearby => 4,
+            ThoughtKind.SatInAFineChair => 3,
+            ThoughtKind.Festival => 15,
+            ThoughtKind.CozyVillage => 5,
+            ThoughtKind.ColdOutside => -3,
+            ThoughtKind.HasACold => -4,
+            ThoughtKind.PlayedWithPet => 4,
+            ThoughtKind.HasAFamily => 3,
+            _ => 0,
+        };
+
+        /// <summary>How long a memory lasts, in days (0 for states).</summary>
+        public static float DurationDays(ThoughtKind kind) => kind switch
+        {
+            ThoughtKind.SleptInBed => 1f,
+            ThoughtKind.AteAtTable => 0.5f,
+            ThoughtKind.EnjoyingSolitude => 0.25f,
+            ThoughtKind.SavoredAMeal => 0.5f,
+            ThoughtKind.TimeInNature => 0.5f,
+            ThoughtKind.VariedMenu => 1f,
+            ThoughtKind.SleptInOwnBed => 1f,
+            ThoughtKind.AteInANicePlace or ThoughtKind.AteInALovelyPlace => 0.5f,
+            ThoughtKind.SleptInACozyRoom or ThoughtKind.SleptInALovelyRoom or ThoughtKind.SleptInOwnRoom => 1f,
+            ThoughtKind.HadAChat or ThoughtKind.SatByTheFire or ThoughtKind.GotAFruit => 0.5f,
+            ThoughtKind.AteFavouriteFood => 0.5f,
+            ThoughtKind.FavouriteThingNearby => 1f,
+            ThoughtKind.SatInAFineChair => 0.5f,
+            ThoughtKind.PlayedWithPet => 0.5f,
+            _ => 0f,
+        };
+
+        public static bool IsState(ThoughtKind kind) => DurationDays(kind) <= 0f;
+
+        /// <summary>Remember something that happened: a thought of that kind already there is
+        /// renewed, not doubled.</summary>
+        public static void Add(DynamicBuffer<Thought> thoughts, ThoughtKind kind, double now)
+        {
+            double until = IsState(kind) ? double.PositiveInfinity : now + DurationDays(kind) * WorldTime.DayLength;
+            for (int i = 0; i < thoughts.Length; i++)
+            {
+                if (thoughts[i].Kind != kind) continue;
+                Thought t = thoughts[i];
+                t.Value = Value(kind);
+                t.Until = math.max(t.Until, until);
+                thoughts[i] = t;
+                return;
+            }
+            thoughts.Add(new Thought { Kind = kind, Value = Value(kind), Until = until });
+        }
+
+        public static void Add(EntityManager em, Entity v, ThoughtKind kind, double now)
+        {
+            if (em.HasBuffer<Thought>(v)) Add(em.GetBuffer<Thought>(v), kind, now);
+        }
+
+        /// <summary>A state thought on while its condition holds, gone when it does not.</summary>
+        public static void Set(DynamicBuffer<Thought> thoughts, ThoughtKind kind, bool on)
+        {
+            for (int i = 0; i < thoughts.Length; i++)
+            {
+                if (thoughts[i].Kind != kind) continue;
+                if (!on) thoughts.RemoveAt(i);
+                return;
+            }
+            if (on) thoughts.Add(new Thought { Kind = kind, Value = Value(kind), Until = double.PositiveInfinity });
+        }
+
+        public static bool Has(DynamicBuffer<Thought> thoughts, ThoughtKind kind)
+        {
+            for (int i = 0; i < thoughts.Length; i++)
+                if (thoughts[i].Kind == kind) return true;
+            return false;
+        }
+
+        /// <summary>Forget memories whose time is up.</summary>
+        public static void Expire(DynamicBuffer<Thought> thoughts, double now)
+        {
+            for (int i = thoughts.Length - 1; i >= 0; i--)
+                if (thoughts[i].Until <= now) thoughts.RemoveAt(i);
+        }
+
+        /// <summary>The mood the thoughts add up to.</summary>
+        public static float Mood(DynamicBuffer<Thought> thoughts)
+        {
+            int sum = 0;
+            for (int i = 0; i < thoughts.Length; i++) sum += thoughts[i].Value;
+            return Mood(sum);
+        }
+
+        public static float Mood(int sumOfValues) => math.clamp(Base + sumOfValues / 100f, Floor, 1f);
+
+        /// <summary>Hours left of a memory, for the sheet; -1 for a state.</summary>
+        public static float HoursLeft(in Thought t, double now) =>
+            double.IsPositiveInfinity(t.Until) ? -1f : (float)math.max(0.0, (t.Until - now) / WorldTime.DayLength * 24.0);
+    }
+
+    /// <summary>Five steps of mood, shown the same way everywhere (the villager's frame, the
+    /// citizens list, the sheet and the town's average), as the Stonehearth does.</summary>
+    public enum MoodLevel : byte
+    {
+        Sad = 0,
+        Down = 1,
+        Content = 2,
+        Happy = 3,
+        Radiant = 4,
+    }
+
+    public static class MoodLevels
+    {
+        public const int Count = 5;
+
+        /// <summary>Where each level starts: a villager with no thoughts (0.5) is content.</summary>
+        public const float DownFrom = 0.35f, ContentFrom = 0.48f, HappyFrom = 0.64f, RadiantFrom = 0.8f;
+
+        public static MoodLevel Of(float mood) =>
+            mood >= RadiantFrom ? MoodLevel.Radiant
+            : mood >= HappyFrom ? MoodLevel.Happy
+            : mood >= ContentFrom ? MoodLevel.Content
+            : mood >= DownFrom ? MoodLevel.Down
+            : MoodLevel.Sad;
+
+        public static string Name(MoodLevel level) => level switch
+        {
+            MoodLevel.Sad => "Triste",
+            MoodLevel.Down => "Desanimado",
+            MoodLevel.Content => "Contente",
+            MoodLevel.Happy => "Alegre",
+            _ => "Radiante",
+        };
+
+        /// <summary>Which way the mood is going: +1 up, -1 down, 0 steady (a change under 0.02 is steady).</summary>
+        public static int Trend(float before, float now) => now - before > 0.02f ? 1 : before - now > 0.02f ? -1 : 0;
+    }
+
+    /// <summary>The mood an hour or two ago, sampled every game hour, for the sheet's trend arrow.</summary>
+    public struct MoodHistory : IComponentData
+    {
+        /// <summary>The mood at the sample before the last one.</summary>
+        public float HourAgo;
+        public float LastSample;
+        public double SampledAt;
+
+        public const double Every = WorldTime.DayLength / 24.0;
+
+        /// <summary>Take a sample when an hour has passed since the last.</summary>
+        public void Sample(float mood, double now)
+        {
+            if (SampledAt > 0.0 && now - SampledAt < Every) return;
+            HourAgo = SampledAt > 0.0 ? LastSample : mood;
+            LastSample = mood;
+            SampledAt = now;
+        }
+    }
+}

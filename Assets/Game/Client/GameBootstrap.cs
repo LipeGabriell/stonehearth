@@ -45,6 +45,7 @@ namespace Hearth.Client
             Playing = false;
             Choosing = false;
             ViewSlice.Reset();
+            BuildingView.Reset();
             _camera = Camera.main;
             if (_camera == null)
             {
@@ -92,7 +93,7 @@ namespace Hearth.Client
             else if (ChooseBannerSeed.HasValue) StartCoroutine(NewGame(ChooseBannerSeed.Value, null));
             else
             {
-                _ui.ShowMenu(Embark, GameSave.Exists() ? () => StartCoroutine(LoadGame()) : null);
+                ShowMainMenu();
                 // A slow pan over a scenic view behind the menu would be nice; for now a still sky.
                 dayNight.Apply(16.5f);
             }
@@ -104,6 +105,13 @@ namespace Hearth.Client
         void Embark(long seed)
         {
             var candidates = ColonySetup.RollCandidates((uint)seed + _roll * 101u, 6);
+            // Veterans of a new expedition come first among the candidates.
+            var veterans = Expedition.Candidates(Expedition.Peek(SaveSlots.Root));
+            if (veterans.Count > 0)
+            {
+                candidates.RemoveRange(0, System.Math.Min(veterans.Count, candidates.Count));
+                candidates.InsertRange(0, veterans);
+            }
             _ui.ShowEmbark(candidates,
                 chosen => StartCoroutine(NewGame(seed, chosen)),
                 () => { _roll++; Embark(seed); });
@@ -116,11 +124,12 @@ namespace Hearth.Client
         {
             _seed = seed;
             _settlers = settlers;
+            CurrentName = SaveSlots.FreeName(SaveSlots.Root, "Vila"); // a new village never overwrites a saved one
             _ui.ShowLoading("Gerando o mundo…");
             yield return null;
             var world = World.DefaultGameObjectInjectionWorld;
             EntityManager em = world.EntityManager;
-            VoxelWorldConfig config = VoxelWorldBootstrap.DefaultConfig((ulong)seed);
+            VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor((ulong)seed, _ui.ChosenWorldSize);
             VoxelWorldBootstrap.CreateWorld(em, config);
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             KeepCameraInWorld(config);
@@ -260,7 +269,13 @@ namespace Hearth.Client
             ReleaseStreamed(config, banner.xz);
             _planting = false;
 
-            ColonySetup.StartColony(em, Banner, (uint)_seed, settlers: _settlers);
+            Entity firstPile = ColonySetup.StartColony(em, Banner, (uint)_seed, settlers: _settlers, kit: _ui.ChosenKit, origin: _ui.ChosenOrigin);
+            Expedition.Plan expedition = Expedition.Take(SaveSlots.Root);
+            if (expedition != null && em.Exists(firstPile))
+            {
+                Expedition.Unpack(em.GetBuffer<StockpileSlot>(firstPile), expedition);
+                ColonyLog.Post(em, $"A expedição vinda de {expedition.from} chegou para fundar a vila.", MessageKind.Villager, Banner);
+            }
             Colony.SetClock(em, new ColonyClock { TimeScale = 1f });
             if (!glide) _rig.JumpTo(new Vector3(Banner.x, Banner.y, Banner.z));
             _rig.InputEnabled = true;
@@ -383,15 +398,27 @@ namespace Hearth.Client
             for (int i = 0; i < 10; i++) yield return null;
         }
 
-        IEnumerator LoadGame()
+        /// <summary>The main menu: a new village, or the list of saved ones.</summary>
+        void ShowMainMenu()
+        {
+            bool any = SaveSlots.List(SaveSlots.Root).Count > 0;
+            _ui.ShowMenu(Embark, any ? () => _ui.ShowSaves(SaveSlots.List(SaveSlots.Root), folder => StartCoroutine(LoadGame(folder)), ShowMainMenu) : null);
+        }
+
+        /// <summary>The village being played: its name (what "Salvar" saves it as).</summary>
+        public static string CurrentName = "Vila";
+
+        IEnumerator LoadGame(string folder)
         {
             _ui.ShowLoading("Abrindo a vila salva…");
             yield return null;
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             GameSave.ColonyDto dto;
+            SaveInfo? info = SaveSlots.ReadMeta(folder);
+            CurrentName = info.HasValue && !string.IsNullOrEmpty(info.Value.Village) ? info.Value.Village : System.IO.Path.GetFileName(folder);
             try
             {
-                dto = GameSave.BeginLoad(em);
+                dto = GameSave.BeginLoad(em, folder);
             }
             catch (System.Exception e)
             {
@@ -431,7 +458,7 @@ namespace Hearth.Client
             if (_nextAutosave == 0) _nextAutosave = now + WorldTime.DayLength;
             if (now < _nextAutosave) return;
             _nextAutosave = now + WorldTime.DayLength;
-            Save("Salvo automaticamente.");
+            Save("Salvo automaticamente.", auto: true);
         }
 
         /// <summary>
@@ -453,18 +480,29 @@ namespace Hearth.Client
             Playing = false;
             Choosing = false;
             ViewSlice.Reset();
+            BuildingView.Reset();
             ColonyRenderSystem.Selected = Entity.Null;
             World.DisposeAllWorlds();
             DefaultWorldInitialization.Initialize("Default World", false);
         }
 
-        /// <summary>Save the game, posting a line in the diary.</summary>
-        public static void Save(string message = "Vila salva.")
+        /// <summary>Save the game under the village's name (or into the autosave's own folders),
+        /// posting a line in the diary.</summary>
+        /// <summary>Save under a new name, which the village keeps from now on.</summary>
+        public static void SaveAs(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return;
+            CurrentName = name.Trim();
+            Save($"Vila salva como “{CurrentName}”.");
+        }
+
+        public static void Save(string message = "Vila salva.", bool auto = false)
         {
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             try
             {
-                GameSave.Save(em);
+                if (auto) SaveSlots.SaveAuto(em, SaveSlots.Root, CurrentName);
+                else SaveSlots.Save(em, SaveSlots.Root, CurrentName);
                 ColonyLog.Post(em, message);
             }
             catch (System.Exception e)

@@ -1,5 +1,6 @@
 using Hearth.Voxels;
 using Hearth.Voxels.Construction;
+using Hearth.Voxels.Mechanics;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -9,14 +10,14 @@ namespace Hearth.Village
     /// <summary>Putting items into and taking them out of stockpile slots.</summary>
     public static class StockpileOps
     {
-        public static int Space(DynamicBuffer<StockpileSlot> slots, Item item)
+        public static int Space(DynamicBuffer<StockpileSlot> slots, Item item, int perSlot = Stockpile.SlotCapacity)
         {
             int space = 0;
             for (int i = 0; i < slots.Length; i++)
             {
                 StockpileSlot s = slots[i];
-                if (s.Count == 0) space += Stockpile.SlotCapacity;
-                else if (s.Item == item) space += Stockpile.SlotCapacity - s.Count;
+                if (s.Count == 0) space += perSlot;
+                else if (s.Item == item) space += math.max(0, perSlot - s.Count);
             }
             return space;
         }
@@ -30,7 +31,7 @@ namespace Hearth.Village
         }
 
         /// <summary>Fill stacks of the same item first, then empty slots. Returns how many went in.</summary>
-        public static int Deposit(DynamicBuffer<StockpileSlot> slots, Item item, int count)
+        public static int Deposit(DynamicBuffer<StockpileSlot> slots, Item item, int count, int perSlot = Stockpile.SlotCapacity)
         {
             int left = count;
             for (int pass = 0; pass < 2 && left > 0; pass++)
@@ -40,8 +41,10 @@ namespace Hearth.Village
                     StockpileSlot s = slots[i];
                     bool fits = pass == 0 ? s.Count > 0 && s.Item == item : s.Count == 0;
                     if (!fits) continue;
-                    int put = math.min(left, Stockpile.SlotCapacity - s.Count);
+                    int put = math.min(left, perSlot - s.Count);
                     if (put <= 0) continue;
+                    // What comes in is fresh: the stack's age is mixed by count.
+                    s.Spoil = s.Count > 0 ? s.Spoil * s.Count / (s.Count + put) : 0f;
                     s.Item = item;
                     s.Count += put;
                     slots[i] = s;
@@ -51,16 +54,25 @@ namespace Hearth.Village
             return count - left;
         }
 
+        /// <summary>Take items out, the oldest stack first (food that would spoil soonest is eaten first).</summary>
         public static int Withdraw(DynamicBuffer<StockpileSlot> slots, Item item, int count)
         {
             int left = count;
-            for (int i = slots.Length - 1; i >= 0 && left > 0; i--)
+            while (left > 0)
             {
-                StockpileSlot s = slots[i];
-                if (s.Count == 0 || s.Item != item) continue;
+                int best = -1;
+                for (int i = slots.Length - 1; i >= 0; i--)
+                {
+                    StockpileSlot c = slots[i];
+                    if (c.Count == 0 || c.Item != item) continue;
+                    if (best < 0 || c.Spoil > slots[best].Spoil) best = i;
+                }
+                if (best < 0) break;
+                StockpileSlot s = slots[best];
                 int take = math.min(left, s.Count);
                 s.Count -= take;
-                slots[i] = s;
+                if (s.Count == 0) s.Spoil = 0f;
+                slots[best] = s;
                 left -= take;
             }
             return count - left;
@@ -74,13 +86,26 @@ namespace Hearth.Village
             return -1;
         }
 
-        public static int SlotFor(DynamicBuffer<StockpileSlot> slots, Item item)
+        public static int SlotFor(DynamicBuffer<StockpileSlot> slots, Item item, int perSlot = Stockpile.SlotCapacity)
         {
             for (int i = 0; i < slots.Length; i++)
-                if (slots[i].Count > 0 && slots[i].Item == item && slots[i].Count < Stockpile.SlotCapacity) return i;
+                if (slots[i].Count > 0 && slots[i].Item == item && slots[i].Count < perSlot) return i;
             for (int i = 0; i < slots.Length; i++)
                 if (slots[i].Count == 0) return i;
             return -1;
+        }
+
+        /// <summary>The storage of a chest or crate standing at an anchor.</summary>
+        public static Entity CreateContainer(EntityManager em, Entity container, int3 anchor, int perSlot, bool protect)
+        {
+            Entity e = Create(em, anchor, new int2(1, 1));
+            em.SetName(e, "Container");
+            Stockpile sp = em.GetComponentData<Stockpile>(e);
+            sp.SlotLimit = perSlot;
+            sp.Container = container;
+            sp.Protected = protect;
+            em.SetComponentData(e, sp);
+            return e;
         }
 
         public static Entity Create(EntityManager em, int3 min, int2 size)
@@ -125,11 +150,56 @@ namespace Hearth.Village
     [UpdateBefore(typeof(VoxelEditSystem))]
     public partial class StockSystem : SystemBase
     {
-        EntityQuery _stockpiles;
+        EntityQuery _stockpiles, _ground, _parts;
+
+        /// <summary>Slots and what each holds of a chest or a crate.</summary>
+        public static bool IsContainer(PartKind kind) => kind == PartKind.Chest || kind == PartKind.Crate || kind == PartKind.MarketStall;
+        public const int ChestPerSlot = 16, CratePerSlot = 12, StallPerSlot = 6;
+
+        /// <summary>
+        /// Chests and crates are stockpiles of one slot: a built one gets its storage, and one
+        /// that is gone (taken down) leaves what it held on the ground where it stood.
+        /// </summary>
+        void SyncContainers(EntityManager em)
+        {
+            var linked = new System.Collections.Generic.HashSet<Entity>();
+            using (NativeArray<Entity> piles = _stockpiles.ToEntityArray(Allocator.Temp))
+            {
+                foreach (Entity pile in piles)
+                {
+                    Stockpile sp = em.GetComponentData<Stockpile>(pile);
+                    if (sp.Container == Entity.Null) continue;
+                    if (em.Exists(sp.Container) && em.HasComponent<MechanicalPart>(sp.Container)) { linked.Add(sp.Container); continue; }
+                    foreach (StockpileSlot slot in em.GetBuffer<StockpileSlot>(pile))
+                        if (slot.Count > 0) StockpileOps.Drop(em, slot.Item, slot.Count, sp.Min);
+                    em.DestroyEntity(pile);
+                }
+            }
+            using NativeArray<Entity> parts = _parts.ToEntityArray(Allocator.Temp);
+            foreach (Entity part in parts)
+            {
+                MechanicalPart p = em.GetComponentData<MechanicalPart>(part);
+                if (!IsContainer(p.Kind) || linked.Contains(part) || !MechanicsSystem.IsBuilt(em, part)) continue;
+                Entity made = StockpileOps.CreateContainer(em, part, p.Anchor,
+                    p.Kind == PartKind.Chest ? ChestPerSlot : p.Kind == PartKind.MarketStall ? StallPerSlot : CratePerSlot, p.Kind == PartKind.Chest);
+                if (p.Kind == PartKind.MarketStall)
+                {
+                    // A stall takes what travellers like (dishes, bread, furniture) first; the player can change it.
+                    Stockpile stall = em.GetComponentData<Stockpile>(made);
+                    stall.Allowed = Travellers.ForSale;
+                    stall.Priority = 4;
+                    em.SetComponentData(made, stall);
+                }
+            }
+        }
+        /// <summary>When "no room for" was last posted per item (game seconds): at most once a day.</summary>
+        readonly System.Collections.Generic.Dictionary<Item, double> _warned = new System.Collections.Generic.Dictionary<Item, double>();
 
         protected override void OnCreate()
         {
             _stockpiles = GetEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+            _ground = GetEntityQuery(typeof(GroundItem));
+            _parts = GetEntityQuery(typeof(MechanicalPart));
             Colony.Ensure(EntityManager);
         }
 
@@ -142,16 +212,49 @@ namespace Hearth.Village
             time.Seconds += dt;
             em.SetComponentData(colony, time);
 
+            SyncContainers(em);
             if (_stockpiles.IsEmpty) return;
             var stock = new ColonyStock();
+            var status = new StorageStatus();
             using NativeArray<Entity> piles = _stockpiles.ToEntityArray(Allocator.Temp);
             foreach (Entity pile in piles)
             {
                 DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(pile, true);
+                status.Capacity += slots.Length * em.GetComponentData<Stockpile>(pile).PerSlot;
                 for (int i = 0; i < slots.Length; i++)
-                    if (slots[i].Count > 0) stock.Add(slots[i].Item, slots[i].Count);
+                {
+                    if (slots[i].Count <= 0) continue;
+                    stock.Add(slots[i].Item, slots[i].Count);
+                    status.Used += slots[i].Count;
+                }
             }
             em.SetComponentData(colony, stock);
+
+            // Items lying on the ground that fit in no stockpile.
+            using (NativeArray<GroundItem> ground = _ground.ToComponentDataArray<GroundItem>(Allocator.Temp))
+            {
+                foreach (GroundItem g in ground)
+                {
+                    if ((int)g.Item >= 64 || status.IsFullFor(g.Item)) continue;
+                    int space = 0;
+                    foreach (Entity pile in piles)
+                    {
+                        Stockpile sp = em.GetComponentData<Stockpile>(pile);
+                        if (!sp.Accepts(g.Item)) continue;
+                        space += StockpileOps.Space(em.GetBuffer<StockpileSlot>(pile, true), g.Item, sp.PerSlot);
+                        if (space > 0) break;
+                    }
+                    if (space > 0) continue;
+                    status.FullFor |= 1ul << (int)g.Item;
+                    if (!_warned.TryGetValue(g.Item, out double last) || time.Seconds - last >= WorldTime.DayLength)
+                    {
+                        _warned[g.Item] = time.Seconds;
+                        ColonyLog.Post(em, $"Sem lugar para {ItemCatalog.Name(g.Item).ToLowerInvariant()}: faça mais estoque.", MessageKind.Work, g.Cell);
+                    }
+                }
+            }
+            if (em.HasComponent<StorageStatus>(colony)) em.SetComponentData(colony, status);
+            else em.AddComponentData(colony, status);
         }
     }
 }

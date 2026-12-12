@@ -26,6 +26,7 @@ namespace Hearth.Client
             public TreeSite Tree;
             public bool IsBush;
             public int3 Bush;
+            public bool IsMushroom;
         }
 
         readonly Dictionary<int2, List<Site>> _regions = new Dictionary<int2, List<Site>>();
@@ -88,6 +89,15 @@ namespace Hearth.Client
             foreach (int3 b in BushScanJob.Scan(ctx, c0 - 1, c1 + 1))
                 if (b.x >= min.x && b.x <= max.x && b.z >= min.y && b.z <= max.y)
                     sites.Add(new Site { IsBush = true, Bush = b });
+            // Cave mushrooms: only the few columns that may have them are looked at.
+            for (int z = min.y; z <= max.y; z++)
+            for (int x = min.x; x <= max.x; x++)
+            {
+                if (!TerrainGenerator.MushroomColumn(x, z, ctx.SeedOffset)) continue;
+                TerrainColumn column = TerrainGenerator.Column(x, z, ctx);
+                if (TerrainGenerator.TryMushroom(x, z, column, ctx.SeedOffset, out int3 at))
+                    sites.Add(new Site { IsBush = true, IsMushroom = true, Bush = at });
+            }
             _regions[region] = sites;
             return sites;
         }
@@ -102,6 +112,7 @@ namespace Hearth.Client
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             if (!ctx.SeedOffset.Equals(_seed)) { _regions.Clear(); _seed = ctx.SeedOffset; } // a new world
             VoxelReader reader = VoxelReader.Create(em);
+            NativeParallelHashSet<int3> explored = SystemAPI.HasSingleton<VoxelWorldState>() ? SystemAPI.GetSingleton<VoxelWorldState>().Explored : default;
             foreach (List<Matrix4x4> list in _batches.Values) list.Clear();
 
             int2 r0 = (int2)math.floor(new float2(focus.x - Reach, focus.z - Reach) / Region);
@@ -110,6 +121,16 @@ namespace Hearth.Client
             for (int rx = r0.x; rx <= r1.x; rx++)
                 foreach (Site s in RegionSites(new int2(rx, rz), ctx))
                 {
+                    if (s.IsMushroom)
+                    {
+                        // Like the ore: nothing gives a cave away before someone has been there.
+                        if (!reader.IsLoaded(s.Bush) || reader.Block(s.Bush) != BlockIds.Mushroom) continue;
+                        if (ViewSlice.HidesThingAt(s.Bush.y) || !explored.IsCreated || !explored.Contains(Exploration.RegionOf(s.Bush))) continue;
+                        uint hm = math.hash(s.Bush);
+                        Add($"flora/mushroom_{hm % 2}", Matrix4x4.TRS(new Vector3(s.Bush.x + 0.5f, s.Bush.y, s.Bush.z + 0.5f),
+                            Quaternion.Euler(0f, (hm >> 4) % 4 * 90f, 0f), Vector3.one * BushScale));
+                        continue;
+                    }
                     if (s.IsBush)
                     {
                         if (!reader.IsLoaded(s.Bush) || reader.Block(s.Bush) != BlockIds.BerryBush) continue;
@@ -131,6 +152,18 @@ namespace Hearth.Client
 
             foreach (TreeSite show in Showcase)
                 AddTree(show, ref reader, true);
+
+            // The trees the village planted: saplings as a little model, grown ones as the world's own.
+            using (var colonyQuery = em.CreateEntityQuery(typeof(Hearth.Village.PlantedTree)))
+                if (!colonyQuery.IsEmpty)
+                    foreach (Hearth.Village.PlantedTree p in em.GetBuffer<Hearth.Village.PlantedTree>(colonyQuery.GetSingletonEntity(), true))
+                    {
+                        if (ViewSlice.HidesThingAt(p.Tree.Base.y)) continue;
+                        var at = new Vector3(p.Tree.Base.x + 0.5f, p.Tree.Base.y, p.Tree.Base.z + 0.5f);
+                        if ((at - focus).sqrMagnitude > Reach * Reach) continue;
+                        if (p.Stage < 0) Add("flora/sapling", Matrix4x4.TRS(at, Quaternion.identity, Vector3.one * BushScale));
+                        else if (reader.IsLoaded(p.Tree.Base) && reader.Block(p.Tree.Base) == BlockIds.Log) AddTree(p.Tree, ref reader, false);
+                    }
 
             foreach (var pair in _batches)
                 if (pair.Value.Count > 0) VoxArt.DrawInstanced(VoxArt.Mesh(pair.Key), pair.Value);

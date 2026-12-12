@@ -36,6 +36,46 @@ def rabbit_head():
     return m
 
 
+def chicken():
+    """A plump hen, about half a block tall (drawn at the animals' scale): white body, a red comb
+    and wattle, a yellow beak and legs, a tail lifted at the back. Faces +z."""
+    m = Model("chicken")
+    m.box(-2, 2, -3, 2, 5, 2, "WHITE")                         # body
+    m.paint(-2, 2, -3, 2, 2, 2, "WHITE_SHADE")
+    m.box(-1, 5, -4, 1, 7, -3, "WHITE")                        # tail
+    m.box(-1, 6, 1, 1, 8, 3, "WHITE")                          # head
+    m.box(0, 9, 1, 0, 9, 2, "TERRACOTTA_DARK")                 # comb
+    m.set(0, 6, 4, "TERRACOTTA_DARK")                          # wattle
+    m.box(0, 7, 4, 0, 7, 5, "HONEY")                           # beak
+    m.set(-1, 7, 3, "INK"); m.set(1, 7, 3, "INK")              # eyes
+    m.box(-1, 0, 0, -1, 1, 0, "HONEY"); m.box(1, 0, 0, 1, 1, 0, "HONEY")   # legs
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def sheep():
+    """A woolly sheep, a block long: a big cream fleece, dark face and legs. Faces +z."""
+    m = Model("sheep")
+    m.box(-3, 3, -5, 3, 8, 4, "FUR_CREAM")                     # fleece
+    m.paint(-3, 3, -5, 3, 3, 4, "SACK_SHADE", where="FUR_CREAM")
+    m.box(-1, 6, 5, 1, 9, 7, "CHARCOAL")                       # face
+    m.box(-2, 9, 5, 2, 9, 5, "FUR_CREAM")                      # wool on the head
+    m.set(-1, 8, 7, "WHITE"); m.set(1, 8, 7, "WHITE")          # eyes
+    for x in (-2, 2):
+        for z in (-4, 3):
+            m.box(x, 0, z, x, 2, z, "CHARCOAL")                # legs
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def egg_item():
+    m = Model("egg")
+    for (x, z) in ((-1, 0), (1, 1), (0, -1)):
+        m.box(x, 0, z, x, 1, z, "CREAM")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
 def deer_body():
     m = Model("deer_body")
     m.box(-3, 0, -6, 3, 5, 6, "FUR")
@@ -78,4 +118,4 @@ def deer_leg():
 
 
 def groups():
-    return [("animals", [rabbit_body(), rabbit_head(), deer_body(), deer_neck(), deer_leg()])]
+    return [("animals", [rabbit_body(), rabbit_head(), deer_body(), deer_neck(), deer_leg(), chicken(), sheep()]), ("items", [egg_item()])]

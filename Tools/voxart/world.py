@@ -537,6 +537,63 @@ def wheat(stage):
     return m
 
 
+CROP_SPOTS = [(-3, -3), (2, -3), (-3, 2), (2, 2)]
+
+
+def crop(kind, stage):
+    """A cell of one of the field crops at a stage (sprout, young, grown, ripe): big leaves in
+    two greens, the crop itself in flat blocks when ripe (no dots)."""
+    m = Model(f"{kind}_{stage}")
+    grow = {"sprout": 0, "young": 1, "grown": 2, "ripe": 3}[stage]
+    for i, (x, z) in enumerate(CROP_SPOTS):
+        if kind in ("carrot", "turnip"):
+            h = 1 + grow
+            m.box(x, 0, z, x + 1, h - 1, z, "LEAF" if i % 2 else "LEAF_LIGHT")       # tufts
+            if grow >= 2:
+                m.box(x, h, z, x, h, z, "LEAF_LIGHT")
+            if stage == "ripe":
+                col = "CARROT" if kind == "carrot" else "TURNIP"
+                m.box(x, 0, z + 1, x + 1, 1, z + 1, col)                              # the root shows
+                if kind == "turnip":
+                    m.box(x, 2, z + 1, x + 1, 2, z + 1, "TURNIP_TOP")
+        elif kind == "corn":
+            if i % 2:                                                                 # two tall stalks
+                continue
+            h = [2, 6, 11, 12][grow]
+            m.box(x, 0, z, x, h - 1, z, "LEAF")
+            if grow >= 1:
+                m.set(x + 1, h // 2, z, "LEAF_LIGHT"); m.set(x - 1, h // 2 + 2, z, "LEAF_LIGHT")
+            if grow >= 2:
+                m.box(x, h, z, x, h + 1, z, "STRAW")                                 # tassel
+            if stage == "ripe":
+                m.box(x + 1, h // 2 - 1, z, x + 1, h // 2 + 1, z, "CORN")
+                m.set(x + 1, h // 2 + 2, z, "CORN_HUSK")
+        elif kind == "pumpkin":
+            if i > 0:
+                m.box(x, 0, z, x + 1, 0, z, "LEAF" if i % 2 else "LEAF_LIGHT")       # the vine's leaves
+                continue
+            m.box(-1, 0, -1, 0, 0, 0, "LEAF")
+            if grow >= 1:
+                r = [0, 1, 2, 2][grow]
+                col = "LEAF_LIGHT" if grow < 3 else "PUMPKIN"
+                m.box(-r, 0, -r, r, r + (grow >= 3), r, col)
+                if grow >= 3:
+                    m.paint(-r, 0, -r, r, 0, r, "PUMPKIN_DARK", where="PUMPKIN")
+                    m.set(0, r + 2, 0, "WOOD_DARK")                                   # stem
+        else:  # flax and the dye flower: thin stalks, flowers on top when ripe
+            h = [2, 4, 7, 8][grow]
+            for dx in (0, 1):
+                m.box(x + dx, 0, z, x + dx, h - 1 - dx, z, "LEAF")
+            if grow >= 2:
+                m.set(x, h, z, "SAGE")
+            if stage == "ripe":
+                col = "FLAX_FLOWER" if kind == "flax" else "DYE_FLOWER"
+                m.box(x, h, z, x + 1, h, z, col)
+                m.set(x, h + 1, z, col)
+    m.set_pivot(0, 0, 0)
+    return m
+
+
 def seed_stake():
     """A little stake marking a field cell not tilled yet."""
     m = Model("seed_stake")
@@ -562,4 +619,5 @@ def groups():
                 sawmill(), saw_crank(), saw_pitman(), saw_sash(), saw_carriage(), saw_log()]
     props = [banner_pole()] + [banner_flag(i) for i in range(3)] + [campfire(), flame("big"), flame("small")]
     props += [wheat(s) for s in ("sprout", "young", "grown", "ripe")] + [seed_stake(), fence()]
+    props += [crop(k, s) for k in ("carrot", "turnip", "corn", "pumpkin", "flax", "dyeflower") for s in ("sprout", "young", "grown", "ripe")]
     return [("machines", machines), ("props", props)]

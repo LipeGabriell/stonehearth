@@ -1,4 +1,6 @@
 using Hearth.Voxels;
+using Hearth.Voxels.Construction;
+using Unity.Entities;
 using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -81,18 +83,19 @@ namespace Hearth.Client
             if (InputEnabled && k != null)
             {
                 Vector2 move = Vector2.zero;
-                if (k.wKey.isPressed || k.upArrowKey.isPressed) move.y += 1;
-                if (k.sKey.isPressed || k.downArrowKey.isPressed) move.y -= 1;
-                if (k.dKey.isPressed || k.rightArrowKey.isPressed) move.x += 1;
-                if (k.aKey.isPressed || k.leftArrowKey.isPressed) move.x -= 1;
+                if (KeyBindings.Held(Hearth.Village.GameAction.CameraForward) || k.upArrowKey.isPressed) move.y += 1;
+                if (KeyBindings.Held(Hearth.Village.GameAction.CameraBack) || k.downArrowKey.isPressed) move.y -= 1;
+                if (KeyBindings.Held(Hearth.Village.GameAction.CameraRight) || k.rightArrowKey.isPressed) move.x += 1;
+                if (KeyBindings.Held(Hearth.Village.GameAction.CameraLeft) || k.leftArrowKey.isPressed) move.x -= 1;
                 float speed = Mathf.Max(Distance, 14f) * 0.9f * (k.leftShiftKey.isPressed ? 2.5f : 1f);
                 Quaternion yaw = Quaternion.Euler(0, Yaw, 0);
                 if (move != Vector2.zero) Follow = null;
                 _targetFocus += yaw * new Vector3(move.x, 0, move.y) * speed * dt;
-                if (k.qKey.isPressed) _targetYaw += 90f * dt;
-                if (k.eKey.isPressed) _targetYaw -= 90f * dt;
-                if (k.pageDownKey.wasPressedThisFrame) StepLayer(-1);
-                if (k.pageUpKey.wasPressedThisFrame) StepLayer(+1);
+                if (KeyBindings.Held(Hearth.Village.GameAction.TurnLeft)) _targetYaw += 90f * dt;
+                if (KeyBindings.Held(Hearth.Village.GameAction.TurnRight)) _targetYaw -= 90f * dt;
+                bool shift = k.leftShiftKey.isPressed || k.rightShiftKey.isPressed;
+                if (k.pageDownKey.wasPressedThisFrame) StepLayer(-1, shift);
+                if (k.pageUpKey.wasPressedThisFrame) StepLayer(+1, shift);
                 if (k.homeKey.wasPressedThisFrame) ToSurface();
             }
             if (InputEnabled && m != null)
@@ -130,10 +133,15 @@ namespace Hearth.Client
                 }
             }
 
+            float? followHeight = null;
             if (Follow != null)
             {
                 Vector3? target = Follow();
-                if (target.HasValue) _targetFocus = new Vector3(target.Value.x, _targetFocus.y, target.Value.z);
+                if (target.HasValue)
+                {
+                    _targetFocus = new Vector3(target.Value.x, _targetFocus.y, target.Value.z);
+                    followHeight = target.Value.y;
+                }
                 else Follow = null;
             }
 
@@ -144,7 +152,10 @@ namespace Hearth.Client
             }
 
             // With a cut, the focus rests on the cut level; otherwise on the generated ground.
-            if (ViewSlice.Active)
+            // Following someone under a cut (a miner below), the focus goes down with them.
+            if (ViewSlice.Active && followHeight.HasValue)
+                _groundY = Mathf.Lerp(_groundY, followHeight.Value, 1f - Mathf.Exp(-dt * 6f));
+            else if (ViewSlice.Active)
                 _groundY = Mathf.Lerp(_groundY, ViewSlice.Level + 1f, 1f - Mathf.Exp(-dt * 8f));
             else if (TryGround(_targetFocus, out float ground))
                 _groundY = Mathf.Lerp(_groundY, ground, 1f - Mathf.Exp(-dt * 4f));
@@ -164,20 +175,33 @@ namespace Hearth.Client
         /// Move the cut one layer down (−1) or up (+1). The first step down starts just under the
         /// ground at the focus; going back up past the ground removes the cut.
         /// </summary>
-        public void StepLayer(int direction)
+        public void StepLayer(int direction) => StepLayer(direction, false);
+
+        /// <summary>Cut the view a layer (or a whole floor) lower or higher: under the ground to look
+        /// into caves and mines, above it to look into the floors of buildings.</summary>
+        public void StepLayer(int direction, bool wholeFloor)
         {
             var world = Unity.Entities.World.DefaultGameObjectInjectionWorld;
             if (world == null || !TryGround(_targetFocus, out float ground)) return;
             int surface = Mathf.FloorToInt(ground) - 1; // top voxel of the ground
-            if (!ViewSlice.Active)
+            int next = ViewSlice.Step(ViewSlice.Level, surface, direction, wholeFloor, HighestBuilding(world.EntityManager));
+            ViewSlice.Set(world.EntityManager, next);
+        }
+
+        /// <summary>Top of the tallest finished building (a site's highest voxel); int.MinValue if none.</summary>
+        static int HighestBuilding(EntityManager em)
+        {
+            int top = int.MinValue;
+            using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
+            using var sites = q.ToEntityArray(Unity.Collections.Allocator.Temp);
+            foreach (Entity site in sites)
             {
-                // The first step down lifts off the grass and topsoil.
-                if (direction < 0) ViewSlice.Set(world.EntityManager, surface - 2);
-                return;
+                ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
+                if (s.Mining || s.Status != SiteStatus.Complete) continue;
+                foreach (BuildTask t in em.GetBuffer<BuildTask>(site, true))
+                    if (t.Block != BlockIds.Air) top = math.max(top, t.Voxel.y);
             }
-            int level = ViewSlice.Level + direction;
-            if (level > surface) ToSurface();
-            else ViewSlice.Set(world.EntityManager, level);
+            return top;
         }
 
         public void ToSurface()
@@ -187,12 +211,17 @@ namespace Hearth.Client
             ViewSlice.Set(world.EntityManager, ViewSlice.Off);
         }
 
-        /// <summary>How deep the cut is under the ground at the focus (0 when there is none).</summary>
+        /// <summary>How deep the cut is under the ground at the focus: negative above the ground, 0
+        /// when there is none.</summary>
         public int CutDepth()
         {
             if (!ViewSlice.Active || !TryGround(_targetFocus, out float ground)) return 0;
             return Mathf.FloorToInt(ground) - 1 - ViewSlice.Level;
         }
+
+        /// <summary>The label of the cut at the focus (Térreo, 1º andar, Subsolo 3…).</summary>
+        public string LayerName() =>
+            TryGround(_targetFocus, out float ground) ? ViewSlice.Describe(ViewSlice.Level, Mathf.FloorToInt(ground) - 1) : "Superfície";
 
         static bool TryGround(Vector3 at, out float height)
         {

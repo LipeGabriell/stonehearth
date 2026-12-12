@@ -50,8 +50,57 @@ namespace Hearth.Voxels
         /// flat floor and cliffs around, as if a hole had been opened in the mountain.</summary>
         Valley = 1,
         /// <summary>The same cut but only in the bottom layers: the rock above stays as a roof. A
-        /// tunnel runs into the mountain at the lower level and ends in a chamber.</summary>
+        /// tunnel runs into the mountain at the lower level and ends in a chamber, from which
+        /// passages branch off into the rock, some ending in more chambers.</summary>
         CaveMouth = 2,
+        /// <summary>A cave system under the ground with no mouth of its own: a big hall and
+        /// passages around it, found by digging or where a passage runs out at the foot of a
+        /// cliff.</summary>
+        Cavern = 3,
+    }
+
+    /// <summary>One passage of a cave network: a meandering tunnel on a flat floor from A to B,
+    /// optionally ending in a round chamber.</summary>
+    public struct CavePassage
+    {
+        public float2 A, B;
+        public float HalfWidth;
+        public float Height;
+        /// <summary>Radius of the chamber at B; 0 for none (the passage ends in a rounded cap).</summary>
+        public float EndRadius;
+        public float EndHeight;
+        /// <summary>Noise offset, so passages meander differently.</summary>
+        public float Wiggle;
+
+        /// <summary>How far the passage swings sideways: none at its ends, so passages always meet
+        /// their chambers and each other exactly.</summary>
+        public const float Meander = 3f;
+
+        /// <summary>Open height above the floor at a column centre c; 0 outside the passage.</summary>
+        public float TopAt(float2 c)
+        {
+            float reach = HalfWidth + Meander + EndRadius + 1f;
+            if (math.any(c < math.min(A, B) - reach) || math.any(c > math.max(A, B) + reach))
+                return 0f;
+            float top = 0f;
+            float2 ab = B - A;
+            float length = math.length(ab);
+            float2 dir = ab / length;
+            float along = math.dot(c - A, dir);
+            if (along >= 0f && along <= length)
+            {
+                float t = along / length;
+                float meander = noise.snoise(new float2(along * 0.05f, Wiggle)) * Meander * math.sin(math.PI * t);
+                float side = (math.dot(c - A, new float2(-dir.y, dir.x)) - meander) / HalfWidth;
+                if (math.abs(side) < 1f) top = Height * math.sqrt(1f - side * side);
+            }
+            // The end: a chamber, or a cap as wide as the passage.
+            float radius = EndRadius > 0f ? EndRadius : HalfWidth;
+            float height = EndRadius > 0f ? EndHeight : Height;
+            float r = math.distance(c, B) / radius;
+            if (r < 1f) top = math.max(top, height * math.sqrt(1f - r * r));
+            return top;
+        }
     }
 
     /// <summary>One feature, anchored on a real cliff wall and oriented across it.</summary>
@@ -80,8 +129,14 @@ namespace Hearth.Voxels
         public float ChamberHeight;
         /// <summary>Per-site noise offset, so tunnels meander differently.</summary>
         public float Wiggle;
+        /// <summary>Cave mouth and cavern: the passages branching off the chamber, all on the same
+        /// floor (<see cref="LowerLevel"/>).</summary>
+        public FixedList512Bytes<CavePassage> Passages;
 
         public float2 Across => new float2(-Uphill.y, Uphill.x);
+
+        /// <summary>Centre of the main chamber, in world x, z: where the passages start.</summary>
+        public float2 ChamberCentre => Kind == FeatureKind.Cavern ? Anchor : Anchor + Uphill * Length + Across * TunnelOffset(Length);
 
         /// <summary>Cave only: sideways offset of the tunnel axis at distance u from the anchor.</summary>
         public float TunnelOffset(float u) => noise.snoise(new float2(u * 0.05f, Wiggle)) * 4f;
@@ -104,20 +159,22 @@ namespace Hearth.Voxels
     ///   cells of WallGrain voxels before it may fold, cleaned by a 3x3 majority filter, plus big
     ///   bays and spurs from EdgeWarp. Every wall shows the same rock pattern: light at the bottom and under the
     ///   topsoil, dark in the middle.
-    /// - Features, placed sparsely (at most one per <see cref="FeatureCellSize"/> cell) and only
-    ///   on real cliff walls: valleys (a notch with straight walls where the area drops to the
-    ///   lower level, flat floor) and cave mouths (the same cut only in the bottom layers, with a roof,
-    ///   leading through a tunnel to a chamber; the future cave network connects there).
+    /// - Features, placed sparsely (at most one per <see cref="FeatureCellSize"/> cell): on real
+    ///   cliff walls, valleys (a notch with straight walls where the area drops to the lower
+    ///   level, flat floor) and cave mouths (the same cut only in the bottom layers, with a roof,
+    ///   leading through a tunnel to a chamber, from which passages branch into the rock); in
+    ///   cells without one, sometimes a cavern deep below (a hall and passages, no mouth).
+    /// - Geology: ore veins in the rock, kind by depth (<see cref="Geology"/>).
     /// - Colour: ground is painted by biome (temperate, desert, cold), from large temperature and
     ///   humidity fields, with temperature dropping with altitude. The highest levels show bare
     ///   rock. Cliff faces show horizontal rock bands; flat ground has darker patches.
     /// TerrainPreview / the Hearth > Terrain menu exports a relief map for judging a seed.
-    /// Lakes, flowing water and the cave network come later; bump <see cref="CurrentVersion"/> whenever output for
-    /// an existing seed changes.
+    /// Lakes come later; bump <see cref="CurrentVersion"/> whenever output for an existing seed
+    /// changes.
     /// </summary>
     public static class TerrainGenerator
     {
-        public const int CurrentVersion = 13;
+        public const int CurrentVersion = 15;
 
         /// <summary>
         /// Average height of one terrace step, so of a typical cliff: 12.5 voxels, five times a
@@ -129,11 +186,11 @@ namespace Hearth.Voxels
         /// ~40% of this apart. Prototype value.</summary>
         public const int FeatureCellSize = 192;
 
-        /// <summary>Chance that a cell has a feature (it also needs a cliff line nearby).</summary>
-        public const float FeatureChance = 0.45f;
+        /// <summary>Chance that a cell has a feature on a wall (it also needs a cliff line nearby).</summary>
+        public const float FeatureChance = 0.5f;
 
-        /// <summary>Share of valleys among features; the rest are cave mouths.</summary>
-        public const float ValleyShare = 0.6f;
+        /// <summary>Share of valleys among wall features; the rest are cave mouths.</summary>
+        public const float ValleyShare = 0.45f;
 
         /// <summary>Least rock left above a cave, so its roof never becomes a paper-thin shell.</summary>
         public const int MinCaveRoof = 3;
@@ -381,12 +438,16 @@ namespace Hearth.Voxels
                             float r = toChamber / site.ChamberRadius;
                             top = math.max(top, site.ChamberHeight * math.sqrt(1f - r * r));
                         }
-                        int height = (int)math.floor(top);
-                        if (height > caveHeight)
-                        {
-                            caveFloor = site.LowerLevel;
-                            caveHeight = height;
-                        }
+                        top = math.max(top, PassagesTop(site, p + 0.5f));
+                        Carve(site.LowerLevel, top, ref caveFloor, ref caveHeight);
+                        break;
+                    }
+                    case FeatureKind.Cavern:
+                    {
+                        float r = math.distance(p + 0.5f, site.Anchor) / site.ChamberRadius;
+                        float top = r < 1f ? site.ChamberHeight * math.sqrt(1f - r * r) : 0f;
+                        top = math.max(top, PassagesTop(site, p + 0.5f));
+                        Carve(site.LowerLevel, top, ref caveFloor, ref caveHeight);
                         break;
                     }
                 }
@@ -408,24 +469,202 @@ namespace Hearth.Voxels
             if (caveHeight > 0)
             {
                 // Keep a roof: never open the cave closer than MinCaveRoof to the surface. Where
-                // the ground is already at or below the cave floor (outside the cliff), or under
-                // water, there is nothing to carve.
+                // the ground is already at or below the cave floor (outside the cliff, where a
+                // passage runs out of the rock), there is nothing to carve. Under a river or the
+                // sea the roof keeps the water out.
                 caveHeight = math.min(caveHeight, surface - MinCaveRoof - caveFloor);
-                if (caveHeight <= 0 || waterTop > surface)
+                if (caveHeight <= 0)
                     caveHeight = 0;
+            }
+        }
+
+        /// <summary>The highest open space of a site's branching passages over a column centre.</summary>
+        static float PassagesTop(in FeatureSite site, float2 c)
+        {
+            float top = 0f;
+            for (int i = 0; i < site.Passages.Length; i++)
+                top = math.max(top, site.Passages[i].TopAt(c));
+            return top;
+        }
+
+        /// <summary>
+        /// A column holds one cave. Where two meet (rarely: two networks from different sites),
+        /// the one with the higher floor wins, so a cave walked into from outside is never cut
+        /// by a deeper one; on the same floor, the taller opening.
+        /// </summary>
+        static void Carve(int floor, float top, ref int caveFloor, ref int caveHeight)
+        {
+            int height = (int)math.floor(top);
+            if (height <= 0) return;
+            if (caveHeight == 0 || floor > caveFloor || (floor == caveFloor && height > caveHeight))
+            {
+                caveFloor = floor;
+                caveHeight = height;
             }
         }
 
         static uint SeedHash(float2 seedOffset) => math.hash(math.asuint(seedOffset));
 
+        /// <summary>Could a clump of cave mushrooms grow in this column (if it has a cave)? About one
+        /// column in twenty, so every cave has some.</summary>
+        public static bool MushroomColumn(int x, int z, float2 seedOffset) =>
+            math.hash(new uint3((uint)x, (uint)z, SeedHash(seedOffset) ^ 0x6D757368u)) % 20u == 0u;
+
+        /// <summary>Where this column's mushrooms stand, if it has any: on the cave floor, under the ground.</summary>
+        public static bool TryMushroom(int x, int z, in TerrainColumn column, float2 seedOffset, out int3 at)
+        {
+            at = new int3(x, column.CaveFloor + 1, z);
+            return column.HasCave && column.CaveFloor + 3 < column.Surface && MushroomColumn(x, z, seedOffset);
+        }
+
         /// <summary>
-        /// The feature of one grid cell, if it has one. Deterministic per seed and cell. Starts
-        /// from the best of a few random points by closeness to a cliff line, then walks across
-        /// the wall to anchor the feature exactly where the real terrace steps up one level, so
-        /// the floor of a valley or cave meets the ground outside. A cell with no such wall
-        /// nearby gets none. Expensive: generation reads sites from a FeatureSiteGrid.
+        /// The feature of one grid cell, if it has one. Deterministic per seed and cell: a valley
+        /// or cave mouth on a cliff wall, or else perhaps a cavern deep under the ground.
+        /// Expensive: generation reads sites from a FeatureSiteGrid.
         /// </summary>
         public static bool TryGetFeatureSite(int2 cell, in TerrainContext ctx, out FeatureSite site)
+        {
+            if (TryWallFeature(cell, ctx, out site))
+            {
+                if (site.Kind == FeatureKind.CaveMouth)
+                {
+                    // Its own random stream, so the wall feature itself stays as it was.
+                    var random = Unity.Mathematics.Random.CreateFromIndex(math.hash(new uint3((uint)cell.x, (uint)cell.y, SeedHash(ctx.SeedOffset) ^ 0x5A55A6E5u)));
+                    AddPassages(ref site, ref random, random.NextInt(2, 4));
+                }
+                return true;
+            }
+            return TryCavern(cell, ctx, out site);
+        }
+
+        /// <summary>Share of cells without a wall feature that hold a cavern.</summary>
+        public const float CavernChance = 0.55f;
+
+        /// <summary>How far from its anchor a cave network reaches, so it stays within
+        /// <see cref="FeatureReach"/> of its cell.</summary>
+        public const float NetworkReach = FeatureReach - 14f;
+
+        /// <summary>
+        /// A cavern: a big hall one to three levels below the ground at a random point of the
+        /// cell, with passages around it. Its floor is a terrace level, so where a passage runs
+        /// under ground that lies that low it comes out at the foot of a cliff, walkable.
+        /// </summary>
+        static bool TryCavern(int2 cell, in TerrainContext ctx, out FeatureSite site)
+        {
+            site = default;
+            var random = Unity.Mathematics.Random.CreateFromIndex(math.hash(new uint3((uint)cell.x, (uint)cell.y, SeedHash(ctx.SeedOffset) ^ 0xCA7E2Bu)));
+            if (random.NextFloat() >= CavernChance)
+                return false;
+            float2 centre = math.floor((float2)cell * FeatureCellSize + random.NextFloat2(new float2(0.25f), new float2(0.75f)) * FeatureCellSize) + 0.5f;
+            int level = TerraceIndexAt(centre, ctx);
+            // One level down: its passages come out at the foot of nearby cliffs. Deeper: found
+            // by digging.
+            float roll = random.NextFloat();
+            int depth = roll < 0.4f ? 1 : roll < 0.75f ? 2 : 3;
+            if (TerraceLevel(level) < WorldMap.SeaLevel)
+                return false; // under the sea
+            site.Exists = true;
+            site.Kind = FeatureKind.Cavern;
+            site.Anchor = centre;
+            site.Uphill = new float2(1f, 0f);
+            site.LowerLevel = TerraceLevel(level - depth);
+            site.UpperLevel = TerraceLevel(level);
+            site.ChamberRadius = random.NextFloat(10f, 14f);
+            site.ChamberHeight = random.NextFloat(9f, 12f);
+            site.Wiggle = random.NextFloat(0f, 1000f);
+            AddPassages(ref site, ref random, random.NextInt(3, 5));
+            return true;
+        }
+
+        /// <summary>One of eight compass directions, 45 degrees apart, counted from +x towards +z.</summary>
+        static float2 Compass(int k)
+        {
+            k = ((k % 8) + 8) % 8;
+            int2 d = k switch { 0 => new int2(1, 0), 1 => new int2(1, 1), 2 => new int2(0, 1), 3 => new int2(-1, 1), 4 => new int2(-1, 0), 5 => new int2(-1, -1), 6 => new int2(0, -1), _ => new int2(1, -1) };
+            return math.normalize((float2)d);
+        }
+
+        static int CompassIndex(float2 dir)
+        {
+            float angle = math.atan2(dir.y, dir.x);
+            return ((int)math.round(angle / (math.PI / 4f)) + 8) % 8;
+        }
+
+        /// <summary>Eighths of a turn between two compass directions (0..4).</summary>
+        static int Turns(int a, int b)
+        {
+            int d = math.abs(a - b) % 8;
+            return math.min(d, 8 - d);
+        }
+
+        /// <summary>
+        /// Passages branching off the main chamber in different directions (never back out
+        /// through a cave mouth), each ending in a chamber or a cap, some branching once more.
+        /// All on the site's floor, so the whole network is walkable from its chamber.
+        /// </summary>
+        static void AddPassages(ref FeatureSite site, ref Unity.Mathematics.Random random, int branches)
+        {
+            float2 hub = site.ChamberCentre;
+            bool mouth = site.Kind == FeatureKind.CaveMouth;
+            int forward = CompassIndex(site.Uphill);
+            var used = new FixedList32Bytes<int>();
+            for (int b = 0; b < branches; b++)
+            {
+                int k = -1;
+                for (int attempt = 0; attempt < 12 && k < 0; attempt++)
+                {
+                    int candidate = random.NextInt(8);
+                    if (mouth && Turns(candidate, forward) > 2) continue; // not back towards the mouth
+                    bool clash = false;
+                    for (int u = 0; u < used.Length; u++) clash |= Turns(candidate, used[u]) < 2;
+                    if (!clash) k = candidate;
+                }
+                if (k < 0) break;
+                used.Add(k);
+                if (!AddPassage(ref site, ref random, hub, Compass(k), random.NextFloat(24f, 44f), 0.65f, out float2 end))
+                    continue;
+                if (random.NextFloat() < 0.5f)
+                {
+                    int turn = random.NextFloat() < 0.6f ? 2 : 1;
+                    if (random.NextBool()) turn = -turn;
+                    AddPassage(ref site, ref random, end, Compass(k + turn), random.NextFloat(18f, 34f), 0.5f, out _);
+                }
+            }
+        }
+
+        static bool AddPassage(ref FeatureSite site, ref Unity.Mathematics.Random random, float2 from, float2 dir, float length, float chamberChance, out float2 end)
+        {
+            var passage = new CavePassage
+            {
+                A = from,
+                HalfWidth = random.NextFloat(2.6f, 3.6f),
+                Height = random.NextFloat(5f, 7f),
+                Wiggle = random.NextFloat(0f, 1000f),
+            };
+            if (random.NextFloat() < chamberChance)
+            {
+                passage.EndRadius = random.NextFloat(5f, 8f);
+                passage.EndHeight = random.NextFloat(6f, 9f);
+            }
+            // Shorten it until the far end, chamber included, stays within the network's reach.
+            float margin = math.max(passage.EndRadius, passage.HalfWidth) + CavePassage.Meander;
+            while (length >= 12f && math.distance(from + dir * length, site.Anchor) + margin > NetworkReach)
+                length -= 4f;
+            end = from + dir * length;
+            if (length < 12f || site.Passages.Length >= site.Passages.Capacity)
+                return false;
+            passage.B = end;
+            site.Passages.Add(passage);
+            return true;
+        }
+
+        /// <summary>
+        /// A valley or cave mouth for one grid cell, if it has one. Starts from the best of a few
+        /// random points by closeness to a cliff line, then walks across the wall to anchor the
+        /// feature exactly where the real terrace steps up one level, so the floor of a valley or
+        /// cave meets the ground outside. A cell with no such wall nearby gets none.
+        /// </summary>
+        static bool TryWallFeature(int2 cell, in TerrainContext ctx, out FeatureSite site)
         {
             float2 seedOffset = ctx.SeedOffset;
             site = default;
@@ -643,6 +882,11 @@ namespace Hearth.Voxels
                 if (trees[t].Base.y > origin.y + size.y - 1 || trees[t].Top < origin.y) trees.RemoveAtSwapBack(t);
             }
 
+            // Ore veins, wherever this subchunk holds rock.
+            var ore = new NativeArray<ushort>(cells.Length, Allocator.Temp);
+            if (origin.y <= highest)
+                Geology.Stamp(ore, origin, size, ctx);
+
             for (int z = 0; z < size.z; z++)
             for (int x = 0; x < size.x; x++)
             {
@@ -652,6 +896,11 @@ namespace Hearth.Voxels
                     int i = VoxelMath.LocalIndex(new int3(x, y, z), size);
                     var v = new int3(origin.x + x, origin.y + y, origin.z + z);
                     ushort block = BlockAt(v.y, column, config.MinY);
+                    if (ore[i] != 0 && Geology.IsHostRock(block))
+                        block = ore[i];
+                    if (block == BlockIds.Air && column.HasCave && v.y == column.CaveFloor + 1
+                        && TryMushroom(v.x, v.z, column, ctx.SeedOffset, out _))
+                        block = BlockIds.Mushroom;
                     if (block == BlockIds.Air && v.y > column.Surface && !column.HasWater)
                     {
                         for (int t = 0; t < trees.Length && block == BlockIds.Air; t++)
@@ -668,6 +917,7 @@ namespace Hearth.Voxels
             trees.Dispose();
             bushes.Dispose();
             columns.Dispose();
+            ore.Dispose();
             return anyWater;
         }
     }

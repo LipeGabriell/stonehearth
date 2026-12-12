@@ -120,6 +120,8 @@ namespace Hearth.Client
                 foreach (Entity p in piles) DrawStockpile(em, p);
             using (NativeArray<Entity> fields = _fields.ToEntityArray(Allocator.Temp))
                 foreach (Entity f in fields) DrawField(em, f, time);
+            DrawPens(em, time);
+            DrawPets(em);
 
             using (var colonyQuery = em.CreateEntityQuery(typeof(ColonyBanner), typeof(HarvestOrder)))
             {
@@ -163,6 +165,7 @@ namespace Hearth.Client
         static void DrawStockpile(EntityManager em, Entity p)
         {
             Stockpile pile = em.GetComponentData<Stockpile>(p);
+            if (pile.Container != Entity.Null) return; // a chest or crate: its own model shows it
             DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(p, true);
             // A low wooden border around the zone.
             Vector3 min = new Vector3(pile.Min.x, pile.Min.y, pile.Min.z);
@@ -190,12 +193,91 @@ namespace Hearth.Client
             Cubes.Draw(Matrix4x4.TRS(min + new Vector3(0.05f, 0.04f, size.z * 0.5f), Quaternion.identity, new Vector3(0.1f, 0.08f, size.z)), frame, false);
             Cubes.Draw(Matrix4x4.TRS(min + new Vector3(size.x - 0.05f, 0.04f, size.z * 0.5f), Quaternion.identity, new Vector3(0.1f, 0.08f, size.z)), frame, false);
             }
+            int used = 0;
             for (int i = 0; i < slots.Length; i++)
             {
                 if (slots[i].Count <= 0) continue;
+                used += slots[i].Count;
                 int3 c = pile.SlotCell(i);
                 DrawCrates(new Vector3(c.x + 0.5f, c.y, c.z + 0.5f), slots[i].Item, slots[i].Count);
             }
+            // How full it is: a thin strip along the front edge, green to honey to terracotta.
+            float fill = slots.Length > 0 ? used / (float)(slots.Length * pile.PerSlot) : 0f;
+            if (fill > 0f)
+            {
+                Color strip = fill < 0.7f ? Cozy.Sage : fill < 0.95f ? Cozy.Honey : Cozy.Terracotta;
+                float length = size.x * fill;
+                Cubes.Draw(Matrix4x4.TRS(min + new Vector3(length * 0.5f, 0.02f, -0.12f), Quaternion.identity, new Vector3(length, 0.04f, 0.12f)), strip, false);
+            }
+        }
+
+        static void DrawPets(EntityManager em)
+        {
+            if (!VoxArt.Ready) return;
+            using var q = em.CreateEntityQuery(typeof(Pet));
+            if (q.IsEmpty) return;
+            using var pets = q.ToComponentDataArray<Pet>(Allocator.Temp);
+            foreach (Pet p in pets)
+            {
+                if (ViewSlice.HidesThingAt(p.Position.y)) continue;
+                bool moving = p.Moving;
+                float hop = moving ? Mathf.Abs(Mathf.Sin(p.Phase)) * 0.25f : 0f;
+                Matrix4x4 root = Matrix4x4.TRS(new Vector3(p.Position.x, p.Position.y + hop, p.Position.z), Quaternion.Euler(0, p.Heading * Mathf.Rad2Deg, 0), Vector3.one);
+                Wildlife.DrawRabbit(root, moving, p.Phase, moving ? 0f : 0.3f);
+            }
+        }
+
+        /// <summary>Pens: a fence all round (the stockpile's fence), and their animals pecking and grazing.</summary>
+        static void DrawPens(EntityManager em, float time)
+        {
+            if (!VoxArt.Ready) return;
+            using var pq = em.CreateEntityQuery(typeof(Pen));
+            if (pq.IsEmpty) return;
+            Mesh fence = VoxArt.Mesh("props/fence");
+            using (var pens = pq.ToComponentDataArray<Pen>(Allocator.Temp))
+                foreach (Pen p in pens)
+                {
+                    if (ViewSlice.HidesThingAt(p.Min.y)) continue;
+                    var min = new Vector3(p.Min.x, p.Min.y, p.Min.z);
+                    for (int x = 0; x < p.Size.x; x++)
+                    {
+                        VoxArt.Draw(fence, Matrix4x4.TRS(min + new Vector3(x + 0.5f, 0.05f, 0.05f), Quaternion.identity, Vector3.one));
+                        VoxArt.Draw(fence, Matrix4x4.TRS(min + new Vector3(x + 0.5f, 0.05f, p.Size.y - 0.05f), Quaternion.Euler(0, 180f, 0), Vector3.one));
+                    }
+                    for (int z = 0; z < p.Size.y; z++)
+                    {
+                        VoxArt.Draw(fence, Matrix4x4.TRS(min + new Vector3(0.05f, 0.05f, z + 0.5f), Quaternion.Euler(0, 90f, 0), Vector3.one));
+                        VoxArt.Draw(fence, Matrix4x4.TRS(min + new Vector3(p.Size.x - 0.05f, 0.05f, z + 0.5f), Quaternion.Euler(0, -90f, 0), Vector3.one));
+                    }
+                }
+            using var aq = em.CreateEntityQuery(typeof(Animal));
+            using var animals = aq.ToComponentDataArray<Animal>(Allocator.Temp);
+            foreach (Animal a in animals)
+            {
+                if (ViewSlice.HidesThingAt(a.Position.y)) continue;
+                bool moving = math.distancesq(a.Position.xz, a.Target.xz) > 0.0025f;
+                float bob = moving ? Mathf.Abs(Mathf.Sin(time * 8f + a.Position.x)) * 0.05f : 0f;
+                // Pecking (hens) or grazing (sheep) now and then while standing.
+                float peck = !moving && Mathf.Sin(time * 2f + a.Position.z * 3f) > 0.6f ? 25f : 0f;
+                var at = new Vector3(a.Position.x, a.Position.y + bob, a.Position.z);
+                Quaternion turn = Quaternion.Euler(peck, a.Heading * Mathf.Rad2Deg, 0f);
+                float scale = a.Kind == AnimalKind.Hen ? 0.5f : 1f;
+                VoxArt.Draw(a.Kind == AnimalKind.Hen ? "animals/chicken" : "animals/sheep", Matrix4x4.TRS(at, turn, Vector3.one * scale));
+            }
+        }
+
+        /// <summary>Each crop's four model names (sprout, young, grown, ripe), made once.</summary>
+        static readonly string[][] CropLooks = MakeCropLooks();
+
+        static string[][] MakeCropLooks()
+        {
+            var looks = new string[Crops.Count][];
+            for (int c = 0; c < Crops.Count; c++)
+            {
+                string name = "props/" + Crops.Model((Crop)c);
+                looks[c] = new[] { name + "_sprout", name + "_young", name + "_grown", name + "_ripe" };
+            }
+            return looks;
         }
 
         static void DrawField(EntityManager em, Entity f, float time)
@@ -210,12 +292,13 @@ namespace Hearth.Client
                 float sway = Mathf.Sin(time * 1.7f + g.x * 0.7f + g.z * 0.3f) * 3f;
                 if (VoxArt.Ready)
                 {
-                    // Wheat in four looks as it grows, swaying in the breeze.
+                    // The field's crop in four looks as it grows, swaying in the breeze.
+                    string[] looks = CropLooks[(int)field.Crop];
                     string model = c.Stage switch
                     {
                         CropStage.Untilled => "props/seed_stake",
-                        CropStage.Ripe => "props/wheat_ripe",
-                        _ => c.Growth < 0.3f ? "props/wheat_sprout" : c.Growth < 0.65f ? "props/wheat_young" : "props/wheat_grown",
+                        CropStage.Ripe => looks[3],
+                        _ => c.Growth < 0.3f ? looks[0] : c.Growth < 0.65f ? looks[1] : looks[2],
                     };
                     float bend = c.Stage == CropStage.Untilled ? 0f : sway * (c.Stage == CropStage.Ripe ? 1.6f : 1f);
                     VoxArt.Draw(model, Matrix4x4.TRS(top + new Vector3(0, 0.05f, 0), Quaternion.Euler(bend, (g.x * 37 + g.z * 11) % 4 * 90f, bend * 0.5f), Vector3.one));

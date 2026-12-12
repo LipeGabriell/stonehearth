@@ -62,6 +62,23 @@ namespace Hearth.Voxels
         /// <summary>A fruit hanging on a fruit tree (drawn by the tree; picked, it is gone).</summary>
         public const ushort Fruit = 25;
 
-        public const int Count = 26;
+        // Ore in the rock (Geology), in order of rarity: the rarer wins where veins meet.
+        public const ushort Coal = 26;
+        public const ushort Copper = 27;
+        public const ushort Iron = 28;
+        public const ushort Gold = 29;
+        public const ushort Tin = 30;
+        public const ushort Silver = 31;
+        /// <summary>Bricks cut from dark stone and from sandstone (the mason's other colours).</summary>
+        public const ushort StoneBrickDark = 32;
+        public const ushort SandstoneBrick = 33;
+        /// <summary>A clump of cave mushrooms on a cave floor: not in the way, picked for food (drawn as a model).</summary>
+        public const ushort Mushroom = 34;
+        /// <summary>A gravel road: the top of the ground, quicker to walk on.</summary>
+        public const ushort Road = 35;
+
+        public const int Count = 36;
+
+        public static bool IsOre(ushort block) => block >= Coal && block <= Silver;
     }
 }

@@ -19,10 +19,24 @@ namespace Hearth.Village
         public Item Out;
         public int OutCount;
         public float Seconds;
+        /// <summary>The experience band the maker needs (0 any, 1 experienced, 2 expert).</summary>
+        public int MinLevel;
+        /// <summary>A recipe of one origin only (1 + ColonySetup.Origin); 0 for every village.</summary>
+        public int Origin;
     }
 
     public static class Recipes
     {
+        /// <summary>Is this part a station some recipe is made at (workbench, oven, sawmill, millstone…)?</summary>
+        public static bool IsStation(PartKind kind)
+        {
+            foreach (RecipeDef r in All)
+                if (r.Station == kind) return true;
+            return false;
+        }
+
+        /// <summary>Every recipe. A recipe's index is its identity (saved orders and tests use it):
+        /// new recipes always go at the end, never in between.</summary>
         public static readonly RecipeDef[] All =
         {
             new RecipeDef { Name = "Tábuas", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, Out = Item.Plank, OutCount = 4, Seconds = 10f },
@@ -38,7 +52,76 @@ namespace Hearth.Village
             new RecipeDef { Name = "Farinha", Profession = Profession.Cook, Station = PartKind.Millstone, In1 = Item.Grain, N1 = 2, Out = Item.Flour, OutCount = 1, Seconds = 12f },
             new RecipeDef { Name = "Pão", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Flour, N1 = 1, Out = Item.Bread, OutCount = 2, Seconds = 10f },
             new RecipeDef { Name = "Pão de frutinhas", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Flour, N1 = 1, In2 = Item.Berries, N2 = 2, Out = Item.Bread, OutCount = 3, Seconds = 12f },
+            new RecipeDef { Name = "Baú", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 6, Out = Item.Chest, OutCount = 1, Seconds = 18f },
+            new RecipeDef { Name = "Caixote", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 3, Out = Item.Crate, OutCount = 1, Seconds = 10f },
+            new RecipeDef { Name = "Carrinho de mão", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 4, In2 = Item.Stone, N2 = 1, Out = Item.Wheelbarrow, OutCount = 1, Seconds = 16f },
+            new RecipeDef { Name = "Ensopado", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Grain, N1 = 2, In2 = Item.Apple, N2 = 1, Out = Item.Stew, OutCount = 2, Seconds = 14f },
+            new RecipeDef { Name = "Torta de maçã", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Flour, N1 = 1, In2 = Item.Apple, N2 = 2, Out = Item.ApplePie, OutCount = 2, Seconds = 14f },
+            // The smith and the mason (the tree of trades).
+            new RecipeDef { Name = "Martelo", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 1, In2 = Item.Stone, N2 = 2, Out = Item.Hammer, OutCount = 1, Seconds = 10f },
+            new RecipeDef { Name = "Cinzel", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 1, In2 = Item.Stone, N2 = 1, Out = Item.Chisel, OutCount = 1, Seconds = 8f },
+            new RecipeDef { Name = "Barra de ferro", Profession = Profession.Smith, Station = PartKind.Forge, In1 = Item.IronOre, N1 = 2, In2 = Item.Coal, N2 = 1, Out = Item.IronBar, OutCount = 1, Seconds = 12f },
+            new RecipeDef { Name = "Barra de cobre", Profession = Profession.Smith, Station = PartKind.Forge, In1 = Item.CopperOre, N1 = 2, In2 = Item.Coal, N2 = 1, Out = Item.CopperBar, OutCount = 1, Seconds = 12f },
+            new RecipeDef { Name = "Picareta de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 2, In2 = Item.Plank, N2 = 1, Out = Item.IronPickaxe, OutCount = 1, Seconds = 16f, MinLevel = 1 },
+            new RecipeDef { Name = "Machado de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 2, In2 = Item.Plank, N2 = 1, Out = Item.IronAxe, OutCount = 1, Seconds = 16f, MinLevel = 1 },
+            new RecipeDef { Name = "Espada do guarda", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 3, In2 = Item.Plank, N2 = 1, Out = Item.Sword, OutCount = 1, Seconds = 20f, MinLevel = 2 },
+            new RecipeDef { Name = "Tijolos de pedra", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 2, Out = Item.StoneBrick, OutCount = 3, Seconds = 10f },
+            // The origins' own recipes.
+            new RecipeDef { Name = "Ensopado do vale", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Grain, N1 = 1, In2 = Item.Berries, N2 = 2, Out = Item.Stew, OutCount = 2, Seconds = 10f, Origin = 1 + (int)ColonySetup.Origin.Valley },
+            new RecipeDef { Name = "Picareta de pedra", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 1, In2 = Item.Stone, N2 = 3, Out = Item.Pickaxe, OutCount = 1, Seconds = 10f, Origin = 1 + (int)ColonySetup.Origin.Mountain },
+            new RecipeDef { Name = "Caixote da costa", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 2, Out = Item.Crate, OutCount = 1, Seconds = 8f, Origin = 1 + (int)ColonySetup.Origin.Coast },
+            new RecipeDef { Name = "Liga de bronze", Profession = Profession.Smith, Station = PartKind.Forge, In1 = Item.CopperOre, N1 = 1, In2 = Item.TinOre, N2 = 1, Out = Item.BronzeBar, OutCount = 1, Seconds = 12f },
+            new RecipeDef { Name = "Lanterna", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 1, In2 = Item.Coal, N2 = 1, Out = Item.Lantern, OutCount = 1, Seconds = 8f },
+            new RecipeDef { Name = "Sopa de legumes", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Carrot, N1 = 1, In2 = Item.Turnip, N2 = 1, Out = Item.Stew, OutCount = 2, Seconds = 10f },
+            new RecipeDef { Name = "Torta de abóbora", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Pumpkin, N1 = 1, In2 = Item.Flour, N2 = 1, Out = Item.ApplePie, OutCount = 2, Seconds = 12f },
+            new RecipeDef { Name = "Vara de pescar", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 2, Out = Item.FishingRod, OutCount = 1, Seconds = 8f },
+            new RecipeDef { Name = "Peixe assado", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Fish, N1 = 2, Out = Item.RoastFish, OutCount = 2, Seconds = 8f },
+            new RecipeDef { Name = "Velas", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Wax, N1 = 1, Out = Item.Candle, OutCount = 2, Seconds = 6f },
+            new RecipeDef { Name = "Chá de ervas", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Herbs, N1 = 2, Out = Item.HerbalTea, OutCount = 2, Seconds = 6f },
+            new RecipeDef { Name = "Pão com ovo", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Flour, N1 = 1, In2 = Item.Egg, N2 = 1, Out = Item.Bread, OutCount = 4, Seconds = 10f },
+            new RecipeDef { Name = "Cajado de pastor", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 2, Out = Item.Crook, OutCount = 1, Seconds = 8f },
+            new RecipeDef { Name = "Armadilhas de laço", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 1, In2 = Item.Flax, N2 = 1, Out = Item.Snare, OutCount = 1, Seconds = 8f },
+            new RecipeDef { Name = "Arco", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 2, In2 = Item.Flax, N2 = 1, Out = Item.Bow, OutCount = 1, Seconds = 10f },
+            new RecipeDef { Name = "Escudo", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 1, In2 = Item.Plank, N2 = 2, Out = Item.Shield, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Ataduras", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Flax, N1 = 1, In2 = Item.Herbs, N2 = 1, Out = Item.Bandage, OutCount = 3, Seconds = 6f },
+            new RecipeDef { Name = "Elmo de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 2, Out = Item.Helmet, OutCount = 1, Seconds = 16f, MinLevel = 1 },
+            new RecipeDef { Name = "Colete acolchoado", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Wool, N1 = 3, Out = Item.Vest, OutCount = 1, Seconds = 10f },
         };
+
+        /// <summary>Is a recipe made in this village (an origin's own recipe only in that origin's)?</summary>
+        public static bool ForVillage(EntityManager em, int recipe) =>
+            All[recipe].Origin == 0 || All[recipe].Origin == 1 + (int)ColonyOrigin.Of(em);
+
+        static string LevelWord(int level) => level >= 2 ? "especialista" : "experiente";
+
+        /// <summary>What stops a recipe being made in the village now, said plainly ("precisa de uma
+        /// bigorna", "precisa de um ferreiro experiente"); null when nothing does.</summary>
+        public static string Missing(EntityManager em, int recipe)
+        {
+            RecipeDef r = All[recipe];
+            if (!ForVillage(em, recipe)) return "é uma receita de outra origem";
+            bool any = false, skilled = false;
+            using (var q = em.CreateEntityQuery(typeof(Villager)))
+            using (var all = q.ToComponentDataArray<Villager>(Allocator.Temp))
+                foreach (Villager v in all)
+                {
+                    if (v.IsTrader || v.Retired || v.Profession != r.Profession) continue;
+                    any = true;
+                    skilled |= Professions.Level(v.Experience) >= r.MinLevel;
+                }
+            string who = Professions.Name(r.Profession).ToLowerInvariant();
+            if (!any) return $"precisa de um {who}";
+            if (!skilled) return $"precisa de um {who} {LevelWord(r.MinLevel)}";
+            bool station = false;
+            using (var q = em.CreateEntityQuery(typeof(MechanicalPart)))
+            using (var parts = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity p in parts)
+                    station |= em.GetComponentData<MechanicalPart>(p).Kind == r.Station && MechanicsSystem.IsBuilt(em, p);
+            if (!station) return $"precisa de {Article(r.Station)} {PartCatalog.Name(r.Station)}";
+            return null;
+        }
+
+        static string Article(PartKind kind) => PartCatalog.Name(kind).Split(' ')[0].EndsWith("a") ? "uma" : "um";
 
         /// <summary>The first recipe that makes an item (for automatic sub-orders), or -1.</summary>
         public static int Making(Item item)
@@ -71,11 +154,18 @@ namespace Hearth.Village
         public bool Finished;
         /// <summary>Created to supply another order's missing input.</summary>
         public bool Automatic;
+        /// <summary>Put on hold by the player: no new batches, queued ones wait in place.</summary>
+        public bool Paused;
+        /// <summary>Its place in the order list (lower first); the player moves orders up and down.</summary>
+        public int Sequence;
+        /// <summary>Wanted now (the notebook's temporary priority): its batches go to the front
+        /// of a qualified worker's queue, ahead of repeating work, which carries on afterwards.</summary>
+        public bool Urgent;
         public FixedString64Bytes Blocked;
 
         public bool Wants(in ColonyStock stock)
         {
-            if (Finished) return false;
+            if (Finished || Paused) return false;
             RecipeDef r = Recipes.All[Recipe];
             return Mode switch
             {
@@ -88,11 +178,87 @@ namespace Hearth.Village
 
     public static class ProductionApi
     {
+        /// <summary>The orders in list order: urgent ones first, then by Sequence.</summary>
+        public static System.Collections.Generic.List<Entity> InOrder(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(ProductionOrder));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            var list = new System.Collections.Generic.List<Entity>(all.Length);
+            foreach (Entity e in all) list.Add(e);
+            list.Sort((a, b) =>
+            {
+                ProductionOrder x = em.GetComponentData<ProductionOrder>(a), y = em.GetComponentData<ProductionOrder>(b);
+                if (x.Urgent != y.Urgent) return x.Urgent ? -1 : 1;
+                return x.Sequence.CompareTo(y.Sequence);
+            });
+            return list;
+        }
+
+        /// <summary>Move an order up (-1) or down (+1) the list, or to the top (int.MinValue).</summary>
+        public static void Move(EntityManager em, Entity order, int step)
+        {
+            if (!em.Exists(order)) return;
+            var list = InOrder(em);
+            int i = list.IndexOf(order);
+            if (i < 0) return;
+            ProductionOrder o = em.GetComponentData<ProductionOrder>(order);
+            if (step == int.MinValue)
+            {
+                int first = int.MaxValue;
+                foreach (Entity e in list) first = System.Math.Min(first, em.GetComponentData<ProductionOrder>(e).Sequence);
+                o.Sequence = first - 1;
+                em.SetComponentData(order, o);
+                return;
+            }
+            int j = i + step;
+            if (j < 0 || j >= list.Count) return;
+            ProductionOrder other = em.GetComponentData<ProductionOrder>(list[j]);
+            (o.Sequence, other.Sequence) = (other.Sequence, o.Sequence);
+            if (o.Sequence == other.Sequence) o.Sequence += step;
+            em.SetComponentData(order, o);
+            em.SetComponentData(list[j], other);
+        }
+
+        /// <summary>Mark an order urgent (or not). Being urgent never replaces the trade, tool or
+        /// station it needs: without them it stays blocked, saying what is missing.</summary>
+        public static void SetUrgent(EntityManager em, Entity order, bool urgent)
+        {
+            if (!em.Exists(order)) return;
+            ProductionOrder o = em.GetComponentData<ProductionOrder>(order);
+            o.Urgent = urgent;
+            em.SetComponentData(order, o);
+        }
+
+        /// <summary>Hold an order or let it go on. Batches already queued keep their place.</summary>
+        public static void SetPaused(EntityManager em, Entity order, bool paused)
+        {
+            if (!em.Exists(order)) return;
+            ProductionOrder o = em.GetComponentData<ProductionOrder>(order);
+            o.Paused = paused;
+            em.SetComponentData(order, o);
+        }
+
+        /// <summary>Move a job in a villager's queue (the first is done first). Returns false if
+        /// either place is out of the queue.</summary>
+        public static bool MoveInQueue(DynamicBuffer<QueuedCraft> queue, int from, int to)
+        {
+            if (from < 0 || from >= queue.Length || to < 0 || to >= queue.Length) return false;
+            if (from == to) return true;
+            QueuedCraft job = queue[from];
+            queue.RemoveAt(from);
+            queue.Insert(to, job);
+            return true;
+        }
+
         public static Entity AddOrder(EntityManager em, int recipe, OrderMode mode, int amount, bool automatic = false)
         {
+            int last = 0;
+            using (var q = em.CreateEntityQuery(typeof(ProductionOrder)))
+            using (var all = q.ToComponentDataArray<ProductionOrder>(Allocator.Temp))
+                foreach (ProductionOrder o in all) last = System.Math.Max(last, o.Sequence);
             Entity e = em.CreateEntity(typeof(ProductionOrder));
             em.SetName(e, "Order " + Recipes.All[recipe].Name);
-            em.SetComponentData(e, new ProductionOrder { Recipe = recipe, Mode = mode, Amount = amount, Automatic = automatic });
+            em.SetComponentData(e, new ProductionOrder { Recipe = recipe, Mode = mode, Amount = amount, Automatic = automatic, Sequence = last + 1 });
             return e;
         }
     }

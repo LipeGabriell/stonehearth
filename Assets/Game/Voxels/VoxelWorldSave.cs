@@ -76,7 +76,10 @@ namespace Hearth.Voxels
         {
             VoxelWorldBootstrap.CreateWorld(em, data.Config);
             foreach (VoxelEdit edit in data.Edits)
+            {
                 VoxelWorldBootstrap.RequestEdit(em, edit.Voxel, edit.Block);
+                if (edit.Block == BlockIds.Road) RoadIndex.Mark(em);
+            }
         }
 
         public static void Write(Stream stream, VoxelWorldSaveData data)

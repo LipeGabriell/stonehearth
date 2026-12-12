@@ -16,6 +16,8 @@ namespace Hearth.Voxels
         public int Fauna;
         /// <summary>Ore in the ground, 0 (none in this region) to 5 (plenty here, but not where).</summary>
         public int Ores;
+        /// <summary>Ore blocks of each kind found within reach (coal, copper, iron, gold).</summary>
+        public int Coal, Copper, Iron, Gold;
     }
 
     /// <summary>
@@ -35,11 +37,12 @@ namespace Hearth.Voxels
         public static int2 Centre(int2 region) => region * Size + Size / 2;
 
         /// <summary>
-        /// Rate a region from the terrain it holds. Neither ore nor animals exist in the world
-        /// data yet (no ore blocks; the wildlife is client-side scenery), so each rating mixes
-        /// what the land offers (open meadows and woods for game; bare rock, relief and height for
-        /// ore) with a deterministic value per region drawn from the world seed. When ore veins
-        /// and animal herds are generated, count them here instead.
+        /// Rate a region from the terrain it holds. Ore: the region's lode, the very value that
+        /// sets how many veins its rock holds (<see cref="Geology.Richness"/>), a little higher
+        /// where bare rock and high cliffs put more of it within reach. Animals do not exist in
+        /// the world data yet (the wildlife is client-side scenery), so game mixes what the land
+        /// offers (open meadows and woods) with a deterministic value per region drawn from the
+        /// world seed; when herds are generated, count them here instead.
         /// </summary>
         public static RegionRatings Rate(int2 region, in TerrainContext ctx, ulong seed)
         {
@@ -47,7 +50,6 @@ namespace Hearth.Voxels
             int samples = 0, land = 0, rocky = 0;
             float habitat = 0f;
             int lo = int.MaxValue, hi = int.MinValue;
-            long heights = 0;
             var biomes = new int3();
             for (int z = Sample / 2; z < Size; z += Sample)
             for (int x = Sample / 2; x < Size; x += Sample)
@@ -58,7 +60,6 @@ namespace Hearth.Voxels
                 land++;
                 lo = math.min(lo, c.Surface);
                 hi = math.max(hi, c.Surface);
-                heights += c.Surface;
                 if (c.Rocky) { rocky++; continue; }
                 biomes[(int)c.Biome]++;
                 habitat += c.Biome switch { Biome.Temperate => 1f, Biome.Cold => 0.6f, _ => 0.15f };
@@ -89,12 +90,12 @@ namespace Hearth.Voxels
             float fauna = habitat / samples * (0.55f + 0.45f * cover) * (0.35f + game);
             r.Fauna = game < 0.1f ? 0 : math.clamp((int)math.round(fauna * MaxRating), 0, MaxRating);
 
-            // Ore: bare rock, steep relief and high ground.
-            float relief = math.saturate((hi - lo) / 24f);
-            float altitude = math.saturate(((float)heights / land - WorldMap.SeaLevel) / 60f);
-            float lode = Hash01(seed, region, 2);
-            float ores = r.Land * (0.15f + 0.45f * r.Rock + 0.25f * relief + 0.15f * altitude) * (0.4f + 1.6f * lode);
-            r.Ores = math.clamp((int)math.round(ores * MaxRating), 0, MaxRating);
+            // Ore: what the veins within reach actually hold (a sparse sample of them).
+            int4 found = Geology.Sample(origin, Size, ctx);
+            r.Coal = found.x; r.Copper = found.y; r.Iron = found.z; r.Gold = found.w;
+            int total = math.csum(found);
+            float ores = total == 0 ? 0f : r.Land * (1f - math.exp(-total / 14f));
+            r.Ores = total == 0 ? 0 : math.clamp((int)math.ceil(ores * MaxRating), 1, MaxRating);
             return r;
         }
 

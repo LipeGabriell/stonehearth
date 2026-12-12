@@ -253,6 +253,54 @@ namespace Hearth.Voxels.Tests
             AssertPathClear(chairAt, path);
         }
 
+        /// <summary>Each villager keeps to their own bed night after night; nobody owns two.</summary>
+        [Test]
+        public void Villagers_SleepInTheirOwnBeds_NightAfterNight()
+        {
+            // Past the corridor, in the open end of the hall.
+            Entity bedA = Place(PartKind.Bed, new int3(42, Floor, 20));
+            Entity bedB = Place(PartKind.Bed, new int3(42, Floor, 26));
+            Entity a = Villager(new int3(36, Floor, 22));
+            Entity b = Villager(new int3(36, Floor, 26));
+            var first = new System.Collections.Generic.Dictionary<Entity, Entity>();
+            for (int night = 0; night < 3; night++)
+            {
+                foreach (Entity v in new[] { a, b })
+                {
+                    VillagerNeeds n = _em.GetComponentData<VillagerNeeds>(v);
+                    n.Energy = 0.05f;
+                    n.Food = 1f;
+                    _em.SetComponentData(v, n);
+                }
+                var slept = new System.Collections.Generic.Dictionary<Entity, Entity>();
+                for (int i = 0; i < 2000 && slept.Count < 2; i++)
+                {
+                    Tick();
+                    foreach (Entity v in new[] { a, b })
+                    {
+                        VillagerNeeds n = _em.GetComponentData<VillagerNeeds>(v);
+                        n.Food = 1f;
+                        _em.SetComponentData(v, n);
+                        VillagerTask t = _em.GetComponentData<VillagerTask>(v);
+                        if (_em.GetComponentData<VillagerBody>(v).Sleeping && t.Kind == TaskKind.Sleep && t.Entity != Entity.Null)
+                            slept[v] = t.Entity;
+                    }
+                }
+                Assert.AreEqual(2, slept.Count, $"night {night + 1}: both in a bed");
+                Assert.AreNotEqual(slept[a], slept[b]);
+                foreach (var pair in slept)
+                {
+                    if (night == 0) first[pair.Key] = pair.Value;
+                    else Assert.AreEqual(first[pair.Key], pair.Value, $"night {night + 1}: the same bed as the first night");
+                }
+                // Awake again before the next night.
+                for (int i = 0; i < 2000 && (_em.GetComponentData<VillagerBody>(a).Sleeping || _em.GetComponentData<VillagerBody>(b).Sleeping); i++) Tick();
+            }
+            int ownerA = _em.GetComponentData<BedOwner>(first[a]).OwnerId;
+            Assert.AreEqual(_em.GetComponentData<Hearth.Village.Villager>(a).Id, ownerA, "the bed is theirs");
+            Assert.AreNotEqual(_em.GetComponentData<BedOwner>(bedA).OwnerId, _em.GetComponentData<BedOwner>(bedB).OwnerId, "one owner each");
+        }
+
         [Test]
         public void HungryVillager_SitsOnTheChairAtTheTable()
         {
@@ -277,7 +325,7 @@ namespace Hearth.Voxels.Tests
             }
             Assert.Greater(_em.GetComponentData<VillagerNeeds>(v).Food, 0.5f, "ate");
             Assert.IsTrue(sat, "reached the chair");
-            Assert.AreEqual(1f, _em.GetComponentData<VillagerNeeds>(v).TableComfort, 1e-3f, "ate at the table");
+            Assert.IsTrue(Thoughts.Has(_em.GetBuffer<Thought>(v), ThoughtKind.AteAtTable), "ate at the table");
         }
     }
 }

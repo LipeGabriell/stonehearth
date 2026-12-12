@@ -1,0 +1,120 @@
+using System.Collections.Generic;
+using Hearth.Voxels.Construction;
+using Unity.Collections;
+using Unity.Entities;
+
+namespace Hearth.Village
+{
+    /// <summary>Food that keeps and food that does not: fruit and berries go in about a week in
+    /// the open, bread a little slower, grain and flour keep. Chests slow it to a quarter; the mice
+    /// in the fullest open pile speed it a little. Never more than a nuisance.</summary>
+    public static class Spoilage
+    {
+        /// <summary>Share of freshness lost a day in an open pile.</summary>
+        public static float PerDay(Item item) => item switch
+        {
+            Item.Berries or Item.Apple or Item.Orange or Item.Mushroom or Item.Fish => 0.15f,
+            Item.RoastFish => 0.12f,
+            Item.Egg => 0.1f,
+            Item.Meat => 0.2f,
+            Item.Bread => 0.1f,
+            Item.Stew or Item.ApplePie => 0.12f,
+            Item.Carrot or Item.Turnip => 0.06f,
+            Item.Pumpkin => 0.04f,
+            _ => 0f,
+        };
+
+        /// <summary>Chests and crates: a quarter of the open rate.</summary>
+        public const float ProtectedFactor = 0.25f;
+        /// <summary>The mice in the open pile with the most food.</summary>
+        public const float MiceFactor = 1.2f;
+
+        /// <summary>One day passes for all the food: what reaches the end goes, grouped in one note.</summary>
+        public static void Day(EntityManager em, float days = 1f)
+        {
+            var lost = new Dictionary<Item, int>();
+            using (var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot)))
+            using (var piles = q.ToEntityArray(Allocator.Temp))
+            {
+                // The mice: the open pile with the most food.
+                Entity mice = Entity.Null;
+                int most = 0;
+                foreach (Entity p in piles)
+                {
+                    if (em.GetComponentData<Stockpile>(p).Protected) continue;
+                    int food = 0;
+                    foreach (StockpileSlot s in em.GetBuffer<StockpileSlot>(p)) if (PerDay(s.Item) > 0f) food += s.Count;
+                    if (food > most) { most = food; mice = p; }
+                }
+                foreach (Entity p in piles)
+                {
+                    float factor = em.GetComponentData<Stockpile>(p).Protected ? ProtectedFactor : p == mice ? MiceFactor : 1f;
+                    DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(p);
+                    for (int i = 0; i < slots.Length; i++)
+                    {
+                        StockpileSlot s = slots[i];
+                        float rate = PerDay(s.Item);
+                        if (s.Count == 0 || rate <= 0f) continue;
+                        s.Spoil += rate * factor * days;
+                        if (s.Spoil >= 1f)
+                        {
+                            lost.TryGetValue(s.Item, out int n);
+                            lost[s.Item] = n + s.Count;
+                            s.Count = 0;
+                            s.Spoil = 0f;
+                        }
+                        slots[i] = s;
+                    }
+                }
+            }
+            using (var q = em.CreateEntityQuery(typeof(GroundItem)))
+            using (var ground = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in ground)
+                {
+                    GroundItem g = em.GetComponentData<GroundItem>(e);
+                    float rate = PerDay(g.Item);
+                    if (rate <= 0f || g.ReservedBy != Entity.Null) continue;
+                    g.Spoil += rate * days;
+                    if (g.Spoil >= 1f)
+                    {
+                        lost.TryGetValue(g.Item, out int n);
+                        lost[g.Item] = n + g.Count;
+                        em.DestroyEntity(e);
+                        continue;
+                    }
+                    em.SetComponentData(e, g);
+                }
+            if (lost.Count == 0) return;
+            var text = new System.Text.StringBuilder("Estragou: ");
+            bool first = true;
+            foreach (var pair in lost)
+            {
+                if (!first) text.Append(", ");
+                text.Append(pair.Value).Append(' ').Append(ItemCatalog.Name(pair.Key).ToLowerInvariant());
+                first = false;
+            }
+            text.Append(". Baús guardam a comida por mais tempo.");
+            ColonyLog.Post(em, text.ToString(), MessageKind.Work);
+        }
+    }
+
+    /// <summary>Once a day, in the morning, the food ages.</summary>
+    [UpdateInGroup(typeof(SimulationSystemGroup))]
+    public partial class FoodSpoilSystem : SystemBase
+    {
+        int _lastDay = -1;
+
+        protected override void OnCreate() => RequireForUpdate<WorldTime>();
+
+        protected override void OnUpdate()
+        {
+            WorldTime time = SystemAPI.GetSingleton<WorldTime>();
+            int day = time.Day;
+            if (_lastDay < 0) { _lastDay = day; return; }
+            if (day == _lastDay) return;
+            float days = day - _lastDay;
+            _lastDay = day;
+            Spoilage.Day(EntityManager, days);
+        }
+    }
+}

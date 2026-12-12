@@ -1,16 +1,215 @@
 using System.Collections.Generic;
 using Hearth.Village;
+using Hearth.Voxels;
 using NUnit.Framework;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using UnityEngine;
+using Item = Hearth.Voxels.Construction.Item;
 
 namespace Hearth.Voxels.Tests
 {
     /// <summary>Villager attributes, and caves hidden until explored plus the cut view.</summary>
     public class ExplorationAndStatsTests
     {
+        // ------------------------------------------------------------------ items
+
+        /// <summary>Every item has its own name, colour and value (a missing case logs an error,
+        /// which fails the test), the catalog counts them all, and the stock has room for many more.</summary>
+        [Test]
+        public void EveryItem_HasItsOwnEntry_AndTheStockHasRoomForMore()
+        {
+            var items = (Hearth.Voxels.Construction.Item[])System.Enum.GetValues(typeof(Hearth.Voxels.Construction.Item));
+            Assert.AreEqual(items.Length, Hearth.Voxels.Construction.ItemCatalog.Count, "ItemCatalog.Last is the last item");
+            Assert.AreEqual(items.Length, Hearth.Voxels.Construction.ColonyStock.ItemCount);
+            var names = new HashSet<string>();
+            foreach (var item in items)
+            {
+                string name = Hearth.Voxels.Construction.ItemCatalog.Name(item);
+                Assert.IsTrue(names.Add(name), $"{item} has a name of its own, not {name}");
+                Hearth.Voxels.Construction.ItemCatalog.Color(item);
+                Assert.Greater(Hearth.Voxels.Construction.ItemCatalog.Value(item), 0, $"{item} is worth something");
+            }
+            var stock = new Hearth.Voxels.Construction.ColonyStock();
+            stock.Set((Hearth.Voxels.Construction.Item)32, 5);
+            stock.Add((Hearth.Voxels.Construction.Item)100, 2);
+            Assert.AreEqual(5, stock.Get((Hearth.Voxels.Construction.Item)32), "item 32 fits");
+            Assert.AreEqual(2, stock.Get((Hearth.Voxels.Construction.Item)100));
+        }
+
+        /// <summary>Piles grow with the count: more items never show fewer models, a full cell of
+        /// logs stands in more rows than a few, and the strongbox shows 0 to 3 coin piles.</summary>
+        [Test]
+        public void Piles_GrowWithTheirCount_InTheirOwnShape()
+        {
+            var places = new List<StackPlace>();
+            foreach (StackStyle style in System.Enum.GetValues(typeof(StackStyle)))
+            {
+                int last = 0;
+                for (int count = 1; count <= Stockpile.SlotCapacity; count++)
+                {
+                    int n = StackLayout.Models(style, count);
+                    Assert.GreaterOrEqual(n, last, $"{style}: {count} items show no fewer models than {count - 1}");
+                    last = n;
+                }
+                Assert.AreEqual(StackLayout.MostModels(style), last, $"{style}: a full cell shows them all");
+            }
+            int Layers(int count)
+            {
+                StackLayout.Layout(StackStyle.Pyramid, count, places);
+                int top = 0;
+                foreach (StackPlace p in places) top = math.max(top, p.Layer);
+                return top + 1;
+            }
+            Assert.Greater(Layers(20), Layers(4), "twenty logs make more rows than four");
+            Assert.AreEqual(StackStyle.Pyramid, StackLayout.StyleOf(Hearth.Voxels.Construction.Item.Log));
+            Assert.AreEqual(StackStyle.Crisscross, StackLayout.StyleOf(Hearth.Voxels.Construction.Item.Plank));
+            Assert.AreEqual(0, StackLayout.CoinPiles(10));
+            Assert.AreEqual(1, StackLayout.CoinPiles(60));
+            Assert.AreEqual(2, StackLayout.CoinPiles(250));
+            Assert.AreEqual(3, StackLayout.CoinPiles(9000));
+        }
+
+        [Test]
+        public void EveryTrait_HasItsOwnName_AndNoneIsHarmful()
+        {
+            var names = new HashSet<string>();
+            foreach (Trait t in System.Enum.GetValues(typeof(Trait)))
+            {
+                Assert.IsTrue(names.Add(Traits.Name(t)), $"{t} has a name of its own");
+                Assert.IsNotEmpty(Traits.Description(t));
+            }
+            Assert.AreEqual(Traits.Count, names.Count, "Traits.Count counts them all");
+            // The weather and a cold may weigh a little (the notebook: a light thought, never more);
+            // everything else from the traits on is a good thought.
+            var mild = new HashSet<ThoughtKind> { ThoughtKind.ColdOutside, ThoughtKind.HasACold };
+            foreach (ThoughtKind k in System.Enum.GetValues(typeof(ThoughtKind)))
+            {
+                if (k < ThoughtKind.EnjoyingSolitude) continue;
+                if (mild.Contains(k)) Assert.GreaterOrEqual(Thoughts.Value(k), -5, $"{k}: only a light thought");
+                else Assert.Greater(Thoughts.Value(k), 0, $"{k}: trait thoughts are only good ones");
+            }
+        }
+
+        [Test]
+        public void BuildingView_TakesOffTheRoof_ThenTheWalls_ThenPutsThemBack()
+        {
+            using var world = new Unity.Entities.World("BuildingView");
+            EntityManager em = world.EntityManager;
+            Entity site = em.CreateEntity(typeof(Hearth.Voxels.Construction.ConstructionSite));
+            em.SetComponentData(site, new Hearth.Voxels.Construction.ConstructionSite { Status = Hearth.Voxels.Construction.SiteStatus.Complete });
+            DynamicBuffer<Hearth.Voxels.Construction.BuildTask> tasks = em.AddBuffer<Hearth.Voxels.Construction.BuildTask>(site);
+            void Add(int y, Hearth.Voxels.Construction.BuildStage stage) =>
+                tasks.Add(new Hearth.Voxels.Construction.BuildTask { Voxel = new int3(5, y, 5), Block = BlockIds.Planks, Stage = stage, Done = true });
+            Add(10, Hearth.Voxels.Construction.BuildStage.Foundation);
+            Add(11, Hearth.Voxels.Construction.BuildStage.Walls);
+            Add(12, Hearth.Voxels.Construction.BuildStage.Walls);
+            Add(13, Hearth.Voxels.Construction.BuildStage.Walls);
+            Add(14, Hearth.Voxels.Construction.BuildStage.Roof);
+            try
+            {
+                BuildingViewMode mode = BuildingView.Next(BuildingViewMode.Whole);
+                Assert.AreEqual(BuildingViewMode.NoRoof, mode, "first V: no roofs");
+                BuildingView.Set(em, mode);
+                Assert.IsTrue(BuildingView.Hides(new int3(5, 14, 5)), "the roof is off");
+                Assert.IsFalse(BuildingView.Hides(new int3(5, 13, 5)), "the walls stay");
+
+                mode = BuildingView.Next(mode);
+                Assert.AreEqual(BuildingViewMode.LowWalls, mode, "second V: low walls");
+                BuildingView.Set(em, mode);
+                Assert.IsTrue(BuildingView.Hides(new int3(5, 13, 5)));
+                Assert.IsTrue(BuildingView.Hides(new int3(5, 12, 5)));
+                Assert.IsFalse(BuildingView.Hides(new int3(5, 11, 5)), "the first row of the walls stays");
+                Assert.IsFalse(BuildingView.Hides(new int3(5, 10, 5)), "and the floor");
+
+                mode = BuildingView.Next(mode);
+                Assert.AreEqual(BuildingViewMode.Whole, mode, "third V: back to normal");
+                BuildingView.Set(em, mode);
+                Assert.IsFalse(BuildingView.Hides(new int3(5, 14, 5)));
+                Assert.IsFalse(BuildingView.Active);
+            }
+            finally
+            {
+                BuildingView.Dispose();
+            }
+        }
+
+        [Test]
+        public void Keys_CanBeChanged_ConflictsSwap_AndTheChoiceIsKept()
+        {
+            var map = new KeyMap();
+            Assert.AreEqual("C", map.Get(GameAction.Citizens), "today's keys are the defaults");
+            var seen = new HashSet<string>();
+            foreach (GameAction a in System.Enum.GetValues(typeof(GameAction)))
+            {
+                Assert.IsTrue(seen.Add(map.Get(a)), $"{a}: no two actions share a default key");
+                Assert.IsNotEmpty(KeyMap.Label(a));
+            }
+
+            // Citizens from C to N: N was "show all names", which takes C instead (and says so).
+            GameAction? taken = map.Set(GameAction.Citizens, "N");
+            Assert.AreEqual(GameAction.Names, taken, "the conflict is reported");
+            Assert.AreEqual("N", map.Get(GameAction.Citizens));
+            Assert.AreEqual("C", map.Get(GameAction.Names), "the two swapped");
+
+            KeyMap again = KeyMap.Load(map.Save());
+            Assert.AreEqual("N", again.Get(GameAction.Citizens), "kept in the preferences text");
+            Assert.AreEqual("C", again.Get(GameAction.Names));
+            Assert.AreEqual("I", again.Get(GameAction.City), "the rest stays at the defaults");
+            Assert.AreEqual("1", KeyMap.KeyLabel("Digit1"));
+            Assert.AreEqual("[", KeyMap.KeyLabel("LeftBracket"));
+
+            again.Reset();
+            Assert.AreEqual("C", again.Get(GameAction.Citizens));
+            Assert.AreEqual("", again.Save(), "nothing to keep when everything is the default");
+            Assert.AreEqual("I", KeyMap.Load("City=;Nonsense=X;=Y").Get(GameAction.City), "rubbish is ignored");
+        }
+
+        [Test]
+        public void PinnedItems_AreKept_UpToSix_AndUnpinAgain()
+        {
+            var pins = ItemPins.Parse("");
+            Assert.IsTrue(ItemPins.Toggle(pins, Item.Log));
+            Assert.IsTrue(ItemPins.Toggle(pins, Item.Bread));
+            Assert.AreEqual(new[] { Item.Log, Item.Bread }, pins.ToArray());
+            // Kept as text in the preferences, and read back the same.
+            List<Item> again = ItemPins.Parse(ItemPins.Format(pins));
+            Assert.AreEqual(pins, again);
+            Assert.IsTrue(ItemPins.Toggle(again, Item.Log), "a second click unpins");
+            Assert.AreEqual(new[] { Item.Bread }, again.ToArray());
+
+            for (int i = 0; again.Count < ItemPins.Max; i++)
+                if ((Item)i != Item.Bread) ItemPins.Toggle(again, (Item)i);
+            Assert.IsFalse(ItemPins.Toggle(again, Item.ApplePie), "no seventh pin");
+            Assert.AreEqual(ItemPins.Max, again.Count);
+
+            // Rubbish or items that no longer exist in an old preferences text are dropped.
+            Assert.AreEqual(new[] { Item.Stone }, ItemPins.Parse("x, 999, -1, 2, 2").ToArray());
+        }
+
+        [Test]
+        public void ChangingTheLooks_KeepsTheAttributes_AndOldSavesKeepTheirColours()
+        {
+            const uint look = 123456789u;
+            uint face = Appearance.FromLook(look);
+            uint redder = Appearance.With(face, hair: Appearance.Hairs - 1);
+            Assert.AreEqual(Appearance.Hairs - 1, Appearance.Hair(redder));
+            Assert.AreEqual(Appearance.Style(face), Appearance.Style(redder), "only the hair changed");
+            var villager = new Hearth.Village.Villager { Look = look, Face = redder };
+            Assert.AreEqual(VillagerStats.FromLook(look), VillagerStats.FromLook(villager.Look), "the attributes come from the look, not the face");
+            Assert.AreEqual(redder, villager.VisualLook);
+
+            // A villager from an older save has no face: the looks are derived as they always were.
+            var old = new Hearth.Village.Villager { Look = look };
+            Assert.AreEqual(look, old.VisualLook);
+            Assert.AreEqual((int)((look >> 4) % Appearance.OldHairs), Appearance.Hair(old.VisualLook));
+
+            int reds = 0;
+            for (uint l = 1; l < 2000; l++) if (Appearance.Hair(Appearance.FromLook(l * 2654435761u)) >= Appearance.OldHairs) reds++;
+            Assert.Greater(reds, 50, "red hair turns up among new villagers");
+        }
+
         // ------------------------------------------------------------------ attributes
 
         [Test]
@@ -53,6 +252,101 @@ namespace Hearth.Voxels.Tests
         }
 
         // ------------------------------------------------------------------ hidden faces
+
+        [Test]
+        public void BlockColours_StayClearOfTheStrataBands_AndTheUnknownColour()
+        {
+            Assert.LessOrEqual(BlockIds.Count * 3, 128, "three colours a block, below the strata bands at 128");
+            Assert.Less(BlockCatalog.StrataIndex(BlockIds.SandstoneDark, 2), BlockCatalog.UnknownIndex(BlockFace.Top));
+        }
+
+        [Test]
+        public void Seasons_FollowTheDays_AndWinterRestsTheFields()
+        {
+            WorldTime At(int day, float hour) => new WorldTime { Seconds = WorldTime.DayLength * (day - 1 + hour / 24.0) };
+            Assert.AreEqual(Season.Spring, At(1, 10).Season);
+            Assert.AreEqual(Season.Spring, At(6, 10).Season);
+            Assert.AreEqual(Season.Summer, At(7, 10).Season, "day 7 is summer");
+            Assert.AreEqual(Season.Winter, At(19, 10).Season);
+            Assert.AreEqual(Season.Spring, At(25, 10).Season, "and round again");
+            Assert.AreEqual(0f, Seasons.Growth(Season.Winter));
+            Assert.IsFalse(Seasons.CanSow(Season.Winter));
+            Assert.IsTrue(At(19, 19.5f).IsNight, "winter nights come early");
+            Assert.IsFalse(At(7, 21.5f).IsNight, "summer evenings are long");
+            Assert.IsTrue(At(1, 21.5f).IsNight, "spring: from nine");
+            Assert.Greater(Seasons.DryHours(Season.Summer).x, Seasons.DryHours(Season.Spring).x, "spring rains more often");
+        }
+
+        [Test]
+        public void TheForecast_MatchesTheWeatherThatComes_AndSnowOnlyFallsInWinter()
+        {
+            const float Hour = WorldTime.DayLength / 24f;
+            int checkedDays = 0, snowOutOfWinter = 0, snowInWinter = 0;
+            var w = new Weather { Until = 10 * Hour, Seed = 0x9E3779B9u };
+            var forecast = new WeatherKind[3];
+            double t = 0;
+            for (int day = 0; day < 48; day++)
+            {
+                double morning = day * WorldTime.DayLength;
+                // Bring the weather up to this morning, then tell the next three days.
+                while (w.Until <= morning) WeatherSystem.Advance(ref w, w.Until);
+                WeatherSystem.Forecast(w, morning, forecast);
+                // Live the three days and see what they were, by the same rule.
+                Weather live = w;
+                var seen = new WeatherKind[3];
+                var wetSeen = new bool[3];
+                double at = morning;
+                for (int step = 0; step < 3 * 24 * 60; step++, at += Hour / 60)
+                {
+                    while (live.Until <= at) WeatherSystem.Advance(ref live, live.Until);
+                    int d = (int)((at - morning) / WorldTime.DayLength);
+                    double hour = (at - morning - d * WorldTime.DayLength) / Hour;
+                    bool wet = live.Raining || live.Kind == WeatherKind.Snow;
+                    if (live.Kind == WeatherKind.Snow)
+                    {
+                        if (new WorldTime { Seconds = at }.Season == Season.Winter) snowInWinter++;
+                        else snowOutOfWinter++;
+                    }
+                    if (hour >= 6 && hour < 20 && wet)
+                    {
+                        if (!wetSeen[d] || Rank(live.Kind) > Rank(seen[d])) seen[d] = live.Kind;
+                        wetSeen[d] = true;
+                    }
+                    else if (System.Math.Abs(hour - 12) < 1e-6 && !wetSeen[d]) seen[d] = live.Kind;
+                }
+                for (int d = 0; d < 3; d++)
+                {
+                    if (!wetSeen[d] && IsWetKind(seen[d])) continue;
+                    Assert.AreEqual(seen[d], forecast[d], $"day {day + 1} + {d}: the forecast told {forecast[d]}, it was {seen[d]}");
+                    checkedDays++;
+                }
+            }
+            Assert.Greater(checkedDays, 100);
+            Assert.AreEqual(0, snowOutOfWinter, "snow only in winter");
+            Assert.Greater(snowInWinter, 0, "and some in winter");
+
+            static int Rank(WeatherKind k) => k == WeatherKind.Storm ? 3 : k == WeatherKind.Snow ? 2 : k == WeatherKind.Rain ? 1 : 0;
+            static bool IsWetKind(WeatherKind k) => k == WeatherKind.Rain || k == WeatherKind.Storm || k == WeatherKind.Snow;
+        }
+
+        [Test]
+        public void Spring_RainsMoreThanSummer_OverFortyDays()
+        {
+            _world = new Unity.Entities.World("Seasons");
+            _em = _world.EntityManager;
+            Entity colony = Hearth.Voxels.Construction.Colony.Ensure(_em);
+            WeatherSystem weather = _world.CreateSystemManaged<WeatherSystem>();
+            var rainHours = new float[4];
+            for (int h = 0; h < 40 * 24 * 4; h++)
+            {
+                var time = new WorldTime { Seconds = h * WorldTime.DayLength / 96.0 }; // quarter hours
+                _em.SetComponentData(colony, time);
+                weather.Update();
+                if (WeatherSystem.IsRaining(_em)) rainHours[(int)time.Season] += 0.25f;
+            }
+            UnityEngine.Debug.Log($"[Seasons] rain hours in 40 days: spring {rainHours[0]}, summer {rainHours[1]}, autumn {rainHours[2]}, winter {rainHours[3]}");
+            Assert.Greater(rainHours[0], rainHours[1], "spring is wetter than summer");
+        }
 
         [Test]
         public void HiddenFace_IsDrawnInTheUnknownColour()
@@ -158,6 +452,27 @@ namespace Hearth.Voxels.Tests
                 && p.z >= min.z - 1e-4f && p.z <= max.z + 1e-4f;
         }
 
+        /// <summary>Cutting the view floor by floor: up from no cut shows the ground floor, Shift
+        /// steps a floor, past the tallest building the cut goes; down goes under the ground.</summary>
+        [Test]
+        public void ViewCut_StepsThroughTheFloors_AndUnderTheGround()
+        {
+            const int surface = 10, top = 22;
+            int up = ViewSlice.Step(ViewSlice.Off, surface, +1, false, top);
+            Assert.AreEqual(surface + 1, up, "up from no cut: just above the ground");
+            Assert.AreEqual("Térreo", ViewSlice.Describe(up, surface));
+            Assert.AreEqual(up + 1, ViewSlice.Step(up, surface, +1, false, top));
+            int floor = ViewSlice.Step(up, surface, +1, true, top);
+            Assert.AreEqual(up + ViewSlice.FloorHeight, floor, "Shift steps a whole floor");
+            Assert.AreEqual("1º andar", ViewSlice.Describe(floor, surface));
+            Assert.AreEqual(ViewSlice.Off, ViewSlice.Step(top, surface, +1, false, top), "past the buildings the cut goes");
+            Assert.AreEqual(ViewSlice.Off, ViewSlice.Step(surface + 1, surface, +1, false, int.MinValue), "with no building, one step up is the end");
+            int down = ViewSlice.Step(ViewSlice.Off, surface, -1, false, top);
+            Assert.AreEqual(surface - 2, down, "down from no cut lifts off the grass and topsoil");
+            Assert.AreEqual("Subsolo 2", ViewSlice.Describe(down, surface));
+            Assert.AreEqual("Superfície", ViewSlice.Describe(ViewSlice.Off, surface));
+        }
+
         [Test]
         public void UnexploredCave_LooksLikeRock_UntilAVillagerSeesIt()
         {
@@ -170,6 +485,87 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(revealed, 0);
             Tick();
             Assert.AreEqual(0, UnknownVertices(CaveSub, InCave), "once seen, the cave shows its real colours");
+        }
+
+        [Test]
+        public void ReachingACave_IsToldExactlyOnce()
+        {
+            _world = new Unity.Entities.World("CaveFound");
+            _em = _world.EntityManager;
+            // A whole map (a tiny one is all sea): its caves are where the generator puts them.
+            VoxelWorldBootstrap.CreateWorld(_em, VoxelWorldBootstrap.DefaultConfig(5));
+            Entity colony = Hearth.Voxels.Construction.Colony.Ensure(_em);
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(_em);
+            FeatureSite cave = default;
+            bool any = false;
+            for (ulong seed = 5; seed < 40 && !any; seed++)
+            {
+                if (seed > 5)
+                {
+                    _world.Dispose();
+                    _world = new Unity.Entities.World("CaveFound");
+                    _em = _world.EntityManager;
+                    VoxelWorldBootstrap.CreateWorld(_em, VoxelWorldBootstrap.DefaultConfig(seed));
+                    colony = Hearth.Voxels.Construction.Colony.Ensure(_em);
+                    ctx = VoxelWorldBootstrap.TerrainContextOf(_em);
+                }
+                for (int cz = 0; cz < 3 && !any; cz++)
+                for (int cx = 0; cx < 3 && !any; cx++)
+                    if (TerrainGenerator.TryGetFeatureSite(new int2(cx, cz), ctx, out FeatureSite s) && (s.Kind == FeatureKind.Cavern || s.Kind == FeatureKind.CaveMouth))
+                    { cave = s; any = true; }
+            }
+            Assert.IsTrue(any, "a cavern somewhere");
+            var inside = new int3((int)cave.ChamberCentre.x, cave.LowerLevel + 2, (int)cave.ChamberCentre.y);
+            int before = ColonyLog.Count(_em);
+            Assert.IsTrue(CaveDiscovery.Discover(_em, colony, inside), "the first sight of it");
+            Assert.IsFalse(CaveDiscovery.Discover(_em, colony, inside + new int3(2, 0, 1)), "the same cave again: nothing new");
+            Assert.AreEqual(before + 1, ColonyLog.Count(_em), "exactly one message");
+            Assert.IsFalse(CaveDiscovery.Discover(_em, colony, new int3(-5000, 0, -5000)), "far from any cave");
+            Assert.AreEqual(1, CaveDiscovery.Count(_em, colony));
+        }
+
+        [Test]
+        public void OreOnACliff_LooksLikeRock_UntilAVillagerPassesBy()
+        {
+            _world = new Unity.Entities.World("OreSeen");
+            _em = _world.EntityManager;
+            _world.CreateSystem<BlockRegistrySystem>();
+            _streaming = _world.CreateSystem<SubchunkStreamingSystem>();
+            _edit = _world.CreateSystem<VoxelEditSystem>();
+            _render = _world.CreateSystemManaged<SubchunkRenderSystem>();
+            var config = VoxelWorldBootstrap.DefaultConfig(5);
+            config.WorldSizeInColumns = new int2(4, 4);
+            VoxelWorldBootstrap.CreateWorld(_em, config);
+            // One deep block of rock with nothing loaded above it: a pit open to the sky (not underground).
+            var sub = new int3(2, -8, 2);
+            VoxelWorldBootstrap.RequestLoad(_em, sub);
+            Tick();
+            int top = sub.y * 16 + 15;
+            for (int x = 36; x <= 39; x++)
+            for (int y = top - 5; y <= top; y++)
+            for (int z = 36; z <= 39; z++)
+                VoxelWorldBootstrap.RequestEdit(_em, new int3(x, y, z), BlockIds.Air);
+            var oreAt = new int3(35, top - 3, 37); // in the pit's west wall, facing the open pit
+            VoxelWorldBootstrap.RequestEdit(_em, oreAt, BlockIds.Iron);
+            Tick();
+            Tick();
+            int IronVertices()
+            {
+                Assert.IsTrue(_render.TryGetMesh(sub, out Mesh mesh));
+                var iron = new List<Vector2>();
+                for (int f = 0; f < 3; f++) iron.Add((Vector2)(float2)UvOf(BlockCatalog.PaletteIndex(BlockIds.Iron, (BlockFace)f)));
+                int n = 0;
+                foreach (Vector2 uv in mesh.uv)
+                    foreach (Vector2 u in iron)
+                        if ((uv - u).sqrMagnitude < 1e-8f) n++;
+                return n;
+            }
+            VoxelReader reader = VoxelReader.Create(_em);
+            Assert.IsFalse(Exploration.IsUnderground(ref reader, new int3(37, top - 3, 37)), "open to the sky");
+            Assert.AreEqual(0, IronVertices(), "nobody has been here: the vein looks like rock");
+            Assert.Greater(Exploration.Reveal(_em, ref reader, new int3(37, top - 3, 37)), 0);
+            Tick();
+            Assert.Greater(IronVertices(), 0, "a villager stood in the pit: the iron shows");
         }
 
         [Test]

@@ -38,7 +38,7 @@ namespace Hearth.Voxels
             else return false;
 
             TerrainColumn c = TerrainGenerator.Column(column.x, column.y, ctx);
-            if (c.HasWater || c.Rocky || c.Biome == Biome.Desert || c.HasCave) return false;
+            if (c.HasWater || c.Rocky || c.Biome == Biome.Desert) return false;
             if (c.Biome == Biome.Cold && kind != Tuft) kind = Tuft;
             // A patch of flowers is mostly one colour (one per 12 x 12 columns), a few others in it.
             uint v = h >> 24;

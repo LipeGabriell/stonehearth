@@ -28,6 +28,8 @@ namespace Hearth.Voxels
         bool _hasLast;
 
         public VoxelWorldConfig Config => _config;
+        /// <summary>The world has roads (see RoadIndex).</summary>
+        public bool Roads;
 
         public static VoxelReader Create(EntityManager em)
         {
@@ -43,6 +45,7 @@ namespace Hearth.Voxels
                 _blocks = registryQuery.GetSingleton<BlockRegistry>().Value,
                 _objects = objectsQuery.IsEmpty ? default : objectsQuery.GetSingleton<Mechanics.MechanicsState>().Occupancy,
                 _passable = objectsQuery.IsEmpty ? default : objectsQuery.GetSingleton<Mechanics.MechanicsState>().Passable,
+                Roads = RoadIndex.Has(em),
             };
         }
 
@@ -81,6 +84,14 @@ namespace Hearth.Voxels
                 _hasLast = true;
             }
             return _lastCells[VoxelMath.LocalIndex(voxel - sub * _config.SubchunkSize, _config.SubchunkSize)].Block;
+        }
+
+        /// <summary>How much water stands in a loaded voxel (0 if none, unloaded or the subchunk has no water layer).</summary>
+        public byte Water(int3 voxel)
+        {
+            if (!Locate(voxel, out Entity entity, out int index) || !_em.Exists(entity) || !_em.HasBuffer<WaterCell>(entity)) return 0;
+            DynamicBuffer<WaterCell> water = _em.GetBuffer<WaterCell>(entity, true);
+            return index < water.Length ? water[index].Amount : (byte)0;
         }
 
         public bool IsSolidBlock(ushort block)

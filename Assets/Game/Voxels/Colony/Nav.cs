@@ -158,7 +158,7 @@ namespace Hearth.Village
                         if (!Clear(ref w, new int3(p.x + d.x, p.y, p.z), CharacterScale.BodyCells)) continue;
                         if (!Clear(ref w, new int3(p.x, p.y, p.z + d.y), CharacterScale.BodyCells)) continue;
                     }
-                    result.Add(new Neighbour { Cell = q, Cost = (diagonal ? 1.414f : 1f) + math.abs(dy) * 0.6f });
+                    result.Add(new Neighbour { Cell = q, Cost = (diagonal ? 1.414f : 1f) * FloorFactor(w.Block(q - new int3(0, 1, 0))) + math.abs(dy) * 0.6f });
                     break;
                 }
             }
@@ -262,7 +262,22 @@ namespace Hearth.Village
         /// start and ends on a goal. False if none can be reached within MaxExpansions. Only the
         /// goals may be inside a placed object; the start may be too (getting up from a chair).
         /// </summary>
+        /// <summary>Benchmarks: searches run, how many failed, and their total time (Stopwatch ticks).</summary>
+        public static long SearchTicks;
+        public static int Searches, Failures, FailedExpansions;
+
         public static bool FindPath(ref VoxelReader w, int3 start, IReadOnlyList<int3> goals, List<int3> path)
+        {
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            int before = Expansions;
+            bool found = Search(ref w, start, goals, path);
+            SearchTicks += System.Diagnostics.Stopwatch.GetTimestamp() - t0;
+            Searches++;
+            if (!found) { Failures++; FailedExpansions += Expansions - before; }
+            return found;
+        }
+
+        static bool Search(ref VoxelReader w, int3 start, IReadOnlyList<int3> goals, List<int3> path)
         {
             path.Clear();
             if (goals.Count == 0) return false;
@@ -273,7 +288,8 @@ namespace Hearth.Village
             s_came.Clear();
             s_cost.Clear();
             s_cost[start] = 0f;
-            s_open.Push(Heuristic(start, goals), start);
+            float weight = w.Roads ? FastestFloor : 1f;
+            s_open.Push(Heuristic(start, goals) * weight, start);
             int expansions = 0;
             while (s_open.Count > 0 && expansions++ < MaxExpansions)
             {
@@ -298,7 +314,7 @@ namespace Hearth.Village
                     if (s_cost.TryGetValue(n.Cell, out float known) && known <= cost) continue;
                     s_cost[n.Cell] = cost;
                     s_came[n.Cell] = current;
-                    s_open.Push(cost + Heuristic(n.Cell, goals), n.Cell);
+                    s_open.Push(cost + Heuristic(n.Cell, goals) * weight, n.Cell);
                 }
             }
             return false;
@@ -315,6 +331,26 @@ namespace Hearth.Village
                 best = math.min(best, flat + d.y * 0.6f);
             }
             return goals.Count > 8 ? best * 0.5f : best; // stay admissible-ish with many goals
+        }
+
+        /// <summary>How much a step costs on this floor, against plain ground: roads, bricks and planks are
+        /// quicker, sand and tilled earth slower.</summary>
+        public static float FloorFactor(ushort floor) => floor switch
+        {
+            BlockIds.Road or BlockIds.StoneBrick or BlockIds.StoneBrickDark or BlockIds.SandstoneBrick or BlockIds.Planks => FastestFloor,
+            BlockIds.Sand or BlockIds.SandDark or BlockIds.Farmland => 1.2f,
+            _ => 1f,
+        };
+
+        /// <summary>The quickest floor's factor: the heuristic is scaled by it to stay admissible.</summary>
+        public const float FastestFloor = 0.7f;
+
+        /// <summary>Is there something solid over a villager standing here (a roof, a cave ceiling)?</summary>
+        public static bool IsSheltered(ref VoxelReader w, int3 feet, int up = 12)
+        {
+            for (int dy = 3; dy <= up; dy++)
+                if (w.IsSolid(feet + new int3(0, dy, 0))) return true;
+            return false;
         }
 
         /// <summary>Feet voxels a villager can walk to from some starting spots, nearest first, at most max.</summary>

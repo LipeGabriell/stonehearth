@@ -3,10 +3,18 @@ using Unity.Mathematics;
 
 namespace Hearth.Village
 {
+    public enum WeatherKind : byte { Clear, Rain, Storm, Snow, Fog, Wind }
+
     /// <summary>The weather over the colony: dry spells and showers, in game time.</summary>
     public struct Weather : IComponentData
     {
+        /// <summary>What this spell is (clear, rain, storm, snow, fog or wind).</summary>
+        public WeatherKind Kind;
         public bool Raining;
+        /// <summary>A storm: villagers out in the open go to shelter and wait.</summary>
+        public bool Heavy;
+        /// <summary>When the last rain stopped (world seconds): the fields stay damp a while.</summary>
+        public double LastRainEnd;
         /// <summary>World seconds (<see cref="WorldTime.Seconds"/>) when this spell ends.</summary>
         public double Until;
         public uint Seed;
@@ -34,11 +42,119 @@ namespace Hearth.Village
             }
             Weather w = EntityManager.GetComponentData<Weather>(colony);
             if (now < w.Until) return;
-            var random = new Random(w.Seed == 0 ? 1u : w.Seed);
-            w.Raining = !w.Raining;
-            w.Until = now + (w.Raining ? random.NextFloat(1f, 4f) : random.NextFloat(12f, 36f)) * Hour;
-            w.Seed = random.NextUInt();
+            Advance(ref w, now);
             EntityManager.SetComponentData(colony, w);
+        }
+
+        /// <summary>The next spell, from the weather's own seed (so it can be told in advance): a
+        /// wet spell (rain, a storm, or snow in winter) after a dry one (clear, fog or wind).</summary>
+        public static void Advance(ref Weather w, double now)
+        {
+            var random = new Random(w.Seed == 0 ? 1u : w.Seed);
+            bool wasWet = w.Raining || w.Kind == WeatherKind.Snow;
+            if (w.Raining) w.LastRainEnd = now;
+            Season season = new WorldTime { Seconds = now }.Season;
+            float roll = random.NextFloat();
+            if (!wasWet)
+                w.Kind = season == Season.Winter ? WeatherKind.Snow : roll < 0.3f ? WeatherKind.Storm : WeatherKind.Rain;
+            else
+                w.Kind = roll < 0.15f ? WeatherKind.Fog : roll < 0.3f ? WeatherKind.Wind : WeatherKind.Clear;
+            w.Raining = w.Kind == WeatherKind.Rain || w.Kind == WeatherKind.Storm;
+            w.Heavy = w.Kind == WeatherKind.Storm;
+            float2 dry = Seasons.DryHours(season);
+            bool wet = w.Raining || w.Kind == WeatherKind.Snow;
+            w.Until = now + (wet ? random.NextFloat(1f, 4f) : random.NextFloat(dry.x, dry.y)) * Hour;
+            // Snow stops when winter does.
+            if (w.Kind == WeatherKind.Snow)
+            {
+                double seasonLength = WorldTime.DaysPerSeason * (double)WorldTime.DayLength;
+                double winterEnds = (math.floor(now / seasonLength) + 1) * seasonLength;
+                w.Until = math.min(w.Until, winterEnds);
+            }
+            w.Seed = random.NextUInt();
+        }
+
+        /// <summary>The weather of the next days (today first): a wet spell touching a day's daylight
+        /// (6 h to 20 h) names the day, else the dry spell at noon. The same as the days will bring.</summary>
+        public static void Forecast(in Weather now, double at, WeatherKind[] days)
+        {
+            Weather w = now;
+            double dayStart = math.floor(at / WorldTime.DayLength) * WorldTime.DayLength;
+            double start = at;
+            for (int d = 0; d < days.Length; d++) days[d] = WeatherKind.Clear;
+            var noonSet = new bool[days.Length];
+            for (int guard = 0; guard < 64; guard++)
+            {
+                double end = w.Until;
+                for (int d = 0; d < days.Length; d++)
+                {
+                    double light0 = dayStart + d * WorldTime.DayLength + 6 * Hour, light1 = dayStart + d * WorldTime.DayLength + 20 * Hour;
+                    double noon = dayStart + d * WorldTime.DayLength + 12 * Hour;
+                    bool wet = w.Raining || w.Kind == WeatherKind.Snow;
+                    if (wet && start < light1 && end > light0)
+                    {
+                        if (Rank(w.Kind) > Rank(days[d]) || !IsWet(days[d])) days[d] = w.Kind;
+                    }
+                    else if (!wet && start <= noon && end > noon && !IsWet(days[d]))
+                    {
+                        days[d] = w.Kind;
+                        noonSet[d] = true;
+                    }
+                }
+                if (end > dayStart + days.Length * WorldTime.DayLength) break;
+                start = end;
+                Advance(ref w, end);
+            }
+        }
+
+        static bool IsWet(WeatherKind k) => k == WeatherKind.Rain || k == WeatherKind.Storm || k == WeatherKind.Snow;
+        static int Rank(WeatherKind k) => k == WeatherKind.Storm ? 3 : k == WeatherKind.Snow ? 2 : k == WeatherKind.Rain ? 1 : 0;
+
+        public static string Glyph(WeatherKind k) => k switch
+        {
+            WeatherKind.Rain => "☂",
+            WeatherKind.Storm => "⚡",
+            WeatherKind.Snow => "❄",
+            WeatherKind.Fog => "≈",
+            WeatherKind.Wind => "~",
+            _ => "☀",
+        };
+
+        public static string Name(WeatherKind k) => k switch
+        {
+            WeatherKind.Rain => "chuva",
+            WeatherKind.Storm => "tempestade",
+            WeatherKind.Snow => "neve",
+            WeatherKind.Fog => "neblina",
+            WeatherKind.Wind => "vento forte",
+            _ => "tempo bom",
+        };
+
+        public static WeatherKind KindNow(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(Weather));
+            return q.IsEmpty ? WeatherKind.Clear : q.GetSingleton<Weather>().Kind;
+        }
+
+        public static bool IsHeavy(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(Weather));
+            return !q.IsEmpty && q.GetSingleton<Weather>().Raining && q.GetSingleton<Weather>().Heavy;
+        }
+
+        /// <summary>How fast crops grow now: half as fast again in the rain and for six hours after,
+        /// a little slower after three dry days.</summary>
+        public static float GrowthFactor(in Weather w, double now)
+        {
+            if (w.Raining || (w.LastRainEnd > 0 && now - w.LastRainEnd < 6 * Hour)) return 1.5f;
+            if (w.LastRainEnd > 0 && now - w.LastRainEnd > 3 * WorldTime.DayLength) return 0.7f;
+            return 1f;
+        }
+
+        public static Weather Of(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(Weather));
+            return q.IsEmpty ? default : q.GetSingleton<Weather>();
         }
 
         /// <summary>Whether it is raining (false before the weather is set up).</summary>
@@ -49,13 +165,18 @@ namespace Hearth.Village
         }
 
         /// <summary>Tests and captures: rain now, or stop, for a while.</summary>
-        public static void Set(EntityManager em, bool raining, float hours)
+        public static void Set(EntityManager em, bool raining, float hours) => Set(em, raining, hours, false);
+
+        public static void Set(EntityManager em, bool raining, float hours, bool heavy)
         {
             using var q = em.CreateEntityQuery(typeof(WorldTime));
             Entity colony = q.GetSingletonEntity();
             double now = em.GetComponentData<WorldTime>(colony).Seconds;
             var w = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony) : new Weather { Seed = 7u };
+            if (w.Raining && !raining) w.LastRainEnd = now;
             w.Raining = raining;
+            w.Heavy = raining && heavy;
+            w.Kind = !raining ? WeatherKind.Clear : heavy ? WeatherKind.Storm : WeatherKind.Rain;
             w.Until = now + hours * Hour;
             if (em.HasComponent<Weather>(colony)) em.SetComponentData(colony, w);
             else em.AddComponentData(colony, w);

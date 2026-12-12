@@ -85,6 +85,33 @@ def bush(variant):
     return m
 
 
+def mushroom(variant):
+    """A clump of cave mushrooms, a fifth of a block per voxel like the bushes: two or three
+    stout stems in cream, rust-red caps in big blocks (lighter top, darker rim), no dots."""
+    m = Model(f"mushroom_{variant}")
+    stems = [(-1, 0, 3, 2), (2, 1, 2, 1)] if variant == 0 else [(0, -1, 3, 2), (-2, 1, 2, 1), (2, 2, 1, 1)]
+    for (x, z, h, cap) in stems:
+        m.box(x, 0, z, x, h - 1, z, "CREAM_SHADE")
+        m.box(x - cap, h, z - cap, x + cap, h, z + cap, "TERRACOTTA_DARK")
+        if cap > 1:
+            m.box(x - cap + 1, h + 1, z - cap + 1, x + cap - 1, h + 1, z + cap - 1, "TERRACOTTA")
+        else:
+            m.set(x, h + 1, z, "TERRACOTTA")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def sapling():
+    """A young tree just planted, a fifth of a block per voxel: a thin stem and two leaf blocks."""
+    m = Model("sapling")
+    m.box(0, 0, 0, 0, 5, 0, "BARK")
+    m.box(-2, 4, -1, -1, 5, 0, "OAK_LIGHT")
+    m.box(1, 6, 0, 2, 7, 1, "OAK")
+    m.box(-1, 7, -1, 0, 8, 0, "OAK_LIGHT")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
 def groups():
     """Every tree in two halves (wood, crown: the crown sways in the wind), the bushes, the
     fruit and the ground cover."""
@@ -95,7 +122,7 @@ def groups():
                 t = plan(size, v)
                 parts.append(t.model(f"{name}_{size}_{v}_wood", part="wood"))
                 parts.append(t.model(f"{name}_{size}_{v}_crown", part="crown"))
-    return [("flora", parts + [bush(v) for v in range(2)] + [fruit_model("apple"), fruit_model("orange")] + ground_cover())]
+    return [("flora", parts + [bush(v) for v in range(2)] + [mushroom(v) for v in range(2)] + [sapling()] + [fruit_model("apple"), fruit_model("orange")] + ground_cover())]
 
 
 # ------------------------------------------------------------------ oaks at 1:1

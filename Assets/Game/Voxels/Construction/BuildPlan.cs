@@ -46,6 +46,9 @@ namespace Hearth.Voxels.Construction
         /// <summary>Wall that gets the door: 0 = -z, 1 = +x, 2 = +z, 3 = -x; -1 for none.</summary>
         public int DoorSide;
         public bool Windows;
+        /// <summary>An upper storey: its floor rests on the walls below; no ground is cleared and no
+        /// foundation is laid.</summary>
+        public bool Upper;
 
         /// <summary>A small house: stone floor, plank walls six blocks tall (Stonehearth's walls) and a tiled gable roof.</summary>
         public static RoomSpec Cottage(int3 corner) => new RoomSpec
@@ -114,10 +117,16 @@ namespace Hearth.Voxels.Construction
             int y0 = spec.Corner.y;
             int top = y0 + spec.WallHeight;
 
-            // Foundation stage: clear the inside, lay the floor, fill under it.
+            // Foundation stage: clear the inside, lay the floor, fill under it. An upper storey only
+            // lays its floor, on the walls below, after them.
             for (int z = z0; z <= z1; z++)
             for (int x = x0; x <= x1; x++)
             {
+                if (spec.Upper)
+                {
+                    Add(plan, seen, new int3(x, y0, z), spec.Floor, BuildStage.Walls);
+                    continue;
+                }
                 bool perimeter = x == x0 || x == x1 || z == z0 || z == z1;
                 for (int y = y0 + 1; y <= top; y++)
                 {
@@ -199,6 +208,61 @@ namespace Hearth.Voxels.Construction
             seen.Dispose();
         }
 
+        /// <summary>The upper storey of a two-storey house: the same footprint on top of the walls,
+        /// no door, the roof moved up to it.</summary>
+        public static RoomSpec UpperOf(in RoomSpec ground)
+        {
+            RoomSpec upper = ground;
+            upper.Corner = ground.Corner + new int3(0, ground.WallHeight + 1, 0);
+            upper.Upper = true;
+            upper.DoorSide = -1;
+            return upper;
+        }
+
+        /// <summary>Can this room take a staircase inside (its longer inside run fits the climb)?</summary>
+        public static bool FitsStairs(in RoomSpec ground) => math.max(ground.Size.x, ground.Size.y) >= ground.WallHeight + 3;
+
+        /// <summary>A two-storey house: the ground room (no roof), the upper room on it (with the
+        /// roof), and a staircase along the inside of the back wall, one voxel a step, with a gap
+        /// in the upper floor over it wide enough for a villager.</summary>
+        public static void TwoStoreys(in RoomSpec ground, ref VoxelReader world, NativeList<PlannedVoxel> plan)
+        {
+            RoomSpec lower = ground;
+            RoomSpec upper = UpperOf(ground);
+            lower.RoofStyle = RoofStyle.None;
+            Room(lower, ref world, plan);
+            var upperPlan = new NativeList<PlannedVoxel>(512, Allocator.Temp);
+            Room(upper, ref world, upperPlan);
+
+            // The stairs run along the longer side, by the wall opposite the door's side.
+            bool alongX = ground.Size.x >= ground.Size.y;
+            int3 c = ground.Corner;
+            int3 step = alongX ? new int3(1, 0, 0) : new int3(0, 0, 1);
+            int3 start = alongX ? new int3(c.x + 1, c.y, c.z + ground.Size.y - 2) : new int3(c.x + ground.Size.x - 2, c.y, c.z + 1);
+            if (ground.DoorSide == 2 && alongX) start.z = c.z + 1;
+            if (ground.DoorSide == 1 && !alongX) start.x = c.x + 1;
+            int rise = ground.WallHeight;
+            var stairs = new NativeHashSet<int3>(rise * 4, Allocator.Temp);
+            var gap = new NativeHashSet<int3>(rise, Allocator.Temp);
+            for (int i = 1; i <= rise; i++)
+            {
+                int3 block = start + step * (i - 1) + new int3(0, i, 0);
+                stairs.Add(block);
+                // Room over the step for the body (and the step up to the next one): cut the upper floor there.
+                if (block.y + 1 + CharacterScale.BodyCells >= upper.Corner.y)
+                    gap.Add(new int3(block.x, upper.Corner.y, block.z));
+            }
+            // Under the stairs it stays clear; the lower plan's clearing must not fight the steps.
+            for (int i = plan.Length - 1; i >= 0; i--)
+                if (stairs.Contains(plan[i].Voxel)) plan.RemoveAtSwapBack(i);
+            foreach (int3 s in stairs) plan.Add(new PlannedVoxel { Voxel = s, Block = ground.Floor, Stage = BuildStage.Walls });
+            foreach (PlannedVoxel p in upperPlan)
+                if (!gap.Contains(p.Voxel)) plan.Add(p);
+            upperPlan.Dispose();
+            stairs.Dispose();
+            gap.Dispose();
+        }
+
         /// <summary>The room's door and windows: the lower cell of each opening and its outward orientation
         /// (wall 0 = -z faces out with orientation 4, 1 = +x with 6, 2 = +z with 0, 3 = -x with 2).</summary>
         public static void Openings(in RoomSpec spec, DynamicBuffer<SiteOpening> openings)
@@ -223,6 +287,95 @@ namespace Hearth.Voxels.Construction
                 }
                 openings.Add(new SiteOpening { Cell = cell, Orientation = orientation, Door = door });
             }
+        }
+
+        /// <summary>A straight wall: the columns from A to B along the row they share (x or z,
+        /// whichever is longer), Height voxels tall from A's level.</summary>
+        public static void WallLine(int3 a, int3 b, int height, ushort block, NativeList<PlannedVoxel> plan)
+        {
+            int3 d = b - a;
+            bool alongX = math.abs(d.x) >= math.abs(d.z);
+            int from = alongX ? math.min(a.x, b.x) : math.min(a.z, b.z), to = alongX ? math.max(a.x, b.x) : math.max(a.z, b.z);
+            for (int c = from; c <= to; c++)
+            for (int h = 0; h < height; h++)
+                plan.Add(new PlannedVoxel
+                {
+                    Voxel = alongX ? new int3(c, a.y + h, a.z) : new int3(a.x, a.y + h, c),
+                    Block = block,
+                    Stage = BuildStage.Walls,
+                });
+        }
+
+        /// <summary>Would taking these voxels out leave something built hanging? Everything solid
+        /// touching them must still reach natural ground through what stays.</summary>
+        public static PlanCheck CheckRemoval(NativeHashSet<int3> removed, ref VoxelReader world, int limit = 6000)
+        {
+            var check = new PlanCheck();
+            var seen = new NativeHashSet<int3>(256, Allocator.Temp);
+            var queue = new NativeQueue<int3>(Allocator.Temp);
+            foreach (int3 r in removed)
+            for (int f = 0; f < 6; f++)
+            {
+                int3 start = r + VoxelMath.FaceDirections[f];
+                if (removed.Contains(start) || !world.IsStructural(start) || Exploration.IsNaturalGround(world.Block(start))) continue;
+                // Walk what is built from here: is natural ground reached?
+                seen.Clear();
+                queue.Clear();
+                seen.Add(start);
+                queue.Enqueue(start);
+                bool grounded = false;
+                while (!grounded && queue.TryDequeue(out int3 v) && seen.Count < limit)
+                    for (int g = 0; g < 6 && !grounded; g++)
+                    {
+                        int3 n = v + VoxelMath.FaceDirections[g];
+                        if (removed.Contains(n) || !world.IsStructural(n)) continue;
+                        if (Exploration.IsNaturalGround(world.Block(n))) { grounded = true; break; }
+                        if (seen.Add(n)) queue.Enqueue(n);
+                    }
+                if (!grounded && seen.Count < limit)
+                {
+                    if (check.ProblemCount++ == 0) check.FirstProblem = start;
+                    check.Problem = PlanProblem.Floating;
+                }
+            }
+            seen.Dispose();
+            queue.Dispose();
+            return check;
+        }
+
+        /// <summary>A new door or window in a finished room's wall at a clicked wall voxel: the
+        /// cells to open and the part to fit. False where it does not fit (a corner, off the wall,
+        /// too near the corners, a wall too low).</summary>
+        public static bool OpeningAt(in RoomSpec spec, int3 wallVoxel, bool door, NativeList<int3> cells, out SiteOpening opening)
+        {
+            opening = default;
+            cells.Clear();
+            int x0 = spec.Corner.x, z0 = spec.Corner.z;
+            int x1 = x0 + spec.Size.x - 1, z1 = z0 + spec.Size.y - 1;
+            int x = wallVoxel.x, z = wallVoxel.z;
+            int side = z == z0 && x > x0 && x < x1 ? 0 : x == x1 && z > z0 && z < z1 ? 1 : z == z1 && x > x0 && x < x1 ? 2 : x == x0 && z > z0 && z < z1 ? 3 : -1;
+            if (side < 0) return false;
+            int along = side == 0 || side == 2 ? x : z;
+            int lo = side == 0 || side == 2 ? x0 + 1 : z0 + 1, hi = side == 0 || side == 2 ? x1 - 1 : z1 - 1;
+            int width = door ? DoorWidth : WindowWidth;
+            int start = door ? along - DoorWidth / 2 : along;
+            if (start < lo || start + width - 1 > hi) return false;
+            int bottom = door ? 1 : 2, top = door ? DoorHeight : 3;
+            if (top >= spec.WallHeight) return false;
+            for (int a = start; a < start + width; a++)
+            for (int h = bottom; h <= top; h++)
+                cells.Add(side == 0 || side == 2 ? new int3(a, spec.Corner.y + h, side == 0 ? z0 : z1) : new int3(side == 1 ? x1 : x0, spec.Corner.y + h, a));
+            byte orientation = side switch { 0 => (byte)4, 1 => (byte)6, 2 => (byte)0, _ => (byte)2 };
+            int3 anchor = side == 0 || side == 2 ? new int3(door ? along : start, spec.Corner.y + bottom, side == 0 ? z0 : z1)
+                                                 : new int3(side == 1 ? x1 : x0, spec.Corner.y + bottom, door ? along : start);
+            if (!door)
+            {
+                int3 alongDir = side == 0 || side == 2 ? new int3(1, 0, 0) : new int3(0, 0, 1);
+                int3 right = Hearth.Voxels.Mechanics.Directions.RotateOffset(new int3(1, 0, 0), orientation);
+                if (!right.Equals(alongDir)) anchor += alongDir;
+            }
+            opening = new SiteOpening { Cell = anchor, Orientation = orientation, Door = door };
+            return true;
         }
 
         /// <summary>Door (centre of its wall, DoorHeight tall) and windows (centre of the other
@@ -254,7 +407,10 @@ namespace Hearth.Voxels.Construction
         /// through face-connected planned voxels. Ground is anything structural that the plan does
         /// not clear. No stress or collapse: just "nothing floats".
         /// </summary>
-        public static PlanCheck Check(NativeArray<PlannedVoxel> plan, ref VoxelReader world)
+        public static PlanCheck Check(NativeArray<PlannedVoxel> plan, ref VoxelReader world) => Check(plan, ref world, default);
+
+        /// <summary>The check, also listing every voxel with a problem (when the list is given).</summary>
+        public static PlanCheck Check(NativeArray<PlannedVoxel> plan, ref VoxelReader world, NativeList<int3> problems)
         {
             var check = new PlanCheck();
             if (plan.Length == 0)
@@ -271,6 +427,7 @@ namespace Hearth.Voxels.Construction
                 {
                     if (check.ProblemCount++ == 0) check.FirstProblem = p.Voxel;
                     check.Problem = PlanProblem.NotLoaded;
+                    if (problems.IsCreated) problems.Add(p.Voxel);
                 }
                 if (p.Block == BlockIds.Air) cleared.Add(p.Voxel);
                 else solid.Add(p.Voxel);
@@ -310,6 +467,7 @@ namespace Hearth.Voxels.Construction
                 if (p.Block == BlockIds.Air || reached.Contains(p.Voxel)) continue;
                 if (check.ProblemCount++ == 0) check.FirstProblem = p.Voxel;
                 check.Problem = PlanProblem.Floating;
+                if (problems.IsCreated) problems.Add(p.Voxel);
             }
 
             solid.Dispose();

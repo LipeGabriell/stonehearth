@@ -123,15 +123,18 @@ namespace Hearth.Voxels.Tests
             const int cells = 16; // 3072 x 3072 voxels
             using var terrain = TerrainFor(seed, cells);
             TerrainContext ctx = SitesFor(terrain, cells);
-            var sites = SitesIn(ctx, cells);
+            var all = SitesIn(ctx, cells);
             ctx.Sites.Dispose();
+            // Caverns lie deep under the ground, not on a wall: checked in GeologyAndCaveTests.
+            var sites = all.Where(s => s.Kind != FeatureKind.Cavern).ToList();
+            int caverns = all.Count - sites.Count;
             int valleys = sites.Count(s => s.Kind == FeatureKind.Valley);
             int caves = sites.Count(s => s.Kind == FeatureKind.CaveMouth);
             float minDistance = float.MaxValue;
             for (int i = 0; i < sites.Count; i++)
             for (int j = i + 1; j < sites.Count; j++)
                 minDistance = math.min(minDistance, math.distance(sites[i].Anchor, sites[j].Anchor));
-            UnityEngine.Debug.Log($"[features seed {seed}] {sites.Count} in {cells * cells} cells: {valleys} valleys, {caves} cave mouths; closest pair {minDistance:F0} voxels apart");
+            UnityEngine.Debug.Log($"[features seed {seed}] {sites.Count} in {cells * cells} cells: {valleys} valleys, {caves} cave mouths, plus {caverns} caverns; closest pair {minDistance:F0} voxels apart");
 
             Assert.That(sites.Count, Is.InRange(cells * cells / 10, cells * cells / 2), "features are occasional");
             Assert.Greater(valleys, 0);

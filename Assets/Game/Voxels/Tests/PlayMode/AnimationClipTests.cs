@@ -147,12 +147,16 @@ namespace Hearth.Voxels.Tests
             Put(PartKind.Table, new int3(8, 0, 14));
             Entity chair = Put(PartKind.Chair, new int3(12, 0, 14));
             Entity window = Put(PartKind.Window, new int3(32, 1, 20));
+            Entity forge = Put(PartKind.Forge, new int3(6, 0, 20));
+            Entity anvil = Put(PartKind.Anvil, new int3(9, 0, 20));
+            Entity masonBench = Put(PartKind.MasonBench, new int3(12, 0, 20));
+            Entity dummy = Put(PartKind.TrainingDummy, new int3(16, 0, 21));
             foreach (int x in new[] { 30, 33, 38 }) Put(PartKind.Door, new int3(x, 0, 25));
 
             // Villagers: one of each trade at work, two carrying, one asleep on the floor and one in
             // bed, one standing, a trader; one at each station where the game puts them to work (a
             // free cell beside it, facing it); and a sawyer at the saw.
-            Profession[] jobs = { Profession.Worker, Profession.Woodcutter, Profession.Miner, Profession.Farmer, Profession.Carpenter, Profession.Cook };
+            Profession[] jobs = { Profession.Worker, Profession.Woodcutter, Profession.Miner, Profession.Farmer, Profession.Carpenter, Profession.Cook, Profession.Fisher };
             var poses = new List<(Entity v, float3 at, float heading, bool working, bool sleeping, int carry, Entity station)>();
             for (int i = 0; i < jobs.Length; i++)
                 poses.Add((ColonySetup.SpawnVillager(em, $"V{i}", o, jobs[i], (uint)(i * 2654435761u + 7u)), o + new float3(20.5f + i * 3, 0, 0.5f), 0f, true, false, -1, Entity.Null));
@@ -162,7 +166,8 @@ namespace Hearth.Voxels.Tests
             poses.Add((ColonySetup.SpawnVillager(em, "Parado", o, Profession.Miner, 14u), o + new float3(29.5f, 0, 5.5f), 0f, false, false, -1, Entity.Null));
             poses.Add((ColonySetup.SpawnVillager(em, "Mascate", o, Profession.Worker, 15u, trader: true), o + new float3(32.5f, 0, 5.5f), 0f, false, false, -1, Entity.Null));
             var spots = new List<int3>();
-            foreach (var (station, job) in new[] { (bench, Profession.Carpenter), (oven, Profession.Cook), (mill, Profession.Cook) })
+            foreach (var (station, job) in new[] { (bench, Profession.Carpenter), (oven, Profession.Cook), (mill, Profession.Cook),
+                (forge, Profession.Smith), (anvil, Profession.Smith), (masonBench, Profession.Mason) })
             {
                 Workplaces.Spots(em, ref reader, station, spots);
                 Assert.Greater(spots.Count, 0, "a free cell to work at the station from");
@@ -171,8 +176,22 @@ namespace Hearth.Voxels.Tests
                 float3 d = (float3)facing + 0.5f - feet;
                 poses.Add((ColonySetup.SpawnVillager(em, "Oficina", o, job, 21u), feet, math.atan2(d.x, d.z), true, false, -1, station));
             }
+            var trainees = new Dictionary<Entity, Entity>();
+            {
+                // Practising at the training dummy, from a free cell beside it, facing it.
+                Workplaces.Spots(em, ref reader, dummy, spots);
+                Assert.Greater(spots.Count, 0, "a free cell beside the dummy");
+                int3 facing = Workplaces.Facing(em, dummy, spots[0]);
+                float3 feet = VillagerBody.Centre(spots[0]);
+                float3 d = (float3)facing + 0.5f - feet;
+                Entity trainee = ColonySetup.SpawnVillager(em, "Treino", o, Profession.Woodcutter, 32u);
+                poses.Add((trainee, feet, math.atan2(d.x, d.z), true, false, -1, Entity.Null));
+                trainees[trainee] = dummy;
+            }
             // In bed and on the chair, at their use spots, as the game puts them there.
             var tasks = new Dictionary<Entity, VillagerTask>();
+            foreach (var t in trainees)
+                tasks[t.Key] = new VillagerTask { Kind = TaskKind.Train, Entity = t.Value, Target = em.GetComponentData<MechanicalPart>(t.Value).Anchor, Timer = 9999f };
             foreach (var (piece, name, task, sleeping) in new[]
             {
                 (bed, "NaCama", new VillagerTask { Kind = TaskKind.Sleep, Entity = bed, Step = 1, Timer = 9999f }, true),
@@ -201,6 +220,27 @@ namespace Hearth.Voxels.Tests
                 Entity eater = ColonySetup.SpawnVillager(em, "ComeEmPe", o, Profession.Worker, 23u);
                 poses.Add((eater, o + new float3(35.5f, 0, 5.5f), 0f, true, false, -1, Entity.Null));
                 tasks[eater] = new VillagerTask { Kind = TaskKind.Eat, Index = 0, Step = 2, Timer = 9999f };
+            }
+            {
+                // A hauler pushing a wheelbarrow with logs in it.
+                Entity hauler = ColonySetup.SpawnVillager(em, "Carrinho", o, Profession.Worker, 27u);
+                em.SetComponentData(hauler, new HaulGear { Cart = true });
+                poses.Add((hauler, o + new float3(38.5f, 0, 5.5f), 0f, false, false, (int)Item.Log, Entity.Null));
+            }
+            {
+                // Free time: sat on the ground by the fire, stretching, and two chatting face to face.
+                Entity sitter = ColonySetup.SpawnVillager(em, "Fogueira", o, Profession.Farmer, 28u);
+                poses.Add((sitter, o + new float3(20.5f, 0, 17.5f), 0f, true, false, -1, Entity.Null)); // clear of the bed's foot
+                tasks[sitter] = new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.Campfire, Timer = 9999f };
+                Entity stretcher = ColonySetup.SpawnVillager(em, "Espreguica", o, Profession.Miner, 29u);
+                poses.Add((stretcher, o + new float3(23.5f, 0, 17.5f), 0f, true, false, -1, Entity.Null));
+                tasks[stretcher] = new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.Stretch, Step = 1, Timer = 9999f };
+                Entity talkerA = ColonySetup.SpawnVillager(em, "Conversa", o, Profession.Cook, 30u);
+                Entity talkerB = ColonySetup.SpawnVillager(em, "Conversa2", o, Profession.Worker, 31u);
+                poses.Add((talkerA, o + new float3(26.5f, 0, 17.5f), math.PI / 2f, true, false, -1, Entity.Null));
+                poses.Add((talkerB, o + new float3(28.5f, 0, 17.5f), -math.PI / 2f, true, false, -1, Entity.Null));
+                tasks[talkerA] = new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.Chat, Entity = talkerB, Timer = 9999f };
+                tasks[talkerB] = new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.Chat, Entity = talkerA, Step = 1, Timer = 9999f };
             }
             Entity sawyer = ColonySetup.SpawnVillager(em, "Serrador", o, Profession.Carpenter, 16u);
             void Pose()

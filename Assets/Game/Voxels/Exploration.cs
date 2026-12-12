@@ -49,6 +49,39 @@ namespace Hearth.Voxels
 
         /// <summary>Back to the whole world (a new game, the menu).</summary>
         public static void Reset() => Level = Off;
+
+        /// <summary>A floor of a house, in blocks: the cottage's wall height. Shift steps a floor.</summary>
+        public const int FloorHeight = 6;
+
+        /// <summary>
+        /// The next cut from the current one (Off for none), the top voxel of the ground at the
+        /// focus, a direction (+1 up, -1 down), whether to step a whole floor, and the top of the
+        /// tallest finished building around. Going down from no cut lifts off the grass and topsoil;
+        /// going up from no cut cuts just above the ground, so a ground floor shows without its roof.
+        /// Up past the buildings, the cut goes away.
+        /// </summary>
+        public static int Step(int current, int surface, int direction, bool wholeFloor, int highestTop)
+        {
+            if (current == Off)
+                return direction < 0 ? surface - 2 : surface + 1;
+            int step = wholeFloor && current >= surface ? FloorHeight : 1;
+            int next = current + direction * step;
+            return next > math.max(highestTop, surface + 1) ? Off : next;
+        }
+
+        /// <summary>What the cut shows, for the layer label: the ground floor, an upper floor or
+        /// how far under the ground.</summary>
+        public static string Describe(int level, int surface)
+        {
+            if (level == Off) return "Superfície";
+            if (level > surface)
+            {
+                int floor = (level - surface - 1) / FloorHeight;
+                return floor == 0 ? "Térreo" : $"{floor}º andar";
+            }
+            int depth = surface - level;
+            return depth == 0 ? "Nível do chão" : $"Subsolo {depth}";
+        }
     }
 
     /// <summary>
@@ -67,7 +100,8 @@ namespace Hearth.Voxels
 
         /// <summary>Ground made by the world (not built): what makes a space "underground".</summary>
         public static bool IsNaturalGround(ushort block) =>
-            (block >= BlockIds.Stone && block <= BlockIds.ColdGrass && block != BlockIds.Water) || block == BlockIds.Farmland;
+            (block >= BlockIds.Stone && block <= BlockIds.ColdGrass && block != BlockIds.Water) || block == BlockIds.Farmland
+            || BlockIds.IsOre(block);
 
         /// <summary>Is there natural ground somewhere above this voxel (loaded data only)?</summary>
         public static bool IsUnderground(ref VoxelReader reader, int3 voxel, int maxUp = 96)

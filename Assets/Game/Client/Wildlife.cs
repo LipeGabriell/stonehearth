@@ -58,13 +58,37 @@ namespace Hearth.Client
 
             VoxelReader reader = VoxelReader.Create(em);
             Vector3 focus = Camera.transform.position + Camera.transform.forward * 40f;
+            // While playing, animals show only where a villager is looking (the notebook's rule),
+            // as many as the region's own count; before the village, round the camera as before.
+            Vector3 around = focus;
             int wanted = Count * FaunaAt(em, focus) / Regions.MaxRating;
+            int rabbits = int.MaxValue, deer = int.MaxValue;
+            if (GameBootstrap.Playing)
+            {
+                if (_villagers.Count == 0) wanted = 0;
+                else
+                {
+                    around = _villagers[(int)(Time.frameCount / 120 % _villagers.Count)];
+                    int2 region = Regions.Of(new int2((int)math.floor(around.x), (int)math.floor(around.z)));
+                    FaunaPopulation p = Fauna.Get(em, Hearth.Voxels.Construction.Colony.Ensure(em), region);
+                    rabbits = p.Rabbits;
+                    deer = p.Deer;
+                    wanted = math.min(Count, p.Rabbits + p.Deer);
+                }
+            }
+            int haveRabbits = 0, haveDeer = 0;
+            foreach (Critter c in _critters) { if (c.Kind == Kind.Rabbit) haveRabbits++; else haveDeer++; }
             while (_critters.Count < wanted)
             {
-                if (!TrySpot(ref reader, focus, 45f, out Vector3 spot)) break;
+                if (!TrySpot(ref reader, around, GameBootstrap.Playing ? 28f : 45f, out Vector3 spot)) break;
+                Kind kind = _random.NextFloat() < 0.65f ? Kind.Rabbit : Kind.Deer;
+                if (kind == Kind.Rabbit && haveRabbits >= rabbits) kind = Kind.Deer;
+                if (kind == Kind.Deer && haveDeer >= deer) kind = Kind.Rabbit;
+                if (kind == Kind.Rabbit && haveRabbits >= rabbits) break;
+                if (kind == Kind.Rabbit) haveRabbits++; else haveDeer++;
                 _critters.Add(new Critter
                 {
-                    Kind = _random.NextFloat() < 0.65f ? Kind.Rabbit : Kind.Deer,
+                    Kind = kind,
                     Position = spot,
                     Target = spot,
                     Heading = _random.NextFloat(0f, 360f),
@@ -76,7 +100,11 @@ namespace Hearth.Client
             for (int i = _critters.Count - 1; i >= 0; i--)
             {
                 Critter c = _critters[i];
-                if (Vector3.Distance(c.Position, focus) > 90f) { _critters.RemoveAt(i); continue; }
+                if (Vector3.Distance(c.Position, focus) > 90f || (GameBootstrap.Playing && !NearAVillager(c.Position, 45f)))
+                {
+                    _critters.RemoveAt(i);
+                    continue;
+                }
                 Step(ref reader, c, dt);
                 Draw(c);
             }
@@ -86,6 +114,13 @@ namespace Hearth.Client
         int _fauna;
 
         /// <summary>The fauna rating (0..5) of the region around a point.</summary>
+        bool NearAVillager(Vector3 at, float reach)
+        {
+            foreach (Vector3 v in _villagers)
+                if ((v - at).sqrMagnitude < reach * reach) return true;
+            return false;
+        }
+
         int FaunaAt(EntityManager em, Vector3 at)
         {
             int2 region = Regions.Of(new int2((int)math.floor(at.x), (int)math.floor(at.z)));
@@ -197,20 +232,27 @@ namespace Hearth.Client
     
         /// <summary>The voxel-art animals: a rabbit that hops, wiggles its ears and nibbles; a
         /// deer that walks on four swinging legs and lowers its head to graze.</summary>
+        /// <summary>A rabbit (the wild ones and the pets): squashes as it lands, nibbles while it grazes.</summary>
+        public static void DrawRabbit(Matrix4x4 root, bool moving, float phase, float graze)
+        {
+            const float V = VoxMesher.VoxelSize;
+            float t = Time.time;
+            float air = moving ? Mathf.Abs(Mathf.Sin(phase)) : 0f;
+            Matrix4x4 body = root * Matrix4x4.Scale(new Vector3(1f, 0.9f + air * 0.2f, 1.05f - air * 0.1f));
+            VoxArt.Draw("animals/rabbit_body", body * Matrix4x4.Translate(new Vector3(0, 0.05f, 0)));
+            float nibble = graze > 0f ? Mathf.Sin(t * 14f) * 3f : 0f;
+            float ears = Mathf.Sin(t * 2.3f + phase) * 8f + (moving ? -15f * air : 0f);
+            Matrix4x4 head = body * Matrix4x4.TRS(new Vector3(0, 3.5f, 2f) * V, Quaternion.Euler(graze * 35f + nibble, Mathf.Sin(t * 0.9f + phase) * 10f, ears * 0.2f), Vector3.one);
+            VoxArt.Draw("animals/rabbit_head", head);
+        }
+
         void DrawArt(Critter c, Matrix4x4 root, bool moving, float graze)
         {
             const float V = VoxMesher.VoxelSize;
             float t = Time.time;
             if (c.Kind == Kind.Rabbit)
             {
-                // Squash as it lands, stretch in the air.
-                float air = moving ? Mathf.Abs(Mathf.Sin(c.Phase)) : 0f;
-                Matrix4x4 body = root * Matrix4x4.Scale(new Vector3(1f, 0.9f + air * 0.2f, 1.05f - air * 0.1f));
-                VoxArt.Draw("animals/rabbit_body", body * Matrix4x4.Translate(new Vector3(0, 0.05f, 0)));
-                float nibble = graze > 0f ? Mathf.Sin(t * 14f) * 3f : 0f;
-                float ears = Mathf.Sin(t * 2.3f + c.Phase) * 8f + (moving ? -15f * air : 0f);
-                Matrix4x4 head = body * Matrix4x4.TRS(new Vector3(0, 3.5f, 2f) * V, Quaternion.Euler(graze * 35f + nibble, Mathf.Sin(t * 0.9f + c.Phase) * 10f, ears * 0.2f), Vector3.one);
-                VoxArt.Draw("animals/rabbit_head", head);
+                DrawRabbit(root, moving, c.Phase, graze);
                 return;
             }
             float step = moving ? Mathf.Sin(c.Phase) * 28f : 0f;

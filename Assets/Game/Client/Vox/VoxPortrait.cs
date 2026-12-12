@@ -50,7 +50,7 @@ namespace Hearth.Client
             Add("villager/hand_left", Matrix4x4.Translate(new Vector3(-9f, 8.5f, 1f) * V));
             Add("villager/head", head);
             Add("villager/hair_" + VillagerModel.HairName(VillagerLooks.HairStyle(look)) + (hat != null ? "_hat" : ""), head);
-            if (VillagerLooks.Beard(look)) Add("villager/beard", head);
+            if (VillagerLooks.Beard(look)) Add(VillagerLooks.HairStyle(look) == 1 ? "villager/beard_long" : "villager/beard", head);
             if (hat != null) Add("villager/hat_" + hat, head);
             if (parts.Count < 3) return null;
 

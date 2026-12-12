@@ -13,13 +13,25 @@ namespace Hearth.Village
         public int Id;
         public Profession Profession;
         public int Experience;
-        /// <summary>Seed for looks (skin, hair).</summary>
+        /// <summary>Seed for the attributes (and, without a Face, the looks).</summary>
         public uint Look;
+        /// <summary>The looks as chosen (Appearance); 0 to derive them from Look.</summary>
+        public uint Face;
+        /// <summary>What to draw them with: the face if they have one, else the look.</summary>
+        public uint VisualLook => Face != 0 ? Face : Look;
         /// <summary>General work the player allows this villager to take.</summary>
         public bool CanHaul;
         public bool CanBuild;
+        /// <summary>Work the player turned off for this villager (bits of WorkKind Mine and
+        /// Trade; 0, as in older saves, for none).</summary>
+        public byte WorkOff;
         /// <summary>A visiting trader, not a member of the colony.</summary>
         public bool IsTrader;
+        /// <summary>A specialist the player let retire: only leisure from now on, and a little lift
+        /// for whoever still works their trade.</summary>
+        public bool Retired;
+        /// <summary>Carries a lantern: at night the work goes at the day's pace anywhere.</summary>
+        public bool Lantern;
         public Trait Trait;
         /// <summary>Mind, body and spirit, and the attributes that come from them.</summary>
         public VillagerStats Stats;
@@ -180,6 +192,15 @@ namespace Hearth.Village
             Profession.Farmer => Body * 10 + Stamina * 0.3f + Willpower * 0.2f,
             Profession.Carpenter => Mind * 10 + Diligence * 0.3f + Curiosity * 0.2f,
             Profession.Cook => Mind * 10 + Curiosity * 0.3f + Compassion * 0.2f,
+            Profession.Smith => Body * 10 + Muscle * 0.3f + Willpower * 0.2f,
+            Profession.Mason => Body * 10 + Diligence * 0.3f + Stamina * 0.2f,
+            Profession.Fisher => Spirit * 10 + Willpower * 0.3f + Curiosity * 0.2f,
+            Profession.Shepherd => Spirit * 10 + Compassion * 0.3f + Stamina * 0.2f,
+            Profession.Trapper => Body * 10 + Curiosity * 0.3f + Stamina * 0.2f,
+            Profession.Guard => Body * 10 + Courage * 0.4f + Muscle * 0.2f,
+            Profession.Archer => Body * 10 + Courage * 0.3f + Curiosity * 0.2f,
+            Profession.Knight => Body * 10 + Courage * 0.4f + Stamina * 0.3f,
+            Profession.Healer => Spirit * 10 + Compassion * 0.5f,
             _ => 0f,
         };
 
@@ -203,11 +224,18 @@ namespace Hearth.Village
         Cheerful,
         Nimble,
         GreenThumb,
+        // Saved as their number: new ones at the end.
+        Loner,
+        EarlyRiser,
+        Glutton,
+        NatureLover,
+        Artist,
+        Timid,
     }
 
     public static class Traits
     {
-        public const int Count = 7;
+        public const int Count = 13;
 
         public static string Name(Trait t) => t switch
         {
@@ -217,6 +245,12 @@ namespace Hearth.Village
             Trait.Cheerful => "Alegre",
             Trait.Nimble => "Ligeiro",
             Trait.GreenThumb => "Mão verde",
+            Trait.Loner => "Solitário",
+            Trait.EarlyRiser => "Madrugador",
+            Trait.Glutton => "Glutão",
+            Trait.NatureLover => "Amante da natureza",
+            Trait.Artist => "Artista",
+            Trait.Timid => "Medroso",
             _ => "Tranquilo",
         };
 
@@ -228,6 +262,12 @@ namespace Hearth.Village
             Trait.Cheerful => "está sempre um pouco mais animado",
             Trait.Nimble => "anda 20% mais rápido",
             Trait.GreenThumb => "planta e colhe com o dobro de jeito",
+            Trait.Loner => "gosta de um tempo sozinho, longe dos outros",
+            Trait.EarlyRiser => "acorda cedo e vai dormir cedo",
+            Trait.Glutton => "fica feliz de verdade com um prato caprichado",
+            Trait.NatureLover => "se anima trabalhando ao ar livre, entre plantas e árvores",
+            Trait.Artist => "repara mais na beleza dos lugares",
+            Trait.Timid => "à noite gosta de ficar perto da fogueira",
             _ => "sem manias",
         };
     }
@@ -237,10 +277,8 @@ namespace Hearth.Village
     {
         public float Food;
         public float Energy;
+        /// <summary>What the villager's thoughts add up to (Thoughts.Mood), kept here for quick reading.</summary>
         public float Mood;
-        /// <summary>Recent comforts, for mood: slept in a bed, ate at a table (count down in days).</summary>
-        public float BedComfort;
-        public float TableComfort;
         /// <summary>0..1. Falls while starving or exhausted, mends with food and sleep (faster with
         /// vigour). Never lethal: a weak villager just works and walks slowly.</summary>
         public float Health;
@@ -283,6 +321,250 @@ namespace Hearth.Village
         Visit,
         /// <summary>Opening or shutting a window (Index 1 opens, 0 shuts).</summary>
         Shutter,
+        /// <summary>Moving items from one stockpile to a better one (higher priority, or one that
+        /// takes them when the first no longer does). Entity: the source pile; Index: its slot.</summary>
+        Restock,
+        /// <summary>Fetching a wheelbarrow from the stock to haul with.</summary>
+        TakeCart,
+        /// <summary>Taking a bite along before going back to work far from the stock.</summary>
+        TakeLunch,
+        /// <summary>Free time: Index is the activity (Leisure.Chat, Campfire, Stretch, GiveFruit),
+        /// Entity the partner when there is one.</summary>
+        Leisure,
+        /// <summary>Practising the trade at a training dummy or an apprentice's bench (Entity).</summary>
+        Train,
+        /// <summary>Waiting out a storm under a roof (Target the covered cell).</summary>
+        Shelter,
+        /// <summary>Planting a sapling at a marked spot (Target the spot).</summary>
+        PlantTree,
+        /// <summary>Fishing from the bank (Target the water voxel, the walk ends beside it).</summary>
+        Fish,
+        /// <summary>Gathering honey and wax from a beehive (Entity).</summary>
+        GatherHoney,
+        /// <summary>A villager with a cold drinks herbal tea from the stock (and is well again).</summary>
+        DrinkTea,
+        /// <summary>Filling a pen's trough with grain (Entity the pen).</summary>
+        FeedAnimals,
+        /// <summary>Shearing a sheep (Entity the animal).</summary>
+        Shear,
+        /// <summary>Checking the snares out in the wild (Target the spot).</summary>
+        CheckSnares,
+    }
+
+    /// <summary>Practice when there is nothing else to do: a little experience, up to
+    /// "experienced"; twice as fast with an expert of the trade working near.</summary>
+    public static class Training
+    {
+        /// <summary>Game seconds of practice for one point of experience.</summary>
+        public const float SecondsPerPoint = 60f;
+        /// <summary>Practice stops counting here: being an expert takes real work.</summary>
+        public const int Cap = 59;
+        public const float MentorReach = 8f;
+
+        /// <summary>Which practice piece suits a trade: the dummy for the field trades, the bench for crafts.</summary>
+        public static Hearth.Voxels.Mechanics.PartKind PieceFor(Profession p) =>
+            p is Profession.Carpenter or Profession.Cook or Profession.Smith or Profession.Mason
+                ? Hearth.Voxels.Mechanics.PartKind.ApprenticeBench : Hearth.Voxels.Mechanics.PartKind.TrainingDummy;
+
+        public static bool CanTrain(in Villager v) => !v.IsTrader && !v.Retired && v.Profession != Profession.Worker && v.Experience < Cap;
+    }
+
+    /// <summary>What villagers do with free time, instead of wandering about.</summary>
+    public static class Leisure
+    {
+        public const int Chat = 0, Campfire = 1, Stretch = 2, GiveFruit = 3;
+        /// <summary>How near (cells) another idle villager must be to start a chat.</summary>
+        public const float PairRadius = 8f;
+    }
+
+    /// <summary>
+    /// A villager's tastes (the Stonehearth's likes and dislikes): a favourite food, a favourite
+    /// piece of furniture or decoration, and a food they would rather not eat. Found out as they
+    /// meet them (Known bits); shown as "?" until then. A dislike only takes a meal's good
+    /// thoughts away; it never weighs on the mood.
+    /// </summary>
+    public struct Tastes : IComponentData
+    {
+        public Item LovesFood;
+        public PartKind LovesThing;
+        public Item DislikesFood;
+        public byte Known;
+
+        public const byte KnowsFood = 1, KnowsThing = 2, KnowsDislike = 4;
+
+        static readonly Item[] Foods = { Item.Bread, Item.Apple, Item.Orange, Item.Berries, Item.Stew, Item.ApplePie };
+        static readonly PartKind[] Things = { PartKind.Table, PartKind.Chair, PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.Chest, PartKind.Window };
+
+        /// <summary>Tastes rolled from a seed (the villager's look and id), never the same food liked and disliked.</summary>
+        public static Tastes Roll(uint seed)
+        {
+            uint h = Unity.Mathematics.math.hash(new Unity.Mathematics.uint2(seed, 0x7A57E5u));
+            Item loves = Foods[h % (uint)Foods.Length];
+            Item dislikes = Foods[(h >> 8) % (uint)Foods.Length];
+            if (dislikes == loves) dislikes = Foods[((h >> 8) + 1) % (uint)Foods.Length];
+            return new Tastes { LovesFood = loves, DislikesFood = dislikes, LovesThing = Things[(h >> 16) % (uint)Things.Length] };
+        }
+    }
+
+    /// <summary>Experience kept for each trade (indexed by Profession), so changing trade and
+    /// coming back loses nothing. Villager.Experience is always the current trade's.</summary>
+    public struct TradeExperience : IComponentData
+    {
+        public FixedList32Bytes<ushort> ByProfession;
+
+        public int Get(Profession p) => (int)p < ByProfession.Length ? ByProfession[(int)p] : 0;
+
+        public void Set(Profession p, int experience)
+        {
+            while (ByProfession.Length <= (int)p) ByProfession.Add(0);
+            ByProfession[(int)p] = (ushort)math.clamp(experience, 0, ushort.MaxValue);
+        }
+
+        /// <summary>Change trade: what they had in the old one is kept, what they had in the new one comes back.</summary>
+        public static void Switch(ref Villager villager, ref TradeExperience kept, Profession to)
+        {
+            kept.Set(villager.Profession, villager.Experience);
+            villager.Profession = to;
+            villager.Experience = kept.Get(to);
+        }
+    }
+
+    /// <summary>Whether the villager works with the iron version of their trade's tool.</summary>
+    public struct ToolGrade : IComponentData
+    {
+        public bool Iron;
+    }
+
+    public static class Retirement
+    {
+        /// <summary>A specialist in a trade may retire.</summary>
+        public static bool CanRetire(in Villager v) => !v.IsTrader && v.Profession != Profession.Worker && Professions.Level(v.Experience) >= 2;
+
+        /// <summary>Each retired villager of the same trade adds 5% to the work of those still in it, up to 30%.</summary>
+        public static float Bonus(int retiredInTrade) => 1f + 0.05f * math.min(6, retiredInTrade);
+    }
+
+    /// <summary>On a bed: whose it is (Villager.Id; 0 for nobody's). The first free bed becomes a
+    /// villager's own, and they go back to it every night.</summary>
+    public struct BedOwner : IComponentData
+    {
+        public int OwnerId;
+    }
+
+    public enum BuffKind : byte { None = 0, Work = 1, Walk = 2 }
+
+    /// <summary>A cooked dish's lift: a little faster at work (stew) or on foot (pie), until the
+    /// villager next wakes from sleep, or a day at most. One at a time.</summary>
+    public struct MealBuff : IComponentData
+    {
+        public BuffKind Kind;
+        public double Until;
+
+        public const float Bonus = 1.1f;
+
+        public static BuffKind Of(Item dish) => dish == Item.Stew ? BuffKind.Work : dish == Item.ApplePie ? BuffKind.Walk : BuffKind.None;
+
+        /// <summary>The speed factor this lift gives to work or to walking, now.</summary>
+        public static float Factor(in MealBuff b, BuffKind kind, double now) => b.Kind == kind && now < b.Until ? Bonus : 1f;
+
+        public static string Describe(BuffKind kind) => kind == BuffKind.Work ? "+10% de trabalho (até dormir)" : kind == BuffKind.Walk ? "+10% de passo (até dormir)" : "";
+    }
+
+    /// <summary>The last five things a villager ate, newest last: they pick something different
+    /// when they can, and enjoy a varied menu.</summary>
+    [InternalBufferCapacity(5)]
+    public struct MealMemory : IBufferElementData
+    {
+        public Item Food;
+    }
+
+    public static class Meals
+    {
+        public const int Remembered = 5;
+        /// <summary>How much a repeat in the last five meals lowers a food's appeal: enough that
+        /// with bread, apples and berries in stock three meals in a row are three different foods.</summary>
+        public const float RepeatPenalty = 0.36f;
+
+        /// <summary>How much a villager fancies a food now: its filling value, less for each time it
+        /// was eaten in the last five meals.</summary>
+        public static float Appeal(Item food, DynamicBuffer<MealMemory> memory) => Appeal(food, memory, default);
+
+        /// <summary>With tastes: a favourite is fancied more, a disliked food less (still eaten
+        /// when it is all there is).</summary>
+        public static float Appeal(Item food, DynamicBuffer<MealMemory> memory, in Tastes tastes)
+        {
+            int repeats = 0;
+            for (int i = 0; i < memory.Length; i++) if (memory[i].Food == food) repeats++;
+            float taste = tastes.LovesFood == food && food != default ? 0.2f : tastes.DislikesFood == food && food != default ? -0.4f : 0f;
+            return ItemCatalog.FoodValue(food) - RepeatPenalty * repeats + taste;
+        }
+
+        public static void Remember(DynamicBuffer<MealMemory> memory, Item food)
+        {
+            memory.Add(new MealMemory { Food = food });
+            while (memory.Length > Remembered) memory.RemoveAt(0);
+        }
+
+        /// <summary>How many different foods the last meals had.</summary>
+        public static int Variety(DynamicBuffer<MealMemory> memory)
+        {
+            int kinds = 0;
+            for (int i = 0; i < memory.Length; i++)
+            {
+                bool seen = false;
+                for (int j = 0; j < i; j++) seen |= memory[j].Food == memory[i].Food;
+                if (!seen) kinds++;
+            }
+            return kinds;
+        }
+    }
+
+    /// <summary>Food a villager took along to eat where they work, far from the stock.</summary>
+    public struct Lunch : IComponentData
+    {
+        public Item Food;
+        public byte Count;
+    }
+
+    /// <summary>The village's rule for when to stop work to eat and to sleep (food or energy
+    /// below these). Choices in the interface: early, normal, late, only when out.</summary>
+    public struct NeedsPolicy : IComponentData
+    {
+        public float EatBelow;
+        public float SleepBelow;
+
+        public static readonly float[] Choices = { 0.5f, 0.35f, 0.25f, 0.02f };
+        public static readonly float[] SleepChoices = { 0.4f, 0.22f, 0.12f, 0.02f };
+        public static string ChoiceName(int i) => i switch { 0 => "50%", 1 => "65% (padrão)", 2 => "75%", _ => "100%" };
+
+        public static NeedsPolicy Default => new NeedsPolicy { EatBelow = VillagerRules.HungryBelow, SleepBelow = VillagerRules.TiredBelow };
+
+        public static NeedsPolicy Of(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(NeedsPolicy));
+            return q.IsEmpty ? Default : q.GetSingleton<NeedsPolicy>();
+        }
+
+        public static void Set(EntityManager em, NeedsPolicy policy)
+        {
+            Entity colony = Hearth.Voxels.Construction.Colony.Ensure(em);
+            if (em.HasComponent<NeedsPolicy>(colony)) em.SetComponentData(colony, policy);
+            else em.AddComponentData(colony, policy);
+        }
+    }
+
+    /// <summary>One villager's own thresholds; 0 follows the village's NeedsPolicy.</summary>
+    public struct VillagerPolicy : IComponentData
+    {
+        public float EatBelow;
+        public float SleepBelow;
+    }
+
+    /// <summary>A hauler's wheelbarrow: more of a heavy item per trip (6 instead of 4) and two
+    /// pieces of furniture instead of one. Only general workers keep one.</summary>
+    public struct HaulGear : IComponentData
+    {
+        public bool Cart;
     }
 
     /// <summary>What a villager is doing: a small state machine. Step counts up through the
@@ -328,9 +610,48 @@ namespace Hearth.Village
     }
 
     /// <summary>What the villager is doing and why it is waiting, for the interface.</summary>
+    /// <summary>Why a villager is not getting on with the work, shown over their head and in the
+    /// citizens list. Not saved: worked out again as they decide.</summary>
+    public enum IdleReason : byte
+    {
+        None = 0,
+        /// <summary>Nothing to do (not a problem; shown in the list only).</summary>
+        NoWork = 1,
+        NoFood = 2,
+        NoTool = 3,
+        StockFull = 4,
+        NoPath = 5,
+        Lost = 6,
+    }
+
     public struct VillagerStatus : IComponentData
     {
         public FixedString64Bytes Text;
+        /// <summary>Why the current status is a standstill (None while working).</summary>
+        public IdleReason Idle;
+        /// <summary>Hungry with no food anywhere: stays on whatever else they do until they eat
+        /// or food turns up.</summary>
+        public bool NoFood;
+
+        /// <summary>The reason to show: hunger without food first.</summary>
+        public IdleReason Shown => NoFood ? IdleReason.NoFood : Idle;
+
+        /// <summary>A reason the player should look at (not just a quiet moment).</summary>
+        public bool IsProblem => Shown != IdleReason.None && Shown != IdleReason.NoWork;
+    }
+
+    public static class IdleReasons
+    {
+        public static string Name(IdleReason reason) => reason switch
+        {
+            IdleReason.NoWork => "sem trabalho",
+            IdleReason.NoFood => "sem comida",
+            IdleReason.NoTool => "sem ferramenta",
+            IdleReason.StockFull => "estoque cheio",
+            IdleReason.NoPath => "sem caminho",
+            IdleReason.Lost => "perdido",
+            _ => "",
+        };
     }
 
     public static class VillagerRules
@@ -344,6 +665,27 @@ namespace Hearth.Village
         public const float SleepPerDay = 3.2f;
         public const float HungryBelow = 0.35f;
         public const float TiredBelow = 0.22f;
+
+        /// <summary>Work this far (cells) from the nearest stockpile is "far": a villager not quite
+        /// full (food below LunchBelow) takes a lunch along. A field so tests can shorten it.</summary>
+        public static float LunchDistance = 40f;
+        public const float LunchBelow = 0.7f;
+
+        /// <summary>Food or energy at which villagers stop work for a meal or a nap: the villager's
+        /// own setting if it has one, else the village's (the notebook's accepted policy).</summary>
+        public static float EatBelow(EntityManager em, Entity v)
+        {
+            if (em.HasComponent<VillagerPolicy>(v) && em.GetComponentData<VillagerPolicy>(v).EatBelow > 0f)
+                return em.GetComponentData<VillagerPolicy>(v).EatBelow;
+            return NeedsPolicy.Of(em).EatBelow;
+        }
+
+        public static float SleepBelow(EntityManager em, Entity v)
+        {
+            if (em.HasComponent<VillagerPolicy>(v) && em.GetComponentData<VillagerPolicy>(v).SleepBelow > 0f)
+                return em.GetComponentData<VillagerPolicy>(v).SleepBelow;
+            return NeedsPolicy.Of(em).SleepBelow;
+        }
         /// <summary>Health lost per day while starving or exhausted, and mended per day otherwise.</summary>
         public const float HurtPerDay = 0.6f;
         public const float MendPerDay = 0.5f;
@@ -369,6 +711,87 @@ namespace Hearth.Village
     public struct ColonyRules : IComponentData
     {
         public bool VillagersDoTheWork;
+        /// <summary>Kinds of work suspended for the whole village (bits of WorkKind): "stop
+        /// building" without touching anyone's own boxes.</summary>
+        public byte Suspended;
+    }
+
+    /// <summary>The columns of the jobs table: general work and a trade's own.</summary>
+    public enum WorkKind : byte
+    {
+        Haul = 0,
+        Build = 1,
+        /// <summary>Digging (miners only).</summary>
+        Mine = 2,
+        /// <summary>The trade's own work: chopping, farming, making things at a station.</summary>
+        Trade = 3,
+    }
+
+    public static class WorkRules
+    {
+        public const int Count = 4;
+
+        public static string Name(WorkKind kind) => kind switch
+        {
+            WorkKind.Haul => "Carregar",
+            WorkKind.Build => "Construir",
+            WorkKind.Mine => "Minerar",
+            _ => "Ofício",
+        };
+
+        public static byte Bit(WorkKind kind) => (byte)(1 << (int)kind);
+
+        /// <summary>Why a villager can never take this work (their trade), or null if they can.</summary>
+        public static string CannotBecause(in Villager villager, WorkKind kind) => kind switch
+        {
+            WorkKind.Mine when villager.Profession != Profession.Miner => "Só mineiros mineram",
+            WorkKind.Trade when villager.Profession == Profession.Worker => "Trabalhador não tem ofício próprio",
+            _ => null,
+        };
+
+        /// <summary>The villager's own box for this work (ticked when allowed).</summary>
+        public static bool Own(in Villager villager, WorkKind kind) => kind switch
+        {
+            WorkKind.Haul => villager.CanHaul,
+            WorkKind.Build => villager.CanBuild,
+            _ => (villager.WorkOff & Bit(kind)) == 0,
+        };
+
+        public static void SetOwn(ref Villager villager, WorkKind kind, bool on)
+        {
+            switch (kind)
+            {
+                case WorkKind.Haul: villager.CanHaul = on; break;
+                case WorkKind.Build: villager.CanBuild = on; break;
+                default:
+                    if (on) villager.WorkOff &= (byte)~Bit(kind);
+                    else villager.WorkOff |= Bit(kind);
+                    break;
+            }
+        }
+
+        public static bool Suspended(in ColonyRules rules, WorkKind kind) => (rules.Suspended & Bit(kind)) != 0;
+
+        /// <summary>Whether the villager takes this work now: their box, their trade and the village's switch.</summary>
+        public static bool Allowed(in Villager villager, in ColonyRules rules, WorkKind kind) =>
+            CannotBecause(villager, kind) == null && Own(villager, kind) && !Suspended(rules, kind);
+
+        public static ColonyRules Rules(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(ColonyRules));
+            return q.IsEmpty ? default : q.GetSingleton<ColonyRules>();
+        }
+
+        /// <summary>Suspend or resume a kind of work for everyone.</summary>
+        public static void SetSuspended(EntityManager em, WorkKind kind, bool suspended)
+        {
+            Entity colony = Hearth.Voxels.Construction.Colony.Ensure(em);
+            ColonyRules rules = em.HasComponent<ColonyRules>(colony) ? em.GetComponentData<ColonyRules>(colony) : default;
+            if (suspended) rules.Suspended |= Bit(kind);
+            else rules.Suspended &= (byte)~Bit(kind);
+            if (em.HasComponent<ColonyRules>(colony)) em.SetComponentData(colony, rules);
+            else em.AddComponentData(colony, rules);
+        }
     }
 
     public static class ObjectCosts
@@ -381,6 +804,24 @@ namespace Hearth.Village
             PartKind.Bed => Cost(Item.Bed, 1),
             PartKind.Table => Cost(Item.Table, 1),
             PartKind.Chair => Cost(Item.Chair, 1),
+            PartKind.Chest => Cost(Item.Chest, 1),
+            PartKind.Crate => Cost(Item.Crate, 1),
+            PartKind.Strongbox => Cost(Item.Plank, 3, Item.Stone, 2),
+            PartKind.MarketStall => Cost(Item.Plank, 5),
+            PartKind.Forge => Cost(Item.Stone, 6, Item.Coal, 2),
+            PartKind.Anvil => Cost(Item.Stone, 3, Item.IronOre, 3),
+            PartKind.MasonBench => Cost(Item.Plank, 4, Item.Stone, 2),
+            PartKind.TrainingDummy => Cost(Item.Log, 2, Item.Grain, 2),
+            PartKind.ApprenticeBench => Cost(Item.Plank, 4),
+            PartKind.VillageHearth => Cost(Item.Stone, 12, Item.Log, 4),
+            PartKind.Shrine => Cost(Item.StoneBrick, 12, Item.Plank, 8),
+            PartKind.LampPost => Cost(Item.Plank, 2, Item.Coal, 1),
+            PartKind.Beehive => Cost(Item.Plank, 3, Item.Grain, 1),
+            PartKind.Fence => Cost(Item.Plank, 1),
+            PartKind.Gate => Cost(Item.Plank, 3),
+            PartKind.Rug => Cost(Item.Grain, 3),            // a woven straw rug
+            PartKind.FlowerPot => Cost(Item.Stone, 2, Item.Berries, 1),
+            PartKind.Lamp => Cost(Item.Plank, 1, Item.Coal, 1),
             PartKind.Shaft or PartKind.VerticalShaft => Cost(Item.Plank, 1),
             PartKind.Gearbox => Cost(Item.Plank, 2, Item.Stone, 1),
             PartKind.HandCrank => Cost(Item.Plank, 2),

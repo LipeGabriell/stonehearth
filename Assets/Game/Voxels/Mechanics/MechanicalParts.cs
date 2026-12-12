@@ -35,6 +35,43 @@ namespace Hearth.Voxels.Mechanics
         /// clear): two leaves in the doorway (local +z outwards) and the two rows inside where they
         /// swing open; villagers walk through all of it. Two side by side make one wide door.</summary>
         Door,
+        /// <summary>Storage that keeps a little less than an open stockpile cell, out of the
+        /// weather (food lasts longer). Items go in and out from beside it.</summary>
+        Chest,
+        /// <summary>A cheaper, smaller box of storage.</summary>
+        Crate,
+        /// <summary>The village's strongbox: piles of coins grow beside it as the treasury does
+        /// (coins are not hauled; it only shows them).</summary>
+        Strongbox,
+        // Decorations: they make a room nicer (Beauty). A rug is walked over.
+        Rug,
+        FlowerPot,
+        Lamp,
+        /// <summary>A market stall: what is put on it is for sale to travellers passing through.</summary>
+        MarketStall,
+        /// <summary>The smith's forge: ore and coal become bars.</summary>
+        Forge,
+        /// <summary>The smith's anvil: bars become iron tools and the guard's sword.</summary>
+        Anvil,
+        /// <summary>The mason's bench: stone becomes bricks.</summary>
+        MasonBench,
+        /// <summary>A straw dummy on a post: woodcutters, miners and farmers practise on it.</summary>
+        TrainingDummy,
+        /// <summary>A small bench where crafters practise their trade.</summary>
+        ApprenticeBench,
+        /// <summary>The village's stone hearth: the landmark a camp builds to become a hamlet.</summary>
+        VillageHearth,
+        /// <summary>A shrine: the landmark a hamlet builds to become a village, and a village a town.</summary>
+        Shrine,
+        /// <summary>A lamp post: a candle lantern on a pole, lit from nine at night to six in the
+        /// morning; work near it goes at the day's pace.</summary>
+        LampPost,
+        /// <summary>A beehive: honey and wax by the flowers around it; a farmer gathers them.</summary>
+        Beehive,
+        /// <summary>One block of low fence: nobody walks through it.</summary>
+        Fence,
+        /// <summary>A gate in a fence: villagers go through, animals and raiders do not.</summary>
+        Gate,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -131,6 +168,24 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Table => "mesa",
             PartKind.Window => "janela",
             PartKind.Door => "porta",
+            PartKind.Chest => "baú",
+            PartKind.Crate => "caixote",
+            PartKind.Strongbox => "cofre",
+            PartKind.Rug => "tapete",
+            PartKind.FlowerPot => "vaso de flores",
+            PartKind.Lamp => "lamparina",
+            PartKind.MarketStall => "barraca de venda",
+            PartKind.Forge => "forja",
+            PartKind.Anvil => "bigorna",
+            PartKind.MasonBench => "bancada de pedreiro",
+            PartKind.TrainingDummy => "boneco de treino",
+            PartKind.ApprenticeBench => "bancada de aprendiz",
+            PartKind.VillageHearth => "fogueira da vila",
+            PartKind.Shrine => "santuário",
+            PartKind.LampPost => "poste de luz",
+            PartKind.Beehive => "colmeia",
+            PartKind.Fence => "cerca",
+            PartKind.Gate => "portão",
             _ => "cadeira",
         };
 
@@ -188,8 +243,28 @@ namespace Hearth.Voxels.Mechanics
                     for (int z = 0; z <= 1; z++)
                         cells.Add(new int3(x, y, z));
                     break;
+                case PartKind.Workbench: // two blocks long, its top a block up (the style guide's bench)
+                case PartKind.MasonBench:
+                    cells.Add(int3.zero);
+                    cells.Add(new int3(1, 0, 0));
+                    break;
+                case PartKind.Table: // two by two, its top a block up
+                    for (int z = 0; z <= 1; z++)
+                    for (int x = 0; x <= 1; x++)
+                        cells.Add(new int3(x, 0, z));
+                    break;
+                case PartKind.Chest: // two wide, a block and a half tall
+                    for (int y = 0; y <= 1; y++)
+                    for (int x = 0; x <= 1; x++)
+                        cells.Add(new int3(x, y, 0));
+                    break;
                 case PartKind.Oven:  // taller than a block: the dome and chimney
                 case PartKind.Chair: // the back
+                case PartKind.MarketStall: // its awning
+                case PartKind.Forge: // its hood and chimney
+                case PartKind.TrainingDummy: // a straw figure as tall as a villager
+                case PartKind.Shrine: // a little roofed shrine
+                case PartKind.LampPost: // the pole and its lantern
                     cells.Add(int3.zero);
                     cells.Add(new int3(0, 1, 0));
                     break;
@@ -274,13 +349,25 @@ namespace Hearth.Voxels.Mechanics
 
         /// <summary>Parts villagers walk through although they hold their cells (nothing else can
         /// be put there).</summary>
-        public static bool Passable(PartKind kind) => kind == PartKind.Door;
+        public static bool Passable(PartKind kind) => kind == PartKind.Door || kind == PartKind.Rug || kind == PartKind.Gate;
+
+        /// <summary>How much a placed object adds to the beauty of the room it stands in.</summary>
+        public static float Beauty(PartKind kind) => kind switch
+        {
+            PartKind.Bed or PartKind.Table or PartKind.Window => 1f,
+            PartKind.Chair or PartKind.Chest or PartKind.MarketStall => 0.5f,
+            PartKind.Rug or PartKind.FlowerPot or PartKind.Lamp => 1.5f,
+            PartKind.LampPost => 0.5f,
+            PartKind.VillageHearth or PartKind.Shrine => 2f,
+            _ => 0f,
+        };
 
         /// <summary>The cells of a passable part villagers walk through: a door's middle column
         /// (through its doorway and the rows inside), so they pass clear of its open leaves and of
         /// the wall beside it.</summary>
         public static void PassableCells(PartKind kind, int3 anchor, byte orientation, NativeList<int3> cells)
         {
+            if (kind == PartKind.Rug || kind == PartKind.Gate) { cells.Add(anchor); return; }
             if (kind != PartKind.Door) return;
             for (int y = 0; y <= 3; y++)
             for (int z = -2; z <= 0; z++)

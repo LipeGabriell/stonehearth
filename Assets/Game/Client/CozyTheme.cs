@@ -3,23 +3,69 @@ using UnityEngine.UIElements;
 
 namespace Hearth.Client
 {
-    /// <summary>The cozy palette and small helpers to style UI Toolkit elements from code.</summary>
+    /// <summary>The palette of the Aconchego design system (madeira por fora, pergaminho por dentro,
+    /// mel nos títulos) and small helpers to style UI Toolkit elements from code.</summary>
     public static class Cozy
     {
-        public static readonly Color Cream = Hex(0xF5ECDA);
-        public static readonly Color CreamDark = Hex(0xE9DCC2);
-        public static readonly Color Paper = Hex(0xFBF6EC);
+        // The design system's tokens (tokens.json), by name.
+        public static readonly Color Barra = Hex(0x241C17);
+        public static readonly Color Moldura = Hex(0x3A2A22);
+        public static readonly Color Madeira = Hex(0x5A4334);
+        public static readonly Color MadeiraClara = Hex(0x7A5A42);
+        public static readonly Color Musgo = Hex(0x5F6B45);
+        public static readonly Color MusgoClaro = Hex(0x7E8A5C);
+        public static readonly Color Fundo = Hex(0x2A2622);
+        public static readonly Color Pergaminho = Hex(0xCDB98E);
+        public static readonly Color Papel = Hex(0xE8DCC0);
+        public static readonly Color Tinta = Hex(0x3B2A1E);
+        public static readonly Color TintaSuave = Hex(0x5A4533);
+        public static readonly Color Creme = Hex(0xF3E9D2);
+        public static readonly Color CremeSuave = Hex(0xC9B99C);
+        public static readonly Color Mel = Hex(0xF0C24F);
+        public static readonly Color Ambar = Hex(0xF5A623);
+        public static readonly Color Broto = Hex(0x7BC96F);
+        public static readonly Color Telha = Hex(0xE2735A);
+        public static readonly Color TelhaEscura = Hex(0x7E2A1E);
+        public static readonly Color Ceu = Hex(0x7FB2C9);
+        public static readonly Color Botao = Hex(0x2E2925);
+
+        // The older names, now meaning their place on the dark wood (the whole HUD follows).
+        /// <summary>A panel's body.</summary>
+        public static readonly Color Cream = Madeira;
+        /// <summary>A plain button.</summary>
+        public static readonly Color CreamDark = MadeiraClara;
+        /// <summary>An inset (lists, cards on wood).</summary>
+        public static readonly Color Paper = Fundo;
         public static readonly Color Wood = Hex(0xA9825A);
-        public static readonly Color WoodDark = Hex(0x7A5A3E);
-        public static readonly Color Ink = Hex(0x4B3B2C);
-        public static readonly Color InkSoft = Hex(0x7D6A57);
+        /// <summary>Headings and names: the design system's mel.</summary>
+        public static readonly Color WoodDark = Mel;
+        /// <summary>Text on wood.</summary>
+        public static readonly Color Ink = Creme;
+        public static readonly Color InkSoft = CremeSuave;
         public static readonly Color Sage = Hex(0x93AF7F);
-        public static readonly Color SageDark = Hex(0x6E8C5C);
-        public static readonly Color Terracotta = Hex(0xD38B6A);
-        public static readonly Color Honey = Hex(0xE6B867);
-        public static readonly Color Sky = Hex(0x8DB4C8);
+        public static readonly Color SageDark = Broto;
+        public static readonly Color Terracotta = Telha;
+        public static readonly Color Honey = Mel;
+        public static readonly Color Sky = Ceu;
         public static readonly Color Berry = Hex(0xB76E86);
-        public static readonly Color Shadow = new Color(0.29f, 0.22f, 0.15f, 0.35f);
+        public static readonly Color Shadow = new Color(0.1f, 0.07f, 0.05f, 0.45f);
+
+        /// <summary>Text on this fill: dark ink on light fills (mel, pergaminho), cream on wood.</summary>
+        public static Color TextOn(Color fill) => 0.2126f * fill.r + 0.7152f * fill.g + 0.0722f * fill.b > 0.5f ? Tinta : Creme;
+
+        static Font s_title, s_body;
+        /// <summary>Baloo 2 (titles) and Nunito (text): rounded, SIL OFL, in Resources/Fonts.</summary>
+        public static Font TitleFont => s_title != null ? s_title : (s_title = Resources.Load<Font>("Fonts/Baloo2-ExtraBold"));
+        public static Font BodyFont => s_body != null ? s_body : (s_body = Resources.Load<Font>("Fonts/Nunito-Bold"));
+
+        /// <summary>A title: Baloo 2 in mel (window titles, names, category headings).</summary>
+        public static Label Title(string text, float size = 20f, Color? color = null)
+        {
+            Label label = Text(text, size, color ?? Mel, bold: false);
+            if (TitleFont != null) label.style.unityFontDefinition = FontDefinition.FromFont(TitleFont);
+            label.style.textShadow = new TextShadow { offset = new Vector2(0, 2), blurRadius = 0, color = new Color(0, 0, 0, 0.35f) };
+            return label;
+        }
 
         public static Color Hex(int rgb) => new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, 1f);
 
@@ -51,11 +97,9 @@ namespace Hearth.Client
 
         public static T Panel<T>(T e, float padding = 10f) where T : VisualElement
         {
-            if (!SliceBackground(e, "ui/panel", 36))
-            {
-                e.style.backgroundColor = Cream;
-                Border(e, Wood, 3f, 12f);
-            }
+            // The design system's panel: wood body in a thick dark frame.
+            e.style.backgroundColor = Madeira;
+            Border(e, Moldura, 3f, 14f);
             e.style.paddingLeft = e.style.paddingRight = padding + 6f;
             e.style.paddingTop = e.style.paddingBottom = padding * 0.8f + 6f;
             return e;
@@ -96,12 +140,62 @@ namespace Hearth.Client
                 Hearth.Voxels.Construction.Item.Berries => ("icons/apple", Berry),
                 Hearth.Voxels.Construction.Item.Apple => ("icons/apple", Hex(0xC8433A)),
                 Hearth.Voxels.Construction.Item.Orange => ("icons/apple", Hex(0xEE9432)),
+                Hearth.Voxels.Construction.Item.Coal => ("icons/ore", Hex(0x4A484F)),
+                Hearth.Voxels.Construction.Item.CopperOre => ("icons/ore", Hex(0x5CA68E)),
+                Hearth.Voxels.Construction.Item.IronOre => ("icons/ore", Hex(0xB05E46)),
+                Hearth.Voxels.Construction.Item.GoldOre => ("icons/ore", Hex(0xECBE42)),
                 Hearth.Voxels.Construction.Item.Axe => ("items/axe", Color.white),
                 Hearth.Voxels.Construction.Item.Pickaxe => ("items/pickaxe", Color.white),
                 Hearth.Voxels.Construction.Item.Hoe => ("items/shovel", Color.white),
                 Hearth.Voxels.Construction.Item.Saw => ("items/saw", Color.white),
                 Hearth.Voxels.Construction.Item.Ladle => ("items/spoon", Color.white),
                 Hearth.Voxels.Construction.Item.Bed => ("items/bed", Color.white),
+                Hearth.Voxels.Construction.Item.Chest => ("icons/pouch", Hex(0x966842)),
+                Hearth.Voxels.Construction.Item.Wheelbarrow => ("icons/hand", Hex(0xB08052)),
+                Hearth.Voxels.Construction.Item.Stew => ("icons/apple", Hex(0xB06840)),
+                Hearth.Voxels.Construction.Item.ApplePie => ("icons/apple", Hex(0xD69E5C)),
+                Hearth.Voxels.Construction.Item.IronBar => ("icons/ore", Hex(0x969CA6)),
+                Hearth.Voxels.Construction.Item.CopperBar => ("icons/ore", Hex(0xC47852)),
+                Hearth.Voxels.Construction.Item.IronPickaxe => ("items/pickaxe", Hex(0xC8D0DA)),
+                Hearth.Voxels.Construction.Item.IronAxe => ("items/axe", Hex(0xC8D0DA)),
+                Hearth.Voxels.Construction.Item.Sword => ("items/shovel", Hex(0xC8D0DA)),
+                Hearth.Voxels.Construction.Item.StoneBrick => ("icons/ore", Hex(0x969CA3)),
+                Hearth.Voxels.Construction.Item.Hammer => ("items/hammer", Color.white),
+                Hearth.Voxels.Construction.Item.Chisel => ("items/hammer", Hex(0xB4B8BD)),
+                Hearth.Voxels.Construction.Item.TinOre => ("icons/ore", Hex(0xA8B6AA)),
+                Hearth.Voxels.Construction.Item.SilverOre => ("icons/ore", Hex(0xD6DEE8)),
+                Hearth.Voxels.Construction.Item.BronzeBar => ("icons/ore", Hex(0xC49252)),
+                Hearth.Voxels.Construction.Item.DarkStone => ("icons/ore", Hex(0x76767E)),
+                Hearth.Voxels.Construction.Item.Sandstone => ("icons/ore", Hex(0xD8B88A)),
+                Hearth.Voxels.Construction.Item.Mushroom => ("icons/apple", Hex(0xBE7860)),
+                Hearth.Voxels.Construction.Item.Lantern => ("icons/campfire", Hex(0xE6B867)),
+                Hearth.Voxels.Construction.Item.Carrot => ("icons/apple", Hex(0xE58A3E)),
+                Hearth.Voxels.Construction.Item.Turnip => ("icons/apple", Hex(0xD9C8DC)),
+                Hearth.Voxels.Construction.Item.Corn => ("icons/wheat", Hex(0xF0C850)),
+                Hearth.Voxels.Construction.Item.Pumpkin => ("icons/apple", Hex(0xE08A34)),
+                Hearth.Voxels.Construction.Item.Flax => ("icons/wheat", Hex(0x8AA6D8)),
+                Hearth.Voxels.Construction.Item.Dye => ("icons/pouch", Hex(0xC0466E)),
+                Hearth.Voxels.Construction.Item.Sapling => ("icons/lumber", Hex(0x75A95B)),
+                Hearth.Voxels.Construction.Item.FishingRod => ("icons/lumber", Hex(0xAC8152)),
+                Hearth.Voxels.Construction.Item.Fish => ("icons/apple", Hex(0x8DB4C8)),
+                Hearth.Voxels.Construction.Item.RoastFish => ("icons/apple", Hex(0xC98A4E)),
+                Hearth.Voxels.Construction.Item.Honey => ("icons/pouch", Hex(0xE6B867)),
+                Hearth.Voxels.Construction.Item.Wax => ("icons/pouch", Hex(0xF0DA9C)),
+                Hearth.Voxels.Construction.Item.Candle => ("icons/campfire", Hex(0xFAF6EE)),
+                Hearth.Voxels.Construction.Item.Herbs => ("icons/wheat", Hex(0x6E8C5C)),
+                Hearth.Voxels.Construction.Item.HerbalTea => ("icons/heart", Hex(0xA07846)),
+                Hearth.Voxels.Construction.Item.Egg => ("icons/apple", Hex(0xF5ECDA)),
+                Hearth.Voxels.Construction.Item.Wool => ("icons/pouch", Hex(0xEFE2CC)),
+                Hearth.Voxels.Construction.Item.Crook => ("icons/lumber", Hex(0x8F6942)),
+                Hearth.Voxels.Construction.Item.Meat => ("icons/apple", Hex(0xB86E5E)),
+                Hearth.Voxels.Construction.Item.Snare => ("icons/hand", Hex(0x8A6848)),
+                Hearth.Voxels.Construction.Item.Bow => ("icons/hand", Hex(0x8F6942)),
+                Hearth.Voxels.Construction.Item.Shield => ("icons/hand", Hex(0x788096)),
+                Hearth.Voxels.Construction.Item.Bandage => ("icons/heart", Hex(0xFAF6EE)),
+                Hearth.Voxels.Construction.Item.Helmet => ("icons/hand", Hex(0xB4B8BD)),
+                Hearth.Voxels.Construction.Item.Vest => ("icons/pouch", Hex(0xC9A47E)),
+                Hearth.Voxels.Construction.Item.Trophy => ("icons/award", Hex(0xB2483C)),
+                Hearth.Voxels.Construction.Item.Crate => ("icons/pouch", Hex(0xC8A068)),
                 Hearth.Voxels.Construction.Item.Table => ("items/table", Color.white),
                 _ => ("items/chair", Color.white),
             };
@@ -149,7 +243,7 @@ namespace Hearth.Client
         /// <summary>Wooden-framed button. The fill colour tints the sprite's cream centre.</summary>
         public static void StyleButton(Button button, Color fill, float size = 14f)
         {
-            button.style.color = Ink;
+            button.style.color = TextOn(fill);
             button.style.fontSize = size;
             button.style.paddingLeft = button.style.paddingRight = 12f;
             button.style.paddingTop = button.style.paddingBottom = 5f;
@@ -158,25 +252,61 @@ namespace Hearth.Client
             button.style.unityFontStyleAndWeight = FontStyle.Bold;
             button.style.borderLeftWidth = button.style.borderRightWidth = button.style.borderTopWidth = button.style.borderBottomWidth = 0;
             Color tint = ButtonTint(fill);
-            if (!SliceBackground(button, "ui/button", 20, tint))
-            {
-                button.style.backgroundColor = fill;
-                Border(button, WoodDark, 2f, 8f);
-            }
+            button.style.backgroundColor = fill;
+            Border(button, Moldura, 2f, 4f);
             button.userData = tint;
             button.RegisterCallback<ClickEvent>(_ => Sounds.Ui("click", 0.3f));
             button.RegisterCallback<PointerEnterEvent>(_ => Paint(button, Color.Lerp(button.userData is Color c ? c : tint, Color.white, 0.35f)));
             button.RegisterCallback<PointerLeaveEvent>(_ => Paint(button, button.userData is Color c ? c : tint));
         }
 
-        /// <summary>The sprite is cream: tinting by a colour divided by cream gives that colour.</summary>
-        static Color ButtonTint(Color fill) =>
-            new Color(Mathf.Clamp01(fill.r / Cream.r), Mathf.Clamp01(fill.g / Cream.g), Mathf.Clamp01(fill.b / Cream.b), 1f);
+        /// <summary>Buttons are flat fills now (no sprite): the tint is the fill.</summary>
+        static Color ButtonTint(Color fill) => fill;
 
         static void Paint(Button button, Color tint)
         {
             if (button.style.backgroundImage.value.texture != null) button.style.unityBackgroundImageTintColor = tint;
             else button.style.backgroundColor = tint;
+            button.style.color = TextOn(tint);
+            foreach (VisualElement child in button.Children())
+                if (child is Label l && l.style.color.value != Mel) l.style.color = TextOn(tint);
+        }
+
+        /// <summary>A text field on the dark inset, cream text (search boxes, names).</summary>
+        public static TextField StyleField(TextField field)
+        {
+            field.RegisterCallback<AttachToPanelEvent>(_ =>
+            {
+                VisualElement input = field.Q(TextField.textInputUssName) ?? field.Q(className: "unity-text-field__input");
+                if (input == null) return;
+                input.style.backgroundColor = Fundo;
+                input.style.color = Creme;
+                Border(input, Moldura, 2f, 4f);
+            });
+            return field;
+        }
+
+        /// <summary>A square button of the bottom bar: dark centre, thick frame, an inner wood line;
+        /// the open one is framed in âmbar.</summary>
+        public static void StyleBarButton(Button button)
+        {
+            button.style.width = 56;
+            button.style.height = 56;
+            button.style.paddingLeft = button.style.paddingRight = button.style.paddingTop = button.style.paddingBottom = 0;
+            button.style.marginLeft = button.style.marginRight = button.style.marginTop = button.style.marginBottom = 0;
+            button.style.backgroundColor = Botao;
+            Border(button, Moldura, 3f, 8f);
+            button.style.alignItems = Align.Center;
+            button.style.justifyContent = Justify.Center;
+            button.RegisterCallback<ClickEvent>(_ => Sounds.Ui("click", 0.3f));
+            button.RegisterCallback<PointerEnterEvent>(_ => button.style.backgroundColor = Color.Lerp(Botao, MadeiraClara, 0.45f));
+            button.RegisterCallback<PointerLeaveEvent>(_ => button.style.backgroundColor = Botao);
+        }
+
+        public static void SetBarActive(Button button, bool active)
+        {
+            Color c = active ? Ambar : Moldura;
+            button.style.borderLeftColor = button.style.borderRightColor = button.style.borderTopColor = button.style.borderBottomColor = c;
         }
 
         /// <summary>Mark a toggle-like button as active or not.</summary>
@@ -238,17 +368,16 @@ namespace Hearth.Client
             var bar = new VisualElement();
             bar.style.width = width;
             bar.style.height = 14f;
-            if (!SliceBackground(bar, "ui/bar_back", 14, WoodDark))
-            {
-                bar.style.backgroundColor = CreamDark;
-                Border(bar, WoodDark, 1f, 5f);
-            }
+            // The design system's bar: a pill, the dark inset as its track, filled in what it measures.
+            bar.style.backgroundColor = Fundo;
+            Border(bar, Moldura, 2f, 7f);
+            bar.style.overflow = Overflow.Hidden;
             var fill = new VisualElement { name = "fill" };
             fill.style.height = Length.Percent(100);
             fill.style.width = Length.Percent(50);
             fill.style.minWidth = 8f;
-            if (!SliceBackground(fill, "ui/bar_fill", 14, color))
-                fill.style.backgroundColor = color;
+            fill.style.backgroundColor = color;
+            fill.style.borderTopLeftRadius = fill.style.borderBottomLeftRadius = fill.style.borderTopRightRadius = fill.style.borderBottomRightRadius = 5f;
             bar.Add(fill);
             return bar;
         }

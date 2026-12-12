@@ -92,6 +92,36 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void RockSides_ShowLevelStrata_InTheWorld()
+        {
+            // A solid stone cube at world height 0: its sides split into the strata bands of the
+            // heights they span, each band its own colour; tops keep their plain colour.
+            var vertices = new NativeList<VoxelVertex>(Allocator.Temp);
+            var indices = new NativeList<uint>(Allocator.Temp);
+            GreedyMesher.Build(Padded(BlockIds.Air, _ => BlockIds.Stone), default, Size, ref _blocks.Value, vertices, indices, 0);
+            var bands = new System.Collections.Generic.HashSet<int>();
+            for (int k = 0; k < vertices.Length; k += 4)
+            {
+                VoxelVertex a = vertices[k];
+                if (a.Normal.y > 0f)
+                {
+                    Assert.AreEqual(Uv(BlockCatalog.PaletteIndex(BlockIds.Stone, BlockFace.Top)), a.Uv, "tops stay plain");
+                    continue;
+                }
+                if (a.Normal.y < 0f) continue;
+                int y = (int)math.floor(math.min(a.Position.y, vertices[k + 2].Position.y) + 0.01f);
+                int band = BlockCatalog.Band(y);
+                float2 want = Uv(band == 0 ? BlockCatalog.PaletteIndex(BlockIds.Stone, BlockFace.Side) : BlockCatalog.StrataIndex(BlockIds.Stone, band));
+                Assert.AreEqual(want.x, a.Uv.x, 1e-6f, $"side quad at y {y}");
+                Assert.AreEqual(want.y, a.Uv.y, 1e-6f, $"side quad at y {y}");
+                bands.Add(band);
+            }
+            Assert.Greater(bands.Count, 1, "more than one band shows on a 4 high cliff");
+            vertices.Dispose();
+            indices.Dispose();
+        }
+
+        [Test]
         public void Grass_UsesTopColourOnTop_AndSideColourOnSides()
         {
             var (v, _) = Mesh(Padded(BlockIds.Air, p => p.Equals(int3.zero) ? BlockIds.Grass : BlockIds.Air));
