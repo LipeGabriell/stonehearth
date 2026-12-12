@@ -81,6 +81,10 @@ FIXED = [
     ("STRAP", "8A4A36"), ("STRAP_DARK", "6E392B"), ("CRUST_DARK", "A86C3A"),
     # Water in fountains and wells: a clear blue, its light catching the falls, its depth.
     ("WATER", "5DA9D6"), ("WATER_LIGHT", "9BD3EE"), ("WATER_DEEP", "3D85B8"),
+    # A warm grey stone for the cook's oven, and slate for a stone chest.
+    ("STONE_WARM_LIGHT", "D2CFBD"), ("STONE_WARM_PALE", "B9B6A4"), ("STONE_WARM_MID", "9E9B8C"),
+    ("STONE_WARM", "8A877A"), ("STONE_WARM_DARK", "5E5B52"),
+    ("SLATE_LIGHT", "80848C"), ("SLATE", "676B73"), ("SLATE_DARK", "4E525A"),
 ]
 
 PIVOT = 255

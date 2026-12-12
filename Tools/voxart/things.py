@@ -865,21 +865,34 @@ def workbench():
 
 
 def oven():
+    """The cook's oven, two blocks by two and nearly three tall, after the Stonehearth oven: a
+    plain stone base, a pale ledge stepping out over it with a raised lip, and on it a big block of
+    stone: its mouth dark on one side with the stone door set beside it, a square collar round the
+    flue on top, two pegs on the other side and a few paler stones."""
     m = Model("oven")
-    m.box(-5, 0, -5, 5, 2, 4, "STONE_DARK")            # plinth
-    m.box(-4, 3, -4, 4, 8, 4, "CLAY")                  # dome
-    _round_edges(m, -4, 3, -4, 4, 8, 4)
-    m.box(-3, 9, -3, 3, 9, 3, "CLAY")
-    m.box(-2, 10, -2, 2, 10, 2, "CLAY")
-    for y in (4, 6, 8):
-        m.paint(-4, y, -4, 4, y, 4, "CLAY_DARK", where="CLAY")
-    m.clear(-2, 3, 4, 2, 6, 4)                         # the mouth
-    m.box(-2, 3, 3, 2, 6, 3, "CHARCOAL")
-    m.box(-1, 3, 3, 1, 4, 3, "FLAME_3")                # embers
-    m.box(-3, 7, 4, 3, 7, 4, "STONE")                  # lintel
-    m.box(1, 11, -2, 2, 14, -1, "STONE")               # chimney
-    m.box(-5, 3, 4, -5, 5, 5, "WOOD")                  # firewood by the door
-    m.box(5, 3, 4, 5, 4, 5, "WOOD_DARK")
+    m.box(-4, 0, -4, 13, 5, 13, "STONE_WARM")                # the base
+    m.paint(-4, 5, -4, 13, 5, 13, "STONE_WARM_DARK")         # in the ledge's shadow
+    m.box(-5, 6, -5, 14, 8, 14, "STONE_WARM_PALE")           # the ledge
+    for x in range(-5, 15):                                  # its raised lip, the outer ring
+        for z in range(-5, 15):
+            if x in (-5, 14) or z in (-5, 14):
+                m.set(x, 9, z, "STONE_WARM_LIGHT")
+    for t in (1, 8):                                         # little breaks in the lip
+        for (x, z) in ((t + 1, -5), (t + 1, 14), (-5, t + 1), (14, t + 1)):
+            m.clear(x, 9, z, x, 9, z)
+    m.box(-3, 9, -3, 12, 19, 12, "STONE_WARM")               # the oven, a big block
+    m.box(1, 20, 1, 8, 21, 8, "STONE_WARM_MID")              # the collar round the flue
+    m.clear(3, 20, 3, 6, 21, 6)
+    m.box(3, 19, 3, 6, 19, 6, "STONE_WARM_DARK")
+    m.clear(9, 9, 5, 12, 15, 10)                             # the mouth, on the +x side, dark inside
+    m.box(8, 9, 5, 8, 15, 10, "CHARCOAL")
+    m.box(9, 8, 5, 12, 8, 10, "CHARCOAL")
+    m.box(9, 16, 5, 11, 16, 10, "CHARCOAL")
+    m.box(9, 9, 4, 11, 15, 4, "CHARCOAL"); m.box(9, 9, 11, 11, 15, 11, "CHARCOAL")
+    m.box(13, 9, 1, 13, 16, 4, "STONE_WARM_MID")             # the stone door, set beside it
+    m.paint(-2, 14, 12, 1, 18, 12, "STONE_WARM_MID")         # paler stones on the +z side
+    m.paint(2, 10, 12, 5, 13, 12, "STONE_WARM_MID")
+    m.paint(12, 16, 9, 12, 18, 11, "STONE_WARM_MID")
     m.set_pivot(0, 0, 0)
     return m
 
@@ -996,49 +1009,86 @@ def table():
     return _within_block(m)
 
 
-# A chest's lid across it (z -4..3): rows (y, z0, z1), an arch in steps.
-_LID = [(6, -4, 3), (7, -4, 3), (8, -3, 2), (9, -2, 1)]
-
-
-def _framed_chest(name, band, bright, dark):
-    """A chest on one block and a block tall, the classic shape: a barrel lid arched in steps over
-    a body of boards lying in two tones, a metal frame along every edge of the body and round the
-    lid's arched ends, a foot at each corner, and a hasp hanging from the lid in front (+z)."""
-    m = Model(name)
-    m.box(-4, 1, -3, 3, 5, 2, "WOOD")                       # the body, inset in its frame
-    m.paint(-4, 3, -3, 3, 3, 2, "WOOD_LIGHT")
-    for i, (y, z0, z1) in enumerate(_LID):                  # the lid's boards, along its length
-        m.box(-4, y, z0, 3, y, z1, "WOOD_LIGHT" if i % 2 else "WOOD")
-    for y in (1, 5):                                        # bottom bar and top rim
-        for x in range(-5, 5):
-            for z in range(-4, 4):
-                if x in (-5, 4) or z in (-4, 3):
-                    m.set(x, y, z, band)
-    for x in (-5, 4):
-        for z in (-4, 3):
-            m.box(x, 1, z, x, 5, z, band)                   # corner posts
-            m.box(x, 0, z, x + (1 if x < 0 else -1), 0, z + (1 if z < 0 else -1), dark)   # feet
-        for i, (y, z0, z1) in enumerate(_LID):              # the lid's arched ends
-            above = _LID[i + 1] if i + 1 < len(_LID) else None
-            for z in range(z0, z1 + 1):
-                edge = above is None or z in (z0, z1) or not (above[1] <= z <= above[2])
-                m.set(x, y, z, band if edge else "WOOD_DARK")
-    m.paint(-5, 9, -2, 4, 9, 1, bright, where=band)         # the arch's crown catches the light
-    m.box(-2, 3, 4, 1, 6, 4, bright)                        # the hasp, a ring hanging from the lid
-    m.clear(-1, 4, 4, 0, 5, 4)
-    m.set_pivot(0, 0, 0)
-    return m
+def _chest_parts(name, body, rim, panel, plate, keyhole):
+    """A chest a block across (nine voxels, so the lock sits in the middle), after the Stonehearth
+    chest, in two parts sharing one frame so the lid can swing open about its back edge (y 6,
+    z -5). The base, carved: four feet at the corners, the lower body with a rail along its foot,
+    a panel sunk between the corner posts on each side and the back, a notch stepped into the
+    front below the lock, an inset neck, hollow inside. The lid: a band stepping out at its foot,
+    an inset side, its top stepping out with a rim round a flat panel, and the lock plate on its
+    front with a keyhole, hanging to a point over the notch."""
+    base = Model(name)
+    lid = Model(name + "_lid")
+    lo, hi = -5, 3
+    base.box(lo + 1, 0, lo + 1, hi - 1, 0, hi - 1, rim)      # the foot, set in
+    for x0 in (lo, hi - 1):
+        for z0 in (lo, hi - 1):
+            base.box(x0, 0, z0, x0 + 1, 0, z0 + 1, rim)      # four feet at the corners
+    base.box(lo, 1, lo, hi, 4, hi, body)                     # the lower body
+    base.paint(lo, 1, lo, hi, 1, hi, rim)                    # a rail along its foot
+    for x in (lo, hi):                                       # panels sunk in the sides,
+        for zz in range(lo + 2, hi - 1):
+            for y in (2, 3):
+                base.clear(x, y, zz, x, y, zz)
+                base.set(x + (-1 if x == hi else 1), y, zz, body)
+    for xx in range(lo + 2, hi - 1):                         # and in the back
+        for y in (2, 3):
+            base.clear(xx, y, lo, xx, y, lo)
+            base.set(xx, y, lo + 1, body)
+    for (y, x0, x1) in ((4, -3, 1), (3, -2, 0), (2, -1, -1)):
+        base.clear(x0, y, hi, x1, y, hi)                     # the notch stepped into the front
+        base.paint(x0, y, hi - 1, x1, y, hi - 1, panel)
+    base.box(lo + 1, 5, lo + 1, hi - 1, 5, hi - 1, body)     # the neck, inset
+    base.clear(lo + 2, 3, lo + 2, hi - 2, 5, hi - 2)         # hollow inside, seen when it opens
+    base.paint(lo + 2, 2, lo + 2, hi - 2, 2, hi - 2, panel)
+    base.set_pivot(0, 0, 0)
+    lid.box(lo, 6, lo, hi, 6, hi, rim)                       # the band at its foot
+    lid.box(lo + 1, 7, lo + 1, hi - 1, 7, hi - 1, body)      # its side, inset
+    lid.box(lo, 8, lo, hi, 8, hi, rim)                       # its top, stepping out,
+    lid.paint(lo + 1, 8, lo + 1, hi - 1, 8, hi - 1, body)    # a rim round a flat panel
+    lid.box(-2, 5, hi + 1, 0, 7, hi + 1, plate)              # the lock plate,
+    lid.set(-1, 4, hi + 1, plate)                            # hanging to a point
+    lid.set(-1, 6, hi + 1, keyhole)                          # its keyhole
+    lid.set_pivot(0, 0, 0)
+    return base, lid
 
 
 def chest():
-    """The chest: one block, iron-framed."""
-    return _framed_chest("chest", "IRON", "IRON_LIGHT", "IRON_DARK")
+    """The chest's body: one block, carved wood (its lid is chest_lid)."""
+    return _chest_parts("chest", "WOOD", "WOOD_DARK", "WOOD_DARK", "IRON", "CHARCOAL")[0]
+
+
+def chest_lid():
+    """The chest's lid, in the body's frame: the game swings it open about its back edge
+    (y 0.55, z -0.55 blocks from the pivot) while someone puts things in or takes them out."""
+    return _chest_parts("chest", "WOOD", "WOOD_DARK", "WOOD_DARK", "IRON", "CHARCOAL")[1]
+
+
+def chest_whole():
+    """The chest shut, body and lid in one: carried, and its picture."""
+    base, lid = _chest_parts("chest", "WOOD", "WOOD_DARK", "WOOD_DARK", "IRON", "CHARCOAL")
+    base.v.update(lid.v)
+    base.name = "chest_whole"
+    return base
 
 
 def strongbox():
-    """The village's strongbox: the chest's shape framed in gold; its coin piles sit on the arch
-    of the lid (a block up)."""
-    return _framed_chest("strongbox", "GOLD_ORE", "GOLD_ORE_LIGHT", "HONEY_DARK")
+    """The village's strongbox: the chest in dark wood banded with gold (its lid is
+    strongbox_lid); its coin piles sit on the lid."""
+    return _chest_parts("strongbox", "WOOD_DARK", "GOLD_ORE", "WOOD_DEEP", "GOLD_ORE", "CHARCOAL")[0]
+
+
+def strongbox_lid():
+    return _chest_parts("strongbox", "WOOD_DARK", "GOLD_ORE", "WOOD_DEEP", "GOLD_ORE", "CHARCOAL")[1]
+
+
+def chest_stone():
+    """A stone chest, the same chest in slate, for when one comes into the game."""
+    return _chest_parts("chest_stone", "SLATE", "SLATE_LIGHT", "SLATE_DARK", "SLATE_LIGHT", "CHARCOAL")[0]
+
+
+def chest_stone_lid():
+    return _chest_parts("chest_stone", "SLATE", "SLATE_LIGHT", "SLATE_DARK", "SLATE_LIGHT", "CHARCOAL")[1]
 
 
 def coins():
@@ -1382,21 +1432,47 @@ def fountain(blocks=7, tall=1.0, low_bowl=True):
     return m
 
 
-def loom():
-    """The weaver's loom, two blocks wide and two tall: a wooden frame, the warp threads in
-    cream, a length of finished cloth rolled at the front and a bench-high beam."""
-    m = Model("loom")
-    for x in (-5, 13):
-        m.box(x, 0, -4, x + 1, 19, -3, "WOOD_DARK")          # back posts
-        m.box(x, 0, 3, x + 1, 9, 4, "WOOD_DARK")             # front posts
-        m.box(x, 9, -4, x + 1, 10, 4, "WOOD")                # side rails
-    m.bevel(only={"WOOD_DARK"})
-    m.box(-4, 18, -4, 13, 19, -3, "WOOD")                    # top beam
-    for x in range(-3, 13, 2):
-        m.box(x, 10, -2, x, 17, -2, "CREAM")                 # warp threads
-    m.box(-3, 10, -1, 12, 12, 0, "CLOTH_LIGHT")              # woven cloth
-    m.box(-4, 7, 3, 13, 9, 4, "CREAM")                       # the cloth rolled on the front beam
-    m.box(-4, 8, 3, 13, 8, 4, "CREAM_SHADE")
+def loom(bx=2, bz=2, name="loom"):
+    """The weaver's loom, after the Stonehearth loom, two blocks by two and a little over two tall: four stout legs with
+    two pegs, a heavy frame on them with iron ends, a pair of posts at each side under a capping
+    beam with a groove, the iron roller at the back, the warp sloping down to the front beam, the
+    beater with its comb across it, and the woven cloth hanging over the front."""
+    m = Model(name)
+    X0, X1, Z0, Z1 = -5, bx * 10 - 6, -5, bz * 10 - 6
+    for x0 in (X0, X1 - 2):
+        for z0 in (Z0, Z1 - 2):
+            m.box(x0, 0, z0, x0 + 2, 8, z0 + 2, "WOOD_DARK")  # the legs
+        m.set(x0, 7, Z1, "WOOD_LIGHT"); m.set(x0 + 2, 7, Z1, "WOOD_LIGHT")  # two pegs each
+    m.box(X0, 9, Z0, X1, 10, Z0 + 2, "WOOD")                  # the frame: back beam,
+    m.box(X0, 9, Z1 - 1, X1, 10, Z1 - 1, "WOOD")              # front beam,
+    for x0 in (X0, X1 - 2):
+        m.box(x0, 9, Z0, x0 + 2, 10, Z1, "WOOD")              # and sides
+        m.set(x0 + (0 if x0 == X0 else 2), 10, Z1 - 1, "IRON_DARK")
+    depth = Z1 - Z0
+    posts = (Z0 + 1 + depth // 6, Z1 - 2 - depth // 6)
+    for x0 in (X0 + 1, X1 - 2):                               # the posts at each side
+        for z0 in posts:
+            m.box(x0, 11, z0, x0 + 1, 21, z0 + 1, "WOOD_DARK")
+        m.box(x0 - (1 if x0 < 0 else 0), 22, Z0, x0 + 1 + (1 if x0 > 0 else 0), 23, Z1 - 1, "WOOD")  # capping beam
+        m.box(x0, 23, Z0 + 1, x0 + 1, 23, Z1 - 2, "WOOD_DARK")  # its groove
+    xa, xb = X0 + 3, X1 - 3
+    zr = Z0 + 2
+    m.box(xa, 20, zr, xb, 20, zr, "IRON_DARK")               # the roller at the back
+    zf, yf, yt = Z1 - 1, 11, 19
+    steps = max(1, zf - (zr + 1))
+    for x in range(xa, xb + 1):                               # the warp, sloping down
+        col = "CREAM" if x % 2 == 0 else "CREAM_SHADE"
+        for i in range(steps + 1):
+            z = zr + 1 + i
+            y0 = round(yt - (yt - yf) * i / steps)
+            y1 = round(yt - (yt - yf) * (i + 1) / steps) if i < steps else y0
+            m.box(x, min(y0, y1 + 1) if i < steps else y0, z, x, y0, z, col)
+        m.box(x, 5 + (x % 2), Z1, x, yf, Z1, col)              # the cloth hanging over the front
+    zm = (zr + zf) // 2
+    ym = round(yt - (yt - yf) * (zm - zr - 1) / steps) + 2
+    m.box(xa - 1, ym, zm, xb + 1, ym + 1, zm, "WOOD_DARK")   # the beater across the middle,
+    for x in range(xa, xb + 1, 2):
+        m.set(x, ym - 1, zm, "WOOD_DARK")                    # its comb
     m.set_pivot(0, 0, 0)
     return m
 
@@ -1448,28 +1524,26 @@ def clothbanner():
 
 
 def stall():
-    """The market stall, three blocks by three: a counter across the front and down one side,
-    goods on it, crates of stock and a barrel behind, four tall posts and a striped awning at
-    about three and a half blocks, so a villager stands well under it."""
+    """The market stall, three blocks by three: a counter across the front (+z) with goods on it,
+    a crate and a barrel of stock in the back corners, four tall posts and a striped awning at
+    about three and a half blocks, so a villager stands well under it. Its other three sides are
+    open; a side the player closes gets a stall_shelf, drawn turned to that side."""
     m = Model("stall")
     m.box(-4, 0, 16, 23, 8, 23, "WOOD")                      # the front counter
-    m.box(17, 0, -2, 23, 8, 15, "WOOD")                      # and down the right side
     for (x, y, z) in list(m.v):
-        if (x % 2 == 0 and z == 23) or (z % 2 == 0 and x == 23):
+        if x % 2 == 0 and z == 23:
             m.set(x, y, z, "WOOD_LIGHT")
-    m.paint(-4, 0, -2, 23, 0, 23, "WOOD_DARK", where="WOOD")
-    m.box(-5, 9, 15, 24, 9, 24, "WOOD_DARK"); m.box(16, 9, -3, 24, 9, 15, "WOOD_DARK")
+    m.paint(-4, 0, 16, 23, 0, 23, "WOOD_DARK", where="WOOD")
+    m.box(-5, 9, 15, 24, 9, 24, "WOOD_DARK")
     for (x0, fruit) in ((-3, "APPLE_RED"), (2, "ORANGE_FRUIT"), (7, "BERRY")):
         m.box(x0, 10, 17, x0 + 3, 11, 20, "STRAW_SHADE")
         m.paint(x0, 11, 17, x0 + 3, 11, 20, "STRAW")
         m.box(x0 + 1, 12, 18, x0 + 2, 12, 19, fruit)
     m.box(12, 10, 18, 15, 11, 20, "CRUST"); m.paint(12, 11, 18, 15, 11, 20, "HONEY_DARK")
-    m.box(18, 10, 2, 19, 12, 3, "CLAY"); m.box(18, 13, 2, 19, 13, 3, "HONEY")
-    m.box(18, 10, 7, 21, 11, 10, "SKY_DARK"); m.paint(18, 11, 7, 21, 11, 10, "SKY")
-    for (x0, z0) in ((-3, -3), (3, -2)):                     # crates behind
-        m.box(x0, 0, z0, x0 + 4, 4, z0 + 4, "WOOD")
-        m.paint(x0, 4, z0, x0 + 4, 4, z0 + 4, "WOOD_LIGHT")
-    m.box(9, 0, -3, 13, 6, 1, "WOOD_DARK"); m.paint(9, 2, -3, 13, 2, 1, "IRON_DARK"); m.paint(9, 5, -3, 13, 5, 1, "IRON_DARK")
+    m.box(18, 10, 18, 19, 12, 19, "CLAY"); m.box(18, 13, 18, 19, 13, 19, "HONEY")
+    m.box(-3, 0, -3, 1, 4, 1, "WOOD")                        # a crate in a back corner
+    m.paint(-3, 4, -3, 1, 4, 1, "WOOD_LIGHT")
+    m.box(18, 0, -3, 22, 6, 1, "WOOD_DARK"); m.paint(18, 2, -3, 22, 2, 1, "IRON_DARK"); m.paint(18, 5, -3, 22, 5, 1, "IRON_DARK")
     for (x, z) in ((-5, -5), (23, -5), (-5, 23), (23, 23)):  # tall posts
         m.box(x, 0, z, x + 1, 34, z + 1, "WOOD_DARK")
     for x in range(-5, 25):                                  # the awning, to the block's edges
@@ -1481,6 +1555,34 @@ def stall():
             m.set(x, 30, 24, "TERRACOTTA" if (x + 6) // 4 % 2 == 0 else "CREAM")
     m.box(5, 27, 24, 13, 29, 24, "WOOD_LIGHT")               # a little sign with a coin
     m.box(8, 28, 24, 10, 28, 24, "GOLD_ORE")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def stall_shelf():
+    """A shelf closing one side of the market stall, drawn for its +x side and turned about the
+    stall's middle (one block from the anchor along x and z) to the -x or -z side: a low counter
+    across the middle of the side, and on it a rack with a back board, two uprights and a
+    plank, jars and a bolt of cloth below, baskets above. It keeps clear of the corners, where the
+    posts, the crate and the barrel stand."""
+    m = Model("stall_shelf")
+    m.box(19, 0, 5, 23, 8, 14, "WOOD")                       # the low counter
+    for z in range(5, 15, 2):
+        m.box(23, 0, z, 23, 8, z, "WOOD_LIGHT")
+    m.paint(19, 0, 5, 23, 0, 14, "WOOD_DARK")
+    m.box(19, 9, 5, 23, 9, 14, "WOOD_DARK")
+    m.box(19, 10, 5, 19, 20, 14, "WOOD")                     # the rack: a back board,
+    for z in (5, 14):
+        m.box(20, 10, z, 23, 20, z, "WOOD_DARK")             # two uprights
+    m.box(20, 15, 6, 23, 15, 13, "WOOD_DARK")                # and a plank
+    m.box(20, 21, 5, 23, 21, 14, "WOOD_DARK")
+    m.box(21, 10, 6, 22, 12, 7, "CLAY"); m.box(21, 13, 6, 22, 13, 7, "HONEY")   # jars
+    m.box(21, 10, 9, 22, 11, 10, "TERRACOTTA")
+    m.box(20, 10, 12, 23, 11, 13, "SKY_DARK"); m.paint(20, 11, 12, 23, 11, 13, "SKY")   # a bolt of cloth
+    for (z0, fruit) in ((6, "APPLE_RED"), (10, "ORANGE_FRUIT")):
+        m.box(20, 16, z0, 23, 17, z0 + 3, "STRAW_SHADE")     # baskets above
+        m.paint(20, 17, z0, 23, 17, z0 + 3, "STRAW")
+        m.box(21, 18, z0 + 1, 22, 18, z0 + 2, fruit)
     m.set_pivot(0, 0, 0)
     return m
 
@@ -1528,16 +1630,30 @@ def forge():
 
 
 def anvil():
-    """An iron anvil on a stump: a chunky block with a horn, the light catching its face."""
+    """The smith's anvil alone, after the Stonehearth anvil, built to take a hammering, in the
+    game's iron: a broad heavy foot stepping in, a thick dark waist, the body flaring out under a
+    big head three thick, its broad flat face worn bright inside a darker edge at a villager's
+    navel, the heel stepping in underneath and a stout horn stepping down to a point; even from
+    side to side."""
     m = Model("anvil")
-    m.box(-3, 0, -3, 3, 4, 3, "WOOD_DARK")                  # the stump
-    m.bevel(only={"WOOD_DARK"})
-    m.box(-2, 5, -2, 2, 5, 2, "METAL_DARK")                 # waist
-    m.box(-4, 6, -3, 2, 8, 2, "METAL_DARK")                 # body
-    m.paint(-4, 8, -3, 2, 8, 2, "METAL")                    # its face, worn bright
-    m.box(3, 7, -1, 4, 8, 0, "METAL_DARK")                  # the horn, within its block
+    m.box(-4, 0, -3, 3, 0, 2, "IRON_DEEP")                   # the foot, broad and heavy
+    m.box(-4, 1, -3, 3, 1, 2, "IRON_DARK")
+    for x in (-4, 3):
+        for z in (-3, 2):
+            m.clear(x, 1, z, x, 1, z)
+    m.box(-3, 2, -2, 2, 2, 1, "IRON_DARK")                   # stepping in
+    m.box(-2, 3, -2, 1, 3, 1, "IRON_DEEP")                   # the waist, thick
+    m.box(-3, 4, -2, 2, 4, 1, "IRON_DARK")                   # the body flaring out
+    m.box(-5, 5, -3, 3, 7, 2, "IRON_DARK")                   # the head, three thick
+    m.clear(-5, 5, -3, -5, 5, 2)                             # its heel stepping in underneath
+    m.clear(3, 5, -3, 3, 5, 2)
+    m.paint(-5, 7, -3, 3, 7, 2, "IRON")                      # its face: a darker edge
+    m.paint(-4, 7, -2, 2, 7, 1, "IRON_LIGHT")                # round the bright worn middle
+    m.box(4, 6, -2, 4, 7, 1, "IRON_DARK")                    # the horn, stout,
+    m.paint(4, 7, -2, 4, 7, 1, "IRON")
+    m.clear(4, 6, -2, 4, 6, -2); m.clear(4, 6, 1, 4, 6, 1)   # stepping down to its point
     m.set_pivot(0, 0, 0)
-    return _within_block(m)
+    return m
 
 
 def masonbench():
@@ -1854,7 +1970,7 @@ ITEMS = [log, plank, stone, grain, flour, bread, berries, apple, orange, coal, c
          axe_item, pickaxe_item, hoe_item, saw_item, ladle_item, herbs_item, herbaltea_item, clay_item,
          ironbar, copperbar, ironpickaxe, ironaxe, sword, stonebrick, hammer, chisel, tinore, silverore, bronzebar, darkstone, sandstone, mushroom_item, lantern_item, carrot_item, turnip_item, corn_item, pumpkin_item, flax_item, dye_item, sapling_item, fishingrod_item, fish_item, roastfish_item, honey_item, wax_item, candle_item, crook_item, wool_item, meat_item, snare_item, bow_item, shield_item, bandage_item, helmet_item, vest_item, trophy_item, compass_item,
          claybrick_item, vase_item, pot_item, cloth_item, spindle_item, spatula_item, smoker_item]
-FURNITURE = [workbench, oven, oven_fire, bed, bed_pillow, bed_blanket, bed_cross, table, chair, chest, crate, strongbox, coins, rug, flowerpot, lamp, stall, forge, anvil, masonbench, dummy, apprenticebench, villagehearth, shrine, lamppost, beehive, beehive_wild, gate, watchtower, trap, trophystand, statue, fountain, loom, kiln, vase_part, clothbanner,
+FURNITURE = [workbench, oven, oven_fire, bed, bed_pillow, bed_blanket, bed_cross, table, chair, chest, chest_lid, chest_whole, chest_stone, chest_stone_lid, crate, strongbox, strongbox_lid, coins, rug, flowerpot, lamp, stall, stall_shelf, forge, anvil, masonbench, dummy, apprenticebench, villagehearth, shrine, lamppost, beehive, beehive_wild, gate, watchtower, trap, trophystand, statue, fountain, loom, kiln, vase_part, clothbanner,
              window_frame, lambda: window_shutter(-1), lambda: window_shutter(1),
              lambda: door_leaf(-1), lambda: door_leaf(1), lambda: door_jamb(-1), lambda: door_jamb(1), door_lintel]
 

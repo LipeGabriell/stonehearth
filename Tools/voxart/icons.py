@@ -242,9 +242,9 @@ TOOL_ICONS = {
 
 # Wiki ids drawn from furniture (one model, or several drawn together).
 FURNITURE_ICONS = {
-    "Workbench": ["workbench"], "Oven": ["oven", "oven_fire"], "Bed": ["bed", "bed_pillow"],
-    "Table": ["table"], "Chair": ["chair"], "Chest": ["chest"], "Crate": ["crate"],
-    "Strongbox": ["strongbox"], "Rug": ["rug"], "FlowerPot": ["flowerpot"], "Lamp": ["lamp"],
+    "Workbench": ["workbench"], "Oven": ["oven"], "Bed": ["bed", "bed_pillow"],
+    "Table": ["table"], "Chair": ["chair"], "Chest": ["chest", "chest_lid"], "Crate": ["crate"],
+    "Strongbox": ["strongbox", "strongbox_lid"], "Rug": ["rug"], "FlowerPot": ["flowerpot"], "Lamp": ["lamp"],
     "MarketStall": ["stall"], "Forge": ["forge"], "Anvil": ["anvil"], "MasonBench": ["masonbench"],
     "TrainingDummy": ["dummy"], "ApprenticeBench": ["apprenticebench"], "VillageHearth": ["villagehearth"],
     "Shrine": ["shrine"], "LampPost": ["lamppost"], "Beehive": ["beehive"], "Gate": ["gate"],

@@ -564,7 +564,7 @@ namespace Hearth.Client
                 case Item.Bed: path = "furniture/bed"; pose = Matrix4x4.TRS(new Vector3(-0.28f, 0, 0), Quaternion.identity, Vector3.one * 0.3f); break;
                 case Item.Table: path = "furniture/table"; pose = Matrix4x4.Scale(Vector3.one * 0.4f); break;
                 case Item.Chair: path = "furniture/chair"; pose = Matrix4x4.Scale(Vector3.one * 0.45f); break;
-                case Item.Chest: path = "furniture/chest"; pose = Matrix4x4.Scale(Vector3.one * 0.55f); break;
+                case Item.Chest: path = "furniture/chest_whole"; pose = Matrix4x4.Scale(Vector3.one * 0.55f); break;
                 case Item.Crate: path = "furniture/crate"; pose = Matrix4x4.Scale(Vector3.one * 0.5f); break;
                 default: path = "items/" + item.ToString().ToLowerInvariant(); break;
             }

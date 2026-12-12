@@ -290,11 +290,6 @@ namespace Hearth.Voxels.Mechanics
                     for (int x = 0; x <= 2; x++)
                         cells.Add(new int3(x, y, z));
                     break;
-                case PartKind.Loom: // two wide, two tall (its frame)
-                    for (int y = 0; y <= 1; y++)
-                    for (int x = 0; x <= 1; x++)
-                        cells.Add(new int3(x, y, 0));
-                    break;
                 case PartKind.Kiln: // the dome and its chimney
                 case PartKind.ClothBanner: // the pole and its cloth
                     cells.Add(int3.zero);
@@ -308,7 +303,6 @@ namespace Hearth.Voxels.Mechanics
                 case PartKind.Chest: // a square chest, its barrel lid arched: one block
                     cells.Add(int3.zero);
                     break;
-                case PartKind.Oven:  // taller than a block: the dome and chimney
                 case PartKind.Chair: // the back
                 case PartKind.TrainingDummy: // a straw figure as tall as a villager
                 case PartKind.Shrine: // a little roofed shrine
@@ -324,6 +318,8 @@ namespace Hearth.Voxels.Mechanics
                     cells.Add(int3.zero);
                     break;
                 case PartKind.Smelter: // two by two, three tall: the furnace and its chimney
+                case PartKind.Oven: // two by two, nearly three tall: its base, ledge and great block of stone
+                case PartKind.Loom: // two by two, a little over two tall: its frame, posts and capping beams
                 case PartKind.Statue: // two by two, three tall
                     for (int y = 0; y < 3; y++)
                     for (int z = 0; z <= 1; z++)

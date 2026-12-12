@@ -20,6 +20,15 @@ namespace Hearth.Client
         EntityQuery _parts;
         readonly System.Collections.Generic.HashSet<Entity> _worked = new System.Collections.Generic.HashSet<Entity>();
         readonly System.Collections.Generic.HashSet<Entity> _sleepers = new System.Collections.Generic.HashSet<Entity>(); // beds slept in
+        readonly System.Collections.Generic.Dictionary<Entity, float> _lids = new System.Collections.Generic.Dictionary<Entity, float>(); // how open each chest's lid is, 0 to 1
+
+        /// <summary>A chest's lid turns about the back edge of its band (in the model's frame).</summary>
+        static readonly Vector3 LidHinge = new Vector3(0f, 0.55f, -0.55f);
+
+        /// <summary>The middle of the stall's three by three, about which a side's shelf is turned.</summary>
+        static readonly Vector3 StallMiddle = new Vector3(0.95f, 0f, 0.95f);
+
+        static string LidOf(PartKind kind) => kind == PartKind.Chest ? "furniture/chest_lid" : kind == PartKind.Strongbox ? "furniture/strongbox_lid" : null;
 
         /// <summary>Captures and tests: show every station as if someone were working at it.</summary>
         public static bool ShowWork;
@@ -424,12 +433,31 @@ namespace Hearth.Client
                     new Vector3(part.Anchor.x + 0.5f, part.Anchor.y + VoxMesher.VoxelSize * 0.5f, part.Anchor.z + 0.5f),
                     (Quaternion)Directions.Rotation(part.Orientation), Vector3.one);
                 Mesh mesh = VoxArt.Mesh(model);
+                string lidModel = LidOf(part.Kind);
                 if (!MechanicsSystem.IsBuilt(em, e))
                 {
                     VoxArt.DrawGhost(mesh, at);
+                    if (lidModel != null) VoxArt.DrawGhost(VoxArt.Mesh(lidModel), at);
                     continue;
                 }
                 VoxArt.Draw(mesh, at);
+                if (lidModel != null)
+                {
+                    // The lid swings open about its back edge while someone puts things in or
+                    // takes them out (ContainerUse), and shuts again after, never snapping.
+                    float open = _lids.TryGetValue(e, out float was) ? was : 0f;
+                    open = Mathf.MoveTowards(open, Hearth.Village.ContainerUse.InUse(e) ? 1f : 0f, dt * 3f);
+                    _lids[e] = open;
+                    float angle = Mathf.SmoothStep(0f, 1f, open) * 80f;
+                    VoxArt.Draw(lidModel, open <= 0f ? at
+                        : at * Matrix4x4.Translate(LidHinge) * Matrix4x4.Rotate(Quaternion.Euler(-angle, 0f, 0f)) * Matrix4x4.Translate(-LidHinge));
+                }
+                if (part.Kind == PartKind.MarketStall)
+                    // A shelf on each side the player closed, turned about the stall's middle to that side.
+                    foreach (byte side in Hearth.Village.Stalls.Sides)
+                        if (Hearth.Village.Stalls.HasShelf(part, side))
+                            VoxArt.Draw("furniture/stall_shelf", at * Matrix4x4.Translate(StallMiddle)
+                                * Matrix4x4.Rotate((Quaternion)Directions.Rotation(side)) * Matrix4x4.Translate(-StallMiddle));
                 if (part.Kind == PartKind.Bed)
                 {
                     VoxArt.Draw(_sleepers.Contains(e) ? "furniture/bed_blanket" : "furniture/bed_pillow", at); // tucked in, or made
@@ -437,22 +465,21 @@ namespace Hearth.Client
                 }
                 if (part.Kind == PartKind.Strongbox)
                 {
-                    // Coin piles on the arch of its lid (a block up) as the treasury grows (none,
-                    // then one, two, three).
+                    // Coin piles on its flat lid as the treasury grows (none, then one, two, three).
                     int coins = 0;
                     using (var tq = em.CreateEntityQuery(typeof(Hearth.Village.Treasury)))
                         if (!tq.IsEmpty) coins = tq.GetSingleton<Hearth.Village.Treasury>().Coins;
                     int piles = Hearth.Village.StackLayout.CoinPiles(coins);
                     for (int i = 0; i < piles; i++)
-                        VoxArt.Draw("furniture/coins", at * Matrix4x4.Translate(new Vector3((i - (piles - 1) * 0.5f) * 0.28f, 1.0f, 0f)));
+                        VoxArt.Draw("furniture/coins", at * Matrix4x4.Translate(new Vector3(-0.1f + (i - (piles - 1) * 0.5f) * 0.22f, 0.9f, -0.1f)));
                 }
                 int seed = part.Anchor.x * 31 + part.Anchor.z * 17 + part.Anchor.y;
                 float top = mesh != null ? mesh.bounds.max.y : 1f;
                 if (part.Kind == PartKind.Oven)
                 {
-                    // A fire of glowing cubes in its mouth, smoke from its top.
-                    CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(0, 0.2f, 0.32f)), 0.3f, time, seed, 10, 5);
-                    CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0, top, 0)), time, seed, 0.5f, 5);
+                    // A fire of glowing cubes in its mouth (low on its +x side), smoke from the flue in its top.
+                    CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(1.0f, 0.88f, 0.75f)), 0.3f, time, seed, 10, 5);
+                    CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.45f, top, 0.45f)), time, seed, 0.5f, 5);
                 }
                 else if (part.Kind == PartKind.VillageHearth)
                     // The fire of glowing cubes over the logs in its pit (the middle of its two by two).
