@@ -212,7 +212,7 @@ namespace Hearth.Voxels.Tests
             ConstructionApi.SubmitRoom(em, RoomSpec.Cottage(c.Banner + new int3(6, 0, -14)), out _, builders: 0);
             foreach ((PartKind kind, int3 at) in new[]
             {
-                (PartKind.Oven, new int3(-6, 0, -4)), (PartKind.Forge, new int3(-6, 0, -7)), (PartKind.Anvil, new int3(-4, 0, -7)),
+                (PartKind.Oven, new int3(-6, 0, -4)), (PartKind.Forge, new int3(-6, 0, -7)), (PartKind.Anvil, new int3(-2, 0, -6)),
                 (PartKind.MasonBench, new int3(-9, 0, -4)), (PartKind.MarketStall, new int3(3, 0, -6)), (PartKind.TrainingDummy, new int3(6, 0, -6)),
             })
                 MechanicsApi.TryPlace(em, kind, c.Banner + at, 0, out _, built: true);

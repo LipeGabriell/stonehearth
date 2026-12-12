@@ -186,11 +186,12 @@ def item_parts(model):
     return [(model.v, IDENTITY, (0, 0, 0))]
 
 
-def upright_parts(model, right="y", up="z", lean=-18.0, turn=0.0):
+def upright_parts(model, right="y", up="z", lean=-18.0, turn=0.0, tip=0.0):
     """A tool stood on its handle: its `up` axis (the handle, towards the head) up and its
-    `right` axis (where the head reaches) across the picture, leaning `lean` degrees and turned
-    `turn` degrees about the upright so its side shows."""
-    rot = mul(rot_y(turn), mul(rot_z(lean), frame(right, up)))
+    `right` axis (where the head reaches) across the picture, leaning `lean` degrees, turned
+    `turn` degrees about the upright so its side shows and tipped `tip` degrees towards the eye
+    (a blade square to the handle, like the hoe's, then shows its face)."""
+    rot = mul(rot_x(tip), mul(rot_y(turn), mul(rot_z(lean), frame(right, up))))
     return [(model.v, rot, (0, 0, 0))]
 
 
@@ -227,7 +228,7 @@ def sheet(images, labels, path, per_row=6, cell=None, bg=(245, 236, 218)):
 TOOL_POSE = {
     "bow": dict(right="z", up="y", lean=-12.0),
     "ladle": dict(right="-x", up="z"),
-    "hoe": dict(right="-y", up="z", turn=30.0),
+    "hoe": dict(right="-y", up="z", turn=25.0, tip=25.0),
 }
 
 # Wiki item id -> the villager's tool kind and its metal (None: the tool's own).

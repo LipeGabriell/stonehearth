@@ -92,9 +92,14 @@ namespace Hearth.Village
         }
 
         /// <summary>A built market stall's storage, if there is one with something on it.</summary>
-        public static Entity StallWithGoods(EntityManager em, out int3 at)
+        public static Entity StallWithGoods(EntityManager em, out int3 at) => StallWithGoods(em, out at, out _);
+
+        /// <summary>A stall with something on its shelf, the middle of its counter, and the cell before the
+        /// counter where a customer stands.</summary>
+        public static Entity StallWithGoods(EntityManager em, out int3 at, out int3 front)
         {
             at = default;
+            front = default;
             using var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
             using var piles = q.ToEntityArray(Allocator.Temp);
             foreach (Entity p in piles)
@@ -106,7 +111,8 @@ namespace Hearth.Village
                 bool any = false;
                 foreach (StockpileSlot s in em.GetBuffer<StockpileSlot>(p)) any |= s.Count > 0;
                 if (!any) continue;
-                at = part.Anchor;
+                at = part.Anchor + Directions.RotateOffset(new int3(1, 0, 2), part.Orientation);
+                front = part.Anchor + Directions.RotateOffset(new int3(1, 0, 3), part.Orientation);
                 return p;
             }
             return Entity.Null;

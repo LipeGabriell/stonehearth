@@ -2816,10 +2816,10 @@ namespace Hearth.Village
             }
             if (!t.Shopped)
             {
-                Entity stall = Travellers.StallWithGoods(em, out int3 at);
+                Entity stall = Travellers.StallWithGoods(em, out int3 at, out int3 front);
                 if (stall != Entity.Null && task.Step < 30)
                 {
-                    if (!Nav.TryStandNear(ref _w, at.xz + new int2(0, 1), at.y, 3, out int3 spot) || !StartWalk(v, spot))
+                    if (!Nav.TryStandNear(ref _w, front.xz, front.y, 3, out int3 spot) || !StartWalk(v, spot))
                     {
                         t.Shopped = true;
                         em.SetComponentData(v, t);

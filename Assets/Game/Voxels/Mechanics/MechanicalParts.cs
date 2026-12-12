@@ -270,10 +270,22 @@ namespace Hearth.Voxels.Mechanics
                     for (int z = 0; z <= 1; z++)
                         cells.Add(new int3(x, y, z));
                     break;
-                case PartKind.Workbench: // two blocks long, its top a block up (the style guide's bench)
+                case PartKind.Workbench: // two blocks long, its top a block up, the tools on it above
                 case PartKind.MasonBench:
+                    for (int y = 0; y <= 1; y++)
+                    for (int x = 0; x <= 1; x++)
+                        cells.Add(new int3(x, y, 0));
+                    break;
+                case PartKind.ApprenticeBench: // a block, its top a block up, a piece on it above
                     cells.Add(int3.zero);
-                    cells.Add(new int3(1, 0, 0));
+                    cells.Add(new int3(0, 1, 0));
+                    break;
+                case PartKind.MarketStall: // three by three, four tall: the counter, the posts and the awning
+                case PartKind.Forge: // three by three, four tall: the hearth, the hood and its chimneys
+                    for (int y = 0; y < 4; y++)
+                    for (int z = 0; z <= 2; z++)
+                    for (int x = 0; x <= 2; x++)
+                        cells.Add(new int3(x, y, z));
                     break;
                 case PartKind.Loom: // two wide, two tall (its frame)
                     for (int y = 0; y <= 1; y++)
@@ -295,8 +307,6 @@ namespace Hearth.Voxels.Mechanics
                     break;
                 case PartKind.Oven:  // taller than a block: the dome and chimney
                 case PartKind.Chair: // the back
-                case PartKind.MarketStall: // its awning
-                case PartKind.Forge: // its hood and chimney
                 case PartKind.TrainingDummy: // a straw figure as tall as a villager
                 case PartKind.Shrine: // a little roofed shrine
                 case PartKind.TrophyStand: // a banner on a pole
@@ -316,11 +326,16 @@ namespace Hearth.Voxels.Mechanics
                     for (int x = 0; x <= 1; x++)
                         cells.Add(new int3(x, y, z));
                     break;
-                case PartKind.Fountain: // three by three, two tall (the column and its bowl)
-                    for (int y = 0; y < 2; y++)
-                    for (int z = 0; z <= 2; z++)
-                    for (int x = 0; x <= 2; x++)
+                case PartKind.Fountain: // seven by seven, eight tall: a monument of the square, its column and bowls
+                    for (int y = 0; y < 8; y++)
+                    for (int z = 0; z <= 6; z++)
+                    for (int x = 0; x <= 6; x++)
                         cells.Add(new int3(x, y, z));
+                    break;
+                case PartKind.VillageHearth: // two by two: a square pit of stone round the fire
+                    for (int z = 0; z <= 1; z++)
+                    for (int x = 0; x <= 1; x++)
+                        cells.Add(new int3(x, 0, z));
                     break;
                 default:
                     cells.Add(int3.zero);

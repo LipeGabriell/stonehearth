@@ -79,6 +79,8 @@ FIXED = [
     # neutral grey), a red-brown leather for straps and bindings, the dark foot of a loaf.
     ("IRON_LIGHT", "B3BECB"), ("IRON", "8A97A8"), ("IRON_DARK", "687385"), ("IRON_DEEP", "4E5767"),
     ("STRAP", "8A4A36"), ("STRAP_DARK", "6E392B"), ("CRUST_DARK", "A86C3A"),
+    # Water in fountains and wells: a clear blue, its light catching the falls, its depth.
+    ("WATER", "5DA9D6"), ("WATER_LIGHT", "9BD3EE"), ("WATER_DEEP", "3D85B8"),
 ]
 
 PIVOT = 255

@@ -452,15 +452,56 @@ namespace Hearth.Client
                     CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(0, 0.2f, 0.32f)), 0.3f, time, seed, 10, 5);
                     CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0, top, 0)), time, seed, 0.5f, 5);
                 }
-                else if (part.Kind == PartKind.Forge || part.Kind == PartKind.Kiln)
+                else if (part.Kind == PartKind.VillageHearth)
+                    // The fire of glowing cubes over the logs in its pit (the middle of its two by two).
+                    CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(0.5f, 0.12f, 0.5f)), 1.2f, time, seed);
+                else if (part.Kind == PartKind.Fountain)
+                    FountainSpray(at, time, seed);
+                else if (part.Kind == PartKind.Forge)
                 {
-                    // Always kept lit: smoke from the top, and the forge throws sparks now and then.
-                    CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0, top, 0)), time, seed, part.Kind == PartKind.Kiln ? 0.7f : 0.5f, 6);
-                    if (part.Kind == PartKind.Forge) CubeFx.Sparks(at.MultiplyPoint3x4(new Vector3(0, top * 0.6f, 0.2f)), time, seed, 6);
+                    // Lit only while the smith works at it: a fire of glowing cubes in the pit (the
+                    // middle of its three by three), sparks off it and smoke from both chimneys.
+                    if (_worked.Contains(e) || ShowWork)
+                    {
+                        CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(1f, 0.86f, 1f)), 0.9f, time, seed, 20, 12);
+                        CubeFx.Sparks(at.MultiplyPoint3x4(new Vector3(1f, 1.1f, 1f)), time, seed, 6);
+                        CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.6f, 4f, 0.9f)), time, seed, 0.5f, 5);
+                        CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(1.4f, 4f, 0.9f)), time, seed + 1, 0.5f, 5);
+                    }
                 }
+                else if (part.Kind == PartKind.Kiln)
+                    // Always kept lit: smoke from the top.
+                    CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0, top, 0)), time, seed, 0.7f, 6);
             }
             ClipProbe.Owner = "other";
             CubeFx.Flush();
+        }
+
+        static readonly Color WaterBlue = new Color32(0x5D, 0xA9, 0xD6, 255), WaterLight = new Color32(0x9B, 0xD3, 0xEE, 255);
+
+        static float Hash(int seed, int i) => Mathf.Repeat(Mathf.Sin(seed * 12.9898f + i * 78.233f) * 43758.5453f, 1f);
+
+        /// <summary>
+        /// The fountain's jet: cubes of water thrown up from the spout on top of its column
+        /// (near eight blocks up, in the middle of its seven by seven), spreading a little and falling
+        /// back into the top bowl, the lighter ones catching the light. Squares only, in steps.
+        /// </summary>
+        static void FountainSpray(Matrix4x4 at, float time, int seed)
+        {
+            Vector3 spout = at.MultiplyPoint3x4(new Vector3(3f, 7.7f, 3f));
+            const int drops = 28;
+            for (int i = 0; i < drops; i++)
+            {
+                float period = 1.1f + 0.4f * Hash(seed, i);
+                float life = Mathf.Repeat(time / period + Hash(seed + 7, i), 1f);
+                float angle = Hash(seed + 3, i) * Mathf.PI * 2f;
+                float reach = 0.15f + 0.45f * Hash(seed + 5, i);
+                float rise = 0.9f + 0.6f * Hash(seed + 11, i);
+                // Up and out, then down: a parabola that lands back in the top bowl.
+                Vector3 p = spout + new Vector3(Mathf.Cos(angle) * reach * life, rise * (4f * life * (1f - life)) - 0.25f * life, Mathf.Sin(angle) * reach * life);
+                float size = Mathf.Round(Mathf.Lerp(0.12f, 0.07f, life) / 0.02f) * 0.02f;
+                CubeFx.Add(p, size, i % 3 == 0 ? WaterLight : WaterBlue, false);
+            }
         }
     }
 }

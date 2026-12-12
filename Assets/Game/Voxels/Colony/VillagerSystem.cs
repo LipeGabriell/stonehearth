@@ -643,7 +643,7 @@ namespace Hearth.Village
                 {
                     MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
                     if (!PartCatalog.IsMonument(p.Kind) || !MechanicsSystem.IsBuilt(em, e)) continue;
-                    float half = p.Kind == PartKind.Fountain ? 1.5f : 1f;
+                    float half = p.Kind == PartKind.Fountain ? 3.5f : 1f;
                     _monuments.Add((float3)p.Anchor + new float3(half, 0f, half));
                 }
             if (_monuments.Count == 0) return;

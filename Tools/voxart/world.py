@@ -483,21 +483,11 @@ def banner_flag(part):
 
 
 def campfire():
+    """The colony's campfire by the banner: the village hearth's square pit with its cabin of
+    logs, centred on its spot (the fire itself is drawn in glowing cubes, CubeFx.Fire)."""
+    import things
     m = Model("campfire")
-    for k in range(9):                                            # a ring of stones
-        a = k * 2 * math.pi / 9
-        x, z = round(math.cos(a) * 7), round(math.sin(a) * 7)
-        m.box(x - 1, 0, z - 1, x + 1, 1, z + 1, "STONE" if k % 3 else "STONE_LIGHT")
-        m.set(x, 2, z, "STONE_DARK" if k % 2 else "STONE")
-    _disc(m, "y", 4.5, 0, 0, "CHARCOAL")
-    for k in range(5):                                            # embers
-        a = k * 1.3
-        m.set(round(math.cos(a) * 3), 1, round(math.sin(a) * 3), "FLAME_3")
-    for (dx, dz) in ((1, 0), (0, 1)):                             # crossed logs
-        for t in range(-5, 6):
-            x, z = (t, round(t * 0.4)) if dx else (round(t * 0.4), t)
-            m.box(x, 1, z, x, 2, z, "WOOD_DARK")
-        m.set(5 if dx else 2, 2, 2 if dx else 5, "WOOD_LIGHT")
+    things.hearth_pit(m, -9, -9)
     m.set_pivot(0, 0, 0)
     return m
 
