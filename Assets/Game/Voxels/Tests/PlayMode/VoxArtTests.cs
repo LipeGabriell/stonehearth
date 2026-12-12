@@ -26,13 +26,14 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void Head_IsFifteenModelVoxelsWide_WithItsPivotAtTheNeck()
+        public void Head_IsThirteenModelVoxelsWide_WithItsPivotAtTheNeck()
         {
+            // The hearthling's face: 13 voxels wide, 11 tall.
             Mesh head = Resources.Load<Mesh>("Vox/villager/head");
             Bounds b = head.bounds;
-            Assert.AreEqual(1.5f + 0.2f, b.size.x, 0.05f, "15 voxels plus an ear on each side");
+            Assert.AreEqual(1.3f + 0.2f, b.size.x, 0.05f, "13 voxels plus an ear on each side");
             Assert.AreEqual(-0.05f, b.min.y, 0.01f, "the pivot is the bottom voxel's centre: the neck");
-            Assert.AreEqual(1.3f, b.size.y, 0.01f);
+            Assert.AreEqual(1.1f, b.size.y, 0.01f);
         }
 
         [Test]

@@ -55,3 +55,22 @@ Como fazer itens, móveis e ferramentas em voxel com a cara do Stonehearth. Estu
 - `python Tools/voxart/build.py` grava os `.vox`.
 - `python Tools/voxart/icons.py PASTA` gera os ícones.
 - AnimationClipTests (ClipProbe) confere que nada atravessa nada nas poses e nos itens na mão.
+
+## 9. O aldeão (`villager.py`)
+- **Proporções de hearthling:** cerca de 2,8 blocos com o cabelo. A cabeça com cabelo é perto da metade da altura, e as mãos são grandes, na altura do quadril. O corpo e os pés são pequenos, sem braços nem pernas.
+- **Cabeça:** 13 voxels de largura (o rosto), 11 de altura e 12 de profundidade, com as arestas lascadas uma vez. Os olhos são grandes e ficam baixos no rosto.
+- **Cabelo:** volume de 2 voxels nas laterais e topo em domo de degraus. A franja é de mechas grossas de tamanhos diferentes. O topo é um tom mais claro e as pontas das mechas um tom mais escuro.
+- **Roupa em camadas na silhueta:**
+  - a barra da túnica é 1 voxel mais larga que a calça curta;
+  - o cinto e a fivela saltam para fora;
+  - a gola e as ombreiras são mais claras e salientes;
+  - avental, jardineira e colete vão por cima.
+- **Equipamento por encaixe (`VillagerModel.Gear`):**
+  - **Cabeça:** elmo no lugar do chapéu, e o cabelo não aparece.
+  - **Corpo:** o colete é um tronco próprio.
+  - **Mão principal:** ferramenta ou arma.
+  - **Mão secundária:** escudo, com `tool_` no nome, porque a mão segura.
+  - **Costas:** aljava.
+  - **Pés.**
+  - **Duas mãos:** o arco tem pose de mira própria.
+- Cada peça nova tem que passar no AnimationClipTests. O cenário do teste já tem guarda, cavaleiro de elmo e colete, e arqueiro.

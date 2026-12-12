@@ -3,117 +3,132 @@ The villager in voxel art, in separate parts so the game can animate them freely
 (and a closed-eyes head for blinking and sleep), layered hair styles, beard and hats on the
 head; a torso per outfit; and floating mitten hands and boots, with no arms or legs between.
 
-Body plan, in model voxels (a tenth of a block), feet at 0:
+Body plan, in model voxels (a tenth of a block), feet at 0, in hearthling proportions (about
+two heads tall, the head and hands big, the body and feet small):
   boots 0..4 (5 wide, 7 long), floating under the body;
-  torso 5..15 (11 wide, 8 deep), trousers at the bottom, sleeves capping the shoulders;
-  hands 5x5x5, floating at the sides around 6..11;
-  head 15..28 (15 wide, 13 tall, 14 deep), hair two voxels more: about 30, 3 blocks.
+  torso 5..14 (9 wide, 7 deep): short trousers, a tunic's hem flaring over them, the belt, the
+  chest with shoulder caps and a collar standing out; the outfit's layer over it;
+  hands 5x5x5, floating at the hips;
+  head 14..25 (13 wide, 11 tall, 12 deep), hair three voxels more in a domed crown: about 2.8
+  blocks.
+Gear in sockets (VillagerModel.Gear): a helmet instead of the hat (the hair hidden), the vest
+as a torso of its own, a shield in the left hand, a quiver on the back.
 
 Pivots: the head and everything worn on it share the neck (bottom centre of the head); the
 torso its bottom centre; hands and boots their centres; tools the grip, pointing forward (+z).
 """
 from voxlib import Model
 
-HX, HTOP, HBACK, HFRONT = 7, 12, -7, 6   # head box: x -7..7, y 0..12, z -7..6
+HX, HTOP, HBACK, HFRONT = 6, 10, -6, 5   # head box: x -6..6, y 0..10, z -6..5 (a face 13 wide)
 
 
 # ---------------------------------------------------------------------------- head
 
 def head(closed=False):
+    """The head in hearthling proportions: a box 13 wide with its vertical edges, the jaw and the
+    crown chipped once; big eyes low on the face, a blush below them, ears at the sides."""
     m = Model("head_closed" if closed else "head")
     m.box(-HX, 0, HBACK, HX, HTOP, HFRONT, "SKIN")
-    # Round it a little: bevel the vertical edges and the bottom ring.
     for x in (-HX, HX):
         for z in (HBACK, HFRONT):
-            m.clear(x, 0, z, x, HTOP, z)
-    m.clear(-HX, 0, HBACK, HX, 0, HBACK)
-    m.clear(-HX, 0, HBACK, -HX, 0, HFRONT)
-    m.clear(HX, 0, HBACK, HX, 0, HFRONT)
+            m.clear(x, 0, z, x, HTOP, z)                  # rounded vertical edges
+    for y in (0, HTOP):                                   # the jaw and the crown, a step in
+        m.clear(-HX, y, HBACK, HX, y, HBACK)
+        m.clear(-HX, y, HFRONT, HX, y, HFRONT)
+        m.clear(-HX, y, HBACK, -HX, y, HFRONT)
+        m.clear(HX, y, HBACK, HX, y, HFRONT)
+    m.clear(-HX, 0, HFRONT - 1, HX, 0, HFRONT - 1)       # a rounder chin, clear of the collar in a nod
     m.paint(-HX, 0, HBACK, HX, 1, HFRONT, "SKIN_SHADE")   # under the chin
     for x in (-HX - 1, HX + 1):                           # ears
-        m.box(x, 5, -2, x, 7, -1, "SKIN")
-        m.set(x, 5, -2, "SKIN_SHADE")
+        m.box(x, 3, -2, x, 5, -1, "SKIN")
+        m.set(x, 3, -2, "SKIN_SHADE")
     f = HFRONT
     for sx in (-1, 1):
-        x0, x1 = (3, 4) if sx > 0 else (-4, -3)
+        x0, x1 = (2, 3) if sx > 0 else (-3, -2)
         if closed:
-            # Happy closed eyes: a little "^".
-            m.set(sx * 2, 5, f, "EYE")
-            m.box(x0, 6, f, x1, 6, f, "EYE")
-            m.set(sx * 5, 5, f, "EYE")
+            # Happy closed eyes: a little arch.
+            m.box(x0, 4, f, x1, 4, f, "EYE")
+            m.set(x0, 3, f, "EYE")
+            m.set(x1, 3, f, "EYE")
         else:
-            m.box(x0, 4, f, x1, 7, f, "EYE")
-        m.set(sx * 5, 3, f, "SKIN_BLUSH")
+            m.box(x0, 2, f, x1, 5, f, "EYE")
+        bx = 4 if sx > 0 else -5
+        m.box(bx, 1, f, bx + 1, 1, f, "SKIN_BLUSH")
     m.set_pivot(0, 0, 0)
     return m
 
 
 # ---------------------------------------------------------------------------- hair
 
-# The hair shell lies in the two layers around the head box.
-SHELL = (-HX - 2, HX + 2, HBACK - 2, HFRONT + 1)
-
-
 def _in_head(x, y, z):
     return -HX <= x <= HX and 0 <= y <= HTOP and HBACK <= z <= HFRONT
 
 
-def _shell(m, back_from, side_from, front_from, top=2, thickness=1, hatted=False):
-    """Hair around the head: down to back_from at the back, side_from at the sides, and a
-    fringe whose bottom edge is front_from (a function of x) at the front."""
-    x0, x1, z0, z1 = -HX - thickness, HX + thickness, HBACK - thickness, HFRONT + 1
-    ymax = HTOP + top
-    if hatted:
-        ymax = HTOP - 1
-    for x in range(x0, x1 + 1):
-        for z in range(z0, z1 + 1):
+def _hair_volume(m, side, top, fringe, sides_to, back_to, hatted=False, ears=True):
+    """Hair with volume round the head: `top` voxels over it in a domed crown (each layer up a
+    step in), `side` voxels at the sides and back (rounded at the corners), down to sides_to and
+    back_to there (in two-wide locks of two lengths), and at the front a fringe of chunky locks,
+    fringe(x) its bottom. Under a hat it stops below the hat's brim."""
+    ymax = HTOP - 1 if hatted else HTOP + top
+    for x in range(-HX - side, HX + side + 1):
+        for z in range(HBACK - side, HFRONT + 2):
             for y in range(-6, ymax + 1):
                 if _in_head(x, y, z):
                     continue
-                # Rounded: the shell is thinner where it would make square corners.
                 dx = max(0, abs(x) - HX)
-                dz = max(0, (HBACK - z) if z < HBACK else (z - HFRONT))
+                dzb = max(0, HBACK - z)
+                dzf = max(0, z - HFRONT)
                 dy = max(0, y - HTOP)
-                if dx + dz + dy > thickness + (1 if dy == 0 else 0):
+                if dx + dzb > side + (0 if dy else 1):    # round the back corners
                     continue
-                if dy >= 2 and (abs(x) > HX - 1 or z < HBACK + 1 or z > HFRONT - 1):
+                if y < 3 and (dx > 1 or dzb > 1):         # locks hang thinner below the ears
                     continue
-                front = z > HFRONT
-                side = abs(x) > HX
-                back = z < HBACK
-                if not (front or side or back) and y <= HTOP:
-                    continue  # never under the head
-                if front:
-                    if y < front_from(x):
-                        continue
-                elif back:
-                    if y < back_from:
-                        continue
-                elif side:
-                    if y < side_from or (y < 8 and -3 <= z <= 0):  # keep the ears clear
-                        continue
+                if dy and (dx + dzb + dzf + dy > top + 1 or (dx or dzb or dzf) and dy >= top):
+                    continue
+                if dy >= 2 and (abs(x) > HX - dy + 1 or z < HBACK + dy - 1 or z > HFRONT - dy + 1):
+                    continue                              # the dome, in steps
+                if y <= HTOP:
+                    if not (dx or dzb or dzf):
+                        continue                          # never under the head
+                    if dzf:
+                        if y < fringe(x):
+                            continue
+                    elif dzb:
+                        if y < back_to + (x // 2) % 2:
+                            continue
+                    else:
+                        if y < sides_to + (z // 2) % 2:
+                            continue
+                        if ears and 2 <= y <= 6 and -3 <= z <= 0:
+                            continue                      # the ear shows
                 m.set(x, y, z, "HAIR")
 
 
-def _fringe_jagged(x):
-    # A ragged fringe, longer at one side, with a parting.
-    pattern = {-7: 8, -6: 8, -5: 9, -4: 9, -3: 8, -2: 9, -1: 10, 0: 11, 1: 9, 2: 9, 3: 10, 4: 9, 5: 9, 6: 8, 7: 9}
-    return pattern.get(x, 9)
-
-
-def _hair_texture(m, seed):
-    # Strands as a painted pattern (the style guide: no specks): a darker strand every third
-    # column down the back and sides, and the crown one tone lighter where the light falls.
+def _hair_shade(m):
+    """The crown a tone lighter, the tips of the locks a tone darker (painted, no specks)."""
     hair, shade, light = 4, 5, 6   # HAIR, HAIR_SHADE, HAIR_LIGHT slots
-    for (x, y, z) in list(m.v):
-        if m.v[(x, y, z)] != hair:
+    for p in list(m.v):
+        x, y, z = p
+        if m.v[p] != hair:
             continue
-        if y >= HTOP + 1 and (x, y + 1, z) not in m.v:
-            m.v[(x, y, z)] = light
-        elif y <= HTOP and (x + z + seed) % 3 == 0:
-            m.v[(x, y, z)] = shade
+        if y > HTOP and (x, y + 1, z) not in m.v:
+            m.v[p] = light
+        elif y <= HTOP and (x, y - 1, z) not in m.v:
+            m.v[p] = shade
     return m
 
+
+def _locks(pairs, default):
+    def f(x):
+        for a, b, y in pairs:
+            if a <= x <= b:
+                return y
+        return default
+    return f
+
+
+FRINGE_PARTED = _locks([(-8, -7, 5), (-6, -5, 7), (-4, -3, 8), (-2, -1, 7), (0, 0, 9), (1, 2, 8), (3, 4, 7), (5, 6, 8), (7, 8, 5)], 7)
+FRINGE_SWEPT = _locks([(-8, -7, 5), (-6, -3, 8), (-2, 1, 9), (2, 5, 8), (6, 8, 6)], 8)
 
 HAIR_NAMES = ["short", "long", "bun", "ponytail", "cropped"]
 
@@ -121,41 +136,39 @@ HAIR_NAMES = ["short", "long", "bun", "ponytail", "cropped"]
 def hair(style, hatted=False):
     name = "hair_" + HAIR_NAMES[style] + ("_hat" if hatted else "")
     m = Model(name)
-    if style == 0:
-        _shell(m, back_from=3, side_from=7, front_from=_fringe_jagged, hatted=hatted)
-    elif style == 1:
-        _shell(m, back_from=-6, side_from=0, front_from=_fringe_jagged, hatted=hatted)
-        # Locks falling past the shoulders at the back and sides.
-        for x in range(-HX - 1, HX + 2):
-            m.set(x, -6, HBACK - 2 + (abs(x) % 2), "HAIR")
-    elif style == 2:
-        _shell(m, back_from=2, side_from=7, front_from=lambda x: 10, hatted=hatted)
+    if style == 0:      # short, a parted fringe of chunky locks
+        _hair_volume(m, 2, 3, FRINGE_PARTED, sides_to=3, back_to=1, hatted=hatted)
+    elif style == 1:    # long: down past the shoulders at the back and sides
+        _hair_volume(m, 2, 3, _locks([(-8, -7, 0), (7, 8, 0)], 7), sides_to=-1, back_to=-5,
+                     hatted=hatted, ears=False)                 # down to the shoulders, above the hands
+    elif style == 2:    # a bun on top, the sides swept up
+        _hair_volume(m, 1, 2, FRINGE_SWEPT, sides_to=5, back_to=4, hatted=hatted)
         if not hatted:
-            m.box(-3, HTOP + 3, -6, 3, HTOP + 6, -1, "HAIR")
-            m.box(-2, HTOP + 7, -5, 2, HTOP + 7, -2, "HAIR")
-            m.box(-3, HTOP + 3, -1, 3, HTOP + 3, -1, "CLOTH")   # ribbon
-    elif style == 3:
-        _shell(m, back_from=3, side_from=7, front_from=_fringe_jagged, hatted=hatted)
-        m.box(-1, -4, HBACK - 4, 1, 8, HBACK - 3, "HAIR")
-        m.box(-2, 8, HBACK - 3, 2, 9, HBACK - 3, "CLOTH")       # the tie
-        m.box(-1, -5, HBACK - 3, 1, -5, HBACK - 3, "HAIR")
-    else:
-        _shell(m, back_from=7, side_from=9, front_from=lambda x: 12, top=1, thickness=1, hatted=hatted)
+            m.box(-2, HTOP + 2, -6, 1, HTOP + 5, -3, "HAIR")
+            m.box(-1, HTOP + 6, -5, 0, HTOP + 6, -4, "HAIR")
+            m.box(-2, HTOP + 2, -2, 1, HTOP + 2, -2, "CLOTH")   # ribbon
+    elif style == 3:    # a ponytail down the back
+        _hair_volume(m, 2, 3, FRINGE_PARTED, sides_to=3, back_to=2, hatted=hatted)
+        m.box(-1, -4, HBACK - 3, 0, 6, HBACK - 3, "HAIR")       # close to the head: it lies flat in bed
+        m.box(-2, 6, HBACK - 3, 1, 7, HBACK - 3, "CLOTH")       # the tie
+    else:               # cropped short all round
+        _hair_volume(m, 1, 1, _locks([], 9), sides_to=6, back_to=5, hatted=hatted)
     m.set_pivot(0, 0, 0)
-    return _hair_texture(m, 3 + style)
+    return _hair_shade(m)
 
 
 def beard(name="beard"):
+    """A full beard on the chin, sideburns up to the hair, a moustache standing out."""
     m = Model(name)
     f = HFRONT + 1
-    for x in range(-6, 7):
-        bottom = -2 if abs(x) < 4 else -1 if abs(x) < 6 else 1
-        m.box(x, bottom, f, x, 3, f, "HAIR")
+    for x in range(-5, 6):
+        bottom = -3 if abs(x) < 3 else -2 if abs(x) < 5 else 0
+        m.box(x, bottom, f, x, 2, f, "HAIR")
     for x in (-HX - 1, HX + 1):
-        m.box(x, 0, 0, x, 4, f - 1, "HAIR")
-    m.box(-3, 3, f + 1, 3, 3, f + 1, "HAIR_SHADE")   # moustache
+        m.box(x, -1, 1, x, 2, f - 1, "HAIR")
+    m.box(-3, 2, f + 1, 2, 2, f + 1, "HAIR_SHADE")       # moustache
     m.set_pivot(0, 0, 0)
-    return _hair_texture(m, 21)
+    return _hair_shade(m)
 
 
 # ---------------------------------------------------------------------------- hats
@@ -172,119 +185,174 @@ def hat(kind):
     m = Model("hat_" + kind)
     top = HTOP  # the hat sits on the head where the hair stops
     if kind == "farmer":
-        # The brim two blocks wide: wide, but a farmer still stands in an open doorway clear of
-        # its leaves (the doorway between them is 2.4 blocks).
-        _rounded_box(m, -10, top, -10, 10, top, 9, "STRAW")
-        m.clear(-10, top, -10, -9, top, -9); m.clear(9, top, -10, 10, top, -9)
-        m.clear(-10, top, 8, -9, top, 9); m.clear(9, top, 8, 10, top, 9)
-        _rounded_box(m, -6, top + 1, -6, 6, top + 4, 5, "STRAW")
-        m.box(-6, top + 1, -6, 6, top + 1, 5, "TERRACOTTA")
-        m.clear(-6, top + 1, -6, -6, top + 1, -6)
-        for x in range(-10, 11, 3):                       # woven rings on the brim, painted
-            m.paint(x, top, -10, x, top, 9, "STRAW_SHADE", where="STRAW")
+        # A wide straw brim (a farmer still stands in an open doorway clear of its leaves).
+        _rounded_box(m, -9, top, -10, 9, top, 8, "STRAW")
+        m.clear(-9, top, -10, -8, top, -9); m.clear(8, top, -10, 9, top, -9)
+        m.clear(-9, top, 7, -8, top, 8); m.clear(8, top, 7, 9, top, 8)
+        _rounded_box(m, -6, top + 1, -7, 6, top + 4, 5, "STRAW")
+        _rounded_box(m, -5, top + 5, -6, 5, top + 5, 4, "STRAW_LIGHT")
+        m.box(-6, top + 1, -7, 6, top + 1, 5, "TERRACOTTA")
+        m.clear(-6, top + 1, -7, -6, top + 1, -7); m.clear(6, top + 1, -7, 6, top + 1, -7)
+        m.clear(-6, top + 1, 5, -6, top + 1, 5); m.clear(6, top + 1, 5, 6, top + 1, 5)
+        for x in range(-9, 10, 3):                        # woven rings on the brim, painted
+            m.paint(x, top, -10, x, top, 8, "STRAW_SHADE", where="STRAW")
     elif kind == "miner":
-        _rounded_box(m, -9, top, -9, 9, top, 8, "METAL_DARK")
-        _rounded_box(m, -8, top + 1, -8, 8, top + 3, 7, "METAL")
-        _rounded_box(m, -6, top + 4, -6, 6, top + 4, 5, "METAL")
-        m.box(-1, top + 1, 8, 1, top + 2, 8, "HONEY")
-        m.box(-2, top + 1, 8, -2, top + 2, 8, "METAL_DARK")
-        m.box(2, top + 1, 8, 2, top + 2, 8, "METAL_DARK")
-        m.paint(-6, top + 4, -6, 6, top + 4, 5, "METAL_LIGHT", where="METAL")   # its worn crown
+        _rounded_box(m, -8, top, -9, 8, top, 7, "IRON_DARK")
+        _rounded_box(m, -7, top + 1, -8, 7, top + 3, 6, "IRON")
+        _rounded_box(m, -5, top + 4, -6, 5, top + 4, 4, "IRON_LIGHT")
+        m.box(-1, top + 1, 7, 1, top + 3, 7, "HONEY")    # the lamp
+        m.box(-1, top + 1, 8, 1, top + 1, 8, "IRON_DARK")
     elif kind == "woodcutter":
-        _rounded_box(m, -8, top, -8, 8, top + 1, 7, "TERRACOTTA")
-        _rounded_box(m, -8, top + 2, -8, 8, top + 4, 7, "TERRACOTTA_DARK")
-        _rounded_box(m, -6, top + 5, -6, 6, top + 5, 5, "TERRACOTTA_DARK")
-        m.box(-1, top + 6, -1, 1, top + 7, 1, "WHITE")
-        for x in range(-8, 9, 2):
-            m.paint(x, top + 2, -8, x, top + 4, 7, "BERRY_DARK", where="TERRACOTTA_DARK")
+        _rounded_box(m, -8, top, -8, 8, top + 1, 6, "TERRACOTTA")        # the folded band
+        _rounded_box(m, -7, top + 2, -7, 7, top + 4, 5, "TERRACOTTA_DARK")
+        _rounded_box(m, -5, top + 5, -5, 5, top + 5, 3, "TERRACOTTA_DARK")
+        m.box(-1, top + 6, -2, 1, top + 7, 0, "WHITE")                   # pompom
+        for x in range(-7, 8, 3):
+            m.paint(x, top + 2, -7, x + 1, top + 4, 5, "BERRY_DARK", where="TERRACOTTA_DARK")
     elif kind == "carpenter":
-        _rounded_box(m, -8, top, -8, 8, top + 2, 7, "LEATHER")
-        _rounded_box(m, -7, top + 3, -7, 7, top + 3, 6, "LEATHER")
-        m.box(-7, top, 8, 7, top, 11, "LEATHER_SHADE")
-        m.set(0, top + 3, 0, "LEATHER_SHADE")
+        _rounded_box(m, -8, top, -8, 8, top + 2, 6, "LEATHER")
+        _rounded_box(m, -6, top + 3, -6, 6, top + 3, 4, "LEATHER")
+        m.box(-6, top, 7, 6, top, 10, "LEATHER_SHADE")   # the visor
+        m.paint(-8, top, -8, 8, top, 6, "LEATHER_SHADE")
     elif kind == "cook":
-        _rounded_box(m, -8, top, -8, 8, top + 1, 7, "WHITE")
-        _rounded_box(m, -7, top + 2, -7, 7, top + 6, 6, "WHITE")
-        _rounded_box(m, -8, top + 6, -8, 8, top + 8, 7, "WHITE")
-        _rounded_box(m, -6, top + 9, -6, 6, top + 9, 5, "WHITE")
-        m.paint(-8, top + 6, -8, 8, top + 6, 7, "WHITE_SHADE", where="WHITE")  # the band where it puffs out
+        _rounded_box(m, -7, top, -7, 7, top + 1, 5, "WHITE_SHADE")       # the band
+        _rounded_box(m, -6, top + 2, -6, 6, top + 5, 4, "WHITE")
+        _rounded_box(m, -8, top + 6, -8, 8, top + 8, 6, "WHITE")         # the puff
+        _rounded_box(m, -6, top + 9, -6, 6, top + 9, 4, "WHITE")
+        m.paint(-8, top + 6, -8, 8, top + 6, 6, "WHITE_SHADE", where="WHITE")
     elif kind == "mayor":
         # A tall dark hat with a honey band and a little gold buckle: the village's mayor.
-        _rounded_box(m, -9, top, -9, 9, top, 8, "CHARCOAL")
-        _rounded_box(m, -6, top + 1, -6, 6, top + 6, 5, "CHARCOAL")
-        m.box(-6, top + 1, -6, 6, top + 2, 5, "HONEY")
-        m.box(-1, top + 1, 6, 1, top + 2, 6, "GOLD_ORE")
-        m.clear(-6, top + 1, -6, -6, top + 2, -6)
+        _rounded_box(m, -9, top, -9, 9, top, 7, "CHARCOAL")
+        _rounded_box(m, -6, top + 1, -6, 6, top + 7, 4, "CHARCOAL")
+        m.box(-6, top + 1, -6, 6, top + 2, 4, "HONEY")
+        m.box(-1, top + 1, 5, 1, top + 2, 5, "GOLD_ORE")
+        for x in (-6, 6):
+            for z in (-6, 4):
+                m.clear(x, top + 1, z, x, top + 2, z)
+    elif kind == "helmet":
+        # A warrior's iron helmet (the hair is hidden under it): a dome in steps over the whole
+        # head, a ridge crest, a brow band with a nose guard and cheek guards, the face open.
+        for y in range(6, top + 1):
+            for x in range(-HX - 1, HX + 2):
+                for z in range(HBACK - 1, HFRONT + 2):
+                    edge = abs(x) == HX + 1 or z == HBACK - 1 or z == HFRONT + 1
+                    if not edge:
+                        continue
+                    if z == HFRONT + 1 and y < 8:
+                        continue                                  # the face stays open
+                    if (abs(x) == HX + 1) and (z in (HBACK - 1, HFRONT + 1)):
+                        continue                                  # rounded corners
+                    m.set(x, y, z, "IRON")
+        _rounded_box(m, -HX, top + 1, HBACK, HX, top + 1, HFRONT, "IRON")
+        _rounded_box(m, -HX + 2, top + 2, HBACK + 2, HX - 2, top + 2, HFRONT - 2, "IRON_LIGHT")
+        m.box(-1, top + 2, HBACK, 0, top + 3, HFRONT, "BRONZE")   # the crest
+        m.box(-HX - 1, 7, HFRONT + 1, HX + 1, 8, HFRONT + 1, "IRON_DARK")   # the brow band
+        m.clear(-HX - 1, 7, HFRONT + 1, -HX - 1, 8, HFRONT + 1); m.clear(HX + 1, 7, HFRONT + 1, HX + 1, 8, HFRONT + 1)
+        m.box(-1, 3, HFRONT + 1, 0, 6, HFRONT + 1, "IRON_DARK")   # the nose guard
+        for x in (-HX - 1, HX + 1):
+            m.box(x, 3, 2, x, 5, HFRONT, "IRON")                    # cheek guards, clear of the ears
+        m.paint(-HX - 1, 6, HBACK - 1, HX + 1, 6, HFRONT + 1, "IRON_DARK")  # the rim
     elif kind == "trader":
-        _rounded_box(m, -11, top, -11, 11, top, 10, "PLUM_DARK")
-        _rounded_box(m, -6, top + 1, -6, 6, top + 5, 5, "PLUM_DARK")
-        m.box(-6, top + 1, -6, 6, top + 1, 5, "HONEY")
-        m.clear(-6, top + 1, -6, -6, top + 1, -6)
-        m.box(5, top + 2, 4, 7, top + 7, 4, "CLOTH")      # a feather
+        _rounded_box(m, -10, top, -10, 10, top, 8, "PLUM_DARK")
+        _rounded_box(m, -6, top + 1, -6, 6, top + 5, 4, "PLUM_DARK")
+        m.box(-6, top + 1, -6, 6, top + 1, 4, "HONEY")
+        for x in (-6, 6):
+            for z in (-6, 4):
+                m.clear(x, top + 1, z, x, top + 1, z)
+        m.box(5, top + 2, 3, 6, top + 8, 3, "CLOTH")     # a feather
     m.set_pivot(0, 0, 0)
     return m
 
 
 # ---------------------------------------------------------------------------- torso
 
-TX, TTOP, TZ0, TZ1 = 5, 9, -4, 3   # x -5..5, y 0..9, z -4..3
+TX, TTOP, TZ0, TZ1 = 4, 8, -3, 3   # x -4..4, y 0..8, z -3..3
 
 
 def torso(outfit):
+    """The body in layers that show in the silhouette: short trousers narrower than the tunic,
+    whose hem flares a voxel over them, a belt with its buckle standing out, the chest with its
+    vertical edges rounded, light shoulder caps and a collar standing proud; the outfit's own
+    layer (bib, apron, vest, robe) goes over it."""
     m = Model("torso_" + outfit)
-    _rounded_box(m, -TX, 0, TZ0, TX, TTOP, TZ1, "SHIRT")
-    # Trousers at the bottom, then the belt.
-    if outfit != "trader":
-        _rounded_box(m, -TX, 0, TZ0, TX, 2, TZ1, "PANTS")
-        m.paint(-TX, 0, TZ0, TX, 0, TZ1, "PANTS_SHADE")
-        m.box(-1, 0, TZ1, 1, 1, TZ1, "PANTS_SHADE")   # the seam between the legs
-        _rounded_box(m, -TX, 3, TZ0, TX, 3, TZ1, "BELT")
-        m.box(-1, 3, TZ1, 1, 3, TZ1, "BUCKLE")
-        m.set(0, 3, TZ1, "BELT")
-    # Sleeves capping the shoulders.
-    for sx in (-1, 1):
-        m.box(sx * (TX + 1), 6, -2, sx * (TX + 1), TTOP, 1, "SHIRT")
-        m.box(sx * (TX + 1), 6, -2, sx * (TX + 1), 6, 1, "SHIRT_SHADE")
-    # Collar and the neck.
-    m.box(-2, TTOP, TZ1, 2, TTOP, TZ1, "SHIRT_LIGHT")
-    m.box(-1, TTOP, TZ1, 1, TTOP, TZ1, "SKIN")
-    m.set(0, TTOP - 1, TZ1, "SKIN")
+    # Trousers: two short legs under the tunic.
+    m.box(-3, 0, -2, 3, 1, 2, "PANTS")
+    m.paint(-3, 0, -2, 3, 0, 2, "PANTS_SHADE")
+    m.clear(0, 0, -2, 0, 0, 2)                            # between the legs
+    # The tunic's hem flares a voxel wider than the trousers, a tone darker.
+    _rounded_box(m, -TX, 2, TZ0, TX, 2, TZ1, "SHIRT_SHADE")
+    # The belt, its buckle standing out.
+    _rounded_box(m, -TX, 3, TZ0, TX, 3, TZ1, "BELT")
+    m.box(-1, 3, TZ1 + 1, 0, 3, TZ1 + 1, "BUCKLE")
+    # The chest.
+    _rounded_box(m, -TX, 4, TZ0, TX, TTOP, TZ1, "SHIRT")
+    m.paint(-TX, TTOP, TZ0, TX, TTOP, TZ1, "SHIRT_LIGHT")  # the shoulders catch the light
+    for sx in (-1, 1):                                    # shoulder caps, standing out
+        m.box(sx * (TX + 1), 5, -2, sx * (TX + 1), TTOP, 1, "SHIRT_LIGHT")
+        m.box(sx * (TX + 1), 5, -2, sx * (TX + 1), 5, 1, "SHIRT_SHADE")
+    m.box(-2, TTOP, TZ1 + 1, 1, TTOP, TZ1 + 1, "SHIRT_LIGHT")  # the collar, proud
+    m.box(-1, TTOP - 1, TZ1, 0, TTOP, TZ1, "SKIN")             # the neck's opening
+    m.box(-1, TTOP, TZ1 + 1, 0, TTOP, TZ1 + 1, "SKIN")
     if outfit == "worker":
-        m.box(0, 4, TZ1, 0, 6, TZ1, "SHIRT_SHADE")      # buttons line
-        m.box(2, 5, TZ1, 3, 6, TZ1, "CLOTH")            # a patch
+        m.box(-1, 4, TZ1, -1, TTOP - 2, TZ1, "SHIRT_SHADE")     # the placket
+        m.box(1, 5, TZ1 + 1, 3, 6, TZ1 + 1, "CLOTH")           # a patch pocket, standing out
+        m.paint(1, 6, TZ1 + 1, 3, 6, TZ1 + 1, "CLOTH_LIGHT")
     elif outfit == "farmer":
-        m.box(-3, 3, TZ1, 3, 6, TZ1, "DENIM")
-        for x in (-3, 3):
-            m.box(x, 7, TZ1, x, TTOP, TZ1, "DENIM")
+        m.paint(-3, 0, -2, 3, 1, 2, "DENIM")                    # overalls: denim legs
+        m.paint(-3, 0, -2, 3, 0, 2, "DENIM_SHADE")
+        m.box(-3, 3, TZ1 + 1, 2, 6, TZ1 + 1, "DENIM")           # the bib, over the shirt
+        m.box(-2, 4, TZ1 + 1, 1, 5, TZ1 + 1, "DENIM_SHADE")     # its pocket
+        for x in (-3, 2):
+            m.box(x, 6, TZ1 + 1, x, TTOP - 1, TZ1 + 1, "DENIM") # straps up to the shoulders
+            m.box(x, TTOP, TZ0, x, TTOP, TZ1, "DENIM")
             m.box(x, 4, TZ0, x, TTOP, TZ0, "DENIM")
-            m.set(x, 6, TZ1, "HONEY")
-        m.box(-1, 4, TZ1, 1, 5, TZ1, "DENIM_SHADE")     # bib pocket
+            m.set(x, 6, TZ1 + 1, "HONEY")                       # buttons
     elif outfit == "carpenter":
-        m.box(-4, 0, TZ1 + 1, 4, 7, TZ1 + 1, "LEATHER")
-        m.box(-3, 1, TZ1 + 1, -1, 3, TZ1 + 1, "LEATHER_SHADE")
-        m.box(-4, 7, TZ1 + 1, 4, 7, TZ1 + 1, "LEATHER_SHADE")
-        m.box(3, 0, TZ1 + 2, 3, 2, TZ1 + 2, "WOOD_DARK")
-        m.box(2, 2, TZ1 + 2, 4, 2, TZ1 + 2, "METAL_DARK")
+        m.box(-3, 0, TZ1 + 1, 3, 7, TZ1 + 1, "LEATHER")         # a leather apron
+        m.box(-3, 7, TZ1 + 1, 3, 7, TZ1 + 1, "LEATHER_SHADE")
+        m.box(-3, 1, TZ1 + 2, -1, 3, TZ1 + 2, "LEATHER_SHADE")  # its pocket, standing out
+        m.box(2, 0, TZ1 + 2, 2, 3, TZ1 + 2, "WOOD_DARK")        # a hammer in the loop
+        m.box(1, 3, TZ1 + 2, 3, 3, TZ1 + 2, "IRON_DARK")
     elif outfit == "cook":
-        m.box(-4, 0, TZ1 + 1, 4, 7, TZ1 + 1, "WHITE")
-        m.box(-1, 8, TZ1 + 1, 1, 8, TZ1 + 1, "WHITE")
-        m.box(-TX, 4, TZ0, TX, 4, TZ0, "WHITE")         # apron strings at the back
+        m.box(-3, 0, TZ1 + 1, 3, 7, TZ1 + 1, "WHITE")           # a white apron
+        m.box(-3, 0, TZ1 + 1, 3, 0, TZ1 + 1, "WHITE_SHADE")
+        m.box(-1, 2, TZ1 + 2, 0, 3, TZ1 + 2, "WHITE_SHADE")     # its pocket
+        m.box(-TX, 3, TZ0 - 1, TX, 3, TZ0 - 1, "WHITE")         # the strings, tied behind
+        m.box(-1, 2, TZ0 - 2, 0, 3, TZ0 - 2, "WHITE")
+        m.box(-2, TTOP, TZ1 + 1, 1, TTOP, TZ1 + 1, "CLOTH")     # a neckerchief
     elif outfit == "miner":
-        for x0, x1 in ((-TX, -2), (2, TX)):
-            m.paint(x0, 4, TZ0, x1, TTOP, TZ1, "STONE_DARK", where="SHIRT")
-        m.paint(-TX, 4, TZ0, TX, TTOP, TZ0, "STONE_DARK", where="SHIRT")
-        m.box(-TX, 6, TZ1, -2, 6, TZ1, "METAL")
+        for x0, x1 in ((-TX, -2), (1, TX)):                      # a dark vest over the shirt
+            m.paint(x0, 4, TZ0, x1, TTOP - 1, TZ1, "STONE_DARK", where="SHIRT")
+        m.paint(-TX, 4, TZ0, TX, TTOP - 1, TZ0, "STONE_DARK", where="SHIRT")
+        m.box(-3, 5, TZ1 + 1, -2, 6, TZ1 + 1, "STONE")           # a pocket on it
+        m.box(2, 4, TZ1 + 1, 3, 7, TZ1 + 1, "STRAP")            # the lamp's strap
     elif outfit == "woodcutter":
-        for y in (5, 7):
+        for y in (5, 6):                                         # flannel checks, in wide bands
             m.paint(-TX - 1, y, TZ0, TX + 1, y, TZ1, "SHIRT_SHADE", where="SHIRT")
-        for x in (-4, -1, 2, 5):
-            m.paint(x, 4, TZ0, x, TTOP, TZ1, "SHIRT_SHADE", where="SHIRT")
+        for x in (-3, -2, 2, 3):
+            m.paint(x, 4, TZ0, x, TTOP - 1, TZ1, "SHIRT_SHADE", where="SHIRT")
+        m.box(-TX, 7, TZ1 + 1, -2, 8, TZ1 + 1, "LEATHER")        # a strap across the chest
+    elif outfit == "vest":
+        # Armour over the plain shirt: a padded leather vest, shoulder pads standing out, a broad
+        # belt with a gold buckle, laced up the front.
+        m.paint(-TX, 4, TZ0, TX, TTOP - 1, TZ1, "LEATHER", where="SHIRT")
+        m.paint(-TX, 4, TZ0, TX, 4, TZ1, "LEATHER_SHADE", where="LEATHER")
+        m.box(-1, 5, TZ1, 0, TTOP - 1, TZ1, "LEATHER_SHADE")      # the lacing
+        for sx in (-1, 1):                                       # shoulder pads over the caps
+            m.box(sx * (TX + 1), 6, -2, sx * (TX + 1), TTOP, 1, "STRAP")
+            m.box(sx * (TX + 1), TTOP, -2, sx * (TX + 1), TTOP, 1, "TERRACOTTA")
+        m.paint(-TX, 3, TZ0, TX, 3, TZ1, "STRAP_DARK", where="BELT")   # a broad belt
+        m.box(-1, 3, TZ1 + 1, 0, 3, TZ1 + 1, "HONEY")
     elif outfit == "trader":
-        m.box(-TX, 3, TZ0, TX, 4, TZ1, "CLOTH")         # sash
-        m.box(-1, 0, TZ1, 1, 2, TZ1, "SHIRT_SHADE")     # the robe's opening
-        m.box(-4, 1, TZ0 - 4, 4, 6, TZ0 - 1, "LEATHER")  # backpack
-        m.box(-4, 5, TZ0 - 4, 4, 6, TZ0 - 4, "LEATHER_SHADE")
-        m.box(-5, 7, TZ0 - 3, 5, 8, TZ0 - 1, "CLOTH")    # rolled blanket, clear of the head
+        _rounded_box(m, -TX, 0, TZ0, TX, 2, TZ1, "SHIRT")       # the robe, down over the legs
+        m.paint(-TX, 0, TZ0, TX, 0, TZ1, "SHIRT_SHADE")
+        m.paint(-1, 0, TZ1, 0, 2, TZ1, "SHIRT_SHADE")           # its opening
+        _rounded_box(m, -TX, 3, TZ0, TX, 3, TZ1, "CLOTH")       # a sash for a belt
+        m.clear(-1, 3, TZ1 + 1, 0, 3, TZ1 + 1)
+        m.box(-1, 2, TZ1 + 1, 0, 3, TZ1 + 1, "CLOTH_SHADE")     # its knot
+        m.box(-3, 1, TZ0 - 4, 3, 6, TZ0 - 1, "LEATHER")         # backpack
+        m.box(-3, 5, TZ0 - 4, 3, 6, TZ0 - 4, "LEATHER_SHADE")
+        m.box(-4, 7, TZ0 - 3, 4, 8, TZ0 - 1, "CLOTH")           # rolled blanket, clear of the head
     m.set_pivot(0, 0, 0)
     return m
 
@@ -305,14 +373,55 @@ def hand():
 
 
 def boot():
-    """Right boot: a chunky boot, toe forward."""
+    """Right boot: chunky, toe forward, a folded leather cuff standing out at the top."""
     m = Model("boot")
-    _rounded_box(m, -2, -1, -3, 2, 2, 2, "BOOT")
+    _rounded_box(m, -2, -1, -3, 2, 1, 2, "BOOT")
     m.box(-2, -1, 3, 2, 0, 3, "BOOT")                    # toe
     m.box(-2, -1, -3, 2, -1, 3, "BOOT_SHADE")            # sole
-    m.box(-2, 2, -3, 2, 2, 1, "LEATHER")                 # cuff
-    m.clear(-2, 2, -3, -2, 2, -3); m.clear(2, 2, -3, 2, 2, -3)
-    m.set(0, 1, 2, "BUCKLE")
+    _rounded_box(m, -2, 2, -3, 2, 2, 2, "LEATHER")       # the cuff
+    m.box(-1, 0, 3, 1, 0, 3, "BOOT_SHADE")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+# ---------------------------------------------------------------------------- gear
+
+def shield():
+    """A round wooden shield held in the left hand, its face out (-x): boards in two tones, a
+    band in the villager's colour across it, an iron rim and a boss. Named a tool, as the hand
+    grips it."""
+    m = Model("tool_shield")
+    m.box(-4, -5, -4, -3, 4, 5, "WOOD")
+    for z in range(-4, 6, 2):
+        m.paint(-4, -5, z, -4, 4, z, "WOOD_LIGHT")              # the boards
+    m.paint(-4, -1, -4, -4, 0, 5, "CLOTH")                      # a band in the villager's colour
+    for y in (-5, 4):                                           # chipped twice: an octagon
+        for z in (-4, 5):
+            m.clear(-4, y, z, -3, y, z)
+    for (y, z) in ((-5, -3), (-4, -4), (-5, 4), (-4, 5), (4, -3), (3, -4), (4, 4), (3, 5)):
+        m.clear(-4, y, z, -3, y, z)
+    rim = [(y, z) for y in range(-5, 5) for z in range(-4, 6) if (-4, y, z) in m.v and any(
+        (-4, y + dy, z + dz) not in m.v for dy, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+    for y, z in rim:
+        m.set(-4, y, z, "IRON_DARK")
+    m.box(-5, -1, 0, -5, 0, 1, "IRON")                           # the boss
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def quiver():
+    """A leather quiver slung across the back (behind the torso, its frame), the arrows'
+    fletching standing out at the right shoulder, below the head."""
+    m = Model("back_quiver")
+    for i in range(7):
+        x = -2 + (i * 5) // 6
+        y = 1 + i
+        m.box(x, y, -5, x + 1, y, -4, "LEATHER")
+        if i % 3 == 1:
+            m.box(x, y, -5, x + 1, y, -4, "STRAP")
+    m.box(3, 7, -5, 4, 7, -4, "LEATHER_SHADE")                  # its mouth
+    m.box(4, 8, -5, 5, 8, -5, "WHITE")                          # fletching
+    m.box(3, 8, -4, 4, 8, -4, "TERRACOTTA")
     m.set_pivot(0, 0, 0)
     return m
 
@@ -375,12 +484,12 @@ def tool(kind, metal=None):
         m.box(-1, 2, 9, 2, 2, 11, base)
     elif kind == "hoe":
         light, base, dark = metal or STONE_HEAD
-        _handle(m, -3, 13)
+        _handle(m, -3, 10)
         _grip(m, -2, 2)
-        m.box(0, 2, 12, 1, 2, 13, dark)                        # the neck
-        m.box(0, 3, 12, 3, 7, 13, base)                        # a wide flat blade, square to the handle,
-        m.box(0, 7, 12, 3, 7, 13, light)                       # reaching out from the hat's brim
-        m.box(0, 3, 12, 3, 3, 13, dark)                        # the socket band
+        m.box(0, -1, 11, 1, 2, 11, dark)                       # the socket on the handle's end
+        m.box(0, -2, 12, 2, 4, 12, base)                       # a thin wide blade straight across it
+        m.box(0, -2, 12, 2, -2, 12, light)                     # its edges
+        m.box(0, 4, 12, 2, 4, 12, light)
     elif kind == "saw":
         light, base, dark = metal or STONE_HEAD
         # The D-shaped wooden handle round the hand, the blade reaching forward, teeth along it.
@@ -515,7 +624,7 @@ def tool(kind, metal=None):
     return m
 
 
-OUTFITS = ["worker", "farmer", "carpenter", "cook", "miner", "woodcutter", "trader"]
+OUTFITS = ["worker", "farmer", "carpenter", "cook", "miner", "woodcutter", "trader", "vest"]
 HATS = ["farmer", "miner", "woodcutter", "carpenter", "cook", "trader", "mayor"]
 TOOLS = ["axe", "pickaxe", "hoe", "saw", "ladle", "mallet", "rod", "crook", "snare", "sword", "bow", "spindle", "spatula", "smoker"]
 
@@ -539,6 +648,8 @@ def all_models():
     models += [_carve(hair(s), the_head) for s in range(5)]
     models += [_carve(hair(s, hatted=True), the_head, *hats) for s in range(5)]
     models += hats
+    models.append(_carve(hat("helmet"), the_head))      # the hair is not drawn under it
     models += [torso(o) for o in OUTFITS]
     models += [tool(t) for t in TOOLS]
+    models += [shield(), quiver()]
     return models

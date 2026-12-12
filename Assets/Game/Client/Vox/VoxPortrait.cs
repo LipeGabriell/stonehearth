@@ -43,7 +43,7 @@ namespace Hearth.Client
             }
             const float V = VoxMesher.VoxelSize;
             Matrix4x4 torso = Matrix4x4.Translate(new Vector3(0, 5.5f, 0) * V);
-            Matrix4x4 head = Matrix4x4.Translate(new Vector3(0, 15.5f, 0) * V) * Matrix4x4.Rotate(Quaternion.Euler(0, 0, -3f));
+            Matrix4x4 head = Matrix4x4.Translate(new Vector3(0, 14.5f, 0) * V) * Matrix4x4.Rotate(Quaternion.Euler(0, 0, -3f));
             string hat = VillagerModel.HatName(job, trader);
             Add("villager/torso_" + VillagerModel.OutfitName(job, trader), torso);
             Add("villager/hand", Matrix4x4.Translate(new Vector3(9f, 8.5f, 1f) * V));
@@ -61,7 +61,7 @@ namespace Hearth.Client
             // The view: turned a little to the right and looking slightly down at the face.
             Quaternion view = Quaternion.Inverse(Quaternion.Euler(8f, 200f, 0f));
             Vector3 light = new Vector3(-0.45f, 0.7f, -0.55f).normalized; // towards the light, in view space
-            Vector3 centre = new Vector3(0, 2.2f, 0); // the bust's middle, in blocks
+            Vector3 centre = new Vector3(0, 2.1f, 0); // the bust's middle, in blocks
             float scale = Size / 2.05f;                // pixels per block: about two blocks fit across
 
             var colour = new Color32[Size * Size];

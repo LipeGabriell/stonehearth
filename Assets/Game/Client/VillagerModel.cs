@@ -83,9 +83,9 @@ namespace Hearth.Client
     {
         const float V = 0.1f;
         // Pivot heights in model voxels from the feet: boots' centre, torso bottom, hands' centre, neck.
-        const float BootY = 1.5f, TorsoY = 5.5f, HandY = 8.5f, HeadY = 15.5f;
+        const float BootY = 1.5f, TorsoY = 5.5f, HandY = 8.5f, HeadY = 14.5f;
         /// <summary>Lying in bed: the body's axis this high above the floor.</summary>
-        const float LieHeight = 1.75f;
+        const float LieHeight = 1.7f;
         /// <summary>Lying in bed: the body drawn this far on from the use point (in the bed's foot
         /// cell) towards the foot, so the head rests by the headboard of a three-block bed.</summary>
         const float LieAlong = 0.5f;
@@ -140,6 +140,49 @@ namespace Hearth.Client
                 Origin = ColonyOrigin.Of(em);
             }
             return s_mayorId;
+        }
+
+        /// <summary>
+        /// What a villager shows they carry and wear, socket by socket: models under
+        /// Resources/Vox/villager, null for nothing. For now it comes from Equipment (helmet, vest)
+        /// and the trade (a fighter's sword and shield, the archer's bow and quiver); equipment
+        /// slots will fill it later without the drawing changing.
+        /// </summary>
+        public struct Gear
+        {
+            /// <summary>Over the head instead of the hat; the hair is hidden under it.</summary>
+            public string Head;
+            /// <summary>The torso drawn instead of the outfit's: armour over the clothes.</summary>
+            public string Body;
+            /// <summary>In the right hand while working (the trade's tool or weapon).</summary>
+            public string MainHand;
+            /// <summary>In the left hand whenever the hands are free (a shield).</summary>
+            public string OffHand;
+            /// <summary>On the back, standing (a quiver).</summary>
+            public string Back;
+            /// <summary>Boots drawn instead of the plain ones.</summary>
+            public string Feet;
+            /// <summary>Held in both hands (the bow): no off-hand, a pose of its own.</summary>
+            public bool TwoHanded;
+        }
+
+        public static Gear GearOf(EntityManager em, Entity v, Profession job, bool trader)
+        {
+            var gear = new Gear { MainHand = trader ? null : "villager/tool_" + ToolOf(job) };
+            if (!trader && (job == Profession.Guard || job == Profession.Knight))
+                gear.OffHand = "villager/tool_shield";
+            if (!trader && job == Profession.Archer)
+            {
+                gear.TwoHanded = true;
+                gear.Back = "villager/back_quiver";
+            }
+            if (em.HasComponent<Equipment>(v))
+            {
+                Equipment worn = em.GetComponentData<Equipment>(v);
+                if (worn.Helmet) gear.Head = "villager/hat_helmet";
+                if (worn.Vest) gear.Body = "villager/torso_vest";
+            }
+            return gear;
         }
 
         static string ToolOf(Profession p) => p switch
@@ -214,6 +257,7 @@ namespace Hearth.Client
             float seed = villager.Id * 1.37f;
             bool holding = carrying.Count > 0;
             bool working = body.Working && !holding;
+            Gear gear = GearOf(em, v, job, trader);
 
             // ---- where the body is, and how it is used: each piece of furniture or station has its
             // pose (PartCatalog.UseOf / Workplaces), and the body takes it there.
@@ -292,7 +336,8 @@ namespace Hearth.Client
                 strike = cycle < 0.72f ? 1f - Mathf.SmoothStep(0f, 1f, cycle / 0.72f) : Mathf.SmoothStep(0f, 1f, (cycle - 0.72f) / 0.28f);
                 strike = 1f - strike; // 0 raised .. 1 struck
             }
-            float lean = use == Use.Cart ? 6f : pushing || use != Use.None ? 0f : working ? Mathf.Lerp(-5f, 12f, strike) : walking ? 5f : 0f;
+            bool aiming = working && gear.TwoHanded;
+            float lean = use == Use.Cart ? 6f : pushing || use != Use.None ? 0f : aiming ? 2f : working ? Mathf.Lerp(-5f, 12f, strike) : walking ? 5f : 0f;
 
             // Standing about: look around now and then, blink.
             bool still = !walking && !working && !body.Sleeping && use == Use.None;
@@ -321,12 +366,12 @@ namespace Hearth.Client
             Matrix4x4 m = root * Matrix4x4.Translate(new Vector3(0, bounce * V, 0));
             float slim = VillagerLooks.Slim(look) ? 0.92f : 1f;
             Matrix4x4 torso = m * Matrix4x4.TRS(new Vector3(0, torsoY, 0) * V, Quaternion.Euler(lean, sway, 0), Vector3.one);
-            DrawPart("villager/torso_" + Outfit(job, trader), torso * Matrix4x4.Scale(new Vector3(slim, 1f + breathe, 1f)), palette);
+            DrawPart(gear.Body ?? "villager/torso_" + Outfit(job, trader), torso * Matrix4x4.Scale(new Vector3(slim, 1f + breathe, 1f)), palette);
 
             // ---- hands, floating at the sides (in the torso's frame, from its bottom)
             float handY = HandY - TorsoY;
             // Hands keep their thumbs (3 voxels in from the hand's centre) clear of the torso.
-            float handX = 9.5f * slim;
+            float handX = 9f * slim;
             Vector3 right, left;
             Quaternion rightTurn = Quaternion.identity, leftTurn = Quaternion.identity;
             float busy = Mathf.Sin(time * 4.1f + seed); // small working motions
@@ -394,6 +439,14 @@ namespace Hearth.Client
                 right = new Vector3(7.5f, handY - 1.5f, 8f);
                 left = new Vector3(-7.5f, handY - 1.5f, 8f);
             }
+            else if (aiming)
+            {
+                // Two hands on the bow, one behind the other: the left holds it upright out in
+                // front, the right on the string draws it a little (both out past the beard).
+                float draw = (Mathf.Sin(time * 2.4f + seed) * 0.5f + 0.5f) * 0.3f;
+                left = new Vector3(-0.5f, handY + 5f, 14.5f);
+                right = new Vector3(-0.5f, handY + 5f, 9.3f - draw);
+            }
             else if (working)
             {
                 // Raised beside the head (the tool beyond the hair, x 10 and out), swung down in
@@ -412,13 +465,21 @@ namespace Hearth.Client
                 leftTurn = Quaternion.Euler(walking ? swing * 6f : 0f, 0, 0);
             }
             Matrix4x4 rightHand = At(torso, right.x, right.y, right.z, rightTurn);
+            Matrix4x4 leftHand = At(torso, left.x, left.y, left.z, leftTurn);
             if (use != Use.Lie) // in bed the hands are under the covers
             {
                 DrawPart("villager/hand", rightHand, palette);
-                DrawPart("villager/hand_left", At(torso, left.x, left.y, left.z, leftTurn), palette);
+                DrawPart("villager/hand_left", leftHand, palette);
             }
-            if (working && !trader)
-                DrawPart("villager/tool_" + ToolOf(job), rightHand, palette);
+            // ---- gear: the tool or weapon while working (a bow in the left hand), a shield on the
+            // left whenever the hands are free, a quiver on the back while standing.
+            if (working && gear.MainHand != null)
+                DrawPart(gear.MainHand, gear.TwoHanded ? leftHand : rightHand, palette);
+            bool free = (use == Use.None || use == Use.Chat) && !holding;
+            if (free && gear.OffHand != null && !gear.TwoHanded)
+                DrawPart(gear.OffHand, leftHand, palette);
+            if (gear.Back != null && (use == Use.None || use == Use.Chat || use == Use.Stretch || use == Use.Station))
+                DrawPart(gear.Back, torso, palette);
             if (use == Use.Cart)
             {
                 // The wheelbarrow on the ground ahead, what is carried riding in its tray.
@@ -442,10 +503,13 @@ namespace Hearth.Client
             Matrix4x4 head = At(torso, 0, HeadY - TorsoY, 0, Quaternion.Euler(nod, lookYaw, lookTilt));
             DrawPart(blink ? "villager/head_closed" : "villager/head", head, palette);
             string hat = use == Use.Lie ? null : villager.Id == MayorIdNow(em) && !trader ? "mayor" : HatOf(job, trader);
+            string helmet = use == Use.Lie ? null : gear.Head; // a helmet hides the hair (off in bed)
             int style = VillagerLooks.HairStyle(look);
-            DrawPart("villager/hair_" + HairNames[style] + (hat != null ? "_hat" : ""), head, palette);
+            if (helmet == null)
+                DrawPart("villager/hair_" + HairNames[style] + (hat != null ? "_hat" : ""), head, palette);
             if (VillagerLooks.Beard(look)) DrawPart(style == 1 ? "villager/beard_long" : "villager/beard", head, palette); // long locks cover the sideburns
-            if (hat != null) DrawPart("villager/hat_" + hat, head, palette);
+            if (helmet != null) DrawPart(helmet, head, palette);
+            else if (hat != null) DrawPart("villager/hat_" + hat, head, palette);
 
             if (body.Sleeping)
             {

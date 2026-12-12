@@ -165,6 +165,10 @@ namespace Hearth.Voxels.Tests
             Profession[] more = { Profession.Shepherd, Profession.Trapper, Profession.Guard, Profession.Archer, Profession.Knight, Profession.Healer, Profession.Cartographer, Profession.Potter, Profession.Weaver, Profession.Beekeeper };
             for (int i = 0; i < more.Length; i++)
                 poses.Add((ColonySetup.SpawnVillager(em, $"W{i}", o, more[i], (uint)(i * 2246822519u + 3u)), i < 7 ? o + new float3(22.5f + i * 3, 0, 11.5f) : o + new float3(30.5f + (i - 7) * 3, 0, 14.5f), 0f, true, false, -1, Entity.Null));
+            // The knight in a helmet and a vest: armour drawn over the clothes, the hair under the helmet.
+            foreach (var pose in poses)
+                if (em.GetComponentData<Villager>(pose.v).Profession == Profession.Knight)
+                    em.AddComponentData(pose.v, new Equipment { Helmet = true, Vest = true });
             poses.Add((ColonySetup.SpawnVillager(em, "Carrega", o, Profession.Worker, 11u), o + new float3(20.5f, 0, 5.5f), 0f, false, false, (int)Item.Log, Entity.Null));
             poses.Add((ColonySetup.SpawnVillager(em, "Carrega2", o, Profession.Cook, 12u), o + new float3(23.5f, 0, 5.5f), 0f, false, false, (int)Item.Grain, Entity.Null));
             poses.Add((ColonySetup.SpawnVillager(em, "Dorme", o, Profession.Farmer, 13u), o + new float3(26.5f, 0, 5.5f), 0f, false, true, -1, Entity.Null));
