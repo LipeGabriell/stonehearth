@@ -160,6 +160,11 @@ namespace Hearth.Voxels.Tests
             var poses = new List<(Entity v, float3 at, float heading, bool working, bool sleeping, int carry, Entity station)>();
             for (int i = 0; i < jobs.Length; i++)
                 poses.Add((ColonySetup.SpawnVillager(em, $"V{i}", o, jobs[i], (uint)(i * 2654435761u + 7u)), o + new float3(20.5f + i * 3, 0, 0.5f), 0f, true, false, -1, Entity.Null));
+            // The trades with a tool of their own and no station: crook, snare, sword, bow, shield,
+            // bandage and compass, each swung at work (a row of their own, clear of the bed).
+            Profession[] more = { Profession.Shepherd, Profession.Trapper, Profession.Guard, Profession.Archer, Profession.Knight, Profession.Healer, Profession.Cartographer, Profession.Potter, Profession.Weaver, Profession.Beekeeper };
+            for (int i = 0; i < more.Length; i++)
+                poses.Add((ColonySetup.SpawnVillager(em, $"W{i}", o, more[i], (uint)(i * 2246822519u + 3u)), i < 7 ? o + new float3(22.5f + i * 3, 0, 11.5f) : o + new float3(30.5f + (i - 7) * 3, 0, 14.5f), 0f, true, false, -1, Entity.Null));
             poses.Add((ColonySetup.SpawnVillager(em, "Carrega", o, Profession.Worker, 11u), o + new float3(20.5f, 0, 5.5f), 0f, false, false, (int)Item.Log, Entity.Null));
             poses.Add((ColonySetup.SpawnVillager(em, "Carrega2", o, Profession.Cook, 12u), o + new float3(23.5f, 0, 5.5f), 0f, false, false, (int)Item.Grain, Entity.Null));
             poses.Add((ColonySetup.SpawnVillager(em, "Dorme", o, Profession.Farmer, 13u), o + new float3(26.5f, 0, 5.5f), 0f, false, true, -1, Entity.Null));
@@ -316,13 +321,20 @@ namespace Hearth.Voxels.Tests
                         ? $"{Kind(h.OwnerA)} {h.PathA}  x  {Kind(h.OwnerB)} {h.PathB}"
                         : $"{Kind(h.OwnerB)} {h.PathB}  x  {Kind(h.OwnerA)} {h.PathA}") + (same ? " (same thing)" : "");
                     worst.TryGetValue(key, out var w);
-                    worst[key] = (Mathf.Max(w.voxels, h.Voxels), w.frames + 1, w.where ?? $"{h.WhereModel} {h.Where}");
+                    worst[key] = (Mathf.Max(w.voxels, h.Voxels), w.frames + 1, w.where ?? $"{h.WhereModel} {h.Where} ({Who(h.OwnerA)} / {Who(h.OwnerB)})");
                 }
                 ClipProbe.Frame.Clear();
             }
             ClipProbe.Recording = false;
 
             var report = new StringBuilder();
+            string Who(string owner)
+            {
+                if (!owner.StartsWith("villager#") || !int.TryParse(owner.Substring(9), out int index)) return owner;
+                foreach (var p in poses)
+                    if (p.v.Index == index) return $"{em.GetComponentData<Villager>(p.v).Name} at {p.at - (float3)o}";
+                return owner;
+            }
             foreach (var pair in worst)
                 report.AppendLine($"{pair.Key}: up to {pair.Value.voxels} voxels, in {pair.Value.frames} of {frames} frames, e.g. {pair.Value.where}");
             Debug.Log("[AnimationClip]\n" + report);

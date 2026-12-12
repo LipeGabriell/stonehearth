@@ -45,6 +45,10 @@ namespace Hearth.Client
         Pasture,
         /// <summary>Click where a fence starts and where it ends: a straight fence of fence pieces.</summary>
         Fence,
+        /// <summary>Click the ground: the fighters' rally point.</summary>
+        Rally,
+        /// <summary>Drag over the tops of walls: a roof alone, in the chosen shape.</summary>
+        Roof,
     }
 
     /// <summary>
@@ -59,7 +63,6 @@ namespace Hearth.Client
         public Tool Current = Tool.Select;
         public PartKind PlaceKind = PartKind.Workbench;
         public byte Orientation;
-        public int HouseSize = 1;
         /// <summary>Storeys of new houses (1 or 2).</summary>
         public int HouseStoreys = 1;
         int3? _wallStart;
@@ -74,6 +77,10 @@ namespace Hearth.Client
         public Crop FieldCrop = Crop.Wheat;
         /// <summary>The walls' material for new houses (0: the cottage's own, planks).</summary>
         public ushort HouseWall;
+        /// <summary>The roof of new houses, and the shape the roof tool lays.</summary>
+        public RoofStyle HouseRoof = RoofStyle.Gable;
+        /// <summary>Sides new houses leave open (a bit per wall: 0 front, 1 right, 2 back, 3 left).</summary>
+        public byte HouseOpenSides;
         public string Message = "";
 
         Camera _camera;
@@ -82,7 +89,6 @@ namespace Hearth.Client
         bool _hasHover;
         VoxelHit _hover;
 
-        public static readonly int2[] HouseSizes = { new int2(7, 6), new int2(9, 7), new int2(12, 9) };
 
         void Awake()
         {
@@ -99,6 +105,8 @@ namespace Hearth.Client
             Message = Help(tool);
         }
 
+        static string Capital(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
+
         public static string Help(Tool tool) => tool switch
         {
             Tool.Stockpile => "Arraste no chão para marcar um estoque.",
@@ -106,7 +114,8 @@ namespace Hearth.Client
             Tool.Chop => "Arraste sobre árvores para marcá-las para corte (precisa de um lenhador).",
             Tool.Forage => "Arraste sobre arbustos de frutinhas para colhê-las.",
             Tool.Mine => "Arraste no chão ou na rocha para escavar 3 camadas (precisa de um minerador).",
-            Tool.House => "Clique no chão para planejar uma casa. Os aldeões constroem.",
+            Tool.House => "Arraste no chão o tamanho do cômodo (de 5 a 31). Os aldeões constroem.",
+            Tool.Roof => "Arraste sobre o topo das paredes: um telhado no formato escolhido.",
             Tool.Place => "Clique para colocar. R gira. Os aldeões trazem o material e montam.",
             Tool.Ladder => "Clique na face de um paredão para pôr uma escada.",
             Tool.Banner => "Clique em chão firme para fincar o estandarte.",
@@ -121,6 +130,7 @@ namespace Hearth.Client
             Tool.Coop => "Arraste no chão para cercar um galinheiro (o fazendeiro leva grão; cada galinha alimentada põe um ovo por dia).",
             Tool.Pasture => "Arraste no chão para cercar um pasto para ovelhas (o pastor cuida delas).",
             Tool.Fence => "Clique onde a cerca começa e onde termina. Para um portão, use Colocar › Portão.",
+            Tool.Rally => "Clique no chão para marcar o ponto de reunião dos guardas.",
             _ => "Clique num aldeão para ver seus detalhes.",
         };
 
@@ -176,7 +186,7 @@ namespace Hearth.Client
             }
 
             bool dragTool = Current == Tool.Stockpile || Current == Tool.Field || Current == Tool.Chop || Current == Tool.Forage || Current == Tool.Mine || Current == Tool.Road
-                            || Current == Tool.Coop || Current == Tool.Pasture;
+                            || Current == Tool.Coop || Current == Tool.Pasture || Current == Tool.House || Current == Tool.Roof;
             if (dragTool)
             {
                 if (m.leftButton.wasPressedThisFrame && !overUi && _hasHover)
@@ -188,6 +198,7 @@ namespace Hearth.Client
                 if (_dragging)
                 {
                     DrawRect(_dragStart, _dragEnd);
+                    if (Current == Tool.House) UpdateHousePreview(DraggedRoom());
                     if (m.leftButton.wasReleasedThisFrame)
                     {
                         _dragging = false;
@@ -202,28 +213,6 @@ namespace Hearth.Client
             int3 feet = _hover.Voxel + _hover.Normal;
             switch (Current)
             {
-                case Tool.House:
-                {
-                    if (_hover.Normal.y != 1) return;
-                    int2 size = HouseSizes[math.clamp(HouseSize, 0, 2)];
-                    int3 corner = feet - new int3(size.x / 2, 0, size.y / 2);
-                    DrawRect(corner - new int3(0, 1, 0), corner + new int3(size.x - 1, -1, size.y - 1));
-                    RoomSpec previewed = RoomSpec.Cottage(corner);
-                    previewed.Size = size;
-                    if (HouseWall != 0) previewed.Wall = HouseWall;
-                    UpdateHousePreview(previewed);
-                    if (m.leftButton.wasPressedThisFrame && !overUi)
-                    {
-                        RoomSpec spec = RoomSpec.Cottage(corner);
-                        spec.Size = size; // walls of the house's own height (six blocks: the door is four)
-                        if (HouseWall != 0) spec.Wall = HouseWall; // the material chosen in the menu
-                        PlanCheck check = HouseStoreys >= 2 ? ConstructionApi.SubmitTwoStoreys(Em, spec, out _, builders: 0)
-                                                            : ConstructionApi.SubmitRoom(Em, spec, out _, builders: 0);
-                        Message = check.Ok ? "Casa planejada: os aldeões trazem o material e constroem." : "Não dá para construir aqui: " + check;
-                        Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
-                    }
-                    break;
-                }
                 case Tool.AddOpening:
                 {
                     int3 wall = _hover.Voxel;
@@ -282,6 +271,22 @@ namespace Hearth.Client
                         Message = check.Ok ? $"{_pendingBlocks.Count} blocos planejados." : "Não dá: " + check;
                         Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
                         if (check.Ok) _pendingBlocks.Clear();
+                    }
+                    break;
+                }
+                case Tool.Rally:
+                {
+                    if (_hover.Normal.y != 1) return;
+                    DrawRect(feet - new int3(1, 1, 1), feet + new int3(1, -1, 1));
+                    if (m.leftButton.wasPressedThisFrame && !overUi)
+                    {
+                        DefenseRules r = Defense.Rules(Em);
+                        r.Rally = feet;
+                        r.HasRally = true;
+                        Defense.SetRules(Em, r);
+                        Message = "Ponto de reunião marcado.";
+                        Sounds.Ui("confirm", 0.4f);
+                        SetTool(Tool.Select);
                     }
                     break;
                 }
@@ -384,11 +389,20 @@ namespace Hearth.Client
                     cells.Dispose();
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
-                        PlaceError error = MechanicsApi.TryPlace(Em, PlaceKind, feet, Orientation, out _, built: false);
-                        Message = error == PlaceError.None
-                            ? $"{PartCatalog.Name(PlaceKind)} planejada: os aldeões trazem o material."
-                            : "Não cabe aqui (" + error + ").";
-                        Sounds.Ui(error == PlaceError.None ? "place" : "error", 0.45f);
+                        bool placed;
+                        if (PartCatalog.CoinCost(PlaceKind) > 0)
+                        {
+                            placed = Spending.PlaceBought(Em, PlaceKind, feet, Orientation, out _, out string why);
+                            Message = placed ? $"{Capital(PartCatalog.Name(PlaceKind))} encomendada ({PartCatalog.CoinCost(PlaceKind)} moedas): os aldeões trazem a pedra e montam."
+                                             : "Não deu: " + why + ".";
+                        }
+                        else
+                        {
+                            PlaceError error = MechanicsApi.TryPlace(Em, PlaceKind, feet, Orientation, out _, built: false);
+                            placed = error == PlaceError.None;
+                            Message = placed ? $"{PartCatalog.Name(PlaceKind)} planejada: os aldeões trazem o material." : "Não cabe aqui (" + error + ").";
+                        }
+                        Sounds.Ui(placed ? "place" : "error", 0.45f);
                     }
                     break;
                 }
@@ -548,6 +562,8 @@ namespace Hearth.Client
             Tool.Road => new int2(40, 40),
             Tool.Coop => new int2(10, 10),
             Tool.Pasture => new int2(16, 16),
+            Tool.House => new int2(RoomSpec.MaxDrag, RoomSpec.MaxDrag),
+            Tool.Roof => new int2(RoomSpec.MaxDrag + 2, RoomSpec.MaxDrag + 2),
             _ => null,
         };
 
@@ -555,8 +571,23 @@ namespace Hearth.Client
         public bool Dragging => _dragging;
         public int2 DragSize => math.abs(_dragEnd.xz - _dragStart.xz) + 1;
         public int2? DragLimit => MaxSize(Current);
-        /// <summary>The house tool's size while it is held over the ground.</summary>
-        public int2? HouseFootprint => Current == Tool.House && _hasHover && _hover.Normal.y == 1 ? HouseSizes[math.clamp(HouseSize, 0, 2)] : (int2?)null;
+        /// <summary>The room's size while it is being dragged.</summary>
+        public int2? HouseFootprint => Current == Tool.House && _dragging ? DraggedRoom().Size : (int2?)null;
+
+        /// <summary>The room being dragged: the footprint from the drag, everything else from the
+        /// menu's choices (walls, roof, open sides; the door on the first closed wall).</summary>
+        RoomSpec DraggedRoom()
+        {
+            RoomSpec style = RoomSpec.Cottage(default);
+            if (HouseWall != 0) style.Wall = HouseWall;
+            style.RoofStyle = HouseRoof;
+            style.OpenSides = (byte)(HouseOpenSides & 15);
+            style.DoorSide = -1;
+            for (int side = 0; side < 4 && style.DoorSide < 0; side++)
+                if (!style.IsOpen(side)) style.DoorSide = side;
+            var up = new int3(0, 1, 0);
+            return RoomSpec.FromDrag(_dragStart + up, _dragEnd + up, style);
+        }
 
         void ApplyRect(int3 min, int3 max)
         {
@@ -691,6 +722,32 @@ namespace Hearth.Client
                     Message = check.Ok ? "Estrada planejada: os aldeões trazem pedra e assentam." : "Não dá para abrir estrada aqui: " + check;
                     break;
                 }
+                case Tool.House:
+                {
+                    RoomSpec spec = DraggedRoom();
+                    PlanCheck check;
+                    if (HouseStoreys >= 2 && !BuildPlanner.FitsStairs(spec))
+                    {
+                        Message = $"Um sobrado precisa de pelo menos {spec.WallHeight + 3} de comprimento para a escada.";
+                        Sounds.Ui("error", 0.45f);
+                        break;
+                    }
+                    check = HouseStoreys >= 2 ? ConstructionApi.SubmitTwoStoreys(em, spec, out _, builders: 0)
+                                              : ConstructionApi.SubmitRoom(em, spec, out _, builders: 0);
+                    Message = check.Ok ? $"Cômodo de {spec.Size.x}×{spec.Size.y} planejado: os aldeões trazem o material e constroem."
+                                       : "Não dá para construir aqui: " + check;
+                    if (!check.Ok) Sounds.Ui("error", 0.45f);
+                    break;
+                }
+                case Tool.Roof:
+                {
+                    RoofStyle style = HouseRoof == RoofStyle.None ? RoofStyle.Gable : HouseRoof;
+                    RoomSpec roof = RoomSpec.RoofOver(_dragStart, _dragEnd, _dragStart.y, style, BlockIds.RoofTiles, HouseWall != 0 ? HouseWall : BlockIds.Planks);
+                    PlanCheck check = ConstructionApi.SubmitRoof(em, roof, out _, builders: 0);
+                    Message = check.Ok ? $"Telhado de {roof.Size.x}×{roof.Size.y} planejado." : "Esse telhado ficaria solto: arraste sobre o topo das paredes. (" + check + ")";
+                    if (!check.Ok) Sounds.Ui("error", 0.45f);
+                    break;
+                }
             }
         }
 
@@ -707,7 +764,8 @@ namespace Hearth.Client
         void UpdateHousePreview(in RoomSpec spec)
         {
             if (!_previewProblems.IsCreated) _previewProblems = new NativeList<int3>(64, Allocator.Persistent);
-            if (!spec.Corner.Equals(_previewed.Corner) || !spec.Size.Equals(_previewed.Size) || spec.Wall != _previewed.Wall || spec.DoorSide != _previewed.DoorSide)
+            if (!spec.Corner.Equals(_previewed.Corner) || !spec.Size.Equals(_previewed.Size) || spec.Wall != _previewed.Wall || spec.DoorSide != _previewed.DoorSide
+                || spec.RoofStyle != _previewed.RoofStyle || spec.OpenSides != _previewed.OpenSides)
             {
                 _previewed = spec;
                 _previewCheck = ConstructionApi.PreviewRoom(Em, spec, _previewCost, _previewProblems);

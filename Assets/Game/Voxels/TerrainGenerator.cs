@@ -20,6 +20,8 @@ namespace Hearth.Voxels
         public Biome Biome;
         /// <summary>High ground where bare rock shows instead of soil, like a mountain top.</summary>
         public bool Rocky;
+        /// <summary>Its soil is clay (a river bank or the shore).</summary>
+        public bool Clay;
         /// <summary>Darker ground patch, so large flat areas are not a single colour.</summary>
         public bool Patch;
         /// <summary>Floor of a cave under the surface: the solid voxel a villager stands on.</summary>
@@ -355,10 +357,18 @@ namespace Hearth.Voxels
         /// comes from the eroded height along that segment, so it only ever steps down
         /// (waterfalls at cliffs) and never sits below the shore.
         /// </summary>
-        public static bool RiverLevel(float2 p, in TerrainContext ctx, out int level)
+        public static bool RiverLevel(float2 p, in TerrainContext ctx, out int level) => RiverScan(p, ctx, 0f, out level, out _);
+
+        /// <summary>How far from a river's edge the banks are clay.</summary>
+        public const float ClayBank = 4f;
+
+        /// <summary>The river test, also saying whether the column is within `extra` of a channel
+        /// (its banks), in the same pass.</summary>
+        static bool RiverScan(float2 p, in TerrainContext ctx, float extra, out int level, out bool near)
         {
             ref readonly WorldMap map = ref ctx.Map;
             level = int.MaxValue;
+            near = false;
             float2 centre = p + 0.5f;
             int2 cell = WorldMap.CellOf(centre);
             for (int dz = -2; dz <= 2; dz++)
@@ -373,7 +383,9 @@ namespace Hearth.Voxels
                 float2 b = RiverPoint(map.CellOfIndex(r), ctx.SeedOffset);
                 float2 ab = b - a;
                 float t = math.saturate(math.dot(centre - a, ab) / math.lengthsq(ab));
-                if (math.distance(centre, a + ab * t) >= map.RiverHalfWidth(i))
+                float distance = math.distance(centre, a + ab * t);
+                if (distance < map.RiverHalfWidth(i) + extra) near = true;
+                if (distance >= map.RiverHalfWidth(i))
                     continue;
                 float h = math.max(math.lerp(map.Height[i], map.Height[r], t), WorldMap.SeaLevel);
                 level = math.min(level, TerraceLevel((int)math.floor(h / TerraceStep)));
@@ -383,7 +395,11 @@ namespace Hearth.Voxels
 
         /// <summary>Ground height, any cave opening under it, and the water standing on it.</summary>
         static void Shape(float2 p, in TerrainContext ctx, out int surface, out int caveFloor, out int caveHeight, out int waterTop)
+            => Shape(p, ctx, out surface, out caveFloor, out caveHeight, out waterTop, out _);
+
+        static void Shape(float2 p, in TerrainContext ctx, out int surface, out int caveFloor, out int caveHeight, out int waterTop, out bool bank)
         {
+            bank = false;
             float2 seedOffset = ctx.SeedOffset;
             // Snapped to terrace levels: flat plateaus, vertical cliffs between them, decided on
             // the WallGrain grid and cleaned by the majority filter.
@@ -458,7 +474,7 @@ namespace Hearth.Voxels
                 // Below the shore: sea floor, flooded up to the sea surface.
                 waterTop = WorldMap.SeaWaterTop;
             }
-            else if (RiverLevel(p, ctx, out int riverLevel))
+            else if (RiverScan(p, ctx, ClayBank, out int riverLevel, out bank))
             {
                 // A channel cut into the terrace floor, water one voxel below the banks.
                 int banks = math.min(surface, riverLevel);
@@ -766,7 +782,7 @@ namespace Hearth.Voxels
         {
             float2 seedOffset = ctx.SeedOffset;
             float2 p = new float2(x, z);
-            Shape(p, ctx, out int surface, out int caveFloor, out int caveHeight, out int waterTop);
+            Shape(p, ctx, out int surface, out int caveFloor, out int caveHeight, out int waterTop, out bool bank);
 
             // Climate fields vary over hundreds of voxels; a little fine noise breaks up the
             // borders so biomes meet along a ragged edge instead of a smooth curve.
@@ -785,6 +801,9 @@ namespace Hearth.Voxels
                 Biome = biome,
                 Rocky = surface >= RockyFromHeight,
                 Patch = noise.snoise(p * 0.025f + seedOffset * 1.7f + 211.4f) > 0.35f,
+                // River banks have clay under the grass, in patches.
+                Clay = bank && biome != Biome.Desert && surface < RockyFromHeight && waterTop <= surface
+                       && noise.snoise(p * 0.09f + seedOffset * 2.9f + 91.7f) > -0.3f,
                 CaveFloor = caveFloor,
                 CaveHeight = caveHeight,
                 WaterTop = waterTop,
@@ -845,7 +864,7 @@ namespace Hearth.Voxels
                 return BlockIds.Air;
             if (y == column.Surface) return TopBlock(column);
             if (!column.Rocky && y >= column.Surface - SoilDepth)
-                return column.Biome == Biome.Desert ? BlockIds.Sand : BlockIds.Dirt;
+                return column.Biome == Biome.Desert ? BlockIds.Sand : column.Clay ? BlockIds.Clay : BlockIds.Dirt;
             return Rock(y, column);
         }
 

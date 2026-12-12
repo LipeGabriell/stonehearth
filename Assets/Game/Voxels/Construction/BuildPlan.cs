@@ -30,6 +30,8 @@ namespace Hearth.Voxels.Construction
         Flat,
         /// <summary>Two slopes of one voxel per voxel, ridge along the longer side.</summary>
         Gable,
+        /// <summary>Four slopes (quatro águas): every side slopes up to a ridge, no gable ends.</summary>
+        Hip,
     }
 
     /// <summary>A room drawn on the ground, Stonehearth style: floor, walls and an optional roof
@@ -49,6 +51,46 @@ namespace Hearth.Voxels.Construction
         /// <summary>An upper storey: its floor rests on the walls below; no ground is cleared and no
         /// foundation is laid.</summary>
         public bool Upper;
+        /// <summary>Sides left open (a porch, a shed), one bit per wall as in DoorSide: only the
+        /// corner posts stand there, holding the roof up.</summary>
+        public byte OpenSides;
+
+        public const int MinDrag = 5, MaxDrag = 31;
+
+        /// <summary>A room dragged on the ground from one corner to the other (Stonehearth's room
+        /// tool): that footprint, kept between MinDrag (room for the door) and MaxDrag, with the
+        /// rest (walls, roof, door, open sides) taken from a style.</summary>
+        public static RoomSpec FromDrag(int3 from, int3 to, in RoomSpec style)
+        {
+            RoomSpec room = style;
+            int2 size = math.clamp(math.abs(to.xz - from.xz) + 1, MinDrag, MaxDrag);
+            int2 lo = math.min(from.xz, to.xz);
+            // Grown to the minimum away from where the drag started.
+            if (to.x < from.x) lo.x = from.x - size.x + 1;
+            if (to.z < from.z) lo.y = from.z - size.y + 1;
+            room.Corner = new int3(lo.x, from.y, lo.y);
+            room.Size = size;
+            return room;
+        }
+
+        /// <summary>A roof alone over a dragged area (the roof tool): `top` is the height of the
+        /// highest wall voxel it rests on.</summary>
+        public static RoomSpec RoofOver(int3 from, int3 to, int top, RoofStyle style, ushort roof, ushort gable)
+        {
+            int2 lo = math.min(from.xz, to.xz);
+            return new RoomSpec
+            {
+                Corner = new int3(lo.x, top, lo.y),
+                Size = math.max(math.abs(to.xz - from.xz) + 1, 2),
+                WallHeight = 0,
+                Roof = roof,
+                Wall = gable,
+                RoofStyle = style,
+                DoorSide = -1,
+            };
+        }
+
+        public bool IsOpen(int side) => side >= 0 && (OpenSides & (1 << side)) != 0;
 
         /// <summary>A small house: stone floor, plank walls six blocks tall (Stonehearth's walls) and a tiled gable roof.</summary>
         public static RoomSpec Cottage(int3 corner) => new RoomSpec
@@ -128,11 +170,12 @@ namespace Hearth.Voxels.Construction
                     continue;
                 }
                 bool perimeter = x == x0 || x == x1 || z == z0 || z == z1;
+                bool open = perimeter && IsOpenCell(spec, x, z);
                 for (int y = y0 + 1; y <= top; y++)
                 {
                     var v = new int3(x, y, z);
                     bool opening = perimeter && IsOpening(spec, x, y, z);
-                    if ((!perimeter || opening) && world.IsStructural(v))
+                    if ((!perimeter || opening || (open && y < top)) && world.IsStructural(v))
                         Add(plan, seen, v, BlockIds.Air, BuildStage.Foundation);
                 }
 
@@ -166,16 +209,35 @@ namespace Hearth.Voxels.Construction
                 }
             }
 
-            // Walls, leaving the door and windows open.
+            // Walls, leaving the door and windows open. An open side keeps its corner posts and a
+            // beam along the top, which the roof rests on.
             for (int z = z0; z <= z1; z++)
             for (int x = x0; x <= x1; x++)
             {
                 if (x != x0 && x != x1 && z != z0 && z != z1) continue;
+                bool open = IsOpenCell(spec, x, z);
                 for (int y = y0 + 1; y <= top; y++)
-                    if (!IsOpening(spec, x, y, z))
+                    if (open ? y == top : !IsOpening(spec, x, y, z))
                         Add(plan, seen, new int3(x, y, z), spec.Wall, BuildStage.Walls);
             }
 
+            AddRoof(spec, top, plan, seen);
+            seen.Dispose();
+        }
+
+        /// <summary>A roof alone (the roof tool), on whatever walls are under it.</summary>
+        public static void Roof(in RoomSpec spec, NativeList<PlannedVoxel> plan)
+        {
+            var seen = new NativeHashSet<int3>(256, Allocator.Temp);
+            AddRoof(spec, spec.Corner.y + spec.WallHeight, plan, seen);
+            seen.Dispose();
+        }
+
+        /// <summary>The roof over a footprint whose walls end at `top`, one voxel of overhang all round.</summary>
+        static void AddRoof(in RoomSpec spec, int top, NativeList<PlannedVoxel> plan, NativeHashSet<int3> seen)
+        {
+            int x0 = spec.Corner.x, z0 = spec.Corner.z;
+            int x1 = x0 + spec.Size.x - 1, z1 = z0 + spec.Size.y - 1;
             if (spec.RoofStyle == RoofStyle.Flat)
             {
                 for (int z = z0 - 1; z <= z1 + 1; z++)
@@ -205,7 +267,29 @@ namespace Hearth.Voxels.Construction
                     }
                 }
             }
-            seen.Dispose();
+            else if (spec.RoofStyle == RoofStyle.Hip)
+            {
+                // Every side slopes: each column rises with its distance from the nearest edge
+                // (the overhang is edge 0), two voxels thick so the steps share faces.
+                for (int z = z0 - 1; z <= z1 + 1; z++)
+                for (int x = x0 - 1; x <= x1 + 1; x++)
+                {
+                    int edge = math.min(math.min(x - (x0 - 1), (x1 + 1) - x), math.min(z - (z0 - 1), (z1 + 1) - z));
+                    int ridge = top + 1 + edge;
+                    for (int y = math.max(ridge - 1, top + 1); y <= ridge; y++)
+                        Add(plan, seen, new int3(x, y, z), spec.Roof, BuildStage.Roof);
+                }
+            }
+        }
+
+        /// <summary>Is this perimeter column on an open side (and not a corner post)?</summary>
+        static bool IsOpenCell(in RoomSpec spec, int x, int z)
+        {
+            if (spec.OpenSides == 0) return false;
+            int x0 = spec.Corner.x, z0 = spec.Corner.z;
+            int x1 = x0 + spec.Size.x - 1, z1 = z0 + spec.Size.y - 1;
+            if ((x == x0 || x == x1) && (z == z0 || z == z1)) return false;
+            return (z == z0 && spec.IsOpen(0)) || (x == x1 && spec.IsOpen(1)) || (z == z1 && spec.IsOpen(2)) || (x == x0 && spec.IsOpen(3));
         }
 
         /// <summary>The upper storey of a two-storey house: the same footprint on top of the walls,
@@ -273,6 +357,7 @@ namespace Hearth.Voxels.Construction
             for (int side = 0; side < 4; side++)
             {
                 bool door = side == spec.DoorSide;
+                if (spec.IsOpen(side)) continue;
                 if (!door && (!spec.Windows || spec.WallHeight < 4)) continue;
                 int y = spec.Corner.y + (door ? 1 : 2);
                 int3 cell = side switch { 0 => new int3(mx, y, z0), 1 => new int3(x1, y, mz), 2 => new int3(mx, y, z1), _ => new int3(x0, y, mz) };

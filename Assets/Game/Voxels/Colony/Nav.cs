@@ -20,76 +20,25 @@ namespace Hearth.Village
         public const int MaxDrop = CharacterScale.MaxClimb;
         public const int MaxExpansions = 9000;
 
-        static readonly int2[] Steps =
-        {
-            new int2(1, 0), new int2(-1, 0), new int2(0, 1), new int2(0, -1),
-            new int2(1, 1), new int2(1, -1), new int2(-1, 1), new int2(-1, -1),
-        };
-
-        static bool Solid(ref VoxelReader w, int3 v) => w.IsSolid(v);
-
-        /// <summary>Room for the body in a column of voxels: no solid block and no placed object.</summary>
-        static bool Clear(ref VoxelReader w, int3 feet, int cells)
-        {
-            for (int h = 0; h < cells; h++)
-            {
-                int3 v = feet + new int3(0, h, 0);
-                if (Solid(ref w, v) || w.HasObject(v)) return false;
-            }
-            return true;
-        }
-
-        static bool ClearOfBlocks(ref VoxelReader w, int3 feet, int cells)
-        {
-            for (int h = 0; h < cells; h++)
-                if (Solid(ref w, feet + new int3(0, h, 0))) return false;
-            return true;
-        }
-
-        public static bool IsLadder(ref VoxelReader w, int3 v) => w.Block(v) == BlockIds.Ladder;
+        public static bool IsLadder(ref VoxelReader w, int3 v) => NavCore.IsLadder(ref w, v);
 
         /// <summary>Can a villager stand with its feet in this voxel, its body clear of blocks and objects?</summary>
-        public static bool IsWalkable(ref VoxelReader w, int3 feet) => IsStandable(ref w, feet) && !InObject(ref w, feet);
+        public static bool IsWalkable(ref VoxelReader w, int3 feet) => NavCore.IsWalkable(ref w, feet);
 
         /// <summary>The terrain alone lets a villager stand here (blocks only, placed objects ignored):
         /// true on a chair or bed it is using.</summary>
-        public static bool IsStandable(ref VoxelReader w, int3 feet)
-        {
-            if (!w.IsLoaded(feet)) return false;
-            if (!ClearOfBlocks(ref w, feet, CharacterScale.BodyCells)) return false;
-            int3 below = feet - new int3(0, 1, 0);
-            return Solid(ref w, below) || IsLadder(ref w, feet) || IsLadder(ref w, below);
-        }
+        public static bool IsStandable(ref VoxelReader w, int3 feet) => NavCore.IsStandable(ref w, feet);
 
         /// <summary>Would a villager's body standing here be inside a placed object?</summary>
-        public static bool InObject(ref VoxelReader w, int3 feet)
-        {
-            for (int h = 0; h < CharacterScale.BodyCells; h++)
-                if (w.HasObject(feet + new int3(0, h, 0))) return true;
-            return false;
-        }
+        public static bool InObject(ref VoxelReader w, int3 feet) => NavCore.InObject(ref w, feet);
 
         /// <summary>Can a villager standing here take a step out (somewhere walkable next to it)?</summary>
         public static bool HasWayOut(ref VoxelReader w, int3 feet)
         {
-            Neighbours(ref w, feet, s_neighbours, null);
-            return s_neighbours.Count > 0;
-        }
-
-        static bool IsGoal(int3 cell, IReadOnlyList<int3> goals)
-        {
-            if (goals == null) return false;
-            for (int g = 0; g < goals.Count; g++)
-                if (goals[g].Equals(cell)) return true;
-            return false;
-        }
-
-        /// <summary>Walkable, or a goal the villager steps onto although an object is there (a chair,
-        /// a bed): the one place a path enters an object.</summary>
-        static bool CanEnter(ref VoxelReader w, int3 cell, IReadOnlyList<int3> goals)
-        {
-            if (!IsStandable(ref w, cell)) return false;
-            return !InObject(ref w, cell) || IsGoal(cell, goals);
+            Scratch.Ensure();
+            s_goals.Clear();
+            NavCore.Neighbours(ref w, feet, ref s_steps, s_goals.AsArray());
+            return s_steps.Length > 0;
         }
 
         /// <summary>The walkable feet voxel in a column nearest to a height, within a range.</summary>
@@ -130,220 +79,104 @@ namespace Hearth.Village
             return false;
         }
 
-        struct Neighbour
+        /// <summary>Native scratch for the search, made once and reused (freed when the code reloads).</summary>
+        static class Scratch
         {
-            public int3 Cell;
-            public float Cost;
-        }
+            static bool s_made;
 
-        static void Neighbours(ref VoxelReader w, int3 p, List<Neighbour> result, IReadOnlyList<int3> goals)
-        {
-            result.Clear();
-            for (int s = 0; s < 8; s++)
+            public static void Ensure()
             {
-                int2 d = Steps[s];
-                bool diagonal = d.x != 0 && d.y != 0;
-                for (int k = 0; k <= 2 * MaxClimb; k++)
-                {
-                    // Try level first, then +1, -1, +2, -2.
-                    int dy = k == 0 ? 0 : (k & 1) == 1 ? (k + 1) / 2 : -(k / 2);
-                    if (diagonal && dy != 0) continue;
-                    var q = new int3(p.x + d.x, p.y + dy, p.z + d.y);
-                    if (!CanEnter(ref w, q, goals)) continue;
-                    // Room for the head while stepping up or down.
-                    if (dy > 0 && !Clear(ref w, p + new int3(0, CharacterScale.BodyCells, 0), dy)) continue;
-                    if (dy < 0 && !Clear(ref w, q + new int3(0, CharacterScale.BodyCells, 0), -dy)) continue;
-                    if (diagonal)
-                    {
-                        if (!Clear(ref w, new int3(p.x + d.x, p.y, p.z), CharacterScale.BodyCells)) continue;
-                        if (!Clear(ref w, new int3(p.x, p.y, p.z + d.y), CharacterScale.BodyCells)) continue;
-                    }
-                    result.Add(new Neighbour { Cell = q, Cost = (diagonal ? 1.414f : 1f) * FloorFactor(w.Block(q - new int3(0, 1, 0))) + math.abs(dy) * 0.6f });
-                    break;
-                }
+                if (s_made) return;
+                s_made = true;
+                s_goals = new NativeList<int3>(16, Allocator.Persistent);
+                s_path = new NativeList<int3>(256, Allocator.Persistent);
+                s_nodes = new NativeHashMap<int3, NavCore.Node>(16384, Allocator.Persistent);
+                s_heap = new NativeList<NavCore.Open>(4096, Allocator.Persistent);
+                s_steps = new NativeList<NavStep>(32, Allocator.Persistent);
+                s_seen = new NativeHashSet<int3>(1024, Allocator.Persistent);
+                s_queue = new NativeList<int3>(1024, Allocator.Persistent);
+                s_memo = new NativeHashMap<int3, byte>(65536, Allocator.Persistent);
+                System.AppDomain.CurrentDomain.DomainUnload += (_, _) => Free();
+                UnityEngine.Application.quitting += Free;
             }
 
-            // Ladders: straight up and down.
-            if (IsLadder(ref w, p) || IsLadder(ref w, p + new int3(0, 1, 0)))
+            static void Free()
             {
-                var up = p + new int3(0, 1, 0);
-                if (IsWalkable(ref w, up) || (IsLadder(ref w, up) && Clear(ref w, up, CharacterScale.BodyCells)))
-                    result.Add(new Neighbour { Cell = up, Cost = 1.5f });
-            }
-            if (IsLadder(ref w, p - new int3(0, 1, 0)))
-            {
-                var down = p - new int3(0, 1, 0);
-                if (Clear(ref w, down, CharacterScale.BodyCells))
-                    result.Add(new Neighbour { Cell = down, Cost = 1.5f });
-            }
-
-            // Scaffolding: from beside a scaffold column at its foot, climb to its top; from its top, climb down.
-            for (int s = 0; s < 4; s++)
-            {
-                int2 d = Steps[s];
-                var side = new int3(p.x + d.x, p.y, p.z + d.y);
-                if (w.Block(side) == BlockIds.Scaffold && Solid(ref w, side - new int3(0, 1, 0)))
-                {
-                    int top = side.y;
-                    while (w.Block(new int3(side.x, top + 1, side.z)) == BlockIds.Scaffold) top++;
-                    var onTop = new int3(side.x, top + 1, side.z);
-                    if (top - side.y >= MaxClimb && IsWalkable(ref w, onTop))
-                        result.Add(new Neighbour { Cell = onTop, Cost = 1f + (top - side.y) * 1.2f });
-                }
-            }
-            if (w.Block(p - new int3(0, 1, 0)) == BlockIds.Scaffold)
-            {
-                int foot = p.y - 1;
-                while (w.Block(new int3(p.x, foot - 1, p.z)) == BlockIds.Scaffold) foot--;
-                if (p.y - foot > MaxClimb)
-                {
-                    for (int s = 0; s < 4; s++)
-                    {
-                        int2 d = Steps[s];
-                        var beside = new int3(p.x + d.x, foot, p.z + d.y);
-                        if (IsWalkable(ref w, beside))
-                            result.Add(new Neighbour { Cell = beside, Cost = 1f + (p.y - foot) * 1.2f });
-                    }
-                }
+                if (!s_made) return;
+                s_made = false;
+                s_goals.Dispose();
+                s_path.Dispose();
+                s_nodes.Dispose();
+                s_heap.Dispose();
+                s_steps.Dispose();
+                s_seen.Dispose();
+                s_queue.Dispose();
+                s_memo.Dispose();
             }
         }
 
-        sealed class Heap
-        {
-            readonly List<(float Key, int3 Cell)> _items = new List<(float, int3)>();
-            public int Count => _items.Count;
-            public void Clear() => _items.Clear();
-
-            public void Push(float key, int3 cell)
-            {
-                _items.Add((key, cell));
-                int i = _items.Count - 1;
-                while (i > 0)
-                {
-                    int parent = (i - 1) / 2;
-                    if (_items[parent].Key <= key) break;
-                    _items[i] = _items[parent];
-                    i = parent;
-                }
-                _items[i] = (key, cell);
-            }
-
-            public int3 Pop()
-            {
-                int3 top = _items[0].Cell;
-                var last = _items[_items.Count - 1];
-                _items.RemoveAt(_items.Count - 1);
-                if (_items.Count == 0) return top;
-                int i = 0;
-                while (true)
-                {
-                    int child = 2 * i + 1;
-                    if (child >= _items.Count) break;
-                    if (child + 1 < _items.Count && _items[child + 1].Key < _items[child].Key) child++;
-                    if (_items[child].Key >= last.Key) break;
-                    _items[i] = _items[child];
-                    i = child;
-                }
-                _items[i] = last;
-                return top;
-            }
-        }
+        static NativeList<int3> s_goals, s_path, s_queue;
+        static NativeHashMap<int3, NavCore.Node> s_nodes;
+        static NativeList<NavCore.Open> s_heap;
+        static NativeList<NavStep> s_steps;
+        static NativeHashSet<int3> s_seen;
+        static NativeHashMap<int3, byte> s_memo;
 
         /// <summary>A* nodes expanded since the last reset: callers spread path searches over frames with it.</summary>
         public static int Expansions;
 
-        static readonly Heap s_open = new Heap();
-        static readonly Dictionary<int3, int3> s_came = new Dictionary<int3, int3>();
-        static readonly Dictionary<int3, float> s_cost = new Dictionary<int3, float>();
-        static readonly List<Neighbour> s_neighbours = new List<Neighbour>();
+        /// <summary>How far back from the goals to look for a closed pocket before searching.</summary>
+        public const int PocketProbe = 256;
+
+        /// <summary>Benchmarks: searches run, how many failed, and their total time (Stopwatch ticks).</summary>
+        public static long SearchTicks;
+        public static int Searches, Failures, FailedExpansions;
+        /// <summary>The last search gave up at MaxExpansions (instead of finding there is no way).</summary>
+        public static bool LastCapped;
 
         /// <summary>
         /// A* from a feet voxel to the nearest of several goal feet voxels. The path excludes the
         /// start and ends on a goal. False if none can be reached within MaxExpansions. Only the
         /// goals may be inside a placed object; the start may be too (getting up from a chair).
+        /// Runs in Burst (NavCore.Search).
         /// </summary>
-        /// <summary>Benchmarks: searches run, how many failed, and their total time (Stopwatch ticks).</summary>
-        public static long SearchTicks;
-        public static int Searches, Failures, FailedExpansions;
-
         public static bool FindPath(ref VoxelReader w, int3 start, IReadOnlyList<int3> goals, List<int3> path)
+            => FindPath(ref w, start, goals, path, MaxExpansions);
+
+        /// <summary>Benchmarks: when set, every failed search is noted here (start, first goal, goals).</summary>
+        public static List<(int3 Start, int3 Goal, int Goals, bool Capped)> FailureLog;
+
+        /// <summary>The search with another budget (benchmarks: how far away the far goals really are).</summary>
+        public static bool FindPath(ref VoxelReader w, int3 start, IReadOnlyList<int3> goals, List<int3> path, int maxExpansions)
         {
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-            int before = Expansions;
-            bool found = Search(ref w, start, goals, path);
+            Scratch.Ensure();
+            path.Clear();
+            s_goals.Clear();
+            for (int g = 0; g < goals.Count; g++) s_goals.Add(goals[g]);
+            bool found = NavCore.Search(ref w, start, ref s_goals, ref s_path, ref s_nodes, ref s_heap, ref s_steps,
+                ref s_seen, ref s_queue, ref s_memo, maxExpansions, PocketProbe, out int used, out int capped) != 0;
+            if (found)
+                for (int i = 0; i < s_path.Length; i++) path.Add(s_path[i]);
+            Expansions += used;
+            LastCapped = capped != 0;
             SearchTicks += System.Diagnostics.Stopwatch.GetTimestamp() - t0;
             Searches++;
-            if (!found) { Failures++; FailedExpansions += Expansions - before; }
+            if (!found)
+            {
+                Failures++;
+                FailedExpansions += used;
+                FailureLog?.Add((start, goals.Count > 0 ? goals[0] : start, goals.Count, LastCapped));
+            }
             return found;
-        }
-
-        static bool Search(ref VoxelReader w, int3 start, IReadOnlyList<int3> goals, List<int3> path)
-        {
-            path.Clear();
-            if (goals.Count == 0) return false;
-            for (int g = 0; g < goals.Count; g++)
-                if (goals[g].Equals(start)) return true;
-
-            s_open.Clear();
-            s_came.Clear();
-            s_cost.Clear();
-            s_cost[start] = 0f;
-            float weight = w.Roads ? FastestFloor : 1f;
-            s_open.Push(Heuristic(start, goals) * weight, start);
-            int expansions = 0;
-            while (s_open.Count > 0 && expansions++ < MaxExpansions)
-            {
-                Expansions++;
-                int3 current = s_open.Pop();
-                for (int g = 0; g < goals.Count; g++)
-                {
-                    if (!goals[g].Equals(current)) continue;
-                    while (!current.Equals(start))
-                    {
-                        path.Add(current);
-                        current = s_came[current];
-                    }
-                    path.Reverse();
-                    return true;
-                }
-                float baseCost = s_cost[current];
-                Neighbours(ref w, current, s_neighbours, goals);
-                foreach (Neighbour n in s_neighbours)
-                {
-                    float cost = baseCost + n.Cost;
-                    if (s_cost.TryGetValue(n.Cell, out float known) && known <= cost) continue;
-                    s_cost[n.Cell] = cost;
-                    s_came[n.Cell] = current;
-                    s_open.Push(cost + Heuristic(n.Cell, goals) * weight, n.Cell);
-                }
-            }
-            return false;
-        }
-
-        static float Heuristic(int3 p, IReadOnlyList<int3> goals)
-        {
-            float best = float.MaxValue;
-            int count = math.min(goals.Count, 8);
-            for (int g = 0; g < count; g++)
-            {
-                int3 d = math.abs(goals[g] - p);
-                float flat = math.max(d.x, d.z) + 0.414f * math.min(d.x, d.z);
-                best = math.min(best, flat + d.y * 0.6f);
-            }
-            return goals.Count > 8 ? best * 0.5f : best; // stay admissible-ish with many goals
         }
 
         /// <summary>How much a step costs on this floor, against plain ground: roads, bricks and planks are
         /// quicker, sand and tilled earth slower.</summary>
-        public static float FloorFactor(ushort floor) => floor switch
-        {
-            BlockIds.Road or BlockIds.StoneBrick or BlockIds.StoneBrickDark or BlockIds.SandstoneBrick or BlockIds.Planks => FastestFloor,
-            BlockIds.Sand or BlockIds.SandDark or BlockIds.Farmland => 1.2f,
-            _ => 1f,
-        };
+        public static float FloorFactor(ushort floor) => NavCore.FloorFactor(floor);
 
         /// <summary>The quickest floor's factor: the heuristic is scaled by it to stay admissible.</summary>
-        public const float FastestFloor = 0.7f;
+        public const float FastestFloor = NavCore.FastestFloor;
 
         /// <summary>Is there something solid over a villager standing here (a roof, a cave ceiling)?</summary>
         public static bool IsSheltered(ref VoxelReader w, int3 feet, int up = 12)
@@ -361,14 +194,15 @@ namespace Hearth.Village
             var queue = new Queue<int3>();
             foreach (int3 s in starts)
                 if (seen.Add(s)) queue.Enqueue(s);
-            var neighbours = new List<Neighbour>();
+            Scratch.Ensure();
+            s_goals.Clear();
             while (queue.Count > 0 && region.Count < max)
             {
                 int3 p = queue.Dequeue();
                 region.Add(p);
-                Neighbours(ref w, p, neighbours, null);
-                foreach (Neighbour n in neighbours)
-                    if (seen.Add(n.Cell)) queue.Enqueue(n.Cell);
+                NavCore.Neighbours(ref w, p, ref s_steps, s_goals.AsArray());
+                for (int i = 0; i < s_steps.Length; i++)
+                    if (seen.Add(s_steps[i].Cell)) queue.Enqueue(s_steps[i].Cell);
             }
         }
 

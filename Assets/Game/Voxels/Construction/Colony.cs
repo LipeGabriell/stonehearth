@@ -100,6 +100,24 @@ namespace Hearth.Voxels.Construction
         Vest = 65,
         /// <summary>The orc chief's banner, taken: a trophy for the village (beauty).</summary>
         Trophy = 66,
+        /// <summary>The cartographer's compass (makes a villager a cartographer).</summary>
+        Compass = 67,
+        /// <summary>River clay, dug from the banks: the potter's.</summary>
+        Clay = 68,
+        /// <summary>Fired clay bricks: a wall material.</summary>
+        ClayBrick = 69,
+        /// <summary>A painted vase (stands in a room: beauty).</summary>
+        Vase = 70,
+        /// <summary>A lidded clay pot: pots in the stockpiles keep food longer.</summary>
+        Pot = 71,
+        /// <summary>Cloth from the weaver's loom.</summary>
+        Cloth = 72,
+        /// <summary>The weaver's spindle (makes a villager a weaver).</summary>
+        Spindle = 73,
+        /// <summary>The potter's spatula (makes a villager a potter).</summary>
+        Spatula = 74,
+        /// <summary>The beekeeper's smoker (makes a villager a beekeeper, once the trade is found).</summary>
+        Smoker = 75,
     }
 
     /// <summary>
@@ -176,7 +194,7 @@ namespace Hearth.Voxels.Construction
     public static class ItemCatalog
     {
         /// <summary>The last item of the enum: move it when an item is added at the end.</summary>
-        public const Item Last = Item.Trophy;
+        public const Item Last = Item.Smoker;
         public const int Count = (int)Last + 1;
 
         /// <summary>An item a switch has no case for: reported (tests fail on it), never silent.</summary>
@@ -255,6 +273,15 @@ namespace Hearth.Voxels.Construction
             Item.Helmet => "Elmo de ferro",
             Item.Vest => "Colete acolchoado",
             Item.Trophy => "Troféu do chefe",
+            Item.Compass => "Bússola",
+            Item.Clay => "Argila",
+            Item.ClayBrick => "Tijolo de barro",
+            Item.Vase => "Vaso",
+            Item.Pot => "Pote de barro",
+            Item.Cloth => "Tecido",
+            Item.Spindle => "Fuso",
+            Item.Spatula => "Espátula de oleiro",
+            Item.Smoker => "Fumigador",
             _ => Missing(item, "?", "nome"),
         };
 
@@ -319,6 +346,15 @@ namespace Hearth.Voxels.Construction
             Item.Helmet => new UnityEngine.Color32(180, 184, 189, 255),
             Item.Vest => new UnityEngine.Color32(201, 164, 126, 255),
             Item.Trophy => new UnityEngine.Color32(178, 72, 60, 255),
+            Item.Compass => new UnityEngine.Color32(196, 146, 82, 255),
+            Item.Clay => new UnityEngine.Color32(178, 112, 84, 255),
+            Item.ClayBrick => new UnityEngine.Color32(198, 112, 82, 255),
+            Item.Vase => new UnityEngine.Color32(206, 120, 88, 255),
+            Item.Pot => new UnityEngine.Color32(170, 106, 80, 255),
+            Item.Cloth => new UnityEngine.Color32(236, 224, 200, 255),
+            Item.Spindle => new UnityEngine.Color32(196, 160, 112, 255),
+            Item.Spatula => new UnityEngine.Color32(176, 136, 92, 255),
+            Item.Smoker => new UnityEngine.Color32(190, 130, 80, 255),
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => new UnityEngine.Color32(120, 128, 140, 255),
             _ => Missing(item, new UnityEngine.Color32(255, 0, 255, 255), "cor"),
         };
@@ -381,6 +417,15 @@ namespace Hearth.Voxels.Construction
             Item.Helmet => 45,
             Item.Vest => 15,
             Item.Trophy => 80,
+            Item.Compass => 30,
+            Item.Clay => 1,
+            Item.ClayBrick => 2,
+            Item.Vase => 14,
+            Item.Pot => 6,
+            Item.Cloth => 6,
+            Item.Spindle => 20,
+            Item.Spatula => 20,
+            Item.Smoker => 25,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => 25,
             _ => Missing(item, 1, "valor"),
         };
@@ -433,12 +478,13 @@ namespace Hearth.Voxels.Construction
         /// <summary>Most of one item a villager carries in one trip.</summary>
         public static int CarryLimit(Item item) => item switch
         {
-            Item.Log or Item.Stone or Item.DarkStone or Item.Sandstone => 4,
+            Item.Log or Item.Stone or Item.DarkStone or Item.Sandstone or Item.Clay or Item.ClayBrick => 4,
             Item.Coal or Item.CopperOre or Item.IronOre or Item.GoldOre or Item.TinOre or Item.SilverOre => 4,
             Item.BronzeBar => 4,
             Item.Bed or Item.Table or Item.Chair or Item.Chest or Item.Crate or Item.Wheelbarrow => 1,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle or Item.FishingRod or Item.Crook or Item.Snare => 1,
-            Item.Bow or Item.Shield or Item.Helmet or Item.Vest or Item.Trophy => 1,
+            Item.Bow or Item.Shield or Item.Helmet or Item.Vest or Item.Trophy or Item.Compass => 1,
+            Item.Spindle or Item.Spatula or Item.Vase or Item.Smoker => 1,
             Item.IronPickaxe or Item.IronAxe or Item.Sword or Item.Hammer or Item.Chisel => 1,
             Item.IronBar or Item.CopperBar => 4,
             Item.Lantern => 2,
@@ -465,7 +511,7 @@ namespace Hearth.Voxels.Construction
             if (!query.IsEmpty)
                 return query.GetSingletonEntity();
             Entity entity = em.CreateEntity(typeof(ColonyStock), typeof(ColonyClock), typeof(Hearth.Village.WorldTime),
-                typeof(Hearth.Village.Treasury), typeof(Hearth.Village.HarvestOrder), typeof(Hearth.Village.ColonyMessage));
+                typeof(Hearth.Village.Treasury), typeof(Hearth.Village.HarvestOrder), typeof(Hearth.Village.ColonyMessage), typeof(Hearth.Village.ColonyUnlocks));
             em.SetName(entity, "Colony");
             em.SetComponentData(entity, new ColonyClock { TimeScale = 1f });
             em.SetComponentData(entity, Hearth.Village.WorldTime.StartOfGame);
@@ -509,6 +555,9 @@ namespace Hearth.Voxels.Construction
                 case BlockIds.Sandstone:
                 case BlockIds.SandstoneDark:
                     item = Item.Sandstone;
+                    return true;
+                case BlockIds.ClayBrick:
+                    item = Item.ClayBrick;
                     return true;
                 default:
                     item = default;

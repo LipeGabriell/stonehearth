@@ -59,8 +59,11 @@ namespace Hearth.Village
                 if (TryEat(v)) { SetNoFood(v, false); return; }
             }
             else SetNoFood(v, false);
+            // A raid: fighters defend; with the alert on, everyone else goes under a roof.
+            if (Professions.Fights(villager.Profession) && TryDefend(v)) return;
             if (sleepy && TrySleep(v)) return;
             if (TryShelter(v)) return;
+            if (TryHelpUp(v)) return;
             if (TryDrinkTea(v)) return;
             if (em.HasComponent<Child>(v))
             {
@@ -94,6 +97,7 @@ namespace Hearth.Village
                 case Profession.Woodcutter: if (mayTrade && TryChop(v)) return; break;
                 case Profession.Miner: if (WorkRules.Allowed(villager, rules, WorkKind.Mine) && TryMine(v)) return; break;
                 case Profession.Farmer: if (mayTrade && (TryFarm(v) || TryGatherHoney(v) || TryFeedAnimals(v, AnimalKind.Hen) || TryPlantTree(v))) return; break;
+                case Profession.Beekeeper: if (mayTrade && TryGatherHoney(v)) return; break;
                 case Profession.Fisher: if (mayTrade && TryFish(v)) return; break;
                 case Profession.Shepherd: if (mayTrade && (TryShear(v) || TryFeedAnimals(v, AnimalKind.Sheep))) return; break;
                 case Profession.Trapper: if (mayTrade && TryCheckSnares(v)) return; break;
@@ -319,8 +323,11 @@ namespace Hearth.Village
             int3 feet = em.GetComponentData<VillagerBody>(v).Feet;
             if (combs > 0)
             {
-                StockpileOps.Drop(em, Item.Honey, combs, feet);
-                StockpileOps.Drop(em, Item.Wax, combs, feet);
+                // The beekeeper's smoke calms the bees: half as much again.
+                int honey = em.GetComponentData<Villager>(v).Profession == Profession.Beekeeper ? combs + (combs + 1) / 2 : combs;
+                StockpileOps.Drop(em, Item.Honey, honey, feet);
+                StockpileOps.Drop(em, Item.Wax, honey, feet);
+                GainExperience(v);
             }
             Finish(v);
         }
@@ -401,6 +408,7 @@ namespace Hearth.Village
             _fishTaken.TryGetValue(spot, out int n);
             _fishTaken[spot] = n + 1;
             StockpileOps.Drop(EntityManager, Item.Fish, 1, EntityManager.GetComponentData<VillagerBody>(v).Feet);
+            Deeds.Add(EntityManager, v, DeedKind.Fished);
             GainExperience(v);
             Finish(v);
         }
@@ -453,7 +461,8 @@ namespace Hearth.Village
         /// <summary>A storm and nothing over their head: off to the nearest covered cell.</summary>
         bool TryShelter(Entity v)
         {
-            if (!_storm) return false;
+            bool alert = _defense.Alert && !Professions.Fights(EntityManager.GetComponentData<Villager>(v).Profession);
+            if (!_storm && !alert) return false;
             EntityManager em = EntityManager;
             int3 feet = em.GetComponentData<VillagerBody>(v).Feet;
             if (Nav.IsSheltered(ref _w, feet)) return false;
@@ -474,8 +483,175 @@ namespace Hearth.Village
 
         void DoShelter(Entity v, VillagerTask task)
         {
-            SetStatus(v, "abrigado da tempestade");
-            if (!_storm) Finish(v);
+            SetStatus(v, _defense.Alert ? "abrigado (alerta da vila)" : "abrigado da tempestade");
+            if (!_storm && !_defense.Alert) Finish(v);
+        }
+
+        // ------------------------------------------------------------------ defence
+
+        /// <summary>A fighter in a raid: by the stance, hold round the rally point (engaging raiders
+        /// that come near), chase the nearest raider, or fall back. Badly hurt, by their courage,
+        /// they fall back too. Out of a raid: put on the gear in the stock.</summary>
+        bool TryDefend(Entity v)
+        {
+            EntityManager em = EntityManager;
+            if (!_raid && !_defense.Alert) return TryEquip(v);
+            Villager villager = em.GetComponentData<Villager>(v);
+            float3 at = em.GetComponentData<VillagerBody>(v).Position;
+            int3 rally = Defense.RallyPoint(em);
+            float health = em.GetComponentData<VillagerNeeds>(v).Health;
+            float retreatBelow = 0.25f + (1f - math.saturate(villager.Stats.Courage / 100f)) * 0.25f;
+            bool fallBack = _defense.Stance == Stance.Retreat || health < retreatBelow;
+            Entity target = Entity.Null;
+            float best = float.MaxValue, bestScore = float.MaxValue;
+            if (!fallBack && _raid)
+            {
+                // The nearest orc, but one nobody else is on yet, and first one carrying someone
+                // off or running with what it stole.
+                using var q = em.CreateEntityQuery(typeof(Raider));
+                using var raiders = q.ToEntityArray(Allocator.Temp);
+                using var tq = em.CreateEntityQuery(typeof(VillagerTask), typeof(Villager));
+                using var tasks = tq.ToComponentDataArray<VillagerTask>(Allocator.Temp);
+                foreach (Entity r in raiders)
+                {
+                    Raider raider = em.GetComponentData<Raider>(r);
+                    float3 rp = raider.Position;
+                    if (_defense.Stance == Stance.Defensive && math.distance(rp, (float3)rally) > HoldRadius + 6f) continue;
+                    float d = math.distancesq(rp, at);
+                    int takenBy = 0;
+                    foreach (VillagerTask t in tasks) if (t.Kind == TaskKind.Defend && t.Entity == r) takenBy++;
+                    float score = (d + 1f) * (1f + 2f * takenBy) * (raider.Carrying != Entity.Null ? 0.25f : raider.LootCount > 0 ? 0.5f : 1f);
+                    if (score < bestScore) { bestScore = score; best = d; target = r; }
+                }
+            }
+            if (target != Entity.Null)
+            {
+                float reach = villager.Profession == Profession.Archer ? Combat.BowReach - 1f : Combat.MeleeReach - 0.4f;
+                int3 rf = em.GetComponentData<Raider>(target).Feet;
+                if (math.sqrt(best) > reach)
+                {
+                    Nav.WorkSpots(ref _w, rf, _goals);
+                    if (_goals.Count == 0 || !StartWalk(v, _goals)) return false;
+                }
+                Begin(v, new VillagerTask { Kind = TaskKind.Defend, Entity = target, Target = rf, Timer = 1.5f }, villager.Profession == Profession.Archer ? "atirando nos orcs" : "lutando com os orcs");
+                return true;
+            }
+            // Nobody to fight here: hold (or fall back to) the rally point.
+            if (math.distance(at, (float3)rally) > (fallBack ? 2f : HoldRadius))
+            {
+                if (!Nav.TryStandNear(ref _w, rally.xz + new int2(1, 1), rally.y, 4, out int3 spot) || !StartWalk(v, spot)) return false;
+            }
+            Begin(v, new VillagerTask { Kind = TaskKind.Defend, Timer = 2f }, fallBack ? "recuando" : "de guarda no ponto de reunião");
+            return true;
+        }
+
+        /// <summary>How far a defensive fighter strays from the rally point.</summary>
+        public const float HoldRadius = 8f;
+
+        /// <summary>A fighter walking at an orc follows it: in reach, they stop to fight (false);
+        /// when the orc has moved on from where the walk leads, the walk turns after it.</summary>
+        bool Chase(Entity v)
+        {
+            EntityManager em = EntityManager;
+            VillagerTask task = em.GetComponentData<VillagerTask>(v);
+            if (task.Kind != TaskKind.Defend || task.Entity == Entity.Null || !em.Exists(task.Entity) || !em.HasComponent<Raider>(task.Entity)) return true;
+            Raider orc = em.GetComponentData<Raider>(task.Entity);
+            float3 at = em.GetComponentData<VillagerBody>(v).Position;
+            float reach = em.GetComponentData<Villager>(v).Profession == Profession.Archer ? Combat.BowReach - 1f : Combat.MeleeReach - 0.4f;
+            if (math.distance(at, orc.Position) <= reach)
+            {
+                em.SetComponentData(v, new PathState());
+                return false;
+            }
+            if (math.distance(orc.Position.xz, (float2)task.Target.xz + 0.5f) > 2.5f)
+            {
+                Nav.WorkSpots(ref _w, orc.Feet, _goals);
+                if (_goals.Count > 0 && StartWalk(v, _goals))
+                {
+                    task.Target = orc.Feet;
+                    em.SetComponentData(v, task);
+                }
+            }
+            return true;
+        }
+
+        void DoDefend(Entity v, VillagerTask task)
+        {
+            // The blows are traded by the raid system while they stand in reach; here they only
+            // turn to face it and look again in a moment.
+            if (task.Entity != Entity.Null && EntityManager.Exists(task.Entity) && EntityManager.HasComponent<Raider>(task.Entity))
+                Face(v, EntityManager.GetComponentData<Raider>(task.Entity).Feet);
+            task.Timer -= _dt;
+            EntityManager.SetComponentData(v, task);
+            if (task.Timer <= 0f) Finish(v);
+        }
+
+        /// <summary>A helmet or a vest in the stock and a fighter without one: they put it on.</summary>
+        bool TryEquip(Entity v)
+        {
+            EntityManager em = EntityManager;
+            Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
+            Item want = !gear.Helmet && Available(v, Item.Helmet, 1) ? Item.Helmet : !gear.Vest && Available(v, Item.Vest, 1) ? Item.Vest : default;
+            if (want != Item.Helmet && want != Item.Vest) return false;
+            Begin(v, new VillagerTask { Kind = TaskKind.Equip, Item = want, Count = 1 }, "vestindo " + ItemCatalog.Name(want).ToLowerInvariant());
+            return true;
+        }
+
+        void DoEquip(Entity v, VillagerTask task)
+        {
+            EntityManager em = EntityManager;
+            if (!Fetch(v, ref task, task.Item, 1)) return;
+            Carrying c = Carried(v);
+            if (c.Item == task.Item && c.Count > 0) SetCarried(v, c.Item, c.Count - 1);
+            Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
+            if (task.Item == Item.Helmet) gear.Helmet = true; else gear.Vest = true;
+            if (em.HasComponent<Equipment>(v)) em.SetComponentData(v, gear); else em.AddComponentData(v, gear);
+            Finish(v);
+        }
+
+        /// <summary>Someone knocked down nearby: the healer goes at once; anyone else once the raid is over.</summary>
+        bool TryHelpUp(Entity v)
+        {
+            if (!_anyKnockedOut) return false;
+            EntityManager em = EntityManager;
+            Villager villager = em.GetComponentData<Villager>(v);
+            if (_raid && villager.Profession != Profession.Healer) return false;
+            if (!Defense.CanTreat(em, v)) return false; // the healer, or anyone with a bandage in stock
+            float3 at = em.GetComponentData<VillagerBody>(v).Position;
+            using var q = em.CreateEntityQuery(typeof(KnockedOut), typeof(VillagerBody));
+            using var down = q.ToEntityArray(Allocator.Temp);
+            Entity best = Entity.Null;
+            float bestD = float.MaxValue;
+            foreach (Entity d in down)
+            {
+                if (d == v) continue;
+                int3 f = em.GetComponentData<VillagerBody>(d).Feet;
+                if (IsReserved(f, v)) continue;
+                float dist = math.distancesq(at, em.GetComponentData<VillagerBody>(d).Position);
+                if (dist < bestD) { bestD = dist; best = d; }
+            }
+            if (best == Entity.Null) return false;
+            int3 feet = em.GetComponentData<VillagerBody>(best).Feet;
+            if (!Reserve(feet, v)) return false;
+            Begin(v, new VillagerTask { Kind = TaskKind.HelpUp, Entity = best, Target = feet }, "indo tratar quem caiu");
+            return true;
+        }
+
+        void DoHelpUp(Entity v, VillagerTask task)
+        {
+            EntityManager em = EntityManager;
+            if (!em.Exists(task.Entity) || !em.HasComponent<KnockedOut>(task.Entity)) { Finish(v); return; }
+            if (task.Step == 0)
+            {
+                if (!WalkToWork(v, task.Target)) { Fail(v, task.Target, "sem caminho até quem caiu"); return; }
+                bool healer = em.GetComponentData<Villager>(v).Profession == Profession.Healer;
+                Next(v, ref task, 1, healer ? 2f : 5f);
+                return;
+            }
+            if (!Work(v, ref task, task.Target)) return;
+            if (!Defense.Treat(em, task.Entity, v)) { Fail(v, task.Target, "sem ataduras para tratar quem caiu"); return; }
+            Deeds.Add(em, v, DeedKind.Treated);
+            Finish(v);
         }
 
         /// <summary>Nothing else to do: practise the trade at a dummy or an apprentice's bench.</summary>
@@ -560,6 +736,9 @@ namespace Hearth.Village
                 case TaskKind.FeedAnimals: DoFeedAnimals(v, task); break;
                 case TaskKind.Shear: DoShear(v, task); break;
                 case TaskKind.CheckSnares: DoCheckSnares(v, task); break;
+                case TaskKind.Defend: DoDefend(v, task); break;
+                case TaskKind.HelpUp: DoHelpUp(v, task); break;
+                case TaskKind.Equip: DoEquip(v, task); break;
                 case TaskKind.Eat: DoEat(v, task); break;
                 case TaskKind.Sleep: DoSleep(v, task); break;
                 case TaskKind.Haul: DoHaul(v, task); break;
@@ -1225,6 +1404,7 @@ namespace Hearth.Village
             }
             string cannot = Professions.Requirement(request.Wanted, villager,
                 em.HasComponent<TradeExperience>(v) ? em.GetComponentData<TradeExperience>(v) : default, HasBuilt(PartKind.MasonBench));
+            if (cannot == null && !Deeds.Known(em, request.Wanted)) cannot = "esse ofício ainda não foi descoberto";
             if (cannot != null)
             {
                 em.SetComponentData(v, new ProfessionRequest());
@@ -1752,6 +1932,7 @@ namespace Hearth.Village
                 SetCarried(v, c.Item, c.Count - 1);
             }
             _construction.CompletePlace(task.Entity, task.Index);
+            if (task.Kind == TaskKind.Build) Deeds.Add(em, v, DeedKind.Built);
             // Taking something built down: its material goes back to the stock.
             if (task.Kind == TaskKind.Build && em.GetComponentData<ConstructionSite>(task.Entity).Refund && Colony.CostOf(before, out Item back))
                 StockpileOps.Drop(em, back, 1, em.GetComponentData<VillagerBody>(v).Feet);
@@ -1759,6 +1940,7 @@ namespace Hearth.Village
             {
                 Item? drop = DropFor(before);
                 if (drop.HasValue) StockpileOps.Drop(em, drop.Value, 1, em.GetComponentData<VillagerBody>(v).Feet);
+                Deeds.Add(em, v, DeedKind.Mined);
                 GainExperience(v);
             }
             Finish(v);
@@ -1770,6 +1952,8 @@ namespace Hearth.Village
             BlockIds.Stone or BlockIds.StoneBrick or BlockIds.Road => Item.Stone,
             BlockIds.StoneDark or BlockIds.StoneBrickDark => Item.DarkStone,
             BlockIds.Sandstone or BlockIds.SandstoneDark or BlockIds.SandstoneBrick => Item.Sandstone,
+            BlockIds.Clay => Item.Clay,
+            BlockIds.ClayBrick => Item.ClayBrick,
             BlockIds.Log => Item.Log,
             BlockIds.Planks => Item.Plank,
             _ => null,
@@ -1919,6 +2103,7 @@ namespace Hearth.Village
             int3 feet = em.GetComponentData<VillagerBody>(v).Feet;
             if (task.Kind == TaskKind.Forage)
             {
+                Deeds.Add(em, v, DeedKind.Foraged);
                 if (_w.Block(task.Target) == BlockIds.BerryBush)
                 {
                     edits.Add(new VoxelEditRequest { Voxel = task.Target, Block = BlockIds.Air });
@@ -1943,6 +2128,7 @@ namespace Hearth.Village
                 // Now and then a felled tree leaves a sapling to plant again.
                 if ((math.hash(task.Target) & 0xFFFF) < Saplings.SaplingChance * 0x10000)
                     StockpileOps.Drop(em, Item.Sapling, 1, feet);
+                Deeds.Add(em, v, DeedKind.Felled);
                 GainExperience(v);
             }
             RemoveHarvestOrder(task.Target);
@@ -2115,6 +2301,7 @@ namespace Hearth.Village
                     {
                         Item crop = Crops.Yield(em.GetComponentData<Field>(task.Entity).Crop, out int count);
                         StockpileOps.Drop(em, crop, count, task.Target + new int3(0, 1, 0));
+                        Deeds.Add(em, v, DeedKind.Harvested);
                         cell.Stage = CropStage.Tilled;
                         cell.Growth = 0f;
                     }
@@ -2347,6 +2534,7 @@ namespace Hearth.Village
                     }
                     em.SetComponentData(v, new CraftBag());
                     CraftDone(bag.Order, task.Index);
+                    Deeds.Add(em, v, DeedKind.Crafted);
                     if (em.HasComponent<Machine>(task.Entity))
                     {
                         Machine machine = em.GetComponentData<Machine>(task.Entity);

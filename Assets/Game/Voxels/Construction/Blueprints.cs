@@ -28,6 +28,8 @@ namespace Hearth.Voxels.Construction
         {
             public int dx, dy, dz, sx, sz, wallHeight, floor, wall, roof, foundation, roofStyle, doorSide;
             public bool windows;
+            /// <summary>Open sides, a bit per wall (0 in older files: all walls closed).</summary>
+            public int openSides;
         }
     }
 
@@ -48,7 +50,7 @@ namespace Hearth.Voxels.Construction
                 {
                     dx = d.x, dy = d.y, dz = d.z, sx = r.Size.x, sz = r.Size.y, wallHeight = r.WallHeight,
                     floor = r.Floor, wall = r.Wall, roof = r.Roof, foundation = r.Foundation,
-                    roofStyle = (int)r.RoofStyle, doorSide = r.DoorSide, windows = r.Windows,
+                    roofStyle = (int)r.RoofStyle, doorSide = r.DoorSide, windows = r.Windows, openSides = r.OpenSides,
                 });
             }
             return bp;
@@ -71,6 +73,7 @@ namespace Hearth.Voxels.Construction
                     RoofStyle = (RoofStyle)r.roofStyle,
                     DoorSide = r.doorSide,
                     Windows = r.windows,
+                    OpenSides = (byte)(r.openSides & 15),
                 };
                 list.Add(Rotated(spec, at, quarters));
             }
@@ -89,6 +92,7 @@ namespace Hearth.Voxels.Construction
                 room.Corner = pivot + corner;
                 room.Size = new int2(size.y, size.x);
                 if (room.DoorSide >= 0) room.DoorSide = (room.DoorSide + 1) % 4;
+                room.OpenSides = (byte)(((room.OpenSides << 1) | (room.OpenSides >> 3)) & 15); // each open side turns with its wall
             }
             return room;
         }

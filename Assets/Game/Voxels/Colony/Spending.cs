@@ -42,6 +42,26 @@ namespace Hearth.Village
         public const float RareOrderDays = 2f;
 
         /// <summary>Pay if the treasury has it; false (and nothing paid) if not.</summary>
+        /// <summary>Place a piece that costs coins (a monument): refused without the coins, paid when
+        /// placed, never paid for a piece that does not fit.</summary>
+        public static bool PlaceBought(EntityManager em, Hearth.Voxels.Mechanics.PartKind kind, int3 at, byte orientation, out Entity part, out string why)
+        {
+            part = Entity.Null;
+            why = null;
+            Hearth.Voxels.Mechanics.PlaceError can = Hearth.Voxels.Mechanics.MechanicsApi.CanPlace(em, kind, at, orientation);
+            if (can != Hearth.Voxels.Mechanics.PlaceError.None) { why = "não cabe aqui (" + can + ")"; return false; }
+            int coins = Hearth.Voxels.Mechanics.PartCatalog.CoinCost(kind);
+            if (!TrySpend(em, coins)) { why = $"custa {coins} moedas"; return false; }
+            Hearth.Voxels.Mechanics.PlaceError error = Hearth.Voxels.Mechanics.MechanicsApi.TryPlace(em, kind, at, orientation, out part, built: false);
+            if (error == Hearth.Voxels.Mechanics.PlaceError.None) return true;
+            Entity colony = Colony.Ensure(em);
+            Treasury money = em.GetComponentData<Treasury>(colony);
+            money.Coins += coins; // it did not fit after all: the coins go back
+            em.SetComponentData(colony, money);
+            why = "não cabe aqui (" + error + ")";
+            return false;
+        }
+
         public static bool TrySpend(EntityManager em, int coins)
         {
             Entity colony = Colony.Ensure(em);

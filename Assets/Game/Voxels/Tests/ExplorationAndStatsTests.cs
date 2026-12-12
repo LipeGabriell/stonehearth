@@ -87,6 +87,13 @@ namespace Hearth.Voxels.Tests
             foreach (ThoughtKind k in System.Enum.GetValues(typeof(ThoughtKind)))
             {
                 if (k < ThoughtKind.EnjoyingSolitude) continue;
+                if (k == ThoughtKind.Mourning)
+                {
+                    // Grief for someone the orcs killed: heavy, but it passes.
+                    Assert.Less(Thoughts.Value(k), 0);
+                    Assert.Greater(Thoughts.DurationDays(k), 0f, "mourning passes");
+                    continue;
+                }
                 if (mild.Contains(k)) Assert.GreaterOrEqual(Thoughts.Value(k), -5, $"{k}: only a light thought");
                 else Assert.Greater(Thoughts.Value(k), 0, $"{k}: trait thoughts are only good ones");
             }
@@ -592,6 +599,49 @@ namespace Hearth.Voxels.Tests
             foreach (Vector3 v in again.vertices) highestAgain = Mathf.Max(highestAgain, v.y);
             Assert.Greater(highestAgain, localTop, "back to the whole world");
             Assert.AreEqual(topBefore, whole.bounds.max.y);
+        }
+
+        /// <summary>Clay is the soil along the rivers: never in the desert, never under water,
+        /// nearly always a short walk from the water.</summary>
+        [Test]
+        public void Clay_LiesAlongTheRivers()
+        {
+            using var terrain = new TestTerrain(12345, 512);
+            TerrainContext ctx = terrain.WithSites(int2.zero, new int2(512, 512));
+            int clay = 0, nearWater = 0;
+            for (int z = 8; z < 504; z += 3)
+            for (int x = 8; x < 504; x += 3)
+            {
+                TerrainColumn c = TerrainGenerator.Column(x, z, ctx);
+                if (!c.Clay) continue;
+                clay++;
+                Assert.AreNotEqual(Biome.Desert, c.Biome, "no clay in the desert");
+                Assert.IsFalse(c.HasWater, "nor under the water");
+                Assert.AreEqual(BlockIds.Clay, TerrainGenerator.BlockAt(c.Surface - 1, c, -128), "the soil under the grass");
+                bool near = false;
+                for (int dz = -8; dz <= 8 && !near; dz += 2)
+                for (int dx = -8; dx <= 8 && !near; dx += 2)
+                    near = TerrainGenerator.Column(x + dx, z + dz, ctx).HasWater;
+                if (near) nearWater++;
+            }
+            UnityEngine.Debug.Log($"[Clay] {clay} clay columns sampled, {nearWater} by the water");
+            Assert.Greater(clay, 30, "there is clay to dig");
+            Assert.GreaterOrEqual(nearWater, clay * 3 / 4, "by the rivers");
+        }
+
+        /// <summary>A big village never runs out of names (rolling 40 settlers used to loop forever
+        /// with 30 first names): every name differs and fits the villager's name field.</summary>
+        [Test]
+        public void RollingMoreSettlersThanNames_StillGivesEveryoneADifferentName()
+        {
+            var list = ColonySetup.RollCandidates(9, 150);
+            Assert.AreEqual(150, list.Count);
+            var names = new System.Collections.Generic.HashSet<string>();
+            foreach (ColonySetup.Candidate c in list)
+            {
+                Assert.IsTrue(names.Add(c.Name), $"{c.Name} twice");
+                Assert.LessOrEqual(System.Text.Encoding.UTF8.GetByteCount(c.Name), 29, $"{c.Name} fits the name field");
+            }
         }
     }
 }

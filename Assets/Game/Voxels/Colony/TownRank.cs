@@ -103,17 +103,18 @@ namespace Hearth.Village
     /// worth, the goals met and how happy everyone is.</summary>
     public struct TownScore
     {
-        public int People, Houses, StockValue, Goals;
+        public int People, Houses, StockValue, Goals, Monuments;
         public float Mood;
 
-        public const int PerPerson = 20, PerHouse = 40, PerGoal = 15, ForMood = 60, StockDivisor = 10;
+        public const int PerPerson = 20, PerHouse = 40, PerGoal = 15, ForMood = 60, StockDivisor = 10, PerMonument = 60;
 
         public int FromPeople => People * PerPerson;
         public int FromHouses => Houses * PerHouse;
         public int FromStock => StockValue / StockDivisor;
         public int FromGoals => Goals * PerGoal;
         public int FromMood => (int)math.round(Mood * ForMood);
-        public int Total => FromPeople + FromHouses + FromStock + FromGoals + FromMood;
+        public int FromMonuments => Monuments * PerMonument;
+        public int Total => FromPeople + FromHouses + FromStock + FromGoals + FromMood + FromMonuments;
 
         public static TownScore Compute(EntityManager em)
         {
@@ -133,6 +134,11 @@ namespace Hearth.Village
             using (var sites = q.ToComponentDataArray<ConstructionSite>(Allocator.Temp))
                 foreach (ConstructionSite s in sites)
                     if (!s.Mining && s.Status == SiteStatus.Complete && s.Total > 40) score.Houses++;
+            using (var q = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicalPart)))
+            using (var parts = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in parts)
+                    if (Hearth.Voxels.Mechanics.PartCatalog.IsMonument(em.GetComponentData<Hearth.Voxels.Mechanics.MechanicalPart>(e).Kind)
+                        && Hearth.Voxels.Mechanics.MechanicsSystem.IsBuilt(em, e)) score.Monuments++;
             ColonyStock stock = Colony.Stock(em);
             for (int i = 0; i < ColonyStock.ItemCount; i++) score.StockValue += stock.Get((Item)i) * ItemCatalog.Value((Item)i);
             Entity colony = Colony.Ensure(em);

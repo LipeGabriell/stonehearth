@@ -1,0 +1,409 @@
+using Hearth.Voxels;
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Mathematics;
+
+namespace Hearth.Village
+{
+    /// <summary>One step a villager can take from a feet voxel, and what it costs.</summary>
+    public struct NavStep
+    {
+        public int3 Cell;
+        public float Cost;
+    }
+
+    /// <summary>
+    /// The walking rules and the path search, written so Burst can compile them (no managed objects,
+    /// only the VoxelReader and native lists). Nav is the friendly face: it keeps the scratch lists
+    /// and hands plain C# lists back to the game. Both the managed helpers (Flood, HasWayOut, the
+    /// walkability checks) and the Burst search run this same code, so they never disagree.
+    /// </summary>
+    [BurstCompile]
+    public static class NavCore
+    {
+        public const int MaxClimb = CharacterScale.MaxClimb;
+        public const int Body = CharacterScale.BodyCells;
+        public const float FastestFloor = 0.7f;
+
+        public struct Node
+        {
+            public float G;
+            public int3 Came;
+        }
+
+        public struct Open
+        {
+            public float F;
+            public float G;
+            public int3 Cell;
+        }
+
+        static int2 Step(int s) => s switch
+        {
+            0 => new int2(1, 0),
+            1 => new int2(-1, 0),
+            2 => new int2(0, 1),
+            3 => new int2(0, -1),
+            4 => new int2(1, 1),
+            5 => new int2(1, -1),
+            6 => new int2(-1, 1),
+            _ => new int2(-1, -1),
+        };
+
+        // ------------------------------------------------------------------ the rules
+
+        public static bool Solid(ref VoxelReader w, int3 v) => w.IsSolid(v);
+
+        /// <summary>Room for the body in a column of voxels: no solid block and no placed object.</summary>
+        public static bool Clear(ref VoxelReader w, int3 feet, int cells)
+        {
+            for (int h = 0; h < cells; h++)
+            {
+                int3 v = feet + new int3(0, h, 0);
+                if (w.IsSolid(v) || w.HasObject(v)) return false;
+            }
+            return true;
+        }
+
+        public static bool ClearOfBlocks(ref VoxelReader w, int3 feet, int cells)
+        {
+            for (int h = 0; h < cells; h++)
+                if (w.IsSolid(feet + new int3(0, h, 0))) return false;
+            return true;
+        }
+
+        public static bool IsLadder(ref VoxelReader w, int3 v) => w.Block(v) == BlockIds.Ladder;
+
+        public static bool IsStandable(ref VoxelReader w, int3 feet)
+        {
+            if (!w.IsLoaded(feet)) return false;
+            if (!ClearOfBlocks(ref w, feet, Body)) return false;
+            int3 below = feet - new int3(0, 1, 0);
+            return w.IsSolid(below) || IsLadder(ref w, feet) || IsLadder(ref w, below);
+        }
+
+        public static bool InObject(ref VoxelReader w, int3 feet)
+        {
+            for (int h = 0; h < Body; h++)
+                if (w.HasObject(feet + new int3(0, h, 0))) return true;
+            return false;
+        }
+
+        public static bool IsWalkable(ref VoxelReader w, int3 feet) => IsStandable(ref w, feet) && !InObject(ref w, feet);
+
+        static bool IsGoal(int3 cell, NativeArray<int3> goals)
+        {
+            for (int g = 0; g < goals.Length; g++)
+                if (goals[g].Equals(cell)) return true;
+            return false;
+        }
+
+        /// <summary>Walkable, or a goal the villager steps onto although an object is there (a chair,
+        /// a bed). Looking backwards from the goals, the start counts too (it may be in a chair).</summary>
+        static bool CanEnter(ref VoxelReader w, int3 cell, NativeArray<int3> goals, bool backwards, int3 start)
+        {
+            if (backwards && cell.Equals(start)) return true;
+            if (!IsStandable(ref w, cell)) return false;
+            return !InObject(ref w, cell) || IsGoal(cell, goals);
+        }
+
+        // ---- one search's memory of cells: each is worked out once, however many neighbours ask.
+        // Bits: 1 feet known, 2 standable, 4 in an object; 8 voxel known, 16 blocked (solid or object).
+
+        static byte FeetFlags(ref VoxelReader w, int3 c, ref NativeHashMap<int3, byte> memo)
+        {
+            memo.TryGetValue(c, out byte f);
+            if ((f & 1) != 0) return f;
+            f |= 1;
+            if (IsStandable(ref w, c)) f |= 2;
+            if (InObject(ref w, c)) f |= 4;
+            memo[c] = f;
+            return f;
+        }
+
+        static bool Blocked(ref VoxelReader w, int3 v, ref NativeHashMap<int3, byte> memo)
+        {
+            memo.TryGetValue(v, out byte f);
+            if ((f & 8) == 0)
+            {
+                f |= 8;
+                if (w.IsSolid(v) || w.HasObject(v)) f |= 16;
+                memo[v] = f;
+            }
+            return (f & 16) != 0;
+        }
+
+        static bool ClearM(ref VoxelReader w, int3 feet, int cells, ref NativeHashMap<int3, byte> memo)
+        {
+            if (!memo.IsCreated) return Clear(ref w, feet, cells);
+            for (int h = 0; h < cells; h++)
+                if (Blocked(ref w, feet + new int3(0, h, 0), ref memo)) return false;
+            return true;
+        }
+
+        static bool CanEnterM(ref VoxelReader w, int3 cell, NativeArray<int3> goals, bool backwards, int3 start, ref NativeHashMap<int3, byte> memo)
+        {
+            if (!memo.IsCreated) return CanEnter(ref w, cell, goals, backwards, start);
+            if (backwards && cell.Equals(start)) return true;
+            byte f = FeetFlags(ref w, cell, ref memo);
+            if ((f & 2) == 0) return false;
+            return (f & 4) == 0 || IsGoal(cell, goals);
+        }
+
+        public static float FloorFactor(ushort floor) => floor switch
+        {
+            BlockIds.Road or BlockIds.StoneBrick or BlockIds.StoneBrickDark or BlockIds.SandstoneBrick or BlockIds.ClayBrick or BlockIds.Planks => FastestFloor,
+            BlockIds.Sand or BlockIds.SandDark or BlockIds.Farmland => 1.2f,
+            _ => 1f,
+        };
+
+        /// <summary>
+        /// The steps out of a feet voxel: the eight columns around (level first, then up or down
+        /// one, then two; never squeezing diagonally past a corner), ladders straight up and down,
+        /// scaffold columns climbed from their foot to their top and back.
+        /// Backwards (looking from the goals for who could reach them) every step that could lead
+        /// here is given, and more: every height in a column, ladders and scaffolds both ways. So
+        /// if a search backwards runs out of places without meeting the start, the start truly
+        /// cannot get there.
+        /// </summary>
+        public static void Neighbours(ref VoxelReader w, int3 p, ref NativeList<NavStep> result, NativeArray<int3> goals, bool backwards = false, int3 start = default)
+        {
+            NativeHashMap<int3, byte> none = default;
+            Neighbours(ref w, p, ref result, goals, backwards, start, ref none);
+        }
+
+        /// <summary>The same, remembering cells in `memo` (a search's own) when it is given.</summary>
+        static void Neighbours(ref VoxelReader w, int3 p, ref NativeList<NavStep> result, NativeArray<int3> goals, bool backwards, int3 start, ref NativeHashMap<int3, byte> memo)
+        {
+            result.Clear();
+            for (int s = 0; s < 8; s++)
+            {
+                int2 d = Step(s);
+                bool diagonal = d.x != 0 && d.y != 0;
+                for (int k = 0; k <= 2 * MaxClimb; k++)
+                {
+                    // Try level first, then +1, -1, +2, -2.
+                    int dy = k == 0 ? 0 : (k & 1) == 1 ? (k + 1) / 2 : -(k / 2);
+                    if (diagonal && dy != 0) continue;
+                    var q = new int3(p.x + d.x, p.y + dy, p.z + d.y);
+                    if (!CanEnterM(ref w, q, goals, backwards, start, ref memo)) continue;
+                    // Room for the head while stepping up or down.
+                    if (dy > 0 && !ClearM(ref w, p + new int3(0, Body, 0), dy, ref memo)) continue;
+                    if (dy < 0 && !ClearM(ref w, q + new int3(0, Body, 0), -dy, ref memo)) continue;
+                    if (diagonal)
+                    {
+                        if (!ClearM(ref w, new int3(p.x + d.x, p.y, p.z), Body, ref memo)) continue;
+                        if (!ClearM(ref w, new int3(p.x, p.y, p.z + d.y), Body, ref memo)) continue;
+                    }
+                    result.Add(new NavStep { Cell = q, Cost = (diagonal ? 1.414f : 1f) * FloorFactor(w.Block(q - new int3(0, 1, 0))) + math.abs(dy) * 0.6f });
+                    if (!backwards) break;
+                }
+            }
+
+            // Ladders: straight up and down.
+            if (backwards)
+            {
+                if (IsLadder(ref w, p) || IsLadder(ref w, p - new int3(0, 1, 0))) result.Add(new NavStep { Cell = p - new int3(0, 1, 0), Cost = 1.5f });
+                if (IsLadder(ref w, p)) result.Add(new NavStep { Cell = p + new int3(0, 1, 0), Cost = 1.5f });
+            }
+            else
+            {
+                if (IsLadder(ref w, p) || IsLadder(ref w, p + new int3(0, 1, 0)))
+                {
+                    var up = p + new int3(0, 1, 0);
+                    if (IsWalkable(ref w, up) || (IsLadder(ref w, up) && Clear(ref w, up, Body)))
+                        result.Add(new NavStep { Cell = up, Cost = 1.5f });
+                }
+                if (IsLadder(ref w, p - new int3(0, 1, 0)))
+                {
+                    var down = p - new int3(0, 1, 0);
+                    if (Clear(ref w, down, Body))
+                        result.Add(new NavStep { Cell = down, Cost = 1.5f });
+                }
+            }
+
+            // Scaffolding: from beside a scaffold column at its foot, climb to its top; from its top, climb down.
+            for (int s = 0; s < 4; s++)
+            {
+                int2 d = Step(s);
+                var side = new int3(p.x + d.x, p.y, p.z + d.y);
+                if (w.Block(side) == BlockIds.Scaffold && (backwards || w.IsSolid(side - new int3(0, 1, 0))))
+                {
+                    int top = side.y;
+                    while (w.Block(new int3(side.x, top + 1, side.z)) == BlockIds.Scaffold) top++;
+                    var onTop = new int3(side.x, top + 1, side.z);
+                    bool can = backwards ? CanEnter(ref w, onTop, goals, true, start) : IsWalkable(ref w, onTop);
+                    if (top - side.y >= MaxClimb && can)
+                        result.Add(new NavStep { Cell = onTop, Cost = 1f + (top - side.y) * 1.2f });
+                }
+            }
+            if (w.Block(p - new int3(0, 1, 0)) == BlockIds.Scaffold)
+            {
+                int foot = p.y - 1;
+                while (w.Block(new int3(p.x, foot - 1, p.z)) == BlockIds.Scaffold) foot--;
+                // Forwards only to the foot; backwards from every level someone could have climbed from.
+                int highest = backwards ? p.y - 1 - MaxClimb : foot;
+                if (p.y - foot > MaxClimb)
+                {
+                    for (int y = foot; y <= highest; y++)
+                    for (int s = 0; s < 4; s++)
+                    {
+                        int2 d = Step(s);
+                        var beside = new int3(p.x + d.x, y, p.z + d.y);
+                        bool can = backwards ? CanEnter(ref w, beside, goals, true, start) : IsWalkable(ref w, beside);
+                        if (can) result.Add(new NavStep { Cell = beside, Cost = 1f + (p.y - y) * 1.2f });
+                    }
+                }
+            }
+        }
+
+        static float Heuristic(int3 p, NativeArray<int3> goals)
+        {
+            float best = float.MaxValue;
+            int count = math.min(goals.Length, 8);
+            for (int g = 0; g < count; g++)
+            {
+                int3 d = math.abs(goals[g] - p);
+                float flat = math.max(d.x, d.z) + 0.414f * math.min(d.x, d.z);
+                best = math.min(best, flat + d.y * 0.6f);
+            }
+            return goals.Length > 8 ? best * 0.5f : best; // stay admissible-ish with many goals
+        }
+
+        // ------------------------------------------------------------------ the search
+
+        static void Push(ref NativeList<Open> heap, Open item)
+        {
+            heap.Add(item);
+            int i = heap.Length - 1;
+            while (i > 0)
+            {
+                int parent = (i - 1) / 2;
+                if (heap[parent].F <= item.F) break;
+                heap[i] = heap[parent];
+                i = parent;
+            }
+            heap[i] = item;
+        }
+
+        static Open Pop(ref NativeList<Open> heap)
+        {
+            Open top = heap[0];
+            Open last = heap[heap.Length - 1];
+            heap.RemoveAt(heap.Length - 1);
+            if (heap.Length == 0) return top;
+            int i = 0;
+            while (true)
+            {
+                int child = 2 * i + 1;
+                if (child >= heap.Length) break;
+                if (child + 1 < heap.Length && heap[child + 1].F < heap[child].F) child++;
+                if (heap[child].F >= last.F) break;
+                heap[i] = heap[child];
+                i = child;
+            }
+            heap[i] = last;
+            return top;
+        }
+
+        /// <summary>Are the goals shut in a small pocket the start is not in? Looks backwards from
+        /// them over at most `budget` places; true only when it saw the whole pocket.</summary>
+        static bool ShutIn(ref VoxelReader w, int3 start, NativeArray<int3> goals, ref NativeList<NavStep> steps,
+            ref NativeHashSet<int3> seen, ref NativeList<int3> queue, int budget, ref int looked, ref NativeHashMap<int3, byte> memo)
+        {
+            seen.Clear();
+            queue.Clear();
+            for (int g = 0; g < goals.Length; g++)
+                if (seen.Add(goals[g])) queue.Add(goals[g]);
+            int head = 0;
+            while (head < queue.Length)
+            {
+                if (head >= budget) { looked += head; return false; }
+                int3 c = queue[head++];
+                Neighbours(ref w, c, ref steps, goals, true, start, ref memo);
+                for (int i = 0; i < steps.Length; i++)
+                {
+                    int3 n = steps[i].Cell;
+                    if (n.Equals(start)) { looked += head; return false; }
+                    if (seen.Add(n)) queue.Add(n);
+                }
+            }
+            looked += head;
+            return true;
+        }
+
+        /// <summary>
+        /// A* from a feet voxel to the nearest of the goals (the path leaves out the start and ends
+        /// on a goal). 1 if found, 0 if not within maxExpansions. A queued place that a cheaper way
+        /// has reached since is skipped, not searched again. Before searching, a short look
+        /// backwards from the goals: if they sit in a pocket the start is not in (a tree on a
+        /// pillar, ore sealed in rock), the answer is no at once instead of after the whole budget.
+        /// `capped` says the search stopped at the budget (rather than running out of places).
+        /// </summary>
+        [BurstCompile(DisableSafetyChecks = true)] // plain lists walked by index; checks only slow the editor
+        public static int Search(ref VoxelReader w, in int3 start, ref NativeList<int3> goalList, ref NativeList<int3> path,
+            ref NativeHashMap<int3, Node> nodes, ref NativeList<Open> heap, ref NativeList<NavStep> steps,
+            ref NativeHashSet<int3> seen, ref NativeList<int3> queue, ref NativeHashMap<int3, byte> memo, int maxExpansions, int probe,
+            out int expansions, out int capped)
+        {
+            path.Clear();
+            expansions = 0;
+            capped = 0;
+            NativeArray<int3> goals = goalList.AsArray();
+            if (goals.Length == 0) return 0;
+            for (int g = 0; g < goals.Length; g++)
+                if (goals[g].Equals(start)) return 1;
+
+            int looked = 0;
+            memo.Clear();
+            if (probe > 0 && ShutIn(ref w, start, goals, ref steps, ref seen, ref queue, probe, ref looked, ref memo))
+            {
+                expansions = looked;
+                return 0;
+            }
+
+            nodes.Clear();
+            heap.Clear();
+            nodes[start] = new Node { G = 0f, Came = start };
+            float weight = w.Roads ? FastestFloor : 1f;
+            Push(ref heap, new Open { F = Heuristic(start, goals) * weight, G = 0f, Cell = start });
+            int n = 0;
+            while (heap.Length > 0)
+            {
+                if (n >= maxExpansions) { capped = 1; break; }
+                Open top = Pop(ref heap);
+                Node here = nodes[top.Cell];
+                if (top.G > here.G) continue; // a cheaper way here was found after this was queued
+                n++;
+                if (IsGoal(top.Cell, goals))
+                {
+                    int3 c = top.Cell;
+                    while (!c.Equals(start))
+                    {
+                        path.Add(c);
+                        c = nodes[c].Came;
+                    }
+                    for (int i = 0, j = path.Length - 1; i < j; i++, j--)
+                    {
+                        int3 swap = path[i];
+                        path[i] = path[j];
+                        path[j] = swap;
+                    }
+                    expansions = n + looked;
+                    return 1;
+                }
+                Neighbours(ref w, top.Cell, ref steps, goals, false, default, ref memo);
+                for (int i = 0; i < steps.Length; i++)
+                {
+                    NavStep s = steps[i];
+                    float cost = here.G + s.Cost;
+                    if (nodes.TryGetValue(s.Cell, out Node known) && known.G <= cost) continue;
+                    nodes[s.Cell] = new Node { G = cost, Came = top.Cell };
+                    Push(ref heap, new Open { F = cost + Heuristic(s.Cell, goals) * weight, G = cost, Cell = s.Cell });
+                }
+            }
+            expansions = n + looked;
+            return 0;
+        }
+    }
+}

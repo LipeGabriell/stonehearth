@@ -646,6 +646,67 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void APotterAndAWeaver_HaveTheirTalismans_AndMakeTheirGoods()
+        {
+            Assert.IsTrue(Professions.Tool(Profession.Potter, out Item spatula) && spatula == Item.Spatula, "the potter's spatula");
+            Assert.IsTrue(Professions.Tool(Profession.Weaver, out Item spindle) && spindle == Item.Spindle, "the weaver's spindle");
+            Assert.GreaterOrEqual(System.Array.FindIndex(Recipes.All, r => r.Out == Item.Spatula && r.Profession == Profession.Carpenter), 0, "the carpenter makes the talismans");
+            Assert.GreaterOrEqual(System.Array.FindIndex(Recipes.All, r => r.Out == Item.Spindle && r.Profession == Profession.Carpenter), 0);
+            Stock(Item.Clay, 4);
+            Stock(Item.Wool, 2);
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Kiln, new int3(34, Floor, 22), 0, out _));
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Loom, new int3(34, Floor, 26), 0, out _));
+            Entity potter = Villager(new int3(30, Floor, 22), Profession.Potter);
+            Entity weaver = Villager(new int3(30, Floor, 26), Profession.Weaver);
+            Entity pots = ProductionApi.AddOrder(_em, System.Array.FindIndex(Recipes.All, r => r.Out == Item.Pot), OrderMode.Once, 1);
+            Entity cloth = ProductionApi.AddOrder(_em, System.Array.FindIndex(Recipes.All, r => r.Out == Item.Cloth && r.In1 == Item.Wool), OrderMode.Once, 1);
+            for (int i = 0; i < 2000 && !(_em.GetComponentData<ProductionOrder>(pots).Finished && _em.GetComponentData<ProductionOrder>(cloth).Finished); i++)
+            {
+                FeedAndRest(potter);
+                FeedAndRest(weaver);
+                Tick();
+            }
+            Assert.IsTrue(_em.GetComponentData<ProductionOrder>(pots).Finished, "pot: " + _em.GetComponentData<ProductionOrder>(pots).Blocked);
+            Assert.IsTrue(_em.GetComponentData<ProductionOrder>(cloth).Finished, "cloth: " + _em.GetComponentData<ProductionOrder>(cloth).Blocked);
+            Tick(100);
+            Assert.AreEqual(1, InStock(Item.Pot));
+            Assert.AreEqual(2, InStock(Item.Cloth), "two lengths of cloth from the wool");
+            Assert.AreEqual(1f, Spoilage.PotFactor(0));
+            Assert.Less(Spoilage.PotFactor(4), 1f, "pots keep food longer");
+            Assert.AreEqual(0.5f, Spoilage.PotFactor(40), 1e-5f, "but never more than twice as long");
+        }
+
+        [Test]
+        public void Deeds_EarnATitle_AndFiftyBushes_RevealTheBeekeeper()
+        {
+            Entity v = Villager(new int3(30, Floor, 24));
+            Assert.IsFalse(Deeds.Known(_em, Profession.Beekeeper), "the beekeeper is hidden at first");
+            Assert.IsTrue(Deeds.Known(_em, Profession.Weaver), "other trades are not");
+            Assert.IsNull(Deeds.TitleOf(_em, v));
+            Deeds.Add(_em, v, DeedKind.Felled, 49);
+            Deeds.Check(_em);
+            Assert.IsNull(Deeds.TitleOf(_em, v), "49 trees are not yet a title");
+            Assert.IsFalse(Milestones.Met(_em, 8), "and the hidden goal waits");
+            Deeds.Add(_em, v, DeedKind.Felled);
+            Deeds.Check(_em);
+            Assert.AreEqual("Lenhador de mão cheia", Deeds.TitleOf(_em, v));
+            Assert.IsTrue(Milestones.Met(_em, 8), "a legend of the village");
+            Assert.IsTrue(Milestones.All[8].Hidden);
+
+            // Foraging reveals the beekeeper, who then gathers more from a hive.
+            Deeds.Add(_em, v, DeedKind.Foraged, Deeds.BeekeeperForaging);
+            Deeds.Check(_em);
+            Assert.IsTrue(Deeds.Known(_em, Profession.Beekeeper), "fifty bushes: the beekeeper is found");
+            Assert.IsTrue(Professions.Tool(Profession.Beekeeper, out Item smoker) && smoker == Item.Smoker);
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Beehive, new int3(36, Floor, 22), 0, out Entity hive));
+            _em.AddComponentData(hive, new Hive { Stored = 2f });
+            Entity keeper = Villager(new int3(32, Floor, 22), Profession.Beekeeper);
+            for (int i = 0; i < 600 && _em.GetComponentData<Hive>(hive).Stored >= 1f; i++) { FeedAndRest(keeper); Tick(); }
+            Tick(60);
+            Assert.AreEqual(3, InStock(Item.Honey) + GroundItems(Item.Honey), "two combs and half again, from the beekeeper");
+        }
+
+        [Test]
         public void Cook_MakesStew_AtTheOven()
         {
             Stock(Item.Grain, 2);
@@ -853,6 +914,15 @@ namespace Hearth.Voxels.Tests
                 if (_em.GetComponentData<ConstructionSite>(site).Status == SiteStatus.Complete) break;
             }
             ConstructionSite done = _em.GetComponentData<ConstructionSite>(site);
+            if (done.Status != SiteStatus.Complete)
+            {
+                // What the team was up to when it stalled, to see why.
+                VillagerSystem.LogFailures = true;
+                for (int tick = 0; tick < 300; tick++) { foreach (Entity v in team) FeedAndRest(v); Tick(); }
+                VillagerSystem.LogFailures = false;
+                foreach (Entity v in team)
+                    UnityEngine.Debug.Log($"[Stalled] {_em.GetComponentData<Hearth.Village.Villager>(v).Name} at {_em.GetComponentData<VillagerBody>(v).Feet}: {_em.GetComponentData<VillagerTask>(v).Kind} step {_em.GetComponentData<VillagerTask>(v).Step} target {_em.GetComponentData<VillagerTask>(v).Target}, status {_em.GetComponentData<VillagerStatus>(v).Text}");
+            }
             Assert.AreEqual(SiteStatus.Complete, done.Status, done.Describe() + " at " + done.ReasonVoxel);
             Assert.IsTrue(sawScaffold, "the roof needed scaffolding");
             Assert.AreEqual(0, _em.GetBuffer<ScaffoldTower>(site).Length);
@@ -1292,6 +1362,303 @@ namespace Hearth.Voxels.Tests
             for (uint d = 20; d < 32; d++) Families.Day(_em, d);
             Assert.IsFalse(_em.HasComponent<Child>(child), "grown up");
             Assert.AreEqual(trait, _em.GetComponentData<Hearth.Village.Villager>(child).Trait, "and still themselves");
+        }
+
+        RaidSystem RaidWorld(int3 banner)
+        {
+            Entity colony = Colony.Ensure(_em);
+            if (_em.HasComponent<ColonyBanner>(colony)) _em.SetComponentData(colony, new ColonyBanner { Cell = banner });
+            else _em.AddComponentData(colony, new ColonyBanner { Cell = banner });
+            return _world.CreateSystemManaged<RaidSystem>();
+        }
+
+        [Test]
+        public void APeacefulWorld_NeverSchedulesARaid_AndANormalOne_WarnsBeforeItComes()
+        {
+            RaidSystem raids = RaidWorld(new int3(24, Floor, 24));
+            Entity colony = Colony.Ensure(_em);
+            Defense.SetRules(_em, new DefenseRules { Difficulty = Difficulty.Peaceful });
+            for (int d = 0; d < 20; d++)
+            {
+                _em.SetComponentData(colony, new WorldTime { Seconds = WorldTime.DayLength * d });
+                raids.Update();
+            }
+            Assert.IsFalse(_em.HasComponent<OrcCamp>(colony) || _em.HasComponent<RaidWarning>(colony), "peaceful: no camp, no raid");
+
+            Defense.SetRules(_em, new DefenseRules { Difficulty = Difficulty.Normal });
+            raids.Update();
+            Assert.IsTrue(_em.HasComponent<OrcCamp>(colony));
+            double next = _em.GetComponentData<OrcCamp>(colony).NextRaid;
+            double hour = WorldTime.DayLength / 24.0;
+            _em.SetComponentData(colony, new WorldTime { Seconds = next - 8 * hour });
+            raids.Update();
+            Assert.IsFalse(_em.HasComponent<RaidWarning>(colony), "not yet");
+            _em.SetComponentData(colony, new WorldTime { Seconds = next - Combat.WarningHours * hour });
+            raids.Update();
+            Assert.IsTrue(_em.HasComponent<RaidWarning>(colony), "warned hours ahead");
+            Assert.AreEqual(next, _em.GetComponentData<RaidWarning>(colony).ArriveAt, 1e-6, "and it comes when it said");
+            // Noticed late (a loaded game, a long pause), the warning still gives the full hours.
+            _em.RemoveComponent<RaidWarning>(colony);
+            _em.SetComponentData(colony, new WorldTime { Seconds = next - 2 * hour });
+            raids.Update();
+            Assert.GreaterOrEqual(_em.GetComponentData<RaidWarning>(colony).ArriveAt - (next - 2 * hour), Combat.WarningHours * hour - 1e-6, "never less warning than promised");
+            Assert.IsTrue(Defense.PayToll(_em, out _) || _em.GetComponentData<Treasury>(colony).Coins < Defense.TollCoins);
+        }
+
+        [Test]
+        public void WithoutGuards_TheOrcsSteal_AndGo()
+        {
+            RaidSystem raids = RaidWorld(new int3(24, Floor, 24));
+            Stock(Item.Stone, 30);
+            int before = InStock(Item.Stone);
+            Entity raider = raids.Spawn(new int3(44, Floor, 28), RaiderKind.Raider);
+            for (int i = 0; i < 2000 && _em.Exists(raider); i++) { Tick(); raids.Update(); }
+            Assert.IsFalse(_em.Exists(raider), "it took its loot and left");
+            Assert.Less(InStock(Item.Stone), before, "something was stolen");
+        }
+
+        [Test]
+        public void TwoGuards_BeatTwoOrcs_AndStandTheirGround()
+        {
+            RaidSystem raids = RaidWorld(new int3(24, Floor, 24));
+            Defense.SetRules(_em, new DefenseRules { Stance = Stance.Aggressive });
+            Stock(Item.Stone, 30);
+            Entity g1 = Villager(new int3(30, Floor, 22), Profession.Guard);
+            Entity g2 = Villager(new int3(30, Floor, 26), Profession.Guard);
+            Entity r1 = raids.Spawn(new int3(40, Floor, 22), RaiderKind.Raider);
+            Entity r2 = raids.Spawn(new int3(40, Floor, 26), RaiderKind.Raider);
+            var story = new System.Text.StringBuilder();
+            for (int i = 0; i < 2000 && (_em.Exists(r1) || _em.Exists(r2)); i++)
+            {
+                FeedAndRest(g1); FeedAndRest(g2);
+                Tick();
+                raids.Update();
+                if (i % 40 == 0)
+                {
+                    story.Append($"\n{i}:");
+                    foreach (Entity g in new[] { g1, g2 })
+                        story.Append($" g({_em.GetComponentData<VillagerBody>(g).Position.xz:0.0}, hp {_em.GetComponentData<VillagerNeeds>(g).Health:0.00}{(_em.HasComponent<KnockedOut>(g) ? " down" : "")}, {_em.GetComponentData<VillagerTask>(g).Kind})");
+                    foreach (Entity r in new[] { r1, r2 })
+                        if (_em.Exists(r)) { Raider rr = _em.GetComponentData<Raider>(r); story.Append($" o({rr.Position.xz:0.0}, hp {rr.Health:0.0}, {rr.State}, loot {rr.LootCount})"); }
+                }
+            }
+            UnityEngine.Debug.Log("[Guards]" + story);
+            Assert.IsFalse(_em.Exists(r1) || _em.Exists(r2), "both orcs were beaten off");
+            Assert.IsTrue(_em.Exists(g1) && _em.Exists(g2), "the guards are all there");
+            Assert.GreaterOrEqual(InStock(Item.Stone) + GroundItems(Item.Stone), 30, "nothing lost for good");
+        }
+
+        int GroundItems(Item item)
+        {
+            int n = 0;
+            using var q = _em.CreateEntityQuery(typeof(GroundItem));
+            using var all = q.ToComponentDataArray<GroundItem>(Unity.Collections.Allocator.Temp);
+            foreach (GroundItem g in all) if (g.Item == item) n += g.Count;
+            using var cq = _em.CreateEntityQuery(typeof(Carrying));
+            using var hands = cq.ToComponentDataArray<Carrying>(Unity.Collections.Allocator.Temp);
+            foreach (Carrying c in hands) if (c.Item == item) n += c.Count;
+            return n;
+        }
+
+        double Now() => _em.GetComponentData<WorldTime>(Colony.Ensure(_em)).Seconds;
+
+        void SetNow(double seconds)
+        {
+            Entity colony = Colony.Ensure(_em);
+            WorldTime t = _em.GetComponentData<WorldTime>(colony);
+            t.Seconds = seconds;
+            _em.SetComponentData(colony, t);
+        }
+
+        [Test]
+        public void AFallenVillager_IsTreatedWithABandageOrByTheHealer_OrDiesUntreated()
+        {
+            RaidSystem raids = RaidWorld(new int3(24, Floor, 24));
+            Entity v = Villager(new int3(30, Floor, 24));
+            Entity friend = Villager(new int3(34, Floor, 24));
+            Defense.KnockDown(_em, v, Now());
+            for (int i = 0; i < 200; i++) { FeedAndRest(friend); Tick(); raids.Update(); }
+            Assert.IsTrue(_em.HasComponent<KnockedOut>(v), "with no healer and no bandage, nobody can treat them");
+            Assert.AreEqual(TaskKind.None, _em.GetComponentData<VillagerTask>(v).Kind, "lying there, deciding nothing");
+            SetNow(_em.GetComponentData<KnockedOut>(v).DiesAt + 1);
+            raids.Update();
+            Assert.IsFalse(_em.Exists(v), "untreated, they died");
+            Assert.IsTrue(Thoughts.Has(_em.GetBuffer<Thought>(friend), ThoughtKind.Mourning), "and the village mourns");
+
+            // A bandage in the stockpile: a friend treats the next one, and it is used up.
+            Stock(Item.Bandage, 1);
+            Entity w = Villager(new int3(30, Floor, 26));
+            Defense.KnockDown(_em, w, Now());
+            for (int i = 0; i < 800 && _em.HasComponent<KnockedOut>(w); i++) { FeedAndRest(friend); Tick(); raids.Update(); }
+            Assert.IsTrue(_em.Exists(w) && !_em.HasComponent<KnockedOut>(w), "treated with the bandage, up again");
+            Assert.AreEqual(0, InStock(Item.Bandage), "the bandage was used");
+
+            // The healer needs no bandage.
+            Entity healer = Villager(new int3(36, Floor, 26), Profession.Healer);
+            Defense.KnockDown(_em, w, Now());
+            for (int i = 0; i < 800 && _em.HasComponent<KnockedOut>(w); i++) { FeedAndRest(friend); FeedAndRest(healer); Tick(); raids.Update(); }
+            Assert.IsFalse(_em.HasComponent<KnockedOut>(w), "the healer treated them");
+        }
+
+        [Test]
+        public void AnOrc_KillsAFallenVillagerNobodyDefends_ButNotOneAGuardStandsBy()
+        {
+            RaidSystem raids = RaidWorld(new int3(24, Floor, 24));
+            Entity v = Villager(new int3(30, Floor, 24));
+            Defense.KnockDown(_em, v, Now());
+            Entity orc = raids.Spawn(new int3(36, Floor, 24), RaiderKind.Raider);
+            for (int i = 0; i < 800 && _em.Exists(v); i++) { Tick(); raids.Update(); }
+            Assert.IsFalse(_em.Exists(v), "an orc standing over someone nobody defends kills them");
+
+            // A guard (in armour) beside the next one: the orc never gets to finish them.
+            Defense.SetRules(_em, new DefenseRules { Stance = Stance.Defensive, HasRally = true, Rally = new int3(30, Floor, 28) });
+            Entity w = Villager(new int3(30, Floor, 28));
+            Entity guard = Villager(new int3(31, Floor, 28), Profession.Guard);
+            _em.AddComponentData(guard, new Equipment { Helmet = true, Vest = true });
+            Defense.KnockDown(_em, w, Now());
+            if (_em.Exists(orc)) _em.DestroyEntity(orc);
+            Entity orc2 = raids.Spawn(new int3(35, Floor, 28), RaiderKind.Raider);
+            for (int i = 0; i < 800 && _em.Exists(orc2); i++) { FeedAndRest(guard); Tick(); raids.Update(); }
+            Assert.IsTrue(_em.Exists(w), "defended, they live");
+        }
+
+        [Test]
+        public void ACaptor_CarriesAFallenVillagerOff_AndWithoutRescueTheOrcsKillThem()
+        {
+            RaidSystem raids = RaidWorld(new int3(24, Floor, 24));
+            Entity v = Villager(new int3(30, Floor, 24));
+            Defense.KnockDown(_em, v, Now());
+            Entity captor = raids.Spawn(new int3(40, Floor, 24), RaiderKind.Captor);
+            bool carried = false;
+            for (int i = 0; i < 2000 && _em.Exists(captor); i++)
+            {
+                Tick();
+                raids.Update();
+                carried |= _em.Exists(captor) && _em.GetComponentData<Raider>(captor).Carrying == v;
+            }
+            Assert.IsTrue(carried, "the captor picked them up");
+            Assert.IsFalse(_em.Exists(captor), "and got away");
+            Assert.IsTrue(_em.Exists(v) && _em.HasComponent<Captive>(v) && _em.GetComponentData<Captive>(v).AtCamp, "with them, to the camp");
+            Assert.AreEqual(1, Defense.Captives(_em).Count);
+            for (int i = 0; i < 30; i++) Tick();
+            Assert.AreEqual(TaskKind.None, _em.GetComponentData<VillagerTask>(v).Kind, "a captive does nothing at home");
+            SetNow(_em.GetComponentData<Captive>(v).KillAt + 1);
+            raids.Update();
+            Assert.IsFalse(_em.Exists(v), "nobody came for them in time");
+        }
+
+        [Test]
+        public void ACaptor_KnockedDownOnTheWay_DropsTheVillager()
+        {
+            RaidSystem raids = RaidWorld(new int3(24, Floor, 24));
+            Entity v = Villager(new int3(30, Floor, 24));
+            Defense.KnockDown(_em, v, Now());
+            Entity captor = raids.Spawn(new int3(32, Floor, 24), RaiderKind.Captor);
+            for (int i = 0; i < 600 && _em.Exists(captor) && _em.GetComponentData<Raider>(captor).Carrying == Entity.Null; i++) { Tick(); raids.Update(); }
+            Assert.AreEqual(v, _em.GetComponentData<Raider>(captor).Carrying);
+            Raider r = _em.GetComponentData<Raider>(captor);
+            r.Health = 0.01f;
+            _em.SetComponentData(captor, r);
+            Entity guard = Villager((int3)math.floor(r.Position) + new int3(1, 0, 0), Profession.Guard);
+            for (int i = 0; i < 60 && _em.Exists(captor); i++) { FeedAndRest(guard); Tick(); raids.Update(); }
+            Assert.IsFalse(_em.Exists(captor), "the guard beat it");
+            Assert.IsFalse(_em.HasComponent<Captive>(v), "and it let go");
+            Assert.IsTrue(_em.HasComponent<KnockedOut>(v), "they are back on the ground, still to be treated");
+        }
+
+        [Test]
+        public void ARansom_OrARescueParty_BringsACaptiveHome()
+        {
+            RaidSystem raids = RaidWorld(new int3(24, Floor, 24));
+            Entity colony = Colony.Ensure(_em);
+            Entity v = Villager(new int3(30, Floor, 24));
+            _em.AddComponentData(v, new Captive { AtCamp = true, KillAt = Now() + Combat.CaptiveDays * WorldTime.DayLength });
+            _em.SetComponentData(colony, new Treasury { Coins = Combat.RansomCoins + 10 });
+            Assert.IsTrue(Defense.PayRansom(_em, v, out string why), why);
+            Assert.IsFalse(_em.HasComponent<Captive>(v), "ransomed");
+            Assert.AreEqual(10, _em.GetComponentData<Treasury>(colony).Coins);
+            Assert.IsFalse(Defense.PayRansom(_em, v, out _), "and only once");
+
+            Entity w = Villager(new int3(30, Floor, 26));
+            _em.AddComponentData(w, new Captive { AtCamp = true, KillAt = Now() + Combat.CaptiveDays * WorldTime.DayLength });
+            Entity g1 = Villager(new int3(32, Floor, 22), Profession.Guard);
+            Entity g2 = Villager(new int3(32, Floor, 26), Profession.Knight);
+            Assert.IsTrue(Defense.SendRescue(_em, out why), why);
+            Assert.IsTrue(_em.HasComponent<Away>(g1) && _em.GetComponentData<Away>(g1).Rescue && _em.HasComponent<Away>(g2), "the fighters set off");
+            SetNow(Now() + Combat.RescueDays * WorldTime.DayLength + 1);
+            Tick();
+            Assert.IsFalse(_em.HasComponent<Away>(g1) || _em.HasComponent<Away>(g2), "back together");
+            Assert.IsTrue(_em.Exists(w) && !_em.HasComponent<Captive>(w), "with the captive");
+        }
+
+        [Test]
+        public void ADefensiveGuard_StaysByTheRallyPoint()
+        {
+            RaidSystem raids = RaidWorld(new int3(24, Floor, 24));
+            Defense.SetRules(_em, new DefenseRules { Stance = Stance.Defensive, HasRally = true, Rally = new int3(22, Floor, 22) });
+            Entity guard = Villager(new int3(22, Floor, 22), Profession.Guard);
+            Entity far = raids.Spawn(new int3(46, Floor, 30), RaiderKind.Raider);
+            _em.SetComponentData(far, _em.GetComponentData<Raider>(far)); // it stays far for a while
+            float most = 0f;
+            for (int i = 0; i < 200; i++)
+            {
+                FeedAndRest(guard);
+                Tick();
+                if (_em.Exists(far))
+                {
+                    Raider r = _em.GetComponentData<Raider>(far);
+                    r.StunnedUntil = 1e9; // held where it is
+                    _em.SetComponentData(far, r);
+                }
+                raids.Update();
+                most = math.max(most, math.distance(_em.GetComponentData<VillagerBody>(guard).Position.xz, new float2(22.5f, 22.5f)));
+            }
+            Assert.LessOrEqual(most, VillagerSystem.HoldRadius + 1f, "a defensive guard does not chase far");
+        }
+
+        [Test]
+        public void AJourney_ComesBackOnTime_WithFinds_AndTheRegionKnown()
+        {
+            Entity c = Villager(new int3(30, Floor, 24), Profession.Cartographer);
+            Assert.IsFalse(Journeys.Send(_em, Villager(new int3(32, Floor, 24)), out _), "only a cartographer goes");
+            Assert.IsTrue(Journeys.Send(_em, c, out string why), why);
+            Away away = _em.GetComponentData<Away>(c);
+            Entity colony = Colony.Ensure(_em);
+            float food = _em.GetComponentData<VillagerNeeds>(c).Food;
+            for (int i = 0; i < 100; i++) Tick();
+            Assert.IsTrue(_em.HasComponent<Away>(c), "still away");
+            Assert.AreEqual(food, _em.GetComponentData<VillagerNeeds>(c).Food, 1e-5f, "away, they do not eat from the village");
+            Assert.AreEqual(TaskKind.None, _em.GetComponentData<VillagerTask>(c).Kind, "nor work");
+            WorldTime t = _em.GetComponentData<WorldTime>(colony);
+            t.Seconds = away.ReturnAt + 1;
+            _em.SetComponentData(colony, t);
+            Tick();
+            Assert.IsFalse(_em.HasComponent<Away>(c), "back at the set time");
+            Assert.IsTrue(Journeys.Known(_em, colony, away.Region), "the region is on the map now");
+            Assert.Greater(GroundItems(Item.IronOre) + GroundItems(Item.CopperOre) + GroundItems(Item.Herbs) + GroundItems(Item.Sapling)
+                           + GroundItems(Item.Mushroom) + GroundItems(Item.SilverOre), 0, "with finds");
+        }
+
+        [Test]
+        public void AStatue_CostsCoins_CountsForTheTown_AndCheersWhoPassesBy()
+        {
+            Entity colony = Colony.Ensure(_em);
+            _em.SetComponentData(colony, new Treasury { Coins = 100 });
+            var at = new int3(34, Floor, 20);
+            Assert.IsFalse(Spending.PlaceBought(_em, PartKind.Statue, at, 0, out _, out string why), "a statue costs more than a hundred coins");
+            StringAssert.Contains("moedas", why);
+            Assert.AreEqual(100, _em.GetComponentData<Treasury>(colony).Coins, "and nothing was taken");
+            _em.SetComponentData(colony, new Treasury { Coins = 200 });
+            Assert.IsTrue(Spending.PlaceBought(_em, PartKind.Statue, at, 0, out _, out why), why);
+            Assert.AreEqual(200 - PartCatalog.CoinCost(PartKind.Statue), _em.GetComponentData<Treasury>(colony).Coins, "paid on placing");
+
+            // Built (the villagers bring the stone): it counts for the town, and passers-by like it.
+            int before = TownScore.Compute(_em).Total;
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Fountain, new int3(38, Floor, 20), 0, out _, built: true));
+            Assert.AreEqual(before + TownScore.PerMonument, TownScore.Compute(_em).Total, "only the built one counts");
+            Entity v = Villager(new int3(37, Floor, 24));
+            for (int i = 0; i < 120; i++) { FeedAndRest(v); Tick(); }
+            Assert.IsTrue(Thoughts.Has(_em.GetBuffer<Thought>(v), ThoughtKind.LovelySquare), "a good thought by the square");
         }
 
         [Test]

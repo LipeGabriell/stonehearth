@@ -76,8 +76,12 @@ namespace Hearth.Voxels
         public const ushort Mushroom = 34;
         /// <summary>A gravel road: the top of the ground, quicker to walk on.</summary>
         public const ushort Road = 35;
+        /// <summary>River clay: the soil under the grass along rivers and shores (the potter's).</summary>
+        public const ushort Clay = 36;
+        /// <summary>Fired clay bricks, a wall material from the potter.</summary>
+        public const ushort ClayBrick = 37;
 
-        public const int Count = 36;
+        public const int Count = 38;
 
         public static bool IsOre(ushort block) => block >= Coal && block <= Silver;
     }

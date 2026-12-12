@@ -32,11 +32,19 @@ namespace Hearth.Village
         Knight = 13,
         /// <summary>Gets the knocked-down back on their feet and tends the hurt.</summary>
         Healer = 14,
+        /// <summary>Goes on journeys beyond the edge of the map and brings back what is out there.</summary>
+        Cartographer = 15,
+        /// <summary>Fires clay at the kiln: bricks, vases, pots that keep food.</summary>
+        Potter = 16,
+        /// <summary>Weaves flax and wool into cloth at the loom.</summary>
+        Weaver = 17,
+        /// <summary>A hidden trade (found by foraging): tends the hives, gathering half again as much.</summary>
+        Beekeeper = 18,
     }
 
     public static class Professions
     {
-        public const int Count = 15;
+        public const int Count = 19;
 
         public static bool Fights(Profession p) => p == Profession.Guard || p == Profession.Archer || p == Profession.Knight;
 
@@ -56,6 +64,10 @@ namespace Hearth.Village
             Profession.Archer => "Arqueiro",
             Profession.Knight => "Cavaleiro",
             Profession.Healer => "Curandeiro",
+            Profession.Cartographer => "Cartógrafo",
+            Profession.Potter => "Oleiro",
+            Profession.Weaver => "Tecelão",
+            Profession.Beekeeper => "Apicultor",
             _ => "Trabalhador",
         };
 
@@ -106,6 +118,10 @@ namespace Hearth.Village
                 Profession.Archer => Item.Bow,
                 Profession.Knight => Item.Shield,
                 Profession.Healer => Item.Bandage,
+                Profession.Cartographer => Item.Compass,
+                Profession.Potter => Item.Spatula,
+                Profession.Weaver => Item.Spindle,
+                Profession.Beekeeper => Item.Smoker,
                 _ => default,
             };
             return p != Profession.Worker;
@@ -127,6 +143,10 @@ namespace Hearth.Village
             Profession.Archer => new UnityEngine.Color32(86, 112, 70, 255),
             Profession.Knight => new UnityEngine.Color32(120, 128, 150, 255),
             Profession.Healer => new UnityEngine.Color32(236, 230, 214, 255),
+            Profession.Cartographer => new UnityEngine.Color32(128, 104, 150, 255),
+            Profession.Potter => new UnityEngine.Color32(178, 112, 84, 255),
+            Profession.Weaver => new UnityEngine.Color32(150, 120, 170, 255),
+            Profession.Beekeeper => new UnityEngine.Color32(230, 186, 92, 255),
             _ => new UnityEngine.Color32(176, 150, 112, 255),
         };
 

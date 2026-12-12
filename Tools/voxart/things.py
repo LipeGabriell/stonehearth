@@ -277,6 +277,145 @@ def snare_item():
     return m
 
 
+def bow_item():
+    m = Model("bow")
+    m.box(-1, 0, 0, 1, 0, 0, "LEATHER")
+    m.box(2, 0, 0, 5, 0, 0, "WOOD"); m.box(-5, 0, 0, -2, 0, 0, "WOOD")
+    m.box(-5, 0, 1, 5, 0, 1, "WHITE_SHADE")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def shield_item():
+    m = Model("shield")
+    m.box(-3, 0, -3, 2, 0, 2, "WOOD")
+    m.box(-3, 0, -3, 2, 0, -3, "METAL"); m.box(-3, 0, 2, 2, 0, 2, "METAL")
+    m.box(-1, 1, -1, 0, 1, 0, "METAL_LIGHT")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def bandage_item():
+    m = Model("bandage")
+    m.box(-2, 0, -1, 1, 1, 1, "WHITE")
+    m.box(-1, 2, 0, 0, 2, 0, "WHITE_SHADE")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def helmet_item():
+    m = Model("helmet")
+    m.box(-3, 0, -3, 2, 2, 2, "METAL")
+    m.box(-2, 3, -2, 1, 3, 1, "METAL_LIGHT")
+    m.box(-3, 0, 2, 2, 0, 2, "METAL_DARK")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def vest_item():
+    m = Model("vest")
+    m.box(-3, 0, -1, 2, 1, 1, "FUR_LIGHT")
+    m.box(-3, 2, -1, -2, 2, 1, "FUR_LIGHT"); m.box(1, 2, -1, 2, 2, 1, "FUR_LIGHT")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def trophy_item():
+    m = Model("trophy")
+    m.box(0, 0, 0, 0, 6, 0, "WOOD_DARK")
+    m.box(1, 3, 0, 4, 6, 0, "TERRACOTTA_DARK")
+    m.box(2, 4, 0, 3, 5, 0, "INK")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def compass_item():
+    m = Model("compass")
+    m.box(-2, 0, -2, 1, 0, 1, "BRONZE" if False else "HONEY_DARK")
+    m.box(-1, 1, -1, 0, 1, 0, "CREAM")
+    m.set(0, 1, -1, "TERRACOTTA_DARK")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def clay_item():
+    """A lump of river clay, reddish and wet."""
+    m = Model("clay")
+    m.box(-2, 0, -2, 1, 1, 1, "CLAY")
+    m.box(-1, 2, -1, 1, 2, 0, "CLAY_DARK")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def claybrick_item():
+    """Three fired clay bricks, stacked crosswise."""
+    m = Model("claybrick")
+    m.box(-3, 0, -2, 2, 1, -1, "TERRACOTTA"); m.box(-3, 0, 1, 2, 1, 2, "TERRACOTTA")
+    m.box(-1, 2, -3, 0, 3, 2, "TERRACOTTA_DARK")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def vase_item():
+    """A small fired vase with a painted band."""
+    m = Model("vase")
+    m.box(-2, 0, -2, 1, 3, 1, "TERRACOTTA")
+    m.box(-2, 2, -2, 1, 2, 1, "DYE_FLOWER")
+    m.box(-1, 4, -1, 0, 5, 0, "TERRACOTTA_DARK")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def pot_item():
+    """A lidded clay pot for keeping food."""
+    m = Model("pot")
+    m.box(-2, 0, -2, 1, 3, 1, "CLAY")
+    m.box(-2, 4, -2, 1, 4, 1, "CLAY_DARK")
+    m.set(0, 5, 0, "CLAY_DARK")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def cloth_item():
+    """A folded bolt of cloth."""
+    m = Model("cloth")
+    m.box(-3, 0, -2, 2, 2, 1, "CREAM")
+    m.box(-3, 1, -2, 2, 1, 1, "CREAM_SHADE")
+    m.box(-3, 0, 1, 2, 2, 1, "CLOTH_LIGHT")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def spindle_item():
+    """The weaver's spindle (their talisman), lying down."""
+    m = Model("spindle")
+    m.box(-3, 0, 0, 3, 0, 0, "WOOD_LIGHT")
+    m.box(-2, 0, -1, -2, 1, 1, "WOOD_DARK")
+    m.box(0, 0, -1, 2, 1, 1, "FUR_CREAM")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def spatula_item():
+    """The potter's wooden rib (their talisman)."""
+    m = Model("spatula")
+    m.box(-3, 0, 0, 1, 0, 0, "WOOD")
+    m.box(2, 0, -1, 3, 0, 1, "WOOD_LIGHT")
+    m.set(3, 1, 0, "CLAY")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def smoker_item():
+    """The beekeeper's smoker (their talisman): a tin can with a spout and leather bellows."""
+    m = Model("smoker")
+    m.box(-1, 0, -1, 1, 3, 1, "METAL")
+    m.box(0, 4, 0, 0, 5, 0, "METAL_DARK")
+    m.box(-3, 0, -1, -2, 2, 1, "LEATHER")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
 def bronzebar():
     m = Model("bronzebar")
     m.box(-3, 0, -2, 3, 1, -1, "BRONZE_DARK")
@@ -702,6 +841,175 @@ def gate():
     return m
 
 
+def watchtower():
+    """A wooden watchtower four blocks tall in one cell: four thick log legs, cross braces, a
+    plank lookout with a railing on top and a little pointed roof."""
+    m = Model("watchtower")
+    for x in (-4, 3):
+        for z in (-4, 3):
+            m.box(x, 0, z, x, 31, z, "WOOD_DARK")
+    for y in (8, 18):
+        m.box(-4, y, -4, 3, y, -4, "WOOD"); m.box(-4, y, 3, 3, y, 3, "WOOD")
+        m.box(-4, y, -4, -4, y, 3, "WOOD"); m.box(3, y, -4, 3, y, 3, "WOOD")
+    m.box(-5, 28, -5, 4, 28, 4, "WOOD_LIGHT")                # the lookout floor
+    m.planks(-5, 28, -5, 4, 28, 4, along="x", edge=None)
+    for x in (-5, 4):
+        m.box(x, 29, -5, x, 31, 4, "WOOD")
+    for z in (-5, 4):
+        m.box(-5, 29, z, 4, 31, z, "WOOD")
+    for i, r in enumerate((5, 4, 2, 1)):
+        m.box(-r, 34 + i, -r, r - 1, 34 + i, r - 1, "TERRACOTTA_DARK" if i % 2 == 0 else "TERRACOTTA")
+    for x in (-4, 3):
+        for z in (-4, 3):
+            m.box(x, 32, z, x, 33, z, "WOOD_DARK")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def trap():
+    """A snare pit flush with the ground: a ring of sharpened stakes round a dark pit, some
+    straw over it."""
+    m = Model("trap")
+    m.box(-3, 0, -3, 2, 0, 2, "CHARCOAL")
+    for (x, z) in ((-4, -4), (3, -4), (-4, 3), (3, 3), (-1, -4), (0, 3), (-4, 0), (3, -1)):
+        m.box(x, 0, z, x, 2, z, "WOOD")
+        m.set(x, 3, z, "WOOD_LIGHT")
+    m.box(-2, 1, -1, 1, 1, 0, "STRAW_SHADE")
+    m.set_pivot(0, 0, 0)
+    return _within_block(m)
+
+
+def trophystand():
+    """The orc chief's banner on a pole, two blocks tall: a stone foot, the pole, a ragged red
+    banner with a dark mark."""
+    m = Model("trophystand")
+    m.box(-3, 0, -3, 2, 1, 2, "STONE")
+    m.bevel(only={"STONE"})
+    m.box(-1, 2, -1, 0, 18, 0, "WOOD_DARK")
+    m.box(1, 9, -1, 4, 17, 0, "TERRACOTTA_DARK")
+    m.box(2, 12, -1, 3, 14, 0, "INK")
+    m.set(4, 9, -1, "TERRACOTTA")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def statue():
+    """A statue for the village square, two by two and three blocks tall: a stepped stone plinth
+    and on it a stone settler holding a torch high, the flame in honey (the one warm colour)."""
+    m = Model("statue")
+    m.box(-5, 0, -5, 14, 2, 14, "STONE_DARK")                # the step
+    m.box(-3, 3, -3, 12, 7, 12, "STONE")                     # the plinth
+    m.bevel(only={"STONE", "STONE_DARK"})
+    m.box(-2, 8, -2, 11, 8, 11, "STONE_LIGHT")               # its top
+    # The figure, a settler with the villagers' own build (big head, short body), facing +z.
+    m.box(1, 9, 2, 3, 11, 6, "STONE"); m.box(6, 9, 2, 8, 11, 6, "STONE")           # boots
+    m.box(0, 12, 1, 9, 19, 7, "STONE_LIGHT")                                         # body
+    m.box(0, 12, 0, 9, 18, 0, "STONE")                                               # cloak down the back
+    m.box(0, 16, 1, 9, 16, 7, "STONE")                                               # belt
+    m.box(-2, 13, 3, -1, 18, 5, "STONE_LIGHT")                                       # left arm, down
+    m.box(10, 16, 3, 11, 25, 5, "STONE_LIGHT")                                       # right arm, raised
+    m.box(-1, 20, -1, 10, 29, 9, "STONE_LIGHT")                                      # the big head
+    m.box(-1, 26, -1, 10, 29, 9, "STONE")                                            # hair
+    m.box(-1, 20, -1, 10, 25, 1, "STONE")
+    m.box(2, 23, 9, 3, 24, 9, "STONE_DARK"); m.box(6, 23, 9, 7, 24, 9, "STONE_DARK")  # carved eyes
+    m.box(10, 26, 3, 11, 27, 5, "WOOD_DARK")                                         # the torch
+    m.box(10, 28, 3, 11, 29, 5, "HONEY")
+    m.set(11, 29, 4, "HONEY_DARK")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def fountain():
+    """A fountain for the square, three by three and under two blocks tall: a round stone basin
+    of clear water and in the middle a column with a little bowl that spills into it."""
+    m = Model("fountain")
+    cx, cz = 9.5, 9.5
+    for x in range(-5, 25):
+        for z in range(-5, 25):
+            d = ((x - cx) ** 2 + (z - cz) ** 2) ** 0.5
+            if d > 15.2:
+                continue
+            if d > 12.2:                                     # the rim
+                m.box(x, 0, z, x, 5, z, "STONE" if (x + z) % 5 else "STONE_LIGHT")
+            else:                                            # the floor and the water
+                m.box(x, 0, z, x, 1, z, "STONE_DARK")
+                m.box(x, 2, z, x, 4, z, "SKY" if d > 4 else "SKY_DARK")
+    m.box(7, 5, 7, 12, 13, 12, "STONE")                      # the column
+    m.bevel(only={"STONE"})
+    for x in range(4, 16):                                   # the little bowl on top
+        for z in range(4, 16):
+            if ((x - cx) ** 2 + (z - cz) ** 2) ** 0.5 <= 5.6:
+                m.box(x, 14, z, x, 15, z, "STONE_LIGHT")
+    m.box(8, 16, 8, 11, 17, 11, "SKY")                       # water brimming over
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def loom():
+    """The weaver's loom, two blocks wide and two tall: a wooden frame, the warp threads in
+    cream, a length of finished cloth rolled at the front and a bench-high beam."""
+    m = Model("loom")
+    for x in (-5, 13):
+        m.box(x, 0, -4, x + 1, 19, -3, "WOOD_DARK")          # back posts
+        m.box(x, 0, 3, x + 1, 9, 4, "WOOD_DARK")             # front posts
+        m.box(x, 9, -4, x + 1, 10, 4, "WOOD")                # side rails
+    m.bevel(only={"WOOD_DARK"})
+    m.box(-4, 18, -4, 13, 19, -3, "WOOD")                    # top beam
+    for x in range(-3, 13, 2):
+        m.box(x, 10, -2, x, 17, -2, "CREAM")                 # warp threads
+    m.box(-3, 10, -1, 12, 12, 0, "CLOTH_LIGHT")              # woven cloth
+    m.box(-4, 7, 3, 13, 9, 4, "CREAM")                       # the cloth rolled on the front beam
+    m.box(-4, 8, 3, 13, 8, 4, "CREAM_SHADE")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def kiln():
+    """The potter's kiln, a block wide and two tall: a round clay dome with a fire mouth at the
+    front and a short chimney, a few pots cooling on its shoulder."""
+    m = Model("kiln")
+    for y in range(0, 15):
+        r = 5.2 if y < 9 else 5.2 - (y - 8) * 0.75
+        for x in range(-5, 5):
+            for z in range(-5, 5):
+                if ((x + 0.5) ** 2 + (z + 0.5) ** 2) ** 0.5 <= r:
+                    m.set(x, y, z, "CLAY_DARK" if y < 2 or y > 12 else "CLAY")  # flat bands, no speckle
+    m.clear(-2, 1, 3, 1, 4, 4)                               # the fire mouth
+    m.box(-2, 1, 3, 1, 1, 3, "FLAME_1")
+    m.box(-1, 15, -1, 0, 18, 0, "CLAY_DARK")                 # chimney
+    m.box(-4, 9, 2, -3, 10, 3, "TERRACOTTA")                 # a pot cooling
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def vase_part():
+    """A tall painted vase to stand in a room or by the door: beauty from the potter."""
+    m = Model("vase_big")
+    for y in range(0, 14):
+        r = [2.6, 3.4, 4.0, 4.3, 4.3, 4.0, 3.6, 3.0, 2.4, 2.0, 2.0, 2.4, 2.8, 2.8][y]
+        for x in range(-5, 5):
+            for z in range(-5, 5):
+                if ((x + 0.5) ** 2 + (z + 0.5) ** 2) ** 0.5 <= r:
+                    m.set(x, y, z, "DYE_FLOWER" if y in (4, 5) else "TERRACOTTA")
+    m.clear(-1, 11, -1, 0, 13, 0)                            # its mouth
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def clothbanner():
+    """A cloth banner on a pole, two blocks tall: the village's colours from the weaver."""
+    m = Model("clothbanner")
+    m.box(-3, 0, -3, 2, 1, 2, "STONE")
+    m.bevel(only={"STONE"})
+    m.box(-1, 2, -1, 0, 19, 0, "WOOD_DARK")
+    m.box(-3, 19, -1, 2, 19, 0, "WOOD")                      # the crossbar
+    m.box(-3, 9, 1, 2, 18, 1, "CLOTH")                       # the cloth hanging in front
+    m.box(-2, 12, 1, 1, 15, 1, "HONEY")                      # a honey emblem
+    m.box(-3, 9, 1, -3, 9, 1, "CLOTH_SHADE"); m.box(2, 9, 1, 2, 9, 1, "CLOTH_SHADE")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
 def stall():
     """A market stall a block wide: a planked counter, two chunky posts and a striped awning in
     two tones of the accent cloth up at two blocks (what is for sale sits on the counter)."""
@@ -1087,8 +1395,9 @@ def orange():
 
 
 ITEMS = [log, plank, stone, grain, flour, bread, berries, apple, orange, coal, copperore, ironore, goldore, wheelbarrow, stew, applepie,
-         ironbar, copperbar, ironpickaxe, ironaxe, sword, stonebrick, hammer, chisel, tinore, silverore, bronzebar, darkstone, sandstone, mushroom_item, lantern_item, carrot_item, turnip_item, corn_item, pumpkin_item, flax_item, dye_item, sapling_item, fishingrod_item, fish_item, roastfish_item, honey_item, wax_item, candle_item, crook_item, wool_item, meat_item, snare_item]
-FURNITURE = [workbench, oven, oven_fire, bed, bed_pillow, bed_blanket, bed_cross, table, chair, chest, crate, strongbox, coins, rug, flowerpot, lamp, stall, forge, anvil, masonbench, dummy, apprenticebench, villagehearth, shrine, lamppost, beehive, gate,
+         ironbar, copperbar, ironpickaxe, ironaxe, sword, stonebrick, hammer, chisel, tinore, silverore, bronzebar, darkstone, sandstone, mushroom_item, lantern_item, carrot_item, turnip_item, corn_item, pumpkin_item, flax_item, dye_item, sapling_item, fishingrod_item, fish_item, roastfish_item, honey_item, wax_item, candle_item, crook_item, wool_item, meat_item, snare_item, bow_item, shield_item, bandage_item, helmet_item, vest_item, trophy_item, compass_item,
+         clay_item, claybrick_item, vase_item, pot_item, cloth_item, spindle_item, spatula_item, smoker_item]
+FURNITURE = [workbench, oven, oven_fire, bed, bed_pillow, bed_blanket, bed_cross, table, chair, chest, crate, strongbox, coins, rug, flowerpot, lamp, stall, forge, anvil, masonbench, dummy, apprenticebench, villagehearth, shrine, lamppost, beehive, gate, watchtower, trap, trophystand, statue, fountain, loom, kiln, vase_part, clothbanner,
              window_frame, lambda: window_shutter(-1), lambda: window_shutter(1),
              lambda: door_leaf(-1), lambda: door_leaf(1), lambda: door_jamb(-1), lambda: door_jamb(1), door_lintel]
 

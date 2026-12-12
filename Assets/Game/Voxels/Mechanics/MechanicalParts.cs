@@ -72,6 +72,24 @@ namespace Hearth.Voxels.Mechanics
         Fence,
         /// <summary>A gate in a fence: villagers go through, animals and raiders do not.</summary>
         Gate,
+        /// <summary>A wooden watchtower: raids are seen coming twice as early.</summary>
+        Watchtower,
+        /// <summary>A hidden snare pit: a raider who steps in is down for a while (villagers walk round it).</summary>
+        Trap,
+        /// <summary>The orc chief's banner on a stand: a trophy that makes the room nicer.</summary>
+        TrophyStand,
+        /// <summary>A statue for the square (two by two, three tall): bought with coins and stone.</summary>
+        Statue,
+        /// <summary>A fountain for the square (three by three): bought with coins, stone and iron.</summary>
+        Fountain,
+        /// <summary>The weaver's loom (two wide).</summary>
+        Loom,
+        /// <summary>The potter's kiln.</summary>
+        Kiln,
+        /// <summary>A tall painted vase from the potter: beauty.</summary>
+        Vase,
+        /// <summary>A cloth banner on a pole from the weaver: beauty.</summary>
+        ClothBanner,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -186,6 +204,15 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Beehive => "colmeia",
             PartKind.Fence => "cerca",
             PartKind.Gate => "portão",
+            PartKind.Watchtower => "torre de vigia",
+            PartKind.Trap => "armadilha",
+            PartKind.TrophyStand => "troféu do chefe orc",
+            PartKind.Statue => "estátua",
+            PartKind.Fountain => "chafariz",
+            PartKind.Loom => "tear",
+            PartKind.Kiln => "forno de oleiro",
+            PartKind.Vase => "vaso pintado",
+            PartKind.ClothBanner => "estandarte de tecido",
             _ => "cadeira",
         };
 
@@ -248,6 +275,16 @@ namespace Hearth.Voxels.Mechanics
                     cells.Add(int3.zero);
                     cells.Add(new int3(1, 0, 0));
                     break;
+                case PartKind.Loom: // two wide, two tall (its frame)
+                    for (int y = 0; y <= 1; y++)
+                    for (int x = 0; x <= 1; x++)
+                        cells.Add(new int3(x, y, 0));
+                    break;
+                case PartKind.Kiln: // the dome and its chimney
+                case PartKind.ClothBanner: // the pole and its cloth
+                    cells.Add(int3.zero);
+                    cells.Add(new int3(0, 1, 0));
+                    break;
                 case PartKind.Table: // two by two, its top a block up
                     for (int z = 0; z <= 1; z++)
                     for (int x = 0; x <= 1; x++)
@@ -264,9 +301,28 @@ namespace Hearth.Voxels.Mechanics
                 case PartKind.Forge: // its hood and chimney
                 case PartKind.TrainingDummy: // a straw figure as tall as a villager
                 case PartKind.Shrine: // a little roofed shrine
+                case PartKind.TrophyStand: // a banner on a pole
                 case PartKind.LampPost: // the pole and its lantern
                     cells.Add(int3.zero);
                     cells.Add(new int3(0, 1, 0));
+                    break;
+                case PartKind.Watchtower: // a tall post with a lookout: four blocks
+                    for (int y = 0; y < 4; y++) cells.Add(new int3(0, y, 0));
+                    break;
+                case PartKind.Trap: // flush with the ground
+                    cells.Add(int3.zero);
+                    break;
+                case PartKind.Statue: // two by two, three tall
+                    for (int y = 0; y < 3; y++)
+                    for (int z = 0; z <= 1; z++)
+                    for (int x = 0; x <= 1; x++)
+                        cells.Add(new int3(x, y, z));
+                    break;
+                case PartKind.Fountain: // three by three, two tall (the column and its bowl)
+                    for (int y = 0; y < 2; y++)
+                    for (int z = 0; z <= 2; z++)
+                    for (int x = 0; x <= 2; x++)
+                        cells.Add(new int3(x, y, z));
                     break;
                 default:
                     cells.Add(int3.zero);
@@ -349,7 +405,7 @@ namespace Hearth.Voxels.Mechanics
 
         /// <summary>Parts villagers walk through although they hold their cells (nothing else can
         /// be put there).</summary>
-        public static bool Passable(PartKind kind) => kind == PartKind.Door || kind == PartKind.Rug || kind == PartKind.Gate;
+        public static bool Passable(PartKind kind) => kind == PartKind.Door || kind == PartKind.Rug || kind == PartKind.Gate || kind == PartKind.Trap;
 
         /// <summary>How much a placed object adds to the beauty of the room it stands in.</summary>
         public static float Beauty(PartKind kind) => kind switch
@@ -358,16 +414,31 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Chair or PartKind.Chest or PartKind.MarketStall => 0.5f,
             PartKind.Rug or PartKind.FlowerPot or PartKind.Lamp => 1.5f,
             PartKind.LampPost => 0.5f,
-            PartKind.VillageHearth or PartKind.Shrine => 2f,
+            PartKind.VillageHearth or PartKind.Shrine or PartKind.TrophyStand => 2f,
+            PartKind.Fountain => 3f,
+            PartKind.Vase => 2f,
+            PartKind.ClothBanner => 1.5f,
+            PartKind.Statue => 4f,
             _ => 0f,
         };
+
+        /// <summary>Coins a piece costs on top of its materials (the square's monuments), paid when it is placed.</summary>
+        public static int CoinCost(PartKind kind) => kind switch
+        {
+            PartKind.Statue => 150,
+            PartKind.Fountain => 100,
+            _ => 0,
+        };
+
+        /// <summary>The square's monuments: they count for the town's score and cheer passers-by.</summary>
+        public static bool IsMonument(PartKind kind) => kind == PartKind.Statue || kind == PartKind.Fountain;
 
         /// <summary>The cells of a passable part villagers walk through: a door's middle column
         /// (through its doorway and the rows inside), so they pass clear of its open leaves and of
         /// the wall beside it.</summary>
         public static void PassableCells(PartKind kind, int3 anchor, byte orientation, NativeList<int3> cells)
         {
-            if (kind == PartKind.Rug || kind == PartKind.Gate) { cells.Add(anchor); return; }
+            if (kind == PartKind.Rug || kind == PartKind.Gate || kind == PartKind.Trap) { cells.Add(anchor); return; }
             if (kind != PartKind.Door) return;
             for (int y = 0; y <= 3; y++)
             for (int z = -2; z <= 0; z++)

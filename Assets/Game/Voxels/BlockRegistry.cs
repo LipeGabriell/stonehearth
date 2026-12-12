@@ -114,6 +114,8 @@ namespace Hearth.Voxels
             blocks[BlockIds.Silver] = Solid(new Color32(214, 222, 232, 255));
             blocks[BlockIds.StoneBrickDark] = Solid(new Color32(122, 122, 130, 255), new Color32(108, 108, 116, 255), new Color32(96, 96, 104, 255));
             blocks[BlockIds.Road] = Solid(new Color32(184, 170, 148, 255), new Color32(160, 146, 126, 255), dirt);
+            blocks[BlockIds.Clay] = Solid(new Color32(178, 112, 84, 255), new Color32(164, 100, 74, 255), new Color32(150, 92, 68, 255));
+            blocks[BlockIds.ClayBrick] = Solid(new Color32(198, 112, 82, 255), new Color32(184, 100, 72, 255), new Color32(164, 88, 64, 255));
             blocks[BlockIds.Mushroom] = new BlockDefinition
             {
                 Flags = 0, // drawn as a model

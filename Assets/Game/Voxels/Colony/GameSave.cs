@@ -63,6 +63,14 @@ namespace Hearth.Village
             public bool retired, ironTool, lantern;
             public float illness; public double illUntil;
             public int partner, happyDays, children; public float childAge = -1f;
+            public bool helmet, vest; public double knockedUntil;
+            public double awayUntil; public int awayX, awayZ; public V3 awayGate; public bool awayRescue;
+            /// <summary>Held at the orc camp until this time (0: free). A captive being carried when
+            /// the game was saved is at the camp when it loads.</summary>
+            public double captiveKillAt;
+            /// <summary>Deeds as kind, count pairs (empty in older saves), and the titles already told.</summary>
+            public List<int> deeds = new List<int>();
+            public int titlesTold;
             /// <summary>A craftsman lent by a clan: when they go home (0 for a villager of the village).</summary>
             public double lentUntil;
             /// <summary>Mood samples for the trend arrow (0 in older saves: the arrow starts steady).</summary>
@@ -104,16 +112,24 @@ namespace Hearth.Village
         {
             public int version = Version;
             public double time; public float timeScale; public int coins; public V3 banner; public int milestones;
+            /// <summary>Hidden trades found and the village's foraging toward them (0 in older saves).</summary>
+            public int unlockFlags, foraged;
             public bool raining; public double weatherUntil; public uint weatherSeed;
             public bool stormy; public double lastRainEnd; public int weatherKind;
             /// <summary>Caves already announced, as x,z pairs of their feature cells.</summary>
             public List<int> cavesFound = new List<int>();
+            /// <summary>Defence: difficulty, stance, rally, alert; the orc camp and a raid on its way.</summary>
+            public int difficulty, stance; public bool hasRally, alert; public V3 rally;
+            public bool hasCamp; public int campX, campZ, raids; public double nextRaid;
+            public bool raidComing; public double raidAt; public int raidStrength; public bool raidChief;
             /// <summary>What the trapper does with a catch (0 let go, 1 a pet, 2 meat).</summary>
             public int catchPolicy;
             /// <summary>Pets: name, owner, where they are.</summary>
             public List<PetDto> pets = new List<PetDto>();
             /// <summary>Pens and their animals.</summary>
             public List<PenDto> pens = new List<PenDto>();
+            /// <summary>Regions seen on journeys: x, z pairs.</summary>
+            public List<int> knownRegions = new List<int>();
             /// <summary>Wild animals by region: x, z, rabbits, deer, four numbers each.</summary>
             public List<int> fauna = new List<int>();
             /// <summary>Trees the village planted (base, stage, days) and spots marked for saplings.</summary>
@@ -193,14 +209,28 @@ namespace Hearth.Village
                 cavesFound = CavesOf(em, colony),
                 planted = PlantedOf(em, colony),
                 fauna = FaunaOf(em, colony),
+                knownRegions = KnownOf(em, colony),
                 pens = PensOf(em),
                 pets = PetsOf(em),
                 catchPolicy = (int)TrapperRules.Of(em),
+                difficulty = (int)Defense.Rules(em).Difficulty, stance = (int)Defense.Rules(em).Stance,
+                hasRally = Defense.Rules(em).HasRally, rally = new V3(Defense.Rules(em).Rally), alert = Defense.Rules(em).Alert,
+                hasCamp = em.HasComponent<OrcCamp>(colony),
+                campX = em.HasComponent<OrcCamp>(colony) ? em.GetComponentData<OrcCamp>(colony).Location.x : 0,
+                campZ = em.HasComponent<OrcCamp>(colony) ? em.GetComponentData<OrcCamp>(colony).Location.y : 0,
+                raids = em.HasComponent<OrcCamp>(colony) ? em.GetComponentData<OrcCamp>(colony).Raids : 0,
+                nextRaid = em.HasComponent<OrcCamp>(colony) ? em.GetComponentData<OrcCamp>(colony).NextRaid : 0,
+                raidComing = em.HasComponent<RaidWarning>(colony),
+                raidAt = em.HasComponent<RaidWarning>(colony) ? em.GetComponentData<RaidWarning>(colony).ArriveAt : 0,
+                raidStrength = em.HasComponent<RaidWarning>(colony) ? em.GetComponentData<RaidWarning>(colony).Strength : 0,
+                raidChief = em.HasComponent<RaidWarning>(colony) && em.GetComponentData<RaidWarning>(colony).Chief,
                 plantOrders = PlantOrdersOf(em, colony),
                 timeScale = math.max(1f, em.GetComponentData<ColonyClock>(colony).TimeScale),
                 coins = em.GetComponentData<Treasury>(colony).Coins,
                 banner = em.HasComponent<ColonyBanner>(colony) ? new V3(em.GetComponentData<ColonyBanner>(colony).Cell) : default,
                 milestones = em.HasComponent<ColonyMilestones>(colony) ? em.GetComponentData<ColonyMilestones>(colony).Reached : 0,
+                unlockFlags = em.HasComponent<ColonyUnlocks>(colony) ? em.GetComponentData<ColonyUnlocks>(colony).Flags : 0,
+                foraged = em.HasComponent<ColonyUnlocks>(colony) ? em.GetComponentData<ColonyUnlocks>(colony).Foraged : 0,
             };
             using (var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState)))
             {
@@ -312,6 +342,17 @@ namespace Hearth.Village
                 if (em.HasComponent<Illness>(e)) { vd.illness = em.GetComponentData<Illness>(e).Severity; vd.illUntil = em.GetComponentData<Illness>(e).Until; }
                 if (em.HasComponent<Family>(e)) { Family f = em.GetComponentData<Family>(e); vd.partner = f.PartnerId; vd.happyDays = f.HappyDays; vd.children = f.Children; }
                 vd.childAge = em.HasComponent<Child>(e) ? em.GetComponentData<Child>(e).AgeDays : -1f;
+                if (em.HasComponent<Equipment>(e)) { vd.helmet = em.GetComponentData<Equipment>(e).Helmet; vd.vest = em.GetComponentData<Equipment>(e).Vest; }
+                vd.knockedUntil = em.HasComponent<KnockedOut>(e) ? em.GetComponentData<KnockedOut>(e).DiesAt : 0;
+                if (em.HasComponent<Away>(e)) { Away a = em.GetComponentData<Away>(e); vd.awayUntil = a.ReturnAt; vd.awayX = a.Region.x; vd.awayZ = a.Region.y; vd.awayGate = new V3(a.Gate); vd.awayRescue = a.Rescue; }
+                if (em.HasBuffer<VillagerDeed>(e))
+                    foreach (VillagerDeed d in em.GetBuffer<VillagerDeed>(e)) { vd.deeds.Add((int)d.Kind); vd.deeds.Add(d.Count); }
+                vd.titlesTold = em.HasComponent<VillagerTitles>(e) ? em.GetComponentData<VillagerTitles>(e).Announced : 0;
+                if (em.HasComponent<Captive>(e))
+                {
+                    Captive held = em.GetComponentData<Captive>(e);
+                    vd.captiveKillAt = held.AtCamp ? held.KillAt : em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds + Combat.CaptiveDays * WorldTime.DayLength;
+                }
                 if (em.HasComponent<Lent>(e)) vd.lentUntil = em.GetComponentData<Lent>(e).Until;
                 vd.ironTool = em.HasComponent<ToolGrade>(e) && em.GetComponentData<ToolGrade>(e).Iron;
                 if (em.HasComponent<TradeExperience>(e))
@@ -456,6 +497,9 @@ namespace Hearth.Village
                     });
             }
             if (dto.catchPolicy != 0) TrapperRules.Set(em, (CatchPolicy)dto.catchPolicy);
+            Defense.SetRules(em, new DefenseRules { Difficulty = (Difficulty)dto.difficulty, Stance = (Stance)dto.stance, HasRally = dto.hasRally, Rally = dto.rally.I, Alert = dto.alert });
+            if (dto.hasCamp) em.AddComponentData(colony, new OrcCamp { Location = new int2(dto.campX, dto.campZ), Raids = dto.raids, NextRaid = dto.nextRaid });
+            if (dto.raidComing) em.AddComponentData(colony, new RaidWarning { ArriveAt = dto.raidAt, Strength = dto.raidStrength, Chief = dto.raidChief });
             if (dto.pets != null)
                 foreach (PetDto pd in dto.pets)
                 {
@@ -480,6 +524,11 @@ namespace Hearth.Village
                         em.SetComponentData(a, an);
                     }
                 }
+            if (dto.knownRegions != null && dto.knownRegions.Count >= 2)
+            {
+                DynamicBuffer<KnownRegion> known = em.HasBuffer<KnownRegion>(colony) ? em.GetBuffer<KnownRegion>(colony) : em.AddBuffer<KnownRegion>(colony);
+                for (int i = 0; i + 1 < dto.knownRegions.Count; i += 2) known.Add(new KnownRegion { Region = new int2(dto.knownRegions[i], dto.knownRegions[i + 1]) });
+            }
             if (dto.fauna != null && dto.fauna.Count >= 4)
             {
                 DynamicBuffer<FaunaPopulation> wild = em.HasBuffer<FaunaPopulation>(colony) ? em.GetBuffer<FaunaPopulation>(colony) : em.AddBuffer<FaunaPopulation>(colony);
@@ -506,6 +555,12 @@ namespace Hearth.Village
             em.SetComponentData(colony, new ColonyClock { TimeScale = dto.timeScale });
             if (!em.HasComponent<ColonyMilestones>(colony)) em.AddComponent<ColonyMilestones>(colony);
             em.SetComponentData(colony, new ColonyMilestones { Reached = dto.milestones });
+            if (dto.unlockFlags != 0 || dto.foraged != 0)
+            {
+                var unlocks = new ColonyUnlocks { Flags = dto.unlockFlags, Foraged = dto.foraged };
+                if (em.HasComponent<ColonyUnlocks>(colony)) em.SetComponentData(colony, unlocks);
+                else em.AddComponentData(colony, unlocks);
+            }
             using (var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState)))
             {
                 VoxelWorldState state = stateQuery.GetSingleton<VoxelWorldState>();
@@ -627,6 +682,21 @@ namespace Hearth.Village
                 if (v.illness > 0f) em.AddComponentData(e, new Illness { Severity = v.illness, Until = v.illUntil });
                 if (v.partner != 0) em.AddComponentData(e, new Family { PartnerId = v.partner, HappyDays = v.happyDays, Children = v.children });
                 if (v.childAge >= 0f) em.AddComponentData(e, new Child { AgeDays = v.childAge });
+                if (v.helmet || v.vest) em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest });
+                if (v.knockedUntil > 0) em.AddComponentData(e, new KnockedOut { DiesAt = v.knockedUntil });
+                if (v.awayUntil > 0) em.AddComponentData(e, new Away { ReturnAt = v.awayUntil, Region = new int2(v.awayX, v.awayZ), Gate = v.awayGate.I, Rescue = v.awayRescue });
+                if (v.captiveKillAt > 0) em.AddComponentData(e, new Captive { AtCamp = true, KillAt = v.captiveKillAt });
+                if (v.deeds != null && v.deeds.Count >= 2)
+                {
+                    DynamicBuffer<VillagerDeed> deeds = em.HasBuffer<VillagerDeed>(e) ? em.GetBuffer<VillagerDeed>(e) : em.AddBuffer<VillagerDeed>(e);
+                    deeds.Clear();
+                    for (int i = 0; i + 1 < v.deeds.Count; i += 2) deeds.Add(new VillagerDeed { Kind = (DeedKind)v.deeds[i], Count = v.deeds[i + 1] });
+                }
+                if (v.titlesTold != 0)
+                {
+                    if (em.HasComponent<VillagerTitles>(e)) em.SetComponentData(e, new VillagerTitles { Announced = v.titlesTold });
+                    else em.AddComponentData(e, new VillagerTitles { Announced = v.titlesTold });
+                }
                 if (v.id > 0)
                 {
                     villager.Id = v.id; // messages and later records point at villagers by id
@@ -838,6 +908,14 @@ namespace Hearth.Village
                     if (a.Pen == e) { pd.animals++; pd.wool.Add(a.Wool); }
                 list.Add(pd);
             }
+            return list;
+        }
+
+        static List<int> KnownOf(EntityManager em, Entity colony)
+        {
+            var list = new List<int>();
+            if (!em.HasBuffer<KnownRegion>(colony)) return list;
+            foreach (KnownRegion k in em.GetBuffer<KnownRegion>(colony)) { list.Add(k.Region.x); list.Add(k.Region.y); }
             return list;
         }
 

@@ -66,6 +66,8 @@ namespace Hearth.Voxels.Construction
 
         /// <summary>A site was finished this frame: the building view takes in its roof and walls.</summary>
         static bool s_finishedOne;
+        /// <summary>Sites finished so far (all worlds): something new stands, so ways may have opened.</summary>
+        public static int Finished;
 
         protected override void OnUpdate()
         {
@@ -251,7 +253,7 @@ namespace Hearth.Voxels.Construction
 
             if (remaining == 0 && towers.Length == 0)
             {
-                if (site.Status != SiteStatus.Complete) s_finishedOne = true;
+                if (site.Status != SiteStatus.Complete) { s_finishedOne = true; Finished++; }
                 site.Status = SiteStatus.Complete;
                 site.Reason = BlockReason.None;
             }

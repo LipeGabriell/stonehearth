@@ -49,6 +49,10 @@ namespace Hearth.Village
         HasACold = 33,
         PlayedWithPet = 34,
         HasAFamily = 35,
+        /// <summary>Someone from the village died (the orcs): heavy, and it lasts days.</summary>
+        Mourning = 36,
+        /// <summary>Passed by the square's statue or fountain.</summary>
+        LovelySquare = 37,
     }
 
     /// <summary>
@@ -112,6 +116,8 @@ namespace Hearth.Village
             ThoughtKind.HasACold => "Está resfriado",
             ThoughtKind.PlayedWithPet => "Brincou com o mascote",
             ThoughtKind.HasAFamily => "Tem uma família",
+            ThoughtKind.Mourning => "De luto",
+            ThoughtKind.LovelySquare => "Passou pela praça",
             _ => "",
         };
 
@@ -134,6 +140,8 @@ namespace Hearth.Village
             ThoughtKind.Hungry or ThoughtKind.Starving => "A barriga está roncando…",
             ThoughtKind.Tired or ThoughtKind.Exhausted => "Preciso descansar um pouco.",
             ThoughtKind.Weak => "Ando me sentindo fraco.",
+            ThoughtKind.Mourning => "Sinto falta de quem se foi.",
+            ThoughtKind.LovelySquare => "Que praça bonita a nossa!",
             _ => "Dia tranquilo na vila.",
         };
 
@@ -175,6 +183,8 @@ namespace Hearth.Village
             ThoughtKind.HasACold => -4,
             ThoughtKind.PlayedWithPet => 4,
             ThoughtKind.HasAFamily => 3,
+            ThoughtKind.Mourning => -12,
+            ThoughtKind.LovelySquare => 5,
             _ => 0,
         };
 
@@ -195,6 +205,8 @@ namespace Hearth.Village
             ThoughtKind.FavouriteThingNearby => 1f,
             ThoughtKind.SatInAFineChair => 0.5f,
             ThoughtKind.PlayedWithPet => 0.5f,
+            ThoughtKind.Mourning => 3f,
+            ThoughtKind.LovelySquare => 0.5f,
             _ => 0f,
         };
 

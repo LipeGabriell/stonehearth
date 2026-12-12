@@ -270,6 +270,7 @@ namespace Hearth.Client
             _planting = false;
 
             Entity firstPile = ColonySetup.StartColony(em, Banner, (uint)_seed, settlers: _settlers, kit: _ui.ChosenKit, origin: _ui.ChosenOrigin);
+            Defense.SetRules(em, new DefenseRules { Difficulty = _ui.ChosenDifficulty });
             Expedition.Plan expedition = Expedition.Take(SaveSlots.Root);
             if (expedition != null && em.Exists(firstPile))
             {

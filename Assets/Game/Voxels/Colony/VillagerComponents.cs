@@ -201,6 +201,9 @@ namespace Hearth.Village
             Profession.Archer => Body * 10 + Courage * 0.3f + Curiosity * 0.2f,
             Profession.Knight => Body * 10 + Courage * 0.4f + Stamina * 0.3f,
             Profession.Healer => Spirit * 10 + Compassion * 0.5f,
+            Profession.Cartographer => Mind * 10 + Curiosity * 0.5f,
+            Profession.Potter => Mind * 10 + Diligence * 0.3f + Willpower * 0.2f,
+            Profession.Weaver => Mind * 10 + Diligence * 0.4f + Compassion * 0.1f,
             _ => 0f,
         };
 
@@ -349,6 +352,12 @@ namespace Hearth.Village
         Shear,
         /// <summary>Checking the snares out in the wild (Target the spot).</summary>
         CheckSnares,
+        /// <summary>A fighter going for a raider, or holding round the rally point (Entity the raider, or none).</summary>
+        Defend,
+        /// <summary>Helping a knocked-down villager up (Entity them).</summary>
+        HelpUp,
+        /// <summary>A fighter picking up a helmet or vest from the stock (Item).</summary>
+        Equip,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to
@@ -819,6 +828,15 @@ namespace Hearth.Village
             PartKind.Beehive => Cost(Item.Plank, 3, Item.Grain, 1),
             PartKind.Fence => Cost(Item.Plank, 1),
             PartKind.Gate => Cost(Item.Plank, 3),
+            PartKind.Watchtower => Cost(Item.Log, 4, Item.Plank, 6),
+            PartKind.Trap => Cost(Item.Plank, 1, Item.Snare, 1),
+            PartKind.TrophyStand => Cost(Item.Trophy, 1, Item.Plank, 1),
+            PartKind.Statue => Cost(Item.Stone, 14),
+            PartKind.Fountain => Cost(Item.Stone, 12, Item.IronBar, 1), // the pipe
+            PartKind.Loom => Cost(Item.Plank, 5),
+            PartKind.Kiln => Cost(Item.Clay, 6, Item.Stone, 2),
+            PartKind.Vase => Cost(Item.Vase, 1),
+            PartKind.ClothBanner => Cost(Item.Cloth, 2, Item.Plank, 1),
             PartKind.Rug => Cost(Item.Grain, 3),            // a woven straw rug
             PartKind.FlowerPot => Cost(Item.Stone, 2, Item.Berries, 1),
             PartKind.Lamp => Cost(Item.Plank, 1, Item.Coal, 1),

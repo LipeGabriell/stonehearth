@@ -343,6 +343,17 @@ namespace Hearth.Voxels.Construction
             return check;
         }
 
+        /// <summary>A roof alone over walls already standing (the roof tool). It must rest on
+        /// something: over open ground it is refused as floating.</summary>
+        public static PlanCheck SubmitRoof(EntityManager em, in RoomSpec spec, out Entity site, int builders = DefaultBuilders)
+        {
+            var plan = new NativeList<PlannedVoxel>(256, Allocator.Temp);
+            BuildPlanner.Roof(spec, plan);
+            PlanCheck check = Submit(em, plan, out site, builders);
+            plan.Dispose();
+            return check;
+        }
+
         /// <summary>Trees standing in a room's way (their trunk, branches or crown in its walls and
         /// roof, or in the room round it its scaffolding needs) are marked for felling, as a player
         /// would have to: leaves are solid, and a crown over the roof leaves no place for scaffolds.</summary>

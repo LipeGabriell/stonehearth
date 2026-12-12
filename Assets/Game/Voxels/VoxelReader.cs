@@ -19,17 +19,21 @@ namespace Hearth.Voxels
         // Read only; a native map, so it can go into a job as [ReadOnly] with the rest of the walk.
         NativeHashMap<int3, Entity> _objects;
         NativeHashSet<int3> _passable;
-        // Last subchunk read: most lookups of a tool or system stay in the same one. Only the
-        // entity is cached: a buffer handle would be invalidated by any structural change.
-        int3 _lastSub;
-        Entity _lastEntity;
-        DynamicBuffer<VoxelCell> _lastCells;
-        int _lastOrderVersion;
-        bool _hasLast;
+        // The last few subchunks read (a walk or a tool keeps crossing subchunk borders): eight
+        // slots, one for each corner of a 2 x 2 x 2 block of subchunks, so neighbours never evict
+        // each other. Only valid until a structural change, which bumps EntityOrderVersion.
+        struct Cached
+        {
+            public int3 Sub;
+            public DynamicBuffer<VoxelCell> Cells;
+            public int Order;
+            public byte Valid;
+        }
+        FixedList4096Bytes<Cached> _cache;
 
         public VoxelWorldConfig Config => _config;
         /// <summary>The world has roads (see RoadIndex).</summary>
-        public bool Roads;
+        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.U1)] public bool Roads;
 
         public static VoxelReader Create(EntityManager em)
         {
@@ -72,18 +76,19 @@ namespace Hearth.Voxels
         {
             if (!VoxelMath.IsVoxelInWorld(voxel, _config)) return BlockIds.Air;
             int3 sub = VoxelMath.WorldToSubchunk(voxel, _config.SubchunkSize);
-            // The buffer handle stays valid until a structural change, which bumps EntityOrderVersion.
             int order = _em.EntityOrderVersion;
-            if (!_hasLast || !sub.Equals(_lastSub) || order != _lastOrderVersion)
+            if (_cache.Length == 0) _cache.Length = 8;
+            int slot = (sub.x & 1) | ((sub.y & 1) << 1) | ((sub.z & 1) << 2);
+            ref Cached c = ref _cache.ElementAt(slot);
+            if (c.Valid == 0 || !c.Sub.Equals(sub) || c.Order != order)
             {
                 if (!_loaded.TryGetValue(sub, out Entity entity) || !_em.Exists(entity)) return BlockIds.Air;
-                _lastEntity = entity;
-                _lastCells = _em.GetBuffer<VoxelCell>(entity, true);
-                _lastOrderVersion = order;
-                _lastSub = sub;
-                _hasLast = true;
+                c.Cells = _em.GetBuffer<VoxelCell>(entity, true);
+                c.Sub = sub;
+                c.Order = order;
+                c.Valid = 1;
             }
-            return _lastCells[VoxelMath.LocalIndex(voxel - sub * _config.SubchunkSize, _config.SubchunkSize)].Block;
+            return c.Cells[VoxelMath.LocalIndex(voxel - sub * _config.SubchunkSize, _config.SubchunkSize)].Block;
         }
 
         /// <summary>How much water stands in a loaded voxel (0 if none, unloaded or the subchunk has no water layer).</summary>

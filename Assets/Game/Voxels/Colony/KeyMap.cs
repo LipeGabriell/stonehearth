@@ -13,6 +13,7 @@ namespace Hearth.Village
         LayerDown, LayerUp, Surface,
         Names, BuildingView, Rotate,
         CameraForward, CameraBack, CameraLeft, CameraRight, TurnLeft, TurnRight,
+        Defense,
     }
 
     /// <summary>
@@ -35,6 +36,7 @@ namespace Hearth.Village
             { GameAction.Names, "N" }, { GameAction.BuildingView, "V" }, { GameAction.Rotate, "R" },
             { GameAction.CameraForward, "W" }, { GameAction.CameraBack, "S" }, { GameAction.CameraLeft, "A" }, { GameAction.CameraRight, "D" },
             { GameAction.TurnLeft, "Q" }, { GameAction.TurnRight, "E" },
+            { GameAction.Defense, "U" },
         };
 
         readonly Dictionary<GameAction, string> _keys = new Dictionary<GameAction, string>(Defaults);
@@ -70,6 +72,7 @@ namespace Hearth.Village
             GameAction.CameraLeft => "Câmera: esquerda",
             GameAction.CameraRight => "Câmera: direita",
             GameAction.TurnLeft => "Câmera: girar à esquerda",
+            GameAction.Defense => "Defesa",
             _ => "Câmera: girar à direita",
         };
 

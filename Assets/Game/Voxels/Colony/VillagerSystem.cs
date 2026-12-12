@@ -25,7 +25,9 @@ namespace Hearth.Village
         public const float ThinkInterval = 0.4f;
         /// <summary>Path search work per frame (A* nodes). Past it, the remaining villagers think next
         /// frame instead, so a crowd deciding at once does not make the frame hitch.</summary>
-        public const int PathBudget = 6000;
+        /// <summary>Path search nodes a frame may spend before new decisions wait for the next one
+        /// (a decision may start one more full search on top: one long search a frame at most).</summary>
+        public const int PathBudget = 3000;
         int _rotate;
         const float UnreachableSeconds = 20f;
 
@@ -38,7 +40,8 @@ namespace Hearth.Village
         float _dt;
         double _now;
         int _mayorId;
-        bool _festival, _cozyPath, _craftPath, _storm, _snowing, _raining, _anyPets;
+        bool _festival, _cozyPath, _craftPath, _storm, _snowing, _raining, _anyPets, _anyKnockedOut, _raid, _anyAway, _anyCaptive;
+        DefenseRules _defense;
         ColonySetup.Origin _origin;
         /// <summary>Retired villagers per trade (Profession index), counted each frame.</summary>
         readonly int[] _retiredBy = new int[16];
@@ -95,6 +98,12 @@ namespace Hearth.Village
             _snowing = WeatherSystem.KindNow(EntityManager) == WeatherKind.Snow;
             _raining = WeatherSystem.IsRaining(EntityManager);
             using (var petQuery = EntityManager.CreateEntityQuery(typeof(Pet))) _anyPets = !petQuery.IsEmpty;
+            using (var koQuery = EntityManager.CreateEntityQuery(typeof(KnockedOut))) _anyKnockedOut = !koQuery.IsEmpty;
+            using (var awayQuery = EntityManager.CreateEntityQuery(typeof(Away))) _anyAway = !awayQuery.IsEmpty;
+            using (var captiveQuery = EntityManager.CreateEntityQuery(typeof(Captive))) _anyCaptive = !captiveQuery.IsEmpty;
+            using (var raidQuery = EntityManager.CreateEntityQuery(typeof(Raider))) _raid = !raidQuery.IsEmpty;
+            _defense = Defense.Rules(EntityManager);
+            CheerBySquare();
             FindLights();
             _festival = Spending.FestivalOn(EntityManager);
             _cozyPath = TownPaths.Has(EntityManager, TownPath.Cozy);
@@ -133,9 +142,37 @@ namespace Hearth.Village
             {
                 Entity v = villagers[(n + _rotate) % villagers.Length];
                 if (!em.Exists(v)) continue;
+                if (_anyAway && em.HasComponent<Away>(v))
+                {
+                    DropTask(v);
+                    // Away on a journey: not here, not eating, not working; back at the set time.
+                    Away away = em.GetComponentData<Away>(v);
+                    if (_now >= away.ReturnAt)
+                    {
+                        if (away.Rescue) Defense.ReturnFromRescue(em, v);
+                        else Journeys.Return(em, v, (uint)(_now * 13.0) + (uint)v.Index);
+                    }
+                    continue;
+                }
+                if (_anyCaptive && em.HasComponent<Captive>(v))
+                {
+                    DropTask(v);
+                    // Carried off by the orcs: not here until ransomed or rescued.
+                    SetStatus(v, "preso(a) no acampamento dos orcs");
+                    continue;
+                }
                 UpdateNeeds(v);
+                if (_anyKnockedOut && em.HasComponent<KnockedOut>(v))
+                {
+                    // Fallen in a fight: lying there wounded until someone treats them.
+                    DropTask(v);
+                    em.SetComponentData(v, new PathState());
+                    SetStatus(v, "ferido(a) no chão, precisa de tratamento");
+                    continue;
+                }
                 Explore(v);
                 PathState path = em.GetComponentData<PathState>(v);
+                if (path.Active && _raid && !Chase(v)) path.Active = false; // close enough: stand and fight
                 if (path.Active)
                 {
                     Move(v);
@@ -377,13 +414,106 @@ namespace Hearth.Village
                     feet = free;
                 }
             }
-            if (!Nav.FindPath(ref _w, feet, goals, _path))
+            // Somewhere that could not be reached a moment ago is not searched for again at once:
+            // each failure waits twice as long (20 s, 40 s, ... up to MaxWayBack), a success forgets it.
+            // Something new got built (a ladder, stairs, a wall gone): every way is worth a new look.
+            if (_finishedSeen != Hearth.Voxels.Construction.ConstructionSystem.Finished)
+            {
+                _finishedSeen = Hearth.Voxels.Construction.ConstructionSystem.Finished;
+                _noWay.Clear();
+            }
+            // Somewhere that could not be reached a moment ago is not searched for again until the
+            // ground around it has changed (a scaffold, a ladder, a wall taken down: after a short
+            // pause) or, if nothing changes there, until its wait runs out.
+            // Remembered per goals and per starting place (its subchunk): from somewhere else the
+            // way may well exist, and the ground watched for changes is round both ends.
+            ulong key = GoalsKey(goals, feet);
+            if (_noWay.TryGetValue(key, out NoWay no) && _now < no.Until
+                && (_now < no.Failed + RetryAfterAChange || EditsNear(goals, feet) == no.Edits))
                 return false;
+            if (!Nav.FindPath(ref _w, feet, goals, _path))
+            {
+                int strikes = _noWay.TryGetValue(key, out no) && _now - no.Until < MaxWayBack ? no.Strikes + 1 : 1;
+                _noWay[key] = new NoWay
+                {
+                    Until = _now + math.min(UnreachableSeconds * (1 << math.min(strikes - 1, 5)), MaxWayBack),
+                    Failed = _now,
+                    Strikes = strikes,
+                    Edits = EditsNear(goals, feet),
+                };
+                if (_noWay.Count > 4096) ForgetOldNoWays();
+                return false;
+            }
+            _noWay.Remove(key);
             DynamicBuffer<PathStep> steps = em.GetBuffer<PathStep>(v);
             steps.Clear();
             foreach (int3 cell in _path) steps.Add(new PathStep { Cell = cell });
             em.SetComponentData(v, new PathState { Next = 0, Active = steps.Length > 0 });
             return true;
+        }
+
+        /// <summary>Places that could not be reached (by the set of goals asked for): when to try
+        /// again, and how many times running it failed.</summary>
+        struct NoWay
+        {
+            public double Until, Failed;
+            public int Strikes;
+            /// <summary>The edit count of the ground around the goals when it failed.</summary>
+            public int Edits;
+        }
+
+        readonly Dictionary<ulong, NoWay> _noWay = new Dictionary<ulong, NoWay>();
+        const double MaxWayBack = 600.0;
+        /// <summary>After the ground near the goals changed, a new try waits at least this long.</summary>
+        const double RetryAfterAChange = 3.0;
+
+        /// <summary>How many edits the subchunks holding the first goals (and those just above and
+        /// below) have had: it moves when something is built or dug near them.</summary>
+        EntityQuery _voxelWorld;
+
+        int EditsNear(List<int3> goals, int3 start)
+        {
+            EntityManager em = EntityManager;
+            if (_voxelWorld == default) _voxelWorld = em.CreateEntityQuery(typeof(VoxelWorldState), typeof(VoxelWorldConfig));
+            if (_voxelWorld.IsEmpty) return 0;
+            NativeHashMap<int3, Entity> loaded = _voxelWorld.GetSingleton<VoxelWorldState>().LoadedSubchunks;
+            int3 size = _voxelWorld.GetSingleton<VoxelWorldConfig>().SubchunkSize;
+            int sum = 0;
+            int3 last = new int3(int.MinValue);
+            for (int g = -1; g < goals.Count && g < 4; g++)
+            {
+                int3 sub = VoxelMath.WorldToSubchunk(g < 0 ? start : goals[g], size);
+                if (sub.Equals(last)) continue;
+                last = sub;
+                for (int dy = -1; dy <= 1; dy++)
+                    if (loaded.TryGetValue(sub + new int3(0, dy, 0), out Entity e) && em.HasComponent<SubchunkVersion>(e))
+                        sum = sum * 31 + (int)em.GetComponentData<SubchunkVersion>(e).EditVersion;
+            }
+            return sum;
+        }
+        int _finishedSeen;
+
+        static ulong GoalsKey(List<int3> goals, int3 start)
+        {
+            int3 from = start >> 4; // the starting subchunk
+            ulong h = 1469598103934665603UL ^ (ulong)goals.Count;
+            h = (h ^ (uint)from.x) * 1099511628211UL;
+            h = (h ^ (uint)from.y) * 1099511628211UL;
+            h = (h ^ (uint)from.z) * 1099511628211UL;
+            foreach (int3 g in goals)
+            {
+                h = (h ^ (uint)g.x) * 1099511628211UL;
+                h = (h ^ (uint)g.y) * 1099511628211UL;
+                h = (h ^ (uint)g.z) * 1099511628211UL;
+            }
+            return h;
+        }
+
+        void ForgetOldNoWays()
+        {
+            var old = new List<ulong>();
+            foreach (var pair in _noWay) if (_now > pair.Value.Until + MaxWayBack) old.Add(pair.Key);
+            foreach (ulong k in old) _noWay.Remove(k);
         }
 
         bool StartWalk(Entity v, int3 goal)
@@ -463,6 +593,51 @@ namespace Hearth.Village
             if (_reserved.TryGetValue(voxel, out Entity owner) && owner != v && EntityManager.Exists(owner)) return false;
             _reserved[voxel] = v;
             return true;
+        }
+
+        float _squareTimer;
+        readonly List<float3> _monuments = new List<float3>();
+
+        /// <summary>Every couple of seconds: whoever is near the square's statue or fountain has a
+        /// good thought about it.</summary>
+        void CheerBySquare()
+        {
+            _squareTimer -= _dt;
+            if (_squareTimer > 0f) return;
+            _squareTimer = 2f;
+            EntityManager em = EntityManager;
+            _monuments.Clear();
+            using (var q = em.CreateEntityQuery(typeof(MechanicalPart)))
+            using (var parts = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in parts)
+                {
+                    MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
+                    if (!PartCatalog.IsMonument(p.Kind) || !MechanicsSystem.IsBuilt(em, e)) continue;
+                    float half = p.Kind == PartKind.Fountain ? 1.5f : 1f;
+                    _monuments.Add((float3)p.Anchor + new float3(half, 0f, half));
+                }
+            if (_monuments.Count == 0) return;
+            using NativeArray<Entity> people = _villagers.ToEntityArray(Allocator.Temp);
+            foreach (Entity v in people)
+            {
+                if (!em.HasBuffer<Thought>(v) || em.HasComponent<Away>(v) || em.HasComponent<Captive>(v)) continue;
+                float3 at = em.GetComponentData<VillagerBody>(v).Position;
+                foreach (float3 m in _monuments)
+                    if (math.distance(at.xz, m.xz) <= 7f && math.abs(at.y - m.y) < 4f)
+                    {
+                        Thoughts.Add(em, v, ThoughtKind.LovelySquare, _now);
+                        break;
+                    }
+            }
+        }
+
+        /// <summary>Whatever they were doing stops (away, carried off, lying wounded): what they
+        /// had claimed is let go.</summary>
+        void DropTask(Entity v)
+        {
+            if (EntityManager.GetComponentData<VillagerTask>(v).Kind == TaskKind.None) return;
+            ReleaseAll(v);
+            EntityManager.SetComponentData(v, new VillagerTask());
         }
 
         bool IsReserved(int3 voxel, Entity v) =>

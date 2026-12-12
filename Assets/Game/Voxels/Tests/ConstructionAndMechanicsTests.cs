@@ -361,6 +361,111 @@ namespace Hearth.Voxels.Tests
             StringAssert.Contains("sem apoio", floating.ToString());
         }
 
+        /// <summary>Builds a site to the end, checking on the way that nothing built floats.</summary>
+        void BuildToTheEnd(Entity site, NativeList<PlannedVoxel> plan, int most = 6000)
+        {
+            for (int tick = 0; tick < most; tick++)
+            {
+                Tick();
+                ConstructionSite state = _em.GetComponentData<ConstructionSite>(site);
+                if (state.Status == SiteStatus.Complete) break;
+                Assert.AreNotEqual(SiteStatus.Blocked, state.Status, $"blocked: {state.Describe()} at {state.ReasonVoxel}");
+                if (tick % 20 == 0) AssertNothingFloats(plan);
+            }
+            Assert.AreEqual(SiteStatus.Complete, _em.GetComponentData<ConstructionSite>(site).Status);
+        }
+
+        [Test]
+        public void ADraggedRoom_IsTheSizeDragged_AndAHipRoofCoversItWithoutFloating()
+        {
+            RoomSpec style = SmallHouse();
+            style.RoofStyle = RoofStyle.Hip;
+            // Dragged from the far corner back: seven by five.
+            RoomSpec room = RoomSpec.FromDrag(new int3(28, Floor, 26), new int3(22, Floor, 22), style);
+            Assert.AreEqual(new int2(7, 5), room.Size);
+            Assert.AreEqual(new int3(22, Floor, 22), room.Corner);
+            Assert.AreEqual(new int2(RoomSpec.MinDrag, RoomSpec.MinDrag), RoomSpec.FromDrag(new int3(30, Floor, 30), new int3(30, Floor, 30), style).Size, "a click is the smallest room");
+
+            NativeList<PlannedVoxel> plan = Plan(room);
+            int3 lo = new int3(int.MaxValue), hi = new int3(int.MinValue);
+            var covered = new System.Collections.Generic.HashSet<int2>();
+            foreach (PlannedVoxel p in plan)
+            {
+                if (p.Stage == BuildStage.Walls && p.Block == room.Wall && p.Voxel.y <= Floor + room.WallHeight)
+                {
+                    lo = math.min(lo, p.Voxel);
+                    hi = math.max(hi, p.Voxel);
+                }
+                if (p.Stage == BuildStage.Roof) covered.Add(p.Voxel.xz);
+            }
+            Assert.AreEqual(new int2(22, 22), lo.xz, "the walls stand where the drag began");
+            Assert.AreEqual(new int2(28, 26), hi.xz, "and end where it ended: 7 × 5");
+            for (int x = 21; x <= 29; x++)
+            for (int z = 21; z <= 27; z++)
+                Assert.IsTrue(covered.Contains(new int2(x, z)), $"the four-sided roof covers ({x}, {z}), overhang included");
+            VoxelReader reader = VoxelReader.Create(_em);
+            Assert.IsTrue(BuildPlanner.Check(plan.AsArray(), ref reader).Ok, "nothing floats");
+
+            Colony.SetStock(_em, new ColonyStock { Plank = 2000, Stone = 2000 });
+            Assert.IsTrue(ConstructionApi.SubmitRoom(_em, room, out Entity site, builders: 4).Ok);
+            BuildToTheEnd(site, plan);
+            Assert.AreEqual(BlockIds.RoofTiles, Block(new int3(25, Floor + room.WallHeight + 3, 24)), "the ridge is up");
+            plan.Dispose();
+        }
+
+        [Test]
+        public void AnOpenSide_KeepsItsCornerPostsAndABeam_AndTheRoofStillStands()
+        {
+            RoomSpec room = SmallHouse(); // 7 × 6 at (20, 20), the door at the front
+            room.OpenSides = 1 << 2;      // the back left open: a porch
+            int top = Floor + room.WallHeight, back = room.Corner.z + room.Size.y - 1;
+            NativeList<PlannedVoxel> plan = Plan(room);
+            bool leftPost = false, rightPost = false;
+            foreach (PlannedVoxel p in plan)
+            {
+                if (p.Block != room.Wall || p.Voxel.z != back || p.Voxel.y > top) continue;
+                bool corner = p.Voxel.x == 20 || p.Voxel.x == 26;
+                Assert.IsTrue(corner || p.Voxel.y == top, $"only posts and the beam on the open side, not {p.Voxel}");
+                if (p.Voxel.x == 20 && p.Voxel.y == Floor + 1) leftPost = true;
+                if (p.Voxel.x == 26 && p.Voxel.y == Floor + 1) rightPost = true;
+            }
+            Assert.IsTrue(leftPost && rightPost, "both corner posts reach the floor");
+            VoxelReader reader = VoxelReader.Create(_em);
+            Assert.IsTrue(BuildPlanner.Check(plan.AsArray(), ref reader).Ok, "the roof rests on posts and beam");
+            plan.Dispose();
+
+            // Blueprints keep it, and turning a blueprint turns the open side with its wall.
+            Blueprint bp = Blueprints.FromRooms("varanda", new[] { room });
+            RoomSpec turned = Blueprints.Place(bp, room.Corner, 1)[0];
+            Assert.AreEqual(1 << 3, turned.OpenSides, "the back, turned a quarter, is the left");
+        }
+
+        [Test]
+        public void ARoofAlone_RestsOnWallsAlreadyStanding_ButNotOnAir()
+        {
+            RoomSpec walls = SmallHouse();
+            walls.RoofStyle = RoofStyle.None;
+            Colony.SetStock(_em, new ColonyStock { Plank = 2000, Stone = 2000 });
+            NativeList<PlannedVoxel> plan = Plan(walls);
+            Assert.IsTrue(ConstructionApi.SubmitRoom(_em, walls, out Entity site, builders: 4).Ok);
+            BuildToTheEnd(site, plan);
+            plan.Dispose();
+
+            int top = walls.Corner.y + walls.WallHeight;
+            int3 far = walls.Corner + new int3(walls.Size.x - 1, 0, walls.Size.y - 1);
+            RoomSpec roof = RoomSpec.RoofOver(new int3(walls.Corner.x, top, walls.Corner.z), new int3(far.x, top, far.z), top, RoofStyle.Hip, BlockIds.RoofTiles, BlockIds.Planks);
+            Assert.AreEqual(walls.Size, roof.Size);
+            var roofPlan = new NativeList<PlannedVoxel>(256, Allocator.Temp);
+            BuildPlanner.Roof(roof, roofPlan);
+            Assert.IsTrue(ConstructionApi.SubmitRoof(_em, roof, out Entity roofSite, builders: 4).Ok, "a roof on the walls");
+            BuildToTheEnd(roofSite, roofPlan);
+            Assert.AreEqual(BlockIds.RoofTiles, Block(new int3(23, top + 1, 20)), "it sits on the front wall");
+            roofPlan.Dispose();
+
+            RoomSpec loose = RoomSpec.RoofOver(new int3(36, 0, 18), new int3(40, 0, 22), Floor + 5, RoofStyle.Flat, BlockIds.RoofTiles, BlockIds.Planks);
+            Assert.AreEqual(PlanProblem.Floating, ConstructionApi.SubmitRoof(_em, loose, out _).Problem, "over bare ground it would float");
+        }
+
         [Test]
         public void ATwoStoreyHouse_IsBuiltWithoutFloating_AndItsStairsLeadUp()
         {

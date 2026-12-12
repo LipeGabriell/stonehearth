@@ -134,6 +134,7 @@ namespace Hearth.Client
         /// <summary>Where the settlers come from, chosen on the embark screen.</summary>
         public ColonySetup.Origin ChosenOrigin = ColonySetup.Origin.Valley;
         public WorldSize ChosenWorldSize = WorldSize.Medium;
+        public Difficulty ChosenDifficulty = Difficulty.Normal;
 
         /// <summary>Pick the first four villagers among the rolled candidates.</summary>
         public void ShowEmbark(List<ColonySetup.Candidate> candidates, System.Action<List<ColonySetup.Candidate>> confirm, System.Action reroll)
@@ -273,6 +274,24 @@ namespace Hearth.Client
             }
             sizes.Add(Cozy.Text(WorldSizes.Description(ChosenWorldSize), 12f, Cozy.InkSoft));
             card.Add(sizes);
+            // How hard: peaceful has no raids; nobody dies in any of them.
+            var hard = Cozy.Row(6);
+            hard.style.marginTop = 6;
+            hard.style.alignItems = Align.Center;
+            hard.Add(Cozy.Text("Ataques:", 14f, Cozy.WoodDark, bold: true));
+            foreach ((string label, Difficulty d, string tip) in new[]
+            {
+                ("Pacífico", Difficulty.Peaceful, "Sem ataques de orcs."),
+                ("Normal", Difficulty.Normal, "Ataques anunciados de vez em quando. Quem cai precisa ser tratado, e os orcs sequestram."),
+                ("Desafiador", Difficulty.Challenging, "Ataques mais fortes e frequentes."),
+            })
+            {
+                Difficulty level = d;
+                Button b = Cozy.Button(label, () => { ChosenDifficulty = level; ShowEmbark(candidates, confirm, reroll); }, ChosenDifficulty == d ? Cozy.Honey : Cozy.CreamDark, 13f);
+                b.tooltip = tip;
+                hard.Add(b);
+            }
+            card.Add(hard);
             var buttons = Cozy.Row(8);
             buttons.style.marginTop = 10;
             buttons.Add(Cozy.Button("Sortear outros", reroll, Cozy.CreamDark, 16f));

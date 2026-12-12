@@ -60,6 +60,10 @@ namespace Hearth.Client
             Profession.Archer => Cozy.Hex(0x567046),
             Profession.Knight => Cozy.Hex(0x788096),
             Profession.Healer => Cozy.Hex(0xECE6D6),
+            Profession.Cartographer => Cozy.Hex(0x806896),
+            Profession.Potter => Cozy.Hex(0xB27054),
+            Profession.Weaver => Cozy.Hex(0x9678AA),
+            Profession.Beekeeper => Cozy.Hex(0xE6BA5C),
             _ => Color.clear,
         };
     }
@@ -148,6 +152,9 @@ namespace Hearth.Client
             Profession.Guard or Profession.Knight => "sword",
             Profession.Archer => "bow",
             Profession.Healer => "ladle",
+            Profession.Potter => "spatula",
+            Profession.Weaver => "spindle",
+            Profession.Beekeeper => "smoker",
             _ => "mallet",
         };
 

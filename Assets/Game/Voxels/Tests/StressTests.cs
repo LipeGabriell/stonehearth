@@ -28,6 +28,9 @@ namespace Hearth.Voxels.Tests
             readonly System.Diagnostics.Stopwatch _watch = new System.Diagnostics.Stopwatch();
             public double Worst;
             public int Slow, Frames;
+            /// <summary>Slow frames where path searching took more than half the frame.</summary>
+            public int SlowFromPaths;
+            public double WorstPathMs;
             public int3 Banner;
             public Entity Pile;
 
@@ -90,6 +93,7 @@ namespace Hearth.Voxels.Tests
             public void Tick(bool measure)
             {
                 long before = _watch.ElapsedTicks;
+                long searchBefore = Nav.SearchTicks;
                 if (measure) _watch.Start();
                 _streaming.Update(World.Unmanaged);
                 Run(_managed[0], measure);
@@ -100,8 +104,10 @@ namespace Hearth.Voxels.Tests
                 if (!measure) return;
                 _watch.Stop();
                 double ms = (_watch.ElapsedTicks - before) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                double pathMs = (Nav.SearchTicks - searchBefore) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
                 Worst = System.Math.Max(Worst, ms);
-                if (ms > 16.0) Slow++;
+                WorstPathMs = System.Math.Max(WorstPathMs, pathMs);
+                if (ms > 16.0) { Slow++; if (pathMs > ms * 0.5) SlowFromPaths++; }
                 Frames++;
             }
 
@@ -115,6 +121,8 @@ namespace Hearth.Voxels.Tests
                 _watch.Reset();
                 Worst = 0;
                 Slow = 0;
+                SlowFromPaths = 0;
+                WorstPathMs = 0;
                 Frames = 0;
             }
 
@@ -199,6 +207,7 @@ namespace Hearth.Voxels.Tests
 
             for (int i = 0; i < 90; i++) c.Tick(false); // warm up
             c.ResetClock();
+            Nav.FailureLog = new List<(int3, int3, int, bool)>();
             const int frames = 2700; // a minute and a half of play at 30 fps, six game minutes at 4x
             for (int i = 0; i < frames; i++)
             {
@@ -210,7 +219,9 @@ namespace Hearth.Voxels.Tests
                 }
             }
             c.AssertSane("the end");
-            Debug.Log($"[Stress] 40 villagers, every system, 4x: {c.Average:0.00} ms a frame on average, worst {c.Worst:0.0} ms, {c.Slow} frames over 16 ms; by system: {c.Costs()}");
+            Debug.Log($"[Stress] forty, failed searches: {FailureSummary(Nav.FailureLog)}");
+            Nav.FailureLog = null;
+            Debug.Log($"[Stress] 40 villagers, every system, 4x: {c.Average:0.00} ms a frame on average, worst {c.Worst:0.0} ms, {c.Slow} frames over 16 ms ({c.SlowFromPaths} of them mostly path search, worst search frame {c.WorstPathMs:0.0} ms); by system: {c.Costs()}");
             Assert.Less(c.Average, 10.0, "the whole simulation per frame with forty villagers");
             Assert.LessOrEqual(c.Slow, 8, "only rare hitches");
         }
@@ -274,6 +285,29 @@ namespace Hearth.Voxels.Tests
             Debug.Log($"[Stress] 3000 items, 20 haulers: {c.Average:0.00} ms a frame, worst {c.Worst:0.0} ms, {onGround} still on the ground after 80 s; by system: {c.Costs()}");
             Assert.Less(c.Average, 8.0, "hauling thousands of items stays cheap");
             Assert.Less(onGround, 3000, "and they get on with it");
+        }
+
+        /// <summary>What the failed searches were after: how many, how many gave up at the budget,
+        /// how many different goals, the commonest ones and how far they were.</summary>
+        static string FailureSummary(List<(int3 Start, int3 Goal, int Goals, bool Capped)> log)
+        {
+            if (log == null || log.Count == 0) return "none";
+            var byGoal = new Dictionary<int3, int>();
+            int capped = 0, many = 0;
+            float far = 0f;
+            foreach (var f in log)
+            {
+                byGoal.TryGetValue(f.Goal, out int n);
+                byGoal[f.Goal] = n + 1;
+                if (f.Capped) capped++;
+                if (f.Goals > 1) many++;
+                far += math.distance(f.Start, f.Goal);
+            }
+            var top = new List<KeyValuePair<int3, int>>(byGoal);
+            top.Sort((a, b) => b.Value.CompareTo(a.Value));
+            var text = new System.Text.StringBuilder($"{log.Count} ({capped} at the budget, {many} with several goals), {byGoal.Count} different goals, {far / log.Count:0} voxels away on average; commonest:");
+            for (int i = 0; i < math.min(5, top.Count); i++) text.Append($" {top[i].Key} x{top[i].Value}");
+            return text.ToString();
         }
 
         static void Tick(Colony40 c, int n)
@@ -367,7 +401,8 @@ namespace Hearth.Voxels.Tests
             VoxelReader reader = VoxelReader.Create(em);
             var path = new List<int3>();
             var goal = new List<int3>(1);
-            int tried = 0, found = 0, worst = 0;
+            int tried = 0, found = 0, worst = 0, capped = 0, reachableBeyond = 0, beyondExpansions = 0;
+            long foundTotal = 0;
             long total = 0;
             var watch = new System.Diagnostics.Stopwatch();
             double worstMs = 0;
@@ -385,15 +420,30 @@ namespace Hearth.Voxels.Tests
                 bool ok = Nav.FindPath(ref reader, c.Banner, goal, path);
                 watch.Stop();
                 worstMs = System.Math.Max(worstMs, watch.Elapsed.TotalMilliseconds);
-                if (ok) found++;
+                if (ok) { found++; foundTotal += Nav.Expansions; }
+                else if (Nav.LastCapped)
+                {
+                    capped++;
+                    // How far was it really? The same search with a budget twenty times as big.
+                    Nav.Expansions = 0;
+                    bool far = Nav.FindPath(ref reader, c.Banner, goal, path, Nav.MaxExpansions * 20);
+                    if (far) reachableBeyond++;
+                    beyondExpansions = math.max(beyondExpansions, far ? Nav.Expansions : 0);
+                    Nav.Expansions = 0;
+                    Nav.FindPath(ref reader, c.Banner, goal, path); // back to the normal budget's numbers
+                }
                 total += Nav.Expansions;
                 worst = math.max(worst, Nav.Expansions);
             }
-            Debug.Log($"[Stress] long paths: {found}/{tried} found, {total / math.max(1, tried)} expansions on average, worst {worst}, worst {worstMs:0.0} ms");
+            Debug.Log($"[Stress] long paths: {found}/{tried} found, {tried - found - capped} with no way there (cliffs), {capped} given up at the budget ({reachableBeyond} of them reachable with up to {beyondExpansions} nodes); {total / math.max(1, tried)} expansions on average, worst {worst}, worst {worstMs:0.0} ms");
             Assert.Greater(tried, 12, "enough standing spots around");
-            Assert.GreaterOrEqual(found, tried * 3 / 4, "most of the land around is reachable");
-            Assert.Less(total / math.max(1, tried), Nav.MaxExpansions / 2, "the search stays well inside its cap on average");
-            Assert.Less(worstMs, 60.0, "and no single search stalls a frame for long");
+            Assert.Greater(found, tried / 3, "a good part of the land around is reachable");
+            // Terraced land leaves islands no one can walk to (cliffs with no way up): a search
+            // there runs to its budget. What matters is that the budget never cuts off a way that
+            // exists: none of those is reachable even with twenty times the budget.
+            Assert.AreEqual(0, reachableBeyond, "the budget never gives up on a place that can be reached");
+            Assert.Less(foundTotal / math.max(1, found), Nav.MaxExpansions / 2, "a way that exists is found well inside the cap");
+            Assert.Less(worstMs, 25.0, "and no single search stalls a frame for long");
         }
     }
 }

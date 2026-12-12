@@ -223,6 +223,7 @@ namespace Hearth.Client
             new Command("colher", "Colher", "icons/lumber", GameAction.Chop),
             new Command("zonas", "Zonas", "icons/farm", GameAction.Zones),
             new Command("oficios", "Ofícios", "items/hammer", GameAction.Trades, true),
+            new Command("defesa", "Defesa", "items/sword", GameAction.Defense, true),
             new Command("vizinhos", "Vizinhos", "icons/church", GameAction.Neighbours),
             new Command("diario", "Diário", "icons/book", GameAction.Diary),
         };
@@ -300,6 +301,7 @@ namespace Hearth.Client
                 case "colocar":
                 case "colher":
                 case "zonas":
+                case "defesa":
                     ToggleSubmenu(id);
                     break;
                 case "cidade": ToggleWindow("cidade", "Geral"); break;
@@ -332,23 +334,52 @@ namespace Hearth.Client
             switch (kind)
             {
                 case "construir":
-                    string[] names = { "Casinha 7×6", "Casa 9×7", "Casarão 12×9" };
-                    for (int i = 0; i < names.Length; i++)
+                    AddSubButton("Cômodo (arraste)", "icons/house", false, "", () =>
                     {
-                        int size = i;
-                        AddSubButton(names[i], "icons/house", false, "", () =>
-                        {
-                            ToolController.Instance.HouseSize = size;
-                            ToolController.Instance.HouseStoreys = 1;
-                            UseTool(Tool.House);
-                        });
-                    }
-                    AddSubButton("Sobrado 9×7 (2 andares)", "icons/house", false, "", () =>
+                        ToolController.Instance.HouseStoreys = 1;
+                        UseTool(Tool.House);
+                    });
+                    AddSubButton("Sobrado (arraste, 2 andares)", "icons/house", false, "", () =>
                     {
-                        ToolController.Instance.HouseSize = 1;
                         ToolController.Instance.HouseStoreys = 2;
                         UseTool(Tool.House);
                     });
+                    AddSubButton("Telhado (arraste sobre as paredes)", "icons/house", false, "", () => UseTool(Tool.Roof));
+                    {
+                        // The roof's shape, for new rooms and for the roof tool.
+                        var roofs = Cozy.Column();
+                        roofs.style.marginLeft = 10;
+                        roofs.Add(Cozy.Text("Telhado:", 11f, Cozy.InkSoft, bold: true));
+                        var row = Cozy.Row(2);
+                        foreach ((string label, RoofStyle style) in new[]
+                        {
+                            ("Duas águas", RoofStyle.Gable), ("Quatro águas", RoofStyle.Hip), ("Plano", RoofStyle.Flat), ("Nenhum", RoofStyle.None),
+                        })
+                        {
+                            RoofStyle chosen = style;
+                            row.Add(Cozy.Button(label, () => { ToolController.Instance.HouseRoof = chosen; OpenSubmenu("construir"); },
+                                ToolController.Instance != null && ToolController.Instance.HouseRoof == chosen ? Cozy.Honey : Cozy.CreamDark, 11f));
+                        }
+                        roofs.Add(row);
+                        _submenu.Add(roofs);
+                    }
+                    {
+                        // Sides left open (a porch, a shed): only the corner posts and a beam stand there.
+                        var sides = Cozy.Column();
+                        sides.style.marginLeft = 10;
+                        sides.Add(Cozy.Text("Lados abertos:", 11f, Cozy.InkSoft, bold: true));
+                        var row = Cozy.Row(2);
+                        string[] sideNames = { "Frente", "Direita", "Fundos", "Esquerda" };
+                        for (int side = 0; side < 4; side++)
+                        {
+                            int bit = 1 << side;
+                            bool on = ToolController.Instance != null && (ToolController.Instance.HouseOpenSides & bit) != 0;
+                            row.Add(Cozy.Button(sideNames[side], () => { ToolController.Instance.HouseOpenSides ^= (byte)bit; OpenSubmenu("construir"); },
+                                on ? Cozy.Honey : Cozy.CreamDark, 11f));
+                        }
+                        sides.Add(row);
+                        _submenu.Add(sides);
+                    }
                     AddSubButton("Escada", "icons/tower", false, KeyBindings.Label(GameAction.Ladder), () => UseTool(Tool.Ladder));
                     AddSubButton("Estrada", "icons/flag", false, "", () => UseTool(Tool.Road));
                     AddSubButton("Nova porta", "icons/house", false, "", () => { ToolController.Instance.OpeningIsWindow = false; UseTool(Tool.AddOpening); });
@@ -363,7 +394,7 @@ namespace Hearth.Client
                         var row = Cozy.Row(2);
                         foreach ((string label, ushort block) in new (string, ushort)[]
                         {
-                            ("Tijolo", BlockIds.StoneBrick), ("Pedra escura", BlockIds.StoneBrickDark), ("Arenito", BlockIds.SandstoneBrick), ("Tábuas", BlockIds.Planks), ("Tirar", BlockIds.Air),
+                            ("Tijolo", BlockIds.StoneBrick), ("Pedra escura", BlockIds.StoneBrickDark), ("Arenito", BlockIds.SandstoneBrick), ("Barro", BlockIds.ClayBrick), ("Tábuas", BlockIds.Planks), ("Tirar", BlockIds.Air),
                         })
                         {
                             ushort chosen = block;
@@ -390,7 +421,7 @@ namespace Hearth.Client
                         var row = Cozy.Row(2);
                         foreach ((string label, ushort block) in new (string, ushort)[]
                         {
-                            ("Madeira", 0), ("Tijolo de pedra", BlockIds.StoneBrick), ("Pedra escura", BlockIds.StoneBrickDark), ("Arenito", BlockIds.SandstoneBrick),
+                            ("Madeira", 0), ("Tijolo de pedra", BlockIds.StoneBrick), ("Pedra escura", BlockIds.StoneBrickDark), ("Arenito", BlockIds.SandstoneBrick), ("Tijolo de barro", BlockIds.ClayBrick),
                         })
                         {
                             ushort chosen = block;
@@ -403,6 +434,62 @@ namespace Hearth.Client
                         _submenu.Add(walls);
                     }
                     break;
+                case "defesa":
+                {
+                    // The alert, the fighters' stance, the rally point and, with a raid coming, the toll.
+                    DefenseRules rules = Defense.Rules(Em);
+                    AddSubButton(rules.Alert ? "Encerrar alerta" : "Alerta da vila", "icons/flag", rules.Alert, "", () =>
+                    {
+                        DefenseRules r = Defense.Rules(Em);
+                        r.Alert = !r.Alert;
+                        Defense.SetRules(Em, r);
+                        ToolController.Instance.Message = r.Alert ? "Alerta: quem não luta vai para debaixo de um teto." : "Alerta encerrado: todos voltam à rotina.";
+                        OpenSubmenu("defesa");
+                    });
+                    foreach ((string label, Stance stance, string tip) in new[]
+                    {
+                        ("Defensiva", Stance.Defensive, "Os guardas ficam perto do ponto de reunião e enfrentam quem chega perto."),
+                        ("Agressiva", Stance.Aggressive, "Os guardas vão atrás dos orcs onde estiverem."),
+                        ("Recuar", Stance.Retreat, "Os guardas voltam ao ponto de reunião e não lutam."),
+                    })
+                    {
+                        Stance chosen = stance;
+                        Button b = Cozy.Button(label, () => { DefenseRules r = Defense.Rules(Em); r.Stance = chosen; Defense.SetRules(Em, r); OpenSubmenu("defesa"); },
+                            rules.Stance == stance ? Cozy.Mel : Cozy.MadeiraClara, 12f);
+                        b.tooltip = tip;
+                        _submenu.Add(b);
+                    }
+                    AddSubButton("Ponto de reunião", "icons/flag", false, "", () => UseTool(Tool.Rally));
+                    using (var wq = Em.CreateEntityQuery(typeof(RaidWarning)))
+                        if (!wq.IsEmpty)
+                            AddSubButton($"Pagar pedágio ({Defense.TollCoins} moedas)", "icons/coins", false, "", () =>
+                            {
+                                if (!Defense.PayToll(Em, out string why)) ToolController.Instance.Message = "Não deu: " + why + ".";
+                                OpenSubmenu("defesa");
+                            });
+                    // Villagers held at the orc camp: a ransom each, or the fighters to fetch them all.
+                    List<Entity> captives = Defense.Captives(Em);
+                    if (captives.Count > 0)
+                    {
+                        double now = Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Seconds;
+                        foreach (Entity captive in captives)
+                        {
+                            Entity who = captive;
+                            double left = (Em.GetComponentData<Captive>(who).KillAt - now) / (WorldTime.DayLength / 24.0);
+                            AddSubButton($"Resgatar {Em.GetComponentData<Villager>(who).Name} ({Combat.RansomCoins} moedas, {math.max(0, left):0} h)", "icons/coins", false, "", () =>
+                            {
+                                if (!Defense.PayRansom(Em, who, out string why)) ToolController.Instance.Message = "Não deu: " + why + ".";
+                                OpenSubmenu("defesa");
+                            });
+                        }
+                        AddSubButton($"Mandar os lutadores ao acampamento (força {Defense.CampStrength(Em)})", "icons/people", false, "", () =>
+                        {
+                            if (!Defense.SendRescue(Em, out string why)) ToolController.Instance.Message = "Não deu: " + why + ".";
+                            OpenSubmenu("defesa");
+                        });
+                    }
+                    break;
+                }
                 case "colher":
                     AddSubButton("Cortar árvores", "icons/lumber", false, KeyBindings.Label(GameAction.Chop), () => UseTool(Tool.Chop));
                     AddSubButton("Colher frutinhas", "icons/apple", false, "", () => UseTool(Tool.Forage));
@@ -442,12 +529,14 @@ namespace Hearth.Client
                     }
                     break;
                 default: // colocar
-                    AddGroup("Oficinas", new[] { PartKind.Workbench, PartKind.Oven, PartKind.Sawmill, PartKind.Millstone, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench });
+                    AddGroup("Oficinas", new[] { PartKind.Workbench, PartKind.Oven, PartKind.Sawmill, PartKind.Millstone, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench, PartKind.Loom, PartKind.Kiln });
                     AddGroup("Treino", new[] { PartKind.TrainingDummy, PartKind.ApprenticeBench });
                     AddGroup("Criação", new[] { PartKind.Beehive, PartKind.Gate });
+                    AddGroup("Defesa", new[] { PartKind.Watchtower, PartKind.Trap, PartKind.TrophyStand });
                     AddGroup("Marcos", new[] { PartKind.VillageHearth, PartKind.Shrine });
+                    AddGroup("Praça", new[] { PartKind.Statue, PartKind.Fountain });
                     AddGroup("Móveis", new[] { PartKind.Bed, PartKind.Table, PartKind.Chair, PartKind.Chest, PartKind.Crate, PartKind.Strongbox, PartKind.MarketStall });
-                    AddGroup("Enfeites", new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost });
+                    AddGroup("Enfeites", new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner });
                     AddGroup("Engenharia", new[] { PartKind.WaterWheel, PartKind.Shaft, PartKind.VerticalShaft, PartKind.Gearbox, PartKind.HandCrank });
                     break;
             }
@@ -464,7 +553,8 @@ namespace Hearth.Client
             {
                 PartKind part = k;
                 ObjectBuild cost = ObjectCosts.For(part);
-                string price = $"{cost.Need1} {ItemCatalog.Name(cost.Cost1).ToLowerInvariant()}" + (cost.Need2 > 0 ? $" + {cost.Need2} {ItemCatalog.Name(cost.Cost2).ToLowerInvariant()}" : "");
+                string price = $"{cost.Need1} {ItemCatalog.Name(cost.Cost1).ToLowerInvariant()}" + (cost.Need2 > 0 ? $" + {cost.Need2} {ItemCatalog.Name(cost.Cost2).ToLowerInvariant()}" : "")
+                               + (PartCatalog.CoinCost(part) > 0 ? $" + {PartCatalog.CoinCost(part)} moedas" : "");
                 Button b = Cozy.Button(Capital(PartCatalog.Name(part)), () =>
                 {
                     ToolController.Instance.PlaceKind = part;
@@ -1187,6 +1277,8 @@ namespace Hearth.Client
             right.Add(PolicyRow(v));
             {
                 // Experience kept in other trades, and retirement for a specialist.
+                string title = Deeds.TitleOf(em, v);
+                if (title != null) right.Add(Cozy.Text($"Conhecido(a) como \"{title}\"", 12f, Cozy.Honey, bold: true));
                 var kept = new System.Collections.Generic.List<string>();
                 if (em.HasComponent<TradeExperience>(v))
                 {
@@ -1209,6 +1301,22 @@ namespace Hearth.Client
                     Button retire = Cozy.Button("Aposentar", () => SetRetired(retiree, true), Cozy.CreamDark, 11f);
                     retire.tooltip = "Um especialista aposentado só faz o que gosta, e cada um dá +5% de ritmo a quem segue no mesmo ofício (até +30%).";
                     right.Add(retire);
+                }
+            }
+            if (villager.Profession == Profession.Cartographer)
+            {
+                Entity traveller = v;
+                if (em.HasComponent<Away>(v))
+                    right.Add(Cozy.Text("Em expedição além da borda.", 12f, Cozy.SageDark));
+                else
+                {
+                    Button go = Cozy.Button("Partir em expedição", () =>
+                    {
+                        if (!Journeys.Send(Em, traveller, out string why) && ToolController.Instance != null) ToolController.Instance.Message = "Não deu: " + why + ".";
+                        RenderWindow();
+                    }, Cozy.Mel, 11f);
+                    go.tooltip = $"Some por uns {Journeys.Days:0} dias além da borda do mapa e volta com achados; a região fica conhecida.";
+                    right.Add(go);
                 }
             }
             if (!villager.IsTrader)
@@ -1336,6 +1444,7 @@ namespace Hearth.Client
             for (int p = 0; p < Professions.Count; p++)
             {
                 var prof = (Profession)p;
+                if (!Deeds.Known(em, prof)) continue; // a hidden trade not found yet
                 bool hasTool = !Professions.Tool(prof, out Item tool) || stock.Get(tool) > 0 || villager.Profession == prof;
                 Entity e = v;
                 Button b = Cozy.IconButton(Professions.Name(prof), Cozy.ProfessionIcon(prof, 16f), () =>
@@ -1773,7 +1882,7 @@ namespace Hearth.Client
                 ColonyRank rank = TownRanks.Of(em);
                 string next = rank.Rank >= TownRanks.Top ? "o maior título" : $"{TownRanks.From[rank.Rank + 1]} para {TownRanks.Names[rank.Rank + 1]}";
                 Add(Cozy.Text($"{TownRanks.Names[rank.Rank]} · {score.Total} pontos ({next})", 15f, Cozy.WoodDark, bold: true));
-                var parts = Cozy.Text($"Moradores {score.FromPeople} · Casas prontas {score.FromHouses} · Estoque {score.FromStock} · Metas {score.FromGoals} · Ânimo {score.FromMood}", 12f, Cozy.InkSoft);
+                var parts = Cozy.Text($"Moradores {score.FromPeople} · Casas prontas {score.FromHouses} · Estoque {score.FromStock} · Metas {score.FromGoals} · Ânimo {score.FromMood} · Praça {score.FromMonuments}", 12f, Cozy.InkSoft);
                 parts.style.marginBottom = 8;
                 Add(parts);
             }
@@ -1855,6 +1964,7 @@ namespace Hearth.Client
                 for (int p = 1; p < Professions.Count; p++)
                 {
                     Profession trade = (Profession)p;
+                    if (!Deeds.Known(Em, trade)) continue;
                     Button master = Cozy.Button(Professions.Name(trade), () =>
                     {
                         if (!Spending.InviteMaster(Em, trade, out string why) && ToolController.Instance != null) ToolController.Instance.Message = "Não deu para chamar o mestre: " + why + ".";
@@ -2018,8 +2128,9 @@ namespace Hearth.Client
                 var text = Cozy.Column();
                 text.style.marginLeft = 6;
                 text.style.flexShrink = 1;
-                text.Add(Cozy.Text(goal.Name + $"  (+{goal.Reward} moedas)", 14f, ok ? Cozy.SageDark : Cozy.Ink, bold: true));
-                text.Add(Cozy.Text(ok ? "cumprida" : goal.Hint, 12f, Cozy.InkSoft));
+                bool secret = goal.Hidden && !ok;
+                text.Add(Cozy.Text((secret ? "???" : goal.Name) + $"  (+{goal.Reward} moedas)", 14f, ok ? Cozy.SageDark : Cozy.Ink, bold: true));
+                text.Add(Cozy.Text(ok ? "cumprida" : secret ? "Uma conquista escondida." : goal.Hint, 12f, Cozy.InkSoft));
                 row.Add(text);
                 Add(row);
             }
@@ -2575,6 +2686,7 @@ namespace Hearth.Client
             if (KeyBindings.Pressed(GameAction.Follow) && ColonyRenderSystem.Selected != Entity.Null && Em.Exists(ColonyRenderSystem.Selected))
                 ToggleFollow(ColonyRenderSystem.Selected);
             if (KeyBindings.Pressed(GameAction.Diary)) OnCommand("diario");
+            if (KeyBindings.Pressed(GameAction.Defense)) OnCommand("defesa");
             if (KeyBindings.Pressed(GameAction.Chop)) UseTool(Tool.Chop);
             if (KeyBindings.Pressed(GameAction.Mine)) UseTool(Tool.Mine);
             if (KeyBindings.Pressed(GameAction.Stockpile)) UseTool(Tool.Stockpile);

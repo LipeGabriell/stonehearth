@@ -24,6 +24,9 @@ namespace Hearth.Village
             _ => 0f,
         };
 
+        /// <summary>How fast food spoils with this many pots in the stockpiles (1 none, 0.5 with ten or more).</summary>
+        public static float PotFactor(int pots) => Unity.Mathematics.math.max(0.5f, 1f - 0.05f * pots);
+
         /// <summary>Chests and crates: a quarter of the open rate.</summary>
         public const float ProtectedFactor = 0.25f;
         /// <summary>The mice in the open pile with the most food.</summary>
@@ -46,9 +49,13 @@ namespace Hearth.Village
                     foreach (StockpileSlot s in em.GetBuffer<StockpileSlot>(p)) if (PerDay(s.Item) > 0f) food += s.Count;
                     if (food > most) { most = food; mice = p; }
                 }
+                // The potter's pots: food keeps longer, a little more for each pot (at most twice as long).
+                int pots = 0;
+                foreach (Entity p in piles) pots += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p), Item.Pot);
+                float kept = PotFactor(pots);
                 foreach (Entity p in piles)
                 {
-                    float factor = em.GetComponentData<Stockpile>(p).Protected ? ProtectedFactor : p == mice ? MiceFactor : 1f;
+                    float factor = (em.GetComponentData<Stockpile>(p).Protected ? ProtectedFactor : p == mice ? MiceFactor : 1f) * kept;
                     DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(p);
                     for (int i = 0; i < slots.Length; i++)
                     {

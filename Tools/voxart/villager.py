@@ -172,14 +172,16 @@ def hat(kind):
     m = Model("hat_" + kind)
     top = HTOP  # the hat sits on the head where the hair stops
     if kind == "farmer":
-        _rounded_box(m, -11, top, -11, 11, top, 10, "STRAW")
-        m.clear(-11, top, -11, -10, top, -10); m.clear(10, top, -11, 11, top, -10)
-        m.clear(-11, top, 9, -10, top, 10); m.clear(10, top, 9, 11, top, 10)
+        # The brim two blocks wide: wide, but a farmer still stands in an open doorway clear of
+        # its leaves (the doorway between them is 2.4 blocks).
+        _rounded_box(m, -10, top, -10, 10, top, 9, "STRAW")
+        m.clear(-10, top, -10, -9, top, -9); m.clear(9, top, -10, 10, top, -9)
+        m.clear(-10, top, 8, -9, top, 9); m.clear(9, top, 8, 10, top, 9)
         _rounded_box(m, -6, top + 1, -6, 6, top + 4, 5, "STRAW")
         m.box(-6, top + 1, -6, 6, top + 1, 5, "TERRACOTTA")
         m.clear(-6, top + 1, -6, -6, top + 1, -6)
-        for x in range(-11, 12, 3):                       # woven rings on the brim, painted
-            m.paint(x, top, -11, x, top, 10, "STRAW_SHADE", where="STRAW")
+        for x in range(-10, 11, 3):                       # woven rings on the brim, painted
+            m.paint(x, top, -10, x, top, 9, "STRAW_SHADE", where="STRAW")
     elif kind == "miner":
         _rounded_box(m, -9, top, -9, 9, top, 8, "METAL_DARK")
         _rounded_box(m, -8, top + 1, -8, 8, top + 3, 7, "METAL")
@@ -354,16 +356,41 @@ def tool(kind):
         m.box(0, 0, -1, 0, 0, 5, "WOOD_DARK")                 # a stake
         m.box(-1, -2, 5, 1, 0, 7, "STRAW")                    # the coiled cord
         m.set(0, -1, 6, "STRAW_SHADE")
+    elif kind == "sword":
+        m.box(-1, 0, -1, 1, 0, 1, "WOOD_DARK")                # the grip's guard
+        m.box(0, 0, -3, 0, 0, -2, "LEATHER")                  # the grip
+        m.box(0, 0, 2, 0, 0, 9, "METAL_LIGHT")                # the blade
+        m.box(0, 1, 2, 0, 1, 8, "METAL")
+    elif kind == "bow":
+        m.box(0, 0, -1, 0, 0, 1, "LEATHER")                   # the grip
+        m.box(0, 1, 1, 0, 1, 4, "WOOD")                       # the limbs, a chunky arc
+        m.box(0, -1, 1, 0, -1, 4, "WOOD")
+        m.box(0, 2, 4, 0, 3, 5, "WOOD_DARK")
+        m.box(0, -3, 4, 0, -2, 5, "WOOD_DARK")
+        m.box(0, -2, 3, 0, 2, 3, "WHITE_SHADE")               # the string
     elif kind == "mallet":
         m.box(0, 0, -1, 0, 0, 6, "WOOD")
         m.box(-1, -1, 6, 1, 1, 9, "WOOD_DARK")
+    elif kind == "spindle":                                   # the weaver's: a stick, a whorl, wool wound on
+        m.box(0, 0, -1, 0, 0, 7, "WOOD_LIGHT")
+        m.box(-1, -1, 1, 1, 1, 1, "WOOD_DARK")
+        m.box(-1, -1, 3, 1, 1, 5, "FUR_CREAM")
+    elif kind == "smoker":                                    # the beekeeper's: a tin can with a spout, bellows behind
+        m.box(0, 0, -1, 0, 0, 3, "WOOD")
+        m.box(-1, -1, 4, 1, 2, 6, "METAL")
+        m.box(0, 3, 5, 0, 4, 6, "METAL_DARK")
+        m.box(-1, -1, 3, 1, 0, 3, "LEATHER")
+    elif kind == "spatula":                                   # the potter's wooden rib, a little clay on it
+        m.box(0, 0, -1, 0, 0, 4, "WOOD")
+        m.box(0, -1, 5, 0, 1, 7, "WOOD_LIGHT")
+        m.set(0, 1, 7, "CLAY")
     m.set_pivot(0, 0, 0)
     return m
 
 
 OUTFITS = ["worker", "farmer", "carpenter", "cook", "miner", "woodcutter", "trader"]
 HATS = ["farmer", "miner", "woodcutter", "carpenter", "cook", "trader", "mayor"]
-TOOLS = ["axe", "pickaxe", "hoe", "saw", "ladle", "mallet", "rod", "crook", "snare"]
+TOOLS = ["axe", "pickaxe", "hoe", "saw", "ladle", "mallet", "rod", "crook", "snare", "sword", "bow", "spindle", "spatula", "smoker"]
 
 
 def _carve(model, *solids):

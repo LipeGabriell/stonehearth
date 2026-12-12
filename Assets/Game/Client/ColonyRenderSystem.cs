@@ -112,7 +112,9 @@ namespace Hearth.Client
             float time = (float)SystemAPI.Time.ElapsedTime;
 
             using (NativeArray<Entity> villagers = _villagers.ToEntityArray(Allocator.Temp))
-                foreach (Entity v in villagers) VillagerModel.Draw(em, v, time, v == Selected);
+                foreach (Entity v in villagers)
+                    // Away on a journey, or carried off by the orcs (in the captor's sack): not here.
+                    if (!em.HasComponent<Away>(v) && !em.HasComponent<Captive>(v)) VillagerModel.Draw(em, v, time, v == Selected);
             ClipProbe.Owner = "other";
             using (NativeArray<GroundItem> items = _items.ToComponentDataArray<GroundItem>(Allocator.Temp))
                 foreach (GroundItem g in items) DrawCrates(new Vector3(g.Cell.x + 0.5f, g.Cell.y, g.Cell.z + 0.5f), g.Item, g.Count);
@@ -122,6 +124,7 @@ namespace Hearth.Client
                 foreach (Entity f in fields) DrawField(em, f, time);
             DrawPens(em, time);
             DrawPets(em);
+            DrawRaiders(em, time);
 
             using (var colonyQuery = em.CreateEntityQuery(typeof(ColonyBanner), typeof(HarvestOrder)))
             {
@@ -208,6 +211,27 @@ namespace Hearth.Client
                 Color strip = fill < 0.7f ? Cozy.Sage : fill < 0.95f ? Cozy.Honey : Cozy.Terracotta;
                 float length = size.x * fill;
                 Cubes.Draw(Matrix4x4.TRS(min + new Vector3(length * 0.5f, 0.02f, -0.12f), Quaternion.identity, new Vector3(length, 0.04f, 0.12f)), strip, false);
+            }
+        }
+
+        /// <summary>The orc raiders: walking with a bob, the chief bigger, down in a trap lying on their side.</summary>
+        static void DrawRaiders(EntityManager em, float time)
+        {
+            if (!VoxArt.Ready) return;
+            using var q = em.CreateEntityQuery(typeof(Raider));
+            if (q.IsEmpty) return;
+            double now = 0;
+            using (var tq = em.CreateEntityQuery(typeof(WorldTime))) if (!tq.IsEmpty) now = tq.GetSingleton<WorldTime>().Seconds;
+            using var raiders = q.ToComponentDataArray<Raider>(Allocator.Temp);
+            foreach (Raider r in raiders)
+            {
+                if (ViewSlice.HidesThingAt(r.Position.y)) continue;
+                bool down = now < r.StunnedUntil;
+                float bob = down ? 0f : Mathf.Abs(Mathf.Sin(time * 9f + r.Position.x)) * 0.08f;
+                Quaternion turn = Quaternion.Euler(down ? 80f : 0f, r.Heading * Mathf.Rad2Deg, 0f);
+                float scale = r.Kind == RaiderKind.Chief ? 1.25f : 1f;
+                string model = r.Kind != RaiderKind.Captor ? "animals/orc" : r.Carrying != Entity.Null ? "animals/orc_captor_full" : "animals/orc_captor";
+                VoxArt.Draw(model, Matrix4x4.TRS(new Vector3(r.Position.x, r.Position.y + bob, r.Position.z), turn, Vector3.one * scale));
             }
         }
 

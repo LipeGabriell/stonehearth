@@ -195,6 +195,9 @@ namespace Hearth.Voxels.Tests
                     TradeExperience kept = em.GetComponentData<TradeExperience>(vs[0]);
                     kept.Set(Profession.Miner, 33);
                     em.SetComponentData(vs[0], kept);
+                    Deeds.Add(em, vs[0], DeedKind.Felled, 150); // well past the woodcutter's title: the one they are known by
+                    Deeds.Add(em, vs[0], DeedKind.Foraged, Deeds.BeekeeperForaging);
+                    Deeds.Check(em);
                     ColonyLog.Post(em, "Alguém se perdeu e voltou para a vila.", MessageKind.Villager, banner, vs[0]);
                 }
 
@@ -283,6 +286,9 @@ namespace Hearth.Voxels.Tests
                 Assert.IsTrue(bedKept, "the bed is still theirs after loading");
                 Assert.AreEqual(whoId, Mayors.MayorId(em), "the mayor is still the mayor");
                 Assert.AreEqual(33, em.GetComponentData<TradeExperience>(ColonyLog.Find(em, whoId)).Get(Profession.Miner), "experience kept in another trade survives");
+                Assert.AreEqual(150, Deeds.Count(em, ColonyLog.Find(em, whoId), DeedKind.Felled), "deeds are kept");
+                Assert.AreEqual("Lenhador de mão cheia", Deeds.TitleOf(em, ColonyLog.Find(em, whoId)), "and so the title");
+                Assert.IsTrue(Deeds.Known(em, Profession.Beekeeper), "a hidden trade once found stays found");
                 Entity styledAfter = ColonyLog.Find(em, whoId);
                 Assert.AreEqual(Appearance.Make(2, Appearance.Hairs - 1, 3, true, 4), em.GetComponentData<Hearth.Village.Villager>(styledAfter).Face, "the chosen looks come back");
                 game.Tick(100); // and the colony keeps running

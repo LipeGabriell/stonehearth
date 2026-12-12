@@ -14,7 +14,37 @@ namespace Hearth.Village
             "Aurora", "Bento", "Cecília", "Dario", "Elisa", "Fausto", "Glória", "Heitor", "Íris", "Joaquim",
             "Lia", "Matias", "Nina", "Otávio", "Pietra", "Quitéria", "Rosa", "Simão", "Teodora", "Ulisses",
             "Vera", "Zeca", "Benedita", "Caetano", "Dalva", "Emílio", "Flora", "Gaspar", "Helena", "Inácio",
+            "Amélia", "Baltasar", "Celeste", "Damião", "Estela", "Feliciano", "Graça", "Horácio", "Isaura", "Jacinto",
+            "Laura", "Mateus", "Noémia", "Olavo", "Priscila", "Raimundo", "Serafina", "Tobias", "Valéria", "Xavier",
         };
+
+        /// <summary>For a big village, once every first name is taken: "Aurora do Vale".</summary>
+        static readonly string[] Surnames =
+        {
+            "do Vale", "da Ponte", "do Moinho", "da Colina", "do Bosque", "da Fonte", "do Rio", "da Serra",
+        };
+
+        /// <summary>A name nobody in `used` has yet: a first name while any is free, then first name
+        /// and surname, then a number (never loops forever, however many are asked for).</summary>
+        static string UniqueName(ref Random random, System.Collections.Generic.HashSet<string> used)
+        {
+            for (int tries = 0; tries < 16; tries++)
+            {
+                string name = RandomName(ref random);
+                if (used.Add(name)) return name;
+            }
+            foreach (string first in Names) if (used.Add(first)) return first;
+            for (int tries = 0; tries < 16; tries++)
+            {
+                string name = RandomName(ref random) + " " + Surnames[random.NextInt(Surnames.Length)];
+                if (used.Add(name)) return name;
+            }
+            for (int n = 2; ; n++)
+            {
+                string name = RandomName(ref random) + " " + n;
+                if (used.Add(name)) return name;
+            }
+        }
 
         static int s_nextId = 1;
 
@@ -113,7 +143,8 @@ namespace Hearth.Village
         {
             Entity v = em.CreateEntity(typeof(Villager), typeof(VillagerNeeds), typeof(VillagerBody), typeof(VillagerTask),
                 typeof(Carrying), typeof(PathStep), typeof(PathState), typeof(QueuedCraft), typeof(VillagerStatus),
-                typeof(CraftBag), typeof(ProfessionRequest), typeof(Thought), typeof(HaulGear), typeof(VillagerPolicy), typeof(Lunch), typeof(MealMemory), typeof(MealBuff), typeof(Tastes), typeof(MoodHistory), typeof(TradeExperience), typeof(ToolGrade));
+                typeof(CraftBag), typeof(ProfessionRequest), typeof(Thought), typeof(HaulGear), typeof(VillagerPolicy), typeof(Lunch), typeof(MealMemory), typeof(MealBuff), typeof(Tastes), typeof(MoodHistory), typeof(TradeExperience), typeof(ToolGrade),
+                typeof(VillagerDeed), typeof(VillagerTitles)); // deeds are counted mid-task: no adding later
             em.SetName(v, name);
             var fixedName = new FixedString32Bytes();
             fixedName.CopyFromTruncated(name);
@@ -188,8 +219,7 @@ namespace Hearth.Village
             }
             while (list.Count < count)
             {
-                string name = RandomName(ref random);
-                if (!used.Add(name)) continue;
+                string name = UniqueName(ref random, used);
                 uint look = random.NextUInt();
                 list.Add(new Candidate { Name = name, Look = look, Face = Appearance.FromLook(look), Trait = deck[list.Count % deck.Count] });
             }

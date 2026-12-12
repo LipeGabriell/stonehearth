@@ -68,6 +68,45 @@ def sheep():
     return m
 
 
+def orc(name="orc"):
+    """A raider, a plushie like the villagers but broader: a big green head with a heavy brow,
+    small tusks, a brown hide tunic, chunky hands and feet; about 2.5 blocks tall. Faces +z."""
+    m = Model(name)
+    m.box(-4, 0, -2, -1, 3, 2, "BOOT"); m.box(1, 0, -2, 4, 3, 2, "BOOT")          # feet
+    m.box(-5, 4, -4, 4, 12, 3, "LEATHER")                                           # body
+    m.box(-5, 4, -4, 4, 5, 3, "LEATHER_SHADE")
+    m.box(-5, 9, -4, 4, 9, 3, "BELT")
+    m.box(-8, 6, -2, -6, 9, 1, "SAGE_DARK"); m.box(5, 6, -2, 7, 9, 1, "SAGE_DARK")  # hands
+    m.box(-6, 13, -5, 5, 23, 5, "SAGE_DARK")                                        # head
+    m.box(-6, 21, -5, 5, 23, 5, "SAGE")
+    m.box(-4, 18, 5, -2, 18, 5, "INK"); m.box(1, 18, 5, 3, 18, 5, "INK")           # brow
+    m.box(-3, 16, 5, -3, 17, 5, "TERRACOTTA_DARK"); m.box(2, 16, 5, 2, 17, 5, "TERRACOTTA_DARK")  # eyes
+    m.set(-3, 13, 6, "WHITE"); m.set(2, 13, 6, "WHITE")                             # tusks
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def orc_captor(full=False):
+    """The captor (sequestrador): the same orc under a dark hood, a coil of rope across the
+    chest and a sack on its back, folded flat, or bulging with someone carried off."""
+    m = orc("orc_captor_full" if full else "orc_captor")
+    m.box(-6, 19, -5, 5, 23, 5, "WOOD_DEEP")                                         # hood over the head
+    m.box(-6, 19, 5, 5, 19, 5, "WOOD_DEEP")
+    m.box(-4, 20, 5, 3, 23, 5, "SAGE_DARK")                                          # the face stays in the open
+    m.box(-4, 18, 5, -2, 18, 5, "INK"); m.box(1, 18, 5, 3, 18, 5, "INK")
+    for i in range(8):                                                                # rope from shoulder to hip
+        m.set(-4 + i, 11 - i // 2, 4, "STRAW")
+    if full:
+        m.box(-5, 8, -9, 4, 19, -5, "SACK")                                          # the full sack
+        m.box(-5, 8, -9, 4, 9, -5, "SACK_SHADE")
+        m.box(-4, 19, -8, 3, 20, -6, "SACK_SHADE")
+        m.box(-1, 20, -7, 0, 21, -7, "STRAW")                                        # tied at the top
+    else:
+        m.box(-3, 6, -6, 2, 11, -5, "SACK_SHADE")                                    # folded flat on the back
+        m.box(-3, 11, -6, 2, 11, -5, "STRAW")
+    return m
+
+
 def egg_item():
     m = Model("egg")
     for (x, z) in ((-1, 0), (1, 1), (0, -1)):
@@ -118,4 +157,4 @@ def deer_leg():
 
 
 def groups():
-    return [("animals", [rabbit_body(), rabbit_head(), deer_body(), deer_neck(), deer_leg(), chicken(), sheep()]), ("items", [egg_item()])]
+    return [("animals", [rabbit_body(), rabbit_head(), deer_body(), deer_neck(), deer_leg(), chicken(), sheep(), orc(), orc_captor(), orc_captor(True)]), ("items", [egg_item()])]

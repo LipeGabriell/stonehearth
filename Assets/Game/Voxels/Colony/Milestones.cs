@@ -24,7 +24,21 @@ namespace Hearth.Village
             public string Name;
             public string Hint;
             public int Reward;
+            /// <summary>Shown as "???" until reached (a surprise for the player).</summary>
+            public bool Hidden;
         }
+
+        /// <summary>A rescue party brought captives home (for the hidden goal).</summary>
+        public static void MarkRescue(EntityManager em)
+        {
+            Entity colony = Colony.Ensure(em);
+            if (!em.HasComponent<ColonyUnlocks>(colony)) em.AddComponentData(colony, new ColonyUnlocks()); // an older save's colony
+            ColonyUnlocks u = em.GetComponentData<ColonyUnlocks>(colony);
+            u.Flags |= RescueFlag;
+            em.SetComponentData(colony, u);
+        }
+
+        public const int RescueFlag = 2;
 
         public static readonly Goal[] All =
         {
@@ -36,6 +50,9 @@ namespace Hearth.Village
             new Goal { Name = "Amizade com os vizinhos", Hint = "Negocie com os comerciantes ou atenda um pedido.", Reward = 20 },
             new Goal { Name = "Seis moradores", Hint = "Uma vila feliz e bem alimentada atrai gente.", Reward = 30 },
             new Goal { Name = "A roda d'água gira", Hint = "Uma roda sob água que cai, ligada por eixos.", Reward = 40 },
+            new Goal { Name = "Uma lenda da vila", Hint = "Alguém ganhou um título pelos seus feitos.", Reward = 30, Hidden = true },
+            new Goal { Name = "Ninguém fica para trás", Hint = "Os lutadores trouxeram de volta quem os orcs levaram.", Reward = 50, Hidden = true },
+            new Goal { Name = "A praça da vila", Hint = "Uma estátua e um chafariz de pé.", Reward = 60, Hidden = true },
         };
 
         /// <summary>Is a goal met right now?</summary>
@@ -78,6 +95,19 @@ namespace Hearth.Village
                     foreach (Villager v in all) if (!v.IsTrader) people++;
                     return people >= 6;
                 }
+                case 8:
+                {
+                    using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerDeed));
+                    using var people = q.ToEntityArray(Allocator.Temp);
+                    foreach (Entity v in people) if (Deeds.TitleOf(em, v) != null) return true;
+                    return false;
+                }
+                case 9:
+                {
+                    Entity colony = Colony.Ensure(em);
+                    return em.HasComponent<ColonyUnlocks>(colony) && (em.GetComponentData<ColonyUnlocks>(colony).Flags & RescueFlag) != 0;
+                }
+                case 10: return BuiltObject(em, PartKind.Statue) && BuiltObject(em, PartKind.Fountain);
                 default:
                 {
                     using var q = em.CreateEntityQuery(typeof(MechanicalPart), typeof(PowerSource));
