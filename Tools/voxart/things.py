@@ -932,16 +932,16 @@ def bed_cross():
 
 
 def bed_blanket():
-    """Over a sleeper: a thick blanket the bed's width, from the neck to the foot, rolled over at
-    the neck; hollow, the sleeper lies inside it (the body hidden, the head on the mattress)."""
+    """Over a sleeper: a thick blanket the bed's width, from the chest to the foot, rolled over at
+    its top (clear of a beard); hollow, the sleeper lies inside it (the body hidden, the head on
+    the mattress)."""
     m = Model("bed_blanket")
-    m.box(19, 23, -4, 24, 24, 13, "BERRY")                # top
-    for x in (21, 24):
-        m.paint(x, 24, -4, x, 24, 13, "ROSE")
-    m.box(16, 23, -4, 18, 25, 13, "WHITE")                # the sheet rolled over at the neck
-    m.box(16, 25, -4, 18, 25, 13, "WHITE_SHADE")
+    m.box(21, 23, -4, 24, 24, 13, "BERRY")                # top
+    m.paint(23, 24, -4, 23, 24, 13, "ROSE")
+    m.box(19, 23, -4, 20, 25, 13, "WHITE")                # the sheet rolled over
+    m.box(19, 25, -4, 20, 25, 13, "WHITE_SHADE")
     for z in (-4, 13):
-        m.box(16, 8, z, 24, 22, z, "BERRY")               # sides, down to the mattress
+        m.box(19, 8, z, 24, 22, z, "BERRY")               # sides, down to the mattress
     m.box(24, 8, -3, 24, 22, 12, "BERRY")                 # foot end, over the foot board
     m.set_pivot(0, 0, 0)
     return m
