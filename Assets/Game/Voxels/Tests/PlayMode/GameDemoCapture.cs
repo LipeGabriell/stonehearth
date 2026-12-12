@@ -621,17 +621,47 @@ namespace Hearth.Voxels.Tests
                 }
                 return new int3(x, banner.y, z);
             }
-            string[] sizes = { "small", "medium", "large", "ancient" };
+            // Oaks of every size in a row, a villager at each foot; pines behind; birches and fruit
+            // trees (large, medium) behind those.
             int[] xs = { -26, -18, -6, 12 };
             for (int i = 0; i < 4; i++)
             {
-                int3 at = Ground(banner.x + xs[i], banner.z - 12);
-                FloraRenderSystem.Showcase.Add(new System.Collections.Generic.KeyValuePair<string, int3>($"flora/oak_{sizes[i]}_0", at));
-                ColonySetup.SpawnVillager(em, "Escala " + sizes[i], Ground(banner.x + xs[i] + 2 + i, banner.z - 8), Profession.Worker, 50u + (uint)i);
+                FloraRenderSystem.Showcase.Add(new TreeSite { Kind = TreeKind.Oak, Size = (TreeSize)i, Base = Ground(banner.x + xs[i], banner.z - 12) });
+                ColonySetup.SpawnVillager(em, "Escala " + (TreeSize)i, Ground(banner.x + xs[i] + 2 + i, banner.z - 8), Profession.Worker, 50u + (uint)i);
             }
             int[] px = { -22, -12, 2 };
             for (int i = 0; i < 3; i++)
-                FloraRenderSystem.Showcase.Add(new System.Collections.Generic.KeyValuePair<string, int3>($"flora/pine_{sizes[i]}_0", Ground(banner.x + px[i], banner.z - 26)));
+                FloraRenderSystem.Showcase.Add(new TreeSite { Kind = TreeKind.Pine, Size = (TreeSize)i, Base = Ground(banner.x + px[i], banner.z - 26) });
+            // Birches and fruit trees on open, level ground nearby: the first clearing found going
+            // round the banner, wide enough and with nothing standing in it.
+            int3 Clearing(int halfX, int halfZ)
+            {
+                for (int r = 12; r <= 90; r += 4)
+                for (int dz = -r; dz <= r; dz += 4)
+                for (int dx = -r; dx <= r; dx += 4)
+                {
+                    if (math.max(math.abs(dx), math.abs(dz)) != r) continue;
+                    int3 g = Ground(banner.x + dx, banner.z + dz);
+                    bool ok = true;
+                    for (int z = -halfZ; z <= halfZ && ok; z += 2)
+                    for (int x = -halfX; x <= halfX && ok; x += 2)
+                    {
+                        int3 q = Ground(g.x + x, g.z + z);
+                        ok = q.y == g.y && reader.IsLoaded(q);
+                        for (int k = 0; k < 8 && ok; k++) ok = reader.Block(q + new int3(0, k, 0)) == BlockIds.Air;
+                    }
+                    if (ok) return g;
+                }
+                return Ground(banner.x, banner.z + 20);
+            }
+            int3 open = Clearing(18, 8);
+            TreeKind[] others = { TreeKind.Birch, TreeKind.Apple, TreeKind.Orange };
+            for (int i = 0; i < 3; i++)
+            {
+                FloraRenderSystem.Showcase.Add(new TreeSite { Kind = others[i], Size = TreeSize.Large, Base = Ground(open.x - 12 + i * 12, open.z - 4) });
+                FloraRenderSystem.Showcase.Add(new TreeSite { Kind = others[i], Size = TreeSize.Medium, Variant = 1, Base = Ground(open.x - 8 + i * 12, open.z + 4) });
+            }
+            ColonySetup.SpawnVillager(em, "Escala", Ground(open.x + 16, open.z + 2), Profession.Worker, 61u);
 
             Camera cam = Camera.main;
             _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
@@ -649,6 +679,10 @@ namespace Hearth.Voxels.Tests
             rig.SetView(200f, 30f, 40f);
             for (int i = 0; i < 90; i++) yield return null;
             yield return Capture("trees-test-back.png");
+            rig.JumpTo(new Vector3(open.x + 0.5f, open.y, open.z + 0.5f));
+            rig.SetView(20f, 26f, 34f);
+            for (int i = 0; i < 90; i++) yield return null;
+            yield return Capture("trees-test-species.png");
         }
 
         /// <summary>Hold the lineup still (the villager systems may move them between frames).</summary>

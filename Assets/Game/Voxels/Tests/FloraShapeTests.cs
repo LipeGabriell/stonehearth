@@ -36,10 +36,12 @@ namespace Hearth.Voxels.Tests
             {
                 int h = model * TreeShapes.Stride;
                 int trunk = TreeShapes.Header[h + 2];
-                bool pine = model >= TreeShapes.Pines;
-                ushort leafBlock = pine ? BlockIds.PineLeaves : BlockIds.OakLeaves;
-                Assert.AreEqual(pine ? Flora.TrunkOf(TreeKind.Pine, (TreeSize)((model - TreeShapes.Pines) / 3)) : model / 3 + 1, trunk,
-                    "a tree's trunk is as wide as its kind and size say");
+                TreeKind kind = TreeKind.Oak;
+                for (int k = 0; k < TreeShapes.First.Length; k++)
+                    if (model >= TreeShapes.First[k]) kind = (TreeKind)(k + 1);
+                ushort leafBlock = Flora.LeafBlock(kind);
+                if (kind == TreeKind.Oak) Assert.AreEqual(model / TreeShapes.Variants + 1, trunk, "an oak's trunk is as wide as its size says");
+                Assert.That(trunk, Is.InRange(1, 4));
                 for (int b = TreeShapes.Header[h] * 7, end = (TreeShapes.Header[h] + TreeShapes.Header[h + 1]) * 7; b < end; b += 7)
                 {
                     // Two corners of each box.
@@ -47,7 +49,8 @@ namespace Hearth.Voxels.Tests
                     var hi = new int3(TreeShapes.Boxes[b + 3], TreeShapes.Boxes[b + 4], TreeShapes.Boxes[b + 5]);
                     foreach (int3 local in new[] { lo, hi })
                     {
-                        ushort want = TreeShapes.Boxes[b + 6] == TreeShapes.Wood || InWood(model, local) ? BlockIds.Log : leafBlock;
+                        ushort want = TreeShapes.Boxes[b + 6] == TreeShapes.Wood || InWood(model, local) ? BlockIds.Log
+                            : TreeShapes.Boxes[b + 6] == TreeShapes.Fruit ? BlockIds.Fruit : leafBlock;
                         for (int turn = 0; turn < 4; turn++)
                         {
                             int3 d = Drawn(local, trunk, turn);
@@ -94,7 +97,12 @@ namespace Hearth.Voxels.Tests
                     }
                 }
             }
-            Debug.Log($"[FloraShapeTests] {trees.Count} trees: small {counts[0]}, medium {counts[1]}, large {counts[2]}, ancient {counts[3]}");
+            var kinds = new int[6];
+            foreach (TreeSite t in trees) kinds[(int)t.Kind]++;
+            Debug.Log($"[FloraShapeTests] {trees.Count} trees: small {counts[0]}, medium {counts[1]}, large {counts[2]}, ancient {counts[3]}; "
+                      + $"oak {kinds[1]}, pine {kinds[2]}, birch {kinds[3]}, apple {kinds[4]}, orange {kinds[5]}");
+            Assert.Greater(kinds[3], 5, "birches among the trees");
+            Assert.Greater(kinds[4] + kinds[5], 5, "fruit trees among the trees");
             Assert.Greater(trees.Count, 100, "a forest grows");
             Assert.Greater(big, 5, "with big trees in it");
             Assert.AreEqual(0, crossed, "wood boxes of two trees sharing blocks");

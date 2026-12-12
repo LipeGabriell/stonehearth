@@ -11,6 +11,77 @@ namespace Hearth.Voxels.Tests
     /// <summary>A real start on generated terrain (seed 12345), without rendering: the first day's work gets done.</summary>
     public class GameScenarioTests
     {
+        /// <summary>A fruit tree near the village: its fruit is picked into the stockpile as food,
+        /// and grows back on it the next mornings.</summary>
+        [Test]
+        public void FruitTrees_ArePicked_AndGrowBack()
+        {
+            using var world = new Unity.Entities.World("Fruit");
+            EntityManager em = world.EntityManager;
+            world.CreateSystem<BlockRegistrySystem>();
+            SystemHandle streaming = world.CreateSystem<SubchunkStreamingSystem>();
+            var construction = world.CreateSystemManaged<ConstructionSystem>();
+            var stock = world.CreateSystemManaged<StockSystem>();
+            var villagers = world.CreateSystemManaged<VillagerSystem>();
+            SystemHandle edit = world.CreateSystem<VoxelEditSystem>();
+            var fruit = world.CreateSystemManaged<FruitSystem>();
+            void Tick()
+            {
+                streaming.Update(world.Unmanaged);
+                construction.Update();
+                stock.Update();
+                villagers.Update();
+                edit.Update(world.Unmanaged);
+            }
+
+            VoxelWorldConfig config = VoxelWorldBootstrap.DefaultConfig(12345);
+            VoxelWorldBootstrap.CreateWorld(em, config);
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            // The fruit tree nearest the middle of the map, and the village a few steps from it.
+            var middle = new int2(256, 224);
+            TreeSite tree = default;
+            foreach (TreeSite t in TreeScanJob.Scan(ctx, (middle - 120) / Flora.Grid, (middle + 120) / Flora.Grid))
+                if (t.BearsFruit && (!tree.Exists || math.lengthsq(t.Base.xz - middle) < math.lengthsq(tree.Base.xz - middle)))
+                    tree = t;
+            Assert.IsTrue(tree.Exists, "fruit trees grow in the world");
+            int2 at = tree.Base.xz + new int2(6, 0);
+            var banner = new int3(at.x, TerrainGenerator.SurfaceHeight(at.x, at.y, ctx) + 1, at.y);
+            int2 column = banner.xz / 16;
+            VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, column - 2, column + 2, 1);
+            Tick();
+            ColonySetup.StartColony(em, banner, 12345);
+            Colony.SetClock(em, new ColonyClock { FixedDeltaTime = 0.25f, TimeScale = 1f });
+            for (int i = 0; i < 20; i++) Tick();
+
+            var cells = new System.Collections.Generic.List<int3>();
+            Flora.FruitCells(tree, cells);
+            int Hanging()
+            {
+                VoxelReader r = VoxelReader.Create(em);
+                int n = 0;
+                foreach (int3 c in cells) n += r.Block(c) == BlockIds.Fruit ? 1 : 0;
+                return n;
+            }
+            int before = Hanging();
+            Assert.Greater(before, 0, $"the {tree.Kind} tree at {tree.Base} bears fruit");
+            Item kind = tree.Kind == TreeKind.Orange ? Item.Orange : Item.Apple;
+            int stockBefore = Colony.Stock(em).Get(kind);
+            Assert.Greater(ColonySetup.MarkNearbyFruitTrees(em, tree.Base, 1), 0, "the fruit tree is marked for picking");
+
+            VillagerSystem.LogFailures = false;
+            for (int i = 0; i < 3000 && Hanging() > 0; i++) Tick();
+            for (int i = 0; i < 1500 && Colony.Stock(em).Get(kind) <= stockBefore; i++) Tick();
+            Assert.AreEqual(0, Hanging(), "all its fruit picked");
+            Assert.Greater(Colony.Stock(em).Get(kind), stockBefore, $"{ItemCatalog.Name(kind)} in the stockpile");
+            Assert.IsTrue(ItemCatalog.IsFood(kind));
+
+            // Mornings: about half the fruit grows back each day.
+            int day = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day;
+            for (int d = 1; d <= 3; d++) fruit.Regrow(banner, day + d);
+            Tick();
+            Assert.Greater(Hanging(), before / 3, "fruit grew back");
+        }
+
         [Test]
         public void FirstDay_TreesAreChopped_AndTheHouseGoesUp()
         {

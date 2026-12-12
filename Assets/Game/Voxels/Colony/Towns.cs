@@ -317,7 +317,7 @@ namespace Hearth.Village
                 }
             }
             ColonyStock stock = em.GetComponentData<ColonyStock>(colony);
-            int food = stock.Get(Item.Bread) + stock.Get(Item.Berries);
+            int food = stock.Food;
             if (count == 0 || mood / count < 0.55f || food < count * 2 || count >= 20) return;
             var p = new PendingImmigrant { Until = now + WorldTime.DayLength * 0.5, Active = true };
             p.Name.CopyFromTruncated(ColonySetup.RandomName(ref _random));

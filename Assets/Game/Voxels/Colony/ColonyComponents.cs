@@ -131,6 +131,8 @@ namespace Hearth.Village
     {
         Tree,
         Bush,
+        /// <summary>The fruit of a fruit tree (the order stands at its trunk's corner).</summary>
+        Fruit,
     }
 
     /// <summary>A tree to chop or a bush to pick, marked by the player.</summary>

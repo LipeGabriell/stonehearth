@@ -21,6 +21,8 @@ namespace Hearth.Voxels.Construction
         Bed = 12,
         Table = 13,
         Chair = 14,
+        Apple = 15,
+        Orange = 16,
     }
 
     /// <summary>
@@ -30,7 +32,7 @@ namespace Hearth.Voxels.Construction
     /// </summary>
     public struct ColonyStock : IComponentData
     {
-        public const int ItemCount = 15;
+        public const int ItemCount = 17;
         FixedList128Bytes<int> _counts; // room for 31 items
 
         public int Log { get => Get(Item.Log); set => Set(Item.Log, value); }
@@ -40,6 +42,17 @@ namespace Hearth.Voxels.Construction
         public int Flour { get => Get(Item.Flour); set => Set(Item.Flour, value); }
 
         public int Get(Item item) => (int)item < _counts.Length ? _counts[(int)item] : 0;
+
+        /// <summary>Portions of food of every kind.</summary>
+        public int Food
+        {
+            get
+            {
+                int food = 0;
+                foreach (Item item in ItemCatalog.Foods) food += Get(item);
+                return food;
+            }
+        }
 
         public void Set(Item item, int value)
         {
@@ -101,6 +114,8 @@ namespace Hearth.Voxels.Construction
             Item.Ladle => "Concha",
             Item.Bed => "Cama",
             Item.Table => "Mesa",
+            Item.Apple => "Maçã",
+            Item.Orange => "Laranja",
             _ => "Cadeira",
         };
 
@@ -114,6 +129,8 @@ namespace Hearth.Voxels.Construction
             Item.Flour => new UnityEngine.Color32(244, 236, 218, 255),
             Item.Bread => new UnityEngine.Color32(204, 140, 74, 255),
             Item.Berries => new UnityEngine.Color32(178, 74, 108, 255),
+            Item.Apple => new UnityEngine.Color32(200, 67, 58, 255),
+            Item.Orange => new UnityEngine.Color32(238, 148, 50, 255),
             Item.Bed => new UnityEngine.Color32(196, 110, 96, 255),
             Item.Table or Item.Chair => new UnityEngine.Color32(170, 122, 80, 255),
             _ => new UnityEngine.Color32(120, 128, 140, 255), // tools
@@ -129,6 +146,7 @@ namespace Hearth.Voxels.Construction
             Item.Flour => 3,
             Item.Bread => 6,
             Item.Berries => 1,
+            Item.Apple or Item.Orange => 2,
             Item.Bed => 30,
             Item.Table => 20,
             Item.Chair => 12,
@@ -139,9 +157,13 @@ namespace Hearth.Voxels.Construction
         public static float FoodValue(Item item) => item switch
         {
             Item.Bread => 0.7f,
+            Item.Apple or Item.Orange => 0.45f,
             Item.Berries => 0.35f,
             _ => 0f,
         };
+
+        /// <summary>Everything that can be eaten, best first.</summary>
+        public static readonly Item[] Foods = { Item.Bread, Item.Apple, Item.Orange, Item.Berries };
 
         public static bool IsFood(Item item) => FoodValue(item) > 0f;
 

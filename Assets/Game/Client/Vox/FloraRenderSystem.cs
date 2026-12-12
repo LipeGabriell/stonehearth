@@ -9,9 +9,9 @@ namespace Hearth.Client
 {
     /// <summary>
     /// Draws the trees and berry bushes as voxel-art models over their blocks (which the terrain
-    /// mesh no longer shows): each tree by its kind, size and variant (Flora), turned by a quarter
-    /// turn picked from its position, gone once felled (a bush once foraged). Batched by model, near
-    /// the camera.
+    /// mesh no longer shows): each tree by its kind, size and variant (Flora), turned by its quarter
+    /// turn, gone once felled (a bush once foraged), and the fruit still on the fruit trees. Batched
+    /// by model, near the camera.
     /// </summary>
     [UpdateInGroup(typeof(PresentationSystemGroup))]
     public partial class FloraRenderSystem : SystemBase
@@ -32,10 +32,9 @@ namespace Hearth.Client
         readonly Dictionary<string, List<Matrix4x4>> _batches = new Dictionary<string, List<Matrix4x4>>();
         float2 _seed = new float2(float.NaN, float.NaN);
 
-        /// <summary>Test trees to show beside the world's own (capture tests comparing new tree
-        /// art): model path and the block its pivot voxel stands in, drawn one model voxel per
-        /// block, as Stonehearth builds its trees.</summary>
-        public static readonly List<KeyValuePair<string, int3>> Showcase = new List<KeyValuePair<string, int3>>();
+        /// <summary>Trees to show beside the world's own (capture tests comparing tree art): drawn
+        /// as the world's are, with all their fruit, whatever the blocks round them.</summary>
+        public static readonly List<TreeSite> Showcase = new List<TreeSite>();
 
         protected override void OnCreate() => RequireForUpdate<VoxelWorldConfig>();
 
@@ -43,9 +42,24 @@ namespace Hearth.Client
 
         static string ModelOf(in TreeSite t)
         {
-            if (t.Kind == TreeKind.Pine)
-                return $"flora/pine_{SizeNames[math.min((int)t.Size, 2)]}_{t.Variant % 3}";
-            return $"flora/oak_{SizeNames[(int)t.Size]}_{t.Variant % 3}";
+            string kind = t.Kind switch { TreeKind.Pine => "pine", TreeKind.Birch => "birch", TreeKind.Apple => "apple", TreeKind.Orange => "orange", _ => "oak" };
+            int size = t.Kind == TreeKind.Oak ? (int)t.Size : math.min((int)t.Size, 2);
+            return $"flora/{kind}_{SizeNames[size]}_{t.Variant % TreeShapes.Variants}";
+        }
+
+        readonly List<int3> _fruit = new List<int3>();
+
+        /// <summary>The fruit still hanging on a fruit tree (picked ones are gone from the world).</summary>
+        void AddFruit(in TreeSite t, ref VoxelReader reader, bool all = false)
+        {
+            string model = t.Kind == TreeKind.Orange ? "flora/orange_fruit" : "flora/apple_fruit";
+            Flora.FruitCells(t, _fruit);
+            foreach (int3 c in _fruit)
+            {
+                if (!all && reader.Block(c) != BlockIds.Fruit) continue;
+                uint h = math.hash(c);
+                Add(model, Matrix4x4.TRS(new Vector3(c.x + 0.5f, c.y + 0.3f, c.z + 0.5f), Quaternion.Euler(0f, h % 360, 0f), Vector3.one * 1.5f)); // big enough to see from afar
+            }
         }
 
         List<Site> RegionSites(int2 region, in TerrainContext ctx)
@@ -100,10 +114,14 @@ namespace Hearth.Client
                     var middle = new Vector3(t.Base.x + half, t.Base.y, t.Base.z + half);
                     if ((middle - focus).sqrMagnitude > Reach * Reach) continue;
                     Add(ModelOf(t), TreeMatrix(t));
+                    if (t.BearsFruit) AddFruit(t, ref reader);
                 }
 
-            foreach (KeyValuePair<string, int3> show in Showcase)
-                Add(show.Key, Matrix4x4.TRS(new Vector3(show.Value.x + 0.5f, show.Value.y + 0.5f, show.Value.z + 0.5f), Quaternion.identity, Vector3.one * 10f));
+            foreach (TreeSite show in Showcase)
+            {
+                Add(ModelOf(show), TreeMatrix(show));
+                if (show.BearsFruit) AddFruit(show, ref reader, all: true);
+            }
 
             foreach (var pair in _batches)
                 if (pair.Value.Count > 0) VoxArt.DrawInstanced(VoxArt.Mesh(pair.Key), pair.Value);

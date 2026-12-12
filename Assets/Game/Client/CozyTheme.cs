@@ -94,6 +94,8 @@ namespace Hearth.Client
                 Hearth.Voxels.Construction.Item.Flour => ("items/flour", Color.white),
                 Hearth.Voxels.Construction.Item.Bread => ("items/bread", Color.white),
                 Hearth.Voxels.Construction.Item.Berries => ("icons/apple", Berry),
+                Hearth.Voxels.Construction.Item.Apple => ("icons/apple", Hex(0xC8433A)),
+                Hearth.Voxels.Construction.Item.Orange => ("icons/apple", Hex(0xEE9432)),
                 Hearth.Voxels.Construction.Item.Axe => ("items/axe", Color.white),
                 Hearth.Voxels.Construction.Item.Pickaxe => ("items/pickaxe", Color.white),
                 Hearth.Voxels.Construction.Item.Hoe => ("items/shovel", Color.white),

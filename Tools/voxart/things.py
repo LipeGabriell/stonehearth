@@ -433,7 +433,30 @@ def door_lintel():
     return m
 
 
-ITEMS = [log, plank, stone, grain, flour, bread, berries]
+def _fruit_crate(name, colour, dark, leaf):
+    """A crate of fruit heaped in big square fruit: a full layer and a smaller one off-centre."""
+    m = Model(name)
+    _crate(m, -3, 3, -3, 3, 3)
+    m.box(-2, 1, -2, 2, 3, 2, dark)
+    m.box(-2, 4, -2, -1, 5, -1, colour)                         # four big fruit in the top layer
+    m.box(1, 4, -2, 2, 5, -1, colour)
+    m.box(-2, 4, 1, -1, 5, 2, colour)
+    m.box(1, 4, 1, 2, 5, 2, colour)
+    m.box(0, 5, 0, 1, 6, 1, colour)                             # and one on top
+    m.set(0, 7, 0, leaf)
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def apple():
+    return _fruit_crate("apple", "APPLE_RED", "APPLE_RED_DARK", "LEAF")
+
+
+def orange():
+    return _fruit_crate("orange", "ORANGE_FRUIT", "ORANGE_FRUIT_DARK", "LEAF_DARK")
+
+
+ITEMS = [log, plank, stone, grain, flour, bread, berries, apple, orange]
 FURNITURE = [workbench, oven, oven_fire, bed, bed_pillow, bed_blanket, table, chair,
              window_frame, lambda: window_shutter(-1), lambda: window_shutter(1),
              lambda: door_leaf(-1), lambda: door_leaf(1), lambda: door_jamb(-1), lambda: door_jamb(1), door_lintel]

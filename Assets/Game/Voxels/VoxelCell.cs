@@ -59,7 +59,9 @@ namespace Hearth.Voxels
         public const ushort Farmland = 23;
         /// <summary>A ladder: not solid, and villagers climb up and down through it.</summary>
         public const ushort Ladder = 24;
+        /// <summary>A fruit hanging on a fruit tree (drawn by the tree; picked, it is gone).</summary>
+        public const ushort Fruit = 25;
 
-        public const int Count = 25;
+        public const int Count = 26;
     }
 }

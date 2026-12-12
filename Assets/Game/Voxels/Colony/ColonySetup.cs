@@ -23,7 +23,8 @@ namespace Hearth.Village
         /// <summary>Mark the trees nearest the banner for chopping, so the first woodcutter has work:
         /// one order per standing tree, at its trunk's corner (however many log blocks it has), up
         /// to `count` trees or until they give about `logs` (a big tree gives 10 or 20: a few of
-        /// them would fill the stockpile with logs and leave no room for planks).</summary>
+        /// them would fill the stockpile with logs and leave no room for planks). Fruit trees are
+        /// left standing (the player can still mark one).</summary>
         public static int MarkNearbyTrees(EntityManager em, int3 banner, int count, int logs = int.MaxValue)
         {
             VoxelReader reader = VoxelReader.Create(em);
@@ -31,8 +32,10 @@ namespace Hearth.Village
             DynamicBuffer<HarvestOrder> orders = em.GetBuffer<HarvestOrder>(Colony.Ensure(em));
             int2 c0 = (int2)math.floor((float2)(banner.xz - 40) / Flora.Grid), c1 = (int2)math.floor((float2)(banner.xz + 40) / Flora.Grid);
             var found = new System.Collections.Generic.List<TreeSite>();
-            foreach (TreeSite t in TreeScanJob.Scan(ctx, c0, c1))
-                if (reader.IsLoaded(t.Base) && reader.Block(t.Base) == BlockIds.Log) found.Add(t); // still standing
+            // (Each tree on its own, the quick way: its foot log in the world tells it stands; if
+            // that log is a neighbour's, felling finds the right tree from it.)
+            foreach (TreeSite t in TreeScanJob.Scan(ctx, c0, c1, alone: true))
+                if (!t.BearsFruit && reader.IsLoaded(t.Base) && reader.Block(t.Base) == BlockIds.Log) found.Add(t); // standing; fruit trees are spared
             found.Sort((a, b) => math.lengthsq(a.Base - banner).CompareTo(math.lengthsq(b.Base - banner)));
             int marked = 0, wood = 0;
             foreach (TreeSite t in found)
@@ -44,6 +47,38 @@ namespace Hearth.Village
                 orders.Add(new HarvestOrder { Kind = HarvestKind.Tree, Voxel = t.Base });
                 marked++;
                 wood += t.Logs;
+            }
+            return marked;
+        }
+
+        /// <summary>Mark the fruit trees with fruit on them nearest a spot for picking.</summary>
+        public static int MarkNearbyFruitTrees(EntityManager em, int3 around, int count)
+        {
+            VoxelReader reader = VoxelReader.Create(em);
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            DynamicBuffer<HarvestOrder> orders = em.GetBuffer<HarvestOrder>(Colony.Ensure(em));
+            int2 c0 = (int2)math.floor((float2)(around.xz - 40) / Flora.Grid), c1 = (int2)math.floor((float2)(around.xz + 40) / Flora.Grid);
+            var found = new System.Collections.Generic.List<TreeSite>();
+            var cells = new System.Collections.Generic.List<int3>();
+            // (The quick way, each tree on its own: one with fruit hanging in the world is real.)
+            foreach (TreeSite t in TreeScanJob.Scan(ctx, c0, c1, alone: true))
+            {
+                if (!t.BearsFruit || !reader.IsLoaded(t.Base) || reader.Block(t.Base) != BlockIds.Log) continue;
+                Flora.FruitCells(t, cells);
+                bool any = false;
+                foreach (int3 c in cells) any |= reader.Block(c) == BlockIds.Fruit;
+                if (any) found.Add(t);
+            }
+            found.Sort((a, b) => math.lengthsq(a.Base - around).CompareTo(math.lengthsq(b.Base - around)));
+            int marked = 0;
+            foreach (TreeSite t in found)
+            {
+                if (marked >= count) break;
+                bool known = false;
+                for (int i = 0; i < orders.Length; i++) known |= orders[i].Voxel.Equals(t.Base);
+                if (known) continue;
+                orders.Add(new HarvestOrder { Kind = HarvestKind.Fruit, Voxel = t.Base });
+                marked++;
             }
             return marked;
         }

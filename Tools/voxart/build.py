@@ -38,7 +38,7 @@ def main():
     print(f"{len(written)} models written to {OUT}")
     import flora
     reach, height = flora.write_shapes(os.path.join(ROOT, "Assets", "Game", "Voxels", "TreeShapes.cs"))
-    print(f"oak shapes written (reach {reach}, height {height})")
+    print(f"tree shapes written (reach {reach}, height {height})")
     if "--preview" in sys.argv:
         import preview
         target = sys.argv[sys.argv.index("--preview") + 1]

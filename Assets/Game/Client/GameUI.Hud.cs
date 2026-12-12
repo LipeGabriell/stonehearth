@@ -992,7 +992,7 @@ namespace Hearth.Client
             numbers.style.marginBottom = 10;
             numbers.Add(BigNumber("icons/people", Cozy.Wood, people.ToString(), "moradores"));
             numbers.Add(BigNumber("icons/heart", Cozy.Berry, $"{mood:P0}", "ânimo médio"));
-            numbers.Add(BigNumber("icons/apple", Cozy.Terracotta, (stock.Get(Item.Bread) + stock.Get(Item.Berries)).ToString(), "comida"));
+            numbers.Add(BigNumber("icons/apple", Cozy.Terracotta, stock.Food.ToString(), "comida"));
             numbers.Add(BigNumber("icons/coins", Cozy.Honey, em.GetComponentData<Treasury>(colony).Coins.ToString(), "moedas"));
             Add(numbers);
 
@@ -1245,7 +1245,7 @@ namespace Hearth.Client
             CountPeople(out int people, out float mood);
             _people.text = people.ToString();
             _mood.text = $"{mood:P0}";
-            _food.text = (stock.Get(Item.Bread) + stock.Get(Item.Berries)).ToString();
+            _food.text = stock.Food.ToString();
             _coins.text = em.GetComponentData<Treasury>(colony).Coins.ToString();
         }
 

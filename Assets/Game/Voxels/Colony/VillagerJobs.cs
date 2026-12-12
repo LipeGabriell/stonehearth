@@ -230,7 +230,9 @@ namespace Hearth.Village
         bool TryEat(Entity v)
         {
             if (CoolingDown(v, TaskKind.Eat)) return false;
-            Item food = Available(v, Item.Bread, 1) ? Item.Bread : Available(v, Item.Berries, 1) ? Item.Berries : default;
+            Item food = default;
+            foreach (Item f in ItemCatalog.Foods)
+                if (Available(v, f, 1)) { food = f; break; } // the best there is
             if (!ItemCatalog.IsFood(food) || !Available(v, food, 1))
             {
                 SetStatus(v, "com fome, sem comida");
@@ -787,16 +789,18 @@ namespace Hearth.Village
 
         double _nextAutoForage;
 
-        /// <summary>Marked bushes; with none marked and food running low, villagers pick the nearest ones.</summary>
+        /// <summary>Marked bushes and fruit trees; with none marked and food running low, villagers
+        /// pick the nearest ones.</summary>
         bool TryForage(Entity v)
         {
-            if (TryHarvestOrder(v, HarvestKind.Bush)) return true;
-            int food = _stock.Get(Item.Bread) + _stock.Get(Item.Berries);
+            if (TryHarvestOrder(v, HarvestKind.Bush) || TryHarvestOrder(v, HarvestKind.Fruit)) return true;
+            int food = _stock.Food;
             if (_now < _nextAutoForage || food >= _villagers.CalculateEntityCount() * 3) return false;
             _nextAutoForage = _now + 20.0;
-            int marked = ColonySetup.MarkNearbyBushes(EntityManager, EntityManager.GetComponentData<VillagerBody>(v).Feet, 4);
-            if (marked > 0) ColonyLog.Post(EntityManager, "A comida está acabando: os aldeões foram colher frutinhas.");
-            return marked > 0 && TryHarvestOrder(v, HarvestKind.Bush);
+            int3 feet = EntityManager.GetComponentData<VillagerBody>(v).Feet;
+            int marked = ColonySetup.MarkNearbyBushes(EntityManager, feet, 4) + ColonySetup.MarkNearbyFruitTrees(EntityManager, feet, 2);
+            if (marked > 0) ColonyLog.Post(EntityManager, "A comida está acabando: os aldeões foram colher frutas.");
+            return marked > 0 && (TryHarvestOrder(v, HarvestKind.Bush) || TryHarvestOrder(v, HarvestKind.Fruit));
         }
 
         bool TryHarvestOrder(Entity v, HarvestKind kind)
@@ -811,7 +815,7 @@ namespace Hearth.Village
                 HarvestOrder o = orders[i];
                 if (o.Kind != kind) continue;
                 ushort block = _w.Block(o.Voxel);
-                bool present = kind == HarvestKind.Tree ? block == BlockIds.Log : block == BlockIds.BerryBush;
+                bool present = kind == HarvestKind.Bush ? block == BlockIds.BerryBush : block == BlockIds.Log;
                 if (!present && _w.IsLoaded(o.Voxel))
                 {
                     orders.RemoveAt(i);
@@ -829,7 +833,7 @@ namespace Hearth.Village
             {
                 Kind = kind == HarvestKind.Tree ? TaskKind.Chop : TaskKind.Forage,
                 Target = chosen.Voxel,
-            }, kind == HarvestKind.Tree ? "cortando árvore" : "colhendo frutinhas");
+            }, kind == HarvestKind.Tree ? "cortando árvore" : kind == HarvestKind.Fruit ? "colhendo frutas" : "colhendo frutinhas");
             return true;
         }
 
@@ -852,6 +856,11 @@ namespace Hearth.Village
                     edits.Add(new VoxelEditRequest { Voxel = task.Target, Block = BlockIds.Air });
                     StockpileOps.Drop(em, Item.Berries, 4, feet);
                 }
+                else if (_w.Block(task.Target) == BlockIds.Log)
+                {
+                    int picked = PickFruit(task.Target, edits, out Item fruit);
+                    if (picked > 0) StockpileOps.Drop(em, fruit, picked, feet);
+                }
             }
             else
             {
@@ -862,6 +871,26 @@ namespace Hearth.Village
             RemoveHarvestOrder(task.Target);
             Finish(v);
         }
+
+        /// <summary>Pick every fruit still hanging on the fruit tree standing at this trunk corner.</summary>
+        int PickFruit(int3 trunkBase, DynamicBuffer<VoxelEditRequest> edits, out Item fruit)
+        {
+            fruit = Item.Apple;
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(EntityManager);
+            if (!Flora.TryTreeAt(trunkBase, ctx, out TreeSite tree) || !tree.BearsFruit) return 0;
+            fruit = tree.Kind == TreeKind.Orange ? Item.Orange : Item.Apple;
+            Flora.FruitCells(tree, _fruitCells);
+            int picked = 0;
+            foreach (int3 c in _fruitCells)
+            {
+                if (_w.Block(c) != BlockIds.Fruit) continue;
+                edits.Add(new VoxelEditRequest { Voxel = c, Block = BlockIds.Air });
+                picked++;
+            }
+            return picked;
+        }
+
+        readonly List<int3> _fruitCells = new List<int3>();
 
         /// <summary>Remove a tree: its own trunk and crown if it is a generated one (giving the wood
         /// its size gives: 2, 5, 10 or 20 logs), else the log column.</summary>

@@ -53,9 +53,16 @@ FIXED = [
     ("CLAY", "C47A5A"), ("CLAY_DARK", "A0604A"),
     ("FLOUR", "F6EFE2"), ("SACK", "D8C39C"), ("SACK_SHADE", "BBA67E"),
     # Flora: oak greens in steps, pine blue-greens, bark.
-    ("OAK", "4E8646"), ("OAK_DARK", "3D6B3A"), ("OAK_DEEP", "2E5230"), ("OAK_LIGHT", "6AA058"),
-    ("PINE", "3E6E58"), ("PINE_DARK", "2F5646"), ("PINE_LIGHT", "52866C"),
+    ("OAK", "4E8646"), ("OAK_DARK", "365F35"), ("OAK_DEEP", "2E5230"), ("OAK_LIGHT", "75A95B"),
+    ("PINE", "47755B"), ("PINE_DARK", "294C3E"), ("PINE_LIGHT", "659477"),
     ("BARK", "6E5038"), ("BARK_DARK", "543C2A"), ("BARK_LIGHT", "8A6848"),
+    # Birch (white bark with dark bands, light airy leaves), apple and orange trees and fruit.
+    ("BIRCH_BARK", "E4DDCD"), ("BIRCH_DARK", "403A33"),
+    ("BIRCH_LEAF", "93BC5E"), ("BIRCH_LEAF_LIGHT", "B5D47C"), ("BIRCH_LEAF_DARK", "729A48"),
+    ("APPLE_LEAF", "5C9C46"), ("APPLE_LEAF_LIGHT", "82B965"), ("APPLE_LEAF_DARK", "3E7135"),
+    ("APPLE_RED", "C8433A"), ("APPLE_RED_DARK", "962E2A"),
+    ("ORANGE_LEAF", "477C40"), ("ORANGE_LEAF_LIGHT", "649653"), ("ORANGE_LEAF_DARK", "2D5630"),
+    ("ORANGE_FRUIT", "EE9432"), ("ORANGE_FRUIT_DARK", "C8701E"),
 ]
 
 PIVOT = 255

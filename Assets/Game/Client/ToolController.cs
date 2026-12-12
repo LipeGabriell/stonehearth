@@ -334,8 +334,23 @@ namespace Hearth.Client
                     {
                         var v = new int3(x, y, z);
                         ushort b = reader.Block(v);
-                        bool hit = trees ? b == BlockIds.Log && reader.Block(v - new int3(0, 1, 0)) != BlockIds.Log : b == BlockIds.BerryBush;
+                        bool hit = trees ? b == BlockIds.Log && reader.Block(v - new int3(0, 1, 0)) != BlockIds.Log : b == BlockIds.BerryBush || b == BlockIds.Fruit;
                         if (!hit) continue;
+                        HarvestKind kind = trees ? HarvestKind.Tree : HarvestKind.Bush;
+                        if (b == BlockIds.Fruit)
+                        {
+                            // A fruit: the fruit tree it hangs on, marked once at its trunk's corner.
+                            bool seenTree = false;
+                            foreach (TreeSite t in found)
+                                if (Flora.TreeBlock(t, v) == BlockIds.Fruit) { v = t.Base; seenTree = true; break; }
+                            if (!seenTree)
+                            {
+                                if (!Flora.TryTreeContaining(v, ctx, out TreeSite fruitTree, BlockIds.Fruit)) continue;
+                                found.Add(fruitTree);
+                                v = fruitTree.Base;
+                            }
+                            kind = HarvestKind.Fruit;
+                        }
                         // A tree (its trunk, roots, branches) is marked once, at its trunk's corner.
                         if (trees)
                         {
@@ -351,10 +366,10 @@ namespace Hearth.Client
                         bool known = false;
                         for (int i = 0; i < orders.Length; i++) known |= orders[i].Voxel.Equals(v);
                         if (known) continue;
-                        orders.Add(new HarvestOrder { Kind = trees ? HarvestKind.Tree : HarvestKind.Bush, Voxel = v });
+                        orders.Add(new HarvestOrder { Kind = kind, Voxel = v });
                         marked++;
                     }
-                    Message = trees ? $"{marked} árvores marcadas para corte." : $"{marked} arbustos marcados.";
+                    Message = trees ? $"{marked} árvores marcadas para corte." : $"{marked} arbustos e árvores de fruta marcados.";
                     break;
                 }
                 case Tool.Mine:
