@@ -85,6 +85,8 @@ FIXED = [
     ("STONE_WARM_LIGHT", "D2CFBD"), ("STONE_WARM_PALE", "B9B6A4"), ("STONE_WARM_MID", "9E9B8C"),
     ("STONE_WARM", "8A877A"), ("STONE_WARM_DARK", "5E5B52"),
     ("SLATE_LIGHT", "80848C"), ("SLATE", "676B73"), ("SLATE_DARK", "4E525A"),
+    # Stones a shade either side of the plain stone, for a wall's odd stones.
+    ("STONE_SOFT_LIGHT", "A3A9B1"), ("STONE_SOFT_DARK", "888D94"),
 ]
 
 PIVOT = 255

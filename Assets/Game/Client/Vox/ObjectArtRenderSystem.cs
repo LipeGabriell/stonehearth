@@ -48,6 +48,38 @@ namespace Hearth.Client
             return RugModels[mask];
         }
 
+        static readonly System.Collections.Generic.Dictionary<string, string[]> s_fenceModels = new System.Collections.Generic.Dictionary<string, string[]>();
+
+        /// <summary>A fence drawn for its neighbours: its infill reaches to each side with a built fence
+        /// or gate next to it (bits +x 1, +z 2, -x 4, -z 8: {model}_j{mask}, unturned); alone it is the
+        /// model as placed (joined false), a straight run along its own x. The stone wall (fence_4)
+        /// also takes one of three layouts of its stones by its block (_v0.._v2).</summary>
+        static string FenceModel(EntityManager em, int3 cell, string model, out bool joined)
+        {
+            NativeHashMap<int3, Entity> occupied = MechanicsApi.State(em).Occupancy;
+            int mask = (IsFenceLike(em, occupied, cell + new int3(1, 0, 0)) ? 1 : 0) | (IsFenceLike(em, occupied, cell + new int3(0, 0, 1)) ? 2 : 0)
+                     | (IsFenceLike(em, occupied, cell + new int3(-1, 0, 0)) ? 4 : 0) | (IsFenceLike(em, occupied, cell + new int3(0, 0, -1)) ? 8 : 0);
+            joined = mask != 0;
+            bool stone = model.EndsWith("fence_4");
+            int layout = stone ? (int)((uint)(cell.x * 73856093 ^ cell.z * 19349663) % 3u) : 0;
+            if (!s_fenceModels.TryGetValue(model, out string[] names))
+            {
+                names = new string[16 * 3];
+                for (int m = 0; m < 16; m++)
+                    for (int v = 0; v < 3; v++)
+                        names[m * 3 + v] = model + (m == 0 ? "" : "_j" + m) + (stone ? "_v" + v : "");
+                s_fenceModels[model] = names;
+            }
+            return names[mask * 3 + layout];
+        }
+
+        static bool IsFenceLike(EntityManager em, NativeHashMap<int3, Entity> occupied, int3 cell)
+        {
+            if (!occupied.TryGetValue(cell, out Entity n) || !em.Exists(n) || !em.HasComponent<MechanicalPart>(n)) return false;
+            PartKind k = em.GetComponentData<MechanicalPart>(n).Kind;
+            return (k == PartKind.Fence || k == PartKind.Gate) && MechanicsSystem.IsBuilt(em, n);
+        }
+
         static bool IsRug(EntityManager em, NativeHashMap<int3, Entity> occupied, int3 cell) =>
             occupied.TryGetValue(cell, out Entity n) && em.Exists(n) && em.HasComponent<MechanicalPart>(n)
             && em.GetComponentData<MechanicalPart>(n).Kind == PartKind.Rug && MechanicsSystem.IsBuilt(em, n);
@@ -455,9 +487,11 @@ namespace Hearth.Client
                 if (model == null) continue;
                 bool rug = part.Kind == PartKind.Rug;
                 if (rug) model = RugModel(em, part.Anchor);
+                bool joined = false;
+                if (part.Kind == PartKind.Fence) model = FenceModel(em, part.Anchor, model, out joined);
                 Matrix4x4 at = Matrix4x4.TRS(
                     new Vector3(part.Anchor.x + 0.5f, part.Anchor.y + VoxMesher.VoxelSize * 0.5f, part.Anchor.z + 0.5f),
-                    rug ? Quaternion.identity : (Quaternion)Directions.Rotation(part.Orientation), Vector3.one);
+                    rug || joined ? Quaternion.identity : (Quaternion)Directions.Rotation(part.Orientation), Vector3.one);
                 Mesh mesh = VoxArt.Mesh(model);
                 string lidModel = LidOf(part.Kind);
                 if (!MechanicsSystem.IsBuilt(em, e))

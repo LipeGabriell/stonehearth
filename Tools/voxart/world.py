@@ -7,7 +7,7 @@ Props (banner, campfire, crops, berries, fence) stand on their bottom centre.
 """
 import math
 
-from voxlib import Model
+from voxlib import INDEX, Model
 
 
 def _disc(m, axis, radius, a0, a1, color, inner=0.0, centre=(0, 0, 0)):
@@ -593,12 +593,148 @@ def seed_stake():
     return m
 
 
-def fence():
-    """One block of low fence along x: a rail on two short posts."""
-    m = Model("fence")
-    m.box(-5, 0, 0, -4, 3, 0, "WOOD_DARK")
-    m.box(-5, 2, 0, 4, 2, 0, "WOOD")
-    m.paint(-5, 2, 0, 4, 2, 0, "WOOD_LIGHT", where="WOOD")
+# A fence's neighbours, fences or gates on that side (+x, +z, -x, -z).
+FENCE_PX, FENCE_PZ, FENCE_NX, FENCE_NZ = 1, 2, 4, 8
+FENCE_NAMES = {"rail": "fence", "picket": "fence_2", "lattice": "fence_3", "stone": "fence_4"}
+
+
+# The low stone wall, laid in four courses two voxels high (long stones lying down, their joints
+# staggered from course to course) so that blocks side by
+# side meet course for course; in each block its stones (lengths along the wall, summing to the
+# block's ten voxels), the pairs of voxels sunk into its faces and the dips broken from its top
+# (u0, u1 along it, across both faces with 0 or one face with 1 or -1) vary with one of three
+# layouts, which the game picks by the block's place, so no stretch of wall repeats.
+_WALL_COURSES = ((0, 2), (2, 4), (4, 6), (6, 8))
+_WALL_LAYOUTS = [
+    {"stones": ([6, 4], [3, 4, 3], [5, 5], [4, 6]),
+     "tones": ("STONE", "STONE", "STONE_SOFT_LIGHT", "STONE", "STONE_SOFT_DARK", "STONE", "STONE", "STONE", "STONE"),
+     "sunk": ((-3, 1, 1), (-2, 1, 1), (2, 5, 1), (3, 5, 1), (2, 3, -1), (3, 3, -1), (-5, 6, -1), (-4, 6, -1)),
+     "dips": ((-1, 0, 0), (3, 3, 1), (-4, -4, -1))},
+    {"stones": ([4, 6], [6, 4], [3, 4, 3], [5, 5]),
+     "tones": ("STONE_SOFT_DARK", "STONE", "STONE", "STONE", "STONE", "STONE", "STONE_SOFT_LIGHT", "STONE", "STONE"),
+     "sunk": ((1, 4, 1), (2, 4, 1), (-4, 7, 1), (-3, 7, 1), (-4, 1, -1), (-3, 1, -1), (0, 6, -1), (1, 6, -1)),
+     "dips": ((2, 3, 0), (-3, -3, 1), (-1, -1, -1))},
+    {"stones": ([5, 5], [3, 7], [6, 4], [4, 3, 3]),
+     "tones": ("STONE", "STONE_SOFT_DARK", "STONE", "STONE", "STONE", "STONE_SOFT_LIGHT", "STONE", "STONE", "STONE"),
+     "sunk": ((-1, 6, 1), (0, 6, 1), (3, 2, 1), (4, 2, 1), (0, 1, -1), (1, 1, -1), (-4, 4, -1), (-3, 4, -1)),
+     "dips": ((-4, -4, 0), (1, 1, -1), (2, 3, 1))},
+]
+
+
+def _wall_shade(layout, u, y):
+    """The shade of the wall at u along it (-5..4 in its block) and height y, in a layout."""
+    L = _WALL_LAYOUTS[layout]
+    k = 0
+    for c, (y0, y1) in enumerate(_WALL_COURSES):
+        start = -5
+        for n in L["stones"][c]:
+            if y0 <= y < y1 and start <= u < start + n:
+                return L["tones"][k % len(L["tones"])]
+            start += n
+            k += 1
+    return "STONE"
+
+
+def _wall(m, layout, along_x, u0, u1):
+    """A stretch of the low wall, u0..u1 along it, four voxels thick (-2..1 across), its stones in
+    the layout, its sunk voxels and the stones broken from its top where they fall in the stretch."""
+    def put(u, y, w, col):
+        m.set(u, y, w, col) if along_x else m.set(w, y, u, col)
+    def clear(u, y, w):
+        m.clear(u, y, w, u, y, w) if along_x else m.clear(w, y, u, w, y, u)
+    for u in range(u0, u1 + 1):
+        for y in range(0, 8):
+            for w in (-2, -1, 0, 1):
+                put(u, y, w, _wall_shade(layout, u, y))
+        for w in (-2, -1, 0, 1):
+            put(u, 8, w, "STONE_LIGHT")
+    for (u, y, face) in _WALL_LAYOUTS[layout]["sunk"]:   # pairs of voxels sunk into its faces
+        if u0 <= u <= u1:
+            clear(u, y, 1 if face > 0 else -2)
+            put(u, y, 0 if face > 0 else -1, "STONE_DARK")
+    for (a, b, face) in _WALL_LAYOUTS[layout]["dips"]:   # stones broken from its top
+        for u in range(max(a, u0), min(b, u1) + 1):
+            for w in ((-2, -1, 0, 1) if face == 0 else ((1,) if face > 0 else (-2,))):
+                clear(u, 8, w)
+                put(u, 7, w, "STONE_LIGHT") if face == 0 else None
+
+
+def _stone_pillar(m):
+    """The stone fence's pillar in the middle of its block, above a villager's waist: square and
+    straight, plain stone, its top cut flat."""
+    m.box(-2, 0, -2, 1, 10, 1, "STONE")
+    m.box(-2, 10, -2, 1, 10, 1, "STONE_LIGHT")
+
+
+def _fence_post(m):
+    """The fence's post in the middle of its block, waist high: a square shaft from the ground, its
+    top cut flat."""
+    m.box(-1, 0, -1, 0, 9, 0, "WOOD_DARK")
+    m.box(-1, 9, -1, 0, 9, 0, "WOOD")
+
+
+def _fence_arm(m, side, style):
+    """The fence's infill from its post to the block's edge on one side (0 +x, 1 +z, 2 -x, 3 -z),
+    drawn along +x and turned."""
+    cells = {}
+    def put(x, y, z, col):
+        cells[(x, y, z)] = col
+    if style == "picket":
+        for y in (3, 7):
+            for x in range(1, 5):
+                for z in (-1, 0):
+                    put(x, y, z, "WOOD")
+        for i, x in enumerate((2, 4)):
+            top = 8 if i == 0 else 9
+            for y in range(1, top + 1):
+                put(x, y, 0, "WOOD_LIGHT")
+    elif style == "rail":
+        for y in (2, 5, 8):
+            for x in range(1, 5):
+                for z in (-1, 0):
+                    put(x, y, z, "WOOD" if y != 8 else "WOOD_LIGHT")
+    else:   # lattice
+        for x in range(1, 5):
+            for y in range(1, 9):
+                if y in (1, 8) or x % 2 == 0 or y % 2 == 0 and x in (1, 3) and False:
+                    put(x, y, 0, "WOOD")
+        for x in range(1, 5):
+            for y in range(1, 9):
+                if (x + y) % 2 == 0 and 1 < y < 8:
+                    put(x, y, 0, "WOOD_LIGHT")
+    for (x, y, z), col in cells.items():
+        for _ in range(side):
+            x, z = -z - 1, x                                 # a quarter turn about the post's middle
+        m.set(x, y, z, col)
+
+
+def fence(style="rail", mask=0, layout=0):
+    """A fence waist high in one of four styles (rails, pickets between two rails, a lattice, a low
+    wall of big stones, a stone pillar only at its corners, Ts, crosses and ends): its post in the
+    middle of its block and its infill reaching to each side with a fence or gate next to it (mask:
+    FENCE_PX, FENCE_PZ, FENCE_NX, FENCE_NZ; the model {name}_j{mask}); alone, it runs along x. The
+    stone wall comes in three layouts of its stones (_v{layout}) so that a long wall never repeats."""
+    name = FENCE_NAMES[style]
+    if mask:
+        name += f"_j{mask}"
+    if style == "stone":
+        name += f"_v{layout}"
+    m = Model(name)
+    sides = [i for i, b in enumerate((FENCE_PX, FENCE_PZ, FENCE_NX, FENCE_NZ)) if mask & b] if mask else [0, 2]
+    straight = sorted(sides) in ([0, 2], [1, 3])
+    if style == "stone":
+        if straight:
+            _wall(m, layout, sides[0] in (0, 2), -5, 4)      # a straight run: the wall runs on through
+        else:
+            for side in sides:                               # a corner, a T, a cross or an end:
+                along_x = side in (0, 2)
+                _wall(m, layout, along_x, 2, 4) if side in (0, 1) else _wall(m, layout, along_x, -5, -3)
+            _stone_pillar(m)                                 # a pillar in the middle
+        m.set_pivot(0, 0, 0)
+        return m
+    _fence_post(m)
+    for side in sides:
+        _fence_arm(m, side, style)
     m.set_pivot(0, 0, 0)
     return m
 
@@ -608,6 +744,8 @@ def groups():
                 waterwheel(), waterwheel_end(1), waterwheel_end(-1), waterwheel_join(1), waterwheel_join(-1), millstone(), millstone_runner(), mill_crown(),
                 sawmill(), saw_crank(), saw_pitman(), saw_sash(), saw_carriage(), saw_log()]
     props = [banner_pole()] + [banner_flag(i) for i in range(3)] + [campfire(), flame("big"), flame("small")]
-    props += [wheat(s) for s in ("sprout", "young", "grown", "ripe")] + [seed_stake(), fence()]
+    props += [wheat(s) for s in ("sprout", "young", "grown", "ripe")] + [seed_stake()]
+    props += [fence(style, mask) for style in ("rail", "picket", "lattice") for mask in range(16)]
+    props += [fence("stone", mask, layout) for mask in range(16) for layout in range(len(_WALL_LAYOUTS))]
     props += [crop(k, s) for k in ("carrot", "turnip", "corn", "pumpkin", "flax", "dyeflower") for s in ("sprout", "young", "grown", "ripe")]
     return [("machines", machines), ("props", props)]

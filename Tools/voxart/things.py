@@ -1303,15 +1303,23 @@ def beehive_wild():
 
 
 def gate():
-    """A gate a block wide in a fence: two posts and a plank door between them, a little taller
-    than the fence, with a diagonal brace."""
+    """A gate a block wide in a fence line along x, waist high: a post at each side with a cap and a
+    knob, and between them a leaf of upright boards, its top stepping up to the middle, braced in
+    a Z, hung on two iron hinges with a ring latch; a block tall, even side to side but for its hinges."""
     m = Model("gate")
-    m.box(-5, 0, 0, -4, 5, 0, "WOOD_DARK")                   # posts
-    m.box(3, 0, 0, 4, 5, 0, "WOOD_DARK")
-    m.box(-3, 1, 0, 2, 1, 0, "WOOD")                         # rails
-    m.box(-3, 4, 0, 2, 4, 0, "WOOD")
+    for x0 in (-5, 3):
+        m.box(x0, 0, -1, x0 + 1, 8, 0, "WOOD_DARK")          # the posts
+        m.box(x0, 9, -1, x0 + 1, 9, 0, "WOOD_LIGHT")
+    for x in range(-3, 3):                                   # the leaf, of upright boards
+        top = 7 + (1 if -2 <= x <= 1 else 0) + (1 if -1 <= x <= 0 else 0)
+        m.box(x, 1, 0, x, top, 0, "WOOD" if x % 2 else "WOOD_LIGHT")
+    for y in (2, 7):
+        m.box(-3, y, -1, 2, y, -1, "WOOD_DARK")              # its ledges behind
     for i in range(4):
-        m.set(-3 + i + (1 if i > 1 else 0), 1 + i, 0, "WOOD_LIGHT")   # the brace
+        m.set(2 - i - (1 if i > 1 else 0), 3 + i, -1, "WOOD_DARK")   # the Z brace
+    for y in (2, 7):
+        m.box(-4, y, 0, -2, y, 0, "IRON_DARK")               # two hinges
+    m.set(1, 5, 1, "IRON")                                   # the ring latch
     m.set_pivot(0, 0, 0)
     return m
 
@@ -1829,15 +1837,26 @@ def masonbench():
 
 
 def dummy():
-    """A training dummy: a straw figure tied to a post, as tall as a villager, a sack for a head."""
+    """A training dummy filling its block, nearly a villager tall: a cross of beams for a foot with
+    straw piled at it, a post, a stuffed sack body tied with rope at the waist and the neck, a
+    target painted on its chest, a crossbar of arms ending in straw fists and a plain sack head."""
     m = Model("dummy")
-    m.box(-1, 0, -1, 0, 16, 0, "WOOD_DARK")                 # the post
-    m.box(-3, 0, -3, 2, 0, 2, "WOOD_DARK")                  # its foot
-    m.box(-3, 6, -2, 2, 13, 1, "STRAW")                     # the straw body
-    m.paint(-3, 9, -2, 2, 9, 1, "TERRACOTTA")               # tied round the middle
-    m.box(-5, 11, -1, 4, 12, 0, "STRAW_SHADE")              # arms out, within its block
-    m.box(-2, 14, -2, 1, 17, 1, "SACK")                     # the sack head
-    m.paint(-2, 17, -2, 1, 17, 1, "SACK_SHADE")
+    m.box(-5, 0, -1, 4, 1, 0, "WOOD_DARK")                   # the foot, a cross of beams
+    m.box(-1, 0, -5, 0, 1, 4, "WOOD_DARK")
+    for (x, z) in ((-3, -3), (2, -3), (-3, 2), (2, 2)):
+        m.box(x, 0, z, x + 1, 1, z + 1, "STRAW")             # straw piled at it
+    m.box(-1, 2, -1, 0, 5, 0, "WOOD")                        # the post
+    m.box(-3, 6, -2, 2, 13, 1, "SACK")                       # the stuffed body
+    m.paint(-3, 6, -2, 2, 6, 1, "SACK_SHADE")
+    m.box(-3, 9, -2, 2, 9, 1, "STRAP")                       # tied at the waist
+    m.box(-2, 11, 2, 1, 12, 2, "WHITE"); m.box(-1, 10, 2, 0, 13, 2, "WHITE")   # a target on its chest
+    m.box(-1, 11, 2, 0, 12, 2, "APPLE_RED")
+    m.box(-5, 12, -1, 4, 13, 0, "WOOD")                      # the arms,
+    for x in (-5, 4):
+        m.box(x, 11, -1, x, 14, 0, "STRAW")                  # straw fists
+    m.box(-2, 14, -1, 1, 14, 0, "STRAP")                     # tied at the neck
+    m.box(-2, 15, -2, 1, 18, 1, "SACK")                      # the sack head
+    m.paint(-2, 18, -2, 1, 18, 1, "SACK_SHADE")
     m.set_pivot(0, 0, 0)
     return m
 
