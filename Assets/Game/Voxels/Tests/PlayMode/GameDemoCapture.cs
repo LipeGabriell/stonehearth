@@ -32,6 +32,7 @@ namespace Hearth.Voxels.Tests
             ObjectArtRenderSystem.ShowWork = false;
             ObjectArtRenderSystem.DoorsOpen = null;
             FloraRenderSystem.Showcase.Clear();
+            WindSystem.Forced = null;
             Time.captureFramerate = 0;
             if (_scene != null) _scene.Release();
             if (_ui != null) _ui.Release();
@@ -683,6 +684,12 @@ namespace Hearth.Voxels.Tests
             rig.SetView(20f, 26f, 34f);
             for (int i = 0; i < 90; i++) yield return null;
             yield return Capture("trees-test-species.png");
+            // The wind, strong: crowns sliding, fruit with them, tufts and flowers leaning.
+            WindSystem.Forced = 1f;
+            rig.JumpTo(new Vector3(banner.x + 0.5f, banner.y, banner.z - 10f));
+            rig.SetView(200f, 22f, 30f);                  // towards the rows of oaks and pines, over the grass
+            yield return Record("anim-wind", 45);
+            WindSystem.Forced = null;
         }
 
         /// <summary>Hold the lineup still (the villager systems may move them between frames).</summary>

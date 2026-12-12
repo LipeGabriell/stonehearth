@@ -50,7 +50,7 @@ namespace Hearth.Client
         readonly List<int3> _fruit = new List<int3>();
 
         /// <summary>The fruit still hanging on a fruit tree (picked ones are gone from the world).</summary>
-        void AddFruit(in TreeSite t, ref VoxelReader reader, bool all = false)
+        void AddFruit(in TreeSite t, ref VoxelReader reader, Vector3 sway, bool all = false)
         {
             string model = t.Kind == TreeKind.Orange ? "flora/orange_fruit" : "flora/apple_fruit";
             Flora.FruitCells(t, _fruit);
@@ -58,8 +58,21 @@ namespace Hearth.Client
             {
                 if (!all && reader.Block(c) != BlockIds.Fruit) continue;
                 uint h = math.hash(c);
-                Add(model, Matrix4x4.TRS(new Vector3(c.x + 0.5f, c.y + 0.3f, c.z + 0.5f), Quaternion.Euler(0f, h % 360, 0f), Vector3.one * 1.5f)); // big enough to see from afar
+                // Big enough to see from afar; swaying with the crown it hangs from.
+                Add(model, Matrix4x4.TRS(new Vector3(c.x + 0.5f, c.y + 0.3f, c.z + 0.5f) + sway, Quaternion.Euler(0f, h % 360, 0f), Vector3.one * 1.5f));
             }
+        }
+
+        /// <summary>A tree's two halves: the wood still, the crown (and its fruit) slid by the wind.</summary>
+        void AddTree(in TreeSite t, ref VoxelReader reader, bool allFruit)
+        {
+            string model = ModelOf(t);
+            Matrix4x4 m = TreeMatrix(t);
+            Vector3 middle = new Vector3(t.Base.x + t.Trunk * 0.5f, t.Base.y, t.Base.z + t.Trunk * 0.5f);
+            Vector3 sway = Wind.CrownOffset(middle, 3f + (int)t.Size * 2.5f);
+            Add(model + "_wood", m);
+            Add(model + "_crown", Matrix4x4.Translate(sway) * m);
+            if (t.BearsFruit) AddFruit(t, ref reader, sway, allFruit);
         }
 
         List<Site> RegionSites(int2 region, in TerrainContext ctx)
@@ -113,27 +126,23 @@ namespace Hearth.Client
                     float half = t.Trunk * 0.5f;
                     var middle = new Vector3(t.Base.x + half, t.Base.y, t.Base.z + half);
                     if ((middle - focus).sqrMagnitude > Reach * Reach) continue;
-                    Add(ModelOf(t), TreeMatrix(t));
-                    if (t.BearsFruit) AddFruit(t, ref reader);
+                    AddTree(t, ref reader, false);
                 }
 
             foreach (TreeSite show in Showcase)
-            {
-                Add(ModelOf(show), TreeMatrix(show));
-                if (show.BearsFruit) AddFruit(show, ref reader, all: true);
-            }
+                AddTree(show, ref reader, true);
 
             foreach (var pair in _batches)
                 if (pair.Value.Count > 0) VoxArt.DrawInstanced(VoxArt.Mesh(pair.Key), pair.Value);
         }
 
-        /// <summary>Where a tree's model goes: one model voxel per block, its pivot voxel the trunk's
-        /// corner block, turned about the trunk's middle as Flora turns its blocks (a turn takes x
-        /// to -z).</summary>
+        /// <summary>Where a tree's models go: one model voxel per block, their pivot the block under
+        /// the trunk's corner, turned about the trunk's middle as Flora turns its blocks (a turn takes
+        /// x to -z).</summary>
         public static Matrix4x4 TreeMatrix(in TreeSite t)
         {
             float half = t.Trunk * 0.5f;
-            var middle = new Vector3(t.Base.x + half, t.Base.y + 0.5f, t.Base.z + half);
+            var middle = new Vector3(t.Base.x + half, t.Base.y - 0.5f, t.Base.z + half);
             float c = (t.Trunk - 1) * 0.5f;
             return Matrix4x4.TRS(middle, Quaternion.Euler(0f, t.Turn * 90f, 0f), Vector3.one)
                 * Matrix4x4.TRS(new Vector3(-c, 0f, -c), Quaternion.identity, Vector3.one * TreeScale);

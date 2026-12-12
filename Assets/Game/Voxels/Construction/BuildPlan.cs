@@ -47,12 +47,12 @@ namespace Hearth.Voxels.Construction
         public int DoorSide;
         public bool Windows;
 
-        /// <summary>A small house: stone floor, plank walls tall enough for a villager and a tiled gable roof.</summary>
+        /// <summary>A small house: stone floor, plank walls six blocks tall (Stonehearth's walls) and a tiled gable roof.</summary>
         public static RoomSpec Cottage(int3 corner) => new RoomSpec
         {
             Corner = corner,
             Size = new int2(9, 7),
-            WallHeight = BuildPlanner.DoorHeight + 1,
+            WallHeight = BuildPlanner.DoorHeight + 2, // 6, Stonehearth's: a lintel over the door and a row more
             Floor = BlockIds.Planks,
             Wall = BlockIds.Planks,
             Roof = BlockIds.RoofTiles,

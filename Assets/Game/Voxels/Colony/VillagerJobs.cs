@@ -877,7 +877,7 @@ namespace Hearth.Village
         {
             fruit = Item.Apple;
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(EntityManager);
-            if (!Flora.TryTreeAt(trunkBase, ctx, out TreeSite tree) || !tree.BearsFruit) return 0;
+            if (!Flora.TryStandingTreeAt(trunkBase, ctx, out TreeSite tree) || !tree.BearsFruit) return 0;
             fruit = tree.Kind == TreeKind.Orange ? Item.Orange : Item.Apple;
             Flora.FruitCells(tree, _fruitCells);
             int picked = 0;
@@ -891,6 +891,7 @@ namespace Hearth.Village
         }
 
         readonly List<int3> _fruitCells = new List<int3>();
+        readonly HashSet<int3> _felled = new HashSet<int3>();
 
         /// <summary>Remove a tree: its own trunk and crown if it is a generated one (giving the wood
         /// its size gives: 2, 5, 10 or 20 logs), else the log column.</summary>
@@ -901,17 +902,22 @@ namespace Hearth.Village
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(EntityManager);
             // Orders stand at a tree's trunk corner: found straight away; any other log of a tree
             // (a root, a branch) takes a look round.
-            if (Flora.TryTreeAt(trunkVoxel, ctx, out TreeSite tree) || Flora.TryTreeContaining(trunkVoxel, ctx, out tree))
+            // (The quick way first: its foot log in the world says it stands.)
+            if (Flora.TryStandingTreeAt(trunkVoxel, ctx, out TreeSite tree) || Flora.TryTreeContaining(trunkVoxel, ctx, out tree))
             {
-                int r = Flora.CrownRadius;
-                for (int y = tree.Base.y; y <= tree.Top; y++)
-                for (int z = -r; z <= r; z++)
-                for (int x = -r; x <= r; x++)
+                // Its own boxes, block by block: what is still there of it goes.
+                _felled.Clear();
+                for (int i = 0, n = Flora.BoxCount(tree); i < n; i++)
                 {
-                    var p = new int3(tree.Base.x + x, y, tree.Base.z + z);
-                    ushort want = Flora.TreeBlock(tree, p);
-                    if (want == BlockIds.Air || _w.Block(p) != want) continue;
-                    edits.Add(new VoxelEditRequest { Voxel = p, Block = BlockIds.Air });
+                    Flora.Box(tree, i, out int3 lo, out int3 hi, out ushort block);
+                    for (int y = lo.y; y <= hi.y; y++)
+                    for (int z = lo.z; z <= hi.z; z++)
+                    for (int x = lo.x; x <= hi.x; x++)
+                    {
+                        var p = new int3(x, y, z);
+                        if (_w.Block(p) == block && _felled.Add(p))
+                            edits.Add(new VoxelEditRequest { Voxel = p, Block = BlockIds.Air });
+                    }
                 }
                 return tree.Logs;
             }

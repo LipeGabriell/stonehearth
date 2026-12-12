@@ -86,16 +86,16 @@ def bush(variant):
 
 
 def groups():
-    trees = []
-    for size in ("small", "medium", "large", "ancient"):
-        for v in range(VARIANTS):
-            trees.append(oak(size, v))
-            if size != "ancient":
-                trees.append(pine(size, v))
-    for size in BIRCH_SIZES:
-        for v in range(VARIANTS):
-            trees += [birch(size, v), apple_tree(size, v), orange_tree(size, v)]
-    return [("flora", trees + [bush(v) for v in range(2)] + [fruit_model("apple"), fruit_model("orange")])]
+    """Every tree in two halves (wood, crown: the crown sways in the wind), the bushes, the
+    fruit and the ground cover."""
+    parts = []
+    for name, sizes, plan in KINDS:
+        for size in sizes:
+            for v in range(VARIANTS):
+                t = plan(size, v)
+                parts.append(t.model(f"{name}_{size}_{v}_wood", part="wood"))
+                parts.append(t.model(f"{name}_{size}_{v}_crown", part="crown"))
+    return [("flora", parts + [bush(v) for v in range(2)] + [fruit_model("apple"), fruit_model("orange")] + ground_cover())]
 
 
 # ------------------------------------------------------------------ oaks at 1:1
@@ -216,7 +216,10 @@ class Oak:
         self.boxes = out
         return self
 
-    def model(self, name):
+    def model(self, name, part="all"):
+        """The tree as a voxel model; part "wood" (trunk, roots, branches: it stands still) or
+        "crown" (the leaves: the game sways it in the wind) for the two halves the game draws.
+        The pivot is the block under the trunk's corner (empty, so it leaves no hole)."""
         m = Model(name)
         wood, leaves = {}, {}
         for (kind, part, x0, y0, z0, x1, y1, z1, col) in self.boxes:
@@ -228,23 +231,24 @@ class Oak:
                         elif kind == LEAVES:
                             leaves[(x, y, z)] = col
         solid = set(wood) | set(leaves)
-        for p, part in wood.items():
-            if p in leaves:
+        for p, kind_of in wood.items():
+            if part == "crown" or (p in leaves and part == "all"):
                 continue
             x, y, z = p
             bark, dark, light = self.bark
-            if part == "root":
+            if kind_of == "root":
                 c = dark
-            elif part == "branch" and (x, y + 1, z) not in solid:
+            elif kind_of == "branch" and (x, y + 1, z) not in solid:
                 c = light                           # a beam's lit top
-            elif part == "trunk" and self.bands and y % 3 == 1 and (x + z + y // 3) % 2 == 0:
+            elif kind_of == "trunk" and self.bands and y % 3 == 1 and (x + z + y // 3) % 2 == 0:
                 c = self.bands                      # a dark band, in a pattern up the trunk
             else:
                 c = bark
             m.set(x, y, z, c)
-        for p, col in leaves.items():
-            m.set(*p, col)
-        m.set_pivot(0, 0, 0)
+        if part != "wood":
+            for p, col in leaves.items():
+                m.set(*p, col)
+        m.set_pivot(0, -1, 0)
         return m
 
 
@@ -447,8 +451,10 @@ def pine_plan(size, variant):
             x = w if dx > 0 else -1 if dx < 0 else lo_c
             z = w if dz > 0 else -1 if dz < 0 else lo_c
             t.root(x, z, x, z, 1)
+    # Two of the five variants a fairer green: neighbours part from above instead of merging.
+    tones = PINE_TONES if variant % 5 not in (1, 3) else ["PINE_B_DARK", "PINE_B", "PINE_B_LIGHT"]
     for k, (ty, r, h) in enumerate(plan):
-        tone = PINE_TONES[min(2, k * 3 // n)]
+        tone = tones[min(2, k * 3 // n)]
         # Two sides a block shorter (which two, each tier anew): never concentric.
         reach = {d: r for d in AXES}
         if r >= 2:
@@ -475,7 +481,7 @@ def pine_plan(size, variant):
                     z = z1 + 1 if dz > 0 else z0 - out
                     x = rnd.randint(x0, x1 - span + 1)
                     t.mass(x, ty, z, x + span - 1, ty + max(1, hh) - 1 + (hh < 2), z + out - 1, tone)
-    t.mass(lo_c, top, lo_c, hi_c, top + P["spire"] - 1, hi_c, "PINE_LIGHT")   # the spire
+    t.mass(lo_c, top, lo_c, hi_c, top + P["spire"] - 1, hi_c, tones[2])     # the spire
     t.main_y = y0
     for k in range(P["stubs"]):
         sy = HEADROOM + k % max(1, y0 - HEADROOM)
@@ -749,6 +755,60 @@ def fruit_model(kind):
     m.box(1, 6, 0, 2, 6, 0, "LEAF" if kind == "apple" else "LEAF_DARK")
     m.set_pivot(0, 0, 0)
     return m
+
+
+# ------------------------------------------------------------------ ground cover
+# Grass tufts, flowers and sprouts scattered over the grass, decoration only (not blocks), at a
+# fifth of a block per voxel like the bushes: blocky little clumps, never single stray pixels.
+
+def tuft(variant):
+    """A tuft of grass: three or four blades of two greens, each a square column of its own
+    height, the tallest towards the middle."""
+    m = Model(f"tuft_{variant}")
+    blades = [
+        [(0, 0, 3), (1, 1, 2), (-1, 0, 2), (0, -1, 1)],
+        [(0, 0, 2), (-1, 1, 3), (1, -1, 2)],
+        [(0, 1, 3), (1, 0, 2), (-1, -1, 2), (0, -1, 1)],
+    ][variant % 3]
+    for k, (x, z, h) in enumerate(blades):
+        m.box(x, 0, z, x, h - 1, z, "OAK_DARK" if k % 2 else "OAK")
+        m.set(x, h - 1, z, "OAK_LIGHT" if k == 0 else "OAK")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+FLOWERS = {"yellow": ("HONEY", "HONEY_DARK"), "white": ("WHITE", "WHITE_SHADE"), "pink": ("ROSE", "BERRY"),
+           "blue": ("SKY", "SKY_DARK"), "purple": ("PLUM", "PLUM_DARK")}
+
+
+def flower(colour):
+    """A flower: a stem with a leaf, a 2 x 2 head of petals in its colour, a darker heart."""
+    petal, heart = FLOWERS[colour]
+    m = Model(f"flower_{colour}")
+    m.box(0, 0, 0, 0, 2, 0, "OAK_DARK")                         # the stem
+    m.set(1, 1, 0, "OAK")                                       # a leaf
+    m.box(-1, 3, -1, 0, 3, 0, petal)                            # the head
+    m.set(0, 3, 0, heart)
+    m.set(-1, 4, -1, petal)
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def sprout(variant):
+    """A low leafy plant: a 3 x 3 clump, a lighter top, a leaf sticking out."""
+    m = Model(f"sprout_{variant}")
+    m.box(-1, 0, -1, 1, 1, 1, "OAK_DARK")
+    m.box(-1, 1, -1, 0, 1, 0, "OAK")
+    if variant % 2:
+        m.box(1, 2, 0, 1, 2, 1, "OAK_LIGHT")
+    else:
+        m.box(-1, 2, 1, 0, 2, 1, "OAK_LIGHT")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def ground_cover():
+    return [tuft(v) for v in range(3)] + [flower(c) for c in FLOWERS] + [sprout(v) for v in range(2)]
 
 
 # Every kind of tree the game grows, in TreeKind order (Oak = 1 ...), with its sizes and builder.

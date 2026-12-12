@@ -176,6 +176,7 @@ namespace Hearth.Voxels
             int ra = ModelCrown(ModelOf(a)), rb = ModelCrown(ModelOf(b));
             float share = a.Size == TreeSize.Small || b.Size == TreeSize.Small ? 0.3f
                 : a.Size >= TreeSize.Large && b.Size >= TreeSize.Large ? 0.5f : 0.4f;
+            if (a.Kind == TreeKind.Pine && b.Kind == TreeKind.Pine) share += 0.1f; // dense pines would read as one dark mass
             return d < (ra + rb) * share;
         }
 
@@ -430,6 +431,28 @@ namespace Hearth.Voxels
         {
             int2 cell = (int2)math.floor((float2)trunkBase.xz / Grid);
             return TryTree(cell, ctx, out tree) && tree.Base.Equals(trunkBase);
+        }
+
+        /// <summary>The tree whose trunk corner is this voxel, quickly (its neighbours not looked at):
+        /// for a voxel the world still has a log in, a tree that grew there.</summary>
+        public static bool TryStandingTreeAt(int3 trunkBase, in TerrainContext ctx, out TreeSite tree)
+        {
+            int2 cell = (int2)math.floor((float2)trunkBase.xz / Grid);
+            return TryTreeAlone(cell, ctx, out tree) && tree.Base.Equals(trunkBase);
+        }
+
+        /// <summary>Box i of a tree, turned and placed in the world, and the block it holds (log,
+        /// the tree's leaves, or fruit).</summary>
+        public static void Box(in TreeSite t, int i, out int3 lo, out int3 hi, out ushort block)
+        {
+            int w = t.Trunk;
+            int b = (TreeShapes.Header[ModelOf(t) * TreeShapes.Stride] + i) * 7;
+            int2 a = Turned(new int2(TreeShapes.Boxes[b], TreeShapes.Boxes[b + 2]), w, t.Turn);
+            int2 c = Turned(new int2(TreeShapes.Boxes[b + 3], TreeShapes.Boxes[b + 5]), w, t.Turn);
+            lo = t.Base + new int3(math.min(a.x, c.x), TreeShapes.Boxes[b + 1], math.min(a.y, c.y));
+            hi = t.Base + new int3(math.max(a.x, c.x), TreeShapes.Boxes[b + 4], math.max(a.y, c.y));
+            sbyte kind = TreeShapes.Boxes[b + 6];
+            block = kind == TreeShapes.Wood ? BlockIds.Log : kind == TreeShapes.Fruit ? BlockIds.Fruit : LeafBlock(t.Kind);
         }
     }
 }

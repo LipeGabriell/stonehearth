@@ -159,8 +159,7 @@ namespace Hearth.Client
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
                         RoomSpec spec = RoomSpec.Cottage(corner);
-                        spec.Size = size;
-                        spec.WallHeight = size.x >= 12 ? 5 : 4;
+                        spec.Size = size; // walls of the house's own height (six blocks: the door is four)
                         PlanCheck check = ConstructionApi.SubmitRoom(Em, spec, out _, builders: 0);
                         Message = check.Ok ? "Casa planejada: os aldeões trazem o material e constroem." : "Não dá para construir aqui: " + check;
                         Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);

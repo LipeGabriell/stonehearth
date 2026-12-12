@@ -55,6 +55,7 @@ FIXED = [
     # Flora: oak greens in steps, pine blue-greens, bark.
     ("OAK", "4E8646"), ("OAK_DARK", "365F35"), ("OAK_DEEP", "2E5230"), ("OAK_LIGHT", "75A95B"),
     ("PINE", "47755B"), ("PINE_DARK", "294C3E"), ("PINE_LIGHT", "659477"),
+    ("PINE_B", "4F8268"), ("PINE_B_DARK", "2F5848"), ("PINE_B_LIGHT", "6FA088"),   # a fairer pine
     ("BARK", "6E5038"), ("BARK_DARK", "543C2A"), ("BARK_LIGHT", "8A6848"),
     # Birch (white bark with dark bands, light airy leaves), apple and orange trees and fruit.
     ("BIRCH_BARK", "E4DDCD"), ("BIRCH_DARK", "403A33"),
