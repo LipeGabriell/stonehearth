@@ -146,6 +146,10 @@ namespace Hearth.Client
             HashSet<int> chosen = _embarkChosen;
             var card = Cozy.Panel(new VisualElement(), 24f);
             card.style.width = 790;
+            // On a short screen the settlers scroll and the choices below them stay whole
+            // (before, everything was squeezed and the choices were drawn over the settlers).
+            card.style.maxHeight = Length.Percent(96);
+            card.style.flexShrink = 1;
             card.style.alignItems = Align.Center;
             card.Add(Cozy.Banner("Quem vai fundar a vila?", 26f));
             var hint = Cozy.Text("Escolha quatro moradores. Passe o mouse nos atributos para ver o que cada um faz.", 15f, Cozy.InkSoft);
@@ -228,7 +232,14 @@ namespace Hearth.Client
                 tiles.Add(tile);
                 grid.Add(tile);
             }
-            card.Add(grid);
+            var settlers = new ScrollView(ScrollViewMode.Vertical);
+            settlers.style.flexGrow = 1;
+            settlers.style.flexShrink = 1;
+            settlers.style.minHeight = 180;
+            settlers.style.alignSelf = Align.Stretch;
+            settlers.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            settlers.Add(grid);
+            card.Add(settlers);
             // The starting kit.
             var kits = Cozy.Row(6);
             kits.style.marginTop = 8;
@@ -303,6 +314,9 @@ namespace Hearth.Client
             }, Cozy.Sage, 18f);
             buttons.Add(start);
             card.Add(buttons);
+            // Everything but the settlers keeps its size.
+            foreach (VisualElement child in card.Children())
+                if (child != settlers) child.style.flexShrink = 0;
             _menu.Add(card);
             for (int t = 0; t < tiles.Count; t++)
             {

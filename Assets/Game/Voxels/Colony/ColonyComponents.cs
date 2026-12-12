@@ -188,8 +188,10 @@ namespace Hearth.Village
     /// <summary>Game clock: day number and hour. Created with the colony.</summary>
     public struct WorldTime : IComponentData
     {
-        /// <summary>Real game seconds in one day at 1x speed.</summary>
-        public const float DayLength = 720f;
+        /// <summary>Real game seconds in one day at 1x speed: 24 minutes, an hour of the clock a minute.
+        /// Needs, growing, raids and deadlines count in days; work and walking in seconds, so a
+        /// longer day gets more done.</summary>
+        public const float DayLength = 1440f;
         public const float NightStarts = 21f;
         public const float NightEnds = 6f;
 

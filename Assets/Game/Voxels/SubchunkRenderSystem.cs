@@ -14,7 +14,7 @@ namespace Hearth.Voxels
     /// Burst greedy meshing, then draws all subchunk meshes. Meshes are derived data: never saved,
     /// rebuilt after loading.
     ///
-    /// Drawing uses Graphics.RenderMesh with the URP Simple Lit material: no GameObject per
+    /// Drawing uses Graphics.RenderMesh with the block-lit material (URP Simple Lit, light per block): no GameObject per
     /// subchunk. Switching to Entities Graphics later only changes this system.
     /// </summary>
     [UpdateInGroup(typeof(PresentationSystemGroup))]
@@ -138,7 +138,7 @@ namespace Hearth.Voxels
         /// <summary>The opaque palette material (terrain, buildings, machines); null until the first update.</summary>
         public Material TerrainMaterial => _material;
 
-        /// <summary>A transparent copy of a palette material: URP Simple Lit with alpha blending,
+        /// <summary>A transparent copy of a palette material: block-lit Simple Lit with alpha blending,
         /// no depth write and no shadows. The caller owns (and destroys) the result.</summary>
         public static Material CreateTransparent(Material source, Color baseColor, string name)
         {

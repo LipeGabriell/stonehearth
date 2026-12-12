@@ -130,6 +130,23 @@ namespace Hearth.Voxels.Tests
                 for (int i = 0; i < 10; i++) yield return null;
                 yield return Capture("game-night.png");
             }
+            {
+                // Close by the campfire at night: the fire of glowing cubes and its embers, the
+                // firelight falling in blocks, and something rare lying by it with its aura.
+                GameUI.Instance.CloseWindow();
+                float3 fire = Hearth.Village.VillageSpots.Campfire(banner);
+                var near = new int3((int)math.floor(fire.x) + 2, banner.y, (int)math.floor(fire.z) - 1);
+                StockpileOps.Drop(em, Item.Trophy, 1, near);
+                rig.JumpTo(new Vector3(fire.x, fire.y, fire.z));
+                rig.SetView(30f, 38f, 11f);
+                for (int i = 0; i < 30; i++) yield return null;
+                yield return Capture("game-night-fire.png");
+                // The rare thing lying by the fire, close: its aura of gold and orange squares.
+                rig.JumpTo(new Vector3(near.x + 0.5f, near.y, near.z + 0.5f));
+                rig.SetView(200f, 34f, 7f);
+                for (int i = 0; i < 20; i++) yield return null;
+                yield return Capture("game-night-aura.png");
+            }
             GameUI.Instance.TogglePause();
             GameUI.Instance.SendMessage("Update");
             yield return Capture("game-pause.png");

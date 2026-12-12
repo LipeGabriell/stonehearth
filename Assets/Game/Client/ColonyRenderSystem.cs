@@ -19,6 +19,9 @@ namespace Hearth.Client
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         public static bool Ready => s_material != null;
+        /// <summary>The lit material and the unit cube, for drawing many cubes at once (CubeFx).</summary>
+        public static Material Material => s_material;
+        public static Mesh Mesh => s_cube;
 
         public static void Init(Material terrain)
         {
@@ -117,7 +120,13 @@ namespace Hearth.Client
                     if (!em.HasComponent<Away>(v) && !em.HasComponent<Captive>(v)) VillagerModel.Draw(em, v, time, v == Selected);
             ClipProbe.Owner = "other";
             using (NativeArray<GroundItem> items = _items.ToComponentDataArray<GroundItem>(Allocator.Temp))
-                foreach (GroundItem g in items) DrawCrates(new Vector3(g.Cell.x + 0.5f, g.Cell.y, g.Cell.z + 0.5f), g.Item, g.Count);
+                foreach (GroundItem g in items)
+                {
+                    var feet = new Vector3(g.Cell.x + 0.5f, g.Cell.y, g.Cell.z + 0.5f);
+                    DrawCrates(feet, g.Item, g.Count);
+                    // Something rare lying about shines: gold and orange squares rising round it.
+                    if (CubeFx.IsRare(g.Item)) CubeFx.Aura(feet, time, g.Cell.x * 73 + g.Cell.z * 19 + g.Cell.y);
+                }
             using (NativeArray<Entity> piles = _piles.ToEntityArray(Allocator.Temp))
                 foreach (Entity p in piles) DrawStockpile(em, p);
             using (NativeArray<Entity> fields = _fields.ToEntityArray(Allocator.Temp))
@@ -142,6 +151,7 @@ namespace Hearth.Client
                     }
                 }
             }
+            CubeFx.Flush();
         }
 
         static void DrawCrates(Vector3 feet, Item item, int count)

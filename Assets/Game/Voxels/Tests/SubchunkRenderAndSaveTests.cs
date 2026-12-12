@@ -53,11 +53,25 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void TerrainMaterial_UsesUrpSimpleLit()
+        public void TerrainMaterial_UsesTheBlockLitShader()
         {
+            // URP's Simple Lit, with the light worked out per block (Shaders/BlockLit.shader).
             var material = Resources.Load<Material>(SubchunkRenderSystem.MaterialResource);
             Assert.IsNotNull(material);
-            Assert.AreEqual("Universal Render Pipeline/Simple Lit", material.shader.name);
+            Assert.AreEqual("Hearth/Block Lit", material.shader.name);
+            Assert.IsTrue(material.shader.isSupported, "the block-lit shader compiles");
+        }
+
+        [Test]
+        public void CubeParticleMaterials_ShipInResources()
+        {
+            // The square particles' materials: in Resources so a build carries them.
+            var lit = Resources.Load<Material>("Fx/CubeLit");
+            var glow = Resources.Load<Material>("Fx/CubeGlow");
+            Assert.IsNotNull(lit);
+            Assert.IsNotNull(glow);
+            Assert.IsTrue(lit.enableInstancing && glow.enableInstancing, "drawn many at once");
+            Assert.AreEqual("Universal Render Pipeline/Unlit", glow.shader.name);
         }
 
         [Test]

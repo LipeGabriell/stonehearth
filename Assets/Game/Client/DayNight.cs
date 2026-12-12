@@ -36,7 +36,7 @@ namespace Hearth.Client
         {
             if (Sun != null)
             {
-                _clouds = CloudCookie(128, 7);
+                _clouds = CloudCookie((int)CloudSize, 7);
                 Sun.cookie = _clouds;
                 _sunData = Sun.GetUniversalAdditionalLightData();
                 if (_sunData != null) _sunData.lightCookieSize = new Vector2(CloudSize, CloudSize);
@@ -78,6 +78,7 @@ namespace Hearth.Client
             if (_sunData != null) _sunData.lightCookieOffset = CloudDrift * Time.time;
             if (Rain > 0.01f) DrawRain();
             if (Snow > 0.01f) DrawSnow();
+            CubeFx.Flush();
         }
 
         /// <summary>How much it is snowing and how foggy it is, 0..1 (eased).</summary>
@@ -96,7 +97,7 @@ namespace Hearth.Client
                 float fall = Mathf.Repeat(h0 + t * 0.12f, 1f);
                 float sway = Mathf.Sin(t * 1.3f + i) * 0.6f;
                 var p = new Vector3(focus.x + (hx - 0.5f) * 30f + sway, focus.y + 14f - fall * 18f, focus.z + (hz - 0.5f) * 30f);
-                Cubes.Draw(Matrix4x4.TRS(p, Quaternion.identity, Vector3.one * 0.12f), Flake, false);
+                CubeFx.Add(p, 0.12f, Flake, false);
             }
         }
 
@@ -116,35 +117,39 @@ namespace Hearth.Client
                 float hx = Mathf.Repeat(i * 0.6180339f, 1f), hz = Mathf.Repeat(i * 0.7548776f, 1f), h0 = Mathf.Repeat(i * 0.5698403f, 1f);
                 float fall = Mathf.Repeat(h0 + t * 0.9f, 1f);
                 var p = new Vector3(focus.x + (hx - 0.5f) * 28f, focus.y + 14f - fall * 18f, focus.z + (hz - 0.5f) * 28f);
-                Cubes.Draw(Matrix4x4.TRS(p, Quaternion.identity, new Vector3(0.04f, 0.45f, 0.04f)), Drop, false);
+                CubeFx.Add(Matrix4x4.TRS(p, Quaternion.identity, new Vector3(0.05f, 0.4f, 0.05f)), Drop, false);
             }
         }
 
-        /// <summary>A tiling texture of soft cloud shadows: white sky with a few round grey blobs
-        /// (the light under a cloud drops to about 70%).</summary>
+        /// <summary>A tiling texture of cloud shadows made of squares: one texel a block, each cloud a
+        /// few overlapping rectangles, hard-edged in two steps (light under a cloud drops to about
+        /// 85% at its edge and 70% in its heart). Nothing round, as everything in the world.</summary>
         public static Texture2D CloudCookie(int size, int seed)
         {
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear, name = "Cloud shadows", hideFlags = HideFlags.DontSave };
-            var shade = new float[size * size];
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Point, name = "Cloud shadows", hideFlags = HideFlags.DontSave };
+            var shade = new int[size * size];
             var random = new System.Random(seed);
-            for (int c = 0; c < 9; c++)
+            for (int c = 0; c < 8; c++)
             {
-                float cx = (float)random.NextDouble() * size, cy = (float)random.NextDouble() * size;
-                float r = size * (0.08f + 0.1f * (float)random.NextDouble());
-                for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++)
+                int cx = random.Next(size), cy = random.Next(size);
+                int pieces = 2 + random.Next(3);
+                for (int k = 0; k < pieces; k++)
                 {
-                    // Distance on the torus, so the texture tiles.
-                    float dx = Mathf.Abs(x - cx); dx = Mathf.Min(dx, size - dx);
-                    float dy = Mathf.Abs(y - cy); dy = Mathf.Min(dy, size - dy);
-                    float d = Mathf.Sqrt(dx * dx + dy * dy) / r;
-                    shade[y * size + x] = Mathf.Max(shade[y * size + x], Mathf.SmoothStep(1f, 0f, Mathf.Clamp01((d - 0.6f) / 0.4f)));
+                    int w = 6 + random.Next(12), h = 4 + random.Next(8);
+                    int x0 = cx + random.Next(-8, 9) - w / 2, y0 = cy + random.Next(-5, 6) - h / 2;
+                    for (int y = y0 - 1; y <= y0 + h; y++)
+                    for (int x = x0 - 1; x <= x0 + w; x++)
+                    {
+                        int i = ((y % size + size) % size) * size + (x % size + size) % size;
+                        bool rim = y == y0 - 1 || y == y0 + h || x == x0 - 1 || x == x0 + w;
+                        shade[i] = System.Math.Max(shade[i], rim ? 1 : 2);
+                    }
                 }
             }
             var pixels = new Color32[size * size];
             for (int i = 0; i < pixels.Length; i++)
             {
-                byte v = (byte)Mathf.RoundToInt(255f * (1f - 0.3f * shade[i]));
+                byte v = shade[i] switch { 2 => 179, 1 => 217, _ => 255 };
                 pixels[i] = new Color32(v, v, v, v);
             }
             tex.SetPixels32(pixels);

@@ -446,13 +446,14 @@ namespace Hearth.Client
 
             if (body.Sleeping)
             {
-                // Little sleepy bubbles floating up.
+                // Little sleepy squares floating up.
                 for (int i = 0; i < 3; i++)
                 {
                     float t = Mathf.Repeat(time * 0.4f + i / 3f + seed, 1f);
                     Vector3 p = (Vector3)body.Position + new Vector3(0.3f + t * 0.4f, 1.0f + t * 1.4f, 0);
-                    float sz = 0.06f + 0.06f * Mathf.Sin(t * Mathf.PI);
-                    Cubes.Draw(Matrix4x4.TRS(p, Quaternion.Euler(0, time * 50f, 0), new Vector3(sz, sz, sz)), Cozy.Paper, false);
+                    // Squares that grow and shrink in steps.
+                    float sz = t < 0.2f || t > 0.8f ? 0.06f : 0.1f;
+                    CubeFx.Add(p, sz, Cozy.Paper, false);
                 }
             }
 

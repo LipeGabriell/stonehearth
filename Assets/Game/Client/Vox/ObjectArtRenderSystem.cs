@@ -312,10 +312,12 @@ namespace Hearth.Client
             {
                 float life = Mathf.Repeat(time * 1.8f + i / 6f, 1f);
                 Vector3 p = new Vector3(Mathf.Sin(i * 2.1f + time) * 0.15f, 0.7f - life * 1.1f, 0.12f + Mathf.Cos(i * 1.7f) * 0.1f);
-                float size = 0.05f * (1f - life * 0.6f);
-                Cubes.Draw(placed * Matrix4x4.TRS(p, Quaternion.Euler(life * 200f, i * 40f, 0), Vector3.one * size), Cozy.Hex(0xF0DA9C), false);
+                // Square specks, shrinking in a step as they fall.
+                CubeFx.Add(placed.MultiplyPoint3x4(p), life < 0.5f ? 0.05f : 0.035f, Sawdust, false);
             }
         }
+
+        static readonly Color Sawdust = Cozy.Hex(0xF0DA9C), Grain = Cozy.Hex(0xE8C770), Flour = Cozy.Hex(0xF6EFE2);
 
         /// <summary>The millstone at work: grain trickles from the shoe into the runner's eye and
         /// flour runs from the spout into the sack.</summary>
@@ -325,9 +327,9 @@ namespace Hearth.Client
             {
                 float life = Mathf.Repeat(time * 1.5f + i / 4f, 1f);
                 Vector3 grain = new Vector3(Mathf.Sin(i * 1.9f) * 0.03f, 0.75f - life * 0.5f, 0.17f - life * 0.1f);
-                Cubes.Draw(placed * Matrix4x4.TRS(grain, Quaternion.identity, Vector3.one * 0.04f), Cozy.Hex(0xE8C770), false);
+                CubeFx.Add(placed.MultiplyPoint3x4(grain), 0.04f, Grain, false);
                 Vector3 flour = new Vector3(1.1f + Mathf.Sin(i * 2.3f) * 0.02f, -0.15f - life * 0.12f, Mathf.Cos(i * 1.3f) * 0.03f);
-                Cubes.Draw(placed * Matrix4x4.TRS(flour, Quaternion.identity, Vector3.one * 0.045f * (1f - life * 0.5f)), Cozy.Hex(0xF6EFE2), false);
+                CubeFx.Add(placed.MultiplyPoint3x4(flour), life < 0.5f ? 0.045f : 0.03f, Flour, false);
             }
         }
 
@@ -441,15 +443,23 @@ namespace Hearth.Client
                     for (int i = 0; i < piles; i++)
                         VoxArt.Draw("furniture/coins", at * Matrix4x4.Translate(new Vector3((i - (piles - 1) * 0.5f) * 0.28f, 0.6f, 0f)));
                 }
+                int seed = part.Anchor.x * 31 + part.Anchor.z * 17 + part.Anchor.y;
+                float top = mesh != null ? mesh.bounds.max.y : 1f;
                 if (part.Kind == PartKind.Oven)
                 {
-                    // The fire in its mouth flickers.
-                    float flicker = 0.75f + 0.25f * Mathf.PerlinNoise(time * 6f, part.Anchor.x * 0.37f);
-                    Matrix4x4 fire = at * Matrix4x4.TRS(new Vector3(0, 0.3f, 0.36f), Quaternion.identity, new Vector3(1f, flicker * 1.2f, 1f));
-                    VoxArt.Draw("furniture/oven_fire", fire, null, false);
+                    // A fire of glowing cubes in its mouth, smoke from its top.
+                    CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(0, 0.2f, 0.32f)), 0.3f, time, seed, 10, 5);
+                    CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0, top, 0)), time, seed, 0.5f, 5);
+                }
+                else if (part.Kind == PartKind.Forge || part.Kind == PartKind.Kiln)
+                {
+                    // Always kept lit: smoke from the top, and the forge throws sparks now and then.
+                    CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0, top, 0)), time, seed, part.Kind == PartKind.Kiln ? 0.7f : 0.5f, 6);
+                    if (part.Kind == PartKind.Forge) CubeFx.Sparks(at.MultiplyPoint3x4(new Vector3(0, top * 0.6f, 0.2f)), time, seed, 6);
                 }
             }
             ClipProbe.Owner = "other";
+            CubeFx.Flush();
         }
     }
 }
