@@ -695,6 +695,7 @@ namespace Hearth.Client
             var world = World.DefaultGameObjectInjectionWorld;
             if (world == null) return;
             UpdateNameTags();
+            UpdateFieldTag();
             UpdateMeasure(mouse);
             UpdateBulletins();
             RefreshLayer();
@@ -759,6 +760,61 @@ namespace Hearth.Client
             Vector2 at = RuntimePanelUtils.ScreenToPanel(_root.panel, new Vector2(mouse.x, Screen.height - mouse.y));
             _measure.style.left = at.x + 18;
             _measure.style.top = at.y + 14;
+        }
+
+        VisualElement _fieldTag;
+        int _fieldTagCrop = -1;
+
+        /// <summary>With the pointer over a field: a little tag above it with what it grows (its
+        /// harvest's icon and name), so one can tell the fields apart at a glance.</summary>
+        void UpdateFieldTag()
+        {
+            ToolController tools = ToolController.Instance;
+            Field over = default;
+            bool found = false;
+            if (_camera != null && tools != null && tools.HasHover && tools.Current == Tool.Select && !PointerOverUI && !Paused)
+            {
+                int3 cell = tools.HoverVoxel;
+                using var q = Em.CreateEntityQuery(typeof(Field));
+                using var fields = q.ToComponentDataArray<Field>(Allocator.Temp);
+                foreach (Field f in fields)
+                {
+                    bool inside = cell.x >= f.Min.x && cell.x < f.Min.x + f.Size.x && cell.z >= f.Min.z && cell.z < f.Min.z + f.Size.y;
+                    if (inside && (cell.y == f.Min.y || cell.y == f.Min.y + 1)) { over = f; found = true; break; }
+                }
+            }
+            if (!found)
+            {
+                if (_fieldTag != null) _fieldTag.style.display = DisplayStyle.None;
+                return;
+            }
+            if (_fieldTag == null || _fieldTagCrop != (int)over.Crop)
+            {
+                _fieldTag?.RemoveFromHierarchy();
+                _fieldTag = Cozy.Panel(Cozy.Row(4), 4f);
+                _fieldTag.style.position = Position.Absolute;
+                _fieldTag.style.alignItems = Align.Center;
+                _fieldTag.pickingMode = PickingMode.Ignore;
+                if (over.Crop != Crop.Fallow)
+                    _fieldTag.Add(Cozy.ItemIcon(Crops.Yield(over.Crop, out _), 20f));
+                _fieldTag.Add(Cozy.Text(Capital(Crops.Name(over.Crop)), 13f, Cozy.Creme, bold: true));
+                _fieldTag.Query<VisualElement>().ForEach(e => e.pickingMode = PickingMode.Ignore);
+                _tags.Add(_fieldTag);
+                _fieldTagCrop = (int)over.Crop;
+            }
+            // Above the middle of the field.
+            var world = new Vector3(over.Min.x + over.Size.x * 0.5f, over.Min.y + 2.2f, over.Min.z + over.Size.y * 0.5f);
+            Vector3 screen = _camera.WorldToScreenPoint(world);
+            if (screen.z <= 0f)
+            {
+                _fieldTag.style.display = DisplayStyle.None;
+                return;
+            }
+            Vector2 panel = RuntimePanelUtils.ScreenToPanel(_root.panel, new Vector2(screen.x, Screen.height - screen.y));
+            _fieldTag.style.display = DisplayStyle.Flex;
+            float width = _fieldTag.resolvedStyle.width;
+            _fieldTag.style.left = panel.x - (float.IsNaN(width) ? 40f : width * 0.5f);
+            _fieldTag.style.top = panel.y - 24f;
         }
 
         void UpdateNameTags()
