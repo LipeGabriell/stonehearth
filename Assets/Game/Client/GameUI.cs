@@ -259,6 +259,8 @@ namespace Hearth.Client
 
         public void ShowGame()
         {
+            ChoosingBanner = false;
+            _statusOverride = null;
             _menu.Clear();
             _menu.style.display = DisplayStyle.None;
             _menu.pickingMode = PickingMode.Ignore;
@@ -377,6 +379,7 @@ namespace Hearth.Client
             VisualElement picked = _root.panel.Pick(panelPos);
             PointerOverUI = picked != null && picked != _root && picked.pickingMode == PickingMode.Position;
 
+            UpdateBannerChoice();
             if (!GameBootstrap.Playing || _hud.style.display == DisplayStyle.None) return;
             var world = World.DefaultGameObjectInjectionWorld;
             if (world == null) return;

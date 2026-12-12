@@ -52,6 +52,10 @@ FIXED = [
     ("ROSE", "E39AA8"), ("NOSE", "4B3B2C"),
     ("CLAY", "C47A5A"), ("CLAY_DARK", "A0604A"),
     ("FLOUR", "F6EFE2"), ("SACK", "D8C39C"), ("SACK_SHADE", "BBA67E"),
+    # Flora: oak greens in steps, pine blue-greens, bark.
+    ("OAK", "4E8646"), ("OAK_DARK", "3D6B3A"), ("OAK_DEEP", "2E5230"), ("OAK_LIGHT", "6AA058"),
+    ("PINE", "3E6E58"), ("PINE_DARK", "2F5646"), ("PINE_LIGHT", "52866C"),
+    ("BARK", "6E5038"), ("BARK_DARK", "543C2A"), ("BARK_LIGHT", "8A6848"),
 ]
 
 PIVOT = 255

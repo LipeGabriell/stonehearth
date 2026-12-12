@@ -24,7 +24,8 @@ def groups():
     import things
     import world
     import animals
-    out += things.groups() + world.groups() + animals.groups()
+    import flora
+    out += things.groups() + world.groups() + animals.groups() + flora.groups()
     return out
 
 
@@ -35,6 +36,9 @@ def main():
         for m in models:
             written.append(m.save(os.path.join(OUT, folder, m.name + ".vox")))
     print(f"{len(written)} models written to {OUT}")
+    import flora
+    reach, height = flora.write_shapes(os.path.join(ROOT, "Assets", "Game", "Voxels", "TreeShapes.cs"))
+    print(f"oak shapes written (reach {reach}, height {height})")
     if "--preview" in sys.argv:
         import preview
         target = sys.argv[sys.argv.index("--preview") + 1]

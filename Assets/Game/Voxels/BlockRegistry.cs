@@ -84,12 +84,15 @@ namespace Hearth.Voxels
             blocks[BlockIds.RoofTiles] = Solid(new Color32(170, 82, 62, 255), new Color32(146, 66, 52, 255), new Color32(120, 56, 46, 255));
             blocks[BlockIds.Scaffold] = Solid(new Color32(214, 180, 120, 255), new Color32(196, 160, 104, 255), new Color32(176, 142, 92, 255));
             blocks[BlockIds.DarkWood] = Solid(new Color32(112, 80, 54, 255));
-            blocks[BlockIds.Log] = Solid(new Color32(176, 136, 92, 255), new Color32(118, 86, 60, 255), new Color32(176, 136, 92, 255));
-            blocks[BlockIds.OakLeaves] = Solid(new Color32(126, 176, 92, 255), new Color32(108, 158, 80, 255), new Color32(92, 138, 70, 255));
-            blocks[BlockIds.PineLeaves] = Solid(new Color32(84, 132, 92, 255), new Color32(72, 118, 82, 255), new Color32(62, 102, 72, 255));
+            // Trees and bushes are drawn as voxel-art models over their blocks (the client's
+            // FloraRenderSystem): the blocks stay solid for walking and felling but are not meshed.
+            // Their colours still paint the world map.
+            blocks[BlockIds.Log] = Hidden(BlockDefinition.SolidFlag, new Color32(176, 136, 92, 255), new Color32(118, 86, 60, 255));
+            blocks[BlockIds.OakLeaves] = Hidden(BlockDefinition.SolidFlag, new Color32(126, 176, 92, 255), new Color32(108, 158, 80, 255));
+            blocks[BlockIds.PineLeaves] = Hidden(BlockDefinition.SolidFlag, new Color32(84, 132, 92, 255), new Color32(72, 118, 82, 255));
             blocks[BlockIds.BerryBush] = new BlockDefinition
             {
-                Flags = BlockDefinition.OpaqueFlag,
+                Flags = 0, // drawn as a model
                 Top = new Color32(132, 168, 92, 255),
                 Side = new Color32(112, 150, 82, 255), // berries are drawn over it as little props
                 Bottom = new Color32(96, 132, 70, 255),
@@ -116,6 +119,9 @@ namespace Hearth.Voxels
         const byte SolidOpaque = BlockDefinition.SolidFlag | BlockDefinition.OpaqueFlag;
 
         static BlockDefinition Solid(Color32 color) => Uniform(SolidOpaque, color);
+
+        static BlockDefinition Hidden(byte flags, Color32 top, Color32 side) =>
+            new BlockDefinition { Flags = flags, Top = top, Side = side, Bottom = side };
 
         static BlockDefinition Solid(Color32 top, Color32 side, Color32 bottom) =>
             new BlockDefinition { Flags = SolidOpaque, Top = top, Side = side, Bottom = bottom };

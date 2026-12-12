@@ -46,6 +46,8 @@ namespace Hearth.Village
         readonly List<int3> _path = new List<int3>();
         /// <summary>Voxels villagers' bodies are in this update: nothing gets built on top of someone.</summary>
         readonly HashSet<int3> _occupied = new HashSet<int3>();
+        /// <summary>Every villager's feet this frame.</summary>
+        readonly List<int3> _feet = new List<int3>();
         readonly Dictionary<Entity, int> _failStreak = new Dictionary<Entity, int>();
         readonly List<int3> _goals = new List<int3>();
         readonly List<(int Index, List<int3> Spots)> _candidates = new List<(int, List<int3>)>();
@@ -88,9 +90,11 @@ namespace Hearth.Village
 
             using NativeArray<Entity> villagers = _villagers.ToEntityArray(Allocator.Temp);
             _occupied.Clear();
+            _feet.Clear();
             foreach (Entity v in villagers)
             {
                 int3 f = em.GetComponentData<VillagerBody>(v).Feet;
+                _feet.Add(f);
                 for (int h = 0; h < CharacterScale.BodyCells; h++) _occupied.Add(f + new int3(0, h, 0));
             }
             Nav.Expansions = 0;
@@ -317,9 +321,10 @@ namespace Hearth.Village
             EntityManager.SetComponentData(v, new VillagerStatus { Text = s });
         }
 
-        void Finish(Entity v)
+        /// <summary>Done with the current task; a task done (not failed, not idling) ends a run of failures.</summary>
+        void Finish(Entity v, bool failed = false)
         {
-            if (EntityManager.GetComponentData<VillagerTask>(v).Kind != TaskKind.Wander) _failStreak[v] = 0;
+            if (!failed && EntityManager.GetComponentData<VillagerTask>(v).Kind != TaskKind.Wander) _failStreak[v] = 0;
             ReleaseAll(v);
             VillagerBody body = EntityManager.GetComponentData<VillagerBody>(v);
             body.Working = false;
@@ -345,7 +350,7 @@ namespace Hearth.Village
                 _needCooldown[(v, task.Kind)] = _now + 25.0;
             MarkUnreachable(target);
             SetStatus(v, why);
-            Finish(v);
+            Finish(v, failed: true); // (the streak must survive, or Rescue never comes)
         }
 
         void Rescue(Entity v)

@@ -11,28 +11,62 @@ namespace Hearth.Voxels
         Pine = 2,
     }
 
-    /// <summary>A generated tree: trunk from Base up TrunkHeight voxels, crown around its top.</summary>
+    /// <summary>How big a tree grew: bigger trees have thicker trunks and give more wood.</summary>
+    public enum TreeSize : byte
+    {
+        Small = 0,
+        Medium = 1,
+        Large = 2,
+        Ancient = 3,
+    }
+
+    /// <summary>A generated tree: trunk (Trunk x Trunk columns from Base, its corner) up
+    /// TrunkHeight voxels, crown around its top; Variant picks which of its size's models draws
+    /// it, turned Turn quarter turns about the trunk's middle. Its blocks are its model's own
+    /// (TreeShapes, one model voxel per block).</summary>
     public struct TreeSite
     {
         public TreeKind Kind;
+        public TreeSize Size;
+        public byte Variant;
+        public byte Turn;
         public int3 Base;
         public int TrunkHeight;
         public bool Exists => Kind != TreeKind.None;
-        public int Top => Base.y + TrunkHeight + (Kind == TreeKind.Pine ? 2 : 1);
+        public int Top => Base.y + TreeShapes.Header[Flora.ModelOf(this) * TreeShapes.Stride + 4] - 1;
+        /// <summary>Trunk width in columns: oaks 1, 2, 3, 4; pines 1, 1, 2.</summary>
+        public int Trunk => Flora.TrunkOf(Kind, Size);
+        /// <summary>Logs it gives when felled.</summary>
+        public int Logs => Size switch { TreeSize.Small => 2, TreeSize.Medium => 5, TreeSize.Large => 10, _ => 20 };
     }
 
     /// <summary>
     /// Trees and berry bushes, placed deterministically on a jittered grid: at most one tree per
     /// Grid x Grid cell, on flat dry ground (not on cliff lips or river banks), denser inside
-    /// forest patches. Trees are ordinary voxels (logs and leaves), so chopping one is a set of edits.
+    /// forest patches. Trees are ordinary voxels (logs and leaves, not drawn by the terrain mesh:
+    /// FloraRenderSystem draws each tree's model over them), so chopping one is a set of edits.
     /// </summary>
     public static class Flora
     {
         public const int Grid = 5;
-        /// <summary>Farthest a crown reaches sideways from its trunk.</summary>
-        public const int CrownRadius = 2;
+        /// <summary>Farthest a crown reaches sideways from its trunk's base column (an ancient oak's).</summary>
+        public const int CrownRadius = TreeShapes.MaxReach > 6 ? TreeShapes.MaxReach : 6;
         /// <summary>Tallest tree, ground to top leaf.</summary>
-        public const int MaxHeight = 11;
+        public const int MaxHeight = TreeShapes.MaxHeight > 17 ? TreeShapes.MaxHeight : 17;
+
+        /// <summary>How far past a rectangle of columns its trees' questions about the ground may
+        /// reach (their crowns, their neighbours' trunks and branches): margin for site tables.</summary>
+        public const int LookAround = 2 * CrownRadius + 6 * Grid;
+
+        public static int TrunkOf(TreeKind kind, TreeSize size) => kind == TreeKind.Oak
+            ? (int)size + 1
+            : size >= TreeSize.Large ? 2 : 1;
+
+        /// <summary>Which of TreeShapes' models a tree is (pines come in three sizes: an "ancient"
+        /// one never grows, see TryTreeAlone).</summary>
+        public static int ModelOf(in TreeSite tree) => tree.Kind == TreeKind.Pine
+            ? TreeShapes.Pines + math.min((int)tree.Size, 2) * 3 + tree.Variant % 3
+            : (int)tree.Size * 3 + tree.Variant % 3;
 
         static uint Hash(int2 cell, float2 seedOffset, uint salt)
         {
@@ -41,8 +75,123 @@ namespace Hearth.Voxels
 
         static float Unit(uint h) => (h & 0xFFFFFF) / (float)0x1000000;
 
-        /// <summary>Is there a tree in this grid cell, and where. Calls Column a few times.</summary>
+        /// <summary>Is there a tree in this grid cell, and where. Trunks and branches never pass
+        /// through another tree's (leaves may overlap): of two trees whose wood would share a block,
+        /// the one ranking higher (bigger as rolled, then by its hash) stands and the other does not
+        /// grow. A tree's own shape never depends on its neighbours, so this needs no order.</summary>
         public static bool TryTree(int2 cell, in TerrainContext ctx, out TreeSite tree)
+        {
+            if (!TryTreeAlone(cell, ctx, out tree)) return false;
+            Rolled(cell, ctx, out int2 p, out TreeSize size, out uint rank);
+            int reach = WoodReach(size);
+            int cells = (reach + MaxWoodReach) / (2 * Grid) + 2;
+            for (int dz = -cells; dz <= cells; dz++)
+            for (int dx = -cells; dx <= cells; dx++)
+            {
+                if (dx == 0 && dz == 0) continue;
+                int2 other = cell + new int2(dx, dz);
+                if (!Rolled(other, ctx, out int2 q, out TreeSize otherSize, out uint otherRank)) continue;
+                if (otherRank < rank || (otherRank == rank && (other.y < cell.y || (other.y == cell.y && other.x < cell.x)))) continue;
+                // Too far apart for their wood to meet (trunks' corners, doubled; slack for smaller trunks).
+                int2 gap = math.abs(2 * (q - p));
+                if (math.cmax(gap) > reach + WoodReach(otherSize) + 2 * Grid) continue;
+                if (!TryTreeAlone(other, ctx, out TreeSite o)) continue;
+                if (WoodMeets(tree, o)) { tree = default; return false; }
+            }
+            return true;
+        }
+
+        /// <summary>A cell's tree as rolled from its hash alone (no ground looked at): whether one
+        /// may grow, where, its size before the ground trims it, and its rank.</summary>
+        static bool Rolled(int2 cell, in TerrainContext ctx, out int2 p, out TreeSize size, out uint rank)
+        {
+            uint h = Hash(cell, ctx.SeedOffset, 1);
+            p = cell * Grid + 1 + new int2((int)(h % 3), (int)((h >> 8) % 3));
+            float2 fp = p;
+            float forest = noise.snoise(fp * 0.012f + ctx.SeedOffset * 2.3f + 91.7f);
+            float chance = forest > 0.3f ? 0.55f : forest > 0f ? 0.14f : 0.025f;
+            uint s = math.hash(new int2((int)h, 0x5EED));
+            float roll = Unit(s);
+            size = roll < 0.015f && forest > 0.2f ? TreeSize.Ancient
+                : roll < 0.16f + (forest > 0.3f ? 0.1f : 0f) ? TreeSize.Large
+                : roll < 0.62f ? TreeSize.Medium : TreeSize.Small;
+            rank = ((uint)size << 30) | (math.hash(new int2((int)h, 0x2A4C)) >> 2);
+            return Unit(h >> 4) < chance;
+        }
+
+        /// <summary>How far a tree's wood may reach from its trunk's middle, doubled: the widest of
+        /// its size's models, oak or pine.</summary>
+        static int WoodReach(TreeSize size)
+        {
+            int oak = (int)size * 3, pine = TreeShapes.Pines + math.min((int)size, 2) * 3, r = 0;
+            for (int v = 0; v < 3; v++)
+                r = math.max(r, math.max(TreeShapes.Header[(oak + v) * TreeShapes.Stride + 9], TreeShapes.Header[(pine + v) * TreeShapes.Stride + 9]));
+            return r + 1;
+        }
+
+        static int MaxWoodReach => WoodReach(TreeSize.Ancient);
+
+        /// <summary>Box i of a tree, turned and placed in the world (false: not wood).</summary>
+        public static int BoxCount(in TreeSite t) => TreeShapes.Header[ModelOf(t) * TreeShapes.Stride + 1];
+
+        public static bool WoodBox(in TreeSite t, int i, out int3 lo, out int3 hi)
+        {
+            int w = t.Trunk;
+            int b = (TreeShapes.Header[ModelOf(t) * TreeShapes.Stride] + i) * 7;
+            lo = hi = default;
+            if (TreeShapes.Boxes[b + 6] != TreeShapes.Wood) return false;
+            int2 a = Turned(new int2(TreeShapes.Boxes[b], TreeShapes.Boxes[b + 2]), w, t.Turn);
+            int2 c = Turned(new int2(TreeShapes.Boxes[b + 3], TreeShapes.Boxes[b + 5]), w, t.Turn);
+            lo = t.Base + new int3(math.min(a.x, c.x), TreeShapes.Boxes[b + 1], math.min(a.y, c.y));
+            hi = t.Base + new int3(math.max(a.x, c.x), TreeShapes.Boxes[b + 4], math.max(a.y, c.y));
+            return true;
+        }
+
+        /// <summary>Does any block of the tree (wood or leaves) fall in the box lo..hi?</summary>
+        public static bool Touches(in TreeSite t, int3 lo, int3 hi)
+        {
+            int n = BoxCount(t), w = t.Trunk;
+            int first = TreeShapes.Header[ModelOf(t) * TreeShapes.Stride];
+            for (int i = 0; i < n; i++)
+            {
+                int b = (first + i) * 7;
+                int2 a = Turned(new int2(TreeShapes.Boxes[b], TreeShapes.Boxes[b + 2]), w, t.Turn);
+                int2 e = Turned(new int2(TreeShapes.Boxes[b + 3], TreeShapes.Boxes[b + 5]), w, t.Turn);
+                int3 blo = t.Base + new int3(math.min(a.x, e.x), TreeShapes.Boxes[b + 1], math.min(a.y, e.y));
+                int3 bhi = t.Base + new int3(math.max(a.x, e.x), TreeShapes.Boxes[b + 4], math.max(a.y, e.y));
+                if (math.all(blo <= hi) && math.all(lo <= bhi)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>A model column (from the trunk's corner) turned about the trunk's middle: a turn
+        /// takes x to -z, as Quaternion.Euler(0, 90, 0) does when the model is drawn.</summary>
+        static int2 Turned(int2 local, int trunk, int turn)
+        {
+            int2 q = 2 * local - (trunk - 1);
+            for (int i = 0; i < turn; i++) q = new int2(q.y, -q.x);
+            return (q + (trunk - 1)) / 2;
+        }
+
+        static bool WoodMeets(in TreeSite a, in TreeSite b)
+        {
+            int na = BoxCount(a), nb = BoxCount(b);
+            for (int i = 0; i < na; i++)
+            {
+                if (!WoodBox(a, i, out int3 alo, out int3 ahi)) continue;
+                for (int j = 0; j < nb; j++)
+                {
+                    if (!WoodBox(b, j, out int3 blo, out int3 bhi)) continue;
+                    if (math.all(alo <= bhi) && math.all(blo <= ahi)) return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>The tree this cell grows on its own ground, neighbours aside (enough to judge how
+        /// wooded a place is). Calls Column a few times: the trunk's columns must be level, and no
+        /// branch may go into the ground.</summary>
+        public static bool TryTreeAlone(int2 cell, in TerrainContext ctx, out TreeSite tree)
         {
             tree = default;
             uint h = Hash(cell, ctx.SeedOffset, 1);
@@ -63,12 +212,60 @@ namespace Hearth.Voxels
             }
 
             bool pine = column.Biome == Biome.Cold || (forest > 0.45f && Unit(h >> 12) < 0.35f);
-            tree = new TreeSite
+            TreeKind kind = pine ? TreeKind.Pine : TreeKind.Oak;
+            // Most trees are small or medium; big ones grow in the forests' hearts, ancient ones rarely.
+            uint s = math.hash(new int2((int)h, 0x5EED));
+            float roll = Unit(s);
+            TreeSize size = roll < 0.015f && forest > 0.2f ? TreeSize.Ancient
+                : roll < 0.16f + (forest > 0.3f ? 0.1f : 0f) ? TreeSize.Large
+                : roll < 0.62f ? TreeSize.Medium : TreeSize.Small;
+            if (pine && size == TreeSize.Ancient) size = TreeSize.Large; // pines come in three sizes
+            byte variant = (byte)((s >> 24) % 3);
+            byte turn = (byte)(math.hash(new int2((int)h, 0x7A11)) & 3);
+            // A thick trunk needs its columns level, and no branch may go into the ground; where
+            // they would not fit, a smaller tree grows.
+            for (; ; size--)
             {
-                Kind = pine ? TreeKind.Pine : TreeKind.Oak,
-                Base = new int3(p.x, column.Surface + 1, p.y),
-                TrunkHeight = pine ? 6 + (int)((h >> 20) % 3) : 5 + (int)((h >> 20) % 3),
-            };
+                tree = new TreeSite
+                {
+                    Kind = kind,
+                    Size = size,
+                    Variant = variant,
+                    Turn = turn,
+                    Base = new int3(p.x, column.Surface + 1, p.y),
+                };
+                tree.TrunkHeight = TreeShapes.Header[ModelOf(tree) * TreeShapes.Stride + 3];
+                if (Level(p, TrunkOf(kind, size), column.Surface, ctx) && AboveGround(tree, ctx)) return true;
+                if (size == TreeSize.Small) { tree = default; return false; }
+            }
+        }
+
+        /// <summary>No wood box of the tree reaches into the ground: under each box's farthest
+        /// corner from the trunk, the ground is below the box.</summary>
+        static bool AboveGround(in TreeSite t, in TerrainContext ctx)
+        {
+            int n = BoxCount(t);
+            int2 middle2 = 2 * t.Base.xz + (t.Trunk - 1);
+            for (int i = 0; i < n; i++)
+            {
+                if (!WoodBox(t, i, out int3 lo, out int3 hi)) continue;
+                if (lo.y == t.Base.y && math.all(lo.xz >= t.Base.xz) && math.all(hi.xz < t.Base.xz + t.Trunk)) continue; // the trunk itself: Level saw to it
+                int2 far = new int2(math.abs(2 * lo.x - middle2.x) > math.abs(2 * hi.x - middle2.x) ? lo.x : hi.x,
+                                    math.abs(2 * lo.z - middle2.y) > math.abs(2 * hi.z - middle2.y) ? lo.z : hi.z);
+                if (TerrainGenerator.Column(far.x, far.y, ctx).Surface >= lo.y) return false;
+            }
+            return true;
+        }
+
+        static bool Level(int2 p, int t, int surface, in TerrainContext ctx)
+        {
+            for (int dz = 0; dz < t; dz++)
+            for (int dx = 0; dx < t; dx++)
+            {
+                if (dx == 0 && dz == 0) continue;
+                TerrainColumn c = TerrainGenerator.Column(p.x + dx, p.y + dz, ctx);
+                if (c.Surface != surface || c.HasWater) return false;
+            }
             return true;
         }
 
@@ -85,31 +282,51 @@ namespace Hearth.Voxels
             return true;
         }
 
-        /// <summary>The block a tree puts in a voxel, or Air.</summary>
-        public static ushort TreeBlock(in TreeSite tree, int3 v)
+        /// <summary>The block a tree puts in a voxel, or Air. These blocks are what villagers bump
+        /// into and fell; the tree is drawn by its voxel-art model over them.</summary>
+        public static ushort TreeBlock(in TreeSite tree, int3 v) =>
+            ShapeBlock(ModelOf(tree), tree.Turn, tree.Trunk, v - tree.Base, tree.Kind == TreeKind.Pine ? BlockIds.PineLeaves : BlockIds.OakLeaves);
+
+        /// <summary>A tree model's block at d (from its trunk's corner block, in the world, turned):
+        /// turned back about the trunk's middle, then looked up in its boxes. Wood (logs) wins over
+        /// leaves (the tree's own leaf block).</summary>
+        public static ushort ShapeBlock(int model, int turn, int trunk, int3 d, ushort leafBlock)
         {
-            int3 d = v - tree.Base;
-            if (d.x == 0 && d.z == 0 && d.y >= 0 && d.y < tree.TrunkHeight) return BlockIds.Log;
-            int ax = math.abs(d.x), az = math.abs(d.z);
-            if (ax > CrownRadius || az > CrownRadius) return BlockIds.Air;
-            int top = tree.TrunkHeight;
-            if (tree.Kind == TreeKind.Oak)
+            // (The shape tables are read in place: Burst takes static readonly arrays, not references to them.)
+            int h = model * TreeShapes.Stride;
+            if (d.y < 0 || d.y >= TreeShapes.Header[h + 4]) return BlockIds.Air;
+            // Offsets from the trunk's middle, doubled to stay whole; turning back is (x, z) -> (-z, x).
+            int2 q = 2 * d.xz - (trunk - 1);
+            for (int i = 0; i < turn; i++) q = new int2(-q.y, q.x);
+            int2 l = (q + (trunk - 1)) / 2;
+            if (l.x < TreeShapes.Header[h + 5] || l.x > TreeShapes.Header[h + 6]
+                || l.y < TreeShapes.Header[h + 7] || l.y > TreeShapes.Header[h + 8]) return BlockIds.Air;
+            int first = TreeShapes.Header[h], count = TreeShapes.Header[h + 1];
+            bool leaves = false;
+            for (int b = first * 7, end = (first + count) * 7; b < end; b += 7)
             {
-                // A rounded block of leaves around the top of the trunk, high enough to walk under.
-                if (d.y < top - 1 || d.y > top + 1) return BlockIds.Air;
-                int r = d.y == top + 1 ? 1 : 2;
-                if (ax > r || az > r) return BlockIds.Air;
-                if (r == 2 && ax == 2 && az == 2) return BlockIds.Air;
-                return BlockIds.OakLeaves;
+                if (l.x < TreeShapes.Boxes[b] || l.x > TreeShapes.Boxes[b + 3] || d.y < TreeShapes.Boxes[b + 1]
+                    || d.y > TreeShapes.Boxes[b + 4] || l.y < TreeShapes.Boxes[b + 2] || l.y > TreeShapes.Boxes[b + 5]) continue;
+                if (TreeShapes.Boxes[b + 6] == TreeShapes.Wood) return BlockIds.Log;
+                leaves = true;
             }
-            // Pine: a stepped cone from a little above the ground to a tip above the trunk.
-            if (d.y < 3 || d.y > top + 2) return BlockIds.Air;
-            int layer = top + 2 - d.y; // 0 at the tip
-            int radius = layer == 0 ? 0 : layer <= 2 ? 1 : 2;
-            if (ax > radius || az > radius) return BlockIds.Air;
-            if (radius == 2 && ax == 2 && az == 2) return BlockIds.Air;
-            if ((layer & 1) == 1 && radius == 2 && (ax == 2 || az == 2) && ax + az > 2) return BlockIds.Air;
-            return BlockIds.PineLeaves;
+            return leaves ? leafBlock : BlockIds.Air;
+        }
+
+        /// <summary>The generated tree whose wood (trunk, roots or branches) holds this voxel, if any.</summary>
+        public static bool TryTreeContaining(int3 voxel, in TerrainContext ctx, out TreeSite tree)
+        {
+            int2 c0 = (int2)math.floor((float2)(voxel.xz - CrownRadius) / Grid);
+            int2 c1 = (int2)math.floor((float2)(voxel.xz + CrownRadius) / Grid);
+            for (int cz = c0.y; cz <= c1.y; cz++)
+            for (int cx = c0.x; cx <= c1.x; cx++)
+            {
+                if (!TryTree(new int2(cx, cz), ctx, out tree)) continue;
+                if (math.cmax(math.abs(voxel.xz - tree.Base.xz)) > CrownRadius) continue;
+                if (TreeBlock(tree, voxel) == BlockIds.Log) return true;
+            }
+            tree = default;
+            return false;
         }
 
         /// <summary>Trees and bushes that can touch a box of columns, for filling a subchunk.</summary>
@@ -138,6 +355,45 @@ namespace Hearth.Voxels
 
 namespace Hearth.Voxels
 {
+    /// <summary>The trees of a rectangle of grid cells, in parallel under Burst (each tree looks
+    /// at its neighbours, too slow to ask for a whole region on the main thread).</summary>
+    [Unity.Burst.BurstCompile]
+    public struct TreeScanJob : Unity.Jobs.IJobParallelFor
+    {
+        public int Width;
+        public int2 MinCell;
+        [ReadOnly] public TerrainContext Context;
+        [WriteOnly] public NativeArray<TreeSite> Trees;
+        [WriteOnly] public NativeArray<bool> Found;
+
+        public void Execute(int i)
+        {
+            Found[i] = Flora.TryTree(MinCell + new int2(i % Width, i / Width), Context, out TreeSite tree);
+            Trees[i] = tree;
+        }
+
+        /// <summary>Generated trees in the grid cells from minCell to maxCell.</summary>
+        public static System.Collections.Generic.List<TreeSite> Scan(in TerrainContext ctx, int2 minCell, int2 maxCell)
+        {
+            int2 size = maxCell - minCell + 1;
+            int count = size.x * size.y;
+            var trees = new NativeArray<TreeSite>(count, Allocator.TempJob);
+            var found = new NativeArray<bool>(count, Allocator.TempJob);
+            // Margin: each tree looks at its neighbours' ground a few cells and a crown away.
+            int margin = Flora.LookAround;
+            TerrainContext withSites = ctx.WithSites(minCell * Flora.Grid - margin, (maxCell + 1) * Flora.Grid + margin, Allocator.TempJob);
+            new TreeScanJob { Width = size.x, MinCell = minCell, Context = withSites, Trees = trees, Found = found }
+                .Schedule(count, 4).Complete();
+            withSites.Sites.Dispose();
+            var list = new System.Collections.Generic.List<TreeSite>();
+            for (int i = 0; i < count; i++)
+                if (found[i]) list.Add(trees[i]);
+            trees.Dispose();
+            found.Dispose();
+            return list;
+        }
+    }
+
     /// <summary>Which grid cells of a rectangle hold a berry bush, in parallel under Burst
     /// (the generator is too slow to ask a few hundred times on the main thread in one frame).</summary>
     [Unity.Burst.BurstCompile]

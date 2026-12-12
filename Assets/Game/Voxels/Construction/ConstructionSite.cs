@@ -153,8 +153,34 @@ namespace Hearth.Voxels.Construction
             {
                 var openings = em.AddBuffer<SiteOpening>(site);
                 BuildPlanner.Openings(spec, openings);
+                MarkTreesInTheWay(em, spec);
             }
             return check;
+        }
+
+        /// <summary>Trees standing in a room's way (their trunk, branches or crown in its walls and
+        /// roof, or in the room round it its scaffolding needs) are marked for felling, as a player
+        /// would have to: leaves are solid, and a crown over the roof leaves no place for scaffolds.</summary>
+        public static int MarkTreesInTheWay(EntityManager em, in RoomSpec spec)
+        {
+            int3 lo = spec.Corner - new int3(2, 0, 2);
+            int3 hi = spec.Corner + new int3(spec.Size.x + 1, spec.WallHeight + math.max(spec.Size.x, spec.Size.y) / 2 + 2 + CharacterScale.BodyCells, spec.Size.y + 1);
+            VoxelReader reader = VoxelReader.Create(em);
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            int2 c0 = (int2)math.floor((float2)(lo.xz - Flora.CrownRadius) / Flora.Grid);
+            int2 c1 = (int2)math.floor((float2)(hi.xz + Flora.CrownRadius) / Flora.Grid);
+            DynamicBuffer<Hearth.Village.HarvestOrder> orders = em.GetBuffer<Hearth.Village.HarvestOrder>(Colony.Ensure(em));
+            int marked = 0;
+            foreach (TreeSite t in TreeScanJob.Scan(ctx, c0, c1))
+            {
+                if (!reader.IsLoaded(t.Base) || reader.Block(t.Base) != BlockIds.Log || !Flora.Touches(t, lo, hi)) continue;
+                bool known = false;
+                for (int i = 0; i < orders.Length; i++) known |= orders[i].Voxel.Equals(t.Base);
+                if (known) continue;
+                orders.Add(new Hearth.Village.HarvestOrder { Kind = Hearth.Village.HarvestKind.Tree, Voxel = t.Base });
+                marked++;
+            }
+            return marked;
         }
 
         /// <summary>Dig out the solid ground in a box (never bedrock): a site only miners work on,

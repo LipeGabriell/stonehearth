@@ -40,7 +40,7 @@ namespace Hearth.Client
         {
             if (s_material != null || terrain == null) return;
             EnsureData();
-            s_material = new Material(terrain) { name = "VoxArt (runtime)", hideFlags = HideFlags.DontSave };
+            s_material = new Material(terrain) { name = "VoxArt (runtime)", hideFlags = HideFlags.DontSave, enableInstancing = true };
             s_material.SetTexture(BaseMap, s_baseTexture);
             s_material.SetColor("_BaseColor", Color.white);
             s_ghost = Hearth.Voxels.SubchunkRenderSystem.CreateTransparent(s_material, new Color(0.85f, 0.95f, 1f, 0.45f), "VoxArt ghost (runtime)");
@@ -143,6 +143,18 @@ namespace Hearth.Client
 
         public static void Draw(string path, Matrix4x4 matrix, Texture2D palette = null, bool shadows = true) =>
             Draw(Mesh(path), matrix, palette, shadows);
+
+        /// <summary>Many copies of one model with the shared palette, in batches (trees, bushes).</summary>
+        public static void DrawInstanced(Mesh mesh, List<Matrix4x4> matrices)
+        {
+            if (mesh == null || s_material == null || matrices.Count == 0) return;
+            if (ClipProbe.Recording && s_paths.TryGetValue(mesh, out string path))
+                foreach (Matrix4x4 m in matrices) ClipProbe.Note(path, m);
+            s_props.SetTexture(BaseMap, s_baseTexture);
+            var rp = new RenderParams(s_material) { matProps = s_props, shadowCastingMode = ShadowCastingMode.On, receiveShadows = true };
+            for (int start = 0; start < matrices.Count; start += 1023)
+                Graphics.RenderMeshInstanced(rp, mesh, 0, matrices, Mathf.Min(1023, matrices.Count - start), start);
+        }
 
         /// <summary>A see-through version, for things planned but not built yet.</summary>
         public static void DrawGhost(Mesh mesh, Matrix4x4 matrix)

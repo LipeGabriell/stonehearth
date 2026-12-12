@@ -21,6 +21,8 @@ namespace Hearth.Client
         House,
         Place,
         Ladder,
+        /// <summary>Holding the banner at the start: click firm ground to found the village there.</summary>
+        Banner,
     }
 
     /// <summary>
@@ -69,17 +71,28 @@ namespace Hearth.Client
             Tool.House => "Clique no chão para planejar uma casa. Os aldeões constroem.",
             Tool.Place => "Clique para colocar. R gira. Os aldeões trazem o material e montam.",
             Tool.Ladder => "Clique na face de um paredão para pôr uma escada.",
+            Tool.Banner => "Clique em chão firme para fincar o estandarte.",
             _ => "Clique num aldeão para ver seus detalhes.",
         };
 
         static EntityManager Em => World.DefaultGameObjectInjectionWorld.EntityManager;
 
+        /// <summary>The voxel under the mouse this frame, if any (the region panel reads it).</summary>
+        public bool HasHover => _hasHover;
+        public int3 HoverVoxel => _hover.Voxel;
+
         void Update()
         {
             var world = World.DefaultGameObjectInjectionWorld;
-            if (world == null || !GameBootstrap.Playing) return;
+            if (world == null) return;
             Keyboard k = Keyboard.current;
             Mouse m = Mouse.current;
+            if (GameBootstrap.Choosing)
+            {
+                if (m != null) HoldBanner(m);
+                return;
+            }
+            if (!GameBootstrap.Playing) return;
             if (k == null || m == null) return;
 
             // Esc closes an open window or submenu first, like any other game window.
@@ -196,6 +209,41 @@ namespace Hearth.Client
             }
         }
 
+        /// <summary>
+        /// The start of the game: the player holds the banner. A ghost of it stands on the voxel
+        /// under the mouse (on a green base where it can go, a red one where not) and a click on
+        /// firm ground plants it there.
+        /// </summary>
+        void HoldBanner(Mouse m)
+        {
+            Current = Tool.Banner;
+            Ray ray = _camera.ScreenPointToRay(m.position.ReadValue());
+            _hasHover = VoxelRaycast.Cast(Em, ray.origin, ray.direction, 400f, out _hover);
+            if (!_hasHover || GameUI.PointerOverUI)
+            {
+                Message = Help(Tool.Banner);
+                return;
+            }
+            int3 feet = _hover.Voxel + _hover.Normal;
+            string why;
+            bool ok;
+            if (_hover.Normal.y != 1)
+            {
+                ok = false;
+                why = "Aponte para o chão, não para um paredão.";
+            }
+            else ok = GameBootstrap.CanPlant(Em, feet, out why);
+            Message = ok ? "Chão firme: clique para fincar o estandarte aqui. Os moradores chegam em volta dele." : "Aqui não: " + why;
+            Color c = ok ? Cozy.Sage : Cozy.Terracotta;
+            Cubes.Draw(Matrix4x4.TRS((float3)feet + new float3(0.5f, 0.04f, 0.5f), Quaternion.identity, new Vector3(1.1f, 0.08f, 1.1f)), c, false);
+            ColonyRenderSystem.DrawBanner(feet, Time.time, ghost: true);
+            if (m.leftButton.wasPressedThisFrame)
+            {
+                bool planted = ok && GameBootstrap.Instance != null && GameBootstrap.Instance.Plant(feet);
+                Sounds.Ui(planted ? "confirm" : "error", 0.45f);
+            }
+        }
+
         void Pick(Vector2 screen)
         {
             EntityManager em = Em;
@@ -277,6 +325,8 @@ namespace Hearth.Client
                     bool trees = Current == Tool.Chop;
                     VoxelReader reader = VoxelReader.Create(em);
                     DynamicBuffer<HarvestOrder> orders = em.GetBuffer<HarvestOrder>(Colony.Ensure(em));
+                    TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+                    var found = new System.Collections.Generic.List<TreeSite>();
                     int marked = 0;
                     for (int z = min.z; z <= max.z; z++)
                     for (int x = min.x; x <= max.x; x++)
@@ -286,6 +336,18 @@ namespace Hearth.Client
                         ushort b = reader.Block(v);
                         bool hit = trees ? b == BlockIds.Log && reader.Block(v - new int3(0, 1, 0)) != BlockIds.Log : b == BlockIds.BerryBush;
                         if (!hit) continue;
+                        // A tree (its trunk, roots, branches) is marked once, at its trunk's corner.
+                        if (trees)
+                        {
+                            bool seen = false;
+                            foreach (TreeSite t in found)
+                                if (Flora.TreeBlock(t, v) == BlockIds.Log) { v = t.Base; seen = true; break; }
+                            if (!seen && Flora.TryTreeContaining(v, ctx, out TreeSite site))
+                            {
+                                found.Add(site);
+                                v = site.Base;
+                            }
+                        }
                         bool known = false;
                         for (int i = 0; i < orders.Length; i++) known |= orders[i].Voxel.Equals(v);
                         if (known) continue;

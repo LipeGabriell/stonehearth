@@ -299,7 +299,7 @@ namespace Hearth.Voxels
             {
                 int2 v = voxel + new int2(corner & 1, corner >> 1) * (Step - 1);
                 int2 cell = (int2)math.floor((float2)v / Flora.Grid);
-                if (Flora.TryTree(cell, Context, out TreeSite site)
+                if (Flora.TryTreeAlone(cell, Context, out TreeSite site)
                     && site.Base.x >= voxel.x && site.Base.x < voxel.x + Step && site.Base.z >= voxel.y && site.Base.z < voxel.y + Step)
                     tree = (byte)site.Kind;
             }

@@ -65,20 +65,8 @@ namespace Hearth.Voxels.Tests
                     em.SetComponentData(all[best], new ProfessionRequest { Wanted = job, Pending = true });
                 }
             }
-            VoxelReader reader = VoxelReader.Create(em);
-            DynamicBuffer<HarvestOrder> orders = em.GetBuffer<HarvestOrder>(Colony.Ensure(em));
-            int trees = 0;
-            for (int z = banner.z - 30; z <= banner.z + 30; z++)
-            for (int x = banner.x - 30; x <= banner.x + 30 && trees < 14; x++)
-            for (int y = banner.y - 2; y <= banner.y + 3; y++)
-            {
-                var v = new int3(x, y, z);
-                if (reader.Block(v) == BlockIds.Log && reader.Block(v - new int3(0, 1, 0)) != BlockIds.Log)
-                {
-                    orders.Add(new HarvestOrder { Kind = HarvestKind.Tree, Voxel = v });
-                    trees++;
-                }
-            }
+            // The trees nearest the banner, one order each (a tree has many log blocks).
+            int trees = ColonySetup.MarkNearbyTrees(em, banner, 14, logs: 30);
             RoomSpec house = RoomSpec.Cottage(banner + new int3(4, 0, 4));
             house.Size = new int2(7, 6);
             Assert.IsTrue(ConstructionApi.SubmitRoom(em, house, out Entity site, builders: 0).Ok);

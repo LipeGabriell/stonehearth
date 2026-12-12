@@ -121,7 +121,6 @@ namespace Hearth.Client
             using (NativeArray<Entity> fields = _fields.ToEntityArray(Allocator.Temp))
                 foreach (Entity f in fields) DrawField(em, f, time);
 
-            DrawBerries(em);
             using (var colonyQuery = em.CreateEntityQuery(typeof(ColonyBanner), typeof(HarvestOrder)))
             {
                 if (!colonyQuery.IsEmpty)
@@ -137,63 +136,6 @@ namespace Hearth.Client
                         Cubes.Draw(Matrix4x4.TRS(new Vector3(p.x + 0.5f, p.y + 1.3f + bob, p.z + 0.5f), Quaternion.identity, new Vector3(1.08f, 0.16f, 1.08f)), mark, false);
                     }
                 }
-            }
-        }
-
-        static readonly System.Collections.Generic.List<Vector3> s_bushes = new System.Collections.Generic.List<Vector3>();
-        static float s_nextBushScan;
-        static int3 s_bushCentre = new int3(int.MinValue);
-
-        /// <summary>Little berries on the bushes near the camera (bushes are voxels; the berries are
-        /// props). The bushes around the view are looked up every few seconds, not every frame.</summary>
-        static void DrawBerries(EntityManager em)
-        {
-            Camera cam = Camera.main;
-            if (cam == null) return;
-            Vector3 c = cam.transform.position + cam.transform.forward * 30f;
-            var centre = new int3((int)c.x, (int)c.y, (int)c.z);
-            bool moved = math.cmax(math.abs(centre - s_bushCentre)) > 8;
-            if (moved || UnityEngine.Time.unscaledTime >= s_nextBushScan)
-            {
-                s_nextBushScan = UnityEngine.Time.unscaledTime + 3f;
-                s_bushCentre = centre;
-                s_bushes.Clear();
-                VoxelReader reader = VoxelReader.Create(em);
-                TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
-                // Bushes stand on the generated surface: check one voxel per column.
-                for (int z = centre.z - 28; z <= centre.z + 28; z++)
-                for (int x = centre.x - 28; x <= centre.x + 28; x++)
-                {
-                    if (!Flora.TryBush(new int2((int)math.floor(x / (float)Flora.Grid), (int)math.floor(z / (float)Flora.Grid)), ctx, out int3 bush)) continue;
-                    if (bush.x != x || bush.z != z) continue;
-                    if (reader.Block(bush) == BlockIds.BerryBush) s_bushes.Add(new Vector3(x + 0.5f, bush.y + 0.5f, z + 0.5f));
-                }
-            }
-            if (VoxArt.Ready)
-            {
-                // Bunches of berries on the sides and top of each bush, nodding a little.
-                float t = UnityEngine.Time.time;
-                foreach (Vector3 p in s_bushes)
-                {
-                    for (int k = 0; k < 5; k++)
-                    {
-                        float a = k * 72f + p.x * 13f;
-                        Vector3 side = k == 4 ? new Vector3(0, 0.52f, 0) : Quaternion.Euler(0, a, 0) * new Vector3(0, 0.05f + (k % 2) * 0.2f, 0.52f);
-                        Quaternion face = k == 4 ? Quaternion.identity : Quaternion.Euler(0, a, 0);
-                        float nod = Mathf.Sin(t * 1.3f + p.x + k) * 6f;
-                        VoxArt.Draw("props/berry_cluster", Matrix4x4.TRS(p + side, face * Quaternion.Euler(nod, 0, 0), Vector3.one), null, false);
-                    }
-                }
-                return;
-            }
-            Color berry = Cozy.Hex(0xB2456A);
-            foreach (Vector3 p in s_bushes)
-            {
-                Cubes.Draw(Matrix4x4.TRS(p + new Vector3(0.52f, 0.15f, 0.1f), Quaternion.identity, Vector3.one * 0.14f), berry, false);
-                Cubes.Draw(Matrix4x4.TRS(p + new Vector3(-0.2f, -0.1f, 0.52f), Quaternion.identity, Vector3.one * 0.14f), berry, false);
-                Cubes.Draw(Matrix4x4.TRS(p + new Vector3(-0.52f, 0.2f, -0.25f), Quaternion.identity, Vector3.one * 0.14f), berry, false);
-                Cubes.Draw(Matrix4x4.TRS(p + new Vector3(0.15f, 0.25f, -0.52f), Quaternion.identity, Vector3.one * 0.14f), berry, false);
-                Cubes.Draw(Matrix4x4.TRS(p + new Vector3(0.1f, 0.52f, 0.1f), Quaternion.identity, Vector3.one * 0.14f), berry, false);
             }
         }
 
@@ -308,22 +250,28 @@ namespace Hearth.Client
             }
         }
 
-        static void DrawBanner(int3 cell, float time)
+        /// <summary>The colony's banner; as a see-through ghost while the player is still choosing its spot.</summary>
+        public static void DrawBanner(int3 cell, float time, bool ghost = false)
         {
             Vector3 foot = new Vector3(cell.x + 0.5f, cell.y, cell.z + 0.5f);
             if (!VoxArt.Ready)
             {
-                Cubes.Draw(Matrix4x4.TRS(foot + new Vector3(0, 2.2f, 0), Quaternion.identity, new Vector3(0.18f, 4.4f, 0.18f)), Cozy.WoodDark);
+                Cubes.Draw(Matrix4x4.TRS(foot + new Vector3(0, 2.2f, 0), Quaternion.identity, new Vector3(0.18f, 4.4f, 0.18f)), Cozy.WoodDark, !ghost);
                 return;
             }
-            VoxArt.Draw("props/banner_pole", Matrix4x4.Translate(foot + new Vector3(0, 0.05f, 0)));
+            void Draw(string path, Matrix4x4 m)
+            {
+                if (ghost) VoxArt.DrawGhost(VoxArt.Mesh(path), m);
+                else VoxArt.Draw(path, m);
+            }
+            Draw("props/banner_pole", Matrix4x4.Translate(foot + new Vector3(0, 0.05f, 0)));
             // Three strips hinged one after the other: the wave runs down the flag.
             Matrix4x4 strip = Matrix4x4.Translate(foot + new Vector3(0.05f, 3.65f, 0f));
             for (int i = 0; i < 3; i++)
             {
                 float wave = Mathf.Sin(time * 2.4f - i * 0.9f) * (8f + i * 5f) + 6f;
                 strip = strip * Matrix4x4.Rotate(Quaternion.Euler(0, wave, 0));
-                VoxArt.Draw("props/banner_flag_" + i, strip);
+                Draw("props/banner_flag_" + i, strip);
                 strip = strip * Matrix4x4.Translate(new Vector3(0.5f, 0, 0));
             }
         }

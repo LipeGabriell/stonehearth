@@ -25,6 +25,8 @@ namespace Hearth.Client
         public bool InputEnabled = true;
         /// <summary>When set, the camera keeps the target (a villager) in view; moving it lets go.</summary>
         public System.Func<Vector3?> Follow;
+        /// <summary>When set, the focus stays inside this rectangle of the world (x and z).</summary>
+        public Rect? Bounds;
 
         /// <summary>True while the right button is held and has moved: a drag, not a click.
         /// The tools read it so a right-drag to turn does not also cancel the current tool.</summary>
@@ -61,6 +63,13 @@ namespace Hearth.Client
         {
             Focus = _targetFocus = focus;
             _groundY = focus.y;
+        }
+
+        /// <summary>Glide over to a point (like panning there).</summary>
+        public void MoveTo(Vector3 focus)
+        {
+            _targetFocus = focus;
+            Follow = null;
         }
 
         void Update()
@@ -126,6 +135,12 @@ namespace Hearth.Client
                 Vector3? target = Follow();
                 if (target.HasValue) _targetFocus = new Vector3(target.Value.x, _targetFocus.y, target.Value.z);
                 else Follow = null;
+            }
+
+            if (Bounds is Rect b)
+            {
+                _targetFocus.x = Mathf.Clamp(_targetFocus.x, b.xMin, b.xMax);
+                _targetFocus.z = Mathf.Clamp(_targetFocus.z, b.yMin, b.yMax);
             }
 
             // With a cut, the focus rests on the cut level; otherwise on the generated ground.

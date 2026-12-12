@@ -127,9 +127,9 @@ def berries():
     m = Model("berries")
     _crate(m, -3, 3, -3, 3, 3)
     m.box(-2, 1, -2, 2, 3, 2, "BERRY_DARK")                     # full to the brim
-    _mound(m, -2, 2, -2, 2, 4, ["BERRY", "BERRY", "BERRY_DARK", "PLUM"], seed=7)
-    m.set(1, 6, 0, "LEAF")
-    m.set(-1, 5, 1, "LEAF_DARK")
+    m.box(-2, 4, -2, 2, 4, 2, "BERRY")                          # a blocky heap: a full layer
+    m.box(-1, 5, -2, 2, 5, 1, "BERRY")                          # and a smaller one off-centre
+    m.box(-1, 6, -1, 0, 6, 0, "LEAF")                           # a leaf on top
     m.set_pivot(0, 0, 0)
     return m
 

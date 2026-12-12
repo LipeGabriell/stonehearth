@@ -28,8 +28,10 @@ namespace Hearth.Voxels.Tests
         public IEnumerator TearDown()
         {
             GameBootstrap.AutoStartSeed = null;
+            GameBootstrap.ChooseBannerSeed = null;
             ObjectArtRenderSystem.ShowWork = false;
             ObjectArtRenderSystem.DoorsOpen = null;
+            FloraRenderSystem.Showcase.Clear();
             Time.captureFramerate = 0;
             if (_scene != null) _scene.Release();
             if (_ui != null) _ui.Release();
@@ -66,20 +68,8 @@ namespace Hearth.Voxels.Tests
                     em.SetComponentData(villagers[i], new ProfessionRequest { Wanted = jobs[i % jobs.Length], Pending = true });
                 if (villagers.Length > 0) ColonyRenderSystem.Selected = villagers[1];
             }
-            VoxelReader reader = VoxelReader.Create(em);
-            DynamicBuffer<HarvestOrder> orders = em.GetBuffer<HarvestOrder>(Colony.Ensure(em));
-            int trees = 0;
-            for (int z = banner.z - 24; z <= banner.z + 24; z++)
-            for (int x = banner.x - 24; x <= banner.x + 24 && trees < 6; x++)
-            for (int y = banner.y - 2; y <= banner.y + 3; y++)
-            {
-                var v = new int3(x, y, z);
-                if (reader.Block(v) == BlockIds.Log && reader.Block(v - new int3(0, 1, 0)) != BlockIds.Log)
-                {
-                    orders.Add(new HarvestOrder { Kind = HarvestKind.Tree, Voxel = v });
-                    trees++;
-                }
-            }
+            // The trees nearest the banner, one order each (a tree has many log blocks).
+            int trees = ColonySetup.MarkNearbyTrees(em, banner, 6);
             Entity field = em.CreateEntity(typeof(Field), typeof(FieldCell));
             em.SetComponentData(field, new Field { Min = banner + new int3(-9, -1, 3), Size = new int2(5, 4) });
             DynamicBuffer<FieldCell> cells = em.GetBuffer<FieldCell>(field);
@@ -246,14 +236,50 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.RenderTo(_ui);
             for (int i = 0; i < 12; i++) yield return null;
             yield return Capture("worldgen-painting.png");
-            for (int i = 0; i < 4000 && !GameUI.Instance.WorldGenTitle.StartsWith("Procurando"); i++) yield return null;
-            for (int i = 0; i < 18; i++) yield return null;
-            yield return Capture("worldgen-searching.png");
             for (int i = 0; i < 4000 && !GameUI.Instance.WorldGenTitle.StartsWith("Preparando"); i++) yield return null;
             for (int i = 0; i < 6; i++) yield return null;
             yield return Capture("worldgen-loading.png");
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing, "the game started after the map");
+        }
+
+        /// <summary>The player's start: flying over the new world with the banner in hand, the
+        /// region card at the top left, then the banner planted and the settlers arriving.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator ChoosingTheBannerSpot()
+        {
+            GameBootstrap.ChooseBannerSeed = 12345;
+            SceneManager.LoadScene("Game");
+            yield return null;
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            for (int i = 0; i < 4000 && !GameBootstrap.Choosing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Choosing);
+            for (int i = 0; i < 240; i++) yield return null; // the valley streams in around the camera
+            yield return Capture("banner-choosing.png");
+
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            var rig = cam.GetComponent<CameraRig>();
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            var focus = new int2((int)math.floor(rig.Focus.x), (int)math.floor(rig.Focus.z));
+            int3 spot = default;
+            for (int r = 0; r <= 30 && spot.Equals(default(int3)); r++)
+            for (int dz = -r; dz <= r && spot.Equals(default(int3)); dz++)
+            for (int dx = -r; dx <= r && spot.Equals(default(int3)); dx++)
+            {
+                int2 c = focus + new int2(dx, dz);
+                var feet = new int3(c.x, TerrainGenerator.SurfaceHeight(c.x, c.y, ctx) + 1, c.y);
+                if (GameBootstrap.CanPlant(em, feet, out _)) spot = feet;
+            }
+            Assert.IsTrue(GameBootstrap.Instance.Plant(spot));
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            rig.SetView(40f, 50f, 34f);
+            for (int i = 0; i < 90; i++) yield return null;
+            yield return Capture("banner-planted.png");
         }
 
         /// <summary>
@@ -500,7 +526,14 @@ namespace Hearth.Voxels.Tests
             // A grass floor beside the village, clear above, and a room of planks on it: x 0..8,
             // z 0..6, walls 5 tall (no roof), a door in the -z wall (x 3..5), a window in the +x
             // wall (z 2..3, a block up).
-            int3 o = banner + new int3(14, 6, 14);
+            // On the ground (the camera keeps its focus on the terrain): the highest solid voxel
+            // over the spot, the floor levelled there.
+            int3 o = banner + new int3(4, 0, 30);
+            {
+                VoxelReader ground = VoxelReader.Create(em);
+                for (int y = banner.y + 24; y > banner.y - 24; y--)
+                    if (ground.IsSolid(new int3(o.x, y, o.z))) { o.y = y + 1; break; }
+            }
             for (int x = -8; x <= 16; x++)
             for (int z = -10; z <= 14; z++)
             {
@@ -562,6 +595,60 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 60; i++) { Sleep(); yield return null; }
             yield return Capture("house-bed.png");
             ObjectArtRenderSystem.DoorsOpen = null;
+        }
+
+        /// <summary>The oaks of every size (one model voxel per block) standing in a row beside the
+        /// village, a villager at the foot of each for scale, the pines in a row behind them, from
+        /// the game's own camera angles.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TreeLineup()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            VoxelReader reader = VoxelReader.Create(em);
+            int3 Ground(int x, int z)
+            {
+                for (int y = banner.y + 20; y > banner.y - 20; y--)
+                {
+                    ushort b = reader.Block(new int3(x, y, z));
+                    if (reader.IsSolid(new int3(x, y, z)) && b != BlockIds.Log && b != BlockIds.OakLeaves && b != BlockIds.PineLeaves)
+                        return new int3(x, y + 1, z);
+                }
+                return new int3(x, banner.y, z);
+            }
+            string[] sizes = { "small", "medium", "large", "ancient" };
+            int[] xs = { -26, -18, -6, 12 };
+            for (int i = 0; i < 4; i++)
+            {
+                int3 at = Ground(banner.x + xs[i], banner.z - 12);
+                FloraRenderSystem.Showcase.Add(new System.Collections.Generic.KeyValuePair<string, int3>($"flora/oak_{sizes[i]}_0", at));
+                ColonySetup.SpawnVillager(em, "Escala " + sizes[i], Ground(banner.x + xs[i] + 2 + i, banner.z - 8), Profession.Worker, 50u + (uint)i);
+            }
+            int[] px = { -22, -12, 2 };
+            for (int i = 0; i < 3; i++)
+                FloraRenderSystem.Showcase.Add(new System.Collections.Generic.KeyValuePair<string, int3>($"flora/pine_{sizes[i]}_0", Ground(banner.x + px[i], banner.z - 26)));
+
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var rig = cam.GetComponent<CameraRig>();
+            rig.JumpTo(new Vector3(banner.x + 0.5f, banner.y, banner.z - 8f));
+            rig.SetView(45f, 52f, 46f);
+            for (int i = 0; i < 90; i++) yield return null;
+            yield return Capture("trees-test-overview.png");
+            rig.SetView(20f, 24f, 38f);
+            for (int i = 0; i < 90; i++) yield return null;
+            yield return Capture("trees-test-low.png");
+            rig.SetView(200f, 30f, 40f);
+            for (int i = 0; i < 90; i++) yield return null;
+            yield return Capture("trees-test-back.png");
         }
 
         /// <summary>Hold the lineup still (the villager systems may move them between frames).</summary>

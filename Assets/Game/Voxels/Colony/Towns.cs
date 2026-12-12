@@ -240,6 +240,9 @@ namespace Hearth.Village
             int2 size = config.WorldSizeInColumns * config.SubchunkSize.xz;
             int3 banner = SystemAPI.GetSingleton<ColonyBanner>().Cell;
             // Two towns on opposite sides of the colony, near the world's edges.
+            // The banner is now wherever the player planted it. Towns are still abstract (no
+            // voxels); when they get a place on the map, they may spawn anywhere at a minimum
+            // distance from the player's banner instead of these fixed offsets.
             int2 dir = banner.x < size.x / 2 ? new int2(1, 0) : new int2(-1, 0);
             Make("Pedravale", "vila de mineiros nas montanhas", banner.xz + dir * size.x / 3 + new int2(0, size.y / 5),
                 Item.Stone, Item.Pickaxe, Item.Bread, Item.Plank, now + WorldTime.DayLength * 0.25);

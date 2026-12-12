@@ -146,7 +146,8 @@ namespace Hearth.Voxels
                 maxVoxel = math.max(maxVoxel, origin + config.SubchunkSize.xz - 1);
             }
             var map = SystemAPI.GetSingleton<WorldMapData>().Map;
-            TerrainContext ctx = TerrainContext.For(config.Seed, map).WithSites(minVoxel, maxVoxel, Allocator.TempJob);
+            // (Wider than the subchunks: their trees ask about the ground round them and their neighbours.)
+            TerrainContext ctx = TerrainContext.For(config.Seed, map).WithSites(minVoxel - Flora.LookAround, maxVoxel + Flora.LookAround, Allocator.TempJob);
 
             _cells.Update(ref state);
             _water.Update(ref state);

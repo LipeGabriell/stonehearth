@@ -546,18 +546,6 @@ def seed_stake():
     return m
 
 
-def berry_cluster():
-    """A bunch of berries with a leaf, stuck on the side of a bush."""
-    m = Model("berry_cluster")
-    m.box(-1, 0, 0, 1, 1, 0, "BERRY")
-    m.set(0, 2, 0, "BERRY_DARK")
-    m.set(-1, 1, 1, "BERRY_DARK")
-    m.set(1, 0, 1, "PLUM")
-    m.box(-2, 2, 0, -1, 2, 0, "LEAF")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
 def fence():
     """One block of low fence along x: a rail on two short posts."""
     m = Model("fence")
@@ -573,5 +561,5 @@ def groups():
                 waterwheel(), waterwheel_end(1), waterwheel_end(-1), waterwheel_join(1), waterwheel_join(-1), millstone(), millstone_runner(), mill_crown(),
                 sawmill(), saw_crank(), saw_pitman(), saw_sash(), saw_carriage(), saw_log()]
     props = [banner_pole()] + [banner_flag(i) for i in range(3)] + [campfire(), flame("big"), flame("small")]
-    props += [wheat(s) for s in ("sprout", "young", "grown", "ripe")] + [seed_stake(), berry_cluster(), fence()]
+    props += [wheat(s) for s in ("sprout", "young", "grown", "ripe")] + [seed_stake(), fence()]
     return [("machines", machines), ("props", props)]

@@ -20,30 +20,30 @@ namespace Hearth.Village
 
         public static string RandomName(ref Random random) => Names[random.NextInt(Names.Length)];
 
-        /// <summary>Mark the trees nearest the banner for chopping, so the first woodcutter has work.</summary>
-        public static int MarkNearbyTrees(EntityManager em, int3 banner, int count)
+        /// <summary>Mark the trees nearest the banner for chopping, so the first woodcutter has work:
+        /// one order per standing tree, at its trunk's corner (however many log blocks it has), up
+        /// to `count` trees or until they give about `logs` (a big tree gives 10 or 20: a few of
+        /// them would fill the stockpile with logs and leave no room for planks).</summary>
+        public static int MarkNearbyTrees(EntityManager em, int3 banner, int count, int logs = int.MaxValue)
         {
             VoxelReader reader = VoxelReader.Create(em);
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             DynamicBuffer<HarvestOrder> orders = em.GetBuffer<HarvestOrder>(Colony.Ensure(em));
-            var found = new System.Collections.Generic.List<int3>();
-            for (int z = banner.z - 40; z <= banner.z + 40; z++)
-            for (int x = banner.x - 40; x <= banner.x + 40; x++)
-            for (int y = banner.y - 4; y <= banner.y + 4; y++)
+            int2 c0 = (int2)math.floor((float2)(banner.xz - 40) / Flora.Grid), c1 = (int2)math.floor((float2)(banner.xz + 40) / Flora.Grid);
+            var found = new System.Collections.Generic.List<TreeSite>();
+            foreach (TreeSite t in TreeScanJob.Scan(ctx, c0, c1))
+                if (reader.IsLoaded(t.Base) && reader.Block(t.Base) == BlockIds.Log) found.Add(t); // still standing
+            found.Sort((a, b) => math.lengthsq(a.Base - banner).CompareTo(math.lengthsq(b.Base - banner)));
+            int marked = 0, wood = 0;
+            foreach (TreeSite t in found)
             {
-                var v = new int3(x, y, z);
-                if (reader.Block(v) == BlockIds.Log && reader.Block(v - new int3(0, 1, 0)) != BlockIds.Log && reader.IsSolid(v - new int3(0, 1, 0)))
-                    found.Add(v);
-            }
-            found.Sort((a, b) => math.lengthsq(a - banner).CompareTo(math.lengthsq(b - banner)));
-            int marked = 0;
-            foreach (int3 v in found)
-            {
-                if (marked >= count) break;
+                if (marked >= count || wood >= logs) break;
                 bool known = false;
-                for (int i = 0; i < orders.Length; i++) known |= orders[i].Voxel.Equals(v);
+                for (int i = 0; i < orders.Length; i++) known |= orders[i].Voxel.Equals(t.Base);
                 if (known) continue;
-                orders.Add(new HarvestOrder { Kind = HarvestKind.Tree, Voxel = v });
+                orders.Add(new HarvestOrder { Kind = HarvestKind.Tree, Voxel = t.Base });
                 marked++;
+                wood += t.Logs;
             }
             return marked;
         }
@@ -142,7 +142,12 @@ namespace Hearth.Village
             em.SetComponentData(colony, new ColonyBanner { Cell = banner });
             em.SetComponentData(colony, new Treasury { Coins = 60 });
 
-            Entity pile = StockpileOps.Create(em, banner + new int3(2, 0, -2), new int2(5, 4));
+            // The player plants the banner wherever the ground holds it, so the kit, the bench and
+            // the settlers take the usual spots when they fit and the nearest ones that do when not.
+            var pileSize = new int2(5, 4);
+            VoxelReader reader = VoxelReader.Create(em);
+            int3 pileMin = PileSpot(ref reader, banner, pileSize);
+            Entity pile = StockpileOps.Create(em, pileMin, pileSize);
             DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(pile);
             StockpileOps.Deposit(slots, Item.Bread, 16);
             StockpileOps.Deposit(slots, Item.Berries, 10);
@@ -158,21 +163,102 @@ namespace Hearth.Village
             using (var mechanics = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicsState)))
             {
                 if (!mechanics.IsEmpty)
-                    Hearth.Voxels.Mechanics.MechanicsApi.TryPlace(em, Hearth.Voxels.Mechanics.PartKind.Workbench, banner + new int3(-3, 0, -3), 0, out _);
+                    PlaceWorkbench(em, ref reader, banner, pileMin, pileSize);
             }
 
             settlers ??= RollCandidates(seed, villagers);
+            reader = VoxelReader.Create(em);
             for (int i = 0; i < settlers.Count; i++)
             {
-                int3 feet = banner + new int3(-1 - i % 2, 0, i / 2 - 1);
+                int3 feet = StandSpot(ref reader, banner + new int3(-1 - i % 2, 0, i / 2 - 1), banner.y);
                 Entity v = SpawnVillager(em, settlers[i].Name, feet, Profession.Worker, settlers[i].Look);
                 Villager villager = em.GetComponentData<Villager>(v);
                 villager.Trait = settlers[i].Trait;
                 em.SetComponentData(v, villager);
             }
-            MarkNearbyTrees(em, banner, 8);
+            MarkNearbyTrees(em, banner, 8, logs: 30);
             ColonyLog.Post(em, "Os primeiros moradores chegaram.");
             return pile;
+        }
+
+        /// <summary>Squares around a spot, nearest ring first (the spot itself is ring 0).</summary>
+        static System.Collections.Generic.IEnumerable<int2> Rings(int2 centre, int radius)
+        {
+            yield return centre;
+            for (int r = 1; r <= radius; r++)
+            for (int dz = -r; dz <= r; dz++)
+            for (int dx = -r; dx <= r; dx++)
+                if (math.max(math.abs(dx), math.abs(dz)) == r)
+                    yield return centre + new int2(dx, dz);
+        }
+
+        /// <summary>Heights to try around a level: the level, then one up, one down, and so on.</summary>
+        static int Level(int y, int k) => y + ((k & 1) == 0 ? k / 2 : -(k + 1) / 2);
+
+        /// <summary>The stockpile's corner: next to the banner on ground that is flat under all of
+        /// it (solid below, room above), the nearest such place if the usual one is not.</summary>
+        static int3 PileSpot(ref VoxelReader w, int3 banner, int2 size)
+        {
+            int3 usual = banner + new int3(2, 0, -2);
+            if (!w.IsLoaded(banner) || PileFits(ref w, usual, size, banner)) return usual;
+            foreach (int2 c in Rings(usual.xz, 10))
+            for (int k = 0; k <= 6; k++)
+            {
+                var min = new int3(c.x, Level(banner.y, k), c.y);
+                if (PileFits(ref w, min, size, banner)) return min;
+            }
+            return usual;
+        }
+
+        static bool PileFits(ref VoxelReader w, int3 min, int2 size, int3 banner)
+        {
+            for (int z = 0; z < size.y; z++)
+            for (int x = 0; x < size.x; x++)
+            {
+                int3 cell = min + new int3(x, 0, z);
+                if (cell.x == banner.x && cell.z == banner.z) return false;
+                if (!w.IsLoaded(cell) || w.IsSolid(cell) || !w.IsSolid(cell - new int3(0, 1, 0))) return false;
+                ushort below = w.Block(cell - new int3(0, 1, 0));
+                if (below == BlockIds.Log || below == BlockIds.OakLeaves || below == BlockIds.PineLeaves) return false;
+            }
+            return true;
+        }
+
+        /// <summary>The first workbench: its usual place by the banner, or the nearest one that fits
+        /// clear of the banner and the stockpile.</summary>
+        static void PlaceWorkbench(EntityManager em, ref VoxelReader w, int3 banner, int3 pileMin, int2 pileSize)
+        {
+            const Hearth.Voxels.Mechanics.PartKind kind = Hearth.Voxels.Mechanics.PartKind.Workbench;
+            int3 usual = banner + new int3(-3, 0, -3);
+            if (Hearth.Voxels.Mechanics.MechanicsApi.TryPlace(em, kind, usual, 0, out _) == Hearth.Voxels.Mechanics.PlaceError.None
+                || !w.IsLoaded(banner))
+                return;
+            var cells = new NativeList<int3>(16, Allocator.Temp);
+            foreach (int2 c in Rings(usual.xz, 8))
+            {
+                if (!Nav.TryStandNear(ref w, c, banner.y, 4, out int3 anchor)) continue;
+                cells.Clear();
+                Hearth.Voxels.Mechanics.PartCatalog.Footprint(kind, anchor, 0, cells);
+                bool clear = true;
+                foreach (int3 cell in cells)
+                {
+                    bool inPile = math.all(cell.xz >= pileMin.xz - 1) && math.all(cell.xz <= pileMin.xz + pileSize);
+                    bool atBanner = math.abs(cell.x - banner.x) <= 1 && math.abs(cell.z - banner.z) <= 1;
+                    clear &= !inPile && !atBanner;
+                }
+                if (clear && Hearth.Voxels.Mechanics.MechanicsApi.TryPlace(em, kind, anchor, 0, out _) == Hearth.Voxels.Mechanics.PlaceError.None)
+                    break;
+            }
+            cells.Dispose();
+        }
+
+        /// <summary>Somewhere a villager can stand: the spot itself, or the nearest walkable one.</summary>
+        static int3 StandSpot(ref VoxelReader w, int3 spot, int level)
+        {
+            if (!w.IsLoaded(spot) || Nav.IsWalkable(ref w, spot)) return spot;
+            foreach (int2 c in Rings(spot.xz, 8))
+                if (Nav.TryStandNear(ref w, c, level, 4, out int3 feet)) return feet;
+            return spot;
         }
     }
 }

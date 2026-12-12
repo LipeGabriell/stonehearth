@@ -538,6 +538,20 @@ namespace Hearth.Village
 
         bool TryMine(Entity v) => TrySites(v, mining: true);
 
+        /// <summary>Is anyone up on a site (on its walls, roof or scaffolding, above its floor)? Its
+        /// scaffolds stay up until they are down: they may be their only way down.</summary>
+        bool SomeoneUpOn(Entity site)
+        {
+            DynamicBuffer<BuildTask> tasks = EntityManager.GetBuffer<BuildTask>(site);
+            if (tasks.Length == 0) return false;
+            int3 lo = tasks[0].Voxel, hi = lo;
+            for (int i = 1; i < tasks.Length; i++) { lo = math.min(lo, tasks[i].Voxel); hi = math.max(hi, tasks[i].Voxel); }
+            foreach (int3 f in _feet)
+                if (f.y > lo.y + 3 && f.x >= lo.x - 2 && f.x <= hi.x + 2 && f.z >= lo.z - 2 && f.z <= hi.z + 2)
+                    return true;
+            return false;
+        }
+
         bool TrySites(Entity v, bool mining)
         {
             if (_construction == null) return false;
@@ -548,7 +562,7 @@ namespace Hearth.Village
                 ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
                 if (s.Status == SiteStatus.Complete || s.Builders > 0 || s.Mining != mining) continue;
 
-                if (!mining && _construction.FindTakeDown(site, out ConstructionSystem.SiteWork down) && Reserve(down.TowerBase, v))
+                if (!mining && !SomeoneUpOn(site) && _construction.FindTakeDown(site, out ConstructionSystem.SiteWork down) && Reserve(down.TowerBase, v))
                 {
                     Begin(v, new VillagerTask { Kind = TaskKind.TakeDown, Entity = site, Target = down.TowerBase }, "desmontando andaime");
                     return true;
@@ -766,7 +780,7 @@ namespace Hearth.Village
             if (TryHarvestOrder(v, HarvestKind.Tree)) return true;
             if (_now < _nextAutoMark || _stock.Get(Item.Log) >= 6) return false;
             _nextAutoMark = _now + 15.0;
-            int marked = ColonySetup.MarkNearbyTrees(EntityManager, EntityManager.GetComponentData<VillagerBody>(v).Feet, 3);
+            int marked = ColonySetup.MarkNearbyTrees(EntityManager, EntityManager.GetComponentData<VillagerBody>(v).Feet, 3, logs: 12);
             if (marked > 0) ColonyLog.Post(EntityManager, $"{EntityManager.GetComponentData<Villager>(v).Name} foi buscar mais madeira.");
             return marked > 0 && TryHarvestOrder(v, HarvestKind.Tree);
         }
@@ -842,19 +856,23 @@ namespace Hearth.Village
             else
             {
                 int logs = Fell(task.Target, edits);
-                StockpileOps.Drop(em, Item.Log, math.clamp(logs, 1, 6), feet);
+                StockpileOps.Drop(em, Item.Log, math.max(1, logs), feet);
                 GainExperience(v);
             }
             RemoveHarvestOrder(task.Target);
             Finish(v);
         }
 
-        /// <summary>Remove a tree: its own trunk and crown if it is a generated one, else the log column.</summary>
-        int Fell(int3 trunkBase, DynamicBuffer<VoxelEditRequest> edits)
+        /// <summary>Remove a tree: its own trunk and crown if it is a generated one (giving the wood
+        /// its size gives: 2, 5, 10 or 20 logs), else the log column.</summary>
+        int Fell(int3 trunkVoxel, DynamicBuffer<VoxelEditRequest> edits)
         {
             int logs = 0;
+            int3 trunkBase = trunkVoxel;
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(EntityManager);
-            if (Flora.TryTreeAt(trunkBase, ctx, out TreeSite tree))
+            // Orders stand at a tree's trunk corner: found straight away; any other log of a tree
+            // (a root, a branch) takes a look round.
+            if (Flora.TryTreeAt(trunkVoxel, ctx, out TreeSite tree) || Flora.TryTreeContaining(trunkVoxel, ctx, out tree))
             {
                 int r = Flora.CrownRadius;
                 for (int y = tree.Base.y; y <= tree.Top; y++)
@@ -865,9 +883,8 @@ namespace Hearth.Village
                     ushort want = Flora.TreeBlock(tree, p);
                     if (want == BlockIds.Air || _w.Block(p) != want) continue;
                     edits.Add(new VoxelEditRequest { Voxel = p, Block = BlockIds.Air });
-                    if (want == BlockIds.Log) logs++;
                 }
-                return logs;
+                return tree.Logs;
             }
             for (int3 p = trunkBase; _w.Block(p) == BlockIds.Log; p.y++)
             {

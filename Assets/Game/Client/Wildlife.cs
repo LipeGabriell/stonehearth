@@ -10,7 +10,9 @@ namespace Hearth.Client
     /// <summary>
     /// Rabbits and deer wandering around the view, for life in the landscape. Ambient only (no
     /// hunting or herding yet): they graze, hop or walk to a nearby spot on the same level, and keep
-    /// their distance from villagers. They are not saved; new ones appear around the camera.
+    /// their distance from villagers. They are not saved; new ones appear around the camera, as
+    /// many as the region's fauna rating allows (none where it is 0), also while the player is
+    /// still choosing where to plant the banner.
     /// </summary>
     public class Wildlife : MonoBehaviour
     {
@@ -41,12 +43,13 @@ namespace Hearth.Client
 
         void LateUpdate()
         {
-            if (!GameBootstrap.Playing || !Cubes.Ready || Camera == null) return;
+            if (!(GameBootstrap.Playing || GameBootstrap.Choosing) || !Cubes.Ready || Camera == null) return;
             var world = World.DefaultGameObjectInjectionWorld;
             if (world == null) return;
             EntityManager em = world.EntityManager;
-            // Animals follow the game's speed (and stop when it is paused).
-            float dt = Time.deltaTime * em.GetComponentData<Hearth.Voxels.Construction.ColonyClock>(Hearth.Voxels.Construction.Colony.Ensure(em)).TimeScale;
+            // Animals follow the game's speed (and stop when it is paused); before the village, the real one.
+            float dt = !GameBootstrap.Playing ? Time.deltaTime
+                : Time.deltaTime * em.GetComponentData<Hearth.Voxels.Construction.ColonyClock>(Hearth.Voxels.Construction.Colony.Ensure(em)).TimeScale;
 
             _villagers.Clear();
             using (var q = em.CreateEntityQuery(typeof(VillagerBody)))
@@ -55,7 +58,8 @@ namespace Hearth.Client
 
             VoxelReader reader = VoxelReader.Create(em);
             Vector3 focus = Camera.transform.position + Camera.transform.forward * 40f;
-            while (_critters.Count < Count)
+            int wanted = Count * FaunaAt(em, focus) / Regions.MaxRating;
+            while (_critters.Count < wanted)
             {
                 if (!TrySpot(ref reader, focus, 45f, out Vector3 spot)) break;
                 _critters.Add(new Critter
@@ -76,6 +80,21 @@ namespace Hearth.Client
                 Step(ref reader, c, dt);
                 Draw(c);
             }
+        }
+
+        int2 _ratedRegion = new int2(int.MinValue);
+        int _fauna;
+
+        /// <summary>The fauna rating (0..5) of the region around a point.</summary>
+        int FaunaAt(EntityManager em, Vector3 at)
+        {
+            int2 region = Regions.Of(new int2((int)math.floor(at.x), (int)math.floor(at.z)));
+            if (region.Equals(_ratedRegion)) return _fauna;
+            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+            if (q.IsEmpty) return 0;
+            _ratedRegion = region;
+            _fauna = Regions.Rate(region, VoxelWorldBootstrap.TerrainContextOf(em), q.GetSingleton<VoxelWorldConfig>().Seed).Fauna;
+            return _fauna;
         }
 
         bool TrySpot(ref VoxelReader reader, Vector3 around, float radius, out Vector3 spot)
