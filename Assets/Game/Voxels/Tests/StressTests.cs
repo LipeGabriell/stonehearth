@@ -29,7 +29,9 @@ namespace Hearth.Voxels.Tests
             public double Worst;
             public int Slow, Frames;
             /// <summary>Slow frames where path searching took more than half the frame.</summary>
-            public int SlowFromPaths;
+            public int SlowFromPaths, SlowFromIslands, SlowWithGc;
+            /// <summary>For slow frames: the villager step that took longest, counted.</summary>
+            public readonly Dictionary<string, int> SlowSteps = new Dictionary<string, int>();
             public double WorstPathMs;
             public int3 Banner;
             public Entity Pile;
@@ -94,6 +96,8 @@ namespace Hearth.Voxels.Tests
             {
                 long before = _watch.ElapsedTicks;
                 long searchBefore = Nav.SearchTicks;
+                long islandsBefore = NavIslands.Ticks;
+                int gcBefore = System.GC.CollectionCount(0);
                 if (measure) _watch.Start();
                 _streaming.Update(World.Unmanaged);
                 Run(_managed[0], measure);
@@ -107,7 +111,18 @@ namespace Hearth.Voxels.Tests
                 double pathMs = (Nav.SearchTicks - searchBefore) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
                 Worst = System.Math.Max(Worst, ms);
                 WorstPathMs = System.Math.Max(WorstPathMs, pathMs);
-                if (ms > 16.0) { Slow++; if (pathMs > ms * 0.5) SlowFromPaths++; }
+                double islandsMs = (NavIslands.Ticks - islandsBefore) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                if (ms > 16.0)
+                {
+                    Slow++;
+                    if (pathMs > ms * 0.5) SlowFromPaths++;
+                    else if (islandsMs > ms * 0.5) SlowFromIslands++;
+                    if (System.GC.CollectionCount(0) != gcBefore) SlowWithGc++;
+                    string step = VillagerSystem.SlowStep == -2 ? "setup" : VillagerSystem.SlowStep == -1 ? "decide" : ((TaskKind)VillagerSystem.SlowStep).ToString();
+                    step += $" {VillagerSystem.SlowStepMs:0}ms";
+                    SlowSteps.TryGetValue(step, out int n);
+                    SlowSteps[step] = n + 1;
+                }
                 Frames++;
             }
 
@@ -121,7 +136,8 @@ namespace Hearth.Voxels.Tests
                 _watch.Reset();
                 Worst = 0;
                 Slow = 0;
-                SlowFromPaths = 0;
+                SlowFromPaths = SlowFromIslands = SlowWithGc = 0;
+                SlowSteps.Clear();
                 WorstPathMs = 0;
                 Frames = 0;
             }
@@ -222,7 +238,7 @@ namespace Hearth.Voxels.Tests
             c.AssertSane("the end");
             Debug.Log($"[Stress] forty, failed searches: {FailureSummary(Nav.FailureLog)}; turned down by the islands without a search: {NavIslands.Refused}, columns labelled: {NavIslands.Rebuilt}");
             Nav.FailureLog = null;
-            Debug.Log($"[Stress] 40 villagers, every system, 4x: {c.Average:0.00} ms a frame on average, worst {c.Worst:0.0} ms, {c.Slow} frames over 16 ms ({c.SlowFromPaths} of them mostly path search, worst search frame {c.WorstPathMs:0.0} ms); by system: {c.Costs()}");
+            Debug.Log($"[Stress] 40 villagers, every system, 4x: {c.Average:0.00} ms a frame on average, worst {c.Worst:0.0} ms, {c.Slow} frames over 16 ms ({c.SlowFromPaths} of them mostly path search, {c.SlowFromIslands} mostly the islands, {c.SlowWithGc} with a garbage collection; worst search frame {c.WorstPathMs:0.0} ms; slowest villager step in those frames: {string.Join(", ", c.SlowSteps)}); by system: {c.Costs()}");
             Assert.Less(c.Average, 10.0, "the whole simulation per frame with forty villagers");
             Assert.LessOrEqual(c.Slow, 8, "only rare hitches");
         }

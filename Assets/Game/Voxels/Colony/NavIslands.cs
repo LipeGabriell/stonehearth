@@ -43,6 +43,10 @@ namespace Hearth.Village
         static NativeParallelMultiHashMap<int2, int3> s_columnCells; // column -> its cells
         static NativeParallelMultiHashMap<int2, int3x2> s_columnLinks; // column -> steps out of it
         static NativeHashMap<int, int> s_island;                // region -> island
+        static NativeParallelHashSet<int2> s_edges;             // pairs of regions a step joins
+        static NativeList<int> s_regionList;                    // every region, for the labels
+        static readonly Dictionary<int2, int> s_regionCount = new Dictionary<int2, int>();
+        static readonly List<int2> s_linked = new List<int2>();
         static readonly Dictionary<int2, long> s_signature = new Dictionary<int2, long>();
         static readonly Queue<int2> s_dirty = new Queue<int2>();
         static readonly HashSet<int2> s_queued = new HashSet<int2>();
@@ -58,6 +62,8 @@ namespace Hearth.Village
 
         /// <summary>Benchmarks: walks turned down by the islands, columns labelled.</summary>
         public static int Refused, Rebuilt;
+        /// <summary>Benchmarks: time spent keeping the islands (Stopwatch ticks, summed).</summary>
+        public static long Ticks;
 
         static void Make()
         {
@@ -67,6 +73,8 @@ namespace Hearth.Village
             s_columnCells = new NativeParallelMultiHashMap<int2, int3>(65536, Allocator.Persistent);
             s_columnLinks = new NativeParallelMultiHashMap<int2, int3x2>(16384, Allocator.Persistent);
             s_island = new NativeHashMap<int, int>(4096, Allocator.Persistent);
+            s_edges = new NativeParallelHashSet<int2>(8192, Allocator.Persistent);
+            s_regionList = new NativeList<int>(4096, Allocator.Persistent);
             s_cells = new NativeList<int3>(1024, Allocator.Persistent);
             s_linkFrom = new NativeList<int3>(256, Allocator.Persistent);
             s_linkTo = new NativeList<int3>(256, Allocator.Persistent);
@@ -83,6 +91,7 @@ namespace Hearth.Village
             if (!s_made) return;
             s_made = false;
             s_cellRegion.Dispose(); s_columnCells.Dispose(); s_columnLinks.Dispose(); s_island.Dispose();
+            s_edges.Dispose(); s_regionList.Dispose();
             s_cells.Dispose(); s_linkFrom.Dispose(); s_linkTo.Dispose(); s_region.Dispose(); s_queue.Dispose();
             s_index.Dispose(); s_steps.Dispose();
         }
@@ -92,6 +101,7 @@ namespace Hearth.Village
         {
             s_world = world;
             s_cellRegion.Clear(); s_columnCells.Clear(); s_columnLinks.Clear(); s_island.Clear();
+            s_edges.Clear(); s_regionList.Clear(); s_regionCount.Clear(); s_linked.Clear();
             s_signature.Clear(); s_dirty.Clear(); s_queued.Clear(); s_columns.Clear();
             s_scan = 0; s_columnsAge = 0; s_relabel = false;
         }
@@ -101,6 +111,13 @@ namespace Hearth.Village
         /// again the changed ones (within a budget of milliseconds) and, if any was, the islands.
         /// </summary>
         public static void Update(EntityManager em, double budgetMs = 1.5)
+        {
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            try { UpdateNow(em, budgetMs); }
+            finally { Ticks += System.Diagnostics.Stopwatch.GetTimestamp() - t0; }
+        }
+
+        static void UpdateNow(EntityManager em, double budgetMs)
         {
             Make();
             if (em.WorldUnmanaged.SequenceNumber != s_world) Reset(em.WorldUnmanaged.SequenceNumber);
@@ -143,12 +160,23 @@ namespace Hearth.Village
                 s_queued.Remove(column);
                 if (!haveReader) { reader = VoxelReader.Create(em); haveReader = true; }
                 Label(ref reader, em, state, config, column);
+                s_linked.Add(column);
                 s_relabel = true;
             }
             if (s_relabel && s_dirty.Count == 0)
             {
                 s_relabel = false;
-                NavCore.LabelIslands(ref s_cellRegion, ref s_columnLinks, ref s_island);
+                // The edges of every column labelled since the last time (now that all are in).
+                foreach (int2 column in s_linked)
+                    NavCore.LinkColumn(ref s_cellRegion, ref s_columnLinks, column, ref s_edges);
+                s_linked.Clear();
+                s_regionList.Clear();
+                foreach (var pair in s_regionCount)
+                {
+                    int baseId = RegionBase(pair.Key);
+                    for (int r = 0; r < pair.Value; r++) s_regionList.Add(baseId + r);
+                }
+                NavCore.LabelIslands(ref s_regionList, ref s_edges, ref s_island);
             }
         }
 
@@ -173,6 +201,8 @@ namespace Hearth.Village
             s_columnCells.Remove(column);
             s_columnLinks.Remove(column);
             s_signature.Remove(column);
+            s_regionCount.Remove(column);
+            s_linked.Add(column); // its old edges go
             s_relabel = true;
         }
 
@@ -193,6 +223,7 @@ namespace Hearth.Village
             NavCore.FloodColumn(ref reader, column, config.SubchunkSize.xz, lo + 1, hi, ref s_cells, ref s_region, ref s_linkFrom, ref s_linkTo,
                 ref s_index, ref s_steps, ref s_queue, out int regions);
             Rebuilt++;
+            s_regionCount[column] = math.min(regions, MaxLocalRegions);
             int baseId = RegionBase(column);
             for (int i = 0; i < s_cells.Length; i++)
             {

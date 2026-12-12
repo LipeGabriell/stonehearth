@@ -1924,6 +1924,21 @@ namespace Hearth.Village
                 return;
             }
             if (!Work(v, ref task, task.Target)) return;
+            // Never lay a block on someone: wait for them to step out (they always do, sooner or
+            // later; past a while it goes down anyway and they are pulled out at once).
+            if (task.Kind == TaskKind.Build && Someone(task.Target)
+                && _w.IsSolidBlock(em.GetBuffer<BuildTask>(task.Entity)[task.Index].Block))
+            {
+                _waitedFor.TryGetValue(v, out int waited);
+                if (waited < 20)
+                {
+                    _waitedFor[v] = waited + 1;
+                    Next(v, ref task, 3, 0.5f);
+                    SetStatus(v, "esperando alguém sair da frente");
+                    return;
+                }
+            }
+            _waitedFor.Remove(v);
             ushort before = _construction.CurrentBlock(task.Target);
             if (task.Kind == TaskKind.Build && task.Count > 0)
             {
@@ -1958,6 +1973,11 @@ namespace Hearth.Village
             BlockIds.Planks => Item.Plank,
             _ => null,
         };
+
+        readonly Dictionary<Entity, int> _waitedFor = new Dictionary<Entity, int>();
+
+        /// <summary>Is a villager's body in this voxel (as they stood at the start of the frame)?</summary>
+        bool Someone(int3 voxel) => _occupied.Contains(voxel);
 
         void DoScaffold(Entity v, VillagerTask task)
         {
@@ -2140,7 +2160,7 @@ namespace Hearth.Village
         {
             fruit = Item.Apple;
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(EntityManager);
-            if (!Flora.TryStandingTreeAt(trunkBase, ctx, out TreeSite tree) || !tree.BearsFruit) return 0;
+            if (!TreeLookupJob.Find(ctx, trunkBase, false, out TreeSite tree) || !tree.BearsFruit) return 0;
             fruit = tree.Kind == TreeKind.Orange ? Item.Orange : Item.Apple;
             Flora.FruitCells(tree, _fruitCells);
             int picked = 0;
@@ -2168,7 +2188,7 @@ namespace Hearth.Village
             // (The quick way first: its foot log in the world says it stands.)
             bool planted = Saplings.TryPlantedAt(EntityManager, _colony, trunkVoxel, out TreeSite tree, out int plantedIndex);
             if (planted) EntityManager.GetBuffer<PlantedTree>(_colony).RemoveAt(plantedIndex);
-            if (planted || Flora.TryStandingTreeAt(trunkVoxel, ctx, out tree) || Flora.TryTreeContaining(trunkVoxel, ctx, out tree))
+            if (planted || TreeLookupJob.Find(ctx, trunkVoxel, false, out tree) || TreeLookupJob.Find(ctx, trunkVoxel, true, out tree))
             {
                 // Its own boxes, block by block: what is still there of it goes.
                 _felled.Clear();

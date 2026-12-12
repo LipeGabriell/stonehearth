@@ -338,7 +338,7 @@ namespace Hearth.Village
                             {
                                 if (region[j] < 0) { region[j] = r; queue.Add(j); }
                             }
-                            else if (n.x < x0 || n.x >= x0 + size.x || n.z < z0 || n.z >= z0 + size.y)
+                            else if ((n.x < x0 || n.x >= x0 + size.x || n.z < z0 || n.z >= z0 + size.y) && !LinkedBefore(ref linkFrom, ref linkTo, c, n))
                             {
                                 linkFrom.Add(c);
                                 linkTo.Add(n);
@@ -349,6 +349,15 @@ namespace Hearth.Village
             }
         }
 
+        /// <summary>The same step out was noted a moment ago (the two passes find it twice): the
+        /// last few are enough to look at, as a cell's steps come together.</summary>
+        static bool LinkedBefore(ref NativeList<int3> from, ref NativeList<int3> to, int3 c, int3 n)
+        {
+            for (int k = from.Length - 1; k >= 0 && k >= from.Length - 24; k--)
+                if (from[k].Equals(c) && to[k].Equals(n)) return true;
+            return false;
+        }
+
         static int Find(ref NativeHashMap<int, int> parent, int a)
         {
             int root = a;
@@ -357,23 +366,56 @@ namespace Hearth.Village
             return root;
         }
 
-        /// <summary>The islands: regions joined by every step between columns (union-find), each
-        /// region given its island's number.</summary>
+        /// <summary>The column a region number belongs to (see NavIslands.RegionBase).</summary>
+        public static int2 RegionColumn(int region)
+        {
+            int c = region / 4096;
+            return new int2(c & 1023, (c >> 10) & 1023);
+        }
+
+        /// <summary>
+        /// A column was labelled again: its old region edges go, and the edges between its new
+        /// regions and the neighbours' are worked out from the steps out of it and the
+        /// neighbours' steps into it (each pair of regions once).
+        /// </summary>
         [BurstCompile(DisableSafetyChecks = true)]
-        public static void LabelIslands(ref NativeHashMap<int3, int> cellRegion, ref NativeParallelMultiHashMap<int2, int3x2> links, ref NativeHashMap<int, int> island)
+        public static void LinkColumn(ref NativeHashMap<int3, int> cellRegion, ref NativeParallelMultiHashMap<int2, int3x2> columnLinks,
+            in int2 column, ref NativeParallelHashSet<int2> edges)
+        {
+            using (var all = edges.ToNativeArray(Allocator.Temp))
+                foreach (int2 e in all)
+                    if (RegionColumn(e.x).Equals(column) || RegionColumn(e.y).Equals(column)) edges.Remove(e);
+            for (int dz = -1; dz <= 1; dz++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                int2 from = column + new int2(dx, dz);
+                if (!columnLinks.TryGetFirstValue(from, out int3x2 link, out var it)) continue;
+                do
+                {
+                    if (!cellRegion.TryGetValue(link.c0, out int a) || !cellRegion.TryGetValue(link.c1, out int b) || a == b) continue;
+                    // From the column itself every step out; from a neighbour only its steps into the column.
+                    if (!(dx == 0 && dz == 0) && !RegionColumn(b).Equals(column)) continue;
+                    edges.Add(new int2(math.min(a, b), math.max(a, b)));
+                }
+                while (columnLinks.TryGetNextValue(out link, ref it));
+            }
+        }
+
+        /// <summary>The islands: every region joined along the region edges (union-find), each
+        /// given its island's number.</summary>
+        [BurstCompile(DisableSafetyChecks = true)]
+        public static void LabelIslands(ref NativeList<int> regions, ref NativeParallelHashSet<int2> edges, ref NativeHashMap<int, int> island)
         {
             island.Clear();
-            using (var regions = cellRegion.GetValueArray(Allocator.Temp))
-                foreach (int r in regions) island.TryAdd(r, r);
-            using (var all = links.GetValueArray(Allocator.Temp))
-                foreach (int3x2 link in all)
+            for (int i = 0; i < regions.Length; i++) island.TryAdd(regions[i], regions[i]);
+            using (var all = edges.ToNativeArray(Allocator.Temp))
+                foreach (int2 e in all)
                 {
-                    if (!cellRegion.TryGetValue(link.c0, out int a) || !cellRegion.TryGetValue(link.c1, out int b)) continue;
-                    int ra = Find(ref island, a), rb = Find(ref island, b);
+                    if (!island.ContainsKey(e.x) || !island.ContainsKey(e.y)) continue;
+                    int ra = Find(ref island, e.x), rb = Find(ref island, e.y);
                     if (ra != rb) island[math.max(ra, rb)] = math.min(ra, rb);
                 }
-            using (var keys = island.GetKeyArray(Allocator.Temp))
-                foreach (int r in keys) island[r] = Find(ref island, r);
+            for (int i = 0; i < regions.Length; i++) island[regions[i]] = Find(ref island, regions[i]);
         }
 
         // ------------------------------------------------------------------ the search

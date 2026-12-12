@@ -84,8 +84,27 @@ namespace Hearth.Village
             RequireForUpdate<VoxelWorldState>();
         }
 
+        /// <summary>Benchmarks: the costliest step of the last update (a task kind, -1 for deciding,
+        /// -2 for the frame's setup) and its time in milliseconds.</summary>
+        public static int SlowStep;
+        public static double SlowStepMs;
+        long _stepMark;
+        int _stepKind;
+
+        void Step(int nextKind)
+        {
+            long now = System.Diagnostics.Stopwatch.GetTimestamp();
+            double ms = (now - _stepMark) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            if (ms > SlowStepMs) { SlowStepMs = ms; SlowStep = _stepKind; }
+            _stepMark = now;
+            _stepKind = nextKind;
+        }
+
         protected override void OnUpdate()
         {
+            SlowStepMs = 0;
+            _stepMark = System.Diagnostics.Stopwatch.GetTimestamp();
+            _stepKind = -2;
             EntityManager em = EntityManager;
             _colony = Colony.Ensure(em);
             _dt = em.GetComponentData<ColonyClock>(_colony).DeltaTime(SystemAPI.Time.DeltaTime);
@@ -143,6 +162,8 @@ namespace Hearth.Village
             {
                 Entity v = villagers[(n + _rotate) % villagers.Length];
                 if (!em.Exists(v)) continue;
+                int kind = (int)em.GetComponentData<VillagerTask>(v).Kind;
+                Step(kind == (int)TaskKind.None ? -1 : kind);
                 if (_anyAway && em.HasComponent<Away>(v))
                 {
                     DropTask(v);
@@ -171,6 +192,7 @@ namespace Hearth.Village
                     SetStatus(v, "ferido(a) no chão, precisa de tratamento");
                     continue;
                 }
+                Unbury(v);
                 Explore(v);
                 PathState path = em.GetComponentData<PathState>(v);
                 if (path.Active && _raid && !Chase(v)) path.Active = false; // close enough: stand and fight
@@ -192,6 +214,7 @@ namespace Hearth.Village
                 }
                 Execute(v);
             }
+            Step(-3);
         }
 
         // ------------------------------------------------------------------ needs
@@ -636,6 +659,23 @@ namespace Hearth.Village
                         break;
                     }
             }
+        }
+
+        /// <summary>A block went down where someone stood (or the ground gave way under them): they
+        /// step out at once to the nearest place to stand, instead of waiting until they next walk.
+        /// Only someone standing still: a walk goes in straight lines, so halfway up a step or down
+        /// a scaffold the feet are inside a block for a moment, and that is no reason to move them.</summary>
+        void Unbury(Entity v)
+        {
+            EntityManager em = EntityManager;
+            if (em.GetComponentData<PathState>(v).Active) return;
+            VillagerBody body = em.GetComponentData<VillagerBody>(v);
+            int3 feet = body.Feet;
+            if (!_w.IsSolid(feet) && !_w.IsSolid(feet + new int3(0, 1, 0))) return;
+            if (!Nav.TryRescue(ref _w, feet, out int3 free)) return;
+            body.Position = VillagerBody.Centre(free);
+            em.SetComponentData(v, body);
+            em.SetComponentData(v, new PathState());
         }
 
         /// <summary>Whatever they were doing stops (away, carried off, lying wounded): what they

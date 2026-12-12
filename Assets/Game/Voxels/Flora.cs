@@ -541,3 +541,45 @@ namespace Hearth.Voxels
         }
     }
 }
+
+namespace Hearth.Voxels
+{
+    /// <summary>
+    /// One tree looked up on the main thread, under Burst: the tree whose trunk corner a voxel
+    /// is, or the one whose wood a voxel belongs to. The generator behind it (terrain columns,
+    /// the neighbours' spacing) costs tens of milliseconds as plain C#; compiled it is a blink.
+    /// </summary>
+    [Unity.Burst.BurstCompile]
+    public struct TreeLookupJob : IJob
+    {
+        [ReadOnly] public TerrainContext Context;
+        public int3 Voxel;
+        public bool Containing;
+        [WriteOnly] public NativeArray<TreeSite> Tree;
+        [WriteOnly] public NativeArray<bool> Found;
+
+        public void Execute()
+        {
+            TreeSite tree;
+            Found[0] = Containing ? Flora.TryTreeContaining(Voxel, Context, out tree) : Flora.TryStandingTreeAt(Voxel, Context, out tree);
+            Tree[0] = tree;
+        }
+
+        /// <summary>Flora.TryStandingTreeAt (or TryTreeContaining), the same answer, compiled.</summary>
+        public static bool Find(in TerrainContext ctx, int3 voxel, bool containing, out TreeSite tree)
+        {
+            var trees = new NativeArray<TreeSite>(1, Allocator.TempJob);
+            var found = new NativeArray<bool>(1, Allocator.TempJob);
+            // The feature-site table for the ground the lookup reads (as TreeScanJob does).
+            int margin = Flora.LookAround + Flora.CrownRadius + Flora.Grid;
+            TerrainContext withSites = ctx.WithSites(voxel.xz - margin, voxel.xz + margin, Allocator.TempJob);
+            new TreeLookupJob { Context = withSites, Voxel = voxel, Containing = containing, Tree = trees, Found = found }.Run();
+            withSites.Sites.Dispose();
+            tree = trees[0];
+            bool ok = found[0];
+            trees.Dispose();
+            found.Dispose();
+            return ok;
+        }
+    }
+}
