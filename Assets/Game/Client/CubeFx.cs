@@ -32,10 +32,10 @@ namespace Hearth.Client
         {
             Hdr(0xFFB13B, 3.2f), Hdr(0xFF7A22, 2.6f), Hdr(0xE8441C, 2.0f), Hdr(0xA8261A, 1.4f),
         };
-        /// <summary>A rare thing's aura: gold to orange, like a legendary item.</summary>
+        /// <summary>A rare thing's aura: orange, like a legendary item.</summary>
         public static readonly Color[] LegendSteps =
         {
-            Hdr(0xFFE08A, 3.2f), Hdr(0xFFB02E, 2.8f), Hdr(0xFF8A1A, 2.4f), Hdr(0xF06A16, 2.0f),
+            Hdr(0xFFB02E, 3.0f), Hdr(0xFF8A1A, 2.7f), Hdr(0xF06A16, 2.3f), Hdr(0xD8501A, 1.9f),
         };
         /// <summary>Chimney smoke, dark at the chimney and paler as it climbs (lit, not glowing).</summary>
         public static readonly Color[] SmokeSteps =
@@ -229,7 +229,7 @@ namespace Hearth.Client
                 float side = b < 0.5f ? -0.36f : 0.36f;
                 bool xSide = Hash(seed + 5, turn + i) < 0.5f;
                 Vector3 p = feet + new Vector3(xSide ? side : along, 0.08f + life * 1.6f, xSide ? along : side);
-                float size = life < 0.5f ? 0.09f : 0.06f;
+                float size = life < 0.5f ? 0.11f : 0.07f;
                 Add(p, size, StepOf(LegendSteps, life, b * 0.5f), true);
             }
         }

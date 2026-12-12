@@ -896,6 +896,14 @@ namespace Hearth.Voxels.Tests
         /// time (however long each frame takes to save), after a moment to settle.</summary>
         IEnumerator Record(string prefix, int frames, Action eachFrame = null)
         {
+            // A PNG a frame is slow (hundreds of them): only when asked for (HEARTH_RECORD=1).
+            // Otherwise the scene still runs a few frames, so whatever it sets up is drawn.
+            if (Environment.GetEnvironmentVariable("HEARTH_RECORD") != "1")
+            {
+                for (int i = 0; i < 5; i++) { eachFrame?.Invoke(); yield return null; }
+                Debug.Log($"[GameDemoCapture] Not recording {prefix} (set HEARTH_RECORD=1 for its frames)");
+                yield break;
+            }
             Time.captureFramerate = 15;
             for (int i = 0; i < 60; i++) { eachFrame?.Invoke(); yield return null; } // the camera glides into place first
             string dir = Environment.GetEnvironmentVariable("HEARTH_CAPTURE_DIR");
