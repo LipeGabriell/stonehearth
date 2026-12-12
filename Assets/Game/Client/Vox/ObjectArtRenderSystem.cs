@@ -28,6 +28,30 @@ namespace Hearth.Client
         /// <summary>The middle of the stall's three by three, about which a side's shelf is turned.</summary>
         static readonly Vector3 StallMiddle = new Vector3(0.95f, 0f, 0.95f);
 
+        static readonly string[] RugModels = MakeRugModels();
+
+        static string[] MakeRugModels()
+        {
+            var names = new string[16];
+            names[0] = "furniture/rug";
+            for (int i = 1; i < 16; i++) names[i] = "furniture/rug_" + i;
+            return names;
+        }
+
+        /// <summary>The rug drawn for its neighbours: its border only on the sides with no built rug
+        /// next to it (bits +x 1, +z 2, -x 4, -z 8), so rugs side by side make one rug of any shape.</summary>
+        static string RugModel(EntityManager em, int3 cell)
+        {
+            NativeHashMap<int3, Entity> occupied = MechanicsApi.State(em).Occupancy;
+            int mask = (IsRug(em, occupied, cell + new int3(1, 0, 0)) ? 1 : 0) | (IsRug(em, occupied, cell + new int3(0, 0, 1)) ? 2 : 0)
+                     | (IsRug(em, occupied, cell + new int3(-1, 0, 0)) ? 4 : 0) | (IsRug(em, occupied, cell + new int3(0, 0, -1)) ? 8 : 0);
+            return RugModels[mask];
+        }
+
+        static bool IsRug(EntityManager em, NativeHashMap<int3, Entity> occupied, int3 cell) =>
+            occupied.TryGetValue(cell, out Entity n) && em.Exists(n) && em.HasComponent<MechanicalPart>(n)
+            && em.GetComponentData<MechanicalPart>(n).Kind == PartKind.Rug && MechanicsSystem.IsBuilt(em, n);
+
         static string LidOf(PartKind kind) => kind == PartKind.Chest ? "furniture/chest_lid" : kind == PartKind.Strongbox ? "furniture/strongbox_lid" : null;
 
         /// <summary>Captures and tests: show every station as if someone were working at it.</summary>
@@ -429,9 +453,11 @@ namespace Hearth.Client
                 }
                 string model = ModelOf(part.Kind);
                 if (model == null) continue;
+                bool rug = part.Kind == PartKind.Rug;
+                if (rug) model = RugModel(em, part.Anchor);
                 Matrix4x4 at = Matrix4x4.TRS(
                     new Vector3(part.Anchor.x + 0.5f, part.Anchor.y + VoxMesher.VoxelSize * 0.5f, part.Anchor.z + 0.5f),
-                    (Quaternion)Directions.Rotation(part.Orientation), Vector3.one);
+                    rug ? Quaternion.identity : (Quaternion)Directions.Rotation(part.Orientation), Vector3.one);
                 Mesh mesh = VoxArt.Mesh(model);
                 string lidModel = LidOf(part.Kind);
                 if (!MechanicsSystem.IsBuilt(em, e))

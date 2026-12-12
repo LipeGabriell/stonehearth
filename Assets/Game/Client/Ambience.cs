@@ -117,7 +117,7 @@ namespace Hearth.Client
                     if (p.Anchor.y > ViewSlice.Level) continue;
                     bool post = p.Kind == Hearth.Voxels.Mechanics.PartKind.LampPost;
                     if (post && !postsLit) continue;
-                    var at = new Vector3(p.Anchor.x + 0.5f, p.Anchor.y + (post ? 1.8f : 1.1f), p.Anchor.z + 0.5f);
+                    var at = new Vector3(p.Anchor.x + 0.5f, p.Anchor.y + (post ? 1.6f : 0.75f), p.Anchor.z + 0.5f);
                     lamps.Add(((at - focus).sqrMagnitude, at, e.Index));
                 }
                 lamps.Sort((a, b) => a.d.CompareTo(b.d));

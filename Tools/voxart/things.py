@@ -990,23 +990,28 @@ def bed_blanket():
 
 
 def table():
-    """A dining table two blocks by two (along +x and +z from its anchor), its top a block up,
-    just under a seated villager's hands: four chunky legs, an apron, a thick planked top with
-    a worn edge and chipped corners, and a cloth runner down the middle."""
+    """A trestle table two blocks by two, its top a block up: at each end a heavy trestle, a slab
+    of timber with an arch cut from its foot standing on a broad foot beam, a stretcher run low
+    through both and wedged at the ends, and a thick top of boards bound across near each end by
+    an iron strap with rivets."""
     m = Model("table")
-    for x in (-4, 12):
-        for z in (-4, 12):
-            m.box(x, 0, z, x + 1, 7, z + 1, "WOOD_DARK")      # legs
-    m.box(-4, 7, -4, 13, 7, 13, "WOOD_DARK")                # the apron, a frame under the top
-    m.clear(-2, 7, -2, 11, 7, 11)
-    m.box(-5, 8, -5, 14, 9, 14, "WOOD")                     # the top
-    m.planks(-5, 8, -5, 14, 9, 14, along="x")
-    _round_edges(m, -5, 8, -5, 14, 9, 14)
-    m.paint(-4, 9, 3, 13, 9, 6, "CREAM")                    # the runner, over the ends
-    m.paint(-5, 8, 3, -5, 9, 6, "CREAM"); m.paint(14, 8, 3, 14, 9, 6, "CREAM")
-    m.bevel(only={"WOOD_DARK"})
+    for x0 in (-4, 11):
+        m.box(x0, 0, -4, x0 + 2, 0, 13, "WOOD_DARK")         # the foot beam
+        m.box(x0, 1, -2, x0 + 2, 7, 11, "WOOD_DARK")         # the trestle
+        m.clear(x0, 1, 2, x0 + 2, 3, 7)                      # an arch cut from its foot
+        m.box(x0, 4, 3, x0 + 2, 4, 6, "WOOD_DARK")
+    m.box(-5, 3, 4, 14, 4, 5, "WOOD")                        # the stretcher, through both
+    for x in (-5, 14):
+        m.box(x, 5, 4, x, 5, 5, "WOOD_LIGHT")                # wedged at the ends
+    m.box(-5, 8, -5, 14, 9, 14, "WOOD")                      # the top
+    m.planks(-5, 8, -5, 14, 9, 14, along="x", width=5, tones=("WOOD", "WOOD_LIGHT"), edge=None)
+    for x in (-3, 12):                                       # iron straps across it,
+        m.paint(x, 9, -5, x, 9, 14, "IRON_DARK")
+        m.paint(x, 8, -5, x, 8, -5, "IRON_DARK"); m.paint(x, 8, 14, x, 8, 14, "IRON_DARK")
+        for z in (-3, 2, 7, 12):
+            m.set(x, 9, z, "IRON_LIGHT")                     # a rivet in each board
     m.set_pivot(0, 0, 0)
-    return _within_block(m)
+    return m
 
 
 def _chest_parts(name, body, rim, panel, plate, keyhole):
@@ -1101,66 +1106,147 @@ def coins():
     return m
 
 
-def rug():
-    """A woven straw rug, flat on the floor: a darker border and a simple square pattern."""
-    m = Model("rug")
-    m.box(-4, 0, -4, 4, 0, 4, "STRAW")
-    m.paint(-4, 0, -4, 4, 0, -4, "STRAW_SHADE"); m.paint(-4, 0, 4, 4, 0, 4, "STRAW_SHADE")
-    m.paint(-4, 0, -4, -4, 0, 4, "STRAW_SHADE"); m.paint(4, 0, -4, 4, 0, 4, "STRAW_SHADE")
-    m.box(-2, 0, -2, 2, 0, 2, "CLAY")
-    m.box(-1, 0, -1, 1, 0, 1, "STRAW_LIGHT")
+# A rug's neighbours: another rug on that side (+x, +z, -x, -z).
+RUG_PX, RUG_PZ, RUG_NX, RUG_NZ = 1, 2, 4, 8
+
+
+def rug(mask=0):
+    """A woven wool rug the whole block across, flat on the floor: a deep red field with a cream
+    diamond and a honey heart in each block (so rugs side by side carry the pattern on), and a
+    braided border, dark outside and cream stitched with honey inside, only on the sides with no
+    rug next to it (mask: RUG_PX, RUG_NX, RUG_PZ, RUG_NZ for a rug on +x, -x, +z, -z); rugs together make one big
+    rug of any shape."""
+    m = Model("rug" if mask == 0 else f"rug_{mask}")
+    for x in range(-5, 5):
+        for z in range(-5, 5):
+            d = abs(x + 0.5) + abs(z + 0.5)
+            col = "HONEY" if d <= 1 else "CREAM" if d <= 3 else "TERRACOTTA_DARK"
+            m.set(x, 0, z, col)
+    edges = []
+    if not mask & RUG_PX: edges.append(lambda x, z: 4 - x)
+    if not mask & RUG_NX: edges.append(lambda x, z: x + 5)
+    if not mask & RUG_PZ: edges.append(lambda x, z: 4 - z)
+    if not mask & RUG_NZ: edges.append(lambda x, z: z + 5)
+    for x in range(-5, 5):
+        for z in range(-5, 5):
+            depth = min((e(x, z) for e in edges), default=9)
+            if depth == 0:
+                m.set(x, 0, z, "STRAP_DARK")
+            elif depth == 1:
+                m.set(x, 0, z, "HONEY" if (x + z) % 2 == 0 else "CREAM")
     m.set_pivot(0, 0, 0)
     return m
 
 
 def flowerpot():
-    """A clay pot with a bushy plant and a few square flowers."""
+    """A planter a block across: half a barrel of boards bound with two iron hoops, its corners
+    rounded, dark earth in it and a full bush of leaves in three greens with flowers in it."""
     m = Model("flowerpot")
-    m.box(-2, 0, -2, 2, 3, 2, "CLAY")
-    m.box(-3, 3, -3, 3, 4, 3, "CLAY_DARK")                   # the rim
-    m.box(-2, 5, -2, 2, 7, 2, "LEAF")                        # the plant
-    m.box(-1, 8, -1, 1, 8, 1, "LEAF_LIGHT")
-    m.box(-2, 7, -2, -1, 8, -1, "ROSE")                      # flowers
-    m.box(1, 6, 1, 2, 7, 2, "HONEY")
-    m.box(1, 8, -2, 1, 8, -2, "ROSE")
-    m.set_pivot(0, 0, 0)
-    return _within_block(m)
-
-
-def lamp():
-    """A small oil lamp on a wooden stand, its flame in a metal cage."""
-    m = Model("lamp")
-    m.box(-2, 0, -2, 2, 0, 2, "WOOD_DARK")                   # foot
-    m.box(0, 1, 0, 0, 7, 0, "WOOD")                          # post
-    m.box(-2, 8, -2, 2, 8, 2, "METAL_DARK")                  # base of the cage
-    for x in (-2, 2):
-        for z in (-2, 2):
-            m.box(x, 9, z, x, 11, z, "METAL_DARK")
-    m.box(-2, 12, -2, 2, 12, 2, "METAL")                     # its top
-    m.box(-1, 9, -1, 1, 10, 1, "FLAME_2")                    # the flame
-    m.box(0, 11, 0, 0, 11, 0, "FLAME_1")
-    m.set_pivot(0, 0, 0)
-    return _within_block(m)
-
-
-def lamppost():
-    """A lamp post two blocks tall: a stone foot, a thick dark pole and a caged candle lantern
-    on top with a little roof (the game lights it from nine at night)."""
-    m = Model("lamppost")
-    m.box(-3, 0, -3, 2, 1, 2, "STONE")                       # foot
-    m.bevel(only={"STONE"})
-    m.box(-1, 2, -1, 0, 14, 0, "WOOD_DARK")                  # pole
-    m.box(-3, 15, -3, 2, 15, 2, "METAL_DARK")                # the lantern's base
-    for x in (-3, 2):
-        for z in (-3, 2):
-            m.box(x, 16, z, x, 18, z, "METAL_DARK")
-    m.box(-2, 16, -2, 1, 17, 1, "FLAME_2")                   # the candle's glow
-    m.box(-1, 18, -1, 0, 18, 0, "FLAME_1")
-    m.box(-3, 19, -3, 2, 19, 2, "METAL")                     # its roof
+    for y in range(0, 6):
+        for x in range(-4, 4):
+            for z in range(-4, 4):
+                if abs(x + 0.5) + abs(z + 0.5) <= 6.5:
+                    m.set(x, y, z, "WOOD")
+    for y in (1, 4):
+        for (x, yy, z) in list(m.v):
+            if yy == y and (abs(x + 0.5) == 3.5 or abs(z + 0.5) == 3.5 or abs(x + 0.5) + abs(z + 0.5) == 6.0):
+                m.set(x, y, z, "IRON_DARK")
+    m.paint(-3, 5, -3, 2, 5, 2, "FUR_DARK")                  # the earth in it
+    for (x0, y0, z0, x1, y1, z1, col) in ((-3, 6, -3, 2, 8, 2, "LEAF"), (-2, 9, -2, 1, 10, 1, "LEAF"),
+                                          (-3, 8, -3, -2, 9, -2, "LEAF_DARK"), (1, 8, 1, 2, 9, 2, "LEAF_DARK"),
+                                          (-1, 11, -1, 0, 11, 0, "LEAF_LIGHT"), (-2, 10, 0, -1, 10, 1, "LEAF_LIGHT")):
+        m.box(x0, y0, z0, x1, y1, z1, col)                   # the bush
+    for (x, y, z, col) in ((-3, 9, 1, "ROSE"), (2, 10, -2, "HONEY"), (0, 12, 0, "ROSE"), (1, 9, 2, "WHITE"),
+                           (-2, 11, -2, "WHITE"), (2, 7, 0, "HONEY")):
+        m.set(x, y, z, col)                                  # flowers
     m.set_pivot(0, 0, 0)
     return m
 
 
+def _lantern(m, x0, y0, z0):
+    """An iron lantern five across: a base, four corner bars, a cap and a ring, its flame alight
+    inside (a bright heart, warm round it)."""
+    m.box(x0, y0, z0, x0 + 4, y0, z0 + 4, "IRON_DARK")
+    for dx in (0, 4):
+        for dz in (0, 4):
+            m.box(x0 + dx, y0 + 1, z0 + dz, x0 + dx, y0 + 4, z0 + dz, "IRON_DARK")
+    m.box(x0 + 1, y0 + 1, z0 + 1, x0 + 3, y0 + 3, z0 + 3, "FLAME_2")
+    m.box(x0 + 2, y0 + 1, z0 + 2, x0 + 2, y0 + 4, z0 + 2, "FLAME_1")
+    m.box(x0 + 1, y0 + 2, z0 + 1, x0 + 3, y0 + 2, z0 + 3, "FLAME_1")
+    m.box(x0, y0 + 5, z0, x0 + 4, y0 + 5, z0 + 4, "IRON")
+    m.box(x0 + 1, y0 + 6, z0 + 1, x0 + 3, y0 + 6, z0 + 3, "IRON_DARK")
+    m.set(x0 + 2, y0 + 7, z0 + 2, "IRON_DARK")
+
+
+def _small_lantern(m, x0, y0, z0):
+    """A small iron lantern three across, hanging: base, corner bars, cap, its flame alight."""
+    m.box(x0, y0, z0, x0 + 2, y0, z0 + 2, "IRON_DARK")
+    for dx in (0, 2):
+        for dz in (0, 2):
+            m.box(x0 + dx, y0 + 1, z0 + dz, x0 + dx, y0 + 3, z0 + dz, "IRON_DARK")
+    m.box(x0 + 1, y0 + 1, z0 + 1, x0 + 1, y0 + 3, z0 + 1, "FLAME_1")
+    m.box(x0 + 1, y0 + 2, z0, x0 + 1, y0 + 2, z0 + 2, "FLAME_2"); m.box(x0, y0 + 2, z0 + 1, x0 + 2, y0 + 2, z0 + 1, "FLAME_2")
+    m.box(x0, y0 + 4, z0, x0 + 2, y0 + 4, z0 + 2, "IRON")
+    m.set(x0 + 1, y0 + 5, z0 + 1, "IRON_DARK")
+
+
+def lamp():
+    """A lamp for a table or the floor: a stout wooden stand on a foot and an iron lantern on it,
+    lit."""
+    m = Model("lamp")
+    m.box(-2, 0, -2, 1, 0, 1, "WOOD_DARK")                   # foot
+    m.box(-1, 1, -1, 0, 3, 0, "WOOD")                        # stand
+    _lantern(m, -3, 4, -3)
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def lamppost():
+    """A lamppost two blocks tall: a stone foot, a square post and an iron lantern on top, lit."""
+    m = Model("lamppost")
+    m.box(-2, 0, -2, 1, 1, 1, "STONE")                       # foot
+    m.box(-1, 2, -1, 0, 10, 0, "WOOD_DARK")                  # post
+    m.box(-2, 11, -2, 1, 11, 1, "WOOD")                      # a cap under the lantern
+    _lantern(m, -3, 12, -3)
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def lamppost_2():
+    """A tall lamppost, two storeys (four blocks): a stone foot, a tall post, a crossarm braced
+    near the top with a lantern hanging from a chain at each end, lit, and a knob on top; even
+    from side to side."""
+    m = Model("lamppost_2")
+    m.box(-3, 0, -3, 2, 1, 2, "STONE")                       # foot
+    m.box(-2, 2, -2, 1, 2, 1, "STONE_LIGHT")
+    m.box(-1, 3, -1, 0, 33, 0, "WOOD_DARK")                  # the post
+    for y in (12, 22):
+        m.box(-1, y, -1, 0, y, 0, "IRON_DARK")               # banded
+    m.box(-5, 31, -1, 4, 31, 0, "WOOD_DARK")                 # the crossarm,
+    m.box(-3, 30, -1, -2, 30, 0, "WOOD_DARK"); m.box(1, 30, -1, 2, 30, 0, "WOOD_DARK")   # braced
+    m.box(-2, 29, -1, -2, 29, 0, "WOOD_DARK"); m.box(1, 29, -1, 1, 29, 0, "WOOD_DARK")
+    for x in (-4, 3):
+        m.box(x, 28, 0, x, 30, 0, "IRON_DARK")               # chains
+    _small_lantern(m, -5, 22, -1)                            # the lanterns
+    _small_lantern(m, 2, 22, -1)
+    m.box(-1, 34, -1, 0, 34, 0, "WOOD")                      # a knob on top
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def walllamp():
+    """A lamp for a wall, facing out from the wall at -z: an iron plate on the wall, an arm out of
+    it with a scroll under, and a small lantern hanging from it on a chain, lit."""
+    m = Model("walllamp")
+    m.box(-2, 3, -5, 1, 9, -5, "IRON_DARK")                  # the plate on the wall
+    m.box(-1, 4, -5, 0, 8, -5, "IRON")
+    m.box(-1, 9, -4, 0, 9, 0, "IRON_DARK")                   # the arm,
+    m.box(-1, 8, -4, 0, 8, -4, "IRON_DARK"); m.box(-1, 7, -4, 0, 7, -4, "IRON_DARK")   # its scroll
+    m.box(-1, 8, -1, 0, 8, -1, "IRON_DARK")                  # the chain
+    _small_lantern(m, -2, 2, -2)
+    m.box(-1, 2, -2, 0, 7, 0, "IRON_DARK") if False else None
+    m.set_pivot(0, 0, 0)
+    return m
 
 
 def beehive():
@@ -1291,27 +1377,42 @@ def trophystand():
 
 
 def statue():
-    """A statue for the village square, two by two and three blocks tall: a stepped stone plinth
-    and on it a stone settler holding a torch high, the flame in honey (the one warm colour)."""
+    """A statue for the square, two blocks by two and four tall: a villager carved in stone after
+    the villagers themselves (their big head and hair, their clothes, boots and hands), standing
+    guard on a stepped plinth with a gold plaque in front, both hands on the pommel of a sword
+    held point down before it; even from side to side."""
     m = Model("statue")
-    m.box(-5, 0, -5, 14, 2, 14, "STONE_DARK")                # the step
-    m.box(-3, 3, -3, 12, 7, 12, "STONE")                     # the plinth
-    m.bevel(only={"STONE", "STONE_DARK"})
-    m.box(-2, 8, -2, 11, 8, 11, "STONE_LIGHT")               # its top
-    # The figure, a settler with the villagers' own build (big head, short body), facing +z.
-    m.box(1, 9, 2, 3, 11, 6, "STONE"); m.box(6, 9, 2, 8, 11, 6, "STONE")           # boots
-    m.box(0, 12, 1, 9, 19, 7, "STONE_LIGHT")                                         # body
-    m.box(0, 12, 0, 9, 18, 0, "STONE")                                               # cloak down the back
-    m.box(0, 16, 1, 9, 16, 7, "STONE")                                               # belt
-    m.box(-2, 13, 3, -1, 18, 5, "STONE_LIGHT")                                       # left arm, down
-    m.box(10, 16, 3, 11, 25, 5, "STONE_LIGHT")                                       # right arm, raised
-    m.box(-1, 20, -1, 10, 29, 9, "STONE_LIGHT")                                      # the big head
-    m.box(-1, 26, -1, 10, 29, 9, "STONE")                                            # hair
-    m.box(-1, 20, -1, 10, 25, 1, "STONE")
-    m.box(2, 23, 9, 3, 24, 9, "STONE_DARK"); m.box(6, 23, 9, 7, 24, 9, "STONE_DARK")  # carved eyes
-    m.box(10, 26, 3, 11, 27, 5, "WOOD_DARK")                                         # the torch
-    m.box(10, 28, 3, 11, 29, 5, "HONEY")
-    m.set(11, 29, 4, "HONEY_DARK")
+    m.box(-5, 0, -5, 14, 1, 14, "STONE_DARK")                # the pedestal: a broad foot,
+    m.box(-4, 2, -4, 13, 2, 13, "STONE")
+    m.box(-3, 3, -3, 12, 7, 12, "STONE")                     # a tall die,
+    for (x, z) in ((-3, -3), (12, -3), (-3, 12), (12, 12)):
+        m.box(x, 3, z, x, 7, z, "STONE_LIGHT")               # its corners picked out
+    m.box(-4, 8, -4, 13, 8, 13, "STONE_LIGHT")               # and a cap stepping out
+    m.box(1, 4, 12, 8, 6, 12, "GOLD_ORE")                    # a gold plaque on its front
+    m.box(2, 5, 12, 7, 5, 12, "HONEY")
+    import villager
+    sword = Model("blade")                                   # a sword held point down before it
+    sword.box(0, -9, 0, 0, 2, 0, "IRON")
+    sword.box(-2, 3, 0, 2, 3, 0, "IRON_DARK")
+    sword.box(0, 4, 0, 0, 6, 0, "LEATHER")
+    sword.set(0, 7, 0, "GOLD_ORE")
+    parts = [(villager.boot(), (3, 1, 0)), (villager.boot().mirrored("l"), (-3, 1, 0)), (villager.torso("worker"), (0, 5, 0)),
+             (villager.hand(), (2, 10, 6)), (villager.hand().mirrored("l"), (-3, 10, 6)), (villager.head(), (0, 15, 0)),
+             (villager.hair(0), (0, 15, 0)), (sword, (0, 7, 8))]
+    fig = {}
+    for part, (ox, oy, oz) in parts:
+        for (x, y, z), col in part.v.items():
+            if NAME.get(col) == "PIVOT" or col == 255:
+                continue
+            fig[(x + ox, y + oy, z + oz)] = col
+    lo = min(p[1] for p in fig)
+    carve = {"SKIN": "STONE_LIGHT", "SKIN_BLUSH": "STONE_LIGHT", "SKIN_SHADE": "STONE", "HAIR_LIGHT": "STONE",
+             "HAIR": "STONE_DARK", "HAIR_SHADE": "STONE_DARK", "EYE": "COAL_LIGHT", "SHIRT_LIGHT": "STONE_LIGHT",
+             "SHIRT": "STONE", "SHIRT_SHADE": "STONE_DARK", "PANTS": "STONE", "PANTS_SHADE": "STONE_DARK",
+             "BELT": "STONE_DARK", "BUCKLE": "STONE_LIGHT", "BOOT": "STONE_DARK", "BOOT_SHADE": "STONE_DARK",
+             "LEATHER": "STONE_DARK", "IRON": "STONE_LIGHT", "IRON_DARK": "STONE", "GOLD_ORE": "GOLD_ORE"}
+    for (x, y, z), col in fig.items():                       # carved in stone, in three greys
+        m.set(x + 5, y - lo + 9, z + 4, carve.get(NAME.get(col, ""), "STONE"))
     m.set_pivot(0, 0, 0)
     return m
 
@@ -1509,18 +1610,54 @@ def vase_part():
     return m
 
 
-def clothbanner():
-    """A cloth banner on a pole, two blocks tall: the village's colours from the weaver."""
-    m = Model("clothbanner")
-    m.box(-3, 0, -3, 2, 1, 2, "STONE")
-    m.bevel(only={"STONE"})
-    m.box(-1, 2, -1, 0, 19, 0, "WOOD_DARK")
-    m.box(-3, 19, -1, 2, 19, 0, "WOOD")                      # the crossbar
-    m.box(-3, 9, 1, 2, 18, 1, "CLOTH")                       # the cloth hanging in front
-    m.box(-2, 12, 1, 1, 15, 1, "HONEY")                      # a honey emblem
-    m.box(-3, 9, 1, -3, 9, 1, "CLOTH_SHADE"); m.box(2, 9, 1, 2, 9, 1, "CLOTH_SHADE")
+def clothbanner(half=5):
+    """A showy banner: a stone foot, a pole banded in iron with a gold knob, a crossbar with gold
+    tassels, and a deep red banner bordered and fringed in gold with a cream band down its middle
+    and a gold sun, its foot cut in a swallowtail; even from side to side. With half=5 (clothbanner)
+    the cloth fills its block and the pole is two blocks; with half=10 (clothbanner_2) the cloth is
+    two blocks wide, reaching out over the blocks beside the pole's (which stay free to walk
+    through), and the pole three blocks."""
+    m = Model("clothbanner_2" if half > 5 else "clothbanner")
+    lo, hi = -half, half - 1
+    top = 17 if half <= 5 else 27
+    m.box(-2, 0, -2, 1, 1, 1, "STONE")                       # the foot
+    m.box(-1, 2, -1, 0, top + 1, 0, "WOOD_DARK")             # the pole,
+    for y in range(4, top, 8):
+        m.box(-1, y, -1, 0, y, 0, "IRON_DARK")               # banded
+    m.box(-1, top + 2, -1, 0, top + 2, 0, "GOLD_ORE")        # a gold knob
+    m.box(lo, top, 1, hi, top, 1, "WOOD_DARK")               # the crossbar
+    for x in (lo, hi):
+        m.set(x, top, 1, "GOLD_ORE")
+        m.box(x, top - 5, 2 if half <= 5 else 1, x, top - 1, 2 if half <= 5 else 1, "GOLD_ORE")   # tassels
+        m.set(x, top - 5, 2 if half <= 5 else 1, "HONEY")
+    x0, x1 = (lo + 1, hi - 1) if half > 5 else (lo, hi)
+    bottom = 4
+    mid = (x0 + x1) / 2
+    band = max(1, (x1 - x0 + 1) // 6)
+    for y in range(bottom, top):                             # the banner
+        for x in range(x0, x1 + 1):
+            d = abs(x - mid)
+            if y <= bottom + 2 and d < (bottom + 3 - y) * (x1 - x0 + 1) / 8:
+                continue                                     # its swallowtail
+            edge = x in (x0, x1) or y == top - 1 or y == bottom
+            col = "GOLD_ORE" if edge else ("CREAM" if d < band else "TERRACOTTA_DARK")
+            m.set(x, y, 2, col)
+    m.box(x0, top - 1, 2, x1, top - 1, 2, "GOLD_ORE")        # a fringe along the top
+    cy = (bottom + top) // 2 + 1
+    r = 2 if half <= 5 else 4
+    for dy in range(-r, r + 1):                              # the sun, even about the pole
+        w = r - abs(dy)
+        m.box(-1 - w, cy + dy, 2, w, cy + dy, 2, "GOLD_ORE")
+    for y in (cy - r - 2, cy + r + 2):
+        m.box(-1, y, 2, 0, y, 2, "HONEY")                    # its rays
+    for x in (-1 - r - 2, r + 2):
+        m.set(x, cy, 2, "HONEY")
     m.set_pivot(0, 0, 0)
     return m
+
+
+def clothbanner_2():
+    return clothbanner(10)
 
 
 def stall():
@@ -1801,23 +1938,56 @@ def crate():
     return _within_block(m)
 
 
-def chair():
-    """A chair a block wide: the seat at a villager's hip (its cushion's top 0.9 up), a cushion in
-    the accent colour, a slatted back up to 1.8 that the sitter's back keeps clear of."""
-    m = Model("chair")
+def _chair_frame(name):
+    """The heavy chair's frame, its seat at a villager's hip: square legs braced low, a seat of
+    boards, back posts ending in turned knobs, a plain back board under a dark top rail."""
+    m = Model(name)
     for x in (-4, 3):
-        for z in (-4, 3):
+        for z in (-4, 2):
             m.box(x, 0, z, x + 1, 5, z + 1, "WOOD_DARK")      # legs
-    m.box(-4, 6, -4, 4, 7, 4, "WOOD")                       # thick seat
-    m.planks(-4, 6, -4, 4, 7, 4, along="z", edge="WOOD_LIGHT")
-    for x in (-4, 3):                                       # back posts
-        m.box(x, 8, -4, x + 1, 17, -4, "WOOD_DARK")
-    for x in (-1, 0):
-        m.box(x, 8, -4, x, 15, -4, "WOOD")                  # a centre slat, two wide
-    m.box(-4, 16, -4, 4, 17, -4, "WOOD")                    # the top rail
-    m.paint(-4, 17, -4, 4, 17, -4, "WOOD_LIGHT")
-    m.box(-3, 8, -3, 3, 8, 3, "CLOTH")                      # the cushion (the accent colour)
-    m.bevel(only={"WOOD_DARK"})
+    m.box(-3, 2, -4, 2, 2, -4, "WOOD_DARK"); m.box(-3, 2, 3, 2, 2, 3, "WOOD_DARK")   # braced low
+    m.box(-4, 2, -3, -4, 2, 1, "WOOD_DARK"); m.box(4, 2, -3, 4, 2, 1, "WOOD_DARK")
+    m.box(-4, 6, -4, 4, 7, 3, "WOOD")                        # the seat
+    m.planks(-4, 6, -4, 4, 7, 3, along="z", width=3, tones=("WOOD", "WOOD_LIGHT"), edge=None)
+    for x in (-4, 3):                                        # back posts,
+        m.box(x, 8, -4, x + 1, 16, -3, "WOOD_DARK")
+        m.box(x, 17, -4, x + 1, 17, -3, "WOOD")              # ending in turned knobs
+        m.box(x, 18, -4, x + 1, 18, -3, "WOOD_LIGHT")
+    m.box(-2, 9, -4, 2, 15, -4, "WOOD")                      # the back board
+    m.box(-2, 16, -4, 2, 16, -4, "WOOD_DARK")                # the top rail
+    return m
+
+
+def chair():
+    """The plain chair (the first of three): the frame alone, boards and posts."""
+    m = _chair_frame("chair")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def chair_fur():
+    """The better chair (chair_2): a sheepskin thrown over its seat and down its front."""
+    m = _chair_frame("chair_2")
+    m.box(-3, 8, -3, 3, 8, 3, "FUR_CREAM")
+    m.box(-3, 6, 4, 3, 8, 4, "FUR_CREAM")
+    m.paint(-3, 6, 4, 3, 6, 4, "FUR_LIGHT")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def chair_fine():
+    """The finest chair (chair_3): the sheepskin on the seat and a padded back, a cushion in the accent
+    colour buttoned to the back board, under a taller crest stepping up between the knobs."""
+    m = _chair_frame("chair_3")
+    m.box(-3, 8, -3, 3, 8, 3, "FUR_CREAM")
+    m.box(-3, 6, 4, 3, 8, 4, "FUR_CREAM")
+    m.paint(-3, 6, 4, 3, 6, 4, "FUR_LIGHT")
+    m.box(-2, 9, -3, 2, 15, -3, "CLOTH")                     # the padded back
+    m.paint(-2, 9, -3, 2, 9, -3, "CLOTH_SHADE")
+    for (x, y) in ((-1, 11), (1, 11), (-1, 13), (1, 13)):
+        m.set(x, y, -3, "CLOTH_SHADE")                       # its buttons
+    m.box(-2, 17, -4, 2, 17, -4, "WOOD_DARK")                # a crest stepping up
+    m.box(-1, 18, -4, 1, 18, -4, "WOOD")
     m.set_pivot(0, 0, 0)
     return m
 
@@ -1970,7 +2140,7 @@ ITEMS = [log, plank, stone, grain, flour, bread, berries, apple, orange, coal, c
          axe_item, pickaxe_item, hoe_item, saw_item, ladle_item, herbs_item, herbaltea_item, clay_item,
          ironbar, copperbar, ironpickaxe, ironaxe, sword, stonebrick, hammer, chisel, tinore, silverore, bronzebar, darkstone, sandstone, mushroom_item, lantern_item, carrot_item, turnip_item, corn_item, pumpkin_item, flax_item, dye_item, sapling_item, fishingrod_item, fish_item, roastfish_item, honey_item, wax_item, candle_item, crook_item, wool_item, meat_item, snare_item, bow_item, shield_item, bandage_item, helmet_item, vest_item, trophy_item, compass_item,
          claybrick_item, vase_item, pot_item, cloth_item, spindle_item, spatula_item, smoker_item]
-FURNITURE = [workbench, oven, oven_fire, bed, bed_pillow, bed_blanket, bed_cross, table, chair, chest, chest_lid, chest_whole, chest_stone, chest_stone_lid, crate, strongbox, strongbox_lid, coins, rug, flowerpot, lamp, stall, stall_shelf, forge, anvil, masonbench, dummy, apprenticebench, villagehearth, shrine, lamppost, beehive, beehive_wild, gate, watchtower, trap, trophystand, statue, fountain, loom, kiln, vase_part, clothbanner,
+FURNITURE = [workbench, oven, oven_fire, bed, bed_pillow, bed_blanket, bed_cross, table, chair, chair_fur, chair_fine, chest, chest_lid, chest_whole, chest_stone, chest_stone_lid, crate, strongbox, strongbox_lid, coins, rug, *[(lambda k: (lambda: rug(k)))(k) for k in range(1, 16)], flowerpot, lamp, walllamp, stall, stall_shelf, forge, anvil, masonbench, dummy, apprenticebench, villagehearth, shrine, lamppost, lamppost_2, beehive, beehive_wild, gate, watchtower, trap, trophystand, statue, fountain, loom, kiln, vase_part, clothbanner, clothbanner_2,
              window_frame, lambda: window_shutter(-1), lambda: window_shutter(1),
              lambda: door_leaf(-1), lambda: door_leaf(1), lambda: door_jamb(-1), lambda: door_jamb(1), door_lintel]
 
