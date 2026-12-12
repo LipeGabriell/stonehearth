@@ -823,6 +823,7 @@ namespace Hearth.Village
             PartKind.Strongbox => Cost(Item.Plank, 3, Item.Stone, 2),
             PartKind.MarketStall => Cost(Item.Plank, 5),
             PartKind.Forge => Cost(Item.Stone, 6, Item.Coal, 2),
+            PartKind.ChainSprocket => Cost(Item.Plank, 2, Item.IronBar, 1),
             PartKind.Anvil => Cost(Item.Stone, 3, Item.IronOre, 3),
             PartKind.MasonBench => Cost(Item.Plank, 4, Item.Stone, 2),
             PartKind.TrainingDummy => Cost(Item.Log, 2, Item.Grain, 2),

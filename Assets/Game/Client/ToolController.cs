@@ -51,6 +51,8 @@ namespace Hearth.Client
         Roof,
         /// <summary>Click the top of a block (a tower one built): an archer keeps watch there; click a post to take it away.</summary>
         Lookout,
+        /// <summary>Click a sprocket, then another: an iron chain between them joins their axles.</summary>
+        Chain,
     }
 
     /// <summary>
@@ -104,6 +106,7 @@ namespace Hearth.Client
             _dragging = false;
             _wallStart = null;
             _pendingBlocks.Clear();
+            _chainFrom = Entity.Null;
             Message = Help(tool);
         }
 
@@ -133,6 +136,7 @@ namespace Hearth.Client
             Tool.Pasture => "Arraste no chão para cercar um pasto para ovelhas (o pastor cuida delas).",
             Tool.Fence => "Clique onde a cerca começa e onde termina. Para um portão, use Colocar › Portão.",
             Tool.Rally => "Clique no chão para marcar o ponto de reunião dos guardas.",
+            Tool.Chain => "Clique numa roda dentada e depois na outra para ligar os eixos com uma corrente.",
             Tool.Lookout => "Clique no alto da sua torre para marcar um posto de vigia (o arqueiro sobe por escada). Clique num posto para tirá-lo.",
             _ => "Clique num aldeão para ver seus detalhes.",
         };
@@ -185,6 +189,11 @@ namespace Hearth.Client
             if (Current == Tool.Select)
             {
                 if (m.leftButton.wasPressedThisFrame && !overUi) Pick(m.position.ReadValue());
+                return;
+            }
+            if (Current == Tool.Chain)
+            {
+                if (m.leftButton.wasPressedThisFrame && !overUi) LayChain(ray);
                 return;
             }
 
@@ -544,6 +553,31 @@ namespace Hearth.Client
             }
             if (best != Entity.Null && best != ColonyRenderSystem.Selected) Sounds.Ui("select", 0.4f);
             ColonyRenderSystem.Selected = best;
+        }
+
+        Entity _chainFrom;
+
+        /// <summary>The chain tool: the first sprocket clicked, then the second one, and the chain goes on.</summary>
+        void LayChain(Ray ray)
+        {
+            Entity sprocket = PartUnder(ray, kind => kind == PartKind.ChainSprocket);
+            if (sprocket == Entity.Null)
+            {
+                Message = "Clique numa roda dentada.";
+                return;
+            }
+            if (_chainFrom == Entity.Null || !Em.Exists(_chainFrom) || _chainFrom == sprocket)
+            {
+                _chainFrom = sprocket;
+                Message = "Agora clique na outra roda dentada.";
+                Sounds.Ui("select", 0.4f);
+                return;
+            }
+            ChainError error = Chains.Link(Em, _chainFrom, sprocket);
+            _chainFrom = Entity.Null;
+            Message = error == ChainError.None ? "Corrente colocada: os dois eixos giram juntos." : "Não dá: " + Chains.Describe(error) + ".";
+            Sounds.Ui(error == ChainError.None ? "confirm" : "error", 0.45f);
+            if (error == ChainError.None) SetTool(Tool.Select);
         }
 
         /// <summary>The first configurable part along a ray, before the ground it hits.</summary>

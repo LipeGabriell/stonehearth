@@ -539,7 +539,13 @@ namespace Hearth.Client
                     AddGroup("Praça", new[] { PartKind.Statue, PartKind.Fountain });
                     AddGroup("Móveis", new[] { PartKind.Bed, PartKind.Table, PartKind.Chair, PartKind.Chest, PartKind.Crate, PartKind.Strongbox, PartKind.MarketStall });
                     AddGroup("Enfeites", new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner });
-                    AddGroup("Engenharia", new[] { PartKind.WaterWheel, PartKind.Shaft, PartKind.VerticalShaft, PartKind.Gearbox, PartKind.HandCrank });
+                    AddGroup("Engenharia", new[] { PartKind.WaterWheel, PartKind.Shaft, PartKind.VerticalShaft, PartKind.Gearbox, PartKind.HandCrank, PartKind.ChainSprocket });
+                    {
+                        // Laying a chain between two sprockets already placed.
+                        Button chain = Cozy.Button("Ligar com corrente", () => UseTool(Tool.Chain), null, 12f);
+                        chain.tooltip = $"Clique numa roda dentada e depois em outra: eixos paralelos, alinhadas, até {Chains.Reach} blocos e nada no caminho. Gasta uma corrente de ferro do estoque.";
+                        _submenu.Add(chain);
+                    }
                     break;
             }
         }

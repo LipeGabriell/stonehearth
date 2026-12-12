@@ -616,6 +616,51 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void AChain_JoinsTwoParallelAxles_AndComesOffWithItsSprocket()
+        {
+            int y = Floor;
+            // A crank turning an axle with a sprocket on it; three blocks off, a second sprocket on
+            // an axle of its own.
+            Entity crank = Place(PartKind.HandCrank, new int3(20, y, 20));
+            Entity near = Place(PartKind.ChainSprocket, new int3(21, y, 20));
+            Entity far = Place(PartKind.ChainSprocket, new int3(21, y, 23));
+            Entity beyond = Place(PartKind.Shaft, new int3(22, y, 23));
+            Tick();
+            int Net(Entity e) => _em.GetComponentData<MechanicalPart>(e).Network;
+            Assert.AreEqual(Net(crank), Net(near), "the sprocket is a piece of the axle");
+            Assert.AreNotEqual(Net(crank), Net(beyond), "apart, nothing joins them");
+
+            Assert.AreEqual(ChainError.None, Chains.Link(_em, near, far, takeChain: false));
+            Tick();
+            Assert.AreEqual(Net(crank), Net(far), "the chain carries the turning across the gap");
+            Assert.AreEqual(Net(crank), Net(beyond), "and on along the far axle");
+            Assert.IsTrue(Chains.Partner(_em, new int3(21, y, 20), out int3 other) && other.Equals(new int3(21, y, 23)));
+            Assert.AreEqual(ChainError.AlreadyChained, Chains.Check(_em, near, Place(PartKind.ChainSprocket, new int3(21, y, 25))));
+
+            // What a chain cannot do.
+            Entity p = Place(PartKind.ChainSprocket, new int3(36, y, 22));
+            Assert.AreEqual(ChainError.NotParallel, Chains.Check(_em, p, Place(PartKind.ChainSprocket, new int3(36, y, 27), 2)), "axles must be parallel");
+            Assert.AreEqual(ChainError.NotInLine, Chains.Check(_em, p, Place(PartKind.ChainSprocket, new int3(37, y, 26))), "in one plane across the axles");
+            Assert.AreEqual(ChainError.TooFar, Chains.Check(_em, p, Place(PartKind.ChainSprocket, new int3(36, y, 31))), "at most eight blocks apart");
+            Entity behind = Place(PartKind.ChainSprocket, new int3(36, y, 18));
+            VoxelWorldBootstrap.RequestEdit(_em, new int3(36, y, 20), BlockIds.Stone);
+            Tick();
+            Assert.AreEqual(ChainError.Blocked, Chains.Check(_em, p, behind), "nothing solid in the way");
+            Assert.AreEqual(ChainError.NoChain, Chains.Link(_em, p, Place(PartKind.ChainSprocket, new int3(36, y, 25))), "a chain comes from the stock");
+
+            // Taking a sprocket away: its chain drops beside it, and the far axle stops turning with the crank.
+            int items = 0;
+            MechanicsApi.Remove(_em, far);
+            Tick();
+            using (var q = _em.CreateEntityQuery(typeof(Hearth.Village.GroundItem)))
+            using (var all = q.ToComponentDataArray<Hearth.Village.GroundItem>(Unity.Collections.Allocator.Temp))
+                foreach (Hearth.Village.GroundItem g in all) if (g.Item == Item.Chain) items += g.Count;
+            Assert.AreEqual(1, items, "the chain is back, on the ground");
+            Assert.IsFalse(Chains.Partner(_em, new int3(21, y, 20), out _));
+            Assert.AreNotEqual(Net(crank), Net(beyond));
+        }
+
+        [Test]
         public void Parts_ConnectOnlyThroughFacingPorts()
         {
             int y = Floor;

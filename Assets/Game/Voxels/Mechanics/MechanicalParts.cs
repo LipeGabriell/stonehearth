@@ -92,6 +92,9 @@ namespace Hearth.Voxels.Mechanics
         ClothBanner,
         /// <summary>The smelter: a stone furnace where ore and coal become bars (two by two, three tall).</summary>
         Smelter,
+        /// <summary>A sprocket: a piece of axle (along its local x) with a toothed wheel; a chain
+        /// round two of them carries the power across a gap (Chains).</summary>
+        ChainSprocket,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -216,11 +219,12 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Vase => "vaso pintado",
             PartKind.ClothBanner => "estandarte de tecido",
             PartKind.Smelter => "fornalha de fundição",
+            PartKind.ChainSprocket => "roda dentada",
             _ => "cadeira",
         };
 
         /// <summary>Placed objects that take part in mechanical networks.</summary>
-        public static bool IsMechanical(PartKind kind) => kind <= PartKind.Sawmill;
+        public static bool IsMechanical(PartKind kind) => kind <= PartKind.Sawmill || kind == PartKind.ChainSprocket;
 
         /// <summary>Parts of one voxel can turn in 45° steps; bigger ones only in 90° steps.</summary>
         public static bool AllowsDiagonal(PartKind kind) =>
@@ -354,6 +358,7 @@ namespace Hearth.Voxels.Mechanics
             {
                 case PartKind.Shaft:
                 case PartKind.WaterWheel:
+                case PartKind.ChainSprocket: // a piece of axle with the wheel on it
                     ports.Add(new Port { Cell = int3.zero, Direction = 0 });
                     ports.Add(new Port { Cell = int3.zero, Direction = 4 });
                     break;

@@ -146,6 +146,8 @@ namespace Hearth.Village
             public List<VillagerDto> villagers = new List<VillagerDto>();
             public List<SiteDto> sites = new List<SiteDto>();
             public List<PartDto> parts = new List<PartDto>();
+            /// <summary>Chains laid round two sprockets, by their anchors (none in older saves).</summary>
+            public List<V3> chainA = new List<V3>(), chainB = new List<V3>();
             public List<OrderDto> orders = new List<OrderDto>();
             public List<TownDto> towns = new List<TownDto>();
             /// <summary>The log as plain lines: what saves made before messages had kinds hold
@@ -436,6 +438,13 @@ namespace Hearth.Village
                 if (em.HasComponent<Machine>(e)) pd.produced = em.GetComponentData<Machine>(e).Produced;
                 dto.parts.Add(pd);
             }
+            using (var cq = em.CreateEntityQuery(typeof(MechanicsState)))
+                if (!cq.IsEmpty)
+                    foreach (ChainLink l in Chains.Of(em))
+                    {
+                        dto.chainA.Add(new V3(l.A));
+                        dto.chainB.Add(new V3(l.B));
+                    }
             foreach (Entity e in All(em, typeof(ProductionOrder)))
             {
                 ProductionOrder o = em.GetComponentData<ProductionOrder>(e);
@@ -799,6 +808,14 @@ namespace Hearth.Village
                     m.Produced = p.produced;
                     em.SetComponentData(part, m);
                 }
+            }
+            // The chains go back round their sprockets (laid again, not taken from the stock).
+            if (dto.chainA != null && dto.chainB != null)
+            {
+                NativeHashMap<int3, Entity> occupied = MechanicsApi.State(em).Occupancy;
+                for (int i = 0; i < math.min(dto.chainA.Count, dto.chainB.Count); i++)
+                    if (occupied.TryGetValue(dto.chainA[i].I, out Entity a) && occupied.TryGetValue(dto.chainB[i].I, out Entity b))
+                        Chains.Link(em, a, b, takeChain: false);
             }
             // Beds go back to their owners.
             // Beds set aside for travellers (the parts are back by now).

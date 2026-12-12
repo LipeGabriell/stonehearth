@@ -96,6 +96,10 @@ namespace Hearth.Voxels.Mechanics
                 case PartKind.Shaft:
                     PaletteMesh.Box(turnVerts, turnIndices, float3.zero, new float3(1f, 0.28f, 0.28f), none, dark);
                     break;
+                case PartKind.ChainSprocket: // a piece of axle with a toothed wheel on it
+                    PaletteMesh.Box(turnVerts, turnIndices, float3.zero, new float3(1f, 0.28f, 0.28f), none, dark);
+                    PaletteMesh.Box(turnVerts, turnIndices, float3.zero, new float3(0.2f, 0.84f, 0.84f), none, metal);
+                    break;
                 case PartKind.VerticalShaft:
                     axis = new float3(0, 1, 0);
                     PaletteMesh.Box(turnVerts, turnIndices, float3.zero, new float3(0.28f, 1f, 0.28f), none, dark);

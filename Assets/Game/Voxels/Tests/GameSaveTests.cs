@@ -175,6 +175,10 @@ namespace Hearth.Voxels.Tests
                 // A gearbox with some sides closed, floating clear of the village.
                 MechanicsApi.TryPlace(em, PartKind.Gearbox, banner + new int3(-9, 12, -9), 0, out Entity gearbox, built: true, check: false);
                 MechanicsApi.SetClosed(em, gearbox, (1 << 0) | (1 << Directions.Up));
+                // Two sprockets up there too, with a chain round them.
+                MechanicsApi.TryPlace(em, PartKind.ChainSprocket, banner + new int3(-9, 12, -12), 0, out Entity sprocketA, built: true, check: false);
+                MechanicsApi.TryPlace(em, PartKind.ChainSprocket, banner + new int3(-9, 12, -15), 0, out Entity sprocketB, built: true, check: false);
+                Assert.AreEqual(ChainError.None, Chains.Link(em, sprocketA, sprocketB, takeChain: false));
                 // A chest with a little in it, and a stockpile with a filter.
                 MechanicsApi.TryPlace(em, PartKind.Chest, banner + new int3(-12, 12, -12), 0, out Entity chest, built: true, check: false);
                 game.Tick();
@@ -246,6 +250,8 @@ namespace Hearth.Voxels.Tests
                         }
                     Assert.IsTrue(found, "the gearbox is back");
                 }
+                Assert.IsTrue(Chains.Partner(em, banner + new int3(-9, 12, -12), out int3 chained) && chained.Equals(banner + new int3(-9, 12, -15)),
+                    "the chain is back round its two sprockets");
                 Assert.AreEqual(2, Count(em, typeof(Town)), "the neighbouring towns are remembered, not made again");
                 Assert.IsTrue(VoxelWorldBootstrap.TryGetBlock(em, banner + new int3(-6, -1, -6), out ushort dug));
                 Assert.AreEqual(BlockIds.Air, dug, "voxel edits are restored");

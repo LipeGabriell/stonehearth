@@ -118,6 +118,9 @@ namespace Hearth.Voxels.Construction
         Spatula = 74,
         /// <summary>The beekeeper's smoker (makes a villager a beekeeper, once the trade is found).</summary>
         Smoker = 75,
+        /// <summary>An iron chain from the smith: laid round two sprockets, it carries the power
+        /// from one axle to another (Chains).</summary>
+        Chain = 76,
     }
 
     /// <summary>
@@ -194,7 +197,7 @@ namespace Hearth.Voxels.Construction
     public static class ItemCatalog
     {
         /// <summary>The last item of the enum: move it when an item is added at the end.</summary>
-        public const Item Last = Item.Smoker;
+        public const Item Last = Item.Chain;
         public const int Count = (int)Last + 1;
 
         /// <summary>An item a switch has no case for: reported (tests fail on it), never silent.</summary>
@@ -282,6 +285,7 @@ namespace Hearth.Voxels.Construction
             Item.Spindle => "Fuso",
             Item.Spatula => "Espátula de oleiro",
             Item.Smoker => "Fumigador",
+            Item.Chain => "Corrente de ferro",
             _ => Missing(item, "?", "nome"),
         };
 
@@ -355,6 +359,7 @@ namespace Hearth.Voxels.Construction
             Item.Spindle => new UnityEngine.Color32(196, 160, 112, 255),
             Item.Spatula => new UnityEngine.Color32(176, 136, 92, 255),
             Item.Smoker => new UnityEngine.Color32(190, 130, 80, 255),
+            Item.Chain => new UnityEngine.Color32(110, 112, 120, 255),
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => new UnityEngine.Color32(120, 128, 140, 255),
             _ => Missing(item, new UnityEngine.Color32(255, 0, 255, 255), "cor"),
         };
@@ -426,6 +431,7 @@ namespace Hearth.Voxels.Construction
             Item.Spindle => 20,
             Item.Spatula => 20,
             Item.Smoker => 25,
+            Item.Chain => 20,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => 25,
             _ => Missing(item, 1, "valor"),
         };
@@ -485,6 +491,7 @@ namespace Hearth.Voxels.Construction
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle or Item.FishingRod or Item.Crook or Item.Snare => 1,
             Item.Bow or Item.Shield or Item.Helmet or Item.Vest or Item.Trophy or Item.Compass => 1,
             Item.Spindle or Item.Spatula or Item.Vase or Item.Smoker => 1,
+            Item.Chain => 2,
             Item.IronPickaxe or Item.IronAxe or Item.Sword or Item.Hammer or Item.Chisel => 1,
             Item.IronBar or Item.CopperBar => 4,
             Item.Lantern => 2,

@@ -276,6 +276,14 @@ namespace Hearth.Voxels.Mechanics
                         network.Add(other, id);
                         queue.Enqueue(other);
                     }
+                    // A chain round this sprocket and another: the other's axle turns with it.
+                    if (part.Kind == PartKind.ChainSprocket && Chains.Partner(em, part.Anchor, out int3 far)
+                        && _owned.Occupancy.TryGetValue(far, out Entity chained) && !network.ContainsKey(chained)
+                        && IsBuilt(em, chained) && em.GetComponentData<MechanicalPart>(chained).Kind == PartKind.ChainSprocket)
+                    {
+                        network.Add(chained, id);
+                        queue.Enqueue(chained);
+                    }
                 }
             }
 
@@ -389,6 +397,8 @@ namespace Hearth.Voxels.Mechanics
             if (!em.Exists(part) || !em.HasComponent<MechanicalPart>(part))
                 return;
             MechanicalPart p = em.GetComponentData<MechanicalPart>(part);
+            // A sprocket's chain comes off with it and drops below (it goes back to the stock).
+            if (p.Kind == PartKind.ChainSprocket) Chains.Unlink(em, p.Anchor, dropChain: true);
             Entity stateEntity = StateEntity(em);
             MechanicsState state = em.GetComponentData<MechanicsState>(stateEntity);
             var cells = new NativeList<int3>(32, Allocator.Temp);
