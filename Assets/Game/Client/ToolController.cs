@@ -70,6 +70,53 @@ namespace Hearth.Client
         /// <summary>Storeys of new houses (1 or 2).</summary>
         public int HouseStoreys = 1;
         int3? _wallStart;
+        int3? _fenceFrom;
+
+        /// <summary>Most a fence rectangle spans (a pasture's 16 by 16 inside, its fence round it).</summary>
+        const int FenceSpan = 18;
+
+        /// <summary>Shift held with the fence: press where one corner goes, drag, let go at the other;
+        /// a fence piece goes on every cell round the edge (planned: the villagers bring the planks).</summary>
+        void FenceRectangle(Mouse m, int3 feet, bool overUi)
+        {
+            if (!_fenceFrom.HasValue)
+            {
+                DrawRect(feet - new int3(0, 1, 0), feet - new int3(0, 1, 0));
+                Message = "Segure Shift e arraste: a cerca vai em volta do retângulo.";
+                if (m.leftButton.wasPressedThisFrame && !overUi) _fenceFrom = feet;
+                return;
+            }
+            int3 a = _fenceFrom.Value;
+            int3 b = new int3(math.clamp(feet.x, a.x - FenceSpan + 1, a.x + FenceSpan - 1), a.y, math.clamp(feet.z, a.z - FenceSpan + 1, a.z + FenceSpan - 1));
+            int3 lo = math.min(a, b), hi = math.max(a, b);
+            // The ring of cells (drawn a block under the feet, as the other area tools are).
+            DrawRect(new int3(lo.x, lo.y - 1, lo.z), new int3(hi.x, lo.y - 1, lo.z));
+            DrawRect(new int3(lo.x, lo.y - 1, hi.z), new int3(hi.x, lo.y - 1, hi.z));
+            DrawRect(new int3(lo.x, lo.y - 1, lo.z), new int3(lo.x, lo.y - 1, hi.z));
+            DrawRect(new int3(hi.x, lo.y - 1, lo.z), new int3(hi.x, lo.y - 1, hi.z));
+            Message = $"Cerca em volta de {hi.x - lo.x + 1} × {hi.z - lo.z + 1}: solte para planejar.";
+            if (!m.leftButton.wasReleasedThisFrame) return;
+            _fenceFrom = null;
+            if (overUi) return;
+            VoxelReader reader = VoxelReader.Create(Em);
+            int placed = 0;
+            void Put(int x, int z, byte orientation)
+            {
+                // On the ground there (a step up or down from the first corner).
+                int y = a.y;
+                for (int dy = 2; dy >= -3; dy--)
+                {
+                    var c = new int3(x, a.y + dy, z);
+                    if (!reader.IsSolid(c) && reader.IsSolid(c - new int3(0, 1, 0))) { y = c.y; break; }
+                }
+                if (MechanicsApi.TryPlace(Em, PartKind.Fence, new int3(x, y, z), orientation, out _, built: false) == PlaceError.None) placed++;
+            }
+            for (int x = lo.x; x <= hi.x; x++) { Put(x, lo.z, 0); if (hi.z != lo.z) Put(x, hi.z, 0); }
+            for (int z = lo.z + 1; z < hi.z; z++) { Put(lo.x, z, 2); if (hi.x != lo.x) Put(hi.x, z, 2); }
+            Message = placed > 0 ? $"Cerca de {placed} peças planejada. Para entrar, troque uma peça por um portão (Colocar › Portão); clique dentro para fazer um pasto ou galinheiro."
+                                 : "Não coube cerca aqui.";
+            Sounds.Ui(placed > 0 ? "place" : "error", 0.45f);
+        }
         readonly System.Collections.Generic.List<int3> _pendingBlocks = new System.Collections.Generic.List<int3>();
         /// <summary>The block tool's material (Air takes blocks out).</summary>
         public ushort BlockMaterial = BlockIds.StoneBrick;
@@ -132,9 +179,6 @@ namespace Hearth.Client
             Tool.Wall => "Clique onde a parede começa e onde termina (em linha reta).",
             Tool.RemoveWall => "Clique numa parede feita em linha para desmontá-la (o material volta).",
             Tool.Blocks => "Clique para marcar blocos (Ctrl+Z desfaz o último), Enter manda construir.",
-            Tool.Coop => "Arraste no chão para cercar um galinheiro (o fazendeiro leva grão; cada galinha alimentada põe um ovo por dia).",
-            Tool.Pasture => "Arraste no chão para cercar um pasto para ovelhas (o pastor cuida delas).",
-            Tool.Fence => "Clique onde a cerca começa e onde termina. Para um portão, use Colocar › Portão.",
             Tool.Rally => "Clique no chão para marcar o ponto de reunião dos guardas.",
             Tool.Chain => "Clique numa roda dentada e depois na outra para ligar os eixos com uma corrente.",
             Tool.Lookout => "Clique no alto da sua torre para marcar um posto de vigia (o arqueiro sobe por escada). Clique num posto para tirá-lo.",
@@ -198,7 +242,7 @@ namespace Hearth.Client
             }
 
             bool dragTool = Current == Tool.Stockpile || Current == Tool.Field || Current == Tool.Chop || Current == Tool.Forage || Current == Tool.Mine || Current == Tool.Road
-                            || Current == Tool.Coop || Current == Tool.Pasture || Current == Tool.House || Current == Tool.Roof;
+                            || Current == Tool.House || Current == Tool.Roof;
             if (dragTool)
             {
                 if (m.leftButton.wasPressedThisFrame && !overUi && _hasHover)
@@ -315,36 +359,6 @@ namespace Hearth.Client
                     }
                     break;
                 }
-                case Tool.Fence:
-                {
-                    if (_hover.Normal.y != 1) return;
-                    if (_wallStart.HasValue)
-                    {
-                        int3 a = _wallStart.Value, b = new int3(feet.x, a.y, feet.z);
-                        bool alongX = math.abs(b.x - a.x) >= math.abs(b.z - a.z);
-                        b = alongX ? new int3(b.x, a.y, a.z) : new int3(a.x, a.y, b.z);
-                        DrawRect(math.min(a, b) - new int3(0, 1, 0), math.max(a, b) - new int3(0, 1, 0));
-                        if (m.leftButton.wasPressedThisFrame && !overUi)
-                        {
-                            int placed = 0;
-                            int from = alongX ? math.min(a.x, b.x) : math.min(a.z, b.z), to = alongX ? math.max(a.x, b.x) : math.max(a.z, b.z);
-                            for (int c = from; c <= to; c++)
-                            {
-                                var cell = alongX ? new int3(c, a.y, a.z) : new int3(a.x, a.y, c);
-                                if (MechanicsApi.TryPlace(Em, PartKind.Fence, cell, (byte)(alongX ? 0 : 2), out _, built: false) == PlaceError.None) placed++;
-                            }
-                            Message = placed > 0 ? $"Cerca de {placed} blocos planejada." : "Não cabe cerca aqui.";
-                            Sounds.Ui(placed > 0 ? "confirm" : "error", 0.45f);
-                            _wallStart = null;
-                        }
-                    }
-                    else
-                    {
-                        DrawRect(feet - new int3(0, 1, 0), feet - new int3(0, 1, 0));
-                        if (m.leftButton.wasPressedThisFrame && !overUi) _wallStart = feet;
-                    }
-                    break;
-                }
                 case Tool.RemoveWall:
                 {
                     if (!m.leftButton.wasPressedThisFrame || overUi) break;
@@ -405,6 +419,13 @@ namespace Hearth.Client
                 }
                 case Tool.Place:
                 {
+                    // Fences: one a click, or with Shift held a whole rectangle dragged out (a pen to be).
+                    bool shift = Keyboard.current != null && Keyboard.current.shiftKey.isPressed;
+                    if (PlaceKind == PartKind.Fence && (_fenceFrom.HasValue || shift))
+                    {
+                        FenceRectangle(m, feet, overUi);
+                        break;
+                    }
                     var cells = new NativeList<int3>(32, Allocator.Temp);
                     PartCatalog.Footprint(PlaceKind, feet, Orientation, cells);
                     PlaceError can = MechanicsApi.CanPlace(Em, PlaceKind, feet, Orientation);
@@ -564,6 +585,14 @@ namespace Hearth.Client
                     GameUI.Instance.OpenStorage(pile);
                     return;
                 }
+                // A pen, or ground a fence closes in (to make it a pasture or a coop).
+                if (_hasHover && _hover.Normal.y == 1)
+                {
+                    int3 ground = _hover.Voxel + new int3(0, 1, 0);
+                    Entity pen = Enclosures.PenAt(Em, ground);
+                    if (pen != Entity.Null) { GameUI.Instance.OpenPen(pen, ground); return; }
+                    if (Enclosures.Find(Em, ground, out _, out _) == Enclosures.Result.Closed) { GameUI.Instance.OpenPen(Entity.Null, ground); return; }
+                }
             }
             if (best != Entity.Null && best != ColonyRenderSystem.Selected) Sounds.Ui("select", 0.4f);
             ColonyRenderSystem.Selected = best;
@@ -640,8 +669,6 @@ namespace Hearth.Client
             Tool.Stockpile => new int2(12, 12),
             Tool.Field => new int2(14, 14),
             Tool.Road => new int2(40, 40),
-            Tool.Coop => new int2(10, 10),
-            Tool.Pasture => new int2(16, 16),
             Tool.House => new int2(RoomSpec.MaxDrag, RoomSpec.MaxDrag),
             Tool.Roof => new int2(RoomSpec.MaxDrag + 2, RoomSpec.MaxDrag + 2),
             _ => null,
@@ -770,30 +797,6 @@ namespace Hearth.Client
                 {
                     PlanCheck check = ConstructionApi.SubmitDig(em, new int3(min.x, min.y - 2, min.z), new int3(max.x, min.y, max.z), out _);
                     Message = check.Ok ? "Escavação marcada." : "Nada para escavar aqui.";
-                    break;
-                }
-                case Tool.Coop:
-                case Tool.Pasture:
-                {
-                    AnimalKind kind = Current == Tool.Coop ? AnimalKind.Hen : AnimalKind.Sheep;
-                    size = math.min(size, MaxSize(Current).Value);
-                    size = math.max(size, new int2(3, 3));
-                    bool first;
-                    using (var pq = em.CreateEntityQuery(typeof(Hearth.Village.Pen)))
-                    using (var pens = pq.ToComponentDataArray<Hearth.Village.Pen>(Allocator.Temp))
-                    {
-                        first = true;
-                        foreach (Hearth.Village.Pen other in pens) if (other.Kind == kind) first = false;
-                    }
-                    Entity pen = Pens.Create(em, new int3(min.x, min.y + 1, min.z), size, kind);
-                    // The first one of each kind: a neighbour gives two animals to start with.
-                    if (first)
-                    {
-                        Pens.Add(em, pen, kind, 11u);
-                        Pens.Add(em, pen, kind, 29u);
-                    }
-                    string what = kind == AnimalKind.Hen ? "Galinheiro" : "Pasto";
-                    Message = $"{what} de {size.x}×{size.y} cercado" + (first ? (kind == AnimalKind.Hen ? ": um vizinho deu duas galinhas para começar." : ": um vizinho deu duas ovelhas para começar.") : ".");
                     break;
                 }
                 case Tool.Road:

@@ -1,0 +1,157 @@
+using Hearth.Village;
+using Unity.Entities;
+using Unity.Mathematics;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Hearth.Client
+{
+    /// <summary>
+    /// A pen's window: a click inside ground a fence closes in. Fenced ground that is not a pen yet
+    /// can become a pasture (sheep) or a coop (hens); a pen shows its animals, the grain in its
+    /// trough and what to do with the animals past its cap, and can be let go (the fence stays).
+    /// </summary>
+    public partial class GameUI
+    {
+        Entity _pen;
+        int3 _penCell;
+
+        public void OpenPen(Entity pen, int3 cell)
+        {
+            _pen = pen;
+            _penCell = cell;
+            OpenWindow("cercado");
+        }
+
+        void PenWindow()
+        {
+            EntityManager em = Em;
+            if (_pen != Entity.Null && em.Exists(_pen) && em.HasComponent<Pen>(_pen))
+            {
+                Pen p = em.GetComponentData<Pen>(_pen);
+                bool hens = p.Kind == AnimalKind.Hen;
+                _windowTitle.text = hens ? "Galinheiro" : "Pasto";
+                int animals = Pens.Count(em, _pen);
+                var row = Cozy.Row(8);
+                row.style.alignItems = Align.Center;
+                row.Add(Cozy.Icon(hens ? "icons/galinha" : "icons/ovelha", Cozy.Creme, 34f));
+                row.Add(Cozy.Text($"{animals} de {p.Cap} {(hens ? "galinhas" : "ovelhas")} · {p.Size.x} × {p.Size.y}", 16f, Cozy.Creme, bold: true));
+                Add(row);
+                var feed = Cozy.Text($"No cocho: {p.Feed} de grão (o fazendeiro traz; cada animal come uma ração por manhã{(hens ? " e cada galinha alimentada põe um ovo" : "")}).", 12f, Cozy.InkSoft);
+                feed.style.whiteSpace = WhiteSpace.Normal;
+                feed.style.marginTop = 4;
+                Add(feed);
+                var policy = Cozy.Row(4);
+                policy.style.marginTop = 10;
+                policy.style.alignItems = Align.Center;
+                policy.style.flexWrap = Wrap.Wrap;
+                var label = Cozy.Text("Passou do limite", 14f, Cozy.Creme, bold: true);
+                label.style.width = 140;
+                label.tooltip = "O que fazer com os animais que nascem além do que o cercado comporta.";
+                policy.Add(label);
+                Entity pen = _pen;
+                foreach ((string name, SurplusPolicy what, string tip) in new[]
+                {
+                    ("Vender", SurplusPolicy.Sell, "Vendidos ao próximo comerciante."),
+                    ("Abater", SurplusPolicy.Slaughter, "Viram carne (e lã, das ovelhas)."),
+                    ("Soltar", SurplusPolicy.Release, "Vão embora para o mato."),
+                })
+                {
+                    SurplusPolicy choice = what;
+                    Button b = Cozy.Button(name, () =>
+                    {
+                        Pen q = Em.GetComponentData<Pen>(pen);
+                        q.Policy = choice;
+                        Em.SetComponentData(pen, q);
+                        RenderWindow();
+                    }, p.Policy == what ? Cozy.Honey : Cozy.CreamDark, 12f);
+                    b.tooltip = tip;
+                    policy.Add(b);
+                }
+                Add(policy);
+                Button undo = Cozy.Button(hens ? "Desfazer o galinheiro" : "Desfazer o pasto", () =>
+                {
+                    // The animals go off into the wild; the fence stays, ready for something else.
+                    using (var q = Em.CreateEntityQuery(typeof(Animal)))
+                    using (var all = q.ToEntityArray(Unity.Collections.Allocator.Temp))
+                        foreach (Entity a in all) if (Em.GetComponentData<Animal>(a).Pen == pen) Em.DestroyEntity(a);
+                    Em.DestroyEntity(pen);
+                    _pen = Entity.Null;
+                    Sounds.Ui("close", 0.4f);
+                    RenderWindow();
+                }, Cozy.Terracotta, 12f);
+                undo.tooltip = "Os animais vão embora; a cerca fica.";
+                undo.style.marginTop = 12;
+                undo.style.alignSelf = Align.FlexStart;
+                Add(undo);
+                return;
+            }
+
+            _windowTitle.text = "Cercado";
+            Enclosures.Result found = Enclosures.Find(em, _penCell, out int3 min, out int2 size);
+            if (found != Enclosures.Result.Closed)
+            {
+                Add(Cozy.Text(found switch
+                {
+                    Enclosures.Result.NotARectangle => "O cercado precisa ser um retângulo (os animais andam no retângulo dentro da cerca).",
+                    Enclosures.Result.TooSmall => "Pequeno demais: pelo menos 2 × 2 dentro da cerca.",
+                    _ => "A cerca não fecha: falta um pedaço (ou ela é grande demais, mais de 16 × 16).",
+                }, 13f, Cozy.InkSoft));
+                return;
+            }
+            Add(Cozy.Text($"Chão cercado de {size.x} × {size.y}. Para que vai servir?", 15f, Cozy.Creme, bold: true));
+            var choices = Cozy.Row(8);
+            choices.style.marginTop = 10;
+            foreach ((string name, AnimalKind kind, string icon) in new[] { ("Pasto de ovelhas", AnimalKind.Sheep, "icons/ovelha"), ("Galinheiro", AnimalKind.Hen, "icons/galinha") })
+            {
+                AnimalKind k = kind;
+                int cap = math.max(1, size.x * size.y / (kind == AnimalKind.Hen ? 4 : 8));
+                // The animal's icon and the words side by side inside the button.
+                Button b = Cozy.Button("", () => MakePen(min, size, k), Cozy.Sage, 15f);
+                var inside = Cozy.Row(6);
+                inside.style.alignItems = Align.Center;
+                inside.pickingMode = PickingMode.Ignore;
+                inside.Add(Cozy.Icon(icon, Cozy.Creme, 26f));
+                var words = Cozy.Text($"{name} (até {cap})", 15f, Cozy.Moldura, bold: true);
+                words.pickingMode = PickingMode.Ignore;
+                inside.Add(words);
+                b.Add(inside);
+                b.style.paddingLeft = b.style.paddingRight = 10;
+                b.style.height = 40;
+                choices.Add(b);
+            }
+            Add(choices);
+            var note = Cozy.Text("Ovelhas: uma a cada 8 lugares, o pastor cuida, dão lã. Galinhas: uma a cada 4, põem ovos. O fazendeiro leva grão ao cocho.", 12f, Cozy.InkSoft);
+            note.style.whiteSpace = WhiteSpace.Normal;
+            note.style.marginTop = 8;
+            Add(note);
+        }
+
+        /// <summary>Captures: make the open fenced ground a pen (0 a coop, 1 a pasture).</summary>
+        void MakePenForTest(int kind)
+        {
+            if (Enclosures.Find(Em, _penCell, out int3 min, out int2 size) == Enclosures.Result.Closed)
+                MakePen(min, size, kind == 0 ? AnimalKind.Hen : AnimalKind.Sheep);
+        }
+
+        void MakePen(int3 min, int2 size, AnimalKind kind)
+        {
+            EntityManager em = Em;
+            bool first = true;
+            using (var q = em.CreateEntityQuery(typeof(Pen)))
+            using (var pens = q.ToComponentDataArray<Pen>(Unity.Collections.Allocator.Temp))
+                foreach (Pen other in pens) if (other.Kind == kind) first = false;
+            Entity pen = Pens.Create(em, min, size, kind);
+            // The first one of each kind: a neighbour gives two animals to start with.
+            if (first)
+            {
+                Pens.Add(em, pen, kind, 11u);
+                Pens.Add(em, pen, kind, 29u);
+                ColonyLog.Post(em, kind == AnimalKind.Hen ? "Galinheiro pronto: um vizinho deu duas galinhas para começar." : "Pasto pronto: um vizinho deu duas ovelhas para começar.", MessageKind.Villager, min);
+            }
+            Sounds.Ui("confirm", 0.45f);
+            _pen = pen;
+            RenderWindow();
+        }
+    }
+}

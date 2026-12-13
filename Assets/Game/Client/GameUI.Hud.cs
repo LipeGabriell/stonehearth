@@ -499,9 +499,6 @@ namespace Hearth.Client
                     break;
                 case "zonas":
                     AddSubButton("Estoque", "icons/zone_stock", false, KeyBindings.Label(GameAction.Stockpile), () => UseTool(Tool.Stockpile));
-                    AddSubButton("Cerca", "icons/planks", false, "", () => UseTool(Tool.Fence));
-                    AddSubButton("Galinheiro", "icons/farm", false, "", () => UseTool(Tool.Coop));
-                    AddSubButton("Pasto", "icons/farm", false, "", () => UseTool(Tool.Pasture));
                     AddSubButton("Campo de " + Crops.Name(ToolController.Instance != null ? ToolController.Instance.FieldCrop : Crop.Wheat), "icons/zone_field", false,
                         KeyBindings.Label(GameAction.Field), () => UseTool(Tool.Field));
                     {
@@ -532,7 +529,7 @@ namespace Hearth.Client
                 default: // colocar
                     AddGroup("Oficinas", new[] { PartKind.Workbench, PartKind.Oven, PartKind.Sawmill, PartKind.Millstone, PartKind.Smelter, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench, PartKind.Loom, PartKind.Kiln });
                     AddGroup("Treino", new[] { PartKind.TrainingDummy, PartKind.ApprenticeBench });
-                    AddGroup("Criação", new[] { PartKind.Beehive, PartKind.Gate });
+                    AddGroup("Criação", new[] { PartKind.Fence, PartKind.Gate, PartKind.Beehive });
                     // No wooden watchtower to place any more: towers are built of blocks, with a lookout post on top.
                     AddGroup("Defesa", new[] { PartKind.Trap, PartKind.TrophyStand });
                     AddGroup("Marcos", new[] { PartKind.VillageHearth, PartKind.Shrine });
@@ -742,7 +739,7 @@ namespace Hearth.Client
             if (tab != "") _windowTab = tab;
             else if (changed) _windowTab = kind switch { "cidade" => "Geral", "oficina" => "Receitas", _ => "" };
             _window.style.display = DisplayStyle.Flex;
-            _window.style.width = kind switch { "moradores" => 860, "oficina" => 820, "ficha" => 700, "caixa" => 420, "barraca" => 420, "cama" => 460, "armazem" => 520, _ => 680 };
+            _window.style.width = kind switch { "moradores" => 860, "oficina" => 820, "ficha" => 700, "caixa" => 420, "barraca" => 420, "cama" => 460, "armazem" => 520, "cercado" => 520, _ => 680 };
             if (changed) Sounds.Ui("open", 0.35f);
             RenderWindow();
         }
@@ -795,6 +792,9 @@ namespace Hearth.Client
                     break;
                 case "armazem":
                     StorageWindow();
+                    break;
+                case "cercado":
+                    PenWindow();
                     break;
                 case "expedicao":
                     ExpeditionWindow();

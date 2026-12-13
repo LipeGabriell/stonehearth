@@ -279,29 +279,13 @@ namespace Hearth.Client
             }
         }
 
-        /// <summary>Pens: a fence all round (the stockpile's fence), and their animals pecking and grazing.</summary>
+        /// <summary>Pens: their animals pecking and grazing inside the fence.</summary>
         static void DrawPens(EntityManager em, float time)
         {
             if (!VoxArt.Ready) return;
             using var pq = em.CreateEntityQuery(typeof(Pen));
             if (pq.IsEmpty) return;
-            Mesh fence = VoxArt.Mesh("props/fence");
-            using (var pens = pq.ToComponentDataArray<Pen>(Allocator.Temp))
-                foreach (Pen p in pens)
-                {
-                    if (ViewSlice.HidesThingAt(p.Min.y)) continue;
-                    var min = new Vector3(p.Min.x, p.Min.y, p.Min.z);
-                    for (int x = 0; x < p.Size.x; x++)
-                    {
-                        VoxArt.Draw(fence, Matrix4x4.TRS(min + new Vector3(x + 0.5f, 0.05f, 0.05f), Quaternion.identity, Vector3.one));
-                        VoxArt.Draw(fence, Matrix4x4.TRS(min + new Vector3(x + 0.5f, 0.05f, p.Size.y - 0.05f), Quaternion.Euler(0, 180f, 0), Vector3.one));
-                    }
-                    for (int z = 0; z < p.Size.y; z++)
-                    {
-                        VoxArt.Draw(fence, Matrix4x4.TRS(min + new Vector3(0.05f, 0.05f, z + 0.5f), Quaternion.Euler(0, 90f, 0), Vector3.one));
-                        VoxArt.Draw(fence, Matrix4x4.TRS(min + new Vector3(p.Size.x - 0.05f, 0.05f, z + 0.5f), Quaternion.Euler(0, -90f, 0), Vector3.one));
-                    }
-                }
+            // (The fence round a pen is the player's own: fence pieces, a gate.)
             using var aq = em.CreateEntityQuery(typeof(Animal));
             using var animals = aq.ToComponentDataArray<Animal>(Allocator.Temp);
             foreach (Animal a in animals)

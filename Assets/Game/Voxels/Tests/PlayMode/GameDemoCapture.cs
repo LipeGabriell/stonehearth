@@ -298,6 +298,50 @@ namespace Hearth.Voxels.Tests
             yield return Capture("storage-chest.png");
         }
 
+        /// <summary>A fence ring with a gate, the window offering it as a pasture or a coop, and the
+        /// pasture made, sheep inside.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator FencedPen()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = bootstrap.Banner;
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            // A ring round 5 x 4 of ground beside the village, a gate in its near side.
+            int3 lo = banner + new int3(-12, 0, 4);
+            int3 hi = lo + new int3(6, 0, 5);
+            for (int x = lo.x; x <= hi.x; x++)
+            for (int z = lo.z; z <= hi.z; z++)
+            {
+                bool edge = x == lo.x || x == hi.x || z == lo.z || z == hi.z;
+                if (!edge) continue;
+                bool gate = z == lo.z && x == lo.x + 3;
+                MechanicsApi.TryPlace(em, gate ? PartKind.Gate : PartKind.Fence, new int3(x, banner.y, z), (byte)(z == lo.z || z == hi.z ? 0 : 2), out _, built: true, check: false);
+            }
+            var rig = cam.GetComponent<CameraRig>();
+            rig.JumpTo(new Vector3(lo.x + 3, banner.y, lo.z + 3));
+            rig.SetView(150f, 45f, 22f);
+            for (int i = 0; i < 10; i++) yield return null;
+            int3 inside = new int3(lo.x + 2, banner.y, lo.z + 2);
+            Assert.AreEqual(Enclosures.Result.Closed, Enclosures.Find(em, inside, out _, out int2 size), "the fence closes the ground in");
+            Assert.AreEqual(new int2(5, 4), size);
+            GameUI.Instance.OpenPen(Entity.Null, inside);
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("pen-choose.png");
+            GameUI.Instance.SendMessage("MakePenForTest", 1); // a pasture
+            for (int i = 0; i < 60; i++) yield return null;
+            Assert.AreNotEqual(Entity.Null, Enclosures.PenAt(em, inside), "a pasture now");
+            yield return Capture("pen-pasture.png");
+        }
+
         /// <summary>A storm: dark heavy clouds, the wind blowing hard, and a bolt of lightning.</summary>
         [UnityTest, Timeout(900000)]
         public IEnumerator StormAndLightning()

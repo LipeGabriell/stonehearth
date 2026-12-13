@@ -769,6 +769,37 @@ namespace Hearth.Voxels.Tests
             }
         }
 
+        /// <summary>A pen is what a fence closes in: a ring of fence pieces (a gate in it) around a
+        /// rectangle closes it; a missing piece opens it; ground not in a rectangle is refused.</summary>
+        [Test]
+        public void AFenceRing_ClosesInARectangle_AGateKeepsItClosed_AGapOpensIt()
+        {
+            // Fence round x 20..25, z 20..24: inside 21..24 by 21..23 (4 x 3).
+            var ring = new System.Collections.Generic.List<int3>();
+            for (int x = 20; x <= 25; x++) { ring.Add(new int3(x, Floor, 20)); ring.Add(new int3(x, Floor, 24)); }
+            for (int z = 21; z <= 23; z++) { ring.Add(new int3(20, Floor, z)); ring.Add(new int3(25, Floor, z)); }
+            var pieces = new System.Collections.Generic.Dictionary<int3, Entity>();
+            foreach (int3 c in ring)
+            {
+                bool gate = c.Equals(new int3(22, Floor, 20));
+                pieces[c] = Place(gate ? PartKind.Gate : PartKind.Fence, c, (byte)(c.z == 20 || c.z == 24 ? 0 : 2));
+            }
+            Tick();
+            Assert.AreEqual(Hearth.Village.Enclosures.Result.Closed, Hearth.Village.Enclosures.Find(_em, new int3(22, Floor, 22), out int3 min, out int2 size));
+            Assert.AreEqual(new int3(21, Floor, 21), min);
+            Assert.AreEqual(new int2(4, 3), size);
+            // A piece taken away: the ground runs out.
+            MechanicsApi.Remove(_em, pieces[new int3(25, Floor, 22)]);
+            Tick();
+            Assert.AreEqual(Hearth.Village.Enclosures.Result.Open, Hearth.Village.Enclosures.Find(_em, new int3(22, Floor, 22), out _, out _));
+            // Closed again with a wall block, but the ground inside is not a rectangle any more once
+            // a corner is fenced off inside.
+            VoxelWorldBootstrap.RequestEdit(_em, new int3(25, Floor, 22), BlockIds.Stone);
+            Place(PartKind.Fence, new int3(24, Floor, 23), 0);
+            Tick(2);
+            Assert.AreEqual(Hearth.Village.Enclosures.Result.NotARectangle, Hearth.Village.Enclosures.Find(_em, new int3(22, Floor, 22), out _, out _));
+        }
+
         /// <summary>A tree's trunk or leaves where a wall goes do not count as the wall (the tree is
         /// felled and they go with it); and a block the building had that goes away (felled, dug)
         /// is work to do again, so nothing above it waits for support for ever.</summary>
