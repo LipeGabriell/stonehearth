@@ -86,8 +86,10 @@ namespace Hearth.Client
 
             CubeFx.DrawNow(_blue.AsArray(), _blue.Length, Stream);
             CubeFx.DrawNow(_light.AsArray(), _light.Length, StreamLight);
-            CubeFx.DrawNow(_white.AsArray(), _white.Length, Foam);
-            CubeFx.DrawNow(_mist.AsArray(), _mist.Length, MistColour);
+            // Foam and mist are particles (the player's setting); the falling water itself always shows.
+            float share = GameSettings.ParticleShare;
+            CubeFx.DrawNow(_white.AsArray(), (int)(_white.Length * share), Foam);
+            CubeFx.DrawNow(_mist.AsArray(), (int)(_mist.Length * share), MistColour);
             CubesDrawn = _blue.Length + _light.Length + _white.Length + _mist.Length;
         }
 

@@ -125,7 +125,9 @@ namespace Hearth.Client
                 float length = along.magnitude;
                 if (length < 0.5f) continue;
                 Quaternion lie = Quaternion.LookRotation(new Vector3(along.x, 0f, along.z));
-                for (int k = 0; k < 2; k++)
+                // Leaves, twigs and bubbles are particles (the player's setting): fewer, or none.
+                int bits = GameSettings.Particles == 0 ? 0 : GameSettings.Particles == 1 ? 1 : 2;
+                for (int k = 0; k < bits; k++)
                 {
                     float u = Mathf.Repeat(t * 1.1f / length + r.Phase + k * 0.5f, 1f);
                     Vector3 side = Vector3.Cross(Vector3.up, along / length) * (Mathf.Sin(t * 0.7f + r.Phase * 9f + k) * 0.35f);
@@ -135,7 +137,7 @@ namespace Hearth.Client
                     else CubeFx.Add(Matrix4x4.TRS(p, lie * Quaternion.Euler(0f, 45f * k, 0f), new Vector3(0.16f, 0.03f, 0.16f)), Leaves[(int)(r.Phase * 10f + k) % Leaves.Length], false);
                 }
                 // Bubbles: a short while each, at a place along the stretch that changes each time.
-                for (int k = 0; k < 2; k++)
+                for (int k = 0; k < bits; k++)
                 {
                     float cycle = t * 0.6f + r.Phase * 3f + k * 0.5f;
                     if (Mathf.Repeat(cycle, 1f) > 0.35f) continue;

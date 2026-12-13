@@ -152,7 +152,8 @@ namespace Hearth.Client
         {
             if (Camera == null) return;
             Vector3 centre = Camera.transform.position + Camera.transform.forward * 35f;
-            for (int i = 0; i < 40; i++)
+            int count = (int)(40 * GameSettings.ParticleShare); // particles (the player's setting)
+            for (int i = 0; i < count; i++)
             {
                 // Each firefly drifts on its own slow loop around a fixed spot; it blinks.
                 float seed = i * 12.9898f;

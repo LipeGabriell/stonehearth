@@ -62,7 +62,7 @@ namespace Hearth.Client
 
         void LateUpdate()
         {
-            if (_mesh == null || Camera == null) return;
+            if (_mesh == null || Camera == null || !GameSettings.Clouds) return;
             _material.SetColor(LightId, Lit);
             _material.SetColor(ShadeId, Shaded);
             Drift += Wind.Direction * (Speed(Wind.Strength) * Time.deltaTime);

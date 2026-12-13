@@ -557,7 +557,7 @@ namespace Hearth.Client
             if (helmet != null) DrawPart(helmet, head, palette);
             else if (hat != null) DrawPart("villager/hat_" + hat, head, palette);
 
-            if (body.Sleeping)
+            if (body.Sleeping && GameSettings.Particles > 0)
             {
                 // Little sleepy squares floating up.
                 for (int i = 0; i < 3; i++)

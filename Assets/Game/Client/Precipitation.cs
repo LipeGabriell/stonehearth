@@ -64,7 +64,7 @@ namespace Hearth.Client
             {
                 // A shower: a third of the drops; a storm (Rain 1.6) all of them, slanted by its wind.
                 _rain.SetVector(CenterId, centre);
-                _rain.SetFloat(AmountId, Mathf.Clamp01(rain / 1.6f));
+                _rain.SetFloat(AmountId, Mathf.Clamp01(rain / 1.6f) * GameSettings.ParticleShare);
                 _rain.SetVector(WindId, new Vector4(Wind.Direction.x, Wind.Direction.y, 0.05f + 0.12f * Wind.Strength, 0f));
                 // Drops take the sky's grey (lighter than it), and the flash's white.
                 Color tint = Color.Lerp(Color.Lerp(RenderSettings.fogColor, RainColor, 0.4f), Color.white, 0.25f);
@@ -74,7 +74,7 @@ namespace Hearth.Client
             if (snow > 0.01f)
             {
                 _snow.SetVector(CenterId, centre);
-                _snow.SetFloat(AmountId, Mathf.Clamp01(snow) * 0.4f);
+                _snow.SetFloat(AmountId, Mathf.Clamp01(snow) * 0.4f * GameSettings.ParticleShare);
                 _snow.SetVector(WindId, new Vector4(Wind.Direction.x, Wind.Direction.y, 0.15f * Wind.Strength, 0f));
                 Graphics.RenderMesh(new RenderParams(_snow) { worldBounds = bounds, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false }, _mesh, 0, Matrix4x4.identity);
             }

@@ -296,51 +296,118 @@ namespace Hearth.Client
             _menu.Add(card);
         }
 
-        /// <summary>The settings: picture quality, the sounds' volume, the brightness.</summary>
-        public void ShowSettings(System.Action back)
+        Vector2 _settingsScroll;
+
+        /// <summary>
+        /// The settings, in sections: the picture (a quality that sets them all, or each on its own:
+        /// sharpness, soft edges, shadows, the frame rate), the details that are only decoration
+        /// (plants swaying, the visible wind, particles, clouds and their shadows), and sound and
+        /// light. From the main menu over the menu's backdrop; from the pause menu (host) over the game.
+        /// </summary>
+        public void ShowSettings(System.Action back, VisualElement host = null)
         {
-            MenuBackdrop();
-            var card = Cozy.Panel(new VisualElement(), 24f);
-            card.style.width = 560;
+            if (host == null) MenuBackdrop();
+            else host.Clear();
+            var card = Cozy.Panel(new VisualElement(), 22f);
+            card.style.width = 680;
+            card.style.maxHeight = Length.Percent(92);
             card.style.alignItems = Align.Center;
             card.Add(Cozy.Banner("Configurações", 28f));
-            void Redraw() => ShowSettings(back);
+            void Redraw() => ShowSettings(back, host);
 
-            var quality = Cozy.Row(6);
-            quality.style.marginTop = 14;
-            quality.style.alignItems = Align.Center;
-            quality.Add(Cozy.Text("Qualidade:", 15f, Cozy.WoodDark, bold: true));
-            foreach (GameSettings.Quality q in System.Enum.GetValues(typeof(GameSettings.Quality)))
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.style.flexShrink = 1;
+            scroll.style.alignSelf = Align.Stretch;
+            scroll.style.marginTop = 8;
+            scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            scroll.RegisterCallback<GeometryChangedEvent>(_ => scroll.scrollOffset = _settingsScroll);
+            scroll.verticalScroller.valueChanged += v => _settingsScroll = new Vector2(0f, v);
+            card.Add(scroll);
+
+            void Section(string title)
             {
-                GameSettings.Quality chosen = q;
-                quality.Add(Cozy.Button(GameSettings.Name(q), () => { GameSettings.Picture = chosen; Redraw(); }, GameSettings.Picture == q ? Cozy.Honey : Cozy.CreamDark, 14f));
+                var label = Cozy.Text(title, 17f, Cozy.Honey, bold: true);
+                label.style.marginTop = 14;
+                label.style.marginBottom = 2;
+                scroll.Add(label);
             }
-            card.Add(quality);
-            card.Add(Cozy.Text(GameSettings.Describe(GameSettings.Picture), 12f, Cozy.InkSoft));
-
-            VisualElement SliderRow(string title, float low, float high, float value, System.Func<float, string> show, System.Action<float> set)
+            VisualElement Line(string title, string tip)
             {
-                var r = Cozy.Row(8);
-                r.style.marginTop = 14;
-                r.style.alignItems = Align.Center;
-                var label = Cozy.Text(title, 15f, Cozy.WoodDark, bold: true);
-                label.style.width = 110;
-                r.Add(label);
+                var row = Cozy.Row(6);
+                row.style.marginTop = 6;
+                row.style.alignItems = Align.Center;
+                row.style.flexWrap = Wrap.Wrap;
+                var label = Cozy.Text(title, 14f, Cozy.Creme, bold: true);
+                label.style.width = 190;
+                label.tooltip = tip;
+                row.Add(label);
+                scroll.Add(row);
+                return row;
+            }
+            void Choice(string title, string tip, string[] options, int chosen, System.Action<int> pick)
+            {
+                VisualElement row = Line(title, tip);
+                for (int i = 0; i < options.Length; i++)
+                {
+                    int index = i;
+                    Button b = Cozy.Button(options[i], () => { pick(index); Redraw(); }, i == chosen ? Cozy.Honey : Cozy.CreamDark, 13f);
+                    b.tooltip = tip;
+                    row.Add(b);
+                }
+            }
+            void OnOff(string title, string tip, bool on, System.Action<bool> set) =>
+                Choice(title, tip, new[] { "Ligado", "Desligado" }, on ? 0 : 1, i => set(i == 0));
+            void Slide(string title, string tip, float low, float high, float value, System.Func<float, string> show, System.Action<float> set, bool redraw)
+            {
+                VisualElement row = Line(title, tip);
                 var slider = new Slider(low, high) { value = value };
                 slider.style.width = 260;
                 var amount = Cozy.Text(show(value), 14f);
-                slider.RegisterValueChangedCallback(e => { set(e.newValue); amount.text = show(e.newValue); });
-                r.Add(slider);
-                r.Add(amount);
-                return r;
+                slider.RegisterValueChangedCallback(e => { amount.text = show(e.newValue); });
+                // Applied when let go (dragging the sharpness would redraw the picture each step).
+                slider.RegisterCallback<PointerCaptureOutEvent>(_ => { set(slider.value); if (redraw) Redraw(); });
+                slider.RegisterCallback<ChangeEvent<float>>(e => { if (!redraw) set(e.newValue); });
+                row.Add(slider);
+                row.Add(amount);
             }
-            card.Add(SliderRow("Volume:", 0f, 1f, GameSettings.Volume, v => $"{Mathf.RoundToInt(v * 100)}%", v => GameSettings.Volume = v));
-            card.Add(SliderRow("Brilho:", 0.7f, 1.3f, GameSettings.Brightness, v => $"{Mathf.RoundToInt(v * 100)}%", v => GameSettings.Brightness = v));
 
-            Button backButton = Cozy.Button("Voltar", back, Cozy.CreamDark, 16f);
-            backButton.style.marginTop = 18;
+            Section("Imagem");
+            GameSettings.Quality q = GameSettings.Picture;
+            Choice("Qualidade", "Ajusta tudo de uma vez; depois cada item pode mudar sozinho.",
+                new[] { "Baixa", "Média", "Alta" }, q == GameSettings.Quality.Custom ? -1 : (int)q, i => GameSettings.Picture = (GameSettings.Quality)i);
+            var about = Cozy.Text((q == GameSettings.Quality.Custom ? "Personalizada. " : "") + GameSettings.Describe(q), 12f, Cozy.InkSoft);
+            about.style.whiteSpace = WhiteSpace.Normal;
+            about.style.marginLeft = 196;
+            scroll.Add(about);
+            Slide("Nitidez da imagem", "Menos que 100% desenha a imagem menor e a estica: mais leve, menos nítida.",
+                0.5f, 1f, GameSettings.RenderScale, v => $"{Mathf.RoundToInt(v * 100)}%", v => GameSettings.RenderScale = v, redraw: true);
+            Choice("Bordas suaves", "Suaviza os serrilhados nas bordas dos blocos.",
+                new[] { "Desligadas", "2×", "4×" }, GameSettings.Antialias >= 4 ? 2 : GameSettings.Antialias >= 2 ? 1 : 0,
+                i => GameSettings.Antialias = i == 2 ? 4 : i == 1 ? 2 : 1);
+            Choice("Sombras", "Até onde as coisas fazem sombra. Desligar alivia bastante.",
+                new[] { "Desligadas", "Perto", "Média", "Longe" }, GameSettings.Shadows, i => GameSettings.Shadows = i);
+            Choice("Limite de quadros", "Quantas imagens por segundo, no máximo.",
+                new[] { "Sem limite", "30", "60", "120" }, GameSettings.FrameCap switch { 30 => 1, 60 => 2, 120 => 3, _ => 0 },
+                i => GameSettings.FrameCap = i switch { 1 => 30, 2 => 60, 3 => 120, _ => 0 });
+            OnOff("Sincronia vertical", "Acompanha a tela do monitor (sem rasgos na imagem).", GameSettings.VSync, on => GameSettings.VSync = on);
+
+            Section("Detalhes");
+            OnOff("Plantas balançando", "Grama, flores, plantações, arbustos e árvores mexendo com o vento.", GameSettings.PlantSway, on => GameSettings.PlantSway = on);
+            OnOff("Vento visível", "Os riscos brancos do vento e os rastros nas pás dos cataventos.", GameSettings.WindStreaks, on => GameSettings.WindStreaks = on);
+            Choice("Partículas", "Chuva, neve, espuma e névoa das cachoeiras, faíscas, bolhas, vagalumes.",
+                new[] { "Nenhuma", "Poucas", "Todas" }, GameSettings.Particles, i => GameSettings.Particles = i);
+            OnOff("Nuvens", "As nuvens de blocos no céu.", GameSettings.Clouds, on => GameSettings.Clouds = on);
+            OnOff("Sombra das nuvens", "As sombras das nuvens passando no chão.", GameSettings.CloudShadows, on => GameSettings.CloudShadows = on);
+
+            Section("Som e luz");
+            Slide("Volume", "Todos os sons do jogo.", 0f, 1f, GameSettings.Volume, v => $"{Mathf.RoundToInt(v * 100)}%", v => GameSettings.Volume = v, redraw: false);
+            Slide("Brilho", "A luz de toda a imagem.", 0.7f, 1.3f, GameSettings.Brightness, v => $"{Mathf.RoundToInt(v * 100)}%", v => GameSettings.Brightness = v, redraw: false);
+
+            Button backButton = Cozy.Button("Voltar", () => { _settingsScroll = Vector2.zero; back(); }, Cozy.CreamDark, 16f);
+            backButton.style.marginTop = 14;
             card.Add(backButton);
-            _menu.Add(card);
+            if (host != null) host.Add(card);
+            else _menu.Add(card);
         }
 
         /// <summary>The starting kit chosen on the embark screen.</summary>
@@ -650,6 +717,7 @@ namespace Hearth.Client
                     ("Salvar como…", ShowSaveAs, Cozy.CreamDark),
                     ("Como jogar", () => ShowPauseCard(help: true), Cozy.CreamDark),
                     ("Atalhos", ShowKeys, Cozy.CreamDark),
+                    ("Configurações", () => ShowSettings(() => ShowPauseCard(false), _pause), Cozy.CreamDark),
                     ("Salvar e voltar ao menu", () => { GameBootstrap.Save(); GameBootstrap.ReturnToMenu(); }, Cozy.Terracotta),
                 })
                 {

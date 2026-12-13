@@ -5,56 +5,171 @@ namespace Hearth.Client
 {
     /// <summary>
     /// The player's settings, kept on this computer (PlayerPrefs) and applied at start and when
-    /// changed: picture quality (how sharp, how far the shadows reach, the soft edges), the sounds'
-    /// volume, the brightness. The menu's Configurações screen edits them.
+    /// changed. A picture quality (low, medium, high) sets every detail at once; each can then be
+    /// changed on its own (the quality reads "custom"), so a slow computer can turn off what is only
+    /// decoration: plants swaying, the visible wind, particles, clouds and their shadows, shadows,
+    /// the soft edges, the image's sharpness, and cap the frame rate. Plus the volume and brightness.
+    /// The values are read once and kept here: the renderers ask every frame.
     /// </summary>
     public static class GameSettings
     {
-        public enum Quality { Low, Medium, High }
+        public enum Quality { Low, Medium, High, Custom }
 
-        const string QualityKey = "aconchego.quality", VolumeKey = "aconchego.volume", BrightnessKey = "aconchego.brightness";
+        const string Prefix = "aconchego.";
+        static bool s_loaded;
 
+        static Quality s_picture;
+        static float s_volume, s_brightness, s_renderScale;
+        static int s_shadows, s_antialias, s_particles, s_frameCap;
+        static bool s_plantSway, s_windStreaks, s_clouds, s_cloudShadows, s_vsync;
+
+        static void Load()
+        {
+            if (s_loaded) return;
+            s_loaded = true;
+            s_picture = (Quality)PlayerPrefs.GetInt(Prefix + "quality", (int)Quality.High);
+            s_volume = PlayerPrefs.GetFloat(Prefix + "volume", 0.6f);
+            s_brightness = PlayerPrefs.GetFloat(Prefix + "brightness", 1f);
+            Preset(s_picture == Quality.Custom ? Quality.High : s_picture, out s_renderScale, out s_shadows, out s_antialias, out s_particles,
+                out s_plantSway, out s_windStreaks, out s_clouds, out s_cloudShadows);
+            s_renderScale = PlayerPrefs.GetFloat(Prefix + "renderScale", s_renderScale);
+            s_shadows = PlayerPrefs.GetInt(Prefix + "shadows", s_shadows);
+            s_antialias = PlayerPrefs.GetInt(Prefix + "antialias", s_antialias);
+            s_particles = PlayerPrefs.GetInt(Prefix + "particles", s_particles);
+            s_plantSway = PlayerPrefs.GetInt(Prefix + "plantSway", s_plantSway ? 1 : 0) != 0;
+            s_windStreaks = PlayerPrefs.GetInt(Prefix + "windStreaks", s_windStreaks ? 1 : 0) != 0;
+            s_clouds = PlayerPrefs.GetInt(Prefix + "clouds", s_clouds ? 1 : 0) != 0;
+            s_cloudShadows = PlayerPrefs.GetInt(Prefix + "cloudShadows", s_cloudShadows ? 1 : 0) != 0;
+            s_vsync = PlayerPrefs.GetInt(Prefix + "vsync", 1) != 0;
+            s_frameCap = PlayerPrefs.GetInt(Prefix + "frameCap", 0);
+        }
+
+        /// <summary>What a quality sets: sharpness, shadows (0 off .. 3 far), soft edges (1, 2, 4),
+        /// particles (0 none, 1 few, 2 all), and the decorations on or off.</summary>
+        static void Preset(Quality q, out float renderScale, out int shadows, out int antialias, out int particles,
+            out bool sway, out bool streaks, out bool clouds, out bool cloudShadows)
+        {
+            switch (q)
+            {
+                case Quality.Low:
+                    renderScale = 0.75f; shadows = 1; antialias = 1; particles = 1;
+                    sway = false; streaks = false; clouds = true; cloudShadows = false;
+                    break;
+                case Quality.Medium:
+                    renderScale = 1f; shadows = 2; antialias = 2; particles = 2;
+                    sway = true; streaks = true; clouds = true; cloudShadows = true;
+                    break;
+                default:
+                    renderScale = 1f; shadows = 3; antialias = 4; particles = 2;
+                    sway = true; streaks = true; clouds = true; cloudShadows = true;
+                    break;
+            }
+        }
+
+        static void SaveInt(string key, int value) { PlayerPrefs.SetInt(Prefix + key, value); }
+        static void SaveAll()
+        {
+            SaveInt("quality", (int)s_picture);
+            PlayerPrefs.SetFloat(Prefix + "volume", s_volume);
+            PlayerPrefs.SetFloat(Prefix + "brightness", s_brightness);
+            PlayerPrefs.SetFloat(Prefix + "renderScale", s_renderScale);
+            SaveInt("shadows", s_shadows);
+            SaveInt("antialias", s_antialias);
+            SaveInt("particles", s_particles);
+            SaveInt("plantSway", s_plantSway ? 1 : 0);
+            SaveInt("windStreaks", s_windStreaks ? 1 : 0);
+            SaveInt("clouds", s_clouds ? 1 : 0);
+            SaveInt("cloudShadows", s_cloudShadows ? 1 : 0);
+            SaveInt("vsync", s_vsync ? 1 : 0);
+            SaveInt("frameCap", s_frameCap);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>A detail changed by hand: the quality is now the player's own.</summary>
+        static void Changed()
+        {
+            s_picture = Quality.Custom;
+            SaveAll();
+            Apply();
+        }
+
+        /// <summary>Low, medium or high: every detail as that quality has it.</summary>
         public static Quality Picture
         {
-            get => (Quality)PlayerPrefs.GetInt(QualityKey, (int)Quality.High);
-            set { PlayerPrefs.SetInt(QualityKey, (int)value); PlayerPrefs.Save(); Apply(); }
+            get { Load(); return s_picture; }
+            set
+            {
+                Load();
+                s_picture = value;
+                if (value != Quality.Custom)
+                    Preset(value, out s_renderScale, out s_shadows, out s_antialias, out s_particles,
+                        out s_plantSway, out s_windStreaks, out s_clouds, out s_cloudShadows);
+                SaveAll();
+                Apply();
+            }
         }
+
+        /// <summary>0.5..1: the share of the screen's pixels the picture is drawn at.</summary>
+        public static float RenderScale { get { Load(); return s_renderScale; } set { Load(); s_renderScale = Mathf.Clamp(value, 0.5f, 1f); Changed(); } }
+        /// <summary>0 off, 1 near, 2 middling, 3 far.</summary>
+        public static int Shadows { get { Load(); return s_shadows; } set { Load(); s_shadows = Mathf.Clamp(value, 0, 3); Changed(); } }
+        /// <summary>Soft edges: 1 (off), 2 or 4 samples.</summary>
+        public static int Antialias { get { Load(); return s_antialias; } set { Load(); s_antialias = value >= 4 ? 4 : value >= 2 ? 2 : 1; Changed(); } }
+        /// <summary>0 none, 1 few, 2 all: rain and snow, spray and mist, sparks, bubbles, fireflies.</summary>
+        public static int Particles { get { Load(); return s_particles; } set { Load(); s_particles = Mathf.Clamp(value, 0, 2); Changed(); } }
+        /// <summary>How many particles of the full count are drawn (0, 0.35 or 1).</summary>
+        public static float ParticleShare => Particles == 0 ? 0f : Particles == 1 ? 0.35f : 1f;
+        /// <summary>Grass, flowers, crops, bushes and trees swaying in the wind.</summary>
+        public static bool PlantSway { get { Load(); return s_plantSway; } set { Load(); s_plantSway = value; Changed(); } }
+        /// <summary>The wind's streaks and the windmills' trails.</summary>
+        public static bool WindStreaks { get { Load(); return s_windStreaks; } set { Load(); s_windStreaks = value; Changed(); } }
+        public static bool Clouds { get { Load(); return s_clouds; } set { Load(); s_clouds = value; Changed(); } }
+        public static bool CloudShadows { get { Load(); return s_cloudShadows; } set { Load(); s_cloudShadows = value; Changed(); } }
+        public static bool VSync { get { Load(); return s_vsync; } set { Load(); s_vsync = value; SaveAll(); Apply(); } }
+        /// <summary>Frames a second at most (0: no cap).</summary>
+        public static int FrameCap { get { Load(); return s_frameCap; } set { Load(); s_frameCap = value; SaveAll(); Apply(); } }
 
         /// <summary>0..1, every sound of the game.</summary>
         public static float Volume
         {
-            get => PlayerPrefs.GetFloat(VolumeKey, 0.6f);
-            set { PlayerPrefs.SetFloat(VolumeKey, Mathf.Clamp01(value)); PlayerPrefs.Save(); Apply(); }
+            get { Load(); return s_volume; }
+            set { Load(); s_volume = Mathf.Clamp01(value); SaveAll(); Apply(); }
         }
 
         /// <summary>0.7..1.3, the light of the whole picture (DayNight scales the sun and the ambient by it).</summary>
         public static float Brightness
         {
-            get => PlayerPrefs.GetFloat(BrightnessKey, 1f);
-            set { PlayerPrefs.SetFloat(BrightnessKey, Mathf.Clamp(value, 0.7f, 1.3f)); PlayerPrefs.Save(); Apply(); }
+            get { Load(); return s_brightness; }
+            set { Load(); s_brightness = Mathf.Clamp(value, 0.7f, 1.3f); SaveAll(); Apply(); }
         }
 
-        public static string Name(Quality q) => q switch { Quality.Low => "Baixa", Quality.Medium => "Média", _ => "Alta" };
+        public static string Name(Quality q) => q switch
+        {
+            Quality.Low => "Baixa", Quality.Medium => "Média", Quality.High => "Alta", _ => "Personalizada",
+        };
 
         public static string Describe(Quality q) => q switch
         {
-            Quality.Low => "Imagem um pouco menos nítida, sombras só por perto: para computadores mais simples.",
-            Quality.Medium => "Sombras até meia distância.",
-            _ => "Tudo nítido, sombras até longe.",
+            Quality.Low => "Para computadores mais simples: imagem um pouco menos nítida, sombras só por perto, sem plantas balançando nem vento visível, poucas partículas.",
+            Quality.Medium => "Sombras até meia distância, bordas um pouco suavizadas, todos os detalhes.",
+            Quality.High => "Tudo nítido, sombras até longe, todos os detalhes.",
+            _ => "Do seu jeito: cada detalhe abaixo como você escolheu.",
         };
 
-        /// <summary>Put the settings into effect.</summary>
+        /// <summary>Put the settings into effect (what the renderers read each frame they read here).</summary>
         public static void Apply()
         {
-            Sounds.Volume = Volume;
-            AudioListener.volume = Mathf.Clamp01(Volume / 0.6f);
+            Load();
+            Sounds.Volume = s_volume;
+            AudioListener.volume = Mathf.Clamp01(s_volume / 0.6f);
             if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
             {
-                Quality q = Picture;
-                urp.renderScale = q == Quality.Low ? 0.8f : 1f;
-                urp.shadowDistance = q == Quality.Low ? 70f : q == Quality.Medium ? 115f : 160f;
-                urp.msaaSampleCount = q == Quality.High ? 4 : q == Quality.Medium ? 2 : 1;
+                urp.renderScale = s_renderScale;
+                urp.shadowDistance = s_shadows switch { 0 => 0f, 1 => 70f, 2 => 115f, _ => 160f };
+                urp.msaaSampleCount = s_antialias;
             }
+            QualitySettings.vSyncCount = s_vsync ? 1 : 0;
+            Application.targetFrameRate = s_frameCap > 0 ? s_frameCap : -1;
         }
     }
 }

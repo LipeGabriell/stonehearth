@@ -97,6 +97,14 @@ namespace Hearth.Client
             Storm = Mathf.MoveTowards(Storm, stormy ? 1f : 0f, Mathf.Max(Time.deltaTime, 0.001f) * 0.15f * ease);
             Apply(Hour);
             if (_sunData != null) _sunData.lightCookieOffset = Clouds.Drift; // the shadows go with the clouds, with the wind
+            if (Sun != null)
+            {
+                // The player's settings: shadows off, cloud shadows off.
+                LightShadows shadows = GameSettings.Shadows == 0 ? LightShadows.None : LightShadows.Soft;
+                if (Sun.shadows != shadows) Sun.shadows = shadows;
+                Texture cookie = GameSettings.CloudShadows ? _clouds : null;
+                if (Sun.cookie != cookie) Sun.cookie = cookie;
+            }
             // The drops and flakes themselves: Precipitation, on the GPU.
         }
 

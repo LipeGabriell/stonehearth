@@ -200,6 +200,7 @@ namespace Hearth.Client
         /// </summary>
         public static void Fire(Vector3 foot, float scale, float t, int seed, int flames = 26, int embers = 18)
         {
+            embers = (int)(embers * GameSettings.ParticleShare); // embers are particles (the player's setting); the flames stay
             for (int i = 0; i < flames; i++)
             {
                 float period = 0.55f + 0.35f * Hash(seed, i);

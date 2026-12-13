@@ -19,6 +19,8 @@ namespace Hearth.Client
         /// <summary>How hard, 0 (still) to about 1 (a gusty rain).</summary>
         public static float Strength = 0.4f;
         public static float Time;
+        /// <summary>Plants sway (the player's setting: off, everything green stands still).</summary>
+        public static bool Sway = true;
 
         /// <summary>The gust at a place now: 0..about 1.2, waves running along the wind.</summary>
         public static float Gust(Vector3 at)
@@ -32,6 +34,7 @@ namespace Hearth.Client
         /// plus a slight sway across it. reach: the crown's size (bigger crowns move more).</summary>
         public static Vector3 CrownOffset(Vector3 at, float reach)
         {
+            if (!Sway) return Vector3.zero;
             float g = Gust(at);
             float phase = at.x * 0.37f + at.z * 0.53f;
             float sway = Mathf.Sin(Time * 1.3f + phase) * 0.35f + Mathf.Sin(Time * 2.9f + phase * 1.7f) * 0.15f;
@@ -48,6 +51,7 @@ namespace Hearth.Client
         /// the gusts and trembling all the while (a sine each, cheap enough for every plant).</summary>
         public static Quaternion Lean(Vector3 at)
         {
+            if (!Sway) return Quaternion.identity;
             float g = Gust(at);
             float flutter = Mathf.Sin(Time * 5.1f + at.x * 1.3f + at.z * 0.9f) * 4f;
             float degrees = Mathf.Min(g * 24f + flutter * (0.6f + g), MaxLean);
@@ -71,6 +75,7 @@ namespace Hearth.Client
         protected override void OnUpdate()
         {
             float t = UnityEngine.Time.time;
+            Wind.Sway = GameSettings.PlantSway;
             // The wind's own clock: everything sways faster as it blows harder (a storm shakes),
             // and running it on (not scaling the time) keeps the swaying smooth as it changes.
             Wind.Time += UnityEngine.Time.deltaTime * (1f + 0.9f * Mathf.Max(0f, Wind.Strength - 0.6f));

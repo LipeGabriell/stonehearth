@@ -33,7 +33,7 @@ namespace Hearth.Client
                 r.style.marginTop = 6;
                 r.style.flexWrap = Wrap.Wrap;
                 r.style.alignItems = Align.Center;
-                var label = Cozy.Text(title, 12f, Cozy.Cream, bold: true);
+                var label = Cozy.Text(title, 12f, Cozy.Creme, bold: true);
                 label.style.width = 62;
                 r.Add(label);
                 _dev.Add(r);
@@ -99,7 +99,7 @@ namespace Hearth.Client
                 int count = n;
                 Small(items, $"+{n}", () => DevControls.Drop(_devItem, count));
             }
-            var hint = Cozy.Text("Itens caem no chão onde a câmera olha.", 11f, Cozy.Cream);
+            var hint = Cozy.Text("Itens caem no chão onde a câmera olha.", 11f, Cozy.Creme);
             hint.style.marginTop = 4;
             _dev.Add(hint);
             _root.Add(_dev);

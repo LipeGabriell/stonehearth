@@ -85,7 +85,7 @@ namespace Hearth.Client
 
         void LateUpdate()
         {
-            if (_streaks == null || Camera == null) { s_mills.Clear(); return; }
+            if (_streaks == null || Camera == null || !GameSettings.WindStreaks) { s_mills.Clear(); return; }
             float now = Time.time;
             Vector3 focus = Camera.TryGetComponent(out CameraRig rig) ? rig.Focus : Camera.transform.position;
             Vector2 dir = Wind.Direction.sqrMagnitude > 1e-4f ? Wind.Direction.normalized : Vector2.right;
