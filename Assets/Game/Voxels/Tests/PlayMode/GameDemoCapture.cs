@@ -255,6 +255,49 @@ namespace Hearth.Voxels.Tests
             ObjectArtRenderSystem.ShowWork = false;
         }
 
+        /// <summary>The storage window: the starting stockpile with what the settlers brought, then
+        /// a chest with food in it and the list of items it takes.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator StorageWindow()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = bootstrap.Banner;
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            Entity ground = Entity.Null;
+            using (var q = em.CreateEntityQuery(typeof(Stockpile)))
+            using (var piles = q.ToEntityArray(Unity.Collections.Allocator.Temp))
+                foreach (Entity p in piles) if (em.GetComponentData<Stockpile>(p).Container == Entity.Null) { ground = p; break; }
+            Assert.AreNotEqual(Entity.Null, ground, "the settlers' stockpile");
+            GameUI.Instance.OpenStorage(ground);
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("storage-ground.png");
+
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, PartKind.Chest, banner + new int3(3, 0, -3), 0, out Entity chest, built: true, check: false));
+            for (int i = 0; i < 20; i++) yield return null; // the chest gets its own stockpile
+            Entity kept = Entity.Null;
+            using (var q = em.CreateEntityQuery(typeof(Stockpile)))
+            using (var piles = q.ToEntityArray(Unity.Collections.Allocator.Temp))
+                foreach (Entity p in piles) if (em.GetComponentData<Stockpile>(p).Container == chest) kept = p;
+            Assert.AreNotEqual(Entity.Null, kept, "the chest keeps things");
+            DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(kept);
+            StockpileOps.Deposit(slots, Item.Apple, 8);
+            StockpileOps.Deposit(slots, Item.Bread, 5);
+            StockpileOps.Deposit(slots, Item.Honey, 3);
+            GameUI.Instance.OpenStorage(chest);
+            GameUI.Instance.SendMessage("ShowStorageItems");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("storage-chest.png");
+        }
+
         /// <summary>A storm: dark heavy clouds, the wind blowing hard, and a bolt of lightning.</summary>
         [UnityTest, Timeout(900000)]
         public IEnumerator StormAndLightning()

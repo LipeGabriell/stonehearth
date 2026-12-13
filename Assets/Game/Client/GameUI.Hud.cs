@@ -742,7 +742,7 @@ namespace Hearth.Client
             if (tab != "") _windowTab = tab;
             else if (changed) _windowTab = kind switch { "cidade" => "Geral", "oficina" => "Receitas", _ => "" };
             _window.style.display = DisplayStyle.Flex;
-            _window.style.width = kind switch { "moradores" => 860, "oficina" => 820, "ficha" => 700, "caixa" => 420, "barraca" => 420, "cama" => 460, _ => 680 };
+            _window.style.width = kind switch { "moradores" => 860, "oficina" => 820, "ficha" => 700, "caixa" => 420, "barraca" => 420, "cama" => 460, "armazem" => 520, _ => 680 };
             if (changed) Sounds.Ui("open", 0.35f);
             RenderWindow();
         }
@@ -792,6 +792,9 @@ namespace Hearth.Client
                     break;
                 case "cama":
                     BedWindow();
+                    break;
+                case "armazem":
+                    StorageWindow();
                     break;
                 case "expedicao":
                     ExpeditionWindow();

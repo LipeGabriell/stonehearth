@@ -535,6 +535,13 @@ namespace Hearth.Client
                     }
                 }
                 else _lastClickPart = Entity.Null;
+                // A chest, a crate or the strongbox: what is in it.
+                Entity store = PartUnder(_camera.ScreenPointToRay(screen), kind => kind == PartKind.Chest || kind == PartKind.Crate || kind == PartKind.Strongbox);
+                if (store != Entity.Null)
+                {
+                    GameUI.Instance.OpenStorage(store);
+                    return;
+                }
                 // A bed: whose it is.
                 Entity bed = PartUnder(_camera.ScreenPointToRay(screen), kind => kind == PartKind.Bed);
                 if (bed != Entity.Null)
@@ -548,6 +555,13 @@ namespace Hearth.Client
                 {
                     if (Em.GetComponentData<MechanicalPart>(part).Kind == PartKind.MarketStall) GameUI.Instance.OpenStall(part);
                     else GameUI.Instance.OpenGearbox(part);
+                    return;
+                }
+                // A stockpile on the ground: what lies in it.
+                Entity pile = _hasHover ? StockpileAt(_hover.Voxel) : Entity.Null;
+                if (pile != Entity.Null)
+                {
+                    GameUI.Instance.OpenStorage(pile);
                     return;
                 }
             }
@@ -582,6 +596,21 @@ namespace Hearth.Client
 
         /// <summary>The first configurable part along a ray, before the ground it hits.</summary>
         Entity PartUnder(Ray ray) => PartUnder(ray, PartCatalog.Configurable);
+
+        /// <summary>The stockpile on the ground whose area holds this voxel (or the one above it).</summary>
+        Entity StockpileAt(int3 voxel)
+        {
+            using var q = Em.CreateEntityQuery(typeof(Hearth.Village.Stockpile));
+            using var piles = q.ToEntityArray(Unity.Collections.Allocator.Temp);
+            foreach (Entity p in piles)
+            {
+                Hearth.Village.Stockpile s = Em.GetComponentData<Hearth.Village.Stockpile>(p);
+                if (s.Container != Entity.Null) continue;
+                if (voxel.x < s.Min.x || voxel.z < s.Min.z || voxel.x >= s.Min.x + s.Size.x || voxel.z >= s.Min.z + s.Size.y) continue;
+                if (voxel.y >= s.Min.y - 1 && voxel.y <= s.Min.y + 1) return p;
+            }
+            return Entity.Null;
+        }
 
         /// <summary>The first part of a kind along a ray, before the ground it hits.</summary>
         Entity PartUnder(Ray ray, System.Func<PartKind, bool> wanted)
