@@ -349,8 +349,11 @@ namespace Hearth.Client
                         CropStage.Ripe => looks[3],
                         _ => c.Growth < 0.3f ? looks[0] : c.Growth < 0.65f ? looks[1] : looks[2],
                     };
-                    float bend = c.Stage == CropStage.Untilled ? 0f : sway * (c.Stage == CropStage.Ripe ? 1.6f : 1f);
-                    VoxArt.Draw(model, Matrix4x4.TRS(top + new Vector3(0, 0.05f, 0), Quaternion.Euler(bend, (g.x * 37 + g.z * 11) % 4 * 90f, bend * 0.5f), Vector3.one));
+                    // Waving with the gusts like the grass round it: a ripe crop, heavy, a little
+                    // more than a green one; even the tallest leans no further than its fence.
+                    float bend = c.Stage == CropStage.Untilled ? 0f : c.Stage == CropStage.Ripe ? 0.8f : 0.6f;
+                    Quaternion lean = Quaternion.SlerpUnclamped(Quaternion.identity, Wind.Lean(top), bend);
+                    VoxArt.Draw(model, Matrix4x4.TRS(top + new Vector3(0, 0.05f, 0), lean * Quaternion.Euler(0f, (g.x * 37 + g.z * 11) % 4 * 90f, 0f), Vector3.one));
                     continue;
                 }
                 switch (c.Stage)

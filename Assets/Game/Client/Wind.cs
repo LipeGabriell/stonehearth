@@ -9,7 +9,8 @@ namespace Hearth.Client
     /// The wind, for looks only (the world's blocks never move): a direction drifting slowly round,
     /// a breeze with gusts that come and go, stronger in the rain, and the gusts travelling over the
     /// land as waves along the wind. Tree crowns slide a little with it, whole (their blocks stay
-    /// square), and tufts and flowers lean. Updated once a frame by WindSystem.
+    /// square), tufts, flowers and the fields' crops lean, bushes a little. Updated once a frame by
+    /// WindSystem.
     /// </summary>
     public static class Wind
     {
@@ -40,12 +41,16 @@ namespace Hearth.Client
             return new Vector3(d.x, 0f, d.y);
         }
 
-        /// <summary>How a tuft or flower leans: a turn about the axis across the wind.</summary>
+        /// <summary>The most a tuft, flower or crop leans (degrees), in the strongest gust.</summary>
+        public const float MaxLean = 22f;
+
+        /// <summary>How a tuft or flower leans: a turn about the axis across the wind, bowing with
+        /// the gusts and trembling all the while (a sine each, cheap enough for every plant).</summary>
         public static Quaternion Lean(Vector3 at)
         {
             float g = Gust(at);
-            float flutter = Mathf.Sin(Time * 5.1f + at.x * 1.3f + at.z * 0.9f) * 3f;
-            float degrees = g * 16f + flutter * (0.4f + g);
+            float flutter = Mathf.Sin(Time * 5.1f + at.x * 1.3f + at.z * 0.9f) * 4f;
+            float degrees = Mathf.Min(g * 24f + flutter * (0.6f + g), MaxLean);
             var axis = new Vector3(-Direction.y, 0f, Direction.x); // across the wind: tops go downwind
             return Quaternion.AngleAxis(-degrees, axis);
         }

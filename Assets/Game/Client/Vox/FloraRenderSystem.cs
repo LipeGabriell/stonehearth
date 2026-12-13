@@ -136,8 +136,10 @@ namespace Hearth.Client
                         if (!reader.IsLoaded(s.Bush) || reader.Block(s.Bush) != BlockIds.BerryBush) continue;
                         if (ViewSlice.HidesThingAt(s.Bush.y)) continue;
                         uint hb = math.hash(s.Bush);
-                        Add($"flora/bush_{hb % 2}", Matrix4x4.TRS(new Vector3(s.Bush.x + 0.5f, s.Bush.y + 0.1f, s.Bush.z + 0.5f),
-                            Quaternion.Euler(0f, (hb >> 4) % 4 * 90f, 0f), Vector3.one * BushScale));
+                        var bushAt = new Vector3(s.Bush.x + 0.5f, s.Bush.y + 0.1f, s.Bush.z + 0.5f);
+                        // A bush, stiffer than the grass, leans half as far with the wind.
+                        Quaternion bushLean = Quaternion.SlerpUnclamped(Quaternion.identity, Wind.Lean(bushAt), 0.5f);
+                        Add($"flora/bush_{hb % 2}", Matrix4x4.TRS(bushAt, bushLean * Quaternion.Euler(0f, (hb >> 4) % 4 * 90f, 0f), Vector3.one * BushScale));
                         continue;
                     }
                     TreeSite t = s.Tree;

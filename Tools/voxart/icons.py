@@ -250,7 +250,23 @@ FURNITURE_ICONS = {
     "Shrine": ["shrine"], "LampPost": ["lamppost"], "Beehive": ["beehive"], "Gate": ["gate"],
     "Watchtower": ["watchtower"], "Trap": ["trap"], "TrophyStand": ["trophystand"], "Statue": ["statue"],
     "Fountain": ["fountain"], "Loom": ["loom"], "Kiln": ["kiln"], "Vase": ["vase_big"],
-    "ClothBanner": ["clothbanner"],
+    "ClothBanner": ["clothbanner"], "Smelter": ["smelter"],
+}
+
+# Wiki ids drawn from the world's machines and props: (model, offset in voxels) drawn together,
+# as the game puts them.
+PART_ICONS = {
+    "Shaft": [("shaft", (0, 0, 0))], "VerticalShaft": [("vshaft", (0, 0, 0))],
+    "Gearbox": [("gearbox", (0, 0, 0)), ("gear_crown", (0, 0, 0)), ("gear_bearing", (0, 0, 0))],
+    "HandCrank": [("crank_base", (0, 0, 0)), ("crank_arm", (0, 0, 0))],
+    "WaterWheel": [("waterwheel", (0, 0, 0)), ("waterwheel_end_pos", (0, 0, 0)), ("waterwheel_end_neg", (0, 0, 0))],
+    "Millstone": [("millstone", (0, 0, 0)), ("mill_crown", (0, 0, 0))],
+    "Sawmill": [("sawmill", (0, 0, 0))],
+    "ChainSprocket": [("shaft", (0, 0, 0)), ("chain_sprocket", (0, 0, 0))],
+    "Fence": [("fence_j5", (0, 0, 0))],
+    "Window": [("window_frame", (0, 0, 0))],
+    "Door": [("door_jamb_left", (0, 0, 0)), ("door_jamb_right", (0, 0, 0)), ("door_beam", (0, 0, 0)),
+             ("door_leaf", (-13, 0, 0)), ("door_leaf_r", (12, 0, 0))],
 }
 
 # Items that stand up in their icon although they lie on the ground.
@@ -290,9 +306,17 @@ def wiki_icons(out_dir, item_ids, part_ids, size=128):
         path = os.path.join(out_dir, f"{item}.png")
         img.save(path)
         written.append(path)
+    world_models = None
     for part in part_ids:
-        img = outlined(render([(furniture[n].v, IDENTITY, (0, 0, 0)) for n in FURNITURE_ICONS[part]],
-                              world_view(), size=size, margin=0.09))
+        if part in PART_ICONS:
+            if world_models is None:
+                import world
+                world_models = {m.name: m for _, ms in world.groups() for m in ms}
+                world_models.update(furniture)
+            cells = [(world_models[n].v, IDENTITY, off) for n, off in PART_ICONS[part]]
+        else:
+            cells = [(furniture[n].v, IDENTITY, (0, 0, 0)) for n in FURNITURE_ICONS[part]]
+        img = outlined(render(cells, world_view(), size=size, margin=0.09))
         path = os.path.join(out_dir, f"part-{part}.png")
         img.save(path)
         written.append(path)
