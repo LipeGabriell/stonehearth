@@ -83,8 +83,10 @@ namespace Hearth.Voxels
         /// <summary>A fruit tree's fruit as it grows: in flower, then green; ripe is Fruit.</summary>
         public const ushort FruitFlower = 38;
         public const ushort FruitGreen = 39;
+        /// <summary>Cave formations: stalactites, stalagmites and columns of pale calcite.</summary>
+        public const ushort Dripstone = 40;
 
-        public const int Count = 40;
+        public const int Count = 41;
 
         public static bool IsOre(ushort block) => block >= Coal && block <= Silver;
     }

@@ -53,6 +53,13 @@ namespace Hearth.Voxels
         /// whose water or shore may reach it (-1: none).</summary>
         [ReadOnly] public NativeArray<Lake> Lakes;
         [ReadOnly] public NativeArray<short> LakeAt;
+        /// <summary>The natural relief's underground (Karst): its caverns, the tunnels between
+        /// them and out to the hillsides, the river arms that fall into the skylit ones; and for
+        /// each map cell the features that may reach it (id: caverns, then tunnels, then sinks).</summary>
+        [ReadOnly] public NativeArray<Cavern> Caverns;
+        [ReadOnly] public NativeArray<CaveTunnel> Tunnels;
+        [ReadOnly] public NativeArray<Sinkhole> Sinks;
+        [ReadOnly] public NativeParallelMultiHashMap<int, int> KarstAt;
         public int2 Size;
         /// <summary>Which world edge is the coast: 0 = -x, 1 = +x, 2 = -z, 3 = +z.</summary>
         public int CoastSide;
@@ -155,6 +162,7 @@ namespace Hearth.Voxels
             }.Schedule().Complete();
             map.Lakes = new NativeArray<Lake>(lakes.AsArray(), allocator);
             lakes.Dispose();
+            Karst.Build(ref map, seedOffset, allocator);
             return map;
         }
 
@@ -208,6 +216,10 @@ namespace Hearth.Voxels
             if (RiverNear.IsCreated) RiverNear.Dispose();
             if (Lakes.IsCreated) Lakes.Dispose();
             if (LakeAt.IsCreated) LakeAt.Dispose();
+            if (Caverns.IsCreated) Caverns.Dispose();
+            if (Tunnels.IsCreated) Tunnels.Dispose();
+            if (Sinks.IsCreated) Sinks.Dispose();
+            if (KarstAt.IsCreated) KarstAt.Dispose();
         }
     }
 

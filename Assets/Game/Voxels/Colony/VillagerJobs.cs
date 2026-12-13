@@ -2139,7 +2139,7 @@ namespace Hearth.Village
         /// <summary>What digging out a block gives: ore its ore, each rock its own stone.</summary>
         public static Item? DropFor(ushort block) => BlockIds.IsOre(block) ? ItemCatalog.OreOf(block) : block switch
         {
-            BlockIds.Stone or BlockIds.StoneBrick or BlockIds.Road => Item.Stone,
+            BlockIds.Stone or BlockIds.StoneBrick or BlockIds.Road or BlockIds.Dripstone => Item.Stone,
             BlockIds.StoneDark or BlockIds.StoneBrickDark => Item.DarkStone,
             BlockIds.Sandstone or BlockIds.SandstoneDark or BlockIds.SandstoneBrick => Item.Sandstone,
             BlockIds.Clay => Item.Clay,

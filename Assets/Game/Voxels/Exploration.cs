@@ -101,7 +101,7 @@ namespace Hearth.Voxels
         /// <summary>Ground made by the world (not built): what makes a space "underground".</summary>
         public static bool IsNaturalGround(ushort block) =>
             (block >= BlockIds.Stone && block <= BlockIds.ColdGrass && block != BlockIds.Water) || block == BlockIds.Farmland
-            || BlockIds.IsOre(block) || block == BlockIds.Clay;
+            || BlockIds.IsOre(block) || block == BlockIds.Clay || block == BlockIds.Dripstone;
 
         /// <summary>Is there natural ground somewhere above this voxel (loaded data only)?</summary>
         public static bool IsUnderground(ref VoxelReader reader, int3 voxel, int maxUp = 96)

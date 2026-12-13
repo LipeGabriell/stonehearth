@@ -47,7 +47,14 @@ namespace Hearth.Voxels
         /// <summary>How many voxels of that rock stand above the ground (the river bed) under it.</summary>
         public byte RockHeight;
 
+        /// <summary>Water standing in the cave: CaveFloor+1..CaveWaterTop (none at or below the floor).</summary>
+        public int CaveWaterTop;
+        /// <summary>What the cave span is (Karst): 0 none or a feature's, 1 a cavern, 2 a tunnel,
+        /// 3 a skylight's floor (open to the sky).</summary>
+        public byte CaveKind;
+
         public bool HasCave => CaveHeight > 0;
+        public bool HasCaveWater => HasCave && CaveWaterTop > CaveFloor;
         public bool HasWater => WaterTop > Surface;
 
         /// <summary>Highest voxel that is not air: the water surface if any, else the ground.</summary>
@@ -766,17 +773,19 @@ namespace Hearth.Voxels
 
         /// <summary>Ground height, any cave opening under it, and the water standing on it.</summary>
         static void Shape(float2 p, in TerrainContext ctx, out int surface, out int caveFloor, out int caveHeight, out int waterTop)
-            => Shape(p, ctx, out surface, out caveFloor, out caveHeight, out waterTop, out _, out _, out _, out int _);
+            => Shape(p, ctx, out surface, out caveFloor, out caveHeight, out waterTop, out _, out _, out _, out int _, out _, out _);
 
         static void Shape(float2 p, in TerrainContext ctx, out int surface, out int caveFloor, out int caveHeight, out int waterTop, out bool bank)
-            => Shape(p, ctx, out surface, out caveFloor, out caveHeight, out waterTop, out bank, out _, out _, out int _);
+            => Shape(p, ctx, out surface, out caveFloor, out caveHeight, out waterTop, out bank, out _, out _, out int _, out _, out _);
 
         /// <summary>Shape, with generator 17's riverside: how far the column is from a river's
         /// edge (float.MaxValue if out of reach), whether it is a sandy or gravelly beach on a bank,
         /// and how tall a rock stands on it (0: none).</summary>
         static void Shape(float2 p, in TerrainContext ctx, out int surface, out int caveFloor, out int caveHeight, out int waterTop, out bool bank,
-            out float shore, out bool beach, out int boulder)
+            out float shore, out bool beach, out int boulder, out int caveWater, out byte caveKind)
         {
+            caveWater = int.MinValue;
+            caveKind = 0;
             bank = false;
             shore = float.MaxValue;
             beach = false;
@@ -890,6 +899,10 @@ namespace Hearth.Voxels
             if (waterTop == int.MinValue)
                 LakeShape(p, ctx, ref surface, ref waterTop, ref bank, ref shore, ref beach);
 
+            // The natural relief's underground: caverns, tunnels, skylights, a river's arm.
+            if (natural)
+                Karst.Carve(p, ctx, ref surface, ref caveFloor, ref caveHeight, ref waterTop, ref caveWater, ref caveKind);
+
             if (caveHeight > 0)
             {
                 // Keep a roof: never open the cave closer than MinCaveRoof to the surface. Where
@@ -935,9 +948,35 @@ namespace Hearth.Voxels
             math.hash(new uint3((uint)x, (uint)z, SeedHash(seedOffset) ^ 0x6D757368u)) % 20u == 0u;
 
         /// <summary>Where this column's mushrooms stand, if it has any: on the cave floor, under the ground.</summary>
+        /// <summary>
+        /// The cave's formations at a voxel of its open span: in a cavern, stalactites hanging from
+        /// the roof (one column in nine, one to five long), stalagmites rising from the floor where it
+        /// is dry (one in fifteen, up to three), and where the roof is low now and then a whole column
+        /// from floor to roof; in a tunnel, short stalactites now and then. Dripstone, or air.
+        /// </summary>
+        static ushort Speleothem(int3 v, in TerrainColumn column, float2 seedOffset)
+        {
+            if (column.CaveKind != 1 && column.CaveKind != 2) return BlockIds.Air;
+            uint h = math.hash(new uint3((uint)v.x, (uint)v.z, SeedHash(seedOffset) ^ 0xD121u));
+            float roll = (h & 0xFFFF) / 65536f;
+            int top = column.CaveFloor + column.CaveHeight;
+            bool cavern = column.CaveKind == 1;
+            // Only where the roof is high enough to see them as hanging and standing, not as walls.
+            if (column.CaveHeight < 6) return BlockIds.Air;
+            if (cavern && column.CaveHeight <= 10 && roll < 0.006f && !column.HasCaveWater) return BlockIds.Dripstone; // a column
+            int hang = cavern ? 1 + (int)((h >> 16) % 4u) : 1;
+            if (roll < (cavern ? 0.045f : 0.02f) && v.y > top - hang && v.y > column.CaveFloor + 3) return BlockIds.Dripstone;
+            float roll2 = ((h >> 8) & 0xFFFF) / 65536f;
+            int rise = 1 + (int)((h >> 24) % 2u);
+            if (cavern && roll2 < 0.025f && !column.HasCaveWater && v.y <= column.CaveFloor + rise && v.y < top - 2) return BlockIds.Dripstone;
+            return BlockIds.Air;
+        }
+
         public static bool TryMushroom(int x, int z, in TerrainColumn column, float2 seedOffset, out int3 at)
         {
             at = new int3(x, column.CaveFloor + 1, z);
+            // Few in the great halls (they would carpet them); the old caverns as they were.
+            if (column.CaveKind == 1 && (math.hash(new uint2((uint)x * 7u, (uint)z * 13u)) & 3u) != 0) return false;
             return column.HasCave && column.CaveFloor + 3 < column.Surface && MushroomColumn(x, z, seedOffset);
         }
 
@@ -948,9 +987,9 @@ namespace Hearth.Voxels
         /// </summary>
         public static bool TryGetFeatureSite(int2 cell, in TerrainContext ctx, out FeatureSite site)
         {
-            // The natural relief: the caverns under the ground (valleys and cave mouths are cut on
-            // the terraces' cliffs).
-            if (ctx.Map.Style == TerrainStyles.Natural) return TryCavern(cell, ctx, out site);
+            // The natural relief has its own underground (Karst); valleys, cave mouths and caverns
+            // here are the terraces'.
+            if (ctx.Map.Style == TerrainStyles.Natural) { site = default; return false; }
             if (TryWallFeature(cell, ctx, out site))
             {
                 if (site.Kind == FeatureKind.CaveMouth)
@@ -1195,7 +1234,8 @@ namespace Hearth.Voxels
         {
             float2 seedOffset = ctx.SeedOffset;
             float2 p = new float2(x, z);
-            Shape(p, ctx, out int surface, out int caveFloor, out int caveHeight, out int waterTop, out bool bank, out float shore, out bool beach, out int boulder);
+            Shape(p, ctx, out int surface, out int caveFloor, out int caveHeight, out int waterTop, out bool bank, out float shore, out bool beach, out int boulder,
+                out int caveWater, out byte caveKind);
 
             // Climate fields vary over hundreds of voxels; a little fine noise breaks up the
             // borders so biomes meet along a ragged edge instead of a smooth curve.
@@ -1227,6 +1267,8 @@ namespace Hearth.Voxels
                        && noise.snoise(p * 0.09f + seedOffset * 2.9f + 91.7f) > -0.3f,
                 CaveFloor = caveFloor,
                 CaveHeight = caveHeight,
+                CaveWaterTop = caveHeight > 0 ? math.min(caveWater, caveFloor + caveHeight - 1) : int.MinValue,
+                CaveKind = caveHeight > 0 || caveKind == 3 ? caveKind : (byte)0,
                 WaterTop = waterTop,
             };
         }
@@ -1356,7 +1398,9 @@ namespace Hearth.Voxels
                     ushort block = BlockAt(v.y, column, config.MinY);
                     if (ore[i] != 0 && Geology.IsHostRock(block))
                         block = ore[i];
-                    if (block == BlockIds.Air && column.HasCave && v.y == column.CaveFloor + 1
+                    if (block == BlockIds.Air && column.HasCave && v.y > column.CaveFloor && v.y <= column.CaveFloor + column.CaveHeight)
+                        block = Speleothem(v, column, ctx.SeedOffset);
+                    if (block == BlockIds.Air && column.HasCave && v.y == column.CaveFloor + 1 && !column.HasCaveWater
                         && TryMushroom(v.x, v.z, column, ctx.SeedOffset, out _))
                         block = BlockIds.Mushroom;
                     if (block == BlockIds.Air && v.y > column.Surface && !column.HasWater)
@@ -1368,6 +1412,8 @@ namespace Hearth.Voxels
                     }
                     cells[i] = new VoxelCell(block);
                     byte amount = block == BlockIds.Air ? WaterAt(v.y, column) : (byte)0;
+                    if (block == BlockIds.Air && column.HasCaveWater && v.y > column.CaveFloor && v.y <= column.CaveWaterTop)
+                        amount = Water.Max;
                     water[i] = new WaterCell { Amount = amount };
                     anyWater |= amount > 0;
                 }

@@ -123,6 +123,7 @@ namespace Hearth.Voxels
                 Side = new Color32(190, 120, 96, 255),
                 Bottom = new Color32(170, 150, 128, 255),
             };
+            blocks[BlockIds.Dripstone] = Solid(new Color32(198, 188, 170, 255), new Color32(180, 170, 152, 255), new Color32(160, 150, 134, 255));
             blocks[BlockIds.SandstoneBrick] = Solid(new Color32(214, 180, 132, 255), new Color32(196, 162, 118, 255), new Color32(178, 146, 104, 255));
             // Trees and bushes are drawn as voxel-art models over their blocks (the client's
             // FloraRenderSystem): the blocks stay solid for walking and felling but are not meshed.
