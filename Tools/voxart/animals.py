@@ -244,5 +244,27 @@ def deer_leg():
     return m
 
 
+FISH = [("STONE_SOFT_LIGHT", "STONE_SOFT_DARK", "WHITE_SHADE"),       # a silvery minnow
+        ("SAGE", "SAGE_DARK", "STRAW_LIGHT"),                         # a grey-green one
+        ("HONEY", "PUMPKIN", "STRAW_LIGHT")]                          # a golden one
+
+
+def fish(variant):
+    """A river fish seen from the side, facing +x, six long and three wide: a darker back, a pale
+    belly, a fin on its back, a tail spread like a fan, an eye on either side."""
+    body, back, belly = FISH[variant % 3]
+    m = Model(f"fish_{variant}")
+    m.box(0, 0, -1, 2, 1, 1, body)                               # body and head
+    m.box(0, 1, -1, 1, 1, 1, back)
+    m.box(0, 0, -1, 2, 0, 1, belly)
+    m.box(3, 0, 0, 3, 1, 0, body)                                # the snout
+    m.set(2, 1, -1, "INK"); m.set(2, 1, 1, "INK")                # the eyes, either side
+    m.set(1, 2, 0, back)                                         # the back fin
+    m.box(-1, 0, 0, -1, 1, 0, back)                              # the tail's stalk
+    m.box(-2, -1, 0, -2, 2, 0, back)                             # the tail, spread
+    m.set_pivot(0, 0, 0)
+    return m
+
+
 def groups():
-    return [("animals", [rabbit_body(), rabbit_head(), deer_body(), deer_neck(), deer_leg(), chicken(), sheep(), orc(), orc_captor(), orc_captor(True)]), ("items", [egg_item()])]
+    return [("animals", [rabbit_body(), rabbit_head(), deer_body(), deer_neck(), deer_leg(), chicken(), sheep(), orc(), orc_captor(), orc_captor(True)]), ("items", [egg_item()]), ("fauna", [fish(v) for v in range(3)])]

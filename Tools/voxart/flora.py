@@ -834,8 +834,76 @@ def sprout(variant):
     return m
 
 
+# By the water and in the shade: reeds and cattails at the edge, ferns on the shady floor, lily
+# pads on still water (the same scale as the tufts).
+
+def reed(variant):
+    """Reeds at the water's edge: thin square stems of two greens, 7 to 10 tall (one and a half to
+    two blocks), a cattail's brown spike on one or two of them; the last kind rushes only."""
+    m = Model(f"reed_{variant}")
+    stems = [
+        [(0, 0, 10, True), (1, 1, 8, False), (-1, 1, 7, False), (1, -1, 9, False), (-1, -1, 6, False)],
+        [(0, 1, 9, True), (1, -1, 10, True), (-1, 0, 8, False), (0, -1, 7, False)],
+        [(0, 0, 9, False), (1, 0, 8, False), (-1, 1, 7, False), (0, -1, 8, False), (-1, -1, 6, False), (1, 1, 7, False)],
+    ][variant % 3]
+    rush = variant % 3 == 2
+    for k, (x, z, h, spike) in enumerate(stems):
+        col = ("PINE" if k % 2 else "PINE_LIGHT") if rush else ("LEAF_DARK" if k % 2 else "LEAF")
+        m.box(x, 0, z, x, h - 1, z, col)
+        if spike:
+            m.box(x, h - 4, z, x, h - 2, z, "BARK")              # the cattail's spike, its tip on
+            m.set(x, h - 1, z, "LEAF_LIGHT")
+        elif not rush:
+            m.set(x, h - 1, z, "LEAF_LIGHT")
+    for (x, z, y, dx) in ((0, 0, 2, 1), (0, 0, 3, -1)) if not rush else ():   # a blade leaning out
+        m.set(x + dx, y, z, "LEAF")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def fern(variant):
+    """A fern on a shady floor: a dark heart and four broad fronds reaching out level from it,
+    leaflets either side, each frond's tip bowing to the ground; the second turned on the diagonal
+    with a fifth frond rising from the heart."""
+    m = Model(f"fern_{variant}")
+    m.box(0, 0, 0, 0, 1, 0, "PINE_DARK")
+    for k, (dx, dz) in enumerate(((1, 0), (-1, 0), (0, 1), (0, -1))):
+        col = "PINE" if k % 2 else "PINE_LIGHT"
+        px, pz = -dz, dx
+        for t in (1, 2):                                         # the frond, level
+            m.set(t * dx, 2, t * dz, col)
+        m.set(2 * dx + px, 2, 2 * dz + pz, col); m.set(2 * dx - px, 2, 2 * dz - pz, col)   # leaflets
+        m.set(3 * dx, 2, 3 * dz, col); m.set(3 * dx, 1, 3 * dz, col)                     # the tip, bowing
+    if variant % 2:
+        m.box(0, 2, 0, 0, 3, 0, "PINE_LIGHT"); m.set(1, 4, 0, "PINE_LIGHT")              # a frond rising
+    else:
+        m.set(0, 2, 0, "PINE_LIGHT")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def lilypad(variant):
+    """A lily pad flat on the water: a square leaf with a square notch cut to its middle, one green
+    with a darker rim; the first with a small pad beside it, the second with a flower, white petals
+    round a yellow heart."""
+    m = Model(f"lilypad_{variant}")
+    m.box(-2, 0, -2, 1, 0, 1, "LEAF")
+    m.clear(-2, 0, -2, -2, 0, -2); m.clear(1, 0, 1, 1, 0, 1)    # its corners rounded
+    m.clear(0, 0, -2, 0, 0, -1)                                  # the notch
+    if variant % 2 == 0:
+        m.box(2, 0, 0, 3, 0, 1, "LEAF_DARK")                     # a smaller pad beside it
+    else:
+        m.box(-1, 1, -1, 0, 1, 0, "WHITE")                       # the flower
+        m.set(-1, 2, -1, "WHITE_SHADE"); m.set(0, 2, 0, "WHITE_SHADE")
+        m.set(-1, 2, 0, "HONEY"); m.set(0, 2, -1, "HONEY")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+
 def ground_cover():
-    return [tuft(v) for v in range(3)] + [flower(c) for c in FLOWERS] + [sprout(v) for v in range(2)]
+    return ([tuft(v) for v in range(3)] + [flower(c) for c in FLOWERS] + [sprout(v) for v in range(2)]
+            + [reed(v) for v in range(3)] + [fern(v) for v in range(2)] + [lilypad(v) for v in range(2)])
 
 
 # Every kind of tree the game grows, in TreeKind order (Oak = 1 ...), with its sizes and builder.
