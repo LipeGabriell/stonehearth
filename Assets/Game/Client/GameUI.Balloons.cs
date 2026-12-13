@@ -136,7 +136,14 @@ namespace Hearth.Client
                     mind.NextProblem = now + 7f;
                     (string icon, Color colour) = IdleLook(status.Shown);
                     var content = Row();
-                    content.Add(Cozy.Icon(icon, colour, IconSize));
+                    // What they lack, as the thing itself when it is one (food, a tool, room in the stock).
+                    content.Add(status.Shown switch
+                    {
+                        IdleReason.NoFood => Thing(Item.Bread),
+                        IdleReason.NoTool => Thing(Item.Axe),
+                        IdleReason.StockFull => Thing(Item.Chest),
+                        _ => Cozy.Icon(icon, colour, IconSize),
+                    });
                     content.Add(Gap(PixelScript.Element(PixelScript.Cry, Cozy.Terracotta, Px)));
                     Show(v, mind, BalloonShape.Thought, Cozy.Terracotta, content, 4, 3.2f, now);
                 }
@@ -207,7 +214,7 @@ namespace Hearth.Client
                     mind.NextMarket = now + 9f + Hash01(v.Index * 5 + (int)now) * 6f;
                     var stall = Row();
                     stall.Add(PixelScript.Element(PixelScript.Coin, Cozy.Honey, Px));
-                    stall.Add(Gap(Cozy.Icon("icons/pouch", BalloonInk, IconSize)));
+                    stall.Add(Gap(Thing(Goods[(int)(Hash((uint)v.Index * 31u + (uint)now) % (uint)Goods.Length)])));
                     stall.Add(Gap(PixelScript.Line((uint)v.Index * 977u + (uint)now, 1, BalloonInk, Px)));
                     if (Show(v, mind, BalloonShape.Market, Cozy.Honey, stall, 2, 3.2f, now))
                         Voice(em, v, who, head, 3);
@@ -268,7 +275,7 @@ namespace Hearth.Client
             float roll = (Hash(seed) & 0xFFFF) / 65536f;
             if (fruit && roll < 0.35f)
             {
-                content.Add(Cozy.Icon("icons/apple", Cozy.Terracotta, IconSize));
+                content.Add(Thing(Item.Apple));
                 content.Add(Gap(PixelScript.Element(PixelScript.Heart, Cozy.Berry, Px)));
                 syllables = 3;
             }
@@ -294,8 +301,8 @@ namespace Hearth.Client
         {
             switch (Hash(seed + 7u) % 7u)
             {
-                case 0: content.Add(Cozy.Icon("icons/apple", Cozy.Terracotta, IconSize)); break;
-                case 1: content.Add(Cozy.Icon("icons/wood", Cozy.Wood, IconSize)); break;
+                case 0: content.Add(Thing(Hash(seed + 11u) % 2u == 0 ? Item.Bread : Item.Stew)); break;
+                case 1: content.Add(Thing(Item.Log)); break;
                 case 2: content.Add(Cozy.Icon("icons/house", BalloonInk, IconSize)); break;
                 case 3: content.Add(PixelScript.Element(PixelScript.Coin, Cozy.Honey, Px)); break;
                 case 4: content.Add(Cozy.Icon("icons/campfire", Cozy.Honey, IconSize)); break;
@@ -339,13 +346,13 @@ namespace Hearth.Client
                     if (Show(cue.Who, mind, BalloonShape.Thought, Cozy.Honey, content, 5, 3.4f, now, rise: 14f)) Voice(em, cue.Who, who, head, 4);
                     break;
                 case BalloonCueKind.GaveFruit:
-                    content.Add(Cozy.Icon("icons/apple", Cozy.Terracotta, IconSize));
+                    content.Add(Thing(FruitOf(cue.Item)));
                     content.Add(Gap(PixelScript.Element(PixelScript.Heart, Cozy.Berry, Px)));
                     Show(cue.Who, mind, BalloonShape.Speech, BalloonInk, content, 4, 2.4f, now);
                     break;
                 case BalloonCueKind.GotFruit:
                     content.Add(PixelScript.Element(PixelScript.Heart, Cozy.Berry, Px));
-                    content.Add(Gap(Cozy.Icon("icons/apple", Cozy.Terracotta, IconSize)));
+                    content.Add(Gap(Thing(FruitOf(cue.Item))));
                     if (Show(cue.Who, mind, BalloonShape.Thought, Cozy.Sage, content, 4, 2.6f, now, rise: 12f)) Voice(em, cue.Who, who, head, 2);
                     break;
                 case BalloonCueKind.Arrived:
@@ -384,13 +391,13 @@ namespace Hearth.Client
             {
                 case ThoughtKind.Starving:
                 case ThoughtKind.Hungry:
-                    row.Add(Cozy.Icon("icons/apple", need == ThoughtKind.Starving ? Cozy.Terracotta : Cozy.Honey, IconSize));
+                    row.Add(Thing(Item.Bread));
                     row.Add(Gap(PixelScript.Element(PixelScript.Ask, BalloonInk, Px)));
                     break;
                 case ThoughtKind.Exhausted:
                 case ThoughtKind.Tired:
                     row.Add(PixelScript.Element(PixelScript.Sleep, need == ThoughtKind.Exhausted ? Cozy.Terracotta : Cozy.InkSoft, Px));
-                    row.Add(Gap(Cozy.Icon("icons/house", BalloonInk, IconSize)));
+                    row.Add(Gap(Thing(Item.Bed)));
                     break;
                 case ThoughtKind.HasACold:
                 case ThoughtKind.ColdOutside:
@@ -417,24 +424,34 @@ namespace Hearth.Client
         static VisualElement ThoughtIcon(ThoughtKind kind) => kind switch
         {
             ThoughtKind.WellFed or ThoughtKind.AteAtTable or ThoughtKind.SavoredAMeal or ThoughtKind.VariedMenu
-                or ThoughtKind.AteFavouriteFood or ThoughtKind.AteInANicePlace or ThoughtKind.AteInALovelyPlace
-                or ThoughtKind.GotAFruit => Cozy.Icon("icons/apple", Cozy.Terracotta, IconSize),
-            ThoughtKind.Hungry or ThoughtKind.Starving => Cozy.Icon("icons/apple", Cozy.InkSoft, IconSize),
+                or ThoughtKind.AteFavouriteFood or ThoughtKind.AteInANicePlace or ThoughtKind.AteInALovelyPlace => Thing(Item.Stew),
+            ThoughtKind.GotAFruit => Thing(Item.Apple),
+            ThoughtKind.Hungry or ThoughtKind.Starving => Thing(Item.Bread),
             ThoughtKind.Tired or ThoughtKind.Exhausted => PixelScript.Element(PixelScript.Sleep, Cozy.InkSoft, Px),
             ThoughtKind.Rested or ThoughtKind.SleptInBed or ThoughtKind.SleptInOwnBed or ThoughtKind.SleptInACozyRoom
-                or ThoughtKind.SleptInALovelyRoom or ThoughtKind.SleptInOwnRoom or ThoughtKind.SatInAFineChair
-                => Cozy.Icon("icons/house", BalloonInk, IconSize),
-            ThoughtKind.HasATrade or ThoughtKind.GoodAtTheirTrade => Cozy.Icon("icons/award", Cozy.Honey, IconSize),
+                or ThoughtKind.SleptInALovelyRoom or ThoughtKind.SleptInOwnRoom => Thing(Item.Bed),
+            ThoughtKind.SatInAFineChair => Thing(Item.Chair),
+            ThoughtKind.HasATrade or ThoughtKind.GoodAtTheirTrade => Thing(Item.Trophy),
             ThoughtKind.HadAChat or ThoughtKind.HasAFamily => Cozy.Icon("icons/people", BalloonInk, IconSize),
             ThoughtKind.SatByTheFire => Cozy.Icon("icons/campfire", Cozy.Honey, IconSize),
             ThoughtKind.HasAMayor => Cozy.Icon("icons/crown", Cozy.Honey, IconSize),
-            ThoughtKind.TimeInNature => Cozy.Icon("icons/wood", Cozy.Sage, IconSize),
+            ThoughtKind.TimeInNature => Thing(Item.Sapling),
             ThoughtKind.EnjoyingSolitude => Cozy.Icon("icons/person", BalloonInk, IconSize),
             ThoughtKind.ColdOutside or ThoughtKind.HasACold => PixelScript.Element(PixelScript.Snow, new Color(0.45f, 0.62f, 0.85f), Px),
             ThoughtKind.LovelySquare or ThoughtKind.Festival or ThoughtKind.CozyVillage => Cozy.Icon("icons/flag", Cozy.Berry, IconSize),
             ThoughtKind.Weak => Cozy.Icon("icons/person", Cozy.Terracotta, IconSize),
             _ => PixelScript.Element(PixelScript.Heart, kind == ThoughtKind.Mourning ? Cozy.InkSoft : Cozy.Berry, Px),
         };
+
+        /// <summary>An item drawn from its own voxel model (Sprites/itemicons), a little bigger than
+        /// the flat icons: in a balloon a thing reads best as the thing itself.</summary>
+        static VisualElement Thing(Item item) => Cozy.ItemIcon(item, IconSize + 6f);
+
+        /// <summary>The fruit of a cue (an apple when it does not say).</summary>
+        static Item FruitOf(Item item) => item == Item.Orange || item == Item.Berries ? item : Item.Apple;
+
+        /// <summary>Goods on a stall's balloon, a different one now and then.</summary>
+        static readonly Item[] Goods = { Item.Bread, Item.ApplePie, Item.Cloth, Item.Pot, Item.Vase, Item.Honey, Item.Candle, Item.Chair };
 
         static VisualElement Row()
         {
