@@ -1612,9 +1612,10 @@ namespace Hearth.Client
             left.style.width = 400;
             left.style.marginRight = 14;
             // Search by name, as the Stonehearth workshop has.
-            var search = Cozy.StyleField(new TextField { value = _recipeSearch });
+            var search = Cozy.Field(_recipeSearch ?? "", 30, typed => { _recipeSearch = typed; _typingSearch = true; RenderWindow(); });
             search.style.marginBottom = 6;
-            search.RegisterValueChangedCallback(e => { _recipeSearch = e.newValue; RenderWindow(); });
+            // The list is drawn anew as one types: the new box keeps the keyboard.
+            if (_typingSearch) { _typingSearch = false; search.schedule.Execute(() => search.Focus()); }
             search.tooltip = "Buscar receita pelo nome";
             left.Add(search);
             bool Matches(RecipeDef r) => (!_stationFilter.HasValue || r.Station == _stationFilter.Value)
@@ -2704,10 +2705,12 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ keyboard
 
+        bool _typingSearch;
+
         void HandleShortcuts()
         {
             Keyboard k = Keyboard.current;
-            if (k == null || Paused || _rebinding.HasValue) return;
+            if (k == null || Paused || _rebinding.HasValue || Cozy.Typing) return;
             if (KeyBindings.Pressed(GameAction.City)) OnCommand("cidade");
             if (KeyBindings.Pressed(GameAction.Citizens)) OnCommand("moradores");
             if (KeyBindings.Pressed(GameAction.Build)) OnCommand("construir");

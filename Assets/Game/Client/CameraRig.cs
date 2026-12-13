@@ -82,7 +82,7 @@ namespace Hearth.Client
             Keyboard k = Keyboard.current;
             Mouse m = Mouse.current;
             RightDragEnded = false;
-            if (InputEnabled && k != null)
+            if (InputEnabled && k != null && !Cozy.Typing)
             {
                 Vector2 move = Vector2.zero;
                 if (KeyBindings.Held(Hearth.Village.GameAction.CameraForward) || k.upArrowKey.isPressed) move.y += 1;

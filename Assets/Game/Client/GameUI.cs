@@ -37,7 +37,11 @@ namespace Hearth.Client
         {
             Instance = this;
             _camera = camera;
-            var settings = ScriptableObject.CreateInstance<PanelSettings>();
+            // The panel's settings from their asset (Resources/HearthPanel, made by the editor:
+            // Aconchego > Recriar o painel da interface), which carries the ICU data typed text
+            // needs; a copy, so what the game changes on it stays out of the asset.
+            PanelSettings asset = Resources.Load<PanelSettings>("HearthPanel");
+            var settings = asset != null ? Instantiate(asset) : ScriptableObject.CreateInstance<PanelSettings>();
             settings.themeStyleSheet = Resources.Load<ThemeStyleSheet>("HearthTheme");
             settings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
             settings.referenceResolution = new Vector2Int(1600, 900);
@@ -206,6 +210,18 @@ namespace Hearth.Client
 
         long _newSeed = System.DateTime.Now.Ticks % 100000;
 
+        /// <summary>A typed seed: a number as it is; any other text hashed to one (FNV-1a), so a
+        /// word always makes the same world.</summary>
+        public static long SeedOf(string typed)
+        {
+            typed = (typed ?? "").Trim();
+            if (typed.Length == 0) return 0;
+            if (long.TryParse(typed, out long n)) return System.Math.Abs(n);
+            ulong h = 1469598103934665603UL;
+            foreach (char c in typed.ToLowerInvariant()) h = (h ^ c) * 1099511628211UL;
+            return (long)(h % 1000000000UL);
+        }
+
         /// <summary>
         /// A new world, before its settlers: the seed, how big, where the people come from (the
         /// origin), what they bring (the kit) and how hard the raids are. Next comes choosing the
@@ -230,7 +246,11 @@ namespace Hearth.Client
                 return r;
             }
             var seedRow = Choices("Semente:");
-            seedRow.Add(Cozy.Text(_newSeed.ToString(), 15f));
+            // Typed: a number is the seed itself; words make one (the same words, the same world).
+            var seedField = Cozy.Field(_newSeed.ToString(), 24, typed => _newSeed = SeedOf(typed));
+            seedField.style.width = 150;
+            seedField.tooltip = "Digite um número ou uma palavra";
+            seedRow.Add(seedField);
             seedRow.Add(Cozy.Button("Sortear", () => { _newSeed = (long)(UnityEngine.Random.value * 100000); Redraw(); }, Cozy.CreamDark, 13f));
             card.Add(seedRow);
 
@@ -244,17 +264,6 @@ namespace Hearth.Client
             }
             card.Add(sizes);
 
-            var relief = Choices("Relevo:");
-            foreach (byte style in new[] { TerrainStyles.Terraces, TerrainStyles.Natural })
-            {
-                byte st = style;
-                Button b = Cozy.Button(TerrainStyles.Name(st), () => { ChosenStyle = st; Redraw(); }, ChosenStyle == st ? Cozy.Honey : Cozy.CreamDark, 13f);
-                b.tooltip = st == TerrainStyles.Natural
-                    ? "Contornos do próprio relevo, planícies largas, subidas em degraus e paredão só onde é íngreme."
-                    : "Patamares planos e paredões, como muralhas.";
-                relief.Add(b);
-            }
-            card.Add(relief);
 
             var hard = Choices("Dificuldade:");
             foreach ((string label, Difficulty d, string tip) in new[]
@@ -280,7 +289,6 @@ namespace Hearth.Client
                 origins.Add(b);
             }
             card.Add(origins);
-            card.Add(Cozy.Text(ColonySetup.OriginDescription(ChosenOrigin), 12f, Cozy.InkSoft));
 
             var kits = Choices("Kit inicial:");
             foreach (ColonySetup.StartKit kit in System.Enum.GetValues(typeof(ColonySetup.StartKit)))
@@ -291,7 +299,6 @@ namespace Hearth.Client
                 kits.Add(b);
             }
             card.Add(kits);
-            card.Add(Cozy.Text(ColonySetup.KitDescription(ChosenKit), 12f, Cozy.InkSoft));
 
             var buttons = Cozy.Row(10);
             buttons.style.marginTop = 18;
@@ -423,7 +430,7 @@ namespace Hearth.Client
         public ColonySetup.Origin ChosenOrigin = ColonySetup.Origin.Valley;
         public WorldSize ChosenWorldSize = WorldSize.Medium;
         /// <summary>The relief of the next world (<see cref="TerrainStyles"/>).</summary>
-        public byte ChosenStyle = TerrainStyles.Terraces;
+        public byte ChosenStyle = TerrainStyles.Natural;
         public Difficulty ChosenDifficulty = Difficulty.Normal;
 
         /// <summary>Pick the first four villagers among the rolled candidates.</summary>
@@ -434,13 +441,12 @@ namespace Hearth.Client
             // Picks survive redrawing (a kit chosen, one settler re-rolled); a new roll clears them.
             if (!ReferenceEquals(_embarkList, candidates)) { _embarkList = candidates; _embarkChosen = new HashSet<int>(); }
             HashSet<int> chosen = _embarkChosen;
-            var card = Cozy.Panel(new VisualElement(), 24f);
-            card.style.width = 790;
-            // On a short screen the settlers scroll and the choices below them stay whole
-            // (before, everything was squeezed and the choices were drawn over the settlers).
-            card.style.maxHeight = Length.Percent(96);
-            card.style.flexShrink = 1;
+            // The whole screen, the settlers in a grid (three or four across), nothing to scroll.
+            var card = Cozy.Panel(new VisualElement(), 20f);
+            card.style.width = Length.Percent(96);
+            card.style.height = Length.Percent(94);
             card.style.alignItems = Align.Center;
+            int across = candidates.Count <= 6 ? 3 : 4;
             card.Add(Cozy.Banner("Quem vai fundar a vila?", 26f));
             var hint = new VisualElement();
             hint.style.height = 12;
@@ -448,6 +454,9 @@ namespace Hearth.Client
             var grid = Cozy.Row(0);
             grid.style.flexWrap = Wrap.Wrap;
             grid.style.justifyContent = Justify.Center;
+            grid.style.alignContent = Align.Center;
+            grid.style.alignSelf = Align.Stretch;
+            grid.style.flexGrow = 1;
             Button start = null;
             var tiles = new List<VisualElement>();
             for (int i = 0; i < candidates.Count; i++)
@@ -455,7 +464,7 @@ namespace Hearth.Client
                 int index = i;
                 ColonySetup.Candidate c = candidates[i];
                 var tile = Cozy.Row(0);
-                tile.style.width = 340;
+                tile.style.width = Length.Percent(100f / across - 1.6f);
                 tile.style.alignItems = Align.FlexStart;
                 tile.style.marginLeft = tile.style.marginRight = tile.style.marginTop = tile.style.marginBottom = 5;
                 tile.style.paddingLeft = tile.style.paddingRight = 8;
@@ -474,14 +483,13 @@ namespace Hearth.Client
                 edit.style.flexWrap = Wrap.Wrap;
                 edit.style.marginTop = 4;
                 edit.RegisterCallback<ClickEvent>(e => e.StopPropagation()); // editing does not pick the tile
-                var nameField = Cozy.StyleField(new TextField { value = c.Name, maxLength = 20 });
-                nameField.style.width = 130;
-                nameField.RegisterValueChangedCallback(e =>
+                var nameField = Cozy.Field(c.Name, 20, typed =>
                 {
                     ColonySetup.Candidate changed = candidates[index];
-                    changed.Name = string.IsNullOrWhiteSpace(e.newValue) ? changed.Name : e.newValue.Trim();
+                    changed.Name = string.IsNullOrWhiteSpace(typed) ? changed.Name : typed.Trim();
                     candidates[index] = changed;
                 });
+                nameField.style.width = 130;
                 edit.Add(nameField);
                 void Restyle(System.Func<uint, uint> change)
                 {
@@ -521,14 +529,8 @@ namespace Hearth.Client
                 tiles.Add(tile);
                 grid.Add(tile);
             }
-            var settlers = new ScrollView(ScrollViewMode.Vertical);
-            settlers.style.flexGrow = 1;
-            settlers.style.flexShrink = 1;
-            settlers.style.minHeight = 180;
-            settlers.style.alignSelf = Align.Stretch;
-            settlers.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
-            settlers.Add(grid);
-            card.Add(settlers);
+            VisualElement settlers = grid;
+            card.Add(grid);
             var buttons = Cozy.Row(8);
             buttons.style.marginTop = 10;
             if (back != null) buttons.Add(Cozy.Button("Voltar", back, Cozy.CreamDark, 16f));
@@ -821,7 +823,7 @@ namespace Hearth.Client
             card.style.width = 380;
             card.style.alignItems = Align.Center;
             card.Add(Cozy.Banner("Salvar como", 24f));
-            var field = Cozy.StyleField(new TextField { value = GameBootstrap.CurrentName, maxLength = 32 });
+            var field = Cozy.Field(GameBootstrap.CurrentName, 32);
             field.style.width = 300;
             field.style.marginTop = 12;
             card.Add(field);

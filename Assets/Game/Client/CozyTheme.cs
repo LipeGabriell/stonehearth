@@ -298,16 +298,43 @@ namespace Hearth.Client
         /// <summary>A text field on the dark inset, cream text (search boxes, names).</summary>
         public static TextField StyleField(TextField field)
         {
+            // The theme leaves text fields with no font (typed text drew as a white block): the
+            // body face, on the field and everything in it.
+            if (BodyFont != null) field.style.unityFontDefinition = FontDefinition.FromFont(BodyFont);
+            field.style.fontSize = 14;
             field.RegisterCallback<AttachToPanelEvent>(_ =>
             {
                 VisualElement input = field.Q(TextField.textInputUssName) ?? field.Q(className: "unity-text-field__input");
                 if (input == null) return;
                 input.style.backgroundColor = Fundo;
                 input.style.color = Creme;
+                if (BodyFont != null) input.style.unityFontDefinition = FontDefinition.FromFont(BodyFont);
                 Border(input, Moldura, 2f, 4f);
+                // Unity 6 draws the text in an element of its own inside the input, white by
+                // default: clear it, so the light text shows on the dark field.
+                input.Query<VisualElement>().ForEach(inner =>
+                {
+                    if (inner == input) return;
+                    inner.style.backgroundColor = new Color(0f, 0f, 0f, 0f);
+                    inner.style.color = Creme;
+                    if (BodyFont != null) inner.style.unityFontDefinition = FontDefinition.FromFont(BodyFont);
+                    inner.style.borderTopWidth = inner.style.borderBottomWidth = inner.style.borderLeftWidth = inner.style.borderRightWidth = 0f;
+                });
+                field.style.unityTextAlign = TextAnchor.MiddleLeft;
             });
             return field;
         }
+
+        /// <summary>A box to type in (see <see cref="TypeBox"/>).</summary>
+        public static TypeBox Field(string value, int maxLength, System.Action<string> changed = null)
+        {
+            var box = new TypeBox(value, maxLength);
+            if (changed != null) box.Changed += changed;
+            return box;
+        }
+
+        /// <summary>True while a TypeBox has the keyboard: shortcuts and the camera's keys wait.</summary>
+        public static bool Typing => TypeBox.Focused != null;
 
         /// <summary>A square button of the bottom bar: dark centre, thick frame, an inner wood line;
         /// the open one is framed in âmbar.</summary>
@@ -417,5 +444,73 @@ namespace Hearth.Client
             s.style.marginRight = 6f;
             return s;
         }
+    }
+
+    /// <summary>
+    /// A box to type a line in, drawn with the game's own labels (the stock TextField drew its
+    /// text as a white block here). Click it and type: letters, digits, spaces and signs;
+    /// Backspace erases, Ctrl+V pastes, Enter or Esc or a click elsewhere leaves it. A blinking
+    /// bar shows while it has the keyboard.
+    /// </summary>
+    public sealed class TypeBox : VisualElement
+    {
+        public static TypeBox Focused { get; private set; }
+        public event System.Action<string> Changed;
+        readonly Label _text;
+        readonly int _max;
+        string _value;
+        bool _bar;
+
+        public string value
+        {
+            get => _value;
+            set { _value = value ?? ""; Redraw(); }
+        }
+
+        public TypeBox(string value, int maxLength)
+        {
+            _value = value ?? "";
+            _max = maxLength;
+            focusable = true;
+            pickingMode = PickingMode.Position;
+            style.backgroundColor = Cozy.Fundo;
+            Cozy.Border(this, Cozy.Moldura, 2f, 4f);
+            style.paddingLeft = style.paddingRight = 8;
+            style.paddingTop = style.paddingBottom = 4;
+            style.minHeight = 28;
+            style.justifyContent = Justify.Center;
+            _text = Cozy.Text("", 14f, Cozy.Creme, bold: true);
+            _text.style.whiteSpace = WhiteSpace.NoWrap;
+            _text.style.overflow = Overflow.Hidden;
+            _text.pickingMode = PickingMode.Ignore;
+            Add(_text);
+            Redraw();
+            RegisterCallback<PointerDownEvent>(e => { Focus(); e.StopPropagation(); });
+            RegisterCallback<ClickEvent>(e => e.StopPropagation());
+            RegisterCallback<FocusInEvent>(_ => { Focused = this; Cozy.Border(this, Cozy.Honey, 2f, 4f); Redraw(); });
+            RegisterCallback<FocusOutEvent>(_ => { if (Focused == this) Focused = null; Cozy.Border(this, Cozy.Moldura, 2f, 4f); _bar = false; Redraw(); });
+            RegisterCallback<DetachFromPanelEvent>(_ => { if (Focused == this) Focused = null; });
+            RegisterCallback<KeyDownEvent>(OnKey, TrickleDown.TrickleDown);
+            schedule.Execute(() => { if (Focused == this) { _bar = !_bar; Redraw(); } }).Every(500);
+        }
+
+        void OnKey(KeyDownEvent e)
+        {
+            if (Focused != this) return;
+            string before = _value;
+            if (e.keyCode == KeyCode.Backspace) { if (_value.Length > 0) _value = _value.Substring(0, _value.Length - 1); }
+            else if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter || e.keyCode == KeyCode.Escape) { Blur(); }
+            else if (e.keyCode == KeyCode.V && (e.ctrlKey || e.commandKey))
+            {
+                string paste = (GUIUtility.systemCopyBuffer ?? "").Replace("\n", " ").Replace("\r", "");
+                _value = (_value + paste).Length > _max ? (_value + paste).Substring(0, _max) : _value + paste;
+            }
+            else if (e.character >= ' ' && e.character != (char)127 && !e.ctrlKey && !e.commandKey && _value.Length < _max)
+                _value += e.character;
+            e.StopPropagation();
+            if (_value != before) { _bar = true; Redraw(); Changed?.Invoke(_value); }
+        }
+
+        void Redraw() => _text.text = _value + (Focused == this && _bar ? "|" : "");
     }
 }
