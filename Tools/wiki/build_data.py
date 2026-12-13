@@ -17,6 +17,15 @@ forged = set(re.findall(r'Name = "([^"]+)"[^}]*Forged = true', prod))
 for r in d['recipes']:
     r['forged'] = r['name'] in forged
 
+# A part named by the switch's default (`_ => "cadeira"`) has no case of its own: give it that name.
+parts_src = open('Voxels/Mechanics/MechanicalParts.cs', encoding='utf-8').read()
+name_switch = parts_src[parts_src.index('public static string Name(PartKind kind)'):]
+default = re.search(r'_ => "([^"]+)"', name_switch[:name_switch.index('};')])
+if default:
+    for p in d['parts']:
+        if p['name'] == p['id']:
+            p['name'] = default.group(1)
+
 # Objects that are no longer placed (kept in the game only for old saves).
 gone = {'Watchtower'}
 d['parts'] = [p for p in d['parts'] if p['id'] not in gone]
