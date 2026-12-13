@@ -24,10 +24,11 @@ HX, HTOP, HBACK, HFRONT = 6, 10, -6, 5   # head box: x -6..6, y 0..10, z -6..5 (
 
 # ---------------------------------------------------------------------------- head
 
-def head(closed=False):
+def head(closed=False, happy=False):
     """The head in hearthling proportions: a box 13 wide with its vertical edges, the jaw and the
-    crown chipped once; big eyes low on the face, a blush below them, ears at the sides."""
-    m = Model("head_closed" if closed else "head")
+    crown chipped once; big eyes low on the face, a blush below them, ears at the sides. Happy
+    (cheering): eyes shut in wide arches (^ ^), an open smile and more blush."""
+    m = Model("head_happy" if happy else "head_closed" if closed else "head")
     m.box(-HX, 0, HBACK, HX, HTOP, HFRONT, "SKIN")
     for x in (-HX, HX):
         for z in (HBACK, HFRONT):
@@ -45,7 +46,13 @@ def head(closed=False):
     f = HFRONT
     for sx in (-1, 1):
         x0, x1 = (2, 3) if sx > 0 else (-3, -2)
-        if closed:
+        if happy:
+            # Eyes shut tight with joy: a wider arch, its peak in the middle.
+            xa, xb = (1, 4) if sx > 0 else (-4, -1)
+            m.set(xa, 4, f, "EYE")
+            m.box(xa + 1, 5, f, xb - 1, 5, f, "EYE")
+            m.set(xb, 4, f, "EYE")
+        elif closed:
             # Happy closed eyes: a little arch.
             m.box(x0, 4, f, x1, 4, f, "EYE")
             m.set(x0, 3, f, "EYE")
@@ -54,6 +61,12 @@ def head(closed=False):
             m.box(x0, 2, f, x1, 5, f, "EYE")
         bx = 4 if sx > 0 else -5
         m.box(bx, 1, f, bx + 1, 1, f, "SKIN_BLUSH")
+        if happy:
+            m.box(bx, 2, f, bx + 1, 2, f, "SKIN_BLUSH")
+    if happy:
+        # An open smile: a wide dark mouth, the inside of it warm.
+        m.box(-2, 2, f, 2, 2, f, "EYE")
+        m.box(-1, 1, f, 1, 1, f, "MOUTH")
     m.set_pivot(0, 0, 0)
     return m
 
@@ -641,7 +654,7 @@ def _carve(model, *solids):
 def all_models():
     the_head = head()
     # With long hair the locks cover the sideburns: a beard cut back to sit beside them.
-    models = [the_head, head(closed=True), _carve(beard(), the_head),
+    models = [the_head, head(closed=True), head(happy=True), _carve(beard(), the_head),
               _carve(beard("beard_long"), the_head, hair(1), hair(1, hatted=True)), hand(), boot(),
               hand().mirrored("hand_left"), boot().mirrored("boot_left")]
     hats = [_carve(hat(k), the_head) for k in HATS]

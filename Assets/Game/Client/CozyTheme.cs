@@ -105,13 +105,23 @@ namespace Hearth.Client
             return e;
         }
 
-        /// <summary>A white icon from Resources/Sprites, tinted with a palette colour.</summary>
+        /// <summary>An icon from Resources/Sprites: a white silhouette tinted with a palette colour, or,
+        /// where the interface has its own coloured drawing of the same name (Sprites/uiicons/{name},
+        /// drawn by Tools/voxart/uiicons.py), that drawing as it is. The mood faces and the health
+        /// heart are drawn in greys and still take the tint.</summary>
         public static VisualElement Icon(string path, Color tint, float size = 20f)
         {
             var icon = new VisualElement();
             icon.style.width = icon.style.height = size;
             icon.style.flexShrink = 0;
             Texture2D t = Sprite(path);
+            string name = path.Substring(path.LastIndexOf('/') + 1);
+            Texture2D own = path.StartsWith("uiicons/") || path.StartsWith("itemicons/") ? null : Sprite("uiicons/" + name);
+            if (own != null)
+            {
+                t = own;
+                if (name != "heart" && !name.StartsWith("mood_")) tint = Color.white;
+            }
             if (t != null)
             {
                 icon.style.backgroundImage = new StyleBackground(t);
