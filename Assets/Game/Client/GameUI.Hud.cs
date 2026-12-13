@@ -2710,6 +2710,7 @@ namespace Hearth.Client
             if (KeyBindings.Pressed(GameAction.LayerDown)) Rig?.StepLayer(-1);
             if (KeyBindings.Pressed(GameAction.LayerUp)) Rig?.StepLayer(+1);
             if (KeyBindings.Pressed(GameAction.Surface)) Rig?.ToSurface();
+            if (k.f9Key.wasPressedThisFrame) ToggleDev(); // the developer's controls
         }
     }
 }

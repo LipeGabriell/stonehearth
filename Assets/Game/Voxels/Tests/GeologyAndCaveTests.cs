@@ -159,7 +159,7 @@ namespace Hearth.Voxels.Tests
 
         /// <summary>The ore rating measures the veins within reach: a region rated 0 has none in its
         /// sample, and better rated regions hold more ore in a standard cut.</summary>
-        [Test]
+        [Test, Category("Slow")] // rates the ore of every region: a minute and a half
         public void TheOreRating_MeasuresTheVeins()
         {
             using var terrain = new TestTerrain(99, 1024);

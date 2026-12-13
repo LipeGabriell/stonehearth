@@ -172,24 +172,12 @@ namespace Hearth.Voxels.Tests
             rig.JumpTo(new Vector3(banner.x, banner.y, banner.z));
             Colony.SetClock(em, new ColonyClock { TimeScale = 0.01f });
 
-            // Dark heavy clouds coming in, the wind blowing hard (the banner flies straight
-            // out, the plants bow), and a bolt of lightning in front of the village.
-            using (var wq = em.CreateEntityQuery(typeof(Weather)))
-                if (!wq.IsEmpty)
-                {
-                    Weather w = wq.GetSingleton<Weather>();
-                    w.Kind = WeatherKind.Storm;
-                    w.Raining = true;
-                    w.Heavy = true;
-                    w.Until = double.MaxValue;
-                    wq.SetSingleton(w);
-                }
-            Entity stormColony = Colony.Ensure(em);
-            WorldTime afternoon = em.GetComponentData<WorldTime>(stormColony);
-            afternoon.Seconds = (afternoon.Day - 1) * WorldTime.DayLength + WorldTime.DayLength * 15.5 / 24.0;
-            em.SetComponentData(stormColony, afternoon);
+            // Dark heavy clouds, the wind blowing hard (the banner flies straight out, the plants
+            // bow), rain, and a bolt of lightning in front of the village: set at once.
+            DevControls.SetHour(15.5f);
+            DevControls.SetWeather(WeatherKind.Storm);
             rig.SetView(150f, 14f, 55f);
-            for (int i = 0; i < 400 && DayNight.Storm < 0.99f; i++) yield return null; // the storm comes in
+            for (int i = 0; i < 30; i++) yield return null;
             Assert.Greater(DayNight.Storm, 0.9f, "the storm came in");
             Assert.Greater(Wind.Strength, 0.95f, "a storm blows hard");
             yield return Capture("storm.png");
@@ -201,6 +189,10 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(DayNight.Flash, 0.5f, "the world flashes");
             yield return Capture("storm-lightning.png");
             Lightning.Hold = false;
+            // Looking up at the storm's clouds through the rain.
+            rig.SetView(150f, 2f, 22f);
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("storm-sky.png");
         }
 
         /// <summary>

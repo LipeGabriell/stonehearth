@@ -83,20 +83,21 @@ namespace Hearth.Client
                 snowing = kind == WeatherKind.Snow;
                 foggy = kind == WeatherKind.Fog;
             }
-            Snow = Mathf.MoveTowards(Snow, snowing ? 1f : 0f, Time.deltaTime * 0.2f);
-            Fog = Mathf.MoveTowards(Fog, foggy ? 1f : 0f, Time.deltaTime * 0.15f);
+            // (Snap: the developer controls and tests change the weather at once, no easing in.)
+            float ease = s_snap ? 1e6f : 1f;
+            s_snap = false;
+            Snow = Mathf.MoveTowards(Snow, snowing ? 1f : 0f, Mathf.Max(Time.deltaTime, 0.001f) * 0.2f * ease);
+            Fog = Mathf.MoveTowards(Fog, foggy ? 1f : 0f, Mathf.Max(Time.deltaTime, 0.001f) * 0.15f * ease);
             // Fog closes the view in; the clear day's haze stays far off.
             RenderSettings.fogStartDistance = Mathf.Lerp(140f, 25f, Fog);
             RenderSettings.fogEndDistance = Mathf.Lerp(420f, 130f, Fog);
             // Rain eases in and out over a few seconds: greyer sky, softer light, drops falling.
             // A storm pours harder than a shower.
-            Rain = Mathf.MoveTowards(Rain, raining ? (stormy ? 1.6f : 1f) : 0f, Time.deltaTime * 0.25f);
-            Storm = Mathf.MoveTowards(Storm, stormy ? 1f : 0f, Time.deltaTime * 0.15f);
+            Rain = Mathf.MoveTowards(Rain, raining ? (stormy ? 1.6f : 1f) : 0f, Mathf.Max(Time.deltaTime, 0.001f) * 0.25f * ease);
+            Storm = Mathf.MoveTowards(Storm, stormy ? 1f : 0f, Mathf.Max(Time.deltaTime, 0.001f) * 0.15f * ease);
             Apply(Hour);
             if (_sunData != null) _sunData.lightCookieOffset = Clouds.Drift; // the shadows go with the clouds, with the wind
-            if (Rain > 0.01f) DrawRain();
-            if (Snow > 0.01f) DrawSnow();
-            CubeFx.Flush();
+            // The drops and flakes themselves: Precipitation, on the GPU.
         }
 
         /// <summary>
@@ -155,22 +156,13 @@ namespace Hearth.Client
 
         /// <summary>How much it is snowing and how foggy it is, 0..1 (eased).</summary>
         public static float Snow, Fog;
-        static readonly Color Flake = new Color(0.96f, 0.97f, 1f);
 
-        /// <summary>Flakes drifting down slowly, swaying, round where the camera looks.</summary>
-        void DrawSnow()
+        static bool s_snap;
+
+        /// <summary>Take the weather as it is now at once (rain, storm, snow, fog), not easing into it.</summary>
+        public static void Snap()
         {
-            Vector3 focus = Camera != null && Camera.TryGetComponent(out CameraRig rig) ? rig.Focus : Vector3.zero;
-            int flakes = Mathf.RoundToInt(260 * Snow);
-            float t = Time.time;
-            for (int i = 0; i < flakes; i++)
-            {
-                float hx = Mathf.Repeat(i * 0.6180339f, 1f), hz = Mathf.Repeat(i * 0.7548776f, 1f), h0 = Mathf.Repeat(i * 0.5698403f, 1f);
-                float fall = Mathf.Repeat(h0 + t * 0.12f, 1f);
-                float sway = Mathf.Sin(t * 1.3f + i) * 0.6f;
-                var p = new Vector3(focus.x + (hx - 0.5f) * 30f + sway, focus.y + 14f - fall * 18f, focus.z + (hz - 0.5f) * 30f);
-                CubeFx.Add(p, 0.12f, Flake, false);
-            }
+            s_snap = true; // the next update jumps
         }
 
         /// <summary>How much it is raining, 0..1 (eased).</summary>
@@ -182,22 +174,6 @@ namespace Hearth.Client
         public static float Flash;
         static readonly Color StormCloudLit = new Color(0.46f, 0.48f, 0.54f), StormCloudShade = new Color(0.2f, 0.21f, 0.26f);
         static readonly Color FlashLight = new Color(0.86f, 0.9f, 1f);
-        static readonly Color Drop = new Color(0.72f, 0.82f, 0.92f);
-
-        /// <summary>Drops falling in a box around where the camera looks.</summary>
-        void DrawRain()
-        {
-            Vector3 focus = Camera != null && Camera.TryGetComponent(out CameraRig rig) ? rig.Focus : Vector3.zero;
-            int drops = Mathf.RoundToInt(220 * Rain);
-            float t = Time.time;
-            for (int i = 0; i < drops; i++)
-            {
-                float hx = Mathf.Repeat(i * 0.6180339f, 1f), hz = Mathf.Repeat(i * 0.7548776f, 1f), h0 = Mathf.Repeat(i * 0.5698403f, 1f);
-                float fall = Mathf.Repeat(h0 + t * 0.9f, 1f);
-                var p = new Vector3(focus.x + (hx - 0.5f) * 28f, focus.y + 14f - fall * 18f, focus.z + (hz - 0.5f) * 28f);
-                CubeFx.Add(Matrix4x4.TRS(p, Quaternion.identity, new Vector3(0.05f, 0.4f, 0.05f)), Drop, false);
-            }
-        }
 
         /// <summary>A tiling texture of cloud shadows made of squares: one texel a block, each cloud a
         /// few overlapping rectangles, hard-edged in two steps (light under a cloud drops to about

@@ -164,6 +164,23 @@ namespace Hearth.Village
             return !q.IsEmpty && q.GetSingleton<Weather>().Raining;
         }
 
+        /// <summary>The developer controls, tests and captures: this weather now, for a while.</summary>
+        public static void Set(EntityManager em, WeatherKind kind, float hours)
+        {
+            using var q = em.CreateEntityQuery(typeof(WorldTime));
+            Entity colony = q.GetSingletonEntity();
+            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            var w = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony) : new Weather { Seed = 7u };
+            bool raining = kind == WeatherKind.Rain || kind == WeatherKind.Storm;
+            if (w.Raining && !raining) w.LastRainEnd = now;
+            w.Kind = kind;
+            w.Raining = raining;
+            w.Heavy = kind == WeatherKind.Storm;
+            w.Until = now + hours * Hour;
+            if (em.HasComponent<Weather>(colony)) em.SetComponentData(colony, w);
+            else em.AddComponentData(colony, w);
+        }
+
         /// <summary>Tests and captures: rain now, or stop, for a while.</summary>
         public static void Set(EntityManager em, bool raining, float hours) => Set(em, raining, hours, false);
 

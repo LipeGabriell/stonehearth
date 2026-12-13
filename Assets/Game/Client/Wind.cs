@@ -62,6 +62,9 @@ namespace Hearth.Client
     {
         float _strength = 0.4f;
 
+        /// <summary>The developer controls and tests: take the wind's strength at once, next update.</summary>
+        public static bool Snap;
+
         /// <summary>Captures and tests: hold the wind this strong (null: the weather decides).</summary>
         public static float? Forced;
 
@@ -86,7 +89,8 @@ namespace Hearth.Client
                 float gusts = math.max(0f, noise.snoise(new float2(t * 0.09f, 11.3f)));
                 target = (rain ? 0.65f : 0.3f) + gusts * (rain ? 0.45f : 0.35f);
             }
-            _strength = Mathf.MoveTowards(_strength, target, UnityEngine.Time.deltaTime * 0.6f); // the storm's blows come through
+            _strength = Snap ? target : Mathf.MoveTowards(_strength, target, UnityEngine.Time.deltaTime * 0.6f); // the storm's blows come through
+            Snap = false;
             Wind.Strength = Forced ?? _strength;
         }
     }

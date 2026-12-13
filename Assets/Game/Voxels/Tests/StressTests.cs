@@ -16,7 +16,7 @@ namespace Hearth.Voxels.Tests
     /// frame budget and that nothing breaks (no one dies, nothing vanishes, no one ends in rock).
     /// Each logs a [Stress] line with its numbers.
     /// </summary>
-    [Category("Stress")]
+    [Category("Stress"), Category("Slow")]
     public class StressTests
     {
         sealed class Colony40 : System.IDisposable

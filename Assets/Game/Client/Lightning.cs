@@ -3,6 +3,7 @@ using Hearth.Voxels;
 using Unity.Entities;
 using Unity.Mathematics;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Hearth.Client
 {
@@ -12,6 +13,8 @@ namespace Hearth.Client
     /// flickering twice, with a branch or two; the whole world flashes white with it, brighter the
     /// nearer it is; a burst of sparks where it lands; and after a moment the thunder, later the
     /// further off. The thunder is made here from noise (a crack and a long rumble), no sound file.
+    /// The strike is one mesh built when it falls and drawn in one go (Resources/Sky/Bolt.shader:
+    /// the flicker and the sparks' flight are the shader's), so it costs nothing frame by frame.
     /// </summary>
     public class Lightning : MonoBehaviour
     {
@@ -20,7 +23,14 @@ namespace Hearth.Client
         /// <summary>Seconds a strike lasts on screen (its two flickers and the fading flash).</summary>
         const float Length = 0.5f;
         const float Cube = 0.5f;
-        static readonly Color Core = new Color(0.95f, 0.97f, 1f), Edge = new Color(0.72f, 0.8f, 1f), Spark = new Color(1f, 0.95f, 0.75f);
+        Mesh _mesh;
+        Material _material;
+        MaterialPropertyBlock _props;
+        static readonly int AgeId = Shader.PropertyToID("_Age"), ShownId = Shader.PropertyToID("_Shown");
+        readonly List<Vector3> _centres = new List<Vector3>();
+        readonly List<Vector4> _corners = new List<Vector4>();
+        readonly List<Vector4> _throws = new List<Vector4>();
+        readonly List<int> _indices = new List<int>();
 
         readonly List<Vector3> _bolt = new List<Vector3>();
         readonly List<Vector3> _branches = new List<Vector3>();
@@ -34,6 +44,21 @@ namespace Hearth.Client
         static AudioClip[] s_near, s_far;
 
         void Awake() => s_instance = this;
+
+        void Start()
+        {
+            Shader shader = Resources.Load<Shader>("Sky/Bolt");
+            if (shader != null) _material = new Material(shader) { name = "Lightning (runtime)", hideFlags = HideFlags.DontSave };
+            _mesh = new Mesh { name = "Lightning", hideFlags = HideFlags.DontSave };
+            _mesh.MarkDynamic();
+            _props = new MaterialPropertyBlock();
+        }
+
+        void OnDestroy()
+        {
+            if (_mesh != null) Destroy(_mesh);
+            if (_material != null) Destroy(_material);
+        }
 
         /// <summary>Captures: hold the strike at its first bright moment (a frame read later still shows it).</summary>
         public static bool Hold;
@@ -163,27 +188,60 @@ namespace Hearth.Client
                     _branches.Add(q);
                 }
             }
+            if (_mesh != null) BuildMesh();
         }
 
         void Draw(float t)
         {
-            float shown = Envelope(t);
-            if (shown >= 0.5f)
+            if (_material == null || _mesh == null || _mesh.vertexCount == 0) return;
+            _props.SetFloat(AgeId, t);
+            _props.SetFloat(ShownId, Envelope(t) >= 0.5f ? 1f : 0f);
+            var rp = new RenderParams(_material)
             {
-                foreach (Vector3 c in _bolt) CubeFx.Add(c, Cube, Core, true);
-                for (int i = 0; i < _branches.Count; i++)
-                    CubeFx.Add(_branches[i], Cube * 0.8f, Edge, true);
+                matProps = _props,
+                worldBounds = new Bounds(_ground + Vector3.up * 40f, new Vector3(60f, 120f, 60f)),
+                shadowCastingMode = ShadowCastingMode.Off,
+                receiveShadows = false,
+            };
+            Graphics.RenderMesh(rp, _mesh, 0, Matrix4x4.identity);
+        }
+
+        static readonly int[] BoxIndices =
+        {
+            0, 2, 1, 1, 2, 3,   4, 5, 6, 5, 7, 6,
+            0, 1, 4, 1, 5, 4,   2, 6, 3, 3, 6, 7,
+            0, 4, 2, 2, 4, 6,   1, 3, 5, 3, 7, 5,
+        };
+
+        void AddBox(Vector3 centre, float size, float kind, Vector3 thrown)
+        {
+            int first = _centres.Count;
+            for (int k = 0; k < 8; k++)
+            {
+                _centres.Add(centre);
+                _corners.Add(new Vector4(((k & 1) != 0 ? 0.5f : -0.5f) * size, ((k & 2) != 0 ? 0.5f : -0.5f) * size, ((k & 4) != 0 ? 0.5f : -0.5f) * size, kind));
+                _throws.Add(thrown);
             }
-            // Sparks thrown up where it landed, falling back.
-            if (t < 0.35f)
-                for (int k = 0; k < 10; k++)
-                {
-                    float a = k * 2.399f, speed = 3f + (k % 3) * 1.5f;
-                    Vector3 v = new Vector3(Mathf.Cos(a), 1.4f, Mathf.Sin(a)) * speed;
-                    Vector3 at = _ground + v * t + Vector3.down * (9f * t * t);
-                    CubeFx.Add(at, 0.22f, Spark, true);
-                }
-            CubeFx.Flush();
+            foreach (int i in BoxIndices) _indices.Add(first + i);
+        }
+
+        /// <summary>The strike's mesh: the bolt's boxes, its branches', and ten sparks at its foot.</summary>
+        void BuildMesh()
+        {
+            _centres.Clear(); _corners.Clear(); _throws.Clear(); _indices.Clear();
+            foreach (Vector3 c in _bolt) AddBox(c, Cube, 0f, Vector3.zero);
+            foreach (Vector3 c in _branches) AddBox(c, Cube * 0.8f, 1f, Vector3.zero);
+            for (int k = 0; k < 10; k++)
+            {
+                float a = k * 2.399f, speed = 3f + (k % 3) * 1.5f;
+                AddBox(_ground, 0.22f, 2f, new Vector3(Mathf.Cos(a), 1.4f, Mathf.Sin(a)) * speed);
+            }
+            _mesh.Clear();
+            _mesh.indexFormat = _centres.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            _mesh.SetVertices(_centres);
+            _mesh.SetUVs(0, _corners);
+            _mesh.SetUVs(1, _throws);
+            _mesh.SetTriangles(_indices, 0, false);
         }
 
         void PlayThunder(Thunder thunder)

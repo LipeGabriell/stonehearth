@@ -76,6 +76,7 @@ namespace Hearth.Client
             gameObject.AddComponent<WaterFx>().Camera = _camera;
             gameObject.AddComponent<Clouds>().Camera = _camera;
             gameObject.AddComponent<Lightning>().Camera = _camera;
+            gameObject.AddComponent<Precipitation>().Camera = _camera;
             gameObject.AddComponent<FishFx>().Camera = _camera;
             gameObject.AddComponent<Wildlife>().Camera = _camera;
             gameObject.AddComponent<VillageSounds>().Camera = _camera;
@@ -123,6 +124,8 @@ namespace Hearth.Client
         }
 
         long _seed;
+        /// <summary>Where the automatic search put the village, by world (tests start the same world many times).</summary>
+        static readonly System.Collections.Generic.Dictionary<(long, int, int), int2> s_homes = new System.Collections.Generic.Dictionary<(long, int, int), int2>();
         System.Collections.Generic.List<ColonySetup.Candidate> _settlers;
 
         IEnumerator NewGame(long seed, System.Collections.Generic.List<ColonySetup.Candidate> settlers)
@@ -143,18 +146,24 @@ namespace Hearth.Client
 
             var map = new WorldGenMap(config.WorldSizeInColumns * config.SubchunkSize.xz, config.SubchunkSize.x);
             _ui.ShowWorldGen(map, "Erguendo montanhas e cavando rios…");
-            yield return PaintMap(map, ctx);
-
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             if (AutoStartSeed.HasValue)
             {
-                // Tests and demos: plant the banner where the automatic search puts it.
-                int2 home = FindHomeNow(config, ctx);
+                // Tests and demos: no map to paint (nobody looks at it), and the banner where the
+                // automatic search puts it, found once a session for a world.
+                Debug.Log($"[Start] world made in {clock.ElapsedMilliseconds} ms");
+                var key = (seed, config.GeneratorVersion, config.WorldSizeInColumns.x);
+                if (!s_homes.TryGetValue(key, out int2 home)) s_homes[key] = home = FindHomeNow(config, ctx);
+                Debug.Log($"[Start] home found in {clock.ElapsedMilliseconds} ms");
                 _ui.SetWorldGenText("Preparando o vale…", "");
-                yield return LoadAround(em, config, ctx, map, home, loadRadius);
+                yield return LoadAround(em, config, ctx, map, home, loadRadius, minFrames: 0);
+                Debug.Log($"[Start] valley loaded in {clock.ElapsedMilliseconds} ms");
                 map.Dispose();
                 yield return Settle(new int3(home.x, TerrainGenerator.SurfaceHeight(home.x, home.y, ctx) + 1, home.y), glide: false);
+                Debug.Log($"[Start] playing after {clock.ElapsedMilliseconds} ms");
                 yield break;
             }
+            yield return PaintMap(map, ctx);
 
             int2 view = StartView(config, ctx);
             _ui.SetWorldGenText("Preparando o vale…", "");
@@ -591,86 +600,9 @@ namespace Hearth.Client
             }
         }
 
-        /// <summary>
-        /// Near the middle of the world, the dry, flat temperate spot with the most trees around
-        /// (but not on it), away from cliffs. Runs over a few frames, showing on the map where it
-        /// is looking and the best spot so far. The player now chooses the spot; this search is
-        /// left for tests and demos (<see cref="AutoStartSeed"/>).
-        /// </summary>
-        static IEnumerator FindHome(VoxelWorldConfig config, TerrainContext ctx, WorldGenMap map, System.Action<int2> result)
-        {
-            int2 size = config.WorldSizeInColumns * config.SubchunkSize.xz;
-            int2 middle = size / 2;
-            int2 best = middle;
-            bool found = false;
-            float bestScore = float.MinValue;
-            int looked = 0;
-            for (int dz = -160; dz <= 160; dz += 16)
-            for (int dx = -160; dx <= 160; dx += 16)
-            {
-                int2 p = middle + new int2(dx, dz);
-                if (map != null && ++looked % 10 == 0)
-                {
-                    map.SetSearch(p, found ? best : (int2?)null);
-                    yield return null;
-                }
-                if (!Score(p, middle, ctx, out float score)) continue;
-                if (score > bestScore) { bestScore = score; best = p; found = true; }
-            }
-            if (map != null)
-            {
-                map.SetSearch(null, best);
-                for (int i = 0; i < 20; i++) { map.Refresh(); yield return null; }
-            }
-            result(Nudge(best, ctx));
-        }
-
-        /// <summary>The same search, all at once (tests and tools).</summary>
-        public static int2 FindHomeNow(in VoxelWorldConfig config, in TerrainContext ctx)
-        {
-            int2 home = default;
-            IEnumerator e = FindHome(config, ctx, null, h => home = h);
-            while (e.MoveNext()) { }
-            return home;
-        }
-
-        static bool Score(int2 p, int2 middle, in TerrainContext ctx, out float score)
-        {
-            score = 0f;
-            TerrainColumn c = TerrainGenerator.Column(p.x, p.y, ctx);
-            if (c.HasWater || c.Rocky || c.Biome == Biome.Desert || c.Surface < WorldMap.SeaLevel + 2) return false;
-            int flat = 0, trees = 0, close = 0;
-            for (int sz = -12; sz <= 12; sz += 4)
-            for (int sx = -12; sx <= 12; sx += 4)
-            {
-                TerrainColumn n = TerrainGenerator.Column(p.x + sx, p.y + sz, ctx);
-                if (n.Surface == c.Surface && !n.HasWater) flat++;
-            }
-            if (flat < 40) return false; // at least most of the 7x7 samples flat
-            // A clearing for the village with woods around it.
-            for (int cz = -7; cz <= 7; cz++)
-            for (int cx = -7; cx <= 7; cx++)
-            {
-                if (!Flora.TryTreeAlone(new int2(p.x / Flora.Grid + cx, p.y / Flora.Grid + cz), ctx, out _)) continue;
-                if (math.max(math.abs(cx), math.abs(cz)) <= 3) close++;
-                else trees++;
-            }
-            score = flat * 3f + math.min(trees, 25) - close * 4f - math.length((float2)(p - middle)) * 0.02f;
-            return true;
-        }
-
-        /// <summary>Nudge onto a voxel without a tree or bush.</summary>
-        static int2 Nudge(int2 best, in TerrainContext ctx)
-        {
-            for (int r = 0; r < 12; r++)
-            for (int dz = -r; dz <= r; dz++)
-            for (int dx = -r; dx <= r; dx++)
-            {
-                int2 q = best + new int2(dx, dz);
-                if (!Flora.TryTreeAlone(q / Flora.Grid, ctx, out TreeSite t) || math.cmax(math.abs(t.Base.xz - q)) > Flora.CrownRadius + 2)
-                    return q;
-            }
-            return best;
-        }
+        /// <summary>The automatic search for the village's spot (tests and demos: the player
+        /// chooses their own), in parallel under Burst: see HomeSearch.</summary>
+        public static int2 FindHomeNow(in VoxelWorldConfig config, in TerrainContext ctx) =>
+            HomeSearch.Find(config.WorldSizeInColumns * config.SubchunkSize.xz, ctx);
     }
 }
