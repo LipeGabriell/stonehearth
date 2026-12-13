@@ -122,6 +122,29 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void WaterFalls_FindsWaterPouringDownAShaft_NotStillWater()
+        {
+            // A shaft eight deep with water pouring in at its top, and a still puddle on the floor beside it.
+            Carve(new int3(20, Floor, 20), new int3(20, Floor + 8, 20));
+            Carve(new int3(24, Floor, 24), new int3(26, Floor, 24));
+            VoxelWorldBootstrap.RequestWater(_em, new int3(25, Floor, 24), Water.Max);
+            Tick(40);
+            VoxelWorldBootstrap.RequestWater(_em, new int3(20, Floor + 8, 20), Water.Max);
+            Tick();
+
+            using var falls = new NativeList<WaterFalls.Fall>(8, Allocator.Temp);
+            WaterFalls.Find(_em, new int3(22, Floor, 22), 1, 8, falls);
+            Assert.AreEqual(1, falls.Length, "one fall: the shaft, not the puddle");
+            Assert.AreEqual(new int2(20, 20), falls[0].Top.xz, "found in the shaft");
+            Assert.GreaterOrEqual(falls[0].Top.y, Floor + 6, "near its top: the water has only begun to fall");
+            Assert.AreEqual(Floor, falls[0].Landing, 0.01f, "lands on the shaft's floor");
+
+            Tick(20);
+            WaterFalls.Find(_em, new int3(22, Floor, 22), 1, 8, falls);
+            Assert.AreEqual(0, falls.Length, "once it has all fallen, nothing is falling");
+        }
+
+        [Test]
         public void OpeningADam_ReleasesWaterGradually()
         {
             // Reservoir x 17..21 full, dam at x 22, empty channel x 23..30 (crosses into the next subchunk).

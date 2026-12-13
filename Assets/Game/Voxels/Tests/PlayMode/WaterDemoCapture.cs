@@ -95,8 +95,28 @@ namespace Hearth.Voxels.Tests
             var cliff = new Vector3(foot.x, (topHeight + footHeight) * 0.5f, foot.y);
             _camera.transform.position = cliff + new Vector3(40f, 22f, -34f);
             _camera.transform.LookAt(cliff);
-            Debug.Log($"[WaterDemoCapture] spring at {top}, cliff {topHeight}->{footHeight}, water {VoxelWorldBootstrap.TotalWater(em)} units");
+            var fx = _camera.GetComponent<Hearth.Client.WaterFx>();
+            fx.ScanNow();
+            yield return null;
+            yield return null;
+            Debug.Log($"[WaterDemoCapture] spring at {top}, cliff {topHeight}->{footHeight}, water {VoxelWorldBootstrap.TotalWater(em)} units, falls drawn {fx.FallsDrawn}");
             yield return Capture("water-spring-cliff.png");
+
+            // Closer, where the water pours over the edge.
+            _camera.transform.position = cliff + new Vector3(13f, 6f, -11f);
+            _camera.transform.LookAt(cliff + new Vector3(-2f, 0f, 0f));
+            fx.ScanNow();
+            yield return null;
+            yield return null;
+            yield return Capture("water-fall-close.png");
+
+            // What looking for the falls costs (twice a second in the game).
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            using (var falls = new Unity.Collections.NativeList<WaterFalls.Fall>(64, Unity.Collections.Allocator.Temp))
+                for (int i = 0; i < 20; i++)
+                    WaterFalls.Find(em, new int3(foot.x, footHeight, foot.y), 3, Hearth.Client.WaterFx.MostFalls, falls);
+            Debug.Log($"[WaterDemoCapture] WaterFalls.Find: {clock.Elapsed.TotalMilliseconds / 20:F3} ms a look, {WaterFalls.Subchunks} subchunks with water");
+            Debug.Log($"[WaterDemoCapture] drawing {fx.FallsDrawn} falls: {fx.LastDrawMs:F3} ms a frame, {fx.CubesDrawn} cubes");
 
             // A river: the river cell nearest the cliff, seen from above at an angle.
             WorldMap map = ctx.Map;
@@ -144,6 +164,7 @@ namespace Hearth.Voxels.Tests
             cam.farClipPlane = 2000f;
             _target = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
             cam.targetTexture = _target;
+            _camera.AddComponent<Hearth.Client.WaterFx>().Camera = cam;
         }
 
         IEnumerator Capture(string fileName)

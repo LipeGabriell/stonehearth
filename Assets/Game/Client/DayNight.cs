@@ -15,6 +15,7 @@ namespace Hearth.Client
         public Light Sun;
         public Camera Camera;
 
+        static readonly int WaterSky = Shader.PropertyToID("_WaterSky");
         static readonly Color NightSky = Cozy.Hex(0x2E3B5C);
         static readonly Color DawnSky = Cozy.Hex(0xF2C29A);
         static readonly Color DaySky = Cozy.Hex(0xA9CFE3);
@@ -187,6 +188,7 @@ namespace Hearth.Client
             RenderSettings.ambientLight = Color.Lerp(sky, Color.white, 0.4f) * Mathf.Lerp(0.6f, 0.95f, Mathf.InverseLerp(0.35f, 1.1f, intensity));
             RenderSettings.fogColor = sky;
             if (Camera != null) Camera.backgroundColor = sky;
+            Shader.SetGlobalVector(WaterSky, new Vector4(sky.r, sky.g, sky.b, 1f)); // the water reflects it
         }
     }
 }

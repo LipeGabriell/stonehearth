@@ -85,21 +85,56 @@ namespace Hearth.Client
         }
 
         /// <summary>One cube, centred at a place, axis-aligned.</summary>
-        public static void Add(Vector3 centre, float size, Color color, bool glow) =>
-            Add(Matrix4x4.TRS(centre, Quaternion.identity, new Vector3(size, size, size)), color, glow);
+        public static void Add(Vector3 centre, float size, Color color, bool glow)
+        {
+            // The same as TRS with no turn, without working through a rotation for each cube.
+            var m = new Matrix4x4();
+            m.m00 = size; m.m11 = size; m.m22 = size; m.m33 = 1f;
+            m.m03 = centre.x; m.m13 = centre.y; m.m23 = centre.z;
+            Add(m, color, glow);
+        }
 
         /// <summary>One box by its matrix (a unit cube scaled, turned and placed).</summary>
         public static void Add(Matrix4x4 matrix, Color color, bool glow)
         {
             if (Hearth.Voxels.ViewSlice.HidesThingAt(matrix.m13)) return; // above the cut level
-            if (!s_find.TryGetValue((color, glow), out int i))
+            // Effects add runs of cubes of one colour: skip the lookup when it is the last one's.
+            int i;
+            if (s_last >= 0 && s_last < s_batches.Count && s_batches[s_last].Glow == glow && SameColor(s_batches[s_last].Color, color))
+                i = s_last;
+            else if (!s_find.TryGetValue((color, glow), out i))
             {
                 i = s_batches.Count;
                 s_batches.Add(new Batch { Color = color, Glow = glow, Cubes = new List<Matrix4x4>(64) });
                 s_find[(color, glow)] = i;
             }
             s_batches[i].Cubes.Add(matrix);
+            s_last = i;
         }
+
+        static int s_last = -1;
+
+        static bool SameColor(Color a, Color b) => a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
+
+        /// <summary>Draw a run of lit cubes of one colour now, from matrices made elsewhere (in a Burst
+        /// job: no copying them one by one). Above the view's cut level they should be left out already.</summary>
+        public static void DrawNow(Unity.Collections.NativeArray<Matrix4x4> matrices, int count, Color color)
+        {
+            if (count <= 0 || !Ready()) return;
+            s_props.SetColor(BaseColor, color);
+            var rp = new RenderParams(s_lit)
+            {
+                matProps = s_props,
+                shadowCastingMode = ShadowCastingMode.Off,
+                receiveShadows = true,
+            };
+            for (int start = 0; start < count; start += s_chunk.Length)
+                Graphics.RenderMeshInstanced(rp, Hearth.Client.Cubes.Mesh, 0, matrices, Mathf.Min(s_chunk.Length, count - start), start);
+            LastDirect += count;
+        }
+
+        /// <summary>Tests: cubes drawn with DrawNow since this was last set to zero.</summary>
+        public static int LastDirect;
 
         /// <summary>Draw what was added this frame (call when the frame's drawing is done).</summary>
         public static void Flush()

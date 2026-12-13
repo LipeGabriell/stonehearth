@@ -73,6 +73,7 @@ namespace Hearth.Client
             var ambience = gameObject.AddComponent<Ambience>();
             ambience.DayNight = dayNight;
             ambience.Camera = _camera;
+            gameObject.AddComponent<WaterFx>().Camera = _camera;
             gameObject.AddComponent<Wildlife>().Camera = _camera;
             gameObject.AddComponent<VillageSounds>().Camera = _camera;
             if (_camera.GetComponent<AudioListener>() == null && FindAnyObjectByType<AudioListener>() == null)

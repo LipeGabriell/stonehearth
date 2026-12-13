@@ -21,6 +21,8 @@ namespace Hearth.Voxels
     public partial class SubchunkRenderSystem : SystemBase
     {
         public const string MaterialResource = "VoxelTerrain";
+        /// <summary>The water's material (Hearth/Block Water, transparent); it keeps that shader in builds.</summary>
+        public const string WaterMaterialResource = "VoxelWater";
 
         /// <summary>Prototype budget: how many subchunks may be re-meshed in one frame. Measure before tuning.</summary>
         public int MaxMeshesPerUpdate = 32;
@@ -130,8 +132,11 @@ namespace Hearth.Voxels
             _material = new Material(template) { name = "VoxelTerrain (runtime)", hideFlags = HideFlags.DontSave };
             _material.SetTexture("_BaseMap", _palette);
 
-            // Same palette, as a transparent surface.
-            _waterMaterial = CreateTransparent(_material, new Color(1f, 1f, 1f, 0.72f), "VoxelWater (runtime)");
+            // Same palette, as a transparent surface, with the water's own shader (ripples, the sky
+            // in it, glints) when its material is there.
+            Material waterTemplate = Resources.Load<Material>(WaterMaterialResource);
+            _waterMaterial = CreateTransparent(_material, new Color(1f, 1f, 1f, 0.72f), "VoxelWater (runtime)",
+                waterTemplate != null ? waterTemplate.shader : null);
             _waterMaterial.SetFloat("_Smoothness", 0.6f);
         }
 
@@ -140,9 +145,10 @@ namespace Hearth.Voxels
 
         /// <summary>A transparent copy of a palette material: block-lit Simple Lit with alpha blending,
         /// no depth write and no shadows. The caller owns (and destroys) the result.</summary>
-        public static Material CreateTransparent(Material source, Color baseColor, string name)
+        public static Material CreateTransparent(Material source, Color baseColor, string name, Shader shader = null)
         {
             var material = new Material(source) { name = name, hideFlags = HideFlags.DontSave };
+            if (shader != null) material.shader = shader;
             material.SetColor("_BaseColor", baseColor);
             material.SetFloat("_Surface", 1f);
             material.SetFloat("_Blend", 0f);
