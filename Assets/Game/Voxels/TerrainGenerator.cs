@@ -190,12 +190,12 @@ namespace Hearth.Voxels
     /// Banks at its level either side keep it from spilling, and a strip of valley floor beyond
     /// them keeps it out of slots between walls.
     /// TerrainPreview / the Hearth > Terrain menu exports a relief map for judging a seed.
-    /// Lakes come later; bump <see cref="CurrentVersion"/> whenever output for an existing seed
-    /// changes.
+    /// Lakes stand on flat ground away from the rivers (WorldMap.Lakes, LakeShape). Bump
+    /// <see cref="CurrentVersion"/> whenever output for an existing seed changes.
     /// </summary>
     public static class TerrainGenerator
     {
-        public const int CurrentVersion = 18;
+        public const int CurrentVersion = 19;
 
         /// <summary>Only the current generator: worlds saved by an older one are not kept (the
         /// game is not out yet; a world is made again).</summary>
@@ -429,6 +429,120 @@ namespace Hearth.Voxels
 
         /// <summary>How far from a river's edge the banks are clay.</summary>
         public const float ClayBank = 4f;
+
+        // ---------------------------------------------------------------- lakes
+
+        /// <summary>The world is cut in squares this wide; each may hold a lake.</summary>
+        public const int LakeGrid = 112;
+        /// <summary>Chance a square tries for a lake (it gets one only where one fits).</summary>
+        public const float LakeChance = 0.5f;
+        public const float LakeMinRadius = 5f, LakeMaxRadius = 15f;
+        /// <summary>Spots a square tries before it gives up on a lake.</summary>
+        public const int LakeTries = 10;
+        /// <summary>How much the shore wanders in and out, as a share of the radius.</summary>
+        const float LakeWobble = 0.22f, LakeRipple = 0.06f;
+
+        /// <summary>Farthest a lake's water reaches from its centre.</summary>
+        public static float LakeWater(float radius) => radius * (1f + LakeWobble + LakeRipple);
+
+        /// <summary>Farthest its shore and riverside woods reach (the cells marked as its).</summary>
+        public static float LakeReach(float radius) => LakeWater(radius) + RiparianWidth;
+
+        /// <summary>How far a point is outside the lake's water (below 0: in it, that far from the
+        /// shore). A circle whose radius wanders with a slow noise and a little quick one.</summary>
+        public static float LakeEdge(float2 c, in Lake lake, float2 seedOffset)
+        {
+            float wobble = noise.snoise(c * 0.05f + seedOffset * 2.3f + 31.7f) * LakeWobble
+                         + noise.snoise(c * 0.13f + seedOffset * 1.7f + 5.1f) * LakeRipple;
+            return math.distance(c, lake.Centre) - lake.Radius * (1f + wobble);
+        }
+
+        /// <summary>
+        /// Can a lake lie here? Every WallGrain cell its water and a rim around it may cover must
+        /// be on the level at its centre or higher (a cliff going up is a shore; going down, the
+        /// water would spill), its middle and nearly all of it on that level, above the shore
+        /// level, inside the world, with no river, sea or riverbank near.
+        /// </summary>
+        public static bool LakeFits(float2 centre, float radius, in TerrainContext ctx, out int level) =>
+            LakeFit(centre, radius, ctx, out level) == 0;
+
+        /// <summary>LakeFits, saying why not: 0 it fits, 1 too near the world's edge, 2 at the
+        /// shore, 3 sea or river near, 4 lower ground it would spill onto, 5 a hill in the middle,
+        /// 6 not flat enough.</summary>
+        public static int LakeFit(float2 centre, float radius, in TerrainContext ctx, out int level)
+        {
+            ref readonly WorldMap map = ref ctx.Map;
+            level = 0;
+            float water = LakeWater(radius) + 2f;
+            float2 world = map.Size * WorldMap.CellSize;
+            if (math.any(centre - water < 24f) || math.any(centre + water > world - 24f)) return 1;
+            int k = TerraceIndexAt(centre, ctx);
+            level = LevelHeight(k, true);
+            if (level <= WorldMap.SeaLevel) return 2;
+            int2 lo = WorldMap.CellOf(centre - water - 4f), hi = WorldMap.CellOf(centre + water + 4f);
+            for (int z = lo.y; z <= hi.y; z++)
+            for (int x = lo.x; x <= hi.x; x++)
+            {
+                var cell = new int2(x, z);
+                if (!map.InBounds(cell)) return 1;
+                // Cells whose middle lies within the water and a little round it.
+                if (math.distance((new float2(cell) + 0.5f) * WorldMap.CellSize, centre) > water + 4f + WorldMap.CellSize * 0.71f) continue;
+                int i = map.Index(cell);
+                if (map.IsSea(i) || map.IsRiver(i)) return 3;
+                if (map.RiverNear.Length > 0 && map.RiverNear[i] < LakeRiverGap) return 3;
+            }
+            int2 g0 = (int2)math.floor((centre - water) / WallGrain), g1 = (int2)math.floor((centre + water) / WallGrain);
+            int on = 0, all = 0;
+            for (int gz = g0.y; gz <= g1.y; gz++)
+            for (int gx = g0.x; gx <= g1.x; gx++)
+            {
+                float2 middle = (new float2(gx, gz) + 0.5f) * WallGrain;
+                float d = math.distance(middle, centre);
+                if (d > water + WallGrain * 0.71f) continue;
+                int t = MajorityTerraceIndex(new int2(gx, gz), ctx);
+                if (t < k) return 4;                           // lower ground: the water would run off
+                if (t > k && d < radius * 0.35f) return 5;     // a hill in the very middle
+                all++;
+                if (t == k) on++;
+            }
+            return on >= all * LakeFlat ? 0 : 6;
+        }
+
+        /// <summary>Least distance from a lake's water to a river's channel, and the share of
+        /// its ground that must be on its level (the rest higher: walls and islands).</summary>
+        const int LakeRiverGap = 6;
+        const float LakeFlat = 0.6f;
+
+        /// <summary>
+        /// The lake around a column, if its cell has one and the column is on the lake's level:
+        /// in the water, the bed a voxel down at the shore (wading depth, reeds) and two further
+        /// in, the water a voxel below the ground; on the shore, sand here and there, clay under
+        /// the grass near it and the riverside woods and plants further out (shore distance).
+        /// </summary>
+        static void LakeShape(float2 p, in TerrainContext ctx, ref int surface, ref int waterTop, ref bool bank, ref float shore, ref bool beach)
+        {
+            ref readonly WorldMap map = ref ctx.Map;
+            if (map.Lakes.Length == 0) return;
+            float2 centre = p + 0.5f;
+            int2 cell = WorldMap.CellOf(centre);
+            if (!map.InBounds(cell)) return;
+            int id = map.LakeAt[map.Index(cell)];
+            if (id < 0) return;
+            Lake lake = map.Lakes[id];
+            if (surface != lake.Level) return; // a cliff the lake meets
+            float e = LakeEdge(centre, lake, ctx.SeedOffset);
+            if (e < 0f)
+            {
+                int depth = -e < 2.5f ? 1 : 2;
+                waterTop = lake.Level - RiverWaterDepth;
+                surface = waterTop - depth;
+                shore = 0f;
+                return;
+            }
+            shore = math.min(shore, e);
+            if (e < ClayBank) bank = true;
+            beach = e < 2.5f && noise.snoise(p * 0.11f + ctx.SeedOffset * 4.3f + 17.3f) > 0.1f;
+        }
 
         /// <summary>How far past its last point a river that reaches the sea runs on: the map's sea
         /// cells and the drawn shoreline do not quite agree, and it must not stop short of the water.</summary>
@@ -686,6 +800,8 @@ namespace Hearth.Voxels
                     }
                 }
             }
+            if (waterTop == int.MinValue)
+                LakeShape(p, ctx, ref surface, ref waterTop, ref bank, ref shore, ref beach);
 
             if (caveHeight > 0)
             {

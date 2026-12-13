@@ -49,6 +49,10 @@ namespace Hearth.Voxels
         /// edge, in voxels (255 and beyond: far). Coarse, for what is rolled without looking at the
         /// ground (how thick the riverside woods grow).</summary>
         [ReadOnly] public NativeArray<byte> RiverNear;
+        /// <summary>The lakes (TerrainGenerator.LakeShape cuts them), and for each cell the lake
+        /// whose water or shore may reach it (-1: none).</summary>
+        [ReadOnly] public NativeArray<Lake> Lakes;
+        [ReadOnly] public NativeArray<short> LakeAt;
         public int2 Size;
         /// <summary>Which world edge is the coast: 0 = -x, 1 = +x, 2 = -z, 3 = +z.</summary>
         public int CoastSide;
@@ -135,6 +139,17 @@ namespace Hearth.Voxels
                 }.Schedule(built);
             }
             built.Complete();
+            // The lakes, on the finished map (they keep away from its rivers).
+            var lakes = new NativeList<Lake>(16, Allocator.TempJob);
+            map.LakeAt = new NativeArray<short>(n, allocator);
+            new PlaceLakesJob
+            {
+                Height = map.Height, Flow = map.Flow, Downstream = map.Downstream, RiverNear = map.RiverNear,
+                Size = size, CoastSide = map.CoastSide, SeedOffset = seedOffset, Version = version, MinRiverFlow = map.MinRiverFlow,
+                Lakes = lakes, LakeAt = map.LakeAt,
+            }.Schedule().Complete();
+            map.Lakes = new NativeArray<Lake>(lakes.AsArray(), allocator);
+            lakes.Dispose();
             return map;
         }
 
@@ -186,6 +201,86 @@ namespace Hearth.Voxels
             if (RiverOut.IsCreated) RiverOut.Dispose();
             if (RiverDrop.IsCreated) RiverDrop.Dispose();
             if (RiverNear.IsCreated) RiverNear.Dispose();
+            if (Lakes.IsCreated) Lakes.Dispose();
+            if (LakeAt.IsCreated) LakeAt.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// A lake: still water standing a voxel below the ground of one terrace level, its shore a
+    /// wobbly circle (TerrainGenerator.LakeEdge), wading-shallow at the edge, deeper in the middle.
+    /// </summary>
+    public struct Lake
+    {
+        public float2 Centre;
+        public float Radius;
+        /// <summary>Height of the ground round it (a terrace level).</summary>
+        public int Level;
+    }
+
+    /// <summary>
+    /// Where the lakes are: one perhaps in each LakeGrid square, at a random spot and size, kept
+    /// only where it fits (TerrainGenerator.LakeFits: flat ground of one level all round, no
+    /// lower ground it could spill onto, no river or sea near), and marked on the cells its water
+    /// and shore reach.
+    /// </summary>
+    [BurstCompile]
+    struct PlaceLakesJob : IJob
+    {
+        [ReadOnly] public NativeArray<float> Height;
+        [ReadOnly] public NativeArray<float> Flow;
+        [ReadOnly] public NativeArray<int> Downstream;
+        [ReadOnly] public NativeArray<byte> RiverNear;
+        public int2 Size;
+        public int CoastSide;
+        public float2 SeedOffset;
+        public int Version;
+        public float MinRiverFlow;
+        public NativeList<Lake> Lakes;
+        public NativeArray<short> LakeAt;
+
+        public void Execute()
+        {
+            var map = new WorldMap
+            {
+                Height = Height, Flow = Flow, Downstream = Downstream, RiverNear = RiverNear, Size = Size,
+                CoastSide = CoastSide, Version = Version, MinRiverFlow = MinRiverFlow,
+            };
+            var ctx = new TerrainContext { SeedOffset = SeedOffset, Map = map };
+            for (int i = 0; i < LakeAt.Length; i++) LakeAt[i] = -1;
+            int2 squares = Size * WorldMap.CellSize / TerrainGenerator.LakeGrid;
+            uint salt = math.hash(math.asuint(SeedOffset)) ^ 0x4C414B45u;
+            for (int sz = 0; sz < squares.y; sz++)
+            for (int sx = 0; sx < squares.x; sx++)
+            {
+                var random = Unity.Mathematics.Random.CreateFromIndex(math.hash(new uint3((uint)sx, (uint)sz, salt)));
+                if (random.NextFloat() >= TerrainGenerator.LakeChance) continue;
+                // A few spots and sizes in the square, smaller each time, until one fits.
+                float radius = 0f;
+                float2 centre = default;
+                int level = 0;
+                bool fits = false;
+                for (int t = 0; t < TerrainGenerator.LakeTries && !fits; t++)
+                {
+                    radius = math.max(TerrainGenerator.LakeMinRadius,
+                        random.NextFloat(TerrainGenerator.LakeMinRadius, TerrainGenerator.LakeMaxRadius) * (1f - t * 0.07f));
+                    centre = (new float2(sx, sz) + random.NextFloat2(new float2(0.15f), new float2(0.85f))) * TerrainGenerator.LakeGrid;
+                    fits = TerrainGenerator.LakeFits(centre, radius, ctx, out level);
+                }
+                if (!fits) continue;
+                float reach = TerrainGenerator.LakeReach(radius);
+                int2 lo = math.max(WorldMap.CellOf(centre - reach), 0), hi = math.min(WorldMap.CellOf(centre + reach), Size - 1);
+                bool free = true;
+                for (int z = lo.y; z <= hi.y && free; z++)
+                for (int x = lo.x; x <= hi.x; x++)
+                    if (LakeAt[map.Index(new int2(x, z))] >= 0) { free = false; break; }
+                if (!free) continue; // too close to the last one
+                short id = (short)Lakes.Length;
+                Lakes.Add(new Lake { Centre = centre, Radius = radius, Level = level });
+                for (int z = lo.y; z <= hi.y; z++)
+                for (int x = lo.x; x <= hi.x; x++)
+                    LakeAt[map.Index(new int2(x, z))] = id;
+            }
         }
     }
 

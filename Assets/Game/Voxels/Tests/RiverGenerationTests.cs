@@ -111,6 +111,68 @@ namespace Hearth.Voxels.Tests
             }
         }
 
+        /// <summary>Lakes: most worlds have some. Their water stands a voxel below the ground of
+        /// their level and never spills: beside every water column the ground is as high as the
+        /// water, or it is water at the same height. Reeds and lily pads grow in them.</summary>
+        [Test]
+        public void Lakes_StandStillOnTheirLevel_AndNeverSpill()
+        {
+            int lakes = 0, worlds = 0, water = 0, deep = 0, plants = 0;
+            foreach (ulong seed in Seeds)
+            {
+                using var map = WorldMap.Create(seed, Size, Allocator.TempJob);
+                if (map.Lakes.Length > 0) worlds++;
+                TerrainContext ctx = TerrainContext.For(seed, map);
+                foreach (Lake lake in map.Lakes)
+                {
+                    lakes++;
+                    int r = (int)math.ceil(TerrainGenerator.LakeWater(lake.Radius)) + 2;
+                    int2 origin = (int2)math.floor(lake.Centre) - r, count = new int2(2 * r + 1);
+                    using NativeArray<TerrainColumn> columns = TerrainPreview.ComputeColumns(ctx, origin, count, 1, Allocator.TempJob);
+                    int here = 0;
+                    for (int z = 0; z < count.y; z++)
+                    for (int x = 0; x < count.x; x++)
+                    {
+                        TerrainColumn c = columns[x + z * count.x];
+                        if (!c.HasWater) continue;
+                        here++;
+                        Assert.AreEqual(lake.Level - TerrainGenerator.RiverWaterDepth, c.WaterTop, $"seed {seed}: lake water at {origin + new int2(x, z)} a voxel below its level");
+                        if (c.WaterTop - c.Surface >= 2) deep++;
+                        if (GroundCover.TryPlant(origin + new int2(x, z), ctx, out _)) plants++;
+                        foreach (int2 d in new[] { new int2(1, 0), new int2(-1, 0), new int2(0, 1), new int2(0, -1) })
+                        {
+                            int2 n = new int2(x, z) + d;
+                            if (math.any(n < 0) || math.any(n >= count)) continue;
+                            TerrainColumn o = columns[n.x + n.y * count.x];
+                            Assert.IsTrue(o.Surface >= c.WaterTop || o.HasWater && o.WaterTop == c.WaterTop,
+                                $"seed {seed}: lake water at {origin + new int2(x, z)} (top {c.WaterTop}) spills to {origin + n} (ground {o.Surface})");
+                        }
+                    }
+                    Assert.Greater(here, 20, $"seed {seed}: the lake at {lake.Centre} holds water");
+                    water += here;
+                }
+            }
+            // Why the squares that tried for a lake got none (for tuning).
+            var why = new int[7];
+            foreach (ulong seed in Seeds)
+            {
+                using var map = WorldMap.Create(seed, Size, Allocator.TempJob);
+                TerrainContext ctx = TerrainContext.For(seed, map);
+                for (int z = 0; z < Size.y / TerrainGenerator.LakeGrid; z++)
+                for (int x = 0; x < Size.x / TerrainGenerator.LakeGrid; x++)
+                for (int k = 0; k < 4; k++)
+                {
+                    float2 c = (new float2(x, z) + 0.25f + 0.5f * new float2(k & 1, k >> 1)) * TerrainGenerator.LakeGrid;
+                    why[TerrainGenerator.LakeFit(c, 11f, ctx, out _)]++;
+                }
+            }
+            UnityEngine.Debug.Log($"[lakes] fit {why[0]}, edge {why[1]}, shore {why[2]}, river {why[3]}, spill {why[4]}, hill {why[5]}, uneven {why[6]}");
+            UnityEngine.Debug.Log($"[lakes] {lakes} lakes in {Seeds.Length} worlds, {water} columns of water ({deep} deeper), {plants} reeds and lily pads");
+            Assert.GreaterOrEqual(worlds, Seeds.Length - 1, "most worlds have lakes");
+            Assert.Greater(deep, water / 4, "deeper in the middle");
+            Assert.Greater(plants, 0, "reeds and lily pads grow in the lakes");
+        }
+
         /// <summary>Mountains stand out. Up a mountain the levels come in half steps,
         /// so the highest ground climbs through many ledges; the peaks are snowy, their slopes rock.</summary>
         [Test]

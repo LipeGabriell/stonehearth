@@ -150,8 +150,9 @@ namespace Hearth.Client
             }
         }
 
-        /// <summary>The fish of the rivers around a place: along each river segment near it, one to
-        /// three (more in bigger rivers) where the ground holds water and no rock.</summary>
+        /// <summary>The fish of the rivers and lakes around a place: along each river segment near
+        /// it, one to three (more in bigger rivers) where the ground holds water and no rock; in a
+        /// lake a few in its deeper water.</summary>
         void Look(Unity.Entities.EntityManager em, Vector3 focus)
         {
             _fish.Clear();
@@ -198,6 +199,29 @@ namespace Hearth.Client
                         Home = new Vector3(p.x, column.WaterTop + 0.45f, p.y),
                         Along = along,
                         Phase = ((h >> 16) & 0xFF) / 255f * 20f,
+                        Kind = (int)((h >> 24) % 3),
+                    });
+                }
+            }
+            // The lakes near: a few fish each, more in the bigger ones, wandering to and fro.
+            for (int l = 0; l < map.Lakes.Length && _fish.Count < MostFish; l++)
+            {
+                Lake lake = map.Lakes[l];
+                if (math.distance(lake.Centre, new float2(focus.x, focus.z)) > Reach + lake.Radius) continue;
+                int count = 2 + (int)(lake.Radius / 5f);
+                for (int k = 0; k < count && _fish.Count < MostFish; k++)
+                {
+                    uint h = math.hash(new int3((int)lake.Centre.x, (int)lake.Centre.y, k * 7 + 5));
+                    float angle = (h & 0xFFFF) / 65536f * 2f * math.PI, far = ((h >> 16) & 0xFF) / 255f * 0.7f;
+                    float2 p = lake.Centre + new float2(math.cos(angle), math.sin(angle)) * lake.Radius * far;
+                    TerrainColumn column = TerrainGenerator.Column((int)math.floor(p.x), (int)math.floor(p.y), ctx);
+                    if (!column.HasWater || column.WaterTop - column.Surface < 2) continue; // in the deeper water
+                    float turn = angle + 1.3f;
+                    _fish.Add(new Fish
+                    {
+                        Home = new Vector3(p.x, column.WaterTop + 0.45f, p.y),
+                        Along = new Vector2(math.cos(turn), math.sin(turn)),
+                        Phase = ((h >> 8) & 0xFF) / 255f * 20f,
                         Kind = (int)((h >> 24) % 3),
                     });
                 }
