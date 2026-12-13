@@ -155,6 +155,46 @@ namespace Hearth.Voxels.Tests
             }
         }
 
+        /// <summary>Materials brought to a workbench and not yet used are never lost on saving:
+        /// both of them come back, in the hands if they are free or hold the same, else on the
+        /// ground at the villager's feet.</summary>
+        [Test]
+        public void AWorkbenchsMaterials_ComeBack_InTheHandsOrOnTheGround()
+        {
+            using var game = new Game("Bench");
+            EntityManager em = game.Em;
+            VoxelWorldConfig config = VoxelWorldBootstrap.DefaultConfig(12345);
+            VoxelWorldBootstrap.CreateWorld(em, config);
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            var banner = new int3(192, TerrainGenerator.SurfaceHeight(192, 368, ctx) + 1, 368);
+            VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, banner.xz / 16 - 1, banner.xz / 16 + 1, 1);
+            game.Tick();
+            ColonySetup.StartColony(em, banner, 3);
+            game.Tick();
+            Entity v;
+            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager)))
+            using (var all = q.ToEntityArray(Unity.Collections.Allocator.Temp))
+                v = all[0];
+            em.SetComponentData(v, new CraftBag { A = Item.Plank, NA = 3, B = Item.Stone, NB = 2 });
+            em.SetComponentData(v, new Carrying { Item = Item.Log, Count = 1 });
+            GameSave.ColonyDto dto = GameSave.Capture(em);
+            int planks = 0, stone = 0, logs = 0;
+            foreach (GameSave.VillagerDto vd in dto.villagers)
+            {
+                if (vd.carryItem == (int)Item.Plank) planks += vd.carryCount;
+                if (vd.carryItem == (int)Item.Stone) stone += vd.carryCount;
+                if (vd.carryItem == (int)Item.Log) logs += vd.carryCount;
+            }
+            foreach (GameSave.GroundDto g in dto.ground)
+            {
+                if (g.item == (int)Item.Plank) planks += g.count;
+                if (g.item == (int)Item.Stone) stone += g.count;
+            }
+            Assert.AreEqual(1, logs, "what was in the hands stays");
+            Assert.GreaterOrEqual(planks, 3, "the first material comes back");
+            Assert.GreaterOrEqual(stone, 2, "and the second");
+        }
+
         [Test]
         public void AGame_SavesAndLoads_WithItsVillageIntact()
         {

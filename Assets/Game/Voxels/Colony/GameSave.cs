@@ -332,9 +332,19 @@ namespace Hearth.Village
                 VillagerBody b = em.GetComponentData<VillagerBody>(e);
                 Carrying c = em.GetComponentData<Carrying>(e);
                 CraftBag bag = em.GetComponentData<CraftBag>(e);
-                // Whatever was brought to a station but not yet used comes back as carried items.
-                if (c.Count == 0 && bag.NA > 0) c = new Carrying { Item = bag.A, Count = bag.NA };
                 float3 p = VillagerBody.Centre(b.Feet);
+                // Whatever was brought to a station but not yet used (both materials) comes back:
+                // in the hands when they are free or hold the same, else on the ground at the
+                // villager's feet (hauled back to the stock). Nothing is lost.
+                for (int k = 0; k < 2; k++)
+                {
+                    Item item = k == 0 ? bag.A : bag.B;
+                    int count = k == 0 ? bag.NA : bag.NB;
+                    if (count <= 0) continue;
+                    if (c.Count == 0) c = new Carrying { Item = item, Count = count };
+                    else if (c.Item == item) c.Count += count;
+                    else dto.ground.Add(new GroundDto { item = (int)item, count = count, cell = new V3(b.Feet) });
+                }
                 var vd = new VillagerDto
                 {
                     name = v.Name.ToString(), id = v.Id, profession = (int)v.Profession, experience = v.Experience, look = v.Look, face = v.Face, trait = (int)v.Trait,
