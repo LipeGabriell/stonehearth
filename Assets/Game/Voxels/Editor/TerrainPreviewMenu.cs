@@ -56,7 +56,7 @@ namespace Hearth.Voxels.EditorTools
             UnityEngine.Object.DestroyImmediate(relief);
 
             using NativeArray<int> heights = TerrainPreview.ComputeHeights(ctx, int2.zero, size, Allocator.TempJob);
-            TerrainPreview.Stats stats = TerrainPreview.Measure(heights, size);
+            TerrainPreview.Stats stats = TerrainPreview.Measure(heights, size, TerrainGenerator.Mountains(worldMap.Version));
             int rivers = 0, sea = 0;
             for (int i = 0; i < worldMap.Height.Length; i++)
             {

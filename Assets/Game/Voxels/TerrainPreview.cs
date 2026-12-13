@@ -98,7 +98,7 @@ namespace Hearth.Voxels
                 $"cliffs needing stairs {Cliffs:P2}, mean cliff {MeanCliffHeight:F1} (terrace-to-terrace {MeanTerraceCliffHeight:F1}), height {MinHeight}..{MaxHeight}";
         }
 
-        public static Stats Measure(NativeArray<int> heights, int2 size)
+        public static Stats Measure(NativeArray<int> heights, int2 size, bool fine = false)
         {
             int onLevel = 0, pairs = 0, flat = 0, walkable = 0, oneVoxel = 0, cliffs = 0, terraceCliffs = 0;
             long cliffRise = 0, terraceCliffRise = 0;
@@ -109,7 +109,7 @@ namespace Hearth.Voxels
                 int c = heights[x + z * size.x];
                 minH = math.min(minH, c);
                 maxH = math.max(maxH, c);
-                if (TerrainGenerator.IsTerraceLevel(c)) onLevel++;
+                if (TerrainGenerator.IsLevel(c, fine)) onLevel++;
                 if (x + 1 < size.x) Count(c, heights[x + 1 + z * size.x]);
                 if (z + 1 < size.y) Count(c, heights[x + (z + 1) * size.x]);
             }
@@ -128,7 +128,7 @@ namespace Hearth.Voxels
                 {
                     cliffs++;
                     cliffRise += rise;
-                    if (TerrainGenerator.IsTerraceLevel(a) && TerrainGenerator.IsTerraceLevel(b))
+                    if (TerrainGenerator.IsLevel(a, fine) && TerrainGenerator.IsLevel(b, fine))
                     {
                         terraceCliffs++;
                         terraceCliffRise += rise;

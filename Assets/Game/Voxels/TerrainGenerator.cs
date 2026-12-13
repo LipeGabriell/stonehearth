@@ -33,6 +33,19 @@ namespace Hearth.Voxels
         /// <summary>Top of the water standing on this column (sea or river): water fills
         /// Surface+1..WaterTop. At or below Surface when the column is dry.</summary>
         public int WaterTop;
+        /// <summary>Generator 17: its levels come in half steps above MountainBase (see TerrainGenerator.LevelHeight).</summary>
+        public bool Fine;
+        /// <summary>Generator 17: high on a mountain, snow on top.</summary>
+        public bool SnowCap;
+        /// <summary>Generator 17: how close to a river it is, 255 at the water's edge down to 0 at
+        /// the edge of the riverside strip (TerrainGenerator.RiparianWidth): lusher, wooded, reedy.</summary>
+        public byte Riparian;
+        /// <summary>Generator 17: a river bank of sand and gravel.</summary>
+        public bool Beach;
+        /// <summary>Generator 17: a rock stands here (in a river, or a boulder on its shore).</summary>
+        public bool Boulder;
+        /// <summary>How many voxels of that rock stand above the ground (the river bed) under it.</summary>
+        public byte RockHeight;
 
         public bool HasCave => CaveHeight > 0;
         public bool HasWater => WaterTop > Surface;
@@ -182,11 +195,64 @@ namespace Hearth.Voxels
     /// </summary>
     public static class TerrainGenerator
     {
-        public const int CurrentVersion = 16;
+        public const int CurrentVersion = 17;
 
-        /// <summary>Versions this build can generate: the current one, and 15 (rivers cut at their
-        /// own level from the smooth height), so worlds saved with it keep loading as they were.</summary>
-        public static bool Supports(int version) => version == 15 || version == CurrentVersion;
+        /// <summary>Versions this build can generate: the current one, 16 (rivers following the
+        /// terraces, before the mountains) and 15 (rivers cut at their own level from the smooth
+        /// height), so worlds saved with them keep loading as they were.</summary>
+        public static bool Supports(int version) => version == 15 || version == 16 || version == CurrentVersion;
+
+        /// <summary>From generator 17: mountain ranges rise from the land, and above MountainBase the
+        /// terrace levels come in half steps, so a mountain reads as many ledges climbing to a peak.</summary>
+        public static bool Mountains(int version) => version >= 17;
+
+        /// <summary>Where half steps begin (terrace level 2): below it, the wide 12.5-voxel levels
+        /// of the lowlands, good to build on.</summary>
+        public const int MountainBase = 25;
+
+        /// <summary>Height of a level up a mountain: half a terrace step.</summary>
+        public const float MountainStep = TerraceStep / 2f;
+
+        /// <summary>Height of level k, with half steps above MountainBase when `fine`: 0, 12, 25,
+        /// 31, 37, 43, 50, 56, ... (the lowland levels 37, 50, ... are still levels).</summary>
+        public static int LevelHeight(int k, bool fine) =>
+            !fine || k <= 2 ? TerraceLevel(k) : MountainBase + (int)math.floor((k - 2) * MountainStep);
+
+        /// <summary>The level a smooth height falls in (its band), with half steps above
+        /// MountainBase when `fine`: the continuous counterpart of LevelHeight.</summary>
+        public static float LevelOf(float h, bool fine) =>
+            !fine || h < MountainBase ? h / TerraceStep : 2f + (h - MountainBase) / MountainStep;
+
+        /// <summary>Height of a map's level k (half steps if the map has mountains).</summary>
+        public static int LevelHeight(int k, in WorldMap map) => LevelHeight(k, Mountains(map.Version));
+
+        /// <summary>True if a surface height lies exactly on a level.</summary>
+        public static bool IsLevel(int height, bool fine) => LevelHeight(StepIndex(height + 1, fine), fine) == height;
+
+        /// <summary>Ground from which it is bare rock, and from which it is snow, on a mountain
+        /// (generator 17): green foothills, grey slopes, white peaks.</summary>
+        public const int MountainRockFrom = 56;
+        public const int SnowCapFrom = 81;
+
+        /// <summary>
+        /// Generator 17's mountain ranges, added to the smooth height before erosion. They rise
+        /// inland, away from the coast (`inland`: 0 at the shore, 1 at the far edge of the world),
+        /// so a world climbs from its beaches to its peaks; a low-frequency field breaks them into
+        /// massifs. Each is broad ridges (a ridged noise) with peaks along them, wide enough that
+        /// their half-step ledges are a couple of wall grains each.
+        /// </summary>
+        public static float MountainHeight(float2 p, float2 seedOffset, float inland)
+        {
+            float range = noise.snoise(p * 0.0021f + seedOffset * 0.71f + 3.3f);
+            float mask = math.saturate(math.smoothstep(-0.45f, 0.35f, range) * math.smoothstep(0.3f, 0.8f, inland) * 1.3f);
+            if (mask <= 0f) return 0f;
+            float2 warp = new float2(noise.snoise(p * 0.004f + seedOffset * 2.7f + 9.1f), noise.snoise(p * 0.004f + seedOffset * 3.1f + 2.9f)) * 30f;
+            float2 q = p + warp;
+            float ridge = 1f - math.abs(noise.snoise(q * 0.0034f + seedOffset * 1.37f + 11.1f));
+            ridge = math.pow(math.saturate(ridge), 1.4f);
+            float peaks = 0.65f + 0.35f * noise.snoise(q * 0.009f + seedOffset * 0.91f + 5.5f);
+            return mask * ridge * peaks * 85f;
+        }
 
         /// <summary>
         /// Average height of one terrace step, so of a typical cliff: 12.5 voxels, five times a
@@ -304,7 +370,7 @@ namespace Hearth.Voxels
                 sample.x = (math.floor(cell.x / (float)WallRun) * WallRun + WallRun * 0.5f) * WallGrain; // wall runs along x
             else
                 sample.y = (math.floor(cell.y / (float)WallRun) * WallRun + WallRun * 0.5f) * WallGrain; // wall runs along z
-            return (int)math.floor(ctx.Map.HeightAt(sample + EdgeWarp(sample, ctx.SeedOffset)) / TerraceStep);
+            return (int)math.floor(LevelOf(ctx.Map.HeightAt(sample + EdgeWarp(sample, ctx.SeedOffset)), Mountains(ctx.Map.Version)));
         }
 
         /// <summary>
@@ -423,6 +489,61 @@ namespace Hearth.Voxels
                 b += math.normalizesafe(b - a) * RiverMouthReach;
         }
 
+        /// <summary>From generator 17, the land around rivers lives: a wider valley floor, a strip of
+        /// riverside woods and plants (the riparian strip, see TerrainColumn.Riparian), beaches of
+        /// sand and gravel on the banks, rocks in the water and boulders along the shore.</summary>
+        public static bool Ecosystem(int version) => version >= 17;
+
+        /// <summary>A hash that mixes: Unity's math.hash of a vector is a weighted sum of its parts,
+        /// so its low bits run in straight lines across the map (plants, trees and rocks placed by it
+        /// lined up in diagonal rows). This one avalanches (MurmurHash3's finaliser).</summary>
+        public static uint Mix(uint h)
+        {
+            h ^= h >> 16;
+            h *= 0x85EBCA6Bu;
+            h ^= h >> 13;
+            h *= 0xC2B2AE35u;
+            h ^= h >> 16;
+            return h;
+        }
+
+        /// <summary>Generator 17's valley floor beyond the banks: none. A strip cut out of higher ground
+        /// beside the river rounded off around its waterfalls (the strip follows the distance to the
+        /// river), out of keeping with the straight cliffs; the river cuts only its bed and banks.</summary>
+        public const float WideRiverValley = 0f;
+
+        /// <summary>How far from a channel's edge the riverside strip reaches (its woods, reeds,
+        /// ferns, lusher grass), fading out to the edge of it.</summary>
+        public const float RiparianWidth = 16f;
+
+        /// <summary>Rocks: one may sit in each cell of this many voxels, if it falls in a river's
+        /// water (often) or on its shore (now and then).</summary>
+        const int BoulderGrain = 9;
+
+        /// <summary>A rock at this column, if one of the nearby boulder cells holds one and the
+        /// column is in its footprint: how high it stands above the ground (or the water) here,
+        /// stepped toward its edge so it looks heaped, not a box.</summary>
+        static int Boulder(float2 p, in TerrainContext ctx, float density)
+        {
+            int2 cell = (int2)math.floor(p / BoulderGrain);
+            int best = 0;
+            for (int dz = -1; dz <= 1; dz++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                int2 c = cell + new int2(dx, dz);
+                uint h = Mix(math.hash(new int3(c, (int)(ctx.SeedOffset.x * 131f) ^ 0xB01D)));
+                if ((h & 0xFFFF) / 65536f >= density) continue;
+                float2 centre = (float2)c * BoulderGrain + new float2((h >> 16) & 7, (h >> 19) & 7) + 1f;
+                float radius = 1f + ((h >> 22) & 3) * 0.5f;                 // 2 to 5 columns across
+                float2 d = math.abs(p + 0.5f - centre);
+                float edge = math.max(d.x, d.y) * 0.75f + math.min(d.x, d.y) * 0.4f; // a blunt square
+                if (edge >= radius) continue;
+                int tall = 1 + (int)((h >> 25) & 1) + (radius > 1.9f ? 1 : 0);
+                best = math.max(best, edge < radius * 0.5f ? tall : math.max(1, tall - 1));
+            }
+            return best;
+        }
+
         /// <summary>Width of the banks either side of a channel, kept at the river's level.</summary>
         public const float RiverBanks = 2f;
 
@@ -439,10 +560,23 @@ namespace Hearth.Voxels
         /// those; and whether it is close enough for clay.
         /// </summary>
         static bool RiverShape(float2 p, in TerrainContext ctx, int groundIndex, out int channel, out int banks, out int valley, out bool clay)
+            => RiverShape(p, ctx, groundIndex, out channel, out banks, out valley, out clay, out _, out _);
+
+        /// <summary>RiverShape, also saying (generator 17) how far the column is from the nearest
+        /// channel's edge, within RiparianWidth (float.MaxValue beyond), and that channel's level:
+        /// the strip of riverside life, and the wider valley floor of generator 17.</summary>
+        static bool RiverShape(float2 p, in TerrainContext ctx, int groundIndex, out int channel, out int banks, out int valley, out bool clay,
+            out float shore, out int shoreLevel)
         {
             ref readonly WorldMap map = ref ctx.Map;
             channel = banks = valley = int.MaxValue;
             clay = false;
+            shore = float.MaxValue;
+            shoreLevel = int.MaxValue;
+            bool eco = Ecosystem(map.Version);
+            float valleyWidth = eco ? WideRiverValley : RiverValley;
+            float reach = math.max(math.max(RiverBanks + valleyWidth, ClayBank), eco ? RiparianWidth : 0f);
+            int zoneMin = int.MaxValue; // generator 17: the lowest level of any river whose banks or valley reach here
             bool any = false;
             float2 centre = p + 0.5f;
             int2 cell = WorldMap.CellOf(centre);
@@ -461,10 +595,12 @@ namespace Hearth.Voxels
                 float t = math.saturate(math.dot(centre - a, ab) / length2);
                 float distance = math.distance(centre, a + ab * t);
                 float half = map.RiverHalfWidth(i);
-                if (distance >= half + math.max(RiverBanks + RiverValley, ClayBank)) continue;
+                if (distance >= half + reach) continue;
                 if (distance < half + ClayBank) clay = true;
-                if (distance >= half + RiverBanks + RiverValley) continue;
-                int level = TerraceLevel(map.RiverLevelIndex(i, t, math.sqrt(length2), groundIndex));
+                int level = LevelHeight(map.RiverLevelIndex(i, t, math.sqrt(length2), groundIndex), map);
+                if (eco && distance - half < shore) { shore = math.max(0f, distance - half); shoreLevel = level; }
+                if (distance >= half + RiverBanks + valleyWidth) continue;
+                zoneMin = math.min(zoneMin, level);
                 any = true;
                 if (distance < half) channel = math.min(channel, level);
                 else if (distance < half + RiverBanks) banks = math.min(banks, level);
@@ -473,21 +609,37 @@ namespace Hearth.Voxels
             // A column in one segment's channel and another's banks stays channel.
             if (channel != int.MaxValue) { banks = int.MaxValue; valley = int.MaxValue; }
             else if (banks != int.MaxValue) valley = int.MaxValue;
-            return any || clay;
+            // From 17 a bank or valley floor is never higher than the lowest river reaching it: where
+            // a river bends past its drop, the banks go down with it instead of standing as a pillar.
+            if (eco && channel != int.MaxValue) channel = math.min(channel, zoneMin); // its bed too: one front to the fall
+            if (eco && banks != int.MaxValue) banks = math.min(banks, zoneMin);
+            if (eco && valley != int.MaxValue) valley = math.min(valley, zoneMin);
+            return any || clay || shore != float.MaxValue;
         }
 
         /// <summary>Ground height, any cave opening under it, and the water standing on it.</summary>
         static void Shape(float2 p, in TerrainContext ctx, out int surface, out int caveFloor, out int caveHeight, out int waterTop)
-            => Shape(p, ctx, out surface, out caveFloor, out caveHeight, out waterTop, out _);
+            => Shape(p, ctx, out surface, out caveFloor, out caveHeight, out waterTop, out _, out _, out _, out int _);
 
         static void Shape(float2 p, in TerrainContext ctx, out int surface, out int caveFloor, out int caveHeight, out int waterTop, out bool bank)
+            => Shape(p, ctx, out surface, out caveFloor, out caveHeight, out waterTop, out bank, out _, out _, out int _);
+
+        /// <summary>Shape, with generator 17's riverside: how far the column is from a river's
+        /// edge (float.MaxValue if out of reach), whether it is a sandy or gravelly beach on a bank,
+        /// and how tall a rock stands on it (0: none).</summary>
+        static void Shape(float2 p, in TerrainContext ctx, out int surface, out int caveFloor, out int caveHeight, out int waterTop, out bool bank,
+            out float shore, out bool beach, out int boulder)
         {
             bank = false;
+            shore = float.MaxValue;
+            beach = false;
+            boulder = 0;
             float2 seedOffset = ctx.SeedOffset;
             // Snapped to terrace levels: flat plateaus, vertical cliffs between them, decided on
             // the WallGrain grid and cleaned by the majority filter.
             int terrace = MajorityTerraceIndex((int2)math.floor(p / WallGrain), ctx);
-            surface = TerraceLevel(terrace);
+            bool fine = Mountains(ctx.Map.Version);
+            surface = LevelHeight(terrace, fine);
             caveFloor = 0;
             caveHeight = 0;
             waterTop = int.MinValue;
@@ -560,18 +712,34 @@ namespace Hearth.Voxels
             }
             else if (ctx.Map.RiversFollowTerraces)
             {
-                if (RiverShape(p, ctx, terrace, out int channel, out int banks, out int valley, out bank))
+                if (RiverShape(p, ctx, terrace, out int channel, out int banks, out int valley, out bank, out shore, out int shoreLevel))
                 {
+                    bool eco = Ecosystem(ctx.Map.Version);
                     if (channel != int.MaxValue)
                     {
                         // The channel: bed and water below the river's level, shallow enough to wade.
                         surface = channel - FordBedDepth;
                         waterTop = channel - RiverWaterDepth;
+                        // Rocks in the water, poking out of it.
+                        int rock = eco ? Boulder(p, ctx, 0.42f) : 0;
+                        if (rock > 0) { boulder = waterTop + rock - surface; surface = waterTop + rock; }
                     }
                     else if (banks != int.MaxValue)
-                        surface = banks;                        // its banks, at its level: raised where the ground is lower, so it never spills
+                    {
+                        // Its banks, at its level. Up to 16 they are raised where the ground is lower, so
+                        // it never spills; from 17 water only cuts: a bank is cut down to the river's
+                        // level, and raised only by a low berm (a cliff's worth would stick out of the wall).
+                        if (!eco || banks <= surface || banks - surface <= CharacterScale.MaxClimb) surface = banks;
+                        beach = eco && surface == banks && noise.snoise(p * 0.11f + seedOffset * 4.3f + 61.7f) > -0.15f;
+                    }
                     else if (valley != int.MaxValue)
                         surface = math.min(surface, valley);    // a strip of valley floor beside it, cut out of higher ground
+                    // Now and then a boulder on the shore, on the river's own level.
+                    if (eco && channel == int.MaxValue && shore < RiparianWidth * 0.6f && surface == shoreLevel)
+                    {
+                        int rock = Boulder(p + 4.5f, ctx, 0.14f);
+                        if (rock > 0) { surface += rock; boulder = rock; beach = false; }
+                    }
                 }
             }
             else if (RiverScan(p, ctx, ClayBank, out int riverLevel, out bank))
@@ -677,14 +845,15 @@ namespace Hearth.Voxels
             // by digging.
             float roll = random.NextFloat();
             int depth = roll < 0.4f ? 1 : roll < 0.75f ? 2 : 3;
-            if (TerraceLevel(level) < WorldMap.SeaLevel)
+            bool fine = Mountains(ctx.Map.Version);
+            if (LevelHeight(level, fine) < WorldMap.SeaLevel)
                 return false; // under the sea
             site.Exists = true;
             site.Kind = FeatureKind.Cavern;
             site.Anchor = centre;
             site.Uphill = new float2(1f, 0f);
-            site.LowerLevel = TerraceLevel(level - depth);
-            site.UpperLevel = TerraceLevel(level);
+            site.LowerLevel = LevelHeight(level - depth, fine);
+            site.UpperLevel = LevelHeight(level, fine);
             site.ChamberRadius = random.NextFloat(10f, 14f);
             site.ChamberHeight = random.NextFloat(9f, 12f);
             site.Wiggle = random.NextFloat(0f, 1000f);
@@ -795,7 +964,7 @@ namespace Hearth.Voxels
             for (int i = 0; i < 4; i++)
             {
                 float2 candidate = origin + random.NextFloat2(new float2(0.2f), new float2(0.8f)) * FeatureCellSize;
-                float level = ctx.Map.HeightAt(candidate) / TerraceStep;
+                float level = LevelOf(ctx.Map.HeightAt(candidate), Mountains(ctx.Map.Version));
                 float distance = math.abs(level - math.round(level)); // 0 = right on a cliff line
                 if (distance < bestDistance)
                 {
@@ -846,14 +1015,15 @@ namespace Hearth.Voxels
                 }
             }
 
-            if (TerraceLevel(lowIndex) < WorldMap.SeaLevel)
+            bool fineSteps = Mountains(ctx.Map.Version);
+            if (LevelHeight(lowIndex, fineSteps) < WorldMap.SeaLevel)
                 return false; // the foot of this wall is under the sea
 
             site.Exists = true;
             site.Anchor = math.floor(best + uphill * wall) + 0.5f - uphill * 0.5f;
             site.Uphill = uphill;
-            site.LowerLevel = TerraceLevel(lowIndex);
-            site.UpperLevel = TerraceLevel(lowIndex + 1);
+            site.LowerLevel = LevelHeight(lowIndex, fineSteps);
+            site.UpperLevel = LevelHeight(lowIndex + 1, fineSteps);
             site.Wiggle = random.NextFloat(0f, 1000f);
 
             if (random.NextFloat() < ValleyShare)
@@ -882,7 +1052,7 @@ namespace Hearth.Voxels
         {
             float2 seedOffset = ctx.SeedOffset;
             float2 p = new float2(x, z);
-            Shape(p, ctx, out int surface, out int caveFloor, out int caveHeight, out int waterTop, out bool bank);
+            Shape(p, ctx, out int surface, out int caveFloor, out int caveHeight, out int waterTop, out bool bank, out float shore, out bool beach, out int boulder);
 
             // Climate fields vary over hundreds of voxels; a little fine noise breaks up the
             // borders so biomes meet along a ragged edge instead of a smooth curve.
@@ -895,14 +1065,22 @@ namespace Hearth.Voxels
                 : humidity < 0.38f && temperature > 0.45f ? Biome.Desert
                 : Biome.Temperate;
 
+            bool mountains = Mountains(ctx.Map.Version);
+            int rockyFrom = mountains ? MountainRockFrom : RockyFromHeight;
             return new TerrainColumn
             {
                 Surface = surface,
                 Biome = biome,
-                Rocky = surface >= RockyFromHeight,
+                Fine = mountains,
+                Riparian = shore == float.MaxValue ? (byte)0 : (byte)(255f * math.saturate(1f - shore / RiparianWidth)),
+                Beach = beach && surface < rockyFrom,
+                Boulder = boulder > 0,
+                RockHeight = (byte)boulder,
+                SnowCap = mountains && surface >= SnowCapFrom && waterTop <= surface,
+                Rocky = surface >= rockyFrom,
                 Patch = noise.snoise(p * 0.025f + seedOffset * 1.7f + 211.4f) > 0.35f,
                 // River banks have clay under the grass, in patches.
-                Clay = bank && biome != Biome.Desert && surface < RockyFromHeight && waterTop <= surface
+                Clay = bank && biome != Biome.Desert && surface < rockyFrom && waterTop <= surface && boulder == 0
                        && noise.snoise(p * 0.09f + seedOffset * 2.9f + 91.7f) > -0.3f,
                 CaveFloor = caveFloor,
                 CaveHeight = caveHeight,
@@ -922,6 +1100,16 @@ namespace Hearth.Voxels
             return k;
         }
 
+        /// <summary>StepIndex with half steps above MountainBase when `fine`.</summary>
+        public static int StepIndex(int y, bool fine)
+        {
+            if (!fine || y <= MountainBase) return StepIndex(y);
+            int k = 2 + (int)math.ceil((y - MountainBase) / MountainStep) - 1;
+            while (LevelHeight(k + 1, true) < y) k++;
+            while (LevelHeight(k, true) >= y) k--;
+            return k;
+        }
+
         /// <summary>
         /// Bare rock at height y. The pattern is measured inside the cliff step, so every wall in
         /// a region looks the same: light rock at the bottom of the step and just under the
@@ -930,9 +1118,9 @@ namespace Hearth.Voxels
         static ushort Rock(int y, in TerrainColumn column)
         {
             bool sandstone = column.Biome == Biome.Desert && y >= SandstoneBottom;
-            int k = StepIndex(y);
-            int floor = TerraceLevel(k);
-            int stepHeight = TerraceLevel(k + 1) - floor;
+            int k = StepIndex(y, column.Fine);
+            int floor = LevelHeight(k, column.Fine);
+            int stepHeight = LevelHeight(k + 1, column.Fine) - floor;
             int rel = y - floor - 1; // 0 = first voxel above the lower level
             int soil = column.Rocky ? 0 : SoilDepth + 1;
             bool dark = rel >= EdgeBand && rel < stepHeight - soil - EdgeBand;
@@ -943,8 +1131,14 @@ namespace Hearth.Voxels
 
         public static ushort TopBlock(in TerrainColumn column)
         {
+            if (column.Boulder)
+                return BlockIds.Stone;
             if (column.HasWater)
-                return BlockIds.Sand; // river and sea beds
+                return column.Fine && column.Patch ? BlockIds.SandDark : BlockIds.Sand; // river and sea beds (gravel patches from 17)
+            if (column.Beach)
+                return column.Patch ? BlockIds.SandDark : BlockIds.Sand;
+            if (column.SnowCap)
+                return BlockIds.Snow; // a mountain's peak, whatever the climate below
             if (column.Rocky)
                 return column.Biome == Biome.Cold ? BlockIds.Snow : Rock(column.Surface, column);
             switch (column.Biome)
@@ -952,7 +1146,8 @@ namespace Hearth.Voxels
                 case Biome.Desert: return column.Patch ? BlockIds.SandDark : BlockIds.Sand;
                 // Snow only on high ground (see Rocky above), so cold lowlands do not look speckled.
                 case Biome.Cold: return BlockIds.ColdGrass;
-                default: return column.Patch ? BlockIds.GrassDark : BlockIds.Grass;
+                // Lusher by the rivers (generator 17).
+                default: return column.Patch || column.Riparian > 150 ? BlockIds.GrassDark : BlockIds.Grass;
             }
         }
 
@@ -963,6 +1158,7 @@ namespace Hearth.Voxels
             if (column.HasCave && y > column.CaveFloor && y <= column.CaveFloor + column.CaveHeight)
                 return BlockIds.Air;
             if (y == column.Surface) return TopBlock(column);
+            if (column.Boulder && y > column.Surface - 3) return BlockIds.Stone;
             if (!column.Rocky && y >= column.Surface - SoilDepth)
                 return column.Biome == Biome.Desert ? BlockIds.Sand : column.Clay ? BlockIds.Clay : BlockIds.Dirt;
             return Rock(y, column);

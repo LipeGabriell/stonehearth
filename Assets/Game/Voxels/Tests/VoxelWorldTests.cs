@@ -90,10 +90,11 @@ namespace Hearth.Voxels.Tests
                 TerrainColumn c = columns[i];
                 // A river's bed lies at most FordBedDepth under the shore (where it meets the sea);
                 // the sea floor is a whole level or more lower.
-                bool river = c.HasWater && c.Surface >= WorldMap.SeaLevel - TerrainGenerator.FordBedDepth;
-                heights[i] = river ? c.WaterTop + TerrainGenerator.RiverWaterDepth : c.Surface;
+                bool river = c.HasWater && c.Surface >= WorldMap.SeaLevel - TerrainGenerator.FordBedDepth
+                             || c.Boulder && c.WaterTop > int.MinValue; // a rock in a river: the river's level
+                heights[i] = river ? c.WaterTop + TerrainGenerator.RiverWaterDepth : c.Surface - c.RockHeight; // boulders: the ground under them
             }
-            TerrainPreview.Stats stats = TerrainPreview.Measure(heights, size);
+            TerrainPreview.Stats stats = TerrainPreview.Measure(heights, size, TerrainGenerator.Mountains(terrain.Map.Version));
             heights.Dispose();
             UnityEngine.Debug.Log($"[terrain seed {seed}] {stats}");
 
@@ -101,8 +102,10 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(stats.Flat, 0.9f, "most neighbouring columns are level with each other");
             Assert.Less(stats.WalkableSteps, 0.0005f, "no slopes or ramps: levels meet at hard cliffs");
             Assert.Greater(stats.Cliffs, 0.005f, "cliffs that need stairs are common");
-            Assert.That(stats.MeanTerraceCliffHeight, Is.InRange(12f, 14.5f),
-                "a cliff between terrace levels averages 12.5 voxels (five 2.5-voxel villagers); a few span two levels");
+            // Lowland cliffs are a whole 12.5-voxel step (five 2.5-voxel villagers); up the mountains
+            // the ledges are half steps; a few cliffs span two levels.
+            Assert.That(stats.MeanTerraceCliffHeight, Is.InRange(8f, 14.5f),
+                "cliffs between levels: whole steps in the lowlands, half steps up the mountains");
         }
 
         /// <summary>Feature sites of the first cells x cells feature cells, read from a precomputed table.</summary>
@@ -154,7 +157,8 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(caves, 0);
             Assert.Greater(minDistance, 40f, "features never crowd each other");
             foreach (FeatureSite site in sites)
-                Assert.That(site.UpperLevel - site.LowerLevel, Is.InRange(12, 13), "a feature crosses exactly one cliff");
+                // A whole step in the lowlands, half a step up the mountains (generator 17).
+                Assert.That(site.UpperLevel - site.LowerLevel, site.LowerLevel >= TerrainGenerator.MountainBase ? Is.InRange(6, 7) : Is.InRange(12, 13), "a feature crosses exactly one cliff");
         }
 
         /// <summary>
@@ -177,8 +181,11 @@ namespace Hearth.Voxels.Tests
                     int halfWidth = (int)(u < site.Length * 0.55f ? site.HalfWidth : site.InnerHalfWidth);
                     foreach (int v in new[] { -(halfWidth - 1), 0, halfWidth - 1 })
                     {
+                        // Rivers reshape what they cross (banks, flood plain, rocks): only the notch's own floor counts.
+                        TerrainColumn floor = ColumnAt(site, u, v, ctx);
+                        if (floor.Riparian > 0 || floor.Boulder) continue;
                         inside++;
-                        if (ColumnAt(site, u, v, ctx).Surface == site.LowerLevel) flat++;
+                        if (floor.Surface == site.LowerLevel) flat++;
                     }
                     foreach (int v in new[] { -halfWidth, halfWidth })
                     {
@@ -295,8 +302,8 @@ namespace Hearth.Voxels.Tests
                 for (int x = 0; x < cells; x++)
                 for (int z = 0; z < cells; z++)
                 {
-                    h[x, z] = columns[x + z * cells].Surface;
-                    wet[x, z] = columns[x + z * cells].HasWater;
+                    h[x, z] = columns[x + z * cells].Surface - columns[x + z * cells].RockHeight; // the ground under a boulder
+                    wet[x, z] = columns[x + z * cells].HasWater || columns[x + z * cells].Riparian > 200;
                 }
 
             // River beds sit below their banks on purpose; only dry ground counts.

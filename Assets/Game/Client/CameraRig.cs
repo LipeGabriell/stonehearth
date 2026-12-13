@@ -22,8 +22,10 @@ namespace Hearth.Client
         public float Yaw = 45f;
         public float Pitch = 52f;
         public float Distance = 46f;
-        public float MinDistance = 6f, MaxDistance = 150f;
-        public float MinPitch = 8f, MaxPitch = 88f;
+        /// <summary>Zoomed all the way out the camera climbs into the clouds (Clouds.Base).</summary>
+        public float MinDistance = 6f, MaxDistance = 200f;
+        /// <summary>Down to almost level, to look across at the sky (the sun setting, the stars).</summary>
+        public float MinPitch = 2f, MaxPitch = 88f;
         public bool InputEnabled = true;
         /// <summary>When set, the camera keeps the target (a villager) in view; moving it lets go.</summary>
         public System.Func<Vector3?> Follow;

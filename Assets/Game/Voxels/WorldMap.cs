@@ -46,6 +46,10 @@ namespace Hearth.Voxels
         [ReadOnly] public NativeArray<int> RiverIn;
         [ReadOnly] public NativeArray<int> RiverOut;
         [ReadOnly] public NativeArray<float> RiverDrop;
+        /// <summary>Generator 17: how far each cell's centre is from the nearest river channel's
+        /// edge, in voxels (255 and beyond: far). Coarse, for what is rolled without looking at the
+        /// ground (how thick the riverside woods grow).</summary>
+        [ReadOnly] public NativeArray<byte> RiverNear;
         public int2 Size;
         /// <summary>Which world edge is the coast: 0 = -x, 1 = +x, 2 = -z, 3 = +z.</summary>
         public int CoastSide;
@@ -102,6 +106,7 @@ namespace Hearth.Voxels
                 RiverIn = new NativeArray<int>(follow ? n : 0, allocator),
                 RiverOut = new NativeArray<int>(follow ? n : 0, allocator),
                 RiverDrop = new NativeArray<float>(follow ? n : 0, allocator),
+                RiverNear = new NativeArray<byte>(TerrainGenerator.Ecosystem(version) ? n : 0, allocator),
                 Size = size,
                 CoastSide = PickCoastSide(seed),
                 Version = version,
@@ -112,6 +117,7 @@ namespace Hearth.Voxels
             {
                 Size = size,
                 SeedOffset = seedOffset,
+                Mountains = TerrainGenerator.Mountains(version),
                 CoastSide = map.CoastSide,
                 Height = map.Height,
                 Flow = map.Flow,
@@ -132,10 +138,26 @@ namespace Hearth.Voxels
                     In = map.RiverIn,
                     Out = map.RiverOut,
                     Drop = map.RiverDrop,
+                    Near = map.RiverNear,
                 }.Schedule(built);
             }
             built.Complete();
             return map;
+        }
+
+        /// <summary>Generator 17: how close a point is to a river, 1 at a channel's edge down to 0
+        /// RiparianWidth away (from RiverNear, interpolated between cell centres); 0 on older maps.</summary>
+        public float RiparianAt(float2 p)
+        {
+            if (RiverNear.Length == 0) return 0f;
+            float2 g = p / CellSize - 0.5f;
+            var c = (int2)math.floor(g);
+            float2 f = g - c;
+            int2 hi = Size - 1;
+            float n00 = RiverNear[Index(math.clamp(c, 0, hi))], n10 = RiverNear[Index(math.clamp(c + new int2(1, 0), 0, hi))];
+            float n01 = RiverNear[Index(math.clamp(c + new int2(0, 1), 0, hi))], n11 = RiverNear[Index(math.clamp(c + new int2(1, 1), 0, hi))];
+            float d = math.lerp(math.lerp(n00, n10, f.x), math.lerp(n01, n11, f.x), f.y);
+            return math.saturate(1f - d / TerrainGenerator.RiparianWidth);
         }
 
         /// <summary>The terrace level index a river runs at, at a point along cell i's segment
@@ -147,6 +169,9 @@ namespace Hearth.Voxels
         {
             float drop = RiverDrop[i];
             if (drop > 1f) return RiverIn[i];
+            // Generator 17: one clean line across the river where it drops; past it everything is
+            // at the lower level, cut back into the upper ground (the notch the waterfall sits in).
+            if (TerrainGenerator.Ecosystem(Version)) return t < drop ? RiverIn[i] : RiverOut[i];
             float margin = 6f / math.max(lengthInVoxels, 1f);
             if (t < drop - margin) return RiverIn[i];
             if (t > drop + margin) return RiverOut[i];
@@ -171,6 +196,7 @@ namespace Hearth.Voxels
             if (RiverIn.IsCreated) RiverIn.Dispose();
             if (RiverOut.IsCreated) RiverOut.Dispose();
             if (RiverDrop.IsCreated) RiverDrop.Dispose();
+            if (RiverNear.IsCreated) RiverNear.Dispose();
         }
     }
 
@@ -180,6 +206,8 @@ namespace Hearth.Voxels
         public int2 Size;
         public float2 SeedOffset;
         public int CoastSide;
+        /// <summary>Generator 17: mountain ranges rise from the land (TerrainGenerator.MountainHeight).</summary>
+        public bool Mountains;
         public NativeArray<float> Height;
         public NativeArray<float> Flow;
         public NativeArray<int> Downstream;
@@ -225,6 +253,8 @@ namespace Hearth.Voxels
                 // A wobbly shoreline instead of a straight one.
                 float distance = across + noise.snoise(new float2(along * 0.004f, 7.7f) + SeedOffset * 0.9f) * 60f;
                 float band = math.max(160f, span * 0.22f);
+                // Generator 17: mountain ranges, rising inland, away from the coast.
+                if (Mountains) h += TerrainGenerator.MountainHeight(p, SeedOffset, math.saturate(distance / span));
                 float toSea = math.saturate(1f - distance / band);
                 h -= toSea * toSea * 90f;                              // the coastal strip sinks into the sea
                 h -= (1f - math.saturate(distance / span)) * 20f;      // the land tilts gently toward the coast
@@ -452,9 +482,20 @@ namespace Hearth.Voxels
         public NativeArray<int> In;
         public NativeArray<int> Out;
         public NativeArray<float> Drop;
+        /// <summary>Generator 17 (empty before): each cell's distance to the nearest channel edge.</summary>
+        public NativeArray<byte> Near;
 
         /// <summary>Terrace index of the shore: TerraceLevel(-1) is the sea level.</summary>
         const int Shore = -1;
+
+        /// <summary>The terrace the river meets at a point: the ground there, or with `across` the
+        /// lowest of it and the ground that far to either side (generator 17's whole bed).</summary>
+        static int Ground(float2 p, float2 across, in TerrainContext ctx)
+        {
+            int g = TerrainGenerator.TerraceIndexAt(p, ctx);
+            if (across.x == 0f && across.y == 0f) return g;
+            return math.min(g, math.min(TerrainGenerator.TerraceIndexAt(p + across, ctx), TerrainGenerator.TerraceIndexAt(p - across, ctx)));
+        }
 
         struct HighestFirst : System.Collections.Generic.IComparer<int>
         {
@@ -488,7 +529,14 @@ namespace Hearth.Voxels
                 int i = order[k];
                 int r = Downstream[i];
                 TerrainGenerator.RiverSegment(map, i, SeedOffset, out float2 a, out float2 b);
-                int level = math.max(math.min(TerrainGenerator.TerraceIndexAt(a, ctx), arriving[i]), Shore);
+                // Generator 17: the ground is read across the whole bed, banks included (the lowest
+                // of the middle and both banks), so the river steps down as soon as any of it would
+                // hang over lower ground: it cuts back into the cliff, its waterfall in a notch,
+                // instead of running out over the edge.
+                float2 across = TerrainGenerator.Ecosystem(Version)
+                    ? math.normalizesafe(new float2(a.y - b.y, b.x - a.x)) * (map.RiverHalfWidth(i) + TerrainGenerator.RiverBanks + 1f)
+                    : float2.zero;
+                int level = math.max(math.min(Ground(a, across, ctx), arriving[i]), Shore);
                 int now = level;
                 float drop = 2f;
                 int steps = math.max(2, (int)math.ceil(math.distance(a, b) / 2f));
@@ -496,7 +544,7 @@ namespace Hearth.Voxels
                 for (int s = 1; s <= steps; s++)
                 {
                     float t = s / (float)steps;
-                    int ground = TerrainGenerator.TerraceIndexAt(math.lerp(a, b, t), ctx);
+                    int ground = Ground(math.lerp(a, b, t), across, ctx);
                     if (ground < now)
                     {
                         if (drop > 1f)
@@ -506,7 +554,7 @@ namespace Hearth.Voxels
                             for (int it = 0; it < 5; it++)
                             {
                                 float mid = (lo + hi) * 0.5f;
-                                if (TerrainGenerator.TerraceIndexAt(math.lerp(a, b, mid), ctx) < now) hi = mid;
+                                if (Ground(math.lerp(a, b, mid), across, ctx) < now) hi = mid;
                                 else lo = mid;
                             }
                             drop = hi;
@@ -519,6 +567,30 @@ namespace Hearth.Voxels
                 Out[i] = now;
                 Drop[i] = now < level ? drop : 2f;
                 if (!map.IsSea(r)) arriving[r] = math.min(arriving[r], now);
+            }
+
+            // Generator 17: how near each cell is to a river (to its channel's edge).
+            if (Near.Length == n)
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    int2 c = map.CellOfIndex(i);
+                    float2 centre = WorldMap.CellCentre(c);
+                    float best = 255f;
+                    for (int dz = -3; dz <= 3; dz++)
+                    for (int dx = -3; dx <= 3; dx++)
+                    {
+                        int2 o = c + new int2(dx, dz);
+                        if (!map.InBounds(o)) continue;
+                        int j = map.Index(o);
+                        if (!map.IsRiver(j)) continue;
+                        TerrainGenerator.RiverSegment(map, j, SeedOffset, out float2 a, out float2 b);
+                        float2 ab = b - a;
+                        float t = math.saturate(math.dot(centre - a, ab) / math.max(math.lengthsq(ab), 1e-4f));
+                        best = math.min(best, math.max(0f, math.distance(centre, a + ab * t) - map.RiverHalfWidth(j)));
+                    }
+                    Near[i] = (byte)math.min(255f, best);
+                }
             }
         }
     }

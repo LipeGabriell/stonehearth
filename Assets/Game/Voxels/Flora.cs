@@ -83,6 +83,14 @@ namespace Hearth.Voxels
             return math.hash(new int4(cell, (int)(seedOffset.x * 977f), (int)salt * 31 + (int)(seedOffset.y * 613f)));
         }
 
+        /// <summary>Hash, mixed from generator 17 (TerrainGenerator.Mix): before, trees fell in
+        /// diagonal rows; older worlds keep theirs where they stood.</summary>
+        static uint Hash(int2 cell, in TerrainContext ctx, uint salt)
+        {
+            uint h = Hash(cell, ctx.SeedOffset, salt);
+            return TerrainGenerator.Ecosystem(ctx.Map.Version) ? TerrainGenerator.Mix(h) : h;
+        }
+
         static float Unit(uint h) => (h & 0xFFFFFF) / (float)0x1000000;
 
         /// <summary>Is there a tree in this grid cell, and where. Trunks and branches never pass
@@ -130,13 +138,16 @@ namespace Hearth.Voxels
         /// and its rank. Small clearings open in the woods.</summary>
         static Roll RollCell(int2 cell, in TerrainContext ctx)
         {
-            var r = new Roll { H = Hash(cell, ctx.SeedOffset, 1) };
+            var r = new Roll { H = Hash(cell, ctx, 1) };
             r.P = cell * Grid + new int2((int)(r.H % Grid), (int)((r.H >> 8) % Grid));
             float2 fp = r.P;
             r.Forest = noise.snoise(fp * 0.012f + ctx.SeedOffset * 2.3f + 91.7f);
             float glade = noise.snoise(fp * 0.05f + ctx.SeedOffset * 1.7f - 33.1f);
             float chance = r.Forest > 0.3f ? 0.75f : r.Forest > 0f ? 0.2f : 0.025f;
-            if (r.Forest > 0f && glade > 0.6f) chance = 0f;              // a clearing
+            // Generator 17: woods line the rivers (the riparian strip), thick near the water.
+            float riparian = ctx.Map.RiparianAt(fp);
+            if (r.Forest > 0f && glade > 0.6f && riparian < 0.35f) chance = 0f; // a clearing
+            if (riparian > 0f) chance = math.max(chance, 0.2f + 0.65f * riparian);
             r.S = math.hash(new int2((int)r.H, 0x5EED));
             float roll = Unit(r.S);
             r.Size = roll < 0.05f && r.Forest > 0.2f ? TreeSize.Ancient
@@ -289,11 +300,13 @@ namespace Hearth.Voxels
                 if (n.Surface != column.Surface || n.HasWater) return false;
             }
 
-            bool pine = column.Biome == Biome.Cold || (forest > 0.45f && Unit(h >> 12) < 0.35f);
+            bool riverside = column.Riparian > 40;                       // generator 17's riparian woods
+            bool pine = column.Biome == Biome.Cold || (!riverside && forest > 0.45f && Unit(h >> 12) < 0.35f);
             // In the temperate woods, birches among the oaks; at the woods' edges and in the open,
-            // now and then a fruit tree, apples or oranges.
+            // now and then a fruit tree, apples or oranges. By the rivers, oaks and many birches.
             float species = Unit(math.hash(new int2((int)h, 0x5BEC1E)));
             TreeKind kind = pine ? TreeKind.Pine
+                : riverside ? (species > 0.55f ? TreeKind.Birch : TreeKind.Oak)
                 : forest < 0.3f && species < 0.3f ? (species < 0.15f ? TreeKind.Apple : TreeKind.Orange)
                 : forest > 0f && species > 0.75f ? TreeKind.Birch
                 : TreeKind.Oak;
@@ -352,11 +365,13 @@ namespace Hearth.Voxels
         public static bool TryBush(int2 cell, in TerrainContext ctx, out int3 voxel)
         {
             voxel = default;
-            uint h = Hash(cell, ctx.SeedOffset, 2);
-            if (Unit(h) >= 0.09f) return false;
+            uint h = Hash(cell, ctx, 2);
+            if (Unit(h) >= 0.29f) return false;
             int2 p = cell * Grid + new int2((int)((h >> 8) % Grid), (int)((h >> 16) % Grid));
             TerrainColumn column = TerrainGenerator.Column(p.x, p.y, ctx);
-            if (column.HasWater || column.Rocky || column.Biome != Biome.Temperate) return false;
+            if (column.HasWater || column.Rocky || column.Biome != Biome.Temperate || column.Boulder || column.Beach) return false;
+            // Bushes crowd the riverside (generator 17); elsewhere as before.
+            if (Unit(h) >= 0.09f + 0.2f * column.Riparian / 255f) return false;
             voxel = new int3(p.x, column.Surface + 1, p.y);
             return true;
         }

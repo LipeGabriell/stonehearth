@@ -142,6 +142,7 @@ namespace Hearth.Voxels.Tests
                 {
                     var p = (int2)math.floor(math.lerp(a, b, t));
                     TerrainColumn c = TerrainGenerator.Column(p.x, p.y, ctx);
+                    if (c.Boulder) continue; // a rock in the river, above the water
                     samples++;
                     if (!c.HasWater) continue;
                     wet++;

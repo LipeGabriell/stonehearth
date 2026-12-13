@@ -24,9 +24,10 @@ namespace Hearth.Client
         const float ScanEvery = 0.5f;
 
         NativeList<WaterFalls.Fall> _falls;
-        NativeList<Matrix4x4> _blue, _light, _white;
+        NativeList<Matrix4x4> _blue, _light, _white, _mist;
         float _nextScan;
-        static readonly Color Stream = new Color(0.52f, 0.72f, 0.93f), StreamLight = new Color(0.68f, 0.84f, 0.97f), Foam = new Color(0.94f, 0.97f, 1f);
+        static readonly Color Stream = new Color(0.52f, 0.72f, 0.93f), StreamLight = new Color(0.68f, 0.84f, 0.97f), Foam = new Color(0.94f, 0.97f, 1f),
+            MistColour = new Color(0.86f, 0.92f, 0.98f);
 
         /// <summary>For tests: the falls drawn last frame, the cubes, and what laying them out cost (ms).</summary>
         public int FallsDrawn { get; private set; }
@@ -43,6 +44,7 @@ namespace Hearth.Client
             _blue = new NativeList<Matrix4x4>(1024, Allocator.Persistent);
             _light = new NativeList<Matrix4x4>(1024, Allocator.Persistent);
             _white = new NativeList<Matrix4x4>(512, Allocator.Persistent);
+            _mist = new NativeList<Matrix4x4>(128, Allocator.Persistent);
         }
 
         void OnDisable()
@@ -51,6 +53,7 @@ namespace Hearth.Client
             if (_blue.IsCreated) _blue.Dispose();
             if (_light.IsCreated) _light.Dispose();
             if (_white.IsCreated) _white.Dispose();
+            if (_mist.IsCreated) _mist.Dispose();
         }
 
         void LateUpdate()
@@ -77,13 +80,15 @@ namespace Hearth.Client
                 Blue = _blue,
                 Light = _light,
                 White = _white,
+                Mist = _mist,
             }.Run();
             LastDrawMs = _clock.Elapsed.TotalMilliseconds;
 
             CubeFx.DrawNow(_blue.AsArray(), _blue.Length, Stream);
             CubeFx.DrawNow(_light.AsArray(), _light.Length, StreamLight);
             CubeFx.DrawNow(_white.AsArray(), _white.Length, Foam);
-            CubesDrawn = _blue.Length + _light.Length + _white.Length;
+            CubeFx.DrawNow(_mist.AsArray(), _mist.Length, MistColour);
+            CubesDrawn = _blue.Length + _light.Length + _white.Length + _mist.Length;
         }
 
         [BurstCompile]
@@ -94,13 +99,14 @@ namespace Hearth.Client
             public float3 Eye;
             /// <summary>Cubes higher than this are left out (the view is cut).</summary>
             public float Cut;
-            public NativeList<Matrix4x4> Blue, Light, White;
+            public NativeList<Matrix4x4> Blue, Light, White, Mist;
 
             public void Execute()
             {
                 Blue.Clear();
                 Light.Clear();
                 White.Clear();
+                Mist.Clear();
                 for (int f = 0; f < Falls.Length; f++)
                     LayOut(Falls[f]);
             }
@@ -124,9 +130,9 @@ namespace Hearth.Client
                 // overlapping, so the columns join into a sheet; falling at about six blocks a second,
                 // each cube keeping its shade (two blues, now and then white) and wobbling a little.
                 // Far from the eye, fewer strands.
-                const float Spacing = 0.32f, Speed = 6f;
+                const float Spacing = 0.26f, Speed = 6.5f;
                 float far = math.distance(Eye, top);
-                int strands = far < 45f ? 3 : far < 90f ? 2 : 1;
+                int strands = far < 45f ? 4 : far < 90f ? 2 : 1;
                 int count = (int)math.ceil(height / Spacing);
                 // Over a ledge the strands line up along it and leave from its edge, curving out as
                 // they fall; water already falling spreads its strands across the voxel.
@@ -149,27 +155,48 @@ namespace Hearth.Client
                         float wobble = (Hash(seed + s * 5, k - first + 99) - 0.5f) * 0.14f;
                         float2 outward = ledge ? -lip * math.min((top.y - y) / 1.5f, 1f) * 0.45f : float2.zero;
                         var p = new float3(top.x + jx + wobble + outward.x, y, top.z + jz - wobble + outward.y);
-                        if (shade < 0.16f) Cube(White, p, 0.22f);
-                        else Cube(shade < 0.58f ? Blue : Light, p, 0.3f);
+                        if (shade < 0.16f) Cube(White, p, 0.24f);
+                        else Cube(shade < 0.58f ? Blue : Light, p, 0.33f);
                     }
                 }
 
-                // Where it lands: flat squares of foam coming and going, and splashes jumping out.
-                var bottom = new float3(top.x, fall.Landing + 0.04f, top.z);
-                for (int i = 0; i < 4; i++)
+                // Where it lands, more the taller the fall: rings of foam opening out on the water,
+                // spray flying off in arcs, and mist rising in pale blocks that grow and thin.
+                var bottom = new float3(top.x - (ledge ? lip.x * 0.2f : 0f), fall.Landing + 0.04f, top.z - (ledge ? lip.y * 0.2f : 0f));
+                float power = math.saturate(height / 8f);
+                for (int i = 0; i < 3; i++)
                 {
-                    float phase = Time * 1.5f + i * 0.25f + Hash(seed, i + 70);
-                    if (phase - math.floor(phase) > 0.75f) continue;
-                    var p = bottom + new float3((Hash(seed, i + 30) - 0.5f) * 1.1f, 0f, (Hash(seed, i + 40) - 0.5f) * 1.1f);
-                    Cube(White, p, new float3(0.34f, 0.06f, 0.34f));
-                }
-                for (int i = 0; i < 6; i++)
-                {
-                    float life = Time * 2.2f + i / 6f + Hash(seed, i + 50) * 0.3f;
+                    float life = Time * 0.9f + i / 3f + Hash(seed, i + 70) * 0.2f;
                     life -= math.floor(life);
-                    float a = (i + Hash(seed, i + 90)) * math.PI / 3f;
-                    var p = bottom + new float3(math.cos(a) * life * 0.8f, life * 0.9f - life * life * 0.9f, math.sin(a) * life * 0.8f);
-                    Cube(White, p, life < 0.5f ? 0.14f : 0.09f);
+                    float r = 0.2f + life * (0.9f + power * 0.8f);
+                    for (int k = 0; k < 4; k++)
+                    {
+                        float a = k * math.PI * 0.5f + Hash(seed, i * 4 + k) * 0.6f;
+                        var p = bottom + new float3(math.cos(a) * r, 0f, math.sin(a) * r);
+                        float w = life < 0.6f ? 0.3f : 0.18f; // thinning as the ring opens
+                        Cube(White, p, new float3(w, 0.05f, w));
+                    }
+                }
+                int drops = 8 + (int)(power * 10f);
+                for (int i = 0; i < drops; i++)
+                {
+                    float life = Time * 1.8f + i / (float)drops + Hash(seed, i + 50) * 0.3f;
+                    life -= math.floor(life);
+                    float a = (i + Hash(seed, i + 90)) * 2.39996f; // spread round evenly
+                    float reach = (0.6f + Hash(seed, i + 110) * 0.8f) * (0.7f + power);
+                    float lift = (0.7f + Hash(seed, i + 130) * 0.8f) * (0.6f + power);
+                    var p = bottom + new float3(math.cos(a) * life * reach, 4f * lift * life * (1f - life), math.sin(a) * life * reach);
+                    Cube(White, p, life < 0.4f ? 0.15f : life < 0.75f ? 0.11f : 0.07f);
+                }
+                int puffs = 2 + (int)(power * 4f);
+                for (int i = 0; i < puffs; i++)
+                {
+                    float life = Time * 0.45f + i / (float)puffs + Hash(seed, i + 150) * 0.3f;
+                    life -= math.floor(life);
+                    float a = Hash(seed, i + 170) * math.PI * 2f;
+                    var p = bottom + new float3(math.cos(a) * (0.4f + life * 0.9f), 0.2f + life * (1.2f + power), math.sin(a) * (0.4f + life * 0.9f));
+                    float size = life < 0.3f ? 0.45f : life < 0.65f ? 0.62f : 0.4f; // in steps: grows, then thins away
+                    Cube(Mist, p, size);
                 }
             }
         }

@@ -26,12 +26,20 @@ namespace Hearth.Client
 
         protected override void OnCreate() => RequireForUpdate<VoxelWorldConfig>();
 
-        static string ModelOf(in GroundPlant p) => p.Kind switch
+        static string ModelOf(in GroundPlant p)
         {
-            GroundCover.Flower => "flora/flower_" + Flowers[p.Variant % Flowers.Length],
-            GroundCover.Sprout => "flora/sprout_" + p.Variant % GroundCover.Sprouts,
-            _ => "flora/tuft_" + p.Variant % GroundCover.Tufts,
-        };
+            string model = p.Kind switch
+            {
+                GroundCover.Flower => "flora/flower_" + Flowers[p.Variant % Flowers.Length],
+                GroundCover.Sprout => "flora/sprout_" + p.Variant % GroundCover.Sprouts,
+                GroundCover.Reed => "flora/reed_" + p.Variant % GroundCover.Reeds,
+                GroundCover.Fern => "flora/fern_" + p.Variant % GroundCover.Ferns,
+                GroundCover.LilyPad => "flora/lilypad_" + p.Variant % GroundCover.LilyPads,
+                _ => "flora/tuft_" + p.Variant % GroundCover.Tufts,
+            };
+            // A riverside plant whose model is not in yet is drawn as a tuft of grass.
+            return p.Kind >= GroundCover.Reed && !VoxArt.Has(model) ? "flora/tuft_" + p.Variant % GroundCover.Tufts : model;
+        }
 
         protected override void OnUpdate()
         {
@@ -58,12 +66,15 @@ namespace Hearth.Client
                     var at = new Vector3(p.Cell.x + 0.5f, p.Cell.y, p.Cell.z + 0.5f);
                     if ((at - focus).sqrMagnitude > Reach * Reach) continue;
                     if (ViewSlice.HidesThingAt(p.Cell.y)) continue;
-                    if (!GroundCover.Standing(ref reader, p.Cell)) continue;
+                    if (!GroundCover.Standing(ref reader, p)) continue;
                     uint h = math.hash(p.Cell);
                     // Off the block's middle a little, so they do not line up with the grid.
                     at += new Vector3(((h >> 4) % 5 - 2) * 0.1f, 0.1f, ((h >> 8) % 5 - 2) * 0.1f);
                     // Leaning with the wind (from its foot), turned a quarter turn of its own.
-                    Add(ModelOf(p), Matrix4x4.TRS(at, Wind.Lean(at) * Quaternion.Euler(0f, h % 4 * 90f, 0f), Vector3.one * Scale));
+                    // Lily pads float (a slow bob on the water); everything else leans with the wind.
+                    Quaternion lean = p.Kind == GroundCover.LilyPad ? Quaternion.identity : Wind.Lean(at);
+                    if (p.Kind == GroundCover.LilyPad) at.y += Mathf.Sin(Wind.Time * 1.1f + h % 7) * 0.03f - 0.08f;
+                    Add(ModelOf(p), Matrix4x4.TRS(at, lean * Quaternion.Euler(0f, h % 4 * 90f, 0f), Vector3.one * Scale));
                 }
             }
             foreach (var pair in _batches)

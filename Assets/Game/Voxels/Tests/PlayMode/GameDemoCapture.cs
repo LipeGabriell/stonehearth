@@ -153,6 +153,91 @@ namespace Hearth.Voxels.Tests
         }
 
         /// <summary>
+        /// The sky and the land's shape: looking across to the horizon by day (the sky in bands,
+        /// the square sun, the clouds), zoomed out into the clouds, the mountains from above, the
+        /// sunset, and the night (the square moon and stars).
+        /// </summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator SkyCloudsAndMountains()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = bootstrap.Banner;
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var rig = cam.GetComponent<CameraRig>();
+            rig.JumpTo(new Vector3(banner.x, banner.y, banner.z));
+
+            IEnumerator At(float hour, float yaw, float pitch, float distance, string file)
+            {
+                // Clear weather, so the sky is the sky's own colour.
+                using (var wq = em.CreateEntityQuery(typeof(Weather)))
+                    if (!wq.IsEmpty)
+                    {
+                        Weather w = wq.GetSingleton<Weather>();
+                        w.Kind = WeatherKind.Clear;
+                        w.Raining = false;
+                        w.Until = double.MaxValue;
+                        wq.SetSingleton(w);
+                    }
+                Entity colony = Colony.Ensure(em);
+                WorldTime time = em.GetComponentData<WorldTime>(colony);
+                time.Seconds = (time.Day - 1) * WorldTime.DayLength + WorldTime.DayLength * hour / 24.0;
+                em.SetComponentData(colony, time);
+                rig.SetView(yaw, pitch, distance);
+                for (int i = 0; i < 150; i++) yield return null;
+                yield return Capture(file);
+            }
+            Colony.SetClock(em, new ColonyClock { TimeScale = 0.01f });
+            for (int i = 0; i < 200; i++) yield return null;
+            // The sun rises around yaw 147 and sets around yaw 35 (DayNight.SkyDirection).
+            yield return At(9.5f, 150f, 3f, 30f, "sky-day.png");
+            yield return At(6.6f, 147f, 3f, 30f, "sky-sunrise.png");
+            yield return At(9.5f, 150f, 22f, 200f, "sky-clouds-high.png");
+            yield return At(11f, 60f, 45f, 120f, "world-mountains.png");
+            // Toward the setting sun from over the village's clearing (the focus a little ahead of it).
+            rig.JumpTo(new Vector3(banner.x + Mathf.Sin(35f * Mathf.Deg2Rad) * 22f, banner.y, banner.z + Mathf.Cos(35f * Mathf.Deg2Rad) * 22f));
+            yield return At(19.3f, 35f, 10f, 60f, "sky-sunset.png");
+            rig.JumpTo(new Vector3(banner.x, banner.y, banner.z));
+            yield return At(23.5f, 150f, 2f, 30f, "sky-night.png");
+
+            // The riverside: the river nearest the village, then the nearest waterfall.
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            WorldMap map = ctx.Map;
+            float2 home = banner.xz;
+            int nearest = -1, fall = -1;
+            float best = float.MaxValue, bestFall = float.MaxValue;
+            for (int i = 0; i < map.Height.Length; i++)
+            {
+                if (!map.IsRiver(i)) continue;
+                TerrainGenerator.RiverSegment(map, i, ctx.SeedOffset, out float2 a, out float2 b);
+                float d = math.distance(a, home);
+                if (d < best && map.Flow[i] > 150f) { best = d; nearest = i; }
+                if (map.RiverDrop[i] <= 1f && d < bestFall) { bestFall = d; fall = i; }
+            }
+            foreach ((int cell, string file, float yaw, float pitch, float distance) in new[] { (nearest, "river-life.png", 30f, 38f, 26f), (fall, "waterfall-life.png", 20f, 34f, 42f), (nearest, "river-woods.png", 200f, 28f, 48f) })
+            {
+                if (cell < 0) continue;
+                TerrainGenerator.RiverSegment(map, cell, ctx.SeedOffset, out float2 a, out float2 b);
+                float2 p = cell == fall ? math.lerp(a, b, map.RiverDrop[cell]) : a;
+                TerrainColumn column = TerrainGenerator.Column((int)p.x, (int)p.y, ctx);
+                var config = em.CreateEntityQuery(typeof(VoxelWorldConfig)).GetSingleton<VoxelWorldConfig>();
+                int2 sub = (int2)p / config.SubchunkSize.xz;
+                VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, sub - 3, sub + 3);
+                for (int i = 0; i < 60; i++) yield return null;
+                rig.JumpTo(new Vector3(p.x, column.TopHeight, p.y));
+                yield return At(10.5f, yaw, pitch, distance, file);
+            }
+        }
+
+        /// <summary>
         /// The caves of the world: a cave mouth from outside (ore showing in the cliff), then its
         /// network cut open from above once explored, and the same for a deep cavern.
         /// </summary>

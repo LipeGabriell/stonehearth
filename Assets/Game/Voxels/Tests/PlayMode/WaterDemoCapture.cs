@@ -172,7 +172,7 @@ namespace Hearth.Voxels.Tests
             float2 fall = math.lerp(a, b, map.RiverDrop[best]);
             float2 dir = math.normalize(b - a);
             float2 side = new float2(-dir.y, dir.x);
-            int top = TerrainGenerator.TerraceLevel(map.RiverIn[best]), bottom = TerrainGenerator.TerraceLevel(map.RiverOut[best]);
+            int top = TerrainGenerator.LevelHeight(map.RiverIn[best], map), bottom = TerrainGenerator.LevelHeight(map.RiverOut[best], map);
             Debug.Log($"[WaterDemoCapture] river drop at {fall}, flow {bestFlow:F0}, level {top} -> {bottom}");
 
             int2 column = (int2)fall / config.SubchunkSize.xz;
@@ -209,6 +209,24 @@ namespace Hearth.Voxels.Tests
             yield return null;
             yield return null;
             yield return Capture("river-valley.png");
+
+            // Straight down over the drop: the plan of the cut, the banks and the wall.
+            _camera.transform.position = focus + new Vector3(0f, 34f, 0.01f);
+            _camera.transform.LookAt(focus);
+            fx.ScanNow();
+            yield return null;
+            yield return null;
+            yield return Capture("river-top.png");
+            for (int dz = -12; dz <= 12; dz += 2)
+            {
+                var row = new System.Text.StringBuilder();
+                for (int dx = -14; dx <= 14; dx++)
+                {
+                    TerrainColumn c = TerrainGenerator.Column((int)fall.x + dx, (int)fall.y + dz, ctx);
+                    row.Append(c.HasWater ? '~' : c.Boulder ? 'o' : c.Beach ? ':' : (char)('a' + Mathf.Clamp((c.Surface + 13) / 6, 0, 25)));
+                }
+                Debug.Log($"[WaterDemoCapture] plan z{dz,3}: {row}");
+            }
         }
 
         void SetUpCameraAndLight()
@@ -227,7 +245,7 @@ namespace Hearth.Voxels.Tests
             light.shadows = LightShadows.Soft;
             light.intensity = 1.25f;
             _light.transform.rotation = Quaternion.Euler(45f, -30f, 0f);
-            _camera = new GameObject("Camera");
+            _camera = new GameObject("Camera") { tag = "MainCamera" }; // the trees and plants draw for the main camera
             var cam = _camera.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.62f, 0.78f, 0.92f);

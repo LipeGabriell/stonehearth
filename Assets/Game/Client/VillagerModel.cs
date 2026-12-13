@@ -390,9 +390,10 @@ namespace Hearth.Client
             }
             else if (use == Use.Cart)
             {
-                // Both hands down and forward on the handles' grips, out past the beard.
-                right = new Vector3(5.5f, handY - 1.5f, 10.5f);
-                left = new Vector3(-5.5f, handY - 1.5f, 10.5f);
+                // Both hands down and forward, closed over the handles' grips from above (not
+                // through them), out past the beard.
+                right = new Vector3(5.5f, handY + 0.5f, 10.5f);
+                left = new Vector3(-5.5f, handY + 0.5f, 10.5f);
             }
             else if (use == Use.Stretch)
             {
