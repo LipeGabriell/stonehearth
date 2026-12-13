@@ -316,6 +316,7 @@ namespace Hearth.Voxels
 
                 Vector3 origin = (float3)VoxelMath.SubchunkOrigin(pair.Key, config.SubchunkSize);
                 Graphics.RenderMesh(renderParams, pair.Value, 0, Matrix4x4.Translate(origin));
+                DrawCounts.Terrain++;
             }
 
             foreach (int3 coord in _unloaded)
@@ -341,6 +342,7 @@ namespace Hearth.Voxels
                     continue;
                 Vector3 origin = (float3)VoxelMath.SubchunkOrigin(pair.Key, config.SubchunkSize);
                 Graphics.RenderMesh(waterParams, pair.Value, 0, Matrix4x4.Translate(origin));
+                DrawCounts.Water++;
             }
             foreach (int3 coord in _unloaded)
             {

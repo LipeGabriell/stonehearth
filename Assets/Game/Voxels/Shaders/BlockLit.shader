@@ -152,6 +152,8 @@ Shader "Hearth/Block Lit"
             #pragma multi_compile_instancing
             #pragma instancing_options renderinglayer
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"
+            // Hearth: the villagers' palettes in one atlas, each copy its own slot (VoxArt's batches).
+            #pragma multi_compile_local _ _PALETTE_ATLAS
 
             //--------------------------------------
             // Defines

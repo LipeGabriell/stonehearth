@@ -39,6 +39,10 @@ namespace Hearth.Voxels.Tests
             GameSettings.Picture = GameSettings.Quality.High;
             GameSettings.VSync = true;
             if (_scene != null) _scene.Release();
+            foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+                UnityEngine.Object.Destroy(root);
+            yield return null;
+            GameBootstrap.ResetWorld();
             yield return null;
         }
 
@@ -148,6 +152,15 @@ namespace Hearth.Voxels.Tests
                     GameSettings.CloudShadows = false;
                 }),
             };
+            // Every setting once first, unmeasured: the shaders each needs are made the first time
+            // it draws (a game built ahead of time has them ready).
+            foreach ((string name, string file, Action set) in runs)
+            {
+                cam.enabled = true;
+                set();
+                GameSettings.VSync = false;
+                for (float t = 0f; t < 1.5f; t += Time.unscaledDeltaTime) yield return null;
+            }
             var averages = new List<double>();
             foreach ((string name, string file, Action set) in runs)
             {
@@ -164,6 +177,8 @@ namespace Hearth.Voxels.Tests
                 using var drawCalls = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count", 1);
                 using var batches = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Batches Count", 1);
                 double simMs = 0, presMs = 0, draws = 0, lots = 0;
+                double terrain = 0, water = 0, parts = 0, cubes = 0, groups = 0;
+                DrawCounts.Clear();
                 for (float t = 0f; t < 12f; t += Time.unscaledDeltaTime)
                 {
                     yield return null;
@@ -172,6 +187,8 @@ namespace Hearth.Voxels.Tests
                     presMs += presentation.LastValue / 1e6;
                     draws += drawCalls.LastValue;
                     lots += batches.LastValue;
+                    terrain += DrawCounts.Terrain; water += DrawCounts.Water; parts += DrawCounts.Parts; cubes += DrawCounts.Cubes; groups += DrawCounts.Batches;
+                    DrawCounts.Clear();
                 }
                 frames.Sort();
                 double sum = 0;
@@ -182,6 +199,7 @@ namespace Hearth.Voxels.Tests
                 int n = Math.Max(1, frames.Count);
                 double rest = Math.Max(0, avg - (simMs + presMs) / n);
                 report.AppendLine($"| {name} | {1000.0 / avg:0} | {avg:0.0} | {p95:0.0} | {worst:0.0} | {slow} | {simMs / n:0.0} | {presMs / n:0.0} | {rest:0.0} | {draws / n:0} | {lots / n:0} |");
+                Debug.Log($"[Perf] {name} draws asked a frame: terrain {terrain / n:0}, water {water / n:0}, model parts {parts / n:0}, single cubes {cubes / n:0}, instanced batches {groups / n:0}");
                 Debug.Log($"[Perf] {name}: {1000.0 / avg:0} fps, {avg:0.0} ms on average, 95% {p95:0.0} ms, worst {worst:0.0} ms, {slow} frames over 33 ms, of {frames.Count}");
                 if (file != null) Save(file + ".jpg");
             }

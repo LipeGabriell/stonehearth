@@ -72,6 +72,7 @@ namespace Hearth.Client
                 receiveShadows = true,
             };
             Graphics.RenderMesh(rp, s_cube, 0, matrix);
+            DrawCounts.Cubes++;
         }
 
         /// <summary>A box by centre, size and rotation, relative to a parent matrix.</summary>

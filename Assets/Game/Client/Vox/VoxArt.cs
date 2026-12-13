@@ -39,6 +39,7 @@ namespace Hearth.Client
         public static void Init(Material terrain)
         {
             if (s_material != null || terrain == null) return;
+            RenderPipelineManager.beginContextRendering += (context, cameras) => Flush();
             EnsureData();
             s_material = new Material(terrain) { name = "VoxArt (runtime)", hideFlags = HideFlags.DontSave, enableInstancing = true };
             s_material.SetTexture(BaseMap, s_baseTexture);
@@ -135,20 +136,140 @@ namespace Hearth.Client
             return mesh;
         }
 
-        /// <summary>Draw a model with the shared palette, or a villager's palette when given.</summary>
+        // ---- batching: every model drawn this frame waits in a list by mesh, palette kind and
+        // shadows, and goes in one instanced draw (up to 1023 copies a call) just before the frame
+        // is rendered. The villagers' own palettes sit in one atlas, a slot each, the slot passed
+        // per copy (the Block Lit shader's _PALETTE_ATLAS), so the same part of everyone goes
+        // together: one draw for all the hands, one for all the heads.
+
+        /// <summary>A palette's slot in the atlas is this many texel rows: the four shading rows and
+        /// a copy of the first and last on either side (smooth shading never reaches the next slot).
+        /// Matches PALETTE_SLOT_ROWS and PALETTE_SLOTS in BlockLitForwardPass.hlsl.</summary>
+        const int SlotRows = 6, Slots = 128;
+        static Texture2D s_atlas;
+        static Material s_atlasMaterial;
+        static MaterialPropertyBlock s_atlasProps;
+        static bool s_atlasDirty;
+        static readonly Dictionary<Texture2D, int> s_slots = new Dictionary<Texture2D, int>();
+        static readonly int PaletteRow = Shader.PropertyToID("_PaletteRow");
+        static readonly float[] s_rows = new float[1023];
+
+        struct BatchKey : System.IEquatable<BatchKey>
+        {
+            public Mesh Mesh;
+            public bool Shadows, Atlas;
+            public bool Equals(BatchKey o) => Mesh == o.Mesh && Shadows == o.Shadows && Atlas == o.Atlas;
+            public override bool Equals(object o) => o is BatchKey k && Equals(k);
+            public override int GetHashCode() => (Mesh != null ? Mesh.GetHashCode() : 0) * 4 + (Shadows ? 2 : 0) + (Atlas ? 1 : 0);
+        }
+
+        sealed class Batch
+        {
+            public readonly List<Matrix4x4> Matrices = new List<Matrix4x4>();
+            public readonly List<float> Slots = new List<float>();
+        }
+
+        static readonly Dictionary<BatchKey, Batch> s_batches = new Dictionary<BatchKey, Batch>();
+        static int s_collecting = -1, s_flushed = -1;
+
+        /// <summary>The palette's slot in the atlas (copied in the first time), or -1 if it is full.</summary>
+        static int SlotOf(Texture2D palette)
+        {
+            if (s_slots.TryGetValue(palette, out int slot)) return slot;
+            if (s_slots.Count >= Slots || !palette.isReadable) return -1;
+            if (s_atlas == null)
+            {
+                s_atlas = new Texture2D(256, Slots * SlotRows, TextureFormat.RGBA32, false)
+                {
+                    name = "Villager palettes", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
+                };
+                s_atlasMaterial = new Material(s_material) { name = "VoxArt atlas (runtime)", hideFlags = HideFlags.DontSave, enableInstancing = true };
+                s_atlasMaterial.SetTexture(BaseMap, s_atlas);
+                s_atlasMaterial.EnableKeyword("_PALETTE_ATLAS");
+                s_atlasProps = new MaterialPropertyBlock();
+            }
+            slot = s_slots.Count;
+            Color32[] source = palette.GetPixels32();
+            int rows = source.Length / 256;
+            var block = new Color32[256 * SlotRows];
+            for (int r = 0; r < SlotRows; r++)
+            {
+                int from = Mathf.Clamp(r - 1, 0, rows - 1);
+                System.Array.Copy(source, from * 256, block, r * 256, 256);
+            }
+            s_atlas.SetPixels32(0, slot * SlotRows, 256, SlotRows, block);
+            s_atlasDirty = true;
+            s_slots[palette] = slot;
+            return slot;
+        }
+
+        /// <summary>Draw a model with the shared palette, or a villager's palette when given (in this
+        /// frame's batches; see Flush).</summary>
         public static void Draw(Mesh mesh, Matrix4x4 matrix, Texture2D palette = null, bool shadows = true)
         {
             if (mesh == null || s_material == null) return;
             if (Hearth.Voxels.ViewSlice.HidesThingAt(matrix.m13)) return;
             if (ClipProbe.Recording && s_paths.TryGetValue(mesh, out string path)) ClipProbe.Note(path, matrix);
-            s_props.SetTexture(BaseMap, palette != null ? palette : s_baseTexture);
-            var rp = new RenderParams(s_material)
+            int slot = palette != null && palette != s_baseTexture ? SlotOf(palette) : -2;
+            if (slot == -1)
             {
-                matProps = s_props,
-                shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off,
-                receiveShadows = true,
-            };
-            Graphics.RenderMesh(rp, mesh, 0, matrix);
+                // The atlas is full (a great many villagers): this one goes on its own.
+                s_props.SetTexture(BaseMap, palette);
+                Graphics.RenderMesh(new RenderParams(s_material) { matProps = s_props, shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off, receiveShadows = true }, mesh, 0, matrix);
+                Hearth.Voxels.DrawCounts.Parts++;
+                return;
+            }
+            // A frame whose lists were never drawn (nothing rendered it): they start again.
+            int frame = Time.frameCount;
+            if (s_collecting != frame)
+            {
+                if (s_collecting != s_flushed) ClearBatches();
+                s_collecting = frame;
+            }
+            var key = new BatchKey { Mesh = mesh, Shadows = shadows, Atlas = slot >= 0 };
+            if (!s_batches.TryGetValue(key, out Batch batch)) s_batches[key] = batch = new Batch();
+            batch.Matrices.Add(matrix);
+            if (slot >= 0) batch.Slots.Add(slot);
+            Hearth.Voxels.DrawCounts.Parts++;
+        }
+
+        static void ClearBatches()
+        {
+            foreach (Batch b in s_batches.Values) { b.Matrices.Clear(); b.Slots.Clear(); }
+        }
+
+        /// <summary>Everything drawn this frame, each model in instanced draws (called just before
+        /// the frame renders).</summary>
+        public static void Flush()
+        {
+            if (s_material == null) return;
+            if (s_atlasDirty && s_atlas != null) { s_atlas.Apply(false, false); s_atlasDirty = false; }
+            foreach (KeyValuePair<BatchKey, Batch> pair in s_batches)
+            {
+                Batch b = pair.Value;
+                int count = b.Matrices.Count;
+                if (count == 0) continue;
+                var rp = new RenderParams(pair.Key.Atlas ? s_atlasMaterial : s_material)
+                {
+                    shadowCastingMode = pair.Key.Shadows ? ShadowCastingMode.On : ShadowCastingMode.Off,
+                    receiveShadows = true,
+                };
+                for (int start = 0; start < count; start += 1023)
+                {
+                    int n = Mathf.Min(1023, count - start);
+                    if (pair.Key.Atlas)
+                    {
+                        for (int i = 0; i < n; i++) s_rows[i] = b.Slots[start + i];
+                        s_atlasProps.SetFloatArray(PaletteRow, s_rows);
+                        rp.matProps = s_atlasProps;
+                    }
+                    Graphics.RenderMeshInstanced(rp, pair.Key.Mesh, 0, b.Matrices, n, start);
+                    Hearth.Voxels.DrawCounts.Batches++;
+                }
+                b.Matrices.Clear();
+                b.Slots.Clear();
+            }
+            s_flushed = s_collecting;
         }
 
         public static void Draw(string path, Matrix4x4 matrix, Texture2D palette = null, bool shadows = true) =>
@@ -163,7 +284,10 @@ namespace Hearth.Client
             s_props.SetTexture(BaseMap, s_baseTexture);
             var rp = new RenderParams(s_material) { matProps = s_props, shadowCastingMode = ShadowCastingMode.On, receiveShadows = true };
             for (int start = 0; start < matrices.Count; start += 1023)
+            {
                 Graphics.RenderMeshInstanced(rp, mesh, 0, matrices, Mathf.Min(1023, matrices.Count - start), start);
+                Hearth.Voxels.DrawCounts.Batches++;
+            }
         }
 
         /// <summary>A see-through version, for things planned but not built yet.</summary>

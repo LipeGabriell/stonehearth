@@ -19,6 +19,16 @@
 #define REQUIRES_WORLD_SPACE_TANGENT_INTERPOLATOR 1
 #endif
 
+#if defined(_PALETTE_ATLAS)
+// Hearth: a palette's slot in the atlas is PALETTE_SLOT_ROWS texel rows (its four shading rows
+// and a copy of the first and last), PALETTE_SLOTS slots (VoxArt.SlotRows, VoxArt.Slots).
+#define PALETTE_SLOT_ROWS 6.0
+#define PALETTE_SLOTS 128.0
+UNITY_INSTANCING_BUFFER_START(PaletteProps)
+    UNITY_DEFINE_INSTANCED_PROP(float, _PaletteRow)
+UNITY_INSTANCING_BUFFER_END(PaletteProps)
+#endif
+
 struct Attributes
 {
     float4 positionOS    : POSITION;
@@ -185,6 +195,11 @@ Varyings LitPassVertexSimple(Attributes input)
         half fogFactor = 0;
 
     output.uv = TRANSFORM_TEX(input.texcoord, _BaseMap);
+#if defined(_PALETTE_ATLAS)
+    // From the model's own palette (v over its four shading rows) to its slot in the atlas.
+    float slot = UNITY_ACCESS_INSTANCED_PROP(PaletteProps, _PaletteRow);
+    output.uv.y = (slot * PALETTE_SLOT_ROWS + 1.0 + output.uv.y * 4.0) / (PALETTE_SLOT_ROWS * PALETTE_SLOTS);
+#endif
     output.positionWS.xyz = vertexInput.positionWS;
     output.positionCS = vertexInput.positionCS;
 
