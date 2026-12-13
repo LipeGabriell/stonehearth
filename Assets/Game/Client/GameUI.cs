@@ -696,6 +696,7 @@ namespace Hearth.Client
             if (world == null) return;
             UpdateNameTags();
             UpdateFieldTag();
+            UpdateCaptiveBalloons();
             UpdateMeasure(mouse);
             UpdateBulletins();
             RefreshLayer();
@@ -764,6 +765,73 @@ namespace Hearth.Client
 
         VisualElement _fieldTag;
         int _fieldTagCrop = -1;
+        readonly Dictionary<Entity, (VisualElement balloon, Entity who)> _captiveBalloons = new Dictionary<Entity, (VisualElement, Entity)>();
+
+        /// <summary>An orc carrying someone off (their basket shut): a balloon over it with the
+        /// face of whoever is inside, so one sees at once who has been taken.</summary>
+        void UpdateCaptiveBalloons()
+        {
+            if (_camera == null) return;
+            EntityManager em = Em;
+            var seen = new HashSet<Entity>();
+            using (var q = em.CreateEntityQuery(typeof(Raider)))
+            using (var raiders = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in raiders)
+                {
+                    Raider r = em.GetComponentData<Raider>(e);
+                    if (r.Carrying == Entity.Null || !em.Exists(r.Carrying) || !em.HasComponent<Hearth.Village.Villager>(r.Carrying)) continue;
+                    seen.Add(e);
+                    if (!_captiveBalloons.TryGetValue(e, out var entry) || entry.who != r.Carrying)
+                    {
+                        entry.balloon?.RemoveFromHierarchy();
+                        entry = (CaptiveBalloon(em.GetComponentData<Hearth.Village.Villager>(r.Carrying)), r.Carrying);
+                        _tags.Add(entry.balloon);
+                        _captiveBalloons[e] = entry;
+                    }
+                    Vector3 world = new Vector3(r.Position.x, r.Position.y + CharacterScale.Height + 1.1f, r.Position.z);
+                    Vector3 screen = _camera.WorldToScreenPoint(world);
+                    bool visible = screen.z > 0f && screen.z < 120f && !ViewSlice.HidesThingAt(r.Position.y);
+                    entry.balloon.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+                    if (!visible) continue;
+                    Vector2 panel = RuntimePanelUtils.ScreenToPanel(_root.panel, new Vector2(screen.x, Screen.height - screen.y));
+                    entry.balloon.style.left = panel.x - 22f;
+                    entry.balloon.style.top = panel.y - 52f;
+                }
+            var gone = new List<Entity>();
+            foreach (var pair in _captiveBalloons)
+                if (!seen.Contains(pair.Key)) { pair.Value.balloon.RemoveFromHierarchy(); gone.Add(pair.Key); }
+            foreach (Entity e in gone) _captiveBalloons.Remove(e);
+        }
+
+        /// <summary>A light square with a dark border and the face inside, a stepped point below
+        /// (pixel art: no curves).</summary>
+        static VisualElement CaptiveBalloon(Hearth.Village.Villager who)
+        {
+            var balloon = new VisualElement { pickingMode = PickingMode.Ignore };
+            balloon.style.position = Position.Absolute;
+            balloon.style.alignItems = Align.Center;
+            var box = new VisualElement { pickingMode = PickingMode.Ignore };
+            box.style.width = box.style.height = 44;
+            box.style.backgroundColor = Cozy.Paper;
+            box.style.alignItems = Align.Center;
+            box.style.justifyContent = Justify.Center;
+            Cozy.Border(box, Cozy.Barra, 3f, 2f);
+            VisualElement face = Portraits.Element(who.VisualLook, who.Profession, 36f);
+            face.pickingMode = PickingMode.Ignore;
+            box.Add(face);
+            box.tooltip = who.Name.ToString();
+            balloon.Add(box);
+            // The point: two steps narrowing down to the orc.
+            foreach (int w in new[] { 12, 6 })
+            {
+                var step = new VisualElement { pickingMode = PickingMode.Ignore };
+                step.style.width = w;
+                step.style.height = 4;
+                step.style.backgroundColor = Cozy.Barra;
+                balloon.Add(step);
+            }
+            return balloon;
+        }
 
         /// <summary>With the pointer over a field: a little tag above it with what it grows (its
         /// harvest's icon and name), so one can tell the fields apart at a glance.</summary>
