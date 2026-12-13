@@ -152,6 +152,52 @@ namespace Hearth.Voxels.Tests
             yield return Capture("game-pause.png");
         }
 
+        /// <summary>The villagers' balloons: two chatting (turn by turn, in their writing), one
+        /// better at their trade, one given a fruit, a sale at the stall.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator VillagerBalloons()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = bootstrap.Banner;
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            DevControls.SetHour(10f);
+            DevControls.SetWeather(WeatherKind.Clear);
+            VoxelReader reader = VoxelReader.Create(em);
+            Entity Spawn(string name, int2 offset, uint look)
+            {
+                Assert.IsTrue(Nav.TryStandNear(ref reader, banner.xz + offset, banner.y, 3, out int3 at), $"room for {name}");
+                return ColonySetup.SpawnVillager(em, name, at, Profession.Worker, look);
+            }
+            Entity a = Spawn("Ana", new int2(4, 4), 101u), b = Spawn("Bento", new int2(6, 4), 202u);
+            VillagerBody standsBy = em.GetComponentData<VillagerBody>(b);
+            standsBy.Position = em.GetComponentData<VillagerBody>(a).Position + new float3(2f, 0f, 0f);
+            em.SetComponentData(b, standsBy);
+            em.SetComponentData(a, new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.Chat, Entity = b, Timer = 9999f });
+            em.SetComponentData(b, new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.Chat, Entity = a, Step = 1, Timer = 9999f });
+            Entity c = Spawn("Caio", new int2(2, 8), 303u), d = Spawn("Dora", new int2(8, 8), 404u), e = Spawn("Eva", new int2(10, 5), 505u);
+            var rig = cam.GetComponent<CameraRig>();
+            rig.JumpTo(new Vector3(banner.x + 6f, banner.y, banner.z + 6f));
+            rig.SetView(150f, 42f, 30f);
+            for (int i = 0; i < 20; i++) yield return null;
+            Balloons.Cue(em, c, BalloonCueKind.LevelUp, 2);
+            Balloons.Cue(em, d, BalloonCueKind.GotFruit, 0, Item.Apple);
+            Balloons.Cue(em, e, BalloonCueKind.Sale, 12);
+            yield return new WaitForSeconds(0.6f);
+            Assert.GreaterOrEqual(GameUI.Instance.BalloonsShown, 3, "the balloons are up");
+            yield return Capture("balloons.png");
+            yield return new WaitForSeconds(1.8f); // the other one's turn
+            yield return Capture("balloons-2.png");
+        }
+
         /// <summary>A storm: dark heavy clouds, the wind blowing hard, and a bolt of lightning.</summary>
         [UnityTest, Timeout(900000)]
         public IEnumerator StormAndLightning()

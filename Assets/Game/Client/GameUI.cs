@@ -847,6 +847,7 @@ namespace Hearth.Client
             var world = World.DefaultGameObjectInjectionWorld;
             if (world == null) return;
             UpdateNameTags();
+            UpdateBalloons();
             UpdateFieldTag();
             UpdateCaptiveBalloons();
             UpdateMeasure(mouse);
@@ -866,11 +867,10 @@ namespace Hearth.Client
         /// mouse and the selected one, or all of them while Alt is held.</summary>
         bool _showAllNames;
 
-        /// <summary>Icons over the heads of villagers held up by something (no food, no tool…),
-        /// shown whether or not their name is.</summary>
-        readonly Dictionary<Entity, VisualElement> _idleIcons = new Dictionary<Entity, VisualElement>();
-        readonly Dictionary<Entity, Label> _balloons = new Dictionary<Entity, Label>();
+        /// <summary>Whose name shows now (their balloon goes above it).</summary>
+        readonly Dictionary<Entity, bool> _nameShown = new Dictionary<Entity, bool>();
 
+        /// <summary>The icon of what holds a villager up (no food, no tool…), for their balloon.</summary>
         static (string Icon, Color Colour) IdleLook(IdleReason reason) => reason switch
         {
             IdleReason.NoFood => ("icons/apple", Cozy.Terracotta),
@@ -1074,57 +1074,9 @@ namespace Hearth.Client
                 bool onScreen = screen.z > 0 && screen.z < 90f && !ViewSlice.HidesThingAt(world.y - CharacterScale.Height);
                 Vector2 panel = onScreen ? RuntimePanelUtils.ScreenToPanel(_root.panel, new Vector2(screen.x, Screen.height - screen.y)) : default;
 
-                // The reason they are stuck, over the head (above the name when it shows).
-                VillagerStatus status = em.HasComponent<VillagerStatus>(v) ? em.GetComponentData<VillagerStatus>(v) : default;
-                bool stuck = onScreen && status.IsProblem;
-                _idleIcons.TryGetValue(v, out VisualElement icon);
-                if (stuck)
-                {
-                    (string path, Color colour) = IdleLook(status.Shown);
-                    if (icon == null || (string)icon.userData != path)
-                    {
-                        icon?.RemoveFromHierarchy();
-                        icon = Cozy.Panel(Cozy.Row(0), 4f);
-                        icon.style.position = Position.Absolute;
-                        icon.style.borderLeftColor = icon.style.borderRightColor = icon.style.borderTopColor = icon.style.borderBottomColor = colour;
-                        icon.Add(Cozy.Icon(path, colour, 16f));
-                        icon.userData = path;
-                        icon.pickingMode = PickingMode.Ignore;
-                        _tags.Add(icon);
-                        _idleIcons[v] = icon;
-                    }
-                    icon.style.display = DisplayStyle.Flex;
-                    icon.style.left = panel.x - 12;
-                    icon.style.top = panel.y - (visible ? 40 : 22);
-                }
-                else if (icon != null) icon.style.display = DisplayStyle.None;
-
-                // A little balloon over people at leisure: a note for a chat, a sun by the fire,
-                // an apple handed over. Symbols only, nothing to read.
-                VillagerTask leisure = em.HasComponent<VillagerTask>(v) ? em.GetComponentData<VillagerTask>(v) : default;
-                bool atEase = onScreen && !stuck && leisure.Kind == TaskKind.Leisure && leisure.Index != Leisure.Stretch
-                              && em.GetComponentData<VillagerBody>(v).Working;
-                _balloons.TryGetValue(v, out Label balloon);
-                if (atEase)
-                {
-                    if (balloon == null)
-                    {
-                        balloon = Cozy.Text("", 16f, Cozy.WoodDark, bold: true);
-                        balloon.style.position = Position.Absolute;
-                        balloon.style.backgroundColor = Cozy.Paper;
-                        balloon.style.paddingLeft = balloon.style.paddingRight = 4;
-                        Cozy.Border(balloon, Cozy.Wood, 1f, 6f);
-                        balloon.pickingMode = PickingMode.Ignore;
-                        _tags.Add(balloon);
-                        _balloons[v] = balloon;
-                    }
-                    balloon.text = leisure.Index == Leisure.Campfire ? "☼" : leisure.Index == Leisure.GiveFruit ? "♥" : "♪";
-                    balloon.style.color = leisure.Index == Leisure.Campfire ? Cozy.Honey : Cozy.Berry;
-                    balloon.style.display = DisplayStyle.Flex;
-                    balloon.style.left = panel.x + 14;
-                    balloon.style.top = panel.y - (visible ? 34 : 18);
-                }
-                else if (balloon != null) balloon.style.display = DisplayStyle.None;
+                // Their balloons (thoughts, chats, moods, the market) are VillagerBalloons'; they
+                // sit above the name when it shows.
+                _nameShown[v] = visible;
 
                 if (!visible) continue;
                 tag.style.left = panel.x - 30;
@@ -1136,8 +1088,7 @@ namespace Hearth.Client
             {
                 _nameTags[e].RemoveFromHierarchy();
                 _nameTags.Remove(e);
-                if (_idleIcons.TryGetValue(e, out VisualElement icon)) { icon.RemoveFromHierarchy(); _idleIcons.Remove(e); }
-                if (_balloons.TryGetValue(e, out Label balloon)) { balloon.RemoveFromHierarchy(); _balloons.Remove(e); }
+                _nameShown.Remove(e);
             }
         }
     }

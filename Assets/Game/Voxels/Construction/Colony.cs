@@ -518,7 +518,7 @@ namespace Hearth.Voxels.Construction
             if (!query.IsEmpty)
                 return query.GetSingletonEntity();
             Entity entity = em.CreateEntity(typeof(ColonyStock), typeof(ColonyClock), typeof(Hearth.Village.WorldTime),
-                typeof(Hearth.Village.Treasury), typeof(Hearth.Village.HarvestOrder), typeof(Hearth.Village.ColonyMessage), typeof(Hearth.Village.ColonyUnlocks));
+                typeof(Hearth.Village.Treasury), typeof(Hearth.Village.HarvestOrder), typeof(Hearth.Village.ColonyMessage), typeof(Hearth.Village.ColonyUnlocks), typeof(Hearth.Village.BalloonCue));
             em.SetName(entity, "Colony");
             em.SetComponentData(entity, new ColonyClock { TimeScale = 1f });
             em.SetComponentData(entity, Hearth.Village.WorldTime.StartOfGame);

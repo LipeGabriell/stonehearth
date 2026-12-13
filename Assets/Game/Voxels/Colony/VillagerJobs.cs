@@ -966,6 +966,8 @@ namespace Hearth.Village
                             n.Food = math.min(1f, n.Food + ItemCatalog.FoodValue(c.Item));
                             em.SetComponentData(partner, n);
                             Thoughts.Add(em, partner, ThoughtKind.GotAFruit, _now);
+                            Balloons.Cue(em, v, BalloonCueKind.GaveFruit, 0, c.Item);
+                            Balloons.Cue(em, partner, BalloonCueKind.GotFruit, 0, c.Item);
                         }
                     }
                     Thoughts.Add(em, v, ThoughtKind.HadAChat, _now);
@@ -3081,7 +3083,11 @@ namespace Hearth.Village
                 {
                     Face(v, at);
                     int paid = Travellers.Buy(em, stall, out FixedString128Bytes bought);
-                    if (paid > 0) ColonyLog.Post(em, $"{name} comprou {bought} na barraca (+{paid} moedas).", MessageKind.Trade, at, v);
+                    if (paid > 0)
+                    {
+                        ColonyLog.Post(em, $"{name} comprou {bought} na barraca (+{paid} moedas).", MessageKind.Trade, at, v);
+                        Balloons.Cue(em, v, BalloonCueKind.Sale, paid);
+                    }
                 }
                 t.Shopped = true;
                 em.SetComponentData(v, t);

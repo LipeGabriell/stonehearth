@@ -801,6 +801,8 @@ namespace Hearth.Village
             villager.Experience += amount;
             EntityManager.SetComponentData(v, villager);
             if (Professions.Level(villager.Experience) > before && villager.Profession != Profession.Worker)
+                Balloons.Cue(EntityManager, v, BalloonCueKind.LevelUp, Professions.Level(villager.Experience));
+            if (Professions.Level(villager.Experience) > before && villager.Profession != Profession.Worker)
                 ColonyLog.Post(EntityManager, $"{villager.Name} agora é {Professions.Name(villager.Profession).ToLowerInvariant()} {Professions.LevelName(villager.Experience)}.", MessageKind.Villager, null, v);
         }
 

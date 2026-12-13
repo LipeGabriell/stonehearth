@@ -466,6 +466,7 @@ namespace Hearth.Village
             Entity bed = Travellers.FreeBed(em);
             double leave = Travellers.LeaveAt(now, bed != Entity.Null);
             em.AddComponentData(v, new Traveller { LeaveAt = leave, Exit = start, Bed = bed });
+            Balloons.Cue(em, v, BalloonCueKind.Arrived);
             em.SetComponentData(v, new VillagerNeeds { Food = 1f, Energy = 1f, Mood = 1f, Health = 1f });
             ColonyLog.Post(em, $"Um viajante, {em.GetComponentData<Villager>(v).Name}, está passando pela vila.", MessageKind.Trade, start, v);
             return v;
@@ -572,6 +573,7 @@ namespace Hearth.Village
             v.Trait = person.Trait;
             em.SetComponentData(trader, v);
             em.AddComponentData(trader, new TraderVisit { Town = town, Person = who, LeaveAt = now + WorldTime.DayLength * 0.45, Exit = start });
+            Balloons.Cue(em, trader, BalloonCueKind.Arrived);
             em.SetComponentData(trader, new VillagerNeeds { Food = 1f, Energy = 1f, Mood = 1f, Health = 1f });
             ColonyLog.Post(em, person.Visits > 1 ? $"{person.Name}, de {t.Name}, está voltando com mercadorias." : $"{person.Name}, comerciante de {t.Name}, está a caminho.", MessageKind.Trade);
             return trader;
