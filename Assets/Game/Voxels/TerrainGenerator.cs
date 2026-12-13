@@ -170,13 +170,23 @@ namespace Hearth.Voxels
     /// - Colour: ground is painted by biome (temperate, desert, cold), from large temperature and
     ///   humidity fields, with temperature dropping with altitude. The highest levels show bare
     ///   rock. Cliff faces show horizontal rock bands; flat ground has darker patches.
+    ///
+    /// Version 16: rivers follow the terraces. Streams are born up in the hills (a smaller
+    /// drainage makes a river), and each runs at the level of the ground it crosses, never back
+    /// up: it steps down exactly where the ground does, so its waterfalls pour off the cliff edges.
+    /// Banks at its level either side keep it from spilling, and a strip of valley floor beyond
+    /// them keeps it out of slots between walls. Version 15 is still generated for old saves.
     /// TerrainPreview / the Hearth > Terrain menu exports a relief map for judging a seed.
     /// Lakes come later; bump <see cref="CurrentVersion"/> whenever output for an existing seed
     /// changes.
     /// </summary>
     public static class TerrainGenerator
     {
-        public const int CurrentVersion = 15;
+        public const int CurrentVersion = 16;
+
+        /// <summary>Versions this build can generate: the current one, and 15 (rivers cut at their
+        /// own level from the smooth height), so worlds saved with it keep loading as they were.</summary>
+        public static bool Supports(int version) => version == 15 || version == CurrentVersion;
 
         /// <summary>
         /// Average height of one terrace step, so of a typical cliff: 12.5 voxels, five times a
@@ -335,12 +345,17 @@ namespace Hearth.Voxels
         }
 
         /// <summary>Terrace level index of the column containing a point, after the majority filter.</summary>
-        static int TerraceIndexAt(float2 p, in TerrainContext ctx) =>
+        internal static int TerraceIndexAt(float2 p, in TerrainContext ctx) =>
             MajorityTerraceIndex((int2)math.floor(p / WallGrain), ctx);
 
         /// <summary>Depth of a river bed below its banks, and of the water surface below the banks.</summary>
         public const int RiverBedDepth = 3;
         public const int RiverWaterDepth = 1;
+
+        /// <summary>From generator 16 the bed is only two below the banks (water a voxel deep): a
+        /// villager steps down into a river and up out of it, so rivers, now many, are fords
+        /// rather than walls across the land.</summary>
+        public const int FordBedDepth = 2;
 
         /// <summary>Where a river passes through a map cell: its centre, nudged by smooth noise
         /// so that consecutive cells make the river meander instead of running in straight
@@ -393,6 +408,74 @@ namespace Hearth.Voxels
             return level != int.MaxValue;
         }
 
+        /// <summary>How far past its last point a river that reaches the sea runs on: the map's sea
+        /// cells and the drawn shoreline do not quite agree, and it must not stop short of the water.</summary>
+        public const float RiverMouthReach = 20f;
+
+        /// <summary>Generator 16: the segment a river cell's water runs along, from its RiverPoint to
+        /// its downstream cell's, carried on past the shore when that cell is sea.</summary>
+        public static void RiverSegment(in WorldMap map, int i, float2 seedOffset, out float2 a, out float2 b)
+        {
+            int r = map.Downstream[i];
+            a = RiverPoint(map.CellOfIndex(i), seedOffset);
+            b = RiverPoint(map.CellOfIndex(r), seedOffset);
+            if (map.IsSea(r))
+                b += math.normalizesafe(b - a) * RiverMouthReach;
+        }
+
+        /// <summary>Width of the banks either side of a channel, kept at the river's level.</summary>
+        public const float RiverBanks = 2f;
+
+        /// <summary>Width of the valley floor beyond the banks: higher ground there is cut down to
+        /// the river's level, so a river never runs in a slot between walls.</summary>
+        public const float RiverValley = 4f;
+
+        /// <summary>
+        /// Generator 16: the river around a column. Each river segment near it (map cell to its
+        /// downstream cell, through RiverPoint) gives the river's level at the column's place
+        /// along it (WorldMap.RiverLevelIndex: entry level, the cliff's own edge at a drop, exit
+        /// level); where segments overlap the lowest wins. Says the level for each zone the column
+        /// is in (int.MaxValue if not): the channel, the banks beyond it, the valley floor beyond
+        /// those; and whether it is close enough for clay.
+        /// </summary>
+        static bool RiverShape(float2 p, in TerrainContext ctx, int groundIndex, out int channel, out int banks, out int valley, out bool clay)
+        {
+            ref readonly WorldMap map = ref ctx.Map;
+            channel = banks = valley = int.MaxValue;
+            clay = false;
+            bool any = false;
+            float2 centre = p + 0.5f;
+            int2 cell = WorldMap.CellOf(centre);
+            // Three cells around: a segment reaches about a cell and a half from its own cell, and a
+            // river mouth's runs on RiverMouthReach further.
+            for (int dz = -3; dz <= 3; dz++)
+            for (int dx = -3; dx <= 3; dx++)
+            {
+                int2 c = cell + new int2(dx, dz);
+                if (!map.InBounds(c)) continue;
+                int i = map.Index(c);
+                if (!map.IsRiver(i)) continue;
+                RiverSegment(map, i, ctx.SeedOffset, out float2 a, out float2 b);
+                float2 ab = b - a;
+                float length2 = math.lengthsq(ab);
+                float t = math.saturate(math.dot(centre - a, ab) / length2);
+                float distance = math.distance(centre, a + ab * t);
+                float half = map.RiverHalfWidth(i);
+                if (distance >= half + math.max(RiverBanks + RiverValley, ClayBank)) continue;
+                if (distance < half + ClayBank) clay = true;
+                if (distance >= half + RiverBanks + RiverValley) continue;
+                int level = TerraceLevel(map.RiverLevelIndex(i, t, math.sqrt(length2), groundIndex));
+                any = true;
+                if (distance < half) channel = math.min(channel, level);
+                else if (distance < half + RiverBanks) banks = math.min(banks, level);
+                else valley = math.min(valley, level);
+            }
+            // A column in one segment's channel and another's banks stays channel.
+            if (channel != int.MaxValue) { banks = int.MaxValue; valley = int.MaxValue; }
+            else if (banks != int.MaxValue) valley = int.MaxValue;
+            return any || clay;
+        }
+
         /// <summary>Ground height, any cave opening under it, and the water standing on it.</summary>
         static void Shape(float2 p, in TerrainContext ctx, out int surface, out int caveFloor, out int caveHeight, out int waterTop)
             => Shape(p, ctx, out surface, out caveFloor, out caveHeight, out waterTop, out _);
@@ -403,7 +486,8 @@ namespace Hearth.Voxels
             float2 seedOffset = ctx.SeedOffset;
             // Snapped to terrace levels: flat plateaus, vertical cliffs between them, decided on
             // the WallGrain grid and cleaned by the majority filter.
-            surface = TerraceLevel(MajorityTerraceIndex((int2)math.floor(p / WallGrain), ctx));
+            int terrace = MajorityTerraceIndex((int2)math.floor(p / WallGrain), ctx);
+            surface = TerraceLevel(terrace);
             caveFloor = 0;
             caveHeight = 0;
             waterTop = int.MinValue;
@@ -473,6 +557,22 @@ namespace Hearth.Voxels
             {
                 // Below the shore: sea floor, flooded up to the sea surface.
                 waterTop = WorldMap.SeaWaterTop;
+            }
+            else if (ctx.Map.RiversFollowTerraces)
+            {
+                if (RiverShape(p, ctx, terrace, out int channel, out int banks, out int valley, out bank))
+                {
+                    if (channel != int.MaxValue)
+                    {
+                        // The channel: bed and water below the river's level, shallow enough to wade.
+                        surface = channel - FordBedDepth;
+                        waterTop = channel - RiverWaterDepth;
+                    }
+                    else if (banks != int.MaxValue)
+                        surface = banks;                        // its banks, at its level: raised where the ground is lower, so it never spills
+                    else if (valley != int.MaxValue)
+                        surface = math.min(surface, valley);    // a strip of valley floor beside it, cut out of higher ground
+                }
             }
             else if (RiverScan(p, ctx, ClayBank, out int riverLevel, out bank))
             {

@@ -80,8 +80,21 @@ namespace Hearth.Voxels.Tests
         {
             var size = new int2(512, 512);
             using var terrain = new TestTerrain(seed, size.x);
-            using NativeArray<int> heights = TerrainPreview.ComputeHeights(terrain.Context, int2.zero, size, Allocator.TempJob);
+            // Rivers are fords, on purpose: a villager steps down into one and up out of it. The
+            // land's shape is measured with each river at its banks' height (its water a voxel
+            // below them), so the rule for the land stays: levels meet at hard cliffs.
+            using NativeArray<TerrainColumn> columns = TerrainPreview.ComputeColumns(terrain.Context, int2.zero, size, 1, Allocator.TempJob);
+            var heights = new NativeArray<int>(columns.Length, Allocator.TempJob);
+            for (int i = 0; i < columns.Length; i++)
+            {
+                TerrainColumn c = columns[i];
+                // A river's bed lies at most FordBedDepth under the shore (where it meets the sea);
+                // the sea floor is a whole level or more lower.
+                bool river = c.HasWater && c.Surface >= WorldMap.SeaLevel - TerrainGenerator.FordBedDepth;
+                heights[i] = river ? c.WaterTop + TerrainGenerator.RiverWaterDepth : c.Surface;
+            }
             TerrainPreview.Stats stats = TerrainPreview.Measure(heights, size);
+            heights.Dispose();
             UnityEngine.Debug.Log($"[terrain seed {seed}] {stats}");
 
             Assert.Greater(stats.OnTerraceLevel, 0.6f, "most ground sits on terrace levels");

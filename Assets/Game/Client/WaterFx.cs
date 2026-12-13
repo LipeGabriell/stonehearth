@@ -128,10 +128,16 @@ namespace Hearth.Client
                 float far = math.distance(Eye, top);
                 int strands = far < 45f ? 3 : far < 90f ? 2 : 1;
                 int count = (int)math.ceil(height / Spacing);
+                // Over a ledge the strands line up along it and leave from its edge, curving out as
+                // they fall; water already falling spreads its strands across the voxel.
+                bool ledge = fall.Lip.x != 0 || fall.Lip.y != 0;
+                float2 lip = fall.Lip;
+                float2 along = ledge ? new float2(-lip.y, lip.x) : new float2(1f, 1f) * 0.7071f;
                 for (int s = 0; s < strands; s++)
                 {
-                    float across = strands == 1 ? 0f : (s - (strands - 1) * 0.5f) * (0.6f / (strands - 1));
-                    float jx = across + (Hash(seed, s) - 0.5f) * 0.12f, jz = across + (Hash(seed + 7, s) - 0.5f) * 0.12f;
+                    float across = strands == 1 ? 0f : (s - (strands - 1) * 0.5f) * ((ledge ? 0.7f : 0.6f) / (strands - 1));
+                    float2 at = along * across * (ledge ? 1f : 1.4142f) + (ledge ? lip * 0.42f : float2.zero);
+                    float jx = at.x + (Hash(seed, s) - 0.5f) * 0.12f, jz = at.y + (Hash(seed + 7, s) - 0.5f) * 0.12f;
                     float phase = Time * Speed / Spacing + Hash(seed, s + 20) * 3f;
                     float offset = phase - math.floor(phase);
                     int first = (int)math.floor(phase);
@@ -141,7 +147,8 @@ namespace Hearth.Client
                         if (y < fall.Landing) break;
                         float shade = Hash(seed + s * 13, k - first);
                         float wobble = (Hash(seed + s * 5, k - first + 99) - 0.5f) * 0.14f;
-                        var p = new float3(top.x + jx + wobble, y, top.z + jz - wobble);
+                        float2 outward = ledge ? -lip * math.min((top.y - y) / 1.5f, 1f) * 0.45f : float2.zero;
+                        var p = new float3(top.x + jx + wobble + outward.x, y, top.z + jz - wobble + outward.y);
                         if (shade < 0.16f) Cube(White, p, 0.22f);
                         else Cube(shade < 0.58f ? Blue : Light, p, 0.3f);
                     }

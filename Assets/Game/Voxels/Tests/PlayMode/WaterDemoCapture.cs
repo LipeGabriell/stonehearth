@@ -141,6 +141,76 @@ namespace Hearth.Voxels.Tests
             yield return Capture("water-river.png");
         }
 
+        /// <summary>A river of generator 16 stepping down a cliff (the biggest such drop near the
+        /// middle of seed 777), side on, and the valley it runs in from higher up.</summary>
+        [UnityTest]
+        public IEnumerator RiverDownTheTerraces()
+        {
+            var world = Unity.Entities.World.DefaultGameObjectInjectionWorld;
+            EntityManager em = world.EntityManager;
+            var config = VoxelWorldBootstrap.DefaultConfig(777);
+            VoxelWorldBootstrap.CreateWorld(em, config);
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            WorldMap map = ctx.Map;
+            Assert.IsTrue(map.RiversFollowTerraces);
+
+            float2 middle = (float2)(config.WorldSizeInColumns * config.SubchunkSize.xz) / 2f;
+            int best = -1;
+            float bestFlow = -1f;
+            float2 a = default, b = default;
+            for (int i = 0; i < map.Height.Length; i++)
+            {
+                if (!map.IsRiver(i) || map.RiverDrop[i] > 1f) continue;
+                TerrainGenerator.RiverSegment(map, i, ctx.SeedOffset, out float2 sa, out float2 sb);
+                if (math.distance(sa, middle) > 200f || map.Flow[i] <= bestFlow) continue;
+                best = i;
+                bestFlow = map.Flow[i];
+                a = sa;
+                b = sb;
+            }
+            Assert.GreaterOrEqual(best, 0, "a river steps down a cliff near the middle");
+            float2 fall = math.lerp(a, b, map.RiverDrop[best]);
+            float2 dir = math.normalize(b - a);
+            float2 side = new float2(-dir.y, dir.x);
+            int top = TerrainGenerator.TerraceLevel(map.RiverIn[best]), bottom = TerrainGenerator.TerraceLevel(map.RiverOut[best]);
+            Debug.Log($"[WaterDemoCapture] river drop at {fall}, flow {bestFlow:F0}, level {top} -> {bottom}");
+
+            int2 column = (int2)fall / config.SubchunkSize.xz;
+            VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, column - 4, column + 4);
+            using (var settingsQuery = em.CreateEntityQuery(typeof(WaterSettings)))
+            {
+                var settings = settingsQuery.GetSingleton<WaterSettings>();
+                settings.FixedStepsPerUpdate = 6;
+                settingsQuery.SetSingleton(settings);
+            }
+            SetUpCameraAndLight();
+            var fx = _camera.GetComponent<Hearth.Client.WaterFx>();
+            for (int frame = 0; frame < 200; frame++)
+                yield return null;
+
+            var focus = new Vector3(fall.x, (top + bottom) * 0.5f, fall.y);
+            _camera.transform.position = focus + new Vector3(side.x * 24f + dir.x * 12f, 12f, side.y * 24f + dir.y * 12f);
+            _camera.transform.LookAt(focus);
+            fx.ScanNow();
+            yield return null;
+            yield return null;
+            Debug.Log($"[WaterDemoCapture] falls drawn {fx.FallsDrawn}, water {VoxelWorldBootstrap.TotalWater(em)} units");
+            Assert.Greater(fx.FallsDrawn, 0, "the river pours over the cliff");
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            using (var found = new Unity.Collections.NativeList<WaterFalls.Fall>(64, Unity.Collections.Allocator.Temp))
+                for (int i = 0; i < 20; i++)
+                    WaterFalls.Find(em, new int3((int)fall.x, bottom, (int)fall.y), 3, Hearth.Client.WaterFx.MostFalls, found);
+            Debug.Log($"[WaterDemoCapture] WaterFalls.Find by the river: {clock.Elapsed.TotalMilliseconds / 20:F3} ms a look, {WaterFalls.Subchunks} subchunks with water; laying out {fx.FallsDrawn} falls {fx.LastDrawMs:F3} ms");
+            yield return Capture("river-waterfall.png");
+
+            _camera.transform.position = focus + new Vector3(side.x * 40f + dir.x * 45f, 55f, side.y * 40f + dir.y * 45f);
+            _camera.transform.LookAt(focus + new Vector3(-dir.x * 10f, 0f, -dir.y * 10f));
+            fx.ScanNow();
+            yield return null;
+            yield return null;
+            yield return Capture("river-valley.png");
+        }
+
         void SetUpCameraAndLight()
         {
             _urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;

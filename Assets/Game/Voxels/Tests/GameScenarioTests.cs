@@ -250,6 +250,40 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(Hanging(), before / 3, "fruit grew back");
         }
 
+        /// <summary>The nearest point (searching outward in steps of 2) in woodland country (not rock
+        /// or desert) with level ground and no water for `radius` all round: where a player would
+        /// plant the banner.</summary>
+        static int2 DryLevelSpotNear(in TerrainContext ctx, int2 near, int radius)
+        {
+            // On the same plateau as the place asked for, if there is room there; else anywhere near.
+            int height = TerrainGenerator.Column(near.x, near.y, ctx).Surface;
+            for (int pass = 0; pass < 2; pass++)
+            for (int ring = 0; ring <= 64; ring += 2)
+            for (int dz = -ring; dz <= ring; dz += 2)
+            for (int dx = -ring; dx <= ring; dx += 2)
+            {
+                if (math.max(math.abs(dx), math.abs(dz)) != ring) continue;
+                int2 p = near + new int2(dx, dz);
+                TerrainColumn centre = TerrainGenerator.Column(p.x, p.y, ctx);
+                int surface = centre.Surface;
+                bool good = !centre.Rocky && centre.Biome == Biome.Temperate // where trees grow
+                    && (pass == 1 || surface == height);
+                for (int z = -radius; z <= radius && good; z += 2)
+                for (int x = -radius; x <= radius && good; x += 2)
+                {
+                    TerrainColumn c = TerrainGenerator.Column(p.x + x, p.y + z, ctx);
+                    good = !c.HasWater && c.Surface == surface;
+                }
+                if (good)
+                {
+                    Debug.Log($"[Scenario] banner spot {p} at {surface} (asked for {near} at {height})");
+                    return p;
+                }
+            }
+            Assert.Fail($"no dry level ground near {near}");
+            return near;
+        }
+
         [Test]
         public void FirstDay_TreesAreChopped_AndTheHouseGoesUp()
         {
@@ -278,7 +312,9 @@ namespace Hearth.Voxels.Tests
             VoxelWorldConfig config = VoxelWorldBootstrap.DefaultConfig(12345);
             VoxelWorldBootstrap.CreateWorld(em, config);
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
-            var banner = new int3(256, TerrainGenerator.SurfaceHeight(256, 224, ctx) + 1, 224);
+            // As a player would: the banner on dry, level ground (near the middle), not on a stream.
+            int2 spot = DryLevelSpotNear(ctx, new int2(256, 224), 12);
+            var banner = new int3(spot.x, TerrainGenerator.SurfaceHeight(spot.x, spot.y, ctx) + 1, spot.y);
             int2 column = banner.xz / 16;
             VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, column - 2, column + 2, 1);
             Tick();
@@ -312,7 +348,8 @@ namespace Hearth.Voxels.Tests
 
             int logsBefore = Colony.Stock(em).Log;
             VillagerSystem.LogFailures = false;
-            for (int i = 0; i < 6000; i++) // about two game days
+            // About two and a half game days at most: done when the house is.
+            for (int i = 0; i < 7500 && em.GetComponentData<ConstructionSite>(site).Status != SiteStatus.Complete; i++)
             {
                 Tick();
                 if (i % 1000 == 999)
@@ -329,6 +366,7 @@ namespace Hearth.Voxels.Tests
                     }
                 }
             }
+            for (int i = 0; i < 40; i++) Tick(); // the colony takes note (goals, moods)
             ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
             {
                 VoxelReader r = VoxelReader.Create(em);
@@ -345,9 +383,9 @@ namespace Hearth.Voxels.Tests
                 for (int y = banner.y; y <= banner.y + 3; y++)
                 {
                     var line = new System.Text.StringBuilder();
-                    for (int z = 226; z <= 234; z++)
+                    for (int z = banner.z + 2; z <= banner.z + 10; z++)
                     {
-                        for (int x = 258; x <= 268; x++) line.Append(r.Block(new int3(x, y, z)) switch { 0 => '.', 17 => 'S', 14 => 'P', 16 => 'R', _ => '#' });
+                        for (int x = banner.x + 2; x <= banner.x + 12; x++) line.Append(r.Block(new int3(x, y, z)) switch { 0 => '.', 17 => 'S', 14 => 'P', 16 => 'R', _ => '#' });
                         line.Append(' ');
                     }
                     Debug.Log($"[Scenario] y{y}: {line}");

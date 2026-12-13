@@ -39,7 +39,7 @@ namespace Hearth.Voxels
                 throw new ArgumentException("MaxY must be greater than MinY.");
             if (config.MinY % config.SubchunkSize.y != 0 || config.MaxY % config.SubchunkSize.y != 0)
                 throw new ArgumentException("MinY and MaxY must be multiples of SubchunkSize.y so subchunks align with the world's vertical limits.");
-            if (config.GeneratorVersion != TerrainGenerator.CurrentVersion)
+            if (!TerrainGenerator.Supports(config.GeneratorVersion))
                 throw new ArgumentException($"Generator version {config.GeneratorVersion} is not available (current: {TerrainGenerator.CurrentVersion}).");
         }
 
@@ -58,7 +58,7 @@ namespace Hearth.Voxels
             em.SetName(entity, "VoxelWorldConfig");
             em.SetComponentData(entity, config);
             int2 worldSize = config.WorldSizeInColumns * config.SubchunkSize.xz;
-            em.SetComponentData(entity, new WorldMapData { Map = WorldMap.Create(config.Seed, worldSize, Allocator.Persistent) });
+            em.SetComponentData(entity, new WorldMapData { Map = WorldMap.Create(config.Seed, worldSize, Allocator.Persistent, config.GeneratorVersion) });
             return entity;
         }
 

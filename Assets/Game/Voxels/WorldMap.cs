@@ -31,15 +31,32 @@ namespace Hearth.Voxels
         public const int SeaLevel = -13;
         public const int SeaWaterTop = SeaLevel - 1;
 
-        /// <summary>Drainage area, in map cells, from which a stream becomes a river. Prototype value.</summary>
-        public const float RiverMinFlow = 400f;
+        /// <summary>Drainage area, in map cells, from which a stream becomes a river: generator 15
+        /// (only the big rivers of the lowlands) and from 16 on (streams born up in the hills).</summary>
+        public const float LegacyRiverMinFlow = 400f;
+        public const float RiverMinFlow = 48f;
 
         [ReadOnly] public NativeArray<float> Height;
         [ReadOnly] public NativeArray<float> Flow;
         [ReadOnly] public NativeArray<int> Downstream;
+        /// <summary>From generator 16: the terrace level index a river runs at where it enters each
+        /// cell's segment (In), where it leaves it (Out, lower after a waterfall), and how far along
+        /// the segment (0..1) the ground drops from one to the other (above 1: no drop). Rivers
+        /// follow the terraces they cross: never uphill, and stepping down exactly at the cliffs.</summary>
+        [ReadOnly] public NativeArray<int> RiverIn;
+        [ReadOnly] public NativeArray<int> RiverOut;
+        [ReadOnly] public NativeArray<float> RiverDrop;
         public int2 Size;
         /// <summary>Which world edge is the coast: 0 = -x, 1 = +x, 2 = -z, 3 = +z.</summary>
         public int CoastSide;
+        /// <summary>The terrain generator version this map was made for.</summary>
+        public int Version;
+        /// <summary>Drainage area from which a stream is a river, for this map's version.</summary>
+        public float MinRiverFlow;
+
+        /// <summary>Rivers run along the terraces (RiverIn/Out/Drop) rather than cutting their
+        /// own level from the smooth height.</summary>
+        public bool RiversFollowTerraces => Version >= 16;
 
         public bool IsCreated => Height.IsCreated;
 
@@ -64,33 +81,76 @@ namespace Hearth.Voxels
 
         public bool IsSea(int i) => Height[i] < SeaLevel;
 
-        public bool IsRiver(int i) => Flow[i] >= RiverMinFlow && !IsSea(i) && Downstream[i] >= 0;
+        public bool IsRiver(int i) => Flow[i] >= MinRiverFlow && !IsSea(i) && Downstream[i] >= 0;
 
         /// <summary>River half width in voxels, growing with the water it carries.</summary>
         public float RiverHalfWidth(int i) => math.clamp(1f + 0.09f * math.sqrt(Flow[i]), 1.5f, 7f);
 
-        public static WorldMap Create(ulong seed, int2 worldSizeInVoxels, Allocator allocator)
+        public static WorldMap Create(ulong seed, int2 worldSizeInVoxels, Allocator allocator) =>
+            Create(seed, worldSizeInVoxels, allocator, TerrainGenerator.CurrentVersion);
+
+        public static WorldMap Create(ulong seed, int2 worldSizeInVoxels, Allocator allocator, int version)
         {
             int2 size = math.max(new int2(4), worldSizeInVoxels / CellSize);
             int n = size.x * size.y;
+            bool follow = version >= 16;
             var map = new WorldMap
             {
                 Height = new NativeArray<float>(n, allocator),
                 Flow = new NativeArray<float>(n, allocator),
                 Downstream = new NativeArray<int>(n, allocator),
+                RiverIn = new NativeArray<int>(follow ? n : 0, allocator),
+                RiverOut = new NativeArray<int>(follow ? n : 0, allocator),
+                RiverDrop = new NativeArray<float>(follow ? n : 0, allocator),
                 Size = size,
                 CoastSide = PickCoastSide(seed),
+                Version = version,
+                MinRiverFlow = follow ? RiverMinFlow : LegacyRiverMinFlow,
             };
-            new BuildWorldMapJob
+            float2 seedOffset = TerrainGenerator.SeedOffset(seed);
+            JobHandle built = new BuildWorldMapJob
             {
                 Size = size,
-                SeedOffset = TerrainGenerator.SeedOffset(seed),
+                SeedOffset = seedOffset,
                 CoastSide = map.CoastSide,
                 Height = map.Height,
                 Flow = map.Flow,
                 Downstream = map.Downstream,
-            }.Schedule().Complete();
+            }.Schedule();
+            if (follow)
+            {
+                built = new BuildRiverLevelsJob
+                {
+                    Height = map.Height,
+                    Flow = map.Flow,
+                    Downstream = map.Downstream,
+                    Size = size,
+                    CoastSide = map.CoastSide,
+                    SeedOffset = seedOffset,
+                    Version = version,
+                    MinRiverFlow = map.MinRiverFlow,
+                    In = map.RiverIn,
+                    Out = map.RiverOut,
+                    Drop = map.RiverDrop,
+                }.Schedule(built);
+            }
+            built.Complete();
             return map;
+        }
+
+        /// <summary>The terrace level index a river runs at, at a point along cell i's segment
+        /// (t = 0 at its RiverPoint, 1 at its downstream cell's), given the terrace index of the
+        /// ground there: the entry level, then right at the drop the ground's own level (so the
+        /// waterfall's edge is the cliff's edge, even where the river crosses it at a slant),
+        /// then the exit level.</summary>
+        public int RiverLevelIndex(int i, float t, float lengthInVoxels, int groundIndex)
+        {
+            float drop = RiverDrop[i];
+            if (drop > 1f) return RiverIn[i];
+            float margin = 6f / math.max(lengthInVoxels, 1f);
+            if (t < drop - margin) return RiverIn[i];
+            if (t > drop + margin) return RiverOut[i];
+            return math.clamp(groundIndex, RiverOut[i], RiverIn[i]);
         }
 
         /// <summary>One of the four world edges, from the seed (SplitMix64, so every seed bit matters).</summary>
@@ -108,6 +168,9 @@ namespace Hearth.Voxels
             if (Height.IsCreated) Height.Dispose();
             if (Flow.IsCreated) Flow.Dispose();
             if (Downstream.IsCreated) Downstream.Dispose();
+            if (RiverIn.IsCreated) RiverIn.Dispose();
+            if (RiverOut.IsCreated) RiverOut.Dispose();
+            if (RiverDrop.IsCreated) RiverDrop.Dispose();
         }
     }
 
@@ -365,6 +428,98 @@ namespace Hearth.Voxels
                 i = smallest;
             }
             return top;
+        }
+    }
+
+    /// <summary>
+    /// Generator 16: the level each river runs at along its way, from the terraces it crosses.
+    /// River cells upstream first (heights strictly fall downstream): a river enters a segment at
+    /// the lower of the ground's terrace there and the level it came down at (rivers joining take
+    /// the lower), then walks the segment: where the ground steps down, so does the river, at that
+    /// very place (found to a fraction of a voxel). It never goes back up, and never below the shore.
+    /// </summary>
+    [BurstCompile]
+    struct BuildRiverLevelsJob : IJob
+    {
+        [ReadOnly] public NativeArray<float> Height;
+        [ReadOnly] public NativeArray<float> Flow;
+        [ReadOnly] public NativeArray<int> Downstream;
+        public int2 Size;
+        public int CoastSide;
+        public float2 SeedOffset;
+        public int Version;
+        public float MinRiverFlow;
+        public NativeArray<int> In;
+        public NativeArray<int> Out;
+        public NativeArray<float> Drop;
+
+        /// <summary>Terrace index of the shore: TerraceLevel(-1) is the sea level.</summary>
+        const int Shore = -1;
+
+        struct HighestFirst : System.Collections.Generic.IComparer<int>
+        {
+            [ReadOnly] public NativeArray<float> Height;
+            public int Compare(int a, int b) => Height[b].CompareTo(Height[a]);
+        }
+
+        public void Execute()
+        {
+            var map = new WorldMap
+            {
+                Height = Height, Flow = Flow, Downstream = Downstream, Size = Size,
+                CoastSide = CoastSide, Version = Version, MinRiverFlow = MinRiverFlow,
+            };
+            var ctx = new TerrainContext { SeedOffset = SeedOffset, Map = map };
+            int n = Height.Length;
+            var arriving = new NativeArray<int>(n, Allocator.Temp);
+            var order = new NativeList<int>(256, Allocator.Temp);
+            for (int i = 0; i < n; i++)
+            {
+                arriving[i] = int.MaxValue;
+                In[i] = int.MaxValue;
+                Out[i] = int.MaxValue;
+                Drop[i] = 2f;
+                if (map.IsRiver(i)) order.Add(i);
+            }
+            order.Sort(new HighestFirst { Height = Height });
+
+            for (int k = 0; k < order.Length; k++)
+            {
+                int i = order[k];
+                int r = Downstream[i];
+                TerrainGenerator.RiverSegment(map, i, SeedOffset, out float2 a, out float2 b);
+                int level = math.max(math.min(TerrainGenerator.TerraceIndexAt(a, ctx), arriving[i]), Shore);
+                int now = level;
+                float drop = 2f;
+                int steps = math.max(2, (int)math.ceil(math.distance(a, b) / 2f));
+                float before = 0f;
+                for (int s = 1; s <= steps; s++)
+                {
+                    float t = s / (float)steps;
+                    int ground = TerrainGenerator.TerraceIndexAt(math.lerp(a, b, t), ctx);
+                    if (ground < now)
+                    {
+                        if (drop > 1f)
+                        {
+                            // Narrow down where between the two samples the ground steps down.
+                            float lo = before, hi = t;
+                            for (int it = 0; it < 5; it++)
+                            {
+                                float mid = (lo + hi) * 0.5f;
+                                if (TerrainGenerator.TerraceIndexAt(math.lerp(a, b, mid), ctx) < now) hi = mid;
+                                else lo = mid;
+                            }
+                            drop = hi;
+                        }
+                        now = math.max(ground, Shore);
+                    }
+                    before = t;
+                }
+                In[i] = level;
+                Out[i] = now;
+                Drop[i] = now < level ? drop : 2f;
+                if (!map.IsSea(r)) arriving[r] = math.min(arriving[r], now);
+            }
         }
     }
 }

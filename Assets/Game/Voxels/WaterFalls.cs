@@ -11,8 +11,9 @@ namespace Hearth.Voxels
     /// Where water is falling: water over an open voxel that is not full of water (it pours down from
     /// there, a waterfall or a trickle off a ledge). Found for the looks only (the client draws the
     /// falling water and the foam where it lands), near a place, in the subchunks that hold any
-    /// water. One Burst job does it all: scans those subchunks, keeps the top of each falling column
-    /// and follows each fall down to where it lands, across subchunks.
+    /// water. Still water standing at a drop (a generated river at a cliff) counts too: it is drawn
+    /// pouring over. One Burst job does it all: scans those subchunks, keeps the top of each falling
+    /// column and follows each fall down to where it lands, across subchunks.
     /// </summary>
     public static class WaterFalls
     {
@@ -22,6 +23,8 @@ namespace Hearth.Voxels
         {
             public int3 Top;
             public float Landing;
+            /// <summary>Toward the still water it pours from, over a ledge; zero for water already falling.</summary>
+            public int2 Lip;
         }
 
         /// <summary>Subchunk layers looked at above and below the place.</summary>
@@ -105,11 +108,7 @@ namespace Hearth.Voxels
         struct Found
         {
             public int3 Top;
-            /// <summary>The lowest open voxel reached, and the surface there.</summary>
-            public int Y;
-            public float Landing;
-            /// <summary>It reached the bottom of its subchunk: it may fall on into the one below.</summary>
-            public bool Open;
+            public int2 Lip;
         }
 
         [BurstCompile]
@@ -123,9 +122,18 @@ namespace Hearth.Voxels
             public NativeList<WaterFalls.Fall> Falls;
             public NativeArray<int> Stats;
 
+            /// <summary>The last subchunk read voxel by voxel, kept: reads come in runs down one column.</summary>
+            struct ReadCache
+            {
+                public int3 Sub;
+                public bool Valid, HasWater;
+                public NativeArray<VoxelCell> Cells;
+                public NativeArray<WaterCell> Water;
+            }
+
             public void Execute()
             {
-                var all = new NativeHashMap<int3, Found>(64, Allocator.Temp);
+                var cache = new ReadCache();
                 var tops = new NativeHashMap<int2, Found>(64, Allocator.Temp);
                 int scanned = 0;
                 for (int dz = -Radius; dz <= Radius; dz++)
@@ -136,86 +144,125 @@ namespace Hearth.Voxels
                     if (!Loaded.TryGetValue(sub, out Entity e) || !Water.TryGetBuffer(e, out DynamicBuffer<WaterCell> water) || water.Length == 0) continue;
                     if (!Cells.TryGetBuffer(e, out DynamicBuffer<VoxelCell> cells) || cells.Length != water.Length) continue;
                     scanned++;
-                    Scan(water.AsNativeArray(), cells.AsNativeArray(), VoxelMath.SubchunkOrigin(sub, Size), ref all, ref tops);
+                    Scan(water.AsNativeArray(), cells.AsNativeArray(), VoxelMath.SubchunkOrigin(sub, Size), ref tops, ref cache);
                 }
                 Stats[0] = scanned;
 
-                // Nearest first. A fall that reached the bottom of its subchunk goes on down through
-                // the ones below: followed through their own scans, and voxel by voxel only where
-                // those found nothing (a gap in the stream, a subchunk with no water yet).
+                // Nearest first; each followed down to where it lands.
                 var list = new NativeList<Found>(math.max(1, tops.Count), Allocator.Temp);
                 foreach (var pair in tops) list.Add(pair.Value);
                 list.Sort(new ByDistance { From = Near });
+                int max = Hearth.Voxels.Water.Max;
                 for (int i = 0; i < list.Length && Falls.Length < Most; i++)
                 {
                     Found at = list[i];
-                    Found on = at;
-                    while (on.Open && all.TryGetValue(new int3(on.Top.x, on.Y - 1, on.Top.z), out Found next))
-                        on = next;
-                    float landing = on.Landing;
-                    if (on.Open)
+                    int y = at.Top.y - 1;
+                    while (y > at.Top.y - 64)
                     {
-                        int y = on.Y;
-                        while (y > at.Top.y - 64)
-                        {
-                            Read(new int3(at.Top.x, y - 1, at.Top.z), out ushort block, out byte below);
-                            if (block != BlockIds.Air || below >= Hearth.Voxels.Water.Max) break;
-                            y--;
-                        }
-                        Read(new int3(at.Top.x, y, at.Top.z), out _, out byte here);
-                        landing = y + here / (float)Hearth.Voxels.Water.Max;
+                        Read(ref cache, new int3(at.Top.x, y - 1, at.Top.z), out ushort block, out byte below);
+                        if (block != BlockIds.Air || below >= max) break;
+                        y--;
                     }
+                    Read(ref cache, new int3(at.Top.x, y, at.Top.z), out _, out byte here);
+                    float landing = y + here / (float)max;
                     if (at.Top.y + 0.5f - landing < WaterFalls.ShortestFall) continue;
-                    Falls.Add(new WaterFalls.Fall { Top = at.Top, Landing = landing });
+                    Falls.Add(new WaterFalls.Fall { Top = at.Top, Landing = landing, Lip = at.Lip });
                 }
                 list.Dispose();
-                all.Dispose();
                 tops.Dispose();
             }
 
-            void Scan(NativeArray<WaterCell> water, NativeArray<VoxelCell> cells, int3 origin,
-                ref NativeHashMap<int3, Found> all, ref NativeHashMap<int2, Found> tops)
+            /// <summary>Falls start where water is over open space not full of water (it is falling),
+            /// and beside still water at a drop: an open voxel next to its surface with open space
+            /// under it (water left standing at a ledge, as a generated river at a cliff; it pours
+            /// over there, so that is drawn as a fall too, with its lip toward the water).</summary>
+            void Scan(NativeArray<WaterCell> water, NativeArray<VoxelCell> cells, int3 origin, ref NativeHashMap<int2, Found> tops, ref ReadCache cache)
             {
                 int layer = Size.x * Size.z;
                 int max = Hearth.Voxels.Water.Max;
-                // From the second layer up: each cell looks at the one below (a fall starting in the
-                // bottom layer shows up lower down its column, or is too short to matter).
-                for (int i = layer; i < water.Length; i++)
+                for (int i = 0; i < water.Length; i++)
                 {
                     if (water[i].Amount == 0) continue;
-                    int below = i - layer;
-                    if (water[below].Amount >= max || cells[below].Block != BlockIds.Air) continue;
-                    // Only the top of a fall: not under more falling water.
-                    int above = i + layer;
-                    if (above < water.Length && water[above].Amount != 0) continue;
-                    // Down to where it lands, as far as this subchunk goes.
-                    int land = below;
-                    while (land >= layer && cells[land - layer].Block == BlockIds.Air && water[land - layer].Amount < max)
-                        land -= layer;
-                    int y = origin.y + land / layer;
-                    var at = new Found
+                    int3 local = VoxelMath.LocalFromIndex(i, Size);
+                    // Only the surface: nothing more of the water above.
+                    if (local.y < Size.y - 1 ? water[i + layer].Amount != 0 : WaterAt(ref cache, origin + local + new int3(0, 1, 0)) != 0) continue;
+
+                    bool falling = local.y > 0
+                        ? cells[i - layer].Block == BlockIds.Air && water[i - layer].Amount < max
+                        : OpenNotFull(ref cache, origin + local - new int3(0, 1, 0));
+                    if (falling)
                     {
-                        Top = origin + VoxelMath.LocalFromIndex(i, Size),
-                        Y = y,
-                        Landing = y + water[land].Amount / (float)max,
-                        Open = land < layer,
-                    };
-                    all[at.Top] = at;
-                    if (!tops.TryGetValue(at.Top.xz, out Found known) || at.Top.y > known.Top.y) tops[at.Top.xz] = at;
+                        Keep(ref tops, origin + local, int2.zero);
+                        continue;
+                    }
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int2 d = k == 0 ? new int2(1, 0) : k == 1 ? new int2(-1, 0) : k == 2 ? new int2(0, 1) : new int2(0, -1);
+                        int3 n = local + new int3(d.x, 0, d.y);
+                        bool inside = n.x >= 0 && n.z >= 0 && n.x < Size.x && n.z < Size.z;
+                        ushort block;
+                        byte w;
+                        if (inside)
+                        {
+                            int ni = VoxelMath.LocalIndex(n, Size);
+                            block = cells[ni].Block;
+                            w = water[ni].Amount;
+                        }
+                        else Read(ref cache, origin + n, out block, out w);
+                        if (block != BlockIds.Air || w != 0) continue;
+                        bool drop = inside && n.y > 0
+                            ? cells[VoxelMath.LocalIndex(n, Size) - layer].Block == BlockIds.Air && water[VoxelMath.LocalIndex(n, Size) - layer].Amount < max
+                            : OpenNotFull(ref cache, origin + n - new int3(0, 1, 0));
+                        if (drop) Keep(ref tops, origin + n, -d);
+                    }
                 }
             }
 
+            static void Keep(ref NativeHashMap<int2, Found> tops, int3 top, int2 lip)
+            {
+                if (!tops.TryGetValue(top.xz, out Found known) || top.y > known.Top.y)
+                    tops[top.xz] = new Found { Top = top, Lip = lip };
+            }
+
+            bool OpenNotFull(ref ReadCache cache, int3 voxel)
+            {
+                Read(ref cache, voxel, out ushort block, out byte w);
+                return block == BlockIds.Air && w < Hearth.Voxels.Water.Max;
+            }
+
+            byte WaterAt(ref ReadCache cache, int3 voxel)
+            {
+                Read(ref cache, voxel, out _, out byte w);
+                return w;
+            }
+
             /// <summary>The block and water in a loaded voxel (unloaded: stone, so falls stop there).</summary>
-            void Read(int3 voxel, out ushort block, out byte water)
+            void Read(ref ReadCache cache, int3 voxel, out ushort block, out byte water)
             {
                 block = BlockIds.Stone;
                 water = 0;
                 int3 sub = VoxelMath.WorldToSubchunk(voxel, Size);
-                if (!Loaded.TryGetValue(sub, out Entity e) || !Cells.TryGetBuffer(e, out DynamicBuffer<VoxelCell> cells)) return;
+                if (!cache.Valid || math.any(sub != cache.Sub))
+                {
+                    cache.Sub = sub;
+                    cache.Valid = false;
+                    cache.HasWater = false;
+                    if (Loaded.TryGetValue(sub, out Entity e) && Cells.TryGetBuffer(e, out DynamicBuffer<VoxelCell> c))
+                    {
+                        cache.Valid = true;
+                        cache.Cells = c.AsNativeArray();
+                        if (Water.TryGetBuffer(e, out DynamicBuffer<WaterCell> w) && w.Length == c.Length)
+                        {
+                            cache.HasWater = true;
+                            cache.Water = w.AsNativeArray();
+                        }
+                    }
+                }
+                if (!cache.Valid) return;
                 int index = VoxelMath.LocalIndex(voxel - sub * Size, Size);
-                if (index >= cells.Length) return;
-                block = cells[index].Block;
-                if (Water.TryGetBuffer(e, out DynamicBuffer<WaterCell> w) && index < w.Length) water = w[index].Amount;
+                if (index >= cache.Cells.Length) return;
+                block = cache.Cells[index].Block;
+                if (cache.HasWater) water = cache.Water[index].Amount;
             }
         }
 
