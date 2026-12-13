@@ -919,9 +919,9 @@ namespace Hearth.Client
             if (!GameBootstrap.Playing || _hud.style.display == DisplayStyle.None) return;
             var world = World.DefaultGameObjectInjectionWorld;
             if (world == null) return;
-            UpdateNameTags();
-            UpdateBalloons();
-            UpdateTaskMarks();
+            using (s_tagsMarker.Auto()) UpdateNameTags();
+            using (s_balloonsMarker.Auto()) UpdateBalloons();
+            using (s_marksMarker.Auto()) UpdateTaskMarks();
             UpdateFieldTag();
             UpdateCaptiveBalloons();
             UpdateMeasure(mouse);
@@ -932,8 +932,14 @@ namespace Hearth.Client
             _refresh -= Time.unscaledDeltaTime;
             if (_refresh > 0f) return;
             _refresh = 0.4f;
-            RefreshHud();
+            using (s_hudMarker.Auto()) RefreshHud();
         }
+
+        // Where the interface's time goes, for the profiler and the benchmarks.
+        static readonly Unity.Profiling.ProfilerMarker s_tagsMarker = new Unity.Profiling.ProfilerMarker("GameUI.NameTags");
+        static readonly Unity.Profiling.ProfilerMarker s_balloonsMarker = new Unity.Profiling.ProfilerMarker("GameUI.Balloons");
+        static readonly Unity.Profiling.ProfilerMarker s_marksMarker = new Unity.Profiling.ProfilerMarker("GameUI.TaskMarks");
+        static readonly Unity.Profiling.ProfilerMarker s_hudMarker = new Unity.Profiling.ProfilerMarker("GameUI.RefreshHud");
 
         // ------------------------------------------------------------------ name tags
 

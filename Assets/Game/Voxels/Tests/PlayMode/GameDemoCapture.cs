@@ -326,6 +326,39 @@ namespace Hearth.Voxels.Tests
             ViewSlice.Set(em, ViewSlice.Off);
         }
 
+        /// <summary>The interface's own draws: the world hidden (the camera draws no layer), the HUD
+        /// with the Colocar menu open (many icons) and the task marks; logged for comparing how the
+        /// icons are packed, and a picture to judge them.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator InterfaceDraws()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            GameUI.Instance.SendMessage("OpenSubmenu", "colocar");
+            for (int i = 0; i < 30; i++) yield return null;
+            yield return Capture("interface-icons.png");
+            cam.cullingMask = 0;
+            for (int i = 0; i < 10; i++) yield return null;
+            using var drawCalls = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Draw Calls Count", 1);
+            using var setPass = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "SetPass Calls Count", 1);
+            double draws = 0, passes = 0;
+            for (int i = 0; i < 60; i++)
+            {
+                yield return null;
+                draws += drawCalls.LastValue;
+                passes += setPass.LastValue;
+            }
+            Debug.Log($"[UiDraws] with the world hidden: {draws / 60:0.0} draw calls, {passes / 60:0.0} set-pass calls a frame");
+            cam.cullingMask = ~0;
+        }
+
         /// <summary>Task marks: trees marked to be felled (an axe over each), a dig (a pickaxe), and
         /// the marks gone once the orders are.</summary>
         [UnityTest, Timeout(600000)]

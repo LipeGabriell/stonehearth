@@ -11,6 +11,7 @@ using NUnit.Framework;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Profiling;
+using Unity.Profiling.LowLevel.Unsafe;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -130,7 +131,7 @@ namespace Hearth.Voxels.Tests
             var report = new StringBuilder();
             report.AppendLine($"# Desempenho: cidade crescendo, {people} aldeões, tempestade, velocidade 3×, imagem 1920×1080");
             report.AppendLine();
-            report.AppendLine("| Configuração | Quadros/s | ms médio | ms 95% | pior ms | quadros > 33 ms | simulação ms | efeitos e interface ms | desenho e o resto ms | chamadas de desenho | lotes |");
+            report.AppendLine("| Configuração | Quadros/s | ms médio | ms mediano | ms 95% | pior ms | quadros > 33 ms | simulação ms | efeitos e interface ms | desenho e o resto ms | chamadas de desenho |");
             report.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|");
 
             var runs = new List<(string name, string file, Action set)>
@@ -176,6 +177,25 @@ namespace Hearth.Voxels.Tests
                 // How many draws the picture takes (the CPU's work to hand it to the GPU grows with them).
                 using var drawCalls = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count", 1);
                 using var batches = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Batches Count", 1);
+                // Every phase of the frame (and the interface's parts), to name what a long frame was busy with.
+                // (Many recorders weigh on the frame: only when asked, HEARTH_PERF_PHASES=1.)
+                var phases = new List<(string name, ProfilerRecorder rec)>();
+                if (Environment.GetEnvironmentVariable("HEARTH_PERF_PHASES") == "1")
+                {
+                    var handles = new List<ProfilerRecorderHandle>();
+                    ProfilerRecorderHandle.GetAvailable(handles);
+                    foreach (ProfilerRecorderHandle h in handles)
+                    {
+                        string stat = ProfilerRecorderHandle.GetDescription(h).Name;
+                        bool phase = stat.StartsWith("Update.") || stat.StartsWith("PreLateUpdate.") || stat.StartsWith("PostLateUpdate.")
+                                     || stat.StartsWith("EarlyUpdate.") || stat.StartsWith("PreUpdate.") || stat.StartsWith("FixedUpdate.")
+                                     || stat.StartsWith("GameUI.") || stat == "GC.Collect" || stat == "Shader.CreateGPUProgram"
+                                     || stat == "Gfx.WaitForPresentOnGfxThread" || stat.StartsWith("UIElements") || stat.StartsWith("UIR.")
+                                     || stat == "EditorLoop" || stat == "PlayerLoop" || stat.StartsWith("GC.") || stat.StartsWith("Loading.")
+                                     || stat.StartsWith("Application.") || stat.StartsWith("Initialization.") || stat.Contains("Autosave") || stat.Contains("GameSave");
+                        if (phase) phases.Add((stat, new ProfilerRecorder(h, 1, ProfilerRecorderOptions.StartImmediately | ProfilerRecorderOptions.SumAllSamplesInFrame)));
+                    }
+                }
                 double simMs = 0, presMs = 0, draws = 0, lots = 0;
                 double terrain = 0, water = 0, parts = 0, cubes = 0, groups = 0;
                 DrawCounts.Clear();
@@ -183,6 +203,19 @@ namespace Hearth.Voxels.Tests
                 {
                     yield return null;
                     frames.Add(Time.unscaledDeltaTime * 1000.0);
+                    if (Time.unscaledDeltaTime > 0.3f)
+                    {
+                        var busy = new List<(double ms, string name)>();
+                        foreach ((string stat, ProfilerRecorder rec) in phases)
+                            if (rec.Valid && rec.LastValue / 1e6 > 20.0) busy.Add((rec.LastValue / 1e6, stat));
+                        busy.Sort((x, y) => y.ms.CompareTo(x.ms));
+                        var line = new StringBuilder();
+                        foreach ((double ms, string stat) in busy) line.Append($"{stat} {ms:0} ms; ");
+                        Debug.Log($"[Perf] {name}: long frame busy with: {line}");
+                    }
+                    if (Time.unscaledDeltaTime > 0.3f)
+                        Debug.Log($"[Perf] {name}: a {Time.unscaledDeltaTime * 1000f:0} ms frame at {t:0.0} s (simulation {simulation.LastValue / 1e6:0.0} ms, presentation {presentation.LastValue / 1e6:0.0} ms, "
+                                  + $"terrain meshes built {World.DefaultGameObjectInjectionWorld.GetExistingSystemManaged<SubchunkRenderSystem>()?.MeshesBuiltLastUpdate}, marks {GameUI.Instance?.TaskMarksShown})");
                     simMs += simulation.LastValue / 1e6;
                     presMs += presentation.LastValue / 1e6;
                     draws += drawCalls.LastValue;
@@ -190,15 +223,16 @@ namespace Hearth.Voxels.Tests
                     terrain += DrawCounts.Terrain; water += DrawCounts.Water; parts += DrawCounts.Parts; cubes += DrawCounts.Cubes; groups += DrawCounts.Batches;
                     DrawCounts.Clear();
                 }
+                foreach ((string _, ProfilerRecorder rec) in phases) rec.Dispose();
                 frames.Sort();
                 double sum = 0;
                 int slow = 0;
                 foreach (double f in frames) { sum += f; if (f > 33.3) slow++; }
-                double avg = sum / frames.Count, p95 = frames[(int)(frames.Count * 0.95)], worst = frames[frames.Count - 1];
+                double avg = sum / frames.Count, p95 = frames[(int)(frames.Count * 0.95)], worst = frames[frames.Count - 1], median = frames[frames.Count / 2];
                 averages.Add(avg);
                 int n = Math.Max(1, frames.Count);
                 double rest = Math.Max(0, avg - (simMs + presMs) / n);
-                report.AppendLine($"| {name} | {1000.0 / avg:0} | {avg:0.0} | {p95:0.0} | {worst:0.0} | {slow} | {simMs / n:0.0} | {presMs / n:0.0} | {rest:0.0} | {draws / n:0} | {lots / n:0} |");
+                report.AppendLine($"| {name} | {1000.0 / avg:0} | {avg:0.0} | {median:0.0} | {p95:0.0} | {worst:0.0} | {slow} | {simMs / n:0.0} | {presMs / n:0.0} | {rest:0.0} | {draws / n:0} |");
                 Debug.Log($"[Perf] {name} draws asked a frame: terrain {terrain / n:0}, water {water / n:0}, model parts {parts / n:0}, single cubes {cubes / n:0}, instanced batches {groups / n:0}");
                 Debug.Log($"[Perf] {name}: {1000.0 / avg:0} fps, {avg:0.0} ms on average, 95% {p95:0.0} ms, worst {worst:0.0} ms, {slow} frames over 33 ms, of {frames.Count}");
                 if (file != null) Save(file + ".jpg");
@@ -211,7 +245,8 @@ namespace Hearth.Voxels.Tests
                 Debug.Log($"[Perf] terrain triangles {triangles}");
             }
             report.AppendLine();
-            report.AppendLine("Medido no editor do Unity em modo de teste (um pouco mais lento que o jogo gerado); vale a comparação entre as configurações.");
+            report.AppendLine("Medido no editor do Unity em modo de teste (um pouco mais lento que o jogo gerado); vale a comparação entre as configurações. "
+                              + "Os quadros de mais de um segundo que aparecem às vezes acontecem fora do quadro do jogo (o editor parado): o mediano não os sente.");
             string dir = Environment.GetEnvironmentVariable("HEARTH_CAPTURE_DIR");
             if (string.IsNullOrEmpty(dir)) dir = Application.temporaryCachePath;
             Directory.CreateDirectory(dir);
