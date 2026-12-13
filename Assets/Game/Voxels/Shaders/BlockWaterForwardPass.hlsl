@@ -76,6 +76,11 @@ struct Varyings
 
 // The sky's colour now, for the water to reflect (DayNight sets it every frame; a fair sky until then).
 float4 _WaterSky;
+// The current (WaterFlowMap): rg the flow over the world (0.5 still), xy of _WaterFlowSize the
+// world's size, z the most speed, w 1 when there is a map.
+TEXTURE2D(_WaterFlow);
+SAMPLER(sampler_WaterFlow);
+float4 _WaterFlowSize;
 
 float HearthHash(float2 p) { return frac(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453); }
 
@@ -107,9 +112,22 @@ void HearthWater(float3 positionWS, float3 normalWS, inout URP_LIGHT_ACCUM4 colo
         return;
     }
 
-    float2 cell = floor(positionWS.xz * 2.0);
-    float2 centre = (cell + 0.5) * 0.5;
+    // The current: the ripples' squares slide down the river, in half-block steps, and flecks
+    // of foam ride along it (none on still water).
+    float2 flow = float2(0.0, 0.0);
+    if (_WaterFlowSize.w > 0.5)
+    {
+        float4 f = SAMPLE_TEXTURE2D_LOD(_WaterFlow, sampler_WaterFlow, positionWS.xz / _WaterFlowSize.xy, 0);
+        flow = (f.rg - 0.5) * 2.0 * _WaterFlowSize.z;
+    }
+    float2 drift = positionWS.xz - flow * t;
+    float2 cell = floor(drift * 2.0);
+    float2 centre = (floor(positionWS.xz * 2.0) + 0.5) * 0.5;
     float h = HearthHash(cell);
+    float speed = length(flow);
+    float fleck = step(0.965, HearthHash(cell * float2(1.3, 0.7) + 11.0)) * saturate(speed - 0.3);
+    color.rgb = lerp(color.rgb, float3(0.95, 0.98, 1.0), fleck * 0.55);
+    color.a = saturate(color.a + fleck * 0.15);
 
     // Ripples: two long waves crossing.
     float wave = sin(t * 1.4 + cell.x * 0.45 + cell.y * 0.3 + h * 1.5) * 0.6 + sin(t * 0.9 - cell.y * 0.55 + h * 4.0) * 0.4;

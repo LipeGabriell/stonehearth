@@ -61,6 +61,7 @@ namespace Hearth.Client
         {
             var world = World.DefaultGameObjectInjectionWorld;
             if (world == null || !world.IsCreated || Camera == null) return;
+            WaterFlowMap.Ensure(world.EntityManager); // the current, for the water's look
             if (Time.unscaledTime >= _nextScan)
             {
                 _nextScan = Time.unscaledTime + ScanEvery;
@@ -111,7 +112,7 @@ namespace Hearth.Client
                 White.Clear();
                 Mist.Clear();
                 for (int f = 0; f < Falls.Length; f++)
-                    LayOut(Falls[f]);
+                    LayOut(Falls[f], f);
             }
 
             void Cube(NativeList<Matrix4x4> into, float3 centre, float3 size)
@@ -123,7 +124,15 @@ namespace Hearth.Client
                 into.Add(m);
             }
 
-            void LayOut(WaterFalls.Fall fall)
+            /// <summary>Is there a fall over the same edge (same lip) at this top?</summary>
+            bool SameEdge(int3 top, int2 lip)
+            {
+                for (int f = 0; f < Falls.Length; f++)
+                    if (Falls[f].Top.Equals(top) && Falls[f].Lip.Equals(lip)) return true;
+                return false;
+            }
+
+            void LayOut(WaterFalls.Fall fall, int index)
             {
                 var top = new float3(fall.Top.x + 0.5f, fall.Top.y + 0.4f, fall.Top.z + 0.5f);
                 float height = top.y - fall.Landing;
@@ -138,6 +147,19 @@ namespace Hearth.Client
                 const float Slab = 0.25f, Flow = 5.5f, Band = 1.4f;
                 float wide = ledge ? 0.98f : 0.6f, thick = ledge ? 0.36f : 0.6f;
                 bool alongX = ledge ? lip.x == 0 : true; // the sheet runs along the ledge
+                // Where the edge ends (no fall over the same edge beside it) the sheet reaches half a
+                // voxel on, so at a corner, where water pours over two faces, the two sheets cross
+                // and close the corner instead of leaving the diagonal empty.
+                float2 shift = float2.zero;
+                if (ledge)
+                {
+                    var along2 = new int2(-fall.Lip.y, fall.Lip.x);
+                    bool plus = SameEdge(fall.Top + new int3(along2.x, 0, along2.y), fall.Lip);
+                    bool minus = SameEdge(fall.Top - new int3(along2.x, 0, along2.y), fall.Lip);
+                    float reachPlus = plus ? 0f : 0.46f, reachMinus = minus ? 0f : 0.46f;
+                    wide += reachPlus + reachMinus;
+                    shift = (float2)along2 * ((reachPlus - reachMinus) * 0.5f);
+                }
                 float3 slabSize = alongX ? new float3(wide, Slab + 0.02f, thick) : new float3(thick, Slab + 0.02f, wide);
                 int slabs = (int)math.ceil(height / Slab);
                 for (int k = 0; k < slabs; k++)
@@ -145,7 +167,7 @@ namespace Hearth.Client
                     float y = top.y - (k + 0.5f) * Slab;
                     if (y < fall.Landing) break;
                     float drop = top.y - y;
-                    float2 at = ledge ? lip * 0.32f - lip * math.min(drop / 1.5f, 1f) * 0.4f : float2.zero;
+                    float2 at = ledge ? lip * 0.32f - lip * math.min(drop / 1.5f, 1f) * 0.4f + shift : float2.zero;
                     float band = (y + Time * Flow) / Band;
                     band -= math.floor(band);
                     Cube(band < 0.55f ? Blue : Light, new float3(top.x + at.x, y, top.z + at.y), slabSize);

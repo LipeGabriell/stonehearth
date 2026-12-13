@@ -70,7 +70,11 @@ namespace Hearth.Voxels
                 if (edit.Block != BlockIds.Air)
                     DisplaceWater(em, world.LoadedSubchunks, config, edit.Voxel);
                 if (hasWater)
+                {
                     WaterAccess.Wake(water.Active, edit.Voxel);
+                    // A river closed across (or opened again): its dam's spring upstream.
+                    RiverDams.AfterEdit(em, edit.Voxel, edit.Block, water.Springs, water.Active);
+                }
             }
 
             edits.Clear();

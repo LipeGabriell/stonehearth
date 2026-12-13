@@ -386,6 +386,184 @@ namespace Hearth.Voxels.Tests
             yield return Capture("waterfall-2.png");
         }
 
+        /// <summary>The underground of a natural world: the skylit cavern nearest the village (a
+        /// river's arm falling into it if one does) from above and from its rim; the hall seen
+        /// inside with the view cut (explored, so it shows); and a cave mouth on a hillside.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator Underground()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            WorldMap map = ctx.Map;
+            float2 home = bootstrap.Banner.xz;
+            Assert.Greater(map.Caverns.Length, 0, "caverns");
+            // The skylit cavern a river falls into, else the nearest skylit one, else the nearest.
+            int pick = -1;
+            float best = float.MaxValue;
+            for (int i = 0; i < map.Caverns.Length; i++)
+            {
+                Cavern cv = map.Caverns[i];
+                float score = math.distance(cv.Centre, home) - (cv.SkyRadius > 0f ? 400f : 0f);
+                foreach (Sinkhole s in map.Sinks) if (math.distance(s.To, cv.Skylight) < cv.SkyRadius + 2f) score -= 800f;
+                if (score < best) { best = score; pick = i; }
+            }
+            Cavern cave = map.Caverns[pick];
+            Debug.Log($"[Underground] cavern at {cave.Centre}, radii {cave.Radii}, floor {cave.Floor}, height {cave.Height}, sky {cave.SkyRadius:0.0}, {math.distance(cave.Centre, home):0} from the banner");
+            VoxelWorldConfig config;
+            using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig))) config = q.GetSingleton<VoxelWorldConfig>();
+            // Seen, so the hall shows (as if a villager had been there).
+            using (var q = em.CreateEntityQuery(typeof(VoxelWorldState)))
+            {
+                VoxelWorldState state = q.GetSingleton<VoxelWorldState>();
+                int r = (int)math.cmax(cave.Radii) + 12;
+                for (int y = cave.Floor - 4; y <= cave.Floor + cave.Height + 4; y += Exploration.Region)
+                for (int z = (int)cave.Centre.y - r; z <= (int)cave.Centre.y + r; z += Exploration.Region)
+                for (int x = (int)cave.Centre.x - r; x <= (int)cave.Centre.x + r; x += Exploration.Region)
+                    state.Explored.Add(Exploration.RegionOf(new int3(x, y, z)));
+            }
+            int2 column = (int2)cave.Centre / config.SubchunkSize.xz;
+            VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, column - 4, column + 4, 1);
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var rig = cam.GetComponent<CameraRig>();
+            float2 look = cave.SkyRadius > 0f ? cave.Skylight : cave.Centre;
+            int ground = TerrainGenerator.SurfaceHeight((int)look.x, (int)look.y, ctx);
+            rig.JumpTo(new Vector3(look.x, ground, look.y));
+            rig.SetView(140f, 62f, 55f);
+            for (int i = 0; i < 400; i++) yield return null;
+            cam.GetComponent<WaterFx>()?.ScanNow();
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("underground-skylight.png");
+            rig.SetView(200f, 30f, 32f);
+            for (int i = 0; i < 30; i++) yield return null;
+            cam.GetComponent<WaterFx>()?.ScanNow();
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("underground-skylight-2.png");
+            // Inside the hall: the view cut a few voxels above its floor.
+            rig.JumpTo(new Vector3(cave.Centre.x, cave.Floor + 2, cave.Centre.y));
+            ViewSlice.Set(em, cave.Floor + 7);
+            rig.SetView(150f, 48f, 45f);
+            for (int i = 0; i < 120; i++) yield return null;
+            yield return Capture("underground-hall.png");
+            ViewSlice.Set(em, ViewSlice.Off);
+            // A cave mouth: the nearest tunnel's open end.
+            float mouthBest = float.MaxValue;
+            float2 mouth = default, inward = default;
+            foreach (CaveTunnel t in map.Tunnels)
+            {
+                TerrainColumn end = TerrainGenerator.Column((int)t.B.x, (int)t.B.y, ctx);
+                if (end.HasCave || end.Surface > t.FloorB + 2) continue;
+                float d = math.distance(t.B, home);
+                if (d < mouthBest) { mouthBest = d; mouth = t.B; inward = math.normalize(t.A - t.B); }
+            }
+            if (mouthBest < float.MaxValue)
+            {
+                int2 mc = (int2)mouth / config.SubchunkSize.xz;
+                VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, mc - 3, mc + 3, 1);
+                int mg = TerrainGenerator.SurfaceHeight((int)mouth.x, (int)mouth.y, ctx);
+                rig.JumpTo(new Vector3(mouth.x + inward.x * 6f, mg + 2, mouth.y + inward.y * 6f));
+                float yaw = math.degrees(math.atan2(-inward.x, -inward.y));
+                rig.SetView(yaw + 180f, 20f, 26f);
+                for (int i = 0; i < 300; i++) yield return null;
+                yield return Capture("underground-mouth.png");
+            }
+        }
+
+        /// <summary>A dam: a river near the village closed with stone from bank to bank, two high;
+        /// the water climbs behind it (a spring rises upstream at the crest). Before and after.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator RiverDam()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            WorldMap map = ctx.Map;
+            float2 home = bootstrap.Banner.xz;
+            // A level stretch of river near the village (not at the sea).
+            int pick = -1;
+            float best = float.MaxValue;
+            for (int i = 0; i < map.Height.Length; i++)
+            {
+                if (!map.IsRiver(i) || map.RiverDrop[i] <= 1f || map.RiverIn[i] != map.RiverOut[i]) continue;
+                int down = map.Downstream[i];
+                if (down < 0 || map.IsSea(down)) continue;
+                TerrainGenerator.RiverSegment(map, i, ctx.SeedOffset, out float2 ra, out float2 rb);
+                float d = math.distance((ra + rb) * 0.5f, home);
+                if (d < best) { best = d; pick = i; }
+            }
+            Assert.GreaterOrEqual(pick, 0, "a river");
+            TerrainGenerator.RiverSegment(map, pick, ctx.SeedOffset, out float2 a, out float2 b);
+            float2 mid = (a + b) * 0.5f, dir = math.normalize(b - a), side = new float2(-dir.y, dir.x);
+            VoxelWorldConfig config;
+            using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig))) config = q.GetSingleton<VoxelWorldConfig>();
+            int2 column = (int2)mid / config.SubchunkSize.xz;
+            VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, column - 3, column + 3, 1);
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var rig = cam.GetComponent<CameraRig>();
+            TerrainColumn here = TerrainGenerator.Column((int)mid.x, (int)mid.y, ctx);
+            int top = here.WaterTop;
+            rig.JumpTo(new Vector3(mid.x - dir.x * 6f, top, mid.y - dir.y * 6f));
+            rig.SetView(math.degrees(math.atan2(side.x, side.y)) + 35f, 45f, 34f);
+            for (int i = 0; i < 300; i++) yield return null;
+            yield return Capture("dam-before.png");
+            // Stone across the channel, at the water's level and one above.
+            int placed = 0;
+            for (int s = -10; s <= 10; s++)
+            {
+                var c = (int2)math.floor(mid + side * s);
+                TerrainColumn qc = TerrainGenerator.Column(c.x, c.y, ctx);
+                if (!qc.HasWater || qc.WaterTop != top) continue;
+                for (int y = qc.Surface + 1; y <= top + 1; y++) VoxelWorldBootstrap.RequestEdit(em, new int3(c.x, y, c.y), BlockIds.Stone);
+                placed++;
+            }
+            Debug.Log($"[Dam] {placed} columns closed at {mid}, water top {top}");
+            for (int i = 0; i < 5; i++) yield return null;
+            Debug.Log("[Dam] last: " + RiverDams.Last);
+            using (var wq = em.CreateEntityQuery(typeof(WaterState)))
+            {
+                WaterState ws = wq.GetSingleton<WaterState>();
+                foreach (WaterSpring sp in ws.Springs)
+                    if (math.distance(new float2(sp.Voxel.x, sp.Voxel.z), mid) < 60f)
+                        Debug.Log($"[Dam] spring at {sp.Voxel} rate {sp.RatePerStep}, {math.distance(new float2(sp.Voxel.x, sp.Voxel.z), mid):0} from the dam");
+            }
+            Assert.Greater(placed, 0, "the channel closed");
+            // Upstream, the water climbs above the river's own level (given time: it fills as the
+            // river brings it).
+            int risen = 0;
+            float until = Time.realtimeSinceStartup + 60f;
+            while (Time.realtimeSinceStartup < until && risen < 12)
+            {
+                for (int i = 0; i < 30; i++) yield return null;
+                VoxelReader reader = VoxelReader.Create(em);
+                risen = 0;
+                for (int z = -12; z <= 12; z++)
+                for (int x = -12; x <= 12; x++)
+                {
+                    var c = (int2)math.floor(mid) + new int2(x, z);
+                    if (reader.Water(new int3(c.x, top + 1, c.y)) > 0) risen++;
+                }
+            }
+            Debug.Log($"[Dam] {risen} columns round the dam hold water above the river's level");
+            yield return Capture("dam-after.png");
+            Assert.Greater(risen, 0, "the water climbs behind the dam");
+        }
+
         /// <summary>Choosing the founders: the whole screen, a grid of six, nothing to scroll; and
         /// the new-world card with its seed field.</summary>
         [UnityTest, Timeout(300000)]
