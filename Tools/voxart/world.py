@@ -416,6 +416,104 @@ def chain_link(flat):
     return m
 
 
+# Windmills in four sizes (PartKind.Windmill .. Windmill4: reach 2, 3, 4 and 6 blocks), the bigger
+# the sturdier: the sails turn about x round the hub (the origin), a block thick in x.
+
+WINDMILL_TIERS = {
+    #     reach (blocks)  stock  sail width  bar spacing  hub  iron bands  rope ring  bowsprit (voxels)
+    1: dict(reach=2, stock=2, sail=7,  bars=3, hub=3, bands=False, ring=False, sprit=0),
+    2: dict(reach=3, stock=2, sail=9,  bars=3, hub=4, bands=True,  ring=True,  sprit=0),
+    3: dict(reach=4, stock=3, sail=12, bars=4, hub=5, bands=True,  ring=True,  sprit=10),
+    4: dict(reach=6, stock=4, sail=16, bars=4, hub=7, bands=True,  ring=True,  sprit=16),
+}
+
+
+def windmill(tier):
+    """Windmill sails of a tier, after the Mediterranean mills: four stocks out of a wooden hub,
+    each with a lattice of warm wood and white canvas stretched over it. The small one is just
+    that. Going up the stocks grow longer and thicker, bound with iron; ropes tie the stocks' tips
+    to each other; and on the big ones a pole (the bowsprit) runs forward out of the hub with a
+    rope from its tip to every stock's tip, holding the sails like a ship's rigging. Turns about x;
+    +x faces the wind."""
+    P = WINDMILL_TIERS[tier]
+    m = Model("windmill" if tier == 1 else f"windmill_{tier}")
+    R = 10 * P["reach"] + 3
+    hr = P["hub"]
+    for y in range(-hr, hr + 1):                                   # the hub
+        for z in range(-hr, hr + 1):
+            if y * y + z * z <= hr * hr + 1:
+                m.box(-2, y, z, 2, y, z, "WOOD_DARK")
+    cap = max(2, hr - 2)
+    m.box(3, -cap, -cap, 3, cap, cap, "IRON_DARK")
+    m.box(-4, -1, -1, -3, 1, 1, "WOOD_DEEP")
+    st = P["stock"]
+    lo = -(st // 2)
+    dirs = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+
+    def arm(u, v):
+        su, sv = -v, u
+
+        def put(a, b, x0, x1, col):
+            y, z = u * a + su * b, v * a + sv * b
+            m.box(x0, y, z, x1, y, z, col)
+
+        for a in range(hr - 1, R + 1):                           # the stock
+            for b in range(lo, lo + st):
+                put(a, b, -1, 0 if st < 4 else 1, "WOOD")
+        if P["bands"]:
+            for a in range(hr + 3, R, 9 if tier < 4 else 8):     # iron bands round it
+                for b in range(lo - 1, lo + st + 1):
+                    put(a, b, -2, 1 if st < 4 else 2, "IRON_DARK")
+        W = P["sail"]
+        start = hr + 3
+        b0 = lo + st
+        for a in range(start, R + 1):                            # the outer rail
+            put(a, b0 + W - 1, 0, 1 if tier < 3 else 1, "WOOD")
+        for a in range(start, R + 1, P["bars"]):                 # cross bars, in front of the canvas
+            for k in range(W):
+                put(a, b0 + k, 1, 1, "WOOD")
+        for a in range(start + 1, R):                            # white canvas over the whole lattice
+            for k in range(W - 1):
+                put(a, b0 + k, 0, 0, "WHITE_SHADE")
+        put(R, lo, -1, 1, "WOOD_DARK")
+        if tier >= 3:                                            # a brace from the stock to the rail
+            for k in range(W - 1):
+                put(start + k, b0 + k, 1, 1, "WOOD")
+
+    for (u, v) in dirs:
+        arm(u, v)
+
+    def rope(p0, p1):
+        """A rope pulled straight between two points (x, y, z), unbroken: each step shares a face
+        with the last."""
+        x, y, z = p0
+        m.set(x, y, z, "SACK_SHADE")
+        tx, ty, tz = p1
+        n = max(abs(tx - x), abs(ty - y), abs(tz - z))
+        px, py, pz = x, y, z
+        for i in range(1, n + 1):
+            nx_ = round(x + (tx - x) * i / n)
+            ny_ = round(y + (ty - y) * i / n)
+            nz_ = round(z + (tz - z) * i / n)
+            # walk one axis at a time so the rope stays joined
+            for (cx, cy, cz) in ((nx_, py, pz), (nx_, ny_, pz), (nx_, ny_, nz_)):
+                m.set(cx, cy, cz, "SACK_SHADE")
+            px, py, pz = nx_, ny_, nz_
+
+    tips = [(1, u * R, v * R) for (u, v) in dirs]
+    if P["ring"]:                                                # the tips tied to each other
+        for k in range(4):
+            rope(tips[k], tips[(k + 1) % 4])
+    if P["sprit"]:                                               # the bowsprit and its ropes
+        L = P["sprit"]
+        m.box(4, -1, -1, 4 + L, 0, 0, "WOOD")
+        m.box(4 + L, -1, -1, 4 + L, 0, 0, "WOOD_DARK")
+        for tip in tips:
+            rope((4 + L, 0, 0), tip)
+    m.set_pivot(0, 0, 0)
+    return m
+
+
 # The sawmill: a water-powered frame saw (3 x 3 x 5 blocks; voxels x -15..14, y -5..24,
 # z -25..24). The drive axle comes in at the middle of the -x side (y 0) and turns a crank
 # wheel (saw_crank). Its pin drives a pitman rod (saw_pitman) that lifts and drops the sash
@@ -1050,7 +1148,7 @@ def fence(style="rail", mask=0, layout=0):
 def groups():
     machines = [shaft(), shaft(vertical=True), gearbox(), gear_bearing(), gear_panel(), gear_crown(), crank_base(), crank_arm(),
                 waterwheel(), waterwheel_end(1), waterwheel_end(-1), waterwheel_join(1), waterwheel_join(-1), millstone(), millstone_runner(), mill_crown(),
-                sawmill(), saw_crank(), saw_pitman(), saw_sash(), saw_carriage(), saw_log(), millstone_v2(), millstone_v2_runner(), chain_sprocket(), chain_link(True), chain_link(False)]
+                sawmill(), saw_crank(), saw_pitman(), saw_sash(), saw_carriage(), saw_log(), millstone_v2(), millstone_v2_runner(), chain_sprocket(), chain_link(True), chain_link(False)] + [windmill(t) for t in (1, 2, 3, 4)]
     props = [banner_pole()] + [banner_flag(i) for i in range(3)] + [campfire(), flame("big"), flame("small")]
     props += [wheat(s) for s in ("sprout", "young", "grown", "ripe")] + [seed_stake()]
     props += [fence(style, mask) for style in ("rail", "picket", "lattice") for mask in range(16)]

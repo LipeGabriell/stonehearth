@@ -1715,6 +1715,38 @@ def clothbanner_2():
     return clothbanner(10)
 
 
+def clothbanner_part(half, cloth):
+    """The banner in two, to let the cloth swing in the wind while the pole stands: the pole with
+    its foot, crossbar and tassels, or only the cloth (everything in front of the crossbar, z >= 2).
+    Both keep the whole banner's pivot, so drawn with one matrix they make it up exactly. The
+    cloth hangs from the crossbar's front lower edge: (0, 1.65, 0.15) blocks from the pivot for
+    clothbanner, (0, 2.65, 0.15) for clothbanner_2."""
+    whole = clothbanner(half)
+    name = whole.name + ("_cloth" if cloth else "_pole")
+    m = Model(name)
+    for (x, y, z), col in whole.v.items():
+        if (z >= 2) == cloth:
+            m.v[(x, y, z)] = col
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def clothbanner_pole():
+    return clothbanner_part(5, False)
+
+
+def clothbanner_cloth():
+    return clothbanner_part(5, True)
+
+
+def clothbanner_2_pole():
+    return clothbanner_part(10, False)
+
+
+def clothbanner_2_cloth():
+    return clothbanner_part(10, True)
+
+
 def stall():
     """The market stall, three blocks by three: a counter across the front (+z) with goods on it,
     a crate and a barrel of stock in the back corners, four tall posts and a striped awning at
@@ -2351,7 +2383,7 @@ ITEMS = [log, plank, stone, grain, flour, bread, berries, apple, orange, coal, c
          axe_item, pickaxe_item, hoe_item, saw_item, ladle_item, herbs_item, herbaltea_item, clay_item,
          ironbar, copperbar, ironpickaxe, ironaxe, sword, stonebrick, hammer, chisel, tinore, silverore, bronzebar, darkstone, sandstone, mushroom_item, lantern_item, carrot_item, turnip_item, corn_item, pumpkin_item, flax_item, dye_item, sapling_item, fishingrod_item, fish_item, roastfish_item, honey_item, wax_item, candle_item, crook_item, wool_item, meat_item, snare_item, bow_item, shield_item, bandage_item, helmet_item, vest_item, trophy_item, compass_item,
          claybrick_item, vase_item, pot_item, cloth_item, spindle_item, spatula_item, smoker_item, chain]
-FURNITURE = [workbench, oven, oven_fire, bed, bed_pillow, bed_blanket, bed_cross, table, chair, chair_fur, chair_fine, chest, chest_lid, chest_whole, chest_stone, chest_stone_lid, crate, strongbox, strongbox_lid, coins, rug, *[(lambda k: (lambda: rug(k)))(k) for k in range(1, 16)], flowerpot, lamp, walllamp, stall, stall_shelf, forge, anvil, masonbench, dummy, apprenticebench, villagehearth, shrine, lamppost, lamppost_2, beehive, beehive_wild, gate, watchtower, trap, trophystand, statue, fountain, loom, kiln, smelter, vase_part, clothbanner, clothbanner_2,
+FURNITURE = [workbench, oven, oven_fire, bed, bed_pillow, bed_blanket, bed_cross, table, chair, chair_fur, chair_fine, chest, chest_lid, chest_whole, chest_stone, chest_stone_lid, crate, strongbox, strongbox_lid, coins, rug, *[(lambda k: (lambda: rug(k)))(k) for k in range(1, 16)], flowerpot, lamp, walllamp, stall, stall_shelf, forge, anvil, masonbench, dummy, apprenticebench, villagehearth, shrine, lamppost, lamppost_2, beehive, beehive_wild, gate, watchtower, trap, trophystand, statue, fountain, loom, kiln, smelter, vase_part, clothbanner, clothbanner_2, clothbanner_pole, clothbanner_cloth, clothbanner_2_pole, clothbanner_2_cloth,
              window_frame, lambda: window_shutter(-1), lambda: window_shutter(1), window_small,
              lambda: door_leaf(-1), lambda: door_leaf(1), lambda: door_leaf(-1, True), lambda: door_leaf(1, True),
              lambda: door_jamb(-1), lambda: door_jamb(1),
