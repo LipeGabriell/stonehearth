@@ -19,6 +19,14 @@ namespace Hearth.Voxels.Tests
             Context = TerrainContext.For(seed, Map);
         }
 
+        /// <summary>The world as an older generator made it (for saves made with it).</summary>
+        public TestTerrain(ulong seed, int worldSize, int version)
+        {
+            WorldSize = worldSize;
+            Map = WorldMap.Create(seed, new int2(worldSize), Allocator.Persistent, version);
+            Context = TerrainContext.For(seed, Map);
+        }
+
         /// <summary>A context with a feature-site table for the given columns; dispose its Sites.</summary>
         public TerrainContext WithSites(int2 minVoxel, int2 maxVoxel) =>
             Context.WithSites(minVoxel, maxVoxel, Allocator.TempJob);

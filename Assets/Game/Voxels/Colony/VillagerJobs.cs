@@ -1982,7 +1982,11 @@ namespace Hearth.Village
                 }
 
                 _construction.Candidates(site, voxel => IsReserved(voxel, v) || _occupied.Contains(voxel), _candidates, 8);
-                if (_candidates.Count == 0) continue;
+                if (_candidates.Count == 0)
+                {
+                    if (_construction.TreeInTheWay.y != int.MinValue) _construction.ReportBlocked(site, BlockReason.TreeInTheWay, _construction.TreeInTheWay);
+                    continue;
+                }
                 DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(site);
                 int3 firstStuck = default;
                 bool anyStuck = false, noMaterial = false;

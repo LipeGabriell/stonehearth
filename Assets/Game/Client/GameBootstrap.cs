@@ -138,6 +138,7 @@ namespace Hearth.Client
             VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor((ulong)seed, _ui.ChosenWorldSize);
             VoxelWorldBootstrap.CreateWorld(em, config);
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            FloraRenderSystem.OldTrees = Flora.OldShapes(ctx);
             KeepCameraInWorld(config);
 
             var map = new WorldGenMap(config.WorldSizeInColumns * config.SubchunkSize.xz, config.SubchunkSize.x);
@@ -506,6 +507,7 @@ namespace Hearth.Client
             using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig)))
                 config = q.GetSingleton<VoxelWorldConfig>();
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            FloraRenderSystem.OldTrees = Flora.OldShapes(ctx); // a world made before generator 18 keeps its trees
             KeepCameraInWorld(config);
             Banner = dto.banner.I;
             var map = new WorldGenMap(config.WorldSizeInColumns * config.SubchunkSize.xz, config.SubchunkSize.x);

@@ -769,6 +769,35 @@ namespace Hearth.Voxels.Tests
             }
         }
 
+        /// <summary>A tree's trunk or leaves where a wall goes do not count as the wall (the tree is
+        /// felled and they go with it); and a block the building had that goes away (felled, dug)
+        /// is work to do again, so nothing above it waits for support for ever.</summary>
+        [Test]
+        public void TreeBlocks_DoNotStandInForAWall_AndABlockThatGoesIsLaidAgain()
+        {
+            Assert.IsTrue(ConstructionApi.SubmitRoom(_em, SmallHouse(), out Entity site, builders: 0).Ok);
+            Tick();
+            DynamicBuffer<BuildTask> tasks = _em.GetBuffer<BuildTask>(site);
+            int wall = -1;
+            for (int i = 0; i < tasks.Length && wall < 0; i++)
+                if (tasks[i].Stage == BuildStage.Walls && tasks[i].Block != BlockIds.Air) wall = i;
+            Assert.GreaterOrEqual(wall, 0);
+            int3 at = tasks[wall].Voxel;
+            ushort block = tasks[wall].Block;
+            foreach (ushort tree in new[] { BlockIds.Log, BlockIds.OakLeaves })
+            {
+                VoxelWorldBootstrap.RequestEdit(_em, at, tree);
+                Tick(2);
+                Assert.IsFalse(_em.GetBuffer<BuildTask>(site)[wall].Done, $"a tree's {tree} is not the wall");
+            }
+            VoxelWorldBootstrap.RequestEdit(_em, at, block);
+            Tick(2);
+            Assert.IsTrue(_em.GetBuffer<BuildTask>(site)[wall].Done, "the wall's own block: done");
+            VoxelWorldBootstrap.RequestEdit(_em, at, BlockIds.Air);
+            Tick(2);
+            Assert.IsFalse(_em.GetBuffer<BuildTask>(site)[wall].Done, "a block that went is to be laid again");
+        }
+
         /// <summary>The four windmills: bigger sails give more power in the same wind, and a low
         /// wall upwind takes most of a small one's wind but only the lower part of a big one's.</summary>
         [Test]

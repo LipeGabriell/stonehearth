@@ -53,6 +53,8 @@ namespace Hearth.Voxels.Construction
         NoScaffoldMaterial,
         /// <summary>Too high to reach and no free column next to it for scaffolding.</summary>
         Unreachable,
+        /// <summary>A tree's trunk stands where the building goes: it waits for it to be felled.</summary>
+        TreeInTheWay,
     }
 
     /// <summary>
@@ -106,6 +108,7 @@ namespace Hearth.Voxels.Construction
             BlockReason.NoMaterial => "falta material",
             BlockReason.NoScaffoldMaterial => "falta tábua para andaime",
             BlockReason.Unreachable => "fora de alcance, sem lugar para andaime",
+            BlockReason.TreeInTheWay => "uma árvore no caminho: falta cortá-la",
             _ => "",
         };
     }

@@ -106,7 +106,19 @@ namespace Hearth.Voxels.Construction
                     for (int i = 0; i < tasks.Length; i++)
                     {
                         BuildTask t = tasks[i];
-                        if (t.Done || !IsSatisfied(t)) continue;
+                        bool satisfied = IsSatisfied(t);
+                        if (t.Done)
+                        {
+                            // A block it laid (or found there) is gone: a tree it counted on was
+                            // felled, someone dug it out. It is work to do again, or what stands on
+                            // it would wait for support for ever.
+                            if (satisfied || t.Block == BlockIds.Air || !_world.IsLoaded(t.Voxel)) continue;
+                            t.Done = false;
+                            tasks[i] = t;
+                            site.Version++;
+                            continue;
+                        }
+                        if (!satisfied) continue;
                         t.Done = true;
                         tasks[i] = t;
                         site.Version++;
@@ -284,6 +296,7 @@ namespace Hearth.Voxels.Construction
             BlockReason.NoMaterial => 4,
             BlockReason.NoScaffoldMaterial => 3,
             BlockReason.Unreachable => 2,
+            BlockReason.TreeInTheWay => 2,
             BlockReason.WaitingForSupport => 1,
             _ => 0,
         };
@@ -308,7 +321,16 @@ namespace Hearth.Voxels.Construction
 
         bool IsSatisfied(in BuildTask task) =>
             task.Block == BlockIds.Air ? !IsSolid(task.Voxel)
-            : BlockAt(task.Voxel) == task.Block || (IsStructural(task.Voxel) && !Resurfaces(task.Block));
+            : BlockAt(task.Voxel) == task.Block || (IsStructural(task.Voxel) && !Resurfaces(task.Block) && !IsTreeBlock(BlockAt(task.Voxel)));
+
+        /// <summary>A tree's blocks (its wood, leaves, fruit): they stand in for nothing of a
+        /// building, since the tree is felled and they go with it.</summary>
+        public static bool IsTreeBlock(ushort block) =>
+            block == BlockIds.Log || block == BlockIds.OakLeaves || block == BlockIds.PineLeaves
+            || block == BlockIds.Fruit || block == BlockIds.FruitFlower || block == BlockIds.FruitGreen;
+
+        /// <summary>Where Candidates last found the building's work waiting on a tree's trunk (none: -1 y).</summary>
+        public int3 TreeInTheWay { get; private set; }
 
         /// <summary>Blocks laid in place of the ground's top (a road): the ground there does not count as done.</summary>
         public static bool Resurfaces(ushort block) => block == BlockIds.Road;
@@ -518,11 +540,15 @@ namespace Hearth.Voxels.Construction
             for (int i = 0; i < tasks.Length; i++)
                 if (!tasks[i].Done) stage = math.min(stage, (int)tasks[i].Stage);
             if (stage == int.MaxValue) return;
+            TreeInTheWay = new int3(0, int.MinValue, 0);
             for (int i = 0; i < tasks.Length && result.Count < max; i++)
             {
                 BuildTask task = tasks[i];
                 if (task.Done || (int)task.Stage != stage || reserved(task.Voxel)) continue;
                 if (IsSatisfied(task)) continue;
+                // A standing trunk is not built over: the woodcutter fells the tree first (its
+                // leaves and fruit may be built over: they go when it falls, the building stays).
+                if (task.Block != BlockIds.Air && BlockAt(task.Voxel) == BlockIds.Log) { TreeInTheWay = task.Voxel; continue; }
                 if (task.Block != BlockIds.Air && !IsSupported(task.Voxel)) continue;
                 var spots = new List<int3>();
                 StandSpots(task.Voxel, spots);

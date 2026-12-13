@@ -52,8 +52,9 @@ namespace Hearth.Village
                 Variant = (byte)((h >> 8) % TreeShapes.Variants),
                 Turn = (byte)((h >> 16) & 3),
                 Base = spot,
+                Old = Flora.OldShapes(ctx), // an older world grows its older trees
             };
-            tree.TrunkHeight = TreeShapes.Header[Flora.ModelOf(tree) * TreeShapes.Stride + 3];
+            tree.TrunkHeight = Flora.ShapeHead(tree.Old, Flora.ModelOf(tree) * TreeShapes.Stride + 3);
             return tree;
         }
 

@@ -195,16 +195,21 @@ namespace Hearth.Voxels
     /// </summary>
     public static class TerrainGenerator
     {
-        public const int CurrentVersion = 17;
+        public const int CurrentVersion = 18;
 
-        /// <summary>Versions this build can generate: the current one, 16 (rivers following the
-        /// terraces, before the mountains) and 15 (rivers cut at their own level from the smooth
-        /// height), so worlds saved with them keep loading as they were.</summary>
-        public static bool Supports(int version) => version == 15 || version == 16 || version == CurrentVersion;
+        /// <summary>Versions this build can generate: the current one, 17 (the mountains, with the
+        /// older trees), 16 (rivers following the terraces, before the mountains) and 15 (rivers
+        /// cut at their own level from the smooth height), so worlds saved with them keep loading
+        /// as they were.</summary>
+        public static bool Supports(int version) => version == 15 || version == 16 || version == 17 || version == CurrentVersion;
 
         /// <summary>From generator 17: mountain ranges rise from the land, and above MountainBase the
         /// terrace levels come in half steps, so a mountain reads as many ledges climbing to a peak.</summary>
         public static bool Mountains(int version) => version >= 17;
+
+        /// <summary>Generator 18: the trees in half-block voxels (TreeShapes); worlds made before
+        /// keep the trees they were saved with (TreeShapesV16).</summary>
+        public static bool HalfBlockTrees(int version) => version >= 18;
 
         /// <summary>Where half steps begin (terrace level 2): below it, the wide 12.5-voxel levels
         /// of the lowlands, good to build on.</summary>
