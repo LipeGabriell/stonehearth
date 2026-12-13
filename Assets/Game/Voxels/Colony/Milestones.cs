@@ -84,7 +84,7 @@ namespace Hearth.Village
                     using var q = em.CreateEntityQuery(typeof(Town));
                     using var towns = q.ToComponentDataArray<Town>(Allocator.Temp);
                     foreach (Town t in towns)
-                        if (t.Relation >= 0.25f) return true;
+                        if (t.Known && t.Relation >= 0.25f) return true;
                     return false;
                 }
                 case 6:

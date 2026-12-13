@@ -72,7 +72,7 @@ namespace Hearth.Village
         {
             using var q = em.CreateEntityQuery(typeof(Town));
             using var towns = q.ToEntityArray(Allocator.Temp);
-            foreach (Entity t in towns) if (em.GetComponentData<Town>(t).Relation >= from) return t;
+            foreach (Entity t in towns) if (em.GetComponentData<Town>(t).Known && em.GetComponentData<Town>(t).Relation >= from) return t;
             return Entity.Null;
         }
 
@@ -80,7 +80,8 @@ namespace Hearth.Village
         {
             using var q = em.CreateEntityQuery(typeof(Town));
             using var towns = q.ToEntityArray(Allocator.Temp);
-            return towns.Length > 0 ? towns[towns.Length - 1] : Entity.Null;
+            for (int i = towns.Length - 1; i >= 0; i--) if (em.GetComponentData<Town>(towns[i]).Known) return towns[i];
+            return Entity.Null;
         }
 
         /// <summary>Has an encounter's moment come?</summary>

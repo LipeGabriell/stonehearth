@@ -120,7 +120,7 @@ namespace Hearth.Voxels.Tests
 
             // A neighbour in trouble: refusing costs a little friendship, no more.
             Entity town = em.CreateEntity(typeof(Town));
-            em.SetComponentData(town, new Town { Relation = 0.2f });
+            em.SetComponentData(town, new Town { Relation = 0.2f, Known = true });
             Encounters.Update(em);
             Assert.AreEqual(1, Encounters.Of(em).Pending);
             Assert.IsFalse(Encounters.Choose(em, 0, out string why), "no bread to send");

@@ -1826,6 +1826,44 @@ namespace Hearth.Voxels.Tests
                            + GroundItems(Item.Mushroom) + GroundItems(Item.SilverOre), 0, "with finds");
         }
 
+        /// <summary>The neighbouring towns are not known at first: a cartographer sent their way
+        /// pushes the known land out that way, three regions a journey, and the town out there is
+        /// met when it is reached (its first trader on the way); one the other way stays unknown.</summary>
+        [Test]
+        public void AnExpedition_ThatWay_MeetsTheTownOutThere_AndNoOther()
+        {
+            Entity c = Villager(new int3(30, Floor, 24), Profession.Cartographer);
+            Entity colony = Colony.Ensure(_em);
+            Entity MakeTown(string name, int2 at)
+            {
+                Entity e = _em.CreateEntity(typeof(Town));
+                var t = new Town { Location = at, Relation = 0.1f, NextTrader = 1e12 };
+                t.Name.CopyFromTruncated(name);
+                _em.SetComponentData(e, t);
+                return e;
+            }
+            Entity east = MakeTown("Leste", new int2(30 + 5 * Regions.Size, 24));
+            Entity west = MakeTown("Oeste", new int2(30 - 5 * Regions.Size, 24));
+            Assert.IsFalse(_em.GetComponentData<Town>(east).Known, "not known at first");
+            int journeys = 0;
+            while (!_em.GetComponentData<Town>(east).Known && journeys < 5)
+            {
+                Assert.IsTrue(Journeys.Send(_em, c, new int2(1, 0), out string why), why);
+                journeys++;
+                Away away = _em.GetComponentData<Away>(c);
+                Assert.AreEqual(new int2(1, 0), away.Toward);
+                WorldTime t = _em.GetComponentData<WorldTime>(colony);
+                t.Seconds = away.ReturnAt + 1;
+                _em.SetComponentData(colony, t);
+                Tick();
+                Assert.IsFalse(_em.HasComponent<Away>(c), "back");
+            }
+            Assert.IsTrue(_em.GetComponentData<Town>(east).Known, $"met after {journeys} journeys east");
+            Assert.LessOrEqual(journeys, 2, "three regions a journey: a town five regions out takes two");
+            Assert.Less(_em.GetComponentData<Town>(east).NextTrader, 1e12, "its first trader is on the way");
+            Assert.IsFalse(_em.GetComponentData<Town>(west).Known, "the town the other way is still unknown");
+        }
+
         [Test]
         public void AStatue_CostsCoins_CountsForTheTown_AndCheersWhoPassesBy()
         {

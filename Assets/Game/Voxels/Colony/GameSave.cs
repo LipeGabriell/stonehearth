@@ -64,7 +64,7 @@ namespace Hearth.Village
             public float illness; public double illUntil;
             public int partner, happyDays, children; public float childAge = -1f;
             public bool helmet, vest; public double knockedUntil;
-            public double awayUntil; public int awayX, awayZ; public V3 awayGate; public bool awayRescue;
+            public double awayUntil; public int awayX, awayZ; public V3 awayGate; public bool awayRescue; public int towardX, towardZ;
             /// <summary>Held at the orc camp until this time (0: free). A captive being carried when
             /// the game was saved is at the camp when it loads.</summary>
             public double captiveKillAt;
@@ -107,6 +107,7 @@ namespace Hearth.Village
             public int p1, p2, w1, w2, requestItem, requestCount, requestReward; public double nextTrader, requestUntil, nextDay;
             public List<TraderDto> traders = new List<TraderDto>();
             public bool treaty; public double treatyDue;
+            public bool known;
         }
         [Serializable] public class ColonyDto
         {
@@ -366,7 +367,7 @@ namespace Hearth.Village
                 vd.childAge = em.HasComponent<Child>(e) ? em.GetComponentData<Child>(e).AgeDays : -1f;
                 if (em.HasComponent<Equipment>(e)) { vd.helmet = em.GetComponentData<Equipment>(e).Helmet; vd.vest = em.GetComponentData<Equipment>(e).Vest; }
                 vd.knockedUntil = em.HasComponent<KnockedOut>(e) ? em.GetComponentData<KnockedOut>(e).DiesAt : 0;
-                if (em.HasComponent<Away>(e)) { Away a = em.GetComponentData<Away>(e); vd.awayUntil = a.ReturnAt; vd.awayX = a.Region.x; vd.awayZ = a.Region.y; vd.awayGate = new V3(a.Gate); vd.awayRescue = a.Rescue; }
+                if (em.HasComponent<Away>(e)) { Away a = em.GetComponentData<Away>(e); vd.awayUntil = a.ReturnAt; vd.awayX = a.Region.x; vd.awayZ = a.Region.y; vd.awayGate = new V3(a.Gate); vd.awayRescue = a.Rescue; vd.towardX = a.Toward.x; vd.towardZ = a.Toward.y; }
                 if (em.HasBuffer<VillagerDeed>(e))
                     foreach (VillagerDeed d in em.GetBuffer<VillagerDeed>(e)) { vd.deeds.Add((int)d.Kind); vd.deeds.Add(d.Count); }
                 vd.titlesTold = em.HasComponent<VillagerTitles>(e) ? em.GetComponentData<VillagerTitles>(e).Announced : 0;
@@ -471,7 +472,7 @@ namespace Hearth.Village
                     p1 = (int)t.Produces1, p2 = (int)t.Produces2, w1 = (int)t.Wants1, w2 = (int)t.Wants2,
                     requestItem = (int)t.RequestItem, requestCount = t.RequestCount, requestReward = t.RequestReward,
                     nextTrader = t.NextTrader, requestUntil = t.RequestUntil, nextDay = t.NextDay,
-                    treaty = t.Treaty, treatyDue = t.TreatyDue,
+                    treaty = t.Treaty, treatyDue = t.TreatyDue, known = t.Known,
                 });
                 if (em.HasBuffer<TownTrader>(e))
                     foreach (TownTrader tr in em.GetBuffer<TownTrader>(e))
@@ -715,7 +716,7 @@ namespace Hearth.Village
                 if (v.childAge >= 0f) em.AddComponentData(e, new Child { AgeDays = v.childAge });
                 if (v.helmet || v.vest) em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest });
                 if (v.knockedUntil > 0) em.AddComponentData(e, new KnockedOut { DiesAt = v.knockedUntil });
-                if (v.awayUntil > 0) em.AddComponentData(e, new Away { ReturnAt = v.awayUntil, Region = new int2(v.awayX, v.awayZ), Gate = v.awayGate.I, Rescue = v.awayRescue });
+                if (v.awayUntil > 0) em.AddComponentData(e, new Away { ReturnAt = v.awayUntil, Region = new int2(v.awayX, v.awayZ), Gate = v.awayGate.I, Rescue = v.awayRescue, Toward = new int2(v.towardX, v.towardZ) });
                 if (v.captiveKillAt > 0) em.AddComponentData(e, new Captive { AtCamp = true, KillAt = v.captiveKillAt });
                 if (v.deeds != null && v.deeds.Count >= 2)
                 {
@@ -892,7 +893,7 @@ namespace Hearth.Village
                     Produces1 = (Item)t.p1, Produces2 = (Item)t.p2, Wants1 = (Item)t.w1, Wants2 = (Item)t.w2,
                     RequestItem = (Item)t.requestItem, RequestCount = t.requestCount, RequestReward = t.requestReward,
                     NextTrader = t.nextTrader, RequestUntil = t.requestUntil, NextDay = t.nextDay,
-                    Treaty = t.treaty, TreatyDue = t.treatyDue,
+                    Treaty = t.treaty, TreatyDue = t.treatyDue, Known = t.known,
                 };
                 town.Name.CopyFromTruncated(t.name);
                 town.Description.CopyFromTruncated(t.description);

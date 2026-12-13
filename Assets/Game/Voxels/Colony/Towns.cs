@@ -35,6 +35,9 @@ namespace Hearth.Village
         public bool Treaty;
         /// <summary>When the next answered request is due under the treaty.</summary>
         public double TreatyDue;
+        /// <summary>Met: the village knows it (an expedition came near it). Until then it sends no
+        /// trader and no request, and the village does not see it.</summary>
+        public bool Known;
     }
 
     /// <summary>
@@ -357,6 +360,9 @@ namespace Hearth.Village
     [UpdateAfter(typeof(VillagerSystem))]
     public partial class TownSystem : SystemBase
     {
+        /// <summary>Tests: the towns are met from the start (in a game they are found by expeditions).</summary>
+        public static bool MeetAtStart;
+
         EntityQuery _towns, _villagers;
         Random _random = new Random(77);
         double _nextImmigrant;
@@ -382,6 +388,7 @@ namespace Hearth.Village
             foreach (Entity e in towns)
             {
                 Town t = em.GetComponentData<Town>(e);
+                if (!t.Known) continue; // nobody from here has found the way yet
                 if (Trade.CheckTreaty(em, e, now)) t = em.GetComponentData<Town>(e);
                 if (now >= t.NextDay)
                 {
@@ -517,6 +524,7 @@ namespace Hearth.Village
                 Location = location,
                 Population = _random.NextInt(30, 70),
                 Relation = 0.1f,
+                Known = MeetAtStart,
                 Produces1 = p1, Produces2 = p2, Wants1 = w1, Wants2 = w2,
                 NextTrader = firstTrader,
                 NextDay = firstTrader,
