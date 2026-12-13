@@ -3153,6 +3153,50 @@ def finished(name, icon):
     return im.resize((M * SCALE, M * SCALE), Image.NEAREST)
 
 
+def saw2():
+    """A carpenter's saw, one piece: a broad blade up to the left with teeth notched along its
+    lower edge, running into the wooden handle with its hand hole at the lower right, one
+    outline round the whole (Ofícios)."""
+    import math
+    i = Icon("hammer")
+    o = (18.5, 18.5)
+    du = (-1 / math.sqrt(2), -1 / math.sqrt(2))     # along the saw, up to the left
+    dv = (1 / math.sqrt(2), -1 / math.sqrt(2))      # across it: + the back, - the teeth
+
+    def cells(inside):
+        out = set()
+        for y in range(N):
+            for x in range(N):
+                dx, dy = x - o[0], y - o[1]
+                u = dx * du[0] + dy * du[1]
+                v = dx * dv[0] + dy * dv[1]
+                if inside(u, v):
+                    out.add((x, y))
+        return out
+
+    def lower(u):
+        return -(5.8 - (u - 5) * 0.16)
+
+    def upper(u):
+        return 2.6 - (u - 5) * 0.04
+
+    blade = cells(lambda u, v: 5 <= u <= 21.5 and lower(u) <= v <= upper(u))
+    teeth = cells(lambda u, v: 6.5 <= u <= 21 and lower(u) <= v <= lower(u) + 1.0 and int(u * 0.8) % 2 == 0)
+    handle = cells(lambda u, v: -3 <= u <= 6.5 and -4.6 <= v <= 3.8)
+    whole = (blade - teeth) | handle
+    i.cells(whole, "steel")                         # one outline round blade and handle together
+    L, B, D = MAT["wood"]
+    for (x, y) in handle:
+        col = B
+        if (x + 1, y) not in whole or (x, y + 1) not in whole:
+            col = D
+        elif (x, y - 1) not in whole or (x - 1, y) not in whole:
+            col = L
+        i.dot(x, y, col)
+    for (x, y) in cells(lambda u, v: 0 <= u <= 4 and -2.2 <= v <= 1.4):
+        i.dot(x, y)                                 # the hand hole
+    return i
+
 
 # ---------------------------------------------------------------------------- the set the game uses
 # File name (Sprites/uiicons/<name>.png) -> the drawing. A name that matches an interface path's
@@ -3162,7 +3206,7 @@ def finished(name, icon):
 EXPORT = {
     # the command bar
     "flag": flag, "people": s_villagers, "house": house, "chair": chair_front2, "harvest": basket2,
-    "farm": zones_menu, "hammer": hammer_saw, "sword": shield, "church": church, "book": book,
+    "farm": zones_menu, "hammer": saw2, "sword": shield, "church": church, "book": book,
     # the counters at the top, the mood by level (greys, tinted), the health heart (greys, tinted)
     "apple": leg_chunky, "coins": coins, "pouch": pouch, "heart": s_heart,
     **{f"mood_{k}": (lambda k=k: mood_face(k)) for k in range(5)},
