@@ -343,6 +343,8 @@ namespace Hearth.Client
                 {
                     // The field's crop in four looks as it grows, swaying in the breeze.
                     string[] looks = CropLooks[(int)field.Crop];
+                    // Tilled and not sown yet: the bare tilled earth (the farmland block), nothing on it.
+                    if (c.Stage == CropStage.Tilled) continue;
                     string model = c.Stage switch
                     {
                         CropStage.Untilled => "props/seed_stake",
