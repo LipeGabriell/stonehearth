@@ -326,6 +326,90 @@ namespace Hearth.Voxels.Tests
             ViewSlice.Set(em, ViewSlice.Off);
         }
 
+        /// <summary>A waterfall in the natural world nearest the village: the river's drop with the
+        /// most water, side on and from below, the water falling as one body and splashing.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator Waterfall()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            WorldMap map = ctx.Map;
+            float2 home = bootstrap.Banner.xz;
+            int best = -1;
+            float bestScore = float.MaxValue;
+            float2 fall = default, dir = default;
+            int top = 0, bottomLevel = 0;
+            for (int i = 0; i < map.Height.Length; i++)
+            {
+                if (!map.IsRiver(i) || map.RiverDrop[i] > 1f) continue;
+                int hi = TerrainGenerator.LevelHeight(map.RiverIn[i], map), lo = TerrainGenerator.LevelHeight(map.RiverOut[i], map);
+                if (hi - lo < 6) continue; // a real fall
+                TerrainGenerator.RiverSegment(map, i, ctx.SeedOffset, out float2 a, out float2 b);
+                float2 at = math.lerp(a, b, map.RiverDrop[i]);
+                if (hi < WorldMap.SeaLevel + 6) continue; // not down at the sea
+                float score = math.distance(at, home) - (hi - lo) * 6f - math.sqrt(map.Flow[i]) * 2f;
+                if (score >= bestScore) continue;
+                bestScore = score;
+                best = i;
+                fall = at;
+                dir = math.normalize(b - a);
+                top = hi;
+                bottomLevel = lo;
+            }
+            Assert.GreaterOrEqual(best, 0, "a waterfall somewhere");
+            Debug.Log($"[Waterfall] at {fall}, {top} -> {bottomLevel}, {math.distance(fall, home):0} from the banner");
+            VoxelWorldConfig config;
+            using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig))) config = q.GetSingleton<VoxelWorldConfig>();
+            int2 column = (int2)fall / config.SubchunkSize.xz;
+            VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, column - 3, column + 3, 1);
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var rig = cam.GetComponent<CameraRig>();
+            float2 side = new float2(-dir.y, dir.x);
+            rig.JumpTo(new Vector3(fall.x, (top + bottomLevel) * 0.5f, fall.y));
+            float yaw = math.degrees(math.atan2(side.x, side.y));
+            rig.SetView(yaw + 20f, 22f, 16f + (top - bottomLevel) * 0.8f);
+            for (int i = 0; i < 300; i++) yield return null;
+            cam.GetComponent<WaterFx>()?.ScanNow();
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("waterfall.png");
+            rig.SetView(yaw + 60f, 38f, 22f + (top - bottomLevel));
+            for (int i = 0; i < 20; i++) yield return null;
+            yield return Capture("waterfall-2.png");
+        }
+
+        /// <summary>Choosing the founders: the whole screen, a grid of six, nothing to scroll; and
+        /// the new-world card with its seed field.</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator FoundersAndSeed()
+        {
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 30; i++) yield return null;
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            GameUI.Instance.ShowEmbark(Hearth.Village.ColonySetup.RollCandidates(7u, 6), _ => { }, () => { });
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("founders.png");
+            GameUI.Instance.ShowNewWorld(_ => { }, () => { });
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("new-world.png");
+            var seedBox = UnityEngine.UIElements.UQueryExtensions.Q<TypeBox>(GameUI.Instance.GetComponent<UnityEngine.UIElements.UIDocument>().rootVisualElement);
+            Assert.IsNotNull(seedBox, "a box to type the seed in");
+            Assert.AreEqual(123L, GameUI.SeedOf("123"));
+            Assert.AreEqual(GameUI.SeedOf("Aconchego"), GameUI.SeedOf("aconchego "), "the same word, the same world");
+        }
+
         /// <summary>The two reliefs side by side, for the owner to compare: top-down relief maps of
         /// three medium worlds in each, with their numbers (flat land, walkable climbs, cliffs,
         /// lakes, rivers, how long the map took), into relief.md.</summary>
@@ -396,7 +480,7 @@ namespace Hearth.Voxels.Tests
             rig.SetView(315f, 30f, 70f);
             for (int i = 0; i < 40; i++) yield return null;
             yield return Capture($"relief-game-{name}-2.png");
-            GameBootstrap.AutoStartStyle = TerrainStyles.Terraces;
+            GameBootstrap.AutoStartStyle = TerrainStyles.Natural;
         }
 
         /// <summary>Choosing where the banner goes: "Outro mapa" throws the map away and makes

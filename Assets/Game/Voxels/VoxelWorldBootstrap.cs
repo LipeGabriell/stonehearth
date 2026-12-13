@@ -16,6 +16,7 @@ namespace Hearth.Voxels
         {
             VoxelWorldConfig config = DefaultConfig(seed);
             config.WorldSizeInColumns = new int2(WorldSizes.Columns(size));
+            config.TerrainStyle = TerrainStyles.Natural; // the game's relief (the owner's choice)
             return config;
         }
 

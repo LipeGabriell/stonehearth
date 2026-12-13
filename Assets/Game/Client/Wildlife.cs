@@ -62,6 +62,9 @@ namespace Hearth.Client
             // as many as the region's own count; before the village, round the camera as before.
             Vector3 around = focus;
             int wanted = Count * FaunaAt(em, focus) / Regions.MaxRating;
+            // While the spot is chosen no animal shows (the region card says how many there are):
+            // where they are is found out by living there.
+            if (GameBootstrap.Choosing) { wanted = 0; _critters.Clear(); }
             int rabbits = int.MaxValue, deer = int.MaxValue;
             if (GameBootstrap.Playing)
             {

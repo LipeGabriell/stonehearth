@@ -948,12 +948,9 @@ namespace Hearth.Voxels
         /// </summary>
         public static bool TryGetFeatureSite(int2 cell, in TerrainContext ctx, out FeatureSite site)
         {
-            if (ctx.Map.Style == TerrainStyles.Natural)
-            {
-                // The valleys and caves are cut on the terraces' cliffs (not yet on the natural relief).
-                site = default;
-                return false;
-            }
+            // The natural relief: the caverns under the ground (valleys and cave mouths are cut on
+            // the terraces' cliffs).
+            if (ctx.Map.Style == TerrainStyles.Natural) return TryCavern(cell, ctx, out site);
             if (TryWallFeature(cell, ctx, out site))
             {
                 if (site.Kind == FeatureKind.CaveMouth)
@@ -986,7 +983,8 @@ namespace Hearth.Voxels
             if (random.NextFloat() >= CavernChance)
                 return false;
             float2 centre = math.floor((float2)cell * FeatureCellSize + random.NextFloat2(new float2(0.25f), new float2(0.75f)) * FeatureCellSize) + 0.5f;
-            int level = TerraceIndexAt(centre, ctx);
+            // The level band the ground there is in (the natural relief's height, as a band).
+            int level = ctx.Map.Style == TerrainStyles.Natural ? StepIndex(NaturalLevel(centre, ctx) + 1, true) : TerraceIndexAt(centre, ctx);
             // One level down: its passages come out at the foot of nearby cliffs. Deeper: found
             // by digging.
             float roll = random.NextFloat();

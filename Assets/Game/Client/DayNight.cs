@@ -37,6 +37,9 @@ namespace Hearth.Client
 
         public float Hour { get; private set; } = 10f;
 
+        /// <summary>Sun positions an hour (its direction changes in these steps).</summary>
+        const float SunSteps = 30f;
+
         /// <summary>Cloud shadows: a soft cookie on the sun, drifting with the wind.</summary>
         Texture2D _clouds;
         UniversalAdditionalLightData _sunData;
@@ -244,8 +247,12 @@ namespace Hearth.Client
             if (Sun != null)
             {
                 // The sun crosses the sky from 6:00 to 20:00; at night the moon lights from above.
-                float dayT = Mathf.InverseLerp(6f, 20f, hour);
-                float elevation = hour >= 6f && hour <= 20f ? Mathf.Lerp(12f, 168f, dayT) : 60f;
+                // It moves in steps of two game minutes (about 0.4 degrees): turned a little every
+                // frame, the shadow map's texels shift each frame and every shadow edge shimmers;
+                // held between steps, the shadows stand still and move by a hair now and then.
+                float sunHour = Mathf.Floor(hour * SunSteps) / SunSteps;
+                float dayT = Mathf.InverseLerp(6f, 20f, sunHour);
+                float elevation = sunHour >= 6f && sunHour <= 20f ? Mathf.Lerp(12f, 168f, dayT) : 60f;
                 Sun.transform.rotation = Quaternion.Euler(elevation > 90f ? 180f - elevation : elevation, -35f + dayT * 70f + (elevation > 90f ? 180f : 0f), 0f);
                 Sun.color = light;
                 Sun.intensity = intensity * brightness;

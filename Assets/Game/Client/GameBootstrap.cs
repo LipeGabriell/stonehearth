@@ -27,7 +27,7 @@ namespace Hearth.Client
         /// <summary>Tests: skip the menu and the settlers, and go straight to choosing the banner's spot.</summary>
         public static long? ChooseBannerSeed;
         /// <summary>Tests: the relief of the worlds they start.</summary>
-        public static byte AutoStartStyle = TerrainStyles.Terraces;
+        public static byte AutoStartStyle = TerrainStyles.Natural;
         public static GameBootstrap Instance { get; private set; }
 
         [SerializeField] int loadRadius = 4;
@@ -152,10 +152,9 @@ namespace Hearth.Client
             var world = World.DefaultGameObjectInjectionWorld;
             EntityManager em = world.EntityManager;
             VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor((ulong)seed, _ui.ChosenWorldSize);
-            config.TerrainStyle = AutoStartSeed.HasValue || ChooseBannerSeed.HasValue ? AutoStartStyle : _ui.ChosenStyle;
+            if (AutoStartSeed.HasValue || ChooseBannerSeed.HasValue) config.TerrainStyle = AutoStartStyle;
             VoxelWorldBootstrap.CreateWorld(em, config);
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
-            Exploration.SeeCaveMouths(em); // their first stretch shows from outside; the rest is found
             KeepCameraInWorld(config);
 
             var map = new WorldGenMap(config.WorldSizeInColumns * config.SubchunkSize.xz, config.SubchunkSize.x);
@@ -337,6 +336,9 @@ namespace Hearth.Client
             _rig.InputEnabled = true;
             Playing = true;
             _ui.ShowGame();
+            // The cave mouths' first stretch shows from outside from now on (not while the spot is
+            // chosen: nothing underground gives the land away before then).
+            Exploration.SeeCaveMouths(em);
             // No tutorial panel to start with (the game shows no descriptive lines); Metas can show it.
             GuideState guides = Guides.Of(em);
             guides.TutorialDismissed = true;

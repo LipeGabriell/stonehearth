@@ -9,8 +9,9 @@ using UnityEngine;
 namespace Hearth.Client
 {
     /// <summary>
-    /// Water pouring over a ledge, near the view: a sheet of pale blue cubes falling (now and then a
-    /// white one), and white foam where it lands, flat squares on the water and splashes jumping out.
+    /// Water pouring over a ledge, near the view: a solid body of water falling (slabs stacked
+    /// without gaps, bands of lighter blue running down it, white streaks on its face), and where it
+    /// lands foam churning on the water and a crown of drops leaping a little, more the taller the fall.
     /// The falls are looked for twice a second (WaterFalls, in Burst); every frame a Burst job lays
     /// out the cubes, which keep no state: each one's place comes from the time and a hash, as all the
     /// cube effects. They are drawn straight from the job's lists, one draw a colour.
@@ -128,69 +129,67 @@ namespace Hearth.Client
                 float height = top.y - fall.Landing;
                 int seed = fall.Top.x * 31 + fall.Top.z * 17 + fall.Top.y * 7;
 
-                // The stream: strands of cubes across the voxel, close one under the other and
-                // overlapping, so the columns join into a sheet; falling at about six blocks a second,
-                // each cube keeping its shade (two blues, now and then white) and wobbling a little.
-                // Far from the eye, fewer strands.
-                const float Spacing = 0.26f, Speed = 6.5f;
-                float far = math.distance(Eye, top);
-                int strands = far < 45f ? 4 : far < 90f ? 2 : 1;
-                int count = (int)math.ceil(height / Spacing);
-                // Over a ledge the strands line up along it and leave from its edge, curving out as
-                // they fall; water already falling spreads its strands across the voxel.
+                // The falling water is one solid body, from the lip down to where it lands: slabs
+                // stacked without gaps (over a ledge a sheet as wide as the voxel, leaving from its
+                // edge and curving out; water already falling, a thick column). Bands of a lighter
+                // blue run down it, the water's flow, and quick white streaks down its face.
                 bool ledge = fall.Lip.x != 0 || fall.Lip.y != 0;
                 float2 lip = fall.Lip;
-                float2 along = ledge ? new float2(-lip.y, lip.x) : new float2(1f, 1f) * 0.7071f;
-                for (int s = 0; s < strands; s++)
+                const float Slab = 0.25f, Flow = 5.5f, Band = 1.4f;
+                float wide = ledge ? 0.98f : 0.6f, thick = ledge ? 0.36f : 0.6f;
+                bool alongX = ledge ? lip.x == 0 : true; // the sheet runs along the ledge
+                float3 slabSize = alongX ? new float3(wide, Slab + 0.02f, thick) : new float3(thick, Slab + 0.02f, wide);
+                int slabs = (int)math.ceil(height / Slab);
+                for (int k = 0; k < slabs; k++)
                 {
-                    float across = strands == 1 ? 0f : (s - (strands - 1) * 0.5f) * ((ledge ? 0.7f : 0.6f) / (strands - 1));
-                    float2 at = along * across * (ledge ? 1f : 1.4142f) + (ledge ? lip * 0.42f : float2.zero);
-                    float jx = at.x + (Hash(seed, s) - 0.5f) * 0.12f, jz = at.y + (Hash(seed + 7, s) - 0.5f) * 0.12f;
-                    float phase = Time * Speed / Spacing + Hash(seed, s + 20) * 3f;
-                    float offset = phase - math.floor(phase);
-                    int first = (int)math.floor(phase);
-                    for (int k = 0; k < count; k++)
-                    {
-                        float y = top.y - (offset + k) * Spacing;
-                        if (y < fall.Landing) break;
-                        float shade = Hash(seed + s * 13, k - first);
-                        float wobble = (Hash(seed + s * 5, k - first + 99) - 0.5f) * 0.14f;
-                        float2 outward = ledge ? -lip * math.min((top.y - y) / 1.5f, 1f) * 0.45f : float2.zero;
-                        var p = new float3(top.x + jx + wobble + outward.x, y, top.z + jz - wobble + outward.y);
-                        if (shade < 0.16f) Cube(White, p, 0.24f);
-                        else Cube(shade < 0.58f ? Blue : Light, p, 0.33f);
-                    }
+                    float y = top.y - (k + 0.5f) * Slab;
+                    if (y < fall.Landing) break;
+                    float drop = top.y - y;
+                    float2 at = ledge ? lip * 0.32f - lip * math.min(drop / 1.5f, 1f) * 0.4f : float2.zero;
+                    float band = (y + Time * Flow) / Band;
+                    band -= math.floor(band);
+                    Cube(band < 0.55f ? Blue : Light, new float3(top.x + at.x, y, top.z + at.y), slabSize);
+                }
+                for (int s = 0; s < 3; s++)
+                {
+                    float life = Time * 1.6f + Hash(seed, s + 300);
+                    life -= math.floor(life);
+                    float y = top.y - life * height;
+                    if (y < fall.Landing + 0.2f) continue;
+                    float drop = top.y - y;
+                    float2 at = ledge ? lip * 0.32f - lip * math.min(drop / 1.5f, 1f) * 0.4f - lip * (thick * 0.5f + 0.02f) : float2.zero;
+                    float side = (Hash(seed, s + 320) - 0.5f) * (wide - 0.2f);
+                    float2 across = alongX ? new float2(side, 0f) : new float2(0f, side);
+                    Cube(White, new float3(top.x + at.x + across.x, y, top.z + at.y + across.y), alongX ? new float3(0.12f, 0.5f, 0.06f) : new float3(0.06f, 0.5f, 0.12f));
                 }
 
-                // Where it lands, more the taller the fall: rings of foam opening out on the water,
-                // spray flying off in arcs, and mist rising in pale blocks that grow and thin.
-                var bottom = new float3(top.x - (ledge ? lip.x * 0.2f : 0f), fall.Landing + 0.04f, top.z - (ledge ? lip.y * 0.2f : 0f));
-                float power = math.saturate(height / 8f);
-                for (int i = 0; i < 3; i++)
+                // Where it lands, more the taller the fall: foam churning on the water, a crown of
+                // drops leaping a little out and back (higher and more of them from a tall fall),
+                // and from a tall one, mist rising in pale blocks.
+                var bottom = new float3(top.x - (ledge ? lip.x * 0.08f : 0f), fall.Landing + 0.04f, top.z - (ledge ? lip.y * 0.08f : 0f));
+                float power = math.saturate(height / 10f);
+                int foam = 6 + (int)(power * 8f);
+                for (int i = 0; i < foam; i++)
                 {
-                    float life = Time * 0.9f + i / 3f + Hash(seed, i + 70) * 0.2f;
+                    float life = Time * 1.3f + i / (float)foam + Hash(seed, i + 70) * 0.4f;
                     life -= math.floor(life);
-                    float r = 0.2f + life * (0.9f + power * 0.8f);
-                    for (int k = 0; k < 4; k++)
-                    {
-                        float a = k * math.PI * 0.5f + Hash(seed, i * 4 + k) * 0.6f;
-                        var p = bottom + new float3(math.cos(a) * r, 0f, math.sin(a) * r);
-                        float w = life < 0.6f ? 0.3f : 0.18f; // thinning as the ring opens
-                        Cube(White, p, new float3(w, 0.05f, w));
-                    }
+                    float a = Hash(seed, i + 80) * math.PI * 2f;
+                    float r = (0.25f + life * (0.6f + power * 0.9f)) * (0.6f + Hash(seed, i + 85) * 0.6f);
+                    float w = life < 0.5f ? 0.3f : life < 0.8f ? 0.22f : 0.14f;
+                    Cube(White, bottom + new float3(math.cos(a) * r, 0f, math.sin(a) * r), new float3(w, 0.05f, w));
                 }
-                int drops = 8 + (int)(power * 10f);
+                int drops = 10 + (int)(power * 18f);
                 for (int i = 0; i < drops; i++)
                 {
-                    float life = Time * 1.8f + i / (float)drops + Hash(seed, i + 50) * 0.3f;
+                    float life = Time * 1.9f + i / (float)drops + Hash(seed, i + 50) * 0.3f;
                     life -= math.floor(life);
                     float a = (i + Hash(seed, i + 90)) * 2.39996f; // spread round evenly
-                    float reach = (0.6f + Hash(seed, i + 110) * 0.8f) * (0.7f + power);
-                    float lift = (0.7f + Hash(seed, i + 130) * 0.8f) * (0.6f + power);
-                    var p = bottom + new float3(math.cos(a) * life * reach, 4f * lift * life * (1f - life), math.sin(a) * life * reach);
-                    Cube(White, p, life < 0.4f ? 0.15f : life < 0.75f ? 0.11f : 0.07f);
+                    float reach = (0.35f + Hash(seed, i + 110) * 0.5f) * (0.6f + power);
+                    float lift = (0.35f + Hash(seed, i + 130) * 0.5f) * (0.4f + power * 1.4f);
+                    var p = bottom + new float3(math.cos(a) * (0.3f + life * reach), 4f * lift * life * (1f - life), math.sin(a) * (0.3f + life * reach));
+                    Cube(White, p, life < 0.4f ? 0.14f : life < 0.75f ? 0.1f : 0.07f);
                 }
-                int puffs = 2 + (int)(power * 4f);
+                int puffs = power < 0.4f ? 0 : 2 + (int)(power * 4f);
                 for (int i = 0; i < puffs; i++)
                 {
                     float life = Time * 0.45f + i / (float)puffs + Hash(seed, i + 150) * 0.3f;
