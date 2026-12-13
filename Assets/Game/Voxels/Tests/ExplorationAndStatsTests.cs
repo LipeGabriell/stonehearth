@@ -484,14 +484,24 @@ namespace Hearth.Voxels.Tests
         public void UnexploredCave_LooksLikeRock_UntilAVillagerSeesIt()
         {
             CreateWorldWithCave();
-            Assert.Greater(UnknownVertices(CaveSub, InCave), 0, "the cave walls are drawn as unknown rock");
+            Assert.AreEqual(0, CaveVertices(), "a cave nobody has seen is not drawn at all: the ground looks whole");
 
             VoxelReader reader = VoxelReader.Create(_em);
             Assert.IsTrue(Exploration.IsUnderground(ref reader, new int3(21, -122, 21)));
             int revealed = Exploration.Reveal(_em, ref reader, new int3(21, -123, 21));
             Assert.Greater(revealed, 0);
             Tick();
-            Assert.AreEqual(0, UnknownVertices(CaveSub, InCave), "once seen, the cave shows its real colours");
+            Assert.Greater(CaveVertices(), 0, "once seen, its walls are drawn");
+            Assert.AreEqual(0, UnknownVertices(CaveSub, InCave), "in their real colours");
+        }
+
+        /// <summary>Vertices of the cave sub's mesh inside the cave's box (its walls).</summary>
+        int CaveVertices()
+        {
+            Assert.IsTrue(_render.TryGetMesh(CaveSub, out Mesh mesh), $"no mesh for {CaveSub}");
+            int n = 0;
+            foreach (Vector3 v in mesh.vertices) if (InCave(v)) n++;
+            return n;
         }
 
         [Test]

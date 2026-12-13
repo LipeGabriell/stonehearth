@@ -175,6 +175,41 @@ namespace Hearth.Voxels
             return added;
         }
 
+        /// <summary>How far into a cave mouth's tunnel it is seen from outside, in voxels.</summary>
+        public const float MouthSeen = 7f;
+
+        /// <summary>
+        /// A new world: the mouths of its caves are seen from outside (their first stretch, as far
+        /// as daylight reaches); everything further in stays unknown until someone goes there.
+        /// Marked from the sites alone, so it needs nothing loaded.
+        /// </summary>
+        public static void SeeCaveMouths(EntityManager em)
+        {
+            using var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState));
+            using var configQuery = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            if (stateQuery.IsEmpty || configQuery.IsEmpty) return;
+            VoxelWorldState state = stateQuery.GetSingleton<VoxelWorldState>();
+            if (!state.Explored.IsCreated) return;
+            VoxelWorldConfig config = configQuery.GetSingleton<VoxelWorldConfig>();
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            int2 cells = (config.WorldSizeInColumns * config.SubchunkSize.xz + TerrainGenerator.FeatureCellSize - 1) / TerrainGenerator.FeatureCellSize;
+            for (int cz = 0; cz < cells.y; cz++)
+            for (int cx = 0; cx < cells.x; cx++)
+            {
+                if (!TerrainGenerator.TryGetFeatureSite(new int2(cx, cz), ctx, out FeatureSite site) || site.Kind != FeatureKind.CaveMouth) continue;
+                for (float u = -1f; u <= MouthSeen; u += 1f)
+                {
+                    float2 axis = site.Anchor + site.Uphill * u + site.Across * site.TunnelOffset(math.max(u, 0f));
+                    for (float v = -site.HalfWidth - 1f; v <= site.HalfWidth + 1f; v += 1f)
+                    {
+                        float2 p = axis + site.Across * v;
+                        for (int y = site.LowerLevel; y <= site.LowerLevel + (int)site.TunnelHeight + 1; y++)
+                            state.Explored.Add(RegionOf(new int3((int)math.floor(p.x), y, (int)math.floor(p.y))));
+                    }
+                }
+            }
+        }
+
         static int3 Neighbour(int k) => k switch
         {
             0 => new int3(1, 0, 0),

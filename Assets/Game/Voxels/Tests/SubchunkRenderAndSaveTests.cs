@@ -111,6 +111,13 @@ namespace Hearth.Voxels.Tests
 
             int before = VertexCount(Deep);
             int3 origin = VoxelMath.SubchunkOrigin(Deep, new int3(16));
+            // Seen (as the one digging would see it): a hole nobody has seen stays rock.
+            using (var q = _em.CreateEntityQuery(typeof(VoxelWorldState)))
+            {
+                VoxelWorldState state = q.GetSingleton<VoxelWorldState>();
+                state.Explored.Add(Exploration.RegionOf(origin + new int3(5, 5, 5)));
+                state.Explored.Add(Exploration.RegionOf(origin + new int3(15, 5, 5)));
+            }
             VoxelWorldBootstrap.RequestEdit(_em, origin + new int3(5, 5, 5), BlockIds.Air);
             Tick();
             Assert.AreEqual(1, _render.MeshesBuiltLastUpdate, "interior edit: only its own subchunk");

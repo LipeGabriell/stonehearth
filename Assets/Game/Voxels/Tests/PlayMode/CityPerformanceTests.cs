@@ -204,6 +204,13 @@ namespace Hearth.Voxels.Tests
                 if (file != null) Save(file + ".jpg");
             }
             report.AppendLine();
+            {
+                var terrainSystem = World.DefaultGameObjectInjectionWorld.GetExistingSystemManaged<SubchunkRenderSystem>();
+                long triangles = terrainSystem != null ? terrainSystem.TerrainTriangles : 0;
+                report.AppendLine($"Terreno carregado: {triangles:N0} triângulos.");
+                Debug.Log($"[Perf] terrain triangles {triangles}");
+            }
+            report.AppendLine();
             report.AppendLine("Medido no editor do Unity em modo de teste (um pouco mais lento que o jogo gerado); vale a comparação entre as configurações.");
             string dir = Environment.GetEnvironmentVariable("HEARTH_CAPTURE_DIR");
             if (string.IsNullOrEmpty(dir)) dir = Application.temporaryCachePath;

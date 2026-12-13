@@ -111,7 +111,7 @@ namespace Hearth.Voxels
                             bool visible = block != BlockIds.Air && blocks.IsOpaque(block) && !blocks.IsOpaque(neighbour);
                             if (visible && strata && d != 1 && BlockCatalog.HasStrata(block))
                                 block |= (ushort)(BlockCatalog.Band(originY + p.y) << BandShift);
-                            if (visible && anyHidden && hidden[PaddedIndex(p + step, size)]) block |= HiddenBit;
+                            if (visible && anyHidden && (hidden[PaddedIndex(p, size)] || hidden[PaddedIndex(p + step, size)])) block |= HiddenBit;
                             mask[i + j * uSize] = visible ? block : (ushort)0;
                         }
 
@@ -253,6 +253,7 @@ namespace Hearth.Voxels
             {
                 HideUnseenOre(padded, coord);
                 hidden = MarkHidden(padded, coord);
+                FillHidden(padded, hidden, coord);
             }
             ApplySlice(padded, coord);
             if (UseCutaway) ApplyCutaway(padded, coord);
@@ -305,6 +306,28 @@ namespace Hearth.Voxels
             }
             groundTop.Dispose();
             return hidden;
+        }
+
+        /// <summary>
+        /// The open cells nobody has seen under the ground (at or below the cut) become rock: an
+        /// unexplored cave is not drawn at all, as if the ground were whole (no faces inside it,
+        /// and the cut over it shows plain unknown rock). Its faces turn up once it is explored.
+        /// </summary>
+        void FillHidden(NativeArray<ushort> padded, NativeArray<bool> hidden, int3 coord)
+        {
+            int3 size = Config.SubchunkSize;
+            int3 origin = coord * size;
+            ref BlockDefinitionsBlob blocks = ref Blocks.Value;
+            for (int y = -1; y <= size.y; y++)
+            {
+                if (origin.y + y > SliceY) break;
+                for (int z = -1; z <= size.z; z++)
+                for (int x = -1; x <= size.x; x++)
+                {
+                    int pi = GreedyMesher.PaddedIndex(new int3(x, y, z), size);
+                    if (hidden[pi] && !blocks.IsOpaque(padded[pi])) padded[pi] = BlockIds.Stone;
+                }
+            }
         }
 
         /// <summary>Highest natural ground in a world column, from the top of what is loaded down
@@ -385,9 +408,23 @@ namespace Hearth.Voxels
         }
 
         /// <summary>
+        /// What an unloaded neighbour counts as. Below: rock (the world loads down to its lowest
+        /// floor and a layer more, so what is under it is ground nobody sees; the bottom of the
+        /// world likewise). Beside: rock if its column has loaded layers above it (it is deeper
+        /// than that column was loaded, so under its ground), air if not (the sky over a lower
+        /// column, or outside the world: the walls at the world's edge are drawn).
+        /// </summary>
+        ushort UnloadedFill(int3 neighbourCoord, int d, int sign)
+        {
+            if (d == 1) return sign < 0 ? BlockIds.Bedrock : BlockIds.Air;
+            for (int up = 1; up <= 16; up++)
+                if (Loaded.ContainsKey(neighbourCoord + new int3(0, up, 0))) return BlockIds.Bedrock;
+            return BlockIds.Air;
+        }
+
+        /// <summary>
         /// Fill one face of the padding. A loaded neighbour gives its border layer; an unloaded one
-        /// counts as air, so the loaded region shows closed walls at its edge; below the world's
-        /// floor counts as solid, so the bottom of the world is never drawn.
+        /// is filled as <see cref="UnloadedFill"/> says.
         /// </summary>
         void CopyNeighbourFace(NativeArray<ushort> padded, int3 coord, int d, int sign)
         {
@@ -399,8 +436,7 @@ namespace Hearth.Voxels
 
             bool loaded = Loaded.TryGetValue(neighbourCoord, out Entity neighbour);
             DynamicBuffer<VoxelCell> cells = loaded ? Cells[neighbour] : default;
-            bool belowWorld = d == 1 && sign < 0 && coord.y * size.y <= Config.MinY;
-            ushort fallback = belowWorld ? BlockIds.Bedrock : BlockIds.Air;
+            ushort fallback = loaded ? BlockIds.Air : UnloadedFill(neighbourCoord, d, sign);
 
             for (int j = 0; j < size[v]; j++)
             for (int i = 0; i < size[u]; i++)

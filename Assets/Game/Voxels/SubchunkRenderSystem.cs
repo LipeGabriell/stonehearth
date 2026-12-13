@@ -51,6 +51,17 @@ namespace Hearth.Voxels
 
         public bool TryGetMesh(int3 subchunk, out Mesh mesh) => _meshes.TryGetValue(subchunk, out mesh);
 
+        /// <summary>Triangles in all the terrain meshes (for the benchmarks).</summary>
+        public long TerrainTriangles
+        {
+            get
+            {
+                long n = 0;
+                foreach (Mesh m in _meshes.Values) if (m != null) n += (long)m.GetIndexCount(0) / 3;
+                return n;
+            }
+        }
+
         public int MeshCount => _meshes.Count;
 
         protected override void OnCreate()

@@ -298,6 +298,71 @@ namespace Hearth.Voxels.Tests
             yield return Capture("storage-chest.png");
         }
 
+        /// <summary>The terrain's triangles once a new game has loaded around the village (logged:
+        /// a measure of what the mesher leaves out), and the view cut a few voxels under the ground.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TerrainTriangles()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            for (int i = 0; i < 300; i++) yield return null;
+            var render = World.DefaultGameObjectInjectionWorld.GetExistingSystemManaged<SubchunkRenderSystem>();
+            Debug.Log($"[Triangles] terrain {render.TerrainTriangles}");
+            var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var rig = cam.GetComponent<CameraRig>();
+            rig.SetView(150f, 55f, 70f);
+            ViewSlice.Set(em, bootstrap.Banner.y - 14);
+            for (int i = 0; i < 120; i++) yield return null;
+            Debug.Log($"[Triangles] cut 14 under the ground: terrain {render.TerrainTriangles}");
+            yield return Capture("underground-cut.png");
+            ViewSlice.Set(em, ViewSlice.Off);
+        }
+
+        /// <summary>The lake nearest the village: from above at an angle, and closer, along its shore.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator Lake()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            Assert.Greater(ctx.Map.Lakes.Length, 0, "the world has lakes");
+            float2 home = bootstrap.Banner.xz;
+            Hearth.Voxels.Lake lake = ctx.Map.Lakes[0];
+            foreach (Hearth.Voxels.Lake l in ctx.Map.Lakes)
+                if (math.distance(l.Centre, home) < math.distance(lake.Centre, home)) lake = l;
+            Debug.Log($"[Lake] {ctx.Map.Lakes.Length} lakes; nearest at {lake.Centre}, radius {lake.Radius:F1}, level {lake.Level}, {math.distance(lake.Centre, home):F0} from the banner");
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            // The ground around it (the game keeps only the village's surroundings loaded).
+            VoxelWorldConfig config;
+            using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig))) config = q.GetSingleton<VoxelWorldConfig>();
+            int2 column = (int2)lake.Centre / config.SubchunkSize.xz;
+            VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, column - 5, column + 5, 1);
+            var rig = cam.GetComponent<CameraRig>();
+            rig.JumpTo(new Vector3(lake.Centre.x, lake.Level, lake.Centre.y));
+            rig.SetView(150f, 50f, lake.Radius * 3.2f + 20f);
+            for (int i = 0; i < 400; i++) yield return null;
+            yield return Capture("lake.png");
+            rig.SetView(200f, 28f, lake.Radius * 1.6f + 10f);
+            for (int i = 0; i < 60; i++) yield return null;
+            yield return Capture("lake-shore.png");
+        }
+
         /// <summary>A fence ring with a gate, the window offering it as a pasture or a coop, and the
         /// pasture made, sheep inside.</summary>
         [UnityTest, Timeout(600000)]

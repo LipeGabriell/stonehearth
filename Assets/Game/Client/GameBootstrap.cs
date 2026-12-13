@@ -142,6 +142,7 @@ namespace Hearth.Client
             VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor((ulong)seed, _ui.ChosenWorldSize);
             VoxelWorldBootstrap.CreateWorld(em, config);
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            Exploration.SeeCaveMouths(em); // their first stretch shows from outside; the rest is found
             KeepCameraInWorld(config);
 
             var map = new WorldGenMap(config.WorldSizeInColumns * config.SubchunkSize.xz, config.SubchunkSize.x);
