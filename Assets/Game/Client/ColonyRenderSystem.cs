@@ -145,14 +145,7 @@ namespace Hearth.Client
                 {
                     Entity colony = colonyQuery.GetSingletonEntity();
                     DrawBanner(em.GetComponentData<ColonyBanner>(colony).Cell, time);
-                    DynamicBuffer<HarvestOrder> orders = em.GetBuffer<HarvestOrder>(colony, true);
-                    for (int i = 0; i < orders.Length; i++)
-                    {
-                        int3 p = orders[i].Voxel;
-                        Color mark = orders[i].Kind == HarvestKind.Tree ? Cozy.Terracotta : Cozy.Berry;
-                        float bob = Mathf.Sin(time * 3f + p.x) * 0.08f;
-                        Cubes.Draw(Matrix4x4.TRS(new Vector3(p.x + 0.5f, p.y + 1.3f + bob, p.z + 0.5f), Quaternion.identity, new Vector3(1.08f, 0.16f, 1.08f)), mark, false);
-                    }
+                    // (What is marked to be felled or picked carries a balloon: GameUI.TaskMarks.)
                 }
             }
             CubeFx.Flush();

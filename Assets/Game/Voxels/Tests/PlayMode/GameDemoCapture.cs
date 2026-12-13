@@ -326,6 +326,57 @@ namespace Hearth.Voxels.Tests
             ViewSlice.Set(em, ViewSlice.Off);
         }
 
+        /// <summary>Task marks: trees marked to be felled (an axe over each), a dig (a pickaxe), and
+        /// the marks gone once the orders are.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TaskMarks()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = bootstrap.Banner;
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            // The trees nearest the banner, marked as the chop tool marks them (at the trunk's corner).
+            var trees = new System.Collections.Generic.List<TreeSite>();
+            int2 home = banner.xz / Flora.Grid;
+            for (int r = 0; r < 12 && trees.Count < 5; r++)
+            for (int dz = -r; dz <= r && trees.Count < 5; dz++)
+            for (int dx = -r; dx <= r && trees.Count < 5; dx++)
+            {
+                if (math.max(math.abs(dx), math.abs(dz)) != r) continue;
+                if (Flora.TryTree(home + new int2(dx, dz), ctx, out TreeSite t)) trees.Add(t);
+            }
+            Assert.Greater(trees.Count, 2, "trees near the village");
+            Entity colony = Hearth.Voxels.Construction.Colony.Ensure(em);
+            DynamicBuffer<HarvestOrder> orders = em.GetBuffer<HarvestOrder>(colony);
+            foreach (TreeSite t in trees) orders.Add(new HarvestOrder { Kind = HarvestKind.Tree, Voxel = t.Base });
+            // A dig beside the banner.
+            int3 dig = banner + new int3(4, 0, -6);
+            ConstructionApi.SubmitDig(em, new int3(dig.x, dig.y - 3, dig.z), new int3(dig.x + 3, dig.y - 1, dig.z + 3), out _);
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var rig = cam.GetComponent<CameraRig>();
+            float3 middle = (float3)banner;
+            foreach (TreeSite t in trees) middle += (float3)t.Base;
+            middle /= trees.Count + 1;
+            rig.JumpTo((Vector3)middle);
+            rig.SetView(150f, 45f, 40f);
+            for (int i = 0; i < 30; i++) yield return null;
+            Debug.Log($"[TaskMarks] {GameUI.Instance.TaskMarksShown} marks for {trees.Count} trees and a dig");
+            Assert.GreaterOrEqual(GameUI.Instance.TaskMarksShown, trees.Count + 1, "a mark over each tree and the dig");
+            yield return Capture("task-marks.png");
+            orders = em.GetBuffer<HarvestOrder>(colony);
+            orders.Clear();
+            for (int i = 0; i < 3; i++) yield return null;
+            Assert.LessOrEqual(GameUI.Instance.TaskMarksShown, 13, "the trees' marks go with their orders");
+        }
+
         /// <summary>The lake nearest the village: from above at an angle, and closer, along its shore.</summary>
         [UnityTest, Timeout(600000)]
         public IEnumerator Lake()

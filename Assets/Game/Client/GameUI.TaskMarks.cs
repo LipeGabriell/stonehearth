@@ -1,0 +1,170 @@
+using System.Collections.Generic;
+using Hearth.Village;
+using Hearth.Voxels;
+using Hearth.Voxels.Construction;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Hearth.Client
+{
+    /// <summary>
+    /// Task marks, as Stonehearth floats an icon over what the player ordered: a little balloon
+    /// over each tree marked to be felled (an axe), each bush or fruit tree to be picked (its
+    /// berries, mushroom or fruit), each dig (a pickaxe over the top of what is left of it) and
+    /// each block of ore in a dig (a pickaxe over the ore). They bob gently and go when the work
+    /// is done. Kept under the villagers' balloons.
+    /// </summary>
+    public partial class GameUI
+    {
+        sealed class TaskMark
+        {
+            public VisualElement Root;
+            public Vector3 At;
+            public float Born;
+            public bool Wanted;
+        }
+
+        readonly Dictionary<long, TaskMark> _marks = new Dictionary<long, TaskMark>();
+        readonly List<long> _marksGone = new List<long>();
+        /// <summary>Where each harvest order's mark floats (a tree's top is worked out once).</summary>
+        readonly Dictionary<int3, Vector3> _markSpots = new Dictionary<int3, Vector3>();
+        float _nextDigLook;
+        /// <summary>The digs' marks, looked up a few times a second (a big dig has many blocks).</summary>
+        readonly List<(long key, Vector3 at, Item icon)> _digMarks = new List<(long, Vector3, Item)>();
+
+        /// <summary>Farthest from the camera a mark shows, and most marks shown at once.</summary>
+        const float MarkReach = 110f;
+        const int MostMarks = 160;
+        const float MarkIcon = 26f;
+
+        /// <summary>Marks up now (tests).</summary>
+        public int TaskMarksShown { get; private set; }
+
+        static long MarkKey(int3 v, int kind) => ((long)(v.x & 0xFFFFF) << 40) ^ ((long)(v.y & 0xFFFF) << 22) ^ ((long)(v.z & 0xFFFFF) << 2) ^ kind;
+
+        void UpdateTaskMarks()
+        {
+            EntityManager em = Em;
+            float now = Time.unscaledTime;
+            foreach (TaskMark m in _marks.Values) m.Wanted = false;
+            Vector3 eye = _camera.transform.position;
+            int shown = 0;
+
+            using (var q = em.CreateEntityQuery(typeof(ColonyBanner), typeof(HarvestOrder)))
+            {
+                if (!q.IsEmpty)
+                {
+                    DynamicBuffer<HarvestOrder> orders = em.GetBuffer<HarvestOrder>(q.GetSingletonEntity(), true);
+                    TerrainContext ctx = default;
+                    bool haveCtx = false;
+                    VoxelReader reader = VoxelReader.Create(em);
+                    for (int i = 0; i < orders.Length && shown < MostMarks; i++)
+                    {
+                        HarvestOrder o = orders[i];
+                        if (!_markSpots.TryGetValue(o.Voxel, out Vector3 at))
+                        {
+                            if (!haveCtx) { ctx = VoxelWorldBootstrap.TerrainContextOf(em); haveCtx = true; }
+                            at = new Vector3(o.Voxel.x + 0.5f, o.Voxel.y + 1.6f, o.Voxel.z + 0.5f);
+                            if (o.Kind != HarvestKind.Bush && Flora.TryTreeContaining(o.Voxel, ctx, out TreeSite tree))
+                                at = new Vector3(tree.Base.x + tree.Trunk * 0.5f, tree.Top + 1.4f, tree.Base.z + tree.Trunk * 0.5f);
+                            _markSpots[o.Voxel] = at;
+                        }
+                        if ((at - eye).sqrMagnitude > MarkReach * MarkReach || ViewSlice.HidesThingAt(at.y - 1.5f)) continue;
+                        Item icon = o.Kind == HarvestKind.Tree ? Item.Axe
+                            : o.Kind == HarvestKind.Fruit ? Item.Apple
+                            : reader.Block(o.Voxel) == BlockIds.Mushroom ? Item.Mushroom : Item.Berries;
+                        Mark(MarkKey(o.Voxel, (int)o.Kind), at, icon, now);
+                        shown++;
+                    }
+                }
+            }
+
+            if (now >= _nextDigLook)
+            {
+                _nextDigLook = now + 0.4f;
+                LookAtDigs(em);
+            }
+            foreach ((long key, Vector3 at, Item icon) in _digMarks)
+            {
+                if (shown >= MostMarks) break;
+                if ((at - eye).sqrMagnitude > MarkReach * MarkReach || ViewSlice.HidesThingAt(at.y - 1.5f)) continue;
+                Mark(key, at, icon, now);
+                shown++;
+            }
+
+            _marksGone.Clear();
+            foreach (KeyValuePair<long, TaskMark> pair in _marks)
+            {
+                TaskMark m = pair.Value;
+                if (!m.Wanted) { _marksGone.Add(pair.Key); continue; }
+                if (!PanelPoint(m.At, out Vector2 panel)) { m.Root.style.display = DisplayStyle.None; continue; }
+                float age = now - m.Born;
+                m.Root.style.display = DisplayStyle.Flex;
+                m.Root.style.left = panel.x;
+                m.Root.style.top = panel.y + Mathf.Round(Mathf.Sin(now * 2.2f + m.At.x * 0.7f + m.At.z * 0.3f) * 2f);
+                m.Root.style.scale = new Scale(Vector2.one * Mathf.Min(1f, 0.4f + age * 4f));
+            }
+            foreach (long key in _marksGone)
+            {
+                _marks[key].Root.RemoveFromHierarchy();
+                _marks.Remove(key);
+            }
+            if (_markSpots.Count > 4 * MostMarks) _markSpots.Clear(); // orders done long ago
+            TaskMarksShown = _marks.Count;
+        }
+
+        void Mark(long key, Vector3 at, Item icon, float now)
+        {
+            if (!_marks.TryGetValue(key, out TaskMark m))
+            {
+                var inside = Cozy.ItemIcon(icon, MarkIcon);
+                inside.pickingMode = PickingMode.Ignore;
+                m = new TaskMark { Root = Frame(BalloonShape.Speech, BalloonInk, inside), Born = now };
+                _tags.Insert(0, m.Root); // under the villagers' balloons
+                _marks[key] = m;
+            }
+            m.At = at;
+            m.Wanted = true;
+        }
+
+        /// <summary>The digs: a pickaxe over the middle of the top of what is left of each, and one
+        /// over each block of ore in it that can be seen (open above it, its region explored).</summary>
+        void LookAtDigs(EntityManager em)
+        {
+            _digMarks.Clear();
+            using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
+            using var sites = q.ToEntityArray(Allocator.Temp);
+            VoxelReader reader = VoxelReader.Create(em);
+            NativeParallelHashSet<int3> explored = default;
+            using (var sq = em.CreateEntityQuery(typeof(VoxelWorldState)))
+                if (!sq.IsEmpty) explored = sq.GetSingleton<VoxelWorldState>().Explored;
+            foreach (Entity e in sites)
+            {
+                if (!em.GetComponentData<ConstructionSite>(e).Mining) continue;
+                DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(e, true);
+                int top = int.MinValue;
+                float3 sum = 0f;
+                int count = 0, ores = 0;
+                for (int i = 0; i < tasks.Length; i++)
+                {
+                    if (tasks[i].Done) continue;
+                    int3 v = tasks[i].Voxel;
+                    if (v.y > top) { top = v.y; sum = 0f; count = 0; }
+                    if (v.y == top) { sum += (float3)v; count++; }
+                    if (ores < 12 && BlockIds.IsOre(reader.Block(v)) && !reader.IsSolid(v + new int3(0, 1, 0))
+                        && (!explored.IsCreated || explored.Contains(Exploration.RegionOf(v))))
+                    {
+                        _digMarks.Add((MarkKey(v, 7), new Vector3(v.x + 0.5f, v.y + 1.7f, v.z + 0.5f), Item.Pickaxe));
+                        ores++;
+                    }
+                }
+                if (count == 0) continue;
+                float3 middle = sum / count;
+                _digMarks.Add((((long)e.Index << 8) ^ 0x5EL, new Vector3(middle.x + 0.5f, top + 2.2f, middle.z + 0.5f), Item.Pickaxe));
+            }
+        }
+    }
+}

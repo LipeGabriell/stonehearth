@@ -921,6 +921,7 @@ namespace Hearth.Client
             if (world == null) return;
             UpdateNameTags();
             UpdateBalloons();
+            UpdateTaskMarks();
             UpdateFieldTag();
             UpdateCaptiveBalloons();
             UpdateMeasure(mouse);
