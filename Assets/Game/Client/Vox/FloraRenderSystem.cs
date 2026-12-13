@@ -63,10 +63,16 @@ namespace Hearth.Client
             Flora.FruitCells(t, _fruit);
             foreach (int3 c in _fruit)
             {
-                if (!all && reader.Block(c) != BlockIds.Fruit) continue;
+                // Each stage its own model: the blossom, the small green fruit, the ripe one.
+                ushort block = all ? BlockIds.Fruit : reader.Block(c);
+                string stage = block == BlockIds.Fruit ? model
+                    : block == BlockIds.FruitGreen ? model + "_1"
+                    : block == BlockIds.FruitFlower ? model + "_0"
+                    : null;
+                if (stage == null) continue;
                 uint h = math.hash(c);
                 // Big enough to see from afar; swaying with the crown it hangs from.
-                Add(model, Matrix4x4.TRS(new Vector3(c.x + 0.5f, c.y + 0.3f, c.z + 0.5f) + sway, Quaternion.Euler(0f, h % 360, 0f), Vector3.one * 1.5f));
+                Add(stage, Matrix4x4.TRS(new Vector3(c.x + 0.5f, c.y + 0.3f, c.z + 0.5f) + sway, Quaternion.Euler(0f, h % 360, 0f), Vector3.one * 1.5f));
             }
         }
 
