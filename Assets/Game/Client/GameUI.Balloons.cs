@@ -29,7 +29,20 @@ namespace Hearth.Client
             public VisualElement Root;
             public float Start, Until, Rise;
             public int Priority;
+            /// <summary>Little hearts or stars round the balloon, bobbing and twinkling.</summary>
+            public List<VisualElement> Bits;
         }
+
+        /// <summary>What floats round a balloon: nothing, hearts (a fruit given), stars (a level up).</summary>
+        enum Around { None, Hearts, Stars }
+
+        /// <summary>Where the little things round a balloon sit (x, y as a share of its box, out past
+        /// its edges) and how big (pixels of their own).</summary>
+        static readonly Vector3[] AroundSpots =
+        {
+            new Vector3(-0.32f, 0.05f, 0.8f), new Vector3(1.12f, -0.05f, 0.9f), new Vector3(0.2f, -0.55f, 0.65f),
+            new Vector3(0.82f, -0.62f, 0.75f), new Vector3(-0.28f, 0.62f, 0.6f), new Vector3(1.1f, 0.6f, 0.65f),
+        };
 
         /// <summary>What the balloons know of a villager.</summary>
         sealed class Mind
@@ -273,10 +286,11 @@ namespace Hearth.Client
             var content = Row();
             int syllables;
             float roll = (Hash(seed) & 0xFFFF) / 65536f;
+            bool hearts = false;
             if (fruit && roll < 0.35f)
             {
-                content.Add(Thing(Item.Apple));
-                content.Add(Gap(PixelScript.Element(PixelScript.Heart, Cozy.Berry, Px)));
+                content.Add(Cozy.ItemIcon(Item.Apple, IconSize + 14f));
+                hearts = true;
                 syllables = 3;
             }
             else if (roll < 0.3f)
@@ -293,7 +307,7 @@ namespace Hearth.Client
                 content.Add(PixelScript.Line(seed, words, BalloonInk, Px));
                 syllables = math.max(2, PixelScript.LettersIn(seed, words) / 2 + 1);
             }
-            if (Show(speaker, mind, BalloonShape.Speech, BalloonInk, content, 2, ChatTurn * 0.92f, now))
+            if (Show(speaker, mind, BalloonShape.Speech, BalloonInk, content, 2, ChatTurn * 0.92f, now, around: hearts ? Around.Hearts : Around.None))
                 Voice(em, speaker, who, head, syllables);
         }
 
@@ -340,20 +354,17 @@ namespace Hearth.Client
                     break;
                 case BalloonCueKind.LevelUp:
                     VillagerModel.Cheer(cue.Who, now); // a little jump for joy, an arm up, a happy face
-                    content.Add(PixelScript.Element(PixelScript.Star, Cozy.Honey, Px));
-                    content.Add(Gap(PixelScript.Element(PixelScript.Up, Cozy.Sage, Px)));
-                    content.Add(Gap(Cozy.Text(cue.Value.ToString(), 22f, Cozy.SageDark, bold: true)));
-                    if (Show(cue.Who, mind, BalloonShape.Thought, Cozy.Honey, content, 5, 3.4f, now, rise: 14f)) Voice(em, cue.Who, who, head, 4);
+                    content.Add(PixelScript.Element(PixelScript.Up, Cozy.Sage, Px * 1.2f));
+                    content.Add(Gap(Cozy.Text(cue.Value.ToString(), 26f, Cozy.SageDark, bold: true)));
+                    if (Show(cue.Who, mind, BalloonShape.Thought, Cozy.Honey, content, 5, 3.4f, now, rise: 14f, around: Around.Stars)) Voice(em, cue.Who, who, head, 4);
                     break;
                 case BalloonCueKind.GaveFruit:
-                    content.Add(Thing(FruitOf(cue.Item)));
-                    content.Add(Gap(PixelScript.Element(PixelScript.Heart, Cozy.Berry, Px)));
-                    Show(cue.Who, mind, BalloonShape.Speech, BalloonInk, content, 4, 2.4f, now);
+                    content.Add(Cozy.ItemIcon(FruitOf(cue.Item), IconSize + 14f));
+                    Show(cue.Who, mind, BalloonShape.Speech, BalloonInk, content, 4, 2.4f, now, around: Around.Hearts);
                     break;
                 case BalloonCueKind.GotFruit:
-                    content.Add(PixelScript.Element(PixelScript.Heart, Cozy.Berry, Px));
-                    content.Add(Gap(Thing(FruitOf(cue.Item))));
-                    if (Show(cue.Who, mind, BalloonShape.Thought, Cozy.Sage, content, 4, 2.6f, now, rise: 12f)) Voice(em, cue.Who, who, head, 2);
+                    content.Add(Cozy.ItemIcon(FruitOf(cue.Item), IconSize + 14f));
+                    if (Show(cue.Who, mind, BalloonShape.Thought, Cozy.Sage, content, 4, 2.6f, now, rise: 12f, around: Around.Hearts)) Voice(em, cue.Who, who, head, 2);
                     break;
                 case BalloonCueKind.Arrived:
                     content.Add(Cozy.Icon("icons/hand", BalloonInk, IconSize));
@@ -470,13 +481,31 @@ namespace Hearth.Client
 
         /// <summary>Put up a balloon over someone, if nothing more important is showing there and
         /// there is room on screen. False: not shown.</summary>
-        bool Show(Entity v, Mind mind, BalloonShape shape, Color edge, VisualElement content, int priority, float seconds, float now, float rise = 0f)
+        bool Show(Entity v, Mind mind, BalloonShape shape, Color edge, VisualElement content, int priority, float seconds, float now, float rise = 0f, Around around = Around.None)
         {
             if (mind.Current != null && now < mind.Current.Until - 0.25f && mind.Current.Priority > priority) return false;
             bool replacing = mind.Current != null && now < mind.Current.Until;
             if (!replacing && _balloonsShown >= MostBalloons && priority < 4) return false;
             Drop(mind);
             var balloon = new Balloon { Root = Frame(shape, edge, content), Start = now, Until = now + seconds, Rise = rise, Priority = priority };
+            if (around != Around.None)
+            {
+                // Round the box (its first child): absolute, placed by share of its size.
+                VisualElement box = balloon.Root[0];
+                balloon.Bits = new List<VisualElement>();
+                for (int i = 0; i < AroundSpots.Length; i++)
+                {
+                    Vector3 spot = AroundSpots[i];
+                    VisualElement bit = around == Around.Hearts
+                        ? PixelScript.Element(PixelScript.Heart, i % 2 == 0 ? Cozy.Berry : new Color(0.93f, 0.5f, 0.6f), Px * spot.z)
+                        : PixelScript.Element(PixelScript.Star, i % 2 == 0 ? Cozy.Honey : new Color(1f, 0.92f, 0.55f), Px * spot.z);
+                    bit.style.position = Position.Absolute;
+                    bit.style.left = Length.Percent(spot.x * 100f);
+                    bit.style.top = Length.Percent(spot.y * 100f);
+                    box.Add(bit);
+                    balloon.Bits.Add(bit);
+                }
+            }
             _tags.Add(balloon.Root);
             mind.Current = balloon;
             if (!replacing) _balloonsShown++;
@@ -501,6 +530,16 @@ namespace Hearth.Client
             b.Root.style.left = panel.x;
             b.Root.style.top = panel.y - (name ? 22f : 0f) - age * b.Rise;
             b.Root.style.opacity = math.saturate(math.min(age / 0.12f, left / 0.35f));
+            if (b.Bits != null)
+                for (int i = 0; i < b.Bits.Count; i++)
+                {
+                    // Bobbing each on its own beat, popping in one after another, twinkling (stars) or beating (hearts).
+                    float beat = age * 5f + i * 1.3f;
+                    VisualElement bit = b.Bits[i];
+                    bit.style.translate = new Translate(0f, Mathf.Round(Mathf.Sin(beat) * 3f));
+                    float pop = math.saturate((age - i * 0.08f) / 0.15f);
+                    bit.style.scale = new Scale(Vector2.one * (pop * (0.85f + 0.15f * Mathf.Abs(Mathf.Sin(beat * 0.7f)))));
+                }
         }
 
         /// <summary>
