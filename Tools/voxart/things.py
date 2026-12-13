@@ -1587,19 +1587,50 @@ def loom(bx=2, bz=2, name="loom"):
 
 
 def kiln():
-    """The potter's kiln, a block wide and two tall: a round clay dome with a fire mouth at the
-    front and a short chimney, a few pots cooling on its shoulder."""
+    """The potter's kiln, two blocks by two, a beehive of red brick on a low stone base: the dome
+    of one colour with an odd darker brick here and there, an arched firebox mouth low in front (+z)
+    framed in pale stone, dark coals in it (its fire comes in glowing cubes while it is worked), a
+    short round chimney on top, pots cooling on a plank beside it and a heap of clay."""
     m = Model("kiln")
-    for y in range(0, 15):
-        r = 5.2 if y < 9 else 5.2 - (y - 8) * 0.75
-        for x in range(-5, 5):
-            for z in range(-5, 5):
-                if ((x + 0.5) ** 2 + (z + 0.5) ** 2) ** 0.5 <= r:
-                    m.set(x, y, z, "CLAY_DARK" if y < 2 or y > 12 else "CLAY")  # flat bands, no speckle
-    m.clear(-2, 1, 3, 1, 4, 4)                               # the fire mouth
-    m.box(-2, 1, 3, 1, 1, 3, "FLAME_1")
-    m.box(-1, 15, -1, 0, 18, 0, "CLAY_DARK")                 # chimney
-    m.box(-4, 9, 2, -3, 10, 3, "TERRACOTTA")                 # a pot cooling
+    m.box(-4, 0, -4, 13, 1, 13, "STONE_DARK")                # the stone base
+    c = 4.5
+    for y in range(2, 22):                                   # the dome, in courses of brick
+        r = 8.5 if y < 9 else 8.5 * math.sqrt(max(0.0, 1 - ((y - 9) / 13.0) ** 2))
+        for x in range(-4, 14):
+            for z in range(-4, 14):
+                d = math.hypot(x - c, z - c)
+                if d <= r:
+                    odd = (x * 7 + y * 13 + z * 5) % 23 == 0 and y > 3
+                    m.set(x, y, z, "CLAY_DARK" if y == 2 or odd else "CLAY")   # one colour, an odd brick here and there
+    for y in range(18, 26):                                  # the chimney
+        for x in range(2, 8):
+            for z in range(2, 8):
+                if math.hypot(x - c, z - c) <= 2.6:
+                    m.set(x, y, z, "TERRACOTTA_DARK" if y == 25 else "CLAY_DARK")
+    for x in range(3, 7):
+        for z in range(3, 7):
+            if math.hypot(x - c, z - c) <= 1.3:
+                m.clear(x, 22, z, x, 25, z)
+    for x in range(1, 9):                                    # the firebox mouth, arched, low in front
+        for y in range(2, 9):
+            if y <= 6 or abs(x + 0.5 - 5) <= 4 - (y - 6) * 1.6:
+                m.clear(x, y, 9, x, y, 13)
+    m.box(1, 2, 8, 8, 8, 8, "CHARCOAL")
+    m.box(2, 2, 9, 7, 2, 11, "COAL_LIGHT")
+    for x in range(0, 10):                                   # framed in pale stone
+        for y in range(2, 10):
+            inside = 1 <= x <= 8 and (y <= 6 or abs(x + 0.5 - 5) <= 4 - (y - 6) * 1.6)
+            near = any((1 <= x + dx <= 8) and (y + dy <= 6 or abs(x + dx + 0.5 - 5) <= 4 - (y + dy - 6) * 1.6) for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+            if not inside and near:
+                for z in range(10, 14):
+                    if (x, y, z) in m.v:
+                        m.set(x, y, z, "STONE_LIGHT")
+    m.box(12, 2, -3, 14, 2, 3, "WOOD")                       # a plank beside it, pots cooling on it
+    for (z, col) in ((-2, "TERRACOTTA"), (1, "CLAY_DARK")):
+        m.box(12, 3, z, 13, 5, z + 1, col)
+        m.box(12, 6, z, 13, 6, z + 1, "TERRACOTTA_DARK")
+    m.box(-5, 0, -5, -2, 1, -2, "CLAY")                      # a heap of clay
+    m.box(-5, 2, -5, -3, 2, -3, "CLAY_DARK")
     m.set_pivot(0, 0, 0)
     return m
 
@@ -2011,157 +2042,305 @@ def chair_fine():
     return m
 
 
-# A window, 2 x 2: placed at the centre of its left cell (as it faces out, +z), the wall's
-# thickness z -5..4, its two cells x -5..14 and y -5..14; the row outside (z 5..14) is where
-# the shutters swing open.
+# A window is placed at the centre of its lower left block (as it faces out, +z); its opening
+# x -5..(10w-6), y -5..(10h-6); the wall's thickness z -5..4; the row outside (z 5..14) is where a
+# two-by-two window's shutters swing open. Its frame stands proud of the wall all round.
 
-def window_frame():
-    """Jambs and lintel the wall's thickness, a diamond lattice across the middle of the wall
-    (open between its bars), a deep sill outside carrying a flower box."""
-    m = Model("window_frame")
-    for x in (-5, 14):
-        m.box(x, -5, -5, x, 13, 4, "WOOD_DARK")           # jambs
-    m.box(-5, 14, -5, 14, 14, 4, "WOOD_DARK")             # lintel
-    m.box(-5, 14, 4, 14, 14, 4, "WOOD_LIGHT")
-    for x in range(-3, 13, 3):
-        m.set(x, 14, 4, "WOOD_DEEP")                      # notches along it
-    m.box(-5, -5, -5, 14, -5, 8, "WOOD")                  # sill, deep outside
-    m.paint(-5, -5, 8, 14, -5, 8, "WOOD_DARK")
-    for x in range(-4, 14):                               # diamond lattice in the wall's middle
-        for y in range(-4, 14):
-            if (x + y) % 5 == 0 or (x - y) % 5 == 0:
-                m.set(x, y, 0, "WOOD_DARK")
-    m.box(-4, -4, 0, 13, -4, 0, "WOOD_DARK"); m.box(-4, 13, 0, 13, 13, 0, "WOOD_DARK")
-    m.box(4, -4, 0, 5, 13, 0, "WOOD")                     # the middle mullion
-    # A flower box on the sill, out past where the shutters close, between their hinges.
-    m.box(-2, -4, 6, 11, -3, 8, "WOOD")
-    m.paint(-2, -3, 6, 11, -3, 8, "WOOD_DARK")
-    m.box(-1, -2, 7, 10, -2, 7, "LEAF")
-    for i, x in enumerate(range(-1, 11, 2)):
-        m.set(x, -1, 7, ("BERRY", "HONEY", "ROSE", "PLUM")[i % 4])
-        m.set(x + 1, -1, 7, "LEAF_LIGHT")
-    m.bevel(only={"WOOD"})
+
+def window_frame(w=2, h=2):
+    """The window's frame, of a piece with the plain door, laid on both faces of the wall round the
+    opening (never through the wall beside it): a post each side, a square capital at each top
+    corner with a square sunk in its face, the beam between them flush with the posts, a deep sill
+    below, and a cross of wood in the opening."""
+    m = Model("window_frame" + ("" if (w, h) == (2, 2) else f"_{w}x{h}"))
+    x1, y1 = 10 * w - 6, 10 * h - 6                          # the opening's far edges
+    for (f0, f1, cap0, cap1, sill0, sill1, face) in ((5, 6, 5, 7, 5, 9, 7), (-7, -6, -8, -6, -7, -6, -8)):
+        for (p0, p1, c0, c1) in ((-9, -6, -10, -5), (x1 + 1, x1 + 4, x1, x1 + 5)):
+            m.box(p0, -5, f0, p1, y1, f1, "WOOD_DARK")        # a post each side, on the face
+            m.box(c0, y1 + 1, cap0, c1, y1 + 6, cap1, "WOOD")  # a square capital at each top corner
+            for x in range(c0 + 2, c1 - 1):
+                for y in range(y1 + 3, y1 + 5):
+                    m.set(x, y, face, "WOOD_DARK")            # a square sunk in its face
+        m.box(-4, y1 + 1, f0, x1 - 1, y1 + 6, f1, "WOOD_DARK")  # the beam
+        m.paint(-4, y1 + 6, f0, x1 - 1, y1 + 6, f1, "WOOD")
+        m.box(-10, -8, sill0, x1 + 5, -6, sill1, "WOOD")      # the sill
+        m.paint(-10, -6, sill0, x1 + 5, -6, sill1, "WOOD_LIGHT")
+    for z in (-6, -5, 5):
+        pass
+    m.box(-5, -5, -5, x1, -5, 4, "WOOD")                     # the opening's own sill, in the wall
+    mx, my = (x1 - 5) // 2, (y1 - 5) // 2                    # a cross of wood in the opening
+    m.box(mx, -4, 0, mx + 1, y1, 0, "WOOD_DARK")
+    if h > 1:
+        m.box(-5, my, 0, x1, my + 1, 0, "WOOD_DARK")
     m.set_pivot(0, 0, 0)
     return m
 
 
-def window_shutter(side):
-    """One shutter leaf, a block wide, from its hinge (the pivot) across half the opening: +x for
-    the left (side -1), -x for the right. It covers the opening above the flower box (y 0..13),
-    so it swings clear of it. Boards in a dark frame, a Z brace, a crescent moon cut through it,
-    iron strap hinges."""
-    m = Model("window_shutter_" + ("left" if side < 0 else "right"))
+def window_shutter(side, w=2, h=2):
+    """A shutter of dark upright boards, from its hinge (the pivot) across half the opening (+x for
+    the left, side -1; -x for the right), the opening's whole height; black iron straps painted
+    across its face (flush, so it folds back clear of everything)."""
+    half = 5 * w
+    y1 = 10 * h - 6
+    m = Model("window_shutter_" + ("left" if side < 0 else "right") + ("" if (w, h) == (2, 2) else f"_{w}x{h}"))
     d = 1 if side < 0 else -1
-    w, y0, y1 = 10, 0, 13
-    for i in range(w):
-        x = i * d
-        m.box(x, y0, 0, x, y1, 0, "SAGE" if (i // 2) % 2 == 0 else "SAGE_DARK")
-    m.box(0, y0, 0, (w - 1) * d, y0, 0, "WOOD_DARK"); m.box(0, y1, 0, (w - 1) * d, y1, 0, "WOOD_DARK")
-    m.box(0, y0, 0, 0, y1, 0, "WOOD_DARK")                # hinge stile
-    m.box((w - 1) * d, y0, 0, (w - 1) * d, y1, 0, "WOOD_DARK")
-    m.box(d, 3, 0, (w - 2) * d, 3, 0, "WOOD_DARK")        # Z brace: two rails and a diagonal
-    m.box(d, 9, 0, (w - 2) * d, 9, 0, "WOOD_DARK")
-    for k in range(1, 6):
-        m.set(round(d * (1 + k * (w - 3) / 6)), 3 + k, 0, "WOOD_DARK")
-    for (cx, cy) in ((5, 11), (6, 11), (5, 10), (6, 12), (4, 11)):   # a crescent moon cut through
-        m.clear(cx * d, cy, 0, cx * d, cy, 0)
-    for y in (2, 11):                                     # iron strap hinges
-        for i in range(0, 4):
-            m.set(i * d, y, 0, "METAL_DARK")
+    for i in range(half):
+        m.box(i * d, -5, 0, i * d, y1, 0, "WOOD_DEEP" if i % 5 == 4 else "WOOD_DARK")
+    for y0 in ((-2, y1 - 4) if h > 1 else (-3, y1 - 3)):
+        for i in range(0, half - 1):
+            for y in (y0, y0 + 1):
+                m.set(i * d, y, 0, "CHARCOAL")
+        m.set(3 * d, y0, 0, "COAL_LIGHT")
+        if half > 6:
+            m.set(6 * d, y0, 0, "COAL_LIGHT")
     m.set_pivot(0, 0, 0)
     return m
 
 
-# A door, 3 wide and 4 tall: placed at the centre of its middle, lowest cell, the wall's
-# thickness z -5..4 (+z outside); its cells x -15..14, y -5..34; the two rows inside (z -25..-6)
-# are where its two leaves swing. Two doors side by side make one wide door: the lintel runs
-# across, the jambs between them go.
-
-def _iron_strap(m, x0, x1, y, z):
-    """A strap hinge across a leaf at height y: two voxels tall, studs, a scrolled free end."""
-    step = 1 if x1 >= x0 else -1
-    for x in range(x0, x1 + step, step):
-        m.set(x, y, z, "METAL_DARK")
-        m.set(x, y + 1, z, "METAL_DARK")
-    for x in range(x0 + 2 * step, x1, 3 * step):
-        m.set(x, y, z, "METAL")                           # studs
-    m.set(x1 + step, y + 1, z, "METAL_DARK"); m.set(x1 + step, y + 2, z, "METAL_DARK")
-    m.set(x1, y + 2, z, "METAL_DARK"); m.set(x1 + step, y - 1, z, "METAL_DARK")
-
-
-def door_leaf(side):
-    """One of a door's two leaves, a block and a half wide, from its hinge (the pivot, on the
-    leaf's inner face) across to the middle: +x for the left leaf (side -1), -x for the right.
-    Upright boards in two tones with dark seams, three iron strap hinges with scrolled ends and
-    studs, a carved band of diamonds near the top, a ring pull outside by the meeting edge."""
-    m = Model("door_leaf_" + ("left" if side < 0 else "right"))
-    d = 1 if side < 0 else -1
-    width, top = 14, 32
-    for i in range(width):
-        x = i * d
-        m.box(x, -5, 0, x, top, 1, "WOOD" if (i // 3) % 2 == 0 else "WOOD_LIGHT")
-        if i % 3 == 2 and i < width - 1:
-            m.paint(x, -5, 0, x, top, 1, "WOOD_DARK")     # seams between boards
-    m.box(0, top, 0, (width - 1) * d, top, 1, "WOOD_DARK")  # cap rail
-    m.box((width - 1) * d, -5, 0, (width - 1) * d, top, 1, "WOOD_DARK")  # meeting stile
-    for i in range(width - 1):                            # carved band: a row of little diamonds
-        x = i * d
-        m.set(x, 26, 1, "WOOD_DARK" if i % 2 == 0 else "WOOD_DEEP")
-        m.set(x, 28, 1, "WOOD_DARK" if i % 2 == 1 else "WOOD_DEEP")
-        m.set(x, 27, 1, "WOOD_DEEP" if i % 2 == 0 else "WOOD")
-    for y in (-1, 11, 21):                                # strap hinges, both faces
-        for z in (0, 1):
-            _iron_strap(m, 0, (width - 4) * d, y, z)
-    rx = (width - 3) * d                                  # ring pull outside, by the meeting edge
-    for y in (6, 10):
-        m.set(rx, y, 2, "METAL_DARK")
-    m.set(rx, 7, 2, "METAL"); m.set(rx, 9, 2, "METAL"); m.set(rx, 8, 2, "METAL_LIGHT")
-    m.set(rx - d, 7, 2, "METAL_DARK"); m.set(rx - d, 9, 2, "METAL_DARK")
-    m.set(rx, 8, -1, "WOOD_DARK")                         # a wooden pull inside
+def window_small():
+    """A small fixed window a block across, plain: a frame of dark wood round the opening, proud of
+    the wall on both faces, a sill below, and a cross of wood in the opening; it does not open."""
+    m = Model("window_small")
+    m.box(-7, -5, -6, -6, 5, 5, "WOOD_DARK"); m.box(5, -5, -6, 6, 5, 5, "WOOD_DARK")   # the sides
+    m.box(-7, 5, -6, 6, 6, 5, "WOOD_DARK")                   # the top
+    m.paint(-7, 6, -6, 6, 6, 5, "WOOD")
+    m.box(-8, -7, -6, 7, -6, 7, "WOOD")                      # the sill
+    m.paint(-8, -6, -6, 7, -6, 7, "WOOD_LIGHT")
+    m.box(-1, -5, 2, 0, 4, 3, "WOOD_DARK")                   # the cross, near the outer face
+    m.box(-5, -1, 2, 4, 0, 3, "WOOD_DARK")
     m.set_pivot(0, 0, 0)
     return m
+
+
+# A door, three blocks wide and four tall, after Stonehearth's: placed at the centre of its middle,
+# lowest block, the wall's thickness z -5..4 (+z outside); its blocks x -15..14, y -5..34. The
+# opening fills the middle block and most of the two beside it, three and a half blocks high (a cook's
+# hat goes under); in each block beside it a jamb: a slim post through the wall and, on both faces,
+# its broader face, foot and a big square capital, standing proud of the wall. A door two blocks along
+# from another shares the block of its jamb: the two make one great door five blocks wide (the jambs
+# between them go, the beam runs on, a single leaf each, hinged on the outer side). Villagers tuck
+# their hands in as they go through.
+DOOR_TOP, DOOR_CAP0, DOOR_CAP1 = 30, 31, 34
 
 
 def door_jamb(side):
-    """A jamb at one side of the doorway, the wall's thickness, two voxels deep into the opening,
-    with carved notches and a capital; side -1 at x -15, +1 at x 14."""
+    """A jamb in the block beside the opening (side -1 left, 1 right): a slim dark post through the
+    wall; on the outside face a broader post standing proud, its lighter foot and collar; on the
+    inside face a slim one (clear of the leaf as it opens); over both, a big square capital at the
+    door's top corner, a square sunk in its faces."""
     m = Model("door_jamb_" + ("left" if side < 0 else "right"))
-    x = -15 if side < 0 else 14
-    m.box(x, -5, -5, x, 32, 4, "WOOD_DARK")
-    m.box(x, 29, -5, x, 31, 4, "WOOD")                    # capital
-    m.set(x, 31, 4, "WOOD_LIGHT"); m.set(x, 31, -5, "WOOD_LIGHT")
-    for y in range(-3, 28, 4):                            # notches down the faces
-        m.set(x, y, 4, "WOOD_DEEP"); m.set(x, y, -5, "WOOD_DEEP")
+    mx = lambda x: x if side < 0 else -1 - x
+    def box(x0, y0, z0, x1, y1, z1, col):
+        a, b = sorted((mx(x0), mx(x1)))
+        m.box(a, y0, z0, b, y1, z1, col)
+    box(-15, -5, -5, -14, DOOR_TOP, 4, "WOOD_DARK")           # the post through the wall
+    box(-15, -5, 5, -12, DOOR_TOP, 6, "WOOD_DARK")            # its face outside, broad
+    box(-15, -5, -7, -14, DOOR_TOP, -6, "WOOD_DARK")          # and inside, slim
+    box(-15, -5, 5, -12, -3, 7, "WOOD"); box(-15, -5, -8, -14, -3, -6, "WOOD")    # the feet
+    box(-15, DOOR_TOP - 1, 5, -12, DOOR_TOP, 7, "WOOD")       # the collars
+    box(-15, DOOR_TOP - 1, -8, -14, DOOR_TOP, -6, "WOOD")
+    box(-15, DOOR_CAP0, -9, -11, DOOR_CAP1, 8, "WOOD")        # the capital over both,
+    for z, behind in ((8, 7), (-9, -8)):                      # a square sunk in its faces
+        for x in range(-14, -11):
+            for y in range(DOOR_CAP0 + 1, DOOR_CAP1):
+                a = mx(x)
+                m.clear(a, y, z, a, y, z)
+                m.set(a, y, behind, "WOOD_DARK")
     m.set_pivot(0, 0, 0)
     return m
 
 
-def door_lintel():
-    """The beam over the doorway, the wall's thickness, carved on the outside with a running
-    knot and a little sun in the middle; two doors' lintels join into one."""
-    m = Model("door_lintel")
-    m.box(-15, 33, -5, 14, 34, 4, "WOOD_DARK")
-    for x in range(-15, 15):                              # running knot, over and under
-        m.set(x, 33 + (1 if x % 2 == 0 else 0), 4, "WOOD")
-    m.box(-2, 33, 4, 1, 34, 4, "HONEY")                   # a little carved sun
-    m.set(-1, 34, 4, "HONEY_DARK"); m.set(0, 33, 4, "HONEY_DARK")
+def door_beam(joined_left=False, joined_right=False):
+    """The beam across the top between the capitals, set back a little from them, as tall as they
+    are; run on to the block's edge on a side where the door joins the one beside it (the left
+    door of the two draws it over the shared block)."""
+    m = Model("door_beam" + ("_l" if joined_left else "") + ("_r" if joined_right else ""))
+    x0 = -5 if joined_left else -10
+    x1 = 14 if joined_right else 9
+    m.box(x0, DOOR_CAP0, -6, x1, DOOR_CAP1, 5, "WOOD_DARK")
+    m.paint(x0, DOOR_CAP1, -6, x1, DOOR_CAP1, 5, "WOOD")
     m.set_pivot(0, 0, 0)
     return m
 
 
+def door_leaf(side=-1, wide=False):
+    """A heavy leaf of dark upright boards, two thick, from its hinge (the pivot, at x 0) to its free
+    edge (+x when hinged on the left, side -1; -x on the right): thirteen voxels, two to a door
+    (door_leaf, door_leaf_r), or twenty-three, one to each door of a great door (door_leaf_wide,
+    door_leaf_wide_r). Broad black iron straps across its outside, two big bolts in each, a ring to
+    pull by its free edge; all flush but the ring, so it folds back clear of a passer-by."""
+    width = 23 if wide else 13
+    m = Model("door_leaf" + ("_wide" if wide else "") + ("" if side < 0 else "_r"))
+    d = 1 if side < 0 else -1
+    for i in range(width):
+        m.box(i * d, -5, -1, i * d, DOOR_TOP, 0, "WOOD_DEEP" if i % 5 == 4 else "WOOD_DARK")   # boards
+    for y0 in (2, 20):                                        # two broad iron straps
+        for i in range(0, width - 2):
+            for y in range(y0, y0 + 4):
+                m.set(i * d, y, 0, "CHARCOAL")
+        for i in (2, width - 6):                              # two big bolts in each
+            for (dx, dy) in ((0, 1), (1, 1), (0, 2), (1, 2)):
+                m.set((i + dx) * d, y0 + dy, 0, "COAL_LIGHT")
+    rx = (width - 3) * d                                      # a ring to pull, outside
+    for (x, y) in ((rx, 12), (rx, 15), (rx - d, 13), (rx - d, 14), (rx + d, 13), (rx + d, 14)):
+        m.set(x, y, 1, "CHARCOAL")
+    m.set_pivot(0, 0, 0)
+    return m
 
 
+def door_jamb_styled(side, style):
+    """A jamb of the medieval door (a slim post through the wall, its broad face outside with its
+    outer edge chamfered and a bracket under the head at the inside corner) or of the stone door
+    (quoins long and short in turn on the faces, on a plinth): door_jamb_{style}_left/right. Slim
+    inside, like the plain door's, so the leaves fold back clear."""
+    m = Model("door_jamb_" + style + "_" + ("left" if side < 0 else "right"))
+    mx = lambda x: x if side < 0 else -1 - x
+    def box(x0, y0, z0, x1, y1, z1, col):
+        a, b = sorted((mx(x0), mx(x1)))
+        m.box(a, y0, z0, b, y1, z1, col)
+    def clear(x, y, z):
+        a = mx(x)
+        m.clear(a, y, z, a, y, z)
+    if style == "medieval":
+        box(-15, -5, -5, -14, DOOR_TOP, 4, "WOOD_DARK")
+        box(-15, -5, 5, -12, DOOR_TOP, 6, "WOOD_DARK"); box(-15, -5, -7, -14, DOOR_TOP, -6, "WOOD_DARK")
+        box(-15, -5, 5, -12, -3, 7, "WOOD"); box(-15, -5, -8, -14, -3, -6, "WOOD")
+        for y in range(-1, DOOR_TOP - 2):
+            clear(-15, y, 6)
+        for (y, w) in ((DOOR_TOP, 4), (DOOR_TOP - 1, 3), (DOOR_TOP - 2, 3), (DOOR_TOP - 3, 2), (DOOR_TOP - 4, 2), (DOOR_TOP - 5, 1)):
+            box(-11, y, 5, -12 + w, y, 6, "WOOD")
+    else:
+        for y in range(-5, DOOR_TOP + 1):
+            course = (y + 5) // 4
+            tone = "STONE_SOFT_DARK" if course % 3 == 1 else "STONE"
+            box(-15, y, -5, -14, y, 4, tone)
+            box(-15, y, 5, -12 if course % 2 == 0 else -13, y, 6, tone)
+            box(-15, y, -7, -14, y, -6, tone)
+        box(-15, -5, 5, -12, -4, 7, "STONE_DARK"); box(-15, -5, -8, -14, -4, -6, "STONE_DARK")
+    m.set_pivot(0, 0, 0)
+    return m
 
 
+def door_head_styled(style, joined_left=False, joined_right=False):
+    """The head over the medieval door (a moulded beam the whole width resting on the posts) or the
+    stone door (a flat arch of stones with a keystone over the leaf): door_head_{style}[_l][_r], run
+    on where the door joins the one beside it."""
+    m = Model("door_head_" + style + ("_l" if joined_left else "") + ("_r" if joined_right else ""))
+    x0, x1 = (-5 if joined_left else -15), 14
+    if style == "medieval":
+        m.box(x0, DOOR_TOP + 1, -8, x1, DOOR_TOP + 4, 7, "WOOD_DARK")
+        m.paint(x0, DOOR_TOP + 4, -8, x1, DOOR_TOP + 4, 7, "WOOD")
+        for z, behind in ((7, 6), (-8, -7)):
+            for x in range(x0, x1 + 1):
+                m.clear(x, DOOR_TOP + 2, z, x, DOOR_TOP + 2, z)
+                m.set(x, DOOR_TOP + 2, behind, "WOOD_DEEP")
+        if not joined_left:
+            m.box(x0, DOOR_TOP + 1, -8, x0, DOOR_TOP + 4, 7, "WOOD")
+        if not joined_right:
+            m.box(x1, DOOR_TOP + 1, -8, x1, DOOR_TOP + 4, 7, "WOOD")
+    else:
+        m.box(x0, DOOR_TOP + 1, -8, x1, DOOR_TOP + 4, 7, "STONE")
+        for x in range(x0, x1 + 1):
+            tone = "STONE_SOFT_DARK" if ((x + 15) // 4) % 2 else "STONE"
+            m.box(x, DOOR_TOP + 1, -8, x, DOOR_TOP + 4, -8, tone)
+            m.box(x, DOOR_TOP + 1, 7, x, DOOR_TOP + 4, 7, tone)
+        m.paint(x0, DOOR_TOP + 4, -8, x1, DOOR_TOP + 4, 7, "STONE_LIGHT")
+        m.box(-2, DOOR_TOP + 1, -9, 1, DOOR_TOP + 4, 8, "STONE_LIGHT")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def _styled_doors():
+    out = []
+    for style in ("medieval", "stone"):
+        out += [lambda s=style: door_jamb_styled(-1, s), lambda s=style: door_jamb_styled(1, s)]
+        for jl in (False, True):
+            for jr in (False, True):
+                out.append(lambda s=style, a=jl, b=jr: door_head_styled(s, a, b))
+    return out
+
+
+def smelter():
+    """The smelter, two blocks by two and three tall, a bloomery of stone: a broad base, a body
+    stepping in as it rises to a short chimney with a lip, iron bands round it; its mouth low in
+    front (+z), an arch with dark coals inside (the fire comes in glowing cubes when it is worked);
+    a leather bellows on its side on a wooden frame, and a heap of ore and a heap of coal by it."""
+    m = Model("smelter")
+    m.box(-4, 0, -4, 13, 1, 13, "STONE_DARK")                # the base
+    for (y0, y1, lo, hi) in ((2, 9, -3, 12), (10, 15, -2, 11), (16, 19, 0, 9), (20, 22, 1, 8)):
+        m.box(lo, y0, lo, hi, y1, hi, "STONE")               # the body, stepping in
+        m.paint(lo, y1, lo, hi, y1, hi, "STONE_LIGHT")       # each step's ledge
+    m.box(2, 23, 2, 7, 27, 7, "STONE_DARK")                  # the chimney
+    m.box(1, 28, 1, 8, 28, 8, "STONE")                       # its lip
+    m.clear(3, 23, 3, 6, 28, 6)
+    m.box(3, 22, 3, 6, 22, 6, "CHARCOAL")
+    for y in (5, 12):
+        lo, hi = (-3, 12) if y < 10 else (-2, 11)
+        for x in range(lo, hi + 1):
+            for z in range(lo, hi + 1):
+                if x in (lo, hi) or z in (lo, hi):
+                    m.set(x, y, z, "IRON_DARK")              # iron bands round it
+    for x in range(2, 8):                                    # the mouth, an arch low in front
+        for y in range(2, 8):
+            if y <= 5 or 3 <= x <= 6 and y <= 6 or 4 <= x <= 5:
+                m.clear(x, y, 10, x, y, 12)
+    m.box(2, 2, 9, 7, 7, 9, "CHARCOAL")
+    m.box(3, 2, 10, 6, 2, 11, "COAL_LIGHT")
+    for x in (1, 8):
+        m.box(x, 2, 12, x, 7, 12, "STONE_LIGHT")             # the arch's stones
+    m.box(2, 8, 12, 7, 8, 12, "STONE_LIGHT")
+    m.box(13, 0, 2, 14, 3, 7, "WOOD_DARK")                   # the bellows' frame on its side
+    m.box(13, 4, 2, 14, 6, 6, "LEATHER")                     # the bellows
+    m.box(13, 7, 3, 14, 7, 5, "WOOD")
+    m.box(12, 5, 4, 12, 5, 4, "IRON_DARK")                   # its nozzle into the wall
+    m.box(-5, 0, 9, -3, 1, 13, "IRON_ORE")                   # a heap of ore
+    m.box(-5, 2, 10, -4, 2, 12, "IRON_ORE_DARK")
+    m.box(9, 0, 13, 13, 1, 14, "COAL")                       # and one of coal
+    m.box(10, 2, 13, 12, 2, 14, "COAL_LIGHT")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def _oval(m, x, z, along_x, flat, y=0):
+    """A big oval link five long and three across with a slot, lying flat or standing on edge."""
+    for a in range(5):
+        for b in range(3):
+            if 1 <= a <= 3 and b == 1:
+                continue
+            if a in (0, 4) and b in (0, 2):
+                continue
+            lit = 1 <= a <= 3 and b == (0 if flat else 2)
+            col = "IRON" if lit else "IRON_DARK"
+            if flat:
+                p = (x + a, y, z - 1 + b) if along_x else (x - 1 + b, y, z + a)
+            else:
+                p = (x + a, y + b, z) if along_x else (x, y + b, z + a)
+            m.set(*p, col)
+
+
+def chain():
+    """A length of iron chain doubled back on itself on the ground: two runs of big oval links,
+    flat and on edge in turn, joined at one end by a link turning the corner."""
+    m = Model("chain")
+    for i in range(3):
+        _oval(m, -7 + i * 4, -3, True, i % 2 == 0)
+        _oval(m, -7 + i * 4, 3, True, i % 2 == 1)
+    _oval(m, 5, -4, False, False)
+    _oval(m, 5, 0, False, True)
+    m.set_pivot(0, 0, 0)
+    return m
 
 
 ITEMS = [log, plank, stone, grain, flour, bread, berries, apple, orange, coal, copperore, ironore, goldore, wheelbarrow, stew, applepie,
          axe_item, pickaxe_item, hoe_item, saw_item, ladle_item, herbs_item, herbaltea_item, clay_item,
          ironbar, copperbar, ironpickaxe, ironaxe, sword, stonebrick, hammer, chisel, tinore, silverore, bronzebar, darkstone, sandstone, mushroom_item, lantern_item, carrot_item, turnip_item, corn_item, pumpkin_item, flax_item, dye_item, sapling_item, fishingrod_item, fish_item, roastfish_item, honey_item, wax_item, candle_item, crook_item, wool_item, meat_item, snare_item, bow_item, shield_item, bandage_item, helmet_item, vest_item, trophy_item, compass_item,
-         claybrick_item, vase_item, pot_item, cloth_item, spindle_item, spatula_item, smoker_item]
-FURNITURE = [workbench, oven, oven_fire, bed, bed_pillow, bed_blanket, bed_cross, table, chair, chair_fur, chair_fine, chest, chest_lid, chest_whole, chest_stone, chest_stone_lid, crate, strongbox, strongbox_lid, coins, rug, *[(lambda k: (lambda: rug(k)))(k) for k in range(1, 16)], flowerpot, lamp, walllamp, stall, stall_shelf, forge, anvil, masonbench, dummy, apprenticebench, villagehearth, shrine, lamppost, lamppost_2, beehive, beehive_wild, gate, watchtower, trap, trophystand, statue, fountain, loom, kiln, vase_part, clothbanner, clothbanner_2,
-             window_frame, lambda: window_shutter(-1), lambda: window_shutter(1),
-             lambda: door_leaf(-1), lambda: door_leaf(1), lambda: door_jamb(-1), lambda: door_jamb(1), door_lintel]
+         claybrick_item, vase_item, pot_item, cloth_item, spindle_item, spatula_item, smoker_item, chain]
+FURNITURE = [workbench, oven, oven_fire, bed, bed_pillow, bed_blanket, bed_cross, table, chair, chair_fur, chair_fine, chest, chest_lid, chest_whole, chest_stone, chest_stone_lid, crate, strongbox, strongbox_lid, coins, rug, *[(lambda k: (lambda: rug(k)))(k) for k in range(1, 16)], flowerpot, lamp, walllamp, stall, stall_shelf, forge, anvil, masonbench, dummy, apprenticebench, villagehearth, shrine, lamppost, lamppost_2, beehive, beehive_wild, gate, watchtower, trap, trophystand, statue, fountain, loom, kiln, smelter, vase_part, clothbanner, clothbanner_2,
+             window_frame, lambda: window_shutter(-1), lambda: window_shutter(1), window_small,
+             lambda: door_leaf(-1), lambda: door_leaf(1), lambda: door_leaf(-1, True), lambda: door_leaf(1, True),
+             lambda: door_jamb(-1), lambda: door_jamb(1),
+             door_beam, lambda: door_beam(True, False), lambda: door_beam(False, True), lambda: door_beam(True, True),
+             *_styled_doors()]
 
 
 # Metal on furniture is the items' blue-grey iron, never a neutral grey.

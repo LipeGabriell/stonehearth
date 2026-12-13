@@ -131,6 +131,7 @@ namespace Hearth.Client
                 PartKind.Shaft => new Machine { Turning = new[] { new Turn("machines/shaft", Vector3.right) } },
                 PartKind.VerticalShaft => new Machine { Turning = new[] { new Turn("machines/vshaft", Vector3.up) } },
                 PartKind.Gearbox => new Machine { Fixed = "machines/gearbox", Turning = new Turn[0] },
+                PartKind.ChainSprocket => new Machine { Turning = new[] { new Turn("machines/shaft", Vector3.right), new Turn("machines/chain_sprocket", Vector3.right) } },
                 PartKind.HandCrank => new Machine { Fixed = "machines/crank_base", Turning = new[] { new Turn("machines/crank_arm", Vector3.right) } },
                 PartKind.WaterWheel => new Machine { Turning = new[] { new Turn("machines/waterwheel", Vector3.right) } },
                 PartKind.Millstone => new Machine
@@ -177,6 +178,57 @@ namespace Hearth.Client
             if (part.Kind == PartKind.Millstone && worked && built) DrawMilling(placed, time);
             if (part.Kind == PartKind.Gearbox) DrawGearboxSides(e, part, angle, built);
             if (part.Kind == PartKind.WaterWheel) DrawWheelEnds(e, part, placed, angle, built);
+            if (part.Kind == PartKind.ChainSprocket) DrawChain(em, part, angle, built);
+        }
+
+        /// <summary>How far each chain has run, by the anchor of the sprocket that draws it: the
+        /// network's angle wraps round each turn, so the travel is followed step by step.</summary>
+        readonly System.Collections.Generic.Dictionary<int3, float2> _chains = new System.Collections.Generic.Dictionary<int3, float2>();
+        const float ChainPitch = 0.24f; // blocks between links, about
+
+        /// <summary>
+        /// The chain of a pair of sprockets, drawn once, by the sprocket at the lesser anchor: a loop
+        /// round both at <see cref="Chains.Radius"/> from their centres (two straight runs and two
+        /// half turns), in the plane across the axle, its links flat and on edge in turn and moving
+        /// with the sprockets' rims.
+        /// </summary>
+        void DrawChain(EntityManager em, MechanicalPart part, float angle, bool built)
+        {
+            if (!Chains.Partner(em, part.Anchor, out int3 other)) return;
+            int3 a3 = part.Anchor;
+            if (other.x < a3.x || other.x == a3.x && (other.y < a3.y || other.y == a3.y && other.z < a3.z)) return;
+            Vector3 u = (Quaternion)Directions.Rotation(part.Orientation) * Vector3.right;
+            Vector3 a = (float3)a3 + 0.5f, b = (float3)other + 0.5f;
+            Vector3 ab = b - a;
+            float span = ab.magnitude;
+            if (span < 0.01f) return;
+            Vector3 d = ab / span, n = Vector3.Cross(d, u);
+            float r = Chains.Radius, arc = Mathf.PI * r, loop = 2f * span + 2f * arc;
+            int count = Mathf.Max(2, 2 * Mathf.RoundToInt(loop / ChainPitch / 2f));
+            float pitch = loop / count;
+            float shift = 0f;
+            if (_chains.TryGetValue(a3, out float2 seen))
+                shift = Mathf.Repeat(seen.y + Mathf.DeltaAngle(seen.x * Mathf.Rad2Deg, angle * Mathf.Rad2Deg) * Mathf.Deg2Rad * r, 2f * pitch);
+            _chains[a3] = new float2(angle, shift);
+            for (int i = 0; i < count; i++)
+            {
+                float s = Mathf.Repeat(i * pitch + shift, loop);
+                Vector3 p, t;
+                if (s < span) { p = a + r * n + d * s; t = d; }
+                else if (s < span + arc)
+                {
+                    float th = (s - span) / r;
+                    p = b + r * (Mathf.Cos(th) * n + Mathf.Sin(th) * d); t = -Mathf.Sin(th) * n + Mathf.Cos(th) * d;
+                }
+                else if (s < 2f * span + arc) { p = b - r * n - d * (s - span - arc); t = -d; }
+                else
+                {
+                    float f = (s - 2f * span - arc) / r;
+                    p = a - r * (Mathf.Cos(f) * n + Mathf.Sin(f) * d); t = Mathf.Sin(f) * n - Mathf.Cos(f) * d;
+                }
+                Quaternion q = Quaternion.LookRotation(t, Vector3.Cross(t, u));
+                Part((i & 1) == 0 ? "machines/chain_link_flat" : "machines/chain_link_edge", Matrix4x4.TRS(p, q, Vector3.one), built);
+            }
         }
 
         static readonly int3[] Sides = { new int3(1, 0, 0), new int3(-1, 0, 0), new int3(0, 0, 1), new int3(0, 0, -1), new int3(0, 1, 0), new int3(0, -1, 0) };
@@ -238,23 +290,26 @@ namespace Hearth.Client
         /// <summary>A door beside this one on the same wall (three cells along its +x or -x), if any.</summary>
         bool DoorBeside(EntityManager em, MechanicalPart part, int side)
         {
-            int3 next = part.Anchor + Directions.RotateOffset(new int3(3 * side, 0, 0), part.Orientation);
+            int3 next = part.Anchor + Directions.RotateOffset(new int3(2 * side, 0, 0), part.Orientation);
             if (!_occupied.TryGetValue(next, out Entity other)) return false;
             MechanicalPart o = em.GetComponentData<MechanicalPart>(other);
             return o.Kind == PartKind.Door && o.Anchor.Equals(next) && o.Orientation == part.Orientation;
         }
 
         /// <summary>
-        /// A door: jambs, a carved lintel and two leaves swinging into the room as someone comes
-        /// up to it. Two side by side make one wide door: the lintel runs across and the jambs
-        /// between them go.
+        /// A door, three blocks: the jambs each side standing proud of the wall, the beam between
+        /// their capitals and one heavy leaf swinging into the room as someone comes up to it. A door
+        /// two blocks along from another shares the block of its jamb: the two make one great door
+        /// five blocks wide, the jambs between them gone, the beam running on, the leaves hinged on
+        /// the outer sides.
         /// </summary>
         void DrawDoor(EntityManager em, Entity e, MechanicalPart part, bool built, float dt)
         {
             Matrix4x4 placed = Matrix4x4.TRS((float3)part.Anchor + 0.5f, (Quaternion)Directions.Rotation(part.Orientation), Vector3.one);
-            Part("furniture/door_lintel", placed, built);
-            if (!DoorBeside(em, part, -1)) Part("furniture/door_jamb_left", placed, built);
-            if (!DoorBeside(em, part, 1)) Part("furniture/door_jamb_right", placed, built);
+            bool joinedLeft = DoorBeside(em, part, -1), joinedRight = DoorBeside(em, part, 1);
+            Part(joinedLeft ? (joinedRight ? "furniture/door_beam_l_r" : "furniture/door_beam_l") : (joinedRight ? "furniture/door_beam_r" : "furniture/door_beam"), placed, built);
+            if (!joinedLeft) Part("furniture/door_jamb_left", placed, built);
+            if (!joinedRight) Part("furniture/door_jamb_right", placed, built);
 
             // Open while anyone is within reach of the doorway (either side), shut otherwise.
             Vector3 centre = placed.MultiplyPoint3x4(new Vector3(0f, 0.5f, -0.5f));
@@ -268,8 +323,26 @@ namespace Hearth.Client
             amount = Mathf.MoveTowards(amount, DoorsOpen ?? someone ? 1f : 0f, dt * 1.6f);
             _doors[e] = amount;
             float swing = Mathf.SmoothStep(0f, 1f, amount) * 90f;
-            Part("furniture/door_leaf_left", placed * Matrix4x4.Translate(new Vector3(-1.4f, 0f, -0.1f)) * Matrix4x4.Rotate(Quaternion.AngleAxis(swing, Vector3.up)), built);
-            Part("furniture/door_leaf_right", placed * Matrix4x4.Translate(new Vector3(1.3f, 0f, -0.1f)) * Matrix4x4.Rotate(Quaternion.AngleAxis(-swing, Vector3.up)), built);
+            // The leaves turn about their back corners at the jambs, folding back flat by them: two
+            // to a door, or one wide one to each door of a great door, hinged on its outer side.
+            if (!joinedLeft && !joinedRight)
+            {
+                DoorLeaf("furniture/door_leaf", placed, -13, swing, built);
+                DoorLeaf("furniture/door_leaf_r", placed, 12, -swing, built);
+            }
+            else if (!joinedLeft || joinedRight)
+                DoorLeaf("furniture/door_leaf_wide", placed, joinedLeft ? -10 : -13, swing, built);
+            else
+                DoorLeaf("furniture/door_leaf_wide_r", placed, 12, -swing, built);
+        }
+
+        /// <summary>A door's leaf hinged at the voxel column x (its free edge +x when the angle is
+        /// positive, -x when negative), turning about its back corner by the jamb.</summary>
+        static void DoorLeaf(string model, Matrix4x4 placed, int x, float angle, bool built)
+        {
+            float edge = angle >= 0f ? -0.05f : 0.05f;
+            Part(model, placed * Matrix4x4.Translate(new Vector3(x * 0.1f + edge, 0f, -0.15f)) * Matrix4x4.Rotate(Quaternion.AngleAxis(angle, Vector3.up))
+                * Matrix4x4.Translate(new Vector3(-edge, 0f, 0.15f)), built);
         }
 
         /// <summary>How far each window's shutters stand open (0 shut .. 1 open), easing toward
@@ -560,17 +633,22 @@ namespace Hearth.Client
                     }
                 }
                 else if (part.Kind == PartKind.Kiln)
-                    // Always kept lit: smoke from the top.
-                    CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0, top, 0)), time, seed, 0.7f, 6);
+                {
+                    // Always kept lit: smoke from its chimney (the middle of its two by two); a fire
+                    // in its mouth, low on the front, while the potter fires it.
+                    CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.45f, top, 0.45f)), time, seed, 0.7f, 6);
+                    if (_worked.Contains(e) || ShowWork)
+                        CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(0.45f, 0.25f, 1.05f)), 0.35f, time, seed, 10, 5);
+                }
                 else if (part.Kind == PartKind.Smelter)
                 {
                     // Smelting: a fire in its mouth (low on the front) and thick smoke from the top.
                     if (_worked.Contains(e) || ShowWork)
                     {
-                        CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(0.5f, 0.15f, 1.3f)), 0.45f, time, seed, 14, 8);
-                        CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.5f, top, 0.5f)), time, seed, 0.9f, 7);
+                        CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(0.45f, 0.3f, 1.05f)), 0.45f, time, seed, 14, 8);
+                        CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.45f, top, 0.45f)), time, seed, 0.9f, 7);
                     }
-                    else CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.5f, top, 0.5f)), time, seed, 0.25f, 4);
+                    else CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.45f, top, 0.45f)), time, seed, 0.25f, 4);
                 }
             }
             ClipProbe.Owner = "other";

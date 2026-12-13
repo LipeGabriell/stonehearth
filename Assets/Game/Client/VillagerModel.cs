@@ -374,6 +374,9 @@ namespace Hearth.Client
             float handY = HandY - TorsoY;
             // Hands keep their thumbs (3 voxels in from the hand's centre) clear of the torso.
             float handX = 9f * slim;
+            // Going through a doorway (or right by one) the hands come in to the body, so the
+            // villager passes between the jambs and the leaves folded back by them.
+            if (ByADoor(em, body.Feet)) handX = 8f * slim;
             Vector3 right, left;
             Quaternion rightTurn = Quaternion.identity, leftTurn = Quaternion.identity;
             float busy = Mathf.Sin(time * 4.1f + seed); // small working motions
@@ -535,6 +538,19 @@ namespace Hearth.Client
         }
 
         static void DrawPart(string path, Matrix4x4 matrix, Texture2D palette) => VoxArt.Draw(path, matrix, palette);
+
+        /// <summary>Does a door hold this cell or one beside it (the doorway and the steps into it)?</summary>
+        static bool ByADoor(EntityManager em, int3 feet)
+        {
+            var occupied = MechanicsApi.State(em).Occupancy;
+            for (int i = 0; i < 5; i++)
+            {
+                int3 c = feet + (i == 0 ? int3.zero : i == 1 ? new int3(1, 0, 0) : i == 2 ? new int3(-1, 0, 0) : i == 3 ? new int3(0, 0, 1) : new int3(0, 0, -1));
+                if (occupied.TryGetValue(c, out Entity e) && em.Exists(e) && em.HasComponent<MechanicalPart>(e)
+                    && em.GetComponentData<MechanicalPart>(e).Kind == PartKind.Door) return true;
+            }
+            return false;
+        }
     }
 
     /// <summary>

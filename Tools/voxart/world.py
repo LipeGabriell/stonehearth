@@ -81,24 +81,22 @@ def shaft(vertical=False):
 
 
 def gearbox():
-    """An open timber cage (dark beams on its twelve edges, iron on the corners, a plank floor):
-    the gears inside stay in sight. Where an axle meets a side, the game adds that side's
-    bearing bar (gear_bearing) and a wooden gear turning on it (gear_crown); gears on sides at
-    right angles meet at their pegs, as real crown wheels do."""
+    """An open cage of dark iron bars on its twelve edges, rivets at the corners, a floor of planks:
+    the gears inside stay in sight. Where an axle meets a side, the game adds that side's bearing
+    bar (gear_bearing) and a wooden gear turning on it (gear_crown); gears on sides at right angles
+    meet at their pegs, as real crown wheels do."""
     m = Model("gearbox")
     r = 4
-    for (x, z) in ((-r, -r), (r, -r), (-r, r), (r, r)):                # vertical edges
-        m.box(x, -r, z, x, r, z, "WOOD_DARK")
-    for y in (-r, r):                                                  # horizontal edges
-        m.box(-r, y, -r, r, y, -r, "WOOD_DARK"); m.box(-r, y, r, r, y, r, "WOOD_DARK")
-        m.box(-r, y, -r, -r, y, r, "WOOD_DARK"); m.box(r, y, -r, r, y, r, "WOOD_DARK")
-    m.box(-r + 1, -r, -r + 1, r - 1, -r, r - 1, "WOOD")                # plank floor
-    for z in (-2, 1):
-        m.paint(-r + 1, -r, z, r - 1, -r, z, "WOOD_DARK")
-    for x in (-r, r):                                                  # iron corner caps
+    for (x, z) in ((-r, -r), (r, -r), (-r, r), (r, r)):
+        m.box(x, -r, z, x, r, z, "IRON_DARK")
+    for y in (-r, r):
+        m.box(-r, y, -r, r, y, -r, "IRON_DARK"); m.box(-r, y, r, r, y, r, "IRON_DARK")
+        m.box(-r, y, -r, -r, y, r, "IRON_DARK"); m.box(r, y, -r, r, y, r, "IRON_DARK")
+    for x in (-r, r):
         for z in (-r, r):
             for y in (-r, r):
-                m.set(x, y, z, "METAL")
+                m.set(x, y, z, "IRON_LIGHT")
+    m.box(-r + 1, -r, -r + 1, r - 1, -r, r - 1, "WOOD_DARK")
     m.set_pivot(0, 0, 0)
     return m
 
@@ -315,6 +313,108 @@ def mill_crown():
     m.set_pivot(0, 0, 0)
     return m
 
+# The bigger mill (millstone_v2): the stones up on a hurst, the bed stone's top at y 9.
+MILL_V2_STONE_Y = 9
+
+
+def millstone_v2():
+    """The mill as a real grist mill has it, three blocks by three and three tall: a hurst of four
+    stout posts and a floor of boards, the bed stone on it in a tun of boards with an iron hoop, a
+    horse over the tun carrying the hopper of grain, the meal spout down into a sack, the axle's
+    bearing on the -x side and a ladder up at the back. The water's crown wheel (mill_crown, as
+    before) drives the great spur wheel under the hurst (millstone_v2_runner)."""
+    m = Model("millstone_v2")
+    for x in (-8, 10):                                       # the hurst: four stout posts
+        for z in (-11, 9):
+            m.box(x, -5, z, x + 1, 4, z + 1, "WOOD_DARK")
+    m.box(-8, 5, -11, 11, 5, 10, "WOOD")                     # and its floor of boards
+    m.planks(-8, 5, -11, 11, 5, 10, along="x", width=4, tones=("WOOD", "WOOD_LIGHT"), edge=None)
+    for (x0, x1) in ((-8, -7), (10, 11)):
+        m.box(x0, 4, -11, x1, 4, 10, "WOOD_DARK")            # its beams
+    _ring(m, "y", 1.6, 8.6, 6, MILL_V2_STONE_Y, "STONE")              # the bed stone on it
+    _ring(m, "y", 8.6, 10.1, 6, MILL_V2_STONE_Y + 3, "WOOD")          # the tun round the stones
+    _ring(m, "y", 9.4, 10.1, MILL_V2_STONE_Y + 1, MILL_V2_STONE_Y + 1, "IRON_DARK")   # its hoop
+    for x in (-6, 5):                                         # the horse over the tun,
+        m.box(x, MILL_V2_STONE_Y + 4, -1, x + 1, 19, 0, "WOOD_DARK")
+    m.box(-6, 20, -1, 6, 20, 0, "WOOD")
+    for i, y in enumerate(range(15, 21)):                     # carrying the hopper
+        r = 1 + i
+        for x in range(-r - 1, r + 1):
+            for z in range(-r - 1, r + 1):
+                if x in (-r - 1, r) or z in (-r - 1, r):
+                    m.set(x, y, z, "WOOD" if (x + z) % 3 else "WOOD_LIGHT")
+    m.box(-5, 20, -5, 4, 20, 4, "WHEAT")
+    m.box(-1, 14, -1, 0, 14, 0, "WOOD_DARK")                  # its throat
+    m.box(10, MILL_V2_STONE_Y + 1, -1, 13, MILL_V2_STONE_Y + 1, 0, "WOOD_DARK")   # the meal spout out of the tun,
+    for y in range(-1, MILL_V2_STONE_Y + 1):
+        m.box(13, y, -1, 13, y, 0, "WOOD_DARK")               # down
+    m.box(11, -5, -3, 14, -2, 2, "SACK")                      # into a sack
+    m.box(12, -1, -2, 13, -1, 1, "FLOUR")
+    m.box(-15, -5, -1, -14, -3, 1, "WOOD_DARK")               # the bearing of the axle
+    _ring(m, "x", 2.2, 2.9, -15, -15, "METAL_DARK")
+    for y in range(-4, 5, 2):                                 # a ladder up to the hurst, at the back
+        m.box(-4, y, -14, 3, y, -14, "WOOD")
+    for x in (-5, 4):
+        m.box(x, -5, -14, x, 6, -14, "WOOD_DARK")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def millstone_v2_runner():
+    """Turning about y: the great spur wheel under the hurst, its cogs (where the crown wheel's
+    pegs catch, as before), the spindle up through the bed stone, and the runner stone on it with
+    its grooves and the rynd in its eye. Eight-fold, so a lap reads the same."""
+    m = Model("millstone_v2_runner")
+    _ring(m, "y", 7.0, 8.0, 1, 2, "WOOD")                    # the spur wheel's rim
+    for k in range(4):
+        _spoke(m, "y", k * math.pi / 4, 1, 7, 1, 1, 1, "WOOD_DARK")
+    for k in range(16):                                      # its cogs
+        a = k * 2 * math.pi / 16
+        x, z = round(math.cos(a) * 8.7), round(math.sin(a) * 8.7)
+        m.box(x, 2, z, x, 3, z, "WOOD_DARK")
+    _ring(m, "y", 0, 0.6, 0, MILL_V2_STONE_Y + 4, "METAL_DARK")     # the spindle
+    _ring(m, "y", 1.6, 7.6, MILL_V2_STONE_Y + 1, MILL_V2_STONE_Y + 3, "STONE_LIGHT")   # the runner stone
+    for k in range(8):
+        _spoke(m, "y", k * math.pi / 4, 2.5, 7, 1, MILL_V2_STONE_Y + 3, MILL_V2_STONE_Y + 3, "STONE")
+    _ring(m, "y", 0.6, 1.6, MILL_V2_STONE_Y + 3, MILL_V2_STONE_Y + 3, "METAL_DARK")    # the rynd
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+# A chain drive: a sprocket on each of two shafts and an iron chain looped round both (its links
+# drawn along the loop by the game, flat and on edge in turn, moving as the shafts turn).
+
+def chain_sprocket():
+    """A sprocket on a shaft, symmetric about its middle so the chain runs in one plane whichever
+    way it faces: an iron hub on the axle, a wooden web with dark spokes, an iron rim, and square
+    teeth one voxel thin that sit in the flat links' slots; turns about x."""
+    m = Model("chain_sprocket")
+    _ring(m, "x", 1.5, 2.4, -1, 1, "IRON_DARK")              # hub, round the shaft
+    _ring(m, "x", 2.4, 3.0, 0, 0, "WOOD")                    # web
+    for k in range(4):
+        _spoke(m, "x", k * math.pi / 2 + math.pi / 4, 2.4, 3.0, 1, 0, 0, "WOOD_DARK")
+    _ring(m, "x", 3.0, 3.7, -1, 1, "IRON_DARK")              # rim
+    for k in range(12):                                      # teeth
+        a = k * 2 * math.pi / 12
+        m.set(0, round(math.cos(a) * 4.2), round(math.sin(a) * 4.2), "IRON")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def chain_link(flat):
+    """One link of the iron chain: an oval ring three long, lying flat or standing on edge, the two
+    in turn along the chain."""
+    m = Model("chain_link_" + ("flat" if flat else "edge"))
+    for z in (-1, 0, 1):
+        for a in (-1, 1):
+            if flat:
+                m.set(a, 0, z, "IRON_DARK")
+            else:
+                m.set(0, a, z, "IRON_DARK")
+    m.set(0, 0, -1, "IRON_DARK"); m.set(0, 0, 1, "IRON_DARK")
+    m.set_pivot(0, 0, 0)
+    return m
+
 
 # The sawmill: a water-powered frame saw (3 x 3 x 5 blocks; voxels x -15..14, y -5..24,
 # z -25..24). The drive axle comes in at the middle of the -x side (y 0) and turns a crank
@@ -506,82 +606,276 @@ def flame(size):
     return m
 
 
-def wheat(stage):
-    """A cell of wheat: sprout, young, grown or ripe."""
-    m = Model("wheat_" + stage)
-    spots = [(-3, -3), (1, -4), (4, -1), (-4, 1), (0, 0), (3, 3), (-1, 4), (-3, 4)]
-    height = {"sprout": 2, "young": 5, "grown": 8, "ripe": 9}[stage]
-    for i, (x, z) in enumerate(spots):
-        h = height - (i % 3 == 0)
-        stalk = {"sprout": "LEAF_LIGHT", "young": "LEAF", "grown": "LEAF", "ripe": "STRAW"}[stage]
-        m.box(x, 0, z, x, h - 1, z, stalk)
-        if stage in ("young", "grown"):
-            m.set(x + 1, h // 2, z, "LEAF_LIGHT")                 # a leaf
-        if stage == "grown":
-            m.box(x, h, z, x, h + 1, z, "SAGE")
-        if stage == "ripe":
-            m.box(x, h, z, x, h + 2, z, "WHEAT")
-            m.set(x + 1, h + 1, z, "WHEAT_DARK")
-            m.set(x - 1, h + 2, z, "WHEAT")
+G = {"sprout": 0, "young": 1, "grown": 2, "ripe": 3}
+CORNERS = ((-4, -4), (2, -4), (-4, 2), (2, 2))          # 2x2 spots, symmetric about the cell's middle
+
+
+def _carrot_top(m, cx, cz, along_x, b, size):
+    """A carrot's feathery top: a short stalk that splits into three fronds in a fan, each frond
+    with little leaflets, the outer two leaning away."""
+    def put(a, y, w, col):
+        if along_x:
+            m.set(cx + a, y, cz + w, col)
+        else:
+            m.set(cx + w, y, cz + a, col)
+    if size == 1:
+        put(0, b, 0, "LEAF"); put(0, b + 1, 0, "LEAF"); put(0, b + 2, 0, "LEAF_LIGHT")
+        put(-1, b + 1, 0, "LEAF"); put(-1, b + 2, 0, "LEAF_LIGHT"); put(1, b + 1, 0, "LEAF"); put(1, b + 2, 0, "LEAF_LIGHT")
+        return
+    for y in range(b, b + 3):
+        put(0, y, 0, "LEAF_DARK")
+    for y in range(b + 3, b + 6):                              # the middle frond
+        put(0, y, 0, "LEAF")
+    put(0, b + 6, 0, "LEAF_LIGHT"); put(0, b + 7, 0, "LEAF_LIGHT")
+    put(0, b + 4, -1, "LEAF_LIGHT"); put(0, b + 4, 1, "LEAF_LIGHT"); put(0, b + 6, -1, "LEAF_LIGHT"); put(0, b + 6, 1, "LEAF_LIGHT")
+    for s in (-1, 1):                                          # the two outer fronds
+        put(s, b + 2, 0, "LEAF"); put(s, b + 3, 0, "LEAF")
+        put(2 * s, b + 4, 0, "LEAF"); put(2 * s, b + 5, 0, "LEAF")
+        put(2 * s, b + 6, 0, "LEAF_LIGHT")
+        put(s, b + 5, 0, "LEAF_LIGHT"); put(2 * s, b + 5, 1 if s > 0 else -1, "LEAF_LIGHT")
+
+
+def _carrot(stage):
+    """Carrots: four feathery fans, bright and upright, over fat orange shoulders that show above
+    the soil when ripe."""
+    g = G[stage]
+    m = Model("carrot_" + stage)
+    for i, (cx, cz) in enumerate(TURNIP_AT):
+        along = i in (0, 3)
+        if g == 0:                                             # thin bright blades
+            m.box(cx, 0, cz, cx, 2, cz, "LEAF_LIGHT"); m.set(cx + 1, 1, cz, "LEAF_LIGHT"); m.set(cx - 1, 1, cz, "LEAF_LIGHT")
+            continue
+        if g == 1:
+            _carrot_top(m, cx, cz, along, 0, 1)
+            continue
+        h = 1 if g == 2 else 3
+        for y in range(h):                                     # the shoulder, rounded
+            for (dx, dz) in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+                m.set(cx + dx, y, cz + dz, "CARROT")
+        _carrot_top(m, cx, cz, along, h, 2)
     m.set_pivot(0, 0, 0)
     return m
 
 
-CROP_SPOTS = [(-3, -3), (2, -3), (-3, 2), (2, 2)]
+TURNIP_AT = ((-3, -3), (2, -3), (-3, 2), (2, 2))               # bulb centres (3x3)
+
+
+def _turnip(stage):
+    """Turnips: a fat round root, white below and purple on top, with a V of broad blue-green
+    leaves standing out of it, so the roots show."""
+    g = G[stage]
+    m = Model("turnip_" + stage)
+    for i, (cx, cz) in enumerate(TURNIP_AT):
+        along = i in (1, 2)
+        def put(a, y, w, col):
+            if along:
+                m.set(cx + a, y, cz + w, col)
+            else:
+                m.set(cx + w, y, cz + a, col)
+        if g == 0:                                             # two round seed leaves, flat
+            put(0, 0, 0, "SAGE_DARK")
+            for s in (-1, 1):
+                put(s, 1, 0, "SAGE"); put(s, 1, s, "SAGE")
+            continue
+        if g == 3:
+            for y, (full, col) in enumerate(((False, "TURNIP"), (True, "TURNIP"), (True, "TURNIP_TOP"), (False, "TURNIP_TOP"))):
+                for dx in (-1, 0, 1):
+                    for dz in (-1, 0, 1):
+                        if full or dx == 0 or dz == 0:
+                            m.set(cx + dx, y, cz + dz, col)
+            b = 4
+        elif g == 2:
+            for (dx, dz) in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+                m.set(cx + dx, 0, cz + dz, "TURNIP_TOP")
+            b = 1
+        else:
+            b = 0
+        put(0, b, 0, "SAGE_DARK")
+        big = g >= 2
+        for s in (-1, 1):
+            put(s, b, 0, "SAGE_DARK"); put(s, b + 1, 0, "SAGE_DARK")
+            if not big:
+                put(s, b + 2, 0, "SAGE")
+                continue
+            for w in (-1, 0, 1):                               # the broad blade, leaning out
+                put(2 * s, b + 2, w, "SAGE_DARK"); put(2 * s, b + 3, w, "SAGE")
+            put(2 * s, b + 4, 0, "SAGE")
+        if big:
+            put(0, b + 1, 0, "SAGE"); put(0, b + 2, 0, "SAGE")   # a young leaf in the middle
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def wheat(stage):
+    """Wheat in four tufts of stalks; ripe, the heavy heads nod outwards."""
+    g = G[stage]
+    m = Model("wheat_" + stage)
+    tufts = ((-4, -4), (1, -4), (-4, 1), (1, 1))
+    hs = [2, 6, 10, 11][g]
+    for t, (x, z) in enumerate(tufts):
+        sx = -1 if x < 0 else 1; sz = -1 if z < 0 else 1
+        stalks = ((x + 1, z + 1, 0), (x, z + 1, 1), (x + 1, z, 1), (x + 2, z + 2, 2), (x, z, 2), (x + 2, z, 3), (x, z + 2, 3))
+        for (px, pz, k) in stalks:
+            h = hs - k + (t % 2)
+            if g == 0 and k > 1:
+                continue
+            stalk = ["LEAF_LIGHT", "LEAF", "LEAF", "STRAW"][g]
+            m.box(px, 0, pz, px, h - 1, pz, stalk)
+            if g >= 1 and k <= 1:
+                m.set(px + sx, h // 2, pz, "LEAF_LIGHT" if g < 3 else "STRAW_SHADE")
+            if g == 2:
+                m.box(px, h, pz, px, h + 1, pz, "SAGE")
+            if g == 3:
+                m.box(px, h, pz, px, h + 1, pz, "WHEAT")
+                m.box(px + sx, h + 2, pz + sz, px + sx, h + 3, pz + sz, "WHEAT")     # nodding
+                m.set(px, h - 1, pz, "WHEAT_DARK")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def _corn(stage):
+    """Corn: two tall stalks with long arching leaves, a tassel on top and cobs in their husks."""
+    g = G[stage]
+    m = Model("corn_" + stage)
+    for (x, z, s, t) in ((-3, 2, 1, -1), (2, -3, -1, 1)):
+        h = [3, 8, 14, 15][g]
+        m.box(x, 0, z, x, h - 1, z, "LEAF_DARK" if g >= 2 else "LEAF")
+        if g >= 2:
+            m.box(x, 0, z, x, 1, z, "SAGE_DARK")              # brace roots
+            m.set(x + s, 0, z, "SAGE_DARK"); m.set(x, 0, z + t, "SAGE_DARK")
+        leaves = [((1, 0), 1)] if g == 0 else [((s, 0), 2), ((0, t), 4), ((-s, 0), 6), ((0, -t), 8), ((s, 0), 10)]
+        for (d, y) in leaves:
+            if y >= h - 1:
+                continue
+            dx, dz = d
+            n = 3 if (dx == s or dz == t) else 2               # longer towards the cell's middle
+            m.box(x + dx, y, z + dz, x + dx, y + 1, z + dz, "LEAF")
+            if n == 3:
+                m.set(x + 2 * dx, y + 1, z + 2 * dz, "LEAF"); m.box(x + 3 * dx, y, z + 3 * dz, x + 3 * dx, y + 1, z + 3 * dz, "LEAF_LIGHT")
+            else:
+                m.box(x + 2 * dx, y + 1, z + 2 * dz, x + 2 * dx, y + 2, z + 2 * dz, "LEAF_LIGHT")
+        if g >= 2:                                             # the tassel
+            m.box(x, h, z, x, h + 1, z, "STRAW")
+            m.set(x + 1, h + 1, z, "STRAW"); m.set(x - 1, h + 1, z, "STRAW"); m.set(x, h + 1, z + 1, "STRAW")
+            m.set(x, h + 2, z, "STRAW_SHADE")
+            cy = 7
+            husk = "CORN_HUSK"
+            m.box(x + s, cy, z, x + s, cy + 2, z, husk)
+            if g == 3:
+                m.box(x + s, cy + 1, z, x + s, cy + 3, z, "CORN")
+                m.set(x + s, cy, z, husk); m.set(x + 2 * s, cy + 3, z, husk)
+                m.set(x + 2 * s, cy + 4, z, "STRAW")              # the silk
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def _pumpkin_body(m, x0, z0, w, hgt, col, groove):
+    """A ribbed pumpkin, rounded at its corners, grooves running down its sides."""
+    x1, z1 = x0 + w - 1, z0 + w - 1
+    for y in range(hgt):
+        inset = 1 if y in (0, hgt - 1) else 0
+        for x in range(x0 + inset, x1 + 1 - inset):
+            for z in range(z0 + inset, z1 + 1 - inset):
+                corner = (x in (x0 + inset, x1 - inset)) and (z in (z0 + inset, z1 - inset))
+                if corner and inset == 0:
+                    continue
+                m.set(x, y, z, col)
+    mid = (x0 + x1) / 2
+    for (x, y, z) in list(m.v):
+        if m.v[(x, y, z)] != m.v.get((x, y, z)) or not (x0 <= x <= x1 and z0 <= z <= z1 and y < hgt):
+            continue
+        if abs(x - mid) == 1.5 or abs(z - mid) == 1.5:
+            m.set(x, y, z, groove)
+
+
+def _pumpkin(stage):
+    """A pumpkin: one big ribbed fruit on a vine, broad leaves round it; a yellow flower first."""
+    g = G[stage]
+    m = Model("pumpkin_" + stage)
+    leaves = ((-5, -5), (3, -5), (-5, 3), (3, 3))
+    if g == 0:
+        m.set(-1, 0, -1, "LEAF_DARK"); m.set(0, 0, 0, "LEAF_DARK")
+        m.box(-2, 1, -1, -1, 1, -1, "LEAF"); m.box(0, 1, 0, 1, 1, 0, "LEAF")
+        m.set_pivot(0, 0, 0)
+        return m
+    for i, (x, z) in enumerate(leaves[: [0, 2, 4, 4][g]]):   # broad flat leaves on short stems
+        m.box(x, 0, z, x + 1, 0, z + 1, "LEAF_DARK")
+        m.box(x, 1, z, x + 1, 1, z + 1, "LEAF")
+        m.set(x + (1 if x < 0 else 0), 2, z + (1 if z < 0 else 0), "LEAF_LIGHT")
+    for k in range(-4, 4):                                    # the vine, along the cell
+        m.set(k, 0, -1 if k < 0 else 0, "LEAF_DARK")
+    if g == 1:
+        m.box(-1, 0, -1, 0, 1, 0, "LEAF")
+        m.box(-1, 2, 0, -1, 2, 0, "HONEY"); m.set(0, 2, -1, "HONEY"); m.set(-1, 3, -1, "HONEY_DARK")   # the flower
+    elif g == 2:
+        _pumpkin_body(m, -2, -2, 4, 3, "LEAF", "LEAF_DARK")
+        m.set(-1, 3, -1, "WOOD_DARK")
+    else:
+        _pumpkin_body(m, -3, -3, 6, 5, "PUMPKIN", "PUMPKIN_DARK")
+        m.box(-1, 5, -1, -1, 6, -1, "WOOD_DARK"); m.set(0, 6, -1, "WOOD_DARK")       # the stem
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def _flax(stage):
+    """Flax: slender stalks in clumps, a sky-blue flower open on each, five petals in a cross."""
+    g = G[stage]
+    m = Model("flax_" + stage)
+    for (x, z) in CORNERS:
+        h = [2, 5, 8, 9][g]
+        for (px, pz, dh) in ((x, z, 0), (x + 1, z + 1, -1), (x + 1, z, -2)):
+            m.box(px, 0, pz, px, max(0, h - 1 + dh), pz, "LEAF" if g < 3 else "SAGE_DARK")
+            if g >= 1:
+                m.set(px, (h + dh) // 2, pz + (1 if dh == -2 else 0) - (1 if dh == 0 else 0) * 0, "LEAF_LIGHT")
+        if g == 2:
+            m.set(x, h, z, "SAGE"); m.set(x + 1, h - 1, z + 1, "SAGE")
+        if g == 3:
+            for (fx, fz, fy) in ((x, z, h), (x + 1, z + 1, h - 1)):
+                for (dx, dz) in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+                    m.set(fx + dx, fy, fz + dz, "FLAX_FLOWER")
+                m.set(fx, fy + 1, fz, "HONEY")                     # the flower's heart
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def _dyeflower(stage):
+    """The dye flower: a round bush of broad leaves holding up big red cup-shaped blossoms."""
+    g = G[stage]
+    m = Model("dyeflower_" + stage)
+    for (cx, cz) in TURNIP_AT:
+        if g == 0:
+            m.box(cx, 0, cz, cx, 1, cz, "LEAF"); m.set(cx + 1, 1, cz, "LEAF_LIGHT"); m.set(cx - 1, 1, cz, "LEAF_LIGHT")
+            continue
+        r = 1
+        hb = [0, 2, 4, 4][g]
+        for y in range(hb):
+            for dx in (-1, 0, 1):
+                for dz in (-1, 0, 1):
+                    if y == hb - 1 and dx and dz:
+                        continue
+                    m.set(cx + dx, y, cz + dz, "LEAF_DARK" if y == 0 else "LEAF")
+        if g >= 2:
+            m.set(cx, hb, cz, "LEAF_LIGHT"); m.box(cx, hb, cz, cx, hb + 1, cz, "LEAF")
+            top = hb + 2
+            if g == 2:
+                m.set(cx, top, cz, "BERRY_DARK")                   # a closed bud
+            else:
+                for (dx, dz) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    m.box(cx + dx, top, cz + dz, cx + dx, top + 1, cz + dz, "DYE_FLOWER")
+                m.set(cx, top, cz, "BERRY_DARK")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+_CROPS = {"carrot": _carrot, "turnip": _turnip, "corn": _corn, "pumpkin": _pumpkin, "flax": _flax, "dyeflower": _dyeflower}
 
 
 def crop(kind, stage):
-    """A cell of one of the field crops at a stage (sprout, young, grown, ripe): big leaves in
-    two greens, the crop itself in flat blocks when ripe (no dots)."""
-    m = Model(f"{kind}_{stage}")
-    grow = {"sprout": 0, "young": 1, "grown": 2, "ripe": 3}[stage]
-    for i, (x, z) in enumerate(CROP_SPOTS):
-        if kind in ("carrot", "turnip"):
-            h = 1 + grow
-            m.box(x, 0, z, x + 1, h - 1, z, "LEAF" if i % 2 else "LEAF_LIGHT")       # tufts
-            if grow >= 2:
-                m.box(x, h, z, x, h, z, "LEAF_LIGHT")
-            if stage == "ripe":
-                col = "CARROT" if kind == "carrot" else "TURNIP"
-                m.box(x, 0, z + 1, x + 1, 1, z + 1, col)                              # the root shows
-                if kind == "turnip":
-                    m.box(x, 2, z + 1, x + 1, 2, z + 1, "TURNIP_TOP")
-        elif kind == "corn":
-            if i % 2:                                                                 # two tall stalks
-                continue
-            h = [2, 6, 11, 12][grow]
-            m.box(x, 0, z, x, h - 1, z, "LEAF")
-            if grow >= 1:
-                m.set(x + 1, h // 2, z, "LEAF_LIGHT"); m.set(x - 1, h // 2 + 2, z, "LEAF_LIGHT")
-            if grow >= 2:
-                m.box(x, h, z, x, h + 1, z, "STRAW")                                 # tassel
-            if stage == "ripe":
-                m.box(x + 1, h // 2 - 1, z, x + 1, h // 2 + 1, z, "CORN")
-                m.set(x + 1, h // 2 + 2, z, "CORN_HUSK")
-        elif kind == "pumpkin":
-            if i > 0:
-                m.box(x, 0, z, x + 1, 0, z, "LEAF" if i % 2 else "LEAF_LIGHT")       # the vine's leaves
-                continue
-            m.box(-1, 0, -1, 0, 0, 0, "LEAF")
-            if grow >= 1:
-                r = [0, 1, 2, 2][grow]
-                col = "LEAF_LIGHT" if grow < 3 else "PUMPKIN"
-                m.box(-r, 0, -r, r, r + (grow >= 3), r, col)
-                if grow >= 3:
-                    m.paint(-r, 0, -r, r, 0, r, "PUMPKIN_DARK", where="PUMPKIN")
-                    m.set(0, r + 2, 0, "WOOD_DARK")                                   # stem
-        else:  # flax and the dye flower: thin stalks, flowers on top when ripe
-            h = [2, 4, 7, 8][grow]
-            for dx in (0, 1):
-                m.box(x + dx, 0, z, x + dx, h - 1 - dx, z, "LEAF")
-            if grow >= 2:
-                m.set(x, h, z, "SAGE")
-            if stage == "ripe":
-                col = "FLAX_FLOWER" if kind == "flax" else "DYE_FLOWER"
-                m.box(x, h, z, x + 1, h, z, col)
-                m.set(x, h + 1, z, col)
-    m.set_pivot(0, 0, 0)
-    return m
+    """A cell of one of the field crops at a stage (sprout, young, grown, ripe), each its own
+    shape so it is known at a glance: carrots' bright feathery fans over orange shoulders, turnips'
+    white and purple roots under broad blue-green leaves, tall corn, a ribbed pumpkin, blue flax,
+    the red dye flower."""
+    return _CROPS[kind](stage)
 
 
 def seed_stake():
@@ -742,7 +1036,7 @@ def fence(style="rail", mask=0, layout=0):
 def groups():
     machines = [shaft(), shaft(vertical=True), gearbox(), gear_bearing(), gear_panel(), gear_crown(), crank_base(), crank_arm(),
                 waterwheel(), waterwheel_end(1), waterwheel_end(-1), waterwheel_join(1), waterwheel_join(-1), millstone(), millstone_runner(), mill_crown(),
-                sawmill(), saw_crank(), saw_pitman(), saw_sash(), saw_carriage(), saw_log()]
+                sawmill(), saw_crank(), saw_pitman(), saw_sash(), saw_carriage(), saw_log(), millstone_v2(), millstone_v2_runner(), chain_sprocket(), chain_link(True), chain_link(False)]
     props = [banner_pole()] + [banner_flag(i) for i in range(3)] + [campfire(), flame("big"), flame("small")]
     props += [wheat(s) for s in ("sprout", "young", "grown", "ripe")] + [seed_stake()]
     props += [fence(style, mask) for style in ("rail", "picket", "lattice") for mask in range(16)]

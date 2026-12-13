@@ -68,9 +68,12 @@ namespace Hearth.Voxels.Tests
         {
             bool villager = Kind(h.OwnerA) == "villager" || Kind(h.OwnerB) == "villager";
             if (!villager) return 0;
-            bool Decorative(string path) => path == "furniture/window_frame" || path.StartsWith("furniture/door_jamb") || path == "furniture/door_lintel";
-            return Decorative(h.PathA) || Decorative(h.PathB) ? 30 : 6;
+            return OnTheWall(h.PathA) || OnTheWall(h.PathB) ? 30 : 6;
         }
+
+        /// <summary>A frame that stands proud of the wall it is set in (a window's, a door's jambs and
+        /// beam): decoration over the wall's face, out of its own blocks by a few voxels.</summary>
+        static bool OnTheWall(string path) => path == "furniture/window_frame" || path.StartsWith("furniture/door_jamb") || path.StartsWith("furniture/door_beam");
 
         static string Kind(string owner) => owner.Contains("#") ? owner.Substring(0, owner.IndexOf('#')) : owner;
 
@@ -307,7 +310,7 @@ namespace Hearth.Voxels.Tests
                     if (inst.Owner == "other") continue;
                     Vector3 at0 = inst.Matrix.GetColumn(3);  // only this scene, not the village
                     if (at0.x < o.x - 8 || at0.x > o.x + 44 || at0.z < o.z - 8 || at0.z > o.z + 28) continue;
-                    if (parts.TryGetValue(inst.Owner, out HashSet<Vector3Int> own))
+                    if (parts.TryGetValue(inst.Owner, out HashSet<Vector3Int> own) && !OnTheWall(inst.Path))
                     {
                         int n = ClipProbe.Outside(inst, own.Contains, out Vector3Int at);
                         if (n > 0) Note(worst, $"{Kind(inst.Owner)} {inst.Path} outside its blocks", n, $"{inst.Path} {at}");
