@@ -58,6 +58,8 @@ namespace Hearth.Voxels
         public int CoastSide;
         /// <summary>The terrain generator version this map was made for.</summary>
         public int Version;
+        /// <summary>How the land is shaped (<see cref="TerrainStyles"/>).</summary>
+        public byte Style;
         /// <summary>Drainage area from which a stream is a river, for this map's version.</summary>
         public float MinRiverFlow;
 
@@ -92,7 +94,7 @@ namespace Hearth.Voxels
         public static WorldMap Create(ulong seed, int2 worldSizeInVoxels, Allocator allocator) =>
             Create(seed, worldSizeInVoxels, allocator, TerrainGenerator.CurrentVersion);
 
-        public static WorldMap Create(ulong seed, int2 worldSizeInVoxels, Allocator allocator, int version)
+        public static WorldMap Create(ulong seed, int2 worldSizeInVoxels, Allocator allocator, int version, byte style = TerrainStyles.Terraces)
         {
             int2 size = math.max(new int2(4), worldSizeInVoxels / CellSize);
             int n = size.x * size.y;
@@ -108,6 +110,7 @@ namespace Hearth.Voxels
                 Size = size,
                 CoastSide = PickCoastSide(seed),
                 Version = version,
+                Style = style,
                 MinRiverFlow = RiverMinFlow,
             };
             float2 seedOffset = TerrainGenerator.SeedOffset(seed);
@@ -131,6 +134,7 @@ namespace Hearth.Voxels
                     CoastSide = map.CoastSide,
                     SeedOffset = seedOffset,
                     Version = version,
+                    Style = style,
                     MinRiverFlow = map.MinRiverFlow,
                     In = map.RiverIn,
                     Out = map.RiverOut,
@@ -145,7 +149,8 @@ namespace Hearth.Voxels
             new PlaceLakesJob
             {
                 Height = map.Height, Flow = map.Flow, Downstream = map.Downstream, RiverNear = map.RiverNear,
-                Size = size, CoastSide = map.CoastSide, SeedOffset = seedOffset, Version = version, MinRiverFlow = map.MinRiverFlow,
+                RiverIn = map.RiverIn, RiverOut = map.RiverOut, RiverDrop = map.RiverDrop,
+                Size = size, CoastSide = map.CoastSide, SeedOffset = seedOffset, Version = version, Style = style, MinRiverFlow = map.MinRiverFlow,
                 Lakes = lakes, LakeAt = map.LakeAt,
             }.Schedule().Complete();
             map.Lakes = new NativeArray<Lake>(lakes.AsArray(), allocator);
@@ -231,10 +236,14 @@ namespace Hearth.Voxels
         [ReadOnly] public NativeArray<float> Flow;
         [ReadOnly] public NativeArray<int> Downstream;
         [ReadOnly] public NativeArray<byte> RiverNear;
+        [ReadOnly] public NativeArray<int> RiverIn;
+        [ReadOnly] public NativeArray<int> RiverOut;
+        [ReadOnly] public NativeArray<float> RiverDrop;
         public int2 Size;
         public int CoastSide;
         public float2 SeedOffset;
         public int Version;
+        public byte Style;
         public float MinRiverFlow;
         public NativeList<Lake> Lakes;
         public NativeArray<short> LakeAt;
@@ -244,10 +253,33 @@ namespace Hearth.Voxels
             var map = new WorldMap
             {
                 Height = Height, Flow = Flow, Downstream = Downstream, RiverNear = RiverNear, Size = Size,
-                CoastSide = CoastSide, Version = Version, MinRiverFlow = MinRiverFlow,
+                RiverIn = RiverIn, RiverOut = RiverOut, RiverDrop = RiverDrop,
+                CoastSide = CoastSide, Version = Version, Style = Style, MinRiverFlow = MinRiverFlow,
             };
             var ctx = new TerrainContext { SeedOffset = SeedOffset, Map = map };
             for (int i = 0; i < LakeAt.Length; i++) LakeAt[i] = -1;
+
+            // Lakes on the rivers first: where a river runs level across a wide flat it opens into
+            // a lake, flowing in at one end and out at the other (at the lake's own level, so the
+            // water is one). Bigger rivers make bigger lakes; down a stair of levels they string out.
+            uint riverSalt = math.hash(math.asuint(SeedOffset)) ^ 0x52495645u;
+            for (int i = 0; i < Height.Length; i++)
+            {
+                if (!map.IsRiver(i) || RiverDrop[i] <= 1f || RiverIn[i] != RiverOut[i]) continue; // not on a fall
+                int down = Downstream[i];
+                if (down < 0 || map.IsSea(down)) continue;
+                uint h = math.hash(new uint2((uint)i, riverSalt));
+                if ((h & 0xFFFF) / 65536f >= TerrainGenerator.RiverLakeChance) continue;
+                TerrainGenerator.RiverSegment(map, i, SeedOffset, out float2 a, out float2 b);
+                float2 centre = (a + b) * 0.5f;
+                float size = math.clamp(7f + math.sqrt(Flow[i]) * 0.3f, 7f, 15f) * (0.85f + 0.3f * ((h >> 16) & 0xFF) / 255f);
+                for (float radius = size; radius >= TerrainGenerator.LakeMinRadius + 1f; radius *= 0.8f)
+                {
+                    if (!TerrainGenerator.RiverLakeFits(centre, radius, RiverIn[i], ctx, out int level)) continue;
+                    TryAdd(map, centre, radius, level);
+                    break;
+                }
+            }
             int2 squares = Size * WorldMap.CellSize / TerrainGenerator.LakeGrid;
             uint salt = math.hash(math.asuint(SeedOffset)) ^ 0x4C414B45u;
             for (int sz = 0; sz < squares.y; sz++)
@@ -268,19 +300,25 @@ namespace Hearth.Voxels
                     fits = TerrainGenerator.LakeFits(centre, radius, ctx, out level);
                 }
                 if (!fits) continue;
-                float reach = TerrainGenerator.LakeReach(radius);
-                int2 lo = math.max(WorldMap.CellOf(centre - reach), 0), hi = math.min(WorldMap.CellOf(centre + reach), Size - 1);
-                bool free = true;
-                for (int z = lo.y; z <= hi.y && free; z++)
-                for (int x = lo.x; x <= hi.x; x++)
-                    if (LakeAt[map.Index(new int2(x, z))] >= 0) { free = false; break; }
-                if (!free) continue; // too close to the last one
-                short id = (short)Lakes.Length;
-                Lakes.Add(new Lake { Centre = centre, Radius = radius, Level = level });
-                for (int z = lo.y; z <= hi.y; z++)
-                for (int x = lo.x; x <= hi.x; x++)
-                    LakeAt[map.Index(new int2(x, z))] = id;
+                TryAdd(map, centre, radius, level);
             }
+        }
+
+        /// <summary>A lake, if none is near enough to share a cell with it; marked on the cells
+        /// its water and shore reach.</summary>
+        bool TryAdd(in WorldMap map, float2 centre, float radius, int level)
+        {
+            float reach = TerrainGenerator.LakeReach(radius);
+            int2 lo = math.max(WorldMap.CellOf(centre - reach), 0), hi = math.min(WorldMap.CellOf(centre + reach), Size - 1);
+            for (int z = lo.y; z <= hi.y; z++)
+            for (int x = lo.x; x <= hi.x; x++)
+                if (LakeAt[map.Index(new int2(x, z))] >= 0) return false; // too close to another
+            short id = (short)Lakes.Length;
+            Lakes.Add(new Lake { Centre = centre, Radius = radius, Level = level });
+            for (int z = lo.y; z <= hi.y; z++)
+            for (int x = lo.x; x <= hi.x; x++)
+                LakeAt[map.Index(new int2(x, z))] = id;
+            return true;
         }
     }
 
@@ -562,6 +600,7 @@ namespace Hearth.Voxels
         public int CoastSide;
         public float2 SeedOffset;
         public int Version;
+        public byte Style;
         public float MinRiverFlow;
         public NativeArray<int> In;
         public NativeArray<int> Out;
@@ -569,8 +608,9 @@ namespace Hearth.Voxels
         /// <summary>Generator 17 (empty before): each cell's distance to the nearest channel edge.</summary>
         public NativeArray<byte> Near;
 
-        /// <summary>Terrace index of the shore: TerraceLevel(-1) is the sea level.</summary>
-        const int Shore = -1;
+        /// <summary>Terrace index of the shore: TerraceLevel(-1) is the sea level (in the natural
+        /// relief the levels are heights: the sea level itself).</summary>
+        int Shore => Style == TerrainStyles.Natural ? WorldMap.SeaLevel : -1;
 
         /// <summary>The terrace the river meets at a point: the ground there, or with `across` the
         /// lowest of it and the ground that far to either side (generator 17's whole bed).</summary>
@@ -592,7 +632,7 @@ namespace Hearth.Voxels
             var map = new WorldMap
             {
                 Height = Height, Flow = Flow, Downstream = Downstream, Size = Size,
-                CoastSide = CoastSide, Version = Version, MinRiverFlow = MinRiverFlow,
+                CoastSide = CoastSide, Version = Version, Style = Style, MinRiverFlow = MinRiverFlow,
             };
             var ctx = new TerrainContext { SeedOffset = SeedOffset, Map = map };
             int n = Height.Length;

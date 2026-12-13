@@ -58,7 +58,7 @@ namespace Hearth.Voxels
             em.SetName(entity, "VoxelWorldConfig");
             em.SetComponentData(entity, config);
             int2 worldSize = config.WorldSizeInColumns * config.SubchunkSize.xz;
-            em.SetComponentData(entity, new WorldMapData { Map = WorldMap.Create(config.Seed, worldSize, Allocator.Persistent, config.GeneratorVersion) });
+            em.SetComponentData(entity, new WorldMapData { Map = WorldMap.Create(config.Seed, worldSize, Allocator.Persistent, config.GeneratorVersion, config.TerrainStyle) });
             return entity;
         }
 

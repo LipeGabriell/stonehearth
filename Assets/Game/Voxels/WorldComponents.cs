@@ -25,6 +25,10 @@ namespace Hearth.Voxels
         public int MinY;
         public int MaxY;
 
+        /// <summary>How the land is shaped (<see cref="TerrainStyles"/>): terraces and cliffs, or
+        /// the natural relief under test.</summary>
+        public byte TerrainStyle;
+
         public int SubchunkVolume => SubchunkSize.x * SubchunkSize.y * SubchunkSize.z;
     }
 

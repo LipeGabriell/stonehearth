@@ -40,7 +40,7 @@ namespace Hearth.Voxels
     public static class VoxelWorldSave
     {
         const uint Magic = 0x584F5648; // "HVOX" little-endian
-        public const int FormatVersion = 1;
+        public const int FormatVersion = 2;
 
         /// <summary>Snapshot the config and the delta store of a running world.</summary>
         public static VoxelWorldSaveData Capture(EntityManager em)
@@ -97,6 +97,7 @@ namespace Hearth.Voxels
             writer.Write(c.WorldSizeInColumns.y);
             writer.Write(c.MinY);
             writer.Write(c.MaxY);
+            writer.Write(c.TerrainStyle);
             writer.Write(data.Edits.Count);
             foreach (VoxelEdit edit in data.Edits)
             {
@@ -126,6 +127,7 @@ namespace Hearth.Voxels
                     WorldSizeInColumns = new int2(reader.ReadInt32(), reader.ReadInt32()),
                     MinY = reader.ReadInt32(),
                     MaxY = reader.ReadInt32(),
+                    TerrainStyle = reader.ReadByte(),
                 },
             };
             int count = reader.ReadInt32();

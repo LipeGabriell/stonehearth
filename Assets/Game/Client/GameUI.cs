@@ -243,7 +243,18 @@ namespace Hearth.Client
                 sizes.Add(b);
             }
             card.Add(sizes);
-            card.Add(Cozy.Text(WorldSizes.Description(ChosenWorldSize), 12f, Cozy.InkSoft));
+
+            var relief = Choices("Relevo:");
+            foreach (byte style in new[] { TerrainStyles.Terraces, TerrainStyles.Natural })
+            {
+                byte st = style;
+                Button b = Cozy.Button(TerrainStyles.Name(st), () => { ChosenStyle = st; Redraw(); }, ChosenStyle == st ? Cozy.Honey : Cozy.CreamDark, 13f);
+                b.tooltip = st == TerrainStyles.Natural
+                    ? "Contornos do próprio relevo, planícies largas, subidas em degraus e paredão só onde é íngreme."
+                    : "Patamares planos e paredões, como muralhas.";
+                relief.Add(b);
+            }
+            card.Add(relief);
 
             var hard = Choices("Dificuldade:");
             foreach ((string label, Difficulty d, string tip) in new[]
@@ -411,6 +422,8 @@ namespace Hearth.Client
         /// <summary>Where the settlers come from, chosen on the embark screen.</summary>
         public ColonySetup.Origin ChosenOrigin = ColonySetup.Origin.Valley;
         public WorldSize ChosenWorldSize = WorldSize.Medium;
+        /// <summary>The relief of the next world (<see cref="TerrainStyles"/>).</summary>
+        public byte ChosenStyle = TerrainStyles.Terraces;
         public Difficulty ChosenDifficulty = Difficulty.Normal;
 
         /// <summary>Pick the first four villagers among the rolled candidates.</summary>

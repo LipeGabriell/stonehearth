@@ -115,12 +115,12 @@ namespace Hearth.Voxels.Tests
         /// their level and never spills: beside every water column the ground is as high as the
         /// water, or it is water at the same height. Reeds and lily pads grow in them.</summary>
         [Test]
-        public void Lakes_StandStillOnTheirLevel_AndNeverSpill()
+        public void Lakes_StandStillOnTheirLevel_AndNeverSpill([Values(0, 1)] int style)
         {
-            int lakes = 0, worlds = 0, water = 0, deep = 0, plants = 0;
+            int lakes = 0, worlds = 0, water = 0, deep = 0, plants = 0, riverLakes = 0;
             foreach (ulong seed in Seeds)
             {
-                using var map = WorldMap.Create(seed, Size, Allocator.TempJob);
+                using var map = WorldMap.Create(seed, Size, Allocator.TempJob, TerrainGenerator.CurrentVersion, (byte)style);
                 if (map.Lakes.Length > 0) worlds++;
                 TerrainContext ctx = TerrainContext.For(seed, map);
                 foreach (Lake lake in map.Lakes)
@@ -135,6 +135,9 @@ namespace Hearth.Voxels.Tests
                     {
                         TerrainColumn c = columns[x + z * count.x];
                         if (!c.HasWater) continue;
+                        // The lake's own water (a river coming in from above may fall into it).
+                        if (TerrainGenerator.LakeEdge(new float2(origin + new int2(x, z)) + 0.5f, lake, ctx.SeedOffset) >= 0f) continue;
+                        if (c.WaterTop > lake.Level - TerrainGenerator.RiverWaterDepth) continue; // a river falling into it from a level above
                         here++;
                         Assert.AreEqual(lake.Level - TerrainGenerator.RiverWaterDepth, c.WaterTop, $"seed {seed}: lake water at {origin + new int2(x, z)} a voxel below its level");
                         if (c.WaterTop - c.Surface >= 2) deep++;
@@ -150,6 +153,15 @@ namespace Hearth.Voxels.Tests
                     }
                     Assert.Greater(here, 20, $"seed {seed}: the lake at {lake.Centre} holds water");
                     water += here;
+                    int2 cell = WorldMap.CellOf(lake.Centre);
+                    bool onRiver = false;
+                    for (int dz = -2; dz <= 2; dz++)
+                    for (int dx = -2; dx <= 2; dx++)
+                    {
+                        int2 n = cell + new int2(dx, dz);
+                        if (map.InBounds(n) && map.IsRiver(map.Index(n))) onRiver = true;
+                    }
+                    if (onRiver) riverLakes++;
                 }
             }
             // Why the squares that tried for a lake got none (for tuning).
@@ -167,8 +179,9 @@ namespace Hearth.Voxels.Tests
                 }
             }
             UnityEngine.Debug.Log($"[lakes] fit {why[0]}, edge {why[1]}, shore {why[2]}, river {why[3]}, spill {why[4]}, hill {why[5]}, uneven {why[6]}");
-            UnityEngine.Debug.Log($"[lakes] {lakes} lakes in {Seeds.Length} worlds, {water} columns of water ({deep} deeper), {plants} reeds and lily pads");
+            UnityEngine.Debug.Log($"[lakes] relief {style}: {riverLakes} of them on rivers; {lakes} lakes in {Seeds.Length} worlds, {water} columns of water ({deep} deeper), {plants} reeds and lily pads");
             Assert.GreaterOrEqual(worlds, Seeds.Length - 1, "most worlds have lakes");
+            Assert.Greater(riverLakes, 0, "rivers open into lakes");
             Assert.Greater(deep, water / 4, "deeper in the middle");
             Assert.Greater(plants, 0, "reeds and lily pads grow in the lakes");
         }

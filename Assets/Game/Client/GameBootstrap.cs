@@ -26,6 +26,8 @@ namespace Hearth.Client
         public static long? AutoStartSeed;
         /// <summary>Tests: skip the menu and the settlers, and go straight to choosing the banner's spot.</summary>
         public static long? ChooseBannerSeed;
+        /// <summary>Tests: the relief of the worlds they start.</summary>
+        public static byte AutoStartStyle = TerrainStyles.Terraces;
         public static GameBootstrap Instance { get; private set; }
 
         [SerializeField] int loadRadius = 4;
@@ -98,10 +100,11 @@ namespace Hearth.Client
             if (s_reroll.HasValue)
             {
                 // Another map, asked for while choosing the banner's spot: the same settlers, world and size.
-                (long seed, System.Collections.Generic.List<ColonySetup.Candidate> settlers, int slot, WorldSize size) = s_reroll.Value;
+                (long seed, System.Collections.Generic.List<ColonySetup.Candidate> settlers, int slot, WorldSize size, byte style) = s_reroll.Value;
                 s_reroll = null;
                 _slot = slot;
                 _ui.ChosenWorldSize = size;
+                _ui.ChosenStyle = style;
                 StartCoroutine(NewGame(seed, settlers));
             }
             else if (AutoStartSeed.HasValue) StartCoroutine(NewGame(AutoStartSeed.Value, null));
@@ -149,6 +152,7 @@ namespace Hearth.Client
             var world = World.DefaultGameObjectInjectionWorld;
             EntityManager em = world.EntityManager;
             VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor((ulong)seed, _ui.ChosenWorldSize);
+            config.TerrainStyle = AutoStartSeed.HasValue || ChooseBannerSeed.HasValue ? AutoStartStyle : _ui.ChosenStyle;
             VoxelWorldBootstrap.CreateWorld(em, config);
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             Exploration.SeeCaveMouths(em); // their first stretch shows from outside; the rest is found
@@ -162,7 +166,7 @@ namespace Hearth.Client
                 // Tests and demos: no map to paint (nobody looks at it), and the banner where the
                 // automatic search puts it, found once a session for a world.
                 Debug.Log($"[Start] world made in {clock.ElapsedMilliseconds} ms");
-                var key = (seed, config.GeneratorVersion, config.WorldSizeInColumns.x);
+                var key = (seed, config.GeneratorVersion * 16 + config.TerrainStyle, config.WorldSizeInColumns.x);
                 if (!s_homes.TryGetValue(key, out int2 home)) s_homes[key] = home = FindHomeNow(config, ctx);
                 Debug.Log($"[Start] home found in {clock.ElapsedMilliseconds} ms");
                 _ui.SetWorldGenText("Preparando o vale…", "");
@@ -191,7 +195,7 @@ namespace Hearth.Client
         }
 
         /// <summary>A new map waiting for the scene to start over (see <see cref="RerollMap"/>).</summary>
-        static (long seed, System.Collections.Generic.List<ColonySetup.Candidate> settlers, int slot, WorldSize size)? s_reroll;
+        static (long seed, System.Collections.Generic.List<ColonySetup.Candidate> settlers, int slot, WorldSize size, byte style)? s_reroll;
 
         /// <summary>The seed of the world being made or played.</summary>
         public long Seed => _seed;
@@ -205,7 +209,10 @@ namespace Hearth.Client
             if (!Choosing) return;
             long seed;
             do seed = (long)(UnityEngine.Random.value * 100000); while (seed == _seed);
-            s_reroll = (seed, _settlers, _slot, _ui.ChosenWorldSize);
+            byte style;
+            using (var q = World.DefaultGameObjectInjectionWorld.EntityManager.CreateEntityQuery(typeof(VoxelWorldConfig)))
+                style = q.IsEmpty ? _ui.ChosenStyle : q.GetSingleton<VoxelWorldConfig>().TerrainStyle;
+            s_reroll = (seed, _settlers, _slot, _ui.ChosenWorldSize, style);
             if (AutoStartSeed.HasValue) AutoStartSeed = null;
             if (ChooseBannerSeed.HasValue) ChooseBannerSeed = null;
             ResetWorld();

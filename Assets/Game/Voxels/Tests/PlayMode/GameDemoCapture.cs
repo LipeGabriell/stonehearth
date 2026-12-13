@@ -326,6 +326,79 @@ namespace Hearth.Voxels.Tests
             ViewSlice.Set(em, ViewSlice.Off);
         }
 
+        /// <summary>The two reliefs side by side, for the owner to compare: top-down relief maps of
+        /// three medium worlds in each, with their numbers (flat land, walkable climbs, cliffs,
+        /// lakes, rivers, how long the map took), into relief.md.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator ReliefMaps()
+        {
+            string dir = Environment.GetEnvironmentVariable("HEARTH_CAPTURE_DIR");
+            if (string.IsNullOrEmpty(dir)) dir = Application.temporaryCachePath;
+            Directory.CreateDirectory(dir);
+            var report = new System.Text.StringBuilder("| Semente | Relevo | chão plano (7×7 iguais) | subidas a pé | paredões | lagos | rios | mapa ms |\n|---|---|---|---|---|---|---|---|\n");
+            var size = new int2(512);
+            foreach (ulong seed in new ulong[] { 12345, 777, 4242 })
+            foreach (byte style in new[] { TerrainStyles.Terraces, TerrainStyles.Natural })
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                using var map = WorldMap.Create(seed, size, Allocator.TempJob, TerrainGenerator.CurrentVersion, style);
+                long mapMs = clock.ElapsedMilliseconds;
+                TerrainContext ctx = TerrainContext.For(seed, map);
+                Texture2D relief = TerrainPreview.RenderReliefMap(ctx, size, 16);
+                File.WriteAllBytes(Path.Combine(dir, $"relief-{seed}-{(style == TerrainStyles.Natural ? "natural" : "patamares")}.png"), relief.EncodeToPNG());
+                UnityEngine.Object.Destroy(relief);
+                using NativeArray<int> heights = TerrainPreview.ComputeHeights(ctx, int2.zero, size, Allocator.TempJob);
+                TerrainPreview.Stats stats = TerrainPreview.Measure(heights, size, true);
+                // Flat land: columns whose 7 x 7 around are all at their height.
+                int flat = 0, land = 0;
+                for (int z = 3; z < size.y - 3; z += 2)
+                for (int x = 3; x < size.x - 3; x += 2)
+                {
+                    int hh = heights[x + z * size.x];
+                    if (hh < WorldMap.SeaLevel) continue;
+                    land++;
+                    bool same = true;
+                    for (int dz = -3; dz <= 3 && same; dz++)
+                    for (int dx = -3; dx <= 3; dx++)
+                        if (heights[x + dx + (z + dz) * size.x] != hh) { same = false; break; }
+                    if (same) flat++;
+                }
+                int rivers = 0;
+                for (int i = 0; i < map.Height.Length; i++) if (map.IsRiver(i)) rivers++;
+                report.Append($"| {seed} | {TerrainStyles.Name(style)} | {100f * flat / math.max(1, land):0}% | {100f * stats.WalkableSteps:0.0}% | {100f * stats.Cliffs:0.0}% | {map.Lakes.Length} | {rivers} células | {mapMs} |\n");
+                yield return null;
+            }
+            File.WriteAllText(Path.Combine(dir, "relief.md"), report.ToString());
+            Debug.Log("[Relief]\n" + report);
+        }
+
+        /// <summary>The village's surroundings in each relief, seed 12345, from above at an angle.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator ReliefInGame([Values(0, 1)] int style)
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            GameBootstrap.AutoStartStyle = (byte)style;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var rig = cam.GetComponent<CameraRig>();
+            rig.JumpTo((Vector3)(float3)bootstrap.Banner);
+            rig.SetView(135f, 42f, 95f);
+            for (int i = 0; i < 90; i++) yield return null;
+            string name = style == TerrainStyles.Natural ? "natural" : "patamares";
+            yield return Capture($"relief-game-{name}.png");
+            rig.SetView(315f, 30f, 70f);
+            for (int i = 0; i < 40; i++) yield return null;
+            yield return Capture($"relief-game-{name}-2.png");
+            GameBootstrap.AutoStartStyle = TerrainStyles.Terraces;
+        }
+
         /// <summary>Choosing where the banner goes: "Outro mapa" throws the map away and makes
         /// another from a new seed, ready to choose again.</summary>
         [UnityTest, Timeout(600000)]

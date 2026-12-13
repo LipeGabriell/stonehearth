@@ -193,6 +193,15 @@ namespace Hearth.Voxels
     /// Lakes stand on flat ground away from the rivers (WorldMap.Lakes, LakeShape). Bump
     /// <see cref="CurrentVersion"/> whenever output for an existing seed changes.
     /// </summary>
+    /// <summary>How the land is shaped. Terraces: flat levels and cliffs (Stonehearth). Natural
+    /// (under test): the relief's own outline, wide flats, risers climbed in steps of two and
+    /// cliffs only where it is steep; rivers, lakes, woods and animals are the same.</summary>
+    public static class TerrainStyles
+    {
+        public const byte Terraces = 0, Natural = 1;
+        public static string Name(byte style) => style == Natural ? "Natural (teste)" : "Patamares";
+    }
+
     public static class TerrainGenerator
     {
         public const int CurrentVersion = 19;
@@ -219,7 +228,7 @@ namespace Hearth.Voxels
             !fine || h < MountainBase ? h / TerraceStep : 2f + (h - MountainBase) / MountainStep;
 
         /// <summary>Height of a map's level k (half steps if the map has mountains).</summary>
-        public static int LevelHeight(int k, in WorldMap map) => LevelHeight(k, true);
+        public static int LevelHeight(int k, in WorldMap map) => map.Style == TerrainStyles.Natural ? k : LevelHeight(k, true);
 
         /// <summary>True if a surface height lies exactly on a level.</summary>
         public static bool IsLevel(int height, bool fine) => LevelHeight(StepIndex(height + 1, fine), fine) == height;
@@ -405,9 +414,47 @@ namespace Hearth.Voxels
             return surface;
         }
 
-        /// <summary>Terrace level index of the column containing a point, after the majority filter.</summary>
+        /// <summary>Terrace level index of the column containing a point, after the majority filter
+        /// (in the natural relief, the ground's height there).</summary>
         internal static int TerraceIndexAt(float2 p, in TerrainContext ctx) =>
-            MajorityTerraceIndex((int2)math.floor(p / WallGrain), ctx);
+            ctx.Map.Style == TerrainStyles.Natural ? NaturalLevel(p, ctx) : MajorityTerraceIndex((int2)math.floor(p / WallGrain), ctx);
+
+        /// <summary>A WallGrain cell's level (the natural relief: the height at its middle).</summary>
+        static int CellLevel(int2 cell, in TerrainContext ctx) =>
+            ctx.Map.Style == TerrainStyles.Natural ? NaturalLevel(((float2)cell + 0.5f) * WallGrain, ctx) : MajorityTerraceIndex(cell, ctx);
+
+        /// <summary>
+        /// The natural relief's ground height at a point. The smooth (eroded) height, sampled
+        /// through a broad warp so outlines run in bays and spurs, falls into the same level bands
+        /// as the terraces, but each band is mostly flat (its tread: more so on the plains, chosen
+        /// by a slow "flatness" field, and on the floodplains by the rivers) and climbs to the next
+        /// in a riser of two-voxel steps a villager walks up. Where the land is steep the riser is
+        /// narrow and its steps pile into a cliff.
+        /// </summary>
+        public static int NaturalLevel(float2 p, in TerrainContext ctx)
+        {
+            float2 s = ctx.SeedOffset;
+            float2 warp = new float2(noise.snoise(p * 0.011f + s * 3.7f), noise.snoise(p * 0.011f + s * 3.9f + 41.3f)) * 18f
+                        + new float2(noise.snoise(p * 0.045f + s * 2.1f + 7.7f), noise.snoise(p * 0.045f + s * 2.3f + 63.1f)) * 3f;
+            float h = ctx.Map.HeightAt(p + warp);
+            if (h < WorldMap.SeaLevel) return (int)math.floor(h);
+            float band = LevelOf(h, true);
+            int k = (int)math.floor(band);
+            float f = band - k;
+            float plains = math.saturate(noise.snoise(p * 0.004f + s * 1.3f + 11.1f) * 0.6f + 0.5f);
+            float flat = math.lerp(NaturalFlatLeast, NaturalFlatMost, plains);
+            flat = math.max(flat, NaturalFlatMost * ctx.Map.RiparianAt(p));
+            int lo = LevelHeight(k, true);
+            if (f < flat) return lo;
+            float g = (f - flat) / (1f - flat);
+            int hi = LevelHeight(k + 1, true);
+            return lo + (int)math.floor(g * (hi - lo) / NaturalStep) * NaturalStep;
+        }
+
+        /// <summary>The share of each level band that is flat in the natural relief, from the
+        /// steepest country to the plains, and the height of a riser's steps.</summary>
+        const float NaturalFlatLeast = 0.8f, NaturalFlatMost = 0.96f;
+        const int NaturalStep = 2;
 
         /// <summary>Depth of a river bed below its banks, and of the water surface below the banks.</summary>
         public const int RiverBedDepth = 3;
@@ -435,7 +482,7 @@ namespace Hearth.Voxels
         /// <summary>The world is cut in squares this wide; each may hold a lake.</summary>
         public const int LakeGrid = 112;
         /// <summary>Chance a square tries for a lake (it gets one only where one fits).</summary>
-        public const float LakeChance = 0.5f;
+        public const float LakeChance = 0.3f;
         public const float LakeMinRadius = 5f, LakeMaxRadius = 15f;
         /// <summary>Spots a square tries before it gives up on a lake.</summary>
         public const int LakeTries = 10;
@@ -477,7 +524,7 @@ namespace Hearth.Voxels
             float2 world = map.Size * WorldMap.CellSize;
             if (math.any(centre - water < 24f) || math.any(centre + water > world - 24f)) return 1;
             int k = TerraceIndexAt(centre, ctx);
-            level = LevelHeight(k, true);
+            level = LevelHeight(k, map);
             if (level <= WorldMap.SeaLevel) return 2;
             int2 lo = WorldMap.CellOf(centre - water - 4f), hi = WorldMap.CellOf(centre + water + 4f);
             for (int z = lo.y; z <= hi.y; z++)
@@ -499,7 +546,7 @@ namespace Hearth.Voxels
                 float2 middle = (new float2(gx, gz) + 0.5f) * WallGrain;
                 float d = math.distance(middle, centre);
                 if (d > water + WallGrain * 0.71f) continue;
-                int t = MajorityTerraceIndex(new int2(gx, gz), ctx);
+                int t = CellLevel(new int2(gx, gz), ctx);
                 if (t < k) return 4;                           // lower ground: the water would run off
                 if (t > k && d < radius * 0.35f) return 5;     // a hill in the very middle
                 all++;
@@ -507,6 +554,46 @@ namespace Hearth.Voxels
             }
             return on >= all * LakeFlat ? 0 : 6;
         }
+
+        /// <summary>
+        /// Can a river open into a lake here, at its own level (index k)? As for a lake on its own,
+        /// no ground of the water's reach is lower (the river leaves at the lake's level and drops
+        /// only past it) and most of it is on that level; the river is the lake's way in and out,
+        /// so rivers near are fine, the sea is not.
+        /// </summary>
+        public static bool RiverLakeFits(float2 centre, float radius, int k, in TerrainContext ctx, out int level)
+        {
+            ref readonly WorldMap map = ref ctx.Map;
+            level = LevelHeight(k, map);
+            float water = LakeWater(radius) + 2f;
+            float2 world = map.Size * WorldMap.CellSize;
+            if (level <= WorldMap.SeaLevel || math.any(centre - water < 24f) || math.any(centre + water > world - 24f)) return false;
+            int2 lo = WorldMap.CellOf(centre - water - 4f), hi = WorldMap.CellOf(centre + water + 4f);
+            for (int z = lo.y; z <= hi.y; z++)
+            for (int x = lo.x; x <= hi.x; x++)
+            {
+                var cell = new int2(x, z);
+                if (!map.InBounds(cell) || map.IsSea(map.Index(cell))) return false;
+            }
+            int2 g0 = (int2)math.floor((centre - water) / WallGrain), g1 = (int2)math.floor((centre + water) / WallGrain);
+            int on = 0, all = 0;
+            for (int gz = g0.y; gz <= g1.y; gz++)
+            for (int gx = g0.x; gx <= g1.x; gx++)
+            {
+                float2 middle = (new float2(gx, gz) + 0.5f) * WallGrain;
+                if (math.distance(middle, centre) > water + WallGrain * 0.71f) continue;
+                int t = CellLevel(new int2(gx, gz), ctx);
+                if (t < k) return false;
+                all++;
+                if (t == k) on++;
+            }
+            return on >= all * RiverLakeFlat;
+        }
+
+        /// <summary>Chance a level, flat stretch of river (a map cell's) opens into a lake, and the
+        /// share of its reach that must be on the river's level.</summary>
+        public const float RiverLakeChance = 0.06f;
+        const float RiverLakeFlat = 0.55f;
 
         /// <summary>Least distance from a lake's water to a river's channel, and the share of
         /// its ground that must be on its level (the rest higher: walls and islands).</summary>
@@ -697,9 +784,9 @@ namespace Hearth.Voxels
             float2 seedOffset = ctx.SeedOffset;
             // Snapped to terrace levels: flat plateaus, vertical cliffs between them, decided on
             // the WallGrain grid and cleaned by the majority filter.
-            int terrace = MajorityTerraceIndex((int2)math.floor(p / WallGrain), ctx);
-            const bool fine = true;
-            surface = LevelHeight(terrace, fine);
+            bool natural = ctx.Map.Style == TerrainStyles.Natural;
+            int terrace = natural ? NaturalLevel(p, ctx) : MajorityTerraceIndex((int2)math.floor(p / WallGrain), ctx);
+            surface = LevelHeight(terrace, ctx.Map);
             caveFloor = 0;
             caveHeight = 0;
             waterTop = int.MinValue;
@@ -861,6 +948,12 @@ namespace Hearth.Voxels
         /// </summary>
         public static bool TryGetFeatureSite(int2 cell, in TerrainContext ctx, out FeatureSite site)
         {
+            if (ctx.Map.Style == TerrainStyles.Natural)
+            {
+                // The valleys and caves are cut on the terraces' cliffs (not yet on the natural relief).
+                site = default;
+                return false;
+            }
             if (TryWallFeature(cell, ctx, out site))
             {
                 if (site.Kind == FeatureKind.CaveMouth)
