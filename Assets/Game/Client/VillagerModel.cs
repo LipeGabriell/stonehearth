@@ -94,7 +94,25 @@ namespace Hearth.Client
         /// <summary>How far back from a station's edge a villager stands, past the cell's middle.</summary>
         const float StationGap = 0.5f;
 
-        enum Use { None, Push, Lie, Nap, Sit, Eat, Station, Window, Cart, SitGround, Stretch, Chat }
+        enum Use { None, Push, Lie, Nap, Sit, Eat, Station, Window, Cart, SitGround, Stretch, Chat, Cheer }
+
+        /// <summary>Who is cheering (better at their trade) and since when (Time.time).</summary>
+        static readonly System.Collections.Generic.Dictionary<Entity, float> s_cheers = new System.Collections.Generic.Dictionary<Entity, float>();
+        /// <summary>How long a cheer lasts: two hops with the arms up, then a fist pumped.</summary>
+        public const float CheerSeconds = 1.8f;
+
+        /// <summary>A little celebration now: a hop or two, an arm up, a happy face.</summary>
+        public static void Cheer(Entity v, float now) => s_cheers[v] = now;
+
+        /// <summary>Seconds into their cheer, or -1 if they are not cheering.</summary>
+        static float CheerAge(Entity v)
+        {
+            if (!s_cheers.TryGetValue(v, out float since)) return -1f;
+            float age = Time.time - since;
+            if (age >= 0f && age < CheerSeconds) return age;
+            s_cheers.Remove(v);
+            return -1f;
+        }
 
         /// <summary>How far ahead of the feet a wheelbarrow stands while pushed (its handles in
         /// the hands), in blocks.</summary>
@@ -294,6 +312,9 @@ namespace Hearth.Client
             // A hauler with a wheelbarrow pushes it everywhere (put aside while working).
             if (use == Use.None && !working && !body.Sleeping && em.HasComponent<HaulGear>(v) && em.GetComponentData<HaulGear>(v).Cart)
                 use = Use.Cart;
+            // Cheering (a level up): over standing about, chatting or stretching, hands free.
+            float cheer = CheerAge(v);
+            if (cheer >= 0f && !body.Sleeping && !holding && (use == Use.None || use == Use.Chat || use == Use.Stretch)) use = Use.Cheer;
             if (use != Use.None) working = false; // a pose of its own: no tool swinging
             else if (working && task.Kind == TaskKind.Train)
                 // Practising at the dummy: half a block back from it, so the swing meets it, not the face.
@@ -327,6 +348,13 @@ namespace Hearth.Client
 
             float w = body.Walk;
             float bounce = walking ? Mathf.Abs(Mathf.Sin(w)) * 0.9f : 0f;
+            if (use == Use.Cheer)
+            {
+                // Two hops for joy (the whole villager off the ground, boots and all), then down.
+                float hop = cheer / 0.55f;
+                float up = hop < 2f ? Mathf.Sin(Mathf.Repeat(hop, 1f) * Mathf.PI) * 3.2f : 0f;
+                root = root * Matrix4x4.Translate(new Vector3(0f, up * V, 0f));
+            }
             float breathe = Mathf.Sin(time * 2.1f + seed) * (body.Sleeping ? 0.035f : 0.018f);
             float sway = walking ? Mathf.Sin(w) * 4f : 0f;
 
@@ -401,6 +429,15 @@ namespace Hearth.Client
                 float reach = Mathf.Sin(time * 1.6f + seed) * 0.6f;
                 right = new Vector3(12.5f, HeadY - TorsoY + 7f + reach, 0f);   // wide of the hair and sideburns
                 left = new Vector3(-12.5f, HeadY - TorsoY + 7f + reach, 0f);
+            }
+            else if (use == Use.Cheer)
+            {
+                // Arms up in a V through the hops (wide of the hair and the hat's brim, as the
+                // stretch), then the left comes down and the right pumps its fist.
+                bool both = cheer < 1.15f;
+                float pump = both ? 0f : Mathf.Abs(Mathf.Sin((cheer - 1.15f) * 9f)) * 1.2f;
+                right = new Vector3(12.5f, HeadY - TorsoY + 7f + pump, 0f);
+                left = both ? new Vector3(-12.5f, HeadY - TorsoY + 7f, 0f) : new Vector3(-handX, handY, 1f);
             }
             else if (use == Use.Chat)
             {
@@ -484,7 +521,7 @@ namespace Hearth.Client
             bool free = (use == Use.None || use == Use.Chat) && !holding;
             if (free && gear.OffHand != null && !gear.TwoHanded)
                 DrawPart(gear.OffHand, leftHand, palette);
-            if (gear.Back != null && (use == Use.None || use == Use.Chat || use == Use.Stretch || use == Use.Station))
+            if (gear.Back != null && (use == Use.None || use == Use.Chat || use == Use.Stretch || use == Use.Station || use == Use.Cheer))
                 DrawPart(gear.Back, torso, palette);
             if (use == Use.Cart)
             {
@@ -507,7 +544,10 @@ namespace Hearth.Client
 
             // ---- head, with hair, beard and hat stacked on the neck (hat off in bed)
             Matrix4x4 head = At(torso, 0, HeadY - TorsoY, 0, Quaternion.Euler(nod, lookYaw, lookTilt));
-            DrawPart(blink ? "villager/head_closed" : "villager/head", head, palette);
+            // Cheering: a happy face (its own model when there is one; else the eyes screwed up shut).
+            string face = use == Use.Cheer ? (VoxArt.Has("villager/head_happy") ? "villager/head_happy" : "villager/head_closed")
+                : blink ? "villager/head_closed" : "villager/head";
+            DrawPart(face, head, palette);
             string hat = use == Use.Lie ? null : villager.Id == MayorIdNow(em) && !trader ? "mayor" : HatOf(job, trader);
             string helmet = use == Use.Lie ? null : gear.Head; // a helmet hides the hair (off in bed)
             int style = VillagerLooks.HairStyle(look);

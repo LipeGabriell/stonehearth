@@ -43,10 +43,12 @@ namespace Hearth.Client
         readonly Dictionary<Entity, Mind> _minds = new Dictionary<Entity, Mind>();
         readonly Dictionary<ulong, int> _chatTurns = new Dictionary<ulong, int>();
         /// <summary>Panel units a pixel of the balloons' art.</summary>
-        const float Px = 3f;
+        const float Px = 4f;
         /// <summary>Icons in a balloon, and its light paper.</summary>
-        const float IconSize = 21f;
+        const float IconSize = 28f;
         static readonly Color BalloonPaper = new Color(0.99f, 0.96f, 0.89f);
+        /// <summary>The balloons' ink: their edges and writing, a dark brown.</summary>
+        static readonly Color BalloonInk = new Color(0.27f, 0.18f, 0.12f);
         const int MostBalloons = 14;
         const float BalloonReach = 75f, VoiceReach = 50f, ChatTurn = 1.7f;
         int _balloonsShown;
@@ -164,7 +166,7 @@ namespace Hearth.Client
                         var tune = Row();
                         tune.Add(PixelScript.Element(PixelScript.Note, Cozy.Berry, Px));
                         tune.Add(Gap(PixelScript.Element(PixelScript.Note, Cozy.Berry, Px)));
-                        if (Show(v, mind, BalloonShape.Speech, Cozy.WoodDark, tune, 1, 2.4f, now))
+                        if (Show(v, mind, BalloonShape.Speech, BalloonInk, tune, 1, 2.4f, now))
                             Voice(em, v, who, head, 5);
                     }
                     else
@@ -172,7 +174,7 @@ namespace Hearth.Client
                         var warm = Row();
                         warm.Add(Cozy.Icon("icons/campfire", Cozy.Honey, IconSize));
                         warm.Add(Gap(PixelScript.Element(PixelScript.Heart, Cozy.Berry, Px)));
-                        Show(v, mind, BalloonShape.Thought, Cozy.WoodDark, warm, 1, 2.6f, now);
+                        Show(v, mind, BalloonShape.Thought, BalloonInk, warm, 1, 2.6f, now);
                     }
                 }
 
@@ -195,7 +197,7 @@ namespace Hearth.Client
                     mind.NextNeed = now + 22f + Hash01(v.Index * 13 + (int)now) * 18f;
                     ThoughtKind need = StrongestNeed(mind.Thoughts);
                     if (need != ThoughtKind.None)
-                        Show(v, mind, BalloonShape.Thought, Cozy.WoodDark, NeedContent(need), 2, 3f, now);
+                        Show(v, mind, BalloonShape.Thought, BalloonInk, NeedContent(need), 2, 3f, now);
                 }
 
                 // The market: a trader in the village, or whoever tends the stall.
@@ -205,8 +207,8 @@ namespace Hearth.Client
                     mind.NextMarket = now + 9f + Hash01(v.Index * 5 + (int)now) * 6f;
                     var stall = Row();
                     stall.Add(PixelScript.Element(PixelScript.Coin, Cozy.Honey, Px));
-                    stall.Add(Gap(Cozy.Icon("icons/pouch", Cozy.WoodDark, IconSize)));
-                    stall.Add(Gap(PixelScript.Line((uint)v.Index * 977u + (uint)now, 1, Cozy.WoodDark, Px)));
+                    stall.Add(Gap(Cozy.Icon("icons/pouch", BalloonInk, IconSize)));
+                    stall.Add(Gap(PixelScript.Line((uint)v.Index * 977u + (uint)now, 1, BalloonInk, Px)));
                     if (Show(v, mind, BalloonShape.Market, Cozy.Honey, stall, 2, 3.2f, now))
                         Voice(em, v, who, head, 3);
                 }
@@ -248,7 +250,8 @@ namespace Hearth.Client
             return true;
         }
 
-        static Vector3 HeadOf(in VillagerBody body) => (Vector3)(float3)body.Position + Vector3.up * (CharacterScale.Height + 0.9f);
+        /// <summary>Where a balloon's tail points: just over the top of the head (the hair).</summary>
+        static Vector3 HeadOf(in VillagerBody body) => (Vector3)(float3)body.Position + Vector3.up * (CharacterScale.Height + 0.15f);
 
         /// <summary>One turn of a chat: the speaker's balloon (their words, or what they are on
         /// about) in their voice.</summary>
@@ -274,16 +277,16 @@ namespace Hearth.Client
                 // What they talk about: food, wood, a house, coins, the fire, or someone (their face).
                 Topic(em, content, listener, seed);
                 int words = 1;
-                content.Add(Gap(PixelScript.Line(seed, words, Cozy.WoodDark, Px)));
+                content.Add(Gap(PixelScript.Line(seed, words, BalloonInk, Px)));
                 syllables = math.max(2, PixelScript.LettersIn(seed, words) / 2 + 1);
             }
             else
             {
                 int words = 1 + (int)(Hash(seed + 1u) % 3u);
-                content.Add(PixelScript.Line(seed, words, Cozy.WoodDark, Px));
+                content.Add(PixelScript.Line(seed, words, BalloonInk, Px));
                 syllables = math.max(2, PixelScript.LettersIn(seed, words) / 2 + 1);
             }
-            if (Show(speaker, mind, BalloonShape.Speech, Cozy.WoodDark, content, 2, ChatTurn * 0.92f, now))
+            if (Show(speaker, mind, BalloonShape.Speech, BalloonInk, content, 2, ChatTurn * 0.92f, now))
                 Voice(em, speaker, who, head, syllables);
         }
 
@@ -293,10 +296,10 @@ namespace Hearth.Client
             {
                 case 0: content.Add(Cozy.Icon("icons/apple", Cozy.Terracotta, IconSize)); break;
                 case 1: content.Add(Cozy.Icon("icons/wood", Cozy.Wood, IconSize)); break;
-                case 2: content.Add(Cozy.Icon("icons/house", Cozy.WoodDark, IconSize)); break;
+                case 2: content.Add(Cozy.Icon("icons/house", BalloonInk, IconSize)); break;
                 case 3: content.Add(PixelScript.Element(PixelScript.Coin, Cozy.Honey, Px)); break;
                 case 4: content.Add(Cozy.Icon("icons/campfire", Cozy.Honey, IconSize)); break;
-                case 5: content.Add(PixelScript.Element(PixelScript.Ask, Cozy.WoodDark, Px)); break;
+                case 5: content.Add(PixelScript.Element(PixelScript.Ask, BalloonInk, Px)); break;
                 default:
                 {
                     // Someone else of the village: gossip, with their face.
@@ -306,7 +309,7 @@ namespace Hearth.Client
                     Entity about = people[(int)(Hash(seed + 3u) % (uint)people.Length)];
                     if (about == listener && people.Length > 1) about = people[(int)((Hash(seed + 3u) + 1u) % (uint)people.Length)];
                     Hearth.Village.Villager them = em.GetComponentData<Hearth.Village.Villager>(about);
-                    content.Add(Portraits.Element(them.VisualLook, them.Profession, 26f));
+                    content.Add(Portraits.Element(them.VisualLook, them.Profession, 34f));
                     break;
                 }
             }
@@ -325,19 +328,20 @@ namespace Hearth.Client
             {
                 case BalloonCueKind.Sale:
                     content.Add(PixelScript.Element(PixelScript.Coin, Cozy.Honey, Px));
-                    content.Add(Gap(Cozy.Text($"+{cue.Value}", 17f, Cozy.WoodDark, bold: true)));
+                    content.Add(Gap(Cozy.Text($"+{cue.Value}", 22f, BalloonInk, bold: true)));
                     if (Show(cue.Who, mind, BalloonShape.Market, Cozy.Honey, content, 5, 3f, now, rise: 12f)) Voice(em, cue.Who, who, head, 3);
                     break;
                 case BalloonCueKind.LevelUp:
+                    VillagerModel.Cheer(cue.Who, now); // a little jump for joy, an arm up, a happy face
                     content.Add(PixelScript.Element(PixelScript.Star, Cozy.Honey, Px));
                     content.Add(Gap(PixelScript.Element(PixelScript.Up, Cozy.Sage, Px)));
-                    content.Add(Gap(Cozy.Text(cue.Value.ToString(), 17f, Cozy.SageDark, bold: true)));
+                    content.Add(Gap(Cozy.Text(cue.Value.ToString(), 22f, Cozy.SageDark, bold: true)));
                     if (Show(cue.Who, mind, BalloonShape.Thought, Cozy.Honey, content, 5, 3.4f, now, rise: 14f)) Voice(em, cue.Who, who, head, 4);
                     break;
                 case BalloonCueKind.GaveFruit:
                     content.Add(Cozy.Icon("icons/apple", Cozy.Terracotta, IconSize));
                     content.Add(Gap(PixelScript.Element(PixelScript.Heart, Cozy.Berry, Px)));
-                    Show(cue.Who, mind, BalloonShape.Speech, Cozy.WoodDark, content, 4, 2.4f, now);
+                    Show(cue.Who, mind, BalloonShape.Speech, BalloonInk, content, 4, 2.4f, now);
                     break;
                 case BalloonCueKind.GotFruit:
                     content.Add(PixelScript.Element(PixelScript.Heart, Cozy.Berry, Px));
@@ -345,8 +349,8 @@ namespace Hearth.Client
                     if (Show(cue.Who, mind, BalloonShape.Thought, Cozy.Sage, content, 4, 2.6f, now, rise: 12f)) Voice(em, cue.Who, who, head, 2);
                     break;
                 case BalloonCueKind.Arrived:
-                    content.Add(Cozy.Icon("icons/hand", Cozy.WoodDark, IconSize));
-                    content.Add(Gap(PixelScript.Line((uint)cue.Who.Index * 31u + 5u, 1, Cozy.WoodDark, Px)));
+                    content.Add(Cozy.Icon("icons/hand", BalloonInk, IconSize));
+                    content.Add(Gap(PixelScript.Line((uint)cue.Who.Index * 31u + 5u, 1, BalloonInk, Px)));
                     if (Show(cue.Who, mind, BalloonShape.Speech, Cozy.Honey, content, 4, 2.8f, now)) Voice(em, cue.Who, who, head, 3);
                     break;
             }
@@ -381,12 +385,12 @@ namespace Hearth.Client
                 case ThoughtKind.Starving:
                 case ThoughtKind.Hungry:
                     row.Add(Cozy.Icon("icons/apple", need == ThoughtKind.Starving ? Cozy.Terracotta : Cozy.Honey, IconSize));
-                    row.Add(Gap(PixelScript.Element(PixelScript.Ask, Cozy.WoodDark, Px)));
+                    row.Add(Gap(PixelScript.Element(PixelScript.Ask, BalloonInk, Px)));
                     break;
                 case ThoughtKind.Exhausted:
                 case ThoughtKind.Tired:
                     row.Add(PixelScript.Element(PixelScript.Sleep, need == ThoughtKind.Exhausted ? Cozy.Terracotta : Cozy.InkSoft, Px));
-                    row.Add(Gap(Cozy.Icon("icons/house", Cozy.WoodDark, IconSize)));
+                    row.Add(Gap(Cozy.Icon("icons/house", BalloonInk, IconSize)));
                     break;
                 case ThoughtKind.HasACold:
                 case ThoughtKind.ColdOutside:
@@ -419,13 +423,13 @@ namespace Hearth.Client
             ThoughtKind.Tired or ThoughtKind.Exhausted => PixelScript.Element(PixelScript.Sleep, Cozy.InkSoft, Px),
             ThoughtKind.Rested or ThoughtKind.SleptInBed or ThoughtKind.SleptInOwnBed or ThoughtKind.SleptInACozyRoom
                 or ThoughtKind.SleptInALovelyRoom or ThoughtKind.SleptInOwnRoom or ThoughtKind.SatInAFineChair
-                => Cozy.Icon("icons/house", Cozy.WoodDark, IconSize),
+                => Cozy.Icon("icons/house", BalloonInk, IconSize),
             ThoughtKind.HasATrade or ThoughtKind.GoodAtTheirTrade => Cozy.Icon("icons/award", Cozy.Honey, IconSize),
-            ThoughtKind.HadAChat or ThoughtKind.HasAFamily => Cozy.Icon("icons/people", Cozy.WoodDark, IconSize),
+            ThoughtKind.HadAChat or ThoughtKind.HasAFamily => Cozy.Icon("icons/people", BalloonInk, IconSize),
             ThoughtKind.SatByTheFire => Cozy.Icon("icons/campfire", Cozy.Honey, IconSize),
             ThoughtKind.HasAMayor => Cozy.Icon("icons/crown", Cozy.Honey, IconSize),
             ThoughtKind.TimeInNature => Cozy.Icon("icons/wood", Cozy.Sage, IconSize),
-            ThoughtKind.EnjoyingSolitude => Cozy.Icon("icons/person", Cozy.WoodDark, IconSize),
+            ThoughtKind.EnjoyingSolitude => Cozy.Icon("icons/person", BalloonInk, IconSize),
             ThoughtKind.ColdOutside or ThoughtKind.HasACold => PixelScript.Element(PixelScript.Snow, new Color(0.45f, 0.62f, 0.85f), Px),
             ThoughtKind.LovelySquare or ThoughtKind.Festival or ThoughtKind.CozyVillage => Cozy.Icon("icons/flag", Cozy.Berry, IconSize),
             ThoughtKind.Weak => Cozy.Icon("icons/person", Cozy.Terracotta, IconSize),
@@ -478,7 +482,7 @@ namespace Hearth.Client
             bool name = _nameShown.TryGetValue(v, out bool shown) && shown;
             b.Root.style.display = DisplayStyle.Flex;
             b.Root.style.left = panel.x;
-            b.Root.style.top = panel.y - (name ? 16f : 0f) - age * b.Rise;
+            b.Root.style.top = panel.y - (name ? 22f : 0f) - age * b.Rise;
             b.Root.style.opacity = math.saturate(math.min(age / 0.12f, left / 0.35f));
         }
 

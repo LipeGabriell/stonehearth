@@ -254,9 +254,14 @@ namespace Hearth.Voxels.Tests
                 tasks[talkerA] = new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.Chat, Entity = talkerB, Timer = 9999f };
                 tasks[talkerB] = new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.Chat, Entity = talkerA, Step = 1, Timer = 9999f };
             }
+            // Cheering for a level up: hops with the arms up, a fist pumped, again and again.
+            Entity cheerer = ColonySetup.SpawnVillager(em, "Festa", o, Profession.Farmer, 32u);
+            poses.Add((cheerer, o + new float3(32.5f, 0, 17.5f), 0f, false, false, -1, Entity.Null));
+            float cheered = -99f;
             Entity sawyer = ColonySetup.SpawnVillager(em, "Serrador", o, Profession.Carpenter, 16u);
             void Pose()
             {
+                if (Time.time - cheered >= VillagerModel.CheerSeconds) { VillagerModel.Cheer(cheerer, Time.time); cheered = Time.time; }
                 foreach (var p in poses)
                 {
                     VillagerBody b = em.GetComponentData<VillagerBody>(p.v);

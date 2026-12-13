@@ -196,6 +196,24 @@ namespace Hearth.Voxels.Tests
             yield return Capture("balloons.png");
             yield return new WaitForSeconds(1.8f); // the other one's turn
             yield return Capture("balloons-2.png");
+            // Up close: Caio cheering a level up (a hop, arms up, a happy face).
+            rig.JumpTo((Vector3)(float3)em.GetComponentData<VillagerBody>(c).Position);
+            rig.SetView(150f, 16f, 10f);
+            void FaceTheCamera()
+            {
+                em.SetComponentData(c, new VillagerTask { Kind = TaskKind.Wander, Step = 1, Timer = 9999f });
+                em.SetComponentData(c, new PathState());
+                VillagerBody cb = em.GetComponentData<VillagerBody>(c);
+                Vector3 toCam = cam.transform.position - (Vector3)(float3)cb.Position;
+                cb.Heading = Mathf.Atan2(toCam.x, toCam.z);
+                em.SetComponentData(c, cb);
+            }
+            for (int i = 0; i < 10; i++) { FaceTheCamera(); yield return null; }
+            Balloons.Cue(em, c, BalloonCueKind.LevelUp, 3);
+            for (float t = 0f; t < 0.3f; t += Time.deltaTime) { FaceTheCamera(); yield return null; }
+            yield return Capture("cheer.png");
+            for (float t = 0f; t < 1.0f; t += Time.deltaTime) { FaceTheCamera(); yield return null; }
+            yield return Capture("cheer-2.png");
         }
 
         /// <summary>A storm: dark heavy clouds, the wind blowing hard, and a bolt of lightning.</summary>
