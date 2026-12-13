@@ -216,6 +216,45 @@ namespace Hearth.Voxels.Tests
             yield return Capture("cheer-2.png");
         }
 
+        /// <summary>The wind made visible: streaks of white squares running with it, and a great
+        /// windmill turning with trails off its sails' tips; in a breeze, then in a gale.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator WindStreaksAndWindmill()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = bootstrap.Banner;
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            DevControls.SetHour(11f);
+            DevControls.SetWeather(WeatherKind.Clear);
+            // A great windmill on a post of planks, its sails square to the wind (toward +x).
+            int3 hub = banner + new int3(-9, 7, 6);
+            for (int y = banner.y; y < hub.y; y++) VoxelWorldBootstrap.RequestEdit(em, new int3(hub.x - 1, y, hub.z), BlockIds.Planks);
+            ObjectArtRenderSystem.ShowWork = true; // its sails turn with the game's clock stopped
+            MechanicsApi.TryPlace(em, PartKind.Windmill3, hub, 0, out _, built: true, check: false);
+            var rig = cam.GetComponent<CameraRig>();
+            rig.JumpTo(new Vector3(hub.x, banner.y, hub.z));
+            rig.SetView(120f, 22f, 34f);
+            DevControls.SetWind(0.6f, 0f);
+            for (float t = 0f; t < 2.5f; t += Time.deltaTime) yield return null;
+            yield return Capture("wind-breeze.png");
+            DevControls.SetWind(1.6f, 0f);
+            for (float t = 0f; t < 2.5f; t += Time.deltaTime) yield return null;
+            Debug.Log($"[Wind] streaks running {WindFx.Active}, one at {WindFx.First}, camera at {cam.transform.position}, focus {rig.Focus}");
+            Assert.Greater(WindFx.Active, 3, "a gale shows streaks");
+            yield return Capture("wind-gale.png");
+            DevControls.SetWind(null);
+            ObjectArtRenderSystem.ShowWork = false;
+        }
+
         /// <summary>A storm: dark heavy clouds, the wind blowing hard, and a bolt of lightning.</summary>
         [UnityTest, Timeout(900000)]
         public IEnumerator StormAndLightning()

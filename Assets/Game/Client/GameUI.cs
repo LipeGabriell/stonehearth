@@ -684,7 +684,12 @@ namespace Hearth.Client
             list.style.maxHeight = 440;
             list.style.width = 520;
             list.style.marginTop = 8;
-            foreach (GameAction action in System.Enum.GetValues(typeof(GameAction)))
+            // In the enum's order, but half speed with the other speeds (it came later, at the end).
+            var actions = new List<GameAction>();
+            foreach (GameAction each in System.Enum.GetValues(typeof(GameAction)))
+                if (each != GameAction.SpeedHalf) actions.Add(each);
+            actions.Insert(actions.IndexOf(GameAction.Speed1), GameAction.SpeedHalf);
+            foreach (GameAction action in actions)
             {
                 GameAction a = action;
                 var row = Cozy.Row(6);

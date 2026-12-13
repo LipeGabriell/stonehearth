@@ -638,8 +638,8 @@ namespace Hearth.Client
 
             var speed = Cozy.Panel(Cozy.Row(0), 5f);
             speed.style.marginTop = 6;
-            string[] labels = { "Pausa", "1×", "2×", "3×" };
-            float[] scales = { 0f, 1f, 2f, 3f };
+            string[] labels = { "Pausa", "0,5×", "1×", "2×", "3×" };
+            float[] scales = { 0f, 0.5f, 1f, 2f, 3f };
             for (int i = 0; i < labels.Length; i++)
             {
                 float s = scales[i];
@@ -2439,7 +2439,7 @@ namespace Hearth.Client
             }
             float dayPart = (float)(time.Seconds % WorldTime.DayLength / WorldTime.DayLength);
             Cozy.Fill(_dayBar, dayPart);
-            float[] scales = { 0f, 1f, 2f, 3f };
+            float[] scales = { 0f, 0.5f, 1f, 2f, 3f };
             for (int i = 0; i < _speedButtons.Count; i++) Cozy.SetActive(_speedButtons[i], Mathf.Approximately(scales[i], scale));
             CountPeople(out int people, out float mood);
             _people.text = people.ToString();
@@ -2704,6 +2704,7 @@ namespace Hearth.Client
             if (KeyBindings.Pressed(GameAction.Field)) UseTool(Tool.Field);
             if (KeyBindings.Pressed(GameAction.Ladder)) UseTool(Tool.Ladder);
             if (KeyBindings.Pressed(GameAction.Pause)) SetSpeed(0f);
+            if (KeyBindings.Pressed(GameAction.SpeedHalf)) SetSpeed(0.5f);
             if (KeyBindings.Pressed(GameAction.Speed1)) SetSpeed(1f);
             if (KeyBindings.Pressed(GameAction.Speed2)) SetSpeed(2f);
             if (KeyBindings.Pressed(GameAction.Speed3)) SetSpeed(3f);

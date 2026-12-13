@@ -14,6 +14,8 @@ namespace Hearth.Village
         Names, BuildingView, Rotate,
         CameraForward, CameraBack, CameraLeft, CameraRight, TurnLeft, TurnRight,
         Defense,
+        /// <summary>Half speed (0.5x).</summary>
+        SpeedHalf,
     }
 
     /// <summary>
@@ -31,7 +33,8 @@ namespace Hearth.Village
             { GameAction.Zones, "Z" }, { GameAction.Trades, "K" }, { GameAction.Neighbours, "T" }, { GameAction.Diary, "J" },
             { GameAction.Follow, "G" }, { GameAction.Chop, "H" }, { GameAction.Mine, "M" }, { GameAction.Stockpile, "O" },
             { GameAction.Field, "F" }, { GameAction.Ladder, "L" },
-            { GameAction.Pause, "Digit1" }, { GameAction.Speed1, "Digit2" }, { GameAction.Speed2, "Digit3" }, { GameAction.Speed3, "Digit4" },
+            { GameAction.Pause, "Digit1" }, { GameAction.SpeedHalf, "Digit2" }, { GameAction.Speed1, "Digit3" }, { GameAction.Speed2, "Digit4" },
+            { GameAction.Speed3, "Digit5" },
             { GameAction.LayerDown, "LeftBracket" }, { GameAction.LayerUp, "RightBracket" }, { GameAction.Surface, "Backslash" },
             { GameAction.Names, "N" }, { GameAction.BuildingView, "V" }, { GameAction.Rotate, "R" },
             { GameAction.CameraForward, "W" }, { GameAction.CameraBack, "S" }, { GameAction.CameraLeft, "A" }, { GameAction.CameraRight, "D" },
@@ -60,7 +63,8 @@ namespace Hearth.Village
             GameAction.Pause => "Pausa",
             GameAction.Speed1 => "Velocidade 1×",
             GameAction.Speed2 => "Velocidade 2×",
-            GameAction.Speed3 => "Velocidade 4×",
+            GameAction.Speed3 => "Velocidade 3×",
+            GameAction.SpeedHalf => "Velocidade 0,5×",
             GameAction.LayerDown => "Descer a camada",
             GameAction.LayerUp => "Subir a camada",
             GameAction.Surface => "Voltar à superfície",

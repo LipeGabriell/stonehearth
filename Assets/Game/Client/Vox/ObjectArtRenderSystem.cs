@@ -183,13 +183,12 @@ namespace Hearth.Client
             if (part.Kind == PartKind.Gearbox) DrawGearboxSides(e, part, angle, built);
             if (part.Kind == PartKind.WaterWheel) DrawWheelEnds(e, part, placed, angle, built);
             if (PartCatalog.IsWindmill(part.Kind) && !VoxArt.Has(WindmillModel(part.Kind))) DrawSails(placed, angle, built, PartCatalog.SailRadiusOf(part.Kind));
+            if (PartCatalog.IsWindmill(part.Kind) && built) WindFx.Mill(placed, PartCatalog.SailRadiusOf(part.Kind) + 0.35f, angle, speed); // trails off the sails' tips
             if (part.Kind == PartKind.ChainSprocket) DrawChain(em, part, angle, built);
         }
 
         static readonly Color SailWood = new Color(0.5f, 0.35f, 0.22f), SailCloth = new Color(0.93f, 0.89f, 0.8f);
 
-        /// <summary>A windmill's sails until its model is in: a hub and four lattice arms with cloth
-        /// on them, in cubes, turning with its network about the axle (local x).</summary>
         /// <summary>The cloth banner in two pieces, so the cloth can move while the pole stays.</summary>
         const string BannerPole = "furniture/clothbanner_pole", BannerCloth = "furniture/clothbanner_cloth";
         /// <summary>Where the cloth hangs from, in the model (blocks): the crossbar's front lower edge.</summary>
@@ -230,7 +229,8 @@ namespace Hearth.Client
             _ => "machines/windmill",
         };
 
-        /// <summary>Sails of cubes while a windmill has no model: four arms as long as its sails reach.</summary>
+        /// <summary>A windmill's sails until its model is in: a hub and four arms with cloth on them,
+        /// in cubes, as long as its sails reach, turning with its network about the axle (local x).</summary>
         void DrawSails(Matrix4x4 placed, float angle, bool built, int radius)
         {
             if (!built) return;
