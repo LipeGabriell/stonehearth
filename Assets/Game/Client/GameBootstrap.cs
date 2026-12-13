@@ -95,7 +95,16 @@ namespace Hearth.Client
 
             _ui = gameObject.AddComponent<GameUI>();
             _ui.Build(_camera);
-            if (AutoStartSeed.HasValue) StartCoroutine(NewGame(AutoStartSeed.Value, null));
+            if (s_reroll.HasValue)
+            {
+                // Another map, asked for while choosing the banner's spot: the same settlers, world and size.
+                (long seed, System.Collections.Generic.List<ColonySetup.Candidate> settlers, int slot, WorldSize size) = s_reroll.Value;
+                s_reroll = null;
+                _slot = slot;
+                _ui.ChosenWorldSize = size;
+                StartCoroutine(NewGame(seed, settlers));
+            }
+            else if (AutoStartSeed.HasValue) StartCoroutine(NewGame(AutoStartSeed.Value, null));
             else if (ChooseBannerSeed.HasValue) StartCoroutine(NewGame(ChooseBannerSeed.Value, null));
             else
             {
@@ -179,6 +188,28 @@ namespace Hearth.Client
             Choosing = true;
             ToolController.Instance?.SetTool(Tool.Banner);
             _ui.ShowBannerChoice(ReturnToMenu);
+        }
+
+        /// <summary>A new map waiting for the scene to start over (see <see cref="RerollMap"/>).</summary>
+        static (long seed, System.Collections.Generic.List<ColonySetup.Candidate> settlers, int slot, WorldSize size)? s_reroll;
+
+        /// <summary>The seed of the world being made or played.</summary>
+        public long Seed => _seed;
+
+        /// <summary>
+        /// While the banner is not planted yet: throw this map away and make another from a new
+        /// seed (the same settlers, world slot and size). Nothing was saved yet, so nothing is lost.
+        /// </summary>
+        public void RerollMap()
+        {
+            if (!Choosing) return;
+            long seed;
+            do seed = (long)(UnityEngine.Random.value * 100000); while (seed == _seed);
+            s_reroll = (seed, _settlers, _slot, _ui.ChosenWorldSize);
+            if (AutoStartSeed.HasValue) AutoStartSeed = null;
+            if (ChooseBannerSeed.HasValue) ChooseBannerSeed = null;
+            ResetWorld();
+            UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
         }
 
         /// <summary>Where the camera starts over a new world: the middle, or the nearest open land to

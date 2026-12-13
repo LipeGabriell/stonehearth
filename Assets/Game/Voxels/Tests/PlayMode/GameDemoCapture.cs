@@ -326,6 +326,32 @@ namespace Hearth.Voxels.Tests
             ViewSlice.Set(em, ViewSlice.Off);
         }
 
+        /// <summary>Choosing where the banner goes: "Outro mapa" throws the map away and makes
+        /// another from a new seed, ready to choose again.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator AnotherMap_BeforeTheBanner()
+        {
+            GameBootstrap.ChooseBannerSeed = 777;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Choosing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Choosing, "choosing the banner's spot");
+            long first = GameBootstrap.Instance.Seed;
+            GameBootstrap.Instance.RerollMap();
+            yield return null;
+            for (int i = 0; i < 4000 && !GameBootstrap.Choosing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Choosing, "choosing again, on the new map");
+            Assert.AreNotEqual(first, GameBootstrap.Instance.Seed, "another seed");
+            Debug.Log($"[Reroll] {first} -> {GameBootstrap.Instance.Seed}");
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            for (int i = 0; i < 20; i++) yield return null;
+            yield return Capture("another-map.png");
+            GameBootstrap.ChooseBannerSeed = null;
+        }
+
         /// <summary>The interface's own draws: the world hidden (the camera draws no layer), the HUD
         /// with the Colocar menu open (many icons) and the task marks; logged for comparing how the
         /// icons are packed, and a picture to judge them.</summary>

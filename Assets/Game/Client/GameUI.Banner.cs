@@ -91,6 +91,25 @@ namespace Hearth.Client
             back.style.bottom = 16;
             _menu.Add(back);
 
+            // Bottom right: not this map? Another one, from a new seed.
+            var reroll = new VisualElement();
+            reroll.style.position = Position.Absolute;
+            reroll.style.right = 16;
+            reroll.style.bottom = 16;
+            reroll.style.alignItems = Align.FlexEnd;
+            reroll.pickingMode = PickingMode.Ignore;
+            long seed = GameBootstrap.Instance != null ? GameBootstrap.Instance.Seed : 0;
+            reroll.Add(Shadowed(Cozy.Text($"Semente {seed}", 12f, Cozy.Creme)));
+            Button another = Cozy.Button("Outro mapa", () =>
+            {
+                Sounds.Ui("confirm", 0.4f);
+                GameBootstrap.Instance?.RerollMap();
+            }, Cozy.Honey, 15f);
+            another.tooltip = "Sorteia outra semente e gera um mapa novo (os mesmos moradores). Só antes de fincar o estandarte.";
+            another.style.marginTop = 4;
+            reroll.Add(another);
+            _menu.Add(reroll);
+
             UpdateBannerChoice();
         }
 
