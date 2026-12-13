@@ -513,7 +513,7 @@ namespace Hearth.Voxels.Tests
 
         // Wall-clock frame times: with other Unity runs sharing the machine they say nothing about
         // the game, so it runs with the stress benchmarks, on a quiet machine.
-        [Test, Category("Stress")]
+        [Test, Category("Stress"), Category("Slow")]
         public void TwelveVillagers_StayWithinTheFrameBudget()
         {
             using var world = new Unity.Entities.World("Twelve");

@@ -189,7 +189,7 @@ namespace Hearth.Voxels.Tests
         /// <summary>Rivers that follow the terraces look around further (three map cells, for banks,
         /// valley floor and river mouths): the whole terrain of a medium world must still generate
         /// about as fast as before.</summary>
-        [Test, Category("Stress")]
+        [Test, Category("Stress"), Category("Slow")]
         public void GeneratingAWorld_WithRiversFollowingTheTerraces_CostsAboutTheSame()
         {
             const ulong seed = 777;
