@@ -25,6 +25,9 @@ namespace Hearth.Voxels
             public float Landing;
             /// <summary>Toward the still water it pours from, over a ledge; zero for water already falling.</summary>
             public int2 Lip;
+            /// <summary>The height of the water it pours from (its surface): the falling body starts
+            /// level with it, so the river runs on into the fall.</summary>
+            public float Surface;
         }
 
         /// <summary>Subchunk layers looked at above and below the place.</summary>
@@ -109,6 +112,7 @@ namespace Hearth.Voxels
         {
             public int3 Top;
             public int2 Lip;
+            public float Surface;
         }
 
         [BurstCompile]
@@ -156,17 +160,34 @@ namespace Hearth.Voxels
                 for (int i = 0; i < list.Length && Falls.Length < Most; i++)
                 {
                     Found at = list[i];
-                    int y = at.Top.y - 1;
-                    while (y > at.Top.y - 64)
+                    // Down to where it lands; landing on a ledge with the drop just beyond it (a
+                    // step of a cliff), the water runs on off the ledge and falls again, a few times.
+                    for (int chain = 0; chain < 4 && Falls.Length < Most; chain++)
                     {
-                        Read(ref cache, new int3(at.Top.x, y - 1, at.Top.z), out ushort block, out byte below);
-                        if (block != BlockIds.Air || below >= max) break;
-                        y--;
+                        int y = at.Top.y - 1;
+                        while (y > at.Top.y - 64)
+                        {
+                            Read(ref cache, new int3(at.Top.x, y - 1, at.Top.z), out ushort block, out byte below);
+                            if (block != BlockIds.Air || below >= max) break;
+                            y--;
+                        }
+                        Read(ref cache, new int3(at.Top.x, y, at.Top.z), out _, out byte here);
+                        float landing = y + here / (float)max;
+                        if (at.Surface - landing < WaterFalls.ShortestFall) break;
+                        Falls.Add(new WaterFalls.Fall { Top = at.Top, Landing = landing, Lip = at.Lip, Surface = at.Surface });
+                        if (here > 0 || (at.Lip.x == 0 && at.Lip.y == 0)) break; // into water, or straight down
+                        bool onward = false;
+                        for (int step = 1; step <= 2 && !onward; step++)
+                        {
+                            var beyond = new int3(at.Top.x - at.Lip.x * step, y, at.Top.z - at.Lip.y * step);
+                            Read(ref cache, beyond, out ushort b0, out byte w0);
+                            if (b0 != BlockIds.Air || w0 != 0) break; // the ledge runs into a wall
+                            if (!OpenNotFull(ref cache, beyond - new int3(0, 1, 0))) continue; // still ledge
+                            at = new Found { Top = beyond, Lip = at.Lip, Surface = y + 0.35f };
+                            onward = true;
+                        }
+                        if (!onward) break;
                     }
-                    Read(ref cache, new int3(at.Top.x, y, at.Top.z), out _, out byte here);
-                    float landing = y + here / (float)max;
-                    if (at.Top.y + 0.5f - landing < WaterFalls.ShortestFall) continue;
-                    Falls.Add(new WaterFalls.Fall { Top = at.Top, Landing = landing, Lip = at.Lip });
                 }
                 list.Dispose();
                 tops.Dispose();
@@ -192,7 +213,7 @@ namespace Hearth.Voxels
                         : OpenNotFull(ref cache, origin + local - new int3(0, 1, 0));
                     if (falling)
                     {
-                        Keep(ref tops, origin + local, int2.zero);
+                        Keep(ref tops, origin + local, int2.zero, origin.y + local.y + water[i].Amount / (float)max);
                         continue;
                     }
                     for (int k = 0; k < 4; k++)
@@ -213,15 +234,15 @@ namespace Hearth.Voxels
                         bool drop = inside && n.y > 0
                             ? cells[VoxelMath.LocalIndex(n, Size) - layer].Block == BlockIds.Air && water[VoxelMath.LocalIndex(n, Size) - layer].Amount < max
                             : OpenNotFull(ref cache, origin + n - new int3(0, 1, 0));
-                        if (drop) Keep(ref tops, origin + n, -d);
+                        if (drop) Keep(ref tops, origin + n, -d, origin.y + local.y + water[i].Amount / (float)max);
                     }
                 }
             }
 
-            static void Keep(ref NativeHashMap<int2, Found> tops, int3 top, int2 lip)
+            static void Keep(ref NativeHashMap<int2, Found> tops, int3 top, int2 lip, float surface)
             {
                 if (!tops.TryGetValue(top.xz, out Found known) || top.y > known.Top.y)
-                    tops[top.xz] = new Found { Top = top, Lip = lip };
+                    tops[top.xz] = new Found { Top = top, Lip = lip, Surface = surface };
             }
 
             bool OpenNotFull(ref ReadCache cache, int3 voxel)

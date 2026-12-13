@@ -443,7 +443,8 @@ namespace Hearth.Voxels
             float2 s = ctx.SeedOffset;
             float2 warp = new float2(noise.snoise(p * 0.011f + s * 3.7f), noise.snoise(p * 0.011f + s * 3.9f + 41.3f)) * 18f
                         + new float2(noise.snoise(p * 0.045f + s * 2.1f + 7.7f), noise.snoise(p * 0.045f + s * 2.3f + 63.1f)) * 3f;
-            float h = ctx.Map.HeightAt(p + warp);
+            float2 q = p + warp;
+            float h = ctx.Map.HeightAt(q);
             if (h < WorldMap.SeaLevel) return (int)math.floor(h);
             float band = LevelOf(h, true);
             int k = (int)math.floor(band);
@@ -455,6 +456,17 @@ namespace Hearth.Voxels
             if (f < flat) return lo;
             float g = (f - flat) / (1f - flat);
             int hi = LevelHeight(k + 1, true);
+            // How wide the riser is here: the band's slope over a map cell either way. Steps a
+            // villager could not stand on (narrower than NaturalTread each) would make a cliff
+            // speckled with one-voxel ledges, their grass tops and the soil following them; there the
+            // riser is one clean wall instead, soil on top and the rock's bands below.
+            const float e = WorldMap.CellSize * 0.5f;
+            float2 dh = new float2(ctx.Map.HeightAt(q + new float2(e, 0f)) - ctx.Map.HeightAt(q - new float2(e, 0f)),
+                                   ctx.Map.HeightAt(q + new float2(0f, e)) - ctx.Map.HeightAt(q - new float2(0f, e))) / (2f * e);
+            float bandsPerVoxel = math.length(dh) / (h < MountainBase ? TerraceStep : MountainStep);
+            float riser = (1f - flat) / math.max(bandsPerVoxel, 1e-5f);
+            int steps = math.max(1, (hi - lo) / NaturalStep);
+            if (riser < steps * NaturalTread) return g < 0.5f ? lo : hi;
             return lo + (int)math.floor(g * (hi - lo) / NaturalStep) * NaturalStep;
         }
 
@@ -462,6 +474,8 @@ namespace Hearth.Voxels
         /// steepest country to the plains, and the height of a riser's steps.</summary>
         const float NaturalFlatLeast = 0.8f, NaturalFlatMost = 0.96f;
         const int NaturalStep = 2;
+        /// <summary>The narrowest tread a riser's step may have, in voxels; steeper, the riser is a wall.</summary>
+        const float NaturalTread = 3f;
 
         /// <summary>Depth of a river bed below its banks, and of the water surface below the banks.</summary>
         public const int RiverBedDepth = 3;

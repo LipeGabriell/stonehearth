@@ -135,22 +135,23 @@ namespace Hearth.Client
             void LayOut(WaterFalls.Fall fall, int index)
             {
                 var top = new float3(fall.Top.x + 0.5f, fall.Top.y + 0.4f, fall.Top.z + 0.5f);
-                float height = top.y - fall.Landing;
                 int seed = fall.Top.x * 31 + fall.Top.z * 17 + fall.Top.y * 7;
 
-                // The falling water is one solid body, from the lip down to where it lands: slabs
-                // stacked without gaps (over a ledge a sheet as wide as the voxel, leaving from its
-                // edge and curving out; water already falling, a thick column). Bands of a lighter
-                // blue run down it, the water's flow, and quick white streaks down its face.
+                // The falling water is one solid body, from the cube of water it pours from down to
+                // where it lands: under a ledge's cube a block as wide as the cube and nearly as deep,
+                // standing against the cliff (no gap behind it, nothing open from the side, and the
+                // falls side by side touch, one curtain); water already falling, a thick column.
+                // Slabs of it in two blues, the bands running down; quick white streaks on its face.
                 bool ledge = fall.Lip.x != 0 || fall.Lip.y != 0;
                 float2 lip = fall.Lip;
                 const float Slab = 0.25f, Flow = 5.5f, Band = 1.4f;
-                float wide = ledge ? 0.98f : 0.6f, thick = ledge ? 0.36f : 0.6f;
-                bool alongX = ledge ? lip.x == 0 : true; // the sheet runs along the ledge
-                // Where the edge ends (no fall over the same edge beside it) the sheet reaches half a
-                // voxel on, so at a corner, where water pours over two faces, the two sheets cross
-                // and close the corner instead of leaving the diagonal empty.
-                float2 shift = float2.zero;
+                float wide = ledge ? 1f : 0.6f, thick = ledge ? 0.9f : 0.6f;
+                bool alongX = ledge ? lip.x == 0 : true; // the body runs along the ledge
+                // Against the cliff: its back on the face the water pours over.
+                float2 at = ledge ? lip * (0.5f - thick * 0.5f) : float2.zero;
+                // Where the edge ends (no fall over the same edge beside it) the body reaches half a
+                // voxel on, so at a corner, where water pours over two faces, the two cross and close
+                // the corner instead of leaving the diagonal empty.
                 if (ledge)
                 {
                     var along2 = new int2(-fall.Lip.y, fall.Lip.x);
@@ -158,16 +159,17 @@ namespace Hearth.Client
                     bool minus = SameEdge(fall.Top - new int3(along2.x, 0, along2.y), fall.Lip);
                     float reachPlus = plus ? 0f : 0.46f, reachMinus = minus ? 0f : 0.46f;
                     wide += reachPlus + reachMinus;
-                    shift = (float2)along2 * ((reachPlus - reachMinus) * 0.5f);
+                    at += (float2)along2 * ((reachPlus - reachMinus) * 0.5f);
                 }
+                // Level with the water it pours from, so the river runs on into it without a seam.
+                float start = fall.Surface > fall.Landing ? fall.Surface : fall.Top.y + 0.4f;
+                float height = start - fall.Landing;
                 float3 slabSize = alongX ? new float3(wide, Slab + 0.02f, thick) : new float3(thick, Slab + 0.02f, wide);
                 int slabs = (int)math.ceil(height / Slab);
                 for (int k = 0; k < slabs; k++)
                 {
-                    float y = top.y - (k + 0.5f) * Slab;
+                    float y = start - (k + 0.5f) * Slab;
                     if (y < fall.Landing) break;
-                    float drop = top.y - y;
-                    float2 at = ledge ? lip * 0.32f - lip * math.min(drop / 1.5f, 1f) * 0.4f + shift : float2.zero;
                     float band = (y + Time * Flow) / Band;
                     band -= math.floor(band);
                     Cube(band < 0.55f ? Blue : Light, new float3(top.x + at.x, y, top.z + at.y), slabSize);
@@ -176,13 +178,12 @@ namespace Hearth.Client
                 {
                     float life = Time * 1.6f + Hash(seed, s + 300);
                     life -= math.floor(life);
-                    float y = top.y - life * height;
+                    float y = start - life * height;
                     if (y < fall.Landing + 0.2f) continue;
-                    float drop = top.y - y;
-                    float2 at = ledge ? lip * 0.32f - lip * math.min(drop / 1.5f, 1f) * 0.4f - lip * (thick * 0.5f + 0.02f) : float2.zero;
+                    float2 face = ledge ? at - lip * (thick * 0.5f + 0.02f) : float2.zero;
                     float side = (Hash(seed, s + 320) - 0.5f) * (wide - 0.2f);
                     float2 across = alongX ? new float2(side, 0f) : new float2(0f, side);
-                    Cube(White, new float3(top.x + at.x + across.x, y, top.z + at.y + across.y), alongX ? new float3(0.12f, 0.5f, 0.06f) : new float3(0.06f, 0.5f, 0.12f));
+                    Cube(White, new float3(top.x + face.x + across.x, y, top.z + face.y + across.y), alongX ? new float3(0.12f, 0.5f, 0.06f) : new float3(0.06f, 0.5f, 0.12f));
                 }
 
                 // Where it lands, more the taller the fall: foam churning on the water, a crown of

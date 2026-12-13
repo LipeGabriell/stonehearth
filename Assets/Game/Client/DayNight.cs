@@ -92,8 +92,10 @@ namespace Hearth.Client
             Snow = Mathf.MoveTowards(Snow, snowing ? 1f : 0f, Mathf.Max(Time.deltaTime, 0.001f) * 0.2f * ease);
             Fog = Mathf.MoveTowards(Fog, foggy ? 1f : 0f, Mathf.Max(Time.deltaTime, 0.001f) * 0.15f * ease);
             // Fog closes the view in; the clear day's haze stays far off.
-            RenderSettings.fogStartDistance = Mathf.Lerp(140f, 25f, Fog);
-            RenderSettings.fogEndDistance = Mathf.Lerp(420f, 130f, Fog);
+            // The haze sits where the loaded world ends (the view distance), so its edge never shows.
+            float reach = GameSettings.ViewRadius / 6f;
+            RenderSettings.fogStartDistance = Mathf.Lerp(140f * reach, 25f, Fog);
+            RenderSettings.fogEndDistance = Mathf.Lerp(420f * reach, 130f, Fog);
             // Rain eases in and out over a few seconds: greyer sky, softer light, drops falling.
             // A storm pours harder than a shower.
             Rain = Mathf.MoveTowards(Rain, raining ? (stormy ? 1.6f : 1f) : 0f, Mathf.Max(Time.deltaTime, 0.001f) * 0.25f * ease);

@@ -94,7 +94,8 @@ namespace Hearth.Client
             reroll.style.alignItems = Align.FlexEnd;
             reroll.pickingMode = PickingMode.Ignore;
             long seed = GameBootstrap.Instance != null ? GameBootstrap.Instance.Seed : 0;
-            reroll.Add(Shadowed(Cozy.Text($"Semente {seed}", 12f, Cozy.Creme)));
+            string seedName = SeedOf(SeedText) == seed ? SeedText : seed.ToString();
+            reroll.Add(Shadowed(Cozy.Text($"Semente {seedName}", 12f, Cozy.Creme)));
             Button another = Cozy.Button("Outro mapa", () =>
             {
                 Sounds.Ui("confirm", 0.4f);

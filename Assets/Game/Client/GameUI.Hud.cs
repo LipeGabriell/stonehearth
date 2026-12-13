@@ -2242,7 +2242,8 @@ namespace Hearth.Client
                 if (t.Treaty)
                 {
                     double daysLeft = (t.TreatyDue - Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Seconds) / WorldTime.DayLength;
-                    var treaty = Cozy.Text($"Tratado de comércio · próximo pedido em {System.Math.Max(0, daysLeft):0.0} dias", 12f, Cozy.SageDark, bold: true);
+                    var treaty = Cozy.Text($"Tratado de comércio · preços 10% melhores, mercadores mais vezes · próximo pedido em {System.Math.Max(0, daysLeft):0.0} dias", 12f, Cozy.SageDark, bold: true);
+                    treaty.style.whiteSpace = WhiteSpace.Normal;
                     treaty.tooltip = "Preços 10% melhores, mercadores mais vezes.";
                     treaty.pickingMode = PickingMode.Position;
                     card.Add(treaty);

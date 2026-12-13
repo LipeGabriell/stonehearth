@@ -120,7 +120,7 @@ namespace Hearth.Client
             Add(summary);
             if (sp.Protected)
             {
-                var kept = Cozy.Text("Protegido", 12f, Cozy.Sage);
+                var kept = Cozy.Text("Protegido · a comida dura mais aqui", 12f, Cozy.Sage);
                 kept.tooltip = "Guardado do tempo e dos bichos: a comida dura mais aqui.";
                 kept.pickingMode = PickingMode.Position;
                 kept.style.marginTop = 2;

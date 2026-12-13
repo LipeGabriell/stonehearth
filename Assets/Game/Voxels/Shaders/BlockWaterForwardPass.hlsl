@@ -118,18 +118,22 @@ void HearthWater(float3 positionWS, float3 normalWS, inout URP_LIGHT_ACCUM4 colo
 
     // The current: the ripples' squares slide down the river, in half-block steps, and flecks
     // of foam ride along it (none on still water).
+    // Each half-block square reads the current once, at its middle, and is drawn whole: the
+    // pattern steps from square to square, never a speckle of pixels (a current read per pixel,
+    // times the game's time, gave every pixel its own fleck). The speed comes in quarter steps so
+    // neighbouring squares of one river move together.
+    float2 centre = (floor(positionWS.xz * 2.0) + 0.5) * 0.5;
     float2 flow = float2(0.0, 0.0);
     if (_WaterFlowSize.w > 0.5)
     {
-        float4 f = SAMPLE_TEXTURE2D_LOD(_WaterFlow, sampler_WaterFlow, positionWS.xz / _WaterFlowSize.xy, 0);
-        flow = (f.rg - 0.5) * 2.0 * _WaterFlowSize.z;
+        float4 f = SAMPLE_TEXTURE2D_LOD(_WaterFlow, sampler_WaterFlow, centre / _WaterFlowSize.xy, 0);
+        flow = round((f.rg - 0.5) * 2.0 * _WaterFlowSize.z * 4.0) * 0.25;
     }
-    float2 drift = positionWS.xz - flow * t;
+    float2 drift = centre - flow * t;
     float2 cell = floor(drift * 2.0);
-    float2 centre = (floor(positionWS.xz * 2.0) + 0.5) * 0.5;
     float h = HearthHash(cell);
     float speed = length(flow);
-    float fleck = step(0.965, HearthHash(cell * float2(1.3, 0.7) + 11.0)) * saturate(speed - 0.3);
+    float fleck = step(0.988, HearthHash(cell * float2(1.3, 0.7) + 11.0)) * saturate(speed - 0.3);
     color.rgb = lerp(color.rgb, float3(0.95, 0.98, 1.0), fleck * 0.55);
     color.a = saturate(color.a + fleck * 0.15);
 

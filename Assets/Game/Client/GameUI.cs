@@ -208,7 +208,17 @@ namespace Hearth.Client
             _menu.Add(card);
         }
 
-        long _newSeed = System.DateTime.Now.Ticks % 100000;
+        static string s_seedText = RandomSeedText();
+        long _newSeed = SeedOf(s_seedText);
+
+        /// <summary>The seed as the player typed it (a word or a number), shown on the banner
+        /// screen; empty once another map was drawn there.</summary>
+        public static string SeedText => s_seedText;
+        public static void ForgetSeedText(long seed) => s_seedText = seed.ToString();
+
+        /// <summary>A new seed to show: ten digits (a world among billions).</summary>
+        public static string RandomSeedText() =>
+            (1_000_000_000L + (long)(new System.Random().NextDouble() * 8_999_999_999L)).ToString();
 
         /// <summary>A typed seed: a number as it is; any other text hashed to one (FNV-1a), so a
         /// word always makes the same world.</summary>
@@ -216,10 +226,12 @@ namespace Hearth.Client
         {
             typed = (typed ?? "").Trim();
             if (typed.Length == 0) return 0;
-            if (long.TryParse(typed, out long n)) return System.Math.Abs(n);
+            // Digits are the number itself (up to 20 of them); anything else, a word, is hashed
+            // into the whole 64 bits ("Pedra" and "pedra" are the same world).
+            if (ulong.TryParse(typed, out ulong n)) return (long)n;
             ulong h = 1469598103934665603UL;
             foreach (char c in typed.ToLowerInvariant()) h = (h ^ c) * 1099511628211UL;
-            return (long)(h % 1000000000UL);
+            return (long)h;
         }
 
         /// <summary>
@@ -235,6 +247,15 @@ namespace Hearth.Client
             card.style.alignItems = Align.Center;
             card.Add(Cozy.Banner("Um mundo novo", 28f));
             void Redraw() => ShowNewWorld(next, back);
+            // What the chosen option changes, under its row (information, not instructions).
+            void Effect(string text)
+            {
+                var t = Cozy.Text(text, 12f, Cozy.InkSoft);
+                t.style.whiteSpace = WhiteSpace.Normal;
+                t.style.unityTextAlign = TextAnchor.MiddleCenter;
+                t.style.marginTop = 2;
+                card.Add(t);
+            }
             VisualElement Choices(string title)
             {
                 var r = Cozy.Row(6);
@@ -247,11 +268,11 @@ namespace Hearth.Client
             }
             var seedRow = Choices("Semente:");
             // Typed: a number is the seed itself; words make one (the same words, the same world).
-            var seedField = Cozy.Field(_newSeed.ToString(), 24, typed => _newSeed = SeedOf(typed));
+            var seedField = Cozy.Field(s_seedText, 24, typed => { s_seedText = typed; _newSeed = SeedOf(typed); });
             seedField.style.width = 150;
             seedField.tooltip = "Digite um número ou uma palavra";
             seedRow.Add(seedField);
-            seedRow.Add(Cozy.Button("Sortear", () => { _newSeed = (long)(UnityEngine.Random.value * 100000); Redraw(); }, Cozy.CreamDark, 13f));
+            seedRow.Add(Cozy.Button("Sortear", () => { s_seedText = RandomSeedText(); _newSeed = SeedOf(s_seedText); Redraw(); }, Cozy.CreamDark, 13f));
             card.Add(seedRow);
 
             var sizes = Choices("Mundo:");
@@ -263,9 +284,11 @@ namespace Hearth.Client
                 sizes.Add(b);
             }
             card.Add(sizes);
+            Effect(WorldSizes.Description(ChosenWorldSize));
 
 
             var hard = Choices("Dificuldade:");
+            string hardEffect = "";
             foreach ((string label, Difficulty d, string tip) in new[]
             {
                 ("Pacífico", Difficulty.Peaceful, "Sem ataques de orcs."),
@@ -277,8 +300,10 @@ namespace Hearth.Client
                 Button b = Cozy.Button(label, () => { ChosenDifficulty = level; Redraw(); }, ChosenDifficulty == d ? Cozy.Honey : Cozy.CreamDark, 13f);
                 b.tooltip = tip;
                 hard.Add(b);
+                if (ChosenDifficulty == d) hardEffect = tip;
             }
             card.Add(hard);
+            Effect(hardEffect);
 
             var origins = Choices("Origem:");
             foreach (ColonySetup.Origin origin in System.Enum.GetValues(typeof(ColonySetup.Origin)))
@@ -289,6 +314,7 @@ namespace Hearth.Client
                 origins.Add(b);
             }
             card.Add(origins);
+            Effect(Capitalised(ColonySetup.OriginDescription(ChosenOrigin)));
 
             var kits = Choices("Kit inicial:");
             foreach (ColonySetup.StartKit kit in System.Enum.GetValues(typeof(ColonySetup.StartKit)))
@@ -299,6 +325,7 @@ namespace Hearth.Client
                 kits.Add(b);
             }
             card.Add(kits);
+            Effect(Capitalised(ColonySetup.KitDescription(ChosenKit)));
 
             var buttons = Cozy.Row(10);
             buttons.style.marginTop = 18;
@@ -309,6 +336,8 @@ namespace Hearth.Client
             card.Add(buttons);
             _menu.Add(card);
         }
+
+        static string Capitalised(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0]) + s.Substring(1);
 
         Vector2 _settingsScroll;
 
@@ -398,12 +427,15 @@ namespace Hearth.Client
             Choice("Bordas suaves", "Suaviza os serrilhados nas bordas dos blocos.",
                 new[] { "Desligadas", "2×", "4×" }, GameSettings.Antialias >= 4 ? 2 : GameSettings.Antialias >= 2 ? 1 : 0,
                 i => GameSettings.Antialias = i == 2 ? 4 : i == 1 ? 2 : 1);
+            Choice("Distância de visão", "Até onde o mundo é carregado e desenhado em volta da câmera: Perto 64 blocos, Média 96, Longe 144, Muito longe 192. Mais longe pesa mais no computador.",
+                new[] { "Perto", "Média", "Longe", "Muito longe" }, GameSettings.ViewDistance, i => GameSettings.ViewDistance = i);
             Choice("Sombras", "Até onde as coisas fazem sombra. Desligar alivia bastante.",
                 new[] { "Desligadas", "Perto", "Média", "Longe" }, GameSettings.Shadows, i => GameSettings.Shadows = i);
             Choice("Limite de quadros", "Quantas imagens por segundo, no máximo.",
                 new[] { "Sem limite", "30", "60", "120" }, GameSettings.FrameCap switch { 30 => 1, 60 => 2, 120 => 3, _ => 0 },
                 i => GameSettings.FrameCap = i switch { 1 => 30, 2 => 60, 3 => 120, _ => 0 });
             OnOff("Sincronia vertical", "Acompanha a tela do monitor (sem rasgos na imagem).", GameSettings.VSync, on => GameSettings.VSync = on);
+            OnOff("Mostrar FPS", "Quadros por segundo e o quadro mais lento de cada meio segundo, no canto da tela (F3).", GameSettings.ShowFps, on => GameSettings.ShowFps = on);
 
             Section("Detalhes");
             OnOff("Plantas balançando", "Grama, flores, plantações, arbustos e árvores mexendo com o vento.", GameSettings.PlantSway, on => GameSettings.PlantSway = on);
@@ -579,8 +611,9 @@ namespace Hearth.Client
             info.style.flexShrink = 1;
             info.Add(Cozy.Text(name, 18f, Cozy.WoodDark, bold: true));
             VillagerStats stats = VillagerStats.FromLook(look);
-            var traitText = Cozy.Text($"{Traits.Name(trait)} · {Traits.Description(trait)}", 12f, Cozy.SageDark, bold: true);
-            traitText.style.whiteSpace = WhiteSpace.Normal;
+            var traitText = Cozy.Text(Traits.Name(trait), 12f, Cozy.SageDark, bold: true);
+            traitText.tooltip = Traits.Description(trait);
+            traitText.pickingMode = PickingMode.Position;
             info.Add(traitText);
             var chips = Cozy.Row(0);
             chips.style.marginTop = 4;
@@ -916,6 +949,7 @@ namespace Hearth.Client
             VisualElement picked = _root.panel.Pick(panelPos);
             PointerOverUI = picked != null && picked != _root && picked.pickingMode == PickingMode.Position;
 
+            UpdateFps();
             UpdateBannerChoice();
             if (!GameBootstrap.Playing || _hud.style.display == DisplayStyle.None) return;
             var world = World.DefaultGameObjectInjectionWorld;
@@ -934,6 +968,47 @@ namespace Hearth.Client
             if (_refresh > 0f) return;
             _refresh = 0.4f;
             using (s_hudMarker.Auto()) RefreshHud();
+        }
+
+        Label _fps;
+        int _fpsFrames;
+        float _fpsTime, _fpsWorst;
+
+        /// <summary>
+        /// The frames a second over each half second and the slowest frame in it (a hitch shows
+        /// there even when the average is high), in the lower left corner, on top of everything,
+        /// menus included. F3 or the settings turn it on and off.
+        /// </summary>
+        void UpdateFps()
+        {
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (keyboard != null && keyboard.f3Key.wasPressedThisFrame && !Cozy.Typing) GameSettings.ShowFps = !GameSettings.ShowFps;
+            if (_fps == null)
+            {
+                _fps = new Label();
+                _fps.pickingMode = PickingMode.Ignore;
+                _fps.style.position = Position.Absolute;
+                _fps.style.left = 8;
+                _fps.style.bottom = 6;
+                _fps.style.fontSize = 13;
+                _fps.style.color = Cozy.Creme;
+                _fps.style.unityFontStyleAndWeight = FontStyle.Bold;
+                _fps.style.backgroundColor = new Color(0.16f, 0.11f, 0.08f, 0.7f);
+                _fps.style.paddingLeft = _fps.style.paddingRight = 6;
+                _fps.style.paddingTop = _fps.style.paddingBottom = 2;
+                _root.Add(_fps);
+            }
+            if (_fps.parent != _root || _fps != _root[_root.childCount - 1]) { _fps.RemoveFromHierarchy(); _root.Add(_fps); }
+            _fps.style.display = GameSettings.ShowFps ? DisplayStyle.Flex : DisplayStyle.None;
+            float dt = Time.unscaledDeltaTime;
+            _fpsFrames++;
+            _fpsTime += dt;
+            _fpsWorst = Mathf.Max(_fpsWorst, dt);
+            if (_fpsTime < 0.5f) return;
+            _fps.text = $"{_fpsFrames / _fpsTime:0} FPS · pior {_fpsWorst * 1000f:0} ms";
+            _fpsFrames = 0;
+            _fpsTime = 0f;
+            _fpsWorst = 0f;
         }
 
         // Where the interface's time goes, for the profiler and the benchmarks.

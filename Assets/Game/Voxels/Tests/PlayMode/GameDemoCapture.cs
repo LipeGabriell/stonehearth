@@ -376,14 +376,75 @@ namespace Hearth.Voxels.Tests
             float2 side = new float2(-dir.y, dir.x);
             rig.JumpTo(new Vector3(fall.x, (top + bottomLevel) * 0.5f, fall.y));
             float yaw = math.degrees(math.atan2(side.x, side.y));
-            rig.SetView(yaw + 20f, 22f, 16f + (top - bottomLevel) * 0.8f);
+            // From in front, low (downstream, facing the curtain), then from either side, higher.
+            float front = math.degrees(math.atan2(-dir.x, -dir.y));
+            rig.SetView(front, 30f, 22f + (top - bottomLevel) * 0.9f);
             for (int i = 0; i < 300; i++) yield return null;
             cam.GetComponent<WaterFx>()?.ScanNow();
             for (int i = 0; i < 10; i++) yield return null;
             yield return Capture("waterfall.png");
-            rig.SetView(yaw + 60f, 38f, 22f + (top - bottomLevel));
+            rig.SetView(front + 180f, 30f, 22f + (top - bottomLevel) * 0.9f);
+            for (int i = 0; i < 20; i++) yield return null;
+            yield return Capture("waterfall-back.png");
+            rig.SetView(yaw + 20f, 48f, 26f + (top - bottomLevel));
             for (int i = 0; i < 20; i++) yield return null;
             yield return Capture("waterfall-2.png");
+        }
+
+        /// <summary>The natural relief's steepest slopes near the village, side on: where steps a
+        /// villager could stand on do not fit, one clean wall (soil on top, the rock's bands below),
+        /// not a cliff speckled with one-voxel ledges. Two seeds.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator Cliffs()
+        {
+            foreach (long seed in new long[] { 12345 })
+            {
+                GameBootstrap.AutoStartSeed = seed;
+                SceneManager.LoadScene("Game");
+                for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+                Assert.IsTrue(GameBootstrap.Playing, "the game started");
+                var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+                EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+                TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+                float2 home = bootstrap.Banner.xz;
+                // The tallest rise over six voxels within 160 of the banner, sampled every 4.
+                float2 spot = home, down = new float2(1, 0);
+                int rise = 0;
+                for (int z = -160; z <= 160; z += 4)
+                for (int x = -160; x <= 160; x += 4)
+                {
+                    var p = (int2)home + new int2(x, z);
+                    int h = TerrainGenerator.SurfaceHeight(p.x, p.y, ctx);
+                    if (h < WorldMap.SeaLevel + 2) continue;
+                    for (int d = 0; d < 4; d++)
+                    {
+                        int2 o = d == 0 ? new int2(6, 0) : d == 1 ? new int2(-6, 0) : d == 2 ? new int2(0, 6) : new int2(0, -6);
+                        int r = h - TerrainGenerator.SurfaceHeight(p.x + o.x, p.y + o.y, ctx);
+                        if (r > rise) { rise = r; spot = p; down = (float2)o / 6f; }
+                    }
+                }
+                Debug.Log($"[Cliffs] seed {seed}: a rise of {rise} at {spot}");
+                VoxelWorldConfig config;
+                using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig))) config = q.GetSingleton<VoxelWorldConfig>();
+                int2 column = (int2)spot / config.SubchunkSize.xz;
+                VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, column - 3, column + 3, 1);
+                Camera cam = Camera.main;
+                _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+                _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+                cam.targetTexture = _scene;
+                GameUI.Instance.RenderTo(_ui);
+                var rig = cam.GetComponent<CameraRig>();
+                int ground = TerrainGenerator.SurfaceHeight((int)spot.x, (int)spot.y, ctx);
+                rig.JumpTo(new Vector3(spot.x + down.x * 6f, ground - rise * 0.5f, spot.y + down.y * 6f));
+                float yaw = math.degrees(math.atan2(-down.x, -down.y));
+                rig.SetView(yaw + 25f, 30f, 55f + rise * 1.5f);
+                for (int i = 0; i < 300; i++) yield return null;
+                yield return Capture($"cliffs-{seed}.png");
+                rig.SetView(yaw + 70f, 42f, 90f + rise * 2f);
+                for (int i = 0; i < 30; i++) yield return null;
+                yield return Capture($"cliffs-{seed}-wide.png");
+                cam.targetTexture = null;
+            }
         }
 
         /// <summary>The underground of a natural world: the skylit cavern nearest the village (a

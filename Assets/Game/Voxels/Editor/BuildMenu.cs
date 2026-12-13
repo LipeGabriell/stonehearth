@@ -32,8 +32,24 @@ namespace Hearth.Voxels.EditorTools
         [MenuItem("Aconchego/Gerar e abrir build de desenvolvimento")]
         static void DevelopmentAndRun() => Build("Aconchego Desenvolvimento", "Builds/Dev", run: true);
 
-        /// <summary>For the command line (-executeMethod Hearth.Voxels.EditorTools.BuildMenu.BuildFinalFromCommandLine).</summary>
-        public static void BuildFinalFromCommandLine() => Build("Aconchego Final", "Builds/Final", run: false);
+        /// <summary>
+        /// For the command line (-executeMethod Hearth.Voxels.EditorTools.BuildMenu.BuildFinalFromCommandLine,
+        /// Tools/build/gerar-exe.ps1): into the folder after -aconchegoOut if given; quits with 1 if the
+        /// build fails, so a script can tell.
+        /// </summary>
+        public static void BuildFinalFromCommandLine() =>
+            EditorApplication.Exit(Build("Aconchego Final", OutFolder("Builds/Final"), run: false) ? 0 : 1);
+
+        public static void BuildDevFromCommandLine() =>
+            EditorApplication.Exit(Build("Aconchego Desenvolvimento", OutFolder("Builds/Dev"), run: false) ? 0 : 1);
+
+        static string OutFolder(string fallback)
+        {
+            string[] args = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++)
+                if (args[i] == "-aconchegoOut") return args[i + 1];
+            return fallback;
+        }
 
         /// <summary>
         /// The interface's panel settings as an asset in Resources (Client/Resources/HearthPanel):
@@ -57,13 +73,15 @@ namespace Hearth.Voxels.EditorTools
             Debug.Log("[Panel] " + path);
         }
 
-        static void Build(string profileName, string folder, bool run)
+        static bool Build(string profileName, string folder, bool run)
         {
             var profile = AssetDatabase.LoadAssetAtPath<BuildProfile>(Profiles + profileName + ".asset");
             if (profile == null)
             {
-                EditorUtility.DisplayDialog("Build", $"Perfil de build não encontrado: {Profiles}{profileName}.asset", "OK");
-                return;
+                Debug.LogError($"[Build] Perfil de build não encontrado: {Profiles}{profileName}.asset");
+                if (!Application.isBatchMode)
+                    EditorUtility.DisplayDialog("Build", $"Perfil de build não encontrado: {Profiles}{profileName}.asset", "OK");
+                return false;
             }
             string exe = Path.Combine(folder, "Aconchego.exe");
             var options = new BuildPlayerWithProfileOptions
@@ -77,10 +95,11 @@ namespace Hearth.Voxels.EditorTools
             if (summary.result == BuildResult.Succeeded)
             {
                 Debug.Log($"[Build] {profileName}: {summary.totalSize / (1024 * 1024)} MB em {summary.totalTime.TotalSeconds:0} s -> {Path.GetFullPath(exe)}");
-                if (!run) EditorUtility.RevealInFinder(Path.GetFullPath(exe));
+                if (!run && !Application.isBatchMode) EditorUtility.RevealInFinder(Path.GetFullPath(exe));
+                return true;
             }
-            else
-                Debug.LogError($"[Build] {profileName}: {summary.result}, {summary.totalErrors} erros (veja o Console).");
+            Debug.LogError($"[Build] {profileName}: {summary.result}, {summary.totalErrors} erros (veja o Console).");
+            return false;
         }
     }
 }

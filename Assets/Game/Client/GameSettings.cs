@@ -20,8 +20,8 @@ namespace Hearth.Client
 
         static Quality s_picture;
         static float s_volume, s_brightness, s_renderScale;
-        static int s_shadows, s_antialias, s_particles, s_frameCap;
-        static bool s_plantSway, s_windStreaks, s_clouds, s_cloudShadows, s_vsync;
+        static int s_shadows, s_antialias, s_particles, s_frameCap, s_viewDistance;
+        static bool s_plantSway, s_windStreaks, s_clouds, s_cloudShadows, s_vsync, s_showFps;
 
         static void Load()
         {
@@ -42,6 +42,8 @@ namespace Hearth.Client
             s_cloudShadows = PlayerPrefs.GetInt(Prefix + "cloudShadows", s_cloudShadows ? 1 : 0) != 0;
             s_vsync = PlayerPrefs.GetInt(Prefix + "vsync", 1) != 0;
             s_frameCap = PlayerPrefs.GetInt(Prefix + "frameCap", 0);
+            s_showFps = PlayerPrefs.GetInt(Prefix + "showFps", 1) != 0;
+            s_viewDistance = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "viewDistance", 1), 0, 3);
         }
 
         /// <summary>What a quality sets: sharpness, shadows (0 off .. 3 far), soft edges (1, 2, 4),
@@ -82,6 +84,8 @@ namespace Hearth.Client
             SaveInt("cloudShadows", s_cloudShadows ? 1 : 0);
             SaveInt("vsync", s_vsync ? 1 : 0);
             SaveInt("frameCap", s_frameCap);
+            SaveInt("showFps", s_showFps ? 1 : 0);
+            SaveInt("viewDistance", s_viewDistance);
             PlayerPrefs.Save();
         }
 
@@ -126,6 +130,12 @@ namespace Hearth.Client
         public static bool Clouds { get { Load(); return s_clouds; } set { Load(); s_clouds = value; Changed(); } }
         public static bool CloudShadows { get { Load(); return s_cloudShadows; } set { Load(); s_cloudShadows = value; Changed(); } }
         public static bool VSync { get { Load(); return s_vsync; } set { Load(); s_vsync = value; SaveAll(); Apply(); } }
+        /// <summary>How far the world is loaded and drawn around the camera: 0 near .. 3 very far.</summary>
+        public static int ViewDistance { get { Load(); return s_viewDistance; } set { Load(); s_viewDistance = Mathf.Clamp(value, 0, 3); SaveAll(); } }
+        /// <summary>The view distance in columns of chunks (16 blocks) around the camera.</summary>
+        public static int ViewRadius => ViewDistance switch { 0 => 4, 1 => 6, 2 => 9, _ => 12 };
+        /// <summary>The frames a second and the slowest frame, in a corner (F3).</summary>
+        public static bool ShowFps { get { Load(); return s_showFps; } set { Load(); s_showFps = value; SaveAll(); } }
         /// <summary>Frames a second at most (0: no cap).</summary>
         public static int FrameCap { get { Load(); return s_frameCap; } set { Load(); s_frameCap = value; SaveAll(); Apply(); } }
 

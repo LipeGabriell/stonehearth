@@ -37,7 +37,7 @@ namespace Hearth.Client
                 row.Add(Cozy.Icon(hens ? "icons/galinha" : "icons/ovelha", Cozy.Creme, 34f));
                 row.Add(Cozy.Text($"{animals} de {p.Cap} {(hens ? "galinhas" : "ovelhas")} · {p.Size.x} × {p.Size.y}", 16f, Cozy.Creme, bold: true));
                 Add(row);
-                var feed = Cozy.Text($"No cocho: {p.Feed} de grão", 12f, Cozy.InkSoft);
+                var feed = Cozy.Text($"No cocho: {p.Feed} de grão · uma ração por animal a cada manhã{(hens ? " · galinha alimentada põe um ovo" : " · ovelhas dão lã")}", 12f, Cozy.InkSoft);
                 feed.tooltip = "O fazendeiro traz; cada animal come uma ração por manhã" + (hens ? " e cada galinha alimentada põe um ovo." : ".");
                 feed.pickingMode = PickingMode.Position;
                 feed.style.whiteSpace = WhiteSpace.Normal;
@@ -71,6 +71,10 @@ namespace Hearth.Client
                     policy.Add(b);
                 }
                 Add(policy);
+                var outcome = Cozy.Text(p.Policy == SurplusPolicy.Sell ? "Os de sobra vão ao próximo comerciante"
+                    : p.Policy == SurplusPolicy.Slaughter ? "Os de sobra viram carne (e lã, das ovelhas)" : "Os de sobra vão embora para o mato", 12f, Cozy.InkSoft);
+                outcome.style.marginTop = 2;
+                Add(outcome);
                 Button undo = Cozy.Button(hens ? "Desfazer o galinheiro" : "Desfazer o pasto", () =>
                 {
                     // The animals go off into the wild; the fence stays, ready for something else.
@@ -125,6 +129,10 @@ namespace Hearth.Client
                 choices.Add(b);
             }
             Add(choices);
+            var yields = Cozy.Text("Galinhas: uma a cada 4 lugares, põem ovos · Ovelhas: uma a cada 8, dão lã", 12f, Cozy.InkSoft);
+            yields.style.whiteSpace = WhiteSpace.Normal;
+            yields.style.marginTop = 4;
+            Add(yields);
         }
 
         /// <summary>Captures: make the open fenced ground a pen (0 a coop, 1 a pasture).</summary>

@@ -31,8 +31,6 @@ namespace Hearth.Client
         public static GameBootstrap Instance { get; private set; }
 
         [SerializeField] int loadRadius = 4;
-        /// <summary>Chunks loaded around the camera while choosing (a square of 2r+1 on a side).</summary>
-        [SerializeField] int viewRadius = 6;
 
         Camera _camera;
         CameraRig _rig;
@@ -207,7 +205,8 @@ namespace Hearth.Client
         {
             if (!Choosing) return;
             long seed;
-            do seed = (long)(UnityEngine.Random.value * 100000); while (seed == _seed);
+            do seed = GameUI.SeedOf(GameUI.RandomSeedText()); while (seed == _seed);
+            GameUI.ForgetSeedText(seed);
             byte style;
             using (var q = World.DefaultGameObjectInjectionWorld.EntityManager.CreateEntityQuery(typeof(VoxelWorldConfig)))
                 style = q.IsEmpty ? _ui.ChosenStyle : q.GetSingleton<VoxelWorldConfig>().TerrainStyle;
@@ -368,6 +367,7 @@ namespace Hearth.Client
             var focus = new int2((int)math.floor(_rig.Focus.x), (int)math.floor(_rig.Focus.z));
             int2 centre = VoxelMath.FloorDiv(new int3(focus.x, 0, focus.y), new int3(width.x, 1, width.y)).xz;
 
+            int viewRadius = GameSettings.ViewRadius;
             int budget = 3;
             for (int r = 0; r <= viewRadius && budget > 0; r++)
             for (int dz = -r; dz <= r && budget > 0; dz++)
@@ -380,10 +380,34 @@ namespace Hearth.Client
                 budget--;
             }
 
+            // Dropped once well behind the camera; while playing, never the village's own ground
+            // nor where a villager is (their work may be out there).
             _far.Clear();
             foreach (int2 c in _streamed)
                 if (math.cmax(math.abs(c - centre)) > viewRadius + 3) _far.Add(c);
+            if (_far.Count > 0 && Playing) KeepNearVillage(em, config);
             foreach (int2 c in _far) Unload(em, config, c);
+        }
+
+        /// <summary>While playing, out of the columns about to be dropped: the village's
+        /// surroundings and two columns round each villager stay (their work may be out there).</summary>
+        void KeepNearVillage(EntityManager em, in VoxelWorldConfig config)
+        {
+            int2 size = config.SubchunkSize.xz;
+            int2 home = (int2)Banner.xz / size;
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<VillagerBody>());
+            using var places = q.ToComponentDataArray<VillagerBody>(Unity.Collections.Allocator.Temp);
+            for (int i = _far.Count - 1; i >= 0; i--)
+            {
+                int2 c = _far[i];
+                bool keep = math.cmax(math.abs(c - home)) <= loadRadius;
+                for (int v = 0; v < places.Length && !keep; v++)
+                {
+                    int2 at = new int2((int)math.floor(places[v].Position.x), (int)math.floor(places[v].Position.z)) / size;
+                    keep = math.cmax(math.abs(c - at)) <= 2;
+                }
+                if (keep) _far.RemoveAt(i);
+            }
         }
 
         /// <summary>Once the banner stands, keep only the village's surroundings loaded, as a saved
@@ -580,7 +604,7 @@ namespace Hearth.Client
 
         void Update()
         {
-            if (Choosing) StreamAroundView();
+            if (Choosing || Playing) StreamAroundView();
             if (_planting) ColonyRenderSystem.DrawBanner(Banner, Time.time);
             if (!Playing) return;
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
