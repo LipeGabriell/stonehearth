@@ -36,13 +36,10 @@ namespace Hearth.Voxels
         public byte Turn;
         public int3 Base;
         public int TrunkHeight;
-        /// <summary>Built from the older shapes (TreeShapesV16): a tree of a world made before
-        /// generator 18, which keeps the trees it was saved with.</summary>
-        public bool Old;
         public bool Exists => Kind != TreeKind.None;
-        public int Top => Base.y + Flora.ShapeHead(Old, Flora.ModelOf(this) * TreeShapes.Stride + 4) - 1;
+        public int Top => Base.y + Flora.ShapeHead(Flora.ModelOf(this) * TreeShapes.Stride + 4) - 1;
         /// <summary>Trunk width in columns, as its model has it (oaks 1, 2, 3, 4; others 1, 1, 2).</summary>
-        public int Trunk => Flora.TrunkOf(Kind, Size, Old);
+        public int Trunk => Flora.TrunkOf(Kind, Size);
         public bool BearsFruit => Kind == TreeKind.Apple || Kind == TreeKind.Orange;
         /// <summary>Logs it gives when felled.</summary>
         public int Logs => Size switch { TreeSize.Small => 2, TreeSize.Medium => 5, TreeSize.Large => 10, _ => 20 };
@@ -58,25 +55,22 @@ namespace Hearth.Voxels
     {
         public const int Grid = 5;
         /// <summary>Farthest a crown reaches sideways from its trunk's base column (an ancient oak's).</summary>
-        public const int CrownRadius = TreeShapesV16.MaxReach > TreeShapes.MaxReach ? TreeShapesV16.MaxReach : TreeShapes.MaxReach > 6 ? TreeShapes.MaxReach : 6;
+        public const int CrownRadius = TreeShapes.MaxReach > 6 ? TreeShapes.MaxReach : 6;
         /// <summary>Tallest tree, ground to top leaf.</summary>
-        public const int MaxHeight = TreeShapesV16.MaxHeight > TreeShapes.MaxHeight ? TreeShapesV16.MaxHeight : TreeShapes.MaxHeight > 17 ? TreeShapes.MaxHeight : 17;
+        public const int MaxHeight = TreeShapes.MaxHeight > 17 ? TreeShapes.MaxHeight : 17;
 
         /// <summary>How far past a rectangle of columns its trees' questions about the ground may
         /// reach (their crowns, their neighbours' trunks and branches): margin for site tables.</summary>
         public const int LookAround = 2 * CrownRadius + 6 * Grid;
 
-        public static int TrunkOf(TreeKind kind, TreeSize size, bool old = false) => ShapeHead(old, Model(kind, size, 0) * TreeShapes.Stride + 2);
+        public static int TrunkOf(TreeKind kind, TreeSize size) => ShapeHead(Model(kind, size, 0) * TreeShapes.Stride + 2);
 
-        /// <summary>Does this world grow the older trees (TreeShapesV16: worlds before generator 18)?</summary>
-        public static bool OldShapes(in TerrainContext ctx) => !TerrainGenerator.HalfBlockTrees(ctx.Map.Version);
+        /// <summary>A model header entry of the tree shapes. The tables are read in place: Burst
+        /// takes static readonly arrays, not references.</summary>
+        public static int ShapeHead(int i) => TreeShapes.Header[i];
 
-        /// <summary>A model header entry of the world's tree shapes (old: TreeShapesV16; both have one
-        /// layout). The tables are read in place: Burst takes static readonly arrays, not references.</summary>
-        public static int ShapeHead(bool old, int i) => old ? TreeShapesV16.Header[i] : TreeShapes.Header[i];
-
-        /// <summary>A box entry of the world's tree shapes.</summary>
-        public static sbyte ShapeBox(bool old, int i) => old ? TreeShapesV16.Boxes[i] : TreeShapes.Boxes[i];
+        /// <summary>A box entry of the tree shapes.</summary>
+        public static sbyte ShapeBox(int i) => TreeShapes.Boxes[i];
 
         /// <summary>Which of TreeShapes' models a tree is (only oaks grow ancient: the others come
         /// in three sizes, see TryTreeAlone).</summary>
@@ -96,13 +90,8 @@ namespace Hearth.Voxels
             return math.hash(new int4(cell, (int)(seedOffset.x * 977f), (int)salt * 31 + (int)(seedOffset.y * 613f)));
         }
 
-        /// <summary>Hash, mixed from generator 17 (TerrainGenerator.Mix): before, trees fell in
-        /// diagonal rows; older worlds keep theirs where they stood.</summary>
-        static uint Hash(int2 cell, in TerrainContext ctx, uint salt)
-        {
-            uint h = Hash(cell, ctx.SeedOffset, salt);
-            return TerrainGenerator.Ecosystem(ctx.Map.Version) ? TerrainGenerator.Mix(h) : h;
-        }
+        /// <summary>A mixed hash (TerrainGenerator.Mix): the plain vector hash put trees in diagonal rows.</summary>
+        static uint Hash(int2 cell, in TerrainContext ctx, uint salt) => TerrainGenerator.Mix(Hash(cell, ctx.SeedOffset, salt));
 
         static float Unit(uint h) => (h & 0xFFFFFF) / (float)0x1000000;
 
@@ -114,10 +103,9 @@ namespace Hearth.Voxels
         public static bool TryTree(int2 cell, in TerrainContext ctx, out TreeSite tree)
         {
             if (!TryTreeAlone(cell, ctx, out tree)) return false;
-            bool old = tree.Old;
             Roll me = RollCell(cell, ctx);
-            int reach = math.max(WoodReach(me.Size, old), CrownReach(me.Size, old));
-            int cells = (reach + math.max(WoodReach(TreeSize.Ancient, old), CrownReach(TreeSize.Ancient, old))) / (2 * Grid) + 2;
+            int reach = math.max(WoodReach(me.Size), CrownReach(me.Size));
+            int cells = (reach + math.max(WoodReach(TreeSize.Ancient), CrownReach(TreeSize.Ancient))) / (2 * Grid) + 2;
             for (int dz = -cells; dz <= cells; dz++)
             for (int dx = -cells; dx <= cells; dx++)
             {
@@ -128,7 +116,7 @@ namespace Hearth.Voxels
                 if (o.Rank < me.Rank || (o.Rank == me.Rank && (other.y < cell.y || (other.y == cell.y && other.x < cell.x)))) continue;
                 // Too far apart for their wood or crowns to meet (corners, doubled; slack for trunks).
                 int2 gap = math.abs(2 * (o.P - me.P));
-                int otherReach = math.max(WoodReach(o.Size, old), CrownReach(o.Size, old));
+                int otherReach = math.max(WoodReach(o.Size), CrownReach(o.Size));
                 if (math.cmax(gap) > reach + otherReach + 2 * Grid) continue;
                 if (!TryTreeAlone(other, ctx, out TreeSite n)) continue;
                 if (WoodMeets(tree, n) || Crowded(tree, n)) { tree = default; return false; }
@@ -174,22 +162,22 @@ namespace Hearth.Voxels
 
         /// <summary>How far a size's crown may reach from its trunk's middle, doubled: the widest of
         /// its models, of any kind.</summary>
-        static int CrownReach(TreeSize size, bool old)
+        static int CrownReach(TreeSize size)
         {
             int r = 0;
             for (int k = 0; k < TreeShapes.First.Length; k++)
             {
                 int first = TreeShapes.First[k] + math.min((int)size, TreeShapes.Sizes[k] - 1) * TreeShapes.Variants;
-                for (int v = 0; v < TreeShapes.Variants; v++) r = math.max(r, ModelCrown(first + v, old));
+                for (int v = 0; v < TreeShapes.Variants; v++) r = math.max(r, ModelCrown(first + v));
             }
             return r + 1;
         }
 
-        static int ModelCrown(int model, bool old)
+        static int ModelCrown(int model)
         {
-            int h = model * TreeShapes.Stride, c2 = ShapeHead(old, h + 2) - 1;
-            return math.max(math.max(math.abs(2 * ShapeHead(old, h + 5) - c2), math.abs(2 * ShapeHead(old, h + 6) - c2)),
-                            math.max(math.abs(2 * ShapeHead(old, h + 7) - c2), math.abs(2 * ShapeHead(old, h + 8) - c2))) + 1;
+            int h = model * TreeShapes.Stride, c2 = ShapeHead(h + 2) - 1;
+            return math.max(math.max(math.abs(2 * ShapeHead(h + 5) - c2), math.abs(2 * ShapeHead(h + 6) - c2)),
+                            math.max(math.abs(2 * ShapeHead(h + 7) - c2), math.abs(2 * ShapeHead(h + 8) - c2))) + 1;
         }
 
         /// <summary>Would these two crowns crowd each other: their trunks closer than a share of their
@@ -198,7 +186,7 @@ namespace Hearth.Voxels
         {
             int2 ma = 2 * a.Base.xz + (a.Trunk - 1), mb = 2 * b.Base.xz + (b.Trunk - 1);
             int d = math.cmax(math.abs(ma - mb));
-            int ra = ModelCrown(ModelOf(a), a.Old), rb = ModelCrown(ModelOf(b), b.Old);
+            int ra = ModelCrown(ModelOf(a)), rb = ModelCrown(ModelOf(b));
             float share = a.Size == TreeSize.Small || b.Size == TreeSize.Small ? 0.3f
                 : a.Size >= TreeSize.Large && b.Size >= TreeSize.Large ? 0.5f : 0.4f;
             if (a.Kind == TreeKind.Pine && b.Kind == TreeKind.Pine) share += 0.1f; // dense pines would read as one dark mass
@@ -207,31 +195,31 @@ namespace Hearth.Voxels
 
         /// <summary>How far a tree's wood may reach from its trunk's middle, doubled: the widest of
         /// its size's models, of any kind.</summary>
-        static int WoodReach(TreeSize size, bool old)
+        static int WoodReach(TreeSize size)
         {
             int r = 0;
             for (int k = 0; k < TreeShapes.First.Length; k++)
             {
                 int first = TreeShapes.First[k] + math.min((int)size, TreeShapes.Sizes[k] - 1) * TreeShapes.Variants;
-                for (int v = 0; v < TreeShapes.Variants; v++) r = math.max(r, ShapeHead(old, (first + v) * TreeShapes.Stride + 9));
+                for (int v = 0; v < TreeShapes.Variants; v++) r = math.max(r, ShapeHead((first + v) * TreeShapes.Stride + 9));
             }
             return r + 1;
         }
 
 
         /// <summary>Box i of a tree, turned and placed in the world (false: not wood).</summary>
-        public static int BoxCount(in TreeSite t) => ShapeHead(t.Old, ModelOf(t) * TreeShapes.Stride + 1);
+        public static int BoxCount(in TreeSite t) => ShapeHead(ModelOf(t) * TreeShapes.Stride + 1);
 
         public static bool WoodBox(in TreeSite t, int i, out int3 lo, out int3 hi)
         {
             int w = t.Trunk;
-            int b = (ShapeHead(t.Old, ModelOf(t) * TreeShapes.Stride) + i) * 7;
+            int b = (ShapeHead(ModelOf(t) * TreeShapes.Stride) + i) * 7;
             lo = hi = default;
-            if (ShapeBox(t.Old, b + 6) != TreeShapes.Wood) return false;
-            int2 a = Turned(new int2(ShapeBox(t.Old, b), ShapeBox(t.Old, b + 2)), w, t.Turn);
-            int2 c = Turned(new int2(ShapeBox(t.Old, b + 3), ShapeBox(t.Old, b + 5)), w, t.Turn);
-            lo = t.Base + new int3(math.min(a.x, c.x), ShapeBox(t.Old, b + 1), math.min(a.y, c.y));
-            hi = t.Base + new int3(math.max(a.x, c.x), ShapeBox(t.Old, b + 4), math.max(a.y, c.y));
+            if (ShapeBox(b + 6) != TreeShapes.Wood) return false;
+            int2 a = Turned(new int2(ShapeBox(b), ShapeBox(b + 2)), w, t.Turn);
+            int2 c = Turned(new int2(ShapeBox(b + 3), ShapeBox(b + 5)), w, t.Turn);
+            lo = t.Base + new int3(math.min(a.x, c.x), ShapeBox(b + 1), math.min(a.y, c.y));
+            hi = t.Base + new int3(math.max(a.x, c.x), ShapeBox(b + 4), math.max(a.y, c.y));
             return true;
         }
 
@@ -240,13 +228,13 @@ namespace Hearth.Voxels
         {
             cells.Clear();
             int n = BoxCount(t), w = t.Trunk;
-            int first = ShapeHead(t.Old, ModelOf(t) * TreeShapes.Stride);
+            int first = ShapeHead(ModelOf(t) * TreeShapes.Stride);
             for (int i = 0; i < n; i++)
             {
                 int b = (first + i) * 7;
-                if (ShapeBox(t.Old, b + 6) != TreeShapes.Fruit) continue;
-                int2 a = Turned(new int2(ShapeBox(t.Old, b), ShapeBox(t.Old, b + 2)), w, t.Turn);
-                cells.Add(t.Base + new int3(a.x, ShapeBox(t.Old, b + 1), a.y));
+                if (ShapeBox(b + 6) != TreeShapes.Fruit) continue;
+                int2 a = Turned(new int2(ShapeBox(b), ShapeBox(b + 2)), w, t.Turn);
+                cells.Add(t.Base + new int3(a.x, ShapeBox(b + 1), a.y));
             }
         }
 
@@ -254,14 +242,14 @@ namespace Hearth.Voxels
         public static bool Touches(in TreeSite t, int3 lo, int3 hi)
         {
             int n = BoxCount(t), w = t.Trunk;
-            int first = ShapeHead(t.Old, ModelOf(t) * TreeShapes.Stride);
+            int first = ShapeHead(ModelOf(t) * TreeShapes.Stride);
             for (int i = 0; i < n; i++)
             {
                 int b = (first + i) * 7;
-                int2 a = Turned(new int2(ShapeBox(t.Old, b), ShapeBox(t.Old, b + 2)), w, t.Turn);
-                int2 e = Turned(new int2(ShapeBox(t.Old, b + 3), ShapeBox(t.Old, b + 5)), w, t.Turn);
-                int3 blo = t.Base + new int3(math.min(a.x, e.x), ShapeBox(t.Old, b + 1), math.min(a.y, e.y));
-                int3 bhi = t.Base + new int3(math.max(a.x, e.x), ShapeBox(t.Old, b + 4), math.max(a.y, e.y));
+                int2 a = Turned(new int2(ShapeBox(b), ShapeBox(b + 2)), w, t.Turn);
+                int2 e = Turned(new int2(ShapeBox(b + 3), ShapeBox(b + 5)), w, t.Turn);
+                int3 blo = t.Base + new int3(math.min(a.x, e.x), ShapeBox(b + 1), math.min(a.y, e.y));
+                int3 bhi = t.Base + new int3(math.max(a.x, e.x), ShapeBox(b + 4), math.max(a.y, e.y));
                 if (math.all(blo <= hi) && math.all(lo <= bhi)) return true;
             }
             return false;
@@ -338,9 +326,8 @@ namespace Hearth.Voxels
                     Variant = variant,
                     Turn = turn,
                     Base = new int3(p.x, column.Surface + 1, p.y),
-                    Old = OldShapes(ctx),
                 };
-                tree.TrunkHeight = ShapeHead(tree.Old, ModelOf(tree) * TreeShapes.Stride + 3);
+                tree.TrunkHeight = ShapeHead(ModelOf(tree) * TreeShapes.Stride + 3);
                 if (Level(p, tree.Trunk, column.Surface, ctx) && AboveGround(tree, ctx)) return true;
                 if (size == TreeSize.Small) { tree = default; return false; }
             }
@@ -393,29 +380,29 @@ namespace Hearth.Voxels
         /// <summary>The block a tree puts in a voxel, or Air. These blocks are what villagers bump
         /// into and fell; the tree is drawn by its voxel-art model over them.</summary>
         public static ushort TreeBlock(in TreeSite tree, int3 v) =>
-            ShapeBlock(ModelOf(tree), tree.Turn, tree.Trunk, v - tree.Base, LeafBlock(tree.Kind), tree.Old);
+            ShapeBlock(ModelOf(tree), tree.Turn, tree.Trunk, v - tree.Base, LeafBlock(tree.Kind));
 
         /// <summary>A tree model's block at d (from its trunk's corner block, in the world, turned):
         /// turned back about the trunk's middle, then looked up in its boxes. Wood (logs) wins over
         /// a fruit, a fruit over leaves (the tree's own leaf block).</summary>
-        public static ushort ShapeBlock(int model, int turn, int trunk, int3 d, ushort leafBlock, bool old = false)
+        public static ushort ShapeBlock(int model, int turn, int trunk, int3 d, ushort leafBlock)
         {
             // (The shape tables are read in place: Burst takes static readonly arrays, not references to them.)
             int h = model * TreeShapes.Stride;
-            if (d.y < 0 || d.y >= ShapeHead(old, h + 4)) return BlockIds.Air;
+            if (d.y < 0 || d.y >= ShapeHead(h + 4)) return BlockIds.Air;
             // Offsets from the trunk's middle, doubled to stay whole; turning back is (x, z) -> (-z, x).
             int2 q = 2 * d.xz - (trunk - 1);
             for (int i = 0; i < turn; i++) q = new int2(-q.y, q.x);
             int2 l = (q + (trunk - 1)) / 2;
-            if (l.x < ShapeHead(old, h + 5) || l.x > ShapeHead(old, h + 6)
-                || l.y < ShapeHead(old, h + 7) || l.y > ShapeHead(old, h + 8)) return BlockIds.Air;
-            int first = ShapeHead(old, h), count = ShapeHead(old, h + 1);
+            if (l.x < ShapeHead(h + 5) || l.x > ShapeHead(h + 6)
+                || l.y < ShapeHead(h + 7) || l.y > ShapeHead(h + 8)) return BlockIds.Air;
+            int first = ShapeHead(h), count = ShapeHead(h + 1);
             bool leaves = false, fruit = false;
             for (int b = first * 7, end = (first + count) * 7; b < end; b += 7)
             {
-                if (l.x < ShapeBox(old, b) || l.x > ShapeBox(old, b + 3) || d.y < ShapeBox(old, b + 1)
-                    || d.y > ShapeBox(old, b + 4) || l.y < ShapeBox(old, b + 2) || l.y > ShapeBox(old, b + 5)) continue;
-                sbyte kind = ShapeBox(old, b + 6);
+                if (l.x < ShapeBox(b) || l.x > ShapeBox(b + 3) || d.y < ShapeBox(b + 1)
+                    || d.y > ShapeBox(b + 4) || l.y < ShapeBox(b + 2) || l.y > ShapeBox(b + 5)) continue;
+                sbyte kind = ShapeBox(b + 6);
                 if (kind == TreeShapes.Wood) return BlockIds.Log;
                 if (kind == TreeShapes.Fruit) fruit = true;
                 else leaves = true;
@@ -475,12 +462,12 @@ namespace Hearth.Voxels
         public static void Box(in TreeSite t, int i, out int3 lo, out int3 hi, out ushort block)
         {
             int w = t.Trunk;
-            int b = (ShapeHead(t.Old, ModelOf(t) * TreeShapes.Stride) + i) * 7;
-            int2 a = Turned(new int2(ShapeBox(t.Old, b), ShapeBox(t.Old, b + 2)), w, t.Turn);
-            int2 c = Turned(new int2(ShapeBox(t.Old, b + 3), ShapeBox(t.Old, b + 5)), w, t.Turn);
-            lo = t.Base + new int3(math.min(a.x, c.x), ShapeBox(t.Old, b + 1), math.min(a.y, c.y));
-            hi = t.Base + new int3(math.max(a.x, c.x), ShapeBox(t.Old, b + 4), math.max(a.y, c.y));
-            sbyte kind = ShapeBox(t.Old, b + 6);
+            int b = (ShapeHead(ModelOf(t) * TreeShapes.Stride) + i) * 7;
+            int2 a = Turned(new int2(ShapeBox(b), ShapeBox(b + 2)), w, t.Turn);
+            int2 c = Turned(new int2(ShapeBox(b + 3), ShapeBox(b + 5)), w, t.Turn);
+            lo = t.Base + new int3(math.min(a.x, c.x), ShapeBox(b + 1), math.min(a.y, c.y));
+            hi = t.Base + new int3(math.max(a.x, c.x), ShapeBox(b + 4), math.max(a.y, c.y));
+            sbyte kind = ShapeBox(b + 6);
             block = kind == TreeShapes.Wood ? BlockIds.Log : kind == TreeShapes.Fruit ? BlockIds.Fruit : LeafBlock(t.Kind);
         }
     }

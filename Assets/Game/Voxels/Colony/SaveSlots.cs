@@ -132,7 +132,6 @@ namespace Hearth.Village
         /// <summary>Every save under the root, the newest first.</summary>
         public static List<SaveInfo> List(string root)
         {
-            Migrate(root);
             var saves = new List<SaveInfo>();
             if (!Directory.Exists(root)) return saves;
             foreach (string folder in Directory.GetDirectories(root))
@@ -147,20 +146,6 @@ namespace Hearth.Village
             }
             saves.Sort((x, y) => y.Saved.CompareTo(x.Saved));
             return saves;
-        }
-
-        /// <summary>A save from before named saves (the files right in the root) becomes "Vila".</summary>
-        public static void Migrate(string root)
-        {
-            if (!GameSave.Exists(root)) return;
-            string name = FreeName(root, "Vila");
-            string folder = FolderFor(root, name);
-            Directory.CreateDirectory(folder);
-            foreach (string file in new[] { "world.vox", "colony.json" })
-                File.Move(Path.Combine(root, file), Path.Combine(folder, file));
-            var meta = new MetaDto { name = name, village = name, day = 0, people = 0, auto = false };
-            meta.saved = File.GetLastWriteTimeUtc(Path.Combine(folder, "colony.json")).ToString("o", CultureInfo.InvariantCulture);
-            File.WriteAllText(Path.Combine(folder, MetaFile), JsonUtility.ToJson(meta));
         }
 
         /// <summary>Throw a save away (the player asked, from the menu).</summary>

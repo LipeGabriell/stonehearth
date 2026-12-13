@@ -160,44 +160,5 @@ namespace Hearth.Voxels.Tests
             }
         }
 
-        /// <summary>The trees in half-block voxels grow in worlds made from generator 18; a world
-        /// saved before keeps the trees it had (TreeShapesV16), so nothing it built lands inside a
-        /// tree that changed shape.</summary>
-        [Test]
-        public void OlderWorlds_KeepTheirTrees_NewWorldsGrowTheNewOnes()
-        {
-            using var before = new TestTerrain(12345, 256, 17);
-            using var now = new TestTerrain(12345, 256);
-            Assert.IsTrue(Flora.OldShapes(before.Context));
-            Assert.IsFalse(Flora.OldShapes(now.Context));
-            int seen = 0;
-            for (int cz = 4; cz < 48 && seen < 20; cz++)
-            for (int cx = 4; cx < 48 && seen < 20; cx++)
-            {
-                if (!Flora.TryTreeAlone(new int2(cx, cz), before.Context, out TreeSite t)) continue;
-                Assert.IsTrue(t.Old, "an older world's tree");
-                int model = Flora.ModelOf(t);
-                Assert.AreEqual(TreeShapesV16.Header[model * TreeShapesV16.Stride + 3], t.TrunkHeight, "its trunk as the old tree had it");
-                // Every block the tree puts in the world is the old model's.
-                for (int i = 0; i < Flora.BoxCount(t); i++)
-                {
-                    Flora.Box(t, i, out int3 lo, out int3 hi, out ushort block);
-                    if (block == BlockIds.Log) Assert.AreEqual(BlockIds.Log, Flora.TreeBlock(t, lo), "its wood where the old model has it");
-                }
-                Assert.AreEqual(TreeShapesV16.Header[model * TreeShapesV16.Stride + 1], Flora.BoxCount(t));
-                seen++;
-            }
-            Assert.Greater(seen, 5, "trees grow in the older world");
-            seen = 0;
-            for (int cz = 4; cz < 48 && seen < 20; cz++)
-            for (int cx = 4; cx < 48 && seen < 20; cx++)
-            {
-                if (!Flora.TryTreeAlone(new int2(cx, cz), now.Context, out TreeSite t)) continue;
-                Assert.IsFalse(t.Old);
-                Assert.AreEqual(TreeShapes.Header[Flora.ModelOf(t) * TreeShapes.Stride + 1], Flora.BoxCount(t));
-                seen++;
-            }
-            Assert.Greater(seen, 5, "trees grow in the new world");
-        }
     }
 }

@@ -27,35 +27,10 @@ namespace Hearth.Voxels
         public const byte Reed = 3, Fern = 4, LilyPad = 5;
         public const int Tufts = 3, Flowers = 5, Sprouts = 2, Reeds = 3, Ferns = 2, LilyPads = 2;
 
-        public static bool TryPlant(int2 column, in TerrainContext ctx, out GroundPlant plant)
-        {
-            if (TerrainGenerator.Ecosystem(ctx.Map.Version)) return TryPlantByTheRiver(column, ctx, out plant);
-            plant = default;
-            uint h = math.hash(new int4(column, (int)(ctx.SeedOffset.x * 977f), (int)(ctx.SeedOffset.y * 613f) ^ 0x6C0E));
-            float r = (h & 0xFFFFFF) / (float)0x1000000;
-            float2 fp = column;
-            float meadow = noise.snoise(fp * 0.045f + ctx.SeedOffset * 3.1f + 17.3f);
-            byte kind;
-            if (r < 0.06f) kind = Tuft;
-            else if (r < 0.06f + (meadow > 0.35f ? 0.05f : 0.004f)) kind = Flower;
-            else if (r < 0.075f + (meadow > 0.35f ? 0.05f : 0.004f)) kind = Sprout;
-            else return false;
-
-            TerrainColumn c = TerrainGenerator.Column(column.x, column.y, ctx);
-            if (c.HasWater || c.Rocky || c.Biome == Biome.Desert) return false;
-            if (c.Biome == Biome.Cold && kind != Tuft) kind = Tuft;
-            // A patch of flowers is mostly one colour (one per 12 x 12 columns), a few others in it.
-            uint v = h >> 24;
-            uint patch = math.hash(new int3((int2)math.floor(fp / 12f), (int)(ctx.SeedOffset.x * 31f)));
-            byte variant = kind == Flower
-                ? (byte)((v % 4 == 0 ? v : patch) % Flowers)
-                : (byte)(v % (kind == Tuft ? Tufts : Sprouts));
-            plant = new GroundPlant { Cell = new int3(column.x, c.Surface + 1, column.y), Kind = kind, Variant = variant };
-            return true;
-        }
+        public static bool TryPlant(int2 column, in TerrainContext ctx, out GroundPlant plant) => TryPlantByTheRiver(column, ctx, out plant);
 
         /// <summary>
-        /// Generator 17: the ground's plants follow a logic, as an ecosystem would.
+        /// The ground's plants follow a logic, as an ecosystem would.
         /// - Grass grows in clumps (a fine noise gathers it), thick in damp meadows and by the water,
         ///   thin on dry high ground, little in the shade of the woods (the same field the trees
         ///   grow thick in).

@@ -94,7 +94,7 @@ namespace Hearth.Voxels.Tests
                              || c.Boulder && c.WaterTop > int.MinValue; // a rock in a river: the river's level
                 heights[i] = river ? c.WaterTop + TerrainGenerator.RiverWaterDepth : c.Surface - c.RockHeight; // boulders: the ground under them
             }
-            TerrainPreview.Stats stats = TerrainPreview.Measure(heights, size, TerrainGenerator.Mountains(terrain.Map.Version));
+            TerrainPreview.Stats stats = TerrainPreview.Measure(heights, size, true);
             heights.Dispose();
             UnityEngine.Debug.Log($"[terrain seed {seed}] {stats}");
 

@@ -160,7 +160,6 @@ namespace Hearth.Client
             if (query.IsEmpty) return;
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             WorldMap map = ctx.Map;
-            if (!TerrainGenerator.Ecosystem(map.Version)) return;
             int2 home = WorldMap.CellOf(new float2(focus.x, focus.z));
             int cells = (int)(Reach / WorldMap.CellSize) + 1;
             for (int dz = -cells; dz <= cells && _fish.Count < MostFish; dz++)

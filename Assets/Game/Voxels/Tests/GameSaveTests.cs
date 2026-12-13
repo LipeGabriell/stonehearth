@@ -156,28 +156,6 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void ASaveFromBeforeNamedSaves_BecomesTheSaveVila()
-        {
-            string root = Path.Combine(Path.GetTempPath(), "aconchego-migrate-test");
-            if (Directory.Exists(root)) Directory.Delete(root, true);
-            try
-            {
-                Directory.CreateDirectory(root);
-                File.WriteAllText(Path.Combine(root, "world.vox"), "w");
-                File.WriteAllText(Path.Combine(root, "colony.json"), "{}");
-                var list = SaveSlots.List(root);
-                Assert.AreEqual(1, list.Count);
-                Assert.AreEqual("Vila", list[0].Name);
-                Assert.IsFalse(File.Exists(Path.Combine(root, "colony.json")), "moved into its folder");
-                Assert.AreEqual("w", File.ReadAllText(Path.Combine(list[0].Folder, "world.vox")));
-            }
-            finally
-            {
-                if (Directory.Exists(root)) Directory.Delete(root, true);
-            }
-        }
-
-        [Test]
         public void AGame_SavesAndLoads_WithItsVillageIntact()
         {
             string folder = Path.Combine(Path.GetTempPath(), "aconchego-save-test");

@@ -33,7 +33,6 @@ namespace Hearth.Voxels
 
         /// <summary>Drainage area, in map cells, from which a stream becomes a river: generator 15
         /// (only the big rivers of the lowlands) and from 16 on (streams born up in the hills).</summary>
-        public const float LegacyRiverMinFlow = 400f;
         public const float RiverMinFlow = 48f;
 
         [ReadOnly] public NativeArray<float> Height;
@@ -57,10 +56,6 @@ namespace Hearth.Voxels
         public int Version;
         /// <summary>Drainage area from which a stream is a river, for this map's version.</summary>
         public float MinRiverFlow;
-
-        /// <summary>Rivers run along the terraces (RiverIn/Out/Drop) rather than cutting their
-        /// own level from the smooth height.</summary>
-        public bool RiversFollowTerraces => Version >= 16;
 
         public bool IsCreated => Height.IsCreated;
 
@@ -97,33 +92,31 @@ namespace Hearth.Voxels
         {
             int2 size = math.max(new int2(4), worldSizeInVoxels / CellSize);
             int n = size.x * size.y;
-            bool follow = version >= 16;
             var map = new WorldMap
             {
                 Height = new NativeArray<float>(n, allocator),
                 Flow = new NativeArray<float>(n, allocator),
                 Downstream = new NativeArray<int>(n, allocator),
-                RiverIn = new NativeArray<int>(follow ? n : 0, allocator),
-                RiverOut = new NativeArray<int>(follow ? n : 0, allocator),
-                RiverDrop = new NativeArray<float>(follow ? n : 0, allocator),
-                RiverNear = new NativeArray<byte>(TerrainGenerator.Ecosystem(version) ? n : 0, allocator),
+                RiverIn = new NativeArray<int>(n, allocator),
+                RiverOut = new NativeArray<int>(n, allocator),
+                RiverDrop = new NativeArray<float>(n, allocator),
+                RiverNear = new NativeArray<byte>(n, allocator),
                 Size = size,
                 CoastSide = PickCoastSide(seed),
                 Version = version,
-                MinRiverFlow = follow ? RiverMinFlow : LegacyRiverMinFlow,
+                MinRiverFlow = RiverMinFlow,
             };
             float2 seedOffset = TerrainGenerator.SeedOffset(seed);
             JobHandle built = new BuildWorldMapJob
             {
                 Size = size,
                 SeedOffset = seedOffset,
-                Mountains = TerrainGenerator.Mountains(version),
+                Mountains = true,
                 CoastSide = map.CoastSide,
                 Height = map.Height,
                 Flow = map.Flow,
                 Downstream = map.Downstream,
             }.Schedule();
-            if (follow)
             {
                 built = new BuildRiverLevelsJob
                 {
@@ -169,13 +162,9 @@ namespace Hearth.Voxels
         {
             float drop = RiverDrop[i];
             if (drop > 1f) return RiverIn[i];
-            // Generator 17: one clean line across the river where it drops; past it everything is
-            // at the lower level, cut back into the upper ground (the notch the waterfall sits in).
-            if (TerrainGenerator.Ecosystem(Version)) return t < drop ? RiverIn[i] : RiverOut[i];
-            float margin = 6f / math.max(lengthInVoxels, 1f);
-            if (t < drop - margin) return RiverIn[i];
-            if (t > drop + margin) return RiverOut[i];
-            return math.clamp(groundIndex, RiverOut[i], RiverIn[i]);
+            // One clean line across the river where it drops; past it everything is at the lower
+            // level, cut back into the upper ground (the notch the waterfall sits in).
+            return t < drop ? RiverIn[i] : RiverOut[i];
         }
 
         /// <summary>One of the four world edges, from the seed (SplitMix64, so every seed bit matters).</summary>
@@ -529,13 +518,11 @@ namespace Hearth.Voxels
                 int i = order[k];
                 int r = Downstream[i];
                 TerrainGenerator.RiverSegment(map, i, SeedOffset, out float2 a, out float2 b);
-                // Generator 17: the ground is read across the whole bed, banks included (the lowest
+                // The ground is read across the whole bed, banks included (the lowest
                 // of the middle and both banks), so the river steps down as soon as any of it would
                 // hang over lower ground: it cuts back into the cliff, its waterfall in a notch,
                 // instead of running out over the edge.
-                float2 across = TerrainGenerator.Ecosystem(Version)
-                    ? math.normalizesafe(new float2(a.y - b.y, b.x - a.x)) * (map.RiverHalfWidth(i) + TerrainGenerator.RiverBanks + 1f)
-                    : float2.zero;
+                float2 across = math.normalizesafe(new float2(a.y - b.y, b.x - a.x)) * (map.RiverHalfWidth(i) + TerrainGenerator.RiverBanks + 1f);
                 int level = math.max(math.min(Ground(a, across, ctx), arriving[i]), Shore);
                 int now = level;
                 float drop = 2f;

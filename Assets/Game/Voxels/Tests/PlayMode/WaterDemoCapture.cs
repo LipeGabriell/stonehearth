@@ -152,7 +152,6 @@ namespace Hearth.Voxels.Tests
             VoxelWorldBootstrap.CreateWorld(em, config);
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             WorldMap map = ctx.Map;
-            Assert.IsTrue(map.RiversFollowTerraces);
 
             float2 middle = (float2)(config.WorldSizeInColumns * config.SubchunkSize.xz) / 2f;
             int best = -1;

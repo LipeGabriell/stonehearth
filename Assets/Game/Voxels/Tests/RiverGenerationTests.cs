@@ -19,7 +19,6 @@ namespace Hearth.Voxels.Tests
             foreach (ulong seed in Seeds)
             {
                 using var map = WorldMap.Create(seed, Size, Allocator.TempJob);
-                Assert.IsTrue(map.RiversFollowTerraces);
                 int rivers = 0, drops = 0;
                 for (int i = 0; i < map.Height.Length; i++)
                 {
@@ -112,49 +111,7 @@ namespace Hearth.Voxels.Tests
             }
         }
 
-        /// <summary>A hash of a medium world's columns at a generator version.</summary>
-        static ulong TerrainHash(ulong seed, int version)
-        {
-            using var map = WorldMap.Create(seed, Size, Allocator.TempJob, version);
-            TerrainContext ctx = TerrainContext.For(seed, map);
-            using NativeArray<TerrainColumn> columns = TerrainPreview.ComputeColumns(ctx, int2.zero, Size, 1, Allocator.TempJob);
-            ulong h = 1469598103934665603UL;
-            for (int i = 0; i < columns.Length; i++)
-            {
-                TerrainColumn c = columns[i];
-                h = (h ^ (ulong)(uint)c.Surface) * 1099511628211UL;
-                h = (h ^ (ulong)(uint)c.WaterTop) * 1099511628211UL;
-                h = (h ^ (ulong)(uint)c.CaveFloor) * 1099511628211UL;
-                h = (h ^ (ulong)(uint)c.CaveHeight) * 1099511628211UL;
-                h = (h ^ (ulong)(c.Clay ? 1 : 0) ^ ((ulong)c.Biome << 8)) * 1099511628211UL;
-            }
-            return h;
-        }
-
-        /// <summary>The exact terrain of generator 15 for a medium world of seed 777, hashed with
-        /// the code from before rivers followed the terraces: old saves keep their world.</summary>
-        [Test]
-        public void Version15_GeneratesExactlyTheTerrainItAlwaysDid()
-        {
-            Assert.IsTrue(TerrainGenerator.Supports(15));
-            using (var map = WorldMap.Create(777, Size, Allocator.TempJob, 15))
-            {
-                Assert.IsFalse(map.RiversFollowTerraces);
-                Assert.AreEqual(WorldMap.LegacyRiverMinFlow, map.MinRiverFlow);
-            }
-            Assert.AreEqual(0x63057CEB2F8C0EFEUL, TerrainHash(777, 15), "version 15 terrain changed: worlds saved with it would no longer match their edits");
-        }
-
-        /// <summary>Generator 16 (rivers following the terraces, before the mountains), hashed as
-        /// it was generated: worlds made with it keep their world.</summary>
-        [Test]
-        public void Version16_GeneratesExactlyTheTerrainItAlwaysDid()
-        {
-            Assert.IsTrue(TerrainGenerator.Supports(16));
-            Assert.AreEqual(0x70BD3F8CAD577136UL, TerrainHash(777, 16), "version 16 terrain changed: worlds saved with it would no longer match their edits");
-        }
-
-        /// <summary>Generator 17: mountains stand out. Up a mountain the levels come in half steps,
+        /// <summary>Mountains stand out. Up a mountain the levels come in half steps,
         /// so the highest ground climbs through many ledges; the peaks are snowy, their slopes rock.</summary>
         [Test]
         public void Mountains_RiseInHalfSteps_ToSnowyPeaks()
@@ -165,7 +122,6 @@ namespace Hearth.Voxels.Tests
             foreach (ulong seed in Seeds)
             {
                 using var map = WorldMap.Create(seed, size, Allocator.TempJob);
-                Assert.IsTrue(TerrainGenerator.Mountains(map.Version));
                 TerrainContext ctx = TerrainContext.For(seed, map);
                 using NativeArray<TerrainColumn> columns = TerrainPreview.ComputeColumns(ctx, int2.zero, size, 2, Allocator.TempJob);
                 foreach (TerrainColumn c in columns)

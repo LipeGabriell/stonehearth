@@ -19,12 +19,6 @@ namespace Hearth.Client
         const int Region = 32;
         const float Reach = 96f;
         const float TreeScale = 5f;     // trees: half a block per voxel (their models' detail)
-        const float OldTreeScale = 10f; // the old trees (worlds of generators 15 and 16): a block per voxel
-
-        /// <summary>Worlds made by terrain generators 15 and 16 keep the trees they were made with
-        /// (their saves store only the edits to the trees' blocks): drawn from flora_v16/ at a block
-        /// per voxel, their shapes in TreeShapesV16. Set when such a world is loaded.</summary>
-        public static bool OldTrees;
         const float BushScale = 2f;     // bushes: a fifth of a block per voxel
 
         struct Site
@@ -51,7 +45,7 @@ namespace Hearth.Client
         {
             string kind = t.Kind switch { TreeKind.Pine => "pine", TreeKind.Birch => "birch", TreeKind.Apple => "apple", TreeKind.Orange => "orange", _ => "oak" };
             int size = t.Kind == TreeKind.Oak ? (int)t.Size : math.min((int)t.Size, 2);
-            return $"{(OldTrees ? "flora_v16" : "flora")}/{kind}_{SizeNames[size]}_{t.Variant % TreeShapes.Variants}";
+            return $"flora/{kind}_{SizeNames[size]}_{t.Variant % TreeShapes.Variants}";
         }
 
         readonly List<int3> _fruit = new List<int3>();
@@ -189,13 +183,6 @@ namespace Hearth.Client
         public static Matrix4x4 TreeMatrix(in TreeSite t)
         {
             float half = t.Trunk * 0.5f;
-            if (OldTrees)
-            {
-                var foot = new Vector3(t.Base.x + half, t.Base.y - 0.5f, t.Base.z + half);
-                float c0 = (t.Trunk - 1) * 0.5f;
-                return Matrix4x4.TRS(foot, Quaternion.Euler(0f, t.Turn * 90f, 0f), Vector3.one)
-                    * Matrix4x4.TRS(new Vector3(-c0, 0f, -c0), Quaternion.identity, Vector3.one * OldTreeScale);
-            }
             // The model's voxels are half a block: its trunk spans voxels 0 .. 2w-1 (its middle a
             // quarter block in from each voxel's centre) and its voxel row 0 fills the foot block's
             // lower half.
