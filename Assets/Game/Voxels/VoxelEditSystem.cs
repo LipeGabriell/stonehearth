@@ -68,7 +68,11 @@ namespace Hearth.Voxels
                 // Water: building into it pushes it up one voxel (what does not fit is lost), and
                 // any change wakes the water around, so digging next to a river lets it flow.
                 if (edit.Block != BlockIds.Air)
+                {
                     DisplaceWater(em, world.LoadedSubchunks, config, edit.Voxel);
+                    world.WaterChanged.Add(sub); // the water pushed up (and the edit's own) is the loaded one now
+                    world.WaterChanged.Add(VoxelMath.WorldToSubchunk(edit.Voxel + new int3(0, 1, 0), size));
+                }
                 if (hasWater)
                 {
                     WaterAccess.Wake(water.Active, edit.Voxel);

@@ -31,6 +31,8 @@ namespace Hearth.Voxels
         Entity _entity;
         WaterState _owned;
         bool _springsBuilt;
+        /// <summary>How many springs are the rivers' heads (those after are dams').</summary>
+        int _heads;
         double _pendingSteps;
         BufferLookup<VoxelCell> _cells;
         BufferLookup<WaterCell> _water;
@@ -79,7 +81,20 @@ namespace Hearth.Voxels
             if (!_springsBuilt)
             {
                 BuildSprings(TerrainContext.For(config.Seed, map), _owned.Springs);
+                _heads = _owned.Springs.Length;
                 _springsBuilt = true;
+            }
+            // Springs from a save (dams), after the rivers' own.
+            if (world.PendingSprings.IsCreated && world.PendingSprings.Length > 0)
+            {
+                for (int i = 0; i < world.PendingSprings.Length; i++)
+                {
+                    WaterSpring spring = world.PendingSprings[i];
+                    bool there = false;
+                    for (int j = 0; j < _owned.Springs.Length; j++) there |= _owned.Springs[j].Voxel.Equals(spring.Voxel);
+                    if (!there) _owned.Springs.Add(spring);
+                }
+                world.PendingSprings.Clear();
             }
 
             _cells.Update(ref state);
@@ -91,6 +106,7 @@ namespace Hearth.Voxels
                 Cells = _cells,
                 Water = _water,
                 Dirty = _dirty,
+                Changed = world.WaterChanged,
                 Blocks = registry.Value,
                 Map = map,
                 Config = config,
@@ -135,6 +151,7 @@ namespace Hearth.Voxels
             }
             waterState.Active = _owned.Active;
             waterState.Springs = _owned.Springs;
+            waterState.HeadSprings = _heads;
             waterState.FlowProbes = _owned.FlowProbes;
             state.EntityManager.SetComponentData(_entity, waterState);
         }
@@ -166,6 +183,8 @@ namespace Hearth.Voxels
         [ReadOnly] public BufferLookup<VoxelCell> Cells;
         public BufferLookup<WaterCell> Water;
         public ComponentLookup<WaterMeshDirty> Dirty;
+        /// <summary>Subchunks whose water changed (VoxelWorldState.WaterChanged).</summary>
+        public NativeParallelHashSet<int3> Changed;
         [ReadOnly] public BlobAssetReference<BlockDefinitionsBlob> Blocks;
         [ReadOnly] public WorldMap Map;
         public VoxelWorldConfig Config;
@@ -220,6 +239,7 @@ namespace Hearth.Voxels
             Dirty.SetComponentEnabled(entity, true);
             // A change on a border also changes which water faces the neighbour shows.
             int3 sub = VoxelMath.WorldToSubchunk(voxel, Config.SubchunkSize);
+            if (Changed.IsCreated) Changed.Add(sub);
             int3 local = voxel - sub * Config.SubchunkSize;
             int3 size = Config.SubchunkSize;
             for (int axis = 0; axis < 3; axis++)

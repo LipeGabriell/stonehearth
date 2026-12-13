@@ -118,5 +118,18 @@ namespace Hearth.Voxels
 
         /// <summary>Regions (see <see cref="Exploration"/>) the villagers have seen underground.</summary>
         public NativeParallelHashSet<int3> Explored;
+
+        /// <summary>Water that differs from what generating a subchunk (with its edits) makes, kept
+        /// for subchunks not loaded (recorded as they unload, or read from a save) and put back as
+        /// they load (see <see cref="WaterKeep"/>); with its index by subchunk.</summary>
+        public NativeHashMap<VoxelDeltaKey, byte> WaterKept;
+        public NativeParallelMultiHashMap<int3, int> WaterKeptIndex;
+
+        /// <summary>Loaded subchunks whose water changed since they were made: what is recorded
+        /// when they unload and when the game is saved.</summary>
+        public NativeParallelHashSet<int3> WaterChanged;
+
+        /// <summary>Springs read from a save (dams), for the water simulation to take on.</summary>
+        public NativeList<WaterSpring> PendingSprings;
     }
 }

@@ -1439,6 +1439,8 @@ namespace Hearth.Voxels
 
         [ReadOnly] public NativeHashMap<VoxelDeltaKey, ushort> Deltas;
         [ReadOnly] public NativeParallelMultiHashMap<int3, int> DeltaIndex;
+        [ReadOnly] public NativeHashMap<VoxelDeltaKey, byte> WaterKept;
+        [ReadOnly] public NativeParallelMultiHashMap<int3, int> WaterKeptIndex;
 
         public VoxelWorldConfig Config;
         [ReadOnly] public TerrainContext Context;
@@ -1459,6 +1461,17 @@ namespace Hearth.Voxels
                     if (block != BlockIds.Air)
                         water[local] = default; // something was built where generated water stood
                 } while (DeltaIndex.TryGetNextValue(out local, ref it));
+            }
+
+            // The water as it was left (a dam's reservoir, a drained pool), kept or saved.
+            if (WaterKeptIndex.IsCreated && WaterKeptIndex.TryGetFirstValue(coord, out int kept, out var kit))
+            {
+                do
+                {
+                    byte amount = WaterKept[new VoxelDeltaKey(coord, kept)];
+                    water[kept] = new WaterCell { Amount = amount };
+                    anyWater |= amount > 0;
+                } while (WaterKeptIndex.TryGetNextValue(out kept, ref kit));
             }
 
             DynamicBuffer<WaterCell> waterBuffer = WaterCells[Entities[i]];

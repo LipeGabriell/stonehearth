@@ -50,6 +50,10 @@ namespace Hearth.Voxels
                 Deltas = new NativeHashMap<VoxelDeltaKey, ushort>(1024, Allocator.Persistent),
                 DeltaIndex = new NativeParallelMultiHashMap<int3, int>(1024, Allocator.Persistent),
                 Explored = new NativeParallelHashSet<int3>(1024, Allocator.Persistent),
+                WaterKept = new NativeHashMap<VoxelDeltaKey, byte>(256, Allocator.Persistent),
+                WaterKeptIndex = new NativeParallelMultiHashMap<int3, int>(256, Allocator.Persistent),
+                WaterChanged = new NativeParallelHashSet<int3>(64, Allocator.Persistent),
+                PendingSprings = new NativeList<WaterSpring>(4, Allocator.Persistent),
             };
 
             _stateEntity = em.CreateEntity(
@@ -70,6 +74,10 @@ namespace Hearth.Voxels
             if (_owned.Deltas.IsCreated) _owned.Deltas.Dispose();
             if (_owned.DeltaIndex.IsCreated) _owned.DeltaIndex.Dispose();
             if (_owned.Explored.IsCreated) _owned.Explored.Dispose();
+            if (_owned.WaterKept.IsCreated) _owned.WaterKept.Dispose();
+            if (_owned.WaterKeptIndex.IsCreated) _owned.WaterKeptIndex.Dispose();
+            if (_owned.WaterChanged.IsCreated) _owned.WaterChanged.Dispose();
+            if (_owned.PendingSprings.IsCreated) _owned.PendingSprings.Dispose();
 
             // The world map lives on the config entity; this system outlives every reader of it.
             using var maps = state.EntityManager.CreateEntityQuery(typeof(WorldMapData));
@@ -101,6 +109,9 @@ namespace Hearth.Voxels
                 int3 coord = unloads[i].Coord;
                 if (!loaded.TryGetValue(coord, out Entity entity))
                     continue;
+                // Its water, where it changed, is kept for when it loads again.
+                if (_owned.WaterChanged.Remove(coord))
+                    WaterKeep.Record(em, coord, entity, _owned, config, TerrainContext.For(config.Seed, SystemAPI.GetSingleton<WorldMapData>().Map));
                 loaded.Remove(coord);
                 em.DestroyEntity(entity);
                 SubchunkDirty.MarkFaceNeighbours(em, loaded, coord);
@@ -159,6 +170,8 @@ namespace Hearth.Voxels
                 WaterCells = _water,
                 Deltas = _owned.Deltas,
                 DeltaIndex = _owned.DeltaIndex,
+                WaterKept = _owned.WaterKept,
+                WaterKeptIndex = _owned.WaterKeptIndex,
                 Config = config,
                 Context = ctx,
             };
@@ -166,6 +179,10 @@ namespace Hearth.Voxels
             // loaded it. Spreading generation across frames is a later, measured change.
             state.Dependency = job.Schedule(entities.Length, 1, state.Dependency);
             state.Dependency.Complete();
+            // Kept water is in them now: from here their water is the loaded one (recorded again
+            // when they unload or the game is saved).
+            for (int i = 0; i < coords.Length; i++)
+                if (WaterKeep.Forget(_owned, coords[i])) _owned.WaterChanged.Add(coords[i]);
 
             ctx.Sites.Dispose();
             entities.Dispose();

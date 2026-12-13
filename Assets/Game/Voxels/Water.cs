@@ -76,5 +76,8 @@ namespace Hearth.Voxels
         public NativeParallelHashMap<int3, int> FlowProbes;
         /// <summary>Steps run since the world started; also alternates the lateral order to avoid bias.</summary>
         public long Step;
+        /// <summary>The first this many springs are the rivers' heads (made from the seed); the rest
+        /// are dams' (saved with the game).</summary>
+        public int HeadSprings;
     }
 }

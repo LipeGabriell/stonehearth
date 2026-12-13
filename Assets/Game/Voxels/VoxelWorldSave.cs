@@ -30,6 +30,9 @@ namespace Hearth.Voxels
     {
         public VoxelWorldConfig Config;
         public List<VoxelEdit> Edits = new List<VoxelEdit>();
+        /// <summary>Water as it was left where it moved (format 3), and the dams' springs.</summary>
+        public List<WaterEdit> Water = new List<WaterEdit>();
+        public List<WaterSpring> Springs = new List<WaterSpring>();
     }
 
     /// <summary>
@@ -40,7 +43,7 @@ namespace Hearth.Voxels
     public static class VoxelWorldSave
     {
         const uint Magic = 0x584F5648; // "HVOX" little-endian
-        public const int FormatVersion = 2;
+        public const int FormatVersion = 3;
 
         /// <summary>Snapshot the config and the delta store of a running world.</summary>
         public static VoxelWorldSaveData Capture(EntityManager em)
@@ -58,6 +61,8 @@ namespace Hearth.Voxels
                     + VoxelMath.LocalFromIndex(key.LocalIndex, config.SubchunkSize);
                 data.Edits.Add(new VoxelEdit(voxel, pair.Value));
             }
+
+            WaterKeep.Capture(em, data.Water, data.Springs);
 
             // Stable order, so the same world always writes the same bytes.
             data.Edits.Sort((a, b) =>
@@ -80,6 +85,7 @@ namespace Hearth.Voxels
                 VoxelWorldBootstrap.RequestEdit(em, edit.Voxel, edit.Block);
                 if (edit.Block == BlockIds.Road) RoadIndex.Mark(em);
             }
+            WaterKeep.Restore(em, data.Water, data.Springs);
         }
 
         public static void Write(Stream stream, VoxelWorldSaveData data)
@@ -105,6 +111,22 @@ namespace Hearth.Voxels
                 writer.Write(edit.Voxel.y);
                 writer.Write(edit.Voxel.z);
                 writer.Write(edit.Block);
+            }
+            writer.Write(data.Water.Count);
+            foreach (WaterEdit w in data.Water)
+            {
+                writer.Write(w.Voxel.x);
+                writer.Write(w.Voxel.y);
+                writer.Write(w.Voxel.z);
+                writer.Write(w.Amount);
+            }
+            writer.Write(data.Springs.Count);
+            foreach (WaterSpring s in data.Springs)
+            {
+                writer.Write(s.Voxel.x);
+                writer.Write(s.Voxel.y);
+                writer.Write(s.Voxel.z);
+                writer.Write(s.RatePerStep);
             }
         }
 
@@ -139,6 +161,17 @@ namespace Hearth.Voxels
                 var voxel = new int3(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
                 data.Edits.Add(new VoxelEdit(voxel, reader.ReadUInt16()));
             }
+            int waters = reader.ReadInt32();
+            if (waters < 0)
+                throw new InvalidDataException("Corrupt voxel save: negative water count.");
+            data.Water.Capacity = waters;
+            for (int i = 0; i < waters; i++)
+                data.Water.Add(new WaterEdit { Voxel = new int3(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32()), Amount = reader.ReadByte() });
+            int springs = reader.ReadInt32();
+            if (springs < 0)
+                throw new InvalidDataException("Corrupt voxel save: negative spring count.");
+            for (int i = 0; i < springs; i++)
+                data.Springs.Add(new WaterSpring { Voxel = new int3(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32()), RatePerStep = reader.ReadByte() });
             VoxelWorldBootstrap.Validate(data.Config);
             return data;
         }

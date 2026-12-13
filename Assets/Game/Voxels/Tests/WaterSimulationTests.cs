@@ -61,6 +61,64 @@ namespace Hearth.Voxels.Tests
             }
         }
 
+        /// <summary>Water that moved is saved and comes back: water set in a dug pocket of deep
+        /// rock, a dam's spring; saved, read into a fresh world, the pocket's subchunk loaded: the
+        /// water is there as it was, and the spring is back after the rivers' own.</summary>
+        [Test]
+        public void MovedWater_AndDamSprings_SurviveSaveAndLoad()
+        {
+            int3 origin = VoxelMath.SubchunkOrigin(Deep, new int3(16));
+            var pocket = origin + new int3(4, 6, 4);
+            VoxelWorldBootstrap.RequestEdit(_em, pocket, BlockIds.Air);
+            Tick();
+            VoxelWorldBootstrap.RequestWater(_em, pocket, 40);
+            Tick();
+            Assert.IsTrue(VoxelWorldBootstrap.TryGetWater(_em, pocket, out byte before));
+            Assert.Greater(before, 0, "water in the pocket");
+            using (var q = _em.CreateEntityQuery(typeof(VoxelWorldState)))
+            {
+                VoxelWorldState state = q.GetSingleton<VoxelWorldState>();
+                Assert.IsTrue(state.WaterChanged.Contains(Deep), "the pocket's subchunk is marked as changed");
+            }
+            var dam = new WaterSpring { Voxel = origin + new int3(9, 9, 9), RatePerStep = 48 };
+            using (var q = _em.CreateEntityQuery(typeof(WaterState)))
+            {
+                WaterState ws = q.GetSingleton<WaterState>();
+                ws.Springs.Add(dam);
+            }
+            byte[] bytes;
+            using (var stream = new System.IO.MemoryStream())
+            {
+                VoxelWorldSaveData data = VoxelWorldSave.Capture(_em);
+                Assert.IsTrue(data.Water.Exists(w => w.Voxel.Equals(pocket)), "the save holds the pocket's water");
+                Assert.IsTrue(data.Springs.Exists(sp => sp.Voxel.Equals(dam.Voxel)), "and the dam's spring");
+                VoxelWorldSave.Write(stream, data);
+                bytes = stream.ToArray();
+            }
+            _world.Dispose();
+
+            var config = VoxelWorldBootstrap.DefaultConfig(5);
+            config.WorldSizeInColumns = new int2(4, 4);
+            _world = new Unity.Entities.World("WaterAfterLoad");
+            _em = _world.EntityManager;
+            _world.CreateSystem<BlockRegistrySystem>();
+            _streaming = _world.CreateSystem<SubchunkStreamingSystem>();
+            _edit = _world.CreateSystem<VoxelEditSystem>();
+            _water = _world.CreateSystem<WaterSimulationSystem>();
+            VoxelWorldSave.Restore(_em, VoxelWorldSave.Read(new System.IO.MemoryStream(bytes)));
+            VoxelWorldBootstrap.RequestLoad(_em, Deep);
+            Tick();
+            Assert.IsTrue(VoxelWorldBootstrap.TryGetWater(_em, pocket, out byte after));
+            Assert.Greater(after, 0, "the pocket's water came back");
+            using (var q = _em.CreateEntityQuery(typeof(WaterState)))
+            {
+                WaterState ws = q.GetSingleton<WaterState>();
+                bool back = false;
+                for (int i = ws.HeadSprings; i < ws.Springs.Length; i++) back |= ws.Springs[i].Voxel.Equals(dam.Voxel);
+                Assert.IsTrue(back, "the dam's spring is back, after the rivers' own");
+            }
+        }
+
         void Carve(int3 min, int3 max)
         {
             for (int x = min.x; x <= max.x; x++)
@@ -266,5 +324,6 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(VoxelWorldBootstrap.TryGetWater(em, new int3(column.x, WorldMap.SeaWaterTop, column.y), out seaSurface));
             Assert.AreEqual(Water.Max, seaSurface, "the sea stays full");
         }
+    
     }
 }
