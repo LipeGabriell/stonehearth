@@ -108,6 +108,12 @@ namespace Hearth.Voxels.Mechanics
                     em.SetComponentData(entity, wheel);
                     source.Output = math.min(source.Capacity, wheel.Smoothed);
                 }
+                else if (PartCatalog.IsWindmill(part.Kind))
+                {
+                    Windmill mill = em.GetComponentData<Windmill>(entity);
+                    source.Output = ReadWindmill(em, part, ref mill, dt) * source.Capacity;
+                    em.SetComponentData(entity, mill);
+                }
                 else
                 {
                     source.Output = source.Capacity;
@@ -201,6 +207,43 @@ namespace Hearth.Voxels.Mechanics
 
         /// <summary>Power from the water that fell through the wheel since the last read:
         /// units × one voxel of drop each, per second, in voxels of water dropping one voxel per second.</summary>
+        /// <summary>
+        /// What share of its capacity a windmill gives now: the wind's strength, times how squarely
+        /// it blows into the sails (along the axle, from either side), times how exposed the place
+        /// is (the land) and how much reaches it past what stands upwind (walls, houses, trees,
+        /// cliffs). The land and the things upwind are looked at again every few seconds and when the
+        /// wind turns; the power follows over a second or two.
+        /// </summary>
+        static float ReadWindmill(EntityManager em, in MechanicalPart part, ref Windmill mill, float dt)
+        {
+            using var windQuery = em.CreateEntityQuery(typeof(WindState));
+            if (windQuery.IsEmpty) { mill.Smoothed = 0f; return 0f; }
+            WindState wind = windQuery.GetSingleton<WindState>();
+            double now = 0;
+            using (var clock = em.CreateEntityQuery(typeof(Hearth.Village.WorldTime)))
+                if (!clock.IsEmpty) now = clock.GetSingleton<Hearth.Village.WorldTime>().Seconds;
+            float turned = math.abs(math.atan2(math.sin(wind.Angle - mill.LookedAngle), math.cos(wind.Angle - mill.LookedAngle)));
+            if (now >= mill.NextLook || turned > 0.2f)
+            {
+                VoxelReader w = VoxelReader.Create(em);
+                TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+                mill.Exposure = WindField.Exposure(part.Anchor, ctx);
+                // Upwind of the sails' square, not through the mill's own blocks, and across the
+                // whole of it: a low wall shades a small mill, not the top of a great one.
+                float2 dir = wind.Direction;
+                int sails = PartCatalog.SailRadiusOf(part.Kind);
+                int3 front = part.Anchor + new int3((int)math.round(-dir.x * (sails + 1)), 0, (int)math.round(-dir.y * (sails + 1)));
+                mill.Shelter = WindField.Shelter(ref w, front, dir, sails - 1);
+                mill.NextLook = now + 4.0;
+                mill.LookedAngle = wind.Angle;
+            }
+            float3 axle = math.mul(Directions.Rotation(part.Orientation), new float3(1f, 0f, 0f));
+            float facing = math.abs(math.dot(math.normalizesafe(axle.xz), wind.Direction));
+            float target = math.saturate(wind.Strength * facing * mill.Exposure * mill.Shelter);
+            mill.Smoothed = math.lerp(mill.Smoothed, target, math.saturate(dt / WheelSmoothing));
+            return mill.Smoothed;
+        }
+
         static void ReadWheel(in MechanicalPart part, ref WaterWheel wheel, WaterState water, float stepsPerSecond,
             NativeList<int3> footprint)
         {
@@ -345,7 +388,7 @@ namespace Hearth.Voxels.Mechanics
             {
                 em.AddComponentData(part, new PowerSource
                 {
-                    Capacity = kind == PartKind.WaterWheel ? PartCatalog.WheelCapacity : PartCatalog.CrankPower,
+                    Capacity = kind == PartKind.WaterWheel ? PartCatalog.WheelCapacity : PartCatalog.IsWindmill(kind) ? PartCatalog.WindCapacityOf(kind) : PartCatalog.CrankPower,
                 });
             }
             if (kind == PartKind.WaterWheel)
@@ -354,6 +397,8 @@ namespace Hearth.Voxels.Mechanics
                 long step = waterQuery.IsEmpty ? 0 : waterQuery.GetSingleton<WaterState>().Step;
                 em.AddComponentData(part, new WaterWheel { LastWaterStep = step });
             }
+            if (PartCatalog.IsWindmill(kind))
+                em.AddComponentData(part, new Windmill());
             if (PartCatalog.IsMachine(kind))
                 em.AddComponentData(part, new Machine { Recipe = PartCatalog.RecipeOf(kind) });
             if (kind == PartKind.Window || kind == PartKind.Door)

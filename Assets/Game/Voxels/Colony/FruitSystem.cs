@@ -1,20 +1,26 @@
 using System.Collections.Generic;
 using Hearth.Voxels;
+using Hearth.Voxels.Construction;
 using Unity.Entities;
 using Unity.Mathematics;
 
 namespace Hearth.Village
 {
     /// <summary>
-    /// Fruit grows back on the fruit trees round the village. Each morning, every picked fruit cell
-    /// of a fruit tree still standing within reach of the banner bears again with an even chance,
-    /// so a picked tree fills up over a day or two. The trees are found again from the world
-    /// generator (they keep no state of their own) and the fruit are blocks, so the world's own save
-    /// keeps what was picked and what grew back.
+    /// Fruit grows on the fruit trees round the village, morning by morning: an empty fruit cell
+    /// flowers (with an even chance), a flower sets green fruit the next morning, green fruit
+    /// ripens the morning after; ripe fruit is there to pick, and left on the tree it falls in a few
+    /// days (a quarter of it each morning) to lie on the ground at the tree's foot, where anyone can
+    /// gather it, until it rots away like any food left out (Spoilage). Only near the village: trees
+    /// further off keep what they had. The trees are found again from the world generator (they
+    /// keep no state of their own) and the fruit are blocks, so the world's own save keeps each
+    /// fruit's stage.
     /// </summary>
     public partial class FruitSystem : SystemBase
     {
         const int Reach = 64;
+        /// <summary>Chance a ripe fruit falls on a given morning.</summary>
+        public const float FallChance = 0.25f;
         int _lastDay = -1;
         readonly List<int3> _cells = new List<int3>();
 
@@ -35,7 +41,8 @@ namespace Hearth.Village
             Regrow(SystemAPI.GetSingleton<ColonyBanner>().Cell, day);
         }
 
-        /// <summary>Let the picked fruit round a spot grow back, each with an even chance.</summary>
+        /// <summary>One morning for the fruit round a spot: flowers, sets, ripens, falls. Returns
+        /// how many cells changed.</summary>
         public int Regrow(int3 around, int day)
         {
             EntityManager em = EntityManager;
@@ -43,20 +50,59 @@ namespace Hearth.Village
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             int2 c0 = (int2)math.floor((float2)(around.xz - Reach) / Flora.Grid);
             int2 c1 = (int2)math.floor((float2)(around.xz + Reach) / Flora.Grid);
-            int grown = 0;
+            int changed = 0;
             foreach (TreeSite t in TreeScanJob.Scan(ctx, c0, c1))
             {
                 if (!t.BearsFruit || !reader.IsLoaded(t.Base) || reader.Block(t.Base) != BlockIds.Log) continue;
                 Flora.FruitCells(t, _cells);
+                Item item = t.Kind == TreeKind.Orange ? Item.Orange : Item.Apple;
                 foreach (int3 c in _cells)
                 {
-                    if (!reader.IsLoaded(c) || reader.Block(c) != BlockIds.Air) continue;
-                    if ((math.hash(new int4(c, day)) & 1) != 0) continue;
-                    VoxelWorldBootstrap.RequestEdit(em, c, BlockIds.Fruit);
-                    grown++;
+                    if (!reader.IsLoaded(c)) continue;
+                    ushort now = reader.Block(c);
+                    ushort next = now;
+                    uint h = TerrainGenerator.Mix(math.hash(new int4(c, day)));
+                    if (now == BlockIds.Air) { if ((h & 1) == 0) next = BlockIds.FruitFlower; }
+                    else if (now == BlockIds.FruitFlower) next = BlockIds.FruitGreen;
+                    else if (now == BlockIds.FruitGreen) next = BlockIds.Fruit;
+                    else if (now == BlockIds.Fruit && (h >> 8 & 0xFFFF) / 65536f < FallChance)
+                    {
+                        next = BlockIds.Air;
+                        if (FootOf(t, c, ref reader, out int3 ground)) StockpileOps.Drop(em, item, 1, ground);
+                    }
+                    if (next == now) continue;
+                    VoxelWorldBootstrap.RequestEdit(em, c, next);
+                    changed++;
                 }
             }
-            return grown;
+            return changed;
+        }
+
+        /// <summary>Where a fruit falling from a cell comes to rest: on the ground beside the trunk,
+        /// on the side it hung, the nearest standing spot (never in the air, never in the trunk).</summary>
+        static bool FootOf(in TreeSite t, int3 cell, ref VoxelReader reader, out int3 ground)
+        {
+            int trunk = t.Trunk;
+            int2 lo = t.Base.xz - 1, hi = t.Base.xz + trunk;
+            int2 side = math.clamp(cell.xz, lo, hi);
+            if (math.all(side >= t.Base.xz) && math.all(side < t.Base.xz + trunk)) side.x = cell.x < t.Base.x + trunk * 0.5f ? lo.x : hi.x;
+            for (int r = 0; r <= 2; r++)
+            for (int dz = -r; dz <= r; dz++)
+            for (int dx = -r; dx <= r; dx++)
+            {
+                if (math.max(math.abs(dx), math.abs(dz)) != r) continue;
+                for (int dy = 1; dy >= -2; dy--)
+                {
+                    var p = new int3(side.x + dx, t.Base.y + dy, side.y + dz);
+                    if (reader.IsLoaded(p) && reader.Block(p) == BlockIds.Air && reader.IsSolid(p - new int3(0, 1, 0)))
+                    {
+                        ground = p;
+                        return true;
+                    }
+                }
+            }
+            ground = default;
+            return false;
         }
     }
 }

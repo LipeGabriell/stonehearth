@@ -91,6 +91,7 @@ namespace Hearth.Client
             // Rain eases in and out over a few seconds: greyer sky, softer light, drops falling.
             // A storm pours harder than a shower.
             Rain = Mathf.MoveTowards(Rain, raining ? (stormy ? 1.6f : 1f) : 0f, Time.deltaTime * 0.25f);
+            Storm = Mathf.MoveTowards(Storm, stormy ? 1f : 0f, Time.deltaTime * 0.15f);
             Apply(Hour);
             if (_sunData != null) _sunData.lightCookieOffset = Clouds.Drift; // the shadows go with the clouds, with the wind
             if (Rain > 0.01f) DrawRain();
@@ -135,6 +136,11 @@ namespace Hearth.Client
             Color dayShade = Color.Lerp(Color.Lerp(new Color(0.88f, 0.91f, 0.97f), sky, 0.3f), RainSky, Rain * 0.5f);
             Clouds.Lit = Color.Lerp(dayLit, NightCloudLit, night);
             Clouds.Shaded = Color.Lerp(dayShade, NightCloudShade, night);
+            // Rain greys them; a storm's are dark slate, lit from inside by the lightning.
+            float grey = Mathf.Clamp01(Rain * 0.35f + Storm * 0.75f);
+            Color stormLit = Color.Lerp(StormCloudLit, StormCloudLit * 0.45f, night), stormShade = Color.Lerp(StormCloudShade, StormCloudShade * 0.5f, night);
+            Clouds.Lit = Color.Lerp(Color.Lerp(Clouds.Lit, stormLit, grey), FlashLight, Flash * 0.7f);
+            Clouds.Shaded = Color.Lerp(Color.Lerp(Clouds.Shaded, stormShade, grey), FlashLight * 0.8f, Flash * 0.5f);
         }
 
         /// <summary>Toward the sun at an hour (the moon: the hour half a day on): it climbs from the
@@ -170,6 +176,12 @@ namespace Hearth.Client
         /// <summary>How much it is raining, 0..1 (eased).</summary>
         public static float Rain;
         static readonly Color RainSky = new Color(0.55f, 0.6f, 0.66f);
+        /// <summary>0..1: how far a storm has come in (dark heavy clouds, lightning).</summary>
+        public static float Storm;
+        /// <summary>A lightning flash now (Lightning sets it, fading in a moment): lights the world white.</summary>
+        public static float Flash;
+        static readonly Color StormCloudLit = new Color(0.46f, 0.48f, 0.54f), StormCloudShade = new Color(0.2f, 0.21f, 0.26f);
+        static readonly Color FlashLight = new Color(0.86f, 0.9f, 1f);
         static readonly Color Drop = new Color(0.72f, 0.82f, 0.92f);
 
         /// <summary>Drops falling in a box around where the camera looks.</summary>
@@ -238,6 +250,12 @@ namespace Hearth.Client
 
             sky = Color.Lerp(sky, RainSky * Mathf.Lerp(0.45f, 1f, Mathf.InverseLerp(0.35f, 1.2f, intensity)), Rain * 0.6f);
             intensity *= 1f - 0.4f * Rain;
+            float brightness = GameSettings.Brightness; // the player's setting
+            // A storm darkens the day further; a lightning flash lights everything white for a moment.
+            intensity *= 1f - 0.25f * Storm;
+            light = Color.Lerp(light, FlashLight, Flash);
+            intensity += Flash * 1.6f;
+            sky = Color.Lerp(sky, sky * 0.72f, Storm);
 
             if (Sun != null)
             {
@@ -246,11 +264,12 @@ namespace Hearth.Client
                 float elevation = hour >= 6f && hour <= 20f ? Mathf.Lerp(12f, 168f, dayT) : 60f;
                 Sun.transform.rotation = Quaternion.Euler(elevation > 90f ? 180f - elevation : elevation, -35f + dayT * 70f + (elevation > 90f ? 180f : 0f), 0f);
                 Sun.color = light;
-                Sun.intensity = intensity;
+                Sun.intensity = intensity * brightness;
                 Sun.shadowStrength = Mathf.Lerp(0.75f, 0.35f, Rain);
             }
             // A high ambient, as a diorama has: the side in shade stays at about half the light.
-            RenderSettings.ambientLight = Color.Lerp(sky, Color.white, 0.4f) * Mathf.Lerp(0.6f, 0.95f, Mathf.InverseLerp(0.35f, 1.1f, intensity));
+            RenderSettings.ambientLight = (Color.Lerp(sky, Color.white, 0.4f) * Mathf.Lerp(0.6f, 0.95f, Mathf.InverseLerp(0.35f, 1.1f, intensity))
+                + FlashLight * (Flash * 0.5f)) * brightness;
             RenderSettings.fogColor = sky;
             if (Camera != null) Camera.backgroundColor = sky;
             ApplySky(hour, sky, light);

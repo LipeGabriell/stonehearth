@@ -42,7 +42,7 @@ namespace Hearth.Client
         }
 
         /// <summary>The most a tuft, flower or crop leans (degrees), in the strongest gust.</summary>
-        public const float MaxLean = 22f;
+        public const float MaxLean = 28f;
 
         /// <summary>How a tuft or flower leans: a turn about the axis across the wind, bowing with
         /// the gusts and trembling all the while (a sine each, cheap enough for every plant).</summary>
@@ -68,13 +68,25 @@ namespace Hearth.Client
         protected override void OnUpdate()
         {
             float t = UnityEngine.Time.time;
-            Wind.Time = t;
-            float angle = 0.6f + 0.9f * noise.snoise(new float2(t * 0.004f, 3.7f));
-            Wind.Direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-            bool rain = WeatherSystem.IsRaining(EntityManager);
-            float gusts = math.max(0f, noise.snoise(new float2(t * 0.09f, 11.3f)));
-            float target = (rain ? 0.65f : 0.3f) + gusts * (rain ? 0.45f : 0.35f);
-            _strength = Mathf.MoveTowards(_strength, target, UnityEngine.Time.deltaTime * 0.25f);
+            // The wind's own clock: everything sways faster as it blows harder (a storm shakes),
+            // and running it on (not scaling the time) keeps the swaying smooth as it changes.
+            Wind.Time += UnityEngine.Time.deltaTime * (1f + 0.9f * Mathf.Max(0f, Wind.Strength - 0.6f));
+            float target;
+            if (SystemAPI.TryGetSingleton(out Hearth.Voxels.WindState state))
+            {
+                // The game's own wind (what the windmills feel): everything that moves goes with it.
+                Wind.Direction = new Vector2(state.Direction.x, state.Direction.y);
+                target = state.Strength;
+            }
+            else
+            {
+                float angle = 0.6f + 0.9f * noise.snoise(new float2(t * 0.004f, 3.7f));
+                Wind.Direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                bool rain = WeatherSystem.IsRaining(EntityManager);
+                float gusts = math.max(0f, noise.snoise(new float2(t * 0.09f, 11.3f)));
+                target = (rain ? 0.65f : 0.3f) + gusts * (rain ? 0.45f : 0.35f);
+            }
+            _strength = Mathf.MoveTowards(_strength, target, UnityEngine.Time.deltaTime * 0.6f); // the storm's blows come through
             Wind.Strength = Forced ?? _strength;
         }
     }

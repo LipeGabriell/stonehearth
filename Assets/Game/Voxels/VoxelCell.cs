@@ -80,8 +80,11 @@ namespace Hearth.Voxels
         public const ushort Clay = 36;
         /// <summary>Fired clay bricks, a wall material from the potter.</summary>
         public const ushort ClayBrick = 37;
+        /// <summary>A fruit tree's fruit as it grows: in flower, then green; ripe is Fruit.</summary>
+        public const ushort FruitFlower = 38;
+        public const ushort FruitGreen = 39;
 
-        public const int Count = 38;
+        public const int Count = 40;
 
         public static bool IsOre(ushort block) => block >= Coal && block <= Silver;
     }

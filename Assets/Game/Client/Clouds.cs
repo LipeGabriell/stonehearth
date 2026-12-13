@@ -31,8 +31,12 @@ namespace Hearth.Client
         /// <summary>Blocks a second the clouds travel in a given wind strength.</summary>
         public static float Speed(float strength) => 0.6f + 2.6f * strength;
 
-        Mesh _mesh;
-        Material _material;
+        Mesh _mesh, _stormMesh;
+        Material _material, _stormMaterial;
+        static readonly int FadeId = Shader.PropertyToID("_Fade");
+        /// <summary>A storm's clouds: a dense heavy layer below the usual ones, brought in square by square.</summary>
+        const int StormCount = 130;
+        const float StormBelow = 14f;
         static readonly int LightId = Shader.PropertyToID("_CloudLight"), ShadeId = Shader.PropertyToID("_CloudShade");
 
         /// <summary>Set by DayNight: the colours the clouds take now.</summary>
@@ -43,13 +47,17 @@ namespace Hearth.Client
             Material template = Resources.Load<Material>("Sky/Cloud");
             if (template == null) { enabled = false; return; }
             _material = new Material(template) { name = "Clouds (runtime)", hideFlags = HideFlags.DontSave };
-            _mesh = Build(11);
+            _mesh = Build(11, Count);
+            _stormMaterial = new Material(template) { name = "Storm clouds (runtime)", hideFlags = HideFlags.DontSave };
+            _stormMesh = Build(29, StormCount);
         }
 
         void OnDestroy()
         {
             if (_mesh != null) Destroy(_mesh);
             if (_material != null) Destroy(_material);
+            if (_stormMesh != null) Destroy(_stormMesh);
+            if (_stormMaterial != null) Destroy(_stormMaterial);
         }
 
         void LateUpdate()
@@ -68,15 +76,29 @@ namespace Hearth.Client
                 var at = new Vector3((ox + i) * Tile + drift.x, Base, (oz + j) * Tile + drift.y);
                 Graphics.RenderMesh(rp, _mesh, 0, Matrix4x4.Translate(at));
             }
+            float storm = DayNight.Storm;
+            if (storm > 0.01f && _stormMesh != null)
+            {
+                _stormMaterial.SetColor(LightId, Shaded * 1.15f);
+                _stormMaterial.SetColor(ShadeId, Shaded * 0.8f);
+                _stormMaterial.SetFloat(FadeId, storm);
+                var srp = new RenderParams(_stormMaterial) { shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
+                // The storm layer drifts a little faster than the clouds above it.
+                Vector2 low = drift * 1.3f;
+                float sx = Mathf.Floor((eye.x - low.x) / Tile), sz = Mathf.Floor((eye.z - low.y) / Tile);
+                for (int j = -1; j <= 1; j++)
+                for (int i = -1; i <= 1; i++)
+                    Graphics.RenderMesh(srp, _stormMesh, 0, Matrix4x4.Translate(new Vector3((sx + i) * Tile + low.x, Base - StormBelow, (sz + j) * Tile + low.y)));
+            }
         }
 
         /// <summary>One tile of clouds: heaps of stacked boxes on a grid of cells, wrapping round
         /// the tile's edges so tiles join without a seam; faces only where a cell meets the open sky.</summary>
-        static Mesh Build(int seed)
+        static Mesh Build(int seed, int count)
         {
             var filled = new bool[Cells, Tiers, Cells];
             var random = new System.Random(seed);
-            for (int c = 0; c < Count; c++)
+            for (int c = 0; c < count; c++)
             {
                 int cx = random.Next(Cells), cz = random.Next(Cells);
                 int length = 6 + random.Next(11), width = 4 + random.Next(5);

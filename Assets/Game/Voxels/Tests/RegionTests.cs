@@ -10,7 +10,7 @@ namespace Hearth.Voxels.Tests
         const ulong Seed = 12345;
         const int WorldSize = 512;
 
-        [Test]
+        [Test, Timeout(600000)] // every region of the world, twice: about three minutes
         public void Ratings_AreInRange_Deterministic_AndVaryAcrossTheWorld()
         {
             using var terrain = new TestTerrain(Seed, WorldSize);

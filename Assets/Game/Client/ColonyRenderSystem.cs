@@ -417,11 +417,18 @@ namespace Hearth.Client
                 else VoxArt.Draw(path, m);
             }
             Draw("props/banner_pole", Matrix4x4.Translate(foot + new Vector3(0, 0.05f, 0)));
-            // Three strips hinged one after the other: the wave runs down the flag.
-            Matrix4x4 strip = Matrix4x4.Translate(foot + new Vector3(0.05f, 3.65f, 0f));
+            // Three strips hinged one after the other, the flag flying downwind: a slow lazy wave
+            // in a breeze, a fast hard flapping in a storm (the wind's clock runs faster then too).
+            float strength = Wind.Strength, t = Wind.Time;
+            float heading = -Mathf.Atan2(Wind.Direction.y, Wind.Direction.x) * Mathf.Rad2Deg;
+            float lazy = Mathf.Clamp01(1f - strength);
+            Matrix4x4 strip = Matrix4x4.Translate(foot + new Vector3(0f, 3.65f, 0f)) * Matrix4x4.Rotate(Quaternion.Euler(0f, heading, 0f))
+                * Matrix4x4.Translate(new Vector3(0.05f, 0f, 0f));
             for (int i = 0; i < 3; i++)
             {
-                float wave = Mathf.Sin(time * 2.4f - i * 0.9f) * (8f + i * 5f) + 6f;
+                float speed = 2.2f + 3.2f * strength;
+                float wave = Mathf.Sin(t * speed - i * 0.9f) * (4f + i * 3f) * (0.6f + 0.8f * strength)
+                    + Mathf.Sin(t * 0.7f + i * 0.5f) * 10f * lazy; // the breeze lets it drift about
                 strip = strip * Matrix4x4.Rotate(Quaternion.Euler(0, wave, 0));
                 Draw("props/banner_flag_" + i, strip);
                 strip = strip * Matrix4x4.Translate(new Vector3(0.5f, 0, 0));

@@ -80,7 +80,39 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ main menu
 
-        public void ShowMenu(System.Action<long> newGame, System.Action loadGame = null)
+        /// <summary>The main menu: Continuar (the newest world, if any), Jogar (the four worlds),
+        /// Configurações, Sair.</summary>
+        public void ShowMenu(System.Action continueGame, System.Action play, System.Action settings, System.Action quit)
+        {
+            MenuBackdrop();
+            var card = Cozy.Panel(new VisualElement(), 28f);
+            card.style.width = 460;
+            card.style.alignItems = Align.Center;
+            card.Add(Cozy.Banner("Aconchego", 48f));
+            var subtitle = Cozy.Text("uma vila voxel tranquila", 18f, Cozy.InkSoft);
+            subtitle.style.marginTop = 8;
+            subtitle.style.marginBottom = 14;
+            card.Add(subtitle);
+            Button Big(string text, System.Action action, Color fill, float size = 22f, float height = 54f)
+            {
+                Button b = Cozy.Button(text, action, fill, size);
+                b.style.width = 320;
+                b.style.height = height;
+                b.style.marginTop = 8;
+                return b;
+            }
+            if (continueGame != null) card.Add(Big("Continuar", continueGame, Cozy.Sage));
+            card.Add(Big("Jogar", play, continueGame != null ? Cozy.Honey : Cozy.Sage));
+            card.Add(Big("Configurações", settings, Cozy.CreamDark, 18f, 46f));
+            if (quit != null) card.Add(Big("Sair", quit, Cozy.CreamDark, 16f, 40f));
+            var tip = Cozy.Text("WASD move a câmera · botão direito arrastado gira e inclina · roda aproxima", 13f, Cozy.InkSoft);
+            tip.style.marginTop = 16;
+            tip.style.unityTextAlign = TextAnchor.MiddleCenter;
+            card.Add(tip);
+            _menu.Add(card);
+        }
+
+        void MenuBackdrop()
         {
             _menu.Clear();
             _menu.style.display = DisplayStyle.Flex;
@@ -89,43 +121,225 @@ namespace Hearth.Client
             _menu.style.backgroundColor = new Color(0.16f, 0.13f, 0.1f, 0.35f);
             _menu.style.alignItems = Align.Center;
             _menu.style.justifyContent = Justify.Center;
+        }
 
-            var card = Cozy.Panel(new VisualElement(), 28f);
-            card.style.width = 520;
+        /// <summary>A world on the worlds screen: its newest save and the picture taken then.</summary>
+        public struct WorldSlot
+        {
+            public SaveInfo? Save;
+            public Texture2D Picture;
+        }
+
+        /// <summary>
+        /// The four worlds side by side. A world with a village shows its picture (the camera when it
+        /// was last saved), its name, day and people: click the picture or Jogar to open it. An empty
+        /// one is a big plus that starts a new world in it.
+        /// </summary>
+        public void ShowWorlds(List<WorldSlot> slots, System.Action<int> play, System.Action<int> create, System.Action<int> delete, System.Action back)
+        {
+            MenuBackdrop();
+            var card = Cozy.Panel(new VisualElement(), 24f);
             card.style.alignItems = Align.Center;
-            card.Add(Cozy.Banner("Aconchego", 44f));
-            var subtitle = Cozy.Text("uma vila voxel tranquila", 18f, Cozy.InkSoft);
-            subtitle.style.marginTop = 8;
-            card.Add(subtitle);
-            var spacer = new VisualElement();
-            spacer.style.height = 18;
-            card.Add(spacer);
-            long seed = System.DateTime.Now.Ticks % 100000;
-            var seedRow = Cozy.Row(10);
-            var seedLabel = Cozy.Text($"Semente do mundo: {seed}", 16f);
-            seedRow.Add(seedLabel);
-            seedRow.Add(Cozy.Button("Sortear", () =>
+            card.Add(Cozy.Banner("Escolha um mundo", 28f));
+            var row = Cozy.Row(14);
+            row.style.marginTop = 14;
+            for (int i = 0; i < slots.Count; i++)
             {
-                seed = (long)(UnityEngine.Random.value * 100000);
-                seedLabel.text = $"Semente do mundo: {seed}";
-            }));
-            card.Add(seedRow);
-            var start = Cozy.Button("Começar uma vila", () => newGame(seed), Cozy.Sage, 22f);
-            start.style.marginTop = 14;
-            start.style.width = 320;
-            start.style.height = 52;
-            card.Add(start);
-            if (loadGame != null)
-            {
-                var load = Cozy.Button("Carregar uma vila", loadGame, Cozy.Honey, 18f);
-                load.style.width = 320;
-                load.style.height = 44;
-                card.Add(load);
+                int index = i;
+                WorldSlot slot = slots[i];
+                var tile = Cozy.Column();
+                tile.style.width = 232;
+                tile.style.height = 300;
+                tile.style.alignItems = Align.Center;
+                tile.style.paddingLeft = tile.style.paddingRight = tile.style.paddingTop = tile.style.paddingBottom = 8;
+                tile.style.backgroundColor = Cozy.Paper;
+                Cozy.Border(tile, Cozy.Wood, 3f, 0f);
+                if (slot.Save.HasValue)
+                {
+                    SaveInfo save = slot.Save.Value;
+                    var picture = new Image { image = slot.Picture, scaleMode = ScaleMode.ScaleAndCrop };
+                    picture.style.width = 214;
+                    picture.style.height = 132;
+                    picture.style.backgroundColor = Cozy.CreamDark;
+                    Cozy.Border(picture, Cozy.WoodDark, 2f, 0f);
+                    picture.RegisterCallback<ClickEvent>(_ => play(index));
+                    tile.Add(picture);
+                    var name = Cozy.Text(save.Village ?? save.Name, 17f, Cozy.WoodDark, bold: true);
+                    name.style.marginTop = 8;
+                    tile.Add(name);
+                    tile.Add(Cozy.Text(save.Day > 0 ? $"Dia {save.Day} · {save.People} moradores" : "Vila de antes dos saves com nome", 12f, Cozy.InkSoft));
+                    if (save.Saved != System.DateTime.MinValue)
+                        tile.Add(Cozy.Text("Salva em " + save.Saved.ToLocalTime().ToString("dd/MM HH:mm"), 11f, Cozy.InkSoft));
+                    var gap = new VisualElement();
+                    gap.style.flexGrow = 1;
+                    tile.Add(gap);
+                    Button go = Cozy.Button("Jogar", () => play(index), Cozy.Sage, 18f);
+                    go.style.width = 200;
+                    go.style.height = 40;
+                    tile.Add(go);
+                    Button remove = null;
+                    bool armed = false;
+                    remove = Cozy.Button("Excluir", () =>
+                    {
+                        // A second click confirms: a deleted world cannot come back.
+                        if (!armed) { armed = true; remove.text = "Excluir mesmo?"; Cozy.SetActive(remove, true, Cozy.Terracotta); return; }
+                        delete(index);
+                    }, Cozy.CreamDark, 11f);
+                    remove.style.marginTop = 4;
+                    tile.Add(remove);
+                }
+                else
+                {
+                    tile.style.justifyContent = Justify.Center;
+                    Button plus = Cozy.Button("+", () => create(index), Cozy.CreamDark, 64f);
+                    plus.style.width = 120;
+                    plus.style.height = 120;
+                    tile.Add(plus);
+                    var hint = Cozy.Text("Criar um mundo", 15f, Cozy.InkSoft);
+                    hint.style.marginTop = 10;
+                    tile.Add(hint);
+                }
+                row.Add(tile);
             }
-            var tip = Cozy.Text("WASD move a câmera · botão direito arrastado gira e inclina · roda aproxima", 13f, Cozy.InkSoft);
-            tip.style.marginTop = 16;
-            tip.style.unityTextAlign = TextAnchor.MiddleCenter;
-            card.Add(tip);
+            card.Add(row);
+            Button backButton = Cozy.Button("Voltar", back, Cozy.CreamDark, 16f);
+            backButton.style.marginTop = 14;
+            card.Add(backButton);
+            _menu.Add(card);
+        }
+
+        long _newSeed = System.DateTime.Now.Ticks % 100000;
+
+        /// <summary>
+        /// A new world, before its settlers: the seed, how big, where the people come from (the
+        /// origin), what they bring (the kit) and how hard the raids are. Next comes choosing the
+        /// people (ShowEmbark).
+        /// </summary>
+        public void ShowNewWorld(System.Action<long> next, System.Action back)
+        {
+            MenuBackdrop();
+            var card = Cozy.Panel(new VisualElement(), 24f);
+            card.style.width = 760;
+            card.style.alignItems = Align.Center;
+            card.Add(Cozy.Banner("Um mundo novo", 28f));
+            void Redraw() => ShowNewWorld(next, back);
+            VisualElement Choices(string title)
+            {
+                var r = Cozy.Row(6);
+                r.style.marginTop = 12;
+                r.style.alignItems = Align.Center;
+                r.style.flexWrap = Wrap.Wrap;
+                r.style.justifyContent = Justify.Center;
+                r.Add(Cozy.Text(title, 15f, Cozy.WoodDark, bold: true));
+                return r;
+            }
+            var seedRow = Choices("Semente:");
+            seedRow.Add(Cozy.Text(_newSeed.ToString(), 15f));
+            seedRow.Add(Cozy.Button("Sortear", () => { _newSeed = (long)(UnityEngine.Random.value * 100000); Redraw(); }, Cozy.CreamDark, 13f));
+            card.Add(seedRow);
+
+            var sizes = Choices("Mundo:");
+            foreach (WorldSize size in System.Enum.GetValues(typeof(WorldSize)))
+            {
+                WorldSize s2 = size;
+                Button b = Cozy.Button(WorldSizes.Name(s2), () => { ChosenWorldSize = s2; Redraw(); }, ChosenWorldSize == s2 ? Cozy.Honey : Cozy.CreamDark, 13f);
+                b.tooltip = WorldSizes.Description(s2);
+                sizes.Add(b);
+            }
+            card.Add(sizes);
+            card.Add(Cozy.Text(WorldSizes.Description(ChosenWorldSize), 12f, Cozy.InkSoft));
+
+            var hard = Choices("Dificuldade:");
+            foreach ((string label, Difficulty d, string tip) in new[]
+            {
+                ("Pacífico", Difficulty.Peaceful, "Sem ataques de orcs."),
+                ("Normal", Difficulty.Normal, "Ataques anunciados de vez em quando. Quem cai precisa ser tratado, e os orcs sequestram."),
+                ("Desafiador", Difficulty.Challenging, "Ataques mais fortes e frequentes."),
+            })
+            {
+                Difficulty level = d;
+                Button b = Cozy.Button(label, () => { ChosenDifficulty = level; Redraw(); }, ChosenDifficulty == d ? Cozy.Honey : Cozy.CreamDark, 13f);
+                b.tooltip = tip;
+                hard.Add(b);
+            }
+            card.Add(hard);
+
+            var origins = Choices("Origem:");
+            foreach (ColonySetup.Origin origin in System.Enum.GetValues(typeof(ColonySetup.Origin)))
+            {
+                ColonySetup.Origin o = origin;
+                Button b = Cozy.Button(ColonySetup.OriginName(o), () => { ChosenOrigin = o; Redraw(); }, ChosenOrigin == o ? Cozy.Honey : Cozy.CreamDark, 13f);
+                b.tooltip = ColonySetup.OriginDescription(o);
+                origins.Add(b);
+            }
+            card.Add(origins);
+            card.Add(Cozy.Text(ColonySetup.OriginDescription(ChosenOrigin), 12f, Cozy.InkSoft));
+
+            var kits = Choices("Kit inicial:");
+            foreach (ColonySetup.StartKit kit in System.Enum.GetValues(typeof(ColonySetup.StartKit)))
+            {
+                ColonySetup.StartKit k = kit;
+                Button b = Cozy.Button(ColonySetup.KitName(k), () => { ChosenKit = k; Redraw(); }, ChosenKit == k ? Cozy.Honey : Cozy.CreamDark, 13f);
+                b.tooltip = ColonySetup.KitDescription(k);
+                kits.Add(b);
+            }
+            card.Add(kits);
+            card.Add(Cozy.Text(ColonySetup.KitDescription(ChosenKit), 12f, Cozy.InkSoft));
+
+            var buttons = Cozy.Row(10);
+            buttons.style.marginTop = 18;
+            buttons.Add(Cozy.Button("Voltar", back, Cozy.CreamDark, 16f));
+            Button go = Cozy.Button("Escolher os moradores", () => next(_newSeed), Cozy.Sage, 18f);
+            go.style.height = 44;
+            buttons.Add(go);
+            card.Add(buttons);
+            _menu.Add(card);
+        }
+
+        /// <summary>The settings: picture quality, the sounds' volume, the brightness.</summary>
+        public void ShowSettings(System.Action back)
+        {
+            MenuBackdrop();
+            var card = Cozy.Panel(new VisualElement(), 24f);
+            card.style.width = 560;
+            card.style.alignItems = Align.Center;
+            card.Add(Cozy.Banner("Configurações", 28f));
+            void Redraw() => ShowSettings(back);
+
+            var quality = Cozy.Row(6);
+            quality.style.marginTop = 14;
+            quality.style.alignItems = Align.Center;
+            quality.Add(Cozy.Text("Qualidade:", 15f, Cozy.WoodDark, bold: true));
+            foreach (GameSettings.Quality q in System.Enum.GetValues(typeof(GameSettings.Quality)))
+            {
+                GameSettings.Quality chosen = q;
+                quality.Add(Cozy.Button(GameSettings.Name(q), () => { GameSettings.Picture = chosen; Redraw(); }, GameSettings.Picture == q ? Cozy.Honey : Cozy.CreamDark, 14f));
+            }
+            card.Add(quality);
+            card.Add(Cozy.Text(GameSettings.Describe(GameSettings.Picture), 12f, Cozy.InkSoft));
+
+            VisualElement SliderRow(string title, float low, float high, float value, System.Func<float, string> show, System.Action<float> set)
+            {
+                var r = Cozy.Row(8);
+                r.style.marginTop = 14;
+                r.style.alignItems = Align.Center;
+                var label = Cozy.Text(title, 15f, Cozy.WoodDark, bold: true);
+                label.style.width = 110;
+                r.Add(label);
+                var slider = new Slider(low, high) { value = value };
+                slider.style.width = 260;
+                var amount = Cozy.Text(show(value), 14f);
+                slider.RegisterValueChangedCallback(e => { set(e.newValue); amount.text = show(e.newValue); });
+                r.Add(slider);
+                r.Add(amount);
+                return r;
+            }
+            card.Add(SliderRow("Volume:", 0f, 1f, GameSettings.Volume, v => $"{Mathf.RoundToInt(v * 100)}%", v => GameSettings.Volume = v));
+            card.Add(SliderRow("Brilho:", 0.7f, 1.3f, GameSettings.Brightness, v => $"{Mathf.RoundToInt(v * 100)}%", v => GameSettings.Brightness = v));
+
+            Button backButton = Cozy.Button("Voltar", back, Cozy.CreamDark, 16f);
+            backButton.style.marginTop = 18;
+            card.Add(backButton);
             _menu.Add(card);
         }
 
@@ -137,7 +351,7 @@ namespace Hearth.Client
         public Difficulty ChosenDifficulty = Difficulty.Normal;
 
         /// <summary>Pick the first four villagers among the rolled candidates.</summary>
-        public void ShowEmbark(List<ColonySetup.Candidate> candidates, System.Action<List<ColonySetup.Candidate>> confirm, System.Action reroll)
+        public void ShowEmbark(List<ColonySetup.Candidate> candidates, System.Action<List<ColonySetup.Candidate>> confirm, System.Action reroll, System.Action back = null)
         {
             _menu.Clear();
             _menu.style.display = DisplayStyle.Flex;
@@ -212,7 +426,7 @@ namespace Hearth.Client
                     // Re-roll just this one (Stonehearth lets you re-roll a single settler).
                     ColonySetup.Candidate fresh = ColonySetup.RollOne((uint)UnityEngine.Random.Range(1, int.MaxValue), candidates);
                     candidates[index] = fresh;
-                    ShowEmbark(candidates, confirm, reroll);
+                    ShowEmbark(candidates, confirm, reroll, back);
                 }, Cozy.Honey, 11f));
                 column.Add(edit);
                 tile.Add(column);
@@ -240,71 +454,9 @@ namespace Hearth.Client
             settlers.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
             settlers.Add(grid);
             card.Add(settlers);
-            // The starting kit.
-            var kits = Cozy.Row(6);
-            kits.style.marginTop = 8;
-            kits.style.alignItems = Align.Center;
-            kits.Add(Cozy.Text("Kit inicial:", 14f, Cozy.WoodDark, bold: true));
-            foreach (ColonySetup.StartKit kit in System.Enum.GetValues(typeof(ColonySetup.StartKit)))
-            {
-                ColonySetup.StartKit k = kit;
-                Button b = Cozy.Button(ColonySetup.KitName(k), () => { ChosenKit = k; ShowEmbark(candidates, confirm, reroll); },
-                    ChosenKit == k ? Cozy.Honey : Cozy.CreamDark, 13f);
-                b.tooltip = ColonySetup.KitDescription(k);
-                kits.Add(b);
-            }
-            card.Add(kits);
-            card.Add(Cozy.Text(ColonySetup.KitDescription(ChosenKit), 12f, Cozy.InkSoft));
-            // Where they come from.
-            var origins = Cozy.Row(6);
-            origins.style.marginTop = 6;
-            origins.style.alignItems = Align.Center;
-            origins.Add(Cozy.Text("Origem:", 14f, Cozy.WoodDark, bold: true));
-            foreach (ColonySetup.Origin origin in System.Enum.GetValues(typeof(ColonySetup.Origin)))
-            {
-                ColonySetup.Origin o = origin;
-                Button b = Cozy.Button(ColonySetup.OriginName(o), () => { ChosenOrigin = o; ShowEmbark(candidates, confirm, reroll); },
-                    ChosenOrigin == o ? Cozy.Honey : Cozy.CreamDark, 13f);
-                b.tooltip = ColonySetup.OriginDescription(o);
-                origins.Add(b);
-            }
-            card.Add(origins);
-            card.Add(Cozy.Text(ColonySetup.OriginDescription(ChosenOrigin), 12f, Cozy.InkSoft));
-            // How big the world is (and so how many neighbours).
-            var sizes = Cozy.Row(6);
-            sizes.style.marginTop = 6;
-            sizes.style.alignItems = Align.Center;
-            sizes.Add(Cozy.Text("Mundo:", 14f, Cozy.WoodDark, bold: true));
-            foreach (WorldSize size in System.Enum.GetValues(typeof(WorldSize)))
-            {
-                WorldSize s = size;
-                Button b = Cozy.Button(WorldSizes.Name(s), () => { ChosenWorldSize = s; ShowEmbark(candidates, confirm, reroll); },
-                    ChosenWorldSize == s ? Cozy.Honey : Cozy.CreamDark, 13f);
-                b.tooltip = WorldSizes.Description(s);
-                sizes.Add(b);
-            }
-            sizes.Add(Cozy.Text(WorldSizes.Description(ChosenWorldSize), 12f, Cozy.InkSoft));
-            card.Add(sizes);
-            // How hard: peaceful has no raids; nobody dies in any of them.
-            var hard = Cozy.Row(6);
-            hard.style.marginTop = 6;
-            hard.style.alignItems = Align.Center;
-            hard.Add(Cozy.Text("Ataques:", 14f, Cozy.WoodDark, bold: true));
-            foreach ((string label, Difficulty d, string tip) in new[]
-            {
-                ("Pacífico", Difficulty.Peaceful, "Sem ataques de orcs."),
-                ("Normal", Difficulty.Normal, "Ataques anunciados de vez em quando. Quem cai precisa ser tratado, e os orcs sequestram."),
-                ("Desafiador", Difficulty.Challenging, "Ataques mais fortes e frequentes."),
-            })
-            {
-                Difficulty level = d;
-                Button b = Cozy.Button(label, () => { ChosenDifficulty = level; ShowEmbark(candidates, confirm, reroll); }, ChosenDifficulty == d ? Cozy.Honey : Cozy.CreamDark, 13f);
-                b.tooltip = tip;
-                hard.Add(b);
-            }
-            card.Add(hard);
             var buttons = Cozy.Row(8);
             buttons.style.marginTop = 10;
+            if (back != null) buttons.Add(Cozy.Button("Voltar", back, Cozy.CreamDark, 16f));
             buttons.Add(Cozy.Button("Sortear outros", reroll, Cozy.CreamDark, 16f));
             start = Cozy.Button("Escolha mais 4", () =>
             {

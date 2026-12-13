@@ -613,6 +613,17 @@ namespace Hearth.Client
         /// </summary>
         public static void DrawHeap(Vector3 feet, Item item, int count, int seed)
         {
+            // A single apple or orange (one that fell from its tree): the fallen fruit's own model,
+            // lying on the ground, turned its own way.
+            if (count == 1 && (item == Item.Apple || item == Item.Orange))
+            {
+                string fallen = item == Item.Apple ? "flora/apple_fruit_fallen" : "flora/orange_fruit_fallen";
+                if (VoxArt.Has(fallen))
+                {
+                    VoxArt.Draw(fallen, Matrix4x4.TRS(feet, Quaternion.Euler(0f, (seed & 3) * 90f + (seed >> 2 & 7) * 11f, 0f), Vector3.one * 1.5f));
+                    return;
+                }
+            }
             Art art = ArtOf(item);
             if (art.Mesh == null) return;
             StackStyle style = StackLayout.StyleOf(item);

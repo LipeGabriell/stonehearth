@@ -730,6 +730,114 @@ namespace Hearth.Voxels.Tests
                 + _em.GetComponentData<Machine>(unpowered).Produced, "everything made went to the stock");
         }
 
+        /// <summary>A windmill gives power from the wind blowing into its sails: in the open facing
+        /// the wind it turns well; turned across the wind it gives next to nothing; just downwind of
+        /// a wall it gets little. The wind is held steady (toward +x) for the test.</summary>
+        [Test]
+        public void Windmill_TurnsFacingTheWind_NotAcrossIt_AndLittleBehindAWall()
+        {
+            var wind = _world.CreateSystemManaged<WindSimSystem>();
+            WindSimSystem.Forced = new WindState { Angle = 0f, Strength = 1f };
+            try
+            {
+                // Sails square to x (axle along x) for the open and the sheltered one, along z for
+                // the turned one; a wall 3 blocks upwind of the sheltered one.
+                Entity open = Place(PartKind.Windmill, new int3(44, Floor + 4, 19));
+                Entity sheltered = Place(PartKind.Windmill, new int3(44, Floor + 4, 24));
+                Entity turned = Place(PartKind.Windmill, new int3(36, Floor + 4, 28), 2);
+                for (int y = Floor; y <= Floor + 8; y++)
+                for (int z = 22; z <= 26; z++)
+                    VoxelWorldBootstrap.RequestEdit(_em, new int3(38, y, z), BlockIds.Stone);
+                for (int i = 0; i < 60; i++)
+                {
+                    wind.Update();
+                    Tick();
+                }
+                float openPower = _em.GetComponentData<PowerSource>(open).Output;
+                float shelteredPower = _em.GetComponentData<PowerSource>(sheltered).Output;
+                float turnedPower = _em.GetComponentData<PowerSource>(turned).Output;
+                UnityEngine.Debug.Log($"[Windmill] open {openPower:F2}, behind a wall {shelteredPower:F2}, turned across {turnedPower:F2}");
+                Assert.Greater(openPower, 1f, "the wind turns a windmill facing it");
+                Assert.LessOrEqual(openPower, PartCatalog.WindCapacity);
+                Assert.Less(turnedPower, openPower * 0.1f, "turned across the wind it barely turns");
+                Assert.Less(shelteredPower, openPower * 0.3f, "a wall upwind takes most of the wind");
+                Assert.Greater(MechanicsApi.NetworkOf(_em, open).Speed, 0f, "its axle turns");
+            }
+            finally
+            {
+                WindSimSystem.Forced = null;
+            }
+        }
+
+        /// <summary>The four windmills: bigger sails give more power in the same wind, and a low
+        /// wall upwind takes most of a small one's wind but only the lower part of a big one's.</summary>
+        [Test]
+        public void BiggerWindmills_GiveMore_AndALowWallShadesOnlyTheirLowerSails([Values(false, true)] bool lowWall)
+        {
+            Assert.AreEqual(new[] { 2, 3, 4, 6 }, new[] { PartCatalog.SailRadiusOf(PartKind.Windmill), PartCatalog.SailRadiusOf(PartKind.Windmill2),
+                PartCatalog.SailRadiusOf(PartKind.Windmill3), PartCatalog.SailRadiusOf(PartKind.Windmill4) }, "5×5, 7×7, 9×9, 13×13");
+            Assert.Less(PartCatalog.WindCapacityOf(PartKind.Windmill), PartCatalog.WindCapacityOf(PartKind.Windmill2));
+            Assert.Less(PartCatalog.WindCapacityOf(PartKind.Windmill2), PartCatalog.WindCapacityOf(PartKind.Windmill3));
+            Assert.Less(PartCatalog.WindCapacityOf(PartKind.Windmill3), PartCatalog.WindCapacityOf(PartKind.Windmill4));
+            var footprint = new NativeList<int3>(Allocator.Temp);
+            PartCatalog.Footprint(PartKind.Windmill4, int3.zero, 0, footprint);
+            Assert.AreEqual(13 * 13 + 2, footprint.Length, "the great one's sails turn in 13×13, its bowsprit two blocks ahead");
+            Assert.IsTrue(footprint.Contains(new int3(2, 0, 0)));
+            footprint.Dispose();
+
+            var wind = _world.CreateSystemManaged<WindSimSystem>();
+            WindSimSystem.Forced = new WindState { Angle = 0f, Strength = 1f }; // toward +x
+            try
+            {
+                if (lowWall) // five blocks tall, three to six blocks upwind of the sails
+                    for (int y = Floor; y <= Floor + 4; y++)
+                    for (int z = 17; z <= 30; z++)
+                        VoxelWorldBootstrap.RequestEdit(_em, new int3(38, y, z), BlockIds.Stone);
+                Tick();
+                Entity small = Place(PartKind.Windmill, new int3(44, Floor + 4, 19));    // sails Floor+2..+6
+                Entity big = Place(PartKind.Windmill3, new int3(44, Floor + 6, 26));     // sails Floor+2..+10
+                for (int i = 0; i < 60; i++)
+                {
+                    wind.Update();
+                    Tick();
+                }
+                float Share(Entity mill) => _em.GetComponentData<PowerSource>(mill).Output
+                    / (_em.GetComponentData<PowerSource>(mill).Capacity * _em.GetComponentData<Windmill>(mill).Exposure);
+                float smallPower = _em.GetComponentData<PowerSource>(small).Output, bigPower = _em.GetComponentData<PowerSource>(big).Output;
+                UnityEngine.Debug.Log($"[Windmill] {(lowWall ? "behind a low wall" : "open")}: small {smallPower:F2} ({Share(small):P0}), big {bigPower:F2} ({Share(big):P0})");
+                if (!lowWall)
+                {
+                    Assert.Greater(bigPower, smallPower * 2f, "bigger sails, more power");
+                    Assert.Greater(Share(small), 0.9f);
+                    Assert.Greater(Share(big), 0.9f);
+                }
+                else
+                {
+                    Assert.Less(Share(small), 0.6f, "the low wall takes most of the small one's wind");
+                    Assert.Greater(Share(big), Share(small) + 0.15f, "the big one's upper sails stand in the wind above it");
+                }
+            }
+            finally
+            {
+                WindSimSystem.Forced = null;
+            }
+        }
+
+        /// <summary>The land shapes the wind: up high it blows harder than down in a valley.</summary>
+        [Test]
+        public void Wind_BlowsHarderUpHigh_ThanDownInTheValleys()
+        {
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(_em);
+            var at = new int3(30, 0, 30);
+            int ground = (int)ctx.Map.HeightAt(at.xz);
+            float low = WindField.Exposure(new int3(at.x, ground - 20, at.z), ctx);
+            float level = WindField.Exposure(new int3(at.x, ground, at.z), ctx);
+            float high = WindField.Exposure(new int3(at.x, ground + 30, at.z), ctx);
+            Assert.Less(low, level);
+            Assert.Less(level, high);
+            Assert.Greater(high, 1.1f);
+        }
+
         [Test]
         public void WaterWheel_TurnsOnlyWithFallingWater_AndDrivesASawmill()
         {

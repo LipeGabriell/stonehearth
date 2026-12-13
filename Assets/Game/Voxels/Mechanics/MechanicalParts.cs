@@ -95,6 +95,15 @@ namespace Hearth.Voxels.Mechanics
         /// <summary>A sprocket: a piece of axle (along its local x) with a toothed wheel; a chain
         /// round two of them carries the power across a gap (Chains).</summary>
         ChainSprocket,
+        /// <summary>Power from the wind: sails on an axle along its local x, turning in the square
+        /// across it (as a water wheel does), giving as the wind blows into it. The small one: 5×5.</summary>
+        Windmill,
+        /// <summary>A windmill whose sails turn in 7×7.</summary>
+        Windmill2,
+        /// <summary>A windmill whose sails turn in 9×9.</summary>
+        Windmill3,
+        /// <summary>The great windmill: sails turning in 13×13.</summary>
+        Windmill4,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -175,6 +184,41 @@ namespace Hearth.Voxels.Mechanics
         public const float WheelEfficiency = 0.7f;
         public const float WheelCapacity = 12f;
         public const float CrankPower = 2f;
+        /// <summary>A windmill's sails reach this many blocks round the axle.</summary>
+        public const int SailRadius = 2;
+        /// <summary>Power a windmill gives in a full wind straight into its sails, in the open.</summary>
+        public const float WindCapacity = 10f;
+
+        /// <summary>The four windmills, small to great.</summary>
+        public static bool IsWindmill(PartKind kind) =>
+            kind == PartKind.Windmill || kind == PartKind.Windmill2 || kind == PartKind.Windmill3 || kind == PartKind.Windmill4;
+
+        /// <summary>How far a windmill's sails reach round the axle: 5×5, 7×7, 9×9, 13×13.</summary>
+        public static int SailRadiusOf(PartKind kind) => kind switch
+        {
+            PartKind.Windmill2 => 3,
+            PartKind.Windmill3 => 4,
+            PartKind.Windmill4 => 6,
+            _ => SailRadius,
+        };
+
+        /// <summary>Blocks the bigger windmills' bowsprit reaches forward of the hub (+x).</summary>
+        public static int BowspritOf(PartKind kind) => kind switch
+        {
+            PartKind.Windmill3 => 1,
+            PartKind.Windmill4 => 2,
+            _ => 0,
+        };
+
+        /// <summary>A windmill's power in a full wind, in the open: more for bigger sails, though
+        /// less than their size grows (the sails' ends catch the most).</summary>
+        public static float WindCapacityOf(PartKind kind) => kind switch
+        {
+            PartKind.Windmill2 => 18f,
+            PartKind.Windmill3 => 28f,
+            PartKind.Windmill4 => 45f,
+            _ => WindCapacity,
+        };
 
         public static string Name(PartKind kind) => kind switch
         {
@@ -183,6 +227,10 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Gearbox => "caixa de engrenagem",
             PartKind.HandCrank => "manivela",
             PartKind.WaterWheel => "roda d'água",
+            PartKind.Windmill => "catavento pequeno",
+            PartKind.Windmill2 => "catavento",
+            PartKind.Windmill3 => "moinho de vento",
+            PartKind.Windmill4 => "grande moinho de vento",
             PartKind.Millstone => "moinho",
             PartKind.Sawmill => "serraria",
             PartKind.Workbench => "bancada",
@@ -230,7 +278,7 @@ namespace Hearth.Voxels.Mechanics
         public static bool AllowsDiagonal(PartKind kind) =>
             kind == PartKind.Shaft || kind == PartKind.Gearbox || kind == PartKind.HandCrank;
 
-        public static bool IsSource(PartKind kind) => kind == PartKind.HandCrank || kind == PartKind.WaterWheel;
+        public static bool IsSource(PartKind kind) => kind == PartKind.HandCrank || kind == PartKind.WaterWheel || IsWindmill(kind);
 
         public static bool IsMachine(PartKind kind) => kind == PartKind.Millstone || kind == PartKind.Sawmill;
 
@@ -243,10 +291,20 @@ namespace Hearth.Voxels.Mechanics
             switch (kind)
             {
                 case PartKind.WaterWheel: // the whole square the wheel turns in: its paddles reach 2.5 blocks out
-                    for (int y = -WheelRadius; y <= WheelRadius; y++)
-                    for (int z = -WheelRadius; z <= WheelRadius; z++)
+                case PartKind.Windmill:   // the square its sails turn in
+                case PartKind.Windmill2:
+                case PartKind.Windmill3:
+                case PartKind.Windmill4:
+                {
+                    int r = kind == PartKind.WaterWheel ? WheelRadius : SailRadiusOf(kind);
+                    for (int y = -r; y <= r; y++)
+                    for (int z = -r; z <= r; z++)
                         cells.Add(new int3(0, y, z));
+                    // The bigger mills' bowsprit: a pole forward of the hub (+x) the rigging runs to.
+                    for (int x = 1; x <= BowspritOf(kind); x++)
+                        cells.Add(new int3(x, 0, 0));
                     break;
+                }
                 case PartKind.Millstone:
                     for (int y = 0; y <= 1; y++)
                     for (int z = -1; z <= 1; z++)
@@ -358,8 +416,14 @@ namespace Hearth.Voxels.Mechanics
             {
                 case PartKind.Shaft:
                 case PartKind.WaterWheel:
+                case PartKind.Windmill:
+                case PartKind.Windmill2:
                 case PartKind.ChainSprocket: // a piece of axle with the wheel on it
                     ports.Add(new Port { Cell = int3.zero, Direction = 0 });
+                    ports.Add(new Port { Cell = int3.zero, Direction = 4 });
+                    break;
+                case PartKind.Windmill3:
+                case PartKind.Windmill4: // the bowsprit takes the front: the axle leaves at the back
                     ports.Add(new Port { Cell = int3.zero, Direction = 4 });
                     break;
                 case PartKind.VerticalShaft:
@@ -541,6 +605,21 @@ namespace Hearth.Voxels.Mechanics
     {
         public float Capacity;
         public float Output;
+    }
+
+    /// <summary>
+    /// Windmill bookkeeping: what it last found of the land and of the things upwind (looked at
+    /// again every few seconds and when the wind turns), and its power, which follows the wind
+    /// over a second or two.
+    /// </summary>
+    public struct Windmill : IComponentData
+    {
+        public float Exposure;
+        public float Shelter;
+        /// <summary>Colony seconds when it looks again, and the wind's angle when it last did.</summary>
+        public double NextLook;
+        public float LookedAngle;
+        public float Smoothed;
     }
 
     /// <summary>Water wheel bookkeeping: how much falling water it has seen.</summary>

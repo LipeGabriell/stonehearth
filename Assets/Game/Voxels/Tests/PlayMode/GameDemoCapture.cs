@@ -152,6 +152,57 @@ namespace Hearth.Voxels.Tests
             yield return Capture("game-pause.png");
         }
 
+        /// <summary>A storm: dark heavy clouds, the wind blowing hard, and a bolt of lightning.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator StormAndLightning()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = bootstrap.Banner;
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var rig = cam.GetComponent<CameraRig>();
+            rig.JumpTo(new Vector3(banner.x, banner.y, banner.z));
+            Colony.SetClock(em, new ColonyClock { TimeScale = 0.01f });
+
+            // Dark heavy clouds coming in, the wind blowing hard (the banner flies straight
+            // out, the plants bow), and a bolt of lightning in front of the village.
+            using (var wq = em.CreateEntityQuery(typeof(Weather)))
+                if (!wq.IsEmpty)
+                {
+                    Weather w = wq.GetSingleton<Weather>();
+                    w.Kind = WeatherKind.Storm;
+                    w.Raining = true;
+                    w.Heavy = true;
+                    w.Until = double.MaxValue;
+                    wq.SetSingleton(w);
+                }
+            Entity stormColony = Colony.Ensure(em);
+            WorldTime afternoon = em.GetComponentData<WorldTime>(stormColony);
+            afternoon.Seconds = (afternoon.Day - 1) * WorldTime.DayLength + WorldTime.DayLength * 15.5 / 24.0;
+            em.SetComponentData(stormColony, afternoon);
+            rig.SetView(150f, 14f, 55f);
+            for (int i = 0; i < 400 && DayNight.Storm < 0.99f; i++) yield return null; // the storm comes in
+            Assert.Greater(DayNight.Storm, 0.9f, "the storm came in");
+            Assert.Greater(Wind.Strength, 0.95f, "a storm blows hard");
+            yield return Capture("storm.png");
+            Vector3 ahead = cam.transform.position + Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized * 45f;
+            Lightning.Hold = true;
+            Lightning.StrikeAt(new Vector3(Mathf.Floor(ahead.x) + 0.5f, TerrainGenerator.SurfaceHeight((int)Mathf.Floor(ahead.x), (int)Mathf.Floor(ahead.z),
+                VoxelWorldBootstrap.TerrainContextOf(em)) + 1f, Mathf.Floor(ahead.z) + 0.5f));
+            yield return null;
+            Assert.Greater(DayNight.Flash, 0.5f, "the world flashes");
+            yield return Capture("storm-lightning.png");
+            Lightning.Hold = false;
+        }
+
         /// <summary>
         /// The sky and the land's shape: looking across to the horizon by day (the sky in bands,
         /// the square sun, the clouds), zoomed out into the clouds, the mountains from above, the
@@ -207,6 +258,7 @@ namespace Hearth.Voxels.Tests
             yield return At(19.3f, 35f, 10f, 60f, "sky-sunset.png");
             rig.JumpTo(new Vector3(banner.x, banner.y, banner.z));
             yield return At(23.5f, 150f, 2f, 30f, "sky-night.png");
+
 
             // The riverside: the river nearest the village, then the nearest waterfall.
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
@@ -361,8 +413,29 @@ namespace Hearth.Voxels.Tests
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
             yield return Capture("game-menu.png");
-            UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().SendMessage("Embark", 12345L);
+            var boot = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+            // (by reflection: SendMessage would reach GameUI.ShowWorlds first, a different method)
+            typeof(GameBootstrap).GetMethod("ShowWorlds", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(boot, null);
+            yield return Capture("game-worlds.png");
+            GameUI.Instance.ShowNewWorld(_ => { }, () => { });
+            yield return Capture("game-newworld.png");
+            GameUI.Instance.ShowSettings(() => { });
+            yield return Capture("game-settings.png");
+            boot.SendMessage("Embark", 12345L);
             yield return Capture("game-embark.png");
+            // A save's picture: what the camera sees, without the interface.
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aconchego-thumb-test");
+            System.IO.Directory.CreateDirectory(folder);
+            GameBootstrap.TakePicture(folder);
+            string thumb = System.IO.Path.Combine(folder, Hearth.Village.SaveSlots.ThumbFile);
+            Assert.IsTrue(System.IO.File.Exists(thumb), "the save has its picture");
+            var picture = new Texture2D(2, 2);
+            picture.LoadImage(System.IO.File.ReadAllBytes(thumb));
+            Assert.AreEqual(384, picture.width);
+            Assert.AreSame(_scene, cam.targetTexture, "the camera goes back to what it was drawing to");
+            string outDir = Environment.GetEnvironmentVariable("HEARTH_CAPTURE_DIR");
+            if (!string.IsNullOrEmpty(outDir)) { Directory.CreateDirectory(outDir); File.Copy(thumb, Path.Combine(outDir, "game-thumb.png"), true); }
+            System.IO.Directory.Delete(folder, true);
         }
 
         /// <summary>

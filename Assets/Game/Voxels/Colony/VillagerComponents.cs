@@ -851,6 +851,10 @@ namespace Hearth.Village
             PartKind.Gearbox => Cost(Item.Plank, 2, Item.Stone, 1),
             PartKind.HandCrank => Cost(Item.Plank, 2),
             PartKind.WaterWheel => Cost(Item.Plank, 8),
+            PartKind.Windmill => Cost(Item.Plank, 6, Item.Cloth, 4), // a wooden frame, cloth sails
+            PartKind.Windmill2 => Cost(Item.Plank, 10, Item.Cloth, 6),
+            PartKind.Windmill3 => Cost(Item.Plank, 16, Item.Cloth, 10),
+            PartKind.Windmill4 => Cost(Item.Plank, 26, Item.Cloth, 16),
             PartKind.Millstone => Cost(Item.Stone, 6),
             PartKind.Sawmill => Cost(Item.Plank, 6, Item.Stone, 2),
             _ => Cost(Item.Plank, 1),

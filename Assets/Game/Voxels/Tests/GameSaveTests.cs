@@ -118,6 +118,36 @@ namespace Hearth.Voxels.Tests
 
                 Assert.AreEqual("Vila do Rio 2", SaveSlots.FreeName(root, "Vila do Rio"));
                 Assert.AreEqual("acao-agua", SaveSlots.Slug("Ação & Água"));
+
+                // The menu's four worlds: the villages already saved fill them, newest first.
+                string[] worlds = SaveSlots.Slots(root);
+                Assert.AreEqual(SaveSlots.SlotCount, worlds.Length);
+                Assert.AreEqual("Vila do Morro", worlds[0], "the newest village first");
+                Assert.AreEqual("Vila do Rio", worlds[1]);
+                Assert.AreEqual("", worlds[2], "the rest are free");
+                Assert.AreEqual("Vila do Morro", SaveSlots.Latest(root).Value.Village, "Continuar opens the newest");
+                Assert.AreEqual("Vila do Rio", SaveSlots.Newest(root, "Vila do Rio").Value.Village);
+                // A village made in a free world keeps it once saved.
+                SaveSlots.SetSlot(root, 3, "Vila Nova");
+                SaveSlots.Save(em, root, "Vila Nova");
+                Assert.AreEqual("Vila Nova", SaveSlots.Slots(root)[3]);
+                Assert.AreEqual("Vila Nova", SaveSlots.Latest(root).Value.Village);
+                // Throwing a world away takes all its saves and frees it.
+                SaveSlots.DeleteVillage(root, "Vila do Morro");
+                SaveSlots.SetSlot(root, 0, "");
+                Assert.IsFalse(Directory.Exists(hill));
+                Assert.IsFalse(Directory.Exists(a1) || Directory.Exists(a2), "its autosaves too");
+                worlds = SaveSlots.Slots(root);
+                Assert.AreEqual("", worlds[0]);
+                Assert.AreEqual("Vila do Rio", worlds[1], "the others stay where they were");
+                Assert.IsTrue(Directory.Exists(river));
+                // A world whose village never got saved (the game closed first) is free again.
+                SaveSlots.SetSlot(root, 2, "Vila Perdida");
+                Assert.AreEqual("", SaveSlots.Slots(root)[2]);
+                // Saving under a new name keeps the village in its world.
+                SaveSlots.RenameInSlots(root, "Vila do Rio", "Vila do Vale");
+                SaveSlots.Save(em, root, "Vila do Vale");
+                Assert.AreEqual("Vila do Vale", SaveSlots.Slots(root)[1]);
             }
             finally
             {

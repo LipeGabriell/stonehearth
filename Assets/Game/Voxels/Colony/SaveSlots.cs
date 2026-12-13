@@ -168,5 +168,107 @@ namespace Hearth.Village
         {
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
         }
+
+        // ---------------------------------------------------------------- the four worlds
+
+        /// <summary>Worlds the menu offers, side by side: each holds one village (its saves, manual
+        /// and automatic).</summary>
+        public const int SlotCount = 4;
+        public const string SlotsFile = "slots.json";
+        /// <summary>A small picture of the village, taken when it was saved (the menu's card).</summary>
+        public const string ThumbFile = "thumb.png";
+
+        [Serializable]
+        class SlotsDto
+        {
+            public string[] villages;
+        }
+
+        /// <summary>Which village each world holds ("" for an empty one). The first time, the
+        /// villages already saved fill them, newest first, so none is lost from sight.</summary>
+        public static string[] Slots(string root)
+        {
+            string path = Path.Combine(root, SlotsFile);
+            var villages = new string[SlotCount];
+            for (int i = 0; i < SlotCount; i++) villages[i] = "";
+            if (File.Exists(path))
+            {
+                try
+                {
+                    SlotsDto dto = JsonUtility.FromJson<SlotsDto>(File.ReadAllText(path));
+                    if (dto?.villages != null)
+                        for (int i = 0; i < SlotCount && i < dto.villages.Length; i++) villages[i] = dto.villages[i] ?? "";
+                    // A village whose saves are all gone frees its world.
+                    for (int i = 0; i < SlotCount; i++)
+                        if (villages[i].Length > 0 && !Newest(root, villages[i]).HasValue) villages[i] = "";
+                    return villages;
+                }
+                catch (Exception) { }
+            }
+            int next = 0;
+            foreach (SaveInfo save in List(root))
+            {
+                if (next >= SlotCount) break;
+                string v = string.IsNullOrEmpty(save.Village) ? save.Name : save.Village;
+                if (Array.IndexOf(villages, v) >= 0) continue;
+                villages[next++] = v;
+            }
+            WriteSlots(root, villages);
+            return villages;
+        }
+
+        static void WriteSlots(string root, string[] villages)
+        {
+            Directory.CreateDirectory(root);
+            File.WriteAllText(Path.Combine(root, SlotsFile), JsonUtility.ToJson(new SlotsDto { villages = villages }));
+        }
+
+        /// <summary>Put a village in a world (or "" to empty it).</summary>
+        public static void SetSlot(string root, int index, string village)
+        {
+            string[] villages = Slots(root);
+            villages[index] = village ?? "";
+            WriteSlots(root, villages);
+        }
+
+        /// <summary>A village saved under a new name stays in its world.</summary>
+        public static void RenameInSlots(string root, string from, string to)
+        {
+            string path = Path.Combine(root, SlotsFile);
+            if (!File.Exists(path) || string.IsNullOrEmpty(from) || from == to) return;
+            string[] villages = Slots(root);
+            int i = Array.IndexOf(villages, from);
+            if (i < 0) return;
+            villages[i] = to ?? "";
+            WriteSlots(root, villages);
+        }
+
+        /// <summary>A village's newest save, manual or automatic.</summary>
+        public static SaveInfo? Newest(string root, string village)
+        {
+            foreach (SaveInfo save in List(root)) // newest first
+                if ((string.IsNullOrEmpty(save.Village) ? save.Name : save.Village) == village) return save;
+            return null;
+        }
+
+        /// <summary>What "Continuar" opens: the newest save of any world.</summary>
+        public static SaveInfo? Latest(string root)
+        {
+            SaveInfo? best = null;
+            foreach (string village in Slots(root))
+            {
+                if (village.Length == 0) continue;
+                SaveInfo? s = Newest(root, village);
+                if (s.HasValue && (!best.HasValue || s.Value.Saved > best.Value.Saved)) best = s;
+            }
+            return best;
+        }
+
+        /// <summary>Throw a whole village away: its saves, manual and automatic.</summary>
+        public static void DeleteVillage(string root, string village)
+        {
+            foreach (SaveInfo save in List(root))
+                if ((string.IsNullOrEmpty(save.Village) ? save.Name : save.Village) == village) Delete(save.Folder);
+        }
     }
 }

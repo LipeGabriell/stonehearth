@@ -134,6 +134,10 @@ namespace Hearth.Client
                 PartKind.ChainSprocket => new Machine { Turning = new[] { new Turn("machines/shaft", Vector3.right), new Turn("machines/chain_sprocket", Vector3.right) } },
                 PartKind.HandCrank => new Machine { Fixed = "machines/crank_base", Turning = new[] { new Turn("machines/crank_arm", Vector3.right) } },
                 PartKind.WaterWheel => new Machine { Turning = new[] { new Turn("machines/waterwheel", Vector3.right) } },
+                PartKind.Windmill or PartKind.Windmill2 or PartKind.Windmill3 or PartKind.Windmill4 => new Machine
+                {
+                    Turning = VoxArt.Has(WindmillModel(kind)) ? new[] { new Turn(WindmillModel(kind), Vector3.right) } : new Turn[0],
+                },
                 PartKind.Millstone => new Machine
                 {
                     Fixed = "machines/millstone",
@@ -178,7 +182,67 @@ namespace Hearth.Client
             if (part.Kind == PartKind.Millstone && worked && built) DrawMilling(placed, time);
             if (part.Kind == PartKind.Gearbox) DrawGearboxSides(e, part, angle, built);
             if (part.Kind == PartKind.WaterWheel) DrawWheelEnds(e, part, placed, angle, built);
+            if (PartCatalog.IsWindmill(part.Kind) && !VoxArt.Has(WindmillModel(part.Kind))) DrawSails(placed, angle, built, PartCatalog.SailRadiusOf(part.Kind));
             if (part.Kind == PartKind.ChainSprocket) DrawChain(em, part, angle, built);
+        }
+
+        static readonly Color SailWood = new Color(0.5f, 0.35f, 0.22f), SailCloth = new Color(0.93f, 0.89f, 0.8f);
+
+        /// <summary>A windmill's sails until its model is in: a hub and four lattice arms with cloth
+        /// on them, in cubes, turning with its network about the axle (local x).</summary>
+        /// <summary>The cloth banner in two pieces, so the cloth can move while the pole stays.</summary>
+        const string BannerPole = "furniture/clothbanner_pole", BannerCloth = "furniture/clothbanner_cloth";
+        /// <summary>Where the cloth hangs from, in the model (blocks): the crossbar's front lower edge.</summary>
+        static readonly Vector3 CrossBar = new Vector3(0f, 1.65f, 0.15f);
+
+        /// <summary>
+        /// How far a banner's cloth swings out (degrees): as far as the wind pushes it out from its
+        /// front, with a flutter that quickens as it blows harder; only outward, never into the pole.
+        /// </summary>
+        static float ClothSwing(Matrix4x4 at, int3 anchor)
+        {
+            Vector3 front = at.MultiplyVector(Vector3.forward);
+            float push = Mathf.Max(0f, front.x * Wind.Direction.x + front.z * Wind.Direction.y);
+            float s = Wind.Strength;
+            float flutter = 0.5f + 0.5f * Mathf.Sin(Wind.Time * (3f + 3f * s) + anchor.x * 0.7f + anchor.z * 1.3f);
+            return Mathf.Clamp(push * s * 14f + flutter * (1f + 3f * s), 0f, 22f);
+        }
+
+        /// <summary>Open to the sky (nothing solid a few blocks above), looked at again every few seconds.</summary>
+        bool Outdoors(EntityManager em, Entity e, int3 top, float time)
+        {
+            if (_outdoors.TryGetValue(e, out Vector2 seen) && time < seen.x) return seen.y > 0f;
+            bool open = true;
+            for (int dy = 1; dy <= 6 && open; dy++)
+                if (VoxelWorldBootstrap.TryGetBlock(em, top + new int3(0, dy, 0), out ushort block) && block != BlockIds.Air) open = false;
+            _outdoors[e] = new Vector2(time + 5f, open ? 1f : 0f);
+            return open;
+        }
+
+        readonly System.Collections.Generic.Dictionary<Entity, Vector2> _outdoors = new System.Collections.Generic.Dictionary<Entity, Vector2>();
+
+        /// <summary>The model of each windmill: machines/windmill, windmill_2, _3, _4.</summary>
+        static string WindmillModel(PartKind kind) => kind switch
+        {
+            PartKind.Windmill2 => "machines/windmill_2",
+            PartKind.Windmill3 => "machines/windmill_3",
+            PartKind.Windmill4 => "machines/windmill_4",
+            _ => "machines/windmill",
+        };
+
+        /// <summary>Sails of cubes while a windmill has no model: four arms as long as its sails reach.</summary>
+        void DrawSails(Matrix4x4 placed, float angle, bool built, int radius)
+        {
+            if (!built) return;
+            float reach = radius + 0.4f, cloth = reach * 0.78f, width = 0.3f * radius;
+            CubeFx.Add(placed * Matrix4x4.Scale(new Vector3(0.9f, 0.25f * radius, 0.25f * radius)), SailWood, false);
+            for (int k = 0; k < 4; k++)
+            {
+                Matrix4x4 arm = placed * Matrix4x4.Rotate(Quaternion.AngleAxis(angle * Mathf.Rad2Deg + k * 90f, Vector3.right));
+                CubeFx.Add(arm * Matrix4x4.TRS(new Vector3(0.3f, reach * 0.54f, 0f), Quaternion.identity, new Vector3(0.12f, reach, 0.14f)), SailWood, false);
+                CubeFx.Add(arm * Matrix4x4.TRS(new Vector3(0.32f, reach - cloth * 0.5f, width * 0.5f + 0.05f), Quaternion.identity, new Vector3(0.06f, cloth, width)), SailCloth, false);
+            }
+            CubeFx.Flush();
         }
 
         /// <summary>How far each chain has run, by the anchor of the sprocket that draws it: the
@@ -571,6 +635,16 @@ namespace Hearth.Client
                 {
                     VoxArt.DrawGhost(mesh, at);
                     if (lidModel != null) VoxArt.DrawGhost(VoxArt.Mesh(lidModel), at);
+                    continue;
+                }
+                if (part.Kind == PartKind.ClothBanner && VoxArt.Has(BannerPole) && VoxArt.Has(BannerCloth))
+                {
+                    // The pole stays; out in the open the cloth swings out from it with the wind,
+                    // about the crossbar it hangs from (never back into the pole). Under a roof it hangs still.
+                    VoxArt.Draw(BannerPole, at);
+                    float swing = Outdoors(em, e, part.Anchor + new int3(0, 2, 0), time) ? ClothSwing(at, part.Anchor) : 0f;
+                    VoxArt.Draw(BannerCloth, swing <= 0f ? at
+                        : at * Matrix4x4.Translate(CrossBar) * Matrix4x4.Rotate(Quaternion.Euler(-swing, 0f, 0f)) * Matrix4x4.Translate(-CrossBar));
                     continue;
                 }
                 VoxArt.Draw(mesh, at);

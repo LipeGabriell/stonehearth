@@ -131,6 +131,8 @@ namespace Hearth.Voxels
             blocks[BlockIds.OakLeaves] = Hidden(BlockDefinition.SolidFlag, new Color32(126, 176, 92, 255), new Color32(108, 158, 80, 255));
             blocks[BlockIds.PineLeaves] = Hidden(BlockDefinition.SolidFlag, new Color32(84, 132, 92, 255), new Color32(72, 118, 82, 255));
             blocks[BlockIds.Fruit] = Hidden(0, new Color32(200, 67, 58, 255), new Color32(200, 67, 58, 255)); // not in the way
+            blocks[BlockIds.FruitFlower] = Hidden(0, new Color32(240, 214, 226, 255), new Color32(240, 214, 226, 255));
+            blocks[BlockIds.FruitGreen] = Hidden(0, new Color32(150, 190, 90, 255), new Color32(150, 190, 90, 255));
             blocks[BlockIds.BerryBush] = new BlockDefinition
             {
                 Flags = 0, // drawn as a model

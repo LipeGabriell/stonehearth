@@ -7,6 +7,7 @@ Shader "Hearth/Cloud"
     {
         _CloudLight ("Lit colour", Color) = (1, 1, 1, 1)
         _CloudShade ("Shaded colour", Color) = (0.78, 0.82, 0.9, 1)
+        _Fade ("Shown (dithered in squares)", Range(0, 1)) = 1
     }
     SubShader
     {
@@ -25,6 +26,7 @@ Shader "Hearth/Cloud"
             CBUFFER_START(UnityPerMaterial)
             float4 _CloudLight;
             float4 _CloudShade;
+            float _Fade;
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
@@ -40,8 +42,17 @@ Shader "Hearth/Cloud"
                 return o;
             }
 
+            // A 4x4 ordered dither in chunky screen squares: a layer coming in shows square by square.
+            float Bayer(float2 p)
+            {
+                const float m[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+                int2 q = int2(fmod(floor(p / 3.0), 4.0));
+                return (m[q.y * 4 + q.x] + 0.5) / 16.0;
+            }
+
             half4 Frag(Varyings i) : SV_Target
             {
+                clip(_Fade - Bayer(i.positionCS.xy));
                 float3 n = normalize(i.normalWS);
                 // Three tones by face, no gradients: top, sides, underside.
                 float3 c = n.y > 0.5 ? _CloudLight.rgb : n.y < -0.5 ? _CloudShade.rgb * 0.95 : lerp(_CloudShade.rgb, _CloudLight.rgb, abs(n.x) > 0.5 ? 0.55 : 0.35);

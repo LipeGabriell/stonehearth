@@ -243,11 +243,29 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(Colony.Stock(em).Get(kind), stockBefore, $"{ItemCatalog.Name(kind)} in the stockpile");
             Assert.IsTrue(ItemCatalog.IsFood(kind));
 
-            // Mornings: about half the fruit grows back each day.
+            // Mornings: half the empty cells flower, flowers set green fruit, green fruit ripens.
             int day = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day;
-            for (int d = 1; d <= 3; d++) fruit.Regrow(banner, day + d);
-            Tick();
-            Assert.Greater(Hanging(), before / 3, "fruit grew back");
+            for (int d = 1; d <= 3; d++) { fruit.Regrow(banner, day + d); Tick(); }
+            Assert.Greater(Hanging(), before / 3, "fruit grew back: flowered, set and ripened in three mornings");
+
+            // Left on the tree, ripe fruit falls in a few days: it lies at the tree's foot, on the
+            // ground (never in the air), to be gathered.
+            int dropped = 0;
+            for (int d = 4; d <= 12; d++) { fruit.Regrow(banner, day + d); Tick(); }
+            using (var items = em.CreateEntityQuery(typeof(GroundItem)))
+            using (var all = items.ToEntityArray(Unity.Collections.Allocator.Temp))
+            {
+                VoxelReader reader = VoxelReader.Create(em);
+                foreach (Entity e in all)
+                {
+                    GroundItem g = em.GetComponentData<GroundItem>(e);
+                    if (g.Item != kind || math.distance((float2)g.Cell.xz, (float2)tree.Base.xz) > 4f) continue;
+                    dropped += g.Count;
+                    Assert.IsTrue(reader.IsSolid(g.Cell - new int3(0, 1, 0)), "fallen fruit lies on the ground");
+                    Assert.IsFalse(reader.IsSolid(g.Cell), "not inside a block");
+                }
+            }
+            Assert.Greater(dropped, 0, "ripe fruit fell at the tree's foot");
         }
 
         /// <summary>The nearest point (searching outward in steps of 2) in woodland country (not rock

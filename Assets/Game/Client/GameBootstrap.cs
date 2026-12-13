@@ -75,12 +75,13 @@ namespace Hearth.Client
             ambience.Camera = _camera;
             gameObject.AddComponent<WaterFx>().Camera = _camera;
             gameObject.AddComponent<Clouds>().Camera = _camera;
+            gameObject.AddComponent<Lightning>().Camera = _camera;
             gameObject.AddComponent<FishFx>().Camera = _camera;
             gameObject.AddComponent<Wildlife>().Camera = _camera;
             gameObject.AddComponent<VillageSounds>().Camera = _camera;
             if (_camera.GetComponent<AudioListener>() == null && FindAnyObjectByType<AudioListener>() == null)
                 _camera.gameObject.AddComponent<AudioListener>();
-            if (UniversalRenderPipeline.asset is UniversalRenderPipelineAsset urp) urp.shadowDistance = 160f;
+            GameSettings.Apply(); // the player's quality, volume and brightness
 
             // UI Toolkit reads the mouse and keyboard through an EventSystem driven by the Input System.
             if (FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>() == null)
@@ -117,7 +118,8 @@ namespace Hearth.Client
             }
             _ui.ShowEmbark(candidates,
                 chosen => StartCoroutine(NewGame(seed, chosen)),
-                () => { _roll++; Embark(seed); });
+                () => { _roll++; Embark(seed); },
+                _slot >= 0 ? () => _ui.ShowNewWorld(Embark, ShowWorlds) : null);
         }
 
         long _seed;
@@ -128,6 +130,7 @@ namespace Hearth.Client
             _seed = seed;
             _settlers = settlers;
             CurrentName = SaveSlots.FreeName(SaveSlots.Root, "Vila"); // a new village never overwrites a saved one
+            if (_slot >= 0) SaveSlots.SetSlot(SaveSlots.Root, _slot, CurrentName); // the world it was made in
             _ui.ShowLoading("Gerando o mundo…");
             yield return null;
             var world = World.DefaultGameObjectInjectionWorld;
@@ -286,6 +289,7 @@ namespace Hearth.Client
             Playing = true;
             _ui.ShowGame();
             ColonyLog.Post(em, "Marque um estoque, árvores para cortar e um campo. Dê ferramentas aos aldeões pela ficha de cada um.");
+            if (_slot >= 0) StartCoroutine(FirstSave()); // so the world is there, with its picture, from the start
         }
 
         // ------------------------------------------------------------------ the valley around the camera
@@ -402,11 +406,79 @@ namespace Hearth.Client
             for (int i = 0; i < 10; i++) yield return null;
         }
 
-        /// <summary>The main menu: a new village, or the list of saved ones.</summary>
+        /// <summary>The world being made from the worlds screen (-1: none, as when a test starts one).</summary>
+        int _slot = -1;
+
+        /// <summary>The main menu: Continuar (the newest save), Jogar (the four worlds), Configurações, Sair.</summary>
         void ShowMainMenu()
         {
-            bool any = SaveSlots.List(SaveSlots.Root).Count > 0;
-            _ui.ShowMenu(Embark, any ? () => _ui.ShowSaves(SaveSlots.List(SaveSlots.Root), folder => StartCoroutine(LoadGame(folder)), ShowMainMenu) : null);
+            SaveInfo? latest = SaveSlots.Latest(SaveSlots.Root);
+            _ui.ShowMenu(latest.HasValue ? () => StartCoroutine(LoadGame(latest.Value.Folder)) : (System.Action)null,
+                ShowWorlds, () => _ui.ShowSettings(ShowMainMenu), Application.Quit);
+        }
+
+        /// <summary>The four worlds: open one, make a new one in an empty one, or throw one away.</summary>
+        void ShowWorlds()
+        {
+            string root = SaveSlots.Root;
+            string[] villages = SaveSlots.Slots(root);
+            var slots = new System.Collections.Generic.List<GameUI.WorldSlot>();
+            foreach (string village in villages)
+            {
+                SaveInfo? save = village.Length > 0 ? SaveSlots.Newest(root, village) : null;
+                slots.Add(new GameUI.WorldSlot { Save = save, Picture = save.HasValue ? LoadPicture(save.Value.Folder) : null });
+            }
+            _ui.ShowWorlds(slots,
+                i => { if (slots[i].Save.HasValue) StartCoroutine(LoadGame(slots[i].Save.Value.Folder)); },
+                i => { _slot = i; _roll = 0; _ui.ShowNewWorld(Embark, ShowWorlds); },
+                i => { SaveSlots.DeleteVillage(root, villages[i]); SaveSlots.SetSlot(root, i, ""); ShowWorlds(); },
+                ShowMainMenu);
+        }
+
+        /// <summary>A save's picture (taken when it was saved), or none.</summary>
+        static Texture2D LoadPicture(string folder)
+        {
+            string path = System.IO.Path.Combine(folder, SaveSlots.ThumbFile);
+            if (!System.IO.File.Exists(path)) return null;
+            var tex = new Texture2D(2, 2, TextureFormat.RGB24, false) { filterMode = FilterMode.Point, hideFlags = HideFlags.DontSave };
+            tex.LoadImage(System.IO.File.ReadAllBytes(path));
+            return tex;
+        }
+
+        /// <summary>A new village's first save, a moment after it starts (the world's card has a
+        /// picture from the start).</summary>
+        IEnumerator FirstSave()
+        {
+            for (int i = 0; i < 90; i++) yield return null;
+            Save("Vila fundada.");
+        }
+
+        /// <summary>The picture of a save: what the camera sees, without the interface.</summary>
+        public static void TakePicture(string folder)
+        {
+            Camera cam = Instance != null ? Instance._camera : null;
+            if (cam == null || string.IsNullOrEmpty(folder)) return;
+            const int w = 384, h = 216;
+            var rt = RenderTexture.GetTemporary(w, h, 24);
+            RenderTexture previousTarget = cam.targetTexture, previousActive = RenderTexture.active;
+            try
+            {
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                tex.Apply();
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder, SaveSlots.ThumbFile), tex.EncodeToPNG());
+                Destroy(tex);
+            }
+            catch (System.Exception e) { Debug.LogException(e); }
+            finally
+            {
+                cam.targetTexture = previousTarget;
+                RenderTexture.active = previousActive;
+                RenderTexture.ReleaseTemporary(rt);
+            }
         }
 
         /// <summary>The village being played: its name (what "Salvar" saves it as).</summary>
@@ -496,6 +568,7 @@ namespace Hearth.Client
         public static void SaveAs(string name)
         {
             if (string.IsNullOrWhiteSpace(name)) return;
+            SaveSlots.RenameInSlots(SaveSlots.Root, CurrentName, name.Trim()); // it stays in its world
             CurrentName = name.Trim();
             Save($"Vila salva como “{CurrentName}”.");
         }
@@ -505,8 +578,8 @@ namespace Hearth.Client
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             try
             {
-                if (auto) SaveSlots.SaveAuto(em, SaveSlots.Root, CurrentName);
-                else SaveSlots.Save(em, SaveSlots.Root, CurrentName);
+                string folder = auto ? SaveSlots.SaveAuto(em, SaveSlots.Root, CurrentName) : SaveSlots.Save(em, SaveSlots.Root, CurrentName);
+                TakePicture(folder);
                 ColonyLog.Post(em, message);
             }
             catch (System.Exception e)
