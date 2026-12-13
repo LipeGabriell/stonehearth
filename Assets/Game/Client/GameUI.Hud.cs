@@ -120,7 +120,7 @@ namespace Hearth.Client
             var stats = Cozy.Panel(Cozy.Row(0), 6f);
             stats.style.marginTop = 6;
             _people = StatSlot(stats, "icons/people", Cozy.Wood, "Moradores");
-            _mood = StatSlot(stats, "icons/heart", Cozy.Berry, "Ânimo médio");
+            _mood = StatSlot(stats, MoodIcon(MoodLevel.Content), Cozy.Berry, "Ânimo médio");
             _food = StatSlot(stats, "icons/apple", Cozy.Terracotta, "Comida no estoque");
             _coins = StatSlot(stats, "icons/coins", Cozy.Honey, "Moedas");
             _storage = StatSlot(stats, "icons/pouch", Cozy.Wood, "Estoque ocupado: itens guardados / lugares");
@@ -220,7 +220,7 @@ namespace Hearth.Client
             new Command("moradores", "Moradores", "icons/people", GameAction.Citizens),
             new Command("construir", "Construir", "icons/house", GameAction.Build),
             new Command("colocar", "Colocar", "items/chair", GameAction.Place, true),
-            new Command("colher", "Colher", "icons/lumber", GameAction.Chop),
+            new Command("colher", "Colher", "icons/harvest", GameAction.Chop),
             new Command("zonas", "Zonas", "icons/farm", GameAction.Zones),
             new Command("oficios", "Ofícios", "items/hammer", GameAction.Trades, true),
             new Command("defesa", "Defesa", "items/sword", GameAction.Defense, true),
@@ -493,16 +493,16 @@ namespace Hearth.Client
                 }
                 case "colher":
                     AddSubButton("Cortar árvores", "icons/lumber", false, KeyBindings.Label(GameAction.Chop), () => UseTool(Tool.Chop));
-                    AddSubButton("Colher frutinhas", "icons/apple", false, "", () => UseTool(Tool.Forage));
+                    AddSubButton("Colher frutinhas", "icons/berries", false, "", () => UseTool(Tool.Forage));
                     AddSubButton("Escavar", "icons/ore", false, KeyBindings.Label(GameAction.Mine), () => UseTool(Tool.Mine));
-                    AddSubButton("Plantar árvore", "icons/lumber", false, "", () => UseTool(Tool.PlantTree));
+                    AddSubButton("Plantar árvore", "icons/sapling", false, "", () => UseTool(Tool.PlantTree));
                     break;
                 case "zonas":
-                    AddSubButton("Estoque", "icons/pouch", false, KeyBindings.Label(GameAction.Stockpile), () => UseTool(Tool.Stockpile));
+                    AddSubButton("Estoque", "icons/zone_stock", false, KeyBindings.Label(GameAction.Stockpile), () => UseTool(Tool.Stockpile));
                     AddSubButton("Cerca", "icons/planks", false, "", () => UseTool(Tool.Fence));
                     AddSubButton("Galinheiro", "icons/farm", false, "", () => UseTool(Tool.Coop));
                     AddSubButton("Pasto", "icons/farm", false, "", () => UseTool(Tool.Pasture));
-                    AddSubButton("Campo de " + Crops.Name(ToolController.Instance != null ? ToolController.Instance.FieldCrop : Crop.Wheat), "icons/wheat", false,
+                    AddSubButton("Campo de " + Crops.Name(ToolController.Instance != null ? ToolController.Instance.FieldCrop : Crop.Wheat), "icons/zone_field", false,
                         KeyBindings.Label(GameAction.Field), () => UseTool(Tool.Field));
                     {
                         // The crop for new fields (clicking an existing field with it changes that field's crop).
@@ -619,7 +619,7 @@ namespace Hearth.Client
             column.style.alignItems = Align.FlexEnd;
 
             var layers = Cozy.Panel(Cozy.Row(2), 5f);
-            layers.Add(Cozy.Icon("icons/ore", Cozy.WoodDark, 18f));
+            layers.Add(Cozy.Icon("icons/layers", Cozy.WoodDark, 18f));
             Button down = Cozy.Button("▼", () => Rig?.StepLayer(-1), null, 12f);
             _layerLabel = Cozy.Text("Superfície", 12f, Cozy.Ink, bold: true);
             _layerLabel.style.width = 112;
@@ -1486,6 +1486,12 @@ namespace Hearth.Client
             Add(columns);
         }
 
+        MoodLevel _moodShown;
+        bool _moodKnown;
+
+        /// <summary>The face of a mood level: cross, sad, so-so, glad, overjoyed (tinted with MoodColor).</summary>
+        public static string MoodIcon(MoodLevel level) => "icons/mood_" + Mathf.Clamp((int)level, 0, 4);
+
         public static Color MoodColor(MoodLevel level) => level switch
         {
             MoodLevel.Sad => Cozy.Hex(0x6E94A8),
@@ -1504,7 +1510,7 @@ namespace Hearth.Client
             row.style.alignItems = Align.Center;
             row.tooltip = $"Ânimo: {MoodLevels.Name(level)} ({Mathf.RoundToInt(mood * 100f)}%)"
                 + (trend > 0 ? " · melhorando" : trend < 0 ? " · piorando" : "");
-            row.Add(Cozy.Icon("icons/heart", MoodColor(level), size));
+            row.Add(Cozy.Icon(MoodIcon(level), MoodColor(level), size));
             if (withName)
             {
                 Label name = Cozy.Text(MoodLevels.Name(level), Mathf.Max(11f, size * 0.8f), Cozy.Ink, bold: true);
@@ -1883,7 +1889,7 @@ namespace Hearth.Client
             var numbers = Cozy.Row(0);
             numbers.style.marginBottom = 10;
             numbers.Add(BigNumber("icons/people", Cozy.Wood, people.ToString(), "moradores"));
-            numbers.Add(BigNumber("icons/heart", MoodColor(MoodLevels.Of(mood)), people > 0 ? MoodLevels.Name(MoodLevels.Of(mood)) : "–", "ânimo médio"));
+            numbers.Add(BigNumber(MoodIcon(MoodLevels.Of(mood)), MoodColor(MoodLevels.Of(mood)), people > 0 ? MoodLevels.Name(MoodLevels.Of(mood)) : "–", "ânimo médio"));
             numbers.Add(BigNumber("icons/apple", Cozy.Terracotta, stock.Food.ToString(), "comida"));
             numbers.Add(BigNumber("icons/coins", Cozy.Honey, em.GetComponentData<Treasury>(colony).Coins.ToString(), "moedas"));
             Add(numbers);
@@ -2445,8 +2451,14 @@ namespace Hearth.Client
             _people.text = people.ToString();
             MoodLevel townLevel = MoodLevels.Of(mood);
             _mood.text = people > 0 ? MoodLevels.Name(townLevel) : "–";
-            if (_mood.parent != null && _mood.parent.childCount > 0)
-                _mood.parent[0].style.unityBackgroundImageTintColor = MoodColor(townLevel);
+            if (_mood.parent != null && _mood.parent.childCount > 0 && (_moodShown != townLevel || !_moodKnown))
+            {
+                // The face for the town's mood (a new icon when the level changes, not every frame).
+                _moodShown = townLevel;
+                _moodKnown = true;
+                _mood.parent.RemoveAt(0);
+                _mood.parent.Insert(0, Cozy.Icon(MoodIcon(townLevel), MoodColor(townLevel), 20f));
+            }
             _mood.parent.tooltip = $"Ânimo médio: {MoodLevels.Name(townLevel)} ({Mathf.RoundToInt(mood * 100f)}%)";
             _food.text = stock.Food.ToString();
             _coins.text = em.GetComponentData<Treasury>(colony).Coins.ToString();

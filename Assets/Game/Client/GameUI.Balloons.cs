@@ -367,7 +367,7 @@ namespace Hearth.Client
                     if (Show(cue.Who, mind, BalloonShape.Thought, Cozy.Sage, content, 4, 2.6f, now, rise: 12f, around: Around.Hearts)) Voice(em, cue.Who, who, head, 2);
                     break;
                 case BalloonCueKind.Arrived:
-                    content.Add(Cozy.Icon("icons/hand", BalloonInk, IconSize));
+                    content.Add(Cozy.Icon("icons/person", BalloonInk, IconSize)); // "here I am" (the hand is the worker's hammer now)
                     content.Add(Gap(PixelScript.Line((uint)cue.Who.Index * 31u + 5u, 1, BalloonInk, Px)));
                     if (Show(cue.Who, mind, BalloonShape.Speech, Cozy.Honey, content, 4, 2.8f, now)) Voice(em, cue.Who, who, head, 3);
                     break;
