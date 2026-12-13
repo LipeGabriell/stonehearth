@@ -166,6 +166,9 @@ namespace Hearth.Client
             {
                 urp.renderScale = s_renderScale;
                 urp.shadowDistance = s_shadows switch { 0 => 0f, 1 => 70f, 2 => 115f, _ => 160f };
+                // Each layer of the shadows draws the things in it again: far shadows keep all
+                // four (sharp near the camera, out to the distance), near and middling two.
+                if (s_shadows > 0) urp.shadowCascadeCount = s_shadows >= 3 ? 4 : 2;
                 urp.msaaSampleCount = s_antialias;
             }
             QualitySettings.vSyncCount = s_vsync ? 1 : 0;
