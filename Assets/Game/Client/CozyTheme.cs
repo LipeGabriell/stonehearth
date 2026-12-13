@@ -126,9 +126,12 @@ namespace Hearth.Client
             return icon;
         }
 
-        /// <summary>The picture of an item: a coloured sprite, or a tinted silhouette.</summary>
+        /// <summary>The picture of an item: its own drawing (Sprites/itemicons/{item}.png, made from
+        /// its voxel model) when there is one; otherwise a coloured sprite, or a tinted silhouette.</summary>
         public static VisualElement ItemIcon(Hearth.Voxels.Construction.Item item, float size = 22f)
         {
+            string own = "itemicons/" + item.ToString().ToLowerInvariant();
+            if (Sprite(own) != null) return Icon(own, Color.white, size);
             (string path, Color tint) = item switch
             {
                 Hearth.Voxels.Construction.Item.Log => ("icons/lumber", Hex(0x8A6239)),
