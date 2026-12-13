@@ -78,13 +78,17 @@ namespace Hearth.Client
             }
             int haveRabbits = 0, haveDeer = 0;
             foreach (Critter c in _critters) { if (c.Kind == Kind.Rabbit) haveRabbits++; else haveDeer++; }
+            TerrainContext habitat = default;
+            bool haveHabitat = false;
+            using (var cq = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData)))
+                if (!cq.IsEmpty) { habitat = VoxelWorldBootstrap.TerrainContextOf(em); haveHabitat = true; }
             while (_critters.Count < wanted)
             {
-                if (!TrySpot(ref reader, around, GameBootstrap.Playing ? 28f : 45f, out Vector3 spot)) break;
                 Kind kind = _random.NextFloat() < 0.65f ? Kind.Rabbit : Kind.Deer;
                 if (kind == Kind.Rabbit && haveRabbits >= rabbits) kind = Kind.Deer;
                 if (kind == Kind.Deer && haveDeer >= deer) kind = Kind.Rabbit;
                 if (kind == Kind.Rabbit && haveRabbits >= rabbits) break;
+                if (!TrySpot(ref reader, around, GameBootstrap.Playing ? 28f : 45f, kind, haveHabitat, habitat, out Vector3 spot)) break;
                 if (kind == Kind.Rabbit) haveRabbits++; else haveDeer++;
                 _critters.Add(new Critter
                 {
@@ -132,21 +136,38 @@ namespace Hearth.Client
             return _fauna;
         }
 
-        bool TrySpot(ref VoxelReader reader, Vector3 around, float radius, out Vector3 spot)
+        /// <summary>
+        /// Where an animal of a kind turns up: of a few grassy spots around, the one its habitat
+        /// suits best. Rabbits keep to the open meadows by the woods (cover a hop away); deer to the
+        /// woods' edge and the water's margin, where most wild things are found (the edge effect).
+        /// </summary>
+        bool TrySpot(ref VoxelReader reader, Vector3 around, float radius, Kind kind, bool haveHabitat, in TerrainContext ctx, out Vector3 spot)
         {
-            for (int attempt = 0; attempt < 6; attempt++)
+            spot = default;
+            float best = -1f;
+            for (int attempt = 0; attempt < 8; attempt++)
             {
                 float2 offset = _random.NextFloat2Direction() * _random.NextFloat(8f, radius);
                 var column = new int2((int)math.floor(around.x + offset.x), (int)math.floor(around.z + offset.y));
-                if (Hearth.Village.Nav.TryStandNear(ref reader, column, (int)around.y, 14, out int3 feet)
-                    && !reader.IsSolid(feet) && reader.Block(feet - new int3(0, 1, 0)) is BlockIds.Grass or BlockIds.GrassDark or BlockIds.ColdGrass)
-                {
-                    spot = new Vector3(feet.x + 0.5f, feet.y, feet.z + 0.5f);
-                    return true;
-                }
+                if (!Hearth.Village.Nav.TryStandNear(ref reader, column, (int)around.y, 14, out int3 feet)
+                    || reader.IsSolid(feet) || !(reader.Block(feet - new int3(0, 1, 0)) is BlockIds.Grass or BlockIds.GrassDark or BlockIds.ColdGrass))
+                    continue;
+                float fit = haveHabitat ? Habitat(kind, feet.xz, ctx) : 1f;
+                fit += _random.NextFloat(0f, 0.25f); // not always the very best spot
+                if (fit > best) { best = fit; spot = new Vector3(feet.x + 0.5f, feet.y, feet.z + 0.5f); }
             }
-            spot = default;
-            return false;
+            return best >= 0.15f;
+        }
+
+        /// <summary>How well a place suits a kind, 0..1.</summary>
+        static float Habitat(Kind kind, int2 at, in TerrainContext ctx)
+        {
+            float forest = Flora.ForestAt(at, ctx);
+            float water = TerrainGenerator.Column(at.x, at.y, ctx).Riparian / 255f;
+            if (kind == Kind.Rabbit)
+                return math.saturate(1f - math.abs(forest + 0.15f) * 2.2f) * 0.85f + 0.15f * (1f - water); // the meadow by the woods
+            float edge = math.saturate(1f - math.abs(forest - 0.15f) * 3f);                                 // the woods' edge
+            return math.max(edge, water * 0.9f);                                                              // or the water's margin
         }
 
         void Step(ref VoxelReader reader, Critter c, float dt)

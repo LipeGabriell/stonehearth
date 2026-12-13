@@ -124,6 +124,35 @@ namespace Hearth.Voxels
             return true;
         }
 
+        /// <summary>How wooded a point is (the woods' noise, -1..1: above 0.3 the woods' heart,
+        /// 0..0.3 their edge, below 0 the open).</summary>
+        public static float ForestAt(float2 p, in TerrainContext ctx) => noise.snoise(p * 0.012f + ctx.SeedOffset * 2.3f + 91.7f);
+
+        /// <summary>The species that rules the stand a point is in: the woods grow in stands of
+        /// one kind (a stand ~50 voxels across, its own kind from a hash), not a mix tree by tree.
+        /// 0 oak, 1 pine, 2 birch.</summary>
+        static int StandKind(float2 p, in TerrainContext ctx)
+        {
+            // The nearest of jittered stand centres (a Voronoi cell), so stands have irregular edges.
+            float2 q = p / StandSize;
+            int2 c = (int2)math.floor(q);
+            float best = float.MaxValue;
+            uint kind = 0;
+            for (int dz = -1; dz <= 1; dz++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                int2 n = c + new int2(dx, dz);
+                uint h = Hash(n, ctx, 9);
+                float2 centre = n + new float2((h & 0xFF) / 255f, ((h >> 8) & 0xFF) / 255f);
+                float d = math.distancesq(q, centre);
+                if (d < best) { best = d; kind = h >> 16; }
+            }
+            uint pick = kind % 100u;
+            return pick < 50u ? 0 : pick < 75u ? 1 : 2;
+        }
+
+        const float StandSize = 48f;
+
         struct Roll
         {
             public int2 P;
@@ -143,7 +172,7 @@ namespace Hearth.Voxels
             var r = new Roll { H = Hash(cell, ctx, 1) };
             r.P = cell * Grid + new int2((int)(r.H % Grid), (int)((r.H >> 8) % Grid));
             float2 fp = r.P;
-            r.Forest = noise.snoise(fp * 0.012f + ctx.SeedOffset * 2.3f + 91.7f);
+            r.Forest = ForestAt(fp, ctx);
             float glade = noise.snoise(fp * 0.05f + ctx.SeedOffset * 1.7f - 33.1f);
             float chance = r.Forest > 0.3f ? 0.75f : r.Forest > 0f ? 0.2f : 0.025f;
             // Generator 17: woods line the rivers (the riparian strip), thick near the water.
@@ -152,9 +181,13 @@ namespace Hearth.Voxels
             if (riparian > 0f) chance = math.max(chance, 0.2f + 0.65f * riparian);
             r.S = math.hash(new int2((int)r.H, 0x5EED));
             float roll = Unit(r.S);
-            r.Size = roll < 0.05f && r.Forest > 0.2f ? TreeSize.Ancient
-                : roll < 0.30f ? TreeSize.Large
-                : roll < 0.65f ? TreeSize.Medium : TreeSize.Small;
+            // Deep in the woods the trees are older and bigger (the young ones shaded out); at the
+            // edges and in the open they are smaller.
+            float deep = math.saturate((r.Forest - 0.3f) / 0.4f);
+            float edge = 1f - math.saturate(r.Forest / 0.3f);
+            r.Size = roll < 0.02f + 0.08f * deep && r.Forest > 0.2f ? TreeSize.Ancient
+                : roll < 0.22f + 0.2f * deep ? TreeSize.Large
+                : roll < 0.62f + 0.1f * deep - 0.12f * edge ? TreeSize.Medium : TreeSize.Small;
             r.Rank = ((uint)r.Size << 30) | (math.hash(new int2((int)r.H, 0x2A4C)) >> 2);
             r.Grows = Unit(r.H >> 4) < chance;
             return r;
@@ -301,16 +334,18 @@ namespace Hearth.Voxels
                 if (n.Surface != column.Surface || n.HasWater) return false;
             }
 
-            bool riverside = column.Riparian > 40;                       // generator 17's riparian woods
-            bool pine = column.Biome == Biome.Cold || (!riverside && forest > 0.45f && Unit(h >> 12) < 0.35f);
-            // In the temperate woods, birches among the oaks; at the woods' edges and in the open,
-            // now and then a fruit tree, apples or oranges. By the rivers, oaks and many birches.
+            bool riverside = column.Riparian > 40;                       // the riparian woods
+            // The woods grow in stands of one kind (oak, pine or birch), a few of other kinds among
+            // them; high dry ground leans to pines. By the water, oaks and many birches (the
+            // pioneers of the banks); at the woods' edges and in the open, now and then a fruit tree.
             float species = Unit(math.hash(new int2((int)h, 0x5BEC1E)));
-            TreeKind kind = pine ? TreeKind.Pine
+            int stand = StandKind(p, ctx);
+            if (column.Surface >= TerrainGenerator.MountainBase && stand == 0 && species < 0.4f) stand = 1;
+            if (Unit(h >> 12) < 0.18f) stand = (stand + 1 + (int)(species * 2f)) % 3; // a stranger in the stand
+            TreeKind kind = column.Biome == Biome.Cold ? TreeKind.Pine
                 : riverside ? (species > 0.55f ? TreeKind.Birch : TreeKind.Oak)
                 : forest < 0.3f && species < 0.3f ? (species < 0.15f ? TreeKind.Apple : TreeKind.Orange)
-                : forest > 0f && species > 0.75f ? TreeKind.Birch
-                : TreeKind.Oak;
+                : stand == 1 ? TreeKind.Pine : stand == 2 ? TreeKind.Birch : TreeKind.Oak;
             TreeSize size = roll.Size;
             if (kind != TreeKind.Oak && size == TreeSize.Ancient) size = TreeSize.Large; // only oaks grow ancient
             byte variant = (byte)((s >> 24) % TreeShapes.Variants);
@@ -371,8 +406,11 @@ namespace Hearth.Voxels
             int2 p = cell * Grid + new int2((int)((h >> 8) % Grid), (int)((h >> 16) % Grid));
             TerrainColumn column = TerrainGenerator.Column(p.x, p.y, ctx);
             if (column.HasWater || column.Rocky || column.Biome != Biome.Temperate || column.Boulder || column.Beach) return false;
-            // Bushes crowd the riverside (generator 17); elsewhere as before.
-            if (Unit(h) >= 0.09f + 0.2f * column.Riparian / 255f) return false;
+            // Bushes crowd the riverside and the woods' edge (the shrub belt between wood and meadow);
+            // few in the woods' shade, some out in the open.
+            float forest = ForestAt(p, ctx);
+            float belt = forest > -0.12f && forest < 0.3f ? 0.12f : forest >= 0.3f ? -0.04f : 0f;
+            if (Unit(h) >= 0.07f + belt + 0.2f * column.Riparian / 255f) return false;
             voxel = new int3(p.x, column.Surface + 1, p.y);
             return true;
         }
