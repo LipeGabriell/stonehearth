@@ -35,6 +35,17 @@ namespace Hearth.Voxels
         /// <summary>The world has roads (see RoadIndex).</summary>
         [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.U1)] public bool Roads;
 
+        /// <summary>A reader of blocks only (no placed objects, no roads), from what a system
+        /// already holds: no queries, so Burst-compiled code can make one.</summary>
+        public static VoxelReader Blocks(EntityManager em, in VoxelWorldConfig config, NativeHashMap<int3, Entity> loaded,
+            BlobAssetReference<BlockDefinitionsBlob> blocks) => new VoxelReader
+        {
+            _em = em,
+            _config = config,
+            _loaded = loaded,
+            _blocks = blocks,
+        };
+
         public static VoxelReader Create(EntityManager em)
         {
             using var configQuery = em.CreateEntityQuery(typeof(VoxelWorldConfig));

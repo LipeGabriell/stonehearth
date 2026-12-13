@@ -622,7 +622,8 @@ namespace Hearth.Voxels.Tests
 
             var voxel = new int3(15, 5, 3); // on left's +x border, not on its -y border
             ushort before = Block(voxel);
-            ushort after = before == BlockIds.Stone ? BlockIds.Air : BlockIds.Stone;
+            // A built block: natural ground at a column's top would also redraw what its sky reaches (CaveLight).
+            ushort after = before == BlockIds.Planks ? BlockIds.Air : BlockIds.Planks;
             VoxelWorldBootstrap.RequestEdit(_em, voxel, after);
             Tick();
 

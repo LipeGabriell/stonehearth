@@ -40,9 +40,15 @@ struct Attributes
     UNITY_VERTEX_INPUT_INSTANCE_ID
 };
 
+// Darkness under the ground (SubchunkMeshJob.MarkDark): the terrain carries it in the whole
+// part of its palette u, 0 under the sky to 3 deep in a cave (models have none). The lowest light
+// it may fall to (the cut view raises it, to see inside).
+float _CaveLightFloor;
+
 struct Varyings
 {
     float2 uv                       : TEXCOORD0;
+    half dark                       : TEXCOORD7;
 
     float3 positionWS                  : TEXCOORD1;    // xyz: posWS
 
@@ -194,6 +200,9 @@ Varyings LitPassVertexSimple(Attributes input)
 
         half fogFactor = 0;
 
+    float darkness = floor(input.texcoord.x);
+    input.texcoord.x -= darkness;
+    output.dark = darkness;
     output.uv = TRANSFORM_TEX(input.texcoord, _BaseMap);
 #if defined(_PALETTE_ATLAS)
     // From the model's own palette (v over its four shading rows) to its slot in the atlas.
@@ -273,6 +282,9 @@ void LitPassFragmentSimple(
     URP_LIGHT_ACCUM4 color = UniversalFragmentBlinnPhong(inputData, surfaceData,
         UseSpecGlossMap() || UseSpecularColor(), UseAlphaPremultiply(),
         ReceiveShadows(), IsSurfaceTypeTransparent());
+    // Under the ground: darker in steps the further from the light coming in.
+    half lit = input.dark < 0.5 ? 1.0 : input.dark < 1.5 ? 0.6 : input.dark < 2.5 ? 0.33 : 0.12;
+    color.rgb *= max(lit, _CaveLightFloor);
     color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS));
 #if defined(_TRANSPARENT_RECEIVE_FOG)
     if (IsSurfaceTypeTransparent())

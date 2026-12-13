@@ -534,7 +534,6 @@ namespace Hearth.Voxels.Tests
             }
             Debug.Log($"[Dam] {placed} columns closed at {mid}, water top {top}");
             for (int i = 0; i < 5; i++) yield return null;
-            Debug.Log("[Dam] last: " + RiverDams.Last);
             using (var wq = em.CreateEntityQuery(typeof(WaterState)))
             {
                 WaterState ws = wq.GetSingleton<WaterState>();

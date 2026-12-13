@@ -495,6 +495,48 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(0, UnknownVertices(CaveSub, InCave), "in their real colours");
         }
 
+        /// <summary>A cave closed under the ground is dark; a shaft dug down into it from the top
+        /// lets the sky in: under the shaft it is lit, beside it half-lit (CaveLight), and the
+        /// cave's subchunk is redrawn by the dig itself.</summary>
+        [Test]
+        public void ACave_IsDark_UntilAShaftLetsTheSkyIn()
+        {
+            CreateWorldWithCave();
+            VoxelReader reader = VoxelReader.Create(_em);
+            Exploration.Reveal(_em, ref reader, new int3(21, -123, 21));
+            Tick();
+            int[] closed = DarkLevels(CaveSub, InCave);
+            Assert.Greater(closed[3], 0, "its walls are drawn");
+            Assert.AreEqual(0, closed[0] + closed[1] + closed[2], "and all in the dark");
+
+            int roofTop = RoofSub.y * 16 + 15;
+            for (int y = roofTop; y > CaveMax.y; y--)
+                VoxelWorldBootstrap.RequestEdit(_em, new int3(21, y, 21), BlockIds.Air);
+            Tick();
+            Tick();
+            int[] open = DarkLevels(CaveSub, InCave);
+            Assert.Greater(open[0], 0, "under the shaft, the sky's light");
+            Assert.Greater(open[1], 0, "beside it, half the light");
+            Assert.AreEqual(0, open[3], "no wall of so small a cave is far from it");
+            int[] floor = DarkLevels(CaveSub, p => InCave(p) && math.abs(p.y - (CaveMin.y - CaveSub.y * 16)) < 1e-4f
+                && p.x > 21 - 16 - 1e-4f && p.x < 22 - 16 + 1e-4f && p.z > 21 - 16 - 1e-4f && p.z < 22 - 16 + 1e-4f);
+            Assert.Greater(floor[0], 0, "the floor right under it is lit");
+        }
+
+        /// <summary>How many of a subchunk's vertices carry each darkness (the whole part of their u),
+        /// optionally only where <paramref name="where"/> holds.</summary>
+        int[] DarkLevels(int3 coord, System.Func<Vector3, bool> where = null)
+        {
+            Assert.IsTrue(_render.TryGetMesh(coord, out Mesh mesh), $"no mesh for {coord}");
+            var levels = new int[4];
+            Vector2[] uvs = mesh.uv;
+            Vector3[] positions = mesh.vertices;
+            for (int i = 0; i < uvs.Length; i++)
+                if (where == null || where(positions[i]))
+                    levels[math.clamp((int)math.floor(uvs[i].x), 0, 3)]++;
+            return levels;
+        }
+
         /// <summary>Vertices of the cave sub's mesh inside the cave's box (its walls).</summary>
         int CaveVertices()
         {

@@ -33,6 +33,10 @@ namespace Hearth.Voxels
             var world = em.GetComponentData<VoxelWorldState>(stateEntity);
             int3 size = config.SubchunkSize;
             bool hasWater = SystemAPI.TryGetSingleton(out WaterState water);
+            // The rivers' map, for dams (no map: a bare test world).
+            bool hasMap = SystemAPI.TryGetSingleton(out WorldMapData mapData) & SystemAPI.TryGetSingleton(out BlockRegistry registry);
+            TerrainContext ctx = hasMap ? TerrainContext.For(config.Seed, mapData.Map) : default;
+            VoxelReader reader = hasMap ? VoxelReader.Blocks(em, config, world.LoadedSubchunks, registry.Value) : default;
 
             // No structural changes in this loop, so the request buffer stays valid.
             for (int i = 0; i < edits.Length; i++)
@@ -55,9 +59,12 @@ namespace Hearth.Voxels
                     continue;
 
                 var cells = em.GetBuffer<VoxelCell>(entity);
-                if (cells[local].Block == edit.Block)
+                ushort was = cells[local].Block;
+                if (was == edit.Block)
                     continue;
                 cells[local] = new VoxelCell(edit.Block);
+                if (Exploration.IsNaturalGround(was) != Exploration.IsNaturalGround(edit.Block))
+                    MarkSkyChange(em, world.LoadedSubchunks, edit.Voxel, edit.Block, size);
 
                 var version = em.GetComponentData<SubchunkVersion>(entity);
                 version.EditVersion++;
@@ -77,11 +84,56 @@ namespace Hearth.Voxels
                 {
                     WaterAccess.Wake(water.Active, edit.Voxel);
                     // A river closed across (or opened again): its dam's spring upstream.
-                    RiverDams.AfterEdit(em, edit.Voxel, edit.Block, water.Springs, water.Active);
+                    if (hasMap) RiverDams.AfterEdit(ref reader, ctx, edit.Voxel, edit.Block, water.Springs, water.Active);
                 }
             }
 
             edits.Clear();
+        }
+
+        /// <summary>
+        /// Natural ground dug or laid at the top of its column moves where the sky reaches down
+        /// (CaveLight): the cells between the old top and the new, and those within the light's
+        /// reach of them sideways, are redrawn (a shaft breaking into a cave lights the cave below).
+        /// </summary>
+        static void MarkSkyChange(EntityManager em, in NativeHashMap<int3, Entity> loaded, int3 voxel, ushort block, int3 size)
+        {
+            // Is it the column's top? (Nothing natural above it, as far as is loaded.)
+            int3 here = VoxelMath.WorldToSubchunk(voxel, size);
+            int3 local = voxel - here * size;
+            for (int sy = here.y; ; sy++)
+            {
+                if (!loaded.TryGetValue(new int3(here.x, sy, here.z), out Entity e)) break;
+                DynamicBuffer<VoxelCell> cells = em.GetBuffer<VoxelCell>(e, true);
+                for (int ly = sy == here.y ? local.y + 1 : 0; ly < size.y; ly++)
+                    if (Exploration.IsNaturalGround(cells[VoxelMath.LocalIndex(new int3(local.x, ly, local.z), size)].Block)) return;
+            }
+            // Down to the next natural ground under it: the sky now reaches (or no longer does) that far.
+            int low = voxel.y;
+            for (int sy = here.y; low > voxel.y - 64; sy--)
+            {
+                if (!loaded.TryGetValue(new int3(here.x, sy, here.z), out Entity e)) break;
+                DynamicBuffer<VoxelCell> cells = em.GetBuffer<VoxelCell>(e, true);
+                int ly = sy == here.y ? local.y - 1 : size.y - 1;
+                for (; ly >= 0; ly--)
+                {
+                    if (Exploration.IsNaturalGround(cells[VoxelMath.LocalIndex(new int3(local.x, ly, local.z), size)].Block)) break;
+                    low = sy * size.y + ly;
+                }
+                if (ly >= 0) break;
+            }
+            // Ground right under it: only this cell changed, and its own subchunk is redrawn anyway.
+            if (low == voxel.y) return;
+            int3 min = VoxelMath.WorldToSubchunk(new int3(voxel.x - CaveLight.Reach, low, voxel.z - CaveLight.Reach), size);
+            int3 max = VoxelMath.WorldToSubchunk(new int3(voxel.x + CaveLight.Reach, voxel.y, voxel.z + CaveLight.Reach), size);
+            for (int y = min.y; y <= max.y; y++)
+            for (int z = min.z; z <= max.z; z++)
+            for (int x = min.x; x <= max.x; x++)
+            {
+                var c = new int3(x, y, z);
+                SubchunkDirty.MarkIfLoaded(em, loaded, c);
+                SubchunkDirty.MarkWaterIfLoaded(em, loaded, c);
+            }
         }
 
         static void DisplaceWater(EntityManager em, in NativeHashMap<int3, Entity> loaded, in VoxelWorldConfig config, int3 voxel)

@@ -17,10 +17,6 @@ namespace Hearth.Voxels
         /// <summary>Units a dam's spring adds a step: six voxels' worth a second at 8 steps.</summary>
         public const byte Inflow = 48;
 
-        /// <summary>Tests: what the last edits made of it.</summary>
-        public static string Last = "";
-        static void Note(int3 v, string what) => Last = $"{v}: {what}";
-
         static bool FindSpring(float2 at, float2 up, int top, in TerrainContext ctx, out int2 spot, out TerrainColumn source)
         {
             spot = default;
@@ -52,11 +48,10 @@ namespace Hearth.Voxels
             return found;
         }
 
-        public static void AfterEdit(EntityManager em, int3 v, ushort block, NativeList<WaterSpring> springs, NativeParallelHashSet<int3> active)
+        /// <summary>After a block is set at <paramref name="v"/> (the world's terrain context: its
+        /// seed and map, no feature sites).</summary>
+        public static void AfterEdit(ref VoxelReader reader, in TerrainContext ctx, int3 v, ushort block, NativeList<WaterSpring> springs, NativeParallelHashSet<int3> active)
         {
-            using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData)))
-                if (q.IsEmpty) return;
-            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             ref readonly WorldMap map = ref ctx.Map;
             float2 at = new float2(v.x, v.z) + 0.5f;
             // The river here: the nearest segment whose water reaches the voxel.
@@ -76,16 +71,15 @@ namespace Hearth.Voxels
                 float d = math.distance(at, a + ab * t);
                 if (d < map.RiverHalfWidth(i) + 2.5f && d < nearest) { nearest = d; river = i; }
             }
-            if (river < 0) { Note(v, "no river"); return; }
+            if (river < 0) return;
             TerrainColumn here = TerrainGenerator.Column(v.x, v.z, ctx);
-            if (!here.HasWater || here.WaterTop <= WorldMap.SeaWaterTop) { Note(v, "no river water here"); return; }
+            if (!here.HasWater || here.WaterTop <= WorldMap.SeaWaterTop) return;
             int top = here.WaterTop;
             if (v.y <= here.Surface || v.y > top + 12) return;
 
             TerrainGenerator.RiverSegment(map, river, ctx.SeedOffset, out float2 sa, out float2 sb);
             float2 dir = math.normalizesafe(sb - sa), side = new float2(-dir.y, dir.x);
             // Across the channel: every column of the river's water closed at its surface?
-            VoxelReader reader = VoxelReader.Create(em);
             bool closed = true;
             int crest = int.MaxValue, wet = 0;
             for (int s = -10; s <= 10 && closed; s++)
@@ -106,17 +100,13 @@ namespace Hearth.Voxels
             // away; failing that, the other side (an arm of a river may run any way).
             if (!FindSpring(at, dir, top, ctx, out int2 spot, out TerrainColumn source)
                 && !FindSpring(at, -dir, top, ctx, out spot, out source))
-            {
-                Note(v, "no water up the river");
                 return;
-            }
 
             // Its dam spring (above the river's own surface there), if there is one.
             int mine = -1;
             for (int i = 0; i < springs.Length; i++)
                 if (springs[i].Voxel.x == spot.x && springs[i].Voxel.z == spot.y && springs[i].Voxel.y > source.WaterTop) mine = i;
 
-            Note(v, $"closed {closed}, {wet} wet columns, crest {crest}, spring at {spot}");
             if (closed && wet > 0 && block != BlockIds.Air)
             {
                 var spring = new WaterSpring { Voxel = new int3(spot.x, math.max(crest, source.WaterTop + 1), spot.y), RatePerStep = Inflow };

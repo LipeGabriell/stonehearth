@@ -76,12 +76,23 @@ namespace Hearth.Voxels
         /// </summary>
         public static void Build(
             NativeArray<ushort> padded, NativeArray<bool> hidden, int3 size, ref BlockDefinitionsBlob blocks,
+            NativeList<VoxelVertex> vertices, NativeList<uint> indices, int originY) =>
+            Build(padded, hidden, default, size, ref blocks, vertices, indices, originY);
+
+        /// <summary>
+        /// As above, with how dark each open cell is (padded, optional; 0 under the sky to 3 deep
+        /// under the ground, see SubchunkMeshJob.MarkDark): a face takes the darkness of the cell it
+        /// looks into, carried to the shader in the whole part of its palette u (models have none).
+        /// </summary>
+        public static void Build(
+            NativeArray<ushort> padded, NativeArray<bool> hidden, NativeArray<byte> dark, int3 size, ref BlockDefinitionsBlob blocks,
             NativeList<VoxelVertex> vertices, NativeList<uint> indices, int originY)
         {
             bool strata = originY != NoStrata;
             bool anyHidden = hidden.IsCreated;
+            bool anyDark = dark.IsCreated;
             int maxLayer = math.max(size.x * size.y, math.max(size.y * size.z, size.x * size.z));
-            var mask = new NativeArray<ushort>(maxLayer, Allocator.Temp);
+            var mask = new NativeArray<uint>(maxLayer, Allocator.Temp);
 
             for (int d = 0; d < 3; d++)
             {
@@ -112,13 +123,15 @@ namespace Hearth.Voxels
                             if (visible && strata && d != 1 && BlockCatalog.HasStrata(block))
                                 block |= (ushort)(BlockCatalog.Band(originY + p.y) << BandShift);
                             if (visible && anyHidden && (hidden[PaddedIndex(p, size)] || hidden[PaddedIndex(p + step, size)])) block |= HiddenBit;
-                            mask[i + j * uSize] = visible ? block : (ushort)0;
+                            uint entry = visible ? block : 0u;
+                            if (visible && anyDark) entry |= (uint)dark[PaddedIndex(p + step, size)] << 16;
+                            mask[i + j * uSize] = entry;
                         }
 
                         for (int j = 0; j < vSize; j++)
                         for (int i = 0; i < uSize;)
                         {
-                            ushort block = mask[i + j * uSize];
+                            uint block = mask[i + j * uSize];
                             if (block == 0)
                             {
                                 i++;
@@ -159,8 +172,10 @@ namespace Hearth.Voxels
 
         static void EmitQuad(
             int d, int u, int v, int sign, int layer, int i, int j, int w, int h,
-            ushort block, BlockFace face, NativeList<VoxelVertex> vertices, NativeList<uint> indices)
+            uint entry, BlockFace face, NativeList<VoxelVertex> vertices, NativeList<uint> indices)
         {
+            ushort block = (ushort)(entry & 0xFFFF);
+            int darkness = (int)((entry >> 16) & 3);
             float3 origin = float3.zero;
             origin[d] = sign > 0 ? layer + 1 : layer;
             origin[u] = i;
@@ -178,7 +193,7 @@ namespace Hearth.Voxels
                 : band != 0 ? BlockCatalog.StrataIndex(id, band)
                 : BlockCatalog.PaletteIndex(id, face);
             float2 uv = new float2(
-                (paletteIndex % BlockCatalog.PaletteWidth + 0.5f) / BlockCatalog.PaletteWidth,
+                (paletteIndex % BlockCatalog.PaletteWidth + 0.5f) / BlockCatalog.PaletteWidth + darkness,
                 (paletteIndex / BlockCatalog.PaletteWidth + 0.5f) / BlockCatalog.PaletteHeight);
 
             uint first = (uint)vertices.Length;
@@ -248,19 +263,26 @@ namespace Hearth.Voxels
                 CopyNeighbourFace(padded, coord, d, -1);
             }
 
+            // The ground tops around (what is under the ground, hidden or dark), looked up once,
+            // and only where some cell can need them (not in solid rock under the cut).
+            CaveLight.Window tops = NeedsTops(padded, coord) ? CaveLight.Tops(coord, Config.SubchunkSize, Loaded, Cells) : default;
             NativeArray<bool> hidden = default;
             if (Explored.IsCreated)
             {
                 HideUnseenOre(padded, coord);
-                hidden = MarkHidden(padded, coord);
-                FillHidden(padded, hidden, coord);
+                if (tops.IsCreated)
+                {
+                    hidden = MarkHidden(padded, coord, tops);
+                    FillHidden(padded, hidden, coord);
+                }
             }
+            NativeArray<byte> dark = tops.IsCreated ? MarkDark(padded, coord, tops) : default;
             ApplySlice(padded, coord);
             if (UseCutaway) ApplyCutaway(padded, coord);
 
             var vertices = new NativeList<VoxelVertex>(1024, Allocator.Temp);
             var indices = new NativeList<uint>(1536, Allocator.Temp);
-            GreedyMesher.Build(padded, hidden, size, ref Blocks.Value, vertices, indices, VoxelMath.SubchunkOrigin(coord, size).y);
+            GreedyMesher.Build(padded, hidden, dark, size, ref Blocks.Value, vertices, indices, VoxelMath.SubchunkOrigin(coord, size).y);
 
             Mesh.MeshData mesh = Output[index];
             mesh.SetVertexBufferParams(vertices.Length, Layout);
@@ -280,13 +302,11 @@ namespace Hearth.Voxels
         /// Open cells (and cells above the cut) that lie under natural ground in a region nobody
         /// has explored: faces looking into them are drawn as unknown rock.
         /// </summary>
-        NativeArray<bool> MarkHidden(NativeArray<ushort> padded, int3 coord)
+        NativeArray<bool> MarkHidden(NativeArray<ushort> padded, int3 coord, CaveLight.Window tops)
         {
             int3 size = Config.SubchunkSize;
             int3 ps = GreedyMesher.PaddedSize(size);
             var hidden = new NativeArray<bool>(ps.x * ps.y * ps.z, Allocator.Temp);
-            var groundTop = new NativeArray<int>(ps.x * ps.z, Allocator.Temp);
-            for (int i = 0; i < groundTop.Length; i++) groundTop[i] = int.MaxValue; // not computed yet
             int3 origin = coord * size;
             ref BlockDefinitionsBlob blocks = ref Blocks.Value;
             for (int y = -1; y <= size.y; y++)
@@ -299,12 +319,9 @@ namespace Hearth.Voxels
                 int pi = GreedyMesher.PaddedIndex(p, size);
                 int3 world = origin + p;
                 if (blocks.IsOpaque(padded[pi]) && world.y <= SliceY) continue;
-                int column = (x + 1) + (z + 1) * ps.x;
-                if (groundTop[column] == int.MaxValue) groundTop[column] = GroundTop(world.xz, coord);
-                if (world.y >= groundTop[column]) continue;
+                if (world.y >= tops.Tops[CaveLight.WindowIndex(x, z, tops.Width)]) continue;
                 hidden[pi] = !Explored.Contains(Exploration.RegionOf(world));
             }
-            groundTop.Dispose();
             return hidden;
         }
 
@@ -330,26 +347,31 @@ namespace Hearth.Voxels
             }
         }
 
-        /// <summary>Highest natural ground in a world column, from the top of what is loaded down
-        /// to this subchunk's layer; int.MinValue if there is none there.</summary>
-        int GroundTop(int2 world, int3 coord)
+        /// <summary>How dark each open cell is (see <see cref="CaveLight"/>); default where none is.</summary>
+        NativeArray<byte> MarkDark(NativeArray<ushort> padded, int3 coord, CaveLight.Window tops)
+        {
+            ref BlockDefinitionsBlob blocks = ref Blocks.Value;
+            var open = new NativeArray<bool>(padded.Length, Allocator.Temp);
+            for (int i = 0; i < padded.Length; i++) open[i] = !blocks.IsOpaque(padded[i]);
+            return CaveLight.Mark(open, coord, Config.SubchunkSize, SliceY, tops);
+        }
+
+        /// <summary>Does any cell read by the hidden and dark passes need the ground tops: one open,
+        /// or above the cut (taken out later)? Solid rock under the cut needs none.</summary>
+        bool NeedsTops(NativeArray<ushort> padded, int3 coord)
         {
             int3 size = Config.SubchunkSize;
-            int cx = VoxelMath.FloorDiv(new int3(world.x, 0, world.y), size).x;
-            int cz = VoxelMath.FloorDiv(new int3(world.x, 0, world.y), size).z;
-            int lx = world.x - cx * size.x;
-            int lz = world.y - cz * size.z;
-            int top = coord.y;
-            while (top - coord.y < 24 && Loaded.ContainsKey(new int3(cx, top + 1, cz))) top++;
-            for (int sy = top; sy >= coord.y; sy--)
+            if (coord.y * size.y + size.y > SliceY) return true; // part of it is above the cut
+            ref BlockDefinitionsBlob blocks = ref Blocks.Value;
+            for (int y = -1; y <= size.y; y++)
+            for (int z = -1; z <= size.z; z++)
+            for (int x = -1; x <= size.x; x++)
             {
-                if (!Loaded.TryGetValue(new int3(cx, sy, cz), out Entity e)) continue;
-                DynamicBuffer<VoxelCell> cells = Cells[e];
-                for (int ly = size.y - 1; ly >= 0; ly--)
-                    if (Exploration.IsNaturalGround(cells[VoxelMath.LocalIndex(new int3(lx, ly, lz), size)].Block))
-                        return sy * size.y + ly;
+                int outside = (x < 0 || x >= size.x ? 1 : 0) + (y < 0 || y >= size.y ? 1 : 0) + (z < 0 || z >= size.z ? 1 : 0);
+                if (outside > 1) continue; // edges and corners are never read
+                if (!blocks.IsOpaque(padded[GreedyMesher.PaddedIndex(new int3(x, y, z), size)])) return true;
             }
-            return int.MinValue;
+            return false;
         }
 
         /// <summary>Ore in a region nobody has seen is drawn as the rock around it (the notebook:

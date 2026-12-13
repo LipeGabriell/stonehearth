@@ -20,8 +20,14 @@ namespace Hearth.Voxels
         public static int PaddedIndex(int3 p, int3 size) => GreedyMesher.PaddedIndex(p, size);
 
         public static void Build(NativeArray<byte> amounts, NativeArray<bool> open, int3 size, float2 uv,
+            NativeList<VoxelVertex> vertices, NativeList<uint> indices) => Build(amounts, open, default, size, uv, vertices, indices);
+
+        /// <summary>As above, with how dark each cell's water is (padded, optional: water under the
+        /// ground, in a cave), carried in the whole part of the u as the terrain's is.</summary>
+        public static void Build(NativeArray<byte> amounts, NativeArray<bool> open, NativeArray<byte> dark, int3 size, float2 uv,
             NativeList<VoxelVertex> vertices, NativeList<uint> indices)
         {
+            bool anyDark = dark.IsCreated;
             int maxLayer = math.max(size.x * size.y, math.max(size.y * size.z, size.x * size.z));
             var mask = new NativeArray<int>(maxLayer, Allocator.Temp);
             const int Full = Water.Max;
@@ -63,6 +69,7 @@ namespace Hearth.Voxels
                                 else
                                     key = qOpen && n < a ? a * 256 + n : 0;              // side strip
                             }
+                            if (key != 0 && anyDark) key |= dark[PaddedIndex(p, size)] << 20;
                             mask[i + j * uSize] = key;
                         }
 
@@ -71,8 +78,9 @@ namespace Hearth.Voxels
                         {
                             int key = mask[i + j * uSize];
                             if (key == 0) { i++; continue; }
-                            int a = key / 256;
-                            int n = key % 256;
+                            int darkness = (key >> 20) & 3;
+                            int a = (key & 0xFFFFF) / 256;
+                            int n = (key & 0xFFFFF) % 256;
                             // Side strips of partial water cannot stack: each sits on its own voxel.
                             bool verticalAxisIsV = d != 1 && v == 1;
                             bool verticalAxisIsU = d != 1 && u == 1;
@@ -91,7 +99,7 @@ namespace Hearth.Voxels
                                 if (grow) h++;
                             }
 
-                            Emit(d, u, v, sign, layer, i, j, w, h, a, n, uv, vertices, indices);
+                            Emit(d, u, v, sign, layer, i, j, w, h, a, n, uv + new float2(darkness, 0f), vertices, indices);
                             for (int dj = 0; dj < h; dj++)
                             for (int di = 0; di < w; di++)
                                 mask[i + di + (j + dj) * uSize] = 0;
@@ -198,9 +206,13 @@ namespace Hearth.Voxels
                 amounts[pi] = water.Length == 0 ? (byte)0 : water[li].Amount;
             }
 
+            // Water under natural ground (a cave's pool or stream) is as dark as the cave around it.
+            var wet = new NativeArray<bool>(amounts.Length, Allocator.Temp);
+            for (int i = 0; i < amounts.Length; i++) wet[i] = amounts[i] > 0;
+            NativeArray<byte> dark = CaveLight.Mark(wet, coord, size, SliceY, Loaded, Cells);
             var vertices = new NativeList<VoxelVertex>(256, Allocator.Temp);
             var indices = new NativeList<uint>(384, Allocator.Temp);
-            WaterMesher.Build(amounts, open, size, Uv, vertices, indices);
+            WaterMesher.Build(amounts, open, dark, size, Uv, vertices, indices);
 
             Mesh.MeshData mesh = Output[index];
             mesh.SetVertexBufferParams(vertices.Length, Layout);

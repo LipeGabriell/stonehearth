@@ -31,9 +31,13 @@ struct Attributes
     UNITY_VERTEX_INPUT_INSTANCE_ID
 };
 
+// Under the ground (the water mesher): the whole part of the u says how dark (a cave's water).
+float _CaveLightFloor;
+
 struct Varyings
 {
     float2 uv                       : TEXCOORD0;
+    half dark                       : TEXCOORD7;
 
     float3 positionWS                  : TEXCOORD1;    // xyz: posWS
 
@@ -265,6 +269,9 @@ Varyings LitPassVertexSimple(Attributes input)
 
         half fogFactor = 0;
 
+    float darkness = floor(input.texcoord.x);
+    input.texcoord.x -= darkness;
+    output.dark = darkness;
     output.uv = TRANSFORM_TEX(input.texcoord, _BaseMap);
     output.positionWS.xyz = vertexInput.positionWS;
     output.positionCS = vertexInput.positionCS;
@@ -340,6 +347,8 @@ void LitPassFragmentSimple(
         UseSpecGlossMap() || UseSpecularColor(), UseAlphaPremultiply(),
         ReceiveShadows(), IsSurfaceTypeTransparent());
     HearthWater(input.positionWS, inputData.normalWS, color);
+    half lit = input.dark < 0.5 ? 1.0 : input.dark < 1.5 ? 0.6 : input.dark < 2.5 ? 0.33 : 0.12;
+    color.rgb *= max(lit, _CaveLightFloor);
     color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS));
 #if defined(_TRANSPARENT_RECEIVE_FOG)
     if (IsSurfaceTypeTransparent())

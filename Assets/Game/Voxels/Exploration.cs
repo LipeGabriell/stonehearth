@@ -28,6 +28,8 @@ namespace Hearth.Voxels
             if (level == Level) return;
             int old = Level;
             Level = level;
+            // With the view cut, the caves get enough light to be seen inside.
+            UnityEngine.Shader.SetGlobalFloat("_CaveLightFloor", level == Off ? 0f : 0.45f);
             using var configQuery = em.CreateEntityQuery(typeof(VoxelWorldConfig));
             using var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState));
             if (configQuery.IsEmpty || stateQuery.IsEmpty) return;
@@ -48,7 +50,11 @@ namespace Hearth.Voxels
         }
 
         /// <summary>Back to the whole world (a new game, the menu).</summary>
-        public static void Reset() => Level = Off;
+        public static void Reset()
+        {
+            Level = Off;
+            UnityEngine.Shader.SetGlobalFloat("_CaveLightFloor", 0f);
+        }
 
         /// <summary>A floor of a house, in blocks: the cottage's wall height. Shift steps a floor.</summary>
         public const int FloorHeight = 6;
