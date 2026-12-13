@@ -343,17 +343,24 @@ def dye_item():
     return m
 
 
+def _sapling_crown(m, y=0):
+    """The young oak from the waist up: a slender trunk forking, leaf clumps at two heights."""
+    m.box(-1, 3 + y, -1, -1, 7 + y, -1, "BARK")
+    m.set(0, 6 + y, -1, "BARK"); m.set(1, 7 + y, -1, "BARK"); m.set(-2, 8 + y, -1, "BARK")
+    m.box(-4, 8 + y, -3, -1, 10 + y, 0, "OAK"); m.box(-3, 11 + y, -2, -2, 11 + y, -1, "OAK_LIGHT")
+    m.box(0, 7 + y, -2, 3, 9 + y, 1, "OAK"); m.box(1, 10 + y, -1, 2, 10 + y, 0, "OAK_LIGHT")
+    m.paint(-4, 10 + y, -3, -1, 10 + y, 0, "OAK_LIGHT"); m.paint(0, 9 + y, -2, 3, 9 + y, 1, "OAK_LIGHT")
+    _chip(m, -4, -1, -3, 0, 8 + y, 10 + y); _chip(m, 0, 3, -2, 1, 7 + y, 9 + y)
+
+
 def sapling_item():
-    """A sapling with its root ball in sacking, a chunky crown in two greens."""
+    """The young oak pulled up bare: its trunk spreads into four roots at the foot."""
     m = Model("sapling")
-    m.box(-2, 0, -2, 1, 2, 1, "SACK")
-    _chip(m, -2, 1, -2, 1, 0, 2)
-    m.paint(-2, 2, -2, 1, 2, 1, "SACK_SHADE")
-    m.box(-1, 3, -1, 0, 5, 0, "BARK")
-    m.box(-3, 6, -3, 2, 8, 2, "OAK")
-    _chip(m, -3, 2, -3, 2, 6, 8)
-    m.paint(-3, 8, -3, 2, 8, 2, "OAK_LIGHT")
-    m.box(-2, 9, -2, 1, 9, 1, "OAK_LIGHT")
+    m.box(-1, 0, -1, -1, 2, -1, "BARK")
+    for (dx, dz) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        m.set(-1 + dx, 1, -1 + dz, "BARK_DARK"); m.set(-1 + 2 * dx, 0, -1 + 2 * dz, "BARK_DARK")
+        m.set(-1 + 3 * dx, 0, -1 + 3 * dz, "BARK_LIGHT")
+    _sapling_crown(m, 0)
     m.set_pivot(0, 0, 0)
     return m
 
@@ -451,15 +458,24 @@ def wax_item():
     return m
 
 
+def _flame(m, x, y, z):
+    m.set(x, y, z, "CHARCOAL")
+    m.box(x, y + 1, z, x + 1, y + 2, z + 1, "FLAME_2")
+    m.paint(x, y + 2, z, x + 1, y + 2, z + 1, "FLAME_1")
+    m.set(x, y + 3, z, "FLAME_1")
+
+
 def candle_item():
-    """Two fat candles on a wooden board, their flames lit."""
+    """One fat candle, melted down a little: a cupped top, wax run down its sides, a pool of wax
+    spread round its foot, the flame lit."""
     m = Model("candle")
-    m.box(-3, 0, -2, 2, 0, 1, "WOOD_DARK")
-    for (x, h) in ((-2, 4), (0, 3)):
-        m.box(x, 1, -1, x + 1, h, 0, "WHITE")
-        m.paint(x, h, -1, x + 1, h, 0, "CREAM_SHADE")
-        m.set(x, h + 1, -1, "FLAME_2")
-        m.set(x, h + 2, -1, "FLAME_1")
+    m.box(-3, 0, -3, 2, 0, 2, "WHITE_SHADE"); _chip(m, -3, 2, -3, 2, 0)       # the pool
+    m.box(-2, 1, -2, 1, 7, 1, "WHITE"); _chip(m, -2, 1, -2, 1, 1, 7)
+    m.clear(-1, 7, -1, 0, 7, 0)                                                 # cupped top
+    for (x, z, y0) in ((-2, 0, 4), (1, -1, 5), (0, 1, 3)):                     # runs of wax
+        m.paint(x, y0, z, x, 6, z, "WHITE_SHADE")
+    m.set(-3, 1, 0, "WHITE_SHADE"); m.set(0, 1, 2, "WHITE_SHADE")
+    _flame(m, -1, 6, -1)
     m.set_pivot(0, 0, 0)
     return m
 
