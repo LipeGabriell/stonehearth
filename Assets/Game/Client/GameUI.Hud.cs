@@ -964,7 +964,6 @@ namespace Hearth.Client
                 footer.Add(b);
             }
             Add(footer);
-            Add(Cozy.Text("Clique no rosto para ver o aldeão no mundo; clique nos títulos para ordenar (de novo inverte). As caixas dizem que trabalhos cada um aceita; cinza é o que o ofício não permite.", 11f, Cozy.InkSoft));
         }
 
         const float JobColumn = 54f;
@@ -1074,7 +1073,7 @@ namespace Hearth.Client
         {
             EntityManager em = Em;
             _windowTitle.text = "Nova expedição";
-            Add(Cozy.Text($"Escolha até {Expedition.MostPeople} moradores e {Expedition.MostItems} itens. Eles fundam uma vila nova, num save novo, com nome, rosto, traço, ofício e experiência.", 12f, Cozy.InkSoft));
+            Add(Cozy.Text($"Até {Expedition.MostPeople} moradores e {Expedition.MostItems} itens", 12f, Cozy.InkSoft));
             var people = Cozy.Row(4);
             people.style.flexWrap = Wrap.Wrap;
             people.style.marginTop = 6;
@@ -1203,7 +1202,6 @@ namespace Hearth.Client
             if (villager.IsTrader)
             {
                 id.Add(Cozy.Text("Comerciante de passagem", 14f, Cozy.Ink, bold: true));
-                id.Add(Cozy.Text("Negocie pela aba Vizinhos da cidade.", 12f, Cozy.InkSoft));
                 who.Add(id);
                 left.Add(who);
                 columns.Add(left);
@@ -1226,7 +1224,9 @@ namespace Hearth.Client
                 id.Add(xp);
             }
             else id.Add(Cozy.Text($"Experiência {villager.Experience} (o máximo)", 11f, Cozy.InkSoft));
-            var trait = Cozy.Text($"{Traits.Name(villager.Trait)}: {Traits.Description(villager.Trait)}", 12f, Cozy.SageDark, bold: true);
+            var trait = Cozy.Text(Traits.Name(villager.Trait), 12f, Cozy.SageDark, bold: true);
+            trait.tooltip = Traits.Description(villager.Trait);
+            trait.pickingMode = PickingMode.Position;
             trait.style.whiteSpace = WhiteSpace.Normal;
             trait.style.marginTop = 4;
             id.Add(trait);
@@ -1306,7 +1306,10 @@ namespace Hearth.Client
                 if (villager.Retired)
                 {
                     var row = Cozy.Row(4);
-                    row.Add(Cozy.Text("Aposentado(a): só descansa e conversa; anima quem segue no ofício.", 12f, Cozy.SageDark));
+                    var retired = Cozy.Text("Aposentado(a)", 12f, Cozy.SageDark);
+                    retired.tooltip = "Só descansa e conversa; anima quem segue no ofício.";
+                    retired.pickingMode = PickingMode.Position;
+                    row.Add(retired);
                     row.Add(Cozy.Button("Voltar a trabalhar", () => { SetRetired(retiree, false); }, Cozy.CreamDark, 11f));
                     right.Add(row);
                 }
@@ -1472,8 +1475,8 @@ namespace Hearth.Client
                 b.SetEnabled(hasTool || villager.Profession == prof);
                 jobs.Add(b);
             }
+            jobs.tooltip = "Ofícios apagados precisam da ferramenta no estoque.";
             right.Add(jobs);
-            right.Add(Cozy.Text("Ofícios apagados precisam da ferramenta no estoque.", 11f, Cozy.InkSoft));
             var perms = Cozy.Row(2);
             perms.style.marginTop = 6;
             perms.Add(Cozy.Text("Trabalhos gerais:", 12f));
@@ -2020,7 +2023,7 @@ namespace Hearth.Client
             using var sq = em.CreateEntityQuery(typeof(ConstructionSite));
             using var sites = sq.ToComponentDataArray<ConstructionSite>(Allocator.Temp);
             using var siteEntities = sq.ToEntityArray(Allocator.Temp);
-            if (sites.Length == 0) Add(Cozy.Text("Nenhuma obra. Use Construir (B) para planejar uma casa.", 12f, Cozy.InkSoft));
+            if (sites.Length == 0) Add(Cozy.Text("Nenhuma obra.", 12f, Cozy.InkSoft));
             for (int i = 0; i < sites.Length; i++)
             {
                 var row = Cozy.Row(4);
@@ -2104,7 +2107,7 @@ namespace Hearth.Client
                 grid.Add(tile);
             }
             Add(grid);
-            if (!any) Add(Cozy.Text("Vazio. Marque um estoque (Zonas › Estoque) e os aldeões guardam o que encontram.", 12f, Cozy.InkSoft));
+            if (!any) Add(Cozy.Text("Vazio.", 12f, Cozy.InkSoft));
         }
 
         void GoalsTab()
@@ -2238,7 +2241,10 @@ namespace Hearth.Client
                 if (t.Treaty)
                 {
                     double daysLeft = (t.TreatyDue - Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Seconds) / WorldTime.DayLength;
-                    card.Add(Cozy.Text($"Tratado de comércio: preços 10% melhores, mercadores mais vezes. Próximo pedido a atender em {System.Math.Max(0, daysLeft):0.0} dias.", 12f, Cozy.SageDark, bold: true));
+                    var treaty = Cozy.Text($"Tratado de comércio · próximo pedido em {System.Math.Max(0, daysLeft):0.0} dias", 12f, Cozy.SageDark, bold: true);
+                    treaty.tooltip = "Preços 10% melhores, mercadores mais vezes.";
+                    treaty.pickingMode = PickingMode.Position;
+                    card.Add(treaty);
                 }
                 else if (Trade.CanSignTreaty(t))
                 {

@@ -330,7 +330,10 @@ namespace Hearth.Client
             _rig.InputEnabled = true;
             Playing = true;
             _ui.ShowGame();
-            ColonyLog.Post(em, "Marque um estoque, árvores para cortar e um campo. Dê ferramentas aos aldeões pela ficha de cada um.");
+            // No tutorial panel to start with (the game shows no descriptive lines); Metas can show it.
+            GuideState guides = Guides.Of(em);
+            guides.TutorialDismissed = true;
+            Guides.Set(em, guides);
             if (_slot >= 0) StartCoroutine(FirstSave()); // so the world is there, with its picture, from the start
         }
 

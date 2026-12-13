@@ -37,7 +37,9 @@ namespace Hearth.Client
                 row.Add(Cozy.Icon(hens ? "icons/galinha" : "icons/ovelha", Cozy.Creme, 34f));
                 row.Add(Cozy.Text($"{animals} de {p.Cap} {(hens ? "galinhas" : "ovelhas")} · {p.Size.x} × {p.Size.y}", 16f, Cozy.Creme, bold: true));
                 Add(row);
-                var feed = Cozy.Text($"No cocho: {p.Feed} de grão (o fazendeiro traz; cada animal come uma ração por manhã{(hens ? " e cada galinha alimentada põe um ovo" : "")}).", 12f, Cozy.InkSoft);
+                var feed = Cozy.Text($"No cocho: {p.Feed} de grão", 12f, Cozy.InkSoft);
+                feed.tooltip = "O fazendeiro traz; cada animal come uma ração por manhã" + (hens ? " e cada galinha alimentada põe um ovo." : ".");
+                feed.pickingMode = PickingMode.Position;
                 feed.style.whiteSpace = WhiteSpace.Normal;
                 feed.style.marginTop = 4;
                 Add(feed);
@@ -99,7 +101,7 @@ namespace Hearth.Client
                 }, 13f, Cozy.InkSoft));
                 return;
             }
-            Add(Cozy.Text($"Chão cercado de {size.x} × {size.y}. Para que vai servir?", 15f, Cozy.Creme, bold: true));
+            Add(Cozy.Text($"{size.x} × {size.y}", 15f, Cozy.Creme, bold: true));
             var choices = Cozy.Row(8);
             choices.style.marginTop = 10;
             foreach ((string name, AnimalKind kind, string icon) in new[] { ("Pasto de ovelhas", AnimalKind.Sheep, "icons/ovelha"), ("Galinheiro", AnimalKind.Hen, "icons/galinha") })
@@ -116,15 +118,13 @@ namespace Hearth.Client
                 words.pickingMode = PickingMode.Ignore;
                 inside.Add(words);
                 b.Add(inside);
+                b.tooltip = k == AnimalKind.Hen ? "Uma galinha a cada 4 lugares; põem ovos. O fazendeiro leva grão ao cocho."
+                                                : "Uma ovelha a cada 8 lugares; o pastor cuida, dão lã. O fazendeiro leva grão ao cocho.";
                 b.style.paddingLeft = b.style.paddingRight = 10;
                 b.style.height = 40;
                 choices.Add(b);
             }
             Add(choices);
-            var note = Cozy.Text("Ovelhas: uma a cada 8 lugares, o pastor cuida, dão lã. Galinhas: uma a cada 4, põem ovos. O fazendeiro leva grão ao cocho.", 12f, Cozy.InkSoft);
-            note.style.whiteSpace = WhiteSpace.Normal;
-            note.style.marginTop = 8;
-            Add(note);
         }
 
         /// <summary>Captures: make the open fenced ground a pen (0 a coop, 1 a pasture).</summary>

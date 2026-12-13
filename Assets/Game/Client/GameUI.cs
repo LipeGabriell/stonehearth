@@ -105,10 +105,6 @@ namespace Hearth.Client
             card.Add(Big("Jogar", play, continueGame != null ? Cozy.Honey : Cozy.Sage));
             card.Add(Big("Configurações", settings, Cozy.CreamDark, 18f, 46f));
             if (quit != null) card.Add(Big("Sair", quit, Cozy.CreamDark, 16f, 40f));
-            var tip = Cozy.Text("WASD move a câmera · botão direito arrastado gira e inclina · roda aproxima", 13f, Cozy.InkSoft);
-            tip.style.marginTop = 16;
-            tip.style.unityTextAlign = TextAnchor.MiddleCenter;
-            card.Add(tip);
             _menu.Add(card);
         }
 
@@ -433,9 +429,8 @@ namespace Hearth.Client
             card.style.flexShrink = 1;
             card.style.alignItems = Align.Center;
             card.Add(Cozy.Banner("Quem vai fundar a vila?", 26f));
-            var hint = Cozy.Text("Escolha quatro moradores. Passe o mouse nos atributos para ver o que cada um faz.", 15f, Cozy.InkSoft);
-            hint.style.marginTop = 8;
-            hint.style.marginBottom = 8;
+            var hint = new VisualElement();
+            hint.style.height = 12;
             card.Add(hint);
             var grid = Cozy.Row(0);
             grid.style.flexWrap = Wrap.Wrap;
@@ -726,10 +721,6 @@ namespace Hearth.Client
                     b.style.height = 44;
                     card.Add(b);
                 }
-                var note = Cozy.Text("No menu você pode continuar esta vila ou começar outra.", 12f, Cozy.InkSoft);
-                note.style.marginTop = 10;
-                note.style.unityTextAlign = TextAnchor.MiddleCenter;
-                card.Add(note);
             }
             _pause.Add(card);
         }
@@ -821,11 +812,6 @@ namespace Hearth.Client
             field.style.width = 300;
             field.style.marginTop = 12;
             card.Add(field);
-            var hint = Cozy.Text("Um nome novo vira outro save; a vila continua com este nome daqui em diante.", 12f, Cozy.InkSoft);
-            hint.style.whiteSpace = WhiteSpace.Normal;
-            hint.style.unityTextAlign = TextAnchor.MiddleCenter;
-            hint.style.marginTop = 6;
-            card.Add(hint);
             var row = Cozy.Row(8);
             row.style.marginTop = 12;
             row.Add(Cozy.Button("Salvar", () => { GameBootstrap.SaveAs(field.value); ShowPauseCard(false); }, Cozy.Honey, 16f));

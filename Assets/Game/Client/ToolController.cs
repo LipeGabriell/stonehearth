@@ -154,11 +154,13 @@ namespace Hearth.Client
             _wallStart = null;
             _pendingBlocks.Clear();
             _chainFrom = Entity.Null;
-            Message = Help(tool);
+            Message = "";
         }
 
         static string Capital(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
 
+        /// <summary>What each tool does (no longer shown under the screen: the game shows no
+        /// descriptive lines; kept for tooltips).</summary>
         public static string Help(Tool tool) => tool switch
         {
             Tool.Stockpile => "Arraste no chão para marcar um estoque.",
@@ -487,7 +489,7 @@ namespace Hearth.Client
             _hasHover = VoxelRaycast.Cast(Em, ray.origin, ray.direction, 400f, out _hover);
             if (!_hasHover || GameUI.PointerOverUI)
             {
-                Message = Help(Tool.Banner);
+                Message = "";
                 return;
             }
             int3 feet = _hover.Voxel + _hover.Normal;

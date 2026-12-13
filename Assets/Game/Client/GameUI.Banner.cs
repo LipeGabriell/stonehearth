@@ -50,8 +50,6 @@ namespace Hearth.Client
             VisualElement title = Cozy.Banner("Onde vai ser a vila?", 24f);
             title.pickingMode = PickingMode.Ignore;
             top.Add(title);
-            top.Add(Shadowed(Cozy.Text("Voe pelo vale e finque o estandarte em chão firme. Os moradores chegam em volta dele.", 15f, Cozy.Creme, bold: true)));
-            top.Add(Shadowed(Cozy.Text("WASD move · botão direito arrastado gira e inclina · roda aproxima · Q/E giram", 13f, Cozy.Creme)));
             _menu.Add(top);
 
             // Top left: the region.
@@ -68,10 +66,7 @@ namespace Hearth.Client
             card.Add(RatingRow("Minérios", "veios no subsolo para minerar", out _orePips, out _oreNone));
             _oreKinds = Cozy.Text("", 11f, Cozy.InkSoft);
             card.Add(_oreKinds);
-            var note = Cozy.Text("De 0 a 5 para a região toda: 5 é muito por aqui, mas não diz onde. As árvores você vê.", 11f, Cozy.InkSoft);
-            note.style.whiteSpace = WhiteSpace.Normal;
-            note.style.marginTop = 4;
-            card.Add(note);
+            card.tooltip = "De 0 a 5 para a região toda: 5 é muito por aqui, mas não diz onde.";
             _menu.Add(card);
 
             // Bottom: can the banner go here, and the way back.

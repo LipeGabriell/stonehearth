@@ -136,13 +136,13 @@ namespace Hearth.Village
                 if ((s.StepsDone & (1 << i)) != 0 || !StepDone(em, i)) continue;
                 s.StepsDone |= 1 << i;
                 if (!s.TutorialDismissed && CurrentStep(s) < 0)
-                    ColonyLog.Post(em, "Tutorial concluído: a vila já se vira. Os guias aparecem quando chegar a hora.", MessageKind.Goal);
+                    ColonyLog.Post(em, "Tutorial concluído.", MessageKind.Goal);
             }
             for (int g = 0; g < All.Length; g++)
             {
                 if ((s.Shown & (1 << g)) != 0 || !Ready(em, g)) continue;
                 s.Shown |= 1 << g;
-                ColonyLog.Post(em, $"Guia novo: {All[g].Title} (leia em Cidade › Metas).", MessageKind.Goal);
+                ColonyLog.Post(em, $"Guia novo: {All[g].Title}", MessageKind.Goal);
             }
             Set(em, s);
         }

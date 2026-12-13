@@ -98,10 +98,6 @@ namespace Hearth.Client
                 row.Add(Cozy.Icon("icons/coins", Cozy.Honey, 40f));
                 row.Add(Cozy.Text($"{coins} moedas", 22f, Cozy.Creme, bold: true));
                 Add(row);
-                var about = Cozy.Text("O cofre guarda as moedas da vila: o que se ganha nas vendas, nas metas e nos pedidos dos vizinhos, e o que se gasta.", 12f, Cozy.InkSoft);
-                about.style.whiteSpace = WhiteSpace.Normal;
-                about.style.marginTop = 8;
-                Add(about);
                 return;
             }
 
@@ -124,7 +120,9 @@ namespace Hearth.Client
             Add(summary);
             if (sp.Protected)
             {
-                var kept = Cozy.Text("Guardado do tempo e dos bichos: a comida dura mais aqui.", 12f, Cozy.Sage);
+                var kept = Cozy.Text("Protegido", 12f, Cozy.Sage);
+                kept.tooltip = "Guardado do tempo e dos bichos: a comida dura mais aqui.";
+                kept.pickingMode = PickingMode.Position;
                 kept.style.marginTop = 2;
                 Add(kept);
             }

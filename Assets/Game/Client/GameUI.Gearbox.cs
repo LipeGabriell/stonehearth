@@ -62,8 +62,8 @@ namespace Hearth.Client
             }, infirmary ? Cozy.Sage : Cozy.CreamDark, 12f);
             care.tooltip = "Cama de enfermaria: doentes e fracos dormem aqui primeiro e saram mais rápido; os saudáveis não a usam.";
             list.Add(care);
+            list.tooltip = "Cada um volta à sua cama toda noite; se ela estiver ocupada, dorme em outra livre.";
             Add(list);
-            Add(Cozy.Text("Cada um volta à sua cama toda noite. Se a dele estiver ocupada, dorme em outra livre, sem ficar chateado.", 11f, Cozy.InkSoft));
         }
 
         void GiveBed(Entity bed, int ownerId)
@@ -108,10 +108,6 @@ namespace Hearth.Client
                 return;
             }
             MechanicalPart part = em.GetComponentData<MechanicalPart>(_gearbox);
-            var intro = Cozy.Text("Escolha por quais lados ela aceita eixos. Um lado fechado não encaixa em nada, nem numa caixa vizinha: assim duas caixas lado a lado não se afetam.", 13f, Cozy.Ink);
-            intro.style.whiteSpace = WhiteSpace.Normal;
-            intro.style.marginBottom = 8;
-            Add(intro);
 
             // A 3 x 3 compass, the four sides placed where they face on screen.
             var grid = new VisualElement();
