@@ -87,6 +87,7 @@ FIXED = [
     ("SLATE_LIGHT", "80848C"), ("SLATE", "676B73"), ("SLATE_DARK", "4E525A"),
     # Stones a shade either side of the plain stone, for a wall's odd stones.
     ("STONE_SOFT_LIGHT", "A3A9B1"), ("STONE_SOFT_DARK", "888D94"),
+    ("FARM_SOIL", "8E6647"), ("FARM_SOIL_LIGHT", "9C7452"),          # the ridges of a tilled field
 ]
 
 PIVOT = 255

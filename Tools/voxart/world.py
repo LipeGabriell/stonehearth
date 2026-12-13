@@ -878,6 +878,20 @@ def crop(kind, stage):
     return _CROPS[kind](stage)
 
 
+FURROW_H = 2   # voxels: the crops stand this much higher on a tilled cell
+
+
+def furrow():
+    """A tilled cell's earth heaped into one wide mound along x, running on into the next cell of
+    the row, a furrow left between this row and the next, as Stonehearth's mounded rows (but every
+    row sown). The crops stand on it; a lighter top."""
+    m = Model("furrow")
+    m.box(-5, 0, -4, 4, FURROW_H - 1, 3, "FARM_SOIL")
+    m.paint(-5, FURROW_H - 1, -3, 4, FURROW_H - 1, 2, "FARM_SOIL_LIGHT")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
 def seed_stake():
     """A little stake marking a field cell not tilled yet."""
     m = Model("seed_stake")
@@ -1042,4 +1056,5 @@ def groups():
     props += [fence(style, mask) for style in ("rail", "picket", "lattice") for mask in range(16)]
     props += [fence("stone", mask, layout) for mask in range(16) for layout in range(len(_WALL_LAYOUTS))]
     props += [crop(k, s) for k in ("carrot", "turnip", "corn", "pumpkin", "flax", "dyeflower") for s in ("sprout", "young", "grown", "ripe")]
+    props.append(furrow())
     return [("machines", machines), ("props", props)]

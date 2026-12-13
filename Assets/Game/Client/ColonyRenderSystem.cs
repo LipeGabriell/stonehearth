@@ -129,8 +129,10 @@ namespace Hearth.Client
                 }
             using (NativeArray<Entity> piles = _piles.ToEntityArray(Allocator.Temp))
                 foreach (Entity p in piles) DrawStockpile(em, p);
+            s_furrows.Clear();
             using (NativeArray<Entity> fields = _fields.ToEntityArray(Allocator.Temp))
                 foreach (Entity f in fields) DrawField(em, f, time);
+            if (VoxArt.Ready && s_furrows.Count > 0) VoxArt.DrawInstanced(VoxArt.Mesh("props/furrow"), s_furrows);
             DrawPens(em, time);
             DrawLookouts(em, time);
             DrawPets(em);
@@ -329,6 +331,13 @@ namespace Hearth.Client
             return looks;
         }
 
+        /// <summary>How high a tilled cell's mound stands (blocks): the crops stand on it.</summary>
+        const float FurrowHeight = 0.2f;
+        /// <summary>The middle of a cell's model, half a voxel off its origin.</summary>
+        static readonly Vector3 CellMiddle = new Vector3(-0.05f, 0f, -0.05f);
+        /// <summary>Every tilled cell's mound this frame: one mesh, drawn instanced after the fields.</summary>
+        static readonly System.Collections.Generic.List<Matrix4x4> s_furrows = new System.Collections.Generic.List<Matrix4x4>();
+
         static void DrawField(EntityManager em, Entity f, float time)
         {
             Field field = em.GetComponentData<Field>(f);
@@ -343,7 +352,9 @@ namespace Hearth.Client
                 {
                     // The field's crop in four looks as it grows, swaying in the breeze.
                     string[] looks = CropLooks[(int)field.Crop];
-                    // Tilled and not sown yet: the bare tilled earth (the farmland block), nothing on it.
+                    // Tilled: the earth heaped into a mound along the row (the furrow between
+                    // this row and the next), the crop standing on it; not sown yet, the mound alone.
+                    if (c.Stage != CropStage.Untilled) s_furrows.Add(Matrix4x4.Translate(top + new Vector3(0, 0.05f, 0)));
                     if (c.Stage == CropStage.Tilled) continue;
                     string model = c.Stage switch
                     {
@@ -355,7 +366,11 @@ namespace Hearth.Client
                     // more than a green one; even the tallest leans no further than its fence.
                     float bend = c.Stage == CropStage.Untilled ? 0f : c.Stage == CropStage.Ripe ? 0.8f : 0.6f;
                     Quaternion lean = Quaternion.SlerpUnclamped(Quaternion.identity, Wind.Lean(top), bend);
-                    VoxArt.Draw(model, Matrix4x4.TRS(top + new Vector3(0, 0.05f, 0), lean * Quaternion.Euler(0f, (g.x * 37 + g.z * 11) % 4 * 90f, 0f), Vector3.one));
+                    // Turned a quarter turn of its own about the cell's middle (the models' middle is
+                    // half a voxel off their origin), so its rows stay on the mound.
+                    float lift = c.Stage == CropStage.Untilled ? 0f : FurrowHeight;
+                    VoxArt.Draw(model, Matrix4x4.TRS(top + new Vector3(0, 0.05f + lift, 0), lean, Vector3.one) * Matrix4x4.Translate(CellMiddle)
+                        * Matrix4x4.Rotate(Quaternion.Euler(0f, (g.x * 37 + g.z * 11) % 4 * 90f, 0f)) * Matrix4x4.Translate(-CellMiddle));
                     continue;
                 }
                 switch (c.Stage)
