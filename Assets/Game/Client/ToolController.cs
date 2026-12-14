@@ -136,6 +136,8 @@ namespace Hearth.Client
         public ushort HouseWall;
         /// <summary>The roof of new houses, and the shape the roof tool lays.</summary>
         public RoofStyle HouseRoof = RoofStyle.Gable;
+        /// <summary>What roofs are covered with: wooden shingles or straw thatch.</summary>
+        public ushort HouseRoofBlock = BlockIds.RoofTiles;
         /// <summary>Wall height for rooms and walls (5 to 8; a door needs 5).</summary>
         public int HouseWallHeight = BuildPlanner.DoorHeight + 2;
         /// <summary>Sides new houses leave open (a bit per wall: 0 front, 1 right, 2 back, 3 left).</summary>
@@ -998,6 +1000,7 @@ namespace Hearth.Client
             RoomSpec style = RoomSpec.Cottage(default);
             if (HouseWall != 0) style.Wall = HouseWall;
             style.WallHeight = HouseWallHeight;
+            style.Roof = HouseRoofBlock;
             style.RoofStyle = HouseRoof;
             style.OpenSides = (byte)(HouseOpenSides & 15);
             style.DoorSide = -1;
@@ -1148,7 +1151,7 @@ namespace Hearth.Client
                 case Tool.Roof:
                 {
                     RoofStyle style = HouseRoof == RoofStyle.None ? RoofStyle.Gable : HouseRoof;
-                    RoomSpec roof = RoomSpec.RoofOver(_dragStart, _dragEnd, _dragStart.y, style, BlockIds.RoofTiles, HouseWall != 0 ? HouseWall : BlockIds.Planks);
+                    RoomSpec roof = RoomSpec.RoofOver(_dragStart, _dragEnd, _dragStart.y, style, HouseRoofBlock, HouseWall != 0 ? HouseWall : BlockIds.Planks);
                     PlanCheck check = AsPlan(() => ConstructionApi.SubmitRoof(em, roof, out _, builders: 0));
                     Message = check.Ok ? $"Telhado de {roof.Size.x}×{roof.Size.y} planejado." : "Esse telhado ficaria solto: arraste sobre o topo das paredes. (" + check + ")";
                     if (!check.Ok) Sounds.Ui("error", 0.45f);

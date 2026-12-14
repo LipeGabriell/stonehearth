@@ -94,6 +94,7 @@ namespace Hearth.Client
                 {
                     ("Madeira", BlockIds.Planks, Item.Log), ("Tijolo de pedra", BlockIds.StoneBrick, Item.StoneBrick), ("Pedra escura", BlockIds.StoneBrickDark, Item.DarkStone),
                     ("Arenito", BlockIds.SandstoneBrick, Item.Sandstone), ("Tijolo de barro", BlockIds.ClayBrick, Item.ClayBrick),
+                    ("Enxaimel", BlockIds.Plaster, Item.Clay), ("Sapê", BlockIds.Thatch, Item.Grain),
                 };
                 Add(MaterialGrid(walls, room.Wall, Colony.Stock(em), b => { room.Wall = b; Replan(site, room, spec.Storeys); }));
 
@@ -106,6 +107,9 @@ namespace Hearth.Client
                 RoofStyle[] styles = { RoofStyle.Gable, RoofStyle.Hip, RoofStyle.Flat, RoofStyle.None };
                 Add(Cozy.Seg(new[] { "Duas águas", "Quatro águas", "Plano", "Nenhum" }, System.Array.IndexOf(styles, room.RoofStyle),
                     i => { room.RoofStyle = styles[i]; Replan(site, room, spec.Storeys); }, small: true));
+                ushort[] covers = { BlockIds.RoofTiles, BlockIds.Thatch };
+                Add(Cozy.Seg(new[] { "Telhas de madeira", "Sapê (trigo)" }, System.Array.IndexOf(covers, room.Roof),
+                    i => { room.Roof = covers[i]; Replan(site, room, spec.Storeys); }, small: true));
             }
 
             var buttons = Cozy.Row(6);

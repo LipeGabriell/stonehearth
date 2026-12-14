@@ -715,6 +715,12 @@ namespace Hearth.Voxels.Construction
                 case BlockIds.ClayBrick:
                     item = Item.ClayBrick;
                     return true;
+                case BlockIds.Thatch:
+                    item = Item.Grain;
+                    return true;
+                case BlockIds.Plaster:
+                    item = Item.Clay;
+                    return true;
                 default:
                     item = default;
                     return false;

@@ -218,11 +218,23 @@ namespace Hearth.Voxels.Construction
                 bool open = IsOpenCell(spec, x, z);
                 for (int y = y0 + 1; y <= top; y++)
                     if (open ? y == top : !IsOpening(spec, x, y, z))
-                        Add(plan, seen, new int3(x, y, z), spec.Wall, BuildStage.Walls);
+                        Add(plan, seen, new int3(x, y, z), WallBlock(spec, x, y, z), BuildStage.Walls);
             }
 
             AddRoof(spec, top, plan, seen);
             seen.Dispose();
+        }
+
+        /// <summary>The block of a wall voxel: the wall's own, except timber framing (plaster), whose
+        /// corners, sill, top beam and every fourth post are dark wood.</summary>
+        static ushort WallBlock(in RoomSpec spec, int x, int y, int z)
+        {
+            if (spec.Wall != BlockIds.Plaster) return spec.Wall;
+            int x0 = spec.Corner.x, z0 = spec.Corner.z, x1 = x0 + spec.Size.x - 1, z1 = z0 + spec.Size.y - 1;
+            bool corner = (x == x0 || x == x1) && (z == z0 || z == z1);
+            int along = z == z0 || z == z1 ? x - x0 : z - z0;
+            bool beam = y == spec.Corner.y + 1 || y == spec.Corner.y + spec.WallHeight || along % 4 == 0;
+            return corner || beam ? BlockIds.DarkWood : BlockIds.Plaster;
         }
 
         /// <summary>A roof alone (the roof tool), on whatever walls are under it.</summary>

@@ -262,7 +262,7 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void BlockColours_StayClearOfTheStrataBands_AndTheUnknownColour()
         {
-            Assert.LessOrEqual(BlockIds.Count * 3, 128, "three colours a block, below the strata bands at 128");
+            Assert.LessOrEqual(BlockIds.Count * 3, BlockCatalog.StrataBase, "three colours a block, below the strata bands");
             Assert.Less(BlockCatalog.StrataIndex(BlockIds.SandstoneDark, 2), BlockCatalog.UnknownIndex(BlockFace.Top));
         }
 

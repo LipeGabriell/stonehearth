@@ -48,13 +48,15 @@ namespace Hearth.Voxels
     public static class BlockCatalog
     {
         public const int PaletteWidth = 16;
-        public const int PaletteHeight = 16;
+        public const int PaletteHeight = 32;
+        /// <summary>Where the strata colours start: after room for 128 blocks of three colours.</summary>
+        public const int StrataBase = 384;
 
         public static int PaletteIndex(ushort block, BlockFace face) => block * 3 + (int)face;
 
         /// <summary>The side of a stratified block (rock, earth) in one of its strata bands (1, 2:
         /// lighter and darker than its plain side, which is band 0).</summary>
-        public static int StrataIndex(ushort block, int band) => 128 + block * 2 + (band - 1);
+        public static int StrataIndex(ushort block, int band) => StrataBase + block * 2 + (band - 1);
 
         /// <summary>Rock and earth show horizontal strata on their sides.</summary>
         public static bool HasStrata(ushort block) =>
@@ -123,6 +125,9 @@ namespace Hearth.Voxels
                 Side = new Color32(190, 120, 96, 255),
                 Bottom = new Color32(170, 150, 128, 255),
             };
+            // Straw thatch (a roof or walls of sheaves) and plaster for timber framing.
+            blocks[BlockIds.Thatch] = Solid(new Color32(206, 176, 98, 255), new Color32(186, 154, 82, 255), new Color32(156, 128, 66, 255));
+            blocks[BlockIds.Plaster] = Solid(new Color32(234, 224, 200, 255), new Color32(226, 214, 188, 255), new Color32(200, 190, 166, 255));
             blocks[BlockIds.LooseStone] = Solid(new Color32(170, 170, 176, 255), new Color32(146, 146, 154, 255), new Color32(120, 120, 128, 255));
             blocks[BlockIds.Dripstone] = Solid(new Color32(198, 188, 170, 255), new Color32(180, 170, 152, 255), new Color32(160, 150, 134, 255));
             blocks[BlockIds.SandstoneBrick] = Solid(new Color32(214, 180, 132, 255), new Color32(196, 162, 118, 255), new Color32(178, 146, 104, 255));

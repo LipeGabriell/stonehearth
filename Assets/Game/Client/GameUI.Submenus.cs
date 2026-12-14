@@ -896,8 +896,13 @@ namespace Hearth.Client
                 int chosen = System.Array.IndexOf(styles, tools.HouseRoof);
                 VisualElement seg = Cozy.Seg(new[] { "Duas águas", "Quatro águas", "Plano", "Nenhum" }, chosen,
                     i => { ToolController.Instance.HouseRoof = styles[i]; OpenSubmenu("construir"); });
-                seg.style.marginBottom = 10;
+                seg.style.marginBottom = 6;
                 card.Add(seg);
+                ushort[] covers = { BlockIds.RoofTiles, BlockIds.Thatch };
+                VisualElement cover = Cozy.Seg(new[] { "Telhas de madeira", "Sapê (trigo)" }, System.Array.IndexOf(covers, tools.HouseRoofBlock),
+                    i => { ToolController.Instance.HouseRoofBlock = covers[i]; OpenSubmenu("construir"); }, small: true);
+                cover.style.marginBottom = 10;
+                card.Add(cover);
             }
             VisualElement Walls()
             {
@@ -908,6 +913,7 @@ namespace Hearth.Client
                 {
                     ("Madeira", 0, Item.Log), ("Tijolo de pedra", BlockIds.StoneBrick, Item.StoneBrick), ("Pedra escura", BlockIds.StoneBrickDark, Item.DarkStone),
                     ("Arenito", BlockIds.SandstoneBrick, Item.Sandstone), ("Tijolo de barro", BlockIds.ClayBrick, Item.ClayBrick),
+                    ("Enxaimel", BlockIds.Plaster, Item.Clay), ("Sapê", BlockIds.Thatch, Item.Grain),
                 };
                 box.Add(MaterialGrid(walls, tools.HouseWall, stock, b => { ToolController.Instance.HouseWall = b; OpenSubmenu("construir"); }));
                 return box;

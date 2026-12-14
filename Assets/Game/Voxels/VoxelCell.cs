@@ -87,8 +87,12 @@ namespace Hearth.Voxels
         public const ushort Dripstone = 40;
         /// <summary>A loose stone lying on the ground (Stonehearth's): dug up, it gives stone whole.</summary>
         public const ushort LooseStone = 41;
+        /// <summary>Straw thatch (ACE's): a roof or walls of bundled straw, from wheat.</summary>
+        public const ushort Thatch = 42;
+        /// <summary>Whitewashed plaster between dark beams: timber-framed walls (enxaimel).</summary>
+        public const ushort Plaster = 43;
 
-        public const int Count = 42;
+        public const int Count = 44;
 
         public static bool IsOre(ushort block) => block >= Coal && block <= Silver;
     }
