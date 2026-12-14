@@ -769,6 +769,17 @@ namespace Hearth.Client
             }, ToolController.PlanMode ? Cozy.Sage : Cozy.CreamDark, 12f);
             mode.tooltip = ToolController.PlanMode ? "O que você desenha fica em planta (azul) até apertar Construir" : "O que você desenha começa a ser construído na hora";
             box.Add(mode);
+            // One floor at a time (PageUp/PageDown; Shift a whole storey).
+            var floors = Cozy.Row(4);
+            floors.style.marginTop = 6;
+            Button down = Cozy.Button("▼ Andar", () => { Rig?.StepLayer(-1, true); OpenSubmenu("construir"); }, Cozy.CreamDark, 11f);
+            down.tooltip = "Corta a vista um andar abaixo (Shift+PageDown) para ver e mobiliar o de baixo";
+            Button up = Cozy.Button("▲ Andar", () => { Rig?.StepLayer(+1, true); OpenSubmenu("construir"); }, Cozy.CreamDark, 11f);
+            up.tooltip = "Mostra um andar acima (Shift+PageUp)";
+            floors.Add(down);
+            floors.Add(up);
+            if (Rig != null) floors.Add(Cozy.Txt(Rig.LayerName(), 11f, Cozy.CremeSuave));
+            box.Add(floors);
             if (drafts == 0) return box;
             var bill = Cozy.Row(6);
             bill.style.flexWrap = Wrap.Wrap;
