@@ -700,6 +700,7 @@ namespace Hearth.Client
                 }
                 cats.Add(tab);
             }
+            cats.Add(DraftBox(em));
             panel.Add(cats);
 
             List<BuildTool> list = BuildTools(_buildCat);
@@ -740,6 +741,61 @@ namespace Hearth.Client
 
             if (current.HasValue) panel.Add(BuildCard(current.Value, tools, stock));
             _submenu.Add(panel);
+        }
+
+        readonly Dictionary<Item, int> _draftCost = new Dictionary<Item, int>();
+
+        /// <summary>Redraw the building menu if it is open (a blueprint was drawn).</summary>
+        public void RefreshBuildMenu()
+        {
+            if (_submenuKind == "construir" && _submenu.style.display == DisplayStyle.Flex) OpenSubmenu("construir");
+        }
+
+        /// <summary>The blueprint, as in Stonehearth: what is drawn stays a plan (in blue) until
+        /// Construir; its bill; and planning switched off for those who would build at once.</summary>
+        VisualElement DraftBox(EntityManager em)
+        {
+            var box = Cozy.Column();
+            box.style.marginTop = 10;
+            box.style.paddingTop = 8;
+            box.style.borderTopWidth = 1;
+            box.style.borderTopColor = Cozy.MadeiraClara;
+            int drafts = ConstructionApi.Drafts(em, _draftCost);
+            Button mode = Cozy.Button(ToolController.PlanMode ? "Projeto: ligado" : "Projeto: desligado", () =>
+            {
+                ToolController.PlanMode = !ToolController.PlanMode;
+                OpenSubmenu("construir");
+            }, ToolController.PlanMode ? Cozy.Sage : Cozy.CreamDark, 12f);
+            mode.tooltip = ToolController.PlanMode ? "O que você desenha fica em planta (azul) até apertar Construir" : "O que você desenha começa a ser construído na hora";
+            box.Add(mode);
+            if (drafts == 0) return box;
+            var bill = Cozy.Row(6);
+            bill.style.flexWrap = Wrap.Wrap;
+            bill.style.marginTop = 6;
+            bill.style.alignItems = Align.Center;
+            ColonyStock stock = Colony.Stock(em);
+            foreach (var pair in _draftCost)
+            {
+                bill.Add(Cozy.ItemIcon(pair.Key, 18f));
+                bill.Add(Cozy.Txt($"{pair.Value}", 12f, stock.Get(pair.Key) >= pair.Value ? Cozy.Creme : Cozy.Telha));
+            }
+            box.Add(bill);
+            var buttons = Cozy.Row(4);
+            buttons.style.marginTop = 6;
+            buttons.Add(Cozy.Button("Construir", () =>
+            {
+                ConstructionApi.BuildDrafts(Em);
+                Sounds.Ui("confirm", 0.45f);
+                OpenSubmenu("construir");
+            }, Cozy.Honey, 12f));
+            buttons.Add(Cozy.Button("Descartar", () =>
+            {
+                ConstructionApi.DiscardDrafts(Em);
+                Sounds.Ui("click", 0.3f);
+                OpenSubmenu("construir");
+            }, Cozy.CreamDark, 12f));
+            box.Add(buttons);
+            return box;
         }
 
         /// <summary>The parchment card: a light card, tinta words.</summary>

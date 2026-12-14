@@ -2062,7 +2062,7 @@ namespace Hearth.Village
             foreach (Entity site in sites)
             {
                 ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
-                if (s.Status == SiteStatus.Complete || s.Builders > 0 || s.Mining != mining) continue;
+                if (s.Status == SiteStatus.Complete || s.Draft || s.Builders > 0 || s.Mining != mining) continue;
 
                 if (!mining && !SomeoneUpOn(site) && _construction.FindTakeDown(site, out ConstructionSystem.SiteWork down) && Reserve(down.TowerBase, v))
                 {
@@ -3090,7 +3090,7 @@ namespace Hearth.Village
                 foreach (Entity site in sites)
                 {
                     ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
-                    if (s.Status == SiteStatus.Complete || s.Builders > 0 || s.Mining) continue;
+                    if (s.Status == SiteStatus.Complete || s.Draft || s.Builders > 0 || s.Mining) continue;
                     DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(site, true);
                     for (int i = 0; i < tasks.Length; i++)
                     {

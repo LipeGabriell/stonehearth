@@ -84,6 +84,7 @@ namespace Hearth.Village
             public int builders; public float seconds; public bool mining; public int total;
             /// <summary>The room it was planned as (houses), for blueprints and edits.</summary>
             public bool hasRoom; public Blueprint.RoomDto room;
+            public bool draft;
             public bool refund; public bool hasWall; public V3 wallA, wallB; public int wallHeight, wallBlock;
             public List<TaskDto> tasks = new List<TaskDto>(); public List<TowerDto> towers = new List<TowerDto>();
         }
@@ -417,7 +418,7 @@ namespace Hearth.Village
             {
                 ConstructionSite s = em.GetComponentData<ConstructionSite>(e);
                 if (s.Status == SiteStatus.Complete) continue;
-                var sd = new SiteDto { builders = s.Builders, seconds = s.SecondsPerVoxel, mining = s.Mining, total = s.Total, refund = s.Refund };
+                var sd = new SiteDto { builders = s.Builders, seconds = s.SecondsPerVoxel, mining = s.Mining, total = s.Total, refund = s.Refund, draft = s.Draft };
                 if (em.HasComponent<WallSegment>(e))
                 {
                     WallSegment w = em.GetComponentData<WallSegment>(e);
@@ -817,7 +818,7 @@ namespace Hearth.Village
                 foreach (TowerDto t in s.towers) towers.Add(new ScaffoldTower { Base = t.b.I, Height = t.h });
                 em.SetComponentData(site, new ConstructionSite
                 {
-                    Builders = s.builders, SecondsPerVoxel = s.seconds, Mining = s.mining, Refund = s.refund,
+                    Builders = s.builders, SecondsPerVoxel = s.seconds, Mining = s.mining, Refund = s.refund, Draft = s.draft,
                     Total = s.total, Remaining = remaining, Version = 1,
                 });
                 if (s.hasWall) em.AddComponentData(site, new WallSegment { A = s.wallA.I, B = s.wallB.I, Height = s.wallHeight, Block = (ushort)s.wallBlock });

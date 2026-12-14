@@ -364,7 +364,7 @@ namespace Hearth.Client
                         if (m.leftButton.wasPressedThisFrame && !overUi)
                         {
                             ushort block = HouseWall != 0 ? HouseWall : BlockIds.Planks;
-                            PlanCheck check = ConstructionApi.SubmitWall(Em, a, b, BuildPlanner.DoorHeight + 2, block, out _);
+                            PlanCheck check = AsPlan(() => ConstructionApi.SubmitWall(Em, a, b, BuildPlanner.DoorHeight + 2, block, out _));
                             Message = check.Ok ? "Parede planejada." : "Não dá para erguer a parede aqui: " + check;
                             Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
                             _wallStart = null;
@@ -389,7 +389,7 @@ namespace Hearth.Client
                             removing ? new Color(0.85f, 0.3f, 0.25f, 0.45f) : new Color(0.9f, 0.8f, 0.5f, 0.5f), false);
                     if (k.enterKey.wasPressedThisFrame && _pendingBlocks.Count > 0)
                     {
-                        PlanCheck check = ConstructionApi.SubmitBlocks(Em, _pendingBlocks, BlockMaterial, out _);
+                        PlanCheck check = AsPlan(() => ConstructionApi.SubmitBlocks(Em, _pendingBlocks, BlockMaterial, out _));
                         Message = check.Ok ? $"{_pendingBlocks.Count} blocos planejados." : "Não dá: " + check;
                         Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
                         if (check.Ok) _pendingBlocks.Clear();
@@ -460,7 +460,8 @@ namespace Hearth.Client
                         string problem = null;
                         foreach (RoomSpec r in rooms)
                         {
-                            PlanCheck check = ConstructionApi.SubmitRoom(Em, r, out _, builders: 0);
+                            RoomSpec room = r;
+                            PlanCheck check = AsPlan(() => ConstructionApi.SubmitRoom(Em, room, out _, builders: 0));
                             if (!check.Ok) problem = check.ToString();
                         }
                         Message = problem == null ? $"Planta “{ChosenBlueprint.name}” planejada." : "Não dá para construir aqui: " + problem;
@@ -1111,8 +1112,8 @@ namespace Hearth.Client
                         Sounds.Ui("error", 0.45f);
                         break;
                     }
-                    check = HouseStoreys >= 2 ? ConstructionApi.SubmitTwoStoreys(em, spec, out _, builders: 0)
-                                              : ConstructionApi.SubmitRoom(em, spec, out _, builders: 0);
+                    check = AsPlan(() => HouseStoreys >= 2 ? ConstructionApi.SubmitTwoStoreys(em, spec, out _, builders: 0)
+                                                           : ConstructionApi.SubmitRoom(em, spec, out _, builders: 0));
                     Message = check.Ok ? $"Cômodo de {spec.Size.x}×{spec.Size.y} planejado: os aldeões trazem o material e constroem."
                                        : "Não dá para construir aqui: " + check;
                     if (!check.Ok) Sounds.Ui("error", 0.45f);
@@ -1122,7 +1123,7 @@ namespace Hearth.Client
                 {
                     RoofStyle style = HouseRoof == RoofStyle.None ? RoofStyle.Gable : HouseRoof;
                     RoomSpec roof = RoomSpec.RoofOver(_dragStart, _dragEnd, _dragStart.y, style, BlockIds.RoofTiles, HouseWall != 0 ? HouseWall : BlockIds.Planks);
-                    PlanCheck check = ConstructionApi.SubmitRoof(em, roof, out _, builders: 0);
+                    PlanCheck check = AsPlan(() => ConstructionApi.SubmitRoof(em, roof, out _, builders: 0));
                     Message = check.Ok ? $"Telhado de {roof.Size.x}×{roof.Size.y} planejado." : "Esse telhado ficaria solto: arraste sobre o topo das paredes. (" + check + ")";
                     if (!check.Ok) Sounds.Ui("error", 0.45f);
                     break;
@@ -1175,6 +1176,21 @@ namespace Hearth.Client
 
         /// <summary>Each tool marks in its own colour, as Stonehearth's: zones in their zone's,
         /// felling and picking in honey, digging in rust, roads in gravel, building in sky blue.</summary>
+        /// <summary>Planning mode (Stonehearth's): rooms, roofs, walls, blocks and blueprints are
+        /// drawn as a blueprint first, and built only when the player presses Construir.</summary>
+        public static bool PlanMode = true;
+
+        static PlanCheck AsPlan(System.Func<PlanCheck> submit)
+        {
+            ConstructionApi.Drafting = PlanMode;
+            try { return submit(); }
+            finally
+            {
+                ConstructionApi.Drafting = false;
+                GameUI.Instance?.RefreshBuildMenu();
+            }
+        }
+
         static Color ToolColour() => (Instance != null ? Instance.Current : Tool.Select) switch
         {
             Tool.Stockpile => ZoneMarks.Stockpile,

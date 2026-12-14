@@ -81,6 +81,9 @@ namespace Hearth.Voxels.Construction
         public bool Mining;
         /// <summary>Taking something built down: what the builders remove goes back as its material.</summary>
         public bool Refund;
+        /// <summary>Still a plan on paper (Stonehearth's blueprint): drawn and shown, but nobody
+        /// works on it or fetches its material until the player orders it built.</summary>
+        public bool Draft;
         /// <summary>Seconds since a worker last reported Reason (villager-built sites).</summary>
         public float ReasonAge;
 
@@ -118,6 +121,60 @@ namespace Hearth.Voxels.Construction
         public const int DefaultBuilders = 2;
         public const float DefaultSecondsPerVoxel = 1.5f;
 
+        /// <summary>Planning mode (as in Stonehearth): what the building tools draw stays a
+        /// blueprint (Draft) until <see cref="BuildDrafts"/>.</summary>
+        public static bool Drafting;
+
+        /// <summary>The blueprints waiting for an order, and what they would take (in items, the
+        /// way builders spend them: one log or stone for every BuildCredit blocks).</summary>
+        public static int Drafts(EntityManager em, System.Collections.Generic.Dictionary<Item, int> cost)
+        {
+            cost?.Clear();
+            var blocks = new System.Collections.Generic.Dictionary<Item, int>();
+            int n = 0;
+            using (var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in all)
+                {
+                    if (!em.GetComponentData<ConstructionSite>(e).Draft) continue;
+                    n++;
+                    if (cost == null) continue;
+                    foreach (BuildTask t in em.GetBuffer<BuildTask>(e))
+                        if (!t.Done && t.Block != BlockIds.Air && Colony.CostOf(t.Block, out Item item))
+                        {
+                            blocks.TryGetValue(item, out int c);
+                            blocks[item] = c + 1;
+                        }
+                }
+            if (cost != null)
+                foreach (var pair in blocks) cost[pair.Key] = BuildCredit.Resources(pair.Value);
+            return n;
+        }
+
+        /// <summary>Every blueprint ordered built: the builders start on them.</summary>
+        public static void BuildDrafts(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(ConstructionSite));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in all)
+            {
+                ConstructionSite s = em.GetComponentData<ConstructionSite>(e);
+                if (!s.Draft) continue;
+                s.Draft = false;
+                s.Version++;
+                em.SetComponentData(e, s);
+            }
+        }
+
+        /// <summary>Every blueprint thrown away (nothing was built or spent).</summary>
+        public static void DiscardDrafts(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(ConstructionSite));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in all)
+                if (em.GetComponentData<ConstructionSite>(e).Draft) em.DestroyEntity(e);
+        }
+
         /// <summary>Check a plan and, if it is buildable, open a site for it. The plan's voxels
         /// are sorted by stage and height so the site works bottom-up.</summary>
         public static PlanCheck Submit(EntityManager em, NativeList<PlannedVoxel> plan, out Entity site, int builders = DefaultBuilders)
@@ -138,6 +195,7 @@ namespace Hearth.Voxels.Construction
                 Remaining = plan.Length,
                 Total = plan.Length,
                 Version = 1,
+                Draft = Drafting,
             });
             DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(site);
             tasks.EnsureCapacity(plan.Length);

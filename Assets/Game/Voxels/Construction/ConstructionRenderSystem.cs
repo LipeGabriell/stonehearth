@@ -18,6 +18,7 @@ namespace Hearth.Voxels.Construction
         readonly Dictionary<Entity, (uint Version, Mesh Mesh)> _meshes = new Dictionary<Entity, (uint, Mesh)>();
         readonly List<Entity> _gone = new List<Entity>();
         Material _ghost;
+        Material _draft;
         EntityQuery _sites;
 
         public bool TryGetPreview(Entity site, out Mesh mesh)
@@ -39,6 +40,7 @@ namespace Hearth.Voxels.Construction
                 SubchunkRenderSystem.Destroy(entry.Mesh);
             _meshes.Clear();
             SubchunkRenderSystem.Destroy(_ghost);
+            SubchunkRenderSystem.Destroy(_draft);
         }
 
         protected override void OnUpdate()
@@ -48,9 +50,12 @@ namespace Hearth.Voxels.Construction
                 Material terrain = World.GetExistingSystemManaged<SubchunkRenderSystem>()?.TerrainMaterial;
                 if (terrain == null) return;
                 _ghost = SubchunkRenderSystem.CreateTransparent(terrain, new Color(0.75f, 0.9f, 1f, 0.42f), "ConstructionPreview (runtime)");
+                // A blueprint not yet ordered: Stonehearth's blue plan.
+                _draft = SubchunkRenderSystem.CreateTransparent(terrain, new Color(0.35f, 0.6f, 1f, 0.5f), "ConstructionDraft (runtime)");
             }
 
             var renderParams = new RenderParams(_ghost) { shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
+            var draftParams = new RenderParams(_draft) { shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
             using NativeArray<Entity> sites = _sites.ToEntityArray(Allocator.Temp);
             foreach (Entity entity in sites)
             {
@@ -63,7 +68,7 @@ namespace Hearth.Voxels.Construction
                     _meshes[entity] = entry;
                 }
                 if (entry.Mesh.vertexCount > 0)
-                    Graphics.RenderMesh(renderParams, entry.Mesh, 0, Matrix4x4.identity);
+                    Graphics.RenderMesh(site.Draft ? draftParams : renderParams, entry.Mesh, 0, Matrix4x4.identity);
             }
 
             _gone.Clear();
