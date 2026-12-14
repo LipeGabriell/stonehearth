@@ -628,10 +628,12 @@ namespace Hearth.Client
             if (best == Entity.Null && GameUI.Instance != null)
             {
                 // A building site or blueprint (its ghost): the building's window.
+                // (Furniture inside it first: a bed, a chest, a door have windows of their own.)
                 SiteBoundsUnder(_camera.ScreenPointToRay(screen), out _, out _, out Entity site);
-                if (site != Entity.Null)
+                if (site != Entity.Null && PartUnder(_camera.ScreenPointToRay(screen), _ => true) == Entity.Null)
                 {
-                    GameUI.Instance.OpenSite(site);
+                    if (Em.GetComponentData<ConstructionSite>(site).Status == SiteStatus.Complete) GameUI.Instance.OpenHouse(site);
+                    else GameUI.Instance.OpenSite(site);
                     return;
                 }
                 // A tree: its window (what it is, what it gives, felling it).
@@ -1246,7 +1248,24 @@ namespace Hearth.Client
             foreach (Entity e in all)
             {
                 ConstructionSite s = em.GetComponentData<ConstructionSite>(e);
-                if (s.Mining || s.Refund || s.Status == SiteStatus.Complete) continue;
+                bool house = em.HasComponent<BuildingSpec>(e);
+                if (s.Mining || s.Refund || (s.Status == SiteStatus.Complete && !house)) continue;
+                if (house && s.Status == SiteStatus.Complete)
+                {
+                    // A finished house: its footprint up to the ridge.
+                    RoomSpec r = em.GetComponentData<BuildingSpec>(e).Room;
+                    int storeys = math.max(1, em.GetComponentData<BuildingSpec>(e).Storeys);
+                    var lo3 = new Vector3(r.Corner.x, r.Corner.y + 1, r.Corner.z);
+                    var hi3 = new Vector3(r.Corner.x + r.Size.x, r.Corner.y + 1 + r.WallHeight * storeys + math.min(r.Size.x, r.Size.y) / 2 + 1, r.Corner.z + r.Size.y);
+                    var hb = new Bounds();
+                    hb.SetMinMax(lo3, hi3);
+                    if (!hb.IntersectRay(ray, out float hd) || hd > reach || hd >= best) continue;
+                    best = hd;
+                    site = e;
+                    min = hb.min;
+                    max = hb.max;
+                    continue;
+                }
                 if (!_siteBounds.TryGetValue(e, out var entry) || entry.version != s.Version)
                 {
                     var lo = new int3(int.MaxValue);

@@ -85,6 +85,8 @@ namespace Hearth.Village
             /// <summary>The room it was planned as (houses), for blueprints and edits.</summary>
             public bool hasRoom; public Blueprint.RoomDto room;
             public bool draft;
+            /// <summary>A finished house (no work left), kept for its name and window.</summary>
+            public bool complete; public string name; public int storeys;
             public bool refund; public bool hasWall; public V3 wallA, wallB; public int wallHeight, wallBlock;
             public List<TaskDto> tasks = new List<TaskDto>(); public List<TowerDto> towers = new List<TowerDto>();
         }
@@ -417,7 +419,8 @@ namespace Hearth.Village
             foreach (Entity e in All(em, typeof(ConstructionSite)))
             {
                 ConstructionSite s = em.GetComponentData<ConstructionSite>(e);
-                if (s.Status == SiteStatus.Complete) continue;
+                // A finished house stays an entity (its name, its beds, its window): kept without its work.
+                if (s.Status == SiteStatus.Complete && !em.HasComponent<BuildingSpec>(e)) continue;
                 var sd = new SiteDto { builders = s.Builders, seconds = s.SecondsPerVoxel, mining = s.Mining, total = s.Total, refund = s.Refund, draft = s.Draft };
                 if (em.HasComponent<WallSegment>(e))
                 {
@@ -430,6 +433,14 @@ namespace Hearth.Village
                     sd.hasRoom = true;
                     sd.room = Blueprints.FromRooms("", new[] { r }).rooms[0];
                     sd.room.dx = r.Corner.x; sd.room.dy = r.Corner.y; sd.room.dz = r.Corner.z;
+                    sd.storeys = em.GetComponentData<BuildingSpec>(e).Storeys;
+                    if (em.HasComponent<HouseName>(e)) sd.name = em.GetComponentData<HouseName>(e).Value.ToString();
+                }
+                if (s.Status == SiteStatus.Complete)
+                {
+                    sd.complete = true;
+                    dto.sites.Add(sd);
+                    continue;
                 }
                 foreach (BuildTask t in em.GetBuffer<BuildTask>(e))
                     sd.tasks.Add(new TaskDto { v = new V3(t.Voxel), block = t.Block, stage = (int)t.Stage, done = t.Done });
@@ -820,13 +831,20 @@ namespace Hearth.Village
                 {
                     Builders = s.builders, SecondsPerVoxel = s.seconds, Mining = s.mining, Refund = s.refund, Draft = s.draft,
                     Total = s.total, Remaining = remaining, Version = 1,
+                    Status = s.complete ? SiteStatus.Complete : default,
                 });
                 if (s.hasWall) em.AddComponentData(site, new WallSegment { A = s.wallA.I, B = s.wallB.I, Height = s.wallHeight, Block = (ushort)s.wallBlock });
                 if (s.hasRoom && s.room != null)
                 {
                     var bp = new Blueprint();
                     bp.rooms.Add(s.room);
-                    em.AddComponentData(site, new BuildingSpec { Room = Blueprints.Place(bp, int3.zero, 0)[0] });
+                    em.AddComponentData(site, new BuildingSpec { Room = Blueprints.Place(bp, int3.zero, 0)[0], Storeys = s.storeys });
+                    if (!string.IsNullOrEmpty(s.name))
+                    {
+                        var name = new Unity.Collections.FixedString64Bytes();
+                        name.CopyFromTruncated(s.name);
+                        em.AddComponentData(site, new HouseName { Value = name });
+                    }
                 }
             }
             foreach (PartDto p in dto.parts)

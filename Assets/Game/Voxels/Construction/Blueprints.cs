@@ -9,6 +9,12 @@ namespace Hearth.Voxels.Construction
 {
     /// <summary>What a building was planned as (its room): kept on the site so it can be saved as a
     /// blueprint, edited and rebuilt.</summary>
+    /// <summary>A house's own name, given by the player (empty: named after who sleeps there).</summary>
+    public struct HouseName : IComponentData
+    {
+        public Unity.Collections.FixedString64Bytes Value;
+    }
+
     public struct BuildingSpec : IComponentData
     {
         public RoomSpec Room;
