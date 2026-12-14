@@ -16,7 +16,7 @@ namespace Hearth.Client
         static readonly Dictionary<string, int> s_index = new Dictionary<string, int>();
         static Color32[] s_base;
         static Texture2D s_baseTexture;
-        static Material s_material, s_ghost;
+        static Material s_material, s_ghost, s_ghostBad;
         static MaterialPropertyBlock s_props;
         static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
 
@@ -45,6 +45,7 @@ namespace Hearth.Client
             s_material.SetTexture(BaseMap, s_baseTexture);
             s_material.SetColor("_BaseColor", Color.white);
             s_ghost = Hearth.Voxels.SubchunkRenderSystem.CreateTransparent(s_material, new Color(0.85f, 0.95f, 1f, 0.45f), "VoxArt ghost (runtime)");
+            s_ghostBad = Hearth.Voxels.SubchunkRenderSystem.CreateTransparent(s_material, new Color(1f, 0.45f, 0.4f, 0.5f), "VoxArt ghost, does not fit (runtime)");
             s_props = new MaterialPropertyBlock();
             Highlight.Init();
         }
@@ -293,12 +294,15 @@ namespace Hearth.Client
         }
 
         /// <summary>A see-through version, for things planned but not built yet.</summary>
-        public static void DrawGhost(Mesh mesh, Matrix4x4 matrix)
+        public static void DrawGhost(Mesh mesh, Matrix4x4 matrix) => DrawGhost(mesh, matrix, true);
+
+        /// <summary>See-through, in red when it would not fit (a placement's preview).</summary>
+        public static void DrawGhost(Mesh mesh, Matrix4x4 matrix, bool fits)
         {
             if (mesh == null || s_ghost == null) return;
             if (Hearth.Voxels.ViewSlice.HidesThingAt(matrix.m13)) return;
             s_props.SetTexture(BaseMap, s_baseTexture);
-            var rp = new RenderParams(s_ghost) { matProps = s_props, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
+            var rp = new RenderParams(fits ? s_ghost : s_ghostBad) { matProps = s_props, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
             Graphics.RenderMesh(rp, mesh, 0, matrix);
         }
     }

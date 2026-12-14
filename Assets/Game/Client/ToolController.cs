@@ -295,7 +295,8 @@ namespace Hearth.Client
                     _dragEnd = Current == Tool.Mine ? _hover.Voxel : new int3(_hover.Voxel.x, _dragStart.y, _hover.Voxel.z);
                 if (_dragging)
                 {
-                    DrawRect(_dragStart, _dragEnd);
+                    if (Current == Tool.Mine) ZoneMarks.Box(math.min(_dragStart, _dragEnd), math.max(_dragStart, _dragEnd), ToolColour());
+                    else DrawRect(_dragStart, _dragEnd);
                     if (Current == Tool.House) UpdateHousePreview(DraggedRoom());
                     if (m.leftButton.wasReleasedThisFrame)
                     {
@@ -468,13 +469,18 @@ namespace Hearth.Client
                         FenceRectangle(m, feet, overUi);
                         break;
                     }
-                    var cells = new NativeList<int3>(32, Allocator.Temp);
-                    PartCatalog.Footprint(PlaceKind, feet, Orientation, cells);
                     PlaceError can = MechanicsApi.CanPlace(Em, PlaceKind, feet, Orientation);
-                    Color c = can == PlaceError.None ? Cozy.Sage : Cozy.Terracotta;
-                    foreach (int3 cell in cells)
-                        Cubes.Draw(Matrix4x4.TRS((float3)cell + 0.5f, Quaternion.identity, new Vector3(0.9f, 0.9f, 0.9f) * 0.98f), new Color(c.r, c.g, c.b, 1f), false);
-                    cells.Dispose();
+                    // The object itself, see-through (red where it does not fit); its blocks only
+                    // when it has no model.
+                    if (!ObjectArtRenderSystem.DrawPreview(PlaceKind, feet, Orientation, can == PlaceError.None))
+                    {
+                        var cells = new NativeList<int3>(32, Allocator.Temp);
+                        PartCatalog.Footprint(PlaceKind, feet, Orientation, cells);
+                        int3 lo = feet, hi = feet;
+                        foreach (int3 cell in cells) { lo = math.min(lo, cell); hi = math.max(hi, cell); }
+                        cells.Dispose();
+                        ZoneMarks.Box(lo, hi, can == PlaceError.None ? (Color)Cozy.Sage : (Color)Cozy.Terracotta);
+                    }
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
                         bool placed;
@@ -1141,16 +1147,21 @@ namespace Hearth.Client
         }
 
         /// <summary>Outline a rectangle of voxels (top faces at y + 1) with thin honey-coloured bars.</summary>
-        static void DrawRect(int3 a, int3 b)
+        /// <summary>The ground a tool is marking (its cells' tops), in the tool's colour (ZoneMarks).</summary>
+        static void DrawRect(int3 a, int3 b) => ZoneMarks.Rect(math.min(a, b), math.max(a, b), ToolColour());
+
+        /// <summary>Each tool marks in its own colour, as Stonehearth's: zones in their zone's,
+        /// felling and picking in honey, digging in rust, roads in gravel, building in sky blue.</summary>
+        static Color ToolColour() => (Instance != null ? Instance.Current : Tool.Select) switch
         {
-            int3 min = math.min(a, b), max = math.max(a, b);
-            float y = min.y + 1.04f;
-            float x0 = min.x, x1 = max.x + 1, z0 = min.z, z1 = max.z + 1;
-            Color c = Cozy.Honey;
-            Cubes.Draw(Matrix4x4.TRS(new Vector3((x0 + x1) / 2, y, z0), Quaternion.identity, new Vector3(x1 - x0 + 0.1f, 0.08f, 0.1f)), c, false);
-            Cubes.Draw(Matrix4x4.TRS(new Vector3((x0 + x1) / 2, y, z1), Quaternion.identity, new Vector3(x1 - x0 + 0.1f, 0.08f, 0.1f)), c, false);
-            Cubes.Draw(Matrix4x4.TRS(new Vector3(x0, y, (z0 + z1) / 2), Quaternion.identity, new Vector3(0.1f, 0.08f, z1 - z0 + 0.1f)), c, false);
-            Cubes.Draw(Matrix4x4.TRS(new Vector3(x1, y, (z0 + z1) / 2), Quaternion.identity, new Vector3(0.1f, 0.08f, z1 - z0 + 0.1f)), c, false);
-        }
+            Tool.Stockpile => ZoneMarks.Stockpile,
+            Tool.Field => ZoneMarks.Field,
+            Tool.Pasture or Tool.Coop or Tool.Fence => ZoneMarks.Pasture,
+            Tool.Mine => new Color32(200, 110, 60, 255),
+            Tool.Road => new Color32(176, 166, 146, 255),
+            Tool.House or Tool.Roof or Tool.Wall or Tool.Blocks or Tool.Ladder or Tool.AddOpening or Tool.CloseOpening or Tool.RemoveWall
+                => new Color32(110, 170, 225, 255),
+            _ => new Color32(232, 196, 96, 255),
+        };
     }
 }

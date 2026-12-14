@@ -461,6 +461,30 @@ namespace Hearth.Client
         }
 
         /// <summary>The model of a placed object kind, or null when it has none (machines for now).</summary>
+        /// <summary>What placing an object would look like, before it is placed: its model (and a
+        /// machine's turning parts, a chest's lid) see-through where it would go, tinted red where
+        /// it does not fit. False when the kind has no model (the caller marks its blocks).</summary>
+        public static bool DrawPreview(PartKind kind, int3 anchor, byte orientation, bool fits)
+        {
+            if (!VoxArt.Ready) return false;
+            Matrix4x4 at = Matrix4x4.TRS(
+                new Vector3(anchor.x + 0.5f, anchor.y + VoxMesher.VoxelSize * 0.5f, anchor.z + 0.5f),
+                (Quaternion)Directions.Rotation(orientation), Vector3.one);
+            if (MachineOf(kind, out Machine machine))
+            {
+                if (machine.Fixed != null) VoxArt.DrawGhost(VoxArt.Mesh(machine.Fixed), at, fits);
+                foreach (Turn turn in machine.Turning)
+                    VoxArt.DrawGhost(VoxArt.Mesh(turn.Model), at * Matrix4x4.Translate(turn.Pivot), fits);
+                return machine.Fixed != null || machine.Turning.Length > 0;
+            }
+            string model = ModelOf(kind);
+            if (model == null || !VoxArt.Has(model)) return false;
+            VoxArt.DrawGhost(VoxArt.Mesh(model), at, fits);
+            string lid = LidOf(kind);
+            if (lid != null) VoxArt.DrawGhost(VoxArt.Mesh(lid), at, fits);
+            return true;
+        }
+
         public static string ModelOf(PartKind kind) => kind switch
         {
             PartKind.Workbench => "furniture/workbench",

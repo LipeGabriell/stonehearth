@@ -67,11 +67,41 @@ namespace Hearth.Client
         static void Mark(Vector3 corner, Unity.Mathematics.int2 size, Color colour, bool strong)
         {
             if (ViewSlice.HidesThingAt(corner.y)) return;
+            Face(Matrix4x4.TRS(corner + new Vector3(0, 0.03f, 0), Quaternion.identity, new Vector3(size.x, 1f, size.y)), new Vector2(size.x, size.y), colour, strong);
+        }
+
+        /// <summary>One face of a mark: the unit quad placed by the matrix, size blocks across.</summary>
+        static void Face(Matrix4x4 matrix, Vector2 size, Color colour, bool strong)
+        {
             s_props.SetColor(ColorId, new Color(colour.r, colour.g, colour.b, strong ? 0.95f : 0.75f));
             s_props.SetVector(FillId, strong ? new Vector4(0.22f, 0.32f, 0, 0) : new Vector4(0.10f, 0.17f, 0, 0));
             s_props.SetVector(SizeId, new Vector4(size.x, size.y, 0, 0));
             var rp = new RenderParams(s_material) { matProps = s_props, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
-            Graphics.RenderMesh(rp, s_quad, 0, Matrix4x4.TRS(corner + new Vector3(0, 0.03f, 0), Quaternion.identity, new Vector3(size.x, 1f, size.y)));
+            Graphics.RenderMesh(rp, s_quad, 0, matrix);
+        }
+
+        /// <summary>What a tool is marking, as Stonehearth's selection marquee: the ground cells
+        /// from min to max (their tops) in the tool's colour.</summary>
+        public static void Rect(Unity.Mathematics.int3 min, Unity.Mathematics.int3 max, Color colour)
+        {
+            if (!Ready()) return;
+            Mark(new Vector3(min.x, min.y + 1, min.z), new Unity.Mathematics.int2(max.x - min.x + 1, max.z - min.z + 1), colour, true);
+        }
+
+        /// <summary>A box of blocks being marked (a dig into a slope or down into the ground): its top
+        /// and its four sides, each tinted (the faces inside rock hide behind it).</summary>
+        public static void Box(Unity.Mathematics.int3 min, Unity.Mathematics.int3 max, Color colour)
+        {
+            if (!Ready() || ViewSlice.HidesThingAt(min.y)) return;
+            Vector3 lo = new Vector3(min.x, min.y, min.z) - Vector3.one * 0.02f, hi = new Vector3(max.x + 1, max.y + 1, max.z + 1) + Vector3.one * 0.02f;
+            Vector3 size = hi - lo;
+            Face(Matrix4x4.TRS(new Vector3(lo.x, hi.y, lo.z), Quaternion.identity, new Vector3(size.x, 1f, size.z)), new Vector2(size.x, size.z), colour, true);
+            Quaternion up = Quaternion.Euler(-90f, 0f, 0f);                         // the quad's z goes up
+            Face(Matrix4x4.TRS(new Vector3(lo.x, lo.y, lo.z), up, new Vector3(size.x, 1f, size.y)), new Vector2(size.x, size.y), colour, true);
+            Face(Matrix4x4.TRS(new Vector3(lo.x, lo.y, hi.z), up, new Vector3(size.x, 1f, size.y)), new Vector2(size.x, size.y), colour, true);
+            Quaternion side = Quaternion.Euler(-90f, -90f, 0f);                     // x along z, z up
+            Face(Matrix4x4.TRS(new Vector3(lo.x, lo.y, lo.z), side, new Vector3(size.z, 1f, size.y)), new Vector2(size.z, size.y), colour, true);
+            Face(Matrix4x4.TRS(new Vector3(hi.x, lo.y, lo.z), side, new Vector3(size.z, 1f, size.y)), new Vector2(size.z, size.y), colour, true);
         }
     }
 }
