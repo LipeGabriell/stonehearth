@@ -60,6 +60,23 @@ namespace Hearth.Client
             return mesh;
         }
 
+        /// <summary>A cube in a flat colour that neither casts nor takes shadows (outlines and marks,
+        /// meant to read the same anywhere).</summary>
+        public static void DrawFlat(Matrix4x4 matrix, Color color)
+        {
+            if (s_material == null) return;
+            if (ViewSlice.HidesThingAt(matrix.m13)) return;
+            s_props.SetColor(BaseColor, color);
+            var rp = new RenderParams(s_material)
+            {
+                matProps = s_props,
+                shadowCastingMode = ShadowCastingMode.Off,
+                receiveShadows = false,
+            };
+            Graphics.RenderMesh(rp, s_cube, 0, matrix);
+            DrawCounts.Cubes++;
+        }
+
         public static void Draw(Matrix4x4 matrix, Color color, bool shadows = true)
         {
             if (s_material == null) return;

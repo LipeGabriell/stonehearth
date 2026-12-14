@@ -254,10 +254,10 @@ namespace Hearth.Client
             _submenu.pickingMode = PickingMode.Ignore;
             bottom.Add(_submenu);
 
-            // The design system's bottom bar: square buttons on dark wood, the label under each.
+            // The bottom bar: square buttons floating over the world (no panel behind them), the
+            // label under each, shadowed so it reads on any ground.
             var bar = Cozy.Row(0);
-            bar.style.backgroundColor = Cozy.Barra;
-            Cozy.Border(bar, Cozy.Moldura, 3f, 14f);
+            bar.pickingMode = PickingMode.Ignore;
             bar.style.paddingLeft = bar.style.paddingRight = 10;
             bar.style.paddingTop = 8;
             bar.style.paddingBottom = 4;
@@ -279,6 +279,7 @@ namespace Hearth.Client
                 caption.style.unityTextAlign = TextAnchor.MiddleCenter;
                 caption.style.marginTop = 2;
                 caption.style.whiteSpace = WhiteSpace.NoWrap;
+                caption.style.textShadow = new TextShadow { offset = new Vector2(1, 1), blurRadius = 2, color = new Color(0, 0, 0, 0.85f) };
                 caption.pickingMode = PickingMode.Ignore;
                 cell.Add(caption);
                 GameAction shortcut = command.Key;
@@ -327,6 +328,12 @@ namespace Hearth.Client
             {
                 CloseSubmenu();
                 return;
+            }
+            // One thing open at a time: a submenu closes the window open over the world.
+            if (WindowOpen)
+            {
+                _window.style.display = DisplayStyle.None;
+                _windowKind = "";
             }
             _submenuKind = kind;
             _submenu.Clear();

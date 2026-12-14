@@ -802,7 +802,7 @@ namespace Hearth.Client
                 ci.style.marginRight = 3;
                 price.Add(ci);
                 price.Add(Cozy.Txt($"1 : {BuildCredit.BlocksPerResource}", 12f, have > 0 ? Cozy.Creme : Cozy.Telha));
-                tile.tooltip = $"{name}: {ItemCatalog.CountName(cost.Value, 1)} rende {BuildCredit.BlocksPerResource} blocos. No estoque há {ItemCatalog.CountName(cost.Value, have)}.";
+                tile.tooltip = $"No estoque: {ItemCatalog.CountName(cost.Value, have)}";
             }
             else if (note != null) price.Add(Cozy.Txt(note, 11f, Cozy.CremeSuave));
             tile.Add(price);
@@ -892,12 +892,12 @@ namespace Hearth.Client
                     break;
                 }
                 case "escada":
-                    facts.Add(Fact("1 a cada 4 blocos", Item.Log, "Cada tora rende 4 degraus"));
+                    facts.Add(Fact("1 : 4", Item.Log, $"No estoque: {ItemCatalog.CountName(Item.Log, stock.Get(Item.Log))}"));
                     break;
                 case "estrada":
                 {
                     int2 most = ToolController.MaxSize(Tool.Road).Value;
-                    facts.Add(Fact("1 a cada 4 blocos", Item.Stone, "Cada pedra rende 4 blocos de cascalho"));
+                    facts.Add(Fact("1 : 4", Item.Stone, $"No estoque: {ItemCatalog.CountName(Item.Stone, stock.Get(Item.Stone))}"));
                     facts.Add(Fact($"até {most.x} × {most.y}"));
                     break;
                 }
@@ -944,7 +944,7 @@ namespace Hearth.Client
                         VisualElement bin = Cozy.Icon("icons/lixeira", Color.white, 24f);
                         bin.style.marginBottom = 3;
                         tile.Insert(0, bin);
-                        tile.tooltip = "Tirar: o material volta ao estoque";
+                        tile.tooltip = "Volta 1 a cada 4 blocos";
                     }
                     tile.style.marginRight = j < i + 2 ? 4 : 0;
                     row.Add(tile);

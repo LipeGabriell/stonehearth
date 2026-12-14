@@ -700,7 +700,7 @@ namespace Hearth.Client
         }
 
         /// <summary>The twelve edges of a box, as thin white bars (no shadow).</summary>
-        static void WireBox(Vector3 min, Vector3 max, float thickness = 0.05f)
+        static void WireBox(Vector3 min, Vector3 max, float thickness = 0.08f)
         {
             Vector3 size = max - min, mid = (min + max) * 0.5f;
             for (int a = -1; a <= 1; a += 2)
@@ -713,7 +713,7 @@ namespace Hearth.Client
             }
         }
 
-        static void Bar(Vector3 centre, Vector3 size) => Cubes.Draw(Matrix4x4.TRS(centre, Quaternion.identity, size), OutlineColor, false);
+        static void Bar(Vector3 centre, Vector3 size) => Cubes.DrawFlat(Matrix4x4.TRS(centre, Quaternion.identity, size), OutlineColor);
 
         /// <summary>The first configurable part along a ray, before the ground it hits.</summary>
         Entity PartUnder(Ray ray) => PartUnder(ray, PartCatalog.Configurable);
