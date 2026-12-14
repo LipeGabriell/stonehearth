@@ -192,7 +192,7 @@ namespace Hearth.Client
             Tool.Blueprint => "Clique no chão para construir a planta. R gira.",
             Tool.AddOpening => "Clique na parede de uma casa (pronta ou em planta) para pôr uma porta ou janela ali.",
             Tool.CloseOpening => "Clique numa porta ou janela para fechar a parede ali.",
-            Tool.Wall => "Clique onde a parede começa e onde termina (em linha reta).",
+            Tool.Wall => "Clique onde a parede começa e em cada quina; botão direito termina.",
             Tool.RemoveWall => "Clique numa parede feita em linha para desmontá-la (o material volta).",
             Tool.Blocks => "Clique para marcar blocos (Ctrl+Z desfaz o último), Enter manda construir.",
             Tool.Rally => "Clique no chão para marcar o ponto de reunião dos guardas.",
@@ -239,7 +239,9 @@ namespace Hearth.Client
             // A right click cancels; a right drag turns the camera instead.
             if (k.escapeKey.wasPressedThisFrame || (m.rightButton.wasReleasedThisFrame && !CameraRig.RightDragEnded && !GameUI.PointerOverUI))
             {
-                if (Current != Tool.Select) SetTool(Tool.Select);
+                // A wall being drawn ends first (the tool stays in hand for the next one).
+                if (Current == Tool.Wall && _wallStart.HasValue) _wallStart = null;
+                else if (Current != Tool.Select) SetTool(Tool.Select);
                 else ColonyRenderSystem.Selected = Entity.Null;
             }
             if (KeyBindings.Pressed(GameAction.Rotate))
@@ -380,9 +382,10 @@ namespace Hearth.Client
                         {
                             ushort block = HouseWall != 0 ? HouseWall : BlockIds.Planks;
                             PlanCheck check = AsPlan(() => ConstructionApi.SubmitWall(Em, a, b, HouseWallHeight, block, out _));
-                            Message = check.Ok ? "Parede planejada." : "Não dá para erguer a parede aqui: " + check;
+                            Message = check.Ok ? "Parede planejada. Continue clicando para seguir com ela; botão direito termina." : "Não dá para erguer a parede aqui: " + check;
                             Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
-                            _wallStart = null;
+                            // As in Stonehearth, the wall goes on from its end: one corner after another.
+                            _wallStart = check.Ok ? b : null;
                         }
                     }
                     else
@@ -520,7 +523,19 @@ namespace Hearth.Client
                         if (m.leftButton.wasPressedThisFrame && !overUi)
                         {
                             if (!Em.HasBuffer<SiteFixture>(planned)) Em.AddBuffer<SiteFixture>(planned);
-                            Em.GetBuffer<SiteFixture>(planned).Add(new SiteFixture { Kind = PlaceKind, Anchor = spot, Orientation = Orientation });
+                            DynamicBuffer<SiteFixture> fixtures = Em.GetBuffer<SiteFixture>(planned);
+                            // A click on one already in the plan takes it out again.
+                            int there = -1;
+                            for (int i = 0; i < fixtures.Length; i++) if (fixtures[i].Anchor.Equals(spot)) there = i;
+                            if (there >= 0)
+                            {
+                                PartKind was = fixtures[there].Kind;
+                                fixtures.RemoveAt(there);
+                                Message = $"{Capital(PartCatalog.Name(was))} tirada do projeto.";
+                                Sounds.Ui("click", 0.4f);
+                                break;
+                            }
+                            fixtures.Add(new SiteFixture { Kind = PlaceKind, Anchor = spot, Orientation = Orientation });
                             Message = $"{Capital(PartCatalog.Name(PlaceKind))} no projeto da casa: os aldeões fazem e põem quando ela ficar pronta.";
                             Sounds.Ui("place", 0.45f);
                         }
