@@ -315,6 +315,13 @@ namespace Hearth.Voxels.Construction
                 cells.Dispose();
                 return new PlanCheck { Problem = PlanProblem.Empty };
             }
+            // A house still on paper or going up: the opening goes into its own plan (as in
+            // Stonehearth, doors and windows are drawn on the blueprint's walls).
+            if (TryOpenInPlan(em, room, cells, opening, out site))
+            {
+                cells.Dispose();
+                return new PlanCheck();
+            }
             var plan = new NativeList<PlannedVoxel>(cells.Length, Allocator.Temp);
             foreach (int3 c in cells) plan.Add(new PlannedVoxel { Voxel = c, Block = BlockIds.Air, Stage = BuildStage.Walls });
             PlanCheck check = Submit(em, plan, out site);
@@ -322,6 +329,44 @@ namespace Hearth.Voxels.Construction
             plan.Dispose();
             cells.Dispose();
             return check;
+        }
+
+        /// <summary>The unfinished site of this room, if its walls are not yet up where the opening
+        /// goes: those cells are left empty in its plan and the part is fitted when it is done.</summary>
+        static bool TryOpenInPlan(EntityManager em, in RoomSpec room, NativeList<int3> cells, in SiteOpening opening, out Entity site)
+        {
+            site = Entity.Null;
+            using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildingSpec), typeof(BuildTask));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in all)
+            {
+                ConstructionSite s = em.GetComponentData<ConstructionSite>(e);
+                RoomSpec r = em.GetComponentData<BuildingSpec>(e).Room;
+                if (s.Status == SiteStatus.Complete || !r.Corner.Equals(room.Corner) || !r.Size.Equals(room.Size)) continue;
+                DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(e);
+                var at = new NativeList<int>(cells.Length, Allocator.Temp);
+                for (int i = 0; i < tasks.Length; i++)
+                    if (cells.Contains(tasks[i].Voxel)) at.Add(i);
+                bool open = at.Length == cells.Length;
+                foreach (int i in at) open &= !tasks[i].Done;
+                if (open)
+                {
+                    foreach (int i in at)
+                    {
+                        BuildTask t = tasks[i];
+                        t.Block = BlockIds.Air;
+                        tasks[i] = t;
+                    }
+                    if (!em.HasBuffer<SiteOpening>(e)) em.AddBuffer<SiteOpening>(e);
+                    em.GetBuffer<SiteOpening>(e).Add(opening);
+                    s.Version++;
+                    em.SetComponentData(e, s);
+                    site = e;
+                }
+                at.Dispose();
+                return open;
+            }
+            return false;
         }
 
         /// <summary>A door or window taken out of a wall: the part goes and the wall is filled

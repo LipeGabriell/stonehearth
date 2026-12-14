@@ -183,7 +183,7 @@ namespace Hearth.Client
             Tool.Road => "Arraste no chão para abrir uma estrada de cascalho (1 pedra por bloco). Anda-se mais rápido nela.",
             Tool.PlantTree => "Clique no chão para marcar onde plantar uma muda (um fazendeiro experiente planta).",
             Tool.Blueprint => "Clique no chão para construir a planta. R gira.",
-            Tool.AddOpening => "Clique na parede de uma casa pronta para abrir uma porta ou janela ali.",
+            Tool.AddOpening => "Clique na parede de uma casa (pronta ou em planta) para pôr uma porta ou janela ali.",
             Tool.CloseOpening => "Clique numa porta ou janela para fechar a parede ali.",
             Tool.Wall => "Clique onde a parede começa e onde termina (em linha reta).",
             Tool.RemoveWall => "Clique numa parede feita em linha para desmontá-la (o material volta).",
@@ -338,7 +338,8 @@ namespace Hearth.Client
                 case Tool.AddOpening:
                 {
                     int3 wall = _hover.Voxel;
-                    if (!ConstructionApi.TryBuildingAt(Em, wall, out RoomSpec house)) return;
+                    // Walls still on paper are not in the world: the ray finds them in the plans.
+                    if (!ConstructionApi.TryBuildingAt(Em, wall, out RoomSpec house) && !PlanWallUnder(ray, out wall, out house)) return;
                     var cells = new NativeList<int3>(16, Allocator.Temp);
                     if (BuildPlanner.OpeningAt(house, wall, !OpeningIsWindow, cells, out _))
                         foreach (int3 c in cells)
@@ -1179,6 +1180,28 @@ namespace Hearth.Client
         /// <summary>Planning mode (Stonehearth's): rooms, roofs, walls, blocks and blueprints are
         /// drawn as a blueprint first, and built only when the player presses Construir.</summary>
         public static bool PlanMode = true;
+
+        /// <summary>The first wall voxel of a house (built or still a plan) along the ray, before it
+        /// meets solid ground.</summary>
+        bool PlanWallUnder(Ray ray, out int3 wall, out RoomSpec house)
+        {
+            VoxelReader reader = VoxelReader.Create(Em);
+            for (float t = 0f; t < 300f; t += 0.2f)
+            {
+                Vector3 p = ray.GetPoint(t);
+                int3 c = new int3(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y), Mathf.FloorToInt(p.z));
+                if (reader.IsLoaded(c) && reader.IsSolid(c)) break;
+                if (ConstructionApi.TryBuildingAt(Em, c, out house)
+                    && (c.x == house.Corner.x || c.x == house.Corner.x + house.Size.x - 1 || c.z == house.Corner.z || c.z == house.Corner.z + house.Size.y - 1))
+                {
+                    wall = c;
+                    return true;
+                }
+            }
+            wall = default;
+            house = default;
+            return false;
+        }
 
         static PlanCheck AsPlan(System.Func<PlanCheck> submit)
         {

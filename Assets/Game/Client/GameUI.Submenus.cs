@@ -615,8 +615,8 @@ namespace Hearth.Client
                     Add("telhado", "Telhado", "icons/telhado", Tool.Roof, "Arraste sobre o topo das paredes");
                     break;
                 case 1:
-                    Add("porta", "Porta", "icons/porta", Tool.AddOpening, "Clique numa parede pronta", () => t.OpeningIsWindow = false);
-                    Add("janela", "Janela", "icons/janela", Tool.AddOpening, "Clique numa parede pronta", () => t.OpeningIsWindow = true);
+                    Add("porta", "Porta", "icons/porta", Tool.AddOpening, "Clique numa parede (pronta ou em planta)", () => t.OpeningIsWindow = false);
+                    Add("janela", "Janela", "icons/janela", Tool.AddOpening, "Clique numa parede (pronta ou em planta)", () => t.OpeningIsWindow = true);
                     Add("fechar", "Fechar", "icons/parede", Tool.CloseOpening, "Clique numa porta ou janela: a parede fecha");
                     break;
                 case 2:
