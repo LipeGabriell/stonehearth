@@ -221,7 +221,8 @@ namespace Hearth.Client
             Profession.Potter => "spatula",
             Profession.Weaver => "spindle",
             Profession.Beekeeper => "smoker",
-            Profession.Slinger => "snare", // no sling model yet: the snare's cord stands in
+            Profession.Slinger => "sling",
+            Profession.Bard => "lute",
             _ => "mallet",
         };
 

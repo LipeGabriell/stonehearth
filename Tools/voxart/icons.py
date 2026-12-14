@@ -237,7 +237,7 @@ TOOL_ICONS = {
     "Ladle": ("ladle", None), "IronAxe": ("axe", "IRON"), "IronPickaxe": ("pickaxe", "IRON"),
     "Sword": ("sword", None), "Hammer": ("hammer", None), "Chisel": ("chisel", None),
     "FishingRod": ("rod", None), "Crook": ("crook", None), "Snare": ("snare", None), "Bow": ("bow", None),
-    "Spindle": ("spindle", None), "Spatula": ("spatula", None), "Smoker": ("smoker", None),
+    "Spindle": ("spindle", None), "Spatula": ("spatula", None), "Smoker": ("smoker", None), "Lute": ("lute", None), "Sling": ("sling", None),
 }
 
 # Wiki ids drawn from furniture (one model, or several drawn together).
