@@ -509,14 +509,18 @@ namespace Hearth.Client
                         break;
                     }
                     // Inside a house still on paper or going up: the furniture waits in its plan.
-                    Entity planned = PartCatalog.CoinCost(PlaceKind) == 0 ? RoomPlanAt(feet) : Entity.Null;
+                    // (The upper floor of a two-storey house on paper is not in the world: the ray is
+                    // tried against where its floor will be; PageDown cuts the view to the floor below.)
+                    int3 spot = feet;
+                    if (PartCatalog.CoinCost(PlaceKind) == 0 && UpperFloorPlanUnder(ray, out int3 upper)) spot = upper;
+                    Entity planned = PartCatalog.CoinCost(PlaceKind) == 0 ? RoomPlanAt(spot) : Entity.Null;
                     if (planned != Entity.Null)
                     {
-                        ObjectArtRenderSystem.DrawPreview(PlaceKind, feet, Orientation, true);
+                        ObjectArtRenderSystem.DrawPreview(PlaceKind, spot, Orientation, true);
                         if (m.leftButton.wasPressedThisFrame && !overUi)
                         {
                             if (!Em.HasBuffer<SiteFixture>(planned)) Em.AddBuffer<SiteFixture>(planned);
-                            Em.GetBuffer<SiteFixture>(planned).Add(new SiteFixture { Kind = PlaceKind, Anchor = feet, Orientation = Orientation });
+                            Em.GetBuffer<SiteFixture>(planned).Add(new SiteFixture { Kind = PlaceKind, Anchor = spot, Orientation = Orientation });
                             Message = $"{Capital(PartCatalog.Name(PlaceKind))} no projeto da casa: os aldeões fazem e põem quando ela ficar pronta.";
                             Sounds.Ui("place", 0.45f);
                         }
@@ -1388,11 +1392,43 @@ namespace Hearth.Client
             foreach (Entity e in all)
             {
                 if (Em.GetComponentData<ConstructionSite>(e).Status == SiteStatus.Complete) continue;
-                RoomSpec r = Em.GetComponentData<BuildingSpec>(e).Room;
-                if (cell.y == r.Corner.y + 1 && cell.x > r.Corner.x && cell.x < r.Corner.x + r.Size.x - 1 && cell.z > r.Corner.z && cell.z < r.Corner.z + r.Size.y - 1)
+                BuildingSpec b = Em.GetComponentData<BuildingSpec>(e);
+                RoomSpec r = b.Room;
+                bool level = cell.y == r.Corner.y + 1 || (b.Storeys >= 2 && cell.y == UpperFeet(r));
+                if (level && cell.x > r.Corner.x && cell.x < r.Corner.x + r.Size.x - 1 && cell.z > r.Corner.z && cell.z < r.Corner.z + r.Size.y - 1)
                     return e;
             }
             return Entity.Null;
+        }
+
+        /// <summary>Where one stands on the upper floor of a two-storey house.</summary>
+        static int UpperFeet(in RoomSpec ground) => BuildPlanner.UpperOf(ground).Corner.y + 1;
+
+        /// <summary>The cell on the (planned) upper floor of an unfinished two-storey house the ray
+        /// reaches before anything solid, unless the view is cut below that floor.</summary>
+        bool UpperFloorPlanUnder(Ray ray, out int3 cell)
+        {
+            cell = default;
+            if (Mathf.Abs(ray.direction.y) < 1e-4f) return false;
+            float reach = _hasHover ? _hover.Distance + 0.05f : float.MaxValue, best = float.MaxValue;
+            using var q = Em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildingSpec));
+            using var all = q.ToEntityArray(Unity.Collections.Allocator.Temp);
+            foreach (Entity e in all)
+            {
+                BuildingSpec b = Em.GetComponentData<BuildingSpec>(e);
+                if (b.Storeys < 2 || Em.GetComponentData<ConstructionSite>(e).Status == SiteStatus.Complete) continue;
+                RoomSpec r = b.Room;
+                int feetY = UpperFeet(r);
+                if (ViewSlice.Active && ViewSlice.Level < feetY - 1) continue;
+                float t = (feetY - ray.origin.y) / ray.direction.y;
+                if (t <= 0f || t > reach || t >= best) continue;
+                Vector3 p = ray.GetPoint(t);
+                var c = new int3(Mathf.FloorToInt(p.x), feetY, Mathf.FloorToInt(p.z));
+                if (c.x <= r.Corner.x || c.x >= r.Corner.x + r.Size.x - 1 || c.z <= r.Corner.z || c.z >= r.Corner.z + r.Size.y - 1) continue;
+                best = t;
+                cell = c;
+            }
+            return best < float.MaxValue;
         }
 
         /// <summary>Furniture waiting in house plans, drawn see-through where it will stand.</summary>

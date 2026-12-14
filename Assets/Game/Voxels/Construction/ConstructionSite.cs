@@ -225,12 +225,23 @@ namespace Hearth.Voxels.Construction
                 }
                 cells.Dispose();
                 // The furniture still inside the new walls stays in the plan.
-                foreach (var f in furniture)
+                int oldFeet = before.Corner.y + 1;
+                foreach (var kept2 in furniture)
+                {
+                    var f = kept2;
+                    // Upstairs furniture follows the upper floor (its height moves with the walls');
+                    // a house now of one storey loses it.
+                    if (f.Anchor.y != oldFeet)
+                    {
+                        if (storeys < 2) continue;
+                        f.Anchor.y = BuildPlanner.UpperOf(now).Corner.y + 1;
+                    }
                     if (f.Anchor.x > now.Corner.x && f.Anchor.x < now.Corner.x + now.Size.x - 1 && f.Anchor.z > now.Corner.z && f.Anchor.z < now.Corner.z + now.Size.y - 1)
                     {
                         if (!em.HasBuffer<Hearth.Voxels.Mechanics.SiteFixture>(again)) em.AddBuffer<Hearth.Voxels.Mechanics.SiteFixture>(again);
                         em.GetBuffer<Hearth.Voxels.Mechanics.SiteFixture>(again).Add(f);
                     }
+                }
             }
             kept.Dispose();
             furniture.Dispose();

@@ -109,22 +109,28 @@ namespace Hearth.Client
             facts.Add(Cozy.Text(_houseBeds.Count == 0 ? "sem camas" : _houseBeds.Count == 1 ? "1 cama" : $"{_houseBeds.Count} camas", 13f, Cozy.Creme));
             Add(facts);
 
-            // How nice it is: the room on the ground floor, scored as the villagers feel it.
+            // How nice it is, floor by floor, scored as the villagers feel it.
             VoxelReader reader = VoxelReader.Create(em);
-            bool found = false;
-            RoomInfo info = default;
-            for (int z = room.Corner.z + 1; z < room.Corner.z + room.Size.y - 1 && !found; z++)
-            for (int x = room.Corner.x + 1; x < room.Corner.x + room.Size.x - 1 && !found; x++)
+            int floors = spec.Storeys >= 2 ? 2 : 1;
+            for (int storey = 0; storey < floors; storey++)
             {
-                var cell = new int3(x, room.Corner.y + 1, z);
-                if (reader.IsLoaded(cell) && !reader.IsSolid(cell)) found = Rooms.Find(em, ref reader, cell, out info);
+                int feetY = storey == 0 ? room.Corner.y + 1 : BuildPlanner.UpperOf(room).Corner.y + 1;
+                bool found = false;
+                RoomInfo info = default;
+                for (int z = room.Corner.z + 1; z < room.Corner.z + room.Size.y - 1 && !found; z++)
+                for (int x = room.Corner.x + 1; x < room.Corner.x + room.Size.x - 1 && !found; x++)
+                {
+                    var cell = new int3(x, feetY, z);
+                    if (reader.IsLoaded(cell) && !reader.IsSolid(cell)) found = Rooms.Find(em, ref reader, cell, out info);
+                }
+                string beauty = !found ? "aberto (falta parede, porta ou telhado fechando)"
+                    : info.Stars == 0 ? "simples · móveis e enfeites dão estrelas"
+                    : new string('★', info.Stars) + $" · {info.BeautyPoints:0.#} pontos de decoração";
+                string where = floors == 1 ? "" : storey == 0 ? "Térreo: " : "Andar de cima: ";
+                Label pretty = Cozy.Text(where + beauty, 12f, found && info.Stars > 0 ? Cozy.Honey : Cozy.InkSoft);
+                pretty.tooltip = "Cada móvel e enfeite soma pontos, divididos pelo tamanho do piso. Quarto bonito dá bom ânimo a quem dorme nele.";
+                Add(pretty);
             }
-            string beauty = !found ? "Aberta (sem paredes, porta ou telhado fechando)"
-                : info.Stars == 0 ? "Simples · ponha móveis e enfeites para ganhar estrelas"
-                : new string('★', info.Stars) + $" · {info.BeautyPoints:0.#} pontos de decoração";
-            Label pretty = Cozy.Text(beauty, 12f, found && info.Stars > 0 ? Cozy.Honey : Cozy.InkSoft);
-            pretty.tooltip = "Cada móvel e enfeite soma pontos, divididos pelo tamanho do piso. Quarto bonito dá bom ânimo a quem dorme nele.";
-            Add(pretty);
 
             // Who lives here: each bed and whose it is (a click opens the bed to give it).
             Add(Cozy.Text("Moradores", 12f, Cozy.InkSoft));
