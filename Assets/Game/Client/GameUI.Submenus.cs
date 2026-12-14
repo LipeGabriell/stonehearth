@@ -157,96 +157,170 @@ namespace Hearth.Client
             _ => "",
         };
 
-        /// <summary>Placing: a clean grid of objects by purpose, with required materials and current stock on each card.</summary>
+        string _placeSearch = "";
+
+        /// <summary>
+        /// Placing, laid out as Stonehearth's place menu: the categories down the left, a search
+        /// box, the objects as a grid of square icons (greyed when the village lacks what one
+        /// takes), and under it the chosen object's card: what it does, what it takes, R to turn.
+        /// </summary>
         void PlaceMenu()
         {
-            var panel = HudPanel(Cozy.Column(), 12f, 10f);
-            panel.style.width = 900;
-            var head = Cozy.Row(0);
+            ToolController tools = ToolController.Instance;
+            var panel = HudPanel(Cozy.Row(0), 10f, 10f);
+            panel.style.width = 760;
+            panel.style.alignItems = Align.FlexStart;
+
+            // Categories down the left.
+            var cats = Cozy.Column();
+            cats.style.width = 150;
+            cats.style.flexShrink = 0;
+            cats.style.marginRight = 10;
+            cats.style.backgroundColor = Cozy.Moldura;
+            cats.style.paddingTop = cats.style.paddingBottom = 4;
+            for (int c = 0; c < PlaceCats.Length; c++)
+            {
+                int cat = c;
+                bool on = c == _placeCat && _placeSearch.Length == 0;
+                var tab = Cozy.Row(0);
+                tab.style.height = 30;
+                tab.style.paddingLeft = 8;
+                tab.style.alignItems = Align.Center;
+                tab.style.backgroundColor = on ? Cozy.Madeira : new Color(0, 0, 0, 0);
+                VisualElement icon = Cozy.Icon(PlaceCatIcons[c], on ? Cozy.Mel : Color.white, 16f);
+                icon.style.marginRight = 6;
+                icon.pickingMode = PickingMode.Ignore;
+                tab.Add(icon);
+                Label name = Cozy.Txt(PlaceCats[c], 12f, on ? Cozy.Mel : Cozy.CremeSuave);
+                name.pickingMode = PickingMode.Ignore;
+                tab.Add(name);
+                tab.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("click", 0.3f); _placeCat = cat; _placeSearch = ""; OpenSubmenu("colocar"); });
+                if (!on)
+                {
+                    tab.RegisterCallback<PointerEnterEvent>(_ => tab.style.backgroundColor = new Color(Cozy.MadeiraClara.r, Cozy.MadeiraClara.g, Cozy.MadeiraClara.b, 0.45f));
+                    tab.RegisterCallback<PointerLeaveEvent>(_ => tab.style.backgroundColor = new Color(0, 0, 0, 0));
+                }
+                cats.Add(tab);
+            }
+            panel.Add(cats);
+
+            var right = Cozy.Column();
+            right.style.flexGrow = 1;
+            right.style.flexShrink = 1;
+
+            // Search, and moving what is already placed.
+            var head = Cozy.Row(6);
             head.style.alignItems = Align.Center;
-            head.style.marginBottom = 8;
-            Label title = Cozy.Heading("Colocar", 17f);
-            title.style.marginRight = 14;
-            head.Add(title);
-            Label hint = Cozy.Txt("Escolha um objeto; a vila reúne os materiais e constrói.", 12f, Cozy.CremeSuave);
-            hint.style.flexGrow = 1;
-            head.Add(hint);
-            Button move = Cozy.Button(ToolController.Instance != null && ToolController.Instance.Current == Tool.MovePart ? "Cancelar movimento" : "Mover objeto",
-                () => UseTool(ToolController.Instance != null && ToolController.Instance.Current == Tool.MovePart ? Tool.Select : Tool.MovePart),
-                ToolController.Instance != null && ToolController.Instance.Current == Tool.MovePart ? Cozy.Honey : Cozy.CreamDark, 12f);
+            head.style.marginBottom = 6;
+            var search = new TextField { value = _placeSearch };
+            search.style.flexGrow = 1;
+            search.tooltip = "Procurar pelo nome";
+            head.Add(Cozy.Txt("Buscar", 11f, Cozy.CremeSuave));
+            head.Add(search);
+            bool moving = tools != null && tools.Current == Tool.MovePart;
+            Button move = Cozy.Button(moving ? "Cancelar" : "Mover objeto", () => UseTool(moving ? Tool.Select : Tool.MovePart), moving ? Cozy.Honey : Cozy.CreamDark, 11f);
+            move.tooltip = "Clique num objeto já colocado para levá-lo a outro lugar";
             head.Add(move);
-            panel.Add(head);
+            right.Add(head);
 
-            VisualElement tabs = Cozy.Seg(PlaceCats, _placeCat, i => { _placeCat = i; OpenSubmenu("colocar"); }, small: true, icons: PlaceCatIcons);
-            tabs.style.marginBottom = 8;
-            panel.Add(tabs);
-
-            ColonyStock stock = Colony.Stock(Em);
-            int coins = Em.GetComponentData<Treasury>(Colony.Ensure(Em)).Coins;
             var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.style.height = 206;
-            scroll.style.maxHeight = 206;
+            scroll.style.height = 196;
             scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
-            scroll.verticalScrollerVisibility = ScrollerVisibility.Auto;
             var grid = Cozy.Row(0);
             grid.style.flexWrap = Wrap.Wrap;
             grid.style.alignItems = Align.FlexStart;
-            foreach (PartKind kind in PlaceKinds(_placeCat))
+            scroll.Add(grid);
+            right.Add(scroll);
+
+            var card = Cozy.Column();
+            card.style.marginTop = 6;
+            card.style.paddingTop = 6;
+            card.style.borderTopWidth = 1;
+            card.style.borderTopColor = Cozy.MadeiraClara;
+            right.Add(card);
+
+            FillPlaceGrid(grid, card);
+            search.RegisterValueChangedCallback(e => { _placeSearch = e.newValue ?? ""; FillPlaceGrid(grid, card); });
+            panel.Add(right);
+
+            if (_placeCat == 8 && _placeSearch.Length == 0)
+            {
+                Button chain = Cozy.Button($"Ligar rodas dentadas · corrente: {Colony.Stock(Em).Get(Item.Chain)}", () => UseTool(Tool.Chain), null, 11f);
+                chain.tooltip = $"Clique numa roda dentada e depois na outra. Os eixos precisam ser paralelos, no mesmo plano, a até {Chains.Reach} blocos e sem obstáculo entre eles. Gasta 1 corrente de ferro do estoque.";
+                chain.style.marginTop = 6;
+                right.Add(chain);
+            }
+            _submenu.Add(panel);
+        }
+
+        /// <summary>The objects of the category (or all that match the search) as square icons,
+        /// and the card of the one in hand.</summary>
+        void FillPlaceGrid(VisualElement grid, VisualElement card)
+        {
+            grid.Clear();
+            card.Clear();
+            ToolController tools = ToolController.Instance;
+            ColonyStock stock = Colony.Stock(Em);
+            int coins = Em.GetComponentData<Treasury>(Colony.Ensure(Em)).Coins;
+            var kinds = new List<PartKind>();
+            if (_placeSearch.Length == 0) kinds.AddRange(PlaceKinds(_placeCat));
+            else
+                for (int c = 0; c < PlaceCats.Length; c++)
+                    foreach (PartKind k in PlaceKinds(c))
+                        if (!kinds.Contains(k) && PartCatalog.Name(k).IndexOf(_placeSearch, System.StringComparison.OrdinalIgnoreCase) >= 0) kinds.Add(k);
+            PartKind? inHand = tools != null && tools.Current == Tool.Place ? tools.PlaceKind : (PartKind?)null;
+            foreach (PartKind kind in kinds)
             {
                 ObjectBuild cost = ObjectCosts.For(kind);
                 int coinCost = PartCatalog.CoinCost(kind);
-                bool canPayCoins = coins >= coinCost;
-                if (stock.Get(cost.Cost1) < cost.Need1 || (cost.Need2 > 0 && stock.Get(cost.Cost2) < cost.Need2) || !canPayCoins)
-                    continue;
+                bool can = stock.Get(cost.Cost1) >= cost.Need1 && (cost.Need2 == 0 || stock.Get(cost.Cost2) >= cost.Need2) && coins >= coinCost;
                 PartKind chosen = kind;
-                var tile = Cozy.Tile(0f, 96f, () =>
+                VisualElement tile = Cozy.Tile(64f, 70f, () =>
                 {
                     ToolController.Instance.PlaceKind = chosen;
                     ToolController.Instance.Orientation = 0;
                     UseTool(Tool.Place);
-                }, chosen: ToolController.Instance != null && ToolController.Instance.PlaceKind == kind && ToolController.Instance.Current == Tool.Place);
-                tile.style.width = 164;
-                tile.style.flexShrink = 0;
-                tile.style.marginRight = 6;
-                tile.style.marginBottom = 6;
-                var row = Cozy.Row(0);
-                row.style.alignSelf = Align.Stretch;
-                row.style.justifyContent = Justify.Center;
-                row.style.marginBottom = 3;
-                VisualElement icon = Cozy.Icon(PlaceIcon(kind), Color.white, 25f);
-                icon.style.marginRight = 6;
-                row.Add(icon);
-                row.Add(Cozy.Text(Capital(PartCatalog.Name(kind)), 13f, Cozy.Creme, bold: true));
-                tile.Add(row);
-                MaterialCost(tile, cost.Cost1, cost.Need1, stock.Get(cost.Cost1));
-                if (cost.Need2 > 0) MaterialCost(tile, cost.Cost2, cost.Need2, stock.Get(cost.Cost2));
-                if (coinCost > 0)
-                {
-                    var money = Cozy.Row(0);
-                    money.style.alignSelf = Align.Center;
-                    money.style.marginTop = 2;
-                    money.Add(Cozy.Icon("icons/coins", Color.white, 14f));
-                    money.Add(Cozy.Txt($"{coinCost} moedas · tesouro: {coins}", 10f, canPayCoins ? Cozy.CremeSuave : Cozy.Telha));
-                    money.tooltip = $"Custa {coinCost} moedas; o tesouro tem {coins}.";
-                    tile.Add(money);
-                }
-                string tip = PlaceDescription(kind);
-                string prices = ItemCatalog.CountName(cost.Cost1, cost.Need1) +
-                    (cost.Need2 > 0 ? $" e {ItemCatalog.CountName(cost.Cost2, cost.Need2)}" : "") +
-                    (coinCost > 0 ? $" e {coinCost} moedas" : "");
-                tile.tooltip = $"{tip}\nPrecisa de {prices}.";
+                }, chosen: inHand == kind, off: !can);
+                tile.style.marginRight = 5;
+                tile.style.marginBottom = 5;
+                tile.style.paddingTop = 6;
+                VisualElement icon = Cozy.Icon(PlaceIcon(kind), Color.white, 28f);
+                icon.pickingMode = PickingMode.Ignore;
+                tile.Add(icon);
+                string label = Capital(PartCatalog.Name(kind));
+                Label name = Cozy.Txt(label.Length > 11 ? label.Substring(0, 10) + "." : label, 9f, can ? Cozy.Creme : Cozy.CremeSuave);
+                name.pickingMode = PickingMode.Ignore;
+                tile.Add(name);
+                string prices = ItemCatalog.CountName(cost.Cost1, cost.Need1) + (cost.Need2 > 0 ? $" e {ItemCatalog.CountName(cost.Cost2, cost.Need2)}" : "") + (coinCost > 0 ? $" e {coinCost} moedas" : "");
+                tile.tooltip = $"{label}\n{PlaceDescription(kind)}\nPrecisa de {prices}." + (can ? "" : "\nFalta material.");
                 grid.Add(tile);
             }
-            scroll.Add(grid);
-            panel.Add(scroll);
-            if (_placeCat == 8)
+            if (kinds.Count == 0) grid.Add(Cozy.Txt("Nada com esse nome.", 12f, Cozy.CremeSuave));
+
+            // The card of the object in hand.
+            if (!inHand.HasValue)
             {
-                Button chain = Cozy.Button($"Ligar duas rodas dentadas · corrente: {Colony.Stock(Em).Get(Item.Chain)}", () => UseTool(Tool.Chain), null, 12f);
-                chain.tooltip = $"Clique numa roda dentada e depois na outra. Os eixos precisam ser paralelos, no mesmo plano, a até {Chains.Reach} blocos e sem obstáculo entre eles. Gasta 1 corrente de ferro do estoque.";
-                chain.style.marginTop = 7;
-                panel.Add(chain);
+                card.Add(Cozy.Txt("Escolha um objeto e clique no chão para colocá-lo. A vila junta o material e monta. Dentro de uma casa em planta, ele entra no projeto.", 11f, Cozy.CremeSuave));
+                return;
             }
-            _submenu.Add(panel);
+            PartKind k2 = inHand.Value;
+            ObjectBuild c2 = ObjectCosts.For(k2);
+            var line = Cozy.Row(8);
+            line.style.alignItems = Align.Center;
+            line.Add(Cozy.Icon(PlaceIcon(k2), Cozy.Mel, 22f));
+            line.Add(Cozy.Txt(Capital(PartCatalog.Name(k2)), 14f, Cozy.Mel));
+            MaterialCost(line, c2.Cost1, c2.Need1, stock.Get(c2.Cost1));
+            if (c2.Need2 > 0) MaterialCost(line, c2.Cost2, c2.Need2, stock.Get(c2.Cost2));
+            if (PartCatalog.CoinCost(k2) > 0) line.Add(Cozy.Txt($"{PartCatalog.CoinCost(k2)} moedas", 11f, coins >= PartCatalog.CoinCost(k2) ? Cozy.Creme : Cozy.Telha));
+            var grow = new VisualElement();
+            grow.style.flexGrow = 1;
+            line.Add(grow);
+            line.Add(Cozy.Key(KeyBindings.Label(GameAction.Rotate)));
+            line.Add(Cozy.Txt("gira", 11f, Cozy.CremeSuave));
+            card.Add(line);
+            Label about = Cozy.Txt(PlaceDescription(k2), 11f, Cozy.CremeSuave);
+            about.style.whiteSpace = WhiteSpace.Normal;
+            card.Add(about);
         }
 
         /// <summary>Defence A: commands on one strip, with the actual danger beneath them.</summary>
