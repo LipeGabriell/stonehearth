@@ -77,6 +77,26 @@ namespace Hearth.Client
             DrawCounts.Cubes++;
         }
 
+        /// <summary>Many flat cubes of one colour in instanced batches (the dashed marks).</summary>
+        public static void DrawFlatMany(System.Collections.Generic.List<Matrix4x4> matrices, Color color)
+        {
+            if (s_material == null || matrices.Count == 0) return;
+            s_props.SetColor(BaseColor, color);
+            var rp = new RenderParams(s_material)
+            {
+                matProps = s_props,
+                shadowCastingMode = ShadowCastingMode.Off,
+                receiveShadows = false,
+            };
+            const int Batch = 1023;
+            for (int start = 0; start < matrices.Count; start += Batch)
+            {
+                int count = Mathf.Min(Batch, matrices.Count - start);
+                Graphics.RenderMeshInstanced(rp, s_cube, 0, matrices, count, start);
+                DrawCounts.Cubes += count;
+            }
+        }
+
         public static void Draw(Matrix4x4 matrix, Color color, bool shadows = true)
         {
             if (s_material == null) return;
@@ -165,7 +185,71 @@ namespace Hearth.Client
                     // (What is marked to be felled or picked carries a balloon: GameUI.TaskMarks.)
                 }
             }
+            DrawMarks(em);
             CubeFx.Flush();
+        }
+
+        static readonly System.Collections.Generic.HashSet<int3> s_marked = new System.Collections.Generic.HashSet<int3>();
+        static readonly System.Collections.Generic.List<Matrix4x4> s_dashes = new System.Collections.Generic.List<Matrix4x4>();
+        static readonly Color MarkColor = new Color(1f, 1f, 1f, 1f);
+        /// <summary>Most marked blocks outlined at once (a huge dig shows its first ones).</summary>
+        const int MostMarked = 4000;
+
+        /// <summary>
+        /// What is marked to be dug out, and the bushes marked to be picked, outlined in white
+        /// dashes as in Stonehearth: only the outer edges of the marked blocks taken together (an
+        /// edge where the blocks round it are not all marked, nor all unmarked across a flat face).
+        /// </summary>
+        static void DrawMarks(EntityManager em)
+        {
+            s_marked.Clear();
+            using (var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask)))
+            using (NativeArray<Entity> sites = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity site in sites)
+                {
+                    if (!em.GetComponentData<ConstructionSite>(site).Mining) continue;
+                    foreach (BuildTask t in em.GetBuffer<BuildTask>(site, true))
+                        if (!t.Done && s_marked.Count < MostMarked) s_marked.Add(t.Voxel);
+                }
+            Entity colony = Colony.Ensure(em);
+            if (em.HasBuffer<HarvestOrder>(colony))
+                foreach (HarvestOrder o in em.GetBuffer<HarvestOrder>(colony))
+                    if (o.Kind == HarvestKind.Bush && s_marked.Count < MostMarked) s_marked.Add(o.Voxel);
+            if (s_marked.Count == 0) return;
+
+            s_dashes.Clear();
+            const float thick = 0.07f, dash = 0.3f;
+            foreach (int3 v in s_marked)
+            {
+                if (ViewSlice.HidesThingAt(v.y)) continue;
+                for (int axis = 0; axis < 3; axis++)
+                {
+                    int3 along = axis == 0 ? new int3(1, 0, 0) : axis == 1 ? new int3(0, 1, 0) : new int3(0, 0, 1);
+                    int3 e1 = axis == 0 ? new int3(0, 1, 0) : new int3(1, 0, 0);
+                    int3 e2 = axis == 2 ? new int3(0, 1, 0) : new int3(0, 0, 1);
+                    for (int o1 = 0; o1 <= 1; o1++)
+                    for (int o2 = 0; o2 <= 1; o2++)
+                    {
+                        // The four blocks round this edge; drawn once, by the first marked one of them.
+                        int3 c00 = v + (o1 - 1) * e1 + (o2 - 1) * e2;
+                        int3 c10 = c00 + e1, c01 = c00 + e2, c11 = c00 + e1 + e2;
+                        bool b00 = s_marked.Contains(c00), b10 = s_marked.Contains(c10), b01 = s_marked.Contains(c01), b11 = s_marked.Contains(c11);
+                        int count = (b00 ? 1 : 0) + (b10 ? 1 : 0) + (b01 ? 1 : 0) + (b11 ? 1 : 0);
+                        bool crease = count == 1 || count == 3 || (count == 2 && b00 == b11);
+                        if (!crease) continue;
+                        int3 owner = b00 ? c00 : b10 ? c10 : b01 ? c01 : c11;
+                        if (!owner.Equals(v)) continue;
+                        float3 corner = (float3)(v + o1 * e1 + o2 * e2);
+                        Vector3 size = (Vector3)(float3)(along) * dash + (Vector3)(float3)(e1 + e2) * thick;
+                        for (int d = 0; d < 2; d++)
+                        {
+                            float3 centre = corner + (float3)along * (0.25f + 0.5f * d);
+                            s_dashes.Add(Matrix4x4.TRS((Vector3)centre, Quaternion.identity, size));
+                        }
+                    }
+                }
+            }
+            Cubes.DrawFlatMany(s_dashes, MarkColor);
         }
 
         /// <summary>Lookout posts: a little pennant on a pole at the corner of the post's cell.</summary>
