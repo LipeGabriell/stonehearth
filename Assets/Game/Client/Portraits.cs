@@ -34,8 +34,9 @@ namespace Hearth.Client
             frame.style.width = size;
             frame.style.height = size;
             frame.style.flexShrink = 0;
-            frame.style.backgroundColor = Color.Lerp(Cozy.Sky, Cozy.Paper, 0.55f);
-            Cozy.Border(frame, Cozy.WoodDark, 2f, size * 0.18f);
+            // The design system's portrait: céu behind the bust, a square moldura frame.
+            frame.style.backgroundColor = Cozy.Ceu;
+            Cozy.Border(frame, Cozy.Moldura, 2f);
             var image = new UnityEngine.UIElements.VisualElement();
             image.style.position = UnityEngine.UIElements.Position.Absolute;
             image.style.left = size * 0.04f;

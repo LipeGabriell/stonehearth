@@ -289,6 +289,82 @@ namespace Hearth.Voxels.Construction
             _ => Missing(item, "?", "nome"),
         };
 
+        /// <summary>A quantity followed by a naturally inflected item name, for player-facing text.</summary>
+        public static string CountName(Item item, int count)
+        {
+            string noun = item switch
+            {
+                Item.Berries when count == 1 => "frutinha",
+                Item.Mushroom when count == 1 => "cogumelo",
+                Item.Egg when count == 1 => "ovo",
+                Item.Snare when count == 1 => "armadilha",
+                Item.Bandage when count == 1 => "atadura",
+                Item.Herbs when count == 1 => "erva",
+                Item.Berries => "frutinhas",
+                Item.Mushroom => "cogumelos",
+                Item.Egg => "ovos",
+                Item.Snare => "armadilhas",
+                Item.Bandage => "ataduras",
+                Item.Herbs => "ervas",
+                Item.Grain => count == 1 ? "unidade de trigo" : "unidades de trigo",
+                Item.Flour => count == 1 ? "porção de farinha" : "porções de farinha",
+                Item.Bread => count == 1 ? "pão" : "pães",
+                Item.Flax => count == 1 ? "unidade de linho" : "unidades de linho",
+                Item.Clay => count == 1 ? "unidade de argila" : "unidades de argila",
+                Item.Honey => count == 1 ? "pote de mel" : "potes de mel",
+                Item.Wax => count == 1 ? "unidade de cera" : "unidades de cera",
+                Item.Meat => count == 1 ? "porção de carne" : "porções de carne",
+                Item.Wheelbarrow => count == 1 ? "carrinho de mão" : "carrinhos de mão",
+                Item.Apple => count == 1 ? "maçã" : "maçãs",
+                Item.Sapling => count == 1 ? "muda de árvore" : "mudas de árvore",
+                Item.ApplePie => count == 1 ? "torta de maçã" : "tortas de maçã",
+                Item.IronBar => count == 1 ? "barra de ferro" : "barras de ferro",
+                Item.CopperBar => count == 1 ? "barra de cobre" : "barras de cobre",
+                Item.BronzeBar => count == 1 ? "barra de bronze" : "barras de bronze",
+                Item.IronPickaxe => count == 1 ? "picareta de ferro" : "picaretas de ferro",
+                Item.IronAxe => count == 1 ? "machado de ferro" : "machados de ferro",
+                Item.StoneBrick => count == 1 ? "tijolo de pedra" : "tijolos de pedra",
+                Item.ClayBrick => count == 1 ? "tijolo de barro" : "tijolos de barro",
+                Item.TinOre => count == 1 ? "minério de estanho" : "minérios de estanho",
+                Item.SilverOre => count == 1 ? "minério de prata" : "minérios de prata",
+                Item.CopperOre => count == 1 ? "minério de cobre" : "minérios de cobre",
+                Item.IronOre => count == 1 ? "minério de ferro" : "minérios de ferro",
+                Item.GoldOre => count == 1 ? "minério de ouro" : "minérios de ouro",
+                Item.DarkStone => count == 1 ? "pedra escura" : "pedras escuras",
+                Item.Sandstone => count == 1 ? "bloco de arenito" : "blocos de arenito",
+                Item.Pot => count == 1 ? "pote de barro" : "potes de barro",
+                Item.RoastFish => count == 1 ? "peixe assado" : "peixes assados",
+                Item.Trophy => count == 1 ? "troféu do chefe" : "troféus do chefe",
+                Item.HerbalTea => count == 1 ? "chá de ervas" : "chás de ervas",
+                Item.Chest => count == 1 ? "baú" : "baús",
+                Item.Vest => count == 1 ? "colete acolchoado" : "coletes acolchoados",
+                Item.Helmet => count == 1 ? "elmo de ferro" : "elmos de ferro",
+                Item.FishingRod => count == 1 ? "vara de pescar" : "varas de pescar",
+                Item.Candle => count == 1 ? "vela" : "velas",
+                Item.Crook => count == 1 ? "cajado" : "cajados",
+                Item.Spindle => count == 1 ? "fuso" : "fusos",
+                Item.Spatula => count == 1 ? "espátula de oleiro" : "espátulas de oleiro",
+                Item.Smoker => count == 1 ? "fumigador" : "fumigadores",
+                Item.Chain => count == 1 ? "corrente de ferro" : "correntes de ferro",
+                _ => PluralName(item, count),
+            };
+            return $"{count} {noun}";
+        }
+
+        static string PluralName(Item item, int count)
+        {
+            string name = Name(item).ToLowerInvariant();
+            if (count == 1) return name;
+            if (name.EndsWith("ão")) return name.Substring(0, name.Length - 2) + "ões";
+            if (name.EndsWith("el")) return name.Substring(0, name.Length - 2) + "éis";
+            if (name.EndsWith("ol")) return name.Substring(0, name.Length - 2) + "óis";
+            if (name.EndsWith("il")) return name.Substring(0, name.Length - 2) + "is";
+            if (name.EndsWith("l")) return name.Substring(0, name.Length - 1) + "is";
+            if (name.EndsWith("m")) return name.Substring(0, name.Length - 1) + "ns";
+            if (name.EndsWith("r") || name.EndsWith("z")) return name + "es";
+            return name.EndsWith("s") ? name : name + "s";
+        }
+
         /// <summary>Colour of the crate or bundle that shows the item in the world and in the interface.</summary>
         public static UnityEngine.Color32 Color(Item item) => item switch
         {

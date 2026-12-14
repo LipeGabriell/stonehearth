@@ -60,9 +60,9 @@ namespace Hearth.Village
 
         public static string Effect(int i) => i switch
         {
-            0 => "pensar e aprender: diligência e curiosidade; ajuda carpinteiros e cozinheiros",
-            1 => "força física: músculo, velocidade e resistência; ajuda trabalhadores, lenhadores, mineiros e fazendeiros",
-            _ => "fé em si e nos outros: coragem, força de vontade e compaixão",
+            0 => "acelera a fabricação de itens e influencia a aptidão de carpinteiros, cozinheiros e oleiros",
+            1 => "acelera a construção e o trabalho no campo; também influencia a aptidão de vários ofícios físicos",
+            _ => "influencia a aptidão de pescadores, pastores e curandeiros",
         };
 
         // ---- attributes
@@ -108,14 +108,14 @@ namespace Hearth.Village
 
         public static string Effect(Attribute a) => a switch
         {
-            Attribute.Diligence => "precisa de menos sono: descansa mais depressa",
-            Attribute.Curiosity => "cada 10 pontos, mais chance de ganhar experiência extra",
-            Attribute.Muscle => "corta, minera e carrega mais rápido (e, no futuro, bate mais forte)",
-            Attribute.Speed => "velocidade ao andar (100 é o normal de um aldeão bem disposto)",
-            Attribute.Stamina => "cada ponto é um ponto de vida máxima",
-            Attribute.Courage => "no futuro: resistir ao medo e não fugir de perigos",
-            Attribute.Willpower => "recupera a vida mais depressa",
-            _ => "no futuro: lidar com animais e curar os outros",
+            Attribute.Diligence => "recupera energia mais rápido enquanto dorme",
+            Attribute.Curiosity => "dá chance de ganhar 1 ponto de experiência extra ao aprender",
+            Attribute.Muscle => "aumenta o ritmo ao cortar árvores, minerar e carregar itens",
+            Attribute.Speed => "muda a velocidade ao andar; 90 pontos é o ritmo normal",
+            Attribute.Stamina => "cada ponto vale 1 ponto de vida máxima",
+            Attribute.Courage => "faz lutadores recuarem só quando estão mais feridos",
+            Attribute.Willpower => "aumenta o ritmo de recuperação da vida",
+            _ => "influencia a aptidão de cozinheiros, pastores e curandeiros e a escolha do prefeito",
         };
 
         /// <summary>
@@ -261,16 +261,16 @@ namespace Hearth.Village
         {
             Trait.Diligent => "trabalha 15% mais rápido",
             Trait.Hearty => "sente fome 25% mais devagar",
-            Trait.Sleepyhead => "cansa mais, mas descansa mais depressa",
-            Trait.Cheerful => "está sempre um pouco mais animado",
+            Trait.Sleepyhead => "cansa 25% mais rápido, mas recupera energia ao dormir 30% mais rápido",
+            Trait.Cheerful => "mantém o ânimo um pouco mais alto",
             Trait.Nimble => "anda 20% mais rápido",
-            Trait.GreenThumb => "planta e colhe com o dobro de jeito",
-            Trait.Loner => "gosta de um tempo sozinho, longe dos outros",
-            Trait.EarlyRiser => "acorda cedo e vai dormir cedo",
-            Trait.Glutton => "fica feliz de verdade com um prato caprichado",
-            Trait.NatureLover => "se anima trabalhando ao ar livre, entre plantas e árvores",
-            Trait.Artist => "repara mais na beleza dos lugares",
-            Trait.Timid => "à noite gosta de ficar perto da fogueira",
+            Trait.GreenThumb => "planta e colhe 2 vezes mais rápido",
+            Trait.Loner => "fica mais animado quando passa um tempo sozinho",
+            Trait.EarlyRiser => "dorme e acorda mais cedo",
+            Trait.Glutton => "gosta muito de pão e fica mais animado ao comê-lo",
+            Trait.NatureLover => "fica mais animado ao trabalhar ao ar livre, perto de plantas e árvores",
+            Trait.Artist => "a beleza do quarto conta 50% mais para o ânimo",
+            Trait.Timid => "à noite, fica mais animado quando está perto da fogueira",
             _ => "sem manias",
         };
     }

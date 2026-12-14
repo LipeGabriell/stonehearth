@@ -298,6 +298,315 @@ namespace Hearth.Voxels.Tests
             yield return Capture("storage-chest.png");
         }
 
+        /// <summary>The villager's sheet with everything in view (a while into the game, so they
+        /// have thoughts and work), the grid of trades over it, and a tooltip on an attribute.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator VillagerSheet()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            Entity laura;
+            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager)))
+            using (var villagers = q.ToEntityArray(Allocator.Temp))
+            {
+                laura = villagers[0];
+                em.SetComponentData(villagers[1], new ProfessionRequest { Wanted = Profession.Woodcutter, Pending = true });
+                Mayors.Appoint(em, em.GetComponentData<Hearth.Village.Villager>(laura).Id);
+            }
+            Colony.SetClock(em, new ColonyClock { TimeScale = 6f });
+            for (int i = 0; i < 400; i++) yield return null;
+            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            GameUI.Instance.OpenSheet(laura);
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("sheet.png");
+            GameUI.Instance.SendMessage("OpenJobGrid");
+            for (int i = 0; i < 5; i++) yield return null;
+            yield return Capture("sheet-trades.png");
+            GameUI.Instance.CloseWindow();
+            GameUI.Instance.OpenSheet(laura);
+            GameUI.Instance.PinTooltip("Chance de experiência extra: 57%.", new Vector2(300, 330));
+            for (int i = 0; i < 5; i++) yield return null;
+            yield return Capture("sheet-tooltip.png");
+            GameUI.Instance.PinTooltip(null, default);
+        }
+
+        /// <summary>The villagers' window: the list (a few at work, one with a trade on the way),
+        /// then the grid of the work each one takes, building suspended for all and one who
+        /// does not carry.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator CitizensWindow()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager)))
+            using (var villagers = q.ToEntityArray(Allocator.Temp))
+            {
+                Profession[] jobs = { Profession.Woodcutter, Profession.Farmer, Profession.Miner, Profession.Worker };
+                for (int i = 0; i < villagers.Length; i++)
+                {
+                    Hearth.Village.Villager v = em.GetComponentData<Hearth.Village.Villager>(villagers[i]);
+                    v.Profession = jobs[i % jobs.Length];
+                    if (i == 1) v.CanHaul = false;
+                    em.SetComponentData(villagers[i], v);
+                }
+                ColonyRenderSystem.Selected = villagers[0];
+            }
+            Colony.SetClock(em, new ColonyClock { TimeScale = 6f });
+            for (int i = 0; i < 300; i++) yield return null;
+            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            GameUI.Instance.OpenWindow("moradores", "Lista");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("citizens-list.png");
+            WorkRules.SetSuspended(em, WorkKind.Build, true);
+            GameUI.Instance.OpenWindow("moradores", "Trabalhos");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("citizens-work.png");
+            WorkRules.SetSuspended(em, WorkKind.Build, false);
+        }
+
+        /// <summary>The zones submenu opening upward: the field chosen, its crops above the strip;
+        /// then the stockpile's facts.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator ZonesMenu()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            ToolController.Instance.FieldCrop = Crop.Corn;
+            ToolController.Instance.SetTool(Tool.Field);
+            GameUI.Instance.SendMessage("OpenSubmenu", "zonas");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("zones-field.png");
+            ToolController.Instance.SetTool(Tool.Stockpile);
+            GameUI.Instance.SendMessage("ZonesFor", "estoque");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("zones-stock.png");
+        }
+
+        /// <summary>The building menu: its categories, tools and the selected room's options.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator BuildMenu()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            ToolController.Instance.SetTool(Tool.House);
+            GameUI.Instance.SendMessage("OpenSubmenu", "construir");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("build-menu.png");
+        }
+
+        /// <summary>The recipe card makes batch yield, inputs and working time visible together.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator WorkshopRecipeMenu()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            GameUI.Instance.OpenWindow("oficina", "Receitas");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("workshop-recipes.png");
+        }
+
+        /// <summary>Defence A: the same command strip in calm and when scouts report a raid.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator DefenseMenu()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            GameUI.Instance.SendMessage("OpenSubmenu", "defesa");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("defense-calm.png");
+
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Entity colony = Colony.Ensure(em);
+            WorldTime time = em.GetComponentData<WorldTime>(colony);
+            if (em.HasComponent<RaidWarning>(colony)) em.RemoveComponent<RaidWarning>(colony);
+            em.AddComponentData(colony, new RaidWarning
+            {
+                ArriveAt = time.Seconds + WorldTime.DayLength / 8.0,
+                Strength = 4,
+                Chief = true,
+            });
+            GameUI.Instance.SendMessage("OpenSubmenu", "defesa");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("defense-warning.png");
+        }
+
+        /// <summary>The diary groups messages into dated cards without losing their map links.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator DiaryCards()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Entity colony = Colony.Ensure(em);
+            WorldTime time = em.GetComponentData<WorldTime>(colony);
+            time.Seconds = WorldTime.DayLength * 0.4;
+            em.SetComponentData(colony, time);
+            ColonyLog.Post(em, "Os lenhadores trouxeram 6 toras para o estoque.", MessageKind.Work, new int3(4, 0, 3));
+            ColonyLog.Post(em, "O primeiro campo foi arado.", MessageKind.Goal, new int3(-2, 0, 5));
+            time.Seconds = WorldTime.DayLength + WorldTime.DayLength * 0.48;
+            em.SetComponentData(colony, time);
+            ColonyLog.Post(em, "Chegou uma comerciante de Brumavale.", MessageKind.Trade);
+            GameUI.Instance.OpenWindow("cidade", "Diário");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("diary-cards.png");
+        }
+
+        /// <summary>The placing menu: furniture costs against the village stock, then engineering objects.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator PlaceMenu()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            GameUI.Instance.SendMessage("OpenSubmenu", "colocar");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("place-menu.png");
+        }
+
+        /// <summary>The map keeps unknown towns hidden until a cartographer makes contact.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator NeighborsMap()
+        {
+            TownSystem.MeetAtStart = false;
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Entity townEntity = Entity.Null;
+            Town town = default;
+            for (int i = 0; i < 100 && townEntity == Entity.Null; i++)
+            {
+                using var q = em.CreateEntityQuery(typeof(Town));
+                if (!q.IsEmpty)
+                {
+                    using var towns = q.ToEntityArray(Allocator.Temp);
+                    townEntity = towns[0];
+                    town = em.GetComponentData<Town>(townEntity);
+                }
+                else yield return null;
+            }
+            Assert.AreNotEqual(Entity.Null, townEntity, "the world has neighbouring towns");
+
+            GameUI.Instance.SelectTab("Mapa");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("neighbors-map-unknown.png");
+            GameUI.Instance.SelectTab("Vizinhos");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("neighbors-none-known.png");
+
+            using (var q = em.CreateEntityQuery(typeof(Villager)))
+            using (var villagers = q.ToEntityArray(Allocator.Temp))
+            {
+                Assert.Greater(villagers.Length, 0, "the village has a resident to assign as cartographer");
+                Villager cartographer = em.GetComponentData<Villager>(villagers[0]);
+                cartographer.Profession = Profession.Cartographer;
+                em.SetComponentData(villagers[0], cartographer);
+            }
+            GameUI.Instance.SelectTab("Mapa");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("neighbors-map-compass.png");
+
+            Entity colony = Colony.Ensure(em);
+            town.Known = true;
+            em.SetComponentData(townEntity, town);
+            if (!em.HasBuffer<KnownRegion>(colony)) em.AddBuffer<KnownRegion>(colony);
+            int2 townRegion = Regions.Of(town.Location);
+            DynamicBuffer<KnownRegion> known = em.GetBuffer<KnownRegion>(colony);
+            bool alreadyMapped = false;
+            foreach (KnownRegion region in known)
+                if (region.Region.Equals(townRegion)) { alreadyMapped = true; break; }
+            if (!alreadyMapped) known.Add(new KnownRegion { Region = townRegion });
+
+            GameUI.Instance.SelectTab("Mapa");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("neighbors-map-contact.png");
+            GameUI.Instance.SelectTab("Vizinhos");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("neighbors-known-town.png");
+        }
+
+        /// <summary>The harvest tools stay simple; the icons have no green selection frame.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator HarvestMenu()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            GameUI.Instance.SendMessage("OpenSubmenu", "colher");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("harvest-menu.png");
+        }
+
         /// <summary>The terrain's triangles once a new game has loaded around the village (logged:
         /// a measure of what the mesher leaves out), and the view cut a few voxels under the ground.</summary>
         [UnityTest, Timeout(600000)]

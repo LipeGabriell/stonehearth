@@ -948,6 +948,7 @@ namespace Hearth.Client
             Vector2 panelPos = RuntimePanelUtils.ScreenToPanel(_root.panel, new Vector2(mouse.x, Screen.height - mouse.y));
             VisualElement picked = _root.panel.Pick(panelPos);
             PointerOverUI = picked != null && picked != _root && picked.pickingMode == PickingMode.Position;
+            UpdateTooltip(panelPos, picked);
 
             UpdateFps();
             UpdateBannerChoice();
@@ -968,6 +969,65 @@ namespace Hearth.Client
             if (_refresh > 0f) return;
             _refresh = 0.4f;
             using (s_hudMarker.Auto()) RefreshHud();
+        }
+
+        Label _tip;
+        string _tipText;
+        float _tipSince;
+
+        /// <summary>
+        /// The tooltip: UI Toolkit shows an element's tooltip only in the Editor, so the game draws
+        /// its own. After a short rest of the pointer on something with a tooltip (or inside it),
+        /// a paper card with the text, by the pointer, kept inside the screen. The windows are
+        /// redrawn every second or so: the same text under the pointer keeps the card up.
+        /// </summary>
+        void UpdateTooltip(Vector2 at, VisualElement picked)
+        {
+            if (_tip == null)
+            {
+                _tip = Cozy.Txt("", 13f, Cozy.Tinta, wrap: true);
+                _tip.pickingMode = PickingMode.Ignore;
+                _tip.style.position = Position.Absolute;
+                _tip.style.maxWidth = 340;
+                _tip.style.backgroundColor = Cozy.Papel;
+                Cozy.Border(_tip, Cozy.Moldura, 2f);
+                _tip.style.paddingLeft = _tip.style.paddingRight = 10;
+                _tip.style.paddingTop = _tip.style.paddingBottom = 6;
+                _tip.style.display = DisplayStyle.None;
+                _root.Add(_tip);
+            }
+            if (_tip.parent != _root || _tip != _root[_root.childCount - 1]) { _tip.RemoveFromHierarchy(); _root.Add(_tip); }
+            string text = null;
+            for (VisualElement e = picked; e != null && e != _root; e = e.parent)
+                if (!string.IsNullOrEmpty(e.tooltip)) { text = e.tooltip; break; }
+            if (_tipPinned != null) { text = _tipPinned; at = _tipPinnedAt; }
+            if (text != _tipText)
+            {
+                _tipText = text;
+                _tipSince = _tipPinned != null ? -10f : Time.unscaledTime;
+                _tip.style.display = DisplayStyle.None;
+            }
+            if (text == null || Time.unscaledTime - _tipSince < 0.35f) return;
+            if (_tip.text != text) _tip.text = text;
+            _tip.style.display = DisplayStyle.Flex;
+            float w = float.IsNaN(_tip.layout.width) ? 200f : _tip.layout.width;
+            float h = float.IsNaN(_tip.layout.height) ? 30f : _tip.layout.height;
+            float screenW = _root.layout.width, screenH = _root.layout.height;
+            float x = at.x + 16f, y = at.y + 20f;
+            if (x + w > screenW - 4f) x = Mathf.Max(4f, at.x - w - 8f);
+            if (y + h > screenH - 4f) y = Mathf.Max(4f, at.y - h - 8f);
+            _tip.style.left = x;
+            _tip.style.top = y;
+        }
+
+        string _tipPinned;
+        Vector2 _tipPinnedAt;
+
+        /// <summary>Captures: show a tooltip at a place as if the pointer rested there (null puts it away).</summary>
+        public void PinTooltip(string text, Vector2 at)
+        {
+            _tipPinned = text;
+            _tipPinnedAt = at;
         }
 
         Label _fps;

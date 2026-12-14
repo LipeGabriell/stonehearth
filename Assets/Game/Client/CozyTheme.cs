@@ -237,11 +237,13 @@ namespace Hearth.Client
             return hand;
         }
 
-        public static void Border(VisualElement e, Color color, float width, float radius)
+        /// <summary>A frame of one colour. Pixel art: the corners are always square (the radius
+        /// is kept in the calls only for where a rounded look was once asked for).</summary>
+        public static void Border(VisualElement e, Color color, float width, float radius = 0f)
         {
             e.style.borderLeftColor = e.style.borderRightColor = e.style.borderTopColor = e.style.borderBottomColor = color;
             e.style.borderLeftWidth = e.style.borderRightWidth = e.style.borderTopWidth = e.style.borderBottomWidth = width;
-            e.style.borderTopLeftRadius = e.style.borderTopRightRadius = e.style.borderBottomLeftRadius = e.style.borderBottomRightRadius = radius;
+            e.style.borderTopLeftRadius = e.style.borderTopRightRadius = e.style.borderBottomLeftRadius = e.style.borderBottomRightRadius = 0f;
         }
 
         public static Label Text(string text, float size = 14f, Color? color = null, bool bold = false)
@@ -427,7 +429,6 @@ namespace Hearth.Client
             fill.style.width = Length.Percent(50);
             fill.style.minWidth = 8f;
             fill.style.backgroundColor = color;
-            fill.style.borderTopLeftRadius = fill.style.borderBottomLeftRadius = fill.style.borderTopRightRadius = fill.style.borderBottomRightRadius = 5f;
             bar.Add(fill);
             return bar;
         }
@@ -443,6 +444,397 @@ namespace Hearth.Client
             Border(s, WoodDark, 1f, 3f);
             s.style.marginRight = 6f;
             return s;
+        }
+
+        // ------------------------------------------------------------------ the design system's pieces
+        // Square and flat, as the pixel-art rule wants: insets, sections, chips, segmented
+        // controls, switches, thin bars, buttons in their kinds, the stamp, tiles with the âmbar
+        // brackets of the chosen one. Sizes follow the design system (in 1600 x 900 pixels).
+
+        public static readonly Color Alarme = Hex(0xC8201A);
+        public static readonly Color AlarmeVivo = Hex(0xFF4A3D);
+        /// <summary>The faint line between rows of a list (creme-suave at 14%).</summary>
+        public static readonly Color Divisor = new Color(0.79f, 0.73f, 0.61f, 0.14f);
+        static readonly Color Clear = new Color(0f, 0f, 0f, 0f);
+
+        /// <summary>A label with no padding or margin of its own (the theme's 2 px would add up).</summary>
+        public static Label Txt(string text, float size = 13f, Color? color = null, bool wrap = false)
+        {
+            Label label = Text(text, size, color ?? Creme, bold: true);
+            label.style.paddingTop = label.style.paddingBottom = 0;
+            label.style.marginTop = label.style.marginBottom = 0;
+            label.style.whiteSpace = wrap ? WhiteSpace.Normal : WhiteSpace.NoWrap;
+            return label;
+        }
+
+        /// <summary>A heading in Baloo 2 and mel, without the window title's shadow.</summary>
+        public static Label Heading(string text, float size = 16f, Color? color = null)
+        {
+            Label label = Txt(text, size, color ?? Mel);
+            if (TitleFont != null) label.style.unityFontDefinition = FontDefinition.FromFont(TitleFont);
+            label.style.unityFontStyleAndWeight = FontStyle.Normal;
+            return label;
+        }
+
+        /// <summary>The inset: lists and grids sit in it (fundo, a 2 px moldura frame).</summary>
+        public static VisualElement Inset(float padding = 0f)
+        {
+            var e = new VisualElement();
+            e.style.backgroundColor = Fundo;
+            Border(e, Moldura, 2f);
+            e.style.paddingLeft = e.style.paddingRight = e.style.paddingTop = e.style.paddingBottom = padding;
+            return e;
+        }
+
+        /// <summary>A section's header: a 20 px icon, the title in mel, an optional note on the
+        /// right, over a 2 px madeira-clara line.</summary>
+        public static VisualElement SectionHead(string title, string icon = null, Color? tint = null, string extra = null)
+        {
+            var head = Row(0);
+            head.style.paddingBottom = 5;
+            head.style.marginBottom = 8;
+            head.style.borderBottomWidth = 2;
+            head.style.borderBottomColor = MadeiraClara;
+            if (icon != null)
+            {
+                VisualElement i = Icon(icon, tint ?? Mel, 20f);
+                i.style.marginRight = 8;
+                head.Add(i);
+            }
+            Label t = Heading(title, 16f);
+            t.style.flexGrow = 1;
+            head.Add(t);
+            if (extra != null) head.Add(Txt(extra, 12f, CremeSuave));
+            return head;
+        }
+
+        /// <summary>A section: its header, then what the caller adds.</summary>
+        public static VisualElement Section(string title, string icon = null, Color? tint = null, string extra = null)
+        {
+            VisualElement s = Column();
+            s.Add(SectionHead(title, icon, tint, extra));
+            return s;
+        }
+
+        public enum ChipKind { Plain, Good, Bad, Info, Honey, Outline, Paper, Alarm }
+
+        /// <summary>A state as a tag: fundo with coloured words (good broto, bad telha, neutral
+        /// céu), mel for the chosen or the current, outlined for a key to read.</summary>
+        public static VisualElement Chip(string text, ChipKind kind = ChipKind.Plain, string icon = null, Color? iconTint = null)
+        {
+            var chip = Row(0);
+            chip.style.height = 24;
+            chip.style.paddingLeft = chip.style.paddingRight = 8;
+            chip.style.flexShrink = 0;
+            (Color fill, Color ink, Color frame) = kind switch
+            {
+                ChipKind.Good => (Fundo, Broto, Moldura),
+                ChipKind.Bad => (Fundo, Telha, Moldura),
+                ChipKind.Info => (Fundo, Ceu, Moldura),
+                ChipKind.Honey => (Mel, Tinta, Moldura),
+                ChipKind.Outline => (Clear, Creme, MadeiraClara),
+                ChipKind.Paper => (Papel, Tinta, Moldura),
+                ChipKind.Alarm => (Alarme, Creme, Moldura),
+                _ => (Fundo, Creme, Moldura),
+            };
+            chip.style.backgroundColor = fill;
+            Border(chip, frame, 2f);
+            if (icon != null)
+            {
+                VisualElement i = Icon(icon, iconTint ?? ink, 16f);
+                i.style.marginRight = text.Length > 0 ? 5 : 0;
+                chip.Add(i);
+            }
+            if (text.Length > 0) chip.Add(Txt(text, 12f, ink));
+            return chip;
+        }
+
+        /// <summary>A count on a dark red (or mel) square: how many wait in a tab or a button.</summary>
+        public static Label Count(int n, bool honey = false)
+        {
+            Label l = Txt(n.ToString(), 11f, honey ? Tinta : Creme);
+            l.style.minWidth = 20;
+            l.style.height = 20;
+            l.style.paddingLeft = l.style.paddingRight = 5;
+            l.style.unityTextAlign = TextAnchor.MiddleCenter;
+            l.style.backgroundColor = honey ? Mel : TelhaEscura;
+            Border(l, Moldura, 2f);
+            l.pickingMode = PickingMode.Ignore;
+            return l;
+        }
+
+        /// <summary>A key on paper (the shortcut of a tool).</summary>
+        public static Label Key(string key)
+        {
+            Label l = Txt(key, 11f, Tinta);
+            l.style.minWidth = 20;
+            l.style.height = 20;
+            l.style.paddingLeft = l.style.paddingRight = 4;
+            l.style.unityTextAlign = TextAnchor.MiddleCenter;
+            l.style.backgroundColor = Papel;
+            Border(l, Moldura, 2f);
+            l.pickingMode = PickingMode.Ignore;
+            return l;
+        }
+
+        /// <summary>A thin bar (fundo, a 2 px frame) filled in the colour of what it measures.</summary>
+        public static VisualElement Meter(float value, Color color, float height = 10f, float width = -1f)
+        {
+            var bar = new VisualElement();
+            bar.style.height = height;
+            bar.style.flexShrink = 0;
+            if (width > 0f) bar.style.width = width;
+            else { bar.style.flexGrow = 1; bar.style.minWidth = 40; }
+            bar.style.backgroundColor = Fundo;
+            Border(bar, Moldura, 2f);
+            bar.style.overflow = Overflow.Hidden;
+            var fill = new VisualElement { name = "fill" };
+            fill.style.height = Length.Percent(100);
+            fill.style.width = Length.Percent(Mathf.Clamp01(value) * 100f);
+            fill.style.backgroundColor = color;
+            fill.pickingMode = PickingMode.Ignore;
+            bar.Add(fill);
+            return bar;
+        }
+
+        public enum BtnKind { Secondary, Primary, Ghost, Danger, Alarm }
+
+        static Color BtnFill(BtnKind kind) => kind switch
+        {
+            BtnKind.Primary => Mel,
+            BtnKind.Ghost => Clear,
+            BtnKind.Danger => TelhaEscura,
+            BtnKind.Alarm => Alarme,
+            _ => MadeiraClara,
+        };
+
+        /// <summary>A button of the design system: 36 px (28 small), square, a 2 px moldura frame;
+        /// secondary madeira-clara, primary mel, ghost only framed, danger telha-escura.</summary>
+        public static Button Btn(string text, System.Action onClick, BtnKind kind = BtnKind.Secondary, string icon = null, bool small = false, Color? iconTint = null)
+        {
+            var b = new Button(() => onClick?.Invoke()) { text = "" };
+            b.style.flexDirection = FlexDirection.Row;
+            b.style.alignItems = Align.Center;
+            b.style.justifyContent = Justify.Center;
+            b.style.height = small ? 28 : 36;
+            b.style.flexShrink = 0;
+            float pad = text.Length == 0 ? 0f : small ? 10f : 14f;
+            b.style.paddingLeft = b.style.paddingRight = pad;
+            b.style.paddingTop = b.style.paddingBottom = 0;
+            b.style.marginLeft = b.style.marginRight = b.style.marginTop = b.style.marginBottom = 0;
+            if (text.Length == 0) b.style.width = small ? 28 : 36;
+            Color fill = BtnFill(kind);
+            Color ink = kind == BtnKind.Primary ? Tinta : Creme;
+            b.style.backgroundColor = fill;
+            Border(b, kind == BtnKind.Ghost ? MadeiraClara : Moldura, 2f);
+            if (icon != null)
+            {
+                VisualElement i = Icon(icon, iconTint ?? (kind == BtnKind.Primary ? Tinta : Mel), small ? 16f : 18f);
+                i.style.marginRight = text.Length > 0 ? 6 : 0;
+                b.Add(i);
+            }
+            if (text.Length > 0)
+            {
+                Label l = Txt(text, small ? 12f : 14f, ink);
+                l.pickingMode = PickingMode.Ignore;
+                b.Add(l);
+            }
+            Color hover = kind == BtnKind.Ghost ? new Color(MadeiraClara.r, MadeiraClara.g, MadeiraClara.b, 0.4f) : Color.Lerp(fill, Color.white, 0.15f);
+            b.RegisterCallback<PointerEnterEvent>(_ => { if (b.enabledInHierarchy) b.style.backgroundColor = hover; });
+            b.RegisterCallback<PointerLeaveEvent>(_ => b.style.backgroundColor = fill);
+            b.RegisterCallback<ClickEvent>(_ => Sounds.Ui("click", 0.3f));
+            return b;
+        }
+
+        /// <summary>The stamp: a window's one main action, wide, mel with tinta, a thicker base
+        /// like a wooden stamp (it does not tilt).</summary>
+        public static Button Stamp(string text, System.Action onClick, bool enabled = true)
+        {
+            var b = new Button(() => onClick?.Invoke()) { text = "" };
+            b.style.height = 44;
+            b.style.paddingLeft = b.style.paddingRight = 24;
+            b.style.paddingTop = b.style.paddingBottom = 0;
+            b.style.marginLeft = b.style.marginRight = b.style.marginTop = b.style.marginBottom = 0;
+            b.style.flexShrink = 0;
+            b.style.justifyContent = Justify.Center;
+            b.style.alignItems = Align.Center;
+            b.style.backgroundColor = Mel;
+            Border(b, Moldura, 2f);
+            b.style.borderBottomWidth = 6;
+            Label l = Heading(text, 18f, Tinta);
+            l.pickingMode = PickingMode.Ignore;
+            b.Add(l);
+            b.SetEnabled(enabled);
+            if (!enabled) b.style.opacity = 0.5f;
+            Color hover = Color.Lerp(Mel, Color.white, 0.25f);
+            b.RegisterCallback<PointerEnterEvent>(_ => { if (b.enabledInHierarchy) b.style.backgroundColor = hover; });
+            b.RegisterCallback<PointerLeaveEvent>(_ => b.style.backgroundColor = Mel);
+            b.RegisterCallback<ClickEvent>(_ => Sounds.Ui("confirm", 0.4f));
+            return b;
+        }
+
+        /// <summary>A segmented control: the options side by side in an inset, the chosen one in
+        /// mel. One exclusive choice (percentages, stances, modes, filters).</summary>
+        public static VisualElement Seg(string[] options, int chosen, System.Action<int> pick, bool small = false, string[] tips = null, string[] icons = null)
+        {
+            var seg = Row(0);
+            seg.style.alignSelf = Align.FlexStart;
+            seg.style.flexShrink = 0;
+            seg.style.backgroundColor = Fundo;
+            Border(seg, Moldura, 2f);
+            seg.style.paddingLeft = seg.style.paddingRight = seg.style.paddingTop = seg.style.paddingBottom = 3;
+            for (int i = 0; i < options.Length; i++)
+            {
+                int index = i;
+                bool on = i == chosen;
+                var b = new Button(() => { if (index != chosen) Sounds.Ui("click", 0.3f); pick(index); }) { text = "" };
+                b.style.flexDirection = FlexDirection.Row;
+                b.style.alignItems = Align.Center;
+                b.style.height = small ? 24 : 30;
+                b.style.paddingLeft = b.style.paddingRight = small ? 8 : 12;
+                b.style.paddingTop = b.style.paddingBottom = 0;
+                b.style.marginLeft = i == 0 ? 0 : 2;
+                b.style.marginRight = b.style.marginTop = b.style.marginBottom = 0;
+                b.style.borderLeftWidth = b.style.borderRightWidth = b.style.borderTopWidth = b.style.borderBottomWidth = 0;
+                b.style.borderTopLeftRadius = b.style.borderTopRightRadius = b.style.borderBottomLeftRadius = b.style.borderBottomRightRadius = 0;
+                b.style.backgroundColor = on ? Mel : Clear;
+                Color ink = on ? Tinta : CremeSuave;
+                if (icons != null && i < icons.Length && icons[i] != null)
+                {
+                    VisualElement ic = Icon(icons[i], on ? Tinta : Mel, small ? 14f : 16f);
+                    ic.style.marginRight = options[i].Length > 0 ? 6 : 0;
+                    b.Add(ic);
+                }
+                Label l = Txt(options[i], small ? 12f : 13f, ink);
+                l.pickingMode = PickingMode.Ignore;
+                b.Add(l);
+                if (tips != null && i < tips.Length) b.tooltip = tips[i];
+                if (!on)
+                {
+                    b.RegisterCallback<PointerEnterEvent>(_ => { b.style.backgroundColor = new Color(MadeiraClara.r, MadeiraClara.g, MadeiraClara.b, 0.5f); l.style.color = Creme; });
+                    b.RegisterCallback<PointerLeaveEvent>(_ => { b.style.backgroundColor = Clear; l.style.color = CremeSuave; });
+                }
+                seg.Add(b);
+            }
+            return seg;
+        }
+
+        /// <summary>An on/off switch (chave): broto when on, the knob to the right.</summary>
+        public static VisualElement Switch(bool on, System.Action toggle, bool enabled = true)
+        {
+            var sw = new VisualElement();
+            sw.style.width = 46;
+            sw.style.height = 26;
+            sw.style.flexShrink = 0;
+            sw.style.backgroundColor = on ? Broto : Fundo;
+            Border(sw, Moldura, 2f);
+            var knob = new VisualElement();
+            knob.style.position = Position.Absolute;
+            knob.style.top = 3;
+            knob.style.left = on ? 23 : 3;
+            knob.style.width = knob.style.height = 16;
+            knob.style.backgroundColor = on ? Creme : CremeSuave;
+            knob.pickingMode = PickingMode.Ignore;
+            sw.Add(knob);
+            if (enabled && toggle != null)
+                sw.RegisterCallback<ClickEvent>(e => { Sounds.Ui("click", 0.3f); toggle(); e.StopPropagation(); });
+            else sw.style.opacity = 0.4f;
+            return sw;
+        }
+
+        /// <summary>The âmbar brackets in two corners: the chosen tile or row (selection is not a
+        /// painted background).</summary>
+        public static void Brackets(VisualElement e, float length = 14f, float thick = 4f)
+        {
+            foreach (bool topLeft in new[] { true, false })
+            {
+                var corner = new VisualElement { pickingMode = PickingMode.Ignore };
+                corner.style.position = Position.Absolute;
+                corner.style.width = corner.style.height = length;
+                if (topLeft)
+                {
+                    corner.style.left = corner.style.top = -2;
+                    corner.style.borderLeftWidth = corner.style.borderTopWidth = thick;
+                    corner.style.borderLeftColor = corner.style.borderTopColor = Ambar;
+                }
+                else
+                {
+                    corner.style.right = corner.style.bottom = -2;
+                    corner.style.borderRightWidth = corner.style.borderBottomWidth = thick;
+                    corner.style.borderRightColor = corner.style.borderBottomColor = Ambar;
+                }
+                e.Add(corner);
+            }
+        }
+
+        /// <summary>A clickable tile (madeira-clara, a 2 px frame): an icon over a name, a line
+        /// under it; the chosen one bracketed, an off one dimmed.</summary>
+        public static VisualElement Tile(float width, float height, System.Action onClick, bool chosen = false, bool off = false, Color? fill = null)
+        {
+            var tile = Column();
+            tile.style.width = width;
+            if (height > 0f) tile.style.height = height;
+            tile.style.flexShrink = 0;
+            tile.style.alignItems = Align.Center;
+            tile.style.justifyContent = Justify.Center;
+            tile.style.paddingLeft = tile.style.paddingRight = 4;
+            tile.style.paddingTop = tile.style.paddingBottom = 6;
+            Color body = fill ?? (chosen ? Madeira : MadeiraClara);
+            tile.style.backgroundColor = body;
+            Border(tile, Moldura, 2f);
+            if (off) tile.style.opacity = 0.45f;
+            if (chosen) Brackets(tile);
+            if (onClick != null)
+            {
+                tile.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("select", 0.3f); onClick(); });
+                Color hover = Color.Lerp(body, Color.white, 0.1f);
+                tile.RegisterCallback<PointerEnterEvent>(_ => tile.style.backgroundColor = hover);
+                tile.RegisterCallback<PointerLeaveEvent>(_ => tile.style.backgroundColor = body);
+            }
+            return tile;
+        }
+
+        /// <summary>A row of a list in an inset: 44 px high, a faint line above all but the first.</summary>
+        public static VisualElement ListRow(bool first, float minHeight = 44f)
+        {
+            var row = Row(0);
+            row.style.minHeight = minHeight;
+            row.style.paddingLeft = row.style.paddingRight = 12;
+            row.style.paddingTop = row.style.paddingBottom = 4;
+            if (!first)
+            {
+                row.style.borderTopWidth = 2;
+                row.style.borderTopColor = Divisor;
+            }
+            return row;
+        }
+
+        /// <summary>A gap that grows (pushes what follows to the far end of a row).</summary>
+        public static VisualElement Grow()
+        {
+            var e = new VisualElement { pickingMode = PickingMode.Ignore };
+            e.style.flexGrow = 1;
+            return e;
+        }
+
+        /// <summary>Space between two things in a row or a column.</summary>
+        public static VisualElement Space(float size)
+        {
+            var e = new VisualElement { pickingMode = PickingMode.Ignore };
+            e.style.width = e.style.height = size;
+            e.style.flexShrink = 0;
+            return e;
+        }
+
+        /// <summary>A number as the sheets show it, with its sign and a comma (+0,18).</summary>
+        public static string Signed(float value, string format = "0.00") =>
+            (value >= 0f ? "+" : "−") + Mathf.Abs(value).ToString(format, System.Globalization.CultureInfo.GetCultureInfo("pt-BR"));
+
+        /// <summary>A multiplier as a change: 1.10 is "+10%", 0.95 "−5%".</summary>
+        public static string Change(float factor)
+        {
+            int pct = Mathf.RoundToInt((factor - 1f) * 100f);
+            return pct == 0 ? "±0%" : (pct > 0 ? "+" : "−") + Mathf.Abs(pct) + "%";
         }
     }
 
