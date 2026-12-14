@@ -72,6 +72,16 @@ namespace Hearth.Client
             if (house && s.Draft && ConstructionApi.Untouched(em, site))
             {
                 RoomSpec room = spec.Room;
+                Button resize = Cozy.Button("Mudar tamanho", () =>
+                {
+                    if (ToolController.Instance == null) return;
+                    ToolController.Instance.ResizeSite = site;
+                    ToolController.Instance.SetTool(Tool.ResizeRoom);
+                    _window.style.display = DisplayStyle.None;
+                    _windowKind = "";
+                }, Cozy.CreamDark, 12f);
+                resize.tooltip = "Arraste uma das paredes para aumentar ou diminuir a casa";
+                Add(resize);
                 Add(Cozy.Text("Paredes de", 12f, Cozy.InkSoft));
                 (string name, ushort block, Item picture)[] walls =
                 {

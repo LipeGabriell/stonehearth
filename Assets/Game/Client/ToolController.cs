@@ -56,6 +56,8 @@ namespace Hearth.Client
         Chain,
         /// <summary>Click firm ground: the village's banner moves there.</summary>
         MoveBanner,
+        /// <summary>Drag a side of a house still on paper: it moves there (the house grows or shrinks).</summary>
+        ResizeRoom,
     }
 
     /// <summary>
@@ -178,6 +180,7 @@ namespace Hearth.Client
             Tool.Mine => "Arraste no chão ou na rocha para escavar 3 camadas (moradores autorizados).",
             Tool.House => "Arraste no chão o tamanho do cômodo (de 5 a 31). Os aldeões constroem.",
             Tool.Roof => "Arraste sobre o topo das paredes: um telhado no formato escolhido.",
+            Tool.ResizeRoom => "Arraste uma parede da planta para aumentar ou diminuir a casa.",
             Tool.Place => "Clique para colocar. R gira. Os aldeões trazem o material e montam.",
             Tool.MovePart => "Clique num objeto pronto e depois no local para onde quer levá-lo.",
             Tool.Ladder => "Clique na face de um paredão para pôr uma escada.",
@@ -298,6 +301,11 @@ namespace Hearth.Client
                     else Message = why;
                     Sounds.Ui(ok ? "place" : "error", 0.45f);
                 }
+                return;
+            }
+            if (Current == Tool.ResizeRoom)
+            {
+                ResizeRoomUpdate(m, overUi);
                 return;
             }
             if (Current == Tool.Chain)
@@ -1259,6 +1267,65 @@ namespace Hearth.Client
             return best < float.MaxValue;
         }
 
+        /// <summary>The house blueprint being resized.</summary>
+        public Entity ResizeSite;
+        int _resizeSide = -1;
+
+        void ResizeRoomUpdate(Mouse m, bool overUi)
+        {
+            if (!Em.Exists(ResizeSite) || !Em.HasComponent<BuildingSpec>(ResizeSite)) { SetTool(Tool.Select); return; }
+            BuildingSpec spec = Em.GetComponentData<BuildingSpec>(ResizeSite);
+            RoomSpec room = spec.Room;
+            if (!_hasHover) return;
+            int3 at = _hover.Voxel;
+            if (m.leftButton.wasPressedThisFrame && !overUi)
+            {
+                _resizeSide = NearestSide(room, at);
+                _dragging = _resizeSide >= 0;
+                if (!_dragging) Message = "Arraste a partir de uma das paredes.";
+            }
+            RoomSpec shown = _dragging ? Resized(room, _resizeSide, at) : room;
+            DrawRect(shown.Corner - new int3(0, 1, 0), shown.Corner + new int3(shown.Size.x - 1, -1, shown.Size.y - 1));
+            if (!_dragging || !m.leftButton.wasReleasedThisFrame) return;
+            _dragging = false;
+            if (shown.Corner.Equals(room.Corner) && shown.Size.Equals(room.Size)) return;
+            PlanCheck check = ConstructionApi.ReplanRoom(Em, ResizeSite, shown, spec.Storeys, out Entity again);
+            if (check.Ok) ResizeSite = again;
+            Message = check.Ok ? $"Agora {shown.Size.x}×{shown.Size.y}." : "Não dá: " + check;
+            Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
+        }
+
+        /// <summary>The side of the room nearest a cell (0 -z, 1 +x, 2 +z, 3 -x), within two cells; -1 for none.</summary>
+        static int NearestSide(in RoomSpec room, int3 at)
+        {
+            int x0 = room.Corner.x, z0 = room.Corner.z, x1 = x0 + room.Size.x - 1, z1 = z0 + room.Size.y - 1;
+            bool inX = at.x >= x0 - 2 && at.x <= x1 + 2, inZ = at.z >= z0 - 2 && at.z <= z1 + 2;
+            int best = -1, bestD = 3;
+            void Try(int side, bool along, int d) { if (along && d < bestD) { bestD = d; best = side; } }
+            Try(0, inX, math.abs(at.z - z0));
+            Try(1, inZ, math.abs(at.x - x1));
+            Try(2, inX, math.abs(at.z - z1));
+            Try(3, inZ, math.abs(at.x - x0));
+            return best;
+        }
+
+        /// <summary>The room with one side moved to a cell, kept between MinDrag and MaxDrag.</summary>
+        static RoomSpec Resized(RoomSpec room, int side, int3 at)
+        {
+            int x0 = room.Corner.x, z0 = room.Corner.z, x1 = x0 + room.Size.x - 1, z1 = z0 + room.Size.y - 1;
+            int lo = RoomSpec.MinDrag - 1, hi = RoomSpec.MaxDrag - 1;
+            switch (side)
+            {
+                case 0: z0 = math.clamp(at.z, z1 - hi, z1 - lo); break;
+                case 1: x1 = math.clamp(at.x, x0 + lo, x0 + hi); break;
+                case 2: z1 = math.clamp(at.z, z0 + lo, z0 + hi); break;
+                case 3: x0 = math.clamp(at.x, x1 - hi, x1 - lo); break;
+            }
+            room.Corner = new int3(x0, room.Corner.y, z0);
+            room.Size = new int2(x1 - x0 + 1, z1 - z0 + 1);
+            return room;
+        }
+
         static PlanCheck AsPlan(System.Func<PlanCheck> submit)
         {
             ConstructionApi.Drafting = PlanMode;
@@ -1277,7 +1344,7 @@ namespace Hearth.Client
             Tool.Pasture or Tool.Coop or Tool.Fence => ZoneMarks.Pasture,
             Tool.Mine => new Color32(200, 110, 60, 255),
             Tool.Road => new Color32(176, 166, 146, 255),
-            Tool.House or Tool.Roof or Tool.Wall or Tool.Blocks or Tool.Ladder or Tool.AddOpening or Tool.CloseOpening or Tool.RemoveWall
+            Tool.House or Tool.Roof or Tool.Wall or Tool.Blocks or Tool.Ladder or Tool.AddOpening or Tool.CloseOpening or Tool.RemoveWall or Tool.ResizeRoom
                 => new Color32(110, 170, 225, 255),
             _ => new Color32(232, 196, 96, 255),
         };
