@@ -17,6 +17,8 @@ namespace Hearth.Client
     /// </summary>
     public partial class GameUI
     {
+        static readonly System.Globalization.CultureInfo PtBr = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+
         /// <summary>The wood panel of a strip menu.</summary>
         VisualElement StripPanel(float width)
         {
