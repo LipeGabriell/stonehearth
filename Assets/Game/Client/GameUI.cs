@@ -342,7 +342,8 @@ namespace Hearth.Client
         static string KitSummary(ColonySetup.StartKit kit, ColonySetup.Origin origin)
         {
             var parts = new List<string>();
-            foreach ((Item item, int count) in ColonySetup.KitContents(kit, origin, out int coins))
+            List<(Item item, int count)> items = ColonySetup.KitContents(kit, origin, out int coins);
+            foreach ((Item item, int count) in items)
                 parts.Add($"{count} {ItemCatalog.Name(item).ToLowerInvariant()}");
             return $"Leva: {coins} moedas, " + string.Join(", ", parts) + ".";
         }
