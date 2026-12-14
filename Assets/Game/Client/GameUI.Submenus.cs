@@ -55,7 +55,7 @@ namespace Hearth.Client
             1 => new[] { PartKind.TrainingDummy, PartKind.ApprenticeBench },
             2 => new[] { PartKind.Fence, PartKind.Gate, PartKind.Beehive },
             3 => new[] { PartKind.Trap, PartKind.TrophyStand },
-            4 => new[] { PartKind.VillageHearth, PartKind.Shrine },
+            4 => new[] { PartKind.Shrine },
             5 => new[] { PartKind.Statue, PartKind.Fountain },
             6 => new[] { PartKind.Bed, PartKind.Table, PartKind.Chair, PartKind.Chest, PartKind.Crate, PartKind.Strongbox, PartKind.MarketStall },
             7 => new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner },
@@ -145,7 +145,7 @@ namespace Hearth.Client
         {
             ToolController tools = ToolController.Instance;
             var panel = HudPanel(Cozy.Row(0), 10f, 10f);
-            panel.style.width = 760;
+            panel.style.width = 470;
             panel.style.alignItems = Align.FlexStart;
 
             // Categories down the left.
@@ -201,8 +201,9 @@ namespace Hearth.Client
             right.Add(head);
 
             var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.style.height = 196;
+            scroll.style.flexGrow = 1;
             scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            Cozy.StyleScroll(scroll);
             var grid = Cozy.Row(0);
             grid.style.flexWrap = Wrap.Wrap;
             grid.style.alignItems = Align.FlexStart;
@@ -227,7 +228,8 @@ namespace Hearth.Client
                 chain.style.marginTop = 6;
                 right.Add(chain);
             }
-            _submenu.Add(panel);
+            right.style.alignSelf = Align.Stretch;
+            Dock(panel);
         }
 
         /// <summary>The objects of the category (or all that match the search) as square icons,
@@ -399,14 +401,14 @@ namespace Hearth.Client
             ToolController tools = ToolController.Instance;
             ColonyStock stock = Colony.Stock(em);
             VisualElement panel = HudPanel(Cozy.Column(), 10f, 10f);
-            panel.style.width = 760;
+            panel.style.width = 380;
 
             // The tool strip.
             List<BuildTool?> strip = BuildStrip();
             BuildTool? current = null;
             foreach (BuildTool? t in strip) if (t.HasValue && t.Value.Key == _buildTool) current = t;
             var bar = Cozy.Row(0);
-            bar.style.flexWrap = Wrap.NoWrap;
+            bar.style.flexWrap = Wrap.Wrap;
             bar.style.marginBottom = 8;
             foreach (BuildTool? entry in strip)
             {
@@ -440,8 +442,11 @@ namespace Hearth.Client
             if (current.HasValue) panel.Add(BuildPalette(current.Value, tools, stock));
 
             // The blueprint along the bottom.
+            var push = new VisualElement();
+            push.style.flexGrow = 1;
+            panel.Add(push);
             panel.Add(ProjectBar(em));
-            _submenu.Add(panel);
+            Dock(panel);
         }
 
         readonly Dictionary<Item, int> _draftCost = new Dictionary<Item, int>();

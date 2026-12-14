@@ -415,6 +415,7 @@ namespace Hearth.Client
             void Redraw() => ShowSettings(back, host);
 
             var scroll = new ScrollView(ScrollViewMode.Vertical);
+            Cozy.StyleScroll(scroll);
             scroll.style.flexShrink = 1;
             scroll.style.alignSelf = Align.Stretch;
             scroll.style.marginTop = 8;
@@ -906,6 +907,7 @@ namespace Hearth.Client
             card.style.alignItems = Align.Center;
             card.Add(Cozy.Banner("Atalhos", 24f));
             var list = new ScrollView();
+            Cozy.StyleScroll(list);
             list.style.maxHeight = 440;
             list.style.width = 520;
             list.style.marginTop = 8;
@@ -996,6 +998,7 @@ namespace Hearth.Client
             card.style.alignItems = Align.Center;
             card.Add(Cozy.Banner("Carregar uma vila", 26f));
             var list = new ScrollView();
+            Cozy.StyleScroll(list);
             list.style.maxHeight = 420;
             list.style.width = 570;
             list.style.marginTop = 10;

@@ -161,7 +161,7 @@ namespace Hearth.Client
 
             if (_zoneKind == "campo")
             {
-                VisualElement box = StripPalette("Cultura", "Clique num campo pronto para trocar a cultura dele.");
+                VisualElement box = StripPalette("Cultura", "");
                 var crops = Cozy.Row(0);
                 crops.style.flexWrap = Wrap.Wrap;
                 crops.style.marginTop = 6;
@@ -204,10 +204,10 @@ namespace Hearth.Client
             else if (_zoneKind == "estoque")
             {
                 int2 most = ToolController.MaxSize(Tool.Stockpile).Value;
-                panel.Add(StripPalette("Estoque", $"Até {most.x} × {most.y}. Cada quadrado guarda {Stockpile.SlotCapacity} de um item. Clique num estoque pronto para escolher o que ele aceita e a prioridade."));
+                panel.Add(StripPalette("Estoque", $"até {most.x} × {most.y} · {Stockpile.SlotCapacity} por quadrado"));
             }
             else if (_zoneKind == "pasto" || _zoneKind == "galinheiro")
-                panel.Add(StripPalette(_zoneKind == "pasto" ? "Pasto" : "Galinheiro", "Arraste: a cerca é feita em volta. Clique no cercado pronto para ver os animais e o cocho."));
+                panel.Add(StripPalette(_zoneKind == "pasto" ? "Pasto" : "Galinheiro", ""));
 
             // The season and the rain.
             VisualElement foot = StripFoot();

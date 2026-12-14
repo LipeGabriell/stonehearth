@@ -283,6 +283,9 @@ namespace Hearth.Village
         public static Hearth.Voxels.Mechanics.PartKind Landmark(int rank) =>
             rank <= 1 ? Hearth.Voxels.Mechanics.PartKind.VillageHearth : Hearth.Voxels.Mechanics.PartKind.Shrine;
 
+        /// <summary>The first title needs no landmark: the village starts with its hearth.</summary>
+        public static bool NeedsLandmark(int rank) => rank >= 2;
+
         static bool Built(EntityManager em, Hearth.Voxels.Mechanics.PartKind kind)
         {
             using var q = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicalPart));
@@ -298,7 +301,7 @@ namespace Hearth.Village
             int limit = 0;
             for (int r = 1; r <= Top; r++)
             {
-                if (!Built(em, Landmark(r))) break;
+                if (NeedsLandmark(r) && !Built(em, Landmark(r))) break;
                 limit = r;
             }
             return limit;

@@ -329,6 +329,34 @@ namespace Hearth.Client
             return field;
         }
 
+        /// <summary>A scroll view in the game's woods: a thin dark track, a light-wood thumb, no arrows.</summary>
+        public static void StyleScroll(ScrollView view)
+        {
+            foreach (Scroller s in new[] { view.verticalScroller, view.horizontalScroller })
+            {
+                s.style.width = s == view.verticalScroller ? 8 : StyleKeyword.Auto;
+                s.style.height = s == view.horizontalScroller ? 8 : StyleKeyword.Auto;
+                s.style.borderLeftWidth = s.style.borderRightWidth = s.style.borderTopWidth = s.style.borderBottomWidth = 0;
+                s.style.backgroundColor = new Color(0, 0, 0, 0);
+                s.lowButton.style.display = DisplayStyle.None;
+                s.highButton.style.display = DisplayStyle.None;
+                s.slider.style.marginTop = s.slider.style.marginBottom = s.slider.style.marginLeft = s.slider.style.marginRight = 0;
+                VisualElement tracker = s.slider.Q(className: "unity-base-slider__tracker");
+                if (tracker != null)
+                {
+                    tracker.style.backgroundColor = Moldura;
+                    tracker.style.borderLeftWidth = tracker.style.borderRightWidth = tracker.style.borderTopWidth = tracker.style.borderBottomWidth = 0;
+                }
+                VisualElement dragger = s.slider.Q(className: "unity-base-slider__dragger");
+                if (dragger != null)
+                {
+                    dragger.style.backgroundColor = MadeiraClara;
+                    dragger.style.borderLeftWidth = dragger.style.borderRightWidth = dragger.style.borderTopWidth = dragger.style.borderBottomWidth = 0;
+                    dragger.style.borderTopLeftRadius = dragger.style.borderTopRightRadius = dragger.style.borderBottomLeftRadius = dragger.style.borderBottomRightRadius = 3;
+                }
+            }
+        }
+
         /// <summary>A box to type in (see <see cref="TypeBox"/>).</summary>
         public static TypeBox Field(string value, int maxLength, System.Action<string> changed = null)
         {

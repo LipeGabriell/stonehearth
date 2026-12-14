@@ -104,9 +104,9 @@ namespace Hearth.Client
                 VisualElement bar = Cozy.Bar(Cozy.Honey, 220f);
                 Cozy.Fill(bar, TownRanks.Progress(rank.Rank, score.Total));
                 bar.style.marginTop = 4;
-                bar.tooltip = $"{score.Total} de {TownRanks.From[rank.Rank + 1]} pontos para {TownRanks.Names[rank.Rank + 1]}; o marco: {PartCatalog.Name(TownRanks.Landmark(rank.Rank + 1)).ToLowerInvariant()}.";
+                string landmark = TownRanks.NeedsLandmark(rank.Rank + 1) ? $" e {PartCatalog.Name(TownRanks.Landmark(rank.Rank + 1)).ToLowerInvariant()}" : "";
                 who.Add(bar);
-                who.Add(Cozy.Txt($"Próximo: {TownRanks.Names[rank.Rank + 1]} ({TownRanks.From[rank.Rank + 1]} pontos e {PartCatalog.Name(TownRanks.Landmark(rank.Rank + 1)).ToLowerInvariant()})", 10f, Cozy.CremeSuave));
+                who.Add(Cozy.Txt($"Próximo: {TownRanks.Names[rank.Rank + 1]} ({TownRanks.From[rank.Rank + 1]} pontos{landmark})", 10f, Cozy.CremeSuave));
             }
             banner.Add(who);
             banner.Add(StatTile("icons/people", Cozy.Wood, people.ToString(), "moradores"));
@@ -119,7 +119,7 @@ namespace Hearth.Client
             ColonyPaths paths = TownPaths.Of(em);
             if (paths.Pending > 0)
             {
-                VisualElement herald = Section("O arauto espera", "Que caminho a vila segue? (um a cada título)");
+                VisualElement herald = Section("O arauto espera");
                 var cards = Cozy.Row(6);
                 cards.style.flexWrap = Wrap.Wrap;
                 cards.style.marginTop = 6;
@@ -149,7 +149,7 @@ namespace Hearth.Client
 
             var (row, left, right) = Columns();
             {
-                VisualElement points = Section("Pontuação", "O que soma para o título");
+                VisualElement points = Section("Pontuação");
                 points.Add(Line("Moradores", score.FromPeople.ToString(), icon: "icons/people"));
                 points.Add(Line("Casas prontas", score.FromHouses.ToString(), icon: "icons/house"));
                 points.Add(Line("Estoque", score.FromStock.ToString(), icon: "icons/pouch"));
@@ -159,7 +159,7 @@ namespace Hearth.Client
                 left.Add(points);
 
                 ImmigrationCheck check = ImmigrationCheck.Of(em);
-                VisualElement arrive = Section("Para chegar alguém", "Um novo morador vem quando tudo está ok");
+                VisualElement arrive = Section("Para chegar alguém");
                 void Need(string label, string value, bool ok) => arrive.Add(Line((ok ? "✓ " : "✗ ") + label, value, ok ? Cozy.Broto : Cozy.Telha));
                 Need("Ânimo médio", $"{Mathf.RoundToInt(check.Mood * 100f)}% / {Mathf.RoundToInt(check.MoodNeeded * 100f)}%", check.MoodOk);
                 Need("Comida", $"{check.Food} / {check.FoodNeeded}", check.FoodOk);
@@ -187,7 +187,7 @@ namespace Hearth.Client
             }
             {
                 // The works going on: a click on one opens it.
-                VisualElement works = Section("Obras", "Clique numa para abrir");
+                VisualElement works = Section("Obras");
                 using var sq = em.CreateEntityQuery(typeof(ConstructionSite));
                 using var sites = sq.ToEntityArray(Allocator.Temp);
                 int listed = 0, digs = 0;
@@ -223,7 +223,7 @@ namespace Hearth.Client
                 right.Add(works);
 
                 // Where the gold goes.
-                VisualElement spend = Section("Gastar", "Festas e mestres de fora");
+                VisualElement spend = Section("Gastar");
                 var buttons = Cozy.Row(4);
                 buttons.style.flexWrap = Wrap.Wrap;
                 buttons.style.marginTop = 4;
@@ -430,7 +430,7 @@ namespace Hearth.Client
                 node.Add(Cozy.Txt((reached ? "✓ " : "") + TownRanks.Names[i], 13f, reached ? Cozy.Broto : next ? Cozy.Mel : Cozy.Creme));
                 if (i > 0)
                 {
-                    string want = $"{TownRanks.From[i]} pontos · {PartCatalog.Name(TownRanks.Landmark(i)).ToLowerInvariant()} · +{TownRanks.Reward[i]} moedas"
+                    string want = $"{TownRanks.From[i]} pontos" + (TownRanks.NeedsLandmark(i) ? $" · {PartCatalog.Name(TownRanks.Landmark(i)).ToLowerInvariant()}" : "") + $" · +{TownRanks.Reward[i]} moedas"
                         + (i == TownStances.FromRank ? " · postura da vila" : "");
                     Label w = Cozy.Txt(want, 10f, Cozy.CremeSuave);
                     w.style.whiteSpace = WhiteSpace.Normal;
@@ -456,7 +456,11 @@ namespace Hearth.Client
             total.style.marginTop = 4;
             total.style.marginBottom = 4;
             goals.Add(total);
-            // The open ones first, then the ones done.
+            // The open ones first, then the ones done: a list of its own that scrolls.
+            var goalList = new ScrollView(ScrollViewMode.Vertical);
+            goalList.style.height = 340;
+            Cozy.StyleScroll(goalList);
+            goals.Add(goalList);
             for (int pass = 0; pass < 2; pass++)
                 for (int g = 0; g < Milestones.All.Length; g++)
                 {
@@ -478,12 +482,12 @@ namespace Hearth.Client
                     text.Add(hint);
                     line.Add(text);
                     line.Add(Cozy.Txt($"+{goal.Reward}", 11f, Cozy.Mel));
-                    goals.Add(line);
+                    goalList.Add(line);
                 }
             right.Add(goals);
 
             GuideState seen = Guides.Of(em);
-            VisualElement guides = Section("Guias", "Passe o mouse para ler de novo");
+            VisualElement guides = Section("Guias");
             var list = Cozy.Row(4);
             list.style.flexWrap = Wrap.Wrap;
             list.style.marginTop = 4;
@@ -654,7 +658,7 @@ namespace Hearth.Client
             // Their trader, when one is here.
             if (Trade.TraderPresent(em, e))
             {
-                VisualElement market = Section("Comerciante no estandarte", "Comprar e vender, uma unidade por clique");
+                VisualElement market = Section("Comerciante no estandarte");
                 var grid = Cozy.Row(0);
                 grid.style.flexWrap = Wrap.Wrap;
                 grid.style.marginTop = 4;
