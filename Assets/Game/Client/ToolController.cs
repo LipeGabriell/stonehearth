@@ -215,6 +215,7 @@ namespace Hearth.Client
             Keyboard k = Keyboard.current;
             Mouse m = Mouse.current;
             DrawStuckSites();
+            if (World.DefaultGameObjectInjectionWorld != null) DrawPlannedFixtures();
             if (GameBootstrap.Choosing)
             {
                 if (m != null) HoldBanner(m);
@@ -505,6 +506,20 @@ namespace Hearth.Client
                     if (PlaceKind == PartKind.Fence && (_fenceFrom.HasValue || shift))
                     {
                         FenceRectangle(m, feet, overUi);
+                        break;
+                    }
+                    // Inside a house still on paper or going up: the furniture waits in its plan.
+                    Entity planned = PartCatalog.CoinCost(PlaceKind) == 0 ? RoomPlanAt(feet) : Entity.Null;
+                    if (planned != Entity.Null)
+                    {
+                        ObjectArtRenderSystem.DrawPreview(PlaceKind, feet, Orientation, true);
+                        if (m.leftButton.wasPressedThisFrame && !overUi)
+                        {
+                            if (!Em.HasBuffer<SiteFixture>(planned)) Em.AddBuffer<SiteFixture>(planned);
+                            Em.GetBuffer<SiteFixture>(planned).Add(new SiteFixture { Kind = PlaceKind, Anchor = feet, Orientation = Orientation });
+                            Message = $"{Capital(PartCatalog.Name(PlaceKind))} no projeto da casa: os aldeões fazem e põem quando ela ficar pronta.";
+                            Sounds.Ui("place", 0.45f);
+                        }
                         break;
                     }
                     PlaceError can = MechanicsApi.CanPlace(Em, PlaceKind, feet, Orientation);
@@ -1363,6 +1378,31 @@ namespace Hearth.Client
                 if (ViewSlice.HidesThingAt(v.y)) continue;
                 Cubes.Draw(Matrix4x4.TRS(new Vector3(v.x + 0.5f, v.y + 0.5f, v.z + 0.5f), Quaternion.identity, Vector3.one * 1.06f), new Color(0.95f, 0.25f, 0.2f, pulse), false);
             }
+        }
+
+        /// <summary>The unfinished house whose ground floor this cell is on (inside its walls), if any.</summary>
+        Entity RoomPlanAt(int3 cell)
+        {
+            using var q = Em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildingSpec));
+            using var all = q.ToEntityArray(Unity.Collections.Allocator.Temp);
+            foreach (Entity e in all)
+            {
+                if (Em.GetComponentData<ConstructionSite>(e).Status == SiteStatus.Complete) continue;
+                RoomSpec r = Em.GetComponentData<BuildingSpec>(e).Room;
+                if (cell.y == r.Corner.y + 1 && cell.x > r.Corner.x && cell.x < r.Corner.x + r.Size.x - 1 && cell.z > r.Corner.z && cell.z < r.Corner.z + r.Size.y - 1)
+                    return e;
+            }
+            return Entity.Null;
+        }
+
+        /// <summary>Furniture waiting in house plans, drawn see-through where it will stand.</summary>
+        void DrawPlannedFixtures()
+        {
+            using var q = Em.CreateEntityQuery(typeof(SiteFixture));
+            using var all = q.ToEntityArray(Unity.Collections.Allocator.Temp);
+            foreach (Entity e in all)
+                foreach (SiteFixture f in Em.GetBuffer<SiteFixture>(e))
+                    if (!ViewSlice.HidesThingAt(f.Anchor.y)) ObjectArtRenderSystem.DrawPreview(f.Kind, f.Anchor, f.Orientation, true);
         }
 
         static PlanCheck AsPlan(System.Func<PlanCheck> submit)

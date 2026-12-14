@@ -10,21 +10,42 @@ namespace Hearth.Voxels.Mechanics
     /// shut. Villagers open and shut the windows from then on (morning, evening, rain); the door
     /// swings open as someone comes to it.
     /// </summary>
+    /// <summary>Furniture drawn inside a house still on paper or going up (Stonehearth's
+    /// fixtures): put in, to be made and brought by the villagers, once the house is finished.</summary>
+    [InternalBufferCapacity(0)]
+    public struct SiteFixture : IBufferElementData
+    {
+        public PartKind Kind;
+        public Unity.Mathematics.int3 Anchor;
+        public byte Orientation;
+    }
+
     [UpdateInGroup(typeof(SimulationSystemGroup))]
     public partial class WindowFittingSystem : SystemBase
     {
-        EntityQuery _sites;
+        EntityQuery _sites, _furnished;
 
         protected override void OnCreate()
         {
             _sites = GetEntityQuery(typeof(ConstructionSite), typeof(SiteOpening));
-            RequireForUpdate(_sites);
+            _furnished = GetEntityQuery(typeof(ConstructionSite), typeof(SiteFixture));
             RequireForUpdate<MechanicsState>();
         }
 
         protected override void OnUpdate()
         {
             EntityManager em = EntityManager;
+            using (NativeArray<Entity> furnished = _furnished.ToEntityArray(Allocator.Temp))
+                foreach (Entity site in furnished)
+                {
+                    if (em.GetComponentData<ConstructionSite>(site).Status != SiteStatus.Complete) continue;
+                    var fixtures = em.GetBuffer<SiteFixture>(site).ToNativeArray(Allocator.Temp);
+                    em.RemoveComponent<SiteFixture>(site);
+                    foreach (SiteFixture f in fixtures)
+                        MechanicsApi.TryPlace(em, f.Kind, f.Anchor, f.Orientation, out _, built: false);
+                    fixtures.Dispose();
+                }
+            if (_sites.IsEmpty) return;
             using NativeArray<Entity> sites = _sites.ToEntityArray(Allocator.Temp);
             foreach (Entity site in sites)
             {

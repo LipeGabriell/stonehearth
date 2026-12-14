@@ -87,6 +87,8 @@ namespace Hearth.Village
             public bool draft;
             /// <summary>A finished house (no work left), kept for its name and window.</summary>
             public bool complete; public string name; public int storeys;
+            /// <summary>Furniture in the plan: kind, anchor, orientation.</summary>
+            public List<PartDto> fixtures = new List<PartDto>();
             public bool refund; public bool hasWall; public V3 wallA, wallB; public int wallHeight, wallBlock;
             public List<TaskDto> tasks = new List<TaskDto>(); public List<TowerDto> towers = new List<TowerDto>();
         }
@@ -442,6 +444,9 @@ namespace Hearth.Village
                     dto.sites.Add(sd);
                     continue;
                 }
+                if (em.HasBuffer<SiteFixture>(e))
+                    foreach (SiteFixture f in em.GetBuffer<SiteFixture>(e))
+                        sd.fixtures.Add(new PartDto { kind = (int)f.Kind, anchor = new V3(f.Anchor), orientation = f.Orientation });
                 foreach (BuildTask t in em.GetBuffer<BuildTask>(e))
                     sd.tasks.Add(new TaskDto { v = new V3(t.Voxel), block = t.Block, stage = (int)t.Stage, done = t.Done });
                 foreach (ScaffoldTower t in em.GetBuffer<ScaffoldTower>(e))
@@ -833,6 +838,11 @@ namespace Hearth.Village
                     Total = s.total, Remaining = remaining, Version = 1,
                     Status = s.complete ? SiteStatus.Complete : default,
                 });
+                if (s.fixtures != null && s.fixtures.Count > 0)
+                {
+                    DynamicBuffer<SiteFixture> fixtures = em.AddBuffer<SiteFixture>(site);
+                    foreach (PartDto f in s.fixtures) fixtures.Add(new SiteFixture { Kind = (PartKind)f.kind, Anchor = f.anchor.I, Orientation = (byte)f.orientation });
+                }
                 if (s.hasWall) em.AddComponentData(site, new WallSegment { A = s.wallA.I, B = s.wallB.I, Height = s.wallHeight, Block = (ushort)s.wallBlock });
                 if (s.hasRoom && s.room != null)
                 {

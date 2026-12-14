@@ -194,6 +194,8 @@ namespace Hearth.Voxels.Construction
             bool draft = em.GetComponentData<ConstructionSite>(site).Draft;
             var kept = new NativeList<SiteOpening>(8, Allocator.Temp);
             if (em.HasBuffer<SiteOpening>(site)) kept.AddRange(em.GetBuffer<SiteOpening>(site).AsNativeArray());
+            var furniture = new NativeList<Hearth.Voxels.Mechanics.SiteFixture>(8, Allocator.Temp);
+            if (em.HasBuffer<Hearth.Voxels.Mechanics.SiteFixture>(site)) furniture.AddRange(em.GetBuffer<Hearth.Voxels.Mechanics.SiteFixture>(site).AsNativeArray());
             RoomSpec before = em.HasComponent<BuildingSpec>(site) ? em.GetComponentData<BuildingSpec>(site).Room : room;
             em.DestroyEntity(site);
             bool was = Drafting;
@@ -222,8 +224,16 @@ namespace Hearth.Voxels.Construction
                         }
                 }
                 cells.Dispose();
+                // The furniture still inside the new walls stays in the plan.
+                foreach (var f in furniture)
+                    if (f.Anchor.x > now.Corner.x && f.Anchor.x < now.Corner.x + now.Size.x - 1 && f.Anchor.z > now.Corner.z && f.Anchor.z < now.Corner.z + now.Size.y - 1)
+                    {
+                        if (!em.HasBuffer<Hearth.Voxels.Mechanics.SiteFixture>(again)) em.AddBuffer<Hearth.Voxels.Mechanics.SiteFixture>(again);
+                        em.GetBuffer<Hearth.Voxels.Mechanics.SiteFixture>(again).Add(f);
+                    }
             }
             kept.Dispose();
+            furniture.Dispose();
             return check;
         }
 
