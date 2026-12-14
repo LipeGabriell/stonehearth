@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wiki de receitas do Aconchego</title>
+<meta name="claude:search" content="Wiki visual de todos os itens do Aconchego: o que se coleta na natureza, o que cada ofício fabrica e em qual bancada, e o que custa cada objeto de colocar. Cada item tem a sua árvore de receita de cima para baixo, como nas wikis de jogos de crafting, separada em níveis natural, básico, médio e avançado, com busca e lista de onde cada item é usado. Visual de madeira escura e mel, com os ícones em voxel do jogo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#e8dcc0,#241c17);--panel:light-dark(#f3e9d2,#3a2a22);--tile:light-dark(#efe3c8,#2e2925);--wood:#5a4334;
+--ink:light-dark(#3b2a1e,#f3e9d2);--soft:light-dark(#5a4533,#c9b99c);--line:light-dark(#cdb98e,#5a4334);--honey:light-dark(#8a5e0a,#f0c24f);
+--t0:#7e8a5c;--t1:#7fb2c9;--t2:#f0c24f;--t3:#e2735a;--obj:#b0885c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,4.6vw,48px);color:#f0c24f}
+h2{font-size:22px;color:var(--honey);margin:22px 0 8px}
+header{background:#241c17;color:#f3e9d2;padding:clamp(22px,3.5vw,40px) max(4vw,16px) 18px}
+header p{margin:.4em 0 0;color:#e8dcc0;max-width:72ch}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.pill{border-radius:999px;padding:4px 12px;font-weight:800;font-size:14px;color:#241c17;border:0;cursor:pointer;min-height:36px}
+.pill[aria-pressed=false]{opacity:.38}
+.pill b{font-family:"Baloo 2",sans-serif}
+.search{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap}
+.search input{font:16px Nunito,sans-serif;padding:10px 14px;border-radius:10px;border:2px solid #5a4334;background:#3a2a22;color:#f3e9d2;width:min(420px,100%)}
+.search input:focus{outline:3px solid #f0c24f;outline-offset:1px}
+main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px;padding:20px max(4vw,16px) 40px;max-width:1500px;margin:0 auto;align-items:start}
+.catalog section{margin-bottom:6px}
+.group-note{color:var(--soft);font-size:14px;margin:0 0 6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--tile);border:2px solid var(--line);border-radius:12px;padding:6px 4px 8px;cursor:pointer;font:inherit;color:inherit;text-align:center;min-height:44px}
+.tile:hover,.tile:focus-visible{border-color:var(--honey);outline:none}
+.tile[aria-current=true]{border-color:var(--honey);box-shadow:0 0 0 2px var(--honey) inset}
+.tile span{font-size:12.5px;line-height:1.15;font-weight:700}
+.tile .ico{width:52px;height:52px}
+.ico{display:block;object-fit:contain;image-rendering:auto}
+.fallback{display:grid;place-items:center;border-radius:10px;font-family:"Baloo 2",sans-serif;font-weight:800;color:#241c17}
+.detail{position:sticky;top:12px;background:var(--panel);border:3px solid var(--line);border-radius:16px;padding:16px 18px;max-height:calc(100vh - 24px);overflow:auto}
+.head{display:flex;gap:14px;align-items:center}
+.head .ico{width:88px;height:88px;flex:none}
+.head h3{font-size:30px}
+.facts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.fact{background:var(--tile);border:2px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13.5px;font-weight:700}
+.tierdot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.src{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--tile);border-left:6px solid var(--t0)}
+.recipe-title{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:17px;margin:16px 0 0}
+.treewrap{overflow-x:auto;padding:4px 0 8px}
+.tree{display:flex;justify-content:center;min-width:max-content;padding:0 6px}
+.tree ul{display:flex;justify-content:center;padding:18px 0 0;margin:0;position:relative}
+.tree li{list-style:none;position:relative;padding:18px 5px 0;display:flex;flex-direction:column;align-items:center}
+.tree ul::before{content:"";position:absolute;top:0;left:50%;border-left:2px solid var(--line);height:18px}
+.tree li::before,.tree li::after{content:"";position:absolute;top:0;right:50%;width:50%;height:18px;border-top:2px solid var(--line)}
+.tree li::after{right:auto;left:50%;border-left:2px solid var(--line)}
+.tree li:only-child::before,.tree li:only-child::after{display:none}
+.tree li:only-child{padding-top:0}
+.tree li:first-child::before,.tree li:last-child::after{border:0 none}
+.tree li:last-child::before{border-right:2px solid var(--line);border-radius:0 6px 0 0}
+.tree li:first-child::after{border-radius:6px 0 0 0}
+.tree>ul{padding-top:0}.tree>ul::before{display:none}
+.node{display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--tile);border:3px solid var(--t0);border-radius:12px;padding:6px 8px 7px;min-width:84px;max-width:132px;cursor:pointer;font:inherit;color:inherit}
+.node .ico{width:44px;height:44px}
+.node b{font-size:13px;line-height:1.15}
+.node small{font-size:12px;color:var(--soft)}
+.node.root{border-width:4px;padding:8px 12px}
+.node.root .ico{width:64px;height:64px}
+.node.root b{font-size:15px}
+.how{margin-top:6px;background:#5f6b45;color:#f3e9d2;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:800;white-space:nowrap}
+.how.lvl{background:#7e2a1e}
+.uses{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chipbtn{display:flex;gap:6px;align-items:center;background:var(--tile);border:2px solid var(--line);border-radius:999px;padding:3px 10px 3px 4px;cursor:pointer;font:inherit;font-size:13.5px;font-weight:700;color:inherit;min-height:36px}
+.chipbtn .ico{width:26px;height:26px}
+.blocks{display:grid;gap:8px;margin-top:6px}
+.blk{display:flex;gap:10px;align-items:center;background:var(--tile);border:2px solid var(--line);border-radius:12px;padding:6px 10px}
+.blk .ico{width:36px;height:36px}
+.empty{background:var(--tile);border:2px dashed var(--line);border-radius:12px;padding:10px 12px;color:var(--soft);font-size:14px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.detail{position:static;max-height:none;order:-1}}
+@media(prefers-reduced-motion:no-preference){.tile,.node{transition:border-color .15s}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Wiki de receitas do Aconchego</h1>
+  <p>Tudo o que existe no jogo hoje, tirado do código: <b id="count"></b>. Escolha um item para ver a árvore da receita de cima para baixo, até a matéria-prima.</p>
+  <div class="legend" id="legend"></div>
+  <div class="search"><input id="q" type="search" placeholder="Buscar item, ofício ou bancada…" autocomplete="off" aria-label="Buscar"></div>
+</header>
+<main>
+  <div class="catalog" id="catalog"></div>
+  <aside class="detail" id="detail" aria-live="polite"></aside>
+</main>
+<script>
+{
+const D = __DATA__;
+const items = Object.fromEntries(D.items.map(i => [i.id, i]));
+D.parts.forEach(p => { p.name = p.name.charAt(0).toUpperCase() + p.name.slice(1); });
+for (const k in D.stations) D.stations[k] = D.stations[k].charAt(0).toUpperCase() + D.stations[k].slice(1);
+const parts = Object.fromEntries(D.parts.map(p => [p.id, p]));
+const TIERS = [["Natural","var(--t0)","Coletado na natureza"],["Básico","var(--t1)","Feito só de matéria-prima"],["Médio","var(--t2)","Usa um item básico"],["Avançado","var(--t3)","Usa um item médio ou acima"]];
+const tierOf = i => Math.min(3, Math.max(0, i.depth));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const recipesFor = id => D.recipes.filter(r => r.out === id);
+const usedIn = id => {
+  const r = D.recipes.filter(x => x.in.some(([i]) => i === id)).map(x => ({k: "item", id: x.out, via: x.name}));
+  const p = D.parts.filter(x => x.cost.some(([i]) => i === id)).map(x => ({k: "part", id: x.id}));
+  const seen = new Set(); return [...r, ...p].filter(u => { const key = u.k + u.id; if (seen.has(key)) return false; seen.add(key); return true; });
+};
+const prof = p => D.professions[p] || p;
+const station = s => D.stations[s] || s;
+const icon = (id, size, part) => {
+  const o = part ? parts[id] : items[id];
+  if (o && o.icon) return `<img class="ico" src="icons/${part ? "part-" : ""}${esc(id)}.png" alt="" width="${size}" height="${size}" loading="lazy">`;
+  const color = !part && o ? o.color : "#b0885c";
+  const name = o ? o.name : id;
+  return `<span class="ico fallback" style="width:${size}px;height:${size}px;background:${esc(color)};font-size:${Math.round(size * .45)}px">${esc(name[0])}</span>`;
+};
+const tierColor = id => items[id] ? TIERS[tierOf(items[id])][1] : "var(--obj)";
+
+const filters = new Set([0, 1, 2, 3, "obj", "blk"]);
+let query = "";
+document.getElementById("count").textContent =
+  `${D.items.length} itens (${D.items.filter(i => i.natural).length} naturais e ${D.items.filter(i => !i.natural).length} feitos), ${D.recipes.length} receitas e ${D.parts.length} objetos de colocar`;
+
+const legend = document.getElementById("legend");
+legend.innerHTML = TIERS.map((t, k) => `<button class="pill" data-f="${k}" aria-pressed="true" style="background:${t[1]}" title="${esc(t[2])}"><b>${t[0]}</b> · ${D.items.filter(i => tierOf(i) === k).length}</button>`).join("")
+  + `<button class="pill" data-f="obj" aria-pressed="true" style="background:var(--obj)"><b>Objetos</b> · ${D.parts.length}</button>`
+  + `<button class="pill" data-f="blk" aria-pressed="true" style="background:#c9b99c"><b>Blocos</b> · ${D.blocks.length}</button>`;
+legend.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const f = isNaN(+b.dataset.f) ? b.dataset.f : +b.dataset.f;
+  filters.has(f) ? filters.delete(f) : filters.add(f);
+  b.setAttribute("aria-pressed", filters.has(f));
+  renderCatalog();
+});
+
+const match = (name, extra) => !query || (name + " " + (extra || "")).toLowerCase().includes(query);
+function renderCatalog() {
+  const groups = [];
+  for (const k of [3, 2, 1, 0]) {
+    if (!filters.has(k)) continue;
+    const list = D.items.filter(i => tierOf(i) === k && match(i.name, recipesFor(i.id).map(r => prof(r.profession) + " " + station(r.station)).join(" ") + " " + (i.source || "")))
+      .sort((a, b) => a.name.localeCompare(b.name, "pt"));
+    const note = k === 3 && !list.length && !query ? `<p class="empty">Nenhum item avançado ainda: hoje nada passa do nível médio. É aqui que entram as cadeias mais longas.</p>` : "";
+    groups.push(`<section><h2><span class="tierdot" style="background:${TIERS[k][1]}"></span>${TIERS[k][0]}</h2><p class="group-note">${TIERS[k][2]}</p>${note}<div class="grid">${list.map(i => tile("item", i.id, i.name)).join("")}</div></section>`);
+  }
+  if (filters.has("obj")) {
+    const list = D.parts.filter(p => match(p.name, p.cost.map(([i]) => items[i]?.name).join(" "))).sort((a, b) => a.name.localeCompare(b.name, "pt"));
+    groups.push(`<section><h2><span class="tierdot" style="background:var(--obj)"></span>Objetos para colocar</h2><p class="group-note">Bancadas, móveis, enfeites, defesa e máquinas: o que custam para montar.</p><div class="grid">${list.map(p => tile("part", p.id, p.name)).join("")}</div></section>`);
+  }
+  if (filters.has("blk") && match("blocos tijolo tábuas estrada")) {
+    groups.push(`<section><h2><span class="tierdot" style="background:#c9b99c"></span>Blocos de construção</h2><p class="group-note">Cada bloco de parede, piso ou telhado gasta um item.</p><div class="blocks">${D.blocks.map(([what, id]) => `<div class="blk">${icon(id, 36)}<div><b>${esc(what)}</b><br><small>1 ${esc(items[id].name.toLowerCase())} por bloco</small></div></div>`).join("")}</div></section>`);
+  }
+  document.getElementById("catalog").innerHTML = groups.join("") || `<p class="empty">Nada encontrado.</p>`;
+  markCurrent();
+}
+const tile = (k, id, name) => `<button class="tile" data-k="${k}" data-id="${esc(id)}" style="border-bottom:4px solid ${k === "part" ? "var(--obj)" : tierColor(id)}">${icon(id, 52, k === "part")}<span>${esc(name)}</span></button>`;
+
+// The recipe tree: the item on top, how it is made, its ingredients below (each one opened down to raw materials).
+function node(id, count, depth, stack) {
+  const it = items[id];
+  const rs = recipesFor(id);
+  const r = rs[0];
+  const label = `<button class="node${depth === 0 ? " root" : ""}" data-k="item" data-id="${esc(id)}" style="border-color:${tierColor(id)}">${icon(id, depth === 0 ? 64 : 44)}<b>${esc(it.name)}</b>${count ? `<small>× ${count}</small>` : ""}</button>`;
+  if (!r || depth > 0 && stack.includes(id) || depth > 6) return `<li>${label}${it.natural && depth > 0 ? "" : ""}</li>`;
+  return `<li>${label}${how(r)}<ul>${r.in.map(([i, n]) => node(i, n, depth + 1, [...stack, id])).join("")}</ul></li>`;
+}
+const how = r => `<span class="how${r.level ? " lvl" : ""}">${esc(prof(r.profession))} · ${esc(station(r.station))} · ${r.seconds}s${r.forged ? " · com forja perto" : ""}${r.count > 1 ? ` · faz ${r.count}` : ""}${r.level ? ` · ${esc(D.levels[r.level])}` : ""}</span>`;
+function recipeTree(r, idx, total) {
+  const it = items[r.out];
+  const title = total > 1 ? `<p class="recipe-title">Receita ${idx + 1}: ${esc(r.name)}${r.origin ? ` <small>(${esc(D.origins[r.origin] || r.origin)})</small>` : ""}</p>` : (r.origin ? `<p class="recipe-title"><small>${esc(D.origins[r.origin] || r.origin)}</small></p>` : "");
+  const root = `<button class="node root" data-k="item" data-id="${esc(r.out)}" style="border-color:${tierColor(r.out)}">${icon(r.out, 64)}<b>${esc(it.name)}</b>${r.count > 1 ? `<small>× ${r.count}</small>` : ""}</button>`;
+  return `${title}<div class="treewrap"><div class="tree"><ul><li>${root}${how(r)}<ul>${r.in.map(([i, n]) => node(i, n, 1, [r.out])).join("")}</ul></li></ul></div></div>`;
+}
+function partTree(p) {
+  const root = `<button class="node root" data-k="part" data-id="${esc(p.id)}" style="border-color:var(--obj)">${icon(p.id, 64, true)}<b>${esc(p.name)}</b></button>`;
+  const how = `<span class="how">Os aldeões trazem e montam${p.coins ? ` · ${p.coins} moedas` : ""}</span>`;
+  if (!p.cost.length) return `<div class="treewrap"><div class="tree"><ul><li>${root}${how}</li></ul></div></div>`;
+  return `<div class="treewrap"><div class="tree"><ul><li>${root}${how}<ul>${p.cost.map(([i, n]) => node(i, n, 1, [])).join("")}</ul></li></ul></div></div>`;
+}
+const useChips = list => list.length ? `<div class="uses">${list.map(u => `<button class="chipbtn" data-k="${u.k}" data-id="${esc(u.id)}">${icon(u.id, 26, u.k === "part")}${esc(u.k === "part" ? parts[u.id].name : items[u.id].name)}</button>`).join("")}</div>` : `<p class="empty">Ainda não é usado em nada.</p>`;
+
+let current = null;
+function show(k, id, push) {
+  const el = document.getElementById("detail");
+  if (k === "item" && items[id]) {
+    const it = items[id], t = tierOf(it), rs = recipesFor(id);
+    const facts = [`<span class="fact"><span class="tierdot" style="background:${TIERS[t][1]}"></span>${TIERS[t][0]}</span>`, `<span class="fact">vale ${it.value} moedas</span>`];
+    if (it.food) facts.push(`<span class="fact">alimenta ${Math.round(it.food * 100)}%</span>`);
+    if (it.furniture) facts.push(`<span class="fact">móvel (sai em qualidades)</span>`);
+    if (D.toolOf[id]) facts.push(`<span class="fact">dá o ofício: ${esc(prof(D.toolOf[id]))}</span>`);
+    el.innerHTML = `<div class="head">${icon(id, 88)}<div><h3>${esc(it.name)}</h3><div class="facts">${facts.join("")}</div></div></div>`
+      + (it.natural ? `<p class="src"><b>De onde vem:</b> ${esc(it.source)}</p>` : rs.map((r, i) => recipeTree(r, i, rs.length)).join(""))
+      + `<h2>Usado em</h2>${useChips(usedIn(id))}`;
+  } else if (k === "part" && parts[id]) {
+    const p = parts[id];
+    const facts = [`<span class="fact">objeto de colocar</span>`];
+    if (p.beauty) facts.push(`<span class="fact">beleza +${p.beauty}</span>`);
+    if (p.coins) facts.push(`<span class="fact">${p.coins} moedas</span>`);
+    if (Object.values(D.stations).length && D.recipes.some(r => r.station === id)) facts.push(`<span class="fact">bancada de ${D.recipes.filter(r => r.station === id).length} receitas</span>`);
+    const made = D.recipes.filter(r => r.station === id);
+    el.innerHTML = `<div class="head">${icon(id, 88, true)}<div><h3>${esc(p.name)}</h3><div class="facts">${facts.join("")}</div></div></div>`
+      + `<p class="recipe-title">Custo para montar</p>${p.cost.length ? partTree(p) : `<p class="empty">Não gasta material.</p>`}`
+      + (made.length ? `<h2>Feito nesta bancada</h2>${useChips(made.map(r => ({k: "item", id: r.out}))).replace(/<p class="empty">.*<\/p>/, "")}` : "");
+  } else return;
+  current = k + ":" + id;
+  if (push) history.replaceState(null, "", "#" + (k === "part" ? "obj-" : "item-") + id);
+  markCurrent();
+}
+function markCurrent() {
+  document.querySelectorAll(".tile").forEach(t => t.setAttribute("aria-current", current === t.dataset.k + ":" + t.dataset.id));
+}
+document.body.addEventListener("click", e => {
+  const b = e.target.closest("[data-k][data-id]"); if (!b) return;
+  show(b.dataset.k, b.dataset.id, true);
+  if (window.innerWidth <= 900) document.getElementById("detail").scrollIntoView({behavior: "smooth", block: "start"});
+});
+document.getElementById("q").addEventListener("input", e => { query = e.target.value.trim().toLowerCase(); renderCatalog(); });
+function fromHash() {
+  const h = location.hash.slice(1);
+  if (h.startsWith("item-")) show("item", h.slice(5));
+  else if (h.startsWith("obj-")) show("part", h.slice(4));
+  else show("item", "Bread");
+}
+window.addEventListener("hashchange", fromHash);
+renderCatalog();
+fromHash();
+}
+</script>
+</body>
+</html>

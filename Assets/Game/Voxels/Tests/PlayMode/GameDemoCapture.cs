@@ -442,6 +442,44 @@ namespace Hearth.Voxels.Tests
             yield return Capture("workshop-recipes.png");
         }
 
+        /// <summary>The stall's prices show material cost, margin, global quote and its recent movement.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator MarketPrices()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+            int3 banner = bootstrap.Banner;
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, PartKind.MarketStall, banner + new int3(8, 0, 3), 0, out Entity stall, built: true, check: false));
+            for (int i = 0; i < 30; i++) yield return null;
+            Entity pile = Entity.Null;
+            using (var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot)))
+            using (var piles = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity p in piles) if (em.GetComponentData<Stockpile>(p).Container == stall) { pile = p; break; }
+            Assert.IsTrue(pile != Entity.Null, "the built stall has a shelf");
+            DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(pile);
+            Assert.AreEqual(4, StockpileOps.Deposit(slots, Item.Bread, 4, StockSystem.StallPerSlot, 3f));
+            Assert.AreEqual(1, StockpileOps.Deposit(slots, Item.Bed, 1, StockSystem.StallPerSlot, 6f));
+            MarketExchange.SetMargin(em, Item.Bread, 20);
+            MarketExchange.SetMargin(em, Item.Bed, 30);
+            Entity colony = Colony.Ensure(em);
+            for (int day = 2; day <= 14; day++) MarketExchange.CloseDay(em, day);
+            Camera.main.GetComponent<CameraRig>().JumpTo(new Vector3(banner.x + 5, banner.y, banner.z + 2));
+            Camera.main.GetComponent<CameraRig>().SetView(35f, 50f, 32f);
+            GameUI.Instance.OpenStall(stall);
+            GameUI.Instance.OpenWindow("barraca", "Preços");
+            for (int i = 0; i < 20; i++) yield return null;
+            yield return Capture("market-prices.png");
+        }
+
         /// <summary>Defence A: the same command strip in calm and when scouts report a raid.</summary>
         [UnityTest, Timeout(600000)]
         public IEnumerator DefenseMenu()

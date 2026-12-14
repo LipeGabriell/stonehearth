@@ -505,9 +505,9 @@ namespace Hearth.Client
                     break;
                 }
                 case "colher":
-                    AddSubButton("Cortar árvores", "icons/lumber", false, KeyBindings.Label(GameAction.Chop), () => UseTool(Tool.Chop), "Marque árvores para os lenhadores cortarem; as toras vão para o estoque.");
+                    AddSubButton("Cortar árvores", "icons/lumber", false, KeyBindings.Label(GameAction.Chop), () => UseTool(Tool.Chop), "Marque árvores para os moradores autorizados a cortar; as toras vão para o estoque.");
                     AddSubButton("Colher frutinhas", "icons/berries", false, "", () => UseTool(Tool.Forage), "Marque arbustos com frutinhas. Os moradores colhem os frutos e levam ao estoque.");
-                    AddSubButton("Escavar", "icons/ore", false, KeyBindings.Label(GameAction.Mine), () => UseTool(Tool.Mine), "Marque uma área para o minerador escavar até 3 camadas.");
+                    AddSubButton("Escavar", "icons/ore", false, KeyBindings.Label(GameAction.Mine), () => UseTool(Tool.Mine), "Marque uma área para os moradores autorizados a minerar escavarem até 3 camadas.");
                     AddSubButton("Plantar árvore", "icons/sapling", false, "", () => UseTool(Tool.PlantTree), "Clique no chão para marcar o local. Precisa de 1 muda no estoque e de um agricultor experiente para plantar.");
                     break;
                 default: // colocar
@@ -1548,6 +1548,7 @@ namespace Hearth.Client
                 for (int p = 1; p < Professions.Count; p++)
                 {
                     Profession trade = (Profession)p;
+                    if (!Professions.Selectable(trade)) continue;
                     if (!Deeds.Known(Em, trade)) continue;
                     Button master = Cozy.Button(Professions.Name(trade), () =>
                     {
@@ -2150,9 +2151,9 @@ namespace Hearth.Client
                         cell.style.marginBottom = 6;
                         cell.Add(Cozy.ItemIcon(it, 28f));
                         cell.Add(Cozy.Text($"{ItemCatalog.Name(it)} ({stock.Get(it)})", 11f));
-                        Button buy = Cozy.Button($"Comprar {Trade.BuyPrice(t, it)}", () => { Trade.Buy(Em, town, it, 1); RenderWindow(); }, null, 10f);
+                        Button buy = Cozy.Button($"Comprar {Trade.BuyPrice(Em, t, it)}", () => { Trade.Buy(Em, town, it, 1); RenderWindow(); }, null, 10f);
                         cell.Add(buy);
-                        Button sell = Cozy.Button($"Vender {Trade.SellPrice(t, it)}", () => { Trade.Sell(Em, town, it, 1); RenderWindow(); }, null, 10f);
+                        Button sell = Cozy.Button($"Vender {Trade.SellPrice(Em, t, it)}", () => { Trade.Sell(Em, town, it, 1); RenderWindow(); }, null, 10f);
                         sell.SetEnabled(stock.Get(it) > 0);
                         cell.Add(sell);
                         goods.Add(cell);

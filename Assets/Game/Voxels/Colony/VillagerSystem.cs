@@ -788,7 +788,10 @@ namespace Hearth.Village
         Carrying Carried(Entity v) => EntityManager.GetComponentData<Carrying>(v);
 
         void SetCarried(Entity v, Item item, int count) =>
-            EntityManager.SetComponentData(v, new Carrying { Item = item, Count = math.max(0, count) });
+            SetCarried(v, item, count, ItemCatalog.Value(item));
+
+        void SetCarried(Entity v, Item item, int count, float unitCost) =>
+            EntityManager.SetComponentData(v, new Carrying { Item = item, Count = math.max(0, count), UnitCost = math.max(0f, unitCost) });
 
         void GainExperience(Entity v, int amount = 1)
         {

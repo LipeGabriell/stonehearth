@@ -45,13 +45,13 @@ namespace Hearth.Village
     public static class Professions
     {
         public const int Count = 19;
+        public static bool Selectable(Profession p) => p != Profession.Woodcutter && p != Profession.Miner;
 
         public static bool Fights(Profession p) => p == Profession.Guard || p == Profession.Archer || p == Profession.Knight;
 
         public static string Name(Profession p) => p switch
         {
-            Profession.Woodcutter => "Lenhador",
-            Profession.Miner => "Minerador",
+            Profession.Woodcutter or Profession.Miner => "Trabalhador",
             Profession.Farmer => "Fazendeiro",
             Profession.Carpenter => "Carpinteiro",
             Profession.Cook => "Cozinheiro",
@@ -71,15 +71,9 @@ namespace Hearth.Village
             _ => "Trabalhador",
         };
 
-        /// <summary>Why a villager cannot take up a trade now (null when they can): a smith must
-        /// be an experienced miner first; a mason needs a mason's bench in the village.</summary>
+        /// <summary>Why a villager cannot take up a trade now (null when they can).</summary>
         public static string Requirement(Profession p, in Villager v, in TradeExperience kept, bool masonsBench)
         {
-            if (p == Profession.Smith)
-            {
-                int mining = v.Profession == Profession.Miner ? v.Experience : kept.Get(Profession.Miner);
-                return Level(mining) >= 1 ? null : "só um minerador experiente vira ferreiro";
-            }
             if (p == Profession.Mason && !masonsBench) return "precisa de uma bancada de pedreiro na vila";
             return null;
         }
@@ -89,11 +83,9 @@ namespace Hearth.Village
         {
             tool = p switch
             {
-                Profession.Miner => Item.IronPickaxe,
-                Profession.Woodcutter => Item.IronAxe,
                 _ => default,
             };
-            return p == Profession.Miner || p == Profession.Woodcutter;
+            return false;
         }
 
         /// <summary>How much faster an iron tool works.</summary>
@@ -104,8 +96,6 @@ namespace Hearth.Village
         {
             tool = p switch
             {
-                Profession.Woodcutter => Item.Axe,
-                Profession.Miner => Item.Pickaxe,
                 Profession.Farmer => Item.Hoe,
                 Profession.Carpenter => Item.Saw,
                 Profession.Cook => Item.Ladle,
@@ -124,7 +114,7 @@ namespace Hearth.Village
                 Profession.Beekeeper => Item.Smoker,
                 _ => default,
             };
-            return p != Profession.Worker;
+            return p != Profession.Worker && Selectable(p);
         }
 
         public static UnityEngine.Color32 Shirt(Profession p) => p switch
@@ -151,7 +141,9 @@ namespace Hearth.Village
         };
 
         /// <summary>Experience bands: beginner, experienced, expert.</summary>
-        public static int Level(int experience) => experience >= 60 ? 2 : experience >= 20 ? 1 : 0;
+        // Leveling takes about ten times as much work: XP is earned repeatedly while a job runs,
+        // so the old 20/60 thresholds let a miner master the trade after only a few blocks.
+        public static int Level(int experience) => experience >= 600 ? 2 : experience >= 200 ? 1 : 0;
 
         public static string LevelName(int experience) => Level(experience) switch
         {
@@ -288,6 +280,8 @@ namespace Hearth.Village
     {
         public Item Item;
         public int Count;
+        /// <summary>Weighted average material value per item currently in this stack.</summary>
+        public float UnitCost;
         /// <summary>How far gone the food in it is, 0 (fresh) to 1 (spoiled: it goes). Mixed in by count.</summary>
         public float Spoil;
     }

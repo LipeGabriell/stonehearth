@@ -20,6 +20,7 @@ namespace Hearth.Client
         Mine,
         House,
         Place,
+        MovePart,
         Ladder,
         /// <summary>Holding the banner at the start: click firm ground to found the village there.</summary>
         Banner,
@@ -66,6 +67,7 @@ namespace Hearth.Client
 
         public Tool Current = Tool.Select;
         public PartKind PlaceKind = PartKind.Workbench;
+        Entity _movingPart = Entity.Null;
         public byte Orientation;
         /// <summary>Storeys of new houses (1 or 2).</summary>
         public int HouseStoreys = 1;
@@ -136,6 +138,7 @@ namespace Hearth.Client
 
         Camera _camera;
         bool _dragging;
+        bool _mineFromTop;
         int3 _dragStart, _dragEnd;
         bool _hasHover;
         VoxelHit _hover;
@@ -149,6 +152,7 @@ namespace Hearth.Client
 
         public void SetTool(Tool tool)
         {
+            if (Current == Tool.MovePart && tool != Tool.MovePart) _movingPart = Entity.Null;
             Current = tool;
             _dragging = false;
             _wallStart = null;
@@ -165,12 +169,13 @@ namespace Hearth.Client
         {
             Tool.Stockpile => "Arraste no chão para marcar um estoque.",
             Tool.Field => "Arraste na terra para marcar um campo (precisa de um fazendeiro).",
-            Tool.Chop => "Arraste sobre árvores para marcá-las para corte (precisa de um lenhador).",
+            Tool.Chop => "Arraste sobre árvores para marcá-las para corte (moradores autorizados).",
             Tool.Forage => "Arraste sobre arbustos de frutinhas para colhê-las.",
-            Tool.Mine => "Arraste no chão ou na rocha para escavar 3 camadas (precisa de um minerador).",
+            Tool.Mine => "Arraste no chão ou na rocha para escavar 3 camadas (moradores autorizados).",
             Tool.House => "Arraste no chão o tamanho do cômodo (de 5 a 31). Os aldeões constroem.",
             Tool.Roof => "Arraste sobre o topo das paredes: um telhado no formato escolhido.",
             Tool.Place => "Clique para colocar. R gira. Os aldeões trazem o material e montam.",
+            Tool.MovePart => "Clique num objeto pronto e depois no local para onde quer levá-lo.",
             Tool.Ladder => "Clique na face de um paredão para pôr uma escada.",
             Tool.Banner => "Clique em chão firme para fincar o estandarte.",
             Tool.Road => "Arraste no chão para abrir uma estrada de cascalho (1 pedra por bloco). Anda-se mais rápido nela.",
@@ -237,6 +242,34 @@ namespace Hearth.Client
                 if (m.leftButton.wasPressedThisFrame && !overUi) Pick(m.position.ReadValue());
                 return;
             }
+            if (Current == Tool.MovePart)
+            {
+                if (m.leftButton.wasPressedThisFrame && !overUi && _hasHover)
+                {
+                    if (_movingPart == Entity.Null)
+                    {
+                        _movingPart = PartUnder(ray);
+                        if (_movingPart != Entity.Null) Orientation = Em.GetComponentData<MechanicalPart>(_movingPart).Orientation;
+                        Message = _movingPart != Entity.Null ? "Objeto escolhido. Clique no novo local." : "Clique num objeto construído para movê-lo.";
+                    }
+                    else
+                    {
+                        int3 destination = _hover.Voxel + _hover.Normal;
+                        PlaceError moved = MechanicsApi.TryMove(Em, _movingPart, destination, Orientation);
+                        Message = moved == PlaceError.None ? "Objeto movido." : moved switch
+                        {
+                            PlaceError.Blocked => "O novo local está bloqueado.",
+                            PlaceError.Occupied => "O novo local já está ocupado.",
+                            PlaceError.NotLoaded => "O novo local ainda não foi carregado.",
+                            PlaceError.LinkedPart => "Desconecte a corrente antes de mover esta peça.",
+                            _ => "Não foi possível mover o objeto."
+                        };
+                        if (moved == PlaceError.None) _movingPart = Entity.Null;
+                    }
+                    Sounds.Ui(_movingPart == Entity.Null ? "confirm" : "select", 0.4f);
+                }
+                return;
+            }
             if (Current == Tool.Chain)
             {
                 if (m.leftButton.wasPressedThisFrame && !overUi) LayChain(ray);
@@ -251,8 +284,10 @@ namespace Hearth.Client
                 {
                     _dragging = true;
                     _dragStart = _dragEnd = _hover.Voxel;
+                    if (Current == Tool.Mine) _mineFromTop = _hover.Normal.y > 0;
                 }
-                if (_dragging && _hasHover) _dragEnd = new int3(_hover.Voxel.x, _dragStart.y, _hover.Voxel.z);
+                if (_dragging && _hasHover)
+                    _dragEnd = Current == Tool.Mine ? _hover.Voxel : new int3(_hover.Voxel.x, _dragStart.y, _hover.Voxel.z);
                 if (_dragging)
                 {
                     DrawRect(_dragStart, _dragEnd);
@@ -749,42 +784,41 @@ namespace Hearth.Client
                     VoxelReader reader = VoxelReader.Create(em);
                     DynamicBuffer<HarvestOrder> orders = em.GetBuffer<HarvestOrder>(Colony.Ensure(em));
                     TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
-                    var found = new System.Collections.Generic.List<TreeSite>();
                     int marked = 0;
+                    if (trees)
+                    {
+                        // Scan candidate trees by their coarse feature grid, then test their
+                        // bounds against the drag box. This avoids testing every voxel and
+                        // repeatedly reconstructing the same tree while selecting a forest.
+                        int2 c0 = (int2)math.floor((float2)(min.xz - Flora.CrownRadius) / Flora.Grid);
+                        int2 c1 = (int2)math.floor((float2)(max.xz + Flora.CrownRadius) / Flora.Grid);
+                        var alreadyMarked = new System.Collections.Generic.HashSet<int3>();
+                        for (int i = 0; i < orders.Length; i++)
+                            if (orders[i].Kind == HarvestKind.Tree) alreadyMarked.Add(orders[i].Voxel);
+                        foreach (TreeSite tree in TreeScanJob.Scan(ctx, c0, c1))
+                        {
+                            if (!Flora.Touches(tree, min, max) || !reader.IsLoaded(tree.Base) || reader.Block(tree.Base) != BlockIds.Log) continue;
+                            if (!alreadyMarked.Add(tree.Base)) continue;
+                            orders.Add(new HarvestOrder { Kind = HarvestKind.Tree, Voxel = tree.Base });
+                            marked++;
+                        }
+                        Message = $"{marked} árvores marcadas para corte.";
+                        break;
+                    }
                     for (int z = min.z; z <= max.z; z++)
                     for (int x = min.x; x <= max.x; x++)
                     for (int y = min.y - 6; y <= min.y + 14; y++)
                     {
                         var v = new int3(x, y, z);
                         ushort b = reader.Block(v);
-                        bool hit = trees ? b == BlockIds.Log && reader.Block(v - new int3(0, 1, 0)) != BlockIds.Log : b == BlockIds.BerryBush || b == BlockIds.Mushroom || b == BlockIds.Fruit;
+                        bool hit = b == BlockIds.BerryBush || b == BlockIds.Mushroom || b == BlockIds.Fruit;
                         if (!hit) continue;
-                        HarvestKind kind = trees ? HarvestKind.Tree : HarvestKind.Bush;
+                        HarvestKind kind = HarvestKind.Bush;
                         if (b == BlockIds.Fruit)
                         {
-                            // A fruit: the fruit tree it hangs on, marked once at its trunk's corner.
-                            bool seenTree = false;
-                            foreach (TreeSite t in found)
-                                if (Flora.TreeBlock(t, v) == BlockIds.Fruit) { v = t.Base; seenTree = true; break; }
-                            if (!seenTree)
-                            {
-                                if (!Flora.TryTreeContaining(v, ctx, out TreeSite fruitTree, BlockIds.Fruit)) continue;
-                                found.Add(fruitTree);
-                                v = fruitTree.Base;
-                            }
+                            if (!Flora.TryTreeContaining(v, ctx, out TreeSite fruitTree, BlockIds.Fruit)) continue;
+                            v = fruitTree.Base;
                             kind = HarvestKind.Fruit;
-                        }
-                        // A tree (its trunk, roots, branches) is marked once, at its trunk's corner.
-                        if (trees)
-                        {
-                            bool seen = false;
-                            foreach (TreeSite t in found)
-                                if (Flora.TreeBlock(t, v) == BlockIds.Log) { v = t.Base; seen = true; break; }
-                            if (!seen && Flora.TryTreeContaining(v, ctx, out TreeSite site))
-                            {
-                                found.Add(site);
-                                v = site.Base;
-                            }
                         }
                         bool known = false;
                         for (int i = 0; i < orders.Length; i++) known |= orders[i].Voxel.Equals(v);
@@ -797,7 +831,10 @@ namespace Hearth.Client
                 }
                 case Tool.Mine:
                 {
-                    PlanCheck check = ConstructionApi.SubmitDig(em, new int3(min.x, min.y - 2, min.z), new int3(max.x, min.y, max.z), out _);
+                    // A top-face drag keeps the familiar three-block depth. On a cliff face,
+                    // preserve the vertical drag and remove exactly the selected wall rectangle.
+                    int3 digMin = _mineFromTop ? new int3(min.x, min.y - 2, min.z) : min;
+                    PlanCheck check = ConstructionApi.SubmitDig(em, digMin, max, out _);
                     Message = check.Ok ? "Escavação marcada." : "Nada para escavar aqui.";
                     break;
                 }

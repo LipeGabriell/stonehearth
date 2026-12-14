@@ -23,7 +23,8 @@ namespace Hearth.Village
 
         [Serializable] public struct V3 { public int x, y, z; public V3(int3 v) { x = v.x; y = v.y; z = v.z; } public int3 I => new int3(x, y, z); }
 
-        [Serializable] public class SlotDto { public int item, count; public float spoil; }
+        [Serializable] public class SlotDto { public int item, count; public float spoil, unitCost; }
+        [Serializable] public class MarketDto { public int kind, item, day, margin; public float price; }
         [Serializable] public class StockpileDto
         {
             public V3 min; public int sx, sz; public long allowed, allowed2; public int priority;
@@ -40,7 +41,7 @@ namespace Hearth.Village
         {
             public string name; public int id, profession, experience, trait, workOff; public uint look; public bool haul, build;
             /// <summary>bed and table: the comforts saves made before thoughts held (read for them only).</summary>
-            public float food, energy, mood, bed, table, health, x, y, z, heading; public int carryItem, carryCount;
+            public float food, energy, mood, bed, table, health, x, y, z, heading, carryUnitCost; public int carryItem, carryCount;
             public List<ThoughtDto> thoughts = new List<ThoughtDto>();
             /// <summary>Hauls with a wheelbarrow.</summary>
             public bool cart;
@@ -151,6 +152,7 @@ namespace Hearth.Village
             public List<V3> chainA = new List<V3>(), chainB = new List<V3>();
             public List<OrderDto> orders = new List<OrderDto>();
             public List<TownDto> towns = new List<TownDto>();
+            public List<MarketDto> market = new List<MarketDto>();
             /// <summary>The log as plain lines: what saves made before messages had kinds hold
             /// (read for them only).</summary>
             public List<string> log = new List<string>();
@@ -309,7 +311,7 @@ namespace Hearth.Village
                     container = p.Container != Entity.Null, perSlot = p.SlotLimit, protect = p.Protected,
                 };
                 foreach (StockpileSlot slot in em.GetBuffer<StockpileSlot>(e))
-                    s.slots.Add(new SlotDto { item = (int)slot.Item, count = slot.Count, spoil = slot.Spoil });
+                    s.slots.Add(new SlotDto { item = (int)slot.Item, count = slot.Count, spoil = slot.Spoil, unitCost = slot.UnitCost });
                 dto.stockpiles.Add(s);
             }
             foreach (Entity e in All(em, typeof(GroundItem)))
@@ -351,7 +353,7 @@ namespace Hearth.Village
                     name = v.Name.ToString(), id = v.Id, profession = (int)v.Profession, experience = v.Experience, look = v.Look, face = v.Face, trait = (int)v.Trait,
                     haul = v.CanHaul, build = v.CanBuild, workOff = v.WorkOff, food = n.Food, energy = n.Energy, mood = n.Mood, health = n.Health,
                     x = p.x, y = p.y, z = p.z, heading = b.Heading,
-                    carryItem = (int)c.Item, carryCount = c.Count,
+                    carryItem = (int)c.Item, carryCount = c.Count, carryUnitCost = c.UnitCost,
                     cart = em.HasComponent<HaulGear>(e) && em.GetComponentData<HaulGear>(e).Cart,
                     eatBelow = em.HasComponent<VillagerPolicy>(e) ? em.GetComponentData<VillagerPolicy>(e).EatBelow : 0f,
                     sleepBelow = em.HasComponent<VillagerPolicy>(e) ? em.GetComponentData<VillagerPolicy>(e).SleepBelow : 0f,
@@ -481,6 +483,14 @@ namespace Hearth.Village
                             name = tr.Name.ToString(), look = tr.Look, trait = (int)tr.Trait, visits = tr.Visits, friendship = tr.Friendship, asked = tr.Asked,
                         });
             }
+            MarketExchange.Ensure(em);
+            Entity marketColony = Colony.Ensure(em);
+            foreach (MarketQuote q in em.GetBuffer<MarketQuote>(marketColony))
+                dto.market.Add(new MarketDto { kind = 0, item = (int)q.Item, day = q.Day, price = q.Price });
+            foreach (MarketMargin m in em.GetBuffer<MarketMargin>(marketColony))
+                dto.market.Add(new MarketDto { kind = 1, item = (int)m.Item, margin = m.Percent });
+            foreach (MarketHistory h in em.GetBuffer<MarketHistory>(marketColony))
+                dto.market.Add(new MarketDto { kind = 2, item = (int)h.Item, day = h.Day, price = h.Price });
             return dto;
         }
 
@@ -514,6 +524,21 @@ namespace Hearth.Village
             em.SetComponentData(colony, new ColonyBanner { Cell = dto.banner.I });
             em.SetComponentData(colony, new Treasury { Coins = dto.coins });
             em.SetComponentData(colony, new WorldTime { Seconds = dto.time });
+            MarketExchange.Ensure(em);
+            if (dto.market != null && dto.market.Count > 0)
+            {
+                DynamicBuffer<MarketQuote> quotes = em.GetBuffer<MarketQuote>(colony); quotes.Clear();
+                DynamicBuffer<MarketMargin> margins = em.GetBuffer<MarketMargin>(colony); margins.Clear();
+                DynamicBuffer<MarketHistory> history = em.GetBuffer<MarketHistory>(colony); history.Clear();
+                foreach (MarketDto m in dto.market)
+                {
+                    if (m.item < 0 || m.item >= ItemCatalog.Count) continue;
+                    Item item = (Item)m.item;
+                    if (m.kind == 0) quotes.Add(new MarketQuote { Item = item, Day = m.day, Price = m.price });
+                    else if (m.kind == 1) margins.Add(new MarketMargin { Item = item, Percent = (short)math.clamp(m.margin, 0, 200) });
+                    else if (m.kind == 2) history.Add(new MarketHistory { Item = item, Day = m.day, Price = m.price });
+                }
+            }
             if (dto.planted != null && dto.planted.Count > 0)
             {
                 TerrainContext treeCtx = VoxelWorldBootstrap.TerrainContextOf(em);
@@ -682,7 +707,7 @@ namespace Hearth.Village
                 if (s.container) containers.Add((pile, s.min.I));
                 DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(pile);
                 for (int i = 0; i < slots.Length && i < s.slots.Count; i++)
-                    slots[i] = new StockpileSlot { Item = (Item)s.slots[i].item, Count = s.slots[i].count, Spoil = s.slots[i].spoil };
+                    slots[i] = new StockpileSlot { Item = (Item)s.slots[i].item, Count = s.slots[i].count, Spoil = s.slots[i].spoil, UnitCost = s.slots[i].unitCost > 0f ? s.slots[i].unitCost : ItemCatalog.Value((Item)s.slots[i].item) };
             }
             foreach (GroundDto g in dto.ground)
             {
@@ -700,7 +725,9 @@ namespace Hearth.Village
             foreach (VillagerDto v in dto.villagers)
             {
                 var feet = (int3)math.floor(new float3(v.x, v.y + 0.01f, v.z));
-                Entity e = ColonySetup.SpawnVillager(em, v.name, feet, (Profession)v.profession, v.look);
+                Profession savedProfession = (Profession)v.profession;
+                if (!Professions.Selectable(savedProfession)) savedProfession = Profession.Worker;
+                Entity e = ColonySetup.SpawnVillager(em, v.name, feet, savedProfession, v.look);
                 Villager villager = em.GetComponentData<Villager>(e);
                 villager.Experience = v.experience;
                 villager.Trait = (Trait)v.trait;
@@ -750,7 +777,7 @@ namespace Hearth.Village
                     if (v.table > 0f) thoughts.Add(new Thought { Kind = ThoughtKind.AteAtTable, Value = Thoughts.Value(ThoughtKind.AteAtTable), Until = dto.time + v.table * WorldTime.DayLength });
                 }
                 em.SetComponentData(e, new VillagerBody { Position = new float3(v.x, v.y, v.z), Heading = v.heading });
-                em.SetComponentData(e, new Carrying { Item = (Item)v.carryItem, Count = v.carryCount });
+                em.SetComponentData(e, new Carrying { Item = (Item)v.carryItem, Count = v.carryCount, UnitCost = v.carryUnitCost > 0f ? v.carryUnitCost : ItemCatalog.Value((Item)v.carryItem) });
                 em.SetComponentData(e, new HaulGear { Cart = v.cart });
                 em.SetComponentData(e, new VillagerPolicy { EatBelow = v.eatBelow, SleepBelow = v.sleepBelow });
                 em.SetComponentData(e, new Lunch { Food = (Item)v.lunchItem, Count = (byte)v.lunchCount });

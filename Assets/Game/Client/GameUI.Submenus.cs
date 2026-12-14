@@ -173,6 +173,10 @@ namespace Hearth.Client
             Label hint = Cozy.Txt("Escolha um objeto; a vila reúne os materiais e constrói.", 12f, Cozy.CremeSuave);
             hint.style.flexGrow = 1;
             head.Add(hint);
+            Button move = Cozy.Button(ToolController.Instance != null && ToolController.Instance.Current == Tool.MovePart ? "Cancelar movimento" : "Mover objeto",
+                () => UseTool(ToolController.Instance != null && ToolController.Instance.Current == Tool.MovePart ? Tool.Select : Tool.MovePart),
+                ToolController.Instance != null && ToolController.Instance.Current == Tool.MovePart ? Cozy.Honey : Cozy.CreamDark, 12f);
+            head.Add(move);
             panel.Add(head);
 
             VisualElement tabs = Cozy.Seg(PlaceCats, _placeCat, i => { _placeCat = i; OpenSubmenu("colocar"); }, small: true, icons: PlaceCatIcons);
@@ -194,6 +198,8 @@ namespace Hearth.Client
                 ObjectBuild cost = ObjectCosts.For(kind);
                 int coinCost = PartCatalog.CoinCost(kind);
                 bool canPayCoins = coins >= coinCost;
+                if (stock.Get(cost.Cost1) < cost.Need1 || (cost.Need2 > 0 && stock.Get(cost.Cost2) < cost.Need2) || !canPayCoins)
+                    continue;
                 PartKind chosen = kind;
                 var tile = Cozy.Tile(0f, 96f, () =>
                 {

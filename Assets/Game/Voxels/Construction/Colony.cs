@@ -121,6 +121,8 @@ namespace Hearth.Voxels.Construction
         /// <summary>An iron chain from the smith: laid round two sprockets, it carries the power
         /// from one axle to another (Chains).</summary>
         Chain = 76,
+        /// <summary>The carpenter's starter workbench: a placeable item kept in the village stock.</summary>
+        Workbench = 77,
     }
 
     /// <summary>
@@ -197,7 +199,7 @@ namespace Hearth.Voxels.Construction
     public static class ItemCatalog
     {
         /// <summary>The last item of the enum: move it when an item is added at the end.</summary>
-        public const Item Last = Item.Chain;
+        public const Item Last = Item.Workbench;
         public const int Count = (int)Last + 1;
 
         /// <summary>An item a switch has no case for: reported (tests fail on it), never silent.</summary>
@@ -286,6 +288,7 @@ namespace Hearth.Voxels.Construction
             Item.Spatula => "Espátula de oleiro",
             Item.Smoker => "Fumigador",
             Item.Chain => "Corrente de ferro",
+            Item.Workbench => "Bancada de carpinteiro",
             _ => Missing(item, "?", "nome"),
         };
 
@@ -436,6 +439,7 @@ namespace Hearth.Voxels.Construction
             Item.Spatula => new UnityEngine.Color32(176, 136, 92, 255),
             Item.Smoker => new UnityEngine.Color32(190, 130, 80, 255),
             Item.Chain => new UnityEngine.Color32(110, 112, 120, 255),
+            Item.Workbench => new UnityEngine.Color32(156, 118, 78, 255),
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => new UnityEngine.Color32(120, 128, 140, 255),
             _ => Missing(item, new UnityEngine.Color32(255, 0, 255, 255), "cor"),
         };
@@ -466,6 +470,7 @@ namespace Hearth.Voxels.Construction
             Item.IronBar => 14,
             Item.CopperBar => 12,
             Item.IronPickaxe or Item.IronAxe => 45,
+            Item.Workbench => 20,
             Item.Sword => 60,
             Item.StoneBrick => 3,
             Item.Hammer or Item.Chisel => 25,
@@ -542,7 +547,7 @@ namespace Hearth.Voxels.Construction
 
         /// <summary>Furniture carried as one piece (two fit in a wheelbarrow).</summary>
         public static bool IsFurniture(Item item) =>
-            item == Item.Bed || item == Item.Table || item == Item.Chair || item == Item.Chest || item == Item.Crate;
+            item == Item.Bed || item == Item.Table || item == Item.Chair || item == Item.Chest || item == Item.Crate || item == Item.Workbench;
 
         /// <summary>Ore dug out of the rock, as it comes from the mine.</summary>
         public static readonly Item[] Ores = { Item.Coal, Item.CopperOre, Item.IronOre, Item.GoldOre, Item.TinOre, Item.SilverOre };
@@ -563,7 +568,7 @@ namespace Hearth.Voxels.Construction
             Item.Log or Item.Stone or Item.DarkStone or Item.Sandstone or Item.Clay or Item.ClayBrick => 4,
             Item.Coal or Item.CopperOre or Item.IronOre or Item.GoldOre or Item.TinOre or Item.SilverOre => 4,
             Item.BronzeBar => 4,
-            Item.Bed or Item.Table or Item.Chair or Item.Chest or Item.Crate or Item.Wheelbarrow => 1,
+            Item.Bed or Item.Table or Item.Chair or Item.Chest or Item.Crate or Item.Wheelbarrow or Item.Workbench => 1,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle or Item.FishingRod or Item.Crook or Item.Snare => 1,
             Item.Bow or Item.Shield or Item.Helmet or Item.Vest or Item.Trophy or Item.Compass => 1,
             Item.Spindle or Item.Spatula or Item.Vase or Item.Smoker => 1,

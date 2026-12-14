@@ -44,6 +44,8 @@ namespace Hearth.Village
             bool mayBuild = WorkRules.Allowed(villager, rules, WorkKind.Build);
             bool mayHaul = WorkRules.Allowed(villager, rules, WorkKind.Haul);
             bool mayTrade = WorkRules.Allowed(villager, rules, WorkKind.Trade);
+            bool mayMine = WorkRules.Allowed(villager, rules, WorkKind.Mine);
+            bool mayChop = WorkRules.Allowed(villager, rules, WorkKind.Chop);
             if ((villager.Profession != Profession.Worker || !mayHaul) && em.GetComponentData<HaulGear>(v).Cart) ReturnCart(v);
 
             bool hungry = needs.Food < VillagerRules.EatBelow(em, v);
@@ -91,11 +93,11 @@ namespace Hearth.Village
                 if (TryStore(v)) return;
             }
             if (mayTrade && TryCraft(v)) return;
+            if (mayChop && TryChop(v)) return;
+            if (mayMine && TryMine(v)) return;
             if (TryShutter(v)) return;
             switch (villager.Profession)
             {
-                case Profession.Woodcutter: if (mayTrade && TryChop(v)) return; break;
-                case Profession.Miner: if (WorkRules.Allowed(villager, rules, WorkKind.Mine) && TryMine(v)) return; break;
                 case Profession.Farmer: if (mayTrade && (TryFarm(v) || TryGatherHoney(v) || TryFeedAnimals(v, AnimalKind.Hen) || TryPlantTree(v))) return; break;
                 case Profession.Beekeeper: if (mayTrade && TryGatherHoney(v)) return; break;
                 case Profession.Fisher: if (mayTrade && TryFish(v)) return; break;
@@ -1620,8 +1622,8 @@ namespace Hearth.Village
                     Entity pile = PileAt(task.Extra);
                     if (pile != Entity.Null && c.Count > 0)
                     {
-                        int put = StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), c.Item, c.Count, em.GetComponentData<Stockpile>(pile).PerSlot);
-                        SetCarried(v, c.Item, c.Count - put);
+                        int put = StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), c.Item, c.Count, em.GetComponentData<Stockpile>(pile).PerSlot, c.UnitCost);
+                        SetCarried(v, c.Item, c.Count - put, c.UnitCost);
                         if (put > 0) ContainerUse.Touch(em.GetComponentData<Stockpile>(pile).Container); // a chest's lid opens
                     }
                     if (Carried(v).Count > 0) { Next(v, ref task, 2); return; }
@@ -1689,7 +1691,8 @@ namespace Hearth.Village
             if (take <= 0) { Finish(v); return; }
             slot.Count -= take;
             slots[task.Index] = slot;
-            SetCarried(v, task.Item, c.Count + take);
+            float unitCost = c.Count > 0 ? c.UnitCost : slot.UnitCost > 0f ? slot.UnitCost : ItemCatalog.Value(task.Item);
+            SetCarried(v, task.Item, c.Count + take, unitCost);
             task.Kind = TaskKind.Haul;
             task.Entity = Entity.Null;
             Next(v, ref task, 2);
@@ -2790,7 +2793,10 @@ namespace Hearth.Village
             Carrying c = Carried(v);
             if (c.Count > 0 && c.Item != r.Out)
                 StockpileOps.Drop(em, c.Item, c.Count, em.GetComponentData<VillagerBody>(v).Feet);
-            SetCarried(v, r.Out, (c.Item == r.Out ? c.Count : 0) + r.OutCount);
+            int oldCount = c.Item == r.Out ? c.Count : 0;
+            float materialCost = (MarketExchange.Price(em, r.In1) * r.N1 + (r.N2 > 0 ? MarketExchange.Price(em, r.In2) * r.N2 : 0f)) / r.OutCount;
+            float unitCost = oldCount > 0 ? (c.UnitCost * oldCount + materialCost * r.OutCount) / (oldCount + r.OutCount) : materialCost;
+            SetCarried(v, r.Out, oldCount + r.OutCount, unitCost);
             if (Qualities.Applies(r.Out))
             {
                 // Each piece comes out common or better, by the maker's skill.

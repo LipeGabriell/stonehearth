@@ -209,12 +209,18 @@ namespace Hearth.Village
             return math.max(1, (int)math.round(price));
         }
 
+        public static int BuyPrice(EntityManager em, in Town t, Item item) =>
+            math.max(1, (int)math.round(MarketExchange.Price(em, item) * (Makes(t, item) ? 0.8f : 1.3f) * (1.1f - 0.2f * t.Relation) * TreatyBuy(t)));
+
         /// <summary>Coins the town pays the colony for one item.</summary>
         public static int SellPrice(in Town t, Item item)
         {
             float price = ItemCatalog.Value(item) * (Wants(t, item) ? 1.3f : 0.55f) * (0.9f + 0.2f * t.Relation) * TreatySell(t);
             return math.max(1, (int)math.round(price));
         }
+
+        public static int SellPrice(EntityManager em, in Town t, Item item) =>
+            math.max(1, (int)math.round(MarketExchange.Price(em, item) * (Wants(t, item) ? 1.3f : 0.55f) * (0.9f + 0.2f * t.Relation) * TreatySell(t)));
 
         public static bool TraderPresent(EntityManager em, Entity town)
         {
@@ -230,7 +236,7 @@ namespace Hearth.Village
             Town t = em.GetComponentData<Town>(town);
             Entity colony = Colony.Ensure(em);
             Treasury money = em.GetComponentData<Treasury>(colony);
-            int cost = BuyPrice(t, item) * count;
+            int cost = BuyPrice(em, t, item) * count;
             if (money.Coins < cost) return false;
             money.Coins -= cost;
             em.SetComponentData(colony, money);
@@ -268,7 +274,7 @@ namespace Hearth.Village
             {
                 // A fine piece sells for more (the best ones go first).
                 float factor = Qualities.Applies(item) ? Qualities.ValueFactor(FineStock.TakeBest(FineStock.Of(em), item)) : 1f;
-                coins += (int)System.MathF.Round(SellPrice(t, item) * factor);
+                coins += (int)System.MathF.Round(SellPrice(em, t, item) * factor);
             }
             money.Coins += coins;
             em.SetComponentData(colony, money);

@@ -30,17 +30,17 @@ namespace Hearth.Village
 
         public static readonly Entry[] Steps =
         {
-            new Entry { Title = "Dê um ofício", Text = "Abra a ficha de um morador (clique nele) e escolha um ofício: o machado faz um lenhador, a enxada um fazendeiro." },
-            new Entry { Title = "Marque árvores", Text = "Em Colher › Cortar árvores, arraste sobre árvores: o lenhador as derruba e traz as toras." },
+            new Entry { Title = "Dê um ofício", Text = "Abra a ficha de um morador e escolha um ofício. Todos já podem cortar árvores, minerar, construir e carregar; você decide o que cada um aceita fazer." },
+            new Entry { Title = "Marque árvores", Text = "Em Colher › Cortar árvores, arraste sobre as árvores. Qualquer morador autorizado a cortar pode derrubá-las e levar as toras ao estoque." },
             new Entry { Title = "Plante um campo", Text = "Em Zonas › Campo de trigo, arraste num chão de terra: o fazendeiro planta e colhe." },
             new Entry { Title = "Planeje uma casa", Text = "Em Construir, escolha uma casa e clique no chão: os moradores trazem o material e levantam as paredes." },
         };
 
         public static readonly Entry[] All =
         {
-            new Entry { Title = "Debaixo da terra", Text = "Um minerador abre caminho com Escavar. [ e ] cortam a vista em camadas; cavernas só aparecem quando alguém passa por lá." },
+            new Entry { Title = "Debaixo da terra", Text = "Em Colher › Escavar, marque uma área. Qualquer morador autorizado a minerar pode abrir caminho; [ e ] mudam a camada visível." },
             new Entry { Title = "Força das águas", Text = "Um carpinteiro experiente já monta uma roda d'água: sob água que cai, ela gira eixos que movem moinho e serraria." },
-            new Entry { Title = "O ferreiro", Text = "Um minerador experiente pode virar ferreiro (martelo): na forja, minério e carvão viram barras; na bigorna, ferramentas de ferro." },
+            new Entry { Title = "O ferreiro", Text = "Um morador com martelo pode virar ferreiro: na forja, minério e carvão viram barras; na bigorna, ferramentas de ferro." },
             new Entry { Title = "Viajantes", Text = "Uma vila bonita atrai viajantes. Uma barraca de venda vende o que estiver nela; uma cama marcada \"para viajantes\" os faz pernoitar." },
             new Entry { Title = "Onde gastar o ouro", Text = "Com moedas sobrando: uma festa da colheita anima todos, um mestre ensina um ofício em dobro, uma cidade amiga aceita encomendas raras." },
             new Entry { Title = "Treinar", Text = "Um boneco de treino ou uma bancada de aprendiz deixam quem está à toa praticar o ofício, até ficar experiente." },
@@ -97,9 +97,9 @@ namespace Hearth.Village
         {
             switch (guide)
             {
-                case 0: return SomeVillager(em, v => v.Profession == Profession.Miner);
+                case 0: return Any<ConstructionSite>(em);
                 case 1: return SomeVillager(em, v => v.Profession == Profession.Carpenter && Professions.Level(v.Experience) >= 1);
-                case 2: return SomeVillager(em, v => v.Profession == Profession.Miner && Professions.Level(v.Experience) >= 1);
+                case 2: return SomeVillager(em, v => v.Profession == Profession.Smith && Professions.Level(v.Experience) >= 1);
                 case 3: return Travellers.Beauty(em) >= 5f;
                 case 4: return em.GetComponentData<Treasury>(Colony.Ensure(em)).Coins >= 250;
                 default: return People(em) >= 6;

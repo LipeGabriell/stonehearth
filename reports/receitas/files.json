@@ -1,0 +1,486 @@
+[
+{
+"as": "index.html",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\index.html"
+},
+{
+"as": "icons/Apple.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Apple.png"
+},
+{
+"as": "icons/ApplePie.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\ApplePie.png"
+},
+{
+"as": "icons/Axe.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Axe.png"
+},
+{
+"as": "icons/Bandage.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Bandage.png"
+},
+{
+"as": "icons/Bed.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Bed.png"
+},
+{
+"as": "icons/Berries.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Berries.png"
+},
+{
+"as": "icons/Bow.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Bow.png"
+},
+{
+"as": "icons/Bread.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Bread.png"
+},
+{
+"as": "icons/BronzeBar.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\BronzeBar.png"
+},
+{
+"as": "icons/Candle.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Candle.png"
+},
+{
+"as": "icons/Carrot.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Carrot.png"
+},
+{
+"as": "icons/Chain.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Chain.png"
+},
+{
+"as": "icons/Chair.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Chair.png"
+},
+{
+"as": "icons/Chest.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Chest.png"
+},
+{
+"as": "icons/Chisel.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Chisel.png"
+},
+{
+"as": "icons/Clay.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Clay.png"
+},
+{
+"as": "icons/ClayBrick.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\ClayBrick.png"
+},
+{
+"as": "icons/Cloth.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Cloth.png"
+},
+{
+"as": "icons/Coal.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Coal.png"
+},
+{
+"as": "icons/Compass.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Compass.png"
+},
+{
+"as": "icons/CopperBar.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\CopperBar.png"
+},
+{
+"as": "icons/CopperOre.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\CopperOre.png"
+},
+{
+"as": "icons/Corn.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Corn.png"
+},
+{
+"as": "icons/Crate.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Crate.png"
+},
+{
+"as": "icons/Crook.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Crook.png"
+},
+{
+"as": "icons/DarkStone.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\DarkStone.png"
+},
+{
+"as": "icons/Dye.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Dye.png"
+},
+{
+"as": "icons/Egg.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Egg.png"
+},
+{
+"as": "icons/Fish.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Fish.png"
+},
+{
+"as": "icons/FishingRod.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\FishingRod.png"
+},
+{
+"as": "icons/Flax.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Flax.png"
+},
+{
+"as": "icons/Flour.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Flour.png"
+},
+{
+"as": "icons/GoldOre.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\GoldOre.png"
+},
+{
+"as": "icons/Grain.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Grain.png"
+},
+{
+"as": "icons/Hammer.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Hammer.png"
+},
+{
+"as": "icons/Helmet.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Helmet.png"
+},
+{
+"as": "icons/HerbalTea.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\HerbalTea.png"
+},
+{
+"as": "icons/Herbs.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Herbs.png"
+},
+{
+"as": "icons/Hoe.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Hoe.png"
+},
+{
+"as": "icons/Honey.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Honey.png"
+},
+{
+"as": "icons/IronAxe.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\IronAxe.png"
+},
+{
+"as": "icons/IronBar.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\IronBar.png"
+},
+{
+"as": "icons/IronOre.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\IronOre.png"
+},
+{
+"as": "icons/IronPickaxe.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\IronPickaxe.png"
+},
+{
+"as": "icons/Ladle.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Ladle.png"
+},
+{
+"as": "icons/Lantern.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Lantern.png"
+},
+{
+"as": "icons/Log.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Log.png"
+},
+{
+"as": "icons/Meat.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Meat.png"
+},
+{
+"as": "icons/Mushroom.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Mushroom.png"
+},
+{
+"as": "icons/Orange.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Orange.png"
+},
+{
+"as": "icons/Pickaxe.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Pickaxe.png"
+},
+{
+"as": "icons/Plank.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Plank.png"
+},
+{
+"as": "icons/Pot.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Pot.png"
+},
+{
+"as": "icons/Pumpkin.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Pumpkin.png"
+},
+{
+"as": "icons/RoastFish.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\RoastFish.png"
+},
+{
+"as": "icons/Sandstone.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Sandstone.png"
+},
+{
+"as": "icons/Sapling.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Sapling.png"
+},
+{
+"as": "icons/Saw.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Saw.png"
+},
+{
+"as": "icons/Shield.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Shield.png"
+},
+{
+"as": "icons/SilverOre.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\SilverOre.png"
+},
+{
+"as": "icons/Smoker.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Smoker.png"
+},
+{
+"as": "icons/Snare.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Snare.png"
+},
+{
+"as": "icons/Spatula.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Spatula.png"
+},
+{
+"as": "icons/Spindle.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Spindle.png"
+},
+{
+"as": "icons/Stew.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Stew.png"
+},
+{
+"as": "icons/Stone.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Stone.png"
+},
+{
+"as": "icons/StoneBrick.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\StoneBrick.png"
+},
+{
+"as": "icons/Sword.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Sword.png"
+},
+{
+"as": "icons/Table.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Table.png"
+},
+{
+"as": "icons/TinOre.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\TinOre.png"
+},
+{
+"as": "icons/Trophy.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Trophy.png"
+},
+{
+"as": "icons/Turnip.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Turnip.png"
+},
+{
+"as": "icons/Vase.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Vase.png"
+},
+{
+"as": "icons/Vest.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Vest.png"
+},
+{
+"as": "icons/Wax.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Wax.png"
+},
+{
+"as": "icons/Wheelbarrow.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Wheelbarrow.png"
+},
+{
+"as": "icons/Wool.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\Wool.png"
+},
+{
+"as": "icons/part-Anvil.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Anvil.png"
+},
+{
+"as": "icons/part-ApprenticeBench.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-ApprenticeBench.png"
+},
+{
+"as": "icons/part-Bed.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Bed.png"
+},
+{
+"as": "icons/part-Beehive.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Beehive.png"
+},
+{
+"as": "icons/part-ChainSprocket.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-ChainSprocket.png"
+},
+{
+"as": "icons/part-Chair.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Chair.png"
+},
+{
+"as": "icons/part-Chest.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Chest.png"
+},
+{
+"as": "icons/part-ClothBanner.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-ClothBanner.png"
+},
+{
+"as": "icons/part-Crate.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Crate.png"
+},
+{
+"as": "icons/part-Door.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Door.png"
+},
+{
+"as": "icons/part-Fence.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Fence.png"
+},
+{
+"as": "icons/part-FlowerPot.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-FlowerPot.png"
+},
+{
+"as": "icons/part-Forge.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Forge.png"
+},
+{
+"as": "icons/part-Fountain.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Fountain.png"
+},
+{
+"as": "icons/part-Gate.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Gate.png"
+},
+{
+"as": "icons/part-Gearbox.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Gearbox.png"
+},
+{
+"as": "icons/part-HandCrank.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-HandCrank.png"
+},
+{
+"as": "icons/part-Kiln.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Kiln.png"
+},
+{
+"as": "icons/part-Lamp.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Lamp.png"
+},
+{
+"as": "icons/part-LampPost.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-LampPost.png"
+},
+{
+"as": "icons/part-Loom.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Loom.png"
+},
+{
+"as": "icons/part-MarketStall.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-MarketStall.png"
+},
+{
+"as": "icons/part-MasonBench.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-MasonBench.png"
+},
+{
+"as": "icons/part-Millstone.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Millstone.png"
+},
+{
+"as": "icons/part-Oven.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Oven.png"
+},
+{
+"as": "icons/part-Rug.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Rug.png"
+},
+{
+"as": "icons/part-Sawmill.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Sawmill.png"
+},
+{
+"as": "icons/part-Shaft.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Shaft.png"
+},
+{
+"as": "icons/part-Shrine.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Shrine.png"
+},
+{
+"as": "icons/part-Smelter.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Smelter.png"
+},
+{
+"as": "icons/part-Statue.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Statue.png"
+},
+{
+"as": "icons/part-Strongbox.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Strongbox.png"
+},
+{
+"as": "icons/part-Table.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Table.png"
+},
+{
+"as": "icons/part-TrainingDummy.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-TrainingDummy.png"
+},
+{
+"as": "icons/part-Trap.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Trap.png"
+},
+{
+"as": "icons/part-TrophyStand.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-TrophyStand.png"
+},
+{
+"as": "icons/part-Vase.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Vase.png"
+},
+{
+"as": "icons/part-VerticalShaft.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-VerticalShaft.png"
+},
+{
+"as": "icons/part-VillageHearth.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-VillageHearth.png"
+},
+{
+"as": "icons/part-Watchtower.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Watchtower.png"
+},
+{
+"as": "icons/part-WaterWheel.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-WaterWheel.png"
+},
+{
+"as": "icons/part-Window.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Window.png"
+},
+{
+"as": "icons/part-Workbench.png",
+"path": "D:\\Projetos\\stonehearth\\reports\\receitas\\icons\\part-Workbench.png"
+}
+]

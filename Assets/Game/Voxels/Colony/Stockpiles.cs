@@ -30,10 +30,25 @@ namespace Hearth.Village
             return n;
         }
 
+        public static float AverageUnitCost(DynamicBuffer<StockpileSlot> slots, Item item)
+        {
+            int count = 0;
+            float total = 0f;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                StockpileSlot slot = slots[i];
+                if (slot.Count <= 0 || slot.Item != item) continue;
+                total += (slot.UnitCost > 0f ? slot.UnitCost : ItemCatalog.Value(item)) * slot.Count;
+                count += slot.Count;
+            }
+            return count > 0 ? total / count : ItemCatalog.Value(item);
+        }
+
         /// <summary>Fill stacks of the same item first, then empty slots. Returns how many went in.</summary>
-        public static int Deposit(DynamicBuffer<StockpileSlot> slots, Item item, int count, int perSlot = Stockpile.SlotCapacity)
+        public static int Deposit(DynamicBuffer<StockpileSlot> slots, Item item, int count, int perSlot = Stockpile.SlotCapacity, float unitCost = -1f)
         {
             int left = count;
+            if (unitCost < 0f) unitCost = ItemCatalog.Value(item);
             for (int pass = 0; pass < 2 && left > 0; pass++)
             {
                 for (int i = 0; i < slots.Length && left > 0; i++)
@@ -45,6 +60,7 @@ namespace Hearth.Village
                     if (put <= 0) continue;
                     // What comes in is fresh: the stack's age is mixed by count.
                     s.Spoil = s.Count > 0 ? s.Spoil * s.Count / (s.Count + put) : 0f;
+                    s.UnitCost = s.Count > 0 ? (s.UnitCost * s.Count + unitCost * put) / (s.Count + put) : unitCost;
                     s.Item = item;
                     s.Count += put;
                     slots[i] = s;
@@ -96,9 +112,9 @@ namespace Hearth.Village
         }
 
         /// <summary>The storage of a chest or crate standing at an anchor.</summary>
-        public static Entity CreateContainer(EntityManager em, Entity container, int3 anchor, int perSlot, bool protect)
+        public static Entity CreateContainer(EntityManager em, Entity container, int3 anchor, int perSlot, bool protect, int slotCount = 1)
         {
-            Entity e = Create(em, anchor, new int2(1, 1));
+            Entity e = Create(em, anchor, new int2(math.max(1, slotCount), 1));
             em.SetName(e, "Container");
             Stockpile sp = em.GetComponentData<Stockpile>(e);
             sp.SlotLimit = perSlot;
@@ -181,7 +197,8 @@ namespace Hearth.Village
                 MechanicalPart p = em.GetComponentData<MechanicalPart>(part);
                 if (!IsContainer(p.Kind) || linked.Contains(part) || !MechanicsSystem.IsBuilt(em, part)) continue;
                 Entity made = StockpileOps.CreateContainer(em, part, p.Anchor,
-                    p.Kind == PartKind.Chest ? ChestPerSlot : p.Kind == PartKind.MarketStall ? StallPerSlot : CratePerSlot, p.Kind == PartKind.Chest);
+                    p.Kind == PartKind.Chest ? ChestPerSlot : p.Kind == PartKind.MarketStall ? StallPerSlot : CratePerSlot,
+                    p.Kind == PartKind.Chest, p.Kind == PartKind.MarketStall ? 8 : 1);
                 if (p.Kind == PartKind.MarketStall)
                 {
                     // A stall takes what travellers like (dishes, bread, furniture) first; the player can change it.

@@ -295,6 +295,8 @@ namespace Hearth.Village
 
         static void FillKit(DynamicBuffer<StockpileSlot> slots, StartKit kit, out int coins)
         {
+            // The carpenter's first workbench is supplied as a stored item; placing it is the player's choice.
+            StockpileOps.Deposit(slots, Item.Workbench, 1);
             switch (kit)
             {
                 case StartKit.Plenty:
@@ -354,8 +356,7 @@ namespace Hearth.Village
             em.SetComponentData(colony, new ColonyBanner { Cell = banner });
             em.SetComponentData(colony, new Treasury { Coins = 60 });
 
-            // The player plants the banner wherever the ground holds it, so the kit, the bench and
-            // the settlers take the usual spots when they fit and the nearest ones that do when not.
+            // The kit and settlers take the usual spots when they fit, and the nearest clear ones otherwise.
             var pileSize = new int2(5, 4);
             VoxelReader reader = VoxelReader.Create(em);
             int3 pileMin = PileSpot(ref reader, banner, pileSize);
@@ -366,13 +367,6 @@ namespace Hearth.Village
             em.SetComponentData(colony, new Treasury { Coins = coins });
             if (em.HasComponent<ColonyOrigin>(colony)) em.SetComponentData(colony, new ColonyOrigin { Origin = origin });
             else em.AddComponentData(colony, new ColonyOrigin { Origin = origin });
-
-            // A workbench to start with, so wood can become planks from day one.
-            using (var mechanics = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicsState)))
-            {
-                if (!mechanics.IsEmpty)
-                    PlaceWorkbench(em, ref reader, banner, pileMin, pileSize);
-            }
 
             settlers ??= RollCandidates(seed, villagers);
             reader = VoxelReader.Create(em);
@@ -439,34 +433,6 @@ namespace Hearth.Village
                 if (below == BlockIds.Log || below == BlockIds.OakLeaves || below == BlockIds.PineLeaves) return false;
             }
             return true;
-        }
-
-        /// <summary>The first workbench: its usual place by the banner, or the nearest one that fits
-        /// clear of the banner and the stockpile.</summary>
-        static void PlaceWorkbench(EntityManager em, ref VoxelReader w, int3 banner, int3 pileMin, int2 pileSize)
-        {
-            const Hearth.Voxels.Mechanics.PartKind kind = Hearth.Voxels.Mechanics.PartKind.Workbench;
-            int3 usual = banner + new int3(-3, 0, -3);
-            if (Hearth.Voxels.Mechanics.MechanicsApi.TryPlace(em, kind, usual, 0, out _) == Hearth.Voxels.Mechanics.PlaceError.None
-                || !w.IsLoaded(banner))
-                return;
-            var cells = new NativeList<int3>(16, Allocator.Temp);
-            foreach (int2 c in Rings(usual.xz, 8))
-            {
-                if (!Nav.TryStandNear(ref w, c, banner.y, 4, out int3 anchor)) continue;
-                cells.Clear();
-                Hearth.Voxels.Mechanics.PartCatalog.Footprint(kind, anchor, 0, cells);
-                bool clear = true;
-                foreach (int3 cell in cells)
-                {
-                    bool inPile = math.all(cell.xz >= pileMin.xz - 1) && math.all(cell.xz <= pileMin.xz + pileSize);
-                    bool atBanner = math.abs(cell.x - banner.x) <= 1 && math.abs(cell.z - banner.z) <= 1;
-                    clear &= !inPile && !atBanner;
-                }
-                if (clear && Hearth.Voxels.Mechanics.MechanicsApi.TryPlace(em, kind, anchor, 0, out _) == Hearth.Voxels.Mechanics.PlaceError.None)
-                    break;
-            }
-            cells.Dispose();
         }
 
         /// <summary>Somewhere a villager can stand: the spot itself, or the nearest walkable one.</summary>

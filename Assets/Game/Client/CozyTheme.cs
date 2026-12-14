@@ -218,6 +218,7 @@ namespace Hearth.Client
                 Hearth.Voxels.Construction.Item.Spatula => ("icons/hand", Hex(0xB0885C)),
                 Hearth.Voxels.Construction.Item.Smoker => ("icons/campfire", Hex(0xBE8250)),
                 Hearth.Voxels.Construction.Item.Chain => ("icons/ore", Hex(0x6E7078)),
+                Hearth.Voxels.Construction.Item.Workbench => ("items/hammer", Hex(0x9C764E)),
                 Hearth.Voxels.Construction.Item.Crate => ("icons/pouch", Hex(0xC8A068)),
                 Hearth.Voxels.Construction.Item.Table => ("items/table", Color.white),
                 _ => ("items/chair", Color.white),

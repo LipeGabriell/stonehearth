@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aconchego: o que já dá para jogar</title>
+<meta name="claude:search" content="Resumo ilustrado de tudo o que já está implementado no Aconchego, um jogo de colônia em voxels no espírito do Stonehearth: mundo, aldeões, ofícios, construção, produção, vizinhos, defesa e expedições. Traz capturas do jogo, atalhos de teclado, números de desempenho e um roteiro de teste com caixas de marcar. Visual de madeira escura e mel, como a interface do jogo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#e8dcc0,#241c17);--panel:light-dark(#f3e9d2,#3a2a22);--wood:light-dark(#5a4334,#5a4334);
+--ink:light-dark(#3b2a1e,#f3e9d2);--soft:light-dark(#5a4533,#c9b99c);--moss:#5f6b45;--honey:light-dark(#9a6a10,#f0c24f);
+--line:light-dark(#cdb98e,#5a4334);--tile:light-dark(#efe3c8,#2e2925)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,52px);font-weight:800;color:var(--honey)}
+h2{font-size:clamp(26px,3.4vw,36px);font-weight:800;color:var(--honey);margin-bottom:.35em}
+h3{font-size:20px;font-weight:800;margin:1.1em 0 .3em}
+p{margin:.4em 0 .8em;max-width:70ch}
+a{color:var(--honey)}
+img{max-width:100%;display:block;border-radius:12px;border:3px solid var(--wood)}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:#241c17;color:#f3e9d2}
+.hero h1{color:#f0c24f}
+.hero .grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,40px);align-items:center}
+.hero p{color:#e8dcc0;font-size:17.5px}
+.lead{font-size:18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{background:#5f6b45;color:#f3e9d2;border-radius:999px;padding:4px 12px;font-weight:800;font-size:14px}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:22px}
+.fig{background:#3a2a22;border:2px solid #5a4334;border-radius:12px;padding:10px 12px}
+.fig b{display:block;font-family:"Baloo 2",sans-serif;font-size:30px;color:#f0c24f;line-height:1}
+.fig span{font-size:14px;color:#c9b99c}
+nav.scroll{position:sticky;top:0;z-index:5;background:var(--wood);display:flex;gap:6px;padding:8px max(5vw,16px);white-space:nowrap}
+nav.scroll a{color:#f3e9d2;text-decoration:none;font-weight:800;padding:8px 12px;border-radius:8px;font-size:15px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:#5f6b45;outline:none}
+section{border-top:3px solid var(--line)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(18px,3vw,36px);align-items:start}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:14px}
+.card{background:var(--panel);border:3px solid var(--line);border-radius:14px;padding:14px 16px}
+.card h3{margin-top:0;color:var(--ink)}
+.card ul,.list{margin:.3em 0 0;padding-left:1.1em}
+.card li,.list li{margin:.25em 0}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--soft);margin-top:6px}
+.trades{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:12px}
+.trade{background:var(--tile);border:2px solid var(--line);border-radius:10px;padding:8px 12px}
+.trade b{display:block;font-family:"Baloo 2",sans-serif;font-size:18px}
+.trade span{font-size:14px;color:var(--soft)}
+.trade.hidden{border-style:dashed}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 16px;margin-top:10px}
+.key{display:flex;gap:10px;align-items:center;font-size:15px}
+kbd{font-family:"Baloo 2",sans-serif;font-weight:800;background:var(--wood);color:#f3e9d2;border-radius:7px;padding:1px 9px;min-width:34px;text-align:center;border-bottom:3px solid #241c17}
+.perf{display:grid;gap:10px;margin-top:12px}
+.row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr) auto;gap:12px;align-items:center}
+.bar{height:16px;background:var(--tile);border-radius:999px;border:2px solid var(--line);overflow:hidden;position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:#5f6b45;border-radius:999px}
+.bar i.before{background:#e2735a;opacity:.55}
+.row small{color:var(--soft)}
+.note{background:var(--panel);border-left:6px solid #5f6b45;border-radius:10px;padding:10px 14px;margin:12px 0}
+.check{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+.check label{display:flex;gap:12px;align-items:flex-start;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer;min-height:44px}
+.check input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#5f6b45}
+.check input:checked+span{color:var(--soft);text-decoration:line-through}
+.check span b{font-weight:800}
+#progress{font-family:"Baloo 2",sans-serif;font-size:20px;color:var(--honey)}
+.gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+@media(max-width:900px){.hero .grid,.two{grid-template-columns:minmax(0,1fr)}.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.gallery{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="wrap grid">
+    <div>
+      <h1>Aconchego: o que já dá para jogar</h1>
+      <p class="lead">A fila inteira está feita e testada: 246 testes automáticos passando, as animações conferidas voxel a voxel e as capturas da vila geradas pelo próprio jogo. Abaixo, cada sistema em poucas linhas, com o que olhar quando você abrir o .exe.</p>
+      <div class="chips"><span class="chip">19 ofícios</span><span class="chip">76 itens</span><span class="chip">Defesa com morte</span><span class="chip">Saves com nome</span><span class="chip">Atalhos configuráveis</span></div>
+      <div class="figs">
+        <div class="fig"><b>246</b><span>testes passando</span></div>
+        <div class="fig"><b>3,8 ms</b><span>por quadro, 40 aldeões em 4×</span></div>
+        <div class="fig"><b>0,4 s</b><span>para carregar uma vila de 40</span></div>
+        <div class="fig"><b>10</b><span>fases da fila concluídas</span></div>
+      </div>
+    </div>
+    <figure><img src="img/vila.jpg" alt="A vila no primeiro dia: estandarte, fogueira, plantação, estoque e a primeira casa sendo construída, com a barra de comandos embaixo"><figcaption style="color:#c9b99c">Primeiro dia: a primeira casa em obra, a plantação, o estoque cercado e a barra de comandos.</figcaption></figure>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Seções">
+  <a href="#comeco">Começo</a><a href="#mundo">Mundo</a><a href="#aldeoes">Aldeões</a><a href="#oficios">Ofícios</a><a href="#construcao">Construção</a><a href="#producao">Produção</a><a href="#campo">Campo e bichos</a><a href="#vila">Vila e vizinhos</a><a href="#defesa">Defesa</a><a href="#atalhos">Atalhos</a><a href="#desempenho">Desempenho</a><a href="#falta">O que falta</a><a href="#roteiro">Roteiro de teste</a>
+</nav>
+
+<main>
+<section id="comeco" class="band"><div class="wrap two">
+  <div>
+    <h2>O começo já se escolhe do jeito do Stonehearth</h2>
+    <p>Um jogo novo abre o mapa para você fincar o estandarte em chão firme, com nota de cada região. Depois vem o embarque:</p>
+    <ul class="list">
+      <li><b>Colonos:</b> sorteia candidatos, você escolhe 4 e pode sortear um por vez de novo; cada um tem traço, atributos e aparência própria.</li>
+      <li><b>Kit inicial</b> e <b>origem</b>: gente do vale (fazendeiros mais rápidos), das montanhas (mineiros, mais pedra) ou da costa (mercadores mais frequentes).</li>
+      <li><b>Tamanho do mundo</b> (e quantos vizinhos) e <b>ataques</b>: Pacífico (sem orcs), Normal ou Desafiador.</li>
+      <li><b>Nova expedição</b>: reembarcar levando um veterano com o ofício e a experiência.</li>
+      <li><b>Saves com nome</b> e salvamento automático separado; saves antigos continuam abrindo.</li>
+    </ul>
+  </div>
+  <figure><img src="img/aldeoes.jpg" alt="Fileira de aldeões, um de cada ofício, com roupas e ferramentas diferentes"><figcaption>Cada ofício tem roupa, chapéu e ferramenta próprios.</figcaption></figure>
+</div></section>
+
+<section id="mundo" class="band"><div class="wrap">
+  <h2>Um mundo de patamares, rios e cavernas que muda com as estações</h2>
+  <div class="two">
+    <div class="cards" style="margin-top:0">
+      <div class="card"><h3>Terreno</h3><ul><li>Patamares com paredões, como no Stonehearth; o aldeão sobe e desce até 2 blocos.</li><li>Mar, rios com água de verdade, nascentes.</li><li>Estratos na rocha; pedra comum, escura e arenito, cada uma com seu tijolo.</li><li>Argila sob a grama nas margens dos rios.</li></ul></div>
+      <div class="card"><h3>Subsolo</h3><ul><li>Cavernas para descobrir, avisadas uma vez no diário.</li><li>Veios de carvão, cobre, ferro, ouro, estanho e prata, escondidos até alguém ver.</li><li>Ver andar por andar com <kbd>[</kbd> e <kbd>]</kbd>.</li></ul></div>
+      <div class="card"><h3>Vida e tempo</h3><ul><li>Carvalhos, pinheiros, bétulas, macieiras e laranjeiras; arbustos de frutinhas, cogumelos e flores.</li><li>Cervos e coelhos soltos pelo mapa.</li><li>Quatro estações, chuva, tempestade, neve, neblina e vento, com previsão de 3 dias.</li><li>Noite de verdade, com lanternas.</li></ul></div>
+    </div>
+    <div style="display:grid;gap:12px">
+      <figure><img src="img/caverna.jpg" alt="Vista do subsolo com uma caverna explorada"><figcaption>Andar por andar: uma caverna explorada.</figcaption></figure>
+      <figure><img src="img/noite.jpg" alt="A vila à noite com o diário aberto"><figcaption>À noite, com o diário aberto: o que aconteceu no dia, filtrado por tipo.</figcaption></figure>
+    </div>
+  </div>
+</div></section>
+
+<section id="aldeoes" class="band"><div class="wrap two">
+  <div>
+    <h2>Os aldeões têm motivos legíveis para tudo</h2>
+    <ul class="list">
+      <li><b>Necessidades:</b> fome, energia, saúde e ânimo em 5 níveis. O ânimo vem de pensamentos que aparecem na ficha (dormiu na própria cama, comeu à mesa, conversou, a praça bonita, luto…).</li>
+      <li><b>Atributos</b> de mente, corpo e espírito (como no wiki do Stonehearth), traços de personalidade e gostos: comida favorita, elogios e queixas no diário.</li>
+      <li><b>Ficha</b> com fila de tarefas, motivo de estar parado, nome sobre a cabeça (<kbd>N</kbd> mostra todos), seguir com a câmera (<kbd>G</kbd>).</li>
+      <li><b>Prefeito</b>, <b>famílias e crianças</b> (dias felizes seguidos trazem um filho), <b>mascotes</b> com nome, <b>doenças leves</b> com chá de ervas e <b>enfermaria</b>.</li>
+      <li><b>Feitos e títulos:</b> cada árvore, bloco, peça feita, colheita, peixe, orc derrotado ou ferido tratado conta. Com o bastante, o aldeão ganha um título (“Lenhador de mão cheia” com 50 árvores) na ficha e no diário.</li>
+      <li><b>Folga:</b> fogueira, espreguiçar, conversar, mesa; ninguém recusa trabalho por estar triste.</li>
+    </ul>
+  </div>
+  <div style="display:grid;gap:12px">
+    <figure><img src="img/ficha.jpg" alt="Ficha do aldeão com atributos, barras de necessidade e pensamentos"><figcaption>A ficha: atributos, necessidades, pensamentos, trocar de ofício.</figcaption></figure>
+    <figure><img src="img/cidadaos.jpg" alt="Lista de moradores ordenável"><figcaption>Lista de moradores, ordenável, com a matriz de trabalhos.</figcaption></figure>
+  </div>
+</div></section>
+
+<section id="oficios" class="band"><div class="wrap">
+  <h2>Dezenove ofícios, e quem pega a ferramenta assume o ofício</h2>
+  <p>A troca é pela ficha: com a ferramenta no estoque, o aldeão vai buscá-la. A experiência do ofício antigo fica guardada. Há níveis (aprendiz, experiente, mestre), treino no boneco e na bancada de aprendiz, mestre visitante que dobra a experiência por um dia e ferramentas de ferro mais rápidas.</p>
+  <div class="trades" id="trades"></div>
+</div></section>
+
+<section id="construcao" class="band"><div class="wrap two">
+  <div>
+    <h2>Construir é arrastar, e os aldeões levantam andaime sozinhos</h2>
+    <ul class="list">
+      <li><b>Cômodo de tamanho livre:</b> arraste de 5 a 31 blocos. Escolha o telhado (duas águas, quatro águas, plano ou nenhum) e deixe lados abertos para varanda; ficam os postes e uma viga.</li>
+      <li><b>Sobrado</b> com escada por dentro, e <b>ferramenta de telhado</b> para cobrir paredes que já existem.</li>
+      <li><b>Paredes</b> de madeira, tijolo de pedra, pedra escura, arenito ou tijolo de barro; parede reta, desmontar uma parede só.</li>
+      <li><b>Casa pronta:</b> abrir porta ou janela nova, fechar abertura.</li>
+      <li><b>Blocos soltos</b> (<kbd>Ctrl</kbd>+<kbd>Z</kbd> desfaz, <kbd>Enter</kbd> encomenda), <b>plantas salvas</b> que giram com <kbd>R</kbd>, <b>escadas</b> em paredão (<kbd>L</kbd>), <b>estradas</b> que aceleram, <b>cercas e portões</b>.</li>
+      <li><b>Prévia</b> com medidas, custo e o motivo quando não dá (partes soltas aparecem em vermelho). <kbd>V</kbd> mostra as casas sem telhado.</li>
+    </ul>
+  </div>
+  <figure><img src="img/vila-perto.jpg" alt="Casa em construção vista de perto, com andaime"><figcaption>Obra de perto: andaime, material chegando, a casa subindo.</figcaption></figure>
+</div></section>
+
+<section id="producao" class="band"><div class="wrap two">
+  <figure><img src="img/oficina.jpg" alt="Oficinas com aldeões trabalhando nas bancadas"><figcaption>Oficinas: cada artesão na sua bancada.</figcaption></figure>
+  <div>
+    <h2>Produção por pedidos, estoque que se organiza e comida que estraga</h2>
+    <ul class="list">
+      <li><b>Bancadas:</b> carpinteiro, forno, moinho, serraria, forja, bigorna, pedreiro, tear e forno de oleiro. Pedidos “uma vez” ou “manter estoque”, com fila e prioridade temporária.</li>
+      <li><b>Qualidade</b> dos itens feitos (comum a obra-prima) soma beleza e preço.</li>
+      <li><b>Estoque</b> com filtros e prioridade, aviso de cheio, baús e caixotes, carrinho de mão, pilhas que mostram madeira, feno e moedas.</li>
+      <li><b>Comida</b> que estraga (mais rápido na pilha onde os ratos estão; baú protege; <b>potes de barro</b> fazem durar até o dobro), refeições variadas com efeito até dormir, lanche para quem trabalha longe.</li>
+      <li><b>Bronze, ferro e cobre</b>: minério → barra → ferramenta, elmo, bússola.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section id="campo" class="band"><div class="wrap">
+  <h2>Campo e bichos rendem comida, lã, mel e companhia</h2>
+  <div class="cards">
+    <div class="card"><h3>Lavouras</h3><ul><li>Campo por arrasto (<kbd>F</kbd>) com cultura escolhida: trigo, cenoura, nabo, milho, abóbora, linho, flor de tinta.</li><li>Pousio respeitado; sementes e mudas; o fazendeiro experiente planta árvores onde você marcar.</li></ul></div>
+    <div class="card"><h3>Criação</h3><ul><li>Galinheiro (ovos) e pasto de ovelhas (lã), com o pastor cuidando do excedente: vender ou abater, com limite do pasto.</li><li>Colmeias que enchem conforme as flores em volta (mel e cera).</li></ul></div>
+    <div class="card"><h3>Pesca e caça cozy</h3><ul><li>Pescador na água, assado de peixe.</li><li>Caçador com laços: soltar, virar mascote ou carne, você escolhe na janela da cidade.</li></ul></div>
+  </div>
+</div></section>
+
+<section id="vila" class="band"><div class="wrap two">
+  <div>
+    <h2>A vila cresce em título, e os vizinhos comerciam e fazem tratado</h2>
+    <ul class="list">
+      <li><b>Título da vila:</b> Acampamento → Aldeia → Vila → Cidade, por pontos (moradores, casas, estoque, metas, ânimo, praça) e um marco construído (fogueira da vila, santuário). Em cada subida, um caminho à sua escolha.</li>
+      <li><b>Metas</b> com recompensa, incluindo três escondidas que aparecem como “???”.</li>
+      <li><b>Vizinhos</b> (<kbd>T</kbd>): mercadores com nome que voltam, preço pela relação, pedidos e <b>tratado de comércio</b> com os amigos; encomenda rara.</li>
+      <li><b>Gente nova:</b> ficha do imigrante antes de aceitar, viajantes com pousada, barraca de venda, encontros com escolhas.</li>
+      <li><b>Onde gastar ouro:</b> festa da colheita, chamar um mestre e a <b>praça</b>: estátua (150 moedas) e chafariz (100). Os dois embelezam, somam pontos e dão um pensamento bom a quem passa.</li>
+      <li><b>Beleza</b> dos cômodos em estrelas, que mexe no ânimo.</li>
+    </ul>
+  </div>
+  <div style="display:grid;gap:12px">
+    <figure><img src="img/cidade.jpg" alt="Janela da cidade com pontos, título, gastos e obras"><figcaption>A janela da cidade: título, pontos (com a praça), gastos e obras.</figcaption></figure>
+    <figure><img src="img/metas.jpg" alt="Lista de metas da vila"><figcaption>Metas da vila.</figcaption></figure>
+  </div>
+</div></section>
+
+<section id="defesa" class="band"><div class="wrap">
+  <h2>Os orcs avisam antes de vir, e quem cai pode morrer</h2>
+  <div class="two">
+    <div>
+      <ul class="list">
+        <li><b>Aviso:</b> batedores avisam umas 6 horas antes (12 com torre de vigia). Dá para pagar um <b>pedágio</b> de 60 moedas e adiar dois dias.</li>
+        <li><b>Orcs:</b> o comum rouba as pilhas e derruba quem estiver no caminho; o escalador põe escada no muro; o cavador abre a parede (madeira rápido, pedra devagar); o chefe deixa um <b>troféu</b>; o <b>sequestrador</b> (capuz escuro, saco nas costas) leva quem estiver caído.</li>
+        <li><b>Lutadores:</b> guarda (espada), arqueiro (de longe) e cavaleiro (aguenta mais), com elmo e colete do ferreiro. Posturas defensiva, agressiva ou recuar, ponto de reunião e <b>alerta</b> que manda os outros para debaixo de um teto (<kbd>U</kbd> abre a Defesa).</li>
+        <li><b>Feridos:</b> quem cai tem 12 horas para ser tratado pelo curandeiro ou com ataduras, senão morre. Um orc sobre alguém caído sem lutador perto acaba com ele.</li>
+        <li><b>Sequestro:</b> derrubar o sequestrador no caminho faz ele largar a pessoa. No acampamento, 36 horas para pagar 90 moedas de resgate ou mandar os lutadores; se o prazo vence, os orcs matam.</li>
+        <li><b>Morte:</b> luto na vila por 3 dias; cama, parceiro e cargo de prefeito ficam livres. Fome e frio não matam.</li>
+      </ul>
+    </div>
+    <figure><img src="img/monumentos-orcs.jpg" alt="Estátua, chafariz, um orc comum e o orc sequestrador com o saco vazio e cheio"><figcaption>Estátua e chafariz da praça; o orc comum e o sequestrador, de saco vazio e cheio.</figcaption></figure>
+  </div>
+  <h3>Expedições</h3>
+  <p>O cartógrafo (bússola) parte além da borda do mapa por dois dias, volta com achados (minério, ervas, mudas, cogumelos) e a região fica conhecida. Durante a viagem ele não come nem trabalha na vila.</p>
+  <h3>Oleiro e tecelão</h3>
+  <p>A argila sai cavando as margens dos rios. O oleiro faz tijolo de barro, pote e vaso pintado no forno de oleiro; o tecelão faz tecido de linho ou de lã e ataduras no tear. O carpinteiro faz a espátula e o fuso que dão os dois ofícios.</p>
+  <figure><img src="img/oleiro-tecelao.jpg" alt="Modelos do tear, forno de oleiro, vaso pintado, estandarte de tecido e os itens de argila e tecido"><figcaption>Tear, forno de oleiro, vaso, estandarte de tecido, e os itens: argila, tijolo, vaso, pote, tecido, fuso e espátula.</figcaption></figure>
+</div></section>
+
+<section id="atalhos" class="band"><div class="wrap">
+  <h2>Atalhos de teclado (todos podem ser trocados no menu)</h2>
+  <div class="keys" id="keys"></div>
+</div></section>
+
+<section id="desempenho" class="band"><div class="wrap two">
+  <div>
+    <h2>O jogo cabe folgado num quadro, mas ainda tem picos com 40 aldeões</h2>
+    <p>Medido nos testes de estresse, no editor do Unity, no seu PC. A meta de 60 fps dá 16 ms por quadro; as barras vão até 20 ms.</p>
+    <div class="perf" id="perf"></div>
+  </div>
+  <div>
+    <div class="note"><b>Picos que restam:</b> com 40 aldeões, cerca de 34 de 2700 quadros passam de 16 ms (meta: até 8). Vêm de buscas de caminho para lugares sem acesso (topos de patamar sem escada). As <b>ilhas</b> (cada pedaço de chão ligado ganha um número e a busca impossível nem começa) estão implementadas e sendo medidas agora.</div>
+    <div class="note"><b>Requisitos:</b> sem medição do jogo compilado ainda. Estimativa: 4 núcleos e 4 GB de RAM no mínimo, 6 núcleos e 8 GB recomendado; placa de vídeo ainda a medir.</div>
+  </div>
+</div></section>
+
+<section id="falta" class="band"><div class="wrap">
+  <h2>O que ainda não tem, ou tem limite</h2>
+  <div class="cards">
+    <div class="card"><h3>Adiado de propósito</h3><ul><li>Máquinas e água avançadas (Fase 9). Roda d'água, eixos, engrenagens, manivela, moinho e serraria já existem.</li></ul></div>
+    <div class="card"><h3>Não existe ainda</h3><ul><li>Atacar vizinhos e aliança militar (o tratado é só de comércio).</li><li>Morte por fome, frio ou doença.</li></ul></div>
+    <div class="card"><h3>Pode estranhar</h3><ul><li>Muitos topos de patamar perto da vila não têm acesso sem escada; a lenha e a pedra de lá ficam fora de alcance até você pôr uma.</li><li>Pontos do caderno marcados “conversar antes” (magia, orientação em 45°, crescimento das cidades vizinhas) não foram mexidos.</li></ul></div>
+  </div>
+</div></section>
+
+<section id="roteiro" class="band"><div class="wrap">
+  <h2>Roteiro de teste</h2>
+  <p>Marque conforme for testando; as marcas ficam salvas neste navegador. <span id="progress"></span></p>
+  <ul class="check" id="check"></ul>
+  <div class="gallery">
+    <figure><img src="img/baixo.jpg" alt="A vila vista de baixo, rente ao chão"><figcaption>Rente ao chão.</figcaption></figure>
+    <figure><img src="img/objetos.jpg" alt="Os móveis e objetos em voxel lado a lado"><figcaption>Móveis e objetos.</figcaption></figure>
+    <figure><img src="img/moinho.jpg" alt="Moinho movido por eixos"><figcaption>O moinho nos eixos.</figcaption></figure>
+  </div>
+</div></section>
+</main>
+
+<script>
+{
+const trades=[
+ ["Trabalhador","carrega, constrói, cava"],["Lenhador","machado; corta árvores"],["Minerador","picareta; cava e acha veios"],["Fazendeiro","enxada; campos, colmeias, galinhas, mudas"],
+ ["Carpinteiro","serrote; tábuas, móveis, ferramentas"],["Cozinheiro","concha; pão, cozidos, tortas"],["Ferreiro","martelo; barras, ferro, elmo (vem do minerador experiente)"],["Pedreiro","cinzel; tijolos (precisa da bancada)"],
+ ["Pescador","vara; peixe e assado"],["Pastor","cajado; ovelhas, lã e excedente"],["Caçador","laço; solta, adota ou abate"],["Guarda","espada; luta corpo a corpo"],
+ ["Arqueiro","arco; ataca de longe"],["Cavaleiro","escudo; o mais resistente"],["Curandeiro","ataduras; trata feridos sem gastar nada"],["Cartógrafo","bússola; expedições além da borda"],
+ ["Oleiro","espátula; argila no forno de oleiro"],["Tecelão","fuso; tecido no tear"],["Apicultor","fumigador; escondido até a vila colher 50 frutinhas; colhe 50% mais mel",1]
+];
+document.getElementById('trades').innerHTML=trades.map(t=>`<div class="trade${t[2]?' hidden':''}"><b>${t[0]}</b><span>${t[1]}</span></div>`).join('');
+
+const keys=[["I","Cidade"],["C","Moradores"],["B","Construir"],["P","Colocar"],["Z","Zonas"],["K","Ofícios"],["T","Vizinhos"],["J","Diário"],["U","Defesa"],["G","Seguir o aldeão"],["H","Cortar árvores"],["M","Minerar"],["O","Estoque"],["F","Plantação"],["L","Escada"],["R","Girar o objeto"],["N","Todos os nomes"],["V","Vista das casas"],["[ ]","Descer / subir a camada"],["\\","Voltar à superfície"],["1","Pausa"],["2 3 4","Velocidade 1×, 2×, 4×"],["W A S D","Mover a câmera"],["Q E","Girar a câmera"],["Esc","Fechar janela ou pausar"],["Botão direito","Cancelar a ferramenta"]];
+document.getElementById('keys').innerHTML=keys.map(k=>`<div class="key"><kbd>${k[0]}</kbd><span>${k[1]}</span></div>`).join('');
+
+const perf=[["40 aldeões, tudo ligado, 4×",17.9,3.8],["3000 itens, 20 carregadores",9.4,2.6],["24 famintos, sem comida nem cama",5.3,0.9],["12 aldeões, jogo normal",null,0.6]];
+document.getElementById('perf').innerHTML=perf.map(p=>`<div class="row"><span>${p[0]}</span><div class="bar">${p[1]?`<i class="before" style="width:${Math.min(100,p[1]/20*100)}%"></i>`:''}<i style="width:${Math.min(100,p[2]/20*100)}%"></i></div><small>${p[1]?p[1].toLocaleString('pt-BR')+' → ':''}<b>${p[2].toLocaleString('pt-BR')} ms</b></small></div>`).join('')+'<small>Vermelho: antes da busca de caminho em Burst; verde: agora. Salvar e carregar 40 aldeões: 0,07 s e 0,4 s.</small>';
+
+const steps=[
+ ["embarque","<b>Embarque:</b> escolha os 4 colonos, kit, origem, tamanho do mundo e a dificuldade Normal."],
+ ["comodo","<b>Cômodo por arrasto:</b> arraste um 7×5, troque para quatro águas e deixe a frente aberta; veja a prévia com custo."],
+ ["telhado","<b>Telhado avulso:</b> levante paredes sem telhado e cubra depois com a ferramenta Telhado."],
+ ["oficio","<b>Troca de ofício:</b> faça uma ferramenta no carpinteiro e troque um trabalhador pela ficha."],
+ ["campo","<b>Campo e comida:</b> marque um campo, colha, asse pão; veja a comida estragar mais devagar com potes."],
+ ["argila","<b>Argila:</b> cave a margem de um rio, faça a espátula, crie um oleiro e encomende potes e tijolos de barro."],
+ ["tecelao","<b>Tecelão:</b> linho ou lã no tear; ataduras de tecido."],
+ ["praca","<b>Praça:</b> compre uma estátua e um chafariz; veja os pontos da praça na janela da cidade e o pensamento “Passou pela praça”."],
+ ["titulo","<b>Títulos:</b> deixe um lenhador cortar 50 árvores e veja o título na ficha e no diário."],
+ ["apicultor","<b>Apicultor escondido:</b> colha frutinhas 50 vezes; o ofício aparece e o fumigador entra no carpinteiro."],
+ ["vizinhos","<b>Vizinhos:</b> compre e venda com um mercador, atenda um pedido, assine o tratado quando ficarem amigos."],
+ ["aviso","<b>Ataque:</b> espere o aviso dos batedores; pague o pedágio uma vez para ver o adiamento."],
+ ["defesa","<b>Defesa:</b> faça dois guardas, ponha ponto de reunião e alerta; veja os orcs pararem para lutar."],
+ ["ferido","<b>Ferido:</b> deixe alguém cair; trate com o curandeiro ou ataduras dentro das 12 horas."],
+ ["sequestro","<b>Sequestro:</b> deixe o sequestrador levar alguém; resgate pagando 90 moedas ou mandando os lutadores."],
+ ["expedicao","<b>Expedição:</b> mande o cartógrafo; ele volta em dois dias com achados."],
+ ["familia","<b>Família:</b> dois aldeões felizes por dias seguidos têm um filho; a criança não trabalha."],
+ ["clima","<b>Clima e noite:</b> passe por chuva, neve e uma noite com lanternas; veja quem procura abrigo."],
+ ["subsolo","<b>Subsolo:</b> desça camadas com [ e ]; ache uma caverna e um veio de minério."],
+ ["save","<b>Save:</b> salve com nome, feche, carregue; confira feitos, cativos e obras de volta."],
+ ["desempenho","<b>Desempenho:</b> com a vila grande, use 4× por alguns minutos e repare se há trancos."]
+];
+const KEY='aconchego-roteiro-v1';
+let done={};try{done=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+const list=document.getElementById('check');
+list.innerHTML=steps.map(s=>`<li><label for="c-${s[0]}"><input type="checkbox" id="c-${s[0]}" data-k="${s[0]}"${done[s[0]]?' checked':''}><span>${s[1]}</span></label></li>`).join('');
+const prog=document.getElementById('progress');
+const show=()=>{const n=steps.filter(s=>done[s[0]]).length;prog.textContent=`${n} de ${steps.length} testados`;};
+list.addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;done[k]=e.target.checked;try{localStorage.setItem(KEY,JSON.stringify(done))}catch(x){}show();});
+show();
+}
+</script>
+</body>
+</html>

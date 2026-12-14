@@ -733,7 +733,7 @@ namespace Hearth.Client
                     $"Casas: {K(GameAction.BuildingView)} tira os telhados das casas prontas; de novo, baixa as paredes para mobiliar; de novo, volta ao normal.",
                     $"Seguir: {K(GameAction.Follow)} (com um aldeão selecionado) ou duplo clique no rosto dele na lista de Moradores; mover a câmera solta.",
                     "Andares: Page Up a partir da superfície corta a vista acima do chão (Térreo); Shift sobe um andar inteiro.",
-                    "Profissões precisam da ferramenta no estoque: machado (lenhador), picareta (minerador), enxada (fazendeiro), serrote (carpinteiro), concha (cozinheiro).",
+                    "Ofícios precisam da ferramenta correspondente no estoque: enxada (fazendeiro), serrote (carpinteiro), concha (cozinheiro), martelo (ferreiro). Qualquer morador pode cortar árvores e minerar quando autorizado.",
                     "Estoque: arraste no chão. Os aldeões guardam ali o que colhem e buscam ali o que precisam.",
                     "Cortar / Colher / Escavar: arraste sobre árvores, arbustos ou rocha. Campo: arraste na terra para o fazendeiro plantar trigo.",
                     "Casa: escolha o tamanho e clique no chão. Os aldeões trazem tábuas, montam andaimes e constroem.",
@@ -922,6 +922,9 @@ namespace Hearth.Client
 
         void SetSpeed(float scale)
         {
+            // Colony systems use ColonyClock; Unity's animation, physics and ambient effects use
+            // scaled frame time. Keep both clocks in step so Pause really freezes the whole scene.
+            Time.timeScale = Mathf.Max(0f, scale);
             Entity colony = Colony.Ensure(Em);
             ColonyClock clock = Em.GetComponentData<ColonyClock>(colony);
             clock.TimeScale = scale;

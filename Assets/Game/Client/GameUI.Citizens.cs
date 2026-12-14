@@ -283,6 +283,7 @@ namespace Hearth.Client
             WorkKind.Haul => Cozy.ItemIcon(Item.Crate, size),
             WorkKind.Build => Cozy.ItemIcon(Item.Hammer, size),
             WorkKind.Mine => Cozy.ItemIcon(Item.Pickaxe, size),
+            WorkKind.Chop => Cozy.ItemIcon(Item.Axe, size),
             _ => Cozy.Icon("icons/estrela", Color.white, size),
         };
 
@@ -290,7 +291,8 @@ namespace Hearth.Client
         {
             WorkKind.Haul => "Leva coisas ao estoque e às obras",
             WorkKind.Build => "Ergue e desmancha obras",
-            WorkKind.Mine => "Escava (só mineradores)",
+            WorkKind.Mine => "Escava áreas marcadas; qualquer morador pode fazer esse trabalho",
+            WorkKind.Chop => "Corta árvores marcadas; qualquer morador pode fazer esse trabalho",
             _ => "O trabalho do próprio ofício",
         };
 

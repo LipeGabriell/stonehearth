@@ -15,6 +15,8 @@ namespace Hearth.Voxels.Mechanics
         Blocked,
         /// <summary>Another part is already there.</summary>
         Occupied,
+        InvalidPart,
+        LinkedPart,
     }
 
     /// <summary>
@@ -372,6 +374,55 @@ namespace Hearth.Voxels.Mechanics
             }
             cells.Dispose();
             return error;
+        }
+
+        /// <summary>Move an existing object without replacing its entity, so linked stock,
+        /// ownership and machine state stay attached to it.</summary>
+        public static PlaceError TryMove(EntityManager em, Entity part, int3 anchor, byte orientation)
+        {
+            if (!em.Exists(part) || !em.HasComponent<MechanicalPart>(part)) return PlaceError.InvalidPart;
+            MechanicalPart value = em.GetComponentData<MechanicalPart>(part);
+            if (orientation > 7 || (!PartCatalog.AllowsDiagonal(value.Kind) && (orientation & 1) != 0)) return PlaceError.BadOrientation;
+            MechanicsState state = State(em);
+            VoxelReader world = VoxelReader.Create(em);
+            var next = new NativeList<int3>(32, Allocator.Temp);
+            PartCatalog.Footprint(value.Kind, anchor, orientation, next);
+            foreach (int3 cell in next)
+            {
+                if (!world.IsLoaded(cell)) { next.Dispose(); return PlaceError.NotLoaded; }
+                if (world.IsSolid(cell)) { next.Dispose(); return PlaceError.Blocked; }
+                if (state.Occupancy.TryGetValue(cell, out Entity other) && other != part)
+                { next.Dispose(); return PlaceError.Occupied; }
+            }
+
+            var previous = new NativeList<int3>(32, Allocator.Temp);
+            PartCatalog.Footprint(value.Kind, value.Anchor, value.Orientation, previous);
+            if (value.Kind == PartKind.ChainSprocket) Chains.Unlink(em, value.Anchor, dropChain: true);
+            foreach (int3 cell in previous) state.Occupancy.Remove(cell);
+            var oldPassable = new NativeList<int3>(16, Allocator.Temp);
+            PartCatalog.PassableCells(value.Kind, value.Anchor, value.Orientation, oldPassable);
+            foreach (int3 cell in oldPassable) state.Passable.Remove(cell);
+            var newPassable = new NativeList<int3>(16, Allocator.Temp);
+            PartCatalog.PassableCells(value.Kind, anchor, orientation, newPassable);
+            using (var waterQuery = em.CreateEntityQuery(typeof(WaterState)))
+            {
+                if (value.Kind == PartKind.WaterWheel && !waterQuery.IsEmpty)
+                {
+                    WaterState water = waterQuery.GetSingleton<WaterState>();
+                    foreach (int3 cell in previous) water.FlowProbes.Remove(cell);
+                    foreach (int3 cell in next) water.FlowProbes.TryAdd(cell, 0);
+                }
+            }
+            foreach (int3 cell in next) state.Occupancy[cell] = part;
+            foreach (int3 cell in newPassable) state.Passable.Add(cell);
+            value.Anchor = anchor;
+            value.Orientation = orientation;
+            value.Network = -1;
+            em.SetComponentData(part, value);
+            state.Dirty = true;
+            em.SetComponentData(StateEntity(em), state);
+            previous.Dispose(); next.Dispose(); oldPassable.Dispose(); newPassable.Dispose();
+            return PlaceError.None;
         }
 
         public static PlaceError TryPlace(EntityManager em, PartKind kind, int3 anchor, byte orientation, out Entity part, bool built = true, bool check = true)

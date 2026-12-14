@@ -42,7 +42,7 @@ namespace Hearth.Village
 
         public static readonly Goal[] All =
         {
-            new Goal { Name = "Um lenhador e um fazendeiro", Hint = "Dê o machado e a enxada a dois moradores.", Reward = 10 },
+            new Goal { Name = "Madeira e plantio", Hint = "Corte árvores e plante um campo.", Reward = 10 },
             new Goal { Name = "Primeira casa", Hint = "Planeje uma casa pela ferramenta Casa.", Reward = 20 },
             new Goal { Name = "Primeira colheita", Hint = "Marque um campo; o fazendeiro planta e colhe trigo.", Reward = 15 },
             new Goal { Name = "Uma cama para dormir", Hint = "O carpinteiro faz a cama; coloque-a em Móveis.", Reward = 15 },
@@ -60,7 +60,7 @@ namespace Hearth.Village
         {
             switch (goal)
             {
-                case 0: return HasProfession(em, Profession.Woodcutter) && HasProfession(em, Profession.Farmer);
+                case 0: return Colony.Stock(em).Get(Item.Log) > 0 && HasProfession(em, Profession.Farmer);
                 case 1:
                 {
                     using var q = em.CreateEntityQuery(typeof(ConstructionSite));

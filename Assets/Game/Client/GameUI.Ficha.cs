@@ -488,7 +488,7 @@ namespace Hearth.Client
             VisualElement suits = Cozy.Section("Aptidão por ofício", "icons/estrela", null, "dos atributos");
             var ranked = new List<Profession>();
             for (int p = 1; p < Professions.Count; p++)
-                if (Deeds.Known(em, (Profession)p)) ranked.Add((Profession)p);
+                if (Professions.Selectable((Profession)p) && Deeds.Known(em, (Profession)p)) ranked.Add((Profession)p);
             VillagerStats stats = villager.Stats;
             ranked.Sort((a, b) => stats.Aptitude(b).CompareTo(stats.Aptitude(a)));
             for (int i = 0; i < 3 && i < ranked.Count; i++)
@@ -784,6 +784,7 @@ namespace Hearth.Client
             for (int p = 0; p < Professions.Count; p++)
             {
                 var prof = (Profession)p;
+                if (!Professions.Selectable(prof)) continue;
                 if (!Deeds.Known(em, prof)) continue;
                 bool current = villager.Profession == prof;
                 string missing = null;

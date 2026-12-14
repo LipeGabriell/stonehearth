@@ -127,16 +127,36 @@ namespace Hearth.Village
             ContainerUse.Touch(em.GetComponentData<Stockpile>(stall).Container);
             DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(stall);
             int paid = 0, taken = 0;
+            float spirit = 3f;
+            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerTask)))
+            using (var sellers = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity seller in sellers)
+                {
+                    VillagerTask task = em.GetComponentData<VillagerTask>(seller);
+                    if (task.Kind != TaskKind.TendStall || task.Entity != em.GetComponentData<Stockpile>(stall).Container) continue;
+                    spirit = em.GetComponentData<Villager>(seller).Stats.Spirit;
+                    break;
+                }
             while (taken < MostBought)
             {
                 int best = -1;
                 for (int i = 0; i < slots.Length; i++)
-                    if (slots[i].Count > 0 && (best < 0 || ItemCatalog.Value(slots[i].Item) > ItemCatalog.Value(slots[best].Item))) best = i;
+                    if (slots[i].Count > 0 && (best < 0 || MarketExchange.AskPrice(em, slots[i].Item, StockpileOps.AverageUnitCost(slots, slots[i].Item)) > MarketExchange.AskPrice(em, slots[best].Item, StockpileOps.AverageUnitCost(slots, slots[best].Item)))) best = i;
                 if (best < 0) break;
                 StockpileSlot s = slots[best];
+                float cost = StockpileOps.AverageUnitCost(slots, s.Item);
+                float limit = MarketExchange.Price(em, s.Item) * (1f + 0.05f + 0.07f * spirit);
+                int ask = MarketExchange.AskPrice(em, s.Item, cost);
+                if (ask > limit)
+                    ColonyLog.Post(em, $"Um viajante reclamou do preço de {ItemCatalog.Name(s.Item).ToLowerInvariant()}: pediu {ask}, mas o mercado indica {limit:0} moedas.", MessageKind.Trade, em.GetComponentData<Stockpile>(stall).Min);
+                if (ask > limit && limit < cost)
+                    break;
                 s.Count--;
                 slots[best] = s;
-                paid += ItemCatalog.Value(s.Item);
+                int unitPrice = ask <= limit ? ask : math.max(1, (int)math.floor(limit));
+                paid += unitPrice;
+                if (ask > unitPrice)
+                    ColonyLog.Post(em, $"O vendedor negociou {ItemCatalog.Name(s.Item).ToLowerInvariant()} de {ask} para {unitPrice} moedas.", MessageKind.Trade, em.GetComponentData<Stockpile>(stall).Min);
                 if (bought.Length > 0) bought.Append(", ");
                 bought.Append(ItemCatalog.Name(s.Item).ToLowerInvariant());
                 taken++;

@@ -22,8 +22,7 @@ namespace Hearth.Village
         /// <summary>General work the player allows this villager to take.</summary>
         public bool CanHaul;
         public bool CanBuild;
-        /// <summary>Work the player turned off for this villager (bits of WorkKind Mine and
-        /// Trade; 0, as in older saves, for none).</summary>
+        /// <summary>Work the player turned off for this villager (bits of WorkKind; 0 in older saves means all enabled).</summary>
         public byte WorkOff;
         /// <summary>A visiting trader, not a member of the colony.</summary>
         public bool IsTrader;
@@ -210,9 +209,9 @@ namespace Hearth.Village
         /// <summary>The profession these stats suit best.</summary>
         public Profession BestProfession()
         {
-            Profession best = Profession.Woodcutter;
+            Profession best = Profession.Farmer;
             for (int p = 1; p < Professions.Count; p++)
-                if (Aptitude((Profession)p) > Aptitude(best)) best = (Profession)p;
+                if (Professions.Selectable((Profession)p) && Aptitude((Profession)p) > Aptitude(best)) best = (Profession)p;
             return best;
         }
     }
@@ -601,6 +600,7 @@ namespace Hearth.Village
     {
         public Item Item;
         public int Count;
+        public float UnitCost;
     }
 
     [InternalBufferCapacity(16)]
@@ -739,17 +739,20 @@ namespace Hearth.Village
         Mine = 2,
         /// <summary>The trade's own work: chopping, farming, making things at a station.</summary>
         Trade = 3,
+        /// <summary>Cutting marked trees and bringing their logs to the stockpile.</summary>
+        Chop = 4,
     }
 
     public static class WorkRules
     {
-        public const int Count = 4;
+        public const int Count = 5;
 
         public static string Name(WorkKind kind) => kind switch
         {
             WorkKind.Haul => "Carregar",
             WorkKind.Build => "Construir",
             WorkKind.Mine => "Minerar",
+            WorkKind.Chop => "Cortar árvores",
             _ => "Ofício",
         };
 
@@ -758,7 +761,6 @@ namespace Hearth.Village
         /// <summary>Why a villager can never take this work (their trade), or null if they can.</summary>
         public static string CannotBecause(in Villager villager, WorkKind kind) => kind switch
         {
-            WorkKind.Mine when villager.Profession != Profession.Miner => "Só mineiros mineram",
             WorkKind.Trade when villager.Profession == Profession.Worker => "Trabalhador não tem ofício próprio",
             _ => null,
         };
@@ -813,7 +815,7 @@ namespace Hearth.Village
         /// <summary>What villagers must bring to build a placed object.</summary>
         public static ObjectBuild For(PartKind kind) => kind switch
         {
-            PartKind.Workbench => Cost(Item.Plank, 4),
+            PartKind.Workbench => Cost(Item.Workbench, 1),
             PartKind.Oven => Cost(Item.Stone, 5, Item.Plank, 1),
             PartKind.Bed => Cost(Item.Bed, 1),
             PartKind.Table => Cost(Item.Table, 1),
