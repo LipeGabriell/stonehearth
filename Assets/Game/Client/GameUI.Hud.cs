@@ -1648,7 +1648,7 @@ namespace Hearth.Client
             for (int i = 0; i < sites.Length; i++)
             {
                 var row = Cozy.Row(4);
-                row.Add(Cozy.Text($"{(sites[i].Mining ? "Escavação" : "Obra")} {i + 1}", 13f, Cozy.Ink, bold: true));
+                row.Add(Cozy.Text($"{(sites[i].Mining ? "Escavação" : sites[i].Draft ? "Planta" : "Obra")} {i + 1}", 13f, Cozy.Ink, bold: true));
                 VisualElement bar = Cozy.Bar(Cozy.Sage, 160f);
                 Cozy.Fill(bar, sites[i].Total > 0 ? 1f - sites[i].Remaining / (float)sites[i].Total : 1f);
                 row.Add(bar);
@@ -1664,6 +1664,17 @@ namespace Hearth.Client
                     }, Cozy.CreamDark, 11f);
                     keep.tooltip = "Guarda esta casa como planta para construir igual em outro lugar.";
                     row.Add(keep);
+                }
+                if (sites[i].Status != SiteStatus.Complete && !sites[i].Mining)
+                {
+                    Entity site = siteEntities[i];
+                    bool draft = sites[i].Draft;
+                    Button go = Cozy.Button(draft ? "Construir" : "Pausar", () => { ConstructionApi.SetDraft(Em, site, !draft); RenderWindow(); }, draft ? Cozy.Honey : Cozy.CreamDark, 11f);
+                    go.tooltip = draft ? "Os construtores começam esta obra" : "Volta a ser planta: ninguém trabalha nela até mandar construir de novo";
+                    row.Add(go);
+                    Button cancel = Cozy.Button("Cancelar", () => { if (Em.Exists(site)) Em.DestroyEntity(site); RenderWindow(); }, Cozy.CreamDark, 11f);
+                    cancel.tooltip = "Desiste do que falta (o que já foi erguido fica de pé)";
+                    row.Add(cancel);
                 }
                 Add(row);
             }

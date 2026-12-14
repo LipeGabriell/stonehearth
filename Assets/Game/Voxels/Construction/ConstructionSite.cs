@@ -167,6 +167,16 @@ namespace Hearth.Voxels.Construction
             return set;
         }
 
+        /// <summary>One site back on paper (paused) or ordered built.</summary>
+        public static void SetDraft(EntityManager em, Entity site, bool draft)
+        {
+            if (!em.Exists(site) || !em.HasComponent<ConstructionSite>(site)) return;
+            ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
+            s.Draft = draft;
+            s.Version++;
+            em.SetComponentData(site, s);
+        }
+
         /// <summary>Every blueprint ordered built: the builders start on them.</summary>
         public static void BuildDrafts(EntityManager em)
         {
