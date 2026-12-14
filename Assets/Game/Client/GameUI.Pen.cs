@@ -109,7 +109,6 @@ namespace Hearth.Client
             facts.Add(Cozy.ItemIcon(Hearth.Voxels.Construction.Item.Log, 24f));
             facts.Add(Cozy.Text($"{Capitalised(TreeEntitySystem.SizeName(t.Size))} · {t.Logs} toras", 14f, Cozy.Creme, bold: true));
             Add(facts);
-            if (t.BearsFruit) Add(Cozy.Text("Dá frutas para colher.", 12f, Cozy.InkSoft));
             Entity colony = Hearth.Voxels.Construction.Colony.Ensure(em);
             DynamicBuffer<HarvestOrder> orders = em.GetBuffer<HarvestOrder>(colony);
             int marked = -1;
@@ -125,9 +124,26 @@ namespace Hearth.Client
                 if (!found) o.Add(new HarvestOrder { Kind = HarvestKind.Tree, Voxel = trunk });
                 RenderWindow();
             }, marked >= 0 ? Cozy.CreamDark : Cozy.Sage, 13f);
-            fell.style.marginTop = 10;
-            fell.style.alignSelf = Align.FlexStart;
-            Add(fell);
+            var buttons = Cozy.Row(6);
+            buttons.style.marginTop = 10;
+            buttons.Add(fell);
+            if (t.BearsFruit)
+            {
+                bool picking = false;
+                for (int i = 0; i < orders.Length; i++)
+                    if (orders[i].Kind == HarvestKind.Fruit && orders[i].Voxel.Equals(t.Base)) picking = true;
+                Button pick = Cozy.Button(picking ? "Não colher" : "Colher", () =>
+                {
+                    DynamicBuffer<HarvestOrder> o = Em.GetBuffer<HarvestOrder>(Hearth.Voxels.Construction.Colony.Ensure(Em));
+                    bool found = false;
+                    for (int i = o.Length - 1; i >= 0; i--)
+                        if (o[i].Kind == HarvestKind.Fruit && o[i].Voxel.Equals(trunk)) { o.RemoveAt(i); found = true; }
+                    if (!found) o.Add(new HarvestOrder { Kind = HarvestKind.Fruit, Voxel = trunk });
+                    RenderWindow();
+                }, picking ? Cozy.CreamDark : Cozy.Honey, 13f);
+                buttons.Add(pick);
+            }
+            Add(buttons);
         }
 
         void PenWindow()
