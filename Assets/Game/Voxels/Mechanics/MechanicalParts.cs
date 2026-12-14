@@ -277,7 +277,7 @@ namespace Hearth.Voxels.Mechanics
         public static bool IsMachine(PartKind kind) => kind == PartKind.Millstone;
 
         public static Recipe RecipeOf(PartKind kind) =>
-            new Recipe { Input = Item.Grain, InputCount = 1, Output = Item.Flour, OutputCount = 1, ManualPerMinute = 10, PoweredPerMinute = 30, Demand = 4 };
+            new Recipe { Input = Item.Grain, InputCount = 3, Output = Item.Flour, OutputCount = 1, ManualPerMinute = 10, PoweredPerMinute = 30, Demand = 4 };
 
         static void LocalFootprint(PartKind kind, NativeList<int3> cells)
         {

@@ -51,9 +51,11 @@ namespace Hearth.Village
             new RecipeDef { Name = "Cama", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 2, Out = Item.Bed, OutCount = 1, Seconds = 20f },
             new RecipeDef { Name = "Mesa", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, Out = Item.Table, OutCount = 1, Seconds = 16f },
             new RecipeDef { Name = "Cadeira", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, Out = Item.Chair, OutCount = 1, Seconds = 12f },
-            new RecipeDef { Name = "Farinha", Profession = Profession.Cook, Station = PartKind.Millstone, In1 = Item.Grain, N1 = 2, Out = Item.Flour, OutCount = 1, Seconds = 12f },
-            new RecipeDef { Name = "Pão", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Flour, N1 = 1, Out = Item.Bread, OutCount = 2, Seconds = 10f },
-            new RecipeDef { Name = "Pão de frutinhas", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Flour, N1 = 1, In2 = Item.Berries, N2 = 2, Out = Item.Bread, OutCount = 3, Seconds = 12f },
+            new RecipeDef { Name = "Farinha", Profession = Profession.Cook, Station = PartKind.Millstone, In1 = Item.Grain, N1 = 3, Out = Item.Flour, OutCount = 1, Seconds = 12f },
+            // Stonehearth's: a sack of flour is three of grain, a peasant bread two sacks; a loaf is cut
+            // into portions (each a meal), as Stonehearth's dishes come in servings.
+            new RecipeDef { Name = "Pão", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Flour, N1 = 2, Out = Item.Bread, OutCount = 4, Seconds = 10f },
+            new RecipeDef { Name = "Pão de frutinhas", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Flour, N1 = 2, In2 = Item.Berries, N2 = 2, Out = Item.Bread, OutCount = 5, Seconds = 12f },
             new RecipeDef { Name = "Baú", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 2, Out = Item.Chest, OutCount = 1, Seconds = 18f },
             new RecipeDef { Name = "Caixote", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, Out = Item.Crate, OutCount = 1, Seconds = 10f },
             new RecipeDef { Name = "Carrinho de mão", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, In2 = Item.Stone, N2 = 1, Out = Item.Wheelbarrow, OutCount = 1, Seconds = 16f },
@@ -80,7 +82,7 @@ namespace Hearth.Village
             new RecipeDef { Name = "Peixe assado", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Fish, N1 = 2, Out = Item.RoastFish, OutCount = 2, Seconds = 8f },
             new RecipeDef { Name = "Velas", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Wax, N1 = 1, Out = Item.Candle, OutCount = 2, Seconds = 6f },
             new RecipeDef { Name = "Chá de ervas", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Herbs, N1 = 2, Out = Item.HerbalTea, OutCount = 2, Seconds = 6f },
-            new RecipeDef { Name = "Pão com ovo", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Flour, N1 = 1, In2 = Item.Egg, N2 = 1, Out = Item.Bread, OutCount = 4, Seconds = 10f },
+            new RecipeDef { Name = "Pão com ovo", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Flour, N1 = 2, In2 = Item.Egg, N2 = 1, Out = Item.Bread, OutCount = 5, Seconds = 10f },
             new RecipeDef { Name = "Cajado de pastor", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 2, In2 = Item.Wool, N2 = 1, Out = Item.Crook, OutCount = 1, Seconds = 8f },
             new RecipeDef { Name = "Faca e laços do caçador", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 2, In2 = Item.Log, N2 = 1, Out = Item.Snare, OutCount = 1, Seconds = 8f },
             new RecipeDef { Name = "Arco", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 3, In2 = Item.Flax, N2 = 1, Out = Item.Bow, OutCount = 1, Seconds = 10f },
