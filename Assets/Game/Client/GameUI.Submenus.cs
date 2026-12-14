@@ -586,8 +586,8 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ building
 
-        /// <summary>A building tool of the submenu: its key, name, picture, what it sets the tool
-        /// controller to, and what it does (the tooltip).</summary>
+        /// <summary>A building tool: its key, name, picture, what it sets the tool controller to,
+        /// and what it does (the tooltip).</summary>
         struct BuildTool
         {
             public string Key, Label, Icon, Tip, Shortcut;
@@ -595,50 +595,35 @@ namespace Hearth.Client
             public System.Action Setup;
         }
 
-        int _buildCat;
         string _buildTool = "comodo";
 
-        static readonly string[] BuildCats = { "Cômodos", "Aberturas", "Paredes e blocos", "Caminhos", "Plantas" };
-        static readonly string[] BuildCatIcons = { "icons/house", "icons/porta", "icons/parede", "icons/escada", "icons/notepad" };
-
-        List<BuildTool> BuildTools(int cat)
+        /// <summary>Every building tool in one strip, as Stonehearth's building editor has them,
+        /// in groups (null: a gap between groups).</summary>
+        List<BuildTool?> BuildStrip()
         {
             ToolController t = ToolController.Instance;
-            var list = new List<BuildTool>();
+            var list = new List<BuildTool?>();
             void Add(string key, string label, string icon, Tool tool, string tip, System.Action setup = null, string shortcut = null) =>
                 list.Add(new BuildTool { Key = key, Label = label, Icon = icon, Tool = tool, Tip = tip, Setup = setup, Shortcut = shortcut });
-            switch (cat)
-            {
-                case 0:
-                    Add("comodo", "Cômodo", "icons/house", Tool.House, "Arraste: piso e paredes juntos", () => t.HouseStoreys = 1);
-                    Add("sobrado", "Sobrado", "icons/house", Tool.House, "Arraste: dois andares com escada", () => t.HouseStoreys = 2);
-                    Add("telhado", "Telhado", "icons/telhado", Tool.Roof, "Arraste sobre o topo das paredes");
-                    break;
-                case 1:
-                    Add("porta", "Porta", "icons/porta", Tool.AddOpening, "Clique numa parede (pronta ou em planta)", () => t.OpeningIsWindow = false);
-                    Add("janela", "Janela", "icons/janela", Tool.AddOpening, "Clique numa parede (pronta ou em planta)", () => t.OpeningIsWindow = true);
-                    Add("fechar", "Fechar", "icons/parede", Tool.CloseOpening, "Clique numa porta ou janela: a parede fecha");
-                    break;
-                case 2:
-                    Add("parede", "Parede", "icons/parede", Tool.Wall, "Clique onde começa e onde termina");
-                    Add("piso", "Piso", "icons/bloco", Tool.Floor, "Arraste: o chão vira piso");
-                    Add("desmontar", "Desmontar", "icons/lixeira", Tool.RemoveWall, "Clique numa parede feita com Parede");
-                    Add("blocos", "Blocos", "icons/bloco", Tool.Blocks, "Cliques marcam blocos; Ctrl+Z desfaz; Enter manda");
-                    break;
-                case 3:
-                    Add("escada", "Escada", "icons/escada", Tool.Ladder, "Clique na parede ou no barranco", null, KeyBindings.Label(GameAction.Ladder));
-                    Add("estrada", "Estrada", "icons/estrada", Tool.Road, "Arraste: chão de cascalho");
-                    Add("degraus", "Escadaria", "icons/escada", Tool.Stairs, "Clique onde começa; R gira");
-                    break;
-                default:
-                    int i = 0;
-                    foreach ((string _, Blueprint bp) in Blueprints.List())
-                    {
-                        Blueprint chosen = bp;
-                        Add("planta" + i++, bp.name, "icons/notepad", Tool.Blueprint, "Planta salva; R gira", () => t.ChosenBlueprint = chosen);
-                    }
-                    break;
-            }
+            Add("comodo", "Cômodo", "icons/house", Tool.House, "Arraste no chão: piso, paredes e telhado juntos", () => t.HouseStoreys = 1);
+            Add("sobrado", "Sobrado", "icons/house", Tool.House, "Arraste: dois andares com escada dentro", () => t.HouseStoreys = 2);
+            Add("telhado", "Telhado", "icons/telhado", Tool.Roof, "Arraste sobre o topo das paredes");
+            list.Add(null);
+            Add("parede", "Parede", "icons/parede", Tool.Wall, "Clique onde começa e em cada quina; botão direito termina");
+            Add("piso", "Piso", "icons/bloco", Tool.Floor, "Arraste: o chão vira piso");
+            Add("degraus", "Escadaria", "icons/escada", Tool.Stairs, "Clique onde começa; R gira");
+            list.Add(null);
+            Add("porta", "Porta", "icons/porta", Tool.AddOpening, "Clique numa parede (pronta ou em planta)", () => t.OpeningIsWindow = false);
+            Add("janela", "Janela", "icons/janela", Tool.AddOpening, "Clique numa parede (pronta ou em planta)", () => t.OpeningIsWindow = true);
+            Add("fechar", "Fechar", "icons/parede", Tool.CloseOpening, "Clique numa porta ou janela: a parede fecha");
+            list.Add(null);
+            Add("blocos", "Blocos", "icons/bloco", Tool.Blocks, "Cliques marcam blocos; Ctrl+Z desfaz; Enter manda");
+            Add("desmontar", "Desmontar", "icons/lixeira", Tool.RemoveWall, "Clique numa parede feita com Parede: o material volta");
+            list.Add(null);
+            Add("escada", "Escada de mão", "icons/escada", Tool.Ladder, "Clique na parede ou no barranco", null, KeyBindings.Label(GameAction.Ladder));
+            Add("estrada", "Estrada", "icons/estrada", Tool.Road, "Arraste: chão de cascalho");
+            list.Add(null);
+            Add("plantas", "Plantas", "icons/notepad", Tool.Blueprint, "Casas salvas para construir igual");
             return list;
         }
 
@@ -647,101 +632,71 @@ namespace Hearth.Client
             _buildTool = tool.Key;
             if (ToolController.Instance == null) return;
             tool.Setup?.Invoke();
+            if (tool.Key == "plantas")
+            {
+                // The first saved blueprint in hand (the others are chosen in the palette).
+                ToolController t = ToolController.Instance;
+                if (t.ChosenBlueprint == null) foreach ((string _, Blueprint bp) in Blueprints.List()) { t.ChosenBlueprint = bp; break; }
+                if (t.ChosenBlueprint == null) { t.SetTool(Tool.Select); OpenSubmenu("construir"); return; }
+            }
             PickTool(tool.Tool);
             OpenSubmenu("construir");
         }
 
         /// <summary>
-        /// Building: the kinds of work at the left as tabs (rooms, openings, walls and blocks,
-        /// ways, blueprints), the tools of the kind in a list, and the chosen tool's card on
-        /// parchment with its sizes, costs and options (the roof's shape, open sides, the walls'
-        /// material, the block to lay).
+        /// Building, laid out as Stonehearth's building editor: one strip of tools along the top,
+        /// the chosen tool's palette under it (materials as swatches, shapes and heights as
+        /// small toggles), and along the bottom the blueprint (Projeto): its bill, Construir and
+        /// Descartar, and the floor being looked at.
         /// </summary>
         void BuildMenu()
         {
             EntityManager em = Em;
             ToolController tools = ToolController.Instance;
             ColonyStock stock = Colony.Stock(em);
-            VisualElement panel = HudPanel(Cozy.Row(0), 12f, 12f);
-            panel.style.width = 1000;
-            panel.style.alignItems = Align.FlexStart;
+            VisualElement panel = HudPanel(Cozy.Column(), 10f, 10f);
+            panel.style.width = 760;
 
-            var cats = Cozy.Column();
-            cats.style.width = 180;
-            cats.style.flexShrink = 0;
-            cats.style.marginRight = 12;
-            cats.style.backgroundColor = Cozy.Moldura;
-            cats.style.paddingLeft = cats.style.paddingRight = cats.style.paddingTop = cats.style.paddingBottom = 6;
-            for (int c = 0; c < BuildCats.Length; c++)
-            {
-                int cat = c;
-                bool on = c == _buildCat;
-                var tab = Cozy.Row(0);
-                tab.style.height = 40;
-                tab.style.marginBottom = c < BuildCats.Length - 1 ? 4 : 0;
-                tab.style.paddingLeft = tab.style.paddingRight = 12;
-                tab.style.backgroundColor = on ? Cozy.Madeira : new Color(0, 0, 0, 0);
-                VisualElement icon = Cozy.Icon(BuildCatIcons[c], Color.white, 18f);
-                icon.style.marginRight = 8;
-                tab.Add(icon);
-                Label name = Cozy.Txt(BuildCats[c], 13f, on ? Cozy.Mel : Cozy.CremeSuave);
-                name.pickingMode = PickingMode.Ignore;
-                tab.Add(name);
-                if (!on)
-                {
-                    tab.RegisterCallback<PointerEnterEvent>(_ => tab.style.backgroundColor = new Color(Cozy.MadeiraClara.r, Cozy.MadeiraClara.g, Cozy.MadeiraClara.b, 0.45f));
-                    tab.RegisterCallback<PointerLeaveEvent>(_ => tab.style.backgroundColor = new Color(0, 0, 0, 0));
-                    tab.RegisterCallback<ClickEvent>(_ =>
-                    {
-                        Sounds.Ui("click", 0.3f);
-                        _buildCat = cat;
-                        List<BuildTool> first = BuildTools(cat);
-                        if (first.Count > 0) UseBuildTool(first[0]);
-                        else { _buildTool = ""; OpenSubmenu("construir"); }
-                    });
-                }
-                cats.Add(tab);
-            }
-            cats.Add(DraftBox(em));
-            panel.Add(cats);
-
-            List<BuildTool> list = BuildTools(_buildCat);
+            // The tool strip.
+            List<BuildTool?> strip = BuildStrip();
             BuildTool? current = null;
-            foreach (BuildTool t in list) if (t.Key == _buildTool) current = t;
-            var column = Cozy.Column();
-            column.style.width = 200;
-            column.style.flexShrink = 0;
-            column.style.marginRight = 12;
-            foreach (BuildTool t in list)
+            foreach (BuildTool? t in strip) if (t.HasValue && t.Value.Key == _buildTool) current = t;
+            var bar = Cozy.Row(0);
+            bar.style.flexWrap = Wrap.NoWrap;
+            bar.style.marginBottom = 8;
+            foreach (BuildTool? entry in strip)
             {
-                BuildTool tool = t;
-                bool on = current.HasValue && current.Value.Key == t.Key;
-                VisualElement row = Cozy.Tile(200f, 52f, () => UseBuildTool(tool), chosen: on);
-                row.style.flexDirection = FlexDirection.Row;
-                row.style.justifyContent = Justify.FlexStart;
-                row.style.paddingLeft = row.style.paddingRight = 10;
-                row.style.marginBottom = 6;
-                VisualElement icon = Cozy.Icon(t.Icon, Color.white, 28f);
-                icon.style.marginRight = 10;
-                row.Add(icon);
-                Label name = Cozy.Txt(t.Label, 14f, on ? Cozy.Mel : Cozy.Creme);
-                name.style.flexGrow = 1;
-                name.style.flexShrink = 1;
-                name.style.overflow = Overflow.Hidden;
-                row.Add(name);
-                if (!string.IsNullOrEmpty(t.Shortcut)) row.Add(Cozy.Key(t.Shortcut));
-                row.tooltip = t.Tip;
-                column.Add(row);
+                if (!entry.HasValue)
+                {
+                    var gap = new VisualElement();
+                    gap.style.width = 1;
+                    gap.style.height = 40;
+                    gap.style.marginLeft = gap.style.marginRight = 5;
+                    gap.style.backgroundColor = Cozy.MadeiraClara;
+                    bar.Add(gap);
+                    continue;
+                }
+                BuildTool tool = entry.Value;
+                bool on = current.HasValue && current.Value.Key == tool.Key;
+                VisualElement b = Cozy.Tile(46f, 50f, () => UseBuildTool(tool), chosen: on);
+                b.style.marginRight = 3;
+                b.style.paddingTop = 4;
+                VisualElement icon = Cozy.Icon(tool.Icon, on ? Cozy.Mel : Color.white, 22f);
+                icon.pickingMode = PickingMode.Ignore;
+                b.Add(icon);
+                Label name = Cozy.Txt(tool.Label.Length > 8 ? tool.Label.Substring(0, 7) + "." : tool.Label, 9f, on ? Cozy.Mel : Cozy.CremeSuave);
+                name.pickingMode = PickingMode.Ignore;
+                b.Add(name);
+                b.tooltip = tool.Label + (string.IsNullOrEmpty(tool.Shortcut) ? "" : $" ({tool.Shortcut})") + "\n" + tool.Tip;
+                bar.Add(b);
             }
-            if (list.Count == 0)
-            {
-                Label none = Cozy.Txt("Nenhuma planta", 13f, Cozy.CremeSuave);
-                none.tooltip = "Uma casa pronta vira planta em Cidade › Obras";
-                column.Add(none);
-            }
-            panel.Add(column);
+            panel.Add(bar);
 
-            if (current.HasValue) panel.Add(BuildCard(current.Value, tools, stock));
+            // The palette of the chosen tool.
+            if (current.HasValue) panel.Add(BuildPalette(current.Value, tools, stock));
+
+            // The blueprint along the bottom.
+            panel.Add(ProjectBar(em));
             _submenu.Add(panel);
         }
 
@@ -754,308 +709,254 @@ namespace Hearth.Client
         }
 
         /// <summary>The blueprint, as in Stonehearth: what is drawn stays a plan (in blue) until
-        /// Construir; its bill; and planning switched off for those who would build at once.</summary>
-        VisualElement DraftBox(EntityManager em)
+        /// Construir; its bill; planning can be switched off; and the floor being looked at.</summary>
+        VisualElement ProjectBar(EntityManager em)
         {
-            var box = Cozy.Column();
-            box.style.marginTop = 10;
-            box.style.paddingTop = 8;
-            box.style.borderTopWidth = 1;
-            box.style.borderTopColor = Cozy.MadeiraClara;
-            int drafts = ConstructionApi.Drafts(em, _draftCost);
-            Button mode = Cozy.Button(ToolController.PlanMode ? "Projeto: ligado" : "Projeto: desligado", () =>
+            var bar = Cozy.Row(6);
+            bar.style.alignItems = Align.Center;
+            bar.style.marginTop = 8;
+            bar.style.paddingTop = 8;
+            bar.style.borderTopWidth = 1;
+            bar.style.borderTopColor = Cozy.MadeiraClara;
+            bar.style.flexWrap = Wrap.Wrap;
+
+            Button down = Cozy.Button("▼", () => { Rig?.StepLayer(-1, true); OpenSubmenu("construir"); }, Cozy.CreamDark, 11f);
+            down.tooltip = "Um andar abaixo (Shift+PageDown): para ver e mobiliar o de baixo";
+            Button up = Cozy.Button("▲", () => { Rig?.StepLayer(+1, true); OpenSubmenu("construir"); }, Cozy.CreamDark, 11f);
+            up.tooltip = "Um andar acima (Shift+PageUp)";
+            bar.Add(down);
+            bar.Add(up);
+            Label level = Cozy.Txt(Rig != null ? Rig.LayerName() : "", 11f, Cozy.CremeSuave);
+            level.style.minWidth = 70;
+            bar.Add(level);
+
+            var spacer = new VisualElement();
+            spacer.style.flexGrow = 1;
+            bar.Add(spacer);
+
+            Button mode = Cozy.Button(ToolController.PlanMode ? "✎ Projeto" : "⚒ Direto", () =>
             {
                 ToolController.PlanMode = !ToolController.PlanMode;
                 OpenSubmenu("construir");
-            }, ToolController.PlanMode ? Cozy.Sage : Cozy.CreamDark, 12f);
-            mode.tooltip = ToolController.PlanMode ? "O que você desenha fica em planta (azul) até apertar Construir" : "O que você desenha começa a ser construído na hora";
-            box.Add(mode);
-            // One floor at a time (PageUp/PageDown; Shift a whole storey).
-            var floors = Cozy.Row(4);
-            floors.style.marginTop = 6;
-            Button down = Cozy.Button("▼ Andar", () => { Rig?.StepLayer(-1, true); OpenSubmenu("construir"); }, Cozy.CreamDark, 11f);
-            down.tooltip = "Corta a vista um andar abaixo (Shift+PageDown) para ver e mobiliar o de baixo";
-            Button up = Cozy.Button("▲ Andar", () => { Rig?.StepLayer(+1, true); OpenSubmenu("construir"); }, Cozy.CreamDark, 11f);
-            up.tooltip = "Mostra um andar acima (Shift+PageUp)";
-            floors.Add(down);
-            floors.Add(up);
-            if (Rig != null) floors.Add(Cozy.Txt(Rig.LayerName(), 11f, Cozy.CremeSuave));
-            box.Add(floors);
-            if (drafts == 0) return box;
-            var bill = Cozy.Row(6);
-            bill.style.flexWrap = Wrap.Wrap;
-            bill.style.marginTop = 6;
-            bill.style.alignItems = Align.Center;
+            }, ToolController.PlanMode ? Cozy.Sage : Cozy.CreamDark, 11f);
+            mode.tooltip = ToolController.PlanMode ? "Projeto: o que você desenha fica em planta azul até apertar Construir (clique para construir direto)"
+                                                   : "Direto: o que você desenha começa a ser construído na hora (clique para planejar antes)";
+            bar.Add(mode);
+
+            int drafts = ConstructionApi.Drafts(em, _draftCost);
+            if (drafts == 0)
+            {
+                if (ToolController.PlanMode) bar.Add(Cozy.Txt("Nada em planta", 11f, Cozy.CremeSuave));
+                return bar;
+            }
             ColonyStock stock = Colony.Stock(em);
             foreach (var pair in _draftCost)
             {
-                bill.Add(Cozy.ItemIcon(pair.Key, 18f));
-                bill.Add(Cozy.Txt($"{pair.Value}", 12f, stock.Get(pair.Key) >= pair.Value ? Cozy.Creme : Cozy.Telha));
+                VisualElement i = Cozy.ItemIcon(pair.Key, 18f);
+                i.tooltip = $"{ItemCatalog.Name(pair.Key)}: precisa {pair.Value}, tem {stock.Get(pair.Key)}";
+                bar.Add(i);
+                bar.Add(Cozy.Txt($"{pair.Value}", 12f, stock.Get(pair.Key) >= pair.Value ? Cozy.Creme : Cozy.Telha));
             }
-            box.Add(bill);
-            var buttons = Cozy.Row(4);
-            buttons.style.marginTop = 6;
-            buttons.Add(Cozy.Button("Construir", () =>
+            Button go = Cozy.Button(drafts == 1 ? "Construir" : $"Construir ({drafts})", () =>
             {
                 ConstructionApi.BuildDrafts(Em);
                 Sounds.Ui("confirm", 0.45f);
                 OpenSubmenu("construir");
-            }, Cozy.Honey, 12f));
-            buttons.Add(Cozy.Button("Descartar", () =>
+            }, Cozy.Honey, 13f);
+            go.tooltip = "Os construtores começam tudo o que está em planta";
+            bar.Add(go);
+            Button discard = Cozy.Button("Descartar", () =>
             {
                 ConstructionApi.DiscardDrafts(Em);
                 Sounds.Ui("click", 0.3f);
                 OpenSubmenu("construir");
-            }, Cozy.CreamDark, 12f));
-            box.Add(buttons);
-            return box;
+            }, Cozy.CreamDark, 11f);
+            discard.tooltip = "Apaga tudo o que está em planta (nada foi gasto)";
+            bar.Add(discard);
+            return bar;
         }
 
-        /// <summary>The parchment card: a light card, tinta words.</summary>
-        static VisualElement Parchment()
+        /// <summary>One line of the palette: a small label, then its choices.</summary>
+        static VisualElement PaletteRow(string label, VisualElement choices)
         {
-            var card = Cozy.Column();
-            card.style.flexGrow = 1;
-            card.style.flexShrink = 1;
-            card.style.backgroundColor = Cozy.Pergaminho;
-            Cozy.Border(card, Cozy.Moldura, 2f);
-            card.style.paddingLeft = card.style.paddingRight = 14;
-            card.style.paddingTop = card.style.paddingBottom = 12;
-            return card;
+            var row = Cozy.Row(0);
+            row.style.alignItems = Align.Center;
+            row.style.marginBottom = 6;
+            Label l = Cozy.Txt(label, 11f, Cozy.CremeSuave);
+            l.style.width = 92;
+            l.style.flexShrink = 0;
+            row.Add(l);
+            choices.style.flexShrink = 1;
+            row.Add(choices);
+            return row;
         }
 
-        static Label CardLabel(string text)
+        /// <summary>Materials as swatches (the item's picture), the chosen one framed; the tooltip
+        /// says what it is, what one costs and what the stock holds.</summary>
+        static VisualElement Swatches((string name, ushort block, Item picture)[] items, ushort chosen, ColonyStock stock, System.Action<ushort> pick, bool allowRemoval = false)
         {
-            Label l = Cozy.Txt(text, 12f, Cozy.TintaSuave);
-            l.style.marginBottom = 4;
-            return l;
-        }
-
-        /// <summary>A short fact on the card, in tinta (an optional item picture before it).</summary>
-        static VisualElement Fact(string text, Item? item = null, string tip = null)
-        {
-            var fact = Cozy.Row(0);
-            fact.style.marginBottom = 0;
-            fact.style.marginRight = 14;
-            if (item.HasValue)
+            var row = Cozy.Row(0);
+            row.style.flexWrap = Wrap.Wrap;
+            foreach ((string name, ushort block, Item picture) in items)
             {
-                VisualElement i = Cozy.ItemIcon(item.Value, 16f);
-                i.style.marginRight = 4;
-                fact.Add(i);
+                ushort b = block;
+                bool remove = allowRemoval && block == BlockIds.Air;
+                bool on = chosen == block;
+                VisualElement tile = Cozy.Tile(38f, 38f, () => pick(b), chosen: on, fill: Cozy.Fundo);
+                tile.style.marginRight = 4;
+                tile.style.marginBottom = 2;
+                VisualElement pic = remove ? Cozy.Icon("icons/lixeira", Color.white, 22f) : Cozy.ItemIcon(picture, 24f);
+                pic.pickingMode = PickingMode.Ignore;
+                tile.Add(pic);
+                Item cost = block == 0 ? Item.Log : Colony.CostOf(block, out Item c) ? c : Item.Log;
+                bool hasCost = !remove && (block == 0 || Colony.CostOf(block, out _));
+                tile.tooltip = remove ? $"{name}: o material volta (1 a cada {BuildCredit.BlocksPerResource} blocos)"
+                    : hasCost ? $"{name}\n1 {ItemCatalog.Name(cost).ToLowerInvariant()} a cada {BuildCredit.BlocksPerResource} blocos · no estoque: {stock.Get(cost)}" : name;
+                if (hasCost && stock.Get(cost) == 0) tile.style.opacity = 0.55f;
+                row.Add(tile);
             }
-            fact.Add(Cozy.Txt(text, 13f, Cozy.Tinta));
-            fact.tooltip = tip;
-            return fact;
+            return row;
         }
 
-        /// <summary>A material to build with: its picture, name and what one block costs, in telha
-        /// when there is none in the stock; the chosen one bracketed.</summary>
-        static VisualElement MaterialTile(string name, Item picture, Item? cost, int have, bool chosen, System.Action pick, string note = null)
+        static readonly (string name, ushort block, Item picture)[] WallMaterials =
         {
-            VisualElement tile = Cozy.Tile(0f, 0f, pick, chosen: chosen, fill: Cozy.Fundo);
-            tile.style.flexGrow = 1;
-            tile.style.flexBasis = 0;
-            tile.style.width = StyleKeyword.Auto;
-            tile.style.paddingTop = tile.style.paddingBottom = 6;
-            VisualElement icon = Cozy.ItemIcon(picture, 24f);
-            icon.style.marginRight = 0;
-            icon.style.marginBottom = 3;
-            tile.Add(icon);
-            tile.Add(Cozy.Txt(name, 12f));
-            var price = Cozy.Row(0);
-            price.style.marginTop = 2;
-            price.style.marginBottom = 0;
-            if (cost.HasValue)
-            {
-                VisualElement ci = Cozy.ItemIcon(cost.Value, 14f);
-                ci.style.marginRight = 3;
-                price.Add(ci);
-                price.Add(Cozy.Txt($"1 : {BuildCredit.BlocksPerResource}", 12f, have > 0 ? Cozy.Creme : Cozy.Telha));
-                tile.tooltip = $"No estoque: {ItemCatalog.CountName(cost.Value, have)}";
-            }
-            else if (note != null) price.Add(Cozy.Txt(note, 11f, Cozy.CremeSuave));
-            tile.Add(price);
-            return tile;
-        }
+            ("Madeira", 0, Item.Log), ("Tijolo de pedra", BlockIds.StoneBrick, Item.StoneBrick), ("Pedra escura", BlockIds.StoneBrickDark, Item.DarkStone),
+            ("Arenito", BlockIds.SandstoneBrick, Item.Sandstone), ("Tijolo de barro", BlockIds.ClayBrick, Item.ClayBrick),
+            ("Enxaimel", BlockIds.Plaster, Item.Clay), ("Sapê", BlockIds.Thatch, Item.Grain),
+        };
 
-        VisualElement BuildCard(BuildTool tool, ToolController tools, ColonyStock stock)
+        static readonly (string name, ushort block, Item picture)[] FloorMaterials =
         {
-            VisualElement card = Parchment();
-            var head = Cozy.Row(0);
-            head.style.marginBottom = 8;
-            VisualElement icon = Cozy.Icon(tool.Icon, Color.white, 28f);
-            icon.style.marginRight = 10;
-            head.Add(icon);
-            head.Add(Cozy.Heading(tool.Label, 18f, Cozy.Tinta));
-            card.Add(head);
-            var facts = Cozy.Row(0);
-            facts.style.marginBottom = 10;
-            facts.style.flexWrap = Wrap.Wrap;
-            card.Add(facts);
-            int wallHeight = tools.HouseWallHeight;
-            void Height()
+            ("Tijolo de pedra", BlockIds.StoneBrick, Item.StoneBrick), ("Tábuas", BlockIds.Planks, Item.Log), ("Pedra escura", BlockIds.StoneBrickDark, Item.DarkStone),
+            ("Arenito", BlockIds.SandstoneBrick, Item.Sandstone), ("Tijolo de barro", BlockIds.ClayBrick, Item.ClayBrick),
+        };
+
+        /// <summary>The chosen tool's palette: only what that tool uses, each on one short line.</summary>
+        VisualElement BuildPalette(BuildTool tool, ToolController tools, ColonyStock stock)
+        {
+            var box = Cozy.Column();
+            box.style.backgroundColor = Cozy.Moldura;
+            box.style.paddingLeft = box.style.paddingRight = 10;
+            box.style.paddingTop = 8;
+            box.style.paddingBottom = 2;
+
+            var title = Cozy.Row(8);
+            title.style.alignItems = Align.Center;
+            title.style.marginBottom = 6;
+            title.Add(Cozy.Txt(tool.Label, 14f, Cozy.Mel));
+            Label tip = Cozy.Txt(tool.Tip, 11f, Cozy.CremeSuave);
+            tip.style.whiteSpace = WhiteSpace.Normal;
+            tip.style.flexShrink = 1;
+            title.Add(tip);
+            box.Add(title);
+
+            void Height() => box.Add(PaletteRow("Altura", Cozy.Seg(new[] { "5", "6", "7", "8" }, System.Array.IndexOf(new[] { 5, 6, 7, 8 }, tools.HouseWallHeight),
+                i => { ToolController.Instance.HouseWallHeight = 5 + i; OpenSubmenu("construir"); }, small: true)));
+            void RoofShape()
             {
-                card.Add(CardLabel("Altura das paredes"));
-                int[] heights = { 5, 6, 7, 8 };
-                VisualElement seg = Cozy.Seg(new[] { "5", "6", "7", "8" }, System.Array.IndexOf(heights, tools.HouseWallHeight),
-                    i => { ToolController.Instance.HouseWallHeight = heights[i]; OpenSubmenu("construir"); }, small: true);
-                seg.style.marginBottom = 10;
-                card.Add(seg);
-            }
-            void Roof(string title)
-            {
-                card.Add(CardLabel(title));
                 RoofStyle[] styles = { RoofStyle.Gable, RoofStyle.Hip, RoofStyle.Flat, RoofStyle.None };
-                int chosen = System.Array.IndexOf(styles, tools.HouseRoof);
-                VisualElement seg = Cozy.Seg(new[] { "Duas águas", "Quatro águas", "Plano", "Nenhum" }, chosen,
-                    i => { ToolController.Instance.HouseRoof = styles[i]; OpenSubmenu("construir"); });
-                seg.style.marginBottom = 6;
-                card.Add(seg);
-                ushort[] covers = { BlockIds.RoofTiles, BlockIds.Thatch };
-                VisualElement cover = Cozy.Seg(new[] { "Telhas de madeira", "Sapê (trigo)" }, System.Array.IndexOf(covers, tools.HouseRoofBlock),
-                    i => { ToolController.Instance.HouseRoofBlock = covers[i]; OpenSubmenu("construir"); }, small: true);
-                cover.style.marginBottom = 10;
-                card.Add(cover);
+                box.Add(PaletteRow("Telhado", Cozy.Seg(new[] { "Duas águas", "Quatro águas", "Plano", "Nenhum" }, System.Array.IndexOf(styles, tools.HouseRoof),
+                    i => { ToolController.Instance.HouseRoof = styles[i]; OpenSubmenu("construir"); }, small: true)));
             }
-            VisualElement Walls()
+            void RoofCover()
             {
-                var box = Cozy.Column();
-                box.style.flexGrow = 1;
-                box.Add(CardLabel("Paredes de"));
-                (string name, ushort block, Item picture)[] walls =
-                {
-                    ("Madeira", 0, Item.Log), ("Tijolo de pedra", BlockIds.StoneBrick, Item.StoneBrick), ("Pedra escura", BlockIds.StoneBrickDark, Item.DarkStone),
-                    ("Arenito", BlockIds.SandstoneBrick, Item.Sandstone), ("Tijolo de barro", BlockIds.ClayBrick, Item.ClayBrick),
-                    ("Enxaimel", BlockIds.Plaster, Item.Clay), ("Sapê", BlockIds.Thatch, Item.Grain),
-                };
-                box.Add(MaterialGrid(walls, tools.HouseWall, stock, b => { ToolController.Instance.HouseWall = b; OpenSubmenu("construir"); }));
-                return box;
+                (string, ushort, Item)[] covers = { ("Telhas de madeira", BlockIds.RoofTiles, Item.Log), ("Sapê (trigo)", BlockIds.Thatch, Item.Grain) };
+                box.Add(PaletteRow("Cobertura", Swatches(covers, tools.HouseRoofBlock, stock, b => { ToolController.Instance.HouseRoofBlock = b; OpenSubmenu("construir"); })));
             }
-            VisualElement Floors()
-            {
-                var box = Cozy.Column();
-                box.Add(CardLabel("Piso de"));
-                (string name, ushort block, Item picture)[] floors =
-                {
-                    ("Tijolo de pedra", BlockIds.StoneBrick, Item.StoneBrick), ("Tábuas", BlockIds.Planks, Item.Log), ("Pedra escura", BlockIds.StoneBrickDark, Item.DarkStone),
-                    ("Arenito", BlockIds.SandstoneBrick, Item.Sandstone), ("Tijolo de barro", BlockIds.ClayBrick, Item.ClayBrick),
-                };
-                box.Add(MaterialGrid(floors, tools.FloorMaterial, stock, b => { ToolController.Instance.FloorMaterial = b; OpenSubmenu("construir"); }));
-                return box;
-            }
+            void Walls() => box.Add(PaletteRow("Paredes", Swatches(WallMaterials, tools.HouseWall, stock, b => { ToolController.Instance.HouseWall = b; OpenSubmenu("construir"); })));
+            void Floors() => box.Add(PaletteRow("Piso", Swatches(FloorMaterials, tools.FloorMaterial, stock, b => { ToolController.Instance.FloorMaterial = b; OpenSubmenu("construir"); })));
+            void Note(string text) => box.Add(PaletteRow("", Cozy.Txt(text, 11f, Cozy.CremeSuave)));
+
             switch (tool.Key)
             {
                 case "comodo":
                 case "sobrado":
                 {
-                    bool two = tool.Key == "sobrado";
-                    facts.Add(Fact(two ? $"Lado maior: {wallHeight + 3}–{RoomSpec.MaxDrag} blocos" : $"Lado: {RoomSpec.MinDrag}–{RoomSpec.MaxDrag} blocos",
-                        tip: two ? "O lado maior precisa caber a escada" : "Medida de cada lado do piso"));
-                    facts.Add(Fact(two ? "2 andares" : $"Parede: {wallHeight} blocos"));
+                    Walls();
+                    Floors();
+                    RoofCover();
+                    RoofShape();
                     Height();
-                    Roof("Telhado");
-                    var row = Cozy.Row(0);
-                    row.style.alignItems = Align.FlexStart;
-                    row.style.marginBottom = 0;
-                    var sides = Cozy.Column();
-                    sides.style.marginRight = 14;
-                    sides.Add(CardLabel("Lados abertos"));
-                    sides.Add(OpenSides(tools.HouseOpenSides));
-                    row.Add(sides);
-                    row.Add(Walls());
-                    card.Add(row);
-                    card.Add(Floors());
+                    var sides = OpenSides(tools.HouseOpenSides);
+                    sides.style.transformOrigin = new TransformOrigin(0, 0);
+                    sides.style.scale = new Scale(new Vector2(0.6f, 0.6f));
+                    sides.style.marginBottom = -32;
+                    sides.style.marginRight = -32;
+                    var sidesRow = PaletteRow("Lados abertos", sides);
+                    sidesRow.tooltip = "Clique num lado para deixá-lo aberto (varanda, galpão)";
+                    box.Add(sidesRow);
+                    Note(tool.Key == "sobrado" ? $"Lado maior de {tools.HouseWallHeight + 3} a {RoomSpec.MaxDrag} blocos (cabe a escada)" : $"De {RoomSpec.MinDrag} a {RoomSpec.MaxDrag} blocos por lado. Depois, clique na planta para mudar tamanho e material.");
                     break;
                 }
                 case "telhado":
-                    facts.Add(Fact($"até {RoomSpec.MaxDrag + 2} × {RoomSpec.MaxDrag + 2}"));
-                    Roof("Forma");
+                    RoofCover();
+                    RoofShape();
+                    Note($"Até {RoomSpec.MaxDrag + 2} × {RoomSpec.MaxDrag + 2}");
                     break;
                 case "parede":
+                    Walls();
                     Height();
-                    card.Add(Walls());
                     break;
                 case "piso":
-                case "degraus":
-                    if (tool.Key == "degraus") Height();
-                    card.Add(Floors());
+                    Floors();
                     break;
-                case "desmontar":
-                    facts.Add(Fact("devolve 1 a cada 4 blocos"));
+                case "degraus":
+                    Floors();
+                    Height();
                     break;
                 case "blocos":
                 {
-                    (string name, ushort block, Item picture)[] blocks =
+                    (string, ushort, Item)[] blocks =
                     {
-                        ("Tijolo", BlockIds.StoneBrick, Item.StoneBrick), ("Pedra escura", BlockIds.StoneBrickDark, Item.DarkStone), ("Arenito", BlockIds.SandstoneBrick, Item.Sandstone),
-                        ("Barro", BlockIds.ClayBrick, Item.ClayBrick), ("Madeira", BlockIds.Planks, Item.Log), ("Tirar", BlockIds.Air, Item.Log),
+                        ("Tijolo de pedra", BlockIds.StoneBrick, Item.StoneBrick), ("Pedra escura", BlockIds.StoneBrickDark, Item.DarkStone), ("Arenito", BlockIds.SandstoneBrick, Item.Sandstone),
+                        ("Tijolo de barro", BlockIds.ClayBrick, Item.ClayBrick), ("Madeira", BlockIds.Planks, Item.Log), ("Reboco", BlockIds.Plaster, Item.Clay),
+                        ("Sapê", BlockIds.Thatch, Item.Grain), ("Tirar", BlockIds.Air, Item.Log),
                     };
                     ushort chosen = tools.Current == Tool.Blocks ? tools.BlockMaterial : (ushort)0xFFFF;
-                    card.Add(MaterialGrid(blocks, chosen, stock, b => { ToolController.Instance.BlockMaterial = b; PickTool(Tool.Blocks); OpenSubmenu("construir"); }, allowRemoval: true));
+                    box.Add(PaletteRow("Bloco", Swatches(blocks, chosen, stock, b => { ToolController.Instance.BlockMaterial = b; PickTool(Tool.Blocks); OpenSubmenu("construir"); }, allowRemoval: true)));
                     break;
                 }
+                case "desmontar":
+                    Note($"Devolve 1 a cada {BuildCredit.BlocksPerResource} blocos. Para uma casa inteira, clique nela e use Desmontar.");
+                    break;
                 case "escada":
-                    facts.Add(Fact("1 : 4", Item.Log, $"No estoque: {ItemCatalog.CountName(Item.Log, stock.Get(Item.Log))}"));
+                    Note($"1 tora a cada {BuildCredit.BlocksPerResource} degraus · no estoque: {stock.Get(Item.Log)}");
                     break;
                 case "estrada":
                 {
                     int2 most = ToolController.MaxSize(Tool.Road).Value;
-                    facts.Add(Fact("1 : 4", Item.Stone, $"No estoque: {ItemCatalog.CountName(Item.Stone, stock.Get(Item.Stone))}"));
-                    facts.Add(Fact($"até {most.x} × {most.y}"));
+                    Note($"1 pedra a cada {BuildCredit.BlocksPerResource} blocos · até {most.x} × {most.y} · no estoque: {stock.Get(Item.Stone)}");
                     break;
                 }
-                default:
-                    if (tool.Tool == Tool.Blueprint && tools.ChosenBlueprint != null)
-                    {
-                        int minX = int.MaxValue, minZ = int.MaxValue, maxX = int.MinValue, maxZ = int.MinValue;
-                        foreach (Blueprint.RoomDto r in tools.ChosenBlueprint.rooms)
-                        {
-                            minX = Mathf.Min(minX, r.dx); minZ = Mathf.Min(minZ, r.dz);
-                            maxX = Mathf.Max(maxX, r.dx + r.sx); maxZ = Mathf.Max(maxZ, r.dz + r.sz);
-                        }
-                        if (minX <= maxX) facts.Add(Fact($"{maxX - minX} × {maxZ - minZ}"));
-                        if (tools.ChosenBlueprint.rooms.Count > 1) facts.Add(Fact($"{tools.ChosenBlueprint.rooms.Count} cômodos"));
-                    }
+                case "porta":
+                case "janela":
+                    Note("Também nas paredes em planta: a peça vai quando a casa termina.");
                     break;
+                case "plantas":
+                {
+                    var list = Cozy.Row(4);
+                    list.style.flexWrap = Wrap.Wrap;
+                    int count = 0;
+                    foreach ((string _, Blueprint bp) in Blueprints.List())
+                    {
+                        Blueprint chosen = bp;
+                        bool on = tools.ChosenBlueprint != null && tools.ChosenBlueprint.name == bp.name;
+                        Button b = Cozy.Button(bp.name, () => { ToolController.Instance.ChosenBlueprint = chosen; PickTool(Tool.Blueprint); OpenSubmenu("construir"); },
+                            on ? Cozy.Honey : Cozy.CreamDark, 11f);
+                        b.tooltip = $"{bp.rooms.Count} cômodo(s) · R gira";
+                        list.Add(b);
+                        count++;
+                    }
+                    box.Add(PaletteRow("Planta", count > 0 ? list : Cozy.Txt("Nenhuma ainda: clique numa casa pronta e use Salvar planta.", 11f, Cozy.CremeSuave)));
+                    break;
+                }
             }
-            if (facts.childCount == 0) facts.style.display = DisplayStyle.None;
-            return card;
+            return box;
         }
 
-        /// <summary>Materials in a grid of three across.</summary>
-        static VisualElement MaterialGrid((string name, ushort block, Item picture)[] items, ushort chosen, ColonyStock stock, System.Action<ushort> pick, bool allowRemoval = false)
-        {
-            var grid = Cozy.Column();
-            for (int i = 0; i < items.Length; i += 3)
-            {
-                var row = Cozy.Row(0);
-                row.style.alignItems = Align.Stretch;
-                row.style.marginBottom = i + 3 < items.Length ? 4 : 0;
-                for (int j = i; j < i + 3; j++)
-                {
-                    if (j >= items.Length) { var gap = new VisualElement(); gap.style.flexGrow = 1; gap.style.flexBasis = 0; row.Add(gap); continue; }
-                    (string name, ushort block, Item picture) = items[j];
-                    ushort b = block;
-                    bool remove = allowRemoval && block == BlockIds.Air;
-                    bool hasCost = !remove && (block == 0 || Colony.CostOf(block, out _));
-                    Item cost = block == 0 ? Item.Log : Colony.CostOf(block, out Item c) ? c : Item.Log;
-                    VisualElement tile = MaterialTile(name, remove ? Item.Log : picture, hasCost ? cost : (Item?)null, hasCost ? stock.Get(cost) : 0,
-                        chosen == block, () => pick(b), remove ? "devolve" : null);
-                    if (remove)
-                    {
-                        tile.RemoveAt(0);
-                        VisualElement bin = Cozy.Icon("icons/lixeira", Color.white, 24f);
-                        bin.style.marginBottom = 3;
-                        tile.Insert(0, bin);
-                        tile.tooltip = "Volta 1 a cada 4 blocos";
-                    }
-                    tile.style.marginRight = j < i + 2 ? 4 : 0;
-                    row.Add(tile);
-                }
-                grid.Add(row);
-            }
-            return grid;
-        }
+        /// <summary>Materials to choose from (the swatches of the palette).</summary>
+        static VisualElement MaterialGrid((string name, ushort block, Item picture)[] items, ushort chosen, ColonyStock stock, System.Action<ushort> pick, bool allowRemoval = false) =>
+            Swatches(items, chosen, stock, pick, allowRemoval);
 
         /// <summary>The four walls as bars round a house: a click opens or closes one (open:
         /// only the corner posts and a beam stand there).</summary>
