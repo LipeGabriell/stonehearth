@@ -412,6 +412,39 @@ namespace Hearth.Voxels.Construction
             return check;
         }
 
+        /// <summary>Dig out just these blocks (a loose rock, an ore vein clicked on): a miners' site.</summary>
+        public static PlanCheck SubmitDigCells(EntityManager em, System.Collections.Generic.IList<int3> cells, out Entity site)
+        {
+            VoxelReader world = VoxelReader.Create(em);
+            var plan = new NativeList<PlannedVoxel>(cells.Count, Allocator.Temp);
+            foreach (int3 v in cells)
+                if (world.IsStructural(v) && world.Block(v) != BlockIds.Bedrock)
+                    plan.Add(new PlannedVoxel { Voxel = v, Block = BlockIds.Air, Stage = BuildStage.Foundation });
+            PlanCheck check = Submit(em, plan, out site, builders: 0);
+            plan.Dispose();
+            if (check.Ok)
+            {
+                ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
+                s.Mining = true;
+                em.SetComponentData(site, s);
+            }
+            return check;
+        }
+
+        /// <summary>Is this block marked to be dug out (a miners' site has it still to do)?</summary>
+        public static bool MarkedForDigging(EntityManager em, int3 voxel)
+        {
+            using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
+            using var sites = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in sites)
+            {
+                if (!em.GetComponentData<ConstructionSite>(e).Mining) continue;
+                foreach (BuildTask t in em.GetBuffer<BuildTask>(e, true))
+                    if (!t.Done && t.Voxel.Equals(voxel)) return true;
+            }
+            return false;
+        }
+
         /// <summary>A road over the ground: in each column of the rectangle the top of the ground
         /// (the solid voxel under open air, near the given height) becomes gravel.</summary>
         public static PlanCheck SubmitRoad(EntityManager em, int3 min, int3 max, out Entity site)

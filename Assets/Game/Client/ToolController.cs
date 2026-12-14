@@ -589,6 +589,18 @@ namespace Hearth.Client
                     GameUI.Instance.OpenTree(TreeEntitySystem.Find(Highlight.Tree.Value));
                     return;
                 }
+                // A berry bush or mushrooms: picking them.
+                if (Highlight.Bush.HasValue)
+                {
+                    GameUI.Instance.OpenBush(Highlight.Bush.Value);
+                    return;
+                }
+                // A pile of loose stones or a seen ore vein: digging it out.
+                if (_group.Count > 0 && BlockGroupUnder())
+                {
+                    GameUI.Instance.OpenBlocks(new System.Collections.Generic.List<int3>(_group), _groupBlock);
+                    return;
+                }
                 // An animal (in a pen, or a pet): its window.
                 Entity animal = AnimalUnder(_camera.ScreenPointToRay(screen));
                 if (animal != Entity.Null)
@@ -727,6 +739,52 @@ namespace Hearth.Client
             return null;
         }
 
+        /// <summary>The loose rock or the seen ore vein under the mouse: its blocks, joined (a pile
+        /// of loose stones, a vein), found again only when the voxel under the mouse changes.</summary>
+        readonly System.Collections.Generic.List<int3> _group = new System.Collections.Generic.List<int3>();
+        int3 _groupVoxel = new int3(int.MinValue);
+        ushort _groupBlock;
+
+        bool BlockGroupUnder()
+        {
+            if (!_hasHover) { _group.Clear(); return false; }
+            if (_hover.Voxel.Equals(_groupVoxel)) return _group.Count > 0;
+            _groupVoxel = _hover.Voxel;
+            _group.Clear();
+            EntityManager em = Em;
+            VoxelReader reader = VoxelReader.Create(em);
+            ushort block = reader.Block(_hover.Voxel);
+            bool ore = BlockIds.IsOre(block);
+            if (block != BlockIds.LooseStone && !ore) return false;
+            if (ore)
+            {
+                // Ore shows only where someone has been (Exploration): none to click before.
+                using var wq = em.CreateEntityQuery(typeof(VoxelWorldState));
+                if (wq.IsEmpty) return false;
+                var explored = wq.GetSingleton<VoxelWorldState>().Explored;
+                if (!explored.IsCreated || !explored.Contains(Exploration.RegionOf(_hover.Voxel))) return false;
+            }
+            _groupBlock = block;
+            var queue = new System.Collections.Generic.Queue<int3>();
+            var seen = new System.Collections.Generic.HashSet<int3> { _hover.Voxel };
+            queue.Enqueue(_hover.Voxel);
+            while (queue.Count > 0 && _group.Count < 64)
+            {
+                int3 v = queue.Dequeue();
+                _group.Add(v);
+                for (int dy = -1; dy <= 1; dy++)
+                for (int dz = -1; dz <= 1; dz++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    int3 n = v + new int3(dx, dy, dz);
+                    if (seen.Contains(n) || reader.Block(n) != block) continue;
+                    seen.Add(n);
+                    queue.Enqueue(n);
+                }
+            }
+            return true;
+        }
+
         /// <summary>With a harvesting tool: only what it works on is outlined (trees for felling,
         /// bushes for picking), so a click takes exactly that one.</summary>
         void OutlineHarvest()
@@ -752,6 +810,12 @@ namespace Hearth.Client
                 if (Highlight.Tree.HasValue) return;
                 Highlight.Bush = BushUnder();
                 if (Highlight.Bush.HasValue) return;
+                if (BlockGroupUnder())
+                {
+                    foreach (int3 v in _group)
+                        Highlight.Add(Cubes.Mesh, Matrix4x4.TRS(new Vector3(v.x + 0.5f, v.y + 0.5f, v.z + 0.5f), Quaternion.identity, Vector3.one));
+                    return;
+                }
                 HoverItem = ItemAt(_hover.Voxel + new int3(0, 1, 0));
                 if (HoverItem != Entity.Null) return;
             }

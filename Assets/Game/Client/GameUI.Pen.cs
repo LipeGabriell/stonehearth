@@ -146,6 +146,93 @@ namespace Hearth.Client
             Add(buttons);
         }
 
+        int3 _bush;
+
+        public void OpenBush(int3 bush)
+        {
+            _bush = bush;
+            OpenWindow("moita");
+        }
+
+        /// <summary>A berry bush or a clump of mushrooms (a click on it): what it gives, picking it.</summary>
+        void BushWindow()
+        {
+            EntityManager em = Em;
+            ushort block = VoxelReader.Create(em).Block(_bush);
+            bool mushrooms = block == BlockIds.Mushroom;
+            if (block != BlockIds.BerryBush && !mushrooms)
+            {
+                _windowTitle.text = "Moita";
+                Add(Cozy.Text("Já foi colhida.", 13f, Cozy.InkSoft));
+                return;
+            }
+            _windowTitle.text = mushrooms ? "Cogumelos" : "Arbusto de frutinhas";
+            var facts = Cozy.Row(8);
+            facts.style.alignItems = Align.Center;
+            facts.Add(Cozy.ItemIcon(mushrooms ? Hearth.Voxels.Construction.Item.Mushroom : Hearth.Voxels.Construction.Item.Berries, 24f));
+            facts.Add(Cozy.Text(mushrooms ? "3 cogumelos" : "4 frutinhas e ervas", 14f, Cozy.Creme, bold: true));
+            Add(facts);
+            int3 at = _bush;
+            bool marked = false;
+            foreach (HarvestOrder o in em.GetBuffer<HarvestOrder>(Hearth.Voxels.Construction.Colony.Ensure(em)))
+                if (o.Kind == HarvestKind.Bush && o.Voxel.Equals(at)) marked = true;
+            Button pick = Cozy.Button(marked ? "Não colher" : "Colher", () =>
+            {
+                DynamicBuffer<HarvestOrder> orders = Em.GetBuffer<HarvestOrder>(Hearth.Voxels.Construction.Colony.Ensure(Em));
+                bool found = false;
+                for (int i = orders.Length - 1; i >= 0; i--)
+                    if (orders[i].Kind == HarvestKind.Bush && orders[i].Voxel.Equals(at)) { orders.RemoveAt(i); found = true; }
+                if (!found) orders.Add(new HarvestOrder { Kind = HarvestKind.Bush, Voxel = at });
+                RenderWindow();
+            }, marked ? Cozy.CreamDark : Cozy.Honey, 13f);
+            pick.style.marginTop = 10;
+            pick.style.alignSelf = Align.FlexStart;
+            Add(pick);
+        }
+
+        System.Collections.Generic.List<int3> _blocks = new System.Collections.Generic.List<int3>();
+        ushort _blocksKind;
+
+        public void OpenBlocks(System.Collections.Generic.List<int3> blocks, ushort kind)
+        {
+            _blocks = blocks;
+            _blocksKind = kind;
+            OpenWindow("rocha");
+        }
+
+        /// <summary>A pile of loose stones or an ore vein (a click on it): what digging it gives.</summary>
+        void BlocksWindow()
+        {
+            EntityManager em = Em;
+            VoxelReader reader = VoxelReader.Create(em);
+            var left = new System.Collections.Generic.List<int3>();
+            foreach (int3 v in _blocks) if (reader.Block(v) == _blocksKind) left.Add(v);
+            bool ore = BlockIds.IsOre(_blocksKind);
+            Hearth.Voxels.Construction.Item item = ore ? Hearth.Voxels.Construction.ItemCatalog.OreOf(_blocksKind) : Hearth.Voxels.Construction.Item.Stone;
+            _windowTitle.text = ore ? $"Veio de {Hearth.Voxels.Construction.ItemCatalog.Name(item).ToLowerInvariant()}" : "Pedras soltas";
+            if (left.Count == 0)
+            {
+                Add(Cozy.Text("Já foi escavado.", 13f, Cozy.InkSoft));
+                return;
+            }
+            int gives = left.Count * (ore ? 1 : VillagerSystem.LooseStoneYield);
+            var facts = Cozy.Row(8);
+            facts.style.alignItems = Align.Center;
+            facts.Add(Cozy.ItemIcon(item, 24f));
+            facts.Add(Cozy.Text(Hearth.Voxels.Construction.ItemCatalog.CountName(item, gives), 14f, Cozy.Creme, bold: true));
+            Add(facts);
+            bool marked = Hearth.Voxels.Construction.ConstructionApi.MarkedForDigging(em, left[0]);
+            Button dig = Cozy.Button(marked ? "Marcado para escavar" : "Escavar", () =>
+            {
+                Hearth.Voxels.Construction.ConstructionApi.SubmitDigCells(Em, left, out _);
+                RenderWindow();
+            }, marked ? Cozy.CreamDark : Cozy.Sage, 13f);
+            dig.SetEnabled(!marked);
+            dig.style.marginTop = 10;
+            dig.style.alignSelf = Align.FlexStart;
+            Add(dig);
+        }
+
         void PenWindow()
         {
             EntityManager em = Em;
