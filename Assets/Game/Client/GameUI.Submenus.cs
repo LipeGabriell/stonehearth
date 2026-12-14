@@ -801,8 +801,8 @@ namespace Hearth.Client
                 VisualElement ci = Cozy.ItemIcon(cost.Value, 14f);
                 ci.style.marginRight = 3;
                 price.Add(ci);
-                price.Add(Cozy.Txt("1", 12f, have > 0 ? Cozy.Creme : Cozy.Telha));
-                tile.tooltip = $"{name}: cada bloco usa {ItemCatalog.CountName(cost.Value, 1)}. No estoque há {ItemCatalog.CountName(cost.Value, have)}.";
+                price.Add(Cozy.Txt($"1 : {BuildCredit.BlocksPerResource}", 12f, have > 0 ? Cozy.Creme : Cozy.Telha));
+                tile.tooltip = $"{name}: {ItemCatalog.CountName(cost.Value, 1)} rende {BuildCredit.BlocksPerResource} blocos. No estoque há {ItemCatalog.CountName(cost.Value, have)}.";
             }
             else if (note != null) price.Add(Cozy.Txt(note, 11f, Cozy.CremeSuave));
             tile.Add(price);
@@ -878,7 +878,7 @@ namespace Hearth.Client
                     card.Add(Walls());
                     break;
                 case "desmontar":
-                    facts.Add(Fact("devolve o material"));
+                    facts.Add(Fact("devolve 1 a cada 4 blocos"));
                     break;
                 case "blocos":
                 {
@@ -897,7 +897,7 @@ namespace Hearth.Client
                 case "estrada":
                 {
                     int2 most = ToolController.MaxSize(Tool.Road).Value;
-                    facts.Add(Fact("1 por bloco", Item.Stone, "Cada bloco de cascalho gasta 1 pedra"));
+                    facts.Add(Fact("1 a cada 4 blocos", Item.Stone, "Cada pedra rende 4 blocos de cascalho"));
                     facts.Add(Fact($"até {most.x} × {most.y}"));
                     break;
                 }

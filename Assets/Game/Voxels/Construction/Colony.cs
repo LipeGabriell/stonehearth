@@ -1,5 +1,6 @@
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Mathematics;
 
 namespace Hearth.Voxels.Construction
 {
@@ -134,6 +135,65 @@ namespace Hearth.Voxels.Construction
     /// lies in them (StockSystem keeps it up to date); without (tests, sandbox) systems take from
     /// and give to these counts directly.
     /// </summary>
+    /// <summary>
+    /// Building by Stonehearth's measure: one log or one stone lays several blocks. The first
+    /// block of a material uses up a whole unit and leaves the rest here as blocks already paid
+    /// for, which the next blocks of it use first (village-wide, on the colony).
+    /// </summary>
+    public struct BuildCredit : IComponentData
+    {
+        public const int BlocksPerResource = 4;
+        FixedList128Bytes<byte> _blocks;
+        /// <summary>Blocks of each material taken down or dug out since the last unit came back.</summary>
+        FixedList128Bytes<byte> _taken;
+
+        public int Get(Item item) => (int)item < _blocks.Length ? _blocks[(int)item] : 0;
+
+        void Set(Item item, int blocks)
+        {
+            while (_blocks.Length <= (int)item) _blocks.Add(0);
+            _blocks[(int)item] = (byte)math.clamp(blocks, 0, 255);
+        }
+
+        /// <summary>Lay a block with what is already paid for, if there is some.</summary>
+        public bool TryUse(Item item)
+        {
+            int blocks = Get(item);
+            if (blocks <= 0) return false;
+            Set(item, blocks - 1);
+            return true;
+        }
+
+        /// <summary>A whole unit went into a block: the rest of it is credit.</summary>
+        public void Paid(Item item) => Set(item, Get(item) + BlocksPerResource - 1);
+
+        /// <summary>How many units so many blocks take.</summary>
+        public static int Resources(int blocks) => (blocks + BlocksPerResource - 1) / BlocksPerResource;
+
+        /// <summary>A block of this material taken down or dug out: true when it makes up a whole
+        /// unit again (one in four), which then goes back to the stock.</summary>
+        public bool GiveBack(Item item)
+        {
+            while (_taken.Length <= (int)item) _taken.Add(0);
+            int taken = _taken[(int)item] + 1;
+            _taken[(int)item] = (byte)(taken % BlocksPerResource);
+            return taken >= BlocksPerResource;
+        }
+
+        public static BuildCredit Of(EntityManager em)
+        {
+            Entity colony = Colony.Ensure(em);
+            return em.HasComponent<BuildCredit>(colony) ? em.GetComponentData<BuildCredit>(colony) : default;
+        }
+
+        public static void Save(EntityManager em, in BuildCredit credit)
+        {
+            Entity colony = Colony.Ensure(em);
+            if (em.HasComponent<BuildCredit>(colony)) em.SetComponentData(colony, credit);
+            else em.AddComponentData(colony, credit);
+        }
+    }
+
     public struct ColonyStock : IComponentData
     {
         public const int ItemCount = ItemCatalog.Count;

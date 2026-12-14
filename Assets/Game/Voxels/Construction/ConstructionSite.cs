@@ -288,11 +288,13 @@ namespace Hearth.Voxels.Construction
             VoxelReader world = VoxelReader.Create(em);
             cost.Clear();
             ColonyStock stock = Colony.Stock(em);
+            var blocks = new System.Collections.Generic.Dictionary<Item, int>();
             foreach (PlannedVoxel p in plan)
             {
                 if (p.Block == BlockIds.Air || world.Block(p.Voxel) == p.Block) continue;
-                if (Colony.CostOf(p.Block, out Item item)) cost.Add(item, 1);
+                if (Colony.CostOf(p.Block, out Item item)) blocks[item] = (blocks.TryGetValue(item, out int n) ? n : 0) + 1;
             }
+            foreach (var pair in blocks) cost.Add(pair.Key, BuildCredit.Resources(pair.Value));
             cost.Have(stock);
             if (problems.IsCreated) problems.Clear();
             return BuildPlanner.Check(plan.AsArray(), ref world, problems);

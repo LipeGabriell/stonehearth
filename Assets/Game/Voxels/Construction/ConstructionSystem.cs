@@ -87,6 +87,7 @@ namespace Hearth.Voxels.Construction
             CollectAvoid();
             _overlay.Clear();
             ColonyStock stock = em.GetComponentData<ColonyStock>(colony);
+            BuildCredit credit = BuildCredit.Of(em);
             DynamicBuffer<VoxelEditRequest> edits = em.GetBuffer<VoxelEditRequest>(SystemAPI.GetSingletonEntity<VoxelWorldState>());
 
             using NativeArray<Entity> sites = _sites.ToEntityArray(Allocator.Temp);
@@ -142,7 +143,7 @@ namespace Hearth.Voxels.Construction
                     bool stuck = false;
                     while (site.Work >= 1f)
                     {
-                        if (!Step(ref site, tasks, towers, planCells, ref stock, edits, ref reason, ref reasonVoxel))
+                        if (!Step(ref site, tasks, towers, planCells, ref stock, ref credit, edits, ref reason, ref reasonVoxel))
                         {
                             stuck = true;
                             break;
@@ -155,10 +156,11 @@ namespace Hearth.Voxels.Construction
                 em.SetComponentData(entity, site);
             }
             em.SetComponentData(colony, stock);
+            BuildCredit.Save(em, credit);
         }
 
         bool Step(ref ConstructionSite site, DynamicBuffer<BuildTask> tasks, DynamicBuffer<ScaffoldTower> towers,
-            NativeHashMap<int3, BuildStage> planCells, ref ColonyStock stock, DynamicBuffer<VoxelEditRequest> edits,
+            NativeHashMap<int3, BuildStage> planCells, ref ColonyStock stock, ref BuildCredit credit, DynamicBuffer<VoxelEditRequest> edits,
             ref BlockReason reason, ref int3 reasonVoxel)
         {
             // 1. Take down scaffolding that no remaining work needs, one voxel at a time.
@@ -208,7 +210,7 @@ namespace Hearth.Voxels.Construction
                         Note(ref reason, ref reasonVoxel, BlockReason.WaitingForSupport, task.Voxel);
                         continue;
                     }
-                    if (Colony.CostOf(task.Block, out Item item) && stock.Get(item) < 1)
+                    if (Colony.CostOf(task.Block, out Item item) && credit.Get(item) < 1 && stock.Get(item) < 1)
                     {
                         Note(ref reason, ref reasonVoxel, BlockReason.NoMaterial, task.Voxel);
                         continue;
@@ -220,10 +222,13 @@ namespace Hearth.Voxels.Construction
                     continue;
                 }
 
-                if (task.Block != BlockIds.Air && Colony.CostOf(task.Block, out Item cost))
+                if (task.Block != BlockIds.Air && Colony.CostOf(task.Block, out Item cost) && !credit.TryUse(cost))
+                {
                     stock.Add(cost, -1);
-                if (task.Block == BlockIds.Air && site.Refund && Colony.CostOf(BlockAt(task.Voxel), out Item back))
-                    stock.Add(back, 1); // taken down: the material comes back
+                    credit.Paid(cost);
+                }
+                if (task.Block == BlockIds.Air && site.Refund && Colony.CostOf(BlockAt(task.Voxel), out Item back) && credit.GiveBack(back))
+                    stock.Add(back, 1); // taken down: the material comes back (a unit every four blocks)
                 if (task.Block == BlockIds.Road) RoadIndex.Mark(EntityManager);
                 Edit(edits, task.Voxel, task.Block);
                 task.Done = true;

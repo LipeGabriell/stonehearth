@@ -2068,7 +2068,10 @@ namespace Hearth.Village
                 foreach (var (index, spots) in _candidates)
                 {
                     BuildTask t = tasks[index];
-                    bool needs = Colony.CostOf(t.Block, out Item cost) && t.Block != BlockIds.Air;
+                    bool costs = Colony.CostOf(t.Block, out Item cost) && t.Block != BlockIds.Air;
+                    // Blocks already paid for (a log lays four) need nothing fetched.
+                    bool credited = costs && BuildCredit.Of(em).Get(cost) > 0;
+                    bool needs = costs && !credited;
                     if (needs && !Available(v, cost, 1)) { noMaterial = true; continue; }
                     if (spots.Count == 0 || Unreachable(t.Voxel))
                     {
@@ -2082,6 +2085,12 @@ namespace Hearth.Village
                         continue;
                     }
                     if (!Reserve(t.Voxel, v)) continue;
+                    if (credited)
+                    {
+                        BuildCredit credit = BuildCredit.Of(em);
+                        credit.TryUse(cost);
+                        BuildCredit.Save(em, credit);
+                    }
                     Begin(v, new VillagerTask
                     {
                         Kind = mining ? TaskKind.Mine : TaskKind.Build,
@@ -2192,12 +2201,19 @@ namespace Hearth.Village
                 Carrying c = Carried(v);
                 if (c.Item != task.Item || c.Count <= 0) { Next(v, ref task, 0); return; }
                 SetCarried(v, c.Item, c.Count - 1);
+                BuildCredit credit = BuildCredit.Of(em);
+                credit.Paid(task.Item);
+                BuildCredit.Save(em, credit);
             }
             _construction.CompletePlace(task.Entity, task.Index);
             if (task.Kind == TaskKind.Build) Deeds.Add(em, v, DeedKind.Built);
-            // Taking something built down: its material goes back to the stock.
+            // Taking something built down: its material goes back to the stock (a unit every four blocks).
             if (task.Kind == TaskKind.Build && em.GetComponentData<ConstructionSite>(task.Entity).Refund && Colony.CostOf(before, out Item back))
-                StockpileOps.Drop(em, back, 1, em.GetComponentData<VillagerBody>(v).Feet);
+            {
+                BuildCredit returned = BuildCredit.Of(em);
+                if (returned.GiveBack(back)) StockpileOps.Drop(em, back, 1, em.GetComponentData<VillagerBody>(v).Feet);
+                BuildCredit.Save(em, returned);
+            }
             if (task.Kind == TaskKind.Mine)
             {
                 Item? drop = DropFor(before);
@@ -3044,6 +3060,7 @@ namespace Hearth.Village
                     }
                 }
             }
+            foreach (Item blocksOf in new List<Item>(need.Keys)) need[blocksOf] = BuildCredit.Resources(need[blocksOf]);
             using (NativeArray<Entity> objects = _objects.ToEntityArray(Allocator.Temp))
             {
                 foreach (Entity o in objects)
