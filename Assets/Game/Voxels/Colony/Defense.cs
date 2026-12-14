@@ -149,7 +149,7 @@ namespace Hearth.Village
         /// <summary>A rescue party is out this long (half a day).</summary>
         public const float RescueDays = 0.5f;
         public const float RaiderSpeed = 3.2f;
-        /// <summary>Hours of warning before a raid (twice with a watchtower).</summary>
+        /// <summary>Hours of warning before a raid (more with a lookout on watch, up to three times).</summary>
         public const float WarningHours = 6f;
 
         public static float Attack(Profession p) => p switch
@@ -526,7 +526,7 @@ namespace Hearth.Village
                 return;
             }
             OrcCamp camp = em.GetComponentData<OrcCamp>(colony);
-            // Seen coming earlier from high up: a lookout on watch (or an old wooden watchtower).
+            // Seen coming earlier from high up: a lookout on watch.
             float hour = WorldTime.DayLength / 24f;
             bool soon = !em.HasComponent<RaidWarning>(colony) && now >= camp.NextRaid - Combat.WarningHours * Lookouts.MostWarningFactor * hour;
             float warn = Combat.WarningHours * (soon ? WatchFactor() : 1f) * hour;
@@ -557,12 +557,11 @@ namespace Hearth.Village
             }
         }
 
-        /// <summary>How many times earlier a raid is seen: by the highest lookout on watch, or
-        /// twice with a wooden watchtower (from an old save; it is no longer made).</summary>
+        /// <summary>How many times earlier a raid is seen: by the highest lookout on watch.</summary>
         float WatchFactor()
         {
             EntityManager em = EntityManager;
-            float factor = HasWatchtower() ? 2f : 1f;
+            float factor = 1f;
             VoxelReader world = VoxelReader.Create(em);
             using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerTask), typeof(VillagerBody));
             using var all = q.ToEntityArray(Allocator.Temp);
@@ -574,14 +573,6 @@ namespace Hearth.Village
 
         /// <summary>Archers on watch at a post: how much farther their bows reach from up there.</summary>
         readonly Dictionary<Entity, float> _watchReach = new Dictionary<Entity, float>();
-
-        bool HasWatchtower()
-        {
-            using var q = EntityManager.CreateEntityQuery(typeof(MechanicalPart));
-            using var parts = q.ToComponentDataArray<MechanicalPart>(Allocator.Temp);
-            foreach (MechanicalPart p in parts) if (p.Kind == PartKind.Watchtower) return true;
-            return false;
-        }
 
         /// <summary>The raiders walk in from the camp's side, at the edge of what the village sees.</summary>
         public void SpawnRaid(in OrcCamp camp, int3 banner, in RaidWarning w)

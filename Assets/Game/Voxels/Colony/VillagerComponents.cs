@@ -841,7 +841,6 @@ namespace Hearth.Village
             PartKind.Beehive => Cost(Item.Plank, 3, Item.Grain, 1),
             PartKind.Fence => Cost(Item.Plank, 1),
             PartKind.Gate => Cost(Item.Plank, 3),
-            PartKind.Watchtower => Cost(Item.Log, 4, Item.Plank, 6),
             PartKind.Trap => Cost(Item.Plank, 1, Item.Snare, 1),
             PartKind.TrophyStand => Cost(Item.Trophy, 1, Item.Plank, 1),
             PartKind.Statue => Cost(Item.Stone, 14),

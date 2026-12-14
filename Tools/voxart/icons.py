@@ -248,7 +248,7 @@ FURNITURE_ICONS = {
     "MarketStall": ["stall"], "Forge": ["forge"], "Anvil": ["anvil"], "MasonBench": ["masonbench"],
     "TrainingDummy": ["dummy"], "ApprenticeBench": ["apprenticebench"], "VillageHearth": ["villagehearth"],
     "Shrine": ["shrine"], "LampPost": ["lamppost"], "Beehive": ["beehive"], "Gate": ["gate"],
-    "Watchtower": ["watchtower"], "Trap": ["trap"], "TrophyStand": ["trophystand"], "Statue": ["statue"],
+    "Trap": ["trap"], "TrophyStand": ["trophystand"], "Statue": ["statue"],
     "Fountain": ["fountain"], "Loom": ["loom"], "Kiln": ["kiln"], "Vase": ["vase_big"],
     "ClothBanner": ["clothbanner"], "Smelter": ["smelter"],
 }

@@ -72,8 +72,6 @@ namespace Hearth.Voxels.Mechanics
         Fence,
         /// <summary>A gate in a fence: villagers go through, animals and raiders do not.</summary>
         Gate,
-        /// <summary>A wooden watchtower: raids are seen coming twice as early.</summary>
-        Watchtower,
         /// <summary>A hidden snare pit: a raider who steps in is down for a while (villagers walk round it).</summary>
         Trap,
         /// <summary>The orc chief's banner on a stand: a trophy that makes the room nicer.</summary>
@@ -257,7 +255,6 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Beehive => "colmeia",
             PartKind.Fence => "cerca",
             PartKind.Gate => "portão",
-            PartKind.Watchtower => "torre de vigia",
             PartKind.Trap => "armadilha",
             PartKind.TrophyStand => "troféu do chefe orc",
             PartKind.Statue => "estátua",
@@ -371,9 +368,6 @@ namespace Hearth.Voxels.Mechanics
                 case PartKind.LampPost: // the pole and its lantern
                     cells.Add(int3.zero);
                     cells.Add(new int3(0, 1, 0));
-                    break;
-                case PartKind.Watchtower: // a tall post with a lookout: four blocks
-                    for (int y = 0; y < 4; y++) cells.Add(new int3(0, y, 0));
                     break;
                 case PartKind.Trap: // flush with the ground
                     cells.Add(int3.zero);

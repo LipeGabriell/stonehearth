@@ -1340,31 +1340,6 @@ def gate():
     return m
 
 
-def watchtower():
-    """A wooden watchtower four blocks tall in one cell: four thick log legs, cross braces, a
-    plank lookout with a railing on top and a little pointed roof."""
-    m = Model("watchtower")
-    for x in (-4, 3):
-        for z in (-4, 3):
-            m.box(x, 0, z, x, 31, z, "WOOD_DARK")
-    for y in (8, 18):
-        m.box(-4, y, -4, 3, y, -4, "WOOD"); m.box(-4, y, 3, 3, y, 3, "WOOD")
-        m.box(-4, y, -4, -4, y, 3, "WOOD"); m.box(3, y, -4, 3, y, 3, "WOOD")
-    m.box(-5, 28, -5, 4, 28, 4, "WOOD_LIGHT")                # the lookout floor
-    m.planks(-5, 28, -5, 4, 28, 4, along="x", edge=None)
-    for x in (-5, 4):
-        m.box(x, 29, -5, x, 31, 4, "WOOD")
-    for z in (-5, 4):
-        m.box(-5, 29, z, 4, 31, z, "WOOD")
-    for i, r in enumerate((5, 4, 2, 1)):
-        m.box(-r, 34 + i, -r, r - 1, 34 + i, r - 1, "TERRACOTTA_DARK" if i % 2 == 0 else "TERRACOTTA")
-    for x in (-4, 3):
-        for z in (-4, 3):
-            m.box(x, 32, z, x, 33, z, "WOOD_DARK")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
 def trap():
     """A set iron trap filling its block, flat on the ground: a thin ring of iron (an octagon)
     whose halves are the jaws, a row of big square teeth standing up along the left jaw and
@@ -2383,7 +2358,7 @@ ITEMS = [log, plank, stone, grain, flour, bread, berries, apple, orange, coal, c
          axe_item, pickaxe_item, hoe_item, saw_item, ladle_item, herbs_item, herbaltea_item, clay_item,
          ironbar, copperbar, ironpickaxe, ironaxe, sword, stonebrick, hammer, chisel, tinore, silverore, bronzebar, darkstone, sandstone, mushroom_item, lantern_item, carrot_item, turnip_item, corn_item, pumpkin_item, flax_item, dye_item, sapling_item, fishingrod_item, fish_item, roastfish_item, honey_item, wax_item, candle_item, crook_item, wool_item, meat_item, snare_item, bow_item, shield_item, bandage_item, helmet_item, vest_item, trophy_item, compass_item,
          claybrick_item, vase_item, pot_item, cloth_item, spindle_item, spatula_item, smoker_item, chain]
-FURNITURE = [workbench, oven, oven_fire, bed, bed_pillow, bed_blanket, bed_cross, table, chair, chair_fur, chair_fine, chest, chest_lid, chest_whole, chest_stone, chest_stone_lid, crate, strongbox, strongbox_lid, coins, rug, *[(lambda k: (lambda: rug(k)))(k) for k in range(1, 16)], flowerpot, lamp, walllamp, stall, stall_shelf, forge, anvil, masonbench, dummy, apprenticebench, villagehearth, shrine, lamppost, lamppost_2, beehive, beehive_wild, gate, watchtower, trap, trophystand, statue, fountain, loom, kiln, smelter, vase_part, clothbanner, clothbanner_2, clothbanner_pole, clothbanner_cloth, clothbanner_2_pole, clothbanner_2_cloth,
+FURNITURE = [workbench, oven, oven_fire, bed, bed_pillow, bed_blanket, bed_cross, table, chair, chair_fur, chair_fine, chest, chest_lid, chest_whole, chest_stone, chest_stone_lid, crate, strongbox, strongbox_lid, coins, rug, *[(lambda k: (lambda: rug(k)))(k) for k in range(1, 16)], flowerpot, lamp, walllamp, stall, stall_shelf, forge, anvil, masonbench, dummy, apprenticebench, villagehearth, shrine, lamppost, lamppost_2, beehive, beehive_wild, gate, trap, trophystand, statue, fountain, loom, kiln, smelter, vase_part, clothbanner, clothbanner_2, clothbanner_pole, clothbanner_cloth, clothbanner_2_pole, clothbanner_2_cloth,
              window_frame, lambda: window_shutter(-1), lambda: window_shutter(1), window_small,
              lambda: door_leaf(-1), lambda: door_leaf(1), lambda: door_leaf(-1, True), lambda: door_leaf(1, True),
              lambda: door_jamb(-1), lambda: door_jamb(1),

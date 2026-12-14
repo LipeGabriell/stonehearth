@@ -551,7 +551,6 @@ namespace Hearth.Client
             PartKind.Beehive => "furniture/beehive",
             PartKind.Fence => "props/fence",
             PartKind.Gate => "furniture/gate",
-            PartKind.Watchtower => "furniture/watchtower",
             PartKind.Trap => "furniture/trap",
             PartKind.TrophyStand => "furniture/trophystand",
             PartKind.Statue => "furniture/statue",
