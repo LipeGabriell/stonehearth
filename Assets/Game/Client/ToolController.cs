@@ -212,6 +212,7 @@ namespace Hearth.Client
             if (world == null) return;
             Keyboard k = Keyboard.current;
             Mouse m = Mouse.current;
+            DrawStuckSites();
             if (GameBootstrap.Choosing)
             {
                 if (m != null) HoldBanner(m);
@@ -1324,6 +1325,22 @@ namespace Hearth.Client
             room.Corner = new int3(x0, room.Corner.y, z0);
             room.Size = new int2(x1 - x0 + 1, z1 - z0 + 1);
             return room;
+        }
+
+        /// <summary>Where each stuck site stopped: a red block pulsing there, so the player sees what to fix.</summary>
+        void DrawStuckSites()
+        {
+            if (World.DefaultGameObjectInjectionWorld == null) return;
+            using var q = Em.CreateEntityQuery(typeof(ConstructionSite));
+            using var all = q.ToComponentDataArray<ConstructionSite>(Unity.Collections.Allocator.Temp);
+            float pulse = 0.35f + 0.25f * Mathf.Sin(Time.unscaledTime * 4f);
+            foreach (ConstructionSite s in all)
+            {
+                if (s.Draft || s.Status != SiteStatus.Blocked || s.Reason == BlockReason.None) continue;
+                int3 v = s.ReasonVoxel;
+                if (ViewSlice.HidesThingAt(v.y)) continue;
+                Cubes.Draw(Matrix4x4.TRS(new Vector3(v.x + 0.5f, v.y + 0.5f, v.z + 0.5f), Quaternion.identity, Vector3.one * 1.06f), new Color(0.95f, 0.25f, 0.2f, pulse), false);
+            }
         }
 
         static PlanCheck AsPlan(System.Func<PlanCheck> submit)

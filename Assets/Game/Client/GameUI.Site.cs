@@ -49,6 +49,13 @@ namespace Hearth.Client
                 progress.Add(bar);
                 progress.Add(Cozy.Text(s.Describe(), 12f, s.Status == SiteStatus.Blocked ? Cozy.Terracotta : Cozy.InkSoft));
                 Add(progress);
+                if (s.Status == SiteStatus.Blocked && s.Reason != BlockReason.None)
+                {
+                    Unity.Mathematics.int3 v = s.ReasonVoxel;
+                    Button there = Cozy.Button("Ir até lá", () => Rig?.MoveTo(new Vector3(v.x + 0.5f, v.y, v.z + 0.5f)), Cozy.CreamDark, 12f);
+                    there.tooltip = "Leva a câmera ao ponto onde a obra parou (marcado em vermelho)";
+                    Add(there);
+                }
             }
 
             // What is still to come, against the stock.
