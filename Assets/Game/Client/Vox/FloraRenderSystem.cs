@@ -66,9 +66,16 @@ namespace Hearth.Client
                 if (stage == null) continue;
                 uint h = math.hash(c);
                 // Big enough to see from afar; swaying with the crown it hangs from.
-                Add(stage, Matrix4x4.TRS(new Vector3(c.x + 0.5f, c.y + 0.3f, c.z + 0.5f) + sway, Quaternion.Euler(0f, h % 360, 0f), Vector3.one * 1.5f));
+                Add(stage, Matrix4x4.TRS(new Vector3(c.x + 0.5f, c.y + 0.3f, c.z + 0.5f) + sway, Quaternion.Euler(0f, h % 360, 0f), Vector3.one * StageScale(block, h)));
             }
         }
+
+        /// <summary>Green fruit hangs small and swells as it ripens (each its own size, from the cell);
+        /// the ripe fruit is full size.</summary>
+        static float StageScale(ushort block, uint h) =>
+            block == BlockIds.FruitGreen ? 0.8f + (h >> 9 & 0xFF) / 255f * 0.4f
+            : block == BlockIds.FruitFlower ? 1.3f
+            : 1.5f;
 
         /// <summary>A tree's two halves: the wood still, the crown (and its fruit) slid by the wind.</summary>
         void AddTree(in TreeSite t, ref VoxelReader reader, bool allFruit)
