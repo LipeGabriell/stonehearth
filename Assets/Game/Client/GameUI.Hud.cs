@@ -778,7 +778,7 @@ namespace Hearth.Client
             if (tab != "") _windowTab = tab;
             else if (changed) _windowTab = kind switch { "cidade" => "Geral", "oficina" => "Receitas", "moradores" => "Lista", _ => "" };
             _window.style.display = DisplayStyle.Flex;
-            _window.style.width = kind switch { "moradores" => 920, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "armazem" => 520, "cercado" => 520, "animal" => 420, _ => 900 };
+            _window.style.width = kind switch { "moradores" => 920, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "armazem" => 520, "cercado" => 520, "animal" => 420, "arvore" => 400, _ => 900 };
             // The sheet shows everything at once (no scrolling): it takes the screen's height.
             _window.style.top = kind == "ficha" ? 10 : 40;
             _window.style.maxHeight = kind == "ficha" ? 792 : 730;
@@ -854,6 +854,9 @@ namespace Hearth.Client
                     break;
                 case "animal":
                     AnimalWindow();
+                    break;
+                case "arvore":
+                    TreeWindow();
                     break;
                 case "expedicao":
                     ExpeditionWindow();

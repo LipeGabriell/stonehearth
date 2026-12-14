@@ -395,7 +395,10 @@ namespace Hearth.Voxels.Construction
             for (int x = min.x; x <= max.x; x++)
             {
                 var v = new int3(x, y, z);
-                if (world.IsStructural(v) && world.Block(v) != BlockIds.Bedrock)
+                ushort block = world.Block(v);
+                // Trees are felled whole (the woodcutter's), never dug out block by block.
+                bool tree = block == BlockIds.Log || block == BlockIds.OakLeaves || block == BlockIds.PineLeaves;
+                if (world.IsStructural(v) && block != BlockIds.Bedrock && !tree)
                     plan.Add(new PlannedVoxel { Voxel = v, Block = BlockIds.Air, Stage = BuildStage.Foundation });
             }
             PlanCheck check = Submit(em, plan, out site, builders: 0);

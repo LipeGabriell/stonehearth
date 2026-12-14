@@ -233,6 +233,7 @@ namespace Hearth.Client
             if (KeyBindings.Pressed(GameAction.Rotate))
                 Orientation = (byte)((Orientation + (PartCatalog.AllowsDiagonal(PlaceKind) ? 1 : 2)) & 7);
 
+            if (_camera.TryGetComponent(out CameraRig rig)) TreeEntitySystem.Focus = (int3)math.floor((float3)rig.Focus);
             Ray ray = _camera.ScreenPointToRay(m.position.ReadValue());
             _hasHover = VoxelRaycast.Cast(Em, ray.origin, ray.direction, 400f, out _hover);
             bool overUi = GameUI.PointerOverUI;
@@ -582,6 +583,12 @@ namespace Hearth.Client
             Entity best = VillagerAt(screen);
             if (best == Entity.Null && GameUI.Instance != null)
             {
+                // A tree: its window (what it is, what it gives, felling it).
+                if (Highlight.Tree.HasValue && TreeEntitySystem.Find(Highlight.Tree.Value) != Entity.Null)
+                {
+                    GameUI.Instance.OpenTree(TreeEntitySystem.Find(Highlight.Tree.Value));
+                    return;
+                }
                 // An animal (in a pen, or a pet): its window.
                 Entity animal = AnimalUnder(_camera.ScreenPointToRay(screen));
                 if (animal != Entity.Null)

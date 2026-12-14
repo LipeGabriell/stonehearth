@@ -1,4 +1,5 @@
 using Hearth.Village;
+using Hearth.Voxels;
 using Unity.Entities;
 using Unity.Mathematics;
 using UnityEngine;
@@ -81,6 +82,52 @@ namespace Hearth.Client
             }
             else bond.Add(Cozy.Text("Ninguém cuida dela ainda", 13f, Cozy.InkSoft));
             Add(bond);
+        }
+
+        Entity _tree;
+
+        public void OpenTree(Entity tree)
+        {
+            _tree = tree;
+            OpenWindow("arvore");
+        }
+
+        /// <summary>A tree's window (a click on it): what it is, the logs it gives, and felling it.</summary>
+        void TreeWindow()
+        {
+            EntityManager em = Em;
+            if (_tree == Entity.Null || !em.Exists(_tree))
+            {
+                _windowTitle.text = "Árvore";
+                Add(Cozy.Text("Esta árvore já foi cortada.", 13f, Cozy.InkSoft));
+                return;
+            }
+            TreeSite t = em.GetComponentData<StandingTree>(_tree).Site;
+            _windowTitle.text = TreeEntitySystem.KindName(t.Kind);
+            var facts = Cozy.Row(8);
+            facts.style.alignItems = Align.Center;
+            facts.Add(Cozy.ItemIcon(Hearth.Voxels.Construction.Item.Log, 24f));
+            facts.Add(Cozy.Text($"{Capitalised(TreeEntitySystem.SizeName(t.Size))} · {t.Logs} toras", 14f, Cozy.Creme, bold: true));
+            Add(facts);
+            if (t.BearsFruit) Add(Cozy.Text("Dá frutas para colher.", 12f, Cozy.InkSoft));
+            Entity colony = Hearth.Voxels.Construction.Colony.Ensure(em);
+            DynamicBuffer<HarvestOrder> orders = em.GetBuffer<HarvestOrder>(colony);
+            int marked = -1;
+            for (int i = 0; i < orders.Length; i++)
+                if (orders[i].Kind == HarvestKind.Tree && orders[i].Voxel.Equals(t.Base)) marked = i;
+            int3 trunk = t.Base;
+            Button fell = Cozy.Button(marked >= 0 ? "Não cortar" : "Cortar", () =>
+            {
+                DynamicBuffer<HarvestOrder> o = Em.GetBuffer<HarvestOrder>(Hearth.Voxels.Construction.Colony.Ensure(Em));
+                bool found = false;
+                for (int i = o.Length - 1; i >= 0; i--)
+                    if (o[i].Kind == HarvestKind.Tree && o[i].Voxel.Equals(trunk)) { o.RemoveAt(i); found = true; }
+                if (!found) o.Add(new HarvestOrder { Kind = HarvestKind.Tree, Voxel = trunk });
+                RenderWindow();
+            }, marked >= 0 ? Cozy.CreamDark : Cozy.Sage, 13f);
+            fell.style.marginTop = 10;
+            fell.style.alignSelf = Align.FlexStart;
+            Add(fell);
         }
 
         void PenWindow()
