@@ -777,6 +777,9 @@ namespace Hearth.Voxels.Tests
             var guard = new Hearth.Village.Villager { Profession = Profession.Guard, Experience = 250 };
             Assert.IsNull(Professions.Requirement(Profession.Archer, guard, default, false), "an experienced guard can be an archer");
             Assert.IsNotNull(Professions.Requirement(Profession.Knight, guard, default, false), "a knight wants an expert guard");
+            Assert.IsNotNull(Professions.Requirement(Profession.Cook, new Hearth.Village.Villager(), default, false), "a cook wants an experienced farmer");
+            Assert.IsNull(Professions.Requirement(Profession.Cook, new Hearth.Village.Villager { Profession = Profession.Farmer, Experience = 200 }, default, false));
+            Assert.IsNull(Professions.Requirement(Profession.Smith, new Hearth.Village.Villager(), default, false), "the blacksmith grows from the worker");
             var kept = new TradeExperience();
             kept.Set(Profession.Knight, 40);
             Assert.IsNull(Professions.Requirement(Profession.Knight, new Hearth.Village.Villager { Profession = Profession.Farmer }, kept, false),
@@ -795,25 +798,25 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void OnlyAnExperiencedMason_BecomesASmith_WhoForgesBars_AndAnvilWorkWaitsForAnAnvil()
+        public void OnlyAnExpertMason_BecomesAPotter_AndASmithForgesBars_AndAnvilWorkWaitsForAnAnvil()
         {
-            var beginner = new Hearth.Village.Villager { Profession = Profession.Mason, Experience = 50 };
-            var mason = new Hearth.Village.Villager { Profession = Profession.Mason, Experience = 250 };
-            Assert.IsNotNull(Professions.Requirement(Profession.Smith, beginner, default, false), "a beginner mason cannot");
-            Assert.IsNull(Professions.Requirement(Profession.Smith, mason, default, false), "an experienced one can");
+            var beginner = new Hearth.Village.Villager { Profession = Profession.Mason, Experience = 250 };
+            var expert = new Hearth.Village.Villager { Profession = Profession.Mason, Experience = 650 };
+            Assert.IsNotNull(Professions.Requirement(Profession.Potter, beginner, default, false), "an experienced mason is not enough");
+            Assert.IsNull(Professions.Requirement(Profession.Potter, expert, default, false), "an expert one can");
             var kept = new TradeExperience();
-            kept.Set(Profession.Mason, 300);
-            Assert.IsNull(Professions.Requirement(Profession.Smith, new Hearth.Village.Villager { Profession = Profession.Farmer }, kept, false),
+            kept.Set(Profession.Mason, 700);
+            Assert.IsNull(Professions.Requirement(Profession.Potter, new Hearth.Village.Villager { Profession = Profession.Farmer }, kept, false),
                 "mason's experience kept from before counts");
-            Assert.IsNotNull(Professions.Requirement(Profession.Mason, mason, default, false), "a mason needs a mason's bench");
+            Assert.IsNotNull(Professions.Requirement(Profession.Mason, expert, default, false), "a mason needs a mason's bench");
 
-            // The beginner asks to be a smith and is told why not.
-            Stock(Item.Hammer, 1);
-            Entity v = Villager(new int3(30, Floor, 24), Profession.Miner);
+            // The beginner asks to be a potter and is told why not.
+            Stock(Item.Spatula, 1);
+            Entity v = Villager(new int3(30, Floor, 24), Profession.Mason);
             FeedAndRest(v);
-            _em.SetComponentData(v, new ProfessionRequest { Wanted = Profession.Smith, Pending = true });
+            _em.SetComponentData(v, new ProfessionRequest { Wanted = Profession.Potter, Pending = true });
             Tick(20);
-            Assert.AreEqual(Profession.Miner, _em.GetComponentData<Hearth.Village.Villager>(v).Profession, "still a miner");
+            Assert.AreEqual(Profession.Mason, _em.GetComponentData<Hearth.Village.Villager>(v).Profession, "still a mason");
 
             // An experienced smith smelts iron bars from ore and coal in the smelter.
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Smelter, new int3(34, Floor, 22), 0, out _, built: true));

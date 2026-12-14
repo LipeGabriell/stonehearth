@@ -496,6 +496,10 @@ namespace Hearth.Voxels.Tests
             using (var all = q.ToEntityArray(Allocator.Temp))
             {
                 em.SetComponentData(all[0], new ProfessionRequest { Wanted = Profession.Farmer, Pending = true });
+                // The cook grows from an experienced farmer (the trade tree): this one farmed before.
+                var farmed = new TradeExperience();
+                farmed.Set(Profession.Farmer, 200);
+                em.SetComponentData(all[1], farmed);
                 em.SetComponentData(all[1], new ProfessionRequest { Wanted = Profession.Cook, Pending = true });
             }
             Entity order = ProductionApi.AddOrder(em, 11, OrderMode.Repeat, 1); // bread, again and again

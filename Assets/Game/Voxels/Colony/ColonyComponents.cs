@@ -72,27 +72,30 @@ namespace Hearth.Village
         };
 
         /// <summary>
-        /// The trade tree (as in Stonehearth): every trade grows from another, the worker at the
-        /// root. A trade further up wants its parent trade at a level first; one the villager has
-        /// already worked in is open to them again.
+        /// The trade tree, as Stonehearth's (the Ascendancy's): the worker at the root (anyone
+        /// chops, mines, builds and hauls); carpenter, mason, farmer, trapper, footman (guard),
+        /// herbalist (healer), weaver and blacksmith straight from it; the cook from an experienced
+        /// farmer, the shepherd from an experienced trapper, the archer from an experienced guard,
+        /// the knight from an expert guard and the potter from an expert mason. Ours that
+        /// Stonehearth lacks hang where they fit: the fisher from the worker, the cartographer from
+        /// the trapper, the beekeeper from the farmer. One the villager already worked in is open again.
         /// </summary>
         public static Profession Parent(Profession p) => p switch
         {
+            Profession.Cook => Profession.Farmer,
             Profession.Beekeeper => Profession.Farmer,
-            Profession.Mason => Profession.Carpenter,
-            Profession.Smith => Profession.Mason,
             Profession.Shepherd => Profession.Trapper,
             Profession.Cartographer => Profession.Trapper,
-            Profession.Weaver => Profession.Shepherd,
             Profession.Archer => Profession.Guard,
             Profession.Knight => Profession.Guard,
+            Profession.Potter => Profession.Mason,
             _ => Profession.Worker,
         };
 
         /// <summary>The level (Level: 1 experienced, 2 expert) the parent trade must reach first; 0 for none.</summary>
         public static int ParentLevel(Profession p) => p switch
         {
-            Profession.Knight => 2,
+            Profession.Knight or Profession.Potter => 2,
             _ => Parent(p) == Profession.Worker ? 0 : 1,
         };
 
