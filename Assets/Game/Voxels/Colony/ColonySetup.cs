@@ -252,14 +252,14 @@ namespace Hearth.Village
             _ => "fazendeiros 20% mais rápidos, um ensopado próprio; boa em vales férteis",
         };
 
-        /// <summary>The kit of an origin on top of the chosen kit.</summary>
-        static void OriginKit(DynamicBuffer<StockpileSlot> slots, Origin o, ref int coins)
+        /// <summary>What an origin adds on top of the chosen kit (items and coins).</summary>
+        static void OriginKit(System.Collections.Generic.List<(Item item, int count)> items, Origin o, ref int coins)
         {
             switch (o)
             {
-                case Origin.Mountain: StockpileOps.Deposit(slots, Item.Stone, 20); StockpileOps.Deposit(slots, Item.Coal, 6); break;
+                case Origin.Mountain: items.Add((Item.Stone, 20)); items.Add((Item.Coal, 6)); break;
                 case Origin.Coast: coins += 60; break;
-                default: StockpileOps.Deposit(slots, Item.Grain, 10); StockpileOps.Deposit(slots, Item.Berries, 10); break;
+                default: items.Add((Item.Grain, 10)); items.Add((Item.Berries, 10)); break;
             }
         }
 
@@ -293,57 +293,76 @@ namespace Hearth.Village
             _ => "comida, as primeiras ferramentas, madeira e pedra",
         };
 
-        static void FillKit(DynamicBuffer<StockpileSlot> slots, StartKit kit, out int coins)
+        static void FillKit(System.Collections.Generic.List<(Item item, int count)> items, StartKit kit, out int coins)
         {
             // The carpenter's first workbench is supplied as a stored item; placing it is the player's choice.
-            StockpileOps.Deposit(slots, Item.Workbench, 1);
+            items.Add((Item.Workbench, 1));
             switch (kit)
             {
                 case StartKit.Plenty:
                     coins = 40;
-                    StockpileOps.Deposit(slots, Item.Bread, 30);
-                    StockpileOps.Deposit(slots, Item.Berries, 20);
-                    StockpileOps.Deposit(slots, Item.Apple, 10);
-                    StockpileOps.Deposit(slots, Item.Plank, 40);
-                    StockpileOps.Deposit(slots, Item.Log, 10);
-                    StockpileOps.Deposit(slots, Item.Stone, 10);
-                    StockpileOps.Deposit(slots, Item.Axe, 1);
+                    items.Add((Item.Bread, 30));
+                    items.Add((Item.Berries, 20));
+                    items.Add((Item.Apple, 10));
+                    items.Add((Item.Plank, 40));
+                    items.Add((Item.Log, 10));
+                    items.Add((Item.Stone, 10));
+                    items.Add((Item.Axe, 1));
                     break;
                 case StartKit.Workshop:
                     coins = 40;
-                    StockpileOps.Deposit(slots, Item.Bread, 10);
-                    StockpileOps.Deposit(slots, Item.Berries, 6);
-                    StockpileOps.Deposit(slots, Item.Plank, 80);
-                    StockpileOps.Deposit(slots, Item.Log, 10);
-                    StockpileOps.Deposit(slots, Item.Stone, 30);
-                    StockpileOps.Deposit(slots, Item.Axe, 1);
-                    StockpileOps.Deposit(slots, Item.Pickaxe, 1);
-                    StockpileOps.Deposit(slots, Item.Hoe, 1);
-                    StockpileOps.Deposit(slots, Item.Saw, 1);
-                    StockpileOps.Deposit(slots, Item.Ladle, 1);
+                    items.Add((Item.Bread, 10));
+                    items.Add((Item.Berries, 6));
+                    items.Add((Item.Plank, 80));
+                    items.Add((Item.Log, 10));
+                    items.Add((Item.Stone, 30));
+                    items.Add((Item.Axe, 1));
+                    items.Add((Item.Pickaxe, 1));
+                    items.Add((Item.Hoe, 1));
+                    items.Add((Item.Saw, 1));
+                    items.Add((Item.Ladle, 1));
                     break;
                 case StartKit.Purse:
                     coins = 200;
-                    StockpileOps.Deposit(slots, Item.Bread, 10);
-                    StockpileOps.Deposit(slots, Item.Berries, 6);
-                    StockpileOps.Deposit(slots, Item.Plank, 30);
-                    StockpileOps.Deposit(slots, Item.Stone, 10);
-                    StockpileOps.Deposit(slots, Item.Axe, 1);
-                    StockpileOps.Deposit(slots, Item.Saw, 1);
+                    items.Add((Item.Bread, 10));
+                    items.Add((Item.Berries, 6));
+                    items.Add((Item.Plank, 30));
+                    items.Add((Item.Stone, 10));
+                    items.Add((Item.Axe, 1));
+                    items.Add((Item.Saw, 1));
                     break;
                 default:
                     coins = 60;
-                    StockpileOps.Deposit(slots, Item.Bread, 16);
-                    StockpileOps.Deposit(slots, Item.Berries, 10);
-                    StockpileOps.Deposit(slots, Item.Plank, 60);
-                    StockpileOps.Deposit(slots, Item.Log, 10);
-                    StockpileOps.Deposit(slots, Item.Stone, 20);
-                    StockpileOps.Deposit(slots, Item.Axe, 1);
-                    StockpileOps.Deposit(slots, Item.Pickaxe, 1);
-                    StockpileOps.Deposit(slots, Item.Hoe, 1);
-                    StockpileOps.Deposit(slots, Item.Saw, 1);
+                    items.Add((Item.Bread, 16));
+                    items.Add((Item.Berries, 10));
+                    items.Add((Item.Plank, 60));
+                    items.Add((Item.Log, 10));
+                    items.Add((Item.Stone, 20));
+                    items.Add((Item.Axe, 1));
+                    items.Add((Item.Pickaxe, 1));
+                    items.Add((Item.Hoe, 1));
+                    items.Add((Item.Saw, 1));
                     break;
             }
+        }
+
+        /// <summary>Everything the first stockpile holds for a kit and an origin, in order, with the
+        /// coins (shown on the new-world screen; the same list is put in the stockpile).</summary>
+        public static System.Collections.Generic.List<(Item item, int count)> KitContents(StartKit kit, Origin origin, out int coins)
+        {
+            var items = new System.Collections.Generic.List<(Item item, int count)>();
+            FillKit(items, kit, out coins);
+            OriginKit(items, origin, ref coins);
+            return items;
+        }
+
+        /// <summary>Only what an origin adds (items, and extra coins).</summary>
+        public static System.Collections.Generic.List<(Item item, int count)> OriginContents(Origin origin, out int coins)
+        {
+            var items = new System.Collections.Generic.List<(Item item, int count)>();
+            coins = 0;
+            OriginKit(items, origin, ref coins);
+            return items;
         }
 
         public static Entity StartColony(EntityManager em, int3 banner, uint seed, int villagers = 4,
@@ -362,8 +381,8 @@ namespace Hearth.Village
             int3 pileMin = PileSpot(ref reader, banner, pileSize);
             Entity pile = StockpileOps.Create(em, pileMin, pileSize);
             DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(pile);
-            FillKit(slots, kit, out int coins);
-            OriginKit(slots, origin, ref coins);
+            var kitItems = KitContents(kit, origin, out int coins);
+            foreach ((Item item, int count) in kitItems) StockpileOps.Deposit(slots, item, count);
             em.SetComponentData(colony, new Treasury { Coins = coins });
             if (em.HasComponent<ColonyOrigin>(colony)) em.SetComponentData(colony, new ColonyOrigin { Origin = origin });
             else em.AddComponentData(colony, new ColonyOrigin { Origin = origin });

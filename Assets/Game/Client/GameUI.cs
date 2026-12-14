@@ -310,7 +310,7 @@ namespace Hearth.Client
             {
                 ColonySetup.Origin o = origin;
                 Button b = Cozy.Button(ColonySetup.OriginName(o), () => { ChosenOrigin = o; Redraw(); }, ChosenOrigin == o ? Cozy.Honey : Cozy.CreamDark, 13f);
-                b.tooltip = ColonySetup.OriginDescription(o);
+                b.tooltip = ColonySetup.OriginDescription(o) + "\n" + OriginExtras(o);
                 origins.Add(b);
             }
             card.Add(origins);
@@ -321,11 +321,12 @@ namespace Hearth.Client
             {
                 ColonySetup.StartKit k = kit;
                 Button b = Cozy.Button(ColonySetup.KitName(k), () => { ChosenKit = k; Redraw(); }, ChosenKit == k ? Cozy.Honey : Cozy.CreamDark, 13f);
-                b.tooltip = ColonySetup.KitDescription(k);
+                b.tooltip = ColonySetup.KitDescription(k) + "\n" + KitSummary(k, ChosenOrigin);
                 kits.Add(b);
             }
             card.Add(kits);
             Effect(Capitalised(ColonySetup.KitDescription(ChosenKit)));
+            card.Add(KitContentsView(ChosenKit, ChosenOrigin));
 
             var buttons = Cozy.Row(10);
             buttons.style.marginTop = 18;
@@ -335,6 +336,60 @@ namespace Hearth.Client
             buttons.Add(go);
             card.Add(buttons);
             _menu.Add(card);
+        }
+
+        /// <summary>What a kit brings with an origin, as one line of text (the kit buttons' tooltips).</summary>
+        static string KitSummary(ColonySetup.StartKit kit, ColonySetup.Origin origin)
+        {
+            var parts = new List<string>();
+            foreach ((Item item, int count) in ColonySetup.KitContents(kit, origin, out int coins))
+                parts.Add($"{count} {ItemCatalog.Name(item).ToLowerInvariant()}");
+            return $"Leva: {coins} moedas, " + string.Join(", ", parts) + ".";
+        }
+
+        /// <summary>What an origin adds to any kit (the origin buttons' tooltips).</summary>
+        static string OriginExtras(ColonySetup.Origin origin)
+        {
+            var parts = new List<string>();
+            List<(Item item, int count)> extras = ColonySetup.OriginContents(origin, out int coins);
+            if (coins > 0) parts.Add($"{coins} moedas");
+            foreach ((Item item, int count) in extras) parts.Add($"{count} {ItemCatalog.Name(item).ToLowerInvariant()}");
+            return "Acrescenta ao kit: " + string.Join(", ", parts) + ".";
+        }
+
+        /// <summary>The chosen kit's contents as item icons with counts (the origin's extras
+        /// included), and the coins, wrapped under the kit row.</summary>
+        static VisualElement KitContentsView(ColonySetup.StartKit kit, ColonySetup.Origin origin)
+        {
+            var box = Cozy.Row(4);
+            box.style.flexWrap = Wrap.Wrap;
+            box.style.justifyContent = Justify.Center;
+            box.style.marginTop = 6;
+            box.style.maxWidth = 700;
+            List<(Item item, int count)> items = ColonySetup.KitContents(kit, origin, out int coins);
+            // Same items (an origin adding berries to the kit's) are shown once, summed.
+            var merged = new List<(Item item, int count)>();
+            foreach ((Item item, int count) in items)
+            {
+                int at = merged.FindIndex(m => m.item == item);
+                if (at >= 0) merged[at] = (item, merged[at].count + count);
+                else merged.Add((item, count));
+            }
+            VisualElement Entry(VisualElement icon, string text, string tip)
+            {
+                var e = Cozy.Row(2);
+                e.style.alignItems = Align.Center;
+                e.style.marginRight = 8;
+                e.style.marginBottom = 2;
+                e.Add(icon);
+                e.Add(Cozy.Text(text, 13f, Cozy.WoodDark, bold: true));
+                e.tooltip = tip;
+                return e;
+            }
+            box.Add(Entry(Cozy.Icon("icons/coins", Cozy.Honey, 20f), coins.ToString(), "moedas"));
+            foreach ((Item item, int count) in merged)
+                box.Add(Entry(Cozy.ItemIcon(item, 22f), "×" + count, ItemCatalog.Name(item)));
+            return box;
         }
 
         static string Capitalised(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0]) + s.Substring(1);
