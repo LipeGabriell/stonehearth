@@ -352,7 +352,9 @@ namespace Hearth.Voxels
                         };
                         if (mine && Underground(tunnel, ctx)) Tunnels.Add(tunnel);
                     }
-                    if (random.NextFloat() < 0.65f && TryMouth(a, ctx, ref random, out CaveTunnel mouth)) Tunnels.Add(mouth);
+                    // Generator 20: every cavern opens to a hillside where one is near, so caves show
+                    // as mouths in the slopes and not only as holes from above.
+                    if (random.NextFloat() < (Version >= 20 ? 1f : 0.65f) && TryMouth(a, ctx, ref random, out CaveTunnel mouth)) Tunnels.Add(mouth);
                 }
 
                 // A river's arm into a skylight: the nearest level stretch of river within reach,
