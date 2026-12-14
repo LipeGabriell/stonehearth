@@ -239,6 +239,7 @@ namespace Hearth.Client
 
             if (Current == Tool.Select)
             {
+                if (!overUi) OutlineSelectable(ray);
                 if (m.leftButton.wasPressedThisFrame && !overUi) Pick(m.position.ReadValue());
                 return;
             }
@@ -659,6 +660,60 @@ namespace Hearth.Client
             Sounds.Ui(error == ChainError.None ? "confirm" : "error", 0.45f);
             if (error == ChainError.None) SetTool(Tool.Select);
         }
+
+        /// <summary>Anything a click opens or selects (as in Pick): a station, a chest, a bed, a configurable part.</summary>
+        static bool Clickable(PartKind kind) =>
+            Hearth.Village.Recipes.IsStation(kind) || kind == PartKind.Chest || kind == PartKind.Crate || kind == PartKind.Strongbox
+            || kind == PartKind.Bed || PartCatalog.Configurable(kind);
+
+        static readonly Color OutlineColor = new Color(1f, 1f, 1f, 1f);
+
+        /// <summary>A thin white frame around what is under the mouse and can be clicked (a
+        /// villager, a piece of furniture or a station, a stockpile), so one can tell what is selectable.</summary>
+        void OutlineSelectable(Ray ray)
+        {
+            if (HoverVillager != Entity.Null && Em.Exists(HoverVillager))
+            {
+                float3 feet = Em.GetComponentData<VillagerBody>(HoverVillager).Position;
+                WireBox((Vector3)(feet - new float3(0.42f, 0.02f, 0.42f)), (Vector3)(feet + new float3(0.42f, CharacterScale.Height + 0.12f, 0.42f)));
+                return;
+            }
+            Entity part = PartUnder(ray, Clickable);
+            if (part != Entity.Null)
+            {
+                MechanicalPart p = Em.GetComponentData<MechanicalPart>(part);
+                var cells = new Unity.Collections.NativeList<int3>(8, Unity.Collections.Allocator.Temp);
+                PartCatalog.Footprint(p.Kind, p.Anchor, p.Orientation, cells);
+                int3 lo = p.Anchor, hi = p.Anchor;
+                foreach (int3 c in cells) { lo = math.min(lo, c); hi = math.max(hi, c); }
+                cells.Dispose();
+                WireBox((Vector3)(float3)lo - new Vector3(0.03f, 0.03f, 0.03f), (Vector3)(float3)(hi + 1) + new Vector3(0.03f, 0.03f, 0.03f));
+                return;
+            }
+            Entity pile = _hasHover ? StockpileAt(_hover.Voxel) : Entity.Null;
+            if (pile != Entity.Null)
+            {
+                Hearth.Village.Stockpile st = Em.GetComponentData<Hearth.Village.Stockpile>(pile);
+                var lo = new Vector3(st.Min.x, st.Min.y, st.Min.z);
+                WireBox(lo, lo + new Vector3(st.Size.x, 0.12f, st.Size.y));
+            }
+        }
+
+        /// <summary>The twelve edges of a box, as thin white bars (no shadow).</summary>
+        static void WireBox(Vector3 min, Vector3 max, float thickness = 0.05f)
+        {
+            Vector3 size = max - min, mid = (min + max) * 0.5f;
+            for (int a = -1; a <= 1; a += 2)
+            for (int b = -1; b <= 1; b += 2)
+            {
+                // Edges along x, y and z, at the four corners of the other two axes.
+                Bar(new Vector3(mid.x, mid.y + a * size.y * 0.5f, mid.z + b * size.z * 0.5f), new Vector3(size.x + thickness, thickness, thickness));
+                Bar(new Vector3(mid.x + a * size.x * 0.5f, mid.y, mid.z + b * size.z * 0.5f), new Vector3(thickness, size.y + thickness, thickness));
+                Bar(new Vector3(mid.x + a * size.x * 0.5f, mid.y + b * size.y * 0.5f, mid.z), new Vector3(thickness, thickness, size.z + thickness));
+            }
+        }
+
+        static void Bar(Vector3 centre, Vector3 size) => Cubes.Draw(Matrix4x4.TRS(centre, Quaternion.identity, size), OutlineColor, false);
 
         /// <summary>The first configurable part along a ray, before the ground it hits.</summary>
         Entity PartUnder(Ray ray) => PartUnder(ray, PartCatalog.Configurable);
