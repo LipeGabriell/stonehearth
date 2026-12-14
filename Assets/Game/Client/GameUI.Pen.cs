@@ -85,6 +85,7 @@ namespace Hearth.Client
         }
 
         Entity _tree;
+        readonly System.Collections.Generic.List<int3> _fruitCount = new System.Collections.Generic.List<int3>();
 
         public void OpenTree(Entity tree)
         {
@@ -127,7 +128,19 @@ namespace Hearth.Client
             var buttons = Cozy.Row(6);
             buttons.style.marginTop = 10;
             buttons.Add(fell);
+            int ripe = 0;
             if (t.BearsFruit)
+            {
+                FruitSystem.Count(em, t, _fruitCount, out ripe, out int growing);
+                Hearth.Voxels.Construction.Item fruitItem = t.Kind == TreeKind.Orange ? Hearth.Voxels.Construction.Item.Orange : Hearth.Voxels.Construction.Item.Apple;
+                var crop = Cozy.Row(8);
+                crop.style.alignItems = Align.Center;
+                crop.Add(Cozy.ItemIcon(fruitItem, 24f));
+                crop.Add(Cozy.Text(ripe > 0 ? $"{ripe} maduras" + (growing > 0 ? $" · {growing} crescendo" : "")
+                    : growing > 0 ? $"Sem frutas maduras · {growing} crescendo" : "Sem frutas · floresce em alguns dias", 14f, Cozy.Creme, bold: ripe > 0));
+                Add(crop);
+            }
+            if (t.BearsFruit && ripe > 0)
             {
                 bool picking = false;
                 for (int i = 0; i < orders.Length; i++)

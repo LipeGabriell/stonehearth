@@ -892,7 +892,8 @@ namespace Hearth.Village
                 if (partner != Entity.Null)
                 {
                     int3 at = em.GetComponentData<VillagerBody>(partner).Feet;
-                    if (Nav.TryStandNear(ref _w, at.xz + new int2(1, 0), at.y, 2, out int3 spot) && !spot.Equals(at) && StartWalk(v, spot))
+                    // Two blocks apart, facing each other: any closer and their heads meet.
+                    if (Nav.TryStandNear(ref _w, at.xz + new int2(ChatGap, 0), at.y, 1, out int3 spot) && math.lengthsq(spot.xz - at.xz) >= ChatGap * ChatGap && StartWalk(v, spot))
                     {
                         bool fruit = IsFruit(Carried(v).Item) && Carried(v).Count > 0;
                         int kind = fruit ? Leisure.GiveFruit : Leisure.Chat;
@@ -940,6 +941,8 @@ namespace Hearth.Village
 
         /// <summary>A song lasts this long; the bard rests this long between songs.</summary>
         public const float MusicSeconds = 30f;
+        /// <summary>How far apart two villagers stand to chat.</summary>
+        public const int ChatGap = 2;
         public const double MusicPause = 90.0;
 
         /// <summary>Everyone (not asleep) in earshot of the bard: a good thought, and a livelier step
@@ -2393,6 +2396,7 @@ namespace Hearth.Village
                 if (o.Kind != kind) continue;
                 ushort block = _w.Block(o.Voxel);
                 bool present = kind == HarvestKind.Bush ? block == BlockIds.BerryBush || block == BlockIds.Mushroom : block == BlockIds.Log;
+                if (present && kind == HarvestKind.Fruit) present = HasRipeFruit(o.Voxel);
                 if (!present && _w.IsLoaded(o.Voxel))
                 {
                     orders.RemoveAt(i);
@@ -2482,6 +2486,14 @@ namespace Hearth.Village
         }
 
         readonly List<int3> _fruitCells = new List<int3>();
+
+        bool HasRipeFruit(int3 trunkBase)
+        {
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(EntityManager);
+            if (!TreeLookupJob.Find(ctx, trunkBase, false, out TreeSite tree) || !tree.BearsFruit) return false;
+            FruitSystem.Count(EntityManager, tree, _fruitCells, out int ripe, out _);
+            return ripe > 0;
+        }
         readonly HashSet<int3> _felled = new HashSet<int3>();
 
         /// <summary>Remove a tree: its own trunk and crown if it is a generated one (giving the wood
