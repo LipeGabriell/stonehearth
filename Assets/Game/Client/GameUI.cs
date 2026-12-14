@@ -721,6 +721,68 @@ namespace Hearth.Client
             _menu.Add(card);
         }
 
+        /// <summary>
+        /// The whole world, painted, before the camp is chosen: the nine regions, the one where the
+        /// camera will start lit and marked. A click on the map moves there (to open land near
+        /// it), and the text says which region it is and what it holds.
+        /// </summary>
+        public void ShowWorldPreview(WorldGenMap map, string region, System.Func<int2, string> moveTo, System.Action go, System.Action back)
+        {
+            _menu.Clear();
+            _menu.style.display = DisplayStyle.Flex;
+            var card = Cozy.Panel(new VisualElement(), 20f);
+            card.style.alignItems = Align.Center;
+            card.Add(Cozy.Banner("O mapa do mundo", 24f));
+            var hint = Cozy.Text("Clique no mapa para começar em outra região. Depois você escolhe, no chão, o lugar do acampamento.", 13f, Cozy.InkSoft);
+            hint.style.whiteSpace = WhiteSpace.Normal;
+            hint.style.maxWidth = 460;
+            hint.style.unityTextAlign = TextAnchor.MiddleCenter;
+            hint.style.marginTop = 6;
+            hint.style.marginBottom = 8;
+            card.Add(hint);
+            var frame = new VisualElement();
+            frame.style.width = frame.style.height = 460;
+            Cozy.Border(frame, Cozy.WoodDark, 3f, 0f);
+            var image = new Image { image = map.Texture, scaleMode = ScaleMode.StretchToFill };
+            image.style.flexGrow = 1;
+            frame.Add(image);
+            // Compass letters at the edges (north up).
+            foreach ((string letter, float x, float y) in new[] { ("N", 0.5f, 0f), ("S", 0.5f, 1f), ("O", 0f, 0.5f), ("L", 1f, 0.5f) })
+            {
+                Label l = Cozy.Text(letter, 13f, Cozy.Creme, bold: true);
+                l.pickingMode = PickingMode.Ignore;
+                l.style.position = Position.Absolute;
+                l.style.left = Length.Percent(x * 100f);
+                l.style.top = Length.Percent(y * 100f);
+                l.style.translate = new Translate(Length.Percent(x <= 0f ? 20f : x >= 1f ? -120f : -50f), Length.Percent(y <= 0f ? 10f : y >= 1f ? -110f : -50f));
+                frame.Add(l);
+            }
+            card.Add(frame);
+            Label where = Cozy.Text(region, 14f, Cozy.WoodDark, bold: true);
+            where.style.whiteSpace = WhiteSpace.Normal;
+            where.style.maxWidth = 460;
+            where.style.unityTextAlign = TextAnchor.MiddleCenter;
+            where.style.marginTop = 8;
+            card.Add(where);
+            image.RegisterCallback<PointerDownEvent>(e =>
+            {
+                float w = image.resolvedStyle.width, h = image.resolvedStyle.height;
+                if (w <= 0f || h <= 0f) return;
+                // North (+z) up: the top of the picture is the far end of z.
+                var voxel = new int2((int)(e.localPosition.x / w * map.SizeInVoxels.x), (int)((1f - e.localPosition.y / h) * map.SizeInVoxels.y));
+                where.text = moveTo(voxel);
+                Sounds.Ui("select", 0.4f);
+            });
+            var buttons = Cozy.Row(10);
+            buttons.style.marginTop = 12;
+            buttons.Add(Cozy.Button("Voltar ao menu", back, Cozy.CreamDark, 15f));
+            Button goButton = Cozy.Button("Ir para esta região", go, Cozy.Sage, 17f);
+            goButton.style.height = 40;
+            buttons.Add(goButton);
+            card.Add(buttons);
+            _menu.Add(card);
+        }
+
         /// <summary>The world-generation screen's current title (tests follow the stages with it).</summary>
         public string WorldGenTitle => _genTitle != null && _genTitle.panel != null ? _genTitle.text : "";
 
