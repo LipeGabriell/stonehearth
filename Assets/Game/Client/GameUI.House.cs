@@ -20,6 +20,7 @@ namespace Hearth.Client
     {
         Entity _house;
         bool _renamingHouse;
+        Entity _demolishAsked;
 
         public void OpenHouse(Entity house)
         {
@@ -144,6 +145,20 @@ namespace Hearth.Client
 
             var buttons = Cozy.Row(6);
             buttons.style.marginTop = 10;
+            bool sure = _demolishAsked == house;
+            Button down = Cozy.Button(sure ? "Confirmar: desmontar" : "Desmontar", () =>
+            {
+                if (_demolishAsked != house) { _demolishAsked = house; RenderWindow(); return; }
+                _demolishAsked = Entity.Null;
+                PlanCheck check = ConstructionApi.SubmitDemolish(Em, house, out _);
+                if (ToolController.Instance != null)
+                    ToolController.Instance.Message = check.Ok ? "A casa vai ser desmontada; o material volta para o estoque (o piso e os móveis ficam)."
+                        : check.Problem == PlanProblem.Floating ? "Não dá: algo apoiado nela ficaria no ar." : "Não deu: " + check;
+                if (check.Ok) { _window.style.display = DisplayStyle.None; _windowKind = ""; }
+                else RenderWindow();
+            }, sure ? Cozy.Terracotta : Cozy.CreamDark, 12f);
+            down.tooltip = "Desmonta paredes e telhado (devolve 1 a cada 4 blocos). Salve a planta antes para reconstruir do seu jeito.";
+            buttons.Add(down);
             buttons.Add(Cozy.Button("Renomear", () => { _renamingHouse = !_renamingHouse; RenderWindow(); }, Cozy.CreamDark, 12f));
             buttons.Add(Cozy.Button("Salvar planta", () =>
             {

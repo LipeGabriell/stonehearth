@@ -377,6 +377,52 @@ namespace Hearth.Voxels.Construction
             return check;
         }
 
+        /// <summary>Take a finished house down (walls, roof, upper floor; its ground floor stays, with
+        /// what stands on it): the builders remove it and its material comes back; its doors and
+        /// windows go at once. The house is no longer a house.</summary>
+        public static PlanCheck SubmitDemolish(EntityManager em, Entity house, out Entity site)
+        {
+            site = Entity.Null;
+            if (!em.Exists(house) || !em.HasComponent<BuildingSpec>(house)) return new PlanCheck { Problem = PlanProblem.Empty };
+            BuildingSpec spec = em.GetComponentData<BuildingSpec>(house);
+            RoomSpec room = spec.Room;
+            VoxelReader world = VoxelReader.Create(em);
+            var built = new NativeList<PlannedVoxel>(1024, Allocator.Temp);
+            if (spec.Storeys >= 2) BuildPlanner.TwoStoreys(room, ref world, built); else BuildPlanner.Room(room, ref world, built);
+            var plan = new NativeList<PlannedVoxel>(built.Length, Allocator.Temp);
+            var removed = new NativeHashSet<int3>(built.Length, Allocator.Temp);
+            foreach (PlannedVoxel p in built)
+                if (p.Block != BlockIds.Air && p.Voxel.y > room.Corner.y && world.Block(p.Voxel) == p.Block && removed.Add(p.Voxel))
+                    plan.Add(new PlannedVoxel { Voxel = p.Voxel, Block = BlockIds.Air, Stage = BuildStage.Walls });
+            built.Dispose();
+            PlanCheck check = BuildPlanner.CheckRemoval(removed, ref world);
+            removed.Dispose();
+            if (!check.Ok) { plan.Dispose(); return check; }
+            check = Submit(em, plan, out site);
+            plan.Dispose();
+            if (!check.Ok) return check;
+            ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
+            s.Refund = true;
+            em.SetComponentData(site, s);
+            // Doors and windows in its walls go with it.
+            int x0 = room.Corner.x, z0 = room.Corner.z, x1 = x0 + room.Size.x - 1, z1 = z0 + room.Size.y - 1;
+            var gone = new NativeList<Entity>(8, Allocator.Temp);
+            using (var q = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicalPart)))
+            using (var parts = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity p in parts)
+                {
+                    var part = em.GetComponentData<Hearth.Voxels.Mechanics.MechanicalPart>(p);
+                    if (part.Kind != Hearth.Voxels.Mechanics.PartKind.Door && part.Kind != Hearth.Voxels.Mechanics.PartKind.Window) continue;
+                    int3 a = part.Anchor;
+                    bool onWall = (a.x == x0 || a.x == x1 || a.z == z0 || a.z == z1) && a.x >= x0 && a.x <= x1 && a.z >= z0 && a.z <= z1 && a.y > room.Corner.y;
+                    if (onWall) gone.Add(p);
+                }
+            foreach (Entity p in gone) Hearth.Voxels.Mechanics.MechanicsApi.Remove(em, p);
+            gone.Dispose();
+            em.DestroyEntity(house);
+            return check;
+        }
+
         /// <summary>The wall (as it was planned) holding this voxel, if any.</summary>
         public static bool TryWallAt(EntityManager em, int3 voxel, out WallSegment wall, out Entity site)
         {
