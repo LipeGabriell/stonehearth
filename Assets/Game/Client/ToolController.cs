@@ -56,6 +56,8 @@ namespace Hearth.Client
         Chain,
         /// <summary>Click firm ground: the village's banner moves there.</summary>
         MoveBanner,
+        /// <summary>Drag an area: its ground becomes a floor of the chosen material.</summary>
+        Floor,
         /// <summary>Drag a side of a house still on paper: it moves there (the house grows or shrinks).</summary>
         ResizeRoom,
     }
@@ -138,6 +140,8 @@ namespace Hearth.Client
         public RoofStyle HouseRoof = RoofStyle.Gable;
         /// <summary>What roofs are covered with: wooden shingles or straw thatch.</summary>
         public ushort HouseRoofBlock = BlockIds.RoofTiles;
+        /// <summary>Floors (rooms and the floor tool): stone bricks, as the cottage has.</summary>
+        public ushort FloorMaterial = BlockIds.StoneBrick;
         /// <summary>Wall height for rooms and walls (5 to 8; a door needs 5).</summary>
         public int HouseWallHeight = BuildPlanner.DoorHeight + 2;
         /// <summary>Sides new houses leave open (a bit per wall: 0 front, 1 right, 2 back, 3 left).</summary>
@@ -183,6 +187,7 @@ namespace Hearth.Client
             Tool.House => "Arraste no chão o tamanho do cômodo (de 5 a 31). Os aldeões constroem.",
             Tool.Roof => "Arraste sobre o topo das paredes: um telhado no formato escolhido.",
             Tool.ResizeRoom => "Arraste uma parede da planta para aumentar ou diminuir a casa.",
+            Tool.Floor => "Arraste no chão: ele vira piso do material escolhido.",
             Tool.Place => "Clique para colocar. R gira. Os aldeões trazem o material e montam.",
             Tool.MovePart => "Clique num objeto pronto e depois no local para onde quer levá-lo.",
             Tool.Ladder => "Clique na face de um paredão para pôr uma escada.",
@@ -320,7 +325,7 @@ namespace Hearth.Client
                 return;
             }
 
-            bool dragTool = Current == Tool.Stockpile || Current == Tool.Field || Current == Tool.Chop || Current == Tool.Forage || Current == Tool.Mine || Current == Tool.Road
+            bool dragTool = Current == Tool.Stockpile || Current == Tool.Field || Current == Tool.Chop || Current == Tool.Forage || Current == Tool.Mine || Current == Tool.Road || Current == Tool.Floor
                             || Current == Tool.House || Current == Tool.Roof;
             if (dragTool)
             {
@@ -1017,6 +1022,7 @@ namespace Hearth.Client
             Tool.Stockpile => new int2(12, 12),
             Tool.Field => new int2(14, 14),
             Tool.Road => new int2(40, 40),
+            Tool.Floor => new int2(RoomSpec.MaxDrag, RoomSpec.MaxDrag),
             Tool.House => new int2(RoomSpec.MaxDrag, RoomSpec.MaxDrag),
             Tool.Roof => new int2(RoomSpec.MaxDrag + 2, RoomSpec.MaxDrag + 2),
             _ => null,
@@ -1037,6 +1043,7 @@ namespace Hearth.Client
             if (HouseWall != 0) style.Wall = HouseWall;
             style.WallHeight = HouseWallHeight;
             style.Roof = HouseRoofBlock;
+            style.Floor = FloorMaterial;
             style.RoofStyle = HouseRoof;
             style.OpenSides = (byte)(HouseOpenSides & 15);
             style.DoorSide = -1;
@@ -1159,6 +1166,13 @@ namespace Hearth.Client
                     int3 digMin = _mineFromTop ? new int3(min.x, min.y - 2, min.z) : min;
                     PlanCheck check = ConstructionApi.SubmitDig(em, digMin, max, out _);
                     Message = check.Ok ? "Escavação marcada." : "Nada para escavar aqui.";
+                    break;
+                }
+                case Tool.Floor:
+                {
+                    PlanCheck check = AsPlan(() => ConstructionApi.SubmitFloor(em, min, max, FloorMaterial, out _));
+                    Message = check.Ok ? "Piso planejado." : "Não dá para fazer piso aqui: " + check;
+                    if (!check.Ok) Sounds.Ui("error", 0.45f);
                     break;
                 }
                 case Tool.Road:
@@ -1474,7 +1488,7 @@ namespace Hearth.Client
             Tool.Pasture or Tool.Coop or Tool.Fence => ZoneMarks.Pasture,
             Tool.Mine => new Color32(200, 110, 60, 255),
             Tool.Road => new Color32(176, 166, 146, 255),
-            Tool.House or Tool.Roof or Tool.Wall or Tool.Blocks or Tool.Ladder or Tool.AddOpening or Tool.CloseOpening or Tool.RemoveWall or Tool.ResizeRoom
+            Tool.House or Tool.Roof or Tool.Wall or Tool.Blocks or Tool.Ladder or Tool.AddOpening or Tool.CloseOpening or Tool.RemoveWall or Tool.ResizeRoom or Tool.Floor
                 => new Color32(110, 170, 225, 255),
             _ => new Color32(232, 196, 96, 255),
         };

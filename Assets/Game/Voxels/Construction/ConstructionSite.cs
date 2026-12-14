@@ -723,7 +723,11 @@ namespace Hearth.Voxels.Construction
 
         /// <summary>A road over the ground: in each column of the rectangle the top of the ground
         /// (the solid voxel under open air, near the given height) becomes gravel.</summary>
-        public static PlanCheck SubmitRoad(EntityManager em, int3 min, int3 max, out Entity site)
+        public static PlanCheck SubmitRoad(EntityManager em, int3 min, int3 max, out Entity site) => SubmitFloor(em, min, max, BlockIds.Road, out site);
+
+        /// <summary>The ground's top over an area laid with a block (a road, a floor of planks or
+        /// bricks: Stonehearth's floor tool), following small rises.</summary>
+        public static PlanCheck SubmitFloor(EntityManager em, int3 min, int3 max, ushort block, out Entity site)
         {
             VoxelReader world = VoxelReader.Create(em);
             var plan = new NativeList<PlannedVoxel>(64, Allocator.Temp);
@@ -736,8 +740,8 @@ namespace Hearth.Voxels.Construction
                     var v = new int3(x, y, z);
                     if (!world.IsStructural(v) || world.IsStructural(v + new int3(0, 1, 0))) continue;
                     ushort top = world.Block(v);
-                    if (top != BlockIds.Road && top != BlockIds.Bedrock && top != BlockIds.Farmland)
-                        plan.Add(new PlannedVoxel { Voxel = v, Block = BlockIds.Road, Stage = BuildStage.Foundation });
+                    if (top != block && top != BlockIds.Bedrock && top != BlockIds.Farmland)
+                        plan.Add(new PlannedVoxel { Voxel = v, Block = block, Stage = BuildStage.Foundation });
                     break;
                 }
             }

@@ -621,6 +621,7 @@ namespace Hearth.Client
                     break;
                 case 2:
                     Add("parede", "Parede", "icons/parede", Tool.Wall, "Clique onde começa e onde termina");
+                    Add("piso", "Piso", "icons/bloco", Tool.Floor, "Arraste: o chão vira piso");
                     Add("desmontar", "Desmontar", "icons/lixeira", Tool.RemoveWall, "Clique numa parede feita com Parede");
                     Add("blocos", "Blocos", "icons/bloco", Tool.Blocks, "Cliques marcam blocos; Ctrl+Z desfaz; Enter manda");
                     break;
@@ -918,6 +919,18 @@ namespace Hearth.Client
                 box.Add(MaterialGrid(walls, tools.HouseWall, stock, b => { ToolController.Instance.HouseWall = b; OpenSubmenu("construir"); }));
                 return box;
             }
+            VisualElement Floors()
+            {
+                var box = Cozy.Column();
+                box.Add(CardLabel("Piso de"));
+                (string name, ushort block, Item picture)[] floors =
+                {
+                    ("Tijolo de pedra", BlockIds.StoneBrick, Item.StoneBrick), ("Tábuas", BlockIds.Planks, Item.Log), ("Pedra escura", BlockIds.StoneBrickDark, Item.DarkStone),
+                    ("Arenito", BlockIds.SandstoneBrick, Item.Sandstone), ("Tijolo de barro", BlockIds.ClayBrick, Item.ClayBrick),
+                };
+                box.Add(MaterialGrid(floors, tools.FloorMaterial, stock, b => { ToolController.Instance.FloorMaterial = b; OpenSubmenu("construir"); }));
+                return box;
+            }
             switch (tool.Key)
             {
                 case "comodo":
@@ -939,6 +952,7 @@ namespace Hearth.Client
                     row.Add(sides);
                     row.Add(Walls());
                     card.Add(row);
+                    card.Add(Floors());
                     break;
                 }
                 case "telhado":
@@ -948,6 +962,9 @@ namespace Hearth.Client
                 case "parede":
                     Height();
                     card.Add(Walls());
+                    break;
+                case "piso":
+                    card.Add(Floors());
                     break;
                 case "desmontar":
                     facts.Add(Fact("devolve 1 a cada 4 blocos"));
