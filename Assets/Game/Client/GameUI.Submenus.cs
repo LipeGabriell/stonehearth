@@ -879,7 +879,16 @@ namespace Hearth.Client
             facts.style.marginBottom = 10;
             facts.style.flexWrap = Wrap.Wrap;
             card.Add(facts);
-            int wallHeight = BuildPlanner.DoorHeight + 2;
+            int wallHeight = tools.HouseWallHeight;
+            void Height()
+            {
+                card.Add(CardLabel("Altura das paredes"));
+                int[] heights = { 5, 6, 7, 8 };
+                VisualElement seg = Cozy.Seg(new[] { "5", "6", "7", "8" }, System.Array.IndexOf(heights, tools.HouseWallHeight),
+                    i => { ToolController.Instance.HouseWallHeight = heights[i]; OpenSubmenu("construir"); }, small: true);
+                seg.style.marginBottom = 10;
+                card.Add(seg);
+            }
             void Roof(string title)
             {
                 card.Add(CardLabel(title));
@@ -912,6 +921,7 @@ namespace Hearth.Client
                     facts.Add(Fact(two ? $"Lado maior: {wallHeight + 3}–{RoomSpec.MaxDrag} blocos" : $"Lado: {RoomSpec.MinDrag}–{RoomSpec.MaxDrag} blocos",
                         tip: two ? "O lado maior precisa caber a escada" : "Medida de cada lado do piso"));
                     facts.Add(Fact(two ? "2 andares" : $"Parede: {wallHeight} blocos"));
+                    Height();
                     Roof("Telhado");
                     var row = Cozy.Row(0);
                     row.style.alignItems = Align.FlexStart;
@@ -930,7 +940,7 @@ namespace Hearth.Client
                     Roof("Forma");
                     break;
                 case "parede":
-                    facts.Add(Fact($"altura {wallHeight}"));
+                    Height();
                     card.Add(Walls());
                     break;
                 case "desmontar":

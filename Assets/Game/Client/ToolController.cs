@@ -134,6 +134,8 @@ namespace Hearth.Client
         public ushort HouseWall;
         /// <summary>The roof of new houses, and the shape the roof tool lays.</summary>
         public RoofStyle HouseRoof = RoofStyle.Gable;
+        /// <summary>Wall height for rooms and walls (5 to 8; a door needs 5).</summary>
+        public int HouseWallHeight = BuildPlanner.DoorHeight + 2;
         /// <summary>Sides new houses leave open (a bit per wall: 0 front, 1 right, 2 back, 3 left).</summary>
         public byte HouseOpenSides;
         public string Message = "";
@@ -365,7 +367,7 @@ namespace Hearth.Client
                         if (m.leftButton.wasPressedThisFrame && !overUi)
                         {
                             ushort block = HouseWall != 0 ? HouseWall : BlockIds.Planks;
-                            PlanCheck check = AsPlan(() => ConstructionApi.SubmitWall(Em, a, b, BuildPlanner.DoorHeight + 2, block, out _));
+                            PlanCheck check = AsPlan(() => ConstructionApi.SubmitWall(Em, a, b, HouseWallHeight, block, out _));
                             Message = check.Ok ? "Parede planejada." : "Não dá para erguer a parede aqui: " + check;
                             Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
                             _wallStart = null;
@@ -986,6 +988,7 @@ namespace Hearth.Client
         {
             RoomSpec style = RoomSpec.Cottage(default);
             if (HouseWall != 0) style.Wall = HouseWall;
+            style.WallHeight = HouseWallHeight;
             style.RoofStyle = HouseRoof;
             style.OpenSides = (byte)(HouseOpenSides & 15);
             style.DoorSide = -1;
