@@ -495,7 +495,11 @@ namespace Hearth.Voxels.Construction
         public static PlanCheck Check(NativeArray<PlannedVoxel> plan, ref VoxelReader world) => Check(plan, ref world, default);
 
         /// <summary>The check, also listing every voxel with a problem (when the list is given).</summary>
-        public static PlanCheck Check(NativeArray<PlannedVoxel> plan, ref VoxelReader world, NativeList<int3> problems)
+        public static PlanCheck Check(NativeArray<PlannedVoxel> plan, ref VoxelReader world, NativeList<int3> problems) => Check(plan, ref world, problems, default);
+
+        /// <summary>The check, with the voxels other plans will put up (blueprints and sites not
+        /// yet built) holding it up too: a roof can be drawn on walls still on paper.</summary>
+        public static PlanCheck Check(NativeArray<PlannedVoxel> plan, ref VoxelReader world, NativeList<int3> problems, NativeHashSet<int3> planned)
         {
             var check = new PlanCheck();
             if (plan.Length == 0)
@@ -532,7 +536,7 @@ namespace Hearth.Voxels.Construction
                 for (int d = 0; d < 6; d++)
                 {
                     int3 n = p.Voxel + VoxelMath.FaceDirections[d];
-                    if (!solid.Contains(n) && !cleared.Contains(n) && world.IsStructural(n))
+                    if (!solid.Contains(n) && !cleared.Contains(n) && (world.IsStructural(n) || planned.IsCreated && planned.Contains(n)))
                     {
                         if (reached.Add(p.Voxel)) queue.Enqueue(p.Voxel);
                         break;

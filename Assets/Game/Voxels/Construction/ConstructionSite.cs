@@ -151,6 +151,22 @@ namespace Hearth.Voxels.Construction
             return n;
         }
 
+        /// <summary>Every voxel the open sites (blueprints included) are still to put up.</summary>
+        static NativeHashSet<int3> PlannedVoxels(EntityManager em)
+        {
+            var set = new NativeHashSet<int3>(256, Allocator.Temp);
+            using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in all)
+            {
+                ConstructionSite s = em.GetComponentData<ConstructionSite>(e);
+                if (s.Status == SiteStatus.Complete || s.Mining || s.Refund) continue;
+                foreach (BuildTask t in em.GetBuffer<BuildTask>(e))
+                    if (!t.Done && t.Block != BlockIds.Air) set.Add(t.Voxel);
+            }
+            return set;
+        }
+
         /// <summary>Every blueprint ordered built: the builders start on them.</summary>
         public static void BuildDrafts(EntityManager em)
         {
@@ -181,7 +197,9 @@ namespace Hearth.Voxels.Construction
         {
             site = Entity.Null;
             VoxelReader world = VoxelReader.Create(em);
-            PlanCheck check = BuildPlanner.Check(plan.AsArray(), ref world);
+            NativeHashSet<int3> planned = PlannedVoxels(em);
+            PlanCheck check = BuildPlanner.Check(plan.AsArray(), ref world, default, planned);
+            planned.Dispose();
             if (!check.Ok)
                 return check;
 
@@ -355,7 +373,10 @@ namespace Hearth.Voxels.Construction
             foreach (var pair in blocks) cost.Add(pair.Key, BuildCredit.Resources(pair.Value));
             cost.Have(stock);
             if (problems.IsCreated) problems.Clear();
-            return BuildPlanner.Check(plan.AsArray(), ref world, problems);
+            NativeHashSet<int3> planned = PlannedVoxels(em);
+            PlanCheck check = BuildPlanner.Check(plan.AsArray(), ref world, problems, planned);
+            planned.Dispose();
+            return check;
         }
 
         public static PlanCheck PreviewRoom(EntityManager em, in RoomSpec spec, PlanCost cost, NativeList<int3> problems)
