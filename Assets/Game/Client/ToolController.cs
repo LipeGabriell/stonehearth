@@ -857,6 +857,12 @@ namespace Hearth.Client
                 HoverItem = ItemAt(_hover.Voxel + new int3(0, 1, 0));
                 if (HoverItem != Entity.Null) return;
             }
+            // A building site or blueprint: a white box round it.
+            if (SiteBoundsUnder(ray, out Vector3 siteMin, out Vector3 siteMax))
+            {
+                WireBox(siteMin, siteMax);
+                return;
+            }
             Entity pile = _hasHover ? StockpileAt(_hover.Voxel) : Entity.Null;
             if (pile != Entity.Null)
             {
@@ -1208,6 +1214,44 @@ namespace Hearth.Client
             wall = default;
             house = default;
             return false;
+        }
+
+        readonly System.Collections.Generic.Dictionary<Entity, (uint version, Bounds box)> _siteBounds = new System.Collections.Generic.Dictionary<Entity, (uint, Bounds)>();
+
+        /// <summary>The box round the nearest site (not a dig) the ray passes through, closer than
+        /// the ground it hits.</summary>
+        bool SiteBoundsUnder(Ray ray, out Vector3 min, out Vector3 max)
+        {
+            min = max = default;
+            EntityManager em = Em;
+            float reach = _hasHover ? _hover.Distance + 1f : 300f, best = float.MaxValue;
+            using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
+            using var all = q.ToEntityArray(Unity.Collections.Allocator.Temp);
+            foreach (Entity e in all)
+            {
+                ConstructionSite s = em.GetComponentData<ConstructionSite>(e);
+                if (s.Mining || s.Refund || s.Status == SiteStatus.Complete) continue;
+                if (!_siteBounds.TryGetValue(e, out var entry) || entry.version != s.Version)
+                {
+                    var lo = new int3(int.MaxValue);
+                    var hi = new int3(int.MinValue);
+                    foreach (BuildTask t in em.GetBuffer<BuildTask>(e, true))
+                    {
+                        if (t.Block == BlockIds.Air) continue;
+                        lo = math.min(lo, t.Voxel);
+                        hi = math.max(hi, t.Voxel);
+                    }
+                    var box = new Bounds();
+                    if (lo.x <= hi.x) box.SetMinMax(new Vector3(lo.x, lo.y, lo.z), new Vector3(hi.x + 1, hi.y + 1, hi.z + 1));
+                    entry = (s.Version, box);
+                    _siteBounds[e] = entry;
+                }
+                if (entry.box.size == Vector3.zero || !entry.box.IntersectRay(ray, out float d) || d > reach || d >= best) continue;
+                best = d;
+                min = entry.box.min;
+                max = entry.box.max;
+            }
+            return best < float.MaxValue;
         }
 
         /// <summary>The site whose ghost the ray meets first, before solid ground.</summary>

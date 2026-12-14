@@ -192,6 +192,8 @@ namespace Hearth.Voxels.Construction
             again = site;
             if (!em.Exists(site) || !Untouched(em, site)) return new PlanCheck { Problem = PlanProblem.Empty };
             bool draft = em.GetComponentData<ConstructionSite>(site).Draft;
+            var kept = new NativeList<SiteOpening>(8, Allocator.Temp);
+            if (em.HasBuffer<SiteOpening>(site)) kept.AddRange(em.GetBuffer<SiteOpening>(site).AsNativeArray());
             RoomSpec before = em.HasComponent<BuildingSpec>(site) ? em.GetComponentData<BuildingSpec>(site).Room : room;
             em.DestroyEntity(site);
             bool was = Drafting;
@@ -200,6 +202,28 @@ namespace Hearth.Voxels.Construction
             // Refused (it would not stand): the blueprint stays as it was.
             if (!check.Ok) { if (storeys >= 2) SubmitTwoStoreys(em, before, out again, builders: 0); else SubmitRoom(em, before, out again, builders: 0); }
             Drafting = was;
+            // The doors and windows drawn by hand come back where they were (if they still fit).
+            if (em.Exists(again))
+            {
+                RoomSpec now = em.GetComponentData<BuildingSpec>(again).Room;
+                var cells = new NativeList<int3>(16, Allocator.Temp);
+                foreach (SiteOpening old in kept)
+                {
+                    bool there = false;
+                    if (em.HasBuffer<SiteOpening>(again))
+                        foreach (SiteOpening o in em.GetBuffer<SiteOpening>(again)) there |= o.Cell.Equals(old.Cell);
+                    if (there) continue;
+                    int3[] tries = { old.Cell, old.Cell - new int3(1, 0, 0), old.Cell - new int3(0, 0, 1) };
+                    foreach (int3 c in tries)
+                        if (BuildPlanner.OpeningAt(now, c, old.Door, cells, out SiteOpening op) && op.Cell.Equals(old.Cell) && op.Orientation == old.Orientation)
+                        {
+                            TryOpenInPlan(em, now, cells, op, out _);
+                            break;
+                        }
+                }
+                cells.Dispose();
+            }
+            kept.Dispose();
             return check;
         }
 
