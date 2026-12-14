@@ -126,7 +126,7 @@ namespace Hearth.Client
             PartKind.Smelter => "Derrete minério e carvão para produzir barras de metal.",
             PartKind.Forge => "O ferreiro aquece o metal aqui antes de trabalhá-lo na bigorna.",
             PartKind.Anvil => "O ferreiro fabrica ferramentas, armas e armaduras; precisa de uma forja por perto.",
-            PartKind.MasonBench => "O pedreiro transforma pedra em tijolos.",
+            PartKind.MasonBench => "O artesão de pedra transforma pedra em tijolos.",
             PartKind.Loom => "O tecelão transforma linho ou lã em tecido.",
             PartKind.Kiln => "O oleiro queima argila para fazer peças de cerâmica.",
             PartKind.TrainingDummy => "Lenhadores, mineiros e agricultores praticam seus ofícios aqui.",

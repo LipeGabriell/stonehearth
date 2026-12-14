@@ -56,7 +56,7 @@ namespace Hearth.Village
             Profession.Carpenter => "Carpinteiro",
             Profession.Cook => "Cozinheiro",
             Profession.Smith => "Ferreiro",
-            Profession.Mason => "Pedreiro",
+            Profession.Mason => "Artesão de pedra",
             Profession.Fisher => "Pescador",
             Profession.Shepherd => "Pastor",
             Profession.Trapper => "Caçador",
@@ -106,7 +106,7 @@ namespace Hearth.Village
         /// <summary>Why a villager cannot take up a trade now (null when they can).</summary>
         public static string Requirement(Profession p, in Villager v, in TradeExperience kept, bool masonsBench)
         {
-            if (p == Profession.Mason && !masonsBench) return "precisa de uma bancada de pedreiro na vila";
+            if (p == Profession.Mason && !masonsBench) return "precisa de uma bancada do artesão de pedra na vila";
             if (ExperienceIn(p, v, kept) > 0) return null; // done it before: they can go back to it
             int level = ParentLevel(p);
             if (level > 0)
