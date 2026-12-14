@@ -411,15 +411,16 @@ namespace Hearth.Voxels
         {
             voxel = default;
             uint h = Hash(cell, ctx, 2);
-            if (Unit(h) >= 0.29f) return false;
+            if (Unit(h) >= 0.15f) return false;
             int2 p = cell * Grid + new int2((int)((h >> 8) % Grid), (int)((h >> 16) % Grid));
             TerrainColumn column = TerrainGenerator.Column(p.x, p.y, ctx);
             if (column.HasWater || column.Rocky || column.Biome != Biome.Temperate || column.Boulder || column.Beach) return false;
             // Bushes crowd the riverside and the woods' edge (the shrub belt between wood and meadow);
             // few in the woods' shade, some out in the open.
             float forest = ForestAt(p, ctx);
-            float belt = forest > -0.12f && forest < 0.3f ? 0.12f : forest >= 0.3f ? -0.04f : 0f;
-            if (Unit(h) >= 0.07f + belt + 0.2f * column.Riparian / 255f) return false;
+            // (About half as many as before: berries are a help in the first days, not a larder.)
+            float belt = forest > -0.12f && forest < 0.3f ? 0.06f : forest >= 0.3f ? -0.02f : 0f;
+            if (Unit(h) >= 0.03f + belt + 0.09f * column.Riparian / 255f) return false;
             voxel = new int3(p.x, column.Surface + 1, p.y);
             return true;
         }
