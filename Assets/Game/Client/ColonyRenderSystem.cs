@@ -193,6 +193,7 @@ namespace Hearth.Client
                     // (What is marked to be felled or picked carries a balloon: GameUI.TaskMarks.)
                 }
             }
+            ZoneMarks.Draw(em);
             DrawMarks(em);
             CubeFx.Flush();
         }
@@ -300,32 +301,9 @@ namespace Hearth.Client
             Stockpile pile = em.GetComponentData<Stockpile>(p);
             if (pile.Container != Entity.Null) return; // a chest or crate: its own model shows it
             DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(p, true);
-            // A low wooden border around the zone.
+            // (The zone itself is marked on the ground in blue: ZoneMarks.)
             Vector3 min = new Vector3(pile.Min.x, pile.Min.y, pile.Min.z);
             Vector3 size = new Vector3(pile.Size.x, 0f, pile.Size.y);
-            if (VoxArt.Ready)
-            {
-                // A low fence around the zone, a block of fence per cell of each side.
-                Mesh fence = VoxArt.Mesh("props/fence");
-                for (int x = 0; x < pile.Size.x; x++)
-                {
-                    VoxArt.Draw(fence, Matrix4x4.TRS(min + new Vector3(x + 0.5f, 0.05f, 0.05f), Quaternion.identity, Vector3.one));
-                    VoxArt.Draw(fence, Matrix4x4.TRS(min + new Vector3(x + 0.5f, 0.05f, size.z - 0.05f), Quaternion.Euler(0, 180f, 0), Vector3.one));
-                }
-                for (int z = 0; z < pile.Size.y; z++)
-                {
-                    VoxArt.Draw(fence, Matrix4x4.TRS(min + new Vector3(0.05f, 0.05f, z + 0.5f), Quaternion.Euler(0, 90f, 0), Vector3.one));
-                    VoxArt.Draw(fence, Matrix4x4.TRS(min + new Vector3(size.x - 0.05f, 0.05f, z + 0.5f), Quaternion.Euler(0, -90f, 0), Vector3.one));
-                }
-            }
-            else
-            {
-            Color frame = Cozy.Wood;
-            Cubes.Draw(Matrix4x4.TRS(min + new Vector3(size.x * 0.5f, 0.04f, 0.05f), Quaternion.identity, new Vector3(size.x, 0.08f, 0.1f)), frame, false);
-            Cubes.Draw(Matrix4x4.TRS(min + new Vector3(size.x * 0.5f, 0.04f, size.z - 0.05f), Quaternion.identity, new Vector3(size.x, 0.08f, 0.1f)), frame, false);
-            Cubes.Draw(Matrix4x4.TRS(min + new Vector3(0.05f, 0.04f, size.z * 0.5f), Quaternion.identity, new Vector3(0.1f, 0.08f, size.z)), frame, false);
-            Cubes.Draw(Matrix4x4.TRS(min + new Vector3(size.x - 0.05f, 0.04f, size.z * 0.5f), Quaternion.identity, new Vector3(0.1f, 0.08f, size.z)), frame, false);
-            }
             int used = 0;
             for (int i = 0; i < slots.Length; i++)
             {
