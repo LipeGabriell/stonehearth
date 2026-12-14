@@ -243,16 +243,16 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(Colony.Stock(em).Get(kind), stockBefore, $"{ItemCatalog.Name(kind)} in the stockpile");
             Assert.IsTrue(ItemCatalog.IsFood(kind));
 
-            // Mornings: half the empty cells flower, flowers set green fruit, green fruit ripens: in
-            // four mornings most of it is back (what flowered on the first or second).
+            // Mornings: a few empty cells flower each day, then set and ripen in about two days a
+            // stage: in two weeks a good share of it is back.
             int day = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day;
-            for (int d = 1; d <= 4; d++) { fruit.Regrow(banner, day + d); Tick(); }
-            Assert.Greater(Hanging(), before / 3, "fruit grew back: flowered, set and ripened in four mornings");
+            for (int d = 1; d <= 14; d++) { fruit.Regrow(banner, day + d); Tick(); }
+            Assert.Greater(Hanging(), before / 3, "fruit grew back: flowered, set and ripened in two weeks");
 
             // Left on the tree, ripe fruit falls in a few days: it lies at the tree's foot, on the
             // ground (never in the air), to be gathered.
             int dropped = 0;
-            for (int d = 5; d <= 13; d++) { fruit.Regrow(banner, day + d); Tick(); }
+            for (int d = 15; d <= 24; d++) { fruit.Regrow(banner, day + d); Tick(); }
             using (var items = em.CreateEntityQuery(typeof(GroundItem)))
             using (var all = items.ToEntityArray(Unity.Collections.Allocator.Temp))
             {
