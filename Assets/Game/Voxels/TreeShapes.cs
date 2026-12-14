@@ -2,12 +2,12 @@
 namespace Hearth.Voxels
 {
     /// <summary>The trees' shapes in blocks, reduced from their voxel-art models (half a block per voxel):
-    /// per model (First[kind - 1] + size * Variants + variant; kinds oak, pine, birch, apple, orange) its boxes relative to the
+    /// per model (First[kind - 1] + size * Variants + variant; kinds oak, pine, birch, apple, orange, cactus) its boxes relative to the
     /// trunk's corner block, unturned: x0, y0, z0, x1, y1, z1 and kind (1 wood: log blocks, 2 leaves:
     /// the tree's leaf block, 3 a fruit).</summary>
     public static class TreeShapes
     {
-        public const int Models = 80;
+        public const int Models = 95;
         /// <summary>Farthest column any tree reaches from its trunk's corner, turned any way.</summary>
         public const int MaxReach = 10;
         /// <summary>Tallest tree, its foot block to its top block.</summary>
@@ -18,8 +18,8 @@ namespace Hearth.Voxels
         public const int Wood = 1, Leaves = 2, Fruit = 3;
 
         /// <summary>Per kind of tree (TreeKind - 1): its first model, and how many sizes it has.</summary>
-        public static readonly int[] First = { 0, 20, 35, 50, 65 };
-        public static readonly int[] Sizes = { 4, 3, 3, 3, 3 };
+        public static readonly int[] First = { 0, 20, 35, 50, 65, 80 };
+        public static readonly int[] Sizes = { 4, 3, 3, 3, 3, 3 };
 
         /// <summary>Per model: first box, box count, trunk width, trunk height, height, min x,
         /// max x, min z, max z, and how far its wood reaches from the trunk's middle (doubled, to
@@ -106,6 +106,21 @@ namespace Hearth.Voxels
             1864, 33, 2, 6, 9, -3, 5, -2, 4, 2,
             1897, 34, 2, 6, 9, -3, 5, -2, 4, 2,
             1931, 35, 2, 6, 9, -3, 5, -2, 4, 2,
+            1966, 2, 1, 4, 5, 0, 0, 0, 0, 1,
+            1968, 2, 1, 4, 5, 0, 0, 0, 0, 1,
+            1970, 1, 1, 5, 5, 0, 0, 0, 0, 1,
+            1971, 1, 1, 5, 5, 0, 0, 0, 0, 1,
+            1972, 1, 1, 4, 4, 0, 0, 0, 0, 1,
+            1973, 3, 1, 6, 7, -1, 0, 0, 0, 3,
+            1976, 3, 1, 6, 7, -1, 0, 0, 0, 3,
+            1979, 3, 1, 6, 7, 0, 0, -1, 0, 3,
+            1982, 2, 1, 6, 6, -1, 0, 0, 0, 3,
+            1984, 2, 1, 6, 6, 0, 1, 0, 0, 3,
+            1986, 4, 1, 7, 8, -1, 1, 0, 0, 3,
+            1990, 3, 1, 8, 8, -1, 1, 0, 0, 3,
+            1993, 4, 1, 7, 8, 0, 1, -1, 0, 3,
+            1997, 4, 1, 7, 8, -1, 0, 0, 1, 3,
+            2001, 3, 1, 8, 8, -1, 0, 0, 1, 3,
         };
 
         public static readonly sbyte[] Boxes =
@@ -2076,6 +2091,44 @@ namespace Hearth.Voxels
             -3, 5, -1, -3, 5, -1, 3,
             0, 5, 4, 0, 5, 4, 3,
             2, 5, 4, 2, 5, 4, 3,
+            0, 0, 0, 0, 3, 0, 1,
+            0, 4, 0, 0, 4, 0, 2,
+            0, 0, 0, 0, 3, 0, 1,
+            0, 4, 0, 0, 4, 0, 2,
+            0, 0, 0, 0, 4, 0, 1,
+            0, 0, 0, 0, 4, 0, 1,
+            0, 0, 0, 0, 3, 0, 1,
+            0, 0, 0, 0, 5, 0, 1,
+            -1, 3, 0, -1, 4, 0, 1,
+            0, 6, 0, 0, 6, 0, 2,
+            0, 0, 0, 0, 5, 0, 1,
+            -1, 3, 0, -1, 5, 0, 1,
+            0, 6, 0, 0, 6, 0, 2,
+            0, 0, 0, 0, 5, 0, 1,
+            0, 3, -1, 0, 4, -1, 1,
+            0, 6, 0, 0, 6, 0, 2,
+            0, 0, 0, 0, 5, 0, 1,
+            -1, 3, 0, -1, 4, 0, 1,
+            0, 0, 0, 0, 5, 0, 1,
+            1, 3, 0, 1, 4, 0, 1,
+            0, 0, 0, 0, 6, 0, 1,
+            1, 3, 0, 1, 5, 0, 1,
+            -1, 4, 0, -1, 5, 0, 1,
+            0, 7, 0, 0, 7, 0, 2,
+            0, 0, 0, 0, 7, 0, 1,
+            -1, 3, 0, -1, 5, 0, 1,
+            1, 4, 0, 1, 6, 0, 1,
+            0, 0, 0, 0, 6, 0, 1,
+            0, 3, -1, 0, 5, -1, 1,
+            1, 4, 0, 1, 6, 0, 1,
+            0, 7, 0, 0, 7, 0, 2,
+            0, 0, 0, 0, 6, 0, 1,
+            -1, 3, 0, -1, 4, 0, 1,
+            0, 4, 1, 0, 5, 1, 1,
+            0, 7, 0, 0, 7, 0, 2,
+            0, 0, 0, 0, 7, 0, 1,
+            0, 3, 1, 0, 5, 1, 1,
+            -1, 4, 0, -1, 6, 0, 1,
         };
     }
 }

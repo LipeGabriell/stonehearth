@@ -13,6 +13,8 @@ namespace Hearth.Voxels
         /// <summary>Fruit trees: apples and oranges hang on them to pick.</summary>
         Apple = 4,
         Orange = 5,
+        /// <summary>The desert's: a green column, arms on the bigger ones (Flora.CactusChance).</summary>
+        Cactus = 6,
     }
 
     /// <summary>How big a tree grew: bigger trees have thicker trunks and give more wood.</summary>
@@ -54,6 +56,8 @@ namespace Hearth.Voxels
     public static class Flora
     {
         public const int Grid = 5;
+        /// <summary>Share of the desert's grid cells that grow a cactus.</summary>
+        public const float CactusChance = 0.12f;
         /// <summary>Farthest a crown reaches sideways from its trunk's base column (an ancient oak's).</summary>
         public const int CrownRadius = TreeShapes.MaxReach > 6 ? TreeShapes.MaxReach : 6;
         /// <summary>Tallest tree, ground to top leaf.</summary>
@@ -319,13 +323,17 @@ namespace Hearth.Voxels
         {
             tree = default;
             Roll roll = RollCell(cell, ctx);
-            if (!roll.Grows) return false;
             uint h = roll.H, s = roll.S;
+            // Cacti grow where trees do not (the desert): a cell that grows no tree may still
+            // grow one, so only those few cells look at the ground here.
+            bool maybeCactus = Unit(h >> 8) < CactusChance;
+            if (!roll.Grows && !maybeCactus) return false;
             int2 p = roll.P;
             float forest = roll.Forest;
 
             TerrainColumn column = TerrainGenerator.Column(p.x, p.y, ctx);
-            if (column.HasWater || column.Rocky || column.Biome == Biome.Desert) return false;
+            bool desert = column.Biome == Biome.Desert;
+            if (column.HasWater || column.Rocky || (desert ? !maybeCactus : !roll.Grows)) return false;
             // Flat ground around the trunk: no trees hanging over cliff edges or in river banks.
             for (int d = 0; d < 4; d++)
             {
@@ -342,11 +350,12 @@ namespace Hearth.Voxels
             int stand = StandKind(p, ctx);
             if (column.Surface >= TerrainGenerator.MountainBase && stand == 0 && species < 0.4f) stand = 1;
             if (Unit(h >> 12) < 0.18f) stand = (stand + 1 + (int)(species * 2f)) % 3; // a stranger in the stand
-            TreeKind kind = column.Biome == Biome.Cold ? TreeKind.Pine
+            TreeKind kind = desert ? TreeKind.Cactus
+                : column.Biome == Biome.Cold ? TreeKind.Pine
                 : riverside ? (species > 0.55f ? TreeKind.Birch : TreeKind.Oak)
                 : forest < 0.3f && species < 0.3f ? (species < 0.15f ? TreeKind.Apple : TreeKind.Orange)
                 : stand == 1 ? TreeKind.Pine : stand == 2 ? TreeKind.Birch : TreeKind.Oak;
-            TreeSize size = roll.Size;
+            TreeSize size = desert ? (TreeSize)((s >> 20) % 3u) : roll.Size;
             if (kind != TreeKind.Oak && size == TreeSize.Ancient) size = TreeSize.Large; // only oaks grow ancient
             byte variant = (byte)((s >> 24) % TreeShapes.Variants);
             byte turn = (byte)(math.hash(new int2((int)h, 0x7A11)) & 3);

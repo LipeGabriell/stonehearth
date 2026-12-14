@@ -43,7 +43,7 @@ namespace Hearth.Client
 
         static string ModelOf(in TreeSite t)
         {
-            string kind = t.Kind switch { TreeKind.Pine => "pine", TreeKind.Birch => "birch", TreeKind.Apple => "apple", TreeKind.Orange => "orange", _ => "oak" };
+            string kind = t.Kind switch { TreeKind.Pine => "pine", TreeKind.Birch => "birch", TreeKind.Apple => "apple", TreeKind.Orange => "orange", TreeKind.Cactus => "cactus", _ => "oak" };
             int size = t.Kind == TreeKind.Oak ? (int)t.Size : math.min((int)t.Size, 2);
             return $"flora/{kind}_{SizeNames[size]}_{t.Variant % TreeShapes.Variants}";
         }

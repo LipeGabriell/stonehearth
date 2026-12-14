@@ -28,7 +28,9 @@ TONES = {
     "birch": ("BIRCH_LEAF_DARK", "BIRCH_LEAF", "BIRCH_LEAF_LIGHT"),
     "apple": ("APPLE_LEAF_DARK", "APPLE_LEAF", "APPLE_LEAF_LIGHT"),
     "orange": ("ORANGE_LEAF_DARK", "ORANGE_LEAF", "ORANGE_LEAF_LIGHT"),
+    "cactus": ("BERRY_DARK", "DYE_FLOWER", "ROSE"),           # its flowers
 }
+CACTUS_SKIN = ("SAGE", "SAGE_DARK", "LEAF_LIGHT")
 BARK = ("BARK", "BARK_DARK", "BARK_LIGHT")
 BIRCH_BARK = ("BIRCH_BARK", "BIRCH_DARK", "BIRCH_BARK")
 DIRS8 = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
@@ -462,6 +464,42 @@ def fruit(kind, size, variant):
     return t
 
 
+CACTUS = {
+    #          height (voxels)  arms
+    "small":  dict(h=6, arms=0),
+    "medium": dict(h=9, arms=1),
+    "large":  dict(h=12, arms=2),
+}
+CACTUS_SIZES = ["small", "medium", "large"]
+
+
+def cactus(size, variant):
+    """A desert cactus: a ribbed green column, on the bigger ones arms that go out a little and
+    turn up (a saguaro), a few pink flowers on its top."""
+    P = CACTUS[size]
+    rnd = _rnd("cactus", size, variant)
+    t = HalfTree(1, TONES["cactus"], bark=CACTUS_SKIN)
+    t.rnd = rnd
+    H = P["h"] + rnd.randint(0, 2)
+    t.trunk(H)
+    for y in range(1, H, 3):                                   # ribs: darker stripes up the column
+        t.wood[(0, y, 0)] = "mark"
+        t.wood[(1, y + 1, 1)] = "mark"
+    sides = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+    rnd.shuffle(sides)
+    for k in range(P["arms"]):
+        dx, dz = sides[k]
+        y = 6 + 2 * k + rnd.randint(0, 1)                      # above head height
+        x0 = 2 if dx > 0 else -2 if dx < 0 else 0
+        z0 = 2 if dz > 0 else -2 if dz < 0 else 0
+        x1, z1 = x0 + (1 if dx == 0 else 1), z0 + (1 if dz == 0 else 1)
+        t.wbox(x0, y, z0, x1, y + 1, z1, "limb")               # out from the column
+        top = min(H - 1, y + 3 + rnd.randint(0, 1))
+        t.wbox(x0, y, z0, x1, top, z1, "limb")                 # and up
+    t.lump(0, H + 1, 0, 1, H + 1, 1, cut=0)                    # flowers on its top
+    return t
+
+
 # Every kind of tree the game grows, in TreeKind order (Oak = 1 ...), with its sizes and builder.
 KINDS = [
     ("oak", OAK_SIZES, oak),
@@ -469,6 +507,7 @@ KINDS = [
     ("birch", BIRCH_SIZES, birch),
     ("apple", FRUIT_SIZES, lambda size, v: fruit("apple", size, v)),
     ("orange", FRUIT_SIZES, lambda size, v: fruit("orange", size, v)),
+    ("cactus", CACTUS_SIZES, cactus),
 ]
 
 
