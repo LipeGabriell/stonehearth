@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Jobs;
@@ -131,6 +132,18 @@ namespace Hearth.Voxels
                 Flow = map.Flow,
                 Downstream = map.Downstream,
             }.Schedule();
+            if (version >= 20)
+            {
+                // Generator 20: rivers are born up in the hills; streams that would rise on the
+                // flats (and look like a river splitting) stay dry.
+                built = new PruneLowlandSourcesJob
+                {
+                    Height = map.Height,
+                    Flow = map.Flow,
+                    Downstream = map.Downstream,
+                    MinRiverFlow = map.MinRiverFlow,
+                }.Schedule(built);
+            }
             {
                 built = new BuildRiverLevelsJob
                 {
@@ -271,6 +284,27 @@ namespace Hearth.Voxels
             var ctx = new TerrainContext { SeedOffset = SeedOffset, Map = map };
             for (int i = 0; i < LakeAt.Length; i++) LakeAt[i] = -1;
 
+            // Generator 20: a spring pool where a river is born, if the ground there is flat enough
+            // for one (the river flows out of it).
+            if (Version >= 20)
+            {
+                var fed = new NativeArray<bool>(Height.Length, Allocator.Temp);
+                for (int i = 0; i < Height.Length; i++)
+                    if (map.IsRiver(i)) fed[Downstream[i]] = true;
+                for (int i = 0; i < Height.Length; i++)
+                {
+                    if (!map.IsRiver(i) || fed[i]) continue;
+                    TerrainGenerator.RiverSegment(map, i, SeedOffset, out float2 source, out _);
+                    for (float radius = TerrainGenerator.LakeMinRadius + 1f; radius >= TerrainGenerator.LakeMinRadius; radius -= 0.5f)
+                    {
+                        if (!TerrainGenerator.RiverLakeFits(source, radius, RiverIn[i], ctx, out int level)) continue;
+                        TryAdd(map, source, radius, level);
+                        break;
+                    }
+                }
+                fed.Dispose();
+            }
+
             // Lakes on the rivers first: where a river runs level across a wide flat it opens into
             // a lake, flowing in at one end and out at the other (at the lake's own level, so the
             // water is one). Bigger rivers make bigger lakes; down a stair of levels they string out.
@@ -331,6 +365,63 @@ namespace Hearth.Voxels
             for (int x = lo.x; x <= hi.x; x++)
                 LakeAt[map.Index(new int2(x, z))] = id;
             return true;
+        }
+    }
+
+    /// <summary>
+    /// Generator 20: a river must be born up in the hills. River cells are walked from the highest
+    /// down (heights strictly fall downstream); each carries the height of the highest source that
+    /// feeds it. A stream whose sources all rise below the hills (the lower of MountainBase and
+    /// the land's 70th height percentile) is not a river: its flow is set just under the river
+    /// threshold, so it never starts out of a flat and joins another as if the river split.
+    /// </summary>
+    [BurstCompile]
+    struct PruneLowlandSourcesJob : IJob
+    {
+        [ReadOnly] public NativeArray<float> Height;
+        [ReadOnly] public NativeArray<int> Downstream;
+        public NativeArray<float> Flow;
+        public float MinRiverFlow;
+
+        struct HighestFirst : IComparer<int>
+        {
+            public NativeArray<float> Height;
+            public int Compare(int a, int b) => Height[b].CompareTo(Height[a]);
+        }
+
+        bool River(int i) => Flow[i] >= MinRiverFlow && Height[i] >= WorldMap.SeaLevel && Downstream[i] >= 0;
+
+        public void Execute()
+        {
+            int n = Height.Length;
+            var land = new NativeList<float>(n, Allocator.Temp);
+            for (int i = 0; i < n; i++)
+                if (Height[i] >= WorldMap.SeaLevel) land.Add(Height[i]);
+            if (land.Length == 0) { land.Dispose(); return; }
+            land.Sort();
+            float hills = math.min(TerrainGenerator.MountainBase, land[(int)(land.Length * 0.7f)]);
+            land.Dispose();
+
+            var order = new NativeArray<int>(n, Allocator.Temp);
+            for (int i = 0; i < n; i++) order[i] = i;
+            order.Sort(new HighestFirst { Height = Height });
+            var source = new NativeArray<float>(n, Allocator.Temp);
+            for (int i = 0; i < n; i++) source[i] = float.NegativeInfinity;
+            for (int k = 0; k < n; k++)
+            {
+                int i = order[k];
+                if (!River(i)) continue;
+                if (float.IsNegativeInfinity(source[i])) source[i] = Height[i]; // a source: nothing upstream fed it
+                if (source[i] < hills)
+                {
+                    Flow[i] = math.min(Flow[i], MinRiverFlow * 0.99f);
+                    continue;
+                }
+                int d = Downstream[i];
+                source[d] = math.max(source[d], source[i]);
+            }
+            order.Dispose();
+            source.Dispose();
         }
     }
 

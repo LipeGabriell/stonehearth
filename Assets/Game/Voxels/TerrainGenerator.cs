@@ -211,7 +211,7 @@ namespace Hearth.Voxels
 
     public static class TerrainGenerator
     {
-        public const int CurrentVersion = 19;
+        public const int CurrentVersion = 20;
 
         /// <summary>Only the current generator: worlds saved by an older one are not kept (the
         /// game is not out yet; a world is made again).</summary>
@@ -961,11 +961,61 @@ namespace Hearth.Voxels
         public static bool MushroomColumn(int x, int z, float2 seedOffset) =>
             math.hash(new uint3((uint)x, (uint)z, SeedHash(seedOffset) ^ 0x6D757368u)) % 20u == 0u;
 
-        /// <summary>A loose stone on the ground here, just over the surface (Stonehearth's stones to
-        /// pick up): one dry column in eighty, one in twenty-five on rocky ground.</summary>
-        public static bool LooseStoneAt(int x, int z, in TerrainColumn column, float2 seedOffset) =>
-            !column.HasWater && !column.Beach && !column.Boulder
-            && math.hash(new uint3((uint)x, (uint)z, SeedHash(seedOffset) ^ 0x5701u)) % (column.Rocky ? 25u : 80u) == 0u;
+        /// <summary>Loose rocks lie in clusters: each cell of this many voxels may hold one.</summary>
+        const int RockGrain = 13;
+
+        /// <summary>
+        /// Generator 20: loose rocks lying on untouched ground, how many voxels of rock stand over
+        /// this column (0: none). Each cell of the rock grid may hold a cluster (often on rocky
+        /// ground, now and then elsewhere): a main rock (a pebble, a stone or a big boulder, round
+        /// and lumpy, lower toward its edge) and up to three small stones scattered round it, so
+        /// they look strewn, not placed one by one.
+        /// </summary>
+        public static int LooseRockHeight(int x, int z, in TerrainColumn column, float2 seedOffset)
+        {
+            if (column.HasWater || column.Beach || column.Boulder || column.Clay) return 0;
+            float chance = column.Rocky ? 0.55f : column.Biome == Biome.Desert ? 0.3f : 0.16f;
+            var p = new float2(x + 0.5f, z + 0.5f);
+            int2 cell = (int2)math.floor(p / RockGrain);
+            uint seed = SeedHash(seedOffset) ^ 0x5701u;
+            uint lump = math.hash(new uint3((uint)x, (uint)z, seed ^ 0x10Fu));
+            int best = 0;
+            for (int dz = -1; dz <= 1; dz++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                int2 c = cell + new int2(dx, dz);
+                uint h = math.hash(new uint3((uint)c.x, (uint)c.y, seed));
+                if ((h & 0xFFFF) / 65536f >= chance) continue;
+                float2 centre = ((float2)c + new float2(((h >> 16) & 0xFF) / 255f, ((h >> 24) & 0xFF) / 255f)) * RockGrain;
+                // The main rock: mostly stones, now and then a boulder, sometimes just a pebble.
+                uint kind = (h >> 8) % 10u;
+                float rx = kind < 3 ? 0.6f : kind < 8 ? 1.3f : 2.4f;
+                float rz = rx * (0.7f + 0.6f * ((h >> 12) & 0xF) / 15f);   // a little long one way
+                int tall = kind < 3 ? 1 : kind < 8 ? 2 : 3;
+                best = math.max(best, RockAt(p, centre, rx, rz, tall, lump));
+                // Small stones strewn round it.
+                int strewn = (int)((h >> 4) % 4u);
+                for (int s = 0; s < strewn; s++)
+                {
+                    uint hs = math.hash(new uint3(h, (uint)s, seed ^ 0x570u));
+                    float angle = (hs & 0xFFFF) / 65536f * 2f * math.PI;
+                    float away = rx + 1.5f + ((hs >> 16) & 0xFF) / 255f * 3f;
+                    float2 at = centre + new float2(math.cos(angle), math.sin(angle)) * away;
+                    best = math.max(best, RockAt(p, at, 0.6f, 0.6f, 1, lump));
+                }
+            }
+            return best;
+        }
+
+        /// <summary>How high a lumpy round rock stands at a column: full height in its middle,
+        /// lower toward its edge, its outline roughened column by column.</summary>
+        static int RockAt(float2 p, float2 centre, float rx, float rz, int tall, uint lump)
+        {
+            float2 d = (p - centre) / new float2(rx, rz);
+            float r = math.length(d) + ((lump & 0xFF) / 255f - 0.5f) * 0.3f;
+            if (r >= 1f) return 0;
+            return math.max(1, (int)math.ceil(tall * math.sqrt(1f - r * r)));
+        }
 
         /// <summary>Where this column's mushrooms stand, if it has any: on the cave floor, under the ground.</summary>
         /// <summary>
@@ -1411,6 +1461,7 @@ namespace Hearth.Voxels
             for (int x = 0; x < size.x; x++)
             {
                 TerrainColumn column = columns[x + z * size.x];
+                int rock = LooseRockHeight(origin.x + x, origin.z + z, column, ctx.SeedOffset);
                 for (int y = 0; y < size.y; y++)
                 {
                     int i = VoxelMath.LocalIndex(new int3(x, y, z), size);
@@ -1429,7 +1480,7 @@ namespace Hearth.Voxels
                             block = Flora.TreeBlock(trees[t], v);
                         for (int b = 0; b < bushes.Length && block == BlockIds.Air; b++)
                             if (bushes[b].Equals(v)) block = BlockIds.BerryBush;
-                        if (block == BlockIds.Air && v.y == column.Surface + 1 && LooseStoneAt(v.x, v.z, column, ctx.SeedOffset))
+                        if (block == BlockIds.Air && v.y <= column.Surface + rock)
                             block = BlockIds.LooseStone;
                     }
                     cells[i] = new VoxelCell(block);

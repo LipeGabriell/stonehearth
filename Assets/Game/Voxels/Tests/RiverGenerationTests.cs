@@ -59,6 +59,34 @@ namespace Hearth.Voxels.Tests
             Assert.GreaterOrEqual(high, 6, "streams start up in the hills, not only in the lowlands");
         }
 
+        /// <summary>Generator 20: no river rises out of a flat (it looked like a river splitting):
+        /// every source is up in the hills, as high as the lower of MountainBase and the land's
+        /// 70th height percentile.</summary>
+        [Test]
+        public void Rivers_AreNeverBornOnTheFlats()
+        {
+            foreach (ulong seed in Seeds)
+            {
+                using var map = WorldMap.Create(seed, Size, Allocator.TempJob);
+                var land = new System.Collections.Generic.List<float>();
+                for (int i = 0; i < map.Height.Length; i++)
+                    if (map.Height[i] >= WorldMap.SeaLevel) land.Add(map.Height[i]);
+                land.Sort();
+                float hills = math.min(TerrainGenerator.MountainBase, land[(int)(land.Count * 0.7f)]);
+                var fed = new bool[map.Height.Length];
+                for (int i = 0; i < map.Height.Length; i++)
+                    if (map.IsRiver(i)) fed[map.Downstream[i]] = true;
+                int sources = 0;
+                for (int i = 0; i < map.Height.Length; i++)
+                {
+                    if (!map.IsRiver(i) || fed[i]) continue;
+                    sources++;
+                    Assert.GreaterOrEqual(map.Height[i], hills, $"seed {seed}: a river born on the flats at cell {map.CellOfIndex(i)}");
+                }
+                Assert.Greater(sources, 0, $"seed {seed}: there are still rivers");
+            }
+        }
+
         [Test]
         public void RiverWater_RunsAlongTheChannel_AtTheLevelOfItsSegment()
         {
