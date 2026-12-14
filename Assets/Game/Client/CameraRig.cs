@@ -159,6 +159,9 @@ namespace Hearth.Client
                 _groundY = Mathf.Lerp(_groundY, followHeight.Value, 1f - Mathf.Exp(-dt * 6f));
             else if (ViewSlice.Active)
                 _groundY = Mathf.Lerp(_groundY, ViewSlice.Level + 1f, 1f - Mathf.Exp(-dt * 8f));
+            // With a tool in hand the view keeps its height: going over a hill or a cliff while
+            // marking or building, the camera does not rise and fall under the mouse.
+            else if (ToolController.Instance != null && ToolController.Instance.Current != Tool.Select) { }
             else if (TryGround(_targetFocus, out float ground))
                 _groundY = Mathf.Lerp(_groundY, ground, 1f - Mathf.Exp(-dt * 4f));
             _targetFocus.y = _groundY;
