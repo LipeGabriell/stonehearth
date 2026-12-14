@@ -35,6 +35,124 @@ namespace Hearth.Village
         /// <summary>Choices the herald is waiting for (one per new title).</summary>
         public int Pending;
         public int LastInterestDay;
+        /// <summary>How the village deals with the world, chosen once from the first title on.</summary>
+        public TownStance Stance;
+    }
+
+    /// <summary>
+    /// The village's stance towards the world (chosen once, at the first new title): it shapes how
+    /// the neighbouring towns, their traders and the orcs deal with it. Each has a gain and a cost.
+    /// </summary>
+    public enum TownStance : byte
+    {
+        None = 0,
+        /// <summary>Pacífica: friendships grow faster and the orcs come less often; traders pay a little less.</summary>
+        Peaceful = 1,
+        /// <summary>Mercante: better prices and more traders; an unanswered request hurts twice as much.</summary>
+        Merchant = 2,
+        /// <summary>Fortaleza: beating the orcs makes every known town a friend; the orcs come more often, traders less.</summary>
+        Stronghold = 3,
+    }
+
+    public static class TownStances
+    {
+        public const int Count = 3;
+        /// <summary>The title from which the stance can be chosen (Aldeia).</summary>
+        public const int FromRank = 1;
+
+        public static string Name(TownStance s) => s switch
+        {
+            TownStance.Peaceful => "Vila pacífica",
+            TownStance.Merchant => "Vila mercante",
+            TownStance.Stronghold => "Vila fortaleza",
+            _ => "Sem postura",
+        };
+
+        public static string Gain(TownStance s) => s switch
+        {
+            TownStance.Peaceful => "amizade com as cidades cresce 50% mais rápido; ataques de orcs 50% mais espaçados",
+            TownStance.Merchant => "compra 10% mais barato e vende 10% mais caro; mercadores vêm 20% mais vezes",
+            TownStance.Stronghold => "cada vitória sobre os orcs (chefe derrotado ou resgate) deixa todas as cidades conhecidas mais amigas",
+            _ => "",
+        };
+
+        public static string Cost(TownStance s) => s switch
+        {
+            TownStance.Peaceful => "sem escolta, os mercadores pagam 5% menos pelo que você vende",
+            TownStance.Merchant => "um pedido de cidade sem resposta pesa o dobro na amizade",
+            TownStance.Stronghold => "os orcs veem a vila como rival e atacam 15% mais vezes; mercadores vêm 15% menos",
+            _ => "",
+        };
+
+        /// <summary>How the neighbours speak of the village (Vizinhos, the town window).</summary>
+        public static string Reputation(TownStance s) => s switch
+        {
+            TownStance.Peaceful => "As cidades vizinhas veem a vila como um lugar tranquilo e acolhedor.",
+            TownStance.Merchant => "As cidades vizinhas conhecem a vila pelo mercado e pelos bons negócios.",
+            TownStance.Stronghold => "As cidades vizinhas contam com a vila para segurar os orcs da região.",
+            _ => "A vila ainda não tem fama entre as cidades vizinhas.",
+        };
+
+        public static TownStance Of(EntityManager em) => TownPaths.Of(em).Stance;
+
+        public static bool CanChoose(EntityManager em) => Of(em) == TownStance.None && TownRanks.Of(em).Rank >= FromRank;
+
+        /// <summary>Take a stance (once: it cannot be changed).</summary>
+        public static bool Choose(EntityManager em, TownStance s)
+        {
+            if (s == TownStance.None || !CanChoose(em)) return false;
+            ColonyPaths paths = TownPaths.Of(em);
+            paths.Stance = s;
+            TownPaths.Set(em, paths);
+            ColonyLog.Post(em, $"A vila agora é uma {Name(s).ToLowerInvariant()}: {Gain(s)}.", MessageKind.Goal);
+            return true;
+        }
+
+        /// <summary>Times the usual friendship a deed with a town earns.</summary>
+        public static float RelationGain(EntityManager em) => Of(em) == TownStance.Peaceful ? 1.5f : 1f;
+        /// <summary>Times the usual friendship lost to an unanswered request.</summary>
+        public static float UnansweredFactor(EntityManager em) => Of(em) == TownStance.Merchant ? 2f : 1f;
+        /// <summary>Times the usual price paid to a trader.</summary>
+        public static float BuyFactor(EntityManager em) => Of(em) == TownStance.Merchant ? 0.9f : 1f;
+        /// <summary>Times the usual price a trader pays.</summary>
+        public static float SellFactor(EntityManager em) => Of(em) switch
+        {
+            TownStance.Merchant => 1.1f,
+            TownStance.Peaceful => 0.95f,
+            _ => 1f,
+        };
+        /// <summary>Times the usual wait between traders.</summary>
+        public static float VisitFactor(EntityManager em) => Of(em) switch
+        {
+            TownStance.Merchant => 0.8f,
+            TownStance.Stronghold => 1.15f,
+            _ => 1f,
+        };
+        /// <summary>Times the usual wait between raids.</summary>
+        public static float RaidSpacing(EntityManager em) => Of(em) switch
+        {
+            TownStance.Peaceful => 1.5f,
+            TownStance.Stronghold => 0.85f,
+            _ => 1f,
+        };
+
+        /// <summary>The orcs beaten (their chief, or a rescue): a stronghold's fame spreads.</summary>
+        public static void OnVictory(EntityManager em)
+        {
+            if (Of(em) != TownStance.Stronghold) return;
+            using var q = em.CreateEntityQuery(typeof(Town));
+            using var towns = q.ToEntityArray(Allocator.Temp);
+            int told = 0;
+            foreach (Entity e in towns)
+            {
+                Town t = em.GetComponentData<Town>(e);
+                if (!t.Known) continue;
+                t.Relation = math.min(1f, t.Relation + 0.1f);
+                em.SetComponentData(e, t);
+                told++;
+            }
+            if (told > 0) ColonyLog.Post(em, "As cidades vizinhas souberam da vitória sobre os orcs e confiam mais na vila.", MessageKind.Trade);
+        }
     }
 
     public static class TownPaths
@@ -235,6 +353,8 @@ namespace Hearth.Village
                     em.SetComponentData(colony, money);
                 }
                 ColonyLog.Post(em, $"A vila cresceu: agora é {Article(rank.Rank)} {Names[rank.Rank]}! (+{Reward[rank.Rank]} moedas) Um arauto espera a escolha do caminho (Cidade › Geral).", MessageKind.Goal);
+                if (rank.Rank == TownStances.FromRank && TownStances.Of(em) == TownStance.None)
+                    ColonyLog.Post(em, "Chegou a hora de decidir como a vila trata o mundo: pacífica, mercante ou fortaleza (Cidade › Geral).", MessageKind.Goal);
             }
             em.SetComponentData(colony, rank);
             TownPaths.PayInterest(em);

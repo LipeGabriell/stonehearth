@@ -304,7 +304,7 @@ namespace Hearth.Client
             else if (low * 100 >= n * 40) traits.Add("baixadas");
             if (traits.Count == 0 || (rocky * 100 < n * 15 && water * 100 < n * 35)) traits.Add("campos abertos");
             TerrainColumn here = TerrainGenerator.Column(voxel.x, voxel.y, ctx);
-            return $"Região: {s_regionNames[region.x, region.y]} — {string.Join(", ", traits)}.\n"
+            return $"Região: {s_regionNames[region.x, region.y]} · {string.Join(", ", traits)}.\n"
                    + $"A câmera começa a {math.max(0, here.TopHeight - WorldMap.SeaLevel)} blocos acima do mar.";
         }
 

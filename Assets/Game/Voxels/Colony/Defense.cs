@@ -444,6 +444,7 @@ namespace Hearth.Village
             {
                 foreach (Entity c in captives) Release(em, c);
                 Milestones.MarkRescue(em);
+                TownStances.OnVictory(em);
                 Entity colony = Colony.Ensure(em);
                 if (em.HasComponent<OrcCamp>(colony))
                 {
@@ -512,7 +513,7 @@ namespace Hearth.Village
             {
                 float angle = _random.NextFloat(0f, 6.283f);
                 var at = (int2)math.round(banner.xz + new float2(math.cos(angle), math.sin(angle)) * 150f);
-                em.AddComponentData(colony, new OrcCamp { Location = at, NextRaid = now + Combat.DaysBetween(rules.Difficulty, ref _random) * WorldTime.DayLength });
+                em.AddComponentData(colony, new OrcCamp { Location = at, NextRaid = now + Combat.DaysBetween(rules.Difficulty, ref _random) * TownStances.RaidSpacing(em) * WorldTime.DayLength });
                 return;
             }
             OrcCamp camp = em.GetComponentData<OrcCamp>(colony);
@@ -542,7 +543,7 @@ namespace Hearth.Village
                 em.RemoveComponent<RaidWarning>(colony);
                 SpawnRaid(camp, banner, w);
                 camp.Raids++;
-                camp.NextRaid = now + Combat.DaysBetween(rules.Difficulty, ref _random) * WorldTime.DayLength;
+                camp.NextRaid = now + Combat.DaysBetween(rules.Difficulty, ref _random) * TownStances.RaidSpacing(em) * WorldTime.DayLength;
                 em.SetComponentData(colony, camp);
             }
         }
@@ -921,6 +922,7 @@ namespace Hearth.Village
             {
                 StockpileOps.Drop(em, Item.Trophy, 1, at);
                 ColonyLog.Post(em, "O chefe orc foi derrotado e fugiu, deixando o estandarte: um troféu para a vila!", MessageKind.Goal, at);
+                TownStances.OnVictory(em);
             }
             else ColonyLog.Post(em, r.LootCount > 0 ? "Um orc foi derrubado e largou o que roubou." : "Um orc foi derrubado e fugiu.", MessageKind.Danger, at);
             em.DestroyEntity(e);
