@@ -382,6 +382,7 @@ namespace Hearth.Client
                 case "construir": BuildMenu(); return;
                 case "colocar": PlaceMenu(); return;
                 case "defesa": DefenseMenu(); return;
+                case "colher": HarvestMenu(); return;
             }
             // The kinds not redrawn yet: their buttons in one wood panel.
             _subRow = HudPanel(Cozy.Row(0));
