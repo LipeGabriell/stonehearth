@@ -396,6 +396,7 @@ namespace Hearth.Client
             _planting = false;
 
             Entity firstPile = ColonySetup.StartColony(em, Banner, (uint)_seed, settlers: _settlers, kit: _ui.ChosenKit, origin: _ui.ChosenOrigin);
+            VillageName.Set(em, VillageName.Suggest((uint)_seed));
             Defense.SetRules(em, new DefenseRules { Difficulty = _ui.ChosenDifficulty });
             Expedition.Plan expedition = Expedition.Take(SaveSlots.Root);
             if (expedition != null && em.Exists(firstPile))
@@ -416,6 +417,8 @@ namespace Hearth.Client
             guides.TutorialDismissed = true;
             Guides.Set(em, guides);
             if (_slot >= 0) StartCoroutine(FirstSave()); // so the world is there, with its picture, from the start
+            // As in Stonehearth: the new village is named as its banner goes in.
+            if (glide) _ui.OpenVillage();
         }
 
         // ------------------------------------------------------------------ the valley around the camera

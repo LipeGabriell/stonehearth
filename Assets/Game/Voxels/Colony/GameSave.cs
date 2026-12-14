@@ -114,6 +114,8 @@ namespace Hearth.Village
         {
             public int version = Version;
             public double time; public float timeScale; public int coins; public V3 banner; public int milestones;
+            /// <summary>The village's name ("" in older saves).</summary>
+            public string villageName = "";
             /// <summary>Hidden trades found and the village's foraging toward them (0 in older saves).</summary>
             public int unlockFlags, foraged;
             public bool raining; public double weatherUntil; public uint weatherSeed;
@@ -243,6 +245,7 @@ namespace Hearth.Village
                 timeScale = math.max(1f, em.GetComponentData<ColonyClock>(colony).TimeScale),
                 coins = em.GetComponentData<Treasury>(colony).Coins,
                 banner = em.HasComponent<ColonyBanner>(colony) ? new V3(em.GetComponentData<ColonyBanner>(colony).Cell) : default,
+                villageName = VillageName.Of(em),
                 milestones = em.HasComponent<ColonyMilestones>(colony) ? em.GetComponentData<ColonyMilestones>(colony).Reached : 0,
                 unlockFlags = em.HasComponent<ColonyUnlocks>(colony) ? em.GetComponentData<ColonyUnlocks>(colony).Flags : 0,
                 foraged = em.HasComponent<ColonyUnlocks>(colony) ? em.GetComponentData<ColonyUnlocks>(colony).Foraged : 0,
@@ -523,6 +526,7 @@ namespace Hearth.Village
             em.SetComponentData(colony, new ColonyRules { VillagersDoTheWork = true });
             if (!em.HasComponent<ColonyBanner>(colony)) em.AddComponent<ColonyBanner>(colony);
             em.SetComponentData(colony, new ColonyBanner { Cell = dto.banner.I });
+            if (!string.IsNullOrEmpty(dto.villageName)) VillageName.Set(em, dto.villageName);
             em.SetComponentData(colony, new Treasury { Coins = dto.coins });
             em.SetComponentData(colony, new WorldTime { Seconds = dto.time });
             MarketExchange.Ensure(em);

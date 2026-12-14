@@ -567,6 +567,36 @@ namespace Hearth.Village
         public int3 Cell;
     }
 
+    /// <summary>The village's name, chosen by the player when the banner goes in (Stonehearth's
+    /// "name your town"), shown at the top left.</summary>
+    public struct VillageName : IComponentData
+    {
+        public FixedString64Bytes Name;
+
+        static readonly string[] Suggestions =
+            { "Recanto do Vale", "Pedra Mansa", "Riacho Verde", "Bosque Alto", "Vila Serena", "Campo do Sol", "Ninho das Colinas", "Lareira Nova" };
+
+        /// <summary>A name to start with, from the world's seed.</summary>
+        public static string Suggest(uint seed) => Suggestions[seed % (uint)Suggestions.Length];
+
+        public static string Of(EntityManager em)
+        {
+            Entity colony = Hearth.Voxels.Construction.Colony.Ensure(em);
+            return em.HasComponent<VillageName>(colony) ? em.GetComponentData<VillageName>(colony).Name.ToString() : "";
+        }
+
+        public static void Set(EntityManager em, string name)
+        {
+            Entity colony = Hearth.Voxels.Construction.Colony.Ensure(em);
+            var value = new VillageName();
+            string trimmed = (name ?? "").Trim();
+            if (trimmed.Length > 30) trimmed = trimmed.Substring(0, 30);
+            value.Name = trimmed;
+            if (em.HasComponent<VillageName>(colony)) em.SetComponentData(colony, value);
+            else em.AddComponentData(colony, value);
+        }
+    }
+
     /// <summary>What a log message is about: each kind has its own colour and icon, and the
     /// diary filters by it. Saved as its number: add new kinds at the end.</summary>
     public enum MessageKind : byte

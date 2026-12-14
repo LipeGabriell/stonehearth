@@ -54,6 +54,8 @@ namespace Hearth.Client
         Lookout,
         /// <summary>Click a sprocket, then another: an iron chain between them joins their axles.</summary>
         Chain,
+        /// <summary>Click firm ground: the village's banner moves there.</summary>
+        MoveBanner,
     }
 
     /// <summary>
@@ -188,6 +190,7 @@ namespace Hearth.Client
             Tool.Blocks => "Clique para marcar blocos (Ctrl+Z desfaz o último), Enter manda construir.",
             Tool.Rally => "Clique no chão para marcar o ponto de reunião dos guardas.",
             Tool.Chain => "Clique numa roda dentada e depois na outra para ligar os eixos com uma corrente.",
+            Tool.MoveBanner => "Clique em chão firme para levar o estandarte para lá.",
             Tool.Lookout => "Clique no alto da sua torre para marcar um posto de vigia (o arqueiro sobe por escada). Clique num posto para tirá-lo.",
             _ => "Clique num aldeão para ver seus detalhes.",
         };
@@ -272,6 +275,26 @@ namespace Hearth.Client
                         if (moved == PlaceError.None) _movingPart = Entity.Null;
                     }
                     Sounds.Ui(_movingPart == Entity.Null ? "confirm" : "select", 0.4f);
+                }
+                return;
+            }
+            if (Current == Tool.MoveBanner)
+            {
+                if (!_hasHover || overUi) return;
+                int3 spot = _hover.Voxel + new int3(0, 1, 0);
+                bool ok = GameBootstrap.CanPlant(Em, spot, out string why);
+                ColonyRenderSystem.DrawBanner(spot, Time.time, ghost: true);
+                if (m.leftButton.wasPressedThisFrame)
+                {
+                    if (ok)
+                    {
+                        Entity colony = Colony.Ensure(Em);
+                        Em.SetComponentData(colony, new ColonyBanner { Cell = spot });
+                        Message = "O estandarte agora fica aqui.";
+                        SetTool(Tool.Select);
+                    }
+                    else Message = why;
+                    Sounds.Ui(ok ? "place" : "error", 0.45f);
                 }
                 return;
             }

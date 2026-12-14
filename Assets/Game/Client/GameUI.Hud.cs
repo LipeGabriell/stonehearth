@@ -134,15 +134,53 @@ namespace Hearth.Client
             RebuildTracker();
             _hud.Add(column);
 
+            // The village's name: a click takes the camera back to the banner; the pen renames it.
             var title = Cozy.Panel(Cozy.Row(4), 6f);
             title.style.position = Position.Absolute;
             title.style.top = 10;
             title.style.left = 10;
-            title.Add(Cozy.Icon("icons/house", Cozy.Terracotta, 22f));
-            var name = Cozy.Text("Aconchego", 18f, Cozy.WoodDark, bold: true);
-            name.style.marginLeft = 4;
-            title.Add(name);
+            title.style.alignItems = Align.Center;
+            title.Add(Cozy.Icon("icons/flag", Cozy.Terracotta, 22f));
+            _villageName = Cozy.Text("", 18f, Cozy.WoodDark, bold: true);
+            _villageName.style.marginLeft = 4;
+            _villageName.pickingMode = PickingMode.Position;
+            _villageName.tooltip = "Ir até o estandarte";
+            _villageName.RegisterCallback<ClickEvent>(_ => GoToBanner());
+            title.Add(_villageName);
+            Button rename = Cozy.Btn("", OpenVillage, Cozy.BtnKind.Secondary, "icons/notepad", small: true);
+            rename.tooltip = "Nome da vila e estandarte";
+            rename.style.marginLeft = 6;
+            title.Add(rename);
             _hud.Add(title);
+        }
+
+        Label _villageName;
+
+        /// <summary>The camera back to the village's banner.</summary>
+        void GoToBanner()
+        {
+            using var q = Em.CreateEntityQuery(typeof(ColonyBanner));
+            if (q.IsEmpty || Camera.main == null || !Camera.main.TryGetComponent(out CameraRig rig)) return;
+            int3 b = q.GetSingleton<ColonyBanner>().Cell;
+            rig.JumpTo(new Vector3(b.x + 0.5f, b.y, b.z + 0.5f));
+            Sounds.Ui("select", 0.3f);
+        }
+
+        public void OpenVillage() => OpenWindow("vila");
+
+        /// <summary>The village: its name (typed in), the banner (going to it, moving it).</summary>
+        void VillageWindow()
+        {
+            _windowTitle.text = "A vila";
+            var field = new TextField { value = VillageName.Of(Em), maxLength = 30 };
+            field.style.fontSize = 16;
+            field.RegisterValueChangedCallback(e => VillageName.Set(Em, e.newValue));
+            Add(field);
+            var row = Cozy.Row(6);
+            row.style.marginTop = 10;
+            row.Add(Cozy.Button("Ir até o estandarte", () => { GoToBanner(); CloseWindow(); }, Cozy.CreamDark, 13f));
+            row.Add(Cozy.Button("Mover estandarte", () => { CloseWindow(); ToolController.Instance?.SetTool(Tool.MoveBanner); }, Cozy.Honey, 13f));
+            Add(row);
         }
 
         const string PinsKey = "aconchego.pins";
@@ -778,7 +816,7 @@ namespace Hearth.Client
             if (tab != "") _windowTab = tab;
             else if (changed) _windowTab = kind switch { "cidade" => "Geral", "oficina" => "Receitas", "moradores" => "Lista", _ => "" };
             _window.style.display = DisplayStyle.Flex;
-            _window.style.width = kind switch { "moradores" => 920, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "armazem" => 520, "cercado" => 520, "animal" => 420, "arvore" => 400, "moita" => 380, "rocha" => 400, _ => 900 };
+            _window.style.width = kind switch { "moradores" => 920, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "armazem" => 520, "cercado" => 520, "animal" => 420, "vila" => 420, "arvore" => 400, "moita" => 380, "rocha" => 400, _ => 900 };
             // The sheet shows everything at once (no scrolling): it takes the screen's height.
             _window.style.top = kind == "ficha" ? 10 : 40;
             _window.style.maxHeight = kind == "ficha" ? 792 : 730;
@@ -854,6 +892,9 @@ namespace Hearth.Client
                     break;
                 case "animal":
                     AnimalWindow();
+                    break;
+                case "vila":
+                    VillageWindow();
                     break;
                 case "arvore":
                     TreeWindow();
@@ -2455,6 +2496,7 @@ namespace Hearth.Client
             foreach ((Item item, Label count) in _trackerRows) count.text = stock.Get(item).ToString();
             ColonyRank rank = TownRanks.Of(em);
             _rankLabel.text = $"{TownRanks.Names[rank.Rank]} · {rank.Points} pts";
+            if (_villageName != null) _villageName.text = VillageName.Of(Em) is string vn && vn.Length > 0 ? vn : "Vila sem nome";
             _rankLabel.parent.tooltip = rank.Rank >= TownRanks.Top ? "A vila chegou ao maior título."
                 : $"Faltam {math.max(0, TownRanks.From[rank.Rank + 1] - rank.Points)} pontos para {TownRanks.Names[rank.Rank + 1]} · clique para o menu (Esc)";
             Cozy.Fill(_rankBar, TownRanks.Progress(rank.Rank, rank.Points));
