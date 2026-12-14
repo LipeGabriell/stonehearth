@@ -770,17 +770,42 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void OnlyAnExperiencedMiner_BecomesASmith_WhoForgesBars_AndAnvilWorkWaitsForAnAnvil()
+        public void TradeTree_AdvancedTradesWantTheParentLevel_ButATradeDoneBeforeIsOpen()
         {
-            var beginner = new Hearth.Village.Villager { Profession = Profession.Miner, Experience = 5 };
-            var miner = new Hearth.Village.Villager { Profession = Profession.Miner, Experience = 25 };
-            Assert.IsNotNull(Professions.Requirement(Profession.Smith, beginner, default, false), "a beginner miner cannot");
-            Assert.IsNull(Professions.Requirement(Profession.Smith, miner, default, false), "an experienced one can");
+            Assert.AreEqual(Profession.Worker, Professions.Parent(Profession.Farmer), "basic trades grow from the worker");
+            Assert.IsNull(Professions.Requirement(Profession.Farmer, new Hearth.Village.Villager(), default, false));
+            var guard = new Hearth.Village.Villager { Profession = Profession.Guard, Experience = 250 };
+            Assert.IsNull(Professions.Requirement(Profession.Archer, guard, default, false), "an experienced guard can be an archer");
+            Assert.IsNotNull(Professions.Requirement(Profession.Knight, guard, default, false), "a knight wants an expert guard");
             var kept = new TradeExperience();
-            kept.Set(Profession.Miner, 30);
+            kept.Set(Profession.Knight, 40);
+            Assert.IsNull(Professions.Requirement(Profession.Knight, new Hearth.Village.Villager { Profession = Profession.Farmer }, kept, false),
+                "a trade worked in before is open again");
+            // Every trade fits in the kept experience (the last ones overflowed a smaller list).
+            var all = new TradeExperience();
+            for (int p = 0; p < Professions.Count; p++) all.Set((Profession)p, p + 1);
+            Assert.AreEqual(Professions.Count, all.Get(Profession.Beekeeper));
+            // Changing trade starts the new one from nothing; going back brings the old back.
+            var v = new Hearth.Village.Villager { Profession = Profession.Farmer, Experience = 120 };
+            var memory = new TradeExperience();
+            TradeExperience.Switch(ref v, ref memory, Profession.Cook);
+            Assert.AreEqual(0, v.Experience);
+            TradeExperience.Switch(ref v, ref memory, Profession.Farmer);
+            Assert.AreEqual(120, v.Experience);
+        }
+
+        [Test]
+        public void OnlyAnExperiencedMason_BecomesASmith_WhoForgesBars_AndAnvilWorkWaitsForAnAnvil()
+        {
+            var beginner = new Hearth.Village.Villager { Profession = Profession.Mason, Experience = 50 };
+            var mason = new Hearth.Village.Villager { Profession = Profession.Mason, Experience = 250 };
+            Assert.IsNotNull(Professions.Requirement(Profession.Smith, beginner, default, false), "a beginner mason cannot");
+            Assert.IsNull(Professions.Requirement(Profession.Smith, mason, default, false), "an experienced one can");
+            var kept = new TradeExperience();
+            kept.Set(Profession.Mason, 300);
             Assert.IsNull(Professions.Requirement(Profession.Smith, new Hearth.Village.Villager { Profession = Profession.Farmer }, kept, false),
-                "mining experience kept from before counts");
-            Assert.IsNotNull(Professions.Requirement(Profession.Mason, miner, default, false), "a mason needs a mason's bench");
+                "mason's experience kept from before counts");
+            Assert.IsNotNull(Professions.Requirement(Profession.Mason, mason, default, false), "a mason needs a mason's bench");
 
             // The beginner asks to be a smith and is told why not.
             Stock(Item.Hammer, 1);

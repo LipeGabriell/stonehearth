@@ -71,10 +71,47 @@ namespace Hearth.Village
             _ => "Trabalhador",
         };
 
+        /// <summary>
+        /// The trade tree (as in Stonehearth): every trade grows from another, the worker at the
+        /// root. A trade further up wants its parent trade at a level first; one the villager has
+        /// already worked in is open to them again.
+        /// </summary>
+        public static Profession Parent(Profession p) => p switch
+        {
+            Profession.Beekeeper => Profession.Farmer,
+            Profession.Mason => Profession.Carpenter,
+            Profession.Smith => Profession.Mason,
+            Profession.Shepherd => Profession.Trapper,
+            Profession.Cartographer => Profession.Trapper,
+            Profession.Weaver => Profession.Shepherd,
+            Profession.Archer => Profession.Guard,
+            Profession.Knight => Profession.Guard,
+            _ => Profession.Worker,
+        };
+
+        /// <summary>The level (Level: 1 experienced, 2 expert) the parent trade must reach first; 0 for none.</summary>
+        public static int ParentLevel(Profession p) => p switch
+        {
+            Profession.Knight => 2,
+            _ => Parent(p) == Profession.Worker ? 0 : 1,
+        };
+
+        /// <summary>The experience a villager has in a trade, the current one or one kept from before.</summary>
+        public static int ExperienceIn(Profession p, in Villager v, in TradeExperience kept) =>
+            v.Profession == p ? v.Experience : kept.Get(p);
+
         /// <summary>Why a villager cannot take up a trade now (null when they can).</summary>
         public static string Requirement(Profession p, in Villager v, in TradeExperience kept, bool masonsBench)
         {
             if (p == Profession.Mason && !masonsBench) return "precisa de uma bancada de pedreiro na vila";
+            if (ExperienceIn(p, v, kept) > 0) return null; // done it before: they can go back to it
+            int level = ParentLevel(p);
+            if (level > 0)
+            {
+                Profession parent = Parent(p);
+                if (Level(ExperienceIn(parent, v, kept)) < level)
+                    return $"precisa ser {Name(parent).ToLowerInvariant()} {LevelName(level == 2 ? 600 : 200)} antes";
+            }
             return null;
         }
 

@@ -11,6 +11,8 @@ namespace Hearth.Village
         /// <summary>What they are doing now.</summary>
         Status = 2,
         Mood = 3,
+        /// <summary>Health, the weakest first.</summary>
+        Health = 4,
     }
 
     /// <summary>One line of the citizens list, as the sorting sees it.</summary>
@@ -24,6 +26,7 @@ namespace Hearth.Village
         /// <summary>Held up by something (no food, no tool…): sorting by status puts them first.</summary>
         public bool Stuck;
         public float Mood;
+        public float Health;
     }
 
     /// <summary>Order of the citizens list: by a column, ascending or descending, names breaking ties.</summary>
@@ -39,6 +42,7 @@ namespace Hearth.Village
                 CitizenSortKey.Status => a.Stuck != b.Stuck ? (a.Stuck ? -1 : 1)
                     : string.Compare(a.Status, b.Status, System.StringComparison.CurrentCultureIgnoreCase),
                 CitizenSortKey.Mood => a.Mood.CompareTo(b.Mood),
+                CitizenSortKey.Health => a.Health.CompareTo(b.Health),
                 _ => string.Compare(a.Name, b.Name, System.StringComparison.CurrentCultureIgnoreCase),
             };
             if (descending) c = -c;
