@@ -160,14 +160,14 @@ namespace Hearth.Voxels.Tests
             {
                 FeedAndRest(miner);
                 Tick();
-                if (InStock(Item.IronOre) + InStock(Item.Coal) + InStock(Item.GoldOre) + InStock(Item.Stone) == 4) break;
+                if (InStock(Item.IronOre) + InStock(Item.Coal) + InStock(Item.GoldOre) == 3 && _em.GetComponentData<ConstructionSite>(site).Status == SiteStatus.Complete) break;
             }
             Assert.AreEqual(SiteStatus.Complete, _em.GetComponentData<ConstructionSite>(site).Status);
             Assert.AreEqual(BlockIds.Air, Block(new int3(40, Floor, 22)));
             Assert.AreEqual(1, InStock(Item.IronOre), "the iron vein gives iron ore");
             Assert.AreEqual(1, InStock(Item.Coal));
             Assert.AreEqual(1, InStock(Item.GoldOre));
-            Assert.AreEqual(1, InStock(Item.Stone), "plain rock still gives stone");
+            Assert.AreEqual(0, InStock(Item.Stone), "plain rock gives a stone only every four blocks (one dug here)");
         }
 
         [Test]

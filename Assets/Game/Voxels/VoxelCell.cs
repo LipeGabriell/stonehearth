@@ -85,8 +85,10 @@ namespace Hearth.Voxels
         public const ushort FruitGreen = 39;
         /// <summary>Cave formations: stalactites, stalagmites and columns of pale calcite.</summary>
         public const ushort Dripstone = 40;
+        /// <summary>A loose stone lying on the ground (Stonehearth's): dug up, it gives stone whole.</summary>
+        public const ushort LooseStone = 41;
 
-        public const int Count = 41;
+        public const int Count = 42;
 
         public static bool IsOre(ushort block) => block >= Coal && block <= Silver;
     }

@@ -961,6 +961,12 @@ namespace Hearth.Voxels
         public static bool MushroomColumn(int x, int z, float2 seedOffset) =>
             math.hash(new uint3((uint)x, (uint)z, SeedHash(seedOffset) ^ 0x6D757368u)) % 20u == 0u;
 
+        /// <summary>A loose stone on the ground here, just over the surface (Stonehearth's stones to
+        /// pick up): one dry column in eighty, one in twenty-five on rocky ground.</summary>
+        public static bool LooseStoneAt(int x, int z, in TerrainColumn column, float2 seedOffset) =>
+            !column.HasWater && !column.Beach && !column.Boulder
+            && math.hash(new uint3((uint)x, (uint)z, SeedHash(seedOffset) ^ 0x5701u)) % (column.Rocky ? 25u : 80u) == 0u;
+
         /// <summary>Where this column's mushrooms stand, if it has any: on the cave floor, under the ground.</summary>
         /// <summary>
         /// The cave's formations at a voxel of its open span: in a cavern, stalactites hanging from
@@ -1423,6 +1429,8 @@ namespace Hearth.Voxels
                             block = Flora.TreeBlock(trees[t], v);
                         for (int b = 0; b < bushes.Length && block == BlockIds.Air; b++)
                             if (bushes[b].Equals(v)) block = BlockIds.BerryBush;
+                        if (block == BlockIds.Air && v.y == column.Surface + 1 && LooseStoneAt(v.x, v.z, column, ctx.SeedOffset))
+                            block = BlockIds.LooseStone;
                     }
                     cells[i] = new VoxelCell(block);
                     byte amount = block == BlockIds.Air ? WaterAt(v.y, column) : (byte)0;

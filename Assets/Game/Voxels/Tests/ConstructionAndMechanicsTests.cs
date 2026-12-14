@@ -347,7 +347,7 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void FiveBricks_TakeFiveStones_AndABlockInMidAirIsRefused()
+        public void FiveBricks_TakeTwoStones_AndABlockInMidAirIsRefused()
         {
             Colony.SetStock(_em, new ColonyStock { Stone = 9 });
             var cells = new System.Collections.Generic.List<int3>();
@@ -355,7 +355,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(ConstructionApi.SubmitBlocks(_em, cells, BlockIds.StoneBrick, out Entity site).Ok);
             Tick(60);
             Assert.AreEqual(SiteStatus.Complete, _em.GetComponentData<ConstructionSite>(site).Status);
-            Assert.AreEqual(4, Colony.Stock(_em).Get(Item.Stone), "five bricks, five stones");
+            Assert.AreEqual(7, Colony.Stock(_em).Get(Item.Stone), "five bricks, two stones (one lays four)");
             PlanCheck floating = ConstructionApi.SubmitBlocks(_em, new[] { new int3(30, Floor + 6, 28) }, BlockIds.StoneBrick, out _);
             Assert.AreEqual(PlanProblem.Floating, floating.Problem);
             StringAssert.Contains("sem apoio", floating.ToString());

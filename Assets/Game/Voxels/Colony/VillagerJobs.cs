@@ -2217,22 +2217,38 @@ namespace Hearth.Village
             if (task.Kind == TaskKind.Mine)
             {
                 Item? drop = DropFor(before);
-                if (drop.HasValue) StockpileOps.Drop(em, drop.Value, 1, em.GetComponentData<VillagerBody>(v).Feet);
+                int count = before == BlockIds.LooseStone ? LooseStoneYield : 1;
+                if (drop.HasValue && Scarce(before))
+                {
+                    // Rock and built blocks give a unit only every four blocks (Stonehearth's mining).
+                    BuildCredit dug = BuildCredit.Of(em);
+                    if (!dug.GiveBack(drop.Value)) count = 0;
+                    BuildCredit.Save(em, dug);
+                }
+                if (drop.HasValue && count > 0) StockpileOps.Drop(em, drop.Value, count, em.GetComponentData<VillagerBody>(v).Feet);
                 Deeds.Add(em, v, DeedKind.Mined);
                 GainExperience(v);
             }
             Finish(v);
         }
 
-        /// <summary>What digging out a block gives: ore its ore, each rock its own stone.</summary>
+        /// <summary>Stones a loose stone on the ground gives.</summary>
+        public const int LooseStoneYield = 2;
+
+        /// <summary>Does digging this block give its material only one block in four? Rock and what
+        /// was built of stone, brick or wood do; ore, clay, a trunk and a loose stone give it whole.</summary>
+        public static bool Scarce(ushort block) =>
+            !BlockIds.IsOre(block) && block != BlockIds.Clay && block != BlockIds.Log && block != BlockIds.LooseStone;
+
+        /// <summary>What digging out a block gives: ore its ore, each rock its own stone, wood logs.</summary>
         public static Item? DropFor(ushort block) => BlockIds.IsOre(block) ? ItemCatalog.OreOf(block) : block switch
         {
-            BlockIds.Stone or BlockIds.StoneBrick or BlockIds.Road or BlockIds.Dripstone => Item.Stone,
+            BlockIds.Stone or BlockIds.StoneBrick or BlockIds.Road or BlockIds.Dripstone or BlockIds.LooseStone => Item.Stone,
             BlockIds.StoneDark or BlockIds.StoneBrickDark => Item.DarkStone,
             BlockIds.Sandstone or BlockIds.SandstoneDark or BlockIds.SandstoneBrick => Item.Sandstone,
             BlockIds.Clay => Item.Clay,
             BlockIds.ClayBrick => Item.ClayBrick,
-            BlockIds.Log => Item.Log,
+            BlockIds.Log or BlockIds.Planks or BlockIds.RoofTiles or BlockIds.DarkWood => Item.Log,
             _ => null,
         };
 
