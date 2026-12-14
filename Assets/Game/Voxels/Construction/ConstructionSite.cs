@@ -167,6 +167,57 @@ namespace Hearth.Voxels.Construction
             return set;
         }
 
+        /// <summary>What a site still needs, in items (one for every BuildCredit blocks).</summary>
+        public static void SiteCost(EntityManager em, Entity site, System.Collections.Generic.Dictionary<Item, int> cost)
+        {
+            cost.Clear();
+            var blocks = new System.Collections.Generic.Dictionary<Item, int>();
+            foreach (BuildTask t in em.GetBuffer<BuildTask>(site))
+                if (!t.Done && t.Block != BlockIds.Air && Colony.CostOf(t.Block, out Item item))
+                    blocks[item] = (blocks.TryGetValue(item, out int n) ? n : 0) + 1;
+            foreach (var pair in blocks) cost[pair.Key] = BuildCredit.Resources(pair.Value);
+        }
+
+        /// <summary>Nothing of this site built yet.</summary>
+        public static bool Untouched(EntityManager em, Entity site)
+        {
+            foreach (BuildTask t in em.GetBuffer<BuildTask>(site)) if (t.Done) return false;
+            return true;
+        }
+
+        /// <summary>A house blueprint drawn again with other walls, height or roof (its doors and
+        /// windows come back where the room puts them). Only before anything of it is built.</summary>
+        public static PlanCheck ReplanRoom(EntityManager em, Entity site, in RoomSpec room, int storeys, out Entity again)
+        {
+            again = site;
+            if (!em.Exists(site) || !Untouched(em, site)) return new PlanCheck { Problem = PlanProblem.Empty };
+            bool draft = em.GetComponentData<ConstructionSite>(site).Draft;
+            RoomSpec before = em.HasComponent<BuildingSpec>(site) ? em.GetComponentData<BuildingSpec>(site).Room : room;
+            em.DestroyEntity(site);
+            bool was = Drafting;
+            Drafting = draft;
+            PlanCheck check = storeys >= 2 ? SubmitTwoStoreys(em, room, out again, builders: 0) : SubmitRoom(em, room, out again, builders: 0);
+            // Refused (it would not stand): the blueprint stays as it was.
+            if (!check.Ok) { if (storeys >= 2) SubmitTwoStoreys(em, before, out again, builders: 0); else SubmitRoom(em, before, out again, builders: 0); }
+            Drafting = was;
+            return check;
+        }
+
+        /// <summary>The open site (not a dig) that is still to put something at this voxel.</summary>
+        public static Entity SiteAt(EntityManager em, int3 voxel)
+        {
+            using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in all)
+            {
+                ConstructionSite s = em.GetComponentData<ConstructionSite>(e);
+                if (s.Status == SiteStatus.Complete || s.Mining) continue;
+                foreach (BuildTask t in em.GetBuffer<BuildTask>(e))
+                    if (!t.Done && t.Block != BlockIds.Air && t.Voxel.Equals(voxel)) return e;
+            }
+            return Entity.Null;
+        }
+
         /// <summary>One site back on paper (paused) or ordered built.</summary>
         public static void SetDraft(EntityManager em, Entity site, bool draft)
         {

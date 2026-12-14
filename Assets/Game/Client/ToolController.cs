@@ -614,6 +614,13 @@ namespace Hearth.Client
             Entity best = VillagerAt(screen);
             if (best == Entity.Null && GameUI.Instance != null)
             {
+                // A building site or blueprint (its ghost): the building's window.
+                Entity site = SiteUnder(_camera.ScreenPointToRay(screen));
+                if (site != Entity.Null)
+                {
+                    GameUI.Instance.OpenSite(site);
+                    return;
+                }
                 // A tree: its window (what it is, what it gives, felling it).
                 if (Highlight.Tree.HasValue && TreeEntitySystem.Find(Highlight.Tree.Value) != Entity.Null)
                 {
@@ -1201,6 +1208,24 @@ namespace Hearth.Client
             wall = default;
             house = default;
             return false;
+        }
+
+        /// <summary>The site whose ghost the ray meets first, before solid ground.</summary>
+        Entity SiteUnder(Ray ray)
+        {
+            VoxelReader reader = VoxelReader.Create(Em);
+            int3 last = new int3(int.MinValue);
+            for (float t = 0f; t < 300f; t += 0.25f)
+            {
+                Vector3 p = ray.GetPoint(t);
+                int3 c = new int3(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y), Mathf.FloorToInt(p.z));
+                if (c.Equals(last)) continue;
+                last = c;
+                if (reader.IsLoaded(c) && reader.IsSolid(c)) break;
+                Entity site = ConstructionApi.SiteAt(Em, c);
+                if (site != Entity.Null) return site;
+            }
+            return Entity.Null;
         }
 
         static PlanCheck AsPlan(System.Func<PlanCheck> submit)
