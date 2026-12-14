@@ -53,6 +53,8 @@ namespace Hearth.Village
         Mourning = 36,
         /// <summary>Passed by the square's statue or fountain.</summary>
         LovelySquare = 37,
+        /// <summary>Listened to the bard play.</summary>
+        HeardMusic = 38,
     }
 
     /// <summary>
@@ -118,6 +120,7 @@ namespace Hearth.Village
             ThoughtKind.HasAFamily => "Tem uma família",
             ThoughtKind.Mourning => "De luto",
             ThoughtKind.LovelySquare => "Passou pela praça",
+            ThoughtKind.HeardMusic => "Ouviu o bardo tocar",
             _ => "",
         };
 
@@ -142,6 +145,7 @@ namespace Hearth.Village
             ThoughtKind.Weak => "Ando me sentindo fraco.",
             ThoughtKind.Mourning => "Sinto falta de quem se foi.",
             ThoughtKind.LovelySquare => "Que praça bonita a nossa!",
+            ThoughtKind.HeardMusic => "Que música bonita tocaram hoje!",
             _ => "Dia tranquilo na vila.",
         };
 
@@ -185,6 +189,7 @@ namespace Hearth.Village
             ThoughtKind.HasAFamily => 3,
             ThoughtKind.Mourning => -12,
             ThoughtKind.LovelySquare => 5,
+            ThoughtKind.HeardMusic => 6,
             _ => 0,
         };
 
@@ -207,6 +212,7 @@ namespace Hearth.Village
             ThoughtKind.PlayedWithPet => 0.5f,
             ThoughtKind.Mourning => 3f,
             ThoughtKind.LovelySquare => 0.5f,
+            ThoughtKind.HeardMusic => 0.5f,
             _ => 0f,
         };
 

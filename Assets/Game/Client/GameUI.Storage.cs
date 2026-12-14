@@ -48,6 +48,7 @@ namespace Hearth.Client
                 case Item.Axe: case Item.Pickaxe: case Item.Hoe: case Item.Saw: case Item.Ladle: case Item.IronPickaxe: case Item.IronAxe:
                 case Item.Sword: case Item.Hammer: case Item.Chisel: case Item.FishingRod: case Item.Crook: case Item.Snare: case Item.Bow:
                 case Item.Shield: case Item.Helmet: case Item.Vest: case Item.Spindle: case Item.Spatula: case Item.Smoker: case Item.Bandage:
+                case Item.Lute: case Item.Sling:
                     return 3;
                 case Item.Bed: case Item.Table: case Item.Chair: case Item.Chest: case Item.Crate: case Item.Wheelbarrow: case Item.Vase:
                 case Item.Pot: case Item.Trophy: case Item.Candle: case Item.Lantern: case Item.Compass: case Item.Chain:

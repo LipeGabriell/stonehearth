@@ -126,6 +126,14 @@ namespace Hearth.Village
         /// <summary>An orc with a guard (not an archer) this close stops to fight instead of walking on.</summary>
         public const float HoldReach = 2.6f;
         public const float BowReach = 7f;
+        /// <summary>The sling reaches less far than the bow.</summary>
+        public const float SlingReach = 5f;
+
+        /// <summary>Fights from a distance (the bow, the sling) rather than in melee.</summary>
+        public static bool Ranged(Profession p) => p == Profession.Archer || p == Profession.Slinger;
+
+        /// <summary>How far a fighter of this trade hits from.</summary>
+        public static float Reach(Profession p) => p == Profession.Archer ? BowReach : p == Profession.Slinger ? SlingReach : MeleeReach;
         /// <summary>How long someone who fell lasts untreated (half a day).</summary>
         public const float BleedOutDays = 0.5f;
         /// <summary>Seconds an orc needs over an undefended fallen villager to kill them.</summary>
@@ -149,6 +157,7 @@ namespace Hearth.Village
             Profession.Guard => 3f,
             Profession.Archer => 2f,
             Profession.Knight => 2f,
+            Profession.Slinger => 1.5f,
             _ => 0f,
         };
 
@@ -462,7 +471,7 @@ namespace Hearth.Village
         {
             Profession p = em.GetComponentData<Villager>(v).Profession;
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
-            return (p == Profession.Archer ? 1 : 2) + (gear.Helmet ? 1 : 0) + (gear.Vest ? 1 : 0);
+            return (Combat.Ranged(p) ? 1 : 2) + (gear.Helmet ? 1 : 0) + (gear.Vest ? 1 : 0);
         }
     }
 
@@ -662,9 +671,9 @@ namespace Hearth.Village
                 bool hurt = false, engaged = false;
                 foreach (var f in fighters)
                 {
-                    float reach = f.p == Profession.Archer ? Combat.BowReach + (_watchReach.TryGetValue(f.v, out float up) ? up : 0f) : Combat.MeleeReach;
+                    float reach = Combat.Reach(f.p) + (_watchReach.TryGetValue(f.v, out float up) ? up : 0f);
                     float d = math.distance(f.at, r.Position);
-                    if (f.p != Profession.Archer && d <= Combat.HoldReach) engaged = true; // held by the guard coming at it
+                    if (!Combat.Ranged(f.p) && d <= Combat.HoldReach) engaged = true; // held by the guard coming at it
                     if (d > reach) continue;
                     r.Health -= Combat.Hit(Combat.Attack(f.p), Combat.RaiderDefense(r.Kind)) * dt;
                     r.StruckBy = f.v;

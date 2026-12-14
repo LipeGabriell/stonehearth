@@ -100,6 +100,8 @@ namespace Hearth.Village
             new RecipeDef { Name = "Fumigador", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 1, In2 = Item.CopperBar, N2 = 1, Out = Item.Smoker, OutCount = 1, Seconds = 8f },
             new RecipeDef { Name = "Ataduras de tecido", Profession = Profession.Weaver, Station = PartKind.Loom, In1 = Item.Cloth, N1 = 1, In2 = Item.Herbs, N2 = 1, Out = Item.Bandage, OutCount = 4, Seconds = 6f },
             new RecipeDef { Name = "Corrente de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 2, Out = Item.Chain, OutCount = 1, Seconds = 12f, Forged = true },
+            new RecipeDef { Name = "Alaúde", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 3, In2 = Item.Flax, N2 = 1, Out = Item.Lute, OutCount = 1, Seconds = 10f },
+            new RecipeDef { Name = "Funda", Profession = Profession.Weaver, Station = PartKind.Loom, In1 = Item.Flax, N1 = 2, Out = Item.Sling, OutCount = 1, Seconds = 8f },
         };
 
         /// <summary>Is a recipe made in this village (an origin's own recipe only in that origin's)?</summary>

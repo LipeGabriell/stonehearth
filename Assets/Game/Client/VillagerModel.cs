@@ -64,6 +64,8 @@ namespace Hearth.Client
             Profession.Potter => Cozy.Hex(0xB27054),
             Profession.Weaver => Cozy.Hex(0x9678AA),
             Profession.Beekeeper => Cozy.Hex(0xE6BA5C),
+            Profession.Bard => Cozy.Hex(0xB0486C),
+            Profession.Slinger => Cozy.Hex(0x86764E),
             _ => Color.clear,
         };
     }
@@ -219,6 +221,7 @@ namespace Hearth.Client
             Profession.Potter => "spatula",
             Profession.Weaver => "spindle",
             Profession.Beekeeper => "smoker",
+            Profession.Slinger => "snare", // no sling model yet: the snare's cord stands in
             _ => "mallet",
         };
 

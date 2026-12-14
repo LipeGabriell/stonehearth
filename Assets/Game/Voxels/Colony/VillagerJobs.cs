@@ -104,6 +104,8 @@ namespace Hearth.Village
                 case Profession.Shepherd: if (mayTrade && (TryShear(v) || TryFeedAnimals(v, AnimalKind.Sheep))) return; break;
                 case Profession.Trapper: if (mayTrade && TryCheckSnares(v)) return; break;
                 case Profession.Archer: if (TryLookout(v)) return; break;
+                case Profession.Healer: if (mayTrade && TryGatherHerbs(v)) return; break;
+                case Profession.Bard: if (mayTrade && TryPlayMusic(v)) return; break;
             }
             if (mayBuild && (TryBuildObject(v) || TryBuild(v))) return;
             if (TryForage(v)) return;
@@ -532,14 +534,14 @@ namespace Hearth.Village
             }
             if (target != Entity.Null)
             {
-                float reach = villager.Profession == Profession.Archer ? Combat.BowReach - 1f : Combat.MeleeReach - 0.4f;
+                float reach = Combat.Ranged(villager.Profession) ? Combat.Reach(villager.Profession) - 1f : Combat.MeleeReach - 0.4f;
                 int3 rf = em.GetComponentData<Raider>(target).Feet;
                 if (math.sqrt(best) > reach)
                 {
                     Nav.WorkSpots(ref _w, rf, _goals);
                     if (_goals.Count == 0 || !StartWalk(v, _goals)) return false;
                 }
-                Begin(v, new VillagerTask { Kind = TaskKind.Defend, Entity = target, Target = rf, Timer = 1.5f }, villager.Profession == Profession.Archer ? "atirando nos orcs" : "lutando com os orcs");
+                Begin(v, new VillagerTask { Kind = TaskKind.Defend, Entity = target, Target = rf, Timer = 1.5f }, Combat.Ranged(villager.Profession) ? "atirando nos orcs" : "lutando com os orcs");
                 return true;
             }
             // Nobody to fight here: hold (or fall back to) the rally point.
@@ -563,7 +565,8 @@ namespace Hearth.Village
             if (task.Kind != TaskKind.Defend || task.Entity == Entity.Null || !em.Exists(task.Entity) || !em.HasComponent<Raider>(task.Entity)) return true;
             Raider orc = em.GetComponentData<Raider>(task.Entity);
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
-            float reach = em.GetComponentData<Villager>(v).Profession == Profession.Archer ? Combat.BowReach - 1f : Combat.MeleeReach - 0.4f;
+            Profession job = em.GetComponentData<Villager>(v).Profession;
+            float reach = Combat.Ranged(job) ? Combat.Reach(job) - 1f : Combat.MeleeReach - 0.4f;
             if (math.distance(at, orc.Position) <= reach)
             {
                 em.SetComponentData(v, new PathState());
@@ -899,6 +902,59 @@ namespace Hearth.Village
             return false;
         }
 
+        /// <summary>The bard plays where the villagers gather: by the campfire (at the banner),
+        /// or where they stand when there is none. Those who hear it cheer up and walk livelier.</summary>
+        bool TryPlayMusic(Entity v)
+        {
+            if (CoolingDown(v, TaskKind.Leisure)) return false;
+            EntityManager em = EntityManager;
+            _needCooldown[(v, TaskKind.Leisure)] = _now + MusicPause;
+            using (var bq = em.CreateEntityQuery(typeof(ColonyBanner)))
+            {
+                if (!bq.IsEmpty)
+                {
+                    float3 fire = VillageSpots.Campfire(bq.GetSingleton<ColonyBanner>().Cell);
+                    int2 around = (int2)math.floor(fire.xz) + new int2(2, 0);
+                    if (Nav.TryStandNear(ref _w, around, (int)fire.y, 2, out int3 spot) && StartWalk(v, spot))
+                    {
+                        Begin(v, new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.Music, Timer = MusicSeconds, Target = (int3)math.floor(fire) }, "tocando alaúde");
+                        return true;
+                    }
+                }
+            }
+            Begin(v, new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.Music, Step = 1, Timer = MusicSeconds, Target = em.GetComponentData<VillagerBody>(v).Feet }, "tocando alaúde");
+            return true;
+        }
+
+        /// <summary>A song lasts this long; the bard rests this long between songs.</summary>
+        public const float MusicSeconds = 30f;
+        public const double MusicPause = 90.0;
+
+        /// <summary>Everyone (not asleep) in earshot of the bard: a good thought, and a livelier step
+        /// for those without a meal's lift on.</summary>
+        void FinishSong(Entity bard)
+        {
+            EntityManager em = EntityManager;
+            float3 at = em.GetComponentData<VillagerBody>(bard).Position;
+            int heard = 0;
+            using NativeArray<Entity> all = _villagers.ToEntityArray(Allocator.Temp);
+            foreach (Entity o in all)
+            {
+                if (o == bard || em.GetComponentData<Villager>(o).IsTrader) continue;
+                VillagerBody body = em.GetComponentData<VillagerBody>(o);
+                if (body.Sleeping || math.distance(at, body.Position) > Leisure.MusicRadius) continue;
+                Thoughts.Add(em, o, ThoughtKind.HeardMusic, _now);
+                if (em.HasComponent<MealBuff>(o))
+                {
+                    MealBuff buff = em.GetComponentData<MealBuff>(o);
+                    if (buff.Kind == BuffKind.None || _now >= buff.Until)
+                        em.SetComponentData(o, new MealBuff { Kind = BuffKind.Walk, Until = _now + WorldTime.DayLength * 0.25 });
+                }
+                heard++;
+            }
+            if (heard > 0) GainExperience(bard);
+        }
+
         /// <summary>Another villager with nothing to do (idle or wandering), close by.</summary>
         Entity IdleNeighbour(Entity v)
         {
@@ -928,6 +984,19 @@ namespace Hearth.Village
                     em.SetComponentData(v, task);
                     if (task.Timer > 0f && _time.IsNight) return;
                     Thoughts.Add(em, v, ThoughtKind.SatByTheFire, _now);
+                    Finish(v);
+                    return;
+                }
+                case Leisure.Music:
+                {
+                    Face(v, task.Target);
+                    VillagerBody player = em.GetComponentData<VillagerBody>(v);
+                    player.Working = true;
+                    em.SetComponentData(v, player);
+                    task.Timer -= _dt;
+                    em.SetComponentData(v, task);
+                    if (task.Timer > 0f) return;
+                    FinishSong(v);
                     Finish(v);
                     return;
                 }
@@ -2253,6 +2322,21 @@ namespace Hearth.Village
             return marked > 0 && (TryHarvestOrder(v, HarvestKind.Bush) || TryHarvestOrder(v, HarvestKind.Fruit));
         }
 
+        /// <summary>The herbalist (healer) keeps the stock in herbs: with few left, they go and
+        /// pick the berry bushes nearest, where herbs grow, and find three times as many.</summary>
+        bool TryGatherHerbs(Entity v)
+        {
+            if (_stock.Get(Item.Herbs) >= HerbsWanted || CoolingDown(v, TaskKind.Forage)) return false;
+            if (TryHarvestOrder(v, HarvestKind.Bush)) return true;
+            int marked = ColonySetup.MarkNearbyBushes(EntityManager, EntityManager.GetComponentData<VillagerBody>(v).Feet, 2);
+            if (marked > 0 && TryHarvestOrder(v, HarvestKind.Bush)) return true;
+            _needCooldown[(v, TaskKind.Forage)] = _now + 60.0;
+            return false;
+        }
+
+        /// <summary>The herbalist stops gathering once the stock has this many herbs.</summary>
+        public const int HerbsWanted = 8;
+
         bool TryHarvestOrder(Entity v, HarvestKind kind)
         {
             EntityManager em = EntityManager;
@@ -2306,7 +2390,10 @@ namespace Hearth.Village
                 {
                     edits.Add(new VoxelEditRequest { Voxel = task.Target, Block = BlockIds.Air });
                     StockpileOps.Drop(em, Item.Berries, 4, feet);
-                    StockpileOps.Drop(em, Item.Herbs, 1, feet); // herbs grow among the berries
+                    // Herbs grow among the berries; the herbalist knows where to look.
+                    bool herbalist = em.GetComponentData<Villager>(v).Profession == Profession.Healer;
+                    StockpileOps.Drop(em, Item.Herbs, herbalist ? 3 : 1, feet);
+                    if (herbalist) GainExperience(v);
                 }
                 else if (_w.Block(task.Target) == BlockIds.Mushroom)
                 {

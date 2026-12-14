@@ -203,6 +203,8 @@ namespace Hearth.Village
             Profession.Cartographer => Mind * 10 + Curiosity * 0.5f,
             Profession.Potter => Mind * 10 + Diligence * 0.3f + Willpower * 0.2f,
             Profession.Weaver => Mind * 10 + Diligence * 0.4f + Compassion * 0.1f,
+            Profession.Bard => Spirit * 10 + Compassion * 0.3f + Curiosity * 0.2f,
+            Profession.Slinger => Body * 10 + Courage * 0.3f + Stamina * 0.2f,
             _ => 0f,
         };
 
@@ -385,7 +387,9 @@ namespace Hearth.Village
     /// <summary>What villagers do with free time, instead of wandering about.</summary>
     public static class Leisure
     {
-        public const int Chat = 0, Campfire = 1, Stretch = 2, GiveFruit = 3;
+        public const int Chat = 0, Campfire = 1, Stretch = 2, GiveFruit = 3, Music = 4;
+        /// <summary>How near (cells) a villager must be to hear the bard.</summary>
+        public const float MusicRadius = 8f;
         /// <summary>How near (cells) another idle villager must be to start a chat.</summary>
         public const float PairRadius = 8f;
     }

@@ -123,6 +123,10 @@ namespace Hearth.Voxels.Construction
         Chain = 76,
         /// <summary>The carpenter's starter workbench: a placeable item kept in the village stock.</summary>
         Workbench = 77,
+        /// <summary>The bard's lute (makes a villager a bard).</summary>
+        Lute = 78,
+        /// <summary>The slinger's sling (makes a villager a slinger).</summary>
+        Sling = 79,
     }
 
     /// <summary>
@@ -289,6 +293,8 @@ namespace Hearth.Voxels.Construction
             Item.Smoker => "Fumigador",
             Item.Chain => "Corrente de ferro",
             Item.Workbench => "Bancada de carpinteiro",
+            Item.Lute => "Alaúde",
+            Item.Sling => "Funda",
             _ => Missing(item, "?", "nome"),
         };
 
@@ -349,6 +355,8 @@ namespace Hearth.Voxels.Construction
                 Item.Spatula => count == 1 ? "espátula de oleiro" : "espátulas de oleiro",
                 Item.Smoker => count == 1 ? "fumigador" : "fumigadores",
                 Item.Chain => count == 1 ? "corrente de ferro" : "correntes de ferro",
+                Item.Lute => count == 1 ? "alaúde" : "alaúdes",
+                Item.Sling => count == 1 ? "funda" : "fundas",
                 _ => PluralName(item, count),
             };
             return $"{count} {noun}";
@@ -440,6 +448,8 @@ namespace Hearth.Voxels.Construction
             Item.Smoker => new UnityEngine.Color32(190, 130, 80, 255),
             Item.Chain => new UnityEngine.Color32(110, 112, 120, 255),
             Item.Workbench => new UnityEngine.Color32(156, 118, 78, 255),
+            Item.Lute => new UnityEngine.Color32(166, 112, 64, 255),
+            Item.Sling => new UnityEngine.Color32(150, 128, 92, 255),
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => new UnityEngine.Color32(120, 128, 140, 255),
             _ => Missing(item, new UnityEngine.Color32(255, 0, 255, 255), "cor"),
         };
@@ -513,6 +523,8 @@ namespace Hearth.Voxels.Construction
             Item.Spatula => 20,
             Item.Smoker => 25,
             Item.Chain => 20,
+            Item.Lute => 25,
+            Item.Sling => 15,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => 25,
             _ => Missing(item, 1, "valor"),
         };
@@ -571,7 +583,7 @@ namespace Hearth.Voxels.Construction
             Item.Bed or Item.Table or Item.Chair or Item.Chest or Item.Crate or Item.Wheelbarrow or Item.Workbench => 1,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle or Item.FishingRod or Item.Crook or Item.Snare => 1,
             Item.Bow or Item.Shield or Item.Helmet or Item.Vest or Item.Trophy or Item.Compass => 1,
-            Item.Spindle or Item.Spatula or Item.Vase or Item.Smoker => 1,
+            Item.Spindle or Item.Spatula or Item.Vase or Item.Smoker or Item.Lute or Item.Sling => 1,
             Item.Chain => 2,
             Item.IronPickaxe or Item.IronAxe or Item.Sword or Item.Hammer or Item.Chisel => 1,
             Item.IronBar or Item.CopperBar => 4,

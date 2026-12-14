@@ -748,7 +748,7 @@ namespace Hearth.Client
             panel.style.position = Position.Absolute;
             panel.style.right = 26;
             panel.style.top = 110;
-            panel.style.width = 830;
+            panel.style.width = 960; // eleven basic trades side by side
             panel.style.backgroundColor = Cozy.Madeira;
             Cozy.Border(panel, Cozy.Moldura, 4f);
             var head = Cozy.Row(0);
@@ -834,6 +834,8 @@ namespace Hearth.Client
                 stalk.Add(line);
                 int level = Professions.ParentLevel(child);
                 stalk.Add(Cozy.Txt(level >= 2 ? "especialista" : "experiente", 10f, Cozy.CremeSuave));
+                if (Professions.AltParent(child, out Profession alt))
+                    stalk.Add(Cozy.Txt($"(ou {Professions.Name(alt).ToLowerInvariant()})", 10f, Cozy.CremeSuave));
                 var line2 = new VisualElement();
                 line2.style.width = 3;
                 line2.style.height = 6;

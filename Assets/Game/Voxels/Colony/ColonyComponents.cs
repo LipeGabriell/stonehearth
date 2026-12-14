@@ -40,14 +40,18 @@ namespace Hearth.Village
         Weaver = 17,
         /// <summary>A hidden trade (found by foraging): tends the hives, gathering half again as much.</summary>
         Beekeeper = 18,
+        /// <summary>Plays the lute where the villagers gather: lifts the mood and the step of those who listen.</summary>
+        Bard = 19,
+        /// <summary>Defends from a short distance with a sling: the first ranged trade, before the bow.</summary>
+        Slinger = 20,
     }
 
     public static class Professions
     {
-        public const int Count = 19;
+        public const int Count = 21;
         public static bool Selectable(Profession p) => p != Profession.Woodcutter && p != Profession.Miner;
 
-        public static bool Fights(Profession p) => p == Profession.Guard || p == Profession.Archer || p == Profession.Knight;
+        public static bool Fights(Profession p) => p == Profession.Guard || p == Profession.Archer || p == Profession.Knight || p == Profession.Slinger;
 
         public static string Name(Profession p) => p switch
         {
@@ -68,6 +72,8 @@ namespace Hearth.Village
             Profession.Potter => "Oleiro",
             Profession.Weaver => "Tecelão",
             Profession.Beekeeper => "Apicultor",
+            Profession.Bard => "Bardo",
+            Profession.Slinger => "Fundeiro",
             _ => "Trabalhador",
         };
 
@@ -78,7 +84,9 @@ namespace Hearth.Village
         /// farmer, the shepherd from an experienced trapper, the archer from an experienced guard,
         /// the knight from an expert guard and the potter from an expert mason. Ours that
         /// Stonehearth lacks hang where they fit: the fisher from the worker, the cartographer from
-        /// the trapper, the beekeeper from the farmer. One the villager already worked in is open again.
+        /// the trapper, the beekeeper from the farmer, the bard and the slinger from the worker. Some
+        /// trades have a second way in (AltParent): the cook from the fisher as well as the farmer.
+        /// One the villager already worked in is open again.
         /// </summary>
         public static Profession Parent(Profession p) => p switch
         {
@@ -91,6 +99,17 @@ namespace Hearth.Village
             Profession.Potter => Profession.Mason,
             _ => Profession.Worker,
         };
+
+        /// <summary>A second trade that also leads to this one (at the same level as Parent); false for none.</summary>
+        public static bool AltParent(Profession p, out Profession alt)
+        {
+            alt = p switch
+            {
+                Profession.Cook => Profession.Fisher,
+                _ => Profession.Worker,
+            };
+            return alt != Profession.Worker;
+        }
 
         /// <summary>The level (Level: 1 experienced, 2 expert) the parent trade must reach first; 0 for none.</summary>
         public static int ParentLevel(Profession p) => p switch
@@ -112,8 +131,12 @@ namespace Hearth.Village
             if (level > 0)
             {
                 Profession parent = Parent(p);
-                if (Level(ExperienceIn(parent, v, kept)) < level)
-                    return $"precisa ser {Name(parent).ToLowerInvariant()} {LevelName(level == 2 ? 600 : 200)} antes";
+                bool hasAlt = AltParent(p, out Profession alt);
+                if (Level(ExperienceIn(parent, v, kept)) < level && (!hasAlt || Level(ExperienceIn(alt, v, kept)) < level))
+                {
+                    string who = hasAlt ? $"{Name(parent).ToLowerInvariant()} ou {Name(alt).ToLowerInvariant()}" : Name(parent).ToLowerInvariant();
+                    return $"precisa ser {who} {LevelName(level == 2 ? 600 : 200)} antes";
+                }
             }
             return null;
         }
@@ -152,6 +175,8 @@ namespace Hearth.Village
                 Profession.Potter => Item.Spatula,
                 Profession.Weaver => Item.Spindle,
                 Profession.Beekeeper => Item.Smoker,
+                Profession.Bard => Item.Lute,
+                Profession.Slinger => Item.Sling,
                 _ => default,
             };
             return p != Profession.Worker && Selectable(p);
@@ -177,6 +202,8 @@ namespace Hearth.Village
             Profession.Potter => new UnityEngine.Color32(178, 112, 84, 255),
             Profession.Weaver => new UnityEngine.Color32(150, 120, 170, 255),
             Profession.Beekeeper => new UnityEngine.Color32(230, 186, 92, 255),
+            Profession.Bard => new UnityEngine.Color32(176, 72, 108, 255),
+            Profession.Slinger => new UnityEngine.Color32(134, 118, 78, 255),
             _ => new UnityEngine.Color32(176, 150, 112, 255),
         };
 

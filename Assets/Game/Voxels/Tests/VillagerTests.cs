@@ -787,7 +787,7 @@ namespace Hearth.Voxels.Tests
             // Every trade fits in the kept experience (the last ones overflowed a smaller list).
             var all = new TradeExperience();
             for (int p = 0; p < Professions.Count; p++) all.Set((Profession)p, p + 1);
-            Assert.AreEqual(Professions.Count, all.Get(Profession.Beekeeper));
+            Assert.AreEqual(Professions.Count, all.Get((Profession)(Professions.Count - 1)));
             // Changing trade starts the new one from nothing; going back brings the old back.
             var v = new Hearth.Village.Villager { Profession = Profession.Farmer, Experience = 120 };
             var memory = new TradeExperience();
@@ -795,6 +795,30 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(0, v.Experience);
             TradeExperience.Switch(ref v, ref memory, Profession.Farmer);
             Assert.AreEqual(120, v.Experience);
+        }
+
+        [Test]
+        public void TradeTree_TheCookComesFromTheFarmerOrTheFisher_AndTheBardAndSlingerFromTheWorker()
+        {
+            Assert.IsTrue(Professions.AltParent(Profession.Cook, out Profession alt) && alt == Profession.Fisher);
+            Assert.IsFalse(Professions.AltParent(Profession.Archer, out _), "the archer has only the guard");
+            Assert.IsNull(Professions.Requirement(Profession.Cook, new Hearth.Village.Villager { Profession = Profession.Fisher, Experience = 200 }, default, false),
+                "an experienced fisher can be a cook");
+            Assert.IsNotNull(Professions.Requirement(Profession.Cook, new Hearth.Village.Villager { Profession = Profession.Fisher, Experience = 50 }, default, false),
+                "a beginner fisher cannot");
+            var kept = new TradeExperience();
+            kept.Set(Profession.Fisher, 250);
+            Assert.IsNull(Professions.Requirement(Profession.Cook, new Hearth.Village.Villager { Profession = Profession.Guard }, kept, false),
+                "fisher's experience kept from before counts");
+
+            Assert.IsNull(Professions.Requirement(Profession.Bard, new Hearth.Village.Villager(), default, false), "the bard grows from the worker");
+            Assert.IsNull(Professions.Requirement(Profession.Slinger, new Hearth.Village.Villager(), default, false), "the slinger grows from the worker");
+            Assert.IsTrue(Professions.Tool(Profession.Bard, out Item lute) && lute == Item.Lute, "the bard's lute");
+            Assert.IsTrue(Professions.Tool(Profession.Slinger, out Item sling) && sling == Item.Sling, "the slinger's sling");
+            Assert.IsTrue(Professions.Fights(Profession.Slinger) && Combat.Ranged(Profession.Slinger));
+            Assert.Less(Combat.Reach(Profession.Slinger), Combat.Reach(Profession.Archer), "the sling reaches less than the bow");
+            Assert.Greater(Combat.Reach(Profession.Slinger), Combat.Reach(Profession.Guard));
+            Assert.IsFalse(Professions.Fights(Profession.Bard));
         }
 
         [Test]
