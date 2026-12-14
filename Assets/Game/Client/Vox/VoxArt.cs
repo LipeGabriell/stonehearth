@@ -46,6 +46,7 @@ namespace Hearth.Client
             s_material.SetColor("_BaseColor", Color.white);
             s_ghost = Hearth.Voxels.SubchunkRenderSystem.CreateTransparent(s_material, new Color(0.85f, 0.95f, 1f, 0.45f), "VoxArt ghost (runtime)");
             s_props = new MaterialPropertyBlock();
+            Highlight.Init();
         }
 
         static void LoadPalette()
@@ -209,6 +210,7 @@ namespace Hearth.Client
         {
             if (mesh == null || s_material == null) return;
             if (Hearth.Voxels.ViewSlice.HidesThingAt(matrix.m13)) return;
+            if (Highlight.Capturing) Highlight.Add(mesh, matrix);
             if (ClipProbe.Recording && s_paths.TryGetValue(mesh, out string path)) ClipProbe.Note(path, matrix);
             int slot = palette != null && palette != s_baseTexture ? SlotOf(palette) : -2;
             if (slot == -1)

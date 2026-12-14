@@ -79,6 +79,11 @@ namespace Hearth.Client
             Vector3 sway = Wind.CrownOffset(middle, 3f + (int)t.Size * 2.5f);
             Add(model + "_wood", m);
             Add(model + "_crown", Matrix4x4.Translate(sway) * m);
+            if (Highlight.Tree.HasValue && Highlight.Tree.Value.Equals(t.Base))
+            {
+                Highlight.Add(VoxArt.Mesh(model + "_wood"), m);
+                Highlight.Add(VoxArt.Mesh(model + "_crown"), Matrix4x4.Translate(sway) * m);
+            }
             if (t.BearsFruit) AddFruit(t, ref reader, sway, allFruit);
         }
 
@@ -133,8 +138,10 @@ namespace Hearth.Client
                         if (!reader.IsLoaded(s.Bush) || reader.Block(s.Bush) != BlockIds.Mushroom) continue;
                         if (ViewSlice.HidesThingAt(s.Bush.y) || !explored.IsCreated || !explored.Contains(Exploration.RegionOf(s.Bush))) continue;
                         uint hm = math.hash(s.Bush);
-                        Add($"flora/mushroom_{hm % 2}", Matrix4x4.TRS(new Vector3(s.Bush.x + 0.5f, s.Bush.y, s.Bush.z + 0.5f),
-                            Quaternion.Euler(0f, (hm >> 4) % 4 * 90f, 0f), Vector3.one * BushScale));
+                        Matrix4x4 clump = Matrix4x4.TRS(new Vector3(s.Bush.x + 0.5f, s.Bush.y, s.Bush.z + 0.5f),
+                            Quaternion.Euler(0f, (hm >> 4) % 4 * 90f, 0f), Vector3.one * BushScale);
+                        Add($"flora/mushroom_{hm % 2}", clump);
+                        if (Highlight.Bush.HasValue && Highlight.Bush.Value.Equals(s.Bush)) Highlight.Add(VoxArt.Mesh($"flora/mushroom_{hm % 2}"), clump);
                         continue;
                     }
                     if (s.IsBush)
@@ -145,7 +152,9 @@ namespace Hearth.Client
                         var bushAt = new Vector3(s.Bush.x + 0.5f, s.Bush.y + 0.1f, s.Bush.z + 0.5f);
                         // A bush, stiffer than the grass, leans half as far with the wind.
                         Quaternion bushLean = Quaternion.SlerpUnclamped(Quaternion.identity, Wind.Lean(bushAt), 0.5f);
-                        Add($"flora/bush_{hb % 2}", Matrix4x4.TRS(bushAt, bushLean * Quaternion.Euler(0f, (hb >> 4) % 4 * 90f, 0f), Vector3.one * BushScale));
+                        Matrix4x4 bushMatrix = Matrix4x4.TRS(bushAt, bushLean * Quaternion.Euler(0f, (hb >> 4) % 4 * 90f, 0f), Vector3.one * BushScale);
+                        Add($"flora/bush_{hb % 2}", bushMatrix);
+                        if (Highlight.Bush.HasValue && Highlight.Bush.Value.Equals(s.Bush)) Highlight.Add(VoxArt.Mesh($"flora/bush_{hb % 2}"), bushMatrix);
                         continue;
                     }
                     TreeSite t = s.Tree;

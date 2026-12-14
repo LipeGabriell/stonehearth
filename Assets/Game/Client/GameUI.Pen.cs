@@ -23,6 +23,66 @@ namespace Hearth.Client
             OpenWindow("cercado");
         }
 
+        Entity _animal;
+
+        public void OpenAnimal(Entity animal)
+        {
+            _animal = animal;
+            OpenWindow("animal");
+        }
+
+        /// <summary>An animal's window (a click on it): a pen animal's day and how friendly it is
+        /// with its keeper; a pet, whose it is.</summary>
+        void AnimalWindow()
+        {
+            EntityManager em = Em;
+            if (_animal == Entity.Null || !em.Exists(_animal))
+            {
+                _windowTitle.text = "Animal";
+                Add(Cozy.Text("Este animal não está mais aqui.", 13f, Cozy.InkSoft));
+                return;
+            }
+            if (em.HasComponent<Pet>(_animal))
+            {
+                Pet pet = em.GetComponentData<Pet>(_animal);
+                _windowTitle.text = pet.Name.ToString();
+                Entity owner = ColonyLog.Find(em, pet.OwnerId);
+                string whose = owner != Entity.Null && em.Exists(owner) ? $"Mascote de {em.GetComponentData<Hearth.Village.Villager>(owner).Name}" : "Mascote da vila";
+                Add(Cozy.Text(whose, 15f, Cozy.Creme, bold: true));
+                return;
+            }
+            Animal a = em.GetComponentData<Animal>(_animal);
+            bool hen = a.Kind == AnimalKind.Hen;
+            _windowTitle.text = hen ? "Galinha" : "Ovelha";
+            var head = Cozy.Row(8);
+            head.style.alignItems = Align.Center;
+            head.Add(Cozy.Icon(hen ? "icons/galinha" : "icons/ovelha", Cozy.Creme, 30f));
+            head.Add(Cozy.Text(a.Fed ? "Comeu hoje" : "Sem ração hoje", 14f, a.Fed ? Cozy.Creme : Cozy.Telha, bold: true));
+            Add(head);
+            if (!hen)
+            {
+                var wool = Cozy.Row(6);
+                wool.style.marginTop = 6;
+                wool.style.alignItems = Align.Center;
+                wool.Add(Cozy.Text("Lã", 13f, Cozy.Creme));
+                wool.Add(Cozy.Meter(a.Wool, Cozy.Creme, 8f, 160f));
+                Add(wool);
+            }
+            Entity keeper = a.KeeperId != 0 ? ColonyLog.Find(em, a.KeeperId) : Entity.Null;
+            var bond = Cozy.Row(6);
+            bond.style.marginTop = 6;
+            bond.style.alignItems = Align.Center;
+            if (keeper != Entity.Null && em.Exists(keeper))
+            {
+                bond.Add(Cozy.Text($"Amizade com {em.GetComponentData<Hearth.Village.Villager>(keeper).Name}", 13f, Cozy.Creme));
+                VisualElement meter = Cozy.Meter(a.Friendship, Cozy.Mel, 8f, 120f);
+                meter.tooltip = hen ? "Quanto mais amiga, mais vezes põe um ovo a mais" : "Quanto mais amiga, mais rápido a lã cresce";
+                bond.Add(meter);
+            }
+            else bond.Add(Cozy.Text("Ninguém cuida dela ainda", 13f, Cozy.InkSoft));
+            Add(bond);
+        }
+
         void PenWindow()
         {
             EntityManager em = Em;

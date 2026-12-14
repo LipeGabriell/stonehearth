@@ -168,6 +168,17 @@ namespace Hearth.Village
             Pen pen = em.GetComponentData<Pen>(task.Entity);
             if (c.Item == Item.Grain) { pen.Feed += c.Count; SetCarried(v, c.Item, 0); }
             em.SetComponentData(task.Entity, pen);
+            // Feeding them, the keeper makes friends with the pen's animals.
+            int keeper = em.GetComponentData<Villager>(v).Id;
+            using (var aq = em.CreateEntityQuery(typeof(Animal)))
+            using (var all = aq.ToEntityArray(Allocator.Temp))
+                foreach (Entity a in all)
+                {
+                    Animal animal = em.GetComponentData<Animal>(a);
+                    if (animal.Pen != task.Entity) continue;
+                    animal.Tend(keeper, 0.05f);
+                    em.SetComponentData(a, animal);
+                }
             Finish(v);
         }
 
@@ -203,6 +214,7 @@ namespace Hearth.Village
             }
             if (!Work(v, ref task, (int3)math.floor(sheep.Position))) return;
             sheep.Wool = 0f;
+            sheep.Tend(em.GetComponentData<Villager>(v).Id, 0.15f);
             em.SetComponentData(task.Entity, sheep);
             StockpileOps.Drop(em, Item.Wool, 2, em.GetComponentData<VillagerBody>(v).Feet);
             GainExperience(v);

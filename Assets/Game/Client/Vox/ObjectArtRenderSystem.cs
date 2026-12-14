@@ -524,6 +524,7 @@ namespace Hearth.Client
             foreach (Entity e in parts)
             {
                 MechanicalPart part = em.GetComponentData<MechanicalPart>(e);
+                Highlight.Capturing = e == ToolController.HoverPart;
                 if (part.Anchor.y > ViewSlice.Level) continue;
                 // Doors and windows go with the walls the building view takes down.
                 if (BuildingView.Active && (part.Kind == PartKind.Door || part.Kind == PartKind.Window)
@@ -649,6 +650,7 @@ namespace Hearth.Client
                     else CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.45f, top, 0.45f)), time, seed, 0.25f, 4);
                 }
             }
+            Highlight.Capturing = false;
             ClipProbe.Owner = "other";
             CubeFx.Flush();
         }

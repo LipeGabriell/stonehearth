@@ -237,6 +237,9 @@ namespace Hearth.Client
             _hasHover = VoxelRaycast.Cast(Em, ray.origin, ray.direction, 400f, out _hover);
             bool overUi = GameUI.PointerOverUI;
 
+            bool harvesting = Current == Tool.Chop || Current == Tool.Forage;
+            if (overUi || (Current != Tool.Select && !harvesting)) ClearHover();
+            else if (harvesting && !_dragging) OutlineHarvest();
             if (Current == Tool.Select)
             {
                 if (!overUi) OutlineSelectable(ray);
@@ -579,6 +582,13 @@ namespace Hearth.Client
             Entity best = VillagerAt(screen);
             if (best == Entity.Null && GameUI.Instance != null)
             {
+                // An animal (in a pen, or a pet): its window.
+                Entity animal = AnimalUnder(_camera.ScreenPointToRay(screen));
+                if (animal != Entity.Null)
+                {
+                    GameUI.Instance.OpenAnimal(animal);
+                    return;
+                }
                 // A double click on a station (workbench, oven…) opens its recipes.
                 Entity station = PartUnder(_camera.ScreenPointToRay(screen), Hearth.Village.Recipes.IsStation);
                 if (station != Entity.Null)
@@ -661,34 +671,82 @@ namespace Hearth.Client
             if (error == ChainError.None) SetTool(Tool.Select);
         }
 
-        /// <summary>Anything a click opens or selects (as in Pick): a station, a chest, a bed, a configurable part.</summary>
-        static bool Clickable(PartKind kind) =>
-            Hearth.Village.Recipes.IsStation(kind) || kind == PartKind.Chest || kind == PartKind.Crate || kind == PartKind.Strongbox
-            || kind == PartKind.Bed || PartCatalog.Configurable(kind);
-
         static readonly Color OutlineColor = new Color(1f, 1f, 1f, 1f);
 
-        /// <summary>A thin white frame around what is under the mouse and can be clicked (a
-        /// villager, a piece of furniture or a station, a stockpile), so one can tell what is selectable.</summary>
+        /// <summary>What the mouse is over, outlined in white round its model (Highlight): the
+        /// renderers outline these. One at a time: a villager, then an animal or pet, a placed
+        /// object, a tree, a thing lying on the ground.</summary>
+        public static Entity HoverAnimal { get; private set; }
+        public static Entity HoverPart { get; private set; }
+        public static Entity HoverItem { get; private set; }
+
+        int3 _treeVoxel = new int3(int.MinValue);
+        int3? _treeBase;
+
+        void ClearHover()
+        {
+            HoverAnimal = HoverPart = HoverItem = Entity.Null;
+            Highlight.Tree = null;
+            Highlight.Bush = null;
+        }
+
+        /// <summary>The tree whose log or leaves the mouse is on (its trunk corner), looked up again
+        /// only when the voxel under the mouse changes.</summary>
+        int3? TreeUnder()
+        {
+            if (!_hasHover) return null;
+            ushort block = VoxelReader.Create(Em).Block(_hover.Voxel);
+            if (block != BlockIds.Log && block != BlockIds.OakLeaves && block != BlockIds.PineLeaves) return null;
+            if (!_hover.Voxel.Equals(_treeVoxel))
+            {
+                _treeVoxel = _hover.Voxel;
+                TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(Em);
+                _treeBase = Flora.Find(ctx, _hover.Voxel, true, out TreeSite tree) ? tree.Base : (int3?)null;
+            }
+            return _treeBase;
+        }
+
+        /// <summary>The berry bush or mushroom clump under the mouse (they are not solid: the ray
+        /// may stop on the ground under them).</summary>
+        int3? BushUnder()
+        {
+            if (!_hasHover) return null;
+            VoxelReader reader = VoxelReader.Create(Em);
+            foreach (int3 v in new[] { _hover.Voxel, _hover.Voxel + new int3(0, 1, 0) })
+            {
+                ushort b = reader.Block(v);
+                if (b == BlockIds.BerryBush || b == BlockIds.Mushroom) return v;
+            }
+            return null;
+        }
+
+        /// <summary>With a harvesting tool: only what it works on is outlined (trees for felling,
+        /// bushes for picking), so a click takes exactly that one.</summary>
+        void OutlineHarvest()
+        {
+            ClearHover();
+            if (Current == Tool.Chop) Highlight.Tree = TreeUnder();
+            else Highlight.Bush = BushUnder();
+        }
+
+        /// <summary>Whatever is under the mouse: the outline goes round its model (a stockpile,
+        /// which has none, gets a thin frame).</summary>
         void OutlineSelectable(Ray ray)
         {
-            if (HoverVillager != Entity.Null && Em.Exists(HoverVillager))
+            ClearHover();
+            if (HoverVillager != Entity.Null && Em.Exists(HoverVillager)) return;
+            HoverAnimal = AnimalUnder(ray);
+            if (HoverAnimal != Entity.Null) return;
+            HoverPart = PartUnder(ray, _ => true);
+            if (HoverPart != Entity.Null) return;
+            if (_hasHover)
             {
-                float3 feet = Em.GetComponentData<VillagerBody>(HoverVillager).Position;
-                WireBox((Vector3)(feet - new float3(0.42f, 0.02f, 0.42f)), (Vector3)(feet + new float3(0.42f, CharacterScale.Height + 0.12f, 0.42f)));
-                return;
-            }
-            Entity part = PartUnder(ray, Clickable);
-            if (part != Entity.Null)
-            {
-                MechanicalPart p = Em.GetComponentData<MechanicalPart>(part);
-                var cells = new Unity.Collections.NativeList<int3>(8, Unity.Collections.Allocator.Temp);
-                PartCatalog.Footprint(p.Kind, p.Anchor, p.Orientation, cells);
-                int3 lo = p.Anchor, hi = p.Anchor;
-                foreach (int3 c in cells) { lo = math.min(lo, c); hi = math.max(hi, c); }
-                cells.Dispose();
-                WireBox((Vector3)(float3)lo - new Vector3(0.03f, 0.03f, 0.03f), (Vector3)(float3)(hi + 1) + new Vector3(0.03f, 0.03f, 0.03f));
-                return;
+                Highlight.Tree = TreeUnder();
+                if (Highlight.Tree.HasValue) return;
+                Highlight.Bush = BushUnder();
+                if (Highlight.Bush.HasValue) return;
+                HoverItem = ItemAt(_hover.Voxel + new int3(0, 1, 0));
+                if (HoverItem != Entity.Null) return;
             }
             Entity pile = _hasHover ? StockpileAt(_hover.Voxel) : Entity.Null;
             if (pile != Entity.Null)
@@ -714,6 +772,40 @@ namespace Hearth.Client
         }
 
         static void Bar(Vector3 centre, Vector3 size) => Cubes.DrawFlat(Matrix4x4.TRS(centre, Quaternion.identity, size), OutlineColor);
+
+        /// <summary>A pen animal or a pet close to the ray (before the ground it hits).</summary>
+        Entity AnimalUnder(Ray ray)
+        {
+            EntityManager em = Em;
+            float reach = _hasHover ? _hover.Distance + 0.5f : 200f, best = 0.55f;
+            Entity found = Entity.Null;
+            void Try(Entity e, float3 at, float lift)
+            {
+                Vector3 p = (Vector3)(at + new float3(0, lift, 0)) - ray.origin;
+                float t = Vector3.Dot(p, ray.direction);
+                if (t < 0f || t > reach) return;
+                float d = Vector3.Cross(ray.direction, p).magnitude;
+                if (d < best) { best = d; found = e; }
+            }
+            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Animal)))
+            using (var all = q.ToEntityArray(Unity.Collections.Allocator.Temp))
+                foreach (Entity a in all) Try(a, em.GetComponentData<Hearth.Village.Animal>(a).Position, 0.35f);
+            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Pet)))
+            using (var all = q.ToEntityArray(Unity.Collections.Allocator.Temp))
+                foreach (Entity a in all) Try(a, em.GetComponentData<Hearth.Village.Pet>(a).Position, 0.25f);
+            return found;
+        }
+
+        /// <summary>A thing lying on the ground in this cell.</summary>
+        Entity ItemAt(int3 cell)
+        {
+            EntityManager em = Em;
+            using var q = em.CreateEntityQuery(typeof(GroundItem));
+            using var all = q.ToEntityArray(Unity.Collections.Allocator.Temp);
+            foreach (Entity e in all)
+                if (em.GetComponentData<GroundItem>(e).Cell.Equals(cell)) return e;
+            return Entity.Null;
+        }
 
         /// <summary>The first configurable part along a ray, before the ground it hits.</summary>
         Entity PartUnder(Ray ray) => PartUnder(ray, PartCatalog.Configurable);
@@ -840,6 +932,16 @@ namespace Hearth.Client
                     DynamicBuffer<HarvestOrder> orders = em.GetBuffer<HarvestOrder>(Colony.Ensure(em));
                     TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
                     int marked = 0;
+                    // A click (no drag) on the outlined tree or bush takes exactly that one.
+                    int3? single = min.Equals(max) ? (trees ? Highlight.Tree : Highlight.Bush) : null;
+                    if (single.HasValue)
+                    {
+                        bool known = false;
+                        for (int i = 0; i < orders.Length; i++) known |= orders[i].Voxel.Equals(single.Value);
+                        if (!known) orders.Add(new HarvestOrder { Kind = trees ? HarvestKind.Tree : HarvestKind.Bush, Voxel = single.Value });
+                        Message = known ? "Já estava marcada." : trees ? "Árvore marcada para corte." : "Marcado para colher.";
+                        break;
+                    }
                     if (trees)
                     {
                         // Scan candidate trees by their coarse feature grid, then test their

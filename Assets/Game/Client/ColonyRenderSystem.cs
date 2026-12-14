@@ -155,13 +155,21 @@ namespace Hearth.Client
             using (NativeArray<Entity> villagers = _villagers.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in villagers)
                     // Away on a journey, or carried off by the orcs (in the captor's sack): not here.
-                    if (!em.HasComponent<Away>(v) && !em.HasComponent<Captive>(v)) VillagerModel.Draw(em, v, time, v == Selected);
+                    if (!em.HasComponent<Away>(v) && !em.HasComponent<Captive>(v))
+                    {
+                        Highlight.Capturing = v == ToolController.HoverVillager;
+                        VillagerModel.Draw(em, v, time, v == Selected);
+                        Highlight.Capturing = false;
+                    }
             ClipProbe.Owner = "other";
-            using (NativeArray<GroundItem> items = _items.ToComponentDataArray<GroundItem>(Allocator.Temp))
-                foreach (GroundItem g in items)
+            using (NativeArray<Entity> itemEntities = _items.ToEntityArray(Allocator.Temp))
+                foreach (Entity ie in itemEntities)
                 {
+                    GroundItem g = em.GetComponentData<GroundItem>(ie);
                     var feet = new Vector3(g.Cell.x + 0.5f, g.Cell.y, g.Cell.z + 0.5f);
+                    Highlight.Capturing = ie == ToolController.HoverItem;
                     DrawCrates(feet, g.Item, g.Count);
+                    Highlight.Capturing = false;
                     // Something rare lying about shines: gold and orange squares rising round it.
                     if (CubeFx.IsRare(g.Item)) CubeFx.Aura(feet, time, g.Cell.x * 73 + g.Cell.z * 19 + g.Cell.y);
                 }
@@ -362,14 +370,17 @@ namespace Hearth.Client
             if (!VoxArt.Ready) return;
             using var q = em.CreateEntityQuery(typeof(Pet));
             if (q.IsEmpty) return;
-            using var pets = q.ToComponentDataArray<Pet>(Allocator.Temp);
-            foreach (Pet p in pets)
+            using var petEntities = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity pe in petEntities)
             {
+                Pet p = em.GetComponentData<Pet>(pe);
                 if (ViewSlice.HidesThingAt(p.Position.y)) continue;
                 bool moving = p.Moving;
                 float hop = moving ? Mathf.Abs(Mathf.Sin(p.Phase)) * 0.25f : 0f;
                 Matrix4x4 root = Matrix4x4.TRS(new Vector3(p.Position.x, p.Position.y + hop, p.Position.z), Quaternion.Euler(0, p.Heading * Mathf.Rad2Deg, 0), Vector3.one);
+                Highlight.Capturing = pe == ToolController.HoverAnimal;
                 Wildlife.DrawRabbit(root, moving, p.Phase, moving ? 0f : 0.3f);
+                Highlight.Capturing = false;
             }
         }
 
@@ -381,9 +392,10 @@ namespace Hearth.Client
             if (pq.IsEmpty) return;
             // (The fence round a pen is the player's own: fence pieces, a gate.)
             using var aq = em.CreateEntityQuery(typeof(Animal));
-            using var animals = aq.ToComponentDataArray<Animal>(Allocator.Temp);
-            foreach (Animal a in animals)
+            using var animalEntities = aq.ToEntityArray(Allocator.Temp);
+            foreach (Entity ae in animalEntities)
             {
+                Animal a = em.GetComponentData<Animal>(ae);
                 if (ViewSlice.HidesThingAt(a.Position.y)) continue;
                 bool moving = math.distancesq(a.Position.xz, a.Target.xz) > 0.0025f;
                 float bob = moving ? Mathf.Abs(Mathf.Sin(time * 8f + a.Position.x)) * 0.05f : 0f;
@@ -392,7 +404,9 @@ namespace Hearth.Client
                 var at = new Vector3(a.Position.x, a.Position.y + bob, a.Position.z);
                 Quaternion turn = Quaternion.Euler(peck, a.Heading * Mathf.Rad2Deg, 0f);
                 float scale = a.Kind == AnimalKind.Hen ? 0.5f : 1f;
+                Highlight.Capturing = ae == ToolController.HoverAnimal;
                 VoxArt.Draw(a.Kind == AnimalKind.Hen ? "animals/chicken" : "animals/sheep", Matrix4x4.TRS(at, turn, Vector3.one * scale));
+                Highlight.Capturing = false;
             }
         }
 

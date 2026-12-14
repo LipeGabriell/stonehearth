@@ -39,6 +39,23 @@ namespace Hearth.Village
         public bool Fed;
         /// <summary>Wool grown since the last shearing (sheep), 0..1.</summary>
         public float Wool;
+        /// <summary>Villager.Id of who last tended it (fed its pen, sheared it); 0: nobody yet.</summary>
+        public int KeeperId;
+        /// <summary>How friendly it is with that keeper, 0..1: it grows as they tend it and fades
+        /// a little each day. A friendly hen now and then lays a second egg; a friendly sheep
+        /// grows its wool faster.</summary>
+        public float Friendship;
+
+        /// <summary>Tended by a villager: a new keeper starts with half of what the last one had.</summary>
+        public void Tend(int keeperId, float gain)
+        {
+            if (KeeperId != keeperId)
+            {
+                KeeperId = keeperId;
+                Friendship *= 0.5f;
+            }
+            Friendship = math.min(1f, Friendship + gain);
+        }
     }
 
     /// <summary>Pens and their animals: wandering inside, a ration of grain each morning, an egg a
@@ -131,15 +148,20 @@ namespace Hearth.Village
                         Animal a = em.GetComponentData<Animal>(e);
                         if (a.Pen != pen) continue;
                         count++;
+                        a.Friendship = math.max(0f, a.Friendship - 0.02f);
                         a.Fed = p.Feed > 0;
                         if (a.Fed)
                         {
                             p.Feed--;
                             fed++;
                             if (a.Kind == AnimalKind.Hen)
-                                StockpileOps.Drop(em, Item.Egg, 1, (int3)math.floor(a.Position));
+                            {
+                                // A friendly hen now and then lays a second egg.
+                                bool second = (math.hash(new int2(day, e.Index)) & 0xFF) / 255f < a.Friendship * 0.5f;
+                                StockpileOps.Drop(em, Item.Egg, second ? 2 : 1, (int3)math.floor(a.Position));
+                            }
                             else
-                                a.Wool = math.min(1f, a.Wool + 0.34f);
+                                a.Wool = math.min(1f, a.Wool + 0.34f * (1f + 0.5f * a.Friendship));
                         }
                         em.SetComponentData(e, a);
                     }
