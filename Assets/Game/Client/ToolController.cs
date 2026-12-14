@@ -615,7 +615,7 @@ namespace Hearth.Client
             if (best == Entity.Null && GameUI.Instance != null)
             {
                 // A building site or blueprint (its ghost): the building's window.
-                Entity site = SiteUnder(_camera.ScreenPointToRay(screen));
+                SiteBoundsUnder(_camera.ScreenPointToRay(screen), out _, out _, out Entity site);
                 if (site != Entity.Null)
                 {
                     GameUI.Instance.OpenSite(site);
@@ -858,7 +858,7 @@ namespace Hearth.Client
                 if (HoverItem != Entity.Null) return;
             }
             // A building site or blueprint: a white box round it.
-            if (SiteBoundsUnder(ray, out Vector3 siteMin, out Vector3 siteMax))
+            if (SiteBoundsUnder(ray, out Vector3 siteMin, out Vector3 siteMax, out _))
             {
                 WireBox(siteMin, siteMax);
                 return;
@@ -1220,9 +1220,10 @@ namespace Hearth.Client
 
         /// <summary>The box round the nearest site (not a dig) the ray passes through, closer than
         /// the ground it hits.</summary>
-        bool SiteBoundsUnder(Ray ray, out Vector3 min, out Vector3 max)
+        bool SiteBoundsUnder(Ray ray, out Vector3 min, out Vector3 max, out Entity site)
         {
             min = max = default;
+            site = Entity.Null;
             EntityManager em = Em;
             float reach = _hasHover ? _hover.Distance + 1f : 300f, best = float.MaxValue;
             using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
@@ -1248,28 +1249,11 @@ namespace Hearth.Client
                 }
                 if (entry.box.size == Vector3.zero || !entry.box.IntersectRay(ray, out float d) || d > reach || d >= best) continue;
                 best = d;
+                site = e;
                 min = entry.box.min;
                 max = entry.box.max;
             }
             return best < float.MaxValue;
-        }
-
-        /// <summary>The site whose ghost the ray meets first, before solid ground.</summary>
-        Entity SiteUnder(Ray ray)
-        {
-            VoxelReader reader = VoxelReader.Create(Em);
-            int3 last = new int3(int.MinValue);
-            for (float t = 0f; t < 300f; t += 0.25f)
-            {
-                Vector3 p = ray.GetPoint(t);
-                int3 c = new int3(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y), Mathf.FloorToInt(p.z));
-                if (c.Equals(last)) continue;
-                last = c;
-                if (reader.IsLoaded(c) && reader.IsSolid(c)) break;
-                Entity site = ConstructionApi.SiteAt(Em, c);
-                if (site != Entity.Null) return site;
-            }
-            return Entity.Null;
         }
 
         static PlanCheck AsPlan(System.Func<PlanCheck> submit)
