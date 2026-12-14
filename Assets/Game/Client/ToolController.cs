@@ -720,7 +720,7 @@ namespace Hearth.Client
             {
                 _treeVoxel = _hover.Voxel;
                 TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(Em);
-                _treeBase = Flora.Find(ctx, _hover.Voxel, true, out TreeSite tree) ? tree.Base : (int3?)null;
+                _treeBase = TreeLookupJob.Find(ctx, _hover.Voxel, true, out TreeSite tree) ? tree.Base : (int3?)null;
             }
             return _treeBase;
         }
