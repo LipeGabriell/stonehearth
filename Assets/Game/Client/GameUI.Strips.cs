@@ -257,7 +257,6 @@ namespace Hearth.Client
             })
             {
                 Stance chosen = stance;
-                bool item = icon.StartsWith("items/");
                 strip.Add(StripTool(label, Cozy.Icon(icon, Color.white, 24f), rules.Stance == stance, () =>
                 {
                     DefenseRules r = Defense.Rules(Em);

@@ -172,9 +172,8 @@ namespace Hearth.Client
         void VillageWindow()
         {
             _windowTitle.text = "A vila";
-            var field = new TextField { value = VillageName.Of(Em), maxLength = 30 };
-            field.style.fontSize = 16;
-            field.RegisterValueChangedCallback(e => VillageName.Set(Em, e.newValue));
+            var field = new TypeBox(VillageName.Of(Em), 30);
+            field.Changed += v => VillageName.Set(Em, v);
             Add(field);
             var row = Cozy.Row(6);
             row.style.marginTop = 10;

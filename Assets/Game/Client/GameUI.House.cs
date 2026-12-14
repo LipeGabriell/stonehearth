@@ -85,8 +85,7 @@ namespace Hearth.Client
             if (_renamingHouse)
             {
                 var row = Cozy.Row(6);
-                var field = new TextField { value = em.HasComponent<HouseName>(house) ? em.GetComponentData<HouseName>(house).Value.ToString() : "" };
-                field.maxLength = 40;
+                var field = new TypeBox(em.HasComponent<HouseName>(house) ? em.GetComponentData<HouseName>(house).Value.ToString() : "", 40);
                 field.style.width = 240;
                 row.Add(field);
                 row.Add(Cozy.Button("Ok", () =>

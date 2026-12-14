@@ -234,10 +234,11 @@ namespace Hearth.Client
             HoverVillager = GameUI.PointerOverUI || _camera == null ? Entity.Null : VillagerAt(m.position.ReadValue());
 
             // Esc closes an open window or submenu first, like any other game window.
-            if (k.escapeKey.wasPressedThisFrame && GameUI.Instance != null && !GameUI.Instance.Paused && GameUI.Instance.CloseWindow())
+            bool typing = Cozy.Typing;
+            if (!typing && k.escapeKey.wasPressedThisFrame && GameUI.Instance != null && !GameUI.Instance.Paused && GameUI.Instance.CloseWindow())
                 return;
             if (GameUI.Instance != null && GameUI.Instance.Rebinding) return; // the keys card is listening
-            if (k.escapeKey.wasPressedThisFrame && GameUI.Instance != null
+            if (!typing && k.escapeKey.wasPressedThisFrame && GameUI.Instance != null
                 && (GameUI.Instance.Paused || (Current == Tool.Select && ColonyRenderSystem.Selected == Entity.Null)))
             {
                 GameUI.Instance.TogglePause();
@@ -245,7 +246,7 @@ namespace Hearth.Client
             }
             if (GameUI.Instance != null && GameUI.Instance.Paused) return;
             // A right click cancels; a right drag turns the camera instead.
-            if (k.escapeKey.wasPressedThisFrame || (m.rightButton.wasReleasedThisFrame && !CameraRig.RightDragEnded && !GameUI.PointerOverUI))
+            if ((!typing && k.escapeKey.wasPressedThisFrame) || (m.rightButton.wasReleasedThisFrame && !CameraRig.RightDragEnded && !GameUI.PointerOverUI))
             {
                 // A wall being drawn ends first (the tool stays in hand for the next one).
                 if (Current == Tool.Wall && _wallStart.HasValue) _wallStart = null;
@@ -409,11 +410,11 @@ namespace Hearth.Client
                     int3 cell = removing ? _hover.Voxel : _hover.Voxel + _hover.Normal;
                     DrawRect(cell - new int3(0, 1, 0), cell - new int3(0, 1, 0));
                     if (m.leftButton.wasPressedThisFrame && !overUi && !_pendingBlocks.Contains(cell)) _pendingBlocks.Add(cell);
-                    if (k.zKey.wasPressedThisFrame && k.ctrlKey.isPressed && _pendingBlocks.Count > 0) _pendingBlocks.RemoveAt(_pendingBlocks.Count - 1);
+                    if (!Cozy.Typing && k.zKey.wasPressedThisFrame && k.ctrlKey.isPressed && _pendingBlocks.Count > 0) _pendingBlocks.RemoveAt(_pendingBlocks.Count - 1);
                     foreach (int3 c in _pendingBlocks)
                         Cubes.Draw(Matrix4x4.TRS(new Vector3(c.x + 0.5f, c.y + 0.5f, c.z + 0.5f), Quaternion.identity, Vector3.one * (removing ? 1.04f : 0.96f)),
                             removing ? new Color(0.85f, 0.3f, 0.25f, 0.45f) : new Color(0.9f, 0.8f, 0.5f, 0.5f), false);
-                    if (k.enterKey.wasPressedThisFrame && _pendingBlocks.Count > 0)
+                    if (!Cozy.Typing && k.enterKey.wasPressedThisFrame && _pendingBlocks.Count > 0)
                     {
                         PlanCheck check = AsPlan(() => ConstructionApi.SubmitBlocks(Em, _pendingBlocks, BlockMaterial, out _));
                         Message = check.Ok ? $"{_pendingBlocks.Count} blocos planejados." : "Não dá: " + check;

@@ -882,29 +882,71 @@ namespace Hearth.Client
             RegisterCallback<PointerDownEvent>(e => { Focus(); e.StopPropagation(); });
             RegisterCallback<ClickEvent>(e => e.StopPropagation());
             RegisterCallback<FocusInEvent>(_ => { Focused = this; Cozy.Border(this, Cozy.Honey, 2f, 4f); Redraw(); });
-            RegisterCallback<FocusOutEvent>(_ => { if (Focused == this) Focused = null; Cozy.Border(this, Cozy.Moldura, 2f, 4f); _bar = false; Redraw(); });
+            RegisterCallback<FocusOutEvent>(_ => { if (Focused == this) Focused = null; Cozy.Border(this, Cozy.Moldura, 2f, 4f); _bar = false; _all = false; Redraw(); });
             RegisterCallback<DetachFromPanelEvent>(_ => { if (Focused == this) Focused = null; });
             RegisterCallback<KeyDownEvent>(OnKey, TrickleDown.TrickleDown);
             schedule.Execute(() => { if (Focused == this) { _bar = !_bar; Redraw(); } }).Every(500);
         }
 
+        /// <summary>Everything selected (Ctrl+A): the next key replaces it, Backspace clears it.</summary>
+        bool _all;
+
         void OnKey(KeyDownEvent e)
         {
             if (Focused != this) return;
             string before = _value;
-            if (e.keyCode == KeyCode.Backspace) { if (_value.Length > 0) _value = _value.Substring(0, _value.Length - 1); }
+            bool ctrl = e.ctrlKey || e.commandKey;
+            bool wasAll = _all;
+            if (ctrl && e.keyCode == KeyCode.A) { _all = _value.Length > 0; Redraw(); e.StopPropagation(); return; }
+            if (e.keyCode == KeyCode.None || e.keyCode == KeyCode.LeftShift || e.keyCode == KeyCode.RightShift
+                || e.keyCode == KeyCode.LeftControl || e.keyCode == KeyCode.RightControl)
+            {
+                // (A character comes in its own event; modifiers alone change nothing.)
+                if (e.character >= ' ' && e.character != (char)127 && !ctrl)
+                {
+                    if (wasAll) _value = "";
+                    if (_value.Length < _max) _value += e.character;
+                    _all = false;
+                }
+                e.StopPropagation();
+                if (_value != before) { _bar = true; Changed?.Invoke(_value); }
+                Redraw();
+                return;
+            }
+            if (ctrl && (e.keyCode == KeyCode.C || e.keyCode == KeyCode.X))
+            {
+                GUIUtility.systemCopyBuffer = _value;
+                if (e.keyCode == KeyCode.X) _value = "";
+            }
+            else if (e.keyCode == KeyCode.Backspace || e.keyCode == KeyCode.Delete)
+            {
+                if (wasAll) _value = "";
+                else if (ctrl) _value = _value.TrimEnd().Contains(" ") ? _value.Substring(0, _value.TrimEnd().LastIndexOf(' ') + 1) : "";
+                else if (_value.Length > 0) _value = _value.Substring(0, _value.Length - 1);
+            }
             else if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter || e.keyCode == KeyCode.Escape) { Blur(); }
-            else if (e.keyCode == KeyCode.V && (e.ctrlKey || e.commandKey))
+            else if (ctrl && e.keyCode == KeyCode.V)
             {
                 string paste = (GUIUtility.systemCopyBuffer ?? "").Replace("\n", " ").Replace("\r", "");
-                _value = (_value + paste).Length > _max ? (_value + paste).Substring(0, _max) : _value + paste;
+                string start = wasAll ? "" : _value;
+                _value = (start + paste).Length > _max ? (start + paste).Substring(0, _max) : start + paste;
             }
-            else if (e.character >= ' ' && e.character != (char)127 && !e.ctrlKey && !e.commandKey && _value.Length < _max)
-                _value += e.character;
+            else if (e.character >= ' ' && e.character != (char)127 && !ctrl)
+            {
+                if (wasAll) _value = "";
+                if (_value.Length < _max) _value += e.character;
+            }
+            else if (!ctrl) { e.StopPropagation(); return; } // a key without a character (arrows…): the selection stays
+            _all = false;
             e.StopPropagation();
-            if (_value != before) { _bar = true; Redraw(); Changed?.Invoke(_value); }
+            if (_value != before) { _bar = true; Changed?.Invoke(_value); }
+            Redraw();
         }
 
-        void Redraw() => _text.text = _value + (Focused == this && _bar ? "|" : "");
+        void Redraw()
+        {
+            _text.text = _value + (Focused == this && _bar && !_all ? "|" : "");
+            _text.style.backgroundColor = _all && Focused == this ? new Color(Cozy.Ceu.r, Cozy.Ceu.g, Cozy.Ceu.b, 0.55f) : new Color(0, 0, 0, 0);
+        }
     }
 }

@@ -33,29 +33,6 @@ namespace Hearth.Client
             return e;
         }
 
-        /// <summary>A tool's tile: its picture over its name, the key in the corner; the chosen one
-        /// on the darker wood with its name in mel and bracketed.</summary>
-        static VisualElement ToolTile(string label, VisualElement icon, string key, bool on, System.Action pick, float width, float height, string tip = null)
-        {
-            VisualElement tile = Cozy.Tile(width, height, pick, chosen: on);
-            icon.style.marginRight = 0;
-            icon.style.marginBottom = 4;
-            tile.Add(icon);
-            Label name = Cozy.Txt(label, 12f, on ? Cozy.Mel : Cozy.Creme, wrap: true);
-            name.style.unityTextAlign = TextAnchor.MiddleCenter;
-            tile.Add(name);
-            if (!string.IsNullOrEmpty(key))
-            {
-                Label k = Cozy.Key(key);
-                k.style.position = Position.Absolute;
-                k.style.top = 3;
-                k.style.right = 3;
-                tile.Add(k);
-            }
-            tile.tooltip = tip;
-            return tile;
-        }
-
         /// <summary>Set a tool and keep the submenu open (its options stay at hand).</summary>
         void PickTool(Tool tool)
         {
@@ -212,7 +189,7 @@ namespace Hearth.Client
             var head = Cozy.Row(6);
             head.style.alignItems = Align.Center;
             head.style.marginBottom = 6;
-            var search = new TextField { value = _placeSearch };
+            var search = new TypeBox(_placeSearch, 24);
             search.style.flexGrow = 1;
             search.tooltip = "Procurar pelo nome";
             head.Add(Cozy.Txt("Buscar", 11f, Cozy.CremeSuave));
@@ -240,7 +217,7 @@ namespace Hearth.Client
             right.Add(card);
 
             FillPlaceGrid(grid, card);
-            search.RegisterValueChangedCallback(e => { _placeSearch = e.newValue ?? ""; FillPlaceGrid(grid, card); });
+            search.Changed += v => { _placeSearch = v ?? ""; FillPlaceGrid(grid, card); };
             panel.Add(right);
 
             if (_placeCat == 8 && _placeSearch.Length == 0)

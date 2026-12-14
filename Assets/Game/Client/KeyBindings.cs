@@ -29,9 +29,10 @@ namespace Hearth.Client
             return System.Enum.TryParse(Map.Get(action), out Key key) && key != Key.None ? k[key] : null;
         }
 
-        public static bool Pressed(GameAction action) => Control(action)?.wasPressedThisFrame ?? false;
+        /// <summary>(Never while a text box has the keyboard: what is typed is text, not shortcuts.)</summary>
+        public static bool Pressed(GameAction action) => !Cozy.Typing && (Control(action)?.wasPressedThisFrame ?? false);
 
-        public static bool Held(GameAction action) => Control(action)?.isPressed ?? false;
+        public static bool Held(GameAction action) => !Cozy.Typing && (Control(action)?.isPressed ?? false);
 
         /// <summary>The key as shown: "C", "1", "[".</summary>
         public static string Label(GameAction action) => Map.LabelOf(action);
