@@ -7,7 +7,7 @@ namespace Hearth.Voxels.Construction
 {
     /// <summary>
     /// Works on construction sites. Each builder turns work time into one voxel at a time:
-    ///  1. scaffolding nothing needs any more comes down first (its plank returns to the stock);
+    ///  1. scaffolding nothing needs any more comes down first (its log returns to the stock);
     ///  2. only the earliest unfinished stage is worked on (foundation, walls, mechanisms, roof);
     ///  3. a voxel is placed only if something structural is under or beside it, so the building
     ///     never floats while it goes up, and only if the stock has its material;
@@ -171,7 +171,7 @@ namespace Hearth.Voxels.Construction
                 if (tower.Height <= 0)
                 {
                     towers.RemoveAt(i);
-                    stock.Plank++;
+                    stock.Log++;
                 }
                 else
                 {
@@ -240,7 +240,7 @@ namespace Hearth.Voxels.Construction
             {
                 case ScaffoldResult.Raised:
                     return true;
-                case ScaffoldResult.NoPlank:
+                case ScaffoldResult.NoWood:
                     Note(ref reason, ref reasonVoxel, BlockReason.NoScaffoldMaterial, target);
                     return false;
                 default:
@@ -389,7 +389,7 @@ namespace Hearth.Voxels.Construction
             return false;
         }
 
-        enum ScaffoldResult { Raised, NoPlank, NoSpot }
+        enum ScaffoldResult { Raised, NoWood, NoSpot }
 
         /// <summary>
         /// Raise scaffolding so a builder standing on top reaches the target: a new column (one
@@ -403,9 +403,9 @@ namespace Hearth.Voxels.Construction
                 return ScaffoldResult.NoSpot;
             if (bestTower < 0)
             {
-                if (stock.Plank < 1)
-                    return ScaffoldResult.NoPlank;
-                stock.Plank--;
+                if (stock.Log < 1)
+                    return ScaffoldResult.NoWood;
+                stock.Log--;
                 towers.Add(new ScaffoldTower { Base = bestBase, Height = 1 });
                 Edit(edits, bestBase, BlockIds.Scaffold);
                 return ScaffoldResult.Raised;
@@ -463,7 +463,7 @@ namespace Hearth.Voxels.Construction
                     if (ground == int.MinValue || ground >= top) continue;
                     from = ground + 1;
                     baseVoxel = new int3(column.x, from, column.y);
-                    cost = top - ground + 3f; // a new column also costs a plank
+                    cost = top - ground + 3f; // a new column also costs a log
                 }
                 if (math.max(math.abs(dx), math.abs(dz)) > 1) cost += 0.5f;
                 if (cost >= bestCost) continue;

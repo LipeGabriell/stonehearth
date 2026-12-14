@@ -558,7 +558,7 @@ namespace Hearth.Voxels.Tests
             VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, banner.xz / 16 - 3, banner.xz / 16 + 3, 1);
             Tick(false);
             Entity pile = ColonySetup.StartColony(em, banner, 9, villagers: 12);
-            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Plank, 60);
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Log, 60);
             Colony.SetClock(em, new ColonyClock { FixedDeltaTime = 1f / 30f, TimeScale = 1f });
             Assert.IsTrue(ConstructionApi.SubmitRoom(em, RoomSpec.Cottage(banner + new int3(5, 0, 5)), out _, builders: 0).Ok);
             RoomSpec second = RoomSpec.Cottage(banner + new int3(-14, 0, 6));

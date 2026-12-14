@@ -39,7 +39,7 @@ namespace Hearth.Client
             if (ItemCatalog.IsFood(item) || item == Item.Grain || item == Item.Flour) return 0;
             switch (item)
             {
-                case Item.Log: case Item.Plank: case Item.Sapling:
+                case Item.Log: case Item.Sapling:
                     return 1;
                 case Item.Stone: case Item.StoneBrick: case Item.DarkStone: case Item.Sandstone: case Item.Clay: case Item.ClayBrick:
                 case Item.Coal: case Item.CopperOre: case Item.IronOre: case Item.GoldOre: case Item.TinOre: case Item.SilverOre:

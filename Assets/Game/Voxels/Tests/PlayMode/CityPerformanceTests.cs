@@ -86,7 +86,7 @@ namespace Hearth.Voxels.Tests
                 if (piles.Length > 0)
                 {
                     DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(piles[0]);
-                    StockpileOps.Deposit(slots, Item.Plank, 120);
+                    StockpileOps.Deposit(slots, Item.Log, 120);
                     StockpileOps.Deposit(slots, Item.Stone, 120);
                     StockpileOps.Deposit(slots, Item.Grain, 40);
                     StockpileOps.Deposit(slots, Item.Apple, 40);

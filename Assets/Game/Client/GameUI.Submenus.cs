@@ -74,7 +74,7 @@ namespace Hearth.Client
 
         static PartKind[] PlaceKinds(int category) => category switch
         {
-            0 => new[] { PartKind.Workbench, PartKind.Oven, PartKind.Sawmill, PartKind.Millstone, PartKind.Smelter, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench, PartKind.Loom, PartKind.Kiln },
+            0 => new[] { PartKind.Workbench, PartKind.Oven, PartKind.Millstone, PartKind.Smelter, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench, PartKind.Loom, PartKind.Kiln },
             1 => new[] { PartKind.TrainingDummy, PartKind.ApprenticeBench },
             2 => new[] { PartKind.Fence, PartKind.Gate, PartKind.Beehive },
             3 => new[] { PartKind.Trap, PartKind.TrophyStand },
@@ -89,7 +89,6 @@ namespace Hearth.Client
         {
             PartKind.Workbench or PartKind.Anvil or PartKind.ApprenticeBench => "items/hammer",
             PartKind.Oven or PartKind.Smelter or PartKind.Kiln => "uiicons/forno",
-            PartKind.Sawmill => "icons/lumber",
             PartKind.Millstone => "icons/farm",
             PartKind.Forge or PartKind.VillageHearth => "icons/campfire",
             PartKind.MasonBench => "uiicons/bloco",
@@ -119,9 +118,8 @@ namespace Hearth.Client
 
         static string PlaceDescription(PartKind kind) => kind switch
         {
-            PartKind.Workbench => "O carpinteiro usa para fazer tábuas e móveis.",
+            PartKind.Workbench => "O carpinteiro usa para fazer ferramentas e móveis de madeira.",
             PartKind.Oven => "O cozinheiro assa pão e prepara refeições.",
-            PartKind.Sawmill => "Transforma 1 tora em 4 tábuas. Com energia, produz até 3 vezes mais rápido.",
             PartKind.Millstone => "Transforma trigo em farinha. Com energia, mói até 3 vezes mais rápido.",
             PartKind.Smelter => "Derrete minério e carvão para produzir barras de metal.",
             PartKind.Forge => "O ferreiro aquece o metal aqui antes de trabalhá-lo na bigorna.",
@@ -843,7 +841,7 @@ namespace Hearth.Client
                 box.Add(CardLabel("Paredes de"));
                 (string name, ushort block, Item picture)[] walls =
                 {
-                    ("Madeira", 0, Item.Plank), ("Tijolo de pedra", BlockIds.StoneBrick, Item.StoneBrick), ("Pedra escura", BlockIds.StoneBrickDark, Item.DarkStone),
+                    ("Madeira", 0, Item.Log), ("Tijolo de pedra", BlockIds.StoneBrick, Item.StoneBrick), ("Pedra escura", BlockIds.StoneBrickDark, Item.DarkStone),
                     ("Arenito", BlockIds.SandstoneBrick, Item.Sandstone), ("Tijolo de barro", BlockIds.ClayBrick, Item.ClayBrick),
                 };
                 box.Add(MaterialGrid(walls, tools.HouseWall, stock, b => { ToolController.Instance.HouseWall = b; OpenSubmenu("construir"); }));
@@ -887,14 +885,14 @@ namespace Hearth.Client
                     (string name, ushort block, Item picture)[] blocks =
                     {
                         ("Tijolo", BlockIds.StoneBrick, Item.StoneBrick), ("Pedra escura", BlockIds.StoneBrickDark, Item.DarkStone), ("Arenito", BlockIds.SandstoneBrick, Item.Sandstone),
-                        ("Barro", BlockIds.ClayBrick, Item.ClayBrick), ("Tábuas", BlockIds.Planks, Item.Plank), ("Tirar", BlockIds.Air, Item.Log),
+                        ("Barro", BlockIds.ClayBrick, Item.ClayBrick), ("Madeira", BlockIds.Planks, Item.Log), ("Tirar", BlockIds.Air, Item.Log),
                     };
                     ushort chosen = tools.Current == Tool.Blocks ? tools.BlockMaterial : (ushort)0xFFFF;
                     card.Add(MaterialGrid(blocks, chosen, stock, b => { ToolController.Instance.BlockMaterial = b; PickTool(Tool.Blocks); OpenSubmenu("construir"); }, allowRemoval: true));
                     break;
                 }
                 case "escada":
-                    facts.Add(Fact("1 por bloco", Item.Plank, "Cada degrau gasta 1 tábua"));
+                    facts.Add(Fact("1 a cada 4 blocos", Item.Log, "Cada tora rende 4 degraus"));
                     break;
                 case "estrada":
                 {
@@ -937,7 +935,7 @@ namespace Hearth.Client
                     ushort b = block;
                     bool remove = allowRemoval && block == BlockIds.Air;
                     bool hasCost = !remove && (block == 0 || Colony.CostOf(block, out _));
-                    Item cost = block == 0 ? Item.Plank : Colony.CostOf(block, out Item c) ? c : Item.Plank;
+                    Item cost = block == 0 ? Item.Log : Colony.CostOf(block, out Item c) ? c : Item.Log;
                     VisualElement tile = MaterialTile(name, remove ? Item.Log : picture, hasCost ? cost : (Item?)null, hasCost ? stock.Get(cost) : 0,
                         chosen == block, () => pick(b), remove ? "devolve" : null);
                     if (remove)

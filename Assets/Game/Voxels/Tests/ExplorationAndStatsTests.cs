@@ -64,7 +64,6 @@ namespace Hearth.Voxels.Tests
             }
             Assert.Greater(Layers(20), Layers(4), "twenty logs make more rows than four");
             Assert.AreEqual(StackStyle.Pyramid, StackLayout.StyleOf(Hearth.Voxels.Construction.Item.Log));
-            Assert.AreEqual(StackStyle.Crisscross, StackLayout.StyleOf(Hearth.Voxels.Construction.Item.Plank));
             Assert.AreEqual(0, StackLayout.CoinPiles(10));
             Assert.AreEqual(1, StackLayout.CoinPiles(60));
             Assert.AreEqual(2, StackLayout.CoinPiles(250));

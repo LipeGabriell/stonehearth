@@ -145,7 +145,6 @@ namespace Hearth.Client
             (string path, Color tint) = item switch
             {
                 Hearth.Voxels.Construction.Item.Log => ("icons/lumber", Hex(0x8A6239)),
-                Hearth.Voxels.Construction.Item.Plank => ("icons/planks", Hex(0xD6AA70)),
                 Hearth.Voxels.Construction.Item.Stone => ("icons/ore", Hex(0x9A9AA2)),
                 Hearth.Voxels.Construction.Item.Grain => ("icons/wheat", Honey),
                 Hearth.Voxels.Construction.Item.Flour => ("items/flour", Color.white),

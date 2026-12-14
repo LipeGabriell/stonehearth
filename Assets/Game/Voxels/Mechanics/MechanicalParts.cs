@@ -19,8 +19,6 @@ namespace Hearth.Voxels.Mechanics
         WaterWheel,
         /// <summary>Grain into flour.</summary>
         Millstone,
-        /// <summary>Logs into planks.</summary>
-        Sawmill,
 
         // Workshops and furniture: placed objects without mechanical ports.
         Workbench,
@@ -230,7 +228,6 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Windmill3 => "moinho de vento",
             PartKind.Windmill4 => "grande moinho de vento",
             PartKind.Millstone => "moinho",
-            PartKind.Sawmill => "serraria",
             PartKind.Workbench => "bancada",
             PartKind.Oven => "forno",
             PartKind.Bed => "cama",
@@ -269,7 +266,7 @@ namespace Hearth.Voxels.Mechanics
         };
 
         /// <summary>Placed objects that take part in mechanical networks.</summary>
-        public static bool IsMechanical(PartKind kind) => kind <= PartKind.Sawmill || kind == PartKind.ChainSprocket;
+        public static bool IsMechanical(PartKind kind) => kind <= PartKind.Millstone || kind == PartKind.ChainSprocket;
 
         /// <summary>Parts of one voxel can turn in 45° steps; bigger ones only in 90° steps.</summary>
         public static bool AllowsDiagonal(PartKind kind) =>
@@ -277,11 +274,10 @@ namespace Hearth.Voxels.Mechanics
 
         public static bool IsSource(PartKind kind) => kind == PartKind.HandCrank || kind == PartKind.WaterWheel || IsWindmill(kind);
 
-        public static bool IsMachine(PartKind kind) => kind == PartKind.Millstone || kind == PartKind.Sawmill;
+        public static bool IsMachine(PartKind kind) => kind == PartKind.Millstone;
 
-        public static Recipe RecipeOf(PartKind kind) => kind == PartKind.Millstone
-            ? new Recipe { Input = Item.Grain, InputCount = 1, Output = Item.Flour, OutputCount = 1, ManualPerMinute = 10, PoweredPerMinute = 30, Demand = 4 }
-            : new Recipe { Input = Item.Log, InputCount = 1, Output = Item.Plank, OutputCount = 4, ManualPerMinute = 10, PoweredPerMinute = 30, Demand = 6 };
+        public static Recipe RecipeOf(PartKind kind) =>
+            new Recipe { Input = Item.Grain, InputCount = 1, Output = Item.Flour, OutputCount = 1, ManualPerMinute = 10, PoweredPerMinute = 30, Demand = 4 };
 
         static void LocalFootprint(PartKind kind, NativeList<int3> cells)
         {
@@ -305,12 +301,6 @@ namespace Hearth.Voxels.Mechanics
                 case PartKind.Millstone:
                     for (int y = 0; y <= 1; y++)
                     for (int z = -1; z <= 1; z++)
-                    for (int x = -1; x <= 1; x++)
-                        cells.Add(new int3(x, y, z));
-                    break;
-                case PartKind.Sawmill: // a frame saw: its guide posts stand three blocks tall
-                    for (int y = 0; y <= 2; y++)
-                    for (int z = -2; z <= 2; z++)
                     for (int x = -1; x <= 1; x++)
                         cells.Add(new int3(x, y, z));
                     break;
@@ -431,8 +421,7 @@ namespace Hearth.Voxels.Mechanics
                 case PartKind.HandCrank:
                     ports.Add(new Port { Cell = int3.zero, Direction = 0 });
                     break;
-                case PartKind.Millstone:
-                case PartKind.Sawmill: // the drive axle comes in at the middle of the -x side
+                case PartKind.Millstone: // the drive axle comes in at the middle of the -x side
                     ports.Add(new Port { Cell = new int3(-1, 0, 0), Direction = 4 });
                     break;
                 default: // furniture and workshops have no ports

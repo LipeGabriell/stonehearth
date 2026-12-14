@@ -289,16 +289,7 @@ namespace Hearth.Client
             bool Placed(Entity e) => e != Entity.Null && em.Exists(e) && em.HasComponent<MechanicalPart>(e);
             Use use = Use.None;
             bool contact = false;
-            if (working && task.Kind == TaskKind.Craft && ObjectArtRenderSystem.Sawyers.TryGetValue(task.Entity, out ObjectArtRenderSystem.Sawyer sawyer))
-            {
-                // Sawing: behind the sawmill's log, pushing it through, stepping as it goes.
-                use = Use.Push;
-                root = sawyer.Spot;
-                contact = sawyer.Contact;
-                walking = true;
-                body.Walk = sawyer.Fed * 9f;
-            }
-            else if (body.Sleeping)
+            if (body.Sleeping)
                 use = (task.Kind == TaskKind.Sleep || task.Kind == TaskKind.Visit) && Placed(task.Entity) ? Use.Lie : Use.Nap;
             else if (task.Kind == TaskKind.Eat && body.Working)
                 use = task.Index == 1 && Placed(task.Entity) ? Use.Sit : Use.Eat;

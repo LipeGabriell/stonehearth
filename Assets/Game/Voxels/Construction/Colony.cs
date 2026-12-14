@@ -10,8 +10,8 @@ namespace Hearth.Voxels.Construction
     /// </summary>
     public enum Item : byte
     {
+        /// <summary>Wood, used whole as in Stonehearth (1 was the plank, gone).</summary>
         Log = 0,
-        Plank = 1,
         Stone = 2,
         Grain = 3,
         Flour = 4,
@@ -140,7 +140,6 @@ namespace Hearth.Voxels.Construction
         FixedList512Bytes<int> _counts; // room for 127 items
 
         public int Log { get => Get(Item.Log); set => Set(Item.Log, value); }
-        public int Plank { get => Get(Item.Plank); set => Set(Item.Plank, value); }
         public int Stone { get => Get(Item.Stone); set => Set(Item.Stone, value); }
         public int Grain { get => Get(Item.Grain); set => Set(Item.Grain, value); }
         public int Flour { get => Get(Item.Flour); set => Set(Item.Flour, value); }
@@ -216,7 +215,6 @@ namespace Hearth.Voxels.Construction
         public static string Name(Item item) => item switch
         {
             Item.Log => "Tora",
-            Item.Plank => "Tábua",
             Item.Stone => "Pedra",
             Item.Grain => "Trigo",
             Item.Flour => "Farinha",
@@ -380,7 +378,6 @@ namespace Hearth.Voxels.Construction
         public static UnityEngine.Color32 Color(Item item) => item switch
         {
             Item.Log => new UnityEngine.Color32(132, 94, 62, 255),
-            Item.Plank => new UnityEngine.Color32(214, 170, 112, 255),
             Item.Stone => new UnityEngine.Color32(160, 160, 166, 255),
             Item.Grain => new UnityEngine.Color32(232, 196, 104, 255),
             Item.Flour => new UnityEngine.Color32(244, 236, 218, 255),
@@ -458,7 +455,6 @@ namespace Hearth.Voxels.Construction
         public static int Value(Item item) => item switch
         {
             Item.Log => 2,
-            Item.Plank => 1,
             Item.Stone => 1,
             Item.Grain => 2,
             Item.Flour => 3,
@@ -640,7 +636,7 @@ namespace Hearth.Voxels.Construction
                 case BlockIds.RoofTiles: // wooden shingles
                 case BlockIds.DarkWood:
                 case BlockIds.Ladder:
-                    item = Item.Plank;
+                    item = Item.Log;
                     return true;
                 case BlockIds.StoneBrick:
                 case BlockIds.Stone:

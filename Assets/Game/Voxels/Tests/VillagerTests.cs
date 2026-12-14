@@ -650,7 +650,7 @@ namespace Hearth.Voxels.Tests
         {
             Assert.IsTrue(Professions.Tool(Profession.Potter, out Item spatula) && spatula == Item.Spatula, "the potter's spatula");
             Assert.IsTrue(Professions.Tool(Profession.Weaver, out Item spindle) && spindle == Item.Spindle, "the weaver's spindle");
-            Assert.GreaterOrEqual(System.Array.FindIndex(Recipes.All, r => r.Out == Item.Spatula && r.Profession == Profession.Carpenter), 0, "the carpenter makes the talismans");
+            Assert.GreaterOrEqual(System.Array.FindIndex(Recipes.All, r => r.Out == Item.Spatula && r.Profession == Profession.Mason), 0, "the mason cuts the potter's spatula (Stonehearth)");
             Assert.GreaterOrEqual(System.Array.FindIndex(Recipes.All, r => r.Out == Item.Spindle && r.Profession == Profession.Carpenter), 0);
             Stock(Item.Clay, 4);
             Stock(Item.Wool, 2);
@@ -842,10 +842,10 @@ namespace Hearth.Voxels.Tests
             Tick(20);
             Assert.AreEqual(Profession.Mason, _em.GetComponentData<Hearth.Village.Villager>(v).Profession, "still a mason");
 
-            // An experienced smith smelts iron bars from ore and coal in the smelter.
+            // An experienced smith smelts iron bars from ore and a log in the smelter (Stonehearth).
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Smelter, new int3(34, Floor, 22), 0, out _, built: true));
             Stock(Item.IronOre, 2);
-            Stock(Item.Coal, 1);
+            Stock(Item.Log, 1);
             Entity smith = Villager(new int3(32, Floor, 26), Profession.Smith);
             Hearth.Village.Villager s = _em.GetComponentData<Hearth.Village.Villager>(smith);
             s.Experience = 25;
@@ -874,7 +874,7 @@ namespace Hearth.Voxels.Tests
             s.Experience = 25;
             _em.SetComponentData(smith, s);
             Stock(Item.IronBar, 2);
-            Stock(Item.Plank, 1);
+            Stock(Item.Log, 1);
             int pick = System.Array.FindIndex(Recipes.All, r => r.Out == Item.IronPickaxe);
             Assert.IsTrue(Recipes.All[pick].Forged, "tools are forged");
             Assert.AreEqual("precisa de uma forja perto da bigorna", Recipes.Missing(_em, pick), "an anvil alone is not enough");
@@ -1127,7 +1127,7 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void Villagers_BuildAHouse_WithScaffolding()
         {
-            Stock(Item.Plank, 200);
+            Stock(Item.Log, 200);
             Stock(Item.Stone, 100);
             var spec = new RoomSpec
             {
@@ -1170,7 +1170,7 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void StoppingBuildingForEveryone_PausesTheSite_AndResumingFinishesIt()
         {
-            Stock(Item.Plank, 200);
+            Stock(Item.Log, 200);
             Stock(Item.Stone, 100);
             var spec = new RoomSpec
             {
@@ -1231,7 +1231,7 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void Windows_GoIntoAFinishedHouse_OpenByDay_AndShutInTheRain()
         {
-            Stock(Item.Plank, 300);
+            Stock(Item.Log, 300);
             Stock(Item.Stone, 150);
             var spec = RoomSpec.Cottage(new int3(26, Floor, 20));
             spec.Size = new int2(7, 7);
@@ -1587,7 +1587,7 @@ namespace Hearth.Voxels.Tests
             for (uint d = 10; d < 14; d++) Assert.AreEqual(Entity.Null, Families.Day(_em, d));
 
             // A child never takes work, even with a building site waiting.
-            Stock(Item.Plank, 50);
+            Stock(Item.Log, 50);
             Stock(Item.Stone, 50);
             ConstructionApi.SubmitRoom(_em, RoomSpec.Cottage(new int3(36, Floor, 20)), out _);
             for (int i = 0; i < 300; i++)
@@ -1962,7 +1962,7 @@ namespace Hearth.Voxels.Tests
             Stock(Item.Log, 3);
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Workbench, new int3(34, Floor, 22), 0, out _));
             Entity v = Villager(new int3(30, Floor, 24), Profession.Carpenter);
-            Entity order = ProductionApi.AddOrder(_em, 0, OrderMode.Once, 2); // planks
+            Entity order = ProductionApi.AddOrder(_em, Recipes.Making(Item.Chair), OrderMode.Once, 2); // a chair is one log
             for (int i = 0; i < 1200 && !_em.GetComponentData<ProductionOrder>(order).Finished; i++)
             {
                 FeedAndRest(v);
@@ -1970,7 +1970,7 @@ namespace Hearth.Voxels.Tests
             }
             Assert.IsTrue(_em.GetComponentData<ProductionOrder>(order).Finished, _em.GetComponentData<ProductionOrder>(order).Blocked.ToString());
             Tick(100);
-            Assert.AreEqual(8, InStock(Item.Plank));
+            Assert.AreEqual(2, InStock(Item.Chair));
             Assert.AreEqual(1, InStock(Item.Log));
         }
 
@@ -1980,7 +1980,7 @@ namespace Hearth.Voxels.Tests
             Stock(Item.Log, 3);
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Workbench, new int3(34, Floor, 22), 0, out _));
             Entity v = Villager(new int3(30, Floor, 24), Profession.Carpenter);
-            Entity order = ProductionApi.AddOrder(_em, 0, OrderMode.Once, 2); // planks
+            Entity order = ProductionApi.AddOrder(_em, Recipes.Making(Item.Chair), OrderMode.Once, 2);
             ProductionApi.SetPaused(_em, order, true);
             for (int i = 0; i < 300; i++) { FeedAndRest(v); Tick(); }
             Assert.AreEqual(0, _em.GetComponentData<ProductionOrder>(order).Made, "a paused order is not worked");
@@ -2004,18 +2004,17 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void UrgentOrder_GoesAheadOfTheQueue()
         {
-            Stock(Item.Log, 2);
-            Stock(Item.Plank, 20);
+            Stock(Item.Log, 20);
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Workbench, new int3(34, Floor, 22), 0, out _));
             Entity v = Villager(new int3(30, Floor, 24), Profession.Carpenter);
-            Entity chairs = ProductionApi.AddOrder(_em, 9, OrderMode.Once, 5);
+            Entity chairs = ProductionApi.AddOrder(_em, Recipes.Making(Item.Chair), OrderMode.Once, 5);
             for (int i = 0; i < 1500 && _em.GetComponentData<ProductionOrder>(chairs).Made < 1; i++) { FeedAndRest(v); Tick(); }
             int madeBefore = _em.GetComponentData<ProductionOrder>(chairs).Made;
             Assert.GreaterOrEqual(madeBefore, 1);
-            Entity planks = ProductionApi.AddOrder(_em, 0, OrderMode.Once, 1);
-            ProductionApi.SetUrgent(_em, planks, true);
-            for (int i = 0; i < 1500 && !_em.GetComponentData<ProductionOrder>(planks).Finished; i++) { FeedAndRest(v); Tick(); }
-            Assert.IsTrue(_em.GetComponentData<ProductionOrder>(planks).Finished, "the urgent order is done");
+            Entity table = ProductionApi.AddOrder(_em, Recipes.Making(Item.Table), OrderMode.Once, 1);
+            ProductionApi.SetUrgent(_em, table, true);
+            for (int i = 0; i < 1500 && !_em.GetComponentData<ProductionOrder>(table).Finished; i++) { FeedAndRest(v); Tick(); }
+            Assert.IsTrue(_em.GetComponentData<ProductionOrder>(table).Finished, "the urgent order is done");
             Assert.LessOrEqual(_em.GetComponentData<ProductionOrder>(chairs).Made, madeBefore + 1,
                 "at most the chair in hand finished first: the urgent job went to the front");
             for (int i = 0; i < 3000 && !_em.GetComponentData<ProductionOrder>(chairs).Finished; i++) { FeedAndRest(v); Tick(); }
@@ -2026,7 +2025,7 @@ namespace Hearth.Voxels.Tests
         public void Order_WithoutTheProfession_SaysWhy()
         {
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Oven, new int3(34, Floor, 22), 0, out _));
-            Entity order = ProductionApi.AddOrder(_em, 11, OrderMode.Once, 1); // bread
+            Entity order = ProductionApi.AddOrder(_em, Recipes.Making(Item.Bread), OrderMode.Once, 1);
             Villager(new int3(30, Floor, 24));
             Tick(10);
             StringAssert.Contains("cozinheiro", _em.GetComponentData<ProductionOrder>(order).Blocked.ToString());
@@ -2091,7 +2090,7 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void AFinishedHouse_GetsANewWindow_AndAClosedDoor()
         {
-            Stock(Item.Plank, 300);
+            Stock(Item.Log, 300);
             Stock(Item.Stone, 150);
             var spec = RoomSpec.Cottage(new int3(26, Floor, 20));
             spec.Size = new int2(7, 7);

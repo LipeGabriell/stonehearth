@@ -271,7 +271,7 @@ namespace Hearth.Village
             Balanced = 0,
             /// <summary>Plenty of food, fewer tools.</summary>
             Plenty = 1,
-            /// <summary>Tools for every trade and more planks, less food.</summary>
+            /// <summary>Tools for every trade and more logs, less food.</summary>
             Workshop = 2,
             /// <summary>A purse of coins to trade with, less of the rest.</summary>
             Purse = 3,
@@ -288,7 +288,7 @@ namespace Hearth.Village
         public static string KitDescription(StartKit kit) => kit switch
         {
             StartKit.Plenty => "muita comida e o machado; o resto se faz depois",
-            StartKit.Workshop => "ferramenta de todo ofício e tábuas de sobra, pouca comida",
+            StartKit.Workshop => "ferramenta de todo ofício e toras de sobra, pouca comida",
             StartKit.Purse => "200 moedas para negociar com os vizinhos, pouco do resto",
             _ => "comida, as primeiras ferramentas, madeira e pedra",
         };
@@ -304,8 +304,7 @@ namespace Hearth.Village
                     items.Add((Item.Bread, 30));
                     items.Add((Item.Berries, 20));
                     items.Add((Item.Apple, 10));
-                    items.Add((Item.Plank, 40));
-                    items.Add((Item.Log, 10));
+                    items.Add((Item.Log, 20));
                     items.Add((Item.Stone, 10));
                     items.Add((Item.Axe, 1));
                     break;
@@ -313,8 +312,7 @@ namespace Hearth.Village
                     coins = 40;
                     items.Add((Item.Bread, 10));
                     items.Add((Item.Berries, 6));
-                    items.Add((Item.Plank, 80));
-                    items.Add((Item.Log, 10));
+                    items.Add((Item.Log, 30));
                     items.Add((Item.Stone, 30));
                     items.Add((Item.Axe, 1));
                     items.Add((Item.Pickaxe, 1));
@@ -326,7 +324,7 @@ namespace Hearth.Village
                     coins = 200;
                     items.Add((Item.Bread, 10));
                     items.Add((Item.Berries, 6));
-                    items.Add((Item.Plank, 30));
+                    items.Add((Item.Log, 8));
                     items.Add((Item.Stone, 10));
                     items.Add((Item.Axe, 1));
                     items.Add((Item.Saw, 1));
@@ -335,8 +333,7 @@ namespace Hearth.Village
                     coins = 60;
                     items.Add((Item.Bread, 16));
                     items.Add((Item.Berries, 10));
-                    items.Add((Item.Plank, 60));
-                    items.Add((Item.Log, 10));
+                    items.Add((Item.Log, 25));
                     items.Add((Item.Stone, 20));
                     items.Add((Item.Axe, 1));
                     items.Add((Item.Pickaxe, 1));

@@ -85,7 +85,6 @@ namespace Hearth.Voxels.DebugTools
             Place(PartKind.VerticalShaft, new int3(5, 1, 0), 0);
             Place(PartKind.Gearbox, new int3(5, 0, 0), 0);
             Place(PartKind.Shaft, new int3(6, 0, 0), 0);
-            Place(PartKind.Sawmill, new int3(8, 0, 0), 0);
             Place(PartKind.Shaft, new int3(5, 0, -1), 6);
             Place(PartKind.Shaft, new int3(5, 0, -2), 6);
             Place(PartKind.Millstone, new int3(5, 0, -4), 6);

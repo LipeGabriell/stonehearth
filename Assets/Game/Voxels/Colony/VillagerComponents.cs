@@ -817,53 +817,53 @@ namespace Hearth.Village
 
     public static class ObjectCosts
     {
-        /// <summary>What villagers must bring to build a placed object.</summary>
+        /// <summary>What villagers must bring to build a placed object (Stonehearth's measure: one
+        /// to three of something; wood is whole logs).</summary>
         public static ObjectBuild For(PartKind kind) => kind switch
         {
             PartKind.Workbench => Cost(Item.Workbench, 1),
-            PartKind.Oven => Cost(Item.Stone, 5, Item.Plank, 1),
+            PartKind.Oven => Cost(Item.Stone, 5, Item.Log, 1),
             PartKind.Bed => Cost(Item.Bed, 1),
             PartKind.Table => Cost(Item.Table, 1),
             PartKind.Chair => Cost(Item.Chair, 1),
             PartKind.Chest => Cost(Item.Chest, 1),
             PartKind.Crate => Cost(Item.Crate, 1),
-            PartKind.Strongbox => Cost(Item.Plank, 3, Item.Stone, 2),
-            PartKind.MarketStall => Cost(Item.Plank, 5),
+            PartKind.Strongbox => Cost(Item.Log, 1, Item.Stone, 2),
+            PartKind.MarketStall => Cost(Item.Log, 2),
             PartKind.Forge => Cost(Item.Stone, 6, Item.Coal, 2),
-            PartKind.ChainSprocket => Cost(Item.Plank, 2, Item.IronBar, 1),
+            PartKind.ChainSprocket => Cost(Item.Log, 1, Item.IronBar, 1),
             PartKind.Anvil => Cost(Item.Stone, 3, Item.IronOre, 3),
-            PartKind.MasonBench => Cost(Item.Plank, 4, Item.Stone, 2),
+            PartKind.MasonBench => Cost(Item.Stone, 1),
             PartKind.TrainingDummy => Cost(Item.Log, 2, Item.Grain, 2),
-            PartKind.ApprenticeBench => Cost(Item.Plank, 4),
+            PartKind.ApprenticeBench => Cost(Item.Log, 1),
             PartKind.VillageHearth => Cost(Item.Stone, 12, Item.Log, 4),
-            PartKind.Shrine => Cost(Item.StoneBrick, 12, Item.Plank, 8),
-            PartKind.LampPost => Cost(Item.Plank, 2, Item.Coal, 1),
-            PartKind.Beehive => Cost(Item.Plank, 3, Item.Grain, 1),
-            PartKind.Fence => Cost(Item.Plank, 1),
-            PartKind.Gate => Cost(Item.Plank, 3),
-            PartKind.Trap => Cost(Item.Plank, 1, Item.Snare, 1),
-            PartKind.TrophyStand => Cost(Item.Trophy, 1, Item.Plank, 1),
+            PartKind.Shrine => Cost(Item.StoneBrick, 12, Item.Log, 2),
+            PartKind.LampPost => Cost(Item.Log, 1, Item.Coal, 1),
+            PartKind.Beehive => Cost(Item.Log, 1, Item.Grain, 1),
+            PartKind.Fence => Cost(Item.Log, 1),
+            PartKind.Gate => Cost(Item.Log, 1),
+            PartKind.Trap => Cost(Item.Log, 1, Item.Snare, 1),
+            PartKind.TrophyStand => Cost(Item.Trophy, 1, Item.Log, 1),
             PartKind.Statue => Cost(Item.Stone, 14),
             PartKind.Fountain => Cost(Item.Stone, 12, Item.IronBar, 1), // the pipe
-            PartKind.Loom => Cost(Item.Plank, 5),
+            PartKind.Loom => Cost(Item.Log, 2),
             PartKind.Kiln => Cost(Item.Clay, 6, Item.Stone, 2),
             PartKind.Smelter => Cost(Item.Stone, 10, Item.Clay, 4),
             PartKind.Vase => Cost(Item.Vase, 1),
-            PartKind.ClothBanner => Cost(Item.Cloth, 2, Item.Plank, 1),
+            PartKind.ClothBanner => Cost(Item.Cloth, 2, Item.Log, 1),
             PartKind.Rug => Cost(Item.Grain, 3),            // a woven straw rug
             PartKind.FlowerPot => Cost(Item.Stone, 2, Item.Berries, 1),
-            PartKind.Lamp => Cost(Item.Plank, 1, Item.Coal, 1),
-            PartKind.Shaft or PartKind.VerticalShaft => Cost(Item.Plank, 1),
-            PartKind.Gearbox => Cost(Item.Plank, 2, Item.Stone, 1),
-            PartKind.HandCrank => Cost(Item.Plank, 2),
-            PartKind.WaterWheel => Cost(Item.Plank, 8),
-            PartKind.Windmill => Cost(Item.Plank, 6, Item.Cloth, 4), // a wooden frame, cloth sails
-            PartKind.Windmill2 => Cost(Item.Plank, 10, Item.Cloth, 6),
-            PartKind.Windmill3 => Cost(Item.Plank, 16, Item.Cloth, 10),
-            PartKind.Windmill4 => Cost(Item.Plank, 26, Item.Cloth, 16),
+            PartKind.Lamp => Cost(Item.Log, 1, Item.Coal, 1),
+            PartKind.Shaft or PartKind.VerticalShaft => Cost(Item.Log, 1),
+            PartKind.Gearbox => Cost(Item.Log, 1, Item.Stone, 1),
+            PartKind.HandCrank => Cost(Item.Log, 1),
+            PartKind.WaterWheel => Cost(Item.Log, 2),
+            PartKind.Windmill => Cost(Item.Log, 2, Item.Cloth, 4), // a wooden frame, cloth sails
+            PartKind.Windmill2 => Cost(Item.Log, 3, Item.Cloth, 6),
+            PartKind.Windmill3 => Cost(Item.Log, 4, Item.Cloth, 10),
+            PartKind.Windmill4 => Cost(Item.Log, 7, Item.Cloth, 16),
             PartKind.Millstone => Cost(Item.Stone, 6),
-            PartKind.Sawmill => Cost(Item.Plank, 6, Item.Stone, 2),
-            _ => Cost(Item.Plank, 1),
+            _ => Cost(Item.Log, 1),
         };
 
         static ObjectBuild Cost(Item a, int na, Item b = default, int nb = 0) =>

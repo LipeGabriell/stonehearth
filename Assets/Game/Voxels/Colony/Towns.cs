@@ -505,9 +505,9 @@ namespace Hearth.Village
 
         static readonly (string, string, Item, Item, Item, Item)[] TownTemplates =
         {
-            ("Pedravale", "vila de mineiros nas montanhas", Item.Stone, Item.Pickaxe, Item.Bread, Item.Plank),
-            ("Ribeirão do Sol", "aldeia de lavradores à beira do rio", Item.Grain, Item.Flour, Item.Plank, Item.Table),
-            ("Bosque Alto", "vila de lenhadores entre os pinheiros", Item.Log, Item.Plank, Item.Stone, Item.Bread),
+            ("Pedravale", "vila de mineiros nas montanhas", Item.Stone, Item.Pickaxe, Item.Bread, Item.Log),
+            ("Ribeirão do Sol", "aldeia de lavradores à beira do rio", Item.Grain, Item.Flour, Item.Log, Item.Table),
+            ("Bosque Alto", "vila de lenhadores entre os pinheiros", Item.Log, Item.Chair, Item.Stone, Item.Bread),
         };
 
         /// <summary>Where the k-th of the towns stands: round the banner, evenly apart with a little

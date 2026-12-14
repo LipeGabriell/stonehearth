@@ -150,18 +150,6 @@ namespace Hearth.Voxels.Mechanics
                     }
                     PaletteMesh.Box(turnVerts, turnIndices, new float3(0f, 1.3f, 0f), new float3(0.3f, 0.3f, 0.3f), none, dark);
                     break;
-                case PartKind.Sawmill:
-                    pivot = new float3(0f, 0.75f, -0.3f); // the blade, above the table
-                    PaletteMesh.Box(fixedVerts, fixedIndices, new float3(0f, -0.1f, 0f), new float3(2.8f, 0.8f, 4.8f), none, wood);
-                    PaletteMesh.Box(fixedVerts, fixedIndices, new float3(0.7f, 0.5f, 0.6f), new float3(0.6f, 0.6f, 3.2f), none, dark);
-                    PaletteMesh.Box(fixedVerts, fixedIndices, new float3(-1.2f, 0f, 0f), new float3(0.6f, 0.3f, 0.3f), none, dark);
-                    for (int s = 0; s < 4; s++)
-                    {
-                        quaternion r = quaternion.RotateX(s * math.PI / 4f);
-                        PaletteMesh.Box(turnVerts, turnIndices, float3.zero, new float3(0.06f, 1.5f, 0.5f), r, metal);
-                    }
-                    PaletteMesh.Box(turnVerts, turnIndices, float3.zero, new float3(1.6f, 0.2f, 0.2f), none, dark);
-                    break;
             }
 
             meshes = new KindMeshes

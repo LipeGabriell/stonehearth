@@ -511,7 +511,7 @@ namespace Hearth.Client
                     AddSubButton("Plantar árvore", "icons/sapling", false, "", () => UseTool(Tool.PlantTree), "Clique no chão para marcar o local. Precisa de 1 muda no estoque e de um agricultor experiente para plantar.");
                     break;
                 default: // colocar
-                    AddGroup("Oficinas", new[] { PartKind.Workbench, PartKind.Oven, PartKind.Sawmill, PartKind.Millstone, PartKind.Smelter, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench, PartKind.Loom, PartKind.Kiln });
+                    AddGroup("Oficinas", new[] { PartKind.Workbench, PartKind.Oven, PartKind.Millstone, PartKind.Smelter, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench, PartKind.Loom, PartKind.Kiln });
                     AddGroup("Treino", new[] { PartKind.TrainingDummy, PartKind.ApprenticeBench });
                     AddGroup("Criação", new[] { PartKind.Fence, PartKind.Gate, PartKind.Beehive });
                     // No wooden watchtower to place any more: towers are built of blocks, with a lookout post on top.
@@ -1207,7 +1207,7 @@ namespace Hearth.Client
             big.style.marginBottom = 4;
             card.Add(big);
             card.Add(Cozy.Text($"1 lote rende {ItemCatalog.CountName(def.Out, def.OutCount)}", 13f, Cozy.InkSoft));
-            string power = def.Station is PartKind.Sawmill or PartKind.Millstone ? " · até 3× com energia" : "";
+            string power = def.Station == PartKind.Millstone ? " · até 3× com energia" : "";
             Label timing = Cozy.Text($"{Professions.Name(def.Profession)} na {PartCatalog.Name(def.Station)} · trabalho base: {def.Seconds:0.#} s por lote{power}", 12f, Cozy.InkSoft);
             timing.style.whiteSpace = WhiteSpace.Normal;
             timing.tooltip = "Tempo de trabalho da receita. Buscar ingredientes e caminhar até a oficina leva tempo adicional.";
@@ -1294,7 +1294,7 @@ namespace Hearth.Client
             string input = ItemCatalog.CountName(recipe.In1, recipe.N1);
             if (recipe.N2 > 0) input += $" + {ItemCatalog.CountName(recipe.In2, recipe.N2)}";
             string text = $"{recipe.Name}\n1 lote: {input} → {ItemCatalog.CountName(recipe.Out, recipe.OutCount)}\nTrabalho base: {recipe.Seconds:0.#} s";
-            if (recipe.Station is PartKind.Sawmill or PartKind.Millstone) text += " · até 3× com energia";
+            if (recipe.Station == PartKind.Millstone) text += " · até 3× com energia";
             if (!Recipes.ForVillage(em, index)) text += "\nReceita exclusiva de outra origem.";
             return text;
         }
@@ -2244,7 +2244,7 @@ namespace Hearth.Client
                     card.Add(Cozy.Text("O comerciante está no estandarte:", 13f, Cozy.SageDark, bold: true));
                     var goods = Cozy.Row(0);
                     goods.style.flexWrap = Wrap.Wrap;
-                    foreach (Item item in new[] { t.Produces1, t.Produces2, Item.Bread, Item.Plank, Item.Bed, Item.Ladle })
+                    foreach (Item item in new[] { t.Produces1, t.Produces2, Item.Bread, Item.Log, Item.Bed, Item.Ladle })
                     {
                         Item it = item;
                         var cell = Cozy.Column();

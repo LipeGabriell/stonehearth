@@ -99,16 +99,6 @@ def log():
     return m
 
 
-def plank():
-    """A plank: one flat sawn board, a band of grain along it."""
-    m = Model("plank")
-    m.box(-2, 0, -4, 1, 1, 4, "WOOD_LIGHT")
-    m.paint(-1, 1, -4, -1, 1, 4, "WOOD")                    # the grain, a band along it
-    m.paint(-2, 0, -4, 1, 0, 4, "WOOD")                     # its underside
-    m.set_pivot(0, 0, 0)
-    return m
-
-
 def stone():
     m = Model("stone")
     _lump(m, -3, 0, -3, 2, 4, 2, "STONE", top="STONE_LIGHT")
@@ -2354,7 +2344,7 @@ def chain():
     return m
 
 
-ITEMS = [log, plank, stone, grain, flour, bread, berries, apple, orange, coal, copperore, ironore, goldore, wheelbarrow, stew, applepie,
+ITEMS = [log, stone, grain, flour, bread, berries, apple, orange, coal, copperore, ironore, goldore, wheelbarrow, stew, applepie,
          axe_item, pickaxe_item, hoe_item, saw_item, ladle_item, herbs_item, herbaltea_item, clay_item,
          ironbar, copperbar, ironpickaxe, ironaxe, sword, stonebrick, hammer, chisel, tinore, silverore, bronzebar, darkstone, sandstone, mushroom_item, lantern_item, carrot_item, turnip_item, corn_item, pumpkin_item, flax_item, dye_item, sapling_item, fishingrod_item, fish_item, roastfish_item, honey_item, wax_item, candle_item, crook_item, wool_item, meat_item, snare_item, bow_item, shield_item, bandage_item, helmet_item, vest_item, trophy_item, compass_item,
          claybrick_item, vase_item, pot_item, cloth_item, spindle_item, spatula_item, smoker_item, chain]

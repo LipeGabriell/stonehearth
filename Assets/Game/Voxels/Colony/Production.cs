@@ -10,7 +10,7 @@ namespace Hearth.Village
     {
         public string Name;
         public Profession Profession;
-        /// <summary>The station it is made at; a machine (sawmill, millstone) works faster with power.</summary>
+        /// <summary>The station it is made at; a machine (the millstone) works faster with power.</summary>
         public PartKind Station;
         public Item In1;
         public int N1;
@@ -30,7 +30,7 @@ namespace Hearth.Village
 
     public static class Recipes
     {
-        /// <summary>Is this part a station some recipe is made at (workbench, oven, sawmill, millstone…)?</summary>
+        /// <summary>Is this part a station some recipe is made at (workbench, oven, millstone…)?</summary>
         public static bool IsStation(PartKind kind)
         {
             foreach (RecipeDef r in All)
@@ -39,68 +39,67 @@ namespace Hearth.Village
         }
 
         /// <summary>Every recipe. A recipe's index is its identity (saved orders and tests use it):
-        /// new recipes always go at the end, never in between.</summary>
+        /// new recipes always go at the end, never in between. Costs follow Stonehearth's: logs are
+        /// used whole (there are no planks), and most things take one to three of something.</summary>
         public static readonly RecipeDef[] All =
         {
-            new RecipeDef { Name = "Tábuas", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, Out = Item.Plank, OutCount = 4, Seconds = 10f },
-            new RecipeDef { Name = "Tábuas na serraria", Profession = Profession.Carpenter, Station = PartKind.Sawmill, In1 = Item.Log, N1 = 2, Out = Item.Plank, OutCount = 8, Seconds = 12f },
-            new RecipeDef { Name = "Machado", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 2, In2 = Item.Stone, N2 = 1, Out = Item.Axe, OutCount = 1, Seconds = 14f },
-            new RecipeDef { Name = "Picareta", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 2, In2 = Item.Stone, N2 = 2, Out = Item.Pickaxe, OutCount = 1, Seconds = 14f },
-            new RecipeDef { Name = "Enxada", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 2, In2 = Item.Stone, N2 = 1, Out = Item.Hoe, OutCount = 1, Seconds = 14f },
-            new RecipeDef { Name = "Serrote", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 2, In2 = Item.Stone, N2 = 2, Out = Item.Saw, OutCount = 1, Seconds = 14f },
-            new RecipeDef { Name = "Concha", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 2, Out = Item.Ladle, OutCount = 1, Seconds = 10f },
-            new RecipeDef { Name = "Cama", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 6, Out = Item.Bed, OutCount = 1, Seconds = 20f },
-            new RecipeDef { Name = "Mesa", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 4, Out = Item.Table, OutCount = 1, Seconds = 16f },
-            new RecipeDef { Name = "Cadeira", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 2, Out = Item.Chair, OutCount = 1, Seconds = 12f },
+            new RecipeDef { Name = "Machado", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, In2 = Item.Stone, N2 = 1, Out = Item.Axe, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Picareta", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, In2 = Item.Stone, N2 = 2, Out = Item.Pickaxe, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Enxada", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 2, Out = Item.Hoe, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Serrote", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, In2 = Item.Stone, N2 = 2, Out = Item.Saw, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Concha", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 1, Out = Item.Ladle, OutCount = 1, Seconds = 10f },
+            new RecipeDef { Name = "Cama", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 2, Out = Item.Bed, OutCount = 1, Seconds = 20f },
+            new RecipeDef { Name = "Mesa", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, Out = Item.Table, OutCount = 1, Seconds = 16f },
+            new RecipeDef { Name = "Cadeira", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, Out = Item.Chair, OutCount = 1, Seconds = 12f },
             new RecipeDef { Name = "Farinha", Profession = Profession.Cook, Station = PartKind.Millstone, In1 = Item.Grain, N1 = 2, Out = Item.Flour, OutCount = 1, Seconds = 12f },
             new RecipeDef { Name = "Pão", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Flour, N1 = 1, Out = Item.Bread, OutCount = 2, Seconds = 10f },
             new RecipeDef { Name = "Pão de frutinhas", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Flour, N1 = 1, In2 = Item.Berries, N2 = 2, Out = Item.Bread, OutCount = 3, Seconds = 12f },
-            new RecipeDef { Name = "Baú", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 6, Out = Item.Chest, OutCount = 1, Seconds = 18f },
-            new RecipeDef { Name = "Caixote", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 3, Out = Item.Crate, OutCount = 1, Seconds = 10f },
-            new RecipeDef { Name = "Carrinho de mão", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 4, In2 = Item.Stone, N2 = 1, Out = Item.Wheelbarrow, OutCount = 1, Seconds = 16f },
+            new RecipeDef { Name = "Baú", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 2, Out = Item.Chest, OutCount = 1, Seconds = 18f },
+            new RecipeDef { Name = "Caixote", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, Out = Item.Crate, OutCount = 1, Seconds = 10f },
+            new RecipeDef { Name = "Carrinho de mão", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, In2 = Item.Stone, N2 = 1, Out = Item.Wheelbarrow, OutCount = 1, Seconds = 16f },
             new RecipeDef { Name = "Ensopado", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Grain, N1 = 2, In2 = Item.Apple, N2 = 1, Out = Item.Stew, OutCount = 2, Seconds = 14f },
             new RecipeDef { Name = "Torta de maçã", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Flour, N1 = 1, In2 = Item.Apple, N2 = 2, Out = Item.ApplePie, OutCount = 2, Seconds = 14f },
-            // The smith and the mason (the tree of trades).
-            new RecipeDef { Name = "Martelo", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 1, In2 = Item.Stone, N2 = 2, Out = Item.Hammer, OutCount = 1, Seconds = 10f },
-            new RecipeDef { Name = "Cinzel", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 1, In2 = Item.Stone, N2 = 1, Out = Item.Chisel, OutCount = 1, Seconds = 8f },
-            new RecipeDef { Name = "Barra de ferro", Profession = Profession.Smith, Station = PartKind.Smelter, In1 = Item.IronOre, N1 = 2, In2 = Item.Coal, N2 = 1, Out = Item.IronBar, OutCount = 1, Seconds = 12f },
-            new RecipeDef { Name = "Barra de cobre", Profession = Profession.Smith, Station = PartKind.Smelter, In1 = Item.CopperOre, N1 = 2, In2 = Item.Coal, N2 = 1, Out = Item.CopperBar, OutCount = 1, Seconds = 12f },
-            new RecipeDef { Name = "Picareta de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 2, In2 = Item.Plank, N2 = 1, Out = Item.IronPickaxe, OutCount = 1, Seconds = 16f, MinLevel = 1, Forged = true },
-            new RecipeDef { Name = "Machado de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 2, In2 = Item.Plank, N2 = 1, Out = Item.IronAxe, OutCount = 1, Seconds = 16f, MinLevel = 1, Forged = true },
-            new RecipeDef { Name = "Espada do guarda", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 3, In2 = Item.Plank, N2 = 1, Out = Item.Sword, OutCount = 1, Seconds = 20f, MinLevel = 2, Forged = true },
+            // The smith's hammer from the mason, the mason's chisel from the carpenter (as in Stonehearth).
+            new RecipeDef { Name = "Martelo", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 1, Out = Item.Hammer, OutCount = 1, Seconds = 10f },
+            new RecipeDef { Name = "Cinzel", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, In2 = Item.Stone, N2 = 1, Out = Item.Chisel, OutCount = 1, Seconds = 8f },
+            new RecipeDef { Name = "Barra de ferro", Profession = Profession.Smith, Station = PartKind.Smelter, In1 = Item.IronOre, N1 = 2, In2 = Item.Log, N2 = 1, Out = Item.IronBar, OutCount = 1, Seconds = 12f },
+            new RecipeDef { Name = "Barra de cobre", Profession = Profession.Smith, Station = PartKind.Smelter, In1 = Item.CopperOre, N1 = 2, In2 = Item.Log, N2 = 1, Out = Item.CopperBar, OutCount = 1, Seconds = 12f },
+            new RecipeDef { Name = "Picareta de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 2, In2 = Item.Log, N2 = 1, Out = Item.IronPickaxe, OutCount = 1, Seconds = 16f, MinLevel = 1, Forged = true },
+            new RecipeDef { Name = "Machado de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 2, In2 = Item.Log, N2 = 1, Out = Item.IronAxe, OutCount = 1, Seconds = 16f, MinLevel = 1, Forged = true },
+            new RecipeDef { Name = "Espada do guarda", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 3, In2 = Item.Log, N2 = 1, Out = Item.Sword, OutCount = 1, Seconds = 20f, MinLevel = 2, Forged = true },
             new RecipeDef { Name = "Tijolos de pedra", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 2, Out = Item.StoneBrick, OutCount = 3, Seconds = 10f },
             // The origins' own recipes.
             new RecipeDef { Name = "Ensopado do vale", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Grain, N1 = 1, In2 = Item.Berries, N2 = 2, Out = Item.Stew, OutCount = 2, Seconds = 10f, Origin = 1 + (int)ColonySetup.Origin.Valley },
-            new RecipeDef { Name = "Picareta de pedra", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 1, In2 = Item.Stone, N2 = 3, Out = Item.Pickaxe, OutCount = 1, Seconds = 10f, Origin = 1 + (int)ColonySetup.Origin.Mountain },
-            new RecipeDef { Name = "Caixote da costa", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 2, Out = Item.Crate, OutCount = 1, Seconds = 8f, Origin = 1 + (int)ColonySetup.Origin.Coast },
+            new RecipeDef { Name = "Picareta de pedra", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Stone, N1 = 3, Out = Item.Pickaxe, OutCount = 1, Seconds = 10f, Origin = 1 + (int)ColonySetup.Origin.Mountain },
+            new RecipeDef { Name = "Caixotes da costa", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, Out = Item.Crate, OutCount = 2, Seconds = 12f, Origin = 1 + (int)ColonySetup.Origin.Coast },
             new RecipeDef { Name = "Liga de bronze", Profession = Profession.Smith, Station = PartKind.Smelter, In1 = Item.CopperOre, N1 = 1, In2 = Item.TinOre, N2 = 1, Out = Item.BronzeBar, OutCount = 1, Seconds = 12f },
-            new RecipeDef { Name = "Lanterna", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 1, In2 = Item.Coal, N2 = 1, Out = Item.Lantern, OutCount = 1, Seconds = 8f },
+            new RecipeDef { Name = "Lanterna", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, In2 = Item.Coal, N2 = 1, Out = Item.Lantern, OutCount = 1, Seconds = 8f },
             new RecipeDef { Name = "Sopa de legumes", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Carrot, N1 = 1, In2 = Item.Turnip, N2 = 1, Out = Item.Stew, OutCount = 2, Seconds = 10f },
             new RecipeDef { Name = "Torta de abóbora", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Pumpkin, N1 = 1, In2 = Item.Flour, N2 = 1, Out = Item.ApplePie, OutCount = 2, Seconds = 12f },
-            new RecipeDef { Name = "Vara de pescar", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 2, Out = Item.FishingRod, OutCount = 1, Seconds = 8f },
+            new RecipeDef { Name = "Vara de pescar", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, Out = Item.FishingRod, OutCount = 1, Seconds = 8f },
             new RecipeDef { Name = "Peixe assado", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Fish, N1 = 2, Out = Item.RoastFish, OutCount = 2, Seconds = 8f },
             new RecipeDef { Name = "Velas", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Wax, N1 = 1, Out = Item.Candle, OutCount = 2, Seconds = 6f },
             new RecipeDef { Name = "Chá de ervas", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Herbs, N1 = 2, Out = Item.HerbalTea, OutCount = 2, Seconds = 6f },
             new RecipeDef { Name = "Pão com ovo", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Flour, N1 = 1, In2 = Item.Egg, N2 = 1, Out = Item.Bread, OutCount = 4, Seconds = 10f },
-            new RecipeDef { Name = "Cajado de pastor", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 2, Out = Item.Crook, OutCount = 1, Seconds = 8f },
-            new RecipeDef { Name = "Armadilhas de laço", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 1, In2 = Item.Flax, N2 = 1, Out = Item.Snare, OutCount = 1, Seconds = 8f },
-            new RecipeDef { Name = "Arco", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 2, In2 = Item.Flax, N2 = 1, Out = Item.Bow, OutCount = 1, Seconds = 10f },
-            new RecipeDef { Name = "Escudo", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 1, In2 = Item.Plank, N2 = 2, Out = Item.Shield, OutCount = 1, Seconds = 14f, Forged = true },
+            new RecipeDef { Name = "Cajado de pastor", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 2, In2 = Item.Wool, N2 = 1, Out = Item.Crook, OutCount = 1, Seconds = 8f },
+            new RecipeDef { Name = "Faca e laços do caçador", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 2, In2 = Item.Log, N2 = 1, Out = Item.Snare, OutCount = 1, Seconds = 8f },
+            new RecipeDef { Name = "Arco", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 3, In2 = Item.Flax, N2 = 1, Out = Item.Bow, OutCount = 1, Seconds = 10f },
+            new RecipeDef { Name = "Escudo", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 1, In2 = Item.Log, N2 = 1, Out = Item.Shield, OutCount = 1, Seconds = 14f, Forged = true },
             new RecipeDef { Name = "Ataduras", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Flax, N1 = 1, In2 = Item.Herbs, N2 = 1, Out = Item.Bandage, OutCount = 3, Seconds = 6f },
             new RecipeDef { Name = "Elmo de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 2, Out = Item.Helmet, OutCount = 1, Seconds = 16f, MinLevel = 1, Forged = true },
             new RecipeDef { Name = "Colete acolchoado", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Wool, N1 = 3, Out = Item.Vest, OutCount = 1, Seconds = 10f },
-            new RecipeDef { Name = "Bússola", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.CopperBar, N1 = 1, In2 = Item.Plank, N2 = 1, Out = Item.Compass, OutCount = 1, Seconds = 10f },
-            new RecipeDef { Name = "Espátula de oleiro", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 1, In2 = Item.Clay, N2 = 1, Out = Item.Spatula, OutCount = 1, Seconds = 8f },
-            new RecipeDef { Name = "Fuso", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 1, In2 = Item.Flax, N2 = 1, Out = Item.Spindle, OutCount = 1, Seconds = 8f },
+            new RecipeDef { Name = "Bússola", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.CopperBar, N1 = 1, In2 = Item.Log, N2 = 1, Out = Item.Compass, OutCount = 1, Seconds = 10f },
+            new RecipeDef { Name = "Espátula de oleiro", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 1, In2 = Item.Clay, N2 = 1, Out = Item.Spatula, OutCount = 1, Seconds = 8f },
+            new RecipeDef { Name = "Fuso", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, In2 = Item.Flax, N2 = 1, Out = Item.Spindle, OutCount = 1, Seconds = 8f },
             new RecipeDef { Name = "Tijolos de barro", Profession = Profession.Potter, Station = PartKind.Kiln, In1 = Item.Clay, N1 = 2, Out = Item.ClayBrick, OutCount = 4, Seconds = 10f },
             new RecipeDef { Name = "Pote de barro", Profession = Profession.Potter, Station = PartKind.Kiln, In1 = Item.Clay, N1 = 2, Out = Item.Pot, OutCount = 1, Seconds = 10f },
             new RecipeDef { Name = "Vaso pintado", Profession = Profession.Potter, Station = PartKind.Kiln, In1 = Item.Clay, N1 = 3, In2 = Item.Dye, N2 = 1, Out = Item.Vase, OutCount = 1, Seconds = 14f, MinLevel = 1 },
             new RecipeDef { Name = "Tecido de linho", Profession = Profession.Weaver, Station = PartKind.Loom, In1 = Item.Flax, N1 = 2, Out = Item.Cloth, OutCount = 1, Seconds = 10f },
             new RecipeDef { Name = "Tecido de lã", Profession = Profession.Weaver, Station = PartKind.Loom, In1 = Item.Wool, N1 = 2, Out = Item.Cloth, OutCount = 2, Seconds = 10f },
-            new RecipeDef { Name = "Fumigador", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 1, In2 = Item.CopperBar, N2 = 1, Out = Item.Smoker, OutCount = 1, Seconds = 8f },
+            new RecipeDef { Name = "Fumigador", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, In2 = Item.CopperBar, N2 = 1, Out = Item.Smoker, OutCount = 1, Seconds = 8f },
             new RecipeDef { Name = "Ataduras de tecido", Profession = Profession.Weaver, Station = PartKind.Loom, In1 = Item.Cloth, N1 = 1, In2 = Item.Herbs, N2 = 1, Out = Item.Bandage, OutCount = 4, Seconds = 6f },
             new RecipeDef { Name = "Corrente de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 2, Out = Item.Chain, OutCount = 1, Seconds = 12f, Forged = true },
-            new RecipeDef { Name = "Alaúde", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Plank, N1 = 3, In2 = Item.Flax, N2 = 1, Out = Item.Lute, OutCount = 1, Seconds = 10f },
+            new RecipeDef { Name = "Alaúde", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 2, In2 = Item.Flax, N2 = 1, Out = Item.Lute, OutCount = 1, Seconds = 10f },
             new RecipeDef { Name = "Funda", Profession = Profession.Weaver, Station = PartKind.Loom, In1 = Item.Flax, N1 = 2, Out = Item.Sling, OutCount = 1, Seconds = 8f },
         };
 
@@ -155,7 +154,7 @@ namespace Hearth.Village
         public static int Making(Item item)
         {
             for (int i = 0; i < All.Length; i++)
-                if (All[i].Out == item && All[i].Station != PartKind.Sawmill) return i;
+                if (All[i].Out == item) return i;
             return -1;
         }
     }

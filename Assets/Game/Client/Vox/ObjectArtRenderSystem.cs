@@ -143,7 +143,6 @@ namespace Hearth.Client
                     Fixed = "machines/millstone",
                     Turning = new[] { new Turn("machines/mill_crown", Vector3.right), new Turn("machines/millstone_runner", Vector3.up, default, 0.375f) },
                 },
-                PartKind.Sawmill => new Machine { Fixed = "machines/sawmill", Turning = new[] { new Turn("machines/saw_crank", Vector3.right) } },
                 _ => default,
             };
             return machine.Turning != null;
@@ -178,7 +177,6 @@ namespace Hearth.Client
             if (machine.Fixed != null) Part(machine.Fixed, placed, built);
             foreach (Turn turn in machine.Turning)
                 Part(turn.Model, placed * Matrix4x4.Translate(turn.Pivot) * Matrix4x4.Rotate(Quaternion.AngleAxis(angle * turn.Speed * Mathf.Rad2Deg, turn.Axis)), built);
-            if (part.Kind == PartKind.Sawmill) DrawFrameSaw(e, placed, angle, speed, worked && built, built, time, dt);
             if (part.Kind == PartKind.Millstone && worked && built) DrawMilling(placed, time);
             if (part.Kind == PartKind.Gearbox) DrawGearboxSides(e, part, angle, built);
             if (part.Kind == PartKind.WaterWheel) DrawWheelEnds(e, part, placed, angle, built);
@@ -446,80 +444,7 @@ namespace Hearth.Client
             cells.Dispose();
         }
 
-        // The frame saw's linkage, in blocks (as the art in Tools/voxart/world.py).
-        const float SawCrank = 0.3f, SawPitman = 0.9f, SawPinX = -1.2f;
-        /// <summary>How far each sawmill's carriage has fed its log through, in blocks.</summary>
-        readonly System.Collections.Generic.Dictionary<Entity, float> _feed = new System.Collections.Generic.Dictionary<Entity, float>();
-        const float FeedLength = 2.4f;
-        /// <summary>Nearest the sawyer comes to the blade: their reaching hands stop short of the
-        /// guide frame (which reaches 0.35 out from the blade).</summary>
-        const float SawyerClosest = 1.95f;
-
-        /// <summary>Where the sawyer pushing a sawmill's log stands (feet, facing the blade), and
-        /// how far the log has gone (for the steps); only while someone works it.</summary>
-        public struct Sawyer { public Matrix4x4 Spot; public float Fed; public bool Contact; }
-        public static readonly System.Collections.Generic.Dictionary<Entity, Sawyer> Sawyers = new System.Collections.Generic.Dictionary<Entity, Sawyer>();
-
-        /// <summary>
-        /// The frame saw: the crank on the drive axle swings the pitman, which lifts and drops
-        /// the sash with its blade between the guide posts. While someone works it, the log rides
-        /// the carriage through the blade a little on each up stroke (the blade cuts going down),
-        /// sawdust spilling from the cut; a sawn log gives way to the next one.
-        /// </summary>
-        void DrawFrameSaw(Entity e, Matrix4x4 placed, float angle, float speed, bool worked, bool built, float time, float dt)
-        {
-            float sin = Mathf.Sin(angle), cos = Mathf.Cos(angle);
-            float lift = SawCrank * cos + Mathf.Sqrt(SawPitman * SawPitman - SawCrank * SawCrank * sin * sin) - SawPitman;
-            float swing = Mathf.Asin(-SawCrank * sin / SawPitman) * Mathf.Rad2Deg;
-            Part("machines/saw_sash", placed * Matrix4x4.Translate(new Vector3(0f, lift, 0f)), built);
-            Part("machines/saw_pitman", placed * Matrix4x4.Translate(new Vector3(SawPinX, SawPitman + lift, 0f)) * Matrix4x4.Rotate(Quaternion.AngleAxis(swing, Vector3.right)), built);
-
-            _feed.TryGetValue(e, out float fed);
-            if (ForceFeed.HasValue) fed = ForceFeed.Value;
-            else if (worked)
-            {
-                // Powered, it feeds on the up stroke; unpowered, the sawyer can only inch it along.
-                // A log goes through in about six strokes.
-                fed += speed > 0f ? dt * speed * 0.2f * Mathf.Max(0f, -sin) : dt * 0.05f;
-                if (fed > FeedLength) fed -= FeedLength;
-                _feed[e] = fed;
-            }
-            float carriageZ = FeedLength * 0.5f - fed;
-            Matrix4x4 carriage = placed * Matrix4x4.Translate(new Vector3(0f, 0f, carriageZ));
-            Part("machines/saw_carriage", carriage, built);
-            if (!worked)
-            {
-                Sawyers.Remove(e);
-                return;
-            }
-            VoxArt.Draw("machines/saw_log", carriage);
-            // The kerf: a dark slit along the part of the log the blade has been through.
-            const float half = 1.15f; // the log's half length
-            float cutFrom = carriageZ - half, cutTo = Mathf.Min(0f, carriageZ + half);
-            if (cutTo > cutFrom)
-                Cubes.Draw(placed * Matrix4x4.TRS(new Vector3(0f, 1.1f, (cutFrom + cutTo) * 0.5f), Quaternion.identity,
-                    new Vector3(0.035f, 0.76f, cutTo - cutFrom + 0.01f)), Cozy.Hex(0x5E4430), false);
-            // The sawyer walks behind the log between the rails, hands on its end (they reach
-            // 1.4 blocks ahead, past the beard), until a step more would take them into the saw's
-            // frame; there they let it go on alone.
-            float stand = Mathf.Max(carriageZ + half + 1.4f, SawyerClosest);
-            Sawyers[e] = new Sawyer
-            {
-                Spot = placed * Matrix4x4.TRS(new Vector3(0f, -0.5f, stand), Quaternion.Euler(0f, 180f, 0f), Vector3.one),
-                Fed = Mathf.Min(fed, FeedLength * 0.5f + half + 1.4f - SawyerClosest),
-                Contact = carriageZ + half + 1.4f >= SawyerClosest,
-            };
-            if (speed <= 0f || sin <= 0f) return;
-            for (int i = 0; i < 6; i++)
-            {
-                float life = Mathf.Repeat(time * 1.8f + i / 6f, 1f);
-                Vector3 p = new Vector3(Mathf.Sin(i * 2.1f + time) * 0.15f, 0.7f - life * 1.1f, 0.12f + Mathf.Cos(i * 1.7f) * 0.1f);
-                // Square specks, shrinking in a step as they fall.
-                CubeFx.Add(placed.MultiplyPoint3x4(p), life < 0.5f ? 0.05f : 0.035f, Sawdust, false);
-            }
-        }
-
-        static readonly Color Sawdust = Cozy.Hex(0xF0DA9C), Grain = Cozy.Hex(0xE8C770), Flour = Cozy.Hex(0xF6EFE2);
+        static readonly Color Grain = Cozy.Hex(0xE8C770), Flour = Cozy.Hex(0xF6EFE2);
 
         /// <summary>The millstone at work: grain trickles from the shoe into the runner's eye and
         /// flour runs from the spout into the sack.</summary>

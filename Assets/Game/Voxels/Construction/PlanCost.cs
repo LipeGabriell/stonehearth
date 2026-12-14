@@ -38,7 +38,7 @@ namespace Hearth.Voxels.Construction
             }
         }
 
-        /// <summary>"120 tábuas (tem 80) · 40 pedras (tem 200)".</summary>
+        /// <summary>"30 toras (tem 20) · 40 pedras (tem 200)".</summary>
         public string Describe()
         {
             var text = new StringBuilder();

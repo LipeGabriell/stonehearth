@@ -15,7 +15,7 @@ namespace Hearth.Voxels.Construction
     }
 
     /// <summary>A column of scaffolding the site put up to reach high work. Cells Base.y up to
-    /// Base.y + Height - 1. Costs one plank while it stands; the plank comes back when it is taken down.</summary>
+    /// Base.y + Height - 1. Costs one log while it stands; the log comes back when it is taken down.</summary>
     [InternalBufferCapacity(4)]
     /// <summary>A window or door a room's plan leaves open: its lower cell (in the wall) and which
     /// way is out (an orientation, as placed parts use). Put in when the room is finished.</summary>
@@ -49,7 +49,7 @@ namespace Hearth.Voxels.Construction
         /// <summary>The next voxels have nothing under or beside them yet (normal mid-build; rare as a final state).</summary>
         WaitingForSupport,
         NoMaterial,
-        /// <summary>The work is too high and there is no plank for scaffolding.</summary>
+        /// <summary>The work is too high and there is no log for scaffolding.</summary>
         NoScaffoldMaterial,
         /// <summary>Too high to reach and no free column next to it for scaffolding.</summary>
         Unreachable,
@@ -106,7 +106,7 @@ namespace Hearth.Voxels.Construction
         {
             BlockReason.WaitingForSupport => "sem apoio",
             BlockReason.NoMaterial => "falta material",
-            BlockReason.NoScaffoldMaterial => "falta tábua para andaime",
+            BlockReason.NoScaffoldMaterial => "falta tora para andaime",
             BlockReason.Unreachable => "fora de alcance, sem lugar para andaime",
             BlockReason.TreeInTheWay => "uma árvore no caminho: falta cortá-la",
             _ => "",

@@ -261,7 +261,6 @@ PART_ICONS = {
     "HandCrank": [("crank_base", (0, 0, 0)), ("crank_arm", (0, 0, 0))],
     "WaterWheel": [("waterwheel", (0, 0, 0)), ("waterwheel_end_pos", (0, 0, 0)), ("waterwheel_end_neg", (0, 0, 0))],
     "Millstone": [("millstone", (0, 0, 0)), ("mill_crown", (0, 0, 0))],
-    "Sawmill": [("sawmill", (0, 0, 0))],
     "ChainSprocket": [("shaft", (0, 0, 0)), ("chain_sprocket", (0, 0, 0))],
     "Fence": [("fence_j5", (0, 0, 0))],
     "Window": [("window_frame", (0, 0, 0))],

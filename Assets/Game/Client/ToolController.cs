@@ -78,7 +78,7 @@ namespace Hearth.Client
         const int FenceSpan = 18;
 
         /// <summary>Shift held with the fence: press where one corner goes, drag, let go at the other;
-        /// a fence piece goes on every cell round the edge (planned: the villagers bring the planks).</summary>
+        /// a fence piece goes on every cell round the edge (planned: the villagers bring the logs).</summary>
         void FenceRectangle(Mouse m, int3 feet, bool overUi)
         {
             if (!_fenceFrom.HasValue)

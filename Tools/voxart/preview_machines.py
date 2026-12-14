@@ -56,20 +56,6 @@ def gearbox_scene():
     return merge(*parts)
 
 
-def sawmill_scene(theta=1.1, feed=6):
-    """The frame saw with its crank at angle theta and the carriage fed some way in."""
-    import math
-    r, L = world.SAW_R, world.SAW_L
-    s = r * math.cos(theta) + math.sqrt(L * L - (r * math.sin(theta)) ** 2) - L
-    phi = math.asin(-r * math.sin(theta) / L)
-    return merge((world.sawmill(), (0, 0, 0)),
-                 (rot_x(world.saw_crank(), theta), (0, 0, 0)),
-                 (world.saw_sash(), (0, round(s), 0)),
-                 (rot_x(world.saw_pitman(), phi), (world.SAW_PIN_X, L + round(s), 0)),
-                 (world.saw_carriage(), (0, 0, feed)),
-                 (world.saw_log(), (0, 0, feed)))
-
-
 def shots():
     return [
         ("Roda d'água", merge((world.waterwheel(), (0, 0, 0)), (world.waterwheel_end(1), (0, 0, 0)), (world.waterwheel_end(-1), (0, 0, 0))), 5),
@@ -79,7 +65,6 @@ def shots():
                                       (world.waterwheel_join(-1), (20, 0, 0)), (world.waterwheel_end(1), (20, 0, 0))), 4),
         ("Moinho (coroa move a mó)", merge((world.millstone(), (0, 0, 0)), (world.millstone_runner(), (0, 0, 0)),
                                            (world.mill_crown(), (0, 0, 0)), (world.shaft(), (-20, 0, 0))), 6),
-        ("Serra de quadro", sawmill_scene(), 5),
         ("Caixa de engrenagem (com eixos)", gearbox_scene(), 10),
         ("Manivela", merge((world.crank_base(), (0, 0, 0)), (world.crank_arm(), (0, 0, 0))), 14),
     ]

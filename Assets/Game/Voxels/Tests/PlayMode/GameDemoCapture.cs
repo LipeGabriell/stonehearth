@@ -1709,30 +1709,6 @@ namespace Hearth.Voxels.Tests
                 }
             }
             Assert.IsTrue(found, "open ground for the lineup");
-            // A second open patch, for a sawmill (3 x 5 blocks) at work.
-            int3 sawSpot = default;
-            Entity saw = Entity.Null;
-            bool sawFound = false;
-            for (int r = 12; r <= 60 && !sawFound; r += 2)
-            for (int dz = -r; dz <= r && !sawFound; dz += 2)
-            for (int dx = -r; dx <= r && !sawFound; dx += 2)
-            {
-                if (math.max(math.abs(dx), math.abs(dz)) != r) continue;
-                for (int dy = -3; dy <= 3 && !sawFound; dy++)
-                {
-                    int3 f = spot + new int3(dx, dy, dz);
-                    if (math.abs(f.x - spot.x) < 10 && math.abs(f.z - spot.z) < 12) continue;
-                    bool ok = true;
-                    for (int x = -3; x <= 3 && ok; x++)
-                    for (int z = -4; z <= 4 && ok; z++)
-                    {
-                        int3 p = f + new int3(x, 0, z);
-                        ok = reader.IsLoaded(p) && reader.IsSolid(p - new int3(0, 1, 0));
-                        for (int h = 0; h < 5 && ok; h++) ok = reader.Block(p + new int3(0, h, 0)) == BlockIds.Air;
-                    }
-                    if (ok) { sawSpot = f; sawFound = true; }
-                }
-            }
 
             Profession[] jobs = { Profession.Worker, Profession.Woodcutter, Profession.Miner, Profession.Farmer, Profession.Carpenter, Profession.Cook, Profession.Worker, Profession.Farmer };
             uint[] looks = { 0x00000000u, 0x00001111u, 0x00002202u, 0x00003323u, 0x00004434u, 0x00009140u, 0x0000A251u, 0x0000F362u };
@@ -1773,9 +1749,7 @@ namespace Hearth.Voxels.Tests
             MechanicsApi.TryPlace(em, PartKind.Shaft, spot + new int3(-2, 0, 3), 2, out _, built: true, check: false);
             MechanicsApi.TryPlace(em, PartKind.Millstone, spot + new int3(1, 0, 2), 0, out _, built: true, check: false);
             MechanicsApi.TryPlace(em, PartKind.WaterWheel, spot + new int3(5, 2, 2), 0, out _, built: true, check: false);
-            if (sawFound)
-                MechanicsApi.TryPlace(em, PartKind.Sawmill, sawSpot, 0, out saw, built: true, check: false);
-            Item[] goods = { Item.Log, Item.Plank, Item.Stone, Item.Grain, Item.Flour, Item.Bread, Item.Berries, Item.Axe };
+            Item[] goods = { Item.Log, Item.Stone, Item.Grain, Item.Flour, Item.Bread, Item.Berries, Item.Axe };
             for (int i = 0; i < goods.Length; i++)
                 StockpileOps.Drop(em, goods[i], 3 + i * 2, spot + new int3(-6 + i * 2 - (i >= 7 ? 1 : 0), 0, 5));
 
@@ -1812,37 +1786,7 @@ namespace Hearth.Voxels.Tests
             rig.SetView(200f, 32f, 6f);
             for (int i = 0; i < 50; i++) yield return null;
             yield return Capture("voxart-mill.png");
-            if (sawFound)
-            {
-                rig.JumpTo(new Vector3(sawSpot.x + 0.5f, sawSpot.y + 0.8f, sawSpot.z + 0.5f));
-                rig.SetView(140f, 28f, 9f);
-                for (int i = 0; i < 70; i++) yield return null;
-                yield return Capture("voxart-sawmill.png");
-            }
             // Short frame sequences of the machines at work, for animated previews (GIFs).
-            if (sawFound)
-            {
-                // A villager at the saw (the clock stopped, so it stays at it), pushing the log.
-                Entity sawyer = lineup[1];
-                VillagerBody before = em.GetComponentData<VillagerBody>(sawyer);
-                void Saw()
-                {
-                    VillagerBody b = em.GetComponentData<VillagerBody>(sawyer);
-                    b.Position = new float3(sawSpot.x + 0.5f, sawSpot.y, sawSpot.z + 3.5f);
-                    b.Working = true;
-                    em.SetComponentData(sawyer, b);
-                    em.SetComponentData(sawyer, new VillagerTask { Kind = TaskKind.Craft, Entity = saw, Target = sawSpot, Timer = 9999f });
-                }
-                Saw();
-                rig.JumpTo(new Vector3(sawSpot.x + 0.5f, sawSpot.y + 0.8f, sawSpot.z + 0.5f));
-                rig.SetView(140f, 26f, 7.5f);
-                yield return Record("anim-sawmill", 75, Saw);
-                rig.JumpTo(new Vector3(sawSpot.x + 0.5f, sawSpot.y + 1.3f, sawSpot.z + 1.2f));
-                rig.SetView(250f, 36f, 11f);
-                yield return Record("anim-sawyer", 90, Saw);
-                em.SetComponentData(sawyer, before);
-                em.SetComponentData(sawyer, new VillagerTask { Kind = TaskKind.Wander, Timer = 9999f });
-            }
             rig.JumpTo(new Vector3(spot.x + 1.5f, spot.y + 0.3f, spot.z + 2.5f));
             rig.SetView(200f, 36f, 5f);
             yield return Record("anim-mill", 60);

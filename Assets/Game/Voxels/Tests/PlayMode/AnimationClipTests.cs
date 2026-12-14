@@ -17,8 +17,7 @@ namespace Hearth.Voxels.Tests
     /// <summary>
     /// The voxel art must not clip through itself while it moves: every machine at work, a
     /// villager of each trade working, carrying, sleeping (on the floor and in bed) and standing,
-    /// villagers working at stations where the game puts them, and a sawyer pushing a log all
-    /// the way through the saw, all on a real floor, are drawn for a few seconds of animation. No
+    /// villagers working at stations where the game puts them, all on a real floor, are drawn for a few seconds of animation. No
     /// model may have a voxel inside a voxel of another (apart from the few joints made to touch)
     /// or inside the ground, and every object's art must stay inside the blocks it holds on the
     /// building grid (which must be free to place it).
@@ -43,14 +42,12 @@ namespace Hearth.Voxels.Tests
         }
 
         /// <summary>How many voxels two models of one thing may share because they are made to touch:
-        /// a pin in its eye, pegs of gears in mesh, a tool in the hand, the blade in the log it cuts.</summary>
+        /// a pin in its eye, pegs of gears in mesh, a tool in the hand.</summary>
         static int Allowed(string a, string b)
         {
             bool Is(string x, string y) => (a == x && b == y) || (a == y && b == x);
-            if (Is("machines/saw_pitman", "machines/saw_crank") || Is("machines/saw_pitman", "machines/saw_sash")) return 3;
             if (Is("machines/mill_crown", "machines/millstone_runner")) return 3;
             if (Is("machines/gear_crown", "machines/gear_crown")) return 3;
-            if (Is("machines/saw_sash", "machines/saw_log")) return 16; // the blade, through the cut
             bool hand = a.StartsWith("villager/hand") || b.StartsWith("villager/hand");
             bool tool = a.StartsWith("villager/tool_") || b.StartsWith("villager/tool_");
             return hand && tool ? int.MaxValue : 0;
@@ -139,8 +136,6 @@ namespace Hearth.Voxels.Tests
             Put(PartKind.Gearbox, new int3(4, 0, 0), 0, 1 << 4);
             Put(PartKind.Shaft, new int3(1, 0, 6));
             Entity mill = Put(PartKind.Millstone, new int3(3, 0, 6));
-            Put(PartKind.Shaft, new int3(-1, 0, 12));
-            Entity saw = Put(PartKind.Sawmill, new int3(1, 0, 12));
             Put(PartKind.WaterWheel, new int3(12, 3, 0));
             Put(PartKind.Shaft, new int3(13, 3, 0));
             for (int x = 20; x <= 22; x++) Put(PartKind.WaterWheel, new int3(x, 3, -4)); // three in a row: one wide wheel
@@ -158,7 +153,7 @@ namespace Hearth.Voxels.Tests
 
             // Villagers: one of each trade at work, two carrying, one asleep on the floor and one in
             // bed, one standing, a trader; one at each station where the game puts them to work (a
-            // free cell beside it, facing it); and a sawyer at the saw.
+            // free cell beside it, facing it).
             Profession[] jobs = { Profession.Worker, Profession.Woodcutter, Profession.Miner, Profession.Farmer, Profession.Carpenter, Profession.Cook, Profession.Fisher };
             var poses = new List<(Entity v, float3 at, float heading, bool working, bool sleeping, int carry, Entity station)>();
             for (int i = 0; i < jobs.Length; i++)
@@ -258,7 +253,6 @@ namespace Hearth.Voxels.Tests
             Entity cheerer = ColonySetup.SpawnVillager(em, "Festa", o, Profession.Farmer, 32u);
             poses.Add((cheerer, o + new float3(32.5f, 0, 17.5f), 0f, false, false, -1, Entity.Null));
             float cheered = -99f;
-            Entity sawyer = ColonySetup.SpawnVillager(em, "Serrador", o, Profession.Carpenter, 16u);
             void Pose()
             {
                 if (Time.time - cheered >= VillagerModel.CheerSeconds) { VillagerModel.Cheer(cheerer, Time.time); cheered = Time.time; }
@@ -276,11 +270,6 @@ namespace Hearth.Voxels.Tests
                     if (em.HasComponent<Carrying>(p.v))
                         em.SetComponentData(p.v, new Carrying { Item = p.carry < 0 ? Item.Log : (Item)p.carry, Count = p.carry < 0 ? 0 : 1 });
                 }
-                VillagerBody s = em.GetComponentData<VillagerBody>(sawyer);
-                s.Position = (float3)(o + new int3(1, 0, 16));
-                s.Working = true;
-                em.SetComponentData(sawyer, s);
-                em.SetComponentData(sawyer, new VillagerTask { Kind = TaskKind.Craft, Entity = saw, Target = o + new int3(1, 0, 12), Timer = 9999f });
             }
 
             ObjectArtRenderSystem.ShowWork = true;
@@ -290,8 +279,7 @@ namespace Hearth.Voxels.Tests
             Time.captureFramerate = 15;
             for (int i = 0; i < 10; i++) { Pose(); yield return null; }
 
-            // Six seconds of animation (more than a turn of the axles and several work strokes),
-            // the saw's log fed from one end to the other meanwhile.
+            // Six seconds of animation (more than a turn of the axles and several work strokes).
             const int frames = 90;
             var worst = new Dictionary<string, (int voxels, int frames, string where)>();
             ClipProbe.Frame.Clear();

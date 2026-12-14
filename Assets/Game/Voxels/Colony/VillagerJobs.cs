@@ -88,7 +88,7 @@ namespace Hearth.Village
             if (TryTakeLantern(v)) return;
             if (carried.Count > 0)
             {
-                bool material = carried.Item == Item.Plank || carried.Item == Item.Stone;
+                bool material = carried.Item == Item.Log || carried.Item == Item.Stone;
                 if (mayBuild && material && TryBuild(v)) return;
                 if (TryStore(v)) return;
             }
@@ -2122,7 +2122,7 @@ namespace Hearth.Village
                 if (canScaffold)
                 {
                     bool newTower = scaffold.TowerIndex < 0;
-                    if (newTower && !Available(v, Item.Plank, 1))
+                    if (newTower && !Available(v, Item.Log, 1))
                     {
                         _construction.ReportBlocked(site, BlockReason.NoScaffoldMaterial, firstStuck);
                         continue;
@@ -2135,7 +2135,7 @@ namespace Hearth.Village
                         Target = scaffold.TowerBase,
                         Count = scaffold.TowerTop,
                         Index = scaffold.TowerIndex,
-                        Item = Item.Plank,
+                        Item = Item.Log,
                         Step = newTower ? (byte)0 : (byte)2,
                     }, "montando andaime");
                     return true;
@@ -2217,7 +2217,6 @@ namespace Hearth.Village
             BlockIds.Clay => Item.Clay,
             BlockIds.ClayBrick => Item.ClayBrick,
             BlockIds.Log => Item.Log,
-            BlockIds.Planks => Item.Plank,
             _ => null,
         };
 
@@ -2233,7 +2232,7 @@ namespace Hearth.Village
             bool newTower = task.Index < 0;
             if (task.Step <= 1)
             {
-                if (newTower && !Fetch(v, ref task, Item.Plank, 1)) return;
+                if (newTower && !Fetch(v, ref task, Item.Log, 1)) return;
                 Next(v, ref task, 2);
                 return;
             }
@@ -2252,7 +2251,7 @@ namespace Hearth.Village
             if (newTower)
             {
                 Carrying c = Carried(v);
-                if (c.Item != Item.Plank || c.Count <= 0) { Next(v, ref task, 0); return; }
+                if (c.Item != Item.Log || c.Count <= 0) { Next(v, ref task, 0); return; }
                 SetCarried(v, c.Item, c.Count - 1);
             }
             _construction.CompleteScaffold(task.Entity, new ConstructionSystem.SiteWork
@@ -2282,9 +2281,9 @@ namespace Hearth.Village
                 if (!towers[i].Base.Equals(task.Target)) continue;
                 _construction.CompleteTakeDown(task.Entity, i);
                 Carrying c = Carried(v);
-                if (c.Count > 0 && c.Item != Item.Plank)
+                if (c.Count > 0 && c.Item != Item.Log)
                     StockpileOps.Drop(em, c.Item, c.Count, em.GetComponentData<VillagerBody>(v).Feet);
-                SetCarried(v, Item.Plank, (c.Item == Item.Plank ? c.Count : 0) + 1);
+                SetCarried(v, Item.Log, (c.Item == Item.Log ? c.Count : 0) + 1);
                 break;
             }
             Finish(v);

@@ -266,7 +266,7 @@ namespace Hearth.Voxels.Tests
             EntityManager em = world.EntityManager;
             Entity colony = Colony.Ensure(em);
             Entity town = em.CreateEntity(typeof(Town));
-            var t = new Town { Relation = 0.3f, Produces1 = Item.Stone, Produces2 = Item.Log, Wants1 = Item.Bread, Wants2 = Item.Plank };
+            var t = new Town { Relation = 0.3f, Produces1 = Item.Stone, Produces2 = Item.Log, Wants1 = Item.Bread, Wants2 = Item.Chair };
             t.Name.CopyFromTruncated("Pedravale");
             em.SetComponentData(town, t);
             Assert.IsFalse(Trade.CanSignTreaty(t), "not offered below the friendship threshold");
@@ -435,7 +435,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(arrived, "the trader walked to the banner");
 
             int coins = em.GetComponentData<Treasury>(Colony.Ensure(em)).Coins;
-            Assert.IsTrue(Trade.Sell(em, town, Item.Plank, 5), "sell planks");
+            Assert.IsTrue(Trade.Sell(em, town, Item.Log, 5), "sell logs");
             int afterSale = em.GetComponentData<Treasury>(Colony.Ensure(em)).Coins;
             Assert.Greater(afterSale, coins);
             Assert.IsTrue(Trade.Buy(em, town, t.Produces1, 1), "buy the town's speciality");
