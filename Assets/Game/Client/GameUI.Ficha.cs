@@ -726,24 +726,29 @@ namespace Hearth.Client
             }
         }
 
-        // ------------------------------------------------------------------ the trade grid
+        // ------------------------------------------------------------------ the trade tree
 
-        /// <summary>The trades as tiles over the sheet, six a row: icon, name and an aptitude bar;
-        /// the current one's name in mel, the picked one bracketed, the ones without their tool in
-        /// the stock (or not open to them) dimmed with a lock. The stamp makes the change.</summary>
+        /// <summary>
+        /// The trades as a tree, the way Stonehearth shows its jobs: the worker at the root, the
+        /// basic trades in a row under it, and each advanced trade hanging below the one it grows
+        /// from, with the level that one must reach. A tile shows the icon, the name, the level the
+        /// villager has in it (if any) and an aptitude bar; the current trade's name in mel, the
+        /// picked one bracketed, the closed ones dimmed with a lock. Below, what the change means
+        /// for the picked trade (experience from nothing, or the old experience back), and the stamp.
+        /// </summary>
         VisualElement JobGrid(EntityManager em, Entity v, in Villager villager)
         {
             var layer = new VisualElement();
             layer.style.position = Position.Absolute;
             layer.style.left = layer.style.right = layer.style.top = layer.style.bottom = 0;
-            // A click beside the grid puts it away.
+            // A click beside the tree puts it away.
             layer.RegisterCallback<ClickEvent>(e => { if (e.target == layer) { _jobGrid = false; RenderWindow(); } });
 
             var panel = Cozy.Column();
             panel.style.position = Position.Absolute;
             panel.style.right = 26;
-            panel.style.top = 190;
-            panel.style.width = 640;
+            panel.style.top = 110;
+            panel.style.width = 830;
             panel.style.backgroundColor = Cozy.Madeira;
             Cozy.Border(panel, Cozy.Moldura, 4f);
             var head = Cozy.Row(0);
@@ -756,7 +761,7 @@ namespace Hearth.Client
             head.style.borderBottomColor = Cozy.Moldura;
             head.style.paddingLeft = 14;
             head.style.paddingRight = 6;
-            Label title = Cozy.Title("Trocar de ofício", 17f);
+            Label title = Cozy.Title($"Árvore de ofícios · {villager.Name}", 17f);
             title.style.flexGrow = 1;
             title.style.paddingTop = title.style.paddingBottom = 0;
             head.Add(title);
@@ -769,9 +774,6 @@ namespace Hearth.Client
             var body = Cozy.Column();
             body.style.paddingLeft = body.style.paddingRight = 16;
             body.style.paddingTop = body.style.paddingBottom = 14;
-            var grid = Cozy.Row(0);
-            grid.style.flexWrap = Wrap.Wrap;
-            grid.style.marginBottom = 12;
             ColonyStock stock = em.GetComponentData<ColonyStock>(Colony.Ensure(em));
             TradeExperience kept = em.HasComponent<TradeExperience>(v) ? em.GetComponentData<TradeExperience>(v) : default;
             bool masonsBench = false;
@@ -779,64 +781,145 @@ namespace Hearth.Client
             using (var parts = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity part in parts)
                     if (em.GetComponentData<MechanicalPart>(part).Kind == PartKind.MasonBench && MechanicsSystem.IsBuilt(em, part)) { masonsBench = true; break; }
-            int column = 0;
-            bool pickOpen = true;
-            for (int p = 0; p < Professions.Count; p++)
+            Villager self = villager;
+            bool Shown(Profession p) => Professions.Selectable(p) && Deeds.Known(em, p);
+            string Missing(Profession p) =>
+                p != self.Profession && Professions.Tool(p, out Item tool) && stock.Get(tool) <= 0 ? "falta " + ItemCatalog.Name(tool).ToLowerInvariant() + " no estoque" : null;
+            string Rule(Profession p) => p == self.Profession ? null : Professions.Requirement(p, self, kept, masonsBench);
+
+            VisualElement Tile(Profession prof)
             {
-                var prof = (Profession)p;
-                if (!Professions.Selectable(prof)) continue;
-                if (!Deeds.Known(em, prof)) continue;
-                bool current = villager.Profession == prof;
-                string missing = null;
-                if (!current && Professions.Tool(prof, out Item tool) && stock.Get(tool) <= 0) missing = "falta " + ItemCatalog.Name(tool).ToLowerInvariant() + " no estoque";
-                string rule = current ? null : Professions.Requirement(prof, villager, kept, masonsBench);
+                bool current = self.Profession == prof;
+                string missing = Missing(prof), rule = Rule(prof);
                 bool locked = missing != null || rule != null;
-                if (prof == _jobPick && locked) pickOpen = false;
                 Profession chosen = prof;
-                VisualElement tile = Cozy.Tile(92f, 0f, locked ? null : () => { _jobPick = chosen; RenderWindow(); }, chosen: prof == _jobPick, off: locked);
-                tile.style.marginRight = column < 5 ? 8 : 0;
-                tile.style.marginBottom = 8;
-                tile.style.paddingTop = 8;
-                VisualElement icon = Cozy.ProfessionIcon(prof, 28f);
+                VisualElement tile = Cozy.Tile(84f, 0f, () => { _jobPick = chosen; RenderWindow(); }, chosen: prof == _jobPick, off: locked);
+                tile.style.paddingTop = 6;
+                tile.style.paddingBottom = 4;
+                VisualElement icon = Cozy.ProfessionIcon(prof, 26f);
                 icon.style.marginRight = 0;
                 tile.Add(icon);
-                Label name = Cozy.Txt(Professions.Name(prof), 12f, current ? Cozy.Mel : Cozy.Creme);
-                name.style.marginTop = 4;
-                name.style.marginBottom = 5;
+                Label name = Cozy.Txt(Professions.Name(prof), 11f, current ? Cozy.Mel : Cozy.Creme);
+                name.style.marginTop = 3;
                 tile.Add(name);
-                tile.Add(Cozy.Meter(villager.Stats.Aptitude(prof) / 100f, Cozy.Ceu, 6f, 64f));
+                int xp = Professions.ExperienceIn(prof, self, kept);
+                Label level = Cozy.Txt(xp > 0 ? Professions.LevelName(xp) : "-", 10f, Cozy.CremeSuave);
+                level.style.marginBottom = 3;
+                tile.Add(level);
+                tile.Add(Cozy.Meter(self.Stats.Aptitude(prof) / 100f, Cozy.Ceu, 5f, 60f));
                 if (locked)
                 {
-                    VisualElement lockIcon = Cozy.Icon("icons/cadeado", Cozy.Creme, 14f);
+                    VisualElement lockIcon = Cozy.Icon("icons/cadeado", Cozy.Creme, 13f);
                     lockIcon.style.position = Position.Absolute;
                     lockIcon.style.right = 3;
                     lockIcon.style.top = 3;
                     tile.Add(lockIcon);
                 }
-                int xp = current ? villager.Experience : kept.Get(prof);
-                tile.tooltip = $"{Professions.Name(prof)} · aptidão {Mathf.RoundToInt(villager.Stats.Aptitude(prof))}"
+                tile.tooltip = $"{Professions.Name(prof)} · aptidão {Mathf.RoundToInt(self.Stats.Aptitude(prof))}"
                                + (xp > 0 ? $" · experiência {xp} ({Professions.LevelName(xp)})" : "")
                                + (current ? " · ofício atual" : "")
-                               + (missing != null ? " · " + missing : rule != null ? " · " + rule : "");
-                grid.Add(tile);
-                column = (column + 1) % 6;
+                               + (rule != null ? " · " + rule : missing != null ? " · " + missing : "");
+                return tile;
             }
-            body.Add(grid);
+
+            // A short stalk under a tile, with the level the trade above must reach.
+            VisualElement Stalk(Profession child)
+            {
+                var stalk = Cozy.Column();
+                stalk.style.alignItems = Align.Center;
+                var line = new VisualElement();
+                line.style.width = 3;
+                line.style.height = 8;
+                line.style.backgroundColor = Cozy.Moldura;
+                stalk.Add(line);
+                int level = Professions.ParentLevel(child);
+                stalk.Add(Cozy.Txt(level >= 2 ? "especialista" : "experiente", 10f, Cozy.CremeSuave));
+                var line2 = new VisualElement();
+                line2.style.width = 3;
+                line2.style.height = 6;
+                line2.style.backgroundColor = Cozy.Moldura;
+                stalk.Add(line2);
+                return stalk;
+            }
+
+            void Branch(VisualElement column, Profession prof)
+            {
+                column.Add(Tile(prof));
+                for (int c = 0; c < Professions.Count; c++)
+                {
+                    var child = (Profession)c;
+                    if (child == prof || Professions.Parent(child) != prof || !Shown(child)) continue;
+                    column.Add(Stalk(child));
+                    Branch(column, child);
+                }
+            }
+
+            // The root, the rail under it, then a column per basic trade.
+            var root = Cozy.Row(0);
+            root.style.justifyContent = Justify.Center;
+            root.style.marginBottom = 0;
+            root.Add(Tile(Profession.Worker));
+            body.Add(root);
+            var trunk = new VisualElement();
+            trunk.style.alignSelf = Align.Center;
+            trunk.style.width = 3;
+            trunk.style.height = 10;
+            trunk.style.backgroundColor = Cozy.Moldura;
+            body.Add(trunk);
+            var rail = new VisualElement();
+            rail.style.height = 3;
+            rail.style.marginLeft = rail.style.marginRight = 42;
+            rail.style.backgroundColor = Cozy.Moldura;
+            body.Add(rail);
+            var columns = Cozy.Row(0);
+            columns.style.alignItems = Align.FlexStart;
+            columns.style.justifyContent = Justify.SpaceBetween;
+            columns.style.marginBottom = 12;
+            for (int p = 0; p < Professions.Count; p++)
+            {
+                var prof = (Profession)p;
+                if (prof == Profession.Worker || Professions.Parent(prof) != Profession.Worker || !Shown(prof)) continue;
+                var column = Cozy.Column();
+                column.style.alignItems = Align.Center;
+                var drop = new VisualElement();
+                drop.style.width = 3;
+                drop.style.height = 8;
+                drop.style.backgroundColor = Cozy.Moldura;
+                column.Add(drop);
+                Branch(column, prof);
+                columns.Add(column);
+            }
+            body.Add(columns);
+
+            // What changing to the picked trade means.
+            Profession pick = _jobPick;
+            string pickMissing = Missing(pick), pickRule = Rule(pick);
+            bool pickOpen = pickMissing == null && pickRule == null;
+            int pickXp = Professions.ExperienceIn(pick, self, kept);
+            string about;
+            if (pick == self.Profession) about = $"{Professions.Name(pick)} é o ofício atual ({self.Experience} de experiência, {Professions.LevelName(self.Experience)}).";
+            else if (pickRule != null) about = $"{Professions.Name(pick)}: {pickRule}.";
+            else if (pickMissing != null) about = $"{Professions.Name(pick)}: {pickMissing}.";
+            else if (pickXp > 0) about = $"Volta a ser {Professions.Name(pick).ToLowerInvariant()}: retoma {pickXp} de experiência ({Professions.LevelName(pickXp)}). O ofício atual guarda o que já aprendeu.";
+            else about = $"Vira {Professions.Name(pick).ToLowerInvariant()} começando do zero. O ofício atual guarda o que já aprendeu, caso volte a ele.";
+            Label detail = Cozy.Txt(about, 12f, pickOpen ? Cozy.Creme : Cozy.Telha, wrap: true);
+            detail.style.marginBottom = 8;
+            body.Add(detail);
+
             var foot = Cozy.Row(0);
             foot.style.marginBottom = 0;
-            VisualElement legend = Cozy.Chip("falta a ferramenta", Cozy.ChipKind.Outline, "icons/cadeado", Cozy.Creme);
+            VisualElement legend = Cozy.Chip("fechado: falta ferramenta ou nível", Cozy.ChipKind.Outline, "icons/cadeado", Cozy.Creme);
             legend.style.marginRight = 6;
             foot.Add(legend);
             foot.Add(Cozy.Chip("barra: aptidão", Cozy.ChipKind.Outline));
             foot.Add(Cozy.Grow());
-            Entity self = v;
-            Profession pick = _jobPick;
+            Entity who = v;
             foot.Add(Cozy.Stamp("Trocar", () =>
             {
-                if (Em.Exists(self)) Em.SetComponentData(self, new ProfessionRequest { Wanted = pick, Pending = true });
+                if (Em.Exists(who)) Em.SetComponentData(who, new ProfessionRequest { Wanted = pick, Pending = true });
                 _jobGrid = false;
                 RenderWindow();
-            }, pickOpen && pick != villager.Profession));
+            }, pickOpen && pick != self.Profession));
             body.Add(foot);
             panel.Add(body);
             layer.Add(panel);

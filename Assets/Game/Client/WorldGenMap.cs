@@ -33,7 +33,11 @@ namespace Hearth.Client
         readonly float3[] _topColors;
 
         // Overlays.
-        int2? _scan, _best, _home;
+        int2? _scan, _best, _home, _view;
+        bool _regions;
+
+        /// <summary>The world preview splits the map in a 3×3 grid of regions (Noroeste … Sudeste).</summary>
+        public const int RegionsPerSide = 3;
         int2 _loadMin, _loadMax;
         bool _showLoad;
         bool[] _loaded;
@@ -208,10 +212,40 @@ namespace Hearth.Client
             Present();
         }
 
+        /// <summary>Where the camera will start (the world preview), or none.</summary>
+        public void SetView(int2? voxel)
+        {
+            _view = voxel;
+            Present();
+        }
+
+        /// <summary>Show the grid of regions, the one holding the view lit up.</summary>
+        public void ShowRegions(bool on)
+        {
+            _regions = on;
+            Present();
+        }
+
+        /// <summary>The region (0..2 on each axis) a voxel falls in.</summary>
+        public static int2 RegionOf(int2 voxel, int2 sizeInVoxels) => math.clamp(voxel * RegionsPerSide / math.max(sizeInVoxels, 1), 0, RegionsPerSide - 1);
+
         void Present()
         {
             System.Array.Copy(_base, _shown, _base.Length);
             float t = Time.unscaledTime;
+            if (_regions)
+            {
+                int2 lit = _view.HasValue ? RegionOf(_view.Value, SizeInVoxels) : new int2(-1);
+                for (int y = 0; y < _h; y++)
+                for (int x = 0; x < _w; x++)
+                {
+                    int2 region = math.min(new int2(x * RegionsPerSide / _w, y * RegionsPerSide / _h), RegionsPerSide - 1);
+                    bool line = (x * RegionsPerSide) % _w < RegionsPerSide || (y * RegionsPerSide) % _h < RegionsPerSide;
+                    int i = x + y * _w;
+                    if (line && x > 0 && y > 0) _shown[i] = Color32.Lerp(_shown[i], new Color32(40, 32, 26, 255), 0.55f);
+                    else if (!region.Equals(lit)) _shown[i] = Color32.Lerp(_shown[i], new Color32(40, 32, 26, 255), 0.22f);
+                }
+            }
             if (_showLoad)
             {
                 int2 size = _loadMax - _loadMin + 1;
@@ -244,6 +278,12 @@ namespace Hearth.Client
                 int pulse = 3 + (int)(math.sin(t * 5f) * 1.5f + 1.5f);
                 Marker(_home.Value / Step, pulse, new Color32(211, 139, 106, 255), 2);
                 Dot(_home.Value / Step, new Color32(251, 246, 236, 255));
+            }
+            if (_view.HasValue)
+            {
+                int pulse = 3 + (int)(math.sin(t * 5f) * 1.5f + 1.5f);
+                Marker(_view.Value / Step, pulse, new Color32(251, 246, 236, 255), 2);
+                Dot(_view.Value / Step, new Color32(211, 139, 106, 255));
             }
             Texture.SetPixels32(_shown);
             Texture.Apply(false, false);

@@ -248,7 +248,7 @@ namespace Hearth.Voxels.Mechanics
             PartKind.MarketStall => "barraca de venda",
             PartKind.Forge => "forja",
             PartKind.Anvil => "bigorna",
-            PartKind.MasonBench => "bancada de pedreiro",
+            PartKind.MasonBench => "bancada do artesão de pedra",
             PartKind.TrainingDummy => "boneco de treino",
             PartKind.ApprenticeBench => "bancada de aprendiz",
             PartKind.VillageHearth => "fogueira da vila",

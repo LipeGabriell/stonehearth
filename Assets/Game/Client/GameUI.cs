@@ -310,7 +310,7 @@ namespace Hearth.Client
             {
                 ColonySetup.Origin o = origin;
                 Button b = Cozy.Button(ColonySetup.OriginName(o), () => { ChosenOrigin = o; Redraw(); }, ChosenOrigin == o ? Cozy.Honey : Cozy.CreamDark, 13f);
-                b.tooltip = ColonySetup.OriginDescription(o);
+                b.tooltip = ColonySetup.OriginDescription(o) + "\n" + OriginExtras(o);
                 origins.Add(b);
             }
             card.Add(origins);
@@ -321,11 +321,12 @@ namespace Hearth.Client
             {
                 ColonySetup.StartKit k = kit;
                 Button b = Cozy.Button(ColonySetup.KitName(k), () => { ChosenKit = k; Redraw(); }, ChosenKit == k ? Cozy.Honey : Cozy.CreamDark, 13f);
-                b.tooltip = ColonySetup.KitDescription(k);
+                b.tooltip = ColonySetup.KitDescription(k) + "\n" + KitSummary(k, ChosenOrigin);
                 kits.Add(b);
             }
             card.Add(kits);
             Effect(Capitalised(ColonySetup.KitDescription(ChosenKit)));
+            card.Add(KitContentsView(ChosenKit, ChosenOrigin));
 
             var buttons = Cozy.Row(10);
             buttons.style.marginTop = 18;
@@ -335,6 +336,60 @@ namespace Hearth.Client
             buttons.Add(go);
             card.Add(buttons);
             _menu.Add(card);
+        }
+
+        /// <summary>What a kit brings with an origin, as one line of text (the kit buttons' tooltips).</summary>
+        static string KitSummary(ColonySetup.StartKit kit, ColonySetup.Origin origin)
+        {
+            var parts = new List<string>();
+            foreach ((Item item, int count) in ColonySetup.KitContents(kit, origin, out int coins))
+                parts.Add($"{count} {ItemCatalog.Name(item).ToLowerInvariant()}");
+            return $"Leva: {coins} moedas, " + string.Join(", ", parts) + ".";
+        }
+
+        /// <summary>What an origin adds to any kit (the origin buttons' tooltips).</summary>
+        static string OriginExtras(ColonySetup.Origin origin)
+        {
+            var parts = new List<string>();
+            List<(Item item, int count)> extras = ColonySetup.OriginContents(origin, out int coins);
+            if (coins > 0) parts.Add($"{coins} moedas");
+            foreach ((Item item, int count) in extras) parts.Add($"{count} {ItemCatalog.Name(item).ToLowerInvariant()}");
+            return "Acrescenta ao kit: " + string.Join(", ", parts) + ".";
+        }
+
+        /// <summary>The chosen kit's contents as item icons with counts (the origin's extras
+        /// included), and the coins, wrapped under the kit row.</summary>
+        static VisualElement KitContentsView(ColonySetup.StartKit kit, ColonySetup.Origin origin)
+        {
+            var box = Cozy.Row(4);
+            box.style.flexWrap = Wrap.Wrap;
+            box.style.justifyContent = Justify.Center;
+            box.style.marginTop = 6;
+            box.style.maxWidth = 700;
+            List<(Item item, int count)> items = ColonySetup.KitContents(kit, origin, out int coins);
+            // Same items (an origin adding berries to the kit's) are shown once, summed.
+            var merged = new List<(Item item, int count)>();
+            foreach ((Item item, int count) in items)
+            {
+                int at = merged.FindIndex(m => m.item == item);
+                if (at >= 0) merged[at] = (item, merged[at].count + count);
+                else merged.Add((item, count));
+            }
+            VisualElement Entry(VisualElement icon, string text, string tip)
+            {
+                var e = Cozy.Row(2);
+                e.style.alignItems = Align.Center;
+                e.style.marginRight = 8;
+                e.style.marginBottom = 2;
+                e.Add(icon);
+                e.Add(Cozy.Text(text, 13f, Cozy.WoodDark, bold: true));
+                e.tooltip = tip;
+                return e;
+            }
+            box.Add(Entry(Cozy.Icon("icons/coins", Cozy.Honey, 20f), coins.ToString(), "moedas"));
+            foreach ((Item item, int count) in merged)
+                box.Add(Entry(Cozy.ItemIcon(item, 22f), "×" + count, ItemCatalog.Name(item)));
+            return box;
         }
 
         static string Capitalised(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0]) + s.Substring(1);
@@ -663,6 +718,68 @@ namespace Hearth.Client
             _genDetail = Cozy.Text("", 13f, Cozy.InkSoft);
             _genDetail.style.marginTop = 8;
             card.Add(_genDetail);
+            _menu.Add(card);
+        }
+
+        /// <summary>
+        /// The whole world, painted, before the camp is chosen: the nine regions, the one where the
+        /// camera will start lit and marked. A click on the map moves there (to open land near
+        /// it), and the text says which region it is and what it holds.
+        /// </summary>
+        public void ShowWorldPreview(WorldGenMap map, string region, System.Func<int2, string> moveTo, System.Action go, System.Action back)
+        {
+            _menu.Clear();
+            _menu.style.display = DisplayStyle.Flex;
+            var card = Cozy.Panel(new VisualElement(), 20f);
+            card.style.alignItems = Align.Center;
+            card.Add(Cozy.Banner("O mapa do mundo", 24f));
+            var hint = Cozy.Text("Clique no mapa para começar em outra região. Depois você escolhe, no chão, o lugar do acampamento.", 13f, Cozy.InkSoft);
+            hint.style.whiteSpace = WhiteSpace.Normal;
+            hint.style.maxWidth = 460;
+            hint.style.unityTextAlign = TextAnchor.MiddleCenter;
+            hint.style.marginTop = 6;
+            hint.style.marginBottom = 8;
+            card.Add(hint);
+            var frame = new VisualElement();
+            frame.style.width = frame.style.height = 460;
+            Cozy.Border(frame, Cozy.WoodDark, 3f, 0f);
+            var image = new Image { image = map.Texture, scaleMode = ScaleMode.StretchToFill };
+            image.style.flexGrow = 1;
+            frame.Add(image);
+            // Compass letters at the edges (north up).
+            foreach ((string letter, float x, float y) in new[] { ("N", 0.5f, 0f), ("S", 0.5f, 1f), ("O", 0f, 0.5f), ("L", 1f, 0.5f) })
+            {
+                Label l = Cozy.Text(letter, 13f, Cozy.Creme, bold: true);
+                l.pickingMode = PickingMode.Ignore;
+                l.style.position = Position.Absolute;
+                l.style.left = Length.Percent(x * 100f);
+                l.style.top = Length.Percent(y * 100f);
+                l.style.translate = new Translate(Length.Percent(x <= 0f ? 20f : x >= 1f ? -120f : -50f), Length.Percent(y <= 0f ? 10f : y >= 1f ? -110f : -50f));
+                frame.Add(l);
+            }
+            card.Add(frame);
+            Label where = Cozy.Text(region, 14f, Cozy.WoodDark, bold: true);
+            where.style.whiteSpace = WhiteSpace.Normal;
+            where.style.maxWidth = 460;
+            where.style.unityTextAlign = TextAnchor.MiddleCenter;
+            where.style.marginTop = 8;
+            card.Add(where);
+            image.RegisterCallback<PointerDownEvent>(e =>
+            {
+                float w = image.resolvedStyle.width, h = image.resolvedStyle.height;
+                if (w <= 0f || h <= 0f) return;
+                // North (+z) up: the top of the picture is the far end of z.
+                var voxel = new int2((int)(e.localPosition.x / w * map.SizeInVoxels.x), (int)((1f - e.localPosition.y / h) * map.SizeInVoxels.y));
+                where.text = moveTo(voxel);
+                Sounds.Ui("select", 0.4f);
+            });
+            var buttons = Cozy.Row(10);
+            buttons.style.marginTop = 12;
+            buttons.Add(Cozy.Button("Voltar ao menu", back, Cozy.CreamDark, 15f));
+            Button goButton = Cozy.Button("Ir para esta região", go, Cozy.Sage, 17f);
+            goButton.style.height = 40;
+            buttons.Add(goButton);
+            card.Add(buttons);
             _menu.Add(card);
         }
 

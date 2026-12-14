@@ -176,7 +176,35 @@ namespace Hearth.Client
             }
             yield return PaintMap(map, ctx);
 
+            // The whole map first: where the camera will start (which region), and a click
+            // elsewhere moves there; the camp's spot is chosen on the ground afterwards.
+            int2 worldSize = config.WorldSizeInColumns * config.SubchunkSize.xz;
             int2 view = StartView(config, ctx);
+            bool go = ChooseBannerSeed.HasValue, leave = false; // tests go straight to the banner
+            map.ShowRegions(true);
+            map.SetView(view);
+            _ui.ShowWorldPreview(map, DescribeRegion(config, ctx, view),
+                voxel =>
+                {
+                    view = StartView(config, ctx, math.clamp(voxel, 0, worldSize - 1));
+                    map.SetView(view);
+                    return DescribeRegion(config, ctx, view);
+                },
+                () => go = true, () => leave = true);
+            while (!go && !leave)
+            {
+                map.Refresh();
+                yield return null;
+            }
+            if (leave)
+            {
+                map.Dispose();
+                ReturnToMenu();
+                yield break;
+            }
+            map.ShowRegions(false);
+            map.SetView(null);
+            _ui.ShowWorldGen(map, "Preparando o vale…");
             _ui.SetWorldGenText("Preparando o vale…", "");
             yield return LoadAround(em, config, ctx, map, view, 2);
             map.Dispose();
@@ -219,10 +247,13 @@ namespace Hearth.Client
 
         /// <summary>Where the camera starts over a new world: the middle, or the nearest open land to
         /// it (not water, not a bare mountain top). Only a few columns are looked at: no search.</summary>
-        static int2 StartView(in VoxelWorldConfig config, in TerrainContext ctx)
+        static int2 StartView(in VoxelWorldConfig config, in TerrainContext ctx) =>
+            StartView(config, ctx, config.WorldSizeInColumns * config.SubchunkSize.xz / 2);
+
+        /// <summary>The nearest open land to a spot (the world preview's click).</summary>
+        static int2 StartView(in VoxelWorldConfig config, in TerrainContext ctx, int2 middle)
         {
             int2 size = config.WorldSizeInColumns * config.SubchunkSize.xz;
-            int2 middle = size / 2;
             for (int r = 0; r <= 12; r++)
             for (int dz = -r; dz <= r; dz++)
             for (int dx = -r; dx <= r; dx++)
@@ -233,6 +264,48 @@ namespace Hearth.Client
                 if (!c.HasWater && !c.Rocky) return p;
             }
             return middle;
+        }
+
+        static readonly string[,] s_regionNames =
+        {
+            // [x, z]: west to east, south to north.
+            { "Sudoeste", "Oeste", "Noroeste" },
+            { "Sul", "Centro", "Norte" },
+            { "Sudeste", "Leste", "Nordeste" },
+        };
+
+        /// <summary>The region a spot is in (one of nine) and what that region is like, from a
+        /// sample of its columns: water, rock, high or low land.</summary>
+        static string DescribeRegion(in VoxelWorldConfig config, in TerrainContext ctx, int2 voxel)
+        {
+            int2 size = config.WorldSizeInColumns * config.SubchunkSize.xz;
+            int2 region = WorldGenMap.RegionOf(voxel, size);
+            int2 min = region * size / WorldGenMap.RegionsPerSide;
+            int2 max = (region + 1) * size / WorldGenMap.RegionsPerSide;
+            const int Samples = 14;
+            int water = 0, rocky = 0, high = 0, low = 0, n = 0;
+            for (int j = 0; j < Samples; j++)
+            for (int i = 0; i < Samples; i++)
+            {
+                int2 p = min + (max - min) * new int2(2 * i + 1, 2 * j + 1) / (2 * Samples);
+                TerrainColumn c = TerrainGenerator.Column(p.x, p.y, ctx);
+                n++;
+                if (c.HasWater) { water++; continue; }
+                if (c.Rocky) rocky++;
+                int above = c.TopHeight - WorldMap.SeaLevel;
+                if (above > 30) high++;
+                else if (above < 8) low++;
+            }
+            var traits = new System.Collections.Generic.List<string>();
+            if (water * 100 >= n * 35) traits.Add("muita água (lagos, rios ou mar)");
+            else if (water * 100 >= n * 6) traits.Add("rios por perto");
+            if (rocky * 100 >= n * 30) traits.Add("serras de pedra");
+            if (high * 100 >= n * 40) traits.Add("terras altas");
+            else if (low * 100 >= n * 40) traits.Add("baixadas");
+            if (traits.Count == 0 || (rocky * 100 < n * 15 && water * 100 < n * 35)) traits.Add("campos abertos");
+            TerrainColumn here = TerrainGenerator.Column(voxel.x, voxel.y, ctx);
+            return $"Região: {s_regionNames[region.x, region.y]} · {string.Join(", ", traits)}.\n"
+                   + $"A câmera começa a {math.max(0, here.TopHeight - WorldMap.SeaLevel)} blocos acima do mar.";
         }
 
         void KeepCameraInWorld(in VoxelWorldConfig config)

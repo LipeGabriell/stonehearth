@@ -56,7 +56,7 @@ namespace Hearth.Village
             Profession.Carpenter => "Carpinteiro",
             Profession.Cook => "Cozinheiro",
             Profession.Smith => "Ferreiro",
-            Profession.Mason => "Pedreiro",
+            Profession.Mason => "Artesão de pedra",
             Profession.Fisher => "Pescador",
             Profession.Shepherd => "Pastor",
             Profession.Trapper => "Caçador",
@@ -71,10 +71,50 @@ namespace Hearth.Village
             _ => "Trabalhador",
         };
 
+        /// <summary>
+        /// The trade tree, as Stonehearth's (the Ascendancy's): the worker at the root (anyone
+        /// chops, mines, builds and hauls); carpenter, mason, farmer, trapper, footman (guard),
+        /// herbalist (healer), weaver and blacksmith straight from it; the cook from an experienced
+        /// farmer, the shepherd from an experienced trapper, the archer from an experienced guard,
+        /// the knight from an expert guard and the potter from an expert mason. Ours that
+        /// Stonehearth lacks hang where they fit: the fisher from the worker, the cartographer from
+        /// the trapper, the beekeeper from the farmer. One the villager already worked in is open again.
+        /// </summary>
+        public static Profession Parent(Profession p) => p switch
+        {
+            Profession.Cook => Profession.Farmer,
+            Profession.Beekeeper => Profession.Farmer,
+            Profession.Shepherd => Profession.Trapper,
+            Profession.Cartographer => Profession.Trapper,
+            Profession.Archer => Profession.Guard,
+            Profession.Knight => Profession.Guard,
+            Profession.Potter => Profession.Mason,
+            _ => Profession.Worker,
+        };
+
+        /// <summary>The level (Level: 1 experienced, 2 expert) the parent trade must reach first; 0 for none.</summary>
+        public static int ParentLevel(Profession p) => p switch
+        {
+            Profession.Knight or Profession.Potter => 2,
+            _ => Parent(p) == Profession.Worker ? 0 : 1,
+        };
+
+        /// <summary>The experience a villager has in a trade, the current one or one kept from before.</summary>
+        public static int ExperienceIn(Profession p, in Villager v, in TradeExperience kept) =>
+            v.Profession == p ? v.Experience : kept.Get(p);
+
         /// <summary>Why a villager cannot take up a trade now (null when they can).</summary>
         public static string Requirement(Profession p, in Villager v, in TradeExperience kept, bool masonsBench)
         {
-            if (p == Profession.Mason && !masonsBench) return "precisa de uma bancada de pedreiro na vila";
+            if (p == Profession.Mason && !masonsBench) return "precisa de uma bancada do artesão de pedra na vila";
+            if (ExperienceIn(p, v, kept) > 0) return null; // done it before: they can go back to it
+            int level = ParentLevel(p);
+            if (level > 0)
+            {
+                Profession parent = Parent(p);
+                if (Level(ExperienceIn(parent, v, kept)) < level)
+                    return $"precisa ser {Name(parent).ToLowerInvariant()} {LevelName(level == 2 ? 600 : 200)} antes";
+            }
             return null;
         }
 

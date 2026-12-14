@@ -59,6 +59,7 @@ namespace Hearth.Client
                 {
                     Entity = v, Name = name, Profession = villager.Profession, Experience = villager.Experience,
                     Status = status.Text.ToString(), Stuck = status.IsProblem, Mood = em.GetComponentData<VillagerNeeds>(v).Mood,
+                    Health = em.GetComponentData<VillagerNeeds>(v).Health,
                 });
             }
             if (_citizenGroup)
@@ -97,7 +98,7 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ Lista
 
-        const float ColFace = 40f, ColName = 190f, ColTrade = 170f, ColMood = 110f, ColActions = 76f;
+        const float ColFace = 40f, ColName = 170f, ColTrade = 160f, ColNeeds = 104f, ColStats = 96f, ColMood = 100f, ColActions = 122f;
 
         void CitizenList()
         {
@@ -127,9 +128,15 @@ namespace Hearth.Client
             foreach ((string label, float width, CitizenSortKey key) in new[]
             {
                 ("Nome", ColName, CitizenSortKey.Name), ("Ofício", ColTrade, CitizenSortKey.Profession),
+                ("Vida · fome · sono", ColNeeds, CitizenSortKey.Health), ("Mente Corpo Esp.", ColStats, CitizenSortKey.Name),
                 ("Fazendo agora", -1f, CitizenSortKey.Status), ("Ânimo", ColMood, CitizenSortKey.Mood),
             })
             {
+                if (width == ColStats)
+                {
+                    head.Add(Cell(Cozy.Txt(label, 12f, Cozy.CremeSuave), width));
+                    continue;
+                }
                 CitizenSortKey k = key;
                 bool on = _citizenSort == k;
                 Label l = Cozy.Txt(label + (on ? (_citizenDescending ? " ▼" : " ▲") : ""), 12f, on ? Cozy.Mel : Cozy.CremeSuave);
@@ -246,8 +253,35 @@ namespace Hearth.Client
             var tradeText = Cozy.Column();
             tradeText.Add(Cozy.Txt(Professions.Name(villager.Profession), 13f));
             tradeText.Add(Cozy.Txt(Professions.LevelName(villager.Experience), 12f, Cozy.CremeSuave));
+            if (villager.Profession != Profession.Worker)
+            {
+                // The way to the next level.
+                int xp = villager.Experience;
+                float toNext = xp >= 600 ? 1f : xp >= 200 ? (xp - 200) / 400f : xp / 200f;
+                VisualElement bar = Cozy.Meter(toNext, Cozy.Mel, 4f, 90f);
+                bar.tooltip = xp >= 600 ? $"{xp} de experiência: especialista" : $"{xp} de experiência; {(xp >= 200 ? 600 : 200) - xp} para {(xp >= 200 ? "especialista" : "experiente")}";
+                tradeText.Add(bar);
+            }
             trade.Add(tradeText);
             row.Add(Cell(trade, ColTrade));
+
+            // Health, food and rest at a glance (the weakest bar in telha).
+            VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
+            var meters = Cozy.Column();
+            foreach ((float value, Color color, string what) in new[] { (needs.Health, Cozy.Broto, "vida"), (needs.Food, Cozy.Mel, "fome"), (needs.Energy, Cozy.Ceu, "sono") })
+            {
+                VisualElement m = Cozy.Meter(value, value < 0.25f ? Cozy.Telha : color, 5f, 92f);
+                m.style.marginBottom = 2;
+                m.tooltip = $"{Capital(what)}: {Mathf.RoundToInt(value * 100f)}%";
+                meters.Add(m);
+            }
+            row.Add(Cell(meters, ColNeeds));
+
+            // The three main attributes (the rest is on the sheet).
+            VillagerStats stats = villager.Stats;
+            Label main = Cozy.Txt($"{stats.Mind}   {stats.Body}   {stats.Spirit}", 14f);
+            main.tooltip = $"Mente {stats.Mind} · Corpo {stats.Body} · Espírito {stats.Spirit}. Aptidão no ofício atual: {Mathf.RoundToInt(stats.Aptitude(villager.Profession))}.";
+            row.Add(Cell(main, ColStats));
 
             row.Add(Cell(StatusChip(em, v, now), -1f));
 
@@ -261,6 +295,10 @@ namespace Hearth.Client
             actions.style.marginBottom = 0;
             actions.style.justifyContent = Justify.FlexEnd;
             actions.style.flexGrow = 1;
+            Button jobs = Cozy.Btn("Ofício", () => OpenTradeTree(who), Cozy.BtnKind.Secondary, small: true);
+            jobs.tooltip = "Trocar de ofício (árvore de ofícios)";
+            jobs.style.marginRight = 4;
+            actions.Add(jobs);
             Button sheet = Cozy.Btn("", () => OpenSheet(who), Cozy.BtnKind.Secondary, "icons/ficha", small: true);
             sheet.tooltip = "Ficha";
             sheet.style.marginRight = 4;
@@ -272,6 +310,17 @@ namespace Hearth.Client
             last.style.marginRight = 0;
             row.Add(last);
             return row;
+        }
+
+        /// <summary>The sheet of a villager with the trade tree open over it.</summary>
+        void OpenTradeTree(Entity v)
+        {
+            if (!Em.Exists(v)) return;
+            OpenSheet(v);
+            _sheetOf = v;
+            _jobGrid = true;
+            _jobPick = Em.GetComponentData<Villager>(v).Profession;
+            RenderWindow();
         }
 
         // ------------------------------------------------------------------ Trabalhos

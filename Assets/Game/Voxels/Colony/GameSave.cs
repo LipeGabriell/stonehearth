@@ -178,7 +178,7 @@ namespace Hearth.Village
             /// <summary>Encounters that happened (bits) and the one waiting (index + 1).</summary>
             public int encountersSeen, encounterPending;
             /// <summary>The paths chosen (bits) and the herald's choices waiting.</summary>
-            public int pathsChosen, pathsPending, interestDay;
+            public int pathsChosen, pathsPending, interestDay, pathsStance;
             /// <summary>The tutorial's steps done and the guides shown (bits), and whether the tutorial was put away.</summary>
             public int guidesShown, stepsDone; public bool tutorialDismissed;
             public List<RareDto> rareOrders = new List<RareDto>();
@@ -272,6 +272,7 @@ namespace Hearth.Village
                 dto.pathsChosen = paths.Chosen;
                 dto.pathsPending = paths.Pending;
                 dto.interestDay = paths.LastInterestDay;
+                dto.pathsStance = (int)paths.Stance;
                 GuideState guides = Guides.Of(em);
                 dto.guidesShown = guides.Shown;
                 dto.stepsDone = guides.StepsDone;
@@ -634,8 +635,8 @@ namespace Hearth.Village
             if (dto.festivalUntil > 0) em.AddComponentData(colony, new Festival { Until = dto.festivalUntil });
             Guides.Set(em, new GuideState { Shown = dto.guidesShown, StepsDone = dto.stepsDone, TutorialDismissed = dto.tutorialDismissed });
             if (dto.encountersSeen != 0) Encounters.Set(em, new EncounterState { Seen = dto.encountersSeen, Pending = dto.encounterPending });
-            if (dto.pathsChosen != 0 || dto.pathsPending != 0)
-                TownPaths.Set(em, new ColonyPaths { Chosen = dto.pathsChosen, Pending = dto.pathsPending, LastInterestDay = dto.interestDay });
+            if (dto.pathsChosen != 0 || dto.pathsPending != 0 || dto.pathsStance != 0)
+                TownPaths.Set(em, new ColonyPaths { Chosen = dto.pathsChosen, Pending = dto.pathsPending, LastInterestDay = dto.interestDay, Stance = (TownStance)dto.pathsStance });
             if (dto.masterUntil > 0) em.AddComponentData(colony, new VisitingMaster { Trade = (Profession)dto.masterTrade, Until = dto.masterUntil });
             if (dto.rareOrders != null && dto.rareOrders.Count > 0)
             {

@@ -6,7 +6,8 @@ Uma vila voxel tranquila: aldeões com profissões constroem, plantam, cozinham 
 
 1. Abra o projeto no Unity 6.7 (6000.7.0f1).
 2. Abra a cena `Assets/Scenes/Game.unity` e aperte **Play**.
-3. No menu, escolha a semente do mundo e clique em **Começar uma vila**. Depois escolha 4 dos 6 moradores sorteados.
+3. No menu, escolha a semente do mundo e clique em **Começar uma vila**. A tela mostra o que cada kit e origem trazem (itens e moedas). Depois escolha 4 dos 6 moradores sorteados.
+4. Com o mapa pintado, aparece o **mapa do mundo** dividido em 9 regiões, com a região onde a câmera vai começar e o que ela tem (água, serras, terras altas…). Clique no mapa para começar em outra região e depois em **Ir para esta região** para escolher o lugar do acampamento.
 
 A cena `SampleScene` continua sendo o sandbox técnico (F6 casa, F7 roda d'água, F8 itens).
 
@@ -19,7 +20,8 @@ A interface segue o jeito dos jogos de colônia no estilo do Stonehearth: o mund
 - **Embaixo, à direita:** o corte do subterrâneo e a velocidade do jogo.
 - **Em cima, à direita:** o relógio com a barra do dia (clique para o menu) e os números da vila.
 - **Em cima, à esquerda:** avisos que somem sozinhos (clique para abrir o diário) e o pedido de quem quer morar na vila.
-- **Janelas:** Moradores (todos numa tabela, com ficha e trabalhos gerais), Ficha (atributos, necessidades, trocar de ofício), Ofícios (receitas em ícones, ingredientes que você tem, fazer agora / manter no estoque / repetir, e a aba de pedidos) e Cidade (geral, estoque, metas, diário, vizinhos).
+- **Seleção:** passar o mouse sobre um aldeão, um móvel, uma oficina ou um estoque desenha uma borda branca (dá para clicar).
+- **Janelas:** Moradores (tabela com ofício e progresso de nível, vida/fome/sono, mente/corpo/espírito, o que está fazendo, ânimo e botão **Ofício** para trocar; também os trabalhos gerais), Ficha (atributos, necessidades, trocar de ofício), Ofícios (receitas em ícones, ingredientes que você tem, fazer agora / manter no estoque / repetir, e a aba de pedidos) e Cidade (geral, estoque, metas, diário, vizinhos).
 
 ## Controles
 
@@ -42,13 +44,15 @@ A interface segue o jeito dos jogos de colônia no estilo do Stonehearth: o mund
 
 - **Mundo:** terreno em patamares e paredões, rios até o mar, erosão, cavernas, vales, árvores e arbustos de frutinhas; água com simulação por voxels.
 - **Aldeões:** andam por caminho (sobem até 2 voxels; escadas e andaimes para mais), comem do estoque (mesa e cadeira dão ânimo), dormem (cama dá ânimo), têm ânimo, pensamentos, traços de personalidade e experiência por profissão (iniciante, experiente, especialista). Cada um nasce com três atributos principais de 1 a 6 — mente, corpo e espírito, somando 10 — e oito atributos derivados, cada um 10 × o principal + um bônus sorteado de 1 a 9: diligência (descansa mais depressa) e curiosidade (experiência extra) vêm da mente; músculo (cortar, minerar, carregar), velocidade (77 + 3 × corpo + 0 a 5; andar) e resistência (pontos de vida) vêm do corpo; coragem, força de vontade (recupera vida) e compaixão vêm do espírito. Construir e plantar usam o corpo, fabricar usa a mente. A vida cai com fome ou exaustão (ninguém morre; fraco, só fica lento). Coragem e compaixão ainda não fazem nada: esperam combate, animais e cura. A ficha mostra o busto, os atributos e para que ofício a pessoa leva jeito. Fila de até 7 tarefas de produção.
-- **Profissões:** lenhador (machado), minerador (picareta), fazendeiro (enxada), carpinteiro (serrote), cozinheiro (concha); trabalhadores fazem o resto. Cada aldeão pode ou não construir e carregar.
+- **Profissões:** lenhador (machado), minerador (picareta), fazendeiro (enxada), carpinteiro (serrote), cozinheiro (concha); trabalhadores fazem o resto.
+- **Árvore de ofícios** (igual à do Stonehearth, reino Ascendancy): o Trabalhador é a raiz e qualquer um corta, minera, constrói e carrega. Direto do trabalhador: carpinteiro, artesão de pedra (faz tijolos na bancada), fazendeiro, caçador, guarda, curandeiro, tecelão e ferreiro. Avançados: cozinheiro ← fazendeiro experiente, pastor ← caçador experiente, arqueiro ← guarda experiente, cavaleiro ← guarda especialista, oleiro ← artesão de pedra especialista. Os nossos que o Stonehearth não tem: pescador (do trabalhador), cartógrafo (← caçador experiente), apicultor (← fazendeiro experiente). Trocar de ofício começa do zero; voltar a um que já fez recupera a experiência (e não pede requisito de novo).
 - **Trabalho físico:** tudo é carregado de verdade, entre estoque, obra e oficina. Ferramentas: estoque, campo, cortar, colher, escavar, casa (3 tamanhos), escada, oficinas (bancada, forno, serraria, moinho), móveis (cama, mesa, cadeira) e engenharia (roda d'água, eixos, caixas de engrenagem, manivela).
 - **Construção:** planta, depois etapas (fundação, paredes, telhado), depois andaimes montados e desmontados sozinhos. Faltou tábua? A obra pede ao carpinteiro.
 - **Produção:** pedidos de fazer, repetir ou manter estoque, com motivo de bloqueio visível e pedidos automáticos para insumos que faltam (pão → farinha → trigo).
 - **Máquinas:** a roda d'água gera força com a água que cai; eixos e engrenagens levam a força à serraria e ao moinho, que trabalham até 3× mais rápido. Clique numa caixa de engrenagem (com a seleção normal) para escolher por quais lados ela aceita eixos: um lado fechado fica tapado com tábuas e não encaixa em nada, nem numa caixa vizinha, então duas caixas lado a lado não se afetam.
 - **Cidades vizinhas:** Pedravale e Ribeirão do Sol. Comerciantes vêm a pé, há compra e venda pelo estoque, pedidos das cidades e relação que melhora com o comércio. Imigrantes pedem para morar na vila.
-- **Metas:** 8 marcos opcionais com recompensa em moedas.
+- **Metas e marcos:** a trilha de títulos (Acampamento → Aldeia → Vila → Cidade) mostra pontos, marco a construir, recompensa e o que cada título abre; metas opcionais pagam moedas.
+- **Postura da vila** (ao virar Aldeia, escolha definitiva em Cidade › Geral): **pacífica** (amizade +50% e ataques mais espaçados; vende 5% mais barato), **mercante** (compra 10% mais barato, vende 10% mais caro, mais mercadores; pedido ignorado pesa o dobro) ou **fortaleza** (vencer o chefe orc ou um resgate deixa todas as cidades mais amigas; mais ataques e menos mercadores).
 - **Ambiente:** ciclo de dia e noite, fogueira, vaga-lumes, fumaça nas chaminés, coelhos e cervos, sons.
 - **Salvar:** a vila é salva sozinha a cada dia; pelo menu também. O menu inicial continua a vila salva.
 

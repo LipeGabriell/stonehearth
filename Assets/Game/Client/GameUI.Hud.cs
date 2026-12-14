@@ -1504,9 +1504,8 @@ namespace Hearth.Client
                     c.style.marginBottom = 6;
                     Add(c);
                 }
-                ColonyRank r = TownRanks.Of(em);
-                if (r.Rank < TownRanks.Top)
-                    Add(Cozy.Text($"Para ser {TownRanks.Names[r.Rank + 1]}: {TownRanks.From[r.Rank + 1]} pontos e o marco ({PartCatalog.Name(TownRanks.Landmark(r.Rank + 1))}, em Colocar › Marcos)", 12f, Cozy.InkSoft));
+                StanceSection(em);
+                Add(TitleTrack(em));
             }
             {
                 // What a newcomer looks for: the immigration rule as a checklist, what is missing in terracotta.
@@ -1697,6 +1696,7 @@ namespace Hearth.Client
             ColonyMilestones reached = em.HasComponent<ColonyMilestones>(colony) ? em.GetComponentData<ColonyMilestones>(colony) : default;
             int done = 0;
             for (int g = 0; g < Milestones.All.Length; g++) if (reached.Has(g)) done++;
+            Add(TitleTrack(em));
             Add(Cozy.Text($"Metas da vila · {done}/{Milestones.All.Length}", 16f, Cozy.WoodDark, bold: true));
             VisualElement total = Cozy.Bar(Cozy.Sage, 600f);
             Cozy.Fill(total, done / (float)Milestones.All.Length);
@@ -1719,6 +1719,102 @@ namespace Hearth.Client
                 row.Add(text);
                 Add(row);
             }
+        }
+
+        /// <summary>
+        /// The road of titles, Acampamento to Cidade, as a row of milestones: the points and the
+        /// landmark each wants, its reward and what it opens (the stance, a path); the ones reached
+        /// in sage, the next one framed in honey with the bar of the way there.
+        /// </summary>
+        VisualElement TitleTrack(EntityManager em)
+        {
+            ColonyRank rank = TownRanks.Of(em);
+            int points = TownScore.Compute(em).Total;
+            var box = Cozy.Column();
+            box.style.marginTop = 6;
+            box.style.marginBottom = 10;
+            box.Add(Cozy.Text("Marcos da vila", 16f, Cozy.WoodDark, bold: true));
+            var row = Cozy.Row(6);
+            row.style.alignItems = Align.Stretch;
+            row.style.marginTop = 4;
+            for (int i = 0; i <= TownRanks.Top; i++)
+            {
+                bool reached = i <= rank.Rank;
+                bool next = i == rank.Rank + 1;
+                var node = Cozy.Panel(Cozy.Column(), 8f);
+                node.style.width = 165;
+                node.style.opacity = reached || next ? 1f : 0.6f;
+                if (next) Cozy.Border(node, Cozy.Honey, 3f, 6f);
+                node.Add(Cozy.Text(TownRanks.Names[i] + (reached ? " · alcançado" : ""), 15f, reached ? Cozy.SageDark : Cozy.WoodDark, bold: true));
+                var lines = new List<string>();
+                if (i > 0)
+                {
+                    lines.Add($"{TownRanks.From[i]} pontos");
+                    lines.Add($"marco: {PartCatalog.Name(TownRanks.Landmark(i)).ToLowerInvariant()}");
+                    lines.Add($"+{TownRanks.Reward[i]} moedas");
+                    lines.Add("o arauto oferece um caminho");
+                    if (i == TownStances.FromRank) lines.Add("escolha da postura da vila");
+                }
+                else lines.Add("o começo de tudo");
+                foreach (string line in lines)
+                {
+                    Label l = Cozy.Text(line, 11f, Cozy.InkSoft);
+                    l.style.whiteSpace = WhiteSpace.Normal;
+                    node.Add(l);
+                }
+                if (next)
+                {
+                    VisualElement bar = Cozy.Bar(Cozy.Honey, 145f);
+                    Cozy.Fill(bar, TownRanks.Progress(rank.Rank, points));
+                    bar.style.marginTop = 4;
+                    node.Add(bar);
+                    node.tooltip = $"{points} de {TownRanks.From[i]} pontos; construa {PartCatalog.Name(TownRanks.Landmark(i)).ToLowerInvariant()} em Colocar › Marcos.";
+                }
+                row.Add(node);
+            }
+            box.Add(row);
+            return box;
+        }
+
+        /// <summary>The village's stance towards the world: three cards to choose from once it is a
+        /// hamlet (each with its gain and its cost, for good), then the one taken.</summary>
+        void StanceSection(EntityManager em)
+        {
+            TownStance stance = TownStances.Of(em);
+            if (stance != TownStance.None)
+            {
+                Label taken = Cozy.Text($"{TownStances.Name(stance)}: {TownStances.Gain(stance)}. Em troca, {TownStances.Cost(stance)}.", 12f, Cozy.SageDark);
+                taken.style.whiteSpace = WhiteSpace.Normal;
+                taken.style.marginBottom = 6;
+                Add(taken);
+                return;
+            }
+            if (!TownStances.CanChoose(em))
+            {
+                Add(Cozy.Text($"Ao virar {TownRanks.Names[TownStances.FromRank]}, a vila escolhe como trata o mundo: pacífica, mercante ou fortaleza.", 12f, Cozy.InkSoft));
+                return;
+            }
+            Add(Cozy.Text("Como a vila vai tratar o mundo? (escolha definitiva)", 14f, Cozy.Terracotta, bold: true));
+            var cards = Cozy.Row(6);
+            cards.style.flexWrap = Wrap.Wrap;
+            cards.style.marginBottom = 8;
+            for (int s = 1; s <= TownStances.Count; s++)
+            {
+                var option = (TownStance)s;
+                var card = Cozy.Panel(Cozy.Column(), 8f);
+                card.style.width = 220;
+                card.Add(Cozy.Text(TownStances.Name(option), 15f, Cozy.WoodDark, bold: true));
+                Label gain = Cozy.Text("+ " + TownStances.Gain(option), 12f, Cozy.SageDark);
+                gain.style.whiteSpace = WhiteSpace.Normal;
+                card.Add(gain);
+                Label cost = Cozy.Text("- " + TownStances.Cost(option), 12f, Cozy.Terracotta);
+                cost.style.whiteSpace = WhiteSpace.Normal;
+                cost.style.marginBottom = 4;
+                card.Add(cost);
+                card.Add(Cozy.Button("Escolher", () => { TownStances.Choose(Em, option); RenderWindow(); }, Cozy.Honey, 12f));
+                cards.Add(card);
+            }
+            Add(cards);
         }
 
         /// <summary>Kinds of message the diary hides, one bit per MessageKind.</summary>
@@ -2044,6 +2140,12 @@ namespace Hearth.Client
 
         void TownsTab()
         {
+            {
+                Label fame = Cozy.Text(TownStances.Reputation(TownStances.Of(Em)), 12f, Cozy.InkSoft);
+                fame.style.whiteSpace = WhiteSpace.Normal;
+                fame.style.marginBottom = 6;
+                Add(fame);
+            }
             EntityManager em = Em;
             using var q = em.CreateEntityQuery(typeof(Town));
             using var towns = q.ToEntityArray(Allocator.Temp);

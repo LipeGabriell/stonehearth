@@ -210,7 +210,7 @@ namespace Hearth.Village
         }
 
         public static int BuyPrice(EntityManager em, in Town t, Item item) =>
-            math.max(1, (int)math.round(MarketExchange.Price(em, item) * (Makes(t, item) ? 0.8f : 1.3f) * (1.1f - 0.2f * t.Relation) * TreatyBuy(t)));
+            math.max(1, (int)math.round(MarketExchange.Price(em, item) * (Makes(t, item) ? 0.8f : 1.3f) * (1.1f - 0.2f * t.Relation) * TreatyBuy(t) * TownStances.BuyFactor(em)));
 
         /// <summary>Coins the town pays the colony for one item.</summary>
         public static int SellPrice(in Town t, Item item)
@@ -220,7 +220,7 @@ namespace Hearth.Village
         }
 
         public static int SellPrice(EntityManager em, in Town t, Item item) =>
-            math.max(1, (int)math.round(MarketExchange.Price(em, item) * (Wants(t, item) ? 1.3f : 0.55f) * (0.9f + 0.2f * t.Relation) * TreatySell(t)));
+            math.max(1, (int)math.round(MarketExchange.Price(em, item) * (Wants(t, item) ? 1.3f : 0.55f) * (0.9f + 0.2f * t.Relation) * TreatySell(t) * TownStances.SellFactor(em)));
 
         public static bool TraderPresent(EntityManager em, Entity town)
         {
@@ -241,7 +241,7 @@ namespace Hearth.Village
             money.Coins -= cost;
             em.SetComponentData(colony, money);
             StockpileOps.Drop(em, item, count, em.GetComponentData<ColonyBanner>(colony).Cell);
-            t.Relation = math.min(1f, t.Relation + 0.01f * count);
+            t.Relation = math.min(1f, t.Relation + 0.01f * count * TownStances.RelationGain(em));
             t.Prosperity += 0.02f * count;
             em.SetComponentData(town, t);
             Befriend(em, town, count);
@@ -278,7 +278,7 @@ namespace Hearth.Village
             }
             money.Coins += coins;
             em.SetComponentData(colony, money);
-            t.Relation = math.min(1f, t.Relation + 0.01f * count);
+            t.Relation = math.min(1f, t.Relation + 0.01f * count * TownStances.RelationGain(em));
             t.Prosperity += 0.02f * count;
             em.SetComponentData(town, t);
             Befriend(em, town, count);
@@ -295,7 +295,7 @@ namespace Hearth.Village
             Treasury money = em.GetComponentData<Treasury>(colony);
             money.Coins += t.RequestReward;
             em.SetComponentData(colony, money);
-            t.Relation = math.min(1f, t.Relation + 0.15f);
+            t.Relation = math.min(1f, t.Relation + 0.15f * TownStances.RelationGain(em));
             t.Prosperity += 0.5f;
             ColonyLog.Post(em, $"{t.Name} agradece pelas {ItemCatalog.Name(t.RequestItem).ToLowerInvariant()}s (+{t.RequestReward} moedas).", MessageKind.Trade);
             t.RequestCount = 0;
@@ -401,7 +401,7 @@ namespace Hearth.Village
                     t.NextDay = now + WorldTime.DayLength;
                     t.Population += t.Prosperity > 1f ? 2 : 1;
                     t.Prosperity = math.max(0f, t.Prosperity * 0.9f);
-                    t.Relation = math.clamp(t.Relation + 0.01f, -1f, 1f);
+                    t.Relation = math.clamp(t.Relation + 0.01f * TownStances.RelationGain(em), -1f, 1f);
                     if (t.RequestCount <= 0 && _random.NextFloat() < 0.6f)
                     {
                         t.RequestItem = _random.NextBool() ? t.Wants1 : t.Wants2;
@@ -414,7 +414,7 @@ namespace Hearth.Village
                     {
                         // Left unanswered: they take it a little to heart.
                         t.RequestCount = 0;
-                        t.Relation = math.clamp(t.Relation - Trade.UnansweredRequest, -1f, 1f);
+                        t.Relation = math.clamp(t.Relation - Trade.UnansweredRequest * TownStances.UnansweredFactor(em), -1f, 1f);
                         ColonyLog.Post(em, $"{t.Name} ficou sem resposta ao pedido.", MessageKind.Trade);
                     }
                 }
@@ -422,7 +422,8 @@ namespace Hearth.Village
                 {
                     t.Trader = SendTrader(e, t, now);
                     float commerce = (TownPaths.Has(em, TownPath.Commerce) ? 0.7f : 1f)       // the path of Comércio
-                        * (ColonyOrigin.Of(em) == ColonySetup.Origin.Coast ? 0.8f : 1f);       // coast folk
+                        * (ColonyOrigin.Of(em) == ColonySetup.Origin.Coast ? 0.8f : 1f)        // coast folk
+                        * TownStances.VisitFactor(em);                                          // the village's stance
                     t.NextTrader = now + WorldTime.DayLength * Trade.VisitInterval(t) * commerce * _random.NextFloat(0.85f, 1.15f);
                 }
                 if (t.Trader != Entity.Null && em.Exists(t.Trader))

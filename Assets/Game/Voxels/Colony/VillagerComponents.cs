@@ -423,7 +423,8 @@ namespace Hearth.Village
     /// coming back loses nothing. Villager.Experience is always the current trade's.</summary>
     public struct TradeExperience : IComponentData
     {
-        public FixedList32Bytes<ushort> ByProfession;
+        // Room for every trade (a 32-byte list held only 15, fewer than Professions.Count).
+        public FixedList64Bytes<ushort> ByProfession;
 
         public int Get(Profession p) => (int)p < ByProfession.Length ? ByProfession[(int)p] : 0;
 
