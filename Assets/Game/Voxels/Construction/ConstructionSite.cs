@@ -750,6 +750,33 @@ namespace Hearth.Voxels.Construction
             return check;
         }
 
+        /// <summary>A flight of stairs (Stonehearth's stairs tool): from the cell one stands in, one
+        /// step up for each step forward, each step solid down to the ground so it stands on its own.</summary>
+        public static PlanCheck SubmitStairs(EntityManager em, int3 bottom, int3 forward, int rise, ushort block, out Entity site)
+        {
+            VoxelReader world = VoxelReader.Create(em);
+            var plan = new NativeList<PlannedVoxel>(rise * 4, Allocator.Temp);
+            for (int i = 0; i < rise; i++)
+            {
+                int3 step = bottom + forward * i + new int3(0, i, 0);
+                for (int y = step.y; y >= bottom.y - 3; y--)
+                {
+                    var v = new int3(step.x, y, step.z);
+                    if (y < step.y && world.IsStructural(v)) break;
+                    plan.Add(new PlannedVoxel { Voxel = v, Block = block, Stage = BuildStage.Walls });
+                }
+                // Head room over each step.
+                for (int h = 1; h <= 3; h++)
+                {
+                    var above = step + new int3(0, h, 0);
+                    if (world.IsStructural(above)) plan.Add(new PlannedVoxel { Voxel = above, Block = BlockIds.Air, Stage = BuildStage.Foundation });
+                }
+            }
+            PlanCheck check = Submit(em, plan, out site);
+            plan.Dispose();
+            return check;
+        }
+
         /// <summary>A ladder up a wall: a column of ladder voxels in front of it, from the floor to the wall's top.</summary>
         public static PlanCheck SubmitLadder(EntityManager em, int3 bottom, int height, out Entity site)
         {

@@ -56,6 +56,8 @@ namespace Hearth.Client
         Chain,
         /// <summary>Click firm ground: the village's banner moves there.</summary>
         MoveBanner,
+        /// <summary>Click where stairs start (R turns them): a flight up as high as the walls.</summary>
+        Stairs,
         /// <summary>Drag an area: its ground becomes a floor of the chosen material.</summary>
         Floor,
         /// <summary>Drag a side of a house still on paper: it moves there (the house grows or shrinks).</summary>
@@ -188,6 +190,7 @@ namespace Hearth.Client
             Tool.Roof => "Arraste sobre o topo das paredes: um telhado no formato escolhido.",
             Tool.ResizeRoom => "Arraste uma parede da planta para aumentar ou diminuir a casa.",
             Tool.Floor => "Arraste no chão: ele vira piso do material escolhido.",
+            Tool.Stairs => "Clique onde a escada começa; R gira. Sobe até a altura das paredes.",
             Tool.Place => "Clique para colocar. R gira. Os aldeões trazem o material e montam.",
             Tool.MovePart => "Clique num objeto pronto e depois no local para onde quer levá-lo.",
             Tool.Ladder => "Clique na face de um paredão para pôr uma escada.",
@@ -416,6 +419,24 @@ namespace Hearth.Client
                         Message = check.Ok ? $"{_pendingBlocks.Count} blocos planejados." : "Não dá: " + check;
                         Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
                         if (check.Ok) _pendingBlocks.Clear();
+                    }
+                    break;
+                }
+                case Tool.Stairs:
+                {
+                    if (_hover.Normal.y != 1) return;
+                    int3 forward = Directions.RotateOffset(new int3(0, 0, 1), (byte)(Orientation & 6));
+                    int rise = HouseWallHeight + 1;
+                    for (int i = 0; i < rise; i++)
+                    {
+                        int3 c = feet + forward * i + new int3(0, i, 0);
+                        Cubes.Draw(Matrix4x4.TRS(new Vector3(c.x + 0.5f, c.y + 0.5f, c.z + 0.5f), Quaternion.identity, Vector3.one * 0.98f), new Color(0.45f, 0.7f, 1f, 0.45f), false);
+                    }
+                    if (m.leftButton.wasPressedThisFrame && !overUi)
+                    {
+                        PlanCheck check = AsPlan(() => ConstructionApi.SubmitStairs(Em, feet, forward, rise, FloorMaterial, out _));
+                        Message = check.Ok ? $"Escada de {rise} degraus planejada. R gira." : "Não dá para fazer a escada aqui: " + check;
+                        Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
                     }
                     break;
                 }
@@ -1488,7 +1509,7 @@ namespace Hearth.Client
             Tool.Pasture or Tool.Coop or Tool.Fence => ZoneMarks.Pasture,
             Tool.Mine => new Color32(200, 110, 60, 255),
             Tool.Road => new Color32(176, 166, 146, 255),
-            Tool.House or Tool.Roof or Tool.Wall or Tool.Blocks or Tool.Ladder or Tool.AddOpening or Tool.CloseOpening or Tool.RemoveWall or Tool.ResizeRoom or Tool.Floor
+            Tool.House or Tool.Roof or Tool.Wall or Tool.Blocks or Tool.Ladder or Tool.AddOpening or Tool.CloseOpening or Tool.RemoveWall or Tool.ResizeRoom or Tool.Floor or Tool.Stairs
                 => new Color32(110, 170, 225, 255),
             _ => new Color32(232, 196, 96, 255),
         };

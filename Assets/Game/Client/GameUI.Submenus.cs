@@ -628,6 +628,7 @@ namespace Hearth.Client
                 case 3:
                     Add("escada", "Escada", "icons/escada", Tool.Ladder, "Clique na parede ou no barranco", null, KeyBindings.Label(GameAction.Ladder));
                     Add("estrada", "Estrada", "icons/estrada", Tool.Road, "Arraste: chão de cascalho");
+                    Add("degraus", "Escadaria", "icons/escada", Tool.Stairs, "Clique onde começa; R gira");
                     break;
                 default:
                     int i = 0;
@@ -975,6 +976,8 @@ namespace Hearth.Client
                     card.Add(Walls());
                     break;
                 case "piso":
+                case "degraus":
+                    if (tool.Key == "degraus") Height();
                     card.Add(Floors());
                     break;
                 case "desmontar":
