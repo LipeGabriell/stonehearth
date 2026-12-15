@@ -393,6 +393,12 @@ namespace Hearth.Village
         public float Spoil;
     }
 
+    /// <summary>The herbalist's gathering ground (a dragged area): there first for herbs.</summary>
+    public struct HerbArea : IComponentData
+    {
+        public int3 Min, Max;
+    }
+
     /// <summary>An item on the ground the player asked to have put away first.</summary>
     public struct HaulFirst : IComponentData
     {

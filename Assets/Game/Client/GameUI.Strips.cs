@@ -100,6 +100,8 @@ namespace Hearth.Client
                 "Passe sobre as árvores e clique (ou arraste): os lenhadores cortam e as toras vão ao estoque.", KeyBindings.Label(GameAction.Chop)));
             strip.Add(StripTool("Colher", Cozy.Icon("icons/berries", Color.white, 24f), now == Tool.Forage, () => PickHarvest(Tool.Forage),
                 "Arbustos, cogumelos e frutíferas maduras: os moradores colhem e levam ao estoque."));
+            strip.Add(StripTool("Ervas", Cozy.Icon("icons/sapling", Color.white, 24f), now == Tool.HerbArea, () => PickHarvest(Tool.HerbArea),
+                "Arraste a área onde o herborista colhe ervas primeiro."));
             strip.Add(StripGap());
             strip.Add(StripTool("Escavar", Cozy.Icon("icons/ore", Color.white, 24f), now == Tool.Mine, () => PickHarvest(Tool.Mine),
                 "Arraste uma caixa: os mineradores escavam (rocha dá 1 pedra a cada 4 blocos).", KeyBindings.Label(GameAction.Mine)));
@@ -114,6 +116,7 @@ namespace Hearth.Client
                 Tool.Forage => "Clique num arbusto ou frutífera, ou arraste sobre vários.",
                 Tool.Mine => "Arraste para marcar a caixa a escavar. Clique numa pedra solta ou veio para escavá-lo.",
                 Tool.PlantTree => $"Mudas no estoque: {Colony.Stock(Em).Get(Item.Sapling)}. Cortar árvores às vezes dá mudas.",
+                Tool.HerbArea => $"Ervas no estoque: {Colony.Stock(Em).Get(Item.Herbs)}.",
                 _ => "Escolha o que fazer e marque no mapa. Botão direito larga a ferramenta.",
             };
             VisualElement foot = StripFoot();

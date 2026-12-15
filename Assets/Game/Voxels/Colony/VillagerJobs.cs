@@ -2379,7 +2379,14 @@ namespace Hearth.Village
         {
             if (_stock.Get(Item.Herbs) >= HerbsWanted || CoolingDown(v, TaskKind.Forage)) return false;
             if (TryHarvestOrder(v, HarvestKind.Bush)) return true;
-            int marked = ColonySetup.MarkNearbyBushes(EntityManager, EntityManager.GetComponentData<VillagerBody>(v).Feet, 2);
+            // The herbalist's own ground first, if the player drew one; else round where they stand.
+            int marked = 0;
+            if (EntityManager.HasComponent<HerbArea>(_colony))
+            {
+                HerbArea area = EntityManager.GetComponentData<HerbArea>(_colony);
+                marked = ColonySetup.MarkBushesIn(EntityManager, area.Min, area.Max, 2);
+            }
+            if (marked == 0) marked = ColonySetup.MarkNearbyBushes(EntityManager, EntityManager.GetComponentData<VillagerBody>(v).Feet, 2);
             if (marked > 0 && TryHarvestOrder(v, HarvestKind.Bush)) return true;
             _needCooldown[(v, TaskKind.Forage)] = _now + 60.0;
             return false;

@@ -58,6 +58,8 @@ namespace Hearth.Client
         MoveBanner,
         /// <summary>Click where stairs start (R turns them): a flight up as high as the walls.</summary>
         Stairs,
+        /// <summary>Drag the herbalist's gathering ground.</summary>
+        HerbArea,
         /// <summary>Drag an area: its ground becomes a floor of the chosen material.</summary>
         Floor,
         /// <summary>Drag a side of a house still on paper: it moves there (the house grows or shrinks).</summary>
@@ -190,6 +192,7 @@ namespace Hearth.Client
             Tool.Roof => "Arraste sobre o topo das paredes: um telhado no formato escolhido.",
             Tool.ResizeRoom => "Arraste uma parede da planta para aumentar ou diminuir a casa.",
             Tool.Floor => "Arraste no chão: ele vira piso do material escolhido.",
+            Tool.HerbArea => "Arraste a área onde o herborista colhe ervas.",
             Tool.Stairs => "Clique onde a escada começa; R gira. Sobe até a altura das paredes.",
             Tool.Place => "Clique para colocar. R gira. Os aldeões trazem o material e montam.",
             Tool.MovePart => "Clique num objeto pronto e depois no local para onde quer levá-lo.",
@@ -224,6 +227,16 @@ namespace Hearth.Client
             Mouse m = Mouse.current;
             DrawStuckSites();
             if (World.DefaultGameObjectInjectionWorld != null) DrawPlannedFixtures();
+            if (World.DefaultGameObjectInjectionWorld != null && (Current == Tool.HerbArea || Current == Tool.Forage))
+            {
+                // The herbalist's ground, while a gathering tool is in hand.
+                Entity colony = Colony.Ensure(Em);
+                if (Em.HasComponent<Hearth.Village.HerbArea>(colony))
+                {
+                    var area = Em.GetComponentData<Hearth.Village.HerbArea>(colony);
+                    ZoneMarks.Rect(area.Min, area.Max, new Color32(120, 170, 90, 255));
+                }
+            }
             if (GameBootstrap.Choosing)
             {
                 if (m != null) HoldBanner(m);
@@ -329,7 +342,7 @@ namespace Hearth.Client
                 return;
             }
 
-            bool dragTool = Current == Tool.Stockpile || Current == Tool.Field || Current == Tool.Chop || Current == Tool.Forage || Current == Tool.Mine || Current == Tool.Road || Current == Tool.Floor
+            bool dragTool = Current == Tool.Stockpile || Current == Tool.Field || Current == Tool.Chop || Current == Tool.Forage || Current == Tool.Mine || Current == Tool.Road || Current == Tool.Floor || Current == Tool.HerbArea
                             || Current == Tool.House || Current == Tool.Roof;
             if (dragTool)
             {
@@ -1050,6 +1063,7 @@ namespace Hearth.Client
             Tool.Stockpile => new int2(12, 12),
             Tool.Field => new int2(14, 14),
             Tool.Road => new int2(40, 40),
+            Tool.HerbArea => new int2(48, 48),
             Tool.Floor => new int2(RoomSpec.MaxDrag, RoomSpec.MaxDrag),
             Tool.House => new int2(RoomSpec.MaxDrag, RoomSpec.MaxDrag),
             Tool.Roof => new int2(RoomSpec.MaxDrag + 2, RoomSpec.MaxDrag + 2),
@@ -1194,6 +1208,16 @@ namespace Hearth.Client
                     int3 digMin = _mineFromTop ? new int3(min.x, min.y - 2, min.z) : min;
                     PlanCheck check = ConstructionApi.SubmitDig(em, digMin, max, out _);
                     Message = check.Ok ? "Escavação marcada." : "Nada para escavar aqui.";
+                    break;
+                }
+                case Tool.HerbArea:
+                {
+                    Entity colony = Colony.Ensure(em);
+                    var area = new Hearth.Village.HerbArea { Min = min, Max = max };
+                    if (em.HasComponent<Hearth.Village.HerbArea>(colony)) em.SetComponentData(colony, area);
+                    else em.AddComponentData(colony, area);
+                    Message = "Canteiro do herborista marcado: ele colhe ervas ali primeiro.";
+                    Sounds.Ui("confirm", 0.4f);
                     break;
                 }
                 case Tool.Floor:

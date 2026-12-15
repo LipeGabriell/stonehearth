@@ -117,6 +117,30 @@ namespace Hearth.Village
         }
 
         /// <summary>Mark the berry bushes nearest a spot for picking.</summary>
+        /// <summary>Mark the berry bushes inside an area (the herbalist's ground) for picking.</summary>
+        public static int MarkBushesIn(EntityManager em, int3 min, int3 max, int count)
+        {
+            int3 centre = (min + max) / 2;
+            VoxelReader reader = VoxelReader.Create(em);
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            DynamicBuffer<HarvestOrder> orders = em.GetBuffer<HarvestOrder>(Colony.Ensure(em));
+            int2 c0 = (int2)math.floor((float2)min.xz / Flora.Grid) - 1, c1 = (int2)math.floor((float2)max.xz / Flora.Grid) + 1;
+            var found = BushScanJob.Scan(ctx, c0, c1);
+            found.RemoveAll(bush => reader.Block(bush) != BlockIds.BerryBush || bush.x < min.x || bush.x > max.x || bush.z < min.z || bush.z > max.z);
+            found.Sort((a, b) => math.lengthsq(a - centre).CompareTo(math.lengthsq(b - centre)));
+            int marked = 0;
+            foreach (int3 v in found)
+            {
+                if (marked >= count) break;
+                bool known = false;
+                for (int i = 0; i < orders.Length; i++) known |= orders[i].Voxel.Equals(v);
+                if (known) continue;
+                orders.Add(new HarvestOrder { Kind = HarvestKind.Bush, Voxel = v });
+                marked++;
+            }
+            return marked;
+        }
+
         public static int MarkNearbyBushes(EntityManager em, int3 around, int count)
         {
             VoxelReader reader = VoxelReader.Create(em);

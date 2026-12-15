@@ -121,6 +121,7 @@ namespace Hearth.Village
             public double time; public float timeScale; public int coins; public V3 banner; public int milestones;
             /// <summary>The village's name ("" in older saves).</summary>
             public string villageName = "";
+            public bool hasHerbArea; public V3 herbMin, herbMax;
             /// <summary>Hidden trades found and the village's foraging toward them (0 in older saves).</summary>
             public int unlockFlags, foraged;
             public bool raining; public double weatherUntil; public uint weatherSeed;
@@ -251,6 +252,9 @@ namespace Hearth.Village
                 coins = em.GetComponentData<Treasury>(colony).Coins,
                 banner = em.HasComponent<ColonyBanner>(colony) ? new V3(em.GetComponentData<ColonyBanner>(colony).Cell) : default,
                 villageName = VillageName.Of(em),
+                hasHerbArea = em.HasComponent<HerbArea>(colony),
+                herbMin = em.HasComponent<HerbArea>(colony) ? new V3(em.GetComponentData<HerbArea>(colony).Min) : default,
+                herbMax = em.HasComponent<HerbArea>(colony) ? new V3(em.GetComponentData<HerbArea>(colony).Max) : default,
                 milestones = em.HasComponent<ColonyMilestones>(colony) ? em.GetComponentData<ColonyMilestones>(colony).Reached : 0,
                 unlockFlags = em.HasComponent<ColonyUnlocks>(colony) ? em.GetComponentData<ColonyUnlocks>(colony).Flags : 0,
                 foraged = em.HasComponent<ColonyUnlocks>(colony) ? em.GetComponentData<ColonyUnlocks>(colony).Foraged : 0,
@@ -544,6 +548,7 @@ namespace Hearth.Village
             if (!em.HasComponent<ColonyBanner>(colony)) em.AddComponent<ColonyBanner>(colony);
             em.SetComponentData(colony, new ColonyBanner { Cell = dto.banner.I });
             if (!string.IsNullOrEmpty(dto.villageName)) VillageName.Set(em, dto.villageName);
+            if (dto.hasHerbArea) em.AddComponentData(colony, new HerbArea { Min = dto.herbMin.I, Max = dto.herbMax.I });
             em.SetComponentData(colony, new Treasury { Coins = dto.coins });
             em.SetComponentData(colony, new WorldTime { Seconds = dto.time });
             MarketExchange.Ensure(em);
