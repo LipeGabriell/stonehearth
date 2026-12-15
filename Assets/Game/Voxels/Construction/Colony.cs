@@ -588,8 +588,9 @@ namespace Hearth.Voxels.Construction
         /// <summary>How much of the food need one portion fills (0 for things you cannot eat).</summary>
         public static float FoodValue(Item item) => item switch
         {
-            Item.Stew => 0.8f,
-            Item.ApplePie => 0.75f,
+            // A cooked dish comes in servings (Stonehearth's): each is a meal, not a feast.
+            Item.Stew => 0.5f,
+            Item.ApplePie => 0.5f,
             Item.Bread => 0.7f,
             Item.Apple or Item.Orange => 0.45f,
             Item.Berries => 0.35f,
@@ -598,7 +599,7 @@ namespace Hearth.Voxels.Construction
             Item.Carrot or Item.Corn => 0.4f,
             Item.Turnip => 0.35f,
             Item.Fish => 0.3f,
-            Item.RoastFish => 0.65f,
+            Item.RoastFish => 0.45f,
             Item.Honey => 0.55f,
             Item.Egg => 0.3f,
             Item.Meat => 0.4f,
