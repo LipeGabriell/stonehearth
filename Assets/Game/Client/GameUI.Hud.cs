@@ -1937,7 +1937,8 @@ namespace Hearth.Client
             }
             // Windows rebuild less often than the frame, so clicks land on what was drawn.
             _windowAge += 1;
-            if (_windowAge >= 3)
+            // (Not while something is typed in it: the box would be made anew and lose the keyboard.)
+            if (_windowAge >= 3 && !Cozy.Typing)
             {
                 _windowAge = 0;
                 RenderWindow();
