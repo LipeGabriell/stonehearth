@@ -295,8 +295,9 @@ namespace Hearth.Village
 
         static void FillKit(System.Collections.Generic.List<(Item item, int count)> items, StartKit kit, out int coins)
         {
-            // The carpenter's first workbench is supplied as a stored item; placing it is the player's choice.
-            items.Add((Item.Workbench, 1));
+            // As in Stonehearth, every village starts with the carpenter's saw; the carpenter sets up
+            // his own bench (one log), from his sheet or Colocar.
+            items.Add((Item.Saw, 1));
             switch (kit)
             {
                 case StartKit.Plenty:
@@ -317,7 +318,6 @@ namespace Hearth.Village
                     items.Add((Item.Axe, 1));
                     items.Add((Item.Pickaxe, 1));
                     items.Add((Item.Hoe, 1));
-                    items.Add((Item.Saw, 1));
                     items.Add((Item.Ladle, 1));
                     break;
                 case StartKit.Purse:
@@ -327,7 +327,6 @@ namespace Hearth.Village
                     items.Add((Item.Log, 8));
                     items.Add((Item.Stone, 10));
                     items.Add((Item.Axe, 1));
-                    items.Add((Item.Saw, 1));
                     break;
                 default:
                     coins = 60;
@@ -338,7 +337,6 @@ namespace Hearth.Village
                     items.Add((Item.Axe, 1));
                     items.Add((Item.Pickaxe, 1));
                     items.Add((Item.Hoe, 1));
-                    items.Add((Item.Saw, 1));
                     break;
             }
         }

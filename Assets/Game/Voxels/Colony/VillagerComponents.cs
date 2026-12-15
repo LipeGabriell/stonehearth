@@ -825,7 +825,7 @@ namespace Hearth.Village
         /// to three of something; wood is whole logs).</summary>
         public static ObjectBuild For(PartKind kind) => kind switch
         {
-            PartKind.Workbench => Cost(Item.Workbench, 1),
+            PartKind.Workbench => Cost(Item.Log, 1), // the carpenter sets up his own bench (Stonehearth's)
             PartKind.Oven => Cost(Item.Stone, 5, Item.Log, 1),
             PartKind.Bed => Cost(Item.Bed, 1),
             PartKind.Table => Cost(Item.Table, 1),

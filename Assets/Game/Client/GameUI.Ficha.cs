@@ -433,6 +433,26 @@ namespace Hearth.Client
             Button change = Cozy.Btn("Trocar de ofício ▾", () => { _jobGrid = !_jobGrid; _jobPick = Em.Exists(self) ? Em.GetComponentData<Villager>(self).Profession : Profession.Worker; RenderWindow(); });
             change.style.marginBottom = 6;
             side.Add(change);
+            // A crafter sets up his own workshop (Stonehearth's): his station, placed where the player clicks.
+            PartKind? station = null;
+            foreach (RecipeDef r in Recipes.All) if (r.Profession == villager.Profession) { station = r.Station; break; }
+            if (station.HasValue)
+            {
+                PartKind kind = station.Value;
+                ObjectBuild cost = ObjectCosts.For(kind);
+                Button shop = Cozy.Btn($"Montar oficina ({PartCatalog.Name(kind)})", () =>
+                {
+                    if (ToolController.Instance == null) return;
+                    ToolController.Instance.PlaceKind = kind;
+                    ToolController.Instance.Orientation = 0;
+                    _window.style.display = DisplayStyle.None;
+                    _windowKind = "";
+                    ToolController.Instance.SetTool(Tool.Place);
+                });
+                shop.tooltip = $"Escolha onde: os aldeões trazem {ItemCatalog.CountName(cost.Cost1, cost.Need1)}" + (cost.Need2 > 0 ? $" e {ItemCatalog.CountName(cost.Cost2, cost.Need2)}" : "") + " e montam. R gira.";
+                shop.style.marginBottom = 6;
+                side.Add(shop);
+            }
             ProfessionRequest request = em.GetComponentData<ProfessionRequest>(v);
             if (request.Pending && request.Wanted != villager.Profession)
             {
