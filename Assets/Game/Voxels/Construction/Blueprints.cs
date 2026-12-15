@@ -33,6 +33,8 @@ namespace Hearth.Voxels.Construction
         public class RoomDto
         {
             public int dx, dy, dz, sx, sz, wallHeight, floor, wall, roof, foundation, roofStyle, doorSide;
+            /// <summary>Other materials on walls 1, 2, 3 (0: the same as wall).</summary>
+            public int wall1, wall2, wall3;
             public bool windows;
             /// <summary>Open sides, a bit per wall (0 in older files: all walls closed).</summary>
             public int openSides;
@@ -55,7 +57,7 @@ namespace Hearth.Voxels.Construction
                 bp.rooms.Add(new Blueprint.RoomDto
                 {
                     dx = d.x, dy = d.y, dz = d.z, sx = r.Size.x, sz = r.Size.y, wallHeight = r.WallHeight,
-                    floor = r.Floor, wall = r.Wall, roof = r.Roof, foundation = r.Foundation,
+                    floor = r.Floor, wall = r.Wall, roof = r.Roof, foundation = r.Foundation, wall1 = r.Wall1, wall2 = r.Wall2, wall3 = r.Wall3,
                     roofStyle = (int)r.RoofStyle, doorSide = r.DoorSide, windows = r.Windows, openSides = r.OpenSides,
                 });
             }
@@ -75,7 +77,7 @@ namespace Hearth.Voxels.Construction
                     Corner = at + new int3(r.dx, r.dy, r.dz),
                     Size = new int2(r.sx, r.sz),
                     WallHeight = r.wallHeight,
-                    Floor = (ushort)r.floor, Wall = (ushort)r.wall, Roof = (ushort)r.roof, Foundation = (ushort)r.foundation,
+                    Floor = (ushort)r.floor, Wall = (ushort)r.wall, Roof = (ushort)r.roof, Foundation = (ushort)r.foundation, Wall1 = (ushort)r.wall1, Wall2 = (ushort)r.wall2, Wall3 = (ushort)r.wall3,
                     RoofStyle = (RoofStyle)r.roofStyle,
                     DoorSide = r.doorSide,
                     Windows = r.windows,

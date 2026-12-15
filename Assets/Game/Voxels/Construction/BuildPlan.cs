@@ -44,6 +44,17 @@ namespace Hearth.Voxels.Construction
         /// <summary>Wall voxels above the floor.</summary>
         public int WallHeight;
         public ushort Floor, Wall, Roof, Foundation;
+        /// <summary>Another material on one wall (1 +x, 2 +z, 3 -x; 0: the same as Wall, which is wall 0's).</summary>
+        public ushort Wall1, Wall2, Wall3;
+
+        /// <summary>The material of one wall (0 -z, 1 +x, 2 +z, 3 -x).</summary>
+        public ushort WallOf(int side) => side switch
+        {
+            1 when Wall1 != 0 => Wall1,
+            2 when Wall2 != 0 => Wall2,
+            3 when Wall3 != 0 => Wall3,
+            _ => Wall,
+        };
         public RoofStyle RoofStyle;
         /// <summary>Wall that gets the door: 0 = -z, 1 = +x, 2 = +z, 3 = -x; -1 for none.</summary>
         public int DoorSide;
@@ -229,8 +240,10 @@ namespace Hearth.Voxels.Construction
         /// corners, sill, top beam and every fourth post are dark wood.</summary>
         static ushort WallBlock(in RoomSpec spec, int x, int y, int z)
         {
-            if (spec.Wall != BlockIds.Plaster) return spec.Wall;
             int x0 = spec.Corner.x, z0 = spec.Corner.z, x1 = x0 + spec.Size.x - 1, z1 = z0 + spec.Size.y - 1;
+            int side = z == z0 ? 0 : z == z1 ? 2 : x == x1 ? 1 : 3;
+            ushort wall = spec.WallOf(side);
+            if (wall != BlockIds.Plaster) return wall;
             bool corner = (x == x0 || x == x1) && (z == z0 || z == z1);
             int along = z == z0 || z == z1 ? x - x0 : z - z0;
             bool beam = y == spec.Corner.y + 1 || y == spec.Corner.y + spec.WallHeight || along % 4 == 0;

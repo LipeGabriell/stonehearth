@@ -16,6 +16,8 @@ namespace Hearth.Client
     public partial class GameUI
     {
         Entity _site;
+        /// <summary>The wall the material picker is for (-1: all).</summary>
+        int _wallSide = -1;
         readonly Dictionary<Item, int> _siteCost = new Dictionary<Item, int>();
 
         public void OpenSite(Entity site)
@@ -96,7 +98,23 @@ namespace Hearth.Client
                     ("Arenito", BlockIds.SandstoneBrick, Item.Sandstone), ("Tijolo de barro", BlockIds.ClayBrick, Item.ClayBrick),
                     ("Enxaimel", BlockIds.Plaster, Item.Clay), ("Sapê", BlockIds.Thatch, Item.Grain),
                 };
-                Add(MaterialGrid(walls, room.Wall, Colony.Stock(em), b => { room.Wall = b; Replan(site, room, spec.Storeys); }));
+                // Which wall the material goes on: all of them, or one.
+                Add(Cozy.Seg(new[] { "Todas", "Frente", "Direita", "Fundos", "Esquerda" }, _wallSide + 1,
+                    i => { _wallSide = i - 1; RenderWindow(); }, small: true));
+                Add(MaterialGrid(walls, _wallSide < 0 ? room.Wall : room.WallOf(_wallSide), Colony.Stock(em), b =>
+                {
+                    if (_wallSide < 0) { room.Wall = b; room.Wall1 = room.Wall2 = room.Wall3 = 0; }
+                    else
+                    {
+                        // Each wall keeps what it has; the one chosen takes the new material.
+                        ushort w1 = room.WallOf(1), w2 = room.WallOf(2), w3 = room.WallOf(3);
+                        if (_wallSide == 0) room.Wall = b;
+                        room.Wall1 = _wallSide == 1 ? b : w1;
+                        room.Wall2 = _wallSide == 2 ? b : w2;
+                        room.Wall3 = _wallSide == 3 ? b : w3;
+                    }
+                    Replan(site, room, spec.Storeys);
+                }));
 
                 Add(Cozy.Text("Altura das paredes", 12f, Cozy.InkSoft));
                 int[] heights = { 5, 6, 7, 8 };
