@@ -175,10 +175,16 @@ namespace Hearth.Client
             if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
             {
                 urp.renderScale = s_renderScale;
-                urp.shadowDistance = s_shadows switch { 0 => 0f, 1 => 70f, 2 => 115f, _ => 160f };
-                // Each layer of the shadows draws the things in it again: far shadows keep all
-                // four (sharp near the camera, out to the distance), near and middling two.
-                if (s_shadows > 0) urp.shadowCascadeCount = s_shadows >= 3 ? 4 : 2;
+                // Sharper shadows: a shorter reach (the camera looks down on the village), a bigger
+                // map on the higher settings, the near layers kept tight round the camera, and a
+                // lighter normal bias so thin things (the trees' leaves, branches) keep their shape.
+                urp.shadowDistance = s_shadows switch { 0 => 0f, 1 => 60f, 2 => 90f, _ => 130f };
+                if (s_shadows > 0) urp.shadowCascadeCount = s_shadows >= 2 ? 4 : 2;
+                urp.cascade4Split = new Vector3(0.08f, 0.2f, 0.45f);
+                urp.cascade2Split = 0.3f;
+                urp.mainLightShadowmapResolution = s_shadows >= 3 ? 4096 : 2048;
+                urp.shadowDepthBias = 0.5f;
+                urp.shadowNormalBias = 0.25f;
                 urp.msaaSampleCount = s_antialias;
             }
             QualitySettings.vSyncCount = s_vsync ? 1 : 0;
