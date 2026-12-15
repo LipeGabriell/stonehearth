@@ -83,9 +83,9 @@ namespace Hearth.Village
             new RecipeDef { Name = "Velas", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Wax, N1 = 1, Out = Item.Candle, OutCount = 2, Seconds = 6f },
             new RecipeDef { Name = "Chá de ervas", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Herbs, N1 = 2, Out = Item.HerbalTea, OutCount = 2, Seconds = 6f },
             new RecipeDef { Name = "Pão com ovo", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Flour, N1 = 2, In2 = Item.Egg, N2 = 1, Out = Item.Bread, OutCount = 5, Seconds = 10f },
-            new RecipeDef { Name = "Cajado de pastor", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 2, In2 = Item.Wool, N2 = 1, Out = Item.Crook, OutCount = 1, Seconds = 8f },
+            new RecipeDef { Name = "Cajado de pastor", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 2, In2 = Item.Leather, N2 = 1, Out = Item.Crook, OutCount = 1, Seconds = 8f },
             new RecipeDef { Name = "Faca e laços do caçador", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 2, In2 = Item.Log, N2 = 1, Out = Item.Snare, OutCount = 1, Seconds = 8f },
-            new RecipeDef { Name = "Arco", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 3, In2 = Item.Flax, N2 = 1, Out = Item.Bow, OutCount = 1, Seconds = 10f },
+            new RecipeDef { Name = "Arco", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 2, In2 = Item.Leather, N2 = 1, Out = Item.Bow, OutCount = 1, Seconds = 10f },
             new RecipeDef { Name = "Escudo", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 1, In2 = Item.Log, N2 = 1, Out = Item.Shield, OutCount = 1, Seconds = 14f, Forged = true },
             new RecipeDef { Name = "Ataduras", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Flax, N1 = 1, In2 = Item.Herbs, N2 = 1, Out = Item.Bandage, OutCount = 3, Seconds = 6f },
             new RecipeDef { Name = "Elmo de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 2, Out = Item.Helmet, OutCount = 1, Seconds = 16f, MinLevel = 1, Forged = true },
@@ -103,6 +103,8 @@ namespace Hearth.Village
             new RecipeDef { Name = "Corrente de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 2, Out = Item.Chain, OutCount = 1, Seconds = 12f, Forged = true },
             new RecipeDef { Name = "Alaúde", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 2, In2 = Item.Flax, N2 = 1, Out = Item.Lute, OutCount = 1, Seconds = 10f },
             new RecipeDef { Name = "Funda", Profession = Profession.Weaver, Station = PartKind.Loom, In1 = Item.Flax, N1 = 2, Out = Item.Sling, OutCount = 1, Seconds = 8f },
+            new RecipeDef { Name = "Faca de curtidor", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, In2 = Item.Stone, N2 = 1, Out = Item.TanningKnife, OutCount = 1, Seconds = 8f },
+            new RecipeDef { Name = "Curtir couro", Profession = Profession.Tanner, Station = PartKind.Workbench, In1 = Item.Hide, N1 = 2, Out = Item.Leather, OutCount = 1, Seconds = 10f },
         };
 
         /// <summary>Is a recipe made in this village (an origin's own recipe only in that origin's)?</summary>

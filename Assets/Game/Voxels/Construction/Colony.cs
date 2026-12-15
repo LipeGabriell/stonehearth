@@ -128,6 +128,12 @@ namespace Hearth.Voxels.Construction
         Lute = 78,
         /// <summary>The slinger's sling (makes a villager a slinger).</summary>
         Sling = 79,
+        /// <summary>A raw hide, from an animal the trapper brings in for meat.</summary>
+        Hide = 80,
+        /// <summary>Leather, tanned from hides by the tanner: for bows and crooks.</summary>
+        Leather = 81,
+        /// <summary>The tanner's knife (makes a villager a tanner).</summary>
+        TanningKnife = 82,
     }
 
     /// <summary>
@@ -262,7 +268,7 @@ namespace Hearth.Voxels.Construction
     public static class ItemCatalog
     {
         /// <summary>The last item of the enum: move it when an item is added at the end.</summary>
-        public const Item Last = Item.Workbench;
+        public const Item Last = Item.TanningKnife;
         public const int Count = (int)Last + 1;
 
         /// <summary>An item a switch has no case for: reported (tests fail on it), never silent.</summary>
@@ -353,6 +359,9 @@ namespace Hearth.Voxels.Construction
             Item.Workbench => "Bancada de carpinteiro",
             Item.Lute => "Alaúde",
             Item.Sling => "Funda",
+            Item.Hide => "Pele",
+            Item.Leather => "Couro",
+            Item.TanningKnife => "Faca de curtidor",
             _ => Missing(item, "?", "nome"),
         };
 
@@ -415,6 +424,9 @@ namespace Hearth.Voxels.Construction
                 Item.Chain => count == 1 ? "corrente de ferro" : "correntes de ferro",
                 Item.Lute => count == 1 ? "alaúde" : "alaúdes",
                 Item.Sling => count == 1 ? "funda" : "fundas",
+                Item.Hide => count == 1 ? "pele" : "peles",
+                Item.Leather => count == 1 ? "couro" : "couros",
+                Item.TanningKnife => count == 1 ? "faca de curtidor" : "facas de curtidor",
                 _ => PluralName(item, count),
             };
             return $"{count} {noun}";
@@ -507,6 +519,9 @@ namespace Hearth.Voxels.Construction
             Item.Workbench => new UnityEngine.Color32(156, 118, 78, 255),
             Item.Lute => new UnityEngine.Color32(166, 112, 64, 255),
             Item.Sling => new UnityEngine.Color32(150, 128, 92, 255),
+            Item.Hide => new UnityEngine.Color32(170, 128, 90, 255),
+            Item.Leather => new UnityEngine.Color32(128, 84, 52, 255),
+            Item.TanningKnife => new UnityEngine.Color32(140, 132, 124, 255),
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => new UnityEngine.Color32(120, 128, 140, 255),
             _ => Missing(item, new UnityEngine.Color32(255, 0, 255, 255), "cor"),
         };
@@ -581,6 +596,9 @@ namespace Hearth.Voxels.Construction
             Item.Chain => 20,
             Item.Lute => 25,
             Item.Sling => 15,
+            Item.Hide => 4,
+            Item.Leather => 8,
+            Item.TanningKnife => 18,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => 25,
             _ => Missing(item, 1, "valor"),
         };
@@ -640,7 +658,8 @@ namespace Hearth.Voxels.Construction
             Item.Bed or Item.Table or Item.Chair or Item.Chest or Item.Crate or Item.Wheelbarrow or Item.Workbench => 1,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle or Item.FishingRod or Item.Crook or Item.Snare => 1,
             Item.Bow or Item.Shield or Item.Helmet or Item.Vest or Item.Trophy or Item.Compass => 1,
-            Item.Spindle or Item.Spatula or Item.Vase or Item.Smoker or Item.Lute or Item.Sling => 1,
+            Item.Spindle or Item.Spatula or Item.Vase or Item.Smoker or Item.Lute or Item.Sling or Item.TanningKnife => 1,
+            Item.Hide or Item.Leather => 4,
             Item.Chain => 2,
             Item.IronPickaxe or Item.IronAxe or Item.Sword or Item.Hammer or Item.Chisel => 1,
             Item.IronBar or Item.CopperBar => 4,

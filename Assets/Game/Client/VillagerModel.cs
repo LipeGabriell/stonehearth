@@ -66,6 +66,7 @@ namespace Hearth.Client
             Profession.Beekeeper => Cozy.Hex(0xE6BA5C),
             Profession.Bard => Cozy.Hex(0xB0486C),
             Profession.Slinger => Cozy.Hex(0x86764E),
+            Profession.Tanner => Cozy.Hex(0x7A5638),
             _ => Color.clear,
         };
     }

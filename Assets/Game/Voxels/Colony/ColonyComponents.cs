@@ -44,11 +44,13 @@ namespace Hearth.Village
         Bard = 19,
         /// <summary>Defends from a short distance with a sling: the first ranged trade, before the bow.</summary>
         Slinger = 20,
+        /// <summary>Tans the trapper's hides into leather (for bows and crooks).</summary>
+        Tanner = 21,
     }
 
     public static class Professions
     {
-        public const int Count = 21;
+        public const int Count = 22;
         public static bool Selectable(Profession p) => p != Profession.Woodcutter && p != Profession.Miner;
 
         public static bool Fights(Profession p) => p == Profession.Guard || p == Profession.Archer || p == Profession.Knight || p == Profession.Slinger;
@@ -74,6 +76,7 @@ namespace Hearth.Village
             Profession.Beekeeper => "Apicultor",
             Profession.Bard => "Bardo",
             Profession.Slinger => "Fundeiro",
+            Profession.Tanner => "Curtidor",
             _ => "Trabalhador",
         };
 
@@ -94,6 +97,7 @@ namespace Hearth.Village
             Profession.Beekeeper => Profession.Farmer,
             Profession.Shepherd => Profession.Trapper,
             Profession.Cartographer => Profession.Trapper,
+            Profession.Tanner => Profession.Trapper,
             Profession.Archer => Profession.Guard,
             Profession.Knight => Profession.Guard,
             Profession.Potter => Profession.Mason,
@@ -177,6 +181,7 @@ namespace Hearth.Village
                 Profession.Beekeeper => Item.Smoker,
                 Profession.Bard => Item.Lute,
                 Profession.Slinger => Item.Sling,
+                Profession.Tanner => Item.TanningKnife,
                 _ => default,
             };
             return p != Profession.Worker && Selectable(p);
@@ -204,6 +209,7 @@ namespace Hearth.Village
             Profession.Beekeeper => new UnityEngine.Color32(230, 186, 92, 255),
             Profession.Bard => new UnityEngine.Color32(176, 72, 108, 255),
             Profession.Slinger => new UnityEngine.Color32(134, 118, 78, 255),
+            Profession.Tanner => new UnityEngine.Color32(122, 86, 56, 255),
             _ => new UnityEngine.Color32(176, 150, 112, 255),
         };
 

@@ -205,6 +205,7 @@ namespace Hearth.Village
             Profession.Weaver => Mind * 10 + Diligence * 0.4f + Compassion * 0.1f,
             Profession.Bard => Spirit * 10 + Compassion * 0.3f + Curiosity * 0.2f,
             Profession.Slinger => Body * 10 + Courage * 0.3f + Stamina * 0.2f,
+            Profession.Tanner => Body * 10 + Diligence * 0.3f + Stamina * 0.2f,
             _ => 0f,
         };
 

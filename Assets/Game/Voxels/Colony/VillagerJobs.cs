@@ -270,7 +270,10 @@ namespace Hearth.Village
                     break;
                 case CatchPolicy.Meat:
                     if (Fauna.Take(em, _colony, region, deer: false))
+                    {
                         StockpileOps.Drop(em, Item.Meat, 2, em.GetComponentData<VillagerBody>(v).Feet);
+                        StockpileOps.Drop(em, Item.Hide, 1, em.GetComponentData<VillagerBody>(v).Feet);
+                    }
                     break;
                 default:
                     SetStatus(v, "soltou um coelho da armadilha");
