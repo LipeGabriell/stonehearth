@@ -98,7 +98,7 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ Lista
 
-        const float ColFace = 40f, ColName = 170f, ColTrade = 160f, ColNeeds = 104f, ColStats = 96f, ColMood = 100f, ColActions = 122f;
+        const float ColFace = 40f, ColName = 170f, ColTrade = 160f, ColNeeds = 100f, ColStats = 98f, ColMood = 100f, ColActions = 122f;
 
         void CitizenList()
         {
@@ -132,9 +132,30 @@ namespace Hearth.Client
                 ("Fazendo agora", -1f, CitizenSortKey.Status), ("Ânimo", ColMood, CitizenSortKey.Mood),
             })
             {
-                if (width == ColStats)
+                if (width == ColStats || width == ColNeeds)
                 {
-                    head.Add(Cell(Cozy.Txt(label, 12f, Cozy.CremeSuave), width));
+                    // Icons for the attributes and the needs (names in the tooltips), lined up over their columns.
+                    var icons = Cozy.Row(0);
+                    (string icon, string tip)[] marks = width == ColStats
+                        ? new[] { ("icons/book", "Mente"), ("items/hammer", "Corpo"), ("uiicons/estrela", "Espírito") }
+                        : new[] { ("icons/heart", "Vida"), ("icons/apple", "Fome"), ("uiicons/vela", "Sono") };
+                    foreach ((string icon, string tip) in marks)
+                    {
+                        var slot = new VisualElement();
+                        slot.style.width = 32;
+                        slot.style.alignItems = Align.Center;
+                        VisualElement i = Cozy.Icon(icon, Cozy.CremeSuave, 15f);
+                        i.style.marginRight = 0;
+                        slot.Add(i);
+                        slot.tooltip = tip;
+                        icons.Add(slot);
+                    }
+                    if (width == ColNeeds)
+                    {
+                        CitizenSortKey needsKey = key;
+                        icons.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("click", 0.3f); SortCitizensBy(needsKey); });
+                    }
+                    head.Add(Cell(icons, width));
                     continue;
                 }
                 CitizenSortKey k = key;
@@ -265,21 +286,31 @@ namespace Hearth.Client
             trade.Add(tradeText);
             row.Add(Cell(trade, ColTrade));
 
-            // Health, food and rest at a glance (the weakest bar in telha).
+            // Health, food and rest: three short bars side by side, under their icons (the weakest in telha).
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
-            var meters = Cozy.Column();
+            var meters = Cozy.Row(0);
             foreach ((float value, Color color, string what) in new[] { (needs.Health, Cozy.Broto, "vida"), (needs.Food, Cozy.Mel, "fome"), (needs.Energy, Cozy.Ceu, "sono") })
             {
-                VisualElement m = Cozy.Meter(value, value < 0.25f ? Cozy.Telha : color, 5f, 92f);
-                m.style.marginBottom = 2;
+                var slot = new VisualElement();
+                slot.style.width = 32;
+                slot.style.alignItems = Align.Center;
+                VisualElement m = Cozy.Meter(value, value < 0.25f ? Cozy.Telha : color, 6f, 26f);
                 m.tooltip = $"{Capital(what)}: {Mathf.RoundToInt(value * 100f)}%";
-                meters.Add(m);
+                slot.Add(m);
+                meters.Add(slot);
             }
             row.Add(Cell(meters, ColNeeds));
 
-            // The three main attributes (the rest is on the sheet).
+            // The three main attributes (the rest is on the sheet), each under its icon.
             VillagerStats stats = villager.Stats;
-            Label main = Cozy.Txt($"{stats.Mind}   {stats.Body}   {stats.Spirit}", 14f);
+            var main = Cozy.Row(0);
+            foreach (int value in new[] { stats.Mind, stats.Body, stats.Spirit })
+            {
+                Label l = Cozy.Txt(value.ToString(), 13f);
+                l.style.width = 32;
+                l.style.unityTextAlign = TextAnchor.MiddleCenter;
+                main.Add(l);
+            }
             main.tooltip = $"Mente {stats.Mind} · Corpo {stats.Body} · Espírito {stats.Spirit}. Aptidão no ofício atual: {Mathf.RoundToInt(stats.Aptitude(villager.Profession))}.";
             row.Add(Cell(main, ColStats));
 
