@@ -405,7 +405,7 @@ namespace Hearth.Village
             }
             // The campfire by the banner burns all night.
             using var bannerQuery = EntityManager.CreateEntityQuery(typeof(ColonyBanner));
-            if (!bannerQuery.IsEmpty) _lights.Add(VillageSpots.Campfire(bannerQuery.GetSingleton<ColonyBanner>().Cell));
+            if (!bannerQuery.IsEmpty) _lights.Add(VillageSpots.Campfire(EntityManager));
         }
 
         /// <summary>Working at night with no light near and no lantern.</summary>

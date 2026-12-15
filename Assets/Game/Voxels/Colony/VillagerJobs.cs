@@ -851,7 +851,7 @@ namespace Hearth.Village
             if (trait == Trait.Timid && _time.IsNight)
             {
                 // Close to the campfire after dark.
-                home = (int3)math.floor(VillageSpots.Campfire(home));
+                home = (int3)math.floor(VillageSpots.Campfire(EntityManager));
                 offset = _random.NextInt2(-2, 3);
             }
             if (trait == Trait.Loner && Alone(v, 6f)) Thoughts.Add(em, v, ThoughtKind.EnjoyingSolitude, _now);
@@ -878,7 +878,7 @@ namespace Hearth.Village
             {
                 if (_time.IsNight && !bq.IsEmpty)
                 {
-                    float3 fire = VillageSpots.Campfire(bq.GetSingleton<ColonyBanner>().Cell);
+                    float3 fire = VillageSpots.Campfire(em);
                     int2 around = (int2)math.floor(fire.xz) + _random.NextInt2(-2, 3);
                     if (math.all(around == (int2)math.floor(fire.xz))) around.x += 2; // not in the fire
                     if (Nav.TryStandNear(ref _w, around, (int)fire.y, 2, out int3 spot) && StartWalk(v, spot))
@@ -929,7 +929,7 @@ namespace Hearth.Village
             {
                 if (!bq.IsEmpty)
                 {
-                    float3 fire = VillageSpots.Campfire(bq.GetSingleton<ColonyBanner>().Cell);
+                    float3 fire = VillageSpots.Campfire(em);
                     int2 around = (int2)math.floor(fire.xz) + new int2(2, 0);
                     if (Nav.TryStandNear(ref _w, around, (int)fire.y, 2, out int3 spot) && StartWalk(v, spot))
                     {

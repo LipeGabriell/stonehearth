@@ -164,6 +164,7 @@ namespace Hearth.Client
             row.style.marginTop = 10;
             row.Add(Cozy.Button("Ir até o estandarte", () => { GoToBanner(); CloseWindow(); }, Cozy.CreamDark, 13f));
             row.Add(Cozy.Button("Mover estandarte", () => { CloseWindow(); ToolController.Instance?.SetTool(Tool.MoveBanner); }, Cozy.Honey, 13f));
+            row.Add(Cozy.Button("Mover fogueira", () => { CloseWindow(); ToolController.Instance?.SetTool(Tool.MoveCampfire); }, Cozy.Honey, 13f));
             Add(row);
         }
 

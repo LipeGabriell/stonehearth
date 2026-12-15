@@ -122,6 +122,7 @@ namespace Hearth.Village
             /// <summary>The village's name ("" in older saves).</summary>
             public string villageName = "";
             public bool hasHerbArea; public V3 herbMin, herbMax;
+            public bool hasCampfire; public float campX, campY, campZ;
             /// <summary>Hidden trades found and the village's foraging toward them (0 in older saves).</summary>
             public int unlockFlags, foraged;
             public bool raining; public double weatherUntil; public uint weatherSeed;
@@ -253,6 +254,10 @@ namespace Hearth.Village
                 banner = em.HasComponent<ColonyBanner>(colony) ? new V3(em.GetComponentData<ColonyBanner>(colony).Cell) : default,
                 villageName = VillageName.Of(em),
                 hasHerbArea = em.HasComponent<HerbArea>(colony),
+                hasCampfire = em.HasComponent<ColonyCampfire>(colony),
+                campX = em.HasComponent<ColonyCampfire>(colony) ? em.GetComponentData<ColonyCampfire>(colony).At.x : 0f,
+                campY = em.HasComponent<ColonyCampfire>(colony) ? em.GetComponentData<ColonyCampfire>(colony).At.y : 0f,
+                campZ = em.HasComponent<ColonyCampfire>(colony) ? em.GetComponentData<ColonyCampfire>(colony).At.z : 0f,
                 herbMin = em.HasComponent<HerbArea>(colony) ? new V3(em.GetComponentData<HerbArea>(colony).Min) : default,
                 herbMax = em.HasComponent<HerbArea>(colony) ? new V3(em.GetComponentData<HerbArea>(colony).Max) : default,
                 milestones = em.HasComponent<ColonyMilestones>(colony) ? em.GetComponentData<ColonyMilestones>(colony).Reached : 0,
@@ -549,6 +554,7 @@ namespace Hearth.Village
             em.SetComponentData(colony, new ColonyBanner { Cell = dto.banner.I });
             if (!string.IsNullOrEmpty(dto.villageName)) VillageName.Set(em, dto.villageName);
             if (dto.hasHerbArea) em.AddComponentData(colony, new HerbArea { Min = dto.herbMin.I, Max = dto.herbMax.I });
+            if (dto.hasCampfire) em.AddComponentData(colony, new ColonyCampfire { At = new float3(dto.campX, dto.campY, dto.campZ) });
             em.SetComponentData(colony, new Treasury { Coins = dto.coins });
             em.SetComponentData(colony, new WorldTime { Seconds = dto.time });
             MarketExchange.Ensure(em);

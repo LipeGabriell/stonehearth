@@ -590,6 +590,21 @@ namespace Hearth.Village
     {
         /// <summary>The campfire beside the banner (its centre, on the ground).</summary>
         public static float3 Campfire(int3 banner) => new float3(banner.x - 2.5f, banner.y, banner.z + 3.5f);
+
+        /// <summary>The village's campfire: where the player moved it, else beside the banner.</summary>
+        public static float3 Campfire(EntityManager em)
+        {
+            using (var q = em.CreateEntityQuery(typeof(ColonyCampfire)))
+                if (!q.IsEmpty) return q.GetSingleton<ColonyCampfire>().At;
+            using (var q = em.CreateEntityQuery(typeof(ColonyBanner)))
+                return q.IsEmpty ? float3.zero : Campfire(q.GetSingleton<ColonyBanner>().Cell);
+        }
+    }
+
+    /// <summary>The campfire moved by the player, on its own (no longer beside the banner).</summary>
+    public struct ColonyCampfire : IComponentData
+    {
+        public float3 At;
     }
 
     /// <summary>Where the colony's banner stands: traders and new arrivals walk here.</summary>

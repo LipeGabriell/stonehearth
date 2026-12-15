@@ -60,7 +60,7 @@ namespace Hearth.Client
             float night = Night(hour);
             float t = Time.time;
 
-            DrawCampfire((Vector3)(float3)Hearth.Village.VillageSpots.Campfire(banner), night, t);
+            DrawCampfire((Vector3)(float3)Hearth.Village.VillageSpots.Campfire(em), night, t);
             LightLamps(em, night, t);
             if (night > 0.05f) DrawFireflies(night, t);
             DrawSmoke(em, t);

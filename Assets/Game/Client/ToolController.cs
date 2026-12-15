@@ -58,6 +58,8 @@ namespace Hearth.Client
         MoveBanner,
         /// <summary>Click where stairs start (R turns them): a flight up as high as the walls.</summary>
         Stairs,
+        /// <summary>Click firm ground: the village's campfire moves there.</summary>
+        MoveCampfire,
         /// <summary>Drag the herbalist's gathering ground.</summary>
         HerbArea,
         /// <summary>Drag an area: its ground becomes a floor of the chosen material.</summary>
@@ -193,6 +195,7 @@ namespace Hearth.Client
             Tool.ResizeRoom => "Arraste uma parede da planta para aumentar ou diminuir a casa.",
             Tool.Floor => "Arraste no chão: ele vira piso do material escolhido.",
             Tool.HerbArea => "Arraste a área onde o herborista colhe ervas.",
+            Tool.MoveCampfire => "Clique em chão firme para levar a fogueira para lá.",
             Tool.Stairs => "Clique onde a escada começa; R gira. Sobe até a altura das paredes.",
             Tool.Place => "Clique para colocar. R gira. Os aldeões trazem o material e montam.",
             Tool.MovePart => "Clique num objeto pronto e depois no local para onde quer levá-lo.",
@@ -324,6 +327,28 @@ namespace Hearth.Client
                         Entity colony = Colony.Ensure(Em);
                         Em.SetComponentData(colony, new ColonyBanner { Cell = spot });
                         Message = "O estandarte agora fica aqui.";
+                        SetTool(Tool.Select);
+                    }
+                    else Message = why;
+                    Sounds.Ui(ok ? "place" : "error", 0.45f);
+                }
+                return;
+            }
+            if (Current == Tool.MoveCampfire)
+            {
+                if (!_hasHover || overUi) return;
+                int3 spot = _hover.Voxel + new int3(0, 1, 0);
+                bool ok = GameBootstrap.CanPlant(Em, spot, out string why);
+                ZoneMarks.Box(spot - new int3(1, 0, 1), spot + new int3(1, 0, 1), ok ? new Color32(240, 150, 60, 255) : new Color32(200, 70, 60, 255));
+                if (m.leftButton.wasPressedThisFrame)
+                {
+                    if (ok)
+                    {
+                        Entity colony = Colony.Ensure(Em);
+                        var fire = new Hearth.Village.ColonyCampfire { At = new float3(spot.x + 0.5f, spot.y, spot.z + 0.5f) };
+                        if (Em.HasComponent<Hearth.Village.ColonyCampfire>(colony)) Em.SetComponentData(colony, fire);
+                        else Em.AddComponentData(colony, fire);
+                        Message = "A fogueira agora fica aqui.";
                         SetTool(Tool.Select);
                     }
                     else Message = why;
@@ -710,6 +735,12 @@ namespace Hearth.Client
                     else GameUI.Instance.OpenSite(site);
                     return;
                 }
+                // The banner or the campfire: the village's window (moving them).
+                if (VillageSpotUnder(_camera.ScreenPointToRay(screen), out _, out _))
+                {
+                    GameUI.Instance.OpenVillage();
+                    return;
+                }
                 // Something lying on the ground: its window (putting it away).
                 if (HoverItem != Entity.Null && Em.Exists(HoverItem) && Em.HasComponent<Hearth.Village.GroundItem>(HoverItem))
                 {
@@ -951,6 +982,12 @@ namespace Hearth.Client
                 }
                 HoverItem = ItemAt(_hover.Voxel + new int3(0, 1, 0));
                 if (HoverItem != Entity.Null) return;
+            }
+            // The banner or the campfire: a white box round it.
+            if (VillageSpotUnder(ray, out Vector3 spotMin, out Vector3 spotMax))
+            {
+                WireBox(spotMin, spotMax);
+                return;
             }
             // A building site or blueprint: a white box round it.
             if (SiteBoundsUnder(ray, out Vector3 siteMin, out Vector3 siteMax, out _))
@@ -1387,6 +1424,30 @@ namespace Hearth.Client
                 min = entry.box.min;
                 max = entry.box.max;
             }
+            return best < float.MaxValue;
+        }
+
+        /// <summary>The banner or the campfire close to the ray (before the ground it hits): its box.</summary>
+        bool VillageSpotUnder(Ray ray, out Vector3 min, out Vector3 max)
+        {
+            min = max = default;
+            using var q = Em.CreateEntityQuery(typeof(ColonyBanner));
+            if (q.IsEmpty) return false;
+            int3 b = q.GetSingleton<ColonyBanner>().Cell;
+            float3 fire = Hearth.Village.VillageSpots.Campfire(Em);
+            float reach = _hasHover ? _hover.Distance + 1f : 300f;
+            var bannerBox = new Bounds();
+            bannerBox.SetMinMax(new Vector3(b.x, b.y, b.z), new Vector3(b.x + 1, b.y + 4, b.z + 1));
+            var fireBox = new Bounds();
+            fireBox.SetMinMax(new Vector3(fire.x - 1f, fire.y, fire.z - 1f), new Vector3(fire.x + 1f, fire.y + 1.2f, fire.z + 1f));
+            float best = float.MaxValue;
+            foreach (Bounds box in new[] { bannerBox, fireBox })
+                if (box.IntersectRay(ray, out float d) && d <= reach && d < best)
+                {
+                    best = d;
+                    min = box.min;
+                    max = box.max;
+                }
             return best < float.MaxValue;
         }
 
