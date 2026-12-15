@@ -363,11 +363,11 @@ namespace Hearth.Client
             Add("janela", "Janela", "icons/janela", Tool.AddOpening, "Clique numa parede (pronta ou em planta)", () => t.OpeningIsWindow = true);
             Add("fechar", "Fechar", "icons/parede", Tool.CloseOpening, "Clique numa porta ou janela: a parede fecha");
             list.Add(null);
+            Add("estrada", "Estrada", "icons/estrada", Tool.Road, "Arraste: chão de cascalho");
+            Add("escada", "Escada de mão", "icons/escada", Tool.Ladder, "Clique na parede ou no barranco", null, KeyBindings.Label(GameAction.Ladder));
+            list.Add(null);
             Add("blocos", "Blocos", "icons/bloco", Tool.Blocks, "Cliques marcam blocos; Ctrl+Z desfaz; Enter manda");
             Add("desmontar", "Desmontar", "icons/lixeira", Tool.RemoveWall, "Clique numa parede feita com Parede: o material volta");
-            list.Add(null);
-            Add("escada", "Escada de mão", "icons/escada", Tool.Ladder, "Clique na parede ou no barranco", null, KeyBindings.Label(GameAction.Ladder));
-            Add("estrada", "Estrada", "icons/estrada", Tool.Road, "Arraste: chão de cascalho");
             list.Add(null);
             Add("plantas", "Plantas", "icons/notepad", Tool.Blueprint, "Casas salvas para construir igual");
             return list;
@@ -409,32 +409,45 @@ namespace Hearth.Client
             foreach (BuildTool? t in strip) if (t.HasValue && t.Value.Key == _buildTool) current = t;
             var bar = Cozy.Row(0);
             bar.style.flexWrap = Wrap.Wrap;
-            bar.style.marginBottom = 8;
+            bar.style.justifyContent = Justify.SpaceBetween;
+            bar.style.marginBottom = 4;
+            string[] groupNames = { "Casas", "Paredes e piso", "Portas e janelas", "Caminhos", "Blocos", "Plantas" };
+            int group = 0;
+            VisualElement box = null, row = null;
+            void NewGroup()
+            {
+                box = Cozy.Column();
+                box.style.width = 172;
+                box.style.marginBottom = 6;
+                box.style.backgroundColor = Cozy.Moldura;
+                box.style.paddingLeft = box.style.paddingRight = 5;
+                box.style.paddingTop = 4;
+                box.style.paddingBottom = 5;
+                Label head = Cozy.Txt(groupNames[math.min(group, groupNames.Length - 1)], 10f, Cozy.CremeSuave);
+                head.style.marginBottom = 3;
+                box.Add(head);
+                row = Cozy.Row(0);
+                box.Add(row);
+                bar.Add(box);
+                group++;
+            }
+            NewGroup();
             foreach (BuildTool? entry in strip)
             {
-                if (!entry.HasValue)
-                {
-                    var gap = new VisualElement();
-                    gap.style.width = 1;
-                    gap.style.height = 40;
-                    gap.style.marginLeft = gap.style.marginRight = 5;
-                    gap.style.backgroundColor = Cozy.MadeiraClara;
-                    bar.Add(gap);
-                    continue;
-                }
+                if (!entry.HasValue) { NewGroup(); continue; }
                 BuildTool tool = entry.Value;
                 bool on = current.HasValue && current.Value.Key == tool.Key;
-                VisualElement b = Cozy.Tile(46f, 50f, () => UseBuildTool(tool), chosen: on);
-                b.style.marginRight = 3;
+                VisualElement b = Cozy.Tile(52f, 50f, () => UseBuildTool(tool), chosen: on);
+                b.style.marginRight = 2;
                 b.style.paddingTop = 4;
                 VisualElement icon = Cozy.Icon(tool.Icon, on ? Cozy.Mel : Color.white, 22f);
                 icon.pickingMode = PickingMode.Ignore;
                 b.Add(icon);
-                Label name = Cozy.Txt(tool.Label.Length > 8 ? tool.Label.Substring(0, 7) + "." : tool.Label, 9f, on ? Cozy.Mel : Cozy.CremeSuave);
+                Label name = Cozy.Txt(tool.Label.Length > 9 ? tool.Label.Substring(0, 8) + "." : tool.Label, 9f, on ? Cozy.Mel : Cozy.CremeSuave);
                 name.pickingMode = PickingMode.Ignore;
                 b.Add(name);
                 b.tooltip = tool.Label + (string.IsNullOrEmpty(tool.Shortcut) ? "" : $" ({tool.Shortcut})") + "\n" + tool.Tip;
-                bar.Add(b);
+                row.Add(b);
             }
             panel.Add(bar);
 
