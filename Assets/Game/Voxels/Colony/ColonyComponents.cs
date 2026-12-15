@@ -375,6 +375,11 @@ namespace Hearth.Village
         public float Spoil;
     }
 
+    /// <summary>An item on the ground the player asked to have put away first.</summary>
+    public struct HaulFirst : IComponentData
+    {
+    }
+
     /// <summary>The colony's coins, for trade. Abstract: coins are not hauled.</summary>
     public struct Treasury : IComponentData
     {

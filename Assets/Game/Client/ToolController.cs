@@ -697,6 +697,12 @@ namespace Hearth.Client
                     else GameUI.Instance.OpenSite(site);
                     return;
                 }
+                // Something lying on the ground: its window (putting it away).
+                if (HoverItem != Entity.Null && Em.Exists(HoverItem) && Em.HasComponent<Hearth.Village.GroundItem>(HoverItem))
+                {
+                    GameUI.Instance.OpenGroundItem(HoverItem);
+                    return;
+                }
                 // A tree: its window (what it is, what it gives, felling it).
                 if (Highlight.Tree.HasValue && TreeEntitySystem.Find(Highlight.Tree.Value) != Entity.Null)
                 {

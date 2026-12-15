@@ -1629,6 +1629,7 @@ namespace Hearth.Village
                 if (g.ReservedBy != Entity.Null && g.ReservedBy != v && em.Exists(g.ReservedBy)) continue;
                 if (Unreachable(g.Cell) || PileAt(g.Cell) != Entity.Null) continue;
                 float d = math.distancesq(at, g.Cell);
+                if (em.HasComponent<HaulFirst>(e)) d -= 1e7f; // asked for: before anything else
                 if (d < bestDistance && FindSlotFor(v, g.Item, out _, out _)) { bestDistance = d; best = e; }
             }
             if (best == Entity.Null) return false;

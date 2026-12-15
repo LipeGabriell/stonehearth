@@ -133,6 +133,53 @@ namespace Hearth.Client
             Add(buttons);
         }
 
+        Entity _groundItem;
+
+        public void OpenGroundItem(Entity item)
+        {
+            _groundItem = item;
+            OpenWindow("chao");
+        }
+
+        /// <summary>Something lying on the ground (a click on it): what and how many, how fresh,
+        /// and putting it away first.</summary>
+        void GroundItemWindow()
+        {
+            EntityManager em = Em;
+            if (_groundItem == Entity.Null || !em.Exists(_groundItem) || !em.HasComponent<Hearth.Village.GroundItem>(_groundItem))
+            {
+                _windowTitle.text = "No chão";
+                Add(Cozy.Text("Já foi recolhido.", 13f, Cozy.InkSoft));
+                return;
+            }
+            Entity item = _groundItem;
+            Hearth.Village.GroundItem g = em.GetComponentData<Hearth.Village.GroundItem>(item);
+            _windowTitle.text = ItemCatalog.Name(g.Item);
+            var line = Cozy.Row(8);
+            line.style.alignItems = Align.Center;
+            line.Add(Cozy.ItemIcon(g.Item, 28f));
+            line.Add(Cozy.Txt($"{g.Count} no chão", 14f, Cozy.Creme));
+            Add(line);
+            if (Hearth.Village.Spoilage.PerDay(g.Item) > 0f)
+            {
+                float left = (1f - g.Spoil) / Hearth.Village.Spoilage.PerDay(g.Item);
+                Add(Cozy.Txt($"Estraga em uns {Mathf.Max(0f, left):0.#} dias aqui fora", 11f, Cozy.CremeSuave));
+            }
+            bool asked = em.HasComponent<Hearth.Village.HaulFirst>(item);
+            bool carrying = g.ReservedBy != Entity.Null && em.Exists(g.ReservedBy);
+            var buttons = Cozy.Row(6);
+            buttons.style.marginTop = 10;
+            Button store = Cozy.Button(carrying ? "Alguém está levando" : asked ? "Na frente da fila" : "Guardar no estoque", () =>
+            {
+                if (!Em.HasComponent<Hearth.Village.HaulFirst>(item)) Em.AddComponent<Hearth.Village.HaulFirst>(item);
+                RenderWindow();
+            }, asked || carrying ? Cozy.CreamDark : Cozy.Honey, 13f);
+            store.SetEnabled(!asked && !carrying);
+            store.tooltip = "Um carregador leva antes de qualquer outra coisa";
+            buttons.Add(store);
+            Add(buttons);
+        }
+
         void Replan(Entity site, RoomSpec room, int storeys)
         {
             PlanCheck check = ConstructionApi.ReplanRoom(Em, site, room, storeys, out Entity again);
