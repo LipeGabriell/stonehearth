@@ -829,7 +829,7 @@ namespace Hearth.Client
             if (tab != "") _windowTab = tab;
             else if (changed) _windowTab = kind switch { "cidade" => "Geral", "oficina" => "Receitas", "moradores" => "Lista", _ => "" };
             _window.style.display = DisplayStyle.Flex;
-            _window.style.width = kind switch { "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "armazem" => 520, "cercado" => 520, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "chao" => 360, "moita" => 380, "rocha" => 400, _ => 900 };
+            _window.style.width = kind switch { "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "armazem" => 520, "cercado" => 520, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 380, _ => 900 };
             // The sheet shows everything at once (no scrolling): it takes the screen's height.
             _window.style.top = kind == "ficha" ? 10 : 40;
             _window.style.maxHeight = kind == "ficha" ? 792 : Length.Percent(86);
@@ -905,6 +905,12 @@ namespace Hearth.Client
                     break;
                 case "animal":
                     AnimalWindow();
+                    break;
+                case "campo":
+                    FieldWindow();
+                    break;
+                case "selvagem":
+                    WildAnimalWindow();
                     break;
                 case "vila":
                     VillageWindow();
@@ -1236,7 +1242,7 @@ namespace Hearth.Client
             var search = Cozy.Field(_recipeSearch ?? "", 30, typed => { _recipeSearch = typed; _typingSearch = true; RenderWindow(); });
             search.style.marginBottom = 6;
             // The list is drawn anew as one types: the new box keeps the keyboard.
-            if (_typingSearch) { _typingSearch = false; search.schedule.Execute(() => search.Focus()); }
+            if (_typingSearch) { _typingSearch = false; search.schedule.Execute(() => search.Type()); }
             search.tooltip = "Buscar receita pelo nome";
             left.Add(search);
             bool Matches(RecipeDef r) => (!_stationFilter.HasValue || r.Station == _stationFilter.Value)

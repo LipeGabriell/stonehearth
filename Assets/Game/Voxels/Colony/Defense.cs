@@ -1025,12 +1025,14 @@ namespace Hearth.Village
             using var piles = q.ToEntityArray(Allocator.Temp);
             foreach (Entity p in piles)
             {
-                bool any = false;
-                foreach (StockpileSlot s in em.GetBuffer<StockpileSlot>(p)) if (s.Count > 0) { any = true; break; }
-                if (!any) continue;
+                DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(p);
+                int full = -1;
+                for (int i = 0; i < slots.Length && full < 0; i++) if (slots[i].Count > 0) full = i;
+                if (full < 0) continue;
                 Stockpile pile = em.GetComponentData<Stockpile>(p);
-                float d = math.distancesq(at, pile.Min);
-                if (d < bestD) { bestD = d; best = p; cell = pile.Min; }
+                int3 goal = pile.Container != Entity.Null ? pile.Min : pile.SlotCell(full);
+                float d = math.distancesq(at, goal);
+                if (d < bestD) { bestD = d; best = p; cell = goal; }
             }
             return best;
         }

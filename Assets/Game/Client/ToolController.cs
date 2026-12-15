@@ -40,9 +40,9 @@ namespace Hearth.Client
         RemoveWall,
         /// <summary>Single blocks: clicks mark them (Ctrl+Z takes the last back), Enter orders them.</summary>
         Blocks,
-        /// <summary>Drag a fenced coop for hens.</summary>
+        /// <summary>Drag the ground of a coop for hens.</summary>
         Coop,
-        /// <summary>Drag a fenced pasture for sheep.</summary>
+        /// <summary>Drag the ground of a pasture for sheep.</summary>
         Pasture,
         /// <summary>Click where a fence starts and where it ends: a straight fence of fence pieces.</summary>
         Fence,
@@ -368,7 +368,7 @@ namespace Hearth.Client
             }
 
             bool dragTool = Current == Tool.Stockpile || Current == Tool.Field || Current == Tool.Chop || Current == Tool.Forage || Current == Tool.Mine || Current == Tool.Road || Current == Tool.Floor || Current == Tool.HerbArea
-                            || Current == Tool.House || Current == Tool.Roof;
+                            || Current == Tool.House || Current == Tool.Roof || MakesZone(Current);
             if (dragTool)
             {
                 if (m.leftButton.wasPressedThisFrame && !overUi && _hasHover)
@@ -379,9 +379,16 @@ namespace Hearth.Client
                 }
                 if (_dragging && _hasHover)
                     _dragEnd = Current == Tool.Mine ? _hover.Voxel : new int3(_hover.Voxel.x, _dragStart.y, _hover.Voxel.z);
+                bool zone = MakesZone(Current);
+                if (_dragging && zone)
+                {
+                    int2 most = MaxSize(Current).Value - 1;
+                    _dragEnd.xz = math.clamp(_dragEnd.xz, _dragStart.xz - most, _dragStart.xz + most);
+                }
                 if (_dragging)
                 {
                     if (Current == Tool.Mine) ZoneMarks.Box(math.min(_dragStart, _dragEnd), math.max(_dragStart, _dragEnd), ToolColour());
+                    else if (zone) PreviewZone(_dragStart, _dragEnd);
                     else DrawRect(_dragStart, _dragEnd);
                     if (Current == Tool.House) UpdateHousePreview(DraggedRoom());
                     if (m.leftButton.wasReleasedThisFrame)
@@ -390,6 +397,7 @@ namespace Hearth.Client
                         ApplyRect(math.min(_dragStart, _dragEnd), math.max(_dragStart, _dragEnd));
                     }
                 }
+                else if (_hasHover && zone) PreviewZone(_hover.Voxel, _hover.Voxel);
                 else if (_hasHover) DrawRect(_hover.Voxel, _hover.Voxel);
                 return;
             }
@@ -748,9 +756,9 @@ namespace Hearth.Client
                     return;
                 }
                 // A tree: its window (what it is, what it gives, felling it).
-                if (Highlight.Tree.HasValue && TreeEntitySystem.Find(Highlight.Tree.Value) != Entity.Null)
+                if (Highlight.Tree.HasValue && _treeSite.Base.Equals(Highlight.Tree.Value))
                 {
-                    GameUI.Instance.OpenTree(TreeEntitySystem.Find(Highlight.Tree.Value));
+                    GameUI.Instance.OpenTree(TreeEntitySystem.Of(Em, _treeSite));
                     return;
                 }
                 // A berry bush or mushrooms: picking them.
@@ -770,6 +778,11 @@ namespace Hearth.Client
                 if (animal != Entity.Null)
                 {
                     GameUI.Instance.OpenAnimal(animal);
+                    return;
+                }
+                if (Wildlife.Hover(_camera.ScreenPointToRay(screen), _hasHover ? _hover.Distance : 200f, out bool deer))
+                {
+                    GameUI.Instance.OpenWildAnimal(deer);
                     return;
                 }
                 // A double click on a station (workbench, oven…) opens its recipes.
@@ -809,19 +822,18 @@ namespace Hearth.Client
                     else GameUI.Instance.OpenGearbox(part);
                     return;
                 }
-                // A stockpile on the ground: what lies in it.
-                Entity pile = _hasHover ? StockpileAt(_hover.Voxel) : Entity.Null;
-                if (pile != Entity.Null)
+                Entity zone = ZoneUnder();
+                if (zone != Entity.Null)
                 {
-                    GameUI.Instance.OpenStorage(pile);
+                    if (Em.HasComponent<Stockpile>(zone)) GameUI.Instance.OpenStorage(zone);
+                    else if (Em.HasComponent<Field>(zone)) GameUI.Instance.OpenField(zone);
+                    else GameUI.Instance.OpenPen(zone, _hover.Voxel + new int3(0, 1, 0));
                     return;
                 }
-                // A pen, or ground a fence closes in (to make it a pasture or a coop).
+                // Ground a fence closes in (to make it a pasture or a coop).
                 if (_hasHover && _hover.Normal.y == 1)
                 {
                     int3 ground = _hover.Voxel + new int3(0, 1, 0);
-                    Entity pen = Enclosures.PenAt(Em, ground);
-                    if (pen != Entity.Null) { GameUI.Instance.OpenPen(pen, ground); return; }
                     if (Enclosures.Find(Em, ground, out _, out _) == Enclosures.Result.Closed) { GameUI.Instance.OpenPen(Entity.Null, ground); return; }
                 }
             }
@@ -865,12 +877,15 @@ namespace Hearth.Client
 
         int3 _treeVoxel = new int3(int.MinValue);
         int3? _treeBase;
+        TreeSite _treeSite;
 
         void ClearHover()
         {
             HoverAnimal = HoverPart = HoverItem = Entity.Null;
             Highlight.Tree = null;
             Highlight.Bush = null;
+            ZoneMarks.Hovered = Entity.Null;
+            Wildlife.ClearHover();
         }
 
         /// <summary>The tree whose log or leaves the mouse is on (its trunk corner), looked up again
@@ -884,7 +899,7 @@ namespace Hearth.Client
             {
                 _treeVoxel = _hover.Voxel;
                 TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(Em);
-                _treeBase = TreeLookupJob.Find(ctx, _hover.Voxel, true, out TreeSite tree) ? tree.Base : (int3?)null;
+                _treeBase = TreeLookupJob.Find(ctx, _hover.Voxel, true, out _treeSite) ? _treeSite.Base : (int3?)null;
             }
             return _treeBase;
         }
@@ -958,14 +973,15 @@ namespace Hearth.Client
             else Highlight.Bush = BushUnder();
         }
 
-        /// <summary>Whatever is under the mouse: the outline goes round its model (a stockpile,
-        /// which has none, gets a thin frame).</summary>
+        /// <summary>Whatever is under the mouse: the outline goes round its model (a zone,
+        /// which has none, is marked stronger).</summary>
         void OutlineSelectable(Ray ray)
         {
             ClearHover();
             if (HoverVillager != Entity.Null && Em.Exists(HoverVillager)) return;
             HoverAnimal = AnimalUnder(ray);
             if (HoverAnimal != Entity.Null) return;
+            if (Wildlife.Hover(ray, _hasHover ? _hover.Distance : 200f, out _)) return;
             HoverPart = PartUnder(ray, _ => true);
             if (HoverPart != Entity.Null) return;
             if (_hasHover)
@@ -995,13 +1011,7 @@ namespace Hearth.Client
                 WireBox(siteMin, siteMax);
                 return;
             }
-            Entity pile = _hasHover ? StockpileAt(_hover.Voxel) : Entity.Null;
-            if (pile != Entity.Null)
-            {
-                Hearth.Village.Stockpile st = Em.GetComponentData<Hearth.Village.Stockpile>(pile);
-                var lo = new Vector3(st.Min.x, st.Min.y, st.Min.z);
-                WireBox(lo, lo + new Vector3(st.Size.x, 0.12f, st.Size.y));
-            }
+            ZoneMarks.Hovered = ZoneUnder();
         }
 
         /// <summary>The twelve edges of a box, as thin white bars (no shadow).</summary>
@@ -1057,19 +1067,26 @@ namespace Hearth.Client
         /// <summary>The first configurable part along a ray, before the ground it hits.</summary>
         Entity PartUnder(Ray ray) => PartUnder(ray, PartCatalog.Configurable);
 
-        /// <summary>The stockpile on the ground whose area holds this voxel (or the one above it).</summary>
-        Entity StockpileAt(int3 voxel)
+        /// <summary>The stockpile, field or pen on the ground under the mouse, or Null.</summary>
+        Entity ZoneUnder()
         {
-            using var q = Em.CreateEntityQuery(typeof(Hearth.Village.Stockpile));
-            using var piles = q.ToEntityArray(Unity.Collections.Allocator.Temp);
-            foreach (Entity p in piles)
-            {
-                Hearth.Village.Stockpile s = Em.GetComponentData<Hearth.Village.Stockpile>(p);
-                if (s.Container != Entity.Null) continue;
-                if (voxel.x < s.Min.x || voxel.z < s.Min.z || voxel.x >= s.Min.x + s.Size.x || voxel.z >= s.Min.z + s.Size.y) continue;
-                if (voxel.y >= s.Min.y - 1 && voxel.y <= s.Min.y + 1) return p;
-            }
-            return Entity.Null;
+            if (!_hasHover) return Entity.Null;
+            int3 feet = _hover.Voxel + new int3(0, 1, 0);
+            Entity zone = Zones.StockpileAt(Em, feet);
+            if (zone == Entity.Null) zone = Zones.FieldAt(Em, feet);
+            return zone != Entity.Null ? zone : Enclosures.PenAt(Em, feet);
+        }
+
+        static bool MakesZone(Tool tool) => tool == Tool.Stockpile || tool == Tool.Field || tool == Tool.Pasture || tool == Tool.Coop;
+
+        /// <summary>The part of a dragged rectangle (ground voxels) that becomes the zone; for a pen,
+        /// which takes all of it or nothing, what stands in its way in red.</summary>
+        void PreviewZone(int3 a, int3 b)
+        {
+            int3 min = math.min(a, b) + new int3(0, 1, 0);
+            int2 size = math.abs(a.xz - b.xz) + 1;
+            bool pen = Current == Tool.Pasture || Current == Tool.Coop;
+            ZoneMarks.Preview(min, size, Zones.Free(Em, min, size, overObjects: pen), ToolColour(), showRest: pen);
         }
 
         /// <summary>The first part of a kind along a ray, before the ground it hits.</summary>
@@ -1099,6 +1116,7 @@ namespace Hearth.Client
         {
             Tool.Stockpile => new int2(12, 12),
             Tool.Field => new int2(14, 14),
+            Tool.Pasture or Tool.Coop => new int2(Pens.LongestSide, Pens.LongestSide),
             Tool.Road => new int2(40, 40),
             Tool.HerbArea => new int2(48, 48),
             Tool.Floor => new int2(RoomSpec.MaxDrag, RoomSpec.MaxDrag),
@@ -1132,6 +1150,12 @@ namespace Hearth.Client
             return RoomSpec.FromDrag(_dragStart + up, _dragEnd + up, style);
         }
 
+        void ZoneMade(Entity zone, string made, string why)
+        {
+            Message = zone != Entity.Null ? made : why;
+            if (zone == Entity.Null) Sounds.Ui("error", 0.45f);
+        }
+
         void ApplyRect(int3 min, int3 max)
         {
             Sounds.Ui("confirm", 0.4f);
@@ -1140,40 +1164,26 @@ namespace Hearth.Client
             switch (Current)
             {
                 case Tool.Stockpile:
-                    size = math.min(size, MaxSize(Tool.Stockpile).Value);
-                    StockpileOps.Create(em, new int3(min.x, min.y + 1, min.z), size);
-                    Message = $"Estoque de {size.x}×{size.y} criado.";
+                    ZoneMade(Zones.CreateStockpile(em, min + new int3(0, 1, 0), size), "Estoque criado.", "Aqui não há chão livre nesta altura.");
                     break;
+                case Tool.Pasture:
+                case Tool.Coop:
+                {
+                    bool hens = Current == Tool.Coop;
+                    ZoneMade(Zones.CreatePen(em, min + new int3(0, 1, 0), size, hens ? AnimalKind.Hen : AnimalKind.Sheep), hens ? "Galinheiro criado." : "Pasto criado.",
+                        math.any(size < Pens.SmallestSide) ? $"Pequeno demais: pelo menos {Pens.SmallestSide} × {Pens.SmallestSide}." : "Precisa de chão plano e livre na área toda.");
+                    break;
+                }
                 case Tool.Field:
                 {
-                    // On an existing field: it changes to the chosen crop (what is growing is resown).
-                    using (var fq = em.CreateEntityQuery(typeof(Field)))
-                    using (var existing = fq.ToEntityArray(Unity.Collections.Allocator.Temp))
-                        foreach (Entity e in existing)
-                        {
-                            Field old = em.GetComponentData<Field>(e);
-                            bool inside = min.x >= old.Min.x && min.x < old.Min.x + old.Size.x && min.z >= old.Min.z && min.z < old.Min.z + old.Size.y
-                                          && math.abs(min.y - old.Min.y) <= 1;
-                            if (!inside) continue;
-                            if (old.Crop != FieldCrop)
-                            {
-                                old.Crop = FieldCrop;
-                                em.SetComponentData(e, old);
-                                DynamicBuffer<FieldCell> sown = em.GetBuffer<FieldCell>(e);
-                                for (int i = 0; i < sown.Length; i++)
-                                    if (sown[i].Stage == CropStage.Growing) sown[i] = new FieldCell { Stage = CropStage.Tilled };
-                            }
-                            Message = FieldCrop == Crop.Fallow ? "O campo fica em pousio." : $"O campo agora planta {Crops.Name(FieldCrop)}.";
-                            return;
-                        }
-                    size = math.min(size, MaxSize(Tool.Field).Value);
-                    Entity f = em.CreateEntity(typeof(Field), typeof(FieldCell));
-                    em.SetName(f, "Field");
-                    em.SetComponentData(f, new Field { Min = min, Size = size, Crop = FieldCrop });
-                    DynamicBuffer<FieldCell> cells = em.GetBuffer<FieldCell>(f);
-                    cells.ResizeUninitialized(size.x * size.y);
-                    for (int i = 0; i < cells.Length; i++) cells[i] = default;
-                    Message = $"Campo de {Crops.Name(FieldCrop)} de {size.x}×{size.y} marcado.";
+                    Entity old = Zones.FieldAt(em, _dragStart + new int3(0, 1, 0));
+                    if (old != Entity.Null)
+                    {
+                        Zones.SetCrop(em, old, FieldCrop);
+                        Message = FieldCrop == Crop.Fallow ? "O campo fica em pousio." : $"O campo agora planta {Crops.Name(FieldCrop)}.";
+                        break;
+                    }
+                    ZoneMade(Zones.CreateField(em, min + new int3(0, 1, 0), size, FieldCrop), $"Campo de {Crops.Name(FieldCrop)} marcado.", "Aqui não há chão livre nesta altura.");
                     break;
                 }
                 case Tool.Chop:

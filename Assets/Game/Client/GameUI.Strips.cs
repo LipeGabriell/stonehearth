@@ -40,7 +40,7 @@ namespace Hearth.Client
             name.pickingMode = PickingMode.Ignore;
             name.style.whiteSpace = WhiteSpace.NoWrap;
             b.Add(name);
-            b.tooltip = label + (string.IsNullOrEmpty(key) ? "" : $" ({key})") + "\n" + tip;
+            b.tooltip = tip + (string.IsNullOrEmpty(key) ? "" : $" ({key})");
             return b;
         }
 
@@ -104,7 +104,7 @@ namespace Hearth.Client
                 "Arraste a área onde o herborista colhe ervas primeiro."));
             strip.Add(StripGap());
             strip.Add(StripTool("Escavar", Cozy.Icon("icons/ore", Color.white, 24f), now == Tool.Mine, () => PickHarvest(Tool.Mine),
-                "Arraste uma caixa: os mineradores escavam (rocha dá 1 pedra a cada 4 blocos).", KeyBindings.Label(GameAction.Mine)));
+                $"Arraste uma caixa: os mineradores escavam (rocha dá 1 pedra a cada {BuildCredit.RockPerStone} blocos).", KeyBindings.Label(GameAction.Mine)));
             strip.Add(StripGap());
             strip.Add(StripTool("Plantar", Cozy.Icon("icons/sapling", Color.white, 24f), now == Tool.PlantTree, () => PickHarvest(Tool.PlantTree),
                 "Clique no chão: um fazendeiro experiente planta uma muda do estoque."));
@@ -158,8 +158,8 @@ namespace Hearth.Client
             Zone("estoque", "Estoque", "icons/zone_stock", Tool.Stockpile, "Arraste no chão: onde os carregadores guardam os itens.", KeyBindings.Label(GameAction.Stockpile));
             Zone("campo", "Campo", "icons/zone_field", Tool.Field, "Arraste no chão: o fazendeiro planta a cultura escolhida.", KeyBindings.Label(GameAction.Field));
             strip.Add(StripGap());
-            Zone("pasto", "Pasto", "icons/farm", Tool.Pasture, "Arraste: um cercado para ovelhas (lã).");
-            Zone("galinheiro", "Galinheiro", "icons/farm", Tool.Coop, "Arraste: um cercado para galinhas (ovos).");
+            Zone("pasto", "Pasto", "icons/farm", Tool.Pasture, "Arraste no chão a área das ovelhas (lã). Não precisa de cerca.");
+            Zone("galinheiro", "Galinheiro", "icons/farm", Tool.Coop, "Arraste no chão a área das galinhas (ovos). Não precisa de cerca.");
             panel.Add(strip);
 
             if (_zoneKind == "campo")
@@ -210,7 +210,8 @@ namespace Hearth.Client
                 panel.Add(StripPalette("Estoque", $"até {most.x} × {most.y} · {Stockpile.SlotCapacity} por quadrado"));
             }
             else if (_zoneKind == "pasto" || _zoneKind == "galinheiro")
-                panel.Add(StripPalette(_zoneKind == "pasto" ? "Pasto" : "Galinheiro", ""));
+                panel.Add(StripPalette(_zoneKind == "pasto" ? "Pasto" : "Galinheiro",
+                    $"até {Pens.LongestSide} × {Pens.LongestSide} · 1 animal a cada {(_zoneKind == "pasto" ? 8 : 4)} quadrados"));
 
             // The season and the rain.
             VisualElement foot = StripFoot();

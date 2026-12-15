@@ -143,7 +143,7 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void Oaks_BiggerGiveMoreWood_AndStandOnTheirWholeTrunk()
         {
-            int[] logs = { 2, 5, 10, 20 };
+            int[] logs = { 1, 3, 6, 10 };
             for (int size = 0; size < 4; size++)
             {
                 var tree = new TreeSite { Kind = TreeKind.Oak, Size = (TreeSize)size, Base = new int3(10, 5, 10) };

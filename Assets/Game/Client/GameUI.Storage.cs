@@ -111,13 +111,18 @@ namespace Hearth.Client
             }
             Stockpile sp = em.GetComponentData<Stockpile>(pile);
             DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(pile);
-            string title = kind.HasValue ? char.ToUpper(PartCatalog.Name(kind.Value)[0]) + PartCatalog.Name(kind.Value).Substring(1) : $"Estoque {sp.Size.x}×{sp.Size.y}";
+            string title = kind.HasValue ? char.ToUpper(PartCatalog.Name(kind.Value)[0]) + PartCatalog.Name(kind.Value).Substring(1) : "Estoque";
             _windowTitle.text = title;
 
             // ---- what is in it
             int used = 0, things = 0;
-            foreach (StockpileSlot s in slots) if (s.Count > 0) { used++; things += s.Count; }
-            var summary = Cozy.Text($"{used} de {slots.Length} lugares ocupados · {things} coisas · até {sp.PerSlot} por lugar", 13f, Cozy.Creme, bold: true);
+            int places = 0;
+            foreach (StockpileSlot s in slots)
+            {
+                if (!s.Outside) places++;
+                if (s.Count > 0) { used++; things += s.Count; }
+            }
+            var summary = Cozy.Text($"{used} de {places} lugares ocupados · {things} coisas · até {sp.PerSlot} por lugar", 13f, Cozy.Creme, bold: true);
             Add(summary);
             if (sp.Protected)
             {
@@ -133,6 +138,7 @@ namespace Hearth.Client
             for (int i = 0; i < slots.Length; i++)
             {
                 StockpileSlot s = slots[i];
+                if (s.Outside) continue;
                 var tile = new VisualElement();
                 tile.style.width = 52;
                 tile.style.height = 52;
@@ -219,6 +225,11 @@ namespace Hearth.Client
                 }
                 Add(list);
             }
+
+            if (sp.Container != Entity.Null) return;
+            Entity beside = Zones.StockpileBeside(em, pile);
+            ZoneButtons("Juntar com o estoque ao lado", beside, () => OpenStorage(Zones.JoinStockpiles(Em, pile, beside)),
+                "Excluir estoque", "O que está guardado fica no chão.", () => Zones.RemoveStockpile(Em, pile));
         }
 
         delegate void StorageChange(ref Stockpile s);

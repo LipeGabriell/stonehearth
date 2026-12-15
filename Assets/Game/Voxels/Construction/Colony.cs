@@ -180,14 +180,18 @@ namespace Hearth.Voxels.Construction
         /// <summary>How many units so many blocks take.</summary>
         public static int Resources(int blocks) => (blocks + BlocksPerResource - 1) / BlocksPerResource;
 
+        /// <summary>Blocks of natural rock dug for each stone.</summary>
+        public const int RockPerStone = 12;
+
         /// <summary>A block of this material taken down or dug out: true when it makes up a whole
-        /// unit again (one in four), which then goes back to the stock.</summary>
-        public bool GiveBack(Item item)
+        /// unit again, which then goes back to the stock. What was built gives back what it cost (one
+        /// in BlocksPerResource), natural rock much less (one in RockPerStone).</summary>
+        public bool GiveBack(Item item, bool natural = false)
         {
             while (_taken.Length <= (int)item) _taken.Add(0);
-            int taken = _taken[(int)item] + 1;
-            _taken[(int)item] = (byte)(taken % BlocksPerResource);
-            return taken >= BlocksPerResource;
+            int taken = _taken[(int)item] + (natural ? 1 : RockPerStone / BlocksPerResource);
+            _taken[(int)item] = (byte)(taken % RockPerStone);
+            return taken >= RockPerStone;
         }
 
         public static BuildCredit Of(EntityManager em)

@@ -2068,10 +2068,16 @@ namespace Hearth.Village
                 ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
                 if (s.Status == SiteStatus.Complete || s.Draft || s.Builders > 0 || s.Mining != mining) continue;
 
-                if (!mining && !SomeoneUpOn(site) && _construction.FindTakeDown(site, out ConstructionSystem.SiteWork down) && Reserve(down.TowerBase, v))
+                if (!SomeoneUpOn(site) && _construction.FindTakeDown(site, out ConstructionSystem.SiteWork down) && Reserve(down.TowerBase, v))
                 {
                     Begin(v, new VillagerTask { Kind = TaskKind.TakeDown, Entity = site, Target = down.TowerBase }, "desmontando andaime");
                     return true;
+                }
+
+                if (mining)
+                {
+                    if (TryDig(v, site)) return true;
+                    continue;
                 }
 
                 _construction.Candidates(site, voxel => IsReserved(voxel, v) || _occupied.Contains(voxel), _candidates, 8);
@@ -2112,7 +2118,7 @@ namespace Hearth.Village
                     }
                     Begin(v, new VillagerTask
                     {
-                        Kind = mining ? TaskKind.Mine : TaskKind.Build,
+                        Kind = TaskKind.Build,
                         Entity = site,
                         Index = index,
                         Target = t.Voxel,
@@ -2120,13 +2126,13 @@ namespace Hearth.Village
                         Item = needs ? cost : default,
                         Count = needs ? 1 : 0,
                         Step = needs ? (byte)0 : (byte)2,
-                    }, mining ? "escavando" : "construindo");
+                    }, "construindo");
                     return true;
                 }
 
                 ConstructionSystem.SiteWork scaffold = default;
                 bool canScaffold = false;
-                if (anyStuck && !mining)
+                if (anyStuck)
                 {
                     canScaffold = _construction.PlanScaffoldFor(site, firstStuck, out scaffold);
                     if (!canScaffold)
@@ -2149,28 +2155,93 @@ namespace Hearth.Village
                 }
                 if (canScaffold)
                 {
-                    bool newTower = scaffold.TowerIndex < 0;
-                    if (newTower && !Available(v, Item.Log, 1))
-                    {
-                        _construction.ReportBlocked(site, BlockReason.NoScaffoldMaterial, firstStuck);
-                        continue;
-                    }
-                    if (!Reserve(scaffold.TowerBase, v)) continue;
-                    Begin(v, new VillagerTask
-                    {
-                        Kind = TaskKind.Scaffold,
-                        Entity = site,
-                        Target = scaffold.TowerBase,
-                        Count = scaffold.TowerTop,
-                        Index = scaffold.TowerIndex,
-                        Item = Item.Log,
-                        Step = newTower ? (byte)0 : (byte)2,
-                    }, "montando andaime");
-                    return true;
+                    if (BeginScaffold(v, site, scaffold, firstStuck)) return true;
+                    continue;
                 }
                 if (noMaterial) _construction.ReportBlocked(site, BlockReason.NoMaterial, tasks[_candidates[0].Index].Voxel);
                 else if (anyStuck) _construction.ReportBlocked(site, BlockReason.Unreachable, firstStuck);
             }
+            return false;
+        }
+
+        bool BeginScaffold(Entity v, Entity site, in ConstructionSystem.SiteWork scaffold, int3 stuck)
+        {
+            bool newTower = scaffold.TowerIndex < 0;
+            if (newTower && !Available(v, Item.Log, 1))
+            {
+                _construction.ReportBlocked(site, BlockReason.NoScaffoldMaterial, stuck);
+                return false;
+            }
+            if (!Reserve(scaffold.TowerBase, v)) return false;
+            Begin(v, new VillagerTask
+            {
+                Kind = TaskKind.Scaffold,
+                Entity = site,
+                Target = scaffold.TowerBase,
+                Count = scaffold.TowerTop,
+                Index = scaffold.TowerIndex,
+                Item = Item.Log,
+                Step = newTower ? (byte)0 : (byte)2,
+            }, "montando andaime");
+            return true;
+        }
+
+        const int DigPathTries = 8;
+        const double DigRetrySeconds = 2.0;
+        readonly Dictionary<Entity, double> _digRetry = new Dictionary<Entity, double>();
+        readonly List<int3> _digSpots = new List<int3>(), _digStuck = new List<int3>();
+
+        /// <summary>Dig the highest block of a site that can be walked to; with none, put up
+        /// scaffolding to the highest one out of reach.</summary>
+        bool TryDig(Entity v, Entity site)
+        {
+            if (_digRetry.TryGetValue(site, out double until) && _now < until) return false;
+            int3 feet = EntityManager.GetComponentData<VillagerBody>(v).Feet;
+            DynamicBuffer<BuildTask> tasks = EntityManager.GetBuffer<BuildTask>(site);
+            _digStuck.Clear();
+            int paths = 0;
+            // Blocks closed in on every side wait for their neighbours, unless there is nothing else.
+            for (int pass = 0; pass < 2; pass++)
+            {
+                int next = 0;
+                bool any = false;
+                while (paths < DigPathTries && _construction.DigLayer(site, voxel => IsReserved(voxel, v) || _occupied.Contains(voxel), pass == 1, ref next, _candidates, _digStuck, 8))
+                {
+                    any = true;
+                    _digSpots.Clear();
+                    foreach (var (index, spots) in _candidates)
+                        if (!Unreachable(tasks[index].Voxel)) _digSpots.AddRange(spots);
+                    if (_digSpots.Count > 0) paths++;
+                    if (_digSpots.Count == 0 || !Nav.FindPath(ref _w, feet, _digSpots, _path))
+                    {
+                        _digStuck.Add(tasks[_candidates[0].Index].Voxel);
+                        continue;
+                    }
+                    int3 end = _path.Count > 0 ? _path[_path.Count - 1] : feet;
+                    foreach (var (index, spots) in _candidates)
+                    {
+                        int3 voxel = tasks[index].Voxel;
+                        if (Unreachable(voxel) || !spots.Contains(end) || !Reserve(voxel, v)) continue;
+                        Begin(v, new VillagerTask { Kind = TaskKind.Mine, Entity = site, Index = index, Target = voxel, Block = BlockIds.Air, Step = 2 }, "escavando");
+                        return true;
+                    }
+                }
+                if (any || _digStuck.Count > 0) break;
+            }
+            if (_digStuck.Count == 0) return false;
+
+            foreach (int3 stuck in _digStuck)
+                if (_construction.PlanScaffoldFor(site, stuck, out ConstructionSystem.SiteWork reach))
+                    return BeginScaffold(v, site, reach, stuck);
+            foreach (int3 stuck in _digStuck)
+            {
+                _digSpots.Clear();
+                _construction.StandSpots(site, stuck, _digSpots);
+                bool planned = _construction.PlanAccessScaffold(site, _digSpots, out ConstructionSystem.SiteWork access);
+                if (planned) return BeginScaffold(v, site, access, stuck);
+            }
+            _digRetry[site] = _now + DigRetrySeconds;
+            _construction.ReportBlocked(site, BlockReason.Unreachable, _digStuck[0]);
             return false;
         }
 
@@ -2239,9 +2310,8 @@ namespace Hearth.Village
                 int count = before == BlockIds.LooseStone ? LooseStoneYield : 1;
                 if (drop.HasValue && Scarce(before))
                 {
-                    // Rock and built blocks give a unit only every four blocks (Stonehearth's mining).
                     BuildCredit dug = BuildCredit.Of(em);
-                    if (!dug.GiveBack(drop.Value)) count = 0;
+                    if (!dug.GiveBack(drop.Value, natural: IsRock(before))) count = 0;
                     BuildCredit.Save(em, dug);
                 }
                 if (drop.HasValue && count > 0) StockpileOps.Drop(em, drop.Value, count, em.GetComponentData<VillagerBody>(v).Feet);
@@ -2252,9 +2322,12 @@ namespace Hearth.Village
         }
 
         /// <summary>Stones a loose stone on the ground gives.</summary>
-        public const int LooseStoneYield = 2;
+        public const int LooseStoneYield = 1;
 
-        /// <summary>Does digging this block give its material only one block in four? Rock and what
+        static bool IsRock(ushort block) => block is BlockIds.Stone or BlockIds.StoneDark or BlockIds.Sandstone
+            or BlockIds.SandstoneDark or BlockIds.Dripstone;
+
+        /// <summary>Does digging this block give its material only once in several blocks? Rock and what
         /// was built of stone, brick or wood do; ore, clay, a trunk and a loose stone give it whole.</summary>
         public static bool Scarce(ushort block) =>
             !BlockIds.IsOre(block) && block != BlockIds.Clay && block != BlockIds.Log && block != BlockIds.LooseStone;

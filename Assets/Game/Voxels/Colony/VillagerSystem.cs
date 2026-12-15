@@ -945,7 +945,10 @@ namespace Hearth.Village
         {
             using NativeArray<Entity> piles = _stockpiles.ToEntityArray(Allocator.Temp);
             foreach (Entity p in piles)
-                if (EntityManager.GetComponentData<Stockpile>(p).Contains(cell)) return p;
+            {
+                Stockpile sp = EntityManager.GetComponentData<Stockpile>(p);
+                if (sp.Contains(cell) && !EntityManager.GetBuffer<StockpileSlot>(p, true)[sp.SlotAt(cell)].Outside) return p;
+            }
             return Entity.Null;
         }
 

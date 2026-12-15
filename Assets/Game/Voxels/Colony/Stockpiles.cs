@@ -17,7 +17,7 @@ namespace Hearth.Village
             {
                 StockpileSlot s = slots[i];
                 if (s.Count == 0) space += perSlot;
-                else if (s.Item == item) space += math.max(0, perSlot - s.Count);
+                else if (s.Count > 0 && s.Item == item) space += math.max(0, perSlot - s.Count);
             }
             return space;
         }
@@ -80,7 +80,7 @@ namespace Hearth.Village
                 for (int i = slots.Length - 1; i >= 0; i--)
                 {
                     StockpileSlot c = slots[i];
-                    if (c.Count == 0 || c.Item != item) continue;
+                    if (c.Count <= 0 || c.Item != item) continue;
                     if (best < 0 || c.Spoil > slots[best].Spoil) best = i;
                 }
                 if (best < 0) break;
@@ -237,9 +237,10 @@ namespace Hearth.Village
             foreach (Entity pile in piles)
             {
                 DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(pile, true);
-                status.Capacity += slots.Length * em.GetComponentData<Stockpile>(pile).PerSlot;
+                int perSlot = em.GetComponentData<Stockpile>(pile).PerSlot;
                 for (int i = 0; i < slots.Length; i++)
                 {
+                    if (!slots[i].Outside) status.Capacity += perSlot;
                     if (slots[i].Count <= 0) continue;
                     stock.Add(slots[i].Item, slots[i].Count);
                     status.Used += slots[i].Count;

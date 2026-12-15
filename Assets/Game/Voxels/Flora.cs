@@ -44,7 +44,7 @@ namespace Hearth.Voxels
         public int Trunk => Flora.TrunkOf(Kind, Size);
         public bool BearsFruit => Kind == TreeKind.Apple || Kind == TreeKind.Orange;
         /// <summary>Logs it gives when felled.</summary>
-        public int Logs => Size switch { TreeSize.Small => 2, TreeSize.Medium => 5, TreeSize.Large => 10, _ => 20 };
+        public int Logs => Size switch { TreeSize.Small => 1, TreeSize.Medium => 3, TreeSize.Large => 6, _ => 10 };
     }
 
     /// <summary>

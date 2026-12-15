@@ -31,6 +31,39 @@ namespace Hearth.Client
             public float Phase;
         }
 
+        static Wildlife s_instance;
+        Critter _hovered;
+
+        void Awake() => s_instance = this;
+
+        /// <summary>Outline the wild animal a ray passes close to before <paramref name="reach"/>;
+        /// false for none.</summary>
+        public static bool Hover(Ray ray, float reach, out bool deer)
+        {
+            deer = false;
+            if (s_instance == null) return false;
+            s_instance._hovered = null;
+            float best = float.MaxValue;
+            foreach (Critter c in s_instance._critters)
+            {
+                bool big = c.Kind == Kind.Deer;
+                Vector3 p = c.Position + new Vector3(0f, big ? 1.1f : 0.3f, 0f) - ray.origin;
+                float t = Vector3.Dot(p, ray.direction);
+                if (t < 0f || t > reach + 1f) continue;
+                float d = Vector3.Cross(ray.direction, p).magnitude;
+                if (d > (big ? 0.95f : 0.55f) || d >= best) continue;
+                best = d;
+                s_instance._hovered = c;
+                deer = big;
+            }
+            return s_instance._hovered != null;
+        }
+
+        public static void ClearHover()
+        {
+            if (s_instance != null) s_instance._hovered = null;
+        }
+
         readonly List<Critter> _critters = new List<Critter>();
         Unity.Mathematics.Random _random = new Unity.Mathematics.Random(4242);
         readonly List<Vector3> _villagers = new List<Vector3>();
@@ -113,7 +146,9 @@ namespace Hearth.Client
                     continue;
                 }
                 Step(ref reader, c, dt);
+                Highlight.Capturing = c == _hovered;
                 Draw(c);
+                Highlight.Capturing = false;
             }
         }
 

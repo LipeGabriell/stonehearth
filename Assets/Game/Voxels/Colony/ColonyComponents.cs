@@ -356,6 +356,8 @@ namespace Hearth.Village
 
         public int3 SlotCell(int slot) => new int3(Min.x + slot % Size.x, Min.y, Min.z + slot / Size.x);
 
+        public int SlotAt(int3 cell) => cell.x - Min.x + (cell.z - Min.z) * Size.x;
+
         public bool Contains(int3 cell) =>
             cell.y == Min.y && cell.x >= Min.x && cell.z >= Min.z && cell.x < Min.x + Size.x && cell.z < Min.z + Size.y;
     }
@@ -369,6 +371,11 @@ namespace Hearth.Village
         public float UnitCost;
         /// <summary>How far gone the food in it is, 0 (fresh) to 1 (spoiled: it goes). Mixed in by count.</summary>
         public float Spoil;
+
+        /// <summary>A cell of the rectangle that is no part of the stockpile (see Zones): its Count is
+        /// negative, so it is neither empty nor holding anything.</summary>
+        public static StockpileSlot NoCell => new StockpileSlot { Count = -1 };
+        public bool Outside => Count < 0;
     }
 
     /// <summary>Items lying on the ground (dropped by work, or by a villager), waiting to be hauled.</summary>
@@ -512,6 +519,8 @@ namespace Hearth.Village
         Tilled,
         Growing,
         Ripe,
+        /// <summary>A cell of the rectangle that is no part of the field (see Zones).</summary>
+        Outside,
     }
 
     [InternalBufferCapacity(0)]

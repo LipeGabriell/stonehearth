@@ -66,6 +66,32 @@ namespace Hearth.Village
         public const float Speed = 1.2f;
         /// <summary>Days between young when the pen is fed and below its cap.</summary>
         public const int DaysPerYoung = 3;
+        /// <summary>The shortest and the longest side of a pen.</summary>
+        public const int SmallestSide = 2, LongestSide = 16;
+
+        /// <summary>Open a pen. The first of each kind: a neighbour gives two animals to start with.</summary>
+        public static Entity Found(EntityManager em, int3 min, int2 size, AnimalKind kind)
+        {
+            bool first = true;
+            using (var q = em.CreateEntityQuery(typeof(Pen)))
+            using (var pens = q.ToComponentDataArray<Pen>(Allocator.Temp))
+                foreach (Pen other in pens) if (other.Kind == kind) first = false;
+            Entity pen = Create(em, min, size, kind);
+            if (!first) return pen;
+            Add(em, pen, kind, 11u);
+            Add(em, pen, kind, 29u);
+            ColonyLog.Post(em, kind == AnimalKind.Hen ? "Galinheiro pronto: um vizinho deu duas galinhas para começar." : "Pasto pronto: um vizinho deu duas ovelhas para começar.", MessageKind.Villager, min);
+            return pen;
+        }
+
+        /// <summary>Close a pen: its animals go off into the wild.</summary>
+        public static void Remove(EntityManager em, Entity pen)
+        {
+            using (var q = em.CreateEntityQuery(typeof(Animal)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity a in all) if (em.GetComponentData<Animal>(a).Pen == pen) em.DestroyEntity(a);
+            em.DestroyEntity(pen);
+        }
 
         public static Entity Create(EntityManager em, int3 min, int2 size, AnimalKind kind)
         {

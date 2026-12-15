@@ -108,7 +108,7 @@ namespace Hearth.Client
             var bar = Cozy.Row(0);
             bar.style.marginBottom = 10;
             TypeBox search = SearchBox(_citizenSearch, "Buscar morador", 240f, typed => { _citizenSearch = typed; _typingCitizens = true; RenderWindow(); });
-            if (_typingCitizens) { _typingCitizens = false; search.schedule.Execute(() => search.Focus()); }
+            if (_typingCitizens) { _typingCitizens = false; search.schedule.Execute(() => search.Type()); }
             search.style.marginRight = 10;
             bar.Add(search);
             bar.Add(Cozy.Seg(new[] { "Lista", "Por ofício" }, _citizenGroup ? 1 : 0, i => { _citizenGroup = i == 1; RenderWindow(); }, small: true));

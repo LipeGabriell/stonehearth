@@ -1109,21 +1109,23 @@ namespace Hearth.Client
         {
             if (_tip == null)
             {
-                _tip = Cozy.Txt("", 13f, Cozy.Tinta, wrap: true);
+                _tip = Cozy.Txt("", 12f, Cozy.Creme, wrap: true);
                 _tip.pickingMode = PickingMode.Ignore;
                 _tip.style.position = Position.Absolute;
-                _tip.style.maxWidth = 340;
-                _tip.style.backgroundColor = Cozy.Papel;
-                Cozy.Border(_tip, Cozy.Moldura, 2f);
-                _tip.style.paddingLeft = _tip.style.paddingRight = 10;
-                _tip.style.paddingTop = _tip.style.paddingBottom = 6;
+                _tip.style.maxWidth = 260;
+                _tip.style.backgroundColor = new Color(Cozy.Moldura.r, Cozy.Moldura.g, Cozy.Moldura.b, 0.96f);
+                Cozy.Border(_tip, Cozy.MadeiraClara, 2f, 4f);
+                _tip.style.paddingLeft = _tip.style.paddingRight = 9;
+                _tip.style.paddingTop = _tip.style.paddingBottom = 5;
+                _tip.style.unityTextAlign = TextAnchor.MiddleCenter;
                 _tip.style.display = DisplayStyle.None;
                 _root.Add(_tip);
             }
             if (_tip.parent != _root || _tip != _root[_root.childCount - 1]) { _tip.RemoveFromHierarchy(); _root.Add(_tip); }
             string text = null;
+            VisualElement owner = null;
             for (VisualElement e = picked; e != null && e != _root; e = e.parent)
-                if (!string.IsNullOrEmpty(e.tooltip)) { text = e.tooltip; break; }
+                if (!string.IsNullOrEmpty(e.tooltip)) { text = e.tooltip; owner = e; break; }
             if (_tipPinned != null) { text = _tipPinned; at = _tipPinnedAt; }
             if (text != _tipText)
             {
@@ -1137,9 +1139,21 @@ namespace Hearth.Client
             float w = float.IsNaN(_tip.layout.width) ? 200f : _tip.layout.width;
             float h = float.IsNaN(_tip.layout.height) ? 30f : _tip.layout.height;
             float screenW = _root.layout.width, screenH = _root.layout.height;
-            float x = at.x + 16f, y = at.y + 20f;
-            if (x + w > screenW - 4f) x = Mathf.Max(4f, at.x - w - 8f);
-            if (y + h > screenH - 4f) y = Mathf.Max(4f, at.y - h - 8f);
+            float x, y;
+            if (owner != null && _tipPinned == null)
+            {
+                Rect b = owner.worldBound;
+                x = Mathf.Max(4f, Mathf.Min(b.center.x - w * 0.5f, screenW - w - 4f));
+                y = b.yMin - h - 6f;
+                if (y < 4f) y = Mathf.Min(screenH - h - 4f, b.yMax + 6f);
+            }
+            else
+            {
+                x = at.x + 16f;
+                y = at.y + 20f;
+                if (x + w > screenW - 4f) x = Mathf.Max(4f, at.x - w - 8f);
+                if (y + h > screenH - 4f) y = Mathf.Max(4f, at.y - h - 8f);
+            }
             _tip.style.left = x;
             _tip.style.top = y;
         }
@@ -1334,14 +1348,9 @@ namespace Hearth.Client
             bool found = false;
             if (_camera != null && tools != null && tools.HasHover && tools.Current == Tool.Select && !PointerOverUI && !Paused)
             {
-                int3 cell = tools.HoverVoxel;
-                using var q = Em.CreateEntityQuery(typeof(Field));
-                using var fields = q.ToComponentDataArray<Field>(Allocator.Temp);
-                foreach (Field f in fields)
-                {
-                    bool inside = cell.x >= f.Min.x && cell.x < f.Min.x + f.Size.x && cell.z >= f.Min.z && cell.z < f.Min.z + f.Size.y;
-                    if (inside && (cell.y == f.Min.y || cell.y == f.Min.y + 1)) { over = f; found = true; break; }
-                }
+                Entity field = Zones.FieldAt(Em, tools.HoverVoxel + new int3(0, 1, 0));
+                found = field != Entity.Null;
+                if (found) over = Em.GetComponentData<Field>(field);
             }
             if (!found)
             {

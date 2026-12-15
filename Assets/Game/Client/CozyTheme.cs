@@ -898,7 +898,9 @@ namespace Hearth.Client
         {
             _value = value ?? "";
             _max = maxLength;
-            focusable = true;
+            // Focusable only once clicked: the panel's keyboard navigation would otherwise hand it
+            // the keys that move the camera.
+            focusable = false;
             pickingMode = PickingMode.Position;
             style.backgroundColor = Cozy.Fundo;
             Cozy.Border(this, Cozy.Moldura, 2f, 4f);
@@ -912,13 +914,20 @@ namespace Hearth.Client
             _text.pickingMode = PickingMode.Ignore;
             Add(_text);
             Redraw();
-            RegisterCallback<PointerDownEvent>(e => { Focus(); e.StopPropagation(); });
+            RegisterCallback<PointerDownEvent>(e => { Type(); e.StopPropagation(); });
             RegisterCallback<ClickEvent>(e => e.StopPropagation());
             RegisterCallback<FocusInEvent>(_ => { Focused = this; Cozy.Border(this, Cozy.Honey, 2f, 4f); Redraw(); });
-            RegisterCallback<FocusOutEvent>(_ => { if (Focused == this) Focused = null; Cozy.Border(this, Cozy.Moldura, 2f, 4f); _bar = false; _all = false; Redraw(); });
+            RegisterCallback<FocusOutEvent>(_ => { if (Focused == this) Focused = null; Cozy.Border(this, Cozy.Moldura, 2f, 4f); _bar = false; _all = false; focusable = false; Redraw(); });
             RegisterCallback<DetachFromPanelEvent>(_ => { if (Focused == this) Focused = null; });
             RegisterCallback<KeyDownEvent>(OnKey, TrickleDown.TrickleDown);
             schedule.Execute(() => { if (Focused == this) { _bar = !_bar; Redraw(); } }).Every(500);
+        }
+
+        /// <summary>Give it the keyboard.</summary>
+        public void Type()
+        {
+            focusable = true;
+            Focus();
         }
 
         /// <summary>Everything selected (Ctrl+A): the next key replaces it, Backspace clears it.</summary>

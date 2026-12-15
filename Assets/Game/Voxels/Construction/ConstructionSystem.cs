@@ -32,6 +32,7 @@ namespace Hearth.Voxels.Construction
 
         readonly Dictionary<Entity, NativeHashMap<int3, BuildStage>> _planCells = new Dictionary<Entity, NativeHashMap<int3, BuildStage>>();
         NativeHashMap<int3, BuildStage> _plan; // of the site being worked on
+        bool _digging;                         // and whether it is a dig
         readonly List<Entity> _stale = new List<Entity>();
         readonly Dictionary<Entity, float> _cooldown = new Dictionary<Entity, float>();
         NativeHashMap<int3, ushort> _overlay;
@@ -100,6 +101,7 @@ namespace Hearth.Voxels.Construction
                 DynamicBuffer<ScaffoldTower> towers = em.GetBuffer<ScaffoldTower>(entity);
                 NativeHashMap<int3, BuildStage> planCells = PlanCells(entity, tasks);
                 _plan = planCells;
+                _digging = site.Mining;
 
                 if (site.Builders <= 0)
                 {
@@ -477,7 +479,7 @@ namespace Hearth.Voxels.Construction
                 for (int y = from; y <= top + CharacterScale.BodyCells && clear; y++)
                 {
                     var cell = new int3(column.x, y, column.y);
-                    clear = !IsSolid(cell) && !planCells.ContainsKey(cell) && !_avoid.Contains(cell);
+                    clear = !IsSolid(cell) && !PlanKeepsOut(cell) && !_avoid.Contains(cell);
                 }
                 if (!clear) continue;
 
@@ -514,6 +516,53 @@ namespace Hearth.Voxels.Construction
         void Select(Entity site)
         {
             _plan = PlanCells(site, EntityManager.GetBuffer<BuildTask>(site));
+            _digging = EntityManager.GetComponentData<ConstructionSite>(site).Mining;
+        }
+
+        /// <summary>Must scaffolding keep out of this voxel? A dig's own voxels, once dug, are open
+        /// ground; a building's are where its blocks go.</summary>
+        bool PlanKeepsOut(int3 voxel) => !_digging && _plan.IsCreated && _plan.ContainsKey(voxel);
+
+        /// <summary>
+        /// A dig's blocks still to do, one height at a time from the top: those of the next height
+        /// (from task index <paramref name="next"/> on) with somewhere to stand to reach them. Heights
+        /// with none leave one of their blocks in <paramref name="stuck"/>. False when there are no more.
+        /// </summary>
+        public bool DigLayer(Entity site, System.Func<int3, bool> reserved, bool closedIn, ref int next,
+            List<(int Index, List<int3> Spots)> result, List<int3> stuck, int max)
+        {
+            result.Clear();
+            Select(site);
+            DynamicBuffer<BuildTask> tasks = EntityManager.GetBuffer<BuildTask>(site);
+            int level = int.MinValue;
+            int3 waiting = default;
+            bool anyWaiting = false;
+            for (; next < tasks.Length; next++)
+            {
+                BuildTask task = tasks[next];
+                if (task.Done || IsSatisfied(task) || (!closedIn && !IsExposed(task.Voxel)) || reserved(task.Voxel)) continue;
+                if (task.Voxel.y != level)
+                {
+                    if (result.Count > 0) return true;
+                    if (anyWaiting) stuck.Add(waiting);
+                    anyWaiting = false;
+                    level = task.Voxel.y;
+                }
+                if (result.Count >= max) continue;
+                var spots = new List<int3>();
+                StandSpots(task.Voxel, spots);
+                if (spots.Count > 0) result.Add((next, spots));
+                else if (!anyWaiting) { anyWaiting = true; waiting = task.Voxel; }
+            }
+            if (result.Count == 0 && anyWaiting) stuck.Add(waiting);
+            return result.Count > 0;
+        }
+
+        bool IsExposed(int3 voxel)
+        {
+            for (int d = 0; d < 6; d++)
+                if (!IsSolid(voxel + VoxelMath.FaceDirections[d])) return true;
+            return false;
         }
 
         /// <summary>Scaffolding the site no longer needs, if any.</summary>
@@ -654,7 +703,7 @@ namespace Hearth.Voxels.Construction
                         for (int y = from; y <= top + CharacterScale.BodyCells && clear; y++)
                         {
                             var cell = new int3(column.x, y, column.y);
-                            clear = !IsSolid(cell) && !_plan.ContainsKey(cell) && !_avoid.Contains(cell);
+                            clear = !IsSolid(cell) && !PlanKeepsOut(cell) && !_avoid.Contains(cell);
                         }
                         if (!clear) continue;
                         bestCost = cost;
@@ -756,6 +805,7 @@ namespace Hearth.Voxels.Construction
             ushort block = BlockAt(voxel);
             if (block == BlockIds.Scaffold || block == BlockIds.OakLeaves || block == BlockIds.PineLeaves
                 || block == BlockIds.Log || block == BlockIds.BerryBush || block == BlockIds.Mushroom) return false;
+            if (_digging && _plan.IsCreated && _plan.ContainsKey(voxel)) return false; // dug out from under it later
             if (_rejectedBases.Contains(voxel + new int3(0, 1, 0))) return false;
             if (_plan.IsCreated && _plan.TryGetValue(voxel, out BuildStage stage) && stage != BuildStage.Foundation) return false;
             return true;
@@ -765,13 +815,17 @@ namespace Hearth.Voxels.Construction
         {
             _avoid.Clear();
             EntityManager em = EntityManager;
-            using (var piles = em.CreateEntityQuery(typeof(Hearth.Village.Stockpile)))
-            using (var all = piles.ToComponentDataArray<Hearth.Village.Stockpile>(Allocator.Temp))
+            using (var piles = em.CreateEntityQuery(typeof(Hearth.Village.Stockpile), typeof(Hearth.Village.StockpileSlot)))
+            using (var all = piles.ToEntityArray(Allocator.Temp))
             {
-                foreach (Hearth.Village.Stockpile p in all)
-                    for (int i = 0; i < p.Size.x * p.Size.y; i++)
+                foreach (Entity e in all)
+                {
+                    Hearth.Village.Stockpile p = em.GetComponentData<Hearth.Village.Stockpile>(e);
+                    DynamicBuffer<Hearth.Village.StockpileSlot> slots = em.GetBuffer<Hearth.Village.StockpileSlot>(e, true);
+                    for (int i = 0; i < slots.Length; i++)
                         for (int h = 0; h < CharacterScale.BodyCells; h++)
-                            _avoid.Add(p.SlotCell(i) + new int3(0, h, 0));
+                            if (!slots[i].Outside) _avoid.Add(p.SlotCell(i) + new int3(0, h, 0));
+                }
             }
             using (var mech = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicsState)))
             {

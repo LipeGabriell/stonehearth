@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Hearth.Village;
 using Hearth.Voxels;
 using Unity.Collections;
@@ -19,7 +20,11 @@ namespace Hearth.Client
         static Mesh s_quad;
         static MaterialPropertyBlock s_props;
         static bool s_tried;
-        static readonly int ColorId = Shader.PropertyToID("_Color"), FillId = Shader.PropertyToID("_Fill"), SizeId = Shader.PropertyToID("_Size");
+        static readonly int ColorId = Shader.PropertyToID("_Color"), FillId = Shader.PropertyToID("_Fill"), SizeId = Shader.PropertyToID("_Size"),
+            CellsId = Shader.PropertyToID("_Cells");
+
+        /// <summary>The zone under the mouse: drawn stronger.</summary>
+        public static Entity Hovered;
 
         public static readonly Color Stockpile = new Color32(46, 120, 230, 255);
         public static readonly Color Field = new Color32(55, 187, 56, 255);
@@ -50,18 +55,113 @@ namespace Hearth.Client
             ToolController tools = ToolController.Instance;
             bool zoning = tools != null && (tools.Current == Tool.Stockpile || tools.Current == Tool.Field
                                             || tools.Current == Tool.Pasture || tools.Current == Tool.Coop);
-            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Stockpile)))
-            using (var piles = q.ToComponentDataArray<Hearth.Village.Stockpile>(Allocator.Temp))
-                foreach (Hearth.Village.Stockpile p in piles)
-                    if (p.Container == Entity.Null) Mark(new Vector3(p.Min.x, p.Min.y, p.Min.z), p.Size, Stockpile, zoning);
-            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Field)))
-            using (var fields = q.ToComponentDataArray<Hearth.Village.Field>(Allocator.Temp))
-                foreach (Hearth.Village.Field f in fields)
-                    Mark(new Vector3(f.Min.x, f.Min.y + 1, f.Min.z), f.Size, Field, zoning);
+            DropShapesOfGoneZones(em);
+            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Stockpile), typeof(StockpileSlot)))
+            using (var piles = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in piles)
+                {
+                    Hearth.Village.Stockpile p = em.GetComponentData<Hearth.Village.Stockpile>(e);
+                    if (p.Container != Entity.Null) continue;
+                    s_cells.Clear();
+                    foreach (StockpileSlot s in em.GetBuffer<StockpileSlot>(e, true)) s_cells.Add(!s.Outside);
+                    Cells((e, 0), p.Min, p.Size, Stockpile, zoning || e == Hovered);
+                }
+            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Field), typeof(FieldCell)))
+            using (var fields = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in fields)
+                {
+                    Hearth.Village.Field f = em.GetComponentData<Hearth.Village.Field>(e);
+                    s_cells.Clear();
+                    foreach (FieldCell c in em.GetBuffer<FieldCell>(e, true)) s_cells.Add(c.Stage != CropStage.Outside);
+                    Cells((e, 0), f.Min + new Unity.Mathematics.int3(0, 1, 0), f.Size, Field, zoning || e == Hovered);
+                }
             using (var q = em.CreateEntityQuery(typeof(Pen)))
-            using (var pens = q.ToComponentDataArray<Pen>(Allocator.Temp))
-                foreach (Pen p in pens)
-                    Mark(new Vector3(p.Min.x, p.Min.y, p.Min.z), p.Size, Pasture, zoning);
+            using (var pens = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in pens)
+                {
+                    Pen p = em.GetComponentData<Pen>(e);
+                    Mark(new Vector3(p.Min.x, p.Min.y, p.Min.z), p.Size, Pasture, zoning || e == Hovered);
+                }
+        }
+
+        static readonly List<bool> s_cells = new List<bool>();
+        static readonly Dictionary<(Entity Zone, int Part), (int Hash, Mesh Mesh)> s_shapes = new Dictionary<(Entity, int), (int, Mesh)>();
+
+        static void DropShapesOfGoneZones(EntityManager em)
+        {
+            List<(Entity, int)> gone = null;
+            foreach (var key in s_shapes.Keys)
+                if (key.Zone != Entity.Null && !em.Exists(key.Zone)) (gone ??= new List<(Entity, int)>()).Add(key);
+            if (gone == null) return;
+            foreach (var key in gone)
+            {
+                Object.Destroy(s_shapes[key].Mesh);
+                s_shapes.Remove(key);
+            }
+        }
+
+        /// <summary>The cells of a rectangle (feet level) a tool would take, in its colour, and the
+        /// ones it would not in red where <paramref name="showRest"/>.</summary>
+        public static void Preview(Unity.Mathematics.int3 min, Unity.Mathematics.int2 size, bool[] taken, Color colour, bool showRest)
+        {
+            if (!Ready()) return;
+            s_cells.Clear();
+            s_cells.AddRange(taken);
+            Cells((Entity.Null, 0), min, size, colour, true);
+            if (!showRest) return;
+            for (int i = 0; i < s_cells.Count; i++) s_cells[i] = !taken[i];
+            Cells((Entity.Null, 1), min, size, Cozy.Terracotta, true);
+        }
+
+        /// <summary>The cells in s_cells of a rectangle as one shape, its mesh kept until they change.</summary>
+        static void Cells((Entity, int) key, Unity.Mathematics.int3 min, Unity.Mathematics.int2 size, Color colour, bool strong)
+        {
+            if (ViewSlice.HidesThingAt(min.y)) return;
+            int hash = size.x * 397 ^ size.y;
+            foreach (bool on in s_cells) hash = hash * 31 + (on ? 1 : 2);
+            bool known = s_shapes.TryGetValue(key, out var shape) && shape.Mesh != null;
+            if (!known || shape.Hash != hash)
+            {
+                Mesh mesh = known ? shape.Mesh : new Mesh { name = "Zone cells", hideFlags = HideFlags.DontSave };
+                FillCells(mesh, size);
+                shape = (hash, mesh);
+                s_shapes[key] = shape;
+            }
+            Face(Matrix4x4.Translate(new Vector3(min.x, min.y + 0.03f, min.z)), new Vector2(size.x, size.y), colour, strong, shape.Mesh);
+        }
+
+        static readonly Vector2[] Corners = { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };
+
+        static void FillCells(Mesh mesh, Unity.Mathematics.int2 size)
+        {
+            var at = new List<Vector3>();
+            var uv = new List<Vector2>();
+            var sides = new List<Vector4>();
+            var inCell = new List<Vector2>();
+            var triangles = new List<int>();
+            bool On(int x, int z) => x >= 0 && z >= 0 && x < size.x && z < size.y && s_cells[x + z * size.x];
+            for (int z = 0; z < size.y; z++)
+            for (int x = 0; x < size.x; x++)
+            {
+                if (!On(x, z)) continue;
+                int first = at.Count;
+                var edges = new Vector4(On(x - 1, z) ? 0 : 1, On(x, z - 1) ? 0 : 1, On(x + 1, z) ? 0 : 1, On(x, z + 1) ? 0 : 1);
+                foreach (Vector2 c in Corners)
+                {
+                    at.Add(new Vector3(x + c.x, 0f, z + c.y));
+                    uv.Add(new Vector2((x + c.x) / size.x, (z + c.y) / size.y));
+                    sides.Add(edges);
+                    inCell.Add(c);
+                }
+                triangles.AddRange(new[] { first, first + 2, first + 1, first, first + 3, first + 2 });
+            }
+            mesh.Clear();
+            mesh.SetVertices(at);
+            mesh.SetUVs(0, uv);
+            mesh.SetUVs(1, sides);
+            mesh.SetUVs(2, inCell);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateBounds();
         }
 
         static void Mark(Vector3 corner, Unity.Mathematics.int2 size, Color colour, bool strong)
@@ -71,13 +171,14 @@ namespace Hearth.Client
         }
 
         /// <summary>One face of a mark: the unit quad placed by the matrix, size blocks across.</summary>
-        static void Face(Matrix4x4 matrix, Vector2 size, Color colour, bool strong)
+        static void Face(Matrix4x4 matrix, Vector2 size, Color colour, bool strong, Mesh cells = null)
         {
+            s_props.SetFloat(CellsId, cells != null ? 1f : 0f);
             s_props.SetColor(ColorId, new Color(colour.r, colour.g, colour.b, strong ? 0.95f : 0.75f));
             s_props.SetVector(FillId, strong ? new Vector4(0.22f, 0.32f, 0, 0) : new Vector4(0.10f, 0.17f, 0, 0));
             s_props.SetVector(SizeId, new Vector4(size.x, size.y, 0, 0));
             var rp = new RenderParams(s_material) { matProps = s_props, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
-            Graphics.RenderMesh(rp, s_quad, 0, matrix);
+            Graphics.RenderMesh(rp, cells != null ? cells : s_quad, 0, matrix);
         }
 
         /// <summary>What a tool is marking, as Stonehearth's selection marquee: the ground cells

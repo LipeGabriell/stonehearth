@@ -37,6 +37,15 @@ namespace Hearth.Village
         /// <summary>The entity of the standing tree whose trunk corner is here, or Null.</summary>
         public static Entity Find(int3 trunkBase) => s_byBase.TryGetValue(trunkBase, out Entity e) ? e : Entity.Null;
 
+        /// <summary>The entity of a standing tree, made now if its region was not scanned yet.</summary>
+        public static Entity Of(EntityManager em, in TreeSite site)
+        {
+            Add(em, site);
+            return Find(site.Base);
+        }
+
+        int _bannerTurn, _focusTurn;
+
         protected override void OnCreate() => RequireForUpdate<VoxelWorldConfig>();
 
         protected override void OnUpdate()
@@ -69,8 +78,8 @@ namespace Hearth.Village
                 }
 
             using (var bq = em.CreateEntityQuery(typeof(ColonyBanner)))
-                if (!bq.IsEmpty) ScanAround(em, ctx, ref reader, bq.GetSingleton<ColonyBanner>().Cell);
-            if (Focus.HasValue) ScanAround(em, ctx, ref reader, Focus.Value);
+                if (!bq.IsEmpty) ScanAround(em, ctx, ref reader, bq.GetSingleton<ColonyBanner>().Cell, ref _bannerTurn);
+            if (Focus.HasValue) ScanAround(em, ctx, ref reader, Focus.Value, ref _focusTurn);
 
             // The trees the village grew, once grown.
             using (var pq = em.CreateEntityQuery(typeof(PlantedTree)))
@@ -80,14 +89,18 @@ namespace Hearth.Village
                             Add(em, p.Tree);
         }
 
-        void ScanAround(EntityManager em, in TerrainContext ctx, ref VoxelReader reader, int3 at)
+        void ScanAround(EntityManager em, in TerrainContext ctx, ref VoxelReader reader, int3 at, ref int turn)
         {
             int2 centre = (int2)math.floor((float2)at.xz / Region);
             int scans = 0;
-            for (int dz = -Reach; dz <= Reach; dz++)
-            for (int dx = -Reach; dx <= Reach; dx++)
+            const int Side = Reach * 2 + 1;
+            // On from where the last turn stopped: regions whose ground is not loaded stay undone, and
+            // starting over each time would never get past them.
+            for (int n = 0; n < Side * Side; n++)
             {
-                int2 region = centre + new int2(dx, dz);
+                int i = turn;
+                turn = (turn + 1) % (Side * Side);
+                int2 region = centre + new int2(i % Side - Reach, i / Side - Reach);
                 if (_done.Contains(region)) continue;
                 int2 min = region * Region, max = min + Region - 1;
                 int2 c0 = (int2)math.floor((float2)min / Flora.Grid), c1 = (int2)math.floor((float2)max / Flora.Grid);

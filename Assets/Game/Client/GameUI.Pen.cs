@@ -108,7 +108,7 @@ namespace Hearth.Client
             var facts = Cozy.Row(8);
             facts.style.alignItems = Align.Center;
             facts.Add(Cozy.ItemIcon(Hearth.Voxels.Construction.Item.Log, 24f));
-            facts.Add(Cozy.Text($"{Capitalised(TreeEntitySystem.SizeName(t.Size))} · {t.Logs} toras", 14f, Cozy.Creme, bold: true));
+            facts.Add(Cozy.Text($"{Capitalised(TreeEntitySystem.SizeName(t.Size))} · {t.Logs} {(t.Logs == 1 ? "tora" : "toras")}", 14f, Cozy.Creme, bold: true));
             Add(facts);
             Entity colony = Hearth.Voxels.Construction.Colony.Ensure(em);
             DynamicBuffer<HarvestOrder> orders = em.GetBuffer<HarvestOrder>(colony);
@@ -319,18 +319,12 @@ namespace Hearth.Client
                     : p.Policy == SurplusPolicy.Slaughter ? "Os de sobra viram carne (e lã, das ovelhas)" : "Os de sobra vão embora para o mato", 12f, Cozy.InkSoft);
                 outcome.style.marginTop = 2;
                 Add(outcome);
-                Button undo = Cozy.Button(hens ? "Desfazer o galinheiro" : "Desfazer o pasto", () =>
+                Button undo = Cozy.Button(hens ? "Excluir galinheiro" : "Excluir pasto", () =>
                 {
-                    // The animals go off into the wild; the fence stays, ready for something else.
-                    using (var q = Em.CreateEntityQuery(typeof(Animal)))
-                    using (var all = q.ToEntityArray(Unity.Collections.Allocator.Temp))
-                        foreach (Entity a in all) if (Em.GetComponentData<Animal>(a).Pen == pen) Em.DestroyEntity(a);
-                    Em.DestroyEntity(pen);
-                    _pen = Entity.Null;
-                    Sounds.Ui("close", 0.4f);
-                    RenderWindow();
+                    Pens.Remove(Em, pen);
+                    CloseWindow();
                 }, Cozy.Terracotta, 12f);
-                undo.tooltip = "Os animais vão embora; a cerca fica.";
+                undo.tooltip = "Os animais vão embora.";
                 undo.style.marginTop = 12;
                 undo.style.alignSelf = Align.FlexStart;
                 Add(undo);
@@ -388,21 +382,8 @@ namespace Hearth.Client
 
         void MakePen(int3 min, int2 size, AnimalKind kind)
         {
-            EntityManager em = Em;
-            bool first = true;
-            using (var q = em.CreateEntityQuery(typeof(Pen)))
-            using (var pens = q.ToComponentDataArray<Pen>(Unity.Collections.Allocator.Temp))
-                foreach (Pen other in pens) if (other.Kind == kind) first = false;
-            Entity pen = Pens.Create(em, min, size, kind);
-            // The first one of each kind: a neighbour gives two animals to start with.
-            if (first)
-            {
-                Pens.Add(em, pen, kind, 11u);
-                Pens.Add(em, pen, kind, 29u);
-                ColonyLog.Post(em, kind == AnimalKind.Hen ? "Galinheiro pronto: um vizinho deu duas galinhas para começar." : "Pasto pronto: um vizinho deu duas ovelhas para começar.", MessageKind.Villager, min);
-            }
+            _pen = Pens.Found(Em, min, size, kind);
             Sounds.Ui("confirm", 0.45f);
-            _pen = pen;
             RenderWindow();
         }
     }

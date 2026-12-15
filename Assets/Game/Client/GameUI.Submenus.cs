@@ -44,7 +44,8 @@ namespace Hearth.Client
 
         /// <summary>The zone chosen in the zones submenu: "campo" or "estoque" ("" for none yet).</summary>
         string _zoneKind = "";
-        int _placeCat = 6;
+        /// <summary>The category the place menu shows; -1 for all.</summary>
+        int _placeCat = -1;
 
         static readonly string[] PlaceCats = { "Oficinas", "Treino", "Criação", "Defesa", "Marcos", "Praça", "Móveis", "Enfeites", "Engenharia" };
         static readonly string[] PlaceCatIcons = { "items/hammer", "icons/people", "uiicons/cerca", "uiicons/espadas", "icons/church", "uiicons/estrela", "items/chair", "uiicons/folha", "uiicons/engrenagem" };
@@ -158,7 +159,7 @@ namespace Hearth.Client
             cats.style.marginRight = 10;
             cats.style.backgroundColor = Cozy.Moldura;
             cats.style.paddingTop = cats.style.paddingBottom = 4;
-            for (int c = 0; c < PlaceCats.Length; c++)
+            for (int c = -1; c < PlaceCats.Length; c++)
             {
                 int cat = c;
                 bool on = c == _placeCat && _placeSearch.Length == 0;
@@ -167,11 +168,11 @@ namespace Hearth.Client
                 tab.style.paddingLeft = 8;
                 tab.style.alignItems = Align.Center;
                 tab.style.backgroundColor = on ? Cozy.Madeira : new Color(0, 0, 0, 0);
-                VisualElement icon = Cozy.Icon(PlaceCatIcons[c], on ? Cozy.Mel : Color.white, 16f);
+                VisualElement icon = Cozy.Icon(c < 0 ? "icons/pouch" : PlaceCatIcons[c], on ? Cozy.Mel : Color.white, 16f);
                 icon.style.marginRight = 6;
                 icon.pickingMode = PickingMode.Ignore;
                 tab.Add(icon);
-                Label name = Cozy.Txt(PlaceCats[c], 12f, on ? Cozy.Mel : Cozy.CremeSuave);
+                Label name = Cozy.Txt(c < 0 ? "Tudo" : PlaceCats[c], 12f, on ? Cozy.Mel : Cozy.CremeSuave);
                 name.pickingMode = PickingMode.Ignore;
                 tab.Add(name);
                 tab.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("click", 0.3f); _placeCat = cat; _placeSearch = ""; OpenSubmenu("colocar"); });
@@ -187,6 +188,8 @@ namespace Hearth.Client
             var right = Cozy.Column();
             right.style.flexGrow = 1;
             right.style.flexShrink = 1;
+            right.style.flexBasis = 0;
+            right.style.minWidth = 0;
 
             // Search, and moving what is already placed.
             var head = Cozy.Row(6);
@@ -245,7 +248,7 @@ namespace Hearth.Client
             ColonyStock stock = Colony.Stock(Em);
             int coins = Em.GetComponentData<Treasury>(Colony.Ensure(Em)).Coins;
             var kinds = new List<PartKind>();
-            if (_placeSearch.Length == 0) kinds.AddRange(PlaceKinds(_placeCat));
+            if (_placeSearch.Length == 0 && _placeCat >= 0) kinds.AddRange(PlaceKinds(_placeCat));
             else
                 for (int c = 0; c < PlaceCats.Length; c++)
                     foreach (PartKind k in PlaceKinds(c))
@@ -274,17 +277,14 @@ namespace Hearth.Client
                 name.pickingMode = PickingMode.Ignore;
                 tile.Add(name);
                 string prices = ItemCatalog.CountName(cost.Cost1, cost.Need1) + (cost.Need2 > 0 ? $" e {ItemCatalog.CountName(cost.Cost2, cost.Need2)}" : "") + (coinCost > 0 ? $" e {coinCost} moedas" : "");
-                tile.tooltip = $"{label}\n{PlaceDescription(kind)}\nPrecisa de {prices}." + (can ? "" : "\nFalta material.");
+                tile.tooltip = $"{PlaceDescription(kind)}\nPrecisa de {prices}." + (can ? "" : "\nFalta material.");
                 grid.Add(tile);
             }
             if (kinds.Count == 0) grid.Add(Cozy.Txt("Nada com esse nome.", 12f, Cozy.CremeSuave));
 
             // The card of the object in hand.
-            if (!inHand.HasValue)
-            {
-                card.Add(Cozy.Txt("Escolha um objeto e clique no chão para colocá-lo. A vila junta o material e monta. Dentro de uma casa em planta, ele entra no projeto.", 11f, Cozy.CremeSuave));
-                return;
-            }
+            card.style.display = inHand.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!inHand.HasValue) return;
             PartKind k2 = inHand.Value;
             ObjectBuild c2 = ObjectCosts.For(k2);
             var line = Cozy.Row(8);
@@ -449,7 +449,7 @@ namespace Hearth.Client
                 Label name = Cozy.Txt(tool.Label.Length > 9 ? tool.Label.Substring(0, 8) + "." : tool.Label, 9f, on ? Cozy.Mel : Cozy.CremeSuave);
                 name.pickingMode = PickingMode.Ignore;
                 b.Add(name);
-                b.tooltip = tool.Label + (string.IsNullOrEmpty(tool.Shortcut) ? "" : $" ({tool.Shortcut})") + "\n" + tool.Tip;
+                b.tooltip = tool.Tip + (string.IsNullOrEmpty(tool.Shortcut) ? "" : $" ({tool.Shortcut})");
                 row.Add(b);
             }
             panel.Add(bar);

@@ -47,7 +47,7 @@ namespace Hearth.Village
                 {
                     if (em.GetComponentData<Stockpile>(p).Protected) continue;
                     int food = 0;
-                    foreach (StockpileSlot s in em.GetBuffer<StockpileSlot>(p)) if (PerDay(s.Item) > 0f) food += s.Count;
+                    foreach (StockpileSlot s in em.GetBuffer<StockpileSlot>(p)) if (s.Count > 0 && PerDay(s.Item) > 0f) food += s.Count;
                     if (food > most) { most = food; mice = p; }
                 }
                 // The potter's pots: food keeps longer, a little more for each pot (at most twice as long).
@@ -62,7 +62,7 @@ namespace Hearth.Village
                     {
                         StockpileSlot s = slots[i];
                         float rate = PerDay(s.Item);
-                        if (s.Count == 0 || rate <= 0f) continue;
+                        if (s.Count <= 0 || rate <= 0f) continue;
                         s.Spoil += rate * factor * days;
                         if (s.Spoil >= 1f)
                         {

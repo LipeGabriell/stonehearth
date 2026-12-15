@@ -167,7 +167,135 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(1, InStock(Item.IronOre), "the iron vein gives iron ore");
             Assert.AreEqual(1, InStock(Item.Coal));
             Assert.AreEqual(1, InStock(Item.GoldOre));
-            Assert.AreEqual(0, InStock(Item.Stone), "plain rock gives a stone only every four blocks (one dug here)");
+            Assert.AreEqual(0, InStock(Item.Stone), "plain rock gives a stone only every dozen blocks (one dug here)");
+        }
+
+        [Test]
+        public void Miners_DigATallWall_FromTheGround_WithScaffolding_AndTakeItDown()
+        {
+            Stock(Item.Log, 10);
+            var lo = new int3(40, Floor, 24);
+            var hi = new int3(43, Floor + 8, 25);
+            for (int x = lo.x; x <= hi.x; x++)
+            for (int y = lo.y; y <= hi.y; y++)
+            for (int z = lo.z; z <= hi.z; z++)
+                VoxelWorldBootstrap.RequestEdit(_em, new int3(x, y, z), BlockIds.Stone);
+            Tick();
+            Assert.IsTrue(ConstructionApi.SubmitDig(_em, lo, hi, out Entity site).Ok);
+            Entity miner = Villager(new int3(30, Floor, 22), Profession.Miner);
+            for (int tick = 0; tick < 8000 && _em.GetComponentData<ConstructionSite>(site).Status != SiteStatus.Complete; tick++)
+            {
+                FeedAndRest(miner);
+                Tick();
+            }
+            ConstructionSite s = _em.GetComponentData<ConstructionSite>(site);
+            Assert.AreEqual(SiteStatus.Complete, s.Status, $"{s.Remaining} of {s.Total} left, {s.Reason} at {s.ReasonVoxel}");
+            for (int x = lo.x - 3; x <= hi.x + 3; x++)
+            for (int y = lo.y; y <= hi.y; y++)
+            for (int z = lo.z - 3; z <= hi.z + 3; z++)
+                Assert.AreEqual(BlockIds.Air, Block(new int3(x, y, z)), $"nothing left standing at {x},{y},{z}");
+        }
+
+        [Test]
+        public void RockGivesAStoneInTwelve_WhatWasBuiltOneInFour()
+        {
+            var credit = new BuildCredit();
+            int rock = 0, built = 0;
+            for (int i = 0; i < 24; i++) if (credit.GiveBack(Item.Stone, natural: true)) rock++;
+            for (int i = 0; i < 24; i++) if (credit.GiveBack(Item.Stone)) built++;
+            Assert.AreEqual(2, rock);
+            Assert.AreEqual(6, built);
+        }
+
+        [Test]
+        public void Stockpile_TakesOnlyTheCellsWithGround_AndNoneOfAnotherZone()
+        {
+            // A pit at one end of the rectangle, a block standing at the other.
+            VoxelWorldBootstrap.RequestEdit(_em, new int3(33, Floor - 1, 20), BlockIds.Air);
+            VoxelWorldBootstrap.RequestEdit(_em, new int3(30, Floor, 21), BlockIds.Stone);
+            Tick();
+            Entity pile = Zones.CreateStockpile(_em, new int3(30, Floor, 20), new int2(4, 2));
+            DynamicBuffer<StockpileSlot> slots = _em.GetBuffer<StockpileSlot>(pile);
+            Assert.AreEqual(8, slots.Length);
+            Assert.IsTrue(slots[3].Outside, "over the pit");
+            Assert.IsTrue(slots[4].Outside, "inside the block");
+            Assert.AreEqual(6 * Stockpile.SlotCapacity, StockpileOps.Deposit(slots, Item.Log, 1000), "only its own cells hold things");
+            Assert.AreEqual(0, StockpileOps.Space(slots, Item.Log));
+            Assert.AreEqual(Entity.Null, Zones.StockpileAt(_em, new int3(33, Floor, 20)));
+            Assert.AreEqual(pile, Zones.StockpileAt(_em, new int3(32, Floor, 20)));
+            Assert.AreEqual(Entity.Null, Zones.CreateStockpile(_em, new int3(31, Floor, 20), new int2(2, 2)), "taken already");
+            Assert.AreEqual(Entity.Null, Zones.CreateStockpile(_em, new int3(31, Floor + 4, 24), new int2(3, 3)), "in the air");
+        }
+
+        [Test]
+        public void JoinedStockpiles_KeepWhatTheyHeld_AndVillagersUseThem()
+        {
+            Entity a = Zones.CreateStockpile(_em, new int3(30, Floor, 20), new int2(2, 4));
+            Entity b = Zones.CreateStockpile(_em, new int3(32, Floor, 22), new int2(3, 2));
+            StockpileOps.Deposit(_em.GetBuffer<StockpileSlot>(a), Item.Log, 30);
+            StockpileOps.Deposit(_em.GetBuffer<StockpileSlot>(b), Item.Stone, 7);
+            Assert.AreEqual(b, Zones.StockpileBeside(_em, a));
+            Assert.AreEqual(Entity.Null, Zones.StockpileBeside(_em, _pile));
+            Entity joined = Zones.JoinStockpiles(_em, a, b);
+            DynamicBuffer<StockpileSlot> slots = _em.GetBuffer<StockpileSlot>(joined);
+            int cells = 0;
+            foreach (StockpileSlot s in slots) if (!s.Outside) cells++;
+            Assert.AreEqual(14, cells, "both areas, not the corner between them");
+            Assert.AreEqual(30, StockpileOps.Count(slots, Item.Log));
+            Assert.AreEqual(7, StockpileOps.Count(slots, Item.Stone));
+            Assert.AreEqual(joined, Zones.StockpileAt(_em, new int3(34, Floor, 23)));
+            Assert.AreEqual(Entity.Null, Zones.StockpileAt(_em, new int3(34, Floor, 20)));
+
+            Zones.RemoveStockpile(_em, _pile);
+            Entity v = Villager(new int3(38, Floor, 24));
+            StockpileOps.Drop(_em, Item.Clay, 3, new int3(40, Floor, 28));
+            for (int i = 0; i < 400; i++) { FeedAndRest(v); Tick(); }
+            Assert.AreEqual(3, StockpileOps.Count(_em.GetBuffer<StockpileSlot>(joined), Item.Clay));
+        }
+
+        [Test]
+        public void RemovedStockpile_LeavesItsThingsOnTheGround_AndTheCountFollows()
+        {
+            Stock(Item.Log, 25);
+            Tick();
+            Assert.AreEqual(25, Colony.Stock(_em).Get(Item.Log));
+            Zones.RemoveStockpile(_em, _pile);
+            Tick();
+            Assert.AreEqual(0, Colony.Stock(_em).Get(Item.Log), "no stockpile, nothing in stock");
+            int lying = 0;
+            using var q = _em.CreateEntityQuery(typeof(GroundItem));
+            using var all = q.ToComponentDataArray<GroundItem>(Allocator.Temp);
+            foreach (GroundItem g in all) lying += g.Count;
+            Assert.AreEqual(25, lying);
+        }
+
+        [Test]
+        public void Fields_Join_AndGoBackToPlainEarth()
+        {
+            Entity a = Zones.CreateField(_em, new int3(30, Floor, 20), new int2(2, 2), Crop.Corn);
+            Entity b = Zones.CreateField(_em, new int3(32, Floor, 20), new int2(2, 3), Crop.Wheat);
+            VoxelWorldBootstrap.RequestEdit(_em, new int3(30, Floor - 1, 20), BlockIds.Farmland);
+            Tick();
+            Assert.AreEqual(b, Zones.FieldBeside(_em, a));
+            Entity joined = Zones.JoinFields(_em, a, b);
+            Assert.AreEqual(Crop.Corn, _em.GetComponentData<Field>(joined).Crop);
+            Assert.AreEqual(joined, Zones.FieldAt(_em, new int3(33, Floor, 22)));
+            Assert.AreEqual(Entity.Null, Zones.FieldAt(_em, new int3(30, Floor, 22)));
+            Zones.RemoveField(_em, joined);
+            Tick();
+            Assert.AreEqual(BlockIds.Dirt, Block(new int3(30, Floor - 1, 20)));
+        }
+
+        [Test]
+        public void Pen_IsMadeWithoutAFence_OnLevelGroundOnly()
+        {
+            Assert.AreEqual(Entity.Null, Zones.CreatePen(_em, new int3(17, Floor, 17), new int2(6, 6), AnimalKind.Sheep), "over the stockpile");
+            Entity pen = Zones.CreatePen(_em, new int3(30, Floor, 20), new int2(6, 6), AnimalKind.Sheep);
+            Assert.AreNotEqual(Entity.Null, pen);
+            Assert.AreEqual(2, Pens.Count(_em, pen), "a neighbour's two to start with");
+            Pens.Remove(_em, pen);
+            using var q = _em.CreateEntityQuery(typeof(Animal));
+            Assert.AreEqual(0, q.CalculateEntityCount());
         }
 
         [Test]

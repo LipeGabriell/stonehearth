@@ -305,8 +305,10 @@ namespace Hearth.Client
             Vector3 min = new Vector3(pile.Min.x, pile.Min.y, pile.Min.z);
             Vector3 size = new Vector3(pile.Size.x, 0f, pile.Size.y);
             int used = 0;
+            bool whole = true;
             for (int i = 0; i < slots.Length; i++)
             {
+                whole &= !slots[i].Outside;
                 if (slots[i].Count <= 0) continue;
                 used += slots[i].Count;
                 int3 c = pile.SlotCell(i);
@@ -314,7 +316,7 @@ namespace Hearth.Client
             }
             // How full it is: a thin strip along the front edge, green to honey to terracotta.
             float fill = slots.Length > 0 ? used / (float)(slots.Length * pile.PerSlot) : 0f;
-            if (fill > 0f)
+            if (fill > 0f && whole)
             {
                 Color strip = fill < 0.7f ? Cozy.Sage : fill < 0.95f ? Cozy.Honey : Cozy.Terracotta;
                 float length = size.x * fill;
@@ -418,6 +420,7 @@ namespace Hearth.Client
                 int3 g = field.Ground(i);
                 Vector3 top = new Vector3(g.x + 0.5f, g.y + 1f, g.z + 0.5f);
                 FieldCell c = cells[i];
+                if (c.Stage == CropStage.Outside) continue;
                 float sway = Mathf.Sin(time * 1.7f + g.x * 0.7f + g.z * 0.3f) * 3f;
                 if (VoxArt.Ready)
                 {
