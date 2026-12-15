@@ -679,10 +679,14 @@ namespace Hearth.Village
         /// <summary>Voxels per second.</summary>
         public const float WalkSpeed = 3f;
         /// <summary>Food and energy used per game day.</summary>
-        public const float FoodPerDay = 0.85f;
+        public const float FoodPerDay = 1.1f;
         public const float EnergyPerDay = 0.9f;
         public const float SleepPerDay = 3.2f;
         public const float HungryBelow = 0.35f;
+        /// <summary>At meal times (Stonehearth's breakfast, lunch and supper) a villager not quite
+        /// full eats, even before hunger stops their work.</summary>
+        public const float MealBelow = 0.7f;
+        public static bool MealTime(float hour) => (hour >= 7f && hour < 8f) || (hour >= 12f && hour < 13f) || (hour >= 19f && hour < 20f);
         public const float TiredBelow = 0.22f;
 
         /// <summary>Work this far (cells) from the nearest stockpile is "far": a villager not quite

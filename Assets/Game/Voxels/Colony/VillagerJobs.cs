@@ -48,7 +48,7 @@ namespace Hearth.Village
             bool mayChop = WorkRules.Allowed(villager, rules, WorkKind.Chop);
             if ((villager.Profession != Profession.Worker || !mayHaul) && em.GetComponentData<HaulGear>(v).Cart) ReturnCart(v);
 
-            bool hungry = needs.Food < VillagerRules.EatBelow(em, v);
+            bool hungry = needs.Food < VillagerRules.EatBelow(em, v) || (VillagerRules.MealTime(_time.Hour) && needs.Food < VillagerRules.MealBelow);
             // An early riser also goes to bed early, from the evening.
             bool evening = villager.Trait == Trait.EarlyRiser && _time.Hour >= WorldTime.NightStarts - 2f;
             bool sleepy = needs.Energy < VillagerRules.SleepBelow(em, v) || ((_time.IsNight || evening) && needs.Energy < 0.9f);
