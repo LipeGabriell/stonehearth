@@ -224,37 +224,68 @@ namespace Hearth.Client
 
                 // Where the gold goes.
                 VisualElement spend = Section("Gastar");
-                var buttons = Cozy.Row(4);
-                buttons.style.flexWrap = Wrap.Wrap;
-                buttons.style.marginTop = 4;
+                // The festival: one line, its price, its button.
                 bool festival = Spending.FestivalOn(em);
-                Button party = Cozy.Button(festival ? "Festa acontecendo" : $"Festa · {Spending.FestivalPrice(em)} moedas + {Spending.FestivalFood} comida", () =>
+                var partyLine = Cozy.Row(6);
+                partyLine.style.alignItems = Align.Center;
+                partyLine.style.marginTop = 4;
+                partyLine.Add(Cozy.Icon("icons/heart", Cozy.Telha, 16f));
+                var partyText = Cozy.Column();
+                partyText.style.flexGrow = 1;
+                partyText.Add(Cozy.Txt("Festa da colheita", 12f, Cozy.Creme));
+                partyText.Add(Cozy.Txt(festival ? "acontecendo hoje" : $"{Spending.FestivalPrice(em)} moedas · {Spending.FestivalFood} comida", 10f, Cozy.CremeSuave));
+                partyLine.Add(partyText);
+                Button party = Cozy.Button(festival ? "Em festa" : "Fazer", () =>
                 {
                     if (!Spending.HoldFestival(Em, out string why) && ToolController.Instance != null) ToolController.Instance.Message = "Não deu para fazer a festa: " + why + ".";
                     RenderWindow();
                 }, festival ? Cozy.Honey : Cozy.CreamDark, 11f);
                 party.tooltip = "Um dia de festa: todos ficam bem mais animados.";
                 party.SetEnabled(!festival);
-                buttons.Add(party);
+                partyLine.Add(party);
+                spend.Add(partyLine);
+
+                // A master of a trade: the trades known, as small icon buttons.
+                var mastersHead = Cozy.Row(6);
+                mastersHead.style.alignItems = Align.Center;
+                mastersHead.style.marginTop = 8;
+                mastersHead.Add(Cozy.Icon("icons/people", Cozy.Mel, 16f));
+                var mastersText = Cozy.Column();
+                mastersText.Add(Cozy.Txt("Chamar um mestre", 12f, Cozy.Creme));
+                mastersText.Add(Cozy.Txt($"{Spending.MasterCoins} moedas · ensina em dobro por um dia", 10f, Cozy.CremeSuave));
+                mastersHead.Add(mastersText);
+                spend.Add(mastersHead);
+                var masters = Cozy.Row(0);
+                masters.style.flexWrap = Wrap.Wrap;
+                masters.style.marginTop = 4;
                 for (int p = 1; p < Professions.Count; p++)
                 {
                     Profession trade = (Profession)p;
                     if (!Professions.Selectable(trade) || !Deeds.Known(Em, trade)) continue;
-                    Button master = Cozy.Button("Mestre " + Professions.Name(trade).ToLowerInvariant(), () =>
+                    VisualElement master = Cozy.Tile(40f, 40f, () =>
                     {
                         if (!Spending.InviteMaster(Em, trade, out string why) && ToolController.Instance != null) ToolController.Instance.Message = "Não deu para chamar o mestre: " + why + ".";
                         RenderWindow();
-                    }, Cozy.CreamDark, 11f);
-                    master.tooltip = $"{Spending.MasterCoins} moedas: fica um dia e quem é do ofício aprende em dobro.";
-                    buttons.Add(master);
+                    }, fill: Cozy.Fundo);
+                    master.style.marginRight = 4;
+                    master.style.marginBottom = 4;
+                    VisualElement pic = Cozy.ProfessionIcon(trade, 20f);
+                    pic.pickingMode = PickingMode.Ignore;
+                    master.Add(pic);
+                    master.tooltip = $"Mestre {Professions.Name(trade).ToLowerInvariant()}";
+                    masters.Add(master);
                 }
+                if (masters.childCount == 0) masters.Add(Cozy.Txt("Nenhum ofício ainda.", 10f, Cozy.CremeSuave));
+                spend.Add(masters);
+
                 if (Expedition.CanSend(em))
                 {
                     Button send = Cozy.Button("Nova expedição…", () => { _expeditionPeople.Clear(); _expeditionItems.Clear(); OpenWindow("expedicao"); }, Cozy.Honey, 11f);
                     send.tooltip = "Até 3 moradores e 10 itens vão fundar uma vila nova (num save novo).";
-                    buttons.Add(send);
+                    send.style.marginTop = 6;
+                    send.style.alignSelf = Align.FlexStart;
+                    spend.Add(send);
                 }
-                spend.Add(buttons);
                 right.Add(spend);
 
                 // The village's rules.
