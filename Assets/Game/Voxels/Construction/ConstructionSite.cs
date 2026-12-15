@@ -612,8 +612,46 @@ namespace Hearth.Voxels.Construction
             VoxelReader world = VoxelReader.Create(em);
             var plan = new NativeList<PlannedVoxel>(512, Allocator.Temp);
             BuildPlanner.Room(spec, ref world, plan);
+            // A room drawn against another (Stonehearth's joined rooms): one wall between them,
+            // with a doorway through it.
+            var through = new NativeList<int3>(16, Allocator.Temp);
+            SharedDoorways(em, spec, through);
+            if (through.Length > 0)
+            {
+                for (int i = plan.Length - 1; i >= 0; i--)
+                    if (through.Contains(plan[i].Voxel)) plan.RemoveAtSwapBack(i);
+                foreach (int3 c in through)
+                    if (world.IsStructural(c)) plan.Add(new PlannedVoxel { Voxel = c, Block = BlockIds.Air, Stage = BuildStage.Walls });
+            }
             PlanCheck check = Submit(em, plan, out site, builders);
             plan.Dispose();
+            if (check.Ok && through.Length > 0)
+            {
+                // The neighbour still on paper or going up leaves the doorway open too.
+                using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
+                using var all = q.ToEntityArray(Allocator.Temp);
+                foreach (Entity e in all)
+                {
+                    if (e == site || em.GetComponentData<ConstructionSite>(e).Status == SiteStatus.Complete) continue;
+                    DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(e);
+                    bool changed = false;
+                    for (int i = 0; i < tasks.Length; i++)
+                    {
+                        BuildTask t = tasks[i];
+                        if (t.Done || t.Block == BlockIds.Air || !through.Contains(t.Voxel)) continue;
+                        t.Block = BlockIds.Air;
+                        tasks[i] = t;
+                        changed = true;
+                    }
+                    if (changed)
+                    {
+                        ConstructionSite s = em.GetComponentData<ConstructionSite>(e);
+                        s.Version++;
+                        em.SetComponentData(e, s);
+                    }
+                }
+            }
+            through.Dispose();
             if (check.Ok)
             {
                 var openings = em.AddBuffer<SiteOpening>(site);
@@ -622,6 +660,38 @@ namespace Hearth.Voxels.Construction
                 em.AddComponentData(site, new BuildingSpec { Room = spec });
             }
             return check;
+        }
+
+        /// <summary>Where a new room shares a wall with a room already planned or built at the same
+        /// floor: a doorway (three wide, a door tall) in the middle of each shared stretch.</summary>
+        static void SharedDoorways(EntityManager em, in RoomSpec room, NativeList<int3> cells)
+        {
+            using var q = em.CreateEntityQuery(typeof(BuildingSpec));
+            using var specs = q.ToComponentDataArray<BuildingSpec>(Allocator.Temp);
+            int ax0 = room.Corner.x, az0 = room.Corner.z, ax1 = ax0 + room.Size.x - 1, az1 = az0 + room.Size.y - 1;
+            foreach (BuildingSpec b in specs)
+            {
+                RoomSpec o = b.Room;
+                if (o.Corner.y != room.Corner.y) continue;
+                int bx0 = o.Corner.x, bz0 = o.Corner.z, bx1 = bx0 + o.Size.x - 1, bz1 = bz0 + o.Size.y - 1;
+                // A shared line along x (one's front is the other's back), or along z.
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    bool alongX = pass == 0;
+                    int line = -1;
+                    bool shares = false;
+                    if (alongX && (az0 == bz1 || az1 == bz0)) { line = az0 == bz1 ? az0 : az1; shares = true; }
+                    if (!alongX && (ax0 == bx1 || ax1 == bx0)) { line = ax0 == bx1 ? ax0 : ax1; shares = true; }
+                    if (!shares) continue;
+                    int lo = alongX ? math.max(ax0, bx0) + 1 : math.max(az0, bz0) + 1;
+                    int hi = alongX ? math.min(ax1, bx1) - 1 : math.min(az1, bz1) - 1;
+                    if (hi - lo + 1 < BuildPlanner.DoorWidth) continue;
+                    int mid = (lo + hi) / 2;
+                    for (int a = mid - BuildPlanner.DoorWidth / 2; a < mid - BuildPlanner.DoorWidth / 2 + BuildPlanner.DoorWidth; a++)
+                        for (int h = 1; h <= BuildPlanner.DoorHeight; h++)
+                            cells.Add(alongX ? new int3(a, room.Corner.y + h, line) : new int3(line, room.Corner.y + h, a));
+                }
+            }
         }
 
         /// <summary>A roof alone over walls already standing (the roof tool). It must rest on
