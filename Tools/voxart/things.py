@@ -2356,7 +2356,59 @@ ITEMS = [log, stone, grain, flour, bread, berries, apple, orange, coal, copperor
          axe_item, pickaxe_item, hoe_item, saw_item, ladle_item, herbs_item, herbaltea_item, clay_item,
          ironbar, copperbar, ironpickaxe, ironaxe, sword, stonebrick, hammer, chisel, tinore, silverore, bronzebar, darkstone, sandstone, mushroom_item, lantern_item, carrot_item, turnip_item, corn_item, pumpkin_item, flax_item, dye_item, sapling_item, fishingrod_item, fish_item, roastfish_item, honey_item, wax_item, candle_item, crook_item, wool_item, meat_item, snare_item, bow_item, shield_item, bandage_item, helmet_item, vest_item, trophy_item, compass_item,
          claybrick_item, vase_item, pot_item, cloth_item, spindle_item, spatula_item, smoker_item, chain, lute_item, sling_item]
-FURNITURE = [workbench, oven, oven_fire, bed, bed_pillow, bed_blanket, bed_cross, table, chair, chair_fur, chair_fine, chest, chest_lid, chest_whole, chest_stone, chest_stone_lid, crate, strongbox, strongbox_lid, coins, rug, *[(lambda k: (lambda: rug(k)))(k) for k in range(1, 16)], flowerpot, lamp, walllamp, stall, stall_shelf, forge, anvil, masonbench, dummy, apprenticebench, villagehearth, shrine, lamppost, lamppost_2, beehive, beehive_wild, gate, trap, trophystand, statue, fountain, loom, kiln, smelter, vase_part, clothbanner, clothbanner_2, clothbanner_pole, clothbanner_cloth, clothbanner_2_pole, clothbanner_2_cloth,
+def ballista():
+    """A ballista, two blocks by two and two tall: a low timber frame, a post with a swivel, and on
+    it a great crossbow aimed along +z: its stock, two thick bow arms, the cord and a loaded bolt."""
+    m = Model("ballista")
+    for x in (-4, 12):
+        m.box(x, 0, -4, x + 1, 2, 13, "WOOD_DARK")            # the frame's sides
+    for z in (-4, 12):
+        m.box(-3, 0, z, 11, 2, z + 1, "WOOD_DARK")            # its ends
+    m.box(-2, 1, -2, 11, 1, 11, "WOOD")                       # the floor of boards
+    m.box(3, 2, 3, 6, 8, 6, "WOOD_DEEP")                      # the post
+    m.box(2, 8, 2, 7, 9, 7, "IRON_DARK")                      # the swivel
+    m.box(3, 10, -4, 6, 11, 13, "WOOD")                       # the stock, along +z
+    m.box(4, 12, -2, 5, 12, 13, "WOOD_DARK")                  # its groove
+    m.box(-4, 10, 10, 13, 12, 11, "WOOD_DARK")                # the bow arms
+    m.box(-4, 13, 10, -3, 14, 11, "WOOD_DARK")
+    m.box(12, 13, 10, 13, 14, 11, "WOOD_DARK")
+    m.box(-3, 12, 3, -3, 12, 9, "IRON_LIGHT")                 # the cord drawn back
+    m.box(12, 12, 3, 12, 12, 9, "IRON_LIGHT")
+    m.box(-2, 12, 3, 11, 12, 3, "IRON_LIGHT")
+    m.box(4, 13, 0, 5, 13, 15, "WOOD_LIGHT")                  # the bolt
+    m.box(4, 13, 15, 5, 14, 16, "IRON")                       # its iron head
+    m.box(2, 10, -4, 7, 11, -3, "IRON_DARK")                  # the winch
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def catapult():
+    """A catapult, two blocks by two and two tall: a frame on four wheels, two uprights with the
+    axle across them, the throwing arm leaning back with its bucket of stones, and its rope."""
+    m = Model("catapult")
+    for x in (-3, 11):
+        m.box(x, 2, -4, x + 1, 3, 13, "WOOD_DARK")            # the frame's sides
+    for z in (-3, 11):
+        m.box(-2, 2, z, 10, 3, z + 1, "WOOD_DARK")
+    for x in (-4, 12):
+        for z in (-2, 10):
+            m.box(x, 0, z - 1, x + 1, 4, z + 2, "WOOD_DEEP")  # the wheels
+            m.box(x, 2, z, x + 1, 2, z, "IRON_DARK")          # their hubs
+    for x in (-1, 9):
+        m.box(x, 4, 3, x + 1, 12, 4, "WOOD")                  # the uprights
+        m.box(x, 4, 1, x + 1, 9, 2, "WOOD_DARK")              # and their braces
+    m.box(-1, 12, 3, 10, 13, 4, "IRON_DARK")                  # the axle
+    for i in range(9):                                        # the arm, leaning back to -z
+        m.box(4, 12 + i // 3, 3 - i, 5, 13 + i // 3, 4 - i, "WOOD")
+    m.box(2, 14, -9, 7, 16, -5, "WOOD_DARK")                  # the bucket
+    m.box(3, 16, -8, 6, 17, -6, "STONE")                      # stones in it
+    m.box(4, 4, 8, 5, 11, 8, "STRAW_SHADE")                   # the rope to the winch
+    m.box(2, 4, 8, 7, 5, 10, "WOOD_DARK")                     # the winch
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+FURNITURE = [workbench, oven, oven_fire, bed, bed_pillow, bed_blanket, bed_cross, table, chair, chair_fur, chair_fine, chest, chest_lid, chest_whole, chest_stone, chest_stone_lid, crate, strongbox, strongbox_lid, coins, rug, *[(lambda k: (lambda: rug(k)))(k) for k in range(1, 16)], flowerpot, lamp, walllamp, stall, stall_shelf, forge, anvil, masonbench, dummy, apprenticebench, villagehearth, shrine, lamppost, lamppost_2, beehive, beehive_wild, gate, trap, trophystand, ballista, catapult, statue, fountain, loom, kiln, smelter, vase_part, clothbanner, clothbanner_2, clothbanner_pole, clothbanner_cloth, clothbanner_2_pole, clothbanner_2_cloth,
              window_frame, lambda: window_shutter(-1), lambda: window_shutter(1), window_small,
              lambda: door_leaf(-1), lambda: door_leaf(1), lambda: door_leaf(-1, True), lambda: door_leaf(1, True),
              lambda: door_jamb(-1), lambda: door_jamb(1),

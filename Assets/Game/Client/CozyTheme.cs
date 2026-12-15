@@ -222,6 +222,8 @@ namespace Hearth.Client
                 Hearth.Voxels.Construction.Item.Hide => ("icons/pouch", Hex(0xAA805A)),
                 Hearth.Voxels.Construction.Item.Leather => ("icons/pouch", Hex(0x805434)),
                 Hearth.Voxels.Construction.Item.TanningKnife => ("icons/hand", Hex(0x8C847C)),
+                Hearth.Voxels.Construction.Item.Crossbow => ("icons/hand", Hex(0x785C40)),
+                Hearth.Voxels.Construction.Item.EngineerSquare => ("items/hammer", Hex(0x96969C)),
                 Hearth.Voxels.Construction.Item.Workbench => ("items/hammer", Hex(0x9C764E)),
                 Hearth.Voxels.Construction.Item.Crate => ("icons/pouch", Hex(0xC8A068)),
                 Hearth.Voxels.Construction.Item.Table => ("items/table", Color.white),

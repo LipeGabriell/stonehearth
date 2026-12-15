@@ -130,10 +130,17 @@ namespace Hearth.Village
         public const float SlingReach = 5f;
 
         /// <summary>Fights from a distance (the bow, the sling) rather than in melee.</summary>
-        public static bool Ranged(Profession p) => p == Profession.Archer || p == Profession.Slinger;
+        public static bool Ranged(Profession p) => p == Profession.Archer || p == Profession.Slinger || p == Profession.Crossbowman;
+        /// <summary>The crossbow reaches further than the bow.</summary>
+        public const float CrossbowReach = 9f;
 
         /// <summary>How far a fighter of this trade hits from.</summary>
-        public static float Reach(Profession p) => p == Profession.Archer ? BowReach : p == Profession.Slinger ? SlingReach : MeleeReach;
+        public static float Reach(Profession p) => p == Profession.Archer ? BowReach : p == Profession.Slinger ? SlingReach : p == Profession.Crossbowman ? CrossbowReach : MeleeReach;
+
+        /// <summary>The siege engines: how far they reach (the catapult also not too near) and how hard they hit.</summary>
+        public static float EngineReach(PartKind kind) => kind == PartKind.Catapult ? 16f : 12f;
+        public static float EngineMinReach(PartKind kind) => kind == PartKind.Catapult ? 4f : 0f;
+        public static float EngineAttack(PartKind kind) => kind == PartKind.Catapult ? 3.5f : 4f;
         /// <summary>How long someone who fell lasts untreated (half a day).</summary>
         public const float BleedOutDays = 0.5f;
         /// <summary>Seconds an orc needs over an undefended fallen villager to kill them.</summary>
@@ -158,6 +165,7 @@ namespace Hearth.Village
             Profession.Archer => 2f,
             Profession.Knight => 2f,
             Profession.Slinger => 1.5f,
+            Profession.Crossbowman => 2.5f,
             _ => 0f,
         };
 
@@ -573,6 +581,7 @@ namespace Hearth.Village
 
         /// <summary>Archers on watch at a post: how much farther their bows reach from up there.</summary>
         readonly Dictionary<Entity, float> _watchReach = new Dictionary<Entity, float>();
+        readonly List<(float3 at, PartKind kind)> _engines = new List<(float3, PartKind)>();
 
         /// <summary>The raiders walk in from the camp's side, at the edge of what the village sees.</summary>
         public void SpawnRaid(in OrcCamp camp, int3 banner, in RaidWarning w)
@@ -649,6 +658,19 @@ namespace Hearth.Village
                     if (Professions.Fights(villager.Profession))
                         fighters.Add((v, at, villager.Profession, em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default));
                 }
+            // The siege engines, manned while the village has a siege engineer on his feet.
+            _engines.Clear();
+            bool engineer = false;
+            foreach (var s in _standing) if (em.GetComponentData<Villager>(s.v).Profession == Profession.SiegeEngineer) engineer = true;
+            if (engineer)
+                using (var pq = em.CreateEntityQuery(typeof(MechanicalPart)))
+                using (var parts = pq.ToEntityArray(Allocator.Temp))
+                    foreach (Entity p in parts)
+                    {
+                        MechanicalPart part = em.GetComponentData<MechanicalPart>(p);
+                        if ((part.Kind == PartKind.Ballista || part.Kind == PartKind.Catapult) && MechanicsSystem.IsBuilt(em, p))
+                            _engines.Add(((float3)part.Anchor + new float3(1f, 1f, 1f), part.Kind));
+                    }
             _watchReach.Clear();
             foreach (var f in fighters)
                 if (f.p == Profession.Archer && Lookouts.OnWatch(em, f.v, out int3 post))
@@ -678,6 +700,14 @@ namespace Hearth.Village
                         if (n.Health <= 0.1f) { n.Health = 0.1f; em.SetComponentData(f.v, n); Defense.KnockDown(em, f.v, now); }
                         else em.SetComponentData(f.v, n);
                     }
+                }
+                // The engines shoot at what comes within their reach.
+                foreach (var (at, kind) in _engines)
+                {
+                    float d = math.distance(at, r.Position);
+                    if (d > Combat.EngineReach(kind) || d < Combat.EngineMinReach(kind)) continue;
+                    r.Health -= Combat.Hit(Combat.EngineAttack(kind), Combat.RaiderDefense(r.Kind)) * dt;
+                    hurt = true;
                 }
                 // No fighter at hand: it hits whoever else stands within reach.
                 if (!hurt && r.State == RaiderState.Approach) HitBystander(r, dt, now);

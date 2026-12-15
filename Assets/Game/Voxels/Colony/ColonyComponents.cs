@@ -46,14 +46,18 @@ namespace Hearth.Village
         Slinger = 20,
         /// <summary>Tans the trapper's hides into leather (for bows and crooks).</summary>
         Tanner = 21,
+        /// <summary>Defends from further off than the archer, with a crossbow.</summary>
+        Crossbowman = 22,
+        /// <summary>Mans the village's ballistas and catapults (they shoot only with one in the village).</summary>
+        SiegeEngineer = 23,
     }
 
     public static class Professions
     {
-        public const int Count = 22;
+        public const int Count = 24;
         public static bool Selectable(Profession p) => p != Profession.Woodcutter && p != Profession.Miner;
 
-        public static bool Fights(Profession p) => p == Profession.Guard || p == Profession.Archer || p == Profession.Knight || p == Profession.Slinger;
+        public static bool Fights(Profession p) => p == Profession.Guard || p == Profession.Archer || p == Profession.Knight || p == Profession.Slinger || p == Profession.Crossbowman;
 
         public static string Name(Profession p) => p switch
         {
@@ -77,6 +81,8 @@ namespace Hearth.Village
             Profession.Bard => "Bardo",
             Profession.Slinger => "Fundeiro",
             Profession.Tanner => "Curtidor",
+            Profession.Crossbowman => "Besteiro",
+            Profession.SiegeEngineer => "Engenheiro de cerco",
             _ => "Trabalhador",
         };
 
@@ -98,6 +104,8 @@ namespace Hearth.Village
             Profession.Shepherd => Profession.Trapper,
             Profession.Cartographer => Profession.Trapper,
             Profession.Tanner => Profession.Trapper,
+            Profession.Crossbowman => Profession.Archer,
+            Profession.SiegeEngineer => Profession.Carpenter,
             Profession.Archer => Profession.Guard,
             Profession.Knight => Profession.Guard,
             Profession.Potter => Profession.Mason,
@@ -182,6 +190,8 @@ namespace Hearth.Village
                 Profession.Bard => Item.Lute,
                 Profession.Slinger => Item.Sling,
                 Profession.Tanner => Item.TanningKnife,
+                Profession.Crossbowman => Item.Crossbow,
+                Profession.SiegeEngineer => Item.EngineerSquare,
                 _ => default,
             };
             return p != Profession.Worker && Selectable(p);
@@ -210,6 +220,8 @@ namespace Hearth.Village
             Profession.Bard => new UnityEngine.Color32(176, 72, 108, 255),
             Profession.Slinger => new UnityEngine.Color32(134, 118, 78, 255),
             Profession.Tanner => new UnityEngine.Color32(122, 86, 56, 255),
+            Profession.Crossbowman => new UnityEngine.Color32(92, 104, 80, 255),
+            Profession.SiegeEngineer => new UnityEngine.Color32(112, 100, 90, 255),
             _ => new UnityEngine.Color32(176, 150, 112, 255),
         };
 

@@ -502,6 +502,8 @@ namespace Hearth.Client
             PartKind.Gate => "furniture/gate",
             PartKind.Trap => "furniture/trap",
             PartKind.TrophyStand => "furniture/trophystand",
+            PartKind.Ballista => "furniture/ballista",
+            PartKind.Catapult => "furniture/catapult",
             PartKind.Statue => "furniture/statue",
             PartKind.Fountain => "furniture/fountain",
             PartKind.Loom => "furniture/loom",

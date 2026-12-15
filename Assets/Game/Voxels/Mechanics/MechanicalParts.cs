@@ -100,6 +100,10 @@ namespace Hearth.Voxels.Mechanics
         Windmill3,
         /// <summary>The great windmill: sails turning in 13×13.</summary>
         Windmill4,
+        /// <summary>A ballista (two by two): shoots at raiders within its reach while a siege engineer is in the village.</summary>
+        Ballista,
+        /// <summary>A catapult (two by two): throws stones further than the ballista reaches, though not close by.</summary>
+        Catapult,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -260,6 +264,8 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Kiln => "forno de oleiro",
             PartKind.Vase => "vaso pintado",
             PartKind.ClothBanner => "estandarte de tecido",
+            PartKind.Ballista => "balista",
+            PartKind.Catapult => "catapulta",
             PartKind.Smelter => "fornalha de fundição",
             PartKind.ChainSprocket => "roda dentada",
             _ => "cadeira",
@@ -342,6 +348,13 @@ namespace Hearth.Voxels.Mechanics
                 case PartKind.ClothBanner: // the pole and its cloth
                     cells.Add(int3.zero);
                     cells.Add(new int3(0, 1, 0));
+                    break;
+                case PartKind.Ballista: // two by two, two tall: its frame, bow and bolt
+                case PartKind.Catapult: // two by two, two tall: its frame and arm
+                    for (int y = 0; y <= 1; y++)
+                    for (int z = 0; z <= 1; z++)
+                    for (int x = 0; x <= 1; x++)
+                        cells.Add(new int3(x, y, z));
                     break;
                 case PartKind.Table: // two by two, its top a block up
                     for (int z = 0; z <= 1; z++)

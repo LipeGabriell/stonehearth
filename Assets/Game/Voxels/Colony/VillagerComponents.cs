@@ -206,6 +206,8 @@ namespace Hearth.Village
             Profession.Bard => Spirit * 10 + Compassion * 0.3f + Curiosity * 0.2f,
             Profession.Slinger => Body * 10 + Courage * 0.3f + Stamina * 0.2f,
             Profession.Tanner => Body * 10 + Diligence * 0.3f + Stamina * 0.2f,
+            Profession.Crossbowman => Body * 10 + Courage * 0.3f + Diligence * 0.2f,
+            Profession.SiegeEngineer => Mind * 10 + Diligence * 0.3f + Courage * 0.2f,
             _ => 0f,
         };
 
@@ -849,6 +851,8 @@ namespace Hearth.Village
             PartKind.Gate => Cost(Item.Log, 1),
             PartKind.Trap => Cost(Item.Log, 1, Item.Snare, 1),
             PartKind.TrophyStand => Cost(Item.Trophy, 1, Item.Log, 1),
+            PartKind.Ballista => Cost(Item.Log, 3, Item.IronBar, 1),
+            PartKind.Catapult => Cost(Item.Log, 4, Item.Stone, 3),
             PartKind.Statue => Cost(Item.Stone, 14),
             PartKind.Fountain => Cost(Item.Stone, 12, Item.IronBar, 1), // the pipe
             PartKind.Loom => Cost(Item.Log, 2),

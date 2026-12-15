@@ -67,6 +67,8 @@ namespace Hearth.Client
             Profession.Bard => Cozy.Hex(0xB0486C),
             Profession.Slinger => Cozy.Hex(0x86764E),
             Profession.Tanner => Cozy.Hex(0x7A5638),
+            Profession.Crossbowman => Cozy.Hex(0x5C6850),
+            Profession.SiegeEngineer => Cozy.Hex(0x70645A),
             _ => Color.clear,
         };
     }
@@ -217,7 +219,7 @@ namespace Hearth.Client
             Profession.Shepherd => "crook",
             Profession.Trapper => "snare",
             Profession.Guard or Profession.Knight => "sword",
-            Profession.Archer => "bow",
+            Profession.Archer or Profession.Crossbowman => "bow",
             Profession.Healer => "ladle",
             Profession.Potter => "spatula",
             Profession.Weaver => "spindle",
