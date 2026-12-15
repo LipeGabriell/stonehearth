@@ -128,6 +128,7 @@ namespace Hearth.Client
             var buttons = Cozy.Row(6);
             buttons.style.marginTop = 10;
             buttons.Add(fell);
+            buttons.Add(NowButton("Cortar já", HarvestKind.Tree, trunk));
             int ripe = 0;
             if (t.BearsFruit)
             {
@@ -155,6 +156,7 @@ namespace Hearth.Client
                     RenderWindow();
                 }, picking ? Cozy.CreamDark : Cozy.Honey, 13f);
                 buttons.Add(pick);
+                buttons.Add(NowButton("Colher já", HarvestKind.Fruit, trunk));
             }
             Add(buttons);
         }
@@ -198,9 +200,28 @@ namespace Hearth.Client
                 if (!found) orders.Add(new HarvestOrder { Kind = HarvestKind.Bush, Voxel = at });
                 RenderWindow();
             }, marked ? Cozy.CreamDark : Cozy.Honey, 13f);
-            pick.style.marginTop = 10;
-            pick.style.alignSelf = Align.FlexStart;
-            Add(pick);
+            var row = Cozy.Row(6);
+            row.style.marginTop = 10;
+            row.Add(pick);
+            row.Add(NowButton("Colher já", HarvestKind.Bush, at));
+            Add(row);
+        }
+
+        /// <summary>A "já" button: the order made (or kept) and put before every other, so the
+        /// nearest villager who may do it goes next.</summary>
+        Button NowButton(string label, HarvestKind kind, int3 voxel)
+        {
+            Button now = Cozy.Button(label, () =>
+            {
+                DynamicBuffer<HarvestOrder> o = Em.GetBuffer<HarvestOrder>(Hearth.Voxels.Construction.Colony.Ensure(Em));
+                for (int i = o.Length - 1; i >= 0; i--)
+                    if (o[i].Kind == kind && o[i].Voxel.Equals(voxel)) o.RemoveAt(i);
+                o.Add(new HarvestOrder { Kind = kind, Voxel = voxel, Urgent = true });
+                if (ToolController.Instance != null) ToolController.Instance.Message = "Prioridade: o próximo morador livre que pode fazer isso vai agora.";
+                RenderWindow();
+            }, Cozy.Honey, 13f);
+            now.tooltip = "Passa na frente de tudo o que está marcado";
+            return now;
         }
 
         System.Collections.Generic.List<int3> _blocks = new System.Collections.Generic.List<int3>();

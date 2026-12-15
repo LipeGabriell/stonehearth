@@ -2406,7 +2406,7 @@ namespace Hearth.Village
                     continue;
                 }
                 if (IsReserved(o.Voxel, v) || Unreachable(o.Voxel)) continue;
-                float d = math.distancesq(at, o.Voxel);
+                float d = math.distancesq(at, o.Voxel) - (o.Urgent ? 1e7f : 0f);
                 if (d < bestDistance) { bestDistance = d; best = i; }
             }
             if (best < 0) return false;

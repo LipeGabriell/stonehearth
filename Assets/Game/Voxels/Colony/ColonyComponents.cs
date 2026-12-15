@@ -401,6 +401,8 @@ namespace Hearth.Village
         public HarvestKind Kind;
         /// <summary>The trunk's lowest log, or the bush voxel.</summary>
         public int3 Voxel;
+        /// <summary>Asked for now (a window's "já"): before any other order.</summary>
+        public bool Urgent;
     }
 
     /// <summary>A field: tilled, planted and harvested by farmers. Cells are its voxels of ground.</summary>
