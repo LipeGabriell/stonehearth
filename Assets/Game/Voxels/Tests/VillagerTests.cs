@@ -2937,6 +2937,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Workbench, new int3(38, Floor, 22), 0, out var far));
             var other = Villager(new int3(28, Floor, 24), Profession.Carpenter);
             Recipes.AssignStation(_em, far, 999999);
+            Assert.AreEqual(Entity.Null, Recipes.StationFor(_em, PartKind.Workbench, 7));
             var order = ProductionApi.AddOrder(_em, Recipes.Making(Item.Table), OrderMode.Once, 1);
             Tick(60);
             Assert.AreEqual(0, _em.GetComponentData<ProductionOrder>(order).Assigned);
@@ -2945,7 +2946,10 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Workbench, new int3(30, Floor, 22), 0, out var near));
             for (int i = 0; i < 120 && _em.GetComponentData<VillagerTask>(other).Kind != TaskKind.Craft; i++) Tick();
             Assert.AreEqual(far, _em.GetComponentData<VillagerTask>(other).Entity);
+            Assert.AreEqual(far, Recipes.StationFor(_em, PartKind.Workbench, owner));
+            Assert.AreEqual(near, Recipes.StationFor(_em, PartKind.Workbench, owner + 1));
             Recipes.AssignStation(_em, near, owner);
+            Assert.AreEqual(near, Recipes.StationFor(_em, PartKind.Workbench, owner));
             Assert.AreEqual(0, _em.GetComponentData<MechanicalPart>(far).OwnerId);
         }
 

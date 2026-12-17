@@ -31,6 +31,21 @@ namespace Hearth.Village
     public static class Recipes
     {
         /// <summary>Is this part a station some recipe is made at (workbench, oven, millstone…)?</summary>
+        public static Entity StationFor(EntityManager em, PartKind kind, int owner)
+        {
+            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var parts = q.ToEntityArray(Allocator.Temp);
+            Entity shared = Entity.Null;
+            foreach (var e in parts)
+            {
+                var part = em.GetComponentData<MechanicalPart>(e);
+                if (part.Kind != kind || !MechanicsSystem.IsBuilt(em, e)) continue;
+                if (owner > 0 && part.OwnerId == owner) return e;
+                if (part.OwnerId == 0) shared = e;
+            }
+            return shared;
+        }
+
         public static void AssignStation(EntityManager em, Entity station, int id)
         {
             if (!em.HasComponent<MechanicalPart>(station)) return;
