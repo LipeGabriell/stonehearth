@@ -3,7 +3,7 @@ Shader "Hearth/Building Plan"
     Properties
     {
         _BaseMap ("Palette", 2D) = "white" {}
-        _BaseColor ("Plan tint", Color) = (0.4, 0.75, 0.92, 1)
+        _Hatching ("Mark strength", Float) = 0.12
     }
     SubShader
     {
@@ -21,7 +21,7 @@ Shader "Hearth/Building Plan"
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
             CBUFFER_START(UnityPerMaterial)
-                half4 _BaseColor;
+                half _Hatching;
             CBUFFER_END
             struct Output
             {
@@ -47,8 +47,8 @@ Shader "Hearth/Building Plan"
                 float stripe = dot(i.local, float3(1.5, 1.5, 1.5));
                 float width = max(0.001, fwidth(stripe));
                 float hatch = (1 - smoothstep(0.035, 0.035 + width, abs(frac(stripe) - 0.5))) * saturate(1 - width * 4);
-                half3 tint = lerp(_BaseColor.rgb, material, 0.26h);
-                return half4(tint * light + hatch * 0.07h, 1);
+                half3 surface = material * light;
+                return half4(lerp(surface, half3(1,1,1), hatch * _Hatching), 1);
             }
             ENDHLSL
         }

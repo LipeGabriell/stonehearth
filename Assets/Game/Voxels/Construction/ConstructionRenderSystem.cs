@@ -56,9 +56,9 @@ namespace Hearth.Voxels.Construction
                 var shader = Resources.Load<Shader>("Zones/BuildingPlan");
                 _ghost = new Material(shader) { hideFlags = HideFlags.DontSave };
                 _ghost.SetTexture("_BaseMap", terrain.GetTexture("_BaseMap"));
-                _ghost.SetColor("_BaseColor", new Color(0.87f, 0.79f, 0.58f));
+                _ghost.SetFloat("_Hatching", 0.06f);
                 _draft = new Material(_ghost) { hideFlags = HideFlags.DontSave };
-                _draft.SetColor("_BaseColor", new Color(0.40f, 0.75f, 0.92f));
+                _draft.SetFloat("_Hatching", 0.12f);
             }
 
             var renderParams = new RenderParams(_ghost) { shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
