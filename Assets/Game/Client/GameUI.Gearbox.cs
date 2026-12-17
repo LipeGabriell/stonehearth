@@ -39,6 +39,7 @@ namespace Hearth.Client
             string state = infirmary ? "Enfermaria" : owner == Hearth.Village.Travellers.BedForTravellers ? "Para viajantes"
                 : ownerEntity != Entity.Null ? $"De {em.GetComponentData<Hearth.Village.Villager>(ownerEntity).Name}" : "Livre";
             ObjectIdentity("Cama", SheetItem(Item.Bed), state);
+            PartActions(_bed);
             Add(Cozy.Txt("Reservar para", 13f, Cozy.CremeSuave));
             var list = Cozy.Row(4);
             list.style.flexWrap = Wrap.Wrap;
@@ -109,6 +110,7 @@ namespace Hearth.Client
             foreach (byte direction in PartCatalog.Sides)
                 if ((part.Closed & (1 << direction)) == 0) open++;
             ObjectIdentity("Caixa de engrenagem", SheetIcon("icons/engrenagem"), $"{open}/{PartCatalog.Sides.Length} conexões abertas");
+            PartActions(_gearbox);
 
             // A 3 x 3 compass, the four sides placed where they face on screen.
             var grid = new VisualElement();

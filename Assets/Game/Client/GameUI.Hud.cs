@@ -832,7 +832,7 @@ namespace Hearth.Client
             if (tab != "") _windowTab = tab;
             else if (changed) _windowTab = kind switch { "cidade" => "Geral", "oficina" => "Receitas", "moradores" => "Lista", _ => "" };
             _window.style.display = DisplayStyle.Flex;
-            _window.style.width = kind switch { "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "armazem" => 520, "cercado" => 520, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, _ => 900 };
+            _window.style.width = kind switch { "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "armazem" => 520, "cercado" => 520, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, _ => 900 };
             // The sheet shows everything at once (no scrolling): it takes the screen's height.
             _window.style.left = kind == "obra" ? new Length(12) : Length.Percent(50);
             _window.style.translate = new Translate(Length.Percent(kind == "obra" ? 0 : -50), 0);
@@ -1214,6 +1214,7 @@ namespace Hearth.Client
 
         /// <summary>The station the workshop window was opened from (a double click on it): only
         /// its recipes are listed. Null for all of them (the K key, the bar button).</summary>
+        Entity _workshopPart;
         PartKind? _stationFilter;
 
         string _recipeSearch = "";
@@ -1225,6 +1226,7 @@ namespace Hearth.Client
         public void OpenWorkshop(Entity part)
         {
             if (!Em.Exists(part) || !Em.HasComponent<MechanicalPart>(part)) return;
+            _workshopPart = part;
             _stationFilter = Em.GetComponentData<MechanicalPart>(part).Kind;
             if (Recipes.All[_orderRecipe].Station != _stationFilter.Value)
                 for (int i = 0; i < Recipes.All.Length; i++)
@@ -1234,6 +1236,7 @@ namespace Hearth.Client
 
         void RecipesTab()
         {
+            if (_stationFilter.HasValue) PartActions(_workshopPart);
             EntityManager em = Em;
             var crafters = new HashSet<Profession>();
             using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager)))

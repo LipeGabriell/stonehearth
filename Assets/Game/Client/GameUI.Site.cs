@@ -46,12 +46,39 @@ namespace Hearth.Client
             }, urgent ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, "icons/urgente", small: true);
         }
 
+        void PartActions(Entity part)
+        {
+            if (!Em.HasComponent<MechanicalPart>(part)) return;
+            bool ready = MechanicsSystem.IsBuilt(Em, part);
+            var actions = Cozy.Row(4);
+            actions.style.flexWrap = Wrap.Wrap;
+            actions.style.marginBottom = 8;
+            void Remove(bool store)
+            {
+                var error = StockpileOps.RemovePart(Em, part, store);
+                if (error == null) CloseWindow();
+                ToolController.Instance.Message = error ?? (store ? "Objeto guardado." : "Objeto removido.");
+            }
+            actions.Add(Cozy.Button("Mover", () => { CloseWindow(); ToolController.Instance.BeginMove(part); }, Cozy.CreamDark, 12));
+            var item = ObjectCosts.For(Em.GetComponentData<MechanicalPart>(part).Kind).Cost1;
+            if (ready && (ItemCatalog.IsFurniture(item) || item == Item.Vase))
+                actions.Add(Cozy.Button("Guardar", () => Remove(true), Cozy.Honey, 12));
+            actions.Add(Cozy.Button(ready ? "Excluir" : "Cancelar instalação", () =>
+            {
+                actions.Clear();
+                actions.Add(Cozy.Button(ready ? "Excluir sem recuperar" : "Confirmar cancelamento", () => Remove(false), Cozy.Terracotta, 12));
+                actions.Add(Cozy.Button("Voltar", RenderWindow, Cozy.CreamDark, 12));
+            }, Cozy.Terracotta, 12));
+            Add(actions);
+        }
+
         void InstallationWindow()
         {
-            if (!Em.HasComponent<ObjectBuild>(_installation)) { CloseWindow(); return; }
+            if (!Em.HasComponent<MechanicalPart>(_installation)) { CloseWindow(); return; }
             var part = Em.GetComponentData<MechanicalPart>(_installation);
-            var build = Em.GetComponentData<ObjectBuild>(_installation);
-            ObjectIdentity(Capital(PartCatalog.Name(part.Kind)), SheetIcon("icons/hammer"), build.Built ? "Pronto" : "Aguardando instalação");
+            var build = Em.HasComponent<ObjectBuild>(_installation) ? Em.GetComponentData<ObjectBuild>(_installation) : new ObjectBuild { Built = true };
+            ObjectIdentity(Capital(PartCatalog.Name(part.Kind)), SheetIcon(PlaceIcon(part.Kind)), build.Built ? "Pronto" : "Aguardando instalação");
+            PartActions(_installation);
             if (build.Built) return;
             void Need(Item item, int left)
             {

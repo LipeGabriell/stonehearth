@@ -94,6 +94,7 @@ namespace Hearth.Client
             {
                 int coins = em.GetComponentData<Treasury>(Colony.Ensure(em)).Coins;
                 ObjectIdentity("Cofre", SheetIcon("icons/coins"), coins == 1 ? "1 moeda" : $"{coins} moedas");
+                PartActions(entity);
                 return;
             }
 
@@ -122,6 +123,7 @@ namespace Hearth.Client
                 if (s.Count > 0) { used++; things += s.Count; }
             }
             ObjectIdentity(title, portrait, $"{used}/{places} espaços ocupados");
+            PartActions(entity);
             string units = things == 1 ? "1 unidade" : $"{things} unidades";
             Add(Cozy.Txt($"{units} · até {sp.PerSlot} por espaço", 13f, Cozy.Creme));
             if (sp.Protected) Add(Cozy.Txt("Alimentos duram mais aqui", 12f, Cozy.Broto));

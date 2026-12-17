@@ -171,6 +171,17 @@ namespace Hearth.Client
             _camera = GetComponent<Camera>();
         }
 
+        public void BeginMove(Entity part)
+        {
+            if (!Em.HasComponent<MechanicalPart>(part)) return;
+            SetTool(Tool.MovePart);
+            _movingPart = part;
+            var p = Em.GetComponentData<MechanicalPart>(part);
+            PlaceKind = p.Kind;
+            Orientation = p.Orientation;
+            Message = "Clique no destino. R gira. Esc cancela.";
+        }
+
         public void SetTool(Tool tool)
         {
             if (Current == Tool.MovePart && tool != Tool.MovePart) _movingPart = Entity.Null;
@@ -322,13 +333,15 @@ namespace Hearth.Client
                 {
                     if (_movingPart == Entity.Null)
                     {
-                        _movingPart = PartUnder(ray);
-                        if (_movingPart != Entity.Null) Orientation = Em.GetComponentData<MechanicalPart>(_movingPart).Orientation;
+                        _movingPart = PartUnder(ray, kind => kind != PartKind.Door && kind != PartKind.Window);
+                        if (_movingPart != Entity.Null) BeginMove(_movingPart);
                         Message = _movingPart != Entity.Null ? "Objeto escolhido. Clique no novo local." : "Clique num objeto construído para movê-lo.";
                     }
                     else
                     {
                         int3 destination = _hover.Voxel + _hover.Normal;
+                        string busy = Hearth.Village.StockpileOps.PartBusy(Em, _movingPart, false);
+                        if (busy != null) { Message = busy; return; }
                         PlaceError moved = MechanicsApi.TryMove(Em, _movingPart, destination, Orientation);
                         Message = moved == PlaceError.None ? "Objeto movido." : moved switch
                         {
@@ -834,38 +847,18 @@ namespace Hearth.Client
                     GameUI.Instance.OpenWildAnimal(wild);
                     return;
                 }
-                Entity pending = PartUnder(_camera.ScreenPointToRay(screen), _ => true);
-                if (pending != Entity.Null && Em.HasComponent<ObjectBuild>(pending) && !Em.GetComponentData<ObjectBuild>(pending).Built)
-                {
-                    GameUI.Instance.OpenInstallation(pending);
-                    return;
-                }
-                Entity station = PartUnder(_camera.ScreenPointToRay(screen), Recipes.IsStation);
-                if (station != Entity.Null)
-                {
-                    GameUI.Instance.OpenWorkshop(station);
-                    return;
-                }
-                // A chest, a crate or the strongbox: what is in it.
-                Entity store = PartUnder(_camera.ScreenPointToRay(screen), kind => kind == PartKind.Chest || kind == PartKind.Crate || kind == PartKind.Strongbox);
-                if (store != Entity.Null)
-                {
-                    GameUI.Instance.OpenStorage(store);
-                    return;
-                }
-                // A bed: whose it is.
-                Entity bed = PartUnder(_camera.ScreenPointToRay(screen), kind => kind == PartKind.Bed);
-                if (bed != Entity.Null)
-                {
-                    GameUI.Instance.OpenBed(bed);
-                    return;
-                }
-                // No villager there: a configurable part (a gearbox, a market stall) under the cursor opens its window.
-                Entity part = PartUnder(_camera.ScreenPointToRay(screen));
+                Entity part = PartUnder(_camera.ScreenPointToRay(screen), kind => kind != PartKind.Door && kind != PartKind.Window);
                 if (part != Entity.Null)
                 {
-                    if (Em.GetComponentData<MechanicalPart>(part).Kind == PartKind.MarketStall) GameUI.Instance.OpenStall(part);
-                    else GameUI.Instance.OpenGearbox(part);
+                    var kind = Em.GetComponentData<MechanicalPart>(part).Kind;
+                    var ui = GameUI.Instance;
+                    if (!MechanicsSystem.IsBuilt(Em, part)) ui.OpenInstallation(part);
+                    else if (Recipes.IsStation(kind)) ui.OpenWorkshop(part);
+                    else if (kind is PartKind.Chest or PartKind.Crate or PartKind.Strongbox) ui.OpenStorage(part);
+                    else if (kind == PartKind.Bed) ui.OpenBed(part);
+                    else if (kind == PartKind.MarketStall) ui.OpenStall(part);
+                    else if (PartCatalog.Configurable(kind)) ui.OpenGearbox(part);
+                    else ui.OpenInstallation(part);
                     return;
                 }
                 Entity zone = ZoneUnder();

@@ -415,6 +415,18 @@ namespace Hearth.Voxels.Mechanics
             }
             foreach (int3 cell in next) state.Occupancy[cell] = part;
             foreach (int3 cell in newPassable) state.Passable.Add(cell);
+            if (Hearth.Village.StockSystem.IsContainer(value.Kind))
+            {
+                using var q = em.CreateEntityQuery(typeof(Hearth.Village.Stockpile));
+                using var piles = q.ToEntityArray(Allocator.Temp);
+                foreach (var e in piles)
+                {
+                    var sp = em.GetComponentData<Hearth.Village.Stockpile>(e);
+                    if (sp.Container != part) continue;
+                    sp.Min = anchor;
+                    em.SetComponentData(e, sp);
+                }
+            }
             value.Anchor = anchor;
             value.Orientation = orientation;
             value.Network = -1;

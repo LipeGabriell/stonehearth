@@ -12,6 +12,62 @@ namespace Hearth.Village
     /// <summary>Putting items into and taking them out of stockpile slots.</summary>
     public static class StockpileOps
     {
+        public static string PartBusy(EntityManager em, Entity part, bool removing)
+        {
+            if (!em.HasComponent<MechanicalPart>(part)) return "Objeto removido.";
+            using var tasks = em.CreateEntityQuery(typeof(VillagerTask));
+            using var jobs = tasks.ToComponentDataArray<VillagerTask>(Allocator.Temp);
+            foreach (var job in jobs)
+                if (job.Entity == part && job.Kind != TaskKind.None) return "Aguarde o morador terminar.";
+            if (removing)
+            {
+                using var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+                using var piles = q.ToEntityArray(Allocator.Temp);
+                foreach (var e in piles)
+                    if (em.GetComponentData<Stockpile>(e).Container == part)
+                        foreach (var slot in em.GetBuffer<StockpileSlot>(e, true))
+                            if (slot.Count > 0) return "Esvazie o recipiente primeiro.";
+            }
+            return null;
+        }
+
+        public static string RemovePart(EntityManager em, Entity part, bool store)
+        {
+            string reason = PartBusy(em, part, true);
+            if (reason != null) return reason;
+            var p = em.GetComponentData<MechanicalPart>(part);
+            var bill = ObjectCosts.For(p.Kind);
+            if (store)
+            {
+                if (!MechanicsSystem.IsBuilt(em, part) || !ItemCatalog.IsFurniture(bill.Cost1) && bill.Cost1 != Item.Vase)
+                    return "Esta peça não cabe no estoque.";
+                using var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+                using var piles = q.ToEntityArray(Allocator.Temp);
+                bool stored = false;
+                foreach (var e in piles)
+                {
+                    var pile = em.GetComponentData<Stockpile>(e);
+                    if (pile.Container == part || !pile.Accepts(bill.Cost1)) continue;
+                    if (pile.Container != Entity.Null && (!em.Exists(pile.Container) ||
+                        em.GetComponentData<MechanicalPart>(pile.Container).Kind == PartKind.MarketStall)) continue;
+                    if (Deposit(em.GetBuffer<StockpileSlot>(e), bill.Cost1, 1, pile.PerSlot) != 1) continue;
+                    stored = true;
+                    break;
+                }
+                if (!stored) return "Sem espaço em um estoque que aceite esta peça.";
+                if (em.HasComponent<PartQuality>(part))
+                    FineStock.Add(FineStock.Of(em), bill.Cost1, em.GetComponentData<PartQuality>(part).Quality);
+            }
+            else if (!MechanicsSystem.IsBuilt(em, part))
+            {
+                var b = em.GetComponentData<ObjectBuild>(part);
+                Drop(em, b.Cost1, b.Have1, p.Anchor);
+                Drop(em, b.Cost2, b.Have2, p.Anchor);
+            }
+            MechanicsApi.Remove(em, part);
+            return null;
+        }
+
         // Sort only usable cells. Merge partial stacks while preserving age and value.
         public static void Organize(DynamicBuffer<StockpileSlot> slots, int capacity)
         {

@@ -60,7 +60,7 @@ Antes de avançar nos sistemas maiores dos horizontes, acompanhar aqui os proble
 - [x] Área recorrente de caça para cervos e coelhos, com alvos destacados ao usar a ferramenta. A área é salva e pode ser substituída ou removida.
 - [x] Caça e pasto · cervos e coelhos fogem de moradores próximos. Lobos podem ser domesticados.
 - [ ] Construção · revisar a apresentação das escadas e andaimes.
-- [ ] Interação · completar a ficha para mover, armazenar e remover objetos.
+- [x] Fichas de objetos e bancadas com Mover, Guardar para peças de estoque e Excluir com confirmação. Recipientes cheios preservam os itens ao mudar de posição e precisam ser esvaziados para remoção. Passaram 10 testes em EditMode.
 - [x] Manter o objetivo do primeiro abrigo no tutorial até a casa ficar pronta.
 - [x] Fazer o calendário correr 2× e dar à Defesa um atalho para localizar o acampamento orc assim que ele aparecer.
 - [ ] Ritmo e escala · ampliar platôs, criar um objetivo territorial durante a primeira partida, investigar a fundição numa vila real e medir FPS com sete moradores.

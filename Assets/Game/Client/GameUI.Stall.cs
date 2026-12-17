@@ -42,6 +42,7 @@ namespace Hearth.Client
                 if (Stalls.HasShelf(part, side)) shelves++;
             string state = shelves == 0 ? "Sem prateleiras" : shelves == 1 ? "1 prateleira" : $"{shelves} prateleiras";
             ObjectIdentity("Barraca de venda", SheetIcon("icons/coins"), state);
+            PartActions(_stall);
             Tabs(new[] { "Balcão", "Preços" });
             if (_windowTab == "Preços") { StallPrices(em); return; }
 

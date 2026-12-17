@@ -840,6 +840,33 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void PartActions_MoveChestWithoutLosingContentsAndPackOnce()
+        {
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Chest, new int3(32, Floor, 22), 0, out var chest));
+            Tick();
+            using var q = _em.CreateEntityQuery(typeof(Stockpile));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            Entity storage = Entity.Null;
+            foreach (var e in all) if (_em.GetComponentData<Stockpile>(e).Container == chest) storage = e;
+            Assert.AreNotEqual(Entity.Null, storage);
+            StockpileOps.Deposit(_em.GetBuffer<StockpileSlot>(storage), Item.Log, 1);
+            Assert.IsNotNull(StockpileOps.RemovePart(_em, chest, false));
+            var dest = new int3(37, Floor, 23);
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryMove(_em, chest, dest, 2));
+            Assert.AreEqual(dest, _em.GetComponentData<Stockpile>(storage).Min);
+            Assert.AreEqual(1, StockpileOps.Withdraw(_em.GetBuffer<StockpileSlot>(storage), Item.Log, 1));
+            _em.AddComponentData(chest, new PartQuality { Quality = Quality.Fine });
+            Stock(Item.Log, 480);
+            Assert.IsNotNull(StockpileOps.RemovePart(_em, chest, true));
+            Assert.IsTrue(_em.Exists(chest));
+            StockpileOps.Withdraw(_em.GetBuffer<StockpileSlot>(_pile), Item.Log, 20);
+            Assert.IsNull(StockpileOps.RemovePart(_em, chest, true));
+            Assert.IsNotNull(StockpileOps.RemovePart(_em, chest, true));
+            Assert.AreEqual(1, InStock(Item.Chest));
+            Assert.AreEqual(1, FineStock.Count(FineStock.Of(_em), Item.Chest, Quality.Fine));
+        }
+
+        [Test]
         public void Chest_StoresLessThanAnOpenCell_AndIsReachedFromTheSide()
         {
             var chestAt = new int3(40, Floor, 26);
