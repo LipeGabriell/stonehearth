@@ -270,6 +270,9 @@ namespace Hearth.Voxels.Tests
                 var goods = em.CreateEntity(typeof(GroundItem));
                 em.SetComponentData(goods, new GroundItem { Item = Item.Stone, Count = 1, Cell = banner });
                 WorkPriority.Mark(em, goods);
+                Entity arriving = ColonyLog.Find(em, whoId);
+                Trade.WalkIn(em, arriving, new System.Collections.Generic.List<int3> { banner + new int3(1,0,0), banner });
+                em.SetComponentData(arriving, new PathState { Active = true, Next = 1 });
                 using (var tq = em.CreateEntityQuery(typeof(Town)))
                 using (var destinations = tq.ToEntityArray(Allocator.Temp))
                 {
@@ -370,6 +373,10 @@ namespace Hearth.Voxels.Tests
                 Assert.AreEqual("Lenhador de mão cheia", Deeds.TitleOf(em, ColonyLog.Find(em, whoId)), "and so the title");
                 Assert.IsTrue(Deeds.Known(em, Profession.Beekeeper), "a hidden trade once found stays found");
                 Entity styledAfter = ColonyLog.Find(em, whoId);
+                Assert.IsTrue(em.GetComponentData<VillagerTask>(styledAfter).IsArrival);
+                Assert.IsTrue(em.GetComponentData<PathState>(styledAfter).Active);
+                Assert.AreEqual(1, em.GetBuffer<PathStep>(styledAfter).Length);
+                Assert.AreEqual(banner, em.GetBuffer<PathStep>(styledAfter)[0].Cell);
                 Assert.AreEqual(Appearance.Make(2, Appearance.Hairs - 1, 3, true, 4), em.GetComponentData<Hearth.Village.Villager>(styledAfter).Face, "the chosen looks come back");
                 game.Tick(100); // and the colony keeps running
             }

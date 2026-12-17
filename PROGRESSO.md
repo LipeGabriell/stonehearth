@@ -2,7 +2,7 @@
 
 ## Chegada à vila · 17/12
 
-- Moradores e a carpinteira visitante entram a pé. Mercadores presentes continuam na mesma posição. Sem entrada, o pedido permanece disponível até o prazo. Passaram 24 testes EditMode.
+- Moradores e a carpinteira visitante entram a pé. Mercadores presentes continuam na mesma posição. Sem entrada, o pedido permanece disponível até o prazo. A ficha indica a cidade de origem quando conhecida. Salvar no caminho preserva os passos restantes. A rodada final passou em 47 de 47 testes EditMode.
 
 ## Horizonte 2 · entregas a vizinhos
 

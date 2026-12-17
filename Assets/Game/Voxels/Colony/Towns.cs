@@ -384,7 +384,7 @@ namespace Hearth.Village
             steps.Clear();
             foreach (int3 cell in path) steps.Add(new PathStep { Cell = cell });
             em.SetComponentData(v, new PathState { Active = steps.Length > 0 });
-            em.SetComponentData(v, new VillagerTask { Kind = TaskKind.MoveOrder, Timer = 1f, Target = path.Count > 0 ? path[path.Count - 1] : em.GetComponentData<VillagerBody>(v).Feet });
+            em.SetComponentData(v, new VillagerTask { Kind = TaskKind.MoveOrder, IsArrival = true, Timer = 1f, Target = path.Count > 0 ? path[path.Count - 1] : em.GetComponentData<VillagerBody>(v).Feet });
             em.SetComponentData(v, new VillagerStatus { Text = "chegando à vila" });
         }
 

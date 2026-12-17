@@ -39,6 +39,7 @@ namespace Hearth.Village
         [Serializable] public class ThoughtDto { public int kind, value; public double until; } // until < 0: a state
         [Serializable] public class VillagerDto
         {
+            public List<V3> arrival;
             public bool urgent;
             public string name; public int id, profession, experience, trait, lineage, merit, workOff; public uint look; public bool haul, build;
             /// <summary>bed and table: the comforts saves made before thoughts held (read for them only).</summary>
@@ -484,6 +485,14 @@ namespace Hearth.Village
                 if (em.HasBuffer<Thought>(e))
                     foreach (Thought t in em.GetBuffer<Thought>(e))
                         vd.thoughts.Add(new ThoughtDto { kind = (int)t.Kind, value = t.Value, until = double.IsPositiveInfinity(t.Until) ? -1 : t.Until });
+                if (em.HasComponent<VillagerTask>(e) && em.GetComponentData<VillagerTask>(e).IsArrival &&
+                    em.HasComponent<PathState>(e) && em.GetComponentData<PathState>(e).Active)
+                {
+                    var route = em.GetBuffer<PathStep>(e, true);
+                    vd.arrival = new List<V3>();
+                    for (int i = em.GetComponentData<PathState>(e).Next; i < route.Length; i++)
+                        vd.arrival.Add(new V3(route[i].Cell));
+                }
                 dto.villagers.Add(vd);
             }
             foreach (Entity e in All(em, typeof(ConstructionSite)))
@@ -862,6 +871,8 @@ namespace Hearth.Village
                 Profession savedProfession = (Profession)v.profession;
                 if (!Professions.Selectable(savedProfession)) savedProfession = Profession.Worker;
                 Entity e = ColonySetup.SpawnVillager(em, v.name, feet, savedProfession, v.look);
+                if (v.arrival != null && v.arrival.Count > 0)
+                    Trade.WalkIn(em, e, v.arrival.ConvertAll(step => step.I));
                 Villager villager = em.GetComponentData<Villager>(e);
                 villager.Experience = v.experience;
                 villager.Trait = (Trait)v.trait;

@@ -606,6 +606,7 @@ namespace Hearth.Village
     /// task's phases (fetch, walk, work, deliver), each waiting for the walk to finish.</summary>
     public struct VillagerTask : IComponentData
     {
+        public bool IsArrival;
         public TaskKind Kind;
         public byte Step;
         public float Timer;

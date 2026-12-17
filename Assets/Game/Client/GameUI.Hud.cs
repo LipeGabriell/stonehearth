@@ -2291,6 +2291,8 @@ namespace Hearth.Client
             text.style.flexShrink = 1;
             head.Add(text);
             _immigrant.Add(head);
+            if (p.FromTown.Length > 0)
+                _immigrant.Add(Cozy.Text($"Origem · {p.FromTown}", 12f, Cozy.WoodDark));
             uint look = p.Look != 0 ? p.Look : (uint)(p.Until * 7919);
             _immigrant.Add(CandidateCard(p.Name.ToString(), look, p.Trait, 56f));
             if (_immigrantSheet) _immigrant.Add(AttributesGrid(VillagerStats.FromLook(look)));
