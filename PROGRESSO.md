@@ -4,7 +4,10 @@
 
 - Ctrl+Z e Desfazer recuperam até 32 alterações em projetos. Confirmar ou descartar encerra o histórico. Validação no Unity com 28 testes de construção e mecânica.
 - Pisos seguem a altura do primeiro bloco. Os construtores limpam terreno natural no espaço livre, substituem solo no lugar das peças e preenchem desníveis. As estradas continuam seguindo o relevo. Passaram 32 testes no Unity.
-- Em andamento, setas e rotação da planta.
+- Clique na planta em modo Selecionar. Cada seta move um bloco no eixo indicado. Os botões dourados giram 90° para cada lado. A ficha lateral repete os comandos. Só funciona antes de confirmar a obra.
+- Ao mover, o jogo recalcula fundações, preserva a orientação relativa de paredes, aberturas e móveis e rejeita destinos sem apoio ou ocupados por outra obra.
+- Passaram 42 testes de construção, mecânica, aldeões, cômodos e salvamento em EditMode. Em PlayMode, o teste abriu a ficha, acionou Y+, girou, desfez com Ctrl+Z e fechou a ficha.
+- Ainda falta avaliar em partida longa casas com paredes compartilhadas, encostas profundas e rotas de acesso. A edição funciona por clique. Arrastar setas continuamente fica para outra etapa.
 
 ## Ameaça e mineração
 

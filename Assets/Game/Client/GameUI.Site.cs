@@ -57,8 +57,10 @@ namespace Hearth.Client
             }
             bool blocked = !s.Paused && !s.Draft && s.Status == SiteStatus.Blocked;
             string state = s.Paused ? "Pausada" : s.Draft ? "Planta" : blocked ? "Obra parada" : s.Status == SiteStatus.Complete ? "Concluída" : "Em andamento";
-            ObjectIdentity(what, SheetIcon(s.Draft ? "icons/planta" : house ? "icons/house" : "icons/hammer"), state, danger: blocked);
+            ObjectIdentity(what, SheetIcon(house ? "icons/house" : "icons/hammer"), state, danger: blocked);
 
+            _windowTitle.text = s.Draft ? "Editar projeto" : "Obra";
+            WindowIcon("icons/hammer");
             if (s.Draft && !s.Refund && !s.Mining) DraftControls();
 
             if (!s.Draft)
@@ -103,7 +105,10 @@ namespace Hearth.Client
                 bill.Add(Cozy.Txt(s.Draft ? "Materiais" : "Materiais restantes", 12f, Cozy.CremeSuave));
                 foreach (var pair in _siteCost)
                 {
-                    bill.Add(Cozy.ItemIcon(pair.Key, 20f));
+                    var material = Cozy.ItemIcon(pair.Key, 20f);
+                    material.style.marginLeft = 8;
+                    material.style.marginRight = 4;
+                    bill.Add(material);
                     int available = stock.Get(pair.Key);
                     bill.Add(Cozy.Text(available < pair.Value ? $"{available}/{pair.Value}" : pair.Value.ToString(), 13f, available >= pair.Value ? Cozy.Creme : Cozy.Terracotta, bold: true));
                 }

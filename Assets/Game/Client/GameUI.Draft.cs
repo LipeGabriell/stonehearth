@@ -55,7 +55,10 @@ namespace Hearth.Client
             row.Add(Cozy.Txt("Mover", 12, Cozy.Creme));
             for (int axis = 0; axis < 3; axis++)
             {
-                row.Add(AxisButton(axis, -1));
+                var minus = AxisButton(axis, -1);
+                minus.style.marginLeft = 10;
+                minus.style.marginRight = 2;
+                row.Add(minus);
                 row.Add(AxisButton(axis, 1));
             }
             Add(row);
@@ -115,7 +118,7 @@ namespace Hearth.Client
                 {
                     var dir = _axisDirections[i / 2] * (i % 2 == 0 ? -1 : 1);
                     var normal = new Vector2(-dir.y, dir.x);
-                    var tip = center + dir * (i / 2 == 1 ? 85 : 57);
+                    var tip = center + dir * (i / 2 == 1 ? 92 : 49);
                     p.strokeColor = AxisColors[i / 2];
                     p.lineWidth = 4;
                     p.BeginPath();
@@ -151,7 +154,11 @@ namespace Hearth.Client
             }
             Vector3 screen = _camera.WorldToScreenPoint(_draftCenter);
             if (screen.z <= 0) { _draftHandles.style.display = DisplayStyle.None; return; }
-            Vector2 at = RuntimePanelUtils.ScreenToPanel(_root.panel, new Vector2(screen.x, Screen.height - screen.y));
+            Vector3 view = _camera.WorldToViewportPoint(_draftCenter);
+            var area = _tags.contentRect;
+            Vector2 at = new Vector2(view.x * area.width, (1 - view.y) * area.height);
+            at.x = Mathf.Clamp(at.x, 135, Mathf.Max(135, area.width - 135));
+            at.y = Mathf.Clamp(at.y, 148, Mathf.Max(148, area.height - 225));
             _draftHandles.style.display = DisplayStyle.Flex;
             _draftHandles.style.left = at.x - 130;
             _draftHandles.style.top = at.y - 130;
@@ -164,7 +171,7 @@ namespace Hearth.Client
                 if (dir.sqrMagnitude < 0.1f) dir = Vector2.up;
                 if ((_axisDirections[axis] - dir).sqrMagnitude > 0.00001f) _draftHandles.MarkDirtyRepaint();
                 _axisDirections[axis] = dir;
-                Vector2 offset = dir * (axis == 1 ? 109 : 82);
+                Vector2 offset = dir * (axis == 1 ? 115 : 72);
                 for (int j = 0; j < 2; j++)
                 {
                     var b = _handles[axis * 2 + j];
