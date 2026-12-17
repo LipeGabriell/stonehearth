@@ -31,16 +31,33 @@ namespace Hearth.Client
             EntityManager em = Em;
             if (_site == Entity.Null || !em.Exists(_site) || !em.HasComponent<ConstructionSite>(_site))
             {
-                _windowTitle.text = "Obra";
-                Add(Cozy.Text("Esta obra já não existe.", 13f, Cozy.InkSoft));
+                ObjectIdentity("Obra", SheetIcon("icons/planta"), "Obra removida");
                 return;
             }
             Entity site = _site;
             ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
             bool house = em.HasComponent<BuildingSpec>(site);
             BuildingSpec spec = house ? em.GetComponentData<BuildingSpec>(site) : default;
-            string what = house ? (spec.Storeys >= 2 ? "Sobrado" : "Casa") + $" {spec.Room.Size.x}×{spec.Room.Size.y}" : "Construção";
-            _windowTitle.text = s.Draft ? what + " · planta" : what;
+            string what = house ? (spec.Storeys >= 2 ? "Sobrado" : "Casa") + $" {spec.Room.Size.x}×{spec.Room.Size.y}"
+                : s.Mining ? "Escavação" : s.Refund ? "Desmontagem" : "Construção";
+            if (em.HasBuffer<ManualWall>(site))
+            {
+                int walls = em.GetBuffer<ManualWall>(site).Length;
+                bool floor = false, roof = false;
+                foreach (BuildTask t in em.GetBuffer<BuildTask>(site, true))
+                {
+                    floor |= t.Stage == BuildStage.Foundation;
+                    roof |= t.Stage == BuildStage.Roof;
+                }
+                var parts = new List<string>();
+                if (floor) parts.Add("Piso");
+                if (walls > 0) parts.Add(walls == 1 ? "1 parede" : $"{walls} paredes");
+                if (roof) parts.Add("Telhado");
+                if (parts.Count > 0) what = string.Join(" · ", parts);
+            }
+            bool blocked = !s.Draft && s.Status == SiteStatus.Blocked;
+            string state = s.Draft ? "Planta" : blocked ? "Obra parada" : s.Status == SiteStatus.Complete ? "Concluída" : "Em andamento";
+            ObjectIdentity(what, SheetIcon(s.Draft ? "icons/planta" : house ? "icons/house" : "icons/hammer"), state, danger: blocked);
 
             if (!s.Draft)
             {
@@ -49,14 +66,27 @@ namespace Hearth.Client
                 VisualElement bar = Cozy.Bar(Cozy.Sage, 200f);
                 Cozy.Fill(bar, s.Total > 0 ? 1f - s.Remaining / (float)s.Total : 1f);
                 progress.Add(bar);
-                progress.Add(Cozy.Text(s.Describe(), 12f, s.Status == SiteStatus.Blocked ? Cozy.Terracotta : Cozy.InkSoft));
+                progress.Add(Cozy.Txt($"{s.Total - s.Remaining}/{s.Total}", 12f, Cozy.Creme));
                 Add(progress);
-                if (s.Status == SiteStatus.Blocked && s.Reason != BlockReason.None)
+                if (blocked && s.Reason != BlockReason.None)
                 {
+                    Add(Cozy.Txt(Capital(ConstructionSite.ReasonText(s.Reason)), 13f, Cozy.CremeSuave));
                     Unity.Mathematics.int3 v = s.ReasonVoxel;
-                    Button there = Cozy.Button("Ir até lá", () => Rig?.MoveTo(new Vector3(v.x + 0.5f, v.y, v.z + 0.5f)), Cozy.CreamDark, 12f);
-                    there.tooltip = "Leva a câmera ao ponto onde a obra parou (marcado em vermelho)";
+                    Button there = Cozy.Btn("Ver bloqueio no mapa", () => Rig?.MoveTo(new Vector3(v.x + 0.5f, v.y, v.z + 0.5f)),
+                        Cozy.BtnKind.Ghost, "icons/olho", small: true);
+                    there.style.alignSelf = Align.FlexStart;
                     Add(there);
+                }
+                else if (!s.Mining && !s.Refund && s.Status == SiteStatus.Building)
+                {
+                    string stage = s.Stage switch
+                    {
+                        BuildStage.Foundation => "Fundação",
+                        BuildStage.Walls => "Paredes",
+                        BuildStage.Mechanisms => "Mecanismos",
+                        _ => "Telhado",
+                    };
+                    Add(Cozy.Txt(stage, 13f, Cozy.CremeSuave));
                 }
             }
 
@@ -68,7 +98,7 @@ namespace Hearth.Client
                 var bill = Cozy.Row(6);
                 bill.style.alignItems = Align.Center;
                 bill.style.marginTop = 6;
-                bill.Add(Cozy.Text(s.Draft ? "Custa" : "Falta", 12f, Cozy.InkSoft));
+                bill.Add(Cozy.Txt(s.Draft ? "Materiais" : "Materiais restantes", 12f, Cozy.CremeSuave));
                 foreach (var pair in _siteCost)
                 {
                     bill.Add(Cozy.ItemIcon(pair.Key, 20f));
@@ -91,7 +121,7 @@ namespace Hearth.Client
                 }, Cozy.CreamDark, 12f);
                 resize.tooltip = "Arraste uma das paredes para aumentar ou diminuir a casa";
                 Add(resize);
-                Add(Cozy.Text("Paredes de", 12f, Cozy.InkSoft));
+                Add(Cozy.Txt("Material das paredes", 12f, Cozy.CremeSuave));
                 (string name, ushort block, Item picture)[] walls =
                 {
                     ("Madeira", BlockIds.Planks, Item.Log), ("Tijolo de pedra", BlockIds.StoneBrick, Item.StoneBrick), ("Pedra escura", BlockIds.StoneBrickDark, Item.DarkStone),
@@ -116,12 +146,12 @@ namespace Hearth.Client
                     Replan(site, room, spec.Storeys);
                 }));
 
-                Add(Cozy.Text("Altura das paredes", 12f, Cozy.InkSoft));
+                Add(Cozy.Txt("Altura das paredes", 12f, Cozy.CremeSuave));
                 int[] heights = { 5, 6, 7, 8 };
                 Add(Cozy.Seg(new[] { "5", "6", "7", "8" }, System.Array.IndexOf(heights, room.WallHeight),
                     i => { room.WallHeight = heights[i]; Replan(site, room, spec.Storeys); }, small: true));
 
-                Add(Cozy.Text("Telhado", 12f, Cozy.InkSoft));
+                Add(Cozy.Txt("Telhado", 12f, Cozy.CremeSuave));
                 RoofStyle[] styles = { RoofStyle.Gable, RoofStyle.Hip, RoofStyle.Flat, RoofStyle.None };
                 Add(Cozy.Seg(new[] { "Duas águas", "Quatro águas", "Plano", "Nenhum" }, System.Array.IndexOf(styles, room.RoofStyle),
                     i => { room.RoofStyle = styles[i]; Replan(site, room, spec.Storeys); }, small: true));
@@ -134,19 +164,20 @@ namespace Hearth.Client
             buttons.style.marginTop = 10;
             if (s.Status != SiteStatus.Complete)
             {
-                buttons.Add(Cozy.Button(s.Draft ? "Construir" : "Pausar", () => { ConstructionApi.SetDraft(Em, site, !s.Draft); RenderWindow(); },
-                    s.Draft ? Cozy.Honey : Cozy.CreamDark, 13f));
-                buttons.Add(Cozy.Button(s.Draft ? "Descartar" : "Cancelar", () => { if (Em.Exists(site)) Em.DestroyEntity(site); _window.style.display = DisplayStyle.None; _windowKind = ""; }, Cozy.CreamDark, 13f));
+                buttons.Add(Cozy.Btn(s.Draft ? "Construir" : "Pausar", () => { ConstructionApi.SetDraft(Em, site, !s.Draft); RenderWindow(); },
+                    s.Draft ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, s.Draft ? "icons/hammer" : "icons/pausa", small: true));
+                buttons.Add(Cozy.Btn(s.Draft ? "Descartar" : "Cancelar", () => { if (Em.Exists(site)) Em.DestroyEntity(site); CloseWindow(); },
+                    Cozy.BtnKind.Ghost, small: true));
             }
             if (house)
             {
                 RoomSpec room = spec.Room;
-                buttons.Add(Cozy.Button("Salvar planta", () =>
+                buttons.Add(Cozy.Btn("Salvar planta", () =>
                 {
                     string name = $"Casa {room.Size.x}×{room.Size.y}";
                     Blueprints.Write(Blueprints.FromRooms(name, new[] { room }));
                     if (ToolController.Instance != null) ToolController.Instance.Message = $"Planta “{name}” salva. Veja em Construir › Plantas.";
-                }, Cozy.CreamDark, 13f));
+                }, Cozy.BtnKind.Secondary, "icons/disquete", small: true));
             }
             Add(buttons);
         }
@@ -166,34 +197,29 @@ namespace Hearth.Client
             EntityManager em = Em;
             if (_groundItem == Entity.Null || !em.Exists(_groundItem) || !em.HasComponent<Hearth.Village.GroundItem>(_groundItem))
             {
-                _windowTitle.text = "No chão";
-                Add(Cozy.Text("Já foi recolhido.", 13f, Cozy.InkSoft));
+                ObjectIdentity("Item no chão", SheetIcon("icons/pouch"), "Recolhido");
                 return;
             }
             Entity item = _groundItem;
             Hearth.Village.GroundItem g = em.GetComponentData<Hearth.Village.GroundItem>(item);
-            _windowTitle.text = ItemCatalog.Name(g.Item);
-            var line = Cozy.Row(8);
-            line.style.alignItems = Align.Center;
-            line.Add(Cozy.ItemIcon(g.Item, 28f));
-            line.Add(Cozy.Txt($"{g.Count} no chão", 14f, Cozy.Creme));
-            Add(line);
+            bool asked = em.HasComponent<Hearth.Village.HaulFirst>(item);
+            bool carrying = g.ReservedBy != Entity.Null && em.Exists(g.ReservedBy);
+            ObjectIdentity(Capital(ItemCatalog.Name(g.Item)), SheetItem(g.Item),
+                carrying ? "Em coleta" : asked ? "Coleta priorizada" : "No chão");
+            Add(Cozy.Txt(g.Count == 1 ? "1 unidade" : $"{g.Count} unidades", 14f, Cozy.Creme));
             if (Hearth.Village.Spoilage.PerDay(g.Item) > 0f)
             {
                 float left = (1f - g.Spoil) / Hearth.Village.Spoilage.PerDay(g.Item);
-                Add(Cozy.Txt($"Estraga em uns {Mathf.Max(0f, left):0.#} dias aqui fora", 11f, Cozy.CremeSuave));
+                Add(Cozy.Txt($"Estraga em cerca de {Mathf.Max(0f, left):0.#} dias", 12f, Cozy.CremeSuave));
             }
-            bool asked = em.HasComponent<Hearth.Village.HaulFirst>(item);
-            bool carrying = g.ReservedBy != Entity.Null && em.Exists(g.ReservedBy);
+            if (asked || carrying) return;
             var buttons = Cozy.Row(6);
             buttons.style.marginTop = 10;
-            Button store = Cozy.Button(carrying ? "Alguém está levando" : asked ? "Na frente da fila" : "Guardar no estoque", () =>
+            Button store = Cozy.Btn("Priorizar coleta", () =>
             {
                 if (!Em.HasComponent<Hearth.Village.HaulFirst>(item)) Em.AddComponent<Hearth.Village.HaulFirst>(item);
                 RenderWindow();
-            }, asked || carrying ? Cozy.CreamDark : Cozy.Honey, 13f);
-            store.SetEnabled(!asked && !carrying);
-            store.tooltip = "Um carregador leva antes de qualquer outra coisa";
+            }, Cozy.BtnKind.Primary, "icons/urgente", small: true);
             buttons.Add(store);
             Add(buttons);
         }

@@ -21,8 +21,8 @@ namespace Hearth.Village
     }
 
     /// <summary>Families: happy adults pair up; a couple happy for three days running gets a child
-    /// (who arrives already a child: no babies, no carers), with looks mixed from both and, half
-    /// the time, a parent's trait. Children grow up keeping their trait.</summary>
+    /// (who arrives already a child: no babies, no carers), with looks mixed from both,
+    /// a personality of their own and a family tradition. Both traits stay as children grow up.</summary>
     public static class Families
     {
         public const float HappyMood = 0.75f;
@@ -111,7 +111,8 @@ namespace Hearth.Village
             string name = ColonySetup.RandomName(ref random);
             Entity child = ColonySetup.SpawnVillager(em, name, feet, Profession.Worker, look);
             Villager c = em.GetComponentData<Villager>(child);
-            c.Trait = random.NextFloat() < 0.5f ? (random.NextBool() ? pa.Trait : pb.Trait) : (Trait)random.NextInt(1, Traits.Count);
+            c.Trait = (Trait)random.NextInt(1, Traits.Count);
+            c.Lineage = VillagerTraits.Inherit(pa, pb, random.NextBool());
             c.CanHaul = false;
             c.CanBuild = false;
             em.SetComponentData(child, c);

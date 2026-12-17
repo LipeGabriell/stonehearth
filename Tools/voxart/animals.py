@@ -142,9 +142,8 @@ def orc(name="orc", hair=True):
     skin, a hide tunic with a fur collar, two tusks up from the jaw, pointed ears, a dark brow and
     a black topknot."""
     m = Model(name)
-    _merge(m, villager.boot(), (3, 1, 0)); _merge(m, villager.boot().mirrored("l"), (-3, 1, 0))
+    # Hands and boots are attached at runtime so they can move independently.
     _merge(m, villager.torso("worker"), (0, 5, 0))
-    _merge(m, villager.hand(), (9, 8, 1)); _merge(m, villager.hand().mirrored("l"), (-9, 8, 1))
     _merge(m, villager.head(), (0, 15, 0))
     HX, HF = villager.HX, villager.HFRONT
     y0 = 15
@@ -183,6 +182,81 @@ def orc_captor(full=False):
     _basket(m, full)
     m.set_pivot(0, 0, 0)
     return m
+
+
+def orc_hand():
+    m = Model("orc_hand")
+    _merge(m, villager.hand(), (0, 0, 0))
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def predator(bear):
+    """Parts face +z. The body pivot is on the belly, feet swing at the shoulders."""
+    prefix = "bear" if bear else "wolf"
+    body, head, leg, tail = [Model(prefix + "_" + part) for part in ("body", "head", "leg", "tail")]
+    coat, mantle, dark, light = (("FUR_DARK", "BARK", "WOOD_DEEP", "FUR_LIGHT") if bear else
+                                 ("IRON", "IRON_DARK", "IRON_DEEP", "CREAM_SHADE"))
+    w, h, length = (6, 10, 9) if bear else (3, 6, 7)
+    body.box(-w, 0, -length, w, h-1, length, coat)
+    _chip(body, -w, w, -length, length, 0, h-1)
+    body.box(1-w, h, 1-length, w-1, h, length-1, mantle)
+    body.paint(-w, h-2, -length, w, h-1, length, mantle)
+    body.paint(-w, 0, -length, w, 0, length, dark if bear else light)
+    # A rising hump on the bear and a ruff around the wolf's neck.
+    body.box(1-w, h, 1, w-1, h+(2 if bear else 1), length-1, coat if bear else mantle)
+    body.box(-w, 2, length-4, w, h, length-1, coat)
+    for s in (-1, 1):
+        body.box(s*w, h-1, length-4, s*w, h, length-2, mantle)
+        body.box(s*w, 1, length-2, s*w, 3, length-1, light if not bear else mantle)
+        body.box(s*2, 2, length, s*3, 4, length, light)
+        body.set(s, 1, length, light)
+    body.set(0, 1, length, light)
+    if bear:
+        tail.box(-1, -2, -2, 1, 0, 0, mantle)
+        leg.box(-2, -5, -2, 2, 2, 2, coat)
+        leg.box(-2, -6, -2, 2, -4, 3, dark)
+        for x in (-2, 0, 2):
+            leg.set(x, -6, 4, "SACK_SHADE")
+    else:
+        for i in range(8):
+            y = -i//2
+            r = 1 if i < 7 else 0
+            tail.box(-r, y-r, -i, r, y+r, -i, light if i > 4 else mantle)
+        leg.box(-1, -2, -1, 1, 1, 1, coat)
+        leg.box(-1, -5, -1, 0, -3, 0, light)
+        leg.box(-1, -6, -1, 0, -6, 1, dark)
+
+    # High triangular ears and long muzzle versus round ears and a broad nose.
+    a, top = (5, 6) if bear else (4, 5)
+    head.box(-a, -2, -2, a, top, 5, coat)
+    _chip(head, -a, a, -2, 5, -2, top)
+    head.box(1-a, top+1, -1, a-1, top+1, 4, mantle)
+    for s in (-1, 1):
+        head.box(s*a, -1, 1, s*a, 1, 4, coat if bear else light)
+        head.box(s*(a-1), 0, 5, s*2, 1, 5, coat if bear else light)
+        head.box(s*3, 2, 5, s*3, 3, 5, "COAL")
+        head.set(s*3, 3, 5, "INK" if bear else "HONEY")
+        head.box(s*2, 4, 5, s*3, 4, 5, mantle)
+        if bear:
+            head.box(s*3, 6, 0, s*5, 8, 2, dark)
+            head.box(s*4, 7, 2, s*4, 7, 2, "FUR")
+            head.set(s*4, 9, 1, dark)
+        else:
+            head.box(s, 6, 0, s*4, 7, 1, dark)
+            head.box(s*2, 8, 0, s*4, 8, 1, dark)
+            head.box(s*3, 9, 0, s*4, 9, 1, dark)
+            head.set(s*4, 10, 0, dark)
+            head.box(s*3, 7, 1, s*3, 8, 1, "STONE_SOFT_LIGHT")
+    nose = 8 if bear else 9
+    width = 3 if bear else 2
+    head.box(-width, -1, 5, width, 1, nose-1, light)
+    head.box(-1, 1, nose-1, 1, 2, nose, "COAL")
+    head.set(0, 0, nose-1, "INK")
+    head.box(-1, -1, nose-1, 1, -1, nose-1, "INK")
+    for part in (body, head, leg, tail):
+        part.set_pivot(0, 0, 0)
+    return [body, head, leg, tail]
 
 
 def egg_item():
@@ -266,5 +340,10 @@ def fish(variant):
     return m
 
 
+def models():
+    return [rabbit_body(), rabbit_head(), deer_body(), deer_neck(), deer_leg(), chicken(), sheep(),
+            orc(), orc_captor(), orc_captor(True), orc_hand(), orc_hand().mirrored("orc_hand_left"), *predator(False), *predator(True)]
+
+
 def groups():
-    return [("animals", [rabbit_body(), rabbit_head(), deer_body(), deer_neck(), deer_leg(), chicken(), sheep(), orc(), orc_captor(), orc_captor(True)]), ("items", [egg_item()]), ("fauna", [fish(v) for v in range(3)])]
+    return [("animals", models()), ("items", [egg_item()]), ("fauna", [fish(v) for v in range(3)])]

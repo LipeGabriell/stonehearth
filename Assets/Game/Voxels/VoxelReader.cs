@@ -12,6 +12,32 @@ namespace Hearth.Voxels
     public struct VoxelReader
     {
         EntityManager _em;
+        BufferLookup<VoxelCell> _jobCells;
+        byte _inJob;
+
+        // Only these read-only containers cross the scheduling boundary. Each search builds
+        // its own empty chunk cache, never a cached DynamicBuffer from the main thread.
+        public struct JobView
+        {
+            public VoxelWorldConfig Config;
+            public NativeHashMap<int3, Entity> Loaded, Objects;
+            public NativeHashSet<int3> Passable;
+            public BlobAssetReference<BlockDefinitionsBlob> Blocks;
+            public BufferLookup<VoxelCell> Cells;
+            public bool Roads;
+
+            public VoxelReader Open() => new VoxelReader
+            {
+                _config = Config, _loaded = Loaded, _blocks = Blocks, _objects = Objects,
+                _passable = Passable, Roads = Roads, _jobCells = Cells, _inJob = 1
+            };
+        }
+
+        public JobView ForJobs(BufferLookup<VoxelCell> cells) => new JobView
+        {
+            Config = _config, Loaded = _loaded, Blocks = _blocks, Objects = _objects,
+            Passable = _passable, Roads = Roads, Cells = cells
+        };
         VoxelWorldConfig _config;
         NativeHashMap<int3, Entity> _loaded;
         BlobAssetReference<BlockDefinitionsBlob> _blocks;
@@ -87,14 +113,19 @@ namespace Hearth.Voxels
         {
             if (!VoxelMath.IsVoxelInWorld(voxel, _config)) return BlockIds.Air;
             int3 sub = VoxelMath.WorldToSubchunk(voxel, _config.SubchunkSize);
-            int order = _em.EntityOrderVersion;
+            int order = _inJob != 0 ? 0 : _em.EntityOrderVersion;
             if (_cache.Length == 0) _cache.Length = 8;
             int slot = (sub.x & 1) | ((sub.y & 1) << 1) | ((sub.z & 1) << 2);
             ref Cached c = ref _cache.ElementAt(slot);
             if (c.Valid == 0 || !c.Sub.Equals(sub) || c.Order != order)
             {
-                if (!_loaded.TryGetValue(sub, out Entity entity) || !_em.Exists(entity)) return BlockIds.Air;
-                c.Cells = _em.GetBuffer<VoxelCell>(entity, true);
+                if (!_loaded.TryGetValue(sub, out Entity entity)) return BlockIds.Air;
+                if (_inJob != 0) c.Cells = _jobCells[entity];
+                else
+                {
+                    if (!_em.Exists(entity)) return BlockIds.Air;
+                    c.Cells = _em.GetBuffer<VoxelCell>(entity, true);
+                }
                 c.Sub = sub;
                 c.Order = order;
                 c.Valid = 1;

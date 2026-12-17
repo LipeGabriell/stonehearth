@@ -6,7 +6,7 @@ using Unity.Mathematics;
 namespace Hearth.Village
 {
     /// <summary>What a villager has done, counted: the deeds that earn titles.</summary>
-    public enum DeedKind : byte { Felled, Mined, Built, Crafted, Harvested, Foraged, Fished, Beaten, Treated }
+    public enum DeedKind : byte { Felled, Mined, Built, Crafted, Harvested, Foraged, Fished, Beaten, Treated, Explored, Rescued }
 
     /// <summary>One kind of deed and how many times this villager has done it.</summary>
     [InternalBufferCapacity(4)]
@@ -63,6 +63,9 @@ namespace Hearth.Village
         /// <summary>Bushes the village must pick before the beekeeper's trade is found.</summary>
         public const int BeekeeperForaging = 50;
         public const int BeekeeperFlag = 1;
+        public const int BuildingForMerit = 80;
+        public const int CraftingForMerit = 25;
+        public const int HarvestsForMerit = 20;
 
         /// <summary>Deeds that could not be counted in place (a villager or a colony from an older
         /// save, without the buffer yet): added at the next Check, never in the middle of a task
@@ -72,7 +75,7 @@ namespace Hearth.Village
         public static void Add(EntityManager em, Entity v, DeedKind kind, int n = 1)
         {
             if (v == Entity.Null || !em.Exists(v) || !em.HasComponent<Villager>(v)) return;
-            Entity colony = Colony.Ensure(em);
+            Entity colony = kind == DeedKind.Foraged ? Colony.Ensure(em) : Entity.Null;
             if (!em.HasBuffer<VillagerDeed>(v) || (kind == DeedKind.Foraged && !em.HasComponent<ColonyUnlocks>(colony)))
             {
                 s_waiting.Add((v, kind, n));
@@ -80,22 +83,56 @@ namespace Hearth.Village
             }
             DynamicBuffer<VillagerDeed> deeds = em.GetBuffer<VillagerDeed>(v);
             bool found = false;
+            int before = 0;
             for (int i = 0; i < deeds.Length; i++)
             {
                 if (deeds[i].Kind != kind) continue;
                 VillagerDeed d = deeds[i];
+                before = d.Count;
                 d.Count += n;
                 deeds[i] = d;
                 found = true;
                 break;
             }
             if (!found) deeds.Add(new VillagerDeed { Kind = kind, Count = n });
+            // Pure threshold check in the existing deed update. Only a new merit writes the villager.
+            VillagerMerit earned = MeritAt(kind, before + n);
+            if (earned != VillagerMerit.None && MeritAt(kind, before) == VillagerMerit.None)
+                Earn(em, v, earned);
             if (kind == DeedKind.Foraged)
             {
                 ColonyUnlocks u = em.GetComponentData<ColonyUnlocks>(colony);
                 u.Foraged += n;
                 em.SetComponentData(colony, u);
             }
+        }
+
+        static VillagerMerit MeritAt(DeedKind kind, int count) => kind switch
+        {
+            DeedKind.Built when count >= BuildingForMerit => VillagerMerit.Builder,
+            DeedKind.Crafted when count >= CraftingForMerit => VillagerMerit.Artisan,
+            DeedKind.Harvested when count >= HarvestsForMerit => VillagerMerit.Grower,
+            DeedKind.Explored when count > 0 => VillagerMerit.Trailblazer,
+            DeedKind.Rescued when count > 0 => VillagerMerit.Rescuer,
+            _ => VillagerMerit.None,
+        };
+
+        static void Earn(EntityManager em, Entity v, VillagerMerit merit)
+        {
+            Villager villager = em.GetComponentData<Villager>(v);
+            if (villager.IsTrader || (villager.Merit & merit) == merit) return;
+            villager.Merit |= merit;
+            em.SetComponentData(v, villager);
+        }
+
+        /// <summary>Apply accomplishments from old saves and keep any already-earned merits.</summary>
+        public static void RestoreMerits(EntityManager em, Entity v)
+        {
+            if (!em.HasBuffer<VillagerDeed>(v)) return;
+            VillagerMerit merits = VillagerMerit.None;
+            foreach (VillagerDeed deed in em.GetBuffer<VillagerDeed>(v))
+                merits |= MeritAt(deed.Kind, deed.Count);
+            if (merits != VillagerMerit.None) Earn(em, v, merits);
         }
 
         public static int Count(EntityManager em, Entity v, DeedKind kind)

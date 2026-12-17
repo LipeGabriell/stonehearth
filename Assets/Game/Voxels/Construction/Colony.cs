@@ -278,6 +278,8 @@ namespace Hearth.Voxels.Construction
         /// <summary>The last item of the enum: move it when an item is added at the end.</summary>
         public const Item Last = Item.EngineerSquare;
         public const int Count = (int)Last + 1;
+        // Slot 1 is reserved for planks in legacy saves.
+        public static bool IsDefined(Item item) => (int)item < Count && (int)item != 1;
 
         /// <summary>An item a switch has no case for: reported (tests fail on it), never silent.</summary>
         static T Missing<T>(Item item, T fallback, string what)

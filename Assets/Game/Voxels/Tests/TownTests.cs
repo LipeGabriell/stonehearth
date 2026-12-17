@@ -121,6 +121,36 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void AilingFlockNeedsCareBeforeProductionResumes()
+        {
+            using var world = new World("Ailing flock");
+            EntityManager em = world.EntityManager;
+            Entity colony = Colony.Ensure(em);
+            Entity pen = Pens.Create(em, new int3(0, 5, 0), new int2(4, 4), AnimalKind.Sheep);
+            Entity sheep = Pens.Add(em, pen, AnimalKind.Sheep, 1);
+            Pens.Add(em, pen, AnimalKind.Sheep, 2);
+            Pens.Morning(em, 1);
+            Pen state = em.GetComponentData<Pen>(pen);
+            Assert.IsTrue(state.IsSick(2), "leaving the whole flock without feed triggers an outbreak");
+
+            state.Feed = 8;
+            em.SetComponentData(pen, state);
+            em.SetComponentData(colony, new WorldTime { Seconds = WorldTime.DayLength });
+            Pens.Morning(em, 2);
+            Assert.AreEqual(0f, em.GetComponentData<Animal>(sheep).Wool);
+            Assert.IsFalse(Pens.Treat(em, pen, out _), "a healer is required");
+            ColonySetup.SpawnVillager(em, "Ina", default, Profession.Healer, 3);
+            Assert.IsFalse(Pens.Treat(em, pen, out _), "tea is required");
+            Entity pile = StockpileOps.Create(em, default, new int2(1, 1));
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.HerbalTea, 1);
+            Assert.IsTrue(Pens.Treat(em, pen, out _));
+            Assert.AreEqual(0, StockpileOps.Count(em.GetBuffer<StockpileSlot>(pile), Item.HerbalTea));
+            Assert.IsFalse(em.GetComponentData<Pen>(pen).IsSick(2));
+            Pens.Morning(em, 3);
+            Assert.Greater(em.GetComponentData<Animal>(sheep).Wool, 0f);
+        }
+
+        [Test]
         public void SurplusSheep_AreSoldToTheTrader_OrSlaughtered_AndThePastureKeepsItsCap()
         {
             using var world = new Unity.Entities.World("Pasture");
@@ -170,12 +200,12 @@ namespace Hearth.Voxels.Tests
             StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(chest), Item.Berries, 10);
             int days = 0;
             while (StockpileOps.Count(em.GetBuffer<StockpileSlot>(open), Item.Berries) > 0 && days < 30) { Spoilage.Day(em); days++; }
-            Assert.That(days, Is.InRange(6, 8), "berries in the open go in about a week");
+            Assert.AreEqual(4, days, "25% spoilage per day with the open stockpile mouse penalty");
             Assert.AreEqual(10, StockpileOps.Count(em.GetBuffer<StockpileSlot>(chest), Item.Berries), "in the chest they are still good");
             Assert.AreEqual(10, StockpileOps.Count(em.GetBuffer<StockpileSlot>(open), Item.Grain), "grain keeps");
             int chestDays = days;
             while (StockpileOps.Count(em.GetBuffer<StockpileSlot>(chest), Item.Berries) > 0 && chestDays < 60) { Spoilage.Day(em); chestDays++; }
-            Assert.That(chestDays, Is.InRange(25, 29), "a chest keeps them four times as long as the open rate (the mice made the open pile a little quicker)");
+            Assert.AreEqual(16, chestDays, "a chest applies one quarter of the base spoilage rate");
 
             // The oldest stack goes first.
             DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(open);
@@ -324,12 +354,17 @@ namespace Hearth.Voxels.Tests
                 em.SetComponentData(site, new ConstructionSite { Status = SiteStatus.Complete, Total = 120 });
             }
             TownRanks.Update(em);
-            Assert.AreEqual(0, TownRanks.Of(em).Rank, "points enough, but no landmark yet: the title waits");
+            Assert.AreEqual(1, TownRanks.Of(em).Rank, "the hamlet needs no extra landmark");
+            Assert.AreEqual(1, TownRanks.LandmarkLimit(em), "the next title waits for the shrine");
             Entity hearth = em.CreateEntity(typeof(Hearth.Voxels.Mechanics.MechanicalPart));
             em.SetComponentData(hearth, new Hearth.Voxels.Mechanics.MechanicalPart { Kind = Hearth.Voxels.Mechanics.PartKind.VillageHearth });
             TownRanks.Update(em);
             Assert.AreEqual(1, TownRanks.Of(em).Rank, "the village hearth built: a hamlet");
             Assert.AreEqual(TownRanks.Reward[1], em.GetComponentData<Treasury>(colony).Coins, "paid for the new title");
+
+            Assert.AreEqual(1, TownRanks.LandmarkLimit(em), "a hearth is not a shrine");
+            em.SetComponentData(hearth, new Hearth.Voxels.Mechanics.MechanicalPart { Kind = Hearth.Voxels.Mechanics.PartKind.Shrine });
+            Assert.AreEqual(TownRanks.Top, TownRanks.LandmarkLimit(em), "building the shrine removes the limit");
 
             // The herald offers the paths: one is taken, with its lasting bonus; no second pick for one title.
             Assert.AreEqual(1, TownPaths.Of(em).Pending, "the herald waits for a choice");

@@ -3,12 +3,12 @@ using Unity.Mathematics;
 
 namespace Hearth.Village
 {
-    public enum WeatherKind : byte { Clear, Rain, Storm, Snow, Fog, Wind }
+    public enum WeatherKind : byte { Clear, Rain, Storm, Snow, Fog, Wind, Drought }
 
     /// <summary>The weather over the colony: dry spells and showers, in game time.</summary>
     public struct Weather : IComponentData
     {
-        /// <summary>What this spell is (clear, rain, storm, snow, fog or wind).</summary>
+        /// <summary>What this spell is, saved as its number.</summary>
         public WeatherKind Kind;
         public bool Raining;
         /// <summary>A storm: villagers out in the open go to shelter and wait.</summary>
@@ -28,6 +28,7 @@ namespace Hearth.Village
     public partial class WeatherSystem : SystemBase
     {
         const float Hour = WorldTime.DayLength / 24f;
+        public const float DroughtGrowth = 0.4f;
 
         protected override void OnCreate() => RequireForUpdate<WorldTime>();
 
@@ -44,18 +45,24 @@ namespace Hearth.Village
             if (now < w.Until) return;
             Advance(ref w, now);
             EntityManager.SetComponentData(colony, w);
+            if (w.Kind == WeatherKind.Drought)
+                ColonyLog.Post(EntityManager, "Começou a seca de verão. Mantenha água nos canais junto às lavouras ou reserve comida até a chuva voltar.", MessageKind.Goal);
         }
 
         /// <summary>The next spell, from the weather's own seed (so it can be told in advance): a
-        /// wet spell (rain, a storm, or snow in winter) after a dry one (clear, fog or wind).</summary>
+        /// wet spell after a dry one, except for the first transition of summer, when a drought sets in.</summary>
         public static void Advance(ref Weather w, double now)
         {
             var random = new Random(w.Seed == 0 ? 1u : w.Seed);
             bool wasWet = w.Raining || w.Kind == WeatherKind.Snow;
             if (w.Raining) w.LastRainEnd = now;
             Season season = new WorldTime { Seconds = now }.Season;
+            double seasonLength = WorldTime.DaysPerSeason * (double)WorldTime.DayLength;
+            double startOfSeason = math.floor(now / seasonLength) * seasonLength;
             float roll = random.NextFloat();
-            if (!wasWet)
+            if (season == Season.Summer && w.Kind != WeatherKind.Drought && now - startOfSeason < 2 * WorldTime.DayLength)
+                w.Kind = WeatherKind.Drought;
+            else if (!wasWet)
                 w.Kind = season == Season.Winter ? WeatherKind.Snow : roll < 0.3f ? WeatherKind.Storm : WeatherKind.Rain;
             else
                 w.Kind = roll < 0.15f ? WeatherKind.Fog : roll < 0.3f ? WeatherKind.Wind : WeatherKind.Clear;
@@ -65,12 +72,8 @@ namespace Hearth.Village
             bool wet = w.Raining || w.Kind == WeatherKind.Snow;
             w.Until = now + (wet ? random.NextFloat(1f, 4f) : random.NextFloat(dry.x, dry.y)) * Hour;
             // Snow stops when winter does.
-            if (w.Kind == WeatherKind.Snow)
-            {
-                double seasonLength = WorldTime.DaysPerSeason * (double)WorldTime.DayLength;
-                double winterEnds = (math.floor(now / seasonLength) + 1) * seasonLength;
-                w.Until = math.min(w.Until, winterEnds);
-            }
+            if (w.Kind == WeatherKind.Drought) w.Until = now + random.NextFloat(3f, 4f) * WorldTime.DayLength;
+            if (w.Kind is WeatherKind.Snow or WeatherKind.Drought) w.Until = math.min(w.Until, startOfSeason + seasonLength);
             w.Seed = random.NextUInt();
         }
 
@@ -82,24 +85,20 @@ namespace Hearth.Village
             double dayStart = math.floor(at / WorldTime.DayLength) * WorldTime.DayLength;
             double start = at;
             for (int d = 0; d < days.Length; d++) days[d] = WeatherKind.Clear;
-            var noonSet = new bool[days.Length];
             for (int guard = 0; guard < 64; guard++)
             {
                 double end = w.Until;
                 for (int d = 0; d < days.Length; d++)
                 {
                     double light0 = dayStart + d * WorldTime.DayLength + 6 * Hour, light1 = dayStart + d * WorldTime.DayLength + 20 * Hour;
-                    double noon = dayStart + d * WorldTime.DayLength + 12 * Hour;
+                    double noon = math.max(at, dayStart + d * WorldTime.DayLength + 12 * Hour);
                     bool wet = w.Raining || w.Kind == WeatherKind.Snow;
                     if (wet && start < light1 && end > light0)
                     {
                         if (Rank(w.Kind) > Rank(days[d]) || !IsWet(days[d])) days[d] = w.Kind;
                     }
                     else if (!wet && start <= noon && end > noon && !IsWet(days[d]))
-                    {
                         days[d] = w.Kind;
-                        noonSet[d] = true;
-                    }
                 }
                 if (end > dayStart + days.Length * WorldTime.DayLength) break;
                 start = end;
@@ -117,6 +116,7 @@ namespace Hearth.Village
             WeatherKind.Snow => "❄",
             WeatherKind.Fog => "≈",
             WeatherKind.Wind => "~",
+            WeatherKind.Drought => "☼",
             _ => "☀",
         };
 
@@ -127,6 +127,7 @@ namespace Hearth.Village
             WeatherKind.Snow => "neve",
             WeatherKind.Fog => "neblina",
             WeatherKind.Wind => "vento forte",
+            WeatherKind.Drought => "seca",
             _ => "tempo bom",
         };
 
@@ -146,6 +147,7 @@ namespace Hearth.Village
         /// a little slower after three dry days.</summary>
         public static float GrowthFactor(in Weather w, double now)
         {
+            if (w.Kind == WeatherKind.Drought) return DroughtGrowth;
             if (w.Raining || (w.LastRainEnd > 0 && now - w.LastRainEnd < 6 * Hour)) return 1.5f;
             if (w.LastRainEnd > 0 && now - w.LastRainEnd > 3 * WorldTime.DayLength) return 0.7f;
             return 1f;

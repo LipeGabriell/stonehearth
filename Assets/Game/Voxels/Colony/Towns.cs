@@ -7,7 +7,7 @@ using Unity.Mathematics;
 namespace Hearth.Village
 {
     /// <summary>
-    /// A neighbouring town, simulated abstractly (no voxels or citizens): it grows with its
+    /// A neighbouring town, with an abstract economy and buildings streamed into the terrain: it grows with its
     /// prosperity, produces its speciality, wants other things, and sends a trader now and then.
     /// Relations rise with trade and fulfilled requests.
     /// </summary>
@@ -18,6 +18,8 @@ namespace Hearth.Village
         /// <summary>Where it lies on the world map (voxel x, z), outside the colony's area.</summary>
         public int2 Location;
         public int Population;
+        /// <summary>One bit per settled lot. A demolished house stays demolished.</summary>
+        public int VillageLots;
         /// <summary>-1 hostile .. 1 close friends.</summary>
         public float Relation;
         public float Prosperity;
@@ -371,7 +373,7 @@ namespace Hearth.Village
 
         EntityQuery _towns, _villagers;
         Random _random = new Random(77);
-        double _nextImmigrant;
+        double _nextImmigrant, _nextSurvey;
 
         protected override void OnCreate()
         {
@@ -390,12 +392,19 @@ namespace Hearth.Village
             if (!em.HasComponent<PendingImmigrant>(colony)) em.AddComponent<PendingImmigrant>(colony);
             if (_towns.IsEmpty) CreateTowns(now);
 
+            bool survey = now >= _nextSurvey && SystemAPI.HasSingleton<VoxelWorldState>();
+            if (survey) _nextSurvey = now + 2;
             using NativeArray<Entity> towns = _towns.ToEntityArray(Allocator.Temp);
             foreach (Entity e in towns)
             {
                 Town t = em.GetComponentData<Town>(e);
                 if (!t.Known) continue; // nobody from here has found the way yet
                 if (Trade.CheckTreaty(em, e, now)) t = em.GetComponentData<Town>(e);
+                if (survey && TownLots.HasVacancy(t))
+                {
+                    Entity state = SystemAPI.GetSingletonEntity<VoxelWorldState>();
+                    TownLots.Settle(em, state, SystemAPI.GetSingleton<VoxelWorldConfig>(), ref t);
+                }
                 if (now >= t.NextDay)
                 {
                     t.NextDay = now + WorldTime.DayLength;

@@ -12,6 +12,7 @@ using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 
 namespace Hearth.Voxels.Tests
 {
@@ -301,6 +302,32 @@ namespace Hearth.Voxels.Tests
         /// <summary>The villager's sheet with everything in view (a while into the game, so they
         /// have thoughts and work), the grid of trades over it, and a tooltip on an attribute.</summary>
         [UnityTest, Timeout(600000)]
+        public IEnumerator WildAnimalSheet()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            var banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var at = VillagerBody.Centre(banner + new int3(7, 0, 1));
+            Entity deer = em.CreateEntity(typeof(WildAnimal));
+            em.SetComponentData(deer, new WildAnimal { Kind = WildAnimalKind.Deer, Position = at, WanderTarget = at,
+                Health = 8, MaxHealth = 8, NextDecision = double.MaxValue, HomeRegion = Regions.Of(banner.xz) });
+            GameUI.Instance.OpenWildAnimal(deer);
+            Assert.IsNotNull(Hunting.Blocked(em));
+            yield return Capture("game-deer.png");
+            ColonySetup.SpawnVillager(em, "Lia", banner, Profession.Trapper, 7);
+            GameUI.Instance.OpenWildAnimal(deer);
+            Assert.IsNull(Hunting.Blocked(em));
+            yield return Capture("game-hunt.png");
+        }
+
+        [UnityTest, Timeout(1200000)]
         public IEnumerator VillagerSheet()
         {
             GameBootstrap.AutoStartSeed = 12345;
@@ -330,6 +357,46 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.SendMessage("OpenJobGrid");
             for (int i = 0; i < 5; i++) yield return null;
             yield return Capture("sheet-trades.png");
+            foreach (Profession pick in new[] { Profession.Cartographer, Profession.Crossbowman, Profession.Cook })
+            {
+                GameUI.Instance.SendMessage("PickJob", pick);
+                for (int i = 0; i < 5; i++) yield return null;
+                yield return Capture($"sheet-trades-{pick}.png");
+            }
+            GameUI.Instance.SendMessage("ShowWholeTree");
+            for (int i = 0; i < 5; i++) yield return null;
+            yield return Capture("sheet-trades-whole.png");
+            {
+                VisualElement Canvas() => GameUI.Instance.GetComponent<UIDocument>().rootVisualElement.Q("trade-tree");
+                void Pointer<T>(EventType type, Vector2 at, Vector2 delta) where T : PointerEventBase<T>, new()
+                {
+                    using (T e = PointerEventBase<T>.GetPooled(new Event { type = type, button = 0, mousePosition = at, delta = delta }))
+                        Canvas().panel.visualTree.SendEvent(e);
+                }
+                using (WheelEvent e = WheelEvent.GetPooled(new Event { type = EventType.ScrollWheel, mousePosition = Canvas().worldBound.center, delta = new Vector2(0f, -3f) }))
+                {
+                    e.target = Canvas();
+                    Vector3 before = Canvas()[0].resolvedStyle.scale.value;
+                    Canvas().SendEvent(e);
+                    yield return null;
+                    Assert.Greater(Canvas()[0].resolvedStyle.scale.value.x, before.x, "the wheel zooms in");
+                }
+                VisualElement tree = Canvas()[0];
+                Vector3 from = tree.resolvedStyle.translate;
+                Vector2 start = default; // on a tile well inside the canvas: the drag must not pick it
+                foreach (VisualElement tile in tree.Children())
+                    if (tile.pickingMode == PickingMode.Position && Canvas().worldBound.center.x - tile.worldBound.center.x is > 60f and < 300f) start = tile.worldBound.center;
+                Pointer<PointerDownEvent>(EventType.MouseDown, start, default);
+                yield return null;
+                Pointer<PointerMoveEvent>(EventType.MouseDrag, start + new Vector2(60f, 0f), new Vector2(60f, 0f));
+                yield return null;
+                Assert.AreEqual(from.x + 60f, tree.resolvedStyle.translate.x, 1f, "the canvas follows the pointer");
+                for (int i = 0; i < 120; i++) yield return null;
+                Assert.AreSame(tree, Canvas()[0], "the window waits for the drag to end before it is drawn anew");
+                Pointer<PointerUpEvent>(EventType.MouseUp, start + new Vector2(60f, 0f), default);
+                for (int i = 0; i < 5; i++) yield return null;
+                yield return Capture("sheet-trades-dragged.png");
+            }
             GameUI.Instance.CloseWindow();
             GameUI.Instance.OpenSheet(laura);
             GameUI.Instance.PinTooltip("Chance de experiência extra: 57%.", new Vector2(300, 330));

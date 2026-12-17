@@ -25,7 +25,7 @@ namespace Hearth.Client
         static VisualElement HudPanel(VisualElement e, float padX = 14f, float padY = 12f)
         {
             e.style.backgroundColor = Cozy.Madeira;
-            Cozy.Border(e, Cozy.Moldura, 4f);
+            Cozy.Border(e, Cozy.Moldura, 3f, 8f);
             e.style.paddingLeft = e.style.paddingRight = padX;
             e.style.paddingTop = e.style.paddingBottom = padY;
             e.style.marginBottom = 0;
@@ -149,15 +149,17 @@ namespace Hearth.Client
         {
             ToolController tools = ToolController.Instance;
             var panel = HudPanel(Cozy.Row(0), 10f, 10f);
-            panel.style.width = 470;
+            panel.style.width = 492;
             panel.style.alignItems = Align.FlexStart;
 
             // Categories down the left.
             var cats = Cozy.Column();
-            cats.style.width = 150;
+            cats.style.width = 132;
             cats.style.flexShrink = 0;
             cats.style.marginRight = 10;
-            cats.style.backgroundColor = Cozy.Moldura;
+            cats.style.backgroundColor = Cozy.Fundo;
+            Cozy.Border(cats, Cozy.Moldura, 2f, 5f);
+            cats.Add(Cozy.SectionHead("Objetos"));
             cats.style.paddingTop = cats.style.paddingBottom = 4;
             for (int c = -1; c < PlaceCats.Length; c++)
             {
@@ -167,7 +169,9 @@ namespace Hearth.Client
                 tab.style.height = 30;
                 tab.style.paddingLeft = 8;
                 tab.style.alignItems = Align.Center;
-                tab.style.backgroundColor = on ? Cozy.Madeira : new Color(0, 0, 0, 0);
+                tab.style.backgroundColor = on ? Cozy.Madeira : Color.clear;
+                tab.style.borderLeftWidth = 2;
+                tab.style.borderLeftColor = on ? Cozy.Mel : Color.clear;
                 VisualElement icon = Cozy.Icon(c < 0 ? "icons/pouch" : PlaceCatIcons[c], on ? Cozy.Mel : Color.white, 16f);
                 icon.style.marginRight = 6;
                 icon.pickingMode = PickingMode.Ignore;
@@ -195,10 +199,9 @@ namespace Hearth.Client
             var head = Cozy.Row(6);
             head.style.alignItems = Align.Center;
             head.style.marginBottom = 6;
-            var search = new TypeBox(_placeSearch, 24);
+            var search = SearchBox(_placeSearch, "Buscar objeto", 172f, null);
             search.style.flexGrow = 1;
             search.tooltip = "Procurar pelo nome";
-            head.Add(Cozy.Txt("Buscar", 11f, Cozy.CremeSuave));
             head.Add(search);
             bool moving = tools != null && tools.Current == Tool.MovePart;
             Button move = Cozy.Button(moving ? "Cancelar" : "Mover objeto", () => UseTool(moving ? Tool.Select : Tool.MovePart), moving ? Cozy.Honey : Cozy.CreamDark, 11f);
@@ -216,11 +219,8 @@ namespace Hearth.Client
             scroll.Add(grid);
             right.Add(scroll);
 
-            var card = Cozy.Column();
-            card.style.marginTop = 6;
-            card.style.paddingTop = 6;
-            card.style.borderTopWidth = 1;
-            card.style.borderTopColor = Cozy.MadeiraClara;
+            var card = Cozy.Inset(8f);
+            card.style.marginTop = 8;
             right.Add(card);
 
             FillPlaceGrid(grid, card);
@@ -260,7 +260,7 @@ namespace Hearth.Client
                 int coinCost = PartCatalog.CoinCost(kind);
                 bool can = stock.Get(cost.Cost1) >= cost.Need1 && (cost.Need2 == 0 || stock.Get(cost.Cost2) >= cost.Need2) && coins >= coinCost;
                 PartKind chosen = kind;
-                VisualElement tile = Cozy.Tile(64f, 70f, () =>
+                VisualElement tile = Cozy.Tile(76f, 74f, () =>
                 {
                     ToolController.Instance.PlaceKind = chosen;
                     ToolController.Instance.Orientation = 0;
@@ -273,14 +273,16 @@ namespace Hearth.Client
                 icon.pickingMode = PickingMode.Ignore;
                 tile.Add(icon);
                 string label = Capital(PartCatalog.Name(kind));
-                Label name = Cozy.Txt(label.Length > 11 ? label.Substring(0, 10) + "." : label, 9f, can ? Cozy.Creme : Cozy.CremeSuave);
+                Label name = Cozy.Txt(label, 11f, Cozy.Creme, wrap: true);
+                name.style.width = Length.Percent(100);
+                name.style.unityTextAlign = TextAnchor.MiddleCenter;
                 name.pickingMode = PickingMode.Ignore;
                 tile.Add(name);
                 string prices = ItemCatalog.CountName(cost.Cost1, cost.Need1) + (cost.Need2 > 0 ? $" e {ItemCatalog.CountName(cost.Cost2, cost.Need2)}" : "") + (coinCost > 0 ? $" e {coinCost} moedas" : "");
-                tile.tooltip = $"{PlaceDescription(kind)}\nPrecisa de {prices}." + (can ? "" : "\nFalta material.");
+                tile.tooltip = $"{label}\n{PlaceDescription(kind)}\nCusto: {prices}." + (can ? "" : "\nFalta material.");
                 grid.Add(tile);
             }
-            if (kinds.Count == 0) grid.Add(Cozy.Txt("Nada com esse nome.", 12f, Cozy.CremeSuave));
+            if (kinds.Count == 0) grid.Add(Cozy.Txt("Nenhum objeto encontrado.", 12f, Cozy.CremeSuave));
 
             // The card of the object in hand.
             card.style.display = inHand.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
@@ -404,7 +406,8 @@ namespace Hearth.Client
             ToolController tools = ToolController.Instance;
             ColonyStock stock = Colony.Stock(em);
             VisualElement panel = HudPanel(Cozy.Column(), 10f, 10f);
-            panel.style.width = 380;
+            panel.style.width = 408;
+            panel.Add(Cozy.SectionHead("Construir"));
 
             // The tool strip.
             List<BuildTool?> strip = BuildStrip();
@@ -420,13 +423,13 @@ namespace Hearth.Client
             void NewGroup()
             {
                 box = Cozy.Column();
-                box.style.width = 172;
+                box.style.width = 184;
                 box.style.marginBottom = 6;
                 box.style.backgroundColor = Cozy.Moldura;
                 box.style.paddingLeft = box.style.paddingRight = 5;
                 box.style.paddingTop = 4;
                 box.style.paddingBottom = 5;
-                Label head = Cozy.Txt(groupNames[math.min(group, groupNames.Length - 1)], 10f, Cozy.CremeSuave);
+                Label head = Cozy.Txt(groupNames[math.min(group, groupNames.Length - 1)], 12f, Cozy.CremeSuave);
                 head.style.marginBottom = 3;
                 box.Add(head);
                 row = Cozy.Row(0);
@@ -440,16 +443,16 @@ namespace Hearth.Client
                 if (!entry.HasValue) { NewGroup(); continue; }
                 BuildTool tool = entry.Value;
                 bool on = current.HasValue && current.Value.Key == tool.Key;
-                VisualElement b = Cozy.Tile(52f, 50f, () => UseBuildTool(tool), chosen: on);
+                VisualElement b = Cozy.Tile(55f, 54f, () => UseBuildTool(tool), chosen: on);
                 b.style.marginRight = 2;
                 b.style.paddingTop = 4;
                 VisualElement icon = Cozy.Icon(tool.Icon, on ? Cozy.Mel : Color.white, 22f);
                 icon.pickingMode = PickingMode.Ignore;
                 b.Add(icon);
-                Label name = Cozy.Txt(tool.Label.Length > 9 ? tool.Label.Substring(0, 8) + "." : tool.Label, 9f, on ? Cozy.Mel : Cozy.CremeSuave);
+                Label name = Cozy.Txt(tool.Key == "escada" ? "Esc. de mão" : tool.Label, 10f, on ? Cozy.Mel : Cozy.Creme);
                 name.pickingMode = PickingMode.Ignore;
                 b.Add(name);
-                b.tooltip = tool.Tip + (string.IsNullOrEmpty(tool.Shortcut) ? "" : $" ({tool.Shortcut})");
+                b.tooltip = tool.Label + "\n" + tool.Tip + (string.IsNullOrEmpty(tool.Shortcut) ? "" : $" ({tool.Shortcut})");
                 row.Add(b);
             }
             panel.Add(bar);
@@ -504,14 +507,14 @@ namespace Hearth.Client
                 ToolController.PlanMode = !ToolController.PlanMode;
                 OpenSubmenu("construir");
             }, ToolController.PlanMode ? Cozy.Sage : Cozy.CreamDark, 11f);
-            mode.tooltip = ToolController.PlanMode ? "Projeto: o que você desenha fica em planta azul até apertar Construir (clique para construir direto)"
-                                                   : "Direto: o que você desenha começa a ser construído na hora (clique para planejar antes)";
+            mode.tooltip = ToolController.PlanMode ? "Revise os materiais antes de dar a ordem."
+                                                   : "Os moradores começam assim que você marca a obra.";
             bar.Add(mode);
 
             int drafts = ConstructionApi.Drafts(em, _draftCost);
             if (drafts == 0)
             {
-                if (ToolController.PlanMode) bar.Add(Cozy.Txt("Nada em planta", 11f, Cozy.CremeSuave));
+                if (ToolController.PlanMode) bar.Add(Cozy.Txt("Desenhe o piso ou um cômodo.", 11f, Cozy.CremeSuave));
                 return bar;
             }
             ColonyStock stock = Colony.Stock(em);
@@ -528,7 +531,7 @@ namespace Hearth.Client
                 Sounds.Ui("confirm", 0.45f);
                 OpenSubmenu("construir");
             }, Cozy.Honey, 13f);
-            go.tooltip = "Os construtores começam tudo o que está em planta";
+            go.tooltip = "Os moradores levam os materiais até a obra.";
             bar.Add(go);
             Button discard = Cozy.Button("Descartar", () =>
             {
@@ -536,7 +539,7 @@ namespace Hearth.Client
                 Sounds.Ui("click", 0.3f);
                 OpenSubmenu("construir");
             }, Cozy.CreamDark, 11f);
-            discard.tooltip = "Apaga tudo o que está em planta (nada foi gasto)";
+            discard.tooltip = "Remove todos os projetos em espera.";
             bar.Add(discard);
             return bar;
         }
@@ -547,7 +550,7 @@ namespace Hearth.Client
             var row = Cozy.Row(0);
             row.style.alignItems = Align.Center;
             row.style.marginBottom = 6;
-            Label l = Cozy.Txt(label, 11f, Cozy.CremeSuave);
+            Label l = Cozy.Txt(label, 12f, Cozy.CremeSuave);
             l.style.width = 92;
             l.style.flexShrink = 0;
             row.Add(l);

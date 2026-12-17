@@ -72,15 +72,15 @@ namespace Hearth.Client
             EntityManager em = Em;
             if (_house == Entity.Null || !em.Exists(_house) || !em.HasComponent<BuildingSpec>(_house))
             {
-                _windowTitle.text = "Casa";
-                Add(Cozy.Text("Esta casa já não existe.", 13f, Cozy.InkSoft));
+                ObjectIdentity("Casa", SheetIcon("icons/house"), "Casa removida");
                 return;
             }
             Entity house = _house;
             BuildingSpec spec = em.GetComponentData<BuildingSpec>(house);
             RoomSpec room = spec.Room;
             BedsIn(em, room, _houseBeds);
-            _windowTitle.text = HouseName(em, house, _houseBeds);
+            string beds = _houseBeds.Count == 0 ? "Sem camas" : _houseBeds.Count == 1 ? "1 cama" : $"{_houseBeds.Count} camas";
+            ObjectIdentity(HouseName(em, house, _houseBeds), SheetIcon("icons/house"), beds);
 
             if (_renamingHouse)
             {
@@ -88,7 +88,7 @@ namespace Hearth.Client
                 var field = new TypeBox(em.HasComponent<HouseName>(house) ? em.GetComponentData<HouseName>(house).Value.ToString() : "", 40);
                 field.style.width = 240;
                 row.Add(field);
-                row.Add(Cozy.Button("Ok", () =>
+                row.Add(Cozy.Btn("Salvar nome", () =>
                 {
                     var name = new FixedString64Bytes();
                     name.CopyFromTruncated(field.value.Trim());
@@ -96,17 +96,11 @@ namespace Hearth.Client
                     else Em.AddComponentData(house, new HouseName { Value = name });
                     _renamingHouse = false;
                     RenderWindow();
-                }, Cozy.Honey, 12f));
+                }, Cozy.BtnKind.Primary, small: true));
                 Add(row);
             }
 
-            // Size, and how many it sleeps.
-            var facts = Cozy.Row(10);
-            facts.style.alignItems = Align.Center;
-            facts.Add(Cozy.Text($"{room.Size.x}×{room.Size.y}" + (spec.Storeys >= 2 ? " · 2 andares" : ""), 13f, Cozy.Creme, bold: true));
-            facts.Add(Cozy.ItemIcon(Item.Bed, 20f));
-            facts.Add(Cozy.Text(_houseBeds.Count == 0 ? "sem camas" : _houseBeds.Count == 1 ? "1 cama" : $"{_houseBeds.Count} camas", 13f, Cozy.Creme));
-            Add(facts);
+            Add(Cozy.Txt($"{room.Size.x} × {room.Size.y}" + (spec.Storeys >= 2 ? " · 2 andares" : ""), 13f, Cozy.Creme));
 
             // How nice it is, floor by floor, scored as the villagers feel it.
             VoxelReader reader = VoxelReader.Create(em);
@@ -122,17 +116,17 @@ namespace Hearth.Client
                     var cell = new int3(x, feetY, z);
                     if (reader.IsLoaded(cell) && !reader.IsSolid(cell)) found = Rooms.Find(em, ref reader, cell, out info);
                 }
-                string beauty = !found ? "aberto (falta parede, porta ou telhado fechando)"
-                    : info.Stars == 0 ? "simples · móveis e enfeites dão estrelas"
+                string beauty = !found ? "Cômodo aberto"
+                    : info.Stars == 0 ? "Decoração simples"
                     : new string('★', info.Stars) + $" · {info.BeautyPoints:0.#} pontos de decoração";
-                string where = floors == 1 ? "" : storey == 0 ? "Térreo: " : "Andar de cima: ";
-                Label pretty = Cozy.Text(where + beauty, 12f, found && info.Stars > 0 ? Cozy.Honey : Cozy.InkSoft);
-                pretty.tooltip = "Cada móvel e enfeite soma pontos, divididos pelo tamanho do piso. Quarto bonito dá bom ânimo a quem dorme nele.";
+                string where = floors == 1 ? "" : storey == 0 ? "Térreo · " : "Andar de cima · ";
+                Label pretty = Cozy.Txt(where + beauty, 12f, found && info.Stars > 0 ? Cozy.Mel : Cozy.CremeSuave);
+                pretty.tooltip = found ? "A decoração melhora o ânimo de quem dorme no cômodo."
+                    : "Feche o cômodo com paredes, portas e telhado.";
                 Add(pretty);
             }
 
             // Who lives here: each bed and whose it is (a click opens the bed to give it).
-            Add(Cozy.Text("Moradores", 12f, Cozy.InkSoft));
             var people = Cozy.Row(4);
             people.style.flexWrap = Wrap.Wrap;
             foreach (Entity b in _houseBeds)
@@ -142,35 +136,40 @@ namespace Hearth.Client
                 Entity who = id > 0 ? ColonyLog.Find(em, id) : Entity.Null;
                 string label = id == Travellers.BedForTravellers ? "Viajantes" : who != Entity.Null ? em.GetComponentData<Villager>(who).Name.ToString() : "Cama livre";
                 Button btn = Cozy.Button(label, () => OpenBed(bed), who != Entity.Null ? Cozy.Sage : Cozy.CreamDark, 12f);
-                btn.tooltip = "Abrir a cama para dar a alguém";
+                btn.tooltip = "Abrir ficha da cama";
                 people.Add(btn);
             }
-            if (_houseBeds.Count == 0) people.Add(Cozy.Text("Ninguém: ponha camas dentro (Colocar).", 12f, Cozy.InkSoft));
-            Add(people);
+            if (_houseBeds.Count > 0)
+            {
+                Add(Cozy.Txt("Camas", 12f, Cozy.CremeSuave));
+                Add(people);
+            }
 
             var buttons = Cozy.Row(6);
             buttons.style.marginTop = 10;
+            buttons.style.flexWrap = Wrap.Wrap;
             bool sure = _demolishAsked == house;
-            Button down = Cozy.Button(sure ? "Confirmar: desmontar" : "Desmontar", () =>
+            Button down = Cozy.Btn(sure ? "Confirmar desmontagem" : "Desmontar", () =>
             {
                 if (_demolishAsked != house) { _demolishAsked = house; RenderWindow(); return; }
                 _demolishAsked = Entity.Null;
                 PlanCheck check = ConstructionApi.SubmitDemolish(Em, house, out _);
                 if (ToolController.Instance != null)
-                    ToolController.Instance.Message = check.Ok ? "A casa vai ser desmontada; o material volta para o estoque (o piso e os móveis ficam)."
-                        : check.Problem == PlanProblem.Floating ? "Não dá: algo apoiado nela ficaria no ar." : "Não deu: " + check;
+                    ToolController.Instance.Message = check.Ok ? "Desmontagem marcada. O piso e os móveis ficam."
+                        : check.Problem == PlanProblem.Floating ? "Há algo apoiado na casa." : "Falha ao desmontar · " + check;
                 if (check.Ok) { _window.style.display = DisplayStyle.None; _windowKind = ""; }
                 else RenderWindow();
-            }, sure ? Cozy.Terracotta : Cozy.CreamDark, 12f);
-            down.tooltip = "Desmonta paredes e telhado (devolve 1 a cada 4 blocos). Salve a planta antes para reconstruir do seu jeito.";
-            buttons.Add(down);
-            buttons.Add(Cozy.Button("Renomear", () => { _renamingHouse = !_renamingHouse; RenderWindow(); }, Cozy.CreamDark, 12f));
-            buttons.Add(Cozy.Button("Salvar planta", () =>
+            }, sure ? Cozy.BtnKind.Danger : Cozy.BtnKind.Ghost, "icons/lixeira", small: true);
+            down.tooltip = "Desmonta paredes e telhado e recupera 1 a cada 4 blocos.";
+            buttons.Add(Cozy.Btn("Renomear", () => { _renamingHouse = !_renamingHouse; RenderWindow(); },
+                Cozy.BtnKind.Secondary, "icons/pincel", small: true));
+            buttons.Add(Cozy.Btn("Salvar planta", () =>
             {
                 string name = HouseName(Em, house, _houseBeds);
                 Blueprints.Write(Blueprints.FromRooms(name, new[] { room }));
                 if (ToolController.Instance != null) ToolController.Instance.Message = $"Planta “{name}” salva. Veja em Construir › Plantas.";
-            }, Cozy.CreamDark, 12f));
+            }, Cozy.BtnKind.Secondary, "icons/disquete", small: true));
+            buttons.Add(down);
             Add(buttons);
         }
     }

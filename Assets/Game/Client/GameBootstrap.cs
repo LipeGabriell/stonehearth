@@ -79,7 +79,7 @@ namespace Hearth.Client
             gameObject.AddComponent<Precipitation>().Camera = _camera;
             gameObject.AddComponent<WindFx>().Camera = _camera;
             gameObject.AddComponent<FishFx>().Camera = _camera;
-            gameObject.AddComponent<Wildlife>().Camera = _camera;
+            Wildlife.ClearHover();
             gameObject.AddComponent<VillageSounds>().Camera = _camera;
             if (_camera.GetComponent<AudioListener>() == null && FindAnyObjectByType<AudioListener>() == null)
                 _camera.gameObject.AddComponent<AudioListener>();
@@ -471,7 +471,7 @@ namespace Hearth.Client
         {
             int2 size = config.SubchunkSize.xz;
             int2 home = (int2)Banner.xz / size;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<VillagerBody>());
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<VillagerBody>(), ComponentType.Exclude<Away>(), ComponentType.Exclude<Captive>());
             using var places = q.ToComponentDataArray<VillagerBody>(Unity.Collections.Allocator.Temp);
             for (int i = _far.Count - 1; i >= 0; i--)
             {
@@ -697,6 +697,7 @@ namespace Hearth.Client
         /// </summary>
         public static void ReturnToMenu()
         {
+            Time.timeScale = 1f;
             Playing = false;
             AutoStartSeed = null;
             ChooseBannerSeed = null;
@@ -730,6 +731,7 @@ namespace Hearth.Client
         public static void Save(string message = "Vila salva.", bool auto = false)
         {
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            if (em.HasComponent<ColonyDefeat>(Colony.Ensure(em))) return;
             try
             {
                 string folder = auto ? SaveSlots.SaveAuto(em, SaveSlots.Root, CurrentName) : SaveSlots.Save(em, SaveSlots.Root, CurrentName);

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Hearth.Voxels.Construction;
 using Unity.Collections;
 using Unity.Entities;
@@ -134,6 +135,26 @@ namespace Hearth.Village
         public static int ExperienceIn(Profession p, in Villager v, in TradeExperience kept) =>
             v.Profession == p ? v.Experience : kept.Get(p);
 
+        /// <summary>
+        /// The trades on the way from the worker to this one, both included. Where two trades lead
+        /// to the same one, the way goes through the one this villager is further along in.
+        /// </summary>
+        public static List<Profession> PathTo(Profession p, in Villager v, in TradeExperience kept)
+        {
+            var path = new List<Profession> { p };
+            while (p != Profession.Worker)
+            {
+                Profession parent = Parent(p);
+                if (AltParent(p, out Profession alt) && v.Profession != parent
+                    && (v.Profession == alt || ExperienceIn(alt, v, kept) > ExperienceIn(parent, v, kept)))
+                    parent = alt;
+                path.Add(parent);
+                p = parent;
+            }
+            path.Reverse();
+            return path;
+        }
+
         /// <summary>Why a villager cannot take up a trade now (null when they can).</summary>
         public static string Requirement(Profession p, in Villager v, in TradeExperience kept, bool masonsBench)
         {
@@ -153,14 +174,16 @@ namespace Hearth.Village
             return null;
         }
 
-        /// <summary>The iron version of a trade's tool (works faster), if there is one.</summary>
-        public static bool IronTool(Profession p, out Item tool)
+        /// <summary>The iron tool for a shared job, independent of the villager's profession.</summary>
+        public static bool IronTool(WorkKind work, out Item tool)
         {
-            tool = p switch
+            tool = work switch
             {
+                WorkKind.Mine => Item.IronPickaxe,
+                WorkKind.Chop => Item.IronAxe,
                 _ => default,
             };
-            return false;
+            return work is WorkKind.Mine or WorkKind.Chop;
         }
 
         /// <summary>How much faster an iron tool works.</summary>
@@ -385,9 +408,10 @@ namespace Hearth.Village
     {
         public int Used;
         public int Capacity;
-        public ulong FullFor;
+        public ulong FullFor, FullFor2;
 
-        public bool IsFullFor(Item item) => (int)item < 64 && (FullFor & (1ul << (int)item)) != 0;
+        public bool IsFullFor(Item item) => (int)item < 64 ? (FullFor & (1ul << (int)item)) != 0
+            : (int)item < 128 && (FullFor2 & (1ul << ((int)item - 64))) != 0;
     }
 
     public struct GroundItem : IComponentData

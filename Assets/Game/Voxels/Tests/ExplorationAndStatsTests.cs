@@ -21,8 +21,8 @@ namespace Hearth.Voxels.Tests
         public void EveryItem_HasItsOwnEntry_AndTheStockHasRoomForMore()
         {
             var items = (Hearth.Voxels.Construction.Item[])System.Enum.GetValues(typeof(Hearth.Voxels.Construction.Item));
-            Assert.AreEqual(items.Length, Hearth.Voxels.Construction.ItemCatalog.Count, "ItemCatalog.Last is the last item");
-            Assert.AreEqual(items.Length, Hearth.Voxels.Construction.ColonyStock.ItemCount);
+            Assert.AreEqual((int)items[items.Length - 1] + 1, Hearth.Voxels.Construction.ItemCatalog.Count, "ItemCatalog.Last is the last item");
+            Assert.AreEqual(Hearth.Voxels.Construction.ItemCatalog.Count, Hearth.Voxels.Construction.ColonyStock.ItemCount);
             var names = new HashSet<string>();
             foreach (var item in items)
             {
@@ -253,7 +253,7 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(strong.WalkFactor, clever.WalkFactor, "body makes villagers quicker on their feet");
             Assert.AreEqual(1f, VillagerStats.FromMain(3), 1e-5f, "an average main stat changes nothing");
             Assert.AreEqual(1f, VillagerStats.FromAttribute(35), 1e-5f, "an average attribute changes nothing");
-            Assert.AreEqual(Profession.Woodcutter, strong.BestProfession());
+            Assert.AreEqual(Profession.Knight, strong.BestProfession());
             Assert.AreEqual(Profession.Carpenter, new VillagerStats { Mind = 6, Body = 1, Spirit = 3, DiligenceBonus = 9 }.BestProfession());
         }
 

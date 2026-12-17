@@ -377,12 +377,15 @@ namespace Hearth.Client
         /// the open one is framed in âmbar.</summary>
         public static void StyleBarButton(Button button)
         {
-            button.style.width = 56;
-            button.style.height = 56;
+            button.style.width = 69;
+            button.style.height = 64;
+            button.style.flexShrink = 0;
+            button.style.flexDirection = FlexDirection.Column;
             button.style.paddingLeft = button.style.paddingRight = button.style.paddingTop = button.style.paddingBottom = 0;
             button.style.marginLeft = button.style.marginRight = button.style.marginTop = button.style.marginBottom = 0;
             button.style.backgroundColor = Botao;
-            Border(button, Moldura, 3f, 8f);
+            Border(button, Moldura, 2f, 8f);
+            button.style.borderBottomWidth = 4;
             button.style.alignItems = Align.Center;
             button.style.justifyContent = Justify.Center;
             button.RegisterCallback<ClickEvent>(_ => Sounds.Ui("click", 0.3f));
@@ -516,7 +519,7 @@ namespace Hearth.Client
         {
             var e = new VisualElement();
             e.style.backgroundColor = Fundo;
-            Border(e, Moldura, 2f);
+            Border(e, Moldura, 2f, 6f);
             e.style.paddingLeft = e.style.paddingRight = e.style.paddingTop = e.style.paddingBottom = padding;
             return e;
         }
@@ -814,10 +817,10 @@ namespace Hearth.Client
             tile.style.justifyContent = Justify.Center;
             tile.style.paddingLeft = tile.style.paddingRight = 4;
             tile.style.paddingTop = tile.style.paddingBottom = 6;
-            Color body = fill ?? (chosen ? Madeira : MadeiraClara);
+            Color body = fill ?? (chosen ? Madeira : Botao);
             tile.style.backgroundColor = body;
-            Border(tile, Moldura, 2f);
-            if (off) tile.style.opacity = 0.45f;
+            Border(tile, chosen ? MadeiraClara : Moldura, 2f, 5f);
+            if (off) tile.style.opacity = 0.7f;
             if (chosen) Brackets(tile);
             if (onClick != null)
             {
@@ -838,7 +841,7 @@ namespace Hearth.Client
             row.style.paddingTop = row.style.paddingBottom = 4;
             if (!first)
             {
-                row.style.borderTopWidth = 2;
+                row.style.borderTopWidth = 1;
                 row.style.borderTopColor = Divisor;
             }
             return row;

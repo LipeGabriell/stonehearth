@@ -32,6 +32,8 @@ namespace Hearth.Village
         /// <summary>Carries a lantern: at night the work goes at the day's pace anywhere.</summary>
         public bool Lantern;
         public Trait Trait;
+        public FamilyTrait Lineage;
+        public VillagerMerit Merit;
         /// <summary>Mind, body and spirit, and the attributes that come from them.</summary>
         public VillagerStats Stats;
     }
@@ -367,6 +369,7 @@ namespace Hearth.Village
         TendStall,
         /// <summary>An archer keeping watch at a lookout post high up (Target the post).</summary>
         Lookout,
+        Hunt,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to
@@ -450,10 +453,17 @@ namespace Hearth.Village
         }
     }
 
-    /// <summary>Whether the villager works with the iron version of their trade's tool.</summary>
+    /// <summary>Iron tools the villager carries for shared jobs.</summary>
     public struct ToolGrade : IComponentData
     {
-        public bool Iron;
+        public bool IronPickaxe, IronAxe;
+
+        public bool Has(Item tool) => tool switch
+        {
+            Item.IronPickaxe => IronPickaxe,
+            Item.IronAxe => IronAxe,
+            _ => false,
+        };
     }
 
     public static class Retirement

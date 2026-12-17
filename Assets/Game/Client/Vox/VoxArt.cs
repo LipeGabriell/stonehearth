@@ -23,6 +23,7 @@ namespace Hearth.Client
         /// <summary>Brightness of the four shading rows, most enclosed corner first.</summary>
         static readonly float[] Shade = { 0.58f, 0.74f, 0.88f, 1f };
 
+        internal static Texture2D BasePalette => s_baseTexture;
         public static bool Ready => s_material != null;
 
         /// <summary>Load the palette (no material needed): enough for portraits before the world exists.</summary>

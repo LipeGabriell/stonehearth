@@ -203,6 +203,8 @@ namespace Hearth.Village
             /// <summary>Their looks, editable on the embark screen (the attributes stay with Look).</summary>
             public uint Face;
             public Trait Trait;
+            public FamilyTrait Lineage;
+            public VillagerMerit Merit;
             public VillagerStats Stats => VillagerStats.FromLook(Look);
             /// <summary>A veteran of a former village (new expedition): their trade and experience come along.</summary>
             public bool Veteran;
@@ -271,9 +273,9 @@ namespace Hearth.Village
 
         public static string OriginDescription(Origin o) => o switch
         {
-            Origin.Mountain => "mineradores 20% mais rápidos, pedra a mais; boa para relevo alto",
-            Origin.Coast => "mercadores mais frequentes e preços melhores, moedas a mais; boa perto do mar",
-            _ => "fazendeiros 20% mais rápidos, um ensopado próprio; boa em vales férteis",
+            Origin.Mountain => "Mineração 20% mais rápida.",
+            Origin.Coast => "Mercadores visitam mais vezes e oferecem preços melhores.",
+            _ => "Trabalho agrícola 20% mais rápido e receita de ensopado.",
         };
 
         /// <summary>What an origin adds on top of the chosen kit (items and coins).</summary>
@@ -311,10 +313,10 @@ namespace Hearth.Village
 
         public static string KitDescription(StartKit kit) => kit switch
         {
-            StartKit.Plenty => "muita comida e o machado; o resto se faz depois",
-            StartKit.Workshop => "ferramenta de todo ofício e toras de sobra, pouca comida",
-            StartKit.Purse => "200 moedas para negociar com os vizinhos, pouco do resto",
-            _ => "comida, as primeiras ferramentas, madeira e pedra",
+            StartKit.Plenty => "Mais comida, menos ferramentas.",
+            StartKit.Workshop => "Mais ferramentas e materiais, menos comida.",
+            StartKit.Purse => "Mais moedas para negociar, menos provisões.",
+            _ => "Comida, ferramentas e materiais para começar.",
         };
 
         static void FillKit(System.Collections.Generic.List<(Item item, int count)> items, StartKit kit, out int coins)
@@ -414,6 +416,8 @@ namespace Hearth.Village
                 Entity v = SpawnVillager(em, settlers[i].Name, feet, Profession.Worker, settlers[i].Look);
                 Villager villager = em.GetComponentData<Villager>(v);
                 villager.Trait = settlers[i].Trait;
+                villager.Lineage = settlers[i].Lineage;
+                villager.Merit = settlers[i].Merit;
                 if (settlers[i].Face != 0) villager.Face = settlers[i].Face; // as edited on the embark screen
                 if (settlers[i].Veteran)
                 {

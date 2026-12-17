@@ -1,4 +1,5 @@
 using Hearth.Voxels.Mechanics;
+using Hearth.Voxels.Construction;
 using Unity.Entities;
 using Unity.Mathematics;
 using UnityEngine;
@@ -26,23 +27,23 @@ namespace Hearth.Client
         void BedWindow()
         {
             EntityManager em = Em;
-            _windowTitle.text = "Cama";
             if (_bed == Entity.Null || !em.Exists(_bed) || !em.HasComponent<MechanicalPart>(_bed))
             {
-                Add(Cozy.Text("Esta cama não existe mais.", 13f, Cozy.InkSoft));
+                ObjectIdentity("Cama", SheetItem(Item.Bed), "Cama removida");
                 return;
             }
             int owner = em.HasComponent<Hearth.Village.BedOwner>(_bed) ? em.GetComponentData<Hearth.Village.BedOwner>(_bed).OwnerId : 0;
             Entity ownerEntity = Hearth.Village.ColonyLog.Find(em, owner);
-            string name = owner == Hearth.Village.Travellers.BedForTravellers ? "viajantes"
-                : ownerEntity != Entity.Null ? em.GetComponentData<Hearth.Village.Villager>(ownerEntity).Name.ToString() : "ninguém";
-            Add(Cozy.Text($"Cama de: {name}", 16f, Cozy.WoodDark, bold: true));
-            Add(Cozy.Text("Dar a cama para:", 12f, Cozy.InkSoft));
+            Entity bed = _bed;
+            bool infirmary = Hearth.Village.Colds.IsInfirmary(em, bed);
+            string state = infirmary ? "Enfermaria" : owner == Hearth.Village.Travellers.BedForTravellers ? "Para viajantes"
+                : ownerEntity != Entity.Null ? $"De {em.GetComponentData<Hearth.Village.Villager>(ownerEntity).Name}" : "Livre";
+            ObjectIdentity("Cama", SheetItem(Item.Bed), state);
+            Add(Cozy.Txt("Reservar para", 13f, Cozy.CremeSuave));
             var list = Cozy.Row(4);
             list.style.flexWrap = Wrap.Wrap;
             using var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager));
             using var all = q.ToEntityArray(Unity.Collections.Allocator.Temp);
-            Entity bed = _bed;
             foreach (Entity v in all)
             {
                 Hearth.Village.Villager villager = em.GetComponentData<Hearth.Village.Villager>(v);
@@ -50,19 +51,16 @@ namespace Hearth.Client
                 int id = villager.Id;
                 list.Add(Cozy.Button(villager.Name.ToString(), () => GiveBed(bed, id), id == owner ? Cozy.Honey : Cozy.CreamDark, 12f));
             }
-            list.Add(Cozy.Button("Ninguém", () => GiveBed(bed, 0), owner == 0 ? Cozy.Honey : Cozy.CreamDark, 12f));
-            Button travellers = Cozy.Button("Para viajantes", () => GiveBed(bed, Hearth.Village.Travellers.BedForTravellers), owner == Hearth.Village.Travellers.BedForTravellers ? Cozy.Honey : Cozy.CreamDark, 12f);
-            travellers.tooltip = "Fica reservada para quem passa pela vila: com ela, o viajante dorme aqui e às vezes deixa um presente.";
-            list.Add(travellers);
-            bool infirmary = Hearth.Village.Colds.IsInfirmary(em, bed);
-            Button care = Cozy.Button(infirmary ? "✚ Enfermaria (ligada)" : "✚ Enfermaria", () =>
+            list.Add(Cozy.Button("Deixar livre", () => GiveBed(bed, 0), owner == 0 ? Cozy.Honey : Cozy.CreamDark, 12f));
+            list.Add(Cozy.Button("Viajantes", () => GiveBed(bed, Hearth.Village.Travellers.BedForTravellers),
+                owner == Hearth.Village.Travellers.BedForTravellers ? Cozy.Honey : Cozy.CreamDark, 12f));
+            Button care = Cozy.Button(infirmary ? "Desativar enfermaria" : "Usar como enfermaria", () =>
             {
                 Hearth.Village.Colds.SetInfirmary(Em, bed, !Hearth.Village.Colds.IsInfirmary(Em, bed));
                 if (Hearth.Village.Colds.IsInfirmary(Em, bed)) GiveBed(bed, 0); else RenderWindow();
             }, infirmary ? Cozy.Sage : Cozy.CreamDark, 12f);
-            care.tooltip = "Cama de enfermaria: doentes e fracos dormem aqui primeiro e saram mais rápido; os saudáveis não a usam.";
+            care.tooltip = "Reservada para doentes e feridos, que se recuperam mais rápido.";
             list.Add(care);
-            list.tooltip = "Cada um volta à sua cama toda noite; se ela estiver ocupada, dorme em outra livre.";
             Add(list);
         }
 
@@ -101,13 +99,16 @@ namespace Hearth.Client
         void GearboxWindow()
         {
             EntityManager em = Em;
-            _windowTitle.text = "Caixa de engrenagem";
             if (_gearbox == Entity.Null || !em.Exists(_gearbox) || !em.HasComponent<MechanicalPart>(_gearbox))
             {
-                Add(Cozy.Text("Clique numa caixa de engrenagem.", 13f, Cozy.InkSoft));
+                ObjectIdentity("Caixa de engrenagem", SheetIcon("icons/engrenagem"), "Caixa removida");
                 return;
             }
             MechanicalPart part = em.GetComponentData<MechanicalPart>(_gearbox);
+            int open = 0;
+            foreach (byte direction in PartCatalog.Sides)
+                if ((part.Closed & (1 << direction)) == 0) open++;
+            ObjectIdentity("Caixa de engrenagem", SheetIcon("icons/engrenagem"), $"{open}/{PartCatalog.Sides.Length} conexões abertas");
 
             // A 3 x 3 compass, the four sides placed where they face on screen.
             var grid = new VisualElement();
@@ -129,10 +130,10 @@ namespace Hearth.Client
                 b.style.top = row * 68;
                 grid.Add(b);
             }
-            var middle = Cozy.Text("caixa", 13f, Cozy.InkSoft, bold: true);
+            var middle = Cozy.Icon("icons/engrenagem", Cozy.Creme, 28f);
             middle.style.position = Position.Absolute;
-            middle.style.left = 124 + 38;
-            middle.style.top = 68 + 22;
+            middle.style.left = 124 + 46;
+            middle.style.top = 68 + 16;
             grid.Add(middle);
             Add(grid);
 
@@ -146,13 +147,13 @@ namespace Hearth.Client
             var presets = Cozy.Row(8);
             presets.style.justifyContent = Justify.Center;
             presets.style.marginTop = 10;
-            presets.Add(Cozy.Button("Abrir todos", () => SetClosed(0), Cozy.CreamDark, 13f));
-            presets.Add(Cozy.Button("Fechar todos", () =>
+            presets.Add(Cozy.Btn("Abrir todas", () => SetClosed(0), small: true));
+            presets.Add(Cozy.Btn("Fechar todas", () =>
             {
                 ushort all = 0;
                 foreach (byte d in PartCatalog.Sides) all |= (ushort)(1 << d);
                 SetClosed(all);
-            }, Cozy.CreamDark, 13f));
+            }, small: true));
             Add(presets);
         }
 
@@ -164,7 +165,7 @@ namespace Hearth.Client
                 closed ? Cozy.CreamDark : Cozy.Sage, 13f);
             b.style.width = 120;
             b.style.height = 60;
-            b.tooltip = closed ? "Clique para abrir este lado" : "Clique para fechar este lado";
+            b.tooltip = closed ? "Abrir conexão" : "Fechar conexão";
             return b;
         }
 

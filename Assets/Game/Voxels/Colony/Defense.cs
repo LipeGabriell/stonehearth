@@ -26,13 +26,29 @@ namespace Hearth.Village
         public bool Alert;
     }
 
-    /// <summary>The orcs' camp, somewhere out in the wild: it sends raids now and then, always
-    /// announced ahead, stronger as the village grows but with a cap.</summary>
+    /// <summary>Only a sighting can mobilize the camp. NextRaid also bounds its recovery time.</summary>
     public struct OrcCamp : IComponentData
     {
         public int2 Location;
         public double NextRaid;
         public int Raids;
+        public bool Built;
+        public bool Provoked;
+        public bool RequestedLoad;
+        public bool Cleared;
+    }
+
+    /// <summary>Set on the colony when raiders overrun and capture the banner: game over.</summary>
+    public struct ColonyDefeat : IComponentData
+    {
+        public double At;
+    }
+
+    /// <summary>An orc patrolling around its camp from day 1, giving visible presence in the world.</summary>
+    public struct OrcPatrol : IComponentData
+    {
+        public int2 Home;
+        public float Angle;
     }
 
     /// <summary>A raid on its way: when it arrives, how many, and whether the chief comes.</summary>
@@ -63,6 +79,9 @@ namespace Hearth.Village
         public int LootCount;
         public double StunnedUntil;
         public float WorkTimer;
+        public float Stride, CaptureSeconds;
+        public bool Moving;
+        public double StrikeUntil;
         public int Next;
         public bool HasPath;
         public double RepathAt;
@@ -158,6 +177,7 @@ namespace Hearth.Village
         public const float RaiderSpeed = 3.2f;
         /// <summary>Hours of warning before a raid (more with a lookout on watch, up to three times).</summary>
         public const float WarningHours = 6f;
+        public const float BannerHoldSeconds = 12f;
 
         public static float Attack(Profession p) => p switch
         {
@@ -185,11 +205,10 @@ namespace Hearth.Village
         /// and beats it in a few seconds.</summary>
         public static float WoundRate(float attack, float defense, int stamina) => Hit(attack, defense) / (math.max(1, stamina) * 6f);
 
-        /// <summary>Raiders in a raid: grows with the village's days and people, capped; a third more
-        /// in a challenging world.</summary>
-        public static int Strength(int day, int villagers, Difficulty d)
+        /// <summary>The camp learns from raids it has launched. Civilian growth does not raise danger.</summary>
+        public static int Strength(int raids, Difficulty d)
         {
-            int s = 1 + day / 8 + villagers / 8;
+            int s = 1 + raids / 2;
             if (d == Difficulty.Challenging) s = (int)math.ceil(s * 1.5f);
             return math.clamp(s, 1, d == Difficulty.Challenging ? 9 : 6);
         }
@@ -223,7 +242,7 @@ namespace Hearth.Village
 
         public static bool RaidersAround(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(Raider));
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<OrcPatrol>());
             return !q.IsEmpty;
         }
 
@@ -396,11 +415,26 @@ namespace Hearth.Village
         /// <summary>Send every fighter who can go to the camp to bring the captives back. They are away
         /// half a day; enough of them (against the camp's strength) and the captives come home with
         /// them, and the camp needs longer before it raids again.</summary>
-        public static bool SendRescue(EntityManager em, out string why)
+        public static bool SendRescue(EntityManager em, out string why) => SendParty(em, false, out why);
+        public static bool ClearCamp(EntityManager em, out string why) => SendParty(em, true, out why);
+        public static int ClearanceStrength(EntityManager em) => CampStrength(em) + 3;
+
+        static bool SendParty(EntityManager em, bool clear, out string why)
         {
             why = null;
-            if (Captives(em).Count == 0) { why = "ninguém está com os orcs"; return false; }
             Entity colony = Colony.Ensure(em);
+            if (!clear && Captives(em).Count == 0) { why = "ninguém está com os orcs"; return false; }
+            if (clear)
+            {
+                if (!em.HasComponent<OrcCamp>(colony) || !em.GetComponentData<OrcCamp>(colony).Built ||
+                    em.GetComponentData<OrcCamp>(colony).Cleared)
+                { why = "não há acampamento ativo"; return false; }
+                if (RaidersAround(em) || em.HasComponent<RaidWarning>(colony))
+                { why = "defenda a vila primeiro"; return false; }
+            }
+            using (var q = em.CreateEntityQuery(typeof(Away)))
+            using (var sent = q.ToComponentDataArray<Away>(Allocator.Temp))
+                foreach (var a in sent) if (a.Rescue) { why = "já há um grupo a caminho"; return false; }
             double now = em.GetComponentData<WorldTime>(colony).Seconds;
             var party = new List<Entity>();
             using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody)))
@@ -409,10 +443,17 @@ namespace Hearth.Village
                     if (Professions.Fights(em.GetComponentData<Villager>(v).Profession) && !em.HasComponent<KnockedOut>(v)
                         && !em.HasComponent<Away>(v) && !em.HasComponent<Captive>(v)) party.Add(v);
             if (party.Count == 0) { why = "não há lutadores para mandar"; return false; }
+            if (clear)
+            {
+                int strength = 0;
+                foreach (Entity member in party) strength += Rescuer(em, member);
+                if (strength < ClearanceStrength(em))
+                { why = $"força insuficiente ({strength}/{ClearanceStrength(em)})"; return false; }
+            }
             foreach (Entity v in party)
             {
                 int3 at = em.GetComponentData<VillagerBody>(v).Feet;
-                em.AddComponentData(v, new Away { ReturnAt = now + Combat.RescueDays * WorldTime.DayLength, Gate = at, Rescue = true });
+                em.AddComponentData(v, new Away { ReturnAt = now + Combat.RescueDays * WorldTime.DayLength, Gate = at, Rescue = true, ClearCamp = clear });
                 em.SetComponentData(v, new PathState());
             }
             ColonyLog.Post(em, $"{party.Count} {(party.Count == 1 ? "lutador partiu" : "lutadores partiram")} para o acampamento orc. Voltam em umas {Combat.RescueDays * 24f:0} horas.", MessageKind.Danger);
@@ -423,9 +464,8 @@ namespace Hearth.Village
         public static int CampStrength(EntityManager em)
         {
             Entity colony = Colony.Ensure(em);
-            int people;
-            using (var q = em.CreateEntityQuery(typeof(Villager))) people = q.CalculateEntityCount();
-            return Combat.Strength(em.GetComponentData<WorldTime>(colony).Day, people, Rules(em).Difficulty);
+            int raids = em.HasComponent<OrcCamp>(colony) ? em.GetComponentData<OrcCamp>(colony).Raids : 0;
+            return Combat.Strength(raids, Rules(em).Difficulty);
         }
 
         /// <summary>The rescue party is back (when the first one's time is up, all of them come home
@@ -440,7 +480,8 @@ namespace Hearth.Village
             if (!party.Contains(v)) party.Add(v);
             int power = 0;
             foreach (Entity e in party) power += Rescuer(em, e);
-            int needed = CampStrength(em);
+            bool clear = em.HasComponent<Away>(v) && em.GetComponentData<Away>(v).ClearCamp;
+            int needed = clear ? ClearanceStrength(em) : CampStrength(em);
             List<Entity> captives = Captives(em);
             bool won = power >= needed;
             foreach (Entity e in party)
@@ -456,10 +497,35 @@ namespace Hearth.Village
                 n.Health = math.min(n.Health, 0.3f);
                 em.SetComponentData(e, n);
             }
-            if (captives.Count == 0) return;
+            if (clear && won)
+            {
+                Entity home = Colony.Ensure(em);
+                if (em.HasComponent<OrcCamp>(home))
+                {
+                    OrcCamp baseCamp = em.GetComponentData<OrcCamp>(home);
+                    baseCamp.Cleared = true;
+                    baseCamp.Provoked = false;
+                    em.SetComponentData(home, baseCamp);
+                }
+                if (em.HasComponent<RaidWarning>(home)) em.RemoveComponent<RaidWarning>(home);
+                using var patrol = em.CreateEntityQuery(typeof(OrcPatrol), typeof(Raider));
+                em.DestroyEntity(patrol);
+                ColonyLog.Post(em, "Os orcs abandonaram o acampamento. As rotas próximas estão livres.", MessageKind.Goal);
+            }
+            if (captives.Count == 0)
+            {
+                if (clear && !won) ColonyLog.Post(em, "O grupo voltou ferido. O acampamento ainda está ocupado.", MessageKind.Danger);
+                return;
+            }
             if (won)
             {
                 foreach (Entity c in captives) Release(em, c);
+                double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+                foreach (Entity rescuer in party)
+                {
+                    Deeds.Add(em, rescuer, DeedKind.Rescued);
+                    Thoughts.Add(em, rescuer, ThoughtKind.BroughtCaptivesHome, now);
+                }
                 Milestones.MarkRescue(em);
                 TownStances.OnVictory(em);
                 Entity colony = Colony.Ensure(em);
@@ -469,7 +535,7 @@ namespace Hearth.Village
                     camp.NextRaid += 2.0 * WorldTime.DayLength;
                     em.SetComponentData(colony, camp);
                 }
-                ColonyLog.Post(em, $"O resgate deu certo! {captives.Count} {(captives.Count == 1 ? "aldeão voltou" : "aldeões voltaram")} do acampamento orc, e os orcs vão demorar a voltar.", MessageKind.Goal);
+                ColonyLog.Post(em, $"{captives.Count} {(captives.Count == 1 ? "morador voltou" : "moradores voltaram")} em segurança.", MessageKind.Goal);
             }
             else ColonyLog.Post(em, $"O resgate falhou: o acampamento era forte demais ({power} contra {needed}). Pague o resgate ou mande mais lutadores.", MessageKind.Danger);
         }
@@ -495,6 +561,7 @@ namespace Hearth.Village
         Random _random = new Random(6151);
         readonly List<int3> _goals = new List<int3>();
         readonly List<int3> _path = new List<int3>();
+        readonly List<(Entity entity, int3 from, int3 to)> _patrolRoutes = new();
 
         protected override void OnCreate()
         {
@@ -513,9 +580,17 @@ namespace Hearth.Village
             double now = time.Seconds;
             DefenseRules rules = Defense.Rules(em);
             int3 banner = SystemAPI.GetSingleton<ColonyBanner>().Cell;
+            if (em.HasComponent<ColonyDefeat>(colony)) return;
 
-            if (rules.Difficulty != Difficulty.Peaceful) Schedule(colony, banner, time, rules);
+            if (rules.Difficulty != Difficulty.Peaceful &&
+                (!em.HasComponent<OrcCamp>(colony) || !em.GetComponentData<OrcCamp>(colony).Cleared))
+            {
+                Schedule(colony, banner, time, rules);
+                MaintainCampAndPatrols(colony, rules);
+            }
+            _patrolRoutes.Clear();
             UpdateRaiders(colony, banner, dt, now);
+            if (_patrolRoutes.Count > 0 && !em.HasComponent<ColonyDefeat>(colony)) RoutePatrols();
             RecoverKnockedOut(now);
             UpdateCaptives(now);
         }
@@ -528,29 +603,39 @@ namespace Hearth.Village
             double now = time.Seconds;
             if (!em.HasComponent<OrcCamp>(colony))
             {
+                var cfg = SystemAPI.GetSingleton<VoxelWorldConfig>();
+                int2 size = cfg.WorldSizeInColumns * cfg.SubchunkSize.xz;
+                var terrain = VoxelWorldBootstrap.TerrainContextOf(em);
                 float angle = _random.NextFloat(0f, 6.283f);
-                var at = (int2)math.round(banner.xz + new float2(math.cos(angle), math.sin(angle)) * 150f);
-                em.AddComponentData(colony, new OrcCamp { Location = at, NextRaid = now + Combat.DaysBetween(rules.Difficulty, ref _random) * TownStances.RaidSpacing(em) * WorldTime.DayLength });
+                int radius = math.min(74, math.cmin(size) / 3);
+                for (int i = 0; i < 24; i++, angle += 2.4f)
+                {
+                    var at = banner.xz + (int2)math.round(new float2(math.cos(angle), math.sin(angle)) * radius);
+                    if (math.any(at < 5) || math.any(at >= size - 5)) continue;
+                    if (TerrainGenerator.Column(at.x, at.y, terrain).HasWater) continue;
+                    em.AddComponentData(colony, new OrcCamp { Location = at });
+                    return;
+                }
                 return;
             }
             OrcCamp camp = em.GetComponentData<OrcCamp>(colony);
+            if (!camp.Provoked && !em.HasComponent<RaidWarning>(colony)) return;
             // Seen coming earlier from high up: a lookout on watch.
             float hour = WorldTime.DayLength / 24f;
             bool soon = !em.HasComponent<RaidWarning>(colony) && now >= camp.NextRaid - Combat.WarningHours * Lookouts.MostWarningFactor * hour;
             float warn = Combat.WarningHours * (soon ? WatchFactor() : 1f) * hour;
             if (soon && now >= camp.NextRaid - warn)
             {
-                int people;
-                using (var q = em.CreateEntityQuery(typeof(Villager))) people = q.CalculateEntityCount();
                 var w = new RaidWarning
                 {
                     ArriveAt = math.max(camp.NextRaid, now + warn),
-                    Strength = Combat.Strength(time.Day, people, rules.Difficulty),
+                    Strength = Combat.Strength(camp.Raids, rules.Difficulty),
                     Chief = (camp.Raids + 1) % 3 == 0,
                 };
                 em.AddComponentData(colony, w);
                 float hours = (float)((w.ArriveAt - now) / (WorldTime.DayLength / 24.0));
-                ColonyLog.Post(em, $"Batedores avisam: {w.Strength} {(w.Strength == 1 ? "orc vem" : "orcs vêm")} em umas {hours:0} horas{(w.Chief ? ", com o chefe" : "")}. Guardas a postos, ou pague o pedágio.", MessageKind.Danger);
+                ColonyLog.Post(em, $"Batedores avisam: {w.Strength} {(w.Strength == 1 ? "orc vem" : "orcs vêm")} em umas {hours:0} horas. " +
+                    (w.Chief ? "O chefe também vem tomar o estandarte. Se conseguir, a vila cai!" : "Guardas a postos, ou pague o pedágio."), MessageKind.Danger);
                 return;
             }
             if (em.HasComponent<RaidWarning>(colony))
@@ -560,6 +645,7 @@ namespace Hearth.Village
                 em.RemoveComponent<RaidWarning>(colony);
                 SpawnRaid(camp, banner, w);
                 camp.Raids++;
+                camp.Provoked = false;
                 camp.NextRaid = now + Combat.DaysBetween(rules.Difficulty, ref _random) * TownStances.RaidSpacing(em) * WorldTime.DayLength;
                 em.SetComponentData(colony, camp);
             }
@@ -630,6 +716,66 @@ namespace Hearth.Village
             return e;
         }
 
+        /// <summary>Builds a simple physical orc camp at camp.Location when loaded, and keeps 2 patrols roaming.</summary>
+        void MaintainCampAndPatrols(Entity colony, DefenseRules rules)
+        {
+            EntityManager em = EntityManager;
+            if (!em.HasComponent<OrcCamp>(colony)) return;
+            OrcCamp camp = em.GetComponentData<OrcCamp>(colony);
+            VoxelReader world = VoxelReader.Create(em);
+            using var pq = em.CreateEntityQuery(typeof(OrcPatrol), typeof(Raider));
+            int patrols = pq.CalculateEntityCount();
+            if (camp.Built && camp.RequestedLoad && patrols >= 2) return;
+            var ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            int y = TerrainGenerator.SurfaceHeight(camp.Location.x, camp.Location.y, ctx) + 1;
+            if (!Nav.TryStandNear(ref world, camp.Location, y, 12, out int3 center))
+            {
+                if (!camp.RequestedLoad)
+                {
+                    camp.RequestedLoad = true;
+                    em.SetComponentData(colony, camp);
+                    VoxelWorldConfig cfg = SystemAPI.GetSingleton<VoxelWorldConfig>();
+                    int2 col = new int2(
+                        (int)math.floor((float)camp.Location.x / cfg.SubchunkSize.x),
+                        (int)math.floor((float)camp.Location.y / cfg.SubchunkSize.z));
+                    VoxelWorldBootstrap.RequestLoadAroundSurface(em, cfg, col - 1, col + 1, 1);
+                }
+                return;
+            }
+
+            if (camp.Built && patrols >= 2)
+            {
+                camp.RequestedLoad = true;
+                em.SetComponentData(colony, camp);
+                return;
+            }
+            if (!camp.Built)
+            {
+                camp.Built = true;
+                em.SetComponentData(colony, camp);
+                DynamicBuffer<VoxelEditRequest> edits = em.GetBuffer<VoxelEditRequest>(SystemAPI.GetSingletonEntity<VoxelWorldState>());
+                // Campfire ring + palisade posts so the camp is visually recognizable on the map.
+                edits.Add(new VoxelEditRequest { Voxel = center, Block = BlockIds.Stone });
+                for (int dx = -3; dx <= 3; dx += 3)
+                for (int dz = -3; dz <= 3; dz += 3)
+                {
+                    if (dx == 0 && dz == 0) continue;
+                    edits.Add(new VoxelEditRequest { Voxel = center + new int3(dx, 0, dz), Block = BlockIds.Log });
+                    edits.Add(new VoxelEditRequest { Voxel = center + new int3(dx, 1, dz), Block = BlockIds.Log });
+                }
+                ColonyLog.Post(em, "Batedores localizaram um acampamento orc na região.", MessageKind.Danger, center);
+            }
+
+            for (int i = patrols; i < 2; i++)
+            {
+                float a = _random.NextFloat(0f, 6.283f);
+                int2 offset = (int2)math.round(new float2(math.cos(a), math.sin(a)) * 8f);
+                if (!Nav.TryStandNear(ref world, camp.Location + offset, center.y, 8, out int3 spot)) continue;
+                Entity p = Spawn(spot, RaiderKind.Raider);
+                em.AddComponentData(p, new OrcPatrol { Home = camp.Location, Angle = a });
+            }
+        }
+
         // ------------------------------------------------------------------ raiders
 
         void UpdateRaiders(Entity colony, int3 banner, float dt, double now)
@@ -642,6 +788,10 @@ namespace Hearth.Village
                 return;
             }
             using NativeArray<Entity> raiders = q.ToEntityArray(Allocator.Temp);
+            bool hasActiveRaid = false;
+            foreach (Entity re in raiders)
+                if (!em.HasComponent<OrcPatrol>(re)) { hasActiveRaid = true; break; }
+            if (!hasActiveRaid) CleanUpRaidEdits(colony);
             VoxelReader world = VoxelReader.Create(em);
             var fighters = new List<(Entity v, float3 at, Profession p, Equipment gear)>();
             _standing.Clear();
@@ -679,6 +829,9 @@ namespace Hearth.Village
             foreach (Entity e in raiders)
             {
                 Raider r = em.GetComponentData<Raider>(e);
+                float3 before = r.Position;
+                r.Moving = false;
+                bool stunned = now < r.StunnedUntil;
 
                 // The fight: every fighter in reach hits; the raider hits back those in melee reach.
                 bool hurt = false, engaged = false;
@@ -691,8 +844,9 @@ namespace Hearth.Village
                     r.Health -= Combat.Hit(Combat.Attack(f.p), Combat.RaiderDefense(r.Kind)) * dt;
                     r.StruckBy = f.v;
                     hurt = true;
-                    if (d <= Combat.MeleeReach && em.Exists(f.v) && !em.HasComponent<KnockedOut>(f.v))
+                    if (!stunned && d <= Combat.MeleeReach && em.Exists(f.v) && !em.HasComponent<KnockedOut>(f.v))
                     {
+                        FaceAndStrike(ref r, f.at, now);
                         engaged = true; // a fighter on it in melee: it stands and fights
                         VillagerNeeds n = em.GetComponentData<VillagerNeeds>(f.v);
                         Villager fv = em.GetComponentData<Villager>(f.v);
@@ -710,7 +864,7 @@ namespace Hearth.Village
                     hurt = true;
                 }
                 // No fighter at hand: it hits whoever else stands within reach.
-                if (!hurt && r.State == RaiderState.Approach) HitBystander(r, dt, now);
+                if (!hurt && !stunned && r.State == RaiderState.Approach) HitBystander(ref r, dt, now);
                 if (r.Health <= 0f)
                 {
                     Defeated(e, r, now);
@@ -729,17 +883,28 @@ namespace Hearth.Village
                 }
 
                 // Snares and traps: whoever steps in one is down for a while.
-                if (now < r.StunnedUntil) { em.SetComponentData(e, r); continue; }
+                if (hurt || engaged || stunned) r.CaptureSeconds = 0f;
+                if (stunned) { em.SetComponentData(e, r); continue; }
                 if (TrapAt(r.Feet))
                 {
+                    r.CaptureSeconds = 0f;
                     r.StunnedUntil = now + 10.0;
                     em.SetComponentData(e, r);
                     continue;
                 }
 
                 if (engaged) { em.SetComponentData(e, r); continue; } // held in the fight
-                if (!Hunt(e, ref r, dt, now, ref world, fighters))
+                if (em.HasComponent<OrcPatrol>(e))
+                    PatrolWalk(e, ref r, colony, dt, now, ref world);
+                else if (r.Kind == RaiderKind.Chief && r.State == RaiderState.Approach)
+                {
+                    if (TakeBanner(e, ref r, colony, banner, hurt, dt, now, ref world)) return;
+                }
+                else if (!Hunt(e, ref r, dt, now, ref world, fighters))
                     Walk(e, ref r, colony, banner, dt, now, ref world);
+                float distance = math.distance(before, r.Position);
+                r.Moving = distance > 0.0001f;
+                r.Stride += distance * 3.4f;
                 if (r.Carrying != Entity.Null && em.Exists(r.Carrying))
                 {
                     // The captive goes where the captor goes.
@@ -769,7 +934,7 @@ namespace Hearth.Village
         readonly List<(Entity v, float3 at)> _fallen = new List<(Entity, float3)>();
 
         /// <summary>An orc with no fighter on it hits the nearest villager standing within reach.</summary>
-        void HitBystander(in Raider r, float dt, double now)
+        void HitBystander(ref Raider r, float dt, double now)
         {
             EntityManager em = EntityManager;
             Entity best = Entity.Null;
@@ -780,10 +945,18 @@ namespace Hearth.Village
                 if (d <= bestD && em.Exists(p.v) && !em.HasComponent<KnockedOut>(p.v)) { bestD = d; best = p.v; }
             }
             if (best == Entity.Null) return;
+            FaceAndStrike(ref r, em.GetComponentData<VillagerBody>(best).Position, now);
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(best);
             n.Health -= Combat.WoundRate(Combat.RaiderAttack(r.Kind), 1f, em.GetComponentData<Villager>(best).Stats.MaxHealth) * dt;
             if (n.Health <= 0.1f) { n.Health = 0.1f; em.SetComponentData(best, n); Defense.KnockDown(em, best, now); }
             else em.SetComponentData(best, n);
+        }
+
+        static void FaceAndStrike(ref Raider r, float3 target, double now)
+        {
+            float3 delta = target - r.Position;
+            r.Heading = math.atan2(delta.x, delta.z);
+            r.StrikeUntil = now + 0.35;
         }
 
         /// <summary>Is a fighter standing near this fallen villager?</summary>
@@ -958,6 +1131,145 @@ namespace Hearth.Village
             em.DestroyEntity(e);
         }
 
+        // Only a chief occupies the banner. A looter walking past it cannot end the game.
+        bool TakeBanner(Entity e, ref Raider r, Entity colony, int3 banner, bool hurt, float dt, double now, ref VoxelReader world)
+        {
+            EntityManager em = EntityManager;
+            if (math.distance(r.Position, VillagerBody.Centre(banner)) > 1.5f)
+            {
+                r.CaptureSeconds = 0f;
+                var steps = em.GetBuffer<RaiderStep>(e);
+                if (!r.HasPath || r.Next >= steps.Length || now >= r.RepathAt)
+                {
+                    _goals.Clear();
+                    _goals.Add(banner);
+                    r.RepathAt = now + 3.0;
+                    if (!FindPath(r.Feet, ref world, steps, ref r))
+                    {
+                        r.State = RaiderState.Flee;
+                        r.HasPath = false;
+                        return false;
+                    }
+                }
+                Step(ref r, steps, dt);
+                return false;
+            }
+            if (hurt) return false;
+            if (r.CaptureSeconds == 0f)
+                ColonyLog.Post(em, $"O chefe está tomando o estandarte! Interrompa a captura em {Combat.BannerHoldSeconds:0} segundos.", MessageKind.Danger, banner);
+            r.CaptureSeconds += dt;
+            if (r.CaptureSeconds < Combat.BannerHoldSeconds) return false;
+            em.SetComponentData(e, r);
+            em.AddComponentData(colony, new ColonyDefeat { At = now });
+            ColonyClock clock = em.GetComponentData<ColonyClock>(colony);
+            clock.TimeScale = 0f;
+            em.SetComponentData(colony, clock);
+            ColonyLog.Post(em, "O estandarte foi tomado pelos orcs. A vila caiu.", MessageKind.Danger, banner);
+            return true;
+        }
+
+        void RoutePatrols()
+        {
+            int count = _patrolRoutes.Count;
+            if (count == 1)
+            {
+                var route = _patrolRoutes[0];
+                if (!EntityManager.HasComponent<OrcPatrol>(route.entity)) return;
+                VoxelReader world = VoxelReader.Create(EntityManager);
+                var steps = EntityManager.GetBuffer<RaiderStep>(route.entity);
+                var raider = EntityManager.GetComponentData<Raider>(route.entity);
+                _goals.Clear();
+                _goals.Add(route.to);
+                steps.Clear();
+                raider.HasPath = FindPath(route.from, ref world, steps, ref raider);
+                EntityManager.SetComponentData(route.entity, raider);
+                return;
+            }
+            using var inputs = new NativeArray<NavBatchRequest>(count, Allocator.TempJob);
+            using var destinations = new NativeArray<int3>(count, Allocator.TempJob);
+            using var paths = new NativeArray<int3>(count * NavBatch.DefaultMaxPathLength, Allocator.TempJob);
+            using var results = new NativeArray<NavBatchResult>(count, Allocator.TempJob);
+            var requests = inputs;
+            var goals = destinations;
+            for (int i = 0; i < count; i++)
+            {
+                requests[i] = new NavBatchRequest { Start = _patrolRoutes[i].from, GoalOffset = i, GoalCount = 1 };
+                goals[i] = _patrolRoutes[i].to;
+            }
+            var view = VoxelReader.Create(EntityManager).ForJobs(GetBufferLookup<VoxelCell>(true));
+            NavBatch.Schedule(view, inputs, destinations, paths, results, dependency: Dependency).Complete();
+            for (int i = 0; i < count; i++)
+            {
+                Entity e = _patrolRoutes[i].entity;
+                if (!EntityManager.HasComponent<OrcPatrol>(e)) continue;
+                var result = results[i];
+                Raider r = EntityManager.GetComponentData<Raider>(e);
+                var steps = EntityManager.GetBuffer<RaiderStep>(e);
+                steps.Clear();
+                for (int j = 0; j < result.PathLength; j++)
+                    steps.Add(new RaiderStep { Cell = paths[result.PathOffset + j] });
+                r.Next = 0;
+                r.HasPath = result.Found != 0;
+                EntityManager.SetComponentData(e, r);
+            }
+        }
+
+        /// <summary>Patrols circle their camp and react if they spot a villager nearby.</summary>
+        void PatrolWalk(Entity e, ref Raider r, Entity colony, float dt, double now, ref VoxelReader world)
+        {
+            EntityManager em = EntityManager;
+            OrcPatrol p = em.GetComponentData<OrcPatrol>(e);
+            DynamicBuffer<RaiderStep> steps = em.GetBuffer<RaiderStep>(e);
+
+            // Spot nearby villagers: provoke camp and chase.
+            Entity seen = Entity.Null;
+            float bestD = 14f;
+            int3 seenCell = default;
+            foreach (var s in _standing)
+            {
+                float d = math.distance(s.at, r.Position);
+                if (d < bestD) { bestD = d; seen = s.v; seenCell = (int3)math.floor(s.at); }
+            }
+            if (seen != Entity.Null)
+            {
+                if (em.HasComponent<OrcCamp>(colony))
+                {
+                    OrcCamp camp = em.GetComponentData<OrcCamp>(colony);
+                    if (!camp.Provoked && !em.HasComponent<RaidWarning>(colony) && now >= camp.NextRaid)
+                    {
+                        camp.Provoked = true;
+                        camp.NextRaid = now + WorldTime.DayLength * 0.5;
+                        em.SetComponentData(colony, camp);
+                        ColonyLog.Post(em, "Uma patrulha avistou nossos moradores. Os orcs estão se reunindo.", MessageKind.Danger, seenCell);
+                    }
+                }
+                if (now >= r.RepathAt)
+                {
+                    r.RepathAt = now + 1.5;
+                    _patrolRoutes.Add((e, r.Feet, seenCell));
+                    return;
+                }
+                Step(ref r, steps, dt);
+                return;
+            }
+
+            // Otherwise roam around camp.Location.
+            if (!r.HasPath || r.Next >= steps.Length)
+            {
+                if (now < r.RepathAt) return;
+                r.RepathAt = now + 1.0;
+                p.Angle += 0.9f;
+                em.SetComponentData(e, p);
+                int2 targetXZ = p.Home + (int2)math.round(new float2(math.cos(p.Angle), math.sin(p.Angle)) * 12f);
+                if (Nav.TryStandNear(ref world, targetXZ, r.Feet.y, 10, out int3 goal))
+                {
+                    _patrolRoutes.Add((e, r.Feet, goal));
+                    return;
+                }
+            }
+            Step(ref r, steps, dt);
+        }
+
         /// <summary>To the nearest pile with something in it; there, take what it can carry; then back
         /// home and away. With no way in: a climber puts up a ladder, a digger opens the wall,
         /// anyone else gives up and goes.</summary>
@@ -1093,7 +1405,11 @@ namespace Hearth.Village
             int3 face = wall - (int3)math.round(dir);
             face.y = r.Feet.y;
             Entity colony = Colony.Ensure(em);
-            if (!em.HasBuffer<RaidEdit>(colony)) em.AddBuffer<RaidEdit>(colony);
+            if (!em.HasBuffer<RaidEdit>(colony))
+            {
+                em.AddBuffer<RaidEdit>(colony);
+                edits = em.GetBuffer<VoxelEditRequest>(SystemAPI.GetSingletonEntity<VoxelWorldState>());
+            }
             for (int y = face.y; y <= top + 1; y++)
             {
                 var v = new int3(face.x, y, face.z);
@@ -1114,7 +1430,8 @@ namespace Hearth.Village
             DynamicBuffer<VoxelEditRequest> edits = em.GetBuffer<VoxelEditRequest>(SystemAPI.GetSingletonEntity<VoxelWorldState>());
             VoxelReader world = VoxelReader.Create(em);
             foreach (RaidEdit e in placed)
-                if (world.Block(e.Voxel) == BlockIds.Ladder) edits.Add(new VoxelEditRequest { Voxel = e.Voxel, Block = BlockIds.Air });
+                if (!world.IsLoaded(e.Voxel)) em.GetBuffer<RaidEdit>(colony).Add(e);
+                else if (world.Block(e.Voxel) == BlockIds.Ladder) edits.Add(new VoxelEditRequest { Voxel = e.Voxel, Block = BlockIds.Air });
         }
 
         // ------------------------------------------------------------------ the knocked down

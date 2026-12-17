@@ -1,0 +1,185 @@
+using Hearth.Voxels;
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Jobs;
+using Unity.Mathematics;
+
+namespace Hearth.Village
+{
+    struct CartRouteRequest
+    {
+        public int3 Start, End;
+    }
+
+    struct CartSurface
+    {
+        public const int Blocked = int.MinValue;
+        public VoxelWorldConfig Config;
+        public WorldMap Map;
+        public BlobAssetReference<BlockDefinitionsBlob> Blocks;
+        public NativeHashMap<VoxelDeltaKey, ushort> Edits;
+        public NativeHashMap<int3, Entity> Loaded;
+        public NativeHashMap<VoxelDeltaKey, byte> WaterKept;
+
+        public BufferLookup<VoxelCell> Cells;
+        public BufferLookup<WaterCell> Water;
+
+        public int Height(int2 xz, int near)
+        {
+            if (math.any(xz < 0) || math.any(xz >= Config.WorldSizeInColumns * Config.SubchunkSize.xz)) return Blocked;
+            TerrainColumn column = TerrainGenerator.Column(xz.x, xz.y, TerrainContext.For(Config.Seed, Map));
+            int floor = near == Blocked ? column.TopHeight - 2 : near - 2;
+            int top = near == Blocked ? column.TopHeight + 5 : near;
+            for (int y = floor; y <= top; y++)
+            {
+                int3 support = new int3(xz.x, y, xz.y);
+                if (y < Config.MinY || y + 2 >= Config.MaxY || !Solid(support, column)) continue;
+                if (Clear(support + new int3(0, 1, 0), column) && Clear(support + new int3(0, 2, 0), column)) return y + 1;
+            }
+            return Blocked;
+        }
+
+        public bool Standable(int3 feet)
+        {
+            if (!VoxelMath.IsVoxelInWorld(feet, Config) || feet.y <= Config.MinY || feet.y + 1 >= Config.MaxY) return false;
+            TerrainColumn column = TerrainGenerator.Column(feet.x, feet.z, TerrainContext.For(Config.Seed, Map));
+            return Solid(feet - new int3(0, 1, 0), column) && Clear(feet, column) && Clear(feet + new int3(0, 1, 0), column);
+        }
+
+        bool Clear(int3 at, in TerrainColumn column)
+        {
+            if (Solid(at, column)) return false;
+            var key = Key(at);
+            if (Loaded.TryGetValue(key.Subchunk, out Entity e) && Water.HasBuffer(e))
+            {
+                DynamicBuffer<WaterCell> water = Water[e];
+                return key.LocalIndex >= water.Length || water[key.LocalIndex].Amount == 0;
+            }
+            if (WaterKept.TryGetValue(key, out byte amount)) return amount == 0;
+            return TerrainGenerator.WaterAt(at.y, column) == 0;
+        }
+
+        bool Solid(int3 at, in TerrainColumn column)
+        {
+            var key = Key(at);
+            ushort block;
+            if (Loaded.TryGetValue(key.Subchunk, out Entity e) && Cells.HasBuffer(e))
+                block = Cells[e][key.LocalIndex].Block;
+            else if (!Edits.TryGetValue(key, out block))
+                block = TerrainGenerator.BlockAt(at.y, column, Config.MinY);
+            return block < Blocks.Value.Blocks.Length && Blocks.Value.Blocks[block].IsSolid && block != BlockIds.Scaffold;
+        }
+
+        VoxelDeltaKey Key(int3 at)
+        {
+            int3 sub = VoxelMath.WorldToSubchunk(at, Config.SubchunkSize);
+            return new VoxelDeltaKey(sub, VoxelMath.LocalIndex(at - sub * Config.SubchunkSize, Config.SubchunkSize));
+        }
+    }
+
+    [BurstCompile]
+    struct CartRouteJob : IJobParallelFor
+    {
+        public const int MaxRoute = 1024;
+        const int SearchBudget = 10000;
+        [ReadOnly] public CartSurface Surface;
+        [ReadOnly] public NativeArray<CartRouteRequest> Requests;
+        [NativeDisableParallelForRestriction] public NativeArray<int3> Paths;
+        public NativeArray<int> Lengths;
+
+        struct Node
+        {
+            public int3 Previous;
+            public int Cost;
+        }
+
+        struct Candidate
+        {
+            public int3 At;
+            public int Cost, Score;
+        }
+
+        public void Execute(int index)
+        {
+            CartRouteRequest req = Requests[index];
+            if (!Surface.Standable(req.Start) || !Surface.Standable(req.End)) return;
+            using var allocatedNodes = new NativeHashMap<int3, Node>(SearchBudget * 2, Allocator.Temp);
+            var nodes = allocatedNodes;
+            using var open = new NativeList<Candidate>(512, Allocator.Temp);
+            nodes.Add(req.Start, new Node { Previous = req.Start });
+            Push(open, new Candidate { At = req.Start, Score = Estimate(req.Start, req.End) });
+            int found = 0;
+            while (open.Length > 0 && found++ < SearchBudget)
+            {
+                Candidate current = Pop(open);
+                if (nodes[current.At].Cost != current.Cost) continue;
+                if (current.At.Equals(req.End))
+                {
+                    WritePath(index, current.At, req.Start, nodes);
+                    return;
+                }
+                for (int direction = 0; direction < 4; direction++)
+                {
+                    int sign = direction >= 2 ? -1 : 1;
+                    int3 next = current.At + (direction % 2 == 0 ? new int3(sign, 0, 0) : new int3(0, 0, sign));
+                    next.y = Surface.Height(next.xz, current.At.y);
+                    if (next.y == CartSurface.Blocked || !Outposts.CanCartStep(current.At, next)) continue;
+                    int cost = current.Cost + 10 + 3 * math.abs(next.y - current.At.y);
+                    if (nodes.TryGetValue(next, out Node prior) && prior.Cost <= cost) continue;
+                    nodes[next] = new Node { Previous = current.At, Cost = cost };
+                    Push(open, new Candidate { At = next, Cost = cost, Score = cost + Estimate(next, req.End) });
+                }
+            }
+        }
+
+        static int Estimate(int3 a, int3 b) => 15 * math.csum(math.abs(a.xz - b.xz)) + 3 * math.abs(a.y - b.y);
+
+        void WritePath(int index, int3 end, int3 start, NativeHashMap<int3, Node> nodes)
+        {
+            int length = 1;
+            for (int3 at = end; !at.Equals(start); at = nodes[at].Previous)
+                if (++length > MaxRoute) return;
+            Lengths[index] = length;
+            int offset = index * MaxRoute;
+            for (int i = length - 1; i >= 0; i--)
+            {
+                Paths[offset + i] = end;
+                end = nodes[end].Previous;
+            }
+        }
+
+        static void Push(NativeList<Candidate> heap, Candidate item)
+        {
+            int i = heap.Length;
+            heap.Add(item);
+            while (i > 0)
+            {
+                int parent = (i - 1) / 2;
+                if (heap[parent].Score <= item.Score) break;
+                heap[i] = heap[parent];
+                i = parent;
+            }
+            heap[i] = item;
+        }
+
+        static Candidate Pop(NativeList<Candidate> heap)
+        {
+            Candidate best = heap[0];
+            Candidate item = heap[heap.Length - 1];
+            heap.RemoveAt(heap.Length - 1);
+            int i = 0;
+            while (i * 2 + 1 < heap.Length)
+            {
+                int child = i * 2 + 1;
+                if (child + 1 < heap.Length && heap[child + 1].Score < heap[child].Score) child++;
+                if (heap[child].Score >= item.Score) break;
+                heap[i] = heap[child];
+                i = child;
+            }
+            if (heap.Length > 0) heap[i] = item;
+            return best;
+        }
+    }
+}
+

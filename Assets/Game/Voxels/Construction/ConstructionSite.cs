@@ -11,7 +11,7 @@ namespace Hearth.Voxels.Construction
         public int3 Voxel;
         public ushort Block;
         public BuildStage Stage;
-        public bool Done;
+        public bool Done, Resurface;
     }
 
     /// <summary>A column of scaffolding the site put up to reach high work. Cells Base.y up to
@@ -116,7 +116,7 @@ namespace Hearth.Voxels.Construction
         };
     }
 
-    public static class ConstructionApi
+    public static partial class ConstructionApi
     {
         public const int DefaultBuilders = 2;
         public const float DefaultSecondsPerVoxel = 1.5f;
@@ -314,7 +314,7 @@ namespace Hearth.Voxels.Construction
             em.SetName(site, "ConstructionSite");
             em.SetComponentData(site, new ConstructionSite
             {
-                Builders = builders,
+                Builders = RealWorkers(em) ? 0 : builders,
                 SecondsPerVoxel = DefaultSecondsPerVoxel,
                 Remaining = plan.Length,
                 Total = plan.Length,
@@ -352,7 +352,12 @@ namespace Hearth.Voxels.Construction
             var plan = new NativeList<PlannedVoxel>(64, Allocator.Temp);
             BuildPlanner.WallLine(a, b, height, block, plan);
             PlanCheck check = Submit(em, plan, out site);
-            if (check.Ok) em.AddComponentData(site, new WallSegment { A = a, B = b, Height = height, Block = block });
+            if (check.Ok)
+            {
+                var wall = new WallSegment { A = a, B = b, Height = height, Block = block };
+                site = JoinManual(em, site);
+                em.GetBuffer<ManualWall>(site).Add(new ManualWall { Segment = wall });
+            }
             plan.Dispose();
             return check;
         }
@@ -439,6 +444,16 @@ namespace Hearth.Voxels.Construction
         {
             wall = default;
             site = Entity.Null;
+            using var manual = em.CreateEntityQuery(typeof(ManualWall));
+            using var all = manual.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in all)
+                foreach (ManualWall entry in em.GetBuffer<ManualWall>(e, true))
+                {
+                    WallSegment part = entry.Segment;
+                    if (math.all(voxel.xz >= math.min(part.A.xz, part.B.xz)) && math.all(voxel.xz <= math.max(part.A.xz, part.B.xz))
+                        && voxel.y >= part.A.y && voxel.y < part.A.y + part.Height)
+                    { wall = part; site = e; return true; }
+                }
             using var q = em.CreateEntityQuery(typeof(WallSegment));
             using var walls = q.ToComponentDataArray<WallSegment>(Allocator.Temp);
             using var sites = q.ToEntityArray(Allocator.Temp);
@@ -701,6 +716,7 @@ namespace Hearth.Voxels.Construction
             var plan = new NativeList<PlannedVoxel>(256, Allocator.Temp);
             BuildPlanner.Roof(spec, plan);
             PlanCheck check = Submit(em, plan, out site, builders);
+            if (check.Ok) site = JoinManual(em, site);
             plan.Dispose();
             return check;
         }
@@ -816,6 +832,17 @@ namespace Hearth.Voxels.Construction
                 }
             }
             PlanCheck check = Submit(em, plan, out site);
+            if (check.Ok && block != BlockIds.Road)
+            {
+                var tasks = em.GetBuffer<BuildTask>(site);
+                for (int i = 0; i < tasks.Length; i++)
+                {
+                    BuildTask task = tasks[i];
+                    task.Resurface = true;
+                    tasks[i] = task;
+                }
+                site = JoinManual(em, site);
+            }
             plan.Dispose();
             return check;
         }

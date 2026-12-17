@@ -182,7 +182,7 @@ namespace Hearth.Client
             DrawPens(em, time);
             DrawLookouts(em, time);
             DrawPets(em);
-            DrawRaiders(em, time);
+            DrawRaiders(em);
 
             using (var colonyQuery = em.CreateEntityQuery(typeof(ColonyBanner), typeof(HarvestOrder)))
             {
@@ -325,7 +325,7 @@ namespace Hearth.Client
         }
 
         /// <summary>The orc raiders: walking with a bob, the chief bigger, down in a trap lying on their side.</summary>
-        static void DrawRaiders(EntityManager em, float time)
+        static void DrawRaiders(EntityManager em)
         {
             if (!VoxArt.Ready) return;
             using var q = em.CreateEntityQuery(typeof(Raider));
@@ -336,12 +336,40 @@ namespace Hearth.Client
             foreach (Raider r in raiders)
             {
                 if (ViewSlice.HidesThingAt(r.Position.y)) continue;
-                bool down = now < r.StunnedUntil;
-                float bob = down ? 0f : Mathf.Abs(Mathf.Sin(time * 9f + r.Position.x)) * 0.08f;
-                Quaternion turn = Quaternion.Euler(down ? 80f : 0f, r.Heading * Mathf.Rad2Deg, 0f);
-                float scale = r.Kind == RaiderKind.Chief ? 1.25f : 1f;
-                string model = r.Kind != RaiderKind.Captor ? "animals/orc" : r.Carrying != Entity.Null ? "animals/orc_captor_full" : "animals/orc_captor";
-                VoxArt.Draw(model, Matrix4x4.TRS(new Vector3(r.Position.x, r.Position.y + bob, r.Position.z), turn, Vector3.one * scale));
+                DrawOrc(r, now);
+            }
+        }
+
+        internal static void DrawOrc(in Raider r, double now)
+        {
+            bool down = now < r.StunnedUntil;
+            bool laden = r.Carrying != Entity.Null || r.LootCount > 0;
+            bool taking = r.CaptureSeconds > 0f;
+            bool reaching = !r.Moving && (r.Prey != Entity.Null || r.WorkTimer > 0f);
+            float t = (float)now;
+            float stride = r.Moving && !down ? Mathf.Sin(r.Stride) : 0f;
+            float breath = down ? 0f : Mathf.Sin(t * 2.6f + r.Home.x) * 0.018f;
+            float swing = !down && now < r.StrikeUntil ? Mathf.Pow(0.5f + 0.5f * Mathf.Sin(t * 11f), 2) : 0f;
+            float lean = down ? 84f : reaching ? 22f : laden ? 12f : taking ? -6f : 8f * swing;
+            float scale = r.Kind == RaiderKind.Chief ? 1.25f : 1f;
+            var root = Matrix4x4.TRS((Vector3)r.Position, Quaternion.Euler(0, r.Heading * Mathf.Rad2Deg, 0), Vector3.one * scale);
+            float lift = down ? 0.76f : 0.05f + breath + 0.065f * Mathf.Abs(stride);
+            var torso = root * Matrix4x4.TRS(new Vector3(0, lift, 0), Quaternion.Euler(lean, 0, stride * 3f), Vector3.one);
+            string model = r.Kind != RaiderKind.Captor ? "animals/orc" : r.Carrying != Entity.Null ? "animals/orc_captor_full" : "animals/orc_captor";
+            VoxArt.Draw(model, torso);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float foot = stride * side;
+                float rise = r.Moving && !down ? Mathf.Max(0, side * Mathf.Cos(r.Stride)) : 0f;
+                var boot = new Vector3(side * 0.3f, 0.15f + rise * 0.16f, foot * 0.32f);
+                VoxArt.Draw(side > 0 ? "villager/boot" : "villager/boot_left", down
+                    ? torso * Matrix4x4.Translate(boot)
+                    : root * Matrix4x4.TRS(boot, Quaternion.Euler(-foot * 9f, 0, 0), Vector3.one));
+                float punch = side > 0 ? swing : 0f;
+                float raise = down ? 0 : taking ? 0.66f + 0.12f * Mathf.Sin(t * 5f) : laden ? 0.38f : 0.31f * punch;
+                float reach = down ? 0 : taking || reaching ? 0.58f : laden ? 0.28f : 0.67f * punch - foot * 0.32f;
+                var hand = new Vector3(side * 0.9f, 0.8f + raise + 0.08f * Mathf.Abs(foot), 0.1f + reach);
+                VoxArt.Draw(side < 0 ? "animals/orc_hand_left" : "animals/orc_hand", torso * Matrix4x4.TRS(hand, Quaternion.Euler(-raise * 48, 0, 0), Vector3.one));
             }
         }
 

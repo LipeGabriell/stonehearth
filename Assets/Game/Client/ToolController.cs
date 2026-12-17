@@ -191,7 +191,7 @@ namespace Hearth.Client
             Tool.Forage => "Arraste sobre arbustos de frutinhas para colhê-las.",
             Tool.Mine => "Arraste no chão ou na rocha para escavar 3 camadas (moradores autorizados).",
             Tool.House => "Arraste no chão o tamanho do cômodo (de 5 a 31). Os aldeões constroem.",
-            Tool.Roof => "Arraste sobre o topo das paredes: um telhado no formato escolhido.",
+            Tool.Roof => "Clique no topo para cobrir o cômodo ou arraste para escolher a área.",
             Tool.ResizeRoom => "Arraste uma parede da planta para aumentar ou diminuir a casa.",
             Tool.Floor => "Arraste no chão: ele vira piso do material escolhido.",
             Tool.HerbArea => "Arraste a área onde o herborista colhe ervas.",
@@ -200,7 +200,7 @@ namespace Hearth.Client
             Tool.Place => "Clique para colocar. R gira. Os aldeões trazem o material e montam.",
             Tool.MovePart => "Clique num objeto pronto e depois no local para onde quer levá-lo.",
             Tool.Ladder => "Clique na face de um paredão para pôr uma escada.",
-            Tool.Banner => "Clique em chão firme para fincar o estandarte.",
+            Tool.Banner => "Clique em chão firme para fundar a vila.",
             Tool.Road => "Arraste no chão para abrir uma estrada de cascalho (1 pedra por bloco). Anda-se mais rápido nela.",
             Tool.PlantTree => "Clique no chão para marcar onde plantar uma muda (um fazendeiro experiente planta).",
             Tool.Blueprint => "Clique no chão para construir a planta. R gira.",
@@ -275,6 +275,25 @@ namespace Hearth.Client
             if (_camera.TryGetComponent(out CameraRig rig)) TreeEntitySystem.Focus = (int3)math.floor((float3)rig.Focus);
             Ray ray = _camera.ScreenPointToRay(m.position.ReadValue());
             _hasHover = VoxelRaycast.Cast(Em, ray.origin, ray.direction, 400f, out _hover);
+            if (Current == Tool.Roof)
+            {
+                if (_dragging && ray.direction.y < -0.0001f)
+                {
+                    float t = (_dragStart.y + 1 - ray.origin.y) / ray.direction.y;
+                    if (t > 0 && t <= 400f)
+                    {
+                        int3 point = (int3)math.floor((float3)ray.GetPoint(t));
+                        point.y = _dragStart.y;
+                        _hover = new VoxelHit { Voxel = point, Normal = new int3(0, 1, 0), Distance = t };
+                        _hasHover = true;
+                    }
+                }
+                else if (ConstructionApi.PlannedTop(Em, ray.origin, ray.direction, _hasHover ? _hover.Distance : 400f, out var top))
+                {
+                    _hover = top;
+                    _hasHover = true;
+                }
+            }
             bool overUi = GameUI.PointerOverUI;
 
             bool harvesting = Current == Tool.Chop || Current == Tool.Forage;
@@ -389,6 +408,8 @@ namespace Hearth.Client
                 {
                     if (Current == Tool.Mine) ZoneMarks.Box(math.min(_dragStart, _dragEnd), math.max(_dragStart, _dragEnd), ToolColour());
                     else if (zone) PreviewZone(_dragStart, _dragEnd);
+                    else if (Current == Tool.Roof && _dragStart.Equals(_dragEnd)
+                        && ConstructionApi.RoofFootprint(Em, _dragStart, out var roofMin, out var roofMax)) DrawRect(roofMin, roofMax);
                     else DrawRect(_dragStart, _dragEnd);
                     if (Current == Tool.House) UpdateHousePreview(DraggedRoom());
                     if (m.leftButton.wasReleasedThisFrame)
@@ -398,6 +419,8 @@ namespace Hearth.Client
                     }
                 }
                 else if (_hasHover && zone) PreviewZone(_hover.Voxel, _hover.Voxel);
+                else if (_hasHover && Current == Tool.Roof &&
+                    ConstructionApi.RoofFootprint(Em, _hover.Voxel, out var coverMin, out var coverMax)) DrawRect(coverMin, coverMax);
                 else if (_hasHover) DrawRect(_hover.Voxel, _hover.Voxel);
                 return;
             }
@@ -437,7 +460,7 @@ namespace Hearth.Client
                         {
                             ushort block = HouseWall != 0 ? HouseWall : BlockIds.Planks;
                             PlanCheck check = AsPlan(() => ConstructionApi.SubmitWall(Em, a, b, HouseWallHeight, block, out _));
-                            Message = check.Ok ? "Parede planejada. Continue clicando para seguir com ela; botão direito termina." : "Não dá para erguer a parede aqui: " + check;
+                            Message = check.Ok ? "Clique na próxima quina. Botão direito encerra." : "Não dá para erguer a parede aqui: " + check;
                             Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
                             // As in Stonehearth, the wall goes on from its end: one corner after another.
                             _wallStart = check.Ok ? b : null;
@@ -692,7 +715,7 @@ namespace Hearth.Client
                 why = "Aponte para o chão, não para um paredão.";
             }
             else ok = GameBootstrap.CanPlant(Em, feet, out why);
-            Message = ok ? "Chão firme: clique para fincar o estandarte aqui. Os moradores chegam em volta dele." : "Aqui não: " + why;
+            Message = ok ? "Clique para fundar a vila aqui." : "Aqui não: " + why;
             Color c = ok ? Cozy.Sage : Cozy.Terracotta;
             Cubes.Draw(Matrix4x4.TRS((float3)feet + new float3(0.5f, 0.04f, 0.5f), Quaternion.identity, new Vector3(1.1f, 0.08f, 1.1f)), c, false);
             ColonyRenderSystem.DrawBanner(feet, Time.time, ghost: true);
@@ -780,9 +803,9 @@ namespace Hearth.Client
                     GameUI.Instance.OpenAnimal(animal);
                     return;
                 }
-                if (Wildlife.Hover(_camera.ScreenPointToRay(screen), _hasHover ? _hover.Distance : 200f, out bool deer))
+                if (Wildlife.Hover(_camera.ScreenPointToRay(screen), _hasHover ? _hover.Distance : 200f, out Entity wild))
                 {
-                    GameUI.Instance.OpenWildAnimal(deer);
+                    GameUI.Instance.OpenWildAnimal(wild);
                     return;
                 }
                 // A double click on a station (workbench, oven…) opens its recipes.
@@ -888,18 +911,22 @@ namespace Hearth.Client
             Wildlife.ClearHover();
         }
 
-        /// <summary>The tree whose log or leaves the mouse is on (its trunk corner), looked up again
+        /// <summary>The tree whose log, leaves or fruit the mouse is on (its trunk corner), looked up again
         /// only when the voxel under the mouse changes.</summary>
         int3? TreeUnder()
         {
             if (!_hasHover) return null;
-            ushort block = VoxelReader.Create(Em).Block(_hover.Voxel);
-            if (block != BlockIds.Log && block != BlockIds.OakLeaves && block != BlockIds.PineLeaves) return null;
+            VoxelReader reader = VoxelReader.Create(Em);
+            ushort block = reader.Block(_hover.Voxel);
+            if (block != BlockIds.Log && block != BlockIds.OakLeaves && block != BlockIds.PineLeaves && block != BlockIds.Fruit) return null;
             if (!_hover.Voxel.Equals(_treeVoxel))
             {
                 _treeVoxel = _hover.Voxel;
-                TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(Em);
-                _treeBase = TreeLookupJob.Find(ctx, _hover.Voxel, true, out _treeSite) ? _treeSite.Base : (int3?)null;
+                // (Trees whose region was not scanned yet have no entity: those the generator knows.)
+                bool found = TreeEntitySystem.TryContaining(Em, _hover.Voxel, block, out _treeSite)
+                             || (TreeLookupJob.Find(VoxelWorldBootstrap.TerrainContextOf(Em), _hover.Voxel, true, out _treeSite, block)
+                                 && reader.Block(_treeSite.Base) == BlockIds.Log);
+                _treeBase = found ? _treeSite.Base : (int3?)null;
             }
             return _treeBase;
         }
@@ -1270,14 +1297,14 @@ namespace Hearth.Client
                 case Tool.Floor:
                 {
                     PlanCheck check = AsPlan(() => ConstructionApi.SubmitFloor(em, min, max, FloorMaterial, out _));
-                    Message = check.Ok ? "Piso planejado." : "Não dá para fazer piso aqui: " + check;
+                    Message = check.Ok ? "Piso marcado." : "Não dá para fazer piso aqui: " + check;
                     if (!check.Ok) Sounds.Ui("error", 0.45f);
                     break;
                 }
                 case Tool.Road:
                 {
                     PlanCheck check = ConstructionApi.SubmitRoad(em, min, max, out _);
-                    Message = check.Ok ? "Estrada planejada: os aldeões trazem pedra e assentam." : "Não dá para abrir estrada aqui: " + check;
+                    Message = check.Ok ? "Estrada marcada." : "Não dá para abrir estrada aqui: " + check;
                     break;
                 }
                 case Tool.House:
@@ -1292,7 +1319,7 @@ namespace Hearth.Client
                     }
                     check = AsPlan(() => HouseStoreys >= 2 ? ConstructionApi.SubmitTwoStoreys(em, spec, out _, builders: 0)
                                                            : ConstructionApi.SubmitRoom(em, spec, out _, builders: 0));
-                    Message = check.Ok ? $"Cômodo de {spec.Size.x}×{spec.Size.y} planejado: os aldeões trazem o material e constroem."
+                    Message = check.Ok ? $"Cômodo de {spec.Size.x}×{spec.Size.y} marcado."
                                        : "Não dá para construir aqui: " + check;
                     if (!check.Ok) Sounds.Ui("error", 0.45f);
                     break;
@@ -1300,7 +1327,10 @@ namespace Hearth.Client
                 case Tool.Roof:
                 {
                     RoofStyle style = HouseRoof == RoofStyle.None ? RoofStyle.Gable : HouseRoof;
-                    RoomSpec roof = RoomSpec.RoofOver(_dragStart, _dragEnd, _dragStart.y, style, HouseRoofBlock, HouseWall != 0 ? HouseWall : BlockIds.Planks);
+                    int3 start = _dragStart, end = _dragEnd;
+                    if (start.Equals(end) && ConstructionApi.RoofFootprint(em, start, out var low, out var high))
+                    { start = low; end = high; }
+                    RoomSpec roof = RoomSpec.RoofOver(start, end, start.y, style, HouseRoofBlock, HouseWall != 0 ? HouseWall : BlockIds.Planks);
                     PlanCheck check = AsPlan(() => ConstructionApi.SubmitRoof(em, roof, out _, builders: 0));
                     Message = check.Ok ? $"Telhado de {roof.Size.x}×{roof.Size.y} planejado." : "Esse telhado ficaria solto: arraste sobre o topo das paredes. (" + check + ")";
                     if (!check.Ok) Sounds.Ui("error", 0.45f);

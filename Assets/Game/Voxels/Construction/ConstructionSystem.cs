@@ -83,6 +83,8 @@ namespace Hearth.Voxels.Construction
             if (dt <= 0f)
                 return;
 
+            bool staffed = em.HasComponent<Hearth.Village.ColonyRules>(colony)
+                && em.GetComponentData<Hearth.Village.ColonyRules>(colony).VillagersDoTheWork;
             ForgetRemovedSites();
             _world = VoxelReader.Create(em);
             CollectAvoid();
@@ -103,6 +105,12 @@ namespace Hearth.Voxels.Construction
                 _plan = planCells;
                 _digging = site.Mining;
 
+                if (staffed && site.Builders != 0)
+                {
+                    site.Builders = 0;
+                    site.Work = 0;
+                    em.SetComponentData(entity, site);
+                }
                 if (site.Builders <= 0)
                 {
                     // Villagers do this site's work (see the worker API below); keep its summary current.
@@ -328,7 +336,7 @@ namespace Hearth.Voxels.Construction
 
         bool IsSatisfied(in BuildTask task) =>
             task.Block == BlockIds.Air ? !IsSolid(task.Voxel)
-            : BlockAt(task.Voxel) == task.Block || (IsStructural(task.Voxel) && !Resurfaces(task.Block) && !IsTreeBlock(BlockAt(task.Voxel)));
+            : BlockAt(task.Voxel) == task.Block || (IsStructural(task.Voxel) && !task.Resurface && !Resurfaces(task.Block) && !IsTreeBlock(BlockAt(task.Voxel)));
 
         /// <summary>A tree's blocks (its wood, leaves, fruit): they stand in for nothing of a
         /// building, since the tree is felled and they go with it.</summary>
@@ -850,7 +858,11 @@ namespace Hearth.Voxels.Construction
         NativeHashMap<int3, BuildStage> PlanCells(Entity site, DynamicBuffer<BuildTask> tasks)
         {
             if (_planCells.TryGetValue(site, out NativeHashMap<int3, BuildStage> cells))
-                return cells;
+            {
+                if (!EntityManager.HasBuffer<ManualWall>(site) || cells.Count == tasks.Length) return cells;
+                cells.Dispose();
+                _planCells.Remove(site);
+            }
             // Every planned voxel, cleared ones included: scaffolding never goes where the plan
             // wants air (a doorway) or a block.
             cells = new NativeHashMap<int3, BuildStage>(tasks.Length, Allocator.Persistent);

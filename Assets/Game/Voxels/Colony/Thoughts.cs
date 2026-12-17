@@ -55,6 +55,8 @@ namespace Hearth.Village
         LovelySquare = 37,
         /// <summary>Listened to the bard play.</summary>
         HeardMusic = 38,
+        ReturnedFromJourney = 39,
+        BroughtCaptivesHome = 40,
     }
 
     /// <summary>
@@ -121,6 +123,8 @@ namespace Hearth.Village
             ThoughtKind.Mourning => "De luto",
             ThoughtKind.LovelySquare => "Passou pela praça",
             ThoughtKind.HeardMusic => "Ouviu o bardo tocar",
+            ThoughtKind.ReturnedFromJourney => "Completou uma expedição",
+            ThoughtKind.BroughtCaptivesHome => "Trouxe aldeões para casa",
             _ => "",
         };
 
@@ -146,6 +150,8 @@ namespace Hearth.Village
             ThoughtKind.Mourning => "Sinto falta de quem se foi.",
             ThoughtKind.LovelySquare => "Que praça bonita a nossa!",
             ThoughtKind.HeardMusic => "Que música bonita tocaram hoje!",
+            ThoughtKind.ReturnedFromJourney => "Agora sei o que tem depois daquela serra.",
+            ThoughtKind.BroughtCaptivesHome => "Que alegria trazer nossa gente de volta para casa.",
             _ => "Dia tranquilo na vila.",
         };
 
@@ -190,6 +196,8 @@ namespace Hearth.Village
             ThoughtKind.Mourning => -12,
             ThoughtKind.LovelySquare => 5,
             ThoughtKind.HeardMusic => 6,
+            ThoughtKind.ReturnedFromJourney => 8,
+            ThoughtKind.BroughtCaptivesHome => 12,
             _ => 0,
         };
 
@@ -213,6 +221,7 @@ namespace Hearth.Village
             ThoughtKind.Mourning => 3f,
             ThoughtKind.LovelySquare => 0.5f,
             ThoughtKind.HeardMusic => 0.5f,
+            ThoughtKind.ReturnedFromJourney or ThoughtKind.BroughtCaptivesHome => 2f,
             _ => 0f,
         };
 

@@ -39,7 +39,7 @@ namespace Hearth.Village
         [Serializable] public class ThoughtDto { public int kind, value; public double until; } // until < 0: a state
         [Serializable] public class VillagerDto
         {
-            public string name; public int id, profession, experience, trait, workOff; public uint look; public bool haul, build;
+            public string name; public int id, profession, experience, trait, lineage, merit, workOff; public uint look; public bool haul, build;
             /// <summary>bed and table: the comforts saves made before thoughts held (read for them only).</summary>
             public float food, energy, mood, bed, table, health, x, y, z, heading, carryUnitCost; public int carryItem, carryCount;
             public List<ThoughtDto> thoughts = new List<ThoughtDto>();
@@ -62,13 +62,15 @@ namespace Hearth.Village
             /// <summary>Experience kept in each trade (empty in older saves: the current trade's stays in experience).</summary>
             public List<int> xpBy = new List<int>();
             public bool retired, ironTool, lantern;
+            public bool ironPickaxe, ironAxe;
             public float illness; public double illUntil;
             public int partner, happyDays, children; public float childAge = -1f;
-            public bool helmet, vest; public double knockedUntil;
-            public double awayUntil; public int awayX, awayZ; public V3 awayGate; public bool awayRescue; public int towardX, towardZ;
-            /// <summary>Held at the orc camp until this time (0: free). A captive being carried when
-            /// the game was saved is at the camp when it loads.</summary>
+            public bool helmet, vest; public double knockedUntil; public float knockedFinishing;
+            public double awayUntil; public int awayX, awayZ; public V3 awayGate; public bool awayRescue, awayClearCamp; public int towardX, towardZ;
+            /// <summary>Deadline at the camp (also used by older saves). Captives in transit are
+            /// linked to their carrier after the villagers and raiders have been restored.</summary>
             public double captiveKillAt;
+            public bool captiveInTransit, captiveWarned;
             /// <summary>Deeds as kind, count pairs (empty in older saves), and the titles already told.</summary>
             public List<int> deeds = new List<int>();
             public int titlesTold;
@@ -77,8 +79,9 @@ namespace Hearth.Village
             /// <summary>Mood samples for the trend arrow (0 in older saves: the arrow starts steady).</summary>
             public float moodHourAgo, moodLastSample; public double moodSampledAt;
         }
-        [Serializable] public class TaskDto { public V3 v; public int block, stage; public bool done; }
+        [Serializable] public class TaskDto { public V3 v; public int block, stage; public bool done, resurface; }
         [Serializable] public class TowerDto { public V3 b; public int h; }
+        [Serializable] public class WallDto { public V3 a, b; public int height, block; }
         [Serializable] public class SiteDto
         {
             public int builders; public float seconds; public bool mining; public int total;
@@ -89,6 +92,7 @@ namespace Hearth.Village
             public bool complete; public string name; public int storeys;
             /// <summary>Furniture in the plan: kind, anchor, orientation.</summary>
             public List<PartDto> fixtures = new List<PartDto>();
+            public bool manual; public List<WallDto> walls;
             public bool refund; public bool hasWall; public V3 wallA, wallB; public int wallHeight, wallBlock;
             public List<TaskDto> tasks = new List<TaskDto>(); public List<TowerDto> towers = new List<TowerDto>();
         }
@@ -102,6 +106,17 @@ namespace Hearth.Village
             public bool infirmary; // a bed set aside for the sick
         }
         [Serializable] public class RareDto { public string town; public int item; public double arrives; }
+        [Serializable] public class RaiderDto
+        {
+            public int kind, state, loot, lootCount, carryingId, preyId, struckById;
+            public float3 position;
+            public V3 home;
+            public float heading, health, maxHealth, workTimer, stride, captureSeconds;
+            public double stunnedUntil, strikeUntil, preyRetryAt;
+            public bool moving, patrol;
+            public int patrolX, patrolZ;
+            public float patrolAngle;
+        }
         [Serializable] public class ImmigrantDto { public bool active; public string name; public double until; public uint look; public int trait; public string fromTown; public int person; }
         /// <summary>A town's trader who comes back (older saves have none: two are made up on load).</summary>
         [Serializable] public class TraderDto { public string name; public uint look; public int trait, visits; public float friendship; public bool asked; }
@@ -114,6 +129,7 @@ namespace Hearth.Village
             public List<TraderDto> traders = new List<TraderDto>();
             public bool treaty; public double treatyDue;
             public bool known;
+            public int villageLots;
         }
         [Serializable] public class ColonyDto
         {
@@ -133,8 +149,10 @@ namespace Hearth.Village
             public int difficulty, stance; public bool hasRally, alert; public V3 rally;
             /// <summary>Lookout posts marked high up (none in older saves).</summary>
             public List<V3> lookouts = new List<V3>();
-            public bool hasCamp; public int campX, campZ, raids; public double nextRaid;
+            public bool hasCamp, campBuilt, campProvoked, campCleared; public int campX, campZ, raids; public double nextRaid;
             public bool raidComing; public double raidAt; public int raidStrength; public bool raidChief;
+            public List<RaiderDto> raiders = new List<RaiderDto>();
+            public List<V3> raidEdits = new List<V3>();
             /// <summary>What the trapper does with a catch (0 let go, 1 a pet, 2 meat).</summary>
             public int catchPolicy;
             /// <summary>Pets: name, owner, where they are.</summary>
@@ -145,6 +163,7 @@ namespace Hearth.Village
             public List<int> knownRegions = new List<int>();
             /// <summary>Wild animals by region: x, z, rabbits, deer, four numbers each.</summary>
             public List<int> fauna = new List<int>();
+            public List<WildAnimal> wildlife = new List<WildAnimal>();
             /// <summary>Trees the village planted (base, stage, days) and spots marked for saplings.</summary>
             public List<PlantedDto> planted = new List<PlantedDto>();
             public List<V3> plantOrders = new List<V3>();
@@ -187,7 +206,9 @@ namespace Hearth.Village
             /// <summary>Encounters that happened (bits) and the one waiting (index + 1).</summary>
             public int encountersSeen, encounterPending;
             /// <summary>The paths chosen (bits) and the herald's choices waiting.</summary>
-            public int pathsChosen, pathsPending, interestDay, pathsStance;
+            public int pathsChosen, pathsPending, interestDay, pathsStance, government;
+            public List<OutpostSave> outposts = new List<OutpostSave>();
+            public RegionalDiscovery.SiteDto[] regionalSites;
             /// <summary>The tutorial's steps done and the guides shown (bits), and whether the tutorial was put away.</summary>
             public int guidesShown, stepsDone; public bool tutorialDismissed;
             public List<RareDto> rareOrders = new List<RareDto>();
@@ -220,6 +241,8 @@ namespace Hearth.Village
         public static ColonyDto Capture(EntityManager em)
         {
             Entity colony = Colony.Ensure(em);
+            bool hasCamp = em.HasComponent<OrcCamp>(colony);
+            OrcCamp camp = hasCamp ? em.GetComponentData<OrcCamp>(colony) : default;
             var dto = new ColonyDto
             {
                 time = em.GetComponentData<WorldTime>(colony).Seconds,
@@ -232,6 +255,9 @@ namespace Hearth.Village
                 cavesFound = CavesOf(em, colony),
                 planted = PlantedOf(em, colony),
                 fauna = FaunaOf(em, colony),
+                wildlife = WildlifeOf(em),
+                outposts = Outposts.Capture(em),
+                regionalSites = RegionalDiscovery.Capture(em, colony),
                 knownRegions = KnownOf(em, colony),
                 pens = PensOf(em),
                 pets = PetsOf(em),
@@ -239,15 +265,14 @@ namespace Hearth.Village
                 difficulty = (int)Defense.Rules(em).Difficulty, stance = (int)Defense.Rules(em).Stance,
                 hasRally = Defense.Rules(em).HasRally, rally = new V3(Defense.Rules(em).Rally), alert = Defense.Rules(em).Alert,
                 lookouts = LookoutsOf(em),
-                hasCamp = em.HasComponent<OrcCamp>(colony),
-                campX = em.HasComponent<OrcCamp>(colony) ? em.GetComponentData<OrcCamp>(colony).Location.x : 0,
-                campZ = em.HasComponent<OrcCamp>(colony) ? em.GetComponentData<OrcCamp>(colony).Location.y : 0,
-                raids = em.HasComponent<OrcCamp>(colony) ? em.GetComponentData<OrcCamp>(colony).Raids : 0,
-                nextRaid = em.HasComponent<OrcCamp>(colony) ? em.GetComponentData<OrcCamp>(colony).NextRaid : 0,
+                hasCamp = hasCamp, campBuilt = camp.Built, campProvoked = camp.Provoked, campCleared = camp.Cleared,
+                campX = camp.Location.x, campZ = camp.Location.y,
+                raids = camp.Raids, nextRaid = camp.NextRaid,
                 raidComing = em.HasComponent<RaidWarning>(colony),
                 raidAt = em.HasComponent<RaidWarning>(colony) ? em.GetComponentData<RaidWarning>(colony).ArriveAt : 0,
                 raidStrength = em.HasComponent<RaidWarning>(colony) ? em.GetComponentData<RaidWarning>(colony).Strength : 0,
                 raidChief = em.HasComponent<RaidWarning>(colony) && em.GetComponentData<RaidWarning>(colony).Chief,
+                raiders = RaidersOf(em),
                 plantOrders = PlantOrdersOf(em, colony),
                 timeScale = math.max(1f, em.GetComponentData<ColonyClock>(colony).TimeScale),
                 coins = em.GetComponentData<Treasury>(colony).Coins,
@@ -275,6 +300,9 @@ namespace Hearth.Village
             }
             foreach (HarvestOrder h in em.GetBuffer<HarvestOrder>(colony))
                 dto.harvest.Add(new HarvestDto { kind = (int)h.Kind, voxel = new V3(h.Voxel) });
+            if (em.HasBuffer<RaidEdit>(colony))
+                foreach (RaidEdit edit in em.GetBuffer<RaidEdit>(colony))
+                    dto.raidEdits.Add(new V3(edit.Voxel));
             dto.mayorId = Mayors.MayorId(em);
             dto.suspended = WorkRules.Rules(em).Suspended;
             dto.rank = TownRanks.Of(em).Rank;
@@ -290,6 +318,7 @@ namespace Hearth.Village
                 dto.pathsPending = paths.Pending;
                 dto.interestDay = paths.LastInterestDay;
                 dto.pathsStance = (int)paths.Stance;
+                dto.government = (int)paths.Government;
                 GuideState guides = Guides.Of(em);
                 dto.guidesShown = guides.Shown;
                 dto.stepsDone = guides.StepsDone;
@@ -369,6 +398,7 @@ namespace Hearth.Village
                 var vd = new VillagerDto
                 {
                     name = v.Name.ToString(), id = v.Id, profession = (int)v.Profession, experience = v.Experience, look = v.Look, face = v.Face, trait = (int)v.Trait,
+                    lineage = (int)v.Lineage, merit = (int)v.Merit,
                     haul = v.CanHaul, build = v.CanBuild, workOff = v.WorkOff, food = n.Food, energy = n.Energy, mood = n.Mood, health = n.Health,
                     x = p.x, y = p.y, z = p.z, heading = b.Heading,
                     carryItem = (int)c.Item, carryCount = c.Count, carryUnitCost = c.UnitCost,
@@ -386,18 +416,30 @@ namespace Hearth.Village
                 if (em.HasComponent<Family>(e)) { Family f = em.GetComponentData<Family>(e); vd.partner = f.PartnerId; vd.happyDays = f.HappyDays; vd.children = f.Children; }
                 vd.childAge = em.HasComponent<Child>(e) ? em.GetComponentData<Child>(e).AgeDays : -1f;
                 if (em.HasComponent<Equipment>(e)) { vd.helmet = em.GetComponentData<Equipment>(e).Helmet; vd.vest = em.GetComponentData<Equipment>(e).Vest; }
-                vd.knockedUntil = em.HasComponent<KnockedOut>(e) ? em.GetComponentData<KnockedOut>(e).DiesAt : 0;
-                if (em.HasComponent<Away>(e)) { Away a = em.GetComponentData<Away>(e); vd.awayUntil = a.ReturnAt; vd.awayX = a.Region.x; vd.awayZ = a.Region.y; vd.awayGate = new V3(a.Gate); vd.awayRescue = a.Rescue; vd.towardX = a.Toward.x; vd.towardZ = a.Toward.y; }
+                if (em.HasComponent<KnockedOut>(e))
+                {
+                    KnockedOut knocked = em.GetComponentData<KnockedOut>(e);
+                    vd.knockedUntil = knocked.DiesAt;
+                    vd.knockedFinishing = knocked.Finishing;
+                }
+                if (em.HasComponent<Away>(e)) { Away a = em.GetComponentData<Away>(e); vd.awayUntil = a.ReturnAt; vd.awayX = a.Region.x; vd.awayZ = a.Region.y; vd.awayGate = new V3(a.Gate); vd.awayRescue = a.Rescue; vd.awayClearCamp = a.ClearCamp; vd.towardX = a.Toward.x; vd.towardZ = a.Toward.y; }
                 if (em.HasBuffer<VillagerDeed>(e))
                     foreach (VillagerDeed d in em.GetBuffer<VillagerDeed>(e)) { vd.deeds.Add((int)d.Kind); vd.deeds.Add(d.Count); }
                 vd.titlesTold = em.HasComponent<VillagerTitles>(e) ? em.GetComponentData<VillagerTitles>(e).Announced : 0;
                 if (em.HasComponent<Captive>(e))
                 {
                     Captive held = em.GetComponentData<Captive>(e);
-                    vd.captiveKillAt = held.AtCamp ? held.KillAt : em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds + Combat.CaptiveDays * WorldTime.DayLength;
+                    vd.captiveInTransit = !held.AtCamp;
+                    vd.captiveKillAt = held.KillAt;
+                    vd.captiveWarned = held.Warned;
                 }
                 if (em.HasComponent<Lent>(e)) vd.lentUntil = em.GetComponentData<Lent>(e).Until;
-                vd.ironTool = em.HasComponent<ToolGrade>(e) && em.GetComponentData<ToolGrade>(e).Iron;
+                if (em.HasComponent<ToolGrade>(e))
+                {
+                    ToolGrade tools = em.GetComponentData<ToolGrade>(e);
+                    vd.ironPickaxe = tools.IronPickaxe;
+                    vd.ironAxe = tools.IronAxe;
+                }
                 if (em.HasComponent<TradeExperience>(e))
                     foreach (ushort xp in em.GetComponentData<TradeExperience>(e).ByProfession) vd.xpBy.Add(xp);
                 if (em.HasComponent<MoodHistory>(e))
@@ -433,6 +475,16 @@ namespace Hearth.Village
                 // A finished house stays an entity (its name, its beds, its window): kept without its work.
                 if (s.Status == SiteStatus.Complete && !em.HasComponent<BuildingSpec>(e)) continue;
                 var sd = new SiteDto { builders = s.Builders, seconds = s.SecondsPerVoxel, mining = s.Mining, total = s.Total, refund = s.Refund, draft = s.Draft };
+                if (em.HasBuffer<ManualWall>(e))
+                {
+                    sd.manual = true;
+                    sd.walls = new List<WallDto>();
+                    foreach (ManualWall entry in em.GetBuffer<ManualWall>(e))
+                    {
+                        var w = entry.Segment;
+                        sd.walls.Add(new WallDto { a = new V3(w.A), b = new V3(w.B), height = w.Height, block = w.Block });
+                    }
+                }
                 if (em.HasComponent<WallSegment>(e))
                 {
                     WallSegment w = em.GetComponentData<WallSegment>(e);
@@ -457,7 +509,7 @@ namespace Hearth.Village
                     foreach (SiteFixture f in em.GetBuffer<SiteFixture>(e))
                         sd.fixtures.Add(new PartDto { kind = (int)f.Kind, anchor = new V3(f.Anchor), orientation = f.Orientation });
                 foreach (BuildTask t in em.GetBuffer<BuildTask>(e))
-                    sd.tasks.Add(new TaskDto { v = new V3(t.Voxel), block = t.Block, stage = (int)t.Stage, done = t.Done });
+                    sd.tasks.Add(new TaskDto { v = new V3(t.Voxel), block = t.Block, stage = (int)t.Stage, done = t.Done, resurface = t.Resurface });
                 foreach (ScaffoldTower t in em.GetBuffer<ScaffoldTower>(e))
                     sd.towers.Add(new TowerDto { b = new V3(t.Base), h = t.Height });
                 dto.sites.Add(sd);
@@ -504,7 +556,7 @@ namespace Hearth.Village
                     p1 = (int)t.Produces1, p2 = (int)t.Produces2, w1 = (int)t.Wants1, w2 = (int)t.Wants2,
                     requestItem = (int)t.RequestItem, requestCount = t.RequestCount, requestReward = t.RequestReward,
                     nextTrader = t.NextTrader, requestUntil = t.RequestUntil, nextDay = t.NextDay,
-                    treaty = t.Treaty, treatyDue = t.TreatyDue, known = t.Known,
+                    treaty = t.Treaty, treatyDue = t.TreatyDue, known = t.Known, villageLots = t.VillageLots,
                 });
                 if (em.HasBuffer<TownTrader>(e))
                     foreach (TownTrader tr in em.GetBuffer<TownTrader>(e))
@@ -588,8 +640,18 @@ namespace Hearth.Village
             Defense.SetRules(em, new DefenseRules { Difficulty = (Difficulty)dto.difficulty, Stance = (Stance)dto.stance, HasRally = dto.hasRally, Rally = dto.rally.I, Alert = dto.alert });
             if (dto.lookouts != null)
                 foreach (V3 post in dto.lookouts) Lookouts.Toggle(em, post.I, out _);
-            if (dto.hasCamp) em.AddComponentData(colony, new OrcCamp { Location = new int2(dto.campX, dto.campZ), Raids = dto.raids, NextRaid = dto.nextRaid });
+            if (dto.hasCamp)
+                em.AddComponentData(colony, new OrcCamp
+                {
+                    Location = new int2(dto.campX, dto.campZ), Raids = dto.raids, NextRaid = dto.nextRaid,
+                    Built = dto.campBuilt, Provoked = dto.campProvoked, Cleared = dto.campCleared,
+                });
             if (dto.raidComing) em.AddComponentData(colony, new RaidWarning { ArriveAt = dto.raidAt, Strength = dto.raidStrength, Chief = dto.raidChief });
+            if (dto.raidEdits != null && dto.raidEdits.Count > 0)
+            {
+                DynamicBuffer<RaidEdit> edits = em.AddBuffer<RaidEdit>(colony);
+                foreach (V3 voxel in dto.raidEdits) edits.Add(new RaidEdit { Voxel = voxel.I });
+            }
             if (dto.pets != null)
                 foreach (PetDto pd in dto.pets)
                 {
@@ -605,6 +667,7 @@ namespace Hearth.Village
                     Pen p = em.GetComponentData<Pen>(pen);
                     p.Feed = pd.feed;
                     p.Policy = (SurplusPolicy)pd.policy;
+                    p.SickUntilDay = pd.sickUntilDay;
                     em.SetComponentData(pen, p);
                     for (int i = 0; i < pd.animals; i++)
                     {
@@ -619,6 +682,12 @@ namespace Hearth.Village
                 DynamicBuffer<KnownRegion> known = em.HasBuffer<KnownRegion>(colony) ? em.GetBuffer<KnownRegion>(colony) : em.AddBuffer<KnownRegion>(colony);
                 for (int i = 0; i + 1 < dto.knownRegions.Count; i += 2) known.Add(new KnownRegion { Region = new int2(dto.knownRegions[i], dto.knownRegions[i + 1]) });
             }
+            if (dto.wildlife != null)
+                foreach (var a in dto.wildlife)
+                {
+                    Entity animal = em.CreateEntity(typeof(WildAnimal));
+                    em.SetComponentData(animal, a);
+                }
             if (dto.fauna != null && dto.fauna.Count >= 4)
             {
                 DynamicBuffer<FaunaPopulation> wild = em.HasBuffer<FaunaPopulation>(colony) ? em.GetBuffer<FaunaPopulation>(colony) : em.AddBuffer<FaunaPopulation>(colony);
@@ -667,8 +736,8 @@ namespace Hearth.Village
             if (dto.festivalUntil > 0) em.AddComponentData(colony, new Festival { Until = dto.festivalUntil });
             Guides.Set(em, new GuideState { Shown = dto.guidesShown, StepsDone = dto.stepsDone, TutorialDismissed = dto.tutorialDismissed });
             if (dto.encountersSeen != 0) Encounters.Set(em, new EncounterState { Seen = dto.encountersSeen, Pending = dto.encounterPending });
-            if (dto.pathsChosen != 0 || dto.pathsPending != 0 || dto.pathsStance != 0)
-                TownPaths.Set(em, new ColonyPaths { Chosen = dto.pathsChosen, Pending = dto.pathsPending, LastInterestDay = dto.interestDay, Stance = (TownStance)dto.pathsStance });
+            if (dto.pathsChosen != 0 || dto.pathsPending != 0 || dto.pathsStance != 0 || dto.government != 0)
+                TownPaths.Set(em, new ColonyPaths { Chosen = dto.pathsChosen, Pending = dto.pathsPending, LastInterestDay = dto.interestDay, Stance = (TownStance)dto.pathsStance, Government = (TownGovernment)dto.government });
             if (dto.masterUntil > 0) em.AddComponentData(colony, new VisitingMaster { Trade = (Profession)dto.masterTrade, Until = dto.masterUntil });
             if (dto.rareOrders != null && dto.rareOrders.Count > 0)
             {
@@ -764,6 +833,8 @@ namespace Hearth.Village
                 Villager villager = em.GetComponentData<Villager>(e);
                 villager.Experience = v.experience;
                 villager.Trait = (Trait)v.trait;
+                villager.Lineage = (FamilyTrait)v.lineage;
+                villager.Merit = (VillagerMerit)v.merit;
                 villager.Face = v.face; // 0 in older saves: the looks derived as before
                 villager.CanHaul = v.haul;
                 villager.CanBuild = v.build;
@@ -775,9 +846,11 @@ namespace Hearth.Village
                 if (v.partner != 0) em.AddComponentData(e, new Family { PartnerId = v.partner, HappyDays = v.happyDays, Children = v.children });
                 if (v.childAge >= 0f) em.AddComponentData(e, new Child { AgeDays = v.childAge });
                 if (v.helmet || v.vest) em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest });
-                if (v.knockedUntil > 0) em.AddComponentData(e, new KnockedOut { DiesAt = v.knockedUntil });
-                if (v.awayUntil > 0) em.AddComponentData(e, new Away { ReturnAt = v.awayUntil, Region = new int2(v.awayX, v.awayZ), Gate = v.awayGate.I, Rescue = v.awayRescue, Toward = new int2(v.towardX, v.towardZ) });
-                if (v.captiveKillAt > 0) em.AddComponentData(e, new Captive { AtCamp = true, KillAt = v.captiveKillAt });
+                if (v.knockedUntil > 0)
+                    em.AddComponentData(e, new KnockedOut { DiesAt = v.knockedUntil, Finishing = v.knockedFinishing });
+                if (v.awayUntil > 0) em.AddComponentData(e, new Away { ReturnAt = v.awayUntil, Region = new int2(v.awayX, v.awayZ), Gate = v.awayGate.I, Rescue = v.awayRescue, ClearCamp = v.awayClearCamp, Toward = new int2(v.towardX, v.towardZ) });
+                if (v.captiveInTransit || v.captiveKillAt > 0)
+                    em.AddComponentData(e, new Captive { AtCamp = !v.captiveInTransit, KillAt = v.captiveKillAt, Warned = v.captiveWarned });
                 if (v.deeds != null && v.deeds.Count >= 2)
                 {
                     DynamicBuffer<VillagerDeed> deeds = em.HasBuffer<VillagerDeed>(e) ? em.GetBuffer<VillagerDeed>(e) : em.AddBuffer<VillagerDeed>(e);
@@ -795,6 +868,7 @@ namespace Hearth.Village
                     ColonySetup.KeepId(v.id);
                     em.SetComponentData(e, villager);
                 }
+                Deeds.RestoreMerits(em, e);
                 em.SetComponentData(e, new VillagerNeeds { Food = v.food, Energy = v.energy, Mood = v.mood,
                     Health = v.health > 0f ? v.health : 1f /* saves from before health */ });
                 DynamicBuffer<Thought> thoughts = em.GetBuffer<Thought>(e);
@@ -817,7 +891,15 @@ namespace Hearth.Village
                 if (v.meals != null)
                     foreach (int m in v.meals) em.GetBuffer<MealMemory>(e).Add(new MealMemory { Food = (Item)m });
                 em.SetComponentData(e, new MealBuff { Kind = (BuffKind)v.buff, Until = v.buffUntil });
-                if (v.ironTool) em.SetComponentData(e, new ToolGrade { Iron = true });
+                var tools = new ToolGrade { IronPickaxe = v.ironPickaxe, IronAxe = v.ironAxe };
+                if (v.ironTool && !tools.IronPickaxe && !tools.IronAxe)
+                {
+                    // The old flag followed the villager after a trade change. Only the original
+                    // miner and woodcutter occupations identify which tool was actually picked up.
+                    tools.IronPickaxe = (Profession)v.profession != Profession.Woodcutter;
+                    tools.IronAxe = (Profession)v.profession != Profession.Miner;
+                }
+                em.SetComponentData(e, tools);
                 if (v.lentUntil > 0) em.AddComponentData(e, new Lent { Until = v.lentUntil });
                 if (v.xpBy != null && v.xpBy.Count > 0)
                 {
@@ -830,6 +912,7 @@ namespace Hearth.Village
                 if (v.hasTastes)
                     em.SetComponentData(e, new Tastes { LovesFood = (Item)v.lovesFood, LovesThing = (PartKind)v.lovesThing, DislikesFood = (Item)v.dislikesFood, Known = (byte)v.knownTastes });
             }
+            RestoreRaiders(em, dto.raiders);
             foreach (SiteDto s in dto.sites)
             {
                 Entity site = em.CreateEntity(typeof(ConstructionSite), typeof(BuildTask), typeof(ScaffoldTower));
@@ -838,14 +921,14 @@ namespace Hearth.Village
                 DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(site);
                 foreach (TaskDto t in s.tasks)
                 {
-                    tasks.Add(new BuildTask { Voxel = t.v.I, Block = (ushort)t.block, Stage = (BuildStage)t.stage, Done = t.done });
+                    tasks.Add(new BuildTask { Voxel = t.v.I, Block = (ushort)t.block, Stage = (BuildStage)t.stage, Done = t.done, Resurface = t.resurface });
                     if (!t.done) remaining++;
                 }
                 DynamicBuffer<ScaffoldTower> towers = em.GetBuffer<ScaffoldTower>(site);
                 foreach (TowerDto t in s.towers) towers.Add(new ScaffoldTower { Base = t.b.I, Height = t.h });
                 em.SetComponentData(site, new ConstructionSite
                 {
-                    Builders = s.builders, SecondsPerVoxel = s.seconds, Mining = s.mining, Refund = s.refund, Draft = s.draft,
+                    Builders = 0, SecondsPerVoxel = s.seconds, Mining = s.mining, Refund = s.refund, Draft = s.draft,
                     Total = s.total, Remaining = remaining, Version = 1,
                     Status = s.complete ? SiteStatus.Complete : default,
                 });
@@ -853,6 +936,13 @@ namespace Hearth.Village
                 {
                     DynamicBuffer<SiteFixture> fixtures = em.AddBuffer<SiteFixture>(site);
                     foreach (PartDto f in s.fixtures) fixtures.Add(new SiteFixture { Kind = (PartKind)f.kind, Anchor = f.anchor.I, Orientation = (byte)f.orientation });
+                }
+                if (s.manual)
+                {
+                    var segments = em.AddBuffer<ManualWall>(site);
+                    if (s.walls != null)
+                        foreach (WallDto w in s.walls)
+                            segments.Add(new ManualWall { Segment = new WallSegment { A = w.a.I, B = w.b.I, Height = w.height, Block = (ushort)w.block } });
                 }
                 if (s.hasWall) em.AddComponentData(site, new WallSegment { A = s.wallA.I, B = s.wallB.I, Height = s.wallHeight, Block = (ushort)s.wallBlock });
                 if (s.hasRoom && s.room != null)
@@ -965,7 +1055,7 @@ namespace Hearth.Village
                     Produces1 = (Item)t.p1, Produces2 = (Item)t.p2, Wants1 = (Item)t.w1, Wants2 = (Item)t.w2,
                     RequestItem = (Item)t.requestItem, RequestCount = t.requestCount, RequestReward = t.requestReward,
                     NextTrader = t.nextTrader, RequestUntil = t.requestUntil, NextDay = t.nextDay,
-                    Treaty = t.treaty, TreatyDue = t.treatyDue, Known = t.known,
+                    Treaty = t.treaty, TreatyDue = t.treatyDue, Known = t.known, VillageLots = t.villageLots,
                 };
                 town.Name.CopyFromTruncated(t.name);
                 town.Description.CopyFromTruncated(t.description);
@@ -980,7 +1070,70 @@ namespace Hearth.Village
                     }
                 TownTrader.Ensure(em, e);
             }
+            Outposts.Restore(em, dto.outposts);
+            RegionalDiscovery.Restore(em, colony, dto.regionalSites);
         }
+        static List<RaiderDto> RaidersOf(EntityManager em)
+        {
+            var raiders = new List<RaiderDto>();
+            foreach (Entity e in All(em, typeof(Raider)))
+            {
+                Raider raider = em.GetComponentData<Raider>(e);
+                bool isPatrol = em.HasComponent<OrcPatrol>(e);
+                OrcPatrol patrol = isPatrol ? em.GetComponentData<OrcPatrol>(e) : default;
+                raiders.Add(new RaiderDto
+                {
+                    kind = (int)raider.Kind, state = (int)raider.State, position = raider.Position,
+                    home = new V3(raider.Home), heading = raider.Heading, health = raider.Health, maxHealth = raider.MaxHealth,
+                    loot = (int)raider.Loot, lootCount = raider.LootCount, captureSeconds = raider.CaptureSeconds,
+                    stunnedUntil = raider.StunnedUntil, strikeUntil = raider.StrikeUntil, preyRetryAt = raider.PreyRetryAt,
+                    workTimer = raider.WorkTimer, stride = raider.Stride, moving = raider.Moving,
+                    carryingId = VillagerId(em, raider.Carrying), preyId = VillagerId(em, raider.Prey),
+                    struckById = VillagerId(em, raider.StruckBy),
+                    patrol = isPatrol, patrolX = patrol.Home.x, patrolZ = patrol.Home.y, patrolAngle = patrol.Angle,
+                });
+            }
+            return raiders;
+        }
+
+        static int VillagerId(EntityManager em, Entity entity) =>
+            entity != Entity.Null && em.Exists(entity) && em.HasComponent<Villager>(entity) ? em.GetComponentData<Villager>(entity).Id : 0;
+
+        static void RestoreRaiders(EntityManager em, List<RaiderDto> raiders)
+        {
+            if (raiders == null) return;
+            foreach (RaiderDto saved in raiders)
+            {
+                Entity orc = em.CreateEntity(typeof(Raider), typeof(RaiderStep));
+                em.SetName(orc, "Raider");
+                Entity carrying = ColonyLog.Find(em, saved.carryingId);
+                // Both components refer to their new entities. A listed villager can have only one carrier.
+                if (carrying != Entity.Null && em.HasComponent<Captive>(carrying))
+                {
+                    Captive held = em.GetComponentData<Captive>(carrying);
+                    if (!held.AtCamp && held.Carrier == Entity.Null)
+                    {
+                        held.Carrier = orc;
+                        em.SetComponentData(carrying, held);
+                    }
+                    else carrying = Entity.Null;
+                }
+                else carrying = Entity.Null;
+
+                em.SetComponentData(orc, new Raider
+                {
+                    Kind = (RaiderKind)saved.kind, State = (RaiderState)saved.state, Position = saved.position,
+                    Home = saved.home.I, Heading = saved.heading, Health = saved.health, MaxHealth = saved.maxHealth,
+                    Loot = (Item)saved.loot, LootCount = saved.lootCount, CaptureSeconds = saved.captureSeconds,
+                    StunnedUntil = saved.stunnedUntil, StrikeUntil = saved.strikeUntil, PreyRetryAt = saved.preyRetryAt,
+                    WorkTimer = saved.workTimer, Stride = saved.stride, Moving = saved.moving,
+                    Carrying = carrying, Prey = ColonyLog.Find(em, saved.preyId), StruckBy = ColonyLog.Find(em, saved.struckById),
+                });
+                if (saved.patrol)
+                    em.AddComponentData(orc, new OrcPatrol { Home = new int2(saved.patrolX, saved.patrolZ), Angle = saved.patrolAngle });
+            }
+        }
+
         [Serializable] public class PlantedDto { public V3 at; public int stage; public float days; }
 
         static List<PlantedDto> PlantedOf(EntityManager em, Entity colony)
@@ -1003,7 +1156,7 @@ namespace Hearth.Village
             return list;
         }
 
-        [Serializable] public class PenDto { public V3 min; public int sx, sz, kind, feed, policy, animals; public List<float> wool = new List<float>(); }
+        [Serializable] public class PenDto { public V3 min; public int sx, sz, kind, feed, policy, animals, sickUntilDay; public List<float> wool = new List<float>(); }
 
         static List<PenDto> PensOf(EntityManager em)
         {
@@ -1015,7 +1168,8 @@ namespace Hearth.Village
             foreach (Entity e in pens)
             {
                 Pen p = em.GetComponentData<Pen>(e);
-                var pd = new PenDto { min = new V3(p.Min), sx = p.Size.x, sz = p.Size.y, kind = (int)p.Kind, feed = p.Feed, policy = (int)p.Policy };
+                var pd = new PenDto { min = new V3(p.Min), sx = p.Size.x, sz = p.Size.y, kind = (int)p.Kind, feed = p.Feed,
+                    policy = (int)p.Policy, sickUntilDay = p.SickUntilDay };
                 foreach (Animal a in animals)
                     if (a.Pen == e) { pd.animals++; pd.wool.Add(a.Wool); }
                 list.Add(pd);
@@ -1029,6 +1183,13 @@ namespace Hearth.Village
             if (!em.HasBuffer<KnownRegion>(colony)) return list;
             foreach (KnownRegion k in em.GetBuffer<KnownRegion>(colony)) { list.Add(k.Region.x); list.Add(k.Region.y); }
             return list;
+        }
+
+        static List<WildAnimal> WildlifeOf(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var all = q.ToComponentDataArray<WildAnimal>(Allocator.Temp);
+            return new List<WildAnimal>(all.ToArray());
         }
 
         static List<int> FaunaOf(EntityManager em, Entity colony)

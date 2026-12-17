@@ -83,8 +83,7 @@ namespace Hearth.Client
             Entity entity = _storageOpen;
             if (entity == Entity.Null || !em.Exists(entity))
             {
-                _windowTitle.text = "Armazenamento";
-                Add(Cozy.Text("Este armazenamento não existe mais.", 13f, Cozy.InkSoft));
+                ObjectIdentity("Estoque", SheetIcon("icons/zone_stock"), "Estoque removido");
                 return;
             }
             PartKind? kind = em.HasComponent<MechanicalPart>(entity) ? em.GetComponentData<MechanicalPart>(entity).Kind : (PartKind?)null;
@@ -92,27 +91,26 @@ namespace Hearth.Client
             // The strongbox: the village's coins.
             if (kind == PartKind.Strongbox)
             {
-                _windowTitle.text = "Cofre";
                 int coins = em.GetComponentData<Treasury>(Colony.Ensure(em)).Coins;
-                var row = Cozy.Row(8);
-                row.style.alignItems = Align.Center;
-                row.Add(Cozy.Icon("icons/coins", Cozy.Honey, 40f));
-                row.Add(Cozy.Text($"{coins} moedas", 22f, Cozy.Creme, bold: true));
-                Add(row);
+                ObjectIdentity("Cofre", SheetIcon("icons/coins"), coins == 1 ? "1 moeda" : $"{coins} moedas");
                 return;
             }
 
+            string title = kind.HasValue ? Capital(PartCatalog.Name(kind.Value)) : "Estoque";
+            VisualElement portrait = kind switch
+            {
+                PartKind.Chest => SheetItem(Item.Chest),
+                PartKind.Crate => SheetItem(Item.Crate),
+                _ => SheetIcon("icons/zone_stock"),
+            };
             Entity pile = StockpileOf(entity);
             if (pile == Entity.Null)
             {
-                _windowTitle.text = kind.HasValue ? PartCatalog.Name(kind.Value) : "Armazenamento";
-                Add(Cozy.Text(kind.HasValue && !MechanicsSystem.IsBuilt(em, entity) ? "Ainda não foi construído." : "Não guarda nada ainda.", 13f, Cozy.InkSoft));
+                ObjectIdentity(title, portrait, kind.HasValue && !MechanicsSystem.IsBuilt(em, entity) ? "Em construção" : "Sem espaço para guardar");
                 return;
             }
             Stockpile sp = em.GetComponentData<Stockpile>(pile);
             DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(pile);
-            string title = kind.HasValue ? char.ToUpper(PartCatalog.Name(kind.Value)[0]) + PartCatalog.Name(kind.Value).Substring(1) : "Estoque";
-            _windowTitle.text = title;
 
             // ---- what is in it
             int used = 0, things = 0;
@@ -122,16 +120,10 @@ namespace Hearth.Client
                 if (!s.Outside) places++;
                 if (s.Count > 0) { used++; things += s.Count; }
             }
-            var summary = Cozy.Text($"{used} de {places} lugares ocupados · {things} coisas · até {sp.PerSlot} por lugar", 13f, Cozy.Creme, bold: true);
-            Add(summary);
-            if (sp.Protected)
-            {
-                var kept = Cozy.Text("Protegido · a comida dura mais aqui", 12f, Cozy.Sage);
-                kept.tooltip = "Guardado do tempo e dos bichos: a comida dura mais aqui.";
-                kept.pickingMode = PickingMode.Position;
-                kept.style.marginTop = 2;
-                Add(kept);
-            }
+            ObjectIdentity(title, portrait, $"{used}/{places} espaços ocupados");
+            string units = things == 1 ? "1 unidade" : $"{things} unidades";
+            Add(Cozy.Txt($"{units} · até {sp.PerSlot} por espaço", 13f, Cozy.Creme));
+            if (sp.Protected) Add(Cozy.Txt("Alimentos duram mais aqui", 12f, Cozy.Broto));
             var grid = Cozy.Row(4);
             grid.style.flexWrap = Wrap.Wrap;
             grid.style.marginTop = 6;
@@ -168,7 +160,7 @@ namespace Hearth.Client
             priority.style.alignItems = Align.Center;
             var pLabel = Cozy.Text("Prioridade", 14f, Cozy.Creme, bold: true);
             pLabel.style.width = 110;
-            pLabel.tooltip = "Os carregadores levam as coisas dos lugares de prioridade mais baixa para os de mais alta.";
+            pLabel.tooltip = "Os carregadores abastecem primeiro os estoques de maior prioridade.";
             priority.Add(pLabel);
             for (int p = 1; p <= 5; p++)
             {
@@ -194,11 +186,12 @@ namespace Hearth.Client
                 foreach (Item item in AllItems()) if (KindOf(item) == group) { all++; if (sp.Accepts(item)) on++; }
                 Color fill = on == all ? Cozy.Honey : on > 0 ? Cozy.MadeiraClara : Cozy.CreamDark;
                 Button b = Cozy.Button(StorageKinds[k], () => ToggleKind(pile, group), fill, 12f);
-                b.tooltip = on == all ? "Aceita tudo desse tipo (clique para não aceitar)" : on > 0 ? "Aceita parte desse tipo (clique para aceitar tudo)" : "Não aceita (clique para aceitar)";
+                b.tooltip = on == all ? "Tudo aceito" : on > 0 ? "Alguns itens aceitos" : "Nenhum item aceito";
                 takes.Add(b);
             }
             Add(takes);
-            Button detail = Cozy.Button(_storageItems ? "Esconder a lista de itens" : "Escolher item por item", () => { _storageItems = !_storageItems; RenderWindow(); }, Cozy.CreamDark, 12f);
+            Button detail = Cozy.Btn(_storageItems ? "Ocultar itens" : "Escolher itens", () => { _storageItems = !_storageItems; RenderWindow(); },
+                Cozy.BtnKind.Secondary, small: true);
             detail.style.marginTop = 6;
             detail.style.alignSelf = Align.FlexStart;
             Add(detail);

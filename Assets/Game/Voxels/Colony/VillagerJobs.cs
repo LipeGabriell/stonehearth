@@ -46,7 +46,12 @@ namespace Hearth.Village
             bool mayTrade = WorkRules.Allowed(villager, rules, WorkKind.Trade);
             bool mayMine = WorkRules.Allowed(villager, rules, WorkKind.Mine);
             bool mayChop = WorkRules.Allowed(villager, rules, WorkKind.Chop);
-            if ((villager.Profession != Profession.Worker || !mayHaul) && em.GetComponentData<HaulGear>(v).Cart) ReturnCart(v);
+            if ((villager.Profession != Profession.Worker || !mayHaul) && em.GetComponentData<HaulGear>(v).Cart)
+            {
+                ReturnCart(v);
+                carried = Carried(v);
+                if (carried.Count > 0 && carried.Item == Item.Wheelbarrow && TryStore(v)) return;
+            }
 
             bool hungry = needs.Food < VillagerRules.EatBelow(em, v) || (VillagerRules.MealTime(_time.Hour) && needs.Food < VillagerRules.MealBelow);
             // An early riser also goes to bed early, from the evening.
@@ -84,7 +89,7 @@ namespace Hearth.Village
             }
             if (TryTakeLunch(v, needs)) return;
             if (TryTakeProfession(v)) return;
-            if (TryUpgradeTool(v)) return;
+            if (TryUpgradeTool(v, carried, mayMine, mayChop)) return;
             if (TryTakeLantern(v)) return;
             if (carried.Count > 0)
             {
@@ -92,6 +97,7 @@ namespace Hearth.Village
                 if (mayBuild && material && TryBuild(v)) return;
                 if (TryStore(v)) return;
             }
+            if (mayTrade && villager.Profession == Profession.Trapper && TryHunt(v)) return;
             if (mayTrade && TryCraft(v)) return;
             if (mayChop && TryChop(v)) return;
             if (mayMine && TryMine(v)) return;
@@ -224,6 +230,78 @@ namespace Hearth.Village
         // ------------------------------------------------------------------ the trapper
 
         /// <summary>Out to the snares, a fair way from the banner, now and then.</summary>
+        bool TryHunt(Entity v)
+        {
+            EntityManager em = EntityManager;
+            if (CoolingDown(v, TaskKind.Hunt)) return false;
+            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var animals = q.ToEntityArray(Allocator.Temp);
+            float3 at = em.GetComponentData<VillagerBody>(v).Position;
+            Entity target = Entity.Null;
+            float best = float.MaxValue;
+            foreach (Entity e in animals)
+            {
+                WildAnimal a = em.GetComponentData<WildAnimal>(e);
+                if (!a.Prey || !a.Marked || a.Health <= 0f) continue;
+                if (_objectUse.TryGetValue(e, out Entity other) && em.Exists(other) && other != v) continue;
+                float d = math.distancesq(a.Position, at);
+                if (d < best) { best = d; target = e; }
+            }
+            if (target == Entity.Null) return false;
+            _objectUse[target] = v;
+            Begin(v, new VillagerTask { Kind = TaskKind.Hunt, Entity = target, Timer = 0.8f }, "caçando");
+            return true;
+        }
+
+        bool HuntActive(Entity v, Entity target) =>
+            EntityManager.HasComponent<WildAnimal>(target) &&
+            EntityManager.GetComponentData<WildAnimal>(target).Marked &&
+            Hunting.Eligible(EntityManager, v, _rules);
+
+        bool InHuntingRange(Entity v, WildAnimal a)
+        {
+            float3 from = EntityManager.GetComponentData<VillagerBody>(v).Position + new float3(0, 1.5f, 0);
+            float3 delta = a.Position + new float3(0, a.Kind == WildAnimalKind.Deer ? 1f : 0.4f, 0) - from;
+            float d = math.length(delta);
+            if (d > Combat.BowReach) return false;
+            for (float i = 0.25f; i < d; i += 0.25f)
+            {
+                int3 cell = (int3)math.floor(from + delta * (i / d));
+                if (!_w.IsLoaded(cell) || _w.IsSolid(cell) || _w.HasObject(cell)) return false;
+            }
+            return true;
+        }
+
+        void DoHunt(Entity v, VillagerTask task)
+        {
+            EntityManager em = EntityManager;
+            if (!HuntActive(v, task.Entity)) { Finish(v); return; }
+            WildAnimal a = em.GetComponentData<WildAnimal>(task.Entity);
+            if (a.Health <= 0f) { Finish(v); return; }
+            int3 cell = (int3)math.floor(a.Position);
+            if (!InHuntingRange(v, a))
+            {
+                if (Nav.Expansions > PathBudget) return;
+                if (++task.Index > 5 || !StartWalk(v, cell))
+                {
+                    Hunting.Mark(em, task.Entity, false);
+                    ColonyLog.Post(em, "Caça cancelada. O animal está fora de alcance.", MessageKind.Villager, cell, v);
+                    Finish(v);
+                    return;
+                }
+                task.Timer = 0.8f;
+                task.Target = cell;
+                Begin(v, task, "seguindo a presa");
+                return;
+            }
+            if (!Work(v, ref task, cell)) return;
+            a.Health = 0;
+            a.Marked = false;
+            em.SetComponentData(task.Entity, a);
+            GainExperience(v);
+            Finish(v);
+        }
+
         bool TryCheckSnares(Entity v)
         {
             if (CoolingDown(v, TaskKind.CheckSnares)) return false;
@@ -537,6 +615,7 @@ namespace Hearth.Village
                 using var tasks = tq.ToComponentDataArray<VillagerTask>(Allocator.Temp);
                 foreach (Entity r in raiders)
                 {
+                    if (em.HasComponent<OrcPatrol>(r)) continue;
                     Raider raider = em.GetComponentData<Raider>(r);
                     float3 rp = raider.Position;
                     if (_defense.Stance == Stance.Defensive && math.distance(rp, (float3)rally) > HoldRadius + 6f) continue;
@@ -759,6 +838,7 @@ namespace Hearth.Village
                 case TaskKind.DrinkTea: DoDrinkTea(v, task); break;
                 case TaskKind.FeedAnimals: DoFeedAnimals(v, task); break;
                 case TaskKind.Shear: DoShear(v, task); break;
+                case TaskKind.Hunt: DoHunt(v, task); break;
                 case TaskKind.CheckSnares: DoCheckSnares(v, task); break;
                 case TaskKind.Defend: DoDefend(v, task); break;
                 case TaskKind.HelpUp: DoHelpUp(v, task); break;
@@ -1538,7 +1618,6 @@ namespace Hearth.Village
             return false;
         }
 
-        /// <summary>A miner or woodcutter picks up the iron version of their tool when the stock has one.</summary>
         /// <summary>Towards evening, someone without a lantern takes one from the stock if there is one.</summary>
         bool TryTakeLantern(Entity v)
         {
@@ -1548,14 +1627,24 @@ namespace Hearth.Village
             return true;
         }
 
-        bool TryUpgradeTool(Entity v)
+        bool TryUpgradeTool(Entity v, in Carrying carried, bool mayMine, bool mayChop)
         {
             EntityManager em = EntityManager;
-            Villager villager = em.GetComponentData<Villager>(v);
-            if (!em.HasComponent<ToolGrade>(v) || em.GetComponentData<ToolGrade>(v).Iron) return false;
-            if (!Professions.IronTool(villager.Profession, out Item iron) || !Available(v, iron, 1)) return false;
-            Begin(v, new VillagerTask { Kind = TaskKind.TakeProfession, Item = iron, Count = 1, Index = 1 }, "buscando " + ItemCatalog.Name(iron).ToLowerInvariant());
-            return true;
+            if (!em.HasComponent<ToolGrade>(v)) return false;
+            ToolGrade tools = em.GetComponentData<ToolGrade>(v);
+            Carrying held = carried;
+
+            bool Take(WorkKind work)
+            {
+                if (!Professions.IronTool(work, out Item iron) || tools.Has(iron)) return false;
+                if (held.Count > 0 ? held.Item != iron : !Available(v, iron, 1) || !FindSlotWith(v, iron, out _, out _))
+                    return false;
+                Begin(v, new VillagerTask { Kind = TaskKind.TakeProfession, Item = iron, Count = 1, Index = 1 },
+                    "buscando " + ItemCatalog.Name(iron).ToLowerInvariant());
+                return true;
+            }
+
+            return mayMine && Take(WorkKind.Mine) || mayChop && Take(WorkKind.Chop);
         }
 
         void DoTakeProfession(Entity v, VillagerTask task)
@@ -1575,11 +1664,12 @@ namespace Hearth.Village
             }
             if (task.Index == 1)
             {
-                // The iron tool: the old one goes back to the stock, the new one makes the work faster.
+                // Work tools are personal equipment, separate from the tool used to take up a trade.
                 Villager owner = em.GetComponentData<Villager>(v);
-                if (Professions.Tool(owner.Profession, out Item wooden))
-                    StockpileOps.Drop(em, wooden, 1, em.GetComponentData<VillagerBody>(v).Feet);
-                em.SetComponentData(v, new ToolGrade { Iron = true });
+                ToolGrade tools = em.GetComponentData<ToolGrade>(v);
+                tools.IronPickaxe |= task.Item == Item.IronPickaxe;
+                tools.IronAxe |= task.Item == Item.IronAxe;
+                em.SetComponentData(v, tools);
                 Carrying held = Carried(v);
                 SetCarried(v, held.Item, held.Count - 1);
                 ColonyLog.Post(em, $"{owner.Name} agora trabalha com {ItemCatalog.Name(task.Item).ToLowerInvariant()}.", MessageKind.Villager, null, v);
@@ -1620,20 +1710,27 @@ namespace Hearth.Village
 
         bool TryHaul(Entity v)
         {
-            if (!HasStockpiles) return false;
+            if (!HasStockpiles || _groundItems.IsEmpty) return false;
             EntityManager em = EntityManager;
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             Entity best = Entity.Null;
             float bestDistance = float.MaxValue;
             using NativeArray<Entity> items = _groundItems.ToEntityArray(Allocator.Temp);
+            using var piles = _stockpiles.ToEntityArray(Allocator.Temp);
+            // A slot lookup answers the same question for all stacks of a kind during this decision.
+            System.Span<byte> room = stackalloc byte[ColonyStock.ItemCount];
+            room.Clear();
             foreach (Entity e in items)
             {
                 GroundItem g = em.GetComponentData<GroundItem>(e);
                 if (g.ReservedBy != Entity.Null && g.ReservedBy != v && em.Exists(g.ReservedBy)) continue;
-                if (Unreachable(g.Cell) || PileAt(g.Cell) != Entity.Null) continue;
+                if (Unreachable(g.Cell)) continue;
                 float d = math.distancesq(at, g.Cell);
                 if (em.HasComponent<HaulFirst>(e)) d -= 1e7f; // asked for: before anything else
-                if (d < bestDistance && FindSlotFor(v, g.Item, out _, out _)) { bestDistance = d; best = e; }
+                if (d >= bestDistance || PileAt(g.Cell, piles) != Entity.Null) continue;
+                ref byte fits = ref room[(int)g.Item];
+                if (fits == 0) fits = FindSlotFor(v, g.Item, out _, out _) ? (byte)1 : (byte)2;
+                if (fits == 1) { bestDistance = d; best = e; }
             }
             if (best == Entity.Null) return false;
             GroundItem item = em.GetComponentData<GroundItem>(best);
@@ -1650,6 +1747,13 @@ namespace Hearth.Village
             {
                 case 0:
                     if (!em.Exists(task.Entity)) { Finish(v); return; }
+                    if (_allowHaulBatch)
+                    {
+                        Nav.WorkSpots(ref _w, task.Target, _goals);
+                        if (Nav.IsWalkable(ref _w, task.Target)) _goals.Add(task.Target);
+                        RequestHaulRoute(v, task);
+                        return;
+                    }
                     if (!WalkToWork(v, task.Target, includeTarget: true))
                     {
                         Release(task.Entity, v);
@@ -1693,6 +1797,14 @@ namespace Hearth.Village
                         return;
                     }
                     int3 cell = em.GetComponentData<Stockpile>(pile).SlotCell(slot);
+                    if (_allowHaulBatch && em.GetComponentData<Stockpile>(pile).Container == Entity.Null)
+                    {
+                        task.Extra = cell;
+                        _goals.Clear();
+                        _goals.Add(cell);
+                        RequestHaulRoute(v, task);
+                        return;
+                    }
                     if (!WalkToPile(v, pile, cell))
                     {
                         MarkUnreachable(cell);
@@ -1834,7 +1946,18 @@ namespace Hearth.Village
         void ReturnCart(Entity v)
         {
             EntityManager.SetComponentData(v, new HaulGear());
-            StockpileOps.Drop(EntityManager, Item.Wheelbarrow, 1, EntityManager.GetComponentData<VillagerBody>(v).Feet);
+            int3 here = EntityManager.GetComponentData<VillagerBody>(v).Feet;
+            Entity pile = PileAt(here);
+            if (pile != Entity.Null)
+            {
+                Stockpile store = EntityManager.GetComponentData<Stockpile>(pile);
+                if (store.Accepts(Item.Wheelbarrow) && StockpileOps.Deposit(EntityManager.GetBuffer<StockpileSlot>(pile),
+                    Item.Wheelbarrow, 1, store.PerSlot) == 1) return;
+            }
+            // Ground stacks inside a pile are deliberately ignored by haulers.
+            if (Carried(v).Count == 0 && FindSlotFor(v, Item.Wheelbarrow, out _, out _))
+                SetCarried(v, Item.Wheelbarrow, 1);
+            else StockpileOps.Drop(EntityManager, Item.Wheelbarrow, 1, here);
         }
 
         void Release(Entity item, Entity v)
@@ -2269,6 +2392,12 @@ namespace Hearth.Village
                 Next(v, ref task, 3, task.Kind == TaskKind.Mine ? 2.5f : 1.2f);
                 return;
             }
+            int3 delta = task.Target - em.GetComponentData<VillagerBody>(v).Feet;
+            if (math.cmax(math.abs(delta.xz)) > CharacterScale.ReachRadius || delta.y < -1 || delta.y > CharacterScale.Reach)
+            {
+                Next(v, ref task, 2);
+                return;
+            }
             if (!Work(v, ref task, task.Target)) return;
             // Never lay a block on someone: wait for them to step out (they always do, sooner or
             // later; past a while it goes down anyway and they are pulled out at once).
@@ -2630,24 +2759,24 @@ namespace Hearth.Village
 
         public void GrowCrops()
         {
-            EntityManager em = EntityManager;
-            float day = _dt / WorldTime.DayLength * WeatherSystem.GrowthFactor(WeatherSystem.Of(em), _now);
-            if (Seasons.Growth(_time.Season) <= 0f) return; // winter: the fields rest
-            using NativeArray<Entity> fields = _fields.ToEntityArray(Allocator.Temp);
-            foreach (Entity f in fields)
+            if (Seasons.Growth(_time.Season) <= 0f || _fields.IsEmpty) return;
+            Weather weather = WeatherSystem.Of(EntityManager);
+            VoxelWorldState world = SystemAPI.GetSingleton<VoxelWorldState>();
+            var grow = new CropGrowthJob
             {
-                float growth = day * Crops.Speed(em.GetComponentData<Field>(f).Crop, _time.Season);
-                if (growth <= 0f) continue;
-                DynamicBuffer<FieldCell> cells = em.GetBuffer<FieldCell>(f);
-                for (int i = 0; i < cells.Length; i++)
-                {
-                    FieldCell c = cells[i];
-                    if (c.Stage != CropStage.Growing) continue;
-                    c.Growth += growth;
-                    if (c.Growth >= 1f) { c.Growth = 1f; c.Stage = CropStage.Ripe; }
-                    cells[i] = c;
-                }
-            }
+                Days = _dt / WorldTime.DayLength,
+                Season = _time.Season,
+                WeatherFactor = WeatherSystem.GrowthFactor(weather, _now),
+                Drought = weather.Kind == WeatherKind.Drought,
+                Config = _w.Config,
+                Loaded = world.LoadedSubchunks,
+                KeptWater = world.WaterKept,
+                Edits = world.Deltas,
+                Map = SystemAPI.GetSingleton<WorldMapData>().Map,
+                WaterCells = GetBufferLookup<WaterCell>(true),
+            };
+            if (_fields.CalculateEntityCount() < 8) grow.Run(_fields);
+            else grow.ScheduleParallel(_fields, Dependency).Complete();
         }
 
         bool TryFarm(Entity v)

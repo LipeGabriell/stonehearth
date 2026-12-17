@@ -16,7 +16,7 @@ namespace Hearth.Village
         /// <summary>Where they left from (and come back to).</summary>
         public int3 Gate;
         /// <summary>Gone to the orc camp to bring captives back (not exploring).</summary>
-        public bool Rescue;
+        public bool Rescue, ClearCamp;
         /// <summary>The way they set off (one of the eight directions), zero for the nearest unseen
         /// region: coming back, the regions that way are known, three deep and three wide.</summary>
         public int2 Toward;
@@ -159,6 +159,8 @@ namespace Hearth.Village
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
             needs.Food = math.max(needs.Food, 0.5f); // they ate on the road
             em.SetComponentData(v, needs);
+            Deeds.Add(em, v, DeedKind.Explored);
+            Thoughts.Add(em, v, ThoughtKind.ReturnedFromJourney, em.GetComponentData<WorldTime>(colony).Seconds);
             ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} voltou da expedição com {na} {ItemCatalog.Name(a).ToLowerInvariant()} e {nb} {ItemCatalog.Name(b).ToLowerInvariant()}; a região ficou no mapa.",
                 MessageKind.Villager, away.Gate, v);
         }

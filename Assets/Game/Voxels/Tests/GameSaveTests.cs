@@ -202,7 +202,7 @@ namespace Hearth.Voxels.Tests
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
             int3 banner;
             ColonyStock stockBefore;
-            int coins, sites, parts, orders, whoId;
+            int coins, sites, parts, orders, whoId, felledBeforeSave;
             double time;
 
             using (var game = new Game("Before"))
@@ -264,6 +264,7 @@ namespace Hearth.Voxels.Tests
                 sites = Count(em, typeof(ConstructionSite));
                 parts = Count(em, typeof(MechanicalPart));
                 orders = Count(em, typeof(ProductionOrder));
+                felledBeforeSave = Deeds.Count(em, ColonyLog.Find(em, whoId), DeedKind.Felled);
                 GameSave.Save(em, folder);
             }
 
@@ -340,7 +341,7 @@ namespace Hearth.Voxels.Tests
                 Assert.IsTrue(bedKept, "the bed is still theirs after loading");
                 Assert.AreEqual(whoId, Mayors.MayorId(em), "the mayor is still the mayor");
                 Assert.AreEqual(33, em.GetComponentData<TradeExperience>(ColonyLog.Find(em, whoId)).Get(Profession.Miner), "experience kept in another trade survives");
-                Assert.AreEqual(150, Deeds.Count(em, ColonyLog.Find(em, whoId), DeedKind.Felled), "deeds are kept");
+                Assert.AreEqual(felledBeforeSave, Deeds.Count(em, ColonyLog.Find(em, whoId), DeedKind.Felled), "deeds are kept");
                 Assert.AreEqual("Lenhador de mão cheia", Deeds.TitleOf(em, ColonyLog.Find(em, whoId)), "and so the title");
                 Assert.IsTrue(Deeds.Known(em, Profession.Beekeeper), "a hidden trade once found stays found");
                 Entity styledAfter = ColonyLog.Find(em, whoId);
@@ -348,6 +349,144 @@ namespace Hearth.Voxels.Tests
                 game.Tick(100); // and the colony keeps running
             }
             Directory.Delete(folder, true);
+        }
+
+        [Test]
+        public void ActiveRaidAndCamp_RoundTrip_WithLootAndCaptives()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "aconchego-raid-" + System.Guid.NewGuid().ToString("N"));
+            int carriedId, heldId, woundedId;
+            int3 banner, ladder;
+            int2 campAt;
+            float3 captorAt;
+            const double now = 300;
+            try
+            {
+                using (var game = new Game("Before raid save"))
+                {
+                    EntityManager em = game.Em;
+                    VoxelWorldConfig config = VoxelWorldBootstrap.DefaultConfig(12345);
+                    VoxelWorldBootstrap.CreateWorld(em, config);
+                    TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+                    banner = new int3(192, TerrainGenerator.SurfaceHeight(192, 368, ctx) + 1, 368);
+                    VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, banner.xz / 16 - 1, banner.xz / 16 + 1, 1);
+                    game.Tick();
+                    ladder = banner + new int3(1, 1, 1);
+                    VoxelWorldBootstrap.RequestEdit(em, ladder, BlockIds.Ladder);
+                    game.Tick();
+
+                    Entity colony = Colony.Ensure(em);
+                    em.AddComponentData(colony, new ColonyBanner { Cell = banner });
+                    em.SetComponentData(colony, new WorldTime { Seconds = now });
+                    campAt = banner.xz + new int2(18, -12);
+                    em.AddComponentData(colony, new OrcCamp
+                    {
+                        Location = campAt, Built = true, Provoked = true, RequestedLoad = true, Raids = 3, NextRaid = now + 250,
+                    });
+                    em.AddComponentData(colony, new RaidWarning { Strength = 5, Chief = true, ArriveAt = now + 250 });
+                    em.AddBuffer<RaidEdit>(colony).Add(new RaidEdit { Voxel = ladder });
+
+                    Entity carried = ColonySetup.SpawnVillager(em, "Carried", banner, Profession.Worker, 10u);
+                    Entity held = ColonySetup.SpawnVillager(em, "Held", banner, Profession.Worker, 11u);
+                    Entity wounded = ColonySetup.SpawnVillager(em, "Wounded", banner, Profession.Guard, 12u);
+                    carriedId = em.GetComponentData<Villager>(carried).Id;
+                    heldId = em.GetComponentData<Villager>(held).Id;
+                    woundedId = em.GetComponentData<Villager>(wounded).Id;
+                    em.AddComponentData(held, new Captive { AtCamp = true, KillAt = now + 105, Warned = true });
+                    em.AddComponentData(wounded, new KnockedOut { DiesAt = now + 42, Finishing = 1.5f });
+
+                    Entity captor = em.CreateEntity(typeof(Raider), typeof(RaiderStep));
+                    captorAt = (float3)banner + new float3(2.5f, 0f, 1.25f);
+                    em.SetComponentData(captor, new Raider
+                    {
+                        Kind = RaiderKind.Captor, State = RaiderState.Flee, Position = captorAt, Home = banner,
+                        Carrying = carried, StruckBy = wounded, Health = 2f, MaxHealth = 4f, Heading = 0.8f,
+                        Loot = Item.Bread, LootCount = 3, StunnedUntil = now + 2, StrikeUntil = now + 0.25,
+                        HasPath = true, Next = 1,
+                    });
+                    em.GetBuffer<RaiderStep>(captor).Add(new RaiderStep { Cell = banner + new int3(3, 0, 1) });
+                    em.AddComponentData(carried, new Captive { Carrier = captor });
+
+                    Entity chief = em.CreateEntity(typeof(Raider), typeof(RaiderStep));
+                    em.SetComponentData(chief, new Raider
+                    {
+                        Kind = RaiderKind.Chief, Position = VillagerBody.Centre(banner), Home = banner,
+                        Health = 8f, MaxHealth = 8f, CaptureSeconds = 0.75f,
+                    });
+                    for (int i = 0; i < 2; i++)
+                    {
+                        Entity patrol = em.CreateEntity(typeof(Raider), typeof(RaiderStep), typeof(OrcPatrol));
+                        em.SetComponentData(patrol, new Raider { Position = captorAt, Home = banner, Health = 3f, MaxHealth = 3f });
+                        em.SetComponentData(patrol, new OrcPatrol { Home = campAt, Angle = i + 0.25f });
+                    }
+
+                    GameSave.Save(em, folder);
+                }
+
+                using var loaded = new Game("After raid save");
+                EntityManager restored = loaded.Em;
+                GameSave.ColonyDto dto = GameSave.BeginLoad(restored, folder);
+                using (var q = restored.CreateEntityQuery(typeof(VoxelWorldConfig)))
+                    VoxelWorldBootstrap.RequestLoadAroundSurface(restored, q.GetSingleton<VoxelWorldConfig>(), banner.xz / 16 - 1, banner.xz / 16 + 1, 1);
+                loaded.Tick();
+                GameSave.RestoreColony(restored, dto);
+
+                Entity restoredColony = Colony.Ensure(restored);
+                OrcCamp camp = restored.GetComponentData<OrcCamp>(restoredColony);
+                Assert.IsTrue(camp.Built && camp.Provoked);
+                Assert.IsFalse(camp.RequestedLoad);
+                Assert.AreEqual(campAt, camp.Location);
+                Assert.AreEqual(3, camp.Raids);
+                Assert.AreEqual(now + 250, camp.NextRaid);
+                RaidWarning warning = restored.GetComponentData<RaidWarning>(restoredColony);
+                Assert.AreEqual(now + 250, warning.ArriveAt);
+                Assert.AreEqual(5, warning.Strength);
+                Assert.IsTrue(warning.Chief);
+                DynamicBuffer<RaidEdit> edits = restored.GetBuffer<RaidEdit>(restoredColony);
+                Assert.AreEqual(1, edits.Length);
+                Assert.AreEqual(ladder, edits[0].Voxel);
+                Assert.IsTrue(VoxelWorldBootstrap.TryGetBlock(restored, ladder, out ushort block));
+                Assert.AreEqual(BlockIds.Ladder, block);
+
+                Entity carriedAfter = ColonyLog.Find(restored, carriedId);
+                Entity heldAfter = ColonyLog.Find(restored, heldId);
+                Entity woundedAfter = ColonyLog.Find(restored, woundedId);
+                Captive onTheWay = restored.GetComponentData<Captive>(carriedAfter);
+                Assert.IsFalse(onTheWay.AtCamp);
+                Raider captorAfter = restored.GetComponentData<Raider>(onTheWay.Carrier);
+                Assert.AreEqual(carriedAfter, captorAfter.Carrying);
+                Assert.AreEqual(woundedAfter, captorAfter.StruckBy);
+                Assert.AreEqual(RaiderKind.Captor, captorAfter.Kind);
+                Assert.AreEqual(RaiderState.Flee, captorAfter.State);
+                Assert.AreEqual(captorAt, captorAfter.Position);
+                Assert.AreEqual(2f, captorAfter.Health);
+                Assert.AreEqual(Item.Bread, captorAfter.Loot);
+                Assert.AreEqual(3, captorAfter.LootCount);
+                Assert.AreEqual(now + 2, captorAfter.StunnedUntil);
+                Assert.AreEqual(now + 0.25, captorAfter.StrikeUntil);
+                Assert.IsFalse(captorAfter.HasPath);
+                Assert.AreEqual(0, restored.GetBuffer<RaiderStep>(onTheWay.Carrier).Length);
+
+                Captive atCamp = restored.GetComponentData<Captive>(heldAfter);
+                Assert.IsTrue(atCamp.AtCamp && atCamp.Warned);
+                Assert.AreEqual(Entity.Null, atCamp.Carrier);
+                Assert.AreEqual(now + 105, atCamp.KillAt);
+                KnockedOut knocked = restored.GetComponentData<KnockedOut>(woundedAfter);
+                Assert.AreEqual(now + 42, knocked.DiesAt);
+                Assert.AreEqual(1.5f, knocked.Finishing);
+                Assert.AreEqual(4, Count(restored, typeof(Raider)));
+                Assert.AreEqual(2, Count(restored, typeof(OrcPatrol)));
+                Assert.AreEqual(0, Count(restored, typeof(GroundItem)), "carried loot was not also restored to the ground");
+
+                GameSave.ColonyDto roundTrip = GameSave.Capture(restored);
+                Assert.AreEqual(0.75f, roundTrip.raiders.Find(r => r.kind == (int)RaiderKind.Chief).captureSeconds);
+                Assert.IsTrue(roundTrip.raiders.Exists(r => r.patrol && r.patrolAngle == 0.25f && r.patrolX == campAt.x && r.patrolZ == campAt.y));
+                Assert.IsTrue(roundTrip.raiders.Exists(r => r.patrol && r.patrolAngle == 1.25f && r.patrolX == campAt.x && r.patrolZ == campAt.y));
+            }
+            finally
+            {
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
         }
 
         /// <summary>Saves made before messages had kinds hold the log as plain lines: they still

@@ -1,5 +1,6 @@
 using Hearth.Village;
 using Hearth.Voxels;
+using Hearth.Voxels.Construction;
 using Unity.Entities;
 using Unity.Mathematics;
 using UnityEngine;
@@ -39,27 +40,23 @@ namespace Hearth.Client
             EntityManager em = Em;
             if (_animal == Entity.Null || !em.Exists(_animal))
             {
-                _windowTitle.text = "Animal";
-                Add(Cozy.Text("Este animal não está mais aqui.", 13f, Cozy.InkSoft));
+                ObjectIdentity("Animal", SheetIcon("icons/galinha"), "Animal ausente");
                 return;
             }
             if (em.HasComponent<Pet>(_animal))
             {
                 Pet pet = em.GetComponentData<Pet>(_animal);
-                _windowTitle.text = pet.Name.ToString();
                 Entity owner = ColonyLog.Find(em, pet.OwnerId);
-                string whose = owner != Entity.Null && em.Exists(owner) ? $"Mascote de {em.GetComponentData<Hearth.Village.Villager>(owner).Name}" : "Mascote da vila";
-                Add(Cozy.Text(whose, 15f, Cozy.Creme, bold: true));
+                string whose = owner != Entity.Null && em.Exists(owner) ? $"Mascote de {em.GetComponentData<Villager>(owner).Name}" : "Mascote da vila";
+                ObjectIdentity(pet.Name.Length > 0 ? pet.Name.ToString() : "Coelho", AnimalPortrait("rabbit"), whose);
                 return;
             }
             Animal a = em.GetComponentData<Animal>(_animal);
             bool hen = a.Kind == AnimalKind.Hen;
-            _windowTitle.text = hen ? "Galinha" : "Ovelha";
-            var head = Cozy.Row(8);
-            head.style.alignItems = Align.Center;
-            head.Add(Cozy.Icon(hen ? "icons/galinha" : "icons/ovelha", Cozy.Creme, 30f));
-            head.Add(Cozy.Text(a.Fed ? "Comeu hoje" : "Sem ração hoje", 14f, a.Fed ? Cozy.Creme : Cozy.Telha, bold: true));
-            Add(head);
+            bool sick = em.Exists(a.Pen) && em.HasComponent<Pen>(a.Pen)
+                && em.GetComponentData<Pen>(a.Pen).IsSick(em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day);
+            ObjectIdentity(hen ? "Galinha" : "Ovelha", AnimalPortrait(hen ? "chicken" : "sheep"),
+                sick ? "Doente" : a.Fed ? "Comeu hoje" : "Sem ração hoje", danger: sick || !a.Fed);
             if (!hen)
             {
                 var wool = Cozy.Row(6);
@@ -75,12 +72,12 @@ namespace Hearth.Client
             bond.style.alignItems = Align.Center;
             if (keeper != Entity.Null && em.Exists(keeper))
             {
-                bond.Add(Cozy.Text($"Amizade com {em.GetComponentData<Hearth.Village.Villager>(keeper).Name}", 13f, Cozy.Creme));
+                bond.Add(Cozy.Text($"Amizade com {em.GetComponentData<Villager>(keeper).Name}", 13f, Cozy.Creme));
                 VisualElement meter = Cozy.Meter(a.Friendship, Cozy.Mel, 8f, 120f);
-                meter.tooltip = hen ? "Quanto mais amiga, mais vezes põe um ovo a mais" : "Quanto mais amiga, mais rápido a lã cresce";
+                meter.tooltip = hen ? "A amizade aumenta a chance de um ovo extra." : "A amizade acelera o crescimento da lã.";
                 bond.Add(meter);
             }
-            else bond.Add(Cozy.Text("Ninguém cuida dela ainda", 13f, Cozy.InkSoft));
+            else bond.Add(Cozy.Txt("Sem cuidador", 13f, Cozy.CremeSuave));
             Add(bond);
         }
 
@@ -99,62 +96,65 @@ namespace Hearth.Client
             EntityManager em = Em;
             if (_tree == Entity.Null || !em.Exists(_tree))
             {
-                _windowTitle.text = "Árvore";
-                Add(Cozy.Text("Esta árvore já foi cortada.", 13f, Cozy.InkSoft));
+                ObjectIdentity("Árvore", SheetIcon("icons/arvore"), "Cortada");
                 return;
             }
             TreeSite t = em.GetComponentData<StandingTree>(_tree).Site;
-            _windowTitle.text = TreeEntitySystem.KindName(t.Kind);
+            Entity colony = Colony.Ensure(em);
+            DynamicBuffer<HarvestOrder> orders = em.GetBuffer<HarvestOrder>(colony);
+            bool marked = false, picking = false;
+            foreach (HarvestOrder order in orders)
+            {
+                if (!order.Voxel.Equals(t.Base)) continue;
+                marked |= order.Kind == HarvestKind.Tree;
+                picking |= order.Kind == HarvestKind.Fruit;
+            }
+            string state = marked && picking ? "Corte e colheita marcados" : marked ? "Corte marcado"
+                : picking ? "Colheita marcada" : Capitalised(TreeEntitySystem.SizeName(t.Size));
+            ObjectIdentity(TreeEntitySystem.KindName(t.Kind), SheetIcon("icons/arvore"), state);
             var facts = Cozy.Row(8);
             facts.style.alignItems = Align.Center;
-            facts.Add(Cozy.ItemIcon(Hearth.Voxels.Construction.Item.Log, 24f));
-            facts.Add(Cozy.Text($"{Capitalised(TreeEntitySystem.SizeName(t.Size))} · {t.Logs} {(t.Logs == 1 ? "tora" : "toras")}", 14f, Cozy.Creme, bold: true));
+            facts.Add(Cozy.ItemIcon(Item.Log, 24f));
+            facts.Add(Cozy.Txt(ItemCatalog.CountName(Item.Log, t.Logs), 14f, Cozy.Creme));
             Add(facts);
-            Entity colony = Hearth.Voxels.Construction.Colony.Ensure(em);
-            DynamicBuffer<HarvestOrder> orders = em.GetBuffer<HarvestOrder>(colony);
-            int marked = -1;
-            for (int i = 0; i < orders.Length; i++)
-                if (orders[i].Kind == HarvestKind.Tree && orders[i].Voxel.Equals(t.Base)) marked = i;
             int3 trunk = t.Base;
-            Button fell = Cozy.Button(marked >= 0 ? "Não cortar" : "Cortar", () =>
+            Button fell = Cozy.Btn(marked ? "Cancelar corte" : "Cortar", () =>
             {
-                DynamicBuffer<HarvestOrder> o = Em.GetBuffer<HarvestOrder>(Hearth.Voxels.Construction.Colony.Ensure(Em));
+                DynamicBuffer<HarvestOrder> o = Em.GetBuffer<HarvestOrder>(Colony.Ensure(Em));
                 bool found = false;
                 for (int i = o.Length - 1; i >= 0; i--)
                     if (o[i].Kind == HarvestKind.Tree && o[i].Voxel.Equals(trunk)) { o.RemoveAt(i); found = true; }
                 if (!found) o.Add(new HarvestOrder { Kind = HarvestKind.Tree, Voxel = trunk });
                 RenderWindow();
-            }, marked >= 0 ? Cozy.CreamDark : Cozy.Sage, 13f);
+            }, marked ? Cozy.BtnKind.Ghost : Cozy.BtnKind.Secondary, small: true);
             var buttons = Cozy.Row(6);
             buttons.style.marginTop = 10;
+            buttons.style.flexWrap = Wrap.Wrap;
             buttons.Add(fell);
             buttons.Add(NowButton("Cortar já", HarvestKind.Tree, trunk));
             int ripe = 0;
             if (t.BearsFruit)
             {
                 FruitSystem.Count(em, t, _fruitCount, out ripe, out int growing);
-                Hearth.Voxels.Construction.Item fruitItem = t.Kind == TreeKind.Orange ? Hearth.Voxels.Construction.Item.Orange : Hearth.Voxels.Construction.Item.Apple;
+                Item fruitItem = t.Kind == TreeKind.Orange ? Item.Orange : Item.Apple;
                 var crop = Cozy.Row(8);
                 crop.style.alignItems = Align.Center;
                 crop.Add(Cozy.ItemIcon(fruitItem, 24f));
                 crop.Add(Cozy.Text(ripe > 0 ? $"{ripe} maduras" + (growing > 0 ? $" · {growing} crescendo" : "")
-                    : growing > 0 ? $"Sem frutas maduras · {growing} crescendo" : "Sem frutas · floresce em alguns dias", 14f, Cozy.Creme, bold: ripe > 0));
+                    : growing > 0 ? $"{growing} crescendo" : "Sem frutas", 14f, Cozy.Creme, bold: ripe > 0));
                 Add(crop);
             }
             if (t.BearsFruit && ripe > 0)
             {
-                bool picking = false;
-                for (int i = 0; i < orders.Length; i++)
-                    if (orders[i].Kind == HarvestKind.Fruit && orders[i].Voxel.Equals(t.Base)) picking = true;
-                Button pick = Cozy.Button(picking ? "Não colher" : "Colher", () =>
+                Button pick = Cozy.Btn(picking ? "Cancelar colheita" : "Colher", () =>
                 {
-                    DynamicBuffer<HarvestOrder> o = Em.GetBuffer<HarvestOrder>(Hearth.Voxels.Construction.Colony.Ensure(Em));
+                    DynamicBuffer<HarvestOrder> o = Em.GetBuffer<HarvestOrder>(Colony.Ensure(Em));
                     bool found = false;
                     for (int i = o.Length - 1; i >= 0; i--)
                         if (o[i].Kind == HarvestKind.Fruit && o[i].Voxel.Equals(trunk)) { o.RemoveAt(i); found = true; }
                     if (!found) o.Add(new HarvestOrder { Kind = HarvestKind.Fruit, Voxel = trunk });
                     RenderWindow();
-                }, picking ? Cozy.CreamDark : Cozy.Honey, 13f);
+                }, picking ? Cozy.BtnKind.Ghost : Cozy.BtnKind.Primary, small: true);
                 buttons.Add(pick);
                 buttons.Add(NowButton("Colher já", HarvestKind.Fruit, trunk));
             }
@@ -177,29 +177,25 @@ namespace Hearth.Client
             bool mushrooms = block == BlockIds.Mushroom;
             if (block != BlockIds.BerryBush && !mushrooms)
             {
-                _windowTitle.text = "Moita";
-                Add(Cozy.Text("Já foi colhida.", 13f, Cozy.InkSoft));
+                ObjectIdentity("Moita", SheetIcon("icons/folha"), "Colhida");
                 return;
             }
-            _windowTitle.text = mushrooms ? "Cogumelos" : "Arbusto de frutinhas";
-            var facts = Cozy.Row(8);
-            facts.style.alignItems = Align.Center;
-            facts.Add(Cozy.ItemIcon(mushrooms ? Hearth.Voxels.Construction.Item.Mushroom : Hearth.Voxels.Construction.Item.Berries, 24f));
-            facts.Add(Cozy.Text(mushrooms ? "3 cogumelos" : "4 frutinhas e ervas", 14f, Cozy.Creme, bold: true));
-            Add(facts);
             int3 at = _bush;
             bool marked = false;
-            foreach (HarvestOrder o in em.GetBuffer<HarvestOrder>(Hearth.Voxels.Construction.Colony.Ensure(em)))
+            foreach (HarvestOrder o in em.GetBuffer<HarvestOrder>(Colony.Ensure(em)))
                 if (o.Kind == HarvestKind.Bush && o.Voxel.Equals(at)) marked = true;
-            Button pick = Cozy.Button(marked ? "Não colher" : "Colher", () =>
+            ObjectIdentity(mushrooms ? "Cogumelos" : "Arbusto de frutinhas", SheetItem(mushrooms ? Item.Mushroom : Item.Berries),
+                marked ? "Colheita marcada" : "Pronto para colher");
+            Add(Cozy.Txt(mushrooms ? "3 cogumelos" : "4 frutinhas e ervas", 14f, Cozy.Creme));
+            Button pick = Cozy.Btn(marked ? "Cancelar colheita" : "Colher", () =>
             {
-                DynamicBuffer<HarvestOrder> orders = Em.GetBuffer<HarvestOrder>(Hearth.Voxels.Construction.Colony.Ensure(Em));
+                DynamicBuffer<HarvestOrder> orders = Em.GetBuffer<HarvestOrder>(Colony.Ensure(Em));
                 bool found = false;
                 for (int i = orders.Length - 1; i >= 0; i--)
                     if (orders[i].Kind == HarvestKind.Bush && orders[i].Voxel.Equals(at)) { orders.RemoveAt(i); found = true; }
                 if (!found) orders.Add(new HarvestOrder { Kind = HarvestKind.Bush, Voxel = at });
                 RenderWindow();
-            }, marked ? Cozy.CreamDark : Cozy.Honey, 13f);
+            }, marked ? Cozy.BtnKind.Ghost : Cozy.BtnKind.Primary, small: true);
             var row = Cozy.Row(6);
             row.style.marginTop = 10;
             row.Add(pick);
@@ -211,16 +207,16 @@ namespace Hearth.Client
         /// nearest villager who may do it goes next.</summary>
         Button NowButton(string label, HarvestKind kind, int3 voxel)
         {
-            Button now = Cozy.Button(label, () =>
+            Button now = Cozy.Btn(label, () =>
             {
-                DynamicBuffer<HarvestOrder> o = Em.GetBuffer<HarvestOrder>(Hearth.Voxels.Construction.Colony.Ensure(Em));
+                DynamicBuffer<HarvestOrder> o = Em.GetBuffer<HarvestOrder>(Colony.Ensure(Em));
                 for (int i = o.Length - 1; i >= 0; i--)
                     if (o[i].Kind == kind && o[i].Voxel.Equals(voxel)) o.RemoveAt(i);
                 o.Add(new HarvestOrder { Kind = kind, Voxel = voxel, Urgent = true });
-                if (ToolController.Instance != null) ToolController.Instance.Message = "Prioridade: o próximo morador livre que pode fazer isso vai agora.";
+                if (ToolController.Instance != null) ToolController.Instance.Message = "Ordem priorizada.";
                 RenderWindow();
-            }, Cozy.Honey, 13f);
-            now.tooltip = "Passa na frente de tudo o que está marcado";
+            }, Cozy.BtnKind.Secondary, "icons/urgente", small: true);
+            now.tooltip = "Põe esta ordem na frente da fila.";
             return now;
         }
 
@@ -242,25 +238,18 @@ namespace Hearth.Client
             var left = new System.Collections.Generic.List<int3>();
             foreach (int3 v in _blocks) if (reader.Block(v) == _blocksKind) left.Add(v);
             bool ore = BlockIds.IsOre(_blocksKind);
-            Hearth.Voxels.Construction.Item item = ore ? Hearth.Voxels.Construction.ItemCatalog.OreOf(_blocksKind) : Hearth.Voxels.Construction.Item.Stone;
-            _windowTitle.text = ore ? $"Veio de {Hearth.Voxels.Construction.ItemCatalog.Name(item).ToLowerInvariant()}" : "Pedras soltas";
-            if (left.Count == 0)
-            {
-                Add(Cozy.Text("Já foi escavado.", 13f, Cozy.InkSoft));
-                return;
-            }
+            Item item = ore ? ItemCatalog.OreOf(_blocksKind) : Item.Stone;
+            string name = ore ? $"Veio de {ItemCatalog.Name(item).ToLowerInvariant()}" : "Pedras soltas";
+            bool marked = left.Count > 0 && ConstructionApi.MarkedForDigging(em, left[0]);
             int gives = left.Count * (ore ? 1 : VillagerSystem.LooseStoneYield);
-            var facts = Cozy.Row(8);
-            facts.style.alignItems = Align.Center;
-            facts.Add(Cozy.ItemIcon(item, 24f));
-            facts.Add(Cozy.Text(Hearth.Voxels.Construction.ItemCatalog.CountName(item, gives), 14f, Cozy.Creme, bold: true));
-            Add(facts);
-            bool marked = Hearth.Voxels.Construction.ConstructionApi.MarkedForDigging(em, left[0]);
-            Button dig = Cozy.Button(marked ? "Marcado para escavar" : "Escavar", () =>
+            ObjectIdentity(name, SheetItem(item), left.Count == 0 ? "Escavado" : marked ? "Escavação marcada" : ItemCatalog.CountName(item, gives));
+            if (left.Count == 0) return;
+            if (marked) Add(Cozy.Txt(ItemCatalog.CountName(item, gives), 14f, Cozy.Creme));
+            Button dig = Cozy.Btn("Escavar", () =>
             {
-                Hearth.Voxels.Construction.ConstructionApi.SubmitDigCells(Em, left, out _);
+                ConstructionApi.SubmitDigCells(Em, left, out _);
                 RenderWindow();
-            }, marked ? Cozy.CreamDark : Cozy.Sage, 13f);
+            }, Cozy.BtnKind.Primary, small: true);
             dig.SetEnabled(!marked);
             dig.style.marginTop = 10;
             dig.style.alignSelf = Align.FlexStart;
@@ -274,28 +263,41 @@ namespace Hearth.Client
             {
                 Pen p = em.GetComponentData<Pen>(_pen);
                 bool hens = p.Kind == AnimalKind.Hen;
-                _windowTitle.text = hens ? "Galinheiro" : "Pasto";
                 int animals = Pens.Count(em, _pen);
-                var row = Cozy.Row(8);
-                row.style.alignItems = Align.Center;
-                row.Add(Cozy.Icon(hens ? "icons/galinha" : "icons/ovelha", Cozy.Creme, 34f));
-                row.Add(Cozy.Text($"{animals} de {p.Cap} {(hens ? "galinhas" : "ovelhas")} · {p.Size.x} × {p.Size.y}", 16f, Cozy.Creme, bold: true));
-                Add(row);
-                var feed = Cozy.Text($"No cocho: {p.Feed} de grão · uma ração por animal a cada manhã{(hens ? " · galinha alimentada põe um ovo" : " · ovelhas dão lã")}", 12f, Cozy.InkSoft);
-                feed.tooltip = "O fazendeiro traz; cada animal come uma ração por manhã" + (hens ? " e cada galinha alimentada põe um ovo." : ".");
+                Entity pen = _pen;
+                int day = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day;
+                bool sick = p.IsSick(day);
+                ObjectIdentity(hens ? "Galinheiro" : "Pasto", SheetIcon(hens ? "icons/galinha" : "icons/ovelha"),
+                    $"{animals}/{p.Cap} {(hens ? "galinhas" : "ovelhas")}" + (sick ? " · Doença no cercado" : ""), danger: sick);
+                var feed = Cozy.Txt($"{p.Size.x} × {p.Size.y} · {ItemCatalog.CountName(Item.Grain, p.Feed)} no cocho", 13f, Cozy.CremeSuave);
+                feed.tooltip = hens ? "Cada galinha consome uma ração de manhã e põe um ovo." : "Cada ovelha consome uma ração de manhã.";
                 feed.pickingMode = PickingMode.Position;
                 feed.style.whiteSpace = WhiteSpace.Normal;
                 feed.style.marginTop = 4;
                 Add(feed);
+                if (sick)
+                {
+                    var care = Cozy.Row(6);
+                    care.style.flexWrap = Wrap.Wrap;
+                    care.style.alignItems = Align.Center;
+                    care.Add(Cozy.Txt($"Produção e reprodução em pausa até o dia {p.SickUntilDay}.", 12f, Cozy.Telha, wrap: true));
+                    Button treat = Cozy.Btn("Tratar com chá", () =>
+                    {
+                        if (!Pens.Treat(Em, pen, out string why) && ToolController.Instance != null)
+                            ToolController.Instance.Message = why;
+                        RenderWindow();
+                    }, Cozy.BtnKind.Secondary, small: true);
+                    treat.tooltip = "Um curandeiro usa um chá de ervas do estoque para tratar o cercado.";
+                    care.Add(treat);
+                    Add(care);
+                }
                 var policy = Cozy.Row(4);
                 policy.style.marginTop = 10;
                 policy.style.alignItems = Align.Center;
                 policy.style.flexWrap = Wrap.Wrap;
-                var label = Cozy.Text("Passou do limite", 14f, Cozy.Creme, bold: true);
+                var label = Cozy.Text("Animais excedentes", 14f, Cozy.Creme, bold: true);
                 label.style.width = 140;
-                label.tooltip = "O que fazer com os animais que nascem além do que o cercado comporta.";
                 policy.Add(label);
-                Entity pen = _pen;
                 foreach ((string name, SurplusPolicy what, string tip) in new[]
                 {
                     ("Vender", SurplusPolicy.Sell, "Vendidos ao próximo comerciante."),
@@ -315,10 +317,6 @@ namespace Hearth.Client
                     policy.Add(b);
                 }
                 Add(policy);
-                var outcome = Cozy.Text(p.Policy == SurplusPolicy.Sell ? "Os de sobra vão ao próximo comerciante"
-                    : p.Policy == SurplusPolicy.Slaughter ? "Os de sobra viram carne (e lã, das ovelhas)" : "Os de sobra vão embora para o mato", 12f, Cozy.InkSoft);
-                outcome.style.marginTop = 2;
-                Add(outcome);
                 Button undo = Cozy.Button(hens ? "Excluir galinheiro" : "Excluir pasto", () =>
                 {
                     Pens.Remove(Em, pen);
@@ -331,19 +329,19 @@ namespace Hearth.Client
                 return;
             }
 
-            _windowTitle.text = "Cercado";
             Enclosures.Result found = Enclosures.Find(em, _penCell, out int3 min, out int2 size);
+            ObjectIdentity("Cercado", SheetIcon("icons/cerca"), found == Enclosures.Result.Closed
+                ? $"{size.x} × {size.y}" : "Cercado inválido", danger: found != Enclosures.Result.Closed);
             if (found != Enclosures.Result.Closed)
             {
                 Add(Cozy.Text(found switch
                 {
-                    Enclosures.Result.NotARectangle => "O cercado precisa ser um retângulo (os animais andam no retângulo dentro da cerca).",
-                    Enclosures.Result.TooSmall => "Pequeno demais: pelo menos 2 × 2 dentro da cerca.",
-                    _ => "A cerca não fecha: falta um pedaço (ou ela é grande demais, mais de 16 × 16).",
+                    Enclosures.Result.NotARectangle => "Faça uma cerca retangular.",
+                    Enclosures.Result.TooSmall => "Deixe pelo menos 2 × 2 livres dentro da cerca.",
+                    _ => "Feche a cerca e respeite o limite de 16 × 16.",
                 }, 13f, Cozy.InkSoft));
                 return;
             }
-            Add(Cozy.Text($"{size.x} × {size.y}", 15f, Cozy.Creme, bold: true));
             var choices = Cozy.Row(8);
             choices.style.marginTop = 10;
             foreach ((string name, AnimalKind kind, string icon) in new[] { ("Pasto de ovelhas", AnimalKind.Sheep, "icons/ovelha"), ("Galinheiro", AnimalKind.Hen, "icons/galinha") })
@@ -360,17 +358,12 @@ namespace Hearth.Client
                 words.pickingMode = PickingMode.Ignore;
                 inside.Add(words);
                 b.Add(inside);
-                b.tooltip = k == AnimalKind.Hen ? "Uma galinha a cada 4 lugares; põem ovos. O fazendeiro leva grão ao cocho."
-                                                : "Uma ovelha a cada 8 lugares; o pastor cuida, dão lã. O fazendeiro leva grão ao cocho.";
+                b.tooltip = k == AnimalKind.Hen ? "Produz ovos." : "Produz lã.";
                 b.style.paddingLeft = b.style.paddingRight = 10;
                 b.style.height = 40;
                 choices.Add(b);
             }
             Add(choices);
-            var yields = Cozy.Text("Galinhas: uma a cada 4 lugares, põem ovos · Ovelhas: uma a cada 8, dão lã", 12f, Cozy.InkSoft);
-            yields.style.whiteSpace = WhiteSpace.Normal;
-            yields.style.marginTop = 4;
-            Add(yields);
         }
 
         /// <summary>Captures: make the open fenced ground a pen (0 a coop, 1 a pasture).</summary>

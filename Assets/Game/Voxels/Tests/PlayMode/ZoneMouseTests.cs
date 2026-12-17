@@ -236,17 +236,18 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.CloseWindow();
 
             // A wild animal, if one is about.
-            var wildlife = UnityEngine.Object.FindAnyObjectByType<Wildlife>();
-            var critters = Private<IList>(wildlife, "_critters");
-            Debug.Log($"[ZoneMouseTests] {critters.Count} wild animals about");
-            if (critters.Count > 0)
+            Entity wildlife = Entity.Null;
+            using (var q = _em.CreateEntityQuery(typeof(WildAnimal)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in all)
+                    if (_em.GetComponentData<WildAnimal>(e).Prey) { wildlife = e; break; }
+            if (wildlife != Entity.Null)
             {
-                object critter = critters[0];
-                var at = (Vector3)critter.GetType().GetField("Position").GetValue(critter);
-                yield return LookAt(at, 16f);
-                if (critters.Contains(critter))
+                yield return LookAt(_em.GetComponentData<WildAnimal>(wildlife).Position, 16f);
+                if (_em.HasComponent<WildAnimal>(wildlife))
                 {
-                    yield return Click(at + Vector3.up * 0.3f);
+                    var critter = _em.GetComponentData<WildAnimal>(wildlife);
+                    yield return Click((Vector3)critter.Position + Vector3.up * (critter.Kind == WildAnimalKind.Deer ? 1.1f : 0.3f));
                     Assert.AreEqual("selvagem", Window, "a click on a wild animal");
                     yield return Picture("animal-selvagem.png");
                 }

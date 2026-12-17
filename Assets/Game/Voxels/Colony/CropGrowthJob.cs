@@ -1,0 +1,75 @@
+using Hearth.Voxels;
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+
+namespace Hearth.Village
+{
+    [BurstCompile]
+    partial struct CropGrowthJob : IJobEntity
+    {
+        [ReadOnly] public NativeHashMap<int3, Entity> Loaded;
+        [ReadOnly] public NativeHashMap<VoxelDeltaKey, byte> KeptWater;
+        [ReadOnly] public NativeHashMap<VoxelDeltaKey, ushort> Edits;
+        [ReadOnly] public BufferLookup<WaterCell> WaterCells;
+        [ReadOnly] public WorldMap Map;
+        public VoxelWorldConfig Config;
+        public Season Season;
+        public float Days, WeatherFactor;
+        public bool Drought;
+
+        void Execute(in Field field, DynamicBuffer<FieldCell> cells)
+        {
+            float growth = Days * Crops.Speed(field.Crop, Season);
+            if (growth <= 0f) return;
+            for (int i = 0; i < cells.Length; i++)
+            {
+                FieldCell cell = cells[i];
+                if (cell.Stage != CropStage.Growing) continue;
+                float factor = Drought && field.Size.x > 0 && Irrigated(field.Ground(i)) ? 1f : WeatherFactor;
+                cell.Growth += growth * factor;
+                if (cell.Growth >= 1f)
+                {
+                    cell.Growth = 1f;
+                    cell.Stage = CropStage.Ripe;
+                }
+                cells[i] = cell;
+            }
+        }
+
+        bool Irrigated(int3 ground)
+        {
+            // A ditch can be level with the soil or cut one voxel deeper. Only its live water counts.
+            for (int i = 0; i < 4; i++)
+            {
+                int sign = i < 2 ? 1 : -1;
+                int3 side = ground + (i % 2 == 0 ? new int3(sign, 0, 0) : new int3(0, 0, sign));
+                if (HasWater(side) || HasWater(side - new int3(0, 1, 0))) return true;
+            }
+            return false;
+        }
+
+        bool HasWater(int3 at)
+        {
+            if (!VoxelMath.IsVoxelInWorld(at, Config)) return false;
+            int3 sub = VoxelMath.WorldToSubchunk(at, Config.SubchunkSize);
+            int index = VoxelMath.LocalIndex(at - sub * Config.SubchunkSize, Config.SubchunkSize);
+            if (Loaded.TryGetValue(sub, out Entity entity))
+            {
+                if (!WaterCells.HasBuffer(entity)) return false;
+                DynamicBuffer<WaterCell> cells = WaterCells[entity];
+                return index < cells.Length && cells[index].Amount >= Water.Max / 2;
+            }
+            // Keep distant fields growing from the same water snapshot used to reload the channel.
+            var key = new VoxelDeltaKey(sub, index);
+            if (KeptWater.TryGetValue(key, out byte kept)) return kept >= Water.Max / 2;
+            TerrainColumn column = TerrainGenerator.Column(at.x, at.z, TerrainContext.For(Config.Seed, Map));
+            bool water = TerrainGenerator.WaterAt(at.y, column) != 0
+                || (column.HasCaveWater && at.y > column.CaveFloor && at.y <= column.CaveWaterTop);
+            if (!water) return false;
+            return Edits.TryGetValue(key, out ushort block) ? block == BlockIds.Air
+                : TerrainGenerator.BlockAt(at.y, column, Config.MinY) == BlockIds.Air;
+        }
+    }
+}

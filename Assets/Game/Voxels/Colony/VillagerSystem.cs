@@ -2,8 +2,10 @@ using System.Collections.Generic;
 using Hearth.Voxels;
 using Hearth.Voxels.Construction;
 using Hearth.Voxels.Mechanics;
+using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Mathematics;
 
 namespace Hearth.Village
@@ -61,6 +63,8 @@ namespace Hearth.Village
         /// <summary>After failing at a need (food out of reach), wait before trying it again.</summary>
         readonly Dictionary<(Entity, TaskKind), double> _needCooldown = new Dictionary<(Entity, TaskKind), double>();
         readonly List<int3> _path = new List<int3>();
+        const int MinParallelWalkers = 16;
+        readonly List<Walk> _walks = new List<Walk>();
         /// <summary>Voxels villagers' bodies are in this update: nothing gets built on top of someone.</summary>
         readonly HashSet<int3> _occupied = new HashSet<int3>();
         /// <summary>Every villager's feet this frame.</summary>
@@ -85,7 +89,7 @@ namespace Hearth.Village
         }
 
         /// <summary>Benchmarks: the costliest step of the last update (a task kind, -1 for deciding,
-        /// -2 for the frame's setup) and its time in milliseconds.</summary>
+        /// -2 for the frame's setup, -4 for movement in batches) and its time in milliseconds.</summary>
         public static int SlowStep;
         public static double SlowStepMs;
         long _stepMark;
@@ -120,7 +124,7 @@ namespace Hearth.Village
             using (var koQuery = EntityManager.CreateEntityQuery(typeof(KnockedOut))) _anyKnockedOut = !koQuery.IsEmpty;
             using (var awayQuery = EntityManager.CreateEntityQuery(typeof(Away))) _anyAway = !awayQuery.IsEmpty;
             using (var captiveQuery = EntityManager.CreateEntityQuery(typeof(Captive))) _anyCaptive = !captiveQuery.IsEmpty;
-            using (var raidQuery = EntityManager.CreateEntityQuery(typeof(Raider))) _raid = !raidQuery.IsEmpty;
+            _raid = Defense.RaidersAround(EntityManager);
             _defense = Defense.Rules(EntityManager);
             NavIslands.Update(EntityManager);
             CheerBySquare();
@@ -156,6 +160,11 @@ namespace Hearth.Village
                 for (int h = 0; h < CharacterScale.BodyCells; h++) _occupied.Add(f + new int3(0, h, 0));
             }
             Nav.Expansions = 0;
+            _walks.Clear();
+            _haulRequests.Clear();
+            _haulGoals.Clear();
+            _allowHaulBatch = villagers.Length >= 4 && !_raid;
+            bool batchWalks = villagers.Length >= MinParallelWalkers && !_raid;
             // Start at a different villager each frame, so the budget is shared fairly.
             _rotate = villagers.Length > 0 ? (_rotate + 1) % villagers.Length : 0;
             for (int n = 0; n < villagers.Length; n++)
@@ -166,6 +175,7 @@ namespace Hearth.Village
                 Step(kind == (int)TaskKind.None ? -1 : kind);
                 if (_anyAway && em.HasComponent<Away>(v))
                 {
+                    FlushWalks();
                     DropTask(v);
                     // Away on a journey: not here, not eating, not working; back at the set time.
                     Away away = em.GetComponentData<Away>(v);
@@ -178,13 +188,20 @@ namespace Hearth.Village
                 }
                 if (_anyCaptive && em.HasComponent<Captive>(v))
                 {
+                    FlushWalks();
                     DropTask(v);
                     // Carried off by the orcs: not here until ransomed or rescued.
                     SetStatus(v, "preso(a) no acampamento dos orcs");
                     continue;
                 }
+                bool knockedOut = _anyKnockedOut && em.HasComponent<KnockedOut>(v);
+                PathState path = default;
+                bool canBatch = batchWalks && !knockedOut && kind != (int)TaskKind.Hunt
+                    && (path = em.GetComponentData<PathState>(v)).Active;
+                // Other actions may inspect movers' positions or change what blocks their paths.
+                if (batchWalks && !canBatch) FlushWalks();
                 UpdateNeeds(v);
-                if (_anyKnockedOut && em.HasComponent<KnockedOut>(v))
+                if (knockedOut)
                 {
                     // Fallen in a fight: lying there wounded until someone treats them.
                     DropTask(v);
@@ -194,7 +211,21 @@ namespace Hearth.Village
                 }
                 Unbury(v);
                 Explore(v);
-                PathState path = em.GetComponentData<PathState>(v);
+                if (canBatch)
+                {
+                    _walks.Add(PrepareWalk(v, path));
+                    continue;
+                }
+                path = em.GetComponentData<PathState>(v);
+                if (path.Active && kind == (int)TaskKind.Hunt)
+                {
+                    Entity target = em.GetComponentData<VillagerTask>(v).Entity;
+                    if (!HuntActive(v, target) || InHuntingRange(v, em.GetComponentData<WildAnimal>(target)))
+                    {
+                        path.Active = false;
+                        em.SetComponentData(v, path);
+                    }
+                }
                 if (path.Active && _raid && !Chase(v)) path.Active = false; // close enough: stand and fight
                 if (path.Active)
                 {
@@ -214,6 +245,8 @@ namespace Hearth.Village
                 }
                 Execute(v);
             }
+            FlushWalks();
+            FlushHaulRoutes();
             Step(-3);
         }
 
@@ -256,6 +289,7 @@ namespace Hearth.Village
             Villager villager = em.GetComponentData<Villager>(v);
             float day = _dt / WorldTime.DayLength;
             float hunger = villager.Trait == Trait.Hearty ? 0.75f : 1f;
+            hunger *= VillagerTraits.FoodFactor(villager);
             float tiring = villager.Trait == Trait.Sleepyhead ? 1.25f : 1f;
             // Diligence: needs less sleep, so rest refills energy faster.
             float resting = (villager.Trait == Trait.Sleepyhead ? 1.3f : 1f) * villager.Stats.RestFactor;
@@ -265,7 +299,7 @@ namespace Hearth.Village
                 : math.max(0f, needs.Energy - VillagerRules.EnergyPerDay * tiring * day);
             bool suffering = needs.Food <= 0f || needs.Energy <= 0f;
             // Willpower: health mends faster.
-            float mend = VillagerRules.MendPerDay * villager.Stats.MendFactor * (body.Sleeping ? 2f : 1f);
+            float mend = VillagerRules.MendPerDay * VillagerTraits.MendFactor(villager) * villager.Stats.MendFactor * (body.Sleeping ? 2f : 1f);
             // Health never drops below a sliver: in this village nobody dies of a bad week.
             bool infirmary = body.Sleeping && _sleepingIn.TryGetValue(v, out Entity bedUsed) && Colds.IsInfirmary(em, bedUsed);
             if (infirmary) mend *= Colds.InfirmaryMend;
@@ -332,6 +366,7 @@ namespace Hearth.Village
             _surfaceReveals++;
             _lastSurfaceRegion[v] = region;
             Exploration.Reveal(EntityManager, ref _w, eyes);
+            RegionalDiscovery.VisitHighland(EntityManager, _colony, v, feet);
         }
 
         readonly Dictionary<Entity, int3> _lastSurfaceRegion = new Dictionary<Entity, int3>();
@@ -352,11 +387,15 @@ namespace Hearth.Village
             float weak = needs.Health < VillagerRules.WeakBelow ? 0.6f : 1f;
             float dish = EntityManager.HasComponent<MealBuff>(v) ? MealBuff.Factor(EntityManager.GetComponentData<MealBuff>(v), BuffKind.Work, _now) : 1f;
             float elders = (int)villager.Profession < _retiredBy.Length ? Retirement.Bonus(_retiredBy[(int)villager.Profession]) : 1f;
-            float iron = task.Kind is TaskKind.Mine or TaskKind.Chop && EntityManager.HasComponent<ToolGrade>(v) && EntityManager.GetComponentData<ToolGrade>(v).Iron
-                ? Professions.IronToolSpeed : 1f;
+            float iron = 1f;
+            if (task.Kind is TaskKind.Mine or TaskKind.Chop && EntityManager.HasComponent<ToolGrade>(v))
+            {
+                ToolGrade tools = EntityManager.GetComponentData<ToolGrade>(v);
+                if (task.Kind == TaskKind.Mine ? tools.IronPickaxe : tools.IronAxe) iron = Professions.IronToolSpeed;
+            }
             float dark = InTheDark(v, villager) ? Lighting.DarkFactor : 1f;
             float cold = EntityManager.HasComponent<Illness>(v) ? Colds.WorkFactor : 1f;
-            return (0.8f + 0.4f * mood) * trait * villager.Stats.ForTask(task.Kind) * weak * dish * elders * iron * dark * cold;
+            return (0.8f + 0.4f * mood) * trait * VillagerTraits.WorkFactor(villager, task.Kind) * villager.Stats.ForTask(task.Kind) * weak * dish * elders * iron * dark * cold;
         }
 
         // ------------------------------------------------------------------ colds
@@ -422,9 +461,17 @@ namespace Hearth.Village
 
         bool StartWalk(Entity v, List<int3> goals)
         {
+            if (!PrepareRoute(v, goals, out int3 feet, out ulong key)) return false;
+            bool found = Nav.FindPath(ref _w, feet, goals, _path);
+            return ApplyRoute(v, goals, feet, key, found);
+        }
+
+        bool PrepareRoute(Entity v, List<int3> goals, out int3 feet, out ulong key)
+        {
+            key = 0;
             EntityManager em = EntityManager;
             VillagerBody body = em.GetComponentData<VillagerBody>(v);
-            int3 feet = body.Feet;
+            feet = body.Feet;
             // On a chair or bed it was using, a villager just walks off; boxed in by an object placed
             // around it, it steps out like from a wall.
             bool boxedIn = Nav.InObject(ref _w, feet) && !Nav.HasWayOut(ref _w, feet);
@@ -454,13 +501,19 @@ namespace Hearth.Village
             // way may well exist, and the ground watched for changes is round both ends.
             // The islands first: a goal on no island the villager stands on needs no search at all.
             if (NavIslands.Ask(em, feet, goals) == Reach.No) return false;
-            ulong key = GoalsKey(goals, feet);
+            key = GoalsKey(goals, feet);
             if (_noWay.TryGetValue(key, out NoWay no) && _now < no.Until
                 && (_now < no.Failed + RetryAfterAChange || EditsNear(goals, feet) == no.Edits))
                 return false;
-            if (!Nav.FindPath(ref _w, feet, goals, _path))
+            return true;
+        }
+
+        bool ApplyRoute(Entity v, List<int3> goals, int3 feet, ulong key, bool found)
+        {
+            EntityManager em = EntityManager;
+            if (!found)
             {
-                int strikes = _noWay.TryGetValue(key, out no) && _now - no.Until < MaxWayBack ? no.Strikes + 1 : 1;
+                int strikes = _noWay.TryGetValue(key, out NoWay no) && _now - no.Until < MaxWayBack ? no.Strikes + 1 : 1;
                 _noWay[key] = new NoWay
                 {
                     Until = _now + math.min(UnreachableSeconds * (1 << math.min(strikes - 1, 5)), MaxWayBack),
@@ -477,6 +530,99 @@ namespace Hearth.Village
             foreach (int3 cell in _path) steps.Add(new PathStep { Cell = cell });
             em.SetComponentData(v, new PathState { Next = 0, Active = steps.Length > 0 });
             return true;
+        }
+
+        // Only the two travel stages of an already reserved haul can wait until the end
+        // of the update. Other tasks may need a synchronous answer to choose a fallback.
+        bool _allowHaulBatch;
+        readonly List<(Entity v, VillagerTask task, int3 start, ulong key, int offset, int count)> _haulRequests = new();
+        readonly List<int3> _haulGoals = new();
+
+        void RequestHaulRoute(Entity v, VillagerTask task)
+        {
+            if (_goals.Count == 0 || !PrepareRoute(v, _goals, out int3 start, out ulong key))
+            {
+                FinishHaulRoute(v, task, false);
+                return;
+            }
+            _haulRequests.Add((v, task, start, key, _haulGoals.Count, _goals.Count));
+            _haulGoals.AddRange(_goals);
+            if (_haulRequests.Count >= 16) FlushHaulRoutes();
+        }
+
+        void FinishHaulRoute(Entity v, VillagerTask task, bool found)
+        {
+            if (found) Next(v, ref task, (byte)(task.Step + 1));
+            else if (task.Step == 0)
+            {
+                Release(task.Entity, v);
+                Fail(v, task.Target, "sem caminho até o item");
+            }
+            else
+            {
+                MarkUnreachable(task.Extra);
+                SetStatus(v, "sem caminho até o estoque", IdleReason.NoPath);
+                Finish(v);
+            }
+        }
+
+        void FlushHaulRoutes()
+        {
+            int n = _haulRequests.Count;
+            if (n == 0) return;
+            bool batch = n >= 4;
+            using var inputs = new NativeArray<NavBatchRequest>(batch ? n : 0, Allocator.TempJob);
+            using var targets = new NativeArray<int3>(batch ? _haulGoals.Count : 0, Allocator.TempJob);
+            using var paths = new NativeArray<int3>(batch ? n * NavBatch.DefaultMaxPathLength : 0, Allocator.TempJob);
+            using var results = new NativeArray<NavBatchResult>(batch ? n : 0, Allocator.TempJob);
+            if (batch)
+            {
+                var goals = targets;
+                var requests = inputs;
+                for (int i = 0; i < goals.Length; i++) goals[i] = _haulGoals[i];
+                for (int i = 0; i < n; i++)
+                {
+                    var req = _haulRequests[i];
+                    requests[i] = new NavBatchRequest { Start = req.start, GoalOffset = req.offset, GoalCount = req.count };
+                }
+                var view = _w.ForJobs(GetBufferLookup<VoxelCell>(true));
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                NavBatch.Schedule(view, inputs, targets, paths, results, dependency: Dependency).Complete();
+                Nav.SearchTicks += System.Diagnostics.Stopwatch.GetTimestamp() - t0;
+            }
+            for (int i = 0; i < n; i++)
+            {
+                var req = _haulRequests[i];
+                Entity v = req.v;
+                if (!EntityManager.HasComponent<VillagerTask>(v)) continue;
+                VillagerTask live = EntityManager.GetComponentData<VillagerTask>(v);
+                if (live.Kind != TaskKind.Haul || live.Step != req.task.Step || live.Entity != req.task.Entity ||
+                    !EntityManager.GetComponentData<VillagerBody>(v).Feet.Equals(req.start)) continue;
+                if (live.Step == 0 && (!EntityManager.HasComponent<GroundItem>(live.Entity) ||
+                    EntityManager.GetComponentData<GroundItem>(live.Entity).ReservedBy != v))
+                {
+                    Finish(v);
+                    continue;
+                }
+                _goals.Clear();
+                for (int j = 0; j < req.count; j++) _goals.Add(_haulGoals[req.offset + j]);
+                bool found;
+                if (!batch || results[i].Capped != 0)
+                    found = Nav.FindPath(ref _w, req.start, _goals, _path);
+                else
+                {
+                    NavBatchResult result = results[i];
+                    Nav.Expansions += result.UsedExpansions;
+                    Nav.Searches++;
+                    found = result.Found != 0;
+                    if (!found) { Nav.Failures++; Nav.FailedExpansions += result.UsedExpansions; }
+                    _path.Clear();
+                    for (int j = 0; j < result.PathLength; j++) _path.Add(paths[result.PathOffset + j]);
+                }
+                FinishHaulRoute(v, req.task, ApplyRoute(v, _goals, req.start, req.key, found));
+            }
+            _haulRequests.Clear();
+            _haulGoals.Clear();
         }
 
         /// <summary>Places that could not be reached (by the set of goals asked for): when to try
@@ -554,39 +700,70 @@ namespace Hearth.Village
             return StartWalk(v, _goals);
         }
 
-        void Move(Entity v)
+        struct Walk
+        {
+            public Entity Villager;
+            public PathState State;
+            public VillagerBody Body;
+            public float Budget;
+            public bool Blocked;
+            public int3 Destination;
+        }
+
+        [BurstCompile]
+        struct AdvanceWalksJob : IJobParallelFor
+        {
+            public NativeArray<Walk> Walks;
+            [ReadOnly] public BufferLookup<PathStep> Paths;
+            [ReadOnly] public VoxelReader.JobView World;
+
+            public void Execute(int index)
+            {
+                Walk walk = Walks[index];
+                VoxelReader reader = World.Open();
+                AdvanceWalk(ref walk, ref reader, Paths[walk.Villager]);
+                Walks[index] = walk;
+            }
+        }
+
+        Walk PrepareWalk(Entity v, PathState state)
         {
             EntityManager em = EntityManager;
-            PathState state = em.GetComponentData<PathState>(v);
-            DynamicBuffer<PathStep> steps = em.GetBuffer<PathStep>(v);
             VillagerBody body = em.GetComponentData<VillagerBody>(v);
             body.Sleeping = false;
             body.Working = false;
             Villager walker = em.GetComponentData<Villager>(v);
             // Speed (77 + 3 x body + bonus): about 90 walks at the normal pace.
-            float pace = (walker.Trait == Trait.Nimble ? 1.2f : 1f) * walker.Stats.WalkFactor
+            float pace = (walker.Trait == Trait.Nimble ? 1.2f : 1f) * VillagerTraits.WalkFactor(walker) * walker.Stats.WalkFactor
                          * (em.GetComponentData<VillagerNeeds>(v).Health < VillagerRules.WeakBelow ? 0.75f : 1f)
                          * (em.HasComponent<MealBuff>(v) ? MealBuff.Factor(em.GetComponentData<MealBuff>(v), BuffKind.Walk, _now) : 1f)
                          * (em.HasComponent<Illness>(v) ? Colds.WalkFactor : 1f);
-            float budget = VillagerRules.WalkSpeed * _dt * pace;
+            return new Walk
+            {
+                Villager = v, State = state, Body = body, Budget = VillagerRules.WalkSpeed * _dt * pace
+            };
+        }
+
+        static void AdvanceWalk(ref Walk walk, ref VoxelReader reader, DynamicBuffer<PathStep> steps)
+        {
+            ref PathState state = ref walk.State;
+            ref VillagerBody body = ref walk.Body;
+            float budget = walk.Budget;
             while (budget > 0f && state.Next < steps.Length)
             {
-                // Something was placed on the way since the path was planned: find another way to
-                // the same end rather than walk through it, or stop here if there is none.
-                if (state.Next < steps.Length - 1 && Nav.InObject(ref _w, steps[state.Next].Cell))
+                int3 cell = steps[state.Next].Cell;
+                // Replanning can alter the buffer and search cache, so it happens on the main thread.
+                if (state.Next < steps.Length - 1 && NavCore.InObject(ref reader, cell))
                 {
-                    int3 end = steps[steps.Length - 1].Cell;
-                    em.SetComponentData(v, body);
-                    if (StartWalk(v, end)) return;
-                    body = em.GetComponentData<VillagerBody>(v); // it may have stepped out of something
-                    state.Active = false;
-                    break;
+                    walk.Blocked = true;
+                    walk.Destination = steps[steps.Length - 1].Cell;
+                    return;
                 }
-                float3 target = VillagerBody.Centre(steps[state.Next].Cell);
+                float3 target = VillagerBody.Centre(cell);
                 float3 delta = target - body.Position;
                 float dist = math.length(delta);
                 // Quicker on a road, slower in sand: the floor under the step being taken.
-                float floor = Nav.FloorFactor(_w.Block(steps[state.Next].Cell - new int3(0, 1, 0)));
+                float floor = NavCore.FloorFactor(reader.Block(cell - new int3(0, 1, 0)));
                 if (dist * floor <= budget)
                 {
                     body.Position = target;
@@ -601,11 +778,63 @@ namespace Hearth.Village
                 if (math.lengthsq(delta.xz) > 1e-6f)
                     body.Heading = math.atan2(delta.x, delta.z);
             }
-            body.Walk += _dt * 9f;
             if (state.Next >= steps.Length)
                 state.Active = false;
-            em.SetComponentData(v, body);
-            em.SetComponentData(v, state);
+        }
+
+        void ApplyWalk(Walk walk)
+        {
+            EntityManager em = EntityManager;
+            Entity v = walk.Villager;
+            if (walk.Blocked)
+            {
+                em.SetComponentData(v, walk.Body);
+                if (StartWalk(v, walk.Destination)) return;
+                walk.Body = em.GetComponentData<VillagerBody>(v); // StartWalk may have moved the villager.
+                walk.State.Active = false;
+            }
+            walk.Body.Walk += _dt * 9f;
+            em.SetComponentData(v, walk.Body);
+            em.SetComponentData(v, walk.State);
+        }
+
+        void AdvanceAndApplyWalk(Walk walk)
+        {
+            AdvanceWalk(ref walk, ref _w, EntityManager.GetBuffer<PathStep>(walk.Villager, true));
+            ApplyWalk(walk);
+        }
+
+        void Move(Entity v) => AdvanceAndApplyWalk(PrepareWalk(v, EntityManager.GetComponentData<PathState>(v)));
+
+        void FlushWalks()
+        {
+            int count = _walks.Count;
+            if (count == 0) return;
+            int resumeStep = _stepKind;
+            Step(-4);
+            VoxelReader.JobView view = count >= MinParallelWalkers
+                ? _w.ForJobs(GetBufferLookup<VoxelCell>(true))
+                : default;
+            // A simulation without the mechanics system has no object containers to pass to a job.
+            if (view.Objects.IsCreated && view.Passable.IsCreated)
+            {
+                using var walks = new NativeArray<Walk>(count, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+                var inputs = walks;
+                for (int i = 0; i < count; i++) inputs[i] = _walks[i];
+                new AdvanceWalksJob
+                {
+                    Walks = walks,
+                    Paths = GetBufferLookup<PathStep>(true),
+                    World = view,
+                }.Schedule(count, 8, Dependency).Complete();
+                for (int i = 0; i < count; i++) ApplyWalk(walks[i]);
+            }
+            else
+            {
+                foreach (Walk walk in _walks) AdvanceAndApplyWalk(walk);
+            }
+            _walks.Clear();
+            Step(resumeStep);
         }
 
         void Face(Entity v, int3 target)
@@ -944,6 +1173,11 @@ namespace Hearth.Village
         Entity PileAt(int3 cell)
         {
             using NativeArray<Entity> piles = _stockpiles.ToEntityArray(Allocator.Temp);
+            return PileAt(cell, piles);
+        }
+
+        Entity PileAt(int3 cell, NativeArray<Entity> piles)
+        {
             foreach (Entity p in piles)
             {
                 Stockpile sp = EntityManager.GetComponentData<Stockpile>(p);

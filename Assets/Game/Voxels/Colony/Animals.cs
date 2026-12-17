@@ -19,11 +19,14 @@ namespace Hearth.Village
         public AnimalKind Kind;
         public int Feed;
         public SurplusPolicy Policy;
+        /// <summary>First day the pen can produce again after an outbreak.</summary>
+        public int SickUntilDay;
 
         /// <summary>The most animals it keeps: one hen for every 4 cells, one sheep for every 8.</summary>
         public int Cap => math.max(1, Size.x * Size.y / (Kind == AnimalKind.Hen ? 4 : 8));
 
         public bool Contains(int3 cell) => cell.x >= Min.x && cell.x < Min.x + Size.x && cell.z >= Min.z && cell.z < Min.z + Size.y;
+        public bool IsSick(int day) => day < SickUntilDay;
     }
 
     /// <summary>A farm animal: a light body that wanders inside its pen (simpler than a villager's).</summary>
@@ -66,8 +69,52 @@ namespace Hearth.Village
         public const float Speed = 1.2f;
         /// <summary>Days between young when the pen is fed and below its cap.</summary>
         public const int DaysPerYoung = 3;
+        public const int DaysToRecover = 3;
         /// <summary>The shortest and the longest side of a pen.</summary>
         public const int SmallestSide = 2, LongestSide = 16;
+
+        /// <summary>A resident healer can treat a pen using a ration of the herbal tea already made in the village.</summary>
+        public static bool Treat(EntityManager em, Entity pen, out string why)
+        {
+            int day = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day;
+            if (!em.Exists(pen) || !em.HasComponent<Pen>(pen) || !em.GetComponentData<Pen>(pen).IsSick(day))
+            {
+                why = "O cercado está saudável.";
+                return false;
+            }
+            using var query = em.CreateEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<Villager>() },
+                None = new[] { ComponentType.ReadOnly<Child>(), ComponentType.ReadOnly<Away>(), ComponentType.ReadOnly<Captive>(),
+                    ComponentType.ReadOnly<KnockedOut>(), ComponentType.ReadOnly<OutpostResident>() },
+            });
+            using var villagers = query.ToEntityArray(Allocator.Temp);
+            Entity healer = Entity.Null;
+            foreach (Entity entity in villagers)
+            {
+                Villager villager = em.GetComponentData<Villager>(entity);
+                if (villager.Profession != Profession.Healer || villager.IsTrader || villager.Retired) continue;
+                healer = entity;
+                break;
+            }
+            if (healer == Entity.Null)
+            {
+                why = "O tratamento precisa de um curandeiro na vila.";
+                return false;
+            }
+            if (!Trade.TakeFromStock(em, Item.HerbalTea, 1))
+            {
+                why = "Falta chá de ervas no estoque.";
+                return false;
+            }
+            Pen recovered = em.GetComponentData<Pen>(pen);
+            recovered.SickUntilDay = 0;
+            em.SetComponentData(pen, recovered);
+            Deeds.Add(em, healer, DeedKind.Treated);
+            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(healer).Name} tratou os animais do cercado com chá de ervas.", MessageKind.Work, recovered.Min, healer);
+            why = null;
+            return true;
+        }
 
         /// <summary>Open a pen. The first of each kind: a neighbour gives two animals to start with.</summary>
         public static Entity Found(EntityManager em, int3 min, int2 size, AnimalKind kind)
@@ -168,6 +215,7 @@ namespace Hearth.Village
             {
                 Pen p = em.GetComponentData<Pen>(pen);
                 int fed = 0, count = 0;
+                bool sick = p.IsSick(day);
                 using (var animals = aq.ToEntityArray(Allocator.Temp))
                     foreach (Entity e in animals)
                     {
@@ -180,20 +228,27 @@ namespace Hearth.Village
                         {
                             p.Feed--;
                             fed++;
-                            if (a.Kind == AnimalKind.Hen)
+                            if (!sick && a.Kind == AnimalKind.Hen)
                             {
                                 // A friendly hen now and then lays a second egg.
                                 bool second = (math.hash(new int2(day, e.Index)) & 0xFF) / 255f < a.Friendship * 0.5f;
                                 StockpileOps.Drop(em, Item.Egg, second ? 2 : 1, (int3)math.floor(a.Position));
                             }
-                            else
+                            else if (!sick)
                                 a.Wool = math.min(1f, a.Wool + 0.34f * (1f + 0.5f * a.Friendship));
                         }
                         em.SetComponentData(e, a);
                     }
+                bool stressed = fed < count || count > p.Cap;
+                if (!sick && count >= 2 && stressed && (fed == 0 || math.hash(new int4(p.Min, day)) % 4 == 0))
+                {
+                    sick = true;
+                    p.SickUntilDay = day + DaysToRecover;
+                    ColonyLog.Post(em, "Os animais adoeceram num cercado. Garanta espaço e ração, ou peça tratamento a um curandeiro.", MessageKind.Danger, p.Min);
+                }
                 em.SetComponentData(pen, p);
                 // Young keep coming one past the cap: the shepherd sees to the surplus.
-                if (fed == count && count >= 2 && count <= p.Cap && day % DaysPerYoung == 0)
+                if (!sick && fed == count && count >= 2 && count <= p.Cap && day % DaysPerYoung == 0)
                     Add(em, pen, p.Kind, (uint)(day * 977 + pen.Index));
             }
         }

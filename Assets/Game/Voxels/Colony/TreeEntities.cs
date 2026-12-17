@@ -44,6 +44,24 @@ namespace Hearth.Village
             return Find(site.Base);
         }
 
+        /// <summary>The standing tree with this block (log, leaf or fruit) in this voxel; where crowns
+        /// overlap, the one whose trunk is nearest.</summary>
+        public static bool TryContaining(EntityManager em, int3 voxel, ushort block, out TreeSite tree)
+        {
+            tree = default;
+            float nearest = float.MaxValue;
+            foreach (var pair in s_byBase)
+            {
+                int2 off = voxel.xz - pair.Key.xz;
+                if (math.cmax(math.abs(off)) > Flora.CrownRadius || math.lengthsq(off) >= nearest || !em.Exists(pair.Value)) continue;
+                TreeSite site = em.GetComponentData<StandingTree>(pair.Value).Site;
+                if (Flora.TreeBlock(site, voxel) != block) continue;
+                tree = site;
+                nearest = math.lengthsq(off);
+            }
+            return nearest < float.MaxValue;
+        }
+
         int _bannerTurn, _focusTurn;
 
         protected override void OnCreate() => RequireForUpdate<VoxelWorldConfig>();

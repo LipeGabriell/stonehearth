@@ -402,6 +402,153 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void WolvesTakeExposedStockOnceButRespectTheShepherd()
+        {
+            var at = new int3(24, Floor, 24);
+            RaidWorld(at);
+            var sim = _world.CreateSystemManaged<WildFaunaSystem>();
+            Entity sheep = _em.CreateEntity(typeof(Animal));
+            _em.SetComponentData(sheep, new Animal { Kind = AnimalKind.Sheep, Position = VillagerBody.Centre(at) });
+            Entity shepherd = Villager(at + new int3(4, 0, 0), Profession.Shepherd);
+            var wolves = new Entity[2];
+            for (int i = 0; i < 2; i++)
+            {
+                Entity wolf = wolves[i] = _em.CreateEntity(typeof(WildAnimal));
+                _em.SetComponentData(wolf, new WildAnimal { Kind = WildAnimalKind.Wolf, Health = 10, MaxHealth = 10,
+                    Position = VillagerBody.Centre(at), AtPen = 10 });
+            }
+            sim.Update();
+            Assert.IsTrue(_em.Exists(sheep));
+            _em.DestroyEntity(shepherd);
+            foreach (Entity wolf in wolves)
+            {
+                WildAnimal a = _em.GetComponentData<WildAnimal>(wolf);
+                Assert.AreEqual(0f, a.AtPen);
+                a.AtPen = 10;
+                _em.SetComponentData(wolf, a);
+            }
+            sim.Update();
+            Assert.IsFalse(_em.Exists(sheep));
+            int losses = 0;
+            foreach (var message in _em.GetBuffer<ColonyMessage>(Colony.Ensure(_em)))
+                if (message.Text.ToString().Contains("levou uma ovelha")) losses++;
+            Assert.AreEqual(1, losses);
+        }
+
+        [Test]
+        public void ManualHouse_OnePlan_SnapsToWallAndRequiresWorkers()
+        {
+            int3 a = new int3(27, Floor, 22);
+            int3 b = a + new int3(5, 0, 0);
+            int3 c = b + new int3(0, 0, 5);
+            int3 down = new int3(0, 1, 0);
+            Stock(Item.Log, 50);
+            Entity site;
+            ConstructionApi.Drafting = true;
+            try
+            {
+                Assert.IsTrue(ConstructionApi.SubmitFloor(_em, a - down, c - down, BlockIds.Planks, out site).Ok);
+                Assert.IsTrue(ConstructionApi.SubmitWall(_em, a, b, 3, BlockIds.Planks, out Entity first).Ok);
+                Assert.IsTrue(ConstructionApi.SubmitWall(_em, b, c, 3, BlockIds.Planks, out Entity second).Ok);
+                Assert.AreEqual(site, first);
+                Assert.AreEqual(site, second);
+                Assert.AreEqual(36 + 33, _em.GetBuffer<BuildTask>(site).Length, "one shared corner");
+                Assert.IsTrue(ConstructionApi.PlannedTop(_em, (float3)a + new float3(.5f, 9, .5f), new float3(0,-1,0), 20, out var hit));
+                Assert.AreEqual(a.y + 2, hit.Voxel.y);
+                Assert.IsFalse(ConstructionApi.RoofFootprint(_em, hit.Voxel, out _, out _));
+                int3 d = a + c - b;
+                Assert.IsTrue(ConstructionApi.SubmitWall(_em, c, d, 3, BlockIds.Planks, out _).Ok);
+                Assert.IsTrue(ConstructionApi.SubmitWall(_em, d, a, 3, BlockIds.Planks, out _).Ok);
+                Assert.IsTrue(ConstructionApi.RoofFootprint(_em, hit.Voxel, out var lo, out var hi));
+                Assert.AreEqual(a.xz, lo.xz);
+                Assert.AreEqual(c.xz, hi.xz);
+                var roof = RoomSpec.RoofOver(a, c, hit.Voxel.y, RoofStyle.Flat, BlockIds.RoofTiles, BlockIds.Planks);
+                Assert.IsTrue(ConstructionApi.SubmitRoof(_em, roof, out Entity cover).Ok);
+                Assert.AreEqual(site, cover);
+                Assert.AreEqual(1, ConstructionApi.Drafts(_em, null));
+            }
+            finally { ConstructionApi.Drafting = false; }
+            ConstructionApi.BuildDrafts(_em);
+            Tick(40);
+            Assert.AreEqual(0, _em.GetComponentData<ConstructionSite>(site).Builders);
+            Assert.AreNotEqual(BlockIds.Planks, Block(a - down));
+            Entity worker = Villager(new int3(21, Floor, 22));
+            for (int i = 0; i < 500; i++)
+            {
+                FeedAndRest(worker);
+                Tick();
+                foreach (var t in _em.GetBuffer<BuildTask>(site))
+                    if (t.Done)
+                    {
+                        int3 delta = t.Voxel - _em.GetComponentData<VillagerBody>(worker).Feet;
+                        Assert.LessOrEqual(math.cmax(math.abs(delta.xz)), CharacterScale.ReachRadius);
+                        return;
+                    }
+            }
+            Assert.Fail("the worker never placed a block");
+        }
+
+        [Test]
+        public void ConcurrentHauls_ReserveDistinctStacksAndDeliverEverything()
+        {
+            var workers = new Entity[8];
+            for (int i = 0; i < workers.Length; i++)
+            {
+                Entity who = workers[i] = Villager(new int3(24, Floor, 19 + i));
+                int3 cell = new int3(39, Floor, 19 + i);
+                Entity item = StockpileOps.Drop(_em, Item.Stone, 4, cell);
+                GroundItem stack = _em.GetComponentData<GroundItem>(item);
+                stack.ReservedBy = who;
+                _em.SetComponentData(item, stack);
+                _em.SetComponentData(who, new VillagerTask { Kind = TaskKind.Haul, Target = cell, Entity = item });
+            }
+            Tick();
+            foreach (Entity who in workers)
+            {
+                Assert.AreEqual(1, _em.GetComponentData<VillagerTask>(who).Step);
+                Assert.IsTrue(_em.GetComponentData<PathState>(who).Active);
+            }
+            for (int i = 0; i < 500 && InStock(Item.Stone) < 32; i++)
+            {
+                foreach (Entity who in workers) FeedAndRest(who);
+                Tick();
+            }
+            Assert.AreEqual(32, InStock(Item.Stone));
+            using var items = _em.CreateEntityQuery(typeof(GroundItem));
+            Assert.IsTrue(items.IsEmpty);
+        }
+
+        [Test]
+        public void ManyPiles_CountOnlyValidSlotsAndRespectBothFilters()
+        {
+            Stock(Item.Log, 4);
+            for (int i = 0; i < 32; i++)
+            {
+                Entity p = StockpileOps.Create(_em, new int3(22 + i % 16, Floor, 23 + i / 16), new int2(1, 1));
+                Stockpile sp = _em.GetComponentData<Stockpile>(p);
+                sp.Allowed2 = 1ul << ((int)Item.Helmet - 64);
+                _em.SetComponentData(p, sp);
+                var slots = _em.GetBuffer<StockpileSlot>(p);
+                slots[0] = new StockpileSlot { Item = Item.Helmet, Count = i == 0 ? -1 : 2 };
+            }
+            Stockpile original = _em.GetComponentData<Stockpile>(_pile);
+            original.Allowed = Stockpile.Bit(Item.Log);
+            _em.SetComponentData(_pile, original);
+            StockpileOps.Drop(_em, Item.Helmet, 2, new int3(30, Floor, 26));
+            StockpileOps.Drop(_em, Item.Vest, 2, new int3(31, Floor, 26));
+            StockpileOps.Drop(_em, Item.Stone, 2, new int3(32, Floor, 26));
+            _stockSystem.Update();
+            Entity colony = Colony.Ensure(_em);
+            StorageStatus status = _em.GetComponentData<StorageStatus>(colony);
+            Assert.AreEqual(66, status.Used);
+            Assert.AreEqual((24 + 31) * Stockpile.SlotCapacity, status.Capacity);
+            Assert.AreEqual(62, _em.GetComponentData<ColonyStock>(colony).Get(Item.Helmet));
+            Assert.IsFalse(status.IsFullFor(Item.Helmet));
+            Assert.IsTrue(status.IsFullFor(Item.Vest));
+            Assert.IsTrue(status.IsFullFor(Item.Stone));
+        }
+
+        [Test]
         public void Stockpile_Filter_RejectsOtherItems()
         {
             Stockpile main = _em.GetComponentData<Stockpile>(_pile);
@@ -467,9 +614,9 @@ namespace Hearth.Voxels.Tests
             Entity traveller = ColonySetup.SpawnVillager(_em, "Viajante", new int3(30, Floor, 24), Profession.Worker, 4242u, trader: true);
             _em.AddComponentData(traveller, new Traveller { LeaveAt = 1e9, Exit = new int3(30, Floor, 24) });
             for (int i = 0; i < 1500 && _em.GetComponentData<Treasury>(colony).Coins == coins; i++) Tick();
-            int paid = Travellers.MostBought * ItemCatalog.Value(Item.Bread);
-            Assert.AreEqual(coins + paid, _em.GetComponentData<Treasury>(colony).Coins, "the goods on the stall became coins");
-            Assert.AreEqual(4 - Travellers.MostBought, StockpileOps.Count(_em.GetBuffer<StockpileSlot>(store), Item.Bread), "three bought, one left");
+            // Bread worth 6 has a 15% default margin, rounded up to 7. The traveller accepts it.
+            Assert.AreEqual(coins + 3 * 7, _em.GetComponentData<Treasury>(colony).Coins, "three breads sold at the stall's asking price");
+            Assert.AreEqual(1, StockpileOps.Count(_em.GetBuffer<StockpileSlot>(store), Item.Bread), "three bought, one left");
         }
 
         [Test]
@@ -558,10 +705,12 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(6, most, "six logs in one trip");
             Assert.AreEqual(0, InStock(Item.Wheelbarrow), "one wheelbarrow, one hauler");
 
-            Stock(Item.Axe, 1);
-            _em.SetComponentData(v, new ProfessionRequest { Wanted = Profession.Woodcutter, Pending = true });
-            for (int i = 0; i < 400 && _em.GetComponentData<HaulGear>(v).Cart; i++) { FeedAndRest(v); Tick(); }
-            Assert.IsFalse(_em.GetComponentData<HaulGear>(v).Cart, "a woodcutter leaves the wheelbarrow");
+            Stock(Item.Saw, 1);
+            _em.SetComponentData(v, new ProfessionRequest { Wanted = Profession.Carpenter, Pending = true });
+            for (int i = 0; i < 600 && InStock(Item.Wheelbarrow) == 0; i++) { FeedAndRest(v); Tick(); }
+            Assert.AreEqual(Profession.Carpenter, _em.GetComponentData<Villager>(v).Profession);
+            Assert.IsFalse(_em.GetComponentData<HaulGear>(v).Cart, "a carpenter leaves the wheelbarrow");
+            Assert.AreEqual(1, InStock(Item.Wheelbarrow), "the wheelbarrow is returned for another hauler");
         }
 
         [Test]
@@ -886,15 +1035,20 @@ namespace Hearth.Voxels.Tests
         {
             Stock(Item.Grain, 2);
             Stock(Item.Apple, 1);
-            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Oven, new int3(34, Floor, 22), 0, out _));
             Entity cook = Villager(new int3(30, Floor, 24), Profession.Cook);
-            int recipe = System.Array.FindIndex(Recipes.All, r => r.Out == Item.Stew);
+            int recipe = System.Array.FindIndex(Recipes.All, r => r.Out == Item.Stew && r.Origin == 0);
             Assert.GreaterOrEqual(recipe, 0);
+            Assert.AreEqual("precisa de um forno", Recipes.Missing(_em, recipe));
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Oven, new int3(34, Floor, 22), 0, out _));
             Entity order = ProductionApi.AddOrder(_em, recipe, OrderMode.Once, 1);
             for (int i = 0; i < 1500 && !_em.GetComponentData<ProductionOrder>(order).Finished; i++) { FeedAndRest(cook); Tick(); }
-            Assert.IsTrue(_em.GetComponentData<ProductionOrder>(order).Finished, _em.GetComponentData<ProductionOrder>(order).Blocked.ToString());
-            Tick(100);
-            Assert.AreEqual(2, InStock(Item.Stew));
+            ProductionOrder cooked = _em.GetComponentData<ProductionOrder>(order);
+            Assert.IsTrue(cooked.Finished, cooked.Blocked.ToString());
+            Assert.AreEqual(1, cooked.Made, "one batch of stew");
+            for (int i = 0; i < 300 && InStock(Item.Stew) < 5; i++) { FeedAndRest(cook); Tick(); }
+            Assert.AreEqual(5, InStock(Item.Stew), "one batch feeds five");
+            Assert.AreEqual(0, InStock(Item.Grain));
+            Assert.AreEqual(0, InStock(Item.Apple));
         }
 
         [Test]
@@ -950,11 +1104,54 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void TradeTree_ThePathRunsFromTheWorker_ThroughTheParentTheVillagerIsFurtherAlongIn()
+        {
+            var worker = new Hearth.Village.Villager();
+            CollectionAssert.AreEqual(new[] { Profession.Worker }, Professions.PathTo(Profession.Worker, worker, default));
+            CollectionAssert.AreEqual(new[] { Profession.Worker, Profession.Trapper, Profession.Cartographer },
+                Professions.PathTo(Profession.Cartographer, worker, default), "not by way of the shepherd");
+            CollectionAssert.AreEqual(new[] { Profession.Worker, Profession.Guard, Profession.Archer, Profession.Crossbowman },
+                Professions.PathTo(Profession.Crossbowman, worker, default));
+            CollectionAssert.AreEqual(new[] { Profession.Worker, Profession.Guard, Profession.Knight },
+                Professions.PathTo(Profession.Knight, worker, default), "not by way of the crossbowman");
+
+            CollectionAssert.AreEqual(new[] { Profession.Worker, Profession.Farmer, Profession.Cook },
+                Professions.PathTo(Profession.Cook, worker, default));
+            CollectionAssert.AreEqual(new[] { Profession.Worker, Profession.Fisher, Profession.Cook },
+                Professions.PathTo(Profession.Cook, new Hearth.Village.Villager { Profession = Profession.Fisher }, default));
+            var kept = new TradeExperience();
+            kept.Set(Profession.Fisher, 50);
+            CollectionAssert.AreEqual(new[] { Profession.Worker, Profession.Fisher, Profession.Cook },
+                Professions.PathTo(Profession.Cook, worker, kept));
+        }
+
+        [Test]
+        public void AStandingTree_IsFoundByAnyOfItsBlocks_LeavesAndFruitToo()
+        {
+            foreach (TreeKind kind in new[] { TreeKind.Oak, TreeKind.Pine, TreeKind.Apple })
+            {
+                var site = new TreeSite { Kind = kind, Size = TreeSize.Medium, Turn = 1, Base = new int3(5000 + 100 * (int)kind, 60, 5000) };
+                TreeEntitySystem.Of(_em, site);
+                var seen = new System.Collections.Generic.HashSet<ushort>();
+                for (int i = 0; i < Flora.BoxCount(site); i++)
+                {
+                    Flora.Box(site, i, out int3 lo, out _, out _);
+                    ushort block = Flora.TreeBlock(site, lo);
+                    seen.Add(block);
+                    Assert.IsTrue(TreeEntitySystem.TryContaining(_em, lo, block, out TreeSite found), $"{kind}, block {block} at {lo}");
+                    Assert.AreEqual(site.Base, found.Base);
+                }
+                Assert.IsTrue(seen.Contains(BlockIds.Log) && seen.Contains(Flora.LeafBlock(kind)), $"{kind}: wood and leaves were tried");
+                Assert.IsFalse(TreeEntitySystem.TryContaining(_em, site.Base + new int3(0, 60, 0), Flora.LeafBlock(kind), out _), "nothing above the tree");
+            }
+        }
+
+        [Test]
         public void OnlyAnExpertMason_BecomesAPotter_AndASmithForgesBars_AndAnvilWorkWaitsForAnAnvil()
         {
-            var beginner = new Hearth.Village.Villager { Profession = Profession.Mason, Experience = 250 };
-            var expert = new Hearth.Village.Villager { Profession = Profession.Mason, Experience = 650 };
-            Assert.IsNotNull(Professions.Requirement(Profession.Potter, beginner, default, false), "an experienced mason is not enough");
+            var experienced = new Hearth.Village.Villager { Profession = Profession.Mason, Experience = 599 };
+            var expert = new Hearth.Village.Villager { Profession = Profession.Mason, Experience = 600 };
+            Assert.IsNotNull(Professions.Requirement(Profession.Potter, experienced, default, false), "an experienced mason is not enough");
             Assert.IsNull(Professions.Requirement(Profession.Potter, expert, default, false), "an expert one can");
             var kept = new TradeExperience();
             kept.Set(Profession.Mason, 700);
@@ -962,13 +1159,25 @@ namespace Hearth.Voxels.Tests
                 "mason's experience kept from before counts");
             Assert.IsNotNull(Professions.Requirement(Profession.Mason, expert, default, false), "a mason needs a mason's bench");
 
-            // The beginner asks to be a potter and is told why not.
+            // An experienced mason is turned down. The same villager qualifies at expert level.
             Stock(Item.Spatula, 1);
             Entity v = Villager(new int3(30, Floor, 24), Profession.Mason);
+            Villager mason = _em.GetComponentData<Villager>(v);
+            mason.Experience = 599;
+            _em.SetComponentData(v, mason);
             FeedAndRest(v);
             _em.SetComponentData(v, new ProfessionRequest { Wanted = Profession.Potter, Pending = true });
             Tick(20);
             Assert.AreEqual(Profession.Mason, _em.GetComponentData<Hearth.Village.Villager>(v).Profession, "still a mason");
+            Assert.IsFalse(_em.GetComponentData<ProfessionRequest>(v).Pending, "the request was rejected");
+            Assert.AreEqual(1, InStock(Item.Spatula), "the rejected request consumed no tool");
+            mason = _em.GetComponentData<Villager>(v);
+            mason.Experience = 600;
+            _em.SetComponentData(v, mason);
+            _em.SetComponentData(v, new ProfessionRequest { Wanted = Profession.Potter, Pending = true });
+            for (int i = 0; i < 600 && _em.GetComponentData<Villager>(v).Profession != Profession.Potter; i++) { FeedAndRest(v); Tick(); }
+            Assert.AreEqual(Profession.Potter, _em.GetComponentData<Villager>(v).Profession);
+            Assert.AreEqual(0, InStock(Item.Spatula), "the new potter picked up the tool");
 
             // An experienced smith smelts iron bars from ore and a log in the smelter (Stonehearth).
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Smelter, new int3(34, Floor, 22), 0, out _, built: true));
@@ -976,7 +1185,7 @@ namespace Hearth.Voxels.Tests
             Stock(Item.Log, 1);
             Entity smith = Villager(new int3(32, Floor, 26), Profession.Smith);
             Hearth.Village.Villager s = _em.GetComponentData<Hearth.Village.Villager>(smith);
-            s.Experience = 25;
+            s.Experience = 200;
             _em.SetComponentData(smith, s);
             int bar = System.Array.FindIndex(Recipes.All, r => r.Out == Item.IronBar);
             Assert.IsNull(Recipes.Missing(_em, bar), "a smith and a smelter: nothing missing");
@@ -999,12 +1208,17 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Anvil, new int3(38, Floor, 25), 0, out Entity anvil, built: true));
             Entity smith = Villager(new int3(32, Floor, 26), Profession.Smith);
             Hearth.Village.Villager s = _em.GetComponentData<Hearth.Village.Villager>(smith);
-            s.Experience = 25;
+            s.Experience = 199;
+            // Leave the crafted pickaxe in stock so this test can inspect the delivery.
+            WorkRules.SetOwn(ref s, WorkKind.Mine, false);
             _em.SetComponentData(smith, s);
             Stock(Item.IronBar, 2);
             Stock(Item.Log, 1);
             int pick = System.Array.FindIndex(Recipes.All, r => r.Out == Item.IronPickaxe);
             Assert.IsTrue(Recipes.All[pick].Forged, "tools are forged");
+            Assert.AreEqual("precisa de um ferreiro experiente", Recipes.Missing(_em, pick));
+            s.Experience = 200;
+            _em.SetComponentData(smith, s);
             Assert.AreEqual("precisa de uma forja perto da bigorna", Recipes.Missing(_em, pick), "an anvil alone is not enough");
 
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Forge, new int3(34, Floor, 22), 0, out Entity forge, built: true));
@@ -1133,15 +1347,92 @@ namespace Hearth.Voxels.Tests
             Assert.AreNotEqual(TaskKind.Lookout, _em.GetComponentData<VillagerTask>(archer).Kind);
         }
 
-        [Test]
-        public void AMiner_TakesUpAnIronPickaxe_AndDigsFaster()
+        [TestCase(Profession.Worker)]
+        [TestCase(Profession.Carpenter)]
+        public void Villager_EquipsIronToolsSeparately_ForAllowedWork(Profession profession)
         {
             Stock(Item.IronPickaxe, 1);
-            Entity miner = Villager(new int3(30, Floor, 24), Profession.Miner);
-            for (int i = 0; i < 400 && !_em.GetComponentData<ToolGrade>(miner).Iron; i++) { FeedAndRest(miner); Tick(); }
-            Assert.IsTrue(_em.GetComponentData<ToolGrade>(miner).Iron, "picked up the iron pickaxe");
+            Stock(Item.IronAxe, 2);
+            Entity v = Villager(new int3(30, Floor, 24), profession);
+            var villager = _em.GetComponentData<Villager>(v);
+            WorkRules.SetOwn(ref villager, WorkKind.Chop, false);
+            _em.SetComponentData(v, villager);
+            for (int i = 0; i < 600 && !_em.GetComponentData<ToolGrade>(v).IronPickaxe; i++)
+            {
+                FeedAndRest(v);
+                Tick();
+            }
+
+            ToolGrade pickaxe = _em.GetComponentData<ToolGrade>(v);
+            Assert.IsTrue(pickaxe.IronPickaxe);
+            Assert.IsFalse(pickaxe.IronAxe, "does not equip an axe while woodcutting is off");
             Assert.AreEqual(0, InStock(Item.IronPickaxe));
-            Assert.Greater(Professions.IronToolSpeed, 1f, "iron works faster than wood");
+            Assert.AreEqual(2, InStock(Item.IronAxe));
+            VillagerTask before = _em.GetComponentData<VillagerTask>(v);
+
+            void CheckSpeed(TaskKind task, ToolGrade tools, float factor)
+            {
+                _em.SetComponentData(v, new VillagerTask { Kind = task });
+                _em.SetComponentData(v, default(ToolGrade));
+                float withoutIron = _villagers.WorkSpeedNow(v);
+                _em.SetComponentData(v, tools);
+                Assert.AreEqual(withoutIron * factor, _villagers.WorkSpeedNow(v), 0.001f);
+            }
+
+            CheckSpeed(TaskKind.Mine, pickaxe, Professions.IronToolSpeed);
+            CheckSpeed(TaskKind.Chop, pickaxe, 1f);
+
+            _em.SetComponentData(v, before);
+            villager = _em.GetComponentData<Villager>(v);
+            WorkRules.SetOwn(ref villager, WorkKind.Chop, true);
+            _em.SetComponentData(v, villager);
+            for (int i = 0; i < 600 && !_em.GetComponentData<ToolGrade>(v).IronAxe; i++)
+            {
+                FeedAndRest(v);
+                Tick();
+            }
+
+            ToolGrade both = _em.GetComponentData<ToolGrade>(v);
+            Assert.IsTrue(both.IronPickaxe && both.IronAxe);
+            Assert.AreEqual(1, InStock(Item.IronAxe), "each villager takes only one axe");
+            CheckSpeed(TaskKind.Chop, both, Professions.IronToolSpeed);
+            CheckSpeed(TaskKind.Craft, both, 1f);
+            Assert.AreEqual(profession, _em.GetComponentData<Villager>(v).Profession);
+            using var ground = _em.CreateEntityQuery(typeof(GroundItem));
+            Assert.IsTrue(ground.IsEmpty, "equipping work tools does not drop a profession tool");
+        }
+
+        [Test]
+        public void IronTools_RoundTripWithLegacyTrades()
+        {
+            Entity v = Villager(new int3(30, Floor, 24));
+            var equipment = new ToolGrade { IronAxe = true };
+            _em.SetComponentData(v, equipment);
+            GameSave.ColonyDto snapshot = GameSave.Capture(_em);
+            GameSave.VillagerDto modern = snapshot.villagers[0];
+            Assert.IsTrue(modern.ironAxe);
+            Assert.IsFalse(modern.ironPickaxe);
+            var legacy = new GameSave.VillagerDto
+            {
+                name = "Legado", profession = (int)Profession.Miner, x = 31, y = Floor, z = 24, ironTool = true, childAge = -1f,
+            };
+            var save = new GameSave.ColonyDto { villagers = { modern, legacy } };
+            save = UnityEngine.JsonUtility.FromJson<GameSave.ColonyDto>(UnityEngine.JsonUtility.ToJson(save));
+            _em.DestroyEntity(v);
+            GameSave.RestoreColony(_em, save);
+
+            using var q = _em.CreateEntityQuery(typeof(Villager), typeof(ToolGrade));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            Assert.AreEqual(2, all.Length);
+            foreach (Entity e in all)
+            {
+                Villager restored = _em.GetComponentData<Villager>(e);
+                bool oldMiner = restored.Name.ToString() == legacy.name;
+                ToolGrade actual = _em.GetComponentData<ToolGrade>(e);
+                Assert.AreEqual(Profession.Worker, restored.Profession);
+                Assert.AreEqual(oldMiner, actual.IronPickaxe);
+                Assert.AreEqual(!oldMiner, actual.IronAxe);
+            }
         }
 
         [Test]
@@ -1337,23 +1628,28 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(SiteStatus.Complete, _em.GetComponentData<ConstructionSite>(site).Status, "resumed, the house gets finished");
         }
 
-        [Test]
-        public void JobBoxes_FollowTheTrade_AndEachVillagersChoice()
+        [TestCase(WorkKind.Mine)]
+        [TestCase(WorkKind.Chop)]
+        public void JobBoxes_SharedWork_RespectsPersonalChoicesAndVillageSuspension(WorkKind work)
         {
-            var miner = new Villager { Profession = Profession.Miner, CanHaul = true, CanBuild = true };
+            var specialist = new Villager { Profession = Profession.Carpenter, CanHaul = true, CanBuild = true };
             var worker = new Villager { Profession = Profession.Worker, CanHaul = true, CanBuild = true };
             var rules = new ColonyRules();
-            Assert.IsTrue(WorkRules.Allowed(miner, rules, WorkKind.Mine));
-            Assert.IsFalse(WorkRules.Allowed(worker, rules, WorkKind.Mine), "only miners mine");
-            Assert.IsNotNull(WorkRules.CannotBecause(worker, WorkKind.Mine));
+            Assert.IsTrue(WorkRules.Allowed(specialist, rules, work), "specialists can take shared work");
+            Assert.IsTrue(WorkRules.Allowed(worker, rules, work), "workers can take shared work");
+            Assert.IsNull(WorkRules.CannotBecause(worker, work));
             Assert.IsNotNull(WorkRules.CannotBecause(worker, WorkKind.Trade), "a worker has no trade of their own");
-            WorkRules.SetOwn(ref miner, WorkKind.Mine, false);
-            Assert.IsFalse(WorkRules.Allowed(miner, rules, WorkKind.Mine), "their own box unticked");
-            WorkRules.SetOwn(ref miner, WorkKind.Mine, true);
-            rules.Suspended = WorkRules.Bit(WorkKind.Mine);
-            Assert.IsFalse(WorkRules.Allowed(miner, rules, WorkKind.Mine), "suspended for everyone");
-            Assert.IsTrue(WorkRules.Own(miner, WorkKind.Mine), "without touching their box");
-            Assert.AreEqual(0, new Villager().WorkOff, "an old save's villager has every job on");
+            Assert.IsTrue(WorkRules.Allowed(specialist, rules, WorkKind.Trade), "the carpenter can work at their trade");
+            WorkRules.SetOwn(ref worker, work, false);
+            Assert.IsFalse(WorkRules.Allowed(worker, rules, work), "the worker opted out");
+            Assert.IsTrue(WorkRules.Allowed(specialist, rules, work), "the choice applies to one villager");
+            rules.Suspended = WorkRules.Bit(work);
+            Assert.IsFalse(WorkRules.Allowed(specialist, rules, work), "suspended for everyone");
+            Assert.IsTrue(WorkRules.Own(specialist, work), "the individual setting is unchanged");
+            rules.Suspended = 0;
+            Assert.IsTrue(WorkRules.Allowed(specialist, rules, work));
+            Assert.IsFalse(WorkRules.Allowed(worker, rules, work), "resuming work keeps the worker's choice");
+            Assert.IsTrue(WorkRules.Own(new Villager(), work), "a missing work mask in an old save enables shared work");
         }
 
         [Test]
@@ -1740,6 +2036,96 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void PatrolsDoNotMobilizeTheVillage()
+        {
+            var raids = RaidWorld(new int3(17, Floor, 17));
+            var p = raids.Spawn(new int3(46, Floor, 30), RaiderKind.Raider);
+            _em.AddComponentData(p, new OrcPatrol { Home = new int2(46, 30) });
+            Assert.IsFalse(Defense.RaidersAround(_em));
+            raids.Spawn(new int3(29, Floor, 25), RaiderKind.Raider);
+            Assert.IsTrue(Defense.RaidersAround(_em));
+        }
+
+        [Test]
+        public void OnlyAnUninterruptedChiefCanTakeTheBanner()
+        {
+            var b = new int3(24, Floor, 24);
+            var raids = RaidWorld(b);
+            var colony = Colony.Ensure(_em);
+            raids.Spawn(b, RaiderKind.Raider);
+            raids.Update();
+            Assert.IsFalse(_em.HasComponent<ColonyDefeat>(colony));
+            var chief = raids.Spawn(b, RaiderKind.Chief);
+            for (int i = 0; i < Combat.BannerHoldSeconds / Dt - 1; i++) raids.Update();
+            Assert.IsFalse(_em.HasComponent<ColonyDefeat>(colony));
+            var r = _em.GetComponentData<Raider>(chief);
+            double now = _em.GetComponentData<WorldTime>(colony).Seconds;
+            r.StunnedUntil = now + 1;
+            _em.SetComponentData(chief, r);
+            raids.Update();
+            Assert.AreEqual(0, _em.GetComponentData<Raider>(chief).CaptureSeconds);
+            _em.SetComponentData(colony, new WorldTime { Seconds = now + 2 });
+            for (int i = 0; i < Combat.BannerHoldSeconds / Dt; i++) raids.Update();
+            Assert.IsTrue(_em.HasComponent<ColonyDefeat>(colony));
+            Assert.AreEqual(0, _em.GetComponentData<ColonyClock>(colony).TimeScale);
+        }
+
+        [TestCase(WildAnimalKind.Deer)]
+        [TestCase(WildAnimalKind.Rabbit)]
+        public void HuntNeedsATrapperAndConsumesOneAnimal(WildAnimalKind kind)
+        {
+            var b = new int3(24, Floor, 24);
+            RaidWorld(b);
+            var c = Colony.Ensure(_em);
+            var home = Regions.Of(b.xz);
+            Fauna.Set(_em, c, new FaunaPopulation { Region = home, Deer = 1, Rabbits = 1 });
+            var e = _em.CreateEntity(typeof(WildAnimal));
+            _em.SetComponentData(e, new WildAnimal { Kind = kind, Health = 8, HomeRegion = home,
+                Position = VillagerBody.Centre(b), WanderTarget = VillagerBody.Centre(b), NextDecision = 500 });
+            Assert.IsFalse(Hunting.Mark(_em, e, true));
+            Entity hunter = Villager(new int3(38, Floor, 24), Profession.Trapper);
+            Assert.IsTrue(Hunting.Mark(_em, e, true));
+            Assert.IsTrue(Hunting.Mark(_em, e, false));
+            Assert.IsFalse(_em.GetComponentData<WildAnimal>(e).Marked);
+            Assert.IsTrue(Hunting.Mark(_em, e, true));
+            var sim = _world.CreateSystemManaged<WildFaunaSystem>();
+            for (int i = 0; _em.Exists(e) && i < 180; i++) { FeedAndRest(hunter); Tick(); sim.Update(); }
+            Assert.IsFalse(_em.Exists(e));
+            var pop = Fauna.Get(_em, c, home);
+            Assert.AreEqual(kind == WildAnimalKind.Deer ? 0 : 1, pop.Deer);
+            Assert.AreEqual(kind == WildAnimalKind.Rabbit ? 0 : 1, pop.Rabbits);
+            using var q = _em.CreateEntityQuery(typeof(GroundItem));
+            using var drops = q.ToComponentDataArray<GroundItem>(Allocator.Temp);
+            int hides = 0, meat = 0;
+            foreach (var drop in drops)
+            {
+                if (drop.Item == Item.Hide) hides += drop.Count;
+                if (drop.Item == Item.Meat) meat += drop.Count;
+            }
+            Assert.AreEqual(1, hides);
+            Assert.AreEqual(kind == WildAnimalKind.Deer ? 2 : 1, meat);
+        }
+
+        [Test]
+        public void NavBatchSearchesIndependentlyAndRejectsTruncatedPaths()
+        {
+            using var requests = new NativeArray<NavBatchRequest>(new[] {
+                new NavBatchRequest { Start = new int3(24, Floor, 24), GoalCount = 1 },
+                new NavBatchRequest { Start = new int3(30, Floor, 24), GoalCount = 1, GoalOffset = 1 }
+            }, Allocator.TempJob);
+            using var goals = new NativeArray<int3>(new[] { new int3(28, Floor, 24), new int3(42, Floor, 24) }, Allocator.TempJob);
+            using var paths = new NativeArray<int3>(16, Allocator.TempJob);
+            using var results = new NativeArray<NavBatchResult>(2, Allocator.TempJob);
+            var reader = VoxelReader.Create(_em);
+            var view = reader.ForJobs(_villagers.GetBufferLookup<VoxelCell>(true));
+            NavBatch.Schedule(view, requests, goals, paths, results, 8).Complete();
+            Assert.AreEqual(1, results[0].Found);
+            Assert.AreEqual(goals[0], paths[results[0].PathLength - 1]);
+            Assert.AreEqual(0, results[1].Found);
+            Assert.AreEqual(1, results[1].Capped);
+        }
+
+        [Test]
         public void APeacefulWorld_NeverSchedulesARaid_AndANormalOne_WarnsBeforeItComes()
         {
             RaidSystem raids = RaidWorld(new int3(24, Floor, 24));
@@ -1755,7 +2141,14 @@ namespace Hearth.Voxels.Tests
             Defense.SetRules(_em, new DefenseRules { Difficulty = Difficulty.Normal });
             raids.Update();
             Assert.IsTrue(_em.HasComponent<OrcCamp>(colony));
-            double next = _em.GetComponentData<OrcCamp>(colony).NextRaid;
+            var camp = _em.GetComponentData<OrcCamp>(colony);
+            double next = WorldTime.DayLength * 60;
+            _em.SetComponentData(colony, new WorldTime { Seconds = next - WorldTime.DayLength });
+            raids.Update();
+            Assert.IsFalse(_em.HasComponent<RaidWarning>(colony), "time alone cannot launch a raid");
+            camp.Provoked = true;
+            camp.NextRaid = next;
+            _em.SetComponentData(colony, camp);
             double hour = WorldTime.DayLength / 24.0;
             _em.SetComponentData(colony, new WorldTime { Seconds = next - 8 * hour });
             raids.Update();
@@ -1931,6 +2324,30 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(_em.Exists(captor), "the guard beat it");
             Assert.IsFalse(_em.HasComponent<Captive>(v), "and it let go");
             Assert.IsTrue(_em.HasComponent<KnockedOut>(v), "they are back on the ground, still to be treated");
+        }
+
+        [Test]
+        public void ClearingTheCamp_RequiresAFullPartyAndStopsPatrols()
+        {
+            var raids = RaidWorld(new int3(24, Floor, 24));
+            Entity colony = Colony.Ensure(_em);
+            Defense.SetRules(_em, new DefenseRules { Difficulty = Difficulty.Normal });
+            _em.AddComponentData(colony, new OrcCamp { Built = true, Location = new int2(42, 26) });
+            Entity patrol = raids.Spawn(new int3(42, Floor, 25), RaiderKind.Raider);
+            _em.AddComponentData(patrol, new OrcPatrol());
+            Entity v = Villager(new int3(26, Floor, 25), Profession.Guard);
+            Assert.IsFalse(Defense.ClearCamp(_em, out _));
+            Assert.IsFalse(_em.HasComponent<Away>(v));
+            Villager(new int3(27, Floor, 25), Profession.Knight);
+            Assert.IsTrue(Defense.ClearCamp(_em, out string why), why);
+            Assert.IsFalse(Defense.ClearCamp(_em, out _));
+            SetNow(Now() + Combat.RescueDays * WorldTime.DayLength + 1);
+            Tick();
+            raids.Update();
+            Assert.IsTrue(_em.GetComponentData<OrcCamp>(colony).Cleared);
+            Assert.IsFalse(_em.HasComponent<Away>(v));
+            Assert.IsFalse(_em.Exists(patrol));
+            Assert.IsFalse(Defense.ClearCamp(_em, out _));
         }
 
         [Test]
@@ -2175,8 +2592,8 @@ namespace Hearth.Voxels.Tests
         public void SwitchingTrade_KeepsTheExperience_AndRetiredEldersLiftTheirTrade()
         {
             Stock(Item.Hoe, 1);
-            Stock(Item.Axe, 1);
-            Entity v = Villager(new int3(30, Floor, 24), Profession.Woodcutter);
+            Stock(Item.Saw, 1);
+            Entity v = Villager(new int3(30, Floor, 24), Profession.Carpenter);
             Hearth.Village.Villager w = _em.GetComponentData<Hearth.Village.Villager>(v);
             w.Experience = 30;
             _em.SetComponentData(v, w);
@@ -2185,19 +2602,19 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 300 && _em.GetComponentData<Hearth.Village.Villager>(v).Profession != Profession.Farmer; i++) { FeedAndRest(v); Tick(); }
             Assert.AreEqual(Profession.Farmer, _em.GetComponentData<Hearth.Village.Villager>(v).Profession);
             Assert.AreEqual(0, _em.GetComponentData<Hearth.Village.Villager>(v).Experience, "new to farming");
-            Assert.AreEqual(30, _em.GetComponentData<TradeExperience>(v).Get(Profession.Woodcutter), "the woodcutting is kept");
+            Assert.AreEqual(30, _em.GetComponentData<TradeExperience>(v).Get(Profession.Carpenter), "the carpentry experience is kept");
 
-            _em.SetComponentData(v, new ProfessionRequest { Wanted = Profession.Woodcutter, Pending = true });
-            for (int i = 0; i < 600 && _em.GetComponentData<Hearth.Village.Villager>(v).Profession != Profession.Woodcutter; i++) { FeedAndRest(v); Tick(); }
-            Assert.AreEqual(Profession.Woodcutter, _em.GetComponentData<Hearth.Village.Villager>(v).Profession);
-            Assert.AreEqual(30, _em.GetComponentData<Hearth.Village.Villager>(v).Experience, "back to woodcutting with 30, as before");
+            _em.SetComponentData(v, new ProfessionRequest { Wanted = Profession.Carpenter, Pending = true });
+            for (int i = 0; i < 600 && _em.GetComponentData<Hearth.Village.Villager>(v).Profession != Profession.Carpenter; i++) { FeedAndRest(v); Tick(); }
+            Assert.AreEqual(Profession.Carpenter, _em.GetComponentData<Hearth.Village.Villager>(v).Profession);
+            Assert.AreEqual(30, _em.GetComponentData<Hearth.Village.Villager>(v).Experience, "back to carpentry with 30, as before");
 
             Assert.AreEqual(1.10f, Retirement.Bonus(2), 1e-5f, "two retired carpenters: the active one works x1.10");
             Assert.AreEqual(1.30f, Retirement.Bonus(9), 1e-5f, "never more than +30%");
-            var expert = new Hearth.Village.Villager { Profession = Profession.Carpenter, Experience = 70 };
-            var beginner = new Hearth.Village.Villager { Profession = Profession.Carpenter, Experience = 10 };
+            var expert = new Hearth.Village.Villager { Profession = Profession.Carpenter, Experience = 600 };
+            var experienced = new Hearth.Village.Villager { Profession = Profession.Carpenter, Experience = 599 };
             Assert.IsTrue(Retirement.CanRetire(expert));
-            Assert.IsFalse(Retirement.CanRetire(beginner), "only a specialist retires");
+            Assert.IsFalse(Retirement.CanRetire(experienced), "only a specialist retires");
 
             // A retired villager takes no work: they rest.
             expert.Retired = true;
@@ -2321,6 +2738,65 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(wet, dry * 1.3f, "rain makes it grow faster");
         }
 
+        [TestCase(0)]
+        [TestCase(6)]
+        public void SummerDrought_ForecastShowsSeveralDryDaysAndIrrigationPreservesGrowth(int extraFields)
+        {
+            double summer = WorldTime.DaysPerSeason * (double)WorldTime.DayLength;
+            var weather = new Weather { Until = summer, Seed = 7u };
+            WeatherSystem.Advance(ref weather, summer);
+            Assert.AreEqual(WeatherKind.Drought, weather.Kind);
+            Assert.GreaterOrEqual(weather.Until - summer, 3 * WorldTime.DayLength);
+            var forecast = new WeatherKind[3];
+            WeatherSystem.Forecast(weather, summer, forecast);
+            foreach (WeatherKind day in forecast) Assert.AreEqual(WeatherKind.Drought, day);
+            WeatherSystem.Advance(ref weather, weather.Until);
+            Assert.IsTrue(weather.Raining, "rain ends the drought");
+
+            _em.SetComponentData(Colony.Ensure(_em), new WorldTime { Seconds = summer });
+            Villager(new int3(20, Floor, 20));
+            for (int x = 38; x < 42; x++)
+            for (int z = 22; z < 26; z++)
+            for (int y = Floor - 2; y < Floor; y++)
+                VoxelWorldBootstrap.RequestEdit(_em, new int3(x, y, z), BlockIds.Air);
+            Tick();
+            for (int x = 38; x < 42; x++)
+            for (int z = 22; z < 26; z++)
+            for (int y = Floor - 2; y < Floor; y++)
+                VoxelWorldBootstrap.RequestWater(_em, new int3(x, y, z), Water.Max);
+            Tick(3);
+
+            Entity Plant(int x)
+            {
+                Entity field = _em.CreateEntity(typeof(Field), typeof(FieldCell));
+                _em.SetComponentData(field, new Field { Min = new int3(x, Floor - 1, 24), Size = new int2(1, 1) });
+                _em.GetBuffer<FieldCell>(field).Add(new FieldCell { Stage = CropStage.Growing });
+                return field;
+            }
+
+            Entity irrigated = Plant(37);
+            Entity dry = Plant(32);
+            for (int i = 0; i < extraFields; i++) Plant(25 + i);
+            WeatherSystem.Set(_em, WeatherKind.Drought, 72);
+            Tick(50);
+            float reference = _em.GetBuffer<FieldCell>(irrigated)[0].Growth;
+            float slowed = _em.GetBuffer<FieldCell>(dry)[0].Growth;
+            Assert.Greater(reference, 0f);
+            Assert.AreEqual(reference * WeatherSystem.DroughtGrowth, slowed, 1e-5f);
+
+            var nearbyWater = new int3(38, Floor - 1, 24);
+            VoxelReader terrain = VoxelReader.Create(_em);
+            Assert.GreaterOrEqual(terrain.Water(nearbyWater), Water.Max / 2);
+            VoxelWorldBootstrap.RequestUnload(_em, VoxelMath.WorldToSubchunk(nearbyWater, terrain.Config.SubchunkSize));
+            Tick(20);
+            terrain = VoxelReader.Create(_em);
+            Assert.IsFalse(terrain.IsLoaded(nearbyWater));
+            float remote = _em.GetBuffer<FieldCell>(irrigated)[0].Growth - reference;
+            float dryRemote = _em.GetBuffer<FieldCell>(dry)[0].Growth - slowed;
+            Assert.Greater(remote, 0f);
+            Assert.AreEqual(remote * WeatherSystem.DroughtGrowth, dryRemote, 1e-5f);
+        }
+
         [Test]
         public void ACarrotField_GivesCarrots_AndAFallowFieldIsLeftAlone()
         {
@@ -2372,13 +2848,19 @@ namespace Hearth.Voxels.Tests
             _em.AddBuffer<TreePlantOrder>(colony).Add(new TreePlantOrder { Spot = spot });
             Stock(Item.Sapling, 1);
             Entity novice = Villager(new int3(30, Floor, 24), Profession.Farmer);
+            Villager skilled = _em.GetComponentData<Villager>(novice);
+            skilled.Experience = 199;
+            _em.SetComponentData(novice, skilled);
             for (int i = 0; i < 200; i++) { FeedAndRest(novice); Tick(); }
             Assert.IsFalse(_em.HasBuffer<PlantedTree>(colony) && _em.GetBuffer<PlantedTree>(colony).Length > 0, "a beginner does not plant trees");
+            Assert.AreEqual(1, InStock(Item.Sapling));
+            Assert.AreEqual(1, _em.GetBuffer<TreePlantOrder>(colony).Length);
 
-            Hearth.Village.Villager skilled = _em.GetComponentData<Hearth.Village.Villager>(novice);
-            skilled.Experience = 25;
+            skilled = _em.GetComponentData<Villager>(novice);
+            skilled.Experience = 200;
             _em.SetComponentData(novice, skilled);
             for (int i = 0; i < 800 && !(_em.HasBuffer<PlantedTree>(colony) && _em.GetBuffer<PlantedTree>(colony).Length > 0); i++) { FeedAndRest(novice); Tick(); }
+            Assert.IsTrue(_em.HasBuffer<PlantedTree>(colony), "the experienced farmer completed the planting order");
             Assert.AreEqual(1, _em.GetBuffer<PlantedTree>(colony).Length, "the experienced farmer planted it");
             Assert.AreEqual(-1, _em.GetBuffer<PlantedTree>(colony)[0].Stage, "a sapling first");
             Assert.AreEqual(0, InStock(Item.Sapling));
@@ -2403,11 +2885,11 @@ namespace Hearth.Voxels.Tests
 
             // Felled, it gives its logs (and the village forgets it).
             _em.GetBuffer<HarvestOrder>(colony).Add(new HarvestOrder { Kind = HarvestKind.Tree, Voxel = spot });
-            Entity cutter = Villager(new int3(30, Floor, 22), Profession.Woodcutter);
+            Entity cutter = Villager(new int3(30, Floor, 22));
             for (int i = 0; i < 800 && Block(spot) == BlockIds.Log; i++) { FeedAndRest(cutter); FeedAndRest(novice); Tick(); }
             Assert.AreNotEqual(BlockIds.Log, Block(spot), "felled");
-            for (int i = 0; i < 800 && InStock(Item.Log) < 5; i++) { FeedAndRest(cutter); FeedAndRest(novice); Tick(); }
-            Assert.GreaterOrEqual(InStock(Item.Log), 5, "a medium tree's logs");
+            for (int i = 0; i < 800 && InStock(Item.Log) < 3; i++) { FeedAndRest(cutter); FeedAndRest(novice); Tick(); }
+            Assert.AreEqual(3, InStock(Item.Log), "a medium tree's logs");
             Assert.AreEqual(0, _em.GetBuffer<PlantedTree>(colony).Length);
         }
 

@@ -44,10 +44,11 @@ namespace Hearth.Village
             if (!em.HasBuffer<MarketMargin>(colony)) em.AddBuffer<MarketMargin>(colony);
             if (!em.HasBuffer<MarketHistory>(colony)) em.AddBuffer<MarketHistory>(colony);
             DynamicBuffer<MarketQuote> quotes = em.GetBuffer<MarketQuote>(colony);
+            if (quotes.Length == ItemCatalog.Count - 1) return; // All current items, excluding legacy planks.
             for (int i = 0; i < ItemCatalog.Count; i++)
             {
                 Item item = (Item)i;
-                if (FindQuote(quotes, item) >= 0) continue;
+                if (!ItemCatalog.IsDefined(item) || FindQuote(quotes, item) >= 0) continue;
                 float price = math.max(1, ItemCatalog.Value(item));
                 quotes.Add(new MarketQuote { Item = item, Price = price, Day = 1 });
                 em.GetBuffer<MarketHistory>(colony).Add(new MarketHistory { Item = item, Price = price, Day = 1 });

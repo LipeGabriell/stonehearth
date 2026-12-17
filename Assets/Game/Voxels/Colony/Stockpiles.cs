@@ -2,6 +2,8 @@ using Hearth.Voxels;
 using Hearth.Voxels.Construction;
 using Hearth.Voxels.Mechanics;
 using Unity.Collections;
+using Unity.Burst;
+using Unity.Jobs;
 using Unity.Entities;
 using Unity.Mathematics;
 
@@ -157,6 +159,59 @@ namespace Hearth.Village
         }
     }
 
+    // Each worker owns the totals for one pile. Refuse outside cells and apply both halves of
+    // its filter once, so a thousand ground stacks need only a thousand bit tests.
+    struct PileTotals
+    {
+        public ColonyStock Stock;
+        public int Capacity, Used;
+        public ulong Room, Room2;
+
+        public static PileTotals Count(in Stockpile pile, DynamicBuffer<StockpileSlot> slots)
+        {
+            var result = new PileTotals();
+            int per = pile.PerSlot;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                StockpileSlot slot = slots[i];
+                if (slot.Outside) continue;
+                result.Capacity += per;
+                if (slot.Count == 0)
+                {
+                    result.Room = result.Room2 = ulong.MaxValue;
+                    continue;
+                }
+                result.Used += slot.Count;
+                result.Stock.Add(slot.Item, slot.Count);
+                if (slot.Count >= per) continue;
+                int id = (int)slot.Item;
+                if (id < 64) result.Room |= 1ul << id;
+                else result.Room2 |= 1ul << (id - 64);
+            }
+            if ((pile.Allowed | pile.Allowed2) != 0)
+            {
+                result.Room &= pile.Allowed;
+                result.Room2 &= pile.Allowed2;
+            }
+            return result;
+        }
+    }
+
+    [BurstCompile]
+    struct CountPilesJob : IJobParallelFor
+    {
+        [ReadOnly] public NativeArray<Entity> Piles;
+        [ReadOnly] public ComponentLookup<Stockpile> Data;
+        [ReadOnly] public BufferLookup<StockpileSlot> Slots;
+        [WriteOnly] public NativeArray<PileTotals> Totals;
+
+        public void Execute(int i)
+        {
+            Entity e = Piles[i];
+            Totals[i] = PileTotals.Count(Data[e], Slots[e]);
+        }
+    }
+
     /// <summary>
     /// Keeps the colony's stock counts equal to what lies in its stockpiles (when there are any),
     /// and advances the game clock.
@@ -233,42 +288,52 @@ namespace Hearth.Village
             if (_stockpiles.IsEmpty) return;
             var stock = new ColonyStock();
             var status = new StorageStatus();
-            using NativeArray<Entity> piles = _stockpiles.ToEntityArray(Allocator.Temp);
-            foreach (Entity pile in piles)
+            bool parallel = _stockpiles.CalculateEntityCount() >= 32;
+            Allocator lifetime = parallel ? Allocator.TempJob : Allocator.Temp;
+            using NativeArray<Entity> piles = _stockpiles.ToEntityArray(lifetime);
+            using var totals = new NativeArray<PileTotals>(parallel ? piles.Length : 0, lifetime, NativeArrayOptions.UninitializedMemory);
+            JobHandle counts = default;
+            if (parallel)
             {
-                DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(pile, true);
-                int perSlot = em.GetComponentData<Stockpile>(pile).PerSlot;
-                for (int i = 0; i < slots.Length; i++)
+                counts = new CountPilesJob
                 {
-                    if (!slots[i].Outside) status.Capacity += perSlot;
-                    if (slots[i].Count <= 0) continue;
-                    stock.Add(slots[i].Item, slots[i].Count);
-                    status.Used += slots[i].Count;
-                }
+                    Piles = piles, Data = GetComponentLookup<Stockpile>(true),
+                    Slots = GetBufferLookup<StockpileSlot>(true), Totals = totals
+                }.Schedule(piles.Length, 8, Dependency);
+            }
+            using var ground = _ground.ToComponentDataArray<GroundItem>(Allocator.Temp);
+            counts.Complete();
+            ulong room = 0, room2 = 0;
+            for (int i = 0; i < piles.Length; i++)
+            {
+                Entity e = piles[i];
+                var sum = parallel ? totals[i] : PileTotals.Count(em.GetComponentData<Stockpile>(e), em.GetBuffer<StockpileSlot>(e, true));
+                status.Capacity += sum.Capacity;
+                status.Used += sum.Used;
+                room |= sum.Room;
+                room2 |= sum.Room2;
+                if (i == 0) stock = sum.Stock;
+                else if (sum.Used > 0)
+                    for (int k = 0; k < ColonyStock.ItemCount; k++)
+                    {
+                        int n = sum.Stock.Get((Item)k);
+                        if (n != 0) stock.Add((Item)k, n);
+                    }
             }
             em.SetComponentData(colony, stock);
 
-            // Items lying on the ground that fit in no stockpile.
-            using (NativeArray<GroundItem> ground = _ground.ToComponentDataArray<GroundItem>(Allocator.Temp))
+            foreach (GroundItem g in ground)
             {
-                foreach (GroundItem g in ground)
+                int id = (int)g.Item;
+                if (id >= ColonyStock.ItemCount || status.IsFullFor(g.Item)) continue;
+                ulong bit = 1ul << (id & 63);
+                if (((id < 64 ? room : room2) & bit) != 0) continue;
+                if (id < 64) status.FullFor |= bit;
+                else status.FullFor2 |= bit;
+                if (!_warned.TryGetValue(g.Item, out double last) || time.Seconds - last >= WorldTime.DayLength)
                 {
-                    if ((int)g.Item >= 64 || status.IsFullFor(g.Item)) continue;
-                    int space = 0;
-                    foreach (Entity pile in piles)
-                    {
-                        Stockpile sp = em.GetComponentData<Stockpile>(pile);
-                        if (!sp.Accepts(g.Item)) continue;
-                        space += StockpileOps.Space(em.GetBuffer<StockpileSlot>(pile, true), g.Item, sp.PerSlot);
-                        if (space > 0) break;
-                    }
-                    if (space > 0) continue;
-                    status.FullFor |= 1ul << (int)g.Item;
-                    if (!_warned.TryGetValue(g.Item, out double last) || time.Seconds - last >= WorldTime.DayLength)
-                    {
-                        _warned[g.Item] = time.Seconds;
-                        ColonyLog.Post(em, $"Sem lugar para {ItemCatalog.Name(g.Item).ToLowerInvariant()}: faça mais estoque.", MessageKind.Work, g.Cell);
-                    }
+                    _warned[g.Item] = time.Seconds;
+                    ColonyLog.Post(em, $"Sem lugar para {ItemCatalog.Name(g.Item).ToLowerInvariant()}: faça mais estoque.", MessageKind.Work, g.Cell);
                 }
             }
             if (em.HasComponent<StorageStatus>(colony)) em.SetComponentData(colony, status);

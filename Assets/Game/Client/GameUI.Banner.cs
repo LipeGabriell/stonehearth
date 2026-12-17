@@ -43,12 +43,18 @@ namespace Hearth.Client
             // Top: what to do.
             var top = new VisualElement();
             top.style.position = Position.Absolute;
-            top.style.top = 14;
+            top.style.top = 16;
             top.style.left = top.style.right = 0;
             top.style.alignItems = Align.Center;
             top.pickingMode = PickingMode.Ignore;
-            VisualElement title = Cozy.Banner("Onde vai ser a vila?", 24f);
+            var title = Cozy.Panel(Cozy.Row(0), 6f);
             title.pickingMode = PickingMode.Ignore;
+            var flag = Cozy.Icon("icons/flag", Cozy.Honey, 24);
+            flag.style.marginRight = 8f;
+            title.Add(flag);
+            var heading = Cozy.Title("Fundar vila", 26f);
+            heading.pickingMode = PickingMode.Ignore;
+            title.Add(heading);
             top.Add(title);
             _menu.Add(top);
 
@@ -57,27 +63,32 @@ namespace Hearth.Client
             card.style.position = Position.Absolute;
             card.style.left = 16;
             card.style.top = 16;
-            card.style.width = 300;
-            card.Add(Cozy.Text("Região", 18f, Cozy.WoodDark, bold: true));
-            _regionLand = Cozy.Text("", 14f, Cozy.SageDark, bold: true);
-            _regionLand.style.marginBottom = 6;
+            card.style.width = 246;
+            card.Add(Cozy.Text("Terreno", 12f, Cozy.InkSoft, bold: true));
+            _regionLand = Cozy.Title("", 19f);
+            _regionLand.style.marginBottom = 8;
             card.Add(_regionLand);
-            card.Add(RatingRow("Fauna", "animais selvagens para caçar", out _faunaPips, out _faunaNone));
-            card.Add(RatingRow("Minérios", "veios no subsolo para minerar", out _orePips, out _oreNone));
-            _oreKinds = Cozy.Text("", 11f, Cozy.InkSoft);
+            card.Add(RatingRow("Caça", out _faunaPips, out _faunaNone));
+            card.Add(RatingRow("Minérios", out _orePips, out _oreNone));
+            _oreKinds = Cozy.Text("", 12f, Cozy.InkSoft);
             card.Add(_oreKinds);
-            card.tooltip = "De 0 a 5 para a região toda: 5 é muito por aqui, mas não diz onde.";
             _menu.Add(card);
 
             // Bottom: can the banner go here, and the way back.
             var bottom = new VisualElement();
             bottom.style.position = Position.Absolute;
             bottom.style.bottom = 22;
-            bottom.style.left = bottom.style.right = 0;
+            bottom.style.left = bottom.style.right = Length.Percent(22);
             bottom.style.alignItems = Align.Center;
             bottom.pickingMode = PickingMode.Ignore;
-            _bannerStatus = Shadowed(Cozy.Text("", 16f, Cozy.Creme, bold: true));
-            bottom.Add(_bannerStatus);
+            var status = Cozy.Panel(new VisualElement(), 6f);
+            status.pickingMode = PickingMode.Ignore;
+            status.style.backgroundColor = Cozy.Moldura;
+            _bannerStatus = Cozy.Text("", 15f, Cozy.Creme, bold: true);
+            _bannerStatus.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _bannerStatus.pickingMode = PickingMode.Ignore;
+            status.Add(_bannerStatus);
+            bottom.Add(status);
             _menu.Add(bottom);
 
             Button back = Cozy.Button("Voltar ao menu", backToMenu, Cozy.CreamDark, 14f);
@@ -101,7 +112,7 @@ namespace Hearth.Client
                 Sounds.Ui("confirm", 0.4f);
                 GameBootstrap.Instance?.RerollMap();
             }, Cozy.Honey, 15f);
-            another.tooltip = "Sorteia outra semente e gera um mapa novo (os mesmos moradores). Só antes de fincar o estandarte.";
+            another.tooltip = "Mantém os aldeões escolhidos.";
             another.style.marginTop = 4;
             reroll.Add(another);
             _menu.Add(reroll);
@@ -125,19 +136,18 @@ namespace Hearth.Client
             return label;
         }
 
-        static VisualElement RatingRow(string name, string tip, out VisualElement pips, out Label none)
+        static VisualElement RatingRow(string name, out VisualElement pips, out Label none)
         {
             var row = Cozy.Row(6);
-            row.tooltip = tip;
-            var label = Cozy.Text(name, 15f, Cozy.Ink, bold: true);
-            label.style.width = 86;
+            var label = Cozy.Text(name, 14f, Cozy.Ink, bold: true);
+            label.style.width = 78;
             row.Add(label);
             pips = Cozy.Row(0);
-            pips.style.marginBottom = 0;
+            pips.tooltip = "Abundância na região.";
             for (int i = 0; i < Regions.MaxRating; i++)
             {
                 var pip = new VisualElement();
-                pip.style.width = pip.style.height = 16;
+                pip.style.width = pip.style.height = 12;
                 pip.style.marginRight = 4;
                 pips.Add(pip);
             }
@@ -205,15 +215,16 @@ namespace Hearth.Client
                 }
                 _shownRegion = region;
                 _regionLand.text = LandName(r);
-                ShowRating(_faunaPips, _faunaNone, r.Fauna, "nenhuma nesta região");
-                ShowRating(_orePips, _oreNone, r.Ores, "nenhum nesta região");
+                ShowRating(_faunaPips, _faunaNone, r.Fauna, "Sem animais");
+                ShowRating(_orePips, _oreNone, r.Ores, "Nenhum");
                 // Which ores, from the sample of the veins within reach.
                 var kinds = new System.Collections.Generic.List<string>();
                 if (r.Coal > 0) kinds.Add("carvão");
                 if (r.Copper > 0) kinds.Add("cobre");
                 if (r.Iron > 0) kinds.Add("ferro");
                 if (r.Gold > 0) kinds.Add("ouro");
-                _oreKinds.text = kinds.Count > 0 ? "Tem: " + string.Join(", ", kinds) : "";
+                _oreKinds.text = kinds.Count > 0 ? Capital(string.Join(", ", kinds)) : "";
+                _oreKinds.style.display = kinds.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             }
         }
     }

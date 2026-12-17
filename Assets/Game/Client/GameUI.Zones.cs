@@ -35,8 +35,9 @@ namespace Hearth.Client
                 if (c.Stage == CropStage.Growing) growing++;
                 if (c.Stage == CropStage.Ripe) ripe++;
             }
-            _windowTitle.text = "Campo · " + Crops.Name(f.Crop);
-            Add(Cozy.Text($"{size} quadrados · {growing} crescendo · {ripe} no ponto", 14f, Cozy.Creme, bold: true));
+            var cropPortrait = f.Crop == Crop.Fallow ? SheetIcon("icons/wood") : SheetItem(Crops.Yield(f.Crop, out _));
+            ObjectIdentity("Campo de " + Crops.Name(f.Crop).ToLowerInvariant(), cropPortrait, $"{size} quadrados");
+            Add(Cozy.Text($"{growing} crescendo  ·  {ripe} para colher", 14f, Cozy.Creme));
             var crops = Cozy.Row(0);
             crops.style.flexWrap = Wrap.Wrap;
             crops.style.marginTop = 8;
@@ -86,18 +87,66 @@ namespace Hearth.Client
             Add(row);
         }
 
-        bool _wildDeer;
+        Entity _wildAnimal;
 
-        public void OpenWildAnimal(bool deer)
+        public void OpenWildAnimal(Entity animal)
         {
-            _wildDeer = deer;
+            _wildAnimal = animal;
             OpenWindow("selvagem");
+        }
+
+        static VisualElement AnimalPortrait(string model)
+        {
+            var frame = new VisualElement();
+            frame.style.width = frame.style.height = 80;
+            frame.style.flexShrink = 0;
+            frame.style.backgroundColor = Cozy.Ceu;
+            Cozy.Border(frame, Cozy.Moldura, 2f);
+            frame.style.backgroundImage = VoxPortrait.Animal(model);
+            return frame;
         }
 
         void WildAnimalWindow()
         {
-            _windowTitle.text = _wildDeer ? "Cervo" : "Coelho";
-            Add(Cozy.Text("Animal selvagem", 14f, Cozy.Creme, bold: true));
+            Entity target = _wildAnimal;
+            if (!Em.HasComponent<WildAnimal>(target) || Em.GetComponentData<WildAnimal>(target).Health <= 0f)
+            {
+                CloseWindow();
+                return;
+            }
+            WildAnimal a = Em.GetComponentData<WildAnimal>(target);
+            string name = a.Kind switch
+            {
+                WildAnimalKind.Deer => "Cervo", WildAnimalKind.Rabbit => "Coelho",
+                WildAnimalKind.Bear => "Urso", _ => "Lobo"
+            };
+            string state = a.Marked ? "Abate solicitado" : a.State == WildAnimalState.Hunt ? "Caçando" :
+                a.State == WildAnimalState.Flee ? "Fugindo" : a.Moving ? "Andando" : a.Prey ? "Pastando" : "Descansando";
+            ObjectIdentity(name, AnimalPortrait(a.Kind.ToString().ToLowerInvariant()), state, !a.Prey);
+            if (!a.Prey)
+            {
+                Add(Cozy.Text($"Vida  {Mathf.CeilToInt(a.Health)}/{a.MaxHealth:0}", 14f, Cozy.Creme));
+                Add(Cozy.Meter(a.Health / a.MaxHealth, Cozy.Telha, 8f, 180f));
+                return;
+            }
+            var row = Cozy.Row(6);
+            row.style.alignItems = Align.Center;
+            row.style.marginTop = 10;
+            row.Add(Cozy.ItemIcon(Item.Meat, 24));
+            row.Add(Cozy.Txt($"{a.Meat} de carne", 14f, Cozy.Creme));
+            row.Add(Cozy.ItemIcon(Item.Hide, 24));
+            row.Add(Cozy.Txt($"{a.Hides} pele", 14f, Cozy.Creme));
+            Add(row);
+            string why = Hunting.Blocked(Em);
+            var action = Cozy.Button(a.Marked ? "Cancelar abate" : "Abater", () =>
+            {
+                Hunting.Mark(Em, target, !a.Marked);
+                RenderWindow();
+            }, a.Marked ? Cozy.CreamDark : Cozy.Terracotta, 14f);
+            action.SetEnabled(a.Marked || why == null);
+            action.style.marginTop = 10;
+            Add(action);
+            if (why != null) Add(Cozy.Txt(why, 13f, Cozy.CremeSuave, wrap: true));
         }
     }
 }

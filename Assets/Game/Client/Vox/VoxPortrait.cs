@@ -54,15 +54,53 @@ namespace Hearth.Client
             if (hat != null) Add("villager/hat_" + hat, head);
             if (parts.Count < 3) return null;
 
-            Texture2D paletteTexture = VillagerModel.PaletteOf(look, job, trader);
-            Color32[] palette = paletteTexture.GetPixels32(); // 256 x 4 rows, brightest last
-            int rows = VoxMesher.AoLevels;
+            return RasterParts(parts, VillagerModel.PaletteOf(look, job, trader), new Vector3(0, 2.1f, 0), 2.05f, 200f);
+        }
 
-            // The view: turned a little to the right and looking slightly down at the face.
-            Quaternion view = Quaternion.Inverse(Quaternion.Euler(8f, 200f, 0f));
-            Vector3 light = new Vector3(-0.45f, 0.7f, -0.55f).normalized; // towards the light, in view space
-            Vector3 centre = new Vector3(0, 2.1f, 0); // the bust's middle, in blocks
-            float scale = Size / 2.05f;                // pixels per block: about two blocks fit across
+        public static Texture2D Animal(string model)
+        {
+            if (s_cache.TryGetValue(model, out var image) && image != null) return image;
+            if (!VoxArt.EnsureData()) return null;
+            var parts = new List<Part>();
+            void Add(string suffix, float x, float y, float z)
+            {
+                Mesh mesh = VoxArt.Mesh("animals/" + model + suffix);
+                if (mesh != null && mesh.isReadable)
+                    parts.Add(new Part { Mesh = mesh, Matrix = Matrix4x4.Translate(new Vector3(x, y, z) * VoxMesher.VoxelSize) });
+            }
+            if (model == "rabbit")
+            {
+                Add("_body", 0, 0, 0);
+                Add("_head", 0, 3.5f, 2);
+            }
+            else if (model == "deer")
+            {
+                Add("_body", 0, 0, 0);
+                Add("_neck", 0, 4, 5);
+                for (int i = 0; i < 4; i++) Add("_leg", i % 2 == 0 ? -2.5f : 1.5f, 0.5f, i < 2 ? 4.5f : -5.5f);
+            }
+            else if (model == "bear" || model == "wolf") Add("_head", 0, 0, 0);
+            else Add("", 0, 0, 0);
+            if (parts.Count == 0) return null;
+            Bounds bounds = parts[0].Mesh.bounds;
+            foreach (Part p in parts)
+            {
+                var box = p.Mesh.bounds;
+                box.center = p.Matrix.MultiplyPoint3x4(box.center);
+                bounds.Encapsulate(box);
+            }
+            Vector3 size = bounds.size;
+            float span = Mathf.Max(size.y + 0.16f * size.z, size.x * 0.84f + size.z * 0.55f);
+            return s_cache[model] = RasterParts(parts, VoxArt.BasePalette, bounds.center, span * 1.08f, 213f);
+        }
+
+        static Texture2D RasterParts(List<Part> parts, Texture2D paletteTexture, Vector3 centre, float span, float yaw)
+        {
+            Color32[] palette = paletteTexture.GetPixels32();
+            int rows = VoxMesher.AoLevels;
+            Quaternion view = Quaternion.Inverse(Quaternion.Euler(8f, yaw, 0f));
+            Vector3 light = new Vector3(-0.45f, 0.7f, -0.55f).normalized;
+            float scale = Size / span;
 
             var colour = new Color32[Size * Size];
             var depth = new float[Size * Size];

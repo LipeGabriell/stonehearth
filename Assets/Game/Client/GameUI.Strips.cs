@@ -30,13 +30,13 @@ namespace Hearth.Client
         /// <summary>A square tool of the strip: icon, a short name under it, the shortcut in the tooltip.</summary>
         static VisualElement StripTool(string label, VisualElement icon, bool on, System.Action pick, string tip, string key = null)
         {
-            VisualElement b = Cozy.Tile(58f, 56f, pick, chosen: on);
+            VisualElement b = Cozy.Tile(70f, 62f, pick, chosen: on);
             b.style.marginRight = 4;
             b.style.paddingTop = 5;
             icon.pickingMode = PickingMode.Ignore;
             icon.style.marginRight = 0;
             b.Add(icon);
-            Label name = Cozy.Txt(label, 10f, on ? Cozy.Mel : Cozy.CremeSuave);
+            Label name = Cozy.Txt(label, 11f, on ? Cozy.Mel : Cozy.Creme);
             name.pickingMode = PickingMode.Ignore;
             name.style.whiteSpace = WhiteSpace.NoWrap;
             b.Add(name);
@@ -59,18 +59,13 @@ namespace Hearth.Client
         {
             var box = Cozy.Column();
             box.style.marginTop = 8;
-            box.style.backgroundColor = Cozy.Moldura;
+            box.style.backgroundColor = Cozy.Fundo;
+            Cozy.Border(box, Cozy.Moldura, 2f, 5f);
             box.style.paddingLeft = box.style.paddingRight = 10;
-            box.style.paddingTop = 7;
-            box.style.paddingBottom = 7;
-            var head = Cozy.Row(8);
-            head.style.alignItems = Align.Center;
-            head.Add(Cozy.Txt(title, 14f, Cozy.Mel));
-            Label t = Cozy.Txt(tip, 11f, Cozy.CremeSuave);
-            t.style.whiteSpace = WhiteSpace.Normal;
-            t.style.flexShrink = 1;
-            head.Add(t);
-            box.Add(head);
+            box.style.paddingTop = box.style.paddingBottom = 8;
+            box.Add(Cozy.Heading(title, 16f));
+            if (!string.IsNullOrWhiteSpace(tip))
+                box.Add(Cozy.Txt(tip, 12f, Cozy.CremeSuave, wrap: true));
             return box;
         }
 
@@ -94,7 +89,8 @@ namespace Hearth.Client
         {
             ToolController tools = ToolController.Instance;
             Tool now = tools != null ? tools.Current : Tool.Select;
-            VisualElement panel = StripPanel(420f);
+            VisualElement panel = StripPanel(440f);
+            panel.Add(Cozy.SectionHead("Coleta"));
             var strip = Cozy.Row(0);
             strip.Add(StripTool("Cortar", Cozy.Icon("icons/lumber", Color.white, 24f), now == Tool.Chop, () => PickHarvest(Tool.Chop),
                 "Passe sobre as árvores e clique (ou arraste): os lenhadores cortam e as toras vão ao estoque.", KeyBindings.Label(GameAction.Chop)));
@@ -112,18 +108,16 @@ namespace Hearth.Client
 
             string tip = now switch
             {
-                Tool.Chop => "Clique numa árvore para marcá-la, ou arraste para marcar várias.",
-                Tool.Forage => "Clique num arbusto ou frutífera, ou arraste sobre vários.",
-                Tool.Mine => "Arraste para marcar a caixa a escavar. Clique numa pedra solta ou veio para escavá-lo.",
-                Tool.PlantTree => $"Mudas no estoque: {Colony.Stock(Em).Get(Item.Sapling)}. Cortar árvores às vezes dá mudas.",
-                Tool.HerbArea => $"Ervas no estoque: {Colony.Stock(Em).Get(Item.Herbs)}.",
-                _ => "Escolha o que fazer e marque no mapa. Botão direito larga a ferramenta.",
+                Tool.PlantTree => $"Mudas no estoque: {Colony.Stock(Em).Get(Item.Sapling)}",
+                Tool.HerbArea => $"Ervas no estoque: {Colony.Stock(Em).Get(Item.Herbs)}",
+                _ => null,
             };
-            VisualElement foot = StripFoot();
-            Label hint = Cozy.Txt(tip, 11f, Cozy.CremeSuave);
-            hint.style.whiteSpace = WhiteSpace.Normal;
-            foot.Add(hint);
-            panel.Add(foot);
+            if (tip != null)
+            {
+                VisualElement foot = StripFoot();
+                foot.Add(Cozy.Txt(tip, 12f, Cozy.CremeSuave));
+                panel.Add(foot);
+            }
             _submenu.Add(panel);
         }
 
@@ -152,6 +146,7 @@ namespace Hearth.Client
             float weatherGrowth = WeatherSystem.GrowthFactor(weather, time.Seconds);
 
             VisualElement panel = StripPanel(640f);
+            panel.Add(Cozy.SectionHead("Zonas"));
             var strip = Cozy.Row(0);
             void Zone(string key, string label, string icon, Tool tool, string tip, string shortcut = null) =>
                 strip.Add(StripTool(label, Cozy.Icon(icon, Color.white, 24f), _zoneKind == key, () => { _zoneKind = key; PickTool(tool); OpenSubmenu("zonas"); }, tip, shortcut));
@@ -164,7 +159,7 @@ namespace Hearth.Client
 
             if (_zoneKind == "campo")
             {
-                VisualElement box = StripPalette("Cultura", "");
+                VisualElement box = StripPalette("Cultura", null);
                 var crops = Cozy.Row(0);
                 crops.style.flexWrap = Wrap.Wrap;
                 crops.style.marginTop = 6;
@@ -245,15 +240,16 @@ namespace Hearth.Client
                     if (Combat.Attack(v.Profession) > 0f && !v.Retired && !v.IsTrader) fighters++;
 
             VisualElement panel = StripPanel(560f);
+            panel.Add(Cozy.SectionHead("Defesa", extra: $"{fighters} {(fighters == 1 ? "combatente" : "combatentes")}"));
             var strip = Cozy.Row(0);
-            strip.Add(StripTool(rules.Alert ? "Fim alerta" : "Alerta", Cozy.Icon("icons/flag", rules.Alert ? Cozy.Telha : Color.white, 24f), rules.Alert, () =>
+            strip.Add(StripTool(rules.Alert ? "Em alerta" : "Alerta", Cozy.Icon("icons/flag", rules.Alert ? Cozy.Telha : Color.white, 24f), rules.Alert, () =>
             {
                 DefenseRules r = Defense.Rules(Em);
                 r.Alert = !r.Alert;
                 Defense.SetRules(Em, r);
                 ToolController.Instance.Message = r.Alert ? "Alerta: quem não luta procura abrigo." : "Alerta encerrado: todos voltam à rotina.";
                 OpenSubmenu("defesa");
-            }, rules.Alert ? "Encerra o alerta: todos voltam à rotina." : "Quem não luta procura abrigo debaixo de um teto."));
+            }, rules.Alert ? "Encerrar alerta e voltar à rotina." : "Soar alerta para quem não luta procurar abrigo."));
             strip.Add(StripGap());
             foreach ((string label, Stance stance, string icon, string tip) in new[]
             {
@@ -273,7 +269,7 @@ namespace Hearth.Client
             }
             strip.Add(StripGap());
             int3 rally = Defense.RallyPoint(em);
-            strip.Add(StripTool("Reunião", Cozy.Icon("icons/flag", Color.white, 24f), ToolController.Instance != null && ToolController.Instance.Current == Tool.Rally, () => UseTool(Tool.Rally),
+            strip.Add(StripTool("Reunir", Cozy.Icon("icons/flag", Color.white, 24f), ToolController.Instance != null && ToolController.Instance.Current == Tool.Rally, () => UseTool(Tool.Rally),
                 rules.HasRally ? $"Ponto atual: {rally.x}, {rally.z}. Clique no mapa para mudar." : "Os guardas se reúnem no estandarte. Clique no mapa para marcar outro ponto."));
             int posts = Lookouts.Of(em).Length;
             strip.Add(StripTool($"Vigia {posts}/{Lookouts.Most}", Cozy.Icon("icons/tower", Color.white, 24f), ToolController.Instance != null && ToolController.Instance.Current == Tool.Lookout, () => UseTool(Tool.Lookout),
@@ -286,22 +282,34 @@ namespace Hearth.Client
             bool raiders = Defense.RaidersAround(em);
             bool danger = warning || raiders;
             string title, detail;
+            bool chief = false;
             if (warning)
             {
                 RaidWarning incoming = em.GetComponentData<RaidWarning>(colony);
                 float hours = math.max(0f, (float)((incoming.ArriveAt - time.Seconds) / (WorldTime.DayLength / 24.0)));
                 title = "Ataque anunciado";
+                chief = incoming.Chief;
                 detail = $"{incoming.Strength} {(incoming.Strength == 1 ? "orc" : "orcs")} chegam em {hours.ToString("0.#", PtBr)} h" + (incoming.Chief ? ", com o chefe." : ".");
             }
-            else if (raiders) { title = "Ataque em andamento"; detail = "Há orcs no território."; }
-            else if (rules.Difficulty == Difficulty.Peaceful) { title = "Vila em paz"; detail = "Os ataques estão desligados nesta partida."; }
-            else { title = "Tudo calmo"; detail = "Os batedores avisam antes de uma invasão; postos de vigia avisam mais cedo."; }
+            else if (raiders)
+            {
+                title = "Ataque em andamento";
+                detail = null;
+                using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<OrcPatrol>());
+                using var attackers = q.ToComponentDataArray<Raider>(Allocator.Temp);
+                foreach (Raider raider in attackers)
+                    if (raider.Kind == RaiderKind.Chief && raider.State == RaiderState.Approach) { chief = true; break; }
+            }
+            else if (rules.Difficulty == Difficulty.Peaceful) { title = "Ataques desativados"; detail = null; }
+            else { title = "Sem ataque anunciado"; detail = null; }
             VisualElement box = StripPalette(title, detail);
             if (danger)
             {
                 box.style.backgroundColor = Cozy.TelhaEscura;
                 Cozy.Border(box, Cozy.Terracotta, 2f);
             }
+            if (chief)
+                box.Add(Cozy.Txt($"O chefe pode tomar o estandarte em {Combat.BannerHoldSeconds:0} s se ninguém o interromper.", 12f, Cozy.Creme, wrap: true));
             var actions = Cozy.Row(4);
             actions.style.flexWrap = Wrap.Wrap;
             actions.style.marginTop = 4;
@@ -310,7 +318,7 @@ namespace Hearth.Client
                 Treasury treasury = em.GetComponentData<Treasury>(colony);
                 Button toll = Cozy.Button($"Adiar 2 dias · {Defense.TollCoins} moedas", () =>
                 {
-                    if (!Defense.PayToll(Em, out string why)) ToolController.Instance.Message = "Não deu: " + why + ".";
+                    if (!Defense.PayToll(Em, out string why)) ToolController.Instance.Message = "Falha ao pagar pedágio. " + Capital(why) + ".";
                     OpenSubmenu("defesa");
                 }, Cozy.Terracotta, 11f);
                 toll.SetEnabled(treasury.Coins >= Defense.TollCoins);
@@ -326,12 +334,12 @@ namespace Hearth.Client
                     Entity who = captive;
                     string name = em.GetComponentData<Villager>(who).Name.ToString();
                     double left = (em.GetComponentData<Captive>(who).KillAt - time.Seconds) / hour;
-                    Button ransom = Cozy.Button($"Resgatar {name} · {math.max(0, left):0} h", () =>
+                    Button ransom = Cozy.Button($"Resgatar {name} · {Combat.RansomCoins} moedas · {math.max(0, left):0} h", () =>
                     {
                         if (!Defense.PayRansom(Em, who, out string why)) ToolController.Instance.Message = "Não deu: " + why + ".";
                         OpenSubmenu("defesa");
                     }, Cozy.CreamDark, 11f);
-                    ransom.tooltip = $"Paga {Combat.RansomCoins} moedas para trazer {name} de volta antes do prazo.";
+                    ransom.tooltip = $"Liberta {name} antes que o prazo termine.";
                     actions.Add(ransom);
                 }
                 Button send = Cozy.Button($"Resgate armado · força {Defense.CampStrength(em)}", () =>
@@ -345,9 +353,6 @@ namespace Hearth.Client
             if (actions.childCount > 0) box.Add(actions);
             panel.Add(box);
 
-            VisualElement foot = StripFoot();
-            foot.Add(Cozy.Chip($"{fighters} {(fighters == 1 ? "combatente" : "combatentes")}", Cozy.ChipKind.Plain, "icons/people"));
-            panel.Add(foot);
             _submenu.Add(panel);
         }
     }
