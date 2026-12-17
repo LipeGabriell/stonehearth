@@ -2,9 +2,9 @@
 
 ## Ameaça e mineração
 
-- O primeiro ataque orc sai de um acampamento ativo no dia 1. Horário alvo de 21h no Normal e 18h no Desafiador, com pelo menos 6 h de aviso. O modo Pacífico não gera o ataque. Os seguintes voltam a responder a avistamentos.
+- O primeiro ataque orc sai de um acampamento ativo no dia 1. Horário alvo de 21h no Normal e 18h no Desafiador, com pelo menos 6 h de aviso. O modo Pacífico não gera o ataque. Os seguintes voltam a responder a avistamentos. Com estoque vazio, os orcs avançam até o estandarte antes de recuar.
 - A mineração testa mais pontos de trabalho por camada. Andaimes podem ligar patamares intermediários e uma base inacessível volta a ser considerada quando o terreno pode ter mudado.
-- 11 testes de ataque, mineração, construção e save passaram no Unity.
+- 11 testes de ataque, mineração, construção e save passaram no Unity. Depois, 9 testes confirmaram o ataque com estoque cheio ou vazio e a persistência do estado de defesa.
 
 ## Custo das obras e troca de ofício
 

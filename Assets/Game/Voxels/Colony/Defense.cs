@@ -1296,16 +1296,24 @@ namespace Hearth.Village
             {
                 // Arrived (or no path yet): at a pile, steal; else plan the way to one.
                 Entity pile = NearestPileWithItems(r.Position, out int3 pileCell);
-                if (pile == Entity.Null) { r.State = RaiderState.Flee; r.HasPath = false; }
-                else if (math.distance(r.Position, VillagerBody.Centre(pileCell)) < 1.8f) Steal(ref r, pile);
+                // Empty stockpiles do not make a raid vanish at the edge of the map.
+                int3 destination = pile == Entity.Null ? banner : pileCell;
+                if (math.distance(r.Position, VillagerBody.Centre(destination)) < 1.8f)
+                {
+                    if (pile == Entity.Null) { r.State = RaiderState.Flee; r.HasPath = false; }
+                    else Steal(ref r, pile);
+                }
                 else if (now >= r.RepathAt)
                 {
                     r.RepathAt = now + 4.0;
                     _goals.Clear();
-                    Nav.WorkSpots(ref world, pileCell, _goals);
-                    _goals.Add(pileCell);
-                    if (FindPath(r.Feet, ref world, steps, ref r)) { }
-                    else if (!BreakIn(ref r, pileCell, dt, ref world)) { r.State = RaiderState.Flee; r.HasPath = false; }
+                    Nav.WorkSpots(ref world, destination, _goals);
+                    _goals.Add(destination);
+                    if (!FindPath(r.Feet, ref world, steps, ref r) && !BreakIn(ref r, destination, dt, ref world))
+                    {
+                        r.State = RaiderState.Flee;
+                        r.HasPath = false;
+                    }
                 }
             }
             if (r.State == RaiderState.Flee && !r.HasPath)

@@ -2201,7 +2201,7 @@ namespace Hearth.Voxels.Tests
         [TestCase(Difficulty.Challenging, 18, 2)]
         public void TheFirstOrcRaidArrivesOnDayOneWithoutASighting(Difficulty difficulty, int arrival, int attackers)
         {
-            Stock(Item.Log, 8);
+            if (difficulty == Difficulty.Challenging) Stock(Item.Log, 8);
             int3 banner = new int3(25, Floor, 23);
             RaidSystem raids = RaidWorld(banner);
             Entity colony = Colony.Ensure(_em);
