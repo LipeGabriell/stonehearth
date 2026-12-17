@@ -12,7 +12,7 @@ Antes de avançar nos sistemas maiores dos horizontes, acompanhar aqui os proble
 - [x] Móveis de projeto já entram na fila de produção ao confirmar a casa. Verificação de paredes, portas, janelas e peças vizinhas. Passaram 35 testes de obras e produção.
 - [x] Mais 17 receitas de móveis, decoração e oficinas. A primeira bancada vem no estoque. Se faltar, o carpinteiro pode montá-la com uma tora. Testados kit, reposição e fabricação com instalação de uma única lamparina. Passaram 20 testes.
 - [x] Mineração · chance base dos veios reduzida em 40%, veios menores e uma unidade a cada quatro blocos de minério. Em duas sementes de teste, minério ocupou 0,90% e 0,62% da rocha.
-- [x] Lobos recuam entre mordidas. Moradores reagem com coragem a partir de 50 ou tentam fugir. Um aviso vermelho pausa a simulação no início da agressão. Falta testar o aviso em uma partida longa.
+- [x] Lobos recuam entre mordidas. Moradores reagem com coragem a partir de 50 ou tentam fugir. Um aviso vermelho pausa a simulação no início da agressão. Em PlayMode o cartão ficou dentro das bordas, pausou a partida e retomou a velocidade anterior após “Defender-se”. Essa ação reduz o dano pela metade durante 10 segundos. Ainda falta avaliar o ritmo em partida longa.
 - [ ] Retomar horizontes maiores depois da fila, com validação por etapa.
 
 ## Horizonte 2 · Transporte dos postos

@@ -472,7 +472,7 @@ namespace Hearth.Village
                     a.Health -= 0.65f * exposure;
                     em.SetComponentData(e, a);
                 }
-                n.Health = math.max(0.1f, n.Health - Combat.WoundRate(bear ? 2.5f : 1.5f, 1f, who.Stats.MaxHealth) * exposure);
+                n.Health = math.max(0.1f, n.Health - Combat.WoundRate(bear ? 2.5f : 1.5f, 1f, who.Stats.MaxHealth) * exposure * Defense.Exposure(em, v, now));
                 em.SetComponentData(v, n);
                 if (n.Health <= 0.1f) Defense.KnockDown(em, v, now);
             }

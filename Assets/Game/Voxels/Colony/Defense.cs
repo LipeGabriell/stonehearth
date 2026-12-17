@@ -233,6 +233,19 @@ namespace Hearth.Village
             return Professions.Fights(who.Profession) || (!em.HasComponent<Child>(v) && who.Stats.Courage >= 50);
         }
 
+        public static bool Guard(EntityManager em, Entity v, double now)
+        {
+            if (!em.HasComponent<VillagerBody>(v) || em.HasComponent<KnockedOut>(v) || !FacesThreat(em, v)) return false;
+            var body = em.GetComponentData<VillagerBody>(v);
+            if (body.ThreatUntil <= now || body.GuardUntil > now) return false;
+            body.GuardUntil = now + 10;
+            em.SetComponentData(v, body);
+            return true;
+        }
+
+        public static float Exposure(EntityManager em, Entity v, double now) =>
+            em.GetComponentData<VillagerBody>(v).GuardUntil > now ? 0.5f : 1f;
+
         public static void WarnVictim(EntityManager em, Entity v, float3 enemy, string attacker, double now)
         {
             var body = em.GetComponentData<VillagerBody>(v);
@@ -1012,7 +1025,7 @@ namespace Hearth.Village
             }
             FaceAndStrike(ref r, em.GetComponentData<VillagerBody>(best).Position, now);
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(best);
-            n.Health -= Combat.WoundRate(Combat.RaiderAttack(r.Kind), 1f, em.GetComponentData<Villager>(best).Stats.MaxHealth) * dt;
+            n.Health -= Combat.WoundRate(Combat.RaiderAttack(r.Kind), 1f, em.GetComponentData<Villager>(best).Stats.MaxHealth) * dt * Defense.Exposure(em, best, now);
             if (n.Health <= 0.1f) { n.Health = 0.1f; em.SetComponentData(best, n); Defense.KnockDown(em, best, now); }
             else em.SetComponentData(best, n);
         }

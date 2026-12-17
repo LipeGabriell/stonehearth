@@ -490,6 +490,11 @@ namespace Hearth.Voxels.Tests
             int warnings = 0;
             foreach (var m in _em.GetBuffer<ColonyMessage>(Colony.Ensure(_em))) if (m.PauseOnArrival) warnings++;
             Assert.AreEqual(1, warnings);
+            double now = _em.GetComponentData<WorldTime>(Colony.Ensure(_em)).Seconds;
+            Assert.IsTrue(Defense.Guard(_em, v, now));
+            Assert.IsFalse(Defense.Guard(_em, v, now + 1));
+            Assert.AreEqual(0.5f, Defense.Exposure(_em, v, now + 9));
+            Assert.AreEqual(1f, Defense.Exposure(_em, v, now + 10));
         }
 
         [Test]

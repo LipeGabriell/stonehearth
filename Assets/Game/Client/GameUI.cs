@@ -894,7 +894,7 @@ namespace Hearth.Client
         void UpdateAttackNotice()
         {
             Entity colony = Colony.Ensure(Em);
-            if (Paused || !Em.HasBuffer<ColonyMessage>(colony)) return;
+            if (Paused || _dangerCard?.panel != null || !Em.HasBuffer<ColonyMessage>(colony)) return;
             var log = Em.GetBuffer<ColonyMessage>(colony);
             for (int i = log.Length - 1; i >= 0; i--)
             {
@@ -903,18 +903,21 @@ namespace Hearth.Client
                 message.PauseOnArrival = false;
                 log[i] = message;
                 if (Em.GetComponentData<WorldTime>(colony).Seconds - message.Time > 10) continue;
-                _dangerCard?.RemoveFromHierarchy();
+                float resume = Em.GetComponentData<ColonyClock>(colony).TimeScale;
+                if (resume <= 0f) resume = 1f;
                 SetSpeed(0f);
                 var card = _dangerCard = Cozy.Panel(new VisualElement(), 14f);
                 card.style.position = Position.Absolute;
                 card.style.top = 76;
                 card.style.left = Length.Percent(50);
                 card.style.translate = new Translate(Length.Percent(-50), 0);
-                card.style.width = 420;
+                card.style.width = 500;
+                card.style.maxWidth = Length.Percent(95);
                 card.style.backgroundColor = (Color)new Color32(123, 39, 35, 255);
                 card.Add(Cozy.Txt("PERIGO   ·   Jogo pausado", 13, Cozy.Mel));
                 card.Add(Cozy.Txt(message.Text.ToString(), 16, Cozy.Creme, wrap: true));
                 var actions = Cozy.Row(0);
+                actions.style.flexWrap = Wrap.Wrap;
                 actions.Add(Cozy.Button("Ver no mapa", () =>
                 {
                     CloseWindow();
@@ -928,7 +931,21 @@ namespace Hearth.Client
                         if (v != Entity.Null) OpenSheet(v);
                         card.RemoveFromHierarchy();
                     }, Cozy.CreamDark, 12));
-                actions.Add(Cozy.Button("Continuar", () => { card.RemoveFromHierarchy(); SetSpeed(1f); }, Cozy.CreamDark, 12));
+                var victim = message.Who > 0 ? ColonyLog.Find(Em, message.Who) : Entity.Null;
+                if (victim != Entity.Null && Em.HasComponent<VillagerBody>(victim) &&
+                    !Em.HasComponent<KnockedOut>(victim) && Defense.FacesThreat(Em, victim))
+                {
+                    var guard = Cozy.Button("Defender-se", () =>
+                    {
+                        if (Defense.Guard(Em, victim, Em.GetComponentData<WorldTime>(colony).Seconds))
+                            SetSpeed(resume);
+                        else card.RemoveFromHierarchy();
+                    }, Cozy.Honey, 12);
+                    guard.name = "guard-victim";
+                    guard.tooltip = "Recebe metade do dano por 10 segundos.";
+                    actions.Add(guard);
+                }
+                actions.Add(Cozy.Button("Continuar", () => SetSpeed(resume), Cozy.CreamDark, 12));
                 card.Add(actions);
                 _hud.Add(card);
                 return;

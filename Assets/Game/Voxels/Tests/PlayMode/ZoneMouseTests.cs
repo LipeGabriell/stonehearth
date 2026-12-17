@@ -232,6 +232,31 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.CloseWindow();
             yield return Frames(2);
             Assert.AreEqual(DisplayStyle.None, handles.resolvedStyle.display);
+
+            using var residents = _em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var people = residents.ToEntityArray(Allocator.Persistent);
+            Entity victim = people[0];
+            var who = _em.GetComponentData<Villager>(victim);
+            who.Stats.Spirit = 6;
+            _em.SetComponentData(victim, who);
+            Entity colony = Colony.Ensure(_em);
+            Colony.SetClock(_em, new ColonyClock { TimeScale = 2f });
+            double now = _em.GetComponentData<WorldTime>(colony).Seconds;
+            Defense.WarnVictim(_em, victim, (float3)banner, "um lobo", now);
+            yield return Frames(4);
+            var card = Private<VisualElement>(GameUI.Instance, "_dangerCard");
+            Assert.IsNotNull(card?.panel);
+            Assert.AreEqual(0f, _em.GetComponentData<ColonyClock>(colony).TimeScale);
+            foreach (var action in card.Query<Button>().ToList())
+                Assert.LessOrEqual(action.worldBound.xMax, card.worldBound.xMax);
+            yield return Picture("perigo.png");
+            var guard = card.Q<Button>("guard-victim");
+            Assert.IsNotNull(guard);
+            yield return Press(guard);
+            Assert.AreEqual(2f, _em.GetComponentData<ColonyClock>(colony).TimeScale);
+            Assert.AreEqual(0.5f, Defense.Exposure(_em, victim, now + 1));
+            Assert.AreEqual(1f, Defense.Exposure(_em, victim, now + 12));
+            Assert.IsNull(card.panel);
         }
 
         [UnityTest, Timeout(900000)]
