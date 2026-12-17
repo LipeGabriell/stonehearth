@@ -2917,6 +2917,32 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void Immigrant_WalksFromTheTownSideWithTheAdvertisedIdentity()
+        {
+            var em = _em;
+            var colony = Colony.Ensure(em);
+            var banner = new int3(27, Floor, 24);
+            em.AddComponentData(colony, new ColonyBanner { Cell = banner });
+            var town = em.CreateEntity(typeof(Town));
+            em.SetComponentData(town, new Town { Name = "Porto", Location = new int2(120,24) });
+            em.AddComponentData(colony, new PendingImmigrant { Active = true, Name = "Teste", FromTown = "Porto",
+                Person = -1, Until = 300, Look = 123, Trait = Trait.Cheerful });
+            Assert.IsTrue(Trade.AcceptImmigrant(em));
+            using var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager));
+            var person = q.GetSingletonEntity();
+            var v = em.GetComponentData<Hearth.Village.Villager>(person);
+            Assert.GreaterOrEqual(em.GetComponentData<VillagerBody>(person).Feet.x, banner.x + 8);
+            Assert.IsTrue(em.GetComponentData<PathState>(person).Active);
+            for (int i = 0; i < 400 && em.GetComponentData<PathState>(person).Active; i++) Tick();
+            Assert.LessOrEqual(math.distance((float2)banner.xz, (float2)em.GetComponentData<VillagerBody>(person).Feet.xz), 4f);
+            Assert.AreEqual("Teste", v.Name.ToString());
+            Assert.AreEqual(123u, v.Look);
+            Assert.AreEqual(VillagerStats.FromLook(123), v.Stats, "the attributes shown on the card");
+            Assert.AreEqual(Trait.Cheerful, v.Trait, "and the trait");
+            Assert.IsFalse(em.GetComponentData<PendingImmigrant>(colony).Active, "the request is answered");
+        }
+
+        [Test]
         public void PersonalBench_MasonCanSetUpFromStoneAndSmallTableFitsOneCell()
         {
             Stock(Item.Stone, 1);

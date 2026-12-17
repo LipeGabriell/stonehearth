@@ -341,20 +341,99 @@ namespace Hearth.Village
             return count - left;
         }
 
-        public static void AcceptImmigrant(EntityManager em)
+        public static bool ArrivalRoute(EntityManager em, int3 banner, float2 direction, Entity visitor,
+            out int3 start, out System.Collections.Generic.List<int3> path)
+        {
+            start = default;
+            path = new System.Collections.Generic.List<int3>();
+            using var world = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            if (world.IsEmpty) return false;
+            var reader = VoxelReader.Create(em);
+            var goals = new System.Collections.Generic.List<int3>();
+            for (int radius = 2; radius <= 4 && goals.Count == 0; radius++)
+            for (int x = -radius; x <= radius; x += radius)
+            for (int z = -radius; z <= radius; z += radius)
+                if ((x != 0 || z != 0) && Nav.TryStandNear(ref reader, banner.xz + new int2(x,z), banner.y, 4, out int3 home))
+                    goals.Add(home);
+            if (goals.Count == 0) return false;
+            if (visitor != Entity.Null)
+            {
+                start = em.GetComponentData<VillagerBody>(visitor).Feet;
+                return goals.Contains(start) || Nav.FindPath(ref reader, start, goals, path);
+            }
+            float2 dir = math.normalizesafe(direction, new float2(1,0));
+            for (int i = 0; i < 8; i++)
+            {
+                float turn = (i % 2 == 0 ? -1 : 1) * ((i + 1) / 2) * math.PI / 4;
+                math.sincos(turn, out float sin, out float cos);
+                float2 d = new float2(dir.x * cos - dir.y * sin, dir.x * sin + dir.y * cos);
+                for (int r = 40; r >= 8; r -= 4)
+                {
+                    int2 column = (int2)math.round(banner.xz + d * r);
+                    if (!Nav.TryStandNear(ref reader, column, banner.y, 14, out start)) continue;
+                    if (Nav.FindPath(ref reader, start, goals, path)) return true;
+                    break;
+                }
+            }
+            return false;
+        }
+
+        public static void WalkIn(EntityManager em, Entity v, System.Collections.Generic.List<int3> path)
+        {
+            var steps = em.GetBuffer<PathStep>(v);
+            steps.Clear();
+            foreach (int3 cell in path) steps.Add(new PathStep { Cell = cell });
+            em.SetComponentData(v, new PathState { Active = steps.Length > 0 });
+            em.SetComponentData(v, new VillagerTask { Kind = TaskKind.MoveOrder, Timer = 1f, Target = path.Count > 0 ? path[path.Count - 1] : em.GetComponentData<VillagerBody>(v).Feet });
+            em.SetComponentData(v, new VillagerStatus { Text = "chegando à vila" });
+        }
+
+        public static bool AcceptImmigrant(EntityManager em)
         {
             Entity colony = Colony.Ensure(em);
             PendingImmigrant p = em.GetComponentData<PendingImmigrant>(colony);
-            if (!p.Active) return;
+            if (!p.Active) return false;
             int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
             // Older pending requests (from before looks were rolled up front) fall back to the old formula.
             uint look = p.Look != 0 ? p.Look : (uint)(p.Until * 7919);
             Trait trait = p.Look != 0 ? p.Trait : (Trait)(1 + (int)(p.Until * 31) % (Traits.Count - 1));
-            Entity v = ColonySetup.SpawnVillager(em, p.Name.ToString(), banner + new int3(1, 0, 1), Profession.Worker, look);
+            var roll = new Random(math.max(1u, math.hash(new uint2(look, (uint)p.Until))));
+            float2 direction = roll.NextFloat2Direction();
+            Entity v = Entity.Null, origin = Entity.Null;
+            if (p.FromTown.Length > 0)
+            {
+                using var q = em.CreateEntityQuery(typeof(Town));
+                using var towns = q.ToEntityArray(Allocator.Temp);
+                foreach (var e in towns)
+                {
+                    var town = em.GetComponentData<Town>(e);
+                    if (town.Name != p.FromTown) continue;
+                    direction = town.Location - banner.xz;
+                    origin = e;
+                    if (em.HasComponent<TraderVisit>(town.Trader) && em.GetComponentData<TraderVisit>(town.Trader).Person == p.Person
+                        && em.GetComponentData<Villager>(town.Trader).Look == look) v = town.Trader;
+                    break;
+                }
+            }
+            if (!ArrivalRoute(em, banner, direction, v, out var start, out var path))
+            {
+                ColonyLog.Post(em, $"{p.Name} não encontrou entrada. Libere um caminho até o estandarte.", MessageKind.Villager, banner);
+                return false;
+            }
+            if (v == Entity.Null) v = ColonySetup.SpawnVillager(em, p.Name.ToString(), start, Profession.Worker, look);
+            else
+            {
+                var town = em.GetComponentData<Town>(origin);
+                town.Trader = Entity.Null;
+                em.SetComponentData(origin, town);
+                em.RemoveComponent<TraderVisit>(v);
+            }
+            WalkIn(em, v, path);
             Villager newcomer = em.GetComponentData<Villager>(v);
+            newcomer.IsTrader = false;
             newcomer.Trait = trait;
             em.SetComponentData(v, newcomer);
-            ColonyLog.Post(em, $"{p.Name} agora mora na vila.", MessageKind.Villager, banner, v);
+            ColonyLog.Post(em, $"{p.Name} está chegando à vila.", MessageKind.Villager, start, v);
             if (p.Person >= 0 && p.FromTown.Length > 0)
             {
                 // A trader who moved here: their town finds someone else for the road.
@@ -372,6 +451,7 @@ namespace Hearth.Village
                 }
             }
             em.SetComponentData(colony, new PendingImmigrant { Person = -1 });
+            return true;
         }
 
         public static void DeclineImmigrant(EntityManager em)
@@ -575,30 +655,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             int3 banner = SystemAPI.GetSingleton<ColonyBanner>().Cell;
-            VoxelReader reader = VoxelReader.Create(em);
-            float2 dir = math.normalizesafe((float2)(t.Location - banner.xz), new float2(1, 0));
-            int3 start = default;
-            bool found = false;
-            // From the side facing the town; if that way is cut off (a cliff, the sea), the nearest
-            // side round from it that has a way to the banner.
-            var goals = new System.Collections.Generic.List<int3>(1);
-            if (Nav.TryStandNear(ref reader, banner.xz + new int2(2, 2), banner.y, 4, out int3 home)) goals.Add(home);
-            var path = new System.Collections.Generic.List<int3>();
-            float[] turns = { 0f, 0.785f, -0.785f, 1.571f, -1.571f, 2.356f, -2.356f, 3.142f };
-            foreach (float turn in turns)
-            {
-                float2 d = new float2(dir.x * math.cos(turn) - dir.y * math.sin(turn), dir.x * math.sin(turn) + dir.y * math.cos(turn));
-                for (int r = 40; r >= 8 && !found; r -= 4)
-                {
-                    var column = (int2)math.round(banner.xz + d * r);
-                    if (!Nav.TryStandNear(ref reader, column, banner.y, 14, out int3 spot)) continue;
-                    if (goals.Count > 0 && !Nav.FindPath(ref reader, spot, goals, path)) break; // cut off this way: turn
-                    start = spot;
-                    found = true;
-                }
-                if (found) break;
-            }
-            if (!found) return Entity.Null;
+            if (!Trade.ArrivalRoute(em, banner, t.Location - banner.xz, Entity.Null, out int3 start, out _)) return Entity.Null;
             // The town's own trader: the same name and face as last time.
             TownTrader.Ensure(em, town);
             DynamicBuffer<TownTrader> traders = em.GetBuffer<TownTrader>(town);

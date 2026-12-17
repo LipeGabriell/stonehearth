@@ -437,7 +437,7 @@ namespace Hearth.Voxels.Tests
 
         /// <summary>The immigrant who arrives is the one the card showed: same looks, attributes and trait.</summary>
         [Test]
-        public void AcceptedImmigrant_IsWhoTheCardShowed()
+        public void Immigrant_WaitsWhenNoRouteExists()
         {
             using var world = new Unity.Entities.World("Immigrant");
             EntityManager em = world.EntityManager;
@@ -447,17 +447,8 @@ namespace Hearth.Voxels.Tests
             p.Name.CopyFromTruncated("Teste");
             em.AddComponentData(colony, p);
 
-            Trade.AcceptImmigrant(em);
-
-            using var q = em.CreateEntityQuery(typeof(Villager));
-            using NativeArray<Entity> all = q.ToEntityArray(Allocator.Temp);
-            Assert.AreEqual(1, all.Length);
-            Villager v = em.GetComponentData<Villager>(all[0]);
-            Assert.AreEqual("Teste", v.Name.ToString());
-            Assert.AreEqual(123u, v.Look);
-            Assert.AreEqual(VillagerStats.FromLook(123), v.Stats, "the attributes shown on the card");
-            Assert.AreEqual(Trait.Cheerful, v.Trait, "and the trait");
-            Assert.IsFalse(em.GetComponentData<PendingImmigrant>(colony).Active, "the request is answered");
+            Assert.IsFalse(Trade.AcceptImmigrant(em));
+            Assert.IsTrue(em.GetComponentData<PendingImmigrant>(colony).Active);
         }
 
         [Test]
@@ -552,7 +543,10 @@ namespace Hearth.Voxels.Tests
             PendingImmigrant asks = em.GetComponentData<PendingImmigrant>(Colony.Ensure(em));
             Assert.IsTrue(asks.Active, "the trader asks to live here");
             Assert.AreEqual(firstLooks.Name.ToString(), asks.Name.ToString());
-            Trade.AcceptImmigrant(em);
+            int3 before = em.GetComponentData<VillagerBody>(visitor).Feet;
+            Assert.IsTrue(Trade.AcceptImmigrant(em));
+            Assert.AreEqual(before, em.GetComponentData<VillagerBody>(visitor).Feet);
+            Assert.IsFalse(em.HasComponent<TraderVisit>(visitor));
             bool joined = false;
             using (var vq = em.CreateEntityQuery(typeof(Villager)))
             using (var everyone = vq.ToComponentDataArray<Villager>(Allocator.Temp))

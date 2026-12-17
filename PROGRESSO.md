@@ -1,5 +1,9 @@
 # Acompanhamento do Aconchego
 
+## Chegada à vila · 17/12
+
+- Moradores e a carpinteira visitante entram a pé. Mercadores presentes continuam na mesma posição. Sem entrada, o pedido permanece disponível até o prazo. Passaram 24 testes EditMode.
+
 ## Horizonte 2 · entregas a vizinhos
 
 - A carga sai uma vez, o tempo depende da distância e o pagamento ocorre na chegada. Prazo persistente, 45 testes EditMode passaram. Viagem ainda simulada, sem carroça física nem emboscada.

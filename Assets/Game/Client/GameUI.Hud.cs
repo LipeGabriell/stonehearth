@@ -2296,7 +2296,7 @@ namespace Hearth.Client
             if (_immigrantSheet) _immigrant.Add(AttributesGrid(VillagerStats.FromLook(look)));
             var row = Cozy.Row(4);
             row.style.marginTop = 4;
-            row.Add(Cozy.Button("Receber", () => { Trade.AcceptImmigrant(Em); _immigrantSheet = false; _refresh = 0f; }, Cozy.Sage, 13f));
+            row.Add(Cozy.Button("Receber", () => { if (Trade.AcceptImmigrant(Em)) _immigrantSheet = false; _refresh = 0f; }, Cozy.Sage, 13f));
             row.Add(Cozy.Button("Agora não", () => { Trade.DeclineImmigrant(Em); _immigrantSheet = false; _refresh = 0f; }, null, 13f));
             row.Add(Cozy.Button(_immigrantSheet ? "Fechar ficha" : "Ver ficha", () => { _immigrantSheet = !_immigrantSheet; _refresh = 0f; }, Cozy.CreamDark, 12f));
             _immigrant.Add(row);

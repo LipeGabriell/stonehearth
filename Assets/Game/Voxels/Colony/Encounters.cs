@@ -84,7 +84,11 @@ namespace Hearth.Village
         {
             using var q = em.CreateEntityQuery(typeof(Town));
             using var towns = q.ToEntityArray(Allocator.Temp);
-            foreach (Entity t in towns) if (em.GetComponentData<Town>(t).Known && em.GetComponentData<Town>(t).Relation >= from) return t;
+            foreach (Entity e in towns)
+            {
+                var t = em.GetComponentData<Town>(e);
+                if (t.Known && t.Relation >= from && t.RequestCount == 0 && t.DeliveryAt <= 0) return e;
+            }
             return Entity.Null;
         }
 
@@ -198,14 +202,18 @@ namespace Hearth.Village
                     }
                     case 1:
                     {
+                        int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
+                        var roll = new Unity.Mathematics.Random(1u + (uint)Now(em));
+                        if (!Trade.ArrivalRoute(em, banner, roll.NextFloat2Direction(), Entity.Null, out var start, out var path))
+                        { why = "libere uma entrada até o estandarte"; return false; }
                         if (!Spending.TrySpend(em, 20)) { why = "precisa de 20 moedas"; return false; }
-                        int3 banner = em.HasComponent<ColonyBanner>(colony) ? em.GetComponentData<ColonyBanner>(colony).Cell : int3.zero;
-                        Entity v = ColonySetup.SpawnVillager(em, "Lebrina", banner + new int3(2, 0, 2), Profession.Carpenter, 0x1EB2Eu);
+                        Entity v = ColonySetup.SpawnVillager(em, "Lebrina", start, Profession.Carpenter, 0x1EB2Eu);
+                        Trade.WalkIn(em, v, path);
                         Villager carpenter = em.GetComponentData<Villager>(v);
                         carpenter.Experience = 70;
                         em.SetComponentData(v, carpenter);
                         em.AddComponentData(v, new Lent { Until = Now(em) + WorldTime.DayLength * 3 });
-                        ColonyLog.Post(em, "Lebrina, carpinteira do clã das Lebres, veio ajudar por três dias.", MessageKind.Villager, banner, v);
+                        ColonyLog.Post(em, "Lebrina, carpinteira do clã das Lebres, veio ajudar por três dias.", MessageKind.Villager, start, v);
                         break;
                     }
                     case 2:
@@ -218,7 +226,7 @@ namespace Hearth.Village
                     default:
                     {
                         Entity town = FriendlyTown(em, 0.5f);
-                        if (town == Entity.Null) { why = "a cidade não está mais tão amiga"; return false; }
+                        if (town == Entity.Null) { why = "nenhuma cidade amiga disponível para o pedido"; return false; }
                         Town t = em.GetComponentData<Town>(town);
                         t.RequestItem = Item.Chest;
                         t.RequestCount = 1;
