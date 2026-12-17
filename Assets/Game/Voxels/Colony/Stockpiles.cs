@@ -279,9 +279,10 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             Entity colony = Colony.Ensure(em);
-            float dt = em.GetComponentData<ColonyClock>(colony).DeltaTime(SystemAPI.Time.DeltaTime);
+            ColonyClock clock = em.GetComponentData<ColonyClock>(colony);
+            float dt = clock.DeltaTime(SystemAPI.Time.DeltaTime);
             WorldTime time = em.GetComponentData<WorldTime>(colony);
-            time.Seconds += dt;
+            time.Seconds += dt * clock.EffectiveCalendarRate;
             em.SetComponentData(colony, time);
 
             SyncContainers(em);

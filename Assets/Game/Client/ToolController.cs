@@ -44,6 +44,7 @@ namespace Hearth.Client
         Coop,
         /// <summary>Drag the ground of a pasture for sheep.</summary>
         Pasture,
+        HuntingArea,
         /// <summary>Click where a fence starts and where it ends: a straight fence of fence pieces.</summary>
         Fence,
         /// <summary>Click the ground: the fighters' rally point.</summary>
@@ -143,13 +144,13 @@ namespace Hearth.Client
         /// <summary>The walls' material for new houses (0: the cottage's own, planks).</summary>
         public ushort HouseWall;
         /// <summary>The roof of new houses, and the shape the roof tool lays.</summary>
-        public RoofStyle HouseRoof = RoofStyle.Gable;
+        public RoofStyle HouseRoof = RoofStyle.Flat;
         /// <summary>What roofs are covered with: wooden shingles or straw thatch.</summary>
         public ushort HouseRoofBlock = BlockIds.RoofTiles;
         /// <summary>Floors (rooms and the floor tool): stone bricks, as the cottage has.</summary>
         public ushort FloorMaterial = BlockIds.StoneBrick;
         /// <summary>Wall height for rooms and walls (5 to 8; a door needs 5).</summary>
-        public int HouseWallHeight = BuildPlanner.DoorHeight + 2;
+        public int HouseWallHeight = BuildPlanner.DoorHeight + 1;
         /// <summary>Sides new houses leave open (a bit per wall: 0 front, 1 right, 2 back, 3 left).</summary>
         public byte HouseOpenSides;
         public string Message = "";
@@ -194,6 +195,7 @@ namespace Hearth.Client
             Tool.Roof => "Clique no topo para cobrir o cômodo ou arraste para escolher a área.",
             Tool.ResizeRoom => "Arraste uma parede da planta para aumentar ou diminuir a casa.",
             Tool.Floor => "Arraste no chão: ele vira piso do material escolhido.",
+            Tool.HuntingArea => "Arraste a área onde o caçador pode abater animais selvagens.",
             Tool.HerbArea => "Arraste a área onde o herborista colhe ervas.",
             Tool.MoveCampfire => "Clique em chão firme para levar a fogueira para lá.",
             Tool.Stairs => "Clique onde a escada começa; R gira. Sobe até a altura das paredes.",
@@ -419,6 +421,7 @@ namespace Hearth.Client
                     }
                 }
                 else if (_hasHover && zone) PreviewZone(_hover.Voxel, _hover.Voxel);
+                if (_hasHover && zone) ZoneMarks.PlacementGrid(_hover.Voxel + new int3(0, 1, 0));
                 else if (_hasHover && Current == Tool.Roof &&
                     ConstructionApi.RoofFootprint(Em, _hover.Voxel, out var coverMin, out var coverMax)) DrawRect(coverMin, coverMax);
                 else if (_hasHover) DrawRect(_hover.Voxel, _hover.Voxel);
@@ -613,9 +616,11 @@ namespace Hearth.Client
                     int3 spot = feet;
                     if (PartCatalog.CoinCost(PlaceKind) == 0 && UpperFloorPlanUnder(ray, out int3 upper)) spot = upper;
                     Entity planned = PartCatalog.CoinCost(PlaceKind) == 0 ? RoomPlanAt(spot) : Entity.Null;
+                    ZoneMarks.PlacementGrid(spot);
                     if (planned != Entity.Null)
                     {
                         ObjectArtRenderSystem.DrawPreview(PlaceKind, spot, Orientation, true);
+                        ShowPlacementBounds(spot, true);
                         if (m.leftButton.wasPressedThisFrame && !overUi)
                         {
                             if (!Em.HasBuffer<SiteFixture>(planned)) Em.AddBuffer<SiteFixture>(planned);
@@ -638,17 +643,8 @@ namespace Hearth.Client
                         break;
                     }
                     PlaceError can = MechanicsApi.CanPlace(Em, PlaceKind, feet, Orientation);
-                    // The object itself, see-through (red where it does not fit); its blocks only
-                    // when it has no model.
-                    if (!ObjectArtRenderSystem.DrawPreview(PlaceKind, feet, Orientation, can == PlaceError.None))
-                    {
-                        var cells = new NativeList<int3>(32, Allocator.Temp);
-                        PartCatalog.Footprint(PlaceKind, feet, Orientation, cells);
-                        int3 lo = feet, hi = feet;
-                        foreach (int3 cell in cells) { lo = math.min(lo, cell); hi = math.max(hi, cell); }
-                        cells.Dispose();
-                        ZoneMarks.Box(lo, hi, can == PlaceError.None ? (Color)Cozy.Sage : (Color)Cozy.Terracotta);
-                    }
+                    ObjectArtRenderSystem.DrawPreview(PlaceKind, feet, Orientation, can == PlaceError.None);
+                    ShowPlacementBounds(feet, can == PlaceError.None);
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
                         bool placed;
@@ -730,8 +726,6 @@ namespace Hearth.Client
         /// frame: its name shows even when the others are hidden.</summary>
         public static Entity HoverVillager { get; private set; }
 
-        Entity _lastClickPart;
-        float _lastClickTime;
 
         /// <summary>The villager nearest a screen point, within 42 pixels; Null for none.</summary>
         Entity VillagerAt(Vector2 screen)
@@ -808,21 +802,12 @@ namespace Hearth.Client
                     GameUI.Instance.OpenWildAnimal(wild);
                     return;
                 }
-                // A double click on a station (workbench, oven…) opens its recipes.
-                Entity station = PartUnder(_camera.ScreenPointToRay(screen), Hearth.Village.Recipes.IsStation);
+                Entity station = PartUnder(_camera.ScreenPointToRay(screen), Recipes.IsStation);
                 if (station != Entity.Null)
                 {
-                    bool twice = station == _lastClickPart && Time.unscaledTime - _lastClickTime <= 0.35f;
-                    _lastClickPart = station;
-                    _lastClickTime = Time.unscaledTime;
-                    if (twice)
-                    {
-                        _lastClickPart = Entity.Null;
-                        GameUI.Instance.OpenWorkshop(station);
-                        return;
-                    }
+                    GameUI.Instance.OpenWorkshop(station);
+                    return;
                 }
-                else _lastClickPart = Entity.Null;
                 // A chest, a crate or the strongbox: what is in it.
                 Entity store = PartUnder(_camera.ScreenPointToRay(screen), kind => kind == PartKind.Chest || kind == PartKind.Crate || kind == PartKind.Strongbox);
                 if (store != Entity.Null)
@@ -1104,14 +1089,32 @@ namespace Hearth.Client
             return zone != Entity.Null ? zone : Enclosures.PenAt(Em, feet);
         }
 
-        static bool MakesZone(Tool tool) => tool == Tool.Stockpile || tool == Tool.Field || tool == Tool.Pasture || tool == Tool.Coop;
+        static bool MakesZone(Tool tool) => tool == Tool.Stockpile || tool == Tool.Field || tool == Tool.Pasture || tool == Tool.Coop || tool == Tool.HuntingArea;
 
         /// <summary>The part of a dragged rectangle (ground voxels) that becomes the zone; for a pen,
         /// which takes all of it or nothing, what stands in its way in red.</summary>
+        void ShowPlacementBounds(int3 anchor, bool valid)
+        {
+            using var cells = new NativeList<int3>(32, Allocator.Temp);
+            PartCatalog.Footprint(PlaceKind, anchor, Orientation, cells);
+            int3 low = anchor, high = anchor;
+            foreach (int3 cell in cells)
+            {
+                low = math.min(low, cell);
+                high = math.max(high, cell);
+            }
+            ZoneMarks.Box(low, high, valid ? Cozy.Sage : Cozy.Terracotta, strong: false);
+        }
+
         void PreviewZone(int3 a, int3 b)
         {
             int3 min = math.min(a, b) + new int3(0, 1, 0);
             int2 size = math.abs(a.xz - b.xz) + 1;
+            if (Current == Tool.HuntingArea)
+            {
+                DrawRect(a, b);
+                return;
+            }
             bool pen = Current == Tool.Pasture || Current == Tool.Coop;
             ZoneMarks.Preview(min, size, Zones.Free(Em, min, size, overObjects: pen), ToolColour(), showRest: pen);
         }
@@ -1145,7 +1148,7 @@ namespace Hearth.Client
             Tool.Field => new int2(14, 14),
             Tool.Pasture or Tool.Coop => new int2(Pens.LongestSide, Pens.LongestSide),
             Tool.Road => new int2(40, 40),
-            Tool.HerbArea => new int2(48, 48),
+            Tool.HerbArea or Tool.HuntingArea => new int2(48, 48),
             Tool.Floor => new int2(RoomSpec.MaxDrag, RoomSpec.MaxDrag),
             Tool.House => new int2(RoomSpec.MaxDrag, RoomSpec.MaxDrag),
             Tool.Roof => new int2(RoomSpec.MaxDrag + 2, RoomSpec.MaxDrag + 2),
@@ -1241,9 +1244,12 @@ namespace Hearth.Client
                         var alreadyMarked = new System.Collections.Generic.HashSet<int3>();
                         for (int i = 0; i < orders.Length; i++)
                             if (orders[i].Kind == HarvestKind.Tree) alreadyMarked.Add(orders[i].Voxel);
+                        // The selection covers the entire vertical column in X/Z.
+                        int3 low = new int3(min.x, int.MinValue, min.z);
+                        int3 high = new int3(max.x, int.MaxValue, max.z);
                         foreach (TreeSite tree in TreeScanJob.Scan(ctx, c0, c1))
                         {
-                            if (!Flora.Touches(tree, min, max) || !reader.IsLoaded(tree.Base) || reader.Block(tree.Base) != BlockIds.Log) continue;
+                            if (!Flora.Touches(tree, low, high) || !reader.IsLoaded(tree.Base) || reader.Block(tree.Base) != BlockIds.Log) continue;
                             if (!alreadyMarked.Add(tree.Base)) continue;
                             orders.Add(new HarvestOrder { Kind = HarvestKind.Tree, Voxel = tree.Base });
                             marked++;
@@ -1282,6 +1288,15 @@ namespace Hearth.Client
                     int3 digMin = _mineFromTop ? new int3(min.x, min.y - 2, min.z) : min;
                     PlanCheck check = ConstructionApi.SubmitDig(em, digMin, max, out _);
                     Message = check.Ok ? "Escavação marcada." : "Nada para escavar aqui.";
+                    break;
+                }
+                case Tool.HuntingArea:
+                {
+                    Entity colony = Colony.Ensure(em);
+                    var area = new HuntingArea { Min = min, Max = max };
+                    if (em.HasComponent<HuntingArea>(colony)) em.SetComponentData(colony, area);
+                    else em.AddComponentData(colony, area);
+                    Message = "Área de caça marcada.";
                     break;
                 }
                 case Tool.HerbArea:

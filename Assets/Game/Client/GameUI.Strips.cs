@@ -140,6 +140,7 @@ namespace Hearth.Client
             else if (now == Tool.Field) _zoneKind = "campo";
             else if (now == Tool.Pasture) _zoneKind = "pasto";
             else if (now == Tool.Coop) _zoneKind = "galinheiro";
+            else if (now == Tool.HuntingArea) _zoneKind = "caca";
             Entity colony = Colony.Ensure(em);
             WorldTime time = em.GetComponentData<WorldTime>(colony);
             Weather weather = WeatherSystem.Of(em);
@@ -155,7 +156,14 @@ namespace Hearth.Client
             strip.Add(StripGap());
             Zone("pasto", "Pasto", "icons/farm", Tool.Pasture, "Arraste no chão a área das ovelhas (lã). Não precisa de cerca.");
             Zone("galinheiro", "Galinheiro", "icons/farm", Tool.Coop, "Arraste no chão a área das galinhas (ovos). Não precisa de cerca.");
+            Zone("caca", "Caça", "icons/flag", Tool.HuntingArea, "Arraste para definir onde o caçador abate cervos e coelhos.");
             panel.Add(strip);
+            if (_zoneKind == "caca" && em.HasComponent<HuntingArea>(colony))
+                panel.Add(Cozy.Btn("Remover área de caça", () =>
+                {
+                    if (Em.HasComponent<HuntingArea>(colony)) Em.RemoveComponent<HuntingArea>(colony);
+                    OpenSubmenu("zonas");
+                }, small: true));
 
             if (_zoneKind == "campo")
             {
@@ -281,6 +289,8 @@ namespace Hearth.Client
             bool warning = em.HasComponent<RaidWarning>(colony);
             bool raiders = Defense.RaidersAround(em);
             bool danger = warning || raiders;
+            OrcCamp camp = em.HasComponent<OrcCamp>(colony) ? em.GetComponentData<OrcCamp>(colony) : default;
+            bool campKnown = rules.Difficulty != Difficulty.Peaceful && camp.Built && !camp.Cleared;
             string title, detail;
             bool chief = false;
             if (warning)
@@ -301,6 +311,11 @@ namespace Hearth.Client
                     if (raider.Kind == RaiderKind.Chief && raider.State == RaiderState.Approach) { chief = true; break; }
             }
             else if (rules.Difficulty == Difficulty.Peaceful) { title = "Ataques desativados"; detail = null; }
+            else if (campKnown)
+            {
+                title = "Patrulhas orcs na região";
+                detail = "Evite mandar moradores para perto do acampamento até ter guardas.";
+            }
             else { title = "Sem ataque anunciado"; detail = null; }
             VisualElement box = StripPalette(title, detail);
             if (danger)
@@ -325,7 +340,17 @@ namespace Hearth.Client
                 toll.tooltip = $"Paga {Defense.TollCoins} moedas aos orcs para adiar o ataque. Tesouro: {treasury.Coins}.";
                 actions.Add(toll);
             }
-            if (!warning && em.HasComponent<OrcCamp>(colony) && em.GetComponentData<OrcCamp>(colony) is { Built: true, Cleared: false })
+            if (campKnown)
+            {
+                actions.Add(Cozy.Button("Ver acampamento", () =>
+                {
+                    var terrain = VoxelWorldBootstrap.TerrainContextOf(Em);
+                    int y = TerrainGenerator.SurfaceHeight(camp.Location.x, camp.Location.y, terrain);
+                    CloseSubmenu();
+                    Rig?.MoveTo(new Vector3(camp.Location.x + 0.5f, y + 1f, camp.Location.y + 0.5f));
+                }, Cozy.CreamDark, 11f));
+            }
+            if (!warning && campKnown)
             {
                 Button clear = Cozy.Button($"Expulsar orcs · força {Defense.ClearanceStrength(em)}", () =>
                 {

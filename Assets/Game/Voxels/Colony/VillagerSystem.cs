@@ -40,6 +40,7 @@ namespace Hearth.Village
         ColonyStock _stock;
         WorldTime _time;
         float _dt;
+        float _dayFraction;
         double _now;
         int _mayorId;
         bool _festival, _cozyPath, _craftPath, _storm, _snowing, _raining, _anyPets, _anyKnockedOut, _raid, _anyAway, _anyCaptive;
@@ -111,7 +112,9 @@ namespace Hearth.Village
             _stepKind = -2;
             EntityManager em = EntityManager;
             _colony = Colony.Ensure(em);
-            _dt = em.GetComponentData<ColonyClock>(_colony).DeltaTime(SystemAPI.Time.DeltaTime);
+            ColonyClock clock = em.GetComponentData<ColonyClock>(_colony);
+            _dt = clock.DeltaTime(SystemAPI.Time.DeltaTime);
+            _dayFraction = _dt * clock.EffectiveCalendarRate / WorldTime.DayLength;
             if (_dt <= 0f) return;
             _time = em.GetComponentData<WorldTime>(_colony);
             _now = _time.Seconds;
@@ -287,7 +290,7 @@ namespace Hearth.Village
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
             VillagerBody body = em.GetComponentData<VillagerBody>(v);
             Villager villager = em.GetComponentData<Villager>(v);
-            float day = _dt / WorldTime.DayLength;
+            float day = _dayFraction;
             float hunger = villager.Trait == Trait.Hearty ? 0.75f : 1f;
             hunger *= VillagerTraits.FoodFactor(villager);
             float tiring = villager.Trait == Trait.Sleepyhead ? 1.25f : 1f;

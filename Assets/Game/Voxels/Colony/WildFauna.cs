@@ -35,8 +35,25 @@ namespace Hearth.Village
         public float AtPen;
     }
 
+    public struct HuntingArea : IComponentData
+    {
+        public int3 Min, Max;
+
+        public bool Contains(float3 position)
+        {
+            int2 cell = (int2)math.floor(position.xz);
+            return math.all(cell >= Min.xz) && math.all(cell <= Max.xz);
+        }
+    }
+
     public static class Hunting
     {
+        public static bool IsTarget(in WildAnimal animal, HuntingArea? area) =>
+            animal.Prey && animal.Health > 0f && (animal.Marked || area?.Contains(animal.Position) == true);
+
+        public static HuntingArea? Area(EntityManager em, Entity colony) =>
+            em.HasComponent<HuntingArea>(colony) ? em.GetComponentData<HuntingArea>(colony) : null;
+
         public static bool Eligible(EntityManager em, Entity v, in ColonyRules rules)
         {
             Villager who = em.GetComponentData<Villager>(v);

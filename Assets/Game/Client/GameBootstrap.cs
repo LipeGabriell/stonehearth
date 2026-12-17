@@ -404,7 +404,7 @@ namespace Hearth.Client
                 Expedition.Unpack(em.GetBuffer<StockpileSlot>(firstPile), expedition);
                 ColonyLog.Post(em, $"A expedição vinda de {expedition.from} chegou para fundar a vila.", MessageKind.Villager, Banner);
             }
-            Colony.SetClock(em, new ColonyClock { TimeScale = 1f });
+            Colony.SetClock(em, new ColonyClock { TimeScale = 1f, CalendarRate = WorldTime.DefaultCalendarRate });
             if (!glide) _rig.JumpTo(new Vector3(Banner.x, Banner.y, Banner.z));
             _rig.InputEnabled = true;
             Playing = true;

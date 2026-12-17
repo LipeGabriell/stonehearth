@@ -292,6 +292,7 @@ namespace Hearth.Village
         /// Needs, growing, raids and deadlines count in days; work and walking in seconds, so a
         /// longer day gets more done.</summary>
         public const float DayLength = 1440f;
+        public const float DefaultCalendarRate = 2f;
         public const float NightStarts = 21f;
         public const float NightEnds = 6f;
 
@@ -495,7 +496,7 @@ namespace Hearth.Village
 
         public static Hearth.Voxels.Construction.Item Yield(Crop c, out int count)
         {
-            count = c switch { Crop.Pumpkin => 1, Crop.Corn => 3, Crop.Wheat => Farming.GrainPerCell, _ => 2 };
+            count = c switch { Crop.Wheat => Farming.GrainPerCell, _ => 1 };
             return c switch
             {
                 Crop.Carrot => Hearth.Voxels.Construction.Item.Carrot,
@@ -560,7 +561,7 @@ namespace Hearth.Village
     {
         /// <summary>Days from planting to harvest.</summary>
         public const float DaysToGrow = 1.25f;
-        public const int GrainPerCell = 2;
+        public const int GrainPerCell = 1;
     }
 
     /// <summary>Where the village's settlers came from.</summary>

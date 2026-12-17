@@ -167,7 +167,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(1, InStock(Item.IronOre), "the iron vein gives iron ore");
             Assert.AreEqual(1, InStock(Item.Coal));
             Assert.AreEqual(1, InStock(Item.GoldOre));
-            Assert.AreEqual(0, InStock(Item.Stone), "plain rock gives a stone only every dozen blocks (one dug here)");
+            Assert.AreEqual(0, InStock(Item.Stone), "plain rock gives a stone only every 48 blocks (one dug here)");
         }
 
         [Test]
@@ -197,14 +197,24 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void RockGivesAStoneInTwelve_WhatWasBuiltOneInFour()
+        public void RockGivesAStoneInFortyEight_WhatWasBuiltOneInFour()
         {
             var credit = new BuildCredit();
             int rock = 0, built = 0;
-            for (int i = 0; i < 24; i++) if (credit.GiveBack(Item.Stone, natural: true)) rock++;
+            for (int i = 0; i < 96; i++) if (credit.GiveBack(Item.Stone, natural: true)) rock++;
             for (int i = 0; i < 24; i++) if (credit.GiveBack(Item.Stone)) built++;
             Assert.AreEqual(2, rock);
             Assert.AreEqual(6, built);
+            Assert.AreEqual(1, VillagerSystem.BlocksPerDrop(BlockIds.Iron));
+            foreach (var pair in new[] { (BlockIds.LooseStone, 4), (BlockIds.Log, 12), (BlockIds.Stone, 48) })
+            {
+                Item item = VillagerSystem.DropFor(pair.Item1).Value;
+                int ratio = VillagerSystem.BlocksPerDrop(pair.Item1);
+                Assert.AreEqual(pair.Item2, ratio);
+                for (int n = 1; n < ratio; n++) Assert.IsFalse(credit.Recover(item, ratio));
+                credit = BuildCredit.Restore(credit.Capture());
+                Assert.IsTrue(credit.Recover(item, ratio));
+            }
         }
 
         [Test]
@@ -1099,7 +1109,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(cooked.Finished, cooked.Blocked.ToString());
             Assert.AreEqual(1, cooked.Made, "one batch of stew");
             for (int i = 0; i < 300 && InStock(Item.Stew) < 5; i++) { FeedAndRest(cook); Tick(); }
-            Assert.AreEqual(5, InStock(Item.Stew), "one batch feeds five");
+            Assert.AreEqual(2, InStock(Item.Stew), "one batch yields two servings");
             Assert.AreEqual(0, InStock(Item.Grain));
             Assert.AreEqual(0, InStock(Item.Apple));
         }
@@ -2128,9 +2138,11 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(0, _em.GetComponentData<ColonyClock>(colony).TimeScale);
         }
 
-        [TestCase(WildAnimalKind.Deer)]
-        [TestCase(WildAnimalKind.Rabbit)]
-        public void HuntNeedsATrapperAndConsumesOneAnimal(WildAnimalKind kind)
+        [TestCase(WildAnimalKind.Deer, false)]
+        [TestCase(WildAnimalKind.Rabbit, false)]
+        [TestCase(WildAnimalKind.Deer, true)]
+        [TestCase(WildAnimalKind.Rabbit, true)]
+        public void HuntNeedsATrapperAndConsumesOneAnimal(WildAnimalKind kind, bool useArea)
         {
             var b = new int3(24, Floor, 24);
             RaidWorld(b);
@@ -2145,7 +2157,9 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(Hunting.Mark(_em, e, true));
             Assert.IsTrue(Hunting.Mark(_em, e, false));
             Assert.IsFalse(_em.GetComponentData<WildAnimal>(e).Marked);
-            Assert.IsTrue(Hunting.Mark(_em, e, true));
+            if (useArea)
+                _em.AddComponentData(c, new HuntingArea { Min = b - new int3(12), Max = b + new int3(12) });
+            else Assert.IsTrue(Hunting.Mark(_em, e, true));
             var sim = _world.CreateSystemManaged<WildFaunaSystem>();
             for (int i = 0; _em.Exists(e) && i < 180; i++) { FeedAndRest(hunter); Tick(); sim.Update(); }
             Assert.IsFalse(_em.Exists(e));
@@ -2549,13 +2563,13 @@ namespace Hearth.Voxels.Tests
             Tick();
             _em.GetBuffer<HarvestOrder>(Colony.Ensure(_em)).Add(new HarvestOrder { Kind = HarvestKind.Bush, Voxel = clump });
             Entity v = Villager(new int3(30, Floor, 24));
-            for (int i = 0; i < 600 && InStock(Item.Mushroom) < 3; i++)
+            for (int i = 0; i < 600 && InStock(Item.Mushroom) < 1; i++)
             {
                 FeedAndRest(v);
                 Tick();
             }
             Assert.AreEqual(BlockIds.Air, Block(clump));
-            Assert.AreEqual(3, InStock(Item.Mushroom));
+            Assert.AreEqual(1, InStock(Item.Mushroom));
             Assert.IsTrue(ItemCatalog.IsFood(Item.Mushroom), "and they can be eaten");
         }
 
@@ -2880,9 +2894,9 @@ namespace Hearth.Voxels.Tests
                 DynamicBuffer<FieldCell> grow = _em.GetBuffer<FieldCell>(carrots);
                 for (int c = 0; c < grow.Length; c++)
                     if (grow[c].Stage == CropStage.Growing) grow[c] = new FieldCell { Stage = CropStage.Growing, Growth = 1f }; // skip the growing days
-                if (Produced(Item.Carrot) >= 6) break;
+                if (Produced(Item.Carrot) >= 3) break;
             }
-            Assert.GreaterOrEqual(Produced(Item.Carrot), 6, "three cells, two carrots each (carrots are food: some may be in a lunch bag)");
+            Assert.GreaterOrEqual(Produced(Item.Carrot), 3, "three cells, one carrot each (carrots are food: some may be in a lunch bag)");
             Assert.AreEqual(0, InStock(Item.Grain), "and no wheat");
             foreach (FieldCell c in _em.GetBuffer<FieldCell>(resting))
                 Assert.AreEqual(CropStage.Untilled, c.Stage, "the fallow field is left to rest");
@@ -2984,12 +2998,12 @@ namespace Hearth.Voxels.Tests
                 c.Growth = 0.999f; // skip the growing days
                 cells[i] = c;
             }
-            for (int i = 0; i < 800 && InStock(Item.Grain) < 12; i++)
+            for (int i = 0; i < 800 && InStock(Item.Grain) < 6; i++)
             {
                 FeedAndRest(v);
                 Tick();
             }
-            Assert.AreEqual(12, InStock(Item.Grain), "two grain per cell, carried to the stockpile");
+            Assert.AreEqual(6, InStock(Item.Grain), "one grain per cell, carried to the stockpile");
         }
     }
 }

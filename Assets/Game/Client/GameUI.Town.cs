@@ -718,9 +718,32 @@ namespace Hearth.Client
                     cell.style.paddingTop = cell.style.paddingBottom = 4;
                     cell.Add(Cozy.ItemIcon(it, 24f));
                     cell.Add(Cozy.Txt($"{ItemCatalog.Name(it)} ({stock.Get(it)})", 10f, Cozy.Creme));
-                    cell.Add(Cozy.Button($"Comprar {Trade.BuyPrice(Em, t, it)}", () => { Trade.Buy(Em, town, it, 1); RenderWindow(); }, null, 10f));
-                    Button sell = Cozy.Button($"Vender {Trade.SellPrice(Em, t, it)}", () => { Trade.Sell(Em, town, it, 1); RenderWindow(); }, null, 10f);
-                    sell.SetEnabled(stock.Get(it) > 0);
+                    int quantity = 1;
+                    int buyPrice = Trade.BuyPrice(em, t, it);
+                    int sellPrice = Trade.SellPrice(em, t, it);
+                    int coins = em.GetComponentData<Treasury>(Colony.Ensure(em)).Coins;
+                    var count = new TypeBox("1", 3);
+                    count.name = "trade-amount-" + it;
+                    count.tooltip = "Quantidade";
+                    count.style.width = 56;
+                    var buy = Cozy.Button("", () => { Trade.Buy(Em, town, it, quantity); RenderWindow(); }, null, 10f);
+                    var sell = Cozy.Button("", () => { Trade.Sell(Em, town, it, quantity); RenderWindow(); }, null, 10f);
+                    void Quote()
+                    {
+                        buy.text = $"Comprar {quantity * buyPrice}";
+                        sell.text = $"Vender {quantity * sellPrice}";
+                        buy.SetEnabled(coins >= quantity * buyPrice);
+                        sell.SetEnabled(stock.Get(it) >= quantity);
+                    }
+                    count.Changed += text =>
+                    {
+                        if (int.TryParse(text, out int value)) quantity = Mathf.Clamp(value, 1, 99);
+                        Quote();
+                    };
+                    count.RegisterCallback<FocusOutEvent>(_ => count.value = quantity.ToString());
+                    Quote();
+                    cell.Add(count);
+                    cell.Add(buy);
                     cell.Add(sell);
                     grid.Add(cell);
                 }

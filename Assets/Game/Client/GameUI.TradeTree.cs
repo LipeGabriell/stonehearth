@@ -444,6 +444,13 @@ namespace Hearth.Client
             foot.Add(summary);
             if (!current)
             {
+                if (Professions.Tool(pick, out Item tool) && Recipes.Making(tool) >= 0)
+                {
+                    var how = Cozy.Btn("Como fazer · " + ItemCatalog.Name(tool), () => ShowRecipeTree(Recipes.Making(tool), who, pick), small: true);
+                    how.name = "trade-tool-guide";
+                    how.style.marginRight = 10;
+                    foot.Add(how);
+                }
                 Button change = Cozy.Stamp("Trocar de ofício", () =>
                 {
                     if (Em.Exists(who)) Em.SetComponentData(who, new ProfessionRequest { Wanted = pick, Pending = true });

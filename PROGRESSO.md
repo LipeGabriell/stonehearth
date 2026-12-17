@@ -1,10 +1,32 @@
 # Acompanhamento do Aconchego
 
+## Feedback da partida de 17/12
+
+- [x] Reduzir provisões, madeira, pedra, colheitas e porções por receita. Persistir as frações de mineração.
+- [x] Abrir a árvore de receitas pelos Ofícios e pela ferramenta de promoção na ficha. Mostrar estoque, componentes, estação e profissão.
+- [x] Aceitar pedidos incompletos, editar a quantidade dos lotes e voltar a um lote ao trocar de receita.
+- [x] Quantidade digitável por item no comércio com o comerciante visitante.
+- [x] Cortar árvores em massa sem depender da altura inicial da seleção.
+- [x] Mostrar a caixa de ocupação no posicionamento e uma grade de 13 × 13 células em volta do cursor em zonas e objetos.
+- [x] Abrir as receitas da bancada ou da fornalha com um clique.
+- [x] Área recorrente de caça para cervos e coelhos, com alvos destacados ao usar a ferramenta. A área é salva e pode ser substituída ou removida.
+- [ ] Caça e pasto · revisar a fuga da fauna selvagem e implementar domesticação de lobos.
+- [ ] Construção · gizmos de movimento e rotação, desfazer, limpar terreno natural, teto em corte durante a obra, custo de casas e revisar escadas e andaimes.
+- [ ] Interação · destinos manuais de aldeões, ficha para mover, armazenar e remover objetos.
+- [x] Manter o objetivo do primeiro abrigo no tutorial até a casa ficar pronta.
+- [x] Fazer o calendário correr 2× e dar à Defesa um atalho para localizar o acampamento orc assim que ele aparecer.
+- [ ] Ritmo e escala · ampliar platôs, criar um objetivo territorial durante a primeira partida, investigar a fundição numa vila real e medir FPS com sete moradores.
+
 ## No projeto Unity · depois do último executável
+
+- Escassez e construção · 52 testes passaram em EditMode antes das mudanças no calendário. Após o calendário e os atalhos, 46 passaram em outro recorte.
+- Caça e salvamento · 11 testes passaram em EditMode, incluindo caçar em zona e recuperar a área após carregar.
+- Oficina e zonas · 2 testes passaram em PlayMode na versão final do lote. O teste da oficina percorre a árvore, abre o ofício e enfileira um item com requisito pendente.
+- Desempenho · 12 aldeões, 1,29 ms em média no sistema de aldeões e 3 atualizações acima de 16 ms no cenário de EditMode. O FPS da partida precisa de medição renderizada.
 
 - [x] `b802498` · Pausar mantém o progresso e protege a obra ao descartar plantas. A ficha mostra estoque e custo quando falta material. 35 testes passaram em EditMode.
 - [x] `1ebf1de` · Setas ao lado do retrato percorrem os moradores em ordem alfabética. Avançar e voltar passaram em PlayMode. Captura conferida em 1600 × 900.
-- [x] Cora chega a partir das 9h do primeiro dia com 6 toras ou 8 pães. No segundo dia, a partir das 9h, pede 3 toras do estoque por 12 moedas. Dá para recusar sem penalidade.
+- [x] Cora chega a partir das 9h do primeiro dia com 3 toras ou 3 pães. No segundo dia, a partir das 9h, pede 3 toras do estoque por 12 moedas. Dá para recusar sem penalidade.
 
 ## Disponível para testar
 
@@ -58,8 +80,8 @@ Use `-Listar` para conferir os filtros sem abrir o Unity. A rodada de 80 testes 
 
 | Horizonte | Já integrado | Pendente |
 | --- | --- | --- |
-| 1 | Caça, peles, predadores, patrulhas, acampamento, estandarte, ferramentas de ferro | Mais rotas em lote, rotinas de acampamento e testes de equilíbrio |
-| 2 | Postos, entregas, relevo para carroças, vizinhos, seca e doença no rebanho | Caravanas com escoltas e emboscadas, domesticação, revisão completa dos ofícios |
+| 1 | Caça, peles, predadores, patrulhas, acampamento, estandarte, ferramentas de ferro | Mais rotas em lote, rotinas e animações do acampamento, modelos finais da fauna e testes de equilíbrio |
+| 2 | Postos, entregas, relevo para carroças, vizinhos, seca e doença no rebanho | Caravanas com escoltas e emboscadas, domesticação de lobos e revisão completa dos ofícios |
 | 3 | Linhagens, méritos, governo e Centro Regional | Gestão de gargalos e visualização política completa |
 | 4 | Exploração de cavernas, cultivo e encosta gelada | Floresta, pântano, ruínas, vulcão, dragão e eventos mundiais |
 

@@ -67,7 +67,7 @@ namespace Hearth.Village
             {
                 Title = "A última carga de Cora",
                 Text = "“Vou passar pela vila amanhã. Hoje ainda cabe uma entrega. O que deixo junto à bandeira?”",
-                Choices = new[] { new Choice { Label = "6 toras para a obra" }, new Choice { Label = "8 pães para a vila" } },
+                Choices = new[] { new Choice { Label = "3 toras para a obra" }, new Choice { Label = "3 pães para a vila" } },
             },
             new Def
             {
@@ -162,8 +162,8 @@ namespace Hearth.Village
             {
                 int3 cell = em.GetComponentData<ColonyBanner>(colony).Cell;
                 bool timber = choice == 0;
-                StockpileOps.Drop(em, timber ? Item.Log : Item.Bread, timber ? 6 : 8, cell);
-                ColonyLog.Post(em, timber ? "Cora deixou 6 toras junto à bandeira." : "Cora deixou 8 pães junto à bandeira.", MessageKind.Trade, cell);
+                StockpileOps.Drop(em, timber ? Item.Log : Item.Bread, 3, cell);
+                ColonyLog.Post(em, timber ? "Cora deixou 3 toras junto à bandeira." : "Cora deixou 3 pães junto à bandeira.", MessageKind.Trade, cell);
             }
             else if (which == 5)
             {

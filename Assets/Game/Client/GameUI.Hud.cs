@@ -945,8 +945,9 @@ namespace Hearth.Client
                     using (var q = Em.CreateEntityQuery(typeof(ProductionOrder)))
                     using (var orders = q.ToComponentDataArray<ProductionOrder>(Allocator.Temp))
                         foreach (ProductionOrder o in orders) if (!o.Finished) open++;
-                    Tabs(new[] { "Receitas", $"Pedidos ({open})" });
+                    Tabs(new[] { "Receitas", "Como fazer", $"Pedidos ({open})" });
                     if (_windowTab == "Receitas") RecipesTab();
+                    else if (_windowTab == "Como fazer") RecipeTreeTab();
                     else OrdersTab();
                     break;
                 default:
@@ -1224,7 +1225,7 @@ namespace Hearth.Client
             _stationFilter = Em.GetComponentData<MechanicalPart>(part).Kind;
             if (Recipes.All[_orderRecipe].Station != _stationFilter.Value)
                 for (int i = 0; i < Recipes.All.Length; i++)
-                    if (Recipes.All[i].Station == _stationFilter.Value) { _orderRecipe = i; break; }
+                    if (Recipes.All[i].Station == _stationFilter.Value) { SelectOrderRecipe(i); break; }
             OpenWindow("oficina", "Receitas");
         }
 
@@ -1257,7 +1258,7 @@ namespace Hearth.Client
             if (_typingSearch) { _typingSearch = false; search.schedule.Execute(() => search.Type()); }
             left.Add(search);
             bool Matches(RecipeDef r) => (!_stationFilter.HasValue || r.Station == _stationFilter.Value)
-                && (string.IsNullOrWhiteSpace(_recipeSearch) || r.Name.IndexOf(_recipeSearch.Trim(), System.StringComparison.CurrentCultureIgnoreCase) >= 0);
+                && (string.IsNullOrWhiteSpace(_recipeSearch) || MatchesRecipe(r, _recipeSearch.Trim()));
             int first = System.Array.FindIndex(Recipes.All, r => Matches(r));
             if (first < 0)
             {
@@ -1267,7 +1268,7 @@ namespace Hearth.Client
                 Add(empty);
                 return;
             }
-            if (!Matches(Recipes.All[_orderRecipe])) _orderRecipe = first;
+            if (!Matches(Recipes.All[_orderRecipe])) SelectOrderRecipe(first);
             var groups = new List<Profession>();
             foreach (RecipeDef r in Recipes.All)
                 if (!groups.Contains(r.Profession) && Matches(r)) groups.Add(r.Profession);
@@ -1292,12 +1293,13 @@ namespace Hearth.Client
                     if (Recipes.All[i].Profession != group) continue;
                     if (!Matches(Recipes.All[i])) continue;
                     int index = i;
-                    VisualElement tile = Cozy.Tile(52f, 52f, () => { _orderRecipe = index; RenderWindow(); },
+                    VisualElement tile = Cozy.Tile(52f, 52f, () => { SelectOrderRecipe(index); _recipePath.Clear(); _recipeOwner = Entity.Null; RenderWindow(); },
                         chosen: _orderRecipe == i);
                     tile.style.marginRight = tile.style.marginBottom = 4;
                     VisualElement icon = Cozy.ItemIcon(Recipes.All[i].Out, 32f);
                     icon.style.marginRight = 0;
                     tile.Add(icon);
+                    tile.name = "recipe-" + Recipes.All[i].Out;
                     tile.tooltip = RecipeDetails(em, i, Recipes.All[i]);
                     tiles.Add(tile);
                 }
@@ -1326,6 +1328,9 @@ namespace Hearth.Client
             summary.Add(Cozy.Txt($"{ItemCatalog.CountName(def.Out, def.OutCount)} por lote", 13f));
             summary.Add(Cozy.Txt($"No estoque: {stock.Get(def.Out)}", 12f, Cozy.CremeSuave));
             recipeHead.Add(summary);
+            var guide = Cozy.Btn("Como fazer", () => ShowRecipeTree(_orderRecipe), small: true);
+            guide.name = "recipe-guide";
+            recipeHead.Add(guide);
             card.Add(recipeHead);
 
             string power = def.Station == PartKind.Millstone ? " · até 3× com energia" : "";
@@ -1363,21 +1368,27 @@ namespace Hearth.Client
                 amount.style.marginTop = 6;
                 amount.style.flexWrap = Wrap.Wrap;
                 amount.Add(Cozy.Button("−", () => { _orderAmount = Mathf.Max(1, _orderAmount - 1); RenderWindow(); }));
-                Label n = Cozy.Text(_orderAmount.ToString(), 20f, Cozy.Ink, bold: true);
-                n.style.width = 40;
-                n.style.unityTextAlign = TextAnchor.MiddleCenter;
+                var n = new TypeBox(_orderAmount.ToString(), 3) { name = "recipe-amount" };
+                n.style.width = 55;
                 amount.Add(n);
                 amount.Add(Cozy.Button("+", () => { _orderAmount = Mathf.Min(99, _orderAmount + 1); RenderWindow(); }));
-                string instruction = _orderMode == OrderMode.Once
+                string OrderInstruction() => _orderMode == OrderMode.Once
                     ? $"{(_orderAmount == 1 ? "lote" : "lotes")} · {ItemCatalog.CountName(def.Out, _orderAmount * def.OutCount)}"
                     : "unidades no estoque";
-                amount.Add(Cozy.Txt(instruction, 12f, Cozy.CremeSuave));
+                var units = Cozy.Txt(OrderInstruction(), 12f, Cozy.CremeSuave);
+                amount.Add(units);
+                n.Changed += text =>
+                {
+                    if (int.TryParse(text, out int value)) _orderAmount = Mathf.Clamp(value, 1, 99);
+                    units.text = OrderInstruction();
+                };
+                n.RegisterCallback<FocusOutEvent>(_ => n.value = _orderAmount.ToString());
                 card.Add(amount);
             }
             string missing = Recipes.Missing(em, _orderRecipe);
             if (missing != null)
             {
-                Label why = Cozy.Txt(Capital(missing) + ".", 13f, Cozy.Terracotta, wrap: true);
+                Label why = Cozy.Txt(Recipes.ForVillage(em, _orderRecipe) ? Capital(missing) + " para iniciar." : Capital(missing) + ".", 13f, Cozy.Terracotta, wrap: true);
                 why.style.marginTop = 8;
                 card.Add(why);
             }
@@ -1387,7 +1398,8 @@ namespace Hearth.Client
                 Sounds.Ui("confirm", 0.4f);
                 _windowTab = "Pedidos";
                 RenderWindow();
-            }, enabled: missing == null);
+            }, enabled: Recipes.ForVillage(em, _orderRecipe));
+            order.name = "add-production-order";
             order.style.marginTop = 10;
             card.Add(order);
             columns.Add(card);

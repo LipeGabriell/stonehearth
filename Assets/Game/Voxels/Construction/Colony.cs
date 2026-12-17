@@ -181,15 +181,44 @@ namespace Hearth.Voxels.Construction
         public static int Resources(int blocks) => (blocks + BlocksPerResource - 1) / BlocksPerResource;
 
         /// <summary>Blocks of natural rock dug for each stone.</summary>
-        public const int RockPerStone = 12;
+        public const int RockPerStone = 48;
+        public const int LoosePerStone = 4;
+        public const int TrunkPerLog = 12;
+
+        // All fractions use the same denominator, including mixed sources and save files.
+        public int Recovered(Item item) => (int)item < _taken.Length ? _taken[(int)item] : 0;
+        public int[] Capture()
+        {
+            var data = new int[ItemCatalog.Count * 2];
+            for (int i = 0; i < ItemCatalog.Count; i++)
+            {
+                data[2 * i] = Get((Item)i);
+                data[2 * i + 1] = Recovered((Item)i);
+            }
+            return data;
+        }
+
+        public static BuildCredit Restore(int[] data)
+        {
+            var credit = new BuildCredit();
+            for (int i = 0; i < ItemCatalog.Count && 2 * i + 1 < data.Length; i++)
+            {
+                credit.Set((Item)i, data[2 * i]);
+                credit._taken.Add((byte)math.clamp(data[2 * i + 1], 0, RockPerStone - 1));
+            }
+            return credit;
+        }
 
         /// <summary>A block of this material taken down or dug out: true when it makes up a whole
         /// unit again, which then goes back to the stock. What was built gives back what it cost (one
         /// in BlocksPerResource), natural rock much less (one in RockPerStone).</summary>
-        public bool GiveBack(Item item, bool natural = false)
+        public bool GiveBack(Item item, bool natural = false) =>
+            Recover(item, natural ? RockPerStone : BlocksPerResource);
+
+        public bool Recover(Item item, int blocksPerUnit)
         {
             while (_taken.Length <= (int)item) _taken.Add(0);
-            int taken = _taken[(int)item] + (natural ? 1 : RockPerStone / BlocksPerResource);
+            int taken = _taken[(int)item] + RockPerStone / blocksPerUnit;
             _taken[(int)item] = (byte)(taken % RockPerStone);
             return taken >= RockPerStone;
         }
@@ -692,6 +721,8 @@ namespace Hearth.Voxels.Construction
     {
         public float FixedDeltaTime;
         public float TimeScale;
+        public float CalendarRate;
+        public float EffectiveCalendarRate => CalendarRate > 0f ? CalendarRate : 1f;
 
         public float DeltaTime(float frameDeltaTime) => (FixedDeltaTime > 0f ? FixedDeltaTime : frameDeltaTime) * TimeScale;
     }

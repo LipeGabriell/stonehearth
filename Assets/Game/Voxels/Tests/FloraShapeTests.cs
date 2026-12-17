@@ -97,7 +97,7 @@ namespace Hearth.Voxels.Tests
                     }
                 }
             }
-            var kinds = new int[6];
+            var kinds = new int[System.Enum.GetValues(typeof(TreeKind)).Length];
             foreach (TreeSite t in trees) kinds[(int)t.Kind]++;
             Debug.Log($"[FloraShapeTests] {trees.Count} trees: small {counts[0]}, medium {counts[1]}, large {counts[2]}, ancient {counts[3]}; "
                       + $"oak {kinds[1]}, pine {kinds[2]}, birch {kinds[3]}, apple {kinds[4]}, orange {kinds[5]}");
@@ -143,7 +143,7 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void Oaks_BiggerGiveMoreWood_AndStandOnTheirWholeTrunk()
         {
-            int[] logs = { 1, 3, 6, 10 };
+            int[] logs = { 1, 2, 3, 4 };
             for (int size = 0; size < 4; size++)
             {
                 var tree = new TreeSite { Kind = TreeKind.Oak, Size = (TreeSize)size, Base = new int3(10, 5, 10) };

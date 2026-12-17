@@ -176,12 +176,16 @@ namespace Hearth.Client
             if (scout != Entity.Null)
             {
                 if (!em.HasComponent<Equipment>(scout) || !em.GetComponentData<Equipment>(scout).Vest)
-                    panel.Add(Cozy.Button("Equipar colete · 1 do estoque", () =>
+                {
+                    if (Colony.Stock(em).Get(Item.Vest) == 0)
+                        panel.Add(Cozy.Button("Como fazer o colete", () => ShowEquipmentGuide(Item.Vest), Cozy.CreamDark, 11f));
+                    else panel.Add(Cozy.Button("Equipar colete · 1 do estoque", () =>
                     {
                         _discoveryMessage = RegionalDiscovery.EquipVest(Em, scout, out string why)
                             ? "O cartógrafo está protegido contra o frio." : why;
                         RenderWindow();
                     }, Cozy.CreamDark, 11f));
+                }
                 panel.Add(Cozy.Button("Enviar cartógrafo à encosta", () =>
                 {
                     _discoveryMessage = RegionalDiscovery.ScoutHighland(Em, colony, scout, lead, out string why)

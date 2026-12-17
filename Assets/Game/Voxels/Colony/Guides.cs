@@ -33,7 +33,7 @@ namespace Hearth.Village
             new Entry { Title = "Escolha um fazendeiro", Text = "Na ficha de um morador, escolha o ofício de fazendeiro." },
             new Entry { Title = "Junte madeira", Text = "Marque árvores para cortar. As toras servem para erguer a primeira casa." },
             new Entry { Title = "Prepare a primeira safra", Text = "Marque um campo na terra. Perto da água, ele resiste melhor à seca." },
-            new Entry { Title = "Erga um abrigo", Text = "Desenhe o piso e feche as paredes. Clique no alto com Telhado e confirme em Construir." },
+            new Entry { Title = "Termine o primeiro abrigo", Text = "Comece com um cômodo de 5 × 5. Confirme a planta e abasteça a obra com toras até o telhado ficar pronto." },
         };
 
         public static readonly Entry[] All =
@@ -83,13 +83,8 @@ namespace Hearth.Village
                     return Colony.Stock(em).Get(Item.Log) > 10;
                 }
                 case 2: return Any<Field>(em);
-                default:
-                {
-                    using var q = em.CreateEntityQuery(typeof(ConstructionSite));
-                    using var sites = q.ToComponentDataArray<ConstructionSite>(Allocator.Temp);
-                    foreach (ConstructionSite s in sites) if (!s.Mining && !s.Refund && !s.Draft && s.Total >= 12) return true;
-                    return false;
-                }
+                case 3: return Milestones.Met(em, 1);
+                default: return false;
             }
         }
 

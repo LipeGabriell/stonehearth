@@ -283,9 +283,9 @@ namespace Hearth.Village
         {
             switch (o)
             {
-                case Origin.Mountain: items.Add((Item.Stone, 20)); items.Add((Item.Coal, 6)); break;
-                case Origin.Coast: coins += 60; break;
-                default: items.Add((Item.Grain, 10)); items.Add((Item.Berries, 10)); break;
+                case Origin.Mountain: items.Add((Item.Stone, 5)); items.Add((Item.Coal, 2)); break;
+                case Origin.Coast: coins += 20; break;
+                default: items.Add((Item.Grain, 3)); items.Add((Item.Berries, 2)); break;
             }
         }
 
@@ -327,39 +327,39 @@ namespace Hearth.Village
             switch (kit)
             {
                 case StartKit.Plenty:
-                    coins = 40;
-                    items.Add((Item.Bread, 30));
-                    items.Add((Item.Berries, 20));
-                    items.Add((Item.Apple, 10));
-                    items.Add((Item.Log, 20));
-                    items.Add((Item.Stone, 10));
+                    coins = 15;
+                    items.Add((Item.Bread, 9));
+                    items.Add((Item.Berries, 4));
+                    items.Add((Item.Apple, 2));
+                    items.Add((Item.Log, 4));
+                    items.Add((Item.Stone, 2));
                     items.Add((Item.Axe, 1));
                     break;
                 case StartKit.Workshop:
-                    coins = 40;
-                    items.Add((Item.Bread, 10));
-                    items.Add((Item.Berries, 6));
-                    items.Add((Item.Log, 30));
-                    items.Add((Item.Stone, 30));
+                    coins = 15;
+                    items.Add((Item.Bread, 4));
+                    items.Add((Item.Berries, 2));
+                    items.Add((Item.Log, 9));
+                    items.Add((Item.Stone, 8));
                     items.Add((Item.Axe, 1));
                     items.Add((Item.Pickaxe, 1));
                     items.Add((Item.Hoe, 1));
                     items.Add((Item.Ladle, 1));
                     break;
                 case StartKit.Purse:
-                    coins = 200;
-                    items.Add((Item.Bread, 10));
-                    items.Add((Item.Berries, 6));
-                    items.Add((Item.Log, 8));
-                    items.Add((Item.Stone, 10));
+                    coins = 65;
+                    items.Add((Item.Bread, 4));
+                    items.Add((Item.Berries, 2));
+                    items.Add((Item.Log, 3));
+                    items.Add((Item.Stone, 2));
                     items.Add((Item.Axe, 1));
                     break;
                 default:
-                    coins = 60;
-                    items.Add((Item.Bread, 16));
-                    items.Add((Item.Berries, 10));
-                    items.Add((Item.Log, 25));
-                    items.Add((Item.Stone, 20));
+                    coins = 20;
+                    items.Add((Item.Bread, 5));
+                    items.Add((Item.Berries, 3));
+                    items.Add((Item.Log, 6));
+                    items.Add((Item.Stone, 4));
                     items.Add((Item.Axe, 1));
                     items.Add((Item.Pickaxe, 1));
                     items.Add((Item.Hoe, 1));
@@ -429,7 +429,7 @@ namespace Hearth.Village
                 }
                 em.SetComponentData(v, villager);
             }
-            MarkNearbyTrees(em, banner, 8, logs: 30);
+            MarkNearbyTrees(em, banner, 2, logs: 5);
             ColonyLog.Post(em, "Os primeiros moradores chegaram.", MessageKind.Villager, banner);
             return pile;
         }

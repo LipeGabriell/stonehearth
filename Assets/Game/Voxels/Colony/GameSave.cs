@@ -135,7 +135,7 @@ namespace Hearth.Village
         [Serializable] public class ColonyDto
         {
             public int version = Version;
-            public double time; public float timeScale; public int coins; public V3 banner; public int milestones;
+            public double time; public float timeScale, calendarRate; public int coins; public int[] materialCredit; public bool hasHuntingArea; public V3 huntMin, huntMax; public V3 banner; public int milestones;
             /// <summary>The village's name ("" in older saves).</summary>
             public string villageName = "";
             public bool hasHerbArea; public V3 herbMin, herbMax;
@@ -244,6 +244,7 @@ namespace Hearth.Village
             Entity colony = Colony.Ensure(em);
             bool hasCamp = em.HasComponent<OrcCamp>(colony);
             OrcCamp camp = hasCamp ? em.GetComponentData<OrcCamp>(colony) : default;
+            HuntingArea? huntingArea = Hunting.Area(em, colony);
             var dto = new ColonyDto
             {
                 time = em.GetComponentData<WorldTime>(colony).Seconds,
@@ -276,7 +277,12 @@ namespace Hearth.Village
                 raiders = RaidersOf(em),
                 plantOrders = PlantOrdersOf(em, colony),
                 timeScale = math.max(1f, em.GetComponentData<ColonyClock>(colony).TimeScale),
+                calendarRate = em.GetComponentData<ColonyClock>(colony).EffectiveCalendarRate,
                 coins = em.GetComponentData<Treasury>(colony).Coins,
+                materialCredit = BuildCredit.Of(em).Capture(),
+                hasHuntingArea = huntingArea.HasValue,
+                huntMin = new V3(huntingArea.GetValueOrDefault().Min),
+                huntMax = new V3(huntingArea.GetValueOrDefault().Max),
                 banner = em.HasComponent<ColonyBanner>(colony) ? new V3(em.GetComponentData<ColonyBanner>(colony).Cell) : default,
                 villageName = VillageName.Of(em),
                 hasHerbArea = em.HasComponent<HerbArea>(colony),
@@ -615,6 +621,8 @@ namespace Hearth.Village
             if (dto.hasHerbArea) em.AddComponentData(colony, new HerbArea { Min = dto.herbMin.I, Max = dto.herbMax.I });
             if (dto.hasCampfire) em.AddComponentData(colony, new ColonyCampfire { At = new float3(dto.fireX, dto.fireY, dto.fireZ) });
             em.SetComponentData(colony, new Treasury { Coins = dto.coins });
+            if (dto.hasHuntingArea) em.AddComponentData(colony, new HuntingArea { Min = dto.huntMin.I, Max = dto.huntMax.I });
+            if (dto.materialCredit != null) BuildCredit.Save(em, BuildCredit.Restore(dto.materialCredit));
             em.SetComponentData(colony, new WorldTime { Seconds = dto.time });
             MarketExchange.Ensure(em);
             if (dto.market != null && dto.market.Count > 0)
@@ -718,7 +726,11 @@ namespace Hearth.Village
                     Raining = dto.raining, Heavy = dto.stormy, LastRainEnd = dto.lastRainEnd, Until = dto.weatherUntil, Seed = dto.weatherSeed,
                     Kind = dto.weatherKind != 0 ? (WeatherKind)dto.weatherKind : dto.stormy ? WeatherKind.Storm : dto.raining ? WeatherKind.Rain : WeatherKind.Clear,
                 });
-            em.SetComponentData(colony, new ColonyClock { TimeScale = dto.timeScale });
+            em.SetComponentData(colony, new ColonyClock
+            {
+                TimeScale = dto.timeScale,
+                CalendarRate = dto.calendarRate > 0f ? dto.calendarRate : WorldTime.DefaultCalendarRate,
+            });
             if (!em.HasComponent<ColonyMilestones>(colony)) em.AddComponent<ColonyMilestones>(colony);
             em.SetComponentData(colony, new ColonyMilestones { Reached = dto.milestones });
             if (dto.unlockFlags != 0 || dto.foraged != 0)

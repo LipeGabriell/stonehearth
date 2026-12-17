@@ -521,6 +521,57 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.OpenWindow("oficina", "Receitas");
             for (int i = 0; i < 10; i++) yield return null;
             yield return Capture("workshop-recipes.png");
+            var root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            GameUI.Instance.SendMessage("ShowEquipmentGuide", Item.Sword);
+            for (int i = 0; i < 8; i++) yield return null;
+            yield return Capture("workshop-tree.png");
+            Button bars = root.Q<Button>("source-IronBar");
+            Assert.IsNotNull(bars);
+            using (var submit = NavigationSubmitEvent.GetPooled())
+            {
+                submit.target = bars;
+                bars.SendEvent(submit);
+            }
+            for (int i = 0; i < 8; i++) yield return null;
+            Assert.IsNotNull(root.Q<Button>("source-Hammer"));
+            yield return Capture("workshop-bars.png");
+            Button trade = root.Q<Button>("recipe-trade");
+            Assert.IsNotNull(trade);
+            using (var submit = NavigationSubmitEvent.GetPooled())
+            {
+                submit.target = trade;
+                trade.SendEvent(submit);
+            }
+            for (int i = 0; i < 8; i++) yield return null;
+            Assert.IsNotNull(root.Q("trade-tree"));
+            Button tool = root.Q<Button>("trade-tool-guide");
+            Assert.IsNotNull(tool);
+            using (var submit = NavigationSubmitEvent.GetPooled())
+            {
+                submit.target = tool;
+                tool.SendEvent(submit);
+            }
+            for (int i = 0; i < 8; i++) yield return null;
+            Assert.IsNotNull(root.Q<Button>("source-Chisel"));
+            yield return Capture("workshop-hammer.png");
+            void SubmitButton(string name)
+            {
+                Button button = root.Q<Button>(name);
+                Assert.IsNotNull(button, name);
+                Assert.IsTrue(button.enabledInHierarchy, name);
+                using var submit = NavigationSubmitEvent.GetPooled();
+                submit.target = button;
+                button.SendEvent(submit);
+            }
+            var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int hammer = Recipes.Making(Item.Hammer);
+            Assert.IsNotNull(Recipes.Missing(em, hammer), "the order has an unmet prerequisite");
+            SubmitButton("recipe-open");
+            yield return null;
+            SubmitButton("add-production-order");
+            using var orders = em.CreateEntityQuery(typeof(ProductionOrder));
+            using var current = orders.ToComponentDataArray<ProductionOrder>(Allocator.Temp);
+            Assert.IsTrue(System.Array.Exists(current.ToArray(), o => o.Recipe == hammer && !o.Finished));
         }
 
         /// <summary>The stall's prices show material cost, margin, global quote and its recent movement.</summary>

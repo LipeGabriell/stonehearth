@@ -186,7 +186,7 @@ namespace Hearth.Client
                 if (o.Kind == HarvestKind.Bush && o.Voxel.Equals(at)) marked = true;
             ObjectIdentity(mushrooms ? "Cogumelos" : "Arbusto de frutinhas", SheetItem(mushrooms ? Item.Mushroom : Item.Berries),
                 marked ? "Colheita marcada" : "Pronto para colher");
-            Add(Cozy.Txt(mushrooms ? "3 cogumelos" : "4 frutinhas e ervas", 14f, Cozy.Creme));
+            Add(Cozy.Txt(mushrooms ? "1 cogumelo" : "1 frutinha e ervas", 14f, Cozy.Creme));
             Button pick = Cozy.Btn(marked ? "Cancelar colheita" : "Colher", () =>
             {
                 DynamicBuffer<HarvestOrder> orders = Em.GetBuffer<HarvestOrder>(Colony.Ensure(Em));
@@ -241,10 +241,11 @@ namespace Hearth.Client
             Item item = ore ? ItemCatalog.OreOf(_blocksKind) : Item.Stone;
             string name = ore ? $"Veio de {ItemCatalog.Name(item).ToLowerInvariant()}" : "Pedras soltas";
             bool marked = left.Count > 0 && ConstructionApi.MarkedForDigging(em, left[0]);
-            int gives = left.Count * (ore ? 1 : VillagerSystem.LooseStoneYield);
+            int gives = ore ? left.Count : (left.Count + BuildCredit.Of(em).Recovered(item) * BuildCredit.LoosePerStone / BuildCredit.RockPerStone) / BuildCredit.LoosePerStone;
             ObjectIdentity(name, SheetItem(item), left.Count == 0 ? "Escavado" : marked ? "Escavação marcada" : ItemCatalog.CountName(item, gives));
             if (left.Count == 0) return;
             if (marked) Add(Cozy.Txt(ItemCatalog.CountName(item, gives), 14f, Cozy.Creme));
+            if (!ore) Add(Cozy.Txt($"Cada {BuildCredit.LoosePerStone} fragmentos rendem 1 pedra. As sobras se acumulam.", 12f, Cozy.CremeSuave, wrap: true));
             Button dig = Cozy.Btn("Escavar", () =>
             {
                 ConstructionApi.SubmitDigCells(Em, left, out _);

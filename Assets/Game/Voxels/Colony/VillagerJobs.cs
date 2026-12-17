@@ -234,6 +234,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             if (CoolingDown(v, TaskKind.Hunt)) return false;
+            HuntingArea? area = Hunting.Area(em, _colony);
             using var q = em.CreateEntityQuery(typeof(WildAnimal));
             using var animals = q.ToEntityArray(Allocator.Temp);
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
@@ -242,7 +243,7 @@ namespace Hearth.Village
             foreach (Entity e in animals)
             {
                 WildAnimal a = em.GetComponentData<WildAnimal>(e);
-                if (!a.Prey || !a.Marked || a.Health <= 0f) continue;
+                if (!Hunting.IsTarget(a, area) || Unreachable((int3)math.floor(a.Position))) continue;
                 if (_objectUse.TryGetValue(e, out Entity other) && em.Exists(other) && other != v) continue;
                 float d = math.distancesq(a.Position, at);
                 if (d < best) { best = d; target = e; }
@@ -255,7 +256,7 @@ namespace Hearth.Village
 
         bool HuntActive(Entity v, Entity target) =>
             EntityManager.HasComponent<WildAnimal>(target) &&
-            EntityManager.GetComponentData<WildAnimal>(target).Marked &&
+            Hunting.IsTarget(EntityManager.GetComponentData<WildAnimal>(target), Hunting.Area(EntityManager, _colony)) &&
             Hunting.Eligible(EntityManager, v, _rules);
 
         bool InHuntingRange(Entity v, WildAnimal a)
@@ -286,7 +287,7 @@ namespace Hearth.Village
                 {
                     Hunting.Mark(em, task.Entity, false);
                     ColonyLog.Post(em, "Caça cancelada. O animal está fora de alcance.", MessageKind.Villager, cell, v);
-                    Finish(v);
+                    Fail(v, cell, "presa fora de alcance");
                     return;
                 }
                 task.Timer = 0.8f;
@@ -2437,11 +2438,11 @@ namespace Hearth.Village
             if (task.Kind == TaskKind.Mine)
             {
                 Item? drop = DropFor(before);
-                int count = before == BlockIds.LooseStone ? LooseStoneYield : 1;
+                int count = 1;
                 if (drop.HasValue && Scarce(before))
                 {
                     BuildCredit dug = BuildCredit.Of(em);
-                    if (!dug.GiveBack(drop.Value, natural: IsRock(before))) count = 0;
+                    if (!dug.Recover(drop.Value, BlocksPerDrop(before))) count = 0;
                     BuildCredit.Save(em, dug);
                 }
                 if (drop.HasValue && count > 0) StockpileOps.Drop(em, drop.Value, count, em.GetComponentData<VillagerBody>(v).Feet);
@@ -2451,16 +2452,16 @@ namespace Hearth.Village
             Finish(v);
         }
 
-        /// <summary>Stones a loose stone on the ground gives.</summary>
-        public const int LooseStoneYield = 1;
+        public static int BlocksPerDrop(ushort block) => block switch
+        {
+            BlockIds.Stone or BlockIds.StoneDark or BlockIds.Sandstone or BlockIds.SandstoneDark or BlockIds.Dripstone => BuildCredit.RockPerStone,
+            BlockIds.Log => BuildCredit.TrunkPerLog,
+            BlockIds.LooseStone => BuildCredit.LoosePerStone,
+            BlockIds.Clay => 1,
+            _ => BlockIds.IsOre(block) ? 1 : BuildCredit.BlocksPerResource,
+        };
 
-        static bool IsRock(ushort block) => block is BlockIds.Stone or BlockIds.StoneDark or BlockIds.Sandstone
-            or BlockIds.SandstoneDark or BlockIds.Dripstone;
-
-        /// <summary>Does digging this block give its material only once in several blocks? Rock and what
-        /// was built of stone, brick or wood do; ore, clay, a trunk and a loose stone give it whole.</summary>
-        public static bool Scarce(ushort block) =>
-            !BlockIds.IsOre(block) && block != BlockIds.Clay && block != BlockIds.Log && block != BlockIds.LooseStone;
+        public static bool Scarce(ushort block) => BlocksPerDrop(block) > 1;
 
         /// <summary>What digging out a block gives: ore its ore, each rock its own stone, wood logs.</summary>
         public static Item? DropFor(ushort block) => BlockIds.IsOre(block) ? ItemCatalog.OreOf(block) : block switch
@@ -2553,9 +2554,9 @@ namespace Hearth.Village
         bool TryChop(Entity v)
         {
             if (TryHarvestOrder(v, HarvestKind.Tree)) return true;
-            if (_now < _nextAutoMark || _stock.Get(Item.Log) >= 6) return false;
+            if (_now < _nextAutoMark || _stock.Get(Item.Log) >= 2) return false;
             _nextAutoMark = _now + 15.0;
-            int marked = ColonySetup.MarkNearbyTrees(EntityManager, EntityManager.GetComponentData<VillagerBody>(v).Feet, 3, logs: 12);
+            int marked = ColonySetup.MarkNearbyTrees(EntityManager, EntityManager.GetComponentData<VillagerBody>(v).Feet, 1, logs: 3);
             if (marked > 0) ColonyLog.Post(EntityManager, $"{EntityManager.GetComponentData<Villager>(v).Name} foi buscar mais madeira.", MessageKind.Work, null, v);
             return marked > 0 && TryHarvestOrder(v, HarvestKind.Tree);
         }
@@ -2568,10 +2569,11 @@ namespace Hearth.Village
         {
             if (TryHarvestOrder(v, HarvestKind.Bush) || TryHarvestOrder(v, HarvestKind.Fruit)) return true;
             int food = _stock.Food;
-            if (_now < _nextAutoForage || food >= _villagers.CalculateEntityCount() * 3) return false;
+            if (_now < _nextAutoForage || food >= _villagers.CalculateEntityCount()) return false;
             _nextAutoForage = _now + 20.0;
             int3 feet = EntityManager.GetComponentData<VillagerBody>(v).Feet;
-            int marked = ColonySetup.MarkNearbyBushes(EntityManager, feet, 4) + ColonySetup.MarkNearbyFruitTrees(EntityManager, feet, 2);
+            int marked = ColonySetup.MarkNearbyBushes(EntityManager, feet, 1);
+            if (marked == 0) marked = ColonySetup.MarkNearbyFruitTrees(EntityManager, feet, 1);
             if (marked > 0) ColonyLog.Post(EntityManager, "A comida está acabando: os aldeões foram colher frutas.", MessageKind.Danger, feet);
             return marked > 0 && (TryHarvestOrder(v, HarvestKind.Bush) || TryHarvestOrder(v, HarvestKind.Fruit));
         }
@@ -2651,7 +2653,7 @@ namespace Hearth.Village
                 if (_w.Block(task.Target) == BlockIds.BerryBush)
                 {
                     edits.Add(new VoxelEditRequest { Voxel = task.Target, Block = BlockIds.Air });
-                    StockpileOps.Drop(em, Item.Berries, 4, feet);
+                    StockpileOps.Drop(em, Item.Berries, 1, feet);
                     // Herbs grow among the berries; the herbalist knows where to look.
                     bool herbalist = em.GetComponentData<Villager>(v).Profession == Profession.Healer;
                     StockpileOps.Drop(em, Item.Herbs, herbalist ? 3 : 1, feet);
@@ -2660,7 +2662,7 @@ namespace Hearth.Village
                 else if (_w.Block(task.Target) == BlockIds.Mushroom)
                 {
                     edits.Add(new VoxelEditRequest { Voxel = task.Target, Block = BlockIds.Air });
-                    StockpileOps.Drop(em, Item.Mushroom, 3, feet);
+                    StockpileOps.Drop(em, Item.Mushroom, 1, feet);
                 }
                 else if (_w.Block(task.Target) == BlockIds.Log)
                 {

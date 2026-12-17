@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using Hearth.Village;
 using Hearth.Voxels;
+using Hearth.Voxels.Construction;
+using Unity.Mathematics;
 using Unity.Collections;
 using Unity.Entities;
 using UnityEngine;
@@ -55,6 +57,18 @@ namespace Hearth.Client
             ToolController tools = ToolController.Instance;
             bool zoning = tools != null && (tools.Current == Tool.Stockpile || tools.Current == Tool.Field
                                             || tools.Current == Tool.Pasture || tools.Current == Tool.Coop);
+            if (tools != null && tools.Current == Tool.HuntingArea && Hunting.Area(em, Colony.Ensure(em)) is HuntingArea area)
+            {
+                Rect(area.Min, area.Max, Pasture);
+                using var query = em.CreateEntityQuery(typeof(WildAnimal));
+                using var animals = query.ToComponentDataArray<WildAnimal>(Allocator.Temp);
+                foreach (WildAnimal animal in animals)
+                    if (Hunting.IsTarget(animal, area))
+                    {
+                        int3 cell = (int3)math.floor(animal.Position);
+                        Box(cell, cell + new int3(0, animal.Kind == WildAnimalKind.Deer ? 1 : 0, 0), Cozy.Terracotta, strong: false);
+                    }
+            }
             DropShapesOfGoneZones(em);
             using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Stockpile), typeof(StockpileSlot)))
             using (var piles = q.ToEntityArray(Allocator.Temp))
@@ -189,20 +203,28 @@ namespace Hearth.Client
             Mark(new Vector3(min.x, min.y + 1, min.z), new Unity.Mathematics.int2(max.x - min.x + 1, max.z - min.z + 1), colour, true);
         }
 
+        public static void PlacementGrid(Unity.Mathematics.int3 anchor)
+        {
+            if (!Ready()) return;
+            const int span = 13;
+            Mark(new Vector3(anchor.x - span / 2, anchor.y, anchor.z - span / 2),
+                new Unity.Mathematics.int2(span), Cozy.CremeSuave, false);
+        }
+
         /// <summary>A box of blocks being marked (a dig into a slope or down into the ground): its top
         /// and its four sides, each tinted (the faces inside rock hide behind it).</summary>
-        public static void Box(Unity.Mathematics.int3 min, Unity.Mathematics.int3 max, Color colour)
+        public static void Box(Unity.Mathematics.int3 min, Unity.Mathematics.int3 max, Color colour, bool strong = true)
         {
             if (!Ready() || ViewSlice.HidesThingAt(min.y)) return;
             Vector3 lo = new Vector3(min.x, min.y, min.z) - Vector3.one * 0.02f, hi = new Vector3(max.x + 1, max.y + 1, max.z + 1) + Vector3.one * 0.02f;
             Vector3 size = hi - lo;
-            Face(Matrix4x4.TRS(new Vector3(lo.x, hi.y, lo.z), Quaternion.identity, new Vector3(size.x, 1f, size.z)), new Vector2(size.x, size.z), colour, true);
+            Face(Matrix4x4.TRS(new Vector3(lo.x, hi.y, lo.z), Quaternion.identity, new Vector3(size.x, 1f, size.z)), new Vector2(size.x, size.z), colour, strong);
             Quaternion up = Quaternion.Euler(-90f, 0f, 0f);                         // the quad's z goes up
-            Face(Matrix4x4.TRS(new Vector3(lo.x, lo.y, lo.z), up, new Vector3(size.x, 1f, size.y)), new Vector2(size.x, size.y), colour, true);
-            Face(Matrix4x4.TRS(new Vector3(lo.x, lo.y, hi.z), up, new Vector3(size.x, 1f, size.y)), new Vector2(size.x, size.y), colour, true);
+            Face(Matrix4x4.TRS(new Vector3(lo.x, lo.y, lo.z), up, new Vector3(size.x, 1f, size.y)), new Vector2(size.x, size.y), colour, strong);
+            Face(Matrix4x4.TRS(new Vector3(lo.x, lo.y, hi.z), up, new Vector3(size.x, 1f, size.y)), new Vector2(size.x, size.y), colour, strong);
             Quaternion side = Quaternion.Euler(-90f, -90f, 0f);                     // x along z, z up
-            Face(Matrix4x4.TRS(new Vector3(lo.x, lo.y, lo.z), side, new Vector3(size.z, 1f, size.y)), new Vector2(size.z, size.y), colour, true);
-            Face(Matrix4x4.TRS(new Vector3(hi.x, lo.y, lo.z), side, new Vector3(size.z, 1f, size.y)), new Vector2(size.z, size.y), colour, true);
+            Face(Matrix4x4.TRS(new Vector3(lo.x, lo.y, lo.z), side, new Vector3(size.z, 1f, size.y)), new Vector2(size.z, size.y), colour, strong);
+            Face(Matrix4x4.TRS(new Vector3(hi.x, lo.y, lo.z), side, new Vector3(size.z, 1f, size.y)), new Vector2(size.z, size.y), colour, strong);
         }
     }
 }
