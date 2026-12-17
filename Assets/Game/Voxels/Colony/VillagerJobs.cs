@@ -2476,7 +2476,7 @@ namespace Hearth.Village
             BlockIds.Log => BuildCredit.TrunkPerLog,
             BlockIds.LooseStone => BuildCredit.LoosePerStone,
             BlockIds.Clay => 1,
-            _ => BlockIds.IsOre(block) ? 1 : BuildCredit.BlocksPerResource,
+            _ => BlockIds.IsOre(block) ? 4 : BuildCredit.BlocksPerResource,
         };
 
         public static bool Scarce(ushort block) => BlocksPerDrop(block) > 1;

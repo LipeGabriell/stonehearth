@@ -80,7 +80,7 @@ namespace Hearth.Voxels
             // Depth under the world map's smoothed ground: the terraces are cut from it, so it
             // follows the land without the cost of the real surface.
             float depth = ctx.Map.HeightAt(centre) - (corner.y + Cell * 0.5f);
-            float richness = Richness(centre, ctx);
+            float richness = 0.60f * Richness(centre, ctx);
             float4 chances = Chances(depth) * richness;
             float2 rare = RareChances(depth) * richness;
             float total = math.csum(chances) + math.csum(rare);
@@ -98,10 +98,10 @@ namespace Hearth.Voxels
 
             int count = kind switch
             {
-                0 => random.NextInt(4, 9),  // coal: long, flat seams
-                3 => random.NextInt(1, 4),  // gold: a nugget or two
-                5 => random.NextInt(2, 5),  // silver: a small pocket
-                _ => random.NextInt(3, 7),
+                0 => random.NextInt(2, 5),  // coal: long, flat seams
+                3 => random.NextInt(1, 3),  // gold: a nugget or two
+                5 => random.NextInt(1, 4),  // silver: a small pocket
+                _ => random.NextInt(2, 4),
             };
             int3 lo = corner - Spill, hi = corner + Cell - Grain + Spill;
             int3 at = corner + random.NextInt3(0, Cell / Grain) * Grain;

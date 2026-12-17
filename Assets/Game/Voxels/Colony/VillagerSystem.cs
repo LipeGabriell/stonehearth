@@ -1201,6 +1201,7 @@ namespace Hearth.Village
         {
             int limit = ItemCatalog.CarryLimit(item);
             if (!EntityManager.HasComponent<HaulGear>(v) || !EntityManager.GetComponentData<HaulGear>(v).Cart) return limit;
+            if (limit == 5) return 8;
             if (limit == 4) return 6;
             if (ItemCatalog.IsFurniture(item)) return 2;
             return limit;

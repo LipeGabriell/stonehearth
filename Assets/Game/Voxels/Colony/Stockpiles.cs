@@ -12,6 +12,39 @@ namespace Hearth.Village
     /// <summary>Putting items into and taking them out of stockpile slots.</summary>
     public static class StockpileOps
     {
+        // Sort only usable cells. Merge partial stacks while preserving age and value.
+        public static void Organize(DynamicBuffer<StockpileSlot> slots, int capacity)
+        {
+            if (capacity <= 0) return;
+            var stacks = new System.Collections.Generic.List<StockpileSlot>();
+            foreach (var s in slots)
+            {
+                if (s.Count > capacity) return;
+                if (s.Count > 0) stacks.Add(s);
+            }
+            stacks.Sort((a,b) => a.Item != b.Item ? a.Item.CompareTo(b.Item) : b.Spoil.CompareTo(a.Spoil));
+            int write = 0, previous = -1;
+            foreach (var stack in stacks)
+            {
+                var remaining = stack;
+                if (previous >= 0 && slots[previous].Item == stack.Item)
+                {
+                    var s = slots[previous];
+                    int take = math.min(capacity - s.Count, stack.Count);
+                    s.Spoil = (s.Spoil * s.Count + stack.Spoil * take) / (s.Count + take);
+                    s.UnitCost = (s.UnitCost * s.Count + stack.UnitCost * take) / (s.Count + take);
+                    s.Count += take;
+                    slots[previous] = s;
+                    remaining.Count -= take;
+                }
+                if (remaining.Count == 0) continue;
+                while (slots[write].Outside) write++;
+                previous = write;
+                slots[write++] = remaining;
+            }
+            for (; write < slots.Length; write++) if (!slots[write].Outside) slots[write] = default;
+        }
+
         public static int Space(DynamicBuffer<StockpileSlot> slots, Item item, int perSlot = Stockpile.SlotCapacity)
         {
             int space = 0;

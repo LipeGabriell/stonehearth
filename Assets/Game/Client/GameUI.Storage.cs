@@ -124,6 +124,13 @@ namespace Hearth.Client
             string units = things == 1 ? "1 unidade" : $"{things} unidades";
             Add(Cozy.Txt($"{units} · até {sp.PerSlot} por espaço", 13f, Cozy.Creme));
             if (sp.Protected) Add(Cozy.Txt("Alimentos duram mais aqui", 12f, Cozy.Broto));
+            if (used > 1)
+                Add(Cozy.Button("Organizar pilhas", () =>
+                {
+                    if (!Em.HasBuffer<StockpileSlot>(pile)) return;
+                    StockpileOps.Organize(Em.GetBuffer<StockpileSlot>(pile), Em.GetComponentData<Stockpile>(pile).PerSlot);
+                    RenderWindow();
+                }, Cozy.Sage, 12f));
             var grid = Cozy.Row(4);
             grid.style.flexWrap = Wrap.Wrap;
             grid.style.marginTop = 6;

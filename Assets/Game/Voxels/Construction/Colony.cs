@@ -699,8 +699,8 @@ namespace Hearth.Voxels.Construction
         /// <summary>Most of one item a villager carries in one trip.</summary>
         public static int CarryLimit(Item item) => item switch
         {
-            Item.Log or Item.Stone or Item.DarkStone or Item.Sandstone or Item.Clay or Item.ClayBrick => 4,
-            Item.Coal or Item.CopperOre or Item.IronOre or Item.GoldOre or Item.TinOre or Item.SilverOre => 4,
+            Item.Log or Item.Stone or Item.DarkStone or Item.Sandstone or Item.Clay or Item.ClayBrick => 5,
+            Item.Coal or Item.CopperOre or Item.IronOre or Item.GoldOre or Item.TinOre or Item.SilverOre => 5,
             Item.BronzeBar => 4,
             Item.Bed or Item.Table or Item.Chair or Item.Chest or Item.Crate or Item.Wheelbarrow or Item.Workbench => 1,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle or Item.FishingRod or Item.Crook or Item.Snare => 1,

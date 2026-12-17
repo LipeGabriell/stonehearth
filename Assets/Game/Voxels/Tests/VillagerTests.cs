@@ -150,6 +150,25 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void OrganizeStacks_PreservesHolesSpoilageAndCost()
+        {
+            var slots = _em.GetBuffer<StockpileSlot>(_pile);
+            slots[0] = new StockpileSlot { Item = Item.Bread, Count = 2, Spoil = 0.75f, UnitCost = 5 };
+            slots[1] = StockpileSlot.NoCell;
+            slots[2] = new StockpileSlot { Item = Item.Log, Count = 4 };
+            slots[4] = new StockpileSlot { Item = Item.Bread, Count = 2, Spoil = 0.25f, UnitCost = 3 };
+            StockpileOps.Organize(slots, 5);
+            Assert.IsTrue(slots[1].Outside);
+            Assert.AreEqual(4, InStock(Item.Log));
+            Assert.AreEqual(4, InStock(Item.Bread));
+            var bread = slots[0].Item == Item.Bread ? slots[0] : slots[2];
+            Assert.AreEqual(4, bread.Count);
+            Assert.AreEqual(4, bread.UnitCost);
+            Assert.AreEqual(0.5f, bread.Spoil);
+            Assert.AreEqual(5, ItemCatalog.CarryLimit(Item.Log));
+        }
+
+        [Test]
         public void Villagers_HaulGroundItemsToTheStockpile()
         {
             Entity v = Villager(new int3(30, Floor, 24));
@@ -167,12 +186,15 @@ namespace Hearth.Voxels.Tests
         public void Miners_DigOreOut_AndItReachesTheStockpile()
         {
             // A little outcrop in the hall: iron and coal over stone.
-            VoxelWorldBootstrap.RequestEdit(_em, new int3(40, Floor, 22), BlockIds.Iron);
-            VoxelWorldBootstrap.RequestEdit(_em, new int3(41, Floor, 22), BlockIds.Stone);
-            VoxelWorldBootstrap.RequestEdit(_em, new int3(40, Floor + 1, 22), BlockIds.Coal);
-            VoxelWorldBootstrap.RequestEdit(_em, new int3(41, Floor + 1, 22), BlockIds.Gold);
+            for (int z = 22; z < 26; z++)
+            {
+                VoxelWorldBootstrap.RequestEdit(_em, new int3(40, Floor, z), BlockIds.Iron);
+                VoxelWorldBootstrap.RequestEdit(_em, new int3(41, Floor, z), BlockIds.Stone);
+                VoxelWorldBootstrap.RequestEdit(_em, new int3(40, Floor + 1, z), BlockIds.Coal);
+                VoxelWorldBootstrap.RequestEdit(_em, new int3(41, Floor + 1, z), BlockIds.Gold);
+            }
             Tick();
-            Assert.IsTrue(ConstructionApi.SubmitDig(_em, new int3(40, Floor, 22), new int3(41, Floor + 1, 22), out Entity site).Ok);
+            Assert.IsTrue(ConstructionApi.SubmitDig(_em, new int3(40, Floor, 22), new int3(41, Floor + 1, 25), out Entity site).Ok);
             Entity miner = Villager(new int3(30, Floor, 22), Profession.Miner);
             for (int tick = 0; tick < 2000; tick++)
             {
@@ -185,7 +207,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(1, InStock(Item.IronOre), "the iron vein gives iron ore");
             Assert.AreEqual(1, InStock(Item.Coal));
             Assert.AreEqual(1, InStock(Item.GoldOre));
-            Assert.AreEqual(0, InStock(Item.Stone), "plain rock gives a stone only every 48 blocks (one dug here)");
+            Assert.AreEqual(0, InStock(Item.Stone), "plain rock gives a stone only every 48 blocks (four dug here)");
         }
 
         [Test]
@@ -223,8 +245,8 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 48; i++) if (credit.GiveBack(Item.Stone)) built++;
             Assert.AreEqual(2, rock);
             Assert.AreEqual(2, built);
-            Assert.AreEqual(1, VillagerSystem.BlocksPerDrop(BlockIds.Iron));
-            foreach (var pair in new[] { (BlockIds.LooseStone, 4), (BlockIds.Log, 12), (BlockIds.Stone, 48) })
+            Assert.AreEqual(4, VillagerSystem.BlocksPerDrop(BlockIds.Iron));
+            foreach (var pair in new[] { (BlockIds.Copper, 4), (BlockIds.LooseStone, 4), (BlockIds.Log, 12), (BlockIds.Stone, 48) })
             {
                 Item item = VillagerSystem.DropFor(pair.Item1).Value;
                 int ratio = VillagerSystem.BlocksPerDrop(pair.Item1);

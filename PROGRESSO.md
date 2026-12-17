@@ -7,11 +7,11 @@ Antes de avançar nos sistemas maiores dos horizontes, acompanhar aqui os proble
 - [x] Controle direto pela ficha em “Ir até…”. Um combatente próximo socorre a carroça. A ordem respeita o acesso e preserva sono, refeições, atendimento, comércio na barraca e fabricação em andamento. Passaram 13 testes de deslocamento e postos.
 - [x] Construção · melhorar material e faces do projeto, eliminar cintilação no chão, aplicar V antes e durante a obra, conferir espaço de móveis desenhados e limpar a marcação sob objetos e zonas.
 - [x] Primeiro ataque adiado para o dia 2, com pausa e aviso de chegada. Só o chefe pode tomar o estandarte e causar a derrota.
-- [ ] Estoques e baús · organizar e agrupar pilhas, transportar até cinco unidades por tipo e avaliar até três tipos por viagem.
+- [x] Organizar pilhas nos estoques e baús preserva custo e deterioração. Toras, pedra e minério vão em lotes de até cinco, ou oito com carrinho. Cargas mistas seguem em avaliação.
 - [ ] Prioridades · selecionar coleta em área, interromper trabalho comum em segurança e permitir priorizar obra, instalação, produção e socorro.
 - [x] Móveis de projeto já entram na fila de produção ao confirmar a casa. Verificação de paredes, portas, janelas e peças vizinhas. Passaram 35 testes de obras e produção.
 - [ ] Móveis restantes e bancadas · transformar colocação em pedido de fabricação pelo profissional e instalação da peça pronta. Conferir bancadas e evitar dependência circular da primeira bancada.
-- [ ] Mineração · reduzir frequência, tamanho e rendimento dos veios, inclusive cobre e carvão.
+- [x] Mineração · chance base dos veios reduzida em 40%, veios menores e uma unidade a cada quatro blocos de minério. Em duas sementes de teste, minério ocupou 0,90% e 0,62% da rocha.
 - [x] Lobos recuam entre mordidas. Moradores reagem com coragem a partir de 50 ou tentam fugir. Um aviso vermelho pausa a simulação no início da agressão. Falta testar o aviso em uma partida longa.
 - [ ] Retomar horizontes maiores depois da fila, com validação por etapa.
 
