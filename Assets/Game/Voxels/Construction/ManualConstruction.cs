@@ -43,12 +43,24 @@ namespace Hearth.Voxels.Construction
                 if (e == added) continue;
                 var candidate = em.GetComponentData<ConstructionSite>(e);
                 if (candidate.Draft != fresh.Draft || candidate.Status == SiteStatus.Complete) continue;
+                if (em.HasComponent<BuildingSpec>(e))
+                {
+                    RoomSpec room = em.GetComponentData<BuildingSpec>(e).Room;
+                    bool inside = true;
+                    foreach (var t in em.GetBuffer<BuildTask>(added, true))
+                    {
+                        int2 margin = t.Stage == BuildStage.Roof ? new int2(1) : int2.zero;
+                        if (math.any(t.Voxel.xz < room.Corner.xz - margin) ||
+                            math.any(t.Voxel.xz >= room.Corner.xz + room.Size + margin)) { inside = false; break; }
+                    }
+                    if (!inside) continue;
+                }
                 bool touches = false;
                 foreach (BuildTask t in em.GetBuffer<BuildTask>(e, true))
                     if (near.Contains(t.Voxel)) { touches = true; break; }
                 if (!touches) continue;
                 if (owner == Entity.Null) owner = e;
-                else if (fresh.Draft) Append(em, owner, e);
+                else if (fresh.Draft && !em.HasComponent<BuildingSpec>(e) && Untouched(em, e) && Untouched(em, owner)) Append(em, owner, e);
             }
             if (owner == Entity.Null) return added;
             Append(em, owner, added);
@@ -75,6 +87,36 @@ namespace Hearth.Voxels.Construction
             site.Version++;
             em.SetComponentData(owner, site);
             em.DestroyEntity(source);
+        }
+
+        // Keep the hand-drawn tasks. The room metadata enables the existing doors, windows,
+        // cutaway, naming and finished-house sheet without redrawing the player's plan.
+        static void RecognizeRoom(EntityManager em, Entity site, WallSegment segment)
+        {
+            int3 top = segment.A + new int3(0, segment.Height - 1, 0);
+            if (em.HasComponent<BuildingSpec>(site) || em.GetBuffer<ManualWall>(site).Length < 4 ||
+                !RoofFootprint(em, top, out int3 lo, out int3 hi)) return;
+            int2 size = hi.xz - lo.xz + 1;
+            if (math.any(size < RoomSpec.MinDrag)) return;
+            RoomSpec room = new RoomSpec
+            {
+                Corner = lo - new int3(0, segment.Height, 0), Size = size, WallHeight = segment.Height,
+                Wall = segment.Block, Foundation = BlockIds.Stone, Floor = BlockIds.Planks,
+                RoofStyle = RoofStyle.None, Roof = BlockIds.RoofTiles, DoorSide = -1
+            };
+            foreach (ManualWall w in em.GetBuffer<ManualWall>(site, true))
+            {
+                var edge = w.Segment;
+                if (edge.A.y != segment.A.y || edge.Height != segment.Height) return;
+                if (edge.A.z == edge.B.z && edge.A.z == lo.z) room.Wall = edge.Block;
+                else if (edge.A.z == edge.B.z && edge.A.z == hi.z) room.Wall2 = edge.Block;
+                else if (edge.A.x == edge.B.x && edge.A.x == hi.x) room.Wall1 = edge.Block;
+                else if (edge.A.x == edge.B.x && edge.A.x == lo.x) room.Wall3 = edge.Block;
+                else return;
+            }
+            foreach (var t in em.GetBuffer<BuildTask>(site, true))
+                if (t.Resurface) { room.Floor = t.Block; break; }
+            em.AddComponentData(site, new BuildingSpec { Room = room, Storeys = 1 });
         }
 
         // A click can cover a closed rectangular shell. An open or irregular plan still uses drag.

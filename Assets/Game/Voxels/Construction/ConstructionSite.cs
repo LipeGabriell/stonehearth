@@ -357,6 +357,7 @@ namespace Hearth.Voxels.Construction
                 var wall = new WallSegment { A = a, B = b, Height = height, Block = block };
                 site = JoinManual(em, site);
                 em.GetBuffer<ManualWall>(site).Add(new ManualWall { Segment = wall });
+                RecognizeRoom(em, site, wall);
             }
             plan.Dispose();
             return check;
@@ -716,7 +717,20 @@ namespace Hearth.Voxels.Construction
             var plan = new NativeList<PlannedVoxel>(256, Allocator.Temp);
             BuildPlanner.Roof(spec, plan);
             PlanCheck check = Submit(em, plan, out site, builders);
-            if (check.Ok) site = JoinManual(em, site);
+            if (check.Ok)
+            {
+                site = JoinManual(em, site);
+                if (em.HasComponent<BuildingSpec>(site))
+                {
+                    var house = em.GetComponentData<BuildingSpec>(site);
+                    if (house.Room.Size.Equals(spec.Size) && house.Room.Corner.xz.Equals(spec.Corner.xz))
+                    {
+                        house.Room.Roof = spec.Roof;
+                        house.Room.RoofStyle = spec.RoofStyle;
+                        em.SetComponentData(site, house);
+                    }
+                }
+            }
             plan.Dispose();
             return check;
         }

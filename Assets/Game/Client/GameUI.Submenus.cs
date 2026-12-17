@@ -356,12 +356,12 @@ namespace Hearth.Client
             var list = new List<BuildTool?>();
             void Add(string key, string label, string icon, Tool tool, string tip, System.Action setup = null, string shortcut = null) =>
                 list.Add(new BuildTool { Key = key, Label = label, Icon = icon, Tool = tool, Tip = tip, Setup = setup, Shortcut = shortcut });
-            Add("comodo", "Cômodo", "icons/house", Tool.House, "Arraste no chão: piso, paredes e telhado juntos", () => t.HouseStoreys = 1);
+            Add("comodo", "Cômodo", "icons/house", Tool.House, "Arraste para definir o tamanho.", () => t.HouseStoreys = 1);
             Add("sobrado", "Sobrado", "icons/house", Tool.House, "Arraste: dois andares com escada dentro", () => t.HouseStoreys = 2);
-            Add("telhado", "Telhado", "icons/telhado", Tool.Roof, "Arraste sobre o topo das paredes");
+            Add("telhado", "Telhado", "icons/telhado", Tool.Roof, "Clique no topo para cobrir o cômodo ou arraste para definir a área.");
             list.Add(null);
-            Add("parede", "Parede", "icons/parede", Tool.Wall, "Clique onde começa e em cada quina; botão direito termina");
-            Add("piso", "Piso", "icons/bloco", Tool.Floor, "Arraste: o chão vira piso");
+            Add("parede", "Parede", "icons/parede", Tool.Wall, "Clique em cada quina. Botão direito encerra.");
+            Add("piso", "Piso", "icons/bloco", Tool.Floor, "Arraste sobre o chão para marcar a área.");
             Add("degraus", "Escadaria", "icons/escada", Tool.Stairs, "Clique onde começa; R gira");
             list.Add(null);
             Add("porta", "Porta", "icons/porta", Tool.AddOpening, "Clique numa parede (pronta ou em planta)", () => t.OpeningIsWindow = false);
@@ -406,7 +406,8 @@ namespace Hearth.Client
             ToolController tools = ToolController.Instance;
             ColonyStock stock = Colony.Stock(em);
             VisualElement panel = HudPanel(Cozy.Column(), 10f, 10f);
-            panel.style.width = 408;
+            panel.style.width = 456;
+            panel.style.minHeight = 0;
             panel.Add(Cozy.SectionHead("Construir"));
 
             // The tool strip.
@@ -423,7 +424,7 @@ namespace Hearth.Client
             void NewGroup()
             {
                 box = Cozy.Column();
-                box.style.width = 184;
+                box.style.width = 198;
                 box.style.marginBottom = 6;
                 box.style.backgroundColor = Cozy.Moldura;
                 box.style.paddingLeft = box.style.paddingRight = 5;
@@ -452,18 +453,19 @@ namespace Hearth.Client
                 Label name = Cozy.Txt(tool.Key == "escada" ? "Esc. de mão" : tool.Label, 10f, on ? Cozy.Mel : Cozy.Creme);
                 name.pickingMode = PickingMode.Ignore;
                 b.Add(name);
-                b.tooltip = tool.Label + "\n" + tool.Tip + (string.IsNullOrEmpty(tool.Shortcut) ? "" : $" ({tool.Shortcut})");
+                b.tooltip = tool.Tip + (string.IsNullOrEmpty(tool.Shortcut) ? "" : $" ({tool.Shortcut})");
                 row.Add(b);
             }
-            panel.Add(bar);
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.style.flexGrow = 1;
+            scroll.style.minHeight = 0;
+            scroll.Add(bar);
+            panel.Add(scroll);
 
             // The palette of the chosen tool.
-            if (current.HasValue) panel.Add(BuildPalette(current.Value, tools, stock));
+            if (current.HasValue) scroll.Add(BuildPalette(current.Value, tools, stock));
 
             // The blueprint along the bottom.
-            var push = new VisualElement();
-            push.style.flexGrow = 1;
-            panel.Add(push);
             panel.Add(ProjectBar(em));
             Dock(panel);
         }
@@ -615,6 +617,7 @@ namespace Hearth.Client
             Label tip = Cozy.Txt(tool.Tip, 11f, Cozy.CremeSuave);
             tip.style.whiteSpace = WhiteSpace.Normal;
             tip.style.flexShrink = 1;
+            tip.style.marginLeft = 10;
             title.Add(tip);
             box.Add(title);
 
@@ -623,7 +626,7 @@ namespace Hearth.Client
             void RoofShape()
             {
                 RoofStyle[] styles = { RoofStyle.Gable, RoofStyle.Hip, RoofStyle.Flat, RoofStyle.None };
-                box.Add(PaletteRow("Telhado", Cozy.Seg(new[] { "Duas águas", "Quatro águas", "Plano", "Nenhum" }, System.Array.IndexOf(styles, tools.HouseRoof),
+                box.Add(PaletteRow("Telhado", Cozy.Seg(new[] { "2 águas", "4 águas", "Plano", "Sem teto" }, System.Array.IndexOf(styles, tools.HouseRoof),
                     i => { ToolController.Instance.HouseRoof = styles[i]; OpenSubmenu("construir"); }, small: true)));
             }
             void RoofCover()
@@ -633,7 +636,7 @@ namespace Hearth.Client
             }
             void Walls() => box.Add(PaletteRow("Paredes", Swatches(WallMaterials, tools.HouseWall, stock, b => { ToolController.Instance.HouseWall = b; OpenSubmenu("construir"); })));
             void Floors() => box.Add(PaletteRow("Piso", Swatches(FloorMaterials, tools.FloorMaterial, stock, b => { ToolController.Instance.FloorMaterial = b; OpenSubmenu("construir"); })));
-            void Note(string text) => box.Add(PaletteRow("", Cozy.Txt(text, 11f, Cozy.CremeSuave)));
+            void Note(string text) => box.Add(Cozy.Txt(text, 11f, Cozy.CremeSuave, wrap: true));
 
             switch (tool.Key)
             {
@@ -653,7 +656,7 @@ namespace Hearth.Client
                     var sidesRow = PaletteRow("Lados abertos", sides);
                     sidesRow.tooltip = "Clique num lado para deixá-lo aberto (varanda, galpão)";
                     box.Add(sidesRow);
-                    Note(tool.Key == "sobrado" ? $"Lado maior de {tools.HouseWallHeight + 3} a {RoomSpec.MaxDrag} blocos (cabe a escada)" : $"De {RoomSpec.MinDrag} a {RoomSpec.MaxDrag} blocos por lado. Depois, clique na planta para mudar tamanho e material.");
+                    Note(tool.Key == "sobrado" ? $"Lado maior de {tools.HouseWallHeight + 3} a {RoomSpec.MaxDrag} blocos (cabe a escada)" : $"De {RoomSpec.MinDrag} a {RoomSpec.MaxDrag} blocos por lado.");
                     break;
                 }
                 case "telhado":

@@ -412,10 +412,6 @@ namespace Hearth.Client
             // The cave mouths' first stretch shows from outside from now on (not while the spot is
             // chosen: nothing underground gives the land away before then).
             Exploration.SeeCaveMouths(em);
-            // No tutorial panel to start with (the game shows no descriptive lines); Metas can show it.
-            GuideState guides = Guides.Of(em);
-            guides.TutorialDismissed = true;
-            Guides.Set(em, guides);
             if (_slot >= 0) StartCoroutine(FirstSave()); // so the world is there, with its picture, from the start
             // As in Stonehearth: the new village is named as its banner goes in.
             if (glide) _ui.OpenVillage();

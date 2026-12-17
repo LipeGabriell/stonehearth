@@ -1,5 +1,29 @@
 # Aconchego (nome provisório)
 
+## Primeira casa, peça por peça
+
+1. Aperte **B** e deixe **Projeto** ativo. Escolha **Piso** e arraste um retângulo de pelo menos 5 × 5 blocos.
+2. Em **Parede**, clique nas quatro quinas e volte à primeira. O botão direito encerra o traçado.
+3. Marque **Porta** no meio de uma parede. Para uma janela, deixe espaço entre a abertura e a quina.
+4. Com **Telhado**, clique no alto de uma parede para cobrir o retângulo ou arraste entre quinas para ajustar a área.
+5. Confira os materiais e clique em **Construir**. Os moradores precisam de material no estoque, acesso ao local e permissão de construir. Clique na planta para ver o andamento ou um bloqueio.
+
+O modo **Direto** libera o trabalho ao confirmar cada parte. Para revisar uma casa inteira antes de gastar material, prefira **Projeto**.
+
+## Caça
+
+Selecione um cervo ou coelho. **Abater** fica visível mesmo sem caçador. Designe um morador para o ofício e permita o trabalho dele para liberar a ordem. A pele precisa passar pelo curtidor.
+
+## Quando a vila crescer
+
+- **Cidade → Mapa** mostra as regiões conhecidas. Envie o cartógrafo para explorar, clique nos povoados ou procure uma entrada de caverna no Diário de exploração.
+- Em **Cidade → Geral**, funde um posto em uma região mapeada. Reserve 12 toras, um carrinho de mão e comida. Designe moradores e acompanhe o retorno da carga.
+- Para desbloquear o **Centro Regional**, mantenha duas cidades satélites conectadas e seguras, alcance a pontuação indicada e construa o marco necessário.
+- A seca de verão desacelera os campos sem água. Mantenha um canal abastecido. Se o rebanho adoecer, confira o alimento no cercado e o tratamento disponível na ficha.
+- Se o chefe orc ocupar o estandarte por 12 segundos, a vila cai. Em **Defesa**, a ordem **Expulsar orcs** leva os combatentes disponíveis para fora da vila por meio dia.
+
+
+
 Uma vila voxel tranquila: aldeões com profissões constroem, plantam, cozinham e negociam com cidades vizinhas.
 
 ## Como abrir

@@ -81,6 +81,7 @@ namespace Hearth.Village
         }
         [Serializable] public class TaskDto { public V3 v; public int block, stage; public bool done, resurface; }
         [Serializable] public class TowerDto { public V3 b; public int h; }
+        [Serializable] public class OpeningDto { public V3 cell; public byte orientation; public bool door; }
         [Serializable] public class WallDto { public V3 a, b; public int height, block; }
         [Serializable] public class SiteDto
         {
@@ -92,7 +93,7 @@ namespace Hearth.Village
             public bool complete; public string name; public int storeys;
             /// <summary>Furniture in the plan: kind, anchor, orientation.</summary>
             public List<PartDto> fixtures = new List<PartDto>();
-            public bool manual; public List<WallDto> walls;
+            public bool manual; public List<WallDto> walls; public List<OpeningDto> openings;
             public bool refund; public bool hasWall; public V3 wallA, wallB; public int wallHeight, wallBlock;
             public List<TaskDto> tasks = new List<TaskDto>(); public List<TowerDto> towers = new List<TowerDto>();
         }
@@ -475,6 +476,12 @@ namespace Hearth.Village
                 // A finished house stays an entity (its name, its beds, its window): kept without its work.
                 if (s.Status == SiteStatus.Complete && !em.HasComponent<BuildingSpec>(e)) continue;
                 var sd = new SiteDto { builders = s.Builders, seconds = s.SecondsPerVoxel, mining = s.Mining, total = s.Total, refund = s.Refund, draft = s.Draft };
+                if (em.HasBuffer<SiteOpening>(e))
+                {
+                    sd.openings = new List<OpeningDto>();
+                    foreach (SiteOpening o in em.GetBuffer<SiteOpening>(e))
+                        sd.openings.Add(new OpeningDto { cell = new V3(o.Cell), orientation = o.Orientation, door = o.Door });
+                }
                 if (em.HasBuffer<ManualWall>(e))
                 {
                     sd.manual = true;
@@ -936,6 +943,12 @@ namespace Hearth.Village
                 {
                     DynamicBuffer<SiteFixture> fixtures = em.AddBuffer<SiteFixture>(site);
                     foreach (PartDto f in s.fixtures) fixtures.Add(new SiteFixture { Kind = (PartKind)f.kind, Anchor = f.anchor.I, Orientation = (byte)f.orientation });
+                }
+                if (s.openings != null && s.openings.Count > 0)
+                {
+                    var openings = em.AddBuffer<SiteOpening>(site);
+                    foreach (var o in s.openings)
+                        openings.Add(new SiteOpening { Cell = o.cell.I, Orientation = o.orientation, Door = o.door });
                 }
                 if (s.manual)
                 {

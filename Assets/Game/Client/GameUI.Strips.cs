@@ -325,6 +325,16 @@ namespace Hearth.Client
                 toll.tooltip = $"Paga {Defense.TollCoins} moedas aos orcs para adiar o ataque. Tesouro: {treasury.Coins}.";
                 actions.Add(toll);
             }
+            if (!warning && em.HasComponent<OrcCamp>(colony) && em.GetComponentData<OrcCamp>(colony) is { Built: true, Cleared: false })
+            {
+                Button clear = Cozy.Button($"Expulsar orcs · força {Defense.ClearanceStrength(em)}", () =>
+                {
+                    if (!Defense.ClearCamp(Em, out string why)) ToolController.Instance.Message = Capital(why) + ".";
+                    OpenSubmenu("defesa");
+                }, Cozy.CreamDark, 11f);
+                clear.tooltip = "Os combatentes saem por 12 h. Se vencerem, a região fica livre e os prisioneiros voltam.";
+                actions.Add(clear);
+            }
             List<Entity> captives = Defense.Captives(em);
             if (captives.Count > 0)
             {

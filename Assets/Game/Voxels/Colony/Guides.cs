@@ -30,10 +30,10 @@ namespace Hearth.Village
 
         public static readonly Entry[] Steps =
         {
-            new Entry { Title = "Dê um ofício", Text = "Abra a ficha de um morador e escolha um ofício. Todos já podem cortar árvores, minerar, construir e carregar; você decide o que cada um aceita fazer." },
-            new Entry { Title = "Marque árvores", Text = "Em Colher › Cortar árvores, arraste sobre as árvores. Qualquer morador autorizado a cortar pode derrubá-las e levar as toras ao estoque." },
-            new Entry { Title = "Plante um campo", Text = "Em Zonas › Campo de trigo, arraste num chão de terra: o fazendeiro planta e colhe." },
-            new Entry { Title = "Planeje uma casa", Text = "Em Construir, escolha uma casa e clique no chão: os moradores trazem o material e levantam as paredes." },
+            new Entry { Title = "Escolha um fazendeiro", Text = "Na ficha de um morador, escolha o ofício de fazendeiro." },
+            new Entry { Title = "Junte madeira", Text = "Marque árvores para cortar. As toras servem para erguer a primeira casa." },
+            new Entry { Title = "Prepare a primeira safra", Text = "Marque um campo na terra. Perto da água, ele resiste melhor à seca." },
+            new Entry { Title = "Erga um abrigo", Text = "Desenhe o piso e feche as paredes. Clique no alto com Telhado e confirme em Construir." },
         };
 
         public static readonly Entry[] All =
@@ -74,11 +74,12 @@ namespace Hearth.Village
         {
             switch (step)
             {
-                case 0: return SomeVillager(em, v => v.Profession != Profession.Worker);
+                case 0: return SomeVillager(em, v => v.Profession == Profession.Farmer);
                 case 1:
                 {
                     Entity colony = Colony.Ensure(em);
-                    if (em.HasBuffer<HarvestOrder>(colony) && em.GetBuffer<HarvestOrder>(colony).Length > 0) return true;
+                    if (em.HasBuffer<HarvestOrder>(colony))
+                        foreach (var order in em.GetBuffer<HarvestOrder>(colony)) if (order.Kind == HarvestKind.Tree) return true;
                     return Colony.Stock(em).Get(Item.Log) > 10;
                 }
                 case 2: return Any<Field>(em);
@@ -86,7 +87,7 @@ namespace Hearth.Village
                 {
                     using var q = em.CreateEntityQuery(typeof(ConstructionSite));
                     using var sites = q.ToComponentDataArray<ConstructionSite>(Allocator.Temp);
-                    foreach (ConstructionSite s in sites) if (!s.Mining) return true;
+                    foreach (ConstructionSite s in sites) if (!s.Mining && !s.Refund && !s.Draft && s.Total >= 12) return true;
                     return false;
                 }
             }

@@ -332,6 +332,7 @@ namespace Hearth.Client
             panel.style.flexGrow = 1;
             _dock.Add(panel);
             _dock.style.display = DisplayStyle.Flex;
+            if (_bulletins != null) _bulletins.style.left = 480;
         }
 
         void OnCommand(string id)
@@ -381,6 +382,7 @@ namespace Hearth.Client
             _submenu.style.display = DisplayStyle.Flex;
             _dock.Clear();
             _dock.style.display = DisplayStyle.None;
+            if (_bulletins != null) _bulletins.style.left = 10;
             switch (kind)
             {
                 case "zonas": ZonesMenu(); return;
@@ -408,7 +410,7 @@ namespace Hearth.Client
                         ToolController.Instance.HouseStoreys = 2;
                         UseTool(Tool.House);
                     });
-                    AddSubButton("Telhado (arraste sobre as paredes)", "icons/house", false, "", () => UseTool(Tool.Roof));
+                    AddSubButton("Telhado", "icons/house", false, "", () => UseTool(Tool.Roof));
                     {
                         // The roof's shape, for new rooms and for the roof tool.
                         var roofs = Cozy.Column();
@@ -532,13 +534,6 @@ namespace Hearth.Client
                                 if (!Defense.PayToll(Em, out string why)) ToolController.Instance.Message = "Não deu: " + why + ".";
                                 OpenSubmenu("defesa");
                             }, "Paga o pedágio dos orcs e adia o ataque por 2 dias.");
-                    Entity home = Colony.Ensure(Em);
-                    if (Em.HasComponent<OrcCamp>(home) && Em.GetComponentData<OrcCamp>(home) is { Built: true, Cleared: false })
-                        AddSubButton($"Expulsar orcs · força {Defense.ClearanceStrength(Em)}", "icons/people", false, "", () =>
-                        {
-                            if (!Defense.ClearCamp(Em, out string why)) ToolController.Instance.Message = "O grupo ficou na vila porque " + why + ".";
-                            OpenSubmenu("defesa");
-                        }, "Todos os combatentes disponíveis saem por 12 h. Se vencerem, a região fica livre e os prisioneiros voltam.");
                     // Villagers held at the orc camp: a ransom each, or the fighters to fetch them all.
                     List<Entity> captives = Defense.Captives(Em);
                     if (captives.Count > 0)
@@ -633,6 +628,7 @@ namespace Hearth.Client
         {
             _submenu.style.display = DisplayStyle.None;
             if (_dock != null) { _dock.Clear(); _dock.style.display = DisplayStyle.None; }
+            if (_bulletins != null) _bulletins.style.left = 10;
             _submenuKind = "";
         }
 
@@ -1937,11 +1933,19 @@ namespace Hearth.Client
             _tutorial.style.display = step < 0 ? DisplayStyle.None : DisplayStyle.Flex;
             if (step < 0) return;
             Guides.Entry e = Guides.Steps[step];
-            _tutorial.Add(Cozy.Text($"Primeiros passos {step + 1}/{Guides.Steps.Length}: {e.Title}", 13f, Cozy.WoodDark, bold: true));
+            _tutorial.Add(Cozy.Text($"{step + 1}/{Guides.Steps.Length}  ·  {e.Title}", 13f, Cozy.WoodDark, bold: true));
             Label text = Cozy.Text(e.Text, 12f, Cozy.Ink);
             text.style.whiteSpace = WhiteSpace.Normal;
-            _tutorial.Add(text);
-            Button away = Cozy.Button("Dispensar o tutorial", () =>
+            if (step != 0) _tutorial.Add(text);
+            var actions = Cozy.Row(6);
+            string label = step switch { 0 => "Moradores", 1 => "Cortar árvores", 2 => "Marcar campo", _ => "Construir" };
+            actions.Add(Cozy.Button(label, () =>
+            {
+                if (step == 0) OpenWindow("moradores", "Lista");
+                else if (step == 3) OpenSubmenu("construir");
+                else UseTool(step == 1 ? Tool.Chop : Tool.Field);
+            }, Cozy.Honey, 12f));
+            Button away = Cozy.Button("Dispensar", () =>
             {
                 GuideState s = Guides.Of(Em);
                 s.TutorialDismissed = true;
@@ -1950,7 +1954,8 @@ namespace Hearth.Client
             }, Cozy.CreamDark, 11f);
             away.style.alignSelf = Align.FlexEnd;
             away.style.marginTop = 4;
-            _tutorial.Add(away);
+            actions.Add(away);
+            _tutorial.Add(actions);
         }
 
         VisualElement _encounter;

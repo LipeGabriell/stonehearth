@@ -108,7 +108,7 @@ namespace Hearth.Client
             }
 
             // A blueprint not begun: its walls and roof can still change.
-            if (house && s.Draft && ConstructionApi.Untouched(em, site))
+            if (house && !em.HasBuffer<ManualWall>(site) && s.Draft && ConstructionApi.Untouched(em, site))
             {
                 RoomSpec room = spec.Room;
                 Button resize = Cozy.Button("Mudar tamanho", () =>

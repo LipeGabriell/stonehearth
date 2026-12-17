@@ -438,6 +438,7 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void ManualHouse_OnePlan_SnapsToWallAndRequiresWorkers()
         {
+            RaidWorld(new int3(19, Floor, 24));
             int3 a = new int3(27, Floor, 22);
             int3 b = a + new int3(5, 0, 0);
             int3 c = b + new int3(0, 0, 5);
@@ -448,23 +449,32 @@ namespace Hearth.Voxels.Tests
             try
             {
                 Assert.IsTrue(ConstructionApi.SubmitFloor(_em, a - down, c - down, BlockIds.Planks, out site).Ok);
-                Assert.IsTrue(ConstructionApi.SubmitWall(_em, a, b, 3, BlockIds.Planks, out Entity first).Ok);
-                Assert.IsTrue(ConstructionApi.SubmitWall(_em, b, c, 3, BlockIds.Planks, out Entity second).Ok);
+                Assert.IsTrue(ConstructionApi.SubmitWall(_em, a, b, 5, BlockIds.Planks, out Entity first).Ok);
+                Assert.IsTrue(ConstructionApi.SubmitWall(_em, b, c, 5, BlockIds.Planks, out Entity second).Ok);
                 Assert.AreEqual(site, first);
                 Assert.AreEqual(site, second);
-                Assert.AreEqual(36 + 33, _em.GetBuffer<BuildTask>(site).Length, "one shared corner");
+                Assert.AreEqual(36 + 55, _em.GetBuffer<BuildTask>(site).Length, "one shared corner");
                 Assert.IsTrue(ConstructionApi.PlannedTop(_em, (float3)a + new float3(.5f, 9, .5f), new float3(0,-1,0), 20, out var hit));
-                Assert.AreEqual(a.y + 2, hit.Voxel.y);
+                Assert.AreEqual(a.y + 4, hit.Voxel.y);
                 Assert.IsFalse(ConstructionApi.RoofFootprint(_em, hit.Voxel, out _, out _));
                 int3 d = a + c - b;
-                Assert.IsTrue(ConstructionApi.SubmitWall(_em, c, d, 3, BlockIds.Planks, out _).Ok);
-                Assert.IsTrue(ConstructionApi.SubmitWall(_em, d, a, 3, BlockIds.Planks, out _).Ok);
+                Assert.IsTrue(ConstructionApi.SubmitWall(_em, c, d, 5, BlockIds.Planks, out _).Ok);
+                Assert.IsTrue(ConstructionApi.SubmitWall(_em, d, a, 5, BlockIds.Planks, out _).Ok);
                 Assert.IsTrue(ConstructionApi.RoofFootprint(_em, hit.Voxel, out var lo, out var hi));
                 Assert.AreEqual(a.xz, lo.xz);
                 Assert.AreEqual(c.xz, hi.xz);
+                int3 door = a + new int3(2, 1, 0);
+                Assert.IsTrue(ConstructionApi.TryBuildingAt(_em, door, out var house));
+                Assert.IsTrue(ConstructionApi.SubmitOpening(_em, house, door, true, out Entity frame).Ok);
+                Assert.AreEqual(site, frame);
                 var roof = RoomSpec.RoofOver(a, c, hit.Voxel.y, RoofStyle.Flat, BlockIds.RoofTiles, BlockIds.Planks);
                 Assert.IsTrue(ConstructionApi.SubmitRoof(_em, roof, out Entity cover).Ok);
                 Assert.AreEqual(site, cover);
+                var snapshot = GameSave.Capture(_em);
+                Assert.AreEqual(1, snapshot.sites.Count);
+                Assert.AreEqual(4, snapshot.sites[0].walls.Count);
+                Assert.IsTrue(snapshot.sites[0].openings[0].door);
+                Assert.IsTrue(snapshot.sites[0].hasRoom);
                 Assert.AreEqual(1, ConstructionApi.Drafts(_em, null));
             }
             finally { ConstructionApi.Drafting = false; }
@@ -478,7 +488,7 @@ namespace Hearth.Voxels.Tests
                 FeedAndRest(worker);
                 Tick();
                 foreach (var t in _em.GetBuffer<BuildTask>(site))
-                    if (t.Done)
+                    if (t.Done && t.Resurface)
                     {
                         int3 delta = t.Voxel - _em.GetComponentData<VillagerBody>(worker).Feet;
                         Assert.LessOrEqual(math.cmax(math.abs(delta.xz)), CharacterScale.ReachRadius);
@@ -486,6 +496,17 @@ namespace Hearth.Voxels.Tests
                     }
             }
             Assert.Fail("the worker never placed a block");
+        }
+
+        [Test]
+        public void StartingGrainDoesNotCountAsAHarvest()
+        {
+            Stock(Item.Grain, 8);
+            Tick();
+            Assert.IsFalse(Milestones.Met(_em, 2));
+            Entity farmer = Villager(new int3(24, Floor, 24), Profession.Farmer);
+            Deeds.Add(_em, farmer, DeedKind.Harvested);
+            Assert.IsTrue(Milestones.Met(_em, 2));
         }
 
         [Test]
@@ -1659,9 +1680,14 @@ namespace Hearth.Voxels.Tests
             Stock(Item.Stone, 150);
             var spec = RoomSpec.Cottage(new int3(26, Floor, 20));
             spec.Size = new int2(7, 7);
+            // Fixture only: the window test starts with an already built, empty house.
+            Entity owner = Colony.Ensure(_em);
+            ColonyRules rules = _em.GetComponentData<ColonyRules>(owner);
+            _em.SetComponentData(owner, new ColonyRules { VillagersDoTheWork = false });
             Assert.IsTrue(ConstructionApi.SubmitRoom(_em, spec, out Entity site, builders: 4).Ok);
             for (int tick = 0; tick < 6000 && _em.GetComponentData<ConstructionSite>(site).Status != SiteStatus.Complete; tick++)
                 Tick();
+            _em.SetComponentData(owner, rules);
             Assert.AreEqual(SiteStatus.Complete, _em.GetComponentData<ConstructionSite>(site).Status);
             Tick(2);
             var windows = new List<Entity>();
@@ -2639,9 +2665,14 @@ namespace Hearth.Voxels.Tests
             Stock(Item.Stone, 150);
             var spec = RoomSpec.Cottage(new int3(26, Floor, 20));
             spec.Size = new int2(7, 7);
+            // Fixture only: the window test starts with an already built, empty house.
+            Entity owner = Colony.Ensure(_em);
+            ColonyRules rules = _em.GetComponentData<ColonyRules>(owner);
+            _em.SetComponentData(owner, new ColonyRules { VillagersDoTheWork = false });
             Assert.IsTrue(ConstructionApi.SubmitRoom(_em, spec, out Entity site, builders: 4).Ok);
             for (int tick = 0; tick < 6000 && _em.GetComponentData<ConstructionSite>(site).Status != SiteStatus.Complete; tick++)
                 Tick();
+            _em.SetComponentData(owner, rules);
             Tick(2);
             RoomSpec house = _em.GetComponentData<BuildingSpec>(site).Room;
             int Parts(PartKind kind)
