@@ -142,6 +142,47 @@ namespace Hearth.Client
             return band;
         }
 
+        void AddResidentArrows(EntityManager em, Entity current, VisualElement band, VisualElement bust)
+        {
+            using var query = em.CreateEntityQuery(typeof(Villager), typeof(VillagerNeeds));
+            using var all = query.ToEntityArray(Allocator.Temp);
+            var residents = new List<(Entity Id, string Name)>();
+            foreach (Entity id in all)
+            {
+                Villager person = em.GetComponentData<Villager>(id);
+                if (!person.IsTrader) residents.Add((id, person.Name.ToString()));
+            }
+            if (residents.Count < 2) return;
+            residents.Sort((a, b) =>
+            {
+                int order = System.StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
+                return order != 0 ? order : a.Id.Index.CompareTo(b.Id.Index);
+            });
+            int index = residents.FindIndex(p => p.Id == current);
+            if (index < 0) return;
+
+            Button Arrow(string symbol, int step)
+            {
+                var target = residents[(index + step + residents.Count) % residents.Count];
+                Button button = Cozy.Btn(symbol, () =>
+                {
+                    if (!Em.Exists(target.Id)) { RenderWindow(); return; }
+                    ColonyRenderSystem.Selected = target.Id;
+                    _refresh = 0f;
+                    RenderWindow();
+                });
+                button.name = step < 0 ? "resident-prev" : "resident-next";
+                button.tooltip = (step < 0 ? "Anterior · " : "Próximo · ") + target.Name;
+                button.style.width = 32;
+                button.style.paddingLeft = button.style.paddingRight = 0;
+                button.style.marginRight = step < 0 ? 6 : 14;
+                return button;
+            }
+            bust.style.marginRight = 6;
+            band.Insert(0, Arrow("◀", -1));
+            band.Insert(2, Arrow("▶", 1));
+        }
+
         VisualElement SheetIdentity(EntityManager em, Entity v, in Villager villager, in VillagerNeeds needs)
         {
             VisualElement bust = Portraits.Element(villager.VisualLook, villager.Profession, 80f, villager.IsTrader);
@@ -162,6 +203,7 @@ namespace Hearth.Client
                 who.Add(chips);
                 return band;
             }
+            AddResidentArrows(em, v, band, bust);
             int maxHealth = villager.Stats.MaxHealth;
             Chip(Cozy.Chip($"{Mathf.RoundToInt(needs.Health * maxHealth)}/{maxHealth}", Cozy.ChipKind.Bad, "icons/heart", Cozy.Telha), "Vida");
             MoodLevel level = MoodLevels.Of(needs.Mood);

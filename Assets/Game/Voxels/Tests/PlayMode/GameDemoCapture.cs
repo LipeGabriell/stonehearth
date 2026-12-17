@@ -354,6 +354,20 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.OpenSheet(laura);
             for (int i = 0; i < 10; i++) yield return null;
             yield return Capture("sheet.png");
+            void SelectResident(string name)
+            {
+                Button arrow = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement.Q<Button>(name);
+                Assert.IsNotNull(arrow);
+                using var submit = NavigationSubmitEvent.GetPooled();
+                submit.target = arrow;
+                arrow.SendEvent(submit);
+            }
+            SelectResident("resident-next");
+            yield return null;
+            Assert.AreNotEqual(laura, ColonyRenderSystem.Selected);
+            SelectResident("resident-prev");
+            yield return null;
+            Assert.AreEqual(laura, ColonyRenderSystem.Selected);
             GameUI.Instance.SendMessage("OpenJobGrid");
             for (int i = 0; i < 5; i++) yield return null;
             yield return Capture("sheet-trades.png");
