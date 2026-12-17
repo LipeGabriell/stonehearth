@@ -204,6 +204,17 @@ namespace Hearth.Client
                 return band;
             }
             AddResidentArrows(em, v, band, bust);
+            var move = Cozy.Btn("Ir até…", () =>
+            {
+                var tools = ToolController.Instance;
+                if (tools == null) return;
+                CloseWindow();
+                tools.DirectedVillager = v;
+                tools.SetTool(Tool.DirectVillager);
+                tools.Message = "Clique no chão para escolher o destino.";
+            }, Cozy.BtnKind.Secondary, "icons/flag", small: true);
+            move.SetEnabled(VillagerSystem.CanDirect(em, v));
+            chips.Add(move);
             int maxHealth = villager.Stats.MaxHealth;
             Chip(Cozy.Chip($"{Mathf.RoundToInt(needs.Health * maxHealth)}/{maxHealth}", Cozy.ChipKind.Bad, "icons/heart", Cozy.Telha), "Vida");
             MoodLevel level = MoodLevels.Of(needs.Mood);

@@ -370,6 +370,7 @@ namespace Hearth.Village
         /// <summary>An archer keeping watch at a lookout post high up (Target the post).</summary>
         Lookout,
         Hunt,
+        MoveOrder,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to

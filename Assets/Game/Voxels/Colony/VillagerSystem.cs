@@ -105,6 +105,45 @@ namespace Hearth.Village
             _stepKind = nextKind;
         }
 
+        readonly Dictionary<Entity, int3> _moveOrders = new();
+
+        public static bool CanDirect(EntityManager em, Entity v) =>
+            em.HasComponent<Villager>(v) && !em.GetComponentData<Villager>(v).IsTrader &&
+            !em.HasComponent<Away>(v) && !em.HasComponent<KnockedOut>(v) && !em.HasComponent<Captive>(v);
+
+        public bool OrderMove(Entity v, int3 feet)
+        {
+            if (!CanDirect(EntityManager, v)) return false;
+            _moveOrders[v] = feet;
+            return true;
+        }
+
+        void ApplyMoveOrders()
+        {
+            foreach (var pair in _moveOrders)
+            {
+                Entity v = pair.Key;
+                if (!CanDirect(EntityManager, v)) continue;
+                var task = EntityManager.GetComponentData<VillagerTask>(v);
+                string name = EntityManager.GetComponentData<Villager>(v).Name.ToString();
+                if (task.Kind is TaskKind.TendStall or TaskKind.Craft or TaskKind.Sleep or TaskKind.Eat or TaskKind.HelpUp)
+                {
+                    ColonyLog.Post(EntityManager, $"{name} está ocupado e não pode sair agora.", MessageKind.Work, null, v);
+                    continue;
+                }
+                if (!Nav.IsStandable(ref _w, pair.Value) || !StartWalk(v, pair.Value))
+                {
+                    ColonyLog.Post(EntityManager, $"{name} não encontrou caminho até lá.", MessageKind.Work, pair.Value, v);
+                    continue;
+                }
+                if (task.Kind == TaskKind.Haul) Release(task.Entity, v);
+                if (task.Kind == TaskKind.BuildObject) UnreserveObject(task.Entity, v);
+                Finish(v);
+                Begin(v, new VillagerTask { Kind = TaskKind.MoveOrder, Target = pair.Value, Timer = 2f }, "indo ao ponto marcado");
+            }
+            _moveOrders.Clear();
+        }
+
         protected override void OnUpdate()
         {
             SlowStepMs = 0;
@@ -163,6 +202,7 @@ namespace Hearth.Village
                 for (int h = 0; h < CharacterScale.BodyCells; h++) _occupied.Add(f + new int3(0, h, 0));
             }
             Nav.Expansions = 0;
+            if (_moveOrders.Count > 0) ApplyMoveOrders();
             _walks.Clear();
             _haulRequests.Clear();
             _haulGoals.Clear();

@@ -829,6 +829,7 @@ namespace Hearth.Village
             VillagerTask task = EntityManager.GetComponentData<VillagerTask>(v);
             switch (task.Kind)
             {
+                case TaskKind.MoveOrder:
                 case TaskKind.Wander: DoWander(v, task); break;
                 case TaskKind.Leisure: DoLeisure(v, task); break;
                 case TaskKind.Train: DoTrain(v, task); break;

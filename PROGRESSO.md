@@ -1,5 +1,19 @@
 # Acompanhamento do Aconchego
 
+## Fila de testes do Felipe · 17/12
+
+Antes de avançar nos sistemas maiores dos horizontes, acompanhar aqui os problemas relatados em partida.
+
+- [x] Controle direto pela ficha em “Ir até…”. Um combatente próximo socorre a carroça. A ordem respeita o acesso e preserva sono, refeições, atendimento, comércio na barraca e fabricação em andamento. Passaram 13 testes de deslocamento e postos.
+- [ ] Construção · melhorar material e faces do projeto, eliminar cintilação no chão, aplicar V antes e durante a obra, conferir espaço de móveis desenhados e limpar a marcação sob objetos e zonas.
+- [ ] Ataques · adiar a primeira incursão, reduzir pressão inicial, destacar a chegada e explicar a derrota.
+- [ ] Estoques e baús · organizar e agrupar pilhas, transportar até cinco unidades por tipo e avaliar até três tipos por viagem.
+- [ ] Prioridades · selecionar coleta em área, interromper trabalho comum em segurança e permitir priorizar obra, instalação, produção e socorro.
+- [ ] Móveis · transformar colocação em pedido de fabricação pelo profissional e instalação da peça pronta. Conferir bancadas e evitar dependência circular da primeira bancada.
+- [ ] Mineração · reduzir frequência, tamanho e rendimento dos veios, inclusive cobre e carvão.
+- [ ] Lobos · afastamento entre mordidas, aviso vermelho com pausa no primeiro ataque, autodefesa e fuga conforme coragem.
+- [ ] Retomar horizontes maiores depois da fila, com validação por etapa.
+
 ## Horizonte 2 · Transporte dos postos
 
 - Na equipe do posto, escolha um combatente para escoltar a carroça enquanto ela estiver na vila. Ele acompanha a carga e deixa de extrair minério durante a viagem.

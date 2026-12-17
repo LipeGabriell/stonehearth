@@ -95,6 +95,24 @@ namespace Hearth.Voxels.Tests
         Entity Villager(int3 feet, Profession profession = Profession.Worker) =>
             ColonySetup.SpawnVillager(_em, "Teste", feet, profession, 7);
 
+        [Test]
+        public void DirectOrder_WalksToSelectedCellAndReleasesHaul()
+        {
+            var start = new int3(22, Floor, 22);
+            var target = new int3(30, Floor, 22);
+            Entity v = Villager(start);
+            FeedAndRest(v);
+            Entity item = _em.CreateEntity(typeof(GroundItem));
+            _em.SetComponentData(item, new GroundItem { ReservedBy = v, Cell = start, Item = Item.Log, Count = 1 });
+            _em.SetComponentData(v, new VillagerTask { Kind = TaskKind.Haul, Entity = item });
+            Assert.IsTrue(_villagers.OrderMove(v, target));
+            Tick();
+            Assert.AreEqual(Entity.Null, _em.GetComponentData<GroundItem>(item).ReservedBy);
+            Assert.AreEqual(TaskKind.MoveOrder, _em.GetComponentData<VillagerTask>(v).Kind);
+            for (int i = 0; i < 100 && !_em.GetComponentData<VillagerBody>(v).Feet.Equals(target); i++) Tick();
+            Assert.AreEqual(target, _em.GetComponentData<VillagerBody>(v).Feet);
+        }
+
         void FeedAndRest(Entity v)
         {
             VillagerNeeds n = _em.GetComponentData<VillagerNeeds>(v);

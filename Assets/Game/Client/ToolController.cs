@@ -67,6 +67,7 @@ namespace Hearth.Client
         Floor,
         /// <summary>Drag a side of a house still on paper: it moves there (the house grows or shrinks).</summary>
         ResizeRoom,
+        DirectVillager,
     }
 
     /// <summary>
@@ -531,6 +532,18 @@ namespace Hearth.Client
                         Message = !ok ? $"Já há {Lookouts.Most} postos de vigia." : added ? "Posto de vigia marcado: um arqueiro sobe para vigiar." : "Posto de vigia tirado.";
                         Sounds.Ui(ok ? "confirm" : "error", 0.4f);
                         SetTool(Tool.Select);
+                    }
+                    break;
+                }
+                case Tool.DirectVillager:
+                {
+                    if (_hover.Normal.y != 1) break;
+                    DrawRect(_hover.Voxel, _hover.Voxel);
+                    if (m.leftButton.wasPressedThisFrame && !overUi)
+                    {
+                        bool ok = Em.World.GetExistingSystemManaged<VillagerSystem>()?.OrderMove(DirectedVillager, feet) == true;
+                        SetTool(Tool.Select);
+                        Message = ok ? "Destino marcado." : "Morador indisponível.";
                     }
                     break;
                 }
@@ -1518,6 +1531,7 @@ namespace Hearth.Client
         }
 
         /// <summary>The house blueprint being resized.</summary>
+        public Entity DirectedVillager;
         public Entity ResizeSite;
         int _resizeSide = -1;
 
