@@ -579,6 +579,13 @@ namespace Hearth.Voxels.Tests
             sim.Update();
             Assert.IsTrue(_em.Exists(sheep));
             Assert.AreEqual(0f, _em.GetComponentData<WildAnimal>(other).AtPen);
+            _em.DestroyEntity(other);
+            Assert.IsFalse(WolfTraining.Patrol(_em, wolf, new int3(20, Floor - 1, 22)));
+            int3 destination = new int3(43, Floor, 24);
+            Assert.IsTrue(WolfTraining.Patrol(_em, wolf, destination));
+            for (int i = 0; i < 180 && _em.GetBuffer<PatrolStep>(wolf).Length > 0; i++) sim.Update();
+            Assert.AreEqual(0, _em.GetBuffer<PatrolStep>(wolf).Length);
+            Assert.Less(math.distance(_em.GetComponentData<WildAnimal>(wolf).Position, VillagerBody.Centre(destination)), 1f);
         }
 
         [Test]
@@ -2704,6 +2711,7 @@ namespace Hearth.Voxels.Tests
         public void AJourney_ComesBackOnTime_WithFinds_AndTheRegionKnown()
         {
             Entity c = Villager(new int3(30, Floor, 24), Profession.Cartographer);
+            Assert.IsFalse(Guides.StepDone(_em, 4));
             Assert.IsFalse(Journeys.Send(_em, Villager(new int3(32, Floor, 24)), out _), "only a cartographer goes");
             Assert.IsTrue(Journeys.Send(_em, c, out string why), why);
             Away away = _em.GetComponentData<Away>(c);
@@ -2719,6 +2727,7 @@ namespace Hearth.Voxels.Tests
             Tick();
             Assert.IsFalse(_em.HasComponent<Away>(c), "back at the set time");
             Assert.IsTrue(Journeys.Known(_em, colony, away.Region), "the region is on the map now");
+            Assert.IsTrue(Guides.StepDone(_em, 4));
             Assert.Greater(GroundItems(Item.IronOre) + GroundItems(Item.CopperOre) + GroundItems(Item.Herbs) + GroundItems(Item.Sapling)
                            + GroundItems(Item.Mushroom) + GroundItems(Item.SilverOre), 0, "with finds");
         }

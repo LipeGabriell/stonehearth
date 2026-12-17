@@ -127,7 +127,18 @@ namespace Hearth.Client
             {
                 Add(Cozy.Text($"Vida  {Mathf.CeilToInt(a.Health)}/{a.MaxHealth:0}", 14f, Cozy.Creme));
                 Add(Cozy.Meter(a.Health / a.MaxHealth, a.Tamed ? Cozy.Mel : Cozy.Telha, 8f, 180f));
-                if (a.Tamed) Add(Cozy.Txt("Protege o rebanho de lobos próximos.", 13f, Cozy.Creme));
+                if (a.Tamed)
+                {
+                    Add(Cozy.Txt("Protege o rebanho a até 8 blocos de distância.", 13f, Cozy.Creme));
+                    Add(Cozy.Button("Mudar área de guarda", () =>
+                    {
+                        CloseWindow();
+                        var tools = ToolController.Instance;
+                        tools.PatrolWolf = target;
+                        tools.SetTool(Tool.WolfPatrol);
+                        tools.Message = "Clique perto do rebanho. Esc cancela.";
+                    }, Cozy.Honey, 14f));
+                }
                 else if (a.Kind == WildAnimalKind.Wolf)
                 {
                     bool ready = WolfTraining.Available(Em);

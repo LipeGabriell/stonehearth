@@ -34,13 +34,14 @@ namespace Hearth.Village
             new Entry { Title = "Junte madeira", Text = "Marque árvores para cortar. As toras servem para erguer a primeira casa." },
             new Entry { Title = "Prepare a primeira safra", Text = "Marque um campo na terra. Perto da água, ele resiste melhor à seca." },
             new Entry { Title = "Termine o primeiro abrigo", Text = "Comece com um cômodo de 5 × 5. Confirme a planta e abasteça a obra com toras até o telhado ficar pronto." },
+            new Entry { Title = "Mapeie a fronteira", Text = "Dê uma bússola a um caçador experiente para torná-lo cartógrafo. Envie-o pelo mapa e aguarde a volta." },
         };
 
         public static readonly Entry[] All =
         {
             new Entry { Title = "Debaixo da terra", Text = "Em Colher › Escavar, marque uma área. Qualquer morador autorizado a minerar pode abrir caminho; [ e ] mudam a camada visível." },
             new Entry { Title = "Força das águas", Text = "Um carpinteiro experiente já monta uma roda d'água: sob água que cai, ela gira eixos que movem moinho e serraria." },
-            new Entry { Title = "O ferreiro", Text = "Um morador com martelo pode virar ferreiro: na forja, minério e carvão viram barras; na bigorna, ferramentas de ferro." },
+            new Entry { Title = "O ferreiro", Text = "O ferreiro usa minério e toras na fornalha de fundição. Para forjar ferramentas, coloque uma bigorna perto da forja." },
             new Entry { Title = "Viajantes", Text = "Uma vila bonita atrai viajantes. Uma barraca de venda vende o que estiver nela; uma cama marcada \"para viajantes\" os faz pernoitar." },
             new Entry { Title = "Onde gastar o ouro", Text = "Com moedas sobrando: uma festa da colheita anima todos, um mestre ensina um ofício em dobro, uma cidade amiga aceita encomendas raras." },
             new Entry { Title = "Treinar", Text = "Um boneco de treino ou uma bancada de aprendiz deixam quem está à toa praticar o ofício, até ficar experiente." },
@@ -84,6 +85,9 @@ namespace Hearth.Village
                 }
                 case 2: return Any<Field>(em);
                 case 3: return Milestones.Met(em, 1);
+                case 4:
+                    var home = Colony.Ensure(em);
+                    return em.HasBuffer<KnownRegion>(home) && em.GetBuffer<KnownRegion>(home, true).Length > 0;
                 default: return false;
             }
         }

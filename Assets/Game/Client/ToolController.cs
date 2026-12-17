@@ -67,6 +67,7 @@ namespace Hearth.Client
         Floor,
         /// <summary>Drag a side of a house still on paper: it moves there (the house grows or shrinks).</summary>
         ResizeRoom,
+        WolfPatrol,
         DirectVillager,
         PriorityHaul,
     }
@@ -546,6 +547,21 @@ namespace Hearth.Client
                         Message = !ok ? $"Já há {Lookouts.Most} postos de vigia." : added ? "Posto de vigia marcado: um arqueiro sobe para vigiar." : "Posto de vigia tirado.";
                         Sounds.Ui(ok ? "confirm" : "error", 0.4f);
                         SetTool(Tool.Select);
+                    }
+                    break;
+                }
+                case Tool.WolfPatrol:
+                {
+                    if (_hover.Normal.y != 1) break;
+                    DrawRect(_hover.Voxel, _hover.Voxel);
+                    if (m.leftButton.wasPressedThisFrame && !overUi)
+                    {
+                        if (WolfTraining.Patrol(Em, PatrolWolf, feet))
+                        {
+                            SetTool(Tool.Select);
+                            Message = "Área de guarda alterada.";
+                        }
+                        else Message = "Sem caminho para o lobo. Escolha outro ponto.";
                     }
                     break;
                 }
@@ -1549,6 +1565,7 @@ namespace Hearth.Client
         }
 
         /// <summary>The house blueprint being resized.</summary>
+        public Entity PatrolWolf;
         public Entity DirectedVillager;
         public Entity ResizeSite;
         int _resizeSide = -1;

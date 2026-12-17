@@ -1957,11 +1957,12 @@ namespace Hearth.Client
             text.style.whiteSpace = WhiteSpace.Normal;
             if (step != 0) _tutorial.Add(text);
             var actions = Cozy.Row(6);
-            string label = step switch { 0 => "Moradores", 1 => "Cortar árvores", 2 => "Marcar campo", _ => "Construir" };
+            string label = step switch { 0 => "Moradores", 1 => "Cortar árvores", 2 => "Marcar campo", 4 => "Abrir mapa", _ => "Construir" };
             actions.Add(Cozy.Button(label, () =>
             {
                 if (step == 0) OpenWindow("moradores", "Lista");
                 else if (step == 3) OpenSubmenu("construir");
+                else if (step == 4) OpenWindow("cidade", "Mapa");
                 else UseTool(step == 1 ? Tool.Chop : Tool.Field);
             }, Cozy.Honey, 12f));
             Button away = Cozy.Button("Dispensar", () =>

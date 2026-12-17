@@ -24,6 +24,7 @@ namespace Hearth.Village
         public float3 Position;
         public float Heading, Stride;
         public bool Moving, Marked, Taming, Tamed;
+        [System.NonSerialized] public bool FollowingRoute;
         public bool Prey => Kind == WildAnimalKind.Deer || Kind == WildAnimalKind.Rabbit;
         public int Meat => Kind == WildAnimalKind.Bear ? 4 : Kind == WildAnimalKind.Rabbit ? 1 : 2;
         public int Hides => Kind == WildAnimalKind.Bear ? 2 : Kind == WildAnimalKind.Wolf ? 0 : 1;
@@ -46,8 +47,30 @@ namespace Hearth.Village
         }
     }
 
+    [InternalBufferCapacity(0)]
+    public struct PatrolStep : IBufferElementData { public int3 Cell; }
+
     public static class WolfTraining
     {
+        public static bool Patrol(EntityManager em, Entity wolf, int3 goal)
+        {
+            if (!em.HasComponent<WildAnimal>(wolf)) return false;
+            var a = em.GetComponentData<WildAnimal>(wolf);
+            if (!a.Tamed || a.Health <= 0) return false;
+            var world = VoxelReader.Create(em);
+            var path = new System.Collections.Generic.List<int3>();
+            if (!Nav.IsStandable(ref world, goal) ||
+                !Nav.FindPath(ref world, (int3)math.floor(a.Position), new[] { goal }, path)) return false;
+            var route = em.HasBuffer<PatrolStep>(wolf) ? em.GetBuffer<PatrolStep>(wolf) : em.AddBuffer<PatrolStep>(wolf);
+            route.Clear();
+            for (int i = path.Count - 1; i >= 0; i--) route.Add(new PatrolStep { Cell = path[i] });
+            a.Den = VillagerBody.Centre(goal);
+            a.NextDecision = 0;
+            a.WanderTarget = a.Den;
+            em.SetComponentData(wolf, a);
+            return true;
+        }
+
         public static bool Qualified(in Villager who) =>
             (who.Profession == Profession.Trapper || who.Profession == Profession.Shepherd) &&
             Professions.Level(who.Experience) >= 2 && !who.IsTrader && !who.Retired;
@@ -233,7 +256,7 @@ namespace Hearth.Village
             {
                 a.State = WildAnimalState.Roam;
                 if (calming) a.WanderTarget = a.Position;
-                else if (Now >= a.NextDecision || math.distancesq(a.Position, a.Den) > 36f)
+                else if (!a.FollowingRoute && (Now >= a.NextDecision || math.distancesq(a.Position, a.Den) > 36f))
                 {
                     a.WanderTarget = a.Den;
                     if (math.distancesq(a.Position, a.Den) <= 36f)
@@ -472,18 +495,44 @@ namespace Hearth.Village
             using var snapshot = q.ToComponentDataArray<WildAnimal>(Allocator.TempJob);
             var animals = snapshot;
             using var grid = new NativeParallelMultiHashMap<int2, FaunaContact>(math.max(1, people.CalculateEntityCount() + animals.Length), Allocator.TempJob);
-            foreach (var a in animals)
-                if (a.Tamed && a.Health > 0)
-                    grid.Add(FaunaContact.Cell(a.Position), new FaunaContact { At = a.Position, Watchdog = true });
+            int wolves = 0;
+            float3 center = default;
+            for (int i = 0; i < animals.Length; i++)
+            {
+                var a = animals[i];
+                if (a.Kind != WildAnimalKind.Wolf || a.Health <= 0) continue;
+                if (!a.Tamed) { wolves++; center += a.Position; continue; }
+                grid.Add(FaunaContact.Cell(a.Position), new FaunaContact { At = a.Position, Watchdog = true });
+                // Rebuild the path once for a newly trained wolf or after loading a save.
+                if (!em.HasBuffer<PatrolStep>(entities[i]) && math.distancesq(a.Position, a.Den) > 36f)
+                {
+                    if (WolfTraining.Patrol(em, entities[i], (int3)math.floor(a.Den)))
+                        a = em.GetComponentData<WildAnimal>(entities[i]);
+                    else em.AddBuffer<PatrolStep>(entities[i]);
+                }
+                a.FollowingRoute = false;
+                if (em.HasBuffer<PatrolStep>(entities[i]))
+                {
+                    var route = em.GetBuffer<PatrolStep>(entities[i]);
+                    while (route.Length > 0)
+                    {
+                        var next = VillagerBody.Centre(route[route.Length - 1].Cell);
+                        if (math.distancesq(a.Position.xz, next.xz) > .07f)
+                        {
+                            a.FollowingRoute = true;
+                            a.WanderTarget = next;
+                            break;
+                        }
+                        route.RemoveAt(route.Length - 1);
+                    }
+                }
+                animals[i] = a;
+            }
             using var events = new NativeArray<FaunaContactResult>(animals.Length, Allocator.TempJob);
             var view = VoxelReader.Create(em).ForJobs(GetBufferLookup<VoxelCell>(true));
             JobHandle indexed = new IndexVillagersJob { Grid = grid.AsParallelWriter() }.ScheduleParallel(Dependency);
             JobHandle livestock = stock.IsEmpty ? Dependency :
                 new IndexLivestockJob { Grid = flock.AsParallelWriter() }.ScheduleParallel(Dependency);
-            int wolves = 0;
-            float3 center = default;
-            foreach (var animal in animals)
-                if (animal.Kind == WildAnimalKind.Wolf && !animal.Tamed && animal.Health > 0) { wolves++; center += animal.Position; }
             new WildMovementJob
             {
                 Ids = entities, Grid = grid, Animals = animals, Flock = flock, Wolves = wolves, PackCenter = center / math.max(1, wolves), Events = events,
