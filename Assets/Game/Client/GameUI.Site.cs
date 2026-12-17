@@ -28,6 +28,24 @@ namespace Hearth.Client
             OpenWindow("obra");
         }
 
+        Unity.Mathematics.int3 _ladderCell;
+        public void OpenLadder(Unity.Mathematics.int3 cell)
+        {
+            _ladderCell = cell;
+            OpenWindow("escada");
+        }
+
+        void LadderWindow()
+        {
+            ObjectIdentity("Escada", SheetIcon("items/hammer"), "Acesso vertical");
+            Add(Cozy.Button("Desmontar escada", () =>
+            {
+                var result = ConstructionApi.RemoveLadder(Em, _ladderCell, out Entity site);
+                if (result.Ok) OpenSite(site);
+                else CloseWindow();
+            }, Cozy.Terracotta, 13));
+        }
+
         Entity _installation;
 
         public void OpenInstallation(Entity e)

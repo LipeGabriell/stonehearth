@@ -119,7 +119,11 @@ namespace Hearth.Voxels
                             p[v] = j;
                             ushort block = padded[PaddedIndex(p, size)];
                             ushort neighbour = padded[PaddedIndex(p + step, size)];
-                            bool visible = block != BlockIds.Air && blocks.IsOpaque(block) && !blocks.IsOpaque(neighbour);
+                            bool frame = IsFrame(block);
+                            if (frame && d == 0 && sign == 1 && (!anyHidden || !hidden[PaddedIndex(p, size)]))
+                                EmitFrame(p, block, padded, size, ref blocks, vertices, indices);
+                            bool visible = !frame && block != BlockIds.Air && blocks.IsOpaque(block) &&
+                                (IsFrame(neighbour) || !blocks.IsOpaque(neighbour));
                             if (visible && strata && d != 1 && BlockCatalog.HasStrata(block))
                                 block |= (ushort)(BlockCatalog.Band(originY + p.y) << BandShift);
                             if (visible && anyHidden && (hidden[PaddedIndex(p, size)] || hidden[PaddedIndex(p + step, size)])) block |= HiddenBit;
@@ -158,7 +162,7 @@ namespace Hearth.Voxels
                                     h++;
                             }
 
-                            EmitQuad(d, u, v, sign, layer, i, j, w, h, block, face, vertices, indices);
+                            EmitQuad(d, u, v, sign, sign > 0 ? layer + 1 : layer, i, j, w, h, block, face, vertices, indices);
 
                             for (int dj = 0; dj < h; dj++)
                             for (int di = 0; di < w; di++)
@@ -170,14 +174,64 @@ namespace Hearth.Voxels
             }
         }
 
+        static bool IsFrame(ushort id) => id == BlockIds.Ladder || id == BlockIds.Scaffold;
+
+        // Geometry lives in the same Burst mesh as the terrain, including on chunk boundaries.
+        static void EmitFrame(int3 p, ushort id, NativeArray<ushort> cells, int3 size,
+            ref BlockDefinitionsBlob blocks, NativeList<VoxelVertex> vertices, NativeList<uint> indices)
+        {
+            if (id == BlockIds.Scaffold)
+            {
+                for (int x = 0; x < 2; x++)
+                for (int z = 0; z < 2; z++)
+                    Timber(p + new float3(.05f + x * .76f, 0, .05f + z * .76f), new float3(.14f, .875f, .14f), BlockIds.Ladder, vertices, indices);
+                for (int i = 0; i < 3; i++)
+                    Timber(p + new float3(.015f, .875f, .015f + i * .33f), new float3(.97f, .125f, .31f), id, vertices, indices);
+                return;
+            }
+            int axis = 2;
+            float offset = .44f;
+            for (int k = 0; k < 8; k++)
+            {
+                int d = k % 4 < 2 ? 2 : 0;
+                int3 n = p;
+                if (k >= 4) n.y--;
+                n[d] += k % 2 == 0 ? 1 : -1;
+                ushort adjacent = cells[PaddedIndex(n, size)];
+                if (!blocks.IsOpaque(adjacent) || IsFrame(adjacent)) continue;
+                axis = d;
+                offset = k % 2 == 0 ? .84f : .04f;
+                break;
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                float3 start = i < 2 ? new float3(.08f + i * .72f, 0, offset) : new float3(.2f, .19f + (i - 2) * .5f, offset);
+                float3 span = i < 2 ? new float3(.12f, 1, .12f) : new float3(.6f, .12f, .12f);
+                Timber(p + (axis == 2 ? start : start.zyx), axis == 2 ? span : span.zyx,
+                    i < 2 ? id : BlockIds.Scaffold, vertices, indices);
+            }
+        }
+
+        static void Timber(float3 start, float3 span, ushort id, NativeList<VoxelVertex> vertices, NativeList<uint> indices)
+        {
+            for (int d = 0; d < 3; d++)
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                int u = (d + 1) % 3, v = (d + 2) % 3;
+                var face = d != 1 ? BlockFace.Side : sign > 0 ? BlockFace.Top : BlockFace.Bottom;
+                EmitQuad(d, u, v, sign, sign > 0 ? start[d] + span[d] : start[d], start[u], start[v],
+                    span[u], span[v], id, face, vertices, indices);
+            }
+        }
+
         static void EmitQuad(
-            int d, int u, int v, int sign, int layer, int i, int j, int w, int h,
+            int d, int u, int v, int sign, float layer, float i, float j, float w, float h,
             uint entry, BlockFace face, NativeList<VoxelVertex> vertices, NativeList<uint> indices)
         {
             ushort block = (ushort)(entry & 0xFFFF);
             int darkness = (int)((entry >> 16) & 3);
             float3 origin = float3.zero;
-            origin[d] = sign > 0 ? layer + 1 : layer;
+            origin[d] = layer;
             origin[u] = i;
             origin[v] = j;
             float3 du = float3.zero;

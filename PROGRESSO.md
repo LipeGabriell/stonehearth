@@ -59,7 +59,7 @@ Antes de avançar nos sistemas maiores dos horizontes, acompanhar aqui os proble
 - [x] Abrir as receitas da bancada ou da fornalha com um clique.
 - [x] Área recorrente de caça para cervos e coelhos, com alvos destacados ao usar a ferramenta. A área é salva e pode ser substituída ou removida.
 - [x] Caça e pasto · cervos e coelhos fogem de moradores próximos. Lobos podem ser domesticados.
-- [ ] Construção · revisar a apresentação das escadas e andaimes.
+- [x] Escadas com degraus e andaimes com tábuas e pilares no mesh do terreno. Clique na escada para solicitar desmontagem vertical. Passaram os testes de geometria, acesso e desmontagem.
 - [x] Fichas de objetos e bancadas com Mover, Guardar para peças de estoque e Excluir com confirmação. Recipientes cheios preservam os itens ao mudar de posição e precisam ser esvaziados para remoção. Passaram 10 testes em EditMode.
 - [x] Manter o objetivo do primeiro abrigo no tutorial até a casa ficar pronta.
 - [x] Fazer o calendário correr 2× e dar à Defesa um atalho para localizar o acampamento orc assim que ele aparecer.

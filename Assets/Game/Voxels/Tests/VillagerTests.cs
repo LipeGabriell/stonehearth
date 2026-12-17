@@ -144,6 +144,23 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void Ladder_WorkerRemovesOnlyTheConnectedColumn()
+        {
+            var bottom = new int3(29, Floor, 22);
+            var up = new int3(0, 1, 0);
+            for (int i = 0; i < 3; i++) VoxelWorldBootstrap.RequestEdit(_em, bottom + i * up, BlockIds.Ladder);
+            VoxelWorldBootstrap.RequestEdit(_em, bottom + 3 * up, BlockIds.Stone);
+            Tick();
+            var v = Villager(bottom + new int3(2, 0, 0));
+            FeedAndRest(v);
+            Assert.IsTrue(ConstructionApi.RemoveLadder(_em, bottom + up, out var site).Ok);
+            Assert.AreEqual(3, _em.GetBuffer<BuildTask>(site).Length);
+            Tick(300);
+            for (int i = 0; i < 3; i++) Assert.AreEqual(BlockIds.Air, Block(bottom + i * up));
+            Assert.AreEqual(BlockIds.Stone, Block(bottom + 3 * up));
+        }
+
+        [Test]
         public void Nav_ClimbsTwo_ButNotThree()
         {
             // A step of two voxels and, further on, a wall of three.

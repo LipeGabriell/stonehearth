@@ -928,6 +928,19 @@ namespace Hearth.Voxels.Construction
         }
 
         /// <summary>A ladder up a wall: a column of ladder voxels in front of it, from the floor to the wall's top.</summary>
+        public static PlanCheck RemoveLadder(EntityManager em, int3 at, out Entity site)
+        {
+            var world = VoxelReader.Create(em);
+            var cells = new System.Collections.Generic.List<int3>();
+            var up = new int3(0, 1, 0);
+            if (world.Block(at) == BlockIds.Ladder)
+            {
+                while (world.Block(at - up) == BlockIds.Ladder) at -= up;
+                for (; world.Block(at) == BlockIds.Ladder; at += up) cells.Add(at);
+            }
+            return SubmitBlocks(em, cells, BlockIds.Air, out site);
+        }
+
         public static PlanCheck SubmitLadder(EntityManager em, int3 bottom, int height, out Entity site)
         {
             var plan = new NativeList<PlannedVoxel>(height, Allocator.Temp);

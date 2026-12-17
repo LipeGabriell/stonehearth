@@ -217,7 +217,7 @@ namespace Hearth.Voxels.Construction
                 }
                 if (task.Block != BlockIds.Air)
                 {
-                    if (!IsSupported(task.Voxel))
+                    if (!IsSupported(task.Voxel, task.Block))
                     {
                         Note(ref reason, ref reasonVoxel, BlockReason.WaitingForSupport, task.Voxel);
                         continue;
@@ -338,7 +338,7 @@ namespace Hearth.Voxels.Construction
         }
 
         bool IsSatisfied(in BuildTask task) =>
-            task.Block == BlockIds.Air ? !IsSolid(task.Voxel) || (!_digging && task.Stage == BuildStage.Foundation && !ConstructionApi.Diggable(BlockAt(task.Voxel)))
+            task.Block == BlockIds.Air ? (!IsSolid(task.Voxel) && BlockAt(task.Voxel) != BlockIds.Ladder) || (!_digging && task.Stage == BuildStage.Foundation && !ConstructionApi.Diggable(BlockAt(task.Voxel)))
             : BlockAt(task.Voxel) == task.Block || (IsStructural(task.Voxel) && !ConstructionApi.Diggable(BlockAt(task.Voxel)) && !Resurfaces(task.Block) && !IsTreeBlock(BlockAt(task.Voxel)));
 
         /// <summary>A tree's blocks (its wood, leaves, fruit): they stand in for nothing of a
@@ -353,8 +353,9 @@ namespace Hearth.Voxels.Construction
         /// <summary>Blocks laid in place of the ground's top (a road): the ground there does not count as done.</summary>
         public static bool Resurfaces(ushort block) => block == BlockIds.Road;
 
-        bool IsSupported(int3 voxel)
+        bool IsSupported(int3 voxel, ushort block)
         {
+            if (block == BlockIds.Ladder && BlockAt(voxel - new int3(0, 1, 0)) == BlockIds.Ladder) return true;
             for (int d = 0; d < 6; d++)
                 if (IsStructural(voxel + VoxelMath.FaceDirections[d]))
                     return true;
@@ -619,7 +620,7 @@ namespace Hearth.Voxels.Construction
                 // A standing trunk is not built over: the woodcutter fells the tree first (its
                 // leaves and fruit may be built over: they go when it falls, the building stays).
                 if (task.Block != BlockIds.Air && BlockAt(task.Voxel) == BlockIds.Log) { TreeInTheWay = task.Voxel; continue; }
-                if (task.Block != BlockIds.Air && !IsSupported(task.Voxel)) continue;
+                if (task.Block != BlockIds.Air && !IsSupported(task.Voxel, task.Block)) continue;
                 var spots = new List<int3>();
                 StandSpots(task.Voxel, spots);
                 result.Add((i, spots));

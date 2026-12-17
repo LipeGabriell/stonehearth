@@ -796,6 +796,11 @@ namespace Hearth.Client
             Entity best = VillagerAt(screen);
             if (best == Entity.Null && GameUI.Instance != null)
             {
+                if (_hasHover && VoxelReader.Create(Em).Block(_hover.Voxel) == BlockIds.Ladder)
+                {
+                    GameUI.Instance.OpenLadder(_hover.Voxel);
+                    return;
+                }
                 // A building site or blueprint (its ghost): the building's window.
                 // (Furniture inside it first: a bed, a chest, a door have windows of their own.)
                 SiteBoundsUnder(_camera.ScreenPointToRay(screen), out _, out _, out Entity site);
