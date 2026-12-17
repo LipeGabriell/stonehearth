@@ -197,14 +197,14 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void RockGivesAStoneInFortyEight_WhatWasBuiltOneInFour()
+        public void RockGivesAStoneInFortyEight_WhatWasBuiltOneInTwentyFour()
         {
             var credit = new BuildCredit();
             int rock = 0, built = 0;
             for (int i = 0; i < 96; i++) if (credit.GiveBack(Item.Stone, natural: true)) rock++;
-            for (int i = 0; i < 24; i++) if (credit.GiveBack(Item.Stone)) built++;
+            for (int i = 0; i < 48; i++) if (credit.GiveBack(Item.Stone)) built++;
             Assert.AreEqual(2, rock);
-            Assert.AreEqual(6, built);
+            Assert.AreEqual(2, built);
             Assert.AreEqual(1, VillagerSystem.BlocksPerDrop(BlockIds.Iron));
             foreach (var pair in new[] { (BlockIds.LooseStone, 4), (BlockIds.Log, 12), (BlockIds.Stone, 48) })
             {
@@ -2691,7 +2691,6 @@ namespace Hearth.Voxels.Tests
         public void SwitchingTrade_KeepsTheExperience_AndRetiredEldersLiftTheirTrade()
         {
             Stock(Item.Hoe, 1);
-            Stock(Item.Saw, 1);
             Entity v = Villager(new int3(30, Floor, 24), Profession.Carpenter);
             Hearth.Village.Villager w = _em.GetComponentData<Hearth.Village.Villager>(v);
             w.Experience = 30;
@@ -2702,11 +2701,17 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(Profession.Farmer, _em.GetComponentData<Hearth.Village.Villager>(v).Profession);
             Assert.AreEqual(0, _em.GetComponentData<Hearth.Village.Villager>(v).Experience, "new to farming");
             Assert.AreEqual(30, _em.GetComponentData<TradeExperience>(v).Get(Profession.Carpenter), "the carpentry experience is kept");
+            for (int i = 0; i < 600 && InStock(Item.Saw) == 0; i++) { FeedAndRest(v); Tick(); }
+            Assert.AreEqual(1, InStock(Item.Saw), "the former carpenter returns their only saw");
 
             _em.SetComponentData(v, new ProfessionRequest { Wanted = Profession.Carpenter, Pending = true });
             for (int i = 0; i < 600 && _em.GetComponentData<Hearth.Village.Villager>(v).Profession != Profession.Carpenter; i++) { FeedAndRest(v); Tick(); }
             Assert.AreEqual(Profession.Carpenter, _em.GetComponentData<Hearth.Village.Villager>(v).Profession);
             Assert.AreEqual(30, _em.GetComponentData<Hearth.Village.Villager>(v).Experience, "back to carpentry with 30, as before");
+            _em.SetComponentData(v, new ProfessionRequest { Wanted = Profession.Worker, Pending = true });
+            for (int i = 0; i < 600 && InStock(Item.Saw) == 0; i++) { FeedAndRest(v); Tick(); }
+            Assert.AreEqual(Profession.Worker, _em.GetComponentData<Hearth.Village.Villager>(v).Profession);
+            Assert.AreEqual(1, InStock(Item.Saw), "workers also return the tool");
 
             Assert.AreEqual(1.10f, Retirement.Bonus(2), 1e-5f, "two retired carpenters: the active one works x1.10");
             Assert.AreEqual(1.30f, Retirement.Bonus(9), 1e-5f, "never more than +30%");

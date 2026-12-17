@@ -240,7 +240,7 @@ namespace Hearth.Voxels.Construction
                     credit.Paid(cost);
                 }
                 if (task.Block == BlockIds.Air && site.Refund && Colony.CostOf(BlockAt(task.Voxel), out Item back) && credit.GiveBack(back))
-                    stock.Add(back, 1); // taken down: the material comes back (a unit every four blocks)
+                    stock.Add(back, 1); // return recovered material
                 if (task.Block == BlockIds.Road) RoadIndex.Mark(EntityManager);
                 Edit(edits, task.Voxel, task.Block);
                 task.Done = true;

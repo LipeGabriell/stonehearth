@@ -6,6 +6,12 @@
 - A mineração testa mais pontos de trabalho por camada. Andaimes podem ligar patamares intermediários e uma base inacessível volta a ser considerada quando o terreno pode ter mudado.
 - 11 testes de ataque, mineração, construção e save passaram no Unity.
 
+## Custo das obras e troca de ofício
+
+- Uma unidade de material cobre 24 blocos estruturais. A tarifa anterior cobria 4. Móveis, bancadas e toras de andaime contabilizam seus custos próprios.
+- O morador devolve a ferramenta antiga ao estoque ao trocar de ofício ou voltar a ser trabalhador. Equipamentos de trabalho de ferro continuam com o morador.
+- 35 testes passaram no Unity. Foram validados o abrigo, a cabana, a compra e devolução de materiais estruturais, o andaime entre patamares e a devolução da ferramenta.
+
 ## Feedback da partida de 17/12
 
 - [x] Reduzir provisões, madeira, pedra, colheitas e porções por receita. Persistir as frações de mineração.
@@ -17,7 +23,7 @@
 - [x] Abrir as receitas da bancada ou da fornalha com um clique.
 - [x] Área recorrente de caça para cervos e coelhos, com alvos destacados ao usar a ferramenta. A área é salva e pode ser substituída ou removida.
 - [ ] Caça e pasto · revisar a fuga da fauna selvagem e implementar domesticação de lobos.
-- [ ] Construção · gizmos de movimento e rotação, desfazer, limpar terreno natural, teto em corte durante a obra, custo de casas e revisar escadas e andaimes.
+- [ ] Construção · gizmos de movimento e rotação, desfazer, limpar terreno natural, teto em corte durante a obra e revisar a apresentação das escadas e andaimes.
 - [ ] Interação · destinos manuais de aldeões, ficha para mover, armazenar e remover objetos.
 - [x] Manter o objetivo do primeiro abrigo no tutorial até a casa ficar pronta.
 - [x] Fazer o calendário correr 2× e dar à Defesa um atalho para localizar o acampamento orc assim que ele aparecer.

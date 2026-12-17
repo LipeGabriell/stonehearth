@@ -160,7 +160,7 @@ namespace Hearth.Client
                 if (check.Ok) { _window.style.display = DisplayStyle.None; _windowKind = ""; }
                 else RenderWindow();
             }, sure ? Cozy.BtnKind.Danger : Cozy.BtnKind.Ghost, "icons/lixeira", small: true);
-            down.tooltip = "Desmonta paredes e telhado e recupera 1 a cada 4 blocos.";
+            down.tooltip = $"Desmonta paredes e telhado. Recupera 1 unidade a cada {BuildCredit.BlocksPerResource} blocos.";
             buttons.Add(Cozy.Btn("Renomear", () => { _renamingHouse = !_renamingHouse; RenderWindow(); },
                 Cozy.BtnKind.Secondary, "icons/pincel", small: true));
             buttons.Add(Cozy.Btn("Salvar planta", () =>

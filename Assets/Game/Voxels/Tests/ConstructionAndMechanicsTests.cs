@@ -201,7 +201,7 @@ namespace Hearth.Voxels.Tests
                 Assert.AreNotEqual(BlockIds.Scaffold, Block(new int3(x, y, z)), "all scaffolding taken down");
 
             ColonyStock stock = Colony.Stock(_em);
-            Assert.AreEqual(40, stock.Log, "every four voxels cost one log; scaffolding logs came back");
+            Assert.AreEqual(40, stock.Log, "structural cost and recovered scaffold logs match the estimate");
             Assert.AreEqual(0, stock.Stone);
         }
 
@@ -320,15 +320,15 @@ namespace Hearth.Voxels.Tests
         public void AWallLine_HasItsColumns_AndComesDownForItsMaterial_UnlessSomethingRestsOnIt()
         {
             var plan = new NativeList<PlannedVoxel>(Allocator.Temp);
-            BuildPlanner.WallLine(new int3(30, Floor, 24), new int3(34, Floor, 24), 4, BlockIds.Planks, plan);
-            Assert.AreEqual(5 * 4, plan.Length, "|B-A|+1 columns times the height");
+            BuildPlanner.WallLine(new int3(30, Floor, 24), new int3(35, Floor, 24), 4, BlockIds.Planks, plan);
+            Assert.AreEqual(6 * 4, plan.Length, "|B-A|+1 columns times the height");
             plan.Dispose();
 
             Colony.SetStock(_em, new ColonyStock { Log = 40 });
-            Assert.IsTrue(ConstructionApi.SubmitWall(_em, new int3(30, Floor, 24), new int3(34, Floor, 24), 4, BlockIds.Planks, out Entity site).Ok);
+            Assert.IsTrue(ConstructionApi.SubmitWall(_em, new int3(30, Floor, 24), new int3(35, Floor, 24), 4, BlockIds.Planks, out Entity site).Ok);
             Tick(120);
             Assert.AreEqual(SiteStatus.Complete, _em.GetComponentData<ConstructionSite>(site).Status);
-            Assert.AreEqual(35, Colony.Stock(_em).Get(Item.Log), "twenty blocks: five logs");
+            Assert.AreEqual(39, Colony.Stock(_em).Get(Item.Log), "twenty-four blocks use one log");
             Assert.IsTrue(ConstructionApi.TryWallAt(_em, new int3(32, Floor + 2, 24), out WallSegment wall, out _));
 
             // A beam resting only on this wall: taking the wall down is refused.
@@ -342,12 +342,12 @@ namespace Hearth.Voxels.Tests
 
             Assert.IsTrue(ConstructionApi.SubmitRemoveWall(_em, wall, out Entity down).Ok);
             Tick(120);
-            for (int x = 30; x <= 34; x++) Assert.AreEqual(BlockIds.Air, Block(new int3(x, Floor + 1, 24)));
-            Assert.AreEqual(40, Colony.Stock(_em).Get(Item.Log), "every log came back (one for four blocks)");
+            for (int x = 30; x <= 35; x++) Assert.AreEqual(BlockIds.Air, Block(new int3(x, Floor + 1, 24)));
+            Assert.AreEqual(40, Colony.Stock(_em).Get(Item.Log), "one log came back for twenty-four blocks");
         }
 
         [Test]
-        public void FiveBricks_TakeTwoStones_AndABlockInMidAirIsRefused()
+        public void FiveBricks_TakeOneStone_AndABlockInMidAirIsRefused()
         {
             Colony.SetStock(_em, new ColonyStock { Stone = 9 });
             var cells = new System.Collections.Generic.List<int3>();
@@ -355,7 +355,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(ConstructionApi.SubmitBlocks(_em, cells, BlockIds.StoneBrick, out Entity site).Ok);
             Tick(60);
             Assert.AreEqual(SiteStatus.Complete, _em.GetComponentData<ConstructionSite>(site).Status);
-            Assert.AreEqual(7, Colony.Stock(_em).Get(Item.Stone), "five bricks, two stones (one lays four)");
+            Assert.AreEqual(8, Colony.Stock(_em).Get(Item.Stone), "the first stone covers the five bricks");
             PlanCheck floating = ConstructionApi.SubmitBlocks(_em, new[] { new int3(30, Floor + 6, 28) }, BlockIds.StoneBrick, out _);
             Assert.AreEqual(PlanProblem.Floating, floating.Problem);
             StringAssert.Contains("sem apoio", floating.ToString());
@@ -508,16 +508,16 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void ThePreview_ShowsTheBill_AndWhereItWouldFloat()
         {
-            Colony.SetStock(_em, new ColonyStock { Log = 5, Stone = 500 });
+            Colony.SetStock(_em, new ColonyStock { Log = 1, Stone = 500 });
             var cost = new PlanCost();
             var problems = new NativeList<int3>(16, Allocator.Temp);
             PlanCheck check = ConstructionApi.PreviewRoom(_em, SmallHouse(), cost, problems);
             Assert.IsTrue(check.Ok, check.ToString());
             Assert.AreEqual(0, problems.Length);
-            Assert.Greater(cost.Need(Item.Log), 5, "the walls take logs (one for four blocks)");
+            Assert.Greater(cost.Need(Item.Log), 1, "the walls take more than one log");
             Assert.Greater(cost.Need(Item.Stone), 0, "the floor and foundation take stone");
             Assert.IsFalse(cost.Covered, "not enough logs yet");
-            StringAssert.Contains("(tem 5)", cost.Describe());
+            StringAssert.Contains("(tem 1)", cost.Describe());
 
             // A beam in mid-air: every voxel of it shows as floating.
             var plan = new NativeList<PlannedVoxel>(Allocator.Temp);
@@ -542,7 +542,7 @@ namespace Hearth.Voxels.Tests
                 Assert.AreEqual(BlockIds.Road, Block(new int3(x, Floor - 1, 24)), "the ground's top became road");
                 Assert.AreEqual(BlockIds.Air, Block(new int3(x, Floor, 24)), "nothing piled on it");
             }
-            Assert.AreEqual(8, Colony.Stock(_em).Get(Item.Stone), "a stone every four blocks: five blocks took two");
+            Assert.AreEqual(9, Colony.Stock(_em).Get(Item.Stone), "the first stone covers all five blocks");
             Assert.AreEqual(SiteStatus.Complete, _em.GetComponentData<ConstructionSite>(site).Status);
         }
 

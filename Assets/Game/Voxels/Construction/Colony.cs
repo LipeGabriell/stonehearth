@@ -152,7 +152,7 @@ namespace Hearth.Voxels.Construction
     /// </summary>
     public struct BuildCredit : IComponentData
     {
-        public const int BlocksPerResource = 4;
+        public const int BlocksPerResource = 24;
         FixedList128Bytes<byte> _blocks;
         /// <summary>Blocks of each material taken down or dug out since the last unit came back.</summary>
         FixedList128Bytes<byte> _taken;

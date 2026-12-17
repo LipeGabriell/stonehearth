@@ -1591,15 +1591,15 @@ namespace Hearth.Village
             }
             if (!Professions.Tool(request.Wanted, out Item tool))
             {
-                // Back to worker: the old tool goes back to the stock.
-                if (Professions.Tool(villager.Profession, out Item old))
-                    StockpileOps.Drop(em, old, 1, em.GetComponentData<VillagerBody>(v).Feet);
+                // Finish returning any earlier tool before taking this one off.
+                if (Carried(v).Count > 0 && TryStore(v)) return true;
+                bool returningTool = ReturnProfessionTool(v, villager.Profession);
                 TradeExperience kept = em.HasComponent<TradeExperience>(v) ? em.GetComponentData<TradeExperience>(v) : default;
                 TradeExperience.Switch(ref villager, ref kept, Profession.Worker);
                 if (em.HasComponent<TradeExperience>(v)) em.SetComponentData(v, kept);
                 em.SetComponentData(v, villager);
                 em.SetComponentData(v, new ProfessionRequest());
-                return false;
+                return returningTool;
             }
             if (!Available(v, tool, 1))
             {
@@ -1648,9 +1648,26 @@ namespace Hearth.Village
             return mayMine && Take(WorkKind.Mine) || mayChop && Take(WorkKind.Chop);
         }
 
+        bool ReturnProfessionTool(Entity v, Profession profession)
+        {
+            if (!Professions.Tool(profession, out Item oldTool)) return false;
+            if (Carried(v).Count == 0) SetCarried(v, oldTool, 1);
+            else StockpileOps.Drop(EntityManager, oldTool, 1, EntityManager.GetComponentData<VillagerBody>(v).Feet);
+            return true;
+        }
+
         void DoTakeProfession(Entity v, VillagerTask task)
         {
             EntityManager em = EntityManager;
+            if (task.Index == 0)
+            {
+                ProfessionRequest pending = em.GetComponentData<ProfessionRequest>(v);
+                if (!pending.Pending || !Professions.Tool(pending.Wanted, out Item wanted) || wanted != task.Item)
+                {
+                    Finish(v);
+                    return;
+                }
+            }
             if (!Fetch(v, ref task, task.Item, 1)) return;
             if (task.Index == 2)
             {
@@ -1679,8 +1696,7 @@ namespace Hearth.Village
             }
             ProfessionRequest request = em.GetComponentData<ProfessionRequest>(v);
             Villager villager = em.GetComponentData<Villager>(v);
-            if (Professions.Tool(villager.Profession, out Item old))
-                StockpileOps.Drop(em, old, 1, em.GetComponentData<VillagerBody>(v).Feet);
+            Profession previous = villager.Profession;
             TradeExperience kept = em.HasComponent<TradeExperience>(v) ? em.GetComponentData<TradeExperience>(v) : default;
             TradeExperience.Switch(ref villager, ref kept, request.Wanted); // what they knew of it comes back
             if (em.HasComponent<TradeExperience>(v)) em.SetComponentData(v, kept);
@@ -1688,6 +1704,7 @@ namespace Hearth.Village
             em.SetComponentData(v, new ProfessionRequest());
             Carrying c = Carried(v);
             SetCarried(v, c.Item, c.Count - 1);
+            ReturnProfessionTool(v, previous);
             ColonyLog.Post(em, $"{villager.Name} agora é {Professions.Name(villager.Profession).ToLowerInvariant()}.", MessageKind.Villager, null, v);
             Finish(v);
         }
@@ -2428,7 +2445,7 @@ namespace Hearth.Village
             }
             _construction.CompletePlace(task.Entity, task.Index);
             if (task.Kind == TaskKind.Build) Deeds.Add(em, v, DeedKind.Built);
-            // Taking something built down: its material goes back to the stock (a unit every four blocks).
+            // Taking something built down returns its material at the construction rate.
             if (task.Kind == TaskKind.Build && em.GetComponentData<ConstructionSite>(task.Entity).Refund && Colony.CostOf(before, out Item back))
             {
                 BuildCredit returned = BuildCredit.Of(em);

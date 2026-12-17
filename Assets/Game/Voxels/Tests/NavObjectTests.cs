@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Hearth.Village;
 using Hearth.Voxels.Construction;
 using Hearth.Voxels.Mechanics;
+using Unity.Collections;
 using NUnit.Framework;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -138,6 +139,33 @@ namespace Hearth.Voxels.Tests
                 }
                 previous = cell;
             }
+        }
+
+        [Test]
+        public void ScaffoldConnectsAnIntermediateMiningLedgeInBothDirections()
+        {
+            int3 top = new int3(29, Floor + 9, 24);
+            int3 landing = new int3(30, Floor + 4, 24);
+            for (int y = Floor; y < top.y; y++)
+                VoxelWorldBootstrap.RequestEdit(_em, new int3(top.x, y, top.z), BlockIds.Scaffold);
+            VoxelWorldBootstrap.RequestEdit(_em, landing - new int3(0, 1, 0), BlockIds.Stone);
+            Tick();
+
+            var reader = VoxelReader.Create(_em);
+            var steps = new NativeList<NavStep>(Allocator.Temp);
+            try
+            {
+                bool Reaches(int3 from, int3 to)
+                {
+                    steps.Clear();
+                    NavCore.Neighbours(ref reader, from, ref steps, default);
+                    foreach (NavStep option in steps) if (option.Cell.Equals(to)) return true;
+                    return false;
+                }
+                Assert.IsTrue(Reaches(landing, top), "can climb up from the ledge");
+                Assert.IsTrue(Reaches(top, landing), "can climb down to the same ledge");
+            }
+            finally { steps.Dispose(); }
         }
 
         [Test]
