@@ -985,6 +985,8 @@ namespace Hearth.Village
 
         void ReleaseAll(Entity v)
         {
+            if (EntityManager.GetComponentData<VillagerTask>(v).Kind == TaskKind.Haul)
+                ExtraLoad.Unload(EntityManager, v, EntityManager.GetComponentData<VillagerBody>(v).Feet);
             var mine = new List<int3>();
             foreach (var pair in _reserved) if (pair.Value == v) mine.Add(pair.Key);
             foreach (int3 k in mine) _reserved.Remove(k);

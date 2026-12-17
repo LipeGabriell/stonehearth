@@ -1954,6 +1954,25 @@ namespace Hearth.Village
                         if (put > 0) ContainerUse.Touch(em.GetComponentData<Stockpile>(pile).Container); // a chest's lid opens
                     }
                     if (Carried(v).Count > 0) { Next(v, ref task, 2); return; }
+                    if (em.HasBuffer<ExtraLoad>(v))
+                    {
+                        var loads = em.GetBuffer<ExtraLoad>(v);
+                        while (loads.Length > 0)
+                        {
+                            var load = loads[0];
+                            loads.RemoveAt(0);
+                            if (pile != Entity.Null)
+                            {
+                                var sp = em.GetComponentData<Stockpile>(pile);
+                                if (sp.Accepts(load.Item))
+                                    load.Count -= StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), load.Item, load.Count, sp.PerSlot);
+                            }
+                            if (load.Count == 0) continue;
+                            SetCarried(v, load.Item, load.Count);
+                            Next(v, ref task, 2);
+                            return;
+                        }
+                    }
                     Finish(v);
                     return;
                 }
@@ -2025,26 +2044,48 @@ namespace Hearth.Village
             Next(v, ref task, 2);
         }
 
-        /// <summary>With room left after picking something up, the same item lying within three
-        /// cells comes along (unless someone else is going for it or it sits in a stockpile).</summary>
+        // Two side loads for loose materials. Tools and furniture need both hands.
         void GatherNearby(Entity v, Item item, int3 at, int limit)
         {
             EntityManager em = EntityManager;
             Carrying c = Carried(v);
-            if (c.Count >= limit) return;
-            using NativeArray<Entity> items = _groundItems.ToEntityArray(Allocator.Temp);
+            bool mixed = ItemCatalog.CarryLimit(item) > 1 && em.HasBuffer<ExtraLoad>(v);
+            if (c.Count >= limit && !mixed) return;
+            using var items = _groundItems.ToEntityArray(Allocator.Temp);
+            using var piles = _stockpiles.ToEntityArray(Allocator.Temp);
             foreach (Entity e in items)
             {
-                if (c.Count >= limit) break;
-                if (!em.Exists(e)) continue;
                 GroundItem g = em.GetComponentData<GroundItem>(e);
-                if (g.Item != item || (g.ReservedBy != Entity.Null && g.ReservedBy != v && em.Exists(g.ReservedBy))) continue;
+                if (g.ReservedBy != Entity.Null && g.ReservedBy != v && em.Exists(g.ReservedBy)) continue;
                 int3 d = math.abs(g.Cell - at);
-                if (d.x > 3 || d.z > 3 || d.y > 1 || PileAt(g.Cell) != Entity.Null) continue;
-                int take = math.min(g.Count, limit - c.Count);
-                c.Count += take;
+                if (d.x > 3 || d.z > 3 || d.y > 1 || PileAt(g.Cell, piles) != Entity.Null) continue;
+                int take;
+                if (g.Item == item)
+                {
+                    take = math.min(g.Count, limit - c.Count);
+                    if (take <= 0) continue;
+                    c.Count += take;
+                }
+                else
+                {
+                    if (!mixed || ItemCatalog.CarryLimit(g.Item) <= 1 || Spoilage.PerDay(g.Item) > 0) continue;
+                    var loads = em.GetBuffer<ExtraLoad>(v);
+                    int i = 0;
+                    while (i < loads.Length && loads[i].Item != g.Item) i++;
+                    if (i >= 2) continue;
+                    if (i == loads.Length)
+                    {
+                        if (!FindSlotFor(v, g.Item, out _, out _)) continue;
+                        loads.Add(new ExtraLoad { Item = g.Item });
+                    }
+                    var extra = loads[i];
+                    take = math.min(g.Count, math.min(5, CarryLimitFor(v, g.Item)) - extra.Count);
+                    if (take <= 0) continue;
+                    extra.Count += take;
+                    loads[i] = extra;
+                }
                 g.Count -= take;
-                if (g.Count <= 0) em.DestroyEntity(e);
+                if (g.Count == 0) em.DestroyEntity(e);
                 else em.SetComponentData(e, g);
             }
             SetCarried(v, item, c.Count);

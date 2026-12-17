@@ -618,6 +618,25 @@ namespace Hearth.Village
         public int3 Extra;
     }
 
+    [InternalBufferCapacity(2)]
+    public struct ExtraLoad : IBufferElementData
+    {
+        public Item Item;
+        public int Count;
+
+        public static void Unload(EntityManager em, Entity v, int3 cell)
+        {
+            if (!em.HasBuffer<ExtraLoad>(v)) return;
+            var loads = em.GetBuffer<ExtraLoad>(v);
+            if (loads.Length == 0) return;
+            var first = loads[0];
+            var second = loads.Length > 1 ? loads[1] : default;
+            loads.Clear();
+            StockpileOps.Drop(em, first.Item, first.Count, cell);
+            StockpileOps.Drop(em, second.Item, second.Count, cell);
+        }
+    }
+
     public struct Carrying : IComponentData
     {
         public Item Item;

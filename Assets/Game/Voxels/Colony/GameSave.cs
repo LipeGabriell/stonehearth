@@ -392,6 +392,9 @@ namespace Hearth.Village
                 VillagerNeeds n = em.GetComponentData<VillagerNeeds>(e);
                 VillagerBody b = em.GetComponentData<VillagerBody>(e);
                 Carrying c = em.GetComponentData<Carrying>(e);
+                if (em.HasBuffer<ExtraLoad>(e))
+                    foreach (var extra in em.GetBuffer<ExtraLoad>(e, true))
+                        dto.ground.Add(new GroundDto { item = (int)extra.Item, count = extra.Count, cell = new V3(b.Feet) });
                 CraftBag bag = em.GetComponentData<CraftBag>(e);
                 float3 p = VillagerBody.Centre(b.Feet);
                 // Whatever was brought to a station but not yet used (both materials) comes back:

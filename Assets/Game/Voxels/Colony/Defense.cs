@@ -385,6 +385,7 @@ namespace Hearth.Village
             int3 at = em.GetComponentData<VillagerBody>(v).Feet;
             if (em.HasComponent<Carrying>(v))
             {
+                ExtraLoad.Unload(em, v, at);
                 Carrying c = em.GetComponentData<Carrying>(v);
                 if (c.Count > 0) StockpileOps.Drop(em, c.Item, c.Count, at);
             }

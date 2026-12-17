@@ -184,6 +184,29 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(5, ItemCatalog.CarryLimit(Item.Log));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void MixedHaul_ThreeStacksArriveOnceEvenAfterInterruption(bool interrupt)
+        {
+            var at = new int3(39, Floor, 25);
+            var v = Villager(at);
+            FeedAndRest(v);
+            foreach (var kind in new[] { Item.Log, Item.Stone, Item.Coal })
+                StockpileOps.Drop(_em, kind, 5, at);
+            for (int i = 0; i < 100 && _em.GetBuffer<ExtraLoad>(v).Length == 0; i++) Tick();
+            Assert.AreEqual(2, _em.GetBuffer<ExtraLoad>(v).Length);
+            Assert.AreEqual(5, _em.GetComponentData<Carrying>(v).Count);
+            if (interrupt)
+            {
+                Assert.IsTrue(_villagers.OrderMove(v, at + new int3(3, 0, 0)));
+                Tick();
+                Assert.AreEqual(0, _em.GetBuffer<ExtraLoad>(v).Length);
+            }
+            Tick(400);
+            foreach (var kind in new[] { Item.Log, Item.Stone, Item.Coal }) Assert.AreEqual(5, InStock(kind), kind.ToString());
+            Assert.AreEqual(0, _em.GetBuffer<ExtraLoad>(v).Length);
+        }
+
         [Test]
         public void Villagers_HaulGroundItemsToTheStockpile()
         {
