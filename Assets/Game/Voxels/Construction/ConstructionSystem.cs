@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Hearth.Village;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -38,11 +39,12 @@ namespace Hearth.Voxels.Construction
         NativeHashMap<int3, ushort> _overlay;
         /// <summary>Voxels scaffolding must keep clear: stockpiles, placed objects and the banner.</summary>
         readonly HashSet<int3> _avoid = new HashSet<int3>();
-        /// <summary>Scaffold bases villagers could not get to; never planned again.</summary>
-        readonly HashSet<int3> _rejectedBases = new HashSet<int3>();
+        readonly Dictionary<int3, double> _rejectedBases = new Dictionary<int3, double>();
+        readonly List<int3> _expiredBases = new List<int3>();
+        double _workTime;
 
-        /// <summary>A villager could not reach where a scaffold column was to stand.</summary>
-        public void RejectScaffoldBase(int3 baseVoxel) => _rejectedBases.Add(baseVoxel);
+        /// <summary>Give alternatives a chance, then reconsider when excavation may have opened the route.</summary>
+        public void RejectScaffoldBase(int3 baseVoxel) => _rejectedBases[baseVoxel] = _workTime + 8.0;
         VoxelReader _world;
         EntityQuery _sites;
 
@@ -462,7 +464,7 @@ namespace Hearth.Voxels.Construction
                 if (existing >= 0)
                 {
                     ScaffoldTower tower = towers[existing];
-                    if (tower.Top >= top) continue;
+                    if (tower.Top >= top || _rejectedBases.ContainsKey(tower.Base)) continue;
                     from = tower.Top + 1;
                     baseVoxel = tower.Base;
                     cost = top - tower.Top;
@@ -516,6 +518,11 @@ namespace Hearth.Voxels.Construction
         /// <summary>Call once before using the worker API in an update.</summary>
         public void BeginWork()
         {
+            _workTime = EntityManager.GetComponentData<WorldTime>(Colony.Ensure(EntityManager)).Seconds;
+            _expiredBases.Clear();
+            foreach (var blocked in _rejectedBases)
+                if (blocked.Value <= _workTime) _expiredBases.Add(blocked.Key);
+            foreach (var cell in _expiredBases) _rejectedBases.Remove(cell);
             CollectAvoid();
             _world = VoxelReader.Create(EntityManager);
             _overlay.Clear();
@@ -556,7 +563,7 @@ namespace Hearth.Voxels.Construction
                     anyWaiting = false;
                     level = task.Voxel.y;
                 }
-                if (result.Count >= max) continue;
+                if (result.Count >= max) return true;
                 var spots = new List<int3>();
                 StandSpots(task.Voxel, spots);
                 if (spots.Count > 0) result.Add((next, spots));
@@ -678,7 +685,7 @@ namespace Hearth.Voxels.Construction
                 for (int dz = -1; dz <= 1; dz++)
                 for (int dx = -1; dx <= 1; dx++)
                 {
-                    if (dx == 0 && dz == 0) continue;
+                    if (math.abs(dx) + math.abs(dz) != 1) continue;
                     var column = new int2(spot.x + dx, spot.z + dz);
                     for (int top = spot.y - 1; top >= spot.y - 1 - CharacterScale.MaxClimb; top--)
                     {
@@ -690,7 +697,7 @@ namespace Hearth.Voxels.Construction
                         float cost;
                         if (existing >= 0)
                         {
-                            if (towers[existing].Top >= top) continue;
+                            if (towers[existing].Top >= top || _rejectedBases.ContainsKey(towers[existing].Base)) continue;
                             from = towers[existing].Top + 1;
                             baseVoxel = towers[existing].Base;
                             cost = top - towers[existing].Top;
@@ -814,7 +821,7 @@ namespace Hearth.Voxels.Construction
             if (block == BlockIds.Scaffold || block == BlockIds.OakLeaves || block == BlockIds.PineLeaves
                 || block == BlockIds.Log || block == BlockIds.BerryBush || block == BlockIds.Mushroom) return false;
             if (_digging && _plan.IsCreated && _plan.ContainsKey(voxel)) return false; // dug out from under it later
-            if (_rejectedBases.Contains(voxel + new int3(0, 1, 0))) return false;
+            if (_rejectedBases.ContainsKey(voxel + new int3(0, 1, 0))) return false;
             if (_plan.IsCreated && _plan.TryGetValue(voxel, out BuildStage stage) && stage != BuildStage.Foundation) return false;
             return true;
         }

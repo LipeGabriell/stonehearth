@@ -2349,14 +2349,14 @@ namespace Hearth.Village
             if (_digStuck.Count == 0) return false;
 
             foreach (int3 stuck in _digStuck)
-                if (_construction.PlanScaffoldFor(site, stuck, out ConstructionSystem.SiteWork reach))
-                    return BeginScaffold(v, site, reach, stuck);
+                if (_construction.PlanScaffoldFor(site, stuck, out ConstructionSystem.SiteWork reach)
+                    && BeginScaffold(v, site, reach, stuck)) return true;
             foreach (int3 stuck in _digStuck)
             {
                 _digSpots.Clear();
                 _construction.StandSpots(site, stuck, _digSpots);
                 bool planned = _construction.PlanAccessScaffold(site, _digSpots, out ConstructionSystem.SiteWork access);
-                if (planned) return BeginScaffold(v, site, access, stuck);
+                if (planned && BeginScaffold(v, site, access, stuck)) return true;
             }
             _digRetry[site] = _now + DigRetrySeconds;
             _construction.ReportBlocked(site, BlockReason.Unreachable, _digStuck[0]);
@@ -2496,7 +2496,7 @@ namespace Hearth.Village
             {
                 if (!WalkToWork(v, task.Target))
                 {
-                    if (task.Index < 0) _construction.RejectScaffoldBase(task.Target);
+                    _construction.RejectScaffoldBase(task.Target);
                     Fail(v, task.Target, "sem lugar para o andaime");
                     return;
                 }

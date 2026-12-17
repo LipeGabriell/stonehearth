@@ -2197,6 +2197,30 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(1, results[1].Capped);
         }
 
+        [TestCase(Difficulty.Normal, 21, 1)]
+        [TestCase(Difficulty.Challenging, 18, 2)]
+        public void TheFirstOrcRaidArrivesOnDayOneWithoutASighting(Difficulty difficulty, int arrival, int attackers)
+        {
+            Stock(Item.Log, 8);
+            int3 banner = new int3(25, Floor, 23);
+            RaidSystem raids = RaidWorld(banner);
+            Entity colony = Colony.Ensure(_em);
+            Defense.SetRules(_em, new DefenseRules { Difficulty = difficulty });
+            _em.AddComponentData(colony, new OrcCamp { Built = true, RequestedLoad = true, Location = new int2(42, 25) });
+            double hour = WorldTime.DayLength / 24.0;
+            _em.SetComponentData(colony, new WorldTime { Seconds = (arrival - Combat.WarningHours) * hour });
+            raids.Update();
+            Assert.AreEqual(arrival * hour, _em.GetComponentData<RaidWarning>(colony).ArriveAt);
+            Assert.IsFalse(Defense.RaidersAround(_em));
+            _em.SetComponentData(colony, new WorldTime { Seconds = arrival * hour });
+            raids.Update();
+            Assert.IsTrue(Defense.RaidersAround(_em));
+            using var active = _em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<OrcPatrol>());
+            Assert.AreEqual(attackers, active.CalculateEntityCount());
+            Assert.IsFalse(_em.HasComponent<RaidWarning>(colony));
+            Assert.AreEqual(1, _em.GetComponentData<OrcCamp>(colony).Raids);
+        }
+
         [Test]
         public void APeacefulWorld_NeverSchedulesARaid_AndANormalOne_WarnsBeforeItComes()
         {
@@ -2214,6 +2238,9 @@ namespace Hearth.Voxels.Tests
             raids.Update();
             Assert.IsTrue(_em.HasComponent<OrcCamp>(colony));
             var camp = _em.GetComponentData<OrcCamp>(colony);
+            // The opening encounter already happened. Later raids require a sighting.
+            camp.Raids = 1;
+            _em.SetComponentData(colony, camp);
             double next = WorldTime.DayLength * 60;
             _em.SetComponentData(colony, new WorldTime { Seconds = next - WorldTime.DayLength });
             raids.Update();

@@ -26,7 +26,7 @@ namespace Hearth.Village
         public bool Alert;
     }
 
-    /// <summary>Only a sighting can mobilize the camp. NextRaid also bounds its recovery time.</summary>
+    /// <summary>The first raid mobilizes on day one. Later raids respond to sightings after recovery.</summary>
     public struct OrcCamp : IComponentData
     {
         public int2 Location;
@@ -619,9 +619,18 @@ namespace Hearth.Village
                 return;
             }
             OrcCamp camp = em.GetComponentData<OrcCamp>(colony);
-            if (!camp.Provoked && !em.HasComponent<RaidWarning>(colony)) return;
-            // Seen coming earlier from high up: a lookout on watch.
             float hour = WorldTime.DayLength / 24f;
+            bool hasWarning = em.HasComponent<RaidWarning>(colony);
+            double firstArrival = (rules.Difficulty == Difficulty.Challenging ? 18 : 21) * hour;
+            if (camp.Built && camp.Raids == 0 && camp.NextRaid == 0 && !camp.Provoked && !hasWarning
+                && now >= firstArrival - Combat.WarningHours * hour)
+            {
+                camp.Provoked = true;
+                camp.NextRaid = firstArrival;
+                em.SetComponentData(colony, camp);
+            }
+            if (!camp.Provoked && !hasWarning) return;
+            // A lookout on watch can extend the warning, including for a late discovery.
             bool soon = !em.HasComponent<RaidWarning>(colony) && now >= camp.NextRaid - Combat.WarningHours * Lookouts.MostWarningFactor * hour;
             float warn = Combat.WarningHours * (soon ? WatchFactor() : 1f) * hour;
             if (soon && now >= camp.NextRaid - warn)
@@ -642,8 +651,13 @@ namespace Hearth.Village
             {
                 RaidWarning w = em.GetComponentData<RaidWarning>(colony);
                 if (now < w.ArriveAt) return;
+                if (!SpawnRaid(camp, banner, w))
+                {
+                    w.ArriveAt = now + hour / 6;
+                    em.SetComponentData(colony, w);
+                    return;
+                }
                 em.RemoveComponent<RaidWarning>(colony);
-                SpawnRaid(camp, banner, w);
                 camp.Raids++;
                 camp.Provoked = false;
                 camp.NextRaid = now + Combat.DaysBetween(rules.Difficulty, ref _random) * TownStances.RaidSpacing(em) * WorldTime.DayLength;
@@ -670,7 +684,7 @@ namespace Hearth.Village
         readonly List<(float3 at, PartKind kind)> _engines = new List<(float3, PartKind)>();
 
         /// <summary>The raiders walk in from the camp's side, at the edge of what the village sees.</summary>
-        public void SpawnRaid(in OrcCamp camp, int3 banner, in RaidWarning w)
+        public bool SpawnRaid(in OrcCamp camp, int3 banner, in RaidWarning w)
         {
             EntityManager em = EntityManager;
             VoxelReader reader = VoxelReader.Create(em);
@@ -684,7 +698,7 @@ namespace Hearth.Village
                 for (int r = 36; r >= 10 && !found; r -= 4)
                     found = Nav.TryStandNear(ref reader, (int2)math.round(banner.xz + d * r), banner.y, 14, out start);
             }
-            if (!found) return;
+            if (!found) return false;
             bool captor = false;
             for (int i = 0; i < w.Strength + (w.Chief ? 1 : 0); i++)
             {
@@ -700,6 +714,7 @@ namespace Hearth.Village
             }
             ColonyLog.Post(em, captor ? "Os orcs chegaram, e um deles é sequestrador: não deixe ninguém caído sem proteção!"
                                       : "Os orcs chegaram! Eles querem o que está nas pilhas.", MessageKind.Danger, start);
+            return true;
         }
 
         public Entity Spawn(int3 at, RaiderKind kind)

@@ -245,8 +245,8 @@ namespace Hearth.Village
             {
                 int foot = p.y - 1;
                 while (w.Block(new int3(p.x, foot - 1, p.z)) == BlockIds.Scaffold) foot--;
-                // Forwards only to the foot; backwards from every level someone could have climbed from.
-                int highest = backwards ? p.y - 1 - MaxClimb : foot;
+                // A ledge can serve as a landing along the column in either direction.
+                int highest = p.y - 1 - MaxClimb;
                 if (p.y - foot > MaxClimb)
                 {
                     for (int y = foot; y <= highest; y++)

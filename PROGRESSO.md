@@ -1,5 +1,11 @@
 # Acompanhamento do Aconchego
 
+## Ameaça e mineração
+
+- O primeiro ataque orc sai de um acampamento ativo no dia 1. Horário alvo de 21h no Normal e 18h no Desafiador, com pelo menos 6 h de aviso. O modo Pacífico não gera o ataque. Os seguintes voltam a responder a avistamentos.
+- A mineração testa mais pontos de trabalho por camada. Andaimes podem ligar patamares intermediários e uma base inacessível volta a ser considerada quando o terreno pode ter mudado.
+- 11 testes de ataque, mineração, construção e save passaram no Unity.
+
 ## Feedback da partida de 17/12
 
 - [x] Reduzir provisões, madeira, pedra, colheitas e porções por receita. Persistir as frações de mineração.
