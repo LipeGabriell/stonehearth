@@ -22,8 +22,9 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(valid, Outposts.CanCartStep(from, from + new int3(x, y, z)));
         }
 
-        [Test]
-        public void TradeCart_CrossesTerrainAndDeliversOnce()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TradeCart_CrossesTerrainAndDeliversOnce(bool ambush)
         {
             using var world = new World("Trade road");
             var em = world.EntityManager;
@@ -65,11 +66,23 @@ namespace Hearth.Voxels.Tests
             Assert.AreNotEqual(start, moving.CartCell);
             Assert.IsTrue(moving.OnRoad);
             Assert.AreEqual(10, em.GetComponentData<Treasury>(colony).Coins);
-            em.SetComponentData(colony, new WorldTime { Seconds = 120 });
+            if (ambush)
+            {
+                em.AddComponentData(colony, new OrcCamp { Location = moving.CartCell.xz, Built = true, NextRaid = 5000 });
+                em.SetComponentData(colony, new WorldTime { Seconds = 102 });
+                system.Update();
+                Assert.Greater(em.GetComponentData<Town>(town).AmbushUntil, 0);
+                em.SetComponentData(colony, new WorldTime { Seconds = 165 });
+                system.Update();
+                Assert.AreEqual(moving.CartCell, em.GetComponentData<Town>(town).CartCell);
+                Assert.AreEqual(2, em.GetComponentData<Town>(town).RequestCount);
+                Assert.AreEqual(10, em.GetComponentData<Treasury>(colony).Coins);
+            }
+            em.SetComponentData(colony, new WorldTime { Seconds = 180 });
             system.Update();
             Assert.IsFalse(em.GetComponentData<Town>(town).OnRoad);
-            Assert.AreEqual(30, em.GetComponentData<Treasury>(colony).Coins);
-            Assert.IsFalse(Trade.SettleDelivery(em,town,121));
+            Assert.AreEqual(ambush ? 20 : 30, em.GetComponentData<Treasury>(colony).Coins);
+            Assert.IsFalse(Trade.SettleDelivery(em,town,181));
         }
 
         [Test]
@@ -158,7 +171,7 @@ namespace Hearth.Voxels.Tests
             }
             Step(500);
             data = em.GetComponentData<Outpost>(post);
-            Assert.AreEqual(outcome == "loss" || outcome == "aid", data.AmbushUntil > 0);
+            Assert.AreEqual(outcome != "peace", data.AmbushUntil > 0);
             Outposts.Restore(em, Outposts.Capture(em));
             post = Outposts.AtRegion(em, Regions.Of(site.xz));
             if (outcome == "escort")
@@ -167,7 +180,15 @@ namespace Hearth.Voxels.Tests
                 Assert.IsFalse(Outposts.Recall(em, post, guard));
             }
             if (outcome == "aid") ColonySetup.SpawnVillager(em, "Lia", cart, Profession.Archer, 43);
-            Step(510);
+            Step(501);
+            if (outcome == "escort" || outcome == "aid")
+            {
+                var fighting = em.GetComponentData<Outpost>(post);
+                Assert.Greater(fighting.Fight.Health, 0);
+                Assert.Less(fighting.Fight.Health, Combat.RaiderHealth(RaiderKind.Raider));
+                if (outcome == "escort") Assert.Less(em.GetComponentData<VillagerNeeds>(guard).Health, 1);
+            }
+            for (int second=502; second<=510; second++) Step(second);
             Assert.AreEqual(5, em.GetBuffer<OutpostGoods>(post)[0].Cargo);
             Step(561);
             Step(700);

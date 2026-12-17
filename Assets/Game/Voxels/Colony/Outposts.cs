@@ -8,6 +8,100 @@ using Unity.Mathematics;
 
 namespace Hearth.Village
 {
+    // Stored on the cart, independent of village raids and their victory conditions.
+    [System.Serializable]
+    public struct RoadFight
+    {
+        public float Health, Heading;
+        public double LastHit, StrikeUntil;
+        public static float3 Position(int3 cell) => VillagerBody.Centre(cell) + new float3(0,0,0.9f);
+
+        public static Entity SendHelp(EntityManager em, int3 cell)
+        {
+            var system = em.World.GetExistingSystemManaged<VillagerSystem>();
+            if (system == null) return Entity.Null;
+            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerTask), typeof(VillagerBody), typeof(VillagerNeeds));
+            using var people = q.ToEntityArray(Allocator.Temp);
+            Entity best = Entity.Null;
+            float distance = float.MaxValue;
+            foreach (var e in people)
+            {
+                if (!VillagerSystem.CanDirect(em, e)) continue;
+                var v = em.GetComponentData<Villager>(e);
+                if (!Professions.Fights(v.Profession) || v.Retired || em.GetComponentData<VillagerNeeds>(e).Health <= 0.2f) continue;
+                if (em.GetComponentData<VillagerTask>(e).Kind is TaskKind.TendStall or TaskKind.Craft or TaskKind.Sleep or TaskKind.Eat or TaskKind.HelpUp) continue;
+                float d = math.distancesq(em.GetComponentData<VillagerBody>(e).Position, Position(cell));
+                if (d >= distance) continue;
+                best = e;
+                distance = d;
+            }
+            return best != Entity.Null && system.OrderMove(best, cell, true) ? best : Entity.Null;
+        }
+
+        public static bool Dangerous(EntityManager em, Entity colony, int3 cell)
+        {
+            if (!em.HasComponent<OrcCamp>(colony)) return false;
+            var camp = em.GetComponentData<OrcCamp>(colony);
+            return camp.Built && !camp.Cleared && math.distancesq((float2)cell.xz, camp.Location) <= 144 &&
+                (!em.HasComponent<DefenseRules>(colony) || em.GetComponentData<DefenseRules>(colony).Difficulty != Difficulty.Peaceful);
+        }
+
+        // Range, armour and the weapon equipped matter. A wounded escort withdraws
+        // instead of going down where the village's healers cannot reach them.
+        public bool Repelled(EntityManager em, int3 cell, Entity escort, double now, ref double until)
+        {
+            if (until == 0)
+            {
+                until = now + WorldTime.DayLength / 24;
+                Health = Combat.RaiderHealth(RaiderKind.Raider);
+                LastHit = now;
+                ColonyLog.Post(em, "Emboscada! Envie combatentes à carroça antes que o orc leve a carga.", MessageKind.Danger, cell);
+                return false;
+            }
+            if (Health <= 0) Health = Combat.RaiderHealth(RaiderKind.Raider);
+            float dt = (float)math.clamp(math.min(now, until) - LastHit, 0.0, 1.0);
+            LastHit = now;
+            if (dt <= 0) return false;
+            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody), typeof(VillagerNeeds));
+            using var people = q.ToEntityArray(Allocator.Temp);
+            Entity target = Entity.Null;
+            float nearest = Combat.MeleeReach;
+            float3 at = Position(cell);
+            float damage = 0;
+            foreach (Entity e in people)
+            {
+                if ((e != escort && em.HasComponent<Away>(e)) || em.HasComponent<KnockedOut>(e) || em.HasComponent<Captive>(e)) continue;
+                var v = em.GetComponentData<Villager>(e);
+                if (v.IsTrader || v.Retired || !Professions.Fights(v.Profession) || em.GetComponentData<VillagerNeeds>(e).Health <= 0.2f) continue;
+                float3 delta = em.GetComponentData<VillagerBody>(e).Position - at;
+                float distance = math.length(delta);
+                if (distance > Combat.Reach(v.Profession)) continue;
+                damage += Combat.Hit(Combat.Attack(v.Profession, v.IronSword), Combat.RaiderDefense(RaiderKind.Raider));
+                if (distance > nearest) continue;
+                nearest = distance;
+                target = e;
+                Heading = math.atan2(delta.x, delta.z);
+            }
+            Health -= damage * dt;
+            if (Health <= 0)
+            {
+                ColonyLog.Post(em, "O orc caiu. A carroça pode seguir viagem.", MessageKind.Trade, cell);
+                return true;
+            }
+            if (target != Entity.Null)
+            {
+                var equipment = em.HasComponent<Equipment>(target) ? em.GetComponentData<Equipment>(target) : default;
+                var v = em.GetComponentData<Villager>(target);
+                var needs = em.GetComponentData<VillagerNeeds>(target);
+                needs.Health = math.max(0.2f, needs.Health - dt * Combat.WoundRate(Combat.RaiderAttack(RaiderKind.Raider),
+                    Combat.Defense(v.Profession, equipment), v.Stats.MaxHealth));
+                em.SetComponentData(target, needs);
+                StrikeUntil = now + 0.6;
+            }
+            return false;
+        }
+    }
+
     public struct Outpost : IComponentData
     {
         public int3 Site, Gate, CartCell;
@@ -17,6 +111,7 @@ namespace Hearth.Village
         public byte Trip; // 0 at home, 1 outbound, 2 returning
         public bool Satellite, Contested, RouteBlocked, DepositEmpty;
         public Entity Mayor, Escort;
+        public RoadFight Fight;
         public double AmbushUntil;
         public bool PassedPatrol;
         public int LostCargo;
@@ -54,6 +149,7 @@ namespace Hearth.Village
         public float progress;
         public int food, tools, toolWear, cargoFood, cargoTools, delivered, deliveries, miningCursor, trip, mayor;
         public int escort, lostCargo;
+        public RoadFight fight;
         public double ambushUntil;
         public bool passedPatrol;
         public bool satellite, contested, routeBlocked, depositEmpty;
@@ -336,7 +432,7 @@ namespace Hearth.Village
                     nextWork = p.NextWork, nextRoute = p.NextRoute, lastTravel = p.LastTravel, progress = p.Progress,
                     food = p.Food, tools = p.Tools, toolWear = p.ToolWear, cargoFood = p.CargoFood, cargoTools = p.CargoTools,
                     delivered = p.Delivered, deliveries = p.Deliveries, miningCursor = p.MiningCursor, trip = p.Trip,
-                    passedPatrol = p.PassedPatrol, ambushUntil = p.AmbushUntil, lostCargo = p.LostCargo,
+                    passedPatrol = p.PassedPatrol, ambushUntil = p.AmbushUntil, fight = p.Fight, lostCargo = p.LostCargo,
                     satellite = p.Satellite, contested = p.Contested, routeBlocked = p.RouteBlocked, depositEmpty = p.DepositEmpty
                 };
                 if (CanEscort(em, entity, p.Escort)) dto.escort = em.GetComponentData<Villager>(p.Escort).Id;
@@ -381,7 +477,7 @@ namespace Hearth.Village
                     NextWork = dto.nextWork, NextRoute = dto.nextRoute, LastTravel = dto.lastTravel, Progress = dto.progress,
                     Food = dto.food, Tools = dto.tools, ToolWear = dto.toolWear, CargoFood = dto.cargoFood, CargoTools = dto.cargoTools,
                     Delivered = dto.delivered, Deliveries = dto.deliveries, MiningCursor = dto.miningCursor, Trip = (byte)dto.trip,
-                    PassedPatrol = dto.passedPatrol, AmbushUntil = dto.ambushUntil, LostCargo = dto.lostCargo,
+                    PassedPatrol = dto.passedPatrol, AmbushUntil = dto.ambushUntil, Fight = dto.fight, LostCargo = dto.lostCargo,
                     Satellite = dto.satellite, Contested = dto.contested, RouteBlocked = dto.routeBlocked, DepositEmpty = dto.depositEmpty
                 };
                 Entity e = Make(em, p);

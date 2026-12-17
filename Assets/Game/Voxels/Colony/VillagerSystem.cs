@@ -113,16 +113,16 @@ namespace Hearth.Village
             _stepKind = nextKind;
         }
 
-        readonly Dictionary<Entity, int3> _moveOrders = new();
+        readonly Dictionary<Entity, (int3 Feet, bool Rescue)> _moveOrders = new();
 
         public static bool CanDirect(EntityManager em, Entity v) =>
             em.HasComponent<Villager>(v) && !em.GetComponentData<Villager>(v).IsTrader &&
             !em.HasComponent<Away>(v) && !em.HasComponent<KnockedOut>(v) && !em.HasComponent<Captive>(v);
 
-        public bool OrderMove(Entity v, int3 feet)
+        public bool OrderMove(Entity v, int3 feet, bool rescue = false)
         {
             if (!CanDirect(EntityManager, v)) return false;
-            _moveOrders[v] = feet;
+            _moveOrders[v] = (feet, rescue);
             return true;
         }
 
@@ -139,15 +139,15 @@ namespace Hearth.Village
                     ColonyLog.Post(EntityManager, $"{name} está ocupado e não pode sair agora.", MessageKind.Work, null, v);
                     continue;
                 }
-                if (!Nav.IsStandable(ref _w, pair.Value) || !StartWalk(v, pair.Value))
+                if (!Nav.IsStandable(ref _w, pair.Value.Feet) || !StartWalk(v, pair.Value.Feet))
                 {
-                    ColonyLog.Post(EntityManager, $"{name} não encontrou caminho até lá.", MessageKind.Work, pair.Value, v);
+                    ColonyLog.Post(EntityManager, $"{name} não encontrou caminho até lá.", MessageKind.Work, pair.Value.Feet, v);
                     continue;
                 }
                 if (task.Kind == TaskKind.Haul) Release(task.Entity, v);
                 if (task.Kind == TaskKind.BuildObject) UnreserveObject(task.Entity, v);
                 Finish(v);
-                Begin(v, new VillagerTask { Kind = TaskKind.MoveOrder, Target = pair.Value, Timer = 2f }, "indo ao ponto marcado");
+                Begin(v, new VillagerTask { Kind = TaskKind.MoveOrder, Target = pair.Value.Feet, Timer = pair.Value.Rescue ? 9f : 2f }, pair.Value.Rescue ? "socorrendo a carroça" : "indo ao ponto marcado");
             }
             _moveOrders.Clear();
         }

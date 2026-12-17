@@ -278,6 +278,11 @@ namespace Hearth.Voxels.Tests
                 {
                     var town = em.GetComponentData<Town>(destinations[0]);
                     town.DeliveryAt = time + 123;
+                    town.OnRoad = true;
+                    town.Known = true;
+                    town.CartCell = banner + new int3(3,0,0);
+                    town.AmbushUntil = time + 42;
+                    town.Fight = new RoadFight { Health = 6, LastHit = time };
                     town.RequestCount = 4;
                     em.SetComponentData(destinations[0], town);
                 }
@@ -328,7 +333,14 @@ namespace Hearth.Voxels.Tests
                     "the chain is back round its two sprockets");
                 using (var tq = em.CreateEntityQuery(typeof(Town)))
                 using (var destinations = tq.ToComponentDataArray<Town>(Allocator.Temp))
-                    Assert.IsTrue(destinations[0].DeliveryAt == time + 123 || destinations[1].DeliveryAt == time + 123);
+                {
+                    var delivery = destinations[0].OnRoad ? destinations[0] : destinations[1];
+                    Assert.IsTrue(delivery.OnRoad);
+                    Assert.AreEqual(time + 123, delivery.DeliveryAt);
+                    Assert.AreEqual(time + 42, delivery.AmbushUntil);
+                    Assert.AreEqual(6, delivery.Fight.Health);
+                    Assert.AreEqual(banner + new int3(3,0,0), delivery.CartCell);
+                }
                 Assert.AreEqual(2, Count(em, typeof(Town)), "the neighbouring towns are remembered, not made again");
                 Assert.IsTrue(VoxelWorldBootstrap.TryGetBlock(em, banner + new int3(-6, -1, -6), out ushort dug));
                 Assert.AreEqual(BlockIds.Air, dug, "voxel edits are restored");

@@ -46,7 +46,7 @@ namespace Hearth.Client
             {
                 Town t = em.GetComponentData<Town>(e);
                 if (!t.OnRoad || !Visible(t.CartCell, view, chunkSize, chunks)) continue;
-                DrawCart(new Outpost { Trip = 1, CartCell = t.CartCell, Progress = t.RoadProgress, LastTravel = t.LastTravel },
+                DrawCart(new Outpost { Trip = 1, AmbushUntil = t.AmbushUntil, Fight = t.Fight, CartCell = t.CartCell, Progress = t.RoadProgress, LastTravel = t.LastTravel },
                     em.GetBuffer<OutpostRoad>(e, true), now);
             }
             using var entities = _posts.ToEntityArray(Allocator.Temp);
@@ -102,6 +102,12 @@ namespace Hearth.Client
 
         static void DrawCart(in Outpost p, DynamicBuffer<OutpostRoad> road, double now)
         {
+            if (p.AmbushUntil > 0 && VoxArt.Ready)
+            {
+                ColonyRenderSystem.DrawOrc(new Raider { Kind = RaiderKind.Raider, Home = p.CartCell,
+                    Position = RoadFight.Position(p.CartCell), Health = p.Fight.Health, MaxHealth = Combat.RaiderHealth(RaiderKind.Raider),
+                    Heading = p.Fight.Heading, StrikeUntil = p.Fight.StrikeUntil, WorkTimer = 1 }, now);
+            }
             Vector3 position = Centre(p.CartCell);
             Quaternion direction = Quaternion.identity;
             if (road.Length > 1)

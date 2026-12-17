@@ -1,5 +1,9 @@
 # Acompanhamento do Aconchego
 
+## Emboscadas
+
+Carroças comerciais e de postos enfrentam um orc junto à carga na zona do acampamento. Enviar ajuda chama um combatente. Persistem vida do orc, posição e prazo. Testes de escolta, socorro, perda, paz, pagamento e save passaram em uma seleção de 62 EditMode. O orc está vinculado à carroça, sem perseguição independente. Falta PlayMode visual.
+
 ## Caravanas físicas
 
 As entregas novas usam CartRouteJob, percorrem o terreno, aguardam caminho livre e só pagam no destino. A célula fica no save e a rota é recalculada ao carregar. Ver carroça fica em Vizinhos. Passaram 60 testes EditMode. Falta validação visual em jogo.

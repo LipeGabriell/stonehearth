@@ -2917,6 +2917,21 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void DirectOrder_CartRescueChoosesNearestAvailableFighter()
+        {
+            var cell = new int3(34,Floor,24);
+            Villager(new int3(33,Floor,24), Profession.Worker);
+            Assert.AreEqual(Entity.Null, RoadFight.SendHelp(_em,cell));
+            Villager(new int3(21,Floor,24), Profession.Archer);
+            var guard = Villager(new int3(29,Floor,24), Profession.Guard);
+            Assert.AreEqual(guard, RoadFight.SendHelp(_em,cell));
+            Tick();
+            var task = _em.GetComponentData<VillagerTask>(guard);
+            Assert.AreEqual(TaskKind.MoveOrder,task.Kind);
+            Assert.AreEqual(cell,task.Target);
+        }
+
+        [Test]
         public void Immigrant_WalksFromTheTownSideWithTheAdvertisedIdentity()
         {
             var em = _em;

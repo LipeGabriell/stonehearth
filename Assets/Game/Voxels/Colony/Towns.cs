@@ -34,7 +34,9 @@ namespace Hearth.Village
         public int RequestReward;
         public double RequestUntil;
         public double DeliveryAt;
-        public bool OnRoad, RoadBlocked;
+        public bool OnRoad, RoadBlocked, PassedPatrol;
+        public double AmbushUntil;
+        public RoadFight Fight;
         public int3 CartCell;
         public float RoadProgress;
         public double LastTravel, RetryRoute;
@@ -307,6 +309,9 @@ namespace Hearth.Village
             t.DeliveryAt = now + days * WorldTime.DayLength;
             t.CartCell = em.GetComponentData<ColonyBanner>(colony).Cell;
             t.OnRoad = true;
+            t.PassedPatrol = false;
+            t.AmbushUntil = 0;
+            t.Fight = default;
             t.RoadBlocked = false;
             t.RoadProgress = 0;
             t.LastTravel = t.RetryRoute = now;
@@ -511,7 +516,7 @@ namespace Hearth.Village
             {
                 Town t = em.GetComponentData<Town>(e);
                 if (!t.Known) continue; // nobody from here has found the way yet
-                if (t.DeliveryAt > 0 && Trade.SettleDelivery(em, e, now)) t = em.GetComponentData<Town>(e);
+                if (!t.OnRoad && t.DeliveryAt > 0 && Trade.SettleDelivery(em, e, now)) t = em.GetComponentData<Town>(e);
                 if (Trade.CheckTreaty(em, e, now)) t = em.GetComponentData<Town>(e);
                 if (survey && TownLots.HasVacancy(t))
                 {
@@ -641,6 +646,7 @@ namespace Hearth.Village
                 Loaded = world.LoadedSubchunks, WaterKept = world.WaterKept,
                 Cells = SystemAPI.GetBufferLookup<VoxelCell>(true), Water = SystemAPI.GetBufferLookup<WaterCell>(true)
             };
+            Entity colony = SystemAPI.GetSingletonEntity<ColonyBanner>();
             using var towns = _caravans.ToEntityArray(Allocator.Temp);
             using var requests = new NativeList<CartRouteRequest>(towns.Length, Allocator.TempJob);
             using var waiting = new NativeList<Entity>(towns.Length, Allocator.Temp);
@@ -648,6 +654,30 @@ namespace Hearth.Village
             {
                 Town t = em.GetComponentData<Town>(e);
                 if (!t.OnRoad || now < t.RetryRoute) continue;
+                if (!t.PassedPatrol && RoadFight.Dangerous(em, colony, t.CartCell))
+                {
+                    t.LastTravel = now;
+                    if (t.Fight.Repelled(em, t.CartCell, Entity.Null, now, ref t.AmbushUntil))
+                        t.PassedPatrol = true;
+                    else if (now >= t.AmbushUntil)
+                    {
+                        t.PassedPatrol = true;
+                        int kept = t.RequestCount / 2;
+                        t.RequestReward = t.RequestReward * kept / t.RequestCount;
+                        t.RequestCount = kept;
+                        ColonyLog.Post(em, $"Caravana de {t.Name} saqueada. Restam {kept} unidades.", MessageKind.Danger, t.CartCell);
+                        if (kept == 0)
+                        {
+                            t.OnRoad = false;
+                            t.DeliveryAt = 0;
+                            em.GetBuffer<OutpostRoad>(e).Clear();
+                        }
+                    }
+                    if (t.PassedPatrol) t.AmbushUntil = 0;
+                    em.SetComponentData(e, t);
+                    continue;
+                }
+                t.AmbushUntil = 0;
                 var road = em.GetBuffer<OutpostRoad>(e);
                 if (road.Length == 0)
                 {
@@ -677,6 +707,7 @@ namespace Hearth.Village
                 t.CartCell = road[(int)advance].Cell;
                 t.LastTravel = now;
                 t.RoadProgress = advance;
+                t.DeliveryAt = now + (road.Length - 1 - advance) / 2.4;
                 if (advance >= road.Length - 1)
                 {
                     t.OnRoad = false;

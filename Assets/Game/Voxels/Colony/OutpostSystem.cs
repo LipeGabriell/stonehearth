@@ -150,20 +150,6 @@ namespace Hearth.Village
             return crew.Length;
         }
 
-        static bool HelpNearby(EntityManager em, int3 cell)
-        {
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
-            using var people = q.ToEntityArray(Allocator.Temp);
-            foreach (Entity v in people)
-            {
-                if (em.HasComponent<Away>(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<Captive>(v)) continue;
-                var who = em.GetComponentData<Villager>(v);
-                if (!who.IsTrader && !who.Retired && Professions.Fights(who.Profession)
-                    && math.distancesq((float3)cell, em.GetComponentData<VillagerBody>(v).Position) <= 100) return true;
-            }
-            return false;
-        }
-
         // One encounter per leg. The deadline and the outcome survive saving and rerouting.
         static void Intercept(EntityManager em, Entity e, double now, ref Outpost post)
         {
@@ -172,17 +158,10 @@ namespace Hearth.Village
             int cargo = post.CargoFood + post.CargoTools;
             foreach (var g in goods) cargo += g.Cargo;
             if (cargo == 0) return;
-            if (post.Escort != Entity.Null || HelpNearby(em, post.CartCell))
+            if (post.Fight.Repelled(em, post.CartCell, post.Escort, now, ref post.AmbushUntil))
             {
                 post.AmbushUntil = 0;
                 post.PassedPatrol = true;
-                ColonyLog.Post(em, "A patrulha orc recuou. A carga está a salvo.", MessageKind.Trade, post.CartCell);
-                return;
-            }
-            if (post.AmbushUntil == 0)
-            {
-                post.AmbushUntil = now + WorldTime.DayLength / 24;
-                ColonyLog.Post(em, "Orcs cercaram a carroça! Leve um combatente até ela em uma hora para salvar a carga.", MessageKind.Danger, post.CartCell);
                 return;
             }
             if (now < post.AmbushUntil) return;
@@ -227,6 +206,7 @@ namespace Hearth.Village
                     return;
                 }
                 Intercept(em, e, now, ref post);
+                return; // A roadside fight is separate from an attack on the settlement.
             }
             if (camp.Provoked || now < camp.NextRaid) return;
             camp.Provoked = true;

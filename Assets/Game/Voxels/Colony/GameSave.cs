@@ -130,7 +130,7 @@ namespace Hearth.Village
         [Serializable] public class OrderDto { public int recipe, mode, amount, made, sequence; public bool automatic, finished, paused, urgent; }
         [Serializable] public class TownDto
         {
-            public bool onRoad; public V3 cart;
+            public bool onRoad, passedPatrol; public V3 cart; public double ambushUntil; public RoadFight fight;
             public string name, description; public int lx, lz, population; public float relation, prosperity;
             public int p1, p2, w1, w2, requestItem, requestCount, requestReward; public double nextTrader, requestUntil, nextDay, deliveryAt;
             public List<TraderDto> traders = new List<TraderDto>();
@@ -589,7 +589,7 @@ namespace Hearth.Village
                     name = t.Name.ToString(), description = t.Description.ToString(), lx = t.Location.x, lz = t.Location.y,
                     population = t.Population, relation = t.Relation, prosperity = t.Prosperity,
                     p1 = (int)t.Produces1, p2 = (int)t.Produces2, w1 = (int)t.Wants1, w2 = (int)t.Wants2,
-                    requestItem = (int)t.RequestItem, requestCount = t.RequestCount, requestReward = t.RequestReward, deliveryAt = t.DeliveryAt, onRoad = t.OnRoad, cart = new V3(t.CartCell),
+                    requestItem = (int)t.RequestItem, requestCount = t.RequestCount, requestReward = t.RequestReward, deliveryAt = t.DeliveryAt, onRoad = t.OnRoad, passedPatrol = t.PassedPatrol, ambushUntil = t.AmbushUntil, fight = t.Fight, cart = new V3(t.CartCell),
                     nextTrader = t.NextTrader, requestUntil = t.RequestUntil, nextDay = t.NextDay,
                     treaty = t.Treaty, treatyDue = t.TreatyDue, known = t.Known, villageLots = t.VillageLots,
                 });
@@ -1130,7 +1130,7 @@ namespace Hearth.Village
                 {
                     Location = new int2(t.lx, t.lz), Population = t.population, Relation = t.relation, Prosperity = t.prosperity,
                     Produces1 = (Item)t.p1, Produces2 = (Item)t.p2, Wants1 = (Item)t.w1, Wants2 = (Item)t.w2,
-                    RequestItem = (Item)t.requestItem, RequestCount = t.requestCount, RequestReward = t.requestReward, DeliveryAt = t.deliveryAt, OnRoad = t.onRoad, CartCell = t.cart.I,
+                    RequestItem = (Item)t.requestItem, RequestCount = t.requestCount, RequestReward = t.requestReward, DeliveryAt = t.deliveryAt, OnRoad = t.onRoad, PassedPatrol = t.passedPatrol, AmbushUntil = t.ambushUntil, Fight = t.fight, CartCell = t.cart.I,
                     NextTrader = t.nextTrader, RequestUntil = t.requestUntil, NextDay = t.nextDay,
                     Treaty = t.treaty, TreatyDue = t.treatyDue, Known = t.known, VillageLots = t.villageLots,
                 };

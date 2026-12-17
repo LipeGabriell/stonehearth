@@ -122,6 +122,7 @@ namespace Hearth.Client
             supply.Add(Line("Entregas à vila", $"{p.Deliveries} viagens · {p.Delivered} recursos"));
             if (p.DepositEmpty) supply.Add(Cozy.Txt("Jazida esgotada.", 12f, Cozy.Telha));
             supply.Add(Cozy.Button("Ir ao posto", () => ShowOutpostLocation(p.Site), Cozy.CreamDark, 11f));
+            if (p.AmbushUntil > 0) supply.Add(RescueCart(p.CartCell));
             if (p.Trip != 0) supply.Add(Cozy.Button("Ver carroça", () => ShowOutpostLocation(p.CartCell), Cozy.CreamDark, 11f));
             if (!p.Satellite)
             {
@@ -188,6 +189,17 @@ namespace Hearth.Client
             right.Add(roster);
             panel.Add(row);
         }
+
+        Button RescueCart(int3 cell) => Cozy.Button("Enviar ajuda", () =>
+        {
+            Entity who = RoadFight.SendHelp(Em, cell);
+            if (who == Entity.Null)
+            {
+                ColonyLog.Post(Em, "Nenhum combatente disponível.", MessageKind.Work, cell);
+                return;
+            }
+            ShowOutpostLocation(cell);
+        }, Cozy.Sage, 11f);
 
         void ShowOutpostLocation(int3 cell)
         {
