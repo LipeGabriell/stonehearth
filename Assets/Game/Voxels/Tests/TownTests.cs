@@ -368,7 +368,20 @@ namespace Hearth.Voxels.Tests
 
             // The herald offers the paths: one is taken, with its lasting bonus; no second pick for one title.
             Assert.AreEqual(1, TownPaths.Of(em).Pending, "the herald waits for a choice");
+            var partner = em.CreateEntity(typeof(Town));
+            var busy = em.CreateEntity(typeof(Town));
+            var hidden = em.CreateEntity(typeof(Town));
+            em.SetComponentData(partner, new Town { Known = true, Name = "Ponte", Wants1 = Item.Grain, NextTrader = 1e9 });
+            em.SetComponentData(busy, new Town { Known = true, Relation = 0.9f, RequestCount = 9 });
+            em.SetComponentData(hidden, new Town { Relation = 1f });
             Assert.IsTrue(TownPaths.Choose(em, TownPath.Commerce));
+            var deal = em.GetComponentData<Town>(partner);
+            Assert.AreEqual(4, deal.RequestCount);
+            Assert.AreEqual(Item.Grain, deal.RequestItem);
+            Assert.Less(deal.NextTrader, 1e9);
+            Assert.Greater(deal.RequestReward, TownPaths.Reward(Item.Grain, 4, false));
+            Assert.AreEqual(9, em.GetComponentData<Town>(busy).RequestCount);
+            Assert.AreEqual(0, em.GetComponentData<Town>(hidden).RequestCount);
             Assert.IsTrue(TownPaths.Has(em, TownPath.Commerce));
             Assert.IsFalse(TownPaths.Choose(em, TownPath.Cozy), "one path per new title");
             Assert.AreEqual(Spending.FestivalCoins, Spending.FestivalPrice(em), "festivals at full price without Aconchego");

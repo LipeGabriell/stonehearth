@@ -348,7 +348,7 @@ namespace Hearth.Village
             hunger *= VillagerTraits.FoodFactor(villager);
             float tiring = villager.Trait == Trait.Sleepyhead ? 1.25f : 1f;
             // Diligence: needs less sleep, so rest refills energy faster.
-            float resting = (villager.Trait == Trait.Sleepyhead ? 1.3f : 1f) * villager.Stats.RestFactor;
+            float resting = (villager.Trait == Trait.Sleepyhead ? 1.3f : 1f) * villager.Stats.RestFactor * (_cozyPath ? 1.2f : 1f);
             needs.Food = math.max(0f, needs.Food - VillagerRules.FoodPerDay * hunger * day);
             needs.Energy = body.Sleeping
                 ? math.min(1f, needs.Energy + VillagerRules.SleepPerDay * resting * day)
@@ -439,6 +439,7 @@ namespace Hearth.Village
             // The origin's knack: valley folk farm faster, mountain folk dig faster.
             if (_origin == ColonySetup.Origin.Valley && task.Kind is TaskKind.Till or TaskKind.Plant or TaskKind.Harvest) trait *= 1.2f;
             if (_origin == ColonySetup.Origin.Mountain && task.Kind == TaskKind.Mine) trait *= 1.2f;
+            if (_craftPath && task.Kind == TaskKind.Craft) trait *= 1.2f;
             VillagerNeeds needs = EntityManager.GetComponentData<VillagerNeeds>(v);
             float weak = needs.Health < VillagerRules.WeakBelow ? 0.6f : 1f;
             float dish = EntityManager.HasComponent<MealBuff>(v) ? MealBuff.Factor(EntityManager.GetComponentData<MealBuff>(v), BuffKind.Work, _now) : 1f;

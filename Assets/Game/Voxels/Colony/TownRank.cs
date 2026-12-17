@@ -184,9 +184,9 @@ namespace Hearth.Village
 
         public static string Description(TownPath p) => p switch
         {
-            TownPath.Cozy => "todos um pouco mais animados; festas pela metade do preço",
-            TownPath.Craft => "peças finas com mais frequência; o cofre rende 2% ao dia",
-            _ => "mercadores e viajantes vêm mais vezes",
+            TownPath.Cozy => "Mais ânimo, descanso 20% mais rápido e festas pela metade do preço",
+            TownPath.Craft => "Produção 20% mais rápida, mais peças finas e juros de 2% ao dia",
+            _ => "Visitas mais frequentes e pedidos com bônus de 25%. Um vizinho disponível antecipa a próxima visita",
         };
 
         public static ColonyPaths Of(EntityManager em)
@@ -213,8 +213,40 @@ namespace Hearth.Village
             paths.Chosen |= bit;
             paths.Pending--;
             Set(em, paths);
+            if (p == TownPath.Commerce) InvitePartner(em);
             ColonyLog.Post(em, $"A vila seguiu o caminho do {Name(p)}: {Description(p)}.", MessageKind.Goal);
             return true;
+        }
+
+        public static int Reward(Item item, int count, bool commerce)
+        {
+            int coins = (int)(ItemCatalog.Value(item) * count * 1.6f) + 10;
+            return commerce ? coins + coins / 4 : coins;
+        }
+
+        static void InvitePartner(EntityManager em)
+        {
+            double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+            using var q = em.CreateEntityQuery(typeof(Town));
+            using var towns = q.ToEntityArray(Allocator.Temp);
+            Entity best = Entity.Null;
+            float relation = -0.5f;
+            foreach (var e in towns)
+            {
+                var t = em.GetComponentData<Town>(e);
+                if (!t.Known || t.Relation <= relation || em.Exists(t.Trader) || t.RequestCount > 0) continue;
+                best = e;
+                relation = t.Relation;
+            }
+            if (best == Entity.Null) return;
+            var town = em.GetComponentData<Town>(best);
+            town.NextTrader = math.min(town.NextTrader, now + WorldTime.DayLength * 0.15);
+            town.RequestItem = town.Wants1;
+            town.RequestCount = 4;
+            town.RequestReward = Reward(town.RequestItem, town.RequestCount, true);
+            town.RequestUntil = now + WorldTime.DayLength * 2;
+            em.SetComponentData(best, town);
+            ColonyLog.Post(em, $"{town.Name} pede 4 {ItemCatalog.Name(town.RequestItem).ToLowerInvariant()} por {town.RequestReward} moedas.", MessageKind.Trade);
         }
 
         /// <summary>The Craft path: the strongbox earns 2% a day (paid once a day).</summary>

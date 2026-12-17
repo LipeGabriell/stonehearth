@@ -1,5 +1,9 @@
 # Acompanhamento do Aconchego
 
+## Caminhos da vila · 17/12
+
+- Comércio oferece contrato e visita antecipada quando há vizinho disponível, com 25% a mais nos novos pedidos. Ofício acelera fabricação e Aconchego acelera descanso em 20%. EditMode passou em 44 de 44 testes.
+
 ## Ficha de ofício · 17/12
 
 - Mostra cada tipo de oficina da profissão e abre a pessoal ou livre existente. EditMode passou em 32 de 32 testes.

@@ -415,7 +415,7 @@ namespace Hearth.Village
                     {
                         t.RequestItem = _random.NextBool() ? t.Wants1 : t.Wants2;
                         t.RequestCount = _random.NextInt(6, 16);
-                        t.RequestReward = (int)(ItemCatalog.Value(t.RequestItem) * t.RequestCount * 1.6f) + 10;
+                        t.RequestReward = TownPaths.Reward(t.RequestItem, t.RequestCount, TownPaths.Has(em, TownPath.Commerce));
                         t.RequestUntil = now + WorldTime.DayLength * 2;
                         ColonyLog.Post(em, $"{t.Name} pede {t.RequestCount} {ItemCatalog.Name(t.RequestItem).ToLowerInvariant()}.", MessageKind.Trade);
                     }
