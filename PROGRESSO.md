@@ -3,7 +3,8 @@
 ## Editor de construção
 
 - Ctrl+Z e Desfazer recuperam até 32 alterações em projetos. Confirmar ou descartar encerra o histórico. Validação no Unity com 28 testes de construção e mecânica.
-- Próximas etapas em ordem de teste são mover e girar a planta e preparar terreno natural.
+- Pisos seguem a altura do primeiro bloco. Os construtores limpam terreno natural no espaço livre, substituem solo no lugar das peças e preenchem desníveis. As estradas continuam seguindo o relevo. Passaram 32 testes no Unity.
+- Em andamento, setas e rotação da planta.
 
 ## Ameaça e mineração
 

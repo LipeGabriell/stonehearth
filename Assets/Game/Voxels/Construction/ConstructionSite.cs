@@ -264,11 +264,42 @@ namespace Hearth.Voxels.Construction
             return Entity.Null;
         }
 
+        public static bool Diggable(ushort block) => Exploration.IsNaturalGround(block)
+            && block != BlockIds.Bedrock && block != BlockIds.Farmland;
+
+        static PlanCheck Occupied(int3 cell) => new PlanCheck
+            { Problem = PlanProblem.Occupied, FirstProblem = cell, ProblemCount = 1 };
+
+        // Only queue work. Nothing in the world changes while the player edits the blueprint.
+        static PlanCheck GroundColumn(NativeList<PlannedVoxel> plan, ref VoxelReader world,
+            int3 floor, ushort block, ushort foundation, int clearance)
+        {
+            if (!world.IsLoaded(floor)) return new PlanCheck { Problem = PlanProblem.NotLoaded, FirstProblem = floor, ProblemCount = 1 };
+            ushort here = world.Block(floor);
+            if (world.IsStructural(floor) && here != block && !Diggable(here)) return Occupied(floor);
+            for (int dy = 1; dy <= clearance; dy++)
+            {
+                int3 v = floor + new int3(0, dy, 0);
+                if (Diggable(world.Block(v)))
+                    plan.Add(new PlannedVoxel { Voxel = v, Stage = BuildStage.Foundation, Block = BlockIds.Air });
+            }
+            plan.Add(new PlannedVoxel { Voxel = floor, Stage = BuildStage.Foundation, Block = block });
+            for (int d = 1; d <= BuildPlanner.MaxFoundationDepth; d++)
+            {
+                int3 v = floor - new int3(0, d, 0);
+                if (world.IsStructural(v)) break;
+                plan.Add(new PlannedVoxel { Voxel = v, Stage = BuildStage.Foundation, Block = foundation });
+            }
+            return default;
+        }
+
         /// <summary>Start a blueprint or pause/resume an existing site.</summary>
         public static void SetPaused(EntityManager em, Entity site, bool paused)
         {
             if (!em.Exists(site) || !em.HasComponent<ConstructionSite>(site)) return;
             ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
+            if (s.Draft && em.HasComponent<BuildingSpec>(site))
+                MarkTreesInTheWay(em, em.GetComponentData<BuildingSpec>(site).Room);
             s.Draft = false;
             s.Paused = paused;
             s.Version++;
@@ -284,9 +315,7 @@ namespace Hearth.Voxels.Construction
             {
                 ConstructionSite s = em.GetComponentData<ConstructionSite>(e);
                 if (!s.Draft) continue;
-                s.Draft = false;
-                s.Version++;
-                em.SetComponentData(e, s);
+                SetPaused(em, e, false);
             }
         }
 
@@ -619,7 +648,7 @@ namespace Hearth.Voxels.Construction
                 var openings = em.AddBuffer<SiteOpening>(site);
                 BuildPlanner.Openings(spec, openings);
                 BuildPlanner.Openings(BuildPlanner.UpperOf(spec), openings);
-                MarkTreesInTheWay(em, spec);
+                if (!Drafting) MarkTreesInTheWay(em, spec);
                 em.AddComponentData(site, new BuildingSpec { Room = spec, Storeys = 2 });
             }
             return check;
@@ -674,7 +703,7 @@ namespace Hearth.Voxels.Construction
             {
                 var openings = em.AddBuffer<SiteOpening>(site);
                 BuildPlanner.Openings(spec, openings);
-                MarkTreesInTheWay(em, spec);
+                if (!Drafting) MarkTreesInTheWay(em, spec);
                 em.AddComponentData(site, new BuildingSpec { Room = spec });
             }
             return check;
@@ -836,6 +865,12 @@ namespace Hearth.Voxels.Construction
             for (int z = min.z; z <= max.z; z++)
             for (int x = min.x; x <= max.x; x++)
             {
+                if (block != BlockIds.Road)
+                {
+                    PlanCheck column = GroundColumn(plan, ref world, new int3(x, min.y, z), block, BlockIds.Stone, CharacterScale.BodyCells);
+                    if (!column.Ok) { plan.Dispose(); site = Entity.Null; return column; }
+                    continue;
+                }
                 // The ground's top near the clicked height (roads follow small rises).
                 for (int y = max.y + 3; y >= min.y - 3; y--)
                 {
@@ -854,7 +889,7 @@ namespace Hearth.Voxels.Construction
                 for (int i = 0; i < tasks.Length; i++)
                 {
                     BuildTask task = tasks[i];
-                    task.Resurface = true;
+                    task.Resurface = task.Block != BlockIds.Air && task.Voxel.y == min.y;
                     tasks[i] = task;
                 }
                 site = JoinManual(em, site);

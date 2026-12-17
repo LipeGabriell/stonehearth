@@ -72,11 +72,17 @@ namespace Hearth.Voxels.Construction
             var site = em.GetComponentData<ConstructionSite>(owner);
             var existing = em.GetBuffer<BuildTask>(owner);
             using var incoming = em.GetBuffer<BuildTask>(source, true).ToNativeArray(Allocator.Temp);
-            using var occupied = new NativeHashSet<int3>(existing.Length + incoming.Length, Allocator.Temp);
-            foreach (var t in existing) occupied.Add(t.Voxel);
+            using var occupied = new NativeHashMap<int3, int>(existing.Length + incoming.Length, Allocator.Temp);
+            for (int i = 0; i < existing.Length; i++) occupied.TryAdd(existing[i].Voxel, i);
             foreach (var t in incoming)
             {
-                if (!occupied.Add(t.Voxel)) continue;
+                if (!occupied.TryAdd(t.Voxel, existing.Length))
+                {
+                    int index = occupied[t.Voxel];
+                    if (t.Block != BlockIds.Air && existing[index].Block == BlockIds.Air && site.Draft)
+                        existing[index] = t;
+                    continue;
+                }
                 existing.Add(t);
                 site.Remaining++;
                 site.Total++;

@@ -127,6 +127,7 @@ namespace Hearth.Voxels.Construction
         NotLoaded,
         /// <summary>Part of the plan would float: no path of walls or columns down to the ground.</summary>
         Floating,
+        Occupied,
     }
 
     public struct PlanCheck
@@ -139,6 +140,7 @@ namespace Hearth.Voxels.Construction
         public override string ToString() => Problem switch
         {
             PlanProblem.None => "ok",
+            PlanProblem.Occupied => $"espaço ocupado em {FirstProblem}",
             PlanProblem.Empty => "planta vazia",
             PlanProblem.NotLoaded => $"{ProblemCount} voxels fora da área carregada (ex.: {FirstProblem})",
             _ => $"{ProblemCount} voxels flutuando, sem apoio até o chão (ex.: {FirstProblem})",
@@ -186,7 +188,7 @@ namespace Hearth.Voxels.Construction
                 {
                     var v = new int3(x, y, z);
                     bool opening = perimeter && IsOpening(spec, x, y, z);
-                    if ((!perimeter || opening || (open && y < top)) && world.IsStructural(v))
+                    if ((!perimeter || opening || (open && y < top)) && ConstructionApi.Diggable(world.Block(v)))
                         Add(plan, seen, v, BlockIds.Air, BuildStage.Foundation);
                 }
 

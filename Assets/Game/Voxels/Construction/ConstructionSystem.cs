@@ -338,7 +338,7 @@ namespace Hearth.Voxels.Construction
 
         bool IsSatisfied(in BuildTask task) =>
             task.Block == BlockIds.Air ? !IsSolid(task.Voxel)
-            : BlockAt(task.Voxel) == task.Block || (IsStructural(task.Voxel) && !task.Resurface && !Resurfaces(task.Block) && !IsTreeBlock(BlockAt(task.Voxel)));
+            : BlockAt(task.Voxel) == task.Block || (IsStructural(task.Voxel) && !ConstructionApi.Diggable(BlockAt(task.Voxel)) && !Resurfaces(task.Block) && !IsTreeBlock(BlockAt(task.Voxel)));
 
         /// <summary>A tree's blocks (its wood, leaves, fruit): they stand in for nothing of a
         /// building, since the tree is felled and they go with it.</summary>

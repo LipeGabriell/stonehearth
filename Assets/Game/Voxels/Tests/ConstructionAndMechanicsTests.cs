@@ -91,6 +91,29 @@ namespace Hearth.Voxels.Tests
             finally { ConstructionApi.Drafting = false; }
         }
 
+        [Test]
+        public void Floor_LevelsNaturalSlopeOnlyAfterConfirmation()
+        {
+            int3 p = new int3(23, Floor - 1, 21);
+            int3 up = new int3(0, 1, 0);
+            VoxelWorldBootstrap.RequestEdit(_em, p + up, BlockIds.Dirt);
+            VoxelWorldBootstrap.RequestEdit(_em, p + up * 2, BlockIds.Grass);
+            Tick();
+            Colony.SetStock(_em, new ColonyStock { Log = 10 });
+            ConstructionApi.Drafting = true;
+            Entity site;
+            try { Assert.IsTrue(ConstructionApi.SubmitFloor(_em, p, p + new int3(2,0,0), BlockIds.Planks, out site).Ok); }
+            finally { ConstructionApi.Drafting = false; }
+            Tick(8);
+            Assert.AreEqual(BlockIds.Grass, Block(p + up * 2));
+            ConstructionApi.BuildDrafts(_em);
+            Tick(100);
+            Assert.AreEqual(BlockIds.Air, Block(p + up * 2));
+            Assert.AreEqual(BlockIds.Air, Block(p + up));
+            Assert.AreEqual(BlockIds.Planks, Block(p));
+            Assert.AreEqual(PlanProblem.Occupied, ConstructionApi.SubmitFloor(_em, p, p, BlockIds.StoneBrick, out _).Problem);
+        }
+
         void Tick(int times = 1)
         {
             for (int i = 0; i < times; i++)

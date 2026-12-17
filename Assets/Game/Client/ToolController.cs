@@ -194,7 +194,7 @@ namespace Hearth.Client
             Tool.House => "Arraste no chão o tamanho do cômodo (de 5 a 31). Os aldeões constroem.",
             Tool.Roof => "Clique no topo para cobrir o cômodo ou arraste para escolher a área.",
             Tool.ResizeRoom => "Arraste uma parede da planta para aumentar ou diminuir a casa.",
-            Tool.Floor => "Arraste no chão: ele vira piso do material escolhido.",
+            Tool.Floor => "Arraste para nivelar o piso na altura do primeiro bloco.",
             Tool.HuntingArea => "Arraste a área onde o caçador pode abater animais selvagens.",
             Tool.HerbArea => "Arraste a área onde o herborista colhe ervas.",
             Tool.MoveCampfire => "Clique em chão firme para levar a fogueira para lá.",
