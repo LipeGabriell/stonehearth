@@ -42,7 +42,7 @@ namespace Hearth.Voxels.Construction
             {
                 if (e == added) continue;
                 var candidate = em.GetComponentData<ConstructionSite>(e);
-                if (candidate.Draft != fresh.Draft || candidate.Status == SiteStatus.Complete) continue;
+                if (candidate.Paused || candidate.Draft != fresh.Draft || candidate.Status == SiteStatus.Complete) continue;
                 if (em.HasComponent<BuildingSpec>(e))
                 {
                     RoomSpec room = em.GetComponentData<BuildingSpec>(e).Room;

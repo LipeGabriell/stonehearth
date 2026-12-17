@@ -84,6 +84,7 @@ namespace Hearth.Voxels.Construction
         /// <summary>Still a plan on paper (Stonehearth's blueprint): drawn and shown, but nobody
         /// works on it or fetches its material until the player orders it built.</summary>
         public bool Draft;
+        public bool Paused;
         /// <summary>Seconds since a worker last reported Reason (villager-built sites).</summary>
         public float ReasonAge;
 
@@ -263,12 +264,13 @@ namespace Hearth.Voxels.Construction
             return Entity.Null;
         }
 
-        /// <summary>One site back on paper (paused) or ordered built.</summary>
-        public static void SetDraft(EntityManager em, Entity site, bool draft)
+        /// <summary>Start a blueprint or pause/resume an existing site.</summary>
+        public static void SetPaused(EntityManager em, Entity site, bool paused)
         {
             if (!em.Exists(site) || !em.HasComponent<ConstructionSite>(site)) return;
             ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
-            s.Draft = draft;
+            s.Draft = false;
+            s.Paused = paused;
             s.Version++;
             em.SetComponentData(site, s);
         }

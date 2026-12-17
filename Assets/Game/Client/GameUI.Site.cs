@@ -55,8 +55,8 @@ namespace Hearth.Client
                 if (roof) parts.Add("Telhado");
                 if (parts.Count > 0) what = string.Join(" · ", parts);
             }
-            bool blocked = !s.Draft && s.Status == SiteStatus.Blocked;
-            string state = s.Draft ? "Planta" : blocked ? "Obra parada" : s.Status == SiteStatus.Complete ? "Concluída" : "Em andamento";
+            bool blocked = !s.Paused && !s.Draft && s.Status == SiteStatus.Blocked;
+            string state = s.Paused ? "Pausada" : s.Draft ? "Planta" : blocked ? "Obra parada" : s.Status == SiteStatus.Complete ? "Concluída" : "Em andamento";
             ObjectIdentity(what, SheetIcon(s.Draft ? "icons/planta" : house ? "icons/house" : "icons/hammer"), state, danger: blocked);
 
             if (!s.Draft)
@@ -102,7 +102,8 @@ namespace Hearth.Client
                 foreach (var pair in _siteCost)
                 {
                     bill.Add(Cozy.ItemIcon(pair.Key, 20f));
-                    bill.Add(Cozy.Text(pair.Value.ToString(), 13f, stock.Get(pair.Key) >= pair.Value ? Cozy.Creme : Cozy.Terracotta, bold: true));
+                    int available = stock.Get(pair.Key);
+                    bill.Add(Cozy.Text(available < pair.Value ? $"{available}/{pair.Value}" : pair.Value.ToString(), 13f, available >= pair.Value ? Cozy.Creme : Cozy.Terracotta, bold: true));
                 }
                 Add(bill);
             }
@@ -164,8 +165,8 @@ namespace Hearth.Client
             buttons.style.marginTop = 10;
             if (s.Status != SiteStatus.Complete)
             {
-                buttons.Add(Cozy.Btn(s.Draft ? "Construir" : "Pausar", () => { ConstructionApi.SetDraft(Em, site, !s.Draft); RenderWindow(); },
-                    s.Draft ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, s.Draft ? "icons/hammer" : "icons/pausa", small: true));
+                buttons.Add(Cozy.Btn(s.Paused ? "Retomar" : s.Draft ? "Construir" : "Pausar", () => { ConstructionApi.SetPaused(Em, site, !s.Draft && !s.Paused); RenderWindow(); },
+                    s.Draft || s.Paused ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, s.Draft || s.Paused ? "icons/hammer" : "icons/pausa", small: true));
                 buttons.Add(Cozy.Btn(s.Draft ? "Descartar" : "Cancelar", () => { if (Em.Exists(site)) Em.DestroyEntity(site); CloseWindow(); },
                     Cozy.BtnKind.Ghost, small: true));
             }

@@ -1559,7 +1559,7 @@ namespace Hearth.Client
             float pulse = 0.35f + 0.25f * Mathf.Sin(Time.unscaledTime * 4f);
             foreach (ConstructionSite s in all)
             {
-                if (s.Draft || s.Status != SiteStatus.Blocked || s.Reason == BlockReason.None) continue;
+                if (s.Paused || s.Draft || s.Status != SiteStatus.Blocked || s.Reason == BlockReason.None) continue;
                 int3 v = s.ReasonVoxel;
                 if (ViewSlice.HidesThingAt(v.y)) continue;
                 Cubes.Draw(Matrix4x4.TRS(new Vector3(v.x + 0.5f, v.y + 0.5f, v.z + 0.5f), Quaternion.identity, Vector3.one * 1.06f), new Color(0.95f, 0.25f, 0.2f, pulse), false);

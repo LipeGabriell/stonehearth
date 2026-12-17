@@ -436,6 +436,38 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void PausingAnActiveWall_ProtectsItFromDiscardAndStopsPlacement()
+        {
+            Stock(Item.Log, 10);
+            Entity worker = Villager(new int3(21, Floor, 22));
+            var a = new int3(27, Floor, 22);
+            Assert.IsTrue(ConstructionApi.SubmitWall(_em, a, a + new int3(3, 0, 0), 3, BlockIds.Planks, out Entity site).Ok);
+            for (int i = 0; i < 300; i++)
+            {
+                FeedAndRest(worker);
+                Tick();
+                var task = _em.GetComponentData<VillagerTask>(worker);
+                if (task.Kind != TaskKind.Build || task.Step != 3) continue;
+                ConstructionApi.SetPaused(_em, site, true);
+                ConstructionApi.BuildDrafts(_em);
+                Assert.IsTrue(_em.GetComponentData<ConstructionSite>(site).Paused);
+                ConstructionApi.DiscardDrafts(_em);
+                Assert.IsTrue(_em.Exists(site));
+                Tick(40);
+                Assert.AreEqual(BlockIds.Air, Block(task.Target));
+                ConstructionApi.SetPaused(_em, site, false);
+                for (int n = 0; n < 300 && Block(task.Target) != BlockIds.Planks; n++)
+                {
+                    FeedAndRest(worker);
+                    Tick();
+                }
+                Assert.AreEqual(BlockIds.Planks, Block(task.Target));
+                return;
+            }
+            Assert.Fail("Worker never reached the wall");
+        }
+
+        [Test]
         public void ManualHouse_OnePlan_SnapsToWallAndRequiresWorkers()
         {
             RaidWorld(new int3(19, Floor, 24));

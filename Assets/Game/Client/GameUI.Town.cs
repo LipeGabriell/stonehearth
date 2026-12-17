@@ -209,7 +209,7 @@ namespace Hearth.Client
                     var line = Cozy.Row(6);
                     line.style.alignItems = Align.Center;
                     line.style.marginTop = 4;
-                    line.Add(Cozy.Txt(name + (s.Draft ? " · planta" : ""), 12f, Cozy.Creme));
+                    line.Add(Cozy.Txt(name + (s.Paused ? " · pausada" : s.Draft ? " · planta" : ""), 12f, Cozy.Creme));
                     var grow = new VisualElement();
                     grow.style.flexGrow = 1;
                     line.Add(grow);

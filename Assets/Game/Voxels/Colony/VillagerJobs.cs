@@ -2189,7 +2189,7 @@ namespace Hearth.Village
             foreach (Entity site in sites)
             {
                 ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
-                if (s.Status == SiteStatus.Complete || s.Draft || s.Builders > 0 || s.Mining != mining) continue;
+                if (s.Status == SiteStatus.Complete || s.Draft || s.Paused || s.Builders > 0 || s.Mining != mining) continue;
 
                 if (!SomeoneUpOn(site) && _construction.FindTakeDown(site, out ConstructionSystem.SiteWork down) && Reserve(down.TowerBase, v))
                 {
@@ -2233,12 +2233,6 @@ namespace Hearth.Village
                         continue;
                     }
                     if (!Reserve(t.Voxel, v)) continue;
-                    if (credited)
-                    {
-                        BuildCredit credit = BuildCredit.Of(em);
-                        credit.TryUse(cost);
-                        BuildCredit.Save(em, credit);
-                    }
                     Begin(v, new VillagerTask
                     {
                         Kind = TaskKind.Build,
@@ -2371,7 +2365,7 @@ namespace Hearth.Village
         void DoBuild(Entity v, VillagerTask task)
         {
             EntityManager em = EntityManager;
-            if (!em.Exists(task.Entity)) { Finish(v); return; }
+            if (!em.Exists(task.Entity) || em.GetComponentData<ConstructionSite>(task.Entity).Paused) { Finish(v); return; }
             DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(task.Entity);
             if (task.Index >= tasks.Length || tasks[task.Index].Done) { Finish(v); return; }
             if (task.Step <= 1)
@@ -2422,6 +2416,13 @@ namespace Hearth.Village
                 SetCarried(v, c.Item, c.Count - 1);
                 BuildCredit credit = BuildCredit.Of(em);
                 credit.Paid(task.Item);
+                BuildCredit.Save(em, credit);
+            }
+            else if (task.Kind == TaskKind.Build && task.Block != BlockIds.Air && Colony.CostOf(task.Block, out Item material))
+            {
+                // Consume only when placing. A paused or cancelled trip costs nothing.
+                BuildCredit credit = BuildCredit.Of(em);
+                if (!credit.TryUse(material)) { Finish(v); return; }
                 BuildCredit.Save(em, credit);
             }
             _construction.CompletePlace(task.Entity, task.Index);
@@ -2482,7 +2483,7 @@ namespace Hearth.Village
         void DoScaffold(Entity v, VillagerTask task)
         {
             EntityManager em = EntityManager;
-            if (!em.Exists(task.Entity)) { Finish(v); return; }
+            if (!em.Exists(task.Entity) || em.GetComponentData<ConstructionSite>(task.Entity).Paused) { Finish(v); return; }
             bool newTower = task.Index < 0;
             if (task.Step <= 1)
             {
@@ -3304,7 +3305,7 @@ namespace Hearth.Village
                 foreach (Entity site in sites)
                 {
                     ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
-                    if (s.Status == SiteStatus.Complete || s.Draft || s.Builders > 0 || s.Mining) continue;
+                    if (s.Status == SiteStatus.Complete || s.Draft || s.Paused || s.Builders > 0 || s.Mining) continue;
                     DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(site, true);
                     for (int i = 0; i < tasks.Length; i++)
                     {

@@ -97,7 +97,7 @@ namespace Hearth.Voxels.Construction
             foreach (Entity entity in sites)
             {
                 ConstructionSite site = em.GetComponentData<ConstructionSite>(entity);
-                if (site.Status == SiteStatus.Complete || site.Draft)
+                if (site.Status == SiteStatus.Complete || site.Draft || site.Paused)
                     continue;
                 DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(entity);
                 DynamicBuffer<ScaffoldTower> towers = em.GetBuffer<ScaffoldTower>(entity);

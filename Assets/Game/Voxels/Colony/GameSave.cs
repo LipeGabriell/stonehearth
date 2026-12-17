@@ -88,7 +88,7 @@ namespace Hearth.Village
             public int builders; public float seconds; public bool mining; public int total;
             /// <summary>The room it was planned as (houses), for blueprints and edits.</summary>
             public bool hasRoom; public Blueprint.RoomDto room;
-            public bool draft;
+            public bool draft, paused;
             /// <summary>A finished house (no work left), kept for its name and window.</summary>
             public bool complete; public string name; public int storeys;
             /// <summary>Furniture in the plan: kind, anchor, orientation.</summary>
@@ -475,7 +475,7 @@ namespace Hearth.Village
                 ConstructionSite s = em.GetComponentData<ConstructionSite>(e);
                 // A finished house stays an entity (its name, its beds, its window): kept without its work.
                 if (s.Status == SiteStatus.Complete && !em.HasComponent<BuildingSpec>(e)) continue;
-                var sd = new SiteDto { builders = s.Builders, seconds = s.SecondsPerVoxel, mining = s.Mining, total = s.Total, refund = s.Refund, draft = s.Draft };
+                var sd = new SiteDto { builders = s.Builders, seconds = s.SecondsPerVoxel, mining = s.Mining, total = s.Total, refund = s.Refund, draft = s.Draft, paused = s.Paused };
                 if (em.HasBuffer<SiteOpening>(e))
                 {
                     sd.openings = new List<OpeningDto>();
@@ -935,7 +935,7 @@ namespace Hearth.Village
                 foreach (TowerDto t in s.towers) towers.Add(new ScaffoldTower { Base = t.b.I, Height = t.h });
                 em.SetComponentData(site, new ConstructionSite
                 {
-                    Builders = 0, SecondsPerVoxel = s.seconds, Mining = s.mining, Refund = s.refund, Draft = s.draft,
+                    Builders = 0, SecondsPerVoxel = s.seconds, Mining = s.mining, Refund = s.refund, Draft = s.draft, Paused = s.paused,
                     Total = s.total, Remaining = remaining, Version = 1,
                     Status = s.complete ? SiteStatus.Complete : default,
                 });
