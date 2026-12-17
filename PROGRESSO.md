@@ -18,7 +18,7 @@ Antes de avançar nos sistemas maiores dos horizontes, acompanhar aqui os proble
 ## Horizonte 2 · Lobos de guarda
 
 - Um caçador ou pastor especialista leva uma carne ao lobo marcado. Compaixão reduz o tempo de domesticação. A vigilância usa a grade espacial do job Burst da fauna. O lobo protege ovelhas e galinhas num raio de oito blocos.
-- O destino inicial é o pasto mais próximo ou o ponto de domesticação. Ainda falta poder trocar a área de patrulha.
+- O destino inicial é o pasto mais próximo ou o ponto de domesticação. Use “Mudar área de guarda” na ficha do lobo. O jogo verifica o caminho antes de trocar o destino.
 - 32 testes em EditMode passaram, incluindo as duas profissões, defesa do rebanho e restauração do lobo e da prioridade de coleta após carregar o jogo.
 
 ## Horizonte 2 · Transporte dos postos
@@ -64,7 +64,11 @@ Antes de avançar nos sistemas maiores dos horizontes, acompanhar aqui os proble
 - [x] Manter o objetivo do primeiro abrigo no tutorial até a casa ficar pronta.
 - [x] Fazer o calendário correr 2× e dar à Defesa um atalho para localizar o acampamento orc assim que ele aparecer.
 - [x] Platôs amplos como padrão de mundos novos, com opção Natural. Em três sementes de 512 × 512, 4.543 amostras secas e planas de 16 × 16 contra 2.156 no Natural. A amostragem usa janelas sobrepostas antes de considerar árvores. Passaram 48 testes com construção, terreno, cavernas e fundição.
-- [ ] Criar um objetivo territorial durante a primeira partida, investigar a fundição numa vila real e medir FPS com sete moradores.
+- [x] Objetivo de mapear a fronteira. Em PlayMode com 7 moradores, a vila instalou a fornalha e produziu ferro. Média de 50,9 FPS em 1080p a 1× por 10 s no editor, p95 de 26,3 ms. Ainda falta avaliar a versão distribuída.
+- [x] 13 pontos distribuídos entre os três atributos, máximo de 6 por atributo. Removido limite de sete tarefas na fila individual. 58 testes passaram.
+- [ ] Edição por peça, seleção em muralhas e altura das janelas.
+- [ ] Modelos de portas e janelas, mesa 1×1, paletas de construção e ficha dos moradores.
+- [ ] Bancadas pessoais, fila por ofício, caça de lobos e especialização do acampamento.
 
 ## No projeto Unity · depois do último executável
 

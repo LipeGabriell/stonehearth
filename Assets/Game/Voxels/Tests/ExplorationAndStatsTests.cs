@@ -226,7 +226,7 @@ namespace Hearth.Voxels.Tests
             for (uint look = 1; look < 400; look++)
             {
                 VillagerStats s = VillagerStats.FromLook(look * 2654435761u);
-                Assert.AreEqual(10, s.Mind + s.Body + s.Spirit, "everyone gets the same number of points");
+                Assert.AreEqual(13, s.Mind + s.Body + s.Spirit, "everyone gets the same number of points");
                 for (int i = 0; i < VillagerStats.Count; i++) Assert.That(s[i], Is.InRange(1, VillagerStats.MaxMain));
                 Assert.That(s.Diligence - 10 * s.Mind, Is.InRange(1, 9));
                 Assert.That(s.Curiosity - 10 * s.Mind, Is.InRange(1, 9));

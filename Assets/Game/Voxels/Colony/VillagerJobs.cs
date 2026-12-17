@@ -3441,7 +3441,7 @@ namespace Hearth.Village
                     if (Professions.Level(villager.Experience) < r.MinLevel) continue; // not skilled enough yet
                     anyQualified = true;
                     int length = em.GetBuffer<QueuedCraft>(v).Length;
-                    if (length < VillagerRules.QueueLimit && length < shortest) { shortest = length; worker = v; }
+                    if (length < shortest) { shortest = length; worker = v; }
                 }
                 if (!anyQualified) blocked = "precisa de " + Professions.Name(r.Profession).ToLowerInvariant();
                 else if (!StationExists(r.Station)) blocked = "precisa de " + PartCatalog.Name(r.Station);

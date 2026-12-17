@@ -121,14 +121,14 @@ namespace Hearth.Village
 
         /// <summary>
         /// Stats a villager is born with, fixed by their looks seed: the three main stats get
-        /// 1 each plus 7 more points dealt at random (at most 6 in one), so everyone has a
+        /// 1 each plus 10 more points dealt at random (at most 6 in one), so everyone has a
         /// strength and the total stays fair; every attribute gets its own 1..9 bonus (speed 0..5).
         /// </summary>
         public static VillagerStats FromLook(uint look)
         {
             var random = new Random(look * 2654435761u + 97u | 1);
             var main = new int3(1);
-            for (int dealt = 0; dealt < 7;)
+            for (int dealt = 0; dealt < 10;)
             {
                 int i = random.NextInt(3);
                 if (main[i] >= MaxMain) continue;
@@ -711,7 +711,6 @@ namespace Hearth.Village
 
     public static class VillagerRules
     {
-        public const int QueueLimit = 7;
         /// <summary>Voxels per second.</summary>
         public const float WalkSpeed = 3f;
         /// <summary>Food and energy used per game day.</summary>

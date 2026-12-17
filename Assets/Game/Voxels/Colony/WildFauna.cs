@@ -469,7 +469,8 @@ namespace Hearth.Village
             using var people = em.CreateEntityQuery(typeof(Villager));
             using var stock = em.CreateEntityQuery(typeof(Animal));
             using var flock = new NativeParallelMultiHashMap<int2, FaunaContact>(math.max(1, stock.CalculateEntityCount()), Allocator.TempJob);
-            using var animals = q.ToComponentDataArray<WildAnimal>(Allocator.TempJob);
+            using var snapshot = q.ToComponentDataArray<WildAnimal>(Allocator.TempJob);
+            var animals = snapshot;
             using var grid = new NativeParallelMultiHashMap<int2, FaunaContact>(math.max(1, people.CalculateEntityCount() + animals.Length), Allocator.TempJob);
             foreach (var a in animals)
                 if (a.Tamed && a.Health > 0)

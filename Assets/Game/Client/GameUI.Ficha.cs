@@ -610,7 +610,7 @@ namespace Hearth.Client
                 var row = Cozy.Row(0);
                 row.style.marginTop = 4;
                 row.style.flexWrap = Wrap.Wrap;
-                Label q = Cozy.Txt($"Fila {queue.Length}/{VillagerRules.QueueLimit}", 12f, Cozy.CremeSuave);
+                Label q = Cozy.Txt($"Fila · {queue.Length}", 12f, Cozy.CremeSuave);
                 q.style.marginRight = 6;
                 bool resting = em.GetComponentData<VillagerNeeds>(v).Food < VillagerRules.EatBelow(em, v) || em.GetComponentData<VillagerBody>(v).Sleeping;
                 if (resting) q.tooltip = "Em pausa enquanto come ou dorme";
