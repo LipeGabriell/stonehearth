@@ -397,80 +397,96 @@ namespace Hearth.Client
             OpenSubmenu("construir");
         }
 
-        /// <summary>
-        /// Building, laid out as Stonehearth's building editor: one strip of tools along the top,
-        /// the chosen tool's palette under it (materials as swatches, shapes and heights as
-        /// small toggles), and along the bottom the blueprint (Projeto): its bill, Construir and
-        /// Descartar, and the floor being looked at.
-        /// </summary>
+        int _decorTab;
         void BuildMenu()
         {
-            EntityManager em = Em;
-            ToolController tools = ToolController.Instance;
-            ColonyStock stock = Colony.Stock(em);
-            VisualElement panel = HudPanel(Cozy.Column(), 10f, 10f);
-            panel.style.width = 456;
-            panel.style.minHeight = 0;
-            panel.Add(Cozy.SectionHead("Construir"));
-
-            // The tool strip.
-            List<BuildTool?> strip = BuildStrip();
-            BuildTool? current = null;
-            foreach (BuildTool? t in strip) if (t.HasValue && t.Value.Key == _buildTool) current = t;
-            var bar = Cozy.Row(0);
-            bar.style.flexWrap = Wrap.Wrap;
-            bar.style.justifyContent = Justify.SpaceBetween;
-            bar.style.marginBottom = 4;
-            string[] groupNames = { "Casas", "Paredes e piso", "Portas e janelas", "Caminhos", "Blocos", "Plantas" };
-            int group = 0;
-            VisualElement box = null, row = null;
-            void NewGroup()
+            var tools = ToolController.Instance;
+            var panel = StripPanel(1030f);
+            panel.name = "construction-menu";
+            var body = Cozy.Row(6);
+            body.style.alignItems = Align.FlexStart;
+            panel.Add(body);
+            VisualElement Group(string title, float width)
             {
-                box = Cozy.Column();
-                box.style.width = 198;
-                box.style.marginBottom = 6;
-                box.style.backgroundColor = Cozy.Moldura;
-                box.style.paddingLeft = box.style.paddingRight = 5;
-                box.style.paddingTop = 4;
-                box.style.paddingBottom = 5;
-                Label head = Cozy.Txt(groupNames[math.min(group, groupNames.Length - 1)], 12f, Cozy.CremeSuave);
-                head.style.marginBottom = 3;
-                box.Add(head);
-                row = Cozy.Row(0);
-                box.Add(row);
-                bar.Add(box);
-                group++;
+                var column = Cozy.Column();
+                column.style.width = width;
+                column.style.flexShrink = 0;
+                column.Add(Cozy.SectionHead(title));
+                body.Add(column);
+                return column;
             }
-            NewGroup();
-            foreach (BuildTool? entry in strip)
+            VisualElement Grid(VisualElement parent)
             {
-                if (!entry.HasValue) { NewGroup(); continue; }
-                BuildTool tool = entry.Value;
-                bool on = current.HasValue && current.Value.Key == tool.Key;
-                VisualElement b = Cozy.Tile(55f, 54f, () => UseBuildTool(tool), chosen: on);
-                b.style.marginRight = 2;
-                b.style.paddingTop = 4;
-                VisualElement icon = Cozy.Icon(tool.Icon, on ? Cozy.Mel : Color.white, 22f);
-                icon.pickingMode = PickingMode.Ignore;
-                b.Add(icon);
-                Label name = Cozy.Txt(tool.Key == "escada" ? "Esc. de mão" : tool.Label, 10f, on ? Cozy.Mel : Cozy.Creme);
+                var grid = Cozy.Row(0);
+                grid.style.flexWrap = Wrap.Wrap;
+                parent.Add(grid);
+                return grid;
+            }
+            var decor = Group("Decoração", 280);
+            decor.Add(Cozy.Seg(new[] { "Vãos", "Móveis", "Enfeites", "Oficinas" }, _decorTab,
+                i => { _decorTab = i; OpenSubmenu("construir"); }, small: true));
+            var objects = Grid(decor);
+            objects.style.marginTop = 5;
+            var structure = Grid(Group("Estrutura", 304));
+            var palette = Group("Materiais e opções", 402);
+            void Tile(VisualElement grid, string label, string icon, string tip, bool active, System.Action click)
+            {
+                var tile = Cozy.Tile(grid == objects ? 53f : 58f, 51f, click, chosen: active);
+                tile.style.marginRight = 2;
+                tile.style.marginBottom = 3;
+                tile.style.paddingTop = 4;
+                var art = Cozy.Icon(icon, active ? Cozy.Mel : Color.white, 23f);
+                art.pickingMode = PickingMode.Ignore;
+                tile.Add(art);
+                var name = Cozy.Txt(label, 10f, active ? Cozy.Mel : Cozy.Creme);
                 name.pickingMode = PickingMode.Ignore;
-                b.Add(name);
-                b.tooltip = tool.Tip + (string.IsNullOrEmpty(tool.Shortcut) ? "" : $" ({tool.Shortcut})");
-                row.Add(b);
+                tile.Add(name);
+                tile.tooltip = tip;
+                grid.Add(tile);
             }
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.style.flexGrow = 1;
-            scroll.style.minHeight = 0;
-            scroll.Add(bar);
-            panel.Add(scroll);
-
-            // The palette of the chosen tool.
-            if (current.HasValue) scroll.Add(BuildPalette(current.Value, tools, stock));
-
-            // The blueprint along the bottom.
-            panel.Add(ProjectBar(em));
-            Dock(panel);
+            BuildTool? current = null;
+            foreach (var entry in BuildStrip())
+            {
+                if (!entry.HasValue) continue;
+                var tool = entry.Value;
+                bool opening = tool.Tool == Tool.AddOpening || tool.Tool == Tool.CloseOpening;
+                bool selected = tool.Key == _buildTool && tools.Current != Tool.Place;
+                if (selected) current = tool;
+                if (opening && _decorTab != 0) continue;
+                Tile(opening ? objects : structure, tool.Key == "escada" ? "Escada" : tool.Label,
+                    tool.Icon, tool.Tip, selected, () => UseBuildTool(tool));
+            }
+            if (_decorTab != 0)
+            {
+                foreach (var kind in PlaceKinds(_decorTab == 3 ? 0 : _decorTab + 5))
+                {
+                    string label = Capital(PartCatalog.Name(kind));
+                    Tile(objects, label.Length > 9 ? label.Substring(0, 8) + "…" : label, PlaceIcon(kind), label,
+                        tools.Current == Tool.Place && tools.PlaceKind == kind, () =>
+                        {
+                            tools.PlaceKind = kind;
+                            tools.Orientation = 0;
+                            PickTool(Tool.Place);
+                            OpenSubmenu("construir");
+                        });
+                }
+            }
+            if (tools.Current == Tool.Place)
+            {
+                palette.Add(Cozy.Txt(Capital(PartCatalog.Name(tools.PlaceKind)), 14f, Cozy.Mel));
+                palette.Add(Cozy.Txt(PlaceDescription(tools.PlaceKind), 12f, Cozy.CremeSuave, wrap: true));
+                palette.Add(Cozy.Txt("R para girar", 11f, Cozy.Creme));
+            }
+            else if (current.HasValue)
+            {
+                var options = new ScrollView(ScrollViewMode.Vertical);
+                options.style.maxHeight = 158;
+                Cozy.StyleScroll(options);
+                options.Add(BuildPalette(current.Value, tools, Colony.Stock(Em)));
+                palette.Add(options);
+            }
+            panel.Add(ProjectBar(Em));
+            _submenu.Add(panel);
         }
 
         readonly Dictionary<Item, int> _draftCost = new Dictionary<Item, int>();
@@ -519,7 +535,7 @@ namespace Hearth.Client
             int drafts = ConstructionApi.Drafts(em, _draftCost);
             if (drafts == 0)
             {
-                if (ToolController.PlanMode) bar.Add(Cozy.Txt("Desenhe o piso ou um cômodo.", 11f, Cozy.CremeSuave));
+                if (ToolController.PlanMode) bar.Add(Cozy.Txt("Arraste para desenhar o piso.", 11f, Cozy.CremeSuave));
                 return bar;
             }
             ColonyStock stock = Colony.Stock(em);

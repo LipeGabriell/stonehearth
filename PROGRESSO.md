@@ -1,5 +1,9 @@
 # Acompanhamento do Aconchego
 
+## Painel de construção · 17/12
+
+- Decoração, estrutura e opções lado a lado. Teste PlayMode em 1600×900 com projeto, movimento, rotação e desfazer. Captura em Captures/H1/construction.png.
+
 ## Portas e janelas · 17/12
 
 - Três modelos de cada peça. O save mantém o modelo na planta e na instalação. Unity EditMode passou em 29 de 29 testes, incluindo a instalação da janela de pedra.

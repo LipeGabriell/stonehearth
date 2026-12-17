@@ -179,6 +179,15 @@ namespace Hearth.Voxels.Tests
             room.Size = new int2(5,6);
             try { Assert.IsTrue(ConstructionApi.SubmitRoom(_em, room, out site).Ok); }
             finally { ConstructionApi.Drafting = false; }
+            var ui = GameUI.Instance;
+            ui.GetType().GetMethod("OpenSubmenu", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ui, new object[] { "construir" });
+            yield return Frames(5);
+            var menu = Private<VisualElement>(ui, "_submenu").Q<VisualElement>("construction-menu");
+            Assert.IsNotNull(menu);
+            Assert.GreaterOrEqual(menu.worldBound.xMin, 0f);
+            Assert.LessOrEqual(menu.worldBound.xMax, menu.panel.visualTree.worldBound.xMax + 1f);
+            yield return Picture("construction.png");
+            ui.GetType().GetMethod("CloseSubmenu", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ui, null);
             GameUI.Instance.OpenSite(site);
             yield return Frames(5);
             var handles = Private<VisualElement>(GameUI.Instance, "_draftHandles");
