@@ -350,7 +350,7 @@ namespace Hearth.Client
             public System.Action Setup;
         }
 
-        string _buildTool = "comodo";
+        string _buildTool = "piso";
 
         /// <summary>Every building tool in one strip, as Stonehearth's building editor has them,
         /// in groups (null: a gap between groups).</summary>
@@ -360,8 +360,6 @@ namespace Hearth.Client
             var list = new List<BuildTool?>();
             void Add(string key, string label, string icon, Tool tool, string tip, System.Action setup = null, string shortcut = null) =>
                 list.Add(new BuildTool { Key = key, Label = label, Icon = icon, Tool = tool, Tip = tip, Setup = setup, Shortcut = shortcut });
-            Add("comodo", "Cômodo", "icons/house", Tool.House, "Arraste para definir o tamanho.", () => t.HouseStoreys = 1);
-            Add("sobrado", "Sobrado", "icons/house", Tool.House, "Arraste: dois andares com escada dentro", () => t.HouseStoreys = 2);
             Add("telhado", "Telhado", "icons/telhado", Tool.Roof, "Clique no topo para cobrir o cômodo ou arraste para definir a área.");
             list.Add(null);
             Add("parede", "Parede", "icons/parede", Tool.Wall, "Clique em cada quina. Botão direito encerra.");

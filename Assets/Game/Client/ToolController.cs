@@ -823,7 +823,7 @@ namespace Hearth.Client
                 if (site != Entity.Null && PartUnder(_camera.ScreenPointToRay(screen), _ => true) == Entity.Null)
                 {
                     if (Em.GetComponentData<ConstructionSite>(site).Status == SiteStatus.Complete) GameUI.Instance.OpenHouse(site);
-                    else GameUI.Instance.OpenSite(site);
+                    else GameUI.Instance.OpenSite(site, _hitPlanCell);
                     return;
                 }
                 // The banner or the campfire: the village's window (moving them).
@@ -1487,6 +1487,7 @@ namespace Hearth.Client
 
         /// <summary>The box round the nearest site (not a dig) the ray passes through, closer than
         /// the ground it hits.</summary>
+        int3 _hitPlanCell;
         bool SiteBoundsUnder(Ray ray, out Vector3 min, out Vector3 max, out Entity site)
         {
             min = max = default;
@@ -1500,7 +1501,7 @@ namespace Hearth.Client
                 ConstructionSite s = em.GetComponentData<ConstructionSite>(e);
                 bool house = em.HasComponent<BuildingSpec>(e);
                 if (s.Mining || s.Refund || (s.Status == SiteStatus.Complete && !house)) continue;
-                if (house && s.Status == SiteStatus.Complete)
+                if (house && s.Status == SiteStatus.Complete && !em.HasBuffer<ManualWall>(e))
                 {
                     // A finished house: its footprint up to the ridge.
                     RoomSpec r = em.GetComponentData<BuildingSpec>(e).Room;
@@ -1532,10 +1533,17 @@ namespace Hearth.Client
                     _siteBounds[e] = entry;
                 }
                 if (entry.box.size == Vector3.zero || !entry.box.IntersectRay(ray, out float d) || d > reach || d >= best) continue;
-                best = d;
-                site = e;
-                min = entry.box.min;
-                max = entry.box.max;
+                foreach (var task in em.GetBuffer<BuildTask>(e, true))
+                {
+                    if (task.Block == BlockIds.Air || task.Voxel.y > ViewSlice.Level || BuildingView.Hides(task.Voxel)) continue;
+                    var cell = new Bounds((float3)task.Voxel + .5f, Vector3.one);
+                    if (!cell.IntersectRay(ray, out float distance) || distance > reach || distance >= best) continue;
+                    best = distance;
+                    _hitPlanCell = task.Voxel;
+                    site = e;
+                    min = cell.min;
+                    max = cell.max;
+                }
             }
             return best < float.MaxValue;
         }

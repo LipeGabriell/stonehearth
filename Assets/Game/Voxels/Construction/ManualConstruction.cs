@@ -157,6 +157,134 @@ namespace Hearth.Voxels.Construction
             return true;
         }
 
+        public static bool EditCover(EntityManager em, Entity site, RoofStyle style, ushort material)
+        {
+            if (!em.HasComponent<BuildingSpec>(site) || !em.HasBuffer<ManualWall>(site) ||
+                !em.GetComponentData<ConstructionSite>(site).Draft || !Untouched(em, site)) return false;
+            var spec = em.GetComponentData<BuildingSpec>(site);
+            var tasks = em.GetBuffer<BuildTask>(site);
+            var room = spec.Room;
+            var next = new System.Collections.Generic.List<BuildTask>();
+            foreach (var t in tasks)
+                if (t.Stage != BuildStage.Roof && !(t.Stage == BuildStage.Walls && t.Voxel.y > room.Corner.y + room.WallHeight)) next.Add(t);
+            room.Roof = material;
+            room.RoofStyle = style;
+            if (style != RoofStyle.None)
+            {
+                using var plan = new NativeList<PlannedVoxel>(256, Allocator.Temp);
+                BuildPlanner.Roof(room, plan);
+                var world = VoxelReader.Create(em);
+                foreach (var p in plan)
+                {
+                    if (!world.IsLoaded(p.Voxel) || world.IsSolid(p.Voxel) || world.HasObject(p.Voxel)) return false;
+                    next.Add(new BuildTask { Voxel = p.Voxel, Block = p.Block, Stage = p.Stage });
+                }
+            }
+            tasks.CopyFrom(next.ToArray());
+            spec.Room = room;
+            em.SetComponentData(site, spec);
+            var state = em.GetComponentData<ConstructionSite>(site);
+            state.Total = state.Remaining = tasks.Length;
+            state.Version++;
+            em.SetComponentData(site, state);
+            return true;
+        }
+
+        public static int WallIndex(EntityManager em, Entity site, int3 cell)
+        {
+            if (!em.HasBuffer<ManualWall>(site)) return -1;
+            var walls = em.GetBuffer<ManualWall>(site, true);
+            for (int i = 0; i < walls.Length; i++)
+            {
+                var w = walls[i].Segment;
+                if (cell.y >= w.A.y && cell.y < w.A.y + w.Height && math.all(cell.xz >= math.min(w.A.xz,w.B.xz))
+                    && math.all(cell.xz <= math.max(w.A.xz,w.B.xz))) return i;
+            }
+            return -1;
+        }
+
+        public static bool EditWall(EntityManager em, Entity site, int index, int height, ushort block)
+        {
+            if (!em.HasBuffer<ManualWall>(site) || !em.GetComponentData<ConstructionSite>(site).Draft ||
+                !Untouched(em, site) || height < 4 || height > 12) return false;
+            var walls = em.GetBuffer<ManualWall>(site);
+            if (index < 0 || index >= walls.Length) return false;
+            var w = walls[index].Segment;
+            int delta = height - w.Height;
+            var tasks = em.GetBuffer<BuildTask>(site);
+            bool room = em.HasComponent<BuildingSpec>(site);
+            var spec = room ? em.GetComponentData<BuildingSpec>(site) : default;
+            bool connected = room && delta != 0;
+            int ceiling = w.A.y + w.Height;
+            if (connected && em.HasBuffer<SiteOpening>(site))
+                foreach (var opening in em.GetBuffer<SiteOpening>(site,true))
+                    if (opening.Cell.y + (opening.Door ? 4 : 2) >= ceiling + delta) return false;
+            var next = new System.Collections.Generic.List<BuildTask>(tasks.Length);
+            var used = new System.Collections.Generic.HashSet<int3>();
+            var world = VoxelReader.Create(em);
+            bool Inside(int3 p) => math.all(p.xz >= math.min(w.A.xz,w.B.xz)) && math.all(p.xz <= math.max(w.A.xz,w.B.xz));
+            foreach (var original in tasks)
+            {
+                var t = original;
+                if (t.Stage == BuildStage.Walls && t.Voxel.y >= w.A.y && t.Voxel.y < ceiling && t.Block != BlockIds.Air)
+                {
+                    bool selected = Inside(t.Voxel);
+                    if (selected) t.Block = block;
+                    if ((selected || connected) && t.Voxel.y >= ceiling + delta)
+                    {
+                        bool shared = false;
+                        if (!connected)
+                            for (int j = 0; j < walls.Length; j++)
+                            {
+                                var other = walls[j].Segment;
+                                if (j != index && t.Voxel.y < other.A.y + other.Height && math.all(t.Voxel.xz >= math.min(other.A.xz,other.B.xz)) &&
+                                    math.all(t.Voxel.xz <= math.max(other.A.xz,other.B.xz))) { shared = true; t.Block = other.Block; break; }
+                            }
+                        if (!shared) continue;
+                    }
+                    if (t.Voxel.y == ceiling - 1 && (selected || connected))
+                        for (int y = 1; y <= delta; y++)
+                        {
+                            var added = t;
+                            added.Voxel.y += y;
+                            if (!world.IsLoaded(added.Voxel) || world.HasObject(added.Voxel) || world.IsSolid(added.Voxel)) return false;
+                            if (used.Add(added.Voxel)) next.Add(added);
+                        }
+                }
+                else if (connected && t.Voxel.y >= ceiling && (t.Stage == BuildStage.Roof || t.Stage == BuildStage.Walls))
+                {
+                    t.Voxel.y += delta;
+                    if (!world.IsLoaded(t.Voxel) || world.HasObject(t.Voxel) || world.IsSolid(t.Voxel)) return false;
+                }
+                if (used.Add(t.Voxel)) next.Add(t);
+            }
+            for (int j = 0; j < walls.Length; j++)
+            {
+                var segment = walls[j].Segment;
+                if (connected || j == index) segment.Height = height;
+                if (j == index) segment.Block = block;
+                walls[j] = new ManualWall { Segment = segment };
+            }
+            if (room)
+            {
+                spec.Room.WallHeight = height;
+                if (w.A.z == w.B.z)
+                {
+                    if (w.A.z == spec.Room.Corner.z) spec.Room.Wall = block;
+                    else spec.Room.Wall2 = block;
+                }
+                else if (w.A.x == spec.Room.Corner.x) spec.Room.Wall3 = block;
+                else spec.Room.Wall1 = block;
+                em.SetComponentData(site, spec);
+            }
+            tasks.CopyFrom(next.ToArray());
+            var state = em.GetComponentData<ConstructionSite>(site);
+            state.Total = state.Remaining = tasks.Length;
+            state.Version++;
+            em.SetComponentData(site, state);
+            return true;
+        }
+
         // Test the real top faces, never the empty middle of the plan's bounding box.
         public static bool PlannedTop(EntityManager em, float3 origin, float3 direction, float limit, out VoxelHit hit)
         {

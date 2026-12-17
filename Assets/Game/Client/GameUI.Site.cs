@@ -22,8 +22,10 @@ namespace Hearth.Client
         int _wallSide = -1;
         readonly Dictionary<Item, int> _siteCost = new Dictionary<Item, int>();
 
-        public void OpenSite(Entity site)
+        int _manualIndex = -1;
+        public void OpenSite(Entity site, Unity.Mathematics.int3? hit = null)
         {
+            _manualIndex = hit.HasValue ? ConstructionApi.WallIndex(Em, site, hit.Value) : -1;
             _site = site;
             OpenWindow("obra");
         }
@@ -203,6 +205,50 @@ namespace Hearth.Client
             }
 
             // A blueprint not begun: its walls and roof can still change.
+            if (s.Draft && em.HasBuffer<ManualWall>(site) && ConstructionApi.Untouched(em, site))
+            {
+                if (house)
+                {
+                    var room = spec.Room;
+                    var styles = new[] { RoofStyle.Gable, RoofStyle.Hip, RoofStyle.Flat, RoofStyle.None };
+                    void Cover(RoofStyle style, ushort material)
+                    {
+                        var tools = ToolController.Instance;
+                        tools.History.Begin(Em);
+                        if (!ConstructionApi.EditCover(Em, site, style, material)) tools.Message = "Sem espaço para essa cobertura.";
+                        tools.History.End(Em);
+                        RenderWindow();
+                    }
+                    Add(Cozy.Txt("Telhado", 13f, Cozy.Creme));
+                    Add(Cozy.Seg(new[] { "Duas águas", "Quatro águas", "Plano", "Sem" }, System.Array.IndexOf(styles, room.RoofStyle),
+                        i => Cover(styles[i], room.Roof), small: true));
+                    if (room.RoofStyle != RoofStyle.None)
+                        Add(Cozy.Seg(new[] { "Madeira", "Sapê" }, room.Roof == BlockIds.Thatch ? 1 : 0,
+                            i => Cover(room.RoofStyle, i == 1 ? BlockIds.Thatch : BlockIds.RoofTiles), small: true));
+                }
+                var segments = em.GetBuffer<ManualWall>(site, true);
+                if (_manualIndex >= 0 && _manualIndex < segments.Length)
+                {
+                    var wall = segments[_manualIndex].Segment;
+                    void Change(int height, ushort material)
+                    {
+                        var tools = ToolController.Instance;
+                        tools.History.Begin(Em);
+                        bool done = ConstructionApi.EditWall(Em, site, _manualIndex, height, material);
+                        tools.History.End(Em);
+                        if (!done) tools.Message = "A alteração não cabe neste espaço.";
+                        RenderWindow();
+                    }
+                    Add(Cozy.Txt(house ? "Altura do cômodo" : "Altura da parede", 13f, Cozy.Creme));
+                    Add(Cozy.Seg(new[] { "4", "5", "6", "7", "8", "9", "10", "11", "12" }, wall.Height - 4,
+                        i => Change(i + 4, wall.Block), small: true));
+                    Add(Cozy.Txt("Material desta parede", 13f, Cozy.Creme));
+                    Add(MaterialGrid(new[] { ("Madeira", BlockIds.Planks, Item.Log), ("Pedra", BlockIds.StoneBrick, Item.StoneBrick),
+                        ("Barro", BlockIds.ClayBrick, Item.ClayBrick), ("Arenito", BlockIds.SandstoneBrick, Item.Sandstone),
+                        ("Enxaimel", BlockIds.Plaster, Item.Clay) }, wall.Block, Colony.Stock(em), b => Change(wall.Height, b)));
+                }
+                else if (segments.Length > 0) Add(Cozy.Txt("Clique numa parede para editar.", 13f, Cozy.CremeSuave));
+            }
             if (house && !em.HasBuffer<ManualWall>(site) && s.Draft && ConstructionApi.Untouched(em, site))
             {
                 RoomSpec room = spec.Room;

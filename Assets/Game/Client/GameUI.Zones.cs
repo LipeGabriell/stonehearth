@@ -151,15 +151,18 @@ namespace Hearth.Client
                     Add(tame);
                     Add(Cozy.Txt(ready ? "Requer 1 carne." : "Requer caçador ou pastor especialista.", 13f, Cozy.CremeSuave, wrap: true));
                 }
-                return;
+                if (a.Kind != WildAnimalKind.Wolf || a.Tamed || a.Taming) return;
             }
             var row = Cozy.Row(6);
             row.style.alignItems = Align.Center;
             row.style.marginTop = 10;
             row.Add(Cozy.ItemIcon(Item.Meat, 24));
             row.Add(Cozy.Txt($"{a.Meat} de carne", 14f, Cozy.Creme));
-            row.Add(Cozy.ItemIcon(Item.Hide, 24));
-            row.Add(Cozy.Txt($"{a.Hides} pele", 14f, Cozy.Creme));
+            if (a.Hides > 0)
+            {
+                row.Add(Cozy.ItemIcon(Item.Hide, 24));
+                row.Add(Cozy.Txt($"{a.Hides} pele", 14f, Cozy.Creme));
+            }
             Add(row);
             string why = Hunting.Blocked(Em);
             var action = Cozy.Button(a.Marked ? "Cancelar abate" : "Abater", () =>

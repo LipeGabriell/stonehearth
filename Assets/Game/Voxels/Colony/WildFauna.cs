@@ -95,6 +95,7 @@ namespace Hearth.Village
             var a = em.GetComponentData<WildAnimal>(wolf);
             if (a.Kind != WildAnimalKind.Wolf || a.Health <= 0 || a.Tamed || (tame && !Available(em))) return false;
             a.Taming = tame;
+            if (tame) a.Marked = false;
             em.SetComponentData(wolf, a);
             if (tame) em.World.GetExistingSystemManaged<VillagerSystem>()?.RequestRecheck();
             return true;
@@ -104,7 +105,8 @@ namespace Hearth.Village
     public static class Hunting
     {
         public static bool IsTarget(in WildAnimal animal, HuntingArea? area) =>
-            animal.Prey && animal.Health > 0f && (animal.Marked || area?.Contains(animal.Position) == true);
+            animal.Health > 0f && (animal.Prey && (animal.Marked || area?.Contains(animal.Position) == true) ||
+                animal.Kind == WildAnimalKind.Wolf && animal.Marked && !animal.Tamed && !animal.Taming);
 
         public static HuntingArea? Area(EntityManager em, Entity colony) =>
             em.HasComponent<HuntingArea>(colony) ? em.GetComponentData<HuntingArea>(colony) : null;
@@ -137,7 +139,7 @@ namespace Hearth.Village
         {
             if (!em.HasComponent<WildAnimal>(target)) return false;
             var a = em.GetComponentData<WildAnimal>(target);
-            if (!a.Prey || a.Health <= 0f || (mark && Blocked(em) != null)) return false;
+            if ((!a.Prey && a.Kind != WildAnimalKind.Wolf) || a.Tamed || a.Taming || a.Health <= 0f || (mark && Blocked(em) != null)) return false;
             a.Marked = mark;
             em.SetComponentData(target, a);
             return true;

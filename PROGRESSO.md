@@ -66,7 +66,8 @@ Antes de avançar nos sistemas maiores dos horizontes, acompanhar aqui os proble
 - [x] Platôs amplos como padrão de mundos novos, com opção Natural. Em três sementes de 512 × 512, 4.543 amostras secas e planas de 16 × 16 contra 2.156 no Natural. A amostragem usa janelas sobrepostas antes de considerar árvores. Passaram 48 testes com construção, terreno, cavernas e fundição.
 - [x] Objetivo de mapear a fronteira. Em PlayMode com 7 moradores, a vila instalou a fornalha e produziu ferro. Média de 50,9 FPS em 1080p a 1× por 10 s no editor, p95 de 26,3 ms. Ainda falta avaliar a versão distribuída.
 - [x] 13 pontos distribuídos entre os três atributos, máximo de 6 por atributo. Removido limite de sete tarefas na fila individual. 58 testes passaram.
-- [ ] Edição por peça, seleção em muralhas e altura das janelas.
+- [x] Seleção por bloco nas plantas manuais, material da parede, altura de 4 a 12 e alteração de telhado antes da confirmação. Em cômodos fechados a altura é conjunta. A janela usa a altura do clique dentro da parede. Removidos os atalhos Cômodo e Sobrado. 54 testes em EditMode.
+- [x] Caça manual de lobo selvagem fora da domesticação. O artesão de pedra pode assumir o ofício sem bancada.
 - [ ] Modelos de portas e janelas, mesa 1×1, paletas de construção e ficha dos moradores.
 - [ ] Bancadas pessoais, fila por ofício, caça de lobos e especialização do acampamento.
 

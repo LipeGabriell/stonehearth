@@ -472,7 +472,8 @@ namespace Hearth.Voxels.Construction
             int width = door ? DoorWidth : WindowWidth;
             int start = door ? along - DoorWidth / 2 : along;
             if (start < lo || start + width - 1 > hi) return false;
-            int bottom = door ? 1 : 2, top = door ? DoorHeight : 3;
+            int bottom = door ? 1 : math.clamp(wallVoxel.y - spec.Corner.y, 1, math.max(1, spec.WallHeight - 2));
+            int top = door ? DoorHeight : bottom + 1;
             if (top >= spec.WallHeight) return false;
             for (int a = start; a < start + width; a++)
             for (int h = bottom; h <= top; h++)

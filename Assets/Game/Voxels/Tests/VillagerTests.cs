@@ -689,6 +689,13 @@ namespace Hearth.Voxels.Tests
                 var roof = RoomSpec.RoofOver(a, c, hit.Voxel.y, RoofStyle.Flat, BlockIds.RoofTiles, BlockIds.Planks);
                 Assert.IsTrue(ConstructionApi.SubmitRoof(_em, roof, out Entity cover).Ok);
                 Assert.AreEqual(site, cover);
+                int segment = ConstructionApi.WallIndex(_em, site, a + new int3(1, 1, 0));
+                Assert.IsTrue(ConstructionApi.EditWall(_em, site, segment, 7, BlockIds.StoneBrick));
+                Assert.AreEqual(7, _em.GetComponentData<BuildingSpec>(site).Room.WallHeight);
+                Assert.IsTrue(ConstructionApi.EditCover(_em, site, RoofStyle.Hip, BlockIds.Thatch));
+                Assert.AreEqual(BlockIds.Thatch, _em.GetComponentData<BuildingSpec>(site).Room.Roof);
+                Assert.IsTrue(ConstructionApi.EditCover(_em, site, RoofStyle.Flat, BlockIds.RoofTiles));
+                Assert.IsTrue(ConstructionApi.EditWall(_em, site, segment, 5, BlockIds.Planks));
                 var snapshot = GameSave.Capture(_em);
                 Assert.AreEqual(1, snapshot.sites.Count);
                 Assert.AreEqual(4, snapshot.sites[0].walls.Count);
@@ -1424,7 +1431,7 @@ namespace Hearth.Voxels.Tests
             kept.Set(Profession.Mason, 700);
             Assert.IsNull(Professions.Requirement(Profession.Potter, new Hearth.Village.Villager { Profession = Profession.Farmer }, kept, false),
                 "mason's experience kept from before counts");
-            Assert.IsNotNull(Professions.Requirement(Profession.Mason, expert, default, false), "a mason needs a mason's bench");
+            Assert.IsNull(Professions.Requirement(Profession.Mason, expert, default, false));
 
             // An experienced mason is turned down. The same villager qualifies at expert level.
             Stock(Item.Spatula, 1);
