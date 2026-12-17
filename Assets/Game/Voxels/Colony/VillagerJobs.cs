@@ -3336,6 +3336,24 @@ namespace Hearth.Village
                 }
             }
             foreach (Item blocksOf in new List<Item>(need.Keys)) need[blocksOf] = BuildCredit.Resources(need[blocksOf]);
+            // A confirmed house can commission its furniture while the shell is going up.
+            // WindowFittingSystem converts these to ObjectBuild when the house is ready.
+            using (var q = em.CreateEntityQuery(typeof(SiteFixture), typeof(ConstructionSite)))
+            using (var furnished = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity site in furnished)
+                {
+                    var s = em.GetComponentData<ConstructionSite>(site);
+                    if (s.Draft || s.Paused) continue;
+                    foreach (var f in em.GetBuffer<SiteFixture>(site, true))
+                    {
+                        var cost = ObjectCosts.For(f.Kind);
+                        need.TryGetValue(cost.Cost1, out int n);
+                        need[cost.Cost1] = n + cost.Need1;
+                        if (cost.Need2 <= 0) continue;
+                        need.TryGetValue(cost.Cost2, out int extra);
+                        need[cost.Cost2] = extra + cost.Need2;
+                    }
+                }
             using (NativeArray<Entity> objects = _objects.ToEntityArray(Allocator.Temp))
             {
                 foreach (Entity o in objects)

@@ -2619,6 +2619,36 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void PlannedFurniture_ReservesSpaceAndOrdersOnlyAfterConfirmation()
+        {
+            var room = RoomSpec.Cottage(new int3(28, Floor, 19));
+            room.Size = new int2(8,8);
+            room.Windows = false;
+            room.DoorSide = -1;
+            Entity site;
+            ConstructionApi.Drafting = true;
+            try { Assert.IsTrue(ConstructionApi.SubmitRoom(_em, room, out site, builders: 0).Ok); }
+            finally { ConstructionApi.Drafting = false; }
+            var p = room.Corner + new int3(2,1,2);
+            Assert.IsTrue(SiteFixture.Fits(_em, site, PartKind.Bed, p, 0));
+            _em.AddBuffer<SiteFixture>(site).Add(new SiteFixture { Kind = PartKind.Bed, Anchor = p });
+            Assert.IsFalse(SiteFixture.Fits(_em, site, PartKind.Chair, p + new int3(1,0,0), 0));
+            Assert.IsFalse(SiteFixture.Fits(_em, site, PartKind.Bed, p + new int3(4,0,0), 0));
+            Villager(new int3(20, Floor, 20));
+            Tick(10);
+            Assert.IsFalse(HasBedOrder());
+            ConstructionApi.BuildDrafts(_em);
+            Tick(10);
+            Assert.IsTrue(HasBedOrder());
+            bool HasBedOrder()
+            {
+                foreach (Entity e in ProductionApi.InOrder(_em))
+                    if (_em.GetComponentData<ProductionOrder>(e).Recipe == Recipes.Making(Item.Bed)) return true;
+                return false;
+            }
+        }
+
+        [Test]
         public void Carpenter_FillsAnOrder_AtAWorkbench()
         {
             Stock(Item.Log, 3);

@@ -1,6 +1,7 @@
 using Hearth.Voxels.Construction;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Mathematics;
 
 namespace Hearth.Voxels.Mechanics
 {
@@ -18,6 +19,32 @@ namespace Hearth.Voxels.Mechanics
         public PartKind Kind;
         public Unity.Mathematics.int3 Anchor;
         public byte Orientation;
+
+        public static bool Fits(EntityManager em, Entity site, PartKind kind, int3 anchor, byte orientation)
+        {
+            using var footprint = new NativeList<int3>(32, Allocator.Temp);
+            PartCatalog.Footprint(kind, anchor, orientation, footprint);
+            using var occupied = new NativeHashSet<int3>(footprint.Length, Allocator.Temp);
+            var world = VoxelReader.Create(em);
+            var room = em.GetComponentData<BuildingSpec>(site).Room;
+            foreach (int3 p in footprint)
+            {
+                if (math.any(p.xz <= room.Corner.xz) || math.any(p.xz >= room.Corner.xz + room.Size - 1)
+                    || world.HasObject(p)) return false;
+                occupied.Add(p);
+            }
+            foreach (var task in em.GetBuffer<BuildTask>(site, true))
+                if (task.Block != BlockIds.Air && occupied.Contains(task.Voxel)) return false;
+            using var other = new NativeList<int3>(32, Allocator.Temp);
+            if (em.HasBuffer<SiteOpening>(site))
+                foreach (var opening in em.GetBuffer<SiteOpening>(site, true))
+                    PartCatalog.Footprint(opening.Door ? PartKind.Door : PartKind.Window, opening.Cell, opening.Orientation, other);
+            if (em.HasBuffer<SiteFixture>(site))
+                foreach (var f in em.GetBuffer<SiteFixture>(site, true))
+                    PartCatalog.Footprint(f.Kind, f.Anchor, f.Orientation, other);
+            foreach (int3 p in other) if (occupied.Contains(p)) return false;
+            return true;
+        }
     }
 
     [UpdateInGroup(typeof(SimulationSystemGroup))]

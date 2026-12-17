@@ -639,7 +639,9 @@ namespace Hearth.Client
                     Entity planned = PartCatalog.CoinCost(PlaceKind) == 0 ? RoomPlanAt(spot) : Entity.Null;
                     if (planned != Entity.Null)
                     {
-                        ObjectArtRenderSystem.DrawPreview(PlaceKind, spot, Orientation, true);
+                        bool fits = SiteFixture.Fits(Em, planned, PlaceKind, spot, Orientation);
+                        ObjectArtRenderSystem.DrawPreview(PlaceKind, spot, Orientation, fits);
+                        if (!fits) ShowPlacementBounds(spot, false);
                         if (m.leftButton.wasPressedThisFrame && !overUi)
                         {
                             History.Begin(Em);
@@ -655,6 +657,13 @@ namespace Hearth.Client
                                 History.End(Em);
                                 Message = $"{Capital(PartCatalog.Name(was))} tirada do projeto.";
                                 Sounds.Ui("click", 0.4f);
+                                break;
+                            }
+                            if (!fits)
+                            {
+                                History.End(Em);
+                                Message = "Espaço ocupado. Clique na base de um móvel planejado para removê-lo.";
+                                Sounds.Ui("error", 0.3f);
                                 break;
                             }
                             fixtures.Add(new SiteFixture { Kind = PlaceKind, Anchor = spot, Orientation = Orientation });
