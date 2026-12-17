@@ -107,6 +107,23 @@ namespace Hearth.Village
             new RecipeDef { Name = "Curtir couro", Profession = Profession.Tanner, Station = PartKind.Workbench, In1 = Item.Hide, N1 = 2, Out = Item.Leather, OutCount = 1, Seconds = 10f },
             new RecipeDef { Name = "Besta", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 2, In2 = Item.IronBar, N2 = 1, Out = Item.Crossbow, OutCount = 1, Seconds = 12f },
             new RecipeDef { Name = "Esquadro de engenheiro", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, In2 = Item.IronBar, N2 = 1, Out = Item.EngineerSquare, OutCount = 1, Seconds = 10f },
+            new RecipeDef { Name = "Cofre", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, In2 = Item.Stone, N2 = 2, Out = Item.Strongbox, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Barraca de venda", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 2, Out = Item.MarketStall, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Boneco de treino", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 2, In2 = Item.Grain, N2 = 2, Out = Item.TrainingDummy, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Bancada de aprendiz", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, Out = Item.ApprenticeBench, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Poste de luz", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, In2 = Item.Coal, N2 = 1, Out = Item.LampPost, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Tear", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 2, Out = Item.Loom, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Bancada do artesão de pedra", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Stone, N1 = 1, Out = Item.MasonBench, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Tapete", Profession = Profession.Weaver, Station = PartKind.Loom, In1 = Item.Grain, N1 = 3, Out = Item.Rug, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Vaso de flores", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 2, In2 = Item.Berries, N2 = 1, Out = Item.FlowerPot, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Lamparina", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, In2 = Item.Coal, N2 = 1, Out = Item.Lamp, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Estandarte de tecido", Profession = Profession.Weaver, Station = PartKind.Loom, In1 = Item.Cloth, N1 = 2, In2 = Item.Log, N2 = 1, Out = Item.ClothBanner, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Forno", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 5, In2 = Item.Log, N2 = 1, Out = Item.Oven, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Moinho", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 6, Out = Item.Millstone, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Forja", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 6, In2 = Item.Coal, N2 = 2, Out = Item.Forge, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Bigorna", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 3, In2 = Item.IronOre, N2 = 3, Out = Item.Anvil, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Forno de oleiro", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Clay, N1 = 6, In2 = Item.Stone, N2 = 2, Out = Item.Kiln, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Fornalha de fundição", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 10, In2 = Item.Clay, N2 = 4, Out = Item.Smelter, OutCount = 1, Seconds = 14f },
         };
 
         /// <summary>Is a recipe made in this village (an origin's own recipe only in that origin's)?</summary>

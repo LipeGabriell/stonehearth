@@ -302,6 +302,8 @@ namespace Hearth.Voxels.Construction
                 MarkTreesInTheWay(em, em.GetComponentData<BuildingSpec>(site).Room);
             s.Draft = false;
             s.Paused = paused;
+            if (!paused && em.HasComponent<Hearth.Village.WorkFirst>(site))
+                em.World.GetExistingSystemManaged<Hearth.Village.VillagerSystem>()?.RequestRecheck();
             s.Version++;
             em.SetComponentData(site, s);
         }

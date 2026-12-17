@@ -321,8 +321,7 @@ namespace Hearth.Village
 
         static void FillKit(System.Collections.Generic.List<(Item item, int count)> items, StartKit kit, out int coins)
         {
-            // As in Stonehearth, every village starts with the carpenter's saw; the carpenter sets up
-            // his own bench (one log), from his sheet or Colocar.
+            items.Add((Item.Workbench, 1));
             items.Add((Item.Saw, 1));
             switch (kit)
             {

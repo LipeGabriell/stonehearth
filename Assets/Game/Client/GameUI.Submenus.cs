@@ -279,7 +279,11 @@ namespace Hearth.Client
                 name.pickingMode = PickingMode.Ignore;
                 tile.Add(name);
                 string prices = ItemCatalog.CountName(cost.Cost1, cost.Need1) + (cost.Need2 > 0 ? $" e {ItemCatalog.CountName(cost.Cost2, cost.Need2)}" : "") + (coinCost > 0 ? $" e {coinCost} moedas" : "");
-                tile.tooltip = $"{label}\n{PlaceDescription(kind)}\nCusto: {prices}." + (can ? "" : "\nFalta material.");
+                int recipe = Recipes.Making(cost.Cost1);
+                string supply = can ? "Disponível" : kind == PartKind.Workbench ? "Um carpinteiro pode montar com uma tora."
+                    : recipe >= 0 ? "Encomendar de " + Professions.Name(Recipes.All[recipe].Profession).ToLowerInvariant()
+                    : "Aguardando materiais";
+                tile.tooltip = $"{PlaceDescription(kind)}\n{prices} · {supply}";
                 grid.Add(tile);
             }
             if (kinds.Count == 0) grid.Add(Cozy.Txt("Nenhum objeto encontrado.", 12f, Cozy.CremeSuave));

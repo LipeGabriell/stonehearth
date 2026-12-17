@@ -36,6 +36,7 @@ namespace Hearth.Client
 
         static int KindOf(Item item)
         {
+            if (ItemCatalog.IsFurniture(item)) return 4;
             if (ItemCatalog.IsFood(item) || item == Item.Grain || item == Item.Flour) return 0;
             switch (item)
             {

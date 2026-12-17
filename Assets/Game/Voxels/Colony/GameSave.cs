@@ -103,6 +103,7 @@ namespace Hearth.Village
         {
             public bool urgent;
             public int kind, orientation; public V3 anchor; public bool hasBuild, built; public int have1, have2, produced;
+            public int cost1, cost2, need1, need2;
             public int closed; // gearbox sides that refuse to connect (MechanicalPart.Closed)
             public bool open;  // a window's shutters (Hinged)
             public int quality; // furniture better than common (PartQuality)
@@ -544,6 +545,8 @@ namespace Hearth.Village
                     ObjectBuild ob = em.GetComponentData<ObjectBuild>(e);
                     pd.hasBuild = true;
                     pd.built = ob.Built;
+                    pd.cost1 = (int)ob.Cost1; pd.cost2 = (int)ob.Cost2;
+                    pd.need1 = ob.Need1; pd.need2 = ob.Need2;
                     pd.have1 = ob.Have1;
                     pd.have2 = ob.Have2;
                 }
@@ -999,6 +1002,22 @@ namespace Hearth.Village
                 {
                     ObjectBuild ob = em.GetComponentData<ObjectBuild>(part);
                     ob.Built = p.built;
+                    // Preserve the bill of an installation that already received materials.
+                    if (p.need1 > 0)
+                    {
+                        ob.Cost1 = (Item)p.cost1; ob.Cost2 = (Item)p.cost2;
+                        ob.Need1 = p.need1; ob.Need2 = p.need2;
+                    }
+                    else if (p.have1 > 0 || p.have2 > 0 || p.built)
+                    {
+                        if (ob.Cost1 == Item.Workbench) ob.Cost1 = Item.Log;
+                        else if (ob.Cost1 is >= Item.Strongbox and <= Item.Smelter)
+                        {
+                            var legacy = Recipes.All[Recipes.Making(ob.Cost1)];
+                            ob.Cost1 = legacy.In1; ob.Cost2 = legacy.In2;
+                            ob.Need1 = legacy.N1; ob.Need2 = legacy.N2;
+                        }
+                    }
                     ob.Have1 = p.have1;
                     ob.Have2 = p.have2;
                     em.SetComponentData(part, ob);

@@ -349,6 +349,7 @@ namespace Hearth.Village
         {
             if (!em.HasComponent<KnockedOut>(v)) return;
             em.RemoveComponent<KnockedOut>(v);
+            if (em.HasComponent<WorkFirst>(v)) em.RemoveComponent<WorkFirst>(v);
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
             n.Health = math.max(n.Health, 0.35f);
             em.SetComponentData(v, n);

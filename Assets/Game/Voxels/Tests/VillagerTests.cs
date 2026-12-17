@@ -2716,6 +2716,44 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void Installation_RequiresCarpenterAndDeliversOnlyOneLamp()
+        {
+            Stock(Item.Log, 3);
+            Stock(Item.Coal, 3);
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Workbench, new int3(34, Floor, 22), 0, out _));
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Lamp, new int3(38, Floor, 22), 0, out var lamp, built: false));
+            WorkPriority.Mark(_em, lamp);
+            var helper = Villager(new int3(28, Floor, 24));
+            Tick(100);
+            Assert.IsFalse(_em.GetComponentData<ObjectBuild>(lamp).Built);
+            Assert.AreEqual(3, InStock(Item.Log));
+            Entity maker = Villager(new int3(30, Floor, 24), Profession.Carpenter);
+            for (int i = 0; i < 1500 && !_em.GetComponentData<ObjectBuild>(lamp).Built; i++)
+            {
+                FeedAndRest(helper);
+                FeedAndRest(maker);
+                Tick();
+            }
+            Assert.IsTrue(_em.GetComponentData<ObjectBuild>(lamp).Built);
+            Tick(150);
+            Assert.AreEqual(2, InStock(Item.Log));
+            Assert.AreEqual(2, InStock(Item.Coal));
+            Assert.IsFalse(_em.HasComponent<WorkFirst>(lamp));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Installation_FirstWorkbenchNeedsNoWorkshop(bool kit)
+        {
+            Stock(kit ? Item.Workbench : Item.Log, 1);
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Workbench, new int3(34, Floor, 22), 0, out var bench, built: false));
+            var v = Villager(new int3(30, Floor, 24), kit ? Profession.Worker : Profession.Carpenter);
+            for (int i = 0; i < 800 && !_em.GetComponentData<ObjectBuild>(bench).Built; i++) { FeedAndRest(v); Tick(); }
+            Assert.IsTrue(_em.GetComponentData<ObjectBuild>(bench).Built);
+            Assert.AreEqual(0, InStock(kit ? Item.Workbench : Item.Log));
+        }
+
+        [Test]
         public void Carpenter_FillsAnOrder_AtAWorkbench()
         {
             Stock(Item.Log, 3);

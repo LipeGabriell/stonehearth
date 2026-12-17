@@ -138,6 +138,23 @@ namespace Hearth.Voxels.Construction
         Crossbow = 83,
         /// <summary>The siege engineer's square (makes a villager a siege engineer).</summary>
         EngineerSquare = 84,
+        Smelter = 101,
+        Kiln = 100,
+        Anvil = 99,
+        Forge = 98,
+        Millstone = 97,
+        Oven = 96,
+        ClothBanner = 95,
+        Lamp = 94,
+        FlowerPot = 93,
+        Rug = 92,
+        MasonBench = 91,
+        Loom = 90,
+        LampPost = 89,
+        ApprenticeBench = 88,
+        TrainingDummy = 87,
+        MarketStall = 86,
+        Strongbox = 85,
     }
 
     /// <summary>
@@ -305,7 +322,7 @@ namespace Hearth.Voxels.Construction
     public static class ItemCatalog
     {
         /// <summary>The last item of the enum: move it when an item is added at the end.</summary>
-        public const Item Last = Item.EngineerSquare;
+        public const Item Last = Item.Smelter;
         public const int Count = (int)Last + 1;
         // Slot 1 is reserved for planks in legacy saves.
         public static bool IsDefined(Item item) => (int)item < Count && (int)item != 1;
@@ -403,6 +420,23 @@ namespace Hearth.Voxels.Construction
             Item.TanningKnife => "Faca de curtidor",
             Item.Crossbow => "Besta",
             Item.EngineerSquare => "Esquadro de engenheiro",
+            Item.Smelter => "Fornalha de fundição",
+            Item.Kiln => "Forno de oleiro",
+            Item.Anvil => "Bigorna",
+            Item.Forge => "Forja",
+            Item.Millstone => "Moinho",
+            Item.Oven => "Forno",
+            Item.ClothBanner => "Estandarte de tecido",
+            Item.Lamp => "Lamparina",
+            Item.FlowerPot => "Vaso de flores",
+            Item.Rug => "Tapete",
+            Item.MasonBench => "Bancada do artesão de pedra",
+            Item.Loom => "Tear",
+            Item.LampPost => "Poste de luz",
+            Item.ApprenticeBench => "Bancada de aprendiz",
+            Item.TrainingDummy => "Boneco de treino",
+            Item.MarketStall => "Barraca de venda",
+            Item.Strongbox => "Cofre",
             _ => Missing(item, "?", "nome"),
         };
 
@@ -567,6 +601,23 @@ namespace Hearth.Voxels.Construction
             Item.TanningKnife => new UnityEngine.Color32(140, 132, 124, 255),
             Item.Crossbow => new UnityEngine.Color32(120, 92, 64, 255),
             Item.EngineerSquare => new UnityEngine.Color32(150, 150, 156, 255),
+            Item.Smelter => new UnityEngine.Color32(150, 151, 156, 255),
+            Item.Kiln => new UnityEngine.Color32(150, 151, 156, 255),
+            Item.Anvil => new UnityEngine.Color32(150, 151, 156, 255),
+            Item.Forge => new UnityEngine.Color32(150, 151, 156, 255),
+            Item.Millstone => new UnityEngine.Color32(150, 151, 156, 255),
+            Item.Oven => new UnityEngine.Color32(150, 151, 156, 255),
+            Item.ClothBanner => new UnityEngine.Color32(203, 147, 85, 255),
+            Item.Lamp => new UnityEngine.Color32(203, 147, 85, 255),
+            Item.FlowerPot => new UnityEngine.Color32(150, 151, 156, 255),
+            Item.Rug => new UnityEngine.Color32(203, 147, 85, 255),
+            Item.MasonBench => new UnityEngine.Color32(203, 147, 85, 255),
+            Item.Loom => new UnityEngine.Color32(203, 147, 85, 255),
+            Item.LampPost => new UnityEngine.Color32(203, 147, 85, 255),
+            Item.ApprenticeBench => new UnityEngine.Color32(203, 147, 85, 255),
+            Item.TrainingDummy => new UnityEngine.Color32(203, 147, 85, 255),
+            Item.MarketStall => new UnityEngine.Color32(203, 147, 85, 255),
+            Item.Strongbox => new UnityEngine.Color32(203, 147, 85, 255),
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => new UnityEngine.Color32(120, 128, 140, 255),
             _ => Missing(item, new UnityEngine.Color32(255, 0, 255, 255), "cor"),
         };
@@ -646,6 +697,23 @@ namespace Hearth.Voxels.Construction
             Item.TanningKnife => 18,
             Item.Crossbow => 40,
             Item.EngineerSquare => 30,
+            Item.Smelter => 40,
+            Item.Kiln => 28,
+            Item.Anvil => 19,
+            Item.Forge => 28,
+            Item.Millstone => 28,
+            Item.Oven => 25,
+            Item.ClothBanner => 16,
+            Item.Lamp => 13,
+            Item.FlowerPot => 16,
+            Item.Rug => 19,
+            Item.MasonBench => 13,
+            Item.Loom => 16,
+            Item.LampPost => 13,
+            Item.ApprenticeBench => 13,
+            Item.TrainingDummy => 16,
+            Item.MarketStall => 16,
+            Item.Strongbox => 13,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => 25,
             _ => Missing(item, 1, "valor"),
         };
@@ -681,7 +749,8 @@ namespace Hearth.Voxels.Construction
 
         /// <summary>Furniture carried as one piece (two fit in a wheelbarrow).</summary>
         public static bool IsFurniture(Item item) =>
-            item == Item.Bed || item == Item.Table || item == Item.Chair || item == Item.Chest || item == Item.Crate || item == Item.Workbench;
+            item == Item.Bed || item == Item.Table || item == Item.Chair || item == Item.Chest || item == Item.Crate || item == Item.Workbench ||
+            item is >= Item.Strongbox and <= Item.Smelter;
 
         /// <summary>Ore dug out of the rock, as it comes from the mine.</summary>
         public static readonly Item[] Ores = { Item.Coal, Item.CopperOre, Item.IronOre, Item.GoldOre, Item.TinOre, Item.SilverOre };
@@ -703,6 +772,7 @@ namespace Hearth.Voxels.Construction
             Item.Coal or Item.CopperOre or Item.IronOre or Item.GoldOre or Item.TinOre or Item.SilverOre => 5,
             Item.BronzeBar => 4,
             Item.Bed or Item.Table or Item.Chair or Item.Chest or Item.Crate or Item.Wheelbarrow or Item.Workbench => 1,
+            >= Item.Strongbox and <= Item.Smelter => 1,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle or Item.FishingRod or Item.Crook or Item.Snare => 1,
             Item.Bow or Item.Shield or Item.Helmet or Item.Vest or Item.Trophy or Item.Compass => 1,
             Item.Spindle or Item.Spatula or Item.Vase or Item.Smoker or Item.Lute or Item.Sling or Item.TanningKnife or Item.Crossbow or Item.EngineerSquare => 1,

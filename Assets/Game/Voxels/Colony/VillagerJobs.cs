@@ -2938,6 +2938,12 @@ namespace Hearth.Village
                 if (b.Built || (b.ReservedBy != Entity.Null && b.ReservedBy != v && em.Exists(b.ReservedBy))) continue;
                 int3 anchor = em.GetComponentData<MechanicalPart>(o).Anchor;
                 if (Unreachable(anchor)) continue;
+                // Bootstrap a missing bench without requiring a working bench to make it.
+                if (em.GetComponentData<MechanicalPart>(o).Kind == PartKind.Workbench && b.Have1 == 0)
+                {
+                    b.Cost1 = Available(v, Item.Workbench, 1) ? Item.Workbench : Item.Log;
+                    if (b.Cost1 == Item.Log && em.GetComponentData<Villager>(v).Profession != Profession.Carpenter) continue;
+                }
                 bool needOne = b.Have1 < b.Need1, needTwo = b.Have2 < b.Need2;
                 if (needOne && !Available(v, b.Cost1, 1)) continue;
                 if (!needOne && needTwo && !Available(v, b.Cost2, 1)) continue;
@@ -2996,6 +3002,7 @@ namespace Hearth.Village
             b.Built = true;
             b.ReservedBy = Entity.Null;
             em.SetComponentData(task.Entity, b);
+            if (em.HasComponent<WorkFirst>(task.Entity)) em.RemoveComponent<WorkFirst>(task.Entity);
             if (Qualities.Applies(b.Cost1))
             {
                 // The piece put up is the best one the stock had.
@@ -3413,6 +3420,15 @@ namespace Hearth.Village
                     }
                 }
             }
+            if (need.Count == 0) return;
+            // A finished piece on its way to the warehouse or the installation already exists.
+            using (var workers = _villagers.ToEntityArray(Allocator.Temp))
+                foreach (Entity worker in workers)
+                {
+                    var load = Carried(worker);
+                    if (load.Count > 0 && ItemCatalog.IsFurniture(load.Item) && need.TryGetValue(load.Item, out int pending))
+                        need[load.Item] = pending - load.Count;
+                }
             foreach (var pair in need)
             {
                 int missing = pair.Value - _stock.Get(pair.Key);
