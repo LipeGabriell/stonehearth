@@ -834,6 +834,8 @@ namespace Hearth.Client
             _window.style.display = DisplayStyle.Flex;
             _window.style.width = kind switch { "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "armazem" => 520, "cercado" => 520, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, _ => 900 };
             // The sheet shows everything at once (no scrolling): it takes the screen's height.
+            _window.style.left = kind == "obra" ? new Length(12) : Length.Percent(50);
+            _window.style.translate = new Translate(Length.Percent(kind == "obra" ? 0 : -50), 0);
             _window.style.top = kind == "ficha" ? 10 : 40;
             _window.style.maxHeight = kind == "ficha" ? 792 : Length.Percent(86);
             if (changed) Sounds.Ui("open", 0.35f);

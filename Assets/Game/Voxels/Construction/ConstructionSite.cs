@@ -153,7 +153,7 @@ namespace Hearth.Voxels.Construction
         }
 
         /// <summary>Every voxel the open sites (blueprints included) are still to put up.</summary>
-        static NativeHashSet<int3> PlannedVoxels(EntityManager em)
+        static NativeHashSet<int3> PlannedVoxels(EntityManager em, Entity ignore = default)
         {
             var set = new NativeHashSet<int3>(256, Allocator.Temp);
             using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
@@ -161,7 +161,7 @@ namespace Hearth.Voxels.Construction
             foreach (Entity e in all)
             {
                 ConstructionSite s = em.GetComponentData<ConstructionSite>(e);
-                if (s.Status == SiteStatus.Complete || s.Mining || s.Refund) continue;
+                if (e == ignore || s.Status == SiteStatus.Complete || s.Mining || s.Refund) continue;
                 foreach (BuildTask t in em.GetBuffer<BuildTask>(e))
                     if (!t.Done && t.Block != BlockIds.Air) set.Add(t.Voxel);
             }

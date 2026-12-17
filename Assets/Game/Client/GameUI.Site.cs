@@ -59,6 +59,8 @@ namespace Hearth.Client
             string state = s.Paused ? "Pausada" : s.Draft ? "Planta" : blocked ? "Obra parada" : s.Status == SiteStatus.Complete ? "Concluída" : "Em andamento";
             ObjectIdentity(what, SheetIcon(s.Draft ? "icons/planta" : house ? "icons/house" : "icons/hammer"), state, danger: blocked);
 
+            if (s.Draft && !s.Refund && !s.Mining) DraftControls();
+
             if (!s.Draft)
             {
                 var progress = Cozy.Row(8);

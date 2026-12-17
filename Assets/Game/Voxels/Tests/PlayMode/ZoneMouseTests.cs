@@ -14,6 +14,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 
 namespace Hearth.Voxels.Tests
 {
@@ -62,7 +63,7 @@ namespace Hearth.Voxels.Tests
         {
             Vector3 at = _cam.WorldToScreenPoint(world);
             var state = new MouseState { position = new Vector2(at.x, at.y) };
-            InputSystem.QueueStateEvent(_mouse, down ? state.WithButton(MouseButton.Left) : state);
+            InputSystem.QueueStateEvent(_mouse, down ? state.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left) : state);
             yield return Frames(2);
         }
 
@@ -148,6 +149,62 @@ namespace Hearth.Voxels.Tests
         {
             using var q = _em.CreateEntityQuery(typeof(T));
             return q.CalculateEntityCount();
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator DraftHandles_MoveTurnAndUndo()
+        {
+            _background = InputSystem.settings.backgroundBehavior;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+#if UNITY_EDITOR
+            _editorInput = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+            _mouse = InputSystem.AddDevice<Mouse>();
+            _keyboard = InputSystem.AddDevice<Keyboard>();
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            _em = Game.EntityManager;
+            _cam = Camera.main;
+            _rig = _cam.GetComponent<CameraRig>();
+            int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            Colony.SetClock(_em, new ColonyClock { TimeScale = 0f });
+            var ground = FreeGround(banner, new int2(8, 8));
+            yield return LookAt(Top(ground + new int3(4, 0, 4)), 30f);
+            ConstructionApi.Drafting = true;
+            Entity site;
+            var room = RoomSpec.Cottage(ground + new int3(1,0,1));
+            room.Size = new int2(5,6);
+            try { Assert.IsTrue(ConstructionApi.SubmitRoom(_em, room, out site).Ok); }
+            finally { ConstructionApi.Drafting = false; }
+            GameUI.Instance.OpenSite(site);
+            yield return Frames(5);
+            var handles = Private<VisualElement>(GameUI.Instance, "_draftHandles");
+            Assert.AreEqual(DisplayStyle.Flex, handles.resolvedStyle.display);
+            yield return Picture("draft.png");
+            IEnumerator Press(Button button)
+            {
+                using (var evt = NavigationSubmitEvent.GetPooled())
+                {
+                    evt.target = button;
+                    button.SendEvent(evt);
+                }
+                yield return Frames(6);
+            }
+            yield return Press(Private<Button[]>(GameUI.Instance, "_handles")[3]);
+            Assert.AreEqual(room.Corner.y + 1, _em.GetComponentData<BuildingSpec>(site).Room.Corner.y, ToolController.Instance.Message);
+            yield return Press(handles.Q<Button>("turn-plus"));
+            Assert.AreEqual(room.Size.yx, _em.GetComponentData<BuildingSpec>(site).Room.Size);
+            InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.LeftCtrl, Key.Z));
+            yield return Frames(2);
+            InputSystem.QueueStateEvent(_keyboard, new KeyboardState());
+            yield return Frames(2);
+            Assert.AreEqual(room.Size, _em.GetComponentData<BuildingSpec>(site).Room.Size);
+            GameUI.Instance.CloseWindow();
+            yield return Frames(2);
+            Assert.AreEqual(DisplayStyle.None, handles.resolvedStyle.display);
         }
 
         [UnityTest, Timeout(900000)]

@@ -99,6 +99,14 @@ namespace Hearth.Voxels.Construction
                 var corner = new int3(-(rel.z + size.y - 1), rel.y, rel.x);
                 room.Corner = pivot + corner;
                 room.Size = new int2(size.y, size.x);
+                if (room.Wall1 != 0 || room.Wall2 != 0 || room.Wall3 != 0)
+                {
+                    ushort next = room.WallOf(3);
+                    room.Wall3 = room.WallOf(2);
+                    room.Wall2 = room.WallOf(1);
+                    room.Wall1 = room.Wall;
+                    room.Wall = next;
+                }
                 if (room.DoorSide >= 0) room.DoorSide = (room.DoorSide + 1) % 4;
                 room.OpenSides = (byte)(((room.OpenSides << 1) | (room.OpenSides >> 3)) & 15); // each open side turns with its wall
             }

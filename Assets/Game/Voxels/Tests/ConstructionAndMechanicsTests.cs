@@ -114,6 +114,75 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(PlanProblem.Occupied, ConstructionApi.SubmitFloor(_em, p, p, BlockIds.StoneBrick, out _).Problem);
         }
 
+        [Test]
+        public void TransformDraft_RotatesContentsAndRebuildsFoundationWithoutDrift()
+        {
+            var room = SmallHouse();
+            room.Wall1 = BlockIds.StoneBrick;
+            ConstructionApi.Drafting = true;
+            Entity site;
+            try { Assert.IsTrue(ConstructionApi.SubmitRoom(_em, room, out site).Ok); }
+            finally { ConstructionApi.Drafting = false; }
+            var spot = room.Corner + new int3(2,1,2);
+            _em.AddBuffer<SiteFixture>(site).Add(new SiteFixture { Kind = PartKind.Bed, Anchor = spot });
+            var door = _em.GetBuffer<SiteOpening>(site)[0];
+            int count = _em.GetBuffer<BuildTask>(site).Length;
+            var move = new int3(1,1,1);
+            var h = new DraftHistory();
+            h.Begin(_em);
+            var check = ConstructionApi.TransformDraft(_em, site, move, 1);
+            Assert.IsTrue(check.Ok, check.ToString());
+            h.End(_em);
+            var turned = _em.GetComponentData<BuildingSpec>(site).Room;
+            Assert.AreEqual(1, turned.DoorSide);
+            Assert.AreEqual(room.Wall1, turned.WallOf(2));
+            Assert.AreEqual(room.Size.yx, turned.Size);
+            Assert.AreEqual(count + room.Size.x * room.Size.y, _em.GetBuffer<BuildTask>(site).Length);
+            Assert.AreEqual(2, _em.GetBuffer<SiteFixture>(site)[0].Orientation);
+            Assert.AreEqual(6, _em.GetBuffer<SiteOpening>(site)[0].Orientation);
+            Assert.IsFalse(ConstructionApi.TransformDraft(_em, site, new int3(100,0,0), 0).Ok);
+            Assert.AreEqual(turned.Corner, _em.GetComponentData<BuildingSpec>(site).Room.Corner);
+            Assert.IsTrue(h.Undo(_em));
+            Assert.AreEqual(spot, _em.GetBuffer<SiteFixture>(site)[0].Anchor);
+            for (int i = 0; i < 4; i++) Assert.IsTrue(ConstructionApi.TransformDraft(_em, site, default, 1).Ok);
+            Assert.AreEqual(room.Corner, _em.GetComponentData<BuildingSpec>(site).Room.Corner);
+            Assert.AreEqual(door.Cell, _em.GetBuffer<SiteOpening>(site)[0].Cell);
+            Assert.AreEqual(spot, _em.GetBuffer<SiteFixture>(site)[0].Anchor);
+            ConstructionApi.BuildDrafts(_em);
+            Assert.IsFalse(ConstructionApi.TransformDraft(_em, site, move, 0).Ok);
+        }
+
+        [Test]
+        public void ManualDraft_MovesWallAndFloorTogetherAndRejectsOccupiedDestination()
+        {
+            int3 p = new int3(23, Floor - 1, 21);
+            int3 up = new int3(0, 1, 0);
+            int3 shift = new int3(5, 0, 0);
+            ConstructionApi.Drafting = true;
+            Entity site;
+            try
+            {
+                Assert.IsTrue(ConstructionApi.SubmitFloor(_em, p, p + new int3(3,0,2), BlockIds.Planks, out site).Ok);
+                Assert.IsTrue(ConstructionApi.SubmitWall(_em, p + up, p + up + new int3(3,0,0), 4, BlockIds.Planks, out var same).Ok);
+                Assert.AreEqual(site, same);
+            }
+            finally { ConstructionApi.Drafting = false; }
+            VoxelWorldBootstrap.RequestEdit(_em, p + shift + up, BlockIds.StoneBrick);
+            Tick();
+            Assert.AreEqual(PlanProblem.Occupied, ConstructionApi.TransformDraft(_em, site, shift, 0).Problem);
+            Assert.AreEqual(p + up, _em.GetBuffer<ManualWall>(site)[0].Segment.A);
+            VoxelWorldBootstrap.RequestEdit(_em, p + shift + up, BlockIds.Dirt);
+            Tick();
+            Assert.IsTrue(ConstructionApi.TransformDraft(_em, site, shift, 0).Ok);
+            Assert.AreEqual(p + shift + up, _em.GetBuffer<ManualWall>(site)[0].Segment.A);
+            Assert.AreEqual(28, _em.GetBuffer<BuildTask>(site).Length);
+            Assert.IsTrue(ConstructionApi.TransformDraft(_em, site, up, -1).Ok);
+            var wall = _em.GetBuffer<ManualWall>(site)[0].Segment;
+            Assert.AreEqual(3, math.abs(wall.B.z - wall.A.z));
+            Assert.AreEqual(Floor + 1, wall.A.y);
+            Assert.AreEqual(28, _em.GetBuffer<BuildTask>(site).Length);
+        }
+
         void Tick(int times = 1)
         {
             for (int i = 0; i < times; i++)
