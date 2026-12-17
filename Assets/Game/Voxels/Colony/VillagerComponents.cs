@@ -863,7 +863,7 @@ namespace Hearth.Village
             PartKind.Workbench => Cost(Item.Workbench, 1),
             PartKind.Oven => Cost(Item.Oven, 1),
             PartKind.Bed => Cost(Item.Bed, 1),
-            PartKind.Table => Cost(Item.Table, 1),
+            PartKind.Table or PartKind.SideTable => Cost(Item.Table, 1),
             PartKind.Chair => Cost(Item.Chair, 1),
             PartKind.Chest => Cost(Item.Chest, 1),
             PartKind.Crate => Cost(Item.Crate, 1),

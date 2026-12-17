@@ -40,7 +40,7 @@ namespace Hearth.Client
             _recipePath.Clear();
             _recipeOwner = owner;
             _recipeTrade = trade;
-            _stationFilter = null;
+            _stationFilter = null; _craftFilter = null;
             _recipeSearch = "";
             SelectOrderRecipe(index);
             OpenWindow("oficina", "Como fazer");
@@ -55,7 +55,7 @@ namespace Hearth.Client
             void Navigate(int next)
             {
                 SelectOrderRecipe(next);
-                _stationFilter = null;
+                _stationFilter = null; _craftFilter = null;
                 _recipeSearch = "";
                 RenderWindow();
                 _windowBody.schedule.Execute(() => _windowBody.scrollOffset = Vector2.zero);

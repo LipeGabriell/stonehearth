@@ -104,6 +104,7 @@ namespace Hearth.Voxels.Mechanics
         Ballista,
         /// <summary>A catapult (two by two): throws stones further than the ballista reaches, though not close by.</summary>
         Catapult,
+        SideTable,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -236,6 +237,7 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Oven => "forno",
             PartKind.Bed => "cama",
             PartKind.Table => "mesa",
+            PartKind.SideTable => "mesa pequena",
             PartKind.Window => "janela",
             PartKind.Door => "porta",
             PartKind.Chest => "baú",
@@ -361,6 +363,7 @@ namespace Hearth.Voxels.Mechanics
                     for (int x = 0; x <= 1; x++)
                         cells.Add(new int3(x, 0, z));
                     break;
+                case PartKind.SideTable:
                 case PartKind.Chest: // a square chest, its barrel lid arched: one block
                     cells.Add(int3.zero);
                     break;
@@ -494,7 +497,7 @@ namespace Hearth.Voxels.Mechanics
         /// <summary>How much a placed object adds to the beauty of the room it stands in.</summary>
         public static float Beauty(PartKind kind) => kind switch
         {
-            PartKind.Bed or PartKind.Table or PartKind.Window => 1f,
+            PartKind.Bed or PartKind.Table or PartKind.SideTable or PartKind.Window => 1f,
             PartKind.Chair or PartKind.Chest or PartKind.MarketStall => 0.5f,
             PartKind.Rug or PartKind.FlowerPot or PartKind.Lamp => 1.5f,
             PartKind.LampPost => 0.5f,
@@ -579,6 +582,7 @@ namespace Hearth.Voxels.Mechanics
     /// occupancy map reserves, and water passes through them.</summary>
     public struct MechanicalPart : IComponentData
     {
+        public int OwnerId;
         public PartKind Kind;
         public int3 Anchor;
         /// <summary>0..7, in 45° steps; 0 has the part's local +x along world +x.</summary>

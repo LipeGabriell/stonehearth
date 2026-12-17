@@ -1612,7 +1612,7 @@ namespace Hearth.Village
                 if (part.Kind != kind || !MechanicsSystem.IsBuilt(em, o)) continue;
                 if (_objectUse.TryGetValue(o, out Entity user) && user != v && em.Exists(user)) continue;
                 if (Unreachable(part.Anchor)) continue;
-                if (requireTable && !NextTo(PartKind.Table, part.Anchor)) continue;
+                if (requireTable && !NextTo(PartKind.Table, part.Anchor) && !NextTo(PartKind.SideTable, part.Anchor)) continue;
                 float d = math.distancesq(at, part.Anchor);
                 if (d < bestDistance) { bestDistance = d; best = o; }
             }
@@ -3049,6 +3049,11 @@ namespace Hearth.Village
                 if (b.Built || (b.ReservedBy != Entity.Null && b.ReservedBy != v && em.Exists(b.ReservedBy))) continue;
                 int3 anchor = em.GetComponentData<MechanicalPart>(o).Anchor;
                 if (Unreachable(anchor)) continue;
+                if (em.GetComponentData<MechanicalPart>(o).Kind == PartKind.MasonBench && b.Have1 == 0)
+                {
+                    b.Cost1 = Available(v, Item.MasonBench, 1) ? Item.MasonBench : Item.Stone;
+                    if (b.Cost1 == Item.Stone && em.GetComponentData<Villager>(v).Profession != Profession.Mason) continue;
+                }
                 // Bootstrap a missing bench without requiring a working bench to make it.
                 if (em.GetComponentData<MechanicalPart>(o).Kind == PartKind.Workbench && b.Have1 == 0)
                 {
@@ -3144,6 +3149,17 @@ namespace Hearth.Village
 
         // ------------------------------------------------------------------ crafting
 
+        int StationOwner(PartKind kind, Entity v, NativeArray<Entity> objects)
+        {
+            int id = EntityManager.GetComponentData<Villager>(v).Id;
+            foreach (var e in objects)
+            {
+                var p = EntityManager.GetComponentData<MechanicalPart>(e);
+                if (p.Kind == kind && p.OwnerId == id) return id;
+            }
+            return 0;
+        }
+
         Entity Station(PartKind kind, Entity v)
         {
             EntityManager em = EntityManager;
@@ -3151,10 +3167,11 @@ namespace Hearth.Village
             Entity best = Entity.Null;
             float bestDistance = float.MaxValue;
             using NativeArray<Entity> objects = _objects.ToEntityArray(Allocator.Temp);
+            int owner = StationOwner(kind, v, objects);
             foreach (Entity o in objects)
             {
                 MechanicalPart part = em.GetComponentData<MechanicalPart>(o);
-                if (part.Kind != kind || !MechanicsSystem.IsBuilt(em, o)) continue;
+                if (part.OwnerId != owner || part.Kind != kind || !MechanicsSystem.IsBuilt(em, o)) continue;
                 if (_objectUse.TryGetValue(o, out Entity user) && user != v && em.Exists(user)) continue;
                 if (Unreachable(part.Anchor)) continue;
                 float d = math.distancesq(at, part.Anchor);
@@ -3171,10 +3188,11 @@ namespace Hearth.Village
             Entity best = Entity.Null;
             float bestDistance = float.MaxValue;
             using NativeArray<Entity> objects = _objects.ToEntityArray(Allocator.Temp);
+            int owner = StationOwner(PartKind.Anvil, v, objects);
             foreach (Entity o in objects)
             {
                 MechanicalPart part = em.GetComponentData<MechanicalPart>(o);
-                if (part.Kind != PartKind.Anvil || !MechanicsSystem.IsBuilt(em, o)) continue;
+                if (part.OwnerId != owner || part.Kind != PartKind.Anvil || !MechanicsSystem.IsBuilt(em, o)) continue;
                 if (_objectUse.TryGetValue(o, out Entity user) && user != v && em.Exists(user)) continue;
                 if (Unreachable(part.Anchor) || Smithing.ForgeNear(em, o) == Entity.Null) continue;
                 float d = math.distancesq(at, part.Anchor);
@@ -3182,6 +3200,10 @@ namespace Hearth.Village
             }
             return best;
         }
+
+        readonly HashSet<(PartKind kind, int owner)> _availableStations = new();
+
+        bool CanUseStation(PartKind kind, int id) => _availableStations.Contains((kind, 0)) || _availableStations.Contains((kind, id));
 
         bool StationExists(PartKind kind)
         {
@@ -3201,6 +3223,8 @@ namespace Hearth.Village
                 if (!em.Exists(job.Order)) { queue.RemoveAt(i); i--; continue; }
                 RecipeDef r = Recipes.All[job.Recipe];
                 if (em.GetComponentData<Villager>(v).Profession != r.Profession) { queue.RemoveAt(i); i--; CraftReleased(job.Order); continue; }
+                if (!CanUseStation(r.Station, em.GetComponentData<Villager>(v).Id))
+                { queue.RemoveAt(i--); CraftReleased(job.Order); continue; }
                 if (urgentOnly && !em.GetComponentData<ProductionOrder>(job.Order).Urgent) continue;
                 if (em.GetComponentData<ProductionOrder>(job.Order).Paused) continue; // held by the player: keeps its place
                 Entity station = r.Forged ? ForgedAnvil(v) : Station(r.Station, v);
@@ -3405,6 +3429,13 @@ namespace Hearth.Village
             if (_orders.IsEmpty) return;
             // In list order: urgent first, then as the player arranged them, so inputs are
             // reserved for the first ones first.
+            _availableStations.Clear();
+            using (var stations = _objects.ToEntityArray(Allocator.Temp))
+                foreach (var station in stations)
+                {
+                    var part = em.GetComponentData<MechanicalPart>(station);
+                    if (MechanicsSystem.IsBuilt(em, station)) _availableStations.Add((part.Kind, part.OwnerId));
+                }
             List<Entity> orders = ProductionApi.InOrder(em);
             using NativeArray<Entity> villagers = _villagers.ToEntityArray(Allocator.Temp);
             foreach (Entity e in orders)
@@ -3440,6 +3471,7 @@ namespace Hearth.Village
                     if (villager.IsTrader || villager.Retired || villager.Profession != r.Profession) continue;
                     if (Professions.Level(villager.Experience) < r.MinLevel) continue; // not skilled enough yet
                     anyQualified = true;
+                    if (!CanUseStation(r.Station, villager.Id)) continue;
                     int length = em.GetBuffer<QueuedCraft>(v).Length;
                     if (length < shortest) { shortest = length; worker = v; }
                 }
@@ -3448,7 +3480,7 @@ namespace Hearth.Village
                 else if (!o.Wants(_stock)) blocked = "";
                 else if (_stock.Get(r.In1) < r.N1) { blocked = "esperando " + ItemCatalog.Name(r.In1).ToLowerInvariant(); RequestInput(r.In1, r.N1 - _stock.Get(r.In1), o.Urgent); }
                 else if (r.N2 > 0 && _stock.Get(r.In2) < r.N2) { blocked = "esperando " + ItemCatalog.Name(r.In2).ToLowerInvariant(); RequestInput(r.In2, r.N2 - _stock.Get(r.In2), o.Urgent); }
-                else if (worker == Entity.Null) blocked = "trabalhadores ocupados";
+                else if (worker == Entity.Null) blocked = "sem oficina disponível para este profissional";
                 else
                 {
                     DynamicBuffer<QueuedCraft> queue = em.GetBuffer<QueuedCraft>(worker);
@@ -3552,7 +3584,7 @@ namespace Hearth.Village
         void RequestInput(Item item, int missing, bool urgent = false)
         {
             int recipe = Recipes.Making(item);
-            if (recipe < 0 || missing <= 0) return;
+            if (recipe < 0 || missing <= 0 || item == Item.MasonBench) return;
             EntityManager em = EntityManager;
             using NativeArray<Entity> existing = _orders.ToEntityArray(Allocator.Temp);
             foreach (Entity e in existing)

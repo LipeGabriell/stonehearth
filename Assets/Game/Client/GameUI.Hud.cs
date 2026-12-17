@@ -349,7 +349,7 @@ namespace Hearth.Client
                     break;
                 case "cidade": ToggleWindow("cidade", "Geral"); break;
                 case "moradores": ToggleWindow("moradores"); break;
-                case "oficios": _stationFilter = null; ToggleWindow("oficina", "Receitas"); break;
+                case "oficios": ToggleSubmenu(id); break;
                 case "vizinhos": ToggleWindow("cidade", "Vizinhos"); break;
                 case "diario": ToggleWindow("cidade", "Diário"); break;
             }
@@ -389,6 +389,30 @@ namespace Hearth.Client
                 case "construir": BuildMenu(); return;
                 case "colocar": PlaceMenu(); return;
                 case "defesa": DefenseMenu(); return;
+                case "oficios":
+                {
+                    var panel = StripPanel(690f);
+                    panel.Add(Cozy.SectionHead("Escolha um ofício"));
+                    var strip = Cozy.Row(4);
+                    strip.style.flexWrap = Wrap.Wrap;
+                    var shown = new HashSet<Profession>();
+                    foreach (var recipe in Recipes.All)
+                    {
+                        var job = recipe.Profession;
+                        if (!shown.Add(job)) continue;
+                        strip.Add(StripTool(Professions.Name(job), Cozy.ProfessionIcon(job, 24f), false, () =>
+                        {
+                            _stationFilter = null;
+                            _craftFilter = job;
+                            _ordersTrade = null;
+                            _ordersBlocked = false;
+                            _recipeSearch = "";
+                            OpenWindow("oficina", "Receitas");
+                        }, Professions.Name(job)));
+                    }
+                    panel.Add(strip);
+                    return;
+                }
                 case "colher": HarvestMenu(); return;
             }
             // The kinds not redrawn yet: their buttons in one wood panel.
@@ -944,11 +968,11 @@ namespace Hearth.Client
                     ExpeditionWindow();
                     break;
                 case "oficina":
-                    _windowTitle.text = _stationFilter.HasValue ? "Ofícios · " + PartCatalog.Name(_stationFilter.Value) : "Ofícios";
+                    _windowTitle.text = _stationFilter.HasValue ? "Ofícios · " + PartCatalog.Name(_stationFilter.Value) : _craftFilter.HasValue ? Professions.Name(_craftFilter.Value) : "Ofícios";
                     int open = 0;
                     using (var q = Em.CreateEntityQuery(typeof(ProductionOrder)))
                     using (var orders = q.ToComponentDataArray<ProductionOrder>(Allocator.Temp))
-                        foreach (ProductionOrder o in orders) if (!o.Finished) open++;
+                        foreach (ProductionOrder o in orders) if (!o.Finished && InWorkshop(Recipes.All[o.Recipe])) open++;
                     Tabs(new[] { "Receitas", "Como fazer", $"Pedidos ({open})" });
                     if (_windowTab == "Receitas") RecipesTab();
                     else if (_windowTab == "Como fazer") RecipeTreeTab();
@@ -1215,6 +1239,9 @@ namespace Hearth.Client
 
         /// <summary>The station the workshop window was opened from (a double click on it): only
         /// its recipes are listed. Null for all of them (the K key, the bar button).</summary>
+        Profession? _craftFilter;
+        bool InWorkshop(RecipeDef r) => (!_craftFilter.HasValue || r.Profession == _craftFilter.Value)
+            && (!_stationFilter.HasValue || r.Station == _stationFilter.Value);
         Entity _workshopPart;
         PartKind? _stationFilter;
 
@@ -1227,6 +1254,9 @@ namespace Hearth.Client
         public void OpenWorkshop(Entity part)
         {
             if (!Em.Exists(part) || !Em.HasComponent<MechanicalPart>(part)) return;
+            _craftFilter = _ordersTrade = null;
+            _ordersBlocked = false;
+            _recipeSearch = "";
             _workshopPart = part;
             _stationFilter = Em.GetComponentData<MechanicalPart>(part).Kind;
             if (Recipes.All[_orderRecipe].Station != _stationFilter.Value)
@@ -1237,7 +1267,27 @@ namespace Hearth.Client
 
         void RecipesTab()
         {
-            if (_stationFilter.HasValue) PartActions(_workshopPart);
+            if (_stationFilter.HasValue && Em.HasComponent<MechanicalPart>(_workshopPart))
+            {
+                PartActions(_workshopPart);
+                var station = _workshopPart;
+                var part = Em.GetComponentData<MechanicalPart>(station);
+                var row = Cozy.Row(4);
+                row.style.flexWrap = Wrap.Wrap;
+                row.Add(Cozy.Txt("Uso", 13f, Cozy.Creme));
+                void Choice(int id, string name) => row.Add(Cozy.Button(name, () =>
+                {
+                    Recipes.AssignStation(Em, station, id);
+                    RenderWindow();
+                }, part.OwnerId == id ? Cozy.Honey : Cozy.CreamDark, 12));
+                Choice(0, "Livre");
+                using var q = Em.CreateEntityQuery(typeof(Villager));
+                using var residents = q.ToComponentDataArray<Villager>(Allocator.Temp);
+                foreach (var person in residents)
+                    if (!person.IsTrader && !person.Retired && System.Array.Exists(Recipes.All, r => r.Station == part.Kind && r.Profession == person.Profession))
+                        Choice(person.Id, person.Name.ToString());
+                Add(row);
+            }
             EntityManager em = Em;
             var crafters = new HashSet<Profession>();
             using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager)))
@@ -1264,7 +1314,7 @@ namespace Hearth.Client
             // The list is drawn anew as one types: the new box keeps the keyboard.
             if (_typingSearch) { _typingSearch = false; search.schedule.Execute(() => search.Type()); }
             left.Add(search);
-            bool Matches(RecipeDef r) => (!_stationFilter.HasValue || r.Station == _stationFilter.Value)
+            bool Matches(RecipeDef r) => InWorkshop(r)
                 && (string.IsNullOrWhiteSpace(_recipeSearch) || MatchesRecipe(r, _recipeSearch.Trim()));
             int first = System.Array.FindIndex(Recipes.All, r => Matches(r));
             if (first < 0)
@@ -1455,6 +1505,7 @@ namespace Hearth.Client
         {
             EntityManager em = Em;
             List<Entity> orders = ProductionApi.InOrder(em);
+            orders.RemoveAll(e => !InWorkshop(Recipes.All[em.GetComponentData<ProductionOrder>(e).Recipe]));
             // Filters: by trade, or only what is blocked.
             var filters = Cozy.Row(4);
             filters.style.flexWrap = Wrap.Wrap;

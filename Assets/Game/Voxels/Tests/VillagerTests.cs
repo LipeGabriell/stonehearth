@@ -2886,6 +2886,39 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void PersonalBench_MasonCanSetUpFromStoneAndSmallTableFitsOneCell()
+        {
+            Stock(Item.Stone, 1);
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.MasonBench, new int3(34, Floor, 22), 0, out var bench, built: false));
+            var mason = Villager(new int3(29, Floor, 23), Profession.Mason);
+            for (int i = 0; i < 800 && !MechanicsSystem.IsBuilt(_em, bench); i++) { FeedAndRest(mason); Tick(); }
+            Assert.IsTrue(MechanicsSystem.IsBuilt(_em, bench));
+            Assert.AreEqual(0, InStock(Item.Stone));
+            using var cells = new NativeList<int3>(Allocator.Temp);
+            PartCatalog.Footprint(PartKind.SideTable, new int3(30, Floor, 24), 0, cells);
+            Assert.AreEqual(1, cells.Length);
+        }
+
+        [Test]
+        public void PersonalBench_OnlyOwnerCanWorkAndPrefersAssignedBench()
+        {
+            Stock(Item.Log, 4);
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Workbench, new int3(38, Floor, 22), 0, out var far));
+            var other = Villager(new int3(28, Floor, 24), Profession.Carpenter);
+            Recipes.AssignStation(_em, far, 999999);
+            var order = ProductionApi.AddOrder(_em, Recipes.Making(Item.Table), OrderMode.Once, 1);
+            Tick(60);
+            Assert.AreEqual(0, _em.GetComponentData<ProductionOrder>(order).Assigned);
+            int owner = _em.GetComponentData<Hearth.Village.Villager>(other).Id;
+            Recipes.AssignStation(_em, far, owner);
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Workbench, new int3(30, Floor, 22), 0, out var near));
+            for (int i = 0; i < 120 && _em.GetComponentData<VillagerTask>(other).Kind != TaskKind.Craft; i++) Tick();
+            Assert.AreEqual(far, _em.GetComponentData<VillagerTask>(other).Entity);
+            Recipes.AssignStation(_em, near, owner);
+            Assert.AreEqual(0, _em.GetComponentData<MechanicalPart>(far).OwnerId);
+        }
+
+        [Test]
         public void Carpenter_FillsAnOrder_AtAWorkbench()
         {
             Stock(Item.Log, 3);

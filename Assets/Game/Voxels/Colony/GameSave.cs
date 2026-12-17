@@ -102,7 +102,7 @@ namespace Hearth.Village
         [Serializable] public class PartDto
         {
             public bool urgent;
-            public int kind, orientation; public V3 anchor; public bool hasBuild, built; public int have1, have2, produced;
+            public int ownerId; public int kind, orientation; public V3 anchor; public bool hasBuild, built; public int have1, have2, produced;
             public int cost1, cost2, need1, need2;
             public int closed; // gearbox sides that refuse to connect (MechanicalPart.Closed)
             public bool open;  // a window's shutters (Hinged)
@@ -538,7 +538,7 @@ namespace Hearth.Village
             foreach (Entity e in All(em, typeof(MechanicalPart)))
             {
                 MechanicalPart part = em.GetComponentData<MechanicalPart>(e);
-                var pd = new PartDto { urgent = em.HasComponent<WorkFirst>(e), kind = (int)part.Kind, orientation = part.Orientation, anchor = new V3(part.Anchor), closed = part.Closed,
+                var pd = new PartDto { ownerId = part.OwnerId, urgent = em.HasComponent<WorkFirst>(e), kind = (int)part.Kind, orientation = part.Orientation, anchor = new V3(part.Anchor), closed = part.Closed,
                     open = em.HasComponent<Hearth.Voxels.Mechanics.Hinged>(e) && em.GetComponentData<Hearth.Voxels.Mechanics.Hinged>(e).Open,
                     quality = em.HasComponent<PartQuality>(e) ? (int)em.GetComponentData<PartQuality>(e).Quality : 0,
                     hive = em.HasComponent<Hive>(e) ? em.GetComponentData<Hive>(e).Stored : 0f,
@@ -1027,6 +1027,12 @@ namespace Hearth.Village
                 }
                 if (p.closed != 0) MechanicsApi.SetClosed(em, part, (ushort)p.closed);
                 if (p.open && em.HasComponent<Hinged>(part)) em.SetComponentData(part, new Hinged { Open = true });
+                if (p.ownerId > 0)
+                {
+                    var assigned = em.GetComponentData<MechanicalPart>(part);
+                    assigned.OwnerId = p.ownerId;
+                    em.SetComponentData(part, assigned);
+                }
                 if (p.quality > 0) em.AddComponentData(part, new PartQuality { Quality = (Quality)p.quality });
                 if (p.hive > 0f) em.AddComponentData(part, new Hive { Stored = p.hive });
                 if (p.infirmary) Colds.SetInfirmary(em, part, true);

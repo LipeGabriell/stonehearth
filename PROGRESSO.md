@@ -69,7 +69,8 @@ Antes de avançar nos sistemas maiores dos horizontes, acompanhar aqui os proble
 - [x] Seleção por bloco nas plantas manuais, material da parede, altura de 4 a 12 e alteração de telhado antes da confirmação. Em cômodos fechados a altura é conjunta. A janela usa a altura do clique dentro da parede. Removidos os atalhos Cômodo e Sobrado. 54 testes em EditMode.
 - [x] Caça manual de lobo selvagem fora da domesticação. O artesão de pedra pode assumir o ofício sem bancada.
 - [ ] Modelos de portas e janelas, mesa 1×1, paletas de construção e ficha dos moradores.
-- [ ] Bancadas pessoais, fila por ofício, caça de lobos e especialização do acampamento.
+- [x] Bancadas pessoais e submenu por ofício, mesa 1×1 usando a peça de mesa, artesão de pedra monta a primeira bancada com uma pedra. 22 testes passaram.
+- [ ] Especialização do acampamento, paleta de construção em três grupos e variações de esquadrias.
 
 ## No projeto Unity · depois do último executável
 

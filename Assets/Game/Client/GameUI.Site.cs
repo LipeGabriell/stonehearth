@@ -109,6 +109,8 @@ namespace Hearth.Client
             }
             if (part.Kind == PartKind.Workbench && build.Have1 == 0)
                 Add(Cozy.Txt("Use uma bancada do estoque ou peça a um carpinteiro para montá-la com uma tora.", 13f, Cozy.Creme));
+            else if (part.Kind == PartKind.MasonBench && build.Have1 == 0)
+                Add(Cozy.Txt("O artesão de pedra monta a bancada com uma pedra.", 13f, Cozy.Creme));
             else Need(build.Cost1, build.Need1 - build.Have1);
             Need(build.Cost2, build.Need2 - build.Have2);
             Add(PriorityButton(_installation, "Priorizar instalação"));

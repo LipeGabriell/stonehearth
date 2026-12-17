@@ -479,10 +479,19 @@ namespace Hearth.Client
             }
             string model = ModelOf(kind);
             if (model == null || !VoxArt.Has(model)) return false;
+            if (kind == PartKind.SideTable) at = CompactTable(at, VoxArt.Mesh(model));
             VoxArt.DrawGhost(VoxArt.Mesh(model), at, fits);
             string lid = LidOf(kind);
             if (lid != null) VoxArt.DrawGhost(VoxArt.Mesh(lid), at, fits);
             return true;
+        }
+
+        static Matrix4x4 CompactTable(Matrix4x4 at, Mesh mesh)
+        {
+            var bounds = mesh.bounds;
+            float scale = .96f / Mathf.Max(.01f, bounds.size.x, bounds.size.z);
+            return at * Matrix4x4.Scale(new Vector3(scale, 1, scale))
+                * Matrix4x4.Translate(new Vector3(-bounds.center.x, 0, -bounds.center.z));
         }
 
         public static string ModelOf(PartKind kind) => kind switch
@@ -513,7 +522,7 @@ namespace Hearth.Client
             PartKind.Vase => "furniture/vase_big",
             PartKind.ClothBanner => "furniture/clothbanner",
             PartKind.Bed => "furniture/bed",
-            PartKind.Table => "furniture/table",
+            PartKind.Table or PartKind.SideTable => "furniture/table",
             PartKind.Chair => "furniture/chair",
             PartKind.Chest => "furniture/chest",
             PartKind.Crate => "furniture/crate",
@@ -581,6 +590,7 @@ namespace Hearth.Client
                     new Vector3(part.Anchor.x + 0.5f, part.Anchor.y + VoxMesher.VoxelSize * 0.5f, part.Anchor.z + 0.5f),
                     rug || joined ? Quaternion.identity : (Quaternion)Directions.Rotation(part.Orientation), Vector3.one);
                 Mesh mesh = VoxArt.Mesh(model);
+                if (part.Kind == PartKind.SideTable) at = CompactTable(at, mesh);
                 string lidModel = LidOf(part.Kind);
                 if (!MechanicsSystem.IsBuilt(em, e))
                 {
