@@ -139,6 +139,7 @@ namespace Hearth.Voxels.Construction
         /// <summary>The siege engineer's square (makes a villager a siege engineer).</summary>
         EngineerSquare = 84,
         Smelter = 101,
+        WoodenSword = 102,
         Kiln = 100,
         Anvil = 99,
         Forge = 98,
@@ -322,7 +323,7 @@ namespace Hearth.Voxels.Construction
     public static class ItemCatalog
     {
         /// <summary>The last item of the enum: move it when an item is added at the end.</summary>
-        public const Item Last = Item.Smelter;
+        public const Item Last = Item.WoodenSword;
         public const int Count = (int)Last + 1;
         // Slot 1 is reserved for planks in legacy saves.
         public static bool IsDefined(Item item) => (int)item < Count && (int)item != 1;
@@ -365,7 +366,8 @@ namespace Hearth.Voxels.Construction
             Item.CopperBar => "Barra de cobre",
             Item.IronPickaxe => "Picareta de ferro",
             Item.IronAxe => "Machado de ferro",
-            Item.Sword => "Espada",
+            Item.Sword => "Espada de ferro",
+            Item.WoodenSword => "Espada de madeira",
             Item.StoneBrick => "Tijolo de pedra",
             Item.Hammer => "Martelo",
             Item.Chisel => "Cinzel",
@@ -547,6 +549,7 @@ namespace Hearth.Voxels.Construction
             Item.ApplePie => new UnityEngine.Color32(214, 158, 92, 255),
             Item.IronBar => new UnityEngine.Color32(150, 156, 166, 255),
             Item.CopperBar => new UnityEngine.Color32(196, 120, 82, 255),
+            Item.WoodenSword => new UnityEngine.Color32(180, 125, 71, 255),
             Item.IronPickaxe or Item.IronAxe or Item.Sword => new UnityEngine.Color32(176, 184, 194, 255),
             Item.StoneBrick => new UnityEngine.Color32(150, 156, 163, 255),
             Item.Hammer or Item.Chisel => new UnityEngine.Color32(140, 145, 150, 255),
@@ -649,6 +652,7 @@ namespace Hearth.Voxels.Construction
             Item.IronPickaxe or Item.IronAxe => 45,
             Item.Workbench => 20,
             Item.Sword => 60,
+            Item.WoodenSword => 8,
             Item.StoneBrick => 3,
             Item.Hammer or Item.Chisel => 25,
             Item.TinOre => 5,
@@ -778,7 +782,7 @@ namespace Hearth.Voxels.Construction
             Item.Spindle or Item.Spatula or Item.Vase or Item.Smoker or Item.Lute or Item.Sling or Item.TanningKnife or Item.Crossbow or Item.EngineerSquare => 1,
             Item.Hide or Item.Leather => 4,
             Item.Chain => 2,
-            Item.IronPickaxe or Item.IronAxe or Item.Sword or Item.Hammer or Item.Chisel => 1,
+            Item.IronPickaxe or Item.IronAxe or Item.Sword or Item.WoodenSword or Item.Hammer or Item.Chisel => 1,
             Item.IronBar or Item.CopperBar => 4,
             Item.Lantern => 2,
             _ => 10,

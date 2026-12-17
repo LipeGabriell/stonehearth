@@ -1,5 +1,10 @@
 # Acompanhamento do Aconchego
 
+## Guarda · 17/12
+
+- Espada de madeira do carpinteiro para assumir o ofício. A de ferro do ferreiro aumenta o dano base de 3 para 4,5. Trocar de arma ou deixar o ofício devolve a arma anterior. Unity EditMode passou em 28 de 28 testes.
+- Próximos passos previstos incluem modelos de porta e janela, painel de construção em três grupos e revisão da progressão dos ofícios.
+
 ## Fila de testes do Felipe · 17/12
 
 Antes de avançar nos sistemas maiores dos horizontes, acompanhar aqui os problemas relatados em partida.

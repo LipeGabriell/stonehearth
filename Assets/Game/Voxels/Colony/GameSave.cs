@@ -62,7 +62,7 @@ namespace Hearth.Village
             public bool hasTastes; public int lovesFood, lovesThing, dislikesFood, knownTastes;
             /// <summary>Experience kept in each trade (empty in older saves: the current trade's stays in experience).</summary>
             public List<int> xpBy = new List<int>();
-            public bool retired, ironTool, lantern;
+            public bool retired, ironTool, lantern, ironSword, swordRecorded;
             public bool ironPickaxe, ironAxe;
             public float illness; public double illUntil;
             public int partner, happyDays, children; public float childAge = -1f;
@@ -426,6 +426,8 @@ namespace Hearth.Village
                     foreach (MealMemory m in em.GetBuffer<MealMemory>(e)) vd.meals.Add((int)m.Food);
                 vd.retired = v.Retired;
                 vd.lantern = v.Lantern;
+                vd.swordRecorded = true;
+                vd.ironSword = v.IronSword;
                 if (em.HasComponent<Illness>(e)) { vd.illness = em.GetComponentData<Illness>(e).Severity; vd.illUntil = em.GetComponentData<Illness>(e).Until; }
                 if (em.HasComponent<Family>(e)) { Family f = em.GetComponentData<Family>(e); vd.partner = f.PartnerId; vd.happyDays = f.HappyDays; vd.children = f.Children; }
                 vd.childAge = em.HasComponent<Child>(e) ? em.GetComponentData<Child>(e).AgeDays : -1f;
@@ -871,6 +873,7 @@ namespace Hearth.Village
                 villager.WorkOff = (byte)v.workOff;
                 villager.Retired = v.retired;
                 villager.Lantern = v.lantern;
+                villager.IronSword = savedProfession == Profession.Guard && (!v.swordRecorded || v.ironSword);
                 em.SetComponentData(e, villager);
                 if (v.illness > 0f) em.AddComponentData(e, new Illness { Severity = v.illness, Until = v.illUntil });
                 if (v.partner != 0) em.AddComponentData(e, new Family { PartnerId = v.partner, HappyDays = v.happyDays, Children = v.children });

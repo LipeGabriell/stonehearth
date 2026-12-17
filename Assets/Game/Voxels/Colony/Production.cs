@@ -87,7 +87,7 @@ namespace Hearth.Village
             new RecipeDef { Name = "Barra de cobre", Profession = Profession.Smith, Station = PartKind.Smelter, In1 = Item.CopperOre, N1 = 2, In2 = Item.Log, N2 = 1, Out = Item.CopperBar, OutCount = 1, Seconds = 12f },
             new RecipeDef { Name = "Picareta de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 2, In2 = Item.Log, N2 = 1, Out = Item.IronPickaxe, OutCount = 1, Seconds = 16f, MinLevel = 1, Forged = true },
             new RecipeDef { Name = "Machado de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 2, In2 = Item.Log, N2 = 1, Out = Item.IronAxe, OutCount = 1, Seconds = 16f, MinLevel = 1, Forged = true },
-            new RecipeDef { Name = "Espada do guarda", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 3, In2 = Item.Log, N2 = 1, Out = Item.Sword, OutCount = 1, Seconds = 20f, MinLevel = 2, Forged = true },
+            new RecipeDef { Name = "Espada de ferro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.IronBar, N1 = 3, In2 = Item.Log, N2 = 1, Out = Item.Sword, OutCount = 1, Seconds = 20f, MinLevel = 2, Forged = true },
             new RecipeDef { Name = "Tijolos de pedra", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 2, Out = Item.StoneBrick, OutCount = 3, Seconds = 10f },
             // The origins' own recipes.
             new RecipeDef { Name = "Ensopado do vale", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Grain, N1 = 1, In2 = Item.Berries, N2 = 2, Out = Item.Stew, OutCount = 2, Seconds = 10f, Origin = 1 + (int)ColonySetup.Origin.Valley },
@@ -143,6 +143,7 @@ namespace Hearth.Village
             new RecipeDef { Name = "Bigorna", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 3, In2 = Item.IronOre, N2 = 3, Out = Item.Anvil, OutCount = 1, Seconds = 14f },
             new RecipeDef { Name = "Forno de oleiro", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Clay, N1 = 6, In2 = Item.Stone, N2 = 2, Out = Item.Kiln, OutCount = 1, Seconds = 14f },
             new RecipeDef { Name = "Fornalha de fundição", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 10, In2 = Item.Clay, N2 = 4, Out = Item.Smelter, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Espada de madeira", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, Out = Item.WoodenSword, OutCount = 1, Seconds = 8f },
         };
 
         /// <summary>Is a recipe made in this village (an origin's own recipe only in that origin's)?</summary>

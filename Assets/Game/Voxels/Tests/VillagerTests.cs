@@ -2886,6 +2886,28 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void GuardSword_WoodToEnlistIronToUpgradeAndReturn()
+        {
+            Assert.AreEqual(Profession.Carpenter, Recipes.All[Recipes.Making(Item.WoodenSword)].Profession);
+            Assert.AreEqual(Profession.Smith, Recipes.All[Recipes.Making(Item.Sword)].Profession);
+            var v = Villager(new int3(26, Floor, 24));
+            Stock(Item.Sword, 1);
+            _em.SetComponentData(v, new ProfessionRequest { Wanted = Profession.Guard, Pending = true });
+            Tick(20);
+            Assert.AreEqual(Profession.Worker, _em.GetComponentData<Hearth.Village.Villager>(v).Profession);
+            Stock(Item.WoodenSword, 1);
+            for (int i = 0; i < 600 && !_em.GetComponentData<Hearth.Village.Villager>(v).IronSword; i++) { FeedAndRest(v); Tick(); }
+            Assert.IsTrue(_em.GetComponentData<Hearth.Village.Villager>(v).IronSword);
+            Assert.Greater(Combat.Attack(Profession.Guard, true), Combat.Attack(Profession.Guard));
+            _em.SetComponentData(v, new ProfessionRequest { Wanted = Profession.Worker, Pending = true });
+            for (int i = 0; i < 400 && InStock(Item.Sword) == 0; i++) { FeedAndRest(v); Tick(); }
+            Assert.AreEqual(Profession.Worker, _em.GetComponentData<Hearth.Village.Villager>(v).Profession);
+            Assert.IsFalse(_em.GetComponentData<Hearth.Village.Villager>(v).IronSword);
+            Assert.AreEqual(1, InStock(Item.Sword));
+            Assert.AreEqual(1, InStock(Item.WoodenSword));
+        }
+
+        [Test]
         public void PersonalBench_MasonCanSetUpFromStoneAndSmallTableFitsOneCell()
         {
             Stock(Item.Stone, 1);

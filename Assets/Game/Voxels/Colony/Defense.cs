@@ -179,9 +179,9 @@ namespace Hearth.Village
         public const float WarningHours = 6f;
         public const float BannerHoldSeconds = 12f;
 
-        public static float Attack(Profession p) => p switch
+        public static float Attack(Profession p, bool ironSword = false) => p switch
         {
-            Profession.Guard => 3f,
+            Profession.Guard => ironSword ? 4.5f : 3f,
             Profession.Archer => 2f,
             Profession.Knight => 2f,
             Profession.Slinger => 1.5f,
@@ -910,7 +910,7 @@ namespace Hearth.Village
                     float d = math.distance(f.at, r.Position);
                     if (!Combat.Ranged(f.p) && d <= Combat.HoldReach) engaged = true; // held by the guard coming at it
                     if (d > reach) continue;
-                    r.Health -= Combat.Hit(Combat.Attack(f.p), Combat.RaiderDefense(r.Kind)) * dt;
+                    r.Health -= Combat.Hit(Combat.Attack(f.p, em.GetComponentData<Villager>(f.v).IronSword), Combat.RaiderDefense(r.Kind)) * dt;
                     r.StruckBy = f.v;
                     hurt = true;
                     if (!stunned && d <= Combat.MeleeReach && em.Exists(f.v) && !em.HasComponent<KnockedOut>(f.v))

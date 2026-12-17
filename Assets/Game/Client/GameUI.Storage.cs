@@ -47,7 +47,7 @@ namespace Hearth.Client
                 case Item.IronBar: case Item.CopperBar: case Item.BronzeBar:
                     return 2;
                 case Item.Axe: case Item.Pickaxe: case Item.Hoe: case Item.Saw: case Item.Ladle: case Item.IronPickaxe: case Item.IronAxe:
-                case Item.Sword: case Item.Hammer: case Item.Chisel: case Item.FishingRod: case Item.Crook: case Item.Snare: case Item.Bow:
+                case Item.WoodenSword: case Item.Sword: case Item.Hammer: case Item.Chisel: case Item.FishingRod: case Item.Crook: case Item.Snare: case Item.Bow:
                 case Item.Shield: case Item.Helmet: case Item.Vest: case Item.Spindle: case Item.Spatula: case Item.Smoker: case Item.Bandage:
                 case Item.Lute: case Item.Sling: case Item.TanningKnife: case Item.Crossbow: case Item.EngineerSquare:
                     return 3;

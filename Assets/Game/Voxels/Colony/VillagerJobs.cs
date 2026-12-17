@@ -1666,6 +1666,7 @@ namespace Hearth.Village
                 // Finish returning any earlier tool before taking this one off.
                 if (Carried(v).Count > 0 && TryStore(v)) return true;
                 bool returningTool = ReturnProfessionTool(v, villager.Profession);
+                villager.IronSword = false;
                 TradeExperience kept = em.HasComponent<TradeExperience>(v) ? em.GetComponentData<TradeExperience>(v) : default;
                 TradeExperience.Switch(ref villager, ref kept, Profession.Worker);
                 if (em.HasComponent<TradeExperience>(v)) em.SetComponentData(v, kept);
@@ -1703,6 +1704,13 @@ namespace Hearth.Village
         bool TryUpgradeTool(Entity v, in Carrying carried, bool mayMine, bool mayChop)
         {
             EntityManager em = EntityManager;
+            var soldier = em.GetComponentData<Villager>(v);
+            if (soldier.Profession == Profession.Guard && !soldier.IronSword &&
+                (carried.Count == 0 ? Available(v, Item.Sword, 1) : carried.Item == Item.Sword))
+            {
+                Begin(v, new VillagerTask { Kind = TaskKind.TakeProfession, Item = Item.Sword, Count = 1, Index = 3 }, "buscando espada de ferro");
+                return true;
+            }
             if (!em.HasComponent<ToolGrade>(v)) return false;
             ToolGrade tools = em.GetComponentData<ToolGrade>(v);
             Carrying held = carried;
@@ -1723,6 +1731,13 @@ namespace Hearth.Village
         bool ReturnProfessionTool(Entity v, Profession profession)
         {
             if (!Professions.Tool(profession, out Item oldTool)) return false;
+            if (profession == Profession.Guard)
+            {
+                var who = EntityManager.GetComponentData<Villager>(v);
+                if (who.IronSword) oldTool = Item.Sword;
+                who.IronSword = false;
+                EntityManager.SetComponentData(v, who);
+            }
             if (Carried(v).Count == 0) SetCarried(v, oldTool, 1);
             else StockpileOps.Drop(EntityManager, oldTool, 1, EntityManager.GetComponentData<VillagerBody>(v).Feet);
             return true;
@@ -1741,6 +1756,18 @@ namespace Hearth.Village
                 }
             }
             if (!Fetch(v, ref task, task.Item, 1)) return;
+            if (task.Index == 3)
+            {
+                var guard = em.GetComponentData<Villager>(v);
+                if (guard.Profession == Profession.Guard && !guard.IronSword)
+                {
+                    guard.IronSword = true;
+                    em.SetComponentData(v, guard);
+                    SetCarried(v, Item.WoodenSword, 1);
+                }
+                Finish(v);
+                return;
+            }
             if (task.Index == 2)
             {
                 // The lantern: kept from now on (it hangs at the belt by day).

@@ -30,7 +30,7 @@ namespace Hearth.Village
         /// for whoever still works their trade.</summary>
         public bool Retired;
         /// <summary>Carries a lantern: at night the work goes at the day's pace anywhere.</summary>
-        public bool Lantern;
+        public bool Lantern, IronSword;
         public Trait Trait;
         public FamilyTrait Lineage;
         public VillagerMerit Merit;

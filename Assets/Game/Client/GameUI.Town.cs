@@ -363,7 +363,7 @@ namespace Hearth.Client
 
         static readonly HashSet<Item> ToolItems = new HashSet<Item>
         {
-            Item.Axe, Item.Pickaxe, Item.Hoe, Item.Saw, Item.Ladle, Item.IronPickaxe, Item.IronAxe, Item.Sword, Item.Hammer, Item.Chisel,
+            Item.Axe, Item.Pickaxe, Item.Hoe, Item.Saw, Item.Ladle, Item.IronPickaxe, Item.IronAxe, Item.WoodenSword, Item.Sword, Item.Hammer, Item.Chisel,
             Item.FishingRod, Item.Crook, Item.Snare, Item.Bow, Item.Shield, Item.Helmet, Item.Vest, Item.Wheelbarrow,
         };
 

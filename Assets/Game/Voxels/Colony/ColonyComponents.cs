@@ -201,7 +201,7 @@ namespace Hearth.Village
                 Profession.Fisher => Item.FishingRod,
                 Profession.Shepherd => Item.Crook,
                 Profession.Trapper => Item.Snare,
-                Profession.Guard => Item.Sword,
+                Profession.Guard => Item.WoodenSword,
                 Profession.Archer => Item.Bow,
                 Profession.Knight => Item.Shield,
                 Profession.Healer => Item.Bandage,
