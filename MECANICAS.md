@@ -1,0 +1,195 @@
+# Mecânicas implementadas
+
+Levantamento feito a partir do código (`Assets/Game`). Valores de tempo: 1 dia = 1440 s de jogo (24 min reais a 1×); 4 estações de 6 dias.
+
+## 1. Mundo
+
+### Geração (`Voxels/TerrainGenerator.cs`, versão 20)
+- Determinística: cada voxel depende só de semente, versão e coordenadas.
+- Dois relevos: **Patamares** (platôs planos de 12/13 voxels separados por paredões) e **Natural** (teste; patamares 80–96% planos, degraus de 2).
+- Montanhas sobem para o interior: rocha nua a partir de y=56, neve a partir de y=81.
+- Biomas por temperatura/umidade: frio, deserto (arenito, cactos) e temperado. Argila nas margens.
+- Mar em y=-13; uma borda do mundo é a costa (sorteada pela semente).
+- Rios nascem com 48 células de drenagem; largura cresce com o fluxo; leito 2 voxels abaixo das margens (vau atravessável a pé); cascatas nos paredões; erosão do mapa em 20 iterações.
+- Lagos em terreno plano (raio 5–15); cavernas em grade (`Karst.cs`, 72% por célula, 45% com claraboia, túneis entre elas, lagos no piso); bocas de caverna e vales em paredões.
+- Minérios (`Geology.cs`): carvão, cobre, ferro, ouro, estanho e prata em veios 2×2×2, por faixa de profundidade e riqueza regional.
+- Regiões de 64×64 voxels com nota 0–5 de caça e minério, bioma, % de terra e rocha (`Regions.cs`).
+- Tamanhos: Pequeno (24 colunas, 1 cidade vizinha), Médio (32, 2), Grande (44, 3).
+
+### Flora
+- Árvores de voxel real (carvalho, pinheiro, bétula, macieira, laranjeira, cacto), em povoamentos de uma espécie, tamanhos pequeno/médio/grande/ancião, 95 modelos de voxel-art.
+- Arbustos de frutinhas, cogumelos, e cobertura de chão sem bloco (tufos, flores, brotos, juncos, samambaias, vitórias-régias) que some se o chão for construído, cavado ou arado.
+- Frutas (`FruitSystem.cs`): ciclo diário vazio → flor 12% → verde 50% → madura 50% → cai 25%.
+- Mudas (`Saplings.cs`): derrubar dá 50% de muda; cresce em 2/5/10 dias (inverno não conta); pinheiro no frio.
+
+### Exploração e luz
+- Corte de vista por camada (`[`, `]`, `\`; Shift = andar inteiro de 6 voxels). Subsolo só aparece onde um aldeão enxergou (7 passos); o resto é rocha escura.
+- Escuridão em cavernas por nível 0–3 (`CaveLight.cs`). Trabalho no escuro à noite sem luz ou lanterna rende ×0,6; lampião, poste e lareira da vila iluminam raio 6.
+- Aviso "Caverna descoberta!" uma vez por câmara.
+
+### Água (`WaterSimulationSystem.cs`)
+- Autômato celular, 64 unidades por voxel, 8 passos/s; cai primeiro, depois reparte com vizinhos laterais. Sem correnteza em canal plano.
+- Cada cabeça de rio é uma fonte (4 unidades/passo).
+- **Represas** (`RiverDams.cs`): fechar o canal de margem a margem cria uma fonte a montante e a água sobe até a crista; cavar a represa desfaz.
+- Queda d'água alimenta rodas d'água. Não há persistência da água movida além do que `WaterKeep.cs` registra.
+
+### Clima e ambiente
+- Estações: primavera, verão, outono, inverno; noite começa às 21h/22h/20h/19h conforme a estação. Crescimento: inverno 0, outono 0,8.
+- Clima: limpo, chuva, tempestade (30% dos dias molhados), neve (inverno), neblina, vento forte; previsão dos próximos dias. Crescimento das plantas ×1,5 na chuva, ×0,7 após 3+ dias secos.
+- Vento com direção da semente e rajadas; move árvores, plantas e moinhos.
+- Tempestade manda quem está ao ar livre se abrigar. Chuva sem teto pode dar resfriado.
+- Visuais: sol/lua, nuvens com sombra, chuva/neve em GPU, raios com trovão sintetizado, fogueira, vaga-lumes, fumaça de chaminé, coelhos e cervos ambientais.
+
+## 2. Construção
+
+### Plantas e cômodos (`Construction/`)
+- Cômodo arrastado de 5 a 31 de lado; chalé padrão com piso de pedra, paredes de tábua (altura 5–8) e telhado de duas águas.
+- **Sobrado**: só se o lado maior ≥ altura + 3 (escada no fundo).
+- Material **por parede** (frente/direita/fundos/esquerda): madeira, tijolo de pedra, pedra escura, arenito, tijolo de barro, enxaimel, sapê. Lados abertos (varanda).
+- Telhado: duas águas, quatro águas, plano ou nenhum; telhas ou sapê; telhado avulso sobre paredes existentes.
+- Porta (3×4) e janela (2×2) em planta ou em casa pronta; cômodos encostados ganham um vão de porta (3 de largura) na parede compartilhada.
+- Parede em linha (e desmontagem), piso, escadaria, escada de mão, blocos avulsos (Ctrl+Z desfaz, Enter encomenda), estrada.
+- Modo **Projeto** (rascunho + "Construir (N)") ou **Direto**; plantas salvas em JSON, giráveis e reaproveitáveis; redimensionar e mover cômodo em planta.
+- Validação: recusa vazio, fora da área carregada e voxels flutuantes (mostrados em vermelho); estimativa de custo com o que falta no estoque.
+
+### Obra
+- Etapas: fundação e piso → paredes → mecanismos → telhado.
+- Voxel só entra com apoio e material no estoque; aldeão precisa alcançar. Sem alcance, **andaime** (até 24 voxels, 1 tora, montado e desmontado sozinho).
+- Motivos de espera visíveis: sem apoio, falta material, falta tora, fora de alcance, árvore no caminho.
+- Custo: 1 recurso = 4 blocos; desmontar devolve 1 a cada 4; rocha natural escavada dá 1 pedra a cada 12 blocos. Tábuas e telhas custam tora; pedra, tijolo e estrada custam pedra.
+- Janela e porta entram fechadas ao fim da obra; aldeões abrem e fecham janelas e a porta abre sozinha.
+
+### Cômodos e beleza (`Rooms.cs`)
+- Cômodo = inundação até 600 células. Nota = pontos dos objetos (+1 se metade do piso é tábua/tijolo) × 10 ÷ células de piso → 1 a 3 estrelas.
+- Beleza por objeto: cama, mesa, janela 1; cadeira, baú, barraca 0,5; tapete, vaso, lâmpada 1,5; lareira, santuário, troféu 2; fonte 3; estátua 4; qualidade soma.
+
+### Zonas
+- **Estoque** (até 12×12), **Campo** (até 14×14, culturas), **Pasto** e **Galinheiro** (lado 2–16, cercados), **Estrada** (até 40×40, anda-se mais rápido), **Piso**, **Ervas** (até 48×48).
+- Zonas se excluem, se juntam com vizinhas do mesmo nível e seguem o chão; trocar a cultura perde o que crescia.
+- Estoque: 20 itens por célula, prioridade 1–5 (carregadores movem de baixa para alta), filtro por categoria ou item, sai o mais antigo primeiro. Baú 16/slot, caixa 12/slot, cofre guarda moedas. Pilhas desenhadas em pirâmide, monte ou camadas cruzadas.
+
+### Engenharia (`Mechanics/`)
+- Rede abstrata de portas que se encaram: eixos (8 orientações), eixo vertical, caixas de engrenagem (lados configuráveis, lado fechado não encaixa em nada), manivela (2), roda d'água (capacidade 12, rendimento 0,7), moinhos de vento (5×5→10, 7×7→18, 9×9→28, 13×13→45).
+- Moinho de vento: potência = vento × alinhamento do eixo × exposição (altura) × abrigo (linhas de até 24 blocos).
+- Cada máquina da rede recebe suprimento ÷ demanda (máx. 1); sem energia trabalha manual, com energia cheia até 3× (moinho de pedra: 10 → 30 farinhas/min).
+- **Corrente** de ferro entre rodinhas paralelas, até 8 blocos, nada sólido no caminho.
+- Poste de lâmpada aceso das 21h às 6h.
+
+## 3. Aldeões
+
+### Atributos
+- Mente, Corpo, Espírito: 1 + 7 pontos sorteados, máx. 6 cada.
+- Oito derivados (10 × principal + bônus 1–9): diligência, curiosidade (mente); músculo, resistência (corpo); coragem, força de vontade, compaixão (espírito); velocidade = 77 + 3×corpo + 0–5.
+- Velocidade de tarefa: cortar/minerar/carregar `0,825 + 0,005×músculo`; construir/arar/plantar/colher `0,85 + 0,05×corpo`; fabricar `0,85 + 0,05×mente`.
+- 12 traços de personalidade (diligente, forte, dorminhoco, alegre, ágil, mão-verde, solitário, madrugador, comilão, amante da natureza, artista, tímido), comida e móvel favoritos, comida detestada.
+
+### Necessidades e vida
+- Comida cai 1,1/dia, energia 0,9/dia, sono recupera 3,2/dia. Refeições às 7–8h, 12–13h e 19–20h; lanche se a obra está a 40+ células do estoque.
+- Vida cai 0,6/dia com fome ou exaustão e regenera 0,5/dia; abaixo de 0,35 o aldeão fica fraco (trabalho ×0,6). Ninguém morre de fome.
+- Resfriado (chuva sem teto, 0,03/h): 2 dias, trabalho ×0,85; chá cura na hora; enfermaria cura ×2.
+
+### Humor
+- `0,5 + Σ pensamentos/100`, entre 0,2 e 1; faixas Triste, Desanimado, Contente, Alegre, Radiante.
+- 38 pensamentos: fome, cansaço, comida boa, dormir em cama/quarto bonito, comer à mesa, conversa, fogueira, música, bicho de estimação, cardápio variado, prefeito, família, praça bonita, festival (+0,15), luto (−0,12 por 3 dias), frio, resfriado.
+- Velocidade de trabalho: `(0,8 + 0,4×humor) × traço × atributo × fraco × prato × aposentados × escuro × resfriado`.
+- Prato de ensopado +10% de trabalho; torta de maçã +10% de passo; repetir refeição desconta apelo.
+
+### Famílias e pets
+- Adultos felizes (humor ≥ 0,75) formam par; 3 dias felizes juntos geram filho (máx. 2 por casal); criança não trabalha e cresce em 10 dias.
+- Um coelho de estimação por aldeão, segue o dono, dorme ao lado da cama.
+
+### Caminhos
+- A* com Burst, corpo de 3 células, sobe até 2 voxels (escada/andaime para mais), diagonais, até 9000 expansões.
+- Pisos rápidos: estrada, tijolo, tábua ×0,7; areia e campo ×1,2.
+- Mapa de ilhas por subchunk responde "sem caminho" antes de buscar; aldeão perdido volta ao estandarte.
+
+### Decisão (`VillagerJobs.cs`)
+Ordem: comer → guardar carga → defender → dormir → abrigar → ajudar caído → chá → criança/aposentado → lanche → ofício e ferramenta → lanterna → fabricar → cortar → minerar → tarefas do ofício → construir → colher → carregar → reabastecer → barraca → treinar → lazer → vagar.
+
+### Ofícios (24)
+- Raiz: **Trabalhador** (corta, minera, constrói, carrega; lenhador e minerador são legados).
+- Direto do trabalhador: carpinteiro, artesão de pedra (exige bancada), fazendeiro, caçador, guarda, curandeiro, tecelão, ferreiro, pescador, bardo, fundeiro.
+- Avançados: cozinheiro ← fazendeiro **ou** pescador (experiente); apicultor ← fazendeiro (experiente, só aparece depois de 50 colheitas de frutinhas); pastor, cartógrafo, curtidor ← caçador (experiente); arqueiro ← guarda (experiente); besteiro ← arqueiro (experiente); engenheiro de cerco ← carpinteiro (experiente); cavaleiro ← guarda (especialista); oleiro ← artesão de pedra (especialista).
+- Cada ofício exige a ferramenta no estoque; trocar começa do zero mas guarda a experiência de cada ofício.
+- Experiência: 0–199 iniciante, 200–599 experiente, 600+ especialista. +1 por ação (+1 extra por curiosidade; ×2 com mestre visitante). Construir não dá XP.
+- **Treino**: ocioso com XP < 59 vai ao boneco de treino ou banco de aprendiz (60 s por ponto, dobra perto de especialista).
+- **Aposentadoria**: só especialista; cada aposentado dá +5% de trabalho aos ativos do ofício, até +30%.
+- Atividades:
+  - Fazendeiro: arar → plantar → colher (trigo 1,25 dia, cenoura/nabo 1, milho 1,75, abóbora 2,5, linho/flor de tinta 1,5; estação favorita ×1,5; inverno só colhe), mel, ração das galinhas, plantar árvores.
+  - Pastor: tosa (2 lã) e alimenta ovelhas. Caçador: armadilhas a cada 60 s (50% de pegar; soltar, adotar ou carne).
+  - Pescador: peixe a cada 20–40 s, até 6 por ponto por dia. Apicultor: mel e cera ×1,5.
+  - Curandeiro: ervas (3 por moita de frutinhas) e cura caídos em 2 s (outros levam 5 s; atadura permite a qualquer um).
+  - Bardo: toca 30 s na fogueira, pausa de 90 s; ouvintes a 8 blocos ganham humor e passo.
+  - Cartógrafo: expedições. Engenheiro de cerco: balistas e catapultas.
+- Qualidade de móveis por nível: iniciante 5% fina; experiente 5% excelente/25% fina; especialista 3% obra-prima/15% excelente/40% fina (valor ×1,5/×2/×3).
+
+## 4. Economia e produção
+
+- **Receitas** (`Production.cs`): ofício, estação, 1–2 insumos, tempo, nível mínimo. Pão = 2 farinhas → 4 em 10 s; farinha = 3 grãos em 12 s; ensopado e torta de maçã com insumos próprios.
+- **Fila** de até 7 pedidos por aldeão; modos fazer N, repetir e manter estoque; urgentes passam à frente; insumos reservados; pedidos automáticos para insumos faltantes (pão → farinha → trigo); pausar e reordenar.
+- **Ferraria**: forja + bigorna a até 6 blocos (aquece 30%, molda 55%, tempera 15%); fundição: 2 minérios + 1 tora → 1 barra; bronze = cobre + estanho. Espada exige ferreiro nível 2.
+- **Estrago** por dia: peixe/carne 0,34; frutinhas 0,25; maçã/laranja/ovo 0,2; pão 0,04; grão e farinha não estragam. Baú/caixa ×0,25; potes reduzem; ratos ×1,2.
+- **Criação**: pasto (1 ovelha por 8 células) e galinheiro (1 galinha por 4); ração diária, ovos, lã, filhotes a cada 3 dias; excedente vende (18/6 moedas), abate (carne) ou solta; amizade com o tratador.
+- **Colmeias**: `min(2, flores/6)` favos por dia (flores em raio 8), até 3 favos; cada favo = 1 mel + 1 cera.
+- **Fauna selvagem**: coelhos e cervos por região repõem +1 a cada 2 dias.
+- **Gastos**: festival (80 moedas + comida, +0,15 de humor), mestre visitante (120), encomenda rara, monumentos (estátua 150, fonte 100).
+- **Feitos** (`Deeds.cs`): 9 contadores (derrubou, minerou, construiu, fabricou, colheu, coletou, pescou, venceu, tratou) dão títulos.
+
+## 5. Cidade, comércio e diplomacia
+
+### Cidades vizinhas
+- Pedravale (produz pedra e picareta; quer pão e tora), Ribeirão do Sol (grão e farinha; quer tora e mesa), Bosque Alto (tora e cadeira; quer pedra e pão). Só aparecem depois de uma expedição chegar perto.
+- Relação de −1 a 1 (começa 0,1, sobe 0,01/dia). Humor: desconfiados, cordiais, amigos.
+- Pedidos: 60% de chance por dia, 6–16 unidades, prazo de 2 dias, recompensa `valor×qtd×1,6+10`; atender dá +0,15 de relação; ignorar custa −0,08.
+- **Mercadores**: visita a cada 2,2 → 0,9 dia conforme a relação; entram a pé; 2º mercador após 3 visitas; cada item negociado soma amizade; com amizade ≥ 0,6 e 3 visitas o mercador pede para morar.
+- Preços: cotação diária com histórico de 30 dias, pressão por oferta/demanda das cidades (0,5×–2× o valor base); cidade que produz o item vende mais barato, que quer paga mais.
+- **Tratado de comércio** (relação ≥ 0,6): preços 10% melhores, visitas +25%; exige atender 1 pedido por semana.
+- **Viajantes**: chance diária `min(0,85; 0,25 + 0,04×beleza)`; dormem em cama livre; compram até 3 itens na barraca (margem 0–200%, padrão 15%); deixam presente com 50% de chance.
+- **Barraca de mercado**: balcão sempre à frente, outros lados abertos ou com prateleira; vendedor negocia o preço.
+- **Imigrantes**: a cada 1,5 dia, se humor médio ≥ 0,55 e comida ≥ 2× moradores; máx. 20 moradores; jogador aceita ou recusa em 0,5 dia.
+
+### Rank da vila (`TownRank.cs`)
+- Pontos: 20 por morador, 40 por casa, 1 por 10 de valor em estoque, 15 por meta, 60 × humor médio, 60 por monumento.
+- Acampamento 0 → **Aldeia** 220 → **Vila** 650 → **Cidade** 1600; recompensas 50/150/400 moedas. Aldeia exige lareira da vila; Vila e Cidade exigem santuário.
+- A cada rank, um **caminho**: Aconchego (moral maior, festas pela metade), Ofício (peças finas mais frequentes, cofre rende 2%/dia), Comércio (mercadores ×0,7, viajantes +0,15).
+- **Postura** (uma vez, irreversível): pacífica, mercante ou fortaleza — ver `COMO-JOGAR.md` para os efeitos.
+- **Metas** (11, pagam moedas): madeira e plantio, primeira casa, primeira colheita, cama, pão, amizade, seis moradores, roda d'água, lenda da vila, ninguém fica para trás, praça.
+- **Expedições** (`Journeys.cs`): só o cartógrafo; 2 dias fora; revela região (faixa 3×3) e traz minérios/ervas/mudas; cidades vizinhas passam a conhecidas e o primeiro mercador chega em meio dia.
+- **Re-embarque** (rank Cidade): leva até 3 veteranos e 10 itens para o próximo jogo novo.
+- **Encontros** únicos: vizinho em apuros, Clã das Lebres (carpinteira emprestada), mascate, pedido especial.
+- **Tutorial** de 4 passos e 6 guias disparados por gatilhos.
+
+## 6. Defesa e combate (`Defense.cs`)
+
+- Dificuldade: Pacífica (sem ataques), Normal, Desafiadora. Postura: defensiva, agressiva ou recuar; ponto de reunião; alerta (quem não luta se abriga); até 6 postos de vigia (arqueiro sobe, aviso de ataque até 3× mais cedo e alcance do arco até +6).
+- **Acampamento orc** com patrulhas. Avistar um morador ou disputar um posto provoca o acampamento. O intervalo entre ataques funciona como recuperação. A força cresce com as incursões. A cada terceira incursão vem um chefe. Se ele dominar o estandarte por 12 segundos, a partida termina. Em Defesa é possível enviar um grupo para expulsar os orcs.
+- Tipos: saqueador (rouba até 6 itens e foge), escalador (põe escada), captor (sequestra), escavador (cava a parede; madeira 3 s, terra 2 s, resto 9 s).
+- Vida/ataque/defesa: comum 10/2/1, captor 14/1,5/1,5, chefe 30/3/2. Orcs abaixo de 30% de vida fogem (chefe não). Armadilha atordoa 10 s.
+- Dano/s = `ataque×2 / (1+defesa)`. Ataque: guarda 3, besteiro 2,5, arqueiro 2, cavaleiro 2, fundeiro 1,5. Alcance: corpo a corpo 1,7, arco 7, besta 9, funda 5. Capacete +1,5 e colete +0,75 de defesa.
+- **Máquinas de cerco**: balista (alcance 12, ataque 4) e catapulta (alcance 16, mínimo 4, ataque 3,5).
+- **Aldeão caído** (vida ≤ 0,1): sangra por 0,5 dia; curandeiro ou atadura recupera; sem tratamento morre (luto na vila, parceiro fica viúvo).
+- **Cativos**: levados ao acampamento, mortos após 1,5 dia. Resgate por 90 moedas ou expedição de lutadores (0,5 dia; vence se a força somada ≥ a do acampamento). Pedágio de 60 moedas adia o ataque em 2 dias.
+- Chefe derrotado derruba um troféu.
+
+## 7. Início, salvamento e configurações
+
+- **Novo mundo**: semente, tamanho, dificuldade, origem (Vale +20% agricultura, Montanha +20% mineração e pedra extra, Costa +60 moedas e comércio melhor), kit (Equilibrado, Fartura, Oficina, Bolsa de moedas), 4 moradores entre candidatos sorteados com aparência editável.
+- Mapa do mundo pintado em espiral com 9 regiões descritas; escolha do local do estandarte em chão firme; "Rerolar mapa" mantém os moradores.
+- **Save**: 4 mundos, cada um com pasta, miniatura e metadados; autosave diário alternando duas pastas; salvar manual por nome; "Continuar" abre o mais recente. Não salva caminhos, tarefas atuais, mercadores de passagem nem água em movimento (só a diferença registrada pelo `WaterKeep`).
+- **Configurações**: qualidade, resolução, sombras, bordas suaves, partículas, plantas balançando, vento, nuvens, distância de vista, FPS máximo, VSync, volume, brilho.
+- **Teclas remapeáveis** (32 ações; trocar uma tecla em uso troca as duas): I Cidade, C Moradores, B Construir, P Colocar, Z Zonas, K Ofícios, T Vizinhos, J Diário, G Seguir, H Cortar, M Escavar, O Estoque, F Campo, L Escada, U Defesa, 1–5 velocidade (pausa, 0,5×, 1×, 2×, 3×), `[` `]` `\` camadas, N nomes, V vista das casas, R girar, WASD e Q/E câmera.
+- Fixas: Esc, setas, PageUp/PageDown, Home, Ctrl+roda, F3 (FPS), F9 (painel de desenvolvedor), Ctrl+Z, Enter, Shift, Alt.
+
+## 8. Interface
+
+- Barra de comandos, quadro do aldeão, janelas de Moradores (lista e matriz de trabalhos), Ficha, Ofícios (receitas e pedidos), Cidade (geral, estoque, metas, diário, vizinhos, mapa), árvore de ofícios arrastável com zoom, janelas de obra, casa, estoque, barraca, caixa de engrenagem, pasto e campo.
+- Marcas de tarefa sobre árvores, arbustos e escavações; balões de fala em pixel art, pensamentos e humor; voz sintetizada por aldeão; busto em pixel art gerado dos voxels do corpo.
+- Câmera orbital (inclinação 2–88°, distância 6–200) que segue aldeões e respeita o corte de camada.
+
+## 9. Mudanças em validação
+
+- Piso, segmentos de parede e teto conectados compartilham um projeto. O aldeão busca materiais e precisa alcançar o alvo. Uma unidade de madeira ou pedra rende quatro blocos.
+- Ferro acelera corte e mineração em 30%. Na ficha de coelho ou cervo, **Abater** aguarda um caçador disponível. A caça fornece carne e pele para o curtidor. Pastores e guardas protegem o rebanho.
+- O mapa mostra postos, cidades satélites e vizinhos. A carroça aceita desnível de até um bloco. O Centro Regional pede duas cidades ligadas e seguras.
+- Sob seca, a irrigação protege a produção. Em cavernas e montanhas, o cartógrafo procura locais de cultivo.
+- Limitações de persistência incluem caminhos completos, tarefas do turno e mercadores de passagem. A simulação de vizinhos ainda usa economia agregada.

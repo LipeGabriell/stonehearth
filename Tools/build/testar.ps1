@@ -1,0 +1,66 @@
+# Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
+[CmdletBinding()]
+param(
+    [ValidateSet('construcao','interface','desempenho')]
+    [string]$Grupo = 'construcao',
+    [switch]$Listar
+)
+$ErrorActionPreference = 'Stop'
+$Repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$Version = (Get-Content -LiteralPath (Join-Path $Repo 'ProjectSettings\ProjectVersion.txt') -TotalCount 1).Split(' ')[1]
+$Editor = Join-Path $env:ProgramFiles "Unity\Hub\Editor\$Version\Editor\Unity.exe"
+$Cases = switch ($Grupo) {
+    'construcao' {
+        'ConstructionAndMechanicsTests'
+        'VillagerTests.ManualHouse'
+        'VillagerTests.StartingGrain'
+        'VillagerTests.Villagers_BuildAHouse'
+        'VillagerTests.StoppingBuilding'
+        'VillagerTests.Windows_Go'
+        'VillagerTests.AFinishedHouse'
+        'GameSaveTests'
+    }
+    'interface' {
+        'GameDemoCapture.BuildMenu'
+        'GameDemoCapture.NeighborsMap'
+        'GameDemoCapture.DefenseMenu'
+        'GameDemoCapture.MainMenu_AndChoosingTheSettlers'
+        'GameDemoCapture.VillagerSheet'
+        'GameDemoCapture.WildAnimalSheet'
+    }
+    'desempenho' {
+        'VillagerMovementTests.EstablishedWalkers_MedianUpdate'
+        'VillagerMovementTests.ReachableRoutes_NavFindPathVsNavBatch_Median'
+    }
+}
+$Tests = $Cases | ForEach-Object { "Hearth.Voxels.Tests.$_" }
+if ($Listar) { $Tests; return }
+if (!(Test-Path -LiteralPath $Editor)) { throw "Unity $Version ausente em $Editor" }
+
+# Uma pasta nova por rodada evita misturar arquivos de outra branch ou tocar no editor.
+$Copy = Join-Path ([IO.Path]::GetTempPath()) ("Aconchego-" + [guid]::NewGuid().ToString('N'))
+New-Item -Path $Copy -ItemType Directory | Out-Null
+Write-Host "Projeto, log e resultados em $Copy"
+foreach ($Folder in 'Assets','Packages','ProjectSettings') {
+    robocopy (Join-Path $Repo $Folder) (Join-Path $Copy $Folder) /E /XJ /NFL /NDL /NJH /NJS /NP /XD _Recovery | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "Erro ao copiar $Folder" }
+}
+$Mode = if ($Grupo -eq 'interface') { 'PlayMode' } else { 'EditMode' }
+$Video = if ($Mode -eq 'PlayMode') { '-force-d3d11' } else { '-nographics' }
+$Result = Join-Path $Copy 'resultado.xml'
+$Log = Join-Path $Copy 'unity.log'
+$PriorCapture = $env:HEARTH_CAPTURE_DIR
+try {
+    $env:HEARTH_CAPTURE_DIR = Join-Path $Copy 'Capturas'
+    New-Item -Path $env:HEARTH_CAPTURE_DIR -ItemType Directory | Out-Null
+    $Options = @('-batchmode', $Video, '-projectPath', ('"{0}"' -f $Copy), '-runTests', '-testPlatform', $Mode,
+        '-testFilter', ($Tests -join ';'), '-testResults', ('"{0}"' -f $Result), '-logFile', ('"{0}"' -f $Log))
+    $Process = Start-Process -FilePath $Editor -ArgumentList $Options -WindowStyle Hidden -PassThru -Wait
+} finally { $env:HEARTH_CAPTURE_DIR = $PriorCapture }
+if (!(Test-Path -LiteralPath $Result)) { throw "O Unity nao concluiu os testes. Consulte $Log" }
+[xml]$Report = Get-Content -LiteralPath $Result -Raw
+$Report.SelectNodes('//test-case[@result="Failed"]') | ForEach-Object { Write-Host $_.name $_.failure.message.InnerText }
+$Run = $Report.'test-run'
+Write-Host "$($Run.passed) de $($Run.total) testes passaram"
+if ($Grupo -eq 'desempenho') { $Report.SelectNodes('//test-case/output') | ForEach-Object { $_.InnerText } }
+if ($Process.ExitCode -ne 0 -or [int]$Run.total -eq 0 -or $Run.passed -ne $Run.total) { throw "Verifique $Log" }
