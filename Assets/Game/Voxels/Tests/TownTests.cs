@@ -238,6 +238,10 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(20 + WorldTime.DayLength * 0.5, eta, 0.01);
             Assert.IsFalse(Trade.SettleDelivery(em, town, eta - 1));
             Assert.AreEqual(10, em.GetComponentData<Treasury>(colony).Coins);
+            Assert.IsFalse(Trade.SettleDelivery(em, town, eta), "time alone cannot deliver a cart");
+            var arrived = em.GetComponentData<Town>(town);
+            arrived.OnRoad = false;
+            em.SetComponentData(town, arrived);
             Assert.IsTrue(Trade.SettleDelivery(em, town, eta));
             Assert.IsFalse(Trade.SettleDelivery(em, town, eta));
             Assert.AreEqual(40, em.GetComponentData<Treasury>(colony).Coins);

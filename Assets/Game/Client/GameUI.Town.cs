@@ -672,7 +672,12 @@ namespace Hearth.Client
             if (t.DeliveryAt > 0)
             {
                 double remaining = System.Math.Max(0, t.DeliveryAt - Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Seconds);
-                deals.Add(Line("Caravana a caminho", $"{ItemCatalog.CountName(t.RequestItem, t.RequestCount)} · {remaining / WorldTime.DayLength:0.0} d · {t.RequestReward} moedas", Cozy.Broto));
+                deals.Add(Line(t.RoadBlocked ? "Caminho bloqueado" : "Caravana a caminho", $"{ItemCatalog.CountName(t.RequestItem, t.RequestCount)} · {remaining / WorldTime.DayLength:0.0} d · {t.RequestReward} moedas", Cozy.Broto));
+                if (t.OnRoad)
+                {
+                    int3 location = t.CartCell;
+                    deals.Add(Cozy.Button("Ver carroça", () => ShowOutpostLocation(location), Cozy.CreamDark, 11f));
+                }
             }
             else if (t.RequestCount > 0)
             {

@@ -19,12 +19,13 @@ namespace Hearth.Client
         static readonly Color Gold = new Color32(241, 187, 86, 255);
         static readonly Color Red = new Color32(185, 83, 61, 255);
 
-        EntityQuery _posts;
+        EntityQuery _posts, _caravans;
 
         protected override void OnCreate()
         {
             _posts = GetEntityQuery(ComponentType.ReadOnly<Outpost>());
-            RequireForUpdate(_posts);
+            _caravans = GetEntityQuery(ComponentType.ReadOnly<Town>(), ComponentType.ReadOnly<OutpostRoad>());
+            RequireAnyForUpdate(_posts, _caravans);
             RequireForUpdate<VoxelWorldState>();
             RequireForUpdate<VoxelWorldConfig>();
             RequireForUpdate<WorldTime>();
@@ -40,6 +41,14 @@ namespace Hearth.Client
             var chunks = SystemAPI.GetSingleton<VoxelWorldState>().LoadedSubchunks;
             int3 chunkSize = SystemAPI.GetSingleton<VoxelWorldConfig>().SubchunkSize;
             double now = SystemAPI.GetSingleton<WorldTime>().Seconds;
+            using var destinations = _caravans.ToEntityArray(Allocator.Temp);
+            foreach (var e in destinations)
+            {
+                Town t = em.GetComponentData<Town>(e);
+                if (!t.OnRoad || !Visible(t.CartCell, view, chunkSize, chunks)) continue;
+                DrawCart(new Outpost { Trip = 1, CartCell = t.CartCell, Progress = t.RoadProgress, LastTravel = t.LastTravel },
+                    em.GetBuffer<OutpostRoad>(e, true), now);
+            }
             using var entities = _posts.ToEntityArray(Allocator.Temp);
             foreach (Entity e in entities)
             {

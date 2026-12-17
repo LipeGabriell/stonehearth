@@ -1,5 +1,9 @@
 # Acompanhamento do Aconchego
 
+## Caravanas físicas
+
+As entregas novas usam CartRouteJob, percorrem o terreno, aguardam caminho livre e só pagam no destino. A célula fica no save e a rota é recalculada ao carregar. Ver carroça fica em Vizinhos. Passaram 60 testes EditMode. Falta validação visual em jogo.
+
 ## Chegada à vila · 17/12
 
 - Moradores e a carpinteira visitante entram a pé. Mercadores presentes continuam na mesma posição. Sem entrada, o pedido permanece disponível até o prazo. A ficha indica a cidade de origem quando conhecida. Salvar no caminho preserva os passos restantes. A rodada final passou em 47 de 47 testes EditMode.

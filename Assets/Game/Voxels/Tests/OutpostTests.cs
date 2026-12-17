@@ -23,6 +23,56 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void TradeCart_CrossesTerrainAndDeliversOnce()
+        {
+            using var world = new World("Trade road");
+            var em = world.EntityManager;
+            VoxelWorldBootstrap.CreateWorld(em, VoxelWorldBootstrap.ConfigFor(42, WorldSize.Small));
+            world.CreateSystem<BlockRegistrySystem>();
+            world.CreateSystem<SubchunkStreamingSystem>();
+            var terrain = VoxelWorldBootstrap.TerrainContextOf(em);
+            int3 start = default;
+            for (int z = 32; z < 160 && start.Equals(default); z += 4)
+            for (int x = 32; x < 160 && start.Equals(default); x += 4)
+            {
+                var first = TerrainGenerator.Column(x,z,terrain);
+                if (first.HasWater) continue;
+                bool dry = true;
+                for (int k=1; k<=10; k++)
+                {
+                    var sample = TerrainGenerator.Column(x+k,z,terrain);
+                    if (sample.HasWater || sample.Surface != first.Surface) dry = false;
+                }
+                if (dry) start = new int3(x,first.Surface+1,z);
+            }
+            Assert.AreNotEqual(default(int3), start);
+            var colony = Colony.Ensure(em);
+            em.AddComponentData(colony, new ColonyBanner { Cell = start });
+            em.SetComponentData(colony, new Treasury { Coins = 10 });
+            em.SetComponentData(colony, new WorldTime { Seconds = 100 });
+            var pile = StockpileOps.Create(em, start, new int2(2,2));
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Bread, 5);
+            var town = em.CreateEntity(typeof(Town));
+            em.SetComponentData(town, new Town { Name = "Porto", Known = true, Location = start.xz + new int2(10,0),
+                NextTrader = 5000, NextDay = 5000, RequestItem = Item.Bread, RequestCount = 4, RequestUntil = 110, RequestReward = 20 });
+            Assert.IsTrue(Trade.FulfilRequest(em,town));
+            var system = world.CreateSystemManaged<TownSystem>();
+            system.Update();
+            Assert.Greater(em.GetBuffer<OutpostRoad>(town).Length, 1);
+            em.SetComponentData(colony, new WorldTime { Seconds = 101 });
+            system.Update();
+            var moving = em.GetComponentData<Town>(town);
+            Assert.AreNotEqual(start, moving.CartCell);
+            Assert.IsTrue(moving.OnRoad);
+            Assert.AreEqual(10, em.GetComponentData<Treasury>(colony).Coins);
+            em.SetComponentData(colony, new WorldTime { Seconds = 120 });
+            system.Update();
+            Assert.IsFalse(em.GetComponentData<Town>(town).OnRoad);
+            Assert.AreEqual(30, em.GetComponentData<Treasury>(colony).Coins);
+            Assert.IsFalse(Trade.SettleDelivery(em,town,121));
+        }
+
+        [Test]
         public void ResidentsAndInTransitCargoRoundTripWithNewEntityIdentities()
         {
             using var world = new World("Outpost save");

@@ -2,6 +2,7 @@ using Hearth.Voxels;
 using Hearth.Voxels.Construction;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Mathematics;
 
 namespace Hearth.Village
@@ -33,6 +34,10 @@ namespace Hearth.Village
         public int RequestReward;
         public double RequestUntil;
         public double DeliveryAt;
+        public bool OnRoad, RoadBlocked;
+        public int3 CartCell;
+        public float RoadProgress;
+        public double LastTravel, RetryRoute;
         public double NextDay;
         /// <summary>A trade treaty: better prices and more traders, for one request answered a week.</summary>
         public bool Treaty;
@@ -192,7 +197,7 @@ namespace Hearth.Village
         public static bool CheckTreaty(EntityManager em, Entity town, double now)
         {
             Town t = em.GetComponentData<Town>(town);
-            if (!t.Treaty || now <= t.TreatyDue) return false;
+            if (!t.Treaty || t.OnRoad || now <= t.TreatyDue) return false;
             t.Treaty = false;
             em.SetComponentData(town, t);
             ColonyLog.Post(em, $"O tratado com {t.Name} se desfez: uma semana sem pedido atendido. Sem ressentimentos; dá para assinar de novo.", MessageKind.Trade);
@@ -300,6 +305,13 @@ namespace Hearth.Village
             float distance = math.distance((float2)origin, (float2)t.Location);
             double days = math.clamp(distance / 512f, 0.2f, 1.5f);
             t.DeliveryAt = now + days * WorldTime.DayLength;
+            t.CartCell = em.GetComponentData<ColonyBanner>(colony).Cell;
+            t.OnRoad = true;
+            t.RoadBlocked = false;
+            t.RoadProgress = 0;
+            t.LastTravel = t.RetryRoute = now;
+            if (em.HasBuffer<OutpostRoad>(town)) em.GetBuffer<OutpostRoad>(town).Clear();
+            else em.AddBuffer<OutpostRoad>(town);
             if (t.Treaty) t.TreatyDue = math.max(t.TreatyDue, t.DeliveryAt);
             em.SetComponentData(town, t);
             ColonyLog.Post(em, $"Caravana a caminho de {t.Name} com {ItemCatalog.CountName(t.RequestItem, t.RequestCount)}.", MessageKind.Trade);
@@ -309,7 +321,7 @@ namespace Hearth.Village
         public static bool SettleDelivery(EntityManager em, Entity town, double now)
         {
             Town t = em.GetComponentData<Town>(town);
-            if (t.DeliveryAt <= 0 || now < t.DeliveryAt || t.RequestCount <= 0) return false;
+            if (t.OnRoad || t.DeliveryAt <= 0 || now < t.DeliveryAt || t.RequestCount <= 0) return false;
             t.DeliveryAt = 0;
             Entity colony = Colony.Ensure(em);
             Treasury money = em.GetComponentData<Treasury>(colony);
@@ -476,6 +488,7 @@ namespace Hearth.Village
         protected override void OnCreate()
         {
             _towns = GetEntityQuery(typeof(Town));
+            _caravans = GetEntityQuery(typeof(Town), typeof(OutpostRoad));
             _villagers = GetEntityQuery(typeof(Villager));
             RequireForUpdate<ColonyBanner>();
             RequireForUpdate<VoxelWorldConfig>();
@@ -489,6 +502,7 @@ namespace Hearth.Village
             Trade.s_coast = ColonyOrigin.Of(em) == ColonySetup.Origin.Coast;
             if (!em.HasComponent<PendingImmigrant>(colony)) em.AddComponent<PendingImmigrant>(colony);
             if (_towns.IsEmpty) CreateTowns(now);
+            AdvanceCaravans(now);
 
             bool survey = now >= _nextSurvey && SystemAPI.HasSingleton<VoxelWorldState>();
             if (survey) _nextSurvey = now + 2;
@@ -592,6 +606,112 @@ namespace Hearth.Village
             em.SetComponentData(v, new VillagerNeeds { Food = 1f, Energy = 1f, Mood = 1f, Health = 1f });
             ColonyLog.Post(em, $"Um viajante, {em.GetComponentData<Villager>(v).Name}, está passando pela vila.", MessageKind.Trade, start, v);
             return v;
+        }
+
+        double _nextCaravanTick;
+        EntityQuery _caravans;
+
+        static bool Stop(in CartSurface surface, int2 at, int near, int radius, out int3 cell)
+        {
+            for (int r = 0; r <= radius; r++)
+            for (int x = -r; x <= r; x++)
+            for (int z = -r; z <= r; z++)
+            {
+                if (math.max(math.abs(x), math.abs(z)) != r) continue;
+                int2 column = at + new int2(x,z);
+                int y = surface.Height(column, near);
+                if (y == CartSurface.Blocked) continue;
+                cell = new int3(column.x, y, column.y);
+                return true;
+            }
+            cell = default;
+            return false;
+        }
+
+        void AdvanceCaravans(double now)
+        {
+            if (now < _nextCaravanTick || _caravans.IsEmpty) return;
+            _nextCaravanTick = now + 0.25;
+            var em = EntityManager;
+            var world = SystemAPI.GetSingleton<VoxelWorldState>();
+            var surface = new CartSurface
+            {
+                Config = SystemAPI.GetSingleton<VoxelWorldConfig>(), Map = SystemAPI.GetSingleton<WorldMapData>().Map,
+                Blocks = SystemAPI.GetSingleton<BlockRegistry>().Value, Edits = world.Deltas,
+                Loaded = world.LoadedSubchunks, WaterKept = world.WaterKept,
+                Cells = SystemAPI.GetBufferLookup<VoxelCell>(true), Water = SystemAPI.GetBufferLookup<WaterCell>(true)
+            };
+            using var towns = _caravans.ToEntityArray(Allocator.Temp);
+            using var requests = new NativeList<CartRouteRequest>(towns.Length, Allocator.TempJob);
+            using var waiting = new NativeList<Entity>(towns.Length, Allocator.Temp);
+            foreach (Entity e in towns)
+            {
+                Town t = em.GetComponentData<Town>(e);
+                if (!t.OnRoad || now < t.RetryRoute) continue;
+                var road = em.GetBuffer<OutpostRoad>(e);
+                if (road.Length == 0)
+                {
+                    if (Stop(surface, t.CartCell.xz, t.CartCell.y, 0, out var start)
+                        && Stop(surface, t.Location, CartSurface.Blocked, 8, out var end))
+                    {
+                        waiting.Add(e);
+                        requests.Add(new CartRouteRequest { Start = start, End = end });
+                    }
+                    else BlockRoad(em, e, now, t);
+                    continue;
+                }
+                float advance = math.min(road.Length - 1, t.RoadProgress + (float)math.max(0.0, now - t.LastTravel) * 2.4f);
+                bool blocked = false;
+                for (int j = (int)t.RoadProgress + 1; j <= (int)math.ceil(advance); j++)
+                {
+                    if (surface.Standable(road[j].Cell)) continue;
+                    blocked = true;
+                    break;
+                }
+                if (blocked)
+                {
+                    road.Clear();
+                    BlockRoad(em, e, now, t);
+                    continue;
+                }
+                t.CartCell = road[(int)advance].Cell;
+                t.LastTravel = now;
+                t.RoadProgress = advance;
+                if (advance >= road.Length - 1)
+                {
+                    t.OnRoad = false;
+                    t.DeliveryAt = now;
+                    road.Clear();
+                }
+                em.SetComponentData(e, t);
+            }
+            if (waiting.Length == 0) return;
+            using var paths = new NativeArray<int3>(waiting.Length * CartRouteJob.MaxRoute, Allocator.TempJob);
+            using var lengths = new NativeArray<int>(waiting.Length, Allocator.TempJob);
+            new CartRouteJob { Surface = surface, Requests = requests.AsArray(), Paths = paths, Lengths = lengths }
+                .Schedule(waiting.Length, 1).Complete();
+            for (int i = 0; i < waiting.Length; i++)
+            {
+                Entity e = waiting[i];
+                Town t = em.GetComponentData<Town>(e);
+                if (lengths[i] == 0) { BlockRoad(em, e, now, t); continue; }
+                var road = em.GetBuffer<OutpostRoad>(e);
+                for (int j = 0; j < lengths[i]; j++) road.Add(new OutpostRoad { Cell = paths[i * CartRouteJob.MaxRoute + j] });
+                t.CartCell = road[0].Cell;
+                t.RoadBlocked = false;
+                t.RoadProgress = 0;
+                t.LastTravel = now;
+                t.DeliveryAt = now + (road.Length - 1) / 2.4;
+                em.SetComponentData(e, t);
+            }
+        }
+
+        static void BlockRoad(EntityManager em, Entity e, double now, Town t)
+        {
+            if (!t.RoadBlocked) ColonyLog.Post(em, $"Caminho para {t.Name} bloqueado. A carroça aguarda passagem.", MessageKind.Trade, t.CartCell);
+            t.RoadBlocked = true;
+            t.RetryRoute = now + 8;
+            em.SetComponentData(e, t);
         }
 
         void CreateTowns(double now)
