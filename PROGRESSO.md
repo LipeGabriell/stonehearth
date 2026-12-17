@@ -1,5 +1,9 @@
 # Acompanhamento do Aconchego
 
+## Promoções · 17/12
+
+- Encomenda direta da ferramenta na árvore, sem repetir pedido ativo. Removida a procura de bancada na promoção. EditMode passou em 32 de 32 testes.
+
 ## Painel de construção · 17/12
 
 - Decoração, estrutura e opções lado a lado. Teste PlayMode em 1600×900 com projeto, movimento, rotação e desfazer. Captura em Captures/H1/construction.png.

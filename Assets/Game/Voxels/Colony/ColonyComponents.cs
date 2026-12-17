@@ -156,7 +156,7 @@ namespace Hearth.Village
         }
 
         /// <summary>Why a villager cannot take up a trade now (null when they can).</summary>
-        public static string Requirement(Profession p, in Villager v, in TradeExperience kept, bool masonsBench)
+        public static string Requirement(Profession p, in Villager v, in TradeExperience kept)
         {
             if (ExperienceIn(p, v, kept) > 0) return null; // done it before: they can go back to it
             int level = ParentLevel(p);

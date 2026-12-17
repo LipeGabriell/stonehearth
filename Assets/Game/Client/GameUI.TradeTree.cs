@@ -144,15 +144,9 @@ namespace Hearth.Client
             Villager self = villager;
             ColonyStock stock = em.GetComponentData<ColonyStock>(Colony.Ensure(em));
             TradeExperience kept = em.HasComponent<TradeExperience>(v) ? em.GetComponentData<TradeExperience>(v) : default;
-            bool masonsBench = false;
-            using (var q = em.CreateEntityQuery(typeof(MechanicalPart)))
-            using (var parts = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity part in parts)
-                    if (em.GetComponentData<MechanicalPart>(part).Kind == PartKind.MasonBench && MechanicsSystem.IsBuilt(em, part)) { masonsBench = true; break; }
-
             string Missing(Profession p) =>
                 p != self.Profession && Professions.Tool(p, out Item tool) && stock.Get(tool) <= 0 ? "falta " + ItemCatalog.Name(tool).ToLowerInvariant() + " no estoque" : null;
-            string Rule(Profession p) => p == self.Profession ? null : Professions.Requirement(p, self, kept, masonsBench);
+            string Rule(Profession p) => p == self.Profession ? null : Professions.Requirement(p, self, kept);
 
             var layer = new VisualElement();
             layer.style.position = Position.Absolute;
@@ -450,6 +444,20 @@ namespace Hearth.Client
                     how.name = "trade-tool-guide";
                     how.style.marginRight = 10;
                     foot.Add(how);
+                    if (Colony.Stock(Em).Get(tool) == 0)
+                    {
+                        int recipe = Recipes.Making(tool);
+                        bool pending = ProductionApi.ToolOnOrder(Em, recipe);
+                        var order = Cozy.Stamp(pending ? "Na fila" : "Encomendar", () =>
+                        {
+                            ProductionApi.RequestTool(Em, pick);
+                            CloseJobGrid();
+                        }, enabled: !pending);
+                        order.name = "order-trade-tool";
+                        order.tooltip = Professions.Name(Recipes.All[recipe].Profession) + " · " + ItemCatalog.Name(tool);
+                        order.style.marginRight = 10;
+                        foot.Add(order);
+                    }
                 }
                 Button change = Cozy.Stamp("Trocar de ofício", () =>
                 {

@@ -321,6 +321,25 @@ namespace Hearth.Village
             return true;
         }
 
+        public static bool ToolOnOrder(EntityManager em, int recipe)
+        {
+            using var q = em.CreateEntityQuery(typeof(ProductionOrder));
+            using var orders = q.ToComponentDataArray<ProductionOrder>(Allocator.Temp);
+            foreach (var order in orders)
+                if (order.Recipe == recipe && !order.Paused &&
+                    (order.Mode != OrderMode.Once || order.Made < order.Amount)) return true;
+            return false;
+        }
+
+        public static bool RequestTool(EntityManager em, Profession trade)
+        {
+            if (!Professions.Tool(trade, out Item tool) || Colony.Stock(em).Get(tool) > 0) return false;
+            int recipe = Recipes.Making(tool);
+            if (recipe < 0 || ToolOnOrder(em, recipe)) return false;
+            AddOrder(em, recipe, OrderMode.Once, 1);
+            return true;
+        }
+
         public static Entity AddOrder(EntityManager em, int recipe, OrderMode mode, int amount, bool automatic = false)
         {
             int last = 0;

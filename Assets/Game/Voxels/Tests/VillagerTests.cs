@@ -1326,19 +1326,28 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void TradeTree_RequestsOnePracticeSwordEvenBeforeMaterialsArrive()
+        {
+            Assert.IsFalse(ProductionApi.RequestTool(_em, Profession.Worker));
+            Assert.IsTrue(ProductionApi.RequestTool(_em, Profession.Guard));
+            Assert.IsFalse(ProductionApi.RequestTool(_em, Profession.Guard));
+            Assert.IsTrue(ProductionApi.ToolOnOrder(_em, Recipes.Making(Item.WoodenSword)));
+        }
+
+        [Test]
         public void TradeTree_AdvancedTradesWantTheParentLevel_ButATradeDoneBeforeIsOpen()
         {
             Assert.AreEqual(Profession.Worker, Professions.Parent(Profession.Farmer), "basic trades grow from the worker");
-            Assert.IsNull(Professions.Requirement(Profession.Farmer, new Hearth.Village.Villager(), default, false));
+            Assert.IsNull(Professions.Requirement(Profession.Farmer, new Hearth.Village.Villager(), default));
             var guard = new Hearth.Village.Villager { Profession = Profession.Guard, Experience = 250 };
-            Assert.IsNull(Professions.Requirement(Profession.Archer, guard, default, false), "an experienced guard can be an archer");
-            Assert.IsNotNull(Professions.Requirement(Profession.Knight, guard, default, false), "a knight wants an expert guard");
-            Assert.IsNotNull(Professions.Requirement(Profession.Cook, new Hearth.Village.Villager(), default, false), "a cook wants an experienced farmer");
-            Assert.IsNull(Professions.Requirement(Profession.Cook, new Hearth.Village.Villager { Profession = Profession.Farmer, Experience = 200 }, default, false));
-            Assert.IsNull(Professions.Requirement(Profession.Smith, new Hearth.Village.Villager(), default, false), "the blacksmith grows from the worker");
+            Assert.IsNull(Professions.Requirement(Profession.Archer, guard, default), "an experienced guard can be an archer");
+            Assert.IsNotNull(Professions.Requirement(Profession.Knight, guard, default), "a knight wants an expert guard");
+            Assert.IsNotNull(Professions.Requirement(Profession.Cook, new Hearth.Village.Villager(), default), "a cook wants an experienced farmer");
+            Assert.IsNull(Professions.Requirement(Profession.Cook, new Hearth.Village.Villager { Profession = Profession.Farmer, Experience = 200 }, default));
+            Assert.IsNull(Professions.Requirement(Profession.Smith, new Hearth.Village.Villager(), default), "the blacksmith grows from the worker");
             var kept = new TradeExperience();
             kept.Set(Profession.Knight, 40);
-            Assert.IsNull(Professions.Requirement(Profession.Knight, new Hearth.Village.Villager { Profession = Profession.Farmer }, kept, false),
+            Assert.IsNull(Professions.Requirement(Profession.Knight, new Hearth.Village.Villager { Profession = Profession.Farmer }, kept),
                 "a trade worked in before is open again");
             // Every trade fits in the kept experience (the last ones overflowed a smaller list).
             var all = new TradeExperience();
@@ -1358,17 +1367,17 @@ namespace Hearth.Voxels.Tests
         {
             Assert.IsTrue(Professions.AltParent(Profession.Cook, out Profession alt) && alt == Profession.Fisher);
             Assert.IsFalse(Professions.AltParent(Profession.Archer, out _), "the archer has only the guard");
-            Assert.IsNull(Professions.Requirement(Profession.Cook, new Hearth.Village.Villager { Profession = Profession.Fisher, Experience = 200 }, default, false),
+            Assert.IsNull(Professions.Requirement(Profession.Cook, new Hearth.Village.Villager { Profession = Profession.Fisher, Experience = 200 }, default),
                 "an experienced fisher can be a cook");
-            Assert.IsNotNull(Professions.Requirement(Profession.Cook, new Hearth.Village.Villager { Profession = Profession.Fisher, Experience = 50 }, default, false),
+            Assert.IsNotNull(Professions.Requirement(Profession.Cook, new Hearth.Village.Villager { Profession = Profession.Fisher, Experience = 50 }, default),
                 "a beginner fisher cannot");
             var kept = new TradeExperience();
             kept.Set(Profession.Fisher, 250);
-            Assert.IsNull(Professions.Requirement(Profession.Cook, new Hearth.Village.Villager { Profession = Profession.Guard }, kept, false),
+            Assert.IsNull(Professions.Requirement(Profession.Cook, new Hearth.Village.Villager { Profession = Profession.Guard }, kept),
                 "fisher's experience kept from before counts");
 
-            Assert.IsNull(Professions.Requirement(Profession.Bard, new Hearth.Village.Villager(), default, false), "the bard grows from the worker");
-            Assert.IsNull(Professions.Requirement(Profession.Slinger, new Hearth.Village.Villager(), default, false), "the slinger grows from the worker");
+            Assert.IsNull(Professions.Requirement(Profession.Bard, new Hearth.Village.Villager(), default), "the bard grows from the worker");
+            Assert.IsNull(Professions.Requirement(Profession.Slinger, new Hearth.Village.Villager(), default), "the slinger grows from the worker");
             Assert.IsTrue(Professions.Tool(Profession.Bard, out Item lute) && lute == Item.Lute, "the bard's lute");
             Assert.IsTrue(Professions.Tool(Profession.Slinger, out Item sling) && sling == Item.Sling, "the slinger's sling");
             Assert.IsTrue(Professions.Fights(Profession.Slinger) && Combat.Ranged(Profession.Slinger));
@@ -1425,13 +1434,13 @@ namespace Hearth.Voxels.Tests
         {
             var experienced = new Hearth.Village.Villager { Profession = Profession.Mason, Experience = 599 };
             var expert = new Hearth.Village.Villager { Profession = Profession.Mason, Experience = 600 };
-            Assert.IsNotNull(Professions.Requirement(Profession.Potter, experienced, default, false), "an experienced mason is not enough");
-            Assert.IsNull(Professions.Requirement(Profession.Potter, expert, default, false), "an expert one can");
+            Assert.IsNotNull(Professions.Requirement(Profession.Potter, experienced, default), "an experienced mason is not enough");
+            Assert.IsNull(Professions.Requirement(Profession.Potter, expert, default), "an expert one can");
             var kept = new TradeExperience();
             kept.Set(Profession.Mason, 700);
-            Assert.IsNull(Professions.Requirement(Profession.Potter, new Hearth.Village.Villager { Profession = Profession.Farmer }, kept, false),
+            Assert.IsNull(Professions.Requirement(Profession.Potter, new Hearth.Village.Villager { Profession = Profession.Farmer }, kept),
                 "mason's experience kept from before counts");
-            Assert.IsNull(Professions.Requirement(Profession.Mason, expert, default, false));
+            Assert.IsNull(Professions.Requirement(Profession.Mason, expert, default));
 
             // An experienced mason is turned down. The same villager qualifies at expert level.
             Stock(Item.Spatula, 1);

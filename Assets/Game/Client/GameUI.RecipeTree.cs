@@ -219,7 +219,7 @@ namespace Hearth.Client
                     var v = em.GetComponentData<Villager>(id);
                     if (v.IsTrader || v.Retired || em.HasComponent<Child>(id) || em.HasComponent<Away>(id) || em.HasComponent<Captive>(id)) continue;
                     var kept = em.HasComponent<TradeExperience>(id) ? em.GetComponentData<TradeExperience>(id) : default;
-                    int score = v.Profession == job ? 5 : Professions.Requirement(job, v, kept, built.Contains(PartKind.MasonBench)) == null ? 2 : 0;
+                    int score = v.Profession == job ? 5 : Professions.Requirement(job, v, kept) == null ? 2 : 0;
                     if (v.Profession == Profession.Worker) score++;
                     if (score <= best) continue;
                     candidate = id;

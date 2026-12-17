@@ -1653,7 +1653,7 @@ namespace Hearth.Village
                 return false;
             }
             string cannot = Professions.Requirement(request.Wanted, villager,
-                em.HasComponent<TradeExperience>(v) ? em.GetComponentData<TradeExperience>(v) : default, HasBuilt(PartKind.MasonBench));
+                em.HasComponent<TradeExperience>(v) ? em.GetComponentData<TradeExperience>(v) : default);
             if (cannot == null && !Deeds.Known(em, request.Wanted)) cannot = "esse ofício ainda não foi descoberto";
             if (cannot != null)
             {
@@ -1681,15 +1681,6 @@ namespace Hearth.Village
             }
             Begin(v, new VillagerTask { Kind = TaskKind.TakeProfession, Item = tool, Count = 1 }, "buscando ferramenta");
             return true;
-        }
-
-        bool HasBuilt(PartKind kind)
-        {
-            EntityManager em = EntityManager;
-            using NativeArray<Entity> objects = _objects.ToEntityArray(Allocator.Temp);
-            foreach (Entity o in objects)
-                if (em.GetComponentData<MechanicalPart>(o).Kind == kind && MechanicsSystem.IsBuilt(em, o)) return true;
-            return false;
         }
 
         /// <summary>Towards evening, someone without a lantern takes one from the stock if there is one.</summary>
