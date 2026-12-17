@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using Hearth.Voxels;
+using Hearth.Village;
+using Hearth.Voxels.Mechanics;
 using Hearth.Voxels.Construction;
 using Unity.Entities;
 using UnityEngine;
@@ -24,6 +26,43 @@ namespace Hearth.Client
         {
             _site = site;
             OpenWindow("obra");
+        }
+
+        Entity _installation;
+
+        public void OpenInstallation(Entity e)
+        {
+            _installation = e;
+            OpenWindow("instalar");
+        }
+
+        Button PriorityButton(Entity target, string label)
+        {
+            bool urgent = Em.HasComponent<WorkFirst>(target);
+            return Cozy.Btn(urgent ? "Retirar prioridade" : label, () =>
+            {
+                WorkPriority.Mark(Em, target, !urgent);
+                RenderWindow();
+            }, urgent ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, "icons/urgente", small: true);
+        }
+
+        void InstallationWindow()
+        {
+            if (!Em.HasComponent<ObjectBuild>(_installation)) { CloseWindow(); return; }
+            var part = Em.GetComponentData<MechanicalPart>(_installation);
+            var build = Em.GetComponentData<ObjectBuild>(_installation);
+            ObjectIdentity(Capital(PartCatalog.Name(part.Kind)), SheetIcon("icons/hammer"), build.Built ? "Pronto" : "Aguardando instalação");
+            if (build.Built) return;
+            void Need(Item item, int left)
+            {
+                if (left <= 0) return;
+                int recipe = Recipes.Making(item);
+                string trade = recipe >= 0 ? " · " + Professions.Name(Recipes.All[recipe].Profession) : "";
+                Add(Cozy.Txt($"{left} × {ItemCatalog.Name(item)}" + trade, 13f, Cozy.Creme));
+            }
+            Need(build.Cost1, build.Need1 - build.Have1);
+            Need(build.Cost2, build.Need2 - build.Have2);
+            Add(PriorityButton(_installation, "Priorizar instalação"));
         }
 
         void SiteWindow()
@@ -63,6 +102,7 @@ namespace Hearth.Client
             WindowIcon("icons/hammer");
             if (s.Draft && !s.Refund && !s.Mining) DraftControls();
 
+            if (s.Status != SiteStatus.Complete) Add(PriorityButton(site, "Priorizar obra"));
             if (!s.Draft)
             {
                 var progress = Cozy.Row(8);
@@ -220,12 +260,12 @@ namespace Hearth.Client
                 float left = (1f - g.Spoil) / Hearth.Village.Spoilage.PerDay(g.Item);
                 Add(Cozy.Txt($"Estraga em cerca de {Mathf.Max(0f, left):0.#} dias", 12f, Cozy.CremeSuave));
             }
-            if (asked || carrying) return;
+            if (carrying) return;
             var buttons = Cozy.Row(6);
             buttons.style.marginTop = 10;
-            Button store = Cozy.Btn("Priorizar coleta", () =>
+            Button store = Cozy.Btn(asked ? "Retirar prioridade" : "Priorizar coleta", () =>
             {
-                if (!Em.HasComponent<Hearth.Village.HaulFirst>(item)) Em.AddComponent<Hearth.Village.HaulFirst>(item);
+                WorkPriority.Mark(Em, item, !asked);
                 RenderWindow();
             }, Cozy.BtnKind.Primary, "icons/urgente", small: true);
             buttons.Add(store);

@@ -32,13 +32,14 @@ namespace Hearth.Village
             public bool container; public int perSlot; public bool protect;
             public List<SlotDto> slots = new List<SlotDto>();
         }
-        [Serializable] public class GroundDto { public int item, count; public V3 cell; public float spoil; }
+        [Serializable] public class GroundDto { public bool urgent; public int item, count; public V3 cell; public float spoil; }
         [Serializable] public class HarvestDto { public int kind; public V3 voxel; }
         [Serializable] public class CellDto { public int stage; public float growth; }
         [Serializable] public class FieldDto { public V3 min; public int sx, sz; public int crop; public List<CellDto> cells = new List<CellDto>(); }
         [Serializable] public class ThoughtDto { public int kind, value; public double until; } // until < 0: a state
         [Serializable] public class VillagerDto
         {
+            public bool urgent;
             public string name; public int id, profession, experience, trait, lineage, merit, workOff; public uint look; public bool haul, build;
             /// <summary>bed and table: the comforts saves made before thoughts held (read for them only).</summary>
             public float food, energy, mood, bed, table, health, x, y, z, heading, carryUnitCost; public int carryItem, carryCount;
@@ -85,6 +86,7 @@ namespace Hearth.Village
         [Serializable] public class WallDto { public V3 a, b; public int height, block; }
         [Serializable] public class SiteDto
         {
+            public bool urgent;
             public int builders; public float seconds; public bool mining; public int total;
             /// <summary>The room it was planned as (houses), for blueprints and edits.</summary>
             public bool hasRoom; public Blueprint.RoomDto room;
@@ -99,6 +101,7 @@ namespace Hearth.Village
         }
         [Serializable] public class PartDto
         {
+            public bool urgent;
             public int kind, orientation; public V3 anchor; public bool hasBuild, built; public int have1, have2, produced;
             public int closed; // gearbox sides that refuse to connect (MechanicalPart.Closed)
             public bool open;  // a window's shutters (Hinged)
@@ -371,7 +374,7 @@ namespace Hearth.Village
             foreach (Entity e in All(em, typeof(GroundItem)))
             {
                 GroundItem g = em.GetComponentData<GroundItem>(e);
-                dto.ground.Add(new GroundDto { item = (int)g.Item, count = g.Count, cell = new V3(g.Cell), spoil = g.Spoil });
+                dto.ground.Add(new GroundDto { urgent = em.HasComponent<HaulFirst>(e), item = (int)g.Item, count = g.Count, cell = new V3(g.Cell), spoil = g.Spoil });
             }
             foreach (Entity e in All(em, typeof(Field)))
             {
@@ -425,6 +428,7 @@ namespace Hearth.Village
                 if (em.HasComponent<Equipment>(e)) { vd.helmet = em.GetComponentData<Equipment>(e).Helmet; vd.vest = em.GetComponentData<Equipment>(e).Vest; }
                 if (em.HasComponent<KnockedOut>(e))
                 {
+                    vd.urgent = em.HasComponent<WorkFirst>(e);
                     KnockedOut knocked = em.GetComponentData<KnockedOut>(e);
                     vd.knockedUntil = knocked.DiesAt;
                     vd.knockedFinishing = knocked.Finishing;
@@ -481,7 +485,7 @@ namespace Hearth.Village
                 ConstructionSite s = em.GetComponentData<ConstructionSite>(e);
                 // A finished house stays an entity (its name, its beds, its window): kept without its work.
                 if (s.Status == SiteStatus.Complete && !em.HasComponent<BuildingSpec>(e)) continue;
-                var sd = new SiteDto { builders = s.Builders, seconds = s.SecondsPerVoxel, mining = s.Mining, total = s.Total, refund = s.Refund, draft = s.Draft, paused = s.Paused };
+                var sd = new SiteDto { urgent = em.HasComponent<WorkFirst>(e), builders = s.Builders, seconds = s.SecondsPerVoxel, mining = s.Mining, total = s.Total, refund = s.Refund, draft = s.Draft, paused = s.Paused };
                 if (em.HasBuffer<SiteOpening>(e))
                 {
                     sd.openings = new List<OpeningDto>();
@@ -530,7 +534,7 @@ namespace Hearth.Village
             foreach (Entity e in All(em, typeof(MechanicalPart)))
             {
                 MechanicalPart part = em.GetComponentData<MechanicalPart>(e);
-                var pd = new PartDto { kind = (int)part.Kind, orientation = part.Orientation, anchor = new V3(part.Anchor), closed = part.Closed,
+                var pd = new PartDto { urgent = em.HasComponent<WorkFirst>(e), kind = (int)part.Kind, orientation = part.Orientation, anchor = new V3(part.Anchor), closed = part.Closed,
                     open = em.HasComponent<Hearth.Voxels.Mechanics.Hinged>(e) && em.GetComponentData<Hearth.Voxels.Mechanics.Hinged>(e).Open,
                     quality = em.HasComponent<PartQuality>(e) ? (int)em.GetComponentData<PartQuality>(e).Quality : 0,
                     hive = em.HasComponent<Hive>(e) ? em.GetComponentData<Hive>(e).Stored : 0f,
@@ -834,6 +838,7 @@ namespace Hearth.Village
             {
                 Entity e = em.CreateEntity(typeof(GroundItem));
                 em.SetComponentData(e, new GroundItem { Item = (Item)g.item, Count = g.count, Cell = g.cell.I, Spoil = g.spoil });
+                if (g.urgent) em.AddComponent<HaulFirst>(e);
             }
             foreach (FieldDto f in dto.fields)
             {
@@ -867,6 +872,7 @@ namespace Hearth.Village
                 if (v.helmet || v.vest) em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest });
                 if (v.knockedUntil > 0)
                     em.AddComponentData(e, new KnockedOut { DiesAt = v.knockedUntil, Finishing = v.knockedFinishing });
+                if (v.urgent && v.knockedUntil > 0) em.AddComponent<WorkFirst>(e);
                 if (v.awayUntil > 0) em.AddComponentData(e, new Away { ReturnAt = v.awayUntil, Region = new int2(v.awayX, v.awayZ), Gate = v.awayGate.I, Rescue = v.awayRescue, ClearCamp = v.awayClearCamp, Toward = new int2(v.towardX, v.towardZ) });
                 if (v.captiveInTransit || v.captiveKillAt > 0)
                     em.AddComponentData(e, new Captive { AtCamp = !v.captiveInTransit, KillAt = v.captiveKillAt, Warned = v.captiveWarned });
@@ -935,6 +941,7 @@ namespace Hearth.Village
             foreach (SiteDto s in dto.sites)
             {
                 Entity site = em.CreateEntity(typeof(ConstructionSite), typeof(BuildTask), typeof(ScaffoldTower));
+                if (s.urgent) em.AddComponent<WorkFirst>(site);
                 em.SetName(site, s.mining ? "DigSite" : "ConstructionSite");
                 int remaining = 0;
                 DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(site);
@@ -987,6 +994,7 @@ namespace Hearth.Village
             {
                 if (MechanicsApi.TryPlace(em, (PartKind)p.kind, p.anchor.I, (byte)p.orientation, out Entity part, built: !p.hasBuild, check: false) != PlaceError.None)
                     continue;
+                if (p.urgent && !p.built) em.AddComponent<WorkFirst>(part);
                 if (p.hasBuild)
                 {
                     ObjectBuild ob = em.GetComponentData<ObjectBuild>(part);

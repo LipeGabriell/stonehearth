@@ -432,8 +432,42 @@ namespace Hearth.Village
     }
 
     /// <summary>An item on the ground the player asked to have put away first.</summary>
-    public struct HaulFirst : IComponentData
+    public struct HaulFirst : IComponentData { }
+
+    public struct WorkFirst : IComponentData { }
+
+    public static class WorkPriority
     {
+        public static bool Mark(EntityManager em, Entity target, bool urgent = true)
+        {
+            if (!em.Exists(target)) return false;
+            if (em.HasComponent<GroundItem>(target))
+            {
+                if (!urgent) em.RemoveComponent<HaulFirst>(target);
+                else if (!em.HasComponent<HaulFirst>(target)) em.AddComponent<HaulFirst>(target);
+            }
+            else
+            {
+                if (!urgent) em.RemoveComponent<WorkFirst>(target);
+                else if (!em.HasComponent<WorkFirst>(target)) em.AddComponent<WorkFirst>(target);
+            }
+            if (urgent) em.World.GetExistingSystemManaged<VillagerSystem>()?.RequestRecheck();
+            return true;
+        }
+
+        public static int CollectArea(EntityManager em, int2 min, int2 max)
+        {
+            using var q = em.CreateEntityQuery(typeof(GroundItem));
+            using var items = q.ToEntityArray(Allocator.Temp);
+            int count = 0;
+            foreach (Entity e in items)
+            {
+                var item = em.GetComponentData<GroundItem>(e);
+                if (item.Count <= 0 || math.any(item.Cell.xz < min) || math.any(item.Cell.xz > max)) continue;
+                if (!em.HasComponent<HaulFirst>(e) && Mark(em, e)) count++;
+            }
+            return count;
+        }
     }
 
     /// <summary>The colony's coins, for trade. Abstract: coins are not hauled.</summary>

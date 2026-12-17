@@ -8,7 +8,7 @@ Antes de avançar nos sistemas maiores dos horizontes, acompanhar aqui os proble
 - [x] Construção · melhorar material e faces do projeto, eliminar cintilação no chão, aplicar V antes e durante a obra, conferir espaço de móveis desenhados e limpar a marcação sob objetos e zonas.
 - [x] Primeiro ataque adiado para o dia 2, com pausa e aviso de chegada. Só o chefe pode tomar o estandarte e causar a derrota.
 - [x] Organizar pilhas nos estoques e baús preserva custo e deterioração. Toras, pedra e minério vão em lotes de até cinco, ou oito com carrinho. Cargas mistas seguem em avaliação.
-- [ ] Prioridades · selecionar coleta em área, interromper trabalho comum em segurança e permitir priorizar obra, instalação, produção e socorro.
+- [x] Prioridades · Coleta → Priorizar por área, obras, instalação, produção e socorro. Troca o trabalho comum quando há tarefa urgente viável e mãos livres. Preserva as reservas se não houver substituição. 12 testes passaram, incluindo troca de pilha e salvamento.
 - [x] Móveis de projeto já entram na fila de produção ao confirmar a casa. Verificação de paredes, portas, janelas e peças vizinhas. Passaram 35 testes de obras e produção.
 - [ ] Móveis restantes e bancadas · transformar colocação em pedido de fabricação pelo profissional e instalação da peça pronta. Conferir bancadas e evitar dependência circular da primeira bancada.
 - [x] Mineração · chance base dos veios reduzida em 40%, veios menores e uma unidade a cada quatro blocos de minério. Em duas sementes de teste, minério ocupou 0,90% e 0,62% da rocha.

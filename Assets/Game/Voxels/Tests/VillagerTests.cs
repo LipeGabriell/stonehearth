@@ -96,6 +96,22 @@ namespace Hearth.Voxels.Tests
             ColonySetup.SpawnVillager(_em, "Teste", feet, profession, 7);
 
         [Test]
+        public void PriorityArea_SwitchesFromNearHaulAndReleasesReservation()
+        {
+            Entity v = Villager(new int3(26, Floor, 24));
+            FeedAndRest(v);
+            Entity near = _em.CreateEntity(typeof(GroundItem));
+            Entity far = _em.CreateEntity(typeof(GroundItem));
+            _em.SetComponentData(near, new GroundItem { ReservedBy = v, Cell = new int3(30, Floor, 24), Item = Item.Log, Count = 1 });
+            _em.SetComponentData(far, new GroundItem { Cell = new int3(40, Floor, 24), Item = Item.Log, Count = 1 });
+            _em.SetComponentData(v, new VillagerTask { Kind = TaskKind.Haul, Entity = near });
+            Assert.AreEqual(1, WorkPriority.CollectArea(_em, new int2(38,22), new int2(42,26)));
+            Tick();
+            Assert.AreEqual(Entity.Null, _em.GetComponentData<GroundItem>(near).ReservedBy);
+            Assert.AreEqual(far, _em.GetComponentData<VillagerTask>(v).Entity);
+        }
+
+        [Test]
         public void DirectOrder_WalksToSelectedCellAndReleasesHaul()
         {
             var start = new int3(22, Floor, 22);

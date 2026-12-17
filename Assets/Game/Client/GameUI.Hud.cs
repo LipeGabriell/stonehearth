@@ -923,6 +923,7 @@ namespace Hearth.Client
                 case "arvore":
                     TreeWindow();
                     break;
+                case "instalar": InstallationWindow(); break;
                 case "obra":
                     SiteWindow();
                     break;

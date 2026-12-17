@@ -68,6 +68,7 @@ namespace Hearth.Client
         /// <summary>Drag a side of a house still on paper: it moves there (the house grows or shrinks).</summary>
         ResizeRoom,
         DirectVillager,
+        PriorityHaul,
     }
 
     /// <summary>
@@ -396,7 +397,7 @@ namespace Hearth.Client
                 return;
             }
 
-            bool dragTool = Current == Tool.Stockpile || Current == Tool.Field || Current == Tool.Chop || Current == Tool.Forage || Current == Tool.Mine || Current == Tool.Road || Current == Tool.Floor || Current == Tool.HerbArea
+            bool dragTool = Current == Tool.PriorityHaul || Current == Tool.Stockpile || Current == Tool.Field || Current == Tool.Chop || Current == Tool.Forage || Current == Tool.Mine || Current == Tool.Road || Current == Tool.Floor || Current == Tool.HerbArea
                             || Current == Tool.House || Current == Tool.Roof || MakesZone(Current);
             if (dragTool)
             {
@@ -833,6 +834,12 @@ namespace Hearth.Client
                     GameUI.Instance.OpenWildAnimal(wild);
                     return;
                 }
+                Entity pending = PartUnder(_camera.ScreenPointToRay(screen), _ => true);
+                if (pending != Entity.Null && Em.HasComponent<ObjectBuild>(pending) && !Em.GetComponentData<ObjectBuild>(pending).Built)
+                {
+                    GameUI.Instance.OpenInstallation(pending);
+                    return;
+                }
                 Entity station = PartUnder(_camera.ScreenPointToRay(screen), Recipes.IsStation);
                 if (station != Entity.Null)
                 {
@@ -1245,6 +1252,12 @@ namespace Hearth.Client
                         break;
                     }
                     ZoneMade(Zones.CreateField(em, min + new int3(0, 1, 0), size, FieldCrop), $"Campo de {Crops.Name(FieldCrop)} marcado.", "Aqui não há chão livre nesta altura.");
+                    break;
+                }
+                case Tool.PriorityHaul:
+                {
+                    int marked = WorkPriority.CollectArea(em, min.xz, max.xz);
+                    Message = marked == 0 ? "Nenhuma pilha nova na área." : $"Coleta prioritária · {marked} pilha(s)";
                     break;
                 }
                 case Tool.Chop:

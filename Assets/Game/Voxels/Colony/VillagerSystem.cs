@@ -33,6 +33,10 @@ namespace Hearth.Village
         int _rotate;
         const float UnreachableSeconds = 20f;
 
+        EntityQuery _urgentGoods, _urgentSites, _urgentObjects, _urgentAid;
+        bool _recheck;
+        public void RequestRecheck() { _recheck = true; _scheduleTimer = 0; }
+
         EntityQuery _villagers, _stockpiles, _groundItems, _sites, _fields, _objects, _orders;
         ConstructionSystem _construction;
         VoxelReader _w;
@@ -80,6 +84,10 @@ namespace Hearth.Village
         {
             _villagers = GetEntityQuery(typeof(Villager), typeof(VillagerTask), typeof(VillagerBody));
             _stockpiles = GetEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+            _urgentGoods = GetEntityQuery(typeof(GroundItem), typeof(HaulFirst));
+            _urgentSites = GetEntityQuery(typeof(ConstructionSite), typeof(BuildTask), typeof(WorkFirst));
+            _urgentObjects = GetEntityQuery(typeof(MechanicalPart), typeof(ObjectBuild), typeof(WorkFirst));
+            _urgentAid = GetEntityQuery(typeof(KnockedOut), typeof(WorkFirst));
             _groundItems = GetEntityQuery(typeof(GroundItem));
             _sites = GetEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
             _fields = GetEntityQuery(typeof(Field), typeof(FieldCell));
@@ -203,6 +211,11 @@ namespace Hearth.Village
             }
             Nav.Expansions = 0;
             if (_moveOrders.Count > 0) ApplyMoveOrders();
+            if (_recheck)
+            {
+                _recheck = false;
+                foreach (var v in villagers) Reconsider(v);
+            }
             _walks.Clear();
             _haulRequests.Clear();
             _haulGoals.Clear();

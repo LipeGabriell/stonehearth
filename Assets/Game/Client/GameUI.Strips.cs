@@ -89,9 +89,11 @@ namespace Hearth.Client
         {
             ToolController tools = ToolController.Instance;
             Tool now = tools != null ? tools.Current : Tool.Select;
-            VisualElement panel = StripPanel(440f);
+            VisualElement panel = StripPanel(530f);
             panel.Add(Cozy.SectionHead("Coleta"));
             var strip = Cozy.Row(0);
+            strip.Add(StripTool("Priorizar", Cozy.Icon("icons/urgente", Color.white, 24f), now == Tool.PriorityHaul, () => PickHarvest(Tool.PriorityHaul),
+                "Arraste sobre os itens no chão para recolhê-los primeiro."));
             strip.Add(StripTool("Cortar", Cozy.Icon("icons/lumber", Color.white, 24f), now == Tool.Chop, () => PickHarvest(Tool.Chop),
                 "Passe sobre as árvores e clique (ou arraste): os lenhadores cortam e as toras vão ao estoque.", KeyBindings.Label(GameAction.Chop)));
             strip.Add(StripTool("Colher", Cozy.Icon("icons/berries", Color.white, 24f), now == Tool.Forage, () => PickHarvest(Tool.Forage),

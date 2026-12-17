@@ -259,6 +259,7 @@ namespace Hearth.Village
             if (!em.Exists(order)) return;
             ProductionOrder o = em.GetComponentData<ProductionOrder>(order);
             o.Urgent = urgent;
+            if (urgent) em.World.GetExistingSystemManaged<VillagerSystem>()?.RequestRecheck();
             em.SetComponentData(order, o);
         }
 

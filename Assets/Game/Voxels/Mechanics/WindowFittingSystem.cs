@@ -69,7 +69,8 @@ namespace Hearth.Voxels.Mechanics
                     var fixtures = em.GetBuffer<SiteFixture>(site).ToNativeArray(Allocator.Temp);
                     em.RemoveComponent<SiteFixture>(site);
                     foreach (SiteFixture f in fixtures)
-                        MechanicsApi.TryPlace(em, f.Kind, f.Anchor, f.Orientation, out _, built: false);
+                        if (MechanicsApi.TryPlace(em, f.Kind, f.Anchor, f.Orientation, out Entity part, built: false) == PlaceError.None && em.HasComponent<Hearth.Village.WorkFirst>(site))
+                            Hearth.Village.WorkPriority.Mark(em, part);
                     fixtures.Dispose();
                 }
             if (_sites.IsEmpty) return;

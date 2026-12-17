@@ -87,6 +87,7 @@ namespace Hearth.Village
                 Wander(v);
                 return;
             }
+            if (carried.Count == 0 && TryPriority(v, villager)) return;
             if (TryTakeLunch(v, needs)) return;
             if (TryTakeProfession(v)) return;
             if (TryUpgradeTool(v, carried, mayMine, mayChop)) return;
@@ -714,7 +715,7 @@ namespace Hearth.Village
         }
 
         /// <summary>Someone knocked down nearby: the healer goes at once; anyone else once the raid is over.</summary>
-        bool TryHelpUp(Entity v)
+        bool TryHelpUp(Entity v, bool urgentOnly = false)
         {
             if (!_anyKnockedOut) return false;
             EntityManager em = EntityManager;
@@ -728,10 +729,11 @@ namespace Hearth.Village
             float bestD = float.MaxValue;
             foreach (Entity d in down)
             {
-                if (d == v) continue;
+                if (d == v || (urgentOnly && !em.HasComponent<WorkFirst>(d))) continue;
                 int3 f = em.GetComponentData<VillagerBody>(d).Feet;
                 if (IsReserved(f, v)) continue;
                 float dist = math.distancesq(at, em.GetComponentData<VillagerBody>(d).Position);
+                if (em.HasComponent<WorkFirst>(d)) dist -= 1e7f;
                 if (dist < bestD) { bestD = dist; best = d; }
             }
             if (best == Entity.Null) return false;
@@ -1727,14 +1729,50 @@ namespace Hearth.Village
             return true;
         }
 
-        bool TryHaul(Entity v)
+        bool TryPriority(Entity v, Villager who)
+        {
+            if (!_urgentAid.IsEmpty && TryHelpUp(v, true)) return true;
+            if (WorkRules.Allowed(who, _rules, WorkKind.Trade) && EntityManager.GetBuffer<QueuedCraft>(v).Length > 0 && TryCraft(v, true)) return true;
+            if (!_urgentGoods.IsEmpty && WorkRules.Allowed(who, _rules, WorkKind.Haul) && TryHaul(v, true)) return true;
+            if (WorkRules.Allowed(who, _rules, WorkKind.Build))
+            {
+                if (!_urgentObjects.IsEmpty && TryBuildObject(v, true)) return true;
+                if (!_urgentSites.IsEmpty && TrySites(v, false, true)) return true;
+            }
+            return !_urgentSites.IsEmpty && WorkRules.Allowed(who, _rules, WorkKind.Mine) && TrySites(v, true, true);
+        }
+
+        // Only interrupt ordinary work after we have actually secured a more urgent job.
+        void Reconsider(Entity v)
+        {
+            var em = EntityManager;
+            if (!CanDirect(em, v) || em.HasComponent<Child>(v) || Carried(v).Count != 0) return;
+            var who = em.GetComponentData<Villager>(v);
+            if (who.Retired || (_raid && Professions.Fights(who.Profession))) return;
+            var old = em.GetComponentData<VillagerTask>(v);
+            if (old.Kind is not (TaskKind.Wander or TaskKind.Chop or TaskKind.Forage or TaskKind.Mine
+                or TaskKind.Build or TaskKind.Haul or TaskKind.BuildObject or TaskKind.Train or TaskKind.None)) return;
+            if (old.Entity != Entity.Null && (em.HasComponent<WorkFirst>(old.Entity) || em.HasComponent<HaulFirst>(old.Entity))) return;
+            if (!TryPriority(v, who)) return;
+            if (old.Kind == TaskKind.Haul) Release(old.Entity, v);
+            if (old.Kind == TaskKind.BuildObject) UnreserveObject(old.Entity, v);
+            if (old.Kind == TaskKind.Train) _objectUse.Remove(old.Entity);
+            if (_reserved.TryGetValue(old.Target, out var owner) && owner == v &&
+                !old.Target.Equals(em.GetComponentData<VillagerTask>(v).Target)) _reserved.Remove(old.Target);
+            em.SetComponentData(v, new PathState());
+            var body = em.GetComponentData<VillagerBody>(v);
+            body.Working = false;
+            em.SetComponentData(v, body);
+        }
+
+        bool TryHaul(Entity v, bool urgentOnly = false)
         {
             if (!HasStockpiles || _groundItems.IsEmpty) return false;
             EntityManager em = EntityManager;
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             Entity best = Entity.Null;
             float bestDistance = float.MaxValue;
-            using NativeArray<Entity> items = _groundItems.ToEntityArray(Allocator.Temp);
+            using NativeArray<Entity> items = (urgentOnly ? _urgentGoods : _groundItems).ToEntityArray(Allocator.Temp);
             using var piles = _stockpiles.ToEntityArray(Allocator.Temp);
             // A slot lookup answers the same question for all stacks of a kind during this decision.
             System.Span<byte> room = stackalloc byte[ColonyStock.ItemCount];
@@ -2200,11 +2238,11 @@ namespace Hearth.Village
             return false;
         }
 
-        bool TrySites(Entity v, bool mining)
+        bool TrySites(Entity v, bool mining, bool urgentOnly = false)
         {
             if (_construction == null) return false;
             EntityManager em = EntityManager;
-            using NativeArray<Entity> sites = _sites.ToEntityArray(Allocator.Temp);
+            using NativeArray<Entity> sites = (urgentOnly ? _urgentSites : _sites).ToEntityArray(Allocator.Temp);
             foreach (Entity site in sites)
             {
                 ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
@@ -2889,10 +2927,10 @@ namespace Hearth.Village
 
         // ------------------------------------------------------------------ placed objects
 
-        bool TryBuildObject(Entity v)
+        bool TryBuildObject(Entity v, bool urgentOnly = false)
         {
             EntityManager em = EntityManager;
-            using NativeArray<Entity> objects = _objects.ToEntityArray(Allocator.Temp);
+            using NativeArray<Entity> objects = (urgentOnly ? _urgentObjects : _objects).ToEntityArray(Allocator.Temp);
             foreach (Entity o in objects)
             {
                 if (!em.HasComponent<ObjectBuild>(o)) continue;
@@ -3035,7 +3073,7 @@ namespace Hearth.Village
             return false;
         }
 
-        bool TryCraft(Entity v)
+        bool TryCraft(Entity v, bool urgentOnly = false)
         {
             EntityManager em = EntityManager;
             DynamicBuffer<QueuedCraft> queue = em.GetBuffer<QueuedCraft>(v);
@@ -3045,6 +3083,7 @@ namespace Hearth.Village
                 if (!em.Exists(job.Order)) { queue.RemoveAt(i); i--; continue; }
                 RecipeDef r = Recipes.All[job.Recipe];
                 if (em.GetComponentData<Villager>(v).Profession != r.Profession) { queue.RemoveAt(i); i--; CraftReleased(job.Order); continue; }
+                if (urgentOnly && !em.GetComponentData<ProductionOrder>(job.Order).Urgent) continue;
                 if (em.GetComponentData<ProductionOrder>(job.Order).Paused) continue; // held by the player: keeps its place
                 Entity station = r.Forged ? ForgedAnvil(v) : Station(r.Station, v);
                 if (station == Entity.Null) continue; // paused: keeps its place in the queue
@@ -3320,6 +3359,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             var need = new Dictionary<Item, int>();
+            var urgent = new HashSet<Item>();
             using (NativeArray<Entity> sites = _sites.ToEntityArray(Allocator.Temp))
             {
                 foreach (Entity site in sites)
@@ -3332,6 +3372,7 @@ namespace Hearth.Village
                         if (tasks[i].Done || !Colony.CostOf(tasks[i].Block, out Item cost)) continue;
                         need.TryGetValue(cost, out int n);
                         need[cost] = n + 1;
+                        if (em.HasComponent<WorkFirst>(site)) urgent.Add(cost);
                     }
                 }
             }
@@ -3347,6 +3388,7 @@ namespace Hearth.Village
                     foreach (var f in em.GetBuffer<SiteFixture>(site, true))
                     {
                         var cost = ObjectCosts.For(f.Kind);
+                        if (em.HasComponent<WorkFirst>(site)) { urgent.Add(cost.Cost1); if (cost.Need2 > 0) urgent.Add(cost.Cost2); }
                         need.TryGetValue(cost.Cost1, out int n);
                         need[cost.Cost1] = n + cost.Need1;
                         if (cost.Need2 <= 0) continue;
@@ -3361,6 +3403,7 @@ namespace Hearth.Village
                     if (!em.HasComponent<ObjectBuild>(o)) continue;
                     ObjectBuild b = em.GetComponentData<ObjectBuild>(o);
                     if (b.Built) continue;
+                    if (em.HasComponent<WorkFirst>(o)) { urgent.Add(b.Cost1); if (b.Need2 > b.Have2) urgent.Add(b.Cost2); }
                     need.TryGetValue(b.Cost1, out int n1);
                     need[b.Cost1] = n1 + b.Need1 - b.Have1;
                     if (b.Need2 > 0)
@@ -3373,7 +3416,7 @@ namespace Hearth.Village
             foreach (var pair in need)
             {
                 int missing = pair.Value - _stock.Get(pair.Key);
-                if (missing > 0) RequestInput(pair.Key, math.min(missing, 24));
+                if (missing > 0) RequestInput(pair.Key, math.min(missing, 24), urgent.Contains(pair.Key));
             }
         }
 

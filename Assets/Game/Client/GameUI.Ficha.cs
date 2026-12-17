@@ -214,7 +214,7 @@ namespace Hearth.Client
                 tools.Message = "Clique no chão para escolher o destino.";
             }, Cozy.BtnKind.Secondary, "icons/flag", small: true);
             move.SetEnabled(VillagerSystem.CanDirect(em, v));
-            chips.Add(move);
+            chips.Add(em.HasComponent<KnockedOut>(v) ? PriorityButton(v, "Priorizar socorro") : move);
             int maxHealth = villager.Stats.MaxHealth;
             Chip(Cozy.Chip($"{Mathf.RoundToInt(needs.Health * maxHealth)}/{maxHealth}", Cozy.ChipKind.Bad, "icons/heart", Cozy.Telha), "Vida");
             MoodLevel level = MoodLevels.Of(needs.Mood);
