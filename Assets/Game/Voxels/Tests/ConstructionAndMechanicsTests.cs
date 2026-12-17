@@ -66,6 +66,31 @@ namespace Hearth.Voxels.Tests
                 _world.Dispose();
         }
 
+        [Test]
+        public void DraftUndo_RestoresJoinedWallsAndStopsAtBuild()
+        {
+            var h = new DraftHistory();
+            var p = new int3(20, Floor, 21);
+            ConstructionApi.Drafting = true;
+            try
+            {
+                h.Begin(_em);
+                Assert.IsTrue(ConstructionApi.SubmitWall(_em, p, p + new int3(4,0,0), 4, BlockIds.Planks, out var site).Ok);
+                h.End(_em);
+                h.Begin(_em);
+                Assert.IsTrue(ConstructionApi.SubmitWall(_em, p, p + new int3(0,0,4), 4, BlockIds.Planks, out var same).Ok);
+                h.End(_em);
+                Assert.AreEqual(site, same);
+                Assert.IsTrue(h.Undo(_em));
+                Assert.AreEqual(1, _em.GetBuffer<ManualWall>(site).Length);
+                Assert.AreEqual(20, _em.GetBuffer<BuildTask>(site).Length);
+                ConstructionApi.BuildDrafts(_em);
+                Assert.IsFalse(h.Undo(_em));
+                Assert.IsTrue(_em.Exists(site));
+            }
+            finally { ConstructionApi.Drafting = false; }
+        }
+
         void Tick(int times = 1)
         {
             for (int i = 0; i < times; i++)

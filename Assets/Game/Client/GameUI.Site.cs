@@ -225,10 +225,22 @@ namespace Hearth.Client
             Add(buttons);
         }
 
+        public void AfterDraftUndo()
+        {
+            if (_windowKind == "obra")
+            {
+                if (Em.Exists(_site)) RenderWindow();
+                else CloseWindow();
+            }
+            RefreshBuildMenu();
+        }
+
         void Replan(Entity site, RoomSpec room, int storeys)
         {
+            ToolController.Instance?.History.Begin(Em);
             PlanCheck check = ConstructionApi.ReplanRoom(Em, site, room, storeys, out Entity again);
-            if (check.Ok) _site = again;
+            ToolController.Instance?.History.End(Em);
+            if (Em.Exists(again)) _site = again;
             else if (ToolController.Instance != null) ToolController.Instance.Message = "Não dá: " + check;
             Sounds.Ui(check.Ok ? "click" : "error", 0.35f);
             RenderWindow();

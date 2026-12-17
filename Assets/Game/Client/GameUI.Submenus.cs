@@ -527,6 +527,7 @@ namespace Hearth.Client
                 bar.Add(i);
                 bar.Add(Cozy.Txt($"{pair.Value}", 12f, stock.Get(pair.Key) >= pair.Value ? Cozy.Creme : Cozy.Telha));
             }
+            bar.Add(Cozy.Button("Desfazer  Ctrl+Z", () => ToolController.Instance?.UndoDraft(), Cozy.CreamDark, 11f));
             Button go = Cozy.Button(drafts == 1 ? "Construir" : $"Construir ({drafts})", () =>
             {
                 ConstructionApi.BuildDrafts(Em);

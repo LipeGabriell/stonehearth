@@ -1,5 +1,10 @@
 # Acompanhamento do Aconchego
 
+## Editor de construção
+
+- Ctrl+Z e Desfazer recuperam até 32 alterações em projetos. Confirmar ou descartar encerra o histórico. Validação no Unity com 28 testes de construção e mecânica.
+- Próximas etapas em ordem de teste são mover e girar a planta e preparar terreno natural.
+
 ## Ameaça e mineração
 
 - O primeiro ataque orc sai de um acampamento ativo no dia 1. Horário alvo de 21h no Normal e 18h no Desafiador, com pelo menos 6 h de aviso. O modo Pacífico não gera o ataque. Os seguintes voltam a responder a avistamentos. Com estoque vazio, os orcs avançam até o estandarte antes de recuar.
