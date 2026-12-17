@@ -497,6 +497,50 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(1f, Defense.Exposure(_em, v, now + 10));
         }
 
+        [TestCase(Profession.Shepherd)]
+        [TestCase(Profession.Trapper)]
+        public void Wolf_ExpertBringsMeatAndTheWolfGuardsStock(Profession trade)
+        {
+            var at = new int3(32, Floor, 24);
+            RaidWorld(at);
+            var sim = _world.CreateSystemManaged<WildFaunaSystem>();
+            Stock(Item.Meat, 1);
+            var v = Villager(new int3(23, Floor, 22), trade);
+            var wolf = _em.CreateEntity(typeof(WildAnimal));
+            var a = new WildAnimal { Kind = WildAnimalKind.Wolf, Health = 10, MaxHealth = 10, Position = VillagerBody.Centre(at) };
+            _em.SetComponentData(wolf, a);
+            Assert.IsFalse(WolfTraining.Request(_em, wolf, true));
+            var who = _em.GetComponentData<Villager>(v);
+            who.Experience = 600;
+            _em.SetComponentData(v, who);
+            Assert.IsTrue(WolfTraining.Request(_em, wolf, true));
+            Assert.IsTrue(WolfTraining.Request(_em, wolf, false));
+            Assert.IsTrue(WolfTraining.Request(_em, wolf, true));
+            for (int i = 0; i < 500 && !_em.GetComponentData<WildAnimal>(wolf).Tamed; i++)
+            {
+                FeedAndRest(v);
+                Tick();
+                sim.Update();
+            }
+            var trained = _em.GetComponentData<WildAnimal>(wolf);
+            Assert.IsTrue(trained.Tamed);
+            Assert.AreEqual(10f, trained.Health);
+            sim.Update();
+            Assert.AreEqual(10f, _em.GetComponentData<WildAnimal>(wolf).Health);
+            Assert.AreEqual(0, InStock(Item.Meat));
+            Assert.IsFalse(WolfTraining.Request(_em, wolf, true));
+            _em.DestroyEntity(v);
+            Entity sheep = _em.CreateEntity(typeof(Animal));
+            _em.SetComponentData(sheep, new Animal { Kind = AnimalKind.Sheep, Position = trained.Position });
+            Entity other = _em.CreateEntity(typeof(WildAnimal));
+            a.AtPen = 10;
+            a.Position = trained.Position;
+            _em.SetComponentData(other, a);
+            sim.Update();
+            Assert.IsTrue(_em.Exists(sheep));
+            Assert.AreEqual(0f, _em.GetComponentData<WildAnimal>(other).AtPen);
+        }
+
         [Test]
         public void WolvesTakeExposedStockOnceButRespectTheShepherd()
         {

@@ -120,13 +120,26 @@ namespace Hearth.Client
                 WildAnimalKind.Deer => "Cervo", WildAnimalKind.Rabbit => "Coelho",
                 WildAnimalKind.Bear => "Urso", _ => "Lobo"
             };
-            string state = a.Marked ? "Abate solicitado" : a.State == WildAnimalState.Hunt ? "Caçando" :
+            string state = a.Tamed ? "Domesticado" : a.Taming ? "Aguardando domesticação" : a.Marked ? "Abate solicitado" : a.State == WildAnimalState.Hunt ? "Caçando" :
                 a.State == WildAnimalState.Flee ? "Fugindo" : a.Moving ? "Andando" : a.Prey ? "Pastando" : "Descansando";
-            ObjectIdentity(name, AnimalPortrait(a.Kind.ToString().ToLowerInvariant()), state, !a.Prey);
+            ObjectIdentity(name, AnimalPortrait(a.Kind.ToString().ToLowerInvariant()), state, !a.Prey && !a.Tamed);
             if (!a.Prey)
             {
                 Add(Cozy.Text($"Vida  {Mathf.CeilToInt(a.Health)}/{a.MaxHealth:0}", 14f, Cozy.Creme));
-                Add(Cozy.Meter(a.Health / a.MaxHealth, Cozy.Telha, 8f, 180f));
+                Add(Cozy.Meter(a.Health / a.MaxHealth, a.Tamed ? Cozy.Mel : Cozy.Telha, 8f, 180f));
+                if (a.Tamed) Add(Cozy.Txt("Protege o rebanho de lobos próximos.", 13f, Cozy.Creme));
+                else if (a.Kind == WildAnimalKind.Wolf)
+                {
+                    bool ready = WolfTraining.Available(Em);
+                    var tame = Cozy.Button(a.Taming ? "Cancelar domesticação" : "Domesticar", () =>
+                    {
+                        WolfTraining.Request(Em, target, !a.Taming);
+                        RenderWindow();
+                    }, Cozy.Honey, 14f);
+                    tame.SetEnabled(a.Taming || ready);
+                    Add(tame);
+                    Add(Cozy.Txt(ready ? "Requer 1 carne." : "Requer caçador ou pastor especialista.", 13f, Cozy.CremeSuave, wrap: true));
+                }
                 return;
             }
             var row = Cozy.Row(6);

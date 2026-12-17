@@ -265,6 +265,11 @@ namespace Hearth.Voxels.Tests
                 parts = Count(em, typeof(MechanicalPart));
                 orders = Count(em, typeof(ProductionOrder));
                 felledBeforeSave = Deeds.Count(em, ColonyLog.Find(em, whoId), DeedKind.Felled);
+                var wolf = em.CreateEntity(typeof(WildAnimal));
+                em.SetComponentData(wolf, new WildAnimal { Kind = WildAnimalKind.Wolf, Tamed = true, Health = 10, MaxHealth = 10, Position = banner, Den = banner });
+                var goods = em.CreateEntity(typeof(GroundItem));
+                em.SetComponentData(goods, new GroundItem { Item = Item.Stone, Count = 1, Cell = banner });
+                WorkPriority.Mark(em, goods);
                 GameSave.Save(em, folder);
             }
 
@@ -278,6 +283,15 @@ namespace Hearth.Voxels.Tests
                     VoxelWorldBootstrap.RequestLoadAroundSurface(em, q.GetSingleton<VoxelWorldConfig>(), banner.xz / 16 - 2, banner.xz / 16 + 2, 1);
                 game.Tick(2);
                 GameSave.RestoreColony(em, dto);
+                using (var q = em.CreateEntityQuery(typeof(WildAnimal)))
+                using (var fauna = q.ToComponentDataArray<WildAnimal>(Unity.Collections.Allocator.Temp))
+                {
+                    bool found = false;
+                    foreach (var a in fauna)
+                        if (a.Tamed && a.Kind == WildAnimalKind.Wolf && a.Den.Equals((float3)banner)) found = true;
+                    Assert.IsTrue(found);
+                }
+                Assert.AreEqual(1, Count(em, typeof(HaulFirst)));
                 game.Tick();
 
                 Assert.AreEqual(4, Count(em, typeof(Hearth.Village.Villager)), "the four villagers are back");

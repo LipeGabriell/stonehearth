@@ -373,6 +373,7 @@ namespace Hearth.Village
         Lookout,
         Hunt,
         MoveOrder,
+        Tame,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to

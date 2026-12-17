@@ -13,7 +13,13 @@ Antes de avançar nos sistemas maiores dos horizontes, acompanhar aqui os proble
 - [x] Mais 17 receitas de móveis, decoração e oficinas. A primeira bancada vem no estoque. Se faltar, o carpinteiro pode montá-la com uma tora. Testados kit, reposição e fabricação com instalação de uma única lamparina. Passaram 20 testes.
 - [x] Mineração · chance base dos veios reduzida em 40%, veios menores e uma unidade a cada quatro blocos de minério. Em duas sementes de teste, minério ocupou 0,90% e 0,62% da rocha.
 - [x] Lobos recuam entre mordidas. Moradores reagem com coragem a partir de 50 ou tentam fugir. Um aviso vermelho pausa a simulação no início da agressão. Em PlayMode o cartão ficou dentro das bordas, pausou a partida e retomou a velocidade anterior após “Defender-se”. Essa ação reduz o dano pela metade durante 10 segundos. Ainda falta avaliar o ritmo em partida longa.
-- [ ] Retomar horizontes maiores depois da fila, com validação por etapa.
+- [x] Horizonte 2 retomado pela domesticação de lobos.
+
+## Horizonte 2 · Lobos de guarda
+
+- Um caçador ou pastor especialista leva uma carne ao lobo marcado. Compaixão reduz o tempo de domesticação. A vigilância usa a grade espacial do job Burst da fauna. O lobo protege ovelhas e galinhas num raio de oito blocos.
+- O destino inicial é o pasto mais próximo ou o ponto de domesticação. Ainda falta poder trocar a área de patrulha.
+- 32 testes em EditMode passaram, incluindo as duas profissões, defesa do rebanho e restauração do lobo e da prioridade de coleta após carregar o jogo.
 
 ## Horizonte 2 · Transporte dos postos
 
@@ -49,12 +55,12 @@ Antes de avançar nos sistemas maiores dos horizontes, acompanhar aqui os proble
 - [x] Aceitar pedidos incompletos, editar a quantidade dos lotes e voltar a um lote ao trocar de receita.
 - [x] Quantidade digitável por item no comércio com o comerciante visitante.
 - [x] Cortar árvores em massa sem depender da altura inicial da seleção.
-- [x] Mostrar a caixa de ocupação no posicionamento e uma grade de 13 × 13 células em volta do cursor em zonas e objetos.
+- [x] Mostrar a caixa de ocupação no posicionamento. A grade extra foi removida após teste em partida.
 - [x] Abrir as receitas da bancada ou da fornalha com um clique.
 - [x] Área recorrente de caça para cervos e coelhos, com alvos destacados ao usar a ferramenta. A área é salva e pode ser substituída ou removida.
-- [ ] Caça e pasto · revisar a fuga da fauna selvagem e implementar domesticação de lobos.
-- [ ] Construção · gizmos de movimento e rotação, desfazer, limpar terreno natural, teto em corte durante a obra e revisar a apresentação das escadas e andaimes.
-- [ ] Interação · destinos manuais de aldeões, ficha para mover, armazenar e remover objetos.
+- [x] Caça e pasto · cervos e coelhos fogem de moradores próximos. Lobos podem ser domesticados.
+- [ ] Construção · revisar a apresentação das escadas e andaimes.
+- [ ] Interação · completar a ficha para mover, armazenar e remover objetos.
 - [x] Manter o objetivo do primeiro abrigo no tutorial até a casa ficar pronta.
 - [x] Fazer o calendário correr 2× e dar à Defesa um atalho para localizar o acampamento orc assim que ele aparecer.
 - [ ] Ritmo e escala · ampliar platôs, criar um objetivo territorial durante a primeira partida, investigar a fundição numa vila real e medir FPS com sete moradores.
@@ -123,7 +129,7 @@ Use `-Listar` para conferir os filtros sem abrir o Unity. A rodada de 80 testes 
 | Horizonte | Já integrado | Pendente |
 | --- | --- | --- |
 | 1 | Caça, peles, predadores, patrulhas, acampamento, estandarte, ferramentas de ferro | Mais rotas em lote, rotinas e animações do acampamento, modelos finais da fauna e testes de equilíbrio |
-| 2 | Postos, entregas, relevo para carroças, vizinhos, seca e doença no rebanho | Caravanas com escoltas e emboscadas, domesticação de lobos e revisão completa dos ofícios |
+| 2 | Postos, entregas, relevo para carroças, vizinhos, seca, doença no rebanho, escoltas dos postos e lobos de guarda | Caravanas comerciais entre reinos, combate nas emboscadas e revisão completa dos ofícios |
 | 3 | Linhagens, méritos, governo e Centro Regional | Gestão de gargalos e visualização política completa |
 | 4 | Exploração de cavernas, cultivo e encosta gelada | Floresta, pântano, ruínas, vulcão, dragão e eventos mundiais |
 

@@ -10,9 +10,21 @@
 
 O modo **Direto** libera o trabalho ao confirmar cada parte. Para revisar uma casa inteira antes de gastar material, prefira **Projeto**.
 
+Selecione a planta para arrastar as setas. Solte para encaixar no bloco, aperte **Esc** para cancelar ou **Ctrl+Z** para desfazer o último movimento. As setas douradas giram a casa. Use **V** para tirar o telhado de vista e distribuir os móveis antes de confirmar.
+
+## Oficinas e prioridades
+
+- Em **Colocar**, instale a bancada de carpinteiro do estoque inicial. Se a vila perdeu a bancada, um carpinteiro monta outra com uma tora.
+- Escolha o móvel e indique seu lugar. Se faltar a peça, a vila abre um pedido para a oficina. Em uma planta, os pedidos entram na fila ao confirmar a obra.
+- Use **Colher → Priorizar** e arraste sobre as pilhas no chão. Para uma obra, instalação ou socorro, selecione o alvo e clique em **Priorizar**. O morador precisa ter a permissão e os materiais necessários.
+
 ## Caça
 
 Selecione um cervo ou coelho. **Abater** fica visível mesmo sem caçador. Designe um morador para o ofício e permita o trabalho dele para liberar a ordem. A pele precisa passar pelo curtidor.
+
+Selecione um lobo e escolha **Domesticar**. Um caçador ou pastor especialista busca uma porção de carne. Com mais compaixão, ele leva menos tempo para ganhar a confiança do animal. O lobo passa a vigiar o pasto mais próximo ou o local de domesticação se ainda não houver pastos.
+
+Quando um morador sofrer um ataque, o aviso pausa a partida. **Defender-se** reduz pela metade o dano por 10 segundos. Moradores com pouca coragem tentam fugir.
 
 ## Quando a vila crescer
 

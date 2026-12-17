@@ -228,6 +228,74 @@ namespace Hearth.Village
             Finish(v);
         }
 
+        bool TryTame(Entity v)
+        {
+            if (CoolingDown(v, TaskKind.Tame) || !Available(v, Item.Meat, 1)) return false;
+            var em = EntityManager;
+            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (var e in all)
+            {
+                var a = em.GetComponentData<WildAnimal>(e);
+                if (!a.Taming || a.Tamed || a.Health <= 0 || a.Kind != WildAnimalKind.Wolf) continue;
+                if (_objectUse.TryGetValue(e, out var owner) && em.Exists(owner) && owner != v) continue;
+                var cell = (int3)math.floor(a.Position);
+                if (Unreachable(cell)) continue;
+                _objectUse[e] = v;
+                Begin(v, new VillagerTask { Kind = TaskKind.Tame, Entity = e, Target = cell, Timer = 3f }, "domesticando lobo");
+                return true;
+            }
+            return false;
+        }
+
+        void DoTame(Entity v, VillagerTask task)
+        {
+            var em = EntityManager;
+            var who = em.GetComponentData<Villager>(v);
+            if (!em.HasComponent<WildAnimal>(task.Entity) || !WolfTraining.Qualified(who) ||
+                !WorkRules.Allowed(who, _rules, WorkKind.Trade)) { Finish(v); return; }
+            var a = em.GetComponentData<WildAnimal>(task.Entity);
+            if (!a.Taming || a.Health <= 0 || a.Tamed) { Finish(v); return; }
+            if (task.Step < 2)
+            {
+                if (!Fetch(v, ref task, Item.Meat, 1)) return;
+                Next(v, ref task, 2, math.clamp(6f - who.Stats.Compassion * 0.05f, 2f, 6f));
+                return;
+            }
+            var food = Carried(v);
+            if (food.Item != Item.Meat || food.Count < 1) { Finish(v); return; }
+            var cell = (int3)math.floor(a.Position);
+            if (math.distancesq(em.GetComponentData<VillagerBody>(v).Position, a.Position) > 9f)
+            {
+                if (Nav.Expansions > PathBudget) return;
+                if (++task.Index > 5 || !StartWalk(v, cell)) { Fail(v, cell, "lobo fora de alcance"); return; }
+                task.Target = cell;
+                Begin(v, task, "levando carne ao lobo");
+                return;
+            }
+            if (!Work(v, ref task, cell)) return;
+            SetCarried(v, food.Item, food.Count - 1);
+            a.Tamed = true;
+            a.Taming = false;
+            a.AtPen = 0;
+            a.State = WildAnimalState.Roam;
+            a.Den = a.Position;
+            using var pens = em.CreateEntityQuery(typeof(Pen));
+            using var pastures = pens.ToComponentDataArray<Pen>(Allocator.Temp);
+            float best = float.MaxValue;
+            foreach (var pen in pastures)
+            {
+                float3 center = pen.Min + new float3(pen.Size.x * 0.5f, 0f, pen.Size.y * 0.5f);
+                float d = math.distancesq(center, a.Position);
+                if (d < best) { best = d; a.Den = center; }
+            }
+            a.WanderTarget = a.Den;
+            a.NextDecision = 0;
+            em.SetComponentData(task.Entity, a);
+            ColonyLog.Post(em, pastures.Length > 0 ? "Lobo domesticado. Ele vai proteger o pasto." : "Lobo domesticado. Ele vai vigiar a área.", MessageKind.Villager, cell, v);
+            Finish(v);
+        }
+
         // ------------------------------------------------------------------ the trapper
 
         /// <summary>Out to the snares, a fair way from the banner, now and then.</summary>
@@ -842,6 +910,7 @@ namespace Hearth.Village
                 case TaskKind.DrinkTea: DoDrinkTea(v, task); break;
                 case TaskKind.FeedAnimals: DoFeedAnimals(v, task); break;
                 case TaskKind.Shear: DoShear(v, task); break;
+                case TaskKind.Tame: DoTame(v, task); break;
                 case TaskKind.Hunt: DoHunt(v, task); break;
                 case TaskKind.CheckSnares: DoCheckSnares(v, task); break;
                 case TaskKind.Defend: DoDefend(v, task); break;
@@ -1733,6 +1802,7 @@ namespace Hearth.Village
         {
             if (!_urgentAid.IsEmpty && TryHelpUp(v, true)) return true;
             if (WorkRules.Allowed(who, _rules, WorkKind.Trade) && EntityManager.GetBuffer<QueuedCraft>(v).Length > 0 && TryCraft(v, true)) return true;
+            if (WolfTraining.Qualified(who) && WorkRules.Allowed(who, _rules, WorkKind.Trade) && TryTame(v)) return true;
             if (!_urgentGoods.IsEmpty && WorkRules.Allowed(who, _rules, WorkKind.Haul) && TryHaul(v, true)) return true;
             if (WorkRules.Allowed(who, _rules, WorkKind.Build))
             {

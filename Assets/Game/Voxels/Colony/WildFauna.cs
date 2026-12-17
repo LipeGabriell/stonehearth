@@ -23,7 +23,7 @@ namespace Hearth.Village
         public WildAnimalState State;
         public float3 Position;
         public float Heading, Stride;
-        public bool Moving, Marked;
+        public bool Moving, Marked, Taming, Tamed;
         public bool Prey => Kind == WildAnimalKind.Deer || Kind == WildAnimalKind.Rabbit;
         public int Meat => Kind == WildAnimalKind.Bear ? 4 : Kind == WildAnimalKind.Rabbit ? 1 : 2;
         public int Hides => Kind == WildAnimalKind.Bear ? 2 : Kind == WildAnimalKind.Wolf ? 0 : 1;
@@ -43,6 +43,38 @@ namespace Hearth.Village
         {
             int2 cell = (int2)math.floor(position.xz);
             return math.all(cell >= Min.xz) && math.all(cell <= Max.xz);
+        }
+    }
+
+    public static class WolfTraining
+    {
+        public static bool Qualified(in Villager who) =>
+            (who.Profession == Profession.Trapper || who.Profession == Profession.Shepherd) &&
+            Professions.Level(who.Experience) >= 2 && !who.IsTrader && !who.Retired;
+
+        public static bool Available(EntityManager em)
+        {
+            var rules = WorkRules.Rules(em);
+            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var people = q.ToEntityArray(Allocator.Temp);
+            foreach (var v in people)
+            {
+                var who = em.GetComponentData<Villager>(v);
+                if (Qualified(who) && VillagerSystem.CanDirect(em, v) && !em.HasComponent<Child>(v)
+                    && WorkRules.Allowed(who, rules, WorkKind.Trade)) return true;
+            }
+            return false;
+        }
+
+        public static bool Request(EntityManager em, Entity wolf, bool tame)
+        {
+            if (!em.HasComponent<WildAnimal>(wolf)) return false;
+            var a = em.GetComponentData<WildAnimal>(wolf);
+            if (a.Kind != WildAnimalKind.Wolf || a.Health <= 0 || a.Tamed || (tame && !Available(em))) return false;
+            a.Taming = tame;
+            em.SetComponentData(wolf, a);
+            if (tame) em.World.GetExistingSystemManaged<VillagerSystem>()?.RequestRecheck();
+            return true;
         }
     }
 
@@ -95,6 +127,8 @@ namespace Hearth.Village
         public Entity Id;
         public float3 At;
         public Profession Job;
+        public Entity Training;
+        public bool Watchdog, HasBait;
         public static int2 Cell(float3 at) => (int2)math.floor(at.xz / 12f);
     }
 
@@ -103,10 +137,11 @@ namespace Hearth.Village
     partial struct IndexVillagersJob : IJobEntity
     {
         public NativeParallelMultiHashMap<int2, FaunaContact>.ParallelWriter Grid;
-        void Execute(Entity e, in Villager who, in VillagerBody body, in VillagerNeeds needs)
+        void Execute(Entity e, in Villager who, in VillagerBody body, in VillagerNeeds needs, in VillagerTask task)
         {
             if (!who.IsTrader)
-                Grid.Add(FaunaContact.Cell(body.Position), new FaunaContact { Id = e, At = body.Position, Job = who.Profession });
+                Grid.Add(FaunaContact.Cell(body.Position), new FaunaContact { Id = e, At = body.Position, Job = who.Profession,
+                    Training = task.Kind == TaskKind.Tame ? task.Entity : Entity.Null, HasBait = task.Step >= 2 });
         }
     }
 
@@ -132,6 +167,7 @@ namespace Hearth.Village
         [ReadOnly] public VoxelReader.JobView Terrain;
         [ReadOnly] public NativeParallelMultiHashMap<int2, FaunaContact> Grid;
         [ReadOnly] public NativeParallelMultiHashMap<int2, FaunaContact> Flock;
+        [ReadOnly] public NativeArray<Entity> Ids;
         public float3 PackCenter;
         public int Wolves;
         public NativeArray<WildAnimal> Animals;
@@ -151,7 +187,7 @@ namespace Hearth.Village
             a.Moving = false;
             FaunaContact nearest = default;
             float best = 144f;
-            bool protectedFlock = false;
+            bool protectedFlock = false, calming = false;
             int2 cell = FaunaContact.Cell(a.Position);
             for (int dx = -1; dx <= 1; dx++)
             for (int dz = -1; dz <= 1; dz++)
@@ -160,8 +196,11 @@ namespace Hearth.Village
                 do
                 {
                     float d = math.distancesq(a.Position, person.At);
+                    if (person.Watchdog) { if (d < 64f) protectedFlock = true; continue; }
+                    bool handler = a.Taming && person.Training == Ids[index];
+                    if (handler && person.HasBait && d <= 144f) { calming = true; continue; }
                     if (d < best || (d == best && person.Id.Index < nearest.Id.Index)) { nearest = person; best = d; }
-                    if (a.Prey) continue;
+                    if (a.Prey || a.Tamed || handler) continue;
                     Profession p = person.Job;
                     bool fighter = Professions.Fights(p);
                     if (d < 64 && (fighter || p == Profession.Shepherd || p == Profession.Trapper)) protectedFlock = true;
@@ -174,7 +213,7 @@ namespace Hearth.Village
 
             // Wolves give the village time to bring a shepherd or guard to an exposed pen.
             FaunaContact victim = default;
-            if (a.Kind == WildAnimalKind.Wolf && !protectedFlock)
+            if (a.Kind == WildAnimalKind.Wolf && !protectedFlock && !a.Tamed && !calming)
             {
                 for (int dx = -1; dx <= 1; dx++)
                 for (int dz = -1; dz <= 1; dz++)
@@ -190,7 +229,19 @@ namespace Hearth.Village
             bool huntingStock = victim.Id != Entity.Null;
             bool close = best <= Combat.MeleeReach * Combat.MeleeReach;
             if (!close || !huntingStock) a.AtPen = 0f;
-            if (a.Prey && best < 25f)
+            if (a.Tamed || calming)
+            {
+                a.State = WildAnimalState.Roam;
+                if (calming) a.WanderTarget = a.Position;
+                else if (Now >= a.NextDecision || math.distancesq(a.Position, a.Den) > 36f)
+                {
+                    a.WanderTarget = a.Den;
+                    if (math.distancesq(a.Position, a.Den) <= 36f)
+                        a.WanderTarget += new float3(random.NextFloat(-3, 3), 0, random.NextFloat(-3, 3));
+                    a.NextDecision = Now + 4;
+                }
+            }
+            else if (a.Prey && best < 25f)
             {
                 a.State = WildAnimalState.Flee;
                 float3 away = math.normalizesafe(a.Position - nearest.At, new float3(1, 0, 0));
@@ -310,7 +361,7 @@ namespace Hearth.Village
             foreach (Entity e in all)
             {
                 WildAnimal a = em.GetComponentData<WildAnimal>(e);
-                if (a.Health <= 0f) continue;
+                if (a.Health <= 0f || a.Tamed) continue;
                 if (a.Kind == WildAnimalKind.Wolf) { wolves++; wolf = a.Position; continue; }
                 if (a.Kind == WildAnimalKind.Bear) { bears++; continue; }
                 bool near = a.Marked;
@@ -413,13 +464,16 @@ namespace Hearth.Village
         {
             using var q = em.CreateEntityQuery(typeof(WildAnimal));
             if (q.IsEmpty) return;
-            using var entities = q.ToEntityArray(Allocator.Temp);
+            using var entities = q.ToEntityArray(Allocator.TempJob);
 
             using var people = em.CreateEntityQuery(typeof(Villager));
             using var stock = em.CreateEntityQuery(typeof(Animal));
             using var flock = new NativeParallelMultiHashMap<int2, FaunaContact>(math.max(1, stock.CalculateEntityCount()), Allocator.TempJob);
             using var animals = q.ToComponentDataArray<WildAnimal>(Allocator.TempJob);
-            using var grid = new NativeParallelMultiHashMap<int2, FaunaContact>(math.max(1, people.CalculateEntityCount()), Allocator.TempJob);
+            using var grid = new NativeParallelMultiHashMap<int2, FaunaContact>(math.max(1, people.CalculateEntityCount() + animals.Length), Allocator.TempJob);
+            foreach (var a in animals)
+                if (a.Tamed && a.Health > 0)
+                    grid.Add(FaunaContact.Cell(a.Position), new FaunaContact { At = a.Position, Watchdog = true });
             using var events = new NativeArray<FaunaContactResult>(animals.Length, Allocator.TempJob);
             var view = VoxelReader.Create(em).ForJobs(GetBufferLookup<VoxelCell>(true));
             JobHandle indexed = new IndexVillagersJob { Grid = grid.AsParallelWriter() }.ScheduleParallel(Dependency);
@@ -428,10 +482,10 @@ namespace Hearth.Village
             int wolves = 0;
             float3 center = default;
             foreach (var animal in animals)
-                if (animal.Kind == WildAnimalKind.Wolf && animal.Health > 0) { wolves++; center += animal.Position; }
+                if (animal.Kind == WildAnimalKind.Wolf && !animal.Tamed && animal.Health > 0) { wolves++; center += animal.Position; }
             new WildMovementJob
             {
-                Grid = grid, Animals = animals, Flock = flock, Wolves = wolves, PackCenter = center / math.max(1, wolves), Events = events,
+                Ids = entities, Grid = grid, Animals = animals, Flock = flock, Wolves = wolves, PackCenter = center / math.max(1, wolves), Events = events,
                 Terrain = view, Dt = dt, Now = now, Seed = _random.NextUInt()
             }.Schedule(animals.Length, 4, JobHandle.CombineDependencies(indexed, livestock)).Complete();
 
