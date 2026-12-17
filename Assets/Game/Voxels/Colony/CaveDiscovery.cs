@@ -18,7 +18,7 @@ namespace Hearth.Village
         /// <summary>The cave chamber (its feature cell) whose room this point sees into, if any.</summary>
         public static bool TryChamberAt(int3 at, in TerrainContext ctx, out int2 cell, out float2 centre)
         {
-            if (ctx.Map.Style == TerrainStyles.Natural)
+            if (TerrainStyles.UsesNaturalLevels(ctx.Map.Style))
                 return TryKarstChamber(at, ctx, out cell, out centre);
 
             var home = (int2)math.floor((float2)at.xz / TerrainGenerator.FeatureCellSize);

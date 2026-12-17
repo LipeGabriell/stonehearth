@@ -63,7 +63,8 @@ Antes de avançar nos sistemas maiores dos horizontes, acompanhar aqui os proble
 - [x] Fichas de objetos e bancadas com Mover, Guardar para peças de estoque e Excluir com confirmação. Recipientes cheios preservam os itens ao mudar de posição e precisam ser esvaziados para remoção. Passaram 10 testes em EditMode.
 - [x] Manter o objetivo do primeiro abrigo no tutorial até a casa ficar pronta.
 - [x] Fazer o calendário correr 2× e dar à Defesa um atalho para localizar o acampamento orc assim que ele aparecer.
-- [ ] Ritmo e escala · ampliar platôs, criar um objetivo territorial durante a primeira partida, investigar a fundição numa vila real e medir FPS com sete moradores.
+- [x] Platôs amplos como padrão de mundos novos, com opção Natural. Em três sementes de 512 × 512, 4.543 amostras secas e planas de 16 × 16 contra 2.156 no Natural. A amostragem usa janelas sobrepostas antes de considerar árvores. Passaram 48 testes com construção, terreno, cavernas e fundição.
+- [ ] Criar um objetivo territorial durante a primeira partida, investigar a fundição numa vila real e medir FPS com sete moradores.
 
 ## No projeto Unity · depois do último executável
 

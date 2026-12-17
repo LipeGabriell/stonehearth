@@ -60,7 +60,7 @@ namespace Hearth.Voxels
             var caverns = new NativeList<Cavern>(16, Allocator.TempJob);
             var tunnels = new NativeList<CaveTunnel>(32, Allocator.TempJob);
             var sinks = new NativeList<Sinkhole>(8, Allocator.TempJob);
-            if (map.Style == TerrainStyles.Natural)
+            if (TerrainStyles.UsesNaturalLevels(map.Style))
             {
                 new PlaceJob
                 {

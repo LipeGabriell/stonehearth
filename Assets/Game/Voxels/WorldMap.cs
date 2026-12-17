@@ -713,7 +713,7 @@ namespace Hearth.Voxels
 
         /// <summary>Terrace index of the shore: TerraceLevel(-1) is the sea level (in the natural
         /// relief the levels are heights: the sea level itself).</summary>
-        int Shore => Style == TerrainStyles.Natural ? WorldMap.SeaLevel : -1;
+        int Shore => TerrainStyles.UsesNaturalLevels(Style) ? WorldMap.SeaLevel : -1;
 
         /// <summary>The terrace the river meets at a point: the ground there, or with `across` the
         /// lowest of it and the ground that far to either side (generator 17's whole bed).</summary>

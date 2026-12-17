@@ -100,7 +100,7 @@ namespace Hearth.Client
             PartKind.Workbench => "O carpinteiro usa para fazer ferramentas e móveis de madeira.",
             PartKind.Oven => "O cozinheiro assa pão e prepara refeições.",
             PartKind.Millstone => "Transforma trigo em farinha. Com energia, mói até 3 vezes mais rápido.",
-            PartKind.Smelter => "Derrete minério e carvão para produzir barras de metal.",
+            PartKind.Smelter => "O ferreiro usa toras para fundir ferro e cobre. Cobre e estanho viram bronze.",
             PartKind.Forge => "O ferreiro aquece o metal aqui antes de trabalhá-lo na bigorna.",
             PartKind.Anvil => "O ferreiro fabrica ferramentas, armas e armaduras; precisa de uma forja por perto.",
             PartKind.MasonBench => "O artesão de pedra transforma pedra em tijolos.",

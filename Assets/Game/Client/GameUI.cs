@@ -317,6 +317,15 @@ namespace Hearth.Client
             }
             Effect(world, WorldSizes.Description(ChosenWorldSize));
 
+            var land = Choices(world, "Relevo");
+            foreach (var option in new[] { (TerrainStyles.Highlands, "Platôs amplos"), (TerrainStyles.Natural, "Natural") })
+            {
+                byte style = option.Item1;
+                land.Add(Cozy.Button(option.Item2, () => { ChosenStyle = style; Redraw(); },
+                    ChosenStyle == style ? Cozy.Honey : Cozy.CreamDark, 13f));
+            }
+            Effect(world, ChosenStyle == TerrainStyles.Highlands ? "Mais espaço para construir. Penhascos altos exigem escadas." : "Encostas mais suaves e desníveis menores.");
+
             var hard = Choices(world, "Dificuldade");
             string hardEffect = "";
             foreach ((string label, Difficulty d, string effect) in new[]
@@ -546,7 +555,7 @@ namespace Hearth.Client
         public ColonySetup.Origin ChosenOrigin = ColonySetup.Origin.Valley;
         public WorldSize ChosenWorldSize = WorldSize.Medium;
         /// <summary>The relief of the next world (<see cref="TerrainStyles"/>).</summary>
-        public byte ChosenStyle = TerrainStyles.Natural;
+        public byte ChosenStyle = TerrainStyles.Highlands;
         public Difficulty ChosenDifficulty = Difficulty.Normal;
 
         /// <summary>Pick the first four villagers among the rolled candidates.</summary>

@@ -150,7 +150,7 @@ namespace Hearth.Client
             var world = World.DefaultGameObjectInjectionWorld;
             EntityManager em = world.EntityManager;
             VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor((ulong)seed, _ui.ChosenWorldSize);
-            if (AutoStartSeed.HasValue || ChooseBannerSeed.HasValue) config.TerrainStyle = AutoStartStyle;
+            config.TerrainStyle = AutoStartSeed.HasValue || ChooseBannerSeed.HasValue ? AutoStartStyle : _ui.ChosenStyle;
             VoxelWorldBootstrap.CreateWorld(em, config);
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             KeepCameraInWorld(config);

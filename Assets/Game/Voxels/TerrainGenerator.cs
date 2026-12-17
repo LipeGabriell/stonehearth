@@ -205,7 +205,8 @@ namespace Hearth.Voxels
     /// cliffs only where it is steep; rivers, lakes, woods and animals are the same.</summary>
     public static class TerrainStyles
     {
-        public const byte Terraces = 0, Natural = 1;
+        public const byte Terraces = 0, Natural = 1, Highlands = 2;
+        public static bool UsesNaturalLevels(byte style) => style == Natural || style == Highlands;
         public static string Name(byte style) => style == Natural ? "Natural (teste)" : "Patamares";
     }
 
@@ -235,7 +236,7 @@ namespace Hearth.Voxels
             !fine || h < MountainBase ? h / TerraceStep : 2f + (h - MountainBase) / MountainStep;
 
         /// <summary>Height of a map's level k (half steps if the map has mountains).</summary>
-        public static int LevelHeight(int k, in WorldMap map) => map.Style == TerrainStyles.Natural ? k : LevelHeight(k, true);
+        public static int LevelHeight(int k, in WorldMap map) => TerrainStyles.UsesNaturalLevels(map.Style) ? k : LevelHeight(k, true);
 
         /// <summary>True if a surface height lies exactly on a level.</summary>
         public static bool IsLevel(int height, bool fine) => LevelHeight(StepIndex(height + 1, fine), fine) == height;
@@ -424,11 +425,11 @@ namespace Hearth.Voxels
         /// <summary>Terrace level index of the column containing a point, after the majority filter
         /// (in the natural relief, the ground's height there).</summary>
         internal static int TerraceIndexAt(float2 p, in TerrainContext ctx) =>
-            ctx.Map.Style == TerrainStyles.Natural ? NaturalLevel(p, ctx) : MajorityTerraceIndex((int2)math.floor(p / WallGrain), ctx);
+            TerrainStyles.UsesNaturalLevels(ctx.Map.Style) ? NaturalLevel(p, ctx) : MajorityTerraceIndex((int2)math.floor(p / WallGrain), ctx);
 
         /// <summary>A WallGrain cell's level (the natural relief: the height at its middle).</summary>
         static int CellLevel(int2 cell, in TerrainContext ctx) =>
-            ctx.Map.Style == TerrainStyles.Natural ? NaturalLevel(((float2)cell + 0.5f) * WallGrain, ctx) : MajorityTerraceIndex(cell, ctx);
+            TerrainStyles.UsesNaturalLevels(ctx.Map.Style) ? NaturalLevel(((float2)cell + 0.5f) * WallGrain, ctx) : MajorityTerraceIndex(cell, ctx);
 
         /// <summary>
         /// The natural relief's ground height at a point. The smooth (eroded) height, sampled
@@ -443,19 +444,21 @@ namespace Hearth.Voxels
             float2 s = ctx.SeedOffset;
             float2 warp = new float2(noise.snoise(p * 0.011f + s * 3.7f), noise.snoise(p * 0.011f + s * 3.9f + 41.3f)) * 18f
                         + new float2(noise.snoise(p * 0.045f + s * 2.1f + 7.7f), noise.snoise(p * 0.045f + s * 2.3f + 63.1f)) * 3f;
-            float2 q = p + warp;
+            bool wide = ctx.Map.Style == TerrainStyles.Highlands;
+            float2 q = p + warp * (wide ? .55f : 1f);
             float h = ctx.Map.HeightAt(q);
             if (h < WorldMap.SeaLevel) return (int)math.floor(h);
-            float band = LevelOf(h, true);
+            // Keep the coast unchanged. Inland, broader elevation bands leave room for houses.
+            float band = wide && h >= 0 ? h / 18f : LevelOf(h, true);
             int k = (int)math.floor(band);
             float f = band - k;
             float plains = math.saturate(noise.snoise(p * 0.004f + s * 1.3f + 11.1f) * 0.6f + 0.5f);
             float flat = math.lerp(NaturalFlatLeast, NaturalFlatMost, plains);
             flat = math.max(flat, NaturalFlatMost * ctx.Map.RiparianAt(p));
-            int lo = LevelHeight(k, true);
+            int lo = wide && k >= 0 ? k * 18 : LevelHeight(k, true);
             if (f < flat) return lo;
             float g = (f - flat) / (1f - flat);
-            int hi = LevelHeight(k + 1, true);
+            int hi = wide && k >= 0 ? lo + 18 : LevelHeight(k + 1, true);
             // How wide the riser is here: the band's slope over a map cell either way. Steps a
             // villager could not stand on (narrower than NaturalTread each) would make a cliff
             // speckled with one-voxel ledges, their grass tops and the soil following them; there the
@@ -463,7 +466,7 @@ namespace Hearth.Voxels
             const float e = WorldMap.CellSize * 0.5f;
             float2 dh = new float2(ctx.Map.HeightAt(q + new float2(e, 0f)) - ctx.Map.HeightAt(q - new float2(e, 0f)),
                                    ctx.Map.HeightAt(q + new float2(0f, e)) - ctx.Map.HeightAt(q - new float2(0f, e))) / (2f * e);
-            float bandsPerVoxel = math.length(dh) / (h < MountainBase ? TerraceStep : MountainStep);
+            float bandsPerVoxel = math.length(dh) / (wide && h >= 0 ? 18f : h < MountainBase ? TerraceStep : MountainStep);
             float riser = (1f - flat) / math.max(bandsPerVoxel, 1e-5f);
             int steps = math.max(1, (hi - lo) / NaturalStep);
             if (riser < steps * NaturalTread) return g < 0.5f ? lo : hi;
@@ -807,7 +810,7 @@ namespace Hearth.Voxels
             float2 seedOffset = ctx.SeedOffset;
             // Snapped to terrace levels: flat plateaus, vertical cliffs between them, decided on
             // the WallGrain grid and cleaned by the majority filter.
-            bool natural = ctx.Map.Style == TerrainStyles.Natural;
+            bool natural = TerrainStyles.UsesNaturalLevels(ctx.Map.Style);
             int terrace = natural ? NaturalLevel(p, ctx) : MajorityTerraceIndex((int2)math.floor(p / WallGrain), ctx);
             surface = LevelHeight(terrace, ctx.Map);
             caveFloor = 0;
@@ -1059,7 +1062,7 @@ namespace Hearth.Voxels
         {
             // The natural relief has its own underground (Karst); valleys, cave mouths and caverns
             // here are the terraces'.
-            if (ctx.Map.Style == TerrainStyles.Natural) { site = default; return false; }
+            if (TerrainStyles.UsesNaturalLevels(ctx.Map.Style)) { site = default; return false; }
             if (TryWallFeature(cell, ctx, out site))
             {
                 if (site.Kind == FeatureKind.CaveMouth)
@@ -1093,7 +1096,7 @@ namespace Hearth.Voxels
                 return false;
             float2 centre = math.floor((float2)cell * FeatureCellSize + random.NextFloat2(new float2(0.25f), new float2(0.75f)) * FeatureCellSize) + 0.5f;
             // The level band the ground there is in (the natural relief's height, as a band).
-            int level = ctx.Map.Style == TerrainStyles.Natural ? StepIndex(NaturalLevel(centre, ctx) + 1, true) : TerraceIndexAt(centre, ctx);
+            int level = TerrainStyles.UsesNaturalLevels(ctx.Map.Style) ? StepIndex(NaturalLevel(centre, ctx) + 1, true) : TerraceIndexAt(centre, ctx);
             // One level down: its passages come out at the foot of nearby cliffs. Deeper: found
             // by digging.
             float roll = random.NextFloat();
