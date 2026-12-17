@@ -104,11 +104,14 @@ namespace Hearth.Client
             int count = crew.Length, capacity = p.Satellite ? 6 : 4;
             var (row, left, right) = Columns();
             var supply = Section(p.Satellite ? "Cidade satélite" : "Posto mineiro", "Estoque, extração e rota deste assentamento.");
-            string status = p.Contested ? "Patrulha orc: transporte suspenso"
+            string status = p.AmbushUntil > 0 ? "Emboscada! Aproxime um combatente da carroça."
+                : p.Contested ? "Patrulha orc: transporte suspenso"
                 : p.RouteBlocked ? "Sem rota. Abra uma passagem seca com degraus de até 1 voxel."
                 : p.Trip == 1 ? "Carroça a caminho do posto"
                 : p.Trip == 2 ? "Carroça voltando à vila" : "Carroça na vila";
-            supply.Add(Cozy.Txt(status, 12f, p.Contested || p.RouteBlocked ? Cozy.Telha : Cozy.Creme, wrap: true));
+            supply.Add(Cozy.Txt(status, 12f, p.Contested || p.RouteBlocked || p.AmbushUntil > 0 ? Cozy.Telha : Cozy.Creme, wrap: true));
+            supply.Add(Line("Escolta", em.Exists(p.Escort) ? em.GetComponentData<Villager>(p.Escort).Name.ToString() : "Sem escolta"));
+            if (p.LostCargo > 0) supply.Add(Line("Itens saqueados", p.LostCargo.ToString(), Cozy.Telha));
             supply.Add(Line("Rações", p.Food.ToString(), p.Food == 0 ? Cozy.Telha : Cozy.Creme));
             supply.Add(Line("Picaretas", p.Tools.ToString(), p.Tools == 0 ? Cozy.Telha : Cozy.Creme));
             if (p.CargoFood + p.CargoTools > 0)
@@ -135,6 +138,7 @@ namespace Hearth.Client
             left.Add(supply);
 
             var roster = Section($"Equipe fixa · {count}/{capacity}");
+            roster.Add(Cozy.Txt("Com a carroça na vila, escolha um combatente da equipe para proteger a carga.", 11f, Cozy.CremeSuave, wrap: true));
             foreach (OutpostCrew member in crew)
             {
                 Entity v = member.Villager;
@@ -145,7 +149,15 @@ namespace Hearth.Client
                 person.Add(Cozy.Txt(villager.Name.ToString() + (mayor ? " · Prefeitura" : ""), 12f, Cozy.Creme));
                 if (p.Satellite && !mayor)
                     person.Add(Cozy.Button("Nomear", () => { Outposts.Appoint(Em, e, v); RenderWindow(); }, Cozy.CreamDark, 10f));
-                person.Add(Cozy.Button("Chamar de volta", () => { Outposts.Recall(Em, e, v); RenderWindow(); }, Cozy.CreamDark, 10f));
+                person.style.flexWrap = Wrap.Wrap;
+                if (p.Trip == 0 && Outposts.CanEscort(em, e, v))
+                    person.Add(Cozy.Button(p.Escort == v ? "Retirar escolta" : "Escoltar", () =>
+                    {
+                        Outposts.SetEscort(Em, e, p.Escort == v ? Entity.Null : v);
+                        RenderWindow();
+                    }, Cozy.Sage, 10f));
+                if (p.Escort != v || p.Trip == 0)
+                    person.Add(Cozy.Button("Chamar de volta", () => { Outposts.Recall(Em, e, v); RenderWindow(); }, Cozy.CreamDark, 10f));
                 roster.Add(person);
             }
             if (count < capacity)

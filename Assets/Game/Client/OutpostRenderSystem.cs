@@ -48,10 +48,15 @@ namespace Hearth.Client
                 {
                     DrawSettlement(p);
                     foreach (OutpostCrew member in em.GetBuffer<OutpostCrew>(e, true))
-                        if (em.Exists(member.Villager) && math.distancesq(em.GetComponentData<VillagerBody>(member.Villager).Position, (float3)p.Site) < 20)
+                        if ((p.Trip == 0 || p.Escort != member.Villager) && em.Exists(member.Villager) && math.distancesq(em.GetComponentData<VillagerBody>(member.Villager).Position, (float3)p.Site) < 20)
                             VillagerModel.Draw(em, member.Villager, (float)SystemAPI.Time.ElapsedTime, false);
                 }
-                if (Visible(p.CartCell, view, chunkSize, chunks)) DrawCart(p, em.GetBuffer<OutpostRoad>(e, true), now);
+                if (Visible(p.CartCell, view, chunkSize, chunks))
+                {
+                    DrawCart(p, em.GetBuffer<OutpostRoad>(e, true), now);
+                    if (p.Trip != 0 && em.Exists(p.Escort))
+                        VillagerModel.Draw(em, p.Escort, (float)SystemAPI.Time.ElapsedTime, false);
+                }
             }
         }
 
@@ -92,7 +97,7 @@ namespace Hearth.Client
             Quaternion direction = Quaternion.identity;
             if (road.Length > 1)
             {
-                float t = p.Progress + (p.Contested ? 0 : (float)math.max(0.0, now - p.LastTravel) * 2.4f);
+                float t = p.Progress + (p.Contested || p.AmbushUntil > 0 ? 0 : (float)math.max(0.0, now - p.LastTravel) * 2.4f);
                 t = math.clamp(t, 0, road.Length - 1);
                 int i = math.min((int)t, road.Length - 2);
                 Vector3 a = Centre(road[i].Cell);

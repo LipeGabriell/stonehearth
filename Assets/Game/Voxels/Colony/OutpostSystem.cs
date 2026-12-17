@@ -61,7 +61,7 @@ namespace Hearth.Village
                 Outpost post = em.GetComponentData<Outpost>(e);
                 if (post.LastTravel > now) post.LastTravel = now;
                 int crew = Crew(em, e, ref post);
-                Threat(em, colony, now, ref post);
+                Threat(em, colony, e, now, ref post);
                 if (now >= post.NextWork)
                 {
                     post.NextWork = now + Outposts.WorkInterval;
@@ -71,10 +71,10 @@ namespace Hearth.Village
                 var road = em.GetBuffer<OutpostRoad>(e);
                 if (road.Length > 0)
                 {
-                    if (!post.Contested) Advance(e, now, surface, road, deliveries, ref post);
+                    if (!post.Contested && post.AmbushUntil == 0) Advance(e, now, surface, road, deliveries, ref post);
                     else post.LastTravel = now;
                 }
-                else if (!post.Contested && now >= post.NextRoute && (post.Trip != 0 || crew > 0))
+                else if (!post.Contested && post.AmbushUntil == 0 && now >= post.NextRoute && (post.Trip != 0 || crew > 0))
                 {
                     int3 target = post.Trip == 2 ? post.Gate : post.Site;
                     int start = surface.Standable(post.CartCell) ? post.CartCell.y : surface.Height(post.CartCell.xz, post.CartCell.y);
@@ -131,6 +131,7 @@ namespace Hearth.Village
 
         static int Crew(EntityManager em, Entity e, ref Outpost post)
         {
+            if (post.Escort != Entity.Null && !Outposts.CanEscort(em, e, post.Escort)) post.Escort = Entity.Null;
             var crew = em.GetBuffer<OutpostCrew>(e);
             for (int i = crew.Length - 1; i >= 0; i--)
                 if (!em.Exists(crew[i].Villager)) crew.RemoveAt(i);
@@ -138,7 +139,8 @@ namespace Hearth.Village
             {
                 Entity v = crew[i].Villager;
                 VillagerBody body = em.GetComponentData<VillagerBody>(v);
-                int3 seat = post.Site + new int3(i % 3 - 1, 0, 2 + i / 3);
+                int3 seat = v == post.Escort && post.Trip != 0 ? post.CartCell + new int3(1,0,0)
+                    : post.Site + new int3(i % 3 - 1, 0, 2 + i / 3);
                 if (body.Feet.Equals(seat)) continue;
                 body.Position = VillagerBody.Centre(seat);
                 body.Sleeping = body.Working = false;
@@ -148,16 +150,85 @@ namespace Hearth.Village
             return crew.Length;
         }
 
-        static void Threat(EntityManager em, Entity colony, double now, ref Outpost post)
+        static bool HelpNearby(EntityManager em, int3 cell)
+        {
+            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var people = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity v in people)
+            {
+                if (em.HasComponent<Away>(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<Captive>(v)) continue;
+                var who = em.GetComponentData<Villager>(v);
+                if (!who.IsTrader && !who.Retired && Professions.Fights(who.Profession)
+                    && math.distancesq((float3)cell, em.GetComponentData<VillagerBody>(v).Position) <= 100) return true;
+            }
+            return false;
+        }
+
+        // One encounter per leg. The deadline and the outcome survive saving and rerouting.
+        static void Intercept(EntityManager em, Entity e, double now, ref Outpost post)
+        {
+            if (post.PassedPatrol || post.Trip == 0) return;
+            var goods = em.GetBuffer<OutpostGoods>(e);
+            int cargo = post.CargoFood + post.CargoTools;
+            foreach (var g in goods) cargo += g.Cargo;
+            if (cargo == 0) return;
+            if (post.Escort != Entity.Null || HelpNearby(em, post.CartCell))
+            {
+                post.AmbushUntil = 0;
+                post.PassedPatrol = true;
+                ColonyLog.Post(em, "A patrulha orc recuou. A carga está a salvo.", MessageKind.Trade, post.CartCell);
+                return;
+            }
+            if (post.AmbushUntil == 0)
+            {
+                post.AmbushUntil = now + WorldTime.DayLength / 24;
+                ColonyLog.Post(em, "Orcs cercaram a carroça! Leve um combatente até ela em uma hora para salvar a carga.", MessageKind.Danger, post.CartCell);
+                return;
+            }
+            if (now < post.AmbushUntil) return;
+            int lost = (cargo + 1) / 2;
+            int left = lost;
+            int Take(int amount)
+            {
+                int n = math.min(left, amount);
+                left -= n;
+                return amount - n;
+            }
+            post.CargoFood = Take(post.CargoFood);
+            post.CargoTools = Take(post.CargoTools);
+            for (int i = 0; i < goods.Length && left > 0; i++)
+            {
+                var g = goods[i];
+                g.Cargo = Take(g.Cargo);
+                goods[i] = g;
+            }
+            post.LostCargo += lost;
+            post.AmbushUntil = 0;
+            post.PassedPatrol = true;
+            ColonyLog.Post(em, $"Os orcs saquearam a carroça. Perdas na viagem: {lost} de {cargo}.", MessageKind.Danger, post.CartCell);
+        }
+
+        static void Threat(EntityManager em, Entity colony, Entity e, double now, ref Outpost post)
         {
             post.Contested = false;
-            if (!em.HasComponent<OrcCamp>(colony)) return;
-            if (em.HasComponent<DefenseRules>(colony) && em.GetComponentData<DefenseRules>(colony).Difficulty == Difficulty.Peaceful) return;
+            if (!em.HasComponent<OrcCamp>(colony) || em.GetComponentData<OrcCamp>(colony).Cleared ||
+                (em.HasComponent<DefenseRules>(colony) && em.GetComponentData<DefenseRules>(colony).Difficulty == Difficulty.Peaceful))
+            {
+                post.AmbushUntil = 0;
+                return;
+            }
             OrcCamp camp = em.GetComponentData<OrcCamp>(colony);
-            if (camp.Cleared) return;
-            post.Contested = math.distancesq((float2)post.Site.xz, camp.Location) <= 30 * 30
-                || math.distancesq((float2)post.CartCell.xz, camp.Location) <= 12 * 12;
-            if (!post.Contested || camp.Provoked || now < camp.NextRaid) return;
+            post.Contested = math.distancesq((float2)post.Site.xz, camp.Location) <= 30 * 30;
+            if (!post.Contested)
+            {
+                if (!camp.Built || post.Trip == 0 || math.distancesq((float2)post.CartCell.xz, camp.Location) > 12 * 12)
+                {
+                    post.AmbushUntil = 0;
+                    return;
+                }
+                Intercept(em, e, now, ref post);
+            }
+            if (camp.Provoked || now < camp.NextRaid) return;
             camp.Provoked = true;
             camp.NextRaid = now + WorldTime.DayLength / 8.0;
             em.SetComponentData(colony, camp);
@@ -197,6 +268,7 @@ namespace Hearth.Village
             if (post.Contested || post.DepositEmpty) return;
             for (int i = 0; i < fed && post.Tools > 0; i++)
             {
+                if (post.Trip != 0 && members[i].Villager == post.Escort) continue;
                 if (!Mine(e, config, terrain, state, edits, ref post)) break;
                 if (++post.ToolWear < Outposts.ToolUses) continue;
                 post.ToolWear = 0;
@@ -266,6 +338,7 @@ namespace Hearth.Village
             post.CartCell = road[(int)end].Cell;
             if (end < road.Length - 1) return;
             road.Clear();
+            post.PassedPatrol = false;
             post.NextRoute = now;
             if (post.Trip == 1)
             {

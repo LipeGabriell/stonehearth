@@ -1,5 +1,11 @@
 # Acompanhamento do Aconchego
 
+## Horizonte 2 · Transporte dos postos
+
+- Na equipe do posto, escolha um combatente para escoltar a carroça enquanto ela estiver na vila. Ele acompanha a carga e deixa de extrair minério durante a viagem.
+- Ao passar perto de um acampamento orc ativo sem escolta, a carroça carregada espera uma hora do jogo por socorro. Um combatente a até 10 blocos protege a carga. Sem ajuda, os orcs levam metade, arredondada para cima. O posto sitiado ainda precisa ser liberado.
+- A escolta, o prazo e as perdas ficam no save. Passaram 17 testes de postos e salvamento. Ainda faltam as caravanas comerciais entre reinos e o combate físico nas emboscadas.
+
 ## Editor de construção
 
 - Ctrl+Z e Desfazer recuperam até 32 alterações em projetos. Confirmar ou descartar encerra o histórico. Validação no Unity com 28 testes de construção e mecânica.

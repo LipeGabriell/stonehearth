@@ -16,7 +16,10 @@ namespace Hearth.Village
         public int Food, Tools, ToolWear, CargoFood, CargoTools, Delivered, Deliveries, MiningCursor;
         public byte Trip; // 0 at home, 1 outbound, 2 returning
         public bool Satellite, Contested, RouteBlocked, DepositEmpty;
-        public Entity Mayor;
+        public Entity Mayor, Escort;
+        public double AmbushUntil;
+        public bool PassedPatrol;
+        public int LostCargo;
     }
 
     public struct OutpostResident : IComponentData
@@ -50,6 +53,9 @@ namespace Hearth.Village
         public double nextWork, nextRoute, lastTravel;
         public float progress;
         public int food, tools, toolWear, cargoFood, cargoTools, delivered, deliveries, miningCursor, trip, mayor;
+        public int escort, lostCargo;
+        public double ambushUntil;
+        public bool passedPatrol;
         public bool satellite, contested, routeBlocked, depositEmpty;
         public List<int> crew = new List<int>();
         public List<GameSave.V3> road = new List<GameSave.V3>();
@@ -205,11 +211,28 @@ namespace Hearth.Village
             return true;
         }
 
+        public static bool CanEscort(EntityManager em, Entity post, Entity v) =>
+            em.HasComponent<OutpostResident>(v) && em.GetComponentData<OutpostResident>(v).Settlement == post
+            && em.HasComponent<Villager>(v) && Professions.Fights(em.GetComponentData<Villager>(v).Profession)
+            && !em.HasComponent<KnockedOut>(v) && !em.HasComponent<Captive>(v);
+
+        public static bool SetEscort(EntityManager em, Entity post, Entity v)
+        {
+            if (!em.HasComponent<Outpost>(post)) return false;
+            var p = em.GetComponentData<Outpost>(post);
+            if (p.Trip != 0 || (v != Entity.Null && !CanEscort(em, post, v))) return false;
+            p.Escort = v;
+            em.SetComponentData(post, p);
+            return true;
+        }
+
         public static bool Recall(EntityManager em, Entity post, Entity v)
         {
             if (!em.Exists(post) || !em.HasComponent<Outpost>(post) || !em.Exists(v) ||
                 !em.HasComponent<OutpostResident>(v) || em.GetComponentData<OutpostResident>(v).Settlement != post) return false;
             Outpost data = em.GetComponentData<Outpost>(post);
+            if (data.Escort == v && data.Trip != 0) return false;
+            if (data.Escort == v) data.Escort = Entity.Null;
             if (data.Mayor == v) data.Mayor = Entity.Null;
             var crew = em.GetBuffer<OutpostCrew>(post);
             for (int i = crew.Length - 1; i >= 0; i--) if (crew[i].Villager == v) crew.RemoveAt(i);
@@ -313,8 +336,10 @@ namespace Hearth.Village
                     nextWork = p.NextWork, nextRoute = p.NextRoute, lastTravel = p.LastTravel, progress = p.Progress,
                     food = p.Food, tools = p.Tools, toolWear = p.ToolWear, cargoFood = p.CargoFood, cargoTools = p.CargoTools,
                     delivered = p.Delivered, deliveries = p.Deliveries, miningCursor = p.MiningCursor, trip = p.Trip,
+                    passedPatrol = p.PassedPatrol, ambushUntil = p.AmbushUntil, lostCargo = p.LostCargo,
                     satellite = p.Satellite, contested = p.Contested, routeBlocked = p.RouteBlocked, depositEmpty = p.DepositEmpty
                 };
+                if (CanEscort(em, entity, p.Escort)) dto.escort = em.GetComponentData<Villager>(p.Escort).Id;
                 if (em.Exists(p.Mayor) && em.HasComponent<Villager>(p.Mayor)) dto.mayor = em.GetComponentData<Villager>(p.Mayor).Id;
                 foreach (OutpostCrew member in em.GetBuffer<OutpostCrew>(entity, true))
                     if (em.Exists(member.Villager)) dto.crew.Add(em.GetComponentData<Villager>(member.Villager).Id);
@@ -356,6 +381,7 @@ namespace Hearth.Village
                     NextWork = dto.nextWork, NextRoute = dto.nextRoute, LastTravel = dto.lastTravel, Progress = dto.progress,
                     Food = dto.food, Tools = dto.tools, ToolWear = dto.toolWear, CargoFood = dto.cargoFood, CargoTools = dto.cargoTools,
                     Delivered = dto.delivered, Deliveries = dto.deliveries, MiningCursor = dto.miningCursor, Trip = (byte)dto.trip,
+                    PassedPatrol = dto.passedPatrol, AmbushUntil = dto.ambushUntil, LostCargo = dto.lostCargo,
                     Satellite = dto.satellite, Contested = dto.contested, RouteBlocked = dto.routeBlocked, DepositEmpty = dto.depositEmpty
                 };
                 Entity e = Make(em, p);
@@ -368,6 +394,7 @@ namespace Hearth.Village
                         var away = new Away { ReturnAt = AssignedUntilRecalled, Gate = p.Gate, Region = Region(p) };
                         if (em.HasComponent<Away>(v)) em.SetComponentData(v, away);
                         else em.AddComponentData(v, away);
+                        if (id == dto.escort && CanEscort(em, e, v)) p.Escort = v;
                         if (id == dto.mayor) p.Mayor = v;
                     }
                 if (dto.road != null)
