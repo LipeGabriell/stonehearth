@@ -3108,12 +3108,14 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(ConstructionApi.TryBuildingAt(_em, wall, out RoomSpec found));
             Assert.AreEqual(house.Corner, found.Corner);
             Assert.IsFalse(ConstructionApi.SubmitOpening(_em, house, new int3(house.Corner.x, house.Corner.y + 2, house.Corner.z), false, out _).Ok, "not in a corner");
-            Assert.IsTrue(ConstructionApi.SubmitOpening(_em, house, wall, false, out Entity opening).Ok);
+            Assert.IsTrue(ConstructionApi.SubmitOpening(_em, house, wall, false, out Entity opening, 2).Ok);
+            Assert.AreEqual(2, _em.GetBuffer<SiteOpening>(opening)[0].Style);
             Entity v = Villager(new int3(36, Floor, 26));
             for (int tick = 0; tick < 3000 && _em.Exists(opening) && _em.GetComponentData<ConstructionSite>(opening).Status != SiteStatus.Complete; tick++) { FeedAndRest(v); Tick(); }
             Tick(2);
             Assert.AreEqual(BlockIds.Air, Block(wall), "the wall is opened");
             Assert.AreEqual(windows + 1, Parts(PartKind.Window), "and a window fitted");
+            Assert.AreEqual(2, _em.GetComponentData<MechanicalPart>(MechanicsApi.PartAt(_em, wall)).OpeningStyle);
 
             // The door closed up with the house's own wall.
             Entity door = MechanicsApi.PartAt(_em, new int3(house.Corner.x + house.Size.x / 2, house.Corner.y + 1, house.Corner.z));

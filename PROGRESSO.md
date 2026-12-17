@@ -1,5 +1,9 @@
 # Acompanhamento do Aconchego
 
+## Portas e janelas · 17/12
+
+- Três modelos de cada peça. O save mantém o modelo na planta e na instalação. Unity EditMode passou em 29 de 29 testes, incluindo a instalação da janela de pedra.
+
 ## Guarda · 17/12
 
 - Espada de madeira do carpinteiro para assumir o ofício. A de ferro do ferreiro aumenta o dano base de 3 para 4,5. Trocar de arma ou deixar o ofício devolve a arma anterior. Unity EditMode passou em 28 de 28 testes.

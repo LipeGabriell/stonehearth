@@ -583,6 +583,7 @@ namespace Hearth.Voxels.Mechanics
     public struct MechanicalPart : IComponentData
     {
         public int OwnerId;
+        public byte OpeningStyle;
         public PartKind Kind;
         public int3 Anchor;
         /// <summary>0..7, in 45° steps; 0 has the part's local +x along world +x.</summary>

@@ -81,7 +81,12 @@ namespace Hearth.Voxels.Mechanics
                 var openings = em.GetBuffer<SiteOpening>(site).ToNativeArray(Allocator.Temp);
                 em.RemoveComponent<SiteOpening>(site);
                 foreach (SiteOpening o in openings)
-                    MechanicsApi.TryPlace(em, o.Door ? PartKind.Door : PartKind.Window, o.Cell, o.Orientation, out _, built: true, check: false);
+                    if (MechanicsApi.TryPlace(em, o.Door ? PartKind.Door : PartKind.Window, o.Cell, o.Orientation, out Entity fitted, built: true, check: false) == PlaceError.None)
+                    {
+                        var model = em.GetComponentData<MechanicalPart>(fitted);
+                        model.OpeningStyle = o.Style;
+                        em.SetComponentData(fitted, model);
+                    }
                 openings.Dispose();
             }
         }

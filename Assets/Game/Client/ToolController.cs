@@ -140,6 +140,7 @@ namespace Hearth.Client
         public ushort BlockMaterial = BlockIds.StoneBrick;
         /// <summary>The opening tool makes windows rather than doors.</summary>
         public bool OpeningIsWindow;
+        public byte DoorStyle, WindowStyle;
         /// <summary>The blueprint the Blueprint tool builds.</summary>
         public Blueprint ChosenBlueprint;
         /// <summary>The crop new fields grow (and that a click on a field gives it).</summary>
@@ -467,7 +468,7 @@ namespace Hearth.Client
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
                         History.Begin(Em);
-                        PlanCheck check = ConstructionApi.SubmitOpening(Em, house, wall, !OpeningIsWindow, out _);
+                        PlanCheck check = ConstructionApi.SubmitOpening(Em, house, wall, !OpeningIsWindow, out _, OpeningIsWindow ? WindowStyle : DoorStyle);
                         History.End(Em);
                         Message = check.Ok ? (OpeningIsWindow ? "Janela planejada." : "Porta planejada.") : "Não cabe uma abertura aqui (perto demais do canto ou da borda).";
                         Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);

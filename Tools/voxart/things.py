@@ -2097,6 +2097,26 @@ def window_frame(w=2, h=2):
     return m
 
 
+def styled_window(stone):
+    from voxlib import INDEX
+    m = window_frame()
+    m.name = "window_stone" if stone else "window_lattice"
+    m.clear(-5, -4, 0, 14, 14, 0)
+    if stone:
+        colors = {INDEX["WOOD_DARK"]: INDEX["STONE_DARK"], INDEX["WOOD"]: INDEX["STONE"], INDEX["WOOD_LIGHT"]: INDEX["STONE_LIGHT"]}
+        for pos, col in m.v.items():
+            m.v[pos] = colors.get(col, col)
+        for x in (0, 8):
+            m.box(x, -4, 0, x + 1, 14, 0, "STONE")
+        m.box(-5, 9, 0, 14, 10, 0, "STONE_LIGHT")
+    else:
+        for x in range(-5, 15):
+            for y in range(-4, 15):
+                if (x+y) % 8 == 0 or (x-y) % 8 == 0:
+                    m.set(x, y, 0, "WOOD")
+    return m
+
+
 def window_shutter(side, w=2, h=2):
     """A shutter of dark upright boards, from its hinge (the pivot) across half the opening (+x for
     the left, side -1; -x for the right), the opening's whole height; black iron straps painted
@@ -2409,7 +2429,7 @@ def catapult():
 
 
 FURNITURE = [workbench, oven, oven_fire, bed, bed_pillow, bed_blanket, bed_cross, table, chair, chair_fur, chair_fine, chest, chest_lid, chest_whole, chest_stone, chest_stone_lid, crate, strongbox, strongbox_lid, coins, rug, *[(lambda k: (lambda: rug(k)))(k) for k in range(1, 16)], flowerpot, lamp, walllamp, stall, stall_shelf, forge, anvil, masonbench, dummy, apprenticebench, villagehearth, shrine, lamppost, lamppost_2, beehive, beehive_wild, gate, trap, trophystand, ballista, catapult, statue, fountain, loom, kiln, smelter, vase_part, clothbanner, clothbanner_2, clothbanner_pole, clothbanner_cloth, clothbanner_2_pole, clothbanner_2_cloth,
-             window_frame, lambda: window_shutter(-1), lambda: window_shutter(1), window_small,
+             window_frame, lambda: styled_window(False), lambda: styled_window(True), lambda: window_shutter(-1), lambda: window_shutter(1), window_small,
              lambda: door_leaf(-1), lambda: door_leaf(1), lambda: door_leaf(-1, True), lambda: door_leaf(1, True),
              lambda: door_jamb(-1), lambda: door_jamb(1),
              door_beam, lambda: door_beam(True, False), lambda: door_beam(False, True), lambda: door_beam(True, True),

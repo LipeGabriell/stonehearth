@@ -82,7 +82,7 @@ namespace Hearth.Village
         }
         [Serializable] public class TaskDto { public V3 v; public int block, stage; public bool done, resurface; }
         [Serializable] public class TowerDto { public V3 b; public int h; }
-        [Serializable] public class OpeningDto { public V3 cell; public byte orientation; public bool door; }
+        [Serializable] public class OpeningDto { public V3 cell; public byte orientation; public bool door; public byte style; }
         [Serializable] public class WallDto { public V3 a, b; public int height, block; }
         [Serializable] public class SiteDto
         {
@@ -102,7 +102,7 @@ namespace Hearth.Village
         [Serializable] public class PartDto
         {
             public bool urgent;
-            public int ownerId; public int kind, orientation; public V3 anchor; public bool hasBuild, built; public int have1, have2, produced;
+            public byte openingStyle; public int ownerId; public int kind, orientation; public V3 anchor; public bool hasBuild, built; public int have1, have2, produced;
             public int cost1, cost2, need1, need2;
             public int closed; // gearbox sides that refuse to connect (MechanicalPart.Closed)
             public bool open;  // a window's shutters (Hinged)
@@ -496,7 +496,7 @@ namespace Hearth.Village
                 {
                     sd.openings = new List<OpeningDto>();
                     foreach (SiteOpening o in em.GetBuffer<SiteOpening>(e))
-                        sd.openings.Add(new OpeningDto { cell = new V3(o.Cell), orientation = o.Orientation, door = o.Door });
+                        sd.openings.Add(new OpeningDto { cell = new V3(o.Cell), orientation = o.Orientation, style = o.Style, door = o.Door });
                 }
                 if (em.HasBuffer<ManualWall>(e))
                 {
@@ -540,7 +540,7 @@ namespace Hearth.Village
             foreach (Entity e in All(em, typeof(MechanicalPart)))
             {
                 MechanicalPart part = em.GetComponentData<MechanicalPart>(e);
-                var pd = new PartDto { ownerId = part.OwnerId, urgent = em.HasComponent<WorkFirst>(e), kind = (int)part.Kind, orientation = part.Orientation, anchor = new V3(part.Anchor), closed = part.Closed,
+                var pd = new PartDto { openingStyle = part.OpeningStyle, ownerId = part.OwnerId, urgent = em.HasComponent<WorkFirst>(e), kind = (int)part.Kind, orientation = part.Orientation, anchor = new V3(part.Anchor), closed = part.Closed,
                     open = em.HasComponent<Hearth.Voxels.Mechanics.Hinged>(e) && em.GetComponentData<Hearth.Voxels.Mechanics.Hinged>(e).Open,
                     quality = em.HasComponent<PartQuality>(e) ? (int)em.GetComponentData<PartQuality>(e).Quality : 0,
                     hive = em.HasComponent<Hive>(e) ? em.GetComponentData<Hive>(e).Stored : 0f,
@@ -976,7 +976,7 @@ namespace Hearth.Village
                 {
                     var openings = em.AddBuffer<SiteOpening>(site);
                     foreach (var o in s.openings)
-                        openings.Add(new SiteOpening { Cell = o.cell.I, Orientation = o.orientation, Door = o.door });
+                        openings.Add(new SiteOpening { Cell = o.cell.I, Orientation = o.orientation, Style = o.style, Door = o.door });
                 }
                 if (s.manual)
                 {
@@ -1030,10 +1030,11 @@ namespace Hearth.Village
                 }
                 if (p.closed != 0) MechanicsApi.SetClosed(em, part, (ushort)p.closed);
                 if (p.open && em.HasComponent<Hinged>(part)) em.SetComponentData(part, new Hinged { Open = true });
-                if (p.ownerId > 0)
+                if (p.ownerId > 0 || p.openingStyle != 0)
                 {
                     var assigned = em.GetComponentData<MechanicalPart>(part);
                     assigned.OwnerId = p.ownerId;
+                    assigned.OpeningStyle = p.openingStyle;
                     em.SetComponentData(part, assigned);
                 }
                 if (p.quality > 0) em.AddComponentData(part, new PartQuality { Quality = (Quality)p.quality });

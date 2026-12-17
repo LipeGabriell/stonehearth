@@ -350,6 +350,14 @@ namespace Hearth.Client
         readonly System.Collections.Generic.List<Vector3> _walkers = new System.Collections.Generic.List<Vector3>();
 
         /// <summary>A door beside this one on the same wall (three cells along its +x or -x), if any.</summary>
+        static readonly string[,] DoorHeads = {
+            { "furniture/door_beam", "furniture/door_beam_l", "furniture/door_beam_r", "furniture/door_beam_l_r" },
+            { "furniture/door_head_medieval", "furniture/door_head_medieval_l", "furniture/door_head_medieval_r", "furniture/door_head_medieval_l_r" },
+            { "furniture/door_head_stone", "furniture/door_head_stone_l", "furniture/door_head_stone_r", "furniture/door_head_stone_l_r" }
+        };
+        static readonly string[] LeftPosts = { "furniture/door_jamb_left", "furniture/door_jamb_medieval_left", "furniture/door_jamb_stone_left" };
+        static readonly string[] RightPosts = { "furniture/door_jamb_right", "furniture/door_jamb_medieval_right", "furniture/door_jamb_stone_right" };
+
         bool DoorBeside(EntityManager em, MechanicalPart part, int side)
         {
             int3 next = part.Anchor + Directions.RotateOffset(new int3(2 * side, 0, 0), part.Orientation);
@@ -369,9 +377,10 @@ namespace Hearth.Client
         {
             Matrix4x4 placed = Matrix4x4.TRS((float3)part.Anchor + 0.5f, (Quaternion)Directions.Rotation(part.Orientation), Vector3.one);
             bool joinedLeft = DoorBeside(em, part, -1), joinedRight = DoorBeside(em, part, 1);
-            Part(joinedLeft ? (joinedRight ? "furniture/door_beam_l_r" : "furniture/door_beam_l") : (joinedRight ? "furniture/door_beam_r" : "furniture/door_beam"), placed, built);
-            if (!joinedLeft) Part("furniture/door_jamb_left", placed, built);
-            if (!joinedRight) Part("furniture/door_jamb_right", placed, built);
+            int style = part.OpeningStyle <= 2 ? part.OpeningStyle : 0;
+            Part(DoorHeads[style, (joinedLeft ? 1 : 0) + (joinedRight ? 2 : 0)], placed, built);
+            if (!joinedLeft) Part(LeftPosts[style], placed, built);
+            if (!joinedRight) Part(RightPosts[style], placed, built);
 
             // Open while anyone is within reach of the doorway (either side), shut otherwise.
             Vector3 centre = placed.MultiplyPoint3x4(new Vector3(0f, 0.5f, -0.5f));
@@ -422,7 +431,7 @@ namespace Hearth.Client
             _shutters[e] = amount;
             float swing = Mathf.SmoothStep(0f, 1f, amount) * 90f;
             Matrix4x4 placed = Matrix4x4.TRS((float3)part.Anchor + 0.5f, (Quaternion)Directions.Rotation(part.Orientation), Vector3.one);
-            VoxArt.Draw("furniture/window_frame", placed);
+            VoxArt.Draw(part.OpeningStyle == 1 ? "furniture/window_lattice" : part.OpeningStyle == 2 ? "furniture/window_stone" : "furniture/window_frame", placed);
             VoxArt.Draw("furniture/window_shutter_left", placed * Matrix4x4.Translate(new Vector3(-0.5f, 0f, 0.5f)) * Matrix4x4.Rotate(Quaternion.AngleAxis(-swing, Vector3.up)));
             VoxArt.Draw("furniture/window_shutter_right", placed * Matrix4x4.Translate(new Vector3(1.4f, 0f, 0.5f)) * Matrix4x4.Rotate(Quaternion.AngleAxis(swing, Vector3.up)));
         }

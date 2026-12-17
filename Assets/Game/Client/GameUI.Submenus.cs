@@ -705,7 +705,15 @@ namespace Hearth.Client
                 }
                 case "porta":
                 case "janela":
-                    Note("Também nas paredes em planta: a peça vai quando a casa termina.");
+                    bool window = tool.Key == "janela";
+                    box.Add(PaletteRow("Modelo", Cozy.Seg(window ? new[] { "Cruz", "Treliça", "Pedra" } : new[] { "Simples", "Talhada", "Pedra" },
+                        window ? tools.WindowStyle : tools.DoorStyle, i =>
+                        {
+                            if (window) tools.WindowStyle = (byte)i;
+                            else tools.DoorStyle = (byte)i;
+                            OpenSubmenu("construir");
+                        }, small: true)));
+                    Note("Instalação ao concluir a obra.");
                     break;
                 case "plantas":
                 {

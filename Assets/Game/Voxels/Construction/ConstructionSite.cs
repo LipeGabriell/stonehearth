@@ -25,6 +25,7 @@ namespace Hearth.Voxels.Construction
         public byte Orientation;
         /// <summary>A door rather than a window (its cell is the doorway's lowest).</summary>
         public bool Door;
+        public byte Style;
     }
 
     public struct ScaffoldTower : IBufferElementData
@@ -220,6 +221,7 @@ namespace Hearth.Voxels.Construction
                     foreach (int3 c in tries)
                         if (BuildPlanner.OpeningAt(now, c, old.Door, cells, out SiteOpening op) && op.Cell.Equals(old.Cell) && op.Orientation == old.Orientation)
                         {
+                            op.Style = old.Style;
                             TryOpenInPlan(em, now, cells, op, out _);
                             break;
                         }
@@ -507,7 +509,7 @@ namespace Hearth.Voxels.Construction
 
         /// <summary>A door or window added to a finished building: a small site that opens the
         /// wall there; the part is fitted when it is done.</summary>
-        public static PlanCheck SubmitOpening(EntityManager em, in RoomSpec room, int3 wallVoxel, bool door, out Entity site)
+        public static PlanCheck SubmitOpening(EntityManager em, in RoomSpec room, int3 wallVoxel, bool door, out Entity site, byte style = 0)
         {
             site = Entity.Null;
             var cells = new NativeList<int3>(16, Allocator.Temp);
@@ -516,6 +518,7 @@ namespace Hearth.Voxels.Construction
                 cells.Dispose();
                 return new PlanCheck { Problem = PlanProblem.Empty };
             }
+            opening.Style = style;
             // A house still on paper or going up: the opening goes into its own plan (as in
             // Stonehearth, doors and windows are drawn on the blueprint's walls).
             if (TryOpenInPlan(em, room, cells, opening, out site))
