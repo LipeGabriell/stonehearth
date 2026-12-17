@@ -218,6 +218,32 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void Caravan_WithdrawsOnceAndPaysOnlyAfterTravel()
+        {
+            using var world = new Unity.Entities.World("Caravan");
+            var em = world.EntityManager;
+            var colony = Colony.Ensure(em);
+            em.AddComponentData(colony, new ColonyBanner { Cell = new int3(10, 5, 10) });
+            em.SetComponentData(colony, new Treasury { Coins = 10 });
+            em.SetComponentData(colony, new WorldTime { Seconds = 20 });
+            var pile = StockpileOps.Create(em, new int3(10, 5, 12), new int2(2, 2));
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Bread, 10);
+            var town = em.CreateEntity(typeof(Town));
+            em.SetComponentData(town, new Town { Known = true, Name = "Porto", Location = new int2(266, 10),
+                RequestItem = Item.Bread, RequestCount = 4, RequestReward = 30, RequestUntil = 21 });
+            Assert.IsTrue(Trade.FulfilRequest(em, town));
+            Assert.IsFalse(Trade.FulfilRequest(em, town));
+            Assert.AreEqual(6, StockpileOps.Count(em.GetBuffer<StockpileSlot>(pile), Item.Bread));
+            double eta = em.GetComponentData<Town>(town).DeliveryAt;
+            Assert.AreEqual(20 + WorldTime.DayLength * 0.5, eta, 0.01);
+            Assert.IsFalse(Trade.SettleDelivery(em, town, eta - 1));
+            Assert.AreEqual(10, em.GetComponentData<Treasury>(colony).Coins);
+            Assert.IsTrue(Trade.SettleDelivery(em, town, eta));
+            Assert.IsFalse(Trade.SettleDelivery(em, town, eta));
+            Assert.AreEqual(40, em.GetComponentData<Treasury>(colony).Coins);
+        }
+
+        [Test]
         public void GoldBuysAFestival_ARareOrder_AndAMaster_ButNotWithoutTheCoins()
         {
             using var world = new Unity.Entities.World("Spending");

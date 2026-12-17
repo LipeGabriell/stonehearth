@@ -32,6 +32,7 @@ namespace Hearth.Village
         public int RequestCount;
         public int RequestReward;
         public double RequestUntil;
+        public double DeliveryAt;
         public double NextDay;
         /// <summary>A trade treaty: better prices and more traders, for one request answered a week.</summary>
         public bool Treaty;
@@ -287,19 +288,36 @@ namespace Hearth.Village
             return true;
         }
 
-        /// <summary>Deliver what a town asked for (sent with a courier: no trader needed).</summary>
+        /// <summary>Reserve the cargo at departure. The town pays only on arrival.</summary>
         public static bool FulfilRequest(EntityManager em, Entity town)
         {
             Town t = em.GetComponentData<Town>(town);
-            if (t.RequestCount <= 0) return false;
+            Entity colony = Colony.Ensure(em);
+            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            if (!t.Known || t.RequestCount <= 0 || t.DeliveryAt > 0 || now > t.RequestUntil) return false;
             if (Take(em, t.RequestItem, t.RequestCount) < t.RequestCount) return false;
+            int2 origin = em.GetComponentData<ColonyBanner>(colony).Cell.xz;
+            float distance = math.distance((float2)origin, (float2)t.Location);
+            double days = math.clamp(distance / 512f, 0.2f, 1.5f);
+            t.DeliveryAt = now + days * WorldTime.DayLength;
+            if (t.Treaty) t.TreatyDue = math.max(t.TreatyDue, t.DeliveryAt);
+            em.SetComponentData(town, t);
+            ColonyLog.Post(em, $"Caravana a caminho de {t.Name} com {ItemCatalog.CountName(t.RequestItem, t.RequestCount)}.", MessageKind.Trade);
+            return true;
+        }
+
+        public static bool SettleDelivery(EntityManager em, Entity town, double now)
+        {
+            Town t = em.GetComponentData<Town>(town);
+            if (t.DeliveryAt <= 0 || now < t.DeliveryAt || t.RequestCount <= 0) return false;
+            t.DeliveryAt = 0;
             Entity colony = Colony.Ensure(em);
             Treasury money = em.GetComponentData<Treasury>(colony);
             money.Coins += t.RequestReward;
             em.SetComponentData(colony, money);
             t.Relation = math.min(1f, t.Relation + 0.15f * TownStances.RelationGain(em));
             t.Prosperity += 0.5f;
-            ColonyLog.Post(em, $"{t.Name} agradece pelas {ItemCatalog.Name(t.RequestItem).ToLowerInvariant()}s (+{t.RequestReward} moedas).", MessageKind.Trade);
+            ColonyLog.Post(em, $"Entrega concluída em {t.Name}. +{t.RequestReward} moedas.", MessageKind.Trade);
             t.RequestCount = 0;
             if (t.Treaty) t.TreatyDue = em.GetComponentData<WorldTime>(colony).Seconds + WorldTime.DayLength * TreatyWeek; // the week's request answered
             em.SetComponentData(town, t);
@@ -399,6 +417,7 @@ namespace Hearth.Village
             {
                 Town t = em.GetComponentData<Town>(e);
                 if (!t.Known) continue; // nobody from here has found the way yet
+                if (t.DeliveryAt > 0 && Trade.SettleDelivery(em, e, now)) t = em.GetComponentData<Town>(e);
                 if (Trade.CheckTreaty(em, e, now)) t = em.GetComponentData<Town>(e);
                 if (survey && TownLots.HasVacancy(t))
                 {
@@ -419,7 +438,7 @@ namespace Hearth.Village
                         t.RequestUntil = now + WorldTime.DayLength * 2;
                         ColonyLog.Post(em, $"{t.Name} pede {t.RequestCount} {ItemCatalog.Name(t.RequestItem).ToLowerInvariant()}.", MessageKind.Trade);
                     }
-                    else if (t.RequestCount > 0 && now > t.RequestUntil)
+                    else if (t.RequestCount > 0 && t.DeliveryAt <= 0 && now > t.RequestUntil)
                     {
                         // Left unanswered: they take it a little to heart.
                         t.RequestCount = 0;

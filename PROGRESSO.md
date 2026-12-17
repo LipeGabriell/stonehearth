@@ -1,5 +1,9 @@
 # Acompanhamento do Aconchego
 
+## Horizonte 2 · entregas a vizinhos
+
+- A carga sai uma vez, o tempo depende da distância e o pagamento ocorre na chegada. Prazo persistente, 45 testes EditMode passaram. Viagem ainda simulada, sem carroça física nem emboscada.
+
 ## Caminhos da vila · 17/12
 
 - Comércio oferece contrato e visita antecipada quando há vizinho disponível, com 25% a mais nos novos pedidos. Ofício acelera fabricação e Aconchego acelera descanso em 20%. EditMode passou em 44 de 44 testes.
@@ -23,7 +27,6 @@
 ## Guarda · 17/12
 
 - Espada de madeira do carpinteiro para assumir o ofício. A de ferro do ferreiro aumenta o dano base de 3 para 4,5. Trocar de arma ou deixar o ofício devolve a arma anterior. Unity EditMode passou em 28 de 28 testes.
-- Próximos passos previstos incluem modelos de porta e janela, painel de construção em três grupos e revisão da progressão dos ofícios.
 
 ## Fila de testes do Felipe · 17/12
 

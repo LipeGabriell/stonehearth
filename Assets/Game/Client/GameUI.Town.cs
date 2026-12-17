@@ -669,7 +669,12 @@ namespace Hearth.Client
                 sign.style.marginTop = 4;
                 deals.Add(sign);
             }
-            if (t.RequestCount > 0)
+            if (t.DeliveryAt > 0)
+            {
+                double remaining = System.Math.Max(0, t.DeliveryAt - Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Seconds);
+                deals.Add(Line("Caravana a caminho", $"{ItemCatalog.CountName(t.RequestItem, t.RequestCount)} · {remaining / WorldTime.DayLength:0.0} d · {t.RequestReward} moedas", Cozy.Broto));
+            }
+            else if (t.RequestCount > 0)
             {
                 var req = Cozy.Row(6);
                 req.style.alignItems = Align.Center;
@@ -678,8 +683,9 @@ namespace Hearth.Client
                 Label what = Cozy.Txt($"Pedem {t.RequestCount} {ItemCatalog.Name(t.RequestItem).ToLowerInvariant()} · {t.RequestReward} moedas (tem {stock.Get(t.RequestItem)})", 11f, Cozy.Creme);
                 what.style.flexGrow = 1;
                 req.Add(what);
-                Button send = Cozy.Button("Enviar", () => { Trade.FulfilRequest(Em, town); RenderWindow(); }, Cozy.Sage, 11f);
-                send.SetEnabled(stock.Get(t.RequestItem) >= t.RequestCount);
+                Button send = Cozy.Button("Enviar caravana", () => { Trade.FulfilRequest(Em, town); RenderWindow(); }, Cozy.Sage, 11f);
+                send.tooltip = "Pagamento na chegada. O prazo do pedido vale para a saída.";
+                send.SetEnabled(stock.Get(t.RequestItem) >= t.RequestCount && Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Seconds <= t.RequestUntil);
                 req.Add(send);
                 deals.Add(req);
             }

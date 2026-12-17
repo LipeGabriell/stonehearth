@@ -270,6 +270,14 @@ namespace Hearth.Voxels.Tests
                 var goods = em.CreateEntity(typeof(GroundItem));
                 em.SetComponentData(goods, new GroundItem { Item = Item.Stone, Count = 1, Cell = banner });
                 WorkPriority.Mark(em, goods);
+                using (var tq = em.CreateEntityQuery(typeof(Town)))
+                using (var destinations = tq.ToEntityArray(Allocator.Temp))
+                {
+                    var town = em.GetComponentData<Town>(destinations[0]);
+                    town.DeliveryAt = time + 123;
+                    town.RequestCount = 4;
+                    em.SetComponentData(destinations[0], town);
+                }
                 GameSave.Save(em, folder);
             }
 
@@ -315,6 +323,9 @@ namespace Hearth.Voxels.Tests
                 }
                 Assert.IsTrue(Chains.Partner(em, banner + new int3(-9, 12, -12), out int3 chained) && chained.Equals(banner + new int3(-9, 12, -15)),
                     "the chain is back round its two sprockets");
+                using (var tq = em.CreateEntityQuery(typeof(Town)))
+                using (var destinations = tq.ToComponentDataArray<Town>(Allocator.Temp))
+                    Assert.IsTrue(destinations[0].DeliveryAt == time + 123 || destinations[1].DeliveryAt == time + 123);
                 Assert.AreEqual(2, Count(em, typeof(Town)), "the neighbouring towns are remembered, not made again");
                 Assert.IsTrue(VoxelWorldBootstrap.TryGetBlock(em, banner + new int3(-6, -1, -6), out ushort dug));
                 Assert.AreEqual(BlockIds.Air, dug, "voxel edits are restored");
