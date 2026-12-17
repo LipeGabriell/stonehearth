@@ -242,6 +242,7 @@ namespace Hearth.Voxels.Construction
                 if (task.Block == BlockIds.Air && site.Refund && Colony.CostOf(BlockAt(task.Voxel), out Item back) && credit.GiveBack(back))
                     stock.Add(back, 1); // return recovered material
                 if (task.Block == BlockIds.Road) RoadIndex.Mark(EntityManager);
+                BuildingView.Placed(task, tasks);
                 Edit(edits, task.Voxel, task.Block);
                 task.Done = true;
                 tasks[i] = task;
@@ -735,6 +736,7 @@ namespace Hearth.Voxels.Construction
             DynamicBuffer<BuildTask> tasks = EntityManager.GetBuffer<BuildTask>(site);
             BuildTask task = tasks[taskIndex];
             if (task.Block == BlockIds.Road) RoadIndex.Mark(EntityManager);
+            BuildingView.Placed(task, tasks);
             Edit(EditBuffer(), task.Voxel, task.Block);
             task.Done = true;
             tasks[taskIndex] = task;

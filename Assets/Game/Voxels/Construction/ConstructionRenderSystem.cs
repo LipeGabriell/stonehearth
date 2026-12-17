@@ -53,9 +53,12 @@ namespace Hearth.Voxels.Construction
             {
                 Material terrain = World.GetExistingSystemManaged<SubchunkRenderSystem>()?.TerrainMaterial;
                 if (terrain == null) return;
-                _ghost = SubchunkRenderSystem.CreateTransparent(terrain, new Color(0.75f, 0.9f, 1f, 0.42f), "ConstructionPreview (runtime)");
-                // A blueprint not yet ordered: Stonehearth's blue plan.
-                _draft = SubchunkRenderSystem.CreateTransparent(terrain, new Color(0.35f, 0.6f, 1f, 0.5f), "ConstructionDraft (runtime)");
+                var shader = Resources.Load<Shader>("Zones/BuildingPlan");
+                _ghost = new Material(shader) { hideFlags = HideFlags.DontSave };
+                _ghost.SetTexture("_BaseMap", terrain.GetTexture("_BaseMap"));
+                _ghost.SetColor("_BaseColor", new Color(0.87f, 0.79f, 0.58f));
+                _draft = new Material(_ghost) { hideFlags = HideFlags.DontSave };
+                _draft.SetColor("_BaseColor", new Color(0.40f, 0.75f, 0.92f));
             }
 
             var renderParams = new RenderParams(_ghost) { shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
@@ -65,7 +68,7 @@ namespace Hearth.Voxels.Construction
             {
                 ConstructionSite site = EntityManager.GetComponentData<ConstructionSite>(entity);
                 // The cut level is part of the key: ghosts above it are left out.
-                uint key = site.Version * 31u + (uint)ViewSlice.Level;
+                uint key = math.hash(new uint3(site.Version, (uint)ViewSlice.Level, (uint)BuildingView.Mode));
                 if (!_meshes.TryGetValue(entity, out var entry) || entry.Version != key)
                 {
                     entry = (key, Build(EntityManager.GetBuffer<BuildTask>(entity, true), entry.Mesh));
@@ -90,9 +93,14 @@ namespace Hearth.Voxels.Construction
         /// <summary>Unit cubes for every voxel still to be placed, without the faces two of them share.</summary>
         static Mesh Build(DynamicBuffer<BuildTask> tasks, Mesh mesh)
         {
+            int first = int.MaxValue;
+            if (BuildingView.Mode == BuildingViewMode.LowWalls)
+                foreach (var t in tasks)
+                    if (t.Stage == BuildStage.Walls && t.Block != BlockIds.Air) first = math.min(first, t.Voxel.y);
             var pending = new NativeHashSet<int3>(tasks.Length, Allocator.Temp);
             for (int i = 0; i < tasks.Length; i++)
-                if (!tasks[i].Done && tasks[i].Block != BlockIds.Air && tasks[i].Voxel.y <= ViewSlice.Level)
+                if (!tasks[i].Done && tasks[i].Block != BlockIds.Air && tasks[i].Voxel.y <= ViewSlice.Level
+                    && !BuildingView.Leaves(BuildingView.Mode, tasks[i], first))
                     pending.Add(tasks[i].Voxel);
 
             var verts = new NativeList<VoxelVertex>(pending.Count * 8, Allocator.Temp);
@@ -100,7 +108,7 @@ namespace Hearth.Voxels.Construction
             for (int i = 0; i < tasks.Length; i++)
             {
                 BuildTask task = tasks[i];
-                if (task.Done || task.Block == BlockIds.Air || task.Voxel.y > ViewSlice.Level) continue;
+                if (task.Done || task.Block == BlockIds.Air || !pending.Contains(task.Voxel)) continue;
                 float3 center = (float3)task.Voxel + 0.5f;
                 for (int f = 0; f < 6; f++)
                     if (!pending.Contains(task.Voxel + VoxelMath.FaceDirections[f]))

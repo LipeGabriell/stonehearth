@@ -98,13 +98,14 @@ namespace Hearth.Voxels.Tests
             }
         }
 
-        [Test]
-        public void BuildingView_TakesOffTheRoof_ThenTheWalls_ThenPutsThemBack()
+        [TestCase(Hearth.Voxels.Construction.SiteStatus.Complete)]
+        [TestCase(Hearth.Voxels.Construction.SiteStatus.Building)]
+        public void BuildingView_TakesOffTheRoof_ThenTheWalls_ThenPutsThemBack(Hearth.Voxels.Construction.SiteStatus status)
         {
             using var world = new Unity.Entities.World("BuildingView");
             EntityManager em = world.EntityManager;
             Entity site = em.CreateEntity(typeof(Hearth.Voxels.Construction.ConstructionSite));
-            em.SetComponentData(site, new Hearth.Voxels.Construction.ConstructionSite { Status = Hearth.Voxels.Construction.SiteStatus.Complete });
+            em.SetComponentData(site, new Hearth.Voxels.Construction.ConstructionSite { Status = status });
             DynamicBuffer<Hearth.Voxels.Construction.BuildTask> tasks = em.AddBuffer<Hearth.Voxels.Construction.BuildTask>(site);
             void Add(int y, Hearth.Voxels.Construction.BuildStage stage) =>
                 tasks.Add(new Hearth.Voxels.Construction.BuildTask { Voxel = new int3(5, y, 5), Block = BlockIds.Planks, Stage = stage, Done = true });

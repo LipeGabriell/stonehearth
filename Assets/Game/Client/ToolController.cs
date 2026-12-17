@@ -429,8 +429,8 @@ namespace Hearth.Client
                     }
                 }
                 else if (_hasHover && zone) PreviewZone(_hover.Voxel, _hover.Voxel);
-                if (_hasHover && zone) ZoneMarks.PlacementGrid(_hover.Voxel + new int3(0, 1, 0));
-                else if (_hasHover && Current == Tool.Roof &&
+                if (zone) return;
+                if (_hasHover && Current == Tool.Roof &&
                     ConstructionApi.RoofFootprint(Em, _hover.Voxel, out var coverMin, out var coverMax)) DrawRect(coverMin, coverMax);
                 else if (_hasHover) DrawRect(_hover.Voxel, _hover.Voxel);
                 return;
@@ -635,13 +635,11 @@ namespace Hearth.Client
                     // (The upper floor of a two-storey house on paper is not in the world: the ray is
                     // tried against where its floor will be; PageDown cuts the view to the floor below.)
                     int3 spot = feet;
-                    if (PartCatalog.CoinCost(PlaceKind) == 0 && UpperFloorPlanUnder(ray, out int3 upper)) spot = upper;
+                    if (PartCatalog.CoinCost(PlaceKind) == 0 && FloorPlanUnder(ray, out int3 upper)) spot = upper;
                     Entity planned = PartCatalog.CoinCost(PlaceKind) == 0 ? RoomPlanAt(spot) : Entity.Null;
-                    ZoneMarks.PlacementGrid(spot);
                     if (planned != Entity.Null)
                     {
                         ObjectArtRenderSystem.DrawPreview(PlaceKind, spot, Orientation, true);
-                        ShowPlacementBounds(spot, true);
                         if (m.leftButton.wasPressedThisFrame && !overUi)
                         {
                             History.Begin(Em);
@@ -668,7 +666,7 @@ namespace Hearth.Client
                     }
                     PlaceError can = MechanicsApi.CanPlace(Em, PlaceKind, feet, Orientation);
                     ObjectArtRenderSystem.DrawPreview(PlaceKind, feet, Orientation, can == PlaceError.None);
-                    ShowPlacementBounds(feet, can == PlaceError.None);
+                    if (can != PlaceError.None) ShowPlacementBounds(feet, false);
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
                         bool placed;
@@ -1630,7 +1628,7 @@ namespace Hearth.Client
 
         /// <summary>The cell on the (planned) upper floor of an unfinished two-storey house the ray
         /// reaches before anything solid, unless the view is cut below that floor.</summary>
-        bool UpperFloorPlanUnder(Ray ray, out int3 cell)
+        bool FloorPlanUnder(Ray ray, out int3 cell)
         {
             cell = default;
             if (Mathf.Abs(ray.direction.y) < 1e-4f) return false;
@@ -1640,9 +1638,10 @@ namespace Hearth.Client
             foreach (Entity e in all)
             {
                 BuildingSpec b = Em.GetComponentData<BuildingSpec>(e);
-                if (b.Storeys < 2 || Em.GetComponentData<ConstructionSite>(e).Status == SiteStatus.Complete) continue;
+                if (Em.GetComponentData<ConstructionSite>(e).Status == SiteStatus.Complete) continue;
                 RoomSpec r = b.Room;
-                int feetY = UpperFeet(r);
+                int feetY = b.Storeys >= 2 && (!ViewSlice.Active || ViewSlice.Level >= UpperFeet(r) - 1)
+                    ? UpperFeet(r) : r.Corner.y + 1;
                 if (ViewSlice.Active && ViewSlice.Level < feetY - 1) continue;
                 float t = (feetY - ray.origin.y) / ray.direction.y;
                 if (t <= 0f || t > reach || t >= best) continue;
