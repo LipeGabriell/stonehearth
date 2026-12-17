@@ -193,7 +193,34 @@ namespace Hearth.Voxels.Tests
                 }
                 yield return Frames(6);
             }
-            yield return Press(Private<Button[]>(GameUI.Instance, "_handles")[3]);
+            var up = Private<Button[]>(GameUI.Instance, "_handles")[3];
+            Vector2 start = up.worldBound.center;
+            void Pointer(EventType kind, Vector2 pos)
+            {
+                var source = new Event { type = kind, mousePosition = pos, button = 0 };
+                using EventBase evt = kind == EventType.MouseDown ? PointerDownEvent.GetPooled(source)
+                    : kind == EventType.MouseDrag ? PointerMoveEvent.GetPooled(source) : PointerUpEvent.GetPooled(source);
+                evt.target = up;
+                up.SendEvent(evt);
+            }
+            Pointer(EventType.MouseDown, start);
+            Assert.IsTrue(GameUI.Instance.DraggingDraft);
+            float scale = Private<Vector2>(GameUI.Instance, "_blocksPerPoint").magnitude;
+            Vector2 end = start - Vector2.up * (2 / scale); // Panel Y increases downwards.
+            Pointer(EventType.MouseDrag, end);
+            Assert.AreEqual(2, GameUI.Instance.DraftOffset(site).y);
+            Assert.AreEqual(room.Corner, _em.GetComponentData<BuildingSpec>(site).Room.Corner);
+            Pointer(EventType.MouseUp, end);
+            Assert.IsFalse(GameUI.Instance.DraggingDraft);
+            Assert.AreEqual(room.Corner.y + 2, _em.GetComponentData<BuildingSpec>(site).Room.Corner.y, ToolController.Instance.Message);
+            ToolController.Instance.UndoDraft();
+            Assert.AreEqual(room.Corner, _em.GetComponentData<BuildingSpec>(site).Room.Corner);
+            Pointer(EventType.MouseDown, start);
+            Pointer(EventType.MouseDrag, end);
+            GameUI.Instance.CancelDraftDrag();
+            Pointer(EventType.MouseUp, end);
+            Assert.AreEqual(room.Corner, _em.GetComponentData<BuildingSpec>(site).Room.Corner);
+            yield return Press(up);
             Assert.AreEqual(room.Corner.y + 1, _em.GetComponentData<BuildingSpec>(site).Room.Corner.y, ToolController.Instance.Message);
             yield return Press(handles.Q<Button>("turn-plus"));
             Assert.AreEqual(room.Size.yx, _em.GetComponentData<BuildingSpec>(site).Room.Size);

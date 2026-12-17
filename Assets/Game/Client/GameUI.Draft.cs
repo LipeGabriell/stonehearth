@@ -18,6 +18,85 @@ namespace Hearth.Client
         Entity _handleSite;
         uint _handleVersion;
 
+        Button _heldArrow;
+        int _pointer, _dragAxis, _dragSteps;
+        bool _movedArrow;
+        Vector2 _pressAt, _blocksPerPoint;
+        Entity _movingSite;
+        ConstructionRenderSystem _constructionView;
+
+        public bool DraggingDraft => _heldArrow != null;
+        public int3 DraftOffset(Entity site) => DraggingDraft && _movingSite == site ? _constructionView.Offset : int3.zero;
+
+        public void CancelDraftDrag()
+        {
+            if (!DraggingDraft) return;
+            var held = _heldArrow;
+            _heldArrow = null;
+            _constructionView.MovingSite = Entity.Null;
+            _constructionView.Offset = default;
+            if (held.HasPointerCapture(_pointer)) held.ReleasePointer(_pointer);
+            if (ToolController.Instance != null) ToolController.Instance.Message = "";
+        }
+
+        void TrackArrow(Vector2 at)
+        {
+            var movement = at - _pressAt;
+            if (!_movedArrow && movement.sqrMagnitude < 25) return;
+            _movedArrow = true;
+            int steps = Mathf.RoundToInt(Vector2.Dot(movement, _blocksPerPoint));
+            if (steps == _dragSteps) return;
+            _dragSteps = steps;
+            int3 offset = default;
+            offset[_dragAxis] = steps;
+            _constructionView.Offset = offset;
+            ToolController.Instance.Message = $"{"XYZ"[_dragAxis]} {steps:+0;-0;0} · Esc para cancelar";
+        }
+
+        void EnableArrowDrag(Button b, int axis, int sign)
+        {
+            b.RegisterCallback<PointerDownEvent>(e =>
+            {
+                if (e.button != 0 || DraggingDraft || ToolController.Instance == null) return;
+                _constructionView = Em.World.GetExistingSystemManaged<ConstructionRenderSystem>();
+                if (_constructionView == null) return;
+                e.StopImmediatePropagation();
+                _heldArrow = b;
+                _pointer = e.pointerId;
+                _dragAxis = axis;
+                _movingSite = _constructionView.MovingSite = _site;
+                _pressAt = e.position;
+                _movedArrow = false;
+                _dragSteps = 0;
+                Vector3 unit = Vector3.zero;
+                unit[axis] = 1;
+                Vector3 v = _camera.WorldToViewportPoint(_draftCenter + unit) - _camera.WorldToViewportPoint(_draftCenter);
+                Vector2 size = _tags.contentRect.size;
+                float span = new Vector2(v.x * size.x, v.y * size.y).magnitude;
+                _blocksPerPoint = _axisDirections[axis] / Mathf.Max(10f, span);
+                b.CapturePointer(_pointer);
+            }, TrickleDown.TrickleDown);
+            b.RegisterCallback<PointerMoveEvent>(e =>
+            {
+                if (b != _heldArrow || e.pointerId != _pointer) return;
+                TrackArrow(e.position);
+                e.StopImmediatePropagation();
+            }, TrickleDown.TrickleDown);
+            b.RegisterCallback<PointerUpEvent>(e =>
+            {
+                if (b != _heldArrow || e.pointerId != _pointer || e.button != 0) return;
+                e.StopImmediatePropagation();
+                TrackArrow(e.position);
+                int steps = _movedArrow ? _dragSteps : sign;
+                Entity site = _movingSite;
+                CancelDraftDrag();
+                if (steps != 0 && site == _site) ChangeDraft(axis, steps);
+            }, TrickleDown.TrickleDown);
+            b.RegisterCallback<PointerCaptureOutEvent>(e => { if (_heldArrow == b) CancelDraftDrag(); });
+            b.RegisterCallback<PointerCancelEvent>(e => { if (_heldArrow == b) CancelDraftDrag(); });
+            b.RegisterCallback<DetachFromPanelEvent>(_ => { if (_heldArrow == b) CancelDraftDrag(); });
+        }
+
         void ChangeDraft(int axis, int sign)
         {
             var tools = ToolController.Instance;
@@ -78,6 +157,8 @@ namespace Hearth.Client
             for (int i = 0; i < 6; i++)
             {
                 var b = _handles[i] = AxisButton(i / 2, i % 2 == 0 ? -1 : 1);
+                EnableArrowDrag(b, i / 2, i % 2 == 0 ? -1 : 1);
+                b.tooltip = "Arraste para mover ou clique para avançar um bloco.";
                 b.style.position = Position.Absolute;
                 _draftHandles.Add(b);
             }
@@ -137,6 +218,7 @@ namespace Hearth.Client
             if (_windowKind != "obra" || !WindowOpen || !_camera || !Em.HasComponent<ConstructionSite>(_site)
                 || !Em.GetComponentData<ConstructionSite>(_site).Draft || Em.GetComponentData<ConstructionSite>(_site).Refund)
             {
+                CancelDraftDrag();
                 if (_draftHandles != null) _draftHandles.style.display = DisplayStyle.None;
                 return;
             }
@@ -152,9 +234,11 @@ namespace Hearth.Client
                 _handleSite = _site;
                 _handleVersion = version;
             }
-            Vector3 screen = _camera.WorldToScreenPoint(_draftCenter);
+            if (DraggingDraft && _movingSite != _site) CancelDraftDrag();
+            Vector3 center = _draftCenter + (Vector3)(float3)DraftOffset(_site);
+            Vector3 screen = _camera.WorldToScreenPoint(center);
             if (screen.z <= 0) { _draftHandles.style.display = DisplayStyle.None; return; }
-            Vector3 view = _camera.WorldToViewportPoint(_draftCenter);
+            Vector3 view = _camera.WorldToViewportPoint(center);
             var area = _tags.contentRect;
             Vector2 at = new Vector2(view.x * area.width, (1 - view.y) * area.height);
             at.x = Mathf.Clamp(at.x, 135, Mathf.Max(135, area.width - 135));
@@ -166,7 +250,7 @@ namespace Hearth.Client
             {
                 Vector3 step = Vector3.zero;
                 step[axis] = 1;
-                Vector3 d = _camera.WorldToScreenPoint(_draftCenter + step) - screen;
+                Vector3 d = _camera.WorldToScreenPoint(center + step) - screen;
                 Vector2 dir = new Vector2(d.x, -d.y).normalized;
                 if (dir.sqrMagnitude < 0.1f) dir = Vector2.up;
                 if ((_axisDirections[axis] - dir).sqrMagnitude > 0.00001f) _draftHandles.MarkDirtyRepaint();

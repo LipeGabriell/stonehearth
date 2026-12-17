@@ -21,6 +21,10 @@ namespace Hearth.Voxels.Construction
         Material _draft;
         EntityQuery _sites;
 
+        // Pointer drags only translate the ghost. The ECS plan stays unchanged until release.
+        public Entity MovingSite;
+        public int3 Offset;
+
         public bool TryGetPreview(Entity site, out Mesh mesh)
         {
             bool found = _meshes.TryGetValue(site, out var entry);
@@ -68,7 +72,8 @@ namespace Hearth.Voxels.Construction
                     _meshes[entity] = entry;
                 }
                 if (entry.Mesh.vertexCount > 0)
-                    Graphics.RenderMesh(site.Draft ? draftParams : renderParams, entry.Mesh, 0, Matrix4x4.identity);
+                    Graphics.RenderMesh(site.Draft ? draftParams : renderParams, entry.Mesh, 0,
+                        site.Draft && entity == MovingSite ? Matrix4x4.Translate((float3)Offset) : Matrix4x4.identity);
             }
 
             _gone.Clear();

@@ -249,6 +249,12 @@ namespace Hearth.Client
             }
             if (!GameBootstrap.Playing) return;
             if (k == null || m == null) return;
+            if (GameUI.Instance != null && GameUI.Instance.DraggingDraft)
+            {
+                if (k.escapeKey.wasPressedThisFrame || m.rightButton.wasPressedThisFrame ||
+                    (k.ctrlKey.isPressed && k.zKey.wasPressedThisFrame)) GameUI.Instance.CancelDraftDrag();
+                return;
+            }
             HoverVillager = GameUI.PointerOverUI || _camera == null ? Entity.Null : VillagerAt(m.position.ReadValue());
 
             // Esc closes an open window or submenu first, like any other game window.
@@ -1642,7 +1648,10 @@ namespace Hearth.Client
             using var all = q.ToEntityArray(Unity.Collections.Allocator.Temp);
             foreach (Entity e in all)
                 foreach (SiteFixture f in Em.GetBuffer<SiteFixture>(e))
-                    if (!ViewSlice.HidesThingAt(f.Anchor.y)) ObjectArtRenderSystem.DrawPreview(f.Kind, f.Anchor, f.Orientation, true);
+                {
+                    int3 anchor = f.Anchor + (GameUI.Instance != null ? GameUI.Instance.DraftOffset(e) : int3.zero);
+                    if (!ViewSlice.HidesThingAt(anchor.y)) ObjectArtRenderSystem.DrawPreview(f.Kind, anchor, f.Orientation, true);
+                }
         }
 
         public readonly DraftHistory History = new();

@@ -7,7 +7,7 @@
 - Clique na planta em modo Selecionar. Cada seta move um bloco no eixo indicado. Os botões dourados giram 90° para cada lado. A ficha lateral repete os comandos. Só funciona antes de confirmar a obra.
 - Ao mover, o jogo recalcula fundações, preserva a orientação relativa de paredes, aberturas e móveis e rejeita destinos sem apoio ou ocupados por outra obra.
 - Passaram 42 testes de construção, mecânica, aldeões, cômodos e salvamento em EditMode. Em PlayMode, o teste abriu a ficha, acionou Y+, girou, desfez com Ctrl+Z e fechou a ficha.
-- Ainda falta avaliar em partida longa casas com paredes compartilhadas, encostas profundas e rotas de acesso. A edição funciona por clique. Arrastar setas continuamente fica para outra etapa.
+- Ainda falta avaliar em partida longa casas com paredes compartilhadas, encostas profundas e rotas de acesso. As setas sobre a planta aceitam clique e arraste contínuo com encaixe por bloco. Solte para confirmar, Esc para cancelar e Ctrl+Z para desfazer o deslocamento inteiro.
 
 ## Ameaça e mineração
 
