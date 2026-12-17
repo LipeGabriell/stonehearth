@@ -63,6 +63,18 @@ namespace Hearth.Village
                 Text = "Uma cidade amiga quer um baú bem feito para o casamento da filha do moleiro, e paga bem.",
                 Choices = new[] { new Choice { Label = "Aceitar o pedido (1 baú, 80 moedas, 5 dias)" }, new Choice { Label = "Recusar com jeito" } },
             },
+            new Def
+            {
+                Title = "A última carga de Cora",
+                Text = "“Vou passar pela vila amanhã. Hoje ainda cabe uma entrega. O que deixo junto à bandeira?”",
+                Choices = new[] { new Choice { Label = "6 toras para a obra" }, new Choice { Label = "8 pães para a vila" } },
+            },
+            new Def
+            {
+                Title = "Uma roda partida",
+                Text = "Cora voltou a pé. “A roda da carroça rachou na curva. Com 3 toras eu consigo chegar à feira.”",
+                Choices = new[] { new Choice { Label = "Trocar 3 toras por 12 moedas" }, new Choice { Label = "Guardar a madeira" } },
+            },
         };
 
         static double Now(EntityManager em) => em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
@@ -90,7 +102,12 @@ namespace Hearth.Village
             0 => Day(em) >= 3 && AnyTown(em) != Entity.Null,
             1 => TownRanks.Of(em).Rank >= 1,
             2 => Day(em) >= 6,
-            _ => FriendlyTown(em, 0.5f) != Entity.Null,
+            3 => FriendlyTown(em, 0.5f) != Entity.Null,
+            4 => Day(em) == 1 && em.HasComponent<ColonyBanner>(Colony.Ensure(em))
+                && em.GetComponentData<WorldTime>(Colony.Ensure(em)).Hour >= 9,
+            5 => Day(em) == 2 && (Of(em).Seen & (1 << 4)) != 0
+                && em.GetComponentData<WorldTime>(Colony.Ensure(em)).Hour >= 9,
+            _ => false,
         };
 
         public static EncounterState Of(EntityManager em)
@@ -140,7 +157,26 @@ namespace Hearth.Village
             if (s.Pending == 0) return false;
             int which = s.Pending - 1;
             Entity colony = Colony.Ensure(em);
-            if (choice == 0)
+            if ((uint)choice >= All[which].Choices.Length) return false;
+            if (which == 4)
+            {
+                int3 cell = em.GetComponentData<ColonyBanner>(colony).Cell;
+                bool timber = choice == 0;
+                StockpileOps.Drop(em, timber ? Item.Log : Item.Bread, timber ? 6 : 8, cell);
+                ColonyLog.Post(em, timber ? "Cora deixou 6 toras junto à bandeira." : "Cora deixou 8 pães junto à bandeira.", MessageKind.Trade, cell);
+            }
+            else if (which == 5)
+            {
+                if (choice == 0)
+                {
+                    if (!Trade.TakeFromStock(em, Item.Log, 3)) { why = "junte 3 toras no estoque"; return false; }
+                    Treasury money = em.GetComponentData<Treasury>(colony);
+                    money.Coins += 12;
+                    em.SetComponentData(colony, money);
+                    ColonyLog.Post(em, "Cora consertou a roda e pagou 12 moedas.", MessageKind.Trade);
+                }
+            }
+            else if (choice == 0)
             {
                 switch (which)
                 {

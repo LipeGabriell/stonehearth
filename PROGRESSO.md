@@ -1,5 +1,11 @@
 # Acompanhamento do Aconchego
 
+## No projeto Unity · depois do último executável
+
+- [x] `b802498` · Pausar mantém o progresso e protege a obra ao descartar plantas. A ficha mostra estoque e custo quando falta material. 35 testes passaram em EditMode.
+- [x] `1ebf1de` · Setas ao lado do retrato percorrem os moradores em ordem alfabética. Avançar e voltar passaram em PlayMode. Captura conferida em 1600 × 900.
+- [x] Cora chega a partir das 9h do primeiro dia com 6 toras ou 8 pães. No segundo dia, a partir das 9h, pede 3 toras do estoque por 12 moedas. Dá para recusar sem penalidade.
+
 ## Disponível para testar
 
 **Windows · 17/12/2026** — [Aconchego.exe](Builds/TesteConstrucao/Aconchego.exe) na máquina local. Perfil Final, 113 MB, código do commit `188c607`. Mantenha os arquivos vizinhos ao executável. A build não está no Git. A inicialização em segundo plano permaneceu ativa por 18 segundos sem exceção no log. Falta uma partida manual completa.
@@ -44,8 +50,8 @@ Use `-Listar` para conferir os filtros sem abrir o Unity. A rodada de 80 testes 
 
 ## Próximas etapas
 
-1. Testar uma casa irregular, duas casas geminadas, expansão de uma obra concluída e controles em telas menores.
-2. Medir construção, busca de materiais e rotas simultâneas na cidade grande.
+1. Jogar os dois primeiros dias até a primeira casa. Conferir se o jogador entende quando faltam materiais, acesso ou mão de obra. Testar uma casa irregular, duas casas geminadas, expansão de uma obra concluída e controles em telas menores.
+2. Revisar as demais telas, começando pelos avisos e ações desabilitadas. Medir construção, busca de materiais e rotas simultâneas na cidade grande.
 3. Completar o ciclo de caravanas e os eventos territoriais. Revisar governo e gargalos de produção antes de ampliar as regiões fantásticas.
 
 ## Escopo dos horizontes

@@ -96,6 +96,40 @@ namespace Hearth.Voxels.Tests
             }
         }
 
+        [TestCase(0, Item.Log, 6)]
+        [TestCase(1, Item.Bread, 8)]
+        public void CoraVisitsTwice(int choice, Item item, int count)
+        {
+            using var world = new Unity.Entities.World("Cora");
+            var em = world.EntityManager;
+            Entity colony = Colony.Ensure(em);
+            int3 cell = new int3(10, 5, 10);
+            em.AddComponentData(colony, new ColonyBanner { Cell = cell });
+            em.SetComponentData(colony, new WorldTime { Seconds = WorldTime.DayLength * 0.4 });
+            Encounters.Update(em);
+            Assert.AreEqual(5, Encounters.Of(em).Pending);
+            Assert.IsTrue(Encounters.Choose(em, choice, out _));
+            Assert.IsFalse(Encounters.Choose(em, choice, out _));
+            using var q = em.CreateEntityQuery(typeof(GroundItem));
+            GroundItem gift = q.GetSingleton<GroundItem>();
+            Assert.AreEqual(item, gift.Item);
+            Assert.AreEqual(count, gift.Count);
+            Assert.AreEqual(cell, gift.Cell);
+            em.SetComponentData(colony, new WorldTime { Seconds = WorldTime.DayLength * 1.4 });
+            Encounters.Update(em);
+            Assert.AreEqual(6, Encounters.Of(em).Pending);
+            int coins = em.GetComponentData<Treasury>(colony).Coins;
+            Entity pile = StockpileOps.Create(em, cell, new int2(3, 3));
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Log, 2);
+            Assert.IsFalse(Encounters.Choose(em, 0, out _));
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Log, 1);
+            Assert.IsTrue(Encounters.Choose(em, choice, out _));
+            Assert.AreEqual(coins + (choice == 0 ? 12 : 0), em.GetComponentData<Treasury>(colony).Coins);
+            Assert.AreEqual(choice == 0 ? 0 : 3, StockpileOps.Count(em.GetBuffer<StockpileSlot>(pile), Item.Log));
+            Encounters.Update(em);
+            Assert.AreEqual(0, Encounters.Of(em).Pending);
+        }
+
         [Test]
         public void AnEncounter_ComesOnceInItsMoment_AndEachChoiceDoesWhatItSays()
         {
