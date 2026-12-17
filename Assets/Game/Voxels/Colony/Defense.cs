@@ -227,6 +227,39 @@ namespace Hearth.Village
 
     public static class Defense
     {
+        public static bool FacesThreat(EntityManager em, Entity v)
+        {
+            var who = em.GetComponentData<Villager>(v);
+            return Professions.Fights(who.Profession) || (!em.HasComponent<Child>(v) && who.Stats.Courage >= 50);
+        }
+
+        public static void WarnVictim(EntityManager em, Entity v, float3 enemy, string attacker, double now)
+        {
+            var body = em.GetComponentData<VillagerBody>(v);
+            if (now < body.ThreatUntil)
+            {
+                body.ThreatUntil = now + 15;
+                em.SetComponentData(v, body);
+                return;
+            }
+            body.ThreatUntil = now + 15;
+            em.SetComponentData(v, body);
+            bool fights = FacesThreat(em, v);
+            var name = em.GetComponentData<Villager>(v).Name;
+            ColonyLog.Attack(em, $"{name} está sob ataque de {attacker}! " + (fights ? "Vai reagir." : "Vai tentar fugir."), body.Feet, v);
+            if (fights) return;
+            var sim = em.World.GetExistingSystemManaged<VillagerSystem>();
+            if (sim == null) return;
+            var reader = VoxelReader.Create(em);
+            float2 away = math.normalizesafe(body.Position.xz - enemy.xz, new float2(1, 0));
+            for (int distance = 10; distance >= 3; distance -= 2)
+                if (Nav.TryStandNear(ref reader, body.Feet.xz + (int2)math.round(away * distance), body.Feet.y, 2, out var goal))
+                {
+                    sim.OrderMove(v, goal);
+                    return;
+                }
+        }
+
         public static DefenseRules Rules(EntityManager em)
         {
             Entity colony = Colony.Ensure(em);
@@ -621,7 +654,13 @@ namespace Hearth.Village
             OrcCamp camp = em.GetComponentData<OrcCamp>(colony);
             float hour = WorldTime.DayLength / 24f;
             bool hasWarning = em.HasComponent<RaidWarning>(colony);
-            double firstArrival = (rules.Difficulty == Difficulty.Challenging ? 18 : 21) * hour;
+            double firstArrival = WorldTime.DayLength + (rules.Difficulty == Difficulty.Challenging ? 12 : 18) * hour;
+            // A sighting or new road must not bypass the opening grace period.
+            if (camp.Raids == 0 && !hasWarning && camp.Provoked && camp.NextRaid < firstArrival)
+            {
+                camp.NextRaid = firstArrival;
+                em.SetComponentData(colony, camp);
+            }
             if (camp.Built && camp.Raids == 0 && camp.NextRaid == 0 && !camp.Provoked && !hasWarning
                 && now >= firstArrival - Combat.WarningHours * hour)
             {
@@ -638,7 +677,7 @@ namespace Hearth.Village
                 var w = new RaidWarning
                 {
                     ArriveAt = math.max(camp.NextRaid, now + warn),
-                    Strength = Combat.Strength(camp.Raids, rules.Difficulty),
+                    Strength = camp.Raids == 0 ? 1 : Combat.Strength(camp.Raids, rules.Difficulty),
                     Chief = (camp.Raids + 1) % 3 == 0,
                 };
                 em.AddComponentData(colony, w);
@@ -712,8 +751,8 @@ namespace Hearth.Village
                 captor |= kind == RaiderKind.Captor;
                 Spawn(start, kind);
             }
-            ColonyLog.Post(em, captor ? "Os orcs chegaram, e um deles é sequestrador: não deixe ninguém caído sem proteção!"
-                                      : "Os orcs chegaram! Eles querem o que está nas pilhas.", MessageKind.Danger, start);
+            ColonyLog.Attack(em, w.Chief ? "O chefe orc chegou! Proteja o estandarte." : captor ? "Os orcs chegaram, e um deles é sequestrador: não deixe ninguém caído sem proteção!"
+                                      : "Orcs à vista! Proteja os estoques.", start);
             return true;
         }
 
@@ -960,6 +999,16 @@ namespace Hearth.Village
                 if (d <= bestD && em.Exists(p.v) && !em.HasComponent<KnockedOut>(p.v)) { bestD = d; best = p.v; }
             }
             if (best == Entity.Null) return;
+            var civilian = em.GetComponentData<Villager>(best);
+            if (!Professions.Fights(civilian.Profession))
+            {
+                if (Defense.FacesThreat(em, best))
+                {
+                    r.Health -= Combat.Hit(0.65f, Combat.RaiderDefense(r.Kind)) * dt;
+                    r.StruckBy = best;
+                }
+                Defense.WarnVictim(em, best, r.Position, "um orc", now);
+            }
             FaceAndStrike(ref r, em.GetComponentData<VillagerBody>(best).Position, now);
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(best);
             n.Health -= Combat.WoundRate(Combat.RaiderAttack(r.Kind), 1f, em.GetComponentData<Villager>(best).Stats.MaxHealth) * dt;

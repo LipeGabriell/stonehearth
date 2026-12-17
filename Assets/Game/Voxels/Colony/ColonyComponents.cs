@@ -722,6 +722,7 @@ namespace Hearth.Village
         public double Time;
         public MessageKind Kind;
         public bool HasAt;
+        public bool PauseOnArrival;
         public int3 At;
         /// <summary>Villager.Id of who it is about; 0 for nobody (ids are saved, entities are not).</summary>
         public int Who;
@@ -730,6 +731,17 @@ namespace Hearth.Village
     public static class ColonyLog
     {
         public const int Capacity = 40;
+
+        public static void Attack(EntityManager em, string text, int3 at, Entity victim = default)
+        {
+            Post(em, text, MessageKind.Danger, at, victim);
+            using var q = em.CreateEntityQuery(typeof(ColonyMessage));
+            if (q.IsEmpty) return;
+            var log = em.GetBuffer<ColonyMessage>(q.GetSingletonEntity());
+            var msg = log[log.Length - 1];
+            msg.PauseOnArrival = true;
+            log[log.Length - 1] = msg;
+        }
 
         public static void Post(EntityManager em, string text) => Post(em, text, MessageKind.Info);
 

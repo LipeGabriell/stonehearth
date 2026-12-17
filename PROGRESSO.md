@@ -6,13 +6,13 @@ Antes de avançar nos sistemas maiores dos horizontes, acompanhar aqui os proble
 
 - [x] Controle direto pela ficha em “Ir até…”. Um combatente próximo socorre a carroça. A ordem respeita o acesso e preserva sono, refeições, atendimento, comércio na barraca e fabricação em andamento. Passaram 13 testes de deslocamento e postos.
 - [x] Construção · melhorar material e faces do projeto, eliminar cintilação no chão, aplicar V antes e durante a obra, conferir espaço de móveis desenhados e limpar a marcação sob objetos e zonas.
-- [ ] Ataques · adiar a primeira incursão, reduzir pressão inicial, destacar a chegada e explicar a derrota.
+- [x] Primeiro ataque adiado para o dia 2, com pausa e aviso de chegada. Só o chefe pode tomar o estandarte e causar a derrota.
 - [ ] Estoques e baús · organizar e agrupar pilhas, transportar até cinco unidades por tipo e avaliar até três tipos por viagem.
 - [ ] Prioridades · selecionar coleta em área, interromper trabalho comum em segurança e permitir priorizar obra, instalação, produção e socorro.
 - [x] Móveis de projeto já entram na fila de produção ao confirmar a casa. Verificação de paredes, portas, janelas e peças vizinhas. Passaram 35 testes de obras e produção.
 - [ ] Móveis restantes e bancadas · transformar colocação em pedido de fabricação pelo profissional e instalação da peça pronta. Conferir bancadas e evitar dependência circular da primeira bancada.
 - [ ] Mineração · reduzir frequência, tamanho e rendimento dos veios, inclusive cobre e carvão.
-- [ ] Lobos · afastamento entre mordidas, aviso vermelho com pausa no primeiro ataque, autodefesa e fuga conforme coragem.
+- [x] Lobos recuam entre mordidas. Moradores reagem com coragem a partir de 50 ou tentam fugir. Um aviso vermelho pausa a simulação no início da agressão. Falta testar o aviso em uma partida longa.
 - [ ] Retomar horizontes maiores depois da fila, com validação por etapa.
 
 ## Horizonte 2 · Transporte dos postos
@@ -32,7 +32,7 @@ Antes de avançar nos sistemas maiores dos horizontes, acompanhar aqui os proble
 
 ## Ameaça e mineração
 
-- O primeiro ataque orc sai de um acampamento ativo no dia 1. Horário alvo de 21h no Normal e 18h no Desafiador, com pelo menos 6 h de aviso. O modo Pacífico não gera o ataque. Os seguintes voltam a responder a avistamentos. Com estoque vazio, os orcs avançam até o estandarte antes de recuar.
+- O primeiro ataque sai de um acampamento ativo no dia 2, com um orc. Horário alvo de 18h no Normal e 12h no Desafiador, com pelo menos 6 h de aviso. Avisos ativos de saves antigos mantêm o prazo. O modo Pacífico não gera o ataque. Os seguintes voltam a responder a avistamentos. Com estoque vazio, os orcs avançam até o estandarte antes de recuar.
 - A mineração testa mais pontos de trabalho por camada. Andaimes podem ligar patamares intermediários e uma base inacessível volta a ser considerada quando o terreno pode ter mudado.
 - 11 testes de ataque, mineração, construção e save passaram no Unity. Depois, 9 testes confirmaram o ataque com estoque cheio ou vazio e a persistência do estado de defesa.
 

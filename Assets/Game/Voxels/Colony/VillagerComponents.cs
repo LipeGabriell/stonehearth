@@ -300,6 +300,7 @@ namespace Hearth.Village
         public float Heading;
         /// <summary>Walking animation phase.</summary>
         public float Walk;
+        public double ThreatUntil;
         public bool Sleeping;
         public bool Working;
 

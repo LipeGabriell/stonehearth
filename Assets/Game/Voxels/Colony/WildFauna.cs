@@ -31,7 +31,7 @@ namespace Hearth.Village
         public float MaxHealth;
         public int2 HomeRegion;
         public float3 WanderTarget, Den;
-        public double NextDecision, NextWarning;
+        public double NextDecision, NextWarning, NextBite, BackOffUntil;
         public float AtPen;
     }
 
@@ -205,7 +205,20 @@ namespace Hearth.Village
                     a.NextWarning = Now + 30;
                     result.Warn = true;
                 }
-                if (close)
+                if (!huntingStock && a.Kind == WildAnimalKind.Wolf)
+                {
+                    float3 away = math.normalizesafe(a.Position - nearest.At, new float3(1,0,0));
+                    if (close && Now >= a.NextBite)
+                    {
+                        result.Hurt = nearest.Id;
+                        a.NextBite = Now + 2.4;
+                        a.BackOffUntil = Now + 0.65;
+                    }
+                    if (Now < a.BackOffUntil) a.WanderTarget = a.Position + away * 2.5f;
+                    else if (Now < a.NextBite) a.WanderTarget = nearest.At + away * 2.6f;
+                    else if (!close) a.WanderTarget = nearest.At + away * 1.1f;
+                }
+                else if (close)
                 {
                     if (!huntingStock) result.Hurt = nearest.Id;
                     else if ((a.AtPen += Dt) >= 10f) { result.Livestock = victim.Id; a.AtPen = 0; }
@@ -450,8 +463,16 @@ namespace Hearth.Village
                 Entity v = ev.Hurt;
                 if (v == Entity.Null || em.HasComponent<KnockedOut>(v)) continue;
                 VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
-                int maxHp = em.GetComponentData<Villager>(v).Stats.MaxHealth;
-                n.Health = math.max(0.1f, n.Health - Combat.WoundRate(a.Kind == WildAnimalKind.Bear ? 2.5f : 1.5f, 1f, maxHp) * dt);
+                var who = em.GetComponentData<Villager>(v);
+                bool bear = a.Kind == WildAnimalKind.Bear;
+                Defense.WarnVictim(em, v, a.Position, bear ? "um urso" : "um lobo", now);
+                float exposure = bear ? dt : 1.8f;
+                if (!Professions.Fights(who.Profession) && who.Profession != Profession.Trapper && Defense.FacesThreat(em, v))
+                {
+                    a.Health -= 0.65f * exposure;
+                    em.SetComponentData(e, a);
+                }
+                n.Health = math.max(0.1f, n.Health - Combat.WoundRate(bear ? 2.5f : 1.5f, 1f, who.Stats.MaxHealth) * exposure);
                 em.SetComponentData(v, n);
                 if (n.Health <= 0.1f) Defense.KnockDown(em, v, now);
             }

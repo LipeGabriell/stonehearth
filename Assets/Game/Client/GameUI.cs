@@ -889,6 +889,52 @@ namespace Hearth.Client
 
         bool _defeatShown;
 
+        VisualElement _dangerCard;
+
+        void UpdateAttackNotice()
+        {
+            Entity colony = Colony.Ensure(Em);
+            if (Paused || !Em.HasBuffer<ColonyMessage>(colony)) return;
+            var log = Em.GetBuffer<ColonyMessage>(colony);
+            for (int i = log.Length - 1; i >= 0; i--)
+            {
+                var message = log[i];
+                if (!message.PauseOnArrival) continue;
+                message.PauseOnArrival = false;
+                log[i] = message;
+                if (Em.GetComponentData<WorldTime>(colony).Seconds - message.Time > 10) continue;
+                _dangerCard?.RemoveFromHierarchy();
+                SetSpeed(0f);
+                var card = _dangerCard = Cozy.Panel(new VisualElement(), 14f);
+                card.style.position = Position.Absolute;
+                card.style.top = 76;
+                card.style.left = Length.Percent(50);
+                card.style.translate = new Translate(Length.Percent(-50), 0);
+                card.style.width = 420;
+                card.style.backgroundColor = (Color)new Color32(123, 39, 35, 255);
+                card.Add(Cozy.Txt("PERIGO   ·   Jogo pausado", 13, Cozy.Mel));
+                card.Add(Cozy.Txt(message.Text.ToString(), 16, Cozy.Creme, wrap: true));
+                var actions = Cozy.Row(0);
+                actions.Add(Cozy.Button("Ver no mapa", () =>
+                {
+                    CloseWindow();
+                    Rig?.MoveTo((float3)message.At + 0.5f);
+                    card.RemoveFromHierarchy();
+                }, Cozy.Honey, 12));
+                if (message.Who > 0)
+                    actions.Add(Cozy.Button("Ver morador", () =>
+                    {
+                        Entity v = ColonyLog.Find(Em, message.Who);
+                        if (v != Entity.Null) OpenSheet(v);
+                        card.RemoveFromHierarchy();
+                    }, Cozy.CreamDark, 12));
+                actions.Add(Cozy.Button("Continuar", () => { card.RemoveFromHierarchy(); SetSpeed(1f); }, Cozy.CreamDark, 12));
+                card.Add(actions);
+                _hud.Add(card);
+                return;
+            }
+        }
+
         void ShowDefeat()
         {
             _defeatShown = true;
@@ -1138,6 +1184,7 @@ namespace Hearth.Client
 
         void SetSpeed(float scale)
         {
+            if (scale > 0f) _dangerCard?.RemoveFromHierarchy();
             if (scale > 0f && Em.HasComponent<ColonyDefeat>(Colony.Ensure(Em))) return;
             // Colony systems use ColonyClock; Unity's animation, physics and ambient effects use
             // scaled frame time. Keep both clocks in step so Pause really freezes the whole scene.
@@ -1177,6 +1224,7 @@ namespace Hearth.Client
             if (world == null) return;
             if (_defeatShown) return;
             if (Em.HasComponent<ColonyDefeat>(Colony.Ensure(Em))) { ShowDefeat(); return; }
+            UpdateAttackNotice();
             using (s_tagsMarker.Auto()) UpdateNameTags();
             using (s_balloonsMarker.Auto()) UpdateBalloons();
             using (s_marksMarker.Auto()) UpdateTaskMarks();

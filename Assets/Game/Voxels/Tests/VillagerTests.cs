@@ -430,6 +430,31 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void Wolf_BitesBacksOffAndWarnsOnce()
+        {
+            int3 at = new int3(24, Floor, 24);
+            RaidWorld(at);
+            Entity v = Villager(at);
+            var who = _em.GetComponentData<Villager>(v);
+            who.Stats.Spirit = 6;
+            _em.SetComponentData(v, who);
+            var sim = _world.CreateSystemManaged<WildFaunaSystem>();
+            var wolf = _em.CreateEntity(typeof(WildAnimal));
+            _em.SetComponentData(wolf, new WildAnimal { Kind = WildAnimalKind.Wolf, Health = 10, MaxHealth = 10,
+                Position = VillagerBody.Centre(at) + new float3(1,0,0) });
+            sim.Update();
+            float hp = _em.GetComponentData<VillagerNeeds>(v).Health;
+            var animal = _em.GetComponentData<WildAnimal>(wolf);
+            Assert.Less(animal.Health, 10);
+            Assert.Greater(math.distance(animal.Position, VillagerBody.Centre(at)), 1f);
+            sim.Update();
+            Assert.AreEqual(hp, _em.GetComponentData<VillagerNeeds>(v).Health);
+            int warnings = 0;
+            foreach (var m in _em.GetBuffer<ColonyMessage>(Colony.Ensure(_em))) if (m.PauseOnArrival) warnings++;
+            Assert.AreEqual(1, warnings);
+        }
+
+        [Test]
         public void WolvesTakeExposedStockOnceButRespectTheShepherd()
         {
             var at = new int3(24, Floor, 24);
@@ -2215,9 +2240,9 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(1, results[1].Capped);
         }
 
-        [TestCase(Difficulty.Normal, 21, 1)]
-        [TestCase(Difficulty.Challenging, 18, 2)]
-        public void TheFirstOrcRaidArrivesOnDayOneWithoutASighting(Difficulty difficulty, int arrival, int attackers)
+        [TestCase(Difficulty.Normal, 42, 1)]
+        [TestCase(Difficulty.Challenging, 36, 1)]
+        public void TheFirstOrcRaidArrivesOnDayTwoWithoutASighting(Difficulty difficulty, int arrival, int attackers)
         {
             if (difficulty == Difficulty.Challenging) Stock(Item.Log, 8);
             int3 banner = new int3(25, Floor, 23);
@@ -2226,6 +2251,10 @@ namespace Hearth.Voxels.Tests
             Defense.SetRules(_em, new DefenseRules { Difficulty = difficulty });
             _em.AddComponentData(colony, new OrcCamp { Built = true, RequestedLoad = true, Location = new int2(42, 25) });
             double hour = WorldTime.DayLength / 24.0;
+            _em.SetComponentData(colony, new WorldTime { Seconds = 21 * hour });
+            raids.Update();
+            Assert.IsFalse(_em.HasComponent<RaidWarning>(colony));
+            Assert.IsFalse(Defense.RaidersAround(_em));
             _em.SetComponentData(colony, new WorldTime { Seconds = (arrival - Combat.WarningHours) * hour });
             raids.Update();
             Assert.AreEqual(arrival * hour, _em.GetComponentData<RaidWarning>(colony).ArriveAt);
