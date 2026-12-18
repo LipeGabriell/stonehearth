@@ -683,12 +683,23 @@ namespace Hearth.Village
                 using var raiders = q.ToEntityArray(Allocator.Temp);
                 using var tq = em.CreateEntityQuery(typeof(VillagerTask), typeof(Villager));
                 using var tasks = tq.ToComponentDataArray<VillagerTask>(Allocator.Temp);
+                using var pq = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>(), ComponentType.Exclude<Away>());
+                using var people = pq.ToComponentDataArray<VillagerBody>(Allocator.Temp);
                 foreach (Entity r in raiders)
                 {
                     if (em.HasComponent<OrcPatrol>(r)) continue;
                     Raider raider = em.GetComponentData<Raider>(r);
                     float3 rp = raider.Position;
-                    if (_defense.Stance == Stance.Defensive && math.distance(rp, (float3)rally) > HoldRadius + 6f) continue;
+                    if (_defense.Stance == Stance.Defensive && math.distance(rp, (float3)rally) > HoldRadius + 6f
+                        && raider.Carrying == Entity.Null && raider.LootCount == 0)
+                    {
+                        // Holding the rally point is not watching a neighbour be beaten: an orc
+                        // on top of anyone in the village is theirs to stop, wherever that is.
+                        bool onSomeone = false;
+                        foreach (VillagerBody body in people)
+                            if (math.distancesq(body.Position, rp) <= ProtectRadius * ProtectRadius && math.distancesq(body.Position, at) > 0.01f) { onSomeone = true; break; }
+                        if (!onSomeone) continue;
+                    }
                     float d = math.distancesq(rp, at);
                     int takenBy = 0;
                     foreach (VillagerTask t in tasks) if (t.Kind == TaskKind.Defend && t.Entity == r) takenBy++;
@@ -719,6 +730,8 @@ namespace Hearth.Village
 
         /// <summary>How far a defensive fighter strays from the rally point.</summary>
         public const float HoldRadius = 8f;
+        /// <summary>An orc this near a villager is engaged even by fighters holding the rally point.</summary>
+        public const float ProtectRadius = 9f;
 
         /// <summary>A fighter walking at an orc follows it: in reach, they stop to fight (false);
         /// when the orc has moved on from where the walk leads, the walk turns after it.</summary>

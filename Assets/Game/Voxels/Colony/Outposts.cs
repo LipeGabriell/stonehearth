@@ -14,7 +14,11 @@ namespace Hearth.Village
     {
         public float Health, Heading;
         public double LastHit, StrikeUntil;
-        public static float3 Position(int3 cell) => VillagerBody.Centre(cell) + new float3(0,0,0.9f);
+        // Two blocks off the cart whichever way it heads (its shaft reaches 1.2): nothing overlaps.
+        public static float3 Position(int3 cell) => VillagerBody.Centre(cell) + new float3(0,0,2f);
+
+        // Where a helper stands: beside the orc, within a blade's reach, clear of the cart.
+        static readonly int3[] HelpSpots = { new int3(1,0,3), new int3(-1,0,3), new int3(0,0,3) };
 
         public static Entity SendHelp(EntityManager em, int3 cell)
         {
@@ -35,7 +39,22 @@ namespace Hearth.Village
                 best = e;
                 distance = d;
             }
-            return best != Entity.Null && system.OrderMove(best, cell, true) ? best : Entity.Null;
+            if (best == Entity.Null) return Entity.Null;
+            VoxelReader reader = VoxelReader.Create(em);
+            int3 stand = cell;
+            bool found = false;
+            foreach (int3 spot in HelpSpots)
+            {
+                for (int dy = 0; dy <= 2 && !found; dy++)
+                {
+                    int3 feet = cell + spot + new int3(0, dy == 2 ? -1 : dy, 0);
+                    if (!Nav.IsStandable(ref reader, feet)) continue;
+                    stand = feet;
+                    found = true;
+                }
+                if (found) break;
+            }
+            return system.OrderMove(best, stand, true) ? best : Entity.Null;
         }
 
         public static bool Dangerous(EntityManager em, Entity colony, int3 cell)
@@ -74,7 +93,8 @@ namespace Hearth.Village
                 var v = em.GetComponentData<Villager>(e);
                 if (v.IsTrader || v.Retired || !Professions.Fights(v.Profession) || em.GetComponentData<VillagerNeeds>(e).Health <= 0.2f) continue;
                 float3 delta = em.GetComponentData<VillagerBody>(e).Position - at;
-                float distance = math.length(delta);
+                // The escort walks with the cart: at the orc as soon as it shows itself.
+                float distance = e == escort ? math.min(math.length(delta), 1f) : math.length(delta);
                 if (distance > Combat.Reach(v.Profession)) continue;
                 damage += Combat.Hit(Combat.Attack(v.Profession, v.IronSword), Combat.RaiderDefense(RaiderKind.Raider));
                 if (distance > nearest) continue;

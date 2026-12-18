@@ -685,7 +685,7 @@ namespace Hearth.Village
                         && Stop(surface, t.Location, CartSurface.Blocked, 8, out var end))
                     {
                         waiting.Add(e);
-                        requests.Add(new CartRouteRequest { Start = start, End = end });
+                        requests.Add(new CartRouteRequest { Start = start, End = end, Legs = true });
                     }
                     else BlockRoad(em, e, now, t);
                     continue;
@@ -707,12 +707,18 @@ namespace Hearth.Village
                 t.CartCell = road[(int)advance].Cell;
                 t.LastTravel = now;
                 t.RoadProgress = advance;
-                t.DeliveryAt = now + (road.Length - 1 - advance) / 2.4;
+                t.DeliveryAt = now + (road.Length - 1 - advance + AfterLeg(road, t.Location)) / 2.4;
                 if (advance >= road.Length - 1)
                 {
-                    t.OnRoad = false;
-                    t.DeliveryAt = now;
+                    // The end of a leg is not the town: the next one is asked for from here.
+                    bool there = math.cmax(math.abs(t.CartCell.xz - t.Location)) <= 8;
                     road.Clear();
+                    t.RoadProgress = 0;
+                    if (there)
+                    {
+                        t.OnRoad = false;
+                        t.DeliveryAt = now;
+                    }
                 }
                 em.SetComponentData(e, t);
             }
@@ -732,10 +738,14 @@ namespace Hearth.Village
                 t.RoadBlocked = false;
                 t.RoadProgress = 0;
                 t.LastTravel = now;
-                t.DeliveryAt = now + (road.Length - 1) / 2.4;
+                t.DeliveryAt = now + (road.Length - 1 + AfterLeg(road, t.Location)) / 2.4;
                 em.SetComponentData(e, t);
             }
         }
+
+        /// <summary>Blocks still ahead once this leg is done, as the crow walks.</summary>
+        static int AfterLeg(DynamicBuffer<OutpostRoad> road, int2 town) =>
+            math.max(0, math.csum(math.abs(road[road.Length - 1].Cell.xz - town)) - 16);
 
         static void BlockRoad(EntityManager em, Entity e, double now, Town t)
         {

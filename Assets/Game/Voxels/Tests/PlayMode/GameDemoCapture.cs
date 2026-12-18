@@ -505,6 +505,46 @@ namespace Hearth.Voxels.Tests
             yield return Capture("build-menu.png");
         }
 
+        /// <summary>The bar's Ofícios button shows one tile per trade; a tile opens that trade's recipes.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TradesMenu()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            Button bar = root.Q<Button>("bar-oficios");
+            Assert.IsNotNull(bar, "the bar has the trades button");
+            using (var submit = NavigationSubmitEvent.GetPooled())
+            {
+                submit.target = bar;
+                bar.SendEvent(submit);
+            }
+            for (int i = 0; i < 10; i++) yield return null;
+            VisualElement carpenter = root.Q("trade-pick-" + Profession.Carpenter);
+            Assert.IsNotNull(carpenter, "the trades are listed");
+            Assert.Greater(carpenter.worldBound.width, 10f, "the tile is laid out on screen");
+            Assert.Greater(carpenter.worldBound.yMin, 0f);
+            Assert.Less(carpenter.worldBound.yMax, 900f);
+            yield return Capture("trades-menu.png");
+            using (var click = ClickEvent.GetPooled())
+            {
+                click.target = carpenter;
+                carpenter.SendEvent(click);
+            }
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.AreEqual(0f, carpenter.worldBound.width, "the strip closes for the window");
+            Assert.IsTrue(GameUI.Instance.CraftListed(Profession.Carpenter), "the window lists the carpenter's recipes");
+            Assert.IsNotNull(root.Q<Button>("add-production-order"), "the trade's recipes are open");
+            yield return Capture("trades-carpenter.png");
+        }
+
         /// <summary>The recipe card makes batch yield, inputs and working time visible together.</summary>
         [UnityTest, Timeout(600000)]
         public IEnumerator WorkshopRecipeMenu()
@@ -610,6 +650,102 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.OpenWindow("barraca", "Preços");
             for (int i = 0; i < 20; i++) yield return null;
             yield return Capture("market-prices.png");
+        }
+
+        /// <summary>A trade cart leaves the banner, is seen on the road, is waylaid by an orc and
+        /// goes on once a fighter sent from the panel brings the orc down.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator TradeCaravan_OnTheRoad_AndAmbushed()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            Entity colony = Colony.Ensure(em);
+            Entity town = Entity.Null;
+            for (int i = 0; i < 600 && town == Entity.Null; i++)
+            {
+                using (var q = em.CreateEntityQuery(typeof(Town)))
+                using (var towns = q.ToEntityArray(Allocator.Temp))
+                    if (towns.Length > 0) town = towns[0];
+                yield return null;
+            }
+            Assert.IsTrue(town != Entity.Null, "the world has a neighbour");
+            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            Town t = em.GetComponentData<Town>(town);
+            t.Known = true;
+            t.RequestItem = Item.Bread; t.RequestCount = 4; t.RequestReward = 20;
+            t.RequestUntil = now + WorldTime.DayLength; t.DeliveryAt = 0; t.OnRoad = false;
+            em.SetComponentData(town, t);
+            Entity pile = StockpileOps.Create(em, banner + new int3(4, 0, 4), new int2(2, 2));
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Bread, 4);
+            if (em.HasComponent<OrcCamp>(colony)) em.RemoveComponent<OrcCamp>(colony);
+            int coins = em.GetComponentData<Treasury>(colony).Coins;
+            Assert.IsTrue(Trade.FulfilRequest(em, town), "the cart leaves with the bread");
+
+            int3 cart = banner;
+            for (int i = 0; i < 6000; i++)
+            {
+                cart = em.GetComponentData<Town>(town).CartCell;
+                if (math.csum(math.abs(cart.xz - banner.xz)) >= 14) break;
+                yield return null;
+            }
+            t = em.GetComponentData<Town>(town);
+            Assert.IsFalse(t.RoadBlocked, "a way to the neighbour was found");
+            Assert.GreaterOrEqual(math.csum(math.abs(cart.xz - banner.xz)), 14, "the cart travels over the ground");
+            Assert.AreEqual(coins, em.GetComponentData<Treasury>(colony).Coins, "nothing is paid on the road");
+            CameraRig rig = Camera.main.GetComponent<CameraRig>();
+            rig.JumpTo(new Vector3(cart.x, cart.y, cart.z));
+            rig.SetView(35f, 62f, 16f);
+            for (int i = 0; i < 6; i++) yield return null;
+            yield return Capture("caravan-road.png");
+
+            cart = em.GetComponentData<Town>(town).CartCell;
+            em.AddComponentData(colony, new OrcCamp { Location = cart.xz, Built = true, NextRaid = 1e9 });
+            for (int i = 0; i < 600 && em.GetComponentData<Town>(town).AmbushUntil <= 0; i++) yield return null;
+            t = em.GetComponentData<Town>(town);
+            Assert.Greater(t.AmbushUntil, 0, "the orc stops the cart");
+            cart = t.CartCell;
+            rig.JumpTo(new Vector3(cart.x, cart.y, cart.z));
+            rig.SetView(35f, 50f, 14f);
+            for (int i = 0; i < 6; i++) yield return null;
+            yield return Capture("caravan-ambush.png");
+            GameUI.Instance.OpenWindow("cidade", "Vizinhos");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("caravan-ambush-panel.png");
+            GameUI.Instance.SendMessage("CloseWindow");
+
+            VoxelReader reader = VoxelReader.Create(em);
+            Assert.IsTrue(Nav.TryStandNear(ref reader, cart.xz + new int2(4, 0), cart.y, 6, out int3 post), "room for a guard near the road");
+            Entity guard = ColonySetup.SpawnVillager(em, "Dora", post, Profession.Guard, 42);
+            yield return null;
+            Assert.AreEqual(guard, RoadFight.SendHelp(em, cart), "the nearest fighter answers");
+            bool struck = false;
+            for (int i = 0; i < 6000; i++)
+            {
+                t = em.GetComponentData<Town>(town);
+                if (t.PassedPatrol) break;
+                if (!struck && t.Fight.Health > 0 && t.Fight.Health < Combat.RaiderHealth(RaiderKind.Raider) * 0.7f)
+                {
+                    struck = true;
+                    yield return Capture("caravan-fight.png");
+                }
+                yield return null;
+            }
+            Assert.IsTrue(t.PassedPatrol, "the fight ends");
+            Assert.IsTrue(struck, "the guard wounded the orc");
+            Assert.AreEqual(4, t.RequestCount, "the cargo is whole");
+            Assert.AreEqual(0, t.AmbushUntil);
+            for (int i = 0; i < 120; i++) yield return null;
+            Assert.AreNotEqual(cart, em.GetComponentData<Town>(town).CartCell, "the cart goes on");
+            Assert.IsFalse(em.HasComponent<RaidWarning>(colony), "no raid on the village came of it");
         }
 
         /// <summary>Defence A: the same command strip in calm and when scouts report a raid.</summary>

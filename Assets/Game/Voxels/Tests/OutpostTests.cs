@@ -85,6 +85,70 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(Trade.SettleDelivery(em,town,181));
         }
 
+        /// <summary>The neighbours stand where the game puts them, a third of the world away: the
+        /// cart has to get there over real hills and round real water, not only across a meadow.</summary>
+        [TestCase(42, WorldSize.Small)]
+        [TestCase(12345, WorldSize.Medium)]
+        [TestCase(7, WorldSize.Medium)]
+        [TestCase(42, WorldSize.Large)]
+        public void TradeCart_ReachesTheNeighboursWhereTheWorldPutsThem(int seed, WorldSize size)
+        {
+            using var world = new World("Far road");
+            var em = world.EntityManager;
+            VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor((ulong)seed, size);
+            VoxelWorldBootstrap.CreateWorld(em, config);
+            world.CreateSystem<BlockRegistrySystem>();
+            world.CreateSystem<SubchunkStreamingSystem>();
+            var terrain = VoxelWorldBootstrap.TerrainContextOf(em);
+            int2 land = config.WorldSizeInColumns * config.SubchunkSize.xz;
+            int3 start = default;
+            for (int r = 0; r < land.x / 4 && start.Equals(default); r += 4)
+            for (int k = 0; k < 8 && start.Equals(default); k++)
+            {
+                int2 at = land / 2 + (int2)math.round(new float2(math.cos(k * math.PI / 4), math.sin(k * math.PI / 4)) * r);
+                var column = TerrainGenerator.Column(at.x, at.y, terrain);
+                if (!column.HasWater) start = new int3(at.x, column.Surface + 1, at.y);
+            }
+            Assert.AreNotEqual(default(int3), start);
+            var colony = Colony.Ensure(em);
+            em.AddComponentData(colony, new ColonyBanner { Cell = start });
+            em.SetComponentData(colony, new Treasury { Coins = 0 });
+            em.SetComponentData(colony, new WorldTime { Seconds = 100 });
+            var pile = StockpileOps.Create(em, start, new int2(3, 3));
+            int count = WorldSizes.Towns(size);
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Bread, 4 * count);
+            var towns = new List<Entity>();
+            for (int k = 0; k < count; k++)
+            {
+                Entity town = em.CreateEntity(typeof(Town));
+                em.SetComponentData(town, new Town { Name = "Vizinho " + k, Known = true,
+                    Location = TownSystem.TownSite(start.xz, land, k, count, config.Seed),
+                    NextTrader = 1e9, NextDay = 1e9, RequestItem = Item.Bread, RequestCount = 4, RequestUntil = 110, RequestReward = 20 });
+                Assert.IsTrue(Trade.FulfilRequest(em, town));
+                towns.Add(town);
+            }
+            var system = world.CreateSystemManaged<TownSystem>();
+            for (int second = 101; second <= 1300; second++)
+            {
+                em.SetComponentData(colony, new WorldTime { Seconds = second });
+                system.Update();
+            }
+            // Wild ground has steps of two that a cart cannot take: it either arrives and is paid
+            // once, or stands at the obstacle, cargo whole, where the player can see what to bridge.
+            int arrived = 0;
+            foreach (Entity town in towns)
+            {
+                Town t = em.GetComponentData<Town>(town);
+                string where = $"{t.Name} at {t.Location} from {start}: cart at {t.CartCell}, blocked {t.RoadBlocked}";
+                Assert.AreNotEqual(start, t.CartCell, where);
+                if (!t.OnRoad) { arrived++; Assert.AreEqual(0, t.RequestCount, where); continue; }
+                Assert.IsTrue(t.RoadBlocked, where);
+                Assert.AreEqual(4, t.RequestCount, where);
+            }
+            Assert.AreEqual(20 * arrived, em.GetComponentData<Treasury>(colony).Coins);
+            UnityEngine.Debug.Log($"far road {seed} {size}: {arrived} of {count} arrived");
+        }
+
         [Test]
         public void ResidentsAndInTransitCargoRoundTripWithNewEntityIdentities()
         {

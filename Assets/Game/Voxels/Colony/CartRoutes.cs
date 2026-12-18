@@ -10,6 +10,10 @@ namespace Hearth.Village
     struct CartRouteRequest
     {
         public int3 Start, End;
+        /// <summary>A long haul (a neighbour a third of the world away): when the search or the
+        /// route's length runs out before End, the way to the cell found nearest to it is given
+        /// instead, and the cart asks again from there. Never a leg that gets no nearer.</summary>
+        public bool Legs;
     }
 
     struct CartSurface
@@ -83,6 +87,7 @@ namespace Hearth.Village
     {
         public const int MaxRoute = 1024;
         const int SearchBudget = 10000;
+        const int LegBudget = 60000;
         [ReadOnly] public CartSurface Surface;
         [ReadOnly] public NativeArray<CartRouteRequest> Requests;
         [NativeDisableParallelForRestriction] public NativeArray<int3> Paths;
@@ -104,20 +109,29 @@ namespace Hearth.Village
         {
             CartRouteRequest req = Requests[index];
             if (!Surface.Standable(req.Start) || !Surface.Standable(req.End)) return;
-            using var allocatedNodes = new NativeHashMap<int3, Node>(SearchBudget * 2, Allocator.Temp);
+            int budget = req.Legs ? LegBudget : SearchBudget;
+            using var allocatedNodes = new NativeHashMap<int3, Node>(budget * 2, Allocator.Temp);
             var nodes = allocatedNodes;
             using var open = new NativeList<Candidate>(512, Allocator.Temp);
             nodes.Add(req.Start, new Node { Previous = req.Start });
             Push(open, new Candidate { At = req.Start, Score = Estimate(req.Start, req.End) });
             int found = 0;
-            while (open.Length > 0 && found++ < SearchBudget)
+            int3 nearest = req.Start;
+            int nearestLeft = Estimate(req.Start, req.End);
+            while (open.Length > 0 && found++ < budget)
             {
                 Candidate current = Pop(open);
                 if (nodes[current.At].Cost != current.Cost) continue;
                 if (current.At.Equals(req.End))
                 {
-                    WritePath(index, current.At, req.Start, nodes);
+                    WritePath(index, current.At, req.Start, nodes, req.Legs);
                     return;
+                }
+                int left = current.Score - current.Cost;
+                if (left < nearestLeft)
+                {
+                    nearestLeft = left;
+                    nearest = current.At;
                 }
                 for (int direction = 0; direction < 4; direction++)
                 {
@@ -131,15 +145,21 @@ namespace Hearth.Village
                     Push(open, new Candidate { At = next, Cost = cost, Score = cost + Estimate(next, req.End) });
                 }
             }
+            if (req.Legs && !nearest.Equals(req.Start)) WritePath(index, nearest, req.Start, nodes, true);
         }
 
         static int Estimate(int3 a, int3 b) => 15 * math.csum(math.abs(a.xz - b.xz)) + 3 * math.abs(a.y - b.y);
 
-        void WritePath(int index, int3 end, int3 start, NativeHashMap<int3, Node> nodes)
+        void WritePath(int index, int3 end, int3 start, NativeHashMap<int3, Node> nodes, bool legs)
         {
             int length = 1;
-            for (int3 at = end; !at.Equals(start); at = nodes[at].Previous)
-                if (++length > MaxRoute) return;
+            for (int3 at = end; !at.Equals(start); at = nodes[at].Previous) length++;
+            if (length > MaxRoute)
+            {
+                // Too long for one route: a leg keeps its first MaxRoute cells.
+                if (!legs) return;
+                for (; length > MaxRoute; length--) end = nodes[end].Previous;
+            }
             Lengths[index] = length;
             int offset = index * MaxRoute;
             for (int i = length - 1; i >= 0; i--)

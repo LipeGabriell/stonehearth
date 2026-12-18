@@ -306,6 +306,7 @@ namespace Hearth.Client
                 string label = command.Label;
                 button.tooltip = $"{label} ({KeyBindings.Label(shortcut)})";
                 button.RegisterCallback<MouseEnterEvent>(_ => button.tooltip = $"{label} ({KeyBindings.Label(shortcut)})");
+                button.name = "bar-" + command.Id;
                 _barButtons[command.Id] = button;
                 bar.Add(button);
             }
@@ -391,7 +392,7 @@ namespace Hearth.Client
                 case "defesa": DefenseMenu(); return;
                 case "oficios":
                 {
-                    var panel = StripPanel(690f);
+                    var panel = StripPanel(800f);
                     panel.Add(Cozy.SectionHead("Escolha um ofício"));
                     var strip = Cozy.Row(4);
                     strip.style.flexWrap = Wrap.Wrap;
@@ -400,7 +401,7 @@ namespace Hearth.Client
                     {
                         var job = recipe.Profession;
                         if (!shown.Add(job)) continue;
-                        strip.Add(StripTool(Professions.Name(job), Cozy.ProfessionIcon(job, 24f), false, () =>
+                        VisualElement tile = StripTool(Professions.Name(job), Cozy.ProfessionIcon(job, 24f), false, () =>
                         {
                             _stationFilter = null;
                             _craftFilter = job;
@@ -408,9 +409,13 @@ namespace Hearth.Client
                             _ordersBlocked = false;
                             _recipeSearch = "";
                             OpenWindow("oficina", "Receitas");
-                        }, Professions.Name(job)));
+                        }, Professions.Name(job));
+                        tile.name = "trade-pick-" + job;
+                        tile.style.width = 104; // "Artesão de pedra" whole
+                        strip.Add(tile);
                     }
                     panel.Add(strip);
+                    _submenu.Add(panel);
                     return;
                 }
                 case "colher": HarvestMenu(); return;
@@ -1240,6 +1245,8 @@ namespace Hearth.Client
         /// <summary>The station the workshop window was opened from (a double click on it): only
         /// its recipes are listed. Null for all of them (the K key, the bar button).</summary>
         Profession? _craftFilter;
+        /// <summary>Is the workshop window open on this trade's recipes?</summary>
+        public bool CraftListed(Profession job) => WindowOpen && _windowKind == "oficina" && _craftFilter == job;
         bool InWorkshop(RecipeDef r) => (!_craftFilter.HasValue || r.Profession == _craftFilter.Value)
             && (!_stationFilter.HasValue || r.Station == _stationFilter.Value);
         Entity _workshopPart;
@@ -1485,20 +1492,39 @@ namespace Hearth.Client
         }
 
         /// <summary>Who has batches of an order in their queue or in hand.</summary>
-        string WorkersOn(Entity order)
+        /// <summary>Where an order is made and by whom: the station's kind, each maker with the
+        /// bench they will really use (their own or a free one), or who it waits for.</summary>
+        public string WorkersOn(Entity order)
         {
             EntityManager em = Em;
+            RecipeDef r = Recipes.All[em.GetComponentData<ProductionOrder>(order).Recipe];
+            bool station = Recipes.IsStation(r.Station);
             var names = new List<string>();
+            bool anyOfTrade = false;
             using var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager), typeof(QueuedCraft));
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
+                var person = em.GetComponentData<Hearth.Village.Villager>(v);
+                anyOfTrade |= person.Profession == r.Profession && !person.Retired && !person.IsTrader;
                 bool on = em.HasComponent<CraftBag>(v) && em.GetComponentData<CraftBag>(v).Order == order
                           && em.GetComponentData<VillagerTask>(v).Kind == TaskKind.Craft;
                 foreach (QueuedCraft job in em.GetBuffer<QueuedCraft>(v)) on |= job.Order == order;
-                if (on) names.Add(em.GetComponentData<Hearth.Village.Villager>(v).Name.ToString());
+                if (!on) continue;
+                string name = person.Name.ToString();
+                if (station)
+                {
+                    Entity bench = Recipes.StationFor(em, r.Station, person.Id);
+                    if (bench == Entity.Null) name += " (sem bancada)";
+                    else if (em.GetComponentData<MechanicalPart>(bench).OwnerId == person.Id) name += " (bancada própria)";
+                    else name += " (bancada livre)";
+                }
+                names.Add(name);
             }
-            return string.Join(", ", names);
+            string who = names.Count > 0 ? string.Join(", ", names)
+                : anyOfTrade ? "aguarda " + Professions.Name(r.Profession).ToLowerInvariant()
+                : "sem " + Professions.Name(r.Profession).ToLowerInvariant();
+            return station ? $"{PartCatalog.Name(r.Station)}: {who}" : who;
         }
 
         void OrdersTab()
@@ -2082,7 +2108,7 @@ namespace Hearth.Client
                     "vizinhos" => WindowOpen && _windowKind == "cidade" && _windowTab == "Vizinhos",
                     "diario" => WindowOpen && _windowKind == "cidade" && _windowTab == "Diário",
                     "moradores" => WindowOpen && (_windowKind == "moradores" || _windowKind == "ficha"),
-                    "oficios" => WindowOpen && _windowKind == "oficina",
+                    "oficios" => _submenuKind == "oficios" || WindowOpen && _windowKind == "oficina",
                     "construir" => _submenuKind == "construir" || tools != null && (tools.Current == Tool.House || tools.Current == Tool.Ladder),
                     "colocar" => _submenuKind == "colocar" || tools != null && tools.Current == Tool.Place,
                     "colher" => _submenuKind == "colher" || tools != null && (tools.Current == Tool.Chop || tools.Current == Tool.Forage || tools.Current == Tool.Mine),

@@ -1,5 +1,29 @@
 # Acompanhamento do Aconchego
 
+## Rodada de 17/12 à noite · para testar
+
+- **Ofícios** · o botão da barra voltou a abrir a faixa com um ladrilho por ofício (o painel era montado e nunca ia para a tela). Clicar num ofício abre as receitas dele. Conferido em jogo: [faixa](Captures/H2/trades-menu.png) e [receitas](Captures/H2/trades-carpenter.png).
+- **Fila de pedidos** · cada pedido mostra a bancada e quem faz, com "bancada própria", "bancada livre" ou "sem bancada", ou então "aguarda carpinteiro" / "sem carpinteiro". Compila e os testes passam. Falta captura dessa aba.
+- **Guarda defensivo** · na postura Defensiva o guarda ignorava qualquer orc a mais de 14 blocos do ponto de reunião, mesmo batendo em morador. Agora vai até o orc que estiver a até 9 blocos de qualquer morador, ou que esteja levando alguém ou carga. Orc longe de todos continua sem perseguição.
+- **Carroça comercial** · a rota era pedida de uma vez só e a busca não alcançava cidades a um terço do mundo: nos 4 mundos testados a carroça nunca saía do estandarte. Agora viaja em trechos até o ponto mais próximo que encontra e pede o trecho seguinte dali. O prazo mostrado acompanha a estrada real, também depois de carregar.
+- **Emboscada** · orc a dois blocos da carroça, e o socorro para ao lado dele. Antes os três ficavam um dentro do outro. Capturas: [estrada](Captures/H2/caravan-road.png), [emboscada](Captures/H2/caravan-ambush.png), [luta](Captures/H2/caravan-fight.png), [painel](Captures/H2/caravan-ambush-panel.png).
+- **Testes** · EditMode 44 de 44 (postos, cidades, save, ordens diretas, bancadas, regiões) e depois 32 de 32 (defesa, postos, save). PlayMode 3 de 3 (Ofícios, caravana com emboscada e socorro, oficina). Sem erro de Burst nos logs. Não foi gerado executável novo.
+
+### Decisão pendente · carroça no terreno natural
+
+Mesmo em trechos, 0 de 8 carroças chegaram ao vizinho em 4 mundos (pequeno, dois médios, grande). A carroça sobe 1 voxel e o relevo natural tem degraus de 2, então ela para no primeiro degrau e espera, com a carga inteira e sem pagar. "Ver carroça" mostra onde. Hoje uma entrega só chega se o jogador abrir rampa ou estrada até lá, a 150–300 blocos.
+
+### Patrulhas · em desenho
+
+Três versões da tela no artefato "Aconchego — patrulhas": https://claude.ai/artifact/YTHtdYbidpz3crLkwT5s2v. Nada no código ainda. Hoje só existem ponto de reunião, vigias e postura.
+
+### Ainda falta no Horizonte 2
+
+- Caravanas dos vizinhos com guardas próprios e intervenção do jogador quando a emboscada é perto.
+- Orc da emboscada como inimigo de verdade (hoje é um orc preso à carroça, sem perseguir nem fugir). Fica no chão da carroça, pode flutuar em encosta.
+- Auditoria dos ofícios (engenheiro, curtidor logístico, grupos de expedição, milícia).
+- Modelo da carroça ainda é de caixas simples, sem animal nem condutor.
+
 ## Emboscadas
 
 Carroças comerciais e de postos enfrentam um orc junto à carga na zona do acampamento. Enviar ajuda chama um combatente. Persistem vida do orc, posição e prazo. Testes de escolta, socorro, perda, paz, pagamento e save passaram em uma seleção de 62 EditMode. O orc está vinculado à carroça, sem perseguição independente. Falta PlayMode visual.

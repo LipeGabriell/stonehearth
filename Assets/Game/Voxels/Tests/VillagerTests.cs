@@ -2724,6 +2724,28 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void ADefensiveGuard_GoesToAnOrcThatIsOnAVillager_FarFromTheRallyPoint()
+        {
+            RaidSystem raids = RaidWorld(new int3(24, Floor, 24));
+            Defense.SetRules(_em, new DefenseRules { Stance = Stance.Defensive, HasRally = true, Rally = new int3(22, Floor, 22) });
+            Entity guard = Villager(new int3(22, Floor, 22), Profession.Guard);
+            Entity worker = Villager(new int3(46, Floor, 27));
+            Entity orc = raids.Spawn(new int3(46, Floor, 30), RaiderKind.Raider);
+            float full = _em.GetComponentData<Raider>(orc).Health;
+            bool struck = false;
+            for (int i = 0; i < 1500 && !struck; i++)
+            {
+                FeedAndRest(guard); FeedAndRest(worker);
+                _em.SetComponentData(worker, new VillagerTask()); // stays where the orc found them
+                _em.SetComponentData(worker, new PathState());
+                Tick();
+                raids.Update();
+                struck = !_em.Exists(orc) || _em.GetComponentData<Raider>(orc).Health < full;
+            }
+            Assert.IsTrue(struck, "the guard left the rally point to fight the orc beside the worker");
+        }
+
+        [Test]
         public void AJourney_ComesBackOnTime_WithFinds_AndTheRegionKnown()
         {
             Entity c = Villager(new int3(30, Floor, 24), Profession.Cartographer);
@@ -2928,7 +2950,7 @@ namespace Hearth.Voxels.Tests
             Tick();
             var task = _em.GetComponentData<VillagerTask>(guard);
             Assert.AreEqual(TaskKind.MoveOrder,task.Kind);
-            Assert.AreEqual(cell,task.Target);
+            Assert.AreEqual(cell + new int3(1,0,3),task.Target, "beside the orc, clear of the cart");
         }
 
         [Test]
