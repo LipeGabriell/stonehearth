@@ -387,7 +387,7 @@ namespace Hearth.Village
         /// <summary>Game seconds of practice for one point of experience.</summary>
         public const float SecondsPerPoint = 60f;
         /// <summary>Practice stops counting here: being an expert takes real work.</summary>
-        public const int Cap = 59;
+        public const int Cap = Professions.ExpertAt - 1;
         public const float MentorReach = 8f;
 
         /// <summary>Which practice piece suits a trade: the dummy for the field trades, the bench for crafts.</summary>

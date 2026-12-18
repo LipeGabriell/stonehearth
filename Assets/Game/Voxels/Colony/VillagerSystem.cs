@@ -51,7 +51,7 @@ namespace Hearth.Village
         DefenseRules _defense;
         ColonySetup.Origin _origin;
         /// <summary>Retired villagers per trade (Profession index), counted each frame.</summary>
-        readonly int[] _retiredBy = new int[16];
+        readonly int[] _retiredBy = new int[Professions.Count];
 
         void CountRetired()
         {

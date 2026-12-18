@@ -1724,7 +1724,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.TrainingDummy, new int3(36, Floor, 22), 0, out _, built: true));
             Entity v = Villager(new int3(30, Floor, 24), Profession.Woodcutter);
             Hearth.Village.Villager w = _em.GetComponentData<Hearth.Village.Villager>(v);
-            w.Experience = 57;
+            w.Experience = Training.Cap - 2;
             _em.SetComponentData(v, w);
             bool trained = false;
             for (int i = 0; i < 3000; i++)
@@ -1734,7 +1734,7 @@ namespace Hearth.Voxels.Tests
                 trained |= _em.GetComponentData<VillagerTask>(v).Kind == TaskKind.Train;
             }
             Assert.IsTrue(trained, "with nothing to do, they practise at the dummy");
-            Assert.AreEqual(Training.Cap, _em.GetComponentData<Hearth.Village.Villager>(v).Experience, "practice stops at 59: expert takes real work");
+            Assert.AreEqual(Training.Cap, _em.GetComponentData<Hearth.Village.Villager>(v).Experience, "practice stops one short of expert: that takes real work");
             Assert.AreEqual(PartKind.ApprenticeBench, Training.PieceFor(Profession.Carpenter));
             Assert.AreEqual(PartKind.TrainingDummy, Training.PieceFor(Profession.Miner));
         }

@@ -150,11 +150,12 @@ namespace Hearth.Village
                 quotes[i] = quote;
                 history.Add(new MarketHistory { Item = quote.Item, Price = quote.Price, Day = day });
             }
-            for (int i = history.Length - 1; i >= 0; i--)
+            // Oldest first: drop a close once more than HistoryDays newer ones follow it.
+            for (int i = 0; i < history.Length; i++)
             {
                 int count = 0;
-                for (int j = i; j >= 0; j--) if (history[j].Item == history[i].Item) count++;
-                if (count > HistoryDays) history.RemoveAt(i);
+                for (int j = i; j < history.Length; j++) if (history[j].Item == history[i].Item) count++;
+                if (count > HistoryDays) history.RemoveAt(i--);
             }
         }
     }

@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','desempenho')]
+    [ValidateSet('construcao','interface','desempenho','h2')]
     [string]$Grupo = 'construcao',
     [switch]$Listar
 )
@@ -19,6 +19,14 @@ $Cases = switch ($Grupo) {
         'VillagerTests.Windows_Go'
         'VillagerTests.AFinishedHouse'
         'GameSaveTests'
+    }
+    'h2' {
+        'TownTests'
+        'OutpostTests'
+        'GameSaveTests'
+        'SocietyTests'
+        'VillagerTests.IdleVillager_TrainsAtTheDummy'
+        'VillagerTests.SwitchingTrade'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'

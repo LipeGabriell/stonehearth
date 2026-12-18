@@ -250,7 +250,8 @@ namespace Hearth.Village
         /// <summary>Experience bands: beginner, experienced, expert.</summary>
         // Leveling takes about ten times as much work: XP is earned repeatedly while a job runs,
         // so the old 20/60 thresholds let a miner master the trade after only a few blocks.
-        public static int Level(int experience) => experience >= 600 ? 2 : experience >= 200 ? 1 : 0;
+        public const int ExperiencedAt = 200, ExpertAt = 600;
+        public static int Level(int experience) => experience >= ExpertAt ? 2 : experience >= ExperiencedAt ? 1 : 0;
 
         public static string LevelName(int experience) => Level(experience) switch
         {

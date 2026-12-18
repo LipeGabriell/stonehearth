@@ -243,7 +243,7 @@ namespace Hearth.Client
             // Experience in the trade, to the next level.
             int xp = villager.Experience;
             int lvl = Professions.Level(xp);
-            int next = lvl == 0 ? 20 : lvl == 1 ? 60 : 0;
+            int next = lvl == 0 ? Professions.ExperiencedAt : lvl == 1 ? Professions.ExpertAt : 0;
             var xpRow = Cozy.Row(0);
             xpRow.style.marginBottom = 0;
             VisualElement bar = Cozy.Meter(next > 0 ? xp / (float)next : 1f, Cozy.Broto, 10f);
