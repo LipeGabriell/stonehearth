@@ -38,6 +38,9 @@ namespace Hearth.Voxels
             TerrainContext ctx = hasMap ? TerrainContext.For(config.Seed, mapData.Map) : default;
             VoxelReader reader = hasMap ? VoxelReader.Blocks(em, config, world.LoadedSubchunks, registry.Value) : default;
 
+            var roadEdits = em.HasBuffer<Hearth.Village.TradeRoadEdit>(stateEntity)
+                ? em.GetBuffer<Hearth.Village.TradeRoadEdit>(stateEntity) : default;
+
             // No structural changes in this loop, so the request buffer stays valid.
             for (int i = 0; i < edits.Length; i++)
             {
@@ -45,6 +48,7 @@ namespace Hearth.Voxels
                 if (!VoxelMath.IsVoxelInWorld(edit.Voxel, config))
                     continue;
 
+                if (roadEdits.IsCreated) roadEdits.Add(new Hearth.Village.TradeRoadEdit { Cell = edit.Voxel });
                 int3 sub = VoxelMath.WorldToSubchunk(edit.Voxel, size);
                 int3 local3 = edit.Voxel - sub * size;
                 int local = VoxelMath.LocalIndex(local3, size);

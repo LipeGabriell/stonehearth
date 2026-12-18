@@ -53,12 +53,13 @@ namespace Hearth.Voxels.Tests
             em.SetComponentData(colony, new WorldTime { Seconds = 100 });
             var pile = StockpileOps.Create(em, start, new int2(2,2));
             StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Bread, 5);
-            var town = em.CreateEntity(typeof(Town));
+            var town = em.CreateEntity(typeof(Town),typeof(OutpostRoad));
             em.SetComponentData(town, new Town { Name = "Porto", Known = true, Location = start.xz + new int2(10,0),
                 NextTrader = 5000, NextDay = 5000, RequestItem = Item.Bread, RequestCount = 4, RequestUntil = 110, RequestReward = 20 });
-            Assert.IsTrue(Trade.FulfilRequest(em,town));
             var system = world.CreateSystemManaged<TownSystem>();
             system.Update();
+            Assert.AreEqual(1,system.RouteSearches);
+            Assert.IsTrue(Trade.FulfilRequest(em,town));
             Assert.Greater(em.GetBuffer<OutpostRoad>(town).Length, 1);
             em.SetComponentData(colony, new WorldTime { Seconds = 101 });
             system.Update();
@@ -83,6 +84,33 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(em.GetComponentData<Town>(town).OnRoad);
             Assert.AreEqual(ambush ? 20 : 30, em.GetComponentData<Treasury>(colony).Coins);
             Assert.IsFalse(Trade.SettleDelivery(em,town,181));
+            Assert.AreEqual(1,system.RouteSearches);
+            var edits = world.CreateSystem<VoxelEditSystem>();
+            VoxelWorldBootstrap.RequestEdit(em,start + new int3(0,0,12),BlockIds.Planks);
+            edits.Update(world.Unmanaged);
+            system.Update();
+            Assert.AreEqual(1,system.RouteSearches);
+            for (int y=0;y<3;y++)
+                VoxelWorldBootstrap.RequestEdit(em,start + new int3(5,y,0),BlockIds.Planks);
+            edits.Update(world.Unmanaged);
+            system.Update();
+            Assert.AreEqual(2,system.RouteSearches);
+            Assert.IsTrue(em.GetComponentData<Town>(town).RouteReady);
+            foreach (var step in em.GetBuffer<OutpostRoad>(town))
+                Assert.AreNotEqual(start.xz + new int2(5,0),step.Cell.xz);
+            if (ambush) return;
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile),Item.Bread,4);
+            var next = em.GetComponentData<Town>(town);
+            next.RequestCount = 4;
+            next.RequestItem = Item.Bread;
+            next.RequestReward = 20;
+            next.RequestUntil = 190;
+            em.SetComponentData(town,next);
+            Assert.IsTrue(Trade.FulfilRequest(em,town));
+            em.SetComponentData(colony,new WorldTime { Seconds = 220 });
+            system.Update();
+            Assert.AreEqual(2,system.RouteSearches);
+            Assert.AreEqual(50,em.GetComponentData<Treasury>(colony).Coins);
         }
 
         /// <summary>The neighbours stand where the game puts them, a third of the world away: the
@@ -148,7 +176,7 @@ namespace Hearth.Voxels.Tests
             }
             Assert.AreEqual(count, arrived, "reference routes should reach every neighbour");
             Assert.AreEqual(20 * arrived, em.GetComponentData<Treasury>(colony).Coins);
-            UnityEngine.Debug.Log($"far road {seed} {size}: {arrived} of {count} arrived");
+            UnityEngine.Debug.Log($"far road {seed} {size}: {arrived} of {count} arrived, {system.RouteSearches} searches, {system.SearchMilliseconds:F1} ms");
         }
 
         [Test]

@@ -2,6 +2,10 @@
 
 Claude, continue a implementação do meu jogo de vila voxel em Unity, em português brasileiro. Quero que você trabalhe no código, teste e faça commits locais pequenos quando compilar. Mantenha o PROGRESSO.md atualizado com o que está fazendo, o que já posso testar e o que falta. Não pare só no planejamento.
 
+## Rotas no Horizonte 2
+
+TownSystem prepara as rotas comerciais quando cria as cidades. O buffer OutpostRoad persiste entre entregas e no save. VoxelEditSystem avisa quais colunas mudaram. Preserve a validação de obstáculos e a retomada das emboscadas. Meça RouteSearches e SearchMilliseconds separadamente do tempo total de geração do mundo. Se o cálculo travar a simulação, investigue a espera por CartRouteJob em AdvanceCaravans.
+
 ## Antes de editar
 
 Trabalhe em D:\Projetos\stonehearth, branch observada feat/vila-arvore-oficios-mapa. Confira a pasta, git status --short, git log -15 --oneline, git diff e git diff --cached. Este arquivo foi escrito durante o trabalho. Pode haver alterações posteriores ou incompletas. Compare com PROGRESSO.md e o código antes de retomar. Preserve trabalho local, stashes e Assets/_Recovery. Não reaplique o stash antigo que já teve código recuperado. A pasta vizinha stonehearth-build é uma cópia para builds. Não edite nela como fonte.

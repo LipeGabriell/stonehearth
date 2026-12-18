@@ -149,6 +149,7 @@ namespace Hearth.Village
     }
 
     [InternalBufferCapacity(0)]
+    [System.Serializable]
     public struct OutpostRoad : IBufferElementData
     {
         public int3 Cell;

@@ -284,6 +284,11 @@ namespace Hearth.Voxels.Tests
                     var town = em.GetComponentData<Town>(destinations[0]);
                     town.DeliveryAt = time + 123;
                     town.OnRoad = true;
+                    var road = em.GetBuffer<OutpostRoad>(destinations[0]);
+                    road.Clear();
+                    for (int i=0;i<=4;i++) road.Add(new OutpostRoad { Cell = banner + new int3(i,0,0), Ferry = i==4 });
+                    town.RoadProgress = 3.25f;
+                    town.RouteReady = true;
                     town.Known = true;
                     town.CartCell = banner + new int3(3,0,0);
                     town.AmbushUntil = time + 42;
@@ -341,6 +346,13 @@ namespace Hearth.Voxels.Tests
                 {
                     var delivery = destinations[0].OnRoad ? destinations[0] : destinations[1];
                     Assert.IsTrue(delivery.OnRoad);
+                    Assert.IsTrue(delivery.RouteReady);
+                    Assert.AreEqual(3.25f,delivery.RoadProgress);
+                    using var entities = tq.ToEntityArray(Allocator.Temp);
+                    var restored = em.GetBuffer<OutpostRoad>(entities[destinations[0].OnRoad ? 0 : 1]);
+                    Assert.AreEqual(5,restored.Length);
+                    Assert.IsTrue(restored[4].Ferry);
+                    Assert.AreEqual(delivery.CartCell,restored[3].Cell);
                     Assert.Greater(delivery.DeliveryAt, time, "the arrival is reckoned again from the road found after loading");
                     Assert.AreEqual(time + 42, delivery.AmbushUntil);
                     Assert.AreEqual(6, delivery.Fight.Health);

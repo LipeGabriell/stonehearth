@@ -7,6 +7,11 @@ using Unity.Mathematics;
 
 namespace Hearth.Village
 {
+    public struct TradeRoadEdit : IBufferElementData
+    {
+        public int3 Cell;
+    }
+
     struct CartRouteRequest
     {
         public int3 Start, End;
@@ -32,7 +37,12 @@ namespace Hearth.Village
         public int Height(int2 xz, int near, bool trade = false)
         {
             if (math.any(xz < 0) || math.any(xz >= Config.WorldSizeInColumns * Config.SubchunkSize.xz)) return Blocked;
-            TerrainColumn column = TerrainGenerator.Column(xz.x, xz.y, TerrainContext.For(Config.Seed, Map));
+            return Height(xz, near, trade, TerrainGenerator.Column(xz.x, xz.y, TerrainContext.For(Config.Seed, Map)),out _);
+        }
+
+        public int Height(int2 xz, int near, bool trade, in TerrainColumn column, out bool ferry)
+        {
+            ferry = false;
             int floor = near == Blocked ? column.TopHeight - 2 : near - 2;
             int top = near == Blocked ? column.TopHeight + 5 : near;
             for (int y = floor; y <= top; y++)
@@ -49,7 +59,7 @@ namespace Hearth.Village
             if (trade && River(column))
             {
                 int3 deck = new int3(xz.x,column.WaterTop+1,xz.y);
-                if ((near == Blocked || math.abs(near-deck.y) <= 2) && Afloat(deck,column)) return deck.y;
+                if ((near == Blocked || math.abs(near-deck.y) <= 2) && Afloat(deck,column)) { ferry = true; return deck.y; }
             }
             return Blocked;
         }
@@ -133,6 +143,13 @@ namespace Hearth.Village
             return h > 1 ? h + 1 : 1;
         }
 
+        public static double Seconds(DynamicBuffer<OutpostRoad> road, int from = 0)
+        {
+            float distance = 0;
+            for (int i=from+1; i<road.Length; i++) distance += Cost(road[i-1].Cell,road[i].Cell);
+            return math.max(0.01f,distance / Speed);
+        }
+
         public static float Advance(DynamicBuffer<OutpostRoad> road, float progress, double seconds)
         {
             float budget = (float)math.max(0.0,seconds) * Speed;
@@ -180,6 +197,9 @@ namespace Hearth.Village
             using var allocatedNodes = new NativeHashMap<int3, Node>(budget * 2, Allocator.Temp);
             var nodes = allocatedNodes;
             using var open = new NativeList<Candidate>(512, Allocator.Temp);
+            using var columns = new NativeHashMap<int2,TerrainColumn>(1024,Allocator.Temp);
+            var terrain = TerrainContext.For(Surface.Config.Seed,Surface.Map);
+            int2 extent = Surface.Config.WorldSizeInColumns * Surface.Config.SubchunkSize.xz;
             nodes.Add(req.Start, new Node { Previous = req.Start });
             Push(open, new Candidate { At = req.Start, Score = Estimate(req.Start, req.End) });
             int found = 0;
@@ -204,11 +224,17 @@ namespace Hearth.Village
                 {
                     int sign = direction >= 2 ? -1 : 1;
                     int3 next = current.At + (direction % 2 == 0 ? new int3(sign, 0, 0) : new int3(0, 0, sign));
-                    next.y = Surface.Height(next.xz, current.At.y, req.Legs);
+                    if (math.any(next.xz < 0) || math.any(next.xz >= extent)) continue;
+                    if (!columns.TryGetValue(next.xz, out var column))
+                    {
+                        column = TerrainGenerator.Column(next.x,next.z,terrain);
+                        columns.TryAdd(next.xz,column);
+                    }
+                    next.y = Surface.Height(next.xz, current.At.y, req.Legs,column,out bool ferry);
                     if (next.y == CartSurface.Blocked || !(req.Legs ? Surface.TradeStep(current.At,next) : Outposts.CanCartStep(current.At,next))) continue;
                     int climb = math.abs(next.y - current.At.y);
                     int cost = current.Cost + 10 + (climb > 1 ? 15 + 6 * climb : 3 * climb);
-                    if (req.Legs && Surface.Ferry(next)) cost += 20;
+                    if (ferry) cost += 20;
                     if (nodes.TryGetValue(next, out Node prior) && prior.Cost <= cost) continue;
                     nodes[next] = new Node { Previous = current.At, Cost = cost };
                     Push(open, new Candidate { At = next, Cost = cost, Score = cost + Estimate(next, req.End) });

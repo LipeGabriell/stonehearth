@@ -1,5 +1,15 @@
 # Acompanhamento do Aconchego
 
+## Rotas comerciais persistentes
+
+Na criação das cidades, o jogo prepara o caminho do estandarte a cada vizinha. A estrada fica no save com a posição da carroça e as travessias de balsa. Cada nova entrega reutiliza o trajeto. Obras que bloqueiam a passagem preservam o trecho anterior ao obstáculo. A carroça também verifica o próximo passo enquanto anda.
+
+Unity EditMode — 71 testes passaram. As oito entregas chegaram em quatro mapas. No cenário de obra, uma edição distante não gerou busca, a parede gerou uma e a segunda entrega reutilizou o desvio. No mapa grande, as cinco buscas para três vizinhas somaram 308,7 ms no editor.
+
+Teste manual sugerido — mande duas entregas ao mesmo destino e erga uma parede alta atravessando o caminho entre elas. Confira o desvio e salve durante a segunda viagem. Ao carregar, confira se a carroça continua de onde parou.
+
+O cálculo usa jobs em paralelo por destino, com espera no mesmo quadro. Caminhos longos podem exigir mais de uma busca. Ainda falta medir o custo em uma build com a vila em atividade.
+
 ## Travessias comerciais
 
 A balsa atende rios naturais, com custo de rota superior ao caminho por terra. As 8 carroças em 4 mundos chegaram. O teste agora exige a chegada de todas elas. Validação visual da balsa ainda pendente.

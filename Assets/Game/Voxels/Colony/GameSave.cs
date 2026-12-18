@@ -131,6 +131,9 @@ namespace Hearth.Village
         [Serializable] public class OrderDto { public int recipe, mode, amount, made, sequence; public bool automatic, finished, paused, urgent; }
         [Serializable] public class TownDto
         {
+            public List<OutpostRoad> road = new List<OutpostRoad>();
+            public float progress;
+            public bool ready;
             public bool onRoad, passedPatrol; public V3 cart; public double ambushUntil; public RoadFight fight;
             public string name, description; public int lx, lz, population; public float relation, prosperity;
             public int p1, p2, w1, w2, requestItem, requestCount, requestReward; public double nextTrader, requestUntil, nextDay, deliveryAt;
@@ -589,6 +592,7 @@ namespace Hearth.Village
                 Town t = em.GetComponentData<Town>(e);
                 dto.towns.Add(new TownDto
                 {
+                    progress = t.RoadProgress, ready = t.RouteReady,
                     name = t.Name.ToString(), description = t.Description.ToString(), lx = t.Location.x, lz = t.Location.y,
                     population = t.Population, relation = t.Relation, prosperity = t.Prosperity,
                     p1 = (int)t.Produces1, p2 = (int)t.Produces2, w1 = (int)t.Wants1, w2 = (int)t.Wants2,
@@ -596,6 +600,8 @@ namespace Hearth.Village
                     nextTrader = t.NextTrader, requestUntil = t.RequestUntil, nextDay = t.NextDay,
                     treaty = t.Treaty, treatyDue = t.TreatyDue, known = t.Known, villageLots = t.VillageLots,
                 });
+                if (em.HasBuffer<OutpostRoad>(e))
+                    foreach (var step in em.GetBuffer<OutpostRoad>(e)) dto.towns[dto.towns.Count-1].road.Add(step);
                 if (em.HasBuffer<TownTrader>(e))
                     foreach (TownTrader tr in em.GetBuffer<TownTrader>(e))
                         dto.towns[dto.towns.Count - 1].traders.Add(new TraderDto
@@ -1152,7 +1158,12 @@ namespace Hearth.Village
                 town.Name.CopyFromTruncated(t.name);
                 town.Description.CopyFromTruncated(t.description);
                 em.SetComponentData(e, town);
-                if (town.OnRoad) em.AddBuffer<OutpostRoad>(e);
+                var road = em.AddBuffer<OutpostRoad>(e);
+                if (t.road != null) foreach (var step in t.road) road.Add(step);
+                town.RouteReady = t.ready && road.Length > 0;
+                town.LastTravel = dto.time;
+                town.RoadProgress = math.clamp(t.progress,0,math.max(0,road.Length-1));
+                em.SetComponentData(e,town);
                 DynamicBuffer<TownTrader> traders = em.AddBuffer<TownTrader>(e);
                 if (t.traders != null)
                     foreach (TraderDto tr in t.traders)
