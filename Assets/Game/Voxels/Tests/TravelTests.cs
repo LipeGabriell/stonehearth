@@ -47,8 +47,7 @@ namespace Hearth.Voxels.Tests
             Config = VoxelWorldBootstrap.DefaultConfig(12345);
             VoxelWorldBootstrap.CreateWorld(Em, Config);
             Context = VoxelWorldBootstrap.TerrainContextOf(Em);
-            Banner = Feet(new int2(192, 368));
-            Far = ReachableAway(300);
+            PickBannerAndFar(300);
             Colony.Ensure(Em);
             Colony.SetClock(Em, new ColonyClock { FixedDeltaTime = Dt, TimeScale = 1f });
         }
@@ -64,41 +63,69 @@ namespace Hearth.Voxels.Tests
             Tick(20);
         }
 
-        /// <summary>Open dry land about this far from the banner with a road on foot to it that
-        /// is nearly straight (no river in between: nobody wades deeper than one block).</summary>
-        int2 ReachableAway(int distance)
+        /// <summary>
+        /// A banner and a far spot about this far away on dry land with a nearly straight road on
+        /// foot between them (no river nor lake on the line: nobody wades deeper than one block,
+        /// and no cliff taller than a climb). The usual banner spot first, then others.
+        /// </summary>
+        void PickBannerAndFar(int distance)
         {
             int2 size = Config.WorldSizeInColumns * Config.SubchunkSize.xz;
             var route = new List<int3>();
-            int open = 0, tried = 0;
-            for (int k = 0; k < 36; k++)
+            var banners = new List<int2> { new int2(192, 368) };
+            for (int z = 96; z <= size.y - 96; z += 64)
+            for (int x = 96; x <= size.x - 96; x += 64)
+                banners.Add(new int2(x, z));
+            int dryLines = 0, tried = 0;
+            foreach (int2 home in banners)
             {
-                float angle = (k * 10f + 90f) * math.PI / 180f;
-                int2 at = Banner.xz + (int2)math.round(new float2(math.cos(angle), math.sin(angle)) * distance);
-                if (math.any(at < 64) || math.any(at >= size - 64)) continue;
-                bool dry = true;
-                for (int dz = -12; dz <= 12 && dry; dz += 4)
-                for (int dx = -12; dx <= 12 && dry; dx += 4)
+                if (!Dry(home, home)) continue;
+                for (int k = 0; k < 72 && tried < 16; k++)
                 {
-                    TerrainColumn c = TerrainGenerator.Column(at.x + dx, at.y + dz, Context);
-                    dry = !c.HasWater && !c.Rocky;
+                    float angle = (k * 5f + 90f) * math.PI / 180f;
+                    int2 at = home + (int2)math.round(new float2(math.cos(angle), math.sin(angle)) * distance);
+                    if (math.any(at < 64) || math.any(at >= size - 64) || !Dry(home, at)) continue;
+                    dryLines++;
+                    int3 start = Feet(home), end = Feet(at);
+                    tried++;
+                    if (!Travel.RouteOnFoot(start, end, route)) continue;
+                    float straight = math.distance((float2)start.xz, (float2)end.xz);
+                    float length = Hearth.Village.Travel.Length(route);
+                    Debug.Log($"[Travel] road from {home} to {at}: {length:0} blocks for {straight:0} straight");
+                    if (length > straight * 1.06f) continue;
+                    Banner = start;
+                    Far = at;
+                    Path.Clear();
+                    Path.AddRange(route);
+                    return;
                 }
-                if (!dry) continue;
-                open++;
-                int3 end = Feet(at);
-                tried++;
-                if (!Travel.RouteOnFoot(Banner, end, route)) continue;
-                float straight = math.distance((float2)Banner.xz, (float2)end.xz);
-                float length = Hearth.Village.Travel.Length(route);
-                Debug.Log($"[Travel] road to {at}: {length:0} blocks for {straight:0} straight");
-                if (length > straight * 1.06f) continue;
-                Path.Clear();
-                Path.AddRange(route);
-                return at;
             }
-            Assert.Fail($"no nearly straight road on foot {distance} blocks from the banner ({open} open spots, {tried} tried; "
-                + $"the banner's ground stands: {Travel.StandsOnFoot(Banner)})");
-            return default;
+            // Not found: is it the land, or the planner? Short walks from the usual spot.
+            int3 here = Feet(new int2(192, 368));
+            int shortOnes = 0;
+            foreach (int2 step in new[] { new int2(4, 0), new int2(0, 4), new int2(-4, 0), new int2(0, -4), new int2(16, 0), new int2(0, 16) })
+                if (Travel.RouteOnFoot(here, Feet(here.xz + step), route)) shortOnes++;
+            Assert.Fail($"no nearly straight road on foot {distance} blocks long ({dryLines} dry lines, {tried} tried; "
+                + $"short walks from {here} found: {shortOnes} of 6; it stands: {Travel.StandsOnFoot(here)}, the next one: {Travel.StandsOnFoot(Feet(here.xz + new int2(4, 0)))})");
+        }
+
+        /// <summary>No water and no bare rock on the line between two spots (every two blocks, and round the end).</summary>
+        bool Dry(int2 from, int2 to)
+        {
+            float length = math.distance((float2)from, (float2)to);
+            for (float d = 0f; d <= length; d += 2f)
+            {
+                int2 at = from + (int2)math.round(math.normalizesafe((float2)(to - from)) * d);
+                TerrainColumn c = TerrainGenerator.Column(at.x, at.y, Context);
+                if (c.HasWater || c.Rocky) return false;
+            }
+            for (int dz = -12; dz <= 12; dz += 4)
+            for (int dx = -12; dx <= 12; dx += 4)
+            {
+                TerrainColumn c = TerrainGenerator.Column(to.x + dx, to.y + dz, Context);
+                if (c.HasWater || c.Rocky) return false;
+            }
+            return true;
         }
 
         public void Tick(int frames = 1)
