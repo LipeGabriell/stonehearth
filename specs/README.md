@@ -34,7 +34,8 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 9 | [H2-3-emboscada.md](H2-3-emboscada.md) | A implementar (depende de 0b, 1, 2 e 8) |
 | 10 | [H2-4-posto-atacado.md](H2-4-posto-atacado.md) | A implementar (depende de 7, 1, 2, 3 e 0b) |
 | 11 | [H2-5-seca-e-doenca.md](H2-5-seca-e-doenca.md) | A implementar (independente) |
-| — | [HORIZONTE_2.md](HORIZONTE_2.md) | Lista prometido × entregue (referência); especificações ainda não escritas |
+| 12 | [H2-6-milicia-engenheiro-e-expedicao.md](H2-6-milicia-engenheiro-e-expedicao.md) | A implementar (três partes: milícia depende de 6; engenheiro de 8; expedição de 0b) |
+| — | [HORIZONTE_2.md](HORIZONTE_2.md) | Lista prometido × entregue (referência); todas as especificações escritas |
 
 ## Decisões do Felipe ainda em aberto
 
@@ -57,6 +58,11 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | H2-5 | Aldeão passa a ter sede? | Não: a seca pesa pela lavoura, pela roda d'água e pela caça. |
 | H2-5 | Febre sem tratamento mata? | Sim: 10% de vida por dia. |
 | H2-5 | Água represada evapora na seca? | Não: é o que dá valor à represa. |
+| H2-6 | O Fundeiro continua sendo ofício? | Não: a funda vira arma de milícia, ao lado da lança. |
+| H2-6 | Civil corajoso ainda luta sem ser convocado? | Não: só luta quem está marcado, armado e convocado. |
+| H2-6 | A milícia se dispensa sozinha quando o ataque acaba? | Não: o jogador dispensa; depois de 4 horas vem a "Vigília longa". |
+| H2-6 | Sem Engenheiro, outro morador monta máquina mais devagar? | Não: não há substituto. |
+| H2-6 | Alguém pode morrer numa expedição? | Sim, só sem lutador e sem curandeiro: 25% para o ferido. |
 | H1-1 | O primeiro ataque continua vindo por volta do dia 2 ou 3 para quem não faz nada? | Sim: o Alerta sobe sozinho um pouco por dia. |
 
 ## Ideias anotadas, ainda sem especificação
