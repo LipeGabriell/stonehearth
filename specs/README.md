@@ -36,10 +36,11 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 11 | [H2-5-seca-e-doenca.md](H2-5-seca-e-doenca.md) | A implementar (independente) |
 | 12 | [H2-6-milicia-engenheiro-e-expedicao.md](H2-6-milicia-engenheiro-e-expedicao.md) | A implementar (três partes: milícia depende de 6; engenheiro de 8; expedição de 0b) |
 | — | [HORIZONTE_2.md](HORIZONTE_2.md) | Lista prometido × entregue (referência); todas as especificações escritas |
-| — | [HORIZONTE_3.md](HORIZONTE_3.md) | Lista prometido × entregue (referência); falta especificar vivência e telas |
+| — | [HORIZONTE_3.md](HORIZONTE_3.md) | Lista prometido × entregue (referência); falta especificar as telas de gestão |
 | 13 | [H3-1-cidade-satelite-e-capital.md](H3-1-cidade-satelite-e-capital.md) | A implementar (depende de 6, 7, 8, 10 e 12) |
 | 14 | [H3-2-vizinhos-e-diplomacia.md](H3-2-vizinhos-e-diplomacia.md) | A implementar (depende de 0a, 0b, 1, 8 e 9) |
 | 15 | [H3-3-governo.md](H3-3-governo.md) | A implementar (postura e caminhos: independentes; governo depende de 12, 13 e 14) |
+| 16 | [H3-4-vivencia-e-familia.md](H3-4-vivencia-e-familia.md) | A implementar (independente; três marcas dependem de 3, 7 e 11) |
 
 ## Decisões do Felipe ainda em aberto
 
@@ -82,6 +83,10 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | H3-3 | Os caminhos continuam sendo três? | Passam a cinco (entram Bastião e Expansão) e a vila escolhe três. |
 | H3-3 | A postura Pacífica pode pagar tributo aos orcs? | Sim: 30 de comida baixam o Alerta em 20, a cada 6 dias. |
 | H3-3 | O rei é hereditário? | Sim: no Reinado assume o filho adulto do governante. |
+| H3-4 | Quantas marcas de vivência um aldeão guarda? | Três; na quarta, o jogador escolhe qual sai. |
+| H3-4 | Como se forma um casal? | Pelos dois solteiros felizes que mais conviveram nos últimos 5 dias, não mais pela ordem do registro. |
+| H3-4 | O filho herda atributos e personalidade? | Atributos: média dos pais, com ±1. Personalidade: metade das vezes a de um dos pais. |
+| H3-4 | Aldeão envelhece e morre de velhice? | Não. |
 | H1-1 | O primeiro ataque continua vindo por volta do dia 2 ou 3 para quem não faz nada? | Sim: o Alerta sobe sozinho um pouco por dia. |
 
 ## Ideias anotadas, ainda sem especificação
