@@ -36,8 +36,9 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 11 | [H2-5-seca-e-doenca.md](H2-5-seca-e-doenca.md) | A implementar (independente) |
 | 12 | [H2-6-milicia-engenheiro-e-expedicao.md](H2-6-milicia-engenheiro-e-expedicao.md) | A implementar (três partes: milícia depende de 6; engenheiro de 8; expedição de 0b) |
 | — | [HORIZONTE_2.md](HORIZONTE_2.md) | Lista prometido × entregue (referência); todas as especificações escritas |
-| — | [HORIZONTE_3.md](HORIZONTE_3.md) | Lista prometido × entregue (referência); falta especificar vizinhos, governo, vivência e telas |
+| — | [HORIZONTE_3.md](HORIZONTE_3.md) | Lista prometido × entregue (referência); falta especificar governo, vivência e telas |
 | 13 | [H3-1-cidade-satelite-e-capital.md](H3-1-cidade-satelite-e-capital.md) | A implementar (depende de 6, 7, 8, 10 e 12) |
+| 14 | [H3-2-vizinhos-e-diplomacia.md](H3-2-vizinhos-e-diplomacia.md) | A implementar (depende de 0a, 0b, 1, 8 e 9) |
 
 ## Decisões do Felipe ainda em aberto
 
@@ -70,6 +71,11 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | H3-1 | O prefeito cava, derruba ou põe máquinas? | Nunca. |
 | H3-1 | Quantos moradores tem uma cidade? | Até 12 (o posto, até 6). |
 | H3-1 | O imposto entra direto no tesouro? | Não: vai na carroça e pode ser saqueado. |
+| H3-2 | Um vizinho pode entrar em guerra com o jogador? | Não: o pior estado é "rivais", que fecha comércio e passagem. O inimigo são os orcs. |
+| H3-2 | Moradores vizinhos são aldeões de verdade? | Não: figurantes que só existem com a área à vista; a população segue sendo um número. |
+| H3-2 | A relação sobe sozinha com o tempo? | Não: volta devagar para zero e só muda por atos. |
+| H3-2 | Os orcs atacam as vilas vizinhas? | Sim, a cada 8 a 12 dias, e uma vila pode ficar arrasada por 15 dias. |
+| H3-2 | Ocupar terra perto de um vizinho gera queixa? | Sim: pagar foro, dividir, ignorar ou sair. |
 | H1-1 | O primeiro ataque continua vindo por volta do dia 2 ou 3 para quem não faz nada? | Sim: o Alerta sobe sozinho um pouco por dia. |
 
 ## Ideias anotadas, ainda sem especificação
