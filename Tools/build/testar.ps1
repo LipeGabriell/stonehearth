@@ -59,6 +59,7 @@ $Cases = switch ($Grupo) {
         'VillagerTests.AnOrc'
         'VillagerTests.ADefensive'
         'VillagerTests.Patrols'
+        'VillagerTests.Predators_'
         'VillagerMovementTests'
         'ExplorationAndStatsTests'
     }

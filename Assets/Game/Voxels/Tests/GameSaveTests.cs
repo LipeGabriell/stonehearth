@@ -570,6 +570,92 @@ namespace Hearth.Voxels.Tests
             }
         }
 
+        /// <summary>Dens round trip: a hungry pack out of its territory, an empty den waiting for a
+        /// new pack, a bear; and the wolves keep the den they belong to.</summary>
+        [Test]
+        public void Dens_RoundTrip_AHungryPackAwayAndAnEmptyDen()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "aconchego-dens-" + System.Guid.NewGuid().ToString("N"));
+            int3 banner;
+            const double now = 900;
+            int pack, empty, bear;
+            float3 away;
+            try
+            {
+                using (var game = new Game("Before dens save"))
+                {
+                    EntityManager em = game.Em;
+                    VoxelWorldConfig config = VoxelWorldBootstrap.DefaultConfig(12345);
+                    VoxelWorldBootstrap.CreateWorld(em, config);
+                    TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+                    banner = new int3(192, TerrainGenerator.SurfaceHeight(192, 368, ctx) + 1, 368);
+                    VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, banner.xz / 16 - 1, banner.xz / 16 + 1, 1);
+                    game.Tick();
+                    Entity colony = Colony.Ensure(em);
+                    em.AddComponentData(colony, new ColonyBanner { Cell = banner });
+                    em.SetComponentData(colony, new WorldTime { Seconds = now });
+                    Colony.SetClock(em, new ColonyClock { TimeScale = 1f, CalendarRate = WorldTime.DefaultCalendarRate });
+                    ColonySetup.SpawnVillager(em, "Pastora", banner, Profession.Shepherd, 21u);
+
+                    pack = Lairs.Add(em, colony, WildAnimalKind.Wolf, banner + new int3(80, 0, 0), 4, now);
+                    Assert.IsTrue(Lairs.Find(em, colony, pack, out PredatorLair hungry));
+                    hungry.Hungry = true; hungry.DaysUnfed = 2; hungry.NextGrowth = now + 777; hungry.HowlNight = 3; hungry.Found = true; hungry.Marked = true;
+                    Lairs.Set(em, colony, hungry);
+                    empty = Lairs.Add(em, colony, WildAnimalKind.Wolf, banner + new int3(-70, 0, 10), 0, now);
+                    Assert.IsTrue(Lairs.Find(em, colony, empty, out PredatorLair waiting));
+                    waiting.ReturnAt = now + 12 * WorldTime.DayLength;
+                    Lairs.Set(em, colony, waiting);
+                    bear = Lairs.Add(em, colony, WildAnimalKind.Bear, banner + new int3(0, 0, -90), 1, now);
+
+                    away = VillagerBody.Centre(banner + new int3(3, 0, 0)); // 77 blocks from its den: out of its territory
+                    Entity wolf = em.CreateEntity(typeof(WildAnimal));
+                    em.SetComponentData(wolf, new WildAnimal { Kind = WildAnimalKind.Wolf, Health = 7, MaxHealth = 10, Lair = pack,
+                        Position = away, State = WildAnimalState.Hunt, Den = VillagerBody.Centre(banner + new int3(80, 0, 0)) });
+                    GameSave.Save(em, folder);
+                }
+
+                using var loaded = new Game("After dens save");
+                EntityManager restored = loaded.Em;
+                GameSave.ColonyDto dto = GameSave.BeginLoad(restored, folder);
+                using (var q = restored.CreateEntityQuery(typeof(VoxelWorldConfig)))
+                    VoxelWorldBootstrap.RequestLoadAroundSurface(restored, q.GetSingleton<VoxelWorldConfig>(), banner.xz / 16 - 1, banner.xz / 16 + 1, 1);
+                loaded.Tick();
+                GameSave.RestoreColony(restored, dto);
+                Entity c = Colony.Ensure(restored);
+                Assert.AreEqual(3, restored.GetBuffer<PredatorLair>(c).Length);
+
+                Assert.IsTrue(Lairs.Find(restored, c, pack, out PredatorLair p));
+                Assert.AreEqual(WildAnimalKind.Wolf, p.Kind);
+                Assert.AreEqual(banner + new int3(80, 0, 0), p.At);
+                Assert.AreEqual(4, p.Count);
+                Assert.IsTrue(p.Hungry && p.Found && p.Marked);
+                Assert.AreEqual(2, p.DaysUnfed);
+                Assert.AreEqual(now + 777, p.NextGrowth);
+                Assert.AreEqual(3, p.HowlNight);
+                Assert.AreEqual(0, p.ReturnAt);
+
+                Assert.IsTrue(Lairs.Find(restored, c, empty, out PredatorLair e));
+                Assert.AreEqual(0, e.Count);
+                Assert.AreEqual(now + 12 * WorldTime.DayLength, e.ReturnAt);
+                Assert.IsTrue(Lairs.Find(restored, c, bear, out PredatorLair b));
+                Assert.AreEqual(WildAnimalKind.Bear, b.Kind);
+                Assert.AreEqual(1, b.Count);
+
+                using (var q = restored.CreateEntityQuery(typeof(WildAnimal)))
+                using (var fauna = q.ToComponentDataArray<WildAnimal>(Allocator.Temp))
+                {
+                    Assert.AreEqual(1, fauna.Length);
+                    Assert.AreEqual(pack, fauna[0].Lair, "the wolf still belongs to its pack");
+                    Assert.AreEqual(away, fauna[0].Position);
+                    Assert.AreEqual(7f, fauna[0].Health);
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
         /// <summary>Saves made before messages had kinds hold the log as plain lines: they still
         /// read, and come back as general messages.</summary>
         [Test]

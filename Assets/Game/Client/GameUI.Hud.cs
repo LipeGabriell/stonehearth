@@ -1810,6 +1810,10 @@ namespace Hearth.Client
             using (var posts = em.CreateEntityQuery(ComponentType.ReadOnly<Outpost>()))
             using (var data = posts.ToComponentDataArray<Outpost>(Allocator.Temp))
                 foreach (Outpost item in data) settlements[Outposts.Region(item)] = item;
+            var foundDens = new List<PredatorLair>();
+            if (em.HasBuffer<PredatorLair>(colony))
+                foreach (PredatorLair den in em.GetBuffer<PredatorLair>(colony))
+                    if (den.Found) foundDens.Add(den);
             var grid = Cozy.Column();
             for (int z = regionCount.y - 1; z >= 0; z--)
             {
@@ -1860,6 +1864,13 @@ namespace Hearth.Client
                         });
                         cell.Add(Cozy.Text(satellite ? "V" : "P", 13f, Cozy.Creme, bold: true));
                         markerTip = (markerTip == null ? "" : markerTip + " ") + (satellite ? "Vila satélite." : "Posto avançado.");
+                    }
+                    foreach (PredatorLair den in foundDens)
+                    {
+                        if (!Regions.Of(den.At.xz).Equals(region)) continue;
+                        bool bear = den.Kind == WildAnimalKind.Bear;
+                        cell.Add(Cozy.Text(bear ? "U" : "L", 13f, Cozy.Telha, bold: true));
+                        markerTip = (markerTip == null ? "" : markerTip + " ") + (bear ? "Toca de urso." : "Toca de lobos.");
                     }
                     cell.tooltip = markerTip ?? (explored
                         ? $"Região {x + 1}, {z + 1}. Mapeada pelo cartógrafo."

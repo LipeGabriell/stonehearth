@@ -48,19 +48,85 @@ namespace Hearth.Village
         }
 
         /// <summary>A day: each known region grows back a little toward its cap (one of each kind
-        /// every other day).</summary>
+        /// every other day; deer only where two or more are left); and every third day deer move
+        /// from fuller regions to emptier neighbours.</summary>
         public static void Day(EntityManager em, Entity colony, int day)
         {
-            if (!em.HasBuffer<FaunaPopulation>(colony) || day % 2 != 0) return;
-            DynamicBuffer<FaunaPopulation> all = em.GetBuffer<FaunaPopulation>(colony);
-            for (int i = 0; i < all.Length; i++)
+            if (!em.HasBuffer<FaunaPopulation>(colony)) return;
+            if (day % 2 == 0)
             {
-                FaunaPopulation p = all[i];
-                int2 cap = Cap(RatingOf(em, p.Region));
-                all = em.GetBuffer<FaunaPopulation>(colony);
-                if (p.Rabbits < cap.x) p.Rabbits++;
-                if (p.Deer < cap.y) p.Deer++;
-                all[i] = p;
+                DynamicBuffer<FaunaPopulation> all = em.GetBuffer<FaunaPopulation>(colony);
+                for (int i = 0; i < all.Length; i++)
+                {
+                    FaunaPopulation p = all[i];
+                    int2 cap = Cap(RatingOf(em, p.Region));
+                    all = em.GetBuffer<FaunaPopulation>(colony);
+                    if (p.Rabbits < cap.x) p.Rabbits++;
+                    if (p.Deer < cap.y && p.Deer >= FaunaRules.DeerToBreed) p.Deer++;
+                    all[i] = p;
+                }
+            }
+            if (day % FaunaRules.MigrationDays == 0) Migrate(em, colony, day);
+        }
+
+        static readonly int2[] s_sides = { new int2(1, 0), new int2(-1, 0), new int2(0, 1), new int2(0, -1) };
+
+        /// <summary>Each region over half full of deer sends one or two to the neighbour with the
+        /// fewest, if it has fewer and room. A region nobody has counted yet is full.</summary>
+        public static void Migrate(EntityManager em, Entity colony, int day)
+        {
+            int2 regions = new int2(int.MaxValue);
+            using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig)))
+                if (!q.IsEmpty)
+                {
+                    VoxelWorldConfig c = q.GetSingleton<VoxelWorldConfig>();
+                    regions = (c.WorldSizeInColumns * c.SubchunkSize.xz + Regions.Size - 1) / Regions.Size;
+                }
+            var known = new System.Collections.Generic.Dictionary<int2, int>();
+            var order = new System.Collections.Generic.List<int2>();
+            foreach (FaunaPopulation p in em.GetBuffer<FaunaPopulation>(colony)) { known[p.Region] = p.Deer; order.Add(p.Region); }
+            // Uncounted neighbours of counted regions can send deer too.
+            int counted = order.Count;
+            for (int i = 0; i < counted; i++)
+                foreach (int2 side in s_sides)
+                {
+                    int2 n = order[i] + side;
+                    if (math.any(n < 0) || math.any(n >= regions) || known.ContainsKey(n) || order.Contains(n)) continue;
+                    order.Add(n);
+                }
+            var caps = new System.Collections.Generic.Dictionary<int2, int>();
+            int CapOf(int2 r)
+            {
+                if (!caps.TryGetValue(r, out int cap)) caps[r] = cap = Cap(RatingOf(em, r)).y;
+                return cap;
+            }
+            int DeerOf(int2 r) => known.TryGetValue(r, out int deer) ? deer : CapOf(r);
+
+            foreach (int2 from in order)
+            {
+                int have = DeerOf(from);
+                if (have * 2 <= CapOf(from)) continue;
+                int2 to = default;
+                int fewest = int.MaxValue;
+                foreach (int2 side in s_sides)
+                {
+                    int2 n = from + side;
+                    if (!known.ContainsKey(n)) continue; // uncounted: full
+                    int deer = known[n];
+                    if (deer < have && deer < CapOf(n) && deer < fewest) { fewest = deer; to = n; }
+                }
+                if (fewest == int.MaxValue) continue;
+                var random = Random.CreateFromIndex((uint)(day * 7919 + from.x * 131 + from.y * 31 + 17));
+                int moving = math.min(random.NextInt(FaunaRules.MigrantsFewest, FaunaRules.MigrantsMost + 1),
+                    math.min(have, CapOf(to) - fewest));
+                if (moving <= 0) continue;
+                known[from] = have - moving;
+                known[to] = fewest + moving;
+                FaunaPopulation source = Get(em, colony, from), target = Get(em, colony, to);
+                source.Deer = (byte)(have - moving);
+                target.Deer = (byte)(fewest + moving);
+                Set(em, colony, source);
+                Set(em, colony, target);
             }
         }
 
@@ -89,7 +155,10 @@ namespace Hearth.Village
             if (_lastDay < 0) { _lastDay = day; return; }
             if (day == _lastDay) return;
             _lastDay = day;
-            Fauna.Day(EntityManager, SystemAPI.GetSingletonEntity<WorldTime>(), day);
+            Entity colony = SystemAPI.GetSingletonEntity<WorldTime>();
+            // The packs eat first, then the regions grow back.
+            Lairs.Day(EntityManager, colony, SystemAPI.GetSingleton<WorldTime>().Seconds);
+            Fauna.Day(EntityManager, colony, day);
         }
     }
 }

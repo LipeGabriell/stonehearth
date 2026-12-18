@@ -115,6 +115,12 @@ namespace Hearth.Village
             public bool infirmary; // a bed set aside for the sick
         }
         [Serializable] public class RareDto { public string town; public int item; public double arrives; }
+        /// <summary>A den: its pack or bear as numbers, hunger, the next wolf, a new pack on its way.</summary>
+        [Serializable] public class LairDto
+        {
+            public int id, kind, count, daysUnfed, howlNight; public V3 at;
+            public bool hungry, marked, found; public double nextGrowth, returnAt;
+        }
         [Serializable] public class RaiderDto
         {
             public int kind, state, loot, lootCount, carryingId, preyId, struckById;
@@ -180,6 +186,8 @@ namespace Hearth.Village
             /// <summary>Wild animals by region: x, z, rabbits, deer, four numbers each.</summary>
             public List<int> fauna = new List<int>();
             public List<WildAnimal> wildlife = new List<WildAnimal>();
+            /// <summary>Wolf and bear dens, once placed.</summary>
+            public bool lairsPlaced; public List<LairDto> lairs = new List<LairDto>();
             /// <summary>Trees the village planted (base, stage, days) and spots marked for saplings.</summary>
             public List<PlantedDto> planted = new List<PlantedDto>();
             public List<V3> plantOrders = new List<V3>();
@@ -273,6 +281,7 @@ namespace Hearth.Village
                 planted = PlantedOf(em, colony),
                 fauna = FaunaOf(em, colony),
                 wildlife = WildlifeOf(em),
+                lairsPlaced = em.HasBuffer<PredatorLair>(colony), lairs = LairsOf(em, colony),
                 outposts = Outposts.Capture(em),
                 regionalSites = RegionalDiscovery.Capture(em, colony),
                 knownRegions = KnownOf(em, colony),
@@ -753,6 +762,16 @@ namespace Hearth.Village
                     Entity animal = em.CreateEntity(typeof(WildAnimal));
                     em.SetComponentData(animal, a);
                 }
+            if (dto.lairsPlaced)
+            {
+                DynamicBuffer<PredatorLair> dens = Lairs.Of(em, colony);
+                foreach (LairDto l in dto.lairs)
+                    dens.Add(new PredatorLair
+                    {
+                        Id = l.id, Kind = (WildAnimalKind)l.kind, At = l.at.I, Count = l.count, Hungry = l.hungry, DaysUnfed = l.daysUnfed,
+                        NextGrowth = l.nextGrowth, ReturnAt = l.returnAt, Marked = l.marked, Found = l.found, HowlNight = l.howlNight,
+                    });
+            }
             if (dto.fauna != null && dto.fauna.Count >= 4)
             {
                 DynamicBuffer<FaunaPopulation> wild = em.HasBuffer<FaunaPopulation>(colony) ? em.GetBuffer<FaunaPopulation>(colony) : em.AddBuffer<FaunaPopulation>(colony);
@@ -1308,6 +1327,19 @@ namespace Hearth.Village
             using var q = em.CreateEntityQuery(typeof(WildAnimal));
             using var all = q.ToComponentDataArray<WildAnimal>(Allocator.Temp);
             return new List<WildAnimal>(all.ToArray());
+        }
+
+        static List<LairDto> LairsOf(EntityManager em, Entity colony)
+        {
+            var list = new List<LairDto>();
+            if (!em.HasBuffer<PredatorLair>(colony)) return list;
+            foreach (PredatorLair l in em.GetBuffer<PredatorLair>(colony))
+                list.Add(new LairDto
+                {
+                    id = l.Id, kind = (int)l.Kind, at = new V3(l.At), count = l.Count, hungry = l.Hungry, daysUnfed = l.DaysUnfed,
+                    nextGrowth = l.NextGrowth, returnAt = l.ReturnAt, marked = l.Marked, found = l.Found, howlNight = l.HowlNight,
+                });
+            return list;
         }
 
         static List<int> FaunaOf(EntityManager em, Entity colony)
