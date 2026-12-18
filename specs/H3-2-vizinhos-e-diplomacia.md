@@ -20,12 +20,34 @@ Fica tudo isso, menos a relação que sobe sozinha.
 
 ### Moradores à vista
 
-Quando a área de uma vila vizinha está carregada e desenhada (câmera perto, ou gente do jogador lá), aparecem **moradores vizinhos**: 2 por casa, no máximo 12 por vila.
+Decidido em 18/12: o morador vizinho é figurante no que faz, mas é uma pessoa fixa, com nome, rosto e ofício. "O padeiro Fernando, que manda os melhores pães" tem de ser alguém.
 
-- São figurantes: andam entre as casas, param, entram à noite. Não têm fome, sono, ofício nem estoque. Usam o modelo de aldeão com as cores da vila.
-- Somem quando a área descarrega. A `Population` continua sendo o número que vale.
-- Não podem receber ordem nem ser clicados além de mostrar "Morador de [vila]".
-- Os guardas (H2-3: 1, mais 1 a cada 40 de população, até 3) ficam de pé junto à maior casa e são personagens de verdade, da facção Vizinho.
+**A lista de moradores.** Cada vila guarda uma lista fixa de **moradores conhecidos** (`TownResident`, no lugar de `TownTrader`, que vira um caso dela): 2 por casa, no máximo 12. Cada um tem:
+
+| Campo | De onde vem |
+| --- | --- |
+| Nome e rosto | Sorteados ao gerar a vila (`RandomName`, `Look`), fixos e salvos |
+| Ofício | Sorteado entre os ofícios do jogo, garantindo um artesão para cada item que a vila produz (`Produces1`, `Produces2`) e pelo menos um mercador |
+| Casa | Uma das casas da vila |
+| Nível | 0 a 3, sorteado; sobe 1 a cada 20 dias, até 3 |
+| Amizade | 0 a 1, com o jogador; a regra de `TownTrader.Friendship` |
+
+A `Population` continua sendo o número que vale para as contas; a lista é a parte dela que tem rosto.
+
+**À vista.** Quando a área da vila está carregada e desenhada (câmera perto, ou gente do jogador lá), os moradores conhecidos aparecem como figurantes: andam entre as casas, param junto a uma oficina ou banca que combine com o ofício, entram na casa deles à noite. Não têm fome, sono nem estoque, e somem quando a área descarrega. Usam o modelo de aldeão com o rosto deles, a roupa do ofício e as cores da vila.
+
+- Clicar num morador abre a **ficha curta**: rosto, nome, ofício e nível, o que ele faz, a amizade, e o que já foi comprado dele.
+- Não recebem ordem.
+- Os guardas (H2-3: 1, mais 1 a cada 40 de população, até 3) também estão na lista, com nome e rosto, e são personagens de verdade, da facção Vizinho.
+
+**O que cada um faz pelo jogador.**
+
+- **Artesão:** o item que a vila produz é dele. Na janela de comércio, cada item à venda mostra o rosto e o nome de quem fez ("Pão · Fernando, padeiro"). A faixa de qualidade do item vem do nível dele. Comprar dele soma amizade com ele (+0,03 por visita em que houve compra); com amizade ≥ 0,6, o preço desse item cai 10% e o mascate traz o dobro dele.
+- **Mercador:** é quem vem na carroça, como hoje.
+- **Enviado e emissário:** o enviado da vila é um morador da lista (o de maior nível entre os que não são artesãos nem guardas).
+- **Pedir para morar na vila:** a regra de hoje do mercador (`AskFrom`, `AskAfterVisits`) vale para qualquer morador conhecido com amizade ≥ 0,6. Se ele vem, chega com o ofício, o nível e o rosto dele, e a vila vizinha perde aquele artesão.
+
+**Perder um morador.** Quando a vila perde população num ataque (abaixo), cada perda tem 50% de chance de ser um morador conhecido, sorteado. O diário diz o nome: "Fernando, o padeiro de [vila], morreu no ataque". O item de um artesão morto some do comércio por 5 dias, até um aprendiz assumir: morador novo, com outro nome e rosto, nível 0 e amizade 0.
 
 ### O chefe
 
@@ -69,6 +91,37 @@ Faixas (a de hoje ganha duas pontas):
 | 0,35 a 0,6 | Amigos | Hospedagem para seus viajantes. Avisam quando veem orcs. |
 | 0,6 ou mais | Amigos, com tratado possível | Como hoje. |
 | 0,8 ou mais, com tratado há 7 dias | Aliança possível | Ver abaixo. |
+
+### Inimigos: guerra sem volta
+
+Decidido em 18/12: rivalidade pode virar guerra, e guerra não tem volta.
+
+**Patrulha rival.** Com a relação abaixo de −0,5, a vila passa a manter uma patrulha: dois dos guardas dela andam pela área de interesse (grupo em viagem, BASE-2) e são eles que mandam de volta carroças e grupos do jogador.
+
+**Como começa.** Só de dois jeitos:
+
+1. **O jogador ataca.** Sendo rivais, aparece a ordem de ataque contra guardas, patrulha e enviado daquela vila. Dada a primeira ordem, o jogo pede confirmação ("Isto é guerra com [vila], e não tem volta"). Confirmada, a vila vira **Inimiga** no mesmo instante.
+2. **Ultimato.** Sendo rivais, com uma queixa de terra ignorada há 10 dias, o enviado traz um ultimato: sair em 3 dias. Passado o prazo com o posto ou a zona ainda lá, a vila vira Inimiga.
+
+Fora da rivalidade não existe ordem de ataque contra vizinhos.
+
+**O que muda.**
+
+- A relação trava em −1. Não há mascate, enviado, pedido, queixa, tratado, hospedagem nem presente. Nenhum ato do jogador muda isso.
+- As outras vilas conhecidas reagem uma vez: −0,10 se o jogador atacou primeiro; nada se foi por ultimato. Uma vila aliada da inimiga (regra de rixa: as que nunca tiveram rixa com ela e têm temperamento Orgulhoso) rompe o tratado com o jogador.
+- Os moradores conhecidos dela deixam de ter amizade; os figurantes fogem para dentro de casa quando gente do jogador chega.
+
+**Ataques deles.**
+
+- A cada 6 a 10 dias, um **bando de guerra** parte da vila contra o assentamento do jogador mais perto dela: 2 soldados, mais 1 a cada 20 de população, até 6. São personagens da facção Vizinho, agora hostil, com força de guarda (ataque 3, defesa 1,5, e elmo com prosperidade ≥ 0,6).
+- Viajam (BASE-2), podem ser vistos por vigia e dão o mesmo aviso de ataque dos orcs, com o nome da vila.
+- Na vila do jogador: lutam com quem luta, forçam portas e portões pelas regras de hoje, e cada soldado de mãos livres pega 1 pilha do estoque e vai embora. Não tomam o estandarte nem levam cativos; quem cai sangra pela regra comum.
+- Soldado morto é −1 de população deles e não é reposto antes de 5 dias. Vila sem soldado não manda bando.
+- Na dificuldade Pacífica não há ultimato nem bando de guerra; a ordem de ataque também não aparece.
+
+**Acabar com a guerra.** Só destruindo a vila: o jogador manda um grupo de ataque (como em H1-3). Com todos os soldados e guardas dela caídos e a porta da casa do chefe quebrada, a vila é **arrasada para sempre**: fica a ruína, os figurantes somem, e os bandos param. O que havia no depósito dela fica no chão em pilhas (20 unidades de cada item que ela produzia), para buscar de carroça. As outras vilas dão mais −0,10.
+
+Orcs continuam atacando a vila inimiga pelas regras abaixo; uma vila inimiga arrasada pelos orcs volta em 15 dias, ainda inimiga.
 
 ### Enviado e emissário
 
