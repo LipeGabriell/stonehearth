@@ -30,6 +30,7 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | — | [BASE-areas-distantes.md](BASE-areas-distantes.md) | Pesquisa que deu origem a BASE-1 e BASE-2 (referência) |
 | 6 | [BASE-3-assentamentos.md](BASE-3-assentamentos.md) | A implementar (depende de 0a) |
 | 7 | [H2-1-posto-avancado.md](H2-1-posto-avancado.md) | A implementar (depende de 0a, 0b e 6) |
+| 8 | [H2-2-carroca-estrada-e-ponte.md](H2-2-carroca-estrada-e-ponte.md) | A implementar (depende de 0a e 0b) |
 | — | [HORIZONTE_2.md](HORIZONTE_2.md) | Lista prometido × entregue (referência); especificações ainda não escritas |
 
 ## Decisões do Felipe ainda em aberto
@@ -43,4 +44,7 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | H2-1 | O posto tem tipos escolhidos num menu? | Não: o posto é o que você constrói nele; só o vigia de fronteira tem regra própria. |
 | H2-1 | Morador faminto no posto morre ou volta para a vila? | Volta andando e o posto pode acabar abandonado. |
 | H2-1 | Cidade satélite e prefeito, que existem hoje, ficam? | Ficam desligados até o Horizonte 3. |
+| H2-2 | O condutor abre sozinho os degraus de 2 em terra na primeira viagem? | Sim: sem isso toda rota exigiria dezenas de rampas marcadas à mão. |
+| H2-2 | Vizinhos só mandam caravana depois de o jogador abrir a rota? | Sim. |
+| H2-2 | Quem faz a carroça? | O Engenheiro (4 toras e 1 barra de ferro); o Curtidor faz o arreio, que aumenta a carga. |
 | H1-1 | O primeiro ataque continua vindo por volta do dia 2 ou 3 para quem não faz nada? | Sim: o Alerta sobe sozinho um pouco por dia. |
