@@ -127,6 +127,7 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | H4-6 | O dragão morre ou foge? | Com 25% de vida foge para sempre; só morre se não puder voar. Morto dá mais. |
 | H4-6 | Pote incendiário entra, tendo ficado "bomba" de fora da alquimia? | Sim, como munição de catapulta feita pelo Engenheiro; só queima madeira. |
 | BASE-4 | Que tamanhos de mundo? | Decidido em 18/12: 1 536, 2 304 e 3 072 blocos de lado, e todo mundo tem todas as regiões. |
+| BASE-4 | Quantas vilas vizinhas? | Pedido em 18/12: mais. Assumido: 4, 6 e 8 por tamanho, em dois anéis, com o tipo de cada uma saindo do terreno. |
 | BASE-4 | O jogador escolhe onde ficam as regiões? | Não: a planta sai da semente; ele escolhe só o lugar do estandarte, dentro do berço. |
 | BASE-4 | O Deserto é garantido? | Não: continua saindo do ruído, porque não tem conteúdo próprio. |
 | BASE-4 | A expedição ainda vai "além da borda"? | Não: viaja de verdade dentro do mundo, e o cartógrafo mapeia por onde passa. |
