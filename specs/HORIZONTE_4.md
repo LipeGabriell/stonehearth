@@ -53,11 +53,12 @@ Regras que os documentos já fixam e que valem para toda especificação daqui:
 
 Ao contrário do Horizonte 3, aqui quase tudo é novo. O que existe é a base para a primeira região: salões, túneis, lagos, luz de caverna, cogumelo e o cultivo dele. Por isso os próprios documentos mandam começar pelas cavernas.
 
-Três coisas pesam mais que as outras, e convém decidir antes de especificar:
+Decidido pelo Felipe em 18/12:
 
-1. **Criatura nova é o item mais caro.** Cada uma pede modelo, animações sem sobreposição, comportamento e combate. O horizonte promete mais de uma dúzia. A recomendação é uma criatura por região, e o dragão.
-2. **Região nova mexe no gerador de mundo.** Saves são descartáveis, então isso é permitido, mas cada bioma novo é terreno, flora, cor e teste de geração.
-3. **Lava é um fluido novo.** O jogo tem simulação de água; lava que escorre e queima é outro sistema. Dá para ter vulcão com lava parada, que só fere quem encosta.
+1. **Criaturas: o custo não é problema.** Cada região leva quantas couberem e fizerem sentido, não uma só.
+2. **Lava escorre.** Usa a lógica da simulação de água (`Water.cs`, `WaterSimulationSystem.cs`: unidades de 0 a 64 por bloco, conjunto de células ativas, nascentes) com outros parâmetros, num buffer próprio. De efeito, queima madeira; o resto fica na especificação do vulcão (H4-6).
+
+Ainda vale: região nova mexe no gerador de mundo. Saves são descartáveis, então é permitido, mas cada bioma novo é terreno, flora, cor e teste de geração.
 
 ## Especificações que fecham o horizonte
 
