@@ -8,22 +8,16 @@ Trabalhe em D:\Projetos\stonehearth, branch observada feat/vila-arvore-oficios-m
 
 Leia os quatro documentos DIRECAO_DE_*.md em C:\Users\felip\Downloads como referência de design. Dê prioridade aos meus feedbacks mais recentes. Quero um sucessor espiritual original, com construção modular, aldeões que executam fisicamente as tarefas, interfaces diretas, escolhas relevantes e bom desempenho com vilas grandes. Aproveite ECS, Burst e jobs em lote onde houver custo escalável. Não aumente a oferta de recursos para mascarar gargalos.
 
-## Atualização mais recente
+## Estado da implementação · noite de 17/12
 
-As entregas novas usam CartRouteJob, percorrem o terreno, aguardam caminho livre e só pagam no destino. A célula fica no save e a rota é recalculada ao carregar. Ver carroça fica em Vizinhos. Passaram 60 testes EditMode. Falta validação visual em jogo.
-
-## Atualização mais recente
-
-Carroças comerciais e de postos enfrentam um orc junto à carga na zona do acampamento. Enviar ajuda chama um combatente. Persistem vida do orc, posição e prazo. Testes de escolta, socorro, perda, paz, pagamento e save passaram em uma seleção de 62 EditMode. O orc está vinculado à carroça, sem perseguição independente. Falta PlayMode visual.
-
-## Atualização mais recente
-
-Defesa > Patrulhas permite uma rota por grupo com pontos em ordem e turnos Dia ou Noite por combatente. Clique de novo no ponto para apagar e no turno para desmarcar. Um ponto fixa a guarda. Testes de duas rotas e save passaram na seleção de 57 EditMode. Menu aberto em PlayMode e captura em Captures/H2/patrol-menu.png.
+- O Claude já entregou d5f7d4c, com rotas comerciais em trechos, correção da faixa de ofícios e guarda defensivo. Capturas em Captures/H2.
+- Defesa noturna e patrulhas vieram depois. O guarda acorda por ameaça próxima. A ronda é editada sobre o mapa com pontos de vigia, turnos e posturas. Confira Captures/H2/patrol-menu.png. Esc cancela a edição em curso. Para cada patrulha mantenha a atribuição individual e a persistência no save.
+- O comércio já usa CartRouteJob, rende pagamento único e guarda a posição da carroça. A escolta dos postos, o comando de socorro e o combate junto à carroça já existem. Verifique PROGRESSO.md e os testes de terreno antes de alterar o roteamento. Nunca conclua que todas as entregas chegaram só porque o teste passou. Confira os totais impressos por TradeCart_ReachesTheNeighboursWhereTheWorldPutsThem.
 
 ## Prioridade atual — fechar o Horizonte 2
 
-1. Faça as caravanas comerciais existirem no mapa. Em Assets/Game/Voxels/Colony/Towns.cs, Trade.FulfilRequest já retira a carga e calcula DeliveryAt. TownSystem e SettleDelivery pagam uma vez no prazo. Hoje a viagem é simulada. Use Outposts.cs, OutpostSystem.cs, CartSurface, CartRouteJob e Client/OutpostRenderSystem.cs como referência para caminho e desenho da carroça. Verifique os limites do mapa e os trechos carregados. Trate destinos externos, rota bloqueada e retomada após carregar. Não teletransporte a carroça nem pague antes de chegar. Preserve saves anteriores e previna perda ou duplicação de carga e moedas.
-2. Faça emboscadas físicas tanto nos postos quanto no comércio. Hoje a presença de escolta ou de ajuda próxima basta para repelir a ameaça do posto. Confira Defense.cs, RaidSystem, Raider, a lógica de escolta e os testes de OutpostTests. Os atacantes devem visar a carga, aparecer no terreno, enfrentar os defensores e poder ser derrotados sem disparar uma invasão da vila. Permita socorro, alerta com foco na carroça e perdas coerentes. Salve a viagem e o confronto. Evite duplicar inimigos ao recarregar.
+1. Complete o transporte em terreno natural, as caravanas dos vizinhos com escolta própria e a possibilidade de intervenção nas proximidades da vila. Verifique o trajeto visual, o carregamento dos trechos, o custo de busca e a passagem por água. Preserve obstáculos construídos.
+2. Aprofunde o combate móvel. O orc de RoadFight recebe e causa dano mas permanece junto à carga. Dê a ele aproximação, recuo e fuga no terreno, sem disparar uma invasão geral. Preserve o prazo, as perdas, a vida e a identidade dos envolvidos após recarregar.
 3. Revise ofícios, receitas, promoções e estações. Separe ferramenta de promoção e bancada de produção. A fila ainda precisa refletir a bancada e o responsável de verdade. Preserve a devolução de ferramentas, a espada de madeira do carpinteiro para virar guarda, o upgrade de ferro do ferreiro e o trabalho básico de mineração e corte disponível por permissões individuais.
 4. Cruze o restante do H2 com os documentos e os testes antes de marcar como fechado. Depois continue os horizontes seguintes. Também permanecem pendências de reforma de construções já executadas, fichas, animações, fauna, equilíbrio e desempenho. Não declare um horizonte pronto por ter feito apenas parte dele.
 

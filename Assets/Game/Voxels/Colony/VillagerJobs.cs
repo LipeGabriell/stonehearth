@@ -57,7 +57,7 @@ namespace Hearth.Village
             // An early riser also goes to bed early, from the evening.
             bool evening = villager.Trait == Trait.EarlyRiser && _time.Hour >= WorldTime.NightStarts - 2f;
             bool hasRoute = Patrols.Next(em, villager, out int3 patrolPoint);
-            bool onDuty = hasRoute && villager.NightDuty == _time.IsNight;
+            bool onDuty = hasRoute && Patrols.OnShift(villager,_time.IsNight);
             bool sleepy = needs.Energy < VillagerRules.SleepBelow(em, v) ||
                 ((hasRoute ? !onDuty : _time.IsNight || evening) && needs.Energy < 0.9f);
             // A safe point first: what they carry goes to the stock before a meal or a nap, so
@@ -95,12 +95,13 @@ namespace Hearth.Village
                 if (TryTakeProfession(v) || TryUpgradeTool(v, carried, mayMine, mayChop)) return;
                 bool arrived = em.GetComponentData<VillagerBody>(v).Feet.Equals(patrolPoint);
                 bool ok = arrived || (Nav.IsStandable(ref _w,patrolPoint) && StartWalk(v,patrolPoint));
+                bool watch = Patrols.Assigned(em,villager).Watch;
                 var points = Patrols.Points(em);
                 int count = 0;
                 foreach (var p in points) if (p.Group == villager.PatrolGroup) count++;
                 villager.PatrolNext = (villager.PatrolNext + 1) % math.max(1,count);
                 em.SetComponentData(v,villager);
-                Begin(v,new VillagerTask { Kind = TaskKind.Patrol, Target = patrolPoint, Timer = ok ? 2f : 4f },
+                Begin(v,new VillagerTask { Kind = TaskKind.Patrol, Target = patrolPoint, Timer = ok ? (watch ? 12f : 2f) : 4f },
                     ok ? $"patrulhando · rota {villager.PatrolGroup}" : "ponto de patrulha inacessível");
                 return;
             }
@@ -679,7 +680,7 @@ namespace Hearth.Village
         /// that come near), chase the nearest raider, or fall back. Badly hurt, by their courage,
         /// they fall back too. Out of a raid: put on the gear in the stock.</summary>
         readonly List<Entity> _localEnemies = new();
-        double _nextWatch;
+        double _nextWatch, _nextPatrolWarning;
 
         // Patrols and wildlife only sound the alarm close to residents. A distant camp
         // must not keep the whole settlement in raid mode or prevent sleep.
@@ -717,7 +718,7 @@ namespace Hearth.Village
                 var task = em.GetComponentData<VillagerTask>(person);
                 if (!alarm)
                 {
-                    bool onDuty = who.NightDuty == _time.IsNight && Patrols.Next(em,who,out _);
+                    bool onDuty = Patrols.OnShift(who,_time.IsNight) && Patrols.Next(em,who,out _);
                     if (task.Kind == TaskKind.Patrol ? onDuty : !onDuty) continue;
                     if (task.Kind == TaskKind.Sleep && em.GetComponentData<VillagerNeeds>(person).Energy <= 0.5f) continue;
                     if (task.Kind == TaskKind.Equip || Carried(person).Count > 0) continue;
@@ -765,11 +766,13 @@ namespace Hearth.Village
             if (villager.Profession == Profession.Archer && TryLookout(v)) return true;
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             int3 rally = Defense.RallyPoint(em);
-            if (_defense.Stance != Stance.Retreat && villager.NightDuty == _time.IsNight &&
+            if (_defense.Stance != Stance.Retreat && Patrols.OnShift(villager,_time.IsNight) &&
                 Patrols.Next(em,villager,out var assignedPoint)) rally = assignedPoint;
             float health = em.GetComponentData<VillagerNeeds>(v).Health;
             float retreatBelow = 0.25f + (1f - math.saturate(villager.Stats.Courage / 100f)) * 0.25f;
-            bool fallBack = _defense.Stance == Stance.Retreat || health < retreatBelow;
+            byte policy = Patrols.OnShift(villager, _time.IsNight) ? Patrols.Assigned(em,villager).Policy : (byte)0;
+            bool fallBack = _defense.Stance == Stance.Retreat || policy == 3 || health < retreatBelow;
+            if (fallBack) rally = Defense.RallyPoint(em);
             Entity target = Entity.Null;
             float best = float.MaxValue, bestScore = float.MaxValue;
             if (!fallBack && _raid)
@@ -787,7 +790,8 @@ namespace Hearth.Village
                     if (em.HasComponent<OrcPatrol>(r)) continue;
                     Raider raider = em.GetComponentData<Raider>(r);
                     float3 rp = raider.Position;
-                    if (_defense.Stance == Stance.Defensive && math.distance(rp, (float3)rally) > HoldRadius + 6f
+                    if (policy == 2 && math.distance(rp, at) > HoldRadius) continue;
+                    if (policy == 0 && _defense.Stance == Stance.Defensive && math.distance(rp, (float3)rally) > HoldRadius + 6f
                         && raider.Carrying == Entity.Null && raider.LootCount == 0)
                     {
                         // Holding the rally point is not watching a neighbour be beaten: an orc
@@ -809,8 +813,15 @@ namespace Hearth.Village
                 {
                     if (!EnemyPosition(local,out var pos)) continue;
                     float d = math.distancesq(pos, at);
+                    if (policy == 2 && d > HoldRadius * HoldRadius) continue;
                     if (d < bestScore) { bestScore = best = d; target = local; }
                 }
+            if (policy == 2 && target != Entity.Null && _now >= _nextPatrolWarning)
+            {
+                _nextPatrolWarning = _now + 30;
+                ColonyLog.Post(em,$"Ronda {villager.PatrolGroup} avistou uma ameaça.",MessageKind.Danger,
+                    em.GetComponentData<VillagerBody>(v).Feet,v);
+            }
             if (target != Entity.Null && EnemyPosition(target,out var targetPosition))
             {
                 float reach = Combat.Ranged(villager.Profession) ? Combat.Reach(villager.Profession) - 1f : Combat.MeleeReach - 0.4f;
@@ -820,7 +831,7 @@ namespace Hearth.Village
                     Nav.WorkSpots(ref _w, rf, _goals);
                     if (_goals.Count == 0 || !StartWalk(v, _goals)) return false;
                 }
-                Begin(v, new VillagerTask { Kind = TaskKind.Defend, Entity = target, Target = rf, Timer = 1.5f }, Combat.Ranged(villager.Profession) ? "atirando" : "defendendo a vila");
+                Begin(v, new VillagerTask { Kind = TaskKind.Defend, Entity = target, Target = rf, Extra = (int3)math.floor(at), Timer = 1.5f }, Combat.Ranged(villager.Profession) ? "atirando" : "defendendo a vila");
                 return true;
             }
             // Nobody to fight here: hold (or fall back to) the rally point.
@@ -855,6 +866,14 @@ namespace Hearth.Village
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             Profession job = em.GetComponentData<Villager>(v).Profession;
             float reach = Combat.Ranged(job) ? Combat.Reach(job) - 1f : Combat.MeleeReach - 0.4f;
+            var defender = em.GetComponentData<Villager>(v);
+            if (Patrols.OnShift(defender,_time.IsNight) && Patrols.Assigned(em,defender).Policy == 2 &&
+                math.distance(enemy, (float3)task.Extra) > HoldRadius + 2)
+            {
+                em.SetComponentData(v,new PathState());
+                Finish(v);
+                return false;
+            }
             if (math.distance(at, enemy) <= reach)
             {
                 em.SetComponentData(v, new PathState());
@@ -1712,7 +1731,7 @@ namespace Hearth.Village
             var sleeper = em.GetComponentData<Villager>(v);
             bool assigned = Patrols.Next(em,sleeper,out _);
             bool rested = needs.Energy >= 0.99f || (assigned
-                ? sleeper.NightDuty == _time.IsNight && needs.Energy > 0.5f
+                ? Patrols.OnShift(sleeper,_time.IsNight) && needs.Energy > 0.5f
                 : (!_time.IsNight && needs.Energy > 0.65f) || early);
             if (!rested) return;
             if (task.Entity != Entity.Null)

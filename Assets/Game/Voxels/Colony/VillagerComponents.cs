@@ -12,7 +12,7 @@ namespace Hearth.Village
         public FixedString32Bytes Name;
         public int Id;
         public int PatrolGroup, PatrolNext;
-        public bool NightDuty;
+        public bool NightDuty, AlwaysDuty;
         public Profession Profession;
         public int Experience;
         /// <summary>Seed for the attributes (and, without a Face, the looks).</summary>

@@ -1,8 +1,12 @@
 # Acompanhamento do Aconchego
 
+## Rondas diretamente no mapa · 17/12
+
+Defesa → Patrulhas. Clique no chão para traçar, clique em um ponto para alternar vigia e use Mover pontos para reposicionar. Clique ou arraste guardas livres para a ficha. Os turnos são Dia, Noite ou Sempre. Enter confirma e Esc cancela. PlayMode conferiu a abertura do painel e o cancelamento. [Captura com quatro pontos](Captures/H2/patrol-menu.png).
+
 ## Patrulhas e defesa noturna
 
-Defesa > Patrulhas permite uma rota por grupo com pontos em ordem e turnos Dia ou Noite por combatente. Clique de novo no ponto para apagar e no turno para desmarcar. Um ponto fixa a guarda. Testes de duas rotas e save passaram na seleção de 57 EditMode. Menu aberto em PlayMode e captura em Captures/H2/patrol-menu.png.
+Defesa > Patrulhas permite uma rota por grupo com pontos em ordem e turnos Dia ou Noite por combatente. Clique num ponto para alternar a parada de vigia. Clique no retrato da ficha para liberar o guarda. Um ponto fixa a guarda. Testes de duas rotas e save passaram na seleção de 57 EditMode. Menu aberto em PlayMode e captura em Captures/H2/patrol-menu.png.
 
 ## Rodada de 17/12 à noite · para testar
 
@@ -17,9 +21,9 @@ Defesa > Patrulhas permite uma rota por grupo com pontos em ordem e turnos Dia o
 
 Mesmo em trechos, 0 de 8 carroças chegaram ao vizinho em 4 mundos (pequeno, dois médios, grande). A carroça sobe 1 voxel e o relevo natural tem degraus de 2, então ela para no primeiro degrau e espera, com a carga inteira e sem pagar. "Ver carroça" mostra onde. Hoje uma entrega só chega se o jogador abrir rampa ou estrada até lá, a 150–300 blocos.
 
-### Patrulhas · em desenho
+### Patrulhas · referência anterior
 
-Três versões da tela no artefato "Aconchego — patrulhas": https://claude.ai/artifact/YTHtdYbidpz3crLkwT5s2v. Nada no código ainda. Hoje só existem ponto de reunião, vigias e postura.
+Três versões da tela no artefato "Aconchego — patrulhas": https://claude.ai/artifact/YTHtdYbidpz3crLkwT5s2v. A versão sobre o mapa foi implementada depois desta rodada.
 
 ### Ainda falta no Horizonte 2
 

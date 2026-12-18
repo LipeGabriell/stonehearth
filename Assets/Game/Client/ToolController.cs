@@ -276,6 +276,11 @@ namespace Hearth.Client
 
             // Esc closes an open window or submenu first, like any other game window.
             bool typing = Cozy.Typing;
+            if (Current == Tool.PatrolRoute && !typing && (k.escapeKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame))
+            {
+                GameUI.Instance?.EndPatrol(k.enterKey.wasPressedThisFrame);
+                return;
+            }
             if (!typing && k.escapeKey.wasPressedThisFrame && GameUI.Instance != null && !GameUI.Instance.Paused && GameUI.Instance.CloseWindow())
                 return;
             if (GameUI.Instance != null && GameUI.Instance.Rebinding) return; // the keys card is listening
@@ -582,20 +587,13 @@ namespace Hearth.Client
                 }
                 case Tool.PatrolRoute:
                 {
-                    foreach (var p in Patrols.Points(Em))
-                    {
-                        if (p.Group != PatrolGroup) continue;
-                        int3 below = p.Cell - new int3(0,1,0);
-                        ZoneMarks.Rect(below,below,Cozy.Mel);
-                    }
                     if (_hover.Normal.y != 1) return;
                     DrawRect(_hover.Voxel,_hover.Voxel);
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
                         var reader = VoxelReader.Create(Em);
                         if (!Nav.IsStandable(ref reader, feet)) { Message = "Escolha um ponto livre."; return; }
-                        Message = Patrols.Toggle(Em,PatrolGroup,feet) ? "Ponto adicionado." : "Ponto removido.";
-                        GameUI.Instance?.RefreshPatrol();
+                        GameUI.Instance?.AddPatrolPoint(feet);
                     }
                     break;
                 }
@@ -1595,7 +1593,6 @@ namespace Hearth.Client
         }
 
         /// <summary>The house blueprint being resized.</summary>
-        public int PatrolGroup = 1;
         public Entity PatrolWolf;
         public Entity DirectedVillager;
         public Entity ResizeSite;

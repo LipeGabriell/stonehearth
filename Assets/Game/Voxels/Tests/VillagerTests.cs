@@ -2723,6 +2723,11 @@ namespace Hearth.Voxels.Tests
             }
             Assert.IsTrue(reachedSecond);
             Assert.AreEqual(fixedPost,_em.GetComponentData<VillagerBody>(east).Feet);
+            _em.SetComponentData(colony,new WorldTime { Seconds = WorldTime.DayLength * 1.35 });
+            Patrols.Assign(_em,west,1,false);
+            Tick(20);
+            Assert.AreNotEqual(TaskKind.Patrol,_em.GetComponentData<VillagerTask>(east).Kind);
+            Assert.AreEqual(TaskKind.Patrol,_em.GetComponentData<VillagerTask>(west).Kind);
             Patrols.Assign(_em,east,0,false);
             Assert.AreEqual(0,_em.GetComponentData<Hearth.Village.Villager>(east).PatrolGroup);
         }

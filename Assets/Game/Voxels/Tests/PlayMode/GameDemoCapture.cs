@@ -519,6 +519,24 @@ namespace Hearth.Voxels.Tests
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
             var root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager)))
+            using (var villagers = q.ToEntityArray(Allocator.Temp))
+            {
+                Assert.GreaterOrEqual(villagers.Length,2);
+                for (int i = 0; i < math.min(4,villagers.Length); i++)
+                {
+                    var v = em.GetComponentData<Hearth.Village.Villager>(villagers[i]);
+                    v.Profession = Profession.Guard;
+                    em.SetComponentData(villagers[i],v);
+                    if (i < 2) Patrols.Assign(em,villagers[i],1,true);
+                }
+            }
+            int3 banner = em.GetComponentData<ColonyBanner>(Colony.Ensure(em)).Cell;
+            Patrols.Toggle(em,1,banner + new int3(-9,0,-7));
+            Patrols.Toggle(em,1,banner + new int3(9,0,-7));
+            Patrols.Toggle(em,1,banner + new int3(9,0,7));
+            Patrols.Toggle(em,1,banner + new int3(-9,0,7));
             Button bar = root.Q<Button>("bar-defesa");
             Assert.IsNotNull(bar, "the bar has the defense button");
             using (var submit = NavigationSubmitEvent.GetPooled())
@@ -540,6 +558,10 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(header.worldBound.width,100f);
             Assert.Greater(header.worldBound.yMin,0);
             yield return Capture("patrol-menu.png");
+            GameUI.Instance.AddPatrolPoint(banner);
+            GameUI.Instance.EndPatrol(false);
+            Assert.AreEqual(4,Patrols.Points(em).Length, "cancel keeps the original route");
+            Assert.IsNull(root.Q("patrol-header"));
         }
 
         [UnityTest, Timeout(600000)]

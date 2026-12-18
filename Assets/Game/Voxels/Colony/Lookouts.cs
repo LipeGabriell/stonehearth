@@ -97,6 +97,8 @@ namespace Hearth.Village
     public struct PatrolPoint : IBufferElementData
     {
         public int Group;
+        public bool Watch;
+        public byte Policy; // 0 follow village, 1 attack, 2 hold, 3 withdraw
         public int3 Cell;
     }
 
@@ -108,7 +110,7 @@ namespace Hearth.Village
             return em.HasBuffer<PatrolPoint>(colony) ? em.GetBuffer<PatrolPoint>(colony) : em.AddBuffer<PatrolPoint>(colony);
         }
 
-        public static void Assign(EntityManager em, Entity e, int group, bool night)
+        public static void Assign(EntityManager em, Entity e, int group, bool night, bool always = false)
         {
             if (!em.HasComponent<Villager>(e)) return;
             var who = em.GetComponentData<Villager>(e);
@@ -116,6 +118,7 @@ namespace Hearth.Village
             who.PatrolGroup = group;
             who.PatrolNext = 0;
             who.NightDuty = group > 0 && night;
+            who.AlwaysDuty = group > 0 && always;
             em.SetComponentData(e, who);
             if (em.GetComponentData<VillagerTask>(e).Kind == TaskKind.Patrol)
             {
@@ -135,6 +138,25 @@ namespace Hearth.Village
                 }
             points.Add(new PatrolPoint { Group = group, Cell = cell });
             return true;
+        }
+
+        public static bool OnShift(in Villager who, bool night) => who.AlwaysDuty || who.NightDuty == night;
+
+        public static PatrolPoint Assigned(EntityManager em, in Villager who)
+        {
+            if (who.PatrolGroup == 0) return default;
+            var colony = Colony.Ensure(em);
+            if (!em.HasBuffer<PatrolPoint>(colony)) return default;
+            var points = em.GetBuffer<PatrolPoint>(colony, true);
+            PatrolPoint first = default;
+            int count = 0;
+            foreach (var p in points)
+            {
+                if (p.Group != who.PatrolGroup) continue;
+                if (count == 0) first = p;
+                if (count++ == who.PatrolNext) return p;
+            }
+            return first;
         }
 
         public static bool Next(EntityManager em, in Villager who, out int3 point)

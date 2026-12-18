@@ -40,7 +40,7 @@ namespace Hearth.Village
         [Serializable] public class VillagerDto
         {
             public List<V3> arrival;
-            public int patrolGroup, patrolNext; public bool nightDuty;
+            public int patrolGroup, patrolNext; public bool nightDuty, alwaysDuty;
             public bool urgent;
             public string name; public int id, profession, experience, trait, lineage, merit, workOff; public uint look; public bool haul, build;
             /// <summary>bed and table: the comforts saves made before thoughts held (read for them only).</summary>
@@ -415,7 +415,7 @@ namespace Hearth.Village
                 }
                 var vd = new VillagerDto
                 {
-                    patrolGroup = v.PatrolGroup, patrolNext = v.PatrolNext, nightDuty = v.NightDuty,
+                    patrolGroup = v.PatrolGroup, patrolNext = v.PatrolNext, nightDuty = v.NightDuty, alwaysDuty = v.AlwaysDuty,
                     name = v.Name.ToString(), id = v.Id, profession = (int)v.Profession, experience = v.Experience, look = v.Look, face = v.Face, trait = (int)v.Trait,
                     lineage = (int)v.Lineage, merit = (int)v.Merit,
                     haul = v.CanHaul, build = v.CanBuild, workOff = v.WorkOff, food = n.Food, energy = n.Energy, mood = n.Mood, health = n.Health,
@@ -889,6 +889,7 @@ namespace Hearth.Village
                 villager.PatrolGroup = v.patrolGroup;
                 villager.PatrolNext = v.patrolNext;
                 villager.NightDuty = v.nightDuty;
+                villager.AlwaysDuty = v.alwaysDuty;
                 villager.Experience = v.experience;
                 villager.Trait = (Trait)v.trait;
                 villager.Lineage = (FamilyTrait)v.lineage;
