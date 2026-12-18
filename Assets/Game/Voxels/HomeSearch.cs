@@ -16,10 +16,11 @@ namespace Hearth.Voxels
     {
         public const int Reach = 160, Step = 16;
 
-        /// <summary>The spot (x, z).</summary>
+        /// <summary>The spot (x, z): round the middle of the world, or of its cradle (BASE-4).</summary>
         public static int2 Find(int2 worldSize, in TerrainContext ctx)
         {
             int2 middle = worldSize / 2;
+            if (WorldPlan.TryFind(ctx.Map.Plan, PlaceKind.Cradle, out PlanPlace cradle)) middle = (int2)math.round(cradle.Centre);
             int side = 2 * Reach / Step + 1, count = side * side;
             var spots = new NativeArray<int2>(count, Allocator.TempJob);
             var scores = new NativeArray<float>(count, Allocator.TempJob);

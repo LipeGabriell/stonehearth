@@ -63,6 +63,8 @@ namespace Hearth.Village
         /// <summary>Met: the village knows it (an expedition came near it). Until then it sends no
         /// trader and no request, and the village does not see it.</summary>
         public bool Known;
+        /// <summary>BASE-4: of the plan's far ring: found later, bigger, with more houses.</summary>
+        public bool Far;
     }
 
     /// <summary>
@@ -953,14 +955,34 @@ namespace Hearth.Village
             var config = SystemAPI.GetSingleton<VoxelWorldConfig>();
             int2 size = config.WorldSizeInColumns * config.SubchunkSize.xz;
             int3 banner = SystemAPI.GetSingleton<ColonyBanner>().Cell;
-            // As many towns as the world's size allows, each with a place on the map: spread
-            // round the banner, at least a third of the world away, inside the land.
-            int count = WorldSizes.Towns(WorldSizes.Of(config));
+            using (var maps = em.CreateEntityQuery(typeof(WorldMapData)))
+            {
+                if (!maps.IsEmpty)
+                {
+                    TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+                    if (ctx.Map.HasPlan)
+                    {
+                        // BASE-4: the plan's towns, near ring first, each made by the land round it.
+                        var planned = TownKinds.Lay(ctx, config.Seed);
+                        for (int k = 0; k < planned.Count; k++)
+                        {
+                            TownKinds.Planned town = planned[k];
+                            TownKinds.Goods g = TownKinds.GoodsOf(town.Kind);
+                            Make(town.Name, TownKinds.Description(town.Kind), town.Location, g.P1, g.P2, g.W1, g.W2,
+                                now + WorldTime.DayLength * (0.25 + 0.65 * k), town.Far);
+                        }
+                        return;
+                    }
+                }
+            }
+            // A test world (no plan): as many towns as its width had, spread round the banner, at
+            // least a third of the world away, inside the land.
+            int count = WorldSizes.Towns(config);
             for (int k = 0; k < count && k < TownTemplates.Length; k++)
             {
                 int2 at = TownSite(banner.xz, size, k, count, config.Seed);
                 (string name, string description, Item p1, Item p2, Item w1, Item w2) t = TownTemplates[k];
-                Make(t.name, t.description, at, t.p1, t.p2, t.w1, t.w2, now + WorldTime.DayLength * (0.25 + 0.65 * k));
+                Make(t.name, t.description, at, t.p1, t.p2, t.w1, t.w2, now + WorldTime.DayLength * (0.25 + 0.65 * k), false);
             }
         }
 
@@ -971,8 +993,8 @@ namespace Hearth.Village
             ("Bosque Alto", "vila de lenhadores entre os pinheiros", Item.Log, Item.Chair, Item.Stone, Item.Bread),
         };
 
-        /// <summary>Where the k-th of the towns stands: round the banner, evenly apart with a little
-        /// jitter, about two fifths of the world away, kept inside the land.</summary>
+        /// <summary>Where the k-th of the towns stands in a test world (no plan): round the banner,
+        /// evenly apart with a little jitter, about two fifths of the world away, kept inside the land.</summary>
         public static int2 TownSite(int2 banner, int2 worldSize, int k, int count, ulong seed)
         {
             var random = Random.CreateFromIndex((uint)(seed ^ (seed >> 32)) + (uint)k * 7919u);
@@ -982,7 +1004,7 @@ namespace Hearth.Village
             return (int2)math.clamp(at, 16f, (float2)worldSize - 17f);
         }
 
-        void Make(string name, string description, int2 location, Item p1, Item p2, Item w1, Item w2, double firstTrader)
+        void Make(string name, string description, int2 location, Item p1, Item p2, Item w1, Item w2, double firstTrader, bool far)
         {
             EntityManager em = EntityManager;
             Entity e = em.CreateEntity(typeof(Town),typeof(OutpostRoad));
@@ -990,7 +1012,8 @@ namespace Hearth.Village
             var t = new Town
             {
                 Location = location,
-                Population = _random.NextInt(30, 70),
+                Population = far ? _random.NextInt(TownKinds.FarPopulation.x, TownKinds.FarPopulation.y) : _random.NextInt(TownKinds.NearPopulation.x, TownKinds.NearPopulation.y),
+                Far = far,
                 Relation = 0.1f,
                 Known = MeetAtStart,
                 Produces1 = p1, Produces2 = p2, Wants1 = w1, Wants2 = w2,

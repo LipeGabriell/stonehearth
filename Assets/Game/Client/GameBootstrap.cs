@@ -248,7 +248,8 @@ namespace Hearth.Client
         /// <summary>Where the camera starts over a new world: the middle, or the nearest open land to
         /// it (not water, not a bare mountain top). Only a few columns are looked at: no search.</summary>
         static int2 StartView(in VoxelWorldConfig config, in TerrainContext ctx) =>
-            StartView(config, ctx, config.WorldSizeInColumns * config.SubchunkSize.xz / 2);
+            StartView(config, ctx, WorldPlan.TryFind(ctx.Map.Plan, PlaceKind.Cradle, out PlanPlace cradle)
+                ? (int2)math.round(cradle.Centre) : config.WorldSizeInColumns * config.SubchunkSize.xz / 2);
 
         /// <summary>The nearest open land to a spot (the world preview's click).</summary>
         static int2 StartView(in VoxelWorldConfig config, in TerrainContext ctx, int2 middle)
@@ -333,6 +334,12 @@ namespace Hearth.Client
                 why = "Muito perto da borda do mundo.";
                 return false;
             }
+            using (var maps = em.CreateEntityQuery(typeof(WorldMapData)))
+                if (!maps.IsEmpty && !WorldPlan.InCradle(feet.xz, maps.GetSingleton<WorldMapData>().Map.Plan))
+                {
+                    why = "Fora do berço da vila.";
+                    return false;
+                }
             int3 below = feet - new int3(0, 1, 0);
             if (!reader.IsLoaded(feet) || !reader.IsLoaded(below))
             {

@@ -20,6 +20,16 @@ namespace Hearth.Voxels
             return config;
         }
 
+        /// <summary>A test world (BASE-4): this many columns a side, the game's relief, no plan
+        /// (any width but the three sizes), so the generator works as it did before plans.</summary>
+        public static VoxelWorldConfig ConfigForTest(ulong seed, int columns)
+        {
+            VoxelWorldConfig config = DefaultConfig(seed);
+            config.WorldSizeInColumns = new int2(columns);
+            config.TerrainStyle = TerrainStyles.Natural;
+            return config;
+        }
+
         public static VoxelWorldConfig DefaultConfig(ulong seed) => new VoxelWorldConfig
         {
             Seed = seed,

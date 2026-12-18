@@ -9,7 +9,9 @@ namespace Hearth.Village
     /// Leave edited ground, vegetation, occupied cells and existing buildings alone.</summary>
     public static class TownLots
     {
-        static int Goal(in Town t) => math.clamp(2 + t.Population / 30, 2, 6);
+        /// <summary>Most houses a town builds: a far town (BASE-4) more.</summary>
+        public const int MostHouses = 6, MostHousesFar = 8;
+        static int Goal(in Town t) => math.clamp(2 + t.Population / 30, 2, t.Far ? MostHousesFar : MostHouses);
         public static bool HasVacancy(in Town t) => math.countbits((uint)t.VillageLots) < Goal(t);
 
         public static void Settle(EntityManager em, Entity stateEntity, in VoxelWorldConfig cfg, ref Town town)

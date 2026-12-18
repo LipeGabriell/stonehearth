@@ -27,14 +27,18 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual("desconfiados", Trade.Mood(foes));
         }
 
-        [TestCase(WorldSize.Small, 1)]
-        [TestCase(WorldSize.Medium, 2)]
-        [TestCase(WorldSize.Large, 3)]
-        public void TheWorldsSize_SetsHowManyNeighbours_AndWhereTheyStand(WorldSize size, int towns)
+        /// <summary>Test worlds (no plan, BASE-4) keep the neighbours their width had; the three
+        /// sizes' towns are WorldPlanTests'.</summary>
+        [TestCase(WorldSizes.LegacySmallColumns, 1)]
+        [TestCase(32, 2)]
+        [TestCase(WorldSizes.LegacyLargeColumns, 3)]
+        public void TheWorldsSize_SetsHowManyNeighbours_AndWhereTheyStand(int columns, int towns)
         {
             using var world = new Unity.Entities.World("Sizes");
             EntityManager em = world.EntityManager;
-            VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor(42, size);
+            VoxelWorldConfig config = VoxelWorldBootstrap.ConfigForTest(42, columns);
+            WorldSize size = WorldSizes.Of(config);
+            Assert.AreEqual(WorldSize.Test, size);
             VoxelWorldBootstrap.CreateWorld(em, config);
             int2 land = config.WorldSizeInColumns * config.SubchunkSize.xz;
             Entity colony = Colony.Ensure(em);
@@ -43,7 +47,7 @@ namespace Hearth.Voxels.Tests
             world.CreateSystemManaged<TownSystem>().Update();
             using var q = em.CreateEntityQuery(typeof(Town));
             using var all = q.ToComponentDataArray<Town>(Allocator.Temp);
-            Assert.AreEqual(towns, all.Length, $"a {size} world has {towns} neighbour(s)");
+            Assert.AreEqual(towns, all.Length, $"a {columns}-column world has {towns} neighbour(s)");
             foreach (Town t in all)
             {
                 Assert.IsTrue(math.all(t.Location >= 0) && math.all(t.Location < land), $"{t.Name} stands inside the land");
@@ -52,13 +56,16 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < all.Length; i++)
             for (int j = i + 1; j < all.Length; j++)
                 Assert.Greater(math.distance((float2)all[i].Location, (float2)all[j].Location), 40f, "the towns are apart");
-            Assert.AreEqual(size, WorldSizes.Of(config));
 
             // The size is in the world's save (its config is written with it).
-            using var stream = new System.IO.MemoryStream();
-            VoxelWorldSave.Write(stream, new VoxelWorldSaveData { Config = config });
-            stream.Position = 0;
-            Assert.AreEqual(size, WorldSizes.Of(VoxelWorldSave.Read(stream).Config));
+            foreach (WorldSize playable in WorldSizes.Playable)
+            {
+                VoxelWorldConfig sized = VoxelWorldBootstrap.ConfigFor(42, playable);
+                using var stream = new System.IO.MemoryStream();
+                VoxelWorldSave.Write(stream, new VoxelWorldSaveData { Config = sized });
+                stream.Position = 0;
+                Assert.AreEqual(playable, WorldSizes.Of(VoxelWorldSave.Read(stream).Config));
+            }
         }
 
         [Test]

@@ -153,6 +153,8 @@ namespace Hearth.Village
             public bool treaty; public double treatyDue;
             public bool known;
             public int villageLots;
+            /// <summary>BASE-4: a town of the far ring (bigger, with more houses).</summary>
+            public bool far;
         }
         [Serializable] public class ColonyDto
         {
@@ -634,7 +636,7 @@ namespace Hearth.Village
                     p1 = (int)t.Produces1, p2 = (int)t.Produces2, w1 = (int)t.Wants1, w2 = (int)t.Wants2,
                     requestItem = (int)t.RequestItem, requestCount = t.RequestCount, requestReward = t.RequestReward, deliveryAt = t.DeliveryAt, blockedSince = t.BlockedSince, onRoad = t.OnRoad, passedPatrol = t.PassedPatrol, ambushUntil = t.AmbushUntil, fight = t.Fight, cart = new V3(t.CartCell),
                     nextTrader = t.NextTrader, requestUntil = t.RequestUntil, nextDay = t.NextDay,
-                    treaty = t.Treaty, treatyDue = t.TreatyDue, known = t.Known, villageLots = t.VillageLots,
+                    treaty = t.Treaty, treatyDue = t.TreatyDue, known = t.Known, villageLots = t.VillageLots, far = t.Far,
                 });
                 if (t.Visitor.Active)
                     foreach (var visit in em.GetBuffer<VisitingStep>(e)) dto.towns[dto.towns.Count-1].incoming.Add(visit.Step);
@@ -1207,7 +1209,7 @@ namespace Hearth.Village
                     Produces1 = (Item)t.p1, Produces2 = (Item)t.p2, Wants1 = (Item)t.w1, Wants2 = (Item)t.w2,
                     RequestItem = (Item)t.requestItem, RequestCount = t.requestCount, RequestReward = t.requestReward, DeliveryAt = t.deliveryAt, BlockedSince = t.blockedSince, OnRoad = t.onRoad, PassedPatrol = t.passedPatrol, AmbushUntil = t.ambushUntil, Fight = t.fight, CartCell = t.cart.I,
                     NextTrader = t.nextTrader, RequestUntil = t.requestUntil, NextDay = t.nextDay,
-                    Treaty = t.treaty, TreatyDue = t.treatyDue, Known = t.known, VillageLots = t.villageLots,
+                    Treaty = t.treaty, TreatyDue = t.treatyDue, Known = t.known, VillageLots = t.villageLots, Far = t.far,
                 };
                 town.Name.CopyFromTruncated(t.name);
                 town.Description.CopyFromTruncated(t.description);

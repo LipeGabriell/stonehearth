@@ -309,7 +309,7 @@ namespace Hearth.Client
             Effect(world, "A mesma palavra ou número gera o mesmo mapa.");
 
             var sizes = Choices(world, "Tamanho");
-            foreach (WorldSize size in System.Enum.GetValues(typeof(WorldSize)))
+            foreach (WorldSize size in WorldSizes.Playable)
             {
                 WorldSize s2 = size;
                 Button b = Cozy.Button(WorldSizes.Name(s2), () => { ChosenWorldSize = s2; Redraw(); }, ChosenWorldSize == s2 ? Cozy.Honey : Cozy.CreamDark, 13f);

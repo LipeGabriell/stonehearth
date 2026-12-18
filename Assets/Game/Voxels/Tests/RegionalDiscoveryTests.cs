@@ -15,7 +15,7 @@ namespace Hearth.Voxels.Tests
             using var world = new World("Karst discovery");
             EntityManager em = world.EntityManager;
             world.CreateSystem<SubchunkStreamingSystem>();
-            VoxelWorldBootstrap.CreateWorld(em, VoxelWorldBootstrap.ConfigFor(777, WorldSize.Medium));
+            VoxelWorldBootstrap.CreateWorld(em, VoxelWorldBootstrap.ConfigForTest(777, 32));
             Entity colony = Colony.Ensure(em);
             TerrainContext terrain = VoxelWorldBootstrap.TerrainContextOf(em);
             int3 eyes = default;
@@ -44,7 +44,7 @@ namespace Hearth.Voxels.Tests
             using var world = new World("Highland discovery");
             EntityManager em = world.EntityManager;
             world.CreateSystem<SubchunkStreamingSystem>();
-            VoxelWorldBootstrap.CreateWorld(em, VoxelWorldBootstrap.ConfigFor(1, WorldSize.Medium));
+            VoxelWorldBootstrap.CreateWorld(em, VoxelWorldBootstrap.ConfigForTest(1, 32));
             Entity colony = Colony.Ensure(em);
             RegionalDiscovery.Restore(em, colony, new[] { new RegionalDiscovery.SiteDto() });
             TerrainContext terrain = VoxelWorldBootstrap.TerrainContextOf(em);

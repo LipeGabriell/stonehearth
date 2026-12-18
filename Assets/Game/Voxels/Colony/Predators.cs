@@ -133,7 +133,7 @@ namespace Hearth.Village
             if (q.IsEmpty) return;
             VoxelWorldConfig config = q.GetSingleton<VoxelWorldConfig>();
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
-            WorldSize size = WorldSizes.Of(config);
+            WorldSize size = WorldSizes.Scale(config);
             int2 extent = config.WorldSizeInColumns * config.SubchunkSize.xz;
             int2? camp = em.HasComponent<OrcCamp>(colony) ? em.GetComponentData<OrcCamp>(colony).Location : null;
             var random = Random.CreateFromIndex((uint)(config.Seed ^ (config.Seed >> 32)) ^ 0x5EEDu);

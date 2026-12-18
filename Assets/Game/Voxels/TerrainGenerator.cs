@@ -212,7 +212,9 @@ namespace Hearth.Voxels
 
     public static class TerrainGenerator
     {
-        public const int CurrentVersion = 20;
+        /// <summary>21: the world plan (BASE-4) for the three sizes of 1 536 to 3 072 blocks; test
+        /// worlds (any other width) come out as under 20.</summary>
+        public const int CurrentVersion = 21;
 
         /// <summary>Only the current generator: worlds saved by an older one are not kept (the
         /// game is not out yet; a world is made again).</summary>
@@ -1316,8 +1318,13 @@ namespace Hearth.Voxels
             float temperature = noise.snoise(p * 0.0011f + seedOffset * 0.37f + 7.1f) * 0.5f + 0.5f
                                 - math.max(0, surface) * 0.004f + jitter;
             float humidity = noise.snoise(p * 0.0011f + seedOffset * 0.53f + 53.9f) * 0.5f + 0.5f + jitter;
+            // BASE-4: the plan's places push both fields; inside the cradle nothing is cold or desert.
+            bool cradle = false;
+            if (ctx.Map.Plan.IsCreated && ctx.Map.Plan.Length > 0)
+                PlanPush.PushClimate(p, ctx.Map.Plan, ref temperature, ref humidity, out cradle);
 
-            Biome biome = temperature < 0.24f ? Biome.Cold
+            Biome biome = cradle ? Biome.Temperate
+                : temperature < 0.24f ? Biome.Cold
                 : humidity < 0.38f && temperature > 0.45f ? Biome.Desert
                 : Biome.Temperate;
 

@@ -28,7 +28,7 @@ namespace Hearth.Voxels.Tests
         {
             using var world = new World("Inbound escort");
             var em = world.EntityManager;
-            VoxelWorldBootstrap.CreateWorld(em,VoxelWorldBootstrap.ConfigFor(42,WorldSize.Small));
+            VoxelWorldBootstrap.CreateWorld(em,VoxelWorldBootstrap.ConfigForTest(42,WorldSizes.LegacySmallColumns));
             world.CreateSystem<BlockRegistrySystem>();
             world.CreateSystem<SubchunkStreamingSystem>();
             var colony = Colony.Ensure(em);
@@ -71,7 +71,7 @@ namespace Hearth.Voxels.Tests
         {
             using var world = new World("Trade road");
             var em = world.EntityManager;
-            VoxelWorldBootstrap.CreateWorld(em, VoxelWorldBootstrap.ConfigFor(42, WorldSize.Small));
+            VoxelWorldBootstrap.CreateWorld(em, VoxelWorldBootstrap.ConfigForTest(42, WorldSizes.LegacySmallColumns));
             world.CreateSystem<BlockRegistrySystem>();
             world.CreateSystem<SubchunkStreamingSystem>();
             var terrain = VoxelWorldBootstrap.TerrainContextOf(em);
@@ -158,15 +158,16 @@ namespace Hearth.Voxels.Tests
 
         /// <summary>The neighbours stand where the game puts them, a third of the world away: the
         /// cart has to get there over real hills and round real water, not only across a meadow.</summary>
-        [TestCase(42, WorldSize.Small)]
-        [TestCase(12345, WorldSize.Medium)]
-        [TestCase(7, WorldSize.Medium)]
-        [TestCase(42, WorldSize.Large)]
-        public void TradeCart_ReachesTheNeighboursWhereTheWorldPutsThem(int seed, WorldSize size)
+        // Test worlds (no plan, BASE-4): the widths the small, medium and large worlds had before.
+        [TestCase(42, WorldSizes.LegacySmallColumns)]
+        [TestCase(12345, 32)]
+        [TestCase(7, 32)]
+        [TestCase(42, WorldSizes.LegacyLargeColumns)]
+        public void TradeCart_ReachesTheNeighboursWhereTheWorldPutsThem(int seed, int columns)
         {
             using var world = new World("Far road");
             var em = world.EntityManager;
-            VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor((ulong)seed, size);
+            VoxelWorldConfig config = VoxelWorldBootstrap.ConfigForTest((ulong)seed, columns);
             VoxelWorldBootstrap.CreateWorld(em, config);
             world.CreateSystem<BlockRegistrySystem>();
             world.CreateSystem<SubchunkStreamingSystem>();
@@ -186,7 +187,7 @@ namespace Hearth.Voxels.Tests
             em.SetComponentData(colony, new Treasury { Coins = 0 });
             em.SetComponentData(colony, new WorldTime { Seconds = 100 });
             var pile = StockpileOps.Create(em, start, new int2(3, 3));
-            int count = WorldSizes.Towns(size);
+            int count = WorldSizes.Towns(config);
             StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Bread, 4 * count);
             var towns = new List<Entity>();
             for (int k = 0; k < count; k++)
@@ -219,7 +220,7 @@ namespace Hearth.Voxels.Tests
             }
             Assert.AreEqual(count, arrived, "reference routes should reach every neighbour");
             Assert.AreEqual(20 * arrived, em.GetComponentData<Treasury>(colony).Coins);
-            UnityEngine.Debug.Log($"far road {seed} {size}: {arrived} of {count} arrived, {system.RouteSearches} searches, {system.SearchMilliseconds:F1} ms");
+            UnityEngine.Debug.Log($"far road {seed} {columns} columns: {arrived} of {count} arrived, {system.RouteSearches} searches, {system.SearchMilliseconds:F1} ms");
         }
 
         [Test]
@@ -274,7 +275,7 @@ namespace Hearth.Voxels.Tests
         {
             using var world = new World("Road patrol");
             var em = world.EntityManager;
-            VoxelWorldBootstrap.CreateWorld(em, VoxelWorldBootstrap.ConfigFor(42, WorldSize.Small));
+            VoxelWorldBootstrap.CreateWorld(em, VoxelWorldBootstrap.ConfigForTest(42, WorldSizes.LegacySmallColumns));
             world.CreateSystem<BlockRegistrySystem>();
             world.CreateSystem<SubchunkStreamingSystem>();
             var cart = new int3(50,4,50);
@@ -340,7 +341,7 @@ namespace Hearth.Voxels.Tests
         {
             using var world = new World("Outpost dispatch");
             EntityManager em = world.EntityManager;
-            VoxelWorldConfig cfg = VoxelWorldBootstrap.ConfigFor(42, WorldSize.Small);
+            VoxelWorldConfig cfg = VoxelWorldBootstrap.ConfigForTest(42, WorldSizes.LegacySmallColumns);
             VoxelWorldBootstrap.CreateWorld(em, cfg);
             world.CreateSystem<BlockRegistrySystem>();
             world.CreateSystem<SubchunkStreamingSystem>();

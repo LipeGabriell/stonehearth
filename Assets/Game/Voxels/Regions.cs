@@ -18,6 +18,10 @@ namespace Hearth.Voxels
         public int Ores;
         /// <summary>Ore blocks of each kind found within reach (coal, copper, iron, gold).</summary>
         public int Coal, Copper, Iron, Gold;
+        /// <summary>BASE-4: the place of the world plan its centre lies in (index into
+        /// WorldMap.Plan), -1 for none; and that place's kind.</summary>
+        public int Place;
+        public PlaceKind PlaceKind;
     }
 
     /// <summary>
@@ -74,9 +78,12 @@ namespace Hearth.Voxels
                 if (Flora.TryTreeAlone(new int2(x, z), ctx, out _)) trees++; // how wooded: neighbours aside
             }
 
+            int place = PlaceOf(region, ctx.Map);
             var r = new RegionRatings
             {
                 Region = region,
+                Place = place,
+                PlaceKind = place >= 0 ? ctx.Map.Plan[place].Kind : default,
                 Land = land / (float)samples,
                 Rock = rocky / (float)samples,
                 Biome = biomes.y > biomes.x && biomes.y >= biomes.z ? Biome.Desert
@@ -98,6 +105,10 @@ namespace Hearth.Voxels
             r.Ores = total == 0 ? 0 : math.clamp((int)math.ceil(ores * MaxRating), 1, MaxRating);
             return r;
         }
+
+        /// <summary>The place of the world plan a region belongs to (its centre inside the place's
+        /// radius, the nearest centre if two hold it); -1 for none, as in a world without a plan.</summary>
+        public static int PlaceOf(int2 region, in WorldMap map) => WorldPlan.PlaceAt(Centre(region), map.Plan);
 
         /// <summary>A value in [0, 1) fixed by the world seed, the region and what it is for.</summary>
         static float Hash01(ulong seed, int2 region, uint salt)
