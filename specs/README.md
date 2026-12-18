@@ -42,9 +42,10 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 15 | [H3-3-governo.md](H3-3-governo.md) | A implementar (postura e caminhos: independentes; governo depende de 12, 13 e 14) |
 | 16 | [H3-4-vivencia-e-familia.md](H3-4-vivencia-e-familia.md) | A implementar (independente; três marcas dependem de 3, 7 e 11; H3-3 usa a amizade na República) |
 | 17 | [H3-5-telas-de-gestao.md](H3-5-telas-de-gestao.md) | A implementar (gargalos, estoque e transporte dependem de 6; cada camada do mapa depende da mecânica que mostra) |
-| — | [HORIZONTE_4.md](HORIZONTE_4.md) | Lista prometido × entregue (referência); faltam montanhas, pântano, floresta, vulcão e eventos |
+| — | [HORIZONTE_4.md](HORIZONTE_4.md) | Lista prometido × entregue (referência); faltam pântano, floresta, vulcão e eventos |
 | 18 | [H4-1-cavernas-profundas.md](H4-1-cavernas-profundas.md) | A implementar (depende de 0a; a camada do mapa, de 17) |
 | 19 | [H4-2-alquimia.md](H4-2-alquimia.md) | A implementar (depende de 18; o tônico de febre, de 11) |
+| 20 | [H4-3-montanhas-congeladas.md](H4-3-montanhas-congeladas.md) | A implementar (o frio como regra é independente; o resto depende de 0b, 5 e 19) |
 
 ## Decisões do Felipe ainda em aberto
 
@@ -103,6 +104,10 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | H4-2 | Aldeão bebe poção sozinho? | Só pela regra que o jogador define por poção, com reserva mínima; ou por ordem direta. |
 | H4-2 | Pode acumular efeitos de poção? | Não: um efeito que dura por vez. |
 | H4-2 | Poção estraga? | Não. |
+| H4-3 | O frio vale na vila comum? | Vale no mundo todo, mas numa vila temperada só pesa ao relento em noite de inverno. |
+| H4-3 | Frio mata? | Sim: a 0 de Calor perde 5% de vida por hora. |
+| H4-3 | O troll pode ser contornado sem luta? | Sim: oferenda de 10 de comida dá 5 dias de passagem. |
+| H4-3 | O que o gelo abre? | Guardar comida sem estragar (caixa de gelo, câmara fria). |
 | H1-1 | O primeiro ataque continua vindo por volta do dia 2 ou 3 para quem não faz nada? | Sim: o Alerta sobe sozinho um pouco por dia. |
 
 ## Ideias anotadas, ainda sem especificação
