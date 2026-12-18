@@ -24,12 +24,17 @@ Na ficha do posto, **Conceder carta**. O posto precisa de tudo isto, e a ficha m
 
 | Requisito | Valor |
 | --- | --- |
-| Moradores | 4 ou mais |
-| Camas sob teto | Uma por morador |
-| Comida no estoque do posto | 3 dias para os moradores |
-| Idade do posto | 8 dias sem ter sido tomado |
-| Sede construída | A peça **Mesa do prefeito** (nova) dentro de um cômodo com teto |
+| Moradores | 6, o teto do posto |
+| Casas | Cama sob teto para todos, em pelo menos 3 casas separadas |
+| Comida própria | Lavoura ou cercado em uso no posto, e comida no estoque para 5 dias |
+| Trabalho | 2 oficinas diferentes, cada uma com alguém do ofício morando lá |
+| Entregas | 10 viagens de carroça que trouxeram carga do posto para a vila |
+| Humor médio dos moradores | 0,6 ou mais |
+| Idade do posto | 15 dias sem ter sido tomado |
+| Sede construída | A peça **Mesa do prefeito** (nova) dentro de um cômodo com teto, que não seja casa de ninguém |
 | A vila principal | Nível Vila ou acima |
+
+A ideia é que a carta só saia de um posto que já funciona: cheio, com casa, comendo do que planta, produzindo e mandando carga há um tempo. O grupo fundador (2 a 6, H2-1) nunca cumpre isso ao chegar.
 
 - **Mesa do prefeito:** peça 2 × 1, Carpinteiro, 4 toras e 1 pano. Uma por assentamento.
 - Ao conceder, o jogador escolhe o **prefeito** entre os moradores adultos do posto.
@@ -142,7 +147,7 @@ Mesa do prefeito, estandarte de cidade (maior que o marco, menor que o da capita
 
 ## Aceite
 
-1. Posto com 4 moradores, camas, comida, 8 dias e mesa: a carta é concedida. Tirando qualquer um dos requisitos, o botão fica apagado e diz qual falta.
+1. Posto que cumpre todos os requisitos da tabela: a carta é concedida. Grupo fundador de 6 recém-chegado: não é. Tirando qualquer um dos requisitos, o botão fica apagado e diz qual falta.
 2. Com diretriz Crescer e um lote com planta, um morador sem cama faz o prefeito planejar a casa no despacho seguinte, e os moradores a constroem com material da cidade.
 3. Sem lote livre, nenhuma casa é planejada e a ficha mostra o motivo.
 4. Imigrante que chega à cidade com diretriz Produzir e uma serraria sem ninguém recebe o ofício da serraria, se houver ferramenta.
@@ -154,7 +159,7 @@ Mesa do prefeito, estandarte de cidade (maior que o marco, menor que o da capita
 10. Humor baixo por 3 dias: um morador por dia volta à capital.
 11. Ida e volta no save: cidade com prefeito em despacho, lote com obra pela metade, cofre com moedas, cidade desligada.
 
-Roteiro manual (20 min): levar um posto a 4 moradores, construir a sede, conceder a carta, marcar três lotes com uma planta de cabana, escolher Crescer, voltar à capital por 5 dias e conferir na volta que a cidade tem casas novas, gente nova com ofício e mandou imposto.
+Roteiro manual (20 min): levar um posto a 6 moradores com casas, lavoura e duas oficinas, construir a sede, conceder a carta, marcar três lotes com uma planta de cabana, escolher Crescer, voltar à capital por 5 dias e conferir na volta que a cidade tem casas novas, gente nova com ofício e mandou imposto.
 
 ## Fora
 
