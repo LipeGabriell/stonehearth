@@ -25,15 +25,15 @@ A matilha come as presas do território dela → se o jogador caça demais ali, 
 | Tamanho | Começa com 3 lobos, teto 5 |
 | Território | 45 blocos em volta da toca |
 | Crescimento | +1 lobo a cada 3 dias, se houver 4 ou mais presas no território |
-| Fome | A matilha come 1 presa por dia das regiões do território (`Fauna.Take`). Um dia sem conseguir: fica faminta. Comeu: deixa de estar. |
+| Fome | A matilha come 1 presa por dia das regiões do território (`Fauna.Take`). Um dia sem conseguir: fica faminta. Comeu: deixa de estar. Animal de rebanho morto pela matilha conta como a refeição do dia: deixa de estar faminta e os dias sem comer zeram. |
 
 Os lobos que o jogador vê são a matilha: nascem da toca, andam juntos pelo território, voltam à toca à noite se não estiverem famintos. Lobo morto sai da conta. Sai a reposição automática.
 
 ### Matilha faminta
 
-- Na primeira noite faminta: uivo (som, se houver livre no pacote; e uma linha no log com a direção, uma vez por noite).
-- Sai do território em direção ao rebanho ou ao morador isolado mais perto, até 90 blocos da toca.
-- Ataca rebanho fora de cercado fechado (regra de hoje) e morador sozinho a mais de 20 blocos do estandarte.
+- Em toda noite faminta, uma vez por noite: uivo (som, se houver livre no pacote; e uma linha no log com a direção).
+- Sai do território atrás de um alvo a até 90 blocos da toca, nesta ordem: (a) o animal de rebanho fora de cercado fechado mais perto; (b) senão, o morador sozinho (ninguém da vila a até 8 blocos) mais perto, a mais de 20 blocos do estandarte; (c) senão, nada: fica no território. Cercado fechado não é alvo: os lobos nem vão até ele.
+- Ataca o rebanho fora de cercado fechado (regra de hoje) e o morador sozinho.
 - Rastros (a mesma marca de H1-2) perto do pasto visitado, na manhã seguinte.
 - Volta ao território ao amanhecer.
 
@@ -72,7 +72,7 @@ Sem tela nova. A ficha de animal selvagem que já existe mostra, para lobo, "mat
 - Toca cai em coluna não carregada: escolhida pelo gerador de terreno sem precisar de voxel carregado; a marca no chão é posta quando a área carrega.
 - Jogador constrói em cima da toca: a matilha muda para o ponto válido mais perto na próxima noite.
 - Lobo domado pelo pastor sai da conta da matilha.
-- Matilha faminta sem rebanho nem morador ao alcance: fica no território; pode perder 1 lobo a cada 3 dias de fome, até 2.
+- Matilha faminta sem rebanho nem morador ao alcance: fica no território; a cada 3 noites famintas seguidas assim, perde 1 lobo, até sobrarem 2 (nunca menos).
 - Patrulha orc caça no mesmo território: disputa as mesmas presas (H1-2 usa `Fauna.Take`).
 
 ## Arte

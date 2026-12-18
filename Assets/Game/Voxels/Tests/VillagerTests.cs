@@ -734,35 +734,128 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(1, Howls(), "a fed pack does not howl");
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public void Predators_AHungryPack_TakesStockOutsideAClosedPen_AndStaysOutOfOne(bool closed)
+        /// <summary>A pen closed with fence and gate, 7 by 7 from (18, 18), its gate at (21, 18), and a sheep inside.</summary>
+        Entity PennedSheep()
         {
-            RaidWorld(new int3(17, Floor, 17));
+            for (int x = 18; x <= 24; x++)
+            for (int z = 18; z <= 24; z++)
+            {
+                if (x != 18 && x != 24 && z != 18 && z != 24) continue;
+                bool gate = x == 21 && z == 18;
+                MechanicsApi.TryPlace(_em, gate ? PartKind.Gate : PartKind.Fence, new int3(x, Floor, z), (byte)(z == 18 || z == 24 ? 0 : 2), out _, built: true, check: false);
+            }
+            Entity sheep = _em.CreateEntity(typeof(Animal));
+            _em.SetComponentData(sheep, new Animal { Kind = AnimalKind.Sheep, Position = VillagerBody.Centre(new int3(21, Floor, 21)) });
+            Assert.IsTrue(Lairs.PenClosed(_em, new int3(21, Floor, 21)), "the pen is closed");
+            return sheep;
+        }
+
+        int HungryPack(int3 den, double now)
+        {
+            Entity colony = Colony.Ensure(_em);
+            int id = Lairs.Add(_em, colony, WildAnimalKind.Wolf, den, FaunaRules.PackStart, now);
+            PredatorLair lair = Den(id);
+            lair.Hungry = true;
+            lair.DaysUnfed = 2;
+            Lairs.Set(_em, colony, lair);
+            return id;
+        }
+
+        [Test]
+        public void Predators_AHungryPack_TakesTheFlockOutsideAClosedPen_AndThatIsItsMeal()
+        {
+            RaidWorld(new int3(17, Floor, 30));
             Entity colony = Colony.Ensure(_em);
             double now = At(1, 22f);
             SetClock(now);
-            int id = Lairs.Add(_em, colony, WildAnimalKind.Wolf, new int3(44, Floor, 28), FaunaRules.PackStart, now);
-            PredatorLair lair = Den(id);
-            lair.Hungry = true;
-            Lairs.Set(_em, colony, lair);
-            if (closed)
-                for (int z = 16; z <= 31; z++)
-                    Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, z == 24 ? PartKind.Gate : PartKind.Fence, new int3(36, Floor, z), 2, out _, built: true));
-            Entity sheep = _em.CreateEntity(typeof(Animal));
-            _em.SetComponentData(sheep, new Animal { Kind = AnimalKind.Sheep, Position = VillagerBody.Centre(new int3(28, Floor, 24)) });
+            int id = HungryPack(new int3(44, Floor, 28), now);
+            Entity penned = PennedSheep();
+            Entity open = _em.CreateEntity(typeof(Animal));
+            _em.SetComponentData(open, new Animal { Kind = AnimalKind.Sheep, Position = VillagerBody.Centre(new int3(36, Floor, 20)) });
             var sim = _world.CreateSystemManaged<WildFaunaSystem>();
-            for (int i = 0; i < 600 && _em.Exists(sheep); i++)
+            for (int i = 0; i < 600 && _em.Exists(open); i++)
             {
                 now += Dt;
                 SetClock(now);
                 sim.Update();
-                if (closed)
-                    foreach (Entity wolf in Pack(id))
-                        Assert.GreaterOrEqual(_em.GetComponentData<WildAnimal>(wolf).Position.x, 36f, "no wolf gets past the fence");
+                if (_em.Exists(open)) Assert.AreEqual(_em.GetComponentData<Animal>(open).Position, Den(id).Quarry, "the open flock is the quarry");
+                foreach (Entity wolf in Pack(id))
+                {
+                    float3 p = _em.GetComponentData<WildAnimal>(wolf).Position;
+                    Assert.IsFalse(p.x > 18f && p.x < 25f && p.z > 18f && p.z < 25f, "no wolf inside the closed pen");
+                }
             }
-            Assert.IsTrue(Den(id).Raiding, "the pack is out after the flock");
-            Assert.AreEqual(closed, _em.Exists(sheep), closed ? "the closed pen keeps its sheep" : "the open pen loses one");
+            Assert.IsFalse(_em.Exists(open), "the open flock loses a sheep");
+            Assert.IsTrue(_em.Exists(penned), "the penned one is safe");
+            PredatorLair fed = Den(id);
+            Assert.IsFalse(fed.Hungry, "the sheep was its meal");
+            Assert.AreEqual(0, fed.DaysUnfed);
+
+            var regions = new List<int2>();
+            Lairs.TerritoryRegions(_em, fed.Centre, FaunaRules.PackTerritory, regions);
+            foreach (int2 r in regions) Fauna.Set(_em, colony, new FaunaPopulation { Region = r });
+            Lairs.Day(_em, colony, At(2, 0f));
+            Assert.IsFalse(Den(id).Hungry, "the meal counts for the day");
+            Lairs.Day(_em, colony, At(3, 0f));
+            Assert.IsTrue(Den(id).Hungry, "the next day, with no prey, it is hungry again");
+        }
+
+        [Test]
+        public void Predators_AHungryPack_DoesNotGoForAClosedPen()
+        {
+            RaidWorld(new int3(17, Floor, 30));
+            double now = At(1, 22f);
+            SetClock(now);
+            int id = HungryPack(new int3(44, Floor, 28), now);
+            Entity penned = PennedSheep();
+            var sim = _world.CreateSystemManaged<WildFaunaSystem>();
+            for (int i = 0; i < 160; i++)
+            {
+                now += Dt;
+                SetClock(now);
+                sim.Update();
+                Assert.IsFalse(Den(id).Raiding, "nothing to go after: it stays in its territory");
+                foreach (Entity wolf in Pack(id))
+                {
+                    WildAnimal a = _em.GetComponentData<WildAnimal>(wolf);
+                    Assert.Greater(math.distance(a.Position.xz, new float2(21.5f, 21.5f)), 6f, "no wolf comes up to the fence");
+                }
+            }
+            Assert.AreEqual(FaunaRules.PackStart, Pack(id).Count);
+            Assert.IsTrue(_em.Exists(penned));
+        }
+
+        [Test]
+        public void Predators_AStarvingPackWithNothingInReach_ShrinksToTwo()
+        {
+            RaidWorld(new int3(17, Floor, 17));
+            Entity colony = Colony.Ensure(_em);
+            int id = Lairs.Add(_em, colony, WildAnimalKind.Wolf, new int3(40, Floor, 24), 4, 0);
+            var regions = new List<int2>();
+            Lairs.TerritoryRegions(_em, Den(id).Centre, FaunaRules.PackTerritory, regions);
+            foreach (int2 r in regions) Fauna.Set(_em, colony, new FaunaPopulation { Region = r });
+            int day = 1;
+            void Days(int n, bool quarry)
+            {
+                for (int i = 0; i < n; i++, day++)
+                {
+                    if (quarry) { PredatorLair l = Den(id); l.QuarrySeen = true; Lairs.Set(_em, colony, l); }
+                    Lairs.Day(_em, colony, At(day, 0f));
+                }
+            }
+            Days(1, false);
+            Assert.IsTrue(Den(id).Hungry);
+            Assert.AreEqual(4, Den(id).Count, "the first hungry day costs nothing");
+            Days(6, true);
+            Assert.AreEqual(4, Den(id).Count, "with a quarry in reach it does not starve away");
+            Days(2, false);
+            Assert.AreEqual(4, Den(id).Count);
+            Days(1, false);
+            Assert.AreEqual(3, Den(id).Count, "three hungry nights with nothing in reach: a wolf goes");
+            Days(3, false);
+            Assert.AreEqual(FaunaRules.StarvingFewest, Den(id).Count);
+            Days(9, false);
+            Assert.AreEqual(FaunaRules.StarvingFewest, Den(id).Count, "never fewer than two");
         }
 
         [Test]

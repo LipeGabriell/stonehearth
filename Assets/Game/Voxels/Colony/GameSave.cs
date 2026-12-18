@@ -118,8 +118,8 @@ namespace Hearth.Village
         /// <summary>A den: its pack or bear as numbers, hunger, the next wolf, a new pack on its way.</summary>
         [Serializable] public class LairDto
         {
-            public int id, kind, count, daysUnfed, howlNight; public V3 at;
-            public bool hungry, marked, found; public double nextGrowth, returnAt;
+            public int id, kind, count, daysUnfed, howlNight, idleHungryDays; public V3 at;
+            public bool hungry, marked, found, quarrySeen, ateStock; public double nextGrowth, returnAt;
         }
         [Serializable] public class RaiderDto
         {
@@ -770,6 +770,7 @@ namespace Hearth.Village
                     {
                         Id = l.id, Kind = (WildAnimalKind)l.kind, At = l.at.I, Count = l.count, Hungry = l.hungry, DaysUnfed = l.daysUnfed,
                         NextGrowth = l.nextGrowth, ReturnAt = l.returnAt, Marked = l.marked, Found = l.found, HowlNight = l.howlNight,
+                        IdleHungryDays = l.idleHungryDays, QuarrySeen = l.quarrySeen, AteStock = l.ateStock,
                     });
             }
             if (dto.fauna != null && dto.fauna.Count >= 4)
@@ -1338,6 +1339,7 @@ namespace Hearth.Village
                 {
                     id = l.Id, kind = (int)l.Kind, at = new V3(l.At), count = l.Count, hungry = l.Hungry, daysUnfed = l.DaysUnfed,
                     nextGrowth = l.NextGrowth, returnAt = l.ReturnAt, marked = l.Marked, found = l.Found, howlNight = l.HowlNight,
+                    idleHungryDays = l.IdleHungryDays, quarrySeen = l.QuarrySeen, ateStock = l.AteStock,
                 });
             return list;
         }

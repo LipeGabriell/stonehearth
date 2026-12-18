@@ -26,7 +26,7 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 2 | [H1-2-patrulhas.md](H1-2-patrulhas.md) | A implementar (depende de 1) |
 | 3 | [H1-3-atacar-o-acampamento.md](H1-3-atacar-o-acampamento.md) | A implementar (depende de 1 e 0b) |
 | 4 | [H1-4-derrota-no-estandarte.md](H1-4-derrota-no-estandarte.md) | A implementar (a parte de recuperação depende de 3) |
-| 5 | [H1-5-predadores.md](H1-5-predadores.md) | Feito em fatia: faltam os rastros no pasto (esperam a marca de H1-2), o uivo como som (não há som livre no pacote), a perda de lobos por fome ("até 2" ambíguo), a âncora de carga da toca (BASE-1) e a arte das tocas (provisório: terra e pedra) |
+| 5 | [H1-5-predadores.md](H1-5-predadores.md) | Feito em fatia: faltam os rastros no pasto (esperam a marca de H1-2), o uivo como som (não há som livre no pacote), a âncora de carga da toca (BASE-1) e a arte das tocas (provisório: terra e pedra) |
 | — | [BASE-areas-distantes.md](BASE-areas-distantes.md) | Pesquisa que deu origem a BASE-1 e BASE-2 (referência) |
 | 6 | [BASE-3-assentamentos.md](BASE-3-assentamentos.md) | A implementar (depende de 0a) |
 | 7 | [H2-1-posto-avancado.md](H2-1-posto-avancado.md) | A implementar (depende de 0a, 0b e 6) |

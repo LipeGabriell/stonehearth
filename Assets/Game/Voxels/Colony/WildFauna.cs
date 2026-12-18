@@ -526,12 +526,13 @@ namespace Hearth.Village
                         lair.HowlNight = tonight;
                         ColonyLog.Post(em, $"Uivos de lobos {Lairs.Direction(banner, lair.Centre)}.", MessageKind.Danger);
                     }
-                    if (Quarry(em, lair, banner, villagers, out float3 quarry)) { lair.Raiding = true; lair.Quarry = quarry; }
+                    if (Quarry(em, lair, banner, villagers, out float3 quarry)) { lair.Raiding = true; lair.QuarrySeen = true; lair.Quarry = quarry; }
                 }
                 DynamicBuffer<PredatorLair> dens = Lairs.Of(em, colony);
                 dens[i] = lair;
 
                 _bodies.TryGetValue(lair.Id, out int bodies);
+                if (bodies > lair.Count) Thin(em, lair.Id, bodies - lair.Count);
                 if (bodies >= lair.Count) continue;
                 bool place = false;
                 int3 from = default;
@@ -551,21 +552,47 @@ namespace Hearth.Village
             }
         }
 
-        /// <summary>A hungry pack's quarry: the nearest flock, or villager alone far enough from the
-        /// banner, within reach of its den.</summary>
+        /// <summary>A pack that shrank by hunger: its extra bodies go.</summary>
+        static void Thin(EntityManager em, int lair, int extra)
+        {
+            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in all)
+            {
+                if (extra <= 0) return;
+                WildAnimal a = em.GetComponentData<WildAnimal>(e);
+                if (a.Lair != lair || a.Tamed || a.Health <= 0f) continue;
+                em.DestroyEntity(e);
+                extra--;
+            }
+        }
+
+        /// <summary>A hungry pack's quarry, within reach of its den: the nearest farm animal outside
+        /// a closed pen; failing that, the nearest villager alone far enough from the banner.</summary>
         bool Quarry(EntityManager em, in PredatorLair lair, int3 banner, NativeArray<Entity> villagers, out float3 quarry)
         {
             quarry = default;
             float best = FaunaRules.HungryReach * FaunaRules.HungryReach;
             bool found = false;
             float3 den = lair.Centre;
+            var pens = new System.Collections.Generic.Dictionary<Entity, bool>();
             using (var q = em.CreateEntityQuery(typeof(Animal)))
             using (var stock = q.ToComponentDataArray<Animal>(Allocator.Temp))
                 foreach (Animal s in stock)
                 {
                     float d = math.distancesq(s.Position.xz, den.xz);
-                    if (d < best) { best = d; quarry = s.Position; found = true; }
+                    if (d >= best) continue;
+                    bool closed;
+                    if (s.Pen == Entity.Null || !pens.TryGetValue(s.Pen, out closed))
+                    {
+                        closed = Lairs.PenClosed(em, (int3)math.floor(s.Position));
+                        if (s.Pen != Entity.Null) pens[s.Pen] = closed;
+                    }
+                    if (closed) continue;
+                    best = d; quarry = s.Position; found = true;
                 }
+            if (found) return true;
+            best = FaunaRules.HungryReach * FaunaRules.HungryReach;
             float lone = FaunaRules.LoneFromBanner * FaunaRules.LoneFromBanner, alone = FaunaRules.AloneRadius * FaunaRules.AloneRadius;
             foreach (Entity v in villagers)
             {
@@ -775,6 +802,7 @@ namespace Hearth.Village
                 if (ev.Livestock != Entity.Null && em.HasComponent<Animal>(ev.Livestock))
                 {
                     bool hen = em.GetComponentData<Animal>(ev.Livestock).Kind == AnimalKind.Hen;
+                    if (a.Lair != 0) Lairs.Fed(em, Colony.Ensure(em), a.Lair);
                     em.DestroyEntity(ev.Livestock);
                     ColonyLog.Post(em, hen ? "Um lobo levou uma galinha." : "Um lobo levou uma ovelha.", MessageKind.Danger, at);
                 }

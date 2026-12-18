@@ -31,6 +31,9 @@ namespace Hearth.Village
         /// protects a flock within, see WildMovementJob).</summary>
         public const float AloneRadius = 8f;
         public const float NewPackMinDays = 10f, NewPackMaxDays = 15f;
+        /// <summary>A pack hungry with nothing in reach loses a wolf every three such days, down
+        /// to two.</summary>
+        public const int StarvingDays = 3, StarvingFewest = 2;
         /// <summary>At night a pack that is not hungry rests this close to its den.</summary>
         public const float DenRestRadius = 3f;
 
@@ -74,6 +77,10 @@ namespace Hearth.Village
         public bool Marked, Found;
         /// <summary>The last night it howled (night index + 1).</summary>
         public int HowlNight;
+        /// <summary>Hungry nights in a row with no flock or lone villager in reach.</summary>
+        public int IdleHungryDays;
+        /// <summary>Since the last day's meal: it had a quarry in reach; it killed stock (that is the meal).</summary>
+        public bool QuarrySeen, AteStock;
         /// <summary>Not saved: tonight's quarry of a hungry pack, refreshed every few seconds.</summary>
         public bool Raiding;
         public float3 Quarry;
@@ -262,6 +269,45 @@ namespace Hearth.Village
             Set(em, colony, lair);
         }
 
+        /// <summary>The pack killed a farm animal: that is its meal for the day.</summary>
+        public static void Fed(EntityManager em, Entity colony, int id)
+        {
+            if (!Find(em, colony, id, out PredatorLair lair)) return;
+            lair.AteStock = true;
+            lair.Hungry = false;
+            lair.DaysUnfed = 0;
+            lair.IdleHungryDays = 0;
+            lair.Raiding = false;
+            Set(em, colony, lair);
+        }
+
+        /// <summary>Whether a farm animal stands in a pen closed to wild animals: flooding out at its
+        /// feet, stopped by anything solid, fences and shut gates, does not get past a pen's size.</summary>
+        public static bool PenClosed(EntityManager em, int3 feet)
+        {
+            VoxelReader w = VoxelReader.Create(em);
+            w.Barred = true;
+            bool Blocked(int3 c) => w.IsSolid(c) || w.HasObject(c);
+            if (Blocked(feet)) return false;
+            var seen = new HashSet<int2> { feet.xz };
+            var queue = new Queue<int2>();
+            queue.Enqueue(feet.xz);
+            int2[] sides = { new int2(1, 0), new int2(-1, 0), new int2(0, 1), new int2(0, -1) };
+            while (queue.Count > 0)
+            {
+                int2 at = queue.Dequeue();
+                foreach (int2 d in sides)
+                {
+                    int2 next = at + d;
+                    if (seen.Contains(next) || Blocked(new int3(next.x, feet.y, next.y))) continue;
+                    seen.Add(next);
+                    if (seen.Count > Enclosures.MostCells) return false;
+                    queue.Enqueue(next);
+                }
+            }
+            return true;
+        }
+
         /// <summary>An empty den whose time has come: a new pack of three, or a new bear.</summary>
         public static bool Reoccupy(ref PredatorLair lair, double now)
         {
@@ -325,21 +371,38 @@ namespace Hearth.Village
                     lair.NextGrowth = now + FaunaRules.GrowthDays * WorldTime.DayLength;
                     if (prey >= FaunaRules.GrowthPrey && lair.Count < FaunaRules.PackMost) lair.Count++;
                 }
-                bool ate = false;
-                int2 best = default;
-                int most = 0;
-                foreach (int2 r in regions)
+                bool wasHungry = lair.Hungry;
+                bool ate = lair.AteStock;
+                if (!ate)
                 {
-                    FaunaPopulation p = Fauna.Get(em, colony, r);
-                    if (p.Deer + p.Rabbits > most) { most = p.Deer + p.Rabbits; best = r; }
-                }
-                if (most > 0)
-                {
-                    FaunaPopulation p = Fauna.Get(em, colony, best);
-                    ate = Fauna.Take(em, colony, best, p.Deer > p.Rabbits);
+                    int2 best = default;
+                    int most = 0;
+                    foreach (int2 r in regions)
+                    {
+                        FaunaPopulation p = Fauna.Get(em, colony, r);
+                        if (p.Deer + p.Rabbits > most) { most = p.Deer + p.Rabbits; best = r; }
+                    }
+                    if (most > 0)
+                    {
+                        FaunaPopulation p = Fauna.Get(em, colony, best);
+                        ate = Fauna.Take(em, colony, best, p.Deer > p.Rabbits);
+                    }
                 }
                 lair.Hungry = !ate;
                 lair.DaysUnfed = ate ? 0 : lair.DaysUnfed + 1;
+                if (ate) lair.IdleHungryDays = 0;
+                else if (wasHungry)
+                {
+                    // A hungry night with nothing in reach; every third one a wolf goes.
+                    lair.IdleHungryDays = lair.QuarrySeen ? 0 : lair.IdleHungryDays + 1;
+                    if (lair.IdleHungryDays >= FaunaRules.StarvingDays)
+                    {
+                        lair.IdleHungryDays = 0;
+                        if (lair.Count > FaunaRules.StarvingFewest) lair.Count--;
+                    }
+                }
+                lair.AteStock = false;
+                lair.QuarrySeen = false;
                 DynamicBuffer<PredatorLair> after = em.GetBuffer<PredatorLair>(colony);
                 after[i] = lair;
             }

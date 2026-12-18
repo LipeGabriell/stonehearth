@@ -599,7 +599,7 @@ namespace Hearth.Voxels.Tests
 
                     pack = Lairs.Add(em, colony, WildAnimalKind.Wolf, banner + new int3(80, 0, 0), 4, now);
                     Assert.IsTrue(Lairs.Find(em, colony, pack, out PredatorLair hungry));
-                    hungry.Hungry = true; hungry.DaysUnfed = 2; hungry.NextGrowth = now + 777; hungry.HowlNight = 3; hungry.Found = true; hungry.Marked = true;
+                    hungry.Hungry = true; hungry.DaysUnfed = 2; hungry.NextGrowth = now + 777; hungry.HowlNight = 3; hungry.Found = true; hungry.Marked = true; hungry.IdleHungryDays = 2; hungry.QuarrySeen = true; hungry.AteStock = true;
                     Lairs.Set(em, colony, hungry);
                     empty = Lairs.Add(em, colony, WildAnimalKind.Wolf, banner + new int3(-70, 0, 10), 0, now);
                     Assert.IsTrue(Lairs.Find(em, colony, empty, out PredatorLair waiting));
@@ -632,6 +632,8 @@ namespace Hearth.Voxels.Tests
                 Assert.AreEqual(2, p.DaysUnfed);
                 Assert.AreEqual(now + 777, p.NextGrowth);
                 Assert.AreEqual(3, p.HowlNight);
+                Assert.AreEqual(2, p.IdleHungryDays);
+                Assert.IsTrue(p.QuarrySeen && p.AteStock);
                 Assert.AreEqual(0, p.ReturnAt);
 
                 Assert.IsTrue(Lairs.Find(restored, c, empty, out PredatorLair e));
