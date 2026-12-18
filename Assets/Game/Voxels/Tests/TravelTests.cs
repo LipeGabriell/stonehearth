@@ -27,6 +27,8 @@ namespace Hearth.Voxels.Tests
         public TerrainContext Context;
         public int3 Banner;
         public int2 Far;
+        /// <summary>The road on foot from the banner to the far spot (open land, nearly straight).</summary>
+        public readonly List<int3> Path = new List<int3>();
         public const float Dt = 0.25f;
 
         public TravelWorld(string name)
@@ -46,7 +48,7 @@ namespace Hearth.Voxels.Tests
             VoxelWorldBootstrap.CreateWorld(Em, Config);
             Context = VoxelWorldBootstrap.TerrainContextOf(Em);
             Banner = Feet(new int2(192, 368));
-            Far = OpenLandAway(300);
+            Far = ReachableAway(300);
             Colony.Ensure(Em);
             Colony.SetClock(Em, new ColonyClock { FixedDeltaTime = Dt, TimeScale = 1f });
         }
@@ -62,25 +64,40 @@ namespace Hearth.Voxels.Tests
             Tick(20);
         }
 
-        int2 OpenLandAway(int distance)
+        /// <summary>Open dry land about this far from the banner with a road on foot to it that
+        /// is nearly straight (no river in between: nobody wades deeper than one block).</summary>
+        int2 ReachableAway(int distance)
         {
             int2 size = Config.WorldSizeInColumns * Config.SubchunkSize.xz;
-            for (int k = 0; k < 72; k++)
-            for (int step = 0; step < 4; step++)
+            var route = new List<int3>();
+            int open = 0, tried = 0;
+            for (int k = 0; k < 36; k++)
             {
-                float angle = (k * 5f + 90f) * math.PI / 180f;
-                int2 at = Banner.xz + (int2)math.round(new float2(math.cos(angle), math.sin(angle)) * (distance + step * 4));
+                float angle = (k * 10f + 90f) * math.PI / 180f;
+                int2 at = Banner.xz + (int2)math.round(new float2(math.cos(angle), math.sin(angle)) * distance);
                 if (math.any(at < 64) || math.any(at >= size - 64)) continue;
-                bool open = true;
-                for (int dz = -12; dz <= 12 && open; dz += 4)
-                for (int dx = -12; dx <= 12 && open; dx += 4)
+                bool dry = true;
+                for (int dz = -12; dz <= 12 && dry; dz += 4)
+                for (int dx = -12; dx <= 12 && dry; dx += 4)
                 {
                     TerrainColumn c = TerrainGenerator.Column(at.x + dx, at.y + dz, Context);
-                    open = !c.HasWater && !c.Rocky;
+                    dry = !c.HasWater && !c.Rocky;
                 }
-                if (open) return at;
+                if (!dry) continue;
+                open++;
+                int3 end = Feet(at);
+                tried++;
+                if (!Travel.RouteOnFoot(Banner, end, route)) continue;
+                float straight = math.distance((float2)Banner.xz, (float2)end.xz);
+                float length = Hearth.Village.Travel.Length(route);
+                Debug.Log($"[Travel] road to {at}: {length:0} blocks for {straight:0} straight");
+                if (length > straight * 1.06f) continue;
+                Path.Clear();
+                Path.AddRange(route);
+                return at;
             }
-            Assert.Fail("no open land 300 blocks from the banner");
+            Assert.Fail($"no nearly straight road on foot {distance} blocks from the banner ({open} open spots, {tried} tried; "
+                + $"the banner's ground stands: {Travel.StandsOnFoot(Banner)})");
             return default;
         }
 
@@ -105,11 +122,16 @@ namespace Hearth.Voxels.Tests
         /// <summary>Where someone stands on the generated ground at a spot.</summary>
         public int3 Feet(int2 xz) => new int3(xz.x, TerrainGenerator.SurfaceHeight(xz.x, xz.y, Context) + 1, xz.y);
 
-        /// <summary>A spot this far from the banner, towards the far spot.</summary>
+        /// <summary>The cell of the road to the far spot this many blocks from the banner.</summary>
         public int3 Along(float blocks)
         {
-            float2 dir = math.normalize((float2)(Far - Banner.xz));
-            return Feet(Banner.xz + (int2)math.round(dir * blocks));
+            float walked = 0f;
+            for (int i = 0; i + 1 < Path.Count; i++)
+            {
+                if (walked >= blocks) return Path[i];
+                walked += Hearth.Village.Travel.StepLength(Path[math.max(i - 1, 0)], Path[i], Path[i + 1], Path[math.min(i + 2, Path.Count - 1)]);
+            }
+            return Path[Path.Count - 1];
         }
 
         public HashSet<int2> LoadedColumns()

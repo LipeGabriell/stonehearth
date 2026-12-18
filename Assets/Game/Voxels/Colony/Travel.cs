@@ -267,6 +267,27 @@ namespace Hearth.Village
             return em.HasComponent<VillagerBody>(e) && !em.HasComponent<KnockedOut>(e) && !em.HasComponent<Captive>(e);
         }
 
+        /// <summary>
+        /// Blocks walked from one cell of a route to the next. Routes go in single steps (like a
+        /// cart's); a step that turns from the one before or after it is part of a diagonal and
+        /// counts 1/√2, so a staircase takes as long as walking straight across.
+        /// </summary>
+        public static float StepLength(int3 before, int3 from, int3 to, int3 after)
+        {
+            int2 step = to.xz - from.xz;
+            bool turns = (!before.Equals(from) && !(from.xz - before.xz).Equals(step)) || (!after.Equals(to) && !(after.xz - to.xz).Equals(step));
+            return turns ? math.SQRT2 * 0.5f : 1f;
+        }
+
+        /// <summary>A route's length in blocks, as a group walks it.</summary>
+        public static float Length(List<int3> route)
+        {
+            float blocks = 0f;
+            for (int i = 0; i + 1 < route.Count; i++)
+                blocks += StepLength(route[math.max(i - 1, 0)], route[i], route[i + 1], route[math.min(i + 2, route.Count - 1)]);
+            return blocks;
+        }
+
         /// <summary>A destination's name as the group keeps it (cut to fit).</summary>
         public static FixedString32Bytes Label(string text)
         {
@@ -494,6 +515,17 @@ namespace Hearth.Village
             requests.Dispose();
             for (int i = 0; i < lengths[0]; i++) route.Add(paths[i]);
             return route.Count > 0;
+        }
+
+        /// <summary>A route on foot between two spots, as a group would take it (empty when there is none).</summary>
+        public bool RouteOnFoot(int3 from, int3 to, List<int3> route) => PlanOnFoot(from, to, route);
+
+        /// <summary>Can someone stand here on foot (loaded ground, or the generated one with its edits)?</summary>
+        public bool StandsOnFoot(int3 feet)
+        {
+            if (!CanPlan) return false;
+            EntityManager.CompleteAllTrackedJobs();
+            return Surface().StandableOnFoot(feet);
         }
 
         /// <summary>Ground to stand on at a spot: the loaded world first, else the generated one (with edits).</summary>
@@ -731,7 +763,7 @@ namespace Hearth.Village
             bool stopped = t.Asleep || t.Blocked || now < t.MealUntil;
             t.State = stopped ? TravelState.Stopped : TravelState.Going;
             int before = (int)t.Progress;
-            if (!stopped) t.Progress = math.min(t.Progress + t.Speed * dt, last);
+            if (!stopped) t.Progress = Advance(em.GetBuffer<TravelStep>(g), t.Progress, t.Speed * dt);
             int lead = (int)t.Progress;
 
             if (lead >= t.Arrive)
@@ -778,6 +810,23 @@ namespace Hearth.Village
             }
             em.SetComponentData(g, t);
             Place(g, t);
+        }
+
+        /// <summary>Along the route by so many blocks: a staircase of single steps is walked as the
+        /// diagonal it stands for (Travel.StepLength).</summary>
+        static float Advance(DynamicBuffer<TravelStep> route, float progress, float blocks)
+        {
+            int last = route.Length - 1;
+            while (blocks > 0f && progress < last)
+            {
+                int i = (int)progress;
+                float length = Travel.StepLength(route[math.max(i - 1, 0)].Cell, route[i].Cell, route[i + 1].Cell, route[math.min(i + 2, last)].Cell);
+                float left = (i + 1 - progress) * length;
+                if (blocks < left) return progress + blocks / length;
+                blocks -= left;
+                progress = i + 1;
+            }
+            return math.min(progress, last);
         }
 
         /// <summary>Has a member walking to the road reached where it joins (or the spot they were sent to)?</summary>
