@@ -1,4 +1,3 @@
-using Hearth.Voxels;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -13,10 +12,6 @@ namespace Hearth.Client
         public const float ClearShare = 0.7f;
         /// <summary>Closed from this share on: nothing of the world is seen past it.</summary>
         public const float ClosedShare = 1f;
-        /// <summary>Half the side of the fog floor (blocks): so wide its far edge sits on the horizon.</summary>
-        public const float FloorHalfSize = 100000f;
-        /// <summary>The fog floor stays at least this far under the eye (a camera down in a cave).</summary>
-        public const float FloorUnderEye = 2f;
         /// <summary>A fog day: from the eye, the fog starts and closes at these distances (blocks).</summary>
         public const float WeatherStart = 25f, WeatherEnd = 130f;
         /// <summary>Where the weather's fog sits on a clear day when there is no camera to measure by.</summary>
@@ -30,9 +25,11 @@ namespace Hearth.Client
     /// The fog at the edge of what is drawn (BASE-1): measured flat, across the ground, from the
     /// point the camera looks at (the camera anchor's centre), so it stays on the ground as the
     /// camera turns. Once a frame it hands the shaders the centre, where the fog starts and where
-    /// it closes (HearthFog.hlsl does the rest), and draws the fog floor: a plane of the fog's
-    /// colour at sea level behind everything, so past the drawn world there is fog, never the sky
-    /// underneath nor the void under the land.
+    /// it closes (HearthFog.hlsl does the rest), and draws the fog floor: an endless plane of the
+    /// fog's colour under the eye, behind everything, so past the drawn world there is fog, never
+    /// the sky underneath nor the void under the land. Endless rather than at sea level: from any
+    /// eye above the sea the two look the same (a plane's far edge is the horizon), and a camera
+    /// down in a cave never finds the fog over its head.
     /// </summary>
     [DefaultExecutionOrder(100)] // after DayNight, which sets the fog's colour for the frame
     public class EdgeFog : MonoBehaviour
@@ -52,10 +49,11 @@ namespace Hearth.Client
             Shader shader = Resources.Load<Shader>("Sky/FogFloor");
             if (shader != null) _floor = new Material(shader) { name = "Fog floor (runtime)", hideFlags = HideFlags.DontSave };
             else Debug.LogWarning("EdgeFog: Resources/Sky/FogFloor.shader is missing.");
+            // One triangle over the whole screen, its corners already in clip space (the shader
+            // finds where each pixel looks).
             _quad = new Mesh { name = "Fog floor", hideFlags = HideFlags.DontSave };
-            _quad.vertices = new[] { new Vector3(-1f, 0f, -1f), new Vector3(-1f, 0f, 1f), new Vector3(1f, 0f, 1f), new Vector3(1f, 0f, -1f) };
-            _quad.triangles = new[] { 0, 1, 2, 0, 2, 3 };
-            _quad.bounds = new Bounds(Vector3.zero, new Vector3(2f, 1f, 2f));
+            _quad.vertices = new[] { new Vector3(-1f, -1f, 0f), new Vector3(3f, -1f, 0f), new Vector3(-1f, 3f, 0f) };
+            _quad.triangles = new[] { 0, 1, 2 };
         }
 
         void OnDisable()
@@ -83,22 +81,21 @@ namespace Hearth.Client
             DrawFloor();
         }
 
-        /// <summary>The fog floor: under the eye at sea level, wide to the horizon. Its shader puts
-        /// it at the back of the depth, so whatever is drawn stands in front of it.</summary>
+        /// <summary>The fog floor: one triangle over the screen; its shader puts it at the back of
+        /// the depth, so whatever is drawn stands in front of it.</summary>
         void DrawFloor()
         {
             if (_floor == null || _quad == null) return;
-            Vector3 eye = Camera.transform.position;
-            float y = Mathf.Min(WorldMap.SeaLevel, eye.y - FogRules.FloorUnderEye);
-            var matrix = Matrix4x4.TRS(new Vector3(eye.x, y, eye.z), Quaternion.identity, new Vector3(FogRules.FloorHalfSize, 1f, FogRules.FloorHalfSize));
+            Transform eye = Camera.transform;
             var rp = new RenderParams(_floor)
             {
                 camera = Camera,
                 shadowCastingMode = ShadowCastingMode.Off,
                 receiveShadows = false,
-                worldBounds = new Bounds(new Vector3(eye.x, y, eye.z), new Vector3(FogRules.FloorHalfSize * 2f, 1f, FogRules.FloorHalfSize * 2f)),
+                // Somewhere in view, so it is never culled (its true place is the whole screen).
+                worldBounds = new Bounds(eye.position + eye.forward * (Camera.nearClipPlane + 1f), Vector3.one),
             };
-            Graphics.RenderMesh(rp, _quad, 0, matrix);
+            Graphics.RenderMesh(rp, _quad, 0, Matrix4x4.identity);
         }
     }
 }
