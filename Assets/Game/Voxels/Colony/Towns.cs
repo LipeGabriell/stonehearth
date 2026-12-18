@@ -7,6 +7,18 @@ using Unity.Mathematics;
 
 namespace Hearth.Village
 {
+    [System.Serializable]
+    public struct VisitingCart
+    {
+        public bool Active, Passed, Blocked;
+        public float Progress, Guard;
+        public double LastTravel, AmbushUntil;
+        public int3 Cell;
+        public RoadFight Fight;
+    }
+
+    public struct VisitingStep : IBufferElementData { public OutpostRoad Step; }
+
     /// <summary>
     /// A neighbouring town, with an abstract economy and buildings streamed into the terrain: it grows with its
     /// prosperity, produces its speciality, wants other things, and sends a trader now and then.
@@ -28,6 +40,7 @@ namespace Hearth.Village
         public Item Wants1, Wants2;
         public double NextTrader;
         public Entity Trader;
+        public VisitingCart Visitor;
         /// <summary>A request the colony can fulfil for coins and goodwill.</summary>
         public Item RequestItem;
         public int RequestCount;
@@ -556,13 +569,36 @@ namespace Hearth.Village
                         ColonyLog.Post(em, $"{t.Name} ficou sem resposta ao pedido.", MessageKind.Trade);
                     }
                 }
-                if ((t.Trader == Entity.Null || !em.Exists(t.Trader)) && now >= t.NextTrader && t.Relation > -0.5f)
+                if (t.Visitor.Active || ((t.Trader == Entity.Null || !em.Exists(t.Trader)) && now >= t.NextTrader && t.Relation > -0.5f))
                 {
-                    t.Trader = SendTrader(e, t, now);
-                    float commerce = (TownPaths.Has(em, TownPath.Commerce) ? 0.7f : 1f)       // the path of Comércio
+                    if (!t.Visitor.Active && t.RouteReady && em.HasBuffer<OutpostRoad>(e))
+                    {
+                        if (!em.HasBuffer<VisitingStep>(e)) em.AddBuffer<VisitingStep>(e);
+                        var incoming = em.GetBuffer<VisitingStep>(e);
+                        incoming.Clear();
+                        var route = em.GetBuffer<OutpostRoad>(e);
+                        for (int j=route.Length-1;j>=0;j--) incoming.Add(new VisitingStep { Step = route[j] });
+                        t.Visitor = new VisitingCart { Active=true, Guard=1, Cell=incoming[0].Step.Cell, LastTravel=now };
+                        ColonyLog.Post(em,$"Uma caravana saiu de {t.Name} com escolta.",MessageKind.Trade,t.Visitor.Cell);
+                    }
+                    if (t.Visitor.Active && !t.Visitor.Blocked && t.Visitor.AmbushUntil == 0 &&
+                        math.cmax(math.abs(t.Visitor.Cell.xz - em.GetComponentData<ColonyBanner>(colony).Cell.xz)) <= 6)
+                    {
+                        var reader = VoxelReader.Create(em);
+                        if (Nav.IsStandable(ref reader,t.Visitor.Cell))
+                        {
+                            t.Trader = SendTrader(e,t,now,t.Visitor.Cell);
+                            t.Visitor = default;
+                            em.GetBuffer<VisitingStep>(e).Clear();
+                        }
+                    }
+                    if (t.Trader != Entity.Null && em.Exists(t.Trader))
+                    {
+                        float commerce = (TownPaths.Has(em, TownPath.Commerce) ? 0.7f : 1f)       // the path of Comércio
                         * (ColonyOrigin.Of(em) == ColonySetup.Origin.Coast ? 0.8f : 1f)        // coast folk
                         * TownStances.VisitFactor(em);                                          // the village's stance
-                    t.NextTrader = now + WorldTime.DayLength * Trade.VisitInterval(t) * commerce * _random.NextFloat(0.85f, 1.15f);
+                        t.NextTrader = now + WorldTime.DayLength * Trade.VisitInterval(t) * commerce * _random.NextFloat(0.85f, 1.15f);
+                    }
                 }
                 if (t.Trader != Entity.Null && em.Exists(t.Trader))
                 {
@@ -646,6 +682,59 @@ namespace Hearth.Village
             return false;
         }
 
+        static void Visit(EntityManager em, Entity e, Entity colony, ref Town t, double now,
+            in CartSurface surface, NativeHashSet<int2> changed)
+        {
+            ref var cart = ref t.Visitor;
+            var road = em.GetBuffer<VisitingStep>(e).Reinterpret<OutpostRoad>();
+            double elapsed = now - cart.LastTravel;
+            cart.LastTravel = now;
+            if (!cart.Passed && (cart.AmbushUntil > 0 || RoadFight.Dangerous(em,colony,cart.Cell)))
+            {
+                if (cart.Fight.Repelled(em,cart.Cell,Entity.Null,now,ref cart.AmbushUntil,true,ref cart.Guard))
+                {
+                    cart.Passed = true;
+                    cart.AmbushUntil = 0;
+                    t.Relation = math.min(1f,t.Relation + 0.03f);
+                }
+                else if (now >= cart.AmbushUntil)
+                {
+                    ColonyLog.Post(em,$"A caravana de {t.Name} perdeu a carga. A visita foi cancelada.",MessageKind.Danger,cart.Cell);
+                    cart = default;
+                    road.Clear();
+                    t.NextTrader = now + WorldTime.DayLength;
+                }
+                return;
+            }
+            if (cart.Blocked && changed.IsEmpty) return;
+            float next = TradeTravel.Advance(road,cart.Progress,elapsed);
+            for (int j=(int)cart.Progress+1;j<=(int)math.ceil(next);j++)
+            {
+                if (Passable(surface,road,j)) continue;
+                int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
+                using var input = new NativeArray<CartRouteRequest>(1,Allocator.TempJob);
+                var requests = input;
+                using var paths = new NativeArray<int3>(CartRouteJob.MaxRoute,Allocator.TempJob);
+                using var lengths = new NativeArray<int>(1,Allocator.TempJob);
+                requests[0] = new CartRouteRequest { Start=cart.Cell, End=banner, Legs=true };
+                new CartRouteJob { Surface=surface, Requests=requests, Paths=paths, Lengths=lengths }.Schedule(1,1).Complete();
+                if (lengths[0]<2 || !paths[lengths[0]-1].Equals(banner))
+                {
+                    if (!cart.Blocked) ColonyLog.Post(em,$"A caravana de {t.Name} está sem passagem.",MessageKind.Trade,cart.Cell);
+                    cart.Blocked=true;
+                    return;
+                }
+                road.Clear();
+                for (int k=0;k<lengths[0];k++) road.Add(new OutpostRoad { Cell=paths[k], Ferry=surface.Ferry(paths[k]) });
+                cart.Progress=0;
+                cart.Blocked=false;
+                return;
+            }
+            cart.Blocked=false;
+            cart.Progress=next;
+            cart.Cell=road[(int)next].Cell;
+        }
+
         void AdvanceCaravans(double now)
         {
             if (_caravans.IsEmpty || !SystemAPI.HasSingleton<BlockRegistry>() || !SystemAPI.HasSingleton<VoxelWorldState>()) return;
@@ -671,6 +760,11 @@ namespace Hearth.Village
             foreach (Entity e in towns)
             {
                 Town t = em.GetComponentData<Town>(e);
+                if (t.Visitor.Active)
+                {
+                    Visit(em,e,colony,ref t,now,surface,changed);
+                    em.SetComponentData(e,t);
+                }
                 var road = em.GetBuffer<OutpostRoad>(e);
                 if (t.RoadBlocked)
                 {
@@ -873,11 +967,9 @@ namespace Hearth.Village
         }
 
         /// <summary>A trader walks in from the side of the map facing its town.</summary>
-        Entity SendTrader(Entity town, in Town t, double now)
+        Entity SendTrader(Entity town, in Town t, double now, int3 start)
         {
             EntityManager em = EntityManager;
-            int3 banner = SystemAPI.GetSingleton<ColonyBanner>().Cell;
-            if (!Trade.ArrivalRoute(em, banner, t.Location - banner.xz, Entity.Null, out int3 start, out _)) return Entity.Null;
             // The town's own trader: the same name and face as last time.
             TownTrader.Ensure(em, town);
             DynamicBuffer<TownTrader> traders = em.GetBuffer<TownTrader>(town);

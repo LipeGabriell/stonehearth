@@ -131,6 +131,8 @@ namespace Hearth.Village
         [Serializable] public class OrderDto { public int recipe, mode, amount, made, sequence; public bool automatic, finished, paused, urgent; }
         [Serializable] public class TownDto
         {
+            public VisitingCart visitor;
+            public List<OutpostRoad> incoming = new List<OutpostRoad>();
             public List<OutpostRoad> road = new List<OutpostRoad>();
             public float progress;
             public bool ready;
@@ -592,7 +594,7 @@ namespace Hearth.Village
                 Town t = em.GetComponentData<Town>(e);
                 dto.towns.Add(new TownDto
                 {
-                    progress = t.RoadProgress, ready = t.RouteReady,
+                    visitor = t.Visitor, progress = t.RoadProgress, ready = t.RouteReady,
                     name = t.Name.ToString(), description = t.Description.ToString(), lx = t.Location.x, lz = t.Location.y,
                     population = t.Population, relation = t.Relation, prosperity = t.Prosperity,
                     p1 = (int)t.Produces1, p2 = (int)t.Produces2, w1 = (int)t.Wants1, w2 = (int)t.Wants2,
@@ -600,6 +602,8 @@ namespace Hearth.Village
                     nextTrader = t.NextTrader, requestUntil = t.RequestUntil, nextDay = t.NextDay,
                     treaty = t.Treaty, treatyDue = t.TreatyDue, known = t.Known, villageLots = t.VillageLots,
                 });
+                if (t.Visitor.Active)
+                    foreach (var visit in em.GetBuffer<VisitingStep>(e)) dto.towns[dto.towns.Count-1].incoming.Add(visit.Step);
                 if (em.HasBuffer<OutpostRoad>(e))
                     foreach (var step in em.GetBuffer<OutpostRoad>(e)) dto.towns[dto.towns.Count-1].road.Add(step);
                 if (em.HasBuffer<TownTrader>(e))
@@ -1160,6 +1164,14 @@ namespace Hearth.Village
                 em.SetComponentData(e, town);
                 var road = em.AddBuffer<OutpostRoad>(e);
                 if (t.road != null) foreach (var step in t.road) road.Add(step);
+                if (t.visitor.Active && t.incoming != null && t.incoming.Count>0)
+                {
+                    town.Visitor = t.visitor;
+                    town.Visitor.LastTravel = dto.time;
+                    var incoming = em.AddBuffer<VisitingStep>(e);
+                    foreach (var step in t.incoming) incoming.Add(new VisitingStep { Step=step });
+                    road = em.GetBuffer<OutpostRoad>(e);
+                }
                 town.RouteReady = t.ready && road.Length > 0;
                 town.LastTravel = dto.time;
                 town.RoadProgress = math.clamp(t.progress,0,math.max(0,road.Length-1));

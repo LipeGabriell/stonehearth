@@ -495,6 +495,12 @@ namespace Hearth.Voxels.Tests
             t.NextTrader = 0;
             em.SetComponentData(town, t);
 
+            Tick();
+            var caravan = em.GetComponentData<Town>(town).Visitor;
+            Assert.IsTrue(caravan.Active);
+            Assert.AreEqual(1f,caravan.Guard);
+            Assert.Greater(math.distance((float2)banner.xz,caravan.Cell.xz),6f);
+            Assert.IsFalse(Trade.TraderPresent(em,town));
             bool arrived = false;
             for (int i = 0; i < 2000 && !arrived; i++)
             {

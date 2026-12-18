@@ -20,7 +20,7 @@ Leia os quatro documentos DIRECAO_DE_*.md em C:\Users\felip\Downloads como refer
 
 ## Prioridade atual — fechar o Horizonte 2
 
-1. Complete o transporte em terreno natural, as caravanas dos vizinhos com escolta própria e a possibilidade de intervenção nas proximidades da vila. Verifique o trajeto visual, o carregamento dos trechos, o custo de busca e a passagem por água. Preserve obstáculos construídos.
+1. As caravanas visitantes agora têm escolta e socorro na ficha da cidade. Valide a apresentação em PlayMode, o desembarque e a escolta. A luta ainda usa RoadFight junto à carroça. Verifique o trajeto visual, o carregamento dos trechos, o custo de busca e a passagem por água. Preserve obstáculos construídos.
 2. Aprofunde o combate móvel. O orc de RoadFight recebe e causa dano mas permanece junto à carga. Dê a ele aproximação, recuo e fuga no terreno, sem disparar uma invasão geral. Preserve o prazo, as perdas, a vida e a identidade dos envolvidos após recarregar.
 3. Revise ofícios, receitas, promoções e estações. Separe ferramenta de promoção e bancada de produção. A fila ainda precisa refletir a bancada e o responsável de verdade. Preserve a devolução de ferramentas, a espada de madeira do carpinteiro para virar guarda, o upgrade de ferro do ferreiro e o trabalho básico de mineração e corte disponível por permissões individuais.
 4. Cruze o restante do H2 com os documentos e os testes antes de marcar como fechado. Depois continue os horizontes seguintes. Também permanecem pendências de reforma de construções já executadas, fichas, animações, fauna, equilíbrio e desempenho. Não declare um horizonte pronto por ter feito apenas parte dele.

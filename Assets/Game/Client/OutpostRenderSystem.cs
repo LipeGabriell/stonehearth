@@ -45,6 +45,11 @@ namespace Hearth.Client
             foreach (var e in destinations)
             {
                 Town t = em.GetComponentData<Town>(e);
+                var visit = t.Visitor;
+                if (visit.Active && Visible(visit.Cell,view,chunkSize,chunks))
+                    DrawCart(new Outpost { Trip=2, AmbushUntil=visit.AmbushUntil, Fight=visit.Fight, CartCell=visit.Cell,
+                        Progress=visit.Progress, LastTravel=visit.Blocked ? now : visit.LastTravel },
+                        em.GetBuffer<VisitingStep>(e,true).Reinterpret<OutpostRoad>(),now,true,visit.Guard);
                 if (!t.OnRoad || !Visible(t.CartCell, view, chunkSize, chunks)) continue;
                 DrawCart(new Outpost { Trip = 1, AmbushUntil = t.AmbushUntil, Fight = t.Fight, CartCell = t.CartCell, Progress = t.RoadProgress, LastTravel = t.LastTravel },
                     em.GetBuffer<OutpostRoad>(e, true), now, trade:true);
@@ -100,7 +105,7 @@ namespace Hearth.Client
             }
         }
 
-        static void DrawCart(in Outpost p, DynamicBuffer<OutpostRoad> road, double now, bool trade = false)
+        static void DrawCart(in Outpost p, DynamicBuffer<OutpostRoad> road, double now, bool trade = false, float guard = 0)
         {
             if (p.AmbushUntil > 0 && VoxArt.Ready)
             {
@@ -142,6 +147,18 @@ namespace Hearth.Client
                 direction = Quaternion.LookRotation(new Vector3(b.x - a.x, 0, b.z - a.z));
             }
             Matrix4x4 cart = Matrix4x4.TRS(position, direction, Vector3.one);
+            if (guard > 0)
+            {
+                Vector3 feet = p.AmbushUntil > 0 ? (Vector3)RoadFight.Position(p.CartCell) + Vector3.back :
+                    position + direction * Vector3.right * .87f;
+                var sentry = Matrix4x4.TRS(feet,p.AmbushUntil > 0 ? Quaternion.identity : direction,Vector3.one);
+                Box(sentry,0,.32f,0,.35f,.64f,.32f,Timber);
+                Box(sentry,0,.93f,0,.52f,.68f,.4f,Moss);
+                Box(sentry,0,1.47f,0,.45f,.44f,.42f,Plank);
+                Box(sentry,0,1.65f,0,.52f,.22f,.52f,Iron);
+                Box(sentry,-.32f,.93f,.22f,.38f,.59f,.13f,Gold);
+                Box(sentry,.34f,1.1f,.26f,.09f,.9f,.1f,Iron);
+            }
             if (ferry)
             {
                 for (int j=-3; j<=3; j++)

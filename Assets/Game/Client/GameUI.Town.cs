@@ -669,6 +669,16 @@ namespace Hearth.Client
                 sign.style.marginTop = 4;
                 deals.Add(sign);
             }
+            if (t.Visitor.Active)
+            {
+                var visit = t.Visitor;
+                bool attack = visit.AmbushUntil > 0;
+                deals.Add(Line("Caravana visitante", attack ? "Emboscada" : visit.Blocked ? "Sem passagem" : "A caminho da vila",
+                    attack || visit.Blocked ? Cozy.Telha : Cozy.Broto));
+                deals.Add(Line("Escolta",visit.Guard > 0 ? $"{math.ceil(visit.Guard*100)}% de vida" : "Recuou"));
+                if (attack) deals.Add(RescueCart(visit.Cell));
+                deals.Add(Cozy.Button("Ver visitantes", () => ShowOutpostLocation(visit.Cell), Cozy.CreamDark, 11f));
+            }
             if (t.DeliveryAt > 0)
             {
                 double remaining = System.Math.Max(0, t.DeliveryAt - Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Seconds);

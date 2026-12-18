@@ -1,5 +1,9 @@
 # Acompanhamento do Aconchego
 
+## Caravanas visitantes
+
+As cidades conhecidas enviam carroças pela estrada de volta com escolta. A ficha da cidade permite localizar os visitantes e enviar socorro. O mercador desembarca perto do estandarte e faz o trecho final a pé. A entrega da vila pode seguir na direção contrária ao mesmo tempo. A primeira rodada de 71 testes passou, incluindo o retorno do mesmo comerciante. Em validação adicional, socorro, perda de carga e save em viagem.
+
 ## Rotas comerciais persistentes
 
 Na criação das cidades, o jogo prepara o caminho do estandarte a cada vizinha. A estrada fica no save com a posição da carroça e as travessias de balsa. Cada nova entrega reutiliza o trajeto. Obras que bloqueiam a passagem preservam o trecho anterior ao obstáculo. A carroça também verifica o próximo passo enquanto anda.

@@ -69,6 +69,12 @@ namespace Hearth.Village
         // instead of going down where the village's healers cannot reach them.
         public bool Repelled(EntityManager em, int3 cell, Entity escort, double now, ref double until)
         {
+            float guard = 0;
+            return Repelled(em,cell,escort,now,ref until,false,ref guard);
+        }
+
+        public bool Repelled(EntityManager em, int3 cell, Entity escort, double now, ref double until, bool visiting, ref float guard)
+        {
             if (until == 0)
             {
                 until = now + WorldTime.DayLength / 24;
@@ -101,6 +107,15 @@ namespace Hearth.Village
                 nearest = distance;
                 target = e;
                 Heading = math.atan2(delta.x, delta.z);
+            }
+            if (visiting && guard > 0)
+            {
+                // The caravan guard holds the line for eight seconds. A lone guard cannot win.
+                float duration = math.min(dt,guard * 8);
+                guard = math.max(0,guard-duration/8);
+                Health -= duration;
+                target = Entity.Null;
+                StrikeUntil = now + 0.25;
             }
             Health -= damage * dt;
             if (Health <= 0)
