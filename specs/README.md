@@ -1,0 +1,38 @@
+# Especificações
+
+Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, com números. Quem implementa não decide design; se algo aqui não fechar com o código, para e pergunta ao Felipe em vez de improvisar.
+
+## Como implementar uma especificação
+
+1. Ler o arquivo inteiro e os trechos de código que ele aponta. Os números de linha são de 18/12 e podem ter andado; o nome da função é o que vale.
+2. Um arquivo por lote de trabalho, na ordem do índice. Não misturar duas especificações num commit.
+3. Número de balanceamento vai em constante nomeada numa tabela (`Combat`, `CampRules`, `FaunaRules`), nunca solto num `if`.
+4. Tudo que o jogador faz é físico: alguém anda até lá e faz. Nada novo nasce como relógio.
+5. Saves antigos são descartáveis: não escrever migração nem compatibilidade.
+6. Tela nova ou redesenhada: antes do código, um mockup com 2 ou 3 versões para o Felipe escolher. Sem texto que explica o óbvio; o que uma escolha dá ou custa fica visível.
+7. Arte nova (modelos, animações) está listada em "Arte" em cada arquivo. Fazer primeiro a prévia em imagem e mostrar; usar o que existe como provisório até lá e dizer isso no relato.
+8. Testar com `Tools/build/testar.ps1` (cópia isolada; falha com erro de Burst). Grupo `h2` para regras, `arte` para sobreposição de animação. Acrescentar ao grupo os testes novos.
+9. No mesmo commit: `MECANICAS.md` atualizado e a linha do índice abaixo marcada. Commit local, sem push.
+10. "Pronto" quer dizer: joga-se a decisão do começo ao fim; sobrevive a salvar e carregar em qualquer estado; o jogador vê o estado e o motivo de bloqueio; tem teste de regra e de save. Se cumprir só parte, marcar "em fatia" e dizer o que faltou.
+
+## Índice
+
+| Ordem | Arquivo | Estado |
+| --- | --- | --- |
+| — | [HORIZONTE_1.md](HORIZONTE_1.md) | Lista prometido × entregue (referência) |
+| 1 | [H1-1-acampamento-orc.md](H1-1-acampamento-orc.md) | A implementar |
+| 2 | [H1-2-patrulhas.md](H1-2-patrulhas.md) | A implementar (depende de 1) |
+| 3 | [H1-3-atacar-o-acampamento.md](H1-3-atacar-o-acampamento.md) | A implementar (depende de 1) |
+| 4 | [H1-4-derrota-no-estandarte.md](H1-4-derrota-no-estandarte.md) | A implementar (a parte de recuperação depende de 3) |
+| 5 | [H1-5-predadores.md](H1-5-predadores.md) | A implementar (independente) |
+
+## Decisões do Felipe ainda em aberto
+
+Cada especificação segue a opção recomendada; se ele decidir diferente, o arquivo muda antes de implementar.
+
+| Onde | Pergunta | Recomendado (o que o arquivo assume) |
+| --- | --- | --- |
+| H1-3 | Destruído o acampamento, a ameaça volta? | Sim: outro bando se instala em 12 a 18 dias, em outro ponto. |
+| H1-3 | Queimar o depósito destrói o que foi roubado da vila? | Sim: é a troca entre enfraquecer rápido e recuperar o saque. |
+| H1-4 | Perder o estandarte encerra a partida na hora? | Não: 10 dias para retomá-lo no acampamento; só então a vila cai. |
+| H1-1 | O primeiro ataque continua vindo por volta do dia 2 ou 3 para quem não faz nada? | Sim: o Alerta sobe sozinho um pouco por dia. |
