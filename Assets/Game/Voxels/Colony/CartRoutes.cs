@@ -29,7 +29,7 @@ namespace Hearth.Village
         public BufferLookup<VoxelCell> Cells;
         public BufferLookup<WaterCell> Water;
 
-        public int Height(int2 xz, int near)
+        public int Height(int2 xz, int near, bool trade = false)
         {
             if (math.any(xz < 0) || math.any(xz >= Config.WorldSizeInColumns * Config.SubchunkSize.xz)) return Blocked;
             TerrainColumn column = TerrainGenerator.Column(xz.x, xz.y, TerrainContext.For(Config.Seed, Map));
@@ -41,7 +41,31 @@ namespace Hearth.Village
                 if (y < Config.MinY || y + 2 >= Config.MaxY || !Solid(support, column)) continue;
                 if (Clear(support + new int3(0, 1, 0), column) && Clear(support + new int3(0, 2, 0), column)) return y + 1;
             }
+            // Trade crews rig a hoist between adjacent natural terraces.
+            // Only consider the natural surface, never a roof, a wall or deep water.
+            if (trade && near != Blocked && math.abs(column.Surface + 1 - near) <= 13 &&
+                !column.HasWater && Standable(new int3(xz.x, column.Surface + 1, xz.y)))
+                return column.Surface + 1;
             return Blocked;
+        }
+
+        bool Natural(int3 feet)
+        {
+            var support = feet - new int3(0,1,0);
+            return !Edits.ContainsKey(Key(support)) &&
+                TerrainGenerator.SurfaceHeight(feet.x,feet.z,TerrainContext.For(Config.Seed,Map)) == support.y;
+        }
+
+        public bool TradeStep(int3 from, int3 to)
+        {
+            if (Outposts.CanCartStep(from,to)) return true;
+            int h = math.abs(from.y-to.y);
+            if (math.csum(math.abs(from.xz-to.xz)) != 1 || h > 13 || !Natural(from) || !Natural(to)) return false;
+            int3 low = from.y < to.y ? from : to;
+            var column = TerrainGenerator.Column(low.x,low.z,TerrainContext.For(Config.Seed,Map));
+            for (int y=2; y<=h+1; y++)
+                if (!Clear(low + new int3(0,y,0), column)) return false;
+            return true;
         }
 
         public bool Standable(int3 feet)
@@ -79,6 +103,31 @@ namespace Hearth.Village
         {
             int3 sub = VoxelMath.WorldToSubchunk(at, Config.SubchunkSize);
             return new VoxelDeltaKey(sub, VoxelMath.LocalIndex(at - sub * Config.SubchunkSize, Config.SubchunkSize));
+        }
+    }
+
+    public static class TradeTravel
+    {
+        public const float Speed = 2.4f;
+        public static float Cost(int3 a, int3 b)
+        {
+            int h = math.abs(a.y-b.y);
+            return h > 1 ? h + 1 : 1;
+        }
+
+        public static float Advance(DynamicBuffer<OutpostRoad> road, float progress, double seconds)
+        {
+            float budget = (float)math.max(0.0,seconds) * Speed;
+            while (budget > 0 && progress < road.Length-1)
+            {
+                int i = (int)progress;
+                float cost = Cost(road[i].Cell,road[i+1].Cell);
+                float left = (i+1-progress)*cost;
+                if (budget < left) return progress + budget/cost;
+                budget -= left;
+                progress = i+1;
+            }
+            return progress;
         }
     }
 
@@ -137,9 +186,10 @@ namespace Hearth.Village
                 {
                     int sign = direction >= 2 ? -1 : 1;
                     int3 next = current.At + (direction % 2 == 0 ? new int3(sign, 0, 0) : new int3(0, 0, sign));
-                    next.y = Surface.Height(next.xz, current.At.y);
-                    if (next.y == CartSurface.Blocked || !Outposts.CanCartStep(current.At, next)) continue;
-                    int cost = current.Cost + 10 + 3 * math.abs(next.y - current.At.y);
+                    next.y = Surface.Height(next.xz, current.At.y, req.Legs);
+                    if (next.y == CartSurface.Blocked || !(req.Legs ? Surface.TradeStep(current.At,next) : Outposts.CanCartStep(current.At,next))) continue;
+                    int climb = math.abs(next.y - current.At.y);
+                    int cost = current.Cost + 10 + (climb > 1 ? 15 + 6 * climb : 3 * climb);
                     if (nodes.TryGetValue(next, out Node prior) && prior.Cost <= cost) continue;
                     nodes[next] = new Node { Previous = current.At, Cost = cost };
                     Push(open, new Candidate { At = next, Cost = cost, Score = cost + Estimate(next, req.End) });

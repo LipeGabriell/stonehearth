@@ -132,14 +132,15 @@ namespace Hearth.Voxels.Tests
             {
                 em.SetComponentData(colony, new WorldTime { Seconds = second });
                 system.Update();
+                if (towns.TrueForAll(e => { var t = em.GetComponentData<Town>(e); return !t.OnRoad || t.RoadBlocked; })) break;
             }
-            // Wild ground has steps of two that a cart cannot take: it either arrives and is paid
-            // once, or stands at the obstacle, cargo whole, where the player can see what to bridge.
+            // Trade crews can hoist over natural terraces but still need dry land.
             int arrived = 0;
             foreach (Entity town in towns)
             {
                 Town t = em.GetComponentData<Town>(town);
                 string where = $"{t.Name} at {t.Location} from {start}: cart at {t.CartCell}, blocked {t.RoadBlocked}";
+                UnityEngine.Debug.Log(where);
                 Assert.AreNotEqual(start, t.CartCell, where);
                 if (!t.OnRoad) { arrived++; Assert.AreEqual(0, t.RequestCount, where); continue; }
                 Assert.IsTrue(t.RoadBlocked, where);

@@ -1,5 +1,9 @@
 # Acompanhamento do Aconchego
 
+## Guincho comercial · 17/12
+
+A carroça comercial usa um guincho em paredões naturais de até 13 blocos, com tempo proporcional à altura. Construções e postos mantêm o limite anterior. Resultado de terreno em quatro mundos passou de 0 para 7 de 8 chegadas. As 71 verificações EditMode passaram. O guincho ainda precisa de conferência visual.
+
 ## Rondas diretamente no mapa · 17/12
 
 Defesa → Patrulhas. Clique no chão para traçar, clique em um ponto para alternar vigia e use Mover pontos para reposicionar. Clique ou arraste guardas livres para a ficha. Os turnos são Dia, Noite ou Sempre. Enter confirma e Esc cancela. PlayMode conferiu a abertura do painel e o cancelamento. [Captura com quatro pontos](Captures/H2/patrol-menu.png).

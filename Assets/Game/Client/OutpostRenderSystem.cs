@@ -47,7 +47,7 @@ namespace Hearth.Client
                 Town t = em.GetComponentData<Town>(e);
                 if (!t.OnRoad || !Visible(t.CartCell, view, chunkSize, chunks)) continue;
                 DrawCart(new Outpost { Trip = 1, AmbushUntil = t.AmbushUntil, Fight = t.Fight, CartCell = t.CartCell, Progress = t.RoadProgress, LastTravel = t.LastTravel },
-                    em.GetBuffer<OutpostRoad>(e, true), now);
+                    em.GetBuffer<OutpostRoad>(e, true), now, trade:true);
             }
             using var entities = _posts.ToEntityArray(Allocator.Temp);
             foreach (Entity e in entities)
@@ -100,7 +100,7 @@ namespace Hearth.Client
             }
         }
 
-        static void DrawCart(in Outpost p, DynamicBuffer<OutpostRoad> road, double now)
+        static void DrawCart(in Outpost p, DynamicBuffer<OutpostRoad> road, double now, bool trade = false)
         {
             if (p.AmbushUntil > 0 && VoxArt.Ready)
             {
@@ -113,11 +113,30 @@ namespace Hearth.Client
             if (road.Length > 1)
             {
                 float t = p.Progress + (p.Contested || p.AmbushUntil > 0 ? 0 : (float)math.max(0.0, now - p.LastTravel) * 2.4f);
+                if (trade && p.AmbushUntil == 0) t = TradeTravel.Advance(road,p.Progress,now-p.LastTravel);
                 t = math.clamp(t, 0, road.Length - 1);
                 int i = math.min((int)t, road.Length - 2);
                 Vector3 a = Centre(road[i].Cell);
                 Vector3 b = Centre(road[i + 1].Cell);
                 position = Vector3.Lerp(a, b, t - i);
+                if (trade && Mathf.Abs(a.y-b.y) > 1)
+                {
+                    Vector3 low = a.y < b.y ? a : b, high = a.y < b.y ? b : a;
+                    float rise = high.y-low.y;
+                    float fraction = a.y < b.y ? t-i : 1-(t-i);
+                    float lift = fraction * (rise+1);
+                    Vector3 top = new Vector3(low.x,high.y,low.z);
+                    position = lift < rise ? low + Vector3.up * lift : Vector3.Lerp(top,high,lift-rise);
+                    var rig = Matrix4x4.TRS(low,Quaternion.LookRotation(high-top),Vector3.one);
+                    for (int sign=-1;sign<=1;sign+=2)
+                    {
+                        Box(rig, sign*.85f,(rise+2)/2,0,.14f,rise+2,.14f,Timber);
+                        float cable = rise+2-(position.y-low.y);
+                        Box(rig,sign*.65f,rise+2-cable/2,0,.06f,cable,.06f,Gold);
+                    }
+                    Box(rig,0,rise+2,0,1.95f,.2f,.22f,Plank);
+                    Box(rig,0,position.y-low.y,0,1.55f,.1f,1.8f,Plank);
+                }
                 direction = Quaternion.LookRotation(new Vector3(b.x - a.x, 0, b.z - a.z));
             }
             Matrix4x4 cart = Matrix4x4.TRS(position, direction, Vector3.one);

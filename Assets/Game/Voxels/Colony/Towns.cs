@@ -690,11 +690,11 @@ namespace Hearth.Village
                     else BlockRoad(em, e, now, t);
                     continue;
                 }
-                float advance = math.min(road.Length - 1, t.RoadProgress + (float)math.max(0.0, now - t.LastTravel) * 2.4f);
+                float advance = TradeTravel.Advance(road,t.RoadProgress,now-t.LastTravel);
                 bool blocked = false;
                 for (int j = (int)t.RoadProgress + 1; j <= (int)math.ceil(advance); j++)
                 {
-                    if (surface.Standable(road[j].Cell)) continue;
+                    if (surface.Standable(road[j].Cell) && surface.TradeStep(road[j-1].Cell,road[j].Cell)) continue;
                     blocked = true;
                     break;
                 }
@@ -707,7 +707,7 @@ namespace Hearth.Village
                 t.CartCell = road[(int)advance].Cell;
                 t.LastTravel = now;
                 t.RoadProgress = advance;
-                t.DeliveryAt = now + (road.Length - 1 - advance + AfterLeg(road, t.Location)) / 2.4;
+                if (advance < road.Length - 1 && t.DeliveryAt <= now) t.DeliveryAt = now + 1;
                 if (advance >= road.Length - 1)
                 {
                     // The end of a leg is not the town: the next one is asked for from here.
@@ -738,7 +738,9 @@ namespace Hearth.Village
                 t.RoadBlocked = false;
                 t.RoadProgress = 0;
                 t.LastTravel = now;
-                t.DeliveryAt = now + (road.Length - 1 + AfterLeg(road, t.Location)) / 2.4;
+                float distance = AfterLeg(road, t.Location);
+                for (int j = 1; j < road.Length; j++) distance += TradeTravel.Cost(road[j-1].Cell,road[j].Cell);
+                t.DeliveryAt = now + distance / TradeTravel.Speed;
                 em.SetComponentData(e, t);
             }
         }
