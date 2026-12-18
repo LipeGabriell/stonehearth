@@ -322,7 +322,7 @@ namespace Hearth.Voxels.Tests
             {
                 var fighting = em.GetComponentData<Outpost>(post);
                 Assert.Greater(fighting.Fight.Health, 0);
-                Assert.Less(fighting.Fight.Health, Combat.RaiderHealth(RaiderKind.Raider));
+                Assert.Less(fighting.Fight.Health, Combat.AmbushHealth);
                 if (outcome == "escort") Assert.Less(em.GetComponentData<VillagerNeeds>(guard).Health, 1);
             }
             for (int second=502; second<=510; second++) Step(second);

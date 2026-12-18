@@ -251,7 +251,9 @@ namespace Hearth.Village
 
         public static float RaiderAttack(RaiderKind k) => k == RaiderKind.Chief ? 3f : k == RaiderKind.Captor ? 1.5f : 2f;
         public static float RaiderDefense(RaiderKind k) => k == RaiderKind.Chief ? 2f : k == RaiderKind.Captor ? 1.5f : 1f;
-        public static float RaiderHealth(RaiderKind k) => k == RaiderKind.Chief ? 30f : k == RaiderKind.Captor ? 14f : 10f;
+        /// <summary>The orc that waylays a cart is a lone straggler: the road fight keeps its own measure.</summary>
+        public const float AmbushHealth = 10f;
+        public static float RaiderHealth(RaiderKind k) => k == RaiderKind.Chief ? 60f : k == RaiderKind.Captor ? 30f : 24f;
 
         /// <summary>Is there a clear line from a fighter's eyes to a raider's chest? Walls, ground and
         /// roofs in between block blows and shots alike.</summary>
@@ -270,7 +272,14 @@ namespace Hearth.Village
         /// <summary>Health a villager loses a second to an orc's blows (health runs 0 to 1): a
         /// sturdy villager lasts longer. A guard stands a common orc for about a quarter minute,
         /// and beats it in a few seconds.</summary>
-        public static float WoundRate(float attack, float defense, int stamina) => Hit(attack, defense) / (math.max(1, stamina) * 6f);
+        public static float WoundRate(float attack, float defense, int stamina) => Hit(attack, defense) / (math.max(1, stamina) * WoundSpan);
+
+        /// <summary>Stretches a villager's health over a fight: an average guard holds a common orc for
+        /// some twenty seconds and takes eight to bring it down, so one guard is good for two orcs, not six.</summary>
+        public const float WoundSpan = 1.2f;
+
+        /// <summary>What each block of height over its target adds to a bow's or sling's reach, and the most it adds.</summary>
+        public const float ReachPerBlockOfHeight = 0.5f, MostReachFromHeight = 4f;
 
         /// <summary>The camp learns from raids it has launched. Civilian growth does not raise danger.</summary>
         public static int Strength(int raids, Difficulty d)
@@ -974,11 +983,14 @@ namespace Hearth.Village
                 float reach = Combat.Reach(f.p, better) + (_watchReach.TryGetValue(f.v, out float up) ? up : 0f);
                 int aim = -1;
                 float nearest = reach;
+                bool ranged = Combat.Ranged(f.p);
                 for (int i = 0; i < spots.Length; i++)
                 {
                     float d = math.distance(f.at, spots[i]);
-                    if (d > nearest || !Combat.Sees(ref world, f.at, spots[i])) continue;
-                    nearest = d;
+                    // From up on a wall or a tower a bow carries farther.
+                    float high = ranged ? math.clamp((f.at.y - spots[i].y) * Combat.ReachPerBlockOfHeight, 0f, Combat.MostReachFromHeight) : 0f;
+                    if (d - high > nearest || !Combat.Sees(ref world, f.at, spots[i])) continue;
+                    nearest = d - high;
                     aim = i;
                 }
                 _aim.Add(aim);

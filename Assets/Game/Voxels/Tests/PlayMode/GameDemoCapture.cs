@@ -790,7 +790,7 @@ namespace Hearth.Voxels.Tests
             {
                 t = em.GetComponentData<Town>(town);
                 if (t.PassedPatrol) break;
-                if (!struck && t.Fight.Health > 0 && t.Fight.Health < Combat.RaiderHealth(RaiderKind.Raider) * 0.7f)
+                if (!struck && t.Fight.Health > 0 && t.Fight.Health < Combat.AmbushHealth * 0.7f)
                 {
                     struck = true;
                     yield return Capture("caravan-fight.png");

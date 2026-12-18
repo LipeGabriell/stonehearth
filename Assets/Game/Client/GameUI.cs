@@ -1492,6 +1492,7 @@ namespace Hearth.Client
                 {
                     Raider r = em.GetComponentData<Raider>(e);
                     if (r.Carrying == Entity.Null || !em.Exists(r.Carrying) || !em.HasComponent<Hearth.Village.Villager>(r.Carrying)) continue;
+                    if (!Sight.Sees(em, r.Position)) continue; // carried off out of everyone's sight
                     seen.Add(e);
                     if (!_captiveBalloons.TryGetValue(e, out var entry) || entry.who != r.Carrying)
                     {

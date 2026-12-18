@@ -110,7 +110,7 @@ namespace Hearth.Client
             if (p.AmbushUntil > 0 && VoxArt.Ready)
             {
                 ColonyRenderSystem.DrawOrc(new Raider { Kind = RaiderKind.Raider, Home = p.CartCell,
-                    Position = RoadFight.Position(p.CartCell), Health = p.Fight.Health, MaxHealth = Combat.RaiderHealth(RaiderKind.Raider),
+                    Position = RoadFight.Position(p.CartCell), Health = p.Fight.Health, MaxHealth = Combat.AmbushHealth,
                     Heading = p.Fight.Heading, StrikeUntil = p.Fight.StrikeUntil, WorkTimer = 1 }, now);
             }
             bool ferry = false;

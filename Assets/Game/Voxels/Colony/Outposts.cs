@@ -78,12 +78,12 @@ namespace Hearth.Village
             if (until == 0)
             {
                 until = now + WorldTime.DayLength / 24;
-                Health = Combat.RaiderHealth(RaiderKind.Raider);
+                Health = Combat.AmbushHealth;
                 LastHit = now;
                 ColonyLog.Post(em, "Emboscada! Envie combatentes à carroça antes que o orc leve a carga.", MessageKind.Danger, cell);
                 return false;
             }
-            if (Health <= 0) Health = Combat.RaiderHealth(RaiderKind.Raider);
+            if (Health <= 0) Health = Combat.AmbushHealth;
             float dt = (float)math.clamp(math.min(now, until) - LastHit, 0.0, 1.0);
             LastHit = now;
             if (dt <= 0) return false;

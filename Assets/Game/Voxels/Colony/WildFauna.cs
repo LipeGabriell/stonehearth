@@ -208,6 +208,8 @@ namespace Hearth.Village
             Events[index] = result;
             if (a.Health <= 0f) return;
             var world = Terrain.Open();
+            // A shut door or gate keeps wild animals out; a tamed wolf goes through like the villagers.
+            world.Barred = !a.Tamed;
             var random = Random.CreateFromIndex(Seed + (uint)index);
             a.Moving = false;
             FaunaContact nearest = default;

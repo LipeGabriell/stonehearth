@@ -140,6 +140,8 @@ namespace Hearth.Village
             if (mayHaul && TryRestock(v)) return;
             if (TryTendStall(v)) return;
             if (TryGetDown(v)) return;
+            if (TryDrill(v, villager)) return;
+            if (villager.Profession == Profession.SiegeEngineer && TryTeach(v)) return;
             if (TryTrain(v)) return;
             if (TryLeisure(v)) return;
             Wander(v);
@@ -2450,20 +2452,59 @@ namespace Hearth.Village
             Entity engine = SiegeEngines.EngineOf(em, villager.Id, out int seat);
             if (engine == Entity.Null || !MechanicsSystem.IsBuilt(em, engine)) return false;
             MechanicalPart part = em.GetComponentData<MechanicalPart>(engine);
-            // Behind the engine, the loader beside the shooter.
-            int3 around = part.Anchor + new int3(seat == 0 ? 0 : 2, 0, -1);
-            if (!Nav.TryStandNear(ref _w, around.xz, part.Anchor.y, 3, out int3 post)) return false;
-            if (Unreachable(post)) return false;
+            if (!EnginePost(engine, seat, out int3 post)) return false;
             Begin(v, new VillagerTask { Kind = TaskKind.Operate, Entity = engine, Target = post },
                 part.Kind == PartKind.Catapult ? "indo à catapulta" : "indo à balista");
             return true;
         }
 
+        /// <summary>With nothing else to do, an engine's crew practise at it (Index 1): a point of
+        /// handling a minute, two with an engineer teaching. Practice stops short of expert.</summary>
+        bool TryDrill(Entity v, in Villager villager)
+        {
+            EntityManager em = EntityManager;
+            Entity engine = SiegeEngines.EngineOf(em, villager.Id, out int seat);
+            if (engine == Entity.Null || !MechanicsSystem.IsBuilt(em, engine) || SiegeEngines.Handling(em, v) >= Training.Cap) return false;
+            if (!EnginePost(engine, seat, out int3 post)) return false;
+            Begin(v, new VillagerTask { Kind = TaskKind.Operate, Entity = engine, Target = post, Index = 1, Timer = Training.SecondsPerPoint }, "indo treinar na máquina");
+            return true;
+        }
+
+        /// <summary>An idle engineer goes to an engine someone is at and teaches (Index 2).</summary>
+        bool TryTeach(Entity v)
+        {
+            EntityManager em = EntityManager;
+            using var q = em.CreateEntityQuery(typeof(EngineCrew), typeof(MechanicalPart));
+            using var engines = q.ToEntityArray(Allocator.Temp);
+            int id = em.GetComponentData<Villager>(v).Id;
+            foreach (Entity engine in engines)
+            {
+                MechanicalPart part = em.GetComponentData<MechanicalPart>(engine);
+                EngineCrew crew = em.GetComponentData<EngineCrew>(engine);
+                if (crew.Shooter == id || crew.Loader == id) continue;
+                if (!SiegeEngines.AtPost(em, part, crew.Shooter, out _) && !SiegeEngines.AtPost(em, part, crew.Loader, out _)) continue;
+                if (!Nav.TryStandNear(ref _w, part.Anchor.xz + new int2(-1, -2), part.Anchor.y, 3, out int3 post) || Unreachable(post)) continue;
+                Begin(v, new VillagerTask { Kind = TaskKind.Operate, Entity = engine, Target = post, Index = 2, Timer = Training.SecondsPerPoint }, "indo ensinar o manejo da máquina");
+                return true;
+            }
+            return false;
+        }
+
+        bool EnginePost(Entity engine, int seat, out int3 post)
+        {
+            MechanicalPart part = EntityManager.GetComponentData<MechanicalPart>(engine);
+            // Behind the engine, the loader beside the shooter.
+            int3 around = part.Anchor + new int3(seat == 0 ? 0 : 2, 0, -1);
+            return Nav.TryStandNear(ref _w, around.xz, part.Anchor.y, 3, out post) && !Unreachable(post);
+        }
+
         void DoOperate(Entity v, VillagerTask task)
         {
             EntityManager em = EntityManager;
-            if (!em.Exists(task.Entity) || (!_raid && !_defense.Alert)
-                || SiegeEngines.EngineOf(em, em.GetComponentData<Villager>(v).Id, out int seat) != task.Entity)
+            bool drill = task.Index == 1, teach = task.Index == 2;
+            int seat = 0;
+            if (!em.Exists(task.Entity) || (!drill && !teach && !_raid && !_defense.Alert)
+                || (!teach && SiegeEngines.EngineOf(em, em.GetComponentData<Villager>(v).Id, out seat) != task.Entity))
             { Finish(v); return; }
             MechanicalPart part = em.GetComponentData<MechanicalPart>(task.Entity);
             if (task.Step == 0)
@@ -2474,12 +2515,31 @@ namespace Hearth.Village
                     _goals.Add(task.Target);
                     if (!StartWalk(v, _goals)) { Fail(v, task.Target, "sem caminho até a máquina"); return; }
                 }
-                Next(v, ref task, 1);
+                Next(v, ref task, 1, task.Timer);
                 return;
             }
-            if (!em.GetComponentData<VillagerBody>(v).Feet.Equals(task.Target)) { Next(v, ref task, 0); return; }
+            if (!em.GetComponentData<VillagerBody>(v).Feet.Equals(task.Target)) { Next(v, ref task, 0, task.Timer); return; }
             Face(v, part.Anchor + new int3(1, 0, 1));
             bool catapult = part.Kind == PartKind.Catapult;
+            if (teach)
+            {
+                SetStatus(v, "ensinando o manejo da máquina");
+                task.Timer -= _dt;
+                em.SetComponentData(v, task);
+                if (task.Timer <= 0f || (!SiegeEngines.AtPost(em, part, SiegeEngines.CrewOf(em, task.Entity).Shooter, out _)
+                    && !SiegeEngines.AtPost(em, part, SiegeEngines.CrewOf(em, task.Entity).Loader, out _))) Finish(v);
+                return;
+            }
+            if (drill && !_raid && !_defense.Alert)
+            {
+                SetStatus(v, catapult ? "treinando na catapulta" : "treinando na balista");
+                task.Timer -= _dt * (SiegeEngines.Taught(em, part) ? 2f : 1f);
+                em.SetComponentData(v, task);
+                if (task.Timer > 0f) return;
+                if (SiegeEngines.Handling(em, v) < Training.Cap) SiegeEngines.Practise(em, v, 1);
+                Finish(v); // one point at a time, so real work comes first again
+                return;
+            }
             SetStatus(v, catapult ? (seat == 1 ? "carregando a catapulta" : "na catapulta") : "na balista");
         }
 

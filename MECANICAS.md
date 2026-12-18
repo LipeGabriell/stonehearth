@@ -160,17 +160,23 @@ Ordem: comer → guardar carga → defender → dormir → abrigar → ajudar ca
 - **Encontros** únicos: vizinho em apuros, Clã das Lebres (carpinteira emprestada), mascate, pedido especial.
 - **Tutorial** de 4 passos e 6 guias disparados por gatilhos.
 
-## 6. Defesa e combate (`Defense.cs`)
+## 6. Defesa e combate (`Defense.cs`, `SiegeEngines.cs`)
 
-- Dificuldade: Pacífica (sem ataques), Normal, Desafiadora. Postura: defensiva, agressiva ou recuar; ponto de reunião; alerta (quem não luta se abriga); até 6 postos de vigia (arqueiro sobe, aviso de ataque até 3× mais cedo e alcance do arco até +6).
-- **Acampamento orc** com patrulhas. Avistar um morador ou disputar um posto provoca o acampamento. O intervalo entre ataques funciona como recuperação. A força cresce com as incursões. A cada terceira incursão vem um chefe. Se ele dominar o estandarte por 12 segundos, a partida termina. Em Defesa é possível enviar um grupo para expulsar os orcs.
-- Tipos: saqueador (rouba até 6 itens e foge), escalador (põe escada), captor (sequestra), escavador (cava a parede; madeira 3 s, terra 2 s, resto 9 s).
-- Vida/ataque/defesa: comum 10/2/1, captor 14/1,5/1,5, chefe 30/3/2. Orcs abaixo de 30% de vida fogem (chefe não). Armadilha atordoa 10 s.
-- Dano/s = `ataque×2 / (1+defesa)`. Ataque: guarda 3, arqueiro 2 (2,5 com besta), cavaleiro 2, fundeiro 1,5. Alcance: corpo a corpo 1,7, arco 7, besta 9, funda 5. Capacete +1,5 e colete +0,75 de defesa.
-- **Máquinas de cerco**: balista (alcance 12, ataque 4) e catapulta (alcance 16, mínimo 4, ataque 3,5).
-- **Aldeão caído** (vida ≤ 0,1): sangra por 0,5 dia; curandeiro ou atadura recupera; sem tratamento morre (luto na vila, parceiro fica viúvo).
-- **Cativos**: levados ao acampamento, mortos após 1,5 dia. Resgate por 90 moedas ou expedição de lutadores (0,5 dia; vence se a força somada ≥ a do acampamento). Pedágio de 60 moedas adia o ataque em 2 dias.
-- Chefe derrotado derruba um troféu.
+Reescrito em 18/12. Nada desta seção foi visto em jogo ainda; os números são ponto de partida.
+
+- Dificuldade: Pacífica (sem ataques), Normal, Desafiadora. Postura: defensiva, agressiva ou recuar; ponto de reunião; alerta (quem não luta se abriga); até 6 postos de vigia; rondas por pontos e turnos.
+- **Acampamento orc**: um por mundo, com duas patrulhas. O primeiro ataque sai no dia 2 com um orc; os seguintes respondem a avistamentos, com 3 a 5 dias de intervalo. Força `1 + ataques/2`, teto 6; chefe a cada terceiro. Em Defesa, "Expulsar orcs" ainda é uma soma de força que encerra a ameaça (a refazer).
+- **Visão**: orcs, lobos selvagens e ursos só aparecem a até 22 blocos de um aldeão. Vigia em posto vê 2,5 blocos a mais por bloco de altura, até +30.
+- **Alvo e linha de visão**: cada combatente ataca um inimigo por vez, o mais próximo que alcança e enxerga. Parede, chão e teto bloqueiam golpes e flechas. O orc revida só no combatente mais próximo em corpo a corpo. Arco e funda ganham 0,5 de alcance por bloco de altura sobre o alvo, até +4.
+- **Números**: dano/s = `ataque×2 / (1+defesa)`. Ataque: guarda 3 (4,5 com espada de ferro), arqueiro 2 (2,5 com besta), cavaleiro 2, fundeiro 1,5. Alcance: corpo a corpo 1,7, arco 7, besta 9, funda 5. Defesa: cavaleiro 3, guarda 1,5, demais 1; capacete +1,5, colete +0,75. Orcs (vida/ataque/defesa): comum 24/2/1, captor 30/1,5/1,5, chefe 60/3/2. Um guarda médio derruba um orc comum em 8 s e aguenta cerca de 26 s contra ele. Abaixo de 30% de vida o orc foge (o chefe não).
+- **Porta e portão** barram invasores e animais selvagens (o lobo domesticado passa). Sem outro caminho, o invasor arromba: 20 s o portão, 12 s a porta.
+- **Muralha**: sem caminho e sem porta, qualquer invasor derruba a parede à frente, abrindo a altura do corpo. Madeira 48 s, terra 32 s, pedra 144 s; o escavador leva um quarto disso. O escalador põe escada e, se ainda não passar, derruba. O chefe também, então cercar o estandarte só compra tempo.
+- **Quebrado até o conserto**: porta e portão arrombados, e camas, mesas e cadeiras que os orcs encontram, viram montagem pendente que pede 1 tora. Ninguém conserta enquanto houver invasor. Cama quebrada não serve para dormir.
+- **Máquinas de cerco**: só atiram com a equipe ao lado. Balista: 1 pessoa, um virote a cada 4 s no inimigo mais próximo com linha de visão, alcance 12. Catapulta: 2 pessoas (uma carrega, uma atira), uma pedra a cada 9 s na área marcada pelo jogador (alcance de 4 a 16, raio 2,5, por cima do muro). Qualquer aldeão opera; a equipe é escolhida na ficha da máquina e vai até ela em ataque ou alerta. Músculo de quem carrega muda a recarga (de −25% a +35%). O manejo é aprendido a cada tiro e treinando na máquina em tempo de paz (1 ponto por minuto), guardado como a experiência de um ofício: cada nível dá recarga 15% mais rápida. Experiência de arqueiro dá +1 de alcance por nível na balista. Com um engenheiro a até 8 blocos, aprende-se em dobro; o engenheiro sem trabalho vai até uma máquina com gente e ensina.
+- **Derrota**: o chefe a 1,5 bloco do estandarte por 12 s sem levar dano encerra a partida.
+- **Aldeão caído** (vida ≤ 0,1): sangra por 0,5 dia; curandeiro ou atadura recupera; sem tratamento morre (luto na vila).
+- **Cativos**: levados ao acampamento, mortos após 1,5 dia. Resgate por 90 moedas ou expedição de lutadores. Pedágio de 60 moedas adia o ataque em 2 dias.
+- Armadilha atordoa 10 s. Chefe derrotado derruba um troféu.
 
 ## 7. Início, salvamento e configurações
 

@@ -2654,6 +2654,25 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void InPeace_TheCrewPractisesAtTheEngine()
+        {
+            RaidWorld(new int3(24, Floor, 24));
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Ballista, new int3(28, Floor, 23), 0, out Entity ballista, built: true));
+            Entity hand = Villager(new int3(22, Floor, 28));
+            SiegeEngines.Toggle(_em, ballista, _em.GetComponentData<Villager>(hand).Id);
+            bool drilled = false;
+            for (int i = 0; i < 8000 && SiegeEngines.Handling(_em, hand) == 0; i++)
+            {
+                FeedAndRest(hand);
+                Tick();
+                VillagerTask task = _em.GetComponentData<VillagerTask>(hand);
+                drilled |= task.Kind == TaskKind.Operate && task.Index == 1;
+            }
+            Assert.IsTrue(drilled, "with nothing else to do they go and practise");
+            Assert.Greater(SiegeEngines.Handling(_em, hand), 0, "and get better at it");
+        }
+
+        [Test]
         public void ACatapult_NeedsTwoHandsAndAMark_AndHitsEveryoneOnIt()
         {
             RaidSystem raids = RaidWorld(new int3(24, Floor, 24));

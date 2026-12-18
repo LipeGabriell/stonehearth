@@ -1,5 +1,22 @@
 # Acompanhamento do Aconchego
 
+## Defesa · 18/12
+
+Foco único até ficar boa de jogar. Regras e números em `MECANICAS.md`, seção 6. Só testes de regra; nada visto em jogo.
+
+- [x] Porta e portão barram invasores e animais selvagens; invasores arrombam.
+- [x] O que os orcs quebram fica quebrado até um aldeão consertar, depois do ataque.
+- [x] Inimigos só aparecem à vista de um aldeão; vigia em torre vê mais longe.
+- [x] Um alvo por combatente, com linha de visão e bônus de altura para arco.
+- [x] Sem caminho, invasores derrubam muralha; cercar o estandarte só compra tempo.
+- [x] Balista e catapulta operadas à mão, com alvo marcado, manejo aprendido e engenheiro que ensina.
+- [x] Vida dos orcs e dano recalibrados para um guarda valer por dois orcs, não por seis.
+- [x] Escada de mão sem limite de altura, construída de cima para baixo.
+
+Roteiro de teste: cercar a vila com muralha e portão; arqueiro numa torre; balista com um operador; catapulta com dois, mirando a frente do portão; esperar o ataque do dia 2. Conferir se o orc para no portão, se a catapulta acerta ali, se o arqueiro não acerta através do muro, e se a porta fica quebrada até o conserto.
+
+Falta: acampamento como lugar de verdade e "Expulsar orcs" físico; projétil, som e animação das máquinas; modelo de peça quebrada; baú, bancada e cerca quebráveis; avisos de texto respeitando a visão.
+
 ## Fechamento do Horizonte 2 · 18/12
 
 Revisão completa em [REVISAO_DE_MECANICAS.md](REVISAO_DE_MECANICAS.md) e proposta em [ESPECIFICACOES_DE_MECANICAS.md](ESPECIFICACOES_DE_MECANICAS.md). Decisão: fechar o H2 no modelo atual e só depois começar a base comum.
