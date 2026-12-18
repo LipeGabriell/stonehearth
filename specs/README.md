@@ -34,5 +34,4 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | --- | --- | --- |
 | H1-3 | Destruído o acampamento, a ameaça volta? | Sim: outro bando se instala em 12 a 18 dias, em outro ponto. |
 | H1-3 | Queimar o depósito destrói o que foi roubado da vila? | Sim: é a troca entre enfraquecer rápido e recuperar o saque. |
-| H1-4 | Perder o estandarte encerra a partida na hora? | Não: 10 dias para retomá-lo no acampamento; só então a vila cai. |
 | H1-1 | O primeiro ataque continua vindo por volta do dia 2 ou 3 para quem não faz nada? | Sim: o Alerta sobe sozinho um pouco por dia. |

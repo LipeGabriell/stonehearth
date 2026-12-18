@@ -42,7 +42,13 @@ Sem pausa, só no log: medidor em 50% e em 80%.
 
 ### Estandarte tomado
 
-Medidor cheio: o chefe arranca o estandarte e o carrega, andando, para o acampamento. O jogo não acaba.
+A consequência depende da dificuldade (`DefenseRules.Difficulty`), decidido em 18/12:
+
+- **Desafiador:** medidor cheio é derrota na hora, como hoje (`ColonyDefeat`, tela de fim, salva). Nada do resto desta seção nem de "Vila sem estandarte" se aplica.
+- **Normal:** o chefe arranca o estandarte e o carrega, andando, para o acampamento. O jogo não acaba.
+
+No Normal:
+
 
 - Matar o chefe no caminho derruba o estandarte no chão. Um morador o leva de volta e o ergue (10 s no lugar original). Tudo volta ao normal.
 - Se o chefe chega ao acampamento, o estandarte fica fincado ao lado do totem. Para tirá-lo: objetivo **Retomar o estandarte** em H1-3 (5 s de trabalho, pode com o chefe vivo); quem pega o carrega para casa.
@@ -63,7 +69,7 @@ Aviso no log a cada dia ("faltam N dias"), com pausa quando faltam 3 e quando fa
 
 ### Derrota definitiva
 
-Passados os 10 dias sem o estandarte de volta: `ColonyDefeat`, tela de fim, tempo parado. A derrota é salva; carregar o save mostra a tela de fim. O jogador pode carregar um save anterior.
+No Normal, passados os 10 dias sem o estandarte de volta (no Desafiador, no instante em que o medidor enche): `ColonyDefeat`, tela de fim, tempo parado. A derrota é salva; carregar o save mostra a tela de fim. O jogador pode carregar um save anterior.
 
 Se o acampamento for destruído (H1-3) com o estandarte lá, ele cai no chão e pode ser levado para casa; o prazo para.
 
@@ -95,7 +101,7 @@ Chefe carregando o estandarte, estandarte caído, estandarte fincado no acampame
 
 1. Com um guarda de pé a 4 blocos, o medidor não sobe; sem ninguém, enche em 30 s; só com defensores, desce.
 2. Chefe ferido não zera o medidor.
-3. Medidor cheio não encerra a partida: o chefe anda com o estandarte.
+3. No Normal, medidor cheio não encerra a partida: o chefe anda com o estandarte. No Desafiador, encerra na hora, e a derrota continua lá depois de salvar e carregar.
 4. Chefe morto no caminho: um morador repõe o estandarte e os efeitos somem.
 5. Estandarte no acampamento: imigrante não chega, pensamento presente em todos; retomado, somem.
 6. Dez dias depois, `ColonyDefeat` existe, e continua existindo depois de salvar e carregar.
