@@ -135,7 +135,7 @@ Um por vulcão. Tem nome, sorteado por mundo.
 | --- | --- | --- |
 | Dormindo | 3 dias em cada 4 | No ninho, sobre o tesouro. |
 | Voando | No quarto dia | Dá de 2 a 3 voltas pelo território, alto. |
-| Caçando | No fim do voo | Pega uma presa do território. Sem presa selvagem a até 150 blocos do vulcão, pega um animal de cercado; sem isso, o boi de uma carroça parada. Não pega gente para comer. |
+| Caçando | No fim do voo | Pega uma presa do território. Sem presa selvagem a até 150 blocos do vulcão, pega um animal de cercado; sem isso, fica sem comer e a Ira sobe 5. Não pega gente para comer. |
 | Irado | Ira 60 ou mais | Ataca (abaixo). |
 
 **Ira,** de 0 a 100, começa em 0 e cai 5 por dia.
