@@ -626,10 +626,11 @@ namespace Hearth.Voxels
             for (int k = 0; k < Plan.Length; k++)
                 if (Plan[k].Kind == PlaceKind.Swamp) swamp = Index(math.clamp(WorldMap.CellOf(Plan[k].Centre), 0, Size - 1));
             var unfilled = new NativeArray<float>(swamp >= 0 ? n : 0, Allocator.Temp);
+            var path = new NativeList<int>(64, Allocator.Temp);
 
             for (int iteration = 0; ; iteration++)
             {
-                if (swamp >= 0) DrainSwamp(swamp, unfilled, heap, order, closed);
+                if (swamp >= 0) DrainSwamp(swamp, unfilled, path, heap, order, closed);
                 PriorityFlood(heap, order, closed);
                 Accumulate(order);
                 if (iteration == Iterations)
@@ -643,21 +644,37 @@ namespace Hearth.Voxels
 
         /// <summary>
         /// BASE-4: keep the swamp just above the sea. A trial fill finds the way its water would
-        /// spill to the sea (the lowest rim); the heights are put back and that way is cut down
-        /// from just under the swamp's top, falling a little each cell to the shore, so the fill
-        /// that follows no longer raises the swamp. Erosion then widens the cut into a valley.
+        /// spill to the sea (over the lowest rim); the heights are put back and that way is cut
+        /// down from just under the swamp's top, falling by the fill's least drop each cell, until
+        /// it meets ground the fill already leaves below the cut. The fill that follows then no
+        /// longer raises the swamp; erosion widens the cut into a valley.
         /// </summary>
-        void DrainSwamp(int swamp, NativeArray<float> unfilled, NativeList<Node> heap, NativeList<int> order, NativeArray<bool> closed)
+        void DrainSwamp(int swamp, NativeArray<float> unfilled, NativeList<int> path, NativeList<Node> heap, NativeList<int> order, NativeArray<bool> closed)
         {
             unfilled.CopyFrom(Height);
             PriorityFlood(heap, order, closed);
-            Height.CopyFrom(unfilled);
             float level = WorldMap.SeaLevel + WorldPlanRules.SwampHigh - WorldPlanRules.SwampOutletBelow;
-            for (int i = swamp, steps = 0; i >= 0 && steps < Height.Length; i = Downstream[i], steps++)
+            path.Clear();
+            for (int i = swamp, steps = 0; i >= 0 && steps < Height.Length; steps++)
             {
-                if (unfilled[i] < WorldMap.SeaLevel) break; // the sea
+                if (unfilled[i] < WorldMap.SeaLevel || Height[i] < level) break; // the sea, or a way down already
+                path.Add(i);
+                int next = Downstream[i];
+                if (next < 0) break;
+                bool diagonal = next % Size.x != i % Size.x && next / Size.x != i / Size.x;
+                level = math.max(level - MinDrop * (diagonal ? 1.4143f : 1.0001f), WorldMap.SeaLevel + 0.5f);
+                i = next;
+            }
+            Height.CopyFrom(unfilled);
+            level = WorldMap.SeaLevel + WorldPlanRules.SwampHigh - WorldPlanRules.SwampOutletBelow;
+            for (int k = 0; k < path.Length; k++)
+            {
+                int i = path[k];
                 Height[i] = math.min(Height[i], level);
-                level = math.max(level - MinDrop * WorldPlanRules.SwampOutletFall, WorldMap.SeaLevel + 0.5f);
+                if (k + 1 >= path.Length) break;
+                int next = path[k + 1];
+                bool diagonal = next % Size.x != i % Size.x && next / Size.x != i / Size.x;
+                level = math.max(level - MinDrop * (diagonal ? 1.4143f : 1.0001f), WorldMap.SeaLevel + 0.5f);
             }
         }
 

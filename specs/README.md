@@ -43,7 +43,7 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 16 | [H3-4-vivencia-e-familia.md](H3-4-vivencia-e-familia.md) | A implementar (independente; três marcas dependem de 3, 7 e 11; H3-3 usa a amizade na República) |
 | 17 | [H3-5-telas-de-gestao.md](H3-5-telas-de-gestao.md) | A implementar (gargalos, estoque e transporte dependem de 6; cada camada do mapa depende da mecânica que mostra) |
 | — | [HORIZONTE_4.md](HORIZONTE_4.md) | Lista prometido × entregue (referência); todas as especificações escritas |
-| 17a | [BASE-4-geracao-de-mundo.md](BASE-4-geracao-de-mundo.md) | A implementar antes de todo o Horizonte 4; os tamanhos podem entrar já com 0a |
+| 17a | [BASE-4-geracao-de-mundo.md](BASE-4-geracao-de-mundo.md) | Feito em fatia: Partes A e B (tamanhos, planta com berço, quatro lugares especiais e vilas em dois anéis, empurrões de clima e relevo, conferência com até 8 tentativas, vilas pelo terreno). Ficam para as H4: o cone do vulcão (H4-6), os biomas e blocos novos de pântano, maciço e floresta (H4-3 a H4-5), salões profundos e ruínas no `Karst` (H4-1), as vilas de clima (itens ainda não existem). Faltam as telas que pedem mockup (berço destacado na escolha do estandarte, barra de progresso, planta no painel de desenvolvedor) e a Parte C (inclusive `Journeys.Known` como conjunto) |
 | 18 | [H4-1-cavernas-profundas.md](H4-1-cavernas-profundas.md) | A implementar (depende de 0a; a camada do mapa, de 17) |
 | 19 | [H4-2-alquimia.md](H4-2-alquimia.md) | A implementar (depende de 18; o tônico de febre, de 11) |
 | 20 | [H4-3-montanhas-congeladas.md](H4-3-montanhas-congeladas.md) | A implementar (o frio como regra é independente; o resto depende de 0b, 5 e 19) |
