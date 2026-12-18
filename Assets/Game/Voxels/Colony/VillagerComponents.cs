@@ -377,6 +377,7 @@ namespace Hearth.Village
         MoveOrder,
         Patrol,
         Tame,
+        WaterField,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to

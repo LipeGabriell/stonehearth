@@ -1,5 +1,11 @@
 # Acompanhamento do Aconchego
 
+## Água no campo
+
+Durante a seca ou uma estiagem que já reduz o crescimento, o fazendeiro vai à margem e volta para regar até 3 × 3 células do mesmo campo. A rega dura um dia de cultivo e fica no save. Plantas ao lado da água recebem irrigação automática. A ficha do campo mostra quantas estão sem água. Buscar água não reduz o volume do rio. A busca considera até 1.200 posições alcançáveis a partir do fazendeiro.
+
+Unity EditMode — 67 testes passaram, incluindo o percurso até a margem e de volta, o crescimento com canais e a simulação da água.
+
 ## Caravanas visitantes
 
 As cidades conhecidas enviam carroças pela estrada de volta com escolta. A ficha da cidade permite localizar os visitantes e enviar socorro. O mercador desembarca perto do estandarte e faz o trecho final a pé. A entrega da vila pode seguir na direção contrária ao mesmo tempo. A primeira rodada de 71 testes passou, incluindo o retorno do mesmo comerciante. Mais 59 testes passaram na seleção com socorro, perda de carga e save durante duas emboscadas simultâneas. Validação visual dos visitantes pendente.

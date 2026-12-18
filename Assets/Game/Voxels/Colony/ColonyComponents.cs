@@ -587,6 +587,8 @@ namespace Hearth.Village
         public CropStage Stage;
         /// <summary>0..1 while growing.</summary>
         public float Growth;
+        public float WaterDays;
+        public bool NeedsWater;
     }
 
     /// <summary>Farming numbers.</summary>

@@ -17,7 +17,7 @@ namespace Hearth.Village
         public VoxelWorldConfig Config;
         public Season Season;
         public float Days, WeatherFactor;
-        public bool Drought;
+
 
         void Execute(in Field field, DynamicBuffer<FieldCell> cells)
         {
@@ -27,7 +27,10 @@ namespace Hearth.Village
             {
                 FieldCell cell = cells[i];
                 if (cell.Stage != CropStage.Growing) continue;
-                float factor = Drought && field.Size.x > 0 && Irrigated(field.Ground(i)) ? 1f : WeatherFactor;
+                cell.WaterDays = math.max(0f,cell.WaterDays-Days);
+                bool dry = WeatherFactor < 1f;
+                cell.NeedsWater = dry && cell.WaterDays <= 0f && !(field.Size.x > 0 && Irrigated(field.Ground(i)));
+                float factor = dry && !cell.NeedsWater ? 1f : WeatherFactor;
                 cell.Growth += growth * factor;
                 if (cell.Growth >= 1f)
                 {

@@ -3326,6 +3326,35 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(wet, dry * 1.3f, "rain makes it grow faster");
         }
 
+        [Test]
+        public void SummerDrought_FarmerWalksToWaterAndBackToDryPlants()
+        {
+            double summer = (WorldTime.DaysPerSeason+0.4)*WorldTime.DayLength;
+            _em.SetComponentData(Colony.Ensure(_em),new WorldTime { Seconds=summer });
+            var source=new int3(34,Floor-1,24);
+            VoxelWorldBootstrap.RequestEdit(_em,source,BlockIds.Air);
+            Tick();
+            VoxelWorldBootstrap.RequestWater(_em,source,Water.Max);
+            Tick(3);
+            var farmer=Villager(new int3(24,Floor,24),Profession.Farmer);
+            var f=_em.CreateEntity(typeof(Field),typeof(FieldCell));
+            _em.SetComponentData(f,new Field { Min=new int3(24,Floor-1,24),Size=new int2(2,1) });
+            for (int i=0;i<2;i++) _em.GetBuffer<FieldCell>(f).Add(new FieldCell { Stage=CropStage.Growing });
+            WeatherSystem.Set(_em,WeatherKind.Drought,72);
+            bool fetched=false;
+            for (int i=0;i<600 && _em.GetBuffer<FieldCell>(f)[0].WaterDays<=0;i++)
+            {
+                FeedAndRest(farmer);
+                Tick();
+                if (_em.GetComponentData<VillagerTask>(farmer).Kind==TaskKind.WaterField &&
+                    math.distance((float3)_em.GetComponentData<VillagerBody>(farmer).Feet,source)<2f) fetched=true;
+            }
+            Assert.IsTrue(fetched);
+            Assert.Greater(_em.GetBuffer<FieldCell>(f)[1].WaterDays,0.9f);
+            Assert.IsFalse(_em.GetBuffer<FieldCell>(f)[0].NeedsWater);
+            Assert.Less(math.distance((float3)_em.GetComponentData<VillagerBody>(farmer).Feet,new int3(24,Floor,24)),4f);
+        }
+
         [TestCase(0)]
         [TestCase(6)]
         public void SummerDrought_ForecastShowsSeveralDryDaysAndIrrigationPreservesGrowth(int extraFields)

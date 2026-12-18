@@ -34,7 +34,7 @@ namespace Hearth.Village
         }
         [Serializable] public class GroundDto { public bool urgent; public int item, count; public V3 cell; public float spoil; }
         [Serializable] public class HarvestDto { public int kind; public V3 voxel; }
-        [Serializable] public class CellDto { public int stage; public float growth; }
+        [Serializable] public class CellDto { public int stage; public float growth, waterDays; }
         [Serializable] public class FieldDto { public V3 min; public int sx, sz; public int crop; public List<CellDto> cells = new List<CellDto>(); }
         [Serializable] public class ThoughtDto { public int kind, value; public double until; } // until < 0: a state
         [Serializable] public class VillagerDto
@@ -391,7 +391,7 @@ namespace Hearth.Village
                 Field f = em.GetComponentData<Field>(e);
                 var fd = new FieldDto { min = new V3(f.Min), sx = f.Size.x, sz = f.Size.y, crop = (int)f.Crop };
                 foreach (FieldCell c in em.GetBuffer<FieldCell>(e))
-                    fd.cells.Add(new CellDto { stage = (int)c.Stage, growth = c.Growth });
+                    fd.cells.Add(new CellDto { stage = (int)c.Stage, growth = c.Growth, waterDays = c.WaterDays });
                 dto.fields.Add(fd);
             }
             foreach (Entity e in All(em, typeof(Villager)))
@@ -885,7 +885,7 @@ namespace Hearth.Village
                 em.SetName(e, "Field");
                 em.SetComponentData(e, new Field { Min = f.min.I, Size = new int2(f.sx, f.sz), Crop = (Crop)math.clamp(f.crop, 0, Crops.Count - 1) });
                 DynamicBuffer<FieldCell> cells = em.GetBuffer<FieldCell>(e);
-                foreach (CellDto c in f.cells) cells.Add(new FieldCell { Stage = (CropStage)c.stage, Growth = c.growth });
+                foreach (CellDto c in f.cells) cells.Add(new FieldCell { Stage = (CropStage)c.stage, Growth = c.growth, WaterDays = c.waterDays });
             }
             foreach (VillagerDto v in dto.villagers)
             {

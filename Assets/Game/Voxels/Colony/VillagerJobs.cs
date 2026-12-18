@@ -1056,6 +1056,7 @@ namespace Hearth.Village
                 case TaskKind.Train: DoTrain(v, task); break;
                 case TaskKind.Shelter: DoShelter(v, task); break;
                 case TaskKind.PlantTree: DoPlantTree(v, task); break;
+                case TaskKind.WaterField: WaterField(v,task); break;
                 case TaskKind.Fish: DoFish(v, task); break;
                 case TaskKind.GatherHoney: DoGatherHoney(v, task); break;
                 case TaskKind.DrinkTea: DoDrinkTea(v, task); break;
@@ -3110,7 +3111,6 @@ namespace Hearth.Village
                 Days = _dt / WorldTime.DayLength,
                 Season = _time.Season,
                 WeatherFactor = WeatherSystem.GrowthFactor(weather, _now),
-                Drought = weather.Kind == WeatherKind.Drought,
                 Config = _w.Config,
                 Loaded = world.LoadedSubchunks,
                 KeptWater = world.WaterKept,
@@ -3126,6 +3126,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             bool season = Seasons.CanSow(_time.Season);
+            bool water = !CoolingDown(v,TaskKind.WaterField);
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             using NativeArray<Entity> fields = _fields.ToEntityArray(Allocator.Temp);
             Entity bestField = Entity.Null;
@@ -3138,7 +3139,8 @@ namespace Hearth.Village
                 for (int i = 0; i < cells.Length; i++)
                 {
                     CropStage stage = cells[i].Stage;
-                    int rank = stage == CropStage.Ripe ? 0 : stage == CropStage.Tilled ? 1 : stage == CropStage.Untilled ? 2 : int.MaxValue;
+                    int rank = stage == CropStage.Ripe ? 0 : stage == CropStage.Tilled ? 1 : stage == CropStage.Untilled ? 2 :
+                        stage == CropStage.Growing && water && cells[i].NeedsWater ? 3 : int.MaxValue;
                     if (rank > 0 && (!season || field.Crop == Crop.Fallow)) continue; // winter or fallow: only the harvest left
                     if (rank == int.MaxValue) continue;
                     int3 ground = field.Ground(i);
@@ -3155,11 +3157,78 @@ namespace Hearth.Village
             }
             if (bestField == Entity.Null) return false;
             int3 cell = em.GetComponentData<Field>(bestField).Ground(bestCell);
+            if (bestRank == 3) return FetchWater(v,bestField,bestCell,cell);
             if (!Reserve(cell, v)) return false;
             TaskKind kind = bestRank == 0 ? TaskKind.Harvest : bestRank == 1 ? TaskKind.Plant : TaskKind.Till;
             Begin(v, new VillagerTask { Kind = kind, Entity = bestField, Index = bestCell, Target = cell },
                 kind == TaskKind.Harvest ? "colhendo " + Crops.Name(em.GetComponentData<Field>(bestField).Crop) : kind == TaskKind.Plant ? "plantando" : "arando");
             return true;
+        }
+
+        bool FetchWater(Entity v, Entity field, int index, int3 ground)
+        {
+            _fishStart.Clear();
+            _fishStart.Add(EntityManager.GetComponentData<VillagerBody>(v).Feet);
+            Nav.Flood(ref _w,_fishStart,1200,_fishRegion);
+            float best = float.MaxValue;
+            int3 source = default, stand = default;
+            foreach (int3 bank in _fishRegion)
+            {
+                float score = math.distance((float3)bank,ground) + math.distance((float3)bank,_fishStart[0]);
+                if (score >= best) continue;
+                for (int i=0;i<4;i++)
+                {
+                    int sign = i<2 ? 1 : -1;
+                    int3 side = bank + (i%2==0 ? new int3(sign,0,0) : new int3(0,0,sign));
+                    if (_w.Water(side)<Water.Max/2) side.y--;
+                    if (_w.Water(side)<Water.Max/2) continue;
+                    source=side;
+                    stand=bank;
+                    best=score;
+                    break;
+                }
+            }
+            if (best == float.MaxValue)
+            {
+                _needCooldown[(v,TaskKind.WaterField)] = _now+30;
+                return false;
+            }
+            if (!Reserve(ground,v)) return false;
+            Begin(v,new VillagerTask { Kind=TaskKind.WaterField, Entity=field, Index=index, Target=ground, Extra=source },"buscando água");
+            if (StartWalk(v,stand)) return true;
+            Finish(v);
+            return false;
+        }
+
+        void WaterField(Entity v, VillagerTask task)
+        {
+            var em = EntityManager;
+            if (!em.HasBuffer<FieldCell>(task.Entity)) { Finish(v); return; }
+            var cells = em.GetBuffer<FieldCell>(task.Entity);
+            if ((uint)task.Index >= (uint)cells.Length || !cells[task.Index].NeedsWater ||
+                cells[task.Index].Stage != CropStage.Growing) { Finish(v); return; }
+            if (task.Step==0) { Next(v,ref task,1,1.5f); return; }
+            if (task.Step==1)
+            {
+                if (_w.Water(task.Extra)<Water.Max/2) { Finish(v); return; }
+                if (!Work(v,ref task,task.Extra)) return;
+                if (!WalkToWork(v,task.Target + new int3(0,1,0),true)) { Fail(v,task.Target,"sem caminho até o campo"); return; }
+                Next(v,ref task,2,2f);
+                SetStatus(v,"regando");
+                return;
+            }
+            if (!Work(v,ref task,task.Target)) return;
+            var field = em.GetComponentData<Field>(task.Entity);
+            for (int i=0;i<cells.Length;i++)
+            {
+                var cell=cells[i];
+                if (cell.Stage!=CropStage.Growing || !cell.NeedsWater ||
+                    math.cmax(math.abs(field.Ground(i).xz-task.Target.xz))>1) continue;
+                cell.WaterDays=1f;
+                cell.NeedsWater=false;
+                cells[i]=cell;
+            }
+            Finish(v);
         }
 
         void DoFarm(Entity v, VillagerTask task)
@@ -3191,6 +3260,8 @@ namespace Hearth.Village
                 }
                 case TaskKind.Plant:
                     cell.Stage = CropStage.Growing;
+                    cell.WaterDays = 0;
+                    cell.NeedsWater = false;
                     cell.Growth = 0f;
                     break;
                 default:

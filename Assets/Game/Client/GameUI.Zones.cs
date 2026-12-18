@@ -28,16 +28,25 @@ namespace Hearth.Client
             }
             Entity field = _field;
             Field f = em.GetComponentData<Field>(field);
-            int size = 0, growing = 0, ripe = 0;
+            int size = 0, growing = 0, ripe = 0, dry = 0, watered = 0;
             foreach (FieldCell c in em.GetBuffer<FieldCell>(field, true))
             {
                 if (c.Stage != CropStage.Outside) size++;
-                if (c.Stage == CropStage.Growing) growing++;
+                if (c.Stage == CropStage.Growing)
+                {
+                    growing++;
+                    if (c.NeedsWater) dry++;
+                    else if (c.WaterDays > 0) watered++;
+                }
                 if (c.Stage == CropStage.Ripe) ripe++;
             }
             var cropPortrait = f.Crop == Crop.Fallow ? SheetIcon("icons/wood") : SheetItem(Crops.Yield(f.Crop, out _));
             ObjectIdentity("Campo de " + Crops.Name(f.Crop).ToLowerInvariant(), cropPortrait, $"{size} quadrados");
             Add(Cozy.Text($"{growing} crescendo  ·  {ripe} para colher", 14f, Cozy.Creme));
+            if (dry > 0)
+                Add(Cozy.Text($"Sem água · {dry} de {growing}. O fazendeiro busca água na margem. Um canal ao lado dispensa a rega.",12f,Cozy.Mel));
+            else if (watered > 0 || (growing > 0 && WeatherSystem.Of(em).Kind == WeatherKind.Drought))
+                Add(Cozy.Text("Irrigação em dia",12f,Cozy.Broto));
             var crops = Cozy.Row(0);
             crops.style.flexWrap = Wrap.Wrap;
             crops.style.marginTop = 8;
