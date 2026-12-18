@@ -267,6 +267,14 @@ namespace Hearth.Village
             return em.HasComponent<VillagerBody>(e) && !em.HasComponent<KnockedOut>(e) && !em.HasComponent<Captive>(e);
         }
 
+        /// <summary>A destination's name as the group keeps it (cut to fit).</summary>
+        public static FixedString32Bytes Label(string text)
+        {
+            FixedString32Bytes label = default;
+            label.CopyFromTruncated(text ?? "");
+            return label;
+        }
+
         public static float3 PositionOf(EntityManager em, Entity e) =>
             em.HasComponent<Raider>(e) ? em.GetComponentData<Raider>(e).Position :
             em.HasComponent<VillagerBody>(e) ? em.GetComponentData<VillagerBody>(e).Position : float3.zero;
@@ -359,7 +367,7 @@ namespace Hearth.Village
                     State = (TravelState)dto.state, Faction = (TravelFaction)dto.faction, Errand = (TravelErrand)dto.errand,
                     Board = dto.board, Arrive = dto.arrive, Entry = dto.entry, Since = dto.since, MealUntil = dto.mealUntil,
                     Asleep = dto.asleep, Blocked = dto.blocked, Homeward = dto.homeward, Recalled = dto.recalled, Rejoin = dto.rejoin,
-                    Destination = new FixedString32Bytes(dto.destination ?? ""),
+                    Destination = Travel.Label(dto.destination),
                 };
                 em.SetComponentData(g, t);
                 DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
@@ -478,11 +486,12 @@ namespace Hearth.Village
             if (!CanPlan) return false;
             EntityManager.CompleteAllTrackedJobs();
             CartSurface surface = Surface();
-            using var requests = new NativeArray<CartRouteRequest>(1, Allocator.TempJob);
+            var requests = new NativeArray<CartRouteRequest>(1, Allocator.TempJob);
             requests[0] = new CartRouteRequest { Start = from, End = to, Walk = true };
             using var paths = new NativeArray<int3>(CartRouteJob.MaxRoute, Allocator.TempJob);
             using var lengths = new NativeArray<int>(1, Allocator.TempJob);
             new CartRouteJob { Surface = surface, Requests = requests, Paths = paths, Lengths = lengths }.Schedule(1, 1).Complete();
+            requests.Dispose();
             for (int i = 0; i < lengths[0]; i++) route.Add(paths[i]);
             return route.Count > 0;
         }
@@ -539,7 +548,7 @@ namespace Hearth.Village
             var t = new TravelGroup
             {
                 From = from, To = to, Progress = depart, Speed = speed, State = TravelState.Going, Faction = faction,
-                Errand = errand, Board = depart, Entry = -1, Destination = new FixedString32Bytes(destination ?? ""),
+                Errand = errand, Board = depart, Entry = -1, Destination = Travel.Label(destination),
             };
             t.Arrive = ArriveIndex(route, t, config);
             em.SetComponentData(group, t);
@@ -784,9 +793,10 @@ namespace Hearth.Village
         void GetOn(Entity g, int index)
         {
             EntityManager em = EntityManager;
-            TravelMember m = em.GetBuffer<TravelMember>(g)[index];
+            DynamicBuffer<TravelMember> members = em.GetBuffer<TravelMember>(g);
+            TravelMember m = members[index];
             m.Stage = TravelStage.OnRoad;
-            em.GetBuffer<TravelMember>(g)[index] = m;
+            members[index] = m;
             _ordered.Remove(m.Member);
             _targets.Remove(m.Member);
             if (em.HasComponent<Travelling>(m.Member)) em.SetComponentData(m.Member, new Travelling { Group = g, Slot = m.Slot });
@@ -811,9 +821,10 @@ namespace Hearth.Village
         void GetOff(Entity g, int index, int3 cell, TravelStage stage)
         {
             EntityManager em = EntityManager;
-            TravelMember m = em.GetBuffer<TravelMember>(g)[index];
+            DynamicBuffer<TravelMember> members = em.GetBuffer<TravelMember>(g);
+            TravelMember m = members[index];
             m.Stage = stage;
-            em.GetBuffer<TravelMember>(g)[index] = m;
+            members[index] = m;
             if (em.HasComponent<Travelling>(m.Member)) em.RemoveComponent<Travelling>(m.Member);
             VoxelReader reader = VoxelReader.Create(em);
             int3 feet = cell;
@@ -979,7 +990,7 @@ namespace Hearth.Village
             t.Entry = -1;
             t.Blocked = false;
             t.Homeward = true;
-            t.Destination = new FixedString32Bytes(destination);
+            t.Destination = Travel.Label(destination);
             t.Arrive = ArriveIndex(route, t, config);
         }
 
