@@ -42,7 +42,7 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 15 | [H3-3-governo.md](H3-3-governo.md) | A implementar (postura e caminhos: independentes; governo depende de 12, 13 e 14) |
 | 16 | [H3-4-vivencia-e-familia.md](H3-4-vivencia-e-familia.md) | A implementar (independente; três marcas dependem de 3, 7 e 11; H3-3 usa a amizade na República) |
 | 17 | [H3-5-telas-de-gestao.md](H3-5-telas-de-gestao.md) | A implementar (gargalos, estoque e transporte dependem de 6; cada camada do mapa depende da mecânica que mostra) |
-| — | [HORIZONTE_4.md](HORIZONTE_4.md) | Lista prometido × entregue (referência); faltam os eventos mundiais |
+| — | [HORIZONTE_4.md](HORIZONTE_4.md) | Lista prometido × entregue (referência); todas as especificações escritas |
 | 17a | [BASE-4-geracao-de-mundo.md](BASE-4-geracao-de-mundo.md) | A implementar antes de todo o Horizonte 4; os tamanhos podem entrar já com 0a |
 | 18 | [H4-1-cavernas-profundas.md](H4-1-cavernas-profundas.md) | A implementar (depende de 0a; a camada do mapa, de 17) |
 | 19 | [H4-2-alquimia.md](H4-2-alquimia.md) | A implementar (depende de 18; o tônico de febre, de 11) |
@@ -50,6 +50,7 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 21 | [H4-4-pantano-corrompido.md](H4-4-pantano-corrompido.md) | A implementar (depende de 0a, 8, 11, 14 e 19) |
 | 22 | [H4-5-floresta-ancestral-e-druida.md](H4-5-floresta-ancestral-e-druida.md) | A implementar (depende de 0a, 0b e 19; um poder do Druida depende de 21) |
 | 23 | [H4-6-vulcao-dragao-e-mago-de-fogo.md](H4-6-vulcao-dragao-e-mago-de-fogo.md) | A implementar (três partes em ordem: lava, vulcão e dragão, Mago; depende de 0a, 0b, 12, 18 e 19) |
+| 24 | [H4-7-eventos-mundiais.md](H4-7-eventos-mundiais.md) | A implementar (cada evento depende da região ou sistema que usa; meteoros só da base) |
 
 ## Decisões do Felipe ainda em aberto
 
@@ -131,6 +132,11 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | BASE-4 | O jogador escolhe onde ficam as regiões? | Não: a planta sai da semente; ele escolhe só o lugar do estandarte, dentro do berço. |
 | BASE-4 | O Deserto é garantido? | Não: continua saindo do ruído, porque não tem conteúdo próprio. |
 | BASE-4 | A expedição ainda vai "além da borda"? | Não: viaja de verdade dentro do mundo, e o cartógrafo mapeia por onde passa. |
+| H4-7 | Quando os eventos começam? | Só com a capital em Cidade ou depois do dia 60; um por vez, a cada 25 a 40 dias. |
+| H4-7 | Um evento pode acabar com a partida? | Não: muda o mundo e pode custar caro, mas não é derrota. |
+| H4-7 | A corrupção e o dragão podem voltar depois de vencidos? | Sim, por evento: a semente da corrupção e o dragão errante que ocupa o ninho vazio. |
+| H4-7 | Quantos acampamentos orcs? | Até dois, o segundo só pela migração. |
+| H4-7 | Há Mago de Fogo sem enfrentar o dragão? | Sim: o estilhaço estelar dos meteoros vale por um núcleo ígneo. |
 | H1-1 | O primeiro ataque continua vindo por volta do dia 2 ou 3 para quem não faz nada? | Sim: o Alerta sobe sozinho um pouco por dia. |
 
 ## Ideias anotadas, ainda sem especificação
