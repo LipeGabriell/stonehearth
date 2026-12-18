@@ -439,7 +439,7 @@ namespace Hearth.Voxels.Mechanics
             return PlaceError.None;
         }
 
-        public static PlaceError TryPlace(EntityManager em, PartKind kind, int3 anchor, byte orientation, out Entity part, bool built = true, bool check = true)
+        public static PlaceError TryPlace(EntityManager em, PartKind kind, int3 anchor, byte orientation, out Entity part, bool built = true, bool check = true, byte style = 0)
         {
             part = Entity.Null;
             PlaceError error = check ? CanPlace(em, kind, anchor, orientation) : PlaceError.None;
@@ -448,7 +448,7 @@ namespace Hearth.Voxels.Mechanics
 
             part = em.CreateEntity(typeof(MechanicalPart));
             em.SetName(part, PartCatalog.Name(kind));
-            em.SetComponentData(part, new MechanicalPart { Kind = kind, Anchor = anchor, Orientation = orientation, Network = -1 });
+            em.SetComponentData(part, new MechanicalPart { Kind = kind, Anchor = anchor, Orientation = orientation, Network = -1, OpeningStyle = style });
             if (PartCatalog.IsSource(kind))
             {
                 em.AddComponentData(part, new PowerSource
@@ -469,7 +469,7 @@ namespace Hearth.Voxels.Mechanics
             if (kind == PartKind.Window || kind == PartKind.Door)
                 em.AddComponentData(part, new Hinged());
             if (!built)
-                em.AddComponentData(part, Hearth.Village.ObjectCosts.For(kind));
+                em.AddComponentData(part, Hearth.Village.ObjectCosts.For(kind, style));
 
             Entity stateEntity = StateEntity(em);
             MechanicsState state = em.GetComponentData<MechanicsState>(stateEntity);

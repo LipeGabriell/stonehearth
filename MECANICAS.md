@@ -62,6 +62,8 @@ Levantamento feito a partir do código (`Assets/Game`). Valores de tempo: 1 dia 
 ### Cômodos e beleza (`Rooms.cs`)
 - Cômodo = inundação até 600 células. Nota = pontos dos objetos (+1 se metade do piso é tábua/tijolo) × 10 ÷ células de piso → 1 a 3 estrelas.
 - Beleza por objeto: cama, mesa, janela 1; cadeira, baú, barraca 0,5; tapete, vaso, lâmpada 1,5; lareira, santuário, troféu 2; fonte 3; estátua 4; qualidade soma.
+- Modelos de móvel (`PartStyles`, escolhidos em Construir › Modelo): cama, mesa, mesinha e cadeira saem em tosco, comum e fino. Tosco: só toras (cama 2 toras e 1 grão; mesa 2; mesinha e banco 1), sem carpinteiro, metade da beleza. Comum: a peça do carpinteiro. Fino: a peça e 1 tecido, o dobro da beleza.
+- Porta: batente (simples, talhada, pedra, trabalhada) e folha (tábuas, almofada, nó, losango, arco, reforçada) escolhidos em separado. A folha reforçada pede 1 barra de ferro depois da obra e aguenta o dobro do tempo contra arrombamento (24 s); as outras são só desenho.
 
 ### Zonas
 - **Estoque** (até 12×12), **Campo** (até 14×14, culturas), **Pasto** e **Galinheiro** (lado 2–16, cercados), **Estrada** (até 40×40, anda-se mais rápido), **Piso**, **Ervas** (até 48×48).

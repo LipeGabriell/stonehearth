@@ -36,7 +36,7 @@ namespace Hearth.Village
             string reason = PartBusy(em, part, true);
             if (reason != null) return reason;
             var p = em.GetComponentData<MechanicalPart>(part);
-            var bill = ObjectCosts.For(p.Kind);
+            var bill = ObjectCosts.For(p.Kind, p.OpeningStyle);
             if (store)
             {
                 if (!MechanicsSystem.IsBuilt(em, part) || !ItemCatalog.IsFurniture(bill.Cost1) && bill.Cost1 != Item.Vase)

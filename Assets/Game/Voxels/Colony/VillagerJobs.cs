@@ -3890,7 +3890,7 @@ namespace Hearth.Village
                     if (s.Draft || s.Paused) continue;
                     foreach (var f in em.GetBuffer<SiteFixture>(site, true))
                     {
-                        var cost = ObjectCosts.For(f.Kind);
+                        var cost = ObjectCosts.For(f.Kind, f.Style);
                         if (em.HasComponent<WorkFirst>(site)) { urgent.Add(cost.Cost1); if (cost.Need2 > 0) urgent.Add(cost.Cost2); }
                         need.TryGetValue(cost.Cost1, out int n);
                         need[cost.Cost1] = n + cost.Need1;

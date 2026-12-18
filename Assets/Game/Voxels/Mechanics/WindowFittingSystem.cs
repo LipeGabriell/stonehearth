@@ -19,6 +19,8 @@ namespace Hearth.Voxels.Mechanics
         public PartKind Kind;
         public Unity.Mathematics.int3 Anchor;
         public byte Orientation;
+        /// <summary>The piece's design (PartStyles).</summary>
+        public byte Style;
 
         public static bool Fits(EntityManager em, Entity site, PartKind kind, int3 anchor, byte orientation)
         {
@@ -69,7 +71,7 @@ namespace Hearth.Voxels.Mechanics
                     var fixtures = em.GetBuffer<SiteFixture>(site).ToNativeArray(Allocator.Temp);
                     em.RemoveComponent<SiteFixture>(site);
                     foreach (SiteFixture f in fixtures)
-                        if (MechanicsApi.TryPlace(em, f.Kind, f.Anchor, f.Orientation, out Entity part, built: false) == PlaceError.None && em.HasComponent<Hearth.Village.WorkFirst>(site))
+                        if (MechanicsApi.TryPlace(em, f.Kind, f.Anchor, f.Orientation, out Entity part, built: false, style: f.Style) == PlaceError.None && em.HasComponent<Hearth.Village.WorkFirst>(site))
                             Hearth.Village.WorkPriority.Mark(em, part);
                     fixtures.Dispose();
                 }
@@ -86,6 +88,9 @@ namespace Hearth.Voxels.Mechanics
                         var model = em.GetComponentData<MechanicalPart>(fitted);
                         model.OpeningStyle = o.Style;
                         em.SetComponentData(fitted, model);
+                        // A reinforced door hangs only once its iron has been brought.
+                        if (o.Door && PartStyles.Reinforced(PartKind.Door, o.Style))
+                            em.AddComponentData(fitted, Hearth.Village.ObjectCosts.For(PartKind.Door, o.Style));
                     }
                 openings.Dispose();
             }

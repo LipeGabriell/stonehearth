@@ -2509,6 +2509,34 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void Designs_FurnitureComesInTiers_AndAReinforcedDoorTakesIronAndHoldsLonger()
+        {
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Bed, new int3(26, Floor, 20), 0, out Entity cot, built: false, check: false, style: PartStyles.Rough));
+            ObjectBuild bill = _em.GetComponentData<ObjectBuild>(cot);
+            Assert.AreEqual(Item.Log, bill.Cost1, "a cot is knocked together from logs");
+            Assert.AreEqual(2, bill.Need1);
+            Assert.AreEqual(Item.Grain, bill.Cost2, "and straw");
+            Assert.AreEqual(PartStyles.Rough, _em.GetComponentData<MechanicalPart>(cot).OpeningStyle);
+            ObjectBuild fine = ObjectCosts.For(PartKind.Chair, PartStyles.Fine);
+            Assert.AreEqual(Item.Chair, fine.Cost1);
+            Assert.AreEqual(Item.Cloth, fine.Cost2, "a fine piece takes cloth on top of the carpenter's");
+            Assert.AreEqual(ObjectCosts.For(PartKind.Table).Cost1, ObjectCosts.For(PartKind.Table, PartStyles.Common).Cost1);
+            Assert.Less(PartCatalog.Beauty(PartKind.Bed, PartStyles.Rough), PartCatalog.Beauty(PartKind.Bed, PartStyles.Common));
+            Assert.Greater(PartCatalog.Beauty(PartKind.Bed, PartStyles.Fine), PartCatalog.Beauty(PartKind.Bed, PartStyles.Common));
+            Assert.AreEqual(PartCatalog.Beauty(PartKind.Rug), PartCatalog.Beauty(PartKind.Rug, 2), "only furniture has tiers");
+
+            byte reinforced = PartStyles.Door(PartStyles.WorkedSurround, PartStyles.ReinforcedLeaf);
+            Assert.AreEqual(PartStyles.WorkedSurround, PartStyles.Surround(reinforced));
+            Assert.AreEqual(PartStyles.ReinforcedLeaf, PartStyles.Leaf(reinforced));
+            Assert.AreEqual(2, PartStyles.Surround(2), "an old door's style is still its surround");
+            Assert.AreEqual(0, PartStyles.Leaf(2));
+            Assert.AreEqual(Item.IronBar, ObjectCosts.For(PartKind.Door, reinforced).Cost1);
+            Assert.AreEqual(PartCatalog.ForceSeconds(PartKind.Door) * 2f, PartCatalog.ForceSeconds(PartKind.Door, reinforced));
+            Assert.AreEqual(PartCatalog.ForceSeconds(PartKind.Door), PartCatalog.ForceSeconds(PartKind.Door, PartStyles.Door(1, 2)));
+            Assert.AreEqual(PartCatalog.ForceSeconds(PartKind.Gate), PartCatalog.ForceSeconds(PartKind.Gate, reinforced));
+        }
+
+        [Test]
         public void AGate_HoldsTheOrcs_UntilTheyBreakIt_AndStaysBrokenUntilMended()
         {
             RaidSystem raids = RaidWorld(new int3(24, Floor, 24));

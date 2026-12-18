@@ -70,7 +70,7 @@ namespace Hearth.Voxels.Tests
 
         /// <summary>A frame that stands proud of the wall it is set in (a window's, a door's jambs and
         /// beam): decoration over the wall's face, out of its own blocks by a few voxels.</summary>
-        static bool OnTheWall(string path) => path == "furniture/window_frame" || path.StartsWith("furniture/door_jamb") || path.StartsWith("furniture/door_beam");
+        static bool OnTheWall(string path) => path == "furniture/window_frame" || path.StartsWith("furniture/door_jamb") || path.StartsWith("furniture/door_beam") || path.StartsWith("furniture/door_head");
 
         static string Kind(string owner) => owner.Contains("#") ? owner.Substring(0, owner.IndexOf('#')) : owner;
 
@@ -113,10 +113,10 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(reader.IsSolid(o + new int3(42, -1, 26)) && reader.IsSolid(o + new int3(-6, -1, -6)), "the test floor is in place");
 
             var parts = new Dictionary<string, HashSet<Vector3Int>>(); // owner -> its footprint blocks
-            Entity Put(PartKind kind, int3 at, byte orientation = 0, ushort closed = 0)
+            Entity Put(PartKind kind, int3 at, byte orientation = 0, ushort closed = 0, byte style = 0)
             {
                 // Windows go in by themselves when a house is done (into its openings), unchecked.
-                Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, kind, o + at, orientation, out Entity e, built: true, check: kind != PartKind.Window && kind != PartKind.Door), $"{kind} placed on the grid");
+                Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, kind, o + at, orientation, out Entity e, built: true, check: kind != PartKind.Window && kind != PartKind.Door, style: style), $"{kind} placed on the grid");
                 if (closed != 0) MechanicsApi.SetClosed(em, e, closed);
                 var cells = new Unity.Collections.NativeList<int3>(32, Unity.Collections.Allocator.Temp);
                 PartCatalog.Footprint(kind, o + at, orientation, cells);
@@ -141,15 +141,19 @@ namespace Hearth.Voxels.Tests
             for (int x = 20; x <= 22; x++) Put(PartKind.WaterWheel, new int3(x, 3, -4)); // three in a row: one wide wheel
             Entity bench = Put(PartKind.Workbench, new int3(8, 0, 9));
             Entity oven = Put(PartKind.Oven, new int3(12, 0, 9));
-            Entity bed = Put(PartKind.Bed, new int3(16, 0, 9));
-            Put(PartKind.Table, new int3(8, 0, 14));
-            Entity chair = Put(PartKind.Chair, new int3(12, 0, 14));
+            // The fine pieces: the designs with the most on them (the grand bed, the cloth on the table).
+            Entity bed = Put(PartKind.Bed, new int3(16, 0, 9), style: PartStyles.Fine);
+            Put(PartKind.Table, new int3(8, 0, 14), style: PartStyles.Fine);
+            Entity chair = Put(PartKind.Chair, new int3(12, 0, 14), style: PartStyles.Fine);
             Entity window = Put(PartKind.Window, new int3(32, 1, 20));
             Entity forge = Put(PartKind.Forge, new int3(6, 0, 20));
             Entity anvil = Put(PartKind.Anvil, new int3(9, 0, 20));
             Entity masonBench = Put(PartKind.MasonBench, new int3(12, 0, 20));
             Entity dummy = Put(PartKind.TrainingDummy, new int3(16, 0, 21));
-            foreach (int x in new[] { 30, 33, 38 }) Put(PartKind.Door, new int3(x, 0, 25));
+            // Doors in three designs: the plain one, a carved leaf in the worked surround, the reinforced one bound in iron.
+            Put(PartKind.Door, new int3(30, 0, 25));
+            Put(PartKind.Door, new int3(33, 0, 25), style: PartStyles.Door(PartStyles.WorkedSurround, 2));
+            Put(PartKind.Door, new int3(38, 0, 25), style: PartStyles.Door(PartStyles.WorkedSurround, PartStyles.ReinforcedLeaf));
 
             // Villagers: one of each trade at work, two carrying, one asleep on the floor and one in
             // bed, one standing, a trader; one at each station where the game puts them to work (a

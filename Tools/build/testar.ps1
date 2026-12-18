@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','desempenho','h2','tudo')]
+    [ValidateSet('construcao','interface','desempenho','h2','arte','tudo')]
     [string]$Grupo = 'construcao',
     [switch]$Listar
 )
@@ -21,6 +21,7 @@ $Cases = switch ($Grupo) {
         'GameSaveTests'
     }
     'tudo' { '' }
+    'arte' { 'AnimationClipTests' }
     'h2' {
         'TownTests'
         'OutpostTests'
@@ -37,6 +38,7 @@ $Cases = switch ($Grupo) {
         'VillagerTests.ArcherCrossbow'
         'VillagerTests.CitizenSort'
         'VillagerTests.AGate'
+        'VillagerTests.Designs_'
         'VillagerTests.ABallista'
         'VillagerTests.InPeace'
         'VillagerTests.Wolf'
@@ -86,7 +88,7 @@ foreach ($Folder in 'Assets','Packages','ProjectSettings') {
     robocopy (Join-Path $Repo $Folder) (Join-Path $Copy $Folder) /E /XJ /NFL /NDL /NJH /NJS /NP /XD _Recovery | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Erro ao copiar $Folder" }
 }
-$Mode = if ($Grupo -eq 'interface') { 'PlayMode' } else { 'EditMode' }
+$Mode = if ($Grupo -in 'interface','arte') { 'PlayMode' } else { 'EditMode' }
 $Video = if ($Mode -eq 'PlayMode') { '-force-d3d11' } else { '-nographics' }
 $Result = Join-Path $Copy 'resultado.xml'
 $Log = Join-Path $Copy 'unity.log'

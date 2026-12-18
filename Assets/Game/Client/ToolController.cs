@@ -144,6 +144,9 @@ namespace Hearth.Client
         /// <summary>The opening tool makes windows rather than doors.</summary>
         public bool OpeningIsWindow;
         public byte DoorStyle, WindowStyle;
+        /// <summary>The door's leaf (PartStyles.Leaf) and, for furniture in hand, its tier (PartStyles).</summary>
+        public byte DoorLeaf, PlaceStyle;
+        byte StyleInHand => PartStyles.HasTiers(PlaceKind) ? PlaceStyle : (byte)0;
         /// <summary>The blueprint the Blueprint tool builds.</summary>
         public Blueprint ChosenBlueprint;
         /// <summary>The crop new fields grow (and that a click on a field gives it).</summary>
@@ -478,7 +481,7 @@ namespace Hearth.Client
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
                         History.Begin(Em);
-                        PlanCheck check = ConstructionApi.SubmitOpening(Em, house, wall, !OpeningIsWindow, out _, OpeningIsWindow ? WindowStyle : DoorStyle);
+                        PlanCheck check = ConstructionApi.SubmitOpening(Em, house, wall, !OpeningIsWindow, out _, OpeningIsWindow ? WindowStyle : PartStyles.Door(DoorStyle, DoorLeaf));
                         History.End(Em);
                         Message = check.Ok ? (OpeningIsWindow ? "Janela planejada." : "Porta planejada.") : "Não cabe uma abertura aqui (perto demais do canto ou da borda).";
                         Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
@@ -720,7 +723,7 @@ namespace Hearth.Client
                     if (planned != Entity.Null)
                     {
                         bool fits = SiteFixture.Fits(Em, planned, PlaceKind, spot, Orientation);
-                        ObjectArtRenderSystem.DrawPreview(PlaceKind, spot, Orientation, fits);
+                        ObjectArtRenderSystem.DrawPreview(PlaceKind, spot, Orientation, fits, StyleInHand);
                         if (!fits) ShowPlacementBounds(spot, false);
                         if (m.leftButton.wasPressedThisFrame && !overUi)
                         {
@@ -746,7 +749,7 @@ namespace Hearth.Client
                                 Sounds.Ui("error", 0.3f);
                                 break;
                             }
-                            fixtures.Add(new SiteFixture { Kind = PlaceKind, Anchor = spot, Orientation = Orientation });
+                            fixtures.Add(new SiteFixture { Kind = PlaceKind, Anchor = spot, Orientation = Orientation, Style = StyleInHand });
                             History.End(Em);
                             Message = $"{Capital(PartCatalog.Name(PlaceKind))} no projeto da casa: os aldeões fazem e põem quando ela ficar pronta.";
                             Sounds.Ui("place", 0.45f);
@@ -754,7 +757,7 @@ namespace Hearth.Client
                         break;
                     }
                     PlaceError can = MechanicsApi.CanPlace(Em, PlaceKind, feet, Orientation);
-                    ObjectArtRenderSystem.DrawPreview(PlaceKind, feet, Orientation, can == PlaceError.None);
+                    ObjectArtRenderSystem.DrawPreview(PlaceKind, feet, Orientation, can == PlaceError.None, StyleInHand);
                     if (can != PlaceError.None) ShowPlacementBounds(feet, false);
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
@@ -767,7 +770,7 @@ namespace Hearth.Client
                         }
                         else
                         {
-                            PlaceError error = MechanicsApi.TryPlace(Em, PlaceKind, feet, Orientation, out _, built: false);
+                            PlaceError error = MechanicsApi.TryPlace(Em, PlaceKind, feet, Orientation, out _, built: false, style: StyleInHand);
                             placed = error == PlaceError.None;
                             Message = placed ? $"{PartCatalog.Name(PlaceKind)} planejada: os aldeões trazem o material." : "Não cabe aqui (" + error + ").";
                         }

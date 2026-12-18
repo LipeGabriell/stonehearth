@@ -12,10 +12,13 @@ Foco único até ficar boa de jogar. Regras e números em `MECANICAS.md`, seçã
 - [x] Balista e catapulta operadas à mão, com alvo marcado, manejo aprendido e engenheiro que ensina.
 - [x] Vida dos orcs e dano recalibrados para um guarda valer por dois orcs, não por seis.
 - [x] Escada de mão sem limite de altura, construída de cima para baixo.
+- [x] Peças quebradas com modelo próprio: porta (em cada desenho de folha), portão, cama, mesa e cadeira.
+- [x] Porta com batente e folha à escolha (6 folhas, 4 batentes); a reforçada usa ferro e aguenta o dobro.
+- [x] Cama, mesa, mesinha e cadeira em três níveis (tosco, comum, fino), com custo e beleza próprios.
 
 Roteiro de teste: cercar a vila com muralha e portão; arqueiro numa torre; balista com um operador; catapulta com dois, mirando a frente do portão; esperar o ataque do dia 2. Conferir se o orc para no portão, se a catapulta acerta ali, se o arqueiro não acerta através do muro, e se a porta fica quebrada até o conserto.
 
-Falta: acampamento como lugar de verdade e "Expulsar orcs" físico; projétil, som e animação das máquinas; modelo de peça quebrada; baú, bancada e cerca quebráveis; avisos de texto respeitando a visão.
+Falta: acampamento como lugar de verdade e "Expulsar orcs" físico; projétil (modelos do virote e da pedra prontos, sem voo ainda), som e animação das máquinas; peça quebrada dos níveis tosco e fino e da mesinha (usam a do comum ou o contorno); baú, bancada e cerca quebráveis; avisos de texto respeitando a visão.
 
 ## Fechamento do Horizonte 2 · 18/12
 

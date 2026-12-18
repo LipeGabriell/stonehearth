@@ -500,6 +500,13 @@ namespace Hearth.Voxels.Mechanics
         /// <summary>Seconds a raider spends forcing one open.</summary>
         public static float ForceSeconds(PartKind kind) => kind == PartKind.Gate ? 20f : 12f;
 
+        /// <summary>The same for a piece of a given design: a reinforced door holds twice as long.</summary>
+        public static float ForceSeconds(PartKind kind, byte style) => ForceSeconds(kind) * (PartStyles.Reinforced(kind, style) ? 2f : 1f);
+
+        /// <summary>Beauty of a piece of a given design: a rough one half, a fine one double.</summary>
+        public static float Beauty(PartKind kind, byte style) =>
+            Beauty(kind) * (!PartStyles.HasTiers(kind) ? 1f : style == PartStyles.Rough ? 0.5f : style == PartStyles.Fine ? 2f : 1f);
+
         /// <summary>How much a placed object adds to the beauty of the room it stands in.</summary>
         public static float Beauty(PartKind kind) => kind switch
         {
@@ -582,6 +589,23 @@ namespace Hearth.Voxels.Mechanics
                 };
             }
         }
+    }
+
+    /// <summary>What MechanicalPart.OpeningStyle means for each kind. Furniture (bed, tables, chair)
+    /// comes in three tiers: 0 the common piece, Rough, Fine. A door's style holds two choices: the
+    /// surround in its low three bits (plain, carved-medieval, stone, worked) and the leaf above
+    /// them (dark boards, framed, knot, diamonds, arch, reinforced with iron).</summary>
+    public static class PartStyles
+    {
+        public const byte Common = 0, Rough = 1, Fine = 2;
+        public const int Surrounds = 4, Leaves = 6, ReinforcedLeaf = 5, WorkedSurround = 3;
+
+        public static bool HasTiers(PartKind kind) => kind is PartKind.Bed or PartKind.Table or PartKind.SideTable or PartKind.Chair;
+        public static byte Tier(PartKind kind, byte style) => HasTiers(kind) && style <= Fine ? style : Common;
+        public static int Surround(byte style) => math.min(style & 7, Surrounds - 1);
+        public static int Leaf(byte style) => math.min(style >> 3, Leaves - 1);
+        public static byte Door(int surround, int leaf) => (byte)(surround | leaf << 3);
+        public static bool Reinforced(PartKind kind, byte style) => kind == PartKind.Door && Leaf(style) == ReinforcedLeaf;
     }
 
     /// <summary>A placed mechanical part. Parts are not voxels: they sit in air voxels the

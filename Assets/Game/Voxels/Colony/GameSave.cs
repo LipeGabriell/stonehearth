@@ -549,7 +549,7 @@ namespace Hearth.Village
                 }
                 if (em.HasBuffer<SiteFixture>(e))
                     foreach (SiteFixture f in em.GetBuffer<SiteFixture>(e))
-                        sd.fixtures.Add(new PartDto { kind = (int)f.Kind, anchor = new V3(f.Anchor), orientation = f.Orientation });
+                        sd.fixtures.Add(new PartDto { kind = (int)f.Kind, anchor = new V3(f.Anchor), orientation = f.Orientation, openingStyle = f.Style });
                 foreach (BuildTask t in em.GetBuffer<BuildTask>(e))
                     sd.tasks.Add(new TaskDto { v = new V3(t.Voxel), block = t.Block, stage = (int)t.Stage, done = t.Done, resurface = t.Resurface });
                 foreach (ScaffoldTower t in em.GetBuffer<ScaffoldTower>(e))
@@ -1006,7 +1006,7 @@ namespace Hearth.Village
                 if (s.fixtures != null && s.fixtures.Count > 0)
                 {
                     DynamicBuffer<SiteFixture> fixtures = em.AddBuffer<SiteFixture>(site);
-                    foreach (PartDto f in s.fixtures) fixtures.Add(new SiteFixture { Kind = (PartKind)f.kind, Anchor = f.anchor.I, Orientation = (byte)f.orientation });
+                    foreach (PartDto f in s.fixtures) fixtures.Add(new SiteFixture { Kind = (PartKind)f.kind, Anchor = f.anchor.I, Orientation = (byte)f.orientation, Style = f.openingStyle });
                 }
                 if (s.openings != null && s.openings.Count > 0)
                 {
@@ -1037,7 +1037,7 @@ namespace Hearth.Village
             }
             foreach (PartDto p in dto.parts)
             {
-                if (MechanicsApi.TryPlace(em, (PartKind)p.kind, p.anchor.I, (byte)p.orientation, out Entity part, built: !p.hasBuild, check: false) != PlaceError.None)
+                if (MechanicsApi.TryPlace(em, (PartKind)p.kind, p.anchor.I, (byte)p.orientation, out Entity part, built: !p.hasBuild, check: false, style: p.openingStyle) != PlaceError.None)
                     continue;
                 if (p.urgent && !p.built) em.AddComponent<WorkFirst>(part);
                 if (p.hasBuild)

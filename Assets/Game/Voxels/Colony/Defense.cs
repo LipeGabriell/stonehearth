@@ -1628,7 +1628,7 @@ namespace Hearth.Village
                 ColonyLog.Attack(em, gate.Kind == PartKind.Gate ? "Os orcs estão arrombando o portão!" : "Os orcs estão arrombando uma porta!", r.Gate);
             FaceAndStrike(ref r, VillagerBody.Centre(r.Gate), now);
             r.ForceTimer += dt;
-            if (r.ForceTimer < PartCatalog.ForceSeconds(gate.Kind)) return;
+            if (r.ForceTimer < PartCatalog.ForceSeconds(gate.Kind, gate.OpeningStyle)) return;
             Wreckage.Break(em, part);
             Wreckage.SyncBarriers(em);
             r.HasGate = false;

@@ -2449,4 +2449,5 @@ def _ironed(m):
 
 
 def groups():
-    return [("items", [f() for f in ITEMS]), ("furniture", [_ironed(f()) for f in FURNITURE])]
+    import designs  # the carpenter's other designs and the wrecks (it imports this module)
+    return [("items", [f() for f in ITEMS]), ("furniture", [_ironed(f()) for f in FURNITURE] + designs.models())]

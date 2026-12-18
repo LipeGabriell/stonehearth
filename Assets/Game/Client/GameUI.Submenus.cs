@@ -293,7 +293,7 @@ namespace Hearth.Client
             card.style.display = inHand.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
             if (!inHand.HasValue) return;
             PartKind k2 = inHand.Value;
-            ObjectBuild c2 = ObjectCosts.For(k2);
+            ObjectBuild c2 = ObjectCosts.For(k2, PartStyles.HasTiers(k2) ? tools.PlaceStyle : (byte)0);
             var line = Cozy.Row(8);
             line.style.alignItems = Align.Center;
             line.Add(Cozy.Icon(PlaceIcon(k2), Cozy.Mel, 22f));
@@ -475,6 +475,19 @@ namespace Hearth.Client
             {
                 palette.Add(Cozy.Txt(Capital(PartCatalog.Name(tools.PlaceKind)), 14f, Cozy.Mel));
                 palette.Add(Cozy.Txt(PlaceDescription(tools.PlaceKind), 12f, Cozy.CremeSuave, wrap: true));
+                if (PartStyles.HasTiers(tools.PlaceKind))
+                {
+                    // Shown rough, common, fine; stored as PartStyles (0 is the common piece).
+                    byte[] tiers = { PartStyles.Rough, PartStyles.Common, PartStyles.Fine };
+                    palette.Add(PaletteRow("Modelo", Cozy.Seg(new[] { "Tosco", "Comum", "Fino" }, System.Array.IndexOf(tiers, tools.PlaceStyle), i =>
+                    {
+                        tools.PlaceStyle = tiers[i];
+                        OpenSubmenu("construir");
+                    }, small: true)));
+                    ObjectBuild bill = ObjectCosts.For(tools.PlaceKind, tools.PlaceStyle);
+                    palette.Add(Cozy.Txt(ItemCatalog.CountName(bill.Cost1, bill.Need1) + (bill.Need2 > 0 ? $" e {ItemCatalog.CountName(bill.Cost2, bill.Need2)}" : "")
+                        + $" · beleza {PartCatalog.Beauty(tools.PlaceKind, tools.PlaceStyle):0.#}", 11f, Cozy.Creme));
+                }
                 palette.Add(Cozy.Txt("R para girar", 11f, Cozy.Creme));
             }
             else if (current.HasValue)
@@ -722,13 +735,23 @@ namespace Hearth.Client
                 case "porta":
                 case "janela":
                     bool window = tool.Key == "janela";
-                    box.Add(PaletteRow("Modelo", Cozy.Seg(window ? new[] { "Cruz", "Treliça", "Pedra" } : new[] { "Simples", "Talhada", "Pedra" },
+                    box.Add(PaletteRow(window ? "Modelo" : "Batente", Cozy.Seg(window ? new[] { "Cruz", "Treliça", "Pedra" } : new[] { "Simples", "Talhada", "Pedra", "Trabalhada" },
                         window ? tools.WindowStyle : tools.DoorStyle, i =>
                         {
                             if (window) tools.WindowStyle = (byte)i;
                             else tools.DoorStyle = (byte)i;
                             OpenSubmenu("construir");
                         }, small: true)));
+                    if (!window)
+                    {
+                        box.Add(PaletteRow("Folha", Cozy.Seg(new[] { "Tábuas", "Almofada", "Nó", "Losango", "Arco", "Reforçada" }, tools.DoorLeaf, i =>
+                        {
+                            tools.DoorLeaf = (byte)i;
+                            OpenSubmenu("construir");
+                        }, small: true)));
+                        if (tools.DoorLeaf == PartStyles.ReinforcedLeaf)
+                            Note($"1 barra de ferro · no estoque: {stock.Get(Item.IronBar)} · aguenta o dobro contra arrombamento");
+                    }
                     Note("Instalação ao concluir a obra.");
                     break;
                 case "plantas":

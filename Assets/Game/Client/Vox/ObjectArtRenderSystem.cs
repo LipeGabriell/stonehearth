@@ -353,10 +353,29 @@ namespace Hearth.Client
         static readonly string[,] DoorHeads = {
             { "furniture/door_beam", "furniture/door_beam_l", "furniture/door_beam_r", "furniture/door_beam_l_r" },
             { "furniture/door_head_medieval", "furniture/door_head_medieval_l", "furniture/door_head_medieval_r", "furniture/door_head_medieval_l_r" },
-            { "furniture/door_head_stone", "furniture/door_head_stone_l", "furniture/door_head_stone_r", "furniture/door_head_stone_l_r" }
+            { "furniture/door_head_stone", "furniture/door_head_stone_l", "furniture/door_head_stone_r", "furniture/door_head_stone_l_r" },
+            { "furniture/door_head_carved", "furniture/door_head_carved_l", "furniture/door_head_carved_r", "furniture/door_head_carved_l_r" },
+            { "furniture/door_head_carved_iron", "furniture/door_head_carved_iron_l", "furniture/door_head_carved_iron_r", "furniture/door_head_carved_iron_l_r" }
         };
-        static readonly string[] LeftPosts = { "furniture/door_jamb_left", "furniture/door_jamb_medieval_left", "furniture/door_jamb_stone_left" };
-        static readonly string[] RightPosts = { "furniture/door_jamb_right", "furniture/door_jamb_medieval_right", "furniture/door_jamb_stone_right" };
+        static readonly string[] LeftPosts = { "furniture/door_jamb_left", "furniture/door_jamb_medieval_left", "furniture/door_jamb_stone_left", "furniture/door_jamb_carved_left", "furniture/door_jamb_carved_iron_left" };
+        static readonly string[] RightPosts = { "furniture/door_jamb_right", "furniture/door_jamb_medieval_right", "furniture/door_jamb_stone_right", "furniture/door_jamb_carved_right", "furniture/door_jamb_carved_iron_right" };
+        /// <summary>The leaf of each design (PartStyles.Leaf).</summary>
+        static readonly string[] LeafStems = { "furniture/door_leaf", "furniture/door_leaf_framed", "furniture/door_leaf_knot", "furniture/door_leaf_diamond", "furniture/door_leaf_arched", "furniture/door_leaf_grated" };
+        static string[] s_leaves;
+
+        /// <summary>A leaf's model: its design, wide (one to a door of a great door) or not, hinged
+        /// right or left, smashed or whole.</summary>
+        static string LeafModel(int design, bool wide, bool right, bool broken)
+        {
+            if (s_leaves == null)
+            {
+                s_leaves = new string[LeafStems.Length * 8];
+                for (int d = 0; d < LeafStems.Length; d++)
+                    for (int k = 0; k < 8; k++)
+                        s_leaves[d * 8 + k] = LeafStems[d] + ((k & 1) != 0 ? "_wide" : "") + ((k & 2) != 0 ? "_r" : "") + ((k & 4) != 0 ? "_broken" : "");
+            }
+            return s_leaves[design * 8 + (wide ? 1 : 0) + (right ? 2 : 0) + (broken ? 4 : 0)];
+        }
 
         bool DoorBeside(EntityManager em, MechanicalPart part, int side)
         {
@@ -377,7 +396,11 @@ namespace Hearth.Client
         {
             Matrix4x4 placed = Matrix4x4.TRS((float3)part.Anchor + 0.5f, (Quaternion)Directions.Rotation(part.Orientation), Vector3.one);
             bool joinedLeft = DoorBeside(em, part, -1), joinedRight = DoorBeside(em, part, 1);
-            int style = part.OpeningStyle <= 2 ? part.OpeningStyle : 0;
+            int design = PartStyles.Leaf(part.OpeningStyle), style = PartStyles.Surround(part.OpeningStyle);
+            if (style == PartStyles.WorkedSurround && design == PartStyles.ReinforcedLeaf) style = 4; // bound in iron
+            // A door smashed in stands there in pieces (its surround whole) until it is mended.
+            bool broken = !built && em.HasComponent<Hearth.Village.Broken>(e);
+            if (broken) built = true;
             Part(DoorHeads[style, (joinedLeft ? 1 : 0) + (joinedRight ? 2 : 0)], placed, built);
             if (!joinedLeft) Part(LeftPosts[style], placed, built);
             if (!joinedRight) Part(RightPosts[style], placed, built);
@@ -391,20 +414,20 @@ namespace Hearth.Client
                 if (Mathf.Abs(d.y) < 3f && d.x * d.x + d.z * d.z < 2.4f * 2.4f) { someone = true; break; }
             }
             if (!_doors.TryGetValue(e, out float amount)) amount = 0f;
-            amount = Mathf.MoveTowards(amount, DoorsOpen ?? someone ? 1f : 0f, dt * 1.6f);
+            amount = broken ? 0f : Mathf.MoveTowards(amount, DoorsOpen ?? someone ? 1f : 0f, dt * 1.6f);
             _doors[e] = amount;
             float swing = Mathf.SmoothStep(0f, 1f, amount) * 90f;
             // The leaves turn about their back corners at the jambs, folding back flat by them: two
             // to a door, or one wide one to each door of a great door, hinged on its outer side.
             if (!joinedLeft && !joinedRight)
             {
-                DoorLeaf("furniture/door_leaf", placed, -13, swing, built);
-                DoorLeaf("furniture/door_leaf_r", placed, 12, -swing, built);
+                DoorLeaf(LeafModel(design, false, false, broken), placed, -13, swing, built);
+                DoorLeaf(LeafModel(design, false, true, broken), placed, 12, -swing, built);
             }
             else if (!joinedLeft || joinedRight)
-                DoorLeaf("furniture/door_leaf_wide", placed, joinedLeft ? -10 : -13, swing, built);
+                DoorLeaf(LeafModel(design, true, false, broken), placed, joinedLeft ? -10 : -13, swing, built);
             else
-                DoorLeaf("furniture/door_leaf_wide_r", placed, 12, -swing, built);
+                DoorLeaf(LeafModel(design, true, true, broken), placed, 12, -swing, built);
         }
 
         /// <summary>A door's leaf hinged at the voxel column x (its free edge +x when the angle is
@@ -473,7 +496,7 @@ namespace Hearth.Client
         /// <summary>What placing an object would look like, before it is placed: its model (and a
         /// machine's turning parts, a chest's lid) see-through where it would go, tinted red where
         /// it does not fit. False when the kind has no model (the caller marks its blocks).</summary>
-        public static bool DrawPreview(PartKind kind, int3 anchor, byte orientation, bool fits)
+        public static bool DrawPreview(PartKind kind, int3 anchor, byte orientation, bool fits, byte style = 0)
         {
             if (!VoxArt.Ready) return false;
             Matrix4x4 at = Matrix4x4.TRS(
@@ -486,9 +509,8 @@ namespace Hearth.Client
                     VoxArt.DrawGhost(VoxArt.Mesh(turn.Model), at * Matrix4x4.Translate(turn.Pivot), fits);
                 return machine.Fixed != null || machine.Turning.Length > 0;
             }
-            string model = ModelOf(kind);
+            string model = ModelOf(kind, style);
             if (model == null || !VoxArt.Has(model)) return false;
-            if (kind == PartKind.SideTable) at = CompactTable(at, VoxArt.Mesh(model));
             VoxArt.DrawGhost(VoxArt.Mesh(model), at, fits);
             string lid = LidOf(kind);
             if (lid != null) VoxArt.DrawGhost(VoxArt.Mesh(lid), at, fits);
@@ -531,7 +553,8 @@ namespace Hearth.Client
             PartKind.Vase => "furniture/vase_big",
             PartKind.ClothBanner => "furniture/clothbanner",
             PartKind.Bed => "furniture/bed",
-            PartKind.Table or PartKind.SideTable => "furniture/table",
+            PartKind.Table => "furniture/table",
+            PartKind.SideTable => "furniture/small_table_2",
             PartKind.Chair => "furniture/chair",
             PartKind.Chest => "furniture/chest",
             PartKind.Crate => "furniture/crate",
@@ -540,6 +563,32 @@ namespace Hearth.Client
             PartKind.FlowerPot => "furniture/flowerpot",
             PartKind.Lamp => "furniture/lamp",
             PartKind.MarketStall => "furniture/stall",
+            _ => null,
+        };
+
+        /// <summary>The model of a piece in its design: furniture comes common, rough or fine (PartStyles).</summary>
+        static string ModelOf(PartKind kind, byte style) => PartStyles.Tier(kind, style) switch
+        {
+            PartStyles.Rough => kind switch
+            {
+                PartKind.Bed => "furniture/bed_1", PartKind.Table => "furniture/table_1",
+                PartKind.SideTable => "furniture/small_table_1", _ => "furniture/chair_0",
+            },
+            PartStyles.Fine => kind switch
+            {
+                PartKind.Bed => "furniture/bed_3", PartKind.Table => "furniture/table_3",
+                PartKind.SideTable => "furniture/small_table_3", _ => "furniture/chair_fine",
+            },
+            _ => ModelOf(kind),
+        };
+
+        /// <summary>The wreck that stands in for a piece raiders broke, where one was drawn.</summary>
+        static string WreckOf(PartKind kind) => kind switch
+        {
+            PartKind.Bed => "furniture/bed_broken",
+            PartKind.Table => "furniture/table_broken",
+            PartKind.Chair => "furniture/chair_broken",
+            PartKind.Gate => "furniture/gate_broken",
             _ => null,
         };
 
@@ -589,7 +638,7 @@ namespace Hearth.Client
                     DrawDoor(em, e, part, MechanicsSystem.IsBuilt(em, e), dt);
                     continue;
                 }
-                string model = ModelOf(part.Kind);
+                string model = ModelOf(part.Kind, part.OpeningStyle);
                 if (model == null) continue;
                 bool rug = part.Kind == PartKind.Rug;
                 if (rug) model = RugModel(em, part.Anchor);
@@ -599,10 +648,16 @@ namespace Hearth.Client
                     new Vector3(part.Anchor.x + 0.5f, part.Anchor.y + VoxMesher.VoxelSize * 0.5f, part.Anchor.z + 0.5f),
                     rug || joined ? Quaternion.identity : (Quaternion)Directions.Rotation(part.Orientation), Vector3.one);
                 Mesh mesh = VoxArt.Mesh(model);
-                if (part.Kind == PartKind.SideTable) at = CompactTable(at, mesh);
                 string lidModel = LidOf(part.Kind);
                 if (!MechanicsSystem.IsBuilt(em, e))
                 {
+                    // What raiders wrecked lies there in pieces until someone mends it.
+                    string wreck = em.HasComponent<Hearth.Village.Broken>(e) ? WreckOf(part.Kind) : null;
+                    if (wreck != null && VoxArt.Has(wreck))
+                    {
+                        VoxArt.Draw(wreck, at);
+                        continue;
+                    }
                     VoxArt.DrawGhost(mesh, at);
                     if (lidModel != null) VoxArt.DrawGhost(VoxArt.Mesh(lidModel), at);
                     continue;
