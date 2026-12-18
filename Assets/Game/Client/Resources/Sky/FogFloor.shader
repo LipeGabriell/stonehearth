@@ -9,7 +9,9 @@ Shader "Hearth/Fog Floor"
     Properties { }
     SubShader
     {
-        Tags { "RenderType" = "Opaque" "Queue" = "Geometry+40" "RenderPipeline" = "UniversalPipeline" }
+        // After the sky (which writes no depth) and before the water: over the sky below the
+        // horizon, behind every solid thing.
+        Tags { "RenderType" = "Opaque" "Queue" = "Transparent-1" "RenderPipeline" = "UniversalPipeline" }
         Pass
         {
             Name "FogFloor"
@@ -30,7 +32,7 @@ Shader "Hearth/Fog Floor"
             Varyings Vert(Attributes v)
             {
                 Varyings o;
-                // At the back of the depth, in front of the sky (drawn at the back itself).
+                // At the back of the depth: whatever is drawn stands in front of it.
             #if UNITY_REVERSED_Z
                 o.positionCS = float4(v.positionOS.xy, 1e-6, 1.0);
             #else
