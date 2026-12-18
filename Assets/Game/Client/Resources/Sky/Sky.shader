@@ -128,7 +128,10 @@ Shader "Hearth/Sky"
                 float e = pow(saturate(d.y * 1.42), 0.54) * 40.0;
                 float band = saturate(floor(e + Bayer(px) - 0.5) / 40.0);
                 float3 colour = lerp(_SkyHorizon.rgb, _SkyTop.rgb, band);
-                if (d.y < 0.0) colour = _SkyHorizon.rgb * 0.92; // below the horizon (mostly hidden by the land)
+                // Below the horizon: the fog floor (BASE-1). Past the drawn land, past the world's
+                // edge, in a column still loading, what shows is the fog's colour (the horizon's),
+                // flat, as an endless plane of fog under the eye would look: never the sky beneath.
+                if (raw.y < 0.0 || d.y < 0.0) return float4(_SkyHorizon.rgb, 1.0);
 
                 // Glows on the horizon: the sun's side at dawn and dusk, all round at night; stepped
                 // and dithered like the bands.
