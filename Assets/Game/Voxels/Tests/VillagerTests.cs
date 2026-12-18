@@ -2699,6 +2699,34 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        [TestCase(true)]
+        [TestCase(false)]
+        public void NightWatch_WakesAndReengages(bool wolf)
+        {
+            var raids = RaidWorld(new int3(24,Floor,24));
+            var colony = Colony.Ensure(_em);
+            _em.SetComponentData(colony, new WorldTime { Seconds = WorldTime.DayLength * 0.95 });
+            var guard = Villager(new int3(23,Floor,23), Profession.Guard);
+            Villager(new int3(36,Floor,23));
+            var body = _em.GetComponentData<VillagerBody>(guard);
+            body.Sleeping = true;
+            _em.SetComponentData(guard,body);
+            _em.SetComponentData(guard,new VillagerTask { Kind = TaskKind.Sleep, Step = 1 });
+            var at = new int3(36, Floor, 25);
+            var enemy = wolf ? _em.CreateEntity(typeof(WildAnimal)) : raids.Spawn(at, RaiderKind.Raider);
+            if (wolf) _em.SetComponentData(enemy,new WildAnimal { Kind = WildAnimalKind.Wolf, Health = 10, Position = VillagerBody.Centre(at) });
+            else _em.AddComponentData(enemy,new OrcPatrol { Home = at.xz });
+            Tick(6);
+            Assert.IsFalse(_em.GetComponentData<VillagerBody>(guard).Sleeping);
+            Assert.AreEqual(enemy, _em.GetComponentData<VillagerTask>(guard).Entity);
+            _em.DestroyEntity(enemy);
+            Tick(12);
+            var returning = raids.Spawn(at, RaiderKind.Raider);
+            Tick(18);
+            Assert.AreEqual(returning,_em.GetComponentData<VillagerTask>(guard).Entity);
+        }
+
+        [Test]
         public void ADefensiveGuard_StaysByTheRallyPoint()
         {
             RaidSystem raids = RaidWorld(new int3(24, Floor, 24));

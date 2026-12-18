@@ -211,6 +211,7 @@ namespace Hearth.Village
             }
             Nav.Expansions = 0;
             if (_moveOrders.Count > 0) ApplyMoveOrders();
+            CheckWatch(villagers);
             if (_recheck)
             {
                 _recheck = false;
@@ -252,7 +253,7 @@ namespace Hearth.Village
                 }
                 bool knockedOut = _anyKnockedOut && em.HasComponent<KnockedOut>(v);
                 PathState path = default;
-                bool canBatch = batchWalks && !knockedOut && kind != (int)TaskKind.Hunt
+                bool canBatch = batchWalks && kind != (int)TaskKind.Defend && !knockedOut && kind != (int)TaskKind.Hunt
                     && (path = em.GetComponentData<PathState>(v)).Active;
                 // Other actions may inspect movers' positions or change what blocks their paths.
                 if (batchWalks && !canBatch) FlushWalks();
@@ -282,7 +283,7 @@ namespace Hearth.Village
                         em.SetComponentData(v, path);
                     }
                 }
-                if (path.Active && _raid && !Chase(v)) path.Active = false; // close enough: stand and fight
+                if (path.Active && kind == (int)TaskKind.Defend && !Chase(v)) path.Active = false; // close enough: stand and fight
                 if (path.Active)
                 {
                     Move(v);

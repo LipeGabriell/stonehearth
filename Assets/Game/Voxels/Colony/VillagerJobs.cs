@@ -661,10 +661,81 @@ namespace Hearth.Village
         /// <summary>A fighter in a raid: by the stance, hold round the rally point (engaging raiders
         /// that come near), chase the nearest raider, or fall back. Badly hurt, by their courage,
         /// they fall back too. Out of a raid: put on the gear in the stock.</summary>
+        readonly List<Entity> _localEnemies = new();
+        double _nextWatch;
+
+        // Patrols and wildlife only sound the alarm close to residents. A distant camp
+        // must not keep the whole settlement in raid mode or prevent sleep.
+        void CheckWatch(NativeArray<Entity> people)
+        {
+            if (_now < _nextWatch) return;
+            _nextWatch = _now + 0.5;
+            var em = EntityManager;
+            _localEnemies.Clear();
+            using var patrols = em.CreateEntityQuery(typeof(Raider), typeof(OrcPatrol));
+            using var beasts = em.CreateEntityQuery(typeof(WildAnimal));
+            using var orcs = patrols.ToEntityArray(Allocator.Temp);
+            using var animals = beasts.ToEntityArray(Allocator.Temp);
+            bool Near(float3 at, float range)
+            {
+                foreach (var person in people)
+                {
+                    if (em.HasComponent<Away>(person) || em.HasComponent<Captive>(person) || em.GetComponentData<Villager>(person).IsTrader) continue;
+                    if (math.distancesq(em.GetComponentData<VillagerBody>(person).Position, at) <= range * range) return true;
+                }
+                return false;
+            }
+            foreach (var orc in orcs)
+                if (Near(em.GetComponentData<Raider>(orc).Position, ProtectRadius)) _localEnemies.Add(orc);
+            foreach (var animal in animals)
+            {
+                var a = em.GetComponentData<WildAnimal>(animal);
+                if (!a.Prey && !a.Tamed && !a.Taming && a.Health > 0 && Near(a.Position, 6)) _localEnemies.Add(animal);
+            }
+            if (!_raid && !_defense.Alert && _localEnemies.Count == 0) return;
+            foreach (var person in people)
+            {
+                var who = em.GetComponentData<Villager>(person);
+                if (!Professions.Fights(who.Profession) || who.Retired || !CanDirect(em,person)) continue;
+                var task = em.GetComponentData<VillagerTask>(person);
+                if (task.Kind is TaskKind.Defend or TaskKind.MoveOrder or TaskKind.HelpUp or TaskKind.Craft
+                    or TaskKind.TakeProfession or TaskKind.Eat or TaskKind.TendStall) continue;
+                if (task.Kind == TaskKind.Haul) Release(task.Entity,person);
+                if (task.Kind == TaskKind.BuildObject) UnreserveObject(task.Entity,person);
+                if (task.Kind == TaskKind.Sleep)
+                {
+                    _sleepingIn.Remove(person);
+                    var body = em.GetComponentData<VillagerBody>(person);
+                    body.Sleeping = false;
+                    body.Position = VillagerBody.Centre(body.Feet);
+                    em.SetComponentData(person,body);
+                }
+                DropTask(person);
+                em.SetComponentData(person, new PathState());
+                _think[person] = 0;
+            }
+        }
+
+        bool EnemyPosition(Entity e, out float3 position)
+        {
+            var em = EntityManager;
+            position = default;
+            if (em.HasComponent<Raider>(e))
+            {
+                var r = em.GetComponentData<Raider>(e);
+                position = r.Position;
+                return r.Health > 0;
+            }
+            if (!em.HasComponent<WildAnimal>(e)) return false;
+            var a = em.GetComponentData<WildAnimal>(e);
+            position = a.Position;
+            return !a.Tamed && !a.Taming && !a.Prey && a.Health > 0;
+        }
+
         bool TryDefend(Entity v)
         {
             EntityManager em = EntityManager;
-            if (!_raid && !_defense.Alert) return TryEquip(v);
+            if (!_raid && !_defense.Alert && _localEnemies.Count == 0) return TryEquip(v);
             Villager villager = em.GetComponentData<Villager>(v);
             // An archer with a lookout post to go to fights from up there, the bow reaching farther.
             if (villager.Profession == Profession.Archer && TryLookout(v)) return true;
@@ -707,16 +778,23 @@ namespace Hearth.Village
                     if (score < bestScore) { bestScore = score; best = d; target = r; }
                 }
             }
-            if (target != Entity.Null)
+            if (!fallBack)
+                foreach (Entity local in _localEnemies)
+                {
+                    if (!EnemyPosition(local,out var pos)) continue;
+                    float d = math.distancesq(pos, at);
+                    if (d < bestScore) { bestScore = best = d; target = local; }
+                }
+            if (target != Entity.Null && EnemyPosition(target,out var targetPosition))
             {
                 float reach = Combat.Ranged(villager.Profession) ? Combat.Reach(villager.Profession) - 1f : Combat.MeleeReach - 0.4f;
-                int3 rf = em.GetComponentData<Raider>(target).Feet;
+                int3 rf = (int3)math.floor(targetPosition);
                 if (math.sqrt(best) > reach)
                 {
                     Nav.WorkSpots(ref _w, rf, _goals);
                     if (_goals.Count == 0 || !StartWalk(v, _goals)) return false;
                 }
-                Begin(v, new VillagerTask { Kind = TaskKind.Defend, Entity = target, Target = rf, Timer = 1.5f }, Combat.Ranged(villager.Profession) ? "atirando nos orcs" : "lutando com os orcs");
+                Begin(v, new VillagerTask { Kind = TaskKind.Defend, Entity = target, Target = rf, Timer = 1.5f }, Combat.Ranged(villager.Profession) ? "atirando" : "defendendo a vila");
                 return true;
             }
             // Nobody to fight here: hold (or fall back to) the rally point.
@@ -739,22 +817,29 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             VillagerTask task = em.GetComponentData<VillagerTask>(v);
-            if (task.Kind != TaskKind.Defend || task.Entity == Entity.Null || !em.Exists(task.Entity) || !em.HasComponent<Raider>(task.Entity)) return true;
-            Raider orc = em.GetComponentData<Raider>(task.Entity);
+            if (task.Kind != TaskKind.Defend || task.Entity == Entity.Null) return true;
+            if (!EnemyPosition(task.Entity, out var enemy) ||
+                ((em.HasComponent<OrcPatrol>(task.Entity) || em.HasComponent<WildAnimal>(task.Entity)) && !_localEnemies.Contains(task.Entity)))
+            {
+                em.SetComponentData(v, new PathState());
+                Finish(v);
+                _think[v] = 0;
+                return false;
+            }
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             Profession job = em.GetComponentData<Villager>(v).Profession;
             float reach = Combat.Ranged(job) ? Combat.Reach(job) - 1f : Combat.MeleeReach - 0.4f;
-            if (math.distance(at, orc.Position) <= reach)
+            if (math.distance(at, enemy) <= reach)
             {
                 em.SetComponentData(v, new PathState());
                 return false;
             }
-            if (math.distance(orc.Position.xz, (float2)task.Target.xz + 0.5f) > 2.5f)
+            if (math.distance(enemy.xz, (float2)task.Target.xz + 0.5f) > 1.5f)
             {
-                Nav.WorkSpots(ref _w, orc.Feet, _goals);
+                Nav.WorkSpots(ref _w, (int3)math.floor(enemy), _goals);
                 if (_goals.Count > 0 && StartWalk(v, _goals))
                 {
-                    task.Target = orc.Feet;
+                    task.Target = (int3)math.floor(enemy);
                     em.SetComponentData(v, task);
                 }
             }
@@ -765,8 +850,15 @@ namespace Hearth.Village
         {
             // The blows are traded by the raid system while they stand in reach; here they only
             // turn to face it and look again in a moment.
-            if (task.Entity != Entity.Null && EntityManager.Exists(task.Entity) && EntityManager.HasComponent<Raider>(task.Entity))
-                Face(v, EntityManager.GetComponentData<Raider>(task.Entity).Feet);
+            if (task.Entity != Entity.Null && EnemyPosition(task.Entity, out var at))
+            {
+                Face(v, (int3)math.floor(at));
+                var em = EntityManager;
+                float reach = Combat.Reach(em.GetComponentData<Villager>(v).Profession);
+                if (math.distancesq(em.GetComponentData<VillagerBody>(v).Position, at) > reach * reach)
+                { task.Timer = 0; _think[v] = 0; }
+            }
+            else if (task.Entity != Entity.Null) { task.Timer = 0; _think[v] = 0; }
             task.Timer -= _dt;
             EntityManager.SetComponentData(v, task);
             if (task.Timer <= 0f) Finish(v);
