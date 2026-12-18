@@ -32,6 +32,7 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 7 | [H2-1-posto-avancado.md](H2-1-posto-avancado.md) | A implementar (depende de 0a, 0b e 6) |
 | 8 | [H2-2-carroca-estrada-e-ponte.md](H2-2-carroca-estrada-e-ponte.md) | A implementar (depende de 0a e 0b) |
 | 9 | [H2-3-emboscada.md](H2-3-emboscada.md) | A implementar (depende de 0b, 1, 2 e 8) |
+| 10 | [H2-4-posto-atacado.md](H2-4-posto-atacado.md) | A implementar (depende de 7, 1, 2, 3 e 0b) |
 | — | [HORIZONTE_2.md](HORIZONTE_2.md) | Lista prometido × entregue (referência); especificações ainda não escritas |
 
 ## Decisões do Felipe ainda em aberto
@@ -50,6 +51,8 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | H2-2 | Quem faz a carroça? | O Engenheiro (4 toras e 1 barra de ferro); o Curtidor faz o arreio, que aumenta a carga. |
 | H2-3 | Os orcs só emboscam um caminho depois de uma patrulha ver carroça nele? | Sim: dá aviso e tempo de reagir. |
 | H2-3 | Lutador pode cair e ser levado numa emboscada? | Sim: some o piso de 20% de vida. |
+| H2-4 | O que acontece com um posto tomado que ninguém retoma? | Em 6 dias os orcs o esvaziam e vão embora; fica a ruína, que pode ser refundada. |
+| H2-4 | Posto longe do acampamento é atacado? | Não: só a até 120 blocos do acampamento, e só depois de descoberto. |
 | H1-1 | O primeiro ataque continua vindo por volta do dia 2 ou 3 para quem não faz nada? | Sim: o Alerta sobe sozinho um pouco por dia. |
 
 ## Ideias anotadas, ainda sem especificação
