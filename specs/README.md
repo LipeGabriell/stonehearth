@@ -42,6 +42,7 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 15 | [H3-3-governo.md](H3-3-governo.md) | A implementar (postura e caminhos: independentes; governo depende de 12, 13 e 14) |
 | 16 | [H3-4-vivencia-e-familia.md](H3-4-vivencia-e-familia.md) | A implementar (independente; três marcas dependem de 3, 7 e 11; H3-3 usa a amizade na República) |
 | 17 | [H3-5-telas-de-gestao.md](H3-5-telas-de-gestao.md) | A implementar (gargalos, estoque e transporte dependem de 6; cada camada do mapa depende da mecânica que mostra) |
+| — | [HORIZONTE_4.md](HORIZONTE_4.md) | Lista prometido × entregue (referência); especificações ainda não escritas |
 
 ## Decisões do Felipe ainda em aberto
 
