@@ -37,6 +37,11 @@ $Cases = switch ($Grupo) {
         'VillagerTests.ArcherCrossbow'
         'VillagerTests.CitizenSort'
         'VillagerTests.AGate'
+        'VillagerTests.WallingIn'
+        'VillagerTests.AnArcher_DoesNot'
+        'VillagerTests.OnlyAnUninterruptedChief'
+        'VillagerTests.ACaptor'
+        'VillagerTests.ARansom'
         'VillagerTests.ALadder'
         'VillagerTests.Islands'
         'ConstructionAndMechanicsTests'
@@ -59,6 +64,7 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.WildAnimalSheet'
     }
     'desempenho' {
+        'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'
         'VillagerMovementTests.EstablishedWalkers_MedianUpdate'
         'VillagerMovementTests.ReachableRoutes_NavFindPathVsNavBatch_Median'
     }
@@ -92,5 +98,8 @@ if (!(Test-Path -LiteralPath $Result)) { throw "O Unity nao concluiu os testes. 
 $Report.SelectNodes('//test-case[@result="Failed"]') | ForEach-Object { Write-Host $_.name $_.failure.message.InnerText }
 $Run = $Report.'test-run'
 Write-Host "$($Run.passed) de $($Run.total) testes passaram"
+# Um erro de Burst nao falha teste nenhum, mas tira o Burst do jogo inteiro no editor.
+$Burst = @(Select-String -LiteralPath $Log -Pattern 'Burst error' -SimpleMatch)
+if ($Burst.Count -gt 0) { $Burst | Select-Object -First 3 | ForEach-Object { Write-Host $_.Line.Substring(0, [Math]::Min(220, $_.Line.Length)) }; throw "Erros de Burst: $($Burst.Count). Verifique $Log" }
 if ($Grupo -eq 'desempenho') { $Report.SelectNodes('//test-case/output') | ForEach-Object { $_.InnerText } }
 if ($Process.ExitCode -ne 0 -or [int]$Run.total -eq 0 -or $Run.passed -ne $Run.total) { throw "Verifique $Log" }

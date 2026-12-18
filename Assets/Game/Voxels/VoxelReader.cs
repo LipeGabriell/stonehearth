@@ -98,7 +98,7 @@ namespace Hearth.Voxels
             && (!(_passable.IsCreated && _passable.Contains(voxel)) || IsBarrier(voxel)); // a door: held, but walked through
 
         /// <summary>Set for raiders: doors and gates stand in their way until forced.</summary>
-        public bool Barred;
+        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.U1)] public bool Barred;
 
         /// <summary>A shut door or gate, to whoever is barred by them.</summary>
         public bool IsBarrier(int3 voxel) => Barred && _barriers.IsCreated && _barriers.Contains(voxel);
