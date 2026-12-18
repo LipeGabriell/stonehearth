@@ -51,6 +51,7 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 22 | [H4-5-floresta-ancestral-e-druida.md](H4-5-floresta-ancestral-e-druida.md) | A implementar (depende de 0a, 0b e 19; um poder do Druida depende de 21) |
 | 23 | [H4-6-vulcao-dragao-e-mago-de-fogo.md](H4-6-vulcao-dragao-e-mago-de-fogo.md) | A implementar (três partes em ordem: lava, vulcão e dragão, Mago; depende de 0a, 0b, 12, 18 e 19) |
 | 24 | [H4-7-eventos-mundiais.md](H4-7-eventos-mundiais.md) | A implementar (cada evento depende da região ou sistema que usa; meteoros só da base) |
+| 12a | [EXTRA-1-rebanho-e-fauna.md](EXTRA-1-rebanho-e-fauna.md) | A implementar depois de 12 (depende de 5, 6, 8 e 11; a cabra, de 20). Fecha o lobo de guarda do Horizonte 2 e o boi de H2-2. |
 
 ## Decisões do Felipe ainda em aberto
 
@@ -137,10 +138,14 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | H4-7 | A corrupção e o dragão podem voltar depois de vencidos? | Sim, por evento: a semente da corrupção e o dragão errante que ocupa o ninho vazio. |
 | H4-7 | Quantos acampamentos orcs? | Até dois, o segundo só pela migração. |
 | H4-7 | Há Mago de Fogo sem enfrentar o dragão? | Sim: o estilhaço estelar dos meteoros vale por um núcleo ígneo. |
+| EXTRA-1 | Rebanho morre de fome? | Não: continua só parando de dar e de criar. |
+| EXTRA-1 | Quanto pesa macho e fêmea? | Três regras: cria só com casal, um macho para até 6 fêmeas, ovo e leite só da fêmea. |
+| EXTRA-1 | Fauna selvagem tem sexo por bicho? | Não: uma parte de fêmeas por região; a aparência é sorteada. "Poupar fêmeas" age nessa conta. |
+| EXTRA-1 | Lobo de guarda come e morre? | Sim: 1 carne por dia, e pode morrer lutando. |
 | H1-1 | O primeiro ataque continua vindo por volta do dia 2 ou 3 para quem não faz nada? | Sim: o Alerta sobe sozinho um pouco por dia. |
 
 ## Ideias anotadas, ainda sem especificação
 
 | Ideia | De quando | Nota |
 | --- | --- | --- |
-| Vacas e bois; macho e fêmea nos animais, com cria | Felipe, 18/12 | Manter simples. Ver a conversa de 18/12 para a recomendação; especificar junto de rebanho e fauna. O boi é o animal de tração que H2-2 deixou de fora. |
+| Vacas e bois; macho e fêmea nos animais, com cria | Felipe, 18/12 | Especificado em EXTRA-1. |

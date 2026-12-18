@@ -46,7 +46,7 @@ Objetivo do horizonte: dar corpo físico aos vizinhos e tornar a expansão terri
 | Grupos de expedição com vários papéis | Só o cartógrafo parte, sozinho (`Journeys.Send`). |
 | Milícia convocada | Civil com Coragem ≥ 50 luta sozinho quando há ataque; não há convocação, arma de milícia nem custo. |
 | Diplomacia além do comércio | Sem aliança, rivalidade, disputa por recurso ou patrulha rival. |
-| Lobo de guarda que luta e pode morrer | Não conferido de novo nesta rodada. Na auditoria de dezembro era uma aura sem vida própria; conferir antes de especificar. |
+| Lobo de guarda que luta e pode morrer | Conferido em 18/12: o lobo domado só patrulha; não luta, não come, não morre. Especificado em EXTRA-1. |
 
 ## Especificações que fecham o horizonte
 
