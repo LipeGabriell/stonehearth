@@ -805,8 +805,8 @@ namespace Hearth.Village
 
         /// <summary>Archers on watch at a post: how much farther their bows reach from up there.</summary>
         readonly Dictionary<Entity, float> _watchReach = new Dictionary<Entity, float>();
-        readonly List<(float3 at, PartKind kind)> _engines = new List<(float3, PartKind)>();
-        readonly List<int> _aim = new List<int>(), _engineAim = new List<int>();
+        readonly List<int> _aim = new List<int>();
+        readonly List<float> _engineHit = new List<float>();
         readonly List<bool> _better = new List<bool>();
 
         /// <summary>The raiders walk in from the camp's side, at the edge of what the village sees.</summary>
@@ -956,19 +956,6 @@ namespace Hearth.Village
                     if (Professions.Fights(villager.Profession))
                         fighters.Add((v, at, villager.Profession, em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default));
                 }
-            // The siege engines, manned while the village has a siege engineer on his feet.
-            _engines.Clear();
-            bool engineer = false;
-            foreach (var s in _standing) if (em.GetComponentData<Villager>(s.v).Profession == Profession.SiegeEngineer) engineer = true;
-            if (engineer)
-                using (var pq = em.CreateEntityQuery(typeof(MechanicalPart)))
-                using (var parts = pq.ToEntityArray(Allocator.Temp))
-                    foreach (Entity p in parts)
-                    {
-                        MechanicalPart part = em.GetComponentData<MechanicalPart>(p);
-                        if ((part.Kind == PartKind.Ballista || part.Kind == PartKind.Catapult) && MechanicsSystem.IsBuilt(em, p))
-                            _engines.Add(((float3)part.Anchor + new float3(1f, 1f, 1f), part.Kind));
-                    }
             _watchReach.Clear();
             foreach (var f in fighters)
                 if (f.p == Profession.Archer && Lookouts.OnWatch(em, f.v, out int3 post))
@@ -978,7 +965,7 @@ namespace Hearth.Village
             // Each engine likewise shoots at the nearest in its range.
             _aim.Clear();
             _better.Clear();
-            _engineAim.Clear();
+            _engineHit.Clear();
             var spots = new NativeArray<float3>(raiders.Length, Allocator.Temp);
             for (int i = 0; i < raiders.Length; i++) spots[i] = em.GetComponentData<Raider>(raiders[i]).Position;
             foreach (var f in fighters)
@@ -997,19 +984,55 @@ namespace Hearth.Village
                 _aim.Add(aim);
                 _better.Add(better);
             }
-            foreach (var (at, kind) in _engines)
-            {
-                int aim = -1;
-                float nearest = Combat.EngineReach(kind);
-                for (int i = 0; i < spots.Length; i++)
+            // The siege engines shoot when loaded, and only with their crew standing at them.
+            for (int i = 0; i < raiders.Length; i++) _engineHit.Add(0f);
+            using (var eq = em.CreateEntityQuery(typeof(EngineCrew), typeof(MechanicalPart)))
+            using (var engines = eq.ToEntityArray(Allocator.Temp))
+                foreach (Entity engine in engines)
                 {
-                    float d = math.distance(at, spots[i]);
-                    if (d > nearest || d < Combat.EngineMinReach(kind)) continue;
-                    nearest = d;
-                    aim = i;
+                    MechanicalPart part = em.GetComponentData<MechanicalPart>(engine);
+                    EngineCrew crew = em.GetComponentData<EngineCrew>(engine);
+                    if (!SiegeEngines.Is(part.Kind) || now < crew.ReadyAt || !MechanicsSystem.IsBuilt(em, engine)) continue;
+                    if (!SiegeEngines.Manned(em, part, crew, out Entity loader, out Entity shooter)) continue;
+                    float3 muzzle = SiegeEngines.Muzzle(part);
+                    bool shot = false;
+                    if (part.Kind == PartKind.Catapult)
+                    {
+                        // The stone lands on the mark, over whatever stands between: everyone there is hit.
+                        if (!crew.HasAim) continue;
+                        float3 mark = VillagerBody.Centre(crew.Aim);
+                        for (int i = 0; i < spots.Length; i++)
+                        {
+                            if (math.distance(spots[i], mark) > SiegeEngines.AimRadius) continue;
+                            _engineHit[i] += Combat.EngineAttack(part.Kind) * SiegeEngines.BaseReload(part.Kind) * SiegeEngines.CatapultSpread;
+                            shot = true;
+                        }
+                    }
+                    else
+                    {
+                        // The bolt goes to the nearest raider in reach with a clear line.
+                        int aim = -1;
+                        float nearest = Combat.EngineReach(part.Kind) + SiegeEngines.AimBonus(em, shooter);
+                        for (int i = 0; i < spots.Length; i++)
+                        {
+                            float d = math.distance(muzzle, spots[i]);
+                            if (d > nearest || !Combat.Sees(ref world, muzzle - new float3(0f, 1.2f, 0f), spots[i])) continue;
+                            nearest = d;
+                            aim = i;
+                        }
+                        if (aim >= 0)
+                        {
+                            _engineHit[aim] += Combat.EngineAttack(part.Kind) * SiegeEngines.BaseReload(part.Kind);
+                            shot = true;
+                        }
+                    }
+                    if (!shot) continue;
+                    crew.ReadyAt = now + SiegeEngines.ReloadSeconds(em, part.Kind, loader);
+                    em.SetComponentData(engine, crew);
+                    int learned = SiegeEngines.Taught(em, part) ? 2 : 1;
+                    SiegeEngines.Practise(em, shooter, learned);
+                    if (loader != shooter) SiegeEngines.Practise(em, loader, learned);
                 }
-                _engineAim.Add(aim);
-            }
             spots.Dispose();
 
             for (int index = 0; index < raiders.Length; index++)
@@ -1046,11 +1069,10 @@ namespace Hearth.Village
                     if (n.Health <= 0.1f) { n.Health = 0.1f; em.SetComponentData(f.v, n); Defense.KnockDown(em, f.v, now); }
                     else em.SetComponentData(f.v, n);
                 }
-                // The engines aiming at it shoot.
-                for (int ei = 0; ei < _engines.Count; ei++)
+                // What the engines landed on it this moment.
+                if (_engineHit[index] > 0f)
                 {
-                    if (_engineAim[ei] != index) continue;
-                    r.Health -= Combat.Hit(Combat.EngineAttack(_engines[ei].kind), Combat.RaiderDefense(r.Kind)) * dt;
+                    r.Health -= Combat.Hit(_engineHit[index], Combat.RaiderDefense(r.Kind));
                     hurt = true;
                 }
                 // No fighter at hand: it hits whoever else stands within reach.

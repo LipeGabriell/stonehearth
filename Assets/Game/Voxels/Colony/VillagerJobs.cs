@@ -71,6 +71,8 @@ namespace Hearth.Village
             else SetNoFood(v, false);
             // A raid: fighters defend; with the alert on, everyone else goes under a roof.
             if (Professions.Fights(villager.Profession) && TryDefend(v)) return;
+            // Whoever is on an engine's crew goes to it, fighter or not.
+            if (TryManEngine(v, villager)) return;
             if (sleepy && TrySleep(v)) return;
             if (TryShelter(v)) return;
             if (TryHelpUp(v)) return;
@@ -1071,6 +1073,7 @@ namespace Hearth.Village
                 case TaskKind.Equip: DoEquip(v, task); break;
                 case TaskKind.TendStall: DoTendStall(v, task); break;
                 case TaskKind.Lookout: DoLookout(v, task); break;
+                case TaskKind.Operate: DoOperate(v, task); break;
                 case TaskKind.Eat: DoEat(v, task); break;
                 case TaskKind.Sleep: DoSleep(v, task); break;
                 case TaskKind.Haul: DoHaul(v, task); break;
@@ -2439,6 +2442,47 @@ namespace Hearth.Village
         readonly Dictionary<int3, double> _lookoutTold = new Dictionary<int3, double>();
 
         /// <summary>An archer goes up to the nearest free lookout post and keeps watch there.</summary>
+        /// <summary>A raid or the alert: the crew of a siege engine go to it and stay while it lasts.</summary>
+        bool TryManEngine(Entity v, in Villager villager)
+        {
+            if (!_raid && !_defense.Alert) return false;
+            EntityManager em = EntityManager;
+            Entity engine = SiegeEngines.EngineOf(em, villager.Id, out int seat);
+            if (engine == Entity.Null || !MechanicsSystem.IsBuilt(em, engine)) return false;
+            MechanicalPart part = em.GetComponentData<MechanicalPart>(engine);
+            // Behind the engine, the loader beside the shooter.
+            int3 around = part.Anchor + new int3(seat == 0 ? 0 : 2, 0, -1);
+            if (!Nav.TryStandNear(ref _w, around.xz, part.Anchor.y, 3, out int3 post)) return false;
+            if (Unreachable(post)) return false;
+            Begin(v, new VillagerTask { Kind = TaskKind.Operate, Entity = engine, Target = post },
+                part.Kind == PartKind.Catapult ? "indo à catapulta" : "indo à balista");
+            return true;
+        }
+
+        void DoOperate(Entity v, VillagerTask task)
+        {
+            EntityManager em = EntityManager;
+            if (!em.Exists(task.Entity) || (!_raid && !_defense.Alert)
+                || SiegeEngines.EngineOf(em, em.GetComponentData<Villager>(v).Id, out int seat) != task.Entity)
+            { Finish(v); return; }
+            MechanicalPart part = em.GetComponentData<MechanicalPart>(task.Entity);
+            if (task.Step == 0)
+            {
+                if (!em.GetComponentData<VillagerBody>(v).Feet.Equals(task.Target))
+                {
+                    _goals.Clear();
+                    _goals.Add(task.Target);
+                    if (!StartWalk(v, _goals)) { Fail(v, task.Target, "sem caminho até a máquina"); return; }
+                }
+                Next(v, ref task, 1);
+                return;
+            }
+            if (!em.GetComponentData<VillagerBody>(v).Feet.Equals(task.Target)) { Next(v, ref task, 0); return; }
+            Face(v, part.Anchor + new int3(1, 0, 1));
+            bool catapult = part.Kind == PartKind.Catapult;
+            SetStatus(v, catapult ? (seat == 1 ? "carregando a catapulta" : "na catapulta") : "na balista");
+        }
+
         bool TryLookout(Entity v)
         {
             EntityManager em = EntityManager;

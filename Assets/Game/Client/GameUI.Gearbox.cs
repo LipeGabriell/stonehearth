@@ -65,6 +65,72 @@ namespace Hearth.Client
             Add(list);
         }
 
+        Entity _engine;
+
+        /// <summary>A siege engine's window: who works it and, for the catapult, where it aims.</summary>
+        public void OpenEngine(Entity engine)
+        {
+            _engine = engine;
+            OpenWindow("maquina");
+        }
+
+        void EngineWindow()
+        {
+            EntityManager em = Em;
+            if (_engine == Entity.Null || !em.Exists(_engine) || !em.HasComponent<MechanicalPart>(_engine))
+            {
+                ObjectIdentity("Máquina de cerco", SheetIcon("icons/engrenagem"), "Máquina removida");
+                return;
+            }
+            Entity engine = _engine;
+            MechanicalPart part = em.GetComponentData<MechanicalPart>(engine);
+            bool catapult = part.Kind == PartKind.Catapult;
+            var crew = Hearth.Village.SiegeEngines.CrewOf(em, engine);
+            int seats = Hearth.Village.SiegeEngines.CrewSize(part.Kind);
+            int filled = (crew.Shooter != 0 ? 1 : 0) + (crew.Loader != 0 ? 1 : 0);
+            string state = filled < seats ? $"Equipe {filled}/{seats}" : catapult && !crew.HasAim ? "Sem alvo" : "Pronta";
+            ObjectIdentity(Capital(PartCatalog.Name(part.Kind)), SheetIcon("icons/engrenagem"), state, filled < seats || (catapult && !crew.HasAim));
+            PartActions(engine);
+            if (catapult)
+            {
+                var aim = Cozy.Row(6);
+                aim.Add(Cozy.Button(crew.HasAim ? "Mudar alvo" : "Escolher alvo", () =>
+                {
+                    var tools = ToolController.Instance;
+                    if (tools == null) return;
+                    CloseWindow();
+                    tools.AimedEngine = engine;
+                    tools.SetTool(Tool.AimEngine);
+                }, Cozy.Sage, 12f));
+                if (crew.HasAim)
+                {
+                    int3 mark = crew.Aim;
+                    aim.Add(Cozy.Button("Ver alvo", () => ShowOutpostLocation(mark), Cozy.CreamDark, 12f));
+                }
+                Add(aim);
+            }
+            Add(Cozy.Txt(catapult ? "Equipe · 2" : "Equipe · 1", 13f, Cozy.CremeSuave));
+            var list = Cozy.Row(4);
+            list.style.flexWrap = Wrap.Wrap;
+            using var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager));
+            using var all = q.ToEntityArray(Unity.Collections.Allocator.Temp);
+            foreach (Entity v in all)
+            {
+                Hearth.Village.Villager villager = em.GetComponentData<Hearth.Village.Villager>(v);
+                if (villager.IsTrader || em.HasComponent<Hearth.Village.Child>(v)) continue;
+                int id = villager.Id;
+                bool on = id == crew.Shooter || id == crew.Loader;
+                string role = !on ? "" : catapult ? (id == crew.Loader ? " · carrega" : " · atira") : "";
+                Button pick = Cozy.Button(villager.Name + role, () => { Hearth.Village.SiegeEngines.Toggle(Em, engine, id); RenderWindow(); },
+                    on ? Cozy.Honey : Cozy.CreamDark, 12f);
+                int handling = Hearth.Village.Professions.Level(Hearth.Village.SiegeEngines.Handling(em, v));
+                pick.tooltip = $"Músculo {villager.Stats.Muscle} · manejo {Hearth.Village.Professions.LevelName(Hearth.Village.SiegeEngines.Handling(em, v))}"
+                    + (handling > 0 ? $" (recarga {15 * handling}% mais rápida)" : "");
+                list.Add(pick);
+            }
+            Add(list);
+        }
+
         void GiveBed(Entity bed, int ownerId)
         {
             EntityManager em = Em;

@@ -183,6 +183,7 @@ namespace Hearth.Client
             DrawLookouts(em, time);
             DrawPets(em);
             DrawRaiders(em);
+            DrawEngineMarks(em);
 
             using (var colonyQuery = em.CreateEntityQuery(typeof(ColonyBanner), typeof(HarvestOrder)))
             {
@@ -321,6 +322,27 @@ namespace Hearth.Client
                 Color strip = fill < 0.7f ? Cozy.Sage : fill < 0.95f ? Cozy.Honey : Cozy.Terracotta;
                 float length = size.x * fill;
                 Cubes.Draw(Matrix4x4.TRS(min + new Vector3(length * 0.5f, 0.02f, -0.12f), Quaternion.identity, new Vector3(length, 0.04f, 0.12f)), strip, false);
+            }
+        }
+
+        /// <summary>Where each catapult is set to drop its stones: a ring of flat tiles on the ground.</summary>
+        static void DrawEngineMarks(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(EngineCrew));
+            if (q.IsEmpty) return;
+            using var crews = q.ToComponentDataArray<EngineCrew>(Allocator.Temp);
+            int r = Mathf.CeilToInt(SiegeEngines.AimRadius);
+            foreach (EngineCrew crew in crews)
+            {
+                if (!crew.HasAim || ViewSlice.HidesThingAt(crew.Aim.y)) continue;
+                for (int dz = -r; dz <= r; dz++)
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    float d = Mathf.Sqrt(dx * dx + dz * dz);
+                    if (d > SiegeEngines.AimRadius || d < SiegeEngines.AimRadius - 1f) continue;
+                    Cubes.Draw(Matrix4x4.TRS((Vector3)(Unity.Mathematics.float3)(crew.Aim + new Unity.Mathematics.int3(dx, 0, dz)) + new Vector3(0.5f, 0.04f, 0.5f),
+                        Quaternion.identity, new Vector3(0.6f, 0.06f, 0.6f)), Cozy.Telha, false);
+                }
             }
         }
 

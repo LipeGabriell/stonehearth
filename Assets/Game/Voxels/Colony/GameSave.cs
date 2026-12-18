@@ -104,6 +104,8 @@ namespace Hearth.Village
         [Serializable] public class PartDto
         {
             public bool urgent;
+            /// <summary>A siege engine's crew and the catapult's mark; broken by raiders and waiting to be mended.</summary>
+            public int shooter, loader; public V3 aim; public bool hasAim, broken;
             public byte openingStyle; public int ownerId; public int kind, orientation; public V3 anchor; public bool hasBuild, built; public int have1, have2, produced;
             public int cost1, cost2, need1, need2;
             public int closed; // gearbox sides that refuse to connect (MechanicalPart.Closed)
@@ -562,6 +564,12 @@ namespace Hearth.Village
                     quality = em.HasComponent<PartQuality>(e) ? (int)em.GetComponentData<PartQuality>(e).Quality : 0,
                     hive = em.HasComponent<Hive>(e) ? em.GetComponentData<Hive>(e).Stored : 0f,
                     infirmary = Colds.IsInfirmary(em, e) };
+                if (em.HasComponent<EngineCrew>(e))
+                {
+                    EngineCrew crew = em.GetComponentData<EngineCrew>(e);
+                    pd.shooter = crew.Shooter; pd.loader = crew.Loader; pd.aim = new V3(crew.Aim); pd.hasAim = crew.HasAim;
+                }
+                pd.broken = em.HasComponent<Broken>(e);
                 if (em.HasComponent<ObjectBuild>(e))
                 {
                     ObjectBuild ob = em.GetComponentData<ObjectBuild>(e);
@@ -1057,6 +1065,9 @@ namespace Hearth.Village
                     em.SetComponentData(part, ob);
                 }
                 if (p.closed != 0) MechanicsApi.SetClosed(em, part, (ushort)p.closed);
+                if (p.shooter != 0 || p.loader != 0 || p.hasAim)
+                    SiegeEngines.SetCrew(em, part, new EngineCrew { Shooter = p.shooter, Loader = p.loader, Aim = p.aim.I, HasAim = p.hasAim });
+                if (p.broken) em.AddComponent<Broken>(part);
                 if (p.open && em.HasComponent<Hinged>(part)) em.SetComponentData(part, new Hinged { Open = true });
                 if (p.ownerId > 0 || p.openingStyle != 0)
                 {

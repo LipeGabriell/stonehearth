@@ -71,6 +71,8 @@ namespace Hearth.Client
         WolfPatrol,
         DirectVillager,
         PriorityHaul,
+        /// <summary>Click the ground in range: the catapult drops its stones there.</summary>
+        AimEngine,
     }
 
     /// <summary>
@@ -220,6 +222,7 @@ namespace Hearth.Client
             Tool.Ladder => "Clique num paredão, ou na beirada de cima, para pôr uma escada.",
             Tool.Banner => "Clique em chão firme para fundar a vila.",
             Tool.Road => "Arraste no chão para abrir uma estrada de cascalho (1 pedra por bloco). Anda-se mais rápido nela.",
+            Tool.AimEngine => "Clique no chão, dentro do alcance, para marcar o alvo da catapulta.",
             Tool.PlantTree => "Clique no chão para marcar onde plantar uma muda (um fazendeiro experiente planta).",
             Tool.Blueprint => "Clique no chão para construir a planta. R gira.",
             Tool.AddOpening => "Clique na parede de uma casa (pronta ou em planta) para pôr uma porta ou janela ali.",
@@ -585,6 +588,33 @@ namespace Hearth.Client
                     }
                     break;
                 }
+                case Tool.AimEngine:
+                {
+                    if (!Em.Exists(AimedEngine) || !Em.HasComponent<MechanicalPart>(AimedEngine)) { SetTool(Tool.Select); break; }
+                    if (_hover.Normal.y != 1) break;
+                    MechanicalPart engine = Em.GetComponentData<MechanicalPart>(AimedEngine);
+                    bool inRange = SiegeEngines.InRange(engine, feet);
+                    int r = Mathf.FloorToInt(SiegeEngines.AimRadius);
+                    for (int dz = -r; dz <= r; dz++)
+                    for (int dx = -r; dx <= r; dx++)
+                    {
+                        if (dx * dx + dz * dz > SiegeEngines.AimRadius * SiegeEngines.AimRadius) continue;
+                        Cubes.Draw(Matrix4x4.TRS((float3)(feet + new int3(dx, 0, dz)) + new float3(0.5f, 0.06f, 0.5f), Quaternion.identity, new Vector3(0.92f, 0.1f, 0.92f)),
+                            inRange ? Cozy.Honey : Cozy.Telha, false);
+                    }
+                    if (m.leftButton.wasPressedThisFrame && !overUi)
+                    {
+                        if (!inRange) { Message = "Fora do alcance da catapulta."; Sounds.Ui("error", 0.45f); break; }
+                        EngineCrew crew = SiegeEngines.CrewOf(Em, AimedEngine);
+                        crew.Aim = feet;
+                        crew.HasAim = true;
+                        SiegeEngines.SetCrew(Em, AimedEngine, crew);
+                        SetTool(Tool.Select);
+                        Message = "Alvo marcado.";
+                        Sounds.Ui("confirm", 0.45f);
+                    }
+                    break;
+                }
                 case Tool.PatrolRoute:
                 {
                     if (_hover.Normal.y != 1) return;
@@ -910,6 +940,7 @@ namespace Hearth.Client
                     else if (Recipes.IsStation(kind)) ui.OpenWorkshop(part);
                     else if (kind is PartKind.Chest or PartKind.Crate or PartKind.Strongbox) ui.OpenStorage(part);
                     else if (kind == PartKind.Bed) ui.OpenBed(part);
+                    else if (SiegeEngines.Is(kind)) ui.OpenEngine(part);
                     else if (kind == PartKind.MarketStall) ui.OpenStall(part);
                     else if (PartCatalog.Configurable(kind)) ui.OpenGearbox(part);
                     else ui.OpenInstallation(part);
@@ -1608,6 +1639,8 @@ namespace Hearth.Client
         /// <summary>The house blueprint being resized.</summary>
         public Entity PatrolWolf;
         public Entity DirectedVillager;
+        /// <summary>The catapult whose mark is being set (Tool.AimEngine).</summary>
+        public Entity AimedEngine;
         public Entity ResizeSite;
         int _resizeSide = -1;
 

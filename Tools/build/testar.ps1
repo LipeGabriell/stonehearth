@@ -37,6 +37,8 @@ $Cases = switch ($Grupo) {
         'VillagerTests.ArcherCrossbow'
         'VillagerTests.CitizenSort'
         'VillagerTests.AGate'
+        'VillagerTests.ABallista'
+        'VillagerTests.ACatapult'
         'VillagerTests.WallingIn'
         'VillagerTests.AnArcher_DoesNot'
         'VillagerTests.OnlyAnUninterruptedChief'

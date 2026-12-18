@@ -2619,6 +2619,79 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(reached, "with nobody to stop it, the chief breaks the wall and reaches the banner");
         }
 
+        Entity HeldOrc(RaidSystem raids, int3 at)
+        {
+            Entity orc = raids.Spawn(at, RaiderKind.Raider);
+            Raider r = _em.GetComponentData<Raider>(orc);
+            r.StunnedUntil = double.MaxValue; // stays where it is: only the engines decide what happens to it
+            _em.SetComponentData(orc, r);
+            return orc;
+        }
+
+        [Test]
+        public void ABallista_ShootsOnlyWithItsCrewAtIt_AndTheCrewLearns()
+        {
+            RaidSystem raids = RaidWorld(new int3(24, Floor, 24));
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Ballista, new int3(28, Floor, 23), 0, out Entity ballista, built: true));
+            Entity orc = HeldOrc(raids, new int3(37, Floor, 24));
+            float full = _em.GetComponentData<Raider>(orc).Health;
+            Entity hand = Villager(new int3(22, Floor, 28));
+            for (int i = 0; i < 400; i++) { FeedAndRest(hand); Tick(); raids.Update(); }
+            Assert.AreEqual(full, _em.GetComponentData<Raider>(orc).Health, "nobody on the ballista: it does not shoot");
+            Assert.AreEqual(0, SiegeEngines.Handling(_em, hand));
+
+            SiegeEngines.Toggle(_em, ballista, _em.GetComponentData<Villager>(hand).Id);
+            Assert.AreEqual(ballista, SiegeEngines.EngineOf(_em, _em.GetComponentData<Villager>(hand).Id, out _));
+            bool hurt = false;
+            for (int i = 0; i < 2000 && !hurt; i++)
+            {
+                FeedAndRest(hand); Tick(); raids.Update();
+                hurt = !_em.Exists(orc) || _em.GetComponentData<Raider>(orc).Health < full;
+            }
+            Assert.IsTrue(hurt, "its crew walked to it and shot");
+            Assert.Greater(SiegeEngines.Handling(_em, hand), 0, "and learned from the shot");
+            Assert.AreNotEqual(Profession.SiegeEngineer, _em.GetComponentData<Villager>(hand).Profession, "without changing trade");
+        }
+
+        [Test]
+        public void ACatapult_NeedsTwoHandsAndAMark_AndHitsEveryoneOnIt()
+        {
+            RaidSystem raids = RaidWorld(new int3(24, Floor, 24));
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Catapult, new int3(26, Floor, 23), 0, out Entity catapult, built: true));
+            MechanicalPart part = _em.GetComponentData<MechanicalPart>(catapult);
+            var mark = new int3(38, Floor, 24);
+            Assert.IsTrue(SiegeEngines.InRange(part, mark));
+            Assert.IsFalse(SiegeEngines.InRange(part, part.Anchor + new int3(2, 0, 2)), "too near for a catapult");
+            Entity onMark = HeldOrc(raids, mark);
+            Entity beside = HeldOrc(raids, mark + new int3(1, 0, 1));
+            Entity away = HeldOrc(raids, mark + new int3(6, 0, 4));
+            float full = _em.GetComponentData<Raider>(away).Health;
+            Entity loader = Villager(new int3(22, Floor, 28));
+            Entity shooter = Villager(new int3(22, Floor, 26));
+            int loaderId = _em.GetComponentData<Villager>(loader).Id, shooterId = _em.GetComponentData<Villager>(shooter).Id;
+            SiegeEngines.Toggle(_em, catapult, shooterId);
+            EngineCrew crew = SiegeEngines.CrewOf(_em, catapult);
+            crew.Aim = mark;
+            crew.HasAim = true;
+            SiegeEngines.SetCrew(_em, catapult, crew);
+            for (int i = 0; i < 600; i++) { FeedAndRest(loader); FeedAndRest(shooter); Tick(); raids.Update(); }
+            Assert.IsTrue(_em.Exists(onMark) && _em.GetComponentData<Raider>(onMark).Health == full, "one hand is not enough for a catapult");
+
+            SiegeEngines.Toggle(_em, catapult, loaderId);
+            crew = SiegeEngines.CrewOf(_em, catapult);
+            Assert.AreEqual(shooterId, crew.Shooter);
+            Assert.AreEqual(loaderId, crew.Loader);
+            bool hit = false;
+            for (int i = 0; i < 2500 && !hit; i++)
+            {
+                FeedAndRest(loader); FeedAndRest(shooter); Tick(); raids.Update();
+                hit = !_em.Exists(onMark) || _em.GetComponentData<Raider>(onMark).Health < full;
+            }
+            Assert.IsTrue(hit, "with both at it, the stone lands on the mark");
+            Assert.IsTrue(!_em.Exists(beside) || _em.GetComponentData<Raider>(beside).Health < full, "and on whoever stands beside it");
+            Assert.IsTrue(_em.Exists(away) && _em.GetComponentData<Raider>(away).Health == full, "but not on one well off the mark");
+        }
+
         [Test]
         public void TwoGuards_BeatTwoOrcs_AndStandTheirGround()
         {

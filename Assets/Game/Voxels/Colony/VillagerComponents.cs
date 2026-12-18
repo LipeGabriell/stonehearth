@@ -374,6 +374,8 @@ namespace Hearth.Village
         Patrol,
         Tame,
         WaterField,
+        /// <summary>At a siege engine, as its crew, while a raid or the alert lasts.</summary>
+        Operate,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to
