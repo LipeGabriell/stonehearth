@@ -2565,6 +2565,61 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void AnArcher_DoesNotShootThroughAWall()
+        {
+            RaidSystem raids = RaidWorld(new int3(24, Floor, 24));
+            // A stone wall right across the hall, four high: the archer on one side, the orc on the other.
+            for (int z = 16; z <= 31; z++)
+            for (int y = Floor; y <= Floor + 3; y++)
+                VoxelWorldBootstrap.RequestEdit(_em, new int3(33, y, z), BlockIds.Stone);
+            Tick();
+            Entity archer = Villager(new int3(31, Floor, 24), Profession.Archer);
+            Entity orc = raids.Spawn(new int3(36, Floor, 24), RaiderKind.Raider);
+            float full = _em.GetComponentData<Raider>(orc).Health;
+            for (int i = 0; i < 300; i++) { FeedAndRest(archer); Tick(); raids.Update(); }
+            Assert.IsTrue(_em.Exists(orc));
+            Assert.AreEqual(full, _em.GetComponentData<Raider>(orc).Health, "five blocks away, well within the bow's reach, but behind the wall");
+            // A gap in the wall in front of them: now the arrows land.
+            for (int y = Floor; y <= Floor + 3; y++)
+                VoxelWorldBootstrap.RequestEdit(_em, new int3(33, y, 24), BlockIds.Air);
+            bool hurt = false;
+            for (int i = 0; i < 600 && !hurt; i++)
+            {
+                FeedAndRest(archer); Tick(); raids.Update();
+                hurt = !_em.Exists(orc) || _em.GetComponentData<Raider>(orc).Health < full;
+            }
+            Assert.IsTrue(hurt, "with a clear line the archer hits");
+        }
+
+        [Test]
+        public void WallingInTheBanner_OnlyBuysTime_TheChiefBreaksThrough()
+        {
+            var banner = new int3(24, Floor, 24);
+            RaidSystem raids = RaidWorld(banner);
+            for (int x = 21; x <= 27; x++)
+            for (int z = 21; z <= 27; z++)
+            {
+                if (x != 21 && x != 27 && z != 21 && z != 27) continue;
+                for (int y = Floor; y <= Floor + 3; y++)
+                    VoxelWorldBootstrap.RequestEdit(_em, new int3(x, y, z), BlockIds.Planks);
+            }
+            Tick();
+            VoxelReader w = VoxelReader.Create(_em);
+            var path = new List<int3>();
+            Assert.IsFalse(Nav.FindPath(ref w, new int3(40, Floor, 24), new List<int3> { banner }, path), "the banner is sealed in");
+            Entity chief = raids.Spawn(new int3(40, Floor, 24), RaiderKind.Chief);
+            bool reached = false;
+            for (int i = 0; i < 30000 && !reached && _em.Exists(chief); i++)
+            {
+                Tick(); raids.Update();
+                if (!_em.Exists(chief)) break;
+                reached = math.distance(_em.GetComponentData<Raider>(chief).Position, VillagerBody.Centre(banner)) < 2f
+                    || _em.HasComponent<ColonyDefeat>(Colony.Ensure(_em));
+            }
+            Assert.IsTrue(reached, "with nobody to stop it, the chief breaks the wall and reaches the banner");
+        }
+
+        [Test]
         public void TwoGuards_BeatTwoOrcs_AndStandTheirGround()
         {
             RaidSystem raids = RaidWorld(new int3(24, Floor, 24));

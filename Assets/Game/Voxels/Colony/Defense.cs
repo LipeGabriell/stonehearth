@@ -253,6 +253,17 @@ namespace Hearth.Village
         public static float RaiderDefense(RaiderKind k) => k == RaiderKind.Chief ? 2f : k == RaiderKind.Captor ? 1.5f : 1f;
         public static float RaiderHealth(RaiderKind k) => k == RaiderKind.Chief ? 30f : k == RaiderKind.Captor ? 14f : 10f;
 
+        /// <summary>Is there a clear line from a fighter's eyes to a raider's chest? Walls, ground and
+        /// roofs in between block blows and shots alike.</summary>
+        public static bool Sees(ref VoxelReader world, float3 fighter, float3 raider)
+        {
+            float3 from = fighter + new float3(0f, 2.2f, 0f), to = raider + new float3(0f, 1.5f, 0f);
+            int steps = (int)math.ceil(math.distance(from, to) * 2f);
+            for (int i = 1; i < steps; i++)
+                if (world.IsSolid((int3)math.floor(math.lerp(from, to, i / (float)steps)))) return false;
+            return true;
+        }
+
         /// <summary>Damage a second from an attack on a defence.</summary>
         public static float Hit(float attack, float defense) => attack * 2f / (1f + defense);
 
@@ -275,10 +286,13 @@ namespace Hearth.Village
         /// <summary>How long a digger takes to open a block: wood soon, stone slowly.</summary>
         public static float DigSeconds(ushort block) => block switch
         {
-            BlockIds.Planks or BlockIds.DarkWood or BlockIds.Log or BlockIds.Scaffold => 3f,
-            BlockIds.Dirt or BlockIds.Grass or BlockIds.Sand => 2f,
-            _ => 9f,
+            BlockIds.Planks or BlockIds.DarkWood or BlockIds.Log or BlockIds.Scaffold => 12f,
+            BlockIds.Dirt or BlockIds.Grass or BlockIds.Sand => 8f,
+            _ => 36f,
         };
+
+        /// <summary>How many times longer anyone but a digger takes to break through.</summary>
+        public const float UnskilledDigging = 4f;
     }
 
     public static class Defense
@@ -792,6 +806,8 @@ namespace Hearth.Village
         /// <summary>Archers on watch at a post: how much farther their bows reach from up there.</summary>
         readonly Dictionary<Entity, float> _watchReach = new Dictionary<Entity, float>();
         readonly List<(float3 at, PartKind kind)> _engines = new List<(float3, PartKind)>();
+        readonly List<int> _aim = new List<int>(), _engineAim = new List<int>();
+        readonly List<bool> _better = new List<bool>();
 
         /// <summary>The raiders walk in from the camp's side, at the edge of what the village sees.</summary>
         public bool SpawnRaid(in OrcCamp camp, int3 banner, in RaidWarning w)
@@ -915,14 +931,14 @@ namespace Hearth.Village
             if (q.IsEmpty)
             {
                 CleanUpRaidEdits(colony);
-                _toldOfWreckage = false;
+                _toldOfWreckage = false; _toldOfBreach = false;
                 return;
             }
             using NativeArray<Entity> raiders = q.ToEntityArray(Allocator.Temp);
             bool hasActiveRaid = false;
             foreach (Entity re in raiders)
                 if (!em.HasComponent<OrcPatrol>(re)) { hasActiveRaid = true; break; }
-            if (!hasActiveRaid) { CleanUpRaidEdits(colony); _toldOfWreckage = false; }
+            if (!hasActiveRaid) { CleanUpRaidEdits(colony); _toldOfWreckage = false; _toldOfBreach = false; }
             VoxelReader world = VoxelReader.Create(em);
             world.Barred = true;
             var fighters = new List<(Entity v, float3 at, Profession p, Equipment gear)>();
@@ -958,41 +974,83 @@ namespace Hearth.Village
                 if (f.p == Profession.Archer && Lookouts.OnWatch(em, f.v, out int3 post))
                     _watchReach[f.v] = Lookouts.ReachBonus(Lookouts.Height(ref world, post));
 
-            foreach (Entity e in raiders)
+            // Each fighter fights one raider at a time: the nearest within reach that it can see.
+            // Each engine likewise shoots at the nearest in its range.
+            _aim.Clear();
+            _better.Clear();
+            _engineAim.Clear();
+            var spots = new NativeArray<float3>(raiders.Length, Allocator.Temp);
+            for (int i = 0; i < raiders.Length; i++) spots[i] = em.GetComponentData<Raider>(raiders[i]).Position;
+            foreach (var f in fighters)
             {
+                bool better = em.GetComponentData<Villager>(f.v).IronSword;
+                float reach = Combat.Reach(f.p, better) + (_watchReach.TryGetValue(f.v, out float up) ? up : 0f);
+                int aim = -1;
+                float nearest = reach;
+                for (int i = 0; i < spots.Length; i++)
+                {
+                    float d = math.distance(f.at, spots[i]);
+                    if (d > nearest || !Combat.Sees(ref world, f.at, spots[i])) continue;
+                    nearest = d;
+                    aim = i;
+                }
+                _aim.Add(aim);
+                _better.Add(better);
+            }
+            foreach (var (at, kind) in _engines)
+            {
+                int aim = -1;
+                float nearest = Combat.EngineReach(kind);
+                for (int i = 0; i < spots.Length; i++)
+                {
+                    float d = math.distance(at, spots[i]);
+                    if (d > nearest || d < Combat.EngineMinReach(kind)) continue;
+                    nearest = d;
+                    aim = i;
+                }
+                _engineAim.Add(aim);
+            }
+            spots.Dispose();
+
+            for (int index = 0; index < raiders.Length; index++)
+            {
+                Entity e = raiders[index];
                 Raider r = em.GetComponentData<Raider>(e);
                 float3 before = r.Position;
                 r.Moving = false;
                 bool stunned = now < r.StunnedUntil;
 
-                // The fight: every fighter in reach hits; the raider hits back those in melee reach.
+                // The fight: the fighters aiming at it hit; it hits back the nearest one in melee reach.
                 bool hurt = false, engaged = false;
-                foreach (var f in fighters)
+                int facing = -1;
+                float facingAt = Combat.MeleeReach;
+                for (int fi = 0; fi < fighters.Count; fi++)
                 {
-                    float reach = Combat.Reach(f.p, em.GetComponentData<Villager>(f.v).IronSword) + (_watchReach.TryGetValue(f.v, out float up) ? up : 0f);
+                    var f = fighters[fi];
                     float d = math.distance(f.at, r.Position);
                     if (!Combat.Ranged(f.p) && d <= Combat.HoldReach) engaged = true; // held by the guard coming at it
-                    if (d > reach) continue;
-                    r.Health -= Combat.Hit(Combat.Attack(f.p, em.GetComponentData<Villager>(f.v).IronSword), Combat.RaiderDefense(r.Kind)) * dt;
+                    if (_aim[fi] != index) continue;
+                    r.Health -= Combat.Hit(Combat.Attack(f.p, _better[fi]), Combat.RaiderDefense(r.Kind)) * dt;
                     r.StruckBy = f.v;
                     hurt = true;
-                    if (!stunned && d <= Combat.MeleeReach && em.Exists(f.v) && !em.HasComponent<KnockedOut>(f.v))
-                    {
-                        FaceAndStrike(ref r, f.at, now);
-                        engaged = true; // a fighter on it in melee: it stands and fights
-                        VillagerNeeds n = em.GetComponentData<VillagerNeeds>(f.v);
-                        Villager fv = em.GetComponentData<Villager>(f.v);
-                        n.Health -= Combat.WoundRate(Combat.RaiderAttack(r.Kind), Combat.Defense(f.p, f.gear), fv.Stats.MaxHealth) * dt;
-                        if (n.Health <= 0.1f) { n.Health = 0.1f; em.SetComponentData(f.v, n); Defense.KnockDown(em, f.v, now); }
-                        else em.SetComponentData(f.v, n);
-                    }
+                    if (d <= facingAt && em.Exists(f.v) && !em.HasComponent<KnockedOut>(f.v)) { facingAt = d; facing = fi; }
                 }
-                // The engines shoot at what comes within their reach.
-                foreach (var (at, kind) in _engines)
+                if (!stunned && facing >= 0)
                 {
-                    float d = math.distance(at, r.Position);
-                    if (d > Combat.EngineReach(kind) || d < Combat.EngineMinReach(kind)) continue;
-                    r.Health -= Combat.Hit(Combat.EngineAttack(kind), Combat.RaiderDefense(r.Kind)) * dt;
+                    var f = fighters[facing];
+                    FaceAndStrike(ref r, f.at, now);
+                    engaged = true; // a fighter on it in melee: it stands and fights
+                    VillagerNeeds n = em.GetComponentData<VillagerNeeds>(f.v);
+                    Villager fv = em.GetComponentData<Villager>(f.v);
+                    n.Health -= Combat.WoundRate(Combat.RaiderAttack(r.Kind), Combat.Defense(f.p, f.gear), fv.Stats.MaxHealth) * dt;
+                    if (n.Health <= 0.1f) { n.Health = 0.1f; em.SetComponentData(f.v, n); Defense.KnockDown(em, f.v, now); }
+                    else em.SetComponentData(f.v, n);
+                }
+                // The engines aiming at it shoot.
+                for (int ei = 0; ei < _engines.Count; ei++)
+                {
+                    if (_engineAim[ei] != index) continue;
+                    r.Health -= Combat.Hit(Combat.EngineAttack(_engines[ei].kind), Combat.RaiderDefense(r.Kind)) * dt;
                     hurt = true;
                 }
                 // No fighter at hand: it hits whoever else stands within reach.
@@ -1292,7 +1350,8 @@ namespace Hearth.Village
                     _goals.Add(banner);
                     r.RepathAt = now + 3.0;
                     r.HasGate = false;
-                    if (!FindPath(r.Feet, ref world, steps, ref r) && !ToTheGate(ref world, steps, ref r))
+                    if (!FindPath(r.Feet, ref world, steps, ref r) && !ToTheGate(ref world, steps, ref r)
+                        && !BreakIn(ref r, banner, 3f, ref world) && !ComeCloser(ref r, banner, steps, ref world))
                     {
                         r.State = RaiderState.Flee;
                         r.HasPath = false;
@@ -1449,7 +1508,7 @@ namespace Hearth.Village
                     Nav.WorkSpots(ref world, destination, _goals);
                     _goals.Add(destination);
                     if (!FindPath(r.Feet, ref world, steps, ref r) && !ToTheGate(ref world, steps, ref r)
-                        && !BreakIn(ref r, destination, dt, ref world))
+                        && !BreakIn(ref r, destination, 4f, ref world) && !ComeCloser(ref r, destination, steps, ref world))
                     {
                         r.State = RaiderState.Flee;
                         r.HasPath = false;
@@ -1478,6 +1537,22 @@ namespace Hearth.Village
                 else { r.Position += d / dist * budget; budget = 0f; }
                 if (math.lengthsq(d.xz) > 1e-6f) r.Heading = math.atan2(d.x, d.z);
             }
+        }
+
+        /// <summary>No way in and no wall within arm's reach yet: it walks as near the target as it
+        /// can get, along the line between them, and breaks in from there.</summary>
+        bool ComeCloser(ref Raider r, int3 target, DynamicBuffer<RaiderStep> steps, ref VoxelReader world)
+        {
+            float2 back = math.normalizesafe((float2)(r.Feet.xz - target.xz));
+            float far = math.distance((float2)r.Feet.xz, (float2)target.xz);
+            for (int tries = 0, d = 3; tries < 8 && d < far - 2f; tries++, d += 3)
+            {
+                if (!Nav.TryStandNear(ref world, target.xz + (int2)math.round(back * d), target.y, 3, out int3 near)) continue;
+                _goals.Clear();
+                _goals.Add(near);
+                if (FindPath(r.Feet, ref world, steps, ref r)) return true;
+            }
+            return false;
         }
 
         /// <summary>No way round: is there one through a door or gate? Then it walks up to the first
@@ -1610,55 +1685,73 @@ namespace Hearth.Village
 
         /// <summary>No way to the pile: a climber sets a ladder against the wall in its way, a digger
         /// opens it (wood quickly, stone slowly). False when this raider cannot.</summary>
-        bool BreakIn(ref Raider r, int3 target, float dt, ref VoxelReader world)
+        bool BreakIn(ref Raider r, int3 target, float seconds, ref VoxelReader world)
         {
-            if (r.Kind != RaiderKind.Climber && r.Kind != RaiderKind.Digger) return false;
             EntityManager em = EntityManager;
-            // The first built block between it and the target, at body height.
+            // The first built block between it and the target, at body height. With none, and the
+            // target on its own level, whatever ground stands in the way: nothing seals a village in.
             float3 dir = math.normalizesafe((float3)(target - r.Feet) * new float3(1, 0, 1));
             int3 wall = default;
             bool found = false;
-            for (int step = 1; step <= 6 && !found; step++)
+            for (int pass = 0; pass < 2 && !found; pass++)
             {
-                int3 c = (int3)math.floor(r.Position + dir * step);
-                for (int h = 0; h < 2; h++)
+                if (pass == 1 && math.abs(target.y - r.Feet.y) > 2) break;
+                for (int step = 1; step <= 6 && !found; step++)
                 {
-                    int3 v = new int3(c.x, r.Feet.y + h, c.z);
-                    if (world.IsSolid(v) && !Exploration.IsNaturalGround(world.Block(v))) { wall = v; found = true; break; }
+                    int3 c = (int3)math.floor(r.Position + dir * step);
+                    for (int h = 0; h < CharacterScale.BodyCells; h++)
+                    {
+                        int3 v = new int3(c.x, r.Feet.y + h, c.z);
+                        if (world.IsSolid(v) && (pass == 1 || !Exploration.IsNaturalGround(world.Block(v)))) { wall = v; found = true; break; }
+                    }
                 }
             }
             if (!found) return false;
             DynamicBuffer<VoxelEditRequest> edits = em.GetBuffer<VoxelEditRequest>(SystemAPI.GetSingletonEntity<VoxelWorldState>());
-            if (r.Kind == RaiderKind.Digger)
+            if (r.Kind == RaiderKind.Climber)
             {
-                r.WorkTimer += 4f; // time since the last try (it retries every four seconds)
-                if (r.WorkTimer < Combat.DigSeconds(world.Block(wall))) return true;
-                r.WorkTimer = 0f;
-                edits.Add(new VoxelEditRequest { Voxel = wall, Block = BlockIds.Air });
-                if (world.IsSolid(wall + new int3(0, 1, 0)) && !Exploration.IsNaturalGround(world.Block(wall + new int3(0, 1, 0))))
-                    edits.Add(new VoxelEditRequest { Voxel = wall + new int3(0, 1, 0), Block = BlockIds.Air });
-                return true;
+                // A ladder up the wall's face, on its own side.
+                int top = wall.y;
+                while (top < wall.y + 8 && world.IsSolid(new int3(wall.x, top + 1, wall.z))) top++;
+                int3 face = wall - (int3)math.round(dir);
+                face.y = r.Feet.y;
+                Entity colony = Colony.Ensure(em);
+                if (!em.HasBuffer<RaidEdit>(colony))
+                {
+                    em.AddBuffer<RaidEdit>(colony);
+                    edits = em.GetBuffer<VoxelEditRequest>(SystemAPI.GetSingletonEntity<VoxelWorldState>());
+                }
+                int rungs = 0;
+                for (int y = face.y; y <= top + 1; y++)
+                {
+                    var v = new int3(face.x, y, face.z);
+                    if (world.Block(v) != BlockIds.Air) continue;
+                    edits.Add(new VoxelEditRequest { Voxel = v, Block = BlockIds.Ladder });
+                    em.GetBuffer<RaidEdit>(colony).Add(new RaidEdit { Voxel = v });
+                    rungs++;
+                }
+                if (rungs > 0) return true;
+                // The ladder is up and there is still no way: it breaks through like the rest.
             }
-            // Climber: a ladder up the wall's face, on its own side.
-            int top = wall.y;
-            while (top < wall.y + 8 && world.IsSolid(new int3(wall.x, top + 1, wall.z))) top++;
-            int3 face = wall - (int3)math.round(dir);
-            face.y = r.Feet.y;
-            Entity colony = Colony.Ensure(em);
-            if (!em.HasBuffer<RaidEdit>(colony))
+            // Everyone breaks walls; the digger several times faster. Wood gives way long before stone.
+            if (!_toldOfBreach)
             {
-                em.AddBuffer<RaidEdit>(colony);
-                edits = em.GetBuffer<VoxelEditRequest>(SystemAPI.GetSingletonEntity<VoxelWorldState>());
+                _toldOfBreach = true;
+                ColonyLog.Attack(em, "Os orcs estão derrubando a muralha!", wall);
             }
-            for (int y = face.y; y <= top + 1; y++)
+            r.WorkTimer += seconds; // time since the last try
+            if (r.WorkTimer < Combat.DigSeconds(world.Block(wall)) * (r.Kind == RaiderKind.Digger ? 1f : Combat.UnskilledDigging)) return true;
+            r.WorkTimer = 0f;
+            // A doorway its whole body fits through.
+            for (int h = 0; h < CharacterScale.BodyCells; h++)
             {
-                var v = new int3(face.x, y, face.z);
-                if (world.Block(v) != BlockIds.Air) continue;
-                edits.Add(new VoxelEditRequest { Voxel = v, Block = BlockIds.Ladder });
-                em.GetBuffer<RaidEdit>(colony).Add(new RaidEdit { Voxel = v });
+                var v = new int3(wall.x, r.Feet.y + h, wall.z);
+                if (world.IsSolid(v)) edits.Add(new VoxelEditRequest { Voxel = v, Block = BlockIds.Air });
             }
             return true;
         }
+
+        bool _toldOfBreach;
 
         /// <summary>When the raid is over, the raiders' ladders come down.</summary>
         void CleanUpRaidEdits(Entity colony)

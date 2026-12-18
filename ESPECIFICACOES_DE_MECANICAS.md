@@ -96,7 +96,14 @@ Nos testes: um grupo "tudo" para rodar em segundo plano, um grupo por domínio, 
 - **Fundeiro e Besteiro deixam de ser ofícios.** A funda vira a arma da milícia; a besta vira equipamento do Arqueiro especialista (mais dano e alcance, cadência menor).
 - **Milícia.** Um sino convoca os civis com Coragem ≥ 50; pegam funda ou lança no estoque, defendem e voltam ao trabalho quando o sino para. Convocar custa um pensamento ruim nos convocados e a produção parada.
 - **Muralha que defende.** Portão e porta bloqueiam facções inimigas (base B3). Cada bloco e portão tem resistência pelo material: madeira cede a machado, pedra só a escavador ou aríete. Escalador e escavador viram a contramedida legível: matar quem carrega a escada interrompe a escalada.
-- **Máquinas de cerco** precisam de um Engenheiro operando cada uma, fisicamente.
+- **Máquinas de cerco são operadas à mão** (decidido em 18/12). Vale a regra geral do jogo: nada funciona sem um aldeão fisicamente no lugar.
+  - **Balista:** um operador, que recarrega e atira. Mira sozinha num inimigo por vez, com linha de visão.
+  - **Catapulta:** dois operadores, um que recarrega e um que atira. O jogador clica nela, escolhe **Escolher alvo** e marca uma área no chão dentro do alcance (4 a 16 blocos); ela bate sempre ali, em todos os que estiverem na área, sem precisar de linha de visão. Sem alvo marcado não atira, e só atira quando há inimigo na área.
+  - **Recarga depende de quem recarrega:** quanto mais Músculo, mais rápido.
+  - **Qualquer aldeão pode operar** (decidido em 18/12). Um recém-chegado opera no nível básico.
+  - **Manejo se aprende operando.** Cada aldeão guarda experiência de manejo de máquinas, na mesma gaveta em que já guarda a de cada ofício; ela sobe ao operar e ao treinar na máquina em tempo de paz, e melhora recarga e pontaria. Experiência guardada de Arqueiro também ajuda na pontaria da balista.
+  - **O Engenheiro faz as máquinas e ensina.** Ele é quem constrói balista, catapulta e o resto da engenharia. Sem obra para fazer, vai até uma máquina com operador e ensina: quem treina ou opera com um engenheiro por perto aprende em dobro, pela regra de mentor que o treino já usa (8 blocos).
+  - Sem operador a postos, a máquina fica parada. O alvo da catapulta é salvo com a peça.
 - **Feridas.** Quem cai e é tratado volta com a vida máxima reduzida até descansar em leito de enfermaria. O remédio entra na fila sozinho.
 - **Lutador ganha XP lutando e treinando**, não cortando árvore.
 - **"Defender-se"** sai como botão sem custo. O aviso de ataque continua pausando e leva a câmera ao local.
