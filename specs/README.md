@@ -43,6 +43,7 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 16 | [H3-4-vivencia-e-familia.md](H3-4-vivencia-e-familia.md) | A implementar (independente; três marcas dependem de 3, 7 e 11; H3-3 usa a amizade na República) |
 | 17 | [H3-5-telas-de-gestao.md](H3-5-telas-de-gestao.md) | A implementar (gargalos, estoque e transporte dependem de 6; cada camada do mapa depende da mecânica que mostra) |
 | — | [HORIZONTE_4.md](HORIZONTE_4.md) | Lista prometido × entregue (referência); faltam os eventos mundiais |
+| 17a | [BASE-4-geracao-de-mundo.md](BASE-4-geracao-de-mundo.md) | A implementar antes de todo o Horizonte 4; os tamanhos podem entrar já com 0a |
 | 18 | [H4-1-cavernas-profundas.md](H4-1-cavernas-profundas.md) | A implementar (depende de 0a; a camada do mapa, de 17) |
 | 19 | [H4-2-alquimia.md](H4-2-alquimia.md) | A implementar (depende de 18; o tônico de febre, de 11) |
 | 20 | [H4-3-montanhas-congeladas.md](H4-3-montanhas-congeladas.md) | A implementar (o frio como regra é independente; o resto depende de 0b, 5 e 19) |
@@ -125,6 +126,10 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | H4-6 | O dragão pode ser contornado sem luta? | Sim: oferenda de rebanho baixa a Ira; e o território dele afasta orcs e lobos. |
 | H4-6 | O dragão morre ou foge? | Com 25% de vida foge para sempre; só morre se não puder voar. Morto dá mais. |
 | H4-6 | Pote incendiário entra, tendo ficado "bomba" de fora da alquimia? | Sim, como munição de catapulta feita pelo Engenheiro; só queima madeira. |
+| BASE-4 | Que tamanhos de mundo? | Decidido em 18/12: 1 536, 2 304 e 3 072 blocos de lado, e todo mundo tem todas as regiões. |
+| BASE-4 | O jogador escolhe onde ficam as regiões? | Não: a planta sai da semente; ele escolhe só o lugar do estandarte, dentro do berço. |
+| BASE-4 | O Deserto é garantido? | Não: continua saindo do ruído, porque não tem conteúdo próprio. |
+| BASE-4 | A expedição ainda vai "além da borda"? | Não: viaja de verdade dentro do mundo, e o cartógrafo mapeia por onde passa. |
 | H1-1 | O primeiro ataque continua vindo por volta do dia 2 ou 3 para quem não faz nada? | Sim: o Alerta sobe sozinho um pouco por dia. |
 
 ## Ideias anotadas, ainda sem especificação

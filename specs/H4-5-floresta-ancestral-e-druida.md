@@ -1,6 +1,6 @@
 # H4-5 · Floresta ancestral e o Druida
 
-Depende de BASE-1 (criaturas só em área carregada), H4-2 (duas receitas) e do jeito de tratar em pessoa já usado com a bruxa (H4-4) e com os vizinhos (H3-2). O poder do Druida sobre terra corrompida usa H4-4; sem ela, esse poder fica desligado.
+Depende de BASE-4 (planta do mundo), BASE-1 (criaturas só em área carregada), H4-2 (duas receitas) e do jeito de tratar em pessoa já usado com a bruxa (H4-4) e com os vizinhos (H3-2). O poder do Druida sobre terra corrompida usa H4-4; sem ela, esse poder fica desligado.
 
 É a primeira magia do jogo. Valem as regras do horizonte: rara, ligada à região, sem tocar em máquina nem em oficina.
 
@@ -20,7 +20,7 @@ Não existe. Floresta densa é só mais árvores comuns (`StandKind`). Não há 
 
 ### Geração
 
-- **Bioma Floresta ancestral** (novo): clima temperado e úmido, terreno ondulado. Mundos Médio e Grande têm pelo menos uma, de 250 blocos de largura ou mais, a 35% ou mais do tamanho do mundo a partir do estandarte; o Pequeno pode não ter.
+- **Bioma Floresta ancestral** (novo): clima temperado e úmido, terreno ondulado. Todo mundo tem uma; posição e tamanho vêm da planta do mundo (BASE-4).
 - **Árvore ancestral:** tronco de 3 × 3 a 5 × 5 blocos, de 28 a 45 de altura, raízes expostas que formam arcos por onde se passa, copa em camadas largas. Blocos novos: **madeira ancestral** e **folha ancestral**, no estilo em blocos grandes e três tons. De 25 a 50 por floresta, a pelo menos 14 blocos uma da outra.
 - Entre elas, floresta comum densa, musgo no chão (cobertura nova), clareiras.
 - **Flor-da-lua** (planta nova): nas clareiras; brilha à noite (luz de raio 2, pela regra de H4-1).
@@ -198,8 +198,6 @@ Por floresta: Favor; conhecido ou não; árvores ancestrais derrubadas (ediçõe
 - Druida morre em forma de bicho: morre o aldeão.
 - Favor em Hostil com um aldeão no meio do rito: o rito falha.
 - Guardião fora por pacto e o Favor cai abaixo de 40: ele termina a luta e volta.
-- Duas florestas no mesmo mundo (só no Grande): Favor, pactos e Druida são de cada uma.
-- Mundo sem floresta ancestral: sem Druida; toras ancestrais, seiva e flor-da-lua só por comércio, e sem as receitas.
 
 ## Arte
 
@@ -207,7 +205,7 @@ Blocos: madeira e folha ancestrais, musgo. Flora: árvore ancestral em três por
 
 ## Aceite
 
-1. Em 30 sementes de mundo Médio há uma floresta ancestral de 250 blocos ou mais, com 25 a 50 árvores ancestrais, o círculo e a árvore-mãe.
+1. Em 30 sementes de cada tamanho há uma floresta ancestral do tamanho de BASE-4, com 25 a 50 árvores ancestrais, o círculo e a árvore-mãe.
 2. Derrubar uma árvore ancestral rende de 40 a 80 toras e tira 15 de Favor; de 2 a 4 galhos caídos aparecem por dia fora de Hostil.
 3. Em Arisca, um guardião derruba a ferramenta do lenhador sem tirar vida; em Hostil, ataca.
 4. Em Hostil, um aldeão dentro da floresta acaba "perdido" em poucas horas.

@@ -1,6 +1,6 @@
 # H4-6 · Vulcão, dragão e o Mago de Fogo
 
-Depende de BASE-1 e BASE-2, das máquinas de cerco (balista e catapulta, com o Engenheiro de H2-6), de H4-2 (o catalisador é feito na bancada) e de H4-1 (picareta de ferro para minerar o que é raro). A regra de calor conversa com o frio de H4-3. A madeira ancestral de H4-5 é a única que não queima.
+Depende de BASE-4 (planta do mundo), BASE-1 e BASE-2, das máquinas de cerco (balista e catapulta, com o Engenheiro de H2-6), de H4-2 (o catalisador é feito na bancada) e de H4-1 (picareta de ferro para minerar o que é raro). A regra de calor conversa com o frio de H4-3. A madeira ancestral de H4-5 é a única que não queima.
 
 É o topo do jogo. Três partes que podem ser feitas em ordem: **lava**, **vulcão e dragão**, **Mago de Fogo**.
 
@@ -76,8 +76,8 @@ A lava é desviada como a água: cavando canal. Não pode ser carregada.
 
 ### Geração
 
-- **Um vulcão** por mundo Médio ou Grande, a 45% ou mais do tamanho do mundo a partir do estandarte, longe do pântano e da floresta ancestral (300 blocos ou mais). O Pequeno não tem.
-- **Cone:** raio de 110 a 150 na base, de 70 a 100 de altura sobre o terreno em volta, de **basalto** (bloco novo) com faixas de **cinza** (bloco novo, solto como areia). Em volta, um anel de 60 blocos de terra de cinza, quase sem árvores.
+- **Um vulcão** por mundo, em todos os tamanhos; posição, base e separação dos outros lugares vêm da planta do mundo (BASE-4).
+- **Cone:** raio na base conforme o tamanho do mundo (110, 130 ou 150), de 70 a 100 de altura sobre o terreno em volta, de **basalto** (bloco novo) com faixas de **cinza** (bloco novo, solto como areia). Em volta, um anel de 60 blocos de terra de cinza, quase sem árvores.
 - **Cratera:** no topo, de 20 a 30 de raio, com um lago de lava e a boca permanente. Um lado da borda é mais baixo: dali desce um **rio de lava** que esfria e para a uns 80 blocos.
 - **Túneis de lava:** de 3 a 5 túneis largos (raio 4) que ligam a encosta ao interior. Um deles leva ao **ninho**.
 - **Ninho:** um salão de 30 de raio e 20 de altura sob a cratera, com chão de basalto, poças de lava e o **tesouro** num monte no centro.
@@ -121,7 +121,7 @@ Um por vulcão. Tem nome, sorteado por mundo.
 
 **Visto por todos.** Quando voa, o dragão é desenhado para o jogador de qualquer lugar em que a câmera esteja a até 400 blocos dele, sem precisar de um aldeão vendo. É a única exceção à regra de vista: ele é grande demais para passar despercebido.
 
-**Território:** 280 blocos em volta do vulcão, mostrado no mapa depois de visto.
+**Território:** 220, 280 ou 340 blocos em volta do vulcão, conforme o tamanho do mundo (BASE-4), mostrado no mapa depois de visto.
 
 **Dentro do território:**
 
@@ -240,7 +240,6 @@ Lava: o buffer de cada subchunk que a tem, as bocas e as ativas, células esfria
 - Balista de madeira no caminho do sopro: queima. Balista montada sobre pedra, atrás de mureta de pedra, com equipe de armadura de escamas ou atrás de muro, resiste.
 - Dragão vencido enquanto voava para atacar: o ataque acaba.
 - Mago sem lava por perto, com a vila longe do vulcão: o jogador precisa trazer lava por canal, ou manter o Mago num posto junto ao vulcão.
-- Mundo Pequeno: sem vulcão, dragão nem Mago. Obsidiana, enxofre e ferro negro só por comércio.
 - Druida em forma de coruja perto do dragão em voo: é atacada; é a única coisa que ataca a coruja.
 
 ## Arte
@@ -256,7 +255,7 @@ Blocos: basalto, cinza, obsidiana, crosta, ferro negro, cristal ígneo. Fluido: 
 5. Lava encontra água: obsidiana.
 6. Nenhum aldeão escolhe caminho por célula de lava.
 7. Fornalha a 2 blocos de lava funde sem carvão.
-8. Em 30 sementes de mundo Médio há um vulcão com cratera, lago de lava, de 3 a 5 túneis, ninho e de 8 a 14 cristais ígneos, a 300 blocos ou mais do pântano e da floresta.
+8. Em 30 sementes de cada tamanho há um vulcão com cratera, lago de lava, de 3 a 5 túneis, ninho e de 8 a 14 cristais ígneos, com a separação de BASE-4.
 9. Sem traje de salamandra, o aldeão perde vida no interior do vulcão; com ele, não.
 10. Dentro do território do dragão nenhuma patrulha orc entra em 20 dias de jogo; vencido o dragão, entram.
 11. O dragão dorme 3 dias e voa no quarto; sem presa selvagem, leva um animal de cercado.

@@ -144,6 +144,8 @@ Sem tela nova: motivo de bloqueio na peça, linha "Montada por … (+10% alcance
 
 ## Parte C · Expedição em grupo
 
+> **Mudado por BASE-4 (18/12):** com o mundo maior não existe mais "além da borda". O grupo viaja de verdade até 5 regiões além da última conhecida no rumo escolhido e volta; a duração é a da viagem mais meio dia no destino; não há `Away`. Onde este texto fala em borda, sumir e 2 dias fixos, vale BASE-4, Parte C. Papéis, provisões por dia, pilhas e perigo ficam como estão aqui.
+
 ### Decisão
 
 Quem mandar com o cartógrafo. Cada acompanhante traz mais e torna a viagem mais segura, mas fica dois dias sem trabalhar e sem defender a vila, e consome provisão.

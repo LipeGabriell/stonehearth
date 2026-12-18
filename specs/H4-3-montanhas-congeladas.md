@@ -1,6 +1,6 @@
 # H4-3 · Montanhas congeladas
 
-Depende de BASE-2 (viagem, para a nevasca e a tenda), H1-5 (matilha, para o lobo-das-neves) e H4-2 (uma receita). O posto na montanha usa H2-1. O frio como regra vale no mundo todo e pode ser feito antes do resto.
+Depende de BASE-4 (planta do mundo), BASE-2 (viagem, para a nevasca e a tenda), H1-5 (matilha, para o lobo-das-neves) e H4-2 (uma receita). O posto na montanha usa H2-1. O frio como regra vale no mundo todo e pode ser feito antes do resto.
 
 ## Decisão
 
@@ -86,7 +86,7 @@ Item novo, **Tenda** (Tecelão, 2 panos e 2 toras). Um grupo em viagem a leva (o
 
 ### Geração
 
-- **Maciço gelado:** região (`Regions`) em que 40% ou mais das colunas são de bioma Frio e a altura máxima passa de 81. Mundos Médio e Grande têm pelo menos um, a 35% ou mais do tamanho do mundo a partir do estandarte; se o ruído não der, o gerador sobe um maciço ali. O Pequeno pode não ter.
+- **Maciço gelado:** região (`Regions`) em que 40% ou mais das colunas são de bioma Frio e a altura máxima passa de 81. Todo mundo tem um; posição e tamanho vêm da planta do mundo (BASE-4).
 - **Gelo** (bloco novo): cobre lagos e rios do bioma Frio acima da altura 60, com 2 de espessura; paredões de gelo em encostas voltadas para o norte acima de 81.
 - **Cristal glacial** (bloco novo): veios pequenos, de 2 a 4 blocos, em rocha exposta acima de 90. De 2 a 5 veios por maciço.
 - **Prata rasa:** dentro de um maciço, a prata aparece a partir de 8 blocos de profundidade (no resto do mundo, de 36).
@@ -177,7 +177,6 @@ Calor de cada aldeão; roupa; nevasca em curso e a prevista; tendas armadas; por
 - Fogo apagado pela chuva ou falta de lenha: deixa de contar.
 - Lava (H4-6) conta como fogo aceso para o frio.
 - Lutador de colete que troca pelo casaco: perde o bônus de armadura; a ficha mostra a troca.
-- Mundo Pequeno sem maciço: gelo, cristal glacial e pele grossa só por comércio (as vilas vizinhas de clima frio os produzem).
 
 ## Arte
 

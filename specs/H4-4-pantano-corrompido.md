@@ -1,6 +1,6 @@
 # H4-4 · Pântano corrompido
 
-Depende de H4-2 (alquimia), H2-5 (doença e tratamento), H2-2 (o passadiço é uma peça de caminho) e BASE-1 (criaturas só em área carregada). A bruxa usa o que H3-2 criou para moradores com rosto.
+Depende de BASE-4 (planta do mundo), H4-2 (alquimia), H2-5 (doença e tratamento), H2-2 (o passadiço é uma peça de caminho) e BASE-1 (criaturas só em área carregada). A bruxa usa o que H3-2 criou para moradores com rosto.
 
 ## Decisão
 
@@ -18,7 +18,7 @@ Não existe pântano, lama, corrupção nem nada parecido. Biomas: Temperado, De
 
 ### Geração
 
-- **Bioma Pântano** (novo): baixadas com umidade alta (acima de 0,72) e altura de até 4 blocos acima do nível do mar. Mundos Médio e Grande têm pelo menos um, de 200 blocos de largura ou mais, a 35% ou mais do tamanho do mundo a partir do estandarte; o Pequeno pode não ter.
+- **Bioma Pântano** (novo): baixadas com umidade alta (acima de 0,72) e altura de até 4 blocos acima do nível do mar. Todo mundo tem um; posição e tamanho vêm da planta do mundo (BASE-4).
 - Terreno quase plano: **lama** (bloco novo) com poças de água parada de 1 bloco de fundura cobrindo um terço da área, e ilhotas de terra firme.
 - Flora: **salgueiro-do-brejo** (árvore nova, baixa e larga, em blocos, três tons) e **junco** na beira d'água.
 - Neblina baixa permanente dentro do bioma (a névoa de tempo fechado, mais fraca).
@@ -178,7 +178,7 @@ Por pântano: raio da mancha; estado de cada raiz (viva, cortada, quando rebrota
 - Grupo cortando raiz se retira no meio: o corte feito fica por 1 dia e depois se desfaz.
 - Coração morto com afogados de pé: caem na hora.
 - Aldeão com podridão e sem curandeiro: vale a regra da febre (qualquer morador trata, valendo meio tratamento).
-- A bruxa é a única do mundo; se o pântano não existir (mundo Pequeno), as receitas do pântano são vendidas, como tábuas, por uma vila vizinha de clima úmido.
+- A bruxa é a única do mundo.
 - Água contaminada que o jogador desvia por canal para fora da mancha: fora dela, a água é limpa; a contaminação é do lugar, não da água.
 - Carroça em passadiço quebrado: para, com o motivo.
 
@@ -188,7 +188,7 @@ Blocos: lama, lama corrompida, relva morta, turfa, teia. Flora: salgueiro-do-bre
 
 ## Aceite
 
-1. Em 30 sementes de mundo Médio há um pântano de 200 blocos ou mais, com um coração, três raízes a cerca de 25 blocos dele e a mancha de raio 40.
+1. Em 30 sementes de cada tamanho há um pântano do tamanho de BASE-4, com um coração, três raízes a cerca de 25 blocos dele e a mancha de raio 40.
 2. Aldeão anda mais devagar na lama; a carroça não entra; sobre passadiço, entra.
 3. Sangrar um salgueiro dá 1 resina a cada 2 dias e a árvore fica de pé.
 4. A mancha tem raio 45 depois de 10 dias, e para em 30 blocos além do pântano.

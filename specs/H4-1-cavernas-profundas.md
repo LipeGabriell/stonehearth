@@ -48,7 +48,7 @@ Uma segunda camada de salões, em `Karst.cs`, com grade própria:
 | Cogumelo comum | Como hoje, também nos profundos | |
 | Estalactite (`Dripstone`) | Como hoje | |
 | **Ninho** de rastejantes (bloco novo, 2 × 2) | No ponto do salão mais longe da fenda | 1 por salão profundo, em 70% deles |
-| **Ruína** | Ver Parte D | Em 1 de cada 4 salões profundos |
+| **Ruína** | Ver Parte D | Número fixo por mundo (6, 8 ou 10), cada uma num salão diferente: BASE-4 |
 
 O minério continua vindo de `Geology.cs`, sem mudança; ouro e prata já ficam nessa profundidade.
 
@@ -219,7 +219,7 @@ Blocos: cristal (3 tons, facetado em blocos, brilha), cogumelo luminoso, ninho, 
 7. Ninho destruído: a contagem de rastejantes do salão não sobe mais.
 8. Picareta comum não minera cristal, e o bloco diz o motivo; a de ferro minera.
 9. Abrir a porta da ruína acorda a sentinela; ela não sai do salão; morta, deixa o coração de pedra.
-10. A primeira tábua levada ao estoque libera o lampião de cristal; a segunda, a bancada de alquimia; a sétima ruína só tem relíquia.
+10. A primeira tábua levada ao estoque libera o lampião de cristal; a segunda, a bancada de alquimia; da sétima ruína em diante só há relíquia.
 11. Relíquia no pedestal soma 30 pontos ao rank.
 12. Com o salão descarregado e recarregado, o número de rastejantes, o ninho e a sentinela são os mesmos.
 13. Custo: a conta de luz, com 40 fontes num salão, não passa de 0,3 ms no quadro em que é refeita.
