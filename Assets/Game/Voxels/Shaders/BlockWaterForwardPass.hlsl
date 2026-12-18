@@ -6,6 +6,7 @@
 #include "Packages/com.unity.render-pipelines.universal/Shaders/SimpleLitInput.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DistanceFog.hlsl"
+#include "HearthFog.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/Shaders/SimpleLitFeatures.hlsl"
 
@@ -353,7 +354,8 @@ void LitPassFragmentSimple(
     HearthWater(input.positionWS, inputData.normalWS, color);
     half lit = input.dark < 0.5 ? 1.0 : input.dark < 1.5 ? 0.6 : input.dark < 2.5 ? 0.33 : 0.12;
     color.rgb *= max(lit, _CaveLightFloor);
-    color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS));
+    // The fog at the edge of what is drawn, or the weather's, whichever is thicker (HearthFog.hlsl).
+    color.rgb = ClampExposed(inputData.preExposureMultiplier * HearthMixFog(color.rgb, input.positionWS, input.positionCS));
 #if defined(_TRANSPARENT_RECEIVE_FOG)
     if (IsSurfaceTypeTransparent())
         color.rgb = MixVolumetricFog(color.rgb, color.a, _Blend, UseAlphaPremultiply(), input.positionCS);

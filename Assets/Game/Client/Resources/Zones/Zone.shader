@@ -24,7 +24,9 @@ Shader "Hearth/Zone"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Assets/Game/Voxels/Shaders/HearthFog.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
             float4 _Color;
@@ -35,12 +37,13 @@ Shader "Hearth/Zone"
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; float4 sides : TEXCOORD1; float2 cell : TEXCOORD2; };
-            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float4 sides : TEXCOORD1; float2 cell : TEXCOORD2; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float4 sides : TEXCOORD1; float2 cell : TEXCOORD2; float3 positionWS : TEXCOORD3; };
 
             Varyings Vert(Attributes v)
             {
                 Varyings o;
-                o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
+                o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
+                o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.uv = v.uv;
                 o.sides = v.sides;
                 o.cell = v.cell;
@@ -56,9 +59,11 @@ Shader "Hearth/Zone"
                     float4 d = float4(i.cell, 1.0 - i.cell) + (1.0 - i.sides); // left, near, right, far
                     edge = min(min(d.x, d.y), min(d.z, d.w));
                 }
-                if (edge < _Edge) return half4(_Color.rgb, _Color.a);
+                // A mark on the ground: it goes into the fog with the ground under it.
+                half3 colour = HearthMixFog(_Color.rgb, i.positionWS, i.positionCS);
+                if (edge < _Edge) return half4(colour, _Color.a);
                 float checker = fmod(floor(p.x) + floor(p.y), 2.0);
-                return half4(_Color.rgb, lerp(_Fill.x, _Fill.y, checker));
+                return half4(colour, lerp(_Fill.x, _Fill.y, checker));
             }
             ENDHLSL
         }

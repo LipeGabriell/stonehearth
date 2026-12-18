@@ -62,10 +62,9 @@ namespace Hearth.Client
                 if (Camera != null) Camera.clearFlags = CameraClearFlags.Skybox;
             }
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.fog = true;
+            // Unity's fog is the weather's only (fog days); the edge of what is drawn has its own (EdgeFog).
+            RenderSettings.fog = false;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogStartDistance = 140f;
-            RenderSettings.fogEndDistance = 420f;
         }
 
         void LateUpdate()
@@ -91,11 +90,12 @@ namespace Hearth.Client
             s_snap = false;
             Snow = Mathf.MoveTowards(Snow, snowing ? 1f : 0f, Mathf.Max(Time.deltaTime, 0.001f) * 0.2f * ease);
             Fog = Mathf.MoveTowards(Fog, foggy ? 1f : 0f, Mathf.Max(Time.deltaTime, 0.001f) * 0.15f * ease);
-            // Fog closes the view in; the clear day's haze stays far off.
-            // The haze sits where the loaded world ends (the view distance), so its edge never shows.
-            float reach = GameSettings.ViewRadius / 6f;
-            RenderSettings.fogStartDistance = Mathf.Lerp(140f * reach, 25f, Fog);
-            RenderSettings.fogEndDistance = Mathf.Lerp(420f * reach, 130f, Fog);
+            // A fog day closes the view in, by distance from the eye; a clear day has none of it
+            // (the edge of what is drawn fades on its own: EdgeFog). The shaders take the thicker.
+            RenderSettings.fog = Fog > 0f;
+            float clear = Camera != null ? Camera.farClipPlane : FogRules.WeatherClearReach;
+            RenderSettings.fogStartDistance = Mathf.Lerp(clear, FogRules.WeatherStart, Fog);
+            RenderSettings.fogEndDistance = Mathf.Lerp(clear, FogRules.WeatherEnd, Fog);
             // Rain eases in and out over a few seconds: greyer sky, softer light, drops falling.
             // A storm pours harder than a shower.
             Rain = Mathf.MoveTowards(Rain, raining ? (stormy ? 1.6f : 1f) : 0f, Mathf.Max(Time.deltaTime, 0.001f) * 0.25f * ease);

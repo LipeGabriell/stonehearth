@@ -17,7 +17,9 @@ Shader "Hearth/Building Plan"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Assets/Game/Voxels/Shaders/HearthFog.hlsl"
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
             CBUFFER_START(UnityPerMaterial)
@@ -29,11 +31,13 @@ Shader "Hearth/Building Plan"
                 float3 local : TEXCOORD0;
                 half3 normal : TEXCOORD1;
                 float2 uv : TEXCOORD2;
+                float3 world : TEXCOORD3;
             };
             Output Vert(float3 pos : POSITION, half3 normal : NORMAL, float2 uv : TEXCOORD0)
             {
                 Output o;
-                o.position = TransformObjectToHClip(pos);
+                o.world = TransformObjectToWorld(pos);
+                o.position = TransformWorldToHClip(o.world);
                 o.local = pos;
                 o.normal = normal;
                 o.uv = uv;
@@ -48,7 +52,7 @@ Shader "Hearth/Building Plan"
                 float width = max(0.001, fwidth(stripe));
                 float hatch = (1 - smoothstep(0.035, 0.035 + width, abs(frac(stripe) - 0.5))) * saturate(1 - width * 4);
                 half3 surface = material * light;
-                return half4(lerp(surface, half3(1,1,1), hatch * _Hatching), 1);
+                return half4(HearthMixFog(lerp(surface, half3(1,1,1), hatch * _Hatching), i.world, i.position), 1);
             }
             ENDHLSL
         }

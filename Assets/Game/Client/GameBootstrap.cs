@@ -75,6 +75,7 @@ namespace Hearth.Client
             ambience.Camera = _camera;
             gameObject.AddComponent<WaterFx>().Camera = _camera;
             gameObject.AddComponent<Clouds>().Camera = _camera;
+            gameObject.AddComponent<EdgeFog>().Camera = _camera;
             gameObject.AddComponent<Lightning>().Camera = _camera;
             gameObject.AddComponent<Precipitation>().Camera = _camera;
             gameObject.AddComponent<WindFx>().Camera = _camera;

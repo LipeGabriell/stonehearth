@@ -32,6 +32,7 @@ Shader "Hearth/Precipitation"
             #pragma fragment Frag
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Assets/Game/Voxels/Shaders/HearthFog.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
             float4 _Color;
@@ -49,7 +50,7 @@ Shader "Hearth/Precipitation"
             // position: the corner of a unit box (each axis -0.5 or 0.5); uv: the drop's x, z and
             // phase (0..1), and the share of the amount from which it falls (0..1).
             struct Attributes { float4 positionOS : POSITION; float4 drop : TEXCOORD0; };
-            struct Varyings { float4 positionCS : SV_POSITION; float fog : TEXCOORD0; float shade : TEXCOORD1; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float shade : TEXCOORD1; };
 
             Varyings Vert(Attributes v)
             {
@@ -74,7 +75,7 @@ Shader "Hearth/Precipitation"
                 shown *= step(_Near * _Near, dot(toEye, toEye));
                 float3 world = float3(x, y, z) + v.positionOS.xyz * _Size.xyz * shown;
                 o.positionCS = TransformWorldToHClip(world);
-                o.fog = ComputeFogFactor(o.positionCS.z);
+                o.positionWS = world;
                 // Lighter on top, a touch darker below: a box, not a flat sticker.
                 o.shade = v.positionOS.y > 0 ? 1.0 : 0.82;
                 return o;
@@ -83,7 +84,7 @@ Shader "Hearth/Precipitation"
             half4 Frag(Varyings i) : SV_Target
             {
                 float3 col = _Color.rgb * i.shade;
-                return half4(MixFog(col, i.fog), 1.0);
+                return half4(HearthMixFog(col, i.positionWS, i.positionCS), 1.0);
             }
             ENDHLSL
         }

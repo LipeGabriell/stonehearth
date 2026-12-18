@@ -27,7 +27,9 @@ Shader "Hearth/OutlineShell"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Assets/Game/Voxels/Shaders/HearthFog.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
             float4 _Color;
@@ -36,7 +38,7 @@ Shader "Hearth/OutlineShell"
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
-            struct Varyings { float4 positionCS : SV_POSITION; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; };
 
             Varyings Vert(Attributes v)
             {
@@ -45,11 +47,12 @@ Shader "Hearth/OutlineShell"
                 float3 normal = TransformObjectToWorldNormal(v.normalOS);
                 float3 away = world - _Center.xyz;
                 float3 dir = normalize(normalize(away + float3(0, 1e-4, 0)) + normal);
-                o.positionCS = TransformWorldToHClip(world + dir * _Width);
+                o.positionWS = world + dir * _Width;
+                o.positionCS = TransformWorldToHClip(o.positionWS);
                 return o;
             }
 
-            half4 Frag(Varyings i) : SV_Target { return half4(_Color.rgb, 1); }
+            half4 Frag(Varyings i) : SV_Target { return half4(HearthMixFog(_Color.rgb, i.positionWS, i.positionCS), 1); }
             ENDHLSL
         }
     }
