@@ -133,7 +133,7 @@ namespace Hearth.Voxels
                     int3 coord = VoxelMath.FloorDiv(n, config.SubchunkSize);
                     if (!done.Add(coord)) continue;
                     if (!state.LoadedSubchunks.TryGetValue(coord, out Entity e)) continue;
-                    if (em.HasComponent<MeshDirty>(e)) em.SetComponentEnabled<MeshDirty>(e, true);
+                    SubchunkDirty.MarkMesh(em, e);
                 }
             }
             done.Dispose();

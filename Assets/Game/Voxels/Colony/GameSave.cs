@@ -816,7 +816,7 @@ namespace Hearth.Village
                 {
                     foreach (V3 region in dto.explored) state.Explored.Add(region.I);
                     foreach (var pair in state.LoadedSubchunks)
-                        if (em.HasComponent<MeshDirty>(pair.Value)) em.SetComponentEnabled<MeshDirty>(pair.Value, true);
+                        SubchunkDirty.MarkMesh(em, pair.Value); // only data: no mesh to redo
                 }
             }
             DynamicBuffer<HarvestOrder> harvest = em.GetBuffer<HarvestOrder>(colony);

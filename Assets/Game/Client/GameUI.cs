@@ -1409,10 +1409,21 @@ namespace Hearth.Client
             _fpsTime += dt;
             _fpsWorst = Mathf.Max(_fpsWorst, dt);
             if (_fpsTime < 0.5f) return;
-            _fps.text = $"{_fpsFrames / _fpsTime:0} FPS · pior {_fpsWorst * 1000f:0} ms";
+            _fps.text = $"{_fpsFrames / _fpsTime:0} FPS · pior {_fpsWorst * 1000f:0} ms" + (GameSettings.ShowFps ? StreamingLine() : "");
             _fpsFrames = 0;
             _fpsTime = 0f;
             _fpsWorst = 0f;
+        }
+
+        /// <summary>For the developer (under the frame rate): columns loaded, drawn and only data,
+        /// and the stream anchors by kind.</summary>
+        static string StreamingLine()
+        {
+            var world = Unity.Entities.World.DefaultGameObjectInjectionWorld;
+            var anchors = world?.GetExistingSystemManaged<Hearth.Village.StreamAnchorSystem>();
+            if (anchors == null) return "";
+            anchors.Counts(out int loaded, out int dataOnly, out string kinds);
+            return $"\nColunas: {loaded} carregadas · {loaded - dataOnly} desenhadas · {dataOnly} só de dados\nÂncoras: {kinds}";
         }
 
         // Where the interface's time goes, for the profiler and the benchmarks.

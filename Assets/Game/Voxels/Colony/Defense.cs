@@ -880,10 +880,13 @@ namespace Hearth.Village
             int y = TerrainGenerator.SurfaceHeight(camp.Location.x, camp.Location.y, ctx) + 1;
             if (!Nav.TryStandNear(ref world, camp.Location, y, 12, out int3 center))
             {
+                // The camp's ground is kept loaded by its stream anchor (StreamAnchorSystem); only a
+                // world without anchors (bare test worlds) asks for it here, once.
                 if (!camp.RequestedLoad)
                 {
                     camp.RequestedLoad = true;
                     em.SetComponentData(colony, camp);
+                    if (SystemAPI.HasSingleton<DataOnlyColumns>()) return;
                     VoxelWorldConfig cfg = SystemAPI.GetSingleton<VoxelWorldConfig>();
                     int2 col = new int2(
                         (int)math.floor((float)camp.Location.x / cfg.SubchunkSize.x),

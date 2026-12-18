@@ -73,7 +73,7 @@ namespace Hearth.Voxels
                 var version = em.GetComponentData<SubchunkVersion>(entity);
                 version.EditVersion++;
                 em.SetComponentData(entity, version);
-                em.SetComponentEnabled<MeshDirty>(entity, true);
+                SubchunkDirty.MarkMesh(em, entity); // not when only data: the cells change, no mesh
                 SubchunkDirty.MarkBorderNeighbours(em, world.LoadedSubchunks, sub, local3, size);
 
                 // Water: building into it pushes it up one voxel (what does not fit is lost), and
@@ -147,7 +147,7 @@ namespace Hearth.Voxels
             int amount = here[index].Amount;
             if (amount == 0) return;
             here[index] = default;
-            em.SetComponentEnabled<WaterMeshDirty>(entity, true);
+            SubchunkDirty.MarkWaterMesh(em, entity);
 
             int3 up = voxel + new int3(0, 1, 0);
             if (!TryWater(em, loaded, config, up, out DynamicBuffer<WaterCell> above, out int upIndex, out Entity upEntity))
@@ -155,7 +155,7 @@ namespace Hearth.Voxels
             if (above.Length == 0)
                 above.Resize(config.SubchunkVolume, NativeArrayOptions.ClearMemory);
             above[upIndex] = new WaterCell { Amount = (byte)math.min(Water.Max, above[upIndex].Amount + amount) };
-            em.SetComponentEnabled<WaterMeshDirty>(upEntity, true);
+            SubchunkDirty.MarkWaterMesh(em, upEntity);
         }
 
         static bool TryWater(EntityManager em, in NativeHashMap<int3, Entity> loaded, in VoxelWorldConfig config, int3 voxel,

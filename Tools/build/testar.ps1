@@ -62,6 +62,7 @@ $Cases = switch ($Grupo) {
         'VillagerTests.Predators_'
         'VillagerMovementTests'
         'ExplorationAndStatsTests'
+        'StreamAnchorTests'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'
@@ -75,6 +76,7 @@ $Cases = switch ($Grupo) {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'
         'VillagerMovementTests.EstablishedWalkers_MedianUpdate'
         'VillagerMovementTests.ReachableRoutes_NavFindPathVsNavBatch_Median'
+        'StreamLoadTests'
     }
 }
 $Tests = $Cases | ForEach-Object { if ($_) { "Hearth.Voxels.Tests.$_" } else { "Hearth.Voxels.Tests" } }

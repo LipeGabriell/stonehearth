@@ -44,8 +44,8 @@ namespace Hearth.Voxels
                 long minY = (long)pair.Key.y * config.SubchunkSize.y;
                 long maxY = minY + config.SubchunkSize.y - 1;
                 if (maxY < lo || minY > hi + 1) continue;
-                if (em.HasComponent<MeshDirty>(pair.Value)) em.SetComponentEnabled<MeshDirty>(pair.Value, true);
-                if (em.HasComponent<WaterMeshDirty>(pair.Value)) em.SetComponentEnabled<WaterMeshDirty>(pair.Value, true);
+                SubchunkDirty.MarkMesh(em, pair.Value);
+                SubchunkDirty.MarkWaterMesh(em, pair.Value);
             }
         }
 
@@ -172,8 +172,8 @@ namespace Hearth.Voxels
                 for (int y = a.y; y <= b.y; y++)
                 for (int z = a.z; z <= b.z; z++)
                 for (int x = a.x; x <= b.x; x++)
-                    if (state.LoadedSubchunks.TryGetValue(new int3(x, y, z), out Entity sub) && em.HasComponent<MeshDirty>(sub))
-                        em.SetComponentEnabled<MeshDirty>(sub, true);
+                    if (state.LoadedSubchunks.TryGetValue(new int3(x, y, z), out Entity sub))
+                        SubchunkDirty.MarkMesh(em, sub);
             }
             seen.Dispose();
             queue.Dispose();

@@ -210,7 +210,6 @@ namespace Hearth.Client
             map.Dispose();
 
             // The player takes the camera, holding the banner.
-            _streamed.Clear();
             _rig.JumpTo(new Vector3(view.x, TerrainGenerator.SurfaceHeight(view.x, view.y, ctx) + 1, view.y));
             _rig.SetView(45f, 56f, 84f);
             _rig.InputEnabled = true;
@@ -392,7 +391,6 @@ namespace Hearth.Client
                 _rig.MoveTo(new Vector3(banner.x + 0.5f, banner.y, banner.z + 0.5f));
             }
             yield return LoadAround(em, config, ctx, null, banner.xz, loadRadius, minFrames: 0);
-            ReleaseStreamed(config, banner.xz);
             _planting = false;
 
             Entity firstPile = ColonySetup.StartColony(em, Banner, (uint)_seed, settlers: _settlers, kit: _ui.ChosenKit, origin: _ui.ChosenOrigin);
@@ -419,14 +417,9 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ the valley around the camera
 
-        /// <summary>Columns of chunks requested while the player looks around (they are unloaded
-        /// again when the camera moves far away, and when the banner is planted).</summary>
-        readonly System.Collections.Generic.HashSet<int2> _streamed = new System.Collections.Generic.HashSet<int2>();
-        readonly System.Collections.Generic.List<int2> _far = new System.Collections.Generic.List<int2>();
-
-        /// <summary>Load the chunks around where the camera looks, nearest first and a few a frame,
-        /// and drop the ones it left well behind.</summary>
-        void StreamAroundView()
+        /// <summary>Tell the world where the camera looks and how far it sees: the stream
+        /// anchors (StreamAnchorSystem) decide what loads, what is drawn and what goes.</summary>
+        void ReportView()
         {
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             VoxelWorldConfig config;
@@ -435,71 +428,7 @@ namespace Hearth.Client
                 if (q.IsEmpty) return;
                 config = q.GetSingleton<VoxelWorldConfig>();
             }
-            int2 width = config.SubchunkSize.xz;
-            var focus = new int2((int)math.floor(_rig.Focus.x), (int)math.floor(_rig.Focus.z));
-            int2 centre = VoxelMath.FloorDiv(new int3(focus.x, 0, focus.y), new int3(width.x, 1, width.y)).xz;
-
-            int viewRadius = GameSettings.ViewRadius;
-            int budget = 3;
-            for (int r = 0; r <= viewRadius && budget > 0; r++)
-            for (int dz = -r; dz <= r && budget > 0; dz++)
-            for (int dx = -r; dx <= r && budget > 0; dx++)
-            {
-                if (math.max(math.abs(dx), math.abs(dz)) != r) continue;
-                int2 c = centre + new int2(dx, dz);
-                if (math.any(c < 0) || math.any(c >= config.WorldSizeInColumns) || !_streamed.Add(c)) continue;
-                VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, c, c, 1);
-                budget--;
-            }
-
-            // Dropped once well behind the camera; while playing, never the village's own ground
-            // nor where a villager is (their work may be out there).
-            _far.Clear();
-            foreach (int2 c in _streamed)
-                if (math.cmax(math.abs(c - centre)) > viewRadius + 3) _far.Add(c);
-            if (_far.Count > 0 && Playing) KeepNearVillage(em, config);
-            foreach (int2 c in _far) Unload(em, config, c);
-        }
-
-        /// <summary>While playing, out of the columns about to be dropped: the village's
-        /// surroundings and two columns round each villager stay (their work may be out there).</summary>
-        void KeepNearVillage(EntityManager em, in VoxelWorldConfig config)
-        {
-            int2 size = config.SubchunkSize.xz;
-            int2 home = (int2)Banner.xz / size;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<VillagerBody>(), ComponentType.Exclude<Away>(), ComponentType.Exclude<Captive>());
-            using var places = q.ToComponentDataArray<VillagerBody>(Unity.Collections.Allocator.Temp);
-            for (int i = _far.Count - 1; i >= 0; i--)
-            {
-                int2 c = _far[i];
-                bool keep = math.cmax(math.abs(c - home)) <= loadRadius;
-                for (int v = 0; v < places.Length && !keep; v++)
-                {
-                    int2 at = new int2((int)math.floor(places[v].Position.x), (int)math.floor(places[v].Position.z)) / size;
-                    keep = math.cmax(math.abs(c - at)) <= 2;
-                }
-                if (keep) _far.RemoveAt(i);
-            }
-        }
-
-        /// <summary>Once the banner stands, keep only the village's surroundings loaded, as a saved
-        /// game loads them.</summary>
-        void ReleaseStreamed(in VoxelWorldConfig config, int2 banner)
-        {
-            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
-            int2 centre = banner / config.SubchunkSize.xz;
-            _far.Clear();
-            foreach (int2 c in _streamed)
-                if (math.cmax(math.abs(c - centre)) > loadRadius) _far.Add(c);
-            foreach (int2 c in _far) Unload(em, config, c);
-            _streamed.Clear();
-        }
-
-        void Unload(EntityManager em, in VoxelWorldConfig config, int2 column)
-        {
-            for (int y = config.MinY / config.SubchunkSize.y; y < config.MaxY / config.SubchunkSize.y; y++)
-                VoxelWorldBootstrap.RequestUnload(em, new int3(column.x, y, column.y));
-            _streamed.Remove(column);
+            StreamAnchors.SetCamera(em, StreamAnchors.ColumnOf(_rig.Focus, config), GameSettings.ViewRadius);
         }
 
         /// <summary>Paint the whole map, a slice of time per frame, so it visibly grows from the middle.</summary>
@@ -676,7 +605,7 @@ namespace Hearth.Client
 
         void Update()
         {
-            if (Choosing || Playing) StreamAroundView();
+            if (Choosing || Playing || _planting) ReportView();
             if (_planting) ColonyRenderSystem.DrawBanner(Banner, Time.time);
             if (!Playing) return;
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;

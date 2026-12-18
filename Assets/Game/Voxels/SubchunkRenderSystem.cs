@@ -39,6 +39,7 @@ namespace Hearth.Voxels
         EntityQuery _waterDirtyQuery;
         BufferLookup<VoxelCell> _cells;
         BufferLookup<WaterCell> _water;
+        ComponentLookup<DataOnly> _dataOnly;
         NativeArray<VertexAttributeDescriptor> _layout;
         Material _material;
         Material _waterMaterial;
@@ -70,9 +71,11 @@ namespace Hearth.Voxels
             RequireForUpdate<VoxelWorldState>();
             RequireForUpdate<BlockRegistry>();
 
-            // Enableable components: the query only matches subchunks with MeshDirty enabled.
-            _dirtyQuery = GetEntityQuery(ComponentType.ReadOnly<SubchunkCoord>(), ComponentType.ReadWrite<MeshDirty>());
-            _waterDirtyQuery = GetEntityQuery(ComponentType.ReadOnly<SubchunkCoord>(), ComponentType.ReadWrite<WaterMeshDirty>());
+            // Enableable components: the query only matches subchunks with MeshDirty enabled, and
+            // not those loaded only as data (DataOnly enabled: far from the camera, never meshed).
+            _dirtyQuery = GetEntityQuery(ComponentType.ReadOnly<SubchunkCoord>(), ComponentType.ReadWrite<MeshDirty>(), ComponentType.Exclude<DataOnly>());
+            _waterDirtyQuery = GetEntityQuery(ComponentType.ReadOnly<SubchunkCoord>(), ComponentType.ReadWrite<WaterMeshDirty>(), ComponentType.Exclude<DataOnly>());
+            _dataOnly = GetComponentLookup<DataOnly>(true);
             _cells = GetBufferLookup<VoxelCell>(true);
             _water = GetBufferLookup<WaterCell>(true);
             _layout = VoxelVertex.CreateLayout(Allocator.Persistent);
@@ -314,10 +317,12 @@ namespace Hearth.Voxels
                 receiveShadows = true,
             };
 
+            // A mesh goes when its subchunk unloads, or stays loaded only as data (the camera left).
+            _dataOnly.Update(this);
             _unloaded.Clear();
             foreach (KeyValuePair<int3, Mesh> pair in _meshes)
             {
-                if (!world.LoadedSubchunks.ContainsKey(pair.Key))
+                if (!Drawn(world, pair.Key))
                 {
                     _unloaded.Add(pair.Key);
                     continue;
@@ -344,7 +349,7 @@ namespace Hearth.Voxels
             _unloaded.Clear();
             foreach (KeyValuePair<int3, Mesh> pair in _waterMeshes)
             {
-                if (!world.LoadedSubchunks.ContainsKey(pair.Key))
+                if (!Drawn(world, pair.Key))
                 {
                     _unloaded.Add(pair.Key);
                     continue;
@@ -361,6 +366,11 @@ namespace Hearth.Voxels
                 _waterMeshes.Remove(coord);
             }
         }
+
+        /// <summary>Loaded and not only data: it may keep a mesh.</summary>
+        bool Drawn(VoxelWorldState world, int3 coord) =>
+            world.LoadedSubchunks.TryGetValue(coord, out Entity entity)
+            && !(_dataOnly.HasComponent(entity) && _dataOnly.IsComponentEnabled(entity));
 
         /// <summary>Whole subchunk above the cut level: nothing of it is drawn.</summary>
         static bool AboveSlice(int3 coord, VoxelWorldConfig config) =>

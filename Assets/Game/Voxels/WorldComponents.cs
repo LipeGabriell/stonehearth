@@ -60,6 +60,25 @@ namespace Hearth.Voxels
     {
     }
 
+    /// <summary>
+    /// Enabled on a subchunk whose column is loaded only for the simulation (kept by an anchor
+    /// that does not draw, far from the camera): it has its cells but no mesh, and edits there do
+    /// not ask for one. Disabled (or absent) on subchunks that are drawn.
+    /// </summary>
+    public struct DataOnly : IComponentData, IEnableableComponent
+    {
+    }
+
+    /// <summary>
+    /// The columns currently loaded only as data (see <see cref="DataOnly"/>), owned by the
+    /// stream anchor system; the streaming system reads it so a subchunk loaded into such a column
+    /// is born without a mesh.
+    /// </summary>
+    public struct DataOnlyColumns : IComponentData
+    {
+        public NativeHashSet<int2> Columns;
+    }
+
     /// <summary>Ask the streaming system to load a subchunk. Appended to the buffer on the
     /// <see cref="VoxelWorldState"/> entity.</summary>
     public struct SubchunkLoadRequest : IBufferElementData

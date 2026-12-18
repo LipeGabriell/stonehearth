@@ -16,6 +16,13 @@ Levantamento feito a partir do código (`Assets/Game`). Valores de tempo: 1 dia 
 - Regiões de 64×64 voxels com nota 0–5 de caça e minério, bioma, % de terra e rocha (`Regions.cs`).
 - Tamanhos: Pequeno (24 colunas, 1 cidade vizinha), Médio (32, 2), Grande (44, 3).
 
+### Carga de áreas (`Colony/StreamAnchors.cs`)
+- Quem decide o que fica carregado é o jogo, por **âncoras**, não a câmera. Cada âncora mantém um quadrado de colunas (16×16 blocos) em volta de um centro: câmera (raio da vista: 4, 6, 9 ou 12; margem de +3 antes de descarregar), estandarte 4, cada aldeão presente 2 (não vale para quem está fora em jornada nem cativo), acampamento orc 2 (enquanto não for limpo), posto avançado 3 (no máximo 3 por mundo), encontro 1. Tabela em `StreamRules`.
+- A cada quadro carrega o que falta da união (câmera: 3 colunas por quadro em anéis; as demais: 1 coluna por quadro no total, a mais perto do centro primeiro) e descarrega o que nenhuma âncora quer mais. Duas âncoras na mesma coluna: fica enquanto houver uma. Âncora fora do mundo é ignorada; a de dono que sumiu é tirada.
+- Câmera, estandarte, aldeões e acampamento são repostos pelo próprio sistema a cada quadro; posto e encontro são postos e tirados por quem os possui. Âncoras não vão no save: refazem-se ao carregar.
+- **Só de dados:** coluna carregada fora do alcance da câmera (raio + 3) não tem malha. É simulada por inteiro (caminho, obra, água, edição); a malha só é feita quando a câmera chega e é liberada quando ela sai. Editar terreno ali muda os dados sem pedir malha.
+- Com F3 (FPS) ligado: colunas carregadas, desenhadas e só de dados, e as âncoras por tipo.
+
 ### Flora
 - Árvores de voxel real (carvalho, pinheiro, bétula, macieira, laranjeira, cacto), em povoamentos de uma espécie, tamanhos pequeno/médio/grande/ancião, 95 modelos de voxel-art.
 - Arbustos de frutinhas, cogumelos, e cobertura de chão sem bloco (tufos, flores, brotos, juncos, samambaias, vitórias-régias) que some se o chão for construído, cavado ou arado.
