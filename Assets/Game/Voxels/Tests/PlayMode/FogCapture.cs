@@ -23,11 +23,13 @@ namespace Hearth.Voxels.Tests
     {
         RenderTexture _scene;
         int _viewDistance;
+        bool _clouds;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
             _viewDistance = GameSettings.ViewDistance;
+            _clouds = GameSettings.Clouds;
             yield return null;
         }
 
@@ -35,6 +37,7 @@ namespace Hearth.Voxels.Tests
         public IEnumerator TearDown()
         {
             GameSettings.ViewDistance = _viewDistance;
+            GameSettings.Clouds = _clouds;
             GameBootstrap.AutoStartSeed = null;
             if (_scene != null) _scene.Release();
             foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
@@ -86,6 +89,33 @@ namespace Hearth.Voxels.Tests
                 yield return Capture($"nevoa-{d}-{names[d]}-alta.png");
             }
 
+            // Without the screen effects (vignette, bloom), seen from above: past the drawn land
+            // the picture is the fog's colour itself (the fog floor), not the sky nor the void.
+            var post = cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+            GameSettings.ViewDistance = 1;
+            rig.SetView(45f, rig.MaxPitch, rig.MaxDistance);
+            yield return new WaitForSecondsRealtime(3f);
+            if (post != null) post.renderPostProcessing = false;
+            GameSettings.Clouds = false; // a cloud drifting over a corner is not the fog's business
+            yield return null;
+            yield return Capture("nevoa-sem-efeitos-alta.png");
+            Color fog = RenderSettings.fogColor;
+            Texture2D shot = ReadScene();
+            foreach (Vector2Int corner in new[] { new Vector2Int(4, 4), new Vector2Int(shot.width - 5, 4), new Vector2Int(4, shot.height - 5), new Vector2Int(shot.width - 5, shot.height - 5) })
+            {
+                Color seen = shot.GetPixel(corner.x, corner.y);
+                Debug.Log($"[FogCapture] corner {corner}: {seen} (fog {fog})");
+                Assert.AreEqual(fog.r, seen.r, 0.02f, $"fog at {corner}");
+                Assert.AreEqual(fog.g, seen.g, 0.02f, $"fog at {corner}");
+                Assert.AreEqual(fog.b, seen.b, 0.02f, $"fog at {corner}");
+            }
+            UnityEngine.Object.Destroy(shot);
+            rig.SetView(45f, rig.MinPitch, rig.MaxDistance);
+            yield return new WaitForSecondsRealtime(1.5f);
+            yield return Capture("nevoa-sem-efeitos-baixa.png");
+            if (post != null) post.renderPostProcessing = true;
+            GameSettings.Clouds = _clouds;
+
             // Turning the camera: the fog stays where it was on the ground (its centre is the
             // point looked at, not the eye).
             GameSettings.ViewDistance = 1;
@@ -116,12 +146,7 @@ namespace Hearth.Voxels.Tests
         {
             for (int frame = 0; frame < 4; frame++)
                 yield return null;
-            var previous = RenderTexture.active;
-            RenderTexture.active = _scene;
-            var scene = new Texture2D(_scene.width, _scene.height, TextureFormat.RGBA32, false);
-            scene.ReadPixels(new Rect(0, 0, _scene.width, _scene.height), 0, 0);
-            scene.Apply();
-            RenderTexture.active = previous;
+            Texture2D scene = ReadScene();
             string dir = Environment.GetEnvironmentVariable("HEARTH_CAPTURE_DIR");
             if (string.IsNullOrEmpty(dir)) dir = Application.temporaryCachePath;
             Directory.CreateDirectory(dir);
@@ -129,6 +154,17 @@ namespace Hearth.Voxels.Tests
             File.WriteAllBytes(path, scene.EncodeToPNG());
             UnityEngine.Object.Destroy(scene);
             Debug.Log($"[FogCapture] Saved {path}");
+        }
+
+        Texture2D ReadScene()
+        {
+            var previous = RenderTexture.active;
+            RenderTexture.active = _scene;
+            var scene = new Texture2D(_scene.width, _scene.height, TextureFormat.RGBA32, false);
+            scene.ReadPixels(new Rect(0, 0, _scene.width, _scene.height), 0, 0);
+            scene.Apply();
+            RenderTexture.active = previous;
+            return scene;
         }
     }
 }

@@ -57,9 +57,10 @@ Shader "Hearth/Cloud"
                 float3 n = normalize(i.normalWS);
                 // Three tones by face, no gradients: top, sides, underside.
                 float3 c = n.y > 0.5 ? _CloudLight.rgb : n.y < -0.5 ? _CloudShade.rgb * 0.95 : lerp(_CloudShade.rgb, _CloudLight.rgb, abs(n.x) > 0.5 ? 0.55 : 0.35);
-                // Up in the bright air only some of the weather's haze; past the edge of what is
-                // drawn, closed like the land.
-                c = lerp(c, HearthFogColor(), max(HearthWeatherFog(i.positionCS) * 0.45, HearthEdgeFog(i.positionWS)));
+                // Up in the bright air only some of the haze, the weather's or the edge's: a cloud
+                // near the eye is often past the drawn edge, and taking all of it there it would
+                // stand in front of the land as a wall of fog.
+                c = lerp(c, HearthFogColor(), HearthFogAmount(i.positionWS, i.positionCS) * 0.45);
                 return half4(c, 1.0);
             }
             ENDHLSL
