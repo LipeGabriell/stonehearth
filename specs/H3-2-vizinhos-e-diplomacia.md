@@ -116,11 +116,13 @@ Fora da rivalidade não existe ordem de ataque contra vizinhos.
 
 - A cada 6 a 10 dias, um **bando de guerra** parte da vila contra o assentamento do jogador mais perto dela: 2 soldados, mais 1 a cada 20 de população, até 6. São personagens da facção Vizinho, agora hostil, com força de guarda (ataque 3, defesa 1,5, e elmo com prosperidade ≥ 0,6).
 - Viajam (BASE-2), podem ser vistos por vigia e dão o mesmo aviso de ataque dos orcs, com o nome da vila.
-- Na vila do jogador: lutam com quem luta, forçam portas e portões pelas regras de hoje, e cada soldado de mãos livres pega 1 pilha do estoque e vai embora. Não tomam o estandarte nem levam cativos; quem cai sangra pela regra comum.
+- Na vila do jogador: lutam com quem luta, forçam portas e portões pelas regras de hoje, e cada soldado de mãos livres pega 1 pilha do estoque e vai embora.
+- **Tomam o estandarte** (decidido em 18/12), pelas regras de H1-4, sem mudança: a mesma barra de 30 s que um defensor interrompe; na Desafiador, estandarte tomado é derrota na hora; na Normal, ele é levado para a vila inimiga e o jogador tem 10 dias para buscá-lo lá, com um grupo de ataque. O bando só vai ao estandarte com 4 soldados ou mais; com menos, só saqueia.
+- Não levam cativos; quem cai sangra pela regra comum.
 - Soldado morto é −1 de população deles e não é reposto antes de 5 dias. Vila sem soldado não manda bando.
 - Na dificuldade Pacífica não há ultimato nem bando de guerra; a ordem de ataque também não aparece.
 
-**Acabar com a guerra.** Só destruindo a vila: o jogador manda um grupo de ataque (como em H1-3). Com todos os soldados e guardas dela caídos e a porta da casa do chefe quebrada, a vila é **arrasada para sempre**: fica a ruína, os figurantes somem, e os bandos param. O que havia no depósito dela fica no chão em pilhas (20 unidades de cada item que ela produzia), para buscar de carroça. As outras vilas dão mais −0,10.
+**Acabar com a guerra.** Só destruindo a vila: o jogador manda um grupo de ataque (como em H1-3). Com todos os soldados e guardas dela caídos e a porta da casa do chefe quebrada, a vila é **arrasada para sempre** (um estandarte do jogador guardado lá é recuperado nesse momento): fica a ruína, os figurantes somem, e os bandos param. O que havia no depósito dela fica no chão em pilhas (20 unidades de cada item que ela produzia), para buscar de carroça. As outras vilas dão mais −0,10.
 
 Orcs continuam atacando a vila inimiga pelas regras abaixo; uma vila inimiga arrasada pelos orcs volta em 15 dias, ainda inimiga.
 
@@ -222,7 +224,7 @@ Enviado (roupa própria, com um bastão ou faixa), chefe (retrato na ficha), mor
 1a. Cada item que a vila vende mostra o artesão que o fez; comprando dele em 3 visitas, a amizade com ele sobe, e com 0,6 o preço daquele item cai 10%.
 1b. Com a rolagem forçada, um ataque mata o artesão: o diário diz o nome, o item some por 5 dias e volta com outro morador de nível 0.
 1c. Sem rivalidade, não existe ordem de ataque contra um guarda vizinho. Sendo rivais, a ordem pede confirmação e a vila vira inimiga; nenhum presente muda a relação depois.
-1d. Vila inimiga manda um bando de guerra em até 10 dias; os soldados levam pilhas do estoque e não tocam no estandarte.
+1d. Vila inimiga manda um bando de guerra em até 10 dias; os soldados levam pilhas do estoque; com 4 ou mais, tomam o estandarte pelas regras de H1-4, e ele vai para a vila deles.
 1e. Ultimato: 10 dias de queixa ignorada sendo rivais trazem o ultimato; saindo no prazo, não há guerra.
 1f. Com os soldados caídos e a porta do chefe quebrada, a vila fica arrasada para sempre e os bandos param.
 2. Passados 10 dias sem nenhum ato, a relação não subiu (e, se era positiva, desceu 0,10).
@@ -239,4 +241,4 @@ Roteiro manual (20 min): levar a câmera a uma vila vizinha e ver gente nas ruas
 
 ## Fora
 
-Paz depois da guerra, conquista ou anexação de vila (a vila inimiga só pode ser arrasada), vizinhos tomando o estandarte ou levando cativos, casamento entre vilas, espionagem, vizinhos que fundam postos, vizinhos atacando uns aos outros, moradores vizinhos com necessidades e trabalho simulado, visitar a vila vizinha para usar as oficinas dela, embaixada como construção, mais de uma queixa por vila ao mesmo tempo.
+Paz depois da guerra, conquista ou anexação de vila (a vila inimiga só pode ser arrasada), vizinhos levando cativos, guerra de uma vila vizinha contra outra, casamento entre vilas, espionagem, vizinhos que fundam postos, vizinhos atacando uns aos outros, moradores vizinhos com necessidades e trabalho simulado, visitar a vila vizinha para usar as oficinas dela, embaixada como construção, mais de uma queixa por vila ao mesmo tempo.
