@@ -53,6 +53,8 @@ namespace Hearth.Village
         public int3 CartCell;
         public float RoadProgress;
         public double LastTravel;
+        /// <summary>When the cart first found no way on. Zero while it moves.</summary>
+        public double BlockedSince;
         public double NextDay;
         /// <summary>A trade treaty: better prices and more traders, for one request answered a week.</summary>
         public bool Treaty;
@@ -326,6 +328,7 @@ namespace Hearth.Village
             t.AmbushUntil = 0;
             t.Fight = default;
             t.RoadBlocked = false;
+            t.BlockedSince = 0;
             t.RoadProgress = 0;
             t.LastTravel = now;
             if (!em.HasBuffer<OutpostRoad>(town)) em.AddBuffer<OutpostRoad>(town);
@@ -339,6 +342,32 @@ namespace Hearth.Village
             if (t.Treaty) t.TreatyDue = math.max(t.TreatyDue, t.DeliveryAt);
             em.SetComponentData(town, t);
             ColonyLog.Post(em, $"Caravana a caminho de {t.Name} com {ItemCatalog.CountName(t.RequestItem, t.RequestCount)}.", MessageKind.Trade);
+            return true;
+        }
+
+        /// <summary>A cart waits this long for a way through before it turns back.</summary>
+        public const double BlockedPatience = WorldTime.DayLength;
+
+        /// <summary>The cart on a blocked road comes home: its cargo is set down at the banner and
+        /// the request stays open while its deadline lasts. Nothing is paid.</summary>
+        public static bool RecallCart(EntityManager em, Entity town, bool gaveUp = false)
+        {
+            Town t = em.GetComponentData<Town>(town);
+            if (!t.OnRoad || !t.RoadBlocked || t.AmbushUntil > 0 || t.RequestCount <= 0) return false;
+            Entity colony = Colony.Ensure(em);
+            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            StockpileOps.Drop(em, t.RequestItem, t.RequestCount, em.GetComponentData<ColonyBanner>(colony).Cell);
+            ColonyLog.Post(em, gaveUp
+                ? $"A carroça para {t.Name} desistiu de esperar e voltou com {ItemCatalog.CountName(t.RequestItem, t.RequestCount)}."
+                : $"A carroça para {t.Name} voltou com {ItemCatalog.CountName(t.RequestItem, t.RequestCount)}.", MessageKind.Trade);
+            t.OnRoad = false;
+            t.RoadBlocked = false;
+            t.BlockedSince = 0;
+            t.DeliveryAt = 0;
+            t.RoadProgress = 0;
+            t.PassedPatrol = false;
+            if (now > t.RequestUntil) t.RequestCount = 0;
+            em.SetComponentData(town, t);
             return true;
         }
 
@@ -766,6 +795,9 @@ namespace Hearth.Village
                     em.SetComponentData(e,t);
                 }
                 var road = em.GetBuffer<OutpostRoad>(e);
+                if (t.RoadBlocked && t.OnRoad && t.AmbushUntil <= 0 && t.BlockedSince > 0
+                    && now - t.BlockedSince >= Trade.BlockedPatience && Trade.RecallCart(em, e, true))
+                    continue;
                 if (t.RoadBlocked)
                 {
                     // A failed search has no complete road. Watch the corridor and its approaches.
@@ -884,6 +916,7 @@ namespace Hearth.Village
                 }
                 t.RouteReady = road[road.Length-1].Cell.Equals(requests[i].End);
                 t.RoadBlocked = false;
+                t.BlockedSince = 0;
                 if (t.OnRoad)
                 {
                     t.RoadProgress = math.min(t.RoadProgress, road.Length-1);
@@ -905,6 +938,7 @@ namespace Hearth.Village
         static void BlockRoad(EntityManager em, Entity e, double now, Town t)
         {
             if (t.OnRoad && !t.RoadBlocked) ColonyLog.Post(em, $"Caminho para {t.Name} bloqueado. A carroça aguarda passagem.", MessageKind.Trade, t.CartCell);
+            if (t.OnRoad && t.BlockedSince == 0) t.BlockedSince = now;
             t.RoadBlocked = true;
             t.RouteReady = false;
             em.SetComponentData(e, t);

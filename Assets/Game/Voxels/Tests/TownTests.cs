@@ -248,6 +248,44 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void BlockedCart_ComesHomeWithItsCargo_AndIsNotPaid()
+        {
+            using var world = new Unity.Entities.World("Recall");
+            var em = world.EntityManager;
+            var colony = Colony.Ensure(em);
+            em.AddComponentData(colony, new ColonyBanner { Cell = new int3(10, 5, 10) });
+            em.SetComponentData(colony, new Treasury { Coins = 10 });
+            em.SetComponentData(colony, new WorldTime { Seconds = 20 });
+            var pile = StockpileOps.Create(em, new int3(10, 5, 12), new int2(2, 2));
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Bread, 10);
+            var town = em.CreateEntity(typeof(Town));
+            em.SetComponentData(town, new Town { Known = true, Name = "Porto", Location = new int2(266, 10),
+                RequestItem = Item.Bread, RequestCount = 4, RequestReward = 30, RequestUntil = 21 + WorldTime.DayLength });
+            Assert.IsTrue(Trade.FulfilRequest(em, town));
+            Assert.IsFalse(Trade.RecallCart(em, town), "a cart with a way ahead keeps going");
+            Town t = em.GetComponentData<Town>(town);
+            t.RoadBlocked = true;
+            t.AmbushUntil = 50;
+            em.SetComponentData(town, t);
+            Assert.IsFalse(Trade.RecallCart(em, town), "not in the middle of an ambush");
+            t.AmbushUntil = 0;
+            em.SetComponentData(town, t);
+            Assert.IsTrue(Trade.RecallCart(em, town));
+            Assert.IsFalse(Trade.RecallCart(em, town), "only once");
+            t = em.GetComponentData<Town>(town);
+            Assert.IsFalse(t.OnRoad);
+            Assert.AreEqual(0, t.DeliveryAt);
+            Assert.AreEqual(4, t.RequestCount, "the request stays open until its deadline");
+            int onGround = 0;
+            using (var q = em.CreateEntityQuery(typeof(GroundItem)))
+            using (var items = q.ToComponentDataArray<GroundItem>(Unity.Collections.Allocator.Temp))
+                foreach (var g in items) if (g.Item == Item.Bread) onGround += g.Count;
+            Assert.AreEqual(4, onGround, "the cargo is back at the banner");
+            Assert.AreEqual(10, em.GetComponentData<Treasury>(colony).Coins, "nothing is paid");
+            Assert.IsFalse(Trade.SettleDelivery(em, town, 1e9));
+        }
+
+        [Test]
         public void GoldBuysAFestival_ARareOrder_AndAMaster_ButNotWithoutTheCoins()
         {
             using var world = new Unity.Entities.World("Spending");

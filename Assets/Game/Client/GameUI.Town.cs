@@ -685,7 +685,11 @@ namespace Hearth.Client
                 if (t.AmbushUntil > 0)
                     deals.Add(Line("Emboscada", $"Orc · {math.ceil(t.Fight.Health)} PV · envie combatentes", Cozy.Telha));
                 else if (t.RoadBlocked)
-                    deals.Add(Line("Caminho bloqueado", "Aguardando passagem", Cozy.Telha));
+                {
+                    double left = System.Math.Max(0, Trade.BlockedPatience - (Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Seconds - t.BlockedSince));
+                    deals.Add(Line("Caminho bloqueado", $"Volta em {left / WorldTime.DayLength * 24:0} h", Cozy.Telha));
+                    if (t.OnRoad) deals.Add(Cozy.Button("Chamar de volta", () => { if (Trade.RecallCart(Em, town)) RenderWindow(); }, Cozy.CreamDark, 11f));
+                }
                 else deals.Add(Line("Caravana a caminho", $"{ItemCatalog.CountName(t.RequestItem, t.RequestCount)} · {remaining / WorldTime.DayLength:0.0} d · {t.RequestReward} moedas", Cozy.Broto));
                 if (t.OnRoad)
                 {
