@@ -1,5 +1,9 @@
 # Acompanhamento do Aconchego
 
+## Rios e cachoeiras
+
+A queda usa uma superfície contínua por trecho, reflexos verticais e uma crista clara. Há uma ligação sobre degraus curtos entre quedas. Os rios refletem a cor do céu e têm ondulações menores. A captura local Captures/H2/waterfall.png mostra uma queda de 13 blocos. O teste PlayMode passou de novo após o ajuste da borda. Ainda se vê a mudança de largura onde a queda passa por um degrau.
+
 ## Céu de fantasia
 
 Aumentei a resolução da pixel art do céu, com nuvens altas, aurora e lua com anéis. A iluminação acompanha o horário e a chuva. Capturas locais de PlayMode em Captures/H2, nos arquivos sky-day.png, sky-sunset.png, sky-moonrise.png e sky-night.png.
