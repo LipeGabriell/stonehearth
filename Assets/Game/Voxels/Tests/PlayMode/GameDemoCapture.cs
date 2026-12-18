@@ -507,6 +507,42 @@ namespace Hearth.Voxels.Tests
 
         /// <summary>The bar's Ofícios button shows one tile per trade; a tile opens that trade's recipes.</summary>
         [UnityTest, Timeout(600000)]
+        public IEnumerator PatrolMenu()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            Button bar = root.Q<Button>("bar-defesa");
+            Assert.IsNotNull(bar, "the bar has the defense button");
+            using (var submit = NavigationSubmitEvent.GetPooled())
+            {
+                submit.target = bar;
+                bar.SendEvent(submit);
+            }
+            for (int i = 0; i < 10; i++) yield return null;
+            var toggle = root.Q("patrol-editor");
+            Assert.IsNotNull(toggle);
+            using (var click = ClickEvent.GetPooled())
+            {
+                click.target = toggle;
+                toggle.SendEvent(click);
+            }
+            for (int i = 0; i < 8; i++) yield return null;
+            var header = root.Q("patrol-header");
+            Assert.IsNotNull(header);
+            Assert.Greater(header.worldBound.width,100f);
+            Assert.Greater(header.worldBound.yMin,0);
+            yield return Capture("patrol-menu.png");
+        }
+
+        [UnityTest, Timeout(600000)]
         public IEnumerator TradesMenu()
         {
             GameBootstrap.AutoStartSeed = 12345;

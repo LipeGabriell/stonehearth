@@ -16,6 +16,10 @@ As entregas novas usam CartRouteJob, percorrem o terreno, aguardam caminho livre
 
 Carroças comerciais e de postos enfrentam um orc junto à carga na zona do acampamento. Enviar ajuda chama um combatente. Persistem vida do orc, posição e prazo. Testes de escolta, socorro, perda, paz, pagamento e save passaram em uma seleção de 62 EditMode. O orc está vinculado à carroça, sem perseguição independente. Falta PlayMode visual.
 
+## Atualização mais recente
+
+Defesa > Patrulhas permite uma rota por grupo com pontos em ordem e turnos Dia ou Noite por combatente. Clique de novo no ponto para apagar e no turno para desmarcar. Um ponto fixa a guarda. Testes de duas rotas e save passaram na seleção de 57 EditMode. Menu aberto em PlayMode e captura em Captures/H2/patrol-menu.png.
+
 ## Prioridade atual — fechar o Horizonte 2
 
 1. Faça as caravanas comerciais existirem no mapa. Em Assets/Game/Voxels/Colony/Towns.cs, Trade.FulfilRequest já retira a carga e calcula DeliveryAt. TownSystem e SettleDelivery pagam uma vez no prazo. Hoje a viagem é simulada. Use Outposts.cs, OutpostSystem.cs, CartSurface, CartRouteJob e Client/OutpostRenderSystem.cs como referência para caminho e desenho da carroça. Verifique os limites do mapa e os trechos carregados. Trate destinos externos, rota bloqueada e retomada após carregar. Não teletransporte a carroça nem pague antes de chegar. Preserve saves anteriores e previna perda ou duplicação de carga e moedas.

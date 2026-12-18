@@ -2699,6 +2699,34 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void PatrolRoute_GroupsAndNightShiftReachTheirOwnPoints()
+        {
+            var colony = Colony.Ensure(_em);
+            _em.SetComponentData(colony,new WorldTime { Seconds = WorldTime.DayLength * 0.95 });
+            var west = Villager(new int3(27,Floor,24),Profession.Guard);
+            var east = Villager(new int3(33,Floor,24),Profession.Guard);
+            var first = new int3(22,Floor,25);
+            var second = new int3(25,Floor,21);
+            var fixedPost = new int3(39,Floor,22);
+            Patrols.Toggle(_em,1,first);
+            Patrols.Toggle(_em,1,second);
+            Patrols.Toggle(_em,2,fixedPost);
+            Patrols.Assign(_em,west,1,true);
+            Patrols.Assign(_em,east,2,true);
+            bool reachedFirst = false, reachedSecond = false;
+            for (int i = 0; i < 160; i++)
+            {
+                FeedAndRest(west); FeedAndRest(east); Tick();
+                var feet = _em.GetComponentData<VillagerBody>(west).Feet;
+                reachedFirst |= feet.Equals(first);
+                reachedSecond |= reachedFirst && feet.Equals(second);
+            }
+            Assert.IsTrue(reachedSecond);
+            Assert.AreEqual(fixedPost,_em.GetComponentData<VillagerBody>(east).Feet);
+            Patrols.Assign(_em,east,0,false);
+            Assert.AreEqual(0,_em.GetComponentData<Hearth.Village.Villager>(east).PatrolGroup);
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void NightWatch_WakesAndReengages(bool wolf)

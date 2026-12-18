@@ -40,6 +40,7 @@ namespace Hearth.Village
         [Serializable] public class VillagerDto
         {
             public List<V3> arrival;
+            public int patrolGroup, patrolNext; public bool nightDuty;
             public bool urgent;
             public string name; public int id, profession, experience, trait, lineage, merit, workOff; public uint look; public bool haul, build;
             /// <summary>bed and table: the comforts saves made before thoughts held (read for them only).</summary>
@@ -153,6 +154,7 @@ namespace Hearth.Village
             /// <summary>Caves already announced, as x,z pairs of their feature cells.</summary>
             public List<int> cavesFound = new List<int>();
             /// <summary>Defence: difficulty, stance, rally, alert; the orc camp and a raid on its way.</summary>
+            public List<PatrolPoint> patrols = new List<PatrolPoint>();
             public int difficulty, stance; public bool hasRally, alert; public V3 rally;
             /// <summary>Lookout posts marked high up (none in older saves).</summary>
             public List<V3> lookouts = new List<V3>();
@@ -413,6 +415,7 @@ namespace Hearth.Village
                 }
                 var vd = new VillagerDto
                 {
+                    patrolGroup = v.PatrolGroup, patrolNext = v.PatrolNext, nightDuty = v.NightDuty,
                     name = v.Name.ToString(), id = v.Id, profession = (int)v.Profession, experience = v.Experience, look = v.Look, face = v.Face, trait = (int)v.Trait,
                     lineage = (int)v.Lineage, merit = (int)v.Merit,
                     haul = v.CanHaul, build = v.CanBuild, workOff = v.WorkOff, food = n.Food, energy = n.Energy, mood = n.Mood, health = n.Health,
@@ -608,6 +611,8 @@ namespace Hearth.Village
                 dto.market.Add(new MarketDto { kind = 1, item = (int)m.Item, margin = m.Percent });
             foreach (MarketHistory h in em.GetBuffer<MarketHistory>(marketColony))
                 dto.market.Add(new MarketDto { kind = 2, item = (int)h.Item, day = h.Day, price = h.Price });
+            if (em.HasBuffer<PatrolPoint>(colony))
+                foreach (var point in em.GetBuffer<PatrolPoint>(colony,true)) dto.patrols.Add(point);
             return dto;
         }
 
@@ -675,6 +680,12 @@ namespace Hearth.Village
             }
             if (dto.catchPolicy != 0) TrapperRules.Set(em, (CatchPolicy)dto.catchPolicy);
             Defense.SetRules(em, new DefenseRules { Difficulty = (Difficulty)dto.difficulty, Stance = (Stance)dto.stance, HasRally = dto.hasRally, Rally = dto.rally.I, Alert = dto.alert });
+            if (dto.patrols != null)
+            {
+                var points = Patrols.Points(em);
+                points.Clear();
+                foreach (var point in dto.patrols) points.Add(point);
+            }
             if (dto.lookouts != null)
                 foreach (V3 post in dto.lookouts) Lookouts.Toggle(em, post.I, out _);
             if (dto.hasCamp)
@@ -875,6 +886,9 @@ namespace Hearth.Village
                 if (v.arrival != null && v.arrival.Count > 0)
                     Trade.WalkIn(em, e, v.arrival.ConvertAll(step => step.I));
                 Villager villager = em.GetComponentData<Villager>(e);
+                villager.PatrolGroup = v.patrolGroup;
+                villager.PatrolNext = v.patrolNext;
+                villager.NightDuty = v.nightDuty;
                 villager.Experience = v.experience;
                 villager.Trait = (Trait)v.trait;
                 villager.Lineage = (FamilyTrait)v.lineage;

@@ -270,7 +270,12 @@ namespace Hearth.Voxels.Tests
                 var goods = em.CreateEntity(typeof(GroundItem));
                 em.SetComponentData(goods, new GroundItem { Item = Item.Stone, Count = 1, Cell = banner });
                 WorkPriority.Mark(em, goods);
+                Patrols.Toggle(em,3,banner + new int3(5,0,0));
                 Entity arriving = ColonyLog.Find(em, whoId);
+                var patroller = em.GetComponentData<Hearth.Village.Villager>(arriving);
+                patroller.PatrolGroup = 3;
+                patroller.NightDuty = true;
+                em.SetComponentData(arriving,patroller);
                 Trade.WalkIn(em, arriving, new System.Collections.Generic.List<int3> { banner + new int3(1,0,0), banner });
                 em.SetComponentData(arriving, new PathState { Active = true, Next = 1 });
                 using (var tq = em.CreateEntityQuery(typeof(Town)))
@@ -385,6 +390,9 @@ namespace Hearth.Voxels.Tests
                 Assert.AreEqual("Lenhador de mão cheia", Deeds.TitleOf(em, ColonyLog.Find(em, whoId)), "and so the title");
                 Assert.IsTrue(Deeds.Known(em, Profession.Beekeeper), "a hidden trade once found stays found");
                 Entity styledAfter = ColonyLog.Find(em, whoId);
+                Assert.AreEqual(3,em.GetComponentData<Hearth.Village.Villager>(styledAfter).PatrolGroup);
+                Assert.IsTrue(em.GetComponentData<Hearth.Village.Villager>(styledAfter).NightDuty);
+                Assert.AreEqual(banner + new int3(5,0,0), Patrols.Points(em)[0].Cell);
                 Assert.IsTrue(em.GetComponentData<VillagerTask>(styledAfter).IsArrival);
                 Assert.IsTrue(em.GetComponentData<PathState>(styledAfter).Active);
                 Assert.AreEqual(1, em.GetBuffer<PathStep>(styledAfter).Length);

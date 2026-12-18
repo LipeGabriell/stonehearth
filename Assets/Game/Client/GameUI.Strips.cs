@@ -238,6 +238,59 @@ namespace Hearth.Client
 
         /// <summary>Defence, as Stonehearth's party bar: the alert, the stance, the rally point and
         /// the lookouts on the strip; the danger (and the toll, the captives) under it.</summary>
+        bool _patrolEditor;
+        public void RefreshPatrol()
+        {
+            if (_patrolEditor && _submenuKind == "defesa") OpenSubmenu("defesa");
+        }
+
+        void PatrolMenu(VisualElement panel)
+        {
+            var tools = ToolController.Instance;
+            int group = tools.PatrolGroup;
+            var points = Patrols.Points(Em);
+            int count = 0;
+            foreach (var p in points) if (p.Group == group) count++;
+            var header = Cozy.Row(4);
+            header.name = "patrol-header";
+            header.Add(Cozy.Button("◀", () => { tools.PatrolGroup = math.max(1,group-1); RefreshPatrol(); }, Cozy.CreamDark,12f));
+            header.Add(Cozy.Txt($"Rota {group} · {count} pontos",13f,Cozy.Mel));
+            header.Add(Cozy.Button("▶", () => { tools.PatrolGroup = group+1; RefreshPatrol(); }, Cozy.CreamDark,12f));
+            header.Add(Cozy.Button(tools.Current == Tool.PatrolRoute ? "Concluir" : "Marcar pontos", () =>
+            {
+                PickTool(tools.Current == Tool.PatrolRoute ? Tool.Select : Tool.PatrolRoute);
+                RefreshPatrol();
+            }, Cozy.Sage,12f));
+            panel.Add(header);
+            panel.Add(Cozy.Txt("Um ponto fixa a guarda. Com vários, a ronda segue a ordem dos cliques.",11f,Cozy.CremeSuave, wrap:true));
+            var list = new ScrollView(ScrollViewMode.Vertical);
+            list.style.maxHeight = 170;
+            Cozy.StyleScroll(list);
+            using var q = Em.CreateEntityQuery(typeof(Villager));
+            using var people = q.ToEntityArray(Allocator.Temp);
+            foreach (var person in people)
+            {
+                var who = Em.GetComponentData<Villager>(person);
+                if (who.IsTrader || who.Retired || !Professions.Fights(who.Profession)) continue;
+                var line = Cozy.Row(5);
+                var name = Cozy.Txt(who.Name.ToString() + (who.PatrolGroup > 0 ? $" · rota {who.PatrolGroup}" : " · livre"),12f,Cozy.Creme);
+                name.style.flexGrow = 1;
+                line.Add(name);
+                foreach (bool night in new[] { false,true })
+                {
+                    bool selected = who.PatrolGroup == group && who.NightDuty == night;
+                    line.Add(Cozy.Button(night ? "Noite" : "Dia", () =>
+                    {
+                        Patrols.Assign(Em, person, selected ? 0 : group, night);
+                        RefreshPatrol();
+                    }, selected ? Cozy.Honey : Cozy.CreamDark,12f));
+                }
+                list.Add(line);
+            }
+            if (list.contentContainer.childCount == 0) list.Add(Cozy.Txt("Promova um combatente para fazer a ronda.",12f,Cozy.Creme));
+            panel.Add(list);
+        }
+
         void DefenseMenu()
         {
             EntityManager em = Em;
@@ -284,7 +337,17 @@ namespace Hearth.Client
             int posts = Lookouts.Of(em).Length;
             strip.Add(StripTool($"Vigia {posts}/{Lookouts.Most}", Cozy.Icon("icons/tower", Color.white, 24f), ToolController.Instance != null && ToolController.Instance.Current == Tool.Lookout, () => UseTool(Tool.Lookout),
                 "Marque o alto de uma torre: um arqueiro sobe para vigiar; quanto mais alto, mais cedo avista e mais longe atira."));
+            var patrolButton = StripTool("Patrulhas", Cozy.Icon("icons/people", Color.white, 24f), _patrolEditor, () =>
+            {
+                _patrolEditor = !_patrolEditor;
+                if (!_patrolEditor && ToolController.Instance.Current == Tool.PatrolRoute) PickTool(Tool.Select);
+                OpenSubmenu("defesa");
+            }, "Defina pontos e escolha quem faz a ronda.");
+            patrolButton.name = "patrol-editor";
+            strip.Add(patrolButton);
+            panel.style.width = 612;
             panel.Add(strip);
+            if (_patrolEditor) PatrolMenu(panel);
 
             // The danger.
             WorldTime time = em.GetComponentData<WorldTime>(colony);

@@ -49,6 +49,7 @@ namespace Hearth.Client
         Fence,
         /// <summary>Click the ground: the fighters' rally point.</summary>
         Rally,
+        PatrolRoute,
         /// <summary>Drag over the tops of walls: a roof alone, in the chosen shape.</summary>
         Roof,
         /// <summary>Click the top of a block (a tower one built): an archer keeps watch there; click a post to take it away.</summary>
@@ -226,6 +227,7 @@ namespace Hearth.Client
             Tool.Wall => "Clique onde a parede começa e em cada quina; botão direito termina.",
             Tool.RemoveWall => "Clique numa parede feita em linha para desmontá-la (o material volta).",
             Tool.Blocks => "Clique para marcar blocos (Ctrl+Z desfaz o último), Enter manda construir.",
+            Tool.PatrolRoute => "Clique no chão para adicionar um ponto. Clique nele de novo para remover.",
             Tool.Rally => "Clique no chão para marcar o ponto de reunião dos guardas.",
             Tool.Chain => "Clique numa roda dentada e depois na outra para ligar os eixos com uma corrente.",
             Tool.MoveBanner => "Clique em chão firme para levar o estandarte para lá.",
@@ -575,6 +577,25 @@ namespace Hearth.Client
                         bool ok = Em.World.GetExistingSystemManaged<VillagerSystem>()?.OrderMove(DirectedVillager, feet) == true;
                         SetTool(Tool.Select);
                         Message = ok ? "Destino marcado." : "Morador indisponível.";
+                    }
+                    break;
+                }
+                case Tool.PatrolRoute:
+                {
+                    foreach (var p in Patrols.Points(Em))
+                    {
+                        if (p.Group != PatrolGroup) continue;
+                        int3 below = p.Cell - new int3(0,1,0);
+                        ZoneMarks.Rect(below,below,Cozy.Mel);
+                    }
+                    if (_hover.Normal.y != 1) return;
+                    DrawRect(_hover.Voxel,_hover.Voxel);
+                    if (m.leftButton.wasPressedThisFrame && !overUi)
+                    {
+                        var reader = VoxelReader.Create(Em);
+                        if (!Nav.IsStandable(ref reader, feet)) { Message = "Escolha um ponto livre."; return; }
+                        Message = Patrols.Toggle(Em,PatrolGroup,feet) ? "Ponto adicionado." : "Ponto removido.";
+                        GameUI.Instance?.RefreshPatrol();
                     }
                     break;
                 }
@@ -1574,6 +1595,7 @@ namespace Hearth.Client
         }
 
         /// <summary>The house blueprint being resized.</summary>
+        public int PatrolGroup = 1;
         public Entity PatrolWolf;
         public Entity DirectedVillager;
         public Entity ResizeSite;

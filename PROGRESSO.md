@@ -1,5 +1,9 @@
 # Acompanhamento do Aconchego
 
+## Patrulhas e defesa noturna
+
+Defesa > Patrulhas permite uma rota por grupo com pontos em ordem e turnos Dia ou Noite por combatente. Clique de novo no ponto para apagar e no turno para desmarcar. Um ponto fixa a guarda. Testes de duas rotas e save passaram na seleção de 57 EditMode. Menu aberto em PlayMode e captura em Captures/H2/patrol-menu.png.
+
 ## Rodada de 17/12 à noite · para testar
 
 - **Ofícios** · o botão da barra voltou a abrir a faixa com um ladrilho por ofício (o painel era montado e nunca ia para a tela). Clicar num ofício abre as receitas dele. Conferido em jogo: [faixa](Captures/H2/trades-menu.png) e [receitas](Captures/H2/trades-carpenter.png).

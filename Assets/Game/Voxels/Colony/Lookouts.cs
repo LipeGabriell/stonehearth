@@ -92,4 +92,66 @@ namespace Hearth.Village
             return em.GetComponentData<VillagerBody>(v).Feet.Equals(post);
         }
     }
+
+    [System.Serializable]
+    public struct PatrolPoint : IBufferElementData
+    {
+        public int Group;
+        public int3 Cell;
+    }
+
+    public static class Patrols
+    {
+        public static DynamicBuffer<PatrolPoint> Points(EntityManager em)
+        {
+            Entity colony = Colony.Ensure(em);
+            return em.HasBuffer<PatrolPoint>(colony) ? em.GetBuffer<PatrolPoint>(colony) : em.AddBuffer<PatrolPoint>(colony);
+        }
+
+        public static void Assign(EntityManager em, Entity e, int group, bool night)
+        {
+            if (!em.HasComponent<Villager>(e)) return;
+            var who = em.GetComponentData<Villager>(e);
+            if (!Professions.Fights(who.Profession) || who.IsTrader || who.Retired) return;
+            who.PatrolGroup = group;
+            who.PatrolNext = 0;
+            who.NightDuty = group > 0 && night;
+            em.SetComponentData(e, who);
+            if (em.GetComponentData<VillagerTask>(e).Kind == TaskKind.Patrol)
+            {
+                em.SetComponentData(e, new VillagerTask());
+                em.SetComponentData(e, new PathState());
+            }
+        }
+
+        public static bool Toggle(EntityManager em, int group, int3 cell)
+        {
+            var points = Points(em);
+            for (int i = 0; i < points.Length; i++)
+                if (points[i].Group == group && points[i].Cell.Equals(cell))
+                {
+                    points.RemoveAt(i);
+                    return false;
+                }
+            points.Add(new PatrolPoint { Group = group, Cell = cell });
+            return true;
+        }
+
+        public static bool Next(EntityManager em, in Villager who, out int3 point)
+        {
+            point = default;
+            if (who.PatrolGroup <= 0 || !Professions.Fights(who.Profession)) return false;
+            Entity colony = Colony.Ensure(em);
+            if (!em.HasBuffer<PatrolPoint>(colony)) return false;
+            var points = em.GetBuffer<PatrolPoint>(colony,true);
+            int count = 0;
+            foreach (var p in points)
+            {
+                if (p.Group != who.PatrolGroup) continue;
+                if (count == 0) point = p.Cell;
+                if (count++ == who.PatrolNext) { point = p.Cell; return true; }
+            }
+            return count > 0;
+        }
+    }
 }

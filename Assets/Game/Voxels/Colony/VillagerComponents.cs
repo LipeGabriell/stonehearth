@@ -11,6 +11,8 @@ namespace Hearth.Village
     {
         public FixedString32Bytes Name;
         public int Id;
+        public int PatrolGroup, PatrolNext;
+        public bool NightDuty;
         public Profession Profession;
         public int Experience;
         /// <summary>Seed for the attributes (and, without a Face, the looks).</summary>
@@ -373,6 +375,7 @@ namespace Hearth.Village
         Lookout,
         Hunt,
         MoveOrder,
+        Patrol,
         Tame,
     }
 
