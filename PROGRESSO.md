@@ -1,5 +1,9 @@
 # Acompanhamento do Aconchego
 
+## Céu de fantasia
+
+Aumentei a resolução da pixel art do céu, com nuvens altas, aurora e lua com anéis. A iluminação acompanha o horário e a chuva. Capturas locais de PlayMode em Captures/H2, nos arquivos sky-day.png, sky-sunset.png, sky-moonrise.png e sky-night.png.
+
 ## Água no campo
 
 Durante a seca ou uma estiagem que já reduz o crescimento, o fazendeiro vai à margem e volta para regar até 3 × 3 células do mesmo campo. A rega dura um dia de cultivo e fica no save. Plantas ao lado da água recebem irrigação automática. A ficha do campo mostra quantas estão sem água. Buscar água não reduz o volume do rio. A busca considera até 1.200 posições alcançáveis a partir do fazendeiro.

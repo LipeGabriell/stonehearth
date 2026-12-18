@@ -1,10 +1,5 @@
-// The sky, as a skybox, drawn as pixel art: everything in square pixels about a quarter of a degree
-// across. The colour climbs from the horizon to the top in bands that meet in a dither, as pixel
-// art does a gradient; at dawn and dusk a warm glow spreads along the horizon on the sun's side,
-// and at night a violet one all around. The sun and the moon are squares with stepped halos (the
-// moon with craters); at night square stars come out in three sizes, some of them four-pointed
-// sparkles that twinkle, a few tinted pink, lilac or blue, and the Milky Way crosses the sky in
-// patches of lighter pixels. DayNight sets the globals every frame.
+// Fine sky pixels, high cirrus, a ringed moon and an aurora above the horizon.
+// DayNight supplies linear colours, directions and weather-dependent visibility.
 Shader "Hearth/Sky"
 {
     Properties { }
@@ -31,7 +26,7 @@ Shader "Hearth/Sky"
             float4 _SunTint;      // the sun's colour now
             float _Night;         // 0 by day, 1 deep in the night: the stars
 
-            static const float Pixels = 180.0; // sky pixels from a cube face's middle to its edge
+            static const float Pixels = 620.0; // sky pixels from a cube face's middle to its edge
 
             struct Attributes { float4 vertex : POSITION; };
             struct Varyings { float4 pos : SV_POSITION; float3 dir : TEXCOORD0; };
@@ -110,13 +105,13 @@ Shader "Hearth/Sky"
                 float h = Hash(float3(px, face * 7.0 + 1.0));
                 tint = float3(0.95, 0.96, 1.0);
                 kind = 0.0;
-                if (h < 0.986) return 0.0;
+                if (h < 0.9982) return 0.0;
                 float c = Hash(float3(px, face * 7.0 + 3.0));
                 if (c > 0.9) tint = float3(1.0, 0.78, 0.9);        // pink
                 else if (c > 0.8) tint = float3(0.82, 0.76, 1.0);  // lilac
                 else if (c > 0.7) tint = float3(0.75, 0.88, 1.0);  // blue
                 else if (c > 0.62) tint = float3(1.0, 0.95, 0.78); // warm
-                kind = h > 0.9986 ? 3.0 : h > 0.9955 ? 2.0 : 1.0;
+                kind = h > 0.99987 ? 3.0 : h > 0.9995 ? 2.0 : 1.0;
                 return kind == 1.0 ? 0.35 + 0.4 * c : 1.0;
             }
 
@@ -130,8 +125,8 @@ Shader "Hearth/Sky"
                 float3 d = FromFace(face, px + 0.5);  // every pixel takes its middle's colour
 
                 // Bands from the horizon up, dithered where they meet.
-                float e = pow(saturate(d.y), 0.38) * 8.0;
-                float band = saturate(floor(e + Bayer(px) - 0.5) / 8.0);
+                float e = pow(saturate(d.y * 1.42), 0.54) * 40.0;
+                float band = saturate(floor(e + Bayer(px) - 0.5) / 40.0);
                 float3 colour = lerp(_SkyHorizon.rgb, _SkyTop.rgb, band);
                 if (d.y < 0.0) colour = _SkyHorizon.rgb * 0.92; // below the horizon (mostly hidden by the land)
 
@@ -140,18 +135,30 @@ Shader "Hearth/Sky"
                 float3 sun = normalize(_SunDir.xyz);
                 float toward = saturate(dot(normalize(float3(d.x, 0.0, d.z) + 1e-5), normalize(float3(sun.x, 0.0, sun.z) + 1e-5)));
                 float low = 1.0 - saturate(abs(d.y) * 2.2);
-                float glow = floor((pow(toward, 3.0) * low) * 4.0 + Bayer(px + 2.0)) / 4.0;
+                float glow = pow(toward, 3.0) * low;
                 colour = lerp(colour, _SkyGlow.rgb, saturate(glow) * _SkyGlow.a);
-                float ring = floor((1.0 - saturate(abs(d.y) * 3.0)) * 4.0 + Bayer(px + 1.0) - 0.3) / 4.0;
+                float ring = 1.0 - smoothstep(0.0,0.32,abs(d.y));
                 colour = lerp(colour, _SkyRing.rgb, saturate(ring) * _SkyRing.a);
 
+                // Direction-space wisps stay continuous across the six sky faces.
+                float2 plane = d.xz / max(0.12, d.y + 0.14);
+                float2 wind = _Time.y * float2(0.009,0.003);
+                float2 q = plane * float2(1.1,2.9) + wind;
+                float veil = Noise(q,12.0)*0.62 + Noise(q*2.6,13.0)*0.26 + Noise(q*6.0,14.0)*0.12;
+                float wisps = smoothstep(0.51,0.79,veil)*smoothstep(0.01,0.22,d.y);
+                float3 highCloud = lerp(_SkyHorizon.rgb, _SunTint.rgb, 0.46 + 0.4*toward);
+                colour = lerp(colour,highCloud,wisps*0.38*(1.0-_Night));
                 float night = _Night * saturate(d.y * 8.0);
                 if (night > 0.01)
                 {
                     // The Milky Way: a band across the sky, in patches of lighter pixels.
                     float3 axis = normalize(float3(0.42, 0.3, 0.86));
                     float inBand = 1.0 - saturate(abs(dot(d, axis)) / 0.3);
-                    float cloud = Noise(px * 0.045, face + 40.0) * 0.65 + Noise(px * 0.13, face + 50.0) * 0.35;
+                    float2 galaxy = float2(dot(d,float3(1,0,-0.49)), d.y)*8.0;
+                    float cloud = Noise(galaxy,40.0)*0.65 + Noise(galaxy*3.2,50.0)*0.35;
+                    float ribbon = d.y - 0.24 - 0.09*sin(d.x*6.0+d.z*4.0+_Time.y*0.07) - 0.08*veil;
+                    float aurora = exp(-abs(ribbon)*13.0) * smoothstep(0.21,0.8,veil);
+                    colour += lerp(float3(0.026,0.23,0.21),float3(0.16,0.06,0.32),smoothstep(0.0,0.16,ribbon))*aurora*night;
                     float milky = floor(saturate(cloud * inBand * 1.6 - 0.25) * 3.0 + Bayer(px) * 0.9) / 3.0;
                     colour = lerp(colour, _SkyMilky.rgb, saturate(milky) * _SkyMilky.a * night);
 
@@ -184,39 +191,31 @@ Shader "Hearth/Sky"
                     colour = lerp(colour, starTint, saturate(lit) * night);
                 }
 
-                // The sun: a square with a pale core and a warm rim, inside two stepped halos.
                 if (_SunDir.w > 0.0)
                 {
-                    float2 s = OnSquare(d, sun, 0.05);
-                    float edge = max(abs(s.x), abs(s.y));
-                    if (edge < 3.2) colour = lerp(colour, _SunTint.rgb, 0.12);
-                    if (edge < 2.0) colour = lerp(colour, _SunTint.rgb, 0.22);
-                    if (edge < 1.0)
-                    {
-                        float2 sp = floor(s * 6.0);
-                        bool rim = max(abs(sp.x + 0.5), abs(sp.y + 0.5)) > 4.0;
-                        colour = rim ? lerp(_SunTint.rgb, float3(1.0, 0.62, 0.25), 0.45) : float3(1.0, 0.97, 0.82);
-                    }
+                    float2 s = OnSquare(d,sun,0.052);
+                    float r = length(s);
+                    colour = lerp(colour,_SunTint.rgb,0.68*exp(-r*0.45));
+                    if (r < 1.0) colour = lerp(float3(1,0.97,0.81),_SunTint.rgb,smoothstep(0.72,1.0,r));
                 }
-
-                // The moon: a pale square with craters, a soft square glow round it in steps.
                 if (_MoonDir.w > 0.0)
                 {
-                    float2 s = OnSquare(d, normalize(_MoonDir.xyz), 0.055);
-                    float edge = max(abs(s.x), abs(s.y));
-                    float3 halo = float3(0.82, 0.84, 1.0);
-                    if (edge < 4.0) colour = lerp(colour, halo, 0.08 * _MoonDir.w);
-                    if (edge < 2.8) colour = lerp(colour, halo, 0.12 * _MoonDir.w);
-                    if (edge < 1.8) colour = lerp(colour, halo, 0.18 * _MoonDir.w);
-                    if (edge < 1.0)
+                    float2 s = OnSquare(d,normalize(_MoonDir.xyz),0.083);
+                    float r = length(s);
+                    float2 orbit = float2(s.x*0.94+s.y*0.34,s.y*0.94-s.x*0.34);
+                    float radius = length(orbit*float2(1,3.5));
+                    float rings = (smoothstep(1.27,1.34,radius)-smoothstep(1.74,1.82,radius)) *
+                        (0.44+0.23*cos(radius*36.0));
+                    if (r<1.0)
                     {
-                        float2 mp = floor(s * 6.0);
-                        float crater = Hash(float3(mp, 3.0));
-                        bool rim = max(abs(mp.x + 0.5), abs(mp.y + 0.5)) > 4.0;
-                        float3 moon = crater > 0.8 ? float3(0.78, 0.78, 0.86) : crater > 0.6 ? float3(0.88, 0.88, 0.93) : float3(0.98, 0.97, 0.9);
-                        if (rim) moon *= 0.94;
-                        colour = lerp(colour, moon, _MoonDir.w);
+                        float grain = Noise(s*4.0,21.0)*0.7 + Noise(s*12.0,17.0)*0.3;
+                        float light = saturate(0.62-s.x*0.52+s.y*0.24+floor(grain*6.0)*0.058-r*r*0.33);
+                        float3 moon = lerp(float3(0.18,0.18,0.5),float3(0.96,0.93,0.86),light);
+                        colour = lerp(colour,moon,_MoonDir.w);
+                        if (orbit.y>0) rings=0;
                     }
+                    colour += float3(0.17,0.24,0.48)*exp(-r*0.97)*_MoonDir.w;
+                    colour = lerp(colour,float3(0.97,0.76,0.98),rings*_MoonDir.w);
                 }
                 return float4(colour, 1.0);
             }

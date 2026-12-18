@@ -1683,6 +1683,7 @@ namespace Hearth.Voxels.Tests
             yield return At(19.3f, 35f, 10f, 60f, "sky-sunset.png");
             rig.JumpTo(new Vector3(banner.x, banner.y, banner.z));
             yield return At(23.5f, 150f, 2f, 30f, "sky-night.png");
+            yield return At(18.1f, 145f, 2f, 30f, "sky-moonrise.png");
 
 
             // The riverside: the river nearest the village, then the nearest waterfall.

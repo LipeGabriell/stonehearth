@@ -22,14 +22,14 @@ namespace Hearth.Client
             SkyRing = Shader.PropertyToID("_SkyRing"), SkyMilky = Shader.PropertyToID("_SkyMilky");
         static readonly Color NightRing = Cozy.Hex(0x6A4FA8), Milky = Cozy.Hex(0x8C86D9);
         static readonly Color NightCloudLit = Cozy.Hex(0x8C82D8), NightCloudShade = Cozy.Hex(0x3B3478);
-        static readonly Color DayZenith = Cozy.Hex(0x4A86D8), NightZenith = Cozy.Hex(0x121A52);
+        static readonly Color DayZenith = Cozy.Hex(0x3063C6), NightZenith = Cozy.Hex(0x0C1042);
         static readonly Color DawnGlow = Cozy.Hex(0xFFB06A), DuskGlow = Cozy.Hex(0xFF7E6B);
         /// <summary>The sky: a skybox drawn in squares (Resources/Sky), the sun and moon crossing it.</summary>
         Material _sky;
         static readonly Color NightSky = Cozy.Hex(0x2E3B5C);
         static readonly Color DawnSky = Cozy.Hex(0xF2C29A);
-        static readonly Color DaySky = Cozy.Hex(0xA9CFE3);
-        static readonly Color DuskSky = Cozy.Hex(0xE7A69A);
+        static readonly Color DaySky = Cozy.Hex(0x95D6F2);
+        static readonly Color DuskSky = Cozy.Hex(0xF18C79);
         static readonly Color NightLight = Cozy.Hex(0x8EA6D6);
         static readonly Color DawnLight = Cozy.Hex(0xFFC98E);
         static readonly Color DayLight = Cozy.Hex(0xFFF1D8);
@@ -125,24 +125,24 @@ namespace Hearth.Client
             float night = hour >= 19f ? Mathf.Clamp01((hour - 19.5f) / 2f) : hour < 5f ? 1f : hour < 7f ? 1f - (hour - 5f) / 2f : 0f;
             Vector3 sun = SkyDirection(hour), moon = SkyDirection(hour + 12f >= 24f ? hour - 12f : hour + 12f);
             Color top = Color.Lerp(sky, Color.Lerp(DayZenith, NightZenith, night), 0.78f);
-            float low = Mathf.Clamp01(1f - Mathf.Abs(sun.y) * 3.5f) * (sun.y > -0.3f ? 1f : 0f);
+            float low = Mathf.Clamp01(1f - Mathf.Abs(sun.y) * 1.65f) * (sun.y > -0.3f ? 1f : 0f);
             Color glow = hour < 12f ? DawnGlow : DuskGlow;
             glow.a = low * (1f - 0.7f * Rain);
             Color tint = Color.Lerp(new Color(1f, 0.93f, 0.68f), light, 0.35f);
-            Shader.SetGlobalColor(SkyTop, top);
-            Shader.SetGlobalColor(SkyHorizon, sky);
-            Shader.SetGlobalColor(SkyGlow, glow);
+            Shader.SetGlobalVector(SkyTop, top.linear);
+            Shader.SetGlobalVector(SkyHorizon, sky.linear);
+            Shader.SetGlobalVector(SkyGlow, glow.linear);
             Shader.SetGlobalVector(SunDir, new Vector4(sun.x, sun.y, sun.z, sun.y > -0.1f && Rain < 0.8f ? 1f : 0f));
             Shader.SetGlobalVector(MoonDir, new Vector4(moon.x, moon.y, moon.z, moon.y > -0.1f ? Mathf.Clamp01(0.35f + night) * (1f - 0.6f * Rain) : 0f));
-            Shader.SetGlobalColor(SunTint, tint);
+            Shader.SetGlobalVector(SunTint, tint.linear);
             Shader.SetGlobalFloat(NightId, night * (1f - Rain));
             // At night a violet glow all round the horizon and the Milky Way overhead.
             Color ring = NightRing;
             ring.a = night * 0.75f * (1f - 0.7f * Rain);
-            Shader.SetGlobalColor(SkyRing, ring);
+            Shader.SetGlobalVector(SkyRing, ring.linear);
             Color milky = Milky;
             milky.a = 0.55f;
-            Shader.SetGlobalColor(SkyMilky, milky);
+            Shader.SetGlobalVector(SkyMilky, milky.linear);
             // The clouds: lit tops in the light's colour, shaded sides toward the sky's.
             // By day white and pale blue; at night lilac tops over deep violet-blue, as moonlit
             // clouds are drawn.
@@ -266,7 +266,7 @@ namespace Hearth.Client
             RenderSettings.fogColor = sky;
             if (Camera != null) Camera.backgroundColor = sky;
             ApplySky(hour, sky, light);
-            Shader.SetGlobalVector(WaterSky, new Vector4(sky.r, sky.g, sky.b, 1f)); // the water reflects it
+            Shader.SetGlobalVector(WaterSky, sky.linear); // the water reflects it
         }
     }
 }

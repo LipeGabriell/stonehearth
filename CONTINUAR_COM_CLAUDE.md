@@ -2,6 +2,10 @@
 
 Claude, continue a implementação do meu jogo de vila voxel em Unity, em português brasileiro. Quero que você trabalhe no código, teste e faça commits locais pequenos quando compilar. Mantenha o PROGRESSO.md atualizado com o que está fazendo, o que já posso testar e o que falta. Não pare só no planejamento.
 
+## Prioridades atualizadas
+
+Felipe considerou as caravanas suficientes por enquanto. A revisão dos ofícios está com ele e o Fable. Pule esses dois blocos. A rega manual em estiagens já está no jogo e passou no teste de percurso. Veja PROGRESSO.md para a revisão de céu e água.
+
 ## Rotas no Horizonte 2
 
 TownSystem prepara as rotas comerciais quando cria as cidades. O buffer OutpostRoad persiste entre entregas e no save. VoxelEditSystem avisa quais colunas mudaram. Preserve a validação de obstáculos e a retomada das emboscadas. Meça RouteSearches e SearchMilliseconds separadamente do tempo total de geração do mundo. Se o cálculo travar a simulação, investigue a espera por CartRouteJob em AdvanceCaravans.
