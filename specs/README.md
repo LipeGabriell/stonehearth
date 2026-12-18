@@ -71,8 +71,9 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | H3-1 | O prefeito cava, derruba ou põe máquinas? | Nunca. |
 | H3-1 | Quantos moradores tem uma cidade? | Até 12 (o posto, até 6). |
 | H3-1 | O imposto entra direto no tesouro? | Não: vai na carroça e pode ser saqueado. |
-| H3-2 | Um vizinho pode entrar em guerra com o jogador? | Não: o pior estado é "rivais", que fecha comércio e passagem. O inimigo são os orcs. |
-| H3-2 | Moradores vizinhos são aldeões de verdade? | Não: figurantes que só existem com a área à vista; a população segue sendo um número. |
+| H3-2 | Como a guerra com um vizinho começa e acaba? | Decidido em 18/12 que existe e não tem volta. Assumido: começa por ataque do jogador a um rival ou por ultimato de terra; só acaba arrasando a vila. |
+| H3-2 | O bando de guerra vizinho toma o estandarte ou leva cativos? | Não: luta e saqueia o estoque. Derrota continua sendo coisa de orc. |
+| H3-2 | Morador vizinho conhecido pode morrer num ataque? | Sim: o item dele some por 5 dias, até um aprendiz assumir. |
 | H3-2 | A relação sobe sozinha com o tempo? | Não: volta devagar para zero e só muda por atos. |
 | H3-2 | Os orcs atacam as vilas vizinhas? | Sim, a cada 8 a 12 dias, e uma vila pode ficar arrasada por 15 dias. |
 | H3-2 | Ocupar terra perto de um vizinho gera queixa? | Sim: pagar foro, dividir, ignorar ou sair. |

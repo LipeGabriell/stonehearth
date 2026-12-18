@@ -85,7 +85,8 @@ Faixas (a de hoje ganha duas pontas):
 
 | Relação | Estado | O que vale |
 | --- | --- | --- |
-| Abaixo de −0,5 | Rivais | Sem mascate nem compra de entregas. Os guardas deles mandam de volta carroças e grupos seus que entrem na área de interesse. Não pedem nem dão socorro. |
+| Inimigos | Guerra | Sem volta. Ver "Inimigos". |
+| Abaixo de −0,5 | Rivais | Sem mascate nem compra de entregas. A patrulha deles manda de volta carroças e grupos seus que entrem na área de interesse. Não pedem nem dão socorro. Pode virar guerra. |
 | −0,5 a −0,2 | Desconfiados | Comércio com os preços de hoje para essa faixa. |
 | −0,2 a 0,35 | Cordiais | Como hoje. |
 | 0,35 a 0,6 | Amigos | Hospedagem para seus viajantes. Avisam quando veem orcs. |
@@ -183,12 +184,12 @@ Com 2 vilas conhecidas ou mais, a cada 20 a 30 dias uma dupla entra em **rixa** 
 ## Perto e longe
 
 - Vila vizinha fora de vista: só os números (`Town`), atualizados uma vez por dia como hoje.
-- À vista: casas (como hoje), figurantes e guardas. Não entram no teto de aldeões; o limite é 12 figurantes e 3 guardas por vila, e só para vilas carregadas.
+- À vista: casas (como hoje) e os moradores conhecidos. Não entram no teto de aldeões; o limite é 12 por vila (guardas incluídos), desenhados só nas vilas carregadas. Fora de vista são só linhas da lista.
 - Ataque a vizinho: de verdade se a área está carregada, por conta se não está.
 
 ## Save
 
-Chefe e temperamento; relação; aliança; queixa em aberto e a resposta dada; foro em dia; coletas da divisão; rixa (quem, até quando, mediações feitas); enviado e emissário em viagem com a proposta que levam; bando a caminho de uma vila; vila arrasada e até quando. Figurantes não são salvos.
+Chefe e temperamento; a lista de moradores conhecidos (nome, rosto, ofício, casa, nível, amizade, compras); relação; estado de inimiga, ultimato e prazo; patrulha rival e bando de guerra em viagem; soldados mortos e quando voltam; vila arrasada para sempre; aliança; queixa em aberto e a resposta dada; foro em dia; coletas da divisão; rixa (quem, até quando, mediações feitas); enviado e emissário em viagem com a proposta que levam; bando a caminho de uma vila; vila arrasada e até quando. A posição dos figurantes não é salva; quem eles são, sim.
 
 ## Tela (mockup antes do código)
 
@@ -206,15 +207,24 @@ Chefe e temperamento; relação; aliança; queixa em aberto e a resposta dada; f
 - Vila arrasada: enviados, mascates, queixas e rixas dela param; o foro para.
 - Acampamento destruído (H1-3): nenhum ataque a vizinho até o novo bando se instalar.
 - Emissário morre no caminho: a proposta não vale, e o jogador é avisado.
-- O jogador ataca um guarda vizinho: não é possível; não há ordem de ataque contra a facção Vizinho.
+- O jogador tenta atacar um guarda de vila que não é rival: não é possível; a ordem não aparece.
+- Lutador do jogador é atacado por um bando de guerra em viagem: encontro normal.
+- Morador conhecido que se mudou para a vila do jogador e a vila dele vira inimiga: fica, com o pensamento "Minha terra virou inimiga" por 5 dias.
+- Guerra com as três vilas: os bandos de cada uma seguem o próprio relógio; no máximo um bando de guerra em viagem por vila.
 
 ## Arte
 
-Enviado (roupa própria, com um bastão ou faixa), chefe (só retrato na ficha), figurantes com as cores da vila. Provisório: aldeão recolorido; retrato do mascate.
+Enviado (roupa própria, com um bastão ou faixa), chefe (retrato na ficha), moradores com a roupa do ofício nas cores da vila, soldado vizinho (guarda com as cores da vila), ruína de vila. Provisório: aldeão do jogador recolorido, com a roupa de ofício que já existe.
 
 ## Aceite
 
-1. Com a câmera perto de uma vila de 4 casas, aparecem 8 figurantes e os guardas; afastando, somem, e a população não muda.
+1. Com a câmera perto de uma vila de 4 casas, aparecem os 8 moradores conhecidos; afastando e voltando, são os mesmos nomes, rostos e ofícios, e a população não muda.
+1a. Cada item que a vila vende mostra o artesão que o fez; comprando dele em 3 visitas, a amizade com ele sobe, e com 0,6 o preço daquele item cai 10%.
+1b. Com a rolagem forçada, um ataque mata o artesão: o diário diz o nome, o item some por 5 dias e volta com outro morador de nível 0.
+1c. Sem rivalidade, não existe ordem de ataque contra um guarda vizinho. Sendo rivais, a ordem pede confirmação e a vila vira inimiga; nenhum presente muda a relação depois.
+1d. Vila inimiga manda um bando de guerra em até 10 dias; os soldados levam pilhas do estoque e não tocam no estandarte.
+1e. Ultimato: 10 dias de queixa ignorada sendo rivais trazem o ultimato; saindo no prazo, não há guerra.
+1f. Com os soldados caídos e a porta do chefe quebrada, a vila fica arrasada para sempre e os bandos param.
 2. Passados 10 dias sem nenhum ato, a relação não subiu (e, se era positiva, desceu 0,10).
 3. Presente de 100 moedas de valor entregue por carroça: +0,10; com chefe orgulhoso, +0,20.
 4. Posto fundado na área de interesse: o enviado chega em até 2 dias com a queixa; pagando foro, o tesouro perde 5 por dia e a relação não cai; ignorando, cai 0,02 por dia.
@@ -223,10 +233,10 @@ Enviado (roupa própria, com um bastão ou faixa), chefe (só retrato na ficha),
 7. Ataque a vizinho sem ninguém do jogador lá: com a rolagem forçada para derrota, população −2 e Suprimento do acampamento +20.
 8. Ataque a vizinho com socorro que chega a tempo: a luta acontece com orcs e guardas reais, e a relação sobe 0,20.
 9. Rixa: negociar com uma custa 0,05 com a outra; mediando as duas, a rixa acaba.
-10. Ida e volta no save: enviado no caminho; queixa em aberto com foro; rixa; bando a caminho de uma vila; vila arrasada.
+10. Ida e volta no save: lista de moradores com amizade; vila inimiga com bando a caminho; ultimato correndo; enviado no caminho; queixa em aberto com foro; rixa; bando a caminho de uma vila; vila arrasada.
 
 Roteiro manual (20 min): levar a câmera a uma vila vizinha e ver gente nas ruas; mandar um presente; fundar um posto na área dela e responder ao enviado; esperar um pedido de socorro, mandar três guardas e assistir à luta lá.
 
 ## Fora
 
-Guerra entre o jogador e um vizinho, conquista ou anexação de vila, casamento entre vilas, espionagem, vizinhos que fundam postos, vizinhos atacando uns aos outros, moradores vizinhos com necessidades e ofício, visitar a vila vizinha para usar as oficinas dela, embaixada como construção, mais de uma queixa por vila ao mesmo tempo.
+Paz depois da guerra, conquista ou anexação de vila (a vila inimiga só pode ser arrasada), vizinhos tomando o estandarte ou levando cativos, casamento entre vilas, espionagem, vizinhos que fundam postos, vizinhos atacando uns aos outros, moradores vizinhos com necessidades e trabalho simulado, visitar a vila vizinha para usar as oficinas dela, embaixada como construção, mais de uma queixa por vila ao mesmo tempo.
