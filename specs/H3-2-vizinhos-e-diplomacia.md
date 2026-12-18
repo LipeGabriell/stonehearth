@@ -109,8 +109,7 @@ Fora da rivalidade não existe ordem de ataque contra vizinhos.
 **O que muda.**
 
 - A relação trava em −1. Não há mascate, enviado, pedido, queixa, tratado, hospedagem nem presente. Nenhum ato do jogador muda isso.
-- As outras vilas conhecidas reagem uma vez: −0,10 se o jogador atacou primeiro; nada se foi por ultimato. Uma vila aliada da inimiga (regra de rixa: as que nunca tiveram rixa com ela e têm temperamento Orgulhoso) rompe o tratado com o jogador.
-- Os moradores conhecidos dela deixam de ter amizade; os figurantes fogem para dentro de casa quando gente do jogador chega.
+- As outras vilas conhecidas reagem uma vez: −0,10 se o jogador atacou primeiro; nada se foi por ultimato.- Os moradores conhecidos dela deixam de ter amizade; os figurantes fogem para dentro de casa quando gente do jogador chega.
 
 **Ataques deles.**
 
