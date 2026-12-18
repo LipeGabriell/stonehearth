@@ -48,3 +48,9 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | H2-2 | Vizinhos só mandam caravana depois de o jogador abrir a rota? | Sim. |
 | H2-2 | Quem faz a carroça? | O Engenheiro (4 toras e 1 barra de ferro); o Curtidor faz o arreio, que aumenta a carga. |
 | H1-1 | O primeiro ataque continua vindo por volta do dia 2 ou 3 para quem não faz nada? | Sim: o Alerta sobe sozinho um pouco por dia. |
+
+## Ideias anotadas, ainda sem especificação
+
+| Ideia | De quando | Nota |
+| --- | --- | --- |
+| Vacas e bois; macho e fêmea nos animais, com cria | Felipe, 18/12 | Manter simples. Ver a conversa de 18/12 para a recomendação; especificar junto de rebanho e fauna. O boi é o animal de tração que H2-2 deixou de fora. |

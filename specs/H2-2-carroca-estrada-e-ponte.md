@@ -66,6 +66,27 @@ Fora de qualquer assentamento, a obra é feita por uma **frente de obra**: ao ma
 
 Várias obras marcadas no mesmo caminho podem ir numa frente só: ela as faz em ordem, da mais perto para a mais longe.
 
+### Trilha pisada
+
+Decidido em 18/12. O chão por onde os aldeões passam muito vira caminho sozinho.
+
+| | Valor (`CartRules`) |
+| --- | --- |
+| O que conta | Cada passo de aldeão ou de carroça sobre grama ou terra natural soma 1 ao bloco. Carroça soma 3. |
+| Vira trilha | Com 40 pontos, o bloco vira `Trilha` (bloco novo, terra batida, um tom mais claro que a terra). |
+| Velocidade | Aldeão: metade do ganho que a estrada dá. Carroça: 2,1 blocos por segundo (entre 1,6 do chão e 2,6 da estrada). |
+| Desgaste | Cada bloco perde 4 pontos por dia. Uma trilha que cai abaixo de 20 volta a ser grama. |
+| Limite de trabalho | No máximo 4 blocos convertidos por segundo no mundo, para não refazer malha demais de uma vez. |
+
+Regras:
+
+- Só grama e terra natural. Não mexe em bloco colocado pelo jogador, lavoura, areia nem pedra.
+- O planejador de caminho de aldeão e o de carroça tratam a trilha como mais rápida, então o uso reforça a trilha. É o efeito desejado: a vila desenha os próprios caminhos e mostra onde vale pôr estrada.
+- Pôr estrada sobre uma trilha é a obra de estrada normal.
+- A tabela de pontos guarda só os blocos pisados e é salva. Em área não carregada, os passos de quem viaja (BASE-2) somam à tabela do mesmo jeito, e a conversão acontece como edição de voxel comum.
+
+Aceite: 40 passagens pelo mesmo bloco de grama o convertem; 6 dias sem passagem o devolvem; um aldeão com dois caminhos de mesmo comprimento escolhe o que tem trilha; bloco colocado pelo jogador nunca vira trilha.
+
 ### Quando não há rota
 
 O planejador devolve o ponto alcançável mais perto do destino e o que barrou ali. Na tela (mapa e mundo) aparece um marcador nesse ponto: "falta rampa" (desnível) ou "falta ponte" (água). Clicar leva a câmera até lá. A entrega ou a linha do posto fica parada com esse motivo.
@@ -122,4 +143,4 @@ Roteiro manual (15 min): fazer uma carroça e um arreio, aceitar um pedido de um
 
 ## Fora
 
-Animal de tração, lama e clima no caminho, pedágio e manutenção de estrada, túnel, ponte levadiça, mais de um condutor por carroça, carroça de guerra.
+Animal de tração (a ideia do boi puxando a carroça está anotada no índice, junto de rebanho com macho e fêmea), lama e clima no caminho, pedágio e manutenção de estrada, túnel, ponte levadiça, mais de um condutor por carroça, carroça de guerra.
