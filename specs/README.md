@@ -36,11 +36,12 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 11 | [H2-5-seca-e-doenca.md](H2-5-seca-e-doenca.md) | A implementar (independente) |
 | 12 | [H2-6-milicia-engenheiro-e-expedicao.md](H2-6-milicia-engenheiro-e-expedicao.md) | A implementar (três partes: milícia depende de 6; engenheiro de 8; expedição de 0b) |
 | — | [HORIZONTE_2.md](HORIZONTE_2.md) | Lista prometido × entregue (referência); todas as especificações escritas |
-| — | [HORIZONTE_3.md](HORIZONTE_3.md) | Lista prometido × entregue (referência); falta especificar as telas de gestão |
+| — | [HORIZONTE_3.md](HORIZONTE_3.md) | Lista prometido × entregue (referência); todas as especificações escritas |
 | 13 | [H3-1-cidade-satelite-e-capital.md](H3-1-cidade-satelite-e-capital.md) | A implementar (depende de 6, 7, 8, 10 e 12) |
 | 14 | [H3-2-vizinhos-e-diplomacia.md](H3-2-vizinhos-e-diplomacia.md) | A implementar (depende de 0a, 0b, 1, 8 e 9) |
 | 15 | [H3-3-governo.md](H3-3-governo.md) | A implementar (postura e caminhos: independentes; governo depende de 12, 13 e 14) |
 | 16 | [H3-4-vivencia-e-familia.md](H3-4-vivencia-e-familia.md) | A implementar (independente; três marcas dependem de 3, 7 e 11; H3-3 usa a amizade na República) |
+| 17 | [H3-5-telas-de-gestao.md](H3-5-telas-de-gestao.md) | A implementar (gargalos, estoque e transporte dependem de 6; cada camada do mapa depende da mecânica que mostra) |
 
 ## Decisões do Felipe ainda em aberto
 
@@ -88,6 +89,8 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | H3-4 | Existe inimizade entre aldeões? | Não: só amizade (decidida em 18/12, versão enxuta), até 3 amigos por aldeão. |
 | H3-4 | O filho herda atributos e personalidade? | Atributos: média dos pais, com ±1. Personalidade: metade das vezes a de um dos pais. |
 | H3-4 | Aldeão envelhece e morre de velhice? | Não. |
+| H3-5 | Há minimapa fixo no HUD? | Não: o mapa é uma tela que se abre. |
+| H3-5 | O mapa mostra o mundo todo? | Só o que a câmera já desenhou ou um aldeão já pisou; ameaça só enquanto vista. |
 | H1-1 | O primeiro ataque continua vindo por volta do dia 2 ou 3 para quem não faz nada? | Sim: o Alerta sobe sozinho um pouco por dia. |
 
 ## Ideias anotadas, ainda sem especificação
