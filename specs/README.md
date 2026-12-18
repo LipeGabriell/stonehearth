@@ -36,7 +36,8 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 11 | [H2-5-seca-e-doenca.md](H2-5-seca-e-doenca.md) | A implementar (independente) |
 | 12 | [H2-6-milicia-engenheiro-e-expedicao.md](H2-6-milicia-engenheiro-e-expedicao.md) | A implementar (três partes: milícia depende de 6; engenheiro de 8; expedição de 0b) |
 | — | [HORIZONTE_2.md](HORIZONTE_2.md) | Lista prometido × entregue (referência); todas as especificações escritas |
-| — | [HORIZONTE_3.md](HORIZONTE_3.md) | Lista prometido × entregue (referência); especificações ainda não escritas |
+| — | [HORIZONTE_3.md](HORIZONTE_3.md) | Lista prometido × entregue (referência); falta especificar vizinhos, governo, vivência e telas |
+| 13 | [H3-1-cidade-satelite-e-capital.md](H3-1-cidade-satelite-e-capital.md) | A implementar (depende de 6, 7, 8, 10 e 12) |
 
 ## Decisões do Felipe ainda em aberto
 
@@ -64,6 +65,11 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | H2-6 | A milícia se dispensa sozinha quando o ataque acaba? | Não: o jogador dispensa; depois de 4 horas vem a "Vigília longa". |
 | H2-6 | Sem Engenheiro, outro morador monta máquina mais devagar? | Não: não há substituto. |
 | H2-6 | Alguém pode morrer numa expedição? | Sim, só sem lutador e sem curandeiro: 25% para o ferido. |
+| H3-1 | A cidade fora de vista é simulada por inteiro ou resumida? | Por inteiro: o prefeito existe para ela andar sem o jogador, não para poupar processamento. |
+| H3-1 | O prefeito constrói o que quiser? | Não: só casas, só em lotes que o jogador marcou, só com a planta do lote. |
+| H3-1 | O prefeito cava, derruba ou põe máquinas? | Nunca. |
+| H3-1 | Quantos moradores tem uma cidade? | Até 12 (o posto, até 6). |
+| H3-1 | O imposto entra direto no tesouro? | Não: vai na carroça e pode ser saqueado. |
 | H1-1 | O primeiro ataque continua vindo por volta do dia 2 ou 3 para quem não faz nada? | Sim: o Alerta sobe sozinho um pouco por dia. |
 
 ## Ideias anotadas, ainda sem especificação
