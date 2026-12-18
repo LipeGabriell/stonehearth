@@ -472,6 +472,8 @@ namespace Hearth.Village
         /// <summary>Everyone has a fever: the one least ill (most health) gets up to treat and eat.</summary>
         Entity _feverHelper;
         bool _anyFever;
+        /// <summary>The day the least ill got up last (everyone with a fever): once a day, one thing.</summary>
+        readonly Dictionary<Entity, int> _helperUpDay = new Dictionary<Entity, int>();
 
         void FindContagious(NativeArray<Entity> villagers)
         {

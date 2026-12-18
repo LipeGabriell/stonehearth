@@ -146,7 +146,7 @@ namespace Hearth.Voxels.Tests
         // ================================================================== drought
 
         [Test]
-        public void DrySummerDays_BringADrought_WithNoDateOnTheCalendar_AndStormyDaysEndIt()
+        public void DrySummerDays_BringADrought_WithNoDateOnTheCalendar_AndTwoRainyDaysEndIt()
         {
             // The weather never draws a drought as a spell any more, in any season.
             var spell = new Weather { Until = 0, Seed = 0x9E3779B9u };
@@ -166,13 +166,14 @@ namespace Hearth.Voxels.Tests
 
             for (int d = 8; d <= 9; d++)
             {
-                w.Kind = WeatherKind.Storm;
+                w.Kind = WeatherKind.Rain;
                 WeatherSystem.Count(ref w, summer + d - 1);
                 w.Kind = WeatherKind.Clear;
                 WeatherSystem.Count(ref w, summer + d);
             }
             Assert.Less(w.Dryness, WeatherRules.DroughtUntil);
-            Assert.IsFalse(w.Drought, "two days of storms end it");
+            Assert.AreEqual(30f, w.Dryness, 1e-4f);
+            Assert.IsFalse(w.Drought, "two days of rain end it");
 
             // The forecast tells the dryness of the coming days and the day the drought starts.
             var dry = new Weather { Until = 1e9, Seed = 7u, Dryness = 50f, DayCounted = summer };
@@ -484,6 +485,62 @@ namespace Hearth.Voxels.Tests
             Pens.Morning(_em, 6);
             Assert.IsFalse(_em.GetComponentData<Pen>(pen).IsSick, "well the next morning");
             Assert.AreEqual(2, Pens.Count(_em, pen), "and none lost since the tea");
+        }
+
+        [Test]
+        public void SomeoneInBed_FarFromFood_IsBroughtAMeal_ByWhoeverIsFree()
+        {
+            At(3, 10f);
+            Stock(Item.Bread, 3);
+            Entity worker = Villager(new int3(24, Floor, 24));
+            Entity patient = Villager(new int3(44, Floor, 29)); // far from the stock
+            _em.AddComponentData(patient, Colds.Fever(Today));
+            VillagerNeeds hungry = _em.GetComponentData<VillagerNeeds>(patient);
+            hungry.Food = 0.1f;
+            _em.SetComponentData(patient, hungry);
+            bool beside = false;
+            for (int i = 0; i < 600 && _em.GetComponentData<VillagerNeeds>(patient).Food < 0.2f; i++)
+            {
+                FeedAndRest(worker);
+                Tick();
+                VillagerTask task = _em.GetComponentData<VillagerTask>(worker);
+                if (task.Kind == TaskKind.BringFood && task.Step == 3)
+                    beside |= math.distance(_em.GetComponentData<VillagerBody>(worker).Position, _em.GetComponentData<VillagerBody>(patient).Position) <= 2.5f;
+            }
+            Assert.Greater(_em.GetComponentData<VillagerNeeds>(patient).Food, 0.2f, "fed in bed");
+            Assert.IsTrue(beside, "the food was carried to the bed");
+            Assert.AreEqual(2, InStock(Item.Bread));
+            Assert.IsTrue(Colds.HasFever(_em, patient));
+            Assert.AreEqual(TaskKind.Sleep, _em.GetComponentData<VillagerTask>(patient).Kind, "and still in bed");
+        }
+
+        [Test]
+        public void EveryoneWithAFever_TheLeastIllGetsUpOnceADay_TreatsTheMostIll_AndGoesBackToBed()
+        {
+            At(3, 10f);
+            Stock(Item.HerbalTea, 3);
+            Entity up = Villager(new int3(24, Floor, 24));
+            Entity worst = Villager(new int3(34, Floor, 26));
+            Entity middle = Villager(new int3(30, Floor, 28));
+            _em.AddComponentData(up, Colds.Fever(Today));
+            _em.AddComponentData(worst, Colds.Fever(Today));
+            _em.AddComponentData(middle, Colds.Fever(Today));
+            void Health(Entity v, float h) { VillagerNeeds n = _em.GetComponentData<VillagerNeeds>(v); n.Health = h; _em.SetComponentData(v, n); }
+            Health(up, 0.9f); Health(worst, 0.4f); Health(middle, 0.6f);
+            int Half(Entity v) => _em.GetComponentData<Illness>(v).HalfTreatments;
+            for (int i = 0; i < 800 && Half(worst) == 0; i++) { FeedAndRest(up); FeedAndRest(worst); FeedAndRest(middle); Tick(); }
+            Assert.AreEqual(1, Half(worst), "the most ill was treated, to half effect");
+            Assert.AreEqual(0, Half(middle));
+            for (int i = 0; i < 300; i++) { FeedAndRest(up); FeedAndRest(worst); FeedAndRest(middle); Tick(); }
+            Assert.AreEqual(0, Half(middle), "one thing a day");
+            Assert.AreEqual(2, InStock(Item.HerbalTea));
+            Assert.AreEqual(TaskKind.Sleep, _em.GetComponentData<VillagerTask>(up).Kind, "back in bed");
+            Assert.IsTrue(_em.GetComponentData<VillagerBody>(up).Sleeping);
+
+            NextDay();
+            for (int i = 0; i < 800 && Half(worst) + Half(middle) < 2; i++) { FeedAndRest(up); FeedAndRest(worst); FeedAndRest(middle); Tick(); }
+            Assert.AreEqual(2, Half(worst) + Half(middle), "up again the next day");
+            Assert.AreEqual(1, InStock(Item.HerbalTea));
         }
     }
 }

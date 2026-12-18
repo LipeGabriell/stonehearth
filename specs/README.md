@@ -33,7 +33,7 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 8 | [H2-2-carroca-estrada-e-ponte.md](H2-2-carroca-estrada-e-ponte.md) | A implementar (depende de 0a e 0b) |
 | 9 | [H2-3-emboscada.md](H2-3-emboscada.md) | A implementar (depende de 0b, 1, 2 e 8) |
 | 10 | [H2-4-posto-atacado.md](H2-4-posto-atacado.md) | A implementar (depende de 7, 1, 2, 3 e 0b) |
-| 11 | [H2-5-seca-e-doenca.md](H2-5-seca-e-doenca.md) | Feito em fatia: faltam as telas que pedem mockup (linha de Secura na previsão, ficha do doente com dias e tratamentos, filtro "doentes" na lista, priorizar o tratamento do cercado), levar comida ao doente de cama, a arte do poço (provisório: baú de pedra) e o ícone de febre (provisório: o do resfriado) |
+| 11 | [H2-5-seca-e-doenca.md](H2-5-seca-e-doenca.md) | Feito em fatia: faltam as telas que pedem mockup (linha de Secura na previsão, ficha do doente com dias e tratamentos, filtro "doentes" na lista, priorizar o tratamento do cercado), a arte do poço (provisório: baú de pedra) e o ícone de febre (provisório: o do resfriado) |
 | 12 | [H2-6-milicia-engenheiro-e-expedicao.md](H2-6-milicia-engenheiro-e-expedicao.md) | A implementar (três partes: milícia depende de 6; engenheiro de 8; expedição de 0b) |
 | — | [HORIZONTE_2.md](HORIZONTE_2.md) | Lista prometido × entregue (referência); todas as especificações escritas |
 | — | [HORIZONTE_3.md](HORIZONTE_3.md) | Lista prometido × entregue (referência); todas as especificações escritas |

@@ -27,7 +27,7 @@ Um número do mundo, **Secura** (0 a 100), substitui o evento de calendário:
 | Acontece | Secura |
 | --- | --- |
 | Dia sem chuva | +8 (verão: +12) |
-| Dia com chuva | −25 (tempestade: −40) |
+| Dia com chuva | −35 (tempestade: −45) |
 | Dia com neve | −10 |
 
 Começa em 20. **Seca** é o estado com Secura ≥ 60; termina quando cai abaixo de 40. O clima deixa de sortear `Drought`: ele passa a ser consequência dos dias secos seguidos, que o sorteio normal já produz (mais no verão).
@@ -65,7 +65,7 @@ Doença nova, mais séria.
 | | Regra |
 | --- | --- |
 | Como surge | Um resfriado que chega ao fim sem a pessoa ter tomado chá nem dormido em cama (qualquer cama) em nenhuma das noites: 25% de virar febre. Contágio de febre: como o do resfriado, com 2% por hora. |
-| Efeito | Não trabalha. Vai para a cama (de enfermaria, se houver; senão a dela; senão o chão) e fica. Come se trouxerem ou se a comida estiver a até 10 blocos. |
+| Efeito | Não trabalha. Vai para a cama (de enfermaria, se houver; senão a dela; senão o chão) e fica. Come se a comida estiver a até 10 blocos; senão, com fome abaixo do limiar normal de comer, o curandeiro (na falta dele, qualquer morador livre) pega 1 comida no estoque, anda até a cama e entrega (3 s), e o doente come ali. Não regenera vida. |
 | Tratamento | O Curandeiro anda até o doente e o trata: 10 s, 1 chá de ervas. Uma vez por dia. |
 | Cura | 3 tratamentos. Em cama de enfermaria, 2. |
 | Sem tratamento | A cada dia sem tratar, perde 10% da vida. Pode morrer. |
@@ -106,7 +106,7 @@ Mudança em telas existentes: mockup da previsão e da ficha do doente.
 - Mundo sem rio perto da vila: o poço é a saída; a especificação não garante rio.
 - Represa cheia com a nascente a 30%: enche mais devagar, não esvazia sozinha.
 - Curandeiro com febre: vale a regra de "sem curandeiro".
-- Todos com febre: quem estiver menos mal (mais vida) levanta para tratar e buscar comida, uma vez por dia.
+- Todos com febre: quem estiver menos mal (mais vida) levanta no máximo uma vez por dia de jogo, faz uma coisa (tratar quem tem menos vida; sem chá, comer) e volta para a cama.
 - Doente sem cama livre: deita no chão; vale como "sem cama" para a chance de febre e não isola.
 - Viajante (BASE-2) adoece no caminho: o grupo segue; conta como sem cama.
 - Mascate e visitantes não pegam nem passam doença.

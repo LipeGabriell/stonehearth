@@ -35,7 +35,7 @@ namespace Hearth.Village
     {
         public const float StartDryness = 20f, MaxDryness = 100f;
         /// <summary>A day without rain or snow (in summer more); a day with rain, a storm, snow.</summary>
-        public const float DryDay = 8f, DrySummerDay = 12f, RainDay = 25f, StormDay = 40f, SnowDay = 10f;
+        public const float DryDay = 8f, DrySummerDay = 12f, RainDay = 35f, StormDay = 45f, SnowDay = 10f;
         /// <summary>A drought starts at this dryness and ends when it falls below DroughtUntil.</summary>
         public const float DroughtFrom = 60f, DroughtUntil = 40f;
         /// <summary>Springs lose this share of their flow between DroughtUntil and MaxDryness, down to SpringLowest.</summary>

@@ -66,8 +66,9 @@ namespace Hearth.Village
                 && needs.Food > 0f && needs.Energy > 0f && TryStore(v)) return;
             // A fever: no work, in bed; food only if it is near (unless everyone has it: then the
             // least ill one is up to treat and eat).
-            if (Colds.HasFever(em, v) && v != _feverHelper)
+            if (Colds.HasFever(em, v))
             {
+                if (v == _feverHelper && HelperUp(v)) return;
                 if (hungry && TryEatNearby(v)) return;
                 BedRest(v);
                 return;
@@ -85,6 +86,7 @@ namespace Hearth.Village
             if (TryShelter(v)) return;
             if (TryHelpUp(v)) return;
             if (TryTreatFever(v)) return;
+            if (TryBringFood(v)) return;
             if (TryDrinkTea(v)) return;
             if (em.HasComponent<Child>(v))
             {
@@ -541,7 +543,8 @@ namespace Hearth.Village
             if (!_anyFever) return false;
             EntityManager em = EntityManager;
             if (em.HasComponent<Child>(v) || IsVisitor(v)) return false;
-            if (Colds.HasFever(em, v) && v != _feverHelper) return false;
+            bool ill = Colds.HasFever(em, v);
+            if (ill && v != _feverHelper) return false;
             if (!Available(v, Item.HerbalTea, 1)) return false;
             bool healer = IsHealerAble(v);
             if (!healer && HealerAble()) return false; // the healer will see to it
@@ -555,7 +558,8 @@ namespace Hearth.Village
                 if (em.GetComponentData<Illness>(o).TreatedDay == _time.Day) continue; // once a day
                 int3 f = (int3)math.floor(em.GetComponentData<VillagerBody>(o).Position);
                 if (IsReserved(f, v)) continue;
-                float d = math.distancesq(at, em.GetComponentData<VillagerBody>(o).Position);
+                // The nearest; up from a fever bed themself, the one most ill (least health).
+                float d = ill ? em.GetComponentData<VillagerNeeds>(o).Health : math.distancesq(at, em.GetComponentData<VillagerBody>(o).Position);
                 if (d < bestD) { bestD = d; best = o; }
             }
             if (best == Entity.Null) return false;
@@ -563,6 +567,76 @@ namespace Hearth.Village
             if (!Reserve(feet, v)) return false;
             Begin(v, new VillagerTask { Kind = TaskKind.TreatPatient, Entity = best, Target = feet, Item = Item.HerbalTea, Count = 1 }, "levando chá a quem tem febre");
             return true;
+        }
+
+        /// <summary>Everyone has a fever: the least ill gets up at most once a day and does one
+        /// thing, treating the one most ill or, without tea, eating; then back to bed.</summary>
+        bool HelperUp(Entity v)
+        {
+            if (_helperUpDay.TryGetValue(v, out int day) && day == _time.Day) return false;
+            _helperUpDay[v] = _time.Day; // up today, whether or not there is anything to do
+            return TryTreatFever(v) || TryEat(v);
+        }
+
+        /// <summary>Someone in bed with a fever is hungry and no food is within their reach: the
+        /// healer (or, with none up to it, anyone free) takes them a food from the stock.</summary>
+        bool TryBringFood(Entity v)
+        {
+            if (!_anyFever) return false;
+            EntityManager em = EntityManager;
+            if (em.HasComponent<Child>(v) || IsVisitor(v) || Colds.HasFever(em, v)) return false;
+            if (!IsHealerAble(v) && HealerAble()) return false; // the healer will see to it
+            Item food = default;
+            foreach (Item f in ItemCatalog.Foods)
+                if (Available(v, f, 1)) { food = f; break; }
+            if (!ItemCatalog.IsFood(food)) return false;
+            using NativeArray<Entity> all = _villagers.ToEntityArray(Allocator.Temp);
+            foreach (Entity o in all)
+            {
+                if (o == v || !Colds.HasFever(em, o) || o == _feverHelper) continue;
+                if (em.GetComponentData<VillagerNeeds>(o).Food >= VillagerRules.EatBelow(em, o) || FoodNearby(o, out _)) continue;
+                // Reserved a step above their feet, so a treatment on its way does not keep the food back.
+                int3 mark = (int3)math.floor(em.GetComponentData<VillagerBody>(o).Position) + new int3(0, 2, 0);
+                if (IsReserved(mark, v) || !Reserve(mark, v)) continue;
+                Begin(v, new VillagerTask { Kind = TaskKind.BringFood, Entity = o, Target = mark, Item = food, Count = 1 }, "levando comida a quem tem febre");
+                return true;
+            }
+            return false;
+        }
+
+        void DoBringFood(Entity v, VillagerTask task)
+        {
+            EntityManager em = EntityManager;
+            if (!em.Exists(task.Entity) || !Colds.HasFever(em, task.Entity)) { Finish(v); return; }
+            if (task.Step <= 1)
+            {
+                if (!Fetch(v, ref task, task.Item, 1)) return;
+                Next(v, ref task, 2);
+                return;
+            }
+            int3 patient = (int3)math.floor(em.GetComponentData<VillagerBody>(task.Entity).Position);
+            if (task.Step == 2)
+            {
+                if (!WalkToWork(v, patient)) { Fail(v, task.Target, "sem caminho até quem tem febre"); return; }
+                Next(v, ref task, 3, IllnessRules.FoodHandSeconds);
+                SetStatus(v, "levando comida a quem tem febre");
+                return;
+            }
+            if (math.distance(em.GetComponentData<VillagerBody>(v).Position, em.GetComponentData<VillagerBody>(task.Entity).Position) > 2.5f)
+            {
+                Next(v, ref task, 2);
+                return;
+            }
+            if (!Work(v, ref task, patient)) return;
+            Carrying c = Carried(v);
+            if (c.Item != task.Item || c.Count <= 0) { Fail(v, task.Target, "sem comida"); return; }
+            SetCarried(v, c.Item, c.Count - 1);
+            // Eaten there, in bed.
+            VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(task.Entity);
+            needs.Food = math.min(1f, needs.Food + ItemCatalog.FoodValue(task.Item));
+            em.SetComponentData(task.Entity, needs);
+            if (em.HasBuffer<MealMemory>(task.Entity)) Meals.Remember(em.GetBuffer<MealMemory>(task.Entity), task.Item);
+            Finish(v);
         }
 
         bool IsHealerAble(Entity v)
@@ -1260,6 +1334,7 @@ namespace Hearth.Village
                 case TaskKind.DrinkTea: DoDrinkTea(v, task); break;
                 case TaskKind.TreatPatient: DoTreatPatient(v, task); break;
                 case TaskKind.TreatPen: DoTreatPen(v, task); break;
+                case TaskKind.BringFood: DoBringFood(v, task); break;
                 case TaskKind.FeedAnimals: DoFeedAnimals(v, task); break;
                 case TaskKind.Shear: DoShear(v, task); break;
                 case TaskKind.Tame: DoTame(v, task); break;
@@ -1936,8 +2011,9 @@ namespace Hearth.Village
                 ? Patrols.OnShift(sleeper,_time.IsNight) && needs.Energy > 0.5f
                 : (!_time.IsNight && needs.Energy > 0.65f) || early);
             // A fever keeps them in bed; up only for food within reach, or when it is gone.
-            if (Colds.HasFever(em, v) && v != _feverHelper)
-                rested = needs.Food < VillagerRules.EatBelow(em, v) && !CoolingDown(v, TaskKind.Eat) && FoodNearby(v, out _);
+            if (Colds.HasFever(em, v))
+                rested = (needs.Food < VillagerRules.EatBelow(em, v) && !CoolingDown(v, TaskKind.Eat) && FoodNearby(v, out _))
+                    || (v == _feverHelper && (!_helperUpDay.TryGetValue(v, out int upOn) || upOn != _time.Day));
             if (!rested) return;
             if (task.Entity != Entity.Null)
             {

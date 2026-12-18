@@ -380,6 +380,8 @@ namespace Hearth.Village
         TreatPatient,
         /// <summary>Taking herbal tea to a sick pen and treating its animals (Entity the pen).</summary>
         TreatPen,
+        /// <summary>Taking a food from the stock to someone in bed with a fever, far from any (Entity them).</summary>
+        BringFood,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to

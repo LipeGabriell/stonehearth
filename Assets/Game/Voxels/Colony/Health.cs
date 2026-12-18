@@ -62,6 +62,8 @@ namespace Hearth.Village
         public const float UntreatedLossPerDay = 0.1f;
         /// <summary>How far a bedridden villager walks for food.</summary>
         public const float FoodReach = 10f;
+        /// <summary>Seconds to hand food to someone in bed with a fever.</summary>
+        public const float FoodHandSeconds = 3f;
         /// <summary>Herbal tea kept in stock while anyone (or any pen) is ill.</summary>
         public const int TeaReserve = 2;
 
