@@ -1258,6 +1258,42 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(3, InStock(Item.Honey) + GroundItems(Item.Honey), "two combs and half again, with the smoker");
         }
 
+        [Test]
+        public void ALadderDownACliff_IsBuiltFromTheTop_WhenNobodyIsBelow()
+        {
+            // A plateau four blocks high, cut off from the hall: the villager and the logs are on top.
+            for (int x = 38; x <= 43; x++)
+            for (int z = 24; z <= 29; z++)
+            for (int y = Floor; y <= Floor + 3; y++)
+                VoxelWorldBootstrap.RequestEdit(_em, new int3(x, y, z), BlockIds.Stone);
+            Tick();
+            NavIslands.LabelAll(_em);
+            var ground = new int3(30, Floor, 26);
+            var top = new int3(42, Floor + 4, 28);
+            VoxelReader w = VoxelReader.Create(_em);
+            var path = new List<int3>();
+            Assert.IsFalse(Nav.FindPath(ref w, top, new List<int3> { ground }, path), "no way down yet");
+            Entity pile = StockpileOps.Create(_em, new int3(40, Floor + 4, 27), new int2(2, 2));
+            StockpileOps.Deposit(_em.GetBuffer<StockpileSlot>(pile), Item.Log, 6);
+            Entity v = Villager(top);
+            var bottom = new int3(37, Floor, 26);
+            Assert.IsTrue(ConstructionApi.SubmitLadder(_em, bottom, 5, out _).Ok);
+            bool done = false;
+            for (int i = 0; i < 6000 && !done; i++)
+            {
+                FeedAndRest(v);
+                Tick();
+                if (i % 50 != 0) continue;
+                w = VoxelReader.Create(_em);
+                done = true;
+                for (int y = 0; y < 5; y++) done &= w.Block(bottom + new int3(0, y, 0)) == BlockIds.Ladder;
+            }
+            Assert.IsTrue(done, "every rung is in, hung from the top down");
+            NavIslands.LabelAll(_em);
+            w = VoxelReader.Create(_em);
+            Assert.IsTrue(Nav.FindPath(ref w, top, new List<int3> { ground }, path), "and now there is a way down");
+        }
+
         /// <summary>The islands: a plateau four blocks high is cut off (and the search agrees, and
         /// no "no" is ever wrong), until a ladder goes up its side.</summary>
         [Test]
@@ -2470,6 +2506,62 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 2000 && _em.Exists(raider); i++) { Tick(); raids.Update(); }
             Assert.IsFalse(_em.Exists(raider), "it took its loot and left");
             Assert.Less(InStock(Item.Stone), before, "something was stolen");
+        }
+
+        [Test]
+        public void AGate_HoldsTheOrcs_UntilTheyBreakIt_AndStaysBrokenUntilMended()
+        {
+            RaidSystem raids = RaidWorld(new int3(24, Floor, 24));
+            Stock(Item.Stone, 30);
+            int before = InStock(Item.Stone);
+            // A fence right across the hall (x = 32), with a gate at z = 24: the stock is behind it.
+            for (int z = 16; z <= 31; z++)
+                Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, z == 24 ? PartKind.Gate : PartKind.Fence, new int3(32, Floor, z), 2, out _, built: true));
+            var gate = new int3(32, Floor, 24);
+            var way = new List<int3>();
+            var inside = new List<int3> { new int3(26, Floor, 20) };
+            VoxelReader villager = VoxelReader.Create(_em);
+            Assert.IsTrue(Nav.FindPath(ref villager, new int3(38, Floor, 20), inside, way), "villagers walk through their gate");
+            VoxelReader orc = VoxelReader.Create(_em);
+            orc.Barred = true;
+            Assert.IsFalse(Nav.FindPath(ref orc, new int3(38, Floor, 20), inside, way), "raiders do not");
+
+            Entity raider = raids.Spawn(new int3(44, Floor, 24), RaiderKind.Raider);
+            float atGate = 0f;
+            bool forced = false;
+            for (int i = 0; i < 6000 && _em.Exists(raider) && !forced; i++)
+            {
+                Tick(); raids.Update();
+                if (!_em.Exists(raider)) break;
+                Raider r = _em.GetComponentData<Raider>(raider);
+                Assert.GreaterOrEqual(r.Position.x, 32f, "it does not pass a shut gate");
+                if (r.HasGate) atGate = math.max(atGate, r.ForceTimer);
+                orc = VoxelReader.Create(_em);
+                orc.Barred = true;
+                forced = !orc.IsBarrier(gate);
+            }
+            Assert.IsTrue(forced, "it forced the gate in the end");
+            Assert.Greater(atGate, PartCatalog.ForceSeconds(PartKind.Gate) * 0.5f, "after a good while at it");
+            Assert.AreEqual(before, InStock(Item.Stone), "nothing was taken while the gate held");
+            for (int i = 0; i < 3000 && _em.Exists(raider); i++) { Tick(); raids.Update(); }
+            Assert.IsFalse(_em.Exists(raider), "then it took its loot and left");
+            Assert.Less(InStock(Item.Stone), before);
+            // Broken: it stays open until a villager mends it, and nobody does while raiders are about.
+            Entity part = _em.CreateEntityQuery(typeof(MechanicsState)).GetSingleton<MechanicsState>().Occupancy[gate];
+            Assert.IsFalse(MechanicsSystem.IsBuilt(_em, part));
+            Assert.IsTrue(_em.HasComponent<Broken>(part));
+            Stock(Item.Log, 2);
+            Entity mender = Villager(new int3(26, Floor, 22));
+            Entity lingering = raids.Spawn(new int3(46, Floor, 18), RaiderKind.Raider);
+            Assert.IsTrue(Wreckage.Waits(_em, part), "not with a raider about");
+            _em.DestroyEntity(lingering);
+            Assert.IsFalse(Wreckage.Waits(_em, part));
+            for (int i = 0; i < 3000 && !MechanicsSystem.IsBuilt(_em, part); i++) { FeedAndRest(mender); Tick(); raids.Update(); }
+            Assert.IsTrue(MechanicsSystem.IsBuilt(_em, part), "a villager mended it with a log");
+            Assert.IsFalse(_em.HasComponent<Broken>(part));
+            orc = VoxelReader.Create(_em);
+            orc.Barred = true;
+            Assert.IsTrue(orc.IsBarrier(gate), "and it bars the way again");
         }
 
         [Test]

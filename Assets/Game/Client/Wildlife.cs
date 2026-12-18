@@ -11,6 +11,10 @@ namespace Hearth.Client
         public static Entity Hovered { get; private set; }
         public static void ClearHover() => Hovered = Entity.Null;
 
+        /// <summary>A wild wolf or bear nobody in the village has in sight. Tamed wolves and prey always show.</summary>
+        public static bool Unseen(EntityManager em, in WildAnimal a) =>
+            (a.Kind == WildAnimalKind.Wolf || a.Kind == WildAnimalKind.Bear) && !a.Tamed && !Sight.Sees(em, a.Position);
+
         public static bool Hover(Ray ray, float reach, out Entity animal)
         {
             ClearHover();
@@ -21,7 +25,7 @@ namespace Hearth.Client
             foreach (Entity e in entities)
             {
                 WildAnimal a = em.GetComponentData<WildAnimal>(e);
-                if (a.Health <= 0 || ViewSlice.HidesThingAt(a.Position.y)) continue;
+                if (a.Health <= 0 || ViewSlice.HidesThingAt(a.Position.y) || Unseen(em, a)) continue;
                 Vector3 size = a.Kind switch
                 {
                     WildAnimalKind.Rabbit => new Vector3(0.85f, 1f, 1f),

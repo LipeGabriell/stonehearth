@@ -494,6 +494,12 @@ namespace Hearth.Voxels.Mechanics
         /// be put there).</summary>
         public static bool Passable(PartKind kind) => kind == PartKind.Door || kind == PartKind.Rug || kind == PartKind.Gate || kind == PartKind.Trap;
 
+        /// <summary>Parts the village walks through and raiders do not, until they force them.</summary>
+        public static bool Bars(PartKind kind) => kind == PartKind.Door || kind == PartKind.Gate;
+
+        /// <summary>Seconds a raider spends forcing one open.</summary>
+        public static float ForceSeconds(PartKind kind) => kind == PartKind.Gate ? 20f : 12f;
+
         /// <summary>How much a placed object adds to the beauty of the room it stands in.</summary>
         public static float Beauty(PartKind kind) => kind switch
         {
@@ -673,6 +679,8 @@ namespace Hearth.Voxels.Mechanics
         public NativeHashMap<int3, Entity> Occupancy;
         /// <summary>Occupied voxels villagers may walk through all the same: a door's.</summary>
         public NativeHashSet<int3> Passable;
+        /// <summary>Passable voxels that are shut to raiders: a door's and a gate's, until forced.</summary>
+        public NativeHashSet<int3> Barriers;
         public NativeList<NetworkInfo> Networks;
         /// <summary>Set when parts are placed or removed: connectivity is rebuilt only then.</summary>
         public bool Dirty;

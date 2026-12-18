@@ -80,6 +80,11 @@ namespace Hearth.Village
         public double StunnedUntil;
         public float WorkTimer;
         public float Stride, CaptureSeconds;
+        /// <summary>A shut door or gate in its way that it walks up to and forces.</summary>
+        public int3 Gate;
+        public bool HasGate;
+        public float ForceTimer;
+        public double SmashAt;
         public bool Moving;
         public double StrikeUntil;
         public int Next;
@@ -129,6 +134,57 @@ namespace Hearth.Village
         public double KillAt;
         public bool AtCamp;
         public bool Warned;
+    }
+
+    /// <summary>A placed piece raiders broke: unbuilt again until a villager mends it with a log,
+    /// which nobody does while raiders are about.</summary>
+    public struct Broken : IComponentData { }
+
+    public static class Wreckage
+    {
+        public static bool Breakable(PartKind kind) =>
+            kind is PartKind.Door or PartKind.Gate or PartKind.Bed or PartKind.Table or PartKind.SideTable or PartKind.Chair;
+
+        public static bool Break(EntityManager em, Entity part)
+        {
+            if (!em.Exists(part) || !em.HasComponent<MechanicalPart>(part)) return false;
+            if (!Breakable(em.GetComponentData<MechanicalPart>(part).Kind) || !MechanicsSystem.IsBuilt(em, part)) return false;
+            var mend = new ObjectBuild { Built = false, Cost1 = Item.Log, Need1 = 1 };
+            if (em.HasComponent<ObjectBuild>(part)) em.SetComponentData(part, mend);
+            else em.AddComponentData(part, mend);
+            if (!em.HasComponent<Broken>(part)) em.AddComponent<Broken>(part);
+            return true;
+        }
+
+        /// <summary>Is mending held back? Nothing is mended while raiders are about.</summary>
+        public static bool Waits(EntityManager em, Entity part) => em.HasComponent<Broken>(part) && Defense.RaidersAround(em);
+
+        public static void Mended(EntityManager em, Entity part)
+        {
+            if (em.HasComponent<Broken>(part)) em.RemoveComponent<Broken>(part);
+            SyncBarriers(em);
+        }
+
+        /// <summary>Doors and gates that stand whole bar the raiders' way; broken or unfinished ones do not.</summary>
+        public static void SyncBarriers(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(MechanicsState));
+            if (q.IsEmpty) return;
+            MechanicsState state = q.GetSingleton<MechanicsState>();
+            state.Barriers.Clear();
+            using var parts = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var all = parts.ToEntityArray(Allocator.Temp);
+            var cells = new NativeList<int3>(16, Allocator.Temp);
+            foreach (Entity e in all)
+            {
+                MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
+                if (!PartCatalog.Bars(p.Kind) || !MechanicsSystem.IsBuilt(em, e)) continue;
+                cells.Clear();
+                PartCatalog.PassableCells(p.Kind, p.Anchor, p.Orientation, cells);
+                foreach (int3 cell in cells) if (state.Passable.Contains(cell)) state.Barriers.Add(cell);
+            }
+            cells.Dispose();
+        }
     }
 
     /// <summary>What a fighter wears (from the smith): each piece makes them harder to knock down.</summary>
@@ -851,17 +907,24 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             using var q = em.CreateEntityQuery(typeof(Raider));
+            if (now >= _nextBarrierSync)
+            {
+                _nextBarrierSync = now + 1.0;
+                Wreckage.SyncBarriers(em);
+            }
             if (q.IsEmpty)
             {
                 CleanUpRaidEdits(colony);
+                _toldOfWreckage = false;
                 return;
             }
             using NativeArray<Entity> raiders = q.ToEntityArray(Allocator.Temp);
             bool hasActiveRaid = false;
             foreach (Entity re in raiders)
                 if (!em.HasComponent<OrcPatrol>(re)) { hasActiveRaid = true; break; }
-            if (!hasActiveRaid) CleanUpRaidEdits(colony);
+            if (!hasActiveRaid) { CleanUpRaidEdits(colony); _toldOfWreckage = false; }
             VoxelReader world = VoxelReader.Create(em);
+            world.Barred = true;
             var fighters = new List<(Entity v, float3 at, Profession p, Equipment gear)>();
             _standing.Clear();
             _fallen.Clear();
@@ -1218,12 +1281,18 @@ namespace Hearth.Village
             {
                 r.CaptureSeconds = 0f;
                 var steps = em.GetBuffer<RaiderStep>(e);
+                if (r.HasGate && r.Next >= steps.Length)
+                {
+                    ForceGate(ref r, dt, now);
+                    return false;
+                }
                 if (!r.HasPath || r.Next >= steps.Length || now >= r.RepathAt)
                 {
                     _goals.Clear();
                     _goals.Add(banner);
                     r.RepathAt = now + 3.0;
-                    if (!FindPath(r.Feet, ref world, steps, ref r))
+                    r.HasGate = false;
+                    if (!FindPath(r.Feet, ref world, steps, ref r) && !ToTheGate(ref world, steps, ref r))
                     {
                         r.State = RaiderState.Flee;
                         r.HasPath = false;
@@ -1356,6 +1425,12 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             DynamicBuffer<RaiderStep> steps = em.GetBuffer<RaiderStep>(e);
+            if (r.State == RaiderState.Approach && r.Next >= steps.Length && r.HasGate)
+            {
+                ForceGate(ref r, dt, now);
+                return;
+            }
+            if (r.State == RaiderState.Approach) SmashNearby(ref r, now);
             if (r.State == RaiderState.Approach && r.Next >= steps.Length)
             {
                 // Arrived (or no path yet): at a pile, steal; else plan the way to one.
@@ -1373,7 +1448,8 @@ namespace Hearth.Village
                     _goals.Clear();
                     Nav.WorkSpots(ref world, destination, _goals);
                     _goals.Add(destination);
-                    if (!FindPath(r.Feet, ref world, steps, ref r) && !BreakIn(ref r, destination, dt, ref world))
+                    if (!FindPath(r.Feet, ref world, steps, ref r) && !ToTheGate(ref world, steps, ref r)
+                        && !BreakIn(ref r, destination, dt, ref world))
                     {
                         r.State = RaiderState.Flee;
                         r.HasPath = false;
@@ -1403,6 +1479,83 @@ namespace Hearth.Village
                 if (math.lengthsq(d.xz) > 1e-6f) r.Heading = math.atan2(d.x, d.z);
             }
         }
+
+        /// <summary>No way round: is there one through a door or gate? Then it walks up to the first
+        /// one shut in its path and forces it (ForceGate).</summary>
+        bool ToTheGate(ref VoxelReader world, DynamicBuffer<RaiderStep> steps, ref Raider r)
+        {
+            world.Barred = false;
+            bool through = FindPath(r.Feet, ref world, steps, ref r);
+            world.Barred = true;
+            if (!through) return false;
+            for (int i = 0; i < steps.Length; i++)
+            {
+                if (!world.IsBarrier(steps[i].Cell)) continue;
+                r.Gate = steps[i].Cell;
+                r.HasGate = true;
+                r.ForceTimer = 0f;
+                steps.ResizeUninitialized(i);
+                return true;
+            }
+            // Nothing shut on the way after all (it was forced meanwhile): walk it.
+            return true;
+        }
+
+        /// <summary>At a shut door or gate: seconds of work, then it is broken and stands open until
+        /// a villager mends it.</summary>
+        void ForceGate(ref Raider r, float dt, double now)
+        {
+            EntityManager em = EntityManager;
+            using var q = em.CreateEntityQuery(typeof(MechanicsState));
+            MechanicsState state = q.GetSingleton<MechanicsState>();
+            if (!state.Barriers.Contains(r.Gate) || !state.Occupancy.TryGetValue(r.Gate, out Entity part) || !em.Exists(part))
+            {
+                r.HasGate = false; // another raider got through first
+                r.RepathAt = now;
+                return;
+            }
+            MechanicalPart gate = em.GetComponentData<MechanicalPart>(part);
+            if (r.ForceTimer == 0f)
+                ColonyLog.Attack(em, gate.Kind == PartKind.Gate ? "Os orcs estão arrombando o portão!" : "Os orcs estão arrombando uma porta!", r.Gate);
+            FaceAndStrike(ref r, VillagerBody.Centre(r.Gate), now);
+            r.ForceTimer += dt;
+            if (r.ForceTimer < PartCatalog.ForceSeconds(gate.Kind)) return;
+            Wreckage.Break(em, part);
+            Wreckage.SyncBarriers(em);
+            r.HasGate = false;
+            r.RepathAt = now;
+        }
+
+        /// <summary>Raiders wreck what they pass: a bed, a table, a chair within arm's reach.</summary>
+        void SmashNearby(ref Raider r, double now)
+        {
+            if (now < r.SmashAt) return;
+            EntityManager em = EntityManager;
+            using var q = em.CreateEntityQuery(typeof(MechanicsState));
+            if (q.IsEmpty) return;
+            MechanicsState state = q.GetSingleton<MechanicsState>();
+            int3 feet = r.Feet;
+            for (int dz = -1; dz <= 1; dz++)
+            for (int dx = -1; dx <= 1; dx++)
+            for (int dy = 0; dy <= 1; dy++)
+            {
+                int3 cell = feet + new int3(dx, dy, dz);
+                if (!state.Occupancy.TryGetValue(cell, out Entity part) || !em.Exists(part)) continue;
+                PartKind kind = em.GetComponentData<MechanicalPart>(part).Kind;
+                if (PartCatalog.Bars(kind) || !Wreckage.Break(em, part)) continue;
+                r.SmashAt = now + 3.0;
+                FaceAndStrike(ref r, VillagerBody.Centre(cell), now);
+                if (!_toldOfWreckage)
+                {
+                    _toldOfWreckage = true;
+                    ColonyLog.Post(em, "Os orcs estão quebrando o que encontram pela frente.", MessageKind.Danger, cell);
+                }
+                return;
+            }
+        }
+
+        bool _toldOfWreckage;
+        double _nextBarrierSync;
 
         bool FindPath(int3 from, ref VoxelReader world, DynamicBuffer<RaiderStep> steps, ref Raider r)
         {

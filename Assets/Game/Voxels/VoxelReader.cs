@@ -21,7 +21,8 @@ namespace Hearth.Voxels
         {
             public VoxelWorldConfig Config;
             public NativeHashMap<int3, Entity> Loaded, Objects;
-            public NativeHashSet<int3> Passable;
+            public NativeHashSet<int3> Passable, Barriers;
+            public bool Barred;
             public BlobAssetReference<BlockDefinitionsBlob> Blocks;
             public BufferLookup<VoxelCell> Cells;
             public bool Roads;
@@ -29,14 +30,14 @@ namespace Hearth.Voxels
             public VoxelReader Open() => new VoxelReader
             {
                 _config = Config, _loaded = Loaded, _blocks = Blocks, _objects = Objects,
-                _passable = Passable, Roads = Roads, _jobCells = Cells, _inJob = 1
+                _passable = Passable, _barriers = Barriers, Barred = Barred, Roads = Roads, _jobCells = Cells, _inJob = 1
             };
         }
 
         public JobView ForJobs(BufferLookup<VoxelCell> cells) => new JobView
         {
             Config = _config, Loaded = _loaded, Blocks = _blocks, Objects = _objects,
-            Passable = _passable, Roads = Roads, Cells = cells
+            Passable = _passable, Barriers = _barriers, Barred = Barred, Roads = Roads, Cells = cells
         };
         VoxelWorldConfig _config;
         NativeHashMap<int3, Entity> _loaded;
@@ -44,7 +45,7 @@ namespace Hearth.Voxels
         // Placed objects (machines, workshops, furniture): voxel to the part that reserves it.
         // Read only; a native map, so it can go into a job as [ReadOnly] with the rest of the walk.
         NativeHashMap<int3, Entity> _objects;
-        NativeHashSet<int3> _passable;
+        NativeHashSet<int3> _passable, _barriers;
         // The last few subchunks read (a walk or a tool keeps crossing subchunk borders): eight
         // slots, one for each corner of a 2 x 2 x 2 block of subchunks, so neighbours never evict
         // each other. Only valid until a structural change, which bumps EntityOrderVersion.
@@ -86,6 +87,7 @@ namespace Hearth.Voxels
                 _blocks = registryQuery.GetSingleton<BlockRegistry>().Value,
                 _objects = objectsQuery.IsEmpty ? default : objectsQuery.GetSingleton<Mechanics.MechanicsState>().Occupancy,
                 _passable = objectsQuery.IsEmpty ? default : objectsQuery.GetSingleton<Mechanics.MechanicsState>().Passable,
+                _barriers = objectsQuery.IsEmpty ? default : objectsQuery.GetSingleton<Mechanics.MechanicsState>().Barriers,
                 Roads = RoadIndex.Has(em),
             };
         }
@@ -93,7 +95,13 @@ namespace Hearth.Voxels
         /// <summary>Is this voxel reserved by a placed object (a machine, workshop or piece of furniture)?
         /// Objects are not blocks: they never make a voxel solid, but nobody walks through them.</summary>
         public bool HasObject(int3 voxel) => _objects.IsCreated && !_objects.IsEmpty && _objects.ContainsKey(voxel)
-            && !(_passable.IsCreated && _passable.Contains(voxel)); // a door: held, but walked through
+            && (!(_passable.IsCreated && _passable.Contains(voxel)) || IsBarrier(voxel)); // a door: held, but walked through
+
+        /// <summary>Set for raiders: doors and gates stand in their way until forced.</summary>
+        public bool Barred;
+
+        /// <summary>A shut door or gate, to whoever is barred by them.</summary>
+        public bool IsBarrier(int3 voxel) => Barred && _barriers.IsCreated && _barriers.Contains(voxel);
 
         bool Locate(int3 voxel, out Entity entity, out int index)
         {

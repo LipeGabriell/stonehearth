@@ -335,7 +335,7 @@ namespace Hearth.Client
             using var raiders = q.ToComponentDataArray<Raider>(Allocator.Temp);
             foreach (Raider r in raiders)
             {
-                if (ViewSlice.HidesThingAt(r.Position.y)) continue;
+                if (ViewSlice.HidesThingAt(r.Position.y) || !Sight.Sees(em, r.Position)) continue;
                 DrawOrc(r, now);
             }
         }

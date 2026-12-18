@@ -24,7 +24,7 @@ namespace Hearth.Client
             foreach (Entity e in entities)
             {
                 var a = EntityManager.GetComponentData<WildAnimal>(e);
-                if (a.Health <= 0f || ViewSlice.HidesThingAt(a.Position.y)) continue;
+                if (a.Health <= 0f || ViewSlice.HidesThingAt(a.Position.y) || Wildlife.Unseen(EntityManager, a)) continue;
                 Highlight.Capturing = Wildlife.Hovered == e;
                 Draw(a, time);
                 Highlight.Capturing = false;

@@ -3294,6 +3294,7 @@ namespace Hearth.Village
                 if (!em.HasComponent<ObjectBuild>(o)) continue;
                 ObjectBuild b = em.GetComponentData<ObjectBuild>(o);
                 if (b.Built || (b.ReservedBy != Entity.Null && b.ReservedBy != v && em.Exists(b.ReservedBy))) continue;
+                if (Wreckage.Waits(em, o)) continue;
                 int3 anchor = em.GetComponentData<MechanicalPart>(o).Anchor;
                 if (Unreachable(anchor)) continue;
                 if (em.GetComponentData<MechanicalPart>(o).Kind == PartKind.MasonBench && b.Have1 == 0)
@@ -3365,6 +3366,7 @@ namespace Hearth.Village
             b.Built = true;
             b.ReservedBy = Entity.Null;
             em.SetComponentData(task.Entity, b);
+            Wreckage.Mended(em, task.Entity);
             if (em.HasComponent<WorkFirst>(task.Entity)) em.RemoveComponent<WorkFirst>(task.Entity);
             if (Qualities.Applies(b.Cost1))
             {

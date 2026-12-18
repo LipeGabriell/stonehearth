@@ -51,6 +51,7 @@ namespace Hearth.Voxels.Mechanics
             {
                 Occupancy = new NativeHashMap<int3, Entity>(256, Allocator.Persistent),
                 Passable = new NativeHashSet<int3>(16, Allocator.Persistent),
+                Barriers = new NativeHashSet<int3>(16, Allocator.Persistent),
                 Networks = new NativeList<NetworkInfo>(16, Allocator.Persistent),
             };
             _entity = EntityManager.CreateEntity(typeof(MechanicsState));
@@ -65,6 +66,7 @@ namespace Hearth.Voxels.Mechanics
         {
             if (_owned.Occupancy.IsCreated) _owned.Occupancy.Dispose();
             if (_owned.Passable.IsCreated) _owned.Passable.Dispose();
+            if (_owned.Barriers.IsCreated) _owned.Barriers.Dispose();
             if (_owned.Networks.IsCreated) _owned.Networks.Dispose();
         }
 
@@ -401,7 +403,7 @@ namespace Hearth.Voxels.Mechanics
             foreach (int3 cell in previous) state.Occupancy.Remove(cell);
             var oldPassable = new NativeList<int3>(16, Allocator.Temp);
             PartCatalog.PassableCells(value.Kind, value.Anchor, value.Orientation, oldPassable);
-            foreach (int3 cell in oldPassable) state.Passable.Remove(cell);
+            foreach (int3 cell in oldPassable) { state.Passable.Remove(cell); state.Barriers.Remove(cell); }
             var newPassable = new NativeList<int3>(16, Allocator.Temp);
             PartCatalog.PassableCells(value.Kind, anchor, orientation, newPassable);
             using (var waterQuery = em.CreateEntityQuery(typeof(WaterState)))
@@ -414,7 +416,7 @@ namespace Hearth.Voxels.Mechanics
                 }
             }
             foreach (int3 cell in next) state.Occupancy[cell] = part;
-            foreach (int3 cell in newPassable) state.Passable.Add(cell);
+            foreach (int3 cell in newPassable) { state.Passable.Add(cell); if (PartCatalog.Bars(value.Kind)) state.Barriers.Add(cell); }
             if (Hearth.Village.StockSystem.IsContainer(value.Kind))
             {
                 using var q = em.CreateEntityQuery(typeof(Hearth.Village.Stockpile));
@@ -484,7 +486,7 @@ namespace Hearth.Voxels.Mechanics
                 }
                 var through = new NativeList<int3>(16, Allocator.Temp);
                 PartCatalog.PassableCells(kind, anchor, orientation, through);
-                foreach (int3 cell in through) state.Passable.Add(cell);
+                foreach (int3 cell in through) { state.Passable.Add(cell); if (PartCatalog.Bars(kind)) state.Barriers.Add(cell); }
                 through.Dispose();
             }
             cells.Dispose();
@@ -521,6 +523,7 @@ namespace Hearth.Voxels.Mechanics
                     {
                         state.Occupancy.Remove(cell);
                         state.Passable.Remove(cell);
+                        state.Barriers.Remove(cell);
                     }
                     if (probes) water.FlowProbes.Remove(cell);
                 }
