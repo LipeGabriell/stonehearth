@@ -28,6 +28,8 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 4 | [H1-4-derrota-no-estandarte.md](H1-4-derrota-no-estandarte.md) | A implementar (a parte de recuperação depende de 3) |
 | 5 | [H1-5-predadores.md](H1-5-predadores.md) | A implementar (independente) |
 | — | [BASE-areas-distantes.md](BASE-areas-distantes.md) | Pesquisa que deu origem a BASE-1 e BASE-2 (referência) |
+| 6 | [BASE-3-assentamentos.md](BASE-3-assentamentos.md) | A implementar (depende de 0a) |
+| 7 | [H2-1-posto-avancado.md](H2-1-posto-avancado.md) | A implementar (depende de 0a, 0b e 6) |
 | — | [HORIZONTE_2.md](HORIZONTE_2.md) | Lista prometido × entregue (referência); especificações ainda não escritas |
 
 ## Decisões do Felipe ainda em aberto
@@ -38,4 +40,7 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | --- | --- | --- |
 | H1-3 | Destruído o acampamento, a ameaça volta? | Sim: outro bando se instala em 12 a 18 dias, em outro ponto. |
 | H1-3 | Queimar o depósito destrói o que foi roubado da vila? | Sim: é a troca entre enfraquecer rápido e recuperar o saque. |
+| H2-1 | O posto tem tipos escolhidos num menu? | Não: o posto é o que você constrói nele; só o vigia de fronteira tem regra própria. |
+| H2-1 | Morador faminto no posto morre ou volta para a vila? | Volta andando e o posto pode acabar abandonado. |
+| H2-1 | Cidade satélite e prefeito, que existem hoje, ficam? | Ficam desligados até o Horizonte 3. |
 | H1-1 | O primeiro ataque continua vindo por volta do dia 2 ou 3 para quem não faz nada? | Sim: o Alerta sobe sozinho um pouco por dia. |
