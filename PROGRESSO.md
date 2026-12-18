@@ -2,7 +2,7 @@
 
 ## Caravanas visitantes
 
-As cidades conhecidas enviam carroças pela estrada de volta com escolta. A ficha da cidade permite localizar os visitantes e enviar socorro. O mercador desembarca perto do estandarte e faz o trecho final a pé. A entrega da vila pode seguir na direção contrária ao mesmo tempo. A primeira rodada de 71 testes passou, incluindo o retorno do mesmo comerciante. Em validação adicional, socorro, perda de carga e save em viagem.
+As cidades conhecidas enviam carroças pela estrada de volta com escolta. A ficha da cidade permite localizar os visitantes e enviar socorro. O mercador desembarca perto do estandarte e faz o trecho final a pé. A entrega da vila pode seguir na direção contrária ao mesmo tempo. A primeira rodada de 71 testes passou, incluindo o retorno do mesmo comerciante. Mais 59 testes passaram na seleção com socorro, perda de carga e save durante duas emboscadas simultâneas. Validação visual dos visitantes pendente.
 
 ## Rotas comerciais persistentes
 
@@ -49,7 +49,7 @@ Três versões da tela no artefato "Aconchego — patrulhas": https://claude.ai/
 
 ### Ainda falta no Horizonte 2
 
-- Caravanas dos vizinhos com guardas próprios e intervenção do jogador quando a emboscada é perto.
+- Conferir visualmente as caravanas visitantes. Revisão de ofícios reservada ao Felipe e ao Fable.
 - Orc da emboscada como inimigo de verdade (hoje é um orc preso à carroça, sem perseguir nem fugir). Fica no chão da carroça, pode flutuar em encosta.
 - Auditoria dos ofícios (engenheiro, curtidor logístico, grupos de expedição, milícia).
 - Modelo da carroça ainda é de caixas simples, sem animal nem condutor.

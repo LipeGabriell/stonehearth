@@ -24,6 +24,49 @@ namespace Hearth.Voxels.Tests
 
         [TestCase(false)]
         [TestCase(true)]
+        public void Ambush_VisitingEscortHoldsUntilHelpOrLoss(bool rescue)
+        {
+            using var world = new World("Inbound escort");
+            var em = world.EntityManager;
+            VoxelWorldBootstrap.CreateWorld(em,VoxelWorldBootstrap.ConfigFor(42,WorldSize.Small));
+            world.CreateSystem<BlockRegistrySystem>();
+            world.CreateSystem<SubchunkStreamingSystem>();
+            var colony = Colony.Ensure(em);
+            int3 cart = new int3(50,4,50);
+            em.AddComponentData(colony,new ColonyBanner { Cell=cart + new int3(30,0,0) });
+            em.AddComponentData(colony,new OrcCamp { Location=cart.xz, Built=true });
+            Entity town = em.CreateEntity(typeof(Town),typeof(OutpostRoad),typeof(VisitingStep));
+            em.GetBuffer<VisitingStep>(town).Add(new VisitingStep { Step=new OutpostRoad { Cell=cart } });
+            em.GetBuffer<OutpostRoad>(town).Add(new OutpostRoad { Cell=cart });
+            em.SetComponentData(town,new Town { Name="Porto", Known=true, NextDay=5000, RouteReady=true,
+                RequestCount=4, RequestUntil=5000, RequestReward=20,
+                Visitor=new VisitingCart { Active=true, Guard=1, Cell=cart } });
+            var system=world.CreateSystemManaged<TownSystem>();
+            Town Step(double time)
+            {
+                em.SetComponentData(colony,new WorldTime { Seconds=time });
+                system.Update();
+                return em.GetComponentData<Town>(town);
+            }
+            var first=Step(100);
+            Assert.Greater(first.Visitor.AmbushUntil,100);
+            for (int i=1;i<=8;i++) Step(100+i);
+            var held=em.GetComponentData<Town>(town).Visitor;
+            Assert.AreEqual(0,held.Guard);
+            Assert.AreEqual(2,held.Fight.Health);
+            if (rescue) ColonySetup.SpawnVillager(em,"Dora",cart+new int3(0,0,3),Profession.Guard,42);
+            for (int i=109;i<=115;i++) Step(i);
+            var result=Step(first.Visitor.AmbushUntil+1);
+            Assert.AreEqual(rescue,result.Visitor.Active);
+            Assert.AreEqual(rescue,result.Visitor.Passed);
+            Assert.AreEqual(0,result.Visitor.AmbushUntil);
+            Assert.AreEqual(4,result.RequestCount);
+            Assert.AreEqual(20,result.RequestReward);
+            if (!rescue) Assert.Greater(result.NextTrader,first.Visitor.AmbushUntil);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
         public void TradeCart_CrossesTerrainAndDeliversOnce(bool ambush)
         {
             using var world = new World("Trade road");
