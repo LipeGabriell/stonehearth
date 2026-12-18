@@ -42,8 +42,9 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 15 | [H3-3-governo.md](H3-3-governo.md) | A implementar (postura e caminhos: independentes; governo depende de 12, 13 e 14) |
 | 16 | [H3-4-vivencia-e-familia.md](H3-4-vivencia-e-familia.md) | A implementar (independente; três marcas dependem de 3, 7 e 11; H3-3 usa a amizade na República) |
 | 17 | [H3-5-telas-de-gestao.md](H3-5-telas-de-gestao.md) | A implementar (gargalos, estoque e transporte dependem de 6; cada camada do mapa depende da mecânica que mostra) |
-| — | [HORIZONTE_4.md](HORIZONTE_4.md) | Lista prometido × entregue (referência); faltam alquimia, montanhas, pântano, floresta, vulcão e eventos |
+| — | [HORIZONTE_4.md](HORIZONTE_4.md) | Lista prometido × entregue (referência); faltam montanhas, pântano, floresta, vulcão e eventos |
 | 18 | [H4-1-cavernas-profundas.md](H4-1-cavernas-profundas.md) | A implementar (depende de 0a; a camada do mapa, de 17) |
+| 19 | [H4-2-alquimia.md](H4-2-alquimia.md) | A implementar (depende de 18; o tônico de febre, de 11) |
 
 ## Decisões do Felipe ainda em aberto
 
@@ -99,6 +100,9 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | H4-1 | O conhecimento das ruínas vem em ordem fixa ou sorteado? | Fixa: lampião, alquimia, lente, mapa, sino de prata, ourivesaria. |
 | H4-1 | Aldeão sem vela entra na caverna? | Entra, e trabalha 30% mais devagar no escuro. |
 | H4-1 | Cristal renasce? | Não. |
+| H4-2 | Aldeão bebe poção sozinho? | Só pela regra que o jogador define por poção, com reserva mínima; ou por ordem direta. |
+| H4-2 | Pode acumular efeitos de poção? | Não: um efeito que dura por vez. |
+| H4-2 | Poção estraga? | Não. |
 | H1-1 | O primeiro ataque continua vindo por volta do dia 2 ou 3 para quem não faz nada? | Sim: o Alerta sobe sozinho um pouco por dia. |
 
 ## Ideias anotadas, ainda sem especificação
