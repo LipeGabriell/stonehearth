@@ -36,9 +36,10 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 11 | [H2-5-seca-e-doenca.md](H2-5-seca-e-doenca.md) | A implementar (independente) |
 | 12 | [H2-6-milicia-engenheiro-e-expedicao.md](H2-6-milicia-engenheiro-e-expedicao.md) | A implementar (três partes: milícia depende de 6; engenheiro de 8; expedição de 0b) |
 | — | [HORIZONTE_2.md](HORIZONTE_2.md) | Lista prometido × entregue (referência); todas as especificações escritas |
-| — | [HORIZONTE_3.md](HORIZONTE_3.md) | Lista prometido × entregue (referência); falta especificar governo, vivência e telas |
+| — | [HORIZONTE_3.md](HORIZONTE_3.md) | Lista prometido × entregue (referência); falta especificar vivência e telas |
 | 13 | [H3-1-cidade-satelite-e-capital.md](H3-1-cidade-satelite-e-capital.md) | A implementar (depende de 6, 7, 8, 10 e 12) |
 | 14 | [H3-2-vizinhos-e-diplomacia.md](H3-2-vizinhos-e-diplomacia.md) | A implementar (depende de 0a, 0b, 1, 8 e 9) |
+| 15 | [H3-3-governo.md](H3-3-governo.md) | A implementar (postura e caminhos: independentes; governo depende de 12, 13 e 14) |
 
 ## Decisões do Felipe ainda em aberto
 
@@ -77,6 +78,10 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | H3-2 | A relação sobe sozinha com o tempo? | Não: volta devagar para zero e só muda por atos. |
 | H3-2 | Os orcs atacam as vilas vizinhas? | Sim, a cada 8 a 12 dias, e uma vila pode ficar arrasada por 15 dias. |
 | H3-2 | Ocupar terra perto de um vizinho gera queixa? | Sim: pagar foro, dividir, ignorar ou sair. |
+| H3-3 | Quando se escolhe o governo? | Na Cidade, não no Centro Regional; e pode ser reformado a cada 30 dias, com 3 dias de humor ruim. |
+| H3-3 | Os caminhos continuam sendo três? | Passam a cinco (entram Bastião e Expansão) e a vila escolhe três. |
+| H3-3 | A postura Pacífica pode pagar tributo aos orcs? | Sim: 30 de comida baixam o Alerta em 20, a cada 6 dias. |
+| H3-3 | O rei é hereditário? | Sim: no Reinado assume o filho adulto do governante. |
 | H1-1 | O primeiro ataque continua vindo por volta do dia 2 ou 3 para quem não faz nada? | Sim: o Alerta sobe sozinho um pouco por dia. |
 
 ## Ideias anotadas, ainda sem especificação
