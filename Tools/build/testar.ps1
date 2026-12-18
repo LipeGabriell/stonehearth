@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','desempenho','h2')]
+    [ValidateSet('construcao','interface','desempenho','h2','tudo')]
     [string]$Grupo = 'construcao',
     [switch]$Listar
 )
@@ -20,6 +20,7 @@ $Cases = switch ($Grupo) {
         'VillagerTests.AFinishedHouse'
         'GameSaveTests'
     }
+    'tudo' { '' }
     'h2' {
         'TownTests'
         'OutpostTests'
@@ -34,6 +35,10 @@ $Cases = switch ($Grupo) {
         'VillagerTests.GuardSword'
         'VillagerTests.AnArcher'
         'VillagerTests.ArcherCrossbow'
+        'VillagerTests.CitizenSort'
+        'StressTests.TwelveVillagers'
+        'ExplorationAndStatsTests'
+        'GameScenarioTests'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'
@@ -48,7 +53,7 @@ $Cases = switch ($Grupo) {
         'VillagerMovementTests.ReachableRoutes_NavFindPathVsNavBatch_Median'
     }
 }
-$Tests = $Cases | ForEach-Object { "Hearth.Voxels.Tests.$_" }
+$Tests = $Cases | ForEach-Object { if ($_) { "Hearth.Voxels.Tests.$_" } else { "Hearth.Voxels.Tests" } }
 if ($Listar) { $Tests; return }
 if (!(Test-Path -LiteralPath $Editor)) { throw "Unity $Version ausente em $Editor" }
 

@@ -105,7 +105,7 @@ Além dos furos da seção 3:
 
 ### 4.4 Produção, itens e economia
 
-- **Itens sem destino**: ouro, prata, bronze e estanho só vendem. Vela não tem uso. Tijolo de pedra só entra no santuário. Carne, milho e laranja não têm receita. Mel e cera não têm cadeia. Machado e picareta comuns são legado. A bancada do carpinteiro não tem receita.
+- **Itens sem destino**: ouro, prata, bronze e estanho só vendem. Vela não tem uso. Tijolo de pedra só entra no santuário. Carne, milho e laranja não têm receita. Mel e cera não têm cadeia. A picareta comum é consumida pelos postos e vendida por Pedravale; o machado comum só serve de ícone. A bancada do carpinteiro não tem receita.
 - **Receitas sem escolha**: pão com frutinha ou com ovo dá o mesmo pão; três ou quatro receitas dão o mesmo ensopado. O pedido automático usa sempre a primeira receita. Nenhuma cadeia passa de 3 etapas e cada receita aceita no máximo 2 insumos.
 - **Sem reserva de insumos**: dois artesãos e uma obra disputam o mesmo material; quem perde anda, falha e decide de novo. Transporte é a última prioridade do aldeão. O jogador não vê nenhum dos dois gargalos.
 - **Criação em espiral**: o filhote passa a lotação, o cercado adoece. A política padrão (vender) só resolve com comerciante presente. Dá para fundar pasto muito antes de existir Pastor.

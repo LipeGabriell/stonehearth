@@ -6,8 +6,10 @@ Revisão completa em [REVISAO_DE_MECANICAS.md](REVISAO_DE_MECANICAS.md) e propos
 
 - [x] Ficha mostra o XP na escala atual (200 e 600). Treino vai até um ponto antes de especialista. Aposentados dão bônus aos 24 ofícios. Histórico de preços descarta o fechamento mais antigo.
 - [x] Carroça sem caminho volta sozinha após um dia, ou pelo botão **Chamar de volta** na vila vizinha. A carga fica junto ao estandarte, nada é pago e o pedido segue aberto até o prazo.
-- [x] Ofícios: besteiro, oleiro e apicultor fundidos em arqueiro, artesão de pedra e fazendeiro. De 24 para 21 valores escolhíveis.
-- 58 de 58 testes EditMode no grupo novo `h2` do `testar.ps1`. Sem validação em jogo.
+- [x] Ofícios: besteiro, oleiro e apicultor fundidos em arqueiro, artesão de pedra e fazendeiro. São 18 ofícios além do trabalhador.
+- [x] Lenhador, minerador, besteiro, oleiro e apicultor removidos do código; espátula removida. Save na versão 2: saves anteriores não abrem.
+- 94 de 94 testes EditMode no grupo `h2` do `testar.ps1`. Sem validação em jogo.
+- O grupo novo `tudo` mostra quatro falhas que já existiam antes deste fechamento: flora dentro da rocha (FortyVillagers), caminhos longos em terreno real (2 de mais de 8 destinos), muda que rende 2 toras em vez de 3, e carrinho que leva 5 toras onde o teste espera 4.
 
 Para testar: arqueiro com 600 XP e uma besta no estoque; artesão de pedra com 200 XP e forno de olaria; fazendeiro com 200 XP, colmeia e fumigador; bloquear o caminho de uma carroça e chamá-la de volta.
 

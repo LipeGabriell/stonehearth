@@ -124,7 +124,6 @@ namespace Hearth.Village
             switch (villager.Profession)
             {
                 case Profession.Farmer: if (mayTrade && (TryFarm(v) || TryGatherHoney(v) || TryFeedAnimals(v, AnimalKind.Hen) || TryPlantTree(v))) return; break;
-                case Profession.Beekeeper: if (mayTrade && TryGatherHoney(v)) return; break;
                 case Profession.Fisher: if (mayTrade && TryFish(v)) return; break;
                 case Profession.Shepherd: if (mayTrade && (TryShear(v) || TryFeedAnimals(v, AnimalKind.Sheep))) return; break;
                 case Profession.Trapper: if (mayTrade && TryCheckSnares(v)) return; break;

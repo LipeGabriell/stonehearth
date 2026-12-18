@@ -177,7 +177,7 @@ namespace Hearth.Voxels.Tests
 
         static readonly Profession[] Trades =
         {
-            Profession.Worker, Profession.Woodcutter, Profession.Miner, Profession.Farmer,
+            Profession.Worker, Profession.Tanner, Profession.Weaver, Profession.Farmer,
             Profession.Carpenter, Profession.Cook, Profession.Smith, Profession.Mason,
         };
 

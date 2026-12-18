@@ -215,7 +215,6 @@ namespace Hearth.Client
                 Hearth.Voxels.Construction.Item.Pot => ("icons/pouch", Hex(0xAA6A50)),
                 Hearth.Voxels.Construction.Item.Cloth => ("icons/pouch", Hex(0xECE0C8)),
                 Hearth.Voxels.Construction.Item.Spindle => ("icons/hand", Hex(0xC4A070)),
-                Hearth.Voxels.Construction.Item.Spatula => ("icons/hand", Hex(0xB0885C)),
                 Hearth.Voxels.Construction.Item.Smoker => ("icons/campfire", Hex(0xBE8250)),
                 Hearth.Voxels.Construction.Item.Chain => ("icons/ore", Hex(0x6E7078)),
                 Hearth.Voxels.Construction.Item.Lute => ("icons/hand", Hex(0xA67040)),

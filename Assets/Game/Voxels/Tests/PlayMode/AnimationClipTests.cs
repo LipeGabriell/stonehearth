@@ -154,13 +154,13 @@ namespace Hearth.Voxels.Tests
             // Villagers: one of each trade at work, two carrying, one asleep on the floor and one in
             // bed, one standing, a trader; one at each station where the game puts them to work (a
             // free cell beside it, facing it).
-            Profession[] jobs = { Profession.Worker, Profession.Woodcutter, Profession.Miner, Profession.Farmer, Profession.Carpenter, Profession.Cook, Profession.Fisher };
+            Profession[] jobs = { Profession.Worker, Profession.Tanner, Profession.Weaver, Profession.Farmer, Profession.Carpenter, Profession.Cook, Profession.Fisher };
             var poses = new List<(Entity v, float3 at, float heading, bool working, bool sleeping, int carry, Entity station)>();
             for (int i = 0; i < jobs.Length; i++)
                 poses.Add((ColonySetup.SpawnVillager(em, $"V{i}", o, jobs[i], (uint)(i * 2654435761u + 7u)), o + new float3(20.5f + i * 3, 0, 0.5f), 0f, true, false, -1, Entity.Null));
             // The trades with a tool of their own and no station: crook, snare, sword, bow, shield,
             // bandage and compass, each swung at work (a row of their own, clear of the bed).
-            Profession[] more = { Profession.Shepherd, Profession.Trapper, Profession.Guard, Profession.Archer, Profession.Knight, Profession.Healer, Profession.Cartographer, Profession.Potter, Profession.Weaver, Profession.Beekeeper };
+            Profession[] more = { Profession.Shepherd, Profession.Trapper, Profession.Guard, Profession.Archer, Profession.Knight, Profession.Healer, Profession.Cartographer, Profession.Weaver };
             for (int i = 0; i < more.Length; i++)
                 poses.Add((ColonySetup.SpawnVillager(em, $"W{i}", o, more[i], (uint)(i * 2246822519u + 3u)), i < 7 ? o + new float3(22.5f + i * 3, 0, 11.5f) : o + new float3(30.5f + (i - 7) * 3, 0, 14.5f), 0f, true, false, -1, Entity.Null));
             // The knight in a helmet and a vest: armour drawn over the clothes, the hair under the helmet.
@@ -170,7 +170,7 @@ namespace Hearth.Voxels.Tests
             poses.Add((ColonySetup.SpawnVillager(em, "Carrega", o, Profession.Worker, 11u), o + new float3(20.5f, 0, 5.5f), 0f, false, false, (int)Item.Log, Entity.Null));
             poses.Add((ColonySetup.SpawnVillager(em, "Carrega2", o, Profession.Cook, 12u), o + new float3(23.5f, 0, 5.5f), 0f, false, false, (int)Item.Grain, Entity.Null));
             poses.Add((ColonySetup.SpawnVillager(em, "Dorme", o, Profession.Farmer, 13u), o + new float3(26.5f, 0, 5.5f), 0f, false, true, -1, Entity.Null));
-            poses.Add((ColonySetup.SpawnVillager(em, "Parado", o, Profession.Miner, 14u), o + new float3(29.5f, 0, 5.5f), 0f, false, false, -1, Entity.Null));
+            poses.Add((ColonySetup.SpawnVillager(em, "Parado", o, Profession.Weaver, 14u), o + new float3(29.5f, 0, 5.5f), 0f, false, false, -1, Entity.Null));
             poses.Add((ColonySetup.SpawnVillager(em, "Mascate", o, Profession.Worker, 15u, trader: true), o + new float3(32.5f, 0, 5.5f), 0f, false, false, -1, Entity.Null));
             var spots = new List<int3>();
             foreach (var (station, job) in new[] { (bench, Profession.Carpenter), (oven, Profession.Cook), (mill, Profession.Cook),
@@ -191,7 +191,7 @@ namespace Hearth.Voxels.Tests
                 int3 facing = Workplaces.Facing(em, dummy, spots[0]);
                 float3 feet = VillagerBody.Centre(spots[0]);
                 float3 d = (float3)facing + 0.5f - feet;
-                Entity trainee = ColonySetup.SpawnVillager(em, "Treino", o, Profession.Woodcutter, 32u);
+                Entity trainee = ColonySetup.SpawnVillager(em, "Treino", o, Profession.Tanner, 32u);
                 poses.Add((trainee, feet, math.atan2(d.x, d.z), true, false, -1, Entity.Null));
                 trainees[trainee] = dummy;
             }
@@ -239,7 +239,7 @@ namespace Hearth.Voxels.Tests
                 Entity sitter = ColonySetup.SpawnVillager(em, "Fogueira", o, Profession.Farmer, 28u);
                 poses.Add((sitter, o + new float3(20.5f, 0, 17.5f), 0f, true, false, -1, Entity.Null)); // clear of the bed's foot
                 tasks[sitter] = new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.Campfire, Timer = 9999f };
-                Entity stretcher = ColonySetup.SpawnVillager(em, "Espreguica", o, Profession.Miner, 29u);
+                Entity stretcher = ColonySetup.SpawnVillager(em, "Espreguica", o, Profession.Weaver, 29u);
                 poses.Add((stretcher, o + new float3(23.5f, 0, 17.5f), 0f, true, false, -1, Entity.Null));
                 tasks[stretcher] = new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.Stretch, Step = 1, Timer = 9999f };
                 Entity talkerA = ColonySetup.SpawnVillager(em, "Conversa", o, Profession.Cook, 30u);

@@ -53,8 +53,8 @@ namespace Hearth.Voxels.Tests
 
         static readonly Profession[] Trades =
         {
-            Profession.Worker, Profession.Woodcutter, Profession.Farmer, Profession.Carpenter, Profession.Worker,
-            Profession.Cook, Profession.Miner, Profession.Farmer, Profession.Worker, Profession.Woodcutter,
+            Profession.Worker, Profession.Tanner, Profession.Farmer, Profession.Carpenter, Profession.Worker,
+            Profession.Cook, Profession.Weaver, Profession.Farmer, Profession.Worker, Profession.Tanner,
         };
 
         [UnityTest, Timeout(900000)]

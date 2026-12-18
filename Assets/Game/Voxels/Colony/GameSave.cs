@@ -19,7 +19,7 @@ namespace Hearth.Village
     /// </summary>
     public static class GameSave
     {
-        public const int Version = 1;
+        public const int Version = 2;
 
         [Serializable] public struct V3 { public int x, y, z; public V3(int3 v) { x = v.x; y = v.y; z = v.z; } public int3 I => new int3(x, y, z); }
 
@@ -64,7 +64,7 @@ namespace Hearth.Village
             public bool hasTastes; public int lovesFood, lovesThing, dislikesFood, knownTastes;
             /// <summary>Experience kept in each trade (empty in older saves: the current trade's stays in experience).</summary>
             public List<int> xpBy = new List<int>();
-            public bool retired, ironTool, lantern, ironSword, swordRecorded;
+            public bool retired, lantern, ironSword;
             public bool ironPickaxe, ironAxe;
             public float illness; public double illUntil;
             public int partner, happyDays, children; public float childAge = -1f;
@@ -436,7 +436,6 @@ namespace Hearth.Village
                     foreach (MealMemory m in em.GetBuffer<MealMemory>(e)) vd.meals.Add((int)m.Food);
                 vd.retired = v.Retired;
                 vd.lantern = v.Lantern;
-                vd.swordRecorded = true;
                 vd.ironSword = v.IronSword;
                 if (em.HasComponent<Illness>(e)) { vd.illness = em.GetComponentData<Illness>(e).Severity; vd.illUntil = em.GetComponentData<Illness>(e).Until; }
                 if (em.HasComponent<Family>(e)) { Family f = em.GetComponentData<Family>(e); vd.partner = f.PartnerId; vd.happyDays = f.HappyDays; vd.children = f.Children; }
@@ -891,15 +890,6 @@ namespace Hearth.Village
             {
                 var feet = (int3)math.floor(new float3(v.x, v.y + 0.01f, v.z));
                 Profession savedProfession = (Profession)v.profession;
-                bool folded = Professions.Merged(savedProfession, out Profession into, out int leastExperience);
-                if (folded)
-                {
-                    v.ironSword |= savedProfession == Profession.Crossbowman;
-                    v.swordRecorded = true;
-                    v.experience = math.max(v.experience, leastExperience);
-                    savedProfession = into;
-                }
-                if (!Professions.Selectable(savedProfession)) savedProfession = Profession.Worker;
                 Entity e = ColonySetup.SpawnVillager(em, v.name, feet, savedProfession, v.look);
                 if (v.arrival != null && v.arrival.Count > 0)
                     Trade.WalkIn(em, e, v.arrival.ConvertAll(step => step.I));
@@ -918,7 +908,7 @@ namespace Hearth.Village
                 villager.WorkOff = (byte)v.workOff;
                 villager.Retired = v.retired;
                 villager.Lantern = v.lantern;
-                villager.IronSword = Professions.BetterWeapon(savedProfession, v.experience, out _) && (savedProfession == Profession.Guard ? !v.swordRecorded || v.ironSword : v.ironSword);
+                villager.IronSword = v.ironSword && Professions.BetterWeapon(savedProfession, v.experience, out _);
                 em.SetComponentData(e, villager);
                 if (v.illness > 0f) em.AddComponentData(e, new Illness { Severity = v.illness, Until = v.illUntil });
                 if (v.partner != 0) em.AddComponentData(e, new Family { PartnerId = v.partner, HappyDays = v.happyDays, Children = v.children });
@@ -971,13 +961,6 @@ namespace Hearth.Village
                     foreach (int m in v.meals) em.GetBuffer<MealMemory>(e).Add(new MealMemory { Food = (Item)m });
                 em.SetComponentData(e, new MealBuff { Kind = (BuffKind)v.buff, Until = v.buffUntil });
                 var tools = new ToolGrade { IronPickaxe = v.ironPickaxe, IronAxe = v.ironAxe };
-                if (v.ironTool && !tools.IronPickaxe && !tools.IronAxe)
-                {
-                    // The old flag followed the villager after a trade change. Only the original
-                    // miner and woodcutter occupations identify which tool was actually picked up.
-                    tools.IronPickaxe = (Profession)v.profession != Profession.Woodcutter;
-                    tools.IronAxe = (Profession)v.profession != Profession.Miner;
-                }
                 em.SetComponentData(e, tools);
                 if (v.lentUntil > 0) em.AddComponentData(e, new Lent { Until = v.lentUntil });
                 if (v.xpBy != null && v.xpBy.Count > 0)

@@ -106,11 +106,11 @@ Levantamento feito a partir do código (`Assets/Game`). Valores de tempo: 1 dia 
 ### Decisão (`VillagerJobs.cs`)
 Ordem: comer → guardar carga → defender → dormir → abrigar → ajudar caído → chá → criança/aposentado → lanche → ofício e ferramenta → lanterna → fabricar → cortar → minerar → tarefas do ofício → construir → colher → carregar → reabastecer → barraca → treinar → lazer → vagar.
 
-### Ofícios (21)
-- Raiz: **Trabalhador** (corta, minera, constrói, carrega; lenhador e minerador são legados).
+### Ofícios (18, além do trabalhador)
+- Raiz: **Trabalhador** (corta, minera, constrói, carrega).
 - Direto do trabalhador: carpinteiro, artesão de pedra (exige bancada), fazendeiro, caçador, guarda, curandeiro, tecelão, ferreiro, pescador, bardo, fundeiro.
 - Avançados: cozinheiro ← fazendeiro **ou** pescador (experiente); pastor, cartógrafo, curtidor ← caçador (experiente); arqueiro ← guarda (experiente); engenheiro de cerco ← carpinteiro (experiente); cavaleiro ← guarda (especialista).
-- Fundidos em 18/12: o **besteiro** virou a besta do arqueiro especialista (ataque 2,5, alcance 9; o arco volta ao estoque); o **oleiro** virou as receitas de cerâmica do artesão de pedra experiente no forno de olaria; o **apicultor** virou o fazendeiro experiente, que colhe mel e cera ×1,5 quando a vila tem um fumigador no estoque. Saves antigos convertem quem estava nesses ofícios.
+- Fundidos em 18/12: o **besteiro** virou a besta do arqueiro especialista (ataque 2,5, alcance 9; o arco volta ao estoque); o **oleiro** virou as receitas de cerâmica do artesão de pedra experiente no forno de olaria; o **apicultor** virou o fazendeiro experiente, que colhe mel e cera ×1,5 quando a vila tem um fumigador no estoque.
 - Cada ofício exige a ferramenta no estoque; trocar começa do zero mas guarda a experiência de cada ofício.
 - Experiência: 0–199 iniciante, 200–599 experiente, 600+ especialista. +1 por ação (+1 extra por curiosidade; ×2 com mestre visitante). Construir não dá XP.
 - **Treino**: ocioso com XP abaixo de 599 vai ao boneco de treino ou banco de aprendiz (60 s por ponto, dobra com um especialista do ofício trabalhando a 8 blocos). Treinar não leva a especialista.

@@ -190,8 +190,6 @@ namespace Hearth.Village
         /// <summary>How well suited someone is to a profession.</summary>
         public float Aptitude(Profession p) => p switch
         {
-            Profession.Woodcutter => Body * 10 + Muscle * 0.5f,
-            Profession.Miner => Body * 10 + Muscle * 0.4f + Stamina * 0.1f,
             Profession.Farmer => Body * 10 + Stamina * 0.3f + Willpower * 0.2f,
             Profession.Carpenter => Mind * 10 + Diligence * 0.3f + Curiosity * 0.2f,
             Profession.Cook => Mind * 10 + Curiosity * 0.3f + Compassion * 0.2f,
@@ -205,12 +203,10 @@ namespace Hearth.Village
             Profession.Knight => Body * 10 + Courage * 0.4f + Stamina * 0.3f,
             Profession.Healer => Spirit * 10 + Compassion * 0.5f,
             Profession.Cartographer => Mind * 10 + Curiosity * 0.5f,
-            Profession.Potter => Mind * 10 + Diligence * 0.3f + Willpower * 0.2f,
             Profession.Weaver => Mind * 10 + Diligence * 0.4f + Compassion * 0.1f,
             Profession.Bard => Spirit * 10 + Compassion * 0.3f + Curiosity * 0.2f,
             Profession.Slinger => Body * 10 + Courage * 0.3f + Stamina * 0.2f,
             Profession.Tanner => Body * 10 + Diligence * 0.3f + Stamina * 0.2f,
-            Profession.Crossbowman => Body * 10 + Courage * 0.3f + Diligence * 0.2f,
             Profession.SiegeEngineer => Mind * 10 + Diligence * 0.3f + Courage * 0.2f,
             _ => 0f,
         };

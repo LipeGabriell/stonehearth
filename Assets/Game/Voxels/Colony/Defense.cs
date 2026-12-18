@@ -149,13 +149,13 @@ namespace Hearth.Village
         public const float SlingReach = 5f;
 
         /// <summary>Fights from a distance (the bow, the sling) rather than in melee.</summary>
-        public static bool Ranged(Profession p) => p == Profession.Archer || p == Profession.Slinger || p == Profession.Crossbowman;
+        public static bool Ranged(Profession p) => p == Profession.Archer || p == Profession.Slinger;
         /// <summary>The crossbow reaches further than the bow.</summary>
         public const float CrossbowReach = 9f;
 
         /// <summary>How far a fighter of this trade hits from.</summary>
         public static float Reach(Profession p, bool better) => better && p == Profession.Archer ? CrossbowReach : Reach(p);
-        public static float Reach(Profession p) => p == Profession.Archer ? BowReach : p == Profession.Slinger ? SlingReach : p == Profession.Crossbowman ? CrossbowReach : MeleeReach;
+        public static float Reach(Profession p) => p == Profession.Archer ? BowReach : p == Profession.Slinger ? SlingReach : MeleeReach;
 
         /// <summary>The siege engines: how far they reach (the catapult also not too near) and how hard they hit.</summary>
         public static float EngineReach(PartKind kind) => kind == PartKind.Catapult ? 16f : 12f;
@@ -186,7 +186,6 @@ namespace Hearth.Village
             Profession.Archer => ironSword ? 2.5f : 2f,
             Profession.Knight => 2f,
             Profession.Slinger => 1.5f,
-            Profession.Crossbowman => 2.5f,
             _ => 0f,
         };
 

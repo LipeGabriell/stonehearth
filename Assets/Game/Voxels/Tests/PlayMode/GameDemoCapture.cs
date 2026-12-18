@@ -65,7 +65,7 @@ namespace Hearth.Voxels.Tests
             using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager)))
             using (var villagers = q.ToEntityArray(Allocator.Temp))
             {
-                Profession[] jobs = { Profession.Woodcutter, Profession.Farmer, Profession.Carpenter, Profession.Worker };
+                Profession[] jobs = { Profession.Tanner, Profession.Farmer, Profession.Carpenter, Profession.Worker };
                 for (int i = 0; i < villagers.Length; i++)
                     em.SetComponentData(villagers[i], new ProfessionRequest { Wanted = jobs[i % jobs.Length], Pending = true });
                 if (villagers.Length > 0) ColonyRenderSystem.Selected = villagers[1];
@@ -345,7 +345,7 @@ namespace Hearth.Voxels.Tests
             using (var villagers = q.ToEntityArray(Allocator.Temp))
             {
                 laura = villagers[0];
-                em.SetComponentData(villagers[1], new ProfessionRequest { Wanted = Profession.Woodcutter, Pending = true });
+                em.SetComponentData(villagers[1], new ProfessionRequest { Wanted = Profession.Tanner, Pending = true });
                 Mayors.Appoint(em, em.GetComponentData<Hearth.Village.Villager>(laura).Id);
             }
             Colony.SetClock(em, new ColonyClock { TimeScale = 6f });
@@ -438,7 +438,7 @@ namespace Hearth.Voxels.Tests
             using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager)))
             using (var villagers = q.ToEntityArray(Allocator.Temp))
             {
-                Profession[] jobs = { Profession.Woodcutter, Profession.Farmer, Profession.Miner, Profession.Worker };
+                Profession[] jobs = { Profession.Tanner, Profession.Farmer, Profession.Weaver, Profession.Worker };
                 for (int i = 0; i < villagers.Length; i++)
                 {
                     Hearth.Village.Villager v = em.GetComponentData<Hearth.Village.Villager>(villagers[i]);
@@ -2037,7 +2037,7 @@ namespace Hearth.Voxels.Tests
             }
             Assert.IsTrue(found, "open ground for the lineup");
 
-            Profession[] jobs = { Profession.Worker, Profession.Woodcutter, Profession.Miner, Profession.Farmer, Profession.Carpenter, Profession.Cook, Profession.Worker, Profession.Farmer };
+            Profession[] jobs = { Profession.Worker, Profession.Tanner, Profession.Weaver, Profession.Farmer, Profession.Carpenter, Profession.Cook, Profession.Worker, Profession.Farmer };
             uint[] looks = { 0x00000000u, 0x00001111u, 0x00002202u, 0x00003323u, 0x00004434u, 0x00009140u, 0x0000A251u, 0x0000F362u };
             var lineup = new System.Collections.Generic.List<Entity>();
             for (int i = 0; i < jobs.Length; i++)

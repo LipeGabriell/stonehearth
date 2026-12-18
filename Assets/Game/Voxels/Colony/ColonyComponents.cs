@@ -6,74 +6,51 @@ using Unity.Mathematics;
 
 namespace Hearth.Village
 {
-    /// <summary>Professions. Each specialised one is taken up with its tool.</summary>
+    /// <summary>Professions. Each specialised one is taken up with its tool. Values are saved.</summary>
     public enum Profession : byte
     {
         Worker = 0,
-        Woodcutter = 1,
-        Miner = 2,
-        Farmer = 3,
-        Carpenter = 4,
-        Cook = 5,
-        /// <summary>A specialisation of an experienced miner: works iron and copper at the forge and anvil.</summary>
-        Smith = 6,
-        /// <summary>An advanced trade: cuts stone into bricks at the mason's bench.</summary>
-        Mason = 7,
+        Farmer = 1,
+        Carpenter = 2,
+        Cook = 3,
+        /// <summary>Works iron and copper at the smelter, the forge and the anvil.</summary>
+        Smith = 4,
+        /// <summary>Cuts stone into bricks at the mason's bench and, once experienced, fires clay at the kiln.</summary>
+        Mason = 5,
         /// <summary>Fishes at the water's edge with a rod.</summary>
-        Fisher = 8,
+        Fisher = 6,
         /// <summary>Tends the pastures: shears, feeds and sees to the surplus.</summary>
-        Shepherd = 9,
-        /// <summary>Sets snares in the wild: catches animals alive (let go, or a pet); meat only if the player says so.</summary>
-        Trapper = 10,
+        Shepherd = 7,
+        /// <summary>Hunts and sets snares in the wild.</summary>
+        Trapper = 8,
         /// <summary>Defends the village with a sword.</summary>
-        Guard = 11,
-        /// <summary>Defends from a distance with a bow.</summary>
-        Archer = 12,
+        Guard = 9,
+        /// <summary>Defends from a distance with a bow; an expert trades up to a crossbow.</summary>
+        Archer = 10,
         /// <summary>Holds the line with a shield: hard to knock down.</summary>
-        Knight = 13,
+        Knight = 11,
         /// <summary>Gets the knocked-down back on their feet and tends the hurt.</summary>
-        Healer = 14,
-        /// <summary>Goes on journeys beyond the edge of the map and brings back what is out there.</summary>
-        Cartographer = 15,
-        /// <summary>Fires clay at the kiln: bricks, vases, pots that keep food.</summary>
-        Potter = 16,
+        Healer = 12,
+        /// <summary>Goes on journeys and brings back what is out there.</summary>
+        Cartographer = 13,
         /// <summary>Weaves flax and wool into cloth at the loom.</summary>
-        Weaver = 17,
-        /// <summary>A hidden trade (found by foraging): tends the hives, gathering half again as much.</summary>
-        Beekeeper = 18,
-        /// <summary>Plays the lute where the villagers gather: lifts the mood and the step of those who listen.</summary>
-        Bard = 19,
+        Weaver = 14,
+        /// <summary>Plays the lute where the villagers gather.</summary>
+        Bard = 15,
         /// <summary>Defends from a short distance with a sling: the first ranged trade, before the bow.</summary>
-        Slinger = 20,
-        /// <summary>Tans the trapper's hides into leather (for bows and crooks).</summary>
-        Tanner = 21,
-        /// <summary>Defends from further off than the archer, with a crossbow.</summary>
-        Crossbowman = 22,
-        /// <summary>Mans the village's ballistas and catapults (they shoot only with one in the village).</summary>
-        SiegeEngineer = 23,
+        Slinger = 16,
+        /// <summary>Tans the trapper's hides into leather.</summary>
+        Tanner = 17,
+        /// <summary>Mans the village's ballistas and catapults.</summary>
+        SiegeEngineer = 18,
     }
 
     public static class Professions
     {
-        public const int Count = 24;
-        /// <summary>Trades a villager can take up. The woodcutter and miner are old saves' workers; the
-        /// crossbowman, potter and beekeeper were folded into the archer, mason and farmer (see Merged).</summary>
-        public static bool Selectable(Profession p) => p != Profession.Woodcutter && p != Profession.Miner
-            && p != Profession.Crossbowman && p != Profession.Potter && p != Profession.Beekeeper;
+        public const int Count = 19;
+        public static bool Selectable(Profession p) => true;
 
-        /// <summary>The trade that took over a folded one, and the least experience its people keep
-        /// (they had to be that far along to have been in it).</summary>
-        public static bool Merged(Profession p, out Profession into, out int experience)
-        {
-            (into, experience) = p switch
-            {
-                Profession.Crossbowman => (Profession.Archer, ExpertAt),
-                Profession.Potter => (Profession.Mason, ExpertAt),
-                Profession.Beekeeper => (Profession.Farmer, ExperiencedAt),
-                _ => (p, 0),
-            };
-            return into != p;
-        }
+        public static bool Fights(Profession p) => p == Profession.Guard || p == Profession.Archer || p == Profession.Knight || p == Profession.Slinger;
 
         /// <summary>The better weapon a fighter trades up to when one is in stock: the guard's iron
         /// sword, the expert archer's crossbow. Held in Villager.IronSword.</summary>
@@ -83,14 +60,9 @@ namespace Hearth.Village
             return p == Profession.Guard || (p == Profession.Archer && Level(experience) >= 2);
         }
 
-        public static bool Fights(Profession p) => p == Profession.Guard || p == Profession.Archer || p == Profession.Knight || p == Profession.Slinger || p == Profession.Crossbowman;
 
         public static string Name(Profession p) => p switch
         {
-            Profession.Woodcutter or Profession.Miner => "Trabalhador",
-            Profession.Crossbowman => "Arqueiro",
-            Profession.Potter => "Artesão de pedra",
-            Profession.Beekeeper => "Fazendeiro",
             Profession.Farmer => "Fazendeiro",
             Profession.Carpenter => "Carpinteiro",
             Profession.Cook => "Cozinheiro",
@@ -126,15 +98,12 @@ namespace Hearth.Village
         public static Profession Parent(Profession p) => p switch
         {
             Profession.Cook => Profession.Farmer,
-            Profession.Beekeeper => Profession.Farmer,
             Profession.Shepherd => Profession.Trapper,
             Profession.Cartographer => Profession.Trapper,
             Profession.Tanner => Profession.Trapper,
-            Profession.Crossbowman => Profession.Archer,
             Profession.SiegeEngineer => Profession.Carpenter,
             Profession.Archer => Profession.Guard,
             Profession.Knight => Profession.Guard,
-            Profession.Potter => Profession.Mason,
             _ => Profession.Worker,
         };
 
@@ -152,7 +121,7 @@ namespace Hearth.Village
         /// <summary>The level (Level: 1 experienced, 2 expert) the parent trade must reach first; 0 for none.</summary>
         public static int ParentLevel(Profession p) => p switch
         {
-            Profession.Knight or Profession.Potter => 2,
+            Profession.Knight => 2,
             _ => Parent(p) == Profession.Worker ? 0 : 1,
         };
 
@@ -231,13 +200,10 @@ namespace Hearth.Village
                 Profession.Knight => Item.Shield,
                 Profession.Healer => Item.Bandage,
                 Profession.Cartographer => Item.Compass,
-                Profession.Potter => Item.Spatula,
                 Profession.Weaver => Item.Spindle,
-                Profession.Beekeeper => Item.Smoker,
                 Profession.Bard => Item.Lute,
                 Profession.Slinger => Item.Sling,
                 Profession.Tanner => Item.TanningKnife,
-                Profession.Crossbowman => Item.Crossbow,
                 Profession.SiegeEngineer => Item.EngineerSquare,
                 _ => default,
             };
@@ -246,8 +212,6 @@ namespace Hearth.Village
 
         public static UnityEngine.Color32 Shirt(Profession p) => p switch
         {
-            Profession.Woodcutter => new UnityEngine.Color32(184, 78, 64, 255),
-            Profession.Miner => new UnityEngine.Color32(94, 112, 140, 255),
             Profession.Farmer => new UnityEngine.Color32(120, 152, 84, 255),
             Profession.Carpenter => new UnityEngine.Color32(190, 140, 70, 255),
             Profession.Cook => new UnityEngine.Color32(236, 228, 210, 255),
@@ -261,13 +225,10 @@ namespace Hearth.Village
             Profession.Knight => new UnityEngine.Color32(120, 128, 150, 255),
             Profession.Healer => new UnityEngine.Color32(236, 230, 214, 255),
             Profession.Cartographer => new UnityEngine.Color32(128, 104, 150, 255),
-            Profession.Potter => new UnityEngine.Color32(178, 112, 84, 255),
             Profession.Weaver => new UnityEngine.Color32(150, 120, 170, 255),
-            Profession.Beekeeper => new UnityEngine.Color32(230, 186, 92, 255),
             Profession.Bard => new UnityEngine.Color32(176, 72, 108, 255),
             Profession.Slinger => new UnityEngine.Color32(134, 118, 78, 255),
             Profession.Tanner => new UnityEngine.Color32(122, 86, 56, 255),
-            Profession.Crossbowman => new UnityEngine.Color32(92, 104, 80, 255),
             Profession.SiegeEngineer => new UnityEngine.Color32(112, 100, 90, 255),
             _ => new UnityEngine.Color32(176, 150, 112, 255),
         };

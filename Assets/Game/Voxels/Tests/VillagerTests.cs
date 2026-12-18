@@ -251,7 +251,7 @@ namespace Hearth.Voxels.Tests
             }
             Tick();
             Assert.IsTrue(ConstructionApi.SubmitDig(_em, new int3(40, Floor, 22), new int3(41, Floor + 1, 25), out Entity site).Ok);
-            Entity miner = Villager(new int3(30, Floor, 22), Profession.Miner);
+            Entity miner = Villager(new int3(30, Floor, 22), Profession.Weaver);
             for (int tick = 0; tick < 2000; tick++)
             {
                 FeedAndRest(miner);
@@ -278,7 +278,7 @@ namespace Hearth.Voxels.Tests
                 VoxelWorldBootstrap.RequestEdit(_em, new int3(x, y, z), BlockIds.Stone);
             Tick();
             Assert.IsTrue(ConstructionApi.SubmitDig(_em, lo, hi, out Entity site).Ok);
-            Entity miner = Villager(new int3(30, Floor, 22), Profession.Miner);
+            Entity miner = Villager(new int3(30, Floor, 22), Profession.Weaver);
             for (int tick = 0; tick < 8000 && _em.GetComponentData<ConstructionSite>(site).Status != SiteStatus.Complete; tick++)
             {
                 FeedAndRest(miner);
@@ -407,7 +407,7 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void Mood_IsWhatTheThoughtsAddUpTo()
         {
-            Entity v = Villager(new int3(30, Floor, 24), Profession.Woodcutter);
+            Entity v = Villager(new int3(30, Floor, 24), Profession.Tanner);
             FeedAndRest(v);
             Tick(4);
             DynamicBuffer<Thought> thoughts = _em.GetBuffer<Thought>(v);
@@ -431,7 +431,7 @@ namespace Hearth.Voxels.Tests
             var rows = new List<CitizenRow>
             {
                 new CitizenRow { Name = "Bia", Profession = Profession.Farmer, Experience = 10, Status = "colhendo", Mood = 0.7f },
-                new CitizenRow { Name = "Ana", Profession = Profession.Miner, Experience = 70, Status = "à toa", Mood = 0.4f },
+                new CitizenRow { Name = "Ana", Profession = Profession.Worker, Experience = 70, Status = "à toa", Mood = 0.4f },
                 new CitizenRow { Name = "Caio", Profession = Profession.Farmer, Experience = 40, Status = "dormindo", Mood = 0.9f },
             };
             CitizenSort.Sort(rows, CitizenSortKey.Mood, descending: false);
@@ -439,7 +439,7 @@ namespace Hearth.Voxels.Tests
             CitizenSort.Sort(rows, CitizenSortKey.Mood, descending: true);
             CollectionAssert.AreEqual(new[] { "Caio", "Bia", "Ana" }, rows.ConvertAll(r => r.Name), "and the other way round");
             CitizenSort.Sort(rows, CitizenSortKey.Profession, descending: false);
-            CollectionAssert.AreEqual(new[] { "Ana", "Caio", "Bia" }, rows.ConvertAll(r => r.Name), "the miner, then the farmers (the more experienced first)");
+            CollectionAssert.AreEqual(new[] { "Ana", "Caio", "Bia" }, rows.ConvertAll(r => r.Name), "the worker, then the farmers (the more experienced first)");
             CitizenSort.Sort(rows, CitizenSortKey.Name, descending: true);
             CollectionAssert.AreEqual(new[] { "Caio", "Bia", "Ana" }, rows.ConvertAll(r => r.Name));
         }
@@ -1065,7 +1065,7 @@ namespace Hearth.Voxels.Tests
                     VoxelWorldBootstrap.RequestEdit(_em, new int3(x, y, 29), BlockIds.Stone);
                 Tick();
                 Assert.IsTrue(ConstructionApi.SubmitDig(_em, new int3(42, Floor, 29), new int3(45, Floor + 2, 29), out _).Ok);
-                Entity miner = Villager(new int3(40, Floor, 26), Profession.Miner);
+                Entity miner = Villager(new int3(40, Floor, 26), Profession.Weaver);
                 VillagerNeeds n = _em.GetComponentData<VillagerNeeds>(miner);
                 n.Food = 0.6f; // not quite full
                 n.Energy = 1f;
@@ -1199,11 +1199,7 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void AnExperiencedMasonFiresPots_AndAWeaverMakesCloth()
         {
-            Assert.IsFalse(Professions.Selectable(Profession.Potter), "the potter was folded into the mason");
-            Assert.IsFalse(Professions.Tool(Profession.Potter, out _));
             Assert.IsTrue(Professions.Tool(Profession.Weaver, out Item spindle) && spindle == Item.Spindle, "the weaver's spindle");
-            int spatula = System.Array.FindIndex(Recipes.All, r => r.Out == Item.Spatula);
-            Assert.IsFalse(Recipes.ForVillage(_em, spatula), "the spatula keeps its place in the list but is offered nowhere");
             Assert.GreaterOrEqual(System.Array.FindIndex(Recipes.All, r => r.Out == Item.Spindle && r.Profession == Profession.Carpenter), 0);
             Stock(Item.Clay, 4);
             Stock(Item.Wool, 2);
@@ -1236,7 +1232,6 @@ namespace Hearth.Voxels.Tests
         public void Deeds_EarnATitle_AndASmokerLetsAnExperiencedFarmerGatherMoreHoney()
         {
             Entity v = Villager(new int3(30, Floor, 24));
-            Assert.IsFalse(Professions.Selectable(Profession.Beekeeper), "the beekeeper was folded into the farmer");
             Assert.IsTrue(Deeds.Known(_em, Profession.Weaver), "other trades are not");
             Assert.IsNull(Deeds.TitleOf(_em, v));
             Deeds.Add(_em, v, DeedKind.Felled, 49);
@@ -1401,7 +1396,6 @@ namespace Hearth.Voxels.Tests
                 Professions.PathTo(Profession.Cartographer, worker, default), "not by way of the shepherd");
             CollectionAssert.AreEqual(new[] { Profession.Worker, Profession.Guard, Profession.Archer },
                 Professions.PathTo(Profession.Archer, worker, default));
-            Assert.IsTrue(Professions.Merged(Profession.Crossbowman, out Profession archer, out int xp) && archer == Profession.Archer && xp == Professions.ExpertAt);
             Assert.IsFalse(Professions.BetterWeapon(Profession.Archer, Professions.ExpertAt - 1, out _), "the crossbow is for the expert archer");
             Assert.IsTrue(Professions.BetterWeapon(Profession.Archer, Professions.ExpertAt, out Item crossbow) && crossbow == Item.Crossbow);
             Assert.Greater(Combat.Reach(Profession.Archer, true), Combat.Reach(Profession.Archer, false));
@@ -1697,43 +1691,10 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void IronTools_RoundTripWithLegacyTrades()
-        {
-            Entity v = Villager(new int3(30, Floor, 24));
-            var equipment = new ToolGrade { IronAxe = true };
-            _em.SetComponentData(v, equipment);
-            GameSave.ColonyDto snapshot = GameSave.Capture(_em);
-            GameSave.VillagerDto modern = snapshot.villagers[0];
-            Assert.IsTrue(modern.ironAxe);
-            Assert.IsFalse(modern.ironPickaxe);
-            var legacy = new GameSave.VillagerDto
-            {
-                name = "Legado", profession = (int)Profession.Miner, x = 31, y = Floor, z = 24, ironTool = true, childAge = -1f,
-            };
-            var save = new GameSave.ColonyDto { villagers = { modern, legacy } };
-            save = UnityEngine.JsonUtility.FromJson<GameSave.ColonyDto>(UnityEngine.JsonUtility.ToJson(save));
-            _em.DestroyEntity(v);
-            GameSave.RestoreColony(_em, save);
-
-            using var q = _em.CreateEntityQuery(typeof(Villager), typeof(ToolGrade));
-            using var all = q.ToEntityArray(Allocator.Temp);
-            Assert.AreEqual(2, all.Length);
-            foreach (Entity e in all)
-            {
-                Villager restored = _em.GetComponentData<Villager>(e);
-                bool oldMiner = restored.Name.ToString() == legacy.name;
-                ToolGrade actual = _em.GetComponentData<ToolGrade>(e);
-                Assert.AreEqual(Profession.Worker, restored.Profession);
-                Assert.AreEqual(oldMiner, actual.IronPickaxe);
-                Assert.AreEqual(!oldMiner, actual.IronAxe);
-            }
-        }
-
-        [Test]
         public void IdleVillager_TrainsAtTheDummy_UpToExperienced()
         {
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.TrainingDummy, new int3(36, Floor, 22), 0, out _, built: true));
-            Entity v = Villager(new int3(30, Floor, 24), Profession.Woodcutter);
+            Entity v = Villager(new int3(30, Floor, 24), Profession.Tanner);
             Hearth.Village.Villager w = _em.GetComponentData<Hearth.Village.Villager>(v);
             w.Experience = Training.Cap - 2;
             _em.SetComponentData(v, w);
@@ -1747,7 +1708,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(trained, "with nothing to do, they practise at the dummy");
             Assert.AreEqual(Training.Cap, _em.GetComponentData<Hearth.Village.Villager>(v).Experience, "practice stops one short of expert: that takes real work");
             Assert.AreEqual(PartKind.ApprenticeBench, Training.PieceFor(Profession.Carpenter));
-            Assert.AreEqual(PartKind.TrainingDummy, Training.PieceFor(Profession.Miner));
+            Assert.AreEqual(PartKind.TrainingDummy, Training.PieceFor(Profession.Weaver));
         }
 
         [Test]
@@ -2004,7 +1965,7 @@ namespace Hearth.Voxels.Tests
             for (int y = 0; y < 4; y++) VoxelWorldBootstrap.RequestEdit(_em, trunk + new int3(0, y, 0), BlockIds.Log);
             Tick();
             _em.GetBuffer<HarvestOrder>(Colony.Ensure(_em)).Add(new HarvestOrder { Kind = HarvestKind.Tree, Voxel = trunk });
-            Entity v = Villager(new int3(30, Floor, 24), Profession.Woodcutter);
+            Entity v = Villager(new int3(30, Floor, 24), Profession.Tanner);
             for (int i = 0; i < 600 && InStock(Item.Log) < 4; i++)
             {
                 FeedAndRest(v);

@@ -47,8 +47,6 @@ namespace Hearth.Client
         public static Color Hat(Profession p) => p switch
         {
             Profession.Farmer => Cozy.Hex(0xE3C77E),
-            Profession.Miner => Cozy.Hex(0x8C8F94),
-            Profession.Woodcutter => Cozy.Hex(0xB2483C),
             Profession.Carpenter => Cozy.Hex(0x8A6239),
             Profession.Cook => Cozy.Hex(0xFAF6EE),
             Profession.Smith => Cozy.Hex(0x5E5446),
@@ -61,13 +59,10 @@ namespace Hearth.Client
             Profession.Knight => Cozy.Hex(0x788096),
             Profession.Healer => Cozy.Hex(0xECE6D6),
             Profession.Cartographer => Cozy.Hex(0x806896),
-            Profession.Potter => Cozy.Hex(0xB27054),
             Profession.Weaver => Cozy.Hex(0x9678AA),
-            Profession.Beekeeper => Cozy.Hex(0xE6BA5C),
             Profession.Bard => Cozy.Hex(0xB0486C),
             Profession.Slinger => Cozy.Hex(0x86764E),
             Profession.Tanner => Cozy.Hex(0x7A5638),
-            Profession.Crossbowman => Cozy.Hex(0x5C6850),
             Profession.SiegeEngineer => Cozy.Hex(0x70645A),
             _ => Color.clear,
         };
@@ -134,8 +129,6 @@ namespace Hearth.Client
             Profession.Farmer => "farmer",
             Profession.Carpenter => "carpenter",
             Profession.Cook => "cook",
-            Profession.Miner => "miner",
-            Profession.Woodcutter => "woodcutter",
             Profession.Smith => "carpenter",  // a leather apron
             Profession.Mason => "carpenter",
             _ => "worker",
@@ -146,8 +139,6 @@ namespace Hearth.Client
             Profession.Farmer => "farmer",
             Profession.Carpenter => "carpenter",
             Profession.Cook => "cook",
-            Profession.Miner => "miner",
-            Profession.Woodcutter => "woodcutter",
             _ => null,
         };
 
@@ -210,8 +201,6 @@ namespace Hearth.Client
 
         static string ToolOf(Profession p) => p switch
         {
-            Profession.Woodcutter => "axe",
-            Profession.Miner => "pickaxe",
             Profession.Farmer => "hoe",
             Profession.Carpenter => "saw",
             Profession.Cook => "ladle",
@@ -219,11 +208,9 @@ namespace Hearth.Client
             Profession.Shepherd => "crook",
             Profession.Trapper => "snare",
             Profession.Guard or Profession.Knight => "sword",
-            Profession.Archer or Profession.Crossbowman => "bow",
+            Profession.Archer => "bow",
             Profession.Healer => "ladle",
-            Profession.Potter => "spatula",
             Profession.Weaver => "spindle",
-            Profession.Beekeeper => "smoker",
             Profession.Slinger => "sling",
             Profession.Bard => "lute",
             _ => "mallet",
