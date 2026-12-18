@@ -152,7 +152,7 @@ namespace Hearth.Village
         {
             v = villagerId == 0 ? Entity.Null : ColonyLog.Find(em, villagerId);
             if (v == Entity.Null || !em.Exists(v) || !em.HasComponent<VillagerBody>(v)) return false;
-            if (em.HasComponent<KnockedOut>(v) || em.HasComponent<Captive>(v) || em.HasComponent<Away>(v)) return false;
+            if (em.HasComponent<KnockedOut>(v) || em.HasComponent<Captive>(v) || em.HasComponent<Away>(v) || em.HasComponent<OnJourney>(v)) return false;
             return math.distance(em.GetComponentData<VillagerBody>(v).Position, Muzzle(part)) <= CrewReach;
         }
 

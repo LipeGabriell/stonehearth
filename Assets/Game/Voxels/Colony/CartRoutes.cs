@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Hearth.Voxels;
 using Unity.Burst;
 using Unity.Collections;
@@ -19,6 +20,9 @@ namespace Hearth.Village
         /// route's length runs out before End, the way to the cell found nearest to it is given
         /// instead, and the cart asks again from there. Never a leg that gets no nearer.</summary>
         public bool Legs;
+        /// <summary>On foot (BASE-2): up and down MaxClimb, wading at most one block deep, no
+        /// hoist and no ferry.</summary>
+        [MarshalAs(UnmanagedType.U1)] public bool Walk;
     }
 
     struct CartSurface
@@ -101,6 +105,60 @@ namespace Hearth.Village
             if (!VoxelMath.IsVoxelInWorld(feet, Config) || feet.y <= Config.MinY || feet.y + 1 >= Config.MaxY) return false;
             TerrainColumn column = TerrainGenerator.Column(feet.x, feet.z, TerrainContext.For(Config.Seed, Map));
             return Solid(feet - new int3(0, 1, 0), column) && Clear(feet, column) && Clear(feet + new int3(0, 1, 0), column);
+        }
+
+        // ------------------------------------------------------------------ on foot (BASE-2)
+
+        /// <summary>Can someone stand here on foot: solid ground under, the body's cells free of
+        /// blocks, and water at most up to the ankles (the feet's cell only).</summary>
+        public bool StandableOnFoot(int3 feet) =>
+            StandableOnFoot(feet, TerrainGenerator.Column(feet.x, feet.z, TerrainContext.For(Config.Seed, Map)));
+
+        public bool StandableOnFoot(int3 feet, in TerrainColumn column)
+        {
+            if (!VoxelMath.IsVoxelInWorld(feet, Config) || feet.y <= Config.MinY || feet.y + CharacterScale.BodyCells >= Config.MaxY) return false;
+            if (!Solid(feet - new int3(0, 1, 0), column) || Solid(feet, column)) return false;
+            for (int h = 1; h < CharacterScale.BodyCells; h++)
+                if (!Clear(feet + new int3(0, h, 0), column)) return false;
+            return true;
+        }
+
+        /// <summary>The feet's height on foot in a column: the standable one nearest a neighbour's
+        /// (within MaxClimb), or near the generated top when there is no neighbour (Blocked).</summary>
+        public int FootHeight(int2 xz, int near, in TerrainColumn column)
+        {
+            if (math.any(xz < 0) || math.any(xz >= Config.WorldSizeInColumns * Config.SubchunkSize.xz)) return Blocked;
+            if (near == Blocked)
+            {
+                for (int y = column.TopHeight - 2; y <= column.TopHeight + 6; y++)
+                    if (StandableOnFoot(new int3(xz.x, y, xz.y), column)) return y;
+                return Blocked;
+            }
+            for (int d = 0; d <= CharacterScale.MaxClimb; d++)
+            {
+                if (StandableOnFoot(new int3(xz.x, near - d, xz.y), column)) return near - d;
+                if (d > 0 && StandableOnFoot(new int3(xz.x, near + d, xz.y), column)) return near + d;
+            }
+            return Blocked;
+        }
+
+        public int FootHeight(int2 xz, int near)
+        {
+            if (math.any(xz < 0) || math.any(xz >= Config.WorldSizeInColumns * Config.SubchunkSize.xz)) return Blocked;
+            return FootHeight(xz, near, TerrainGenerator.Column(xz.x, xz.y, TerrainContext.For(Config.Seed, Map)));
+        }
+
+        /// <summary>A step on foot between neighbouring cells: up or down at most MaxClimb, with
+        /// headroom over the lower one for the climb.</summary>
+        public bool FootStep(int3 from, int3 to)
+        {
+            int h = math.abs(from.y - to.y);
+            if (math.csum(math.abs(from.xz - to.xz)) != 1 || h > CharacterScale.MaxClimb) return false;
+            int3 low = from.y < to.y ? from : to;
+            TerrainColumn column = TerrainGenerator.Column(low.x, low.z, TerrainContext.For(Config.Seed, Map));
+            for (int k = 0; k < h; k++)
+                if (Solid(low + new int3(0, CharacterScale.BodyCells + k, 0), column)) return false;
+            return true;
         }
 
         bool Clear(int3 at, in TerrainColumn column)
@@ -192,8 +250,12 @@ namespace Hearth.Village
         public void Execute(int index)
         {
             CartRouteRequest req = Requests[index];
-            if ((!Surface.Standable(req.Start) && !(req.Legs && Surface.Ferry(req.Start))) || !Surface.Standable(req.End)) return;
-            int budget = req.Legs ? LegBudget : SearchBudget;
+            if (req.Walk)
+            {
+                if (!Surface.StandableOnFoot(req.Start) || !Surface.StandableOnFoot(req.End)) return;
+            }
+            else if ((!Surface.Standable(req.Start) && !(req.Legs && Surface.Ferry(req.Start))) || !Surface.Standable(req.End)) return;
+            int budget = req.Legs || req.Walk ? LegBudget : SearchBudget;
             using var allocatedNodes = new NativeHashMap<int3, Node>(budget * 2, Allocator.Temp);
             var nodes = allocatedNodes;
             using var open = new NativeList<Candidate>(512, Allocator.Temp);
@@ -230,10 +292,19 @@ namespace Hearth.Village
                         column = TerrainGenerator.Column(next.x,next.z,terrain);
                         columns.TryAdd(next.xz,column);
                     }
-                    next.y = Surface.Height(next.xz, current.At.y, req.Legs,column,out bool ferry);
-                    if (next.y == CartSurface.Blocked || !(req.Legs ? Surface.TradeStep(current.At,next) : Outposts.CanCartStep(current.At,next))) continue;
+                    bool ferry = false;
+                    if (req.Walk)
+                    {
+                        next.y = Surface.FootHeight(next.xz, current.At.y, column);
+                        if (next.y == CartSurface.Blocked || !Surface.FootStep(current.At, next)) continue;
+                    }
+                    else
+                    {
+                        next.y = Surface.Height(next.xz, current.At.y, req.Legs,column,out ferry);
+                        if (next.y == CartSurface.Blocked || !(req.Legs ? Surface.TradeStep(current.At,next) : Outposts.CanCartStep(current.At,next))) continue;
+                    }
                     int climb = math.abs(next.y - current.At.y);
-                    int cost = current.Cost + 10 + (climb > 1 ? 15 + 6 * climb : 3 * climb);
+                    int cost = current.Cost + 10 + (req.Walk ? 3 * climb : climb > 1 ? 15 + 6 * climb : 3 * climb);
                     if (ferry) cost += 20;
                     if (nodes.TryGetValue(next, out Node prior) && prior.Cost <= cost) continue;
                     nodes[next] = new Node { Previous = current.At, Cost = cost };

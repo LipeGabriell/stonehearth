@@ -71,7 +71,7 @@ namespace Hearth.Village
             public int illKind, illHalfTreatments, illTreatedDay, illCountedDay; public bool illSleptInBed, illHadTea; public double immuneUntil;
             public int partner, happyDays, children; public float childAge = -1f;
             public bool helmet, vest; public double knockedUntil; public float knockedFinishing;
-            public double awayUntil; public int awayX, awayZ; public V3 awayGate; public bool awayRescue, awayClearCamp; public int towardX, towardZ;
+            public double awayUntil; public int awayX, awayZ; public V3 awayGate; public int towardX, towardZ;
             /// <summary>Deadline at the camp (also used by older saves). Captives in transit are
             /// linked to their carrier after the villagers and raiders have been restored.</summary>
             public double captiveKillAt;
@@ -236,6 +236,8 @@ namespace Hearth.Village
             /// <summary>The paths chosen (bits) and the herald's choices waiting.</summary>
             public int pathsChosen, pathsPending, interestDay, pathsStance, government;
             public List<OutpostSave> outposts = new List<OutpostSave>();
+            /// <summary>Groups travelling on the road (BASE-2): route, progress, members, meetings.</summary>
+            public List<Travel.GroupSave> travel = new List<Travel.GroupSave>();
             public RegionalDiscovery.SiteDto[] regionalSites;
             /// <summary>The tutorial's steps done and the guides shown (bits), and whether the tutorial was put away.</summary>
             public int guidesShown, stepsDone; public bool tutorialDismissed;
@@ -291,6 +293,7 @@ namespace Hearth.Village
                 wildlife = WildlifeOf(em),
                 lairsPlaced = em.HasBuffer<PredatorLair>(colony), lairs = LairsOf(em, colony),
                 outposts = Outposts.Capture(em),
+                travel = Travel.Capture(em, All(em, typeof(Raider))),
                 regionalSites = RegionalDiscovery.Capture(em, colony),
                 knownRegions = KnownOf(em, colony),
                 pens = PensOf(em),
@@ -474,7 +477,7 @@ namespace Hearth.Village
                     vd.knockedUntil = knocked.DiesAt;
                     vd.knockedFinishing = knocked.Finishing;
                 }
-                if (em.HasComponent<Away>(e)) { Away a = em.GetComponentData<Away>(e); vd.awayUntil = a.ReturnAt; vd.awayX = a.Region.x; vd.awayZ = a.Region.y; vd.awayGate = new V3(a.Gate); vd.awayRescue = a.Rescue; vd.awayClearCamp = a.ClearCamp; vd.towardX = a.Toward.x; vd.towardZ = a.Toward.y; }
+                if (em.HasComponent<Away>(e)) { Away a = em.GetComponentData<Away>(e); vd.awayUntil = a.ReturnAt; vd.awayX = a.Region.x; vd.awayZ = a.Region.y; vd.awayGate = new V3(a.Gate); vd.towardX = a.Toward.x; vd.towardZ = a.Toward.y; }
                 if (em.HasBuffer<VillagerDeed>(e))
                     foreach (VillagerDeed d in em.GetBuffer<VillagerDeed>(e)) { vd.deeds.Add((int)d.Kind); vd.deeds.Add(d.Count); }
                 vd.titlesTold = em.HasComponent<VillagerTitles>(e) ? em.GetComponentData<VillagerTitles>(e).Announced : 0;
@@ -970,7 +973,7 @@ namespace Hearth.Village
                 if (v.knockedUntil > 0)
                     em.AddComponentData(e, new KnockedOut { DiesAt = v.knockedUntil, Finishing = v.knockedFinishing });
                 if (v.urgent && v.knockedUntil > 0) em.AddComponent<WorkFirst>(e);
-                if (v.awayUntil > 0) em.AddComponentData(e, new Away { ReturnAt = v.awayUntil, Region = new int2(v.awayX, v.awayZ), Gate = v.awayGate.I, Rescue = v.awayRescue, ClearCamp = v.awayClearCamp, Toward = new int2(v.towardX, v.towardZ) });
+                if (v.awayUntil > 0) em.AddComponentData(e, new Away { ReturnAt = v.awayUntil, Region = new int2(v.awayX, v.awayZ), Gate = v.awayGate.I, Toward = new int2(v.towardX, v.towardZ) });
                 if (v.captiveInTransit || v.captiveKillAt > 0)
                     em.AddComponentData(e, new Captive { AtCamp = !v.captiveInTransit, KillAt = v.captiveKillAt, Warned = v.captiveWarned });
                 if (v.deeds != null && v.deeds.Count >= 2)
@@ -1027,7 +1030,7 @@ namespace Hearth.Village
                 if (v.hasTastes)
                     em.SetComponentData(e, new Tastes { LovesFood = (Item)v.lovesFood, LovesThing = (PartKind)v.lovesThing, DislikesFood = (Item)v.dislikesFood, Known = (byte)v.knownTastes });
             }
-            RestoreRaiders(em, dto.raiders);
+            List<Entity> raiders = RestoreRaiders(em, dto.raiders);
             foreach (SiteDto s in dto.sites)
             {
                 Entity site = em.CreateEntity(typeof(ConstructionSite), typeof(BuildTask), typeof(ScaffoldTower));
@@ -1235,6 +1238,7 @@ namespace Hearth.Village
             }
             Outposts.Restore(em, dto.outposts);
             RegionalDiscovery.Restore(em, colony, dto.regionalSites);
+            Travel.Restore(em, dto.travel, raiders);
         }
         static List<RaiderDto> RaidersOf(EntityManager em)
         {
@@ -1262,13 +1266,16 @@ namespace Hearth.Village
         static int VillagerId(EntityManager em, Entity entity) =>
             entity != Entity.Null && em.Exists(entity) && em.HasComponent<Villager>(entity) ? em.GetComponentData<Villager>(entity).Id : 0;
 
-        static void RestoreRaiders(EntityManager em, List<RaiderDto> raiders)
+        /// <summary>The orcs back, in the saved order (travelling groups refer to them by it).</summary>
+        static List<Entity> RestoreRaiders(EntityManager em, List<RaiderDto> raiders)
         {
-            if (raiders == null) return;
+            var restored = new List<Entity>();
+            if (raiders == null) return restored;
             foreach (RaiderDto saved in raiders)
             {
                 Entity orc = em.CreateEntity(typeof(Raider), typeof(RaiderStep));
                 em.SetName(orc, "Raider");
+                restored.Add(orc);
                 Entity carrying = ColonyLog.Find(em, saved.carryingId);
                 // Both components refer to their new entities. A listed villager can have only one carrier.
                 if (carrying != Entity.Null && em.HasComponent<Captive>(carrying))
@@ -1295,6 +1302,7 @@ namespace Hearth.Village
                 if (saved.patrol)
                     em.AddComponentData(orc, new OrcPatrol { Home = new int2(saved.patrolX, saved.patrolZ), Angle = saved.patrolAngle });
             }
+            return restored;
         }
 
         [Serializable] public class PlantedDto { public V3 at; public int stage; public float days; }

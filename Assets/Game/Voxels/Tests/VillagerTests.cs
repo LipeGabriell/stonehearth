@@ -3194,13 +3194,14 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(Defense.ClearCamp(_em, out _));
             Assert.IsFalse(_em.HasComponent<Away>(v));
             Villager(new int3(27, Floor, 25), Profession.Knight);
+            var travel = _world.CreateSystemManaged<TravelSystem>();
             Assert.IsTrue(Defense.ClearCamp(_em, out string why), why);
             Assert.IsFalse(Defense.ClearCamp(_em, out _));
-            SetNow(Now() + Combat.RescueDays * WorldTime.DayLength + 1);
-            Tick();
+            Assert.IsTrue(_em.HasComponent<OnJourney>(v), "the party sets off on the road");
+            for (int i = 0; i < 1200 && _em.HasComponent<OnJourney>(v); i++) { FeedAndRest(v); Tick(); travel.Update(); }
             raids.Update();
             Assert.IsTrue(_em.GetComponentData<OrcCamp>(colony).Cleared);
-            Assert.IsFalse(_em.HasComponent<Away>(v));
+            Assert.IsFalse(_em.HasComponent<OnJourney>(v), "and is back");
             Assert.IsFalse(_em.Exists(patrol));
             Assert.IsFalse(Defense.ClearCamp(_em, out _));
         }
@@ -3222,12 +3223,22 @@ namespace Hearth.Voxels.Tests
             _em.AddComponentData(w, new Captive { AtCamp = true, KillAt = Now() + Combat.CaptiveDays * WorldTime.DayLength });
             Entity g1 = Villager(new int3(32, Floor, 22), Profession.Guard);
             Entity g2 = Villager(new int3(32, Floor, 26), Profession.Knight);
+            _em.AddComponentData(colony, new OrcCamp { Built = true, Location = new int2(44, 28), NextRaid = 1e9 });
+            var travel = _world.CreateSystemManaged<TravelSystem>();
             Assert.IsTrue(Defense.SendRescue(_em, out why), why);
-            Assert.IsTrue(_em.HasComponent<Away>(g1) && _em.GetComponentData<Away>(g1).Rescue && _em.HasComponent<Away>(g2), "the fighters set off");
-            SetNow(Now() + Combat.RescueDays * WorldTime.DayLength + 1);
-            Tick();
-            Assert.IsFalse(_em.HasComponent<Away>(g1) || _em.HasComponent<Away>(g2), "back together");
+            Assert.IsTrue(_em.HasComponent<OnJourney>(g1) && _em.HasComponent<OnJourney>(g2), "the fighters set off together");
+            Assert.IsTrue(Defense.PartyOut(_em));
+            for (int i = 0; i < 1200 && (_em.HasComponent<OnJourney>(g1) || _em.HasComponent<OnJourney>(g2)); i++)
+            {
+                FeedAndRest(g1);
+                FeedAndRest(g2);
+                Tick();
+                travel.Update();
+            }
+            Assert.IsFalse(_em.HasComponent<OnJourney>(g1) || _em.HasComponent<OnJourney>(g2), "back together");
             Assert.IsTrue(_em.Exists(w) && !_em.HasComponent<Captive>(w), "with the captive");
+            Assert.IsFalse(_em.HasComponent<OnJourney>(w) || _em.HasComponent<Travelling>(w), "who walked home with them");
+            Assert.Less(math.distance(_em.GetComponentData<VillagerBody>(w).Position.xz, new float2(32.5f, 22.5f)), 6f, "to where they left from");
         }
 
         [Test]

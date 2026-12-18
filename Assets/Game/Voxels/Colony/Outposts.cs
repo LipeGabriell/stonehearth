@@ -95,7 +95,7 @@ namespace Hearth.Village
             float damage = 0;
             foreach (Entity e in people)
             {
-                if ((e != escort && em.HasComponent<Away>(e)) || em.HasComponent<KnockedOut>(e) || em.HasComponent<Captive>(e)) continue;
+                if ((e != escort && em.HasComponent<Away>(e)) || em.HasComponent<KnockedOut>(e) || em.HasComponent<Captive>(e) || em.HasComponent<Travelling>(e)) continue;
                 var v = em.GetComponentData<Villager>(e);
                 if (v.IsTrader || v.Retired || !Professions.Fights(v.Profession) || em.GetComponentData<VillagerNeeds>(e).Health <= 0.2f) continue;
                 float3 delta = em.GetComponentData<VillagerBody>(e).Position - at;
@@ -324,7 +324,7 @@ namespace Hearth.Village
         public static bool CanAssign(EntityManager em, Entity v)
         {
             if (!em.Exists(v) || !em.HasComponent<Villager>(v) || !em.HasComponent<VillagerBody>(v)
-                || em.HasComponent<Away>(v) || em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<Child>(v)
+                || em.HasComponent<Away>(v) || em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<Child>(v) || em.HasComponent<OnJourney>(v)
                 || em.HasComponent<OutpostResident>(v)) return false;
             Villager who = em.GetComponentData<Villager>(v);
             return !who.IsTrader && !who.Retired && who.Id > 0;

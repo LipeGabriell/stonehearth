@@ -217,7 +217,7 @@ namespace Hearth.Client
                 foreach (Entity id in ids)
                 {
                     var v = em.GetComponentData<Villager>(id);
-                    if (v.IsTrader || v.Retired || em.HasComponent<Child>(id) || em.HasComponent<Away>(id) || em.HasComponent<Captive>(id)) continue;
+                    if (v.IsTrader || v.Retired || em.HasComponent<Child>(id) || em.HasComponent<Away>(id) || em.HasComponent<Captive>(id) || em.HasComponent<OnJourney>(id)) continue;
                     var kept = em.HasComponent<TradeExperience>(id) ? em.GetComponentData<TradeExperience>(id) : default;
                     int score = v.Profession == job ? 5 : Professions.Requirement(job, v, kept) == null ? 2 : 0;
                     if (v.Profession == Profession.Worker) score++;

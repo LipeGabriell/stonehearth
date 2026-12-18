@@ -1,0 +1,1320 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using Hearth.Voxels;
+using Hearth.Voxels.Construction;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Jobs;
+using Unity.Mathematics;
+
+namespace Hearth.Village
+{
+    /// <summary>What a travelling group is doing on the road.</summary>
+    public enum TravelState : byte { Going, Stopped, Meeting, Arrived }
+
+    /// <summary>Whose group it is: the village's, the orcs', a neighbour's.</summary>
+    public enum TravelFaction : byte { Village, Orcs, Neighbour }
+
+    /// <summary>What the group goes to do there (rescue and clearing the camp settle on arrival).</summary>
+    public enum TravelErrand : byte { None, Rescue, ClearCamp }
+
+    /// <summary>Where a member is: walking (in the world) to where the group joins the road, on
+    /// the road (no body in the world), or walking on its own again (arrived, or at a meeting).</summary>
+    public enum TravelStage : byte { ToStart, OnRoad, Afoot }
+
+    /// <summary>
+    /// On the road between two live areas (BASE-2): not in the loaded world, no anchor of its own,
+    /// its place worked out from the group's route. Needs still run.
+    /// </summary>
+    public struct Travelling : IComponentData
+    {
+        public Entity Group;
+        /// <summary>Place in the line: a member is this many blocks behind the group's progress.</summary>
+        public int Slot;
+    }
+
+    /// <summary>One of a travelling group's members, for the whole journey (on the road or not).</summary>
+    public struct OnJourney : IComponentData
+    {
+        public Entity Group;
+    }
+
+    /// <summary>A group travelling between live areas, along its route (<see cref="TravelStep"/>).</summary>
+    public struct TravelGroup : IComponentData
+    {
+        public int3 From, To;
+        /// <summary>Blocks walked along the route (an index into it).</summary>
+        public float Progress;
+        /// <summary>Blocks a second: the slowest member's.</summary>
+        public float Speed;
+        public TravelState State;
+        public TravelFaction Faction;
+        public TravelErrand Errand;
+        /// <summary>Route index where the members join the road (leaving their area, after a
+        /// live area on the way, after a meeting).</summary>
+        public int Board;
+        /// <summary>First route index inside the destination's live area.</summary>
+        public int Arrive;
+        /// <summary>Route index where the group came into a live area on the way (-1: none).</summary>
+        public int Entry;
+        /// <summary>When the road was found cut (for turning back).</summary>
+        public double Since;
+        /// <summary>Stopped to eat until then.</summary>
+        public double MealUntil;
+        /// <summary>The meeting on the road it is in (its anchor's owner), or Null.</summary>
+        public Entity Meeting;
+        [MarshalAs(UnmanagedType.U1)] public bool Asleep;
+        [MarshalAs(UnmanagedType.U1)] public bool Blocked;
+        /// <summary>On the way back (the errand is settled, or the trip was given up).</summary>
+        [MarshalAs(UnmanagedType.U1)] public bool Homeward;
+        /// <summary>Called back by the player: turns round as soon as everyone is on the road.</summary>
+        [MarshalAs(UnmanagedType.U1)] public bool Recalled;
+        /// <summary>Members walking back to the road at Board (past an area, after a meeting): from
+        /// there once all are on it.</summary>
+        [MarshalAs(UnmanagedType.U1)] public bool Rejoin;
+        public FixedString32Bytes Destination;
+    }
+
+    /// <summary>A travelling group's route, cell by cell (4-connected, like a cart's).</summary>
+    [InternalBufferCapacity(0)]
+    public struct TravelStep : IBufferElementData
+    {
+        public int3 Cell;
+    }
+
+    [InternalBufferCapacity(5)]
+    public struct TravelMember : IBufferElementData
+    {
+        public Entity Member;
+        public int Slot;
+        public TravelStage Stage;
+    }
+
+    /// <summary>Voxels edited since the last look (filled by VoxelEditSystem): routes over them are checked again.</summary>
+    [InternalBufferCapacity(0)]
+    public struct TravelRoadEdit : IBufferElementData
+    {
+        public int3 Cell;
+    }
+
+    /// <summary>Two enemy groups that crossed on the road: the encounter anchor's owner.</summary>
+    public struct TravelMeeting : IComponentData
+    {
+        public int3 Cell;
+        public Entity A, B;
+        /// <summary>Since when no enemy has stood near (0: someone has).</summary>
+        public double QuietSince;
+        /// <summary>The ground is loaded and the members are in the world.</summary>
+        [MarshalAs(UnmanagedType.U1)] public bool Ready;
+    }
+
+    /// <summary>The numbers of travel on the road (BASE-2).</summary>
+    public static class TravelRules
+    {
+        /// <summary>Two enemy groups this close (blocks) on the road meet.</summary>
+        public const float MeetReach = 10f;
+        /// <summary>A meeting ends once no enemy has stood this near its spot (blocks)...</summary>
+        public const float QuietReach = 20f;
+        /// <summary>...for this long (seconds).</summary>
+        public const float QuietSeconds = 10f;
+        /// <summary>Blocks round the midpoint searched for ground to meet on (not water, not a cliff).</summary>
+        public const int MeetSearch = 8;
+        /// <summary>Meetings, cut roads and needs are looked at this often (seconds).</summary>
+        public const float CheckEvery = 1f;
+        /// <summary>A road cut with no way round: the group turns back after this long stopped.</summary>
+        public const double BlockedPatience = WorldTime.DayLength / 2.0;
+        /// <summary>A meal on the road stops the group this long (the eat task's 4 seconds).</summary>
+        public const float MealSeconds = 4f;
+        /// <summary>A member this near (blocks, across) the cell where the group joins the road joins it.</summary>
+        public const float BoardReach = 1.5f;
+        /// <summary>A member walking to the road is told again this often if they wander off (seconds).</summary>
+        public const float ReorderSeconds = 5f;
+        /// <summary>Waking on the road, as in bed (DoSleep): rested at this, or by day past WakeByDay.</summary>
+        public const float WakeFull = 0.99f, WakeByDay = 0.65f;
+
+        /// <summary>A member's walking speed: an orc's, or a villager's.</summary>
+        public static float SpeedOf(EntityManager em, Entity e) => em.HasComponent<Raider>(e) ? Combat.RaiderSpeed : VillagerRules.WalkSpeed;
+
+        /// <summary>Do these sides fight when they cross?</summary>
+        public static bool Enemies(TravelFaction a, TravelFaction b) => (a == TravelFaction.Orcs) != (b == TravelFaction.Orcs);
+    }
+
+    /// <summary>
+    /// Travel without terrain (BASE-2): sending a group off, calling it back, and what other
+    /// systems ask about travellers. The road itself is <see cref="TravelSystem"/>'s.
+    /// </summary>
+    public static class Travel
+    {
+        /// <summary>
+        /// Send members (villagers or orcs, standing in the world) to a spot. Same live area as
+        /// where the first of them stands, and no errand: an ordinary walk (no group, group Null).
+        /// No way there on foot: false, and why ("sem caminho").
+        /// </summary>
+        public static bool Send(EntityManager em, IReadOnlyList<Entity> members, int3 to, TravelFaction faction,
+            string destination, TravelErrand errand, out Entity group, out string why)
+        {
+            group = Entity.Null;
+            why = null;
+            TravelSystem system = em.World.GetExistingSystemManaged<TravelSystem>();
+            if (system == null) { why = "sem caminho"; return false; }
+            if (members == null || members.Count == 0) { why = "ninguém para mandar"; return false; }
+            foreach (Entity m in members)
+                if (!em.Exists(m) || em.HasComponent<OnJourney>(m)) { why = "já está em viagem"; return false; }
+            return system.Send(members, to, faction, destination, errand, out group, out why);
+        }
+
+        /// <summary>The player calls a group back: it turns round where it is.</summary>
+        public static void Recall(EntityManager em, Entity group)
+        {
+            if (!em.Exists(group) || !em.HasComponent<TravelGroup>(group)) return;
+            TravelGroup t = em.GetComponentData<TravelGroup>(group);
+            if (t.Homeward) return;
+            t.Recalled = true;
+            em.SetComponentData(group, t);
+        }
+
+        public static bool InGroup(EntityManager em, Entity e, out Entity group, out TravelGroup t)
+        {
+            group = Entity.Null;
+            t = default;
+            if (!em.HasComponent<OnJourney>(e)) return false;
+            group = em.GetComponentData<OnJourney>(e).Group;
+            if (!em.Exists(group) || !em.HasComponent<TravelGroup>(group)) return false;
+            t = em.GetComponentData<TravelGroup>(group);
+            return true;
+        }
+
+        /// <summary>A member at a meeting on the road, in the world: stays with the group (a fighter
+        /// fights the enemy in reach, nobody goes back to work).</summary>
+        public static bool Holding(EntityManager em, Entity v) =>
+            !em.HasComponent<Travelling>(v) && InGroup(em, v, out _, out TravelGroup t) && t.State == TravelState.Meeting;
+
+        /// <summary>The fraction of the way done (0 to 1).</summary>
+        public static float Fraction(EntityManager em, Entity group)
+        {
+            if (!em.HasBuffer<TravelStep>(group)) return 0f;
+            int last = em.GetBuffer<TravelStep>(group).Length - 1;
+            return last <= 0 ? 1f : math.saturate(em.GetComponentData<TravelGroup>(group).Progress / last);
+        }
+
+        /// <summary>What a traveller is doing, for the status line and the sheet.</summary>
+        public static string Status(EntityManager em, Entity v)
+        {
+            if (!InGroup(em, v, out Entity group, out TravelGroup t)) return "em viagem";
+            if (t.State == TravelState.Meeting) return "em encontro na estrada";
+            if (t.Asleep) return "dormindo na estrada";
+            if (t.Blocked) return "parado: caminho cortado";
+            double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+            if (now < t.MealUntil) return "comendo na estrada";
+            return $"em viagem para {t.Destination} ({Fraction(em, group) * 100f:0}%)";
+        }
+
+        /// <summary>Is a traveller's spot within what the camera draws? (Off it, it is not drawn.)</summary>
+        public static bool Drawn(EntityManager em, Entity e, float3 position)
+        {
+            if (!em.HasComponent<Travelling>(e)) return true;
+            using var cameras = em.CreateEntityQuery(typeof(StreamCamera));
+            if (cameras.IsEmpty) return true;
+            StreamCamera camera = cameras.GetSingleton<StreamCamera>();
+            if (!camera.Active) return true;
+            using var configs = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            if (configs.IsEmpty) return true;
+            int2 column = StreamAnchors.ColumnOf(position, configs.GetSingleton<VoxelWorldConfig>());
+            return math.cmax(math.abs(column - camera.Column)) <= camera.Radius + StreamRules.CameraUnloadMargin;
+        }
+
+        /// <summary>
+        /// An orc of a travelling group in the world: where it should go instead of its own plans.
+        /// Walking to the road: the cell where the group joins it. At a meeting: the nearest enemy
+        /// standing (or where it stands, holding, if there is none). False otherwise.
+        /// </summary>
+        public static bool Steer(EntityManager em, Entity orc, float3 at, out int3 goal)
+        {
+            goal = (int3)math.floor(at + new float3(0f, 0.01f, 0f));
+            if (em.HasComponent<Travelling>(orc) || !InGroup(em, orc, out Entity group, out TravelGroup t)) return false;
+            DynamicBuffer<TravelMember> members = em.GetBuffer<TravelMember>(group, true);
+            TravelStage stage = TravelStage.Afoot;
+            foreach (TravelMember m in members) if (m.Member == orc) stage = m.Stage;
+            DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(group, true);
+            if (stage == TravelStage.ToStart && route.Length > 0)
+            {
+                goal = route[math.clamp(t.Board, 0, route.Length - 1)].Cell;
+                return true;
+            }
+            if (t.State != TravelState.Meeting || !em.Exists(t.Meeting)) return false;
+            TravelMeeting meeting = em.GetComponentData<TravelMeeting>(t.Meeting);
+            Entity foe = meeting.A == group ? meeting.B : meeting.A;
+            if (!em.Exists(foe) || !em.HasBuffer<TravelMember>(foe)) return true;
+            float best = TravelRules.QuietReach;
+            foreach (TravelMember m in em.GetBuffer<TravelMember>(foe, true))
+            {
+                if (!Standing(em, m.Member) || !em.HasComponent<VillagerBody>(m.Member)) continue;
+                float3 p = em.GetComponentData<VillagerBody>(m.Member).Position;
+                float d = math.distance(p, at);
+                if (d >= best) continue;
+                best = d;
+                goal = em.GetComponentData<VillagerBody>(m.Member).Feet;
+            }
+            return true;
+        }
+
+        /// <summary>A member in the world and able to fight on (an orc not fallen, a villager not down nor carried off).</summary>
+        public static bool Standing(EntityManager em, Entity e)
+        {
+            if (!em.Exists(e) || em.HasComponent<Travelling>(e)) return false;
+            if (em.HasComponent<Raider>(e)) return em.GetComponentData<Raider>(e).Health > 0f;
+            return em.HasComponent<VillagerBody>(e) && !em.HasComponent<KnockedOut>(e) && !em.HasComponent<Captive>(e);
+        }
+
+        public static float3 PositionOf(EntityManager em, Entity e) =>
+            em.HasComponent<Raider>(e) ? em.GetComponentData<Raider>(e).Position :
+            em.HasComponent<VillagerBody>(e) ? em.GetComponentData<VillagerBody>(e).Position : float3.zero;
+
+        // ------------------------------------------------------------------ save
+
+        [Serializable]
+        public sealed class MemberSave
+        {
+            /// <summary>The villager's id, or 0 for an orc.</summary>
+            public int villager;
+            /// <summary>The orc's place in the saved raiders (-1: a villager).</summary>
+            public int raider = -1;
+            public int slot, stage;
+        }
+
+        [Serializable]
+        public sealed class GroupSave
+        {
+            public GameSave.V3 from, to;
+            public float progress, speed;
+            public int state, faction, errand, board, arrive, entry;
+            public double since, mealUntil;
+            public bool asleep, blocked, homeward, recalled, rejoin;
+            public string destination;
+            public List<GameSave.V3> route = new List<GameSave.V3>();
+            public List<MemberSave> members = new List<MemberSave>();
+            /// <summary>In a meeting: its spot, its quiet clock, whether it is under way, and the other group (index, -1 none).</summary>
+            public bool meeting, meetingReady;
+            public GameSave.V3 meetingCell;
+            public double quietSince;
+            public int meetingWith = -1;
+        }
+
+        /// <summary>Every travelling group. Orcs are referred to by their place among the raiders as the save lists them.</summary>
+        public static List<GroupSave> Capture(EntityManager em, List<Entity> raiders)
+        {
+            var list = new List<GroupSave>();
+            using var q = em.CreateEntityQuery(typeof(TravelGroup));
+            using var groups = q.ToEntityArray(Allocator.Temp);
+            var index = new Dictionary<Entity, int>();
+            for (int i = 0; i < groups.Length; i++) index[groups[i]] = i;
+            foreach (Entity g in groups)
+            {
+                TravelGroup t = em.GetComponentData<TravelGroup>(g);
+                var dto = new GroupSave
+                {
+                    from = new GameSave.V3(t.From), to = new GameSave.V3(t.To), progress = t.Progress, speed = t.Speed,
+                    state = (int)t.State, faction = (int)t.Faction, errand = (int)t.Errand, board = t.Board, arrive = t.Arrive, entry = t.Entry,
+                    since = t.Since, mealUntil = t.MealUntil, asleep = t.Asleep, blocked = t.Blocked, homeward = t.Homeward, recalled = t.Recalled, rejoin = t.Rejoin,
+                    destination = t.Destination.ToString(),
+                };
+                foreach (TravelStep s in em.GetBuffer<TravelStep>(g)) dto.route.Add(new GameSave.V3(s.Cell));
+                foreach (TravelMember m in em.GetBuffer<TravelMember>(g))
+                {
+                    var saved = new MemberSave { slot = m.Slot, stage = (int)m.Stage };
+                    if (em.HasComponent<Villager>(m.Member)) saved.villager = em.GetComponentData<Villager>(m.Member).Id;
+                    else saved.raider = raiders.IndexOf(m.Member);
+                    if (saved.villager == 0 && saved.raider < 0) continue;
+                    dto.members.Add(saved);
+                }
+                if (em.Exists(t.Meeting) && em.HasComponent<TravelMeeting>(t.Meeting))
+                {
+                    TravelMeeting meeting = em.GetComponentData<TravelMeeting>(t.Meeting);
+                    dto.meeting = true;
+                    dto.meetingReady = meeting.Ready;
+                    dto.meetingCell = new GameSave.V3(meeting.Cell);
+                    dto.quietSince = meeting.QuietSince;
+                    Entity other = meeting.A == g ? meeting.B : meeting.A;
+                    dto.meetingWith = index.TryGetValue(other, out int at) ? at : -1;
+                }
+                list.Add(dto);
+            }
+            return list;
+        }
+
+        /// <summary>The groups back, their members marked again, and each meeting's anchor put back.</summary>
+        public static void Restore(EntityManager em, List<GroupSave> saved, List<Entity> raiders)
+        {
+            if (saved == null || saved.Count == 0) return;
+            var groups = new List<Entity>();
+            foreach (GroupSave dto in saved)
+            {
+                Entity g = em.CreateEntity(typeof(TravelGroup), typeof(TravelStep), typeof(TravelMember));
+                em.SetName(g, "TravelGroup");
+                groups.Add(g);
+                var t = new TravelGroup
+                {
+                    From = dto.from.I, To = dto.to.I, Progress = dto.progress, Speed = dto.speed,
+                    State = (TravelState)dto.state, Faction = (TravelFaction)dto.faction, Errand = (TravelErrand)dto.errand,
+                    Board = dto.board, Arrive = dto.arrive, Entry = dto.entry, Since = dto.since, MealUntil = dto.mealUntil,
+                    Asleep = dto.asleep, Blocked = dto.blocked, Homeward = dto.homeward, Recalled = dto.recalled, Rejoin = dto.rejoin,
+                    Destination = new FixedString32Bytes(dto.destination ?? ""),
+                };
+                em.SetComponentData(g, t);
+                DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
+                foreach (GameSave.V3 c in dto.route) route.Add(new TravelStep { Cell = c.I });
+                var members = new List<TravelMember>();
+                foreach (MemberSave m in dto.members)
+                {
+                    Entity e = m.villager > 0 ? ColonyLog.Find(em, m.villager)
+                        : m.raider >= 0 && raiders != null && m.raider < raiders.Count ? raiders[m.raider] : Entity.Null;
+                    if (e == Entity.Null || !em.Exists(e)) continue;
+                    members.Add(new TravelMember { Member = e, Slot = m.slot, Stage = (TravelStage)m.stage });
+                }
+                foreach (TravelMember m in members)
+                {
+                    em.AddComponentData(m.Member, new OnJourney { Group = g });
+                    if (m.Stage == TravelStage.OnRoad) em.AddComponentData(m.Member, new Travelling { Group = g, Slot = m.Slot });
+                }
+                DynamicBuffer<TravelMember> list = em.GetBuffer<TravelMember>(g);
+                foreach (TravelMember m in members) list.Add(m);
+            }
+            EnsureEdits(em);
+            // Meetings: one owner for both groups, its anchor put down again.
+            for (int i = 0; i < saved.Count; i++)
+            {
+                GroupSave dto = saved[i];
+                if (!dto.meeting) continue;
+                Entity g = groups[i];
+                if (em.GetComponentData<TravelGroup>(g).Meeting != Entity.Null) continue;
+                Entity other = dto.meetingWith >= 0 && dto.meetingWith < groups.Count ? groups[dto.meetingWith] : Entity.Null;
+                Entity meeting = em.CreateEntity(typeof(TravelMeeting));
+                em.SetName(meeting, "TravelMeeting");
+                em.SetComponentData(meeting, new TravelMeeting { Cell = dto.meetingCell.I, A = g, B = other, QuietSince = dto.quietSince, Ready = dto.meetingReady });
+                foreach (Entity side in new[] { g, other })
+                {
+                    if (side == Entity.Null) continue;
+                    TravelGroup t = em.GetComponentData<TravelGroup>(side);
+                    t.Meeting = meeting;
+                    em.SetComponentData(side, t);
+                }
+                using var configs = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+                if (!configs.IsEmpty)
+                    StreamAnchors.Put(em, meeting, AnchorKind.Encounter, StreamAnchors.ColumnOf(dto.meetingCell.I, configs.GetSingleton<VoxelWorldConfig>()));
+            }
+        }
+
+        /// <summary>The list of edited voxels the travel system reads (VoxelEditSystem fills it when it exists).</summary>
+        internal static void EnsureEdits(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(VoxelWorldState));
+            if (q.IsEmpty) return;
+            Entity state = q.GetSingletonEntity();
+            if (!em.HasBuffer<TravelRoadEdit>(state)) em.AddBuffer<TravelRoadEdit>(state);
+        }
+    }
+
+    /// <summary>
+    /// Groups on the road (BASE-2). Each frame: members walking to the road join it at its cell;
+    /// the group moves along its route at the slowest member's pace, stopping together to sleep
+    /// and to eat (by the group's average need); in a live area on the way the members walk
+    /// through it in the world and join the road again past it; at the destination's area they
+    /// come out and walk on. Once a second: enemy groups that cross meet (an encounter anchor,
+    /// the fight by the ordinary rules, the road again when it is quiet), roads cut by an edit
+    /// are planned again (or the group stops, and turns back after half a day), and errands
+    /// that settle on arrival (rescue, clearing the camp) are settled.
+    /// </summary>
+    [UpdateInGroup(typeof(VoxelWorldSystemGroup))]
+    [UpdateAfter(typeof(VillagerSystem))]
+    [UpdateBefore(typeof(VoxelEditSystem))]
+    public partial class TravelSystem : SystemBase
+    {
+        EntityQuery _groups, _meetings, _config, _state, _map, _blocks;
+        BufferLookup<VoxelCell> _cells;
+        BufferLookup<WaterCell> _water;
+        float _check;
+        readonly Dictionary<Entity, double> _ordered = new Dictionary<Entity, double>();
+        /// <summary>Where a villager was sent to join the road at a cell (beside it, when the cell is taken).</summary>
+        readonly Dictionary<Entity, (int3 Board, int3 Target)> _targets = new Dictionary<Entity, (int3, int3)>();
+        readonly List<int3> _plan = new List<int3>();
+        readonly List<StreamAnchor> _anchors = new List<StreamAnchor>();
+
+        protected override void OnCreate()
+        {
+            _groups = GetEntityQuery(typeof(TravelGroup), typeof(TravelStep), typeof(TravelMember));
+            _meetings = GetEntityQuery(typeof(TravelMeeting));
+            _config = GetEntityQuery(typeof(VoxelWorldConfig));
+            _state = GetEntityQuery(typeof(VoxelWorldState));
+            _map = GetEntityQuery(typeof(WorldMapData));
+            _blocks = GetEntityQuery(typeof(BlockRegistry));
+            _cells = GetBufferLookup<VoxelCell>(true);
+            _water = GetBufferLookup<WaterCell>(true);
+            RequireForUpdate<VoxelWorldConfig>();
+            RequireForUpdate<VoxelWorldState>();
+        }
+
+        // ------------------------------------------------------------------ planning
+
+        CartSurface Surface()
+        {
+            _cells.Update(this);
+            _water.Update(this);
+            VoxelWorldState world = _state.GetSingleton<VoxelWorldState>();
+            return new CartSurface
+            {
+                Config = _config.GetSingleton<VoxelWorldConfig>(), Map = _map.GetSingleton<WorldMapData>().Map,
+                Blocks = _blocks.GetSingleton<BlockRegistry>().Value, Edits = world.Deltas,
+                Loaded = world.LoadedSubchunks, WaterKept = world.WaterKept, Cells = _cells, Water = _water,
+            };
+        }
+
+        bool CanPlan => !_config.IsEmpty && !_state.IsEmpty && !_map.IsEmpty && !_blocks.IsEmpty;
+
+        /// <summary>A route on foot (the cart's planner, walking profile). Empty when there is none.</summary>
+        bool PlanOnFoot(int3 from, int3 to, List<int3> route)
+        {
+            route.Clear();
+            if (!CanPlan) return false;
+            EntityManager.CompleteAllTrackedJobs();
+            CartSurface surface = Surface();
+            using var requests = new NativeArray<CartRouteRequest>(1, Allocator.TempJob);
+            requests[0] = new CartRouteRequest { Start = from, End = to, Walk = true };
+            using var paths = new NativeArray<int3>(CartRouteJob.MaxRoute, Allocator.TempJob);
+            using var lengths = new NativeArray<int>(1, Allocator.TempJob);
+            new CartRouteJob { Surface = surface, Requests = requests, Paths = paths, Lengths = lengths }.Schedule(1, 1).Complete();
+            for (int i = 0; i < lengths[0]; i++) route.Add(paths[i]);
+            return route.Count > 0;
+        }
+
+        /// <summary>Ground to stand on at a spot: the loaded world first, else the generated one (with edits).</summary>
+        bool Ground(int3 near, out int3 feet)
+        {
+            VoxelReader reader = VoxelReader.Create(EntityManager);
+            if (reader.IsLoaded(near) && Nav.TryStandNear(ref reader, near.xz, near.y, 12, out feet)) return true;
+            feet = near;
+            if (!CanPlan) return false;
+            EntityManager.CompleteAllTrackedJobs();
+            CartSurface surface = Surface();
+            if (surface.StandableOnFoot(near)) return true;
+            int y = surface.FootHeight(near.xz, near.y);
+            if (y == CartSurface.Blocked) y = surface.FootHeight(near.xz, CartSurface.Blocked);
+            if (y == CartSurface.Blocked) return false;
+            feet = new int3(near.x, y, near.z);
+            return true;
+        }
+
+        internal bool Send(IReadOnlyList<Entity> members, int3 to, TravelFaction faction, string destination,
+            TravelErrand errand, out Entity group, out string why)
+        {
+            EntityManager em = EntityManager;
+            group = Entity.Null;
+            why = null;
+            int3 from = (int3)math.floor(Travel.PositionOf(em, members[0]) + new float3(0f, 0.01f, 0f));
+            if (!Ground(to, out to)) { why = "sem caminho"; return false; }
+            LoadAnchors();
+            VoxelWorldConfig config = _config.GetSingleton<VoxelWorldConfig>();
+            if (errand == TravelErrand.None && SameArea(from, to, config))
+            {
+                // Within one live area there is no journey: an ordinary walk.
+                VillagerSystem villagers = World.GetExistingSystemManaged<VillagerSystem>();
+                foreach (Entity m in members)
+                    if (em.HasComponent<Villager>(m) && villagers != null) villagers.OrderMove(m, to);
+                return true;
+            }
+            if (!PlanOnFoot(from, to, _plan)) { why = "sem caminho"; return false; }
+
+            group = em.CreateEntity(typeof(TravelGroup), typeof(TravelStep), typeof(TravelMember));
+            em.SetName(group, "TravelGroup");
+            DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(group);
+            foreach (int3 c in _plan) route.Add(new TravelStep { Cell = c });
+            // Where they leave from: the last cell of the route still in the live area they stand in.
+            int depart = 0;
+            var origin = new List<StreamAnchor>();
+            Covering(from, config, origin, encounters: false);
+            if (origin.Count > 0)
+                while (depart + 1 < _plan.Count && Covers(origin, _plan[depart + 1], config)) depart++;
+            float speed = float.MaxValue;
+            foreach (Entity m in members) speed = math.min(speed, TravelRules.SpeedOf(em, m));
+            var t = new TravelGroup
+            {
+                From = from, To = to, Progress = depart, Speed = speed, State = TravelState.Going, Faction = faction,
+                Errand = errand, Board = depart, Entry = -1, Destination = new FixedString32Bytes(destination ?? ""),
+            };
+            t.Arrive = ArriveIndex(route, t, config);
+            em.SetComponentData(group, t);
+            var list = new NativeArray<TravelMember>(members.Count, Allocator.Temp);
+            for (int i = 0; i < members.Count; i++) list[i] = new TravelMember { Member = members[i], Slot = i, Stage = TravelStage.ToStart };
+            em.GetBuffer<TravelMember>(group).AddRange(list);
+            list.Dispose();
+            foreach (Entity m in members) em.AddComponentData(m, new OnJourney { Group = group });
+            Travel.EnsureEdits(em);
+            return true;
+        }
+
+        // ------------------------------------------------------------------ live areas
+
+        static bool Live(AnchorKind kind) => kind == AnchorKind.Banner || kind == AnchorKind.OrcCamp || kind == AnchorKind.Outpost || kind == AnchorKind.Encounter;
+
+        void LoadAnchors()
+        {
+            _anchors.Clear();
+            Entity e = StreamAnchors.Ensure(EntityManager);
+            foreach (StreamAnchor a in EntityManager.GetBuffer<StreamAnchor>(e, true))
+                if (Live(a.Kind)) _anchors.Add(a);
+        }
+
+        static bool Covers(in StreamAnchor a, int3 cell, in VoxelWorldConfig config) =>
+            math.cmax(math.abs(StreamAnchors.ColumnOf(cell, config) - a.Column)) <= a.Radius;
+
+        static bool Covers(List<StreamAnchor> anchors, int3 cell, in VoxelWorldConfig config)
+        {
+            foreach (StreamAnchor a in anchors) if (Covers(a, cell, config)) return true;
+            return false;
+        }
+
+        void Covering(int3 cell, in VoxelWorldConfig config, List<StreamAnchor> into, bool encounters)
+        {
+            into.Clear();
+            foreach (StreamAnchor a in _anchors)
+                if ((encounters || a.Kind != AnchorKind.Encounter) && Covers(a, cell, config)) into.Add(a);
+        }
+
+        bool SameArea(int3 a, int3 b, in VoxelWorldConfig config)
+        {
+            foreach (StreamAnchor anchor in _anchors)
+                if (anchor.Kind != AnchorKind.Encounter && Covers(anchor, a, config) && Covers(anchor, b, config)) return true;
+            return false;
+        }
+
+        readonly List<StreamAnchor> _destination = new List<StreamAnchor>();
+
+        /// <summary>The first cell of the route, from where the group is, inside its destination's live area (the last when there is none).</summary>
+        int ArriveIndex(DynamicBuffer<TravelStep> route, in TravelGroup t, in VoxelWorldConfig config)
+        {
+            int last = route.Length - 1;
+            Covering(t.To, config, _destination, encounters: false);
+            if (_destination.Count == 0) return last;
+            for (int i = math.clamp(math.max(t.Board, (int)t.Progress), 0, last); i <= last; i++)
+                if (Covers(_destination, route[i].Cell, config)) return i;
+            return last;
+        }
+
+        /// <summary>Is the cell in a live area on the way (not the destination's, not its own meeting)?</summary>
+        bool OnTheWay(int3 cell, in TravelGroup t, in VoxelWorldConfig config)
+        {
+            Covering(t.To, config, _destination, encounters: false);
+            foreach (StreamAnchor a in _anchors)
+            {
+                if (a.Owner == t.Meeting && a.Kind == AnchorKind.Encounter) continue;
+                if (!Covers(a, cell, config)) continue;
+                bool destination = false;
+                foreach (StreamAnchor d in _destination) if (d.Owner == a.Owner && d.Kind == a.Kind) destination = true;
+                if (!destination) return true;
+            }
+            return false;
+        }
+
+        // ------------------------------------------------------------------ the road
+
+        protected override void OnUpdate()
+        {
+            EntityManager em = EntityManager;
+            Entity stateEntity = _state.GetSingletonEntity();
+            using var changed = new NativeHashSet<int2>(16, Allocator.Temp);
+            if (em.HasBuffer<TravelRoadEdit>(stateEntity))
+            {
+                DynamicBuffer<TravelRoadEdit> edits = em.GetBuffer<TravelRoadEdit>(stateEntity);
+                foreach (TravelRoadEdit edit in edits) changed.Add(edit.Cell.xz);
+                edits.Clear();
+            }
+            if (_groups.IsEmpty && _meetings.IsEmpty) { _ordered.Clear(); _targets.Clear(); return; }
+            Entity colony = Colony.Ensure(em);
+            float dt = em.GetComponentData<ColonyClock>(colony).DeltaTime(SystemAPI.Time.DeltaTime);
+            if (dt <= 0f) return;
+            WorldTime time = em.GetComponentData<WorldTime>(colony);
+            double now = time.Seconds;
+            _check -= dt;
+            bool check = _check <= 0f;
+            if (check) _check = TravelRules.CheckEvery;
+            LoadAnchors();
+            VoxelWorldConfig config = _config.GetSingleton<VoxelWorldConfig>();
+            using NativeArray<Entity> groups = _groups.ToEntityArray(Allocator.Temp);
+            foreach (Entity g in groups)
+                if (em.Exists(g)) Step(g, dt, now, time.IsNight, check, changed, config);
+            if (check) Meet(now, config);
+        }
+
+        void Step(Entity g, float dt, double now, bool night, bool check, NativeHashSet<int2> changed, in VoxelWorldConfig config)
+        {
+            EntityManager em = EntityManager;
+            // Members who died on the way leave it; nobody left, no group.
+            DynamicBuffer<TravelMember> members = em.GetBuffer<TravelMember>(g);
+            for (int i = members.Length - 1; i >= 0; i--)
+                if (!em.Exists(members[i].Member)) members.RemoveAt(i);
+            if (members.Length == 0) { Dissolve(g); return; }
+            TravelGroup t = em.GetComponentData<TravelGroup>(g);
+            if (t.State == TravelState.Meeting) return; // the meeting runs it (Meet)
+            int last = em.GetBuffer<TravelStep>(g).Length - 1;
+            if (last < 0) { Dissolve(g); return; }
+
+            // Joining the road: whoever reached the cell gets on it; the others are sent there. Someone
+            // lying wounded is carried along, if anyone of the group is on their feet to carry them.
+            int3 board = em.GetBuffer<TravelStep>(g)[math.clamp(t.Board, 0, last)].Cell;
+            bool carried = false;
+            foreach (TravelMember m in em.GetBuffer<TravelMember>(g))
+                if (!em.HasComponent<KnockedOut>(m.Member)) carried = true;
+            bool waiting = false;
+            for (int i = 0; i < em.GetBuffer<TravelMember>(g).Length; i++)
+            {
+                TravelMember m = em.GetBuffer<TravelMember>(g)[i];
+                if (m.Stage != TravelStage.ToStart) continue;
+                if (AtBoard(m.Member, board) || (carried && em.HasComponent<KnockedOut>(m.Member)))
+                {
+                    GetOn(g, i);
+                    continue;
+                }
+                waiting = true;
+                if (check) SendTo(m.Member, board, now);
+            }
+            if (waiting) { Place(g, t); return; }
+            if (t.Rejoin)
+            {
+                // Everyone is back on the road past the area (or the meeting): on from there.
+                t.Progress = t.Board;
+                t.Rejoin = false;
+                t.Meeting = Entity.Null;
+            }
+            if (t.Entry >= 0)
+            {
+                // Coming into a live area on the way: off the road once its ground is loaded.
+                if (TryGetOff(g, t, em.GetBuffer<TravelStep>(g)[t.Entry].Cell, TravelStage.ToStart))
+                {
+                    t.Entry = -1;
+                    t.Rejoin = true;
+                }
+                em.SetComponentData(g, t);
+                return;
+            }
+
+            if (t.Recalled)
+            {
+                t.Recalled = false;
+                TurnBack(g, ref t, "a vila", config);
+            }
+            if (check)
+            {
+                if (t.Errand != TravelErrand.None && !t.Homeward && !Defense.CampStands(em))
+                {
+                    ColonyLog.Post(em, "O acampamento orc não existe mais. O grupo volta para a vila.", MessageKind.Villager);
+                    TurnBack(g, ref t, "a vila", config);
+                }
+                Needs(g, ref t, now, night);
+                Edits(g, ref t, changed, now, config);
+                if (t.Blocked && now - t.Since >= TravelRules.BlockedPatience)
+                {
+                    if (t.Faction == TravelFaction.Village) ColonyLog.Post(em, "Sem caminho há meio dia: o grupo desistiu e volta.", MessageKind.Danger, em.GetBuffer<TravelStep>(g)[(int)t.Progress].Cell);
+                    TurnBack(g, ref t, "a vila", config);
+                }
+                t.Arrive = ArriveIndex(em.GetBuffer<TravelStep>(g), t, config);
+            }
+            last = em.GetBuffer<TravelStep>(g).Length - 1;
+            bool stopped = t.Asleep || t.Blocked || now < t.MealUntil;
+            t.State = stopped ? TravelState.Stopped : TravelState.Going;
+            int before = (int)t.Progress;
+            if (!stopped) t.Progress = math.min(t.Progress + t.Speed * dt, last);
+            int lead = (int)t.Progress;
+
+            if (lead >= t.Arrive)
+            {
+                t.Progress = math.min(t.Progress, t.Arrive);
+                if (t.Errand != TravelErrand.None && !t.Homeward)
+                {
+                    Settle(g, ref t, config);
+                    em.SetComponentData(g, t);
+                    Place(g, t);
+                    return;
+                }
+                em.SetComponentData(g, t);
+                Arrive(g, t);
+                return;
+            }
+            if (lead != before && lead > t.Board)
+            {
+                DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
+                if (OnTheWay(route[lead].Cell, t, config))
+                {
+                    // A live area on the way: walk through it in the world, back on the road past it.
+                    int exit = lead;
+                    while (exit + 1 < t.Arrive && OnTheWay(route[exit + 1].Cell, t, config)) exit++;
+                    if (exit + 1 >= t.Arrive)
+                    {
+                        // It runs into the destination's: this is the arrival.
+                        t.Arrive = lead;
+                        em.SetComponentData(g, t);
+                        Arrive(g, t);
+                        return;
+                    }
+                    t.Entry = lead;
+                    t.Board = exit;
+                    t.Progress = lead;
+                    if (TryGetOff(g, t, route[lead].Cell, TravelStage.ToStart))
+                    {
+                        t.Entry = -1;
+                        t.Rejoin = true;
+                    }
+                    em.SetComponentData(g, t);
+                    return;
+                }
+            }
+            em.SetComponentData(g, t);
+            Place(g, t);
+        }
+
+        /// <summary>Has a member walking to the road reached where it joins (or the spot they were sent to)?</summary>
+        bool AtBoard(Entity member, int3 board)
+        {
+            float3 at = Travel.PositionOf(EntityManager, member);
+            bool Near(int3 cell) => math.distance(at.xz, VillagerBody.Centre(cell).xz) <= TravelRules.BoardReach
+                && math.abs(at.y - cell.y) <= CharacterScale.MaxClimb + 0.5f;
+            return Near(board) || (_targets.TryGetValue(member, out var sent) && sent.Board.Equals(board) && Near(sent.Target));
+        }
+
+        /// <summary>A member steps on the road: out of the world, no anchor, placed by the group.</summary>
+        void GetOn(Entity g, int index)
+        {
+            EntityManager em = EntityManager;
+            TravelMember m = em.GetBuffer<TravelMember>(g)[index];
+            m.Stage = TravelStage.OnRoad;
+            em.GetBuffer<TravelMember>(g)[index] = m;
+            _ordered.Remove(m.Member);
+            _targets.Remove(m.Member);
+            if (em.HasComponent<Travelling>(m.Member)) em.SetComponentData(m.Member, new Travelling { Group = g, Slot = m.Slot });
+            else em.AddComponentData(m.Member, new Travelling { Group = g, Slot = m.Slot });
+            if (em.HasComponent<PathState>(m.Member)) em.SetComponentData(m.Member, new PathState());
+            if (em.HasComponent<VillagerBody>(m.Member))
+            {
+                VillagerBody body = em.GetComponentData<VillagerBody>(m.Member);
+                body.Sleeping = body.Working = false;
+                em.SetComponentData(m.Member, body);
+            }
+            if (em.HasComponent<Raider>(m.Member))
+            {
+                Raider r = em.GetComponentData<Raider>(m.Member);
+                r.HasPath = false;
+                r.Moving = false;
+                em.SetComponentData(m.Member, r);
+            }
+        }
+
+        /// <summary>A member steps off the road into the world at a cell (or near it), walking on as told.</summary>
+        void GetOff(Entity g, int index, int3 cell, TravelStage stage)
+        {
+            EntityManager em = EntityManager;
+            TravelMember m = em.GetBuffer<TravelMember>(g)[index];
+            m.Stage = stage;
+            em.GetBuffer<TravelMember>(g)[index] = m;
+            if (em.HasComponent<Travelling>(m.Member)) em.RemoveComponent<Travelling>(m.Member);
+            VoxelReader reader = VoxelReader.Create(em);
+            int3 feet = cell;
+            if (reader.IsLoaded(cell) && !Nav.IsStandable(ref reader, cell) && Nav.TryStandNear(ref reader, cell.xz, cell.y, 4, out int3 near)) feet = near;
+            if (em.HasComponent<VillagerBody>(m.Member))
+            {
+                VillagerBody body = em.GetComponentData<VillagerBody>(m.Member);
+                body.Position = VillagerBody.Centre(feet);
+                body.Sleeping = false;
+                em.SetComponentData(m.Member, body);
+                em.SetComponentData(m.Member, new PathState());
+            }
+            if (em.HasComponent<Raider>(m.Member))
+            {
+                Raider r = em.GetComponentData<Raider>(m.Member);
+                r.Position = VillagerBody.Centre(feet);
+                r.HasPath = false;
+                r.Next = 0;
+                em.SetComponentData(m.Member, r);
+                em.GetBuffer<RaiderStep>(m.Member).Clear();
+            }
+        }
+
+        /// <summary>Everyone on the road steps off at a cell, once its ground is loaded. True when they did.</summary>
+        bool TryGetOff(Entity g, in TravelGroup t, int3 cell, TravelStage stage)
+        {
+            EntityManager em = EntityManager;
+            VoxelReader reader = VoxelReader.Create(em);
+            if (!reader.IsLoaded(cell)) { Place(g, t); return false; }
+            for (int i = 0; i < em.GetBuffer<TravelMember>(g).Length; i++)
+                if (em.GetBuffer<TravelMember>(g)[i].Stage == TravelStage.OnRoad) GetOff(g, i, cell, stage);
+            return true;
+        }
+
+        /// <summary>A villager walking to where the group joins the road is told (again) to go there,
+        /// unless busy eating or asleep (then later). Orcs are steered by the raid system.</summary>
+        void SendTo(Entity member, int3 cell, double now)
+        {
+            EntityManager em = EntityManager;
+            if (!em.HasComponent<VillagerTask>(member)) return;
+            VillagerTask task = em.GetComponentData<VillagerTask>(member);
+            int3 target = cell;
+            if (_targets.TryGetValue(member, out var sent) && sent.Board.Equals(cell)) target = sent.Target;
+            else
+            {
+                // The road's cell as the villagers' own paths see it (an object or a ladder there: beside it).
+                VoxelReader reader = VoxelReader.Create(em);
+                if (reader.IsLoaded(cell) && !Nav.IsStandable(ref reader, cell) && Nav.TryStandNear(ref reader, cell.xz, cell.y, 3, out int3 near)) target = near;
+                _targets[member] = (cell, target);
+            }
+            if (task.Kind == TaskKind.MoveOrder && task.Target.Equals(target)) return;
+            if (task.Kind is TaskKind.Eat or TaskKind.Sleep or TaskKind.Craft or TaskKind.TendStall or TaskKind.HelpUp) return;
+            if (_ordered.TryGetValue(member, out double at) && now - at < TravelRules.ReorderSeconds) return;
+            _ordered[member] = now;
+            World.GetExistingSystemManaged<VillagerSystem>()?.OrderMove(member, target);
+        }
+
+        /// <summary>Members on the road where their place in the line is.</summary>
+        void Place(Entity g, in TravelGroup t)
+        {
+            EntityManager em = EntityManager;
+            DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
+            int last = route.Length - 1;
+            if (last < 0) return;
+            foreach (TravelMember m in em.GetBuffer<TravelMember>(g))
+            {
+                if (m.Stage != TravelStage.OnRoad || !em.Exists(m.Member)) continue;
+                float at = math.clamp(t.Progress - m.Slot, 0f, last);
+                int i = (int)at;
+                int j = math.min(i + 1, last);
+                float3 a = VillagerBody.Centre(route[i].Cell), b = VillagerBody.Centre(route[j].Cell);
+                float3 p = math.lerp(a, b, at - i);
+                float heading = math.lengthsq((b - a).xz) > 1e-6f ? math.atan2(b.x - a.x, b.z - a.z) : float.NaN;
+                if (em.HasComponent<VillagerBody>(m.Member))
+                {
+                    VillagerBody body = em.GetComponentData<VillagerBody>(m.Member);
+                    bool moving = !t.Asleep && math.distancesq(body.Position, p) > 1e-8f;
+                    if (moving) body.Walk += math.distance(body.Position, p) * 3.4f;
+                    body.Position = p;
+                    if (!float.IsNaN(heading)) body.Heading = heading;
+                    body.Sleeping = t.Asleep;
+                    em.SetComponentData(m.Member, body);
+                }
+                else if (em.HasComponent<Raider>(m.Member))
+                {
+                    Raider r = em.GetComponentData<Raider>(m.Member);
+                    r.Moving = math.distancesq(r.Position, p) > 1e-8f;
+                    if (r.Moving) r.Stride += math.distance(r.Position, p) * 3.4f;
+                    r.Position = p;
+                    if (!float.IsNaN(heading)) r.Heading = heading;
+                    em.SetComponentData(m.Member, r);
+                }
+            }
+        }
+
+        /// <summary>At the destination's area: everyone comes out at its first cell and walks on to
+        /// the destination; the group is done.</summary>
+        void Arrive(Entity g, in TravelGroup t)
+        {
+            EntityManager em = EntityManager;
+            int3 cell = em.GetBuffer<TravelStep>(g)[math.clamp(t.Arrive, 0, em.GetBuffer<TravelStep>(g).Length - 1)].Cell;
+            // Ground kept by an anchor is waited for; a spot no anchor keeps loads round whoever arrives.
+            VoxelWorldConfig config = _config.GetSingleton<VoxelWorldConfig>();
+            if (Covers(_anchors, cell, config) && !TryGetOff(g, t, cell, TravelStage.Afoot)) return;
+            for (int i = 0; i < em.GetBuffer<TravelMember>(g).Length; i++)
+                if (em.GetBuffer<TravelMember>(g)[i].Stage == TravelStage.OnRoad) GetOff(g, i, cell, TravelStage.Afoot);
+            var walkers = new List<Entity>();
+            foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) walkers.Add(m.Member);
+            VillagerSystem villagers = World.GetExistingSystemManaged<VillagerSystem>();
+            foreach (Entity m in walkers)
+            {
+                if (!em.Exists(m)) continue;
+                if (em.HasComponent<OnJourney>(m)) em.RemoveComponent<OnJourney>(m);
+                if (em.HasComponent<Villager>(m) && villagers != null && !cell.Equals(t.To)) villagers.OrderMove(m, t.To);
+            }
+            em.DestroyEntity(g);
+        }
+
+        /// <summary>The group is no more (everyone gone): marks off whoever is left, and away.</summary>
+        void Dissolve(Entity g)
+        {
+            EntityManager em = EntityManager;
+            var left = new List<Entity>();
+            foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) left.Add(m.Member);
+            foreach (Entity m in left)
+            {
+                if (!em.Exists(m)) continue;
+                if (em.HasComponent<Travelling>(m)) em.RemoveComponent<Travelling>(m);
+                if (em.HasComponent<OnJourney>(m)) em.RemoveComponent<OnJourney>(m);
+            }
+            em.DestroyEntity(g);
+        }
+
+        /// <summary>
+        /// Back the way it came, from where it is (the player called it back, the errand is
+        /// settled, the destination is gone, the road stayed cut). Everyone keeps their spot.
+        /// </summary>
+        void TurnBack(Entity g, ref TravelGroup t, string destination, in VoxelWorldConfig config)
+        {
+            EntityManager em = EntityManager;
+            DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
+            int lead = math.clamp((int)t.Progress, 0, route.Length - 1);
+            var back = new NativeArray<TravelStep>(lead + 1, Allocator.Temp);
+            for (int i = 0; i <= lead; i++) back[i] = route[lead - i];
+            route.Clear();
+            route.AddRange(back);
+            back.Dispose();
+            int most = 0;
+            DynamicBuffer<TravelMember> members = em.GetBuffer<TravelMember>(g);
+            foreach (TravelMember m in members) most = math.max(most, m.Slot);
+            for (int i = 0; i < members.Length; i++)
+            {
+                TravelMember m = members[i];
+                m.Slot = most - m.Slot;
+                members[i] = m;
+                if (em.HasComponent<Travelling>(m.Member)) em.SetComponentData(m.Member, new Travelling { Group = g, Slot = m.Slot });
+            }
+            route = em.GetBuffer<TravelStep>(g);
+            t.To = t.From;
+            t.From = route[0].Cell;
+            t.Progress = most;
+            t.Board = math.min(most, route.Length - 1);
+            t.Entry = -1;
+            t.Blocked = false;
+            t.Homeward = true;
+            t.Destination = new FixedString32Bytes(destination);
+            t.Arrive = ArriveIndex(route, t, config);
+        }
+
+        /// <summary>Rescue and clearing the camp settle on reaching it: by the party's strength
+        /// against the camp's (Defense.SettleAtCamp), and home with whoever they freed.</summary>
+        void Settle(Entity g, ref TravelGroup t, in VoxelWorldConfig config)
+        {
+            EntityManager em = EntityManager;
+            var party = new List<Entity>();
+            foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) party.Add(m.Member);
+            List<Entity> freed = Defense.SettleAtCamp(em, party, t.Errand == TravelErrand.ClearCamp);
+            TurnBack(g, ref t, "a vila", config);
+            if (freed.Count == 0) return;
+            int most = 0;
+            foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) most = math.max(most, m.Slot);
+            foreach (Entity v in freed)
+            {
+                most++;
+                em.AddComponentData(v, new OnJourney { Group = g });
+                em.AddComponentData(v, new Travelling { Group = g, Slot = most });
+                em.GetBuffer<TravelMember>(g).Add(new TravelMember { Member = v, Slot = most, Stage = TravelStage.OnRoad });
+            }
+        }
+
+        // ------------------------------------------------------------------ needs on the road
+
+        /// <summary>
+        /// Nobody stops alone: the group sleeps when the average energy is under the sleep line or
+        /// more than half are under their own, and wakes as a villager in bed would (on the
+        /// average); it eats when the average food is under the eating line, sharing what everyone
+        /// carries, the hungriest first, until each is full or it runs out.
+        /// </summary>
+        void Needs(Entity g, ref TravelGroup t, double now, bool night)
+        {
+            EntityManager em = EntityManager;
+            var people = new List<Entity>();
+            foreach (TravelMember m in em.GetBuffer<TravelMember>(g))
+                if (m.Stage == TravelStage.OnRoad && em.HasComponent<VillagerNeeds>(m.Member)) people.Add(m.Member);
+            if (people.Count == 0) return;
+            float food = 0f, eat = 0f, energy = 0f, sleep = 0f;
+            int tired = 0;
+            foreach (Entity v in people)
+            {
+                VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
+                float below = VillagerRules.SleepBelow(em, v);
+                food += n.Food;
+                eat += VillagerRules.EatBelow(em, v);
+                energy += n.Energy;
+                sleep += below;
+                if (n.Energy < below) tired++;
+            }
+            food /= people.Count; eat /= people.Count; energy /= people.Count; sleep /= people.Count;
+            if (t.Asleep)
+            {
+                if (energy >= TravelRules.WakeFull || (!night && energy > TravelRules.WakeByDay)) t.Asleep = false;
+            }
+            else if (energy < sleep || tired * 2 > people.Count)
+            {
+                t.Asleep = true;
+                t.MealUntil = 0;
+            }
+            foreach (Entity v in people)
+            {
+                VillagerBody body = em.GetComponentData<VillagerBody>(v);
+                if (body.Sleeping == t.Asleep) continue;
+                body.Sleeping = t.Asleep;
+                em.SetComponentData(v, body);
+            }
+            if (t.Asleep || now < t.MealUntil || food >= eat) return;
+            if (Share(people)) t.MealUntil = now + TravelRules.MealSeconds;
+        }
+
+        /// <summary>What the members carry, eaten together: one piece at a time to whoever is hungriest
+        /// and not yet full. False when there was nothing to eat.</summary>
+        bool Share(List<Entity> people)
+        {
+            EntityManager em = EntityManager;
+            bool ate = false;
+            for (int guard = 0; guard < 256; guard++)
+            {
+                Entity hungriest = Entity.Null;
+                float least = 1f;
+                foreach (Entity v in people)
+                {
+                    float f = em.GetComponentData<VillagerNeeds>(v).Food;
+                    if (f < least) { least = f; hungriest = v; }
+                }
+                if (hungriest == Entity.Null || !TakeFood(people, out Item item)) break;
+                VillagerNeeds n = em.GetComponentData<VillagerNeeds>(hungriest);
+                n.Food = math.min(1f, n.Food + ItemCatalog.FoodValue(item));
+                em.SetComponentData(hungriest, n);
+                ate = true;
+            }
+            return ate;
+        }
+
+        bool TakeFood(List<Entity> people, out Item item)
+        {
+            EntityManager em = EntityManager;
+            foreach (Entity v in people)
+            {
+                if (em.HasComponent<Lunch>(v))
+                {
+                    Lunch lunch = em.GetComponentData<Lunch>(v);
+                    if (lunch.Count > 0 && ItemCatalog.IsFood(lunch.Food))
+                    {
+                        item = lunch.Food;
+                        lunch.Count--;
+                        em.SetComponentData(v, lunch);
+                        return true;
+                    }
+                }
+                if (em.HasComponent<Carrying>(v))
+                {
+                    Carrying c = em.GetComponentData<Carrying>(v);
+                    if (c.Count > 0 && ItemCatalog.IsFood(c.Item))
+                    {
+                        item = c.Item;
+                        c.Count--;
+                        em.SetComponentData(v, c);
+                        return true;
+                    }
+                }
+            }
+            item = default;
+            return false;
+        }
+
+        // ------------------------------------------------------------------ cut roads
+
+        /// <summary>An edit on the road ahead that leaves it unwalkable: planned again from the last
+        /// in line; no way round, the group stops and says so (and tries again at the next edit).</summary>
+        void Edits(Entity g, ref TravelGroup t, NativeHashSet<int2> changed, double now, in VoxelWorldConfig config)
+        {
+            if (changed.IsEmpty) return;
+            EntityManager em = EntityManager;
+            DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
+            int most = 0;
+            foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) most = math.max(most, m.Slot);
+            int tail = math.clamp((int)t.Progress - most, 0, route.Length - 1);
+            bool cut = t.Blocked;
+            if (cut)
+            {
+                // Stopped on a cut road: worth another try only for an edit between it and where it goes.
+                int2 low = math.min(route[tail].Cell.xz, t.To.xz) - 8, high = math.max(route[tail].Cell.xz, t.To.xz) + 8;
+                bool near = false;
+                foreach (int2 c in changed) if (math.all(c >= low) && math.all(c <= high)) { near = true; break; }
+                if (!near) return;
+            }
+            else
+            {
+                bool touched = false;
+                for (int i = tail; i < route.Length && !touched; i++) touched = changed.Contains(route[i].Cell.xz);
+                if (!touched) return;
+                EntityManager.CompleteAllTrackedJobs();
+                CartSurface surface = Surface();
+                for (int i = math.max(tail, 1); i < route.Length && !cut; i++)
+                {
+                    if (!changed.Contains(route[i].Cell.xz) && !changed.Contains(route[i - 1].Cell.xz)) continue;
+                    cut = !surface.StandableOnFoot(route[i].Cell) || !surface.FootStep(route[i - 1].Cell, route[i].Cell);
+                }
+                if (!cut) return;
+            }
+            int3 from = route[tail].Cell;
+            if (PlanOnFoot(from, t.To, _plan))
+            {
+                route = em.GetBuffer<TravelStep>(g);
+                route.ResizeUninitialized(tail + 1);
+                for (int i = 1; i < _plan.Count; i++) route.Add(new TravelStep { Cell = _plan[i] });
+                t.Blocked = false;
+                return;
+            }
+            if (t.Blocked) return;
+            t.Blocked = true;
+            t.Since = now;
+            if (t.Faction == TravelFaction.Village)
+                ColonyLog.Post(em, $"O caminho para {t.Destination} foi cortado e não há volta por perto: o grupo parou.", MessageKind.Danger, from);
+        }
+
+        // ------------------------------------------------------------------ meetings
+
+        void Meet(double now, in VoxelWorldConfig config)
+        {
+            EntityManager em = EntityManager;
+            using NativeArray<Entity> groups = _groups.ToEntityArray(Allocator.Temp);
+            // Enemy groups on the road that cross.
+            for (int a = 0; a < groups.Length; a++)
+            for (int b = a + 1; b < groups.Length; b++)
+            {
+                Entity ga = groups[a], gb = groups[b];
+                if (!em.Exists(ga) || !em.Exists(gb)) continue;
+                TravelGroup ta = em.GetComponentData<TravelGroup>(ga), tb = em.GetComponentData<TravelGroup>(gb);
+                if (!TravelRules.Enemies(ta.Faction, tb.Faction) || !OnTheRoad(ga, ta) || !OnTheRoad(gb, tb)) continue;
+                int3 la = Lead(ga, ta), lb = Lead(gb, tb);
+                if (math.distance((float3)la, (float3)lb) > TravelRules.MeetReach) continue;
+                if (!MeetingGround((la + lb) / 2, out int3 spot)) continue; // water or cliff all round: they pass
+                Entity meeting = em.CreateEntity(typeof(TravelMeeting));
+                em.SetName(meeting, "TravelMeeting");
+                em.SetComponentData(meeting, new TravelMeeting { Cell = spot, A = ga, B = gb });
+                StreamAnchors.Put(em, meeting, AnchorKind.Encounter, StreamAnchors.ColumnOf(spot, config));
+                StartMeeting(ga, ref ta, meeting);
+                StartMeeting(gb, ref tb, meeting);
+                if (ta.Faction == TravelFaction.Village || tb.Faction == TravelFaction.Village)
+                    ColonyLog.Attack(em, "Um grupo da vila cruzou com orcs na estrada!", spot);
+            }
+
+            using NativeArray<Entity> meetings = _meetings.ToEntityArray(Allocator.Temp);
+            VoxelReader reader = VoxelReader.Create(em);
+            foreach (Entity e in meetings)
+            {
+                TravelMeeting meeting = em.GetComponentData<TravelMeeting>(e);
+                bool inA = Refers(meeting.A, e), inB = Refers(meeting.B, e);
+                if (!inA && !inB)
+                {
+                    StreamAnchors.Remove(em, e, AnchorKind.Encounter);
+                    em.DestroyEntity(e);
+                    continue;
+                }
+                if (!meeting.Ready)
+                {
+                    // The ground loads round the spot; then both groups come off the road there.
+                    if (!reader.IsLoaded(meeting.Cell)) continue;
+                    if (inA) ComeOff(meeting.A);
+                    if (inB) ComeOff(meeting.B);
+                    meeting.Ready = true;
+                    em.SetComponentData(e, meeting);
+                    continue;
+                }
+                bool fight = inA && inB && Stands(meeting.A, meeting.Cell) && Stands(meeting.B, meeting.Cell);
+                if (fight) meeting.QuietSince = 0;
+                else if (meeting.QuietSince <= 0) meeting.QuietSince = now;
+                else if (now - meeting.QuietSince >= TravelRules.QuietSeconds)
+                {
+                    // Quiet: whoever is left goes back to the road where they left it.
+                    if (inA) Resume(meeting.A);
+                    if (inB) Resume(meeting.B);
+                    meeting.QuietSince = 0;
+                }
+                em.SetComponentData(e, meeting);
+            }
+        }
+
+        bool Refers(Entity group, Entity meeting) =>
+            group != Entity.Null && EntityManager.Exists(group) && EntityManager.HasComponent<TravelGroup>(group)
+            && EntityManager.GetComponentData<TravelGroup>(group).Meeting == meeting;
+
+        bool OnTheRoad(Entity g, in TravelGroup t)
+        {
+            if (t.State == TravelState.Meeting || t.Meeting != Entity.Null || t.Entry >= 0) return false;
+            foreach (TravelMember m in EntityManager.GetBuffer<TravelMember>(g)) if (m.Stage != TravelStage.OnRoad) return false;
+            return true;
+        }
+
+        int3 Lead(Entity g, in TravelGroup t)
+        {
+            DynamicBuffer<TravelStep> route = EntityManager.GetBuffer<TravelStep>(g);
+            return route[math.clamp((int)t.Progress, 0, route.Length - 1)].Cell;
+        }
+
+        /// <summary>Ground to meet on: the standable cell nearest the midpoint, within MeetSearch.</summary>
+        bool MeetingGround(int3 mid, out int3 spot)
+        {
+            spot = mid;
+            if (!CanPlan) return false;
+            EntityManager.CompleteAllTrackedJobs();
+            CartSurface surface = Surface();
+            for (int r = 0; r <= TravelRules.MeetSearch; r++)
+            for (int dz = -r; dz <= r; dz++)
+            for (int dx = -r; dx <= r; dx++)
+            {
+                if (math.max(math.abs(dx), math.abs(dz)) != r) continue;
+                int2 xz = mid.xz + new int2(dx, dz);
+                int y = surface.FootHeight(xz, mid.y);
+                if (y == CartSurface.Blocked) y = surface.FootHeight(xz, CartSurface.Blocked);
+                if (y == CartSurface.Blocked) continue;
+                spot = new int3(xz.x, y, xz.y);
+                return true;
+            }
+            return false;
+        }
+
+        void StartMeeting(Entity g, ref TravelGroup t, Entity meeting)
+        {
+            EntityManager em = EntityManager;
+            t.State = TravelState.Meeting;
+            t.Meeting = meeting;
+            t.Board = math.clamp((int)t.Progress, 0, em.GetBuffer<TravelStep>(g).Length - 1);
+            t.Asleep = false;
+            t.MealUntil = 0;
+            em.SetComponentData(g, t);
+            Place(g, t);
+        }
+
+        /// <summary>Everyone on the road comes into the world at their own spot (as near as stands).</summary>
+        void ComeOff(Entity g)
+        {
+            EntityManager em = EntityManager;
+            TravelGroup t = em.GetComponentData<TravelGroup>(g);
+            Place(g, t);
+            for (int i = 0; i < em.GetBuffer<TravelMember>(g).Length; i++)
+            {
+                TravelMember m = em.GetBuffer<TravelMember>(g)[i];
+                if (m.Stage != TravelStage.OnRoad) continue;
+                GetOff(g, i, (int3)math.floor(Travel.PositionOf(em, m.Member) + new float3(0f, 0.01f, 0f)), TravelStage.Afoot);
+            }
+        }
+
+        /// <summary>Has this side anyone standing within reach of the meeting's spot?</summary>
+        bool Stands(Entity g, int3 cell)
+        {
+            EntityManager em = EntityManager;
+            foreach (TravelMember m in em.GetBuffer<TravelMember>(g))
+                if (Travel.Standing(em, m.Member) && math.distance(Travel.PositionOf(em, m.Member), (float3)cell) <= TravelRules.QuietReach)
+                    return true;
+            return false;
+        }
+
+        /// <summary>After the meeting: those carried off are no longer the group's; whoever lies
+        /// wounded is carried along; the rest walk back to the road.</summary>
+        void Resume(Entity g)
+        {
+            EntityManager em = EntityManager;
+            DynamicBuffer<TravelMember> members = em.GetBuffer<TravelMember>(g);
+            var gone = new List<Entity>();
+            for (int i = members.Length - 1; i >= 0; i--)
+            {
+                TravelMember m = members[i];
+                if (em.HasComponent<Captive>(m.Member)) { gone.Add(m.Member); members.RemoveAt(i); continue; }
+                if (m.Stage == TravelStage.Afoot) { m.Stage = TravelStage.ToStart; members[i] = m; }
+            }
+            foreach (Entity v in gone) if (em.HasComponent<OnJourney>(v)) em.RemoveComponent<OnJourney>(v);
+            TravelGroup t = em.GetComponentData<TravelGroup>(g);
+            t.State = TravelState.Going;
+            t.Rejoin = true;
+            em.SetComponentData(g, t);
+        }
+    }
+}

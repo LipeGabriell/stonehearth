@@ -117,7 +117,7 @@ namespace Hearth.Village
 
         public static bool CanDirect(EntityManager em, Entity v) =>
             em.HasComponent<Villager>(v) && !em.GetComponentData<Villager>(v).IsTrader &&
-            !em.HasComponent<Away>(v) && !em.HasComponent<KnockedOut>(v) && !em.HasComponent<Captive>(v);
+            !em.HasComponent<Away>(v) && !em.HasComponent<KnockedOut>(v) && !em.HasComponent<Captive>(v) && !em.HasComponent<Travelling>(v);
 
         public bool OrderMove(Entity v, int3 feet, bool rescue = false)
         {
@@ -174,6 +174,7 @@ namespace Hearth.Village
             using (var koQuery = EntityManager.CreateEntityQuery(typeof(KnockedOut))) _anyKnockedOut = !koQuery.IsEmpty;
             using (var awayQuery = EntityManager.CreateEntityQuery(typeof(Away))) _anyAway = !awayQuery.IsEmpty;
             using (var captiveQuery = EntityManager.CreateEntityQuery(typeof(Captive))) _anyCaptive = !captiveQuery.IsEmpty;
+            using (var journeyQuery = EntityManager.CreateEntityQuery(typeof(OnJourney))) _anyJourney = !journeyQuery.IsEmpty;
             _raid = Defense.RaidersAround(EntityManager);
             _defense = Defense.Rules(EntityManager);
             NavIslands.Update(EntityManager);
@@ -237,11 +238,7 @@ namespace Hearth.Village
                     DropTask(v);
                     // Away on a journey: not here, not eating, not working; back at the set time.
                     Away away = em.GetComponentData<Away>(v);
-                    if (_now >= away.ReturnAt)
-                    {
-                        if (away.Rescue) Defense.ReturnFromRescue(em, v);
-                        else Journeys.Return(em, v, (uint)(_now * 13.0) + (uint)v.Index);
-                    }
+                    if (_now >= away.ReturnAt) Journeys.Return(em, v, (uint)(_now * 13.0) + (uint)v.Index);
                     continue;
                 }
                 if (_anyCaptive && em.HasComponent<Captive>(v))
@@ -252,6 +249,7 @@ namespace Hearth.Village
                     SetStatus(v, "preso(a) no acampamento dos orcs");
                     continue;
                 }
+                if (_anyJourney && em.HasComponent<OnJourney>(v) && Journey(v)) continue; // on the road (BASE-2)
                 bool knockedOut = _anyKnockedOut && em.HasComponent<KnockedOut>(v);
                 PathState path = default;
                 bool canBatch = batchWalks && kind != (int)TaskKind.Defend && !knockedOut && kind != (int)TaskKind.Hunt

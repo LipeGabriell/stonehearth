@@ -40,6 +40,8 @@ namespace Hearth.Voxels
 
             var roadEdits = em.HasBuffer<Hearth.Village.TradeRoadEdit>(stateEntity)
                 ? em.GetBuffer<Hearth.Village.TradeRoadEdit>(stateEntity) : default;
+            var travelEdits = em.HasBuffer<Hearth.Village.TravelRoadEdit>(stateEntity)
+                ? em.GetBuffer<Hearth.Village.TravelRoadEdit>(stateEntity) : default;
 
             // No structural changes in this loop, so the request buffer stays valid.
             for (int i = 0; i < edits.Length; i++)
@@ -49,6 +51,7 @@ namespace Hearth.Voxels
                     continue;
 
                 if (roadEdits.IsCreated) roadEdits.Add(new Hearth.Village.TradeRoadEdit { Cell = edit.Voxel });
+                if (travelEdits.IsCreated) travelEdits.Add(new Hearth.Village.TravelRoadEdit { Cell = edit.Voxel });
                 int3 sub = VoxelMath.WorldToSubchunk(edit.Voxel, size);
                 int3 local3 = edit.Voxel - sub * size;
                 int local = VoxelMath.LocalIndex(local3, size);

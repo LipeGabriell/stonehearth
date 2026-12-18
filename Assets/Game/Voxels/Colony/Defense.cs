@@ -229,8 +229,6 @@ namespace Hearth.Village
         /// <summary>Days the orcs keep a captive before killing them.</summary>
         public const float CaptiveDays = 1.5f;
         public const int RansomCoins = 90;
-        /// <summary>A rescue party is out this long (half a day).</summary>
-        public const float RescueDays = 0.5f;
         public const float RaiderSpeed = 3.2f;
         /// <summary>Hours of warning before a raid (more with a lookout on watch, up to three times).</summary>
         public const float WarningHours = 6f;
@@ -367,7 +365,8 @@ namespace Hearth.Village
 
         public static bool RaidersAround(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<OrcPatrol>());
+            // A group on the road (BASE-2), or fighting where it met another, is not a raid on the village.
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<OrcPatrol>(), ComponentType.Exclude<OnJourney>());
             return !q.IsEmpty;
         }
 
@@ -539,12 +538,28 @@ namespace Hearth.Village
             em.SetComponentData(v, n);
         }
 
-        /// <summary>Send every fighter who can go to the camp to bring the captives back. They are away
-        /// half a day; enough of them (against the camp's strength) and the captives come home with
-        /// them, and the camp needs longer before it raids again.</summary>
+        /// <summary>Send every fighter who can go to the camp to bring the captives back. They walk
+        /// there as a group on the road (BASE-2); enough of them (against the camp's strength) and
+        /// the captives come home with them, and the camp needs longer before it raids again.</summary>
         public static bool SendRescue(EntityManager em, out string why) => SendParty(em, false, out why);
         public static bool ClearCamp(EntityManager em, out string why) => SendParty(em, true, out why);
         public static int ClearanceStrength(EntityManager em) => CampStrength(em) + 3;
+
+        /// <summary>Is there a camp standing to go to (known, not cleared)?</summary>
+        public static bool CampStands(EntityManager em)
+        {
+            Entity colony = Colony.Ensure(em);
+            return em.HasComponent<OrcCamp>(colony) && !em.GetComponentData<OrcCamp>(colony).Cleared;
+        }
+
+        /// <summary>A rescue party or a party clearing the camp on the road (there or back).</summary>
+        public static bool PartyOut(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(TravelGroup));
+            using var groups = q.ToComponentDataArray<TravelGroup>(Allocator.Temp);
+            foreach (TravelGroup t in groups) if (t.Errand != TravelErrand.None) return true;
+            return false;
+        }
 
         static bool SendParty(EntityManager em, bool clear, out string why)
         {
@@ -559,16 +574,14 @@ namespace Hearth.Village
                 if (RaidersAround(em) || em.HasComponent<RaidWarning>(colony))
                 { why = "defenda a vila primeiro"; return false; }
             }
-            using (var q = em.CreateEntityQuery(typeof(Away)))
-            using (var sent = q.ToComponentDataArray<Away>(Allocator.Temp))
-                foreach (var a in sent) if (a.Rescue) { why = "já há um grupo a caminho"; return false; }
-            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            if (!CampStands(em)) { why = "não se sabe onde fica o acampamento"; return false; }
+            if (PartyOut(em)) { why = "já há um grupo a caminho"; return false; }
             var party = new List<Entity>();
             using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody)))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                     if (Professions.Fights(em.GetComponentData<Villager>(v).Profession) && !em.HasComponent<KnockedOut>(v)
-                        && !em.HasComponent<Away>(v) && !em.HasComponent<Captive>(v)) party.Add(v);
+                        && !em.HasComponent<Away>(v) && !em.HasComponent<Captive>(v) && !em.HasComponent<OnJourney>(v)) party.Add(v);
             if (party.Count == 0) { why = "não há lutadores para mandar"; return false; }
             if (clear)
             {
@@ -577,13 +590,13 @@ namespace Hearth.Village
                 if (strength < ClearanceStrength(em))
                 { why = $"força insuficiente ({strength}/{ClearanceStrength(em)})"; return false; }
             }
-            foreach (Entity v in party)
-            {
-                int3 at = em.GetComponentData<VillagerBody>(v).Feet;
-                em.AddComponentData(v, new Away { ReturnAt = now + Combat.RescueDays * WorldTime.DayLength, Gate = at, Rescue = true, ClearCamp = clear });
-                em.SetComponentData(v, new PathState());
-            }
-            ColonyLog.Post(em, $"{party.Count} {(party.Count == 1 ? "lutador partiu" : "lutadores partiram")} para o acampamento orc. Voltam em umas {Combat.RescueDays * 24f:0} horas.", MessageKind.Danger);
+            OrcCamp camp = em.GetComponentData<OrcCamp>(colony);
+            int3 rally = RallyPoint(em);
+            int3 to = new int3(camp.Location.x, rally.y, camp.Location.y);
+            if (!Travel.Send(em, party, to, TravelFaction.Village, "o acampamento orc",
+                    clear ? TravelErrand.ClearCamp : TravelErrand.Rescue, out _, out why))
+                return false;
+            ColonyLog.Post(em, $"{party.Count} {(party.Count == 1 ? "lutador partiu" : "lutadores partiram")} para o acampamento orc.", MessageKind.Danger);
             return true;
         }
 
@@ -595,31 +608,20 @@ namespace Hearth.Village
             return Combat.Strength(raids, Rules(em).Difficulty);
         }
 
-        /// <summary>The rescue party is back (when the first one's time is up, all of them come home
-        /// together). Enough of them for the camp, and every captive comes home with them; too
-        /// few, and they come back beaten and the captives stay.</summary>
-        public static void ReturnFromRescue(EntityManager em, Entity v)
+        /// <summary>The rescue party has reached the camp (BASE-2: settled as it arrives, then home on
+        /// the road). Enough of them for the camp, and every captive is freed and walks home with
+        /// them (returned, to join the group); too few, and they turn back beaten and the captives stay.</summary>
+        public static List<Entity> SettleAtCamp(EntityManager em, List<Entity> party, bool clear)
         {
-            var party = new List<Entity>();
-            using (var q = em.CreateEntityQuery(typeof(Away), typeof(Villager)))
-            using (var all = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity e in all) if (em.GetComponentData<Away>(e).Rescue) party.Add(e);
-            if (!party.Contains(v)) party.Add(v);
+            var freed = new List<Entity>();
             int power = 0;
-            foreach (Entity e in party) power += Rescuer(em, e);
-            bool clear = em.HasComponent<Away>(v) && em.GetComponentData<Away>(v).ClearCamp;
+            foreach (Entity e in party) if (em.HasComponent<Villager>(e)) power += Rescuer(em, e);
             int needed = clear ? ClearanceStrength(em) : CampStrength(em);
             List<Entity> captives = Captives(em);
             bool won = power >= needed;
             foreach (Entity e in party)
             {
-                if (!em.HasComponent<Away>(e)) continue;
-                Away away = em.GetComponentData<Away>(e);
-                em.RemoveComponent<Away>(e);
-                VillagerBody body = em.GetComponentData<VillagerBody>(e);
-                body.Position = VillagerBody.Centre(away.Gate);
-                em.SetComponentData(e, body);
-                if (won) continue;
+                if (won || !em.HasComponent<VillagerNeeds>(e)) continue;
                 VillagerNeeds n = em.GetComponentData<VillagerNeeds>(e);
                 n.Health = math.min(n.Health, 0.3f);
                 em.SetComponentData(e, n);
@@ -641,12 +643,26 @@ namespace Hearth.Village
             }
             if (captives.Count == 0)
             {
-                if (clear && !won) ColonyLog.Post(em, "O grupo voltou ferido. O acampamento ainda está ocupado.", MessageKind.Danger);
-                return;
+                if (clear && !won) ColonyLog.Post(em, "O grupo volta ferido. O acampamento ainda está ocupado.", MessageKind.Danger);
+                return freed;
             }
             if (won)
             {
-                foreach (Entity c in captives) Release(em, c);
+                foreach (Entity c in captives)
+                {
+                    // Freed at the camp, weak: home on the road with the party.
+                    if (em.HasComponent<Captive>(c)) em.RemoveComponent<Captive>(c);
+                    if (em.HasComponent<KnockedOut>(c)) em.RemoveComponent<KnockedOut>(c);
+                    VillagerNeeds n = em.GetComponentData<VillagerNeeds>(c);
+                    n.Health = math.max(n.Health, 0.3f);
+                    n.Food = math.max(n.Food, 0.3f);
+                    em.SetComponentData(c, n);
+                    VillagerBody b = em.GetComponentData<VillagerBody>(c);
+                    b.Sleeping = false;
+                    em.SetComponentData(c, b);
+                    em.SetComponentData(c, new PathState());
+                    freed.Add(c);
+                }
                 double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
                 foreach (Entity rescuer in party)
                 {
@@ -662,9 +678,10 @@ namespace Hearth.Village
                     camp.NextRaid += 2.0 * WorldTime.DayLength;
                     em.SetComponentData(colony, camp);
                 }
-                ColonyLog.Post(em, $"{captives.Count} {(captives.Count == 1 ? "morador voltou" : "moradores voltaram")} em segurança.", MessageKind.Goal);
+                ColonyLog.Post(em, $"{captives.Count} {(captives.Count == 1 ? "morador foi solto e volta" : "moradores foram soltos e voltam")} com o grupo.", MessageKind.Goal);
             }
             else ColonyLog.Post(em, $"O resgate falhou: o acampamento era forte demais ({power} contra {needed}). Pague o resgate ou mande mais lutadores.", MessageKind.Danger);
+            return freed;
         }
 
         /// <summary>What a rescuer counts for: two for a knight or a guard, one for an archer, more with armour.</summary>
@@ -934,7 +951,8 @@ namespace Hearth.Village
         void UpdateRaiders(Entity colony, int3 banner, float dt, double now)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(typeof(Raider));
+            // Orcs on the road (BASE-2) are not in the world: no fight, no walk of their own.
+            using var q = em.CreateEntityQuery(ComponentType.ReadWrite<Raider>(), ComponentType.Exclude<Travelling>());
             if (now >= _nextBarrierSync)
             {
                 _nextBarrierSync = now + 1.0;
@@ -961,7 +979,7 @@ namespace Hearth.Village
                 foreach (Entity v in all)
                 {
                     Villager villager = em.GetComponentData<Villager>(v);
-                    if (villager.IsTrader || em.HasComponent<Away>(v) || em.HasComponent<Captive>(v)) continue;
+                    if (villager.IsTrader || em.HasComponent<Away>(v) || em.HasComponent<Captive>(v) || em.HasComponent<Travelling>(v)) continue;
                     float3 at = em.GetComponentData<VillagerBody>(v).Position;
                     if (em.HasComponent<KnockedOut>(v)) { _fallen.Add((v, at)); continue; }
                     _standing.Add((v, at));
@@ -1150,7 +1168,11 @@ namespace Hearth.Village
                     if (TakeBanner(e, ref r, colony, banner, hurt, dt, now, ref world)) return;
                 }
                 else if (!Hunt(e, ref r, dt, now, ref world, fighters))
-                    Walk(e, ref r, colony, banner, dt, now, ref world);
+                {
+                    // An orc of a travelling group: back to the road, or at the enemy where they met (BASE-2).
+                    if (r.State == RaiderState.Approach && Travel.Steer(em, e, r.Position, out int3 goal)) GoTo(e, ref r, goal, dt, now, ref world);
+                    else Walk(e, ref r, colony, banner, dt, now, ref world);
+                }
                 float distance = math.distance(before, r.Position);
                 r.Moving = distance > 0.0001f;
                 r.Stride += distance * 3.4f;
@@ -1582,6 +1604,22 @@ namespace Hearth.Village
             }
             if (r.Next < steps.Length) Step(ref r, steps, dt);
             else if (r.State == RaiderState.Flee) r.State = RaiderState.Gone; // home: away into the wild
+        }
+
+        /// <summary>Walks to a cell (as near as it can get), planning again now and then; there, it stands.</summary>
+        void GoTo(Entity e, ref Raider r, int3 goal, float dt, double now, ref VoxelReader world)
+        {
+            DynamicBuffer<RaiderStep> steps = EntityManager.GetBuffer<RaiderStep>(e);
+            if (math.distance(r.Position.xz, VillagerBody.Centre(goal).xz) <= Combat.MeleeReach * 0.5f && math.abs(r.Position.y - goal.y) <= 2.5f) return;
+            if (!r.HasPath || r.Next >= steps.Length || now >= r.RepathAt)
+            {
+                r.RepathAt = now + 1.5;
+                _goals.Clear();
+                Nav.WorkSpots(ref world, goal, _goals);
+                _goals.Add(goal);
+                if (!FindPath(r.Feet, ref world, steps, ref r)) { r.HasPath = false; return; }
+            }
+            Step(ref r, steps, dt);
         }
 
         static void Step(ref Raider r, DynamicBuffer<RaiderStep> steps, float dt)

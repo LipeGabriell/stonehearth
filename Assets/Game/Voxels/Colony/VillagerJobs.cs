@@ -970,13 +970,19 @@ namespace Hearth.Village
             {
                 foreach (var person in people)
                 {
-                    if (em.HasComponent<Away>(person) || em.HasComponent<Captive>(person) || em.GetComponentData<Villager>(person).IsTrader) continue;
+                    if (em.HasComponent<Away>(person) || em.HasComponent<Captive>(person) || em.HasComponent<Travelling>(person)
+                        || em.GetComponentData<Villager>(person).IsTrader) continue;
                     if (math.distancesq(em.GetComponentData<VillagerBody>(person).Position, at) <= range * range) return true;
                 }
                 return false;
             }
             foreach (var orc in orcs)
                 if (Near(em.GetComponentData<Raider>(orc).Position, ProtectRadius)) _localEnemies.Add(orc);
+            // Orcs of a group met on the road (BASE-2) are fought there, by those near, like a patrol.
+            using (var met = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OnJourney>(), ComponentType.Exclude<Travelling>()))
+            using (var wayfarers = met.ToEntityArray(Allocator.Temp))
+                foreach (var orc in wayfarers)
+                    if (Near(em.GetComponentData<Raider>(orc).Position, ProtectRadius)) _localEnemies.Add(orc);
             foreach (var animal in animals)
             {
                 var a = em.GetComponentData<WildAnimal>(animal);
@@ -1059,7 +1065,7 @@ namespace Hearth.Village
                 using var people = pq.ToComponentDataArray<VillagerBody>(Allocator.Temp);
                 foreach (Entity r in raiders)
                 {
-                    if (em.HasComponent<OrcPatrol>(r)) continue;
+                    if (em.HasComponent<OrcPatrol>(r) || em.HasComponent<OnJourney>(r)) continue;
                     Raider raider = em.GetComponentData<Raider>(r);
                     float3 rp = raider.Position;
                     if (policy == 2 && math.distance(rp, at) > HoldRadius) continue;
@@ -1128,7 +1134,8 @@ namespace Hearth.Village
             VillagerTask task = em.GetComponentData<VillagerTask>(v);
             if (task.Kind != TaskKind.Defend || task.Entity == Entity.Null) return true;
             if (!EnemyPosition(task.Entity, out var enemy) ||
-                ((em.HasComponent<OrcPatrol>(task.Entity) || em.HasComponent<WildAnimal>(task.Entity)) && !_localEnemies.Contains(task.Entity)))
+                ((em.HasComponent<OrcPatrol>(task.Entity) || em.HasComponent<WildAnimal>(task.Entity) || em.HasComponent<OnJourney>(task.Entity))
+                 && !_localEnemies.Contains(task.Entity)))
             {
                 em.SetComponentData(v, new PathState());
                 Finish(v);

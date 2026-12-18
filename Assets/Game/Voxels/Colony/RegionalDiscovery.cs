@@ -215,7 +215,7 @@ namespace Hearth.Village
         static bool ReadyToScout(EntityManager em, Entity cartographer, out string why)
         {
             why = null;
-            if (cartographer == Entity.Null || !em.Exists(cartographer) || em.HasComponent<Away>(cartographer)
+            if (cartographer == Entity.Null || !em.Exists(cartographer) || em.HasComponent<Away>(cartographer) || em.HasComponent<OnJourney>(cartographer)
                 || em.HasComponent<KnockedOut>(cartographer) || em.HasComponent<Captive>(cartographer))
             { why = "Designe um cartógrafo disponível."; return false; }
             Villager person = em.GetComponentData<Villager>(cartographer);
@@ -341,7 +341,7 @@ namespace Hearth.Village
             if (!em.HasComponent<ColonyBanner>(colony))
             { why = "A vila precisa de um estandarte para receber a infusão."; return false; }
             using var query = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(),
-                ComponentType.Exclude<Away>(), ComponentType.Exclude<Captive>(), ComponentType.Exclude<KnockedOut>());
+                ComponentType.Exclude<Away>(), ComponentType.Exclude<Captive>(), ComponentType.Exclude<KnockedOut>(), ComponentType.Exclude<Travelling>());
             using var villagers = query.ToComponentDataArray<Villager>(Allocator.Temp);
             bool healer = false;
             foreach (Villager v in villagers)

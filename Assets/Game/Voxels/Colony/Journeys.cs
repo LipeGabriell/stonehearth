@@ -7,7 +7,8 @@ using Unity.Mathematics;
 namespace Hearth.Village
 {
     /// <summary>A villager away on a journey beyond the edge of the map: not in the world, not eating
-    /// or working, back at a set time.</summary>
+    /// or working, back at a set time. (A trip with a place to go to is a journey on the road,
+    /// <see cref="TravelGroup"/>.)</summary>
     public struct Away : IComponentData
     {
         public double ReturnAt;
@@ -15,8 +16,6 @@ namespace Hearth.Village
         public int2 Region;
         /// <summary>Where they left from (and come back to).</summary>
         public int3 Gate;
-        /// <summary>Gone to the orc camp to bring captives back (not exploring).</summary>
-        public bool Rescue, ClearCamp;
         /// <summary>The way they set off (one of the eight directions), zero for the nearest unseen
         /// region: coming back, the regions that way are known, three deep and three wide.</summary>
         public int2 Toward;
@@ -44,7 +43,7 @@ namespace Hearth.Village
             why = null;
             Villager villager = em.GetComponentData<Villager>(v);
             if (villager.Profession != Profession.Cartographer) { why = "só um cartógrafo parte em expedição"; return false; }
-            if (em.HasComponent<Away>(v)) { why = "já está fora"; return false; }
+            if (em.HasComponent<Away>(v) || em.HasComponent<OnJourney>(v)) { why = "já está fora"; return false; }
             Entity colony = Colony.Ensure(em);
             double now = em.GetComponentData<WorldTime>(colony).Seconds;
             int3 at = em.GetComponentData<VillagerBody>(v).Feet;

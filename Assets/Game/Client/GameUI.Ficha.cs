@@ -241,6 +241,7 @@ namespace Hearth.Client
             }
             if (em.HasComponent<OutpostResident>(v)) Chip(Cozy.Chip("No posto", Cozy.ChipKind.Info, "icons/mapa"), "Volta quando for chamado pela vila.");
             else if (em.HasComponent<Away>(v)) Chip(Cozy.Chip("Em expedição", Cozy.ChipKind.Info, "icons/mapa"), "Fora da vila até o retorno do grupo.");
+            else if (em.HasComponent<OnJourney>(v)) Chip(Cozy.Chip("Em viagem", Cozy.ChipKind.Info, "icons/mapa"), Capital(Travel.Status(em, v)) + ".");
             if (Mayors.MayorId(em) == villager.Id) Chip(Cozy.Chip("Prefeito(a)", Cozy.ChipKind.Outline, "icons/crown", Cozy.Mel), "Representa a vila: todos se animam um pouco.");
             if (villager.Retired) Chip(Cozy.Chip("Aposentado(a)", Cozy.ChipKind.Info), "Só descansa e conversa; anima quem segue no ofício.");
             string title = Deeds.TitleOf(em, v);

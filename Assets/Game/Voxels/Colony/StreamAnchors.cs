@@ -174,7 +174,9 @@ namespace Hearth.Village
             _keep = new NativeHashSet<int2>(1024, Allocator.Persistent);
             _drop = new NativeList<int2>(64, Allocator.Persistent);
             _last = new NativeList<StreamAnchor>(64, Allocator.Persistent);
-            _villagers = GetEntityQuery(ComponentType.ReadOnly<VillagerBody>(), ComponentType.Exclude<Away>(), ComponentType.Exclude<Captive>());
+            // Not away, not captive, not on the road (BASE-2: a traveller loads nothing on the way).
+            _villagers = GetEntityQuery(ComponentType.ReadOnly<VillagerBody>(), ComponentType.Exclude<Away>(), ComponentType.Exclude<Captive>(),
+                ComponentType.Exclude<Travelling>());
             _banners = GetEntityQuery(ComponentType.ReadOnly<ColonyBanner>());
             _camps = GetEntityQuery(ComponentType.ReadOnly<OrcCamp>());
             _entity = StreamAnchors.Ensure(EntityManager);

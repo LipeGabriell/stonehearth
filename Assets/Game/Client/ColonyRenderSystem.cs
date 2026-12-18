@@ -155,7 +155,9 @@ namespace Hearth.Client
             using (NativeArray<Entity> villagers = _villagers.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in villagers)
                     // Away on a journey, or carried off by the orcs (in the captor's sack): not here.
-                    if (!em.HasComponent<Away>(v) && !em.HasComponent<Captive>(v))
+                    // On the road (BASE-2): drawn on it only where the camera draws the ground.
+                    if (!em.HasComponent<Away>(v) && !em.HasComponent<Captive>(v)
+                        && Travel.Drawn(em, v, em.GetComponentData<VillagerBody>(v).Position))
                     {
                         Highlight.Capturing = v == ToolController.HoverVillager;
                         VillagerModel.Draw(em, v, time, v == Selected);
@@ -380,9 +382,11 @@ namespace Hearth.Client
             double now = 0;
             using (var tq = em.CreateEntityQuery(typeof(WorldTime))) if (!tq.IsEmpty) now = tq.GetSingleton<WorldTime>().Seconds;
             using var raiders = q.ToComponentDataArray<Raider>(Allocator.Temp);
-            foreach (Raider r in raiders)
+            using var orcs = q.ToEntityArray(Allocator.Temp);
+            for (int i = 0; i < raiders.Length; i++)
             {
-                if (ViewSlice.HidesThingAt(r.Position.y) || !Sight.Sees(em, r.Position)) continue;
+                Raider r = raiders[i];
+                if (ViewSlice.HidesThingAt(r.Position.y) || !Sight.Sees(em, r.Position) || !Travel.Drawn(em, orcs[i], r.Position)) continue;
                 DrawOrc(r, now);
             }
         }

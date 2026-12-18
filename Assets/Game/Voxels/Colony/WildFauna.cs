@@ -126,7 +126,7 @@ namespace Hearth.Village
         {
             Villager who = em.GetComponentData<Villager>(v);
             return who.Profession == Profession.Trapper && !who.IsTrader && !who.Retired
-                && !em.HasComponent<Child>(v) && !em.HasComponent<Away>(v)
+                && !em.HasComponent<Child>(v) && !em.HasComponent<Away>(v) && !em.HasComponent<Travelling>(v)
                 && !em.HasComponent<KnockedOut>(v) && !em.HasComponent<Captive>(v)
                 && WorkRules.Allowed(who, rules, WorkKind.Trade);
         }
@@ -169,7 +169,7 @@ namespace Hearth.Village
     }
 
     [BurstCompile]
-    [WithNone(typeof(Away), typeof(Captive), typeof(KnockedOut))]
+    [WithNone(typeof(Away), typeof(Captive), typeof(KnockedOut), typeof(Travelling))]
     partial struct IndexVillagersJob : IJobEntity
     {
         public NativeParallelMultiHashMap<int2, FaunaContact>.ParallelWriter Grid;
@@ -414,7 +414,7 @@ namespace Hearth.Village
             using var villagers = people.ToEntityArray(Allocator.Temp);
             var nearby = new System.Collections.Generic.List<float3>();
             foreach (Entity v in villagers)
-                if (!em.GetComponentData<Villager>(v).IsTrader && !em.HasComponent<Away>(v) && !em.HasComponent<Captive>(v))
+                if (!em.GetComponentData<Villager>(v).IsTrader && !em.HasComponent<Away>(v) && !em.HasComponent<Captive>(v) && !em.HasComponent<Travelling>(v))
                     nearby.Add(em.GetComponentData<VillagerBody>(v).Position);
 
             int prey = 0;
@@ -510,7 +510,7 @@ namespace Hearth.Village
                 }
                 if (!lair.Found)
                     foreach (Entity v in villagers)
-                        if (!em.GetComponentData<Villager>(v).IsTrader && !em.HasComponent<Away>(v)
+                        if (!em.GetComponentData<Villager>(v).IsTrader && !em.HasComponent<Away>(v) && !em.HasComponent<Travelling>(v)
                             && math.distancesq(em.GetComponentData<VillagerBody>(v).Position, lair.Centre) <= FaunaRules.DenSeen * FaunaRules.DenSeen)
                         {
                             lair.Found = true;
@@ -596,13 +596,13 @@ namespace Hearth.Village
             float lone = FaunaRules.LoneFromBanner * FaunaRules.LoneFromBanner, alone = FaunaRules.AloneRadius * FaunaRules.AloneRadius;
             foreach (Entity v in villagers)
             {
-                if (em.GetComponentData<Villager>(v).IsTrader || em.HasComponent<Away>(v) || em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v)) continue;
+                if (em.GetComponentData<Villager>(v).IsTrader || em.HasComponent<Away>(v) || em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<Travelling>(v)) continue;
                 float3 at = em.GetComponentData<VillagerBody>(v).Position;
                 float d = math.distancesq(at.xz, den.xz);
                 if (d >= best || math.distancesq(at.xz, (float2)banner.xz) <= lone) continue;
                 bool company = false;
                 foreach (Entity o in villagers)
-                    if (o != v && !em.HasComponent<Away>(o) && math.distancesq(em.GetComponentData<VillagerBody>(o).Position, at) <= alone) { company = true; break; }
+                    if (o != v && !em.HasComponent<Away>(o) && !em.HasComponent<Travelling>(o) && math.distancesq(em.GetComponentData<VillagerBody>(o).Position, at) <= alone) { company = true; break; }
                 if (company) continue;
                 best = d; quarry = at; found = true;
             }
