@@ -36,6 +36,7 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 11 | [H2-5-seca-e-doenca.md](H2-5-seca-e-doenca.md) | A implementar (independente) |
 | 12 | [H2-6-milicia-engenheiro-e-expedicao.md](H2-6-milicia-engenheiro-e-expedicao.md) | A implementar (três partes: milícia depende de 6; engenheiro de 8; expedição de 0b) |
 | — | [HORIZONTE_2.md](HORIZONTE_2.md) | Lista prometido × entregue (referência); todas as especificações escritas |
+| — | [HORIZONTE_3.md](HORIZONTE_3.md) | Lista prometido × entregue (referência); especificações ainda não escritas |
 
 ## Decisões do Felipe ainda em aberto
 
