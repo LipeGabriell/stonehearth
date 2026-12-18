@@ -4,7 +4,7 @@ Levantamento feito a partir do código (`Assets/Game`). Valores de tempo: 1 dia 
 
 ## 1. Mundo
 
-### Geração (`Voxels/TerrainGenerator.cs`, versão 20)
+### Geração (`Voxels/TerrainGenerator.cs`, versão 21)
 - Determinística: cada voxel depende só de semente, versão e coordenadas.
 - Dois relevos: **Patamares** (platôs planos de 12/13 voxels separados por paredões) e **Natural** (teste; patamares 80–96% planos, degraus de 2).
 - Montanhas sobem para o interior: rocha nua a partir de y=56, neve a partir de y=81.
@@ -14,7 +14,11 @@ Levantamento feito a partir do código (`Assets/Game`). Valores de tempo: 1 dia 
 - Lagos em terreno plano (raio 5–15); cavernas em grade (`Karst.cs`, 72% por célula, 45% com claraboia, túneis entre elas, lagos no piso); bocas de caverna e vales em paredões.
 - Minérios (`Geology.cs`): carvão, cobre, ferro, ouro, estanho e prata em veios 2×2×2, por faixa de profundidade e riqueza regional.
 - Regiões de 64×64 voxels com nota 0–5 de caça e minério, bioma, % de terra e rocha (`Regions.cs`).
-- Tamanhos: Pequeno (24 colunas, 1 cidade vizinha), Médio (32, 2), Grande (44, 3).
+- Tamanhos (`WorldSize.cs`): Pequeno (96 colunas, 1 536 blocos de lado, 3 vilas vizinhas), Médio (144, 2 304, 5), Grande (192, 3 072, 7). Qualquer outra largura é **mundo de teste**: sem planta, gerador como antes da versão 21 (e o número de vilas e matilhas que a largura tinha: 24 colunas 1, 44 colunas 3, as outras 2).
+- **Planta do mundo** (`WorldPlan.cs`, `WorldPlanRules`), feita da semente antes do relevo, só nos três tamanhos: **berço** (raio 260/320/380, centro a até 10% do lado a partir do meio), **pântano**, **maciço gelado**, **floresta ancestral** e **vulcão** (com território do dragão), um em cada setor de 90° em volta do berço (giro e ordem sorteados; separação 450/620/800 entre eles), e as vilas vizinhas em dois anéis (2/3/4 perto, 1/2/3 longe; 350+ blocos entre vilas; nenhuma dentro de lugar especial nem do território do dragão). Lugar que não cabe (costa, borda) é puxado para dentro ao longo do raio ou troca de setor.
+- A planta empurra os campos, inteira dentro do raio e sumindo até 1,5 raio (cúbica); onde dois se sobrepõem vale o centro mais perto. Relevo antes da erosão: berço e floresta em morros baixos em volta da própria altura (sem paredão), pântano achatado 1–4 acima do mar, maciço erguido em cordilheira (70 + até 55). Clima: berço 0,5/0,55 (nunca frio nem deserto dentro dele), pântano umidade +0,5, maciço temperatura −0,5, floresta 0,5 e +0,3, vulcão +0,2 e −0,3. O cone do vulcão e os biomas e blocos novos ficam para o Horizonte 4.
+- Depois da erosão a planta é conferida (70% de cada lugar em terra; rio a até 200 do centro do berço; caminho por terra do berço à borda de cada lugar; maciço acima de 81; 60% do pântano abaixo de 4 acima do mar) e, se falha, refeita com subsemente (semente, tentativa) até 8 vezes; falhando as 8, fica a que falhou menos.
+- Cada região de 64 blocos sabe a que lugar da planta pertence (`Regions.PlaceOf`). O estandarte só pode ser fincado dentro do berço ("Fora do berço da vila."); a busca automática de lugar começa no centro do berço.
 
 ### Carga de áreas (`Colony/StreamAnchors.cs`)
 - Quem decide o que fica carregado é o jogo, por **âncoras**, não a câmera. Cada âncora mantém um quadrado de colunas (16×16 blocos) em volta de um centro: câmera (raio da vista: 4, 6, 9 ou 12; margem de +3 antes de descarregar), estandarte 4, cada aldeão presente 2 (não vale para quem está fora em jornada, cativo nem em viagem), acampamento orc 2 (enquanto não for limpo), posto avançado 3 (no máximo 3 por mundo), encontro 1. Tabela em `StreamRules`.
@@ -167,7 +171,8 @@ Ordem: (febre: comer perto ou cama) → comer → guardar carga → defender →
 
 ### Cidades vizinhas
 - As casas de uma vila vizinha são erguidas quando a área carrega, mesmo sem ninguém tê-la encontrado: basta levar a câmera até lá. Comércio, pedidos e crescimento só depois de uma expedição encontrá-la.
-- Pedravale (produz pedra e picareta; quer pão e tora), Ribeirão do Sol (grão e farinha; quer tora e mesa), Bosque Alto (tora e cadeira; quer pedra e pão). Só aparecem depois de uma expedição chegar perto.
+- Num mundo com planta, cada vila fica no seu lugar da planta e o tipo sai do terreno em volta (`TownKinds.cs`): **mineiros** (rocha ou serra: pedra e picareta; querem pão e tora), **lavradores** (rio em planície: grão e farinha; tora e mesa), **lenhadores** (mata fechada: tora e cadeira; pedra e pão), **pescadores** (mar a até 120 blocos: peixe e peixe assado; grão e machado, provisório), **pastores** (colinas com pasto: lã e pano; grão e machado, provisório). Tipo repetido só quando o terreno não permite outro. Os tipos de clima (frio, brejo, mata antiga) estão declarados e desligados até seus itens existirem. Nome sorteado da semente numa lista de 26, sem repetir. Vilas de perto começam com 30–70 pessoas e até 6 casas; as de longe com 50–110 e até 8.
+- Mundo de teste: Pedravale (produz pedra e picareta; quer pão e tora), Ribeirão do Sol (grão e farinha; quer tora e mesa), Bosque Alto (tora e cadeira; quer pedra e pão), em volta do estandarte. Só aparecem depois de uma expedição chegar perto.
 - Relação de −1 a 1 (começa 0,1, sobe 0,01/dia). Humor: desconfiados, cordiais, amigos.
 - Pedidos: 60% de chance por dia, 6–16 unidades, prazo de 2 dias, recompensa `valor×qtd×1,6+10`; atender dá +0,15 de relação; ignorar custa −0,08.
 - **Mercadores**: visita a cada 2,2 → 0,9 dia conforme a relação; entram a pé; 2º mercador após 3 visitas; cada item negociado soma amizade; com amizade ≥ 0,6 e 3 visitas o mercador pede para morar.

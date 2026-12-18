@@ -126,7 +126,28 @@ namespace Hearth.Voxels
 
         static WorldMap Create(ulong seed, int2 worldSizeInVoxels, Allocator allocator, int version, byte style, bool reliefOnly)
         {
-            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var made = new WorldMap[1];
+            IEnumerator<string> steps = Steps(seed, worldSizeInVoxels, allocator, version, style, reliefOnly, made);
+            while (steps.MoveNext()) { }
+            return made[0];
+        }
+
+        /// <summary>The stages of making a world map, in order (BASE-4: for the creation's progress).</summary>
+        public static readonly string[] Stages = { "planta", "relevo", "rios", "cavernas" };
+
+        /// <summary>
+        /// Make a world map a stage at a time: each step yields the index into <see cref="Stages"/>
+        /// of the stage about to run (the caller may show it and wait a frame); the finished map
+        /// is put in into[0] at the end. The same map as <see cref="Create(ulong, int2, Allocator, int, byte)"/>.
+        /// </summary>
+        public static IEnumerator<int> CreateInSteps(ulong seed, int2 worldSizeInVoxels, Allocator allocator, int version, byte style, WorldMap[] into)
+        {
+            IEnumerator<string> steps = Steps(seed, worldSizeInVoxels, allocator, version, style, false, into);
+            while (steps.MoveNext()) yield return System.Array.IndexOf(Stages, steps.Current);
+        }
+
+        static IEnumerator<string> Steps(ulong seed, int2 worldSizeInVoxels, Allocator allocator, int version, byte style, bool reliefOnly, WorldMap[] into)
+        {
             var times = new WorldMapTimes();
             int2 size = math.max(new int2(4), worldSizeInVoxels / CellSize);
             int n = size.x * size.y;
@@ -152,8 +173,10 @@ namespace Hearth.Voxels
             WorldSize planned = WorldSizes.OfVoxels(worldSizeInVoxels);
             int tries = planned == WorldSize.Test ? 1 : WorldPlanRules.MaxAttempts;
             int bestAttempt = 0, bestFailures = int.MaxValue;
+            yield return Stages[0];
             for (int attempt = 0; attempt < tries; attempt++)
             {
+                yield return Stages[1];
                 int failures = Relief(ref map, seed, seedOffset, planned, attempt, allocator, ref times);
                 map.PlanAttempts = attempt + 1;
                 if (failures == 0) { bestFailures = 0; break; }
@@ -164,13 +187,12 @@ namespace Hearth.Voxels
             map.PlanFailures = planned == WorldSize.Test ? 0 : bestFailures;
             if (reliefOnly)
             {
-                times.Total = clock.Elapsed.TotalMilliseconds;
-                times.Attempts = map.PlanAttempts;
-                WorldMapTimes.Last = times;
-                return map;
+                Finish(ref map, ref times, into);
+                yield break;
             }
 
-            double mark = clock.Elapsed.TotalMilliseconds;
+            yield return Stages[2];
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             new BuildRiverLevelsJob
             {
                 Height = map.Height,
@@ -187,8 +209,8 @@ namespace Hearth.Voxels
                 Drop = map.RiverDrop,
                 Near = map.RiverNear,
             }.Schedule().Complete();
-            times.Rivers = clock.Elapsed.TotalMilliseconds - mark;
-            mark = clock.Elapsed.TotalMilliseconds;
+            times.Rivers = clock.Elapsed.TotalMilliseconds;
+            clock.Restart();
             // The lakes, on the finished map (they keep away from its rivers).
             var lakes = new NativeList<Lake>(16, Allocator.TempJob);
             map.LakeAt = new NativeArray<short>(n, allocator);
@@ -201,14 +223,20 @@ namespace Hearth.Voxels
             }.Schedule().Complete();
             map.Lakes = new NativeArray<Lake>(lakes.AsArray(), allocator);
             lakes.Dispose();
-            times.Lakes = clock.Elapsed.TotalMilliseconds - mark;
-            mark = clock.Elapsed.TotalMilliseconds;
+            times.Lakes = clock.Elapsed.TotalMilliseconds;
+            yield return Stages[3];
+            clock.Restart();
             Karst.Build(ref map, seedOffset, allocator);
-            times.Caves = clock.Elapsed.TotalMilliseconds - mark;
-            times.Total = clock.Elapsed.TotalMilliseconds;
+            times.Caves = clock.Elapsed.TotalMilliseconds;
+            Finish(ref map, ref times, into);
+        }
+
+        static void Finish(ref WorldMap map, ref WorldMapTimes times, WorldMap[] into)
+        {
+            times.Total = times.Plan + times.Erosion + times.Check + times.Rivers + times.Lakes + times.Caves;
             times.Attempts = map.PlanAttempts;
             WorldMapTimes.Last = times;
-            return map;
+            into[0] = map;
         }
 
         /// <summary>One try of the relief: the plan of this attempt (none in a test world), the
@@ -592,14 +620,44 @@ namespace Hearth.Voxels
 
             KeepSeaOnTheCoast(order, closed);
 
+            // BASE-4: the swamp lies just above the sea; the fill below would raise it to the rim
+            // of its basin, so each flood first opens its way out (DrainSwamp).
+            int swamp = -1;
+            for (int k = 0; k < Plan.Length; k++)
+                if (Plan[k].Kind == PlaceKind.Swamp) swamp = Index(math.clamp(WorldMap.CellOf(Plan[k].Centre), 0, Size - 1));
+            var unfilled = new NativeArray<float>(swamp >= 0 ? n : 0, Allocator.Temp);
+
             for (int iteration = 0; ; iteration++)
             {
+                if (swamp >= 0) DrainSwamp(swamp, unfilled, heap, order, closed);
                 PriorityFlood(heap, order, closed);
                 Accumulate(order);
                 if (iteration == Iterations)
                     break;
                 StreamPowerErosion(order);
                 HillslopeDiffusion(scratch);
+            }
+        }
+
+        int Index(int2 cell) => cell.x + cell.y * Size.x;
+
+        /// <summary>
+        /// BASE-4: keep the swamp just above the sea. A trial fill finds the way its water would
+        /// spill to the sea (the lowest rim); the heights are put back and that way is cut down
+        /// from just under the swamp's top, falling a little each cell to the shore, so the fill
+        /// that follows no longer raises the swamp. Erosion then widens the cut into a valley.
+        /// </summary>
+        void DrainSwamp(int swamp, NativeArray<float> unfilled, NativeList<Node> heap, NativeList<int> order, NativeArray<bool> closed)
+        {
+            unfilled.CopyFrom(Height);
+            PriorityFlood(heap, order, closed);
+            Height.CopyFrom(unfilled);
+            float level = WorldMap.SeaLevel + WorldPlanRules.SwampHigh - WorldPlanRules.SwampOutletBelow;
+            for (int i = swamp, steps = 0; i >= 0 && steps < Height.Length; i = Downstream[i], steps++)
+            {
+                if (unfilled[i] < WorldMap.SeaLevel) break; // the sea
+                Height[i] = math.min(Height[i], level);
+                level = math.max(level - MinDrop * WorldPlanRules.SwampOutletFall, WorldMap.SeaLevel + 0.5f);
             }
         }
 

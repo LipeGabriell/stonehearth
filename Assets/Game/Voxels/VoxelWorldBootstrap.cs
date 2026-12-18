@@ -59,6 +59,24 @@ namespace Hearth.Voxels
         public static Entity CreateWorld(EntityManager em, VoxelWorldConfig config)
         {
             Validate(config);
+            int2 worldSize = config.WorldSizeInColumns * config.SubchunkSize.xz;
+            return CreateWorld(em, config, WorldMap.Create(config.Seed, worldSize, Allocator.Persistent, config.GeneratorVersion, config.TerrainStyle));
+        }
+
+        /// <summary>The world map of a config, a stage at a time (see WorldMap.CreateInSteps);
+        /// hand it to CreateWorld(em, config, map) when done.</summary>
+        public static System.Collections.Generic.IEnumerator<int> MakeMap(VoxelWorldConfig config, WorldMap[] into)
+        {
+            Validate(config);
+            return WorldMap.CreateInSteps(config.Seed, config.WorldSizeInColumns * config.SubchunkSize.xz, Allocator.Persistent,
+                config.GeneratorVersion, config.TerrainStyle, into);
+        }
+
+        /// <summary>Create the config singleton with a world map already made for it (persistent;
+        /// the world owns it from here).</summary>
+        public static Entity CreateWorld(EntityManager em, VoxelWorldConfig config, WorldMap map)
+        {
+            Validate(config);
             using (var query = em.CreateEntityQuery(typeof(VoxelWorldConfig)))
             {
                 if (!query.IsEmpty)
@@ -68,8 +86,7 @@ namespace Hearth.Voxels
             Entity entity = em.CreateEntity(typeof(VoxelWorldConfig), typeof(WorldMapData));
             em.SetName(entity, "VoxelWorldConfig");
             em.SetComponentData(entity, config);
-            int2 worldSize = config.WorldSizeInColumns * config.SubchunkSize.xz;
-            em.SetComponentData(entity, new WorldMapData { Map = WorldMap.Create(config.Seed, worldSize, Allocator.Persistent, config.GeneratorVersion, config.TerrainStyle) });
+            em.SetComponentData(entity, new WorldMapData { Map = map });
             return entity;
         }
 

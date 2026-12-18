@@ -152,7 +152,15 @@ namespace Hearth.Client
             EntityManager em = world.EntityManager;
             VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor((ulong)seed, _ui.ChosenWorldSize);
             config.TerrainStyle = AutoStartSeed.HasValue || ChooseBannerSeed.HasValue ? AutoStartStyle : _ui.ChosenStyle;
-            VoxelWorldBootstrap.CreateWorld(em, config);
+            // The map a stage at a time, saying which (BASE-4: planta, relevo, rios, cavernas).
+            var made = new WorldMap[1];
+            var stages = VoxelWorldBootstrap.MakeMap(config, made);
+            while (stages.MoveNext())
+            {
+                _ui.ShowLoading($"Gerando o mundo: {WorldMap.Stages[stages.Current]} ({stages.Current + 1} de {WorldMap.Stages.Length})");
+                yield return null;
+            }
+            VoxelWorldBootstrap.CreateWorld(em, config, made[0]);
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             KeepCameraInWorld(config);
 
