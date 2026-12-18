@@ -355,7 +355,8 @@ namespace Hearth.Voxels.Construction
 
         bool IsSupported(int3 voxel, ushort block)
         {
-            if (block == BlockIds.Ladder && BlockAt(voxel - new int3(0, 1, 0)) == BlockIds.Ladder) return true;
+            // A ladder stands on the rung below it or hangs from the one above (built down into a pit).
+            if (block == BlockIds.Ladder && (BlockAt(voxel - new int3(0, 1, 0)) == BlockIds.Ladder || HangsFromALadder(voxel))) return true;
             for (int d = 0; d < 6; d++)
                 if (IsStructural(voxel + VoxelMath.FaceDirections[d]))
                     return true;
@@ -364,6 +365,9 @@ namespace Hearth.Voxels.Construction
 
         /// <summary>Feet in voxel (c, f): something solid underneath and room for the body. Walls
         /// of the building are not a place to stand: nobody walks up there without scaffolding.</summary>
+        /// <summary>The rung right above is in place: a villager standing on it reaches down to this one.</summary>
+        bool HangsFromALadder(int3 voxel) => BlockAt(voxel + new int3(0, 1, 0)) == BlockIds.Ladder;
+
         bool IsStandable(int2 column, int feet)
         {
             var under = new int3(column.x, feet - 1, column.y);
@@ -379,6 +383,7 @@ namespace Hearth.Voxels.Construction
         /// feet, one below, ReachRadius columns away, and not inside the builder's own body.</summary>
         bool CanReach(int3 target)
         {
+            if (HangsFromALadder(target)) return true;
             int r = CharacterScale.ReachRadius;
             for (int dz = -r; dz <= r; dz++)
             for (int dx = -r; dx <= r; dx++)
@@ -625,6 +630,20 @@ namespace Hearth.Voxels.Construction
                 StandSpots(task.Voxel, spots);
                 result.Add((i, spots));
             }
+            // A ladder may only be reachable from its top (down into a pit): its highest rungs that
+            // can go in now are offered first, the lowest ones after them.
+            int fromTheTop = 0;
+            for (int i = tasks.Length - 1; i >= 0 && fromTheTop < 2; i--)
+            {
+                BuildTask task = tasks[i];
+                if (task.Done || (int)task.Stage != stage || task.Block != BlockIds.Ladder || reserved(task.Voxel)) continue;
+                if (IsSatisfied(task) || !IsSupported(task.Voxel, task.Block)) continue;
+                int already = result.FindIndex(c => c.Index == i);
+                if (already >= 0) result.RemoveAt(already);
+                var spots = new List<int3>();
+                StandSpots(task.Voxel, spots);
+                result.Insert(fromTheTop++, (i, spots));
+            }
         }
 
         /// <summary>Feet voxels from which a voxel of a site is within reach.</summary>
@@ -637,6 +656,7 @@ namespace Hearth.Voxels.Construction
         /// <summary>Feet voxels from which a voxel is within reach (see CanReach).</summary>
         public void StandSpots(int3 target, List<int3> spots)
         {
+            if (HangsFromALadder(target)) spots.Add(target + new int3(0, 1, 0));
             int r = CharacterScale.ReachRadius;
             for (int dz = -r; dz <= r; dz++)
             for (int dx = -r; dx <= r; dx++)

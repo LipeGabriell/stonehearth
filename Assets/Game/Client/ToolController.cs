@@ -217,7 +217,7 @@ namespace Hearth.Client
             Tool.Stairs => "Clique onde a escada começa; R gira. Sobe até a altura das paredes.",
             Tool.Place => "Clique para colocar. R gira. Os aldeões trazem o material e montam.",
             Tool.MovePart => "Clique num objeto pronto e depois no local para onde quer levá-lo.",
-            Tool.Ladder => "Clique na face de um paredão para pôr uma escada.",
+            Tool.Ladder => "Clique num paredão, ou na beirada de cima, para pôr uma escada.",
             Tool.Banner => "Clique em chão firme para fundar a vila.",
             Tool.Road => "Arraste no chão para abrir uma estrada de cascalho (1 pedra por bloco). Anda-se mais rápido nela.",
             Tool.PlantTree => "Clique no chão para marcar onde plantar uma muda (um fazendeiro experiente planta).",
@@ -747,13 +747,26 @@ namespace Hearth.Client
                 }
                 case Tool.Ladder:
                 {
-                    if (_hover.Normal.y != 0) return;
-                    // From the floor in front of the wall up to the wall's top.
+                    // From the floor in front of the wall up to the wall's top, however far either is.
                     VoxelReader reader = VoxelReader.Create(Em);
                     int3 bottom = feet;
-                    while (!reader.IsSolid(bottom - new int3(0, 1, 0)) && bottom.y > _hover.Voxel.y - 30) bottom.y--;
+                    if (_hover.Normal.y != 0)
+                    {
+                        // Clicked on top, at the brink: the ladder goes down the drop beside it.
+                        bool brink = false;
+                        foreach (int3 side in new[] { new int3(1, 0, 0), new int3(-1, 0, 0), new int3(0, 0, 1), new int3(0, 0, -1) })
+                        {
+                            int3 beside = _hover.Voxel + side;
+                            if (reader.IsSolid(beside) || reader.IsSolid(beside - new int3(0, 1, 0)) || reader.IsSolid(beside - new int3(0, 2, 0))) continue;
+                            bottom = beside;
+                            brink = true;
+                            break;
+                        }
+                        if (!brink) return;
+                    }
+                    while (!reader.IsSolid(bottom - new int3(0, 1, 0)) && reader.IsLoaded(bottom - new int3(0, 1, 0))) bottom.y--;
                     int3 top = _hover.Voxel;
-                    while (reader.IsSolid(top + new int3(0, 1, 0)) && top.y < _hover.Voxel.y + 30) top.y++;
+                    while (reader.IsSolid(top + new int3(0, 1, 0)) && reader.IsLoaded(top + new int3(0, 1, 0))) top.y++;
                     int height = top.y - bottom.y + 2;
                     for (int y = 0; y < height; y++)
                         Cubes.Draw(Matrix4x4.TRS((float3)(bottom + new int3(0, y, 0)) + 0.5f, Quaternion.identity, new Vector3(0.8f, 0.9f, 0.8f)), Cozy.Honey, false);
