@@ -229,7 +229,16 @@ namespace Hearth.Client
             // States worth a tag: in danger, ill, away, the mayor, retired, a title earned, a meal's lift.
             if (em.HasComponent<KnockedOut>(v)) Chip(Cozy.Chip("Caído", Cozy.ChipKind.Alarm, "icons/heart", Cozy.Creme), "Precisa de alguém que o levante.");
             if (em.HasComponent<Captive>(v)) Chip(Cozy.Chip("Levado pelos orcs", Cozy.ChipKind.Alarm), "Resgate em Defesa.");
-            if (em.HasComponent<Illness>(v)) Chip(Cozy.Chip("Resfriado", Cozy.ChipKind.Bad), "Anda e trabalha mais devagar até sarar.");
+            if (em.HasComponent<Illness>(v))
+            {
+                Illness ill = em.GetComponentData<Illness>(v);
+                double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+                if (ill.Kind == IllnessKind.Fever)
+                {
+                    Chip(Cozy.Chip("Febre", Cozy.ChipKind.Alarm), $"De cama, sem trabalhar. Faltam {Colds.TreatmentsLeft(ill, false)} tratamentos do curandeiro ({Colds.TreatmentsLeft(ill, true)} na enfermaria); sem tratamento, perde {Mathf.RoundToInt(IllnessRules.UntreatedLossPerDay * 100f)}% da vida por dia.");
+                }
+                else Chip(Cozy.Chip("Resfriado", Cozy.ChipKind.Bad), $"Anda e trabalha mais devagar; passa em {Mathf.Max(0f, (float)((ill.Until - now) / WorldTime.DayLength)):0.#} dias.");
+            }
             if (em.HasComponent<OutpostResident>(v)) Chip(Cozy.Chip("No posto", Cozy.ChipKind.Info, "icons/mapa"), "Volta quando for chamado pela vila.");
             else if (em.HasComponent<Away>(v)) Chip(Cozy.Chip("Em expedição", Cozy.ChipKind.Info, "icons/mapa"), "Fora da vila até o retorno do grupo.");
             if (Mayors.MayorId(em) == villager.Id) Chip(Cozy.Chip("Prefeito(a)", Cozy.ChipKind.Outline, "icons/crown", Cozy.Mel), "Representa a vila: todos se animam um pouco.");

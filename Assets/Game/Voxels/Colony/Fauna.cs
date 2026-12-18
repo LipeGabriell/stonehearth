@@ -48,12 +48,12 @@ namespace Hearth.Village
         }
 
         /// <summary>A day: each known region grows back a little toward its cap (one of each kind
-        /// every other day; deer only where two or more are left); and every third day deer move
-        /// from fuller regions to emptier neighbours.</summary>
+        /// every other day; deer only where two or more are left; none at all in a drought); and
+        /// every third day deer move from fuller regions to emptier neighbours.</summary>
         public static void Day(EntityManager em, Entity colony, int day)
         {
             if (!em.HasBuffer<FaunaPopulation>(colony)) return;
-            if (day % 2 == 0)
+            if (day % 2 == 0 && !WeatherRules.InDrought(em))
             {
                 DynamicBuffer<FaunaPopulation> all = em.GetBuffer<FaunaPopulation>(colony);
                 for (int i = 0; i < all.Length; i++)

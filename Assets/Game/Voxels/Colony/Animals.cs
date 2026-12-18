@@ -19,14 +19,33 @@ namespace Hearth.Village
         public AnimalKind Kind;
         public int Feed;
         public SurplusPolicy Policy;
-        /// <summary>First day the pen can produce again after an outbreak.</summary>
-        public int SickUntilDay;
+        /// <summary>An outbreak: no eggs, wool nor young until it is over.</summary>
+        public bool Sick;
+        /// <summary>Why it fell sick (PenCause): short of feed, over its cap, or caught from a pen near it.</summary>
+        public byte Cause;
+        /// <summary>The day it fell sick.</summary>
+        public int SickSince;
+        /// <summary>The day a keeper treated it with tea (it is well the next morning); 0: not treated.</summary>
+        public int TreatedDay;
+        /// <summary>Mornings in a row it has been fed and within its cap while sick.</summary>
+        public byte WellMornings;
 
         /// <summary>The most animals it keeps: one hen for every 4 cells, one sheep for every 8.</summary>
         public int Cap => math.max(1, Size.x * Size.y / (Kind == AnimalKind.Hen ? 4 : 8));
 
         public bool Contains(int3 cell) => cell.x >= Min.x && cell.x < Min.x + Size.x && cell.z >= Min.z && cell.z < Min.z + Size.y;
-        public bool IsSick(int day) => day < SickUntilDay;
+        public bool IsSick => Sick;
+
+        /// <summary>Days it has been sick, today included as the first.</summary>
+        public int DaysSick(int day) => Sick ? day - SickSince + 1 : 0;
+    }
+
+    /// <summary>Why a pen fell sick.</summary>
+    public static class PenCause
+    {
+        public const byte Hunger = 0, Crowding = 1, Contagion = 2;
+
+        public static string Name(byte cause) => cause == Crowding ? "aperto" : cause == Contagion ? "contágio" : "fome";
     }
 
     /// <summary>A farm animal: a light body that wanders inside its pen (simpler than a villager's).</summary>
@@ -63,57 +82,33 @@ namespace Hearth.Village
 
     /// <summary>Pens and their animals: wandering inside, a ration of grain each morning, an egg a
     /// day from each fed hen, slow young up to the cap. Nobody starves: unfed animals only stop
-    /// giving.</summary>
+    /// giving. A pen short of feed or over its cap falls sick; it passes to pens near it, and from
+    /// its fourth day untreated it loses an animal a day, until a keeper brings tea or it has been
+    /// fed and within its cap two mornings running.</summary>
     public static class Pens
     {
         public const float Speed = 1.2f;
         /// <summary>Days between young when the pen is fed and below its cap.</summary>
         public const int DaysPerYoung = 3;
-        public const int DaysToRecover = 3;
         /// <summary>The shortest and the longest side of a pen.</summary>
         public const int SmallestSide = 2, LongestSide = 16;
 
-        /// <summary>A resident healer can treat a pen using a ration of the herbal tea already made in the village.</summary>
-        public static bool Treat(EntityManager em, Entity pen, out string why)
+        /// <summary>A keeper has treated the pen with tea, beside it: well the next morning.</summary>
+        public static void Treated(EntityManager em, Entity pen, int day)
         {
-            int day = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day;
-            if (!em.Exists(pen) || !em.HasComponent<Pen>(pen) || !em.GetComponentData<Pen>(pen).IsSick(day))
-            {
-                why = "O cercado está saudável.";
-                return false;
-            }
-            using var query = em.CreateEntityQuery(new EntityQueryDesc
-            {
-                All = new[] { ComponentType.ReadOnly<Villager>() },
-                None = new[] { ComponentType.ReadOnly<Child>(), ComponentType.ReadOnly<Away>(), ComponentType.ReadOnly<Captive>(),
-                    ComponentType.ReadOnly<KnockedOut>(), ComponentType.ReadOnly<OutpostResident>() },
-            });
-            using var villagers = query.ToEntityArray(Allocator.Temp);
-            Entity healer = Entity.Null;
-            foreach (Entity entity in villagers)
-            {
-                Villager villager = em.GetComponentData<Villager>(entity);
-                if (villager.Profession != Profession.Healer || villager.IsTrader || villager.Retired) continue;
-                healer = entity;
-                break;
-            }
-            if (healer == Entity.Null)
-            {
-                why = "O tratamento precisa de um curandeiro na vila.";
-                return false;
-            }
-            if (!Trade.TakeFromStock(em, Item.HerbalTea, 1))
-            {
-                why = "Falta chá de ervas no estoque.";
-                return false;
-            }
-            Pen recovered = em.GetComponentData<Pen>(pen);
-            recovered.SickUntilDay = 0;
-            em.SetComponentData(pen, recovered);
-            Deeds.Add(em, healer, DeedKind.Treated);
-            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(healer).Name} tratou os animais do cercado com chá de ervas.", MessageKind.Work, recovered.Min, healer);
-            why = null;
-            return true;
+            if (!em.Exists(pen) || !em.HasComponent<Pen>(pen)) return;
+            Pen p = em.GetComponentData<Pen>(pen);
+            if (!p.Sick) return;
+            p.TreatedDay = day;
+            em.SetComponentData(pen, p);
+        }
+
+        static void Heal(ref Pen p)
+        {
+            p.Sick = false;
+            p.Cause = PenCause.Hunger;
+            p.TreatedDay = 0;
+            p.WellMornings = 0;
         }
 
         /// <summary>Open a pen. The first of each kind: a neighbour gives two animals to start with.</summary>
@@ -215,7 +210,7 @@ namespace Hearth.Village
             {
                 Pen p = em.GetComponentData<Pen>(pen);
                 int fed = 0, count = 0;
-                bool sick = p.IsSick(day);
+                bool sick = p.Sick;
                 using (var animals = aq.ToEntityArray(Allocator.Temp))
                     foreach (Entity e in animals)
                     {
@@ -240,16 +235,86 @@ namespace Hearth.Village
                         em.SetComponentData(e, a);
                     }
                 bool stressed = fed < count || count > p.Cap;
-                if (!sick && count >= 2 && stressed && (fed == 0 || math.hash(new int4(p.Min, day)) % 4 == 0))
+                if (sick)
+                {
+                    if (p.TreatedDay > 0 && day > p.TreatedDay) Heal(ref p); // treated yesterday: well today
+                    else
+                    {
+                        p.WellMornings = (byte)(stressed ? 0 : math.min(255, p.WellMornings + 1));
+                        if (p.WellMornings >= IllnessRules.PenWellMornings) Heal(ref p);
+                        else if (p.TreatedDay == 0)
+                        {
+                            int days = p.DaysSick(day);
+                            if (days == IllnessRules.PenWarnAfterDays + 1)
+                                Alerts.Warn(em, $"Um cercado está doente há {IllnessRules.PenWarnAfterDays} dias ({PenCause.Name(p.Cause)}). Sem chá, começa a perder animais.", p.Min);
+                            if (days > IllnessRules.PenDaysBeforeLosses && count > 0 && LoseOne(em, pen))
+                            {
+                                count--;
+                                ColonyLog.Post(em, p.Kind == AnimalKind.Hen ? "Uma galinha morreu da doença do cercado." : "Uma ovelha morreu da doença do cercado.", MessageKind.Danger, p.Min);
+                            }
+                        }
+                    }
+                    sick = p.Sick;
+                }
+                else if (count >= 2 && stressed && (fed == 0 || math.hash(new int4(p.Min, day)) % 4 == 0))
                 {
                     sick = true;
-                    p.SickUntilDay = day + DaysToRecover;
-                    ColonyLog.Post(em, "Os animais adoeceram num cercado. Garanta espaço e ração, ou peça tratamento a um curandeiro.", MessageKind.Danger, p.Min);
+                    FallSick(ref p, day, count > p.Cap ? PenCause.Crowding : PenCause.Hunger);
+                    ColonyLog.Post(em, "Os animais adoeceram num cercado. Garanta espaço e ração; o curandeiro ou o pastor trata com chá.", MessageKind.Danger, p.Min);
                 }
                 em.SetComponentData(pen, p);
                 // Young keep coming one past the cap: the shepherd sees to the surplus.
                 if (!sick && fed == count && count >= 2 && count <= p.Cap && day % DaysPerYoung == 0)
                     Add(em, pen, p.Kind, (uint)(day * 977 + pen.Index));
+            }
+            Spread(em, pens, day);
+        }
+
+        static void FallSick(ref Pen p, int day, byte cause)
+        {
+            p.Sick = true;
+            p.Cause = cause;
+            p.SickSince = day;
+            p.TreatedDay = 0;
+            p.WellMornings = 0;
+        }
+
+        /// <summary>One animal of the pen dies.</summary>
+        static bool LoseOne(EntityManager em, Entity pen)
+        {
+            using var q = em.CreateEntityQuery(typeof(Animal));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity a in all)
+                if (em.GetComponentData<Animal>(a).Pen == pen) { em.DestroyEntity(a); return true; }
+            return false;
+        }
+
+        /// <summary>Blocks between two pens' fences (0: touching).</summary>
+        public static int Gap(in Pen a, in Pen b)
+        {
+            int dx = math.max(0, math.max(b.Min.x - (a.Min.x + a.Size.x), a.Min.x - (b.Min.x + b.Size.x)));
+            int dz = math.max(0, math.max(b.Min.z - (a.Min.z + a.Size.y), a.Min.z - (b.Min.z + b.Size.y)));
+            return math.max(dx, dz);
+        }
+
+        /// <summary>Each pen sick since before today may pass it to a well one near it (of two animals or more).</summary>
+        static void Spread(EntityManager em, NativeArray<Entity> pens, int day)
+        {
+            foreach (Entity from in pens)
+            {
+                if (!em.Exists(from)) continue;
+                Pen source = em.GetComponentData<Pen>(from);
+                if (!source.Sick || source.SickSince >= day) continue;
+                foreach (Entity to in pens)
+                {
+                    if (to == from || !em.Exists(to)) continue;
+                    Pen target = em.GetComponentData<Pen>(to);
+                    if (target.Sick || Gap(source, target) > IllnessRules.PenSpreadReach || Count(em, to) < 2) continue;
+                    if ((math.hash(new int4(target.Min.xz, from.Index, day)) & 0xFFFF) / 65535f >= IllnessRules.PenSpreadChance) continue;
+                    FallSick(ref target, day, PenCause.Contagion);
+                    em.SetComponentData(to, target);
+                    ColonyLog.Post(em, "A doença passou para um cercado vizinho.", MessageKind.Danger, target.Min);
+                }
             }
         }
     }

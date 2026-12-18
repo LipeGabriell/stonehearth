@@ -44,8 +44,8 @@ namespace Hearth.Client
             ObjectIdentity("Campo de " + Crops.Name(f.Crop).ToLowerInvariant(), cropPortrait, $"{size} quadrados");
             Add(Cozy.Text($"{growing} crescendo  ·  {ripe} para colher", 14f, Cozy.Creme));
             if (dry > 0)
-                Add(Cozy.Text($"Sem água · {dry} de {growing}. O fazendeiro busca água na margem. Um canal ao lado dispensa a rega.",12f,Cozy.Mel));
-            else if (watered > 0 || (growing > 0 && WeatherSystem.Of(em).Kind == WeatherKind.Drought))
+                Add(Cozy.Text($"Sem água · {dry} de {growing}. O fazendeiro busca água na margem ou no poço. Um canal ao lado dispensa a rega.",12f,Cozy.Mel));
+            else if (watered > 0 || (growing > 0 && WeatherSystem.Of(em).Drought))
                 Add(Cozy.Text("Irrigação em dia",12f,Cozy.Broto));
             var crops = Cozy.Row(0);
             crops.style.flexWrap = Wrap.Wrap;

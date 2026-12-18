@@ -3913,15 +3913,12 @@ namespace Hearth.Voxels.Tests
         public void SummerDrought_ForecastShowsSeveralDryDaysAndIrrigationPreservesGrowth(int extraFields)
         {
             double summer = WorldTime.DaysPerSeason * (double)WorldTime.DayLength;
-            var weather = new Weather { Until = summer, Seed = 7u };
-            WeatherSystem.Advance(ref weather, summer);
-            Assert.AreEqual(WeatherKind.Drought, weather.Kind);
-            Assert.GreaterOrEqual(weather.Until - summer, 3 * WorldTime.DayLength);
-            var forecast = new WeatherKind[3];
-            WeatherSystem.Forecast(weather, summer, forecast);
-            foreach (WeatherKind day in forecast) Assert.AreEqual(WeatherKind.Drought, day);
-            WeatherSystem.Advance(ref weather, weather.Until);
-            Assert.IsTrue(weather.Raining, "rain ends the drought");
+            // A drought comes of dry days, not of the calendar: the forecast sees it coming.
+            var weather = new Weather { Until = summer + 10 * WorldTime.DayLength, Seed = 7u, Dryness = 50f };
+            var dryness = new float[3];
+            Assert.AreEqual(0, WeatherSystem.ForecastDryness(weather, summer, dryness), "a dry summer day takes it over the line today");
+            Assert.AreEqual(62f, dryness[0], 1e-4f);
+            Assert.Greater(dryness[2], dryness[1]);
 
             _em.SetComponentData(Colony.Ensure(_em), new WorldTime { Seconds = summer });
             Villager(new int3(20, Floor, 20));

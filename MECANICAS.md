@@ -36,13 +36,15 @@ Levantamento feito a partir do código (`Assets/Game`). Valores de tempo: 1 dia 
 
 ### Água (`WaterSimulationSystem.cs`)
 - Autômato celular, 64 unidades por voxel, 8 passos/s; cai primeiro, depois reparte com vizinhos laterais. Sem correnteza em canal plano.
-- Cada cabeça de rio é uma fonte (4 unidades/passo).
+- Cada cabeça de rio é uma fonte (4 unidades/passo). Toda fonte (rio e represa) corre a `1 − 0,7×(Secura − 40)/60` da vazão, entre 100% e 30%; água parada não evapora.
 - **Represas** (`RiverDams.cs`): fechar o canal de margem a margem cria uma fonte a montante e a água sobe até a crista; cavar a represa desfaz.
 - Queda d'água alimenta rodas d'água. Não há persistência da água movida além do que `WaterKeep.cs` registra.
 
 ### Clima e ambiente
 - Estações: primavera, verão, outono, inverno; noite começa às 21h/22h/20h/19h conforme a estação. Crescimento: inverno 0, outono 0,8.
 - Clima: limpo, chuva, tempestade (30% dos dias molhados), neve (inverno), neblina, vento forte; previsão dos próximos dias. Crescimento das plantas ×1,5 na chuva, ×0,7 após 3+ dias secos.
+- **Seca** (`Weather.cs`, `WeatherRules`): Secura do mundo (0–100, começa em 20). Ao fim de cada dia: sem chuva +8 (verão +12), chuva −25, tempestade −40, neve −10. Seca de 60 até cair abaixo de 40; não há mais seca de calendário. Na seca: lavoura sem água viva ao lado nem rega do dia cresce ×0,4; fontes mais fracas (roda d'água rende menos); coelhos e cervos não nascem. Aviso com pausa no começo da seca; a dica da previsão mostra a Secura dos próximos 3 dias e o dia previsto da seca.
+- **Poço** (6 pedras + 1 tora, 1 bloco; quem ergue é o artesão de pedra): fonte de rega à mão em qualquer lugar; balde em 6 s, 12 s na seca; não alimenta canal nem roda. Modelo provisório: o baú de pedra.
 - Vento com direção da semente e rajadas; move árvores, plantas e moinhos.
 - Tempestade manda quem está ao ar livre se abrigar. Chuva sem teto pode dar resfriado.
 - Visuais: sol/lua, nuvens com sombra, chuva/neve em GPU, raios com trovão sintetizado, fogueira, vaga-lumes, fumaça de chaminé, coelhos e cervos ambientais.
@@ -95,7 +97,9 @@ Levantamento feito a partir do código (`Assets/Game`). Valores de tempo: 1 dia 
 ### Necessidades e vida
 - Comida cai 1,1/dia, energia 0,9/dia, sono recupera 3,2/dia. Refeições às 7–8h, 12–13h e 19–20h; lanche se a obra está a 40+ células do estoque.
 - Vida cai 0,6/dia com fome ou exaustão e regenera 0,5/dia; abaixo de 0,35 o aldeão fica fraco (trabalho ×0,6). Ninguém morre de fome.
-- Resfriado (chuva sem teto, 0,03/h): 2 dias, trabalho ×0,85; chá cura na hora; enfermaria cura ×2.
+- **Doença** (`Health.cs`, `IllnessRules`). Resfriado (chuva sem teto, 0,03/h): 2 dias, trabalho ×0,85, passo ×0,9; chá cura na hora; enfermaria cura ×2. Passa a quem está a até 3 blocos sob teto (5%/h); quem está deitado em cama de enfermaria não passa. Resfriado que acaba sem chá e sem nenhuma noite em cama: 25% de virar febre.
+- Febre: não trabalha, fica de cama (enfermaria, senão a própria, senão o chão); come só se houver comida a até 10 blocos; não regenera vida. Passa como o resfriado, a 2%/h. O curandeiro leva 1 chá e trata ao lado da cama (10 s, uma vez por dia); 3 tratamentos curam, 2 em cama de enfermaria. Sem curandeiro (ou com ele de febre), qualquer morador trata, em 30 s, valendo meio. Cada dia sem tratamento: −10% de vida; a 0, morre. Com todos de febre, o que tem mais vida levanta para tratar e comer. Aviso com pausa no primeiro caso.
+- Imunidade: 6 dias depois do resfriado, 10 depois da febre. Chá entra sozinho na fila (até 2 no estoque) enquanto houver doente ou cercado doente. Mascates e viajantes não pegam nem passam.
 
 ### Humor
 - `0,5 + Σ pensamentos/100`, entre 0,2 e 1; faixas Triste, Desanimado, Contente, Alegre, Radiante.
@@ -113,7 +117,7 @@ Levantamento feito a partir do código (`Assets/Game`). Valores de tempo: 1 dia 
 - Mapa de ilhas por subchunk responde "sem caminho" antes de buscar; aldeão perdido volta ao estandarte.
 
 ### Decisão (`VillagerJobs.cs`)
-Ordem: comer → guardar carga → defender → dormir → abrigar → ajudar caído → chá → criança/aposentado → lanche → ofício e ferramenta → lanterna → fabricar → cortar → minerar → tarefas do ofício → construir → colher → carregar → reabastecer → barraca → treinar → lazer → vagar.
+Ordem: (febre: comer perto ou cama) → comer → guardar carga → defender → dormir → abrigar → ajudar caído → tratar febre → chá → criança/aposentado → lanche → ofício e ferramenta → lanterna → fabricar → cortar → minerar → tarefas do ofício → construir → colher → carregar → reabastecer → barraca → treinar → lazer → vagar.
 
 ### Ofícios (18, além do trabalhador)
 - Raiz: **Trabalhador** (corta, minera, constrói, carrega).
@@ -126,9 +130,9 @@ Ordem: comer → guardar carga → defender → dormir → abrigar → ajudar ca
 - **Aposentadoria**: só especialista; cada aposentado dá +5% de trabalho aos ativos do ofício, até +30%.
 - Atividades:
   - Fazendeiro: arar → plantar → colher (trigo 1,25 dia, cenoura/nabo 1, milho 1,75, abóbora 2,5, linho/flor de tinta 1,5; estação favorita ×1,5; inverno só colhe), mel, ração das galinhas, plantar árvores.
-  - Pastor: tosa (2 lã) e alimenta ovelhas. Caçador: armadilhas a cada 60 s (50% de pegar; soltar, adotar ou carne).
+  - Pastor: trata cercado doente, tosa (2 lã) e alimenta ovelhas. Caçador: armadilhas a cada 60 s (50% de pegar; soltar, adotar ou carne).
   - Pescador: peixe a cada 20–40 s, até 6 por ponto por dia.
-  - Curandeiro: ervas (3 por moita de frutinhas) e cura caídos em 2 s (outros levam 5 s; atadura permite a qualquer um).
+  - Curandeiro: ervas (3 por moita de frutinhas) e cura caídos em 2 s (outros levam 5 s; atadura permite a qualquer um); trata febre ao lado da cama e cercado doente, com chá.
   - Bardo: toca 30 s na fogueira, pausa de 90 s; ouvintes a 8 blocos ganham humor e passo.
   - Cartógrafo: expedições. Engenheiro de cerco: balistas e catapultas.
 - Qualidade de móveis por nível: iniciante 5% fina; experiente 5% excelente/25% fina; especialista 3% obra-prima/15% excelente/40% fina (valor ×1,5/×2/×3).
@@ -140,8 +144,9 @@ Ordem: comer → guardar carga → defender → dormir → abrigar → ajudar ca
 - **Ferraria**: forja + bigorna a até 6 blocos (aquece 30%, molda 55%, tempera 15%); fundição: 2 minérios + 1 tora → 1 barra; bronze = cobre + estanho. Espada exige ferreiro nível 2.
 - **Estrago** por dia: peixe/carne 0,34; frutinhas 0,25; maçã/laranja/ovo 0,2; pão 0,04; grão e farinha não estragam. Baú/caixa ×0,25; potes reduzem; ratos ×1,2.
 - **Criação**: pasto (1 ovelha por 8 células) e galinheiro (1 galinha por 4); ração diária, ovos, lã, filhotes a cada 3 dias; excedente vende (18/6 moedas), abate (carne) ou solta; amizade com o tratador.
+- **Doença de rebanho**: cercado de 2+ animais sem ração ou acima do teto adoece (sem ovos, lã nem crias); passa a outro cercado a até 6 blocos (20% por dia). O curandeiro ou o pastor leva 1 chá até o cercado (20 s): sara na manhã seguinte. Sem chá, a partir do 4º dia morre 1 animal por dia, até tratar ou até 2 manhãs seguidas alimentado e dentro do teto. Aviso com pausa no 2º dia. Não há mais botão de tratar.
 - **Colmeias**: `min(2, flores/6)` favos por dia (flores em raio 8), até 3 favos; cada favo = 1 mel + 1 cera.
-- **Fauna selvagem**: coelhos e cervos por região repõem +1 a cada 2 dias; cervo só nasce onde restam 2 ou mais. A cada 3 dias, região com mais da metade do teto de cervos manda 1 ou 2 para a vizinha (lados) com menos; região zerada só se recupera assim.
+- **Fauna selvagem**: coelhos e cervos por região repõem +1 a cada 2 dias (nada na seca); cervo só nasce onde restam 2 ou mais. A cada 3 dias, região com mais da metade do teto de cervos manda 1 ou 2 para a vizinha (lados) com menos; região zerada só se recupera assim.
 - **Predadores** (`Predators.cs`, `FaunaRules`): tocas escolhidas pelo gerador no começo do mundo. Matilhas: 1/2/3 por tamanho de mundo, em mata a 60+ blocos do estandarte e 50+ de outra toca e do acampamento orc; começam com 3 lobos, teto 5, +1 a cada 3 dias se o território (45 blocos) tiver 4+ presas. A matilha come 1 presa por dia do território (`Fauna.Take`); sem comer, fica faminta; de noite uiva (uma linha no log com a direção, uma vez por noite) e sai, até 90 da toca, atrás do rebanho fora de cercado fechado mais perto ou, sem ele, de morador sozinho (ninguém a 8 blocos) a mais de 20 blocos do estandarte; cercado fechado não é alvo. Animal de rebanho morto conta como a refeição do dia. Sem alvo, fica no território e, a cada 3 noites famintas assim, perde 1 lobo, até sobrarem 2. Volta ao território de dia. Alimentada, descansa na toca à noite. Lobo morto ou domado sai da conta; toca vazia recebe matilha nova de 3 em 10 a 15 dias. Ursos: 1 (2 no mundo grande), em mata fechada ou serra a 80+ blocos, nunca saem de 30 blocos da toca; morto, outro em 15 a 20 dias. Lobos e ursos só ganham corpo com a área da toca (ou, de noite, do alvo) carregada; a conta roda sempre. Toca construída por cima muda para o ponto válido mais perto à noite. Toca achada por aldeão (22 blocos) vira marcador no mapa (L/U); a ficha do lobo mostra "Matilha de N" e "faminta".
 - **Gastos**: festival (80 moedas + comida, +0,15 de humor), mestre visitante (120), encomenda rara, monumentos (estátua 150, fonte 100).
 - **Feitos** (`Deeds.cs`): 9 contadores (derrubou, minerou, construiu, fabricou, colheu, coletou, pescou, venceu, tratou) dão títulos.

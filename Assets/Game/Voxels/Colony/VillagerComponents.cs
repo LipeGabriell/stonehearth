@@ -376,6 +376,10 @@ namespace Hearth.Village
         WaterField,
         /// <summary>At a siege engine, as its crew, while a raid or the alert lasts.</summary>
         Operate,
+        /// <summary>Taking herbal tea to someone with a fever and treating them beside their bed (Entity them).</summary>
+        TreatPatient,
+        /// <summary>Taking herbal tea to a sick pen and treating its animals (Entity the pen).</summary>
+        TreatPen,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to
@@ -857,6 +861,12 @@ namespace Hearth.Village
         }
     }
 
+    /// <summary>What a well takes.</summary>
+    public static class WellCost
+    {
+        public const int Stone = 6, Logs = 1;
+    }
+
     public static class ObjectCosts
     {
         /// <summary>What villagers must bring to build a placed object (Stonehearth's measure: one
@@ -896,6 +906,7 @@ namespace Hearth.Village
             PartKind.Shrine => Cost(Item.StoneBrick, 12, Item.Log, 2),
             PartKind.LampPost => Cost(Item.LampPost, 1),
             PartKind.Beehive => Cost(Item.Log, 1, Item.Grain, 1),
+            PartKind.Well => Cost(Item.Stone, WellCost.Stone, Item.Log, WellCost.Logs), // stone first: the mason builds it
             PartKind.Fence => Cost(Item.Log, 1),
             PartKind.Gate => Cost(Item.Log, 1),
             PartKind.Trap => Cost(Item.Log, 1, Item.Snare, 1),

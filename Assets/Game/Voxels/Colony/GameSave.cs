@@ -67,6 +67,8 @@ namespace Hearth.Village
             public bool retired, lantern, ironSword;
             public bool ironPickaxe, ironAxe;
             public float illness; public double illUntil;
+            /// <summary>The illness: kind, treatments (in halves), last treated and last reckoned day, bed and tea this cold; immune until.</summary>
+            public int illKind, illHalfTreatments, illTreatedDay, illCountedDay; public bool illSleptInBed, illHadTea; public double immuneUntil;
             public int partner, happyDays, children; public float childAge = -1f;
             public bool helmet, vest; public double knockedUntil; public float knockedFinishing;
             public double awayUntil; public int awayX, awayZ; public V3 awayGate; public bool awayRescue, awayClearCamp; public int towardX, towardZ;
@@ -164,6 +166,8 @@ namespace Hearth.Village
             public int unlockFlags, foraged;
             public bool raining; public double weatherUntil; public uint weatherSeed;
             public bool stormy; public double lastRainEnd; public int weatherKind;
+            /// <summary>The world's dryness and drought, and the wettest weather of the day being counted.</summary>
+            public float dryness; public bool drought; public int wetToday, dayCounted;
             /// <summary>Caves already announced, as x,z pairs of their feature cells.</summary>
             public List<int> cavesFound = new List<int>();
             /// <summary>Defence: difficulty, stance, rally, alert; the orc camp and a raid on its way.</summary>
@@ -277,6 +281,10 @@ namespace Hearth.Village
                 stormy = em.HasComponent<Weather>(colony) && em.GetComponentData<Weather>(colony).Heavy,
                 lastRainEnd = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony).LastRainEnd : 0,
                 weatherKind = em.HasComponent<Weather>(colony) ? (int)em.GetComponentData<Weather>(colony).Kind : 0,
+                dryness = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony).Dryness : 0f,
+                drought = em.HasComponent<Weather>(colony) && em.GetComponentData<Weather>(colony).Drought,
+                wetToday = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony).WetToday : 0,
+                dayCounted = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony).DayCounted : 0,
                 cavesFound = CavesOf(em, colony),
                 planted = PlantedOf(em, colony),
                 fauna = FaunaOf(em, colony),
@@ -448,7 +456,14 @@ namespace Hearth.Village
                 vd.retired = v.Retired;
                 vd.lantern = v.Lantern;
                 vd.ironSword = v.IronSword;
-                if (em.HasComponent<Illness>(e)) { vd.illness = em.GetComponentData<Illness>(e).Severity; vd.illUntil = em.GetComponentData<Illness>(e).Until; }
+                if (em.HasComponent<Illness>(e))
+                {
+                    Illness ill = em.GetComponentData<Illness>(e);
+                    vd.illness = ill.Severity; vd.illUntil = ill.Until; vd.illKind = (int)ill.Kind;
+                    vd.illHalfTreatments = ill.HalfTreatments; vd.illTreatedDay = ill.TreatedDay; vd.illCountedDay = ill.CountedDay;
+                    vd.illSleptInBed = ill.SleptInBed; vd.illHadTea = ill.HadTea;
+                }
+                if (em.HasComponent<Immunity>(e)) vd.immuneUntil = em.GetComponentData<Immunity>(e).Until;
                 if (em.HasComponent<Family>(e)) { Family f = em.GetComponentData<Family>(e); vd.partner = f.PartnerId; vd.happyDays = f.HappyDays; vd.children = f.Children; }
                 vd.childAge = em.HasComponent<Child>(e) ? em.GetComponentData<Child>(e).AgeDays : -1f;
                 if (em.HasComponent<Equipment>(e)) { vd.helmet = em.GetComponentData<Equipment>(e).Helmet; vd.vest = em.GetComponentData<Equipment>(e).Vest; }
@@ -741,7 +756,7 @@ namespace Hearth.Village
                     Pen p = em.GetComponentData<Pen>(pen);
                     p.Feed = pd.feed;
                     p.Policy = (SurplusPolicy)pd.policy;
-                    p.SickUntilDay = pd.sickUntilDay;
+                    p.Sick = pd.sick; p.Cause = (byte)pd.cause; p.SickSince = pd.sickSince; p.TreatedDay = pd.treatedDay; p.WellMornings = (byte)pd.wellMornings;
                     em.SetComponentData(pen, p);
                     for (int i = 0; i < pd.animals; i++)
                     {
@@ -790,12 +805,16 @@ namespace Hearth.Village
                 for (int i = 0; i + 1 < dto.cavesFound.Count; i += 2)
                     caves.Add(new CaveFound { Cell = new int2(dto.cavesFound[i], dto.cavesFound[i + 1]) });
             }
-            if (dto.weatherUntil > 0)
+            if (dto.weatherUntil > 0 || dto.dryness > 0f || dto.drought)
+            {
                 em.AddComponentData(colony, new Weather
                 {
                     Raining = dto.raining, Heavy = dto.stormy, LastRainEnd = dto.lastRainEnd, Until = dto.weatherUntil, Seed = dto.weatherSeed,
                     Kind = dto.weatherKind != 0 ? (WeatherKind)dto.weatherKind : dto.stormy ? WeatherKind.Storm : dto.raining ? WeatherKind.Rain : WeatherKind.Clear,
+                    Dryness = dto.dryness, Drought = dto.drought, WetToday = (byte)dto.wetToday, DayCounted = dto.dayCounted,
                 });
+                WeatherRules.ApplyToSprings(em, dto.dryness);
+            }
             em.SetComponentData(colony, new ColonyClock
             {
                 TimeScale = dto.timeScale,
@@ -938,7 +957,13 @@ namespace Hearth.Village
                 villager.Lantern = v.lantern;
                 villager.IronSword = v.ironSword && Professions.BetterWeapon(savedProfession, v.experience, out _);
                 em.SetComponentData(e, villager);
-                if (v.illness > 0f) em.AddComponentData(e, new Illness { Severity = v.illness, Until = v.illUntil });
+                if (v.illness > 0f)
+                    em.AddComponentData(e, new Illness
+                    {
+                        Severity = v.illness, Until = v.illUntil, Kind = (IllnessKind)v.illKind, HalfTreatments = (byte)v.illHalfTreatments,
+                        TreatedDay = v.illTreatedDay, CountedDay = v.illCountedDay, SleptInBed = v.illSleptInBed, HadTea = v.illHadTea,
+                    });
+                if (v.immuneUntil > 0) em.AddComponentData(e, new Immunity { Until = v.immuneUntil });
                 if (v.partner != 0) em.AddComponentData(e, new Family { PartnerId = v.partner, HappyDays = v.happyDays, Children = v.children });
                 if (v.childAge >= 0f) em.AddComponentData(e, new Child { AgeDays = v.childAge });
                 if (v.helmet || v.vest) em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest });
@@ -1294,7 +1319,12 @@ namespace Hearth.Village
             return list;
         }
 
-        [Serializable] public class PenDto { public V3 min; public int sx, sz, kind, feed, policy, animals, sickUntilDay; public List<float> wool = new List<float>(); }
+        [Serializable] public class PenDto
+        {
+            public V3 min; public int sx, sz, kind, feed, policy, animals; public List<float> wool = new List<float>();
+            /// <summary>An outbreak: why, since when, treated on which day, mornings well in a row.</summary>
+            public bool sick; public int cause, sickSince, treatedDay, wellMornings;
+        }
 
         static List<PenDto> PensOf(EntityManager em)
         {
@@ -1307,7 +1337,7 @@ namespace Hearth.Village
             {
                 Pen p = em.GetComponentData<Pen>(e);
                 var pd = new PenDto { min = new V3(p.Min), sx = p.Size.x, sz = p.Size.y, kind = (int)p.Kind, feed = p.Feed,
-                    policy = (int)p.Policy, sickUntilDay = p.SickUntilDay };
+                    policy = (int)p.Policy, sick = p.Sick, cause = p.Cause, sickSince = p.SickSince, treatedDay = p.TreatedDay, wellMornings = p.WellMornings };
                 foreach (Animal a in animals)
                     if (a.Pen == e) { pd.animals++; pd.wool.Add(a.Wool); }
                 list.Add(pd);

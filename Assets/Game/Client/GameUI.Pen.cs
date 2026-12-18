@@ -53,8 +53,7 @@ namespace Hearth.Client
             }
             Animal a = em.GetComponentData<Animal>(_animal);
             bool hen = a.Kind == AnimalKind.Hen;
-            bool sick = em.Exists(a.Pen) && em.HasComponent<Pen>(a.Pen)
-                && em.GetComponentData<Pen>(a.Pen).IsSick(em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day);
+            bool sick = em.Exists(a.Pen) && em.HasComponent<Pen>(a.Pen) && em.GetComponentData<Pen>(a.Pen).IsSick;
             ObjectIdentity(hen ? "Galinha" : "Ovelha", AnimalPortrait(hen ? "chicken" : "sheep"),
                 sick ? "Doente" : a.Fed ? "Comeu hoje" : "Sem ração hoje", danger: sick || !a.Fed);
             if (!hen)
@@ -267,7 +266,7 @@ namespace Hearth.Client
                 int animals = Pens.Count(em, _pen);
                 Entity pen = _pen;
                 int day = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day;
-                bool sick = p.IsSick(day);
+                bool sick = p.IsSick;
                 ObjectIdentity(hens ? "Galinheiro" : "Pasto", SheetIcon(hens ? "icons/galinha" : "icons/ovelha"),
                     $"{animals}/{p.Cap} {(hens ? "galinhas" : "ovelhas")}" + (sick ? " · Doença no cercado" : ""), danger: sick);
                 var feed = Cozy.Txt($"{p.Size.x} × {p.Size.y} · {ItemCatalog.CountName(Item.Grain, p.Feed)} no cocho", 13f, Cozy.CremeSuave);
@@ -278,19 +277,10 @@ namespace Hearth.Client
                 Add(feed);
                 if (sick)
                 {
-                    var care = Cozy.Row(6);
-                    care.style.flexWrap = Wrap.Wrap;
-                    care.style.alignItems = Align.Center;
-                    care.Add(Cozy.Txt($"Produção e reprodução em pausa até o dia {p.SickUntilDay}.", 12f, Cozy.Telha, wrap: true));
-                    Button treat = Cozy.Btn("Tratar com chá", () =>
-                    {
-                        if (!Pens.Treat(Em, pen, out string why) && ToolController.Instance != null)
-                            ToolController.Instance.Message = why;
-                        RenderWindow();
-                    }, Cozy.BtnKind.Secondary, small: true);
-                    treat.tooltip = "Um curandeiro usa um chá de ervas do estoque para tratar o cercado.";
-                    care.Add(treat);
-                    Add(care);
+                    string state = p.TreatedDay > 0 ? "Tratado com chá: sara amanhã."
+                        : $"Doente há {p.DaysSick(day)} {(p.DaysSick(day) == 1 ? "dia" : "dias")} ({PenCause.Name(p.Cause)}). Sem ovos, lã nem crias; "
+                          + $"a partir do {IllnessRules.PenDaysBeforeLosses + 1}º dia sem chá, morre um animal por dia.";
+                    Add(Cozy.Txt(state, 12f, Cozy.Telha, wrap: true));
                 }
                 var policy = Cozy.Row(4);
                 policy.style.marginTop = 10;

@@ -121,33 +121,41 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void AilingFlockNeedsCareBeforeProductionResumes()
+        public void AilingFlock_GivesNothing_UntilTreated_OrFedAndRoomyTwoMorningsRunning()
         {
             using var world = new World("Ailing flock");
             EntityManager em = world.EntityManager;
-            Entity colony = Colony.Ensure(em);
-            Entity pen = Pens.Create(em, new int3(0, 5, 0), new int2(4, 4), AnimalKind.Sheep);
+            Colony.Ensure(em);
+            Entity pen = Pens.Create(em, new int3(0, 5, 0), new int2(6, 6), AnimalKind.Sheep); // room for four
             Entity sheep = Pens.Add(em, pen, AnimalKind.Sheep, 1);
             Pens.Add(em, pen, AnimalKind.Sheep, 2);
             Pens.Morning(em, 1);
-            Pen state = em.GetComponentData<Pen>(pen);
-            Assert.IsTrue(state.IsSick(2), "leaving the whole flock without feed triggers an outbreak");
+            Assert.IsTrue(em.GetComponentData<Pen>(pen).IsSick, "leaving the whole flock without feed triggers an outbreak");
+            Assert.AreEqual(PenCause.Hunger, em.GetComponentData<Pen>(pen).Cause);
 
+            // Treated with tea (by someone who walked there): well the next morning, and giving again.
+            Pens.Treated(em, pen, 1);
+            Pen state = em.GetComponentData<Pen>(pen);
             state.Feed = 8;
             em.SetComponentData(pen, state);
-            em.SetComponentData(colony, new WorldTime { Seconds = WorldTime.DayLength });
             Pens.Morning(em, 2);
-            Assert.AreEqual(0f, em.GetComponentData<Animal>(sheep).Wool);
-            Assert.IsFalse(Pens.Treat(em, pen, out _), "a healer is required");
-            ColonySetup.SpawnVillager(em, "Ina", default, Profession.Healer, 3);
-            Assert.IsFalse(Pens.Treat(em, pen, out _), "tea is required");
-            Entity pile = StockpileOps.Create(em, default, new int2(1, 1));
-            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.HerbalTea, 1);
-            Assert.IsTrue(Pens.Treat(em, pen, out _));
-            Assert.AreEqual(0, StockpileOps.Count(em.GetBuffer<StockpileSlot>(pile), Item.HerbalTea));
-            Assert.IsFalse(em.GetComponentData<Pen>(pen).IsSick(2));
+            Assert.IsFalse(em.GetComponentData<Pen>(pen).IsSick, "treated yesterday: well today");
             Pens.Morning(em, 3);
             Assert.Greater(em.GetComponentData<Animal>(sheep).Wool, 0f);
+
+            // Untreated, it gets well only after two mornings in a row fed and within the cap.
+            state = em.GetComponentData<Pen>(pen);
+            state.Feed = 0;
+            em.SetComponentData(pen, state);
+            Pens.Morning(em, 4);
+            Assert.IsTrue(em.GetComponentData<Pen>(pen).IsSick, "the feed ran out: sick again");
+            state = em.GetComponentData<Pen>(pen);
+            state.Feed = 20;
+            em.SetComponentData(pen, state);
+            Pens.Morning(em, 5);
+            Assert.IsTrue(em.GetComponentData<Pen>(pen).IsSick, "one good morning is not enough");
+            Pens.Morning(em, 6);
+            Assert.IsFalse(em.GetComponentData<Pen>(pen).IsSick, "two are");
         }
 
         [Test]

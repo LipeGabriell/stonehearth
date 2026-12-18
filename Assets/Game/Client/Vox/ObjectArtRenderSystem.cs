@@ -546,6 +546,8 @@ namespace Hearth.Client
             PartKind.Catapult => "furniture/catapult",
             PartKind.Statue => "furniture/statue",
             PartKind.Fountain => "furniture/fountain",
+            // Until its own model is made, the well borrows the stone chest's (a block of stone).
+            PartKind.Well => VoxArt.Has("furniture/well") ? "furniture/well" : "furniture/chest_stone",
             PartKind.Loom => "furniture/loom",
             PartKind.Kiln => "furniture/kiln",
             // Until its own model is made, the smelter borrows the kiln's (a domed stone furnace).

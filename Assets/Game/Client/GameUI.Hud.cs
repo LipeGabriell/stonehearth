@@ -25,6 +25,7 @@ namespace Hearth.Client
 
         Label _clock, _hint, _people, _mood, _food, _coins, _forecast;
         readonly WeatherKind[] _forecastDays = new WeatherKind[3];
+        readonly float[] _forecastDryness = new float[3];
         float _forecastTimer;
         VisualElement _submenu, _unitFrame, _bulletins, _immigrant, _pause;
         readonly List<Button> _speedButtons = new List<Button>();
@@ -595,7 +596,7 @@ namespace Hearth.Client
                 default: // colocar
                     AddGroup("Oficinas", new[] { PartKind.Workbench, PartKind.Oven, PartKind.Millstone, PartKind.Smelter, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench, PartKind.Loom, PartKind.Kiln });
                     AddGroup("Treino", new[] { PartKind.TrainingDummy, PartKind.ApprenticeBench });
-                    AddGroup("Criação", new[] { PartKind.Fence, PartKind.Gate, PartKind.Beehive });
+                    AddGroup("Criação", new[] { PartKind.Fence, PartKind.Gate, PartKind.Beehive, PartKind.Well });
                     // No wooden watchtower to place any more: towers are built of blocks, with a lookout post on top.
                     AddGroup("Defesa", new[] { PartKind.Trap, PartKind.TrophyStand });
                     AddGroup("Marcos", new[] { PartKind.VillageHearth, PartKind.Shrine });
@@ -2173,15 +2174,19 @@ namespace Hearth.Client
             _clock.text = time.ToString();
             _clock.tooltip = $"{WorldTime.SeasonName(time.Season)}, dia {time.DayOfSeason} de {WorldTime.DaysPerSeason}; agora: {WeatherSystem.Name(kind)}."
                              + (time.Season == Season.Winter ? " No inverno nada cresce nem se planta." : "")
-                             + (kind == WeatherKind.Drought ? " Lavouras sem água por perto crescem 60% mais devagar. Um canal cheio junto ao canteiro mantém o ritmo normal." : "");
+                             + (weather.Drought ? $" Seca: lavoura sem água a {Mathf.RoundToInt(WeatherSystem.DroughtGrowth * 100f)}%, rios a {Mathf.RoundToInt(WeatherRules.SpringFactor(weather.Dryness) * 100f)}%." : "");
             _forecastTimer -= Time.unscaledDeltaTime;
             if (_forecastTimer <= 0f)
             {
                 _forecastTimer = 1f;
                 WeatherSystem.Forecast(weather, time.Seconds, _forecastDays);
-                string season = kind == WeatherKind.Drought ? "Seca" : WorldTime.SeasonName(time.Season);
+                int droughtOn = WeatherSystem.ForecastDryness(weather, time.Seconds, _forecastDryness);
+                string season = weather.Drought ? "Seca" : WorldTime.SeasonName(time.Season);
                 _forecast.text = $"{season}   {WeatherSystem.Glyph(_forecastDays[0])}  {WeatherSystem.Glyph(_forecastDays[1])}  {WeatherSystem.Glyph(_forecastDays[2])}";
-                _forecast.tooltip = $"Previsão: hoje {WeatherSystem.Name(_forecastDays[0])}, amanhã {WeatherSystem.Name(_forecastDays[1])}, depois {WeatherSystem.Name(_forecastDays[2])}.";
+                string[] dayNames = { "hoje", "amanhã", "depois" };
+                _forecast.tooltip = $"Previsão: hoje {WeatherSystem.Name(_forecastDays[0])}, amanhã {WeatherSystem.Name(_forecastDays[1])}, depois {WeatherSystem.Name(_forecastDays[2])}."
+                    + $"\nSecura {Mathf.RoundToInt(weather.Dryness)} → {Mathf.RoundToInt(_forecastDryness[0])}, {Mathf.RoundToInt(_forecastDryness[1])}, {Mathf.RoundToInt(_forecastDryness[2])} (seca a partir de {Mathf.RoundToInt(WeatherRules.DroughtFrom)})."
+                    + (droughtOn >= 0 ? $" Seca prevista {dayNames[droughtOn]}." : "");
             }
             float[] scales = { 0f, 0.5f, 1f, 2f, 3f };
             for (int i = 0; i < _speedButtons.Count; i++) Cozy.SetActive(_speedButtons[i], Mathf.Approximately(scales[i], scale));

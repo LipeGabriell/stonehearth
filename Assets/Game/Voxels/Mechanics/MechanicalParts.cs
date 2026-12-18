@@ -105,6 +105,9 @@ namespace Hearth.Voxels.Mechanics
         /// <summary>A catapult (two by two): throws stones further than the ballista reaches, though not close by.</summary>
         Catapult,
         SideTable,
+        /// <summary>A stone well (one block): a bucket of water for the fields anywhere, slower to
+        /// draw in a drought. It feeds no channel nor wheel.</summary>
+        Well,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -270,6 +273,7 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Catapult => "catapulta",
             PartKind.Smelter => "fornalha de fundição",
             PartKind.ChainSprocket => "roda dentada",
+            PartKind.Well => "poço",
             _ => "cadeira",
         };
 

@@ -1047,5 +1047,29 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(machine.RatePerMinute, 10f);
             Assert.Greater(MechanicsApi.NetworkOf(_em, saw).Speed, 0f, "the axles turn");
         }
+
+        /// <summary>A drought weakens the river's spring, and the wheel it turns gives less (H2-5).</summary>
+        [Test]
+        public void WaterWheel_GivesLess_InADrought()
+        {
+            var axle = new int3(24, Floor + 4, 24);
+            Entity wheel = Place(PartKind.WaterWheel, axle);
+            for (int d = 1; d <= 7; d++)
+            for (int z = 22; z <= 26; z++)
+            for (int x = 23; x <= 25; x++)
+                VoxelWorldBootstrap.RequestEdit(_em, new int3(x, Floor - d, z), BlockIds.Air); // a deep sump
+            Tick(8);
+            using (var q = _em.CreateEntityQuery(typeof(WaterState)))
+                q.GetSingleton<WaterState>().Springs.Add(new WaterSpring { Voxel = axle + new int3(0, 4, 0), RatePerStep = 16 });
+            Hearth.Village.WeatherRules.ApplyToSprings(_em, 20f);
+            Tick(40);
+            float wet = _em.GetComponentData<PowerSource>(wheel).Output;
+            Hearth.Village.WeatherRules.ApplyToSprings(_em, 100f);
+            Tick(40);
+            float dry = _em.GetComponentData<PowerSource>(wheel).Output;
+            Assert.Greater(wet, 3f, "the river turns the wheel");
+            Assert.Less(dry, wet * 0.6f, "a drought's river turns it less");
+            Assert.Greater(dry, 0f, "but still turns it");
+        }
     }
 }

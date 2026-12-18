@@ -64,6 +64,14 @@ namespace Hearth.Village
             // nothing is left lying about, unless they are starving or exhausted.
             if ((hungry || sleepy) && carried.Count > 0 && !ItemCatalog.IsFood(carried.Item)
                 && needs.Food > 0f && needs.Energy > 0f && TryStore(v)) return;
+            // A fever: no work, in bed; food only if it is near (unless everyone has it: then the
+            // least ill one is up to treat and eat).
+            if (Colds.HasFever(em, v) && v != _feverHelper)
+            {
+                if (hungry && TryEatNearby(v)) return;
+                BedRest(v);
+                return;
+            }
             if (hungry)
             {
                 if (TryEat(v)) { SetNoFood(v, false); return; }
@@ -76,6 +84,7 @@ namespace Hearth.Village
             if (sleepy && TrySleep(v)) return;
             if (TryShelter(v)) return;
             if (TryHelpUp(v)) return;
+            if (TryTreatFever(v)) return;
             if (TryDrinkTea(v)) return;
             if (em.HasComponent<Child>(v))
             {
@@ -127,10 +136,10 @@ namespace Hearth.Village
             {
                 case Profession.Farmer: if (mayTrade && (TryFarm(v) || TryGatherHoney(v) || TryFeedAnimals(v, AnimalKind.Hen) || TryPlantTree(v))) return; break;
                 case Profession.Fisher: if (mayTrade && TryFish(v)) return; break;
-                case Profession.Shepherd: if (mayTrade && (TryShear(v) || TryFeedAnimals(v, AnimalKind.Sheep))) return; break;
+                case Profession.Shepherd: if (mayTrade && (TryTreatPen(v) || TryShear(v) || TryFeedAnimals(v, AnimalKind.Sheep))) return; break;
                 case Profession.Trapper: if (mayTrade && TryCheckSnares(v)) return; break;
                 case Profession.Archer: if (TryLookout(v)) return; break;
-                case Profession.Healer: if (mayTrade && TryGatherHerbs(v)) return; break;
+                case Profession.Healer: if (mayTrade && (TryTreatPen(v) || TryGatherHerbs(v))) return; break;
                 case Profession.Bard: if (mayTrade && TryPlayMusic(v)) return; break;
             }
             if (mayBuild && (TryBuildObject(v) || TryBuild(v))) return;
@@ -454,7 +463,9 @@ namespace Hearth.Village
 
         bool TryDrinkTea(Entity v)
         {
-            if (!EntityManager.HasComponent<Illness>(v) || !Available(v, Item.HerbalTea, 1)) return false;
+            // Tea cures a cold at once; a fever needs treating beside the bed.
+            if (!EntityManager.HasComponent<Illness>(v) || EntityManager.GetComponentData<Illness>(v).Kind != IllnessKind.Cold
+                || !Available(v, Item.HerbalTea, 1)) return false;
             Begin(v, new VillagerTask { Kind = TaskKind.DrinkTea, Item = Item.HerbalTea, Count = 1 }, "indo tomar um chá");
             return true;
         }
@@ -473,7 +484,189 @@ namespace Hearth.Village
             if (task.Timer > 0f) { SetStatus(v, "tomando chá"); return; }
             Carrying c = Carried(v);
             if (c.Item == Item.HerbalTea && c.Count > 0) SetCarried(v, c.Item, c.Count - 1);
-            if (em.HasComponent<Illness>(v)) em.RemoveComponent<Illness>(v);
+            if (em.HasComponent<Illness>(v) && em.GetComponentData<Illness>(v).Kind == IllnessKind.Cold)
+            {
+                Illness ill = em.GetComponentData<Illness>(v);
+                ill.HadTea = true;
+                em.SetComponentData(v, ill);
+                Colds.Recover(em, v, _now);
+            }
+            Finish(v);
+        }
+
+        // ------------------------------------------------------------------ fever
+
+        /// <summary>In bed with a fever: the infirmary's, else their own, else the floor; and there they stay.</summary>
+        void BedRest(Entity v)
+        {
+            Entity bed = ChooseBed(v);
+            if (bed != Entity.Null) _objectUse[bed] = v;
+            if (bed != Entity.Null) _sleepingIn[v] = bed; else _sleepingIn.Remove(v);
+            Begin(v, new VillagerTask { Kind = TaskKind.Sleep, Entity = bed }, "de cama, com febre");
+        }
+
+        /// <summary>A food in a stockpile within reach of a bedridden villager, if any.</summary>
+        bool FoodNearby(Entity v, out Item food)
+        {
+            EntityManager em = EntityManager;
+            food = default;
+            float3 at = em.GetComponentData<VillagerBody>(v).Position;
+            using NativeArray<Entity> piles = _stockpiles.ToEntityArray(Allocator.Temp);
+            foreach (Entity p in piles)
+            {
+                Stockpile sp = em.GetComponentData<Stockpile>(p);
+                DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(p, true);
+                for (int i = 0; i < slots.Length; i++)
+                {
+                    if (slots[i].Outside || slots[i].Count <= 0 || !ItemCatalog.IsFood(slots[i].Item)) continue;
+                    if (math.distance(at, sp.SlotCell(i)) > IllnessRules.FoodReach) continue;
+                    food = slots[i].Item;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        bool TryEatNearby(Entity v)
+        {
+            if (CoolingDown(v, TaskKind.Eat) || !FoodNearby(v, out Item food)) return false;
+            Begin(v, new VillagerTask { Kind = TaskKind.Eat, Item = food, Count = 1 }, "indo comer");
+            return true;
+        }
+
+        /// <summary>Someone has a fever and has not been treated today: the healer takes tea to
+        /// them; with no healer able to (none, or ill), anyone takes it, slower and to half effect.</summary>
+        bool TryTreatFever(Entity v)
+        {
+            if (!_anyFever) return false;
+            EntityManager em = EntityManager;
+            if (em.HasComponent<Child>(v) || IsVisitor(v)) return false;
+            if (Colds.HasFever(em, v) && v != _feverHelper) return false;
+            if (!Available(v, Item.HerbalTea, 1)) return false;
+            bool healer = IsHealerAble(v);
+            if (!healer && HealerAble()) return false; // the healer will see to it
+            float3 at = em.GetComponentData<VillagerBody>(v).Position;
+            Entity best = Entity.Null;
+            float bestD = float.MaxValue;
+            using NativeArray<Entity> all = _villagers.ToEntityArray(Allocator.Temp);
+            foreach (Entity o in all)
+            {
+                if (o == v || !Colds.HasFever(em, o)) continue;
+                if (em.GetComponentData<Illness>(o).TreatedDay == _time.Day) continue; // once a day
+                int3 f = (int3)math.floor(em.GetComponentData<VillagerBody>(o).Position);
+                if (IsReserved(f, v)) continue;
+                float d = math.distancesq(at, em.GetComponentData<VillagerBody>(o).Position);
+                if (d < bestD) { bestD = d; best = o; }
+            }
+            if (best == Entity.Null) return false;
+            int3 feet = (int3)math.floor(em.GetComponentData<VillagerBody>(best).Position);
+            if (!Reserve(feet, v)) return false;
+            Begin(v, new VillagerTask { Kind = TaskKind.TreatPatient, Entity = best, Target = feet, Item = Item.HerbalTea, Count = 1 }, "levando chá a quem tem febre");
+            return true;
+        }
+
+        bool IsHealerAble(Entity v)
+        {
+            Villager who = EntityManager.GetComponentData<Villager>(v);
+            return who.Profession == Profession.Healer && !who.Retired && !who.IsTrader && !Colds.HasFever(EntityManager, v);
+        }
+
+        /// <summary>A healer of the village who is up to treating (not ill with a fever themself).</summary>
+        bool HealerAble()
+        {
+            using NativeArray<Entity> all = _villagers.ToEntityArray(Allocator.Temp);
+            foreach (Entity o in all)
+                if (!EntityManager.HasComponent<Child>(o) && IsHealerAble(o)) return true;
+            return false;
+        }
+
+        void DoTreatPatient(Entity v, VillagerTask task)
+        {
+            EntityManager em = EntityManager;
+            if (!em.Exists(task.Entity) || !Colds.HasFever(em, task.Entity)
+                || em.GetComponentData<Illness>(task.Entity).TreatedDay == _time.Day) { Finish(v); return; }
+            if (task.Step <= 1)
+            {
+                if (!Fetch(v, ref task, Item.HerbalTea, 1)) return;
+                Next(v, ref task, 2);
+                return;
+            }
+            int3 patient = (int3)math.floor(em.GetComponentData<VillagerBody>(task.Entity).Position);
+            if (task.Step == 2)
+            {
+                if (!WalkToWork(v, patient, includeTarget: false)) { Fail(v, patient, "sem caminho até quem tem febre"); return; }
+                task.Target = patient;
+                Next(v, ref task, 3, IsHealerAble(v) ? IllnessRules.HealerTreatSeconds : IllnessRules.LaymanTreatSeconds);
+                SetStatus(v, "tratando a febre");
+                return;
+            }
+            // The patient may have been carried to a bed meanwhile: beside them, or walk again.
+            if (math.distance(em.GetComponentData<VillagerBody>(v).Position, em.GetComponentData<VillagerBody>(task.Entity).Position) > 2.5f)
+            {
+                Next(v, ref task, 2);
+                return;
+            }
+            if (!Work(v, ref task, patient)) return;
+            Carrying c = Carried(v);
+            if (c.Item != Item.HerbalTea || c.Count <= 0) { Fail(v, patient, "sem chá de ervas"); return; }
+            SetCarried(v, c.Item, c.Count - 1);
+            bool healer = IsHealerAble(v);
+            VillagerBody lying = em.GetComponentData<VillagerBody>(task.Entity);
+            bool infirmary = lying.Sleeping && _sleepingIn.TryGetValue(task.Entity, out Entity bed) && em.Exists(bed) && Colds.IsInfirmary(em, bed);
+            string name = em.GetComponentData<Villager>(task.Entity).Name.ToString();
+            if (Colds.Treat(em, task.Entity, healer, infirmary, _time.Day, _now))
+                ColonyLog.Post(em, $"{name} sarou da febre.", MessageKind.Villager, null, task.Entity);
+            Deeds.Add(em, v, DeedKind.Treated);
+            if (healer) GainExperience(v);
+            Finish(v);
+        }
+
+        // ------------------------------------------------------------------ sick pens
+
+        /// <summary>A sick pen nobody has treated yet, and tea in stock: the healer or the shepherd takes it there.</summary>
+        bool TryTreatPen(Entity v)
+        {
+            EntityManager em = EntityManager;
+            using var q = em.CreateEntityQuery(typeof(Pen));
+            if (q.IsEmpty || !Available(v, Item.HerbalTea, 1)) return false;
+            using var pens = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity pen in pens)
+            {
+                Pen p = em.GetComponentData<Pen>(pen);
+                if (!p.Sick || p.TreatedDay > 0) continue;
+                if (IsReserved(p.Min, v) || !Reserve(p.Min, v)) continue;
+                Begin(v, new VillagerTask { Kind = TaskKind.TreatPen, Entity = pen, Item = Item.HerbalTea, Count = 1, Target = p.Min }, "levando chá ao cercado");
+                return true;
+            }
+            return false;
+        }
+
+        void DoTreatPen(Entity v, VillagerTask task)
+        {
+            EntityManager em = EntityManager;
+            if (!em.Exists(task.Entity) || !em.HasComponent<Pen>(task.Entity)) { Finish(v); return; }
+            Pen pen = em.GetComponentData<Pen>(task.Entity);
+            if (!pen.Sick || pen.TreatedDay > 0) { Finish(v); return; }
+            if (task.Step <= 1)
+            {
+                if (!Fetch(v, ref task, Item.HerbalTea, 1)) return;
+                Next(v, ref task, 2);
+                return;
+            }
+            if (task.Step == 2)
+            {
+                if (!Nav.TryStandNear(ref _w, pen.Min.xz - 1, pen.Min.y, 3, out int3 spot) || !StartWalk(v, spot)) { Fail(v, pen.Min, "sem caminho até o cercado"); return; }
+                Next(v, ref task, 3, IllnessRules.PenTreatSeconds);
+                SetStatus(v, "tratando os animais");
+                return;
+            }
+            if (!Work(v, ref task, task.Target)) return;
+            Carrying c = Carried(v);
+            if (c.Item != Item.HerbalTea || c.Count <= 0) { Fail(v, pen.Min, "sem chá de ervas"); return; }
+            SetCarried(v, c.Item, c.Count - 1);
+            Pens.Treated(em, task.Entity, _time.Day);
+            Deeds.Add(em, v, DeedKind.Treated);
+            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} tratou os animais do cercado com chá de ervas.", MessageKind.Work, pen.Min, v);
             Finish(v);
         }
 
@@ -1065,6 +1258,8 @@ namespace Hearth.Village
                 case TaskKind.Fish: DoFish(v, task); break;
                 case TaskKind.GatherHoney: DoGatherHoney(v, task); break;
                 case TaskKind.DrinkTea: DoDrinkTea(v, task); break;
+                case TaskKind.TreatPatient: DoTreatPatient(v, task); break;
+                case TaskKind.TreatPen: DoTreatPen(v, task); break;
                 case TaskKind.FeedAnimals: DoFeedAnimals(v, task); break;
                 case TaskKind.Shear: DoShear(v, task); break;
                 case TaskKind.Tame: DoTame(v, task); break;
@@ -1730,7 +1925,7 @@ namespace Hearth.Village
                 PartCatalog.UseInWorld(bed.Kind, bed.Anchor, bed.Orientation, out body.Position, out body.Heading, out _);
             }
             em.SetComponentData(v, body);
-            SetStatus(v, task.Entity != Entity.Null ? "dormindo na cama" : "dormindo no chão");
+            SetStatus(v, Colds.HasFever(em, v) ? "de cama, com febre" : task.Entity != Entity.Null ? "dormindo na cama" : "dormindo no chão");
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
             // An early riser is up before dawn once half rested; the rest at daybreak.
             bool early = em.GetComponentData<Villager>(v).Trait == Trait.EarlyRiser
@@ -1740,6 +1935,9 @@ namespace Hearth.Village
             bool rested = needs.Energy >= 0.99f || (assigned
                 ? Patrols.OnShift(sleeper,_time.IsNight) && needs.Energy > 0.5f
                 : (!_time.IsNight && needs.Energy > 0.65f) || early);
+            // A fever keeps them in bed; up only for food within reach, or when it is gone.
+            if (Colds.HasFever(em, v) && v != _feverHelper)
+                rested = needs.Food < VillagerRules.EatBelow(em, v) && !CoolingDown(v, TaskKind.Eat) && FoodNearby(v, out _);
             if (!rested) return;
             if (task.Entity != Entity.Null)
             {
@@ -3295,17 +3493,35 @@ namespace Hearth.Village
                     break;
                 }
             }
+            // A well serves anywhere, a bucket at a time (slower to draw than dipping in a stream).
+            Entity well = Entity.Null;
+            using (NativeArray<Entity> objects = _objects.ToEntityArray(Allocator.Temp))
+                foreach (Entity o in objects)
+                {
+                    MechanicalPart part = EntityManager.GetComponentData<MechanicalPart>(o);
+                    if (part.Kind != PartKind.Well || !MechanicsSystem.IsBuilt(EntityManager, o) || Unreachable(part.Anchor)) continue;
+                    float score = math.distance((float3)part.Anchor,ground) + math.distance((float3)part.Anchor,_fishStart[0]);
+                    if (score >= best) continue;
+                    best = score;
+                    well = o;
+                    source = part.Anchor;
+                }
             if (best == float.MaxValue)
             {
                 _needCooldown[(v,TaskKind.WaterField)] = _now+30;
                 return false;
             }
             if (!Reserve(ground,v)) return false;
-            Begin(v,new VillagerTask { Kind=TaskKind.WaterField, Entity=field, Index=index, Target=ground, Extra=source },"buscando água");
-            if (StartWalk(v,stand)) return true;
+            Begin(v,new VillagerTask { Kind=TaskKind.WaterField, Entity=field, Index=index, Target=ground, Extra=source, Block=(ushort)(well != Entity.Null ? 1 : 0) },
+                well != Entity.Null ? "buscando água no poço" : "buscando água");
+            if (well != Entity.Null ? WalkToStation(v,well,source) : StartWalk(v,stand)) return true;
             Finish(v);
             return false;
         }
+
+        /// <summary>Seconds to fill a bucket: from a well, longer in a drought; from open water, a moment.</summary>
+        float DrawSeconds(in VillagerTask task) =>
+            task.Block == 1 ? (WeatherSystem.Of(EntityManager).Drought ? WeatherRules.WellDroughtSeconds : WeatherRules.WellSeconds) : 1.5f;
 
         void WaterField(Entity v, VillagerTask task)
         {
@@ -3314,10 +3530,10 @@ namespace Hearth.Village
             var cells = em.GetBuffer<FieldCell>(task.Entity);
             if ((uint)task.Index >= (uint)cells.Length || !cells[task.Index].NeedsWater ||
                 cells[task.Index].Stage != CropStage.Growing) { Finish(v); return; }
-            if (task.Step==0) { Next(v,ref task,1,1.5f); return; }
+            if (task.Step==0) { Next(v,ref task,1,DrawSeconds(task)); return; }
             if (task.Step==1)
             {
-                if (_w.Water(task.Extra)<Water.Max/2) { Finish(v); return; }
+                if (task.Block!=1 && _w.Water(task.Extra)<Water.Max/2) { Finish(v); return; }
                 if (!Work(v,ref task,task.Extra)) return;
                 if (!WalkToWork(v,task.Target + new int3(0,1,0),true)) { Fail(v,task.Target,"sem caminho até o campo"); return; }
                 Next(v,ref task,2,2f);
@@ -3779,6 +3995,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             RequestBuildingMaterials();
+            RequestTea();
             if (_orders.IsEmpty) return;
             // In list order: urgent first, then as the player arranged them, so inputs are
             // reserved for the first ones first.
@@ -3930,6 +4147,22 @@ namespace Hearth.Village
                 int missing = pair.Value - _stock.Get(pair.Key);
                 if (missing > 0) RequestInput(pair.Key, math.min(missing, 24), urgent.Contains(pair.Key));
             }
+        }
+
+        /// <summary>While anyone (or any pen) is ill, herbal tea is kept in stock: an automatic order
+        /// tops it up to the reserve.</summary>
+        void RequestTea()
+        {
+            EntityManager em = EntityManager;
+            int have = _stock.Get(Item.HerbalTea);
+            if (have >= IllnessRules.TeaReserve) return;
+            bool ill = false;
+            using (var q = em.CreateEntityQuery(typeof(Illness))) ill = !q.IsEmpty;
+            if (!ill)
+                using (var q = em.CreateEntityQuery(typeof(Pen)))
+                using (var pens = q.ToComponentDataArray<Pen>(Allocator.Temp))
+                    foreach (Pen p in pens) ill |= p.Sick;
+            if (ill) RequestInput(Item.HerbalTea, IllnessRules.TeaReserve - have);
         }
 
         /// <summary>An input is short: an automatic order makes just what is missing. For an urgent

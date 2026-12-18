@@ -1,3 +1,4 @@
+using Hearth.Voxels;
 using Unity.Entities;
 using Unity.Mathematics;
 
@@ -18,6 +19,81 @@ namespace Hearth.Village
         /// <summary>World seconds (<see cref="WorldTime.Seconds"/>) when this spell ends.</summary>
         public double Until;
         public uint Seed;
+        /// <summary>The world's dryness (Secura), 0..100: dry days raise it, wet days bring it down.</summary>
+        public float Dryness;
+        /// <summary>A drought: from WeatherRules.DroughtFrom until the dryness falls below DroughtUntil.</summary>
+        public bool Drought;
+        /// <summary>The wettest weather seen today (0 dry, 1 snow, 2 rain, 3 storm), for the day's dryness.</summary>
+        public byte WetToday;
+        /// <summary>The day (WorldTime.Day) WetToday is about; 0 before the first look.</summary>
+        public int DayCounted;
+    }
+
+    /// <summary>Dryness and drought: a number of the world, moved by each day's weather, never a
+    /// date on the calendar. In a drought the springs run weaker and crops without water grow slower.</summary>
+    public static class WeatherRules
+    {
+        public const float StartDryness = 20f, MaxDryness = 100f;
+        /// <summary>A day without rain or snow (in summer more); a day with rain, a storm, snow.</summary>
+        public const float DryDay = 8f, DrySummerDay = 12f, RainDay = 25f, StormDay = 40f, SnowDay = 10f;
+        /// <summary>A drought starts at this dryness and ends when it falls below DroughtUntil.</summary>
+        public const float DroughtFrom = 60f, DroughtUntil = 40f;
+        /// <summary>Springs lose this share of their flow between DroughtUntil and MaxDryness, down to SpringLowest.</summary>
+        public const float SpringLoss = 0.7f, SpringLowest = 0.3f;
+        /// <summary>Seconds to draw a bucket from a well; in a drought, the longer time.</summary>
+        public const float WellSeconds = 6f, WellDroughtSeconds = 12f;
+
+        public const byte Dry = 0, Snowy = 1, Rainy = 2, Stormy = 3;
+
+        /// <summary>How much of its flow a spring gives at this dryness: all of it up to 40, 30% at 100.</summary>
+        public static float SpringFactor(float dryness) =>
+            math.clamp(1f - SpringLoss * (dryness - DroughtUntil) / (MaxDryness - DroughtUntil), SpringLowest, 1f);
+
+        public static byte WetnessOf(WeatherKind kind) =>
+            kind == WeatherKind.Storm ? Stormy : kind == WeatherKind.Rain ? Rainy : kind == WeatherKind.Snow ? Snowy : Dry;
+
+        /// <summary>A day ends: its wettest weather moves the dryness, and a drought starts or ends.</summary>
+        public static void CloseDay(ref Weather w, Season season)
+        {
+            float change = w.WetToday switch
+            {
+                Stormy => -StormDay,
+                Rainy => -RainDay,
+                Snowy => -SnowDay,
+                _ => season == Season.Summer ? DrySummerDay : DryDay,
+            };
+            w.Dryness = math.clamp(w.Dryness + change, 0f, MaxDryness);
+            if (!w.Drought && w.Dryness >= DroughtFrom) w.Drought = true;
+            else if (w.Drought && w.Dryness < DroughtUntil) w.Drought = false;
+            w.WetToday = Dry;
+        }
+
+        /// <summary>Every spring of the world (rivers' heads and dams') runs at the dryness' share.</summary>
+        public static void ApplyToSprings(EntityManager em, float dryness)
+        {
+            using var q = em.CreateEntityQuery(typeof(WaterSettings));
+            if (q.IsEmpty) return;
+            WaterSettings s = q.GetSingleton<WaterSettings>();
+            float slowdown = 1f - SpringFactor(dryness);
+            if (math.abs(s.SpringSlowdown - slowdown) < 1e-5f) return;
+            s.SpringSlowdown = slowdown;
+            q.SetSingleton(s);
+        }
+
+        /// <summary>Tests and the developer controls: this dryness now (and the drought it means).</summary>
+        public static void SetDryness(EntityManager em, float dryness)
+        {
+            using var q = em.CreateEntityQuery(typeof(WorldTime));
+            Entity colony = q.GetSingletonEntity();
+            var w = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony) : new Weather { Seed = 7u };
+            w.Dryness = math.clamp(dryness, 0f, MaxDryness);
+            w.Drought = w.Dryness >= DroughtFrom || (w.Drought && w.Dryness >= DroughtUntil);
+            if (em.HasComponent<Weather>(colony)) em.SetComponentData(colony, w);
+            else em.AddComponentData(colony, w);
+            ApplyToSprings(em, w.Dryness);
+        }
+
+        public static bool InDrought(EntityManager em) => WeatherSystem.Of(em).Drought;
     }
 
     /// <summary>
@@ -38,19 +114,38 @@ namespace Hearth.Village
             double now = SystemAPI.GetSingleton<WorldTime>().Seconds;
             if (!EntityManager.HasComponent<Weather>(colony))
             {
-                EntityManager.AddComponentData(colony, new Weather { Raining = false, Until = now + 10 * Hour, Seed = 0x9E3779B9u });
+                EntityManager.AddComponentData(colony, new Weather { Raining = false, Until = now + 10 * Hour, Seed = 0x9E3779B9u, Dryness = WeatherRules.StartDryness });
                 return;
             }
             Weather w = EntityManager.GetComponentData<Weather>(colony);
-            if (now < w.Until) return;
-            Advance(ref w, now);
+            bool drought = w.Drought;
+            Count(ref w, SystemAPI.GetSingleton<WorldTime>().Day);
+            if (now >= w.Until) Advance(ref w, now);
             EntityManager.SetComponentData(colony, w);
-            if (w.Kind == WeatherKind.Drought)
-                ColonyLog.Post(EntityManager, "Começou a seca de verão. Mantenha água nos canais junto às lavouras ou reserve comida até a chuva voltar.", MessageKind.Goal);
+            WeatherRules.ApplyToSprings(EntityManager, w.Dryness);
+            if (w.Drought && !drought)
+                Alerts.Warn(EntityManager, $"Começou a seca: os rios correm a {UnityEngine.Mathf.RoundToInt(WeatherRules.SpringFactor(w.Dryness) * 100f)}% e a lavoura sem água cresce a {UnityEngine.Mathf.RoundToInt(DroughtGrowth * 100f)}%.");
+            else if (!w.Drought && drought)
+                ColonyLog.Post(EntityManager, "A seca acabou.", MessageKind.Goal);
+        }
+
+        /// <summary>The day's weather is noted as it comes; when a new day starts, the last one moves
+        /// the dryness (once, however long the clock jumped).</summary>
+        public static void Count(ref Weather w, int day)
+        {
+            if (w.DayCounted == 0) w.DayCounted = day;
+            if (day != w.DayCounted)
+            {
+                Season season = new WorldTime { Seconds = (w.DayCounted - 1) * (double)WorldTime.DayLength }.Season;
+                WeatherRules.CloseDay(ref w, season);
+                w.DayCounted = day;
+            }
+            byte wet = WeatherRules.WetnessOf(w.Kind);
+            if (wet > w.WetToday) w.WetToday = wet;
         }
 
         /// <summary>The next spell, from the weather's own seed (so it can be told in advance): a
-        /// wet spell after a dry one, except for the first transition of summer, when a drought sets in.</summary>
+        /// wet spell after a dry one. A drought is no spell: it comes of the dry days (WeatherRules).</summary>
         public static void Advance(ref Weather w, double now)
         {
             var random = new Random(w.Seed == 0 ? 1u : w.Seed);
@@ -60,9 +155,7 @@ namespace Hearth.Village
             double seasonLength = WorldTime.DaysPerSeason * (double)WorldTime.DayLength;
             double startOfSeason = math.floor(now / seasonLength) * seasonLength;
             float roll = random.NextFloat();
-            if (season == Season.Summer && w.Kind != WeatherKind.Drought && now - startOfSeason < 2 * WorldTime.DayLength)
-                w.Kind = WeatherKind.Drought;
-            else if (!wasWet)
+            if (!wasWet)
                 w.Kind = season == Season.Winter ? WeatherKind.Snow : roll < 0.3f ? WeatherKind.Storm : WeatherKind.Rain;
             else
                 w.Kind = roll < 0.15f ? WeatherKind.Fog : roll < 0.3f ? WeatherKind.Wind : WeatherKind.Clear;
@@ -72,8 +165,7 @@ namespace Hearth.Village
             bool wet = w.Raining || w.Kind == WeatherKind.Snow;
             w.Until = now + (wet ? random.NextFloat(1f, 4f) : random.NextFloat(dry.x, dry.y)) * Hour;
             // Snow stops when winter does.
-            if (w.Kind == WeatherKind.Drought) w.Until = now + random.NextFloat(3f, 4f) * WorldTime.DayLength;
-            if (w.Kind is WeatherKind.Snow or WeatherKind.Drought) w.Until = math.min(w.Until, startOfSeason + seasonLength);
+            if (w.Kind == WeatherKind.Snow) w.Until = math.min(w.Until, startOfSeason + seasonLength);
             w.Seed = random.NextUInt();
         }
 
@@ -104,6 +196,43 @@ namespace Hearth.Village
                 start = end;
                 Advance(ref w, end);
             }
+        }
+
+        /// <summary>The dryness expected at the end of each of the next days (today first), by the
+        /// same spells the days will bring, and the first of them a drought starts on (-1: none, or
+        /// already in one).</summary>
+        public static int ForecastDryness(in Weather now, double at, float[] dryness)
+        {
+            Weather w = now;
+            int today = new WorldTime { Seconds = at }.Day;
+            double dayStart = (today - 1) * (double)WorldTime.DayLength;
+            var wet = new byte[dryness.Length];
+            wet[0] = w.DayCounted == today ? w.WetToday : (byte)0;
+            double start = at;
+            for (int guard = 0; guard < 64; guard++)
+            {
+                double end = w.Until;
+                byte kind = WeatherRules.WetnessOf(w.Kind);
+                for (int d = 0; d < dryness.Length; d++)
+                {
+                    double d0 = dayStart + d * WorldTime.DayLength, d1 = d0 + WorldTime.DayLength;
+                    if (start < d1 && end > d0 && kind > wet[d]) wet[d] = kind;
+                }
+                if (end > dayStart + dryness.Length * WorldTime.DayLength) break;
+                start = end;
+                Advance(ref w, end);
+            }
+            Weather projected = now;
+            int startsOn = -1;
+            for (int d = 0; d < dryness.Length; d++)
+            {
+                projected.WetToday = wet[d];
+                bool before = projected.Drought;
+                WeatherRules.CloseDay(ref projected, new WorldTime { Seconds = dayStart + d * WorldTime.DayLength }.Season);
+                dryness[d] = projected.Dryness;
+                if (projected.Drought && !before && startsOn < 0) startsOn = d;
+            }
+            return startsOn;
         }
 
         static bool IsWet(WeatherKind k) => k == WeatherKind.Rain || k == WeatherKind.Storm || k == WeatherKind.Snow;
@@ -147,7 +276,7 @@ namespace Hearth.Village
         /// a little slower after three dry days.</summary>
         public static float GrowthFactor(in Weather w, double now)
         {
-            if (w.Kind == WeatherKind.Drought) return DroughtGrowth;
+            if (w.Drought) return DroughtGrowth;
             if (w.Raining || (w.LastRainEnd > 0 && now - w.LastRainEnd < 6 * Hour)) return 1.5f;
             if (w.LastRainEnd > 0 && now - w.LastRainEnd > 3 * WorldTime.DayLength) return 0.7f;
             return 1f;
@@ -173,6 +302,14 @@ namespace Hearth.Village
             Entity colony = q.GetSingletonEntity();
             double now = em.GetComponentData<WorldTime>(colony).Seconds;
             var w = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony) : new Weather { Seed = 7u };
+            if (kind == WeatherKind.Drought)
+            {
+                // A drought is a dryness, not a spell: the driest there is, under a clear sky.
+                w.Dryness = WeatherRules.MaxDryness;
+                w.Drought = true;
+                kind = WeatherKind.Clear;
+                WeatherRules.ApplyToSprings(em, w.Dryness);
+            }
             bool raining = kind == WeatherKind.Rain || kind == WeatherKind.Storm;
             if (w.Raining && !raining) w.LastRainEnd = now;
             w.Kind = kind;

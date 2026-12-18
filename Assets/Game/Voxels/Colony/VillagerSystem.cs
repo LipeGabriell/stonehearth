@@ -211,6 +211,7 @@ namespace Hearth.Village
             }
             Nav.Expansions = 0;
             if (_moveOrders.Count > 0) ApplyMoveOrders();
+            FindContagious(villagers);
             CheckWatch(villagers);
             if (_recheck)
             {
@@ -258,6 +259,7 @@ namespace Hearth.Village
                 // Other actions may inspect movers' positions or change what blocks their paths.
                 if (batchWalks && !canBatch) FlushWalks();
                 UpdateNeeds(v);
+                if (!em.Exists(v)) continue; // died of a fever
                 if (knockedOut)
                 {
                     // Fallen in a fight: lying there wounded until someone treats them.
@@ -360,11 +362,14 @@ namespace Hearth.Village
             // Health never drops below a sliver: in this village nobody dies of a bad week.
             bool infirmary = body.Sleeping && _sleepingIn.TryGetValue(v, out Entity bedUsed) && Colds.IsInfirmary(em, bedUsed);
             if (infirmary) mend *= Colds.InfirmaryMend;
+            // A fever only mends with treatment: untreated, it takes its toll each day.
+            if (Colds.HasFever(em, v)) mend = 0f;
             needs.Health = suffering
                 ? math.max(0.05f, needs.Health - VillagerRules.HurtPerDay * day)
                 : math.min(1f, needs.Health + mend * day);
             em.SetComponentData(v, needs);
-            Catch(v, body, day, infirmary);
+            if (Catch(v, body, day, infirmary)) return; // the fever took them
+            needs = em.GetComponentData<VillagerNeeds>(v);
             if (!em.HasBuffer<Thought>(v)) return;
 
             // Mood is what the thoughts add up to: each one a reason the sheet can show.
@@ -452,7 +457,7 @@ namespace Hearth.Village
                 if (task.Kind == TaskKind.Mine ? tools.IronPickaxe : tools.IronAxe) iron = Professions.IronToolSpeed;
             }
             float dark = InTheDark(v, villager) ? Lighting.DarkFactor : 1f;
-            float cold = EntityManager.HasComponent<Illness>(v) ? Colds.WorkFactor : 1f;
+            float cold = EntityManager.HasComponent<Illness>(v) && EntityManager.GetComponentData<Illness>(v).Kind == IllnessKind.Cold ? Colds.WorkFactor : 1f;
             return (0.8f + 0.4f * mood) * trait * VillagerTraits.WorkFactor(villager, task.Kind) * villager.Stats.ForTask(task.Kind) * weak * dish * elders * iron * dark * cold;
         }
 
@@ -461,25 +466,130 @@ namespace Hearth.Village
         /// <summary>Who sleeps in which bed tonight (for the infirmary's bonus).</summary>
         readonly Dictionary<Entity, Entity> _sleepingIn = new Dictionary<Entity, Entity>();
 
-        /// <summary>Out in the rain with nothing overhead, a small chance an hour of a cold; a cold
-        /// passes with the days (faster in an infirmary bed).</summary>
-        void Catch(Entity v, in VillagerBody body, float day, bool infirmary)
+        /// <summary>Who can pass an illness on this frame: the sick under a roof, not lying in an
+        /// infirmary bed (where, set apart, they pass it to nobody). Visitors neither catch nor pass.</summary>
+        readonly List<(float3 At, IllnessKind Kind)> _contagious = new List<(float3, IllnessKind)>();
+        /// <summary>Everyone has a fever: the one least ill (most health) gets up to treat and eat.</summary>
+        Entity _feverHelper;
+        bool _anyFever;
+
+        void FindContagious(NativeArray<Entity> villagers)
         {
             EntityManager em = EntityManager;
+            _contagious.Clear();
+            _feverHelper = Entity.Null;
+            _anyFever = false;
+            int adults = 0, fevered = 0;
+            float best = -1f;
+            foreach (Entity v in villagers)
+            {
+                if (!em.Exists(v) || IsVisitor(v)) continue;
+                bool child = em.HasComponent<Child>(v);
+                if (!child) adults++;
+                if (!em.HasComponent<Illness>(v)) continue;
+                Illness ill = em.GetComponentData<Illness>(v);
+                if (ill.Kind == IllnessKind.Fever) _anyFever = true;
+                if (ill.Kind == IllnessKind.Fever && !child)
+                {
+                    fevered++;
+                    float health = em.GetComponentData<VillagerNeeds>(v).Health;
+                    if (health > best) { best = health; _feverHelper = v; }
+                }
+                VillagerBody body = em.GetComponentData<VillagerBody>(v);
+                if (body.Sleeping && _sleepingIn.TryGetValue(v, out Entity bed) && em.Exists(bed) && Colds.IsInfirmary(em, bed)) continue;
+                if (!Nav.IsSheltered(ref _w, body.Feet)) continue;
+                _contagious.Add((body.Position, ill.Kind));
+            }
+            if (fevered == 0 || fevered < adults) _feverHelper = Entity.Null;
+        }
+
+        bool IsVisitor(Entity v) => EntityManager.GetComponentData<Villager>(v).IsTrader || EntityManager.HasComponent<Traveller>(v);
+
+        /// <summary>
+        /// Out in the rain with nothing overhead, a small chance an hour of a cold; under a roof near
+        /// someone ill, a chance an hour of catching what they have. A cold passes with the days
+        /// (faster in an infirmary bed), and may turn into a fever if it had neither tea nor a bed.
+        /// A fever loses health each day it goes untreated. True when it killed them.
+        /// </summary>
+        bool Catch(Entity v, in VillagerBody body, float day, bool infirmary)
+        {
+            EntityManager em = EntityManager;
+            if (IsVisitor(v)) return false;
             if (em.HasComponent<Illness>(v))
             {
                 Illness ill = em.GetComponentData<Illness>(v);
+                string name = em.GetComponentData<Villager>(v).Name.ToString();
+                if (ill.Kind == IllnessKind.Fever)
+                {
+                    if (_time.Day == ill.CountedDay) return false;
+                    // A new day: the one before cost them, unless someone treated them in it.
+                    bool treated = ill.TreatedDay == ill.CountedDay;
+                    ill.CountedDay = _time.Day;
+                    em.SetComponentData(v, ill);
+                    if (treated) return false;
+                    VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
+                    needs.Health -= IllnessRules.UntreatedLossPerDay;
+                    em.SetComponentData(v, needs);
+                    if (needs.Health > 1e-4f) return false;
+                    Defense.Die(em, v, "de febre, sem tratamento");
+                    return true;
+                }
+                if (body.Sleeping && em.GetComponentData<VillagerTask>(v).Kind == TaskKind.Sleep && em.GetComponentData<VillagerTask>(v).Entity != Entity.Null)
+                    ill.SleptInBed = true;
                 if (infirmary) ill.Until -= _dt * (Colds.InfirmaryCure - 1f);
-                if (_now >= ill.Until) em.RemoveComponent<Illness>(v);
-                else em.SetComponentData(v, ill);
-                return;
+                if (_now < ill.Until) { em.SetComponentData(v, ill); return false; }
+                if (!ill.SleptInBed && !ill.HadTea && _random.NextFloat() < IllnessRules.FeverChance)
+                {
+                    em.SetComponentData(v, Colds.Fever(_time.Day));
+                    FeverStarted(v, name);
+                }
+                else Colds.Recover(em, v, _now);
+                return false;
             }
-            if (!_raining || body.Sleeping) return;
-            if (Nav.IsSheltered(ref _w, body.Feet)) return;
+            if (Colds.IsImmune(em, v, _now)) return false;
+            bool sheltered = Nav.IsSheltered(ref _w, body.Feet);
+            if (sheltered)
+            {
+                // Under a roof near someone ill: what they have (a fever passes as a fever).
+                foreach ((float3 at, IllnessKind kind) in _contagious)
+                {
+                    if (math.distance(at, body.Position) > IllnessRules.SpreadReach) continue;
+                    float perHour = kind == IllnessKind.Fever ? IllnessRules.FeverSpreadPerHour : IllnessRules.ColdSpreadPerHour;
+                    if (_random.NextFloat() >= 1f - math.pow(1f - math.saturate(perHour), day * 24f)) continue;
+                    string who = em.GetComponentData<Villager>(v).Name.ToString();
+                    if (kind == IllnessKind.Fever)
+                    {
+                        em.AddComponentData(v, Colds.Fever(_time.Day));
+                        FeverStarted(v, who);
+                    }
+                    else
+                    {
+                        em.AddComponentData(v, Colds.Cold(_now));
+                        ColonyLog.Post(em, $"{who} pegou o resfriado de alguém da casa.", MessageKind.Villager, null, v);
+                    }
+                    return false;
+                }
+                return false;
+            }
+            if (!_raining || body.Sleeping) return false;
             float chance = 1f - math.pow(1f - math.saturate(Colds.ChancePerHour), day * 24f);
-            if (_random.NextFloat() >= chance) return;
-            em.AddComponentData(v, new Illness { Severity = 0.5f, Until = _now + Colds.Days * WorldTime.DayLength });
+            if (_random.NextFloat() >= chance) return false;
+            em.AddComponentData(v, Colds.Cold(_now));
             ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} pegou um resfriado na chuva (melhora em ~2 dias; chá de ervas cura).", MessageKind.Villager, null, v);
+            return false;
+        }
+
+        /// <summary>A fever: the first while nobody else has one raises the alarm.</summary>
+        void FeverStarted(Entity v, string name)
+        {
+            EntityManager em = EntityManager;
+            bool others = false;
+            using (NativeArray<Entity> all = _villagers.ToEntityArray(Allocator.Temp))
+                foreach (Entity o in all)
+                    if (o != v && Colds.HasFever(em, o)) others = true;
+            string text = $"{name} está com febre: de cama até o curandeiro tratar ({IllnessRules.TreatmentsToCure} vezes; {IllnessRules.TreatmentsToCureInInfirmary} na enfermaria).";
+            if (others) ColonyLog.Post(em, text, MessageKind.Danger, null, v);
+            else Alerts.Warn(em, text, null, v);
         }
 
         // ------------------------------------------------------------------ light at night

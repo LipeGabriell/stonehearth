@@ -570,6 +570,101 @@ namespace Hearth.Voxels.Tests
             }
         }
 
+        /// <summary>Drought and illness round trip (H2-5): a drought half way, a fever after its
+        /// first treatment (the second still to come), a cold slept on, someone immune, a pen on
+        /// its third day sick.</summary>
+        [Test]
+        public void ADrought_AFever_AColdAndASickPen_RoundTrip()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "aconchego-illness-" + System.Guid.NewGuid().ToString("N"));
+            int3 banner;
+            int feverId, coldId, immuneId;
+            const int day = 6;
+            double now = (day - 1) * (double)WorldTime.DayLength + 600;
+            try
+            {
+                using (var game = new Game("Before illness save"))
+                {
+                    EntityManager em = game.Em;
+                    VoxelWorldConfig config = VoxelWorldBootstrap.DefaultConfig(12345);
+                    VoxelWorldBootstrap.CreateWorld(em, config);
+                    TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+                    banner = new int3(192, TerrainGenerator.SurfaceHeight(192, 368, ctx) + 1, 368);
+                    VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, banner.xz / 16 - 1, banner.xz / 16 + 1, 1);
+                    game.Tick();
+                    Entity colony = Colony.Ensure(em);
+                    em.AddComponentData(colony, new ColonyBanner { Cell = banner });
+                    em.SetComponentData(colony, new WorldTime { Seconds = now });
+                    Colony.SetClock(em, new ColonyClock { TimeScale = 1f, CalendarRate = WorldTime.DefaultCalendarRate });
+                    em.AddComponentData(colony, new Weather { Seed = 3u, Until = now + 100, Dryness = 75f, Drought = true, WetToday = WeatherRules.Rainy, DayCounted = day });
+
+                    Entity fever = ColonySetup.SpawnVillager(em, "Febre", banner, Profession.Worker, 21u);
+                    Illness ill = Colds.Fever(day - 1);
+                    ill.HalfTreatments = 2;
+                    ill.TreatedDay = day - 1;
+                    em.AddComponentData(fever, ill);
+                    Entity cold = ColonySetup.SpawnVillager(em, "Resfriado", banner, Profession.Worker, 22u);
+                    Illness c = Colds.Cold(now);
+                    c.SleptInBed = true;
+                    em.AddComponentData(cold, c);
+                    Entity immune = ColonySetup.SpawnVillager(em, "Imune", banner, Profession.Worker, 23u);
+                    em.AddComponentData(immune, new Immunity { Until = now + 3 * WorldTime.DayLength });
+                    feverId = em.GetComponentData<Villager>(fever).Id;
+                    coldId = em.GetComponentData<Villager>(cold).Id;
+                    immuneId = em.GetComponentData<Villager>(immune).Id;
+
+                    Entity pen = Pens.Create(em, banner + new int3(4, 0, 4), new int2(3, 3), AnimalKind.Hen);
+                    Pens.Add(em, pen, AnimalKind.Hen, 1);
+                    Pens.Add(em, pen, AnimalKind.Hen, 2);
+                    Pen p = em.GetComponentData<Pen>(pen);
+                    p.Sick = true; p.Cause = PenCause.Crowding; p.SickSince = day - 2; p.WellMornings = 1;
+                    em.SetComponentData(pen, p);
+                    GameSave.Save(em, folder);
+                }
+
+                using var loaded = new Game("After illness save");
+                EntityManager restored = loaded.Em;
+                GameSave.ColonyDto dto = GameSave.BeginLoad(restored, folder);
+                using (var q = restored.CreateEntityQuery(typeof(VoxelWorldConfig)))
+                    VoxelWorldBootstrap.RequestLoadAroundSurface(restored, q.GetSingleton<VoxelWorldConfig>(), banner.xz / 16 - 1, banner.xz / 16 + 1, 1);
+                loaded.Tick();
+                GameSave.RestoreColony(restored, dto);
+
+                Weather w = restored.GetComponentData<Weather>(Colony.Ensure(restored));
+                Assert.AreEqual(75f, w.Dryness);
+                Assert.IsTrue(w.Drought);
+                Assert.AreEqual(WeatherRules.Rainy, w.WetToday);
+                Assert.AreEqual(day, w.DayCounted);
+
+                Illness f = restored.GetComponentData<Illness>(ColonyLog.Find(restored, feverId));
+                Assert.AreEqual(IllnessKind.Fever, f.Kind);
+                Assert.AreEqual(2, f.HalfTreatments, "one treatment given, two to go");
+                Assert.AreEqual(day - 1, f.TreatedDay);
+                Assert.AreEqual(day - 1, f.CountedDay);
+                Assert.AreEqual(2, Colds.TreatmentsLeft(f, false));
+                Illness k = restored.GetComponentData<Illness>(ColonyLog.Find(restored, coldId));
+                Assert.AreEqual(IllnessKind.Cold, k.Kind);
+                Assert.IsTrue(k.SleptInBed);
+                Assert.IsFalse(k.HadTea);
+                Assert.AreEqual(now + Colds.Days * WorldTime.DayLength, k.Until, 1e-6);
+                Assert.AreEqual(now + 3 * WorldTime.DayLength, restored.GetComponentData<Immunity>(ColonyLog.Find(restored, immuneId)).Until, 1e-6);
+
+                using (var q = restored.CreateEntityQuery(typeof(Pen)))
+                {
+                    Pen pen = q.GetSingleton<Pen>();
+                    Assert.IsTrue(pen.Sick);
+                    Assert.AreEqual(PenCause.Crowding, pen.Cause);
+                    Assert.AreEqual(3, pen.DaysSick(day), "the third day sick");
+                    Assert.AreEqual(0, pen.TreatedDay, "not treated");
+                    Assert.AreEqual(1, pen.WellMornings);
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
         /// <summary>Dens round trip: a hungry pack out of its territory, an empty den waiting for a
         /// new pack, a bear; and the wolves keep the den they belong to.</summary>
         [Test]
