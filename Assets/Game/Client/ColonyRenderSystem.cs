@@ -328,12 +328,17 @@ namespace Hearth.Client
         /// <summary>Where each catapult is set to drop its stones: a ring of flat tiles on the ground.</summary>
         static void DrawEngineMarks(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(EngineCrew));
+            using var q = em.CreateEntityQuery(typeof(EngineCrew), typeof(Hearth.Voxels.Mechanics.MechanicalPart));
             if (q.IsEmpty) return;
             using var crews = q.ToComponentDataArray<EngineCrew>(Allocator.Temp);
+            using var engines = q.ToComponentDataArray<Hearth.Voxels.Mechanics.MechanicalPart>(Allocator.Temp);
+            double now = 0;
+            using (var tq = em.CreateEntityQuery(typeof(WorldTime))) if (!tq.IsEmpty) now = tq.GetSingleton<WorldTime>().Seconds;
             int r = Mathf.CeilToInt(SiegeEngines.AimRadius);
-            foreach (EngineCrew crew in crews)
+            for (int k = 0; k < crews.Length; k++)
             {
+                EngineCrew crew = crews[k];
+                if (crew.HasShot) DrawShot(crew, engines[k].Kind == Hearth.Voxels.Mechanics.PartKind.Catapult, now);
                 if (!crew.HasAim || ViewSlice.HidesThingAt(crew.Aim.y)) continue;
                 for (int dz = -r; dz <= r; dz++)
                 for (int dx = -r; dx <= r; dx++)
@@ -344,6 +349,26 @@ namespace Hearth.Client
                         Quaternion.identity, new Vector3(0.6f, 0.06f, 0.6f)), Cozy.Telha, false);
                 }
             }
+        }
+
+        /// <summary>An engine's last shot in the air: the ballista's bolt straight to its mark, the
+        /// catapult's stone thrown over in an arc, tumbling.</summary>
+        static void DrawShot(in EngineCrew crew, bool stone, double now)
+        {
+            Vector3 from = crew.ShotFrom, to = crew.ShotTo;
+            float length = Vector3.Distance(from, to);
+            float flight = (float)(crew.LandsAt - crew.ShotAt);
+            float t = flight <= 0f ? 2f : (float)(now - crew.ShotAt) / flight;
+            if (t < 0f || t > 1f || !VoxArt.Ready) return;
+            Vector3 at = Vector3.Lerp(from, to, t);
+            if (ViewSlice.HidesThingAt(Mathf.FloorToInt(at.y))) return;
+            if (stone)
+            {
+                at.y += 4f * t * (1f - t) * (2f + length * 0.25f);
+                VoxArt.Draw("furniture/catapult_stone", Matrix4x4.TRS(at, Quaternion.AngleAxis(t * 540f, Vector3.Cross(Vector3.up, to - from).normalized), Vector3.one));
+            }
+            else if (length > 0.01f)
+                VoxArt.Draw("furniture/ballista_bolt", Matrix4x4.TRS(at, Quaternion.LookRotation(to - from), Vector3.one));
         }
 
         /// <summary>The orc raiders: walking with a bob, the chief bigger, down in a trap lying on their side.</summary>

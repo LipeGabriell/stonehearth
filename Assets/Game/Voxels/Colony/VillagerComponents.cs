@@ -861,18 +861,18 @@ namespace Hearth.Village
     {
         /// <summary>What villagers must bring to build a placed object (Stonehearth's measure: one
         /// to three of something; wood is whole logs).</summary>
-        /// <summary>The same for a piece of a given design (PartStyles): rough furniture is knocked
-        /// together from logs with no carpenter, fine furniture takes the carpenter's piece and
-        /// cloth, a reinforced door takes iron.</summary>
+        /// <summary>The same for a piece of a given design (PartStyles). Every tier of furniture
+        /// takes the carpenter's piece: the rough one that alone, the common one a log more to
+        /// finish it, the fine one cloth. A reinforced door takes iron.</summary>
         public static ObjectBuild For(PartKind kind, byte style)
         {
             if (PartStyles.Reinforced(kind, style)) return Cost(Item.IronBar, 1);
             byte tier = PartStyles.Tier(kind, style);
-            if (tier == PartStyles.Rough)
-                return kind == PartKind.Bed ? Cost(Item.Log, 2, Item.Grain, 1) : Cost(Item.Log, kind == PartKind.Table ? 2 : 1);
-            ObjectBuild common = For(kind);
-            if (tier == PartStyles.Fine) { common.Cost2 = Item.Cloth; common.Need2 = 1; }
-            return common;
+            ObjectBuild bill = For(kind);
+            if (!PartStyles.HasTiers(kind) || tier == PartStyles.Rough) return bill;
+            bill.Cost2 = tier == PartStyles.Fine ? Item.Cloth : Item.Log;
+            bill.Need2 = 1;
+            return bill;
         }
 
         public static ObjectBuild For(PartKind kind) => kind switch

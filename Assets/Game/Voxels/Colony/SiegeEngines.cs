@@ -18,6 +18,17 @@ namespace Hearth.Village
         public bool HasAim;
         /// <summary>When the next shot is loaded.</summary>
         public double ReadyAt;
+        /// <summary>The last shot: when it left and from where, where it is going and when it
+        /// lands. It strikes whoever is there when it lands (Flying until then), so a raider that
+        /// has moved off is missed. Not saved: a shot in the air is lost with the game.</summary>
+        public double ShotAt, LandsAt;
+        public float3 ShotFrom, ShotTo;
+        public bool HasShot, Flying;
+
+        /// <summary>Blocks a second the bolt and the stone fly at.</summary>
+        public const float BoltSpeed = 30f, StoneSpeed = 13f;
+        /// <summary>How near where it was aimed a raider must still be for the bolt to strike.</summary>
+        public const float BoltSplash = 1.2f;
     }
 
     public static class SiegeEngines

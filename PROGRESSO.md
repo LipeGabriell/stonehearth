@@ -15,10 +15,13 @@ Foco único até ficar boa de jogar. Regras e números em `MECANICAS.md`, seçã
 - [x] Peças quebradas com modelo próprio: porta (em cada desenho de folha), portão, cama, mesa e cadeira.
 - [x] Porta com batente e folha à escolha (6 folhas, 4 batentes); a reforçada usa ferro e aguenta o dobro.
 - [x] Cama, mesa, mesinha e cadeira em três níveis (tosco, comum, fino), com custo e beleza próprios.
+- [x] Virote e pedra voam da máquina; o dano acontece na chegada, em quem estiver lá.
+
+Detalhes anotados para depois (não bloqueiam): peça quebrada própria dos níveis tosco e fino e da mesinha; linha "Modelo" também na janela de colocar objetos; poses da equipe na máquina e orc arrombando; sons das máquinas; portão redesenhado. O que falta de grande no Horizonte 1 está especificado em `specs/`.
 
 Roteiro de teste: cercar a vila com muralha e portão; arqueiro numa torre; balista com um operador; catapulta com dois, mirando a frente do portão; esperar o ataque do dia 2. Conferir se o orc para no portão, se a catapulta acerta ali, se o arqueiro não acerta através do muro, e se a porta fica quebrada até o conserto.
 
-Falta: acampamento como lugar de verdade e "Expulsar orcs" físico; projétil (modelos do virote e da pedra prontos, sem voo ainda), som e animação das máquinas; peça quebrada dos níveis tosco e fino e da mesinha (usam a do comum ou o contorno); baú, bancada e cerca quebráveis; avisos de texto respeitando a visão.
+Falta: acampamento como lugar de verdade e "Expulsar orcs" físico; som e animação das máquinas; peça quebrada dos níveis tosco e fino e da mesinha (usam a do comum ou o contorno); baú, bancada e cerca quebráveis; avisos de texto respeitando a visão.
 
 ## Fechamento do Horizonte 2 · 18/12
 

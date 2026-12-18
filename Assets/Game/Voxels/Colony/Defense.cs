@@ -1004,19 +1004,39 @@ namespace Hearth.Village
                 {
                     MechanicalPart part = em.GetComponentData<MechanicalPart>(engine);
                     EngineCrew crew = em.GetComponentData<EngineCrew>(engine);
+                    if (crew.Flying && now >= crew.LandsAt)
+                    {
+                        // The shot lands now, on whoever is there now: the stone on everyone on
+                        // the mark, the bolt on the raider nearest where it was aimed.
+                        bool stone = part.Kind == PartKind.Catapult;
+                        float power = Combat.EngineAttack(part.Kind) * SiegeEngines.BaseReload(part.Kind) * (stone ? SiegeEngines.CatapultSpread : 1f);
+                        int struckOne = -1;
+                        float nearestOne = stone ? SiegeEngines.AimRadius : EngineCrew.BoltSplash;
+                        for (int i = 0; i < spots.Length; i++)
+                        {
+                            float d = math.distance(spots[i], crew.ShotTo);
+                            if (d > nearestOne) continue;
+                            if (stone) _engineHit[i] += power;
+                            else { nearestOne = d; struckOne = i; }
+                        }
+                        if (struckOne >= 0) _engineHit[struckOne] += power;
+                        crew.Flying = false;
+                        em.SetComponentData(engine, crew);
+                    }
                     if (!SiegeEngines.Is(part.Kind) || now < crew.ReadyAt || !MechanicsSystem.IsBuilt(em, engine)) continue;
                     if (!SiegeEngines.Manned(em, part, crew, out Entity loader, out Entity shooter)) continue;
                     float3 muzzle = SiegeEngines.Muzzle(part);
                     bool shot = false;
+                    float3 struck = muzzle;
                     if (part.Kind == PartKind.Catapult)
                     {
                         // The stone lands on the mark, over whatever stands between: everyone there is hit.
                         if (!crew.HasAim) continue;
                         float3 mark = VillagerBody.Centre(crew.Aim);
+                        struck = mark;
                         for (int i = 0; i < spots.Length; i++)
                         {
                             if (math.distance(spots[i], mark) > SiegeEngines.AimRadius) continue;
-                            _engineHit[i] += Combat.EngineAttack(part.Kind) * SiegeEngines.BaseReload(part.Kind) * SiegeEngines.CatapultSpread;
                             shot = true;
                         }
                     }
@@ -1034,12 +1054,14 @@ namespace Hearth.Village
                         }
                         if (aim >= 0)
                         {
-                            _engineHit[aim] += Combat.EngineAttack(part.Kind) * SiegeEngines.BaseReload(part.Kind);
+                            struck = spots[aim];
                             shot = true;
                         }
                     }
                     if (!shot) continue;
                     crew.ReadyAt = now + SiegeEngines.ReloadSeconds(em, part.Kind, loader);
+                    crew.ShotAt = now; crew.ShotFrom = muzzle; crew.ShotTo = struck; crew.HasShot = true; crew.Flying = true;
+                    crew.LandsAt = now + math.distance(muzzle, struck) / (part.Kind == PartKind.Catapult ? EngineCrew.StoneSpeed : EngineCrew.BoltSpeed);
                     em.SetComponentData(engine, crew);
                     int learned = SiegeEngines.Taught(em, part) ? 2 : 1;
                     SiegeEngines.Practise(em, shooter, learned);

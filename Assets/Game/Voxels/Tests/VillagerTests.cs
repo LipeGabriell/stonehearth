@@ -2513,14 +2513,15 @@ namespace Hearth.Voxels.Tests
         {
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Bed, new int3(26, Floor, 20), 0, out Entity cot, built: false, check: false, style: PartStyles.Rough));
             ObjectBuild bill = _em.GetComponentData<ObjectBuild>(cot);
-            Assert.AreEqual(Item.Log, bill.Cost1, "a cot is knocked together from logs");
-            Assert.AreEqual(2, bill.Need1);
-            Assert.AreEqual(Item.Grain, bill.Cost2, "and straw");
+            Assert.AreEqual(Item.Bed, bill.Cost1, "even a cot is the carpenter's work");
+            Assert.AreEqual(0, bill.Need2, "and nothing more");
+            ObjectBuild common = ObjectCosts.For(PartKind.Bed, PartStyles.Common);
+            Assert.AreEqual(Item.Bed, common.Cost1);
+            Assert.AreEqual(Item.Log, common.Cost2, "the common one takes a log more to finish");
             Assert.AreEqual(PartStyles.Rough, _em.GetComponentData<MechanicalPart>(cot).OpeningStyle);
             ObjectBuild fine = ObjectCosts.For(PartKind.Chair, PartStyles.Fine);
             Assert.AreEqual(Item.Chair, fine.Cost1);
             Assert.AreEqual(Item.Cloth, fine.Cost2, "a fine piece takes cloth on top of the carpenter's");
-            Assert.AreEqual(ObjectCosts.For(PartKind.Table).Cost1, ObjectCosts.For(PartKind.Table, PartStyles.Common).Cost1);
             Assert.Less(PartCatalog.Beauty(PartKind.Bed, PartStyles.Rough), PartCatalog.Beauty(PartKind.Bed, PartStyles.Common));
             Assert.Greater(PartCatalog.Beauty(PartKind.Bed, PartStyles.Fine), PartCatalog.Beauty(PartKind.Bed, PartStyles.Common));
             Assert.AreEqual(PartCatalog.Beauty(PartKind.Rug), PartCatalog.Beauty(PartKind.Rug, 2), "only furniture has tiers");
@@ -2678,6 +2679,8 @@ namespace Hearth.Voxels.Tests
             }
             Assert.IsTrue(hurt, "its crew walked to it and shot");
             Assert.Greater(SiegeEngines.Handling(_em, hand), 0, "and learned from the shot");
+            EngineCrew fired = _em.GetComponentData<EngineCrew>(ballista);
+            Assert.IsTrue(fired.HasShot && math.distance(fired.ShotFrom, fired.ShotTo) > 1f, "the bolt is there to be seen on its way");
             Assert.AreNotEqual(Profession.SiegeEngineer, _em.GetComponentData<Villager>(hand).Profession, "without changing trade");
         }
 
