@@ -22,11 +22,11 @@ O mundo de hoje tem 384, 512 ou 704 blocos de lado. O que os horizontes especifi
 
 | Tamanho | Colunas | Lado em blocos | Células do mapa geral | Vilas vizinhas |
 | --- | --- | --- | --- | --- |
-| Pequeno | 96 | 1 536 | 192 × 192 | 4 |
-| Médio | 144 | 2 304 | 288 × 288 | 6 |
-| Grande | 192 | 3 072 | 384 × 384 | 8 |
+| Pequeno | 96 | 1 536 | 192 × 192 | 3 |
+| Médio | 144 | 2 304 | 288 × 288 | 5 |
+| Grande | 192 | 3 072 | 384 × 384 | 7 |
 
-- Pedido do Felipe em 18/12: mais vilas no mundo. Hoje são 1, 2 e 3.
+- Decidido pelo Felipe em 18/12: 3, 5 e 7 vilas. Hoje são 1, 2 e 3.
 - A altura do mundo não muda.
 - Bordas: como hoje. Um lado é costa; nos outros três o terreno acaba e não se passa. A névoa de BASE-1 cobre o que há além.
 - `WorldSizes.Of` deixa de tratar largura desconhecida como Médio: só existem os três tamanhos e o tamanho de teste (abaixo).
@@ -44,7 +44,7 @@ Passo novo, `WorldPlan`, calculado da semente antes do relevo. Guarda um punhado
 | --- | --- | --- | --- |
 | **Berço** | 1 | 260 / 320 / 380 | — |
 | Vila vizinha, anel de perto | 2 / 3 / 4 | 60 | 420–600 / 520–780 / 620–950 |
-| Vila vizinha, anel de longe | 2 / 3 / 4 | 60 | 650–900 / 900–1 300 / 1 100–1 700 |
+| Vila vizinha, anel de longe | 1 / 2 / 3 | 60 | 650–900 / 900–1 300 / 1 100–1 700 |
 | **Pântano** (H4-4) | 1 | 110 / 140 / 170 | 480–640 / 650–900 / 800–1 100 |
 | **Maciço gelado** (H4-3) | 1 | 120 / 160 / 190 | 480–640 / 650–900 / 800–1 100 |
 | **Floresta ancestral** (H4-5) | 1 | 130 / 170 / 210 | 600–800 / 900–1 250 / 1 200–1 650 |
@@ -52,14 +52,14 @@ Passo novo, `WorldPlan`, calculado da semente antes do relevo. Guarda um punhado
 
 - **O berço** é a zona habitável onde o jogador escolhe o lugar do estandarte. Fica no terço central do mundo (o centro dele a até 10% do lado a partir do meio do mapa).
 - **Separação:** os quatro lugares especiais ficam, centro a centro, a pelo menos 450 / 620 / 800 blocos uns dos outros, e o território do dragão não encosta no berço.
-- **Como se espalham:** o círculo em volta do berço é dividido em quatro setores, girados por um ângulo tirado da semente; cada lugar especial ganha um setor, em ordem sorteada. As vilas vizinhas ficam nos intervalos entre eles e em volta, em dois anéis: metade perto do berço, metade longe. Assim nunca ficam todos do mesmo lado.
+- **Como se espalham:** o círculo em volta do berço é dividido em quatro setores, girados por um ângulo tirado da semente; cada lugar especial ganha um setor, em ordem sorteada. As vilas vizinhas ficam nos intervalos entre eles e em volta, em dois anéis: a maior parte perto do berço, o resto longe. Assim nunca ficam todos do mesmo lado.
 - **Entre vilas:** pelo menos 350 blocos de uma à outra, e nenhuma dentro de um lugar especial nem do território do dragão. Uma vila pode ficar na beira de um lugar especial (a até 150 blocos da borda dele), e então é a vila daquele clima (abaixo).
 - **Em terra:** lugar que cairia no mar ou fora do mapa é puxado para dentro ao longo do raio; se não couber, o setor é trocado com outro.
 - **Acampamento orc:** não é da planta. Continua sendo posto em relação ao estandarte, pela regra de H1-1, e nunca dentro de um lugar especial nem do território do dragão.
 
 ### As vilas
 
-Hoje há três vilas escritas à mão (`Towns.cs`: Pedravale, Ribeirão do Sol, Bosque Alto). Com até 8 por mundo, a vila passa a ser montada pelo lugar onde caiu:
+Hoje há três vilas escritas à mão (`Towns.cs`: Pedravale, Ribeirão do Sol, Bosque Alto). Com até 7 por mundo, a vila passa a ser montada pelo lugar onde caiu:
 
 | Onde a vila está | Tipo | Produz | Quer |
 | --- | --- | --- | --- |
@@ -127,7 +127,7 @@ Sai da própria planta: perto do berço, floresta comum, rio e colina; no anel d
 | --- | --- |
 | **H2-6, expedição** | Não existe mais "além da borda". O grupo viaja de verdade (BASE-2) na direção escolhida, até 5 regiões (320 blocos) além da última região conhecida naquele rumo, e volta. A duração é a da viagem mais meio dia explorando no destino. Toda região por onde o cartógrafo passa fica conhecida. Provisões: 1 por pessoa por dia de viagem prevista. As rolagens de perigo, os papéis e as pilhas trazidas não mudam. Sai `Away` também daqui. |
 | **H2-1, posto** | "Região mapeada" passa a ser condição forte: os lugares especiais ficam a muitas regiões do berço. O limite de 150 blocos do estandarte não muda. |
-| **H3-2, vizinhos (mais vilas)** | Com 4 a 8 vilas, o que era por vila passa a ter teto no mundo, para não afogar o jogador: no máximo 1 mascate por dia na capital (os outros esperam a vez); no máximo 1 enviado esperando resposta por vez; no máximo 2 queixas de terra abertas; a rixa continua sendo uma dupla por vez. Ataque de orcs a vizinho: só às vilas a até 400 blocos do acampamento. Guerra: no máximo 2 vilas inimigas mandando bando de guerra ao mesmo tempo; as outras inimigas só fecham comércio e passagem. Aliança: sem limite, salvo na Desafiador (uma). |
+| **H3-2, vizinhos (mais vilas)** | Com 3 a 7 vilas, o que era por vila passa a ter teto no mundo, para não afogar o jogador: no máximo 1 mascate por dia na capital (os outros esperam a vez); no máximo 1 enviado esperando resposta por vez; no máximo 2 queixas de terra abertas; a rixa continua sendo uma dupla por vez. Ataque de orcs a vizinho: só às vilas a até 400 blocos do acampamento. Guerra: no máximo 2 vilas inimigas mandando bando de guerra ao mesmo tempo; as outras inimigas só fecham comércio e passagem. Aliança: sem limite, salvo na Desafiador (uma). |
 | **H3-2, vizinhos** | Socorro a vizinho e ajuda de aliado passam a levar de 2 a 5 horas de jogo de viagem. O aviso de ataque a um vizinho sobe para "N horas" calculado pela distância: o enviado sai quando o bando sai do acampamento. |
 | **H1-3, resgate** | O prazo do cativo (1,5 dia) fica; o acampamento continua perto do estandarte (H1-1), então a distância não muda. |
 | **H3-5, mapa** | A grade de regiões do Grande tem 48 × 48: a visão afastada passa a mostrar só o que é conhecido, com rolagem, e abre centrada no berço. |
@@ -156,7 +156,7 @@ A planta não é salva: sai da semente e do tamanho, como o resto do mundo. A ve
 
 ## Aceite
 
-1. Em 30 sementes de cada tamanho: existem berço, pântano, maciço, floresta ancestral, vulcão e 4, 6 ou 8 vilas a 350 blocos ou mais uma da outra, metade em cada anel; todos em terra; as separações da tabela valem; o território do dragão não encosta no berço.
+1. Em 30 sementes de cada tamanho: existem berço, pântano, maciço, floresta ancestral, vulcão e 3, 5 ou 7 vilas a 350 blocos ou mais uma da outra, com 2, 3 ou 4 no anel de perto; todos em terra; as separações da tabela valem; o território do dragão não encosta no berço.
 2. Nas mesmas sementes: há rio a até 200 blocos do centro do berço, e caminho por terra do berço a cada lugar.
 3. Nenhuma coluna do berço é de bioma Frio nem Deserto.
 4. O maciço tem pico acima de 95; o pântano tem 60% da área abaixo de 4 acima do mar; o vulcão tem cone que nenhum rio corta.
