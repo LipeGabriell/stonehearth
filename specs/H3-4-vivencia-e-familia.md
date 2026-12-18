@@ -1,6 +1,6 @@
 # H3-4 · Vivência e família
 
-Independente das outras do Horizonte 3. As marcas de cativeiro, febre e fome usam H1-3, H2-5 e H2-1; enquanto essas não existirem, a marca correspondente fica sem como ser ganha.
+Três partes: vivência, amizade e família. Independente das outras do Horizonte 3. As marcas de cativeiro, febre e fome usam H1-3, H2-5 e H2-1; enquanto essas não existirem, a marca correspondente fica sem como ser ganha.
 
 ## Decisão
 
@@ -59,7 +59,52 @@ Regras gerais:
 - A marca não passa para os filhos.
 - Mercador e viajante que viram moradores chegam sem marcas.
 
-## Parte B · Família
+## Parte B · Amizade
+
+Decidido em 18/12: entra, em versão enxuta. Só amizade; não há inimizade.
+
+### Convivência
+
+Cada aldeão guarda uma lista curta de **laços** (`Bond`, até 6 por aldeão: com quem, e um valor de 0 a 100). O laço é o mesmo dos dois lados.
+
+Uma vez por hora de jogo, cada adulto acordado soma laço com quem está a até 6 blocos, do mesmo assentamento ou do mesmo grupo em viagem:
+
+| Situação | Laço por hora |
+| --- | --- |
+| Perto, sem mais | +1 |
+| Trabalhando na mesma oficina ou na mesma obra | +2 |
+| Na mesma roda de lazer (fogueira, festa, mesa) | +2 |
+| No mesmo grupo em viagem ou expedição | +2 |
+
+Acontecimentos, uma vez cada:
+
+| Acontecimento | Laço |
+| --- | --- |
+| Lutaram no mesmo ataque, a até 6 blocos um do outro | +10 |
+| Um levantou ou tratou o outro | +20 |
+| Um resgatou o outro do cativeiro | +30 |
+
+- Laço que não recebe nada num dia perde 1.
+- Com a lista cheia, um laço novo só entra tirando o mais fraco, se for menor que 5.
+- Criança forma laço só com outras crianças e com os pais; os laços dela continuam quando cresce.
+- Mercador, viajante e morador vizinho não formam laço.
+
+### Amigos
+
+**Amigo** é quem tem laço ≥ 40. Cada aldeão tem no máximo **3 amigos**: os três laços mais altos acima de 40. A amizade vale quando os dois se têm entre os três.
+
+| Efeito | Valor |
+| --- | --- |
+| "Amigo por perto": um amigo mora no mesmo assentamento | Humor +3 por amigo, até +6 |
+| "Longe de um amigo": separados por ordem do jogador (um mandado a outro assentamento) | Humor −4, por 5 dias |
+| Lutando a até 6 blocos de um amigo | Recua com 5 pontos de Coragem a mais |
+| Amigo cai em combate à vista | Vai levantá-lo antes de qualquer outra tarefa, se não estiver lutando |
+| Amigo morre ou é levado | "Perdi um amigo" (−10, 5 dias), além do luto geral |
+| Amigo é resgatado | "Meu amigo voltou" (+8, 3 dias) |
+
+Amizade não muda velocidade de trabalho.
+
+## Parte C · Família
 
 ### Sobrenome e casa
 
@@ -70,7 +115,7 @@ Regras gerais:
 
 ### Formar par
 
-Sai o par pela ordem do registro. Uma vez por dia, entre os adultos solteiros com humor ≥ 0,75 que moram no mesmo assentamento, forma-se o par dos dois que **mais tempo passaram perto um do outro** nos últimos 5 dias (a até 6 blocos, acordados; um contador por dupla, só entre solteiros). Empate: o par com idades de chegada mais próximas. Parentes até primos não formam par.
+Sai o par pela ordem do registro. Uma vez por dia, entre os adultos solteiros com humor ≥ 0,75 que moram no mesmo assentamento, forma-se o par dos dois **amigos** (Parte B) de laço mais alto, desde que o laço seja ≥ 60. Sem dupla assim, ninguém forma par naquele dia. Parentes até primos não formam par, mas podem ser amigos.
 
 ### O que o filho herda
 
@@ -99,11 +144,11 @@ Cada aldeão guarda o registro do pai e da mãe (`Parents`: dois números de reg
 
 ## Save
 
-Marcas; contadores que levam a cada marca (ataques vencidos, expedições, viagens de emissário, filhos criados); sobrenome; pais; linhagem forte; contador de convivência entre solteiros; o livro da vila.
+Marcas; contadores que levam a cada marca (ataques vencidos, expedições, viagens de emissário, filhos criados); sobrenome; pais; linhagem forte; os laços de cada aldeão; o livro da vila.
 
 ## Tela (mockup antes do código)
 
-- **Ficha do aldeão** (redesenho da parte de traços): quatro grupos lado a lado, cada um com o efeito escrito: personalidade, linhagem, títulos e méritos, marcas. Sobrenome no nome. Parceiro, pais e filhos com rosto, clicáveis.
+- **Ficha do aldeão** (redesenho da parte de traços): quatro grupos lado a lado, cada um com o efeito escrito: personalidade, linhagem, títulos e méritos, marcas. Sobrenome no nome. Parceiro, pais, filhos e os até 3 amigos com rosto, clicáveis.
 - **Árvore da família:** janela aberta pela ficha; vivos e mortos, com rosto, ofício e marcas; clicar num vivo leva à ficha.
 - **Lista de moradores:** opção de agrupar por família.
 - **Escolher qual marca sai**, ao ganhar a quarta.
@@ -117,6 +162,9 @@ Marcas; contadores que levam a cada marca (ataques vencidos, expedições, viage
 - Vizinho que se muda para a vila (H3-2): traz o sobrenome dele; não tem pais no livro.
 - Todos os sobrenomes da lista em uso: repete, e a família continua sendo definida pelo parentesco.
 - Título ganho por alguém que já tem o mérito do mesmo trabalho: os dois bônus se multiplicam.
+- Dois amigos e um terceiro com laço igual disputando a terceira vaga: fica o laço mais antigo.
+- Aldeão sem nenhum amigo: nenhum efeito, nem bom nem ruim.
+- Amigo que muda de assentamento por vontade própria (abandona o posto por fome): não conta como separado por ordem do jogador.
 - Morador levado e nunca resgatado: entra no livro como "levado pelos orcs".
 
 ## Arte
@@ -133,12 +181,16 @@ Nenhuma no mundo. Na interface: ícone para cada marca e cada título (pixel art
 6. Dois pais com Tradição de oficina dão um filho com a tradição forte (12%).
 7. Em 400 nascimentos com sementes fixas, a personalidade vem de um dos pais em cerca de metade, e cada atributo do filho nunca fica a mais de 1 da média dos pais.
 8. Filho que recebe o ofício do pai começa com 25% da experiência dele.
-9. Solteiros que passam os dias na mesma oficina formam par antes de dois que nunca se encontram.
+9. Dois aldeões que trabalham 3 dias na mesma oficina viram amigos; dois que nunca se encontram, não. Um aldeão nunca mostra mais de 3 amigos.
+9a. Solteiros felizes só formam par sendo amigos com laço ≥ 60.
+9b. Mandar um de dois amigos para um posto dá "Longe de um amigo" aos dois; a morte de um dá "Perdi um amigo" ao outro.
+9c. Miliciano lutando a 6 blocos de um amigo recua mais tarde do que sozinho.
+9d. Com 60 aldeões, a atualização de laços fica abaixo de 0,2 ms por quadro em média (medida no grupo `desempenho`).
 10. Morte de um parceiro: o outro recebe "Luto na família" e a marca Enlutado, e não forma par por 10 dias.
 11. Adulto mandado a um posto sem a família: "Longe da família".
 12. A árvore mostra um avô morto, com rosto e causa da morte.
-13. Ida e volta no save: marcas, sobrenomes, pais, livro da vila, contador de convivência.
+13. Ida e volta no save: marcas, sobrenomes, pais, livro da vila, laços.
 
 ## Fora
 
-Amizade e inimizade entre aldeões, ciúme e separação, casamento como cerimônia, herança de bens, idade e morte por velhice, gêmeos, adoção por escolha do jogador, casamento com morador de vila vizinha, traços negativos de nascença, marca que passa de pai para filho.
+Inimizade e briga entre aldeões, ciúme e separação, amizade com moradores vizinhos, mais de 3 amigos, casamento como cerimônia, herança de bens, idade e morte por velhice, gêmeos, adoção por escolha do jogador, casamento com morador de vila vizinha, traços negativos de nascença, marca que passa de pai para filho.

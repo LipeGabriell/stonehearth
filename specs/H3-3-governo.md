@@ -80,7 +80,7 @@ No Reinado o governante é para a vida toda: morto, assume o filho adulto dele, 
 | Obra de orgulho | Um monumento ou santuário concluído |
 | Roupa e ferramenta | Nenhum ofício sem ferramenta e nenhum morador sem roupa |
 
-Cumprida: humor +8 por 5 dias. Não cumprida: humor −8 por 5 dias. Uma promessa que já esteja cumprida na hora não é oferecida. Na República o governante é reeleito a cada 30 dias: vira governante o adulto com a maior soma de Compaixão mais 10 por título, mérito ou marca (H3-4), sem custo. Empate: quem mora há mais tempo na vila.
+Cumprida: humor +8 por 5 dias. Não cumprida: humor −8 por 5 dias. Uma promessa que já esteja cumprida na hora não é oferecida. Na República o governante é reeleito a cada 30 dias: vira governante o adulto com mais amigos na vila (H3-4), sem custo. Empate: a maior soma de laços; depois, quem mora há mais tempo.
 
 **Federação Comercial · Contratos.** Até 2 contratos ativos, firmados por emissário (H3-2) com vilas cordiais ou melhores.
 
