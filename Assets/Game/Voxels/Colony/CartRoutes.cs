@@ -46,8 +46,24 @@ namespace Hearth.Village
             if (trade && near != Blocked && math.abs(column.Surface + 1 - near) <= 13 &&
                 !column.HasWater && Standable(new int3(xz.x, column.Surface + 1, xz.y)))
                 return column.Surface + 1;
+            if (trade && River(column))
+            {
+                int3 deck = new int3(xz.x,column.WaterTop+1,xz.y);
+                if ((near == Blocked || math.abs(near-deck.y) <= 2) && Afloat(deck,column)) return deck.y;
+            }
             return Blocked;
         }
+
+        static bool River(in TerrainColumn c) => c.HasWater && c.WaterTop > WorldMap.SeaWaterTop;
+
+        bool Afloat(int3 feet, in TerrainColumn column)
+        {
+            int3 below = feet - new int3(0,1,0);
+            return River(column) && feet.y == column.WaterTop + 1 && !Solid(below,column) && !Clear(below,column)
+                && Clear(feet,column) && Clear(feet + new int3(0,1,0),column);
+        }
+
+        public bool Ferry(int3 feet) => Afloat(feet,TerrainGenerator.Column(feet.x,feet.z,TerrainContext.For(Config.Seed,Map)));
 
         bool Natural(int3 feet)
         {
@@ -60,7 +76,9 @@ namespace Hearth.Village
         {
             if (Outposts.CanCartStep(from,to)) return true;
             int h = math.abs(from.y-to.y);
-            if (math.csum(math.abs(from.xz-to.xz)) != 1 || h > 13 || !Natural(from) || !Natural(to)) return false;
+            if (math.csum(math.abs(from.xz-to.xz)) != 1 || h > 13) return false;
+            if (h == 2 && ((Ferry(from) && Natural(to)) || (Natural(from) && Ferry(to)))) return true;
+            if (!Natural(from) || !Natural(to)) return false;
             int3 low = from.y < to.y ? from : to;
             var column = TerrainGenerator.Column(low.x,low.z,TerrainContext.For(Config.Seed,Map));
             for (int y=2; y<=h+1; y++)
@@ -157,7 +175,7 @@ namespace Hearth.Village
         public void Execute(int index)
         {
             CartRouteRequest req = Requests[index];
-            if (!Surface.Standable(req.Start) || !Surface.Standable(req.End)) return;
+            if ((!Surface.Standable(req.Start) && !(req.Legs && Surface.Ferry(req.Start))) || !Surface.Standable(req.End)) return;
             int budget = req.Legs ? LegBudget : SearchBudget;
             using var allocatedNodes = new NativeHashMap<int3, Node>(budget * 2, Allocator.Temp);
             var nodes = allocatedNodes;
@@ -190,6 +208,7 @@ namespace Hearth.Village
                     if (next.y == CartSurface.Blocked || !(req.Legs ? Surface.TradeStep(current.At,next) : Outposts.CanCartStep(current.At,next))) continue;
                     int climb = math.abs(next.y - current.At.y);
                     int cost = current.Cost + 10 + (climb > 1 ? 15 + 6 * climb : 3 * climb);
+                    if (req.Legs && Surface.Ferry(next)) cost += 20;
                     if (nodes.TryGetValue(next, out Node prior) && prior.Cost <= cost) continue;
                     nodes[next] = new Node { Previous = current.At, Cost = cost };
                     Push(open, new Candidate { At = next, Cost = cost, Score = cost + Estimate(next, req.End) });

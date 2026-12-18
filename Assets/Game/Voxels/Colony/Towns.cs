@@ -624,7 +624,7 @@ namespace Hearth.Village
             {
                 if (math.max(math.abs(x), math.abs(z)) != r) continue;
                 int2 column = at + new int2(x,z);
-                int y = surface.Height(column, near);
+                int y = surface.Height(column, near, near != CartSurface.Blocked);
                 if (y == CartSurface.Blocked) continue;
                 cell = new int3(column.x, y, column.y);
                 return true;
@@ -694,7 +694,7 @@ namespace Hearth.Village
                 bool blocked = false;
                 for (int j = (int)t.RoadProgress + 1; j <= (int)math.ceil(advance); j++)
                 {
-                    if (surface.Standable(road[j].Cell) && surface.TradeStep(road[j-1].Cell,road[j].Cell)) continue;
+                    if ((road[j].Ferry ? surface.Ferry(road[j].Cell) : surface.Standable(road[j].Cell)) && surface.TradeStep(road[j-1].Cell,road[j].Cell)) continue;
                     blocked = true;
                     break;
                 }
@@ -733,7 +733,11 @@ namespace Hearth.Village
                 Town t = em.GetComponentData<Town>(e);
                 if (lengths[i] == 0) { BlockRoad(em, e, now, t); continue; }
                 var road = em.GetBuffer<OutpostRoad>(e);
-                for (int j = 0; j < lengths[i]; j++) road.Add(new OutpostRoad { Cell = paths[i * CartRouteJob.MaxRoute + j] });
+                for (int j = 0; j < lengths[i]; j++)
+                {
+                    int3 cell = paths[i * CartRouteJob.MaxRoute + j];
+                    road.Add(new OutpostRoad { Cell = cell, Ferry = surface.Ferry(cell) });
+                }
                 t.CartCell = road[0].Cell;
                 t.RoadBlocked = false;
                 t.RoadProgress = 0;

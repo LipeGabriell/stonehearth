@@ -152,6 +152,7 @@ namespace Hearth.Village
     public struct OutpostRoad : IBufferElementData
     {
         public int3 Cell;
+        public bool Ferry;
     }
 
     [InternalBufferCapacity(6)]

@@ -1,5 +1,9 @@
 # Acompanhamento do Aconchego
 
+## Travessias comerciais
+
+A balsa atende rios naturais, com custo de rota superior ao caminho por terra. As 8 carroças em 4 mundos chegaram. O teste agora exige a chegada de todas elas. Validação visual da balsa ainda pendente.
+
 ## Guincho comercial · 17/12
 
 A carroça comercial usa um guincho em paredões naturais de até 13 blocos, com tempo proporcional à altura. Construções e postos mantêm o limite anterior. Resultado de terreno em quatro mundos passou de 0 para 7 de 8 chegadas. As 71 verificações EditMode passaram. O guincho ainda precisa de conferência visual.

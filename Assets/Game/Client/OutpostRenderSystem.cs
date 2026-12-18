@@ -108,6 +108,7 @@ namespace Hearth.Client
                     Position = RoadFight.Position(p.CartCell), Health = p.Fight.Health, MaxHealth = Combat.RaiderHealth(RaiderKind.Raider),
                     Heading = p.Fight.Heading, StrikeUntil = p.Fight.StrikeUntil, WorkTimer = 1 }, now);
             }
+            bool ferry = false;
             Vector3 position = Centre(p.CartCell);
             Quaternion direction = Quaternion.identity;
             if (road.Length > 1)
@@ -119,7 +120,8 @@ namespace Hearth.Client
                 Vector3 a = Centre(road[i].Cell);
                 Vector3 b = Centre(road[i + 1].Cell);
                 position = Vector3.Lerp(a, b, t - i);
-                if (trade && Mathf.Abs(a.y-b.y) > 1)
+                ferry = trade && (road[i].Ferry || road[i+1].Ferry);
+                if (trade && !ferry && Mathf.Abs(a.y-b.y) > 1)
                 {
                     Vector3 low = a.y < b.y ? a : b, high = a.y < b.y ? b : a;
                     float rise = high.y-low.y;
@@ -140,6 +142,16 @@ namespace Hearth.Client
                 direction = Quaternion.LookRotation(new Vector3(b.x - a.x, 0, b.z - a.z));
             }
             Matrix4x4 cart = Matrix4x4.TRS(position, direction, Vector3.one);
+            if (ferry)
+            {
+                for (int j=-3; j<=3; j++)
+                    Box(cart,0,-0.09f,j*0.4f,2.3f,0.18f,0.37f,j%2 == 0 ? Timber : Plank);
+                for (int side=-1;side<=1;side+=2)
+                {
+                    Box(cart,side*.9f,-.24f,0,.4f,.32f,3.1f,Timber);
+                    Box(cart,side*1.06f,.16f,0,.13f,.3f,2.8f,Plank);
+                }
+            }
             Box(cart, 0, 0.35f, 0, 0.94f, 0.24f, 1.5f, Timber);
             Box(cart, -0.52f, 0.35f, 0, 0.2f, 0.61f, 0.61f, Iron);
             Box(cart, 0.52f, 0.35f, 0, 0.2f, 0.61f, 0.61f, Iron);

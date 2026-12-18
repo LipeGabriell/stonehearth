@@ -146,6 +146,7 @@ namespace Hearth.Voxels.Tests
                 Assert.IsTrue(t.RoadBlocked, where);
                 Assert.AreEqual(4, t.RequestCount, where);
             }
+            Assert.AreEqual(count, arrived, "reference routes should reach every neighbour");
             Assert.AreEqual(20 * arrived, em.GetComponentData<Treasury>(colony).Coins);
             UnityEngine.Debug.Log($"far road {seed} {size}: {arrived} of {count} arrived");
         }
