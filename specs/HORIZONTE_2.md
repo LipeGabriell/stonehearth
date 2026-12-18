@@ -8,7 +8,7 @@ Objetivo do horizonte: dar corpo físico aos vizinhos e tornar a expansão terri
 
 | Prometido | Onde está | Observação |
 | --- | --- | --- |
-| Vizinhos no mapa contínuo | `Towns.cs`, `TownLots.cs` | Até 3 vilas, a 36–45% do tamanho do mundo. Ganham casas de voxel no terreno quando a área carrega (2 a 6). Só aparecem depois de uma expedição encontrá-las. |
+| Vizinhos no mapa contínuo | `Towns.cs`, `TownLots.cs` | Até 3 vilas, a 36–45% do tamanho do mundo. Ganham casas de voxel no terreno quando a área carrega (2 a 6), mesmo sem ninguém da vila tê-las encontrado (decidido em 18/12: basta levar a câmera até lá). Comércio e crescimento só depois de uma expedição encontrá-las. |
 | Carroça percorre rota real | `CartRoutes.cs` (`CartRouteJob`), `AdvanceCaravans` | Rota calculada sobre o terreno, refeita quando o jogador mexe no caminho. Entrega paga só na chegada. |
 | Carroça não trava para sempre | `Trade.RecallCart`, `BlockedPatience` | Volta sozinha depois de 1 dia bloqueada; há botão para chamar de volta. |
 | Regra de subir no máximo 1 | `CanCartStep` (`Outposts.cs`) | Vale para a carroça do posto. A de comércio relaxa com guincho e balsa (ver "Parcial"). |
@@ -52,7 +52,7 @@ Objetivo do horizonte: dar corpo físico aos vizinhos e tornar a expansão terri
 
 Em ordem de dependência:
 
-1. **Posto avançado construído e habitado.** O jogador escolhe o lugar; aldeões andam até lá, constroem e moram, comendo e dormindo de verdade. Tipos de posto. É a maior das seis e esbarra no mesmo risco de H1-1: manter carregada uma área longe da câmera.
+1. **Posto avançado construído e habitado.** Decidido em 18/12: o jogador escolhe o lugar, e o posto é uma vila pequena de verdade, que ele constrói e edita como a principal; os aldeões andam até lá, moram, comem e dormem. Depende de `BASE-areas-distantes.md`.
 2. **Carroça com condutor, estrada e ponte.** Alguém conduz; estrada muda velocidade; ponte é peça; rampa e ponte substituem guincho e balsa (decidido em 18/12).
 3. **Emboscada como combate de verdade.** Orcs reais na estrada, com as regras de combate da vila; escolta para qualquer carroça; guardas da caravana vizinha como personagens. Depende de H1-1 e H1-2 (de onde vêm os orcs).
 4. **Posto atacado, perdido e retomado.** Depende de 1 e de H1-2.
