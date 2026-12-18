@@ -46,7 +46,10 @@ Se origem e destino estão na mesma área viva, não há viagem: é uma caminhad
 
 ### O que continua correndo em viagem
 
-- Fome e sono, no ritmo normal. Quem leva comida no inventário come dela. Com sono abaixo do limite de dormir, o grupo para (Parado) e todos dormem no chão até o limite de acordar; o tempo passa.
+- Fome e sono de cada um correm no ritmo normal, mas o grupo decide junto (decidido em 18/12):
+  - **Comer:** quando a média de fome do grupo cai abaixo do limite de comer, o grupo para e todos comem, até quem ainda não estava com fome. A comida que os membros carregam é do grupo: reparte-se até cada um encher ou a comida acabar, os mais famintos primeiro.
+  - **Dormir:** quando a média de sono do grupo cai abaixo do limite de dormir, ou mais da metade dos membros está abaixo dele (3 de 5, por exemplo), o grupo para (Parado) e todos dormem no chão. Levantam quando a média passa do limite de acordar.
+  - Ninguém para sozinho e ninguém fica para trás. Os limites são os mesmos que o aldeão usa na vila.
 - Vida não se recupera em viagem.
 - Nada de trabalho, humor por cômodo, nem conversa.
 
@@ -99,6 +102,7 @@ Por grupo: rota, `Progress`, estado, facção, membros e lugares, e, em encontro
 
 1. Um aldeão mandado a um ponto vivo a 300 blocos chega lá sem que nenhuma coluna do caminho seja carregada, no tempo de 300 blocos à velocidade de caminhada (tolerância de 10%).
 2. A fome dele ao chegar é a de quem andou esse tempo.
+2b. Num grupo de 5 com 3 abaixo do limite de sono, todos param e dormem; com 2, o grupo segue. Com a média de fome abaixo do limite, todos comem da comida somada do grupo.
 3. Um grupo da vila e um grupo orc que se cruzam no caminho criam um encontro, lutam, e o que sobra retoma a viagem; a âncora some.
 4. Grupo que passa por dentro de outra área viva aparece nela andando e some ao sair.
 5. Cavar um fosso na rota faz o grupo replanejar; sem alternativa, ele volta.
