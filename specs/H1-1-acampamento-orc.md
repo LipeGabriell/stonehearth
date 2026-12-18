@@ -48,20 +48,21 @@ Os orcs que não estão em patrulha nem em bando ficam no acampamento: de dia es
 
 1. Com Alerta ≥ 75, Guerreiros ≥ 3 e Suprimento ≥ 20, o acampamento reúne um bando. Tamanho: o de hoje (`Combat.Strength`), limitado a Guerreiros − 2 (dois ficam de guarda). O chefe vai a cada terceiro ataque, como hoje, se estiver vivo.
 2. Reunião: os escolhidos ficam junto ao totem pelo tempo de aviso de hoje (`Combat.WarningHours`, 6 h, mais com vigia). O aviso ao jogador (`RaidWarning`) nasce aqui, com o mesmo texto.
-3. Partida: andam do acampamento até a vila pelo caminho normal de invasor (`Barred`), em grupo. Alerta −50, Suprimento −20.
+3. Partida: saem do acampamento em grupo de viagem (BASE-2) até a vila; dentro da área viva da vila andam pelo caminho normal de invasor (`Barred`). Alerta −50, Suprimento −20.
 4. Na vila, tudo como hoje (portão, arrombar, saquear, sequestrar, tomar o estandarte).
 5. Volta: quem foge ou termina o saque anda de volta até o acampamento e entra nele. O que carrega vira Suprimento (+10 por pilha) e fica guardado como saque no depósito, item por item. Cativo vai para a jaula; o prazo de resgate de hoje continua valendo a partir da chegada.
 6. Orc morto no caminho ou na vila: Guerreiros −1. O que carregava cai no chão.
 
-Sai: o calendário (`NextRaid`, `Combat.DaysBetween`, `Provoked`) e o nascimento perto do estandarte.
+Sai: o calendário (`NextRaid`, `Combat.DaysBetween`, `Provoked`) e o nascimento perto do estandarte (`SpawnRaid` com raio de 10 a 36 blocos).
 
 ## Perto e longe
 
-O acampamento e o corredor até a vila precisam estar carregados sem depender da câmera.
+Usa BASE-1 e BASE-2 (implementar antes).
 
-- O acampamento pede as próprias colunas (3 × 3), como já faz (`RequestLoadAroundSurface`, `Defense.cs:891`), e mantém o pedido enquanto existir.
-- Ao reunir um bando, pedir também as colunas na linha reta entre acampamento e estandarte, com uma de folga para cada lado, até o bando voltar.
-- Se mesmo assim não houver caminho do acampamento à vila (água, penhasco), o bando usa o comportamento de derrubar e cavar que já existe (`BreakIn`, `ComeCloser`). Se nem isso achar rota em 3 tentativas, nasce no ponto alcançável mais perto do estandarte dentro de 36 blocos, como hoje, e isso é registrado no log de desenvolvimento. Este é o único resto do modelo antigo, e a especificação fica "em fatia" se ele disparar no mapa padrão.
+- O acampamento tem uma âncora de carga de raio 2 (BASE-1): fica vivo e só é desenhado com a câmera perto.
+- O bando vai à vila e volta como grupo em viagem (BASE-2), sem carregar o terreno do caminho. Aparece andando ao entrar na área viva da vila e some ao sair dela.
+- No caminho pode cruzar um grupo da vila ou uma carroça e virar encontro (BASE-2).
+- Sem rota a pé do acampamento à vila: o planejador de BASE-2 é tentado com o perfil de invasor, que pode abrir passagem (`BreakIn`) em até 6 blocos de terra ou madeira. Se ainda assim não houver rota, o acampamento não reúne bando e isso é registrado no log de desenvolvimento; no mapa padrão isso não deve acontecer, e se acontecer a especificação fica "em fatia".
 
 ## Save
 
@@ -80,7 +81,6 @@ Avisos no log: "Os orcs estão se reunindo" (início da reunião), "O bando saiu
 
 ## Bordas
 
-- Área do acampamento não carrega: nada de estrutura nem de orc até carregar; o Alerta não sobe.
 - Jogador constrói em cima do acampamento antes de ele aparecer: o centro procura o ponto livre mais perto (até 12 blocos), como hoje.
 - Todos os guerreiros mortos e chefe vivo: o chefe fica no acampamento, não ataca, e os guerreiros voltam a subir pela regra normal.
 - Salvar com o bando no caminho: carrega e continua andando de onde estava.
@@ -100,6 +100,7 @@ Testes de regra:
 4. Cativo levado aparece na jaula, na posição dela.
 5. Com Suprimento < 20 ou Guerreiros < 3, nenhum bando se reúne mesmo com Alerta 100.
 6. Ida e volta no save em cada fase do bando.
+7. Com a câmera na vila, nenhuma coluna entre o acampamento e a vila é carregada enquanto o bando viaja.
 
 Roteiro manual (10 min): achar o acampamento com um aldeão, contar tendas, esperar o aviso, ver o bando sair e atravessar o mapa, defender matando dois, seguir os que fogem até o acampamento e conferir a tenda a menos.
 

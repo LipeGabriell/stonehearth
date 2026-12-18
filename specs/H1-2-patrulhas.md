@@ -55,7 +55,7 @@ Com Alerta entre 25 e 74, uma vez por dia, um orc sozinho sai do acampamento, va
 
 ## Perto e longe
 
-A patrulha só existe com a área do acampamento carregada (H1-1 garante). Ponto de rota em coluna não carregada é descartado no sorteio.
+O território da patrulha (40 blocos) é maior que a âncora do acampamento (raio 2, 32 a 48 blocos do centro), então parte da rota fica fora da área viva. A patrulha carrega a própria âncora de raio 1 enquanto está fora do acampamento (BASE-1, tipo Encontro, dona a patrulha). O batedor vai e volta da vila como grupo em viagem (BASE-2).
 
 ## Save
 

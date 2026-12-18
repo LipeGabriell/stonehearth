@@ -1,6 +1,6 @@
 # H1-3 · Atacar o acampamento
 
-Depende de H1-1. Substitui "Expulsar orcs" e a expedição de resgate por relógio.
+Depende de H1-1 e de BASE-2. Substitui "Expulsar orcs" e a expedição de resgate por relógio.
 
 ## Decisão
 
@@ -55,7 +55,7 @@ Sai: `Away.Rescue`, `Away.ClearCamp`, `CampStrength`, `ClearanceStrength`, `OrcC
 
 ## Perto e longe
 
-Mesmo corredor carregado de H1-1, mantido enquanto houver aldeão do grupo fora da vila.
+O grupo vai e volta como grupo em viagem (BASE-2). A luta acontece na área viva do acampamento (âncora de BASE-1). Cativos soltos e quem carrega saque ou um caído viajam no mesmo grupo.
 
 ## Save
 

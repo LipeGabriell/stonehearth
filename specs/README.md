@@ -20,12 +20,14 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | Ordem | Arquivo | Estado |
 | --- | --- | --- |
 | — | [HORIZONTE_1.md](HORIZONTE_1.md) | Lista prometido × entregue (referência) |
-| 1 | [H1-1-acampamento-orc.md](H1-1-acampamento-orc.md) | A implementar |
+| 0a | [BASE-1-ancoras-de-carga.md](BASE-1-ancoras-de-carga.md) | A implementar (primeiro de todos) |
+| 0b | [BASE-2-viagem-sem-terreno.md](BASE-2-viagem-sem-terreno.md) | A implementar (depende de 0a) |
+| 1 | [H1-1-acampamento-orc.md](H1-1-acampamento-orc.md) | A implementar (depende de 0a e 0b) |
 | 2 | [H1-2-patrulhas.md](H1-2-patrulhas.md) | A implementar (depende de 1) |
-| 3 | [H1-3-atacar-o-acampamento.md](H1-3-atacar-o-acampamento.md) | A implementar (depende de 1) |
+| 3 | [H1-3-atacar-o-acampamento.md](H1-3-atacar-o-acampamento.md) | A implementar (depende de 1 e 0b) |
 | 4 | [H1-4-derrota-no-estandarte.md](H1-4-derrota-no-estandarte.md) | A implementar (a parte de recuperação depende de 3) |
 | 5 | [H1-5-predadores.md](H1-5-predadores.md) | A implementar (independente) |
-| — | [BASE-areas-distantes.md](BASE-areas-distantes.md) | Pesquisa com recomendação: âncoras de carga, subchunk só de dados, viagem sem terreno. Peças 1 e 2 antes de H1-1; peça 3 antes de H1-3 e do posto |
+| — | [BASE-areas-distantes.md](BASE-areas-distantes.md) | Pesquisa que deu origem a BASE-1 e BASE-2 (referência) |
 | — | [HORIZONTE_2.md](HORIZONTE_2.md) | Lista prometido × entregue (referência); especificações ainda não escritas |
 
 ## Decisões do Felipe ainda em aberto
