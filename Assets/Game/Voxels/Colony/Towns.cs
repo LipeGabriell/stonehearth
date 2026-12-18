@@ -568,14 +568,17 @@ namespace Hearth.Village
             foreach (Entity e in towns)
             {
                 Town t = em.GetComponentData<Town>(e);
-                if (!t.Known) continue; // nobody from here has found the way yet
-                if (!t.OnRoad && t.DeliveryAt > 0 && Trade.SettleDelivery(em, e, now)) t = em.GetComponentData<Town>(e);
-                if (Trade.CheckTreaty(em, e, now)) t = em.GetComponentData<Town>(e);
+                // Its houses stand there whether or not anyone from here has met it: the player
+                // sees a neighbour's village by taking the camera to it.
                 if (survey && TownLots.HasVacancy(t))
                 {
                     Entity state = SystemAPI.GetSingletonEntity<VoxelWorldState>();
                     TownLots.Settle(em, state, SystemAPI.GetSingleton<VoxelWorldConfig>(), ref t);
+                    em.SetComponentData(e, t);
                 }
+                if (!t.Known) continue; // nobody from here has found the way yet: no trade, no growth
+                if (!t.OnRoad && t.DeliveryAt > 0 && Trade.SettleDelivery(em, e, now)) t = em.GetComponentData<Town>(e);
+                if (Trade.CheckTreaty(em, e, now)) t = em.GetComponentData<Town>(e);
                 if (now >= t.NextDay)
                 {
                     t.NextDay = now + WorldTime.DayLength;

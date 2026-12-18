@@ -141,6 +141,7 @@ Ordem: comer → guardar carga → defender → dormir → abrigar → ajudar ca
 ## 5. Cidade, comércio e diplomacia
 
 ### Cidades vizinhas
+- As casas de uma vila vizinha são erguidas quando a área carrega, mesmo sem ninguém tê-la encontrado: basta levar a câmera até lá. Comércio, pedidos e crescimento só depois de uma expedição encontrá-la.
 - Pedravale (produz pedra e picareta; quer pão e tora), Ribeirão do Sol (grão e farinha; quer tora e mesa), Bosque Alto (tora e cadeira; quer pedra e pão). Só aparecem depois de uma expedição chegar perto.
 - Relação de −1 a 1 (começa 0,1, sobe 0,01/dia). Humor: desconfiados, cordiais, amigos.
 - Pedidos: 60% de chance por dia, 6–16 unidades, prazo de 2 dias, recompensa `valor×qtd×1,6+10`; atender dá +0,15 de relação; ignorar custa −0,08.

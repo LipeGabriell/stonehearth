@@ -15,7 +15,7 @@ namespace Hearth.Village
         public static void Settle(EntityManager em, Entity stateEntity, in VoxelWorldConfig cfg, ref Town town)
         {
             var state = em.GetComponentData<VoxelWorldState>(stateEntity);
-            if (state.LoadedSubchunks.IsEmpty || !town.Known || !HasVacancy(town)) return;
+            if (state.LoadedSubchunks.IsEmpty || !HasVacancy(town)) return;
             var ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             int2 anchor = town.Location;
             var reader = VoxelReader.Create(em);
