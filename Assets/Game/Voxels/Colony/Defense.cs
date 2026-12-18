@@ -154,6 +154,7 @@ namespace Hearth.Village
         public const float CrossbowReach = 9f;
 
         /// <summary>How far a fighter of this trade hits from.</summary>
+        public static float Reach(Profession p, bool better) => better && p == Profession.Archer ? CrossbowReach : Reach(p);
         public static float Reach(Profession p) => p == Profession.Archer ? BowReach : p == Profession.Slinger ? SlingReach : p == Profession.Crossbowman ? CrossbowReach : MeleeReach;
 
         /// <summary>The siege engines: how far they reach (the catapult also not too near) and how hard they hit.</summary>
@@ -182,7 +183,7 @@ namespace Hearth.Village
         public static float Attack(Profession p, bool ironSword = false) => p switch
         {
             Profession.Guard => ironSword ? 4.5f : 3f,
-            Profession.Archer => 2f,
+            Profession.Archer => ironSword ? 2.5f : 2f,
             Profession.Knight => 2f,
             Profession.Slinger => 1.5f,
             Profession.Crossbowman => 2.5f,
@@ -906,7 +907,7 @@ namespace Hearth.Village
                 bool hurt = false, engaged = false;
                 foreach (var f in fighters)
                 {
-                    float reach = Combat.Reach(f.p) + (_watchReach.TryGetValue(f.v, out float up) ? up : 0f);
+                    float reach = Combat.Reach(f.p, em.GetComponentData<Villager>(f.v).IronSword) + (_watchReach.TryGetValue(f.v, out float up) ? up : 0f);
                     float d = math.distance(f.at, r.Position);
                     if (!Combat.Ranged(f.p) && d <= Combat.HoldReach) engaged = true; // held by the guard coming at it
                     if (d > reach) continue;

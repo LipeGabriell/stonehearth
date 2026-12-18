@@ -106,18 +106,19 @@ Levantamento feito a partir do código (`Assets/Game`). Valores de tempo: 1 dia 
 ### Decisão (`VillagerJobs.cs`)
 Ordem: comer → guardar carga → defender → dormir → abrigar → ajudar caído → chá → criança/aposentado → lanche → ofício e ferramenta → lanterna → fabricar → cortar → minerar → tarefas do ofício → construir → colher → carregar → reabastecer → barraca → treinar → lazer → vagar.
 
-### Ofícios (24)
+### Ofícios (21)
 - Raiz: **Trabalhador** (corta, minera, constrói, carrega; lenhador e minerador são legados).
 - Direto do trabalhador: carpinteiro, artesão de pedra (exige bancada), fazendeiro, caçador, guarda, curandeiro, tecelão, ferreiro, pescador, bardo, fundeiro.
-- Avançados: cozinheiro ← fazendeiro **ou** pescador (experiente); apicultor ← fazendeiro (experiente, só aparece depois de 50 colheitas de frutinhas); pastor, cartógrafo, curtidor ← caçador (experiente); arqueiro ← guarda (experiente); besteiro ← arqueiro (experiente); engenheiro de cerco ← carpinteiro (experiente); cavaleiro ← guarda (especialista); oleiro ← artesão de pedra (especialista).
+- Avançados: cozinheiro ← fazendeiro **ou** pescador (experiente); pastor, cartógrafo, curtidor ← caçador (experiente); arqueiro ← guarda (experiente); engenheiro de cerco ← carpinteiro (experiente); cavaleiro ← guarda (especialista).
+- Fundidos em 18/12: o **besteiro** virou a besta do arqueiro especialista (ataque 2,5, alcance 9; o arco volta ao estoque); o **oleiro** virou as receitas de cerâmica do artesão de pedra experiente no forno de olaria; o **apicultor** virou o fazendeiro experiente, que colhe mel e cera ×1,5 quando a vila tem um fumigador no estoque. Saves antigos convertem quem estava nesses ofícios.
 - Cada ofício exige a ferramenta no estoque; trocar começa do zero mas guarda a experiência de cada ofício.
 - Experiência: 0–199 iniciante, 200–599 experiente, 600+ especialista. +1 por ação (+1 extra por curiosidade; ×2 com mestre visitante). Construir não dá XP.
-- **Treino**: ocioso com XP < 59 vai ao boneco de treino ou banco de aprendiz (60 s por ponto, dobra perto de especialista).
+- **Treino**: ocioso com XP abaixo de 599 vai ao boneco de treino ou banco de aprendiz (60 s por ponto, dobra com um especialista do ofício trabalhando a 8 blocos). Treinar não leva a especialista.
 - **Aposentadoria**: só especialista; cada aposentado dá +5% de trabalho aos ativos do ofício, até +30%.
 - Atividades:
   - Fazendeiro: arar → plantar → colher (trigo 1,25 dia, cenoura/nabo 1, milho 1,75, abóbora 2,5, linho/flor de tinta 1,5; estação favorita ×1,5; inverno só colhe), mel, ração das galinhas, plantar árvores.
   - Pastor: tosa (2 lã) e alimenta ovelhas. Caçador: armadilhas a cada 60 s (50% de pegar; soltar, adotar ou carne).
-  - Pescador: peixe a cada 20–40 s, até 6 por ponto por dia. Apicultor: mel e cera ×1,5.
+  - Pescador: peixe a cada 20–40 s, até 6 por ponto por dia.
   - Curandeiro: ervas (3 por moita de frutinhas) e cura caídos em 2 s (outros levam 5 s; atadura permite a qualquer um).
   - Bardo: toca 30 s na fogueira, pausa de 90 s; ouvintes a 8 blocos ganham humor e passo.
   - Cartógrafo: expedições. Engenheiro de cerco: balistas e catapultas.
@@ -165,7 +166,7 @@ Ordem: comer → guardar carga → defender → dormir → abrigar → ajudar ca
 - **Acampamento orc** com patrulhas. Avistar um morador ou disputar um posto provoca o acampamento. O intervalo entre ataques funciona como recuperação. A força cresce com as incursões. A cada terceira incursão vem um chefe. Se ele dominar o estandarte por 12 segundos, a partida termina. Em Defesa é possível enviar um grupo para expulsar os orcs.
 - Tipos: saqueador (rouba até 6 itens e foge), escalador (põe escada), captor (sequestra), escavador (cava a parede; madeira 3 s, terra 2 s, resto 9 s).
 - Vida/ataque/defesa: comum 10/2/1, captor 14/1,5/1,5, chefe 30/3/2. Orcs abaixo de 30% de vida fogem (chefe não). Armadilha atordoa 10 s.
-- Dano/s = `ataque×2 / (1+defesa)`. Ataque: guarda 3, besteiro 2,5, arqueiro 2, cavaleiro 2, fundeiro 1,5. Alcance: corpo a corpo 1,7, arco 7, besta 9, funda 5. Capacete +1,5 e colete +0,75 de defesa.
+- Dano/s = `ataque×2 / (1+defesa)`. Ataque: guarda 3, arqueiro 2 (2,5 com besta), cavaleiro 2, fundeiro 1,5. Alcance: corpo a corpo 1,7, arco 7, besta 9, funda 5. Capacete +1,5 e colete +0,75 de defesa.
 - **Máquinas de cerco**: balista (alcance 12, ataque 4) e catapulta (alcance 16, mínimo 4, ataque 3,5).
 - **Aldeão caído** (vida ≤ 0,1): sangra por 0,5 dia; curandeiro ou atadura recupera; sem tratamento morre (luto na vila, parceiro fica viúvo).
 - **Cativos**: levados ao acampamento, mortos após 1,5 dia. Resgate por 90 moedas ou expedição de lutadores (0,5 dia; vence se a força somada ≥ a do acampamento). Pedágio de 60 moedas adia o ataque em 2 dias.

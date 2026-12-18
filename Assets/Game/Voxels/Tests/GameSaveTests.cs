@@ -411,7 +411,7 @@ namespace Hearth.Voxels.Tests
                 Assert.AreEqual(33, em.GetComponentData<TradeExperience>(ColonyLog.Find(em, whoId)).Get(Profession.Miner), "experience kept in another trade survives");
                 Assert.AreEqual(felledBeforeSave, Deeds.Count(em, ColonyLog.Find(em, whoId), DeedKind.Felled), "deeds are kept");
                 Assert.AreEqual("Lenhador de mão cheia", Deeds.TitleOf(em, ColonyLog.Find(em, whoId)), "and so the title");
-                Assert.IsTrue(Deeds.Known(em, Profession.Beekeeper), "a hidden trade once found stays found");
+                Assert.IsTrue((em.GetComponentData<ColonyUnlocks>(Colony.Ensure(em)).Flags & Deeds.BeekeeperFlag) != 0, "what the village learned stays learned");
                 Entity styledAfter = ColonyLog.Find(em, whoId);
                 Assert.AreEqual(3,em.GetComponentData<Hearth.Village.Villager>(styledAfter).PatrolGroup);
                 Assert.IsTrue(em.GetComponentData<Hearth.Village.Villager>(styledAfter).NightDuty);

@@ -371,7 +371,7 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.SendMessage("OpenJobGrid");
             for (int i = 0; i < 5; i++) yield return null;
             yield return Capture("sheet-trades.png");
-            foreach (Profession pick in new[] { Profession.Cartographer, Profession.Crossbowman, Profession.Cook })
+            foreach (Profession pick in new[] { Profession.Cartographer, Profession.Archer, Profession.Cook })
             {
                 GameUI.Instance.SendMessage("PickJob", pick);
                 for (int i = 0; i < 5; i++) yield return null;

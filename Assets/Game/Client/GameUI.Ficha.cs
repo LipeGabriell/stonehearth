@@ -215,8 +215,11 @@ namespace Hearth.Client
             }, Cozy.BtnKind.Secondary, "icons/flag", small: true);
             move.SetEnabled(VillagerSystem.CanDirect(em, v));
             chips.Add(em.HasComponent<KnockedOut>(v) ? PriorityButton(v, "Priorizar socorro") : move);
-            if (villager.Profession == Profession.Guard)
-                chips.Add(Cozy.Txt(ItemCatalog.Name(villager.IronSword ? Item.Sword : Item.WoodenSword), 12f, Cozy.Creme));
+            if (villager.Profession is Profession.Guard or Profession.Archer && Professions.Tool(villager.Profession, out Item plainWeapon))
+            {
+                Professions.BetterWeapon(villager.Profession, int.MaxValue, out Item betterWeapon);
+                chips.Add(Cozy.Txt(ItemCatalog.Name(villager.IronSword ? betterWeapon : plainWeapon), 12f, Cozy.Creme));
+            }
             int maxHealth = villager.Stats.MaxHealth;
             Chip(Cozy.Chip($"{Mathf.RoundToInt(needs.Health * maxHealth)}/{maxHealth}", Cozy.ChipKind.Bad, "icons/heart", Cozy.Telha), "Vida");
             MoodLevel level = MoodLevels.Of(needs.Mood);

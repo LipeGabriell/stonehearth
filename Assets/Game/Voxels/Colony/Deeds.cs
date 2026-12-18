@@ -158,9 +158,7 @@ namespace Hearth.Village
         /// <summary>Is a trade known to the village? Every trade but the hidden ones always is.</summary>
         public static bool Known(EntityManager em, Profession p)
         {
-            if (p != Profession.Beekeeper) return true;
-            Entity colony = Colony.Ensure(em);
-            return em.HasComponent<ColonyUnlocks>(colony) && (em.GetComponentData<ColonyUnlocks>(colony).Flags & BeekeeperFlag) != 0;
+            return true;
         }
 
         /// <summary>New titles and hidden trades: each told once in the diary.</summary>
@@ -204,7 +202,7 @@ namespace Hearth.Village
             {
                 u.Flags |= BeekeeperFlag;
                 em.SetComponentData(colony, u);
-                ColonyLog.Post(em, "De tanto colher frutinhas entre as flores, alguém aprendeu a lidar com as abelhas: um novo ofício, o Apicultor! O carpinteiro faz o fumigador.", MessageKind.Goal);
+                ColonyLog.Post(em, "De tanto colher frutinhas entre as flores, a vila aprendeu a lidar com as abelhas. Com um fumigador do carpinteiro, o fazendeiro experiente colhe mais mel.", MessageKind.Goal);
             }
         }
     }

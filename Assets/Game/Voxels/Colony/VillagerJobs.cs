@@ -510,8 +510,10 @@ namespace Hearth.Village
             int3 feet = em.GetComponentData<VillagerBody>(v).Feet;
             if (combs > 0)
             {
-                // The beekeeper's smoke calms the bees: half as much again.
-                int honey = em.GetComponentData<Villager>(v).Profession == Profession.Beekeeper ? combs + (combs + 1) / 2 : combs;
+                // An experienced farmer with a smoker in the village calms the bees: half as much again.
+                Villager keeper = em.GetComponentData<Villager>(v);
+                bool smoke = Professions.Level(keeper.Experience) >= 1 && Colony.Stock(em).Get(Item.Smoker) > 0;
+                int honey = smoke ? combs + (combs + 1) / 2 : combs;
                 StockpileOps.Drop(em, Item.Honey, honey, feet);
                 StockpileOps.Drop(em, Item.Wax, honey, feet);
                 GainExperience(v);
@@ -1852,10 +1854,11 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             var soldier = em.GetComponentData<Villager>(v);
-            if (soldier.Profession == Profession.Guard && !soldier.IronSword &&
-                (carried.Count == 0 ? Available(v, Item.Sword, 1) : carried.Item == Item.Sword))
+            if (!soldier.IronSword && Professions.BetterWeapon(soldier.Profession, soldier.Experience, out Item better) &&
+                (carried.Count == 0 ? Available(v, better, 1) : carried.Item == better))
             {
-                Begin(v, new VillagerTask { Kind = TaskKind.TakeProfession, Item = Item.Sword, Count = 1, Index = 3 }, "buscando espada de ferro");
+                Begin(v, new VillagerTask { Kind = TaskKind.TakeProfession, Item = better, Count = 1, Index = 3 },
+                    "buscando " + ItemCatalog.Name(better).ToLowerInvariant());
                 return true;
             }
             if (!em.HasComponent<ToolGrade>(v)) return false;
@@ -1878,10 +1881,10 @@ namespace Hearth.Village
         bool ReturnProfessionTool(Entity v, Profession profession)
         {
             if (!Professions.Tool(profession, out Item oldTool)) return false;
-            if (profession == Profession.Guard)
+            if (Professions.BetterWeapon(profession, int.MaxValue, out Item better))
             {
                 var who = EntityManager.GetComponentData<Villager>(v);
-                if (who.IronSword) oldTool = Item.Sword;
+                if (who.IronSword) oldTool = better;
                 who.IronSword = false;
                 EntityManager.SetComponentData(v, who);
             }
@@ -1906,11 +1909,12 @@ namespace Hearth.Village
             if (task.Index == 3)
             {
                 var guard = em.GetComponentData<Villager>(v);
-                if (guard.Profession == Profession.Guard && !guard.IronSword)
+                if (!guard.IronSword && Professions.BetterWeapon(guard.Profession, guard.Experience, out Item better) && better == task.Item
+                    && Professions.Tool(guard.Profession, out Item plain))
                 {
                     guard.IronSword = true;
                     em.SetComponentData(v, guard);
-                    SetCarried(v, Item.WoodenSword, 1);
+                    SetCarried(v, plain, 1);
                 }
                 Finish(v);
                 return;

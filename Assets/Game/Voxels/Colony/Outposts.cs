@@ -101,7 +101,7 @@ namespace Hearth.Village
                 float3 delta = em.GetComponentData<VillagerBody>(e).Position - at;
                 // The escort walks with the cart: at the orc as soon as it shows itself.
                 float distance = e == escort ? math.min(math.length(delta), 1f) : math.length(delta);
-                if (distance > Combat.Reach(v.Profession)) continue;
+                if (distance > Combat.Reach(v.Profession, v.IronSword)) continue;
                 damage += Combat.Hit(Combat.Attack(v.Profession, v.IronSword), Combat.RaiderDefense(RaiderKind.Raider));
                 if (distance > nearest) continue;
                 nearest = distance;

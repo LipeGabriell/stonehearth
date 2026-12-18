@@ -27,6 +27,13 @@ $Cases = switch ($Grupo) {
         'SocietyTests'
         'VillagerTests.IdleVillager_TrainsAtTheDummy'
         'VillagerTests.SwitchingTrade'
+        'VillagerTests.AnExperiencedMason'
+        'VillagerTests.Deeds_'
+        'VillagerTests.TradeTree'
+        'VillagerTests.OnlyAnExpertGuard'
+        'VillagerTests.GuardSword'
+        'VillagerTests.AnArcher'
+        'VillagerTests.ArcherCrossbow'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'

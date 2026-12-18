@@ -1,5 +1,18 @@
 # Acompanhamento do Aconchego
 
+## Fechamento do Horizonte 2 · 18/12
+
+Revisão completa em [REVISAO_DE_MECANICAS.md](REVISAO_DE_MECANICAS.md) e proposta em [ESPECIFICACOES_DE_MECANICAS.md](ESPECIFICACOES_DE_MECANICAS.md). Decisão: fechar o H2 no modelo atual e só depois começar a base comum.
+
+- [x] Ficha mostra o XP na escala atual (200 e 600). Treino vai até um ponto antes de especialista. Aposentados dão bônus aos 24 ofícios. Histórico de preços descarta o fechamento mais antigo.
+- [x] Carroça sem caminho volta sozinha após um dia, ou pelo botão **Chamar de volta** na vila vizinha. A carga fica junto ao estandarte, nada é pago e o pedido segue aberto até o prazo.
+- [x] Ofícios: besteiro, oleiro e apicultor fundidos em arqueiro, artesão de pedra e fazendeiro. De 24 para 21 valores escolhíveis.
+- 58 de 58 testes EditMode no grupo novo `h2` do `testar.ps1`. Sem validação em jogo.
+
+Para testar: arqueiro com 600 XP e uma besta no estoque; artesão de pedra com 200 XP e forno de olaria; fazendeiro com 200 XP, colmeia e fumigador; bloquear o caminho de uma carroça e chamá-la de volta.
+
+Adiado para depois da base: carroça voltar a exigir rampa e ponte (hoje é içada e usa balsa), fundeiro como arma de milícia, aldeão cair em emboscada, cidade satélite.
+
 ## Rios e cachoeiras
 
 A queda usa uma superfície contínua por trecho, reflexos verticais e uma crista clara. Há uma ligação sobre degraus curtos entre quedas. Os rios refletem a cor do céu e têm ondulações menores. A captura local Captures/H2/waterfall.png mostra uma queda de 13 blocos. O teste PlayMode passou de novo após o ajuste da borda. Ainda se vê a mudança de largura onde a queda passa por um degrau.

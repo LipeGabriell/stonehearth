@@ -891,6 +891,14 @@ namespace Hearth.Village
             {
                 var feet = (int3)math.floor(new float3(v.x, v.y + 0.01f, v.z));
                 Profession savedProfession = (Profession)v.profession;
+                bool folded = Professions.Merged(savedProfession, out Profession into, out int leastExperience);
+                if (folded)
+                {
+                    v.ironSword |= savedProfession == Profession.Crossbowman;
+                    v.swordRecorded = true;
+                    v.experience = math.max(v.experience, leastExperience);
+                    savedProfession = into;
+                }
                 if (!Professions.Selectable(savedProfession)) savedProfession = Profession.Worker;
                 Entity e = ColonySetup.SpawnVillager(em, v.name, feet, savedProfession, v.look);
                 if (v.arrival != null && v.arrival.Count > 0)
@@ -910,7 +918,7 @@ namespace Hearth.Village
                 villager.WorkOff = (byte)v.workOff;
                 villager.Retired = v.retired;
                 villager.Lantern = v.lantern;
-                villager.IronSword = savedProfession == Profession.Guard && (!v.swordRecorded || v.ironSword);
+                villager.IronSword = Professions.BetterWeapon(savedProfession, v.experience, out _) && (savedProfession == Profession.Guard ? !v.swordRecorded || v.ironSword : v.ironSword);
                 em.SetComponentData(e, villager);
                 if (v.illness > 0f) em.AddComponentData(e, new Illness { Severity = v.illness, Until = v.illUntil });
                 if (v.partner != 0) em.AddComponentData(e, new Family { PartnerId = v.partner, HappyDays = v.happyDays, Children = v.children });

@@ -56,13 +56,41 @@ namespace Hearth.Village
     public static class Professions
     {
         public const int Count = 24;
-        public static bool Selectable(Profession p) => p != Profession.Woodcutter && p != Profession.Miner;
+        /// <summary>Trades a villager can take up. The woodcutter and miner are old saves' workers; the
+        /// crossbowman, potter and beekeeper were folded into the archer, mason and farmer (see Merged).</summary>
+        public static bool Selectable(Profession p) => p != Profession.Woodcutter && p != Profession.Miner
+            && p != Profession.Crossbowman && p != Profession.Potter && p != Profession.Beekeeper;
+
+        /// <summary>The trade that took over a folded one, and the least experience its people keep
+        /// (they had to be that far along to have been in it).</summary>
+        public static bool Merged(Profession p, out Profession into, out int experience)
+        {
+            (into, experience) = p switch
+            {
+                Profession.Crossbowman => (Profession.Archer, ExpertAt),
+                Profession.Potter => (Profession.Mason, ExpertAt),
+                Profession.Beekeeper => (Profession.Farmer, ExperiencedAt),
+                _ => (p, 0),
+            };
+            return into != p;
+        }
+
+        /// <summary>The better weapon a fighter trades up to when one is in stock: the guard's iron
+        /// sword, the expert archer's crossbow. Held in Villager.IronSword.</summary>
+        public static bool BetterWeapon(Profession p, int experience, out Item weapon)
+        {
+            weapon = p == Profession.Guard ? Item.Sword : Item.Crossbow;
+            return p == Profession.Guard || (p == Profession.Archer && Level(experience) >= 2);
+        }
 
         public static bool Fights(Profession p) => p == Profession.Guard || p == Profession.Archer || p == Profession.Knight || p == Profession.Slinger || p == Profession.Crossbowman;
 
         public static string Name(Profession p) => p switch
         {
             Profession.Woodcutter or Profession.Miner => "Trabalhador",
+            Profession.Crossbowman => "Arqueiro",
+            Profession.Potter => "Artesão de pedra",
+            Profession.Beekeeper => "Fazendeiro",
             Profession.Farmer => "Fazendeiro",
             Profession.Carpenter => "Carpinteiro",
             Profession.Cook => "Cozinheiro",
@@ -76,13 +104,10 @@ namespace Hearth.Village
             Profession.Knight => "Cavaleiro",
             Profession.Healer => "Curandeiro",
             Profession.Cartographer => "Cartógrafo",
-            Profession.Potter => "Oleiro",
             Profession.Weaver => "Tecelão",
-            Profession.Beekeeper => "Apicultor",
             Profession.Bard => "Bardo",
             Profession.Slinger => "Fundeiro",
             Profession.Tanner => "Curtidor",
-            Profession.Crossbowman => "Besteiro",
             Profession.SiegeEngineer => "Engenheiro de cerco",
             _ => "Trabalhador",
         };

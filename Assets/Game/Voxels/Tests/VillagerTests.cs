@@ -1197,17 +1197,22 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void APotterAndAWeaver_HaveTheirTalismans_AndMakeTheirGoods()
+        public void AnExperiencedMasonFiresPots_AndAWeaverMakesCloth()
         {
-            Assert.IsTrue(Professions.Tool(Profession.Potter, out Item spatula) && spatula == Item.Spatula, "the potter's spatula");
+            Assert.IsFalse(Professions.Selectable(Profession.Potter), "the potter was folded into the mason");
+            Assert.IsFalse(Professions.Tool(Profession.Potter, out _));
             Assert.IsTrue(Professions.Tool(Profession.Weaver, out Item spindle) && spindle == Item.Spindle, "the weaver's spindle");
-            Assert.GreaterOrEqual(System.Array.FindIndex(Recipes.All, r => r.Out == Item.Spatula && r.Profession == Profession.Mason), 0, "the mason cuts the potter's spatula (Stonehearth)");
+            int spatula = System.Array.FindIndex(Recipes.All, r => r.Out == Item.Spatula);
+            Assert.IsFalse(Recipes.ForVillage(_em, spatula), "the spatula keeps its place in the list but is offered nowhere");
             Assert.GreaterOrEqual(System.Array.FindIndex(Recipes.All, r => r.Out == Item.Spindle && r.Profession == Profession.Carpenter), 0);
             Stock(Item.Clay, 4);
             Stock(Item.Wool, 2);
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Kiln, new int3(34, Floor, 22), 0, out _));
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Loom, new int3(34, Floor, 26), 0, out _));
-            Entity potter = Villager(new int3(30, Floor, 22), Profession.Potter);
+            Entity potter = Villager(new int3(30, Floor, 22), Profession.Mason);
+            Villager firing = _em.GetComponentData<Villager>(potter);
+            firing.Experience = Professions.ExperiencedAt;
+            _em.SetComponentData(potter, firing);
             Entity weaver = Villager(new int3(30, Floor, 26), Profession.Weaver);
             Entity pots = ProductionApi.AddOrder(_em, System.Array.FindIndex(Recipes.All, r => r.Out == Item.Pot), OrderMode.Once, 1);
             Entity cloth = ProductionApi.AddOrder(_em, System.Array.FindIndex(Recipes.All, r => r.Out == Item.Cloth && r.In1 == Item.Wool), OrderMode.Once, 1);
@@ -1228,10 +1233,10 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void Deeds_EarnATitle_AndFiftyBushes_RevealTheBeekeeper()
+        public void Deeds_EarnATitle_AndASmokerLetsAnExperiencedFarmerGatherMoreHoney()
         {
             Entity v = Villager(new int3(30, Floor, 24));
-            Assert.IsFalse(Deeds.Known(_em, Profession.Beekeeper), "the beekeeper is hidden at first");
+            Assert.IsFalse(Professions.Selectable(Profession.Beekeeper), "the beekeeper was folded into the farmer");
             Assert.IsTrue(Deeds.Known(_em, Profession.Weaver), "other trades are not");
             Assert.IsNull(Deeds.TitleOf(_em, v));
             Deeds.Add(_em, v, DeedKind.Felled, 49);
@@ -1244,17 +1249,18 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(Milestones.Met(_em, 8), "a legend of the village");
             Assert.IsTrue(Milestones.All[8].Hidden);
 
-            // Foraging reveals the beekeeper, who then gathers more from a hive.
-            Deeds.Add(_em, v, DeedKind.Foraged, Deeds.BeekeeperForaging);
-            Deeds.Check(_em);
-            Assert.IsTrue(Deeds.Known(_em, Profession.Beekeeper), "fifty bushes: the beekeeper is found");
-            Assert.IsTrue(Professions.Tool(Profession.Beekeeper, out Item smoker) && smoker == Item.Smoker);
+            // An experienced farmer gathers more from a hive once the village has a smoker.
+            Stock(Item.Smoker, 1);
+            Tick(5);
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Beehive, new int3(36, Floor, 22), 0, out Entity hive));
             _em.AddComponentData(hive, new Hive { Stored = 2f });
-            Entity keeper = Villager(new int3(32, Floor, 22), Profession.Beekeeper);
+            Entity keeper = Villager(new int3(32, Floor, 22), Profession.Farmer);
+            Villager tending = _em.GetComponentData<Villager>(keeper);
+            tending.Experience = Professions.ExperiencedAt;
+            _em.SetComponentData(keeper, tending);
             for (int i = 0; i < 600 && _em.GetComponentData<Hive>(hive).Stored >= 1f; i++) { FeedAndRest(keeper); Tick(); }
             Tick(60);
-            Assert.AreEqual(3, InStock(Item.Honey) + GroundItems(Item.Honey), "two combs and half again, from the beekeeper");
+            Assert.AreEqual(3, InStock(Item.Honey) + GroundItems(Item.Honey), "two combs and half again, with the smoker");
         }
 
         /// <summary>The islands: a plateau four blocks high is cut off (and the search agrees, and
@@ -1393,10 +1399,15 @@ namespace Hearth.Voxels.Tests
             CollectionAssert.AreEqual(new[] { Profession.Worker }, Professions.PathTo(Profession.Worker, worker, default));
             CollectionAssert.AreEqual(new[] { Profession.Worker, Profession.Trapper, Profession.Cartographer },
                 Professions.PathTo(Profession.Cartographer, worker, default), "not by way of the shepherd");
-            CollectionAssert.AreEqual(new[] { Profession.Worker, Profession.Guard, Profession.Archer, Profession.Crossbowman },
-                Professions.PathTo(Profession.Crossbowman, worker, default));
+            CollectionAssert.AreEqual(new[] { Profession.Worker, Profession.Guard, Profession.Archer },
+                Professions.PathTo(Profession.Archer, worker, default));
+            Assert.IsTrue(Professions.Merged(Profession.Crossbowman, out Profession archer, out int xp) && archer == Profession.Archer && xp == Professions.ExpertAt);
+            Assert.IsFalse(Professions.BetterWeapon(Profession.Archer, Professions.ExpertAt - 1, out _), "the crossbow is for the expert archer");
+            Assert.IsTrue(Professions.BetterWeapon(Profession.Archer, Professions.ExpertAt, out Item crossbow) && crossbow == Item.Crossbow);
+            Assert.Greater(Combat.Reach(Profession.Archer, true), Combat.Reach(Profession.Archer, false));
+            Assert.Greater(Combat.Attack(Profession.Archer, true), Combat.Attack(Profession.Archer));
             CollectionAssert.AreEqual(new[] { Profession.Worker, Profession.Guard, Profession.Knight },
-                Professions.PathTo(Profession.Knight, worker, default), "not by way of the crossbowman");
+                Professions.PathTo(Profession.Knight, worker, default), "not by way of the archer");
 
             CollectionAssert.AreEqual(new[] { Profession.Worker, Profession.Farmer, Profession.Cook },
                 Professions.PathTo(Profession.Cook, worker, default));
@@ -1430,37 +1441,37 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void OnlyAnExpertMason_BecomesAPotter_AndASmithForgesBars_AndAnvilWorkWaitsForAnAnvil()
+        public void OnlyAnExpertGuard_BecomesAKnight_AndASmithForgesBars_AndAnvilWorkWaitsForAnAnvil()
         {
-            var experienced = new Hearth.Village.Villager { Profession = Profession.Mason, Experience = 599 };
-            var expert = new Hearth.Village.Villager { Profession = Profession.Mason, Experience = 600 };
-            Assert.IsNotNull(Professions.Requirement(Profession.Potter, experienced, default), "an experienced mason is not enough");
-            Assert.IsNull(Professions.Requirement(Profession.Potter, expert, default), "an expert one can");
+            var experienced = new Hearth.Village.Villager { Profession = Profession.Guard, Experience = 599 };
+            var expert = new Hearth.Village.Villager { Profession = Profession.Guard, Experience = 600 };
+            Assert.IsNotNull(Professions.Requirement(Profession.Knight, experienced, default), "an experienced guard is not enough");
+            Assert.IsNull(Professions.Requirement(Profession.Knight, expert, default), "an expert one can");
             var kept = new TradeExperience();
-            kept.Set(Profession.Mason, 700);
-            Assert.IsNull(Professions.Requirement(Profession.Potter, new Hearth.Village.Villager { Profession = Profession.Farmer }, kept),
-                "mason's experience kept from before counts");
-            Assert.IsNull(Professions.Requirement(Profession.Mason, expert, default));
+            kept.Set(Profession.Guard, 700);
+            Assert.IsNull(Professions.Requirement(Profession.Knight, new Hearth.Village.Villager { Profession = Profession.Farmer }, kept),
+                "guard's experience kept from before counts");
+            Assert.IsNull(Professions.Requirement(Profession.Guard, expert, default));
 
-            // An experienced mason is turned down. The same villager qualifies at expert level.
-            Stock(Item.Spatula, 1);
-            Entity v = Villager(new int3(30, Floor, 24), Profession.Mason);
-            Villager mason = _em.GetComponentData<Villager>(v);
-            mason.Experience = 599;
-            _em.SetComponentData(v, mason);
+            // An experienced guard is turned down. The same villager qualifies at expert level.
+            Stock(Item.Shield, 1);
+            Entity v = Villager(new int3(30, Floor, 24), Profession.Guard);
+            Villager guard = _em.GetComponentData<Villager>(v);
+            guard.Experience = 599;
+            _em.SetComponentData(v, guard);
             FeedAndRest(v);
-            _em.SetComponentData(v, new ProfessionRequest { Wanted = Profession.Potter, Pending = true });
+            _em.SetComponentData(v, new ProfessionRequest { Wanted = Profession.Knight, Pending = true });
             Tick(20);
-            Assert.AreEqual(Profession.Mason, _em.GetComponentData<Hearth.Village.Villager>(v).Profession, "still a mason");
+            Assert.AreEqual(Profession.Guard, _em.GetComponentData<Hearth.Village.Villager>(v).Profession, "still a guard");
             Assert.IsFalse(_em.GetComponentData<ProfessionRequest>(v).Pending, "the request was rejected");
-            Assert.AreEqual(1, InStock(Item.Spatula), "the rejected request consumed no tool");
-            mason = _em.GetComponentData<Villager>(v);
-            mason.Experience = 600;
-            _em.SetComponentData(v, mason);
-            _em.SetComponentData(v, new ProfessionRequest { Wanted = Profession.Potter, Pending = true });
-            for (int i = 0; i < 600 && _em.GetComponentData<Villager>(v).Profession != Profession.Potter; i++) { FeedAndRest(v); Tick(); }
-            Assert.AreEqual(Profession.Potter, _em.GetComponentData<Villager>(v).Profession);
-            Assert.AreEqual(0, InStock(Item.Spatula), "the new potter picked up the tool");
+            Assert.AreEqual(1, InStock(Item.Shield), "the rejected request consumed no tool");
+            guard = _em.GetComponentData<Villager>(v);
+            guard.Experience = 600;
+            _em.SetComponentData(v, guard);
+            _em.SetComponentData(v, new ProfessionRequest { Wanted = Profession.Knight, Pending = true });
+            for (int i = 0; i < 600 && _em.GetComponentData<Villager>(v).Profession != Profession.Knight; i++) { FeedAndRest(v); Tick(); }
+            Assert.AreEqual(Profession.Knight, _em.GetComponentData<Villager>(v).Profession);
+            Assert.AreEqual(0, InStock(Item.Shield), "the new knight picked up the tool");
 
             // An experienced smith smelts iron bars from ore and a log in the smelter (Stonehearth).
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Smelter, new int3(34, Floor, 22), 0, out _, built: true));
@@ -2997,6 +3008,27 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(_em.GetComponentData<Hearth.Village.Villager>(v).IronSword);
             Assert.AreEqual(1, InStock(Item.Sword));
             Assert.AreEqual(1, InStock(Item.WoodenSword));
+        }
+
+        [Test]
+        public void ArcherCrossbow_OnlyTheExpertTradesUp_AndGivesItBackWithTheBow()
+        {
+            var v = Villager(new int3(26, Floor, 24), Profession.Archer);
+            Stock(Item.Crossbow, 1);
+            for (int i = 0; i < 200; i++) { FeedAndRest(v); Tick(); }
+            Assert.IsFalse(_em.GetComponentData<Hearth.Village.Villager>(v).IronSword, "an experienced archer keeps the bow");
+            Assert.AreEqual(1, InStock(Item.Crossbow));
+            var archer = _em.GetComponentData<Hearth.Village.Villager>(v);
+            archer.Experience = Professions.ExpertAt;
+            _em.SetComponentData(v, archer);
+            for (int i = 0; i < 600 && !_em.GetComponentData<Hearth.Village.Villager>(v).IronSword; i++) { FeedAndRest(v); Tick(); }
+            Assert.IsTrue(_em.GetComponentData<Hearth.Village.Villager>(v).IronSword, "the expert takes the crossbow");
+            for (int i = 0; i < 400 && InStock(Item.Bow) == 0; i++) { FeedAndRest(v); Tick(); }
+            Assert.AreEqual(1, InStock(Item.Bow), "and hands the bow back");
+            _em.SetComponentData(v, new ProfessionRequest { Wanted = Profession.Worker, Pending = true });
+            for (int i = 0; i < 400 && InStock(Item.Crossbow) == 0; i++) { FeedAndRest(v); Tick(); }
+            Assert.AreEqual(Profession.Worker, _em.GetComponentData<Hearth.Village.Villager>(v).Profession);
+            Assert.AreEqual(1, InStock(Item.Crossbow), "leaving the trade returns the crossbow");
         }
 
         [Test]
