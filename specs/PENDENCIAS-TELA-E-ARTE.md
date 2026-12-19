@@ -12,6 +12,14 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | H2-1 posto | Fundar posto | **A · Uma janela: grupo e carga lado a lado, lugar à vista** (19/12) | Em implementação |
 | H3-4 e H2-5 | Ficha do aldeão com vida, família e doença | **C · Duas abas: Agora (a B2 já escolhida, com a faixa de doença) e Vida (traços, marcas, árvore da família, amigos, o que viveu)** (19/12) | Em implementação |
 
+## No artefato, esperando a escolha do Felipe
+
+| Página do artefato | Versões | Recomendação |
+| --- | --- | --- |
+| Tempo e seca | A sob o relógio, sempre à vista · B cartão na janela da Cidade, com o que a seca muda · C discreto no canto, faixa só quando a seca se aproxima | C no dia a dia, com o cartão da B dentro da Cidade |
+| Acampamento orc | A ficha ao lado do acampamento · B dentro da faixa de Defesa | B (segue a Defesa A já escolhida), com a A ao clicar no acampamento |
+| Onde fica a vila | A terras da vila com contorno, fora escurecido · B só as terras da vila à vista, o resto névoa | A |
+
 ## Telas esperando mockup
 
 | De onde | Tela | O que existe hoje |
