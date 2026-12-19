@@ -79,6 +79,10 @@ namespace Hearth.Client
             if (offering != null) Add(offering);
             VisualElement volcano = SheetVolcano(em, v); // H4-6
             if (volcano != null) Add(volcano);
+            VisualElement forest = SheetForest(em, v); // H4-5 (provisório até o mockup)
+            if (forest != null) Add(forest);
+            VisualElement druid = SheetDruid(em, v);
+            if (druid != null) Add(druid);
 
             var columns = Cozy.Row(0);
             columns.style.alignItems = Align.FlexStart;

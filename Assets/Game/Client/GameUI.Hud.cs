@@ -1958,6 +1958,15 @@ namespace Hearth.Client
                             markerTip = (markerTip == null ? "" : markerTip + " ") + (satellite ? "Cidade." : "Posto avançado.");
                         }
                     }
+                    // H4-5 (provisório até o mockup do mapa): o círculo de pedras, achada a floresta, na cor da faixa.
+                    if (AncientForests.Has(em) && AncientForests.Of(em).Found && AncientForests.Exists(em)
+                        && Regions.Of((int2)math.floor(((float3)AncientForests.Map(em).Forest.Spirit).xz)).Equals(region))
+                    {
+                        ForestState fs = AncientForests.Of(em);
+                        ForestMood mood = AncientForests.MoodOf(fs.Favor);
+                        cell.Add(Cozy.Text("F", 13f, !fs.Known ? Cozy.Creme : mood <= ForestMood.Wary ? Cozy.Telha : mood >= ForestMood.Friendly ? Cozy.Broto : Cozy.Mel, bold: true));
+                        markerTip = (markerTip == null ? "" : markerTip + " ") + (fs.Known ? $"Floresta ancestral: {AncientForests.MoodName(mood).ToLowerInvariant()}." : "Floresta ancestral.");
+                    }
                     foreach (PredatorLair den in foundDens)
                     {
                         if (!Regions.Of(den.At.xz).Equals(region)) continue;
