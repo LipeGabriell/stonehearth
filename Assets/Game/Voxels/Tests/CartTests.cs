@@ -445,13 +445,15 @@ namespace Hearth.Voxels.Tests
             Entity town = Town(NaturalAlong(160, 290));
             StockpileOps.Deposit(Em.GetBuffer<StockpileSlot>(StockpileOps.Create(Em, _w.Banner + new int3(-3, 0, 2), new int2(2, 2))), Item.Bread, 10);
             Tick(4);
+            int bread = Colony.Stock(Em).Get(Item.Bread);
             Assert.IsFalse(Trade.FulfilRequest(Em, town, out string why));
             Assert.AreEqual("sem carroça livre", why);
             Entity cart = Hearth.Village.Carts.Make(Em, Hearth.Village.Carts.ParkingSpot(Em));
             Assert.IsFalse(Trade.FulfilRequest(Em, town, out why));
             StringAssert.Contains("condutor", why, "nobody to drive it");
             Assert.IsFalse(Em.GetComponentData<Town>(town).OnRoad);
-            Assert.AreEqual(10, Colony.Stock(Em).Get(Item.Bread), "the load stays in the stock");
+            Tick();
+            Assert.AreEqual(bread, Colony.Stock(Em).Get(Item.Bread), "the load stays in the stock");
             Assert.IsFalse(Hearth.Village.Carts.Go(Em, cart, _w.Along(60), null, Entity.Null, TravelErrand.None, "ali", out _, out why));
             StringAssert.Contains("condutor", why);
             StringAssert.Contains("condutor", Em.GetComponentData<Cart>(cart).Why.ToString(), "the cart shows why");
