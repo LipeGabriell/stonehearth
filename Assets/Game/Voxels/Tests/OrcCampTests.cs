@@ -296,8 +296,8 @@ namespace Hearth.Voxels.Tests
             _w.Tick(2);
             Assert.AreEqual(BandPhase.None, CampNow.Band, "the band is over");
 
-            List<Entity> next = Gather(raids: CampNow.Raids, warriors: CampNow.Warriors);
-            Assert.Less(next.Count, band.Count, "the next band is smaller");
+            Gather(raids: CampNow.Raids, warriors: CampNow.Warriors);
+            Assert.Less(Em.GetComponentData<RaidWarning>(Home).Strength, band.Count, "the next band is smaller (the chief, who comes every third time, apart)");
             Assert.AreEqual(2, Em.GetComponentData<RaidWarning>(Home).Strength);
         }
 
@@ -318,16 +318,29 @@ namespace Hearth.Voxels.Tests
             _w.Tick();
             Assert.IsTrue(Em.HasComponent<OnJourney>(orc), "it takes the road home");
             Assert.AreEqual(TravelErrand.Return, Em.GetComponentData<TravelGroup>(Em.GetComponentData<OnJourney>(orc).Group).Errand);
-            Entity g1 = _w.Villager(_w.Along(240), Profession.Guard, 21), g2 = _w.Villager(_w.Along(240), Profession.Guard, 22);
+            // Coming the other way, close by: they cross before its road can leave the old one.
+            Entity g1 = _w.Villager(_w.Along(168), Profession.Guard, 21), g2 = _w.Villager(_w.Along(168), Profession.Guard, 22);
             _w.SendNow(new List<Entity> { g1, g2 }, _w.Banner, TravelFaction.Village, "a vila");
             int warriors = CampNow.Warriors;
             float supply = CampNow.Supply;
-            for (int tick = 0; tick < 3000 && Em.Exists(orc); tick++)
+            bool met = false;
+            for (int tick = 0; tick < 3000 && Em.Exists(orc) && !Em.HasComponent<AtCamp>(orc); tick++)
             {
                 _w.Rested(g1);
                 _w.Rested(g2);
                 _w.Tick();
+                met |= _w.CountAnchors(AnchorKind.Encounter) > 0;
+                if (tick % 40 == 0 && Em.Exists(orc))
+                {
+                    Entity og = Em.HasComponent<OnJourney>(orc) ? Em.GetComponentData<OnJourney>(orc).Group : Entity.Null;
+                    Entity vg = Em.HasComponent<OnJourney>(g1) ? Em.GetComponentData<OnJourney>(g1).Group : Entity.Null;
+                    string Lead(Entity g) => g != Entity.Null && Em.Exists(g)
+                        ? $"{Em.GetBuffer<TravelStep>(g)[math.clamp((int)Em.GetComponentData<TravelGroup>(g).Progress, 0, Em.GetBuffer<TravelStep>(g).Length - 1)].Cell} {Em.GetComponentData<TravelGroup>(g).State}"
+                        : "-";
+                    Debug.Log($"[Orcs] tick {tick}: orc at {Em.GetComponentData<Raider>(orc).Position} ({Lead(og)}), guards at {Em.GetComponentData<VillagerBody>(g1).Position} ({Lead(vg)}), met {met}");
+                }
             }
+            Assert.IsTrue(met, "the orc going home met the guards on the road");
             Assert.IsFalse(Em.Exists(orc), "the orc fell on the way");
             int logs = 0;
             using (var q = Em.CreateEntityQuery(typeof(GroundItem)))
@@ -410,7 +423,15 @@ namespace Hearth.Voxels.Tests
             if (!walksOn) return;
             using (var q = em.CreateEntityQuery(typeof(TravelGroup)))
             {
-                Entity g = q.ToEntityArray(Allocator.Temp)[0];
+                // A group with everyone on the road (another may still be walking to it).
+                Entity g = Entity.Null;
+                foreach (Entity candidate in q.ToEntityArray(Allocator.Temp))
+                {
+                    bool onRoad = true;
+                    foreach (TravelMember m in em.GetBuffer<TravelMember>(candidate)) onRoad &= m.Stage == TravelStage.OnRoad;
+                    if (onRoad) { g = candidate; break; }
+                }
+                Assert.AreNotEqual(Entity.Null, g, phase + ": a group on the road");
                 float start = em.GetComponentData<TravelGroup>(g).Progress;
                 restored.Tick(12);
                 Assert.Greater(em.GetComponentData<TravelGroup>(g).Progress, start, phase + ": it walks on from where it was");
