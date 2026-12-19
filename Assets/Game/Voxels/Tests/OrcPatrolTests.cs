@@ -94,8 +94,16 @@ namespace Hearth.Voxels.Tests
         void AwayFromTheCamp()
         {
             float3 totem = VillagerBody.Centre(CampNow.Center);
-            for (int i = 0; i < 400 && OrcPatrols.Out(Em) && math.distance(Leader().xz, totem.xz) < CampRules.CampRadius + 5f; i++) _w.Tick();
-            Assert.IsTrue(OrcPatrols.Out(Em));
+            var seen = new System.Text.StringBuilder();
+            PatrolState last = (PatrolState)255;
+            for (int i = 0; i < 400 && OrcPatrols.Out(Em) && math.distance(Leader().xz, totem.xz) < CampRules.CampRadius + 5f; i++)
+            {
+                PatrolParty now = PartyNow;
+                if (now.State != last) seen.Append($"{i}:{now.State}/{now.Index} at {Leader()} ({math.distance(Leader().xz, totem.xz):0.0}) night {Em.GetComponentData<WorldTime>(Home).IsNight}; ");
+                last = now.State;
+                _w.Tick();
+            }
+            Assert.IsTrue(OrcPatrols.Out(Em), $"the patrol is still out ({seen}now {PartyNow.State}/{PartyNow.Index}, totem {CampNow.Center}, scout out {OrcPatrols.ScoutOut(Em)})");
             Entity lead = Members()[0];
             Raider r = Em.GetComponentData<Raider>(lead);
             PatrolParty p = PartyNow;

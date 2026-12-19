@@ -1247,13 +1247,17 @@ namespace Hearth.Village
                     else if (!night) around = RandomTent(around);
                     reach = 3;
                 }
-                // The structures put no block down: a spot inside one (a tent, the depot) is not stood on.
-                for (int tries = 0; tries < 4; tries++)
+                int2 xz = around.xz + new int2(_random.NextInt(-reach, reach + 1), _random.NextInt(-reach, reach + 1));
+                if (Nav.TryStandNear(ref world, xz, around.y, 2, out int3 spot))
                 {
-                    int2 xz = around.xz + new int2(_random.NextInt(-reach, reach + 1), _random.NextInt(-reach, reach + 1));
-                    if (!Nav.TryStandNear(ref world, xz, around.y, 2, out int3 spot) || OrcCamps.OnAStructure(em, spot)) continue;
+                    // The structures put no block down: a spot inside one (a tent, the depot) is moved
+                    // out of it, to the first free spot round it (no more draws: the camp's chances stay as they were).
+                    for (int ring = 2; ring <= 3 && OrcCamps.OnAStructure(em, spot); ring++)
+                        foreach (int2 dir in Round)
+                        {
+                            if (Nav.TryStandNear(ref world, spot.xz + dir * ring, spot.y, 2, out int3 moved) && !OrcCamps.OnAStructure(em, moved)) { spot = moved; break; }
+                        }
                     home.Spot = spot;
-                    break;
                 }
                 em.SetComponentData(e, home);
                 r.HasPath = false;
@@ -1286,6 +1290,8 @@ namespace Hearth.Village
             else FaceAndStrike(ref r, foeAt, now);
             return true;
         }
+
+        static readonly int2[] Round = { new int2(1, 0), new int2(-1, 0), new int2(0, 1), new int2(0, -1), new int2(1, 1), new int2(-1, 1), new int2(1, -1), new int2(-1, -1) };
 
         int3 RandomTent(int3 otherwise)
         {
