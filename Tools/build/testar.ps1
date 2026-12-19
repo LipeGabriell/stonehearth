@@ -71,7 +71,7 @@ $Cases = switch ($Grupo) {
         'TravelTests'
         'SettlementTests'
         'OutpostLifeTests'
-        'VillagerTests.ClearingTheCamp'
+        'VillagerTests.Assault_'
         'OrcCampTests'
         'LivesTests'
         'OrcPatrolTests'

@@ -10,7 +10,7 @@ using Unity.Mathematics;
 namespace Hearth.Voxels.Tests
 {
     /// <summary>Villagers working in a hall carved from the rock (x 16..47, z 16..31, y -124..-113).</summary>
-    public class VillagerTests
+    public partial class VillagerTests
     {
         Unity.Entities.World _world;
         EntityManager _em;
@@ -3116,35 +3116,7 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void ClearingTheCamp_RequiresAFullPartyAndStopsPatrols()
-        {
-            var raids = RaidWorld(new int3(24, Floor, 24));
-            Entity colony = Colony.Ensure(_em);
-            Defense.SetRules(_em, new DefenseRules { Difficulty = Difficulty.Normal });
-            _em.AddComponentData(colony, new OrcCamp { Built = true, Location = new int2(42, 26) });
-            Entity patrol = raids.Spawn(new int3(42, Floor, 25), RaiderKind.Raider);
-            _em.AddComponentData(patrol, new OrcPatrol());
-            Entity v = Villager(new int3(26, Floor, 25), Profession.Guard);
-            Assert.IsFalse(Defense.ClearCamp(_em, out _));
-            Assert.IsFalse(_em.HasComponent<Away>(v));
-            Villager(new int3(27, Floor, 25), Profession.Knight);
-            var travel = _world.CreateSystemManaged<TravelSystem>();
-            Assert.IsTrue(Defense.ClearCamp(_em, out string why), why);
-            Assert.IsFalse(Defense.ClearCamp(_em, out _));
-            Assert.IsTrue(_em.HasComponent<OnJourney>(v), "the party sets off on the road");
-            for (int i = 0; i < 1200 && _em.HasComponent<OnJourney>(v); i++) { FeedAndRest(v); Tick(); travel.Update(); }
-            raids.Update();
-            Assert.IsTrue(_em.GetComponentData<OrcCamp>(colony).Cleared);
-            Assert.IsFalse(_em.HasComponent<OnJourney>(v), "and is back");
-            // H1-2: a patrol out when its camp falls runs for the edge of the map (gone where it has no way).
-            Assert.IsTrue(!_em.Exists(patrol) || (!_em.HasComponent<OrcPatrol>(patrol) && _em.GetComponentData<Raider>(patrol).State == RaiderState.Flee),
-                "the patrol is no more: it runs");
-            Assert.IsFalse(OrcPatrols.Out(_em));
-            Assert.IsFalse(Defense.ClearCamp(_em, out _));
-        }
-
-        [Test]
-        public void ARansom_OrARescueParty_BringsACaptiveHome()
+        public void ARansom_BringsACaptiveHome()
         {
             RaidSystem raids = RaidWorld(new int3(24, Floor, 24));
             Entity colony = Colony.Ensure(_em);
@@ -3155,27 +3127,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(_em.HasComponent<Captive>(v), "ransomed");
             Assert.AreEqual(10, _em.GetComponentData<Treasury>(colony).Coins);
             Assert.IsFalse(Defense.PayRansom(_em, v, out _), "and only once");
-
-            Entity w = Villager(new int3(30, Floor, 26));
-            _em.AddComponentData(w, new Captive { AtCamp = true, KillAt = Now() + Combat.CaptiveDays * WorldTime.DayLength });
-            Entity g1 = Villager(new int3(32, Floor, 22), Profession.Guard);
-            Entity g2 = Villager(new int3(32, Floor, 26), Profession.Knight);
-            _em.AddComponentData(colony, new OrcCamp { Built = true, Location = new int2(44, 28) });
-            var travel = _world.CreateSystemManaged<TravelSystem>();
-            Assert.IsTrue(Defense.SendRescue(_em, out why), why);
-            Assert.IsTrue(_em.HasComponent<OnJourney>(g1) && _em.HasComponent<OnJourney>(g2), "the fighters set off together");
-            Assert.IsTrue(Defense.PartyOut(_em));
-            for (int i = 0; i < 1200 && (_em.HasComponent<OnJourney>(g1) || _em.HasComponent<OnJourney>(g2)); i++)
-            {
-                FeedAndRest(g1);
-                FeedAndRest(g2);
-                Tick();
-                travel.Update();
-            }
-            Assert.IsFalse(_em.HasComponent<OnJourney>(g1) || _em.HasComponent<OnJourney>(g2), "back together");
-            Assert.IsTrue(_em.Exists(w) && !_em.HasComponent<Captive>(w), "with the captive");
-            Assert.IsFalse(_em.HasComponent<OnJourney>(w) || _em.HasComponent<Travelling>(w), "who walked home with them");
-            Assert.Less(math.distance(_em.GetComponentData<VillagerBody>(w).Position.xz, new float2(32.5f, 22.5f)), 6f, "to where they left from");
+            // (Freeing them by force is the attack on the camp: CampAssaultTests, H1-3.)
         }
 
         [Test]

@@ -41,6 +41,8 @@ namespace Hearth.Village
             // H2-1: a founder at the outpost's marker raises it (or waits there) before anything else.
             if (TryOutpostFounder(v)) return;
             if (LeavingAPost(v)) return;
+            // At the orc camp with the attack (H1-3): the fight and the objective, nothing else.
+            if (_anyAssault && Assault(v)) return;
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
             Carrying carried = Carried(v);
             ColonyRules rules = _rules;
@@ -1195,8 +1197,9 @@ namespace Hearth.Village
             {
                 foreach (var person in people)
                 {
+                    // The attack on the camp (H1-3) fights its own fight there: no alarm in the village for it.
                     if (em.HasComponent<Away>(person) || em.HasComponent<Captive>(person) || em.HasComponent<Travelling>(person)
-                        || em.GetComponentData<Villager>(person).IsTrader) continue;
+                        || em.HasComponent<Assaulting>(person) || em.GetComponentData<Villager>(person).IsTrader) continue;
                     if (math.distancesq(em.GetComponentData<VillagerBody>(person).Position, at) <= range * range) return true;
                 }
                 return false;
@@ -1370,7 +1373,7 @@ namespace Hearth.Village
             if (task.Kind != TaskKind.Defend || task.Entity == Entity.Null) return true;
             if (!EnemyPosition(task.Entity, out var enemy) ||
                 ((Defense.AwayFromTheVillage(em, task.Entity) || em.HasComponent<WildAnimal>(task.Entity))
-                 && !_localEnemies.Contains(task.Entity)))
+                 && !_localEnemies.Contains(task.Entity) && !em.HasComponent<Assaulting>(v)))
             {
                 em.SetComponentData(v, new PathState());
                 Finish(v);

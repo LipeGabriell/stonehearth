@@ -179,6 +179,7 @@ namespace Hearth.Village
             using (var awayQuery = EntityManager.CreateEntityQuery(typeof(Away))) _anyAway = !awayQuery.IsEmpty;
             using (var captiveQuery = EntityManager.CreateEntityQuery(typeof(Captive))) _anyCaptive = !captiveQuery.IsEmpty;
             using (var journeyQuery = EntityManager.CreateEntityQuery(typeof(OnJourney))) _anyJourney = !journeyQuery.IsEmpty;
+            using (var assaultQuery = EntityManager.CreateEntityQuery(typeof(Assaulting))) _anyAssault = !assaultQuery.IsEmpty;
             _raid = Defense.RaidersAround(EntityManager);
             _defense = Defense.Rules(EntityManager);
             NavIslands.Update(EntityManager);

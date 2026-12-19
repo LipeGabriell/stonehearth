@@ -267,24 +267,31 @@ namespace Hearth.Village
         }
 
         /// <summary>
-        /// The camp is gone with its patrol or scout out: they run for the nearest edge of the map
-        /// (on the road, BASE-2; where there is no way they are simply gone), and the patrol is no more.
+        /// The camp is gone (H1-3): its patrol and scout out, and with everyone also the orcs at the
+        /// camp and the band, run for the nearest edge of the map (on the road, BASE-2; where there
+        /// is no way they are simply gone), and the patrol is no more. An orc already on the road
+        /// is gone at once.
         /// </summary>
-        public static void Scatter(EntityManager em)
+        public static void Scatter(EntityManager em, bool everyone = false)
         {
             if (Party(em, out Entity party, out _)) em.DestroyEntity(party);
             var orcs = new List<Entity>();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcPatrol>()))
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>()))
             using (var all = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity e in all) orcs.Add(e);
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcScout>()))
-            using (var all = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity e in all) orcs.Add(e);
+                foreach (Entity e in all)
+                    if (everyone || em.HasComponent<OrcPatrol>(e) || em.HasComponent<OrcScout>(e)) orcs.Add(e);
             var one = new List<Entity>(1);
             foreach (Entity e in orcs)
             {
                 if (em.HasComponent<OrcPatrol>(e)) em.RemoveComponent<OrcPatrol>(e);
                 if (em.HasComponent<OrcScout>(e)) em.RemoveComponent<OrcScout>(e);
+                if (em.HasComponent<AtCamp>(e)) em.RemoveComponent<AtCamp>(e);
+                if (em.HasComponent<Warband>(e)) em.RemoveComponent<Warband>(e);
+                if (everyone && em.HasComponent<Travelling>(e))
+                {
+                    em.DestroyEntity(e); // out of sight on the road: gone
+                    continue;
+                }
                 Raider r = em.GetComponentData<Raider>(e);
                 r.State = RaiderState.Flee;
                 r.HasPath = false;

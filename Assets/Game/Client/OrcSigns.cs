@@ -38,13 +38,7 @@ namespace Hearth.Client
         static Matrix4x4 On(int3 cell, int quarter) =>
             Matrix4x4.TRS(new Vector3(cell.x + 0.5f, cell.y + VoxMesher.VoxelSize * 0.5f, cell.z + 0.5f), Quaternion.Euler(0f, quarter * 90f, 0f), Vector3.one);
 
-        /// <summary>The quarter turn that faces a model's front (its +z) from a cell towards a spot.</summary>
-        public static int Facing(int3 from, float2 towards)
-        {
-            float2 d = towards - (float2)from.xz;
-            if (math.lengthsq(d) < 1e-4f) return 0;
-            return math.abs(d.x) > math.abs(d.y) ? (d.x > 0 ? 1 : 3) : (d.y > 0 ? 0 : 2);
-        }
+        static int Facing(int3 from, float2 towards) => OrcCamps.Facing(from, towards);
 
         static void DrawCamp(EntityManager em, float time)
         {

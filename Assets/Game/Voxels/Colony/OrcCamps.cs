@@ -80,6 +80,27 @@ namespace Hearth.Village
         public const float IdleSeconds = 20f;
         /// <summary>A villager this near the totem sees the camp (as far as a villager sees).</summary>
         public const float SeenReach = 22f;
+
+        // ------------------------------------------------------------------ attacking it (H1-3)
+
+        /// <summary>A fighter with food or sleep under this cannot be sent.</summary>
+        public const float MinNeedToGo = 0.25f;
+        /// <summary>Someone works the objective once no orc stands this near it (blocks).</summary>
+        public const float ObjectiveClear = 6f;
+        /// <summary>The worker works from this near the structure (blocks, across).</summary>
+        public const float WorkReach = 2.5f;
+        /// <summary>Seconds of work: the cage opened, the depot set on fire, the totem brought down.</summary>
+        public const float FreeSeconds = 5f, BurnSeconds = 10f, TotemSeconds = 30f;
+        /// <summary>The camp's orcs go for attackers this far beyond the camp (they chase a retreat so far).</summary>
+        public const float ChaseBlocks = 20f;
+        /// <summary>An attacker goes for an orc this near.</summary>
+        public const float AssaultSight = 16f;
+        /// <summary>Destroyed, another band settles after so many days (drawn between the two)...</summary>
+        public const float ReturnMinDays = 12f, ReturnMaxDays = 18f;
+        /// <summary>...at least this far from the old camp, with these numbers and a new chief.</summary>
+        public const float NewCampFarFromOld = 40f;
+        public const int NewBandWarriors = 3;
+        public const float NewBandSupply = 40f, NewBandAlert = 20f;
     }
 
     public enum CampStructureKind : byte { Totem, Fire, Tent, Depot, Cage }
@@ -187,6 +208,14 @@ namespace Hearth.Village
             foreach (CampStructure s in all)
                 if (s.Kind == kind) { found = s; return true; }
             return false;
+        }
+
+        /// <summary>The quarter turn that faces a model's front (its +z) from a cell towards a spot.</summary>
+        public static int Facing(int3 from, float2 towards)
+        {
+            float2 d = towards - (float2)from.xz;
+            if (math.lengthsq(d) < 1e-4f) return 0;
+            return math.abs(d.x) > math.abs(d.y) ? (d.x > 0 ? 1 : 3) : (d.y > 0 ? 0 : 2);
         }
 
         /// <summary>How far (blocks, across) a structure's model reaches from its cell: what nobody stands inside.</summary>

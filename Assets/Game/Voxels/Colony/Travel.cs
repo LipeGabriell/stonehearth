@@ -16,9 +16,10 @@ namespace Hearth.Village
     /// <summary>Whose group it is: the village's, the orcs', a neighbour's.</summary>
     public enum TravelFaction : byte { Village, Orcs, Neighbour }
 
-    /// <summary>What the group goes to do there: rescue and clearing the camp settle on arrival;
-    /// an orc band goes to raid the village (Raid) and its orcs come home to the camp (Return).</summary>
-    public enum TravelErrand : byte { None, Rescue, ClearCamp, Raid, Return }
+    /// <summary>What the group goes to do there: the village's fighters go to attack the orc camp
+    /// (Assault, H1-3) and come home from it (Home); an orc band goes to raid the village (Raid)
+    /// and its orcs come home to the camp (Return).</summary>
+    public enum TravelErrand : byte { None, Assault, Raid, Return, Home }
 
     /// <summary>Where a member is: walking (in the world) to where the group joins the road, on
     /// the road (no body in the world), or walking on its own again (arrived, or at a meeting).</summary>
@@ -182,8 +183,8 @@ namespace Hearth.Village
         /// <summary>Do these sides fight when they cross?</summary>
         public static bool Enemies(TravelFaction a, TravelFaction b) => (a == TravelFaction.Orcs) != (b == TravelFaction.Orcs);
 
-        /// <summary>Errands settled on reaching the camp (and the group turns home).</summary>
-        public static bool SettlesOnArrival(TravelErrand e) => e == TravelErrand.Rescue || e == TravelErrand.ClearCamp;
+        /// <summary>Errands to the orc camp: the group turns back if the camp is gone on the way.</summary>
+        public static bool ToTheCamp(TravelErrand e) => e == TravelErrand.Assault;
 
         /// <summary>
         /// Orcs plan with the climbing profile (CampRules.ClimbWalkPerBlock, PROVISIONAL), board the
@@ -1178,7 +1179,7 @@ namespace Hearth.Village
             }
             if (check)
             {
-                if (TravelRules.SettlesOnArrival(t.Errand) && !t.Homeward && !Defense.CampStands(em))
+                if (TravelRules.ToTheCamp(t.Errand) && !t.Homeward && !Defense.CampStands(em))
                 {
                     ColonyLog.Post(em, "O acampamento orc não existe mais. O grupo volta para a vila.", MessageKind.Villager);
                     TurnBack(g, ref t, "a vila", config);
@@ -1203,13 +1204,6 @@ namespace Hearth.Village
             if (lead >= t.Arrive)
             {
                 t.Progress = math.min(t.Progress, t.Arrive);
-                if (TravelRules.SettlesOnArrival(t.Errand) && !t.Homeward)
-                {
-                    Settle(g, ref t, config);
-                    em.SetComponentData(g, t);
-                    Place(g, t);
-                    return;
-                }
                 em.SetComponentData(g, t);
                 Arrive(g, t);
                 return;
@@ -1543,27 +1537,6 @@ namespace Hearth.Village
             t.Homeward = true;
             t.Destination = Travel.Label(destination);
             t.Arrive = ArriveIndex(route, t, config);
-        }
-
-        /// <summary>Rescue and clearing the camp settle on reaching it: by the party's strength
-        /// against the camp's (Defense.SettleAtCamp), and home with whoever they freed.</summary>
-        void Settle(Entity g, ref TravelGroup t, in VoxelWorldConfig config)
-        {
-            EntityManager em = EntityManager;
-            var party = new List<Entity>();
-            foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) party.Add(m.Member);
-            List<Entity> freed = Defense.SettleAtCamp(em, party, t.Errand == TravelErrand.ClearCamp);
-            TurnBack(g, ref t, "a vila", config);
-            if (freed.Count == 0) return;
-            int most = 0;
-            foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) most = math.max(most, m.Slot);
-            foreach (Entity v in freed)
-            {
-                most++;
-                em.AddComponentData(v, new OnJourney { Group = g });
-                em.AddComponentData(v, new Travelling { Group = g, Slot = most });
-                em.GetBuffer<TravelMember>(g).Add(new TravelMember { Member = v, Slot = most, Stage = TravelStage.OnRoad });
-            }
         }
 
         // ------------------------------------------------------------------ needs on the road

@@ -78,6 +78,8 @@ namespace Hearth.Village
             /// linked to their carrier after the villagers and raiders have been restored.</summary>
             public double captiveKillAt;
             public bool captiveInTransit, captiveWarned;
+            /// <summary>In the attack on the orc camp (H1-3): a fighter or a captive freed, and their health at the last look.</summary>
+            public bool assaulting, assaultFreed; public float assaultHealth;
             /// <summary>Deeds as kind, count pairs (empty in older saves), and the titles already told.</summary>
             public List<int> deeds = new List<int>();
             public int titlesTold;
@@ -149,7 +151,7 @@ namespace Hearth.Village
             /// <summary>At the orc camp (and where it is going there), and of the band the camp sent out.</summary>
             public bool atCamp, warband; public V3 campSpot; public double campNextAt;
         }
-        [Serializable] public class CampStructureDto { public int kind, slot, level; public V3 cell; public float health; }
+        [Serializable] public class CampStructureDto { public int kind, slot, level, facing; public V3 cell; public float health, work; public bool burnt; }
         [Serializable] public class ImmigrantDto { public bool active; public string name; public double until; public uint look; public int trait; public string fromTown; public int person; }
         /// <summary>A town's trader who comes back (older saves have none: two are made up on load).</summary>
         [Serializable] public class TraderDto { public string name; public uint look; public int trait, visits; public float friendship; public bool asked; }
@@ -198,6 +200,11 @@ namespace Hearth.Village
             public V3 campCenter; public int warriors; public float supply, campAlert; public bool started, chiefAlive, bandArrived;
             public double chiefBackAt, growAt, departAt, retryAt, seenAt; public int band, seenWarriors;
             public List<CampStructureDto> campStructures = new List<CampStructureDto>();
+            /// <summary>H1-3: a destroyed camp's ruins and when the next band settles; the attack under way.</summary>
+            public List<CampStructureDto> campRuins = new List<CampStructureDto>();
+            public double campReturnAt;
+            public bool hasAssault, assaultRetreatOrdered, assaultRetreating; public int assaultObjective, assaultPhase, assaultWorker;
+            public double assaultRetryAt, assaultToldChiefAt;
             /// <summary>The camp's patrol as a whole (H1-2).</summary>
             public OrcPatrols.PartySave orcPatrol = new OrcPatrols.PartySave();
             public List<int> campLoot = new List<int>();
@@ -345,6 +352,7 @@ namespace Hearth.Village
                 started = camp.Started, chiefAlive = camp.ChiefAlive, bandArrived = camp.BandArrived, chiefBackAt = camp.ChiefBackAt,
                 growAt = camp.GrowAt, departAt = camp.DepartAt, retryAt = camp.RetryAt, seenAt = camp.SeenAt, band = (int)camp.Band,
                 seenWarriors = camp.SeenWarriors, campStructures = CampStructuresOf(em), campLoot = CampLootOf(em, colony),
+                campRuins = CampRuinsOf(em), campReturnAt = camp.ReturnAt,
                 campNotices = CampNoticesOf(em, colony),
                 orcPatrol = OrcPatrols.Capture(em),
                 raidComing = em.HasComponent<RaidWarning>(colony),
@@ -546,6 +554,13 @@ namespace Hearth.Village
                     vd.captiveKillAt = held.KillAt;
                     vd.captiveWarned = held.Warned;
                 }
+                if (em.HasComponent<Assaulting>(e))
+                {
+                    Assaulting a = em.GetComponentData<Assaulting>(e);
+                    vd.assaulting = true;
+                    vd.assaultFreed = a.Freed;
+                    vd.assaultHealth = a.LastHealth;
+                }
                 if (em.HasComponent<Lent>(e)) vd.lentUntil = em.GetComponentData<Lent>(e).Until;
                 if (em.HasComponent<ToolGrade>(e))
                 {
@@ -717,6 +732,7 @@ namespace Hearth.Village
                 dto.market.Add(new MarketDto { kind = 2, item = (int)h.Item, day = h.Day, price = h.Price });
             if (em.HasBuffer<PatrolPoint>(colony))
                 foreach (var point in em.GetBuffer<PatrolPoint>(colony,true)) dto.patrols.Add(point);
+            CaptureAssault(em, dto);
             return dto;
         }
 
@@ -800,6 +816,7 @@ namespace Hearth.Village
                     Center = dto.campCenter.I, Warriors = dto.warriors, Supply = dto.supply, Alert = dto.campAlert, Started = dto.started,
                     ChiefAlive = dto.chiefAlive, ChiefBackAt = dto.chiefBackAt, GrowAt = dto.growAt, Band = (BandPhase)dto.band,
                     DepartAt = dto.departAt, BandArrived = dto.bandArrived, RetryAt = dto.retryAt, SeenAt = dto.seenAt, SeenWarriors = dto.seenWarriors,
+                    ReturnAt = dto.campReturnAt,
                 });
                 RestoreCamp(em, colony, dto);
             }
@@ -1063,6 +1080,7 @@ namespace Hearth.Village
                 if (v.awayUntil > 0) em.AddComponentData(e, new Away { ReturnAt = v.awayUntil, Region = new int2(v.awayX, v.awayZ), Gate = v.awayGate.I, Toward = new int2(v.towardX, v.towardZ) });
                 if (v.captiveInTransit || v.captiveKillAt > 0)
                     em.AddComponentData(e, new Captive { AtCamp = !v.captiveInTransit, KillAt = v.captiveKillAt, Warned = v.captiveWarned });
+                if (v.assaulting) em.AddComponentData(e, new Assaulting { Freed = v.assaultFreed, LastHealth = v.assaultHealth });
                 if (v.deeds != null && v.deeds.Count >= 2)
                 {
                     DynamicBuffer<VillagerDeed> deeds = em.HasBuffer<VillagerDeed>(e) ? em.GetBuffer<VillagerDeed>(e) : em.AddBuffer<VillagerDeed>(e);
@@ -1348,6 +1366,7 @@ namespace Hearth.Village
             Travel.Restore(em, dto.travel, raiders);
             VillageRecord.Restore(em, dto.record);
             OrcPatrols.Restore(em, dto.orcPatrol);
+            RestoreAssault(em, colony, dto);
         }
         static List<RaiderDto> RaidersOf(EntityManager em)
         {
@@ -1443,11 +1462,52 @@ namespace Hearth.Village
             using var q = em.CreateEntityQuery(typeof(CampStructure));
             using var all = q.ToComponentDataArray<CampStructure>(Allocator.Temp);
             foreach (CampStructure s in all)
-                list.Add(new CampStructureDto { kind = (int)s.Kind, slot = s.Slot, level = s.Level, cell = new V3(s.Cell), health = s.Health });
+                list.Add(new CampStructureDto { kind = (int)s.Kind, slot = s.Slot, level = s.Level, cell = new V3(s.Cell), health = s.Health, work = s.Work, burnt = s.Burnt });
             return list;
         }
 
         /// <summary>The depot's loot as item, count pairs.</summary>
+        static List<CampStructureDto> CampRuinsOf(EntityManager em)
+        {
+            var list = new List<CampStructureDto>();
+            using var q = em.CreateEntityQuery(typeof(CampRuin));
+            using var all = q.ToComponentDataArray<CampRuin>(Allocator.Temp);
+            foreach (CampRuin r in all)
+                list.Add(new CampStructureDto { kind = (int)r.Kind, slot = r.Slot, level = r.Level, cell = new V3(r.Cell), burnt = r.Burnt, facing = r.Facing });
+            return list;
+        }
+
+        /// <summary>The attack on the camp under way (H1-3), on the colony; its members are the villagers'.</summary>
+        static void CaptureAssault(EntityManager em, ColonyDto dto)
+        {
+            if (!CampAssaults.Has(em, out _, out CampAssault a)) return;
+            dto.hasAssault = true;
+            dto.assaultObjective = (int)a.Objective;
+            dto.assaultPhase = (int)a.Phase;
+            dto.assaultRetreatOrdered = a.RetreatOrdered;
+            dto.assaultRetreating = a.Retreating;
+            dto.assaultWorker = a.Worker != Entity.Null && em.Exists(a.Worker) && em.HasComponent<Villager>(a.Worker) ? em.GetComponentData<Villager>(a.Worker).Id : 0;
+            dto.assaultRetryAt = a.RetryAt;
+            dto.assaultToldChiefAt = a.ToldChiefAt;
+        }
+
+        static void RestoreAssault(EntityManager em, Entity colony, ColonyDto dto)
+        {
+            if (dto.campRuins != null)
+                foreach (CampStructureDto r in dto.campRuins)
+                {
+                    Entity e = em.CreateEntity(typeof(CampRuin));
+                    em.SetName(e, "CampRuin");
+                    em.SetComponentData(e, new CampRuin { Kind = (CampStructureKind)r.kind, Cell = r.cell.I, Slot = r.slot, Level = r.level, Burnt = r.burnt, Facing = r.facing });
+                }
+            if (!dto.hasAssault) return;
+            em.AddComponentData(colony, new CampAssault
+            {
+                Objective = (CampObjective)dto.assaultObjective, Phase = (AssaultPhase)dto.assaultPhase, RetreatOrdered = dto.assaultRetreatOrdered,
+                Retreating = dto.assaultRetreating, Worker = ColonyLog.Find(em, dto.assaultWorker), RetryAt = dto.assaultRetryAt, ToldChiefAt = dto.assaultToldChiefAt,
+            });
+        }
+
         static List<int> CampLootOf(EntityManager em, Entity colony)
         {
             var list = new List<int>();
@@ -1472,7 +1532,7 @@ namespace Hearth.Village
                 {
                     Entity e = em.CreateEntity(typeof(CampStructure));
                     em.SetName(e, "CampStructure");
-                    em.SetComponentData(e, new CampStructure { Kind = (CampStructureKind)s.kind, Cell = s.cell.I, Health = s.health, Slot = s.slot, Level = s.level });
+                    em.SetComponentData(e, new CampStructure { Kind = (CampStructureKind)s.kind, Cell = s.cell.I, Health = s.health, Slot = s.slot, Level = s.level, Work = s.work, Burnt = s.burnt });
                 }
             if (dto.campLoot != null && dto.campLoot.Count > 0)
             {

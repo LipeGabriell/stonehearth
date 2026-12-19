@@ -61,7 +61,9 @@ namespace Hearth.Village
         public int SeenWarriors;
         public bool Built;
         public bool RequestedLoad;
+        /// <summary>Destroyed (H1-3): no camp now; another band settles elsewhere at ReturnAt.</summary>
         public bool Cleared;
+        public double ReturnAt;
         /// <summary>The numbers were set (a camp made in a test without them stays as it was given).</summary>
         public bool Started;
     }
@@ -574,154 +576,11 @@ namespace Hearth.Village
             em.SetComponentData(v, n);
         }
 
-        /// <summary>Send every fighter who can go to the camp to bring the captives back. They walk
-        /// there as a group on the road (BASE-2); enough of them (against the camp's strength) and
-        /// the captives come home with them, and the camp needs longer before it raids again.</summary>
-        public static bool SendRescue(EntityManager em, out string why) => SendParty(em, false, out why);
-        public static bool ClearCamp(EntityManager em, out string why) => SendParty(em, true, out why);
-        public static int ClearanceStrength(EntityManager em) => CampStrength(em) + 3;
-
-        /// <summary>Is there a camp standing to go to (known, not cleared)?</summary>
+        /// <summary>Is there a camp standing (known, not destroyed)?</summary>
         public static bool CampStands(EntityManager em)
         {
             Entity colony = Colony.Ensure(em);
             return em.HasComponent<OrcCamp>(colony) && !em.GetComponentData<OrcCamp>(colony).Cleared;
-        }
-
-        /// <summary>A rescue party or a party clearing the camp on the road (there or back).</summary>
-        public static bool PartyOut(EntityManager em)
-        {
-            using var q = em.CreateEntityQuery(typeof(TravelGroup));
-            using var groups = q.ToComponentDataArray<TravelGroup>(Allocator.Temp);
-            foreach (TravelGroup t in groups) if (t.Faction == TravelFaction.Village && TravelRules.SettlesOnArrival(t.Errand)) return true;
-            return false;
-        }
-
-        static bool SendParty(EntityManager em, bool clear, out string why)
-        {
-            why = null;
-            Entity colony = Colony.Ensure(em);
-            if (!clear && Captives(em).Count == 0) { why = "ninguém está com os orcs"; return false; }
-            if (clear)
-            {
-                if (!em.HasComponent<OrcCamp>(colony) || !em.GetComponentData<OrcCamp>(colony).Built ||
-                    em.GetComponentData<OrcCamp>(colony).Cleared)
-                { why = "não há acampamento ativo"; return false; }
-                if (RaidersAround(em) || em.HasComponent<RaidWarning>(colony))
-                { why = "defenda a vila primeiro"; return false; }
-            }
-            if (!CampStands(em)) { why = "não se sabe onde fica o acampamento"; return false; }
-            if (PartyOut(em)) { why = "já há um grupo a caminho"; return false; }
-            var party = new List<Entity>();
-            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody)))
-            using (var all = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity v in all)
-                    if (Professions.Fights(em.GetComponentData<Villager>(v).Profession) && !em.HasComponent<KnockedOut>(v)
-                        && !em.HasComponent<Away>(v) && !em.HasComponent<Captive>(v) && !em.HasComponent<OnJourney>(v)) party.Add(v);
-            if (party.Count == 0) { why = "não há lutadores para mandar"; return false; }
-            if (clear)
-            {
-                int strength = 0;
-                foreach (Entity member in party) strength += Rescuer(em, member);
-                if (strength < ClearanceStrength(em))
-                { why = $"força insuficiente ({strength}/{ClearanceStrength(em)})"; return false; }
-            }
-            OrcCamp camp = em.GetComponentData<OrcCamp>(colony);
-            int3 rally = RallyPoint(em);
-            int3 to = new int3(camp.Location.x, rally.y, camp.Location.y);
-            if (!Travel.Send(em, party, to, TravelFaction.Village, "o acampamento orc",
-                    clear ? TravelErrand.ClearCamp : TravelErrand.Rescue, out _, out why))
-                return false;
-            ColonyLog.Post(em, $"{party.Count} {(party.Count == 1 ? "lutador partiu" : "lutadores partiram")} para o acampamento orc.", MessageKind.Danger);
-            return true;
-        }
-
-        /// <summary>How strong the camp is against a rescue party (the size of its next raid).</summary>
-        public static int CampStrength(EntityManager em)
-        {
-            Entity colony = Colony.Ensure(em);
-            int raids = em.HasComponent<OrcCamp>(colony) ? em.GetComponentData<OrcCamp>(colony).Raids : 0;
-            return Combat.Strength(raids, Rules(em).Difficulty);
-        }
-
-        /// <summary>The rescue party has reached the camp (BASE-2: settled as it arrives, then home on
-        /// the road). Enough of them for the camp, and every captive is freed and walks home with
-        /// them (returned, to join the group); too few, and they turn back beaten and the captives stay.</summary>
-        public static List<Entity> SettleAtCamp(EntityManager em, List<Entity> party, bool clear)
-        {
-            var freed = new List<Entity>();
-            int power = 0;
-            foreach (Entity e in party) if (em.HasComponent<Villager>(e)) power += Rescuer(em, e);
-            int needed = clear ? ClearanceStrength(em) : CampStrength(em);
-            List<Entity> captives = Captives(em);
-            bool won = power >= needed;
-            foreach (Entity e in party)
-            {
-                if (won || !em.HasComponent<VillagerNeeds>(e)) continue;
-                VillagerNeeds n = em.GetComponentData<VillagerNeeds>(e);
-                n.Health = math.min(n.Health, 0.3f);
-                em.SetComponentData(e, n);
-            }
-            if (clear && won)
-            {
-                Entity home = Colony.Ensure(em);
-                if (em.HasComponent<OrcCamp>(home))
-                {
-                    OrcCamp baseCamp = em.GetComponentData<OrcCamp>(home);
-                    baseCamp.Cleared = true;
-                    baseCamp.Band = BandPhase.None;
-                    em.SetComponentData(home, baseCamp);
-                }
-                if (em.HasComponent<RaidWarning>(home)) em.RemoveComponent<RaidWarning>(home);
-                // The patrol and the scout out run for the edge of the map (H1-2).
-                OrcPatrols.Scatter(em);
-                using var residents = em.CreateEntityQuery(typeof(AtCamp), typeof(Raider));
-                em.DestroyEntity(residents);
-                ColonyLog.Post(em, "Os orcs abandonaram o acampamento. As rotas próximas estão livres.", MessageKind.Goal);
-            }
-            if (captives.Count == 0)
-            {
-                if (clear && !won) ColonyLog.Post(em, "O grupo volta ferido. O acampamento ainda está ocupado.", MessageKind.Danger);
-                return freed;
-            }
-            if (won)
-            {
-                foreach (Entity c in captives)
-                {
-                    // Freed at the camp, weak: home on the road with the party.
-                    if (em.HasComponent<Captive>(c)) em.RemoveComponent<Captive>(c);
-                    if (em.HasComponent<KnockedOut>(c)) em.RemoveComponent<KnockedOut>(c);
-                    VillagerNeeds n = em.GetComponentData<VillagerNeeds>(c);
-                    n.Health = math.max(n.Health, 0.3f);
-                    n.Food = math.max(n.Food, 0.3f);
-                    em.SetComponentData(c, n);
-                    VillagerBody b = em.GetComponentData<VillagerBody>(c);
-                    b.Sleeping = false;
-                    em.SetComponentData(c, b);
-                    em.SetComponentData(c, new PathState());
-                    freed.Add(c);
-                }
-                double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
-                foreach (Entity rescuer in party)
-                {
-                    Deeds.Add(em, rescuer, DeedKind.Rescued);
-                    Thoughts.Add(em, rescuer, ThoughtKind.BroughtCaptivesHome, now);
-                }
-                Lives.OnCaptivesFreed(em, party, captives); // H3-4
-                Milestones.MarkRescue(em);
-                TownStances.OnVictory(em);
-                ColonyLog.Post(em, $"{captives.Count} {(captives.Count == 1 ? "morador foi solto e volta" : "moradores foram soltos e voltam")} com o grupo.", MessageKind.Goal);
-            }
-            else ColonyLog.Post(em, $"O resgate falhou: o acampamento era forte demais ({power} contra {needed}). Pague o resgate ou mande mais lutadores.", MessageKind.Danger);
-            return freed;
-        }
-
-        /// <summary>What a rescuer counts for: two for a knight or a guard, one for an archer, more with armour.</summary>
-        static int Rescuer(EntityManager em, Entity v)
-        {
-            Profession p = em.GetComponentData<Villager>(v).Profession;
-            Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
-            return (Combat.Ranged(p) ? 1 : 2) + (gear.Helmet ? 1 : 0) + (gear.Vest ? 1 : 0);
         }
     }
 
@@ -766,6 +625,7 @@ namespace Hearth.Village
                 CampLife(colony, banner, rules, dt * em.GetComponentData<ColonyClock>(colony).EffectiveCalendarRate, now);
                 PatrolLife(colony, banner, time);
             }
+            else if (rules.Difficulty != Difficulty.Peaceful) Refound(colony, banner, now);
             UpdateRaiders(colony, banner, dt, now);
             TrackLife(banner, now);
             CarryCaptives();
@@ -797,6 +657,41 @@ namespace Hearth.Village
                 em.AddComponentData(colony, OrcCamps.Founded(at, now));
                 return;
             }
+        }
+
+        /// <summary>
+        /// A camp destroyed (H1-3): once its day comes, another band settles elsewhere, at least
+        /// CampRules.NewCampFarFromOld from the old one (by the same rule as the first), with three
+        /// warriors, little supply and alert, and a new chief. Nowhere to go: it looks again a day later.
+        /// </summary>
+        void Refound(Entity colony, int3 banner, double now)
+        {
+            EntityManager em = EntityManager;
+            if (!em.HasComponent<OrcCamp>(colony)) return;
+            OrcCamp old = em.GetComponentData<OrcCamp>(colony);
+            if (!old.Cleared || old.ReturnAt <= 0 || now < old.ReturnAt) return;
+            var cfg = SystemAPI.GetSingleton<VoxelWorldConfig>();
+            int2 size = cfg.WorldSizeInColumns * cfg.SubchunkSize.xz;
+            var terrain = VoxelWorldBootstrap.TerrainContextOf(em);
+            float angle = _random.NextFloat(0f, 6.283f);
+            int radius = math.min(74, math.cmin(size) / 3);
+            for (int i = 0; i < 24; i++, angle += 2.4f)
+            {
+                var at = banner.xz + (int2)math.round(new float2(math.cos(angle), math.sin(angle)) * radius);
+                if (math.any(at < 5) || math.any(at >= size - 5)) continue;
+                if (math.distance((float2)at, (float2)old.Location) < CampRules.NewCampFarFromOld) continue;
+                if (TerrainGenerator.Column(at.x, at.y, terrain).HasWater) continue;
+                OrcCamp camp = OrcCamps.Founded(at, now);
+                camp.Warriors = CampRules.NewBandWarriors;
+                camp.Supply = CampRules.NewBandSupply;
+                camp.Alert = CampRules.NewBandAlert;
+                camp.Raids = old.Raids;
+                em.SetComponentData(colony, camp);
+                ColonyLog.Post(em, "Outro bando de orcs foi visto na região.", MessageKind.Danger);
+                return;
+            }
+            old.ReturnAt = now + WorldTime.DayLength;
+            em.SetComponentData(colony, old);
         }
 
         /// <summary>
@@ -1366,6 +1261,32 @@ namespace Hearth.Village
             GoTo(e, ref r, home.Spot, dt, now, ref world);
         }
 
+        /// <summary>
+        /// The village attacks the camp (H1-3): every orc at home goes for the nearest attacker on
+        /// their feet within the camp or as far beyond it as the orcs chase (CampRules.ChaseBlocks).
+        /// The blows are traded as in the village. False when there is nobody to go for.
+        /// </summary>
+        bool DefendCamp(Entity e, ref Raider r, float dt, double now, ref VoxelReader world)
+        {
+            EntityManager em = EntityManager;
+            if (!CampAssaults.Out(em) || !OrcCamps.Has(em, out _, out OrcCamp camp)) return false;
+            float3 totem = VillagerBody.Centre(camp.Center);
+            Entity foe = Entity.Null;
+            float best = float.MaxValue;
+            float3 foeAt = default;
+            foreach (var s in _standing)
+            {
+                if (!em.HasComponent<Assaulting>(s.v) || em.GetComponentData<Assaulting>(s.v).Freed) continue;
+                if (math.distance(s.at.xz, totem.xz) > CampRules.CampRadius + CampRules.ChaseBlocks) continue;
+                float d = math.distance(s.at, r.Position);
+                if (d < best) { best = d; foe = s.v; foeAt = s.at; }
+            }
+            if (foe == Entity.Null) return false;
+            if (best > Combat.MeleeReach) GoTo(e, ref r, (int3)math.floor(foeAt + new float3(0f, 0.01f, 0f)), dt, now, ref world);
+            else FaceAndStrike(ref r, foeAt, now);
+            return true;
+        }
+
         int3 RandomTent(int3 otherwise)
         {
             using var q = EntityManager.CreateEntityQuery(typeof(CampStructure));
@@ -1603,7 +1524,9 @@ namespace Hearth.Village
                 else if (em.HasComponent<OrcScout>(e))
                     ScoutWalk(e, ref r, dt, now, ref world);
                 else if (em.HasComponent<AtCamp>(e))
-                    CampWalk(e, ref r, colony, dt, now, ref world);
+                {
+                    if (!DefendCamp(e, ref r, dt, now, ref world)) CampWalk(e, ref r, colony, dt, now, ref world);
+                }
                 else if ((r.State == RaiderState.Flee || ByTheCamp(r.Position)) && em.HasComponent<Warband>(e) && !em.HasComponent<OnJourney>(e) && GoHome(e, ref r, now))
                 {
                     // On its way home (or in the camp now).

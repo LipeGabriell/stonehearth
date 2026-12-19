@@ -39,6 +39,8 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | BASE-3 assentamentos | Filtro por lugar na lista de moradores | Nada |
 | BASE-3 assentamentos | Avisos e diário dizendo o lugar | Nada |
 | H1-1 acampamento | Ficha do acampamento (clicar nele ou numa estrutura) | Uma linha na faixa de Defesa |
+| H1-3 ataque | Na ficha do acampamento: Atacar com a escolha de quem vai (lista dos que lutam, com vida, arma e o motivo de quem não pode) e do objetivo; com o grupo fora, a lista do grupo com vida, o objetivo com barra de progresso, trocar objetivo e Recuar (o mockup A da ficha não traz essas partes) | Na faixa de Defesa: um botão "Atacar: objetivo" por objetivo (vão todos os lutadores em condição), a lista dos lutadores com o motivo de quem não pode; com o grupo fora, uma linha com a fase, o objetivo e o trabalho em %, os nomes com vida, "Trocar: objetivo" e Recuar |
+| H1-3 ataque | Marcador do grupo atacando no mapa | Nada (como a viagem de BASE-2) |
 | H3-4 família | Agrupar por família na lista de moradores | Só o sobrenome no nome |
 | H3-4 vivência | Escolher qual marca sai, ao ganhar a quarta (com pausa) | A quarta não entra e o diário avisa; `Marks.Replace` pronto |
 | H3-4 família | Livro da vila (os mortos em ordem, com a causa) | Nada (dados no livro) |
@@ -53,7 +55,7 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 
 Aprovados: poço, toca de lobos, toca de urso, totem, fogueira (sem chama), depósito, jaula, tenda, marco do posto de pé e caído. **As estacas saíram: o acampamento orc não tem borda** (tirar do jogo o meio anel de estacas que a H1-1 pôs).
 
-Prévia em `Captures/Fronteira/arte-fronteira.png` (gerada por `python Tools/voxart/frontier.py`; nada ligado no jogo ainda).
+Prévia em `Captures/Fronteira/arte-fronteira.png` (gerada por `python Tools/voxart/frontier.py`). Desde 19/12 todos são gerados por `python Tools/voxart/build.py` em `Resources/Vox/frontier`. **Ligados**: totem, fogueira, depósito (vazio, pela metade, cheio), jaula (fechada com cativo, aberta sem) e tenda. **Gerados e não ligados**: poço (o poço do jogo ocupa 1 bloco e o modelo tem 2 × 2: ligar pede mudar a ocupação da peça), tocas de lobo e de urso (a toca marca o chão com blocos em `Lairs.Mark`; trocar pelo modelo pede desenhar a toca no cliente e tirar os blocos) e o marco do posto (o posto avançado, H2-1, ainda não está neste ramo).
 
 | Modelo | Substitui |
 | --- | --- |
@@ -72,7 +74,10 @@ Dito pelo Felipe em 19/12: o marco caído está bom; a fogueira não leva chama 
 | H1-5 predadores | Som do uivo | Não há; só a linha no diário |
 | H2-5 seca | Poço | Modelo do baú de pedra |
 | H2-5 doença | Ícone e pensamento de febre | O balão de resfriado serve para as duas |
-| H1-1 acampamento | Totem, fogueira, depósito, jaula, tendas, estacas | Blocos de tora e pedra (totem: 3 toras; jaula: 4 postes; tenda: 3 toras) |
+| H1-3 ataque | Depósito em chamas e queimado | O depósito vazio com fumaça de cubos |
+| H1-3 ataque | Totem caído (ruína) | O modelo do totem deitado |
+| H1-3 ataque | Aldeão carregando outro | O caído some do mundo ao entrar na estrada com o grupo (BASE-2) |
+| H1-3 ataque | Ruínas das tendas, da jaula e da fogueira | Os mesmos modelos, a jaula aberta e o depósito vazio |
 | BASE-2 viagem | Ícone de "em viagem" | Usa o ícone de mapa que já existia |
 | H3-4 vivência | Ícones de cada marca e cada título (pixel art, quadrado) | Ícones da interface reaproveitados (espadas, mapa, vela, coração, toras…); repetidos entre traços parecidos |
 | EXTRA-1 gado | Vaca, boi (maior, com chifres), bezerro; pastando, deitado, ordenhada, no arado, na carroça com canga | Modelo da ovelha em escala 1,6 (bezerro: 1,6 × 0,6); o boi no arado anda ao lado do lavrador, sem arado nem canga à vista |

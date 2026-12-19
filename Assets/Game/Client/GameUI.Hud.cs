@@ -564,7 +564,7 @@ namespace Hearth.Client
                                 if (!Defense.PayToll(Em, out string why)) ToolController.Instance.Message = "Não deu: " + why + ".";
                                 OpenSubmenu("defesa");
                             }, $"Enquanto o bando se reúne: ele se desfaz e o alerta do acampamento cai {CampRules.AlertPerToll:0}.");
-                    // Villagers held at the orc camp: a ransom each, or the fighters to fetch them all.
+                    // Villagers held at the orc camp: a ransom each (the attack to free them is on the defence strip, H1-3).
                     List<Entity> captives = Defense.Captives(Em);
                     if (captives.Count > 0)
                     {
@@ -579,11 +579,6 @@ namespace Hearth.Client
                                 OpenSubmenu("defesa");
                             }, $"Paga {Combat.RansomCoins} moedas para trazer {Em.GetComponentData<Villager>(who).Name} de volta.");
                         }
-                        AddSubButton($"Mandar os lutadores ao acampamento (força {Defense.CampStrength(Em)})", "icons/people", false, "", () =>
-                        {
-                            if (!Defense.SendRescue(Em, out string why)) ToolController.Instance.Message = "Não deu: " + why + ".";
-                            OpenSubmenu("defesa");
-                        }, "Envia os guardas para tentar libertar os moradores capturados. A força atual aparece no botão.");
                     }
                     break;
                 }
