@@ -468,6 +468,13 @@ namespace Hearth.Village
         readonly Dictionary<Entity, (int3 Board, int3 Target)> _targets = new Dictionary<Entity, (int3, int3)>();
         readonly List<int3> _plan = new List<int3>();
         readonly List<StreamAnchor> _anchors = new List<StreamAnchor>();
+        /// <summary>Columns edited since the roads were last looked at.</summary>
+        NativeHashSet<int2> _changed;
+
+        protected override void OnDestroy()
+        {
+            if (_changed.IsCreated) _changed.Dispose();
+        }
 
         protected override void OnCreate()
         {
@@ -479,6 +486,7 @@ namespace Hearth.Village
             _blocks = GetEntityQuery(typeof(BlockRegistry));
             _cells = GetBufferLookup<VoxelCell>(true);
             _water = GetBufferLookup<WaterCell>(true);
+            _changed = new NativeHashSet<int2>(64, Allocator.Persistent);
             RequireForUpdate<VoxelWorldConfig>();
             RequireForUpdate<VoxelWorldState>();
         }
@@ -663,14 +671,14 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             Entity stateEntity = _state.GetSingletonEntity();
-            using var changed = new NativeHashSet<int2>(16, Allocator.Temp);
+            // Edits gathered until the next look at the roads (once a second).
             if (em.HasBuffer<TravelRoadEdit>(stateEntity))
             {
                 DynamicBuffer<TravelRoadEdit> edits = em.GetBuffer<TravelRoadEdit>(stateEntity);
-                foreach (TravelRoadEdit edit in edits) changed.Add(edit.Cell.xz);
+                foreach (TravelRoadEdit edit in edits) _changed.Add(edit.Cell.xz);
                 edits.Clear();
             }
-            if (_groups.IsEmpty && _meetings.IsEmpty) { _ordered.Clear(); _targets.Clear(); return; }
+            if (_groups.IsEmpty && _meetings.IsEmpty) { _ordered.Clear(); _targets.Clear(); _changed.Clear(); return; }
             Entity colony = Colony.Ensure(em);
             float dt = em.GetComponentData<ColonyClock>(colony).DeltaTime(SystemAPI.Time.DeltaTime);
             if (dt <= 0f) return;
@@ -683,8 +691,12 @@ namespace Hearth.Village
             VoxelWorldConfig config = _config.GetSingleton<VoxelWorldConfig>();
             using NativeArray<Entity> groups = _groups.ToEntityArray(Allocator.Temp);
             foreach (Entity g in groups)
-                if (em.Exists(g)) Step(g, dt, now, time.IsNight, check, changed, config);
-            if (check) Meet(now, config);
+                if (em.Exists(g)) Step(g, dt, now, time.IsNight, check, _changed, config);
+            if (check)
+            {
+                Meet(now, config);
+                _changed.Clear();
+            }
         }
 
         void Step(Entity g, float dt, double now, bool night, bool check, NativeHashSet<int2> changed, in VoxelWorldConfig config)

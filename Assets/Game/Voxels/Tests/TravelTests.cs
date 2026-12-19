@@ -493,6 +493,7 @@ namespace Hearth.Voxels.Tests
 
             using var restored = new TravelWorld("TravelTests.Restored");
             GameSave.RestoreColony(restored.Em, dto);
+            Colony.SetClock(restored.Em, new ColonyClock { FixedDeltaTime = TravelWorld.Dt, TimeScale = 1f });
             EntityManager em = restored.Em;
             using (var q = em.CreateEntityQuery(typeof(TravelGroup)))
             using (var groups = q.ToEntityArray(Allocator.Temp))
