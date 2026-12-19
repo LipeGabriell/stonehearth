@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Hearth.Voxels;
 using Unity.Burst;
 using Unity.Collections;
+using Unity.Collections.LowLevel.Unsafe;
 using Unity.Entities;
 using Unity.Jobs;
 using Unity.Mathematics;
@@ -51,8 +52,10 @@ namespace Hearth.Village
         public NativeHashMap<int3, Entity> Loaded;
         public NativeHashMap<VoxelDeltaKey, byte> WaterKept;
 
-        public BufferLookup<VoxelCell> Cells;
-        public BufferLookup<WaterCell> Water;
+        // Read only where Loaded has the subchunk. A walk planned over several frames (BASE-2) gets an
+        // empty Loaded and copies of the edits, so these are never read while other systems write.
+        [NativeDisableContainerSafetyRestriction] public BufferLookup<VoxelCell> Cells;
+        [NativeDisableContainerSafetyRestriction] public BufferLookup<WaterCell> Water;
 
         public int Height(int2 xz, int near, bool trade = false)
         {
@@ -335,16 +338,54 @@ namespace Hearth.Village
         public void Execute(int index)
         {
             CartRouteRequest req = Requests[index];
+            CartSurface surface = Surface;
+            using var path = new NativeList<int3>(256, Allocator.Temp);
+            if (!Search(ref surface, req, path, out int expanded, out int reason, out int3 nearest))
+            {
+                Diagnosis(index, req, expanded, reason, nearest, 0);
+                return;
+            }
+            int length = path.Length;
+            if (length > MaxRoute)
+            {
+                // Too long for one route: a leg keeps its first MaxRoute cells.
+                if (!req.Legs)
+                {
+                    Diagnosis(index, req, expanded, TooLong, path[length - 1], length);
+                    return;
+                }
+                length = MaxRoute;
+            }
+            Lengths[index] = length;
+            int offset = index * MaxRoute;
+            for (int i = 0; i < length; i++) Paths[offset + i] = path[i];
+        }
+
+        /// <summary>
+        /// The search itself (any length of route): into path, start to end; for a Legs request
+        /// that cannot reach End, the way to the cell found nearest it. False with why (the
+        /// Diagnosis reasons), how many cells were expanded and the cell reached nearest End.
+        /// </summary>
+        public static bool Search(ref CartSurface Surface, in CartRouteRequest req, NativeList<int3> path, out int expanded, out int reason, out int3 nearestCell)
+        {
+            path.Clear();
+            expanded = 0;
+            reason = 0;
+            nearestCell = req.Start;
             if (req.Walk)
             {
                 bool startStands = Surface.StandableOnFoot(req.Start), endStands = Surface.StandableOnFoot(req.End);
                 if (!startStands || !endStands)
                 {
-                    Diagnosis(index, req, 0, (startStands ? 0 : StartFails) | (endStands ? 0 : EndFails), req.Start, 0);
-                    return;
+                    reason = (startStands ? 0 : StartFails) | (endStands ? 0 : EndFails);
+                    return false;
                 }
             }
-            else if ((!Surface.Standable(req.Start) && !(req.Legs && Surface.Ferry(req.Start))) || !Surface.Standable(req.End)) return;
+            else if ((!Surface.Standable(req.Start) && !(req.Legs && Surface.Ferry(req.Start))) || !Surface.Standable(req.End))
+            {
+                reason = StartFails;
+                return false;
+            }
             int budget = req.Budget > 0 ? req.Budget : req.Legs || req.Walk ? LegBudget : SearchBudget;
             // Room for the usual search up front; a long one (a walk's larger budget) grows it.
             using var allocatedNodes = new NativeHashMap<int3, Node>(math.min(budget, LegBudget) * 2, Allocator.Temp);
@@ -364,9 +405,9 @@ namespace Hearth.Village
                 if (nodes[current.At].Cost != current.Cost) continue;
                 if (current.At.Equals(req.End))
                 {
-                    if (!WritePath(index, current.At, req.Start, nodes, req.Legs, out int tooLong))
-                        Diagnosis(index, req, found, TooLong, current.At, tooLong);
-                    return;
+                    expanded = found;
+                    BuildPath(current.At, req.Start, nodes, path);
+                    return true;
                 }
                 int left = current.Score - current.Cost;
                 if (left < nearestLeft)
@@ -427,8 +468,28 @@ namespace Hearth.Village
                     Push(open, new Candidate { At = next, Cost = cost, Score = cost + Estimate(next, req.End) });
                 }
             }
-            if (req.Legs && !nearest.Equals(req.Start)) WritePath(index, nearest, req.Start, nodes, true, out _);
-            else Diagnosis(index, req, found, open.Length == 0 ? Exhausted : OutOfBudget, nearest, 0);
+            expanded = found;
+            nearestCell = nearest;
+            if (req.Legs && !nearest.Equals(req.Start))
+            {
+                BuildPath(nearest, req.Start, nodes, path);
+                return true;
+            }
+            reason = open.Length == 0 ? Exhausted : OutOfBudget;
+            return false;
+        }
+
+        static void BuildPath(int3 end, int3 start, NativeHashMap<int3, Node> nodes, NativeList<int3> path)
+        {
+            path.Clear();
+            for (int3 at = end; !at.Equals(start); at = nodes[at].Previous) path.Add(at);
+            path.Add(start);
+            for (int i = 0, j = path.Length - 1; i < j; i++, j--)
+            {
+                int3 swap = path[i];
+                path[i] = path[j];
+                path[j] = swap;
+            }
         }
 
         /// <summary>Why a search failed (Diagnose): the start or end not standable, every reachable
@@ -446,26 +507,6 @@ namespace Hearth.Village
         }
 
         static int Estimate(int3 a, int3 b) => 15 * math.csum(math.abs(a.xz - b.xz)) + 3 * math.abs(a.y - b.y);
-
-        bool WritePath(int index, int3 end, int3 start, NativeHashMap<int3, Node> nodes, bool legs, out int length)
-        {
-            length = 1;
-            for (int3 at = end; !at.Equals(start); at = nodes[at].Previous) length++;
-            if (length > MaxRoute)
-            {
-                // Too long for one route: a leg keeps its first MaxRoute cells.
-                if (!legs) return false;
-                for (; length > MaxRoute; length--) end = nodes[end].Previous;
-            }
-            Lengths[index] = length;
-            int offset = index * MaxRoute;
-            for (int i = length - 1; i >= 0; i--)
-            {
-                Paths[offset + i] = end;
-                end = nodes[end].Previous;
-            }
-            return true;
-        }
 
         static void Push(NativeList<Candidate> heap, Candidate item)
         {

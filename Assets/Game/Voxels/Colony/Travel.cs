@@ -11,7 +11,7 @@ using Unity.Mathematics;
 namespace Hearth.Village
 {
     /// <summary>What a travelling group is doing on the road.</summary>
-    public enum TravelState : byte { Going, Stopped, Meeting, Arrived }
+    public enum TravelState : byte { Going, Stopped, Meeting, Arrived, Planning }
 
     /// <summary>Whose group it is: the village's, the orcs', a neighbour's.</summary>
     public enum TravelFaction : byte { Village, Orcs, Neighbour }
@@ -82,6 +82,8 @@ namespace Hearth.Village
         public int Placed, Laid;
         /// <summary>Seconds of work towards the next ladder block.</summary>
         public float Work;
+        /// <summary>A new road being looked for (the old one was cut): the group waits for it.</summary>
+        [MarshalAs(UnmanagedType.U1)] public bool Replanning;
         public FixedString32Bytes Destination;
     }
 
@@ -158,6 +160,14 @@ namespace Hearth.Village
         /// 19/12 on 32 lines of 300 blocks: 60 000 found 5 (every other failed on this budget, none
         /// on the ground's reading), 600 000 found all 32, in 0.1 to 1 s on the Natural relief.</summary>
         public const int WalkSearchBudget = 600000;
+        /// <summary>A route this long or shorter (blocks, straight) is one search; longer ones go in two levels (WalkPlanJob).</summary>
+        public const float DirectBlocks = 384f;
+        /// <summary>About how far each leg of a long route reaches (blocks): from one coarse cell to another this far along.</summary>
+        public const int SegmentBlocks = 256;
+        /// <summary>Steps a leg may take past LadderDetour times its distance (short legs bend round more).</summary>
+        public const int LegSlack = 16;
+        /// <summary>On the coarse route, a rise between neighbouring map cells past this (blocks) is weighed as a wall.</summary>
+        public const int CoarseWall = 4;
         /// <summary>The highest wall a ladder is planned up (blocks): a bound on the search, not a rule of play.</summary>
         public const int MostLadder = 32;
 
@@ -243,7 +253,9 @@ namespace Hearth.Village
         public static string Status(EntityManager em, Entity v)
         {
             if (!InGroup(em, v, out Entity group, out TravelGroup t)) return "em viagem";
+            if (t.State == TravelState.Planning) return "planejando o caminho";
             if (t.State == TravelState.Meeting) return "em encontro na estrada";
+            if (t.Replanning) return "procurando outro caminho";
             if (t.Asleep) return "dormindo na estrada";
             if (t.NoWood) return "parado: acabou a madeira da escada";
             if (t.Blocked) return "parado: caminho cortado";
@@ -365,7 +377,7 @@ namespace Hearth.Village
             public float progress, speed;
             public int state, faction, errand, board, arrive, entry;
             public double since, mealUntil;
-            public bool asleep, blocked, homeward, recalled, rejoin, building, noWood;
+            public bool asleep, blocked, homeward, recalled, rejoin, building, noWood, replanning;
             public int placed, laid;
             public float work;
             public string destination;
@@ -394,7 +406,7 @@ namespace Hearth.Village
                     from = new GameSave.V3(t.From), to = new GameSave.V3(t.To), progress = t.Progress, speed = t.Speed,
                     state = (int)t.State, faction = (int)t.Faction, errand = (int)t.Errand, board = t.Board, arrive = t.Arrive, entry = t.Entry,
                     since = t.Since, mealUntil = t.MealUntil, asleep = t.Asleep, blocked = t.Blocked, homeward = t.Homeward, recalled = t.Recalled, rejoin = t.Rejoin,
-                    building = t.Building, noWood = t.NoWood, placed = t.Placed, laid = t.Laid, work = t.Work,
+                    building = t.Building, noWood = t.NoWood, replanning = t.Replanning, placed = t.Placed, laid = t.Laid, work = t.Work,
                     destination = t.Destination.ToString(),
                 };
                 foreach (TravelStep s in em.GetBuffer<TravelStep>(g)) dto.route.Add(new GameSave.V3(s.Cell));
@@ -437,7 +449,7 @@ namespace Hearth.Village
                     State = (TravelState)dto.state, Faction = (TravelFaction)dto.faction, Errand = (TravelErrand)dto.errand,
                     Board = dto.board, Arrive = dto.arrive, Entry = dto.entry, Since = dto.since, MealUntil = dto.mealUntil,
                     Asleep = dto.asleep, Blocked = dto.blocked, Homeward = dto.homeward, Recalled = dto.recalled, Rejoin = dto.rejoin,
-                    Building = dto.building, NoWood = dto.noWood, Placed = dto.placed, Laid = dto.laid, Work = dto.work,
+                    Building = dto.building, NoWood = dto.noWood, Replanning = dto.replanning, Placed = dto.placed, Laid = dto.laid, Work = dto.work,
                     Destination = Travel.Label(dto.destination),
                 };
                 em.SetComponentData(g, t);
@@ -524,6 +536,8 @@ namespace Hearth.Village
         protected override void OnDestroy()
         {
             if (_changed.IsCreated) _changed.Dispose();
+            foreach (Pending p in _pending.Values) p.Dispose();
+            _pending.Clear();
         }
 
         protected override void OnCreate()
@@ -563,6 +577,19 @@ namespace Hearth.Village
         /// (ladders), the one with the fewest ladder blocks within LadderDetour times the distance.</summary>
         bool PlanOnFoot(int3 from, int3 to, List<int3> route, bool nearest = false, bool climb = false, bool ladders = false)
         {
+            if (!nearest)
+            {
+                // The game's search (two levels), here and now.
+                route.Clear();
+                if (!CanPlan) return false;
+                EntityManager.CompleteAllTrackedJobs();
+                using var cells = new NativeList<int3>(1024, Allocator.TempJob);
+                using var result = new NativeArray<int>(WalkPlanJob.Size, Allocator.TempJob);
+                new WalkPlanJob { Surface = Surface(), From = from, To = to, Climb = climb, Ladders = ladders && !climb, Route = cells, Result = result }.Schedule().Complete();
+                if (result[WalkPlanJob.Found] == 0) return false;
+                for (int i = 0; i < cells.Length; i++) route.Add(cells[i]);
+                return true;
+            }
             if (PlanOnce(from, to, route, nearest, climb, false, 0)) return true;
             if (!ladders || climb) return false;
             int most = (int)math.ceil(TravelRules.LadderDetour * math.distance((float2)from.xz, (float2)to.xz)) + 1;
@@ -639,6 +666,15 @@ namespace Hearth.Village
         internal bool Send(IReadOnlyList<Entity> members, int3 to, TravelFaction faction, string destination,
             TravelErrand errand, out Entity group, out string why)
         {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            bool sent = SendNow(members, to, faction, destination, errand, out group, out why);
+            if (!PlanAtOnce) WorstFrameMs = math.max(WorstFrameMs, clock.Elapsed.TotalMilliseconds);
+            return sent;
+        }
+
+        bool SendNow(IReadOnlyList<Entity> members, int3 to, TravelFaction faction, string destination,
+            TravelErrand errand, out Entity group, out string why)
+        {
             EntityManager em = EntityManager;
             group = Entity.Null;
             why = null;
@@ -654,31 +690,15 @@ namespace Hearth.Village
                     if (em.HasComponent<Villager>(m) && villagers != null) villagers.OrderMove(m, to);
                 return true;
             }
-            bool climbs = TravelRules.Climbs(faction);
-            // Orcs do not build: they climb (H1-1). The village and its neighbours put up ladders.
-            if (!PlanOnFoot(from, to, _plan, climb: climbs, ladders: !climbs)) { why = "sem caminho"; return false; }
-            LadderBlocks(_plan, 0, out int logs);
-            if (faction == TravelFaction.Village && logs > 0 && !TakeWood(members, logs, out why)) return false;
-
+            // The group is made now and plans its road in the background (WalkPlanJob): "no way" and
+            // missing logs come back with the plan, as the group's reason.
             group = em.CreateEntity(typeof(TravelGroup), typeof(TravelStep), typeof(TravelMember));
             em.SetName(group, "TravelGroup");
-            DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(group);
-            foreach (int3 c in _plan) route.Add(new TravelStep { Cell = c });
-            // Where they leave from: the last cell of the route still in the live area they stand in.
-            int depart = 0;
-            var origin = new List<StreamAnchor>();
-            Covering(from, config, origin, encounters: false);
-            if (origin.Count > 0 && !climbs)
-                while (depart + 1 < _plan.Count && Covers(origin, _plan[depart + 1], config)) depart++;
-            float speed = float.MaxValue;
-            foreach (Entity m in members) speed = math.min(speed, TravelRules.SpeedOf(em, m));
-            speed *= Marks.TravelFactor(em, members); // H3-4: someone travelled leads the way
             var t = new TravelGroup
             {
-                From = from, To = to, Progress = depart, Speed = speed, State = TravelState.Going, Faction = faction,
-                Errand = errand, Board = depart, Entry = -1, Destination = Travel.Label(destination),
+                From = from, To = to, State = TravelState.Planning, Faction = faction,
+                Errand = errand, Entry = -1, Destination = Travel.Label(destination),
             };
-            t.Arrive = ArriveIndex(route, t, config);
             em.SetComponentData(group, t);
             var list = new NativeArray<TravelMember>(members.Count, Allocator.Temp);
             for (int i = 0; i < members.Count; i++) list[i] = new TravelMember { Member = members[i], Slot = i, Stage = TravelStage.ToStart };
@@ -686,7 +706,207 @@ namespace Hearth.Village
             list.Dispose();
             foreach (Entity m in members) em.AddComponentData(m, new OnJourney { Group = group });
             Travel.EnsureEdits(em);
+            Schedule(group, from, to, faction, -1);
+            if (PlanAtOnce)
+            {
+                why = Finish(group, ref t, EntityManager.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds);
+                if (why != null) { group = Entity.Null; return false; }
+                em.SetComponentData(group, t);
+            }
             return true;
+        }
+
+        // ------------------------------------------------------------------ planning in the background
+
+        /// <summary>A road being planned for a group (its job and what it reads and writes).</summary>
+        sealed class Pending
+        {
+            public JobHandle Handle;
+            public NativeList<int3> Route;
+            public NativeArray<int> Result;
+            public NativeHashMap<VoxelDeltaKey, ushort> Edits;
+            public NativeHashMap<VoxelDeltaKey, byte> Water;
+            public NativeHashMap<int3, Entity> Loaded;
+            /// <summary>-1: the first road; else the route index the new road starts from (a cut road).</summary>
+            public int Tail;
+
+            public void Dispose()
+            {
+                Handle.Complete();
+                if (Route.IsCreated) Route.Dispose();
+                if (Result.IsCreated) Result.Dispose();
+                if (Edits.IsCreated) Edits.Dispose();
+                if (Water.IsCreated) Water.Dispose();
+                if (Loaded.IsCreated) Loaded.Dispose();
+            }
+        }
+
+        readonly Dictionary<Entity, Pending> _pending = new Dictionary<Entity, Pending>();
+
+        /// <summary>Tests: a road is planned within Send (and a cut road at once), as before.</summary>
+        public bool PlanAtOnce;
+
+        /// <summary>Measures: the longest this system has kept the main thread in one frame (ms).</summary>
+        public double WorstFrameMs;
+
+        /// <summary>
+        /// Start planning a group's road. The job reads a copy of the world's edits and kept water,
+        /// and no loaded subchunk (they are the generated ground with those edits), so nothing
+        /// waits on it and nothing it reads changes under it.
+        /// </summary>
+        void Schedule(Entity g, int3 from, int3 to, TravelFaction faction, int tail)
+        {
+            if (_pending.TryGetValue(g, out Pending old)) { old.Dispose(); _pending.Remove(g); }
+            if (!CanPlan) return;
+            EntityManager.CompleteAllTrackedJobs();
+            var p = new Pending
+            {
+                Route = new NativeList<int3>(1024, Allocator.Persistent),
+                Result = new NativeArray<int>(WalkPlanJob.Size, Allocator.Persistent),
+                Tail = tail,
+            };
+            CartSurface surface = Surface();
+            if (!PlanAtOnce)
+            {
+                p.Edits = new NativeHashMap<VoxelDeltaKey, ushort>(math.max(16, surface.Edits.Count), Allocator.Persistent);
+                foreach (var pair in surface.Edits) p.Edits.TryAdd(pair.Key, pair.Value);
+                p.Water = new NativeHashMap<VoxelDeltaKey, byte>(math.max(16, surface.WaterKept.Count), Allocator.Persistent);
+                foreach (var pair in surface.WaterKept) p.Water.TryAdd(pair.Key, pair.Value);
+                p.Loaded = new NativeHashMap<int3, Entity>(1, Allocator.Persistent);
+                surface.Edits = p.Edits;
+                surface.WaterKept = p.Water;
+                surface.Loaded = p.Loaded;
+            }
+            bool climbs = TravelRules.Climbs(faction);
+            p.Handle = new WalkPlanJob { Surface = surface, From = from, To = to, Climb = climbs, Ladders = !climbs, Route = p.Route, Result = p.Result }.Schedule();
+            if (PlanAtOnce) p.Handle.Complete();
+            _pending[g] = p;
+        }
+
+        /// <summary>
+        /// A group's road is planned: the first one, and the group sets off (or does not, and says
+        /// why: no way, or the logs its ladders need); or a new one past a cut, joined to the road
+        /// walked so far. Null when all is well, else the reason. The group itself is not written
+        /// (the caller does), unless it is dissolved.
+        /// </summary>
+        string Finish(Entity g, ref TravelGroup t, double now)
+        {
+            if (!_pending.TryGetValue(g, out Pending p)) return null;
+            _pending.Remove(g);
+            p.Handle.Complete();
+            EntityManager em = EntityManager;
+            bool found = p.Result[WalkPlanJob.Found] != 0;
+            _plan.Clear();
+            for (int i = 0; i < p.Route.Length; i++) _plan.Add(p.Route[i]);
+            int tail = p.Tail;
+            p.Dispose();
+            VoxelWorldConfig config = _config.GetSingleton<VoxelWorldConfig>();
+            LoadAnchors();
+            if (tail < 0)
+            {
+                var members = new List<Entity>();
+                foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) members.Add(m.Member);
+                string why = found ? null : "sem caminho";
+                if (found && t.Faction == TravelFaction.Village)
+                {
+                    LadderBlocks(_plan, 0, out int logs);
+                    if (logs > 0) TakeWood(members, logs, out why);
+                }
+                if (why != null)
+                {
+                    if (t.Faction == TravelFaction.Village)
+                        ColonyLog.Post(em, $"O grupo para {t.Destination} não partiu: {why}.", MessageKind.Danger, t.From);
+                    else UnityEngine.Debug.LogWarning($"[Travel] a group ({t.Faction}) for {t.Destination} did not set off: {why}");
+                    Dissolve(g);
+                    return why;
+                }
+                DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
+                route.Clear();
+                foreach (int3 c in _plan) route.Add(new TravelStep { Cell = c });
+                // Where they leave from: the last cell of the route still in the live area they stand in.
+                int depart = 0;
+                var origin = new List<StreamAnchor>();
+                Covering(t.From, config, origin, encounters: false);
+                if (origin.Count > 0 && !TravelRules.Climbs(t.Faction))
+                    while (depart + 1 < _plan.Count && Covers(origin, _plan[depart + 1], config)) depart++;
+                float speed = float.MaxValue;
+                foreach (Entity m in members) speed = math.min(speed, TravelRules.SpeedOf(em, m));
+                speed *= Marks.TravelFactor(em, members); // H3-4: someone travelled leads the way
+                t.Speed = speed;
+                t.Progress = depart;
+                t.Board = depart;
+                t.State = TravelState.Going;
+                t.Arrive = ArriveIndex(route, t, config);
+                return null;
+            }
+            // A new road past a cut.
+            t.Replanning = false;
+            DynamicBuffer<TravelStep> road = em.GetBuffer<TravelStep>(g);
+            int3 from = road[math.clamp(tail, 0, road.Length - 1)].Cell;
+            if (found && _plan.Count > 0 && _plan[0].Equals(from))
+            {
+                road.ResizeUninitialized(math.clamp(tail, 0, road.Length - 1) + 1);
+                for (int i = 1; i < _plan.Count; i++) road.Add(new TravelStep { Cell = _plan[i] });
+                t.Blocked = false;
+                t.NoWood = false;
+                t.Building = false;
+                t.Placed = t.Laid = 0;
+                // The new road's ladders: wood enough with them, or the group stops (and turns back later).
+                LadderBlocks(_plan, 0, out int logs);
+                int carried = WoodCarried(g);
+                if (t.Faction == TravelFaction.Village && logs > carried)
+                {
+                    t.Blocked = t.NoWood = true;
+                    t.Since = now;
+                    ColonyLog.Post(em, $"O caminho mudou e a escada pede {logs} toras; o grupo leva {carried}. Parou.", MessageKind.Danger, from);
+                }
+                t.Arrive = ArriveIndex(road, t, config);
+                return null;
+            }
+            if (t.Blocked) return null;
+            t.Blocked = true;
+            t.Since = now;
+            if (t.Faction == TravelFaction.Village)
+                ColonyLog.Post(em, $"O caminho para {t.Destination} foi cortado e não há volta por perto: o grupo parou.", MessageKind.Danger, from);
+            return null;
+        }
+
+        /// <summary>The route index the last in line stands at (where a new road starts from).</summary>
+        int Tail(Entity g, in TravelGroup t)
+        {
+            int most = 0;
+            foreach (TravelMember m in EntityManager.GetBuffer<TravelMember>(g)) most = math.max(most, m.Slot);
+            return math.clamp((int)t.Progress - most, 0, math.max(0, EntityManager.GetBuffer<TravelStep>(g).Length - 1));
+        }
+
+        /// <summary>Plans that are done are taken in; groups waiting for one (loaded from a save) get one started.</summary>
+        void Plans(double now)
+        {
+            EntityManager em = EntityManager;
+            if (_pending.Count > 0)
+            {
+                var done = new List<Entity>();
+                foreach (var pair in _pending) if (pair.Value.Handle.IsCompleted) done.Add(pair.Key);
+                foreach (Entity g in done)
+                {
+                    if (!em.Exists(g) || !em.HasComponent<TravelGroup>(g)) { _pending[g].Dispose(); _pending.Remove(g); continue; }
+                    TravelGroup t = em.GetComponentData<TravelGroup>(g);
+                    Finish(g, ref t, now);
+                    if (em.Exists(g)) em.SetComponentData(g, t);
+                }
+            }
+            using NativeArray<Entity> groups = _groups.ToEntityArray(Allocator.Temp);
+            foreach (Entity g in groups)
+            {
+                if (_pending.ContainsKey(g)) continue;
+                TravelGroup t = em.GetComponentData<TravelGroup>(g);
+                if (t.State == TravelState.Planning) Schedule(g, t.From, t.To, t.Faction, -1);
+                else if (t.Replanning && em.GetBuffer<TravelStep>(g).Length > 0)
+                {
+                    int tail = Tail(g, t);
+                    Schedule(g, em.GetBuffer<TravelStep>(g)[tail].Cell, t.To, t.Faction, tail);
+                }
+            }
         }
 
         /// <summary>
@@ -844,6 +1064,13 @@ namespace Hearth.Village
 
         protected override void OnUpdate()
         {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Advance();
+            WorstFrameMs = math.max(WorstFrameMs, clock.Elapsed.TotalMilliseconds);
+        }
+
+        void Advance()
+        {
             EntityManager em = EntityManager;
             Entity stateEntity = _state.GetSingletonEntity();
             // Edits gathered until the next look at the roads (once a second).
@@ -855,6 +1082,7 @@ namespace Hearth.Village
             }
             if (_groups.IsEmpty && _meetings.IsEmpty) { _ordered.Clear(); _targets.Clear(); _changed.Clear(); return; }
             Entity colony = Colony.Ensure(em);
+            Plans(em.GetComponentData<WorldTime>(colony).Seconds);
             float dt = em.GetComponentData<ColonyClock>(colony).DeltaTime(SystemAPI.Time.DeltaTime);
             if (dt <= 0f) return;
             WorldTime time = em.GetComponentData<WorldTime>(colony);
@@ -883,7 +1111,7 @@ namespace Hearth.Village
                 if (!em.Exists(members[i].Member)) members.RemoveAt(i);
             if (members.Length == 0) { Dissolve(g); return; }
             TravelGroup t = em.GetComponentData<TravelGroup>(g);
-            if (t.State == TravelState.Meeting) return; // the meeting runs it (Meet)
+            if (t.State == TravelState.Meeting || t.State == TravelState.Planning) return; // the meeting runs it (Meet); a plan, Plans
             int last = em.GetBuffer<TravelStep>(g).Length - 1;
             if (last < 0) { Dissolve(g); return; }
 
@@ -949,7 +1177,7 @@ namespace Hearth.Village
             }
             last = em.GetBuffer<TravelStep>(g).Length - 1;
             if (!t.Asleep && !t.Blocked && now >= t.MealUntil) Build(g, ref t, dt, now);
-            bool stopped = t.Asleep || t.Blocked || t.Building || now < t.MealUntil;
+            bool stopped = t.Asleep || t.Blocked || t.Building || t.Replanning || now < t.MealUntil;
             t.State = stopped ? TravelState.Stopped : TravelState.Going;
             int before = (int)t.Progress;
             if (!stopped) t.Progress = Advance(em.GetBuffer<TravelStep>(g), t.Progress, t.Speed * dt);
@@ -1248,6 +1476,7 @@ namespace Hearth.Village
         void Dissolve(Entity g)
         {
             EntityManager em = EntityManager;
+            if (_pending.TryGetValue(g, out Pending pending)) { pending.Dispose(); _pending.Remove(g); }
             var left = new List<Entity>();
             foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) left.Add(m.Member);
             foreach (Entity m in left)
@@ -1461,32 +1690,11 @@ namespace Hearth.Village
                 }
                 if (!cut) return;
             }
-            int3 from = route[tail].Cell;
-            if (PlanOnFoot(from, t.To, _plan, climb: TravelRules.Climbs(t.Faction), ladders: !TravelRules.Climbs(t.Faction)))
-            {
-                route = em.GetBuffer<TravelStep>(g);
-                route.ResizeUninitialized(tail + 1);
-                for (int i = 1; i < _plan.Count; i++) route.Add(new TravelStep { Cell = _plan[i] });
-                t.Blocked = false;
-                t.NoWood = false;
-                t.Building = false;
-                t.Placed = t.Laid = 0;
-                // The new road's ladders: wood enough with them, or the group stops (and turns back later).
-                LadderBlocks(_plan, 0, out int logs);
-                int carried = WoodCarried(g);
-                if (t.Faction == TravelFaction.Village && logs > carried)
-                {
-                    t.Blocked = t.NoWood = true;
-                    t.Since = now;
-                    ColonyLog.Post(em, $"O caminho mudou e a escada pede {logs} toras; o grupo leva {carried}. Parou.", MessageKind.Danger, from);
-                }
-                return;
-            }
-            if (t.Blocked) return;
-            t.Blocked = true;
-            t.Since = now;
-            if (t.Faction == TravelFaction.Village)
-                ColonyLog.Post(em, $"O caminho para {t.Destination} foi cortado e não há volta por perto: o grupo parou.", MessageKind.Danger, from);
+            // A new road from the last in line, planned in the background; the group waits for it.
+            if (_pending.ContainsKey(g)) return;
+            t.Replanning = true;
+            Schedule(g, route[tail].Cell, t.To, t.Faction, tail);
+            if (PlanAtOnce) Finish(g, ref t, now);
         }
 
         // ------------------------------------------------------------------ meetings

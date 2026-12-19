@@ -43,6 +43,7 @@ namespace Hearth.Voxels.Tests
             _stock = World.CreateSystemManaged<StockSystem>();
             _villagers = World.CreateSystemManaged<VillagerSystem>();
             Travel = World.CreateSystemManaged<TravelSystem>();
+            Travel.PlanAtOnce = true; // the rule tests plan within Send; PlanningInTheBackground does not
             _edit = World.CreateSystem<VoxelEditSystem>();
             _mechanics = World.CreateSystemManaged<MechanicsSystem>();
 
@@ -596,6 +597,7 @@ namespace Hearth.Voxels.Tests
                 _stock = World.CreateSystemManaged<StockSystem>();
                 _villagers = World.CreateSystemManaged<VillagerSystem>();
                 Travel = World.CreateSystemManaged<TravelSystem>();
+                Travel.PlanAtOnce = true;
                 _edit = World.CreateSystem<VoxelEditSystem>();
                 _mechanics = World.CreateSystemManaged<MechanicsSystem>();
                 if (!create) return;
