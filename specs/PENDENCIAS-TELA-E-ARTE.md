@@ -14,13 +14,13 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | H1-1 acampamento | Ficha do acampamento orc | **A · Ficha ao lado do acampamento, ao clicar nele** (19/12) | A implementar |
 | BASE-4 mundo | Escolha do estandarte | **A · Terras da vila com contorno; fora, escurecido** (19/12). No jogo o texto passa de "berço" para "terras da vila". | A implementar |
 | H3-5 gestão | O que está travando | **B · Aba da Cidade, agrupado por lugar**, com o botão e a contagem no HUD (19/12). As abas Estoque e Transporte da mesma janela ainda pedem mockup. | A implementar com a H3-5 |
+| EXTRA-1 rebanho | Ficha do cercado | **A · Janela com cada animal à vista** (19/12) | Em implementação |
 | H3-4 e H2-5 | Ficha do aldeão com vida, família e doença | **C · Duas abas: Agora (a B2 já escolhida, com a faixa de doença) e Vida (traços, marcas, árvore da família, amigos, o que viveu)** (19/12) | Em implementação |
 
 ## No artefato, esperando a escolha do Felipe
 
 | Página do artefato | Versões | Recomendação |
 | --- | --- | --- |
-| Cercado | A janela com cada animal à vista (sexo pela cor da moldura, filhotes menores, nome nos queridos) · B faixa sobre a barra, o pasto à vista | A |
 
 ## Telas esperando mockup
 
