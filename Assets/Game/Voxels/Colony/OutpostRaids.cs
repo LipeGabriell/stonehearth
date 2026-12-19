@@ -292,7 +292,6 @@ namespace Hearth.Village
             p.Phase = OutpostPhase.Taken;
             p.Raise = 0f;
             p.Hungry = false;
-            p.Escort = Entity.Null;
             em.SetComponentData(post, p);
             Settlements.SetTaken(em, p.Place, true);
             PostThreat t = Threat(em, post);
@@ -527,7 +526,6 @@ namespace Hearth.Village
         {
             Outpost p = em.GetComponentData<Outpost>(post);
             p.Phase = OutpostPhase.Ruin;
-            p.Escort = Entity.Null;
             em.SetComponentData(post, p);
             Settlements.MakeRuin(em, p.Place);
             PostThreat t = Threat(em, post);
