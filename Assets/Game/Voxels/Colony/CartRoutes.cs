@@ -225,7 +225,8 @@ namespace Hearth.Village
         }
     }
 
-    [BurstCompile]
+    // Compiled before its first use: a route planned on the main thread must not wait on the managed fallback.
+    [BurstCompile(CompileSynchronously = true)]
     struct CartRouteJob : IJobParallelFor
     {
         public const int MaxRoute = 1024;

@@ -49,7 +49,7 @@ namespace Hearth.Voxels.Tests
             Config = VoxelWorldBootstrap.DefaultConfig(12345);
             VoxelWorldBootstrap.CreateWorld(Em, Config);
             Context = VoxelWorldBootstrap.TerrainContextOf(Em);
-            PickBannerAndFar(300);
+            LayRoad(300);
             Colony.Ensure(Em);
             Colony.SetClock(Em, new ColonyClock { FixedDeltaTime = Dt, TimeScale = 1f });
         }
@@ -65,83 +65,32 @@ namespace Hearth.Voxels.Tests
             Tick(20);
         }
 
-        /// <summary>The banner, far spot and road picked for this seed (the same for every test).</summary>
-        static int3 s_banner;
-        static int2 s_far;
-        static List<int3> s_path;
+        /// <summary>Half the width of the old road laid for the tests.</summary>
+        public const int RoadHalfWidth = 4;
 
         /// <summary>
-        /// A banner and a far spot at least this far away with a nearly straight road on foot
-        /// between them: on natural relief the climbs of 2 do not reach everywhere, so the far spot
-        /// is where the road towards a dry spot that far away gets to. The usual banner spot first.
+        /// An old road from the banner to a spot this far away: a strip nine blocks wide, level at
+        /// the banner's height, cut through hills and built up over hollows, with nothing standing
+        /// on it (as edits, kept in the deltas like any). On natural relief a walk with climbs of 2
+        /// does not reach everywhere (see the report of 18/12); the travel rules are what is tested
+        /// here, so the tests walk a road known to be there.
         /// </summary>
-        void PickBannerAndFar(int distance)
+        void LayRoad(int distance)
         {
-            if (s_path != null)
+            Banner = Feet(new int2(192, 368));
+            int2 along = new int2(0, -1);
+            Far = Banner.xz + along * distance;
+            int level = Banner.y;
+            for (int d = -RoadHalfWidth; d <= distance + RoadHalfWidth; d++)
+            for (int w = -RoadHalfWidth; w <= RoadHalfWidth; w++)
             {
-                Banner = s_banner;
-                Far = s_far;
-                Path.AddRange(s_path);
-                return;
+                int2 xz = Banner.xz + along * d + new int2(w, 0);
+                int surface = TerrainGenerator.SurfaceHeight(xz.x, xz.y, Context);
+                for (int y = level; y <= math.max(surface, level) + 12; y++) VoxelWorldBootstrap.RequestEdit(Em, new int3(xz.x, y, xz.y), BlockIds.Air);
+                for (int y = surface + 1; y < level; y++) VoxelWorldBootstrap.RequestEdit(Em, new int3(xz.x, y, xz.y), BlockIds.Stone);
             }
-            int2 size = Config.WorldSizeInColumns * Config.SubchunkSize.xz;
-            var route = new List<int3>();
-            var banners = new List<int2> { new int2(192, 368) };
-            for (int z = 96; z <= size.y - 96; z += 64)
-            for (int x = 96; x <= size.x - 96; x += 64)
-                banners.Add(new int2(x, z));
-            int tried = 0;
-            float best = 0f;
-            foreach (int2 home in banners)
-            {
-                if (tried >= 40) break;
-                if (!Dry(home, home)) continue;
-                int3 start = Feet(home);
-                if (!Travel.StandsOnFoot(start)) continue;
-                int here = 0;
-                for (int k = 0; k < 72 && here < 6; k++)
-                {
-                    float angle = (k * 5f + 90f) * math.PI / 180f;
-                    int2 at = home + (int2)math.round(new float2(math.cos(angle), math.sin(angle)) * (distance + 20));
-                    if (math.any(at < 48) || math.any(at >= size - 48)) continue;
-                    here++;
-                    tried++;
-                    if (!Travel.RouteOnFoot(start, Feet(at), route, nearest: true) || route.Count < 2) continue;
-                    int3 end = route[route.Count - 1];
-                    float straight = math.distance((float2)start.xz, (float2)end.xz);
-                    float length = Hearth.Village.Travel.Length(route);
-                    best = math.max(best, straight);
-                    Debug.Log($"[Travel] road from {home} towards {at} reaches {end.xz}: {length:0} blocks for {straight:0} straight");
-                    if (straight < distance || length > straight * 1.1f) continue;
-                    Banner = start;
-                    Far = end.xz;
-                    Path.AddRange(route);
-                    s_banner = Banner;
-                    s_far = Far;
-                    s_path = new List<int3>(route);
-                    return;
-                }
-            }
-            Assert.Fail($"no nearly straight road on foot {distance} blocks long ({tried} tried; the farthest got {best:0} blocks)");
-        }
-
-        /// <summary>No water and no bare rock on the line between two spots (every two blocks, and round the end).</summary>
-        bool Dry(int2 from, int2 to)
-        {
-            float length = math.distance((float2)from, (float2)to);
-            for (float d = 0f; d <= length; d += 2f)
-            {
-                int2 at = from + (int2)math.round(math.normalizesafe((float2)(to - from)) * d);
-                TerrainColumn c = TerrainGenerator.Column(at.x, at.y, Context);
-                if (c.HasWater || c.Rocky) return false;
-            }
-            for (int dz = -12; dz <= 12; dz += 4)
-            for (int dx = -12; dx <= 12; dx += 4)
-            {
-                TerrainColumn c = TerrainGenerator.Column(to.x + dx, to.y + dz, Context);
-                if (c.HasWater || c.Rocky) return false;
-            }
-            return true;
+            _edit.Update(World.Unmanaged);
+            Assert.IsTrue(Travel.RouteOnFoot(Banner, new int3(Far.x, level, Far.y), Path), "a road on foot along the strip");
         }
 
         public void Tick(int frames = 1)
@@ -161,6 +110,13 @@ namespace Hearth.Voxels.Tests
         }
 
         public int2 Column(int2 voxel) => voxel / Config.SubchunkSize.xz;
+
+        /// <summary>The top solid block at a spot: the road's, or the generated ground's.</summary>
+        public int Top(int2 xz)
+        {
+            bool road = math.abs(xz.x - Banner.x) <= RoadHalfWidth && xz.y <= Banner.z + RoadHalfWidth && xz.y >= Far.y - RoadHalfWidth;
+            return road ? Banner.y - 1 : TerrainGenerator.SurfaceHeight(xz.x, xz.y, Context);
+        }
 
         /// <summary>Where someone stands on the generated ground at a spot.</summary>
         public int3 Feet(int2 xz) => new int3(xz.x, TerrainGenerator.SurfaceHeight(xz.x, xz.y, Context) + 1, xz.y);
@@ -441,18 +397,18 @@ namespace Hearth.Voxels.Tests
             Entity group = _w.SendNow(new List<Entity> { v }, to, TravelFaction.Village);
             _w.Tick(12);
 
-            // A trench eleven wide and five deep across the road ahead.
+            // A trench three wide and five deep across the middle of the road ahead (room round it).
             DynamicBuffer<TravelStep> route = Em.GetBuffer<TravelStep>(group);
             int ahead = (int)Em.GetComponentData<TravelGroup>(group).Progress + 25;
             int3 cut = route[ahead].Cell;
             int3 along = route[ahead + 1].Cell - route[ahead].Cell;
             int3 across = new int3(along.z, 0, along.x);
             var trench = new HashSet<int2>();
-            for (int k = -5; k <= 5; k++)
+            for (int k = -1; k <= 1; k++)
             {
                 int2 xz = cut.xz + across.xz * k;
                 trench.Add(xz);
-                int top = TerrainGenerator.SurfaceHeight(xz.x, xz.y, _w.Context);
+                int top = _w.Top(xz);
                 for (int y = top - 4; y <= top + 2; y++) VoxelWorldBootstrap.RequestEdit(Em, new int3(xz.x, y, xz.y), BlockIds.Air);
             }
             _w.Tick(8);
@@ -468,7 +424,7 @@ namespace Hearth.Voxels.Tests
             {
                 if (math.max(math.abs(dx), math.abs(dz)) != 5) continue;
                 int2 xz = to.xz + new int2(dx, dz);
-                int top = TerrainGenerator.SurfaceHeight(xz.x, xz.y, _w.Context);
+                int top = _w.Top(xz);
                 for (int y = top - 6; y <= top + 2; y++) VoxelWorldBootstrap.RequestEdit(Em, new int3(xz.x, y, xz.y), BlockIds.Air);
             }
             _w.Tick(8);
