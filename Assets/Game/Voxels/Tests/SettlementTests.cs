@@ -242,5 +242,33 @@ namespace Hearth.Voxels.Tests
                 }
             Assert.AreEqual(1, hoes);
         }
+
+        /// <summary>H3-5 A ("O que está travando", Gargalos B): the lines go by place (the outpost with
+        /// no food and no beds has its own), and a line silenced stays away 3 days, back if still so.</summary>
+        [Test]
+        public void Bottlenecks_GoByPlace_AndASilencedLineComesBackAfterThreeDays()
+        {
+            TwoSettlements();
+            Resident(AtPost(0, 2));
+            Resident(AtPost(1, 2));
+            _w.Tick(2);
+            var stuck = new Bottlenecks();
+            stuck.Refresh(Em, force: true);
+            Assert.IsTrue(stuck.Lines.Exists(l => l.Kind == BottleneckKind.NoFood && l.Place == _post), "the outpost has no food");
+            Bottleneck beds = stuck.Lines.Find(l => l.Kind == BottleneckKind.NoBed && l.Place == _post);
+            Assert.AreEqual("2 sem cama", beds.Title, "two at the outpost without a bed");
+            Assert.IsTrue(beds.Grave);
+            Assert.IsFalse(stuck.Lines.Exists(l => l.Kind == BottleneckKind.NoFood && l.Place == Settlements.Village(Em)), "the village has its kit's food");
+            int all = stuck.Count;
+            stuck.Silence(beds.Key);
+            Assert.AreEqual(all - 1, stuck.Count, "silenced");
+            Entity colony = Colony.Ensure(Em);
+            WorldTime time = Em.GetComponentData<WorldTime>(colony);
+            time.Seconds += 3.1 * WorldTime.DayLength;
+            Em.SetComponentData(colony, time);
+            stuck.Refresh(Em, force: true);
+            Assert.IsTrue(stuck.Lines.Exists(l => l.Key == beds.Key), "still without beds");
+            Assert.IsFalse(stuck.IsSilenced(beds.Key), "and back after 3 days");
+        }
     }
 }
