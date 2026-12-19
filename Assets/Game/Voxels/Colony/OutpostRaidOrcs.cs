@@ -381,8 +381,9 @@ namespace Hearth.Village
             }
             if (foe != Entity.Null)
             {
-                if (best > Combat.MeleeReach) GoTo(e, ref r, (int3)math.floor(foeAt + new float3(0f, 0.01f, 0f)), dt, now, ref world);
-                else FaceAndStrike(ref r, foeAt, now);
+                if (best <= Combat.MeleeReach) FaceAndStrike(ref r, foeAt, now);
+                else if (best <= Combat.MeleeReach + 1f && math.abs(foeAt.y - r.Position.y) < 0.5f) Close(ref r, foeAt, dt, ref world);
+                else GoTo(e, ref r, (int3)math.floor(foeAt + new float3(0f, 0.01f, 0f)), dt, now, ref world);
                 return;
             }
             if (now >= g.NextAt || now < g.NextAt - 2 * CampRules.IdleSeconds)
@@ -397,6 +398,22 @@ namespace Hearth.Village
                 r.HasPath = false;
             }
             GoTo(e, ref r, g.Spot, dt, now, ref world);
+        }
+
+        /// <summary>A um passo do inimigo, fora do alcance do golpe (parado na diagonal de uma célula):
+        /// chega mais perto direto, sem caminho, se o chão deixa.</summary>
+        static void Close(ref Raider r, float3 foe, float dt, ref VoxelReader world)
+        {
+            float3 d = foe - r.Position;
+            d.y = 0f;
+            float far = math.length(d);
+            float move = math.min(Combat.RaiderSpeed * dt, far - (Combat.MeleeReach - 0.3f));
+            if (move <= 0f) return;
+            float3 next = r.Position + d / far * move;
+            int3 cell = (int3)math.floor(next + new float3(0f, 0.01f, 0f));
+            if (world.IsSolid(cell) || world.IsSolid(cell + new int3(0, 1, 0)) || !world.IsSolid(cell - new int3(0, 1, 0))) return;
+            r.Position = next;
+            r.Heading = math.atan2(d.x, d.z);
         }
 
         /// <summary>Para onde o batedor vai hoje: a vila, ou — com a vila já vista — um dia sim, outro

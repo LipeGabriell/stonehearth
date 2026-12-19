@@ -284,11 +284,21 @@ namespace Hearth.Voxels.Tests
             }
             Assert.AreNotEqual(Entity.Null, scout, "o batedor sai");
             Assert.Less(math.distance((float2)Em.GetComponentData<OrcScout>(scout).Spot.xz, (float2)Get(post).Site.xz), PatrolRules.ScoutReach + 4f, "rumo ao posto");
-            for (int i = 0; i < 6000 && !PostRaids.Discovered(Em, post); i++) { Fed(people); Tick(); }
+            bool looked = false;
+            float nearest = float.MaxValue;
+            int3 spot = Em.GetComponentData<OrcScout>(scout).Spot;
+            for (int i = 0; i < 6000 && !PostRaids.Discovered(Em, post); i++)
+            {
+                Fed(people);
+                Tick();
+                if (!Em.Exists(scout) || !Em.HasComponent<OrcScout>(scout)) continue;
+                looked |= Em.GetComponentData<OrcScout>(scout).Looked;
+                if (!Em.HasComponent<Travelling>(scout)) nearest = math.min(nearest, math.distance(Em.GetComponentData<Raider>(scout).Position, VillagerBody.Centre(spot)));
+            }
             string scoutNow = !Em.Exists(scout) ? "morto" : Em.HasComponent<OrcScout>(scout)
                 ? $"spot {Em.GetComponentData<OrcScout>(scout).Spot} olhou {Em.GetComponentData<OrcScout>(scout).Looked} volta {Em.GetComponentData<OrcScout>(scout).Homeward} em {Em.GetComponentData<Raider>(scout).Position} viagem {Em.HasComponent<OnJourney>(scout)}/{Em.HasComponent<Travelling>(scout)}"
                 : $"em casa {Em.HasComponent<AtCamp>(scout)} em {Em.GetComponentData<Raider>(scout).Position}";
-            Assert.IsTrue(PostRaids.Discovered(Em, post), $"descoberto quando o batedor volta: batedor {scoutNow}, totem {CampNow.Center}, " + State(post, people));
+            Assert.IsTrue(PostRaids.Discovered(Em, post), $"descoberto quando o batedor volta: olhou {looked}, chegou a {nearest:0.0} de {spot}, batedor {scoutNow}, totem {CampNow.Center}, " + State(post, people));
             Assert.IsTrue(Logged("descobriram", out _), "aviso no log");
             for (int i = 0; i < 40 && CampNow.Band == BandPhase.None; i++) { Fed(people); Tick(); }
             Assert.AreEqual(BandPhase.Gathering, CampNow.Band, "agora o bando se reúne para o posto");
