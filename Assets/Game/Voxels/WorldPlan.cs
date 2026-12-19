@@ -128,6 +128,8 @@ namespace Hearth.Voxels
         public const float SwampWaveScale = 0.02f;
         /// <summary>The swamp's way out to the sea (WorldMap's DrainSwamp) starts this far under its top.</summary>
         public const float SwampOutletBelow = 0.5f;
+        /// <summary>A planned world's least drop per cell downstream (a test world's is 0.01).</summary>
+        public const float LeastDrop = 0.002f;
         /// <summary>The massif's range: its floor height and how far its ridges rise above it.</summary>
         public const float MassifBase = 70f, MassifRise = 55f;
 

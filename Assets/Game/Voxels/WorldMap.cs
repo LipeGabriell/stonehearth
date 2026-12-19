@@ -577,8 +577,11 @@ namespace Hearth.Voxels
         const float Erodibility = 0.004f;
         /// <summary>Hillslope diffusion per iteration.</summary>
         const float Diffusion = 0.06f;
-        /// <summary>Least drop per cell downstream, so rivers always run downhill.</summary>
+        /// <summary>Least drop per cell downstream, so rivers always run downhill (a planned
+        /// world's is WorldPlanRules.LeastDrop: the swamp's way out must reach the sea from 3
+        /// blocks up).</summary>
         const float MinDrop = 0.01f;
+        float LeastDrop => Plan.Length > 0 ? WorldPlanRules.LeastDrop : MinDrop;
         /// <summary>Raises the noise so most of the interior starts above sea level.</summary>
         const float BaseLift = 12f;
 
@@ -662,7 +665,7 @@ namespace Hearth.Voxels
                 int next = Downstream[i];
                 if (next < 0) break;
                 bool diagonal = next % Size.x != i % Size.x && next / Size.x != i / Size.x;
-                level = math.max(level - MinDrop * (diagonal ? 1.4143f : 1.0001f), WorldMap.SeaLevel + 0.5f);
+                level = math.max(level - LeastDrop * (diagonal ? 1.4143f : 1.0001f), WorldMap.SeaLevel + 0.5f);
                 i = next;
             }
             Height.CopyFrom(unfilled);
@@ -674,7 +677,7 @@ namespace Hearth.Voxels
                 if (k + 1 >= path.Length) break;
                 int next = path[k + 1];
                 bool diagonal = next % Size.x != i % Size.x && next / Size.x != i / Size.x;
-                level = math.max(level - MinDrop * (diagonal ? 1.4143f : 1.0001f), WorldMap.SeaLevel + 0.5f);
+                level = math.max(level - LeastDrop * (diagonal ? 1.4143f : 1.0001f), WorldMap.SeaLevel + 0.5f);
             }
         }
 
@@ -798,7 +801,7 @@ namespace Hearth.Voxels
                     int j = nc.x + nc.y * Size.x;
                     if (closed[j]) continue;
                     closed[j] = true;
-                    float drop = (dx != 0 && dz != 0) ? MinDrop * 1.4142f : MinDrop;
+                    float drop = (dx != 0 && dz != 0) ? LeastDrop * 1.4142f : LeastDrop;
                     Height[j] = math.max(Height[j], node.Height + drop);
                     Downstream[j] = node.Index;
                     Push(heap, new Node { Height = Height[j], Index = j });

@@ -35,7 +35,7 @@ namespace Hearth.Village
         /// <summary>Farmland: no more height than this across it (a plain).</summary>
         public const float FarmersRelief = 16f;
         /// <summary>Thick woods: this share of tree spots holds a tree.</summary>
-        public const float WoodcuttersTrees = 0.12f;
+        public const float WoodcuttersTrees = 0.25f;
         /// <summary>Pasture: hills of at least this much height, few trees, little rock.</summary>
         public const float HerdersRelief = 8f;
 
