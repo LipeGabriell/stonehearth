@@ -147,6 +147,16 @@ namespace Hearth.Village
             em.SetComponentData(pen, p);
         }
 
+        /// <summary>H4-2: o tônico de febre cura o cercado de uma vez, na hora.</summary>
+        public static void CuredNow(EntityManager em, Entity pen)
+        {
+            if (!em.Exists(pen) || !em.HasComponent<Pen>(pen)) return;
+            Pen p = em.GetComponentData<Pen>(pen);
+            if (!p.Sick) return;
+            Heal(ref p);
+            em.SetComponentData(pen, p);
+        }
+
         static void Heal(ref Pen p)
         {
             p.Sick = false;

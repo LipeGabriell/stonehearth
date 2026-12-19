@@ -87,6 +87,8 @@ $Cases = switch ($Grupo) {
         # H2-2: carroça, estrada, rampa, ponte, frente de obra, trilha.
         'CartTests'
         'CartHallTests'
+        # H4-2: alquimia (frasco, poções, regras de uso, save).
+        'AlchemyTests'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'

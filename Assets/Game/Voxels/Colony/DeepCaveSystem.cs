@@ -230,7 +230,7 @@ namespace Hearth.Village
                 else if (cave && !em.HasComponent<CandleWanted>(v))
                     em.AddComponentData(v, new CandleWanted());
                 if (second && em.HasBuffer<Thought>(v))
-                    Thoughts.Set(em.GetBuffer<Thought>(v), ThoughtKind.InTheDark, cave && Light.InTheDark(em, ref w, v));
+                    Thoughts.Set(em.GetBuffer<Thought>(v), ThoughtKind.InTheDark, cave && Light.InTheDark(em, ref w, v) && !Alchemy.SeesInDark(em, v));
             }
         }
 
@@ -514,12 +514,12 @@ namespace Hearth.Village
                 {
                     if (p.Down) continue;
                     float d = math.distance(p.At, c.Position);
-                    float sight = p.Lit ? 12f : CaveRules.DarkSight;
+                    float sight = p.Lit || Alchemy.SeesInDark(em, p.E) ? 12f : CaveRules.DarkSight; // H4-2: o elixir de visão
                     if (look && !c.Seen && d <= sight && Combat.Sees(ref w, p.At, c.Position)) c.Seen = true;
                     if (!awake) continue;
                     float reach = p.Job == Profession.Trapper ? Combat.BowReach : Professions.Fights(p.Job) ? Combat.Reach(p.Job) : 0f;
                     if (reach <= 0f || d > reach || !Combat.Sees(ref w, p.At, c.Position)) continue;
-                    float attack = p.Job == Profession.Trapper ? 1.5f : Combat.Attack(p.Job, p.Iron);
+                    float attack = (p.Job == Profession.Trapper ? 1.5f : Combat.Attack(p.Job, p.Iron)) + Alchemy.AttackBonus(em, p.E, living: !sentinel); // H4-2: o óleo não vale na pedra
                     c.Health -= Combat.Hit(attack, sentinel ? CaveRules.SentinelDefense : CaveRules.CrawlerDefense) * dt;
                     if (reach > Combat.MeleeReach + 0.5f) { shot = true; shooter = p.At; }
                 }
@@ -771,7 +771,7 @@ namespace Hearth.Village
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
             Defense.WarnVictim(em, v, from, who, now);
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
-            float defense = Combat.Defense(villager.Profession, gear);
+            float defense = Combat.Defense(villager.Profession, gear) + Alchemy.DefenseBonus(em, v);
             n.Health = math.max(0.1f, n.Health - Combat.WoundRate(attack, defense, villager.Stats.MaxHealth) * weight * Defense.Exposure(em, v, now));
             em.SetComponentData(v, n);
             if (n.Health <= 0.1f) Defense.KnockDown(em, v, now);

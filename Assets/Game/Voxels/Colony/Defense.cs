@@ -463,6 +463,7 @@ namespace Hearth.Village
         {
             if (em.HasComponent<KnockedOut>(v) || em.HasComponent<Captive>(v)) return;
             em.AddComponentData(v, new KnockedOut { DiesAt = now + Combat.BleedOutDays * WorldTime.DayLength });
+            Alchemy.DropCarried(em, v, em.GetComponentData<VillagerBody>(v).Feet); // H4-2: a dose que levava fica no chão
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
             n.Health = math.max(0.05f, math.min(n.Health, 0.1f));
             em.SetComponentData(v, n);
@@ -1514,7 +1515,7 @@ namespace Hearth.Village
                     float d = math.distance(f.at, r.Position);
                     if (!Combat.Ranged(f.p) && d <= Combat.HoldReach) engaged = true; // held by the guard coming at it
                     if (_aim[fi] != index) continue;
-                    r.Health -= Combat.Hit(Combat.Attack(f.p, _better[fi]) + VillagerTraits.OrcAttack(em.GetComponentData<Villager>(f.v)), Combat.RaiderDefense(r.Kind)) * dt;
+                    r.Health -= Combat.Hit(Combat.Attack(f.p, _better[fi]) + VillagerTraits.OrcAttack(em.GetComponentData<Villager>(f.v)) + Alchemy.AttackBonus(em, f.v, living: true), Combat.RaiderDefense(r.Kind)) * dt;
                     r.StruckBy = f.v;
                     hurt = true;
                     if (d <= facingAt && em.Exists(f.v) && !em.HasComponent<KnockedOut>(f.v)) { facingAt = d; facing = fi; }
@@ -1526,7 +1527,7 @@ namespace Hearth.Village
                     engaged = true; // a fighter on it in melee: it stands and fights
                     VillagerNeeds n = em.GetComponentData<VillagerNeeds>(f.v);
                     Villager fv = em.GetComponentData<Villager>(f.v);
-                    n.Health -= Combat.WoundRate(Combat.RaiderAttack(r.Kind), Combat.Defense(f.p, f.gear) + VillagerTraits.DefenseBonus(fv), fv.Stats.MaxHealth) * dt;
+                    n.Health -= Combat.WoundRate(Combat.RaiderAttack(r.Kind), Combat.Defense(f.p, f.gear) + VillagerTraits.DefenseBonus(fv) + Alchemy.DefenseBonus(em, f.v), fv.Stats.MaxHealth) * dt;
                     if (n.Health <= 0.1f) { n.Health = 0.1f; em.SetComponentData(f.v, n); Defense.KnockDown(em, f.v, now); }
                     else em.SetComponentData(f.v, n);
                 }
@@ -1754,6 +1755,7 @@ namespace Hearth.Village
             StopHunting(ref r, steps);
             em.RemoveComponent<KnockedOut>(prey);
             em.AddComponentData(prey, new Captive { Carrier = e });
+            Alchemy.Lose(em, prey); // H4-2: a dose vai com ele e se perde
             em.SetComponentData(prey, new PathState());
             r.Carrying = prey;
             r.WorkTimer = 0f;

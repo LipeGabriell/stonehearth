@@ -91,6 +91,48 @@ namespace Hearth.Client
 
         static int Pct(float f) => Mathf.RoundToInt(f * 100f);
 
+        /// <summary>H4-2, provisório até o mockup da ficha: o efeito de poção com o tempo que resta, a
+        /// ressaca, a dose levada e "Dar poção" (uma por poção no estoque, com o que ela dá).</summary>
+        VisualElement SheetPotions(EntityManager em, Entity v)
+        {
+            WorldTime time = em.GetComponentData<WorldTime>(Colony.Ensure(em));
+            ColonyStock stock = Colony.Stock(em);
+            bool any = em.HasComponent<PotionEffect>(v) || Alchemy.InHangover(em, v, time.Seconds) || em.HasComponent<CarriedPotion>(v);
+            foreach (Potion p in Alchemy.All) any |= Alchemy.Drinkable(p) && stock.Get(Alchemy.ItemOf(p)) > 0;
+            if (!any) return null;
+            var strip = Cozy.Row(4);
+            strip.name = "sheet-potions";
+            strip.style.marginTop = 8;
+            strip.style.flexWrap = Wrap.Wrap;
+            strip.style.alignItems = Align.Center;
+            if (em.HasComponent<PotionEffect>(v))
+            {
+                PotionEffect e = em.GetComponentData<PotionEffect>(v);
+                float hours = Mathf.Max(0f, (float)((e.Until - time.Seconds) / WorldTime.DayLength * 24.0));
+                strip.Add(Cozy.Chip($"{Alchemy.Name(e.Kind)} · {hours.ToString("0.#", PtBr)} h", Cozy.ChipKind.Good));
+            }
+            if (Alchemy.InHangover(em, v, time.Seconds))
+                strip.Add(Cozy.Chip($"Ressaca · trabalho {Cozy.Change(AlchemyRules.HangoverWork)}", Cozy.ChipKind.Alarm));
+            if (em.HasComponent<CarriedPotion>(v))
+            {
+                CarriedPotion c = em.GetComponentData<CarriedPotion>(v);
+                strip.Add(Cozy.Chip($"leva {ItemCatalog.CountName(Alchemy.ItemOf(c.Kind), c.Count)}", Cozy.ChipKind.Info));
+            }
+            foreach (Potion p in Alchemy.All)
+            {
+                if (!Alchemy.Drinkable(p) || stock.Get(Alchemy.ItemOf(p)) <= 0) continue;
+                Potion which = p;
+                Button give = Cozy.Btn($"Dar {Alchemy.Name(p).ToLowerInvariant()}", () =>
+                {
+                    if (!Alchemy.Order(Em, v, which, out string why)) ColonyLog.Post(Em, $"{Alchemy.Name(which)} recusada: {why}.", MessageKind.Work, null, v);
+                    RenderWindow();
+                }, Cozy.BtnKind.Secondary, small: true);
+                give.tooltip = Alchemy.Effect(p);
+                strip.Add(give);
+            }
+            return strip;
+        }
+
         /// <summary>The illness in a strip over the columns: a fever with its day, the treatments
         /// given and still to give, what a day without one costs and who brings the tea today; a
         /// cold with when it passes, what it slows and whether it may turn into a fever.</summary>

@@ -175,6 +175,20 @@ namespace Hearth.Voxels.Construction
         Cart = 119,
         /// <summary>O arreio do curtidor (H2-2): numa carroça, ela leva 32 pilhas.</summary>
         Harness = 120,
+        // H4-2 · alquimia.
+        /// <summary>Almofariz: a ferramenta do alquimista.</summary>
+        Mortar = 121,
+        /// <summary>Frasco vazio: cada dose de poção gasta um, que volta quando a dose é usada.</summary>
+        Flask = 122,
+        /// <summary>A bancada de alquimia (peça do carpinteiro; montada com um vaso).</summary>
+        AlchemyBench = 123,
+        HealingPotion = 124,
+        FeverTonic = 125,
+        SightElixir = 126,
+        CrawlerOil = 127,
+        VigorTonic = 128,
+        StoneskinPotion = 129,
+        Fertilizer = 130,
         Kiln = 99,
         Anvil = 98,
         Forge = 97,
@@ -206,9 +220,9 @@ namespace Hearth.Voxels.Construction
     public struct BuildCredit : IComponentData
     {
         public const int BlocksPerResource = 24;
-        FixedList128Bytes<byte> _blocks;
+        FixedList512Bytes<byte> _blocks;
         /// <summary>Blocks of each material taken down or dug out since the last unit came back.</summary>
-        FixedList128Bytes<byte> _taken;
+        FixedList512Bytes<byte> _taken;
 
         public int Get(Item item) => (int)item < _blocks.Length ? _blocks[(int)item] : 0;
 
@@ -293,7 +307,8 @@ namespace Hearth.Voxels.Construction
     public struct ColonyStock : IComponentData
     {
         public const int ItemCount = ItemCatalog.Count;
-        FixedList512Bytes<int> _counts; // room for 127 items
+        // H4-2: os itens passaram de 127; em short cabem 255 itens no mesmo espaço (até 32 767 de cada).
+        FixedList512Bytes<short> _counts;
 
         public int Log { get => Get(Item.Log); set => Set(Item.Log, value); }
         public int Stone { get => Get(Item.Stone); set => Set(Item.Stone, value); }
@@ -316,7 +331,7 @@ namespace Hearth.Voxels.Construction
         public void Set(Item item, int value)
         {
             while (_counts.Length <= (int)item) _counts.Add(0);
-            _counts[(int)item] = value;
+            _counts[(int)item] = (short)math.clamp(value, short.MinValue, short.MaxValue);
         }
 
         public void Add(Item item, int amount) => Set(item, Get(item) + amount);
@@ -358,7 +373,7 @@ namespace Hearth.Voxels.Construction
     public static class ItemCatalog
     {
         /// <summary>The last item of the enum: move it when an item is added at the end.</summary>
-        public const Item Last = Item.Harness;
+        public const Item Last = Item.Fertilizer;
         public const int Count = (int)Last + 1;
         // Slot 1 is reserved for planks in legacy saves.
         public static bool IsDefined(Item item) => (int)item < Count && (int)item != 1;
@@ -492,6 +507,16 @@ namespace Hearth.Voxels.Construction
             Item.Jewel => "Joia de ouro",
             Item.Cart => "Carroça",
             Item.Harness => "Arreio",
+            Item.Mortar => "Almofariz",
+            Item.Flask => "Frasco",
+            Item.AlchemyBench => "Bancada de alquimia",
+            Item.HealingPotion => "Poção de cura",
+            Item.FeverTonic => "Tônico de febre",
+            Item.SightElixir => "Elixir de visão",
+            Item.CrawlerOil => "Óleo de rastejante",
+            Item.VigorTonic => "Tônico de vigor",
+            Item.StoneskinPotion => "Pele de pedra",
+            Item.Fertilizer => "Adubo alquímico",
             _ => Missing(item, "?", "nome"),
         };
 
@@ -571,6 +596,14 @@ namespace Hearth.Voxels.Construction
                 Item.Jewel => count == 1 ? "joia de ouro" : "joias de ouro",
                 Item.Cart => count == 1 ? "carroça" : "carroças",
                 Item.Harness => count == 1 ? "arreio" : "arreios",
+                Item.HealingPotion => count == 1 ? "poção de cura" : "poções de cura",
+                Item.FeverTonic => count == 1 ? "tônico de febre" : "tônicos de febre",
+                Item.SightElixir => count == 1 ? "elixir de visão" : "elixires de visão",
+                Item.CrawlerOil => count == 1 ? "óleo de rastejante" : "óleos de rastejante",
+                Item.VigorTonic => count == 1 ? "tônico de vigor" : "tônicos de vigor",
+                Item.StoneskinPotion => count == 1 ? "pele de pedra" : "doses de pele de pedra",
+                Item.Fertilizer => count == 1 ? "adubo alquímico" : "doses de adubo alquímico",
+                Item.AlchemyBench => count == 1 ? "bancada de alquimia" : "bancadas de alquimia",
                 _ => PluralName(item, count),
             };
             return $"{count} {noun}";
@@ -704,6 +737,16 @@ namespace Hearth.Voxels.Construction
             Item.Jewel => new UnityEngine.Color32(240, 200, 80, 255),
             Item.Cart => new UnityEngine.Color32(150, 104, 64, 255),
             Item.Harness => new UnityEngine.Color32(122, 86, 56, 255),
+            Item.Mortar => new UnityEngine.Color32(150, 146, 140, 255),
+            Item.Flask => new UnityEngine.Color32(200, 220, 226, 255),
+            Item.AlchemyBench => new UnityEngine.Color32(156, 118, 78, 255),
+            Item.HealingPotion => new UnityEngine.Color32(214, 70, 70, 255),
+            Item.FeverTonic => new UnityEngine.Color32(236, 160, 60, 255),
+            Item.SightElixir => new UnityEngine.Color32(96, 214, 196, 255),
+            Item.CrawlerOil => new UnityEngine.Color32(150, 170, 92, 255),
+            Item.VigorTonic => new UnityEngine.Color32(240, 210, 70, 255),
+            Item.StoneskinPotion => new UnityEngine.Color32(140, 136, 150, 255),
+            Item.Fertilizer => new UnityEngine.Color32(120, 90, 60, 255),
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => new UnityEngine.Color32(120, 128, 140, 255),
             _ => Missing(item, new UnityEngine.Color32(255, 0, 255, 255), "cor"),
         };
@@ -819,6 +862,17 @@ namespace Hearth.Voxels.Construction
             Item.Jewel => 60,
             Item.Cart => 60,
             Item.Harness => 25,
+            Item.Mortar => 15,
+            Item.Flask => 2,
+            Item.AlchemyBench => 70,
+            // H4-2: a dose vale de 25 a 60 (a cotação do mercado parte daqui).
+            Item.HealingPotion => 40,
+            Item.FeverTonic => 35,
+            Item.SightElixir => 45,
+            Item.CrawlerOil => 30,
+            Item.VigorTonic => 25,
+            Item.StoneskinPotion => 60,
+            Item.Fertilizer => 25,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => 25,
             _ => Missing(item, 1, "valor"),
         };
@@ -858,7 +912,7 @@ namespace Hearth.Voxels.Construction
         /// <summary>Furniture carried as one piece (two fit in a wheelbarrow).</summary>
         public static bool IsFurniture(Item item) =>
             item == Item.Bed || item == Item.Table || item == Item.Chair || item == Item.Chest || item == Item.Crate || item == Item.Workbench ||
-            item is >= Item.Strongbox and <= Item.Smelter || item == Item.CrystalLamp || item == Item.Pedestal || item == Item.SilverBell;
+            item is >= Item.Strongbox and <= Item.Smelter || item == Item.CrystalLamp || item == Item.Pedestal || item == Item.SilverBell || item == Item.AlchemyBench;
 
         /// <summary>Ore dug out of the rock, as it comes from the mine.</summary>
         public static readonly Item[] Ores = { Item.Coal, Item.CopperOre, Item.IronOre, Item.GoldOre, Item.TinOre, Item.SilverOre };
@@ -892,7 +946,7 @@ namespace Hearth.Voxels.Construction
             Item.Plough => 1,
             Item.CrystalLamp or Item.Pedestal or Item.SilverBell or Item.Relic or Item.Tablet or Item.StoneHeart or Item.CrystalLens => 1,
             Item.SilverBar or Item.GoldBar => 4,
-            Item.Cart or Item.Harness => 1,
+            Item.Cart or Item.Harness or Item.Mortar or Item.AlchemyBench => 1,
             _ => 10,
         };
     }

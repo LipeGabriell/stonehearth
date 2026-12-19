@@ -16,6 +16,8 @@ namespace Hearth.Village
         public int NA;
         public Item B;
         public int NB;
+        /// <summary>H4-2: frascos já levados à bancada de alquimia (um por dose).</summary>
+        public int NC;
     }
 
     /// <summary>The player asked this villager to take up a profession (it fetches the tool).</summary>
@@ -63,8 +65,8 @@ namespace Hearth.Village
             bool evening = villager.Trait == Trait.EarlyRiser && _time.Hour >= WorldTime.NightStarts - 2f;
             bool hasRoute = Patrols.Next(em, villager, out int3 patrolPoint);
             bool onDuty = hasRoute && Patrols.OnShift(villager,_time.IsNight);
-            bool sleepy = needs.Energy < VillagerRules.SleepBelow(em, v) ||
-                ((hasRoute ? !onDuty : _time.IsNight || evening) && needs.Energy < 0.9f);
+            bool sleepy = (needs.Energy < VillagerRules.SleepBelow(em, v) ||
+                ((hasRoute ? !onDuty : _time.IsNight || evening) && needs.Energy < 0.9f)) && !Alchemy.Wakeful(em, v); // H4-2: o vigor tira o sono
             // A safe point first: what they carry goes to the stock before a meal or a nap, so
             // nothing is left lying about, unless they are starving or exhausted.
             if ((hungry || sleepy) && carried.Count > 0 && !ItemCatalog.IsFood(carried.Item)
@@ -85,6 +87,9 @@ namespace Hearth.Village
             else SetNoFood(v, false);
             // A friend fallen in sight: helped up before anything else, unless fighting (H3-4).
             if (TryHelpUpFriend(v)) return;
+            // H4-2: a dose que leva, abaixo de 30%; a ordem direta; o que os lutadores pegam no aviso.
+            if (TryDrinkCarried(v) || TryOrderedPotion(v)) return;
+            if (Professions.Fights(villager.Profession) && TryArmPotions(v, villager)) return;
             // A raid: fighters defend; with the alert on, everyone else goes under a roof.
             if (Professions.Fights(villager.Profession) && TryDefend(v)) return;
             // Whoever is on an engine's crew goes to it, fighter or not.
@@ -94,6 +99,7 @@ namespace Hearth.Village
             // H1-4: the banner out of its place: whoever carries it takes it home; lying here, someone fetches it.
             if (_bannerOut && TryBanner(v)) return;
             if (TryHelpUp(v)) return;
+            if (TryGiveCure(v)) return;
             if (TryTreatFever(v)) return;
             if (TryBringFood(v)) return;
             if (TryDrinkTea(v)) return;
@@ -136,6 +142,7 @@ namespace Hearth.Village
             // H4-1: a vela acabou no escuro: primeiro ao claro; quem entrou sem vela vai buscar uma.
             if (TryLeaveDark(v)) return;
             if (carried.Count == 0 && TryTakeCandle(v)) return;
+            if (carried.Count == 0 && TrySightBeforeDeep(v)) return;
             if (TryShowRelic(v, carried)) return;
             if (carried.Count > 0)
             {
@@ -150,7 +157,7 @@ namespace Hearth.Village
             if (TryShutter(v)) return;
             switch (villager.Profession)
             {
-                case Profession.Farmer: if (mayTrade && (TryYoke(v) || TryFarm(v) || TryGatherHoney(v) || TryFeedAnimals(v, AnimalKind.Hen) || TryPlantTree(v))) return; break;
+                case Profession.Farmer: if (mayTrade && (TryYoke(v) || TryFertilize(v) || TryFarm(v) || TryGatherHoney(v) || TryFeedAnimals(v, AnimalKind.Hen) || TryPlantTree(v))) return; break;
                 case Profession.Fisher: if (mayTrade && TryFish(v)) return; break;
                 case Profession.Shepherd: if (mayTrade && (TryTendWolf(v) || TryTreatPen(v) || TryMoveHerd(v) || TryMilk(v) || TryShear(v)
                     || TryFeedAnimals(v, AnimalKind.Sheep) || TryFeedAnimals(v, AnimalKind.Cattle))) return; break;
@@ -775,8 +782,10 @@ namespace Hearth.Village
             if (em.HasComponent<Child>(v) || IsVisitor(v)) return false;
             bool ill = Colds.HasFever(em, v);
             if (ill && v != _feverHelper) return false;
-            if (!Available(v, Item.HerbalTea, 1)) return false;
             bool healer = IsHealerAble(v);
+            // H4-2: o curandeiro usa o tônico de febre (pela regra, acima da reserva): cura num tratamento.
+            Item remedy = healer && HealerUsesPotion(v, Potion.Fever) ? Item.FeverTonic : Item.HerbalTea;
+            if (!Available(v, remedy, 1)) return false;
             if (!healer && HealerAble()) return false; // the healer will see to it
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             Entity best = Entity.Null;
@@ -795,7 +804,8 @@ namespace Hearth.Village
             if (best == Entity.Null) return false;
             int3 feet = (int3)math.floor(em.GetComponentData<VillagerBody>(best).Position);
             if (!Reserve(feet, v)) return false;
-            Begin(v, new VillagerTask { Kind = TaskKind.TreatPatient, Entity = best, Target = feet, Item = Item.HerbalTea, Count = 1 }, "levando chá a quem tem febre");
+            Begin(v, new VillagerTask { Kind = TaskKind.TreatPatient, Entity = best, Target = feet, Item = remedy, Count = 1 },
+                remedy == Item.FeverTonic ? "levando o tônico a quem tem febre" : "levando chá a quem tem febre");
             return true;
         }
 
@@ -889,9 +899,10 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             if (!em.Exists(task.Entity) || !Colds.HasFever(em, task.Entity)
                 || em.GetComponentData<Illness>(task.Entity).TreatedDay == _time.Day) { Finish(v); return; }
+            Item remedy = task.Item == Item.FeverTonic ? Item.FeverTonic : Item.HerbalTea;
             if (task.Step <= 1)
             {
-                if (!Fetch(v, ref task, Item.HerbalTea, 1)) return;
+                if (!Fetch(v, ref task, remedy, 1)) return;
                 Next(v, ref task, 2);
                 return;
             }
@@ -912,8 +923,17 @@ namespace Hearth.Village
             }
             if (!Work(v, ref task, patient)) return;
             Carrying c = Carried(v);
-            if (c.Item != Item.HerbalTea || c.Count <= 0) { Fail(v, patient, "sem chá de ervas"); return; }
+            if (c.Item != remedy || c.Count <= 0) { Fail(v, patient, "sem " + ItemCatalog.Name(remedy).ToLowerInvariant()); return; }
             SetCarried(v, c.Item, c.Count - 1);
+            if (remedy == Item.FeverTonic)
+            {
+                Alchemy.Apply(em, task.Entity, Potion.Fever, _now, em.GetComponentData<VillagerBody>(v).Feet);
+                Lives.OnCuredBy(em, task.Entity, v);
+                Deeds.Add(em, v, DeedKind.Treated);
+                GainExperience(v);
+                Finish(v);
+                return;
+            }
             bool healer = IsHealerAble(v);
             VillagerBody lying = em.GetComponentData<VillagerBody>(task.Entity);
             bool infirmary = lying.Sleeping && _sleepingIn.TryGetValue(task.Entity, out Entity bed) && em.Exists(bed) && Colds.IsInfirmary(em, bed);
@@ -935,14 +955,17 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             using var q = em.CreateEntityQuery(typeof(Pen));
-            if (q.IsEmpty || !Available(v, Item.HerbalTea, 1)) return false;
+            // H4-2: o tônico de febre cura o cercado de uma vez (o curandeiro, pela regra).
+            Item remedy = IsHealerAble(v) && HealerUsesPotion(v, Potion.Fever) ? Item.FeverTonic : Item.HerbalTea;
+            if (q.IsEmpty || !Available(v, remedy, 1)) return false;
             using var pens = q.ToEntityArray(Allocator.Temp);
             foreach (Entity pen in pens)
             {
                 Pen p = em.GetComponentData<Pen>(pen);
                 if (!p.Sick || p.TreatedDay > 0 || !Ours(v, p.Min)) continue;
                 if (IsReserved(p.Min, v) || !Reserve(p.Min, v)) continue;
-                Begin(v, new VillagerTask { Kind = TaskKind.TreatPen, Entity = pen, Item = Item.HerbalTea, Count = 1, Target = p.Min }, "levando chá ao cercado");
+                Begin(v, new VillagerTask { Kind = TaskKind.TreatPen, Entity = pen, Item = remedy, Count = 1, Target = p.Min },
+                    remedy == Item.FeverTonic ? "levando o tônico ao cercado" : "levando chá ao cercado");
                 return true;
             }
             return false;
@@ -954,9 +977,10 @@ namespace Hearth.Village
             if (!em.Exists(task.Entity) || !em.HasComponent<Pen>(task.Entity)) { Finish(v); return; }
             Pen pen = em.GetComponentData<Pen>(task.Entity);
             if (!pen.Sick || pen.TreatedDay > 0) { Finish(v); return; }
+            Item remedy = task.Item == Item.FeverTonic ? Item.FeverTonic : Item.HerbalTea;
             if (task.Step <= 1)
             {
-                if (!Fetch(v, ref task, Item.HerbalTea, 1)) return;
+                if (!Fetch(v, ref task, remedy, 1)) return;
                 Next(v, ref task, 2);
                 return;
             }
@@ -969,8 +993,17 @@ namespace Hearth.Village
             }
             if (!Work(v, ref task, task.Target)) return;
             Carrying c = Carried(v);
-            if (c.Item != Item.HerbalTea || c.Count <= 0) { Fail(v, pen.Min, "sem chá de ervas"); return; }
+            if (c.Item != remedy || c.Count <= 0) { Fail(v, pen.Min, "sem " + ItemCatalog.Name(remedy).ToLowerInvariant()); return; }
             SetCarried(v, c.Item, c.Count - 1);
+            if (remedy == Item.FeverTonic)
+            {
+                Pens.CuredNow(em, task.Entity);
+                StockpileOps.Drop(em, Item.Flask, 1, em.GetComponentData<VillagerBody>(v).Feet);
+                Deeds.Add(em, v, DeedKind.Treated);
+                ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} curou os animais do cercado com o tônico de febre.", MessageKind.Work, pen.Min, v);
+                Finish(v);
+                return;
+            }
             Pens.Treated(em, task.Entity, _time.Day);
             Deeds.Add(em, v, DeedKind.Treated);
             ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} tratou os animais do cercado com chá de ervas.", MessageKind.Work, pen.Min, v);
@@ -1482,7 +1515,9 @@ namespace Hearth.Village
             if (best == Entity.Null) return false;
             int3 feet = em.GetComponentData<VillagerBody>(best).Feet;
             if (!Reserve(feet, v)) return false;
-            Begin(v, new VillagerTask { Kind = TaskKind.HelpUp, Entity = best, Target = feet }, "indo tratar quem caiu");
+            // H4-2: o curandeiro leva a poção de cura, se a regra manda e sobra acima da reserva: levanta com 50%.
+            bool potion = villager.Profession == Profession.Healer && HealerUsesPotion(v, Potion.Healing);
+            Begin(v, new VillagerTask { Kind = TaskKind.HelpUp, Entity = best, Target = feet, Item = potion ? Item.HealingPotion : default, Count = potion ? 1 : 0 }, "indo tratar quem caiu");
             return true;
         }
 
@@ -1506,6 +1541,14 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             if (!em.Exists(task.Entity) || !em.HasComponent<KnockedOut>(task.Entity)) { Finish(v); return; }
+            if (task.Count > 0 && task.Item == Item.HealingPotion && task.Index == 0)
+            {
+                // H4-2: primeiro a poção, do estoque.
+                if (!Fetch(v, ref task, Item.HealingPotion, 1)) return;
+                task.Index = 1;
+                Next(v, ref task, 0);
+                return;
+            }
             if (task.Step == 0)
             {
                 if (!WalkToWork(v, task.Target)) { Fail(v, task.Target, "sem caminho até quem caiu"); return; }
@@ -1514,6 +1557,14 @@ namespace Hearth.Village
                 return;
             }
             if (!Work(v, ref task, task.Target)) return;
+            if (task.Count > 0 && task.Item == Item.HealingPotion && UseCarriedDose(v, Item.HealingPotion))
+            {
+                Alchemy.Apply(em, task.Entity, Potion.Healing, _now, em.GetComponentData<VillagerBody>(v).Feet);
+                Lives.OnRaisedUp(em, task.Entity, v);
+                Deeds.Add(em, v, DeedKind.Treated);
+                Finish(v);
+                return;
+            }
             if (!Defense.Treat(em, task.Entity, v)) { Fail(v, task.Target, "sem ataduras para tratar quem caiu"); return; }
             Deeds.Add(em, v, DeedKind.Treated);
             Finish(v);
@@ -1601,6 +1652,9 @@ namespace Hearth.Village
                 case TaskKind.Fish: DoFish(v, task); break;
                 case TaskKind.GatherHoney: DoGatherHoney(v, task); break;
                 case TaskKind.DrinkTea: DoDrinkTea(v, task); break;
+                case TaskKind.DrinkPotion: DoDrinkPotion(v, task); break;
+                case TaskKind.GivePotion: DoGivePotion(v, task); break;
+                case TaskKind.Fertilize: DoFertilize(v, task); break;
                 case TaskKind.TreatPatient: DoTreatPatient(v, task); break;
                 case TaskKind.TreatPen: DoTreatPen(v, task); break;
                 case TaskKind.BringFood: DoBringFood(v, task); break;
@@ -2422,6 +2476,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             if (!em.HasComponent<CandleWanted>(v) || !em.GetComponentData<CandleWanted>(v).Out) return false;
+            if (Alchemy.SeesInDark(em, v)) return false; // H4-2: com o elixir de visão o escuro não pesa
             em.SetComponentData(v, new CandleWanted());
             DeepLight light = DeepLight.For(em);
             if (!light.InTheDark(em, ref _w, v)) return false;
@@ -4086,6 +4141,7 @@ namespace Hearth.Village
                         Deeds.Add(em, v, DeedKind.Harvested);
                         cell.Stage = CropStage.Tilled;
                         cell.Growth = 0f;
+                        cell.Fertilized = false; // H4-2: o adubo vale uma colheita
                     }
                     break;
             }
@@ -4290,7 +4346,10 @@ namespace Hearth.Village
                 if (em.GetComponentData<ProductionOrder>(job.Order).Paused) continue; // held by the player: keeps its place
                 Entity station = r.Forged ? ForgedAnvil(v) : Station(r.Station, v);
                 if (station == Entity.Null) continue; // paused: keeps its place in the queue
+                if (r.Station == PartKind.AlchemyBench && !Alchemy.Roofed(em, ref _w, station)) continue; // H4-2: sem teto, para
                 if (!Available(v, r.In1, r.N1) || (r.N2 > 0 && !Available(v, r.In2, r.N2))) continue;
+                int flasks = Recipes.Flasks(r, em.GetComponentData<Villager>(v).Experience);
+                if (flasks > 0 && !Available(v, Item.Flask, flasks)) continue;
                 queue.RemoveAt(i);
                 _objectUse[station] = v;
                 em.SetComponentData(v, new CraftBag { Order = job.Order, A = r.In1, B = r.In2 });
@@ -4312,10 +4371,11 @@ namespace Hearth.Village
                 case 0:
                 case 1:
                 {
-                    bool missA = bag.NA < r.N1, missB = r.N2 > 0 && bag.NB < r.N2;
-                    if (!missA && !missB) { Next(v, ref task, 4); return; }
-                    Item item = missA ? r.In1 : r.In2;
-                    int count = missA ? r.N1 - bag.NA : r.N2 - bag.NB;
+                    int flasks = Recipes.Flasks(r, em.GetComponentData<Villager>(v).Experience);
+                    bool missA = bag.NA < r.N1, missB = r.N2 > 0 && bag.NB < r.N2, missC = bag.NC < flasks;
+                    if (!missA && !missB && !missC) { Next(v, ref task, 4); return; }
+                    Item item = missA ? r.In1 : missB ? r.In2 : Item.Flask;
+                    int count = missA ? r.N1 - bag.NA : missB ? r.N2 - bag.NB : flasks - bag.NC;
                     if (!Fetch(v, ref task, item, count)) return;
                     Next(v, ref task, 2);
                     return;
@@ -4329,6 +4389,8 @@ namespace Hearth.Village
                     Carrying c = Carried(v);
                     if (c.Item == r.In1 && bag.NA < r.N1) { int put = math.min(c.Count, r.N1 - bag.NA); bag.NA += put; c.Count -= put; }
                     if (r.N2 > 0 && c.Item == r.In2 && bag.NB < r.N2) { int put = math.min(c.Count, r.N2 - bag.NB); bag.NB += put; c.Count -= put; }
+                    int flaskNeed = Recipes.Flasks(r, em.GetComponentData<Villager>(v).Experience);
+                    if (flaskNeed > 0 && c.Item == Item.Flask && bag.NC < flaskNeed) { int put = math.min(c.Count, flaskNeed - bag.NC); bag.NC += put; c.Count -= put; }
                     SetCarried(v, c.Item, c.Count);
                     em.SetComponentData(v, bag);
                     Next(v, ref task, 0);
@@ -4344,6 +4406,7 @@ namespace Hearth.Village
                         return;
                     }
                     if (!WalkToStation(v, task.Entity, task.Target)) { Fail(v, task.Target, "sem caminho até a oficina"); return; }
+                    if (r.Station == PartKind.AlchemyBench && !Alchemy.Roofed(em, ref _w, task.Entity)) { Fail(v, task.Target, AlchemyRules.NoRoof); return; }
                     Next(v, ref task, 5, r.Seconds);
                     return;
                 case 6:
@@ -4413,9 +4476,11 @@ namespace Hearth.Village
             if (c.Count > 0 && c.Item != r.Out)
                 StockpileOps.Drop(em, c.Item, c.Count, em.GetComponentData<VillagerBody>(v).Feet);
             int oldCount = c.Item == r.Out ? c.Count : 0;
-            float materialCost = (MarketExchange.Price(em, r.In1) * r.N1 + (r.N2 > 0 ? MarketExchange.Price(em, r.In2) * r.N2 : 0f)) / r.OutCount;
-            float unitCost = oldCount > 0 ? (c.UnitCost * oldCount + materialCost * r.OutCount) / (oldCount + r.OutCount) : materialCost;
-            SetCarried(v, r.Out, oldCount + r.OutCount, unitCost);
+            // H4-2: o alquimista especialista tira uma dose a mais (e gastou um frasco a mais).
+            int made = r.Alchemy ? math.max(1, math.min(Recipes.Doses(r, em.GetComponentData<Villager>(v).Experience), bag.NC)) : r.OutCount;
+            float materialCost = (MarketExchange.Price(em, r.In1) * r.N1 + (r.N2 > 0 ? MarketExchange.Price(em, r.In2) * r.N2 : 0f)) / made;
+            float unitCost = oldCount > 0 ? (c.UnitCost * oldCount + materialCost * made) / (oldCount + made) : materialCost;
+            SetCarried(v, r.Out, oldCount + made, unitCost);
             if (Qualities.Applies(r.Out))
             {
                 // Each piece comes out common or better, by the maker's skill.
@@ -4474,6 +4539,7 @@ namespace Hearth.Village
             int3 at = em.GetComponentData<VillagerBody>(v).Feet;
             StockpileOps.Drop(em, bag.A, bag.NA, at);
             StockpileOps.Drop(em, bag.B, bag.NB, at);
+            StockpileOps.Drop(em, Item.Flask, bag.NC, at);
             em.SetComponentData(v, new CraftBag());
             CraftReleased(bag.Order);
         }
@@ -4546,6 +4612,9 @@ namespace Hearth.Village
                 else if (!o.Wants(stock)) blocked = "";
                 else if (stock.Get(r.In1) < r.N1) { blocked = "esperando " + ItemCatalog.Name(r.In1).ToLowerInvariant(); RequestInput(r.In1, r.N1 - stock.Get(r.In1), o.Urgent, place); }
                 else if (r.N2 > 0 && stock.Get(r.In2) < r.N2) { blocked = "esperando " + ItemCatalog.Name(r.In2).ToLowerInvariant(); RequestInput(r.In2, r.N2 - stock.Get(r.In2), o.Urgent, place); }
+                // H4-2: a bancada de alquimia sem teto, e o frasco de cada dose.
+                else if (r.Station == PartKind.AlchemyBench && !Alchemy.AnyBenchRoofed(em)) blocked = AlchemyRules.NoRoof;
+                else if (r.Alchemy && stock.Get(Item.Flask) < r.OutCount) { blocked = AlchemyRules.NoFlask; RequestInput(Item.Flask, r.OutCount - stock.Get(Item.Flask), o.Urgent, place); }
                 else if (worker == Entity.Null) blocked = "sem oficina disponível para este profissional";
                 else
                 {
@@ -4562,6 +4631,7 @@ namespace Hearth.Village
                     // Reserve the inputs against the next orders this round.
                     ReserveStock(place, r.In1, r.N1);
                     if (r.N2 > 0) ReserveStock(place, r.In2, r.N2);
+                    if (r.Alchemy) ReserveStock(place, Item.Flask, r.OutCount);
                 }
                 o.Blocked = default;
                 o.Blocked.CopyFromTruncated(blocked);

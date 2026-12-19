@@ -64,6 +64,7 @@ namespace Hearth.Client
             Profession.Slinger => Cozy.Hex(0x86764E),
             Profession.Tanner => Cozy.Hex(0x7A5638),
             Profession.SiegeEngineer => Cozy.Hex(0x70645A),
+            Profession.Alchemist => Cozy.Hex(0x5C7896),
             _ => Color.clear,
         };
     }
@@ -282,6 +283,8 @@ namespace Hearth.Client
             bool contact = false;
             if (body.Sleeping)
                 use = (task.Kind == TaskKind.Sleep || task.Kind == TaskKind.Visit) && Placed(task.Entity) ? Use.Lie : Use.Nap;
+            else if (task.Kind == TaskKind.DrinkPotion && body.Working)
+                use = Use.Eat; // H4-2, provisório: o gesto de comer até o de beber
             else if (task.Kind == TaskKind.Eat && body.Working)
                 use = task.Index == 1 && Placed(task.Entity) ? Use.Sit : Use.Eat;
             else if (working && (task.Kind == TaskKind.Craft || task.Kind == TaskKind.BuildObject

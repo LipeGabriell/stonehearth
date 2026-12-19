@@ -31,7 +31,7 @@ namespace Hearth.Village
                 bool dry = WeatherFactor < 1f;
                 cell.NeedsWater = dry && cell.WaterDays <= 0f && !(field.Size.x > 0 && Irrigated(field.Ground(i)));
                 float factor = dry && !cell.NeedsWater ? 1f : WeatherFactor;
-                cell.Growth += growth * factor;
+                cell.Growth += growth * factor * (cell.Fertilized ? AlchemyRules.FertilizerGrowth : 1f);
                 if (cell.Growth >= 1f)
                 {
                     cell.Growth = 1f;

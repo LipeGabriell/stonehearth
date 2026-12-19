@@ -43,11 +43,13 @@ namespace Hearth.Village
         Tanner = 17,
         /// <summary>Mans the village's ballistas and catapults.</summary>
         SiegeEngineer = 18,
+        /// <summary>H4-2: faz poções na bancada de alquimia (só depois da tábua do alambique).</summary>
+        Alchemist = 19,
     }
 
     public static class Professions
     {
-        public const int Count = 19;
+        public const int Count = 20;
         public static bool Selectable(Profession p) => true;
 
         public static bool Fights(Profession p) => p == Profession.Guard || p == Profession.Archer || p == Profession.Knight || p == Profession.Slinger;
@@ -81,6 +83,7 @@ namespace Hearth.Village
             Profession.Slinger => "Fundeiro",
             Profession.Tanner => "Curtidor",
             Profession.SiegeEngineer => "Engenheiro de cerco",
+            Profession.Alchemist => "Alquimista",
             _ => "Trabalhador",
         };
 
@@ -205,6 +208,7 @@ namespace Hearth.Village
                 Profession.Slinger => Item.Sling,
                 Profession.Tanner => Item.TanningKnife,
                 Profession.SiegeEngineer => Item.EngineerSquare,
+                Profession.Alchemist => Item.Mortar,
                 _ => default,
             };
             return p != Profession.Worker && Selectable(p);
@@ -230,6 +234,7 @@ namespace Hearth.Village
             Profession.Slinger => new UnityEngine.Color32(134, 118, 78, 255),
             Profession.Tanner => new UnityEngine.Color32(122, 86, 56, 255),
             Profession.SiegeEngineer => new UnityEngine.Color32(112, 100, 90, 255),
+            Profession.Alchemist => new UnityEngine.Color32(92, 120, 150, 255),
             _ => new UnityEngine.Color32(176, 150, 112, 255),
         };
 
@@ -358,9 +363,15 @@ namespace Hearth.Village
 
         /// <summary>Items 64 to 127 it takes (with Allowed; both 0 takes everything).</summary>
         public ulong Allowed2;
+        /// <summary>Itens de 128 a 191 (H4-2: as poções passaram de 127). Os três 0: aceita tudo.</summary>
+        public ulong Allowed3;
 
-        public bool Accepts(Item item) => (Allowed == 0 && Allowed2 == 0)
-            || ((int)item < 64 ? (Allowed & (1ul << (int)item)) != 0 : (int)item < 128 && (Allowed2 & (1ul << ((int)item - 64))) != 0);
+        public bool TakesAll => Allowed == 0 && Allowed2 == 0 && Allowed3 == 0;
+
+        public bool Accepts(Item item) => TakesAll
+            || ((int)item < 64 ? (Allowed & (1ul << (int)item)) != 0
+                : (int)item < 128 ? (Allowed2 & (1ul << ((int)item - 64))) != 0
+                : (int)item < 192 && (Allowed3 & (1ul << ((int)item - 128))) != 0);
 
         public static ulong Bit(Item item) => (int)item < 64 ? 1ul << (int)item : 0ul;
 
@@ -395,10 +406,11 @@ namespace Hearth.Village
     {
         public int Used;
         public int Capacity;
-        public ulong FullFor, FullFor2;
+        public ulong FullFor, FullFor2, FullFor3;
 
         public bool IsFullFor(Item item) => (int)item < 64 ? (FullFor & (1ul << (int)item)) != 0
-            : (int)item < 128 && (FullFor2 & (1ul << ((int)item - 64))) != 0;
+            : (int)item < 128 ? (FullFor2 & (1ul << ((int)item - 64))) != 0
+            : (int)item < 192 && (FullFor3 & (1ul << ((int)item - 128))) != 0;
     }
 
     public struct GroundItem : IComponentData
@@ -489,6 +501,8 @@ namespace Hearth.Village
         public int2 Size;
         /// <summary>What this field grows (wheat by default), or fallow.</summary>
         public Crop Crop;
+        /// <summary>H4-2: o jogador marcou para adubar; o lavrador aplica o adubo alquímico.</summary>
+        public bool FertilizeMarked;
 
         public int3 Ground(int index) => new int3(Min.x + index % Size.x, Min.y, Min.z + index / Size.x);
     }
@@ -576,6 +590,8 @@ namespace Hearth.Village
         public float Growth;
         public float WaterDays;
         public bool NeedsWater;
+        /// <summary>H4-2: adubo alquímico; a próxima colheita daqui cresce 50% mais rápido.</summary>
+        public bool Fertilized;
     }
 
     /// <summary>Farming numbers.</summary>

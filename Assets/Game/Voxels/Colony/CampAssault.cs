@@ -749,6 +749,7 @@ namespace Hearth.Village
             if (em.HasComponent<KnockedOut>(v)) em.RemoveComponent<KnockedOut>(v);
             em.SetComponentData(v, new PathState());
             em.AddComponentData(v, new Captive { AtCamp = true, KillAt = now + Combat.CaptiveDays * WorldTime.DayLength });
+            Alchemy.Lose(em, v); // H4-2
             VillagerBody b = em.GetComponentData<VillagerBody>(v);
             b.Position = VillagerBody.Centre(OrcCamps.CageCell(em));
             b.Sleeping = false;

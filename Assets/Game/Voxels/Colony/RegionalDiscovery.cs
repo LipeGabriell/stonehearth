@@ -333,27 +333,6 @@ namespace Hearth.Village
             highland ? world.Block(at - new int3(0, 1, 0)) == BlockIds.ColdGrass
                 : world.IsSolid(at - new int3(0, 1, 0)) && Roofed(ref world, at);
 
-        public static bool Brew(EntityManager em, Entity colony, int2 chamber, out string why)
-        {
-            why = null;
-            if (!TrySite(em, colony, chamber, out _, out RegionalSite site) || !site.Cultivated)
-            { why = "Primeiro estabeleça um cultivo na caverna."; return false; }
-            if (!em.HasComponent<ColonyBanner>(colony))
-            { why = "A vila precisa de um estandarte para receber a infusão."; return false; }
-            using var query = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(),
-                ComponentType.Exclude<Away>(), ComponentType.Exclude<Captive>(), ComponentType.Exclude<KnockedOut>(), ComponentType.Exclude<Travelling>());
-            using var villagers = query.ToComponentDataArray<Villager>(Allocator.Temp);
-            bool healer = false;
-            foreach (Villager v in villagers)
-                if (v.Profession == Profession.Healer && !v.Retired && !v.IsTrader) { healer = true; break; }
-            if (!healer) { why = "Designe um curandeiro disponível para preparar a infusão."; return false; }
-            if (!Trade.TakeFromStock(em, Item.Mushroom, PlantCost))
-            { why = $"Guarde {PlantCost} cogumelos no estoque para a infusão."; return false; }
-            int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
-            StockpileOps.Drop(em, Item.HerbalTea, 1, banner);
-            return true;
-        }
-
         public static bool AbandonFlooded(EntityManager em, Entity colony, int2 chamber, bool highland)
         {
             if (!TrySite(em, colony, chamber, out int index, out RegionalSite site, highland)

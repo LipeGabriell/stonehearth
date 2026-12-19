@@ -677,6 +677,8 @@ namespace Hearth.Village
                     {
                         t.RequestItem = _random.NextBool() ? t.Wants1 : t.Wants2;
                         t.RequestCount = _random.NextInt(6, 16);
+                        // H4-2: com a alquimia liberada, às vezes o pedido é de poções.
+                        if (Alchemy.NeighbourAsks(em, ref _random, out Item potion, out int doses)) { t.RequestItem = potion; t.RequestCount = doses; }
                         t.RequestReward = TownPaths.Reward(t.RequestItem, t.RequestCount, TownPaths.Has(em, TownPath.Commerce));
                         t.RequestUntil = now + WorldTime.DayLength * 2;
                         ColonyLog.Post(em, $"{t.Name} pede {t.RequestCount} {ItemCatalog.Name(t.RequestItem).ToLowerInvariant()}.", MessageKind.Trade);

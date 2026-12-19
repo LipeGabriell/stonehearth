@@ -114,6 +114,8 @@ namespace Hearth.Voxels.Mechanics
         Pedestal,
         /// <summary>H4-1: o sino de prata (pede a quinta tábua).</summary>
         SilverBell,
+        /// <summary>H4-2: a bancada de alquimia (dois de comprido), só sob teto.</summary>
+        AlchemyBench,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -283,6 +285,7 @@ namespace Hearth.Voxels.Mechanics
             PartKind.CrystalLamp => "lampião de cristal",
             PartKind.Pedestal => "pedestal",
             PartKind.SilverBell => "sino de prata",
+            PartKind.AlchemyBench => "bancada de alquimia",
             _ => "cadeira",
         };
 
@@ -345,6 +348,7 @@ namespace Hearth.Voxels.Mechanics
                     break;
                 case PartKind.Workbench: // two blocks long, its top a block up, the tools on it above
                 case PartKind.MasonBench:
+                case PartKind.AlchemyBench:
                     for (int y = 0; y <= 1; y++)
                     for (int x = 0; x <= 1; x++)
                         cells.Add(new int3(x, y, 0));

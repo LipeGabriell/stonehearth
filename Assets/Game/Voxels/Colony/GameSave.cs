@@ -27,15 +27,15 @@ namespace Hearth.Village
         [Serializable] public class MarketDto { public int kind, item, day, margin; public float price; }
         [Serializable] public class StockpileDto
         {
-            public V3 min; public int sx, sz; public long allowed, allowed2; public int priority;
+            public V3 min; public int sx, sz; public long allowed, allowed2, allowed3; public int priority;
             /// <summary>The storage of a chest or crate at min (linked again to the part on load).</summary>
             public bool container; public int perSlot; public bool protect;
             public List<SlotDto> slots = new List<SlotDto>();
         }
         [Serializable] public class GroundDto { public bool urgent; public int item, count; public V3 cell; public float spoil; }
         [Serializable] public class HarvestDto { public int kind; public V3 voxel; }
-        [Serializable] public class CellDto { public int stage; public float growth, waterDays; }
-        [Serializable] public class FieldDto { public V3 min; public int sx, sz; public int crop; public List<CellDto> cells = new List<CellDto>(); }
+        [Serializable] public class CellDto { public int stage; public float growth, waterDays; public bool fertilized; }
+        [Serializable] public class FieldDto { public V3 min; public int sx, sz; public int crop; public bool fertilizeMarked; public List<CellDto> cells = new List<CellDto>(); }
         [Serializable] public class ThoughtDto { public int kind, value; public double until; } // until < 0: a state
         [Serializable] public class VillagerDto
         {
@@ -69,6 +69,9 @@ namespace Hearth.Village
             public bool retired, lantern, ironSword;
             /// <summary>H4-1: a vela (o que resta, -1: nenhuma; acesa) e a vontade de buscar uma (1, ou 2 se acabou no escuro).</summary>
             public float candle = -1f; public bool candleLit; public int candleWanted;
+            /// <summary>H4-2: o efeito que dura (-1: nenhum) e quando acaba; a ressaca; a dose levada (-1: nenhuma); a ordem direta (-1).</summary>
+            public int potion = -1; public double potionUntil; public double hangoverFrom, hangoverUntil;
+            public int carriedPotion = -1, carriedPotionCount; public int potionOrder = -1;
             public bool ironPickaxe, ironAxe;
             public float illness; public double illUntil;
             /// <summary>The illness: kind, treatments (in halves), last treated and last reckoned day, bed and tea this cold; immune until.</summary>
@@ -294,6 +297,8 @@ namespace Hearth.Village
             public List<RareDto> rareOrders = new List<RareDto>();
             /// <summary>H4-1: os salões profundos (só números), as tábuas e o primeiro rastejante visto.</summary>
             public DeepCaveSave deep = new DeepCaveSave();
+            /// <summary>H4-2: as regras de uso e as reservas de cada poção.</summary>
+            public AlchemySave alchemy = new AlchemySave();
         }
 
         public static string Folder => Path.Combine(Application.persistentDataPath, "aconchego");
@@ -347,6 +352,7 @@ namespace Hearth.Village
                 wildlife = WildlifeOf(em),
                 lairsPlaced = em.HasBuffer<PredatorLair>(colony), lairs = LairsOf(em, colony),
                 deep = DeepCaveSave.Capture(em),
+                alchemy = AlchemySave.Capture(em),
                 settlements = Settlements.Capture(em, out settlementOrder),
                 travel = Travel.Capture(em, All(em, typeof(Raider))),
                 carts = Carts.Capture(em),
@@ -462,7 +468,7 @@ namespace Hearth.Village
                 Stockpile p = em.GetComponentData<Stockpile>(e);
                 var s = new StockpileDto
                 {
-                    min = new V3(p.Min), sx = p.Size.x, sz = p.Size.y, allowed = (long)p.Allowed, allowed2 = (long)p.Allowed2, priority = p.Priority,
+                    min = new V3(p.Min), sx = p.Size.x, sz = p.Size.y, allowed = (long)p.Allowed, allowed2 = (long)p.Allowed2, allowed3 = (long)p.Allowed3, priority = p.Priority,
                     container = p.Container != Entity.Null, perSlot = p.SlotLimit, protect = p.Protected,
                 };
                 foreach (StockpileSlot slot in em.GetBuffer<StockpileSlot>(e))
@@ -477,9 +483,9 @@ namespace Hearth.Village
             foreach (Entity e in All(em, typeof(Field)))
             {
                 Field f = em.GetComponentData<Field>(e);
-                var fd = new FieldDto { min = new V3(f.Min), sx = f.Size.x, sz = f.Size.y, crop = (int)f.Crop };
+                var fd = new FieldDto { min = new V3(f.Min), sx = f.Size.x, sz = f.Size.y, crop = (int)f.Crop, fertilizeMarked = f.FertilizeMarked };
                 foreach (FieldCell c in em.GetBuffer<FieldCell>(e))
-                    fd.cells.Add(new CellDto { stage = (int)c.Stage, growth = c.Growth, waterDays = c.WaterDays });
+                    fd.cells.Add(new CellDto { stage = (int)c.Stage, growth = c.Growth, waterDays = c.WaterDays, fertilized = c.Fertilized });
                 dto.fields.Add(fd);
             }
             foreach (Entity e in All(em, typeof(Villager)))
@@ -497,10 +503,10 @@ namespace Hearth.Village
                 // Whatever was brought to a station but not yet used (both materials) comes back:
                 // in the hands when they are free or hold the same, else on the ground at the
                 // villager's feet (hauled back to the stock). Nothing is lost.
-                for (int k = 0; k < 2; k++)
+                for (int k = 0; k < 3; k++)
                 {
-                    Item item = k == 0 ? bag.A : bag.B;
-                    int count = k == 0 ? bag.NA : bag.NB;
+                    Item item = k == 0 ? bag.A : k == 1 ? bag.B : Item.Flask;
+                    int count = k == 0 ? bag.NA : k == 1 ? bag.NB : bag.NC;
                     if (count <= 0) continue;
                     if (c.Count == 0) c = new Carrying { Item = item, Count = count };
                     else if (c.Item == item) c.Count += count;
@@ -526,6 +532,10 @@ namespace Hearth.Village
                 vd.lantern = v.Lantern;
                 if (em.HasComponent<Candle>(e)) { vd.candle = em.GetComponentData<Candle>(e).Left; vd.candleLit = em.GetComponentData<Candle>(e).Lit; }
                 if (em.HasComponent<CandleWanted>(e)) vd.candleWanted = em.GetComponentData<CandleWanted>(e).Out ? 2 : 1;
+                if (em.HasComponent<PotionEffect>(e)) { vd.potion = (int)em.GetComponentData<PotionEffect>(e).Kind; vd.potionUntil = em.GetComponentData<PotionEffect>(e).Until; }
+                if (em.HasComponent<Hangover>(e)) { vd.hangoverFrom = em.GetComponentData<Hangover>(e).From; vd.hangoverUntil = em.GetComponentData<Hangover>(e).Until; }
+                if (em.HasComponent<CarriedPotion>(e)) { vd.carriedPotion = (int)em.GetComponentData<CarriedPotion>(e).Kind; vd.carriedPotionCount = em.GetComponentData<CarriedPotion>(e).Count; }
+                if (em.HasComponent<PotionOrder>(e)) vd.potionOrder = (int)em.GetComponentData<PotionOrder>(e).Kind;
                 vd.ironSword = v.IronSword;
                 if (em.HasComponent<Illness>(e))
                 {
@@ -893,6 +903,7 @@ namespace Hearth.Village
                     em.SetComponentData(animal, a);
                 }
             DeepCaveSave.Restore(em, dto.deep);
+            AlchemySave.Restore(em, dto.alchemy);
             if (dto.lairsPlaced)
             {
                 DynamicBuffer<PredatorLair> dens = Lairs.Of(em, colony);
@@ -1033,6 +1044,7 @@ namespace Hearth.Village
                 Stockpile settings = em.GetComponentData<Stockpile>(pile);
                 settings.Allowed = (ulong)s.allowed;
                 settings.Allowed2 = (ulong)s.allowed2;
+                settings.Allowed3 = (ulong)s.allowed3;
                 settings.Priority = (byte)math.clamp(s.priority, 0, 5);
                 settings.SlotLimit = s.perSlot;
                 settings.Protected = s.protect;
@@ -1052,9 +1064,9 @@ namespace Hearth.Village
             {
                 Entity e = em.CreateEntity(typeof(Field), typeof(FieldCell));
                 em.SetName(e, "Field");
-                em.SetComponentData(e, new Field { Min = f.min.I, Size = new int2(f.sx, f.sz), Crop = (Crop)math.clamp(f.crop, 0, Crops.Count - 1) });
+                em.SetComponentData(e, new Field { Min = f.min.I, Size = new int2(f.sx, f.sz), Crop = (Crop)math.clamp(f.crop, 0, Crops.Count - 1), FertilizeMarked = f.fertilizeMarked });
                 DynamicBuffer<FieldCell> cells = em.GetBuffer<FieldCell>(e);
-                foreach (CellDto c in f.cells) cells.Add(new FieldCell { Stage = (CropStage)c.stage, Growth = c.growth, WaterDays = c.waterDays });
+                foreach (CellDto c in f.cells) cells.Add(new FieldCell { Stage = (CropStage)c.stage, Growth = c.growth, WaterDays = c.waterDays, Fertilized = c.fertilized });
             }
             foreach (VillagerDto v in dto.villagers)
             {
@@ -1080,6 +1092,10 @@ namespace Hearth.Village
                 villager.Lantern = v.lantern;
                 if (v.candle > 0f) em.AddComponentData(e, new Candle { Left = v.candle, Lit = v.candleLit });
                 if (v.candleWanted > 0) em.AddComponentData(e, new CandleWanted { Out = v.candleWanted == 2 });
+                if (v.potion >= 0) em.AddComponentData(e, new PotionEffect { Kind = (Potion)v.potion, Until = v.potionUntil });
+                if (v.hangoverUntil > 0) em.AddComponentData(e, new Hangover { From = v.hangoverFrom, Until = v.hangoverUntil });
+                if (v.carriedPotion >= 0 && v.carriedPotionCount > 0) em.AddComponentData(e, new CarriedPotion { Kind = (Potion)v.carriedPotion, Count = v.carriedPotionCount });
+                if (v.potionOrder >= 0) em.AddComponentData(e, new PotionOrder { Kind = (Potion)v.potionOrder });
                 villager.IronSword = v.ironSword && Professions.BetterWeapon(savedProfession, v.experience, out _);
                 villager.Titles = (ushort)v.titles;
                 villager.Marks = (VillagerMark)v.marks;

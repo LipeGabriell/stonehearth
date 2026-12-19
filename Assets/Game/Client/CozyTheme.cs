@@ -221,6 +221,17 @@ namespace Hearth.Client
                 Hearth.Voxels.Construction.Item.Jewel => ("icons/crown", Hex(0xF0C850)),
                 Hearth.Voxels.Construction.Item.Cart => ("icons/hand", Hex(0x966840)), // PROVISÓRIO: ícone próprio da carroça
                 Hearth.Voxels.Construction.Item.Harness => ("icons/hand", Hex(0x7A5638)), // PROVISÓRIO
+                // H4-2 (provisório: silhuetas tingidas até a arte própria).
+                Hearth.Voxels.Construction.Item.Mortar => ("icons/hand", Hex(0x96928C)),
+                Hearth.Voxels.Construction.Item.Flask => ("icons/pouch", Hex(0xC8DCE2)),
+                Hearth.Voxels.Construction.Item.AlchemyBench => ("icons/lumber", Hex(0x9C764E)),
+                Hearth.Voxels.Construction.Item.HealingPotion => ("icons/heart", Hex(0xD64646)),
+                Hearth.Voxels.Construction.Item.FeverTonic => ("icons/heart", Hex(0xECA03C)),
+                Hearth.Voxels.Construction.Item.SightElixir => ("icons/heart", Hex(0x60D6C4)),
+                Hearth.Voxels.Construction.Item.CrawlerOil => ("icons/pouch", Hex(0x96AA5C)),
+                Hearth.Voxels.Construction.Item.VigorTonic => ("icons/heart", Hex(0xF0D246)),
+                Hearth.Voxels.Construction.Item.StoneskinPotion => ("icons/heart", Hex(0x8C8896)),
+                Hearth.Voxels.Construction.Item.Fertilizer => ("icons/pouch", Hex(0x785A3C)),
                 Hearth.Voxels.Construction.Item.Snare => ("icons/hand", Hex(0x8A6848)),
                 Hearth.Voxels.Construction.Item.Bow => ("icons/hand", Hex(0x8F6942)),
                 Hearth.Voxels.Construction.Item.Shield => ("icons/hand", Hex(0x788096)),

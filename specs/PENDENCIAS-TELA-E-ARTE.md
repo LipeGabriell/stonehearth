@@ -67,6 +67,10 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | H4-1 relíquia | Vender (120) e dar de presente a um vizinho (200) | Vende pelo valor 120 no comércio de hoje; o presente espera H3-2 |
 | H4-1 lente | Montar a lente numa balista (+25% de alcance) | A lente é feita (engenheiro), mas não se monta: falta a ordem de montar; número em `DeepKnowledge.LensReach` |
 | H4-1 sino | O vigia tocar o sino no aviso de ataque (milícia armada 30% mais rápido) | O sino se faz e se põe; o efeito espera a milícia (H2-6): `DeepKnowledge.BellRings` e `BellMusterFactor` |
+| H4-2 alquimia | Painel de alquimia: as sete poções com o efeito numa linha, doses em estoque, regra de uso e reserva | No cartão de cada receita de poção (janela de ofícios): o efeito numa linha, a regra (botão que gira entre as possíveis) e "Guardar" com − e + |
+| H4-2 alquimia | Ficha do aldeão: efeito ativo com o tempo que resta, "Dar poção" | Uma faixa na aba Agora: o efeito com as horas que restam, a ressaca, a dose que leva, e um botão "Dar …" por poção no estoque (dica: o que ela dá) |
+| H4-2 alquimia | Janela de grupo: poções levadas (uma linha por poção, com a quantidade) | Nada: o grupo não tem janela de carga; só os lutadores levam a cura pela regra (vale também no encontro e no ataque ao acampamento) |
+| H4-2 adubo | Marcar canteiro para o adubo | Botão "Adubar: sim/não" e "N de M adubados" na janela do campo |
 
 ## Arte aprovada pelo Felipe em 19/12, a ligar no jogo
 
@@ -121,6 +125,10 @@ Dito pelo Felipe em 19/12: o marco caído está bom; a fogueira não leva chama 
 | H4-1 criaturas | Sentinela de pedra (dormente, levantar, andar, golpe, desabar) | Blocos de pedra empilhados (pernas, tronco, braços, cabeça); olhos acesos só acordada |
 | H4-1 na mão | Vela | Não aparece na mão (só a luz da regra) |
 | H4-1 itens | Cristal, cogumelo luminoso, glândula, peixe cego, coração de pedra, relíquia, tábua, lampião, pedestal, lente, barras de prata e ouro, sino, joia | Silhuetas existentes recoloridas (minério, maçã, bolsa, coração, prêmio, livro, vela, bloco, coroa) |
+| H4-2 alquimia | Bancada de alquimia (alambique de cobre e vidro em blocos, frascos) | Modelo da bancada de carpinteiro |
+| H4-2 alquimia | Almofariz, frasco vazio e cheio em sete cores | Silhuetas existentes recoloridas (mão, bolsa, coração) |
+| H4-2 alquimia | Pose de trabalho na bancada, gesto de beber (3 s) | A pose de oficina de sempre; o gesto de comer |
+| H4-2 alquimia | Marca de quem está sob efeito | Dois cubinhos acesos da cor da poção subindo (`Client/AlchemyRenderSystem.cs`) |
 
 ## Para olhar com calma
 

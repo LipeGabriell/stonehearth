@@ -594,7 +594,9 @@ namespace Hearth.Client
                     AddSubButton("Plantar árvore", "icons/sapling", false, "", () => UseTool(Tool.PlantTree), "Clique no chão para marcar o local. Precisa de 1 muda no estoque e de um agricultor experiente para plantar.");
                     break;
                 default: // colocar
-                    AddGroup("Oficinas", new[] { PartKind.Workbench, PartKind.Oven, PartKind.Millstone, PartKind.Smelter, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench, PartKind.Loom, PartKind.Kiln });
+                    AddGroup("Oficinas", DeepKnowledge.AlchemyUnlocked(Em)
+                        ? new[] { PartKind.Workbench, PartKind.Oven, PartKind.Millstone, PartKind.Smelter, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench, PartKind.Loom, PartKind.Kiln, PartKind.AlchemyBench }
+                        : new[] { PartKind.Workbench, PartKind.Oven, PartKind.Millstone, PartKind.Smelter, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench, PartKind.Loom, PartKind.Kiln });
                     AddGroup("Treino", new[] { PartKind.TrainingDummy, PartKind.ApprenticeBench });
                     AddGroup("Criação", new[] { PartKind.Fence, PartKind.Gate, PartKind.Beehive, PartKind.Well });
                     // No wooden watchtower to place any more: towers are built of blocks, with a lookout post on top.
@@ -612,6 +614,26 @@ namespace Hearth.Client
                     }
                     break;
             }
+        }
+
+        /// <summary>H4-2, provisório até o painel de alquimia (mockup): o efeito, a regra de uso e a
+        /// reserva mínima da poção, no cartão da receita.</summary>
+        void AddPotionRule(VisualElement card, Potion potion)
+        {
+            EntityManager em = Em;
+            card.Add(Cozy.Txt(Alchemy.Effect(potion), 12f, Cozy.CremeSuave, wrap: true));
+            var rule = Cozy.Row(4);
+            rule.style.marginTop = 4;
+            rule.style.flexWrap = Wrap.Wrap;
+            rule.Add(Cozy.Txt("Uso:", 12f));
+            rule.Add(Cozy.Btn(Alchemy.RuleName(Alchemy.Rule(em, potion)), () => { Alchemy.NextRule(Em, potion); RenderWindow(); }, Cozy.BtnKind.Secondary, small: true));
+            int reserve = Alchemy.Reserve(em, potion);
+            rule.Add(Cozy.Txt("Guardar", 12f));
+            rule.Add(Cozy.Button("−", () => { Alchemy.SetReserve(Em, potion, reserve - 1); RenderWindow(); }));
+            rule.Add(Cozy.Txt(reserve.ToString(), 13f));
+            rule.Add(Cozy.Button("+", () => { Alchemy.SetReserve(Em, potion, reserve + 1); RenderWindow(); }));
+            card.Add(rule);
+            card.Add(Gap(12));
         }
 
         void AddGroup(string title, PartKind[] kinds)
@@ -1422,8 +1444,10 @@ namespace Hearth.Client
             card.Add(Cozy.SectionHead("Ingredientes por lote"));
             AddIngredient(ingredients, def.In1, def.N1, stock);
             if (def.N2 > 0) AddIngredient(ingredients, def.In2, def.N2, stock);
+            if (def.Alchemy) AddIngredient(ingredients, Item.Flask, def.OutCount, stock); // H4-2: um frasco por dose
             card.Add(ingredients);
             card.Add(Gap(12));
+            if (def.Alchemy && Alchemy.Of(def.Out, out Potion potion)) AddPotionRule(card, potion);
 
             var modes = Cozy.Row(4);
             modes.style.flexWrap = Wrap.Wrap;

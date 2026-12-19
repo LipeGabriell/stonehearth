@@ -359,6 +359,9 @@ namespace Hearth.Village
             // Diligence: needs less sleep, so rest refills energy faster.
             float resting = (villager.Trait == Trait.Sleepyhead ? 1.3f : 1f) * villager.Stats.RestFactor * (_cozyPath ? 1.2f : 1f);
             needs.Food = math.max(0f, needs.Food - VillagerRules.FoodPerDay * hunger * day);
+            // H4-2: as poções passam com o tempo; o vigor tira o sono (a energia não cai).
+            Alchemy.Tick(em, v, _now, ref _w);
+            if (Alchemy.Wakeful(em, v)) tiring = 0f;
             needs.Energy = body.Sleeping
                 ? math.min(1f, needs.Energy + VillagerRules.SleepPerDay * resting * day)
                 : math.max(0f, needs.Energy - VillagerRules.EnergyPerDay * tiring * day);
@@ -467,9 +470,10 @@ namespace Hearth.Village
             // H4-1: na caverna a noite não conta; conta o claro (vela, lamparina, cristal) ou o escuro.
             DeepLight caves = DeepLight.For(EntityManager);
             if (caves.InCave(EntityManager, ref _w, EntityManager.GetComponentData<VillagerBody>(v).Feet))
-                dark = caves.InTheDark(EntityManager, ref _w, v) ? CaveRules.DarkWork : 1f;
+                dark = caves.InTheDark(EntityManager, ref _w, v) && !Alchemy.SeesInDark(EntityManager, v) ? CaveRules.DarkWork : 1f;
+            float potion = Alchemy.WorkFactor(EntityManager, v, _now); // H4-2: vigor e ressaca
             float cold = EntityManager.HasComponent<Illness>(v) && EntityManager.GetComponentData<Illness>(v).Kind == IllnessKind.Cold ? Colds.WorkFactor : 1f;
-            return (0.8f + 0.4f * mood) * trait * VillagerTraits.WorkFactor(villager, task.Kind) * villager.Stats.ForTask(task.Kind) * weak * dish * elders * iron * dark * cold;
+            return (0.8f + 0.4f * mood) * trait * VillagerTraits.WorkFactor(villager, task.Kind) * villager.Stats.ForTask(task.Kind) * weak * dish * elders * iron * dark * cold * potion;
         }
 
         // ------------------------------------------------------------------ colds
@@ -921,7 +925,8 @@ namespace Hearth.Village
             float pace = (walker.Trait == Trait.Nimble ? 1.2f : 1f) * VillagerTraits.WalkFactor(walker) * walker.Stats.WalkFactor
                          * (em.GetComponentData<VillagerNeeds>(v).Health < VillagerRules.WeakBelow ? 0.75f : 1f)
                          * (em.HasComponent<MealBuff>(v) ? MealBuff.Factor(em.GetComponentData<MealBuff>(v), BuffKind.Walk, _now) : 1f)
-                         * (em.HasComponent<Illness>(v) ? Colds.WalkFactor : 1f);
+                         * (em.HasComponent<Illness>(v) ? Colds.WalkFactor : 1f)
+                         * Alchemy.WalkFactor(em, v); // H4-2: a pele de pedra pesa
             return new Walk
             {
                 Villager = v, State = state, Body = body, Budget = VillagerRules.WalkSpeed * _dt * pace

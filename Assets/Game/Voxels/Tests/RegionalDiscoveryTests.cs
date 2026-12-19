@@ -155,15 +155,6 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(drained.Flooded);
             Assert.Greater(drained.ReadyAt, floodAt + 10);
 
-            Assert.IsFalse(RegionalDiscovery.Brew(em, colony, key, out _));
-            Assert.AreEqual(2, StockpileOps.Count(em.GetBuffer<StockpileSlot>(pile), Item.Mushroom));
-            Entity healer = em.CreateEntity(typeof(Villager));
-            em.SetComponentData(healer, new Villager { Profession = Profession.Healer });
-            Assert.IsTrue(RegionalDiscovery.Brew(em, colony, key, out string brewReason), brewReason);
-            using var goods = em.CreateEntityQuery(typeof(GroundItem));
-            GroundItem tea = goods.GetSingleton<GroundItem>();
-            Assert.AreEqual(Item.HerbalTea, tea.Item, "the colony's ordinary cold remedy");
-            Assert.AreEqual(1, tea.Count);
         }
     }
 }

@@ -50,9 +50,13 @@ namespace Hearth.Client
         static readonly string[] PlaceCats = { "Oficinas", "Treino", "Criação", "Defesa", "Marcos", "Praça", "Móveis", "Enfeites", "Engenharia" };
         static readonly string[] PlaceCatIcons = { "items/hammer", "icons/people", "uiicons/cerca", "uiicons/espadas", "icons/church", "uiicons/estrela", "items/chair", "uiicons/folha", "uiicons/engrenagem" };
 
-        static PartKind[] PlaceKinds(int category) => category switch
+        /// <summary>H4-2: a bancada de alquimia só aparece depois da tábua do alambique.</summary>
+        static PartKind[] PlaceKinds(int category) =>
+            DeepKnowledge.AlchemyUnlocked(Em) ? PlaceKindsAll(category) : System.Array.FindAll(PlaceKindsAll(category), k => k != PartKind.AlchemyBench);
+
+        static PartKind[] PlaceKindsAll(int category) => category switch
         {
-            0 => new[] { PartKind.Workbench, PartKind.Oven, PartKind.Millstone, PartKind.Smelter, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench, PartKind.Loom, PartKind.Kiln },
+            0 => new[] { PartKind.Workbench, PartKind.Oven, PartKind.Millstone, PartKind.Smelter, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench, PartKind.Loom, PartKind.Kiln, PartKind.AlchemyBench },
             1 => new[] { PartKind.TrainingDummy, PartKind.ApprenticeBench },
             2 => new[] { PartKind.Fence, PartKind.Gate, PartKind.Beehive, PartKind.Well },
             3 => new[] { PartKind.Trap, PartKind.Ballista, PartKind.Catapult, PartKind.TrophyStand },
@@ -67,6 +71,7 @@ namespace Hearth.Client
         {
             PartKind.Workbench or PartKind.Anvil or PartKind.ApprenticeBench => "items/hammer",
             PartKind.Oven or PartKind.Smelter or PartKind.Kiln => "uiicons/forno",
+            PartKind.AlchemyBench => "icons/heart",
             PartKind.Millstone => "icons/farm",
             PartKind.Forge or PartKind.VillageHearth => "icons/campfire",
             PartKind.MasonBench => "uiicons/bloco",
@@ -108,6 +113,7 @@ namespace Hearth.Client
             PartKind.MasonBench => "O artesão de pedra transforma pedra em tijolos.",
             PartKind.Loom => "O tecelão transforma linho ou lã em tecido.",
             PartKind.Kiln => "O oleiro queima argila para fazer peças de cerâmica.",
+            PartKind.AlchemyBench => "Precisa de teto.",
             PartKind.TrainingDummy => "Lenhadores, mineiros e agricultores praticam seus ofícios aqui.",
             PartKind.ApprenticeBench => "Artesãos praticam o próprio ofício nesta bancada.",
             PartKind.Fence => "Cerca baixa: impede a passagem de moradores e animais.",

@@ -570,6 +570,8 @@ namespace Hearth.Client
             PartKind.CrystalLamp => VoxArt.Has("furniture/crystallamp") ? "furniture/crystallamp" : "furniture/lamppost",
             PartKind.Pedestal => VoxArt.Has("furniture/pedestal") ? "furniture/pedestal" : "furniture/chest_stone",
             PartKind.SilverBell => VoxArt.Has("furniture/silverbell") ? "furniture/silverbell" : "furniture/chest_stone",
+            // H4-2, provisório até a arte própria (alambique de cobre e vidro): a bancada de carpinteiro.
+            PartKind.AlchemyBench => VoxArt.Has("furniture/alchemybench") ? "furniture/alchemybench" : "furniture/workbench",
             _ => null,
         };
 

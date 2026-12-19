@@ -28,6 +28,8 @@ namespace Hearth.Village
         public bool Forged;
         /// <summary>H4-1: a tábua de ruína que libera a receita (None: nenhuma).</summary>
         public Knowledge Knowledge;
+        /// <summary>H4-2: uma poção, que gasta 1 frasco por dose (e o especialista tira 1 dose a mais).</summary>
+        public bool Alchemy;
     }
 
     public static class Recipes
@@ -174,7 +176,25 @@ namespace Hearth.Village
             // H2-2: a carroça é do Engenheiro (hoje o engenheiro de cerco, até a H2-6); o arreio, do Curtidor.
             new RecipeDef { Name = "Carroça", Profession = Profession.SiegeEngineer, Station = PartKind.Workbench, In1 = Item.Log, N1 = CartRules.CartLogs, In2 = Item.IronBar, N2 = CartRules.CartIron, Out = Item.Cart, OutCount = 1, Seconds = CartRules.CartCraftSeconds },
             new RecipeDef { Name = "Arreio", Profession = Profession.Tanner, Station = PartKind.Workbench, In1 = Item.Leather, N1 = CartRules.HarnessLeather, Out = Item.Harness, OutCount = 1, Seconds = CartRules.HarnessCraftSeconds },
+            // H4-2: a alquimia (tudo pede a tábua do alambique).
+            new RecipeDef { Name = "Almofariz", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 2, Out = Item.Mortar, OutCount = 1, Seconds = 10f, Knowledge = Knowledge.Alembic },
+            new RecipeDef { Name = "Frascos", Profession = Profession.Mason, Station = PartKind.Kiln, In1 = Item.Clay, N1 = 1, Out = Item.Flask, OutCount = 2, Seconds = 8f, MinLevel = 1, Knowledge = Knowledge.Alembic },
+            new RecipeDef { Name = "Bancada de alquimia", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 3, In2 = Item.Crystal, N2 = 1, Out = Item.AlchemyBench, OutCount = 1, Seconds = 16f, Knowledge = Knowledge.Alembic },
+            new RecipeDef { Name = "Poção de cura", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.Herbs, N1 = 2, In2 = Item.Mushroom, N2 = 1, Out = Item.HealingPotion, OutCount = 2, Seconds = 12f, Knowledge = Knowledge.Alembic, Alchemy = true },
+            new RecipeDef { Name = "Tônico de febre", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.Herbs, N1 = 2, In2 = Item.BlindFish, N2 = 1, Out = Item.FeverTonic, OutCount = 2, Seconds = 12f, Knowledge = Knowledge.Alembic, Alchemy = true },
+            new RecipeDef { Name = "Elixir de visão", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.GlowMushroom, N1 = 2, Out = Item.SightElixir, OutCount = 2, Seconds = 14f, Knowledge = Knowledge.Alembic, Alchemy = true },
+            new RecipeDef { Name = "Óleo de rastejante", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.CrawlerGland, N1 = 1, In2 = Item.Wax, N2 = 1, Out = Item.CrawlerOil, OutCount = 3, Seconds = 14f, Knowledge = Knowledge.Alembic, Alchemy = true },
+            new RecipeDef { Name = "Tônico de vigor", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.Herbs, N1 = 2, In2 = Item.Honey, N2 = 1, Out = Item.VigorTonic, OutCount = 2, Seconds = 12f, Knowledge = Knowledge.Alembic, Alchemy = true },
+            new RecipeDef { Name = "Pele de pedra", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.StoneHeart, N1 = 1, In2 = Item.Crystal, N2 = 1, Out = Item.StoneskinPotion, OutCount = 4, Seconds = 20f, Knowledge = Knowledge.Alembic, Alchemy = true },
+            new RecipeDef { Name = "Adubo alquímico", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.Mushroom, N1 = 2, In2 = Item.BlindFish, N2 = 1, Out = Item.Fertilizer, OutCount = 3, Seconds = 12f, Knowledge = Knowledge.Alembic, Alchemy = true },
         };
+
+        /// <summary>H4-2: as doses que um lote rende a quem o faz (do nível de especialista em diante, uma a mais).</summary>
+        public static int Doses(in RecipeDef r, int experience) =>
+            r.OutCount + (r.Alchemy && Professions.Level(experience) >= AlchemyRules.BonusDoseLevel ? 1 : 0);
+
+        /// <summary>H4-2: os frascos que um lote gasta (um por dose).</summary>
+        public static int Flasks(in RecipeDef r, int experience) => r.Alchemy ? Doses(r, experience) : 0;
 
         /// <summary>Is a recipe made in this village (an origin's own recipe only in that origin's)?</summary>
         public static bool ForVillage(EntityManager em, int recipe) =>
@@ -210,6 +230,8 @@ namespace Hearth.Village
                     station |= em.GetComponentData<MechanicalPart>(p).Kind == r.Station && MechanicsSystem.IsBuilt(em, p);
             if (!station) return $"precisa de {Article(r.Station)} {PartCatalog.Name(r.Station)}";
             if (r.Forged && !AnvilWithForge(em)) return "precisa de uma forja perto da bigorna";
+            if (r.Station == PartKind.AlchemyBench && !Alchemy.AnyBenchRoofed(em)) return AlchemyRules.NoRoof;
+            if (r.Alchemy && Colony.Stock(em).Get(Item.Flask) < r.OutCount) return AlchemyRules.NoFlask;
             return null;
         }
 

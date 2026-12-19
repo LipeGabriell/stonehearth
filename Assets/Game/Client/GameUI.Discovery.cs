@@ -132,17 +132,6 @@ namespace Hearth.Client
                     }
                     RefreshCrop();
                     card.schedule.Execute(RefreshCrop).Every(1000);
-                    if (!highland)
-                    {
-                        Button brew = Cozy.Button("Preparar infusão · 2 cogumelos", () =>
-                        {
-                            _discoveryMessage = RegionalDiscovery.Brew(Em, Colony.Ensure(Em), chamber, out string why)
-                                ? "O curandeiro deixou uma infusão no estandarte." : why;
-                            RenderWindow();
-                        }, Cozy.CreamDark, 11f);
-                        brew.tooltip = "Um curandeiro transforma cogumelos do estoque em um chá que cura resfriados.";
-                        card.Add(brew);
-                    }
                 }
                 panel.Add(card);
             }

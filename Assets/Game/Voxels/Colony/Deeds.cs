@@ -187,10 +187,9 @@ namespace Hearth.Village
             return list;
         }
 
-        public static bool Known(EntityManager em, Profession p)
-        {
-            return true;
-        }
+        /// <summary>H4-2: o alquimista só aparece depois da tábua do alambique.</summary>
+        public static bool Known(EntityManager em, Profession p) =>
+            p != Profession.Alchemist || DeepKnowledge.AlchemyUnlocked(em);
 
         /// <summary>New titles and hidden trades: each told once in the diary.</summary>
         public static void Check(EntityManager em)

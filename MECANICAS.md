@@ -99,6 +99,19 @@ Levantamento feito a partir do código (`Assets/Game`). Valores de tempo: 1 dia 
 - **Cristal** só sai com picareta de ferro (com outra, a escavação diz "cristal só sai com picareta de ferro"); 1 bloco dá 1 cristal; não renasce. **Cogumelo luminoso** colhido como o comum (não é comida). Pescar em lago de salão profundo dá **peixe cego** (comida comum).
 - Avisos: fenda achada, salão profundo, ruína selada, "Algo se move no escuro" na primeira vez que um rastejante é visto, ninho destruído, porta cedida, sentinela abatida, tábua no estoque com o que libera, vela que acaba ou apaga.
 
+### Alquimia (`Colony/Alchemy.cs`, `VillagerAlchemy.cs`; H4-2, em fatia)
+- **Liberação**: a tábua do alambique (a segunda ruína) mostra o ofício **Alquimista** (da raiz, aptidão Mente com Curiosidade e Diligência; ferramenta **almofariz**: artesão de pedra, 2 pedras) e libera a **bancada de alquimia** (peça do carpinteiro: 3 toras e 1 cristal; montada no lugar com 1 vaso; 2 × 1) e os **frascos** (artesão de pedra experiente no forno de olaria: 1 argila → 2). Antes da tábua nada disso aparece.
+- **Bancada sob teto**: algo sólido sobre cada bloco dela; sem teto, as receitas param com "a bancada de alquimia precisa de teto".
+- **Frasco**: cada dose gasta 1 frasco, levado à bancada junto com os insumos; sem frasco o pedido para com "sem frasco" (e pede frascos ao artesão de pedra). Usada a dose, o frasco cai aos pés de quem a usou e volta ao estoque. O alquimista especialista tira 1 dose a mais por lote (e gasta 1 frasco a mais).
+- **Poções** (receitas no alquimista; tabela em `AlchemyRules`): cura (2 ervas, 1 cogumelo → 2, 12 s; +50% de vida, o caído levanta com 50%); tônico de febre (2 ervas, 1 peixe cego → 2, 12 s; cura a febre num tratamento, e um cercado doente na hora); elixir de visão (2 cogumelos luminosos → 2, 14 s; 1 dia sem o escuro pesar: trabalho e vista normais, sem o pensamento "No escuro"; o rastejante continua vendo quem está fora do claro); óleo de rastejante (1 glândula, 1 cera → 3, 14 s; 1 dia de ataque +1 contra orc, rastejante, lobo e urso, nunca contra a sentinela); tônico de vigor (2 ervas, 1 mel → 2, 12 s; 1 dia de trabalho +20% sem sono, depois 1 dia de ressaca a −10%; tomado na ressaca, a próxima dura 2 dias); pele de pedra (1 coração de pedra, 1 cristal → 4, 20 s; 10 minutos de defesa +1,5 e passo −15%); adubo alquímico (1 peixe cego, 2 cogumelos → 3, 12 s; 1 dose cobre 9 blocos de canteiro: a próxima colheita cresce 50% mais rápido; canteiro já todo adubado recusa). Doses valem de 25 a 60 moedas; poção não estraga.
+- **Um efeito por vez**: quem está sob um efeito que dura não bebe outro (recusa com o motivo). Cura e tônico de febre não contam.
+- **Quando se usa** (regra por poção e "Guardar N", reserva que nenhuma regra automática fura): cura — o curandeiro usa ao levantar um caído ou leva a um ferido de pé abaixo de 30% (padrão) · cada lutador leva 1 dose no aviso de ataque e bebe sozinho abaixo de 30% (3 s) · guardar; tônico de febre — o curandeiro usa ao tratar febre e cercado (padrão) · guardar; elixir de visão — guardar · quem está num salão profundo bebe 1; óleo — guardar · os lutadores passam na arma no aviso · e a milícia (que ainda não existe); vigor — só por ordem; pele de pedra — guardar · lutadores corpo a corpo bebem com inimigo a 20 blocos; adubo — guardar · o lavrador leva aos campos marcados ("Adubar" na janela do campo). Tudo de corpo: alguém anda até a dose.
+- **Ordem direta**: "Dar …" na ficha do aldeão (uma por poção no estoque): ele vai ao estoque, pega e bebe (3 s); recusada com o motivo (vida cheia, sem doença, outro efeito ativo).
+- **Dose levada**: quem cai deixa a dose no chão; quem é levado pelos orcs a perde.
+- Vizinhos: com a alquimia liberada, 25% dos pedidos diários passam a ser de 2 a 4 poções de cura ou tônicos de febre.
+- A "infusão" do curandeiro (2 cogumelos → 1 chá, no cultivo de caverna) saiu.
+- Save: regras e reservas; por aldeão o efeito (qual, até quando), a ressaca, a dose levada e a ordem pendente; por canteiro, os blocos adubados e a marca de adubar; o que está na bancada (frascos inclusive) volta ao chão ou à mão.
+
 ### Água (`WaterSimulationSystem.cs`)
 - Autômato celular, 64 unidades por voxel, 8 passos/s; cai primeiro, depois reparte com vizinhos laterais. Sem correnteza em canal plano.
 - Cada cabeça de rio é uma fonte (4 unidades/passo). Toda fonte (rio e represa) corre a `1 − 0,7×(Secura − 40)/60` da vazão, entre 100% e 30%; água parada não evapora.
@@ -191,11 +204,11 @@ Levantamento feito a partir do código (`Assets/Game`). Valores de tempo: 1 dia 
 - Mapa de ilhas por subchunk responde "sem caminho" antes de buscar; aldeão perdido volta ao estandarte.
 
 ### Decisão (`VillagerJobs.cs`)
-Ordem: (febre: comer perto ou cama) → comer → guardar carga → defender → dormir → abrigar → ajudar caído → tratar febre → chá → criança/aposentado → lanche → ofício e ferramenta → lanterna → fabricar → cortar → minerar → tarefas do ofício → construir → colher → carregar → reabastecer → barraca → treinar → lazer → vagar.
+Ordem: (febre: comer perto ou cama) → comer → guardar carga → levantar amigo → beber a dose levada / poção por ordem → poções dos lutadores no aviso → defender → dormir → abrigar → ajudar caído → tratar febre → chá → criança/aposentado → lanche → ofício e ferramenta → lanterna → fabricar → cortar → minerar → tarefas do ofício → construir → colher → carregar → reabastecer → barraca → treinar → lazer → vagar.
 
-### Ofícios (18, além do trabalhador)
+### Ofícios (19, além do trabalhador)
 - Raiz: **Trabalhador** (corta, minera, constrói, carrega).
-- Direto do trabalhador: carpinteiro, artesão de pedra (exige bancada), fazendeiro, caçador, guarda, curandeiro, tecelão, ferreiro, pescador, bardo, fundeiro.
+- Direto do trabalhador: carpinteiro, artesão de pedra (exige bancada), fazendeiro, caçador, guarda, curandeiro, tecelão, ferreiro, pescador, bardo, fundeiro, alquimista (só depois da tábua do alambique, H4-2).
 - Avançados: cozinheiro ← fazendeiro **ou** pescador (experiente); pastor, cartógrafo, curtidor ← caçador (experiente); arqueiro ← guarda (experiente); engenheiro de cerco ← carpinteiro (experiente); cavaleiro ← guarda (especialista).
 - Fundidos em 18/12: o **besteiro** virou a besta do arqueiro especialista (ataque 2,5, alcance 9; o arco volta ao estoque); o **oleiro** virou as receitas de cerâmica do artesão de pedra experiente no forno de olaria; o **apicultor** virou o fazendeiro experiente, que colhe mel e cera ×1,5 quando a vila tem um fumigador no estoque.
 - Cada ofício exige a ferramenta no estoque; trocar começa do zero mas guarda a experiência de cada ofício.
