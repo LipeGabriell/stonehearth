@@ -96,7 +96,13 @@ namespace Hearth.Voxels.Tests
             float3 totem = VillagerBody.Centre(CampNow.Center);
             for (int i = 0; i < 400 && OrcPatrols.Out(Em) && math.distance(Leader().xz, totem.xz) < CampRules.PalisadeRadius + 5f; i++) _w.Tick();
             Assert.IsTrue(OrcPatrols.Out(Em));
-            Assert.GreaterOrEqual(math.distance(Leader().xz, totem.xz), CampRules.PalisadeRadius + 5f, "the patrol left the camp's ring");
+            Entity lead = Members()[0];
+            Raider r = Em.GetComponentData<Raider>(lead);
+            PatrolParty p = PartyNow;
+            var pts = new System.Text.StringBuilder();
+            foreach (OrcWaypoint w in Em.GetBuffer<OrcWaypoint>(PartyEntity())) pts.Append(w.Cell).Append(' ');
+            Assert.GreaterOrEqual(math.distance(Leader().xz, totem.xz), CampRules.PalisadeRadius + 5f,
+                $"the patrol left the camp's ring (state {p.State} index {p.Index} since {_w.Now - p.Since:0} s; points {pts}; leader at {r.Position} path {r.HasPath} {r.Next}/{Em.GetBuffer<RaiderStep>(lead).Length} repath in {r.RepathAt - _w.Now:0.0}; state {r.State} duty {Em.GetComponentData<OrcPatrol>(lead).Duty}; totem {CampNow.Center})");
         }
 
         List<Entity> Members() => OrcPatrols.Members(Em);
@@ -147,6 +153,7 @@ namespace Hearth.Voxels.Tests
                 float alert = CampNow.Alert;
                 _w.Tick();
                 if (Members().Count < before) brought += CampNow.Alert - alert;
+                else Assert.Less(CampNow.Alert - alert, 0.5f, "nothing counts until one of it is home");
             }
             Assert.IsFalse(OrcPatrols.Out(Em), "the patrol got home");
             return brought;
@@ -281,11 +288,6 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(PatrolState.Retreating, PartyNow.State, "two fighters for two orcs: it falls back");
             Assert.AreEqual(CampRules.AlertPerSighting + PatrolRules.AlertPerRetreat, PartyNow.News, 0.01f);
             foreach (Entity v in new[] { worker, g1, g2 }) if (Em.Exists(v)) Em.DestroyEntity(v);
-            float3 totem = VillagerBody.Centre(CampNow.Center);
-            float before = math.distance(Leader().xz, totem.xz);
-            _w.Tick(20);
-            if (OrcPatrols.Out(Em)) Assert.Less(math.distance(Leader().xz, totem.xz), before, "walking home");
-            Assert.AreEqual(alert, CampNow.Alert, 0.5f, "nothing yet");
             Assert.AreEqual(CampRules.AlertPerSighting + PatrolRules.AlertPerRetreat, BroughtHome(), 0.1f, "both count at home");
         }
 

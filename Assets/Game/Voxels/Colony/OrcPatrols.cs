@@ -529,7 +529,6 @@ namespace Hearth.Village
         bool ChoosePoints(in OrcCamp camp, int3 banner)
         {
             _points.Clear();
-            TravelSystem travel = World.GetExistingSystemManaged<TravelSystem>();
             int3 from = HomeFeet(camp);
             float2 toVillage = math.normalizesafe((float2)(banner.xz - camp.Center.xz), new float2(1, 0));
             float facing = math.atan2(toVillage.y, toVillage.x);
@@ -544,9 +543,8 @@ namespace Hearth.Village
                     float d = _random.NextFloat(PatrolRules.NearestPoint, PatrolRules.Territory);
                     float a = facing + off;
                     int2 xz = camp.Center.xz + (int2)math.round(new float2(math.cos(a), math.sin(a)) * d);
-                    // A fresh reader each time: planning a route runs a job over the same cells.
                     VoxelReader world = VoxelReader.Create(EntityManager);
-                    if (!PointAt(ref world, travel, new int3(xz.x, camp.Center.y, xz.y), from, out int3 cell)) continue;
+                    if (!PointAt(ref world, new int3(xz.x, camp.Center.y, xz.y), from, out int3 cell)) continue;
                     _points.Add((off, cell));
                     break;
                 }
@@ -555,15 +553,20 @@ namespace Hearth.Village
             return _points.Count > 0;
         }
 
-        /// <summary>Ground at a spot that can be walked to from the camp (the generated ground, with its edits, where it is not loaded).</summary>
-        bool PointAt(ref VoxelReader world, TravelSystem travel, int3 near, int3 from, out int3 cell)
+        /// <summary>
+        /// Ground at a spot that can be walked to from the camp, on foot through the loaded world.
+        /// Only where the ground is loaded (the camp's anchor keeps 32 to 47 blocks round it, so
+        /// most of the territory): over the unloaded ground neither the walk can be checked cheaply
+        /// (the road's route planner costs far too much for this) nor the height trusted (natural
+        /// relief has walls a patrol cannot climb).
+        /// </summary>
+        bool PointAt(ref VoxelReader world, int3 near, int3 from, out int3 cell)
         {
             cell = near;
-            if (world.IsLoaded(near) && Nav.TryStandNear(ref world, near.xz, near.y, 3, out int3 feet)) cell = feet;
-            else if (travel == null || !travel.GroundAt(near, out cell)) return false;
-            if (math.distance((float2)cell.xz, (float2)near.xz) > 3f) return false;
-            if (travel == null) return world.IsLoaded(cell);
-            return travel.RouteOnFoot(from, cell, _route);
+            if (!world.IsLoaded(near) || !Nav.TryStandNear(ref world, near.xz, near.y, 3, out cell)) return false;
+            _goals.Clear();
+            _goals.Add(cell);
+            return Nav.FindPath(ref world, from, _goals, _path);
         }
 
         /// <summary>Works, roads and outposts within the territory the patrol may look at (once each).
