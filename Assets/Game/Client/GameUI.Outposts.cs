@@ -88,6 +88,10 @@ namespace Hearth.Client
                 var c = Cozy.Column();
                 c.style.flexGrow = 1;
                 c.style.flexBasis = 0;
+                // A gutter between the columns (Row's number is a bottom margin, not a gap): the
+                // counter at the end of one title no longer touches the next title.
+                c.style.minWidth = 0;
+                if (columns.childCount > 0) c.style.marginLeft = 20;
                 columns.Add(c);
                 return c;
             }
@@ -665,6 +669,7 @@ namespace Hearth.Client
             var cargo = Cozy.Column();
             cargo.style.flexGrow = 1;
             cargo.style.flexBasis = 0;
+            cargo.style.marginLeft = 20; // apart from "Quem vai" and its counter
             var load = new List<(Item Item, int Count)>();
             foreach (var pair in _foundLoad) if (pair.Value > 0) load.Add((pair.Key, pair.Value));
             int stacks = Outposts.Stacks(load);

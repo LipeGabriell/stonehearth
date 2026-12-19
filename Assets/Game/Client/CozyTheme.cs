@@ -590,7 +590,14 @@ namespace Hearth.Client
             Label t = Heading(title, 16f);
             t.style.flexGrow = 1;
             head.Add(t);
-            if (extra != null) head.Add(Txt(extra, 12f, CremeSuave));
+            if (extra != null)
+            {
+                // Apart from the title, and never squeezed under it.
+                Label note = Txt(extra, 12f, CremeSuave);
+                note.style.marginLeft = 10;
+                note.style.flexShrink = 0;
+                head.Add(note);
+            }
             return head;
         }
 
