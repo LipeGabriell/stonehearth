@@ -950,7 +950,8 @@ namespace Hearth.Village
         /// finish it, the fine one cloth. A reinforced door takes iron.</summary>
         public static ObjectBuild For(PartKind kind, byte style)
         {
-            if (PartStyles.Reinforced(kind, style)) return Cost(Item.IronBar, 1);
+            if (PartStyles.Reinforced(kind, style)) return PartStyles.IsAncient(kind, style) ? Cost(Item.IronBar, 1, Item.AncientLog, 2) : Cost(Item.IronBar, 1);
+            if (PartStyles.IsAncient(kind, style)) return Cost(Item.AncientLog, 2); // H4-5: a porta e o portão ancestrais
             byte tier = PartStyles.Tier(kind, style);
             ObjectBuild bill = For(kind);
             if (!PartStyles.HasTiers(kind) || tier == PartStyles.Rough) return bill;

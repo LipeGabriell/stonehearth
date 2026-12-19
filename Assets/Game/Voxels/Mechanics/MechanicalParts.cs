@@ -577,7 +577,8 @@ namespace Hearth.Voxels.Mechanics
         public static float ForceSeconds(PartKind kind) => kind == PartKind.Gate ? 20f : 12f;
 
         /// <summary>The same for a piece of a given design: a reinforced door holds twice as long.</summary>
-        public static float ForceSeconds(PartKind kind, byte style) => ForceSeconds(kind) * (PartStyles.Reinforced(kind, style) ? 2f : 1f);
+        public static float ForceSeconds(PartKind kind, byte style) => ForceSeconds(kind) * (PartStyles.Reinforced(kind, style) ? 2f : 1f)
+            * (PartStyles.IsAncient(kind, style) ? 2f : 1f); // H4-5: a madeira ancestral, acumulando com a reforçada
 
         /// <summary>Beauty of a piece of a given design: a rough one half, a fine one double.</summary>
         public static float Beauty(PartKind kind, byte style) =>
@@ -685,7 +686,11 @@ namespace Hearth.Voxels.Mechanics
         public static bool HasTiers(PartKind kind) => kind is PartKind.Bed or PartKind.Table or PartKind.SideTable or PartKind.Chair;
         public static byte Tier(PartKind kind, byte style) => HasTiers(kind) && style <= Fine ? style : Common;
         public static int Surround(byte style) => math.min(style & 7, Surrounds - 1);
-        public static int Leaf(byte style) => math.min(style >> 3, Leaves - 1);
+        public static int Leaf(byte style) => math.min((style >> 3) & 7, Leaves - 1);
+        /// <summary>H4-5: porta ou portão de madeira ancestral (o bit alto do estilo).</summary>
+        public const byte AncientBit = 0x40;
+        public static byte Ancient(byte style) => (byte)(style | AncientBit);
+        public static bool IsAncient(PartKind kind, byte style) => (kind == PartKind.Door || kind == PartKind.Gate) && (style & AncientBit) != 0;
         public static byte Door(int surround, int leaf) => (byte)(surround | leaf << 3);
         public static bool Reinforced(PartKind kind, byte style) => kind == PartKind.Door && Leaf(style) == ReinforcedLeaf;
     }

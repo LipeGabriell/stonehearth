@@ -4138,7 +4138,8 @@ namespace Hearth.Village
                 {
                     var p = new int3(x, y, z);
                     ushort b = AncientGrove.BlockAt(t, p, ground);
-                    if (b != BlockIds.Air && _w.Block(p) == b) edits.Add(new VoxelEditRequest { Voxel = p, Block = BlockIds.Air });
+                    // O que não está carregado sai como edição guardada (a copa alta, longe do chão carregado).
+                    if (b != BlockIds.Air && (!_w.IsLoaded(p) || _w.Block(p) == b)) edits.Add(new VoxelEditRequest { Voxel = p, Block = BlockIds.Air });
                 }
             }
             AncientForests.FelledAncient(em, index);
