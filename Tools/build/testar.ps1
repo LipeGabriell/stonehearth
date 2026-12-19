@@ -30,6 +30,8 @@ $Cases = switch ($Grupo) {
         # H4-1: a camada profunda gerada.
         'DeepCaveGenerationTests'
         'KarstTests'
+        # H4-3: o maciço gelado gerado.
+        'MassifGenerationTests'
     }
     'h2' {
         'TownTests'
@@ -101,6 +103,7 @@ $Cases = switch ($Grupo) {
         'CityTests'
         # H4-3: montanhas congeladas (frio, Calor, nevasca, tenda, gelo, criaturas, save).
         'FrostTests'
+        'MassifTests'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'
