@@ -73,7 +73,7 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void NamedSaves_AreListed_AndTheAutosaveKeepsToItsOwnFolders()
         {
-            string root = Path.Combine(Path.GetTempPath(), "aconchego-slots-test");
+            string root = Path.Combine(Path.GetTempPath(), "aconchego-slots-" + System.Guid.NewGuid().ToString("N"));
             if (Directory.Exists(root)) Directory.Delete(root, true);
             try
             {
@@ -198,7 +198,7 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void AGame_SavesAndLoads_WithItsVillageIntact()
         {
-            string folder = Path.Combine(Path.GetTempPath(), "aconchego-save-test");
+            string folder = Path.Combine(Path.GetTempPath(), "aconchego-save-" + System.Guid.NewGuid().ToString("N"));
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
             int3 banner;
             ColonyStock stockBefore;
