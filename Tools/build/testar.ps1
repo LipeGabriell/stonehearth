@@ -109,7 +109,11 @@ try {
     New-Item -Path $env:HEARTH_CAPTURE_DIR -ItemType Directory | Out-Null
     $Options = @('-batchmode', $Video, '-projectPath', ('"{0}"' -f $Copy), '-runTests', '-testPlatform', $Mode,
         '-testFilter', ($Tests -join ';'), '-testResults', ('"{0}"' -f $Result), '-logFile', ('"{0}"' -f $Log))
-    $Process = Start-Process -FilePath $Editor -ArgumentList $Options -WindowStyle Hidden -PassThru -Wait
+    # Sem -Wait: ele espera a arvore inteira de processos, e o cliente de licenca do Unity e
+    # compartilhado entre instancias. Com outra rodada aberta, o script ficava preso ate ela acabar.
+    $Process = Start-Process -FilePath $Editor -ArgumentList $Options -WindowStyle Hidden -PassThru
+    $null = $Process.Handle
+    $Process.WaitForExit()
 } finally { $env:HEARTH_CAPTURE_DIR = $PriorCapture }
 if (!(Test-Path -LiteralPath $Result)) { throw "O Unity nao concluiu os testes. Consulte $Log" }
 [xml]$Report = Get-Content -LiteralPath $Result -Raw
