@@ -24,7 +24,6 @@ namespace Hearth.Client
         readonly float[] _lifeScroll = new float[3];
         Entity _lifeOf;
 
-        static readonly System.Globalization.CultureInfo PtBr = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
 
         // ------------------------------------------------------------------ tabs
 
@@ -90,7 +89,7 @@ namespace Hearth.Client
             return task.Kind == TaskKind.Sleep && task.Entity != Entity.Null && em.Exists(task.Entity) && Colds.IsInfirmary(em, task.Entity);
         }
 
-        static int Percent(float f) => Mathf.RoundToInt(f * 100f);
+        static int Pct(float f) => Mathf.RoundToInt(f * 100f);
 
         /// <summary>The illness in a strip over the columns: a fever with its day, the treatments
         /// given and still to give, what a day without one costs and who brings the tea today; a
@@ -136,7 +135,7 @@ namespace Hearth.Client
                 doses.tooltip = $"Tratamentos do curandeiro: {need}. O de outra pessoa vale meio.";
                 Piece(doses, 8);
                 Piece(Cozy.Txt(infirmary ? "na enfermaria" : $"{IllnessRules.TreatmentsToCureInInfirmary} na enfermaria", 12f, Cozy.CremeSuave), 14);
-                Piece(Cozy.Txt($"sem tratamento: −{Percent(IllnessRules.UntreatedLossPerDay)}% de vida por dia", 12f, Cozy.Telha), 10);
+                Piece(Cozy.Txt($"sem tratamento: −{Pct(IllnessRules.UntreatedLossPerDay)}% de vida por dia", 12f, Cozy.Telha), 10);
                 strip.Add(Cozy.Grow());
                 strip.Add(WhoTreats(em, v, ill, time.Day));
             }
@@ -149,7 +148,7 @@ namespace Hearth.Client
                 bool safe = ill.SleptInBed || ill.HadTea || Marks.Has(villager, VillagerMark.Cured);
                 strip.Add(safe
                     ? Cozy.Chip(ill.HadTea ? "tomou chá: não vira febre" : ill.SleptInBed ? "dormiu em cama: não vira febre" : "curado: não vira febre", Cozy.ChipKind.Good)
-                    : Cozy.Txt($"sem cama nem chá: {Percent(IllnessRules.FeverChance)}% de virar febre", 12f, Cozy.CremeSuave));
+                    : Cozy.Txt($"sem cama nem chá: {Pct(IllnessRules.FeverChance)}% de virar febre", 12f, Cozy.CremeSuave));
             }
             return strip;
         }
@@ -314,7 +313,7 @@ namespace Hearth.Client
             {
                 VisualElement list = Cozy.Inset();
                 for (int i = 0; i < marks.Count; i++)
-                    list.Add(TraitLine(MarkIcon(marks[i]), Cozy.Mel, Marks.Name(marks[i]), EffectText(Marks.Effect(marks[i])), i == 0));
+                    list.Add(TraitLine(LifeMarkIcon(marks[i]), Cozy.Mel, Marks.Name(marks[i]), EffectText(Marks.Effect(marks[i])), i == 0));
                 list.style.marginBottom = 8;
                 section.Add(list);
             }
@@ -413,7 +412,7 @@ namespace Hearth.Client
             return person;
         }
 
-        static VisualElement TreeRow()
+        static VisualElement FamilyRow()
         {
             var row = Cozy.Row(0);
             row.style.marginBottom = 0;
@@ -423,7 +422,7 @@ namespace Hearth.Client
             return row;
         }
 
-        static VisualElement TreeLine(float width)
+        static VisualElement FamilyLine(float width)
         {
             var line = new VisualElement { pickingMode = PickingMode.Ignore };
             line.style.width = width;
@@ -453,7 +452,7 @@ namespace Hearth.Client
             bool hasPartner = Resolve(em, partnerId, byId, out Kin partner);
 
             // The elders: their parents, a gap, the partner's.
-            var elders = TreeRow();
+            var elders = FamilyRow();
             var (pa, pb) = ParentsOf(em, me);
             foreach (int id in new[] { pa, pb })
                 if (Resolve(em, id, byId, out Kin p)) Spaced(elders, Person(p, "pai ou mãe"));
@@ -473,16 +472,16 @@ namespace Hearth.Client
             if (elders.childCount > 0)
             {
                 tree.Add(elders);
-                tree.Add(TreeLine(Mathf.Min(320f, elders.childCount * 80f + 20f)));
+                tree.Add(FamilyLine(Mathf.Min(320f, elders.childCount * 80f + 20f)));
             }
 
-            var couple = TreeRow();
+            var couple = FamilyRow();
             couple.Add(Person(me, null, self: true));
             if (hasPartner) Spaced(couple, Person(partner, "par"));
             tree.Add(couple);
 
             // The children: alive (a child's age in days), then those in the book.
-            var children = TreeRow();
+            var children = FamilyRow();
             foreach (var pair in byId)
             {
                 if (pair.Key == villager.Id || !em.HasComponent<VillagerLife>(pair.Value)) continue;
@@ -499,7 +498,7 @@ namespace Hearth.Client
                     Spaced(children, Person(c, "filho(a)"));
             if (children.childCount > 0)
             {
-                tree.Add(TreeLine(120f));
+                tree.Add(FamilyLine(120f));
                 tree.Add(children);
             }
             section.Add(tree);
@@ -736,7 +735,7 @@ namespace Hearth.Client
             _ => "icons/estrela",
         };
 
-        static string MarkIcon(VillagerMark mark) => mark switch
+        static string LifeMarkIcon(VillagerMark mark) => mark switch
         {
             VillagerMark.Veteran => "icons/espadas",
             VillagerMark.Scar => "icons/sword",

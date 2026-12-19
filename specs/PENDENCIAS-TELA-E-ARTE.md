@@ -28,7 +28,6 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | --- | --- | --- |
 | H1-5 predadores | Ícone de toca no mapa e legenda | Letra "L" ou "U" na região de uma toca achada |
 | H2-5 seca | Linha de Secura na previsão do tempo, com o dia em que a seca começa | Só na dica da previsão e no rótulo "Seca" |
-| H2-5 doença | Ficha do doente (tipo, tratamentos que faltam, quem trata) | Chip "Febre" ou "Resfriado", com o resto na dica |
 | H2-5 doença | Filtro "doentes" na lista de moradores | Nada |
 | H2-5 rebanho | Priorizar o tratamento de um cercado | Nada |
 | BASE-2 viagem | Marcador do grupo em viagem no mapa | Nada; na ficha, chip "Em viagem" |
@@ -40,8 +39,6 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | BASE-3 assentamentos | Filtro por lugar na lista de moradores | Nada |
 | BASE-3 assentamentos | Avisos e diário dizendo o lugar | Nada |
 | H1-1 acampamento | Ficha do acampamento (clicar nele ou numa estrutura) | Uma linha na faixa de Defesa |
-| H3-4 vivência | Ficha redesenhada: personalidade, linhagem, títulos e méritos, marcas lado a lado; parceiro, pais, filhos e amigos com rosto, clicáveis | Sobrenome junto do nome; linhas de texto "Títulos" e "Marcas" com o efeito e "Amigos" com os nomes na ficha atual; "(forte)" na linhagem |
-| H3-4 família | Árvore da família (vivos e mortos, rosto, ofício, marcas) | Nada (os dados estão em `VillagerLife` e no livro `RecordEntry`) |
 | H3-4 família | Agrupar por família na lista de moradores | Só o sobrenome no nome |
 | H3-4 vivência | Escolher qual marca sai, ao ganhar a quarta (com pausa) | A quarta não entra e o diário avisa; `Marks.Replace` pronto |
 | H3-4 família | Livro da vila (os mortos em ordem, com a causa) | Nada (dados no livro) |
