@@ -268,7 +268,9 @@ namespace Hearth.Client
                 Station(PartKind.Forge, Recipes.AnvilWithForge(em));
                 work.Add(Cozy.Txt("A forja precisa ficar perto da bigorna.", 12f, Cozy.CremeSuave));
             }
-            if (!Recipes.ForVillage(em, index)) work.Add(Cozy.Txt("Receita de outra origem.", 13f, Cozy.Mel));
+            if (Recipes.All[index].Knowledge != Knowledge.None && !DeepKnowledge.Has(em, Recipes.All[index].Knowledge))
+                work.Add(Cozy.Txt($"Pede a {DeepKnowledge.Name(Recipes.All[index].Knowledge).ToLowerInvariant()}, de uma ruína.", 13f, Cozy.Mel));
+            else if (!Recipes.ForVillage(em, index)) work.Add(Cozy.Txt("Receita de outra origem.", 13f, Cozy.Mel));
             Add(columns);
         }
 

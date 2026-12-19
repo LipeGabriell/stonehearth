@@ -87,6 +87,9 @@ namespace Hearth.Voxels
                 Mark(ref map, math.min(t.A, t.B) - reach, math.max(t.A, t.B) + reach, id++);
             }
             foreach (Sinkhole s in map.Sinks) Mark(ref map, math.min(s.From, s.To) - 3f, math.max(s.From, s.To) + 3f, id++);
+
+            // H4-1: a camada profunda, ligada a estes salões pelas fendas.
+            DeepKarst.Build(ref map, seedOffset, allocator);
         }
 
         static void Mark(ref WorldMap map, float2 lo, float2 hi, int id)
@@ -136,6 +139,21 @@ namespace Hearth.Voxels
                     if (id >= caverns + tunnels) SinkAt(c, map.Sinks[id - caverns - tunnels], ref surface, ref caveHeight, ref waterTop, open);
                 } while (map.KarstAt.TryGetNextValue(out id, ref it));
             }
+        }
+
+        /// <summary>H4-1: a coluna cai dentro do salão de cima (sem contar claraboia), e o chão dela.</summary>
+        public static bool CavernColumn(float2 c, in Cavern cv, out int floor)
+        {
+            floor = 0;
+            float2 d = c - cv.Centre;
+            float cs = math.cos(-cv.Angle), sn = math.sin(-cv.Angle);
+            float2 q = new float2(d.x * cs - d.y * sn, d.x * sn + d.y * cs) / cv.Radii;
+            float r = math.length(q);
+            float wobble = 1f + noise.snoise(c * 0.07f + cv.Centre * 0.013f) * 0.16f;
+            if (r >= wobble) return false;
+            float rr = r / wobble;
+            floor = cv.Floor + (int)math.floor(math.max(0f, noise.snoise(c * 0.11f + 3.3f) * 1.8f + rr * rr * 3.2f));
+            return true;
         }
 
         static void Span(int floor, int top, ref int caveFloor, ref int caveHeight)

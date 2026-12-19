@@ -565,6 +565,11 @@ namespace Hearth.Client
             PartKind.FlowerPot => "furniture/flowerpot",
             PartKind.Lamp => "furniture/lamp",
             PartKind.MarketStall => "furniture/stall",
+            // H4-1, provisório até a arte própria: o lampião de cristal usa o poste de luz, o
+            // pedestal e o sino o baú de pedra.
+            PartKind.CrystalLamp => VoxArt.Has("furniture/crystallamp") ? "furniture/crystallamp" : "furniture/lamppost",
+            PartKind.Pedestal => VoxArt.Has("furniture/pedestal") ? "furniture/pedestal" : "furniture/chest_stone",
+            PartKind.SilverBell => VoxArt.Has("furniture/silverbell") ? "furniture/silverbell" : "furniture/chest_stone",
             _ => null,
         };
 

@@ -144,6 +144,33 @@ namespace Hearth.Voxels.Construction
         Cheese = 103,
         /// <summary>The plough an ox draws for a farmer (EXTRA-1).</summary>
         Plough = 104,
+        // H4-1 · cavernas profundas.
+        /// <summary>Cristal dos salões profundos (só com picareta de ferro): lampião, lente, alquimia.</summary>
+        Crystal = 105,
+        /// <summary>Cogumelo luminoso: não é comida; ingrediente (H4-2).</summary>
+        GlowMushroom = 106,
+        /// <summary>Glândula de rastejante: ingrediente (H4-2).</summary>
+        CrawlerGland = 107,
+        /// <summary>Peixe cego, dos lagos profundos: comida comum e ingrediente (H4-2).</summary>
+        BlindFish = 108,
+        /// <summary>Coração de pedra, da sentinela: ingrediente (H4-2) e peça de monumento.</summary>
+        StoneHeart = 109,
+        /// <summary>Relíquia de uma ruína: vende-se, dá-se de presente ou expõe-se num pedestal.</summary>
+        Relic = 110,
+        /// <summary>Tábua de conhecimento: levada ao estoque, libera uma coisa (DeepKnowledge).</summary>
+        Tablet = 111,
+        /// <summary>Lampião de cristal: peça de luz de raio 12 (pede a primeira tábua).</summary>
+        CrystalLamp = 112,
+        /// <summary>Pedestal de pedra para uma relíquia.</summary>
+        Pedestal = 113,
+        /// <summary>Lente de cristal para a balista (pede a terceira tábua).</summary>
+        CrystalLens = 114,
+        SilverBar = 115,
+        GoldBar = 116,
+        /// <summary>Sino de prata (pede a quinta tábua).</summary>
+        SilverBell = 117,
+        /// <summary>Joia de ouro (pede a sexta tábua): vale 60 moedas.</summary>
+        Jewel = 118,
         Kiln = 99,
         Anvil = 98,
         Forge = 97,
@@ -327,7 +354,7 @@ namespace Hearth.Voxels.Construction
     public static class ItemCatalog
     {
         /// <summary>The last item of the enum: move it when an item is added at the end.</summary>
-        public const Item Last = Item.Plough;
+        public const Item Last = Item.Jewel;
         public const int Count = (int)Last + 1;
         // Slot 1 is reserved for planks in legacy saves.
         public static bool IsDefined(Item item) => (int)item < Count && (int)item != 1;
@@ -445,6 +472,20 @@ namespace Hearth.Voxels.Construction
             Item.Milk => "Leite",
             Item.Cheese => "Queijo",
             Item.Plough => "Arado",
+            Item.Crystal => "Cristal",
+            Item.GlowMushroom => "Cogumelo luminoso",
+            Item.CrawlerGland => "Glândula de rastejante",
+            Item.BlindFish => "Peixe cego",
+            Item.StoneHeart => "Coração de pedra",
+            Item.Relic => "Relíquia",
+            Item.Tablet => "Tábua antiga",
+            Item.CrystalLamp => "Lampião de cristal",
+            Item.Pedestal => "Pedestal",
+            Item.CrystalLens => "Lente de cristal",
+            Item.SilverBar => "Barra de prata",
+            Item.GoldBar => "Barra de ouro",
+            Item.SilverBell => "Sino de prata",
+            Item.Jewel => "Joia de ouro",
             _ => Missing(item, "?", "nome"),
         };
 
@@ -511,6 +552,17 @@ namespace Hearth.Voxels.Construction
                 Item.TanningKnife => count == 1 ? "faca de curtidor" : "facas de curtidor",
                 Item.Crossbow => count == 1 ? "besta" : "bestas",
                 Item.EngineerSquare => count == 1 ? "esquadro de engenheiro" : "esquadros de engenheiro",
+                Item.GlowMushroom => count == 1 ? "cogumelo luminoso" : "cogumelos luminosos",
+                Item.CrawlerGland => count == 1 ? "glândula de rastejante" : "glândulas de rastejante",
+                Item.BlindFish => count == 1 ? "peixe cego" : "peixes cegos",
+                Item.StoneHeart => count == 1 ? "coração de pedra" : "corações de pedra",
+                Item.Tablet => count == 1 ? "tábua antiga" : "tábuas antigas",
+                Item.CrystalLamp => count == 1 ? "lampião de cristal" : "lampiões de cristal",
+                Item.CrystalLens => count == 1 ? "lente de cristal" : "lentes de cristal",
+                Item.SilverBar => count == 1 ? "barra de prata" : "barras de prata",
+                Item.GoldBar => count == 1 ? "barra de ouro" : "barras de ouro",
+                Item.SilverBell => count == 1 ? "sino de prata" : "sinos de prata",
+                Item.Jewel => count == 1 ? "joia de ouro" : "joias de ouro",
                 _ => PluralName(item, count),
             };
             return $"{count} {noun}";
@@ -628,6 +680,20 @@ namespace Hearth.Voxels.Construction
             Item.Milk => new UnityEngine.Color32(250, 246, 238, 255),
             Item.Cheese => new UnityEngine.Color32(240, 200, 96, 255),
             Item.Plough => new UnityEngine.Color32(132, 94, 62, 255),
+            Item.Crystal => new UnityEngine.Color32(150, 214, 230, 255),
+            Item.GlowMushroom => new UnityEngine.Color32(96, 214, 196, 255),
+            Item.CrawlerGland => new UnityEngine.Color32(150, 170, 92, 255),
+            Item.BlindFish => new UnityEngine.Color32(206, 210, 214, 255),
+            Item.StoneHeart => new UnityEngine.Color32(120, 116, 128, 255),
+            Item.Relic => new UnityEngine.Color32(212, 176, 96, 255),
+            Item.Tablet => new UnityEngine.Color32(150, 144, 132, 255),
+            Item.CrystalLamp => new UnityEngine.Color32(150, 214, 230, 255),
+            Item.Pedestal => new UnityEngine.Color32(160, 160, 166, 255),
+            Item.CrystalLens => new UnityEngine.Color32(170, 226, 236, 255),
+            Item.SilverBar => new UnityEngine.Color32(214, 222, 232, 255),
+            Item.GoldBar => new UnityEngine.Color32(236, 190, 66, 255),
+            Item.SilverBell => new UnityEngine.Color32(214, 222, 232, 255),
+            Item.Jewel => new UnityEngine.Color32(240, 200, 80, 255),
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => new UnityEngine.Color32(120, 128, 140, 255),
             _ => Missing(item, new UnityEngine.Color32(255, 0, 255, 255), "cor"),
         };
@@ -727,6 +793,20 @@ namespace Hearth.Voxels.Construction
             Item.Milk => 3,
             Item.Cheese => 10,
             Item.Plough => 30,
+            Item.Crystal => 20,
+            Item.GlowMushroom => 4,
+            Item.CrawlerGland => 8,
+            Item.BlindFish => 3,
+            Item.StoneHeart => 40,
+            Item.Relic => 120,
+            Item.Tablet => 0,
+            Item.CrystalLamp => 30,
+            Item.Pedestal => 14,
+            Item.CrystalLens => 50,
+            Item.SilverBar => 26,
+            Item.GoldBar => 38,
+            Item.SilverBell => 120,
+            Item.Jewel => 60,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => 25,
             _ => Missing(item, 1, "valor"),
         };
@@ -745,6 +825,7 @@ namespace Hearth.Voxels.Construction
             Item.Carrot or Item.Corn => 0.4f,
             Item.Turnip => 0.35f,
             Item.Fish => 0.3f,
+            Item.BlindFish => 0.3f,
             Item.RoastFish => 0.45f,
             Item.Honey => 0.55f,
             Item.Egg => 0.3f,
@@ -755,7 +836,7 @@ namespace Hearth.Voxels.Construction
         };
 
         /// <summary>Everything that can be eaten, best first.</summary>
-        public static readonly Item[] Foods = { Item.Stew, Item.ApplePie, Item.Bread, Item.RoastFish, Item.Honey, Item.Pumpkin, Item.Apple, Item.Orange, Item.Carrot, Item.Corn, Item.Meat, Item.Berries, Item.Turnip, Item.Egg, Item.Mushroom, Item.Cheese, Item.Milk };
+        public static readonly Item[] Foods = { Item.Stew, Item.ApplePie, Item.Bread, Item.RoastFish, Item.Honey, Item.Pumpkin, Item.Apple, Item.Orange, Item.Carrot, Item.Corn, Item.Meat, Item.Berries, Item.Turnip, Item.Egg, Item.Mushroom, Item.BlindFish, Item.Cheese, Item.Milk };
 
         /// <summary>A cooked dish: eating one gives a small lift until bedtime (MealBuff) and a good thought.</summary>
         public static bool IsDish(Item item) => item == Item.Stew || item == Item.ApplePie;
@@ -765,7 +846,7 @@ namespace Hearth.Voxels.Construction
         /// <summary>Furniture carried as one piece (two fit in a wheelbarrow).</summary>
         public static bool IsFurniture(Item item) =>
             item == Item.Bed || item == Item.Table || item == Item.Chair || item == Item.Chest || item == Item.Crate || item == Item.Workbench ||
-            item is >= Item.Strongbox and <= Item.Smelter;
+            item is >= Item.Strongbox and <= Item.Smelter || item == Item.CrystalLamp || item == Item.Pedestal || item == Item.SilverBell;
 
         /// <summary>Ore dug out of the rock, as it comes from the mine.</summary>
         public static readonly Item[] Ores = { Item.Coal, Item.CopperOre, Item.IronOre, Item.GoldOre, Item.TinOre, Item.SilverOre };
@@ -797,6 +878,8 @@ namespace Hearth.Voxels.Construction
             Item.IronBar or Item.CopperBar => 4,
             Item.Lantern => 2,
             Item.Plough => 1,
+            Item.CrystalLamp or Item.Pedestal or Item.SilverBell or Item.Relic or Item.Tablet or Item.StoneHeart or Item.CrystalLens => 1,
+            Item.SilverBar or Item.GoldBar => 4,
             _ => 10,
         };
     }

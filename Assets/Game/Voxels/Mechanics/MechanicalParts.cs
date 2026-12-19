@@ -108,6 +108,12 @@ namespace Hearth.Voxels.Mechanics
         /// <summary>A stone well (one block): a bucket of water for the fields anywhere, slower to
         /// draw in a drought. It feeds no channel nor wheel.</summary>
         Well,
+        /// <summary>H4-1: o lampião de cristal, luz de raio 12 (pede a primeira tábua).</summary>
+        CrystalLamp,
+        /// <summary>H4-1: um pedestal de pedra; com uma relíquia, soma ao rank e alegra quem passa.</summary>
+        Pedestal,
+        /// <summary>H4-1: o sino de prata (pede a quinta tábua).</summary>
+        SilverBell,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -274,6 +280,9 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Smelter => "fornalha de fundição",
             PartKind.ChainSprocket => "roda dentada",
             PartKind.Well => "poço",
+            PartKind.CrystalLamp => "lampião de cristal",
+            PartKind.Pedestal => "pedestal",
+            PartKind.SilverBell => "sino de prata",
             _ => "cadeira",
         };
 
@@ -376,6 +385,8 @@ namespace Hearth.Voxels.Mechanics
                 case PartKind.Shrine: // a little roofed shrine
                 case PartKind.TrophyStand: // a banner on a pole
                 case PartKind.LampPost: // the pole and its lantern
+                case PartKind.CrystalLamp: // o poste e o cristal no alto
+                case PartKind.SilverBell: // a armação e o sino
                     cells.Add(int3.zero);
                     cells.Add(new int3(0, 1, 0));
                     break;
@@ -518,6 +529,8 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Chair or PartKind.Chest or PartKind.MarketStall => 0.5f,
             PartKind.Rug or PartKind.FlowerPot or PartKind.Lamp => 1.5f,
             PartKind.LampPost => 0.5f,
+            PartKind.CrystalLamp => 1f,
+            PartKind.Pedestal => 1f,
             PartKind.VillageHearth or PartKind.Shrine or PartKind.TrophyStand => 2f,
             PartKind.Fountain => 3f,
             PartKind.Vase => 2f,

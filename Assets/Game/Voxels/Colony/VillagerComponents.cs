@@ -935,6 +935,9 @@ namespace Hearth.Village
             PartKind.VillageHearth => Cost(Item.Stone, 12, Item.Log, 4),
             PartKind.Shrine => Cost(Item.StoneBrick, 12, Item.Log, 2),
             PartKind.LampPost => Cost(Item.LampPost, 1),
+            PartKind.CrystalLamp => Cost(Item.CrystalLamp, 1),
+            PartKind.Pedestal => Cost(Item.Pedestal, 1),
+            PartKind.SilverBell => Cost(Item.SilverBell, 1),
             PartKind.Beehive => Cost(Item.Log, 1, Item.Grain, 1),
             PartKind.Well => Cost(Item.Stone, WellCost.Stone, Item.Log, WellCost.Logs), // stone first: the mason builds it
             PartKind.Fence => Cost(Item.Log, 1),

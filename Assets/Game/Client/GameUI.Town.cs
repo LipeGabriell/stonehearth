@@ -164,6 +164,7 @@ namespace Hearth.Client
                 points.Add(Line("Metas", score.FromGoals.ToString(), icon: "icons/estrela"));
                 points.Add(Line("Ânimo", score.FromMood.ToString(), icon: "icons/heart"));
                 points.Add(Line("Praça", score.FromMonuments.ToString(), icon: "icons/church"));
+                if (score.Relics > 0) points.Add(Line("Relíquias", score.FromRelics.ToString(), icon: "icons/award"));
                 left.Add(points);
 
                 ImmigrationCheck check = ImmigrationCheck.Of(em);

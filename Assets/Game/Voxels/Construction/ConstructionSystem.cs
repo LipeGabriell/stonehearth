@@ -319,6 +319,7 @@ namespace Hearth.Voxels.Construction
             BlockReason.NoScaffoldMaterial => 3,
             BlockReason.Unreachable => 2,
             BlockReason.TreeInTheWay => 2,
+            BlockReason.NeedsIronPickaxe => 2,
             BlockReason.WaitingForSupport => 1,
             _ => 0,
         };

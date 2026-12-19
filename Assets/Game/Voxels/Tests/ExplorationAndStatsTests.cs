@@ -92,6 +92,8 @@ namespace Hearth.Voxels.Tests
                 { ThoughtKind.AnimalTaken, -5 }, { ThoughtKind.LostAnAnimal, -8 },
                 // H2-1: left an outpost for hunger (the value is provisional: the spec gives none).
                 { ThoughtKind.StarvedAtPost, OutpostRules.StarvedAtPostMood },
+                // H4-1: na caverna fora do claro.
+                { ThoughtKind.InTheDark, -5 },
             };
             foreach (ThoughtKind k in System.Enum.GetValues(typeof(ThoughtKind)))
             {

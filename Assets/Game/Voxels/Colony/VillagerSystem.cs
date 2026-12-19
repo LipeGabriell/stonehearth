@@ -462,6 +462,10 @@ namespace Hearth.Village
                 if (task.Kind == TaskKind.Mine ? tools.IronPickaxe : tools.IronAxe) iron = Professions.IronToolSpeed;
             }
             float dark = InTheDark(v, villager) ? Lighting.DarkFactor : 1f;
+            // H4-1: na caverna a noite não conta; conta o claro (vela, lamparina, cristal) ou o escuro.
+            DeepLight caves = DeepLight.For(EntityManager);
+            if (caves.InCave(EntityManager, ref _w, EntityManager.GetComponentData<VillagerBody>(v).Feet))
+                dark = caves.InTheDark(EntityManager, ref _w, v) ? CaveRules.DarkWork : 1f;
             float cold = EntityManager.HasComponent<Illness>(v) && EntityManager.GetComponentData<Illness>(v).Kind == IllnessKind.Cold ? Colds.WorkFactor : 1f;
             return (0.8f + 0.4f * mood) * trait * VillagerTraits.WorkFactor(villager, task.Kind) * villager.Stats.ForTask(task.Kind) * weak * dish * elders * iron * dark * cold;
         }

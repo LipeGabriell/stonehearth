@@ -30,13 +30,16 @@ namespace Hearth.Voxels
             return config;
         }
 
+        /// <summary>O fundo do mundo (a rocha-mãe fica nele).</summary>
+        public const int DefaultMinY = -256;
+
         public static VoxelWorldConfig DefaultConfig(ulong seed) => new VoxelWorldConfig
         {
             Seed = seed,
             GeneratorVersion = TerrainGenerator.CurrentVersion,
             SubchunkSize = new int3(16, 16, 16),
             WorldSizeInColumns = new int2(32, 32),
-            MinY = -256,
+            MinY = DefaultMinY,
             MaxY = 256,
         };
 

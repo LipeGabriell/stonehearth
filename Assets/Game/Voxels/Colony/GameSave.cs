@@ -67,6 +67,8 @@ namespace Hearth.Village
             /// <summary>Experience kept in each trade (empty in older saves: the current trade's stays in experience).</summary>
             public List<int> xpBy = new List<int>();
             public bool retired, lantern, ironSword;
+            /// <summary>H4-1: a vela (o que resta, -1: nenhuma; acesa) e a vontade de buscar uma (1, ou 2 se acabou no escuro).</summary>
+            public float candle = -1f; public bool candleLit; public int candleWanted;
             public bool ironPickaxe, ironAxe;
             public float illness; public double illUntil;
             /// <summary>The illness: kind, treatments (in halves), last treated and last reckoned day, bed and tea this cold; immune until.</summary>
@@ -127,6 +129,7 @@ namespace Hearth.Village
             public int quality; // furniture better than common (PartQuality)
             public float hive; // combs waiting in a beehive
             public bool infirmary; // a bed set aside for the sick
+            public int relic = -1; // H4-1: a relíquia exposta num pedestal (a aparência), -1: nenhuma
         }
         [Serializable] public class RareDto { public string town; public int item; public double arrives; }
         /// <summary>A den: its pack or bear as numbers, hunger, the next wolf, a new pack on its way.</summary>
@@ -283,6 +286,8 @@ namespace Hearth.Village
             /// <summary>The tutorial's steps done and the guides shown (bits), and whether the tutorial was put away.</summary>
             public int guidesShown, stepsDone; public bool tutorialDismissed;
             public List<RareDto> rareOrders = new List<RareDto>();
+            /// <summary>H4-1: os salões profundos (só números), as tábuas e o primeiro rastejante visto.</summary>
+            public DeepCaveSave deep = new DeepCaveSave();
         }
 
         public static string Folder => Path.Combine(Application.persistentDataPath, "aconchego");
@@ -335,6 +340,7 @@ namespace Hearth.Village
                 faunaBirths = FaunaBirthsOf(em, colony),
                 wildlife = WildlifeOf(em),
                 lairsPlaced = em.HasBuffer<PredatorLair>(colony), lairs = LairsOf(em, colony),
+                deep = DeepCaveSave.Capture(em),
                 settlements = Settlements.Capture(em, out settlementOrder),
                 travel = Travel.Capture(em, All(em, typeof(Raider))),
                 record = VillageRecord.Capture(em),
@@ -509,6 +515,8 @@ namespace Hearth.Village
                     foreach (MealMemory m in em.GetBuffer<MealMemory>(e)) vd.meals.Add((int)m.Food);
                 vd.retired = v.Retired;
                 vd.lantern = v.Lantern;
+                if (em.HasComponent<Candle>(e)) { vd.candle = em.GetComponentData<Candle>(e).Left; vd.candleLit = em.GetComponentData<Candle>(e).Lit; }
+                if (em.HasComponent<CandleWanted>(e)) vd.candleWanted = em.GetComponentData<CandleWanted>(e).Out ? 2 : 1;
                 vd.ironSword = v.IronSword;
                 if (em.HasComponent<Illness>(e))
                 {
@@ -664,7 +672,8 @@ namespace Hearth.Village
                     open = em.HasComponent<Hearth.Voxels.Mechanics.Hinged>(e) && em.GetComponentData<Hearth.Voxels.Mechanics.Hinged>(e).Open,
                     quality = em.HasComponent<PartQuality>(e) ? (int)em.GetComponentData<PartQuality>(e).Quality : 0,
                     hive = em.HasComponent<Hive>(e) ? em.GetComponentData<Hive>(e).Stored : 0f,
-                    infirmary = Colds.IsInfirmary(em, e) };
+                    infirmary = Colds.IsInfirmary(em, e),
+                    relic = em.HasComponent<RelicShown>(e) ? em.GetComponentData<RelicShown>(e).Look : -1 };
                 if (em.HasComponent<EngineCrew>(e))
                 {
                     EngineCrew crew = em.GetComponentData<EngineCrew>(e);
@@ -873,6 +882,7 @@ namespace Hearth.Village
                     Entity animal = em.CreateEntity(typeof(WildAnimal));
                     em.SetComponentData(animal, a);
                 }
+            DeepCaveSave.Restore(em, dto.deep);
             if (dto.lairsPlaced)
             {
                 DynamicBuffer<PredatorLair> dens = Lairs.Of(em, colony);
@@ -1058,6 +1068,8 @@ namespace Hearth.Village
                 villager.WorkOff = (byte)v.workOff;
                 villager.Retired = v.retired;
                 villager.Lantern = v.lantern;
+                if (v.candle > 0f) em.AddComponentData(e, new Candle { Left = v.candle, Lit = v.candleLit });
+                if (v.candleWanted > 0) em.AddComponentData(e, new CandleWanted { Out = v.candleWanted == 2 });
                 villager.IronSword = v.ironSword && Professions.BetterWeapon(savedProfession, v.experience, out _);
                 villager.Titles = (ushort)v.titles;
                 villager.Marks = (VillagerMark)v.marks;
@@ -1251,6 +1263,7 @@ namespace Hearth.Village
                 if (p.quality > 0) em.AddComponentData(part, new PartQuality { Quality = (Quality)p.quality });
                 if (p.hive > 0f) em.AddComponentData(part, new Hive { Stored = p.hive });
                 if (p.infirmary) Colds.SetInfirmary(em, part, true);
+                if (p.relic >= 0) em.AddComponentData(part, new RelicShown { Look = (byte)p.relic });
                 if (em.HasComponent<Machine>(part))
                 {
                     Machine m = em.GetComponentData<Machine>(part);

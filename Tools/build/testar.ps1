@@ -25,7 +25,12 @@ $Cases = switch ($Grupo) {
     'medidas' { 'TravelMeasures' }
     'nevoa' { 'FogCapture' }
     # BASE-4: tamanhos e planta do mundo (lento: 30 sementes de cada tamanho).
-    'mundo' { 'WorldPlanTests' }
+    'mundo' {
+        'WorldPlanTests'
+        # H4-1: a camada profunda gerada.
+        'DeepCaveGenerationTests'
+        'KarstTests'
+    }
     'h2' {
         'TownTests'
         'OutpostTests'
@@ -77,6 +82,8 @@ $Cases = switch ($Grupo) {
         'OrcPatrolTests'
         # EXTRA-1: rebanho e fauna.
         'HerdTests'
+        # H4-1: cavernas profundas (luz, vela, rastejante, sentinela, ruína, save).
+        'DeepCaveTests'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'

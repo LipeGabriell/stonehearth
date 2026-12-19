@@ -53,6 +53,18 @@ namespace Hearth.Voxels
         /// 3 a skylight's floor (open to the sky).</summary>
         public byte CaveKind;
 
+        /// <summary>H4-1: o vão da camada profunda (DeepKarst), à parte do de cima: chão, altura
+        /// livre, água do lago, o que é (1 salão, 2 túnel ou fenda) e o salão (-1: nenhum).</summary>
+        public int DeepFloor;
+        public int DeepHeight;
+        public int DeepWaterTop;
+        public byte DeepKind;
+        public int DeepHall;
+
+        public bool HasDeep => DeepHeight > 0;
+        public bool HasDeepWater => HasDeep && DeepWaterTop > DeepFloor;
+        public bool InDeep(int y) => y > DeepFloor && y <= DeepFloor + DeepHeight;
+
         public bool HasCave => CaveHeight > 0;
         public bool HasCaveWater => HasCave && CaveWaterTop > CaveFloor;
         public bool HasWater => WaterTop > Surface;
@@ -62,7 +74,7 @@ namespace Hearth.Voxels
 
         /// <summary>Lowest ground a villager can stand on in this column: the cave floor if
         /// there is a cave, otherwise the surface.</summary>
-        public int LowestFloor => HasCave ? math.min(Surface, CaveFloor) : Surface;
+        public int LowestFloor => math.min(HasCave ? math.min(Surface, CaveFloor) : Surface, HasDeep ? DeepFloor : int.MaxValue);
     }
 
     /// <summary>Terrain features that sit on a cliff line and change how two levels meet.</summary>
@@ -214,7 +226,7 @@ namespace Hearth.Voxels
     {
         /// <summary>21: the world plan (BASE-4) for the three sizes of 1 536 to 3 072 blocks; test
         /// worlds (any other width) come out as under 20.</summary>
-        public const int CurrentVersion = 21;
+        public const int CurrentVersion = 22;
 
         /// <summary>Only the current generator: worlds saved by an older one are not kept (the
         /// game is not out yet; a world is made again).</summary>
@@ -961,6 +973,18 @@ namespace Hearth.Voxels
 
         static uint SeedHash(float2 seedOffset) => math.hash(math.asuint(seedOffset));
 
+        /// <summary>H4-1: o vão profundo de uma coluna visto como o vão de cima (para as regras de
+        /// estalactite e cogumelo valerem lá também).</summary>
+        public static TerrainColumn DeepAsCave(in TerrainColumn column)
+        {
+            TerrainColumn deep = column;
+            deep.CaveFloor = column.DeepFloor;
+            deep.CaveHeight = column.DeepHeight;
+            deep.CaveWaterTop = column.DeepWaterTop;
+            deep.CaveKind = column.DeepKind;
+            return deep;
+        }
+
         /// <summary>Could a clump of cave mushrooms grow in this column (if it has a cave)? About one
         /// column in twenty, so every cave has some.</summary>
         public static bool MushroomColumn(int x, int z, float2 seedOffset) =>
@@ -1330,8 +1354,18 @@ namespace Hearth.Voxels
 
             const bool mountains = true;
             int rockyFrom = MountainRockFrom;
+            // H4-1: a camada profunda, só no relevo natural.
+            int deepFloor = 0, deepHeight = 0, deepWater = int.MinValue, deepHall = -1;
+            byte deepKind = 0;
+            if (TerrainStyles.UsesNaturalLevels(ctx.Map.Style))
+                DeepKarst.Carve(p, ctx, surface, ref deepFloor, ref deepHeight, ref deepWater, ref deepKind, ref deepHall);
             return new TerrainColumn
             {
+                DeepFloor = deepFloor,
+                DeepHeight = deepHeight,
+                DeepWaterTop = deepHeight > 0 ? math.min(deepWater, deepFloor + deepHeight - 1) : int.MinValue,
+                DeepKind = deepHeight > 0 ? deepKind : (byte)0,
+                DeepHall = deepHeight > 0 ? deepHall : -1,
                 Surface = surface,
                 Biome = biome,
                 Fine = mountains,
@@ -1422,6 +1456,8 @@ namespace Hearth.Voxels
             if (y > column.Surface) return BlockIds.Air; // water, if any, lives in the water layer
             if (column.HasCave && y > column.CaveFloor && y <= column.CaveFloor + column.CaveHeight)
                 return BlockIds.Air;
+            if (column.HasDeep && column.InDeep(y))
+                return BlockIds.Air;
             if (y == column.Surface) return TopBlock(column);
             if (column.Boulder && y > column.Surface - 3) return BlockIds.Stone;
             if (!column.Rocky && y >= column.Surface - SoilDepth)
@@ -1472,6 +1508,7 @@ namespace Hearth.Voxels
             {
                 TerrainColumn column = columns[x + z * size.x];
                 int rock = LooseRockHeight(origin.x + x, origin.z + z, column, ctx.SeedOffset);
+                bool deepProps = ctx.Map.DeepPropColumns.IsCreated && ctx.Map.DeepPropColumns.Contains(new int2(origin.x + x, origin.z + z));
                 for (int y = 0; y < size.y; y++)
                 {
                     int i = VoxelMath.LocalIndex(new int3(x, y, z), size);
@@ -1484,6 +1521,16 @@ namespace Hearth.Voxels
                     if (block == BlockIds.Air && column.HasCave && v.y == column.CaveFloor + 1 && !column.HasCaveWater
                         && TryMushroom(v.x, v.z, column, ctx.SeedOffset, out _))
                         block = BlockIds.Mushroom;
+                    if (block == BlockIds.Air && column.HasDeep && column.InDeep(v.y))
+                    {
+                        // A camada profunda tem as mesmas estalactites e cogumelos comuns.
+                        TerrainColumn deep = DeepAsCave(column);
+                        block = Speleothem(v, deep, ctx.SeedOffset);
+                        if (block == BlockIds.Air && v.y == deep.CaveFloor + 1 && !deep.HasCaveWater && TryMushroom(v.x, v.z, deep, ctx.SeedOffset, out _))
+                            block = BlockIds.Mushroom;
+                    }
+                    if (deepProps && ctx.Map.DeepProps.TryGetValue(v, out ushort prop))
+                        block = prop;
                     if (block == BlockIds.Air && v.y > column.Surface && !column.HasWater)
                     {
                         for (int t = 0; t < trees.Length && block == BlockIds.Air; t++)
@@ -1496,6 +1543,8 @@ namespace Hearth.Voxels
                     cells[i] = new VoxelCell(block);
                     byte amount = block == BlockIds.Air ? WaterAt(v.y, column) : (byte)0;
                     if (block == BlockIds.Air && column.HasCaveWater && v.y > column.CaveFloor && v.y <= column.CaveWaterTop)
+                        amount = Water.Max;
+                    if (block == BlockIds.Air && column.HasDeepWater && v.y > column.DeepFloor && v.y <= column.DeepWaterTop)
                         amount = Water.Max;
                     water[i] = new WaterCell { Amount = amount };
                     anyWater |= amount > 0;

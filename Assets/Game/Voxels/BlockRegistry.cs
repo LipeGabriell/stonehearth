@@ -147,6 +147,20 @@ namespace Hearth.Voxels
                 Side = new Color32(112, 150, 82, 255), // berries are drawn over it as little props
                 Bottom = new Color32(96, 132, 70, 255),
             };
+            // H4-1: cristal claro e frio (brilha: o desenho o deixa sempre aceso), cogumelo luminoso
+            // azul-esverdeado, o ninho de terra escura, e a ruína em tijolo escuro com musgo.
+            blocks[BlockIds.Crystal] = Solid(new Color32(170, 226, 236, 255), new Color32(128, 198, 220, 255), new Color32(96, 162, 196, 255));
+            blocks[BlockIds.GlowMushroom] = new BlockDefinition
+            {
+                Flags = BlockDefinition.OpaqueFlag, // desenhado como bloco; não atrapalha o passo
+                Top = new Color32(120, 232, 206, 255),
+                Side = new Color32(84, 196, 184, 255),
+                Bottom = new Color32(206, 220, 196, 255),
+            };
+            blocks[BlockIds.Nest] = Solid(new Color32(92, 74, 62, 255), new Color32(78, 62, 54, 255), new Color32(64, 52, 46, 255));
+            blocks[BlockIds.MossyBrick] = Solid(new Color32(104, 128, 92, 255), new Color32(110, 116, 112, 255), new Color32(96, 96, 104, 255));
+            blocks[BlockIds.RuinDoor] = Solid(new Color32(96, 92, 100, 255), new Color32(84, 80, 92, 255), new Color32(72, 70, 80, 255));
+            blocks[BlockIds.AncientChest] = Solid(new Color32(150, 124, 76, 255), new Color32(120, 96, 60, 255), new Color32(96, 78, 50, 255));
             blocks[BlockIds.Farmland] = Solid(new Color32(132, 96, 66, 255), new Color32(122, 92, 64, 255), new Color32(122, 92, 64, 255));
             blocks[BlockIds.Ladder] = new BlockDefinition
             {

@@ -14,7 +14,7 @@ namespace Hearth.Village
         public static float PerDay(Item item) => item switch
         {
             // Raw food goes fast (as in Stonehearth); prepared food keeps much longer.
-            Item.Fish or Item.Meat => 0.34f,
+            Item.Fish or Item.Meat or Item.BlindFish => 0.34f,
             Item.Berries or Item.Mushroom => 0.25f,
             Item.Apple or Item.Orange or Item.Egg => 0.2f,
             Item.Carrot or Item.Turnip or Item.Corn => 0.1f,

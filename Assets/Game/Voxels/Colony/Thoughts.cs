@@ -78,6 +78,10 @@ namespace Hearth.Village
         LostAnAnimal = 53,
         /// <summary>Left an outpost for hunger (H2-1).</summary>
         StarvedAtPost = 54,
+        /// <summary>H4-1: na caverna, fora do claro (estado).</summary>
+        InTheDark = 55,
+        /// <summary>H4-1: passou por uma relíquia exposta num pedestal (uma vez por dia).</summary>
+        SawARelic = 56,
     }
 
     /// <summary>
@@ -160,6 +164,8 @@ namespace Hearth.Village
             ThoughtKind.AnimalTaken => "Levaram um animal querido",
             ThoughtKind.LostAnAnimal => "Perdemos um animal querido",
             ThoughtKind.StarvedAtPost => "Passei fome no posto",
+            ThoughtKind.InTheDark => "No escuro",
+            ThoughtKind.SawARelic => "Vi uma relíquia",
             _ => "",
         };
 
@@ -193,6 +199,8 @@ namespace Hearth.Village
             ThoughtKind.FarFromFriend or ThoughtKind.LostAFriend => "Sinto falta de um amigo.",
             ThoughtKind.FarFromFamily => "Queria estar com a minha família.",
             ThoughtKind.FamilyMourning => "A casa ficou vazia.",
+            ThoughtKind.InTheDark => "Não se enxerga nada lá embaixo.",
+            ThoughtKind.SawARelic => "Que coisa antiga aquela do pedestal!",
             _ => "Dia tranquilo na vila.",
         };
 
@@ -253,6 +261,8 @@ namespace Hearth.Village
             ThoughtKind.AnimalTaken => HerdRules.AnimalTakenMood,
             ThoughtKind.LostAnAnimal => HerdRules.LostAnimalMood,
             ThoughtKind.StarvedAtPost => OutpostRules.StarvedAtPostMood,
+            ThoughtKind.InTheDark => -5,
+            ThoughtKind.SawARelic => 3,
             _ => 0,
         };
 
@@ -284,6 +294,7 @@ namespace Hearth.Village
             ThoughtKind.TookInAChild => FamilyRules.TookInAChildDays,
             ThoughtKind.AnimalTaken or ThoughtKind.LostAnAnimal => HerdRules.GoneThoughtDays,
             ThoughtKind.StarvedAtPost => OutpostRules.StarvedAtPostDays,
+            ThoughtKind.SawARelic => 1f,
             _ => 0f,
         };
 

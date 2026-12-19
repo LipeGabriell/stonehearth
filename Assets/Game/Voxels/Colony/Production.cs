@@ -26,6 +26,8 @@ namespace Hearth.Village
         /// <summary>Forged (Smithing): made at the anvil with a forge near it, the metal heated in
         /// the forge, shaped on the anvil and quenched in the forge's water.</summary>
         public bool Forged;
+        /// <summary>H4-1: a tábua de ruína que libera a receita (None: nenhuma).</summary>
+        public Knowledge Knowledge;
     }
 
     public static class Recipes
@@ -161,11 +163,20 @@ namespace Hearth.Village
             // EXTRA-1: cheese keeps the milk; the plough is for an ox.
             new RecipeDef { Name = "Queijo", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Milk, N1 = HerdRules.CheeseMilk, Out = Item.Cheese, OutCount = 1, Seconds = 10f },
             new RecipeDef { Name = "Arado", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 3, In2 = Item.IronBar, N2 = 1, Out = Item.Plough, OutCount = 1, Seconds = 14f },
+            // H4-1: a prata e o ouro fundidos como o ferro; o que as tábuas das ruínas liberam; o pedestal.
+            new RecipeDef { Name = "Barra de prata", Profession = Profession.Smith, Station = PartKind.Smelter, In1 = Item.SilverOre, N1 = 2, In2 = Item.Log, N2 = 1, Out = Item.SilverBar, OutCount = 1, Seconds = 12f },
+            new RecipeDef { Name = "Barra de ouro", Profession = Profession.Smith, Station = PartKind.Smelter, In1 = Item.GoldOre, N1 = 2, In2 = Item.Log, N2 = 1, Out = Item.GoldBar, OutCount = 1, Seconds = 12f },
+            new RecipeDef { Name = "Pedestal", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.StoneBrick, N1 = 4, Out = Item.Pedestal, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Lampião de cristal", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Crystal, N1 = 1, In2 = Item.Stone, N2 = 2, Out = Item.CrystalLamp, OutCount = 1, Seconds = 14f, Knowledge = Knowledge.Lamp },
+            new RecipeDef { Name = "Lente de cristal", Profession = Profession.SiegeEngineer, Station = PartKind.Workbench, In1 = Item.Crystal, N1 = 2, In2 = Item.IronBar, N2 = 1, Out = Item.CrystalLens, OutCount = 1, Seconds = 16f, Knowledge = Knowledge.Lens },
+            new RecipeDef { Name = "Sino de prata", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.SilverBar, N1 = 4, In2 = Item.Log, N2 = 2, Out = Item.SilverBell, OutCount = 1, Seconds = 20f, Forged = true, Knowledge = Knowledge.Bell },
+            new RecipeDef { Name = "Joia de ouro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.GoldBar, N1 = 2, Out = Item.Jewel, OutCount = 1, Seconds = 16f, Forged = true, Knowledge = Knowledge.Crown },
         };
 
         /// <summary>Is a recipe made in this village (an origin's own recipe only in that origin's)?</summary>
         public static bool ForVillage(EntityManager em, int recipe) =>
-            All[recipe].Origin == 0 || All[recipe].Origin == 1 + (int)ColonyOrigin.Of(em);
+            (All[recipe].Origin == 0 || All[recipe].Origin == 1 + (int)ColonyOrigin.Of(em))
+            && DeepKnowledge.Has(em, All[recipe].Knowledge);
 
         static string LevelWord(int level) => level >= 2 ? "especialista" : "experiente";
 
@@ -174,6 +185,8 @@ namespace Hearth.Village
         public static string Missing(EntityManager em, int recipe)
         {
             RecipeDef r = All[recipe];
+            if (All[recipe].Knowledge != Knowledge.None && !DeepKnowledge.Has(em, All[recipe].Knowledge))
+                return $"pede a {DeepKnowledge.Name(All[recipe].Knowledge).ToLowerInvariant()}, de uma ruína";
             if (!ForVillage(em, recipe)) return "é uma receita de outra origem";
             bool any = false, skilled = false;
             using (var q = em.CreateEntityQuery(typeof(Villager)))

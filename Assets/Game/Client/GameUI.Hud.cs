@@ -597,7 +597,7 @@ namespace Hearth.Client
                     AddGroup("Marcos", new[] { PartKind.VillageHearth, PartKind.Shrine });
                     AddGroup("Praça", new[] { PartKind.Statue, PartKind.Fountain });
                     AddGroup("Móveis", new[] { PartKind.Bed, PartKind.Table, PartKind.Chair, PartKind.Chest, PartKind.Crate, PartKind.Strongbox, PartKind.MarketStall });
-                    AddGroup("Enfeites", new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner });
+                    AddGroup("Enfeites", new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner, PartKind.CrystalLamp, PartKind.Pedestal, PartKind.SilverBell });
                     AddGroup("Engenharia", new[] { PartKind.WaterWheel, PartKind.Windmill, PartKind.Windmill2, PartKind.Windmill3, PartKind.Windmill4, PartKind.Shaft, PartKind.VerticalShaft, PartKind.Gearbox, PartKind.HandCrank, PartKind.ChainSprocket });
                     {
                         // Laying a chain between two sprockets already placed.
@@ -1495,7 +1495,8 @@ namespace Hearth.Client
             if (recipe.N2 > 0) input += $" + {ItemCatalog.CountName(recipe.In2, recipe.N2)}";
             string text = $"{recipe.Name}\n1 lote: {input} → {ItemCatalog.CountName(recipe.Out, recipe.OutCount)}\nTrabalho base: {recipe.Seconds:0.#} s";
             if (recipe.Station == PartKind.Millstone) text += " · até 3× com energia";
-            if (!Recipes.ForVillage(em, index)) text += "\nReceita exclusiva de outra origem.";
+            if (recipe.Knowledge != Knowledge.None && !DeepKnowledge.Has(em, recipe.Knowledge)) text += $"\nPede a {DeepKnowledge.Name(recipe.Knowledge).ToLowerInvariant()}, de uma ruína.";
+            else if (!Recipes.ForVillage(em, index)) text += "\nReceita exclusiva de outra origem.";
             return text;
         }
 

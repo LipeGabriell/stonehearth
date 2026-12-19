@@ -61,6 +61,14 @@ namespace Hearth.Voxels
         [ReadOnly] public NativeArray<CaveTunnel> Tunnels;
         [ReadOnly] public NativeArray<Sinkhole> Sinks;
         [ReadOnly] public NativeParallelMultiHashMap<int, int> KarstAt;
+        /// <summary>H4-1: a camada profunda (DeepKarst): salões, fendas e túneis entre eles; para cada
+        /// célula do mapa o que pode alcançá-la (salões, depois túneis); os blocos fixos dela
+        /// (cristal, cogumelo luminoso, ninho, ruína) e as colunas que têm algum.</summary>
+        [ReadOnly] public NativeArray<DeepHall> DeepHalls;
+        [ReadOnly] public NativeArray<DeepTunnel> DeepTunnels;
+        [ReadOnly] public NativeParallelMultiHashMap<int, int> DeepAt;
+        [ReadOnly] public NativeHashMap<int3, ushort> DeepProps;
+        [ReadOnly] public NativeHashSet<int2> DeepPropColumns;
         public int2 Size;
         /// <summary>Which world edge is the coast: 0 = -x, 1 = +x, 2 = -z, 3 = +z.</summary>
         public int CoastSide;
@@ -352,6 +360,11 @@ namespace Hearth.Voxels
             if (Tunnels.IsCreated) Tunnels.Dispose();
             if (Sinks.IsCreated) Sinks.Dispose();
             if (KarstAt.IsCreated) KarstAt.Dispose();
+            if (DeepHalls.IsCreated) DeepHalls.Dispose();
+            if (DeepTunnels.IsCreated) DeepTunnels.Dispose();
+            if (DeepAt.IsCreated) DeepAt.Dispose();
+            if (DeepProps.IsCreated) DeepProps.Dispose();
+            if (DeepPropColumns.IsCreated) DeepPropColumns.Dispose();
             if (Plan.IsCreated) Plan.Dispose();
         }
     }

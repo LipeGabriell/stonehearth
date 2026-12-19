@@ -56,6 +56,8 @@ namespace Hearth.Voxels.Construction
         Unreachable,
         /// <summary>A tree's trunk stands where the building goes: it waits for it to be felled.</summary>
         TreeInTheWay,
+        /// <summary>H4-1: cristal só sai com picareta de ferro.</summary>
+        NeedsIronPickaxe,
     }
 
     /// <summary>
@@ -114,6 +116,7 @@ namespace Hearth.Voxels.Construction
             BlockReason.NoScaffoldMaterial => "falta tora para andaime",
             BlockReason.Unreachable => "fora de alcance, sem lugar para andaime",
             BlockReason.TreeInTheWay => "uma árvore no caminho: falta cortá-la",
+            BlockReason.NeedsIronPickaxe => "cristal só sai com picareta de ferro",
             _ => "",
         };
     }
@@ -815,6 +818,7 @@ namespace Hearth.Voxels.Construction
                     plan.Add(new PlannedVoxel { Voxel = v, Block = BlockIds.Air, Stage = BuildStage.Foundation });
             }
             PlanCheck check = Submit(em, plan, out site, builders: 0);
+            if (check.Ok) WarnGuarded(em, plan, world);
             plan.Dispose();
             if (check.Ok)
             {
@@ -834,6 +838,7 @@ namespace Hearth.Voxels.Construction
                 if (world.IsStructural(v) && world.Block(v) != BlockIds.Bedrock)
                     plan.Add(new PlannedVoxel { Voxel = v, Block = BlockIds.Air, Stage = BuildStage.Foundation });
             PlanCheck check = Submit(em, plan, out site, builders: 0);
+            if (check.Ok) WarnGuarded(em, plan, world);
             plan.Dispose();
             if (check.Ok)
             {
@@ -842,6 +847,18 @@ namespace Hearth.Voxels.Construction
                 em.SetComponentData(site, s);
             }
             return check;
+        }
+
+        /// <summary>H4-1: a porta de uma ruína marcada para cavar: o aviso de que algo a guarda (a
+        /// sentinela acorda quando ela cede, haja lutadores por perto ou não).</summary>
+        static void WarnGuarded(EntityManager em, NativeList<PlannedVoxel> plan, VoxelReader world)
+        {
+            foreach (PlannedVoxel p in plan)
+                if (world.Block(p.Voxel) == BlockIds.RuinDoor)
+                {
+                    Hearth.Village.ColonyLog.Post(em, "Porta de ruína marcada: algo guarda este lugar.", Hearth.Village.MessageKind.Danger, p.Voxel);
+                    return;
+                }
         }
 
         /// <summary>Is this block marked to be dug out (a miners' site has it still to do)?</summary>

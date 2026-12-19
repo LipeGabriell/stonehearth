@@ -92,8 +92,25 @@ namespace Hearth.Voxels
         /// <summary>Whitewashed plaster between dark beams: timber-framed walls (enxaimel).</summary>
         public const ushort Plaster = 43;
 
-        public const int Count = 44;
+        // H4-1 · cavernas profundas.
+        /// <summary>Cristal: em aglomerados nos salões profundos; brilha; só a picareta de ferro o tira.</summary>
+        public const ushort Crystal = 44;
+        /// <summary>Cogumelo luminoso: junto da água dos lagos profundos; brilha; colhido como o comum.</summary>
+        public const ushort GlowMushroom = 45;
+        /// <summary>O ninho dos rastejantes (2 × 2): destruído a picareta, acaba a reposição.</summary>
+        public const ushort Nest = 46;
+        /// <summary>Tijolo antigo com musgo, das ruínas.</summary>
+        public const ushort MossyBrick = 47;
+        /// <summary>A porta de pedra selada de uma ruína (2 de altura): aberta a picareta, não volta.</summary>
+        public const ushort RuinDoor = 48;
+        /// <summary>A arca antiga de uma ruína: uma relíquia e talvez uma tábua.</summary>
+        public const ushort AncientChest = 49;
+
+        public const int Count = 50;
 
         public static bool IsOre(ushort block) => block >= Coal && block <= Silver;
+
+        /// <summary>H4-1: blocos que dão luz (cristal raio 3, cogumelo luminoso raio 2).</summary>
+        public static bool Glows(ushort block) => block == Crystal || block == GlowMushroom;
     }
 }

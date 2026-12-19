@@ -270,6 +270,8 @@ namespace Hearth.Village
     public struct TownScore
     {
         public int People, Houses, StockValue, Goals, Monuments;
+        /// <summary>H4-1: relíquias expostas em pedestais.</summary>
+        public int Relics;
         public float Mood;
 
         public const int PerPerson = 20, PerHouse = 40, PerGoal = 15, ForMood = 60, StockDivisor = 10, PerMonument = 60;
@@ -280,7 +282,8 @@ namespace Hearth.Village
         public int FromGoals => Goals * PerGoal;
         public int FromMood => (int)math.round(Mood * ForMood);
         public int FromMonuments => Monuments * PerMonument;
-        public int Total => FromPeople + FromHouses + FromStock + FromGoals + FromMood + FromMonuments;
+        public int FromRelics => Relics * CaveRules.PedestalRank;
+        public int Total => FromPeople + FromHouses + FromStock + FromGoals + FromMood + FromMonuments + FromRelics;
 
         public static TownScore Compute(EntityManager em)
         {
@@ -305,6 +308,7 @@ namespace Hearth.Village
                 foreach (Entity e in parts)
                     if (Hearth.Voxels.Mechanics.PartCatalog.IsMonument(em.GetComponentData<Hearth.Voxels.Mechanics.MechanicalPart>(e).Kind)
                         && Hearth.Voxels.Mechanics.MechanicsSystem.IsBuilt(em, e)) score.Monuments++;
+            score.Relics = DeepCaveSystem.RelicsShown(em);
             ColonyStock stock = Colony.Stock(em);
             for (int i = 0; i < ColonyStock.ItemCount; i++)
                 if (ItemCatalog.IsDefined((Item)i)) score.StockValue += stock.Get((Item)i) * ItemCatalog.Value((Item)i);

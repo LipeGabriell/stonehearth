@@ -131,6 +131,10 @@ namespace Hearth.Village
             if (TryTakeProfession(v)) return;
             if (TryUpgradeTool(v, carried, mayMine, mayChop)) return;
             if (TryTakeLantern(v)) return;
+            // H4-1: a vela acabou no escuro: primeiro ao claro; quem entrou sem vela vai buscar uma.
+            if (TryLeaveDark(v)) return;
+            if (carried.Count == 0 && TryTakeCandle(v)) return;
+            if (TryShowRelic(v, carried)) return;
             if (carried.Count > 0)
             {
                 bool material = carried.Item == Item.Log || carried.Item == Item.Stone;
@@ -1093,7 +1097,9 @@ namespace Hearth.Village
             int3 spot = Exploration.RegionOf(task.Target);
             _fishTaken.TryGetValue(spot, out int n);
             _fishTaken[spot] = n + 1;
-            StockpileOps.Drop(EntityManager, Item.Fish, 1, EntityManager.GetComponentData<VillagerBody>(v).Feet);
+            // H4-1: no lago de um salão profundo só há peixe cego.
+            bool blind = DeepHalls.At(DeepHalls.Map(EntityManager), (float3)task.Target + 0.5f) >= 0;
+            StockpileOps.Drop(EntityManager, blind ? Item.BlindFish : Item.Fish, 1, EntityManager.GetComponentData<VillagerBody>(v).Feet);
             Deeds.Add(EntityManager, v, DeedKind.Fished);
             GainExperience(v);
             Finish(v);
@@ -2397,6 +2403,65 @@ namespace Hearth.Village
             return true;
         }
 
+        /// <summary>H4-1: entrou na caverna sem vela (ou a dele acabou): pega uma do estoque, se houver.</summary>
+        bool TryTakeCandle(Entity v)
+        {
+            EntityManager em = EntityManager;
+            if (!em.HasComponent<CandleWanted>(v) || em.HasComponent<Candle>(v)) return false;
+            if (!Available(v, Item.Candle, 1)) return false;
+            Begin(v, new VillagerTask { Kind = TaskKind.TakeProfession, Item = Item.Candle, Count = 1, Index = 4 }, "buscando uma vela");
+            return true;
+        }
+
+        /// <summary>H4-1: sozinho no escuro e a vela acabou: volta ao claro mais perto antes de qualquer tarefa.</summary>
+        bool TryLeaveDark(Entity v)
+        {
+            EntityManager em = EntityManager;
+            if (!em.HasComponent<CandleWanted>(v) || !em.GetComponentData<CandleWanted>(v).Out) return false;
+            em.SetComponentData(v, new CandleWanted());
+            DeepLight light = DeepLight.For(em);
+            if (!light.InTheDark(em, ref _w, v)) return false;
+            int3 feet = em.GetComponentData<VillagerBody>(v).Feet;
+            _leaveStart.Clear();
+            _leaveStart.Add(feet);
+            _leaveRegion.Clear();
+            Nav.Flood(ref _w, _leaveStart, 600, _leaveRegion);
+            int3 best = default;
+            int bestD = int.MaxValue;
+            foreach (int3 c in _leaveRegion)
+            {
+                int d = math.abs(c.x - feet.x) + math.abs(c.y - feet.y) + math.abs(c.z - feet.z);
+                if (d >= bestD || !light.IsLit(em, ref _w, c)) continue;
+                bestD = d;
+                best = c;
+            }
+            if (bestD == int.MaxValue || !StartWalk(v, best)) return false;
+            Begin(v, new VillagerTask { Kind = TaskKind.Wander, Step = 1, Timer = 1f }, "voltando ao claro");
+            return true;
+        }
+
+        readonly List<int3> _leaveStart = new List<int3>(1), _leaveRegion = new List<int3>(600);
+
+        /// <summary>H4-1: um pedestal vazio e uma relíquia no estoque: alguém a leva e a expõe.</summary>
+        bool TryShowRelic(Entity v, in Carrying carried)
+        {
+            EntityManager em = EntityManager;
+            if (carried.Count > 0 && carried.Item != Item.Relic) return false;
+            if (carried.Count == 0 && !Available(v, Item.Relic, 1)) return false;
+            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var parts = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in parts)
+            {
+                MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
+                if (p.Kind != PartKind.Pedestal || em.HasComponent<RelicShown>(e) || !MechanicsSystem.IsBuilt(em, e)) continue;
+                if (!Ours(v, p.Anchor) || Unreachable(p.Anchor) || IsReserved(p.Anchor, v) || !Reserve(p.Anchor, v)) continue;
+                Begin(v, new VillagerTask { Kind = TaskKind.TakeProfession, Item = Item.Relic, Count = 1, Index = 5, Entity = e, Target = p.Anchor,
+                    Step = carried.Count > 0 ? (byte)2 : (byte)0 }, "levando uma relíquia ao pedestal");
+                return true;
+            }
+            return false;
+        }
+
         bool TryUpgradeTool(Entity v, in Carrying carried, bool mayMine, bool mayChop)
         {
             EntityManager em = EntityManager;
@@ -2440,6 +2505,32 @@ namespace Hearth.Village
             return true;
         }
 
+        /// <summary>H4-1: buscar a relíquia, ir ao pedestal e expô-la.</summary>
+        void ShowRelic(Entity v, VillagerTask task)
+        {
+            EntityManager em = EntityManager;
+            if (!em.Exists(task.Entity) || em.HasComponent<RelicShown>(task.Entity)) { Finish(v); return; }
+            if (task.Step <= 1)
+            {
+                if (!Fetch(v, ref task, Item.Relic, 1)) return;
+                Next(v, ref task, 2);
+                return;
+            }
+            if (task.Step == 2)
+            {
+                if (!WalkToWork(v, task.Target)) { Fail(v, task.Target, "sem caminho até o pedestal"); return; }
+                Next(v, ref task, 3, 2f);
+                return;
+            }
+            if (!Work(v, ref task, task.Target)) return;
+            Carrying held = Carried(v);
+            if (held.Item != Item.Relic || held.Count <= 0) { Next(v, ref task, 0); return; }
+            SetCarried(v, held.Item, held.Count - 1);
+            em.AddComponentData(task.Entity, new RelicShown { Look = (byte)(math.hash(task.Target) % CaveRules.RelicLooks) });
+            ColonyLog.Post(em, $"Uma relíquia exposta no pedestal: +{CaveRules.PedestalRank} no rank.", MessageKind.Goal, task.Target, v);
+            Finish(v);
+        }
+
         void DoTakeProfession(Entity v, VillagerTask task)
         {
             EntityManager em = EntityManager;
@@ -2452,7 +2543,22 @@ namespace Hearth.Village
                     return;
                 }
             }
+            if (task.Index == 5)
+            {
+                ShowRelic(v, task);
+                return;
+            }
             if (!Fetch(v, ref task, task.Item, 1)) return;
+            if (task.Index == 4)
+            {
+                // H4-1: a vela, para a caverna; acesa só lá dentro (DeepCaveSystem).
+                em.AddComponentData(v, new Candle { Left = CaveRules.CandleDays });
+                if (em.HasComponent<CandleWanted>(v)) em.RemoveComponent<CandleWanted>(v);
+                Carrying candle = Carried(v);
+                SetCarried(v, candle.Item, candle.Count - 1);
+                Finish(v);
+                return;
+            }
             if (task.Index == 3)
             {
                 var guard = em.GetComponentData<Villager>(v);
@@ -3341,6 +3447,12 @@ namespace Hearth.Village
                     foreach (var (index, spots) in _candidates)
                     {
                         int3 voxel = tasks[index].Voxel;
+                        // H4-1: cristal só com picareta de ferro; o bloco diz o motivo.
+                        if (CaveRules.NeedsIronPickaxe(_construction.CurrentBlock(voxel)) && !HasIronPickaxe(v))
+                        {
+                            _construction.ReportBlocked(site, BlockReason.NeedsIronPickaxe, voxel);
+                            continue;
+                        }
                         if (Unreachable(voxel) || !spots.Contains(end) || !Reserve(voxel, v)) continue;
                         Begin(v, new VillagerTask { Kind = TaskKind.Mine, Entity = site, Index = index, Target = voxel, Block = BlockIds.Air, Step = 2 }, "escavando");
                         return true;
@@ -3386,7 +3498,11 @@ namespace Hearth.Village
                     Fail(v, task.Target, "não alcança a obra");
                     return;
                 }
-                Next(v, ref task, 3, task.Kind == TaskKind.Mine ? 2.5f : 1.2f);
+                float seconds = task.Kind == TaskKind.Mine ? 2.5f : 1.2f;
+                // H4-1: a porta da ruína e o ninho levam o tempo deles a picareta.
+                if (task.Kind == TaskKind.Mine && CaveRules.MineSeconds(_construction.CurrentBlock(task.Target)) > 0f)
+                    seconds = CaveRules.MineSeconds(_construction.CurrentBlock(task.Target));
+                Next(v, ref task, 3, seconds);
                 return;
             }
             int3 delta = task.Target - em.GetComponentData<VillagerBody>(v).Feet;
@@ -3454,12 +3570,16 @@ namespace Hearth.Village
             Finish(v);
         }
 
+        bool HasIronPickaxe(Entity v) =>
+            EntityManager.HasComponent<ToolGrade>(v) && EntityManager.GetComponentData<ToolGrade>(v).IronPickaxe;
+
         public static int BlocksPerDrop(ushort block) => block switch
         {
             BlockIds.Stone or BlockIds.StoneDark or BlockIds.Sandstone or BlockIds.SandstoneDark or BlockIds.Dripstone => BuildCredit.RockPerStone,
             BlockIds.Log => BuildCredit.TrunkPerLog,
             BlockIds.LooseStone => BuildCredit.LoosePerStone,
             BlockIds.Clay => 1,
+            BlockIds.Crystal => 1,
             _ => BlockIds.IsOre(block) ? 4 : BuildCredit.BlocksPerResource,
         };
 
@@ -3474,6 +3594,9 @@ namespace Hearth.Village
             BlockIds.Clay or BlockIds.Plaster => Item.Clay,
             BlockIds.Thatch => Item.Grain,
             BlockIds.ClayBrick => Item.ClayBrick,
+            // H4-1: um bloco de cristal dá um cristal; o tijolo antigo, pedra escura.
+            BlockIds.Crystal => Item.Crystal,
+            BlockIds.MossyBrick => Item.DarkStone,
             BlockIds.Log or BlockIds.Planks or BlockIds.RoofTiles or BlockIds.DarkWood => Item.Log,
             _ => null,
         };
@@ -3614,7 +3737,7 @@ namespace Hearth.Village
                 HarvestOrder o = orders[i];
                 if (o.Kind != kind) continue;
                 ushort block = _w.Block(o.Voxel);
-                bool present = kind == HarvestKind.Bush ? block == BlockIds.BerryBush || block == BlockIds.Mushroom : block == BlockIds.Log;
+                bool present = kind == HarvestKind.Bush ? block == BlockIds.BerryBush || block == BlockIds.Mushroom || block == BlockIds.GlowMushroom : block == BlockIds.Log;
                 if (present && kind == HarvestKind.Fruit) present = HasRipeFruit(o.Voxel);
                 if (!present && _w.IsLoaded(o.Voxel))
                 {
@@ -3665,6 +3788,12 @@ namespace Hearth.Village
                 {
                     edits.Add(new VoxelEditRequest { Voxel = task.Target, Block = BlockIds.Air });
                     StockpileOps.Drop(em, Item.Mushroom, 1, feet);
+                }
+                else if (_w.Block(task.Target) == BlockIds.GlowMushroom)
+                {
+                    // H4-1: colhido como o comum; não é comida, é ingrediente.
+                    edits.Add(new VoxelEditRequest { Voxel = task.Target, Block = BlockIds.Air });
+                    StockpileOps.Drop(em, Item.GlowMushroom, 1, feet);
                 }
                 else if (_w.Block(task.Target) == BlockIds.Log)
                 {
