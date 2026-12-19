@@ -142,6 +142,8 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | EXTRA-1 | Quanto pesa macho e fêmea? | Três regras: cria só com casal, um macho para até 6 fêmeas, ovo e leite só da fêmea. |
 | EXTRA-1 | Fauna selvagem tem sexo por bicho? | Não: uma parte de fêmeas por região; a aparência é sorteada. "Poupar fêmeas" age nessa conta. |
 | EXTRA-1 | Lobo de guarda come e morre? | Sim: 1 carne por dia, e pode morrer lutando. |
+| BASE-2 | Como o grupo a pé atravessa paredão? | Decidido em 18/12: constrói escada de verdade com a madeira que leva (1 tora por 4 blocos), e a escada fica. |
+| BASE-4 | O vale que liga o pântano ao mar fica? | Decidido em 18/12: fica. |
 | H1-1 | O primeiro ataque continua vindo por volta do dia 2 ou 3 para quem não faz nada? | Sim: o Alerta sobe sozinho um pouco por dia. |
 
 ## Ideias anotadas, ainda sem especificação

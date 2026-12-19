@@ -44,6 +44,21 @@ A rota usa o planejador da carroça com perfil a pé: sobe e desce 2 (`Character
 
 Se origem e destino estão na mesma área viva, não há viagem: é uma caminhada comum.
 
+### Paredões: o grupo constrói com o que leva
+
+Decidido pelo Felipe em 18/12, depois de a implementação mostrar que, no relevo Natural, a rota a pé com subida de 2 muitas vezes não existe: **o grupo usa recurso da caravana para construir a passagem.**
+
+- **A rota a pé pode cruzar paredão.** O planejador aceita subir ou descer mais de 2 blocos, marcando ali um **trecho de escada** com a altura em blocos. Prefere sempre a rota sem escada; entre rotas com escada, a de menos blocos de escada, desde que o desvio não passe de 3 vezes a distância.
+- **Escada de verdade.** O trecho é feito com o bloco de escada que já existe (`Ladder`), posto de cima para baixo ou de baixo para cima conforme o lado de chegada, e **fica no mundo** depois: a segunda viagem pelo mesmo caminho não gasta nada, e qualquer um a usa.
+- **Custo:** 1 tora a cada 4 blocos de escada, arredondando para cima (`TravelRules.LadderBlocksPerLog`). 4 s de trabalho por bloco, divididos entre os membros de pé.
+- **De onde vem a madeira:** do que o grupo leva. Antes de partir, o grupo calcula as toras que a rota pede e as pega no estoque do assentamento de saída: na carroça, se viaja com uma (H2-2), senão na mão dos membros (uma pilha por membro que não leva outra coisa). Achando toras caídas ou pilha de estoque do jogador no ponto, usa essas primeiro.
+- **Sem madeira que chegue:** o grupo não parte, e o motivo diz quanto falta ("faltam 3 toras para a escada"). Se a madeira acaba no caminho (rota refeita, carga roubada), o grupo para ali, avisa, e volta depois de meio dia, como em caminho cortado.
+- **Área não carregada:** a escada é gravada como edição do mundo (o mesmo caminho das edições em área descarregada) e aparece quando alguém olha.
+- **Carroça não sobe escada.** Para ela continuam valendo os degraus de terra, a rampa e a ponte de H2-2. Um grupo com carroça planeja pela rota da carroça; a regra da escada é para quem vai a pé.
+- **Orcs** não constroem: escalam (regra provisória de H1-1), gastando tempo por bloco.
+- **Vizinhos** (mercador, guardas, enviado, bando de guerra): usam as escadas que existem e, na falta, constroem pela mesma regra, sem custo visível para o jogador.
+- **Água funda** continua sem passagem a pé: pede ponte, passadiço ou vau.
+
 ### O que continua correndo em viagem
 
 - Fome e sono de cada um correm no ritmo normal, mas o grupo decide junto (decidido em 18/12):
