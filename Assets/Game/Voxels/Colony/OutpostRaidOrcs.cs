@@ -182,6 +182,8 @@ namespace Hearth.Village
                 }
             }
             if (b.Leaving) return true;
+            // O chão do posto ainda carregando (logo depois de carregar o jogo): nada se conta ainda.
+            if (!VoxelReader.Create(em).IsLoaded(p.Site)) return true;
             bool lostHalf = band.Count * 2 <= b.Start;
             bool loaded = _postOrcs.Count > 0;
             foreach (Entity e in _postOrcs)

@@ -71,6 +71,10 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | H4-2 alquimia | Ficha do aldeão: efeito ativo com o tempo que resta, "Dar poção" | Uma faixa na aba Agora: o efeito com as horas que restam, a ressaca, a dose que leva, e um botão "Dar …" por poção no estoque (dica: o que ela dá) |
 | H4-2 alquimia | Janela de grupo: poções levadas (uma linha por poção, com a quantidade) | Nada: o grupo não tem janela de carga; só os lutadores levam a cura pela regra (vale também no encontro e no ataque ao acampamento) |
 | H4-2 adubo | Marcar canteiro para o adubo | Botão "Adubar: sim/não" e "N de M adubados" na janela do campo |
+| H2-4 posto atacado | Escolha de quem vai no reforço e na retomada (lista dos lutadores com vida, arma e o motivo de quem não pode) | Na ficha do posto (janela Postos): um botão "Mandar reforço" (posto de pé) ou "Retomar" (posto tomado) que manda todos os lutadores de fora do posto em condição; quem não pode aparece com o motivo na dica do botão; a chave "Ficam como moradores" ao lado de Retomar |
+| H2-4 posto atacado | Botões "Ir ao local" e "Mandar reforço" dentro do aviso de ataque | O aviso vai ao diário com pausa e com o lugar (clicar leva a câmera); "Mandar reforço" fica na janela Postos |
+| H2-4 posto atacado | Estado do posto em uma palavra no cartão (em paz, descoberto, sob ataque, tomado há N dias) e "esvaziam em N dias" | Chip no cartão da janela Postos e na ficha, com as palavras da especificação (sem mockup próprio) |
+| H2-4 posto atacado | Posto tomado no mapa, com a marca dos orcs e os dias que faltam | Na região do posto, "O" e o número de dias em cor de telha, com a dica "Posto tomado pelos orcs: esvaziam em N dias" |
 
 ## Arte aprovada pelo Felipe em 19/12, a ligar no jogo
 
@@ -129,6 +133,7 @@ Dito pelo Felipe em 19/12: o marco caído está bom; a fogueira não leva chama 
 | H4-2 alquimia | Almofariz, frasco vazio e cheio em sete cores | Silhuetas existentes recoloridas (mão, bolsa, coração) |
 | H4-2 alquimia | Pose de trabalho na bancada, gesto de beber (3 s) | A pose de oficina de sempre; o gesto de comer |
 | H4-2 alquimia | Marca de quem está sob efeito | Dois cubinhos acesos da cor da poção subindo (`Client/AlchemyRenderSystem.cs`) |
+| H2-4 posto atacado | Poste dos orcs no lugar do marco (posto tomado) | Estaca de tora com um bloco escuro em cima, ao lado do marco caído (`OutpostRenderSystem.DrawOrcPole`) |
 
 ## Para olhar com calma
 

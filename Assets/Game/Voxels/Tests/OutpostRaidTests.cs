@@ -100,12 +100,15 @@ namespace Hearth.Voxels.Tests
                 people.Add(v);
             }
             OrcCamp founded = OrcCamps.Founded(CampSpot(campAlong), _w.Now);
-            founded.Alert = alert;
+            founded.Alert = 0f; // sem batedor enquanto o acampamento se ergue
             Em.AddComponentData(Home, founded);
             Defense.SetRules(Em, new DefenseRules { Difficulty = Difficulty.Normal });
             for (int i = 0; i < 800 && !Standing(); i++) { Fed(people); Tick(); }
             Assert.IsTrue(Standing(), $"o acampamento está de pé (construído {CampNow.Built} em {CampNow.Center})");
             NoScout();
+            OrcCamp camp = CampNow;
+            camp.Alert = alert;
+            SetCamp(camp);
             Tick(4);
             Assert.AreEqual(12, PostRaids.Stacks(Em, post), "12 pilhas no posto");
             return post;
@@ -123,6 +126,20 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(OrcPatrols.Party(Em, out Entity e, out PatrolParty p));
             p.ScoutDay = Em.GetComponentData<WorldTime>(Home).Day;
             Em.SetComponentData(e, p);
+        }
+
+        /// <summary>Cada morador de volta ao seu lugar e fechado numa caixa de pedra ali.</summary>
+        void Lock(List<Entity> people, int3[] homes)
+        {
+            for (int i = 0; i < people.Count; i++)
+            {
+                VillagerBody b = Em.GetComponentData<VillagerBody>(people[i]);
+                b.Position = VillagerBody.Centre(homes[i]);
+                Em.SetComponentData(people[i], b);
+                Em.SetComponentData(people[i], new PathState());
+                Box(homes[i]);
+            }
+            Tick(2);
         }
 
         /// <summary>Uma caixa de pedra fechada em volta de quem está ali: "dentro de casa" (teto) e sem saída.</summary>
@@ -167,6 +184,38 @@ namespace Hearth.Voxels.Tests
             foreach (ColonyMessage m in Em.GetBuffer<ColonyMessage>(q.GetSingletonEntity()))
                 if (m.Text.ToString().Contains(part)) { at = m.Time; return true; }
             return false;
+        }
+
+        /// <summary>Como estão o posto, os orcs e as pessoas, para uma falha.</summary>
+        string State(Entity post, List<Entity> people)
+        {
+            Outpost p = Get(post);
+            PostThreat t = PostRaids.Threat(Em, post);
+            var text = new System.Text.StringBuilder($"posto {p.Phase} marco {p.Raise:0.0} site {p.Site} vazio desde {t.EmptySince:0.0} agora {_w.Now:0.0}");
+            using (var q = Em.CreateEntityQuery(typeof(Raider)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in all)
+                {
+                    Raider r = Em.GetComponentData<Raider>(e);
+                    if (math.distance(r.Position.xz, (float2)p.Site.xz) > 80f) continue;
+                    string sees = "";
+                    if (people != null)
+                    {
+                        VoxelReader reader = VoxelReader.Create(Em);
+                        reader.Barred = true;
+                        foreach (Entity v in people)
+                            if (Em.Exists(v)) sees += $"{(Combat.Sees(ref reader, Em.GetComponentData<VillagerBody>(v).Position, r.Position) ? "v" : "x")}{math.distance(Em.GetComponentData<VillagerBody>(v).Position, r.Position):0.0}";
+                    }
+                    text.Append($" | orc {r.Kind} {r.State} {r.Position} vida {r.Health:0.0} vê {sees} atordoado {r.StunnedUntil:0} carga {r.LootCount} band {Em.HasComponent<Warband>(e)} posto {Em.HasComponent<PostRaider>(e)} guarda {Em.HasComponent<OrcGarrison>(e)} viagem {Em.HasComponent<OnJourney>(e)}/{Em.HasComponent<Travelling>(e)} gate {r.HasGate}");
+                }
+            if (people != null)
+                foreach (Entity v in people)
+                {
+                    if (!Em.Exists(v)) { text.Append(" | morto"); continue; }
+                    VillagerTask task = Em.GetComponentData<VillagerTask>(v);
+                    text.Append($" | {Em.GetComponentData<Villager>(v).Profession} {Em.GetComponentData<VillagerBody>(v).Position} vida {Em.GetComponentData<VillagerNeeds>(v).Health:0.00} caído {Em.HasComponent<KnockedOut>(v)} viagem {Em.HasComponent<OnJourney>(v)}/{Em.HasComponent<Travelling>(v)} tarefa {task.Kind}/{task.Step} '{Em.GetComponentData<VillagerStatus>(v).Text}'");
+                }
+            return text.ToString();
         }
 
         List<Entity> With<T>() where T : unmanaged, IComponentData
@@ -236,7 +285,10 @@ namespace Hearth.Voxels.Tests
             Assert.AreNotEqual(Entity.Null, scout, "o batedor sai");
             Assert.Less(math.distance((float2)Em.GetComponentData<OrcScout>(scout).Spot.xz, (float2)Get(post).Site.xz), PatrolRules.ScoutReach + 4f, "rumo ao posto");
             for (int i = 0; i < 6000 && !PostRaids.Discovered(Em, post); i++) { Fed(people); Tick(); }
-            Assert.IsTrue(PostRaids.Discovered(Em, post), "descoberto quando o batedor volta");
+            string scoutNow = !Em.Exists(scout) ? "morto" : Em.HasComponent<OrcScout>(scout)
+                ? $"spot {Em.GetComponentData<OrcScout>(scout).Spot} olhou {Em.GetComponentData<OrcScout>(scout).Looked} volta {Em.GetComponentData<OrcScout>(scout).Homeward} em {Em.GetComponentData<Raider>(scout).Position} viagem {Em.HasComponent<OnJourney>(scout)}/{Em.HasComponent<Travelling>(scout)}"
+                : $"em casa {Em.HasComponent<AtCamp>(scout)} em {Em.GetComponentData<Raider>(scout).Position}";
+            Assert.IsTrue(PostRaids.Discovered(Em, post), $"descoberto quando o batedor volta: batedor {scoutNow}, totem {CampNow.Center}, " + State(post, people));
             Assert.IsTrue(Logged("descobriram", out _), "aviso no log");
             for (int i = 0; i < 40 && CampNow.Band == BandPhase.None; i++) { Fed(people); Tick(); }
             Assert.AreEqual(BandPhase.Gathering, CampNow.Band, "agora o bando se reúne para o posto");
@@ -301,8 +353,7 @@ namespace Hearth.Voxels.Tests
         {
             int3[] homes = Spread(2);
             Entity post = Setup(100, homes, Profession.Worker, out List<Entity> people);
-            foreach (int3 at in homes) Box(at);
-            Tick(2);
+            Lock(people, homes);
             List<Entity> band = BandAtPost(post, 3);
             var carried = new HashSet<Entity>();
             double arrivedAt = 0;
@@ -313,7 +364,7 @@ namespace Hearth.Voxels.Tests
                 if (arrivedAt == 0 && PostRaids.Band(Em, out PostBand b) && b.Arrived) arrivedAt = _w.Now;
                 foreach (Entity e in band) if (Em.Exists(e) && Em.GetComponentData<Raider>(e).LootCount > 0) carried.Add(e);
             }
-            Assert.AreEqual(OutpostPhase.Taken, Get(post).Phase, "tomado");
+            Assert.AreEqual(OutpostPhase.Taken, Get(post).Phase, "tomado: " + State(post, people));
             Assert.GreaterOrEqual(_w.Now - arrivedAt, OutpostRules.TakeSeconds - 1.0, "depois de um minuto");
             Assert.AreEqual(3, carried.Count, "cada orc levou uma carga");
             Assert.AreEqual(SettlementKind.Taken, Em.GetComponentData<Settlement>(Get(post).Place).Kind, "não é mais do jogador");
@@ -325,7 +376,8 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(1, going);
             foreach (Entity v in people)
             {
-                Assert.IsTrue(Em.HasComponent<OnJourney>(v), "o morador parte para a vila");
+                // Trancados na caixa não acham caminho: voltam a ser da vila assim mesmo.
+                Assert.IsTrue(Em.HasComponent<OnJourney>(v) || Settlements.HomeOf(Em, v) == Settlements.Village(Em), "o morador volta a ser da vila");
                 bool lost = false;
                 foreach (Thought th in Em.GetBuffer<Thought>(v)) lost |= th.Kind == ThoughtKind.LostPost;
                 Assert.IsTrue(lost, "Perdemos o posto");
@@ -446,7 +498,12 @@ namespace Hearth.Voxels.Tests
                 Fed(people);
                 Tick();
             }
-            Assert.AreEqual(OutpostPhase.Founded, Get(post).Phase, "retomado");
+            if (Get(post).Phase != OutpostPhase.Founded)
+            {
+                string before = State(post, guards);
+                Tick(8);
+                Assert.Fail("não retomado: " + before + " || 2 s depois: " + State(post, guards));
+            }
             Assert.AreEqual(SettlementKind.Outpost, Em.GetComponentData<Settlement>(Get(post).Place).Kind);
             Assert.AreEqual(0, PostRaids.Garrison(Em, Get(post).Site).Count, "sem guarnição");
             Assert.AreEqual(logs, Settlements.Stock(Em, Get(post).Place).Get(Item.Log), "o estoque que sobrou");
@@ -560,19 +617,18 @@ namespace Hearth.Voxels.Tests
                     post = Load(Save());
                     Assert.IsTrue(PostRaids.Band(Em, out PostBand b) && b.Site.Equals(site), "o bando ao posto");
                     Assert.AreEqual(3, With<PostRaider>().Count, "os orcs dele");
-                    using (var q = Em.CreateEntityQuery(typeof(TravelGroup))) Assert.AreEqual(1, q.CalculateEntityCount(), "na estrada");
+                    foreach (Entity e in With<PostRaider>()) Assert.IsTrue(Em.HasComponent<OnJourney>(e), "na estrada");
                     break;
                 }
                 case SavedAt.CountingTheMinute:
                 {
                     int3[] homes = Spread(1);
                     post = Setup(100, homes, Profession.Worker, out people);
-                    Box(homes[0]);
-                    Tick(2);
+                    Lock(people, homes);
                     BandAtPost(post, 3);
                     for (int i = 0; i < 100 * Second && PostRaids.Threat(Em, post).EmptySince <= 0; i++) { Fed(people); Tick(); }
                     double since = PostRaids.Threat(Em, post).EmptySince;
-                    Assert.Greater(since, 0, "a contagem começou");
+                    Assert.Greater(since, 0, "a contagem começou: " + State(post, people));
                     Tick((int)(10 * Second));
                     post = Load(Save());
                     Assert.AreEqual(since, PostRaids.Threat(Em, post).EmptySince, 1e-6, "a contagem de onde estava");
@@ -582,6 +638,7 @@ namespace Hearth.Voxels.Tests
                 case SavedAt.TakenThreeDays:
                 {
                     post = TakenPost(out people, out _);
+                    _w.SetNow(_w.Now + 4 * WorldTime.DayLength);
                     PostThreat t = PostRaids.Threat(Em, post);
                     t.TakenAt = _w.Now - 3 * WorldTime.DayLength;
                     t.FedDay = (int)math.floor(_w.Now / WorldTime.DayLength);
@@ -609,15 +666,16 @@ namespace Hearth.Voxels.Tests
                     post = Load(Save());
                     int relief = 0;
                     using (var q = Em.CreateEntityQuery(typeof(PostRelief)))
-                    using (var all = q.ToComponentDataArray<PostRelief>(Allocator.Temp))
-                        foreach (PostRelief r in all)
+                    using (var all = q.ToEntityArray(Allocator.Temp))
+                        foreach (Entity v in all)
                         {
                             relief++;
+                            PostRelief r = Em.GetComponentData<PostRelief>(v);
                             Assert.IsTrue(r.Site.Equals(site));
                             Assert.IsTrue(r.Stay, "a opção de ficar");
+                            Assert.IsTrue(Em.HasComponent<OnJourney>(v), "em viagem");
                         }
                     Assert.AreEqual(3, relief, "o grupo de retomada");
-                    using (var q = Em.CreateEntityQuery(typeof(TravelGroup))) Assert.AreEqual(1, q.CalculateEntityCount(), "em viagem");
                     break;
                 }
             }

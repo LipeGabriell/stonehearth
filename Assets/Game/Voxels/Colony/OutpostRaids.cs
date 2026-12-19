@@ -172,7 +172,7 @@ namespace Hearth.Village
             ColonyLog.Post(em, $"Os orcs descobriram {Outposts.Name(em, post)}.", MessageKind.Danger, p.Site);
         }
 
-        /// <summary>A patrula voltou tendo olhado esta célula: se é o marco de um posto, ele foi descoberto.</summary>
+        /// <summary>A patrulha voltou tendo olhado esta célula: se é o marco de um posto, ele foi descoberto.</summary>
         public static void DiscoverAt(EntityManager em, int3 cell) => Discover(em, PostAt(em, cell));
 
         /// <summary>Pilhas no estoque do posto (cada uma até OutpostRules.StackSize de um item).</summary>
@@ -314,8 +314,9 @@ namespace Hearth.Village
                 if (em.HasComponent<Captive>(v)) { Settlements.SetHome(em, v, village); continue; }
                 if (em.HasComponent<KnockedOut>(v)) { ToTheCage(em, v, now); Settlements.SetHome(em, v, village); continue; }
                 Thoughts.Add(em, v, ThoughtKind.LostPost, now);
-                if (em.HasComponent<OnJourney>(v)) continue;
-                if (!Outposts.GoHome(em, post, v, out _)) Settlements.SetHome(em, v, village);
+                if (!em.HasComponent<OnJourney>(v)) Outposts.GoHome(em, post, v, out _);
+                // A casa volta a ser a vila já (o posto não é mais de ninguém), mesmo sem caminho agora.
+                Settlements.SetHome(em, v, village);
             }
             // Quem vinha morar no posto dá meia-volta.
             foreach (OutpostTraveller tr in em.GetBuffer<OutpostTraveller>(post, true))
@@ -699,7 +700,7 @@ namespace Hearth.Village
                 SetThreat(em, post, t);
                 return;
             }
-            if (p.Phase != OutpostPhase.Taken) return;
+            if (p.Phase != OutpostPhase.Taken || orcs == 0) return; // sem orc de pé, ninguém está perdendo
             int spent = 0;
             foreach (Entity v in there) if (CampAssaults.Spent(em, v)) spent++;
             if (spent * 2 < there.Count) return;
