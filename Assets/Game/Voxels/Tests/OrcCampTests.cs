@@ -32,14 +32,37 @@ namespace Hearth.Voxels.Tests
 
         void Scale(float timeScale) => Colony.SetClock(Em, new ColonyClock { FixedDeltaTime = TravelWorld.Dt, TimeScale = timeScale });
 
-        /// <summary>The village, and the camp founded at the road's far end, standing with its people.</summary>
+        /// <summary>
+        /// Where the camp goes: on the natural ground beside the road's far end (the road is cut
+        /// level through the hills, so its floor can be far from the ground's height the camp
+        /// looks round), clear of water. Its way to the village may climb down into the cut.
+        /// </summary>
+        int2 CampSpot()
+        {
+            int side = TravelWorld.RoadHalfWidth + CampRules.PalisadeRadius + 1;
+            foreach (int2 offset in new[] { new int2(side, 0), new int2(-side, 0), new int2(side, 6), new int2(-side, 6), new int2(side + 4, 0), new int2(-side - 4, 0) })
+            {
+                int2 at = _w.Far + offset;
+                if (!TerrainGenerator.Column(at.x, at.y, _w.Context).HasWater) return at;
+            }
+            Assert.Fail("no dry ground beside the road's end");
+            return default;
+        }
+
+        /// <summary>The village, and the camp founded beside the road's far end, standing with its people.</summary>
         void Camp(Difficulty difficulty = Difficulty.Normal)
         {
             _w.Village();
-            Em.AddComponentData(Home, OrcCamps.Founded(_w.Far, _w.Now));
+            Em.AddComponentData(Home, OrcCamps.Founded(CampSpot(), _w.Now));
             Defense.SetRules(Em, new DefenseRules { Difficulty = difficulty });
+            WaitForTheCamp();
+        }
+
+        void WaitForTheCamp()
+        {
             for (int i = 0; i < 600 && !Standing(); i++) _w.Tick();
-            Assert.IsTrue(Standing(), "the camp stands, with its people");
+            OrcCamp camp = CampNow;
+            Assert.IsTrue(Standing(), $"the camp stands, with its people (built {camp.Built} at {camp.Center}, {Residents(out bool chief)} of {camp.Warriors} warriors at home, chief {chief})");
         }
 
         bool Standing()
@@ -96,7 +119,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(BandPhase.Out, CampNow.Band, "the band left");
         }
 
-        int2 CampColumn => _w.Column(_w.Far);
+        int2 CampColumn => _w.Column(CampNow.Location);
 
         /// <summary>Only what the camera and the banner keep, and the camp's own area, may be loaded.</summary>
         void NothingLoadedOnTheWay(int tick)
@@ -119,10 +142,9 @@ namespace Hearth.Voxels.Tests
             _w.Village();
             _w.Tick(20);
             Assert.IsFalse(Em.HasComponent<OrcCamp>(Home), "a peaceful world has no camp");
-            Em.AddComponentData(Home, OrcCamps.Founded(_w.Far, WorldTime.StartOfGame.Seconds));
+            Em.AddComponentData(Home, OrcCamps.Founded(CampSpot(), WorldTime.StartOfGame.Seconds));
             Defense.SetRules(Em, new DefenseRules { Difficulty = Difficulty.Normal });
-            for (int i = 0; i < 600 && !Standing(); i++) _w.Tick();
-            Assert.IsTrue(Standing());
+            WaitForTheCamp();
             Assert.AreEqual(CampRules.StartWarriors, CampNow.Warriors);
 
             // A day passes in some hundred frames.
