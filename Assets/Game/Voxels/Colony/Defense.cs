@@ -1578,6 +1578,10 @@ namespace Hearth.Village
             for (int index = 0; index < raiders.Length; index++)
             {
                 Entity e = raiders[index];
+                // A fresh look at the world for each: the one before may have changed it (an orc
+                // home or gone, a route planned on the road) and the reader's cache with it.
+                world = VoxelReader.Create(em);
+                world.Barred = true;
                 Raider r = em.GetComponentData<Raider>(e);
                 float3 before = r.Position;
                 r.Moving = false;

@@ -90,6 +90,15 @@ namespace Hearth.Voxels.Tests
             return OrcPatrols.Out(Em);
         }
 
+        /// <summary>The patrol out of the camp's ring (inside it, it would be home at once).</summary>
+        void AwayFromTheCamp()
+        {
+            float3 totem = VillagerBody.Centre(CampNow.Center);
+            for (int i = 0; i < 400 && OrcPatrols.Out(Em) && math.distance(Leader().xz, totem.xz) < CampRules.PalisadeRadius + 5f; i++) _w.Tick();
+            Assert.IsTrue(OrcPatrols.Out(Em));
+            Assert.GreaterOrEqual(math.distance(Leader().xz, totem.xz), CampRules.PalisadeRadius + 5f, "the patrol left the camp's ring");
+        }
+
         List<Entity> Members() => OrcPatrols.Members(Em);
 
         float3 Leader() => Em.GetComponentData<Raider>(Members()[0]).Position;
@@ -212,7 +221,7 @@ namespace Hearth.Voxels.Tests
         {
             Camp();
             Assert.IsTrue(SendOut());
-            _w.Tick(8);
+            AwayFromTheCamp();
             int3 site = InSight(5f);
             Work(site);
             for (int i = 0; i < 60 && PartyNow.State != PatrolState.Investigating; i++) _w.Tick();
@@ -235,7 +244,7 @@ namespace Hearth.Voxels.Tests
             // A second work, seen by a patrol that is killed before it is home.
             _w.Tick(5);
             Assert.IsTrue(SendOut());
-            _w.Tick(8);
+            AwayFromTheCamp();
             int3 other = InSight(5f);
             Work(other);
             for (int i = 0; i < 60 && PartyNow.State != PatrolState.Investigating; i++) _w.Tick();
@@ -258,7 +267,7 @@ namespace Hearth.Voxels.Tests
         {
             Camp();
             Assert.IsTrue(SendOut());
-            _w.Tick(8);
+            AwayFromTheCamp();
             Entity worker = _w.Villager(InSight(7f));
             for (int i = 0; i < 20 && PartyNow.State != PatrolState.Chasing; i++) _w.Tick();
             Assert.AreEqual(PatrolState.Chasing, PartyNow.State, "a villager alone is chased");
@@ -287,7 +296,7 @@ namespace Hearth.Voxels.Tests
         {
             Camp();
             Assert.IsTrue(SendOut());
-            _w.Tick(8);
+            AwayFromTheCamp();
             int3 at = InSight(6f);
             int2 region = Regions.Of(at.xz);
             Fauna.Set(Em, Home, new FaunaPopulation { Region = region, Deer = 3, Rabbits = 0 });
@@ -393,11 +402,12 @@ namespace Hearth.Voxels.Tests
         {
             Camp(alert: 50f);
             Assert.IsTrue(SendOut());
-            _w.Tick(8);
+            AwayFromTheCamp();
             int3 site = InSight(5f);
-            Work(site);
+            Entity work = Work(site);
             for (int i = 0; i < 60 && PartyNow.State != PatrolState.Investigating; i++) _w.Tick();
             Assert.AreEqual(PatrolState.Investigating, PartyNow.State);
+            Em.DestroyEntity(work); // (a bare outpost does not go through the save; what was seen of it does)
 
             // Each state of the whole patrol, through the save's own record.
             foreach (PatrolState state in System.Enum.GetValues(typeof(PatrolState)))

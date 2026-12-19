@@ -53,7 +53,10 @@ namespace Hearth.Voxels.Tests
         void Camp(Difficulty difficulty = Difficulty.Normal)
         {
             _w.Village();
-            Em.AddComponentData(Home, OrcCamps.Founded(CampSpot(), _w.Now));
+            // Calm: no scout (H1-2) on the road to cross what these tests send along it.
+            OrcCamp founded = OrcCamps.Founded(CampSpot(), _w.Now);
+            founded.Alert = 0f;
+            Em.AddComponentData(Home, founded);
             Defense.SetRules(Em, new DefenseRules { Difficulty = difficulty });
             WaitForTheCamp();
         }

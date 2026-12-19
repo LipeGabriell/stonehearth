@@ -51,8 +51,10 @@ namespace Hearth.Village
         public const float LegSeconds = 60f;
         /// <summary>An orc this near a point is at it.</summary>
         public const float PointReach = 2.5f;
-        /// <summary>Patrol orcs plan their way again this often (seconds).</summary>
+        /// <summary>Patrol orcs plan their way again this often (seconds)...</summary>
         public const float RepathSeconds = 1.5f;
+        /// <summary>...and, having found none, look again after this long.</summary>
+        public const float NoWaySeconds = 5f;
         /// <summary>Alert the patrol brings home when it fell back before fighters.</summary>
         public const float AlertPerRetreat = 5f;
         /// <summary>Meat on an animal of a pen taken as a catch.</summary>
@@ -528,7 +530,6 @@ namespace Hearth.Village
         {
             _points.Clear();
             TravelSystem travel = World.GetExistingSystemManaged<TravelSystem>();
-            VoxelReader world = VoxelReader.Create(EntityManager);
             int3 from = HomeFeet(camp);
             float2 toVillage = math.normalizesafe((float2)(banner.xz - camp.Center.xz), new float2(1, 0));
             float facing = math.atan2(toVillage.y, toVillage.x);
@@ -543,6 +544,8 @@ namespace Hearth.Village
                     float d = _random.NextFloat(PatrolRules.NearestPoint, PatrolRules.Territory);
                     float a = facing + off;
                     int2 xz = camp.Center.xz + (int2)math.round(new float2(math.cos(a), math.sin(a)) * d);
+                    // A fresh reader each time: planning a route runs a job over the same cells.
+                    VoxelReader world = VoxelReader.Create(EntityManager);
                     if (!PointAt(ref world, travel, new int3(xz.x, camp.Center.y, xz.y), from, out int3 cell)) continue;
                     _points.Add((off, cell));
                     break;
@@ -798,7 +801,7 @@ namespace Hearth.Village
             foreach (int3 work in _works)
             {
                 float3 at = VillagerBody.Centre(work);
-                if (math.distance(at, r.Position) > PatrolRules.SightReach || Known(pe, work) || !Combat.Sees(ref world, r.Position, at - new float3(0f, 1f, 0f))) continue;
+                if (math.distance(at, r.Position) > PatrolRules.SightReach || Known(pe, work) || !Combat.Sees(ref world, r.Position, at)) continue;
                 p.State = PatrolState.Investigating;
                 p.Target = work;
                 p.Since = now;
@@ -1001,25 +1004,27 @@ namespace Hearth.Village
         }
 
         /// <summary>
-        /// Walks to a cell (or as near it as can be had: a spot short of it on the way, while the
-        /// ground there is not loaded yet), planning again when the way runs out or the cell moved.
-        /// There: within reach of it.
+        /// Walks to a cell (or, while the ground there is not loaded yet, to a spot short of it on
+        /// the way), planning again when the way runs out or the cell moved. There: within reach of it.
         /// </summary>
         Way Toward(Entity e, ref Raider r, int3 goal, float reach, float dt, double now, ref VoxelReader world)
         {
             DynamicBuffer<RaiderStep> steps = EntityManager.GetBuffer<RaiderStep>(e);
             if (math.distance(r.Position.xz, VillagerBody.Centre(goal).xz) <= reach && math.abs(r.Position.y - goal.y) <= 2.5f) return Way.There;
+            bool loaded = world.IsLoaded(goal);
             bool stale = !r.HasPath || r.Next >= steps.Length
-                || math.distance((float3)steps[steps.Length - 1].Cell, (float3)goal) > reach + 1.5f;
+                || (loaded && math.distance((float3)steps[steps.Length - 1].Cell, (float3)goal) > reach + 1.5f);
             if (stale && now >= r.RepathAt)
             {
                 r.RepathAt = now + PatrolRules.RepathSeconds;
                 _goals.Clear();
                 Nav.WorkSpots(ref world, goal, _goals);
                 _goals.Add(goal);
-                if (!FindPath(r.Feet, ref world, steps, ref r) && !ComeCloser(ref r, goal, steps, ref world))
+                bool found = loaded ? FindPath(r.Feet, ref world, steps, ref r) : ComeCloser(ref r, goal, steps, ref world);
+                if (!found)
                 {
                     r.HasPath = false;
+                    r.RepathAt = now + PatrolRules.NoWaySeconds;
                     return Way.NoWay;
                 }
             }
@@ -1122,6 +1127,8 @@ namespace Hearth.Village
                 return;
             }
             r = em.GetComponentData<Raider>(e);
+            world = VoxelReader.Create(em);
+            world.Barred = true;
             Toward(e, ref r, home, PatrolRules.PointReach, dt, now, ref world);
         }
 
