@@ -223,6 +223,7 @@ namespace Hearth.Village
             if (_moveOrders.Count > 0) ApplyMoveOrders();
             FindContagious(villagers);
             CheckWatch(villagers);
+            MilitiaTick(); // H2-6
             if (_recheck)
             {
                 _recheck = false;

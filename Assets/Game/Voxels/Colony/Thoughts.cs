@@ -86,6 +86,10 @@ namespace Hearth.Village
         LostTheBanner = 57,
         /// <summary>Their outpost was taken by the orcs (H2-4): "Perdemos [posto]".</summary>
         LostPost = 58,
+        /// <summary>H2-6: mais de 4 horas na milícia convocada (renovado a cada hora).</summary>
+        LongVigil = 59,
+        /// <summary>H2-6: a milícia lutou e ninguém do assentamento morreu nem foi levado.</summary>
+        DefendedTheVillage = 60,
     }
 
     /// <summary>
@@ -172,6 +176,8 @@ namespace Hearth.Village
             ThoughtKind.SawARelic => "Vi uma relíquia",
             ThoughtKind.LostTheBanner => "Perdemos o estandarte",
             ThoughtKind.LostPost => "Perdemos o posto",
+            ThoughtKind.LongVigil => "Vigília longa",
+            ThoughtKind.DefendedTheVillage => "Defendi a vila",
             _ => "",
         };
 
@@ -272,6 +278,8 @@ namespace Hearth.Village
             ThoughtKind.SawARelic => 3,
             ThoughtKind.LostTheBanner => Combat.LostBannerMood,
             ThoughtKind.LostPost => OutpostRules.LostPostMood,
+            ThoughtKind.LongVigil => MilitiaRules.LongVigilMood,
+            ThoughtKind.DefendedTheVillage => MilitiaRules.DefendedMood,
             _ => 0,
         };
 
@@ -305,6 +313,8 @@ namespace Hearth.Village
             ThoughtKind.StarvedAtPost => OutpostRules.StarvedAtPostDays,
             ThoughtKind.SawARelic => 1f,
             ThoughtKind.LostPost => OutpostRules.LostPostDays,
+            ThoughtKind.LongVigil => MilitiaRules.LongVigilDays,
+            ThoughtKind.DefendedTheVillage => MilitiaRules.DefendedDays,
             _ => 0f,
         };
 

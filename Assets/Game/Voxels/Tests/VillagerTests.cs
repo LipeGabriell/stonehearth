@@ -1690,7 +1690,7 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void TradeTree_TheCookComesFromTheFarmerOrTheFisher_AndTheBardAndSlingerFromTheWorker()
+        public void TradeTree_TheCookComesFromTheFarmerOrTheFisher_AndTheBardFromTheWorker()
         {
             Assert.IsTrue(Professions.AltParent(Profession.Cook, out Profession alt) && alt == Profession.Fisher);
             Assert.IsFalse(Professions.AltParent(Profession.Archer, out _), "the archer has only the guard");
@@ -1704,12 +1704,10 @@ namespace Hearth.Voxels.Tests
                 "fisher's experience kept from before counts");
 
             Assert.IsNull(Professions.Requirement(Profession.Bard, new Hearth.Village.Villager(), default), "the bard grows from the worker");
-            Assert.IsNull(Professions.Requirement(Profession.Slinger, new Hearth.Village.Villager(), default), "the slinger grows from the worker");
             Assert.IsTrue(Professions.Tool(Profession.Bard, out Item lute) && lute == Item.Lute, "the bard's lute");
-            Assert.IsTrue(Professions.Tool(Profession.Slinger, out Item sling) && sling == Item.Sling, "the slinger's sling");
-            Assert.IsTrue(Professions.Fights(Profession.Slinger) && Combat.Ranged(Profession.Slinger));
-            Assert.Less(Combat.Reach(Profession.Slinger), Combat.Reach(Profession.Archer), "the sling reaches less than the bow");
-            Assert.Greater(Combat.Reach(Profession.Slinger), Combat.Reach(Profession.Guard));
+            // H2-6: a funda é arma de milícia, não ofício; alcança menos que o arco e mais que a espada.
+            Assert.Less(MilitiaRules.SlingReach, Combat.Reach(Profession.Archer), "the sling reaches less than the bow");
+            Assert.Greater(MilitiaRules.SlingReach, Combat.Reach(Profession.Guard));
             Assert.IsFalse(Professions.Fights(Profession.Bard));
         }
 
@@ -2881,7 +2879,7 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(SiegeEngines.Handling(_em, hand), 0, "and learned from the shot");
             EngineCrew fired = _em.GetComponentData<EngineCrew>(ballista);
             Assert.IsTrue(fired.HasShot && math.distance(fired.ShotFrom, fired.ShotTo) > 1f, "the bolt is there to be seen on its way");
-            Assert.AreNotEqual(Profession.SiegeEngineer, _em.GetComponentData<Villager>(hand).Profession, "without changing trade");
+            Assert.AreNotEqual(Profession.Engineer, _em.GetComponentData<Villager>(hand).Profession, "without changing trade");
         }
 
         [Test]
@@ -3214,68 +3212,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(struck, "the guard left the rally point to fight the orc beside the worker");
         }
 
-        [Test]
-        public void AJourney_ComesBackOnTime_WithFinds_AndTheRegionKnown()
-        {
-            Entity c = Villager(new int3(30, Floor, 24), Profession.Cartographer);
-            Assert.IsFalse(Guides.StepDone(_em, 4));
-            Assert.IsFalse(Journeys.Send(_em, Villager(new int3(32, Floor, 24)), out _), "only a cartographer goes");
-            Assert.IsTrue(Journeys.Send(_em, c, out string why), why);
-            Away away = _em.GetComponentData<Away>(c);
-            Entity colony = Colony.Ensure(_em);
-            float food = _em.GetComponentData<VillagerNeeds>(c).Food;
-            for (int i = 0; i < 100; i++) Tick();
-            Assert.IsTrue(_em.HasComponent<Away>(c), "still away");
-            Assert.AreEqual(food, _em.GetComponentData<VillagerNeeds>(c).Food, 1e-5f, "away, they do not eat from the village");
-            Assert.AreEqual(TaskKind.None, _em.GetComponentData<VillagerTask>(c).Kind, "nor work");
-            WorldTime t = _em.GetComponentData<WorldTime>(colony);
-            t.Seconds = away.ReturnAt + 1;
-            _em.SetComponentData(colony, t);
-            Tick();
-            Assert.IsFalse(_em.HasComponent<Away>(c), "back at the set time");
-            Assert.IsTrue(Journeys.Known(_em, colony, away.Region), "the region is on the map now");
-            Assert.IsTrue(Guides.StepDone(_em, 4));
-            Assert.Greater(GroundItems(Item.IronOre) + GroundItems(Item.CopperOre) + GroundItems(Item.Herbs) + GroundItems(Item.Sapling)
-                           + GroundItems(Item.Mushroom) + GroundItems(Item.SilverOre), 0, "with finds");
-        }
-
-        /// <summary>The neighbouring towns are not known at first: a cartographer sent their way
-        /// pushes the known land out that way, three regions a journey, and the town out there is
-        /// met when it is reached (its first trader on the way); one the other way stays unknown.</summary>
-        [Test]
-        public void AnExpedition_ThatWay_MeetsTheTownOutThere_AndNoOther()
-        {
-            Entity c = Villager(new int3(30, Floor, 24), Profession.Cartographer);
-            Entity colony = Colony.Ensure(_em);
-            Entity MakeTown(string name, int2 at)
-            {
-                Entity e = _em.CreateEntity(typeof(Town));
-                var t = new Town { Location = at, Relation = 0.1f, NextTrader = 1e12 };
-                t.Name.CopyFromTruncated(name);
-                _em.SetComponentData(e, t);
-                return e;
-            }
-            Entity east = MakeTown("Leste", new int2(30 + 5 * Regions.Size, 24));
-            Entity west = MakeTown("Oeste", new int2(30 - 5 * Regions.Size, 24));
-            Assert.IsFalse(_em.GetComponentData<Town>(east).Known, "not known at first");
-            int journeys = 0;
-            while (!_em.GetComponentData<Town>(east).Known && journeys < 5)
-            {
-                Assert.IsTrue(Journeys.Send(_em, c, new int2(1, 0), out string why), why);
-                journeys++;
-                Away away = _em.GetComponentData<Away>(c);
-                Assert.AreEqual(new int2(1, 0), away.Toward);
-                WorldTime t = _em.GetComponentData<WorldTime>(colony);
-                t.Seconds = away.ReturnAt + 1;
-                _em.SetComponentData(colony, t);
-                Tick();
-                Assert.IsFalse(_em.HasComponent<Away>(c), "back");
-            }
-            Assert.IsTrue(_em.GetComponentData<Town>(east).Known, $"met after {journeys} journeys east");
-            Assert.LessOrEqual(journeys, 2, "three regions a journey: a town five regions out takes two");
-            Assert.Less(_em.GetComponentData<Town>(east).NextTrader, 1e12, "its first trader is on the way");
-            Assert.IsFalse(_em.GetComponentData<Town>(west).Known, "the town the other way is still unknown");
-        }
+        // H2-6/BASE-4: a expedição viaja de verdade (sem Away): ver ExpeditionTests.
 
         [Test]
         public void AStatue_CostsCoins_CountsForTheTown_AndCheersWhoPassesBy()

@@ -619,7 +619,7 @@ namespace Hearth.Client
                     if (!Em.Exists(AimedEngine) || !Em.HasComponent<MechanicalPart>(AimedEngine)) { SetTool(Tool.Select); break; }
                     if (_hover.Normal.y != 1) break;
                     MechanicalPart engine = Em.GetComponentData<MechanicalPart>(AimedEngine);
-                    bool inRange = SiegeEngines.InRange(engine, feet);
+                    bool inRange = SiegeEngines.InRange(engine, feet, Engineers.Reach(Em, AimedEngine));
                     int r = Mathf.FloorToInt(SiegeEngines.AimRadius);
                     for (int dz = -r; dz <= r; dz++)
                     for (int dx = -r; dx <= r; dx++)

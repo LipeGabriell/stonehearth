@@ -189,6 +189,10 @@ namespace Hearth.Voxels.Construction
         VigorTonic = 128,
         StoneskinPotion = 129,
         Fertilizer = 130,
+        /// <summary>H2-6: a lança de milícia (do carpinteiro), arma de corpo a corpo de quem é convocado.</summary>
+        MilitiaSpear = 131,
+        /// <summary>H2-6: o suporte de armas (peça do carpinteiro), guarda até 4 armas de milícia.</summary>
+        WeaponRack = 132,
         Kiln = 99,
         Anvil = 98,
         Forge = 97,
@@ -373,7 +377,7 @@ namespace Hearth.Voxels.Construction
     public static class ItemCatalog
     {
         /// <summary>The last item of the enum: move it when an item is added at the end.</summary>
-        public const Item Last = Item.Fertilizer;
+        public const Item Last = Item.WeaponRack;
         public const int Count = (int)Last + 1;
         // Slot 1 is reserved for planks in legacy saves.
         public static bool IsDefined(Item item) => (int)item < Count && (int)item != 1;
@@ -517,6 +521,8 @@ namespace Hearth.Voxels.Construction
             Item.VigorTonic => "Tônico de vigor",
             Item.StoneskinPotion => "Pele de pedra",
             Item.Fertilizer => "Adubo alquímico",
+            Item.MilitiaSpear => "Lança de milícia",
+            Item.WeaponRack => "Suporte de armas",
             _ => Missing(item, "?", "nome"),
         };
 
@@ -603,6 +609,8 @@ namespace Hearth.Voxels.Construction
                 Item.VigorTonic => count == 1 ? "tônico de vigor" : "tônicos de vigor",
                 Item.StoneskinPotion => count == 1 ? "pele de pedra" : "doses de pele de pedra",
                 Item.Fertilizer => count == 1 ? "adubo alquímico" : "doses de adubo alquímico",
+                Item.MilitiaSpear => count == 1 ? "lança de milícia" : "lanças de milícia",
+                Item.WeaponRack => count == 1 ? "suporte de armas" : "suportes de armas",
                 Item.AlchemyBench => count == 1 ? "bancada de alquimia" : "bancadas de alquimia",
                 _ => PluralName(item, count),
             };
@@ -747,6 +755,8 @@ namespace Hearth.Voxels.Construction
             Item.VigorTonic => new UnityEngine.Color32(240, 210, 70, 255),
             Item.StoneskinPotion => new UnityEngine.Color32(140, 136, 150, 255),
             Item.Fertilizer => new UnityEngine.Color32(120, 90, 60, 255),
+            Item.MilitiaSpear => new UnityEngine.Color32(150, 112, 72, 255),
+            Item.WeaponRack => new UnityEngine.Color32(140, 100, 64, 255),
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => new UnityEngine.Color32(120, 128, 140, 255),
             _ => Missing(item, new UnityEngine.Color32(255, 0, 255, 255), "cor"),
         };
@@ -873,6 +883,8 @@ namespace Hearth.Voxels.Construction
             Item.VigorTonic => 25,
             Item.StoneskinPotion => 60,
             Item.Fertilizer => 25,
+            Item.MilitiaSpear => 12,
+            Item.WeaponRack => 25,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => 25,
             _ => Missing(item, 1, "valor"),
         };
@@ -912,7 +924,7 @@ namespace Hearth.Voxels.Construction
         /// <summary>Furniture carried as one piece (two fit in a wheelbarrow).</summary>
         public static bool IsFurniture(Item item) =>
             item == Item.Bed || item == Item.Table || item == Item.Chair || item == Item.Chest || item == Item.Crate || item == Item.Workbench ||
-            item is >= Item.Strongbox and <= Item.Smelter || item == Item.CrystalLamp || item == Item.Pedestal || item == Item.SilverBell || item == Item.AlchemyBench;
+            item is >= Item.Strongbox and <= Item.Smelter || item == Item.CrystalLamp || item == Item.Pedestal || item == Item.SilverBell || item == Item.AlchemyBench || item == Item.WeaponRack;
 
         /// <summary>Ore dug out of the rock, as it comes from the mine.</summary>
         public static readonly Item[] Ores = { Item.Coal, Item.CopperOre, Item.IronOre, Item.GoldOre, Item.TinOre, Item.SilverOre };
@@ -947,6 +959,7 @@ namespace Hearth.Voxels.Construction
             Item.CrystalLamp or Item.Pedestal or Item.SilverBell or Item.Relic or Item.Tablet or Item.StoneHeart or Item.CrystalLens => 1,
             Item.SilverBar or Item.GoldBar => 4,
             Item.Cart or Item.Harness or Item.Mortar or Item.AlchemyBench => 1,
+            Item.MilitiaSpear or Item.WeaponRack => 1,
             _ => 10,
         };
     }

@@ -116,6 +116,8 @@ namespace Hearth.Voxels.Mechanics
         SilverBell,
         /// <summary>H4-2: a bancada de alquimia (dois de comprido), só sob teto.</summary>
         AlchemyBench,
+        /// <summary>H2-6: o suporte de armas (um bloco): guarda até 4 armas de milícia.</summary>
+        WeaponRack,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -286,6 +288,7 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Pedestal => "pedestal",
             PartKind.SilverBell => "sino de prata",
             PartKind.AlchemyBench => "bancada de alquimia",
+            PartKind.WeaponRack => "suporte de armas",
             _ => "cadeira",
         };
 
@@ -391,6 +394,7 @@ namespace Hearth.Voxels.Mechanics
                 case PartKind.LampPost: // the pole and its lantern
                 case PartKind.CrystalLamp: // o poste e o cristal no alto
                 case PartKind.SilverBell: // a armação e o sino
+                case PartKind.WeaponRack: // H2-6: o cavalete e as armas em pé
                     cells.Add(int3.zero);
                     cells.Add(new int3(0, 1, 0));
                     break;

@@ -91,6 +91,8 @@ $Cases = switch ($Grupo) {
         'CartHallTests'
         # H4-2: alquimia (frasco, poções, regras de uso, save).
         'AlchemyTests'
+        # H2-6: milícia, engenheiro que monta e expedição em grupo.
+        'MilitiaEngineerExpeditionTests'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'

@@ -88,6 +88,16 @@ namespace Hearth.Village
             if (em.HasComponent<Child>(v)) return false;
             bool warned = Warned;
             bool lasting = em.HasComponent<PotionEffect>(v);
+            // H2-6: a milícia só passa o óleo, e só pela regra "lutadores e milícia".
+            if (!Professions.Fights(villager.Profession))
+            {
+                if (warned && !lasting && Alchemy.Rule(em, Potion.Oil) == PotionRule.FightersAndMilitiaOil && Spare(v, Potion.Oil))
+                {
+                    BeginDrink(v, Potion.Oil, 0, "passando óleo na arma");
+                    return true;
+                }
+                return false;
+            }
             if (warned && Alchemy.Rule(em, Potion.Healing) == PotionRule.FightersCarry && !em.HasComponent<CarriedPotion>(v) && Spare(v, Potion.Healing))
             {
                 BeginDrink(v, Potion.Healing, 2, "pegando uma poção de cura");

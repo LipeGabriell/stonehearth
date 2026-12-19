@@ -169,7 +169,8 @@ namespace Hearth.Village
                 typeof(Carrying), typeof(ExtraLoad), typeof(PathStep), typeof(PathState), typeof(QueuedCraft), typeof(VillagerStatus),
                 typeof(CraftBag), typeof(ProfessionRequest), typeof(Thought), typeof(HaulGear), typeof(VillagerPolicy), typeof(Lunch), typeof(MealMemory), typeof(MealBuff), typeof(Tastes), typeof(MoodHistory), typeof(TradeExperience), typeof(ToolGrade),
                 typeof(VillagerDeed), typeof(VillagerTitles), // deeds are counted mid-task: no adding later
-                typeof(VillagerLife), typeof(Bond)); // H3-4: likewise for ties and marks
+                typeof(VillagerLife), typeof(Bond), // H3-4: likewise for ties and marks
+                typeof(Militiaman)); // H2-6: a marca de milícia
             em.SetName(v, name);
             var fixedName = new FixedString32Bytes();
             fixedName.CopyFromTruncated(name);
@@ -188,6 +189,7 @@ namespace Hearth.Village
             em.SetComponentData(v, new VillagerNeeds { Food = 0.8f, Energy = 0.9f, Mood = 0.6f, Health = 1f });
             em.SetComponentData(v, Tastes.Roll(look ^ 0x9E3779B9u));
             em.SetComponentData(v, new VillagerBody { Position = VillagerBody.Centre(feet), Heading = 0f });
+            Militia.OnArrived(em, v); // H2-6: Coragem alta, já marcado
             return v;
         }
 

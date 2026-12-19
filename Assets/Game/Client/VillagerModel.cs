@@ -61,9 +61,8 @@ namespace Hearth.Client
             Profession.Cartographer => Cozy.Hex(0x806896),
             Profession.Weaver => Cozy.Hex(0x9678AA),
             Profession.Bard => Cozy.Hex(0xB0486C),
-            Profession.Slinger => Cozy.Hex(0x86764E),
             Profession.Tanner => Cozy.Hex(0x7A5638),
-            Profession.SiegeEngineer => Cozy.Hex(0x70645A),
+            Profession.Engineer => Cozy.Hex(0x70645A),
             Profession.Alchemist => Cozy.Hex(0x5C7896),
             _ => Color.clear,
         };
@@ -212,7 +211,6 @@ namespace Hearth.Client
             Profession.Archer => "bow",
             Profession.Healer => "ladle",
             Profession.Weaver => "spindle",
-            Profession.Slinger => "sling",
             Profession.Bard => "lute",
             _ => "mallet",
         };

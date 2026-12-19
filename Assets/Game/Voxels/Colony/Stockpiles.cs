@@ -36,6 +36,7 @@ namespace Hearth.Village
             string reason = PartBusy(em, part, true);
             if (reason != null) return reason;
             var p = em.GetComponentData<MechanicalPart>(part);
+            if (p.Kind == PartKind.WeaponRack) Militia.Spill(em, part); // H2-6: as armas ficam no chão
             var bill = ObjectCosts.For(p.Kind, p.OpeningStyle);
             if (store)
             {

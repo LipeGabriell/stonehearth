@@ -56,6 +56,7 @@ namespace Hearth.Village
                     em.SetComponentData(v, grown);
                     ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} cresceu e já pode trabalhar.", MessageKind.Villager, null, v);
                     Lives.OnGrownUp(em, v);
+                    Militia.OnGrownUp(em, v); // H2-6
                 }
                 else em.SetComponentData(v, c);
             }

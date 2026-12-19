@@ -27,7 +27,7 @@ namespace Hearth.Village
         BeforeDeep,
         /// <summary>Óleo: os lutadores de ofício passam na arma no aviso de ataque.</summary>
         FightersOil,
-        /// <summary>Óleo: os lutadores e a milícia (a milícia ainda não existe: H2-6).</summary>
+        /// <summary>Óleo: os lutadores e a milícia convocada (H2-6).</summary>
         FightersAndMilitiaOil,
         /// <summary>Pele de pedra: lutadores corpo a corpo bebem com o inimigo a 20 blocos.</summary>
         MeleeNear,

@@ -301,6 +301,8 @@ namespace Hearth.Village
             public DeepCaveSave deep = new DeepCaveSave();
             /// <summary>H4-2: as regras de uso e as reservas de cada poção.</summary>
             public AlchemySave alchemy = new AlchemySave();
+            /// <summary>H2-6: milícia (marca, arma, convocação), suportes, montagem das máquinas e expedições.</summary>
+            public H26Save h26 = new H26Save();
         }
 
         public static string Folder => Path.Combine(Application.persistentDataPath, "aconchego");
@@ -406,6 +408,7 @@ namespace Hearth.Village
             };
             dto.outposts = Outposts.Capture(em, settlementOrder);
             dto.postRaids = PostRaids.Capture(em, All(em, typeof(Raider)));
+            dto.h26 = H26Save.Capture(em);
             using (var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState)))
             {
                 if (!stateQuery.IsEmpty)
@@ -1414,6 +1417,7 @@ namespace Hearth.Village
             RestoreAssault(em, colony, dto);
             Banners.Restore(em, dto.bannerState);
             PostRaids.Restore(em, dto.postRaids, raiders);
+            H26Save.Restore(em, dto.h26); // H2-6: depois dos moradores, das peças e dos grupos de viagem
         }
         static List<RaiderDto> RaidersOf(EntityManager em)
         {

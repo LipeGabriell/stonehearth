@@ -89,8 +89,38 @@ namespace Hearth.Client
             int seats = Hearth.Village.SiegeEngines.CrewSize(part.Kind);
             int filled = (crew.Shooter != 0 ? 1 : 0) + (crew.Loader != 0 ? 1 : 0);
             string state = filled < seats ? $"Equipe {filled}/{seats}" : catapult && !crew.HasAim ? "Sem alvo" : "Pronta";
-            ObjectIdentity(Capital(PartCatalog.Name(part.Kind)), SheetIcon("icons/engrenagem"), state, filled < seats || (catapult && !crew.HasAim));
+            // H2-6: montada só pelo Engenheiro; o motivo de bloqueio, a mão do mestre, desmontar e a lente.
+            bool built = MechanicsSystem.IsBuilt(em, engine);
+            string waiting = Hearth.Village.Engineers.Waiting(em, engine);
+            Hearth.Village.EngineBuild eb = Hearth.Village.Engineers.Of(em, engine);
+            if (!built) state = waiting != null ? Capital(waiting) : eb.Progress > 0f ? $"Montando {Mathf.RoundToInt(eb.Progress * 100f)}%" : "Aguardando material";
+            else if (eb.Dismantling) state = waiting != null ? Capital(waiting) : $"Desmontando {Mathf.RoundToInt(eb.DismantleProgress * 100f)}%";
+            ObjectIdentity(Capital(PartCatalog.Name(part.Kind)), SheetIcon("icons/engrenagem"), state, !built || filled < seats || (catapult && !crew.HasAim));
             PartActions(engine);
+            if (built)
+            {
+                int bonus = Mathf.RoundToInt((Hearth.Village.EngineerRules.ReachFactor(eb.MasterLevel) - 1f) * 100f);
+                string by = eb.MasterLevel switch { 3 => "engenheiro mestre", 2 => "engenheiro especialista", 1 => "engenheiro experiente", _ => "engenheiro iniciante" };
+                Add(Cozy.Txt($"Montada por {by}" + (bonus > 0 ? $" (+{bonus}% alcance)" : "") + (eb.Lens ? " · lente de cristal" : "")
+                    + $" · alcance {Hearth.Village.Engineers.Reach(em, engine).ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))}", 13f, Cozy.CremeSuave));
+            }
+            var engineer = Cozy.Row(6);
+            engineer.Add(Cozy.Button(eb.Dismantling ? "Não desmontar" : "Desmontar", () =>
+            {
+                Hearth.Village.Engineers.OrderDismantle(Em, engine, !Hearth.Village.Engineers.Of(Em, engine).Dismantling, out _);
+                if (!Em.Exists(engine)) CloseWindow(); else RenderWindow();
+            }, Cozy.CreamDark, 12f));
+            if (!catapult && built && !eb.Lens && Hearth.Village.DeepKnowledge.Has(em, Hearth.Village.Knowledge.Lens))
+            {
+                Button lens = Cozy.Button(eb.LensOrdered ? "Lente pedida" : "Montar lente", () =>
+                {
+                    if (!Hearth.Village.Engineers.OrderLens(Em, engine, out string why) && ToolController.Instance != null) ToolController.Instance.Message = "Não deu: " + why + ".";
+                    RenderWindow();
+                }, eb.LensOrdered ? Cozy.Honey : Cozy.Sage, 12f);
+                lens.tooltip = $"Alcance +{Mathf.RoundToInt((Hearth.Village.DeepKnowledge.LensReach - 1f) * 100f)}%.";
+                engineer.Add(lens);
+            }
+            Add(engineer);
             if (catapult)
             {
                 var aim = Cozy.Row(6);

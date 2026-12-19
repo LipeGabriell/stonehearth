@@ -910,16 +910,41 @@ namespace Hearth.Client
                 appoint.tooltip = Mayors.Suggest(em) == v ? "A vila sugere este morador pela soma de compaixão e força de vontade. O prefeito melhora o ânimo da vila e facilita a chegada de novos moradores." : "O prefeito melhora o ânimo da vila e reduz de 55% para 50% o ânimo médio necessário para atrair novos moradores.";
                 Action(appoint);
             }
-            // The cartographer's journey beyond the edge.
-            if (villager.Profession == Profession.Cartographer && !em.HasComponent<Away>(v))
+            // H2-6: a expedição em grupo: o cartógrafo parte com quem estiver marcado para ir.
+            bool onTrip = em.HasComponent<OnJourney>(v) || Journeys.PartyOf(em, villager.Id) != Entity.Null;
+            if (villager.Profession == Profession.Cartographer && !onTrip)
             {
-                Button go = Cozy.Btn("Partir em expedição", () =>
+                int going = Journeys.Companions(em, v).Count;
+                Button go = Cozy.Btn(going > 0 ? $"Partir em expedição (+{going})" : "Partir em expedição", () =>
                 {
                     if (!Journeys.Send(Em, self, out string why) && ToolController.Instance != null) ToolController.Instance.Message = "Não deu: " + why + ".";
                     RenderWindow();
                 }, Cozy.BtnKind.Secondary, "icons/mapa", small: true);
-                go.tooltip = $"Vai à região ainda desconhecida mais próxima. Leva {Journeys.Days:0} dias; na volta, traz recursos e revela a região no mapa. Para escolher o rumo, use Cidade › Mapa.";
+                go.tooltip = "Rumo da região desconhecida mais perto; para escolher, Cidade › Mapa. Leva 1 comida por pessoa por dia (com caçador, metade).";
                 Action(go);
+            }
+            else if (villager.Profession != Profession.Cartographer && !em.HasComponent<Child>(v) && !onTrip && !villager.IsTrader)
+            {
+                bool companion = em.HasComponent<ExpeditionCompanion>(v);
+                Item[] finds = JourneyRules.Finds(villager.Profession, out int min, out int max);
+                Button with = Cozy.Btn(companion ? "Vai na expedição" : "Ir na expedição", () => { Journeys.SetCompanion(Em, self, !Em.HasComponent<ExpeditionCompanion>(self)); RenderWindow(); },
+                    companion ? Cozy.BtnKind.Secondary : Cozy.BtnKind.Ghost, "icons/mapa", small: true);
+                with.tooltip = finds == null ? "Enfrenta os perigos da estrada." : finds.Length == 1 ? $"Traz {min}–{ItemCatalog.CountName(finds[0], max)}."
+                    : $"Traz {min}–{max} de {string.Join(", ", System.Array.ConvertAll(finds, f => ItemCatalog.Name(f).ToLowerInvariant()))}.";
+                Action(with);
+            }
+            // H2-6: a marca de milícia.
+            if (!villager.IsTrader && !em.HasComponent<Child>(v))
+            {
+                bool marked = Militia.Of(em, v).Marked;
+                string cannot = Militia.CannotServe(em, v);
+                Button militia = Cozy.Btn(marked ? "Na milícia" : "Milícia", () =>
+                {
+                    if (!Militia.Mark(Em, self, !Militia.Of(Em, self).Marked, out string why) && ToolController.Instance != null) ToolController.Instance.Message = "Não pode: " + why + ".";
+                    RenderWindow();
+                }, marked ? Cozy.BtnKind.Secondary : Cozy.BtnKind.Ghost, "uiicons/espadas", small: true);
+                militia.tooltip = cannot != null ? Capital(cannot) + "." : $"Convocado, pega lança (ataque {MilitiaRules.SpearAttack.ToString("0.#", PtBr)}) ou funda (alcance {MilitiaRules.SlingReach:0}) no suporte e para o trabalho.";
+                if (cannot == null || marked) Action(militia);
             }
             // Retirement, for a specialist.
             if (villager.Retired)

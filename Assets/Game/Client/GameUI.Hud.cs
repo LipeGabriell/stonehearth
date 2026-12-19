@@ -2095,7 +2095,7 @@ namespace Hearth.Client
                 Button button = Cozy.Button(label, () => SendCartographer(em, cartographer, toward), Cozy.CreamDark, 11f);
                 button.style.width = 48;
                 button.style.height = 34;
-                button.tooltip = $"Enviar o cartógrafo para {bearing}. Ele volta em {Journeys.Days:0} dias com o mapa atualizado.";
+                button.tooltip = $"Enviar o cartógrafo (e quem estiver marcado para ir) para {bearing}, até {JourneyRules.RegionsBeyond} regiões além do conhecido.";
                 row.Add(button);
             }
             compass.Add(row);

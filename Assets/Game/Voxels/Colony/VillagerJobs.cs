@@ -69,6 +69,13 @@ namespace Hearth.Village
             bool onDuty = hasRoute && Patrols.OnShift(villager,_time.IsNight);
             bool sleepy = (needs.Energy < VillagerRules.SleepBelow(em, v) ||
                 ((hasRoute ? !onDuty : _time.IsNight || evening) && needs.Energy < 0.9f)) && !Alchemy.Wakeful(em, v); // H4-2: o vigor tira o sono
+            // H2-6: convocado, só come ou dorme na emergência.
+            bool mustered = Militia.Mustered(em, v);
+            if (mustered)
+            {
+                hungry = needs.Food <= MilitiaRules.EmergencyFood;
+                sleepy = needs.Energy <= MilitiaRules.EmergencyEnergy;
+            }
             // A safe point first: what they carry goes to the stock before a meal or a nap, so
             // nothing is left lying about, unless they are starving or exhausted.
             if ((hungry || sleepy) && carried.Count > 0 && !ItemCatalog.IsFood(carried.Item)
@@ -91,9 +98,13 @@ namespace Hearth.Village
             if (TryHelpUpFriend(v)) return;
             // H4-2: a dose que leva, abaixo de 30%; a ordem direta; o que os lutadores pegam no aviso.
             if (TryDrinkCarried(v) || TryOrderedPotion(v)) return;
-            if (Professions.Fights(villager.Profession) && TryArmPotions(v, villager)) return;
+            // H2-6: a milícia convocada vai pegar a arma; dispensada, devolve.
+            if (TryMilitiaDuty(v)) return;
+            bool fighter = Professions.Fights(villager.Profession) || Militia.Fights(em, v);
+            if (fighter && TryArmPotions(v, villager)) return;
             // A raid: fighters defend; with the alert on, everyone else goes under a roof.
-            if (Professions.Fights(villager.Profession) && TryDefend(v)) return;
+            if (fighter && TryDefend(v)) return;
+            if (TryMilitiaHold(v)) return; // armada e sem inimigo: no ponto de reunião até a dispensa
             // Whoever is on an engine's crew goes to it, fighter or not.
             if (TryManEngine(v, villager)) return;
             if (sleepy && TrySleep(v)) return;
@@ -171,12 +182,13 @@ namespace Hearth.Village
             if (mayBuild && (TryBuildObject(v) || TryBuild(v))) return;
             if (TryForage(v)) return;
             if (mayHaul && villager.Profession == Profession.Worker && TryTakeCart(v)) return;
+            if (mayHaul && TryStockRack(v)) return; // H2-6: lanças e fundas aos suportes
             if (mayHaul && TryHaul(v)) return;
             if (mayHaul && TryRestock(v)) return;
             if (TryTendStall(v)) return;
             if (TryGetDown(v)) return;
             if (TryDrill(v, villager)) return;
-            if (villager.Profession == Profession.SiegeEngineer && TryTeach(v)) return;
+            if (villager.Profession == Profession.Engineer && TryTeach(v)) return;
             if (TryTrain(v)) return;
             if (TryLeisure(v)) return;
             Wander(v);
@@ -1191,7 +1203,7 @@ namespace Hearth.Village
         bool TryShelter(Entity v)
         {
             // H2-4: num posto atacado, quem não luta foge para dentro de casa.
-            bool alert = (_defense.Alert || PostAttacked(v)) && !Professions.Fights(EntityManager.GetComponentData<Villager>(v).Profession);
+            bool alert = (_defense.Alert || PostAttacked(v)) && !Combat.Fighter(EntityManager, v) && !Militia.Mustered(EntityManager, v);
             if (!_storm && !alert) return false;
             EntityManager em = EntityManager;
             int3 feet = em.GetComponentData<VillagerBody>(v).Feet;
@@ -1284,7 +1296,7 @@ namespace Hearth.Village
             foreach (var person in people)
             {
                 var who = em.GetComponentData<Villager>(person);
-                if (!Professions.Fights(who.Profession) || who.Retired || !CanDirect(em,person)) continue;
+                if (!(Professions.Fights(who.Profession) || Militia.Fights(em, person)) || who.Retired || !CanDirect(em,person)) continue;
                 // BASE-3/H2-4: um inimigo perto de outro assentamento não chama quem mora longe dele.
                 bool alarm = _raid || _defense.Alert || LocalEnemyFor(person);
                 var task = em.GetComponentData<VillagerTask>(person);
@@ -1397,14 +1409,15 @@ namespace Hearth.Village
             }
             if (target != Entity.Null && EnemyPosition(target,out var targetPosition))
             {
-                float reach = Combat.Ranged(villager.Profession) ? Combat.Reach(villager.Profession) - 1f : Combat.MeleeReach - 0.4f;
+                bool ranged = Combat.RangedOf(em, v, villager.Profession); // H2-6: a funda da milícia também
+                float reach = ranged ? Combat.ReachOf(em, v, villager.Profession, false) - 1f : Combat.MeleeReach - 0.4f;
                 int3 rf = (int3)math.floor(targetPosition);
                 if (math.sqrt(best) > reach)
                 {
                     Nav.WorkSpots(ref _w, rf, _goals);
                     if (_goals.Count == 0 || !StartWalk(v, _goals)) return false;
                 }
-                Begin(v, new VillagerTask { Kind = TaskKind.Defend, Entity = target, Target = rf, Extra = (int3)math.floor(at), Timer = 1.5f }, Combat.Ranged(villager.Profession) ? "atirando" : "defendendo a vila");
+                Begin(v, new VillagerTask { Kind = TaskKind.Defend, Entity = target, Target = rf, Extra = (int3)math.floor(at), Timer = 1.5f }, ranged ? "atirando" : "defendendo a vila");
                 return true;
             }
             // Nobody to fight here: hold (or fall back to) the rally point.
@@ -1439,7 +1452,7 @@ namespace Hearth.Village
             }
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             Profession job = em.GetComponentData<Villager>(v).Profession;
-            float reach = Combat.Ranged(job) ? Combat.Reach(job) - 1f : Combat.MeleeReach - 0.4f;
+            float reach = Combat.RangedOf(em, v, job) ? Combat.ReachOf(em, v, job, false) - 1f : Combat.MeleeReach - 0.4f;
             var defender = em.GetComponentData<Villager>(v);
             if (Patrols.OnShift(defender,_time.IsNight) && Patrols.Assigned(em,defender).Policy == 2 &&
                 math.distance(enemy, (float3)task.Extra) > HoldRadius + 2)
@@ -1473,7 +1486,8 @@ namespace Hearth.Village
             {
                 Face(v, (int3)math.floor(at));
                 var em = EntityManager;
-                float reach = Combat.Reach(em.GetComponentData<Villager>(v).Profession);
+                Villager who = em.GetComponentData<Villager>(v);
+                float reach = Combat.ReachOf(em, v, who.Profession, who.IronSword);
                 if (math.distancesq(em.GetComponentData<VillagerBody>(v).Position, at) > reach * reach)
                 { task.Timer = 0; _think[v] = 0; }
             }
@@ -1671,6 +1685,7 @@ namespace Hearth.Village
                 case TaskKind.DrinkPotion: DoDrinkPotion(v, task); break;
                 case TaskKind.GivePotion: DoGivePotion(v, task); break;
                 case TaskKind.Fertilize: DoFertilize(v, task); break;
+                case TaskKind.Militia: DoMilitia(v, task); break;
                 case TaskKind.TreatPatient: DoTreatPatient(v, task); break;
                 case TaskKind.TreatPen: DoTreatPen(v, task); break;
                 case TaskKind.BringFood: DoBringFood(v, task); break;
@@ -4180,6 +4195,8 @@ namespace Hearth.Village
                 if (Wreckage.Waits(em, o)) continue;
                 int3 anchor = em.GetComponentData<MechanicalPart>(o).Anchor;
                 if (Unreachable(anchor) || !Ours(v, anchor)) continue;
+                // H2-6: máquina de cerco: qualquer um traz o material; montar e consertar, só o Engenheiro.
+                if (SiegeEngines.Is(em.GetComponentData<MechanicalPart>(o).Kind) && b.Have1 >= b.Need1 && b.Have2 >= b.Need2 && !EngineerFree(v)) continue;
                 if (em.GetComponentData<MechanicalPart>(o).Kind == PartKind.MasonBench && b.Have1 == 0)
                 {
                     b.Cost1 = Available(v, Item.MasonBench, 1) ? Item.MasonBench : Item.Stone;
@@ -4199,15 +4216,107 @@ namespace Hearth.Village
                 Begin(v, new VillagerTask { Kind = TaskKind.BuildObject, Entity = o, Target = anchor }, "montando " + PartCatalog.Name(em.GetComponentData<MechanicalPart>(o).Kind));
                 return true;
             }
+            return !urgentOnly && TryEngineerWork(v);
+        }
+
+        /// <summary>H2-6: um Engenheiro livre para obra (tripulando máquina com inimigo à vista, não sai).</summary>
+        bool EngineerFree(Entity v)
+        {
+            EntityManager em = EntityManager;
+            Villager who = em.GetComponentData<Villager>(v);
+            if (who.Profession != Profession.Engineer) return false;
+            if ((_raid || _localEnemies.Count > 0) && SiegeEngines.EngineOf(em, who.Id, out _) != Entity.Null) return false;
+            return true;
+        }
+
+        /// <summary>H2-6: o Engenheiro desmonta a máquina marcada ou monta a lente pedida (Index 1 e 2 da obra).</summary>
+        bool TryEngineerWork(Entity v)
+        {
+            EntityManager em = EntityManager;
+            if (!EngineerFree(v)) return false;
+            using NativeArray<Entity> objects = _objects.ToEntityArray(Allocator.Temp);
+            foreach (Entity o in objects)
+            {
+                if (!em.HasComponent<EngineBuild>(o)) continue;
+                EngineBuild eb = em.GetComponentData<EngineBuild>(o);
+                bool lens = eb.LensOrdered && !eb.Lens && !eb.Dismantling;
+                if (!eb.Dismantling && !lens) continue;
+                if (lens && !Available(v, Item.CrystalLens, 1)) continue;
+                int3 anchor = em.GetComponentData<MechanicalPart>(o).Anchor;
+                if (Unreachable(anchor) || !Ours(v, anchor) || !MechanicsSystem.IsBuilt(em, o)) continue;
+                if (em.HasComponent<ObjectBuild>(o))
+                {
+                    ObjectBuild b = em.GetComponentData<ObjectBuild>(o);
+                    if (b.ReservedBy != Entity.Null && b.ReservedBy != v && em.Exists(b.ReservedBy)) continue;
+                    b.ReservedBy = v;
+                    em.SetComponentData(o, b);
+                }
+                Begin(v, new VillagerTask { Kind = TaskKind.BuildObject, Entity = o, Target = anchor, Index = lens ? 2 : 1, Item = Item.CrystalLens, Count = 1 },
+                    lens ? "montando a lente na balista" : "desmontando a " + PartCatalog.Name(em.GetComponentData<MechanicalPart>(o).Kind));
+                return true;
+            }
             return false;
+        }
+
+        /// <summary>H2-6: desmontar (Index 1) ou montar a lente (Index 2), no lugar, pelo Engenheiro.</summary>
+        void DoEngineerWork(Entity v, VillagerTask task)
+        {
+            EntityManager em = EntityManager;
+            if (!em.Exists(task.Entity) || !em.HasComponent<MechanicalPart>(task.Entity)) { Finish(v); return; }
+            EngineBuild eb = Engineers.Of(em, task.Entity);
+            PartKind kind = em.GetComponentData<MechanicalPart>(task.Entity).Kind;
+            bool lens = task.Index == 2;
+            if (lens ? !eb.LensOrdered || eb.Lens : !eb.Dismantling) { UnreserveObject(task.Entity, v); Finish(v); return; }
+            if (lens && task.Step <= 1)
+            {
+                if (!Fetch(v, ref task, Item.CrystalLens, 1)) return;
+                Next(v, ref task, 2);
+                return;
+            }
+            if (task.Step <= 2)
+            {
+                if (!WalkToStation(v, task.Entity, task.Target)) { UnreserveObject(task.Entity, v); Fail(v, task.Target, "sem caminho até a máquina"); return; }
+                Next(v, ref task, 3);
+                return;
+            }
+            Face(v, StationFacing(v, task.Entity, task.Target));
+            int level = EngineerRules.Rank(em.GetComponentData<Villager>(v).Experience);
+            if (lens)
+            {
+                eb.LensProgress += _dt / EngineerRules.LensSeconds;
+                if (eb.LensProgress < 1f) { Engineers.Set(em, task.Entity, eb); return; }
+                Carrying c = Carried(v);
+                if (c.Item != Item.CrystalLens || c.Count <= 0) { Next(v, ref task, 0); return; }
+                SetCarried(v, c.Item, c.Count - 1);
+                eb.Lens = true;
+                eb.LensOrdered = false;
+                eb.LensProgress = 0f;
+                Engineers.Set(em, task.Entity, eb);
+                GainExperience(v, EngineerRules.LensExperience);
+                UnreserveObject(task.Entity, v);
+                ColonyLog.Post(em, "A lente de cristal foi montada na balista: alcança mais longe.", MessageKind.Work, task.Target, v);
+                Finish(v);
+                return;
+            }
+            eb.DismantleProgress += _dt / (EngineerRules.Seconds(kind, level) * EngineerRules.DismantleShare);
+            Engineers.Set(em, task.Entity, eb);
+            if (eb.DismantleProgress < 1f) return;
+            GainExperience(v, EngineerRules.DismantleExperience);
+            Engineers.Finish(em, task.Entity);
+            Finish(v);
         }
 
         void DoBuildObject(Entity v, VillagerTask task)
         {
             EntityManager em = EntityManager;
             if (!em.Exists(task.Entity)) { Finish(v); return; }
+            if (task.Index != 0) { DoEngineerWork(v, task); return; } // H2-6: desmontar, a lente
             ObjectBuild b = em.GetComponentData<ObjectBuild>(task.Entity);
             if (b.Built) { Finish(v); return; }
+            // H2-6: a máquina de cerco nova é montada pelo Engenheiro, no lugar, pelo tempo dela.
+            bool engine = SiegeEngines.Is(em.GetComponentData<MechanicalPart>(task.Entity).Kind);
+            bool assembly = engine && !em.HasComponent<Broken>(task.Entity);
+            if (task.Step == 5) { Assemble(v, task, b); return; }
             bool needOne = b.Have1 < b.Need1, needTwo = b.Have2 < b.Need2;
             if (task.Step <= 1)
             {
@@ -4242,10 +4351,43 @@ namespace Hearth.Village
                 }
                 em.SetComponentData(task.Entity, b);
                 if (b.Have1 < b.Need1 || b.Have2 < b.Need2) { Next(v, ref task, 0); return; }
+                if (engine && !EngineerFree(v))
+                {
+                    // Trouxe o material: a montagem (ou o conserto) espera o Engenheiro.
+                    UnreserveObject(task.Entity, v);
+                    Finish(v);
+                    return;
+                }
+                if (assembly) { Next(v, ref task, 5); SetStatus(v, "montando a " + PartCatalog.Name(em.GetComponentData<MechanicalPart>(task.Entity).Kind)); return; }
                 Next(v, ref task, 4, 3f);
                 return;
             }
             if (!Work(v, ref task, StationFacing(v, task.Entity, task.Target))) return;
+            if (engine) GainExperience(v, EngineerRules.MendExperience); // H2-6: o conserto da máquina
+            Built(v, task, b);
+        }
+
+        /// <summary>H2-6: o Engenheiro monta a máquina: o progresso fica na peça (outro continua dali);
+        /// cada nível dele tira 10% do tempo; ao fim, a máquina guarda o nível dele.</summary>
+        void Assemble(Entity v, VillagerTask task, ObjectBuild b)
+        {
+            EntityManager em = EntityManager;
+            Face(v, StationFacing(v, task.Entity, task.Target));
+            PartKind kind = em.GetComponentData<MechanicalPart>(task.Entity).Kind;
+            int level = EngineerRules.Rank(em.GetComponentData<Villager>(v).Experience);
+            EngineBuild eb = Engineers.Of(em, task.Entity);
+            eb.Progress += _dt / EngineerRules.Seconds(kind, level);
+            if (eb.Progress < 1f) { Engineers.Set(em, task.Entity, eb); return; }
+            eb.Progress = 1f;
+            eb.MasterLevel = (byte)level;
+            Engineers.Set(em, task.Entity, eb);
+            GainExperience(v, EngineerRules.AssembleExperience);
+            Built(v, task, b);
+        }
+
+        void Built(Entity v, VillagerTask task, ObjectBuild b)
+        {
+            EntityManager em = EntityManager;
             b.Built = true;
             b.ReservedBy = Entity.Null;
             em.SetComponentData(task.Entity, b);
@@ -4272,7 +4414,7 @@ namespace Hearth.Village
 
         void UnreserveObject(Entity o, Entity v)
         {
-            if (!EntityManager.Exists(o)) return;
+            if (!EntityManager.Exists(o) || !EntityManager.HasComponent<ObjectBuild>(o)) return;
             ObjectBuild b = EntityManager.GetComponentData<ObjectBuild>(o);
             if (b.ReservedBy != v) return;
             b.ReservedBy = Entity.Null;

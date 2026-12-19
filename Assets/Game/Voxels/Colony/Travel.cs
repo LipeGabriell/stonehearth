@@ -22,8 +22,9 @@ namespace Hearth.Village
     /// <summary>What the group goes to do there: the village's fighters go to attack the orc camp
     /// (Assault, H1-3) and come home from it (Home); an orc band goes to raid the village (Raid)
     /// and its orcs come home to the camp (Return); a cart takes a delivery to a neighbour (Deliver)
-    /// and a works crew goes to build a ramp, bridge or road (Works), H2-2.</summary>
-    public enum TravelErrand : byte { None, Assault, Raid, Return, Home, Deliver, Works }
+    /// and a works crew goes to build a ramp, bridge or road (Works), H2-2; an expedition goes out to
+    /// explore and comes back (Expedition, H2-6).</summary>
+    public enum TravelErrand : byte { None, Assault, Raid, Return, Home, Deliver, Works, Expedition }
 
     /// <summary>Where a member is: walking (in the world) to where the group joins the road, on
     /// the road (no body in the world), or walking on its own again (arrived, or at a meeting).</summary>
@@ -1313,6 +1314,14 @@ namespace Hearth.Village
             if (lead >= t.Arrive)
             {
                 t.Progress = math.min(t.Progress, t.Arrive);
+                if (t.Errand == TravelErrand.Expedition && !t.Homeward)
+                {
+                    // H2-6: a expedição explora meio dia no destino, na estrada, e volta.
+                    if (Journeys.Explore(em, g, now)) TurnBack(g, ref t, "a vila", config);
+                    em.SetComponentData(g, t);
+                    Place(g, t);
+                    return;
+                }
                 if (cart && CartThere(g, ref t, dt, now, config))
                 {
                     if (!em.Exists(g)) return;
@@ -1337,6 +1346,7 @@ namespace Hearth.Village
                         // It runs into the destination's: this is the arrival.
                         t.Arrive = lead;
                         em.SetComponentData(g, t);
+                        if (t.Errand == TravelErrand.Expedition && !t.Homeward) { Place(g, t); return; } // H2-6: explora antes
                         Arrive(g, t);
                         return;
                     }

@@ -168,12 +168,15 @@ namespace Hearth.Village
     public static class Wreckage
     {
         public static bool Breakable(PartKind kind) =>
-            kind is PartKind.Door or PartKind.Gate or PartKind.Bed or PartKind.Table or PartKind.SideTable or PartKind.Chair;
+            kind is PartKind.Door or PartKind.Gate or PartKind.Bed or PartKind.Table or PartKind.SideTable or PartKind.Chair
+            // H2-6: o suporte de armas (as armas caem no chão) e as máquinas de cerco (só o Engenheiro conserta).
+            or PartKind.WeaponRack or PartKind.Ballista or PartKind.Catapult;
 
         public static bool Break(EntityManager em, Entity part)
         {
             if (!em.Exists(part) || !em.HasComponent<MechanicalPart>(part)) return false;
             if (!Breakable(em.GetComponentData<MechanicalPart>(part).Kind) || !MechanicsSystem.IsBuilt(em, part)) return false;
+            if (em.GetComponentData<MechanicalPart>(part).Kind == PartKind.WeaponRack) Militia.Spill(em, part);
             var mend = new ObjectBuild { Built = false, Cost1 = Item.Log, Need1 = 1 };
             if (em.HasComponent<ObjectBuild>(part)) em.SetComponentData(part, mend);
             else em.AddComponentData(part, mend);
@@ -226,17 +229,29 @@ namespace Hearth.Village
         /// <summary>An orc with a guard (not an archer) this close stops to fight instead of walking on.</summary>
         public const float HoldReach = 2.6f;
         public const float BowReach = 7f;
-        /// <summary>The sling reaches less far than the bow.</summary>
-        public const float SlingReach = 5f;
 
-        /// <summary>Fights from a distance (the bow, the sling) rather than in melee.</summary>
-        public static bool Ranged(Profession p) => p == Profession.Archer || p == Profession.Slinger;
+        /// <summary>Fights from a distance (the bow) rather than in melee. The sling is the militia's (H2-6, MilitiaRules).</summary>
+        public static bool Ranged(Profession p) => p == Profession.Archer;
         /// <summary>The crossbow reaches further than the bow.</summary>
         public const float CrossbowReach = 9f;
 
         /// <summary>How far a fighter of this trade hits from.</summary>
         public static float Reach(Profession p, bool better) => better && p == Profession.Archer ? CrossbowReach : Reach(p);
-        public static float Reach(Profession p) => p == Profession.Archer ? BowReach : p == Profession.Slinger ? SlingReach : MeleeReach;
+        public static float Reach(Profession p) => p == Profession.Archer ? BowReach : MeleeReach;
+
+        /// <summary>H2-6: luta (de ofício, ou miliciano armado e convocado).</summary>
+        public static bool Fighter(EntityManager em, Entity v) =>
+            Professions.Fights(em.GetComponentData<Villager>(v).Profession) || Militia.Fights(em, v);
+
+        /// <summary>H2-6: à distância, alcance e ataque de um lutador: os do ofício, ou os da arma de milícia.</summary>
+        public static bool RangedOf(EntityManager em, Entity v, Profession p) =>
+            Professions.Fights(p) ? Ranged(p) : Militia.Ranged(Militia.Of(em, v).Weapon);
+
+        public static float ReachOf(EntityManager em, Entity v, Profession p, bool better) =>
+            Professions.Fights(p) ? Reach(p, better) : Militia.Reach(Militia.Of(em, v).Weapon);
+
+        public static float AttackOf(EntityManager em, Entity v, Profession p, bool better) =>
+            Professions.Fights(p) ? Attack(p, better) : Militia.Attack(em, v);
 
         /// <summary>The siege engines: how far they reach (the catapult also not too near) and how hard they hit.</summary>
         public static float EngineReach(PartKind kind) => kind == PartKind.Catapult ? 16f : 12f;
@@ -290,7 +305,6 @@ namespace Hearth.Village
             Profession.Guard => ironSword ? 4.5f : 3f,
             Profession.Archer => ironSword ? 2.5f : 2f,
             Profession.Knight => 2f,
-            Profession.Slinger => 1.5f,
             _ => 0f,
         };
 
@@ -352,11 +366,9 @@ namespace Hearth.Village
 
     public static class Defense
     {
-        public static bool FacesThreat(EntityManager em, Entity v)
-        {
-            var who = em.GetComponentData<Villager>(v);
-            return Professions.Fights(who.Profession) || (!em.HasComponent<Child>(v) && who.Stats.Courage >= 50);
-        }
+        /// <summary>Reage ao inimigo em vez de fugir: só quem luta pelo ofício, ou o miliciano armado e
+        /// convocado (H2-6: o civil corajoso não luta mais sozinho).</summary>
+        public static bool FacesThreat(EntityManager em, Entity v) => Combat.Fighter(em, v);
 
         public static bool Guard(EntityManager em, Entity v, double now)
         {
@@ -481,6 +493,7 @@ namespace Hearth.Village
             if (em.HasComponent<KnockedOut>(v) || em.HasComponent<Captive>(v)) return;
             em.AddComponentData(v, new KnockedOut { DiesAt = now + Combat.BleedOutDays * WorldTime.DayLength });
             Alchemy.DropCarried(em, v, em.GetComponentData<VillagerBody>(v).Feet); // H4-2: a dose que levava fica no chão
+            Militia.Drop(em, v, em.GetComponentData<VillagerBody>(v).Feet); // H2-6: a arma de milícia também
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
             n.Health = math.max(0.05f, math.min(n.Health, 0.1f));
             em.SetComponentData(v, n);
@@ -558,6 +571,7 @@ namespace Hearth.Village
             }
             if (Mayors.MayorId(em) == me.Id) Mayors.Appoint(em, 0);
             Lives.OnDeath(em, v, how); // H3-4: the book, family mourning, friends
+            Militia.OnLost(em, v); // H2-6: a milícia convocada perde o "Defendi a vila"
             using (var q = em.CreateEntityQuery(typeof(GroundItem)))
             using (var items = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in items)
@@ -1087,6 +1101,8 @@ namespace Hearth.Village
         readonly List<int> _aim = new List<int>();
         readonly List<float> _engineHit = new List<float>();
         readonly List<bool> _better = new List<bool>();
+        /// <summary>H2-6: o lutador desta vez atira de longe (arco, ou a funda da milícia).</summary>
+        readonly List<bool> _rangedFighter = new List<bool>();
 
         public Entity Spawn(int3 at, RaiderKind kind)
         {
@@ -1409,7 +1425,7 @@ namespace Hearth.Village
                     float3 at = em.GetComponentData<VillagerBody>(v).Position;
                     if (em.HasComponent<KnockedOut>(v)) { _fallen.Add((v, at)); continue; }
                     _standing.Add((v, at));
-                    if (Professions.Fights(villager.Profession))
+                    if (Professions.Fights(villager.Profession) || Militia.Fights(em, v)) // H2-6: e a milícia armada
                         fighters.Add((v, at, villager.Profession, em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default));
                 }
             _watchReach.Clear();
@@ -1421,16 +1437,18 @@ namespace Hearth.Village
             // Each engine likewise shoots at the nearest in its range.
             _aim.Clear();
             _better.Clear();
+            _rangedFighter.Clear();
             _engineHit.Clear();
             var spots = new NativeArray<float3>(raiders.Length, Allocator.Temp);
             for (int i = 0; i < raiders.Length; i++) spots[i] = em.GetComponentData<Raider>(raiders[i]).Position;
             foreach (var f in fighters)
             {
                 bool better = em.GetComponentData<Villager>(f.v).IronSword;
-                float reach = Combat.Reach(f.p, better) + (_watchReach.TryGetValue(f.v, out float up) ? up : 0f);
+                float reach = Combat.ReachOf(em, f.v, f.p, better) + (_watchReach.TryGetValue(f.v, out float up) ? up : 0f);
                 int aim = -1;
                 float nearest = reach;
-                bool ranged = Combat.Ranged(f.p);
+                bool ranged = Combat.RangedOf(em, f.v, f.p);
+                _rangedFighter.Add(ranged);
                 for (int i = 0; i < spots.Length; i++)
                 {
                     float d = math.distance(f.at, spots[i]);
@@ -1491,7 +1509,7 @@ namespace Hearth.Village
                     {
                         // The bolt goes to the nearest raider in reach with a clear line.
                         int aim = -1;
-                        float nearest = Combat.EngineReach(part.Kind) + SiegeEngines.AimBonus(em, shooter);
+                        float nearest = Engineers.Reach(em, engine) + SiegeEngines.AimBonus(em, shooter); // H2-6: mão do mestre, lente
                         for (int i = 0; i < spots.Length; i++)
                         {
                             float d = math.distance(muzzle, spots[i]);
@@ -1536,9 +1554,10 @@ namespace Hearth.Village
                 {
                     var f = fighters[fi];
                     float d = math.distance(f.at, r.Position);
-                    if (!Combat.Ranged(f.p) && d <= Combat.HoldReach) engaged = true; // held by the guard coming at it
+                    if (!_rangedFighter[fi] && d <= Combat.HoldReach) engaged = true; // held by the guard coming at it
                     if (_aim[fi] != index) continue;
-                    r.Health -= Combat.Hit(Combat.Attack(f.p, _better[fi]) + VillagerTraits.OrcAttack(em.GetComponentData<Villager>(f.v)) + Alchemy.AttackBonus(em, f.v, living: true), Combat.RaiderDefense(r.Kind)) * dt;
+                    r.Health -= Combat.Hit(Combat.AttackOf(em, f.v, f.p, _better[fi]) + VillagerTraits.OrcAttack(em.GetComponentData<Villager>(f.v)) + Alchemy.AttackBonus(em, f.v, living: true), Combat.RaiderDefense(r.Kind)) * dt;
+                    if (!Professions.Fights(f.p)) Militia.Practise(em, f.v, dt, Settlements.HomeOf(em, f.v)); // H2-6: aprende como guarda
                     r.StruckBy = f.v;
                     hurt = true;
                     if (d <= facingAt && em.Exists(f.v) && !em.HasComponent<KnockedOut>(f.v)) { facingAt = d; facing = fi; }
@@ -1672,15 +1691,8 @@ namespace Hearth.Village
             }
             if (best == Entity.Null) return;
             var civilian = em.GetComponentData<Villager>(best);
-            if (!Professions.Fights(civilian.Profession))
-            {
-                if (Defense.FacesThreat(em, best))
-                {
-                    r.Health -= Combat.Hit(0.65f, Combat.RaiderDefense(r.Kind)) * dt;
-                    r.StruckBy = best;
-                }
-                Defense.WarnVictim(em, best, r.Position, "um orc", now);
-            }
+            // H2-6: o civil não revida (só o lutador e a milícia armada, que já estão na luta).
+            if (!Professions.Fights(civilian.Profession)) Defense.WarnVictim(em, best, r.Position, "um orc", now);
             FaceAndStrike(ref r, em.GetComponentData<VillagerBody>(best).Position, now);
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(best);
             n.Health -= Combat.WoundRate(Combat.RaiderAttack(r.Kind), 1f, em.GetComponentData<Villager>(best).Stats.MaxHealth) * dt * Defense.Exposure(em, best, now);
@@ -1798,6 +1810,7 @@ namespace Hearth.Village
             r.State = RaiderState.Flee;
             r.HasPath = false;
             Lives.OnTaken(em, prey); // H3-4: friends feel it
+            Militia.OnLost(em, prey); // H2-6
             ColonyLog.Post(em, $"Um orc sequestrador está levando {em.GetComponentData<Villager>(prey).Name}! Derrubem-no antes que fuja.", MessageKind.Danger, r.Feet, prey);
         }
 

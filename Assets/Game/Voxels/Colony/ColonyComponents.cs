@@ -37,22 +37,22 @@ namespace Hearth.Village
         Weaver = 14,
         /// <summary>Plays the lute where the villagers gather.</summary>
         Bard = 15,
-        /// <summary>Defends from a short distance with a sling: the first ranged trade, before the bow.</summary>
-        Slinger = 16,
+        // H2-6: o Fundeiro (16) deixou de ser ofício: a funda é arma de milícia (MilitiaRules).
         /// <summary>Tans the trapper's hides into leather.</summary>
-        Tanner = 17,
-        /// <summary>Mans the village's ballistas and catapults.</summary>
-        SiegeEngineer = 18,
+        Tanner = 16,
+        /// <summary>H2-6: o Engenheiro monta, conserta e desmonta as máquinas de cerco, faz a carroça
+        /// e ensina quem as opera (EngineerRules).</summary>
+        Engineer = 17,
         /// <summary>H4-2: faz poções na bancada de alquimia (só depois da tábua do alambique).</summary>
-        Alchemist = 19,
+        Alchemist = 18,
     }
 
     public static class Professions
     {
-        public const int Count = 20;
+        public const int Count = 19;
         public static bool Selectable(Profession p) => true;
 
-        public static bool Fights(Profession p) => p == Profession.Guard || p == Profession.Archer || p == Profession.Knight || p == Profession.Slinger;
+        public static bool Fights(Profession p) => p == Profession.Guard || p == Profession.Archer || p == Profession.Knight;
 
         /// <summary>The better weapon a fighter trades up to when one is in stock: the guard's iron
         /// sword, the expert archer's crossbow. Held in Villager.IronSword.</summary>
@@ -80,9 +80,8 @@ namespace Hearth.Village
             Profession.Cartographer => "Cartógrafo",
             Profession.Weaver => "Tecelão",
             Profession.Bard => "Bardo",
-            Profession.Slinger => "Fundeiro",
             Profession.Tanner => "Curtidor",
-            Profession.SiegeEngineer => "Engenheiro de cerco",
+            Profession.Engineer => "Engenheiro",
             Profession.Alchemist => "Alquimista",
             _ => "Trabalhador",
         };
@@ -94,7 +93,7 @@ namespace Hearth.Village
         /// farmer, the shepherd from an experienced trapper, the archer from an experienced guard,
         /// the knight from an expert guard and the potter from an expert mason. Ours that
         /// Stonehearth lacks hang where they fit: the fisher from the worker, the cartographer from
-        /// the trapper, the beekeeper from the farmer, the bard and the slinger from the worker. Some
+        /// the trapper, the beekeeper from the farmer, and the bard from the worker. Some
         /// trades have a second way in (AltParent): the cook from the fisher as well as the farmer.
         /// One the villager already worked in is open again.
         /// </summary>
@@ -104,7 +103,7 @@ namespace Hearth.Village
             Profession.Shepherd => Profession.Trapper,
             Profession.Cartographer => Profession.Trapper,
             Profession.Tanner => Profession.Trapper,
-            Profession.SiegeEngineer => Profession.Carpenter,
+            Profession.Engineer => Profession.Carpenter,
             Profession.Archer => Profession.Guard,
             Profession.Knight => Profession.Guard,
             _ => Profession.Worker,
@@ -205,9 +204,8 @@ namespace Hearth.Village
                 Profession.Cartographer => Item.Compass,
                 Profession.Weaver => Item.Spindle,
                 Profession.Bard => Item.Lute,
-                Profession.Slinger => Item.Sling,
                 Profession.Tanner => Item.TanningKnife,
-                Profession.SiegeEngineer => Item.EngineerSquare,
+                Profession.Engineer => Item.EngineerSquare,
                 Profession.Alchemist => Item.Mortar,
                 _ => default,
             };
@@ -231,9 +229,8 @@ namespace Hearth.Village
             Profession.Cartographer => new UnityEngine.Color32(128, 104, 150, 255),
             Profession.Weaver => new UnityEngine.Color32(150, 120, 170, 255),
             Profession.Bard => new UnityEngine.Color32(176, 72, 108, 255),
-            Profession.Slinger => new UnityEngine.Color32(134, 118, 78, 255),
             Profession.Tanner => new UnityEngine.Color32(122, 86, 56, 255),
-            Profession.SiegeEngineer => new UnityEngine.Color32(112, 100, 90, 255),
+            Profession.Engineer => new UnityEngine.Color32(112, 100, 90, 255),
             Profession.Alchemist => new UnityEngine.Color32(92, 120, 150, 255),
             _ => new UnityEngine.Color32(176, 150, 112, 255),
         };

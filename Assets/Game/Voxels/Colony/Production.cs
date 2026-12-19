@@ -170,11 +170,11 @@ namespace Hearth.Village
             new RecipeDef { Name = "Barra de ouro", Profession = Profession.Smith, Station = PartKind.Smelter, In1 = Item.GoldOre, N1 = 2, In2 = Item.Log, N2 = 1, Out = Item.GoldBar, OutCount = 1, Seconds = 12f },
             new RecipeDef { Name = "Pedestal", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.StoneBrick, N1 = 4, Out = Item.Pedestal, OutCount = 1, Seconds = 14f },
             new RecipeDef { Name = "Lampião de cristal", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Crystal, N1 = 1, In2 = Item.Stone, N2 = 2, Out = Item.CrystalLamp, OutCount = 1, Seconds = 14f, Knowledge = Knowledge.Lamp },
-            new RecipeDef { Name = "Lente de cristal", Profession = Profession.SiegeEngineer, Station = PartKind.Workbench, In1 = Item.Crystal, N1 = 2, In2 = Item.IronBar, N2 = 1, Out = Item.CrystalLens, OutCount = 1, Seconds = 16f, Knowledge = Knowledge.Lens },
+            new RecipeDef { Name = "Lente de cristal", Profession = Profession.Engineer, Station = PartKind.Workbench, In1 = Item.Crystal, N1 = 2, In2 = Item.IronBar, N2 = 1, Out = Item.CrystalLens, OutCount = 1, Seconds = 16f, Knowledge = Knowledge.Lens },
             new RecipeDef { Name = "Sino de prata", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.SilverBar, N1 = 4, In2 = Item.Log, N2 = 2, Out = Item.SilverBell, OutCount = 1, Seconds = 20f, Forged = true, Knowledge = Knowledge.Bell },
             new RecipeDef { Name = "Joia de ouro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.GoldBar, N1 = 2, Out = Item.Jewel, OutCount = 1, Seconds = 16f, Forged = true, Knowledge = Knowledge.Crown },
-            // H2-2: a carroça é do Engenheiro (hoje o engenheiro de cerco, até a H2-6); o arreio, do Curtidor.
-            new RecipeDef { Name = "Carroça", Profession = Profession.SiegeEngineer, Station = PartKind.Workbench, In1 = Item.Log, N1 = CartRules.CartLogs, In2 = Item.IronBar, N2 = CartRules.CartIron, Out = Item.Cart, OutCount = 1, Seconds = CartRules.CartCraftSeconds },
+            // H2-2: a carroça é do Engenheiro (H2-6); o arreio, do Curtidor.
+            new RecipeDef { Name = "Carroça", Profession = Profession.Engineer, Station = PartKind.Workbench, In1 = Item.Log, N1 = CartRules.CartLogs, In2 = Item.IronBar, N2 = CartRules.CartIron, Out = Item.Cart, OutCount = 1, Seconds = CartRules.CartCraftSeconds },
             new RecipeDef { Name = "Arreio", Profession = Profession.Tanner, Station = PartKind.Workbench, In1 = Item.Leather, N1 = CartRules.HarnessLeather, Out = Item.Harness, OutCount = 1, Seconds = CartRules.HarnessCraftSeconds },
             // H4-2: a alquimia (tudo pede a tábua do alambique).
             new RecipeDef { Name = "Almofariz", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 2, Out = Item.Mortar, OutCount = 1, Seconds = 10f, Knowledge = Knowledge.Alembic },
@@ -187,6 +187,9 @@ namespace Hearth.Village
             new RecipeDef { Name = "Tônico de vigor", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.Herbs, N1 = 2, In2 = Item.Honey, N2 = 1, Out = Item.VigorTonic, OutCount = 2, Seconds = 12f, Knowledge = Knowledge.Alembic, Alchemy = true },
             new RecipeDef { Name = "Pele de pedra", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.StoneHeart, N1 = 1, In2 = Item.Crystal, N2 = 1, Out = Item.StoneskinPotion, OutCount = 4, Seconds = 20f, Knowledge = Knowledge.Alembic, Alchemy = true },
             new RecipeDef { Name = "Adubo alquímico", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.Mushroom, N1 = 2, In2 = Item.BlindFish, N2 = 1, Out = Item.Fertilizer, OutCount = 3, Seconds = 12f, Knowledge = Knowledge.Alembic, Alchemy = true },
+            // H2-6: as armas da milícia e o suporte onde ficam (a funda continua do tecelão).
+            new RecipeDef { Name = "Lança de milícia", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = MilitiaRules.SpearLogs, Out = Item.MilitiaSpear, OutCount = 1, Seconds = MilitiaRules.SpearSeconds },
+            new RecipeDef { Name = "Suporte de armas", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = MilitiaRules.RackLogs, Out = Item.WeaponRack, OutCount = 1, Seconds = MilitiaRules.RackSeconds },
         };
 
         /// <summary>H4-2: as doses que um lote rende a quem o faz (do nível de especialista em diante, uma a mais).</summary>

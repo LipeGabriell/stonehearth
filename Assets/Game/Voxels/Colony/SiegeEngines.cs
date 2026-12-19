@@ -99,10 +99,13 @@ namespace Hearth.Village
         }
 
         /// <summary>Can the catapult reach this patch of ground?</summary>
-        public static bool InRange(in MechanicalPart part, int3 cell)
+        public static bool InRange(in MechanicalPart part, int3 cell) => InRange(part, cell, Combat.EngineReach(part.Kind));
+
+        /// <summary>H2-6: com o alcance desta máquina (mão do mestre, lente: Engineers.Reach).</summary>
+        public static bool InRange(in MechanicalPart part, int3 cell, float reach)
         {
             float d = math.distance(Muzzle(part), VillagerBody.Centre(cell));
-            return d <= Combat.EngineReach(part.Kind) && d >= Combat.EngineMinReach(part.Kind);
+            return d <= reach && d >= Combat.EngineMinReach(part.Kind);
         }
 
         /// <summary>What a villager has learned of working engines: kept like a trade's experience,
@@ -110,14 +113,14 @@ namespace Hearth.Village
         public static int Handling(EntityManager em, Entity v)
         {
             Villager who = em.GetComponentData<Villager>(v);
-            if (who.Profession == Profession.SiegeEngineer) return who.Experience;
-            return em.HasComponent<TradeExperience>(v) ? em.GetComponentData<TradeExperience>(v).Get(Profession.SiegeEngineer) : 0;
+            if (who.Profession == Profession.Engineer) return who.Experience;
+            return em.HasComponent<TradeExperience>(v) ? em.GetComponentData<TradeExperience>(v).Get(Profession.Engineer) : 0;
         }
 
         public static void Practise(EntityManager em, Entity v, int points)
         {
             Villager who = em.GetComponentData<Villager>(v);
-            if (who.Profession == Profession.SiegeEngineer)
+            if (who.Profession == Profession.Engineer)
             {
                 who.Experience += points;
                 em.SetComponentData(v, who);
@@ -125,7 +128,7 @@ namespace Hearth.Village
             }
             if (!em.HasComponent<TradeExperience>(v)) return;
             TradeExperience kept = em.GetComponentData<TradeExperience>(v);
-            kept.Set(Profession.SiegeEngineer, kept.Get(Profession.SiegeEngineer) + points);
+            kept.Set(Profession.Engineer, kept.Get(Profession.Engineer) + points);
             em.SetComponentData(v, kept);
         }
 
@@ -175,7 +178,7 @@ namespace Hearth.Village
             foreach (Entity v in all)
             {
                 Villager who = em.GetComponentData<Villager>(v);
-                if (who.Profession != Profession.SiegeEngineer || who.IsTrader || em.HasComponent<KnockedOut>(v)) continue;
+                if (who.Profession != Profession.Engineer || who.IsTrader || em.HasComponent<KnockedOut>(v)) continue;
                 if (math.distance(em.GetComponentData<VillagerBody>(v).Position, at) <= TeacherReach) return true;
             }
             return false;

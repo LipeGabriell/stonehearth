@@ -26,7 +26,7 @@ namespace Hearth.Client
             Profession.Healer, Profession.Alchemist, Profession.Weaver, Profession.Bard, Profession.Carpenter, Profession.Smith, Profession.Mason,
             Profession.Farmer, Profession.Cook, Profession.Fisher,
             Profession.Trapper, Profession.Shepherd, Profession.Cartographer, Profession.Tanner,
-            Profession.Guard, Profession.Archer, Profession.Knight, Profession.Slinger,
+            Profession.Guard, Profession.Archer, Profession.Knight,
         };
 
         // Kept here because the window is rebuilt every second or so.

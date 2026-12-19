@@ -254,6 +254,50 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ defesa
 
+        /// <summary>H2-6: uma linha de milícia por assentamento: marcados, armados, sem arma, armas no
+        /// suporte por tipo, horas convocada, e Convocar ou Dispensar (apagado com o motivo).</summary>
+        void MilitiaRows(VisualElement panel)
+        {
+            EntityManager em = Em;
+            foreach (Entity place in Settlements.Ordered(em))
+            {
+                if (!em.Exists(place)) continue;
+                SettlementKind kind = em.HasComponent<Settlement>(place) ? em.GetComponentData<Settlement>(place).Kind : SettlementKind.Village;
+                if (kind == SettlementKind.Ruin || kind == SettlementKind.Taken) continue;
+                Militia.Tally t = Militia.Count(em, place);
+                if (place != Settlements.Village(em) && t.Marked == 0 && !t.Called) continue;
+                var row = Cozy.Row(6);
+                row.style.alignItems = Align.Center;
+                row.style.marginTop = 4;
+                row.Add(Cozy.Text($"Milícia · {Settlements.Name(em, place)}", 12f, Cozy.Creme, bold: true));
+                row.Add(Cozy.Chip($"{t.Marked} marcados", Cozy.ChipKind.Plain));
+                if (t.Called)
+                {
+                    row.Add(Cozy.Chip($"{t.Armed} armados" + (t.Arming > 0 ? $" · {t.Arming} indo" : ""), Cozy.ChipKind.Good));
+                    if (t.Unarmed > 0) row.Add(Cozy.Chip($"{t.Unarmed} sem arma", Cozy.ChipKind.Bad));
+                    float hours = Militia.HoursCalled(em, place);
+                    row.Add(Cozy.Chip($"{hours.ToString("0.#", PtBr)} h convocada", hours >= MilitiaRules.VigilHours ? Cozy.ChipKind.Bad : Cozy.ChipKind.Info));
+                }
+                row.Add(Cozy.Chip($"{t.Spears} lanças · {t.Slings} fundas no suporte", Cozy.ChipKind.Plain));
+                Entity target = place;
+                if (t.Called)
+                    row.Add(Cozy.Button("Dispensar", () => { Militia.Dismiss(Em, target); OpenSubmenu("defesa"); }, Cozy.CreamDark, 12f));
+                else
+                {
+                    string why = Militia.CannotCall(em, place);
+                    Button call = Cozy.Button("Convocar milícia", () =>
+                    {
+                        if (!Militia.Call(Em, target, out string reason) && ToolController.Instance != null) ToolController.Instance.Message = "Não deu: " + reason + ".";
+                        OpenSubmenu("defesa");
+                    }, why == null ? Cozy.Terracotta : Cozy.CreamDark, 12f);
+                    call.SetEnabled(why == null);
+                    call.tooltip = why != null ? Capital(why) + "." : "Param o trabalho, pegam arma no suporte e vão ao ponto de reunião.";
+                    row.Add(call);
+                }
+                panel.Add(row);
+            }
+        }
+
         /// <summary>Defence, as Stonehearth's party bar: the alert, the stance, the rally point and
         /// the lookouts on the strip; the danger (and the toll, the captives) under it.</summary>
         void DefenseMenu()
@@ -308,6 +352,7 @@ namespace Hearth.Client
             strip.Add(patrolButton);
             panel.style.width = 612;
             panel.Add(strip);
+            MilitiaRows(panel);
 
             // The danger.
             WorldTime time = em.GetComponentData<WorldTime>(colony);

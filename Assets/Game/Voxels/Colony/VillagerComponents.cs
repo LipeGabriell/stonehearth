@@ -219,9 +219,8 @@ namespace Hearth.Village
             Profession.Cartographer => Mind * 10 + Curiosity * 0.5f,
             Profession.Weaver => Mind * 10 + Diligence * 0.4f + Compassion * 0.1f,
             Profession.Bard => Spirit * 10 + Compassion * 0.3f + Curiosity * 0.2f,
-            Profession.Slinger => Body * 10 + Courage * 0.3f + Stamina * 0.2f,
             Profession.Tanner => Body * 10 + Diligence * 0.3f + Stamina * 0.2f,
-            Profession.SiegeEngineer => Mind * 10 + Diligence * 0.3f + Courage * 0.2f,
+            Profession.Engineer => Mind * 10 + Diligence * 0.3f + Courage * 0.2f,
             Profession.Alchemist => Mind * 10 + Curiosity * 0.3f + Diligence * 0.2f,
             _ => 0f,
         };
@@ -422,6 +421,9 @@ namespace Hearth.Village
         GivePotion,
         /// <summary>H4-2: levar o adubo alquímico a um canteiro marcado (Entity) e espalhar.</summary>
         Fertilize,
+        /// <summary>H2-6: a milícia no suporte de armas (Entity) ou numa arma no chão: pegar (Index 0),
+        /// devolver (1), ou um carregador levar lança ou funda (Item) ao suporte (2).</summary>
+        Militia,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to
@@ -952,6 +954,7 @@ namespace Hearth.Village
             PartKind.SilverBell => Cost(Item.SilverBell, 1),
             // H4-2: a peça do carpinteiro (3 toras e 1 cristal), montada com 1 vaso.
             PartKind.AlchemyBench => Cost(Item.AlchemyBench, 1, Item.Vase, 1),
+            PartKind.WeaponRack => Cost(Item.WeaponRack, 1), // H2-6: a peça do carpinteiro
             PartKind.Beehive => Cost(Item.Log, 1, Item.Grain, 1),
             PartKind.Well => Cost(Item.Stone, WellCost.Stone, Item.Log, WellCost.Logs), // stone first: the mason builds it
             PartKind.Fence => Cost(Item.Log, 1),

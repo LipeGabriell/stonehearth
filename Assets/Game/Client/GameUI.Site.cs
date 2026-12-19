@@ -79,7 +79,9 @@ namespace Hearth.Client
                 if (error == null) CloseWindow();
                 ToolController.Instance.Message = error ?? (store ? "Objeto guardado." : "Objeto removido.");
             }
-            actions.Add(Cozy.Button("Mover", () => { CloseWindow(); ToolController.Instance.BeginMove(part); }, Cozy.CreamDark, 12));
+            // H2-6: a máquina de cerco não se move: desmonta-se e monta-se de novo.
+            if (!Hearth.Village.SiegeEngines.Is(Em.GetComponentData<MechanicalPart>(part).Kind))
+                actions.Add(Cozy.Button("Mover", () => { CloseWindow(); ToolController.Instance.BeginMove(part); }, Cozy.CreamDark, 12));
             var item = ObjectCosts.For(Em.GetComponentData<MechanicalPart>(part).Kind).Cost1;
             if (ready && (ItemCatalog.IsFurniture(item) || item == Item.Vase))
                 actions.Add(Cozy.Button("Guardar", () => Remove(true), Cozy.Honey, 12));

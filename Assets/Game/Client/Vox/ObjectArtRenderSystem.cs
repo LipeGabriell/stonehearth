@@ -572,6 +572,8 @@ namespace Hearth.Client
             PartKind.SilverBell => VoxArt.Has("furniture/silverbell") ? "furniture/silverbell" : "furniture/chest_stone",
             // H4-2, provisório até a arte própria (alambique de cobre e vidro): a bancada de carpinteiro.
             PartKind.AlchemyBench => VoxArt.Has("furniture/alchemybench") ? "furniture/alchemybench" : "furniture/workbench",
+            // H2-6, provisório até a arte própria (cavalete com lanças e fundas): o boneco de treino.
+            PartKind.WeaponRack => VoxArt.Has("furniture/weaponrack") ? "furniture/weaponrack" : "furniture/dummy",
             _ => null,
         };
 
