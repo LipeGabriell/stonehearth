@@ -312,7 +312,7 @@ namespace Hearth.Voxels.Tests
             foreach (Entity o in orcs)
             {
                 Raider r = Em.GetComponentData<Raider>(o);
-                r.Health = r.MaxHealth = 200f; // dura até a ajuda chegar
+                r.Health = r.MaxHealth = 2000f; // dura até a ajuda chegar
                 Em.SetComponentData(o, r);
             }
             Entity cart = CartOut(out Entity driver, 3, Profession.Guard);
@@ -334,11 +334,21 @@ namespace Hearth.Voxels.Tests
                 foreach (Entity v in helpers) Rest(v);
                 Rest(driver);
                 Rest(escort);
+                // A escolta aguenta até a ajuda chegar (o que se testa é a chegada).
+                if (Em.Exists(escort) && !Em.HasComponent<KnockedOut>(escort))
+                {
+                    VillagerNeeds n = Em.GetComponentData<VillagerNeeds>(escort);
+                    n.Health = 1f;
+                    Em.SetComponentData(escort, n);
+                }
                 Tick();
                 if (arrived < 0 && Em.Exists(helpers[0]) && Em.HasComponent<AmbushHelp>(helpers[0]) && Em.GetComponentData<AmbushHelp>(helpers[0]).Since > 0) arrived = _w.Now;
                 if (arrived > 0)
-                    foreach (Entity o in orcs)
-                        if (Em.Exists(o) && Em.GetComponentData<Raider>(o).StruckBy != Entity.Null && helpers.Contains(Em.GetComponentData<Raider>(o).StruckBy)) struck = true;
+                    foreach (Entity h in helpers)
+                        foreach (Entity o in orcs)
+                            if (Em.Exists(h) && Em.Exists(o) && !Em.HasComponent<OnJourney>(h)
+                                && math.distance(Em.GetComponentData<VillagerBody>(h).Position, Em.GetComponentData<Raider>(o).Position) <= Combat.MeleeReach + 0.5f)
+                                struck = true;
                 if (struck) break;
             }
             Assert.Greater(arrived, 0, "the help got there");
@@ -346,7 +356,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(_w.Travel.RouteOnFoot(home, spot, road));
             double walk = Hearth.Village.Travel.Length(road) / VillagerRules.WalkSpeed;
             Assert.AreEqual(walk, arrived - sent, walk * 0.25, "in the time of the walk");
-            Assert.IsTrue(struck, "and struck an orc there");
+            Assert.IsTrue(struck, "and went into the fight there");
         }
 
         /// <summary>

@@ -57,6 +57,10 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | H2-2 obras | Prévia da rampa e da ponte com o custo antes de confirmar | Cubos claros (aterro, tabuleiro) e avermelhados (corte) no cursor, custo e recusa na linha de mensagem da ferramenta |
 | H2-2 frente de obra | Painel: quem vai, o que leva, a lista de obras | Nada: a frente sai sozinha (a cada 30 s) quando há carroça livre, 2 a 4 moradores livres, material e comida; o diário diz o que falta |
 | H2-2 entrega | Estado da caravana na janela do vizinho | Linha "Caravana a caminho / Caminho bloqueado / Emboscada" e botões "Chamar de volta" e "Ver carroça" |
+| H2-3 emboscada | Linha de escolta na ficha da carroça (0 a 3 moradores que lutam) | Linha "Escolta N/3" com os nomes (clicar tira) e "+ escolta" (entra o lutador livre mais perto) na coluna Carroça da janela Postos e, para a carroça livre que vai levar a entrega, junto de "Enviar caravana" na janela do vizinho |
+| H2-3 emboscada | "Mandar ajuda" no aviso e na ficha da carroça, escolhendo os lutadores de um assentamento | Um botão por assentamento com lutadores livres ("Mandar ajuda da vila · N", vão todos de lá) na faixa de Defesa (linha "Emboscada na estrada: N orcs de pé, M dos nossos" e "Ver"), na coluna Carroça da janela Postos e na janela do vizinho (entrega e caravana visitante); o aviso com pausa é só o do diário (clicar leva ao ponto) |
+| H2-3 emboscada | Trecho de rota que os orcs conhecem, marcado no mapa depois do aviso da patrulha | Nada no mapa nem no mundo; a linha "Uma patrulha orc viu nossa carroça" no diário leva ao ponto |
+| H2-3 emboscada | Avisos: carga levada com quantas pilhas; caravana vizinha em apuros | Linhas no diário: "Os orcs levaram uma pilha de X da carroça" / "mais uma pilha (N pilhas)"; "A caravana de X está em apuros na estrada!" com pausa |
 | H4-1 cavernas | Sobreposição de luz junto às camadas de corte (claro e escuro do nível visível) | Nada; a regra existe (`DeepLight.IsLit`) |
 | H4-1 cavernas | Janela de conhecimento achado (o que cada tábua libera) | Uma linha no diário ao chegar cada tábua: "Tábua do lampião no estoque: libera …" |
 | H4-1 cavernas | Ficha do aldeão: vela (quanto resta) e o estado "No escuro" | Só o pensamento "No escuro" (−5) na lista de pensamentos; a vela não aparece |
@@ -124,6 +128,8 @@ Dito pelo Felipe em 19/12: o marco caído está bom; a fogueira não leva chama 
 | H2-2 trilha | Trilha pisada | Bloco liso `Trail`, terra um tom mais clara |
 | H2-2 itens | Ícones da carroça e do arreio | Ícone da mão (o do carrinho) recolorido |
 | H2-2 marca | "Falta rampa" e "falta ponte" no mundo | Estaca de pedra (ou de madeira com tábua) com placa vermelha |
+| H2-3 emboscada | Orc carregando pilha (o mesmo de H1-2) | O orc de hoje com a carga sobre a cabeça |
+| H2-3 caravana vizinha | Guarda e mercador vizinhos com roupa própria; a carroça da caravana | Aldeões comuns com rosto e cores sorteados (o guarda com a roupa do ofício de guarda); a carroça desenhada à frente do grupo é a de sempre em cubos, carregada enquanto leva mercadoria |
 | H2-1 posto | Ícones de "Não trazer" e da carroça na tela | Cadeado e bolsa, que já existiam |
 | H4-1 blocos | Cristal (3 tons, facetado, brilha), cogumelo luminoso, ninho, tijolo antigo com musgo, porta de pedra (selada e aberta), arca antiga | Blocos lisos com cor própria: cristal azul-claro, cogumelo luminoso verde-água (bloco inteiro, atravessável), ninho terra escura, tijolo escuro esverdeado, porta cinza, arca marrom; o brilho do cristal e do cogumelo são cubinhos acesos que sobem (`Client/DeepCaveRenderSystem.cs`) |
 | H4-1 peças | Lampião de cristal, pedestal com relíquia (5 aparências), sino de prata, lente na balista | Lampião: modelo do poste de luz; pedestal e sino: baú de pedra; a relíquia exposta não aparece em cima |

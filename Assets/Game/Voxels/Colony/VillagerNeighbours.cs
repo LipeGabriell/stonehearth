@@ -21,7 +21,7 @@ namespace Hearth.Village
                 Entity target = Entity.Null;
                 float best = TravelRules.QuietReach * 1.5f;
                 float3 targetAt = default;
-                using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>()))
+                using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>(), ComponentType.Exclude<AtCamp>()))
                 using (var orcs = q.ToEntityArray(Allocator.Temp))
                     foreach (Entity orc in orcs)
                     {

@@ -1195,6 +1195,7 @@ namespace Hearth.Village
         {
             int last = route.Length - 1;
             if (EntityManager.HasComponent<TravelCart>(g)) return last; // a carroça vai até o fim da rota
+            if (t.Errand == TravelErrand.Ambush && !t.Homeward) return last; // H2-3: o bando de estrada fica de tocaia no ponto, na estrada
             Covering(t.To, config, _destination, encounters: false);
             if (_destination.Count == 0) return last;
             int first = last;
@@ -1290,7 +1291,8 @@ namespace Hearth.Village
             {
                 TravelMember m = em.GetBuffer<TravelMember>(g)[i];
                 if (m.Stage != TravelStage.ToStart) continue;
-                if (AtBoard(m.Member, board) || (carried && em.HasComponent<KnockedOut>(m.Member)))
+                // H2-3: os de fora da caravana vizinha não recebem ordem de andar: voltam à estrada direto.
+                if (AtBoard(m.Member, board) || (carried && em.HasComponent<KnockedOut>(m.Member)) || em.HasComponent<NeighbourFolk>(m.Member))
                 {
                     GetOn(g, i);
                     continue;
