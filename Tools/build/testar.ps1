@@ -73,6 +73,7 @@ $Cases = switch ($Grupo) {
         'VillagerTests.ClearingTheCamp'
         'OrcCampTests'
         'LivesTests'
+        'OrcPatrolTests'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'

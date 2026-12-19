@@ -986,6 +986,11 @@ namespace Hearth.Village
             using (var dwellers = home.ToEntityArray(Allocator.Temp))
                 foreach (var orc in dwellers)
                     if (Near(em.GetComponentData<Raider>(orc).Position, ProtectRadius)) _localEnemies.Add(orc);
+            // The camp's scout (H1-2) likewise, wherever it is in the world.
+            using (var scouts = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcScout>(), ComponentType.Exclude<Travelling>()))
+            using (var lookers = scouts.ToEntityArray(Allocator.Temp))
+                foreach (var orc in lookers)
+                    if (Near(em.GetComponentData<Raider>(orc).Position, ProtectRadius)) _localEnemies.Add(orc);
             // Orcs of a group met on the road (BASE-2) are fought there, by those near, like a patrol.
             using (var met = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OnJourney>(), ComponentType.Exclude<Travelling>()))
             using (var wayfarers = met.ToEntityArray(Allocator.Temp))

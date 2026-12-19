@@ -15,7 +15,7 @@ namespace Hearth.Village
         /// <summary>A new warrior every this many days, while the supply is at least GrowSupply; each costs WarriorCost.</summary>
         public const float GrowEveryDays = 2f, GrowSupply = 50f, WarriorCost = 10f;
         public const float StartSupply = 60f, MostSupply = 100f;
-        /// <summary>Supply for each catch the patrols bring in (H1-2: no hunting patrol yet).</summary>
+        /// <summary>Supply for each catch the patrol brings in (H1-2).</summary>
         public const float SupplyPerHunt = 6f;
         /// <summary>Supply for each stolen pile that reaches the depot.</summary>
         public const float SupplyPerPile = 10f;
@@ -26,9 +26,9 @@ namespace Hearth.Village
         public const float StartAlert = 40f, MostAlert = 100f;
         /// <summary>Alert gained a day (divided by the stance's RaidSpacing).</summary>
         public const float AlertPerDay = 15f, AlertPerDayChallenging = 20f;
-        /// <summary>A patrol that sees a villager.</summary>
+        /// <summary>A patrol that sees a villager alone (once an outing, counted when it is home: H1-2).</summary>
         public const float AlertPerSighting = 5f;
-        /// <summary>A work, a road or an outpost this near the camp, once each.</summary>
+        /// <summary>A work, a road or an outpost this near the camp, once each: seen by the patrol, counted when it is home (H1-2).</summary>
         public const float AlertPerWork = 10f, WorkReach = 40f;
         public const float AlertPerOrcKilled = 8f;
         public const float AlertPerBand = 50f;
@@ -190,6 +190,9 @@ namespace Hearth.Village
             return n;
         }
 
+        /// <summary>Loot into the depot (what a patrol orc brings home, H1-2).</summary>
+        public static void Keep(EntityManager em, Item item, int count) => Store(em, item, count);
+
         static void Store(EntityManager em, Item item, int count)
         {
             Entity colony = Colony.Ensure(em);
@@ -266,7 +269,8 @@ namespace Hearth.Village
                 : camp.SeenAt > 0 ? $"cerca de {camp.SeenWarriors} guerreiros" : "guerreiros: ?";
             string supply = camp.Supply < CampRules.Scant ? "escasso" : camp.Supply >= CampRules.Plenty ? "farto" : "justo";
             string alert = camp.Alert < CampRules.Calm ? "calmo" : camp.Alert >= CampRules.GatherAlert ? "reunindo" : "atento";
-            return $"Acampamento: {warriors}, suprimento {supply}, alerta {alert}.";
+            string who = OrcPatrols.Status(em);
+            return $"Acampamento: {warriors}, suprimento {supply}, alerta {alert}{(who != null ? ", " + who : "")}.";
         }
     }
 }

@@ -496,7 +496,7 @@ namespace Hearth.Voxels.Tests
                     {
                         Entity patrol = em.CreateEntity(typeof(Raider), typeof(RaiderStep), typeof(OrcPatrol));
                         em.SetComponentData(patrol, new Raider { Position = captorAt, Home = banner, Health = 3f, MaxHealth = 3f });
-                        em.SetComponentData(patrol, new OrcPatrol { Home = campAt, Angle = i + 0.25f });
+                        em.SetComponentData(patrol, new OrcPatrol { Home = campAt, Duty = i == 0 ? PatrolDuty.Carrying : PatrolDuty.Stealing, Catch = i == 0, Pile = banner + new int3(i, 0, 2) });
                     }
 
                     GameSave.Save(em, folder);
@@ -569,12 +569,23 @@ namespace Hearth.Voxels.Tests
                 Assert.AreEqual(1.5f, knocked.Finishing);
                 Assert.AreEqual(4, Count(restored, typeof(Raider)));
                 Assert.AreEqual(2, Count(restored, typeof(OrcPatrol)));
+                int carrying = 0, stealing = 0;
+                using (var pq = restored.CreateEntityQuery(typeof(OrcPatrol)))
+                using (var patrols = pq.ToComponentDataArray<OrcPatrol>(Unity.Collections.Allocator.Temp))
+                    foreach (OrcPatrol o in patrols)
+                    {
+                        Assert.AreEqual(campAt, o.Home);
+                        if (o.Duty == PatrolDuty.Carrying && o.Catch) carrying++;
+                        if (o.Duty == PatrolDuty.Stealing && o.Pile.Equals(banner + new int3(1, 0, 2))) stealing++;
+                    }
+                Assert.AreEqual(1, carrying, "the patrol orc carrying a catch");
+                Assert.AreEqual(1, stealing, "and the one going for a pile");
                 Assert.AreEqual(0, Count(restored, typeof(GroundItem)), "carried loot was not also restored to the ground");
 
                 GameSave.ColonyDto roundTrip = GameSave.Capture(restored);
                 Assert.AreEqual(0.75f, roundTrip.raiders.Find(r => r.kind == (int)RaiderKind.Chief).captureSeconds);
-                Assert.IsTrue(roundTrip.raiders.Exists(r => r.patrol && r.patrolAngle == 0.25f && r.patrolX == campAt.x && r.patrolZ == campAt.y));
-                Assert.IsTrue(roundTrip.raiders.Exists(r => r.patrol && r.patrolAngle == 1.25f && r.patrolX == campAt.x && r.patrolZ == campAt.y));
+                Assert.IsTrue(roundTrip.raiders.Exists(r => r.patrol && r.patrolDuty == (int)PatrolDuty.Carrying && r.patrolCatch && r.patrolX == campAt.x && r.patrolZ == campAt.y));
+                Assert.IsTrue(roundTrip.raiders.Exists(r => r.patrol && r.patrolDuty == (int)PatrolDuty.Stealing && r.patrolX == campAt.x && r.patrolZ == campAt.y));
             }
             finally
             {

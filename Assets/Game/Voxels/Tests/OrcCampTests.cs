@@ -71,11 +71,13 @@ namespace Hearth.Voxels.Tests
             return camp.Built && Residents(out bool chief) == camp.Warriors && chief == camp.ChiefAlive;
         }
 
-        /// <summary>The warriors living at the camp (not of the band), and whether the chief is there.</summary>
+        /// <summary>The warriors living at the camp (not of the band; its patrol out counts with them, H1-2), and whether the chief is there.</summary>
         int Residents(out bool chief)
         {
             chief = false;
             int n = 0;
+            using (var p = Em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcPatrol>())) n += p.CalculateEntityCount();
+            using (var p = Em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcScout>())) n += p.CalculateEntityCount();
             using var q = Em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<AtCamp>());
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
@@ -121,13 +123,15 @@ namespace Hearth.Voxels.Tests
 
         int2 CampColumn => _w.Column(CampNow.Location);
 
-        /// <summary>Only what the camera and the banner keep, and the camp's own area, may be loaded.</summary>
+        /// <summary>Only what the camera and the banner keep, and the camp's own area (with its
+        /// patrol's, H1-2, walking its territory), may be loaded.</summary>
         void NothingLoadedOnTheWay(int tick)
         {
             int2 home = _w.Column(_w.Banner.xz);
             int nearHome = math.max(4 + StreamRules.CameraUnloadMargin, StreamRules.BannerRadius + StreamRules.VillagerRadius);
+            int nearCamp = math.max(StreamRules.OrcCampRadius, (int)math.ceil(PatrolRules.Territory / _w.Config.SubchunkSize.x) + StreamRules.EncounterRadius);
             foreach (int2 c in _w.LoadedColumns())
-                Assert.IsTrue(math.cmax(math.abs(c - home)) <= nearHome || math.cmax(math.abs(c - CampColumn)) <= StreamRules.OrcCampRadius,
+                Assert.IsTrue(math.cmax(math.abs(c - home)) <= nearHome || math.cmax(math.abs(c - CampColumn)) <= nearCamp,
                     $"column {c} between the camp and the village was loaded (tick {tick})");
         }
 
@@ -329,7 +333,7 @@ namespace Hearth.Voxels.Tests
                 _w.Rested(g1);
                 _w.Rested(g2);
                 _w.Tick();
-                met |= _w.CountAnchors(AnchorKind.Encounter) > 0;
+                using (var meetings = Em.CreateEntityQuery(typeof(TravelMeeting))) met |= !meetings.IsEmpty;
             }
             Assert.IsTrue(met, "the orc going home met the guards on the road");
             Assert.IsFalse(Em.Exists(orc), "the orc fell on the way");

@@ -72,15 +72,6 @@ namespace Hearth.Village
         public double At;
     }
 
-    /// <summary>An orc patrolling around its camp from day 1, giving visible presence in the world.</summary>
-    public struct OrcPatrol : IComponentData
-    {
-        public int2 Home;
-        public float Angle;
-        /// <summary>It has a villager in sight (a sighting counts once, when it begins).</summary>
-        public bool Seeing;
-    }
-
     /// <summary>A band gathering or on its way: when it should reach the village, how many, and whether the chief comes.</summary>
     public struct RaidWarning : IComponentData
     {
@@ -395,13 +386,13 @@ namespace Hearth.Village
             // A group on the road (BASE-2), or fighting where it met another, is not a raid on the
             // village; nor are the orcs at their camp (H1-1).
             using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<OrcPatrol>(), ComponentType.Exclude<OnJourney>(),
-                ComponentType.Exclude<AtCamp>());
+                ComponentType.Exclude<AtCamp>(), ComponentType.Exclude<OrcScout>());
             return !q.IsEmpty;
         }
 
-        /// <summary>An orc that is no raid on the village: a patrol, one on the road, one at the camp.</summary>
+        /// <summary>An orc that is no raid on the village: a patrol, the scout, one on the road, one at the camp.</summary>
         public static bool AwayFromTheVillage(EntityManager em, Entity orc) =>
-            em.HasComponent<OrcPatrol>(orc) || em.HasComponent<OnJourney>(orc) || em.HasComponent<AtCamp>(orc);
+            em.HasComponent<OrcPatrol>(orc) || em.HasComponent<OrcScout>(orc) || em.HasComponent<OnJourney>(orc) || em.HasComponent<AtCamp>(orc);
 
         public static int3 RallyPoint(EntityManager em)
         {
@@ -682,8 +673,8 @@ namespace Hearth.Village
                     em.SetComponentData(home, baseCamp);
                 }
                 if (em.HasComponent<RaidWarning>(home)) em.RemoveComponent<RaidWarning>(home);
-                using var patrol = em.CreateEntityQuery(typeof(OrcPatrol), typeof(Raider));
-                em.DestroyEntity(patrol);
+                // The patrol and the scout out run for the edge of the map (H1-2).
+                OrcPatrols.Scatter(em);
                 using var residents = em.CreateEntityQuery(typeof(AtCamp), typeof(Raider));
                 em.DestroyEntity(residents);
                 ColonyLog.Post(em, "Os orcs abandonaram o acampamento. As rotas próximas estão livres.", MessageKind.Goal);
@@ -746,7 +737,6 @@ namespace Hearth.Village
         Random _random = new Random(6151);
         readonly List<int3> _goals = new List<int3>();
         readonly List<int3> _path = new List<int3>();
-        readonly List<(Entity entity, int3 from, int3 to)> _patrolRoutes = new();
 
         protected override void OnCreate()
         {
@@ -774,10 +764,10 @@ namespace Hearth.Village
                 MaintainCampAndPatrols(colony, banner);
                 // The camp's numbers run by the calendar's days.
                 CampLife(colony, banner, rules, dt * em.GetComponentData<ColonyClock>(colony).EffectiveCalendarRate, now);
+                PatrolLife(colony, banner, time);
             }
-            _patrolRoutes.Clear();
             UpdateRaiders(colony, banner, dt, now);
-            if (_patrolRoutes.Count > 0 && !em.HasComponent<ColonyDefeat>(colony)) RoutePatrols();
+            TrackLife(banner, now);
             CarryCaptives();
             RecoverKnockedOut(now);
             UpdateCaptives(now);
@@ -841,7 +831,7 @@ namespace Hearth.Village
             if (now >= _nextLook || now < _nextLook - 2.0)
             {
                 _nextLook = now + 1.0;
-                Notice(colony, ref camp);
+                // (Works near the camp are noticed by its patrol now: H1-2.)
                 Seen(ref camp, now);
             }
             em.SetComponentData(colony, camp);
@@ -859,36 +849,6 @@ namespace Hearth.Village
                 case BandPhase.Out:
                     FollowBand(colony, now);
                     break;
-            }
-        }
-
-        /// <summary>Works and outposts within reach of the camp raise its alert, once each (roads: H2-2).</summary>
-        void Notice(Entity colony, ref OrcCamp camp)
-        {
-            EntityManager em = EntityManager;
-            if (!em.HasBuffer<CampNotice>(colony)) em.AddBuffer<CampNotice>(colony);
-            float reach = CampRules.WorkReach * CampRules.WorkReach;
-            var cells = new List<int3>();
-            using (var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask)))
-            using (var sites = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity s in sites)
-                {
-                    if (em.GetComponentData<ConstructionSite>(s).Draft) continue;
-                    DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(s, true);
-                    if (tasks.Length > 0) cells.Add(tasks[0].Voxel);
-                }
-            using (var q = em.CreateEntityQuery(typeof(Outpost)))
-            using (var posts = q.ToComponentDataArray<Outpost>(Allocator.Temp))
-                foreach (Outpost p in posts) cells.Add(p.Site);
-            DynamicBuffer<CampNotice> noticed = em.GetBuffer<CampNotice>(colony);
-            foreach (int3 cell in cells)
-            {
-                if (math.distancesq((float2)cell.xz, camp.Location) > reach) continue;
-                bool known = false;
-                foreach (CampNotice n in noticed) if (n.Cell.Equals(cell)) { known = true; break; }
-                if (known) continue;
-                noticed.Add(new CampNotice { Cell = cell });
-                OrcCamps.AddAlert(ref camp, CampRules.AlertPerWork);
             }
         }
 
@@ -1190,8 +1150,8 @@ namespace Hearth.Village
         /// The camp on the ground, once its area is loaded: the totem at the free spot nearest its
         /// place, the fire, the depot, the cage, the tents and half a ring of stakes on the
         /// village's side with an opening (all of placeholder blocks, log and stone, until there is
-        /// art). Then kept: a tent for every two warriors, the depot's piles by the supply, the orcs
-        /// who live there, and two patrols roaming.
+        /// art). Then kept: a tent for every two warriors, the depot's piles by the supply, and the
+        /// orcs who live there (the patrol is theirs: PatrolLife).
         /// </summary>
         void MaintainCampAndPatrols(Entity colony, int3 banner)
         {
@@ -1235,17 +1195,6 @@ namespace Hearth.Village
                 KeepTents(camp, banner, ref world);
                 KeepDepot(camp);
                 KeepResidents(camp, ref world);
-            }
-
-            using var pq = em.CreateEntityQuery(typeof(OrcPatrol), typeof(Raider));
-            int patrols = pq.CalculateEntityCount();
-            for (int i = patrols; i < 2; i++)
-            {
-                float a = _random.NextFloat(0f, 6.283f);
-                int2 offset = (int2)math.round(new float2(math.cos(a), math.sin(a)) * 8f);
-                if (!Nav.TryStandNear(ref world, camp.Location + offset, at.y, 8, out int3 spot)) continue;
-                Entity p = Spawn(spot, RaiderKind.Raider);
-                em.AddComponentData(p, new OrcPatrol { Home = camp.Location, Angle = a });
             }
         }
 
@@ -1426,6 +1375,9 @@ namespace Hearth.Village
             using (var gathering = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in gathering)
                     if (em.GetComponentData<Raider>(e).Kind != RaiderKind.Chief) out_++;
+            // The patrol and the scout are warriors out of the camp too (H1-2).
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcPatrol>())) out_ += q.CalculateEntityCount();
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcScout>())) out_ += q.CalculateEntityCount();
             int want = math.max(0, camp.Warriors - out_);
             if (home > want && spare != Entity.Null) em.DestroyEntity(spare); // one at a time
             else if (home < want) Settle(camp, RaiderKind.Raider, ref world);
@@ -1696,6 +1648,8 @@ namespace Hearth.Village
                 if (engaged) { em.SetComponentData(e, r); continue; } // held in the fight
                 if (em.HasComponent<OrcPatrol>(e))
                     PatrolWalk(e, ref r, colony, dt, now, ref world);
+                else if (em.HasComponent<OrcScout>(e))
+                    ScoutWalk(e, ref r, dt, now, ref world);
                 else if (em.HasComponent<AtCamp>(e))
                     CampWalk(e, ref r, colony, dt, now, ref world);
                 else if ((r.State == RaiderState.Flee || ByTheCamp(r.Position)) && em.HasComponent<Warband>(e) && !em.HasComponent<OnJourney>(e) && GoHome(e, ref r, now))
@@ -1960,6 +1914,7 @@ namespace Hearth.Village
             else ColonyLog.Post(em, r.LootCount > 0 ? "Um orc foi morto e largou o que roubou." : "Um orc foi morto.", MessageKind.Danger, at);
             // The camp has one warrior less (the chief: a new one in some days), wherever it fell.
             OrcCamps.Fallen(em, r.Kind, now);
+            if (em.HasComponent<OrcPatrol>(e)) PatrolFell(now);
             em.DestroyEntity(e);
         }
 
@@ -2005,113 +1960,6 @@ namespace Hearth.Village
             em.SetComponentData(colony, clock);
             ColonyLog.Post(em, "O estandarte foi tomado pelos orcs. A vila caiu.", MessageKind.Danger, banner);
             return true;
-        }
-
-        void RoutePatrols()
-        {
-            int count = _patrolRoutes.Count;
-            if (count == 1)
-            {
-                var route = _patrolRoutes[0];
-                if (!EntityManager.HasComponent<OrcPatrol>(route.entity)) return;
-                VoxelReader world = VoxelReader.Create(EntityManager);
-                var steps = EntityManager.GetBuffer<RaiderStep>(route.entity);
-                var raider = EntityManager.GetComponentData<Raider>(route.entity);
-                _goals.Clear();
-                _goals.Add(route.to);
-                steps.Clear();
-                raider.HasPath = FindPath(route.from, ref world, steps, ref raider);
-                EntityManager.SetComponentData(route.entity, raider);
-                return;
-            }
-            using var inputs = new NativeArray<NavBatchRequest>(count, Allocator.TempJob);
-            using var destinations = new NativeArray<int3>(count, Allocator.TempJob);
-            using var paths = new NativeArray<int3>(count * NavBatch.DefaultMaxPathLength, Allocator.TempJob);
-            using var results = new NativeArray<NavBatchResult>(count, Allocator.TempJob);
-            var requests = inputs;
-            var goals = destinations;
-            for (int i = 0; i < count; i++)
-            {
-                requests[i] = new NavBatchRequest { Start = _patrolRoutes[i].from, GoalOffset = i, GoalCount = 1 };
-                goals[i] = _patrolRoutes[i].to;
-            }
-            var view = VoxelReader.Create(EntityManager).ForJobs(GetBufferLookup<VoxelCell>(true));
-            NavBatch.Schedule(view, inputs, destinations, paths, results, dependency: Dependency).Complete();
-            for (int i = 0; i < count; i++)
-            {
-                Entity e = _patrolRoutes[i].entity;
-                if (!EntityManager.HasComponent<OrcPatrol>(e)) continue;
-                var result = results[i];
-                Raider r = EntityManager.GetComponentData<Raider>(e);
-                var steps = EntityManager.GetBuffer<RaiderStep>(e);
-                steps.Clear();
-                for (int j = 0; j < result.PathLength; j++)
-                    steps.Add(new RaiderStep { Cell = paths[result.PathOffset + j] });
-                r.Next = 0;
-                r.HasPath = result.Found != 0;
-                EntityManager.SetComponentData(e, r);
-            }
-        }
-
-        /// <summary>Patrols circle their camp and react if they spot a villager nearby.</summary>
-        void PatrolWalk(Entity e, ref Raider r, Entity colony, float dt, double now, ref VoxelReader world)
-        {
-            EntityManager em = EntityManager;
-            OrcPatrol p = em.GetComponentData<OrcPatrol>(e);
-            DynamicBuffer<RaiderStep> steps = em.GetBuffer<RaiderStep>(e);
-
-            // Spot nearby villagers: provoke camp and chase.
-            Entity seen = Entity.Null;
-            float bestD = 14f;
-            int3 seenCell = default;
-            foreach (var s in _standing)
-            {
-                float d = math.distance(s.at, r.Position);
-                if (d < bestD) { bestD = d; seen = s.v; seenCell = (int3)math.floor(s.at); }
-            }
-            if (seen != Entity.Null)
-            {
-                if (!p.Seeing)
-                {
-                    // A sighting (counted as it begins) makes the camp more alert.
-                    p.Seeing = true;
-                    em.SetComponentData(e, p);
-                    if (OrcCamps.Has(em, out Entity home, out OrcCamp camp))
-                    {
-                        OrcCamps.AddAlert(ref camp, CampRules.AlertPerSighting);
-                        em.SetComponentData(home, camp);
-                    }
-                }
-                if (now >= r.RepathAt)
-                {
-                    r.RepathAt = now + 1.5;
-                    _patrolRoutes.Add((e, r.Feet, seenCell));
-                    return;
-                }
-                Step(ref r, steps, dt);
-                return;
-            }
-
-            if (p.Seeing)
-            {
-                p.Seeing = false;
-                em.SetComponentData(e, p);
-            }
-            // Otherwise roam around camp.Location.
-            if (!r.HasPath || r.Next >= steps.Length)
-            {
-                if (now < r.RepathAt) return;
-                r.RepathAt = now + 1.0;
-                p.Angle += 0.9f;
-                em.SetComponentData(e, p);
-                int2 targetXZ = p.Home + (int2)math.round(new float2(math.cos(p.Angle), math.sin(p.Angle)) * 12f);
-                if (Nav.TryStandNear(ref world, targetXZ, r.Feet.y, 10, out int3 goal))
-                {
-                    _patrolRoutes.Add((e, r.Feet, goal));
-                    return;
-                }
-            }
-            Step(ref r, steps, dt);
         }
 
         /// <summary>To the nearest pile with something in it; there, take what it can carry; then back

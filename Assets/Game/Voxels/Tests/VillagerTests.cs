@@ -3136,7 +3136,10 @@ namespace Hearth.Voxels.Tests
             raids.Update();
             Assert.IsTrue(_em.GetComponentData<OrcCamp>(colony).Cleared);
             Assert.IsFalse(_em.HasComponent<OnJourney>(v), "and is back");
-            Assert.IsFalse(_em.Exists(patrol));
+            // H1-2: a patrol out when its camp falls runs for the edge of the map (gone where it has no way).
+            Assert.IsTrue(!_em.Exists(patrol) || (!_em.HasComponent<OrcPatrol>(patrol) && _em.GetComponentData<Raider>(patrol).State == RaiderState.Flee),
+                "the patrol is no more: it runs");
+            Assert.IsFalse(OrcPatrols.Out(_em));
             Assert.IsFalse(Defense.ClearCamp(_em, out _));
         }
 

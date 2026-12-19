@@ -312,7 +312,7 @@ namespace Hearth.Client
             {
                 title = "Ataque em andamento";
                 detail = null;
-                using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<OrcPatrol>(), ComponentType.Exclude<AtCamp>(), ComponentType.Exclude<OnJourney>());
+                using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<OrcPatrol>(), ComponentType.Exclude<AtCamp>(), ComponentType.Exclude<OnJourney>(), ComponentType.Exclude<OrcScout>());
                 using var attackers = q.ToComponentDataArray<Raider>(Allocator.Temp);
                 foreach (Raider raider in attackers)
                     if (raider.Kind == RaiderKind.Chief && raider.State == RaiderState.Approach) { chief = true; break; }

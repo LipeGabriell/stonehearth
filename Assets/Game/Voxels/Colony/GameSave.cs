@@ -142,7 +142,10 @@ namespace Hearth.Village
             public double stunnedUntil, strikeUntil, preyRetryAt;
             public bool moving, patrol;
             public int patrolX, patrolZ;
-            public float patrolAngle;
+            /// <summary>A patrol orc's own errand (H1-2: a hunt is not kept, it is with the patrol again), the pile it goes for, whether it carries a catch.</summary>
+            public int patrolDuty; public V3 patrolPile; public bool patrolCatch; public double patrolSince;
+            /// <summary>The camp's scout: its spot, its look, on its way home.</summary>
+            public bool scout, scoutLooked, scoutHomeward; public V3 scoutSpot; public double scoutLookUntil, scoutSince;
             /// <summary>At the orc camp (and where it is going there), and of the band the camp sent out.</summary>
             public bool atCamp, warband; public V3 campSpot; public double campNextAt;
         }
@@ -195,6 +198,8 @@ namespace Hearth.Village
             public V3 campCenter; public int warriors; public float supply, campAlert; public bool started, chiefAlive, bandArrived;
             public double chiefBackAt, growAt, departAt, retryAt, seenAt; public int band, seenWarriors;
             public List<CampStructureDto> campStructures = new List<CampStructureDto>();
+            /// <summary>The camp's patrol as a whole (H1-2).</summary>
+            public OrcPatrols.PartySave orcPatrol = new OrcPatrols.PartySave();
             public List<int> campLoot = new List<int>();
             public List<V3> campNotices = new List<V3>();
             public bool raidComing; public double raidAt; public int raidStrength; public bool raidChief;
@@ -337,6 +342,7 @@ namespace Hearth.Village
                 growAt = camp.GrowAt, departAt = camp.DepartAt, retryAt = camp.RetryAt, seenAt = camp.SeenAt, band = (int)camp.Band,
                 seenWarriors = camp.SeenWarriors, campStructures = CampStructuresOf(em), campLoot = CampLootOf(em, colony),
                 campNotices = CampNoticesOf(em, colony),
+                orcPatrol = OrcPatrols.Capture(em),
                 raidComing = em.HasComponent<RaidWarning>(colony),
                 raidAt = em.HasComponent<RaidWarning>(colony) ? em.GetComponentData<RaidWarning>(colony).ArriveAt : 0,
                 raidStrength = em.HasComponent<RaidWarning>(colony) ? em.GetComponentData<RaidWarning>(colony).Strength : 0,
@@ -1319,6 +1325,7 @@ namespace Hearth.Village
             RegionalDiscovery.Restore(em, colony, dto.regionalSites);
             Travel.Restore(em, dto.travel, raiders);
             VillageRecord.Restore(em, dto.record);
+            OrcPatrols.Restore(em, dto.orcPatrol);
         }
         static List<RaiderDto> RaidersOf(EntityManager em)
         {
@@ -1328,6 +1335,8 @@ namespace Hearth.Village
                 Raider raider = em.GetComponentData<Raider>(e);
                 bool isPatrol = em.HasComponent<OrcPatrol>(e);
                 OrcPatrol patrol = isPatrol ? em.GetComponentData<OrcPatrol>(e) : default;
+                bool isScout = em.HasComponent<OrcScout>(e);
+                OrcScout scout = isScout ? em.GetComponentData<OrcScout>(e) : default;
                 raiders.Add(new RaiderDto
                 {
                     kind = (int)raider.Kind, state = (int)raider.State, position = raider.Position,
@@ -1337,7 +1346,10 @@ namespace Hearth.Village
                     workTimer = raider.WorkTimer, stride = raider.Stride, moving = raider.Moving,
                     carryingId = VillagerId(em, raider.Carrying), preyId = VillagerId(em, raider.Prey),
                     struckById = VillagerId(em, raider.StruckBy),
-                    patrol = isPatrol, patrolX = patrol.Home.x, patrolZ = patrol.Home.y, patrolAngle = patrol.Angle,
+                    patrol = isPatrol, patrolX = patrol.Home.x, patrolZ = patrol.Home.y, patrolDuty = (int)patrol.Duty,
+                    patrolPile = new V3(patrol.Pile), patrolCatch = patrol.Catch, patrolSince = patrol.Since,
+                    scout = isScout, scoutSpot = new V3(scout.Spot), scoutLookUntil = scout.LookUntil, scoutSince = scout.Since,
+                    scoutLooked = scout.Looked, scoutHomeward = scout.Homeward,
                     atCamp = em.HasComponent<AtCamp>(e), warband = em.HasComponent<Warband>(e),
                     campSpot = em.HasComponent<AtCamp>(e) ? new V3(em.GetComponentData<AtCamp>(e).Spot) : default,
                     campNextAt = em.HasComponent<AtCamp>(e) ? em.GetComponentData<AtCamp>(e).NextAt : 0,
@@ -1383,7 +1395,20 @@ namespace Hearth.Village
                     Carrying = carrying, Prey = ColonyLog.Find(em, saved.preyId), StruckBy = ColonyLog.Find(em, saved.struckById),
                 });
                 if (saved.patrol)
-                    em.AddComponentData(orc, new OrcPatrol { Home = new int2(saved.patrolX, saved.patrolZ), Angle = saved.patrolAngle });
+                {
+                    var duty = (PatrolDuty)saved.patrolDuty;
+                    em.AddComponentData(orc, new OrcPatrol
+                    {
+                        Home = new int2(saved.patrolX, saved.patrolZ), Duty = duty == PatrolDuty.Hunting ? PatrolDuty.With : duty,
+                        Pile = saved.patrolPile.I, Catch = saved.patrolCatch, Since = saved.patrolSince,
+                    });
+                }
+                if (saved.scout)
+                    em.AddComponentData(orc, new OrcScout
+                    {
+                        Spot = saved.scoutSpot.I, LookUntil = saved.scoutLookUntil, Since = saved.scoutSince,
+                        Looked = saved.scoutLooked, Homeward = saved.scoutHomeward,
+                    });
                 if (saved.atCamp) em.AddComponentData(orc, new AtCamp { Spot = saved.campSpot.I, NextAt = saved.campNextAt });
                 if (saved.warband) em.AddComponent<Warband>(orc);
             }

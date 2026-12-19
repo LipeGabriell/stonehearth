@@ -185,6 +185,7 @@ namespace Hearth.Client
             DrawLookouts(em, time);
             DrawPets(em);
             DrawRaiders(em);
+            OrcSigns.Draw(em, time);
             DrawEngineMarks(em);
 
             using (var colonyQuery = em.CreateEntityQuery(typeof(ColonyBanner), typeof(HarvestOrder)))
@@ -408,6 +409,8 @@ namespace Hearth.Client
             var torso = root * Matrix4x4.TRS(new Vector3(0, lift, 0), Quaternion.Euler(lean, 0, stride * 3f), Vector3.one);
             string model = r.Kind != RaiderKind.Captor ? "animals/orc" : r.Carrying != Entity.Null ? "animals/orc_captor_full" : "animals/orc_captor";
             VoxArt.Draw(model, torso);
+            // What it took (a pile, a patrol's catch) over its head: a placeholder until there is art.
+            if (r.LootCount > 0 && r.Carrying == Entity.Null) Cubes.Box(torso, new Vector3(0f, 2.95f, 0f), new Vector3(0.6f, 0.45f, 0.6f), ItemCatalog.Color(r.Loot));
             for (int side = -1; side <= 1; side += 2)
             {
                 float foot = stride * side;
