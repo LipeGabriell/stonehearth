@@ -1554,11 +1554,13 @@ namespace Hearth.Village
                 bool hurt = false, engaged = false;
                 int facing = -1;
                 float facingAt = Combat.MeleeReach;
+                // H2-3: quem luta no bando de estrada vai até quem defende (não para no caminho).
+                bool presses = em.HasComponent<RoadBand>(e) && em.GetComponentData<RoadBand>(e).Role == RoadBandRole.Fight;
                 for (int fi = 0; fi < fighters.Count; fi++)
                 {
                     var f = fighters[fi];
                     float d = math.distance(f.at, r.Position);
-                    if (!_rangedFighter[fi] && d <= Combat.HoldReach) engaged = true; // held by the guard coming at it
+                    if (!_rangedFighter[fi] && d <= Combat.HoldReach && !presses) engaged = true; // held by the guard coming at it
                     if (_aim[fi] != index) continue;
                     r.Health -= Combat.Hit(Combat.AttackOf(em, f.v, f.p, _better[fi]) + VillagerTraits.OrcAttack(em.GetComponentData<Villager>(f.v)) + Alchemy.AttackBonus(em, f.v, living: true), Combat.RaiderDefense(r.Kind)) * dt;
                     if (!Professions.Fights(f.p)) Militia.Practise(em, f.v, dt, Settlements.HomeOf(em, f.v)); // H2-6: aprende como guarda
