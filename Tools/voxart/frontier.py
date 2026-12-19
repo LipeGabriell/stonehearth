@@ -263,3 +263,52 @@ if __name__ == "__main__":
     ms = models()
     icons.sheet([icons.icon(m, size=420) for m in ms], [labels[m.name] for m in ms], out + "arte-fronteira.png", per_row=4)
     print(out + "arte-fronteira.png", len(ms))
+
+
+# ---- Stake proposals, round 3: three ways to read "the camp's half ring" ----
+def stakes_palisade():
+    """A: a tight row of thick upright logs of uneven height, each cut to a point: a short wall."""
+    m = Model("stakes_palisade")
+    for i, x in enumerate((-5, -2, 2)):
+        w = 3 if i != 1 else 4
+        top = (20, 24, 18)[i]
+        tone = ("WOOD_DARK", "WOOD_DEEP", "WOOD_DARK")[i]
+        m.box(x, 0, -2, x + w - 1, top, 1, tone)
+        m.box(x, top - 6, -2, x + w - 1, top - 6, 1, "WOOD")                    # a pale ring of bark
+        m.box(x, top + 1, -1, x + w - 1, top + 2, 0, "WOOD"); m.box(x + 1, top + 3, -1, x + w - 2, top + 4, 0, "WOOD_LIGHT")
+    m.box(-5, 9, -3, 4, 11, -3, "STRAP"); m.box(-5, 9, 2, 4, 11, 2, "STRAP")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def stakes_cross():
+    """B: crossed spikes on a beam, the kind dragged into place: two X of sharpened logs on a log."""
+    m = Model("stakes_cross")
+    m.box(-5, 5, -1, 4, 7, 1, "WOOD_DEEP")                                       # the beam
+    for x in (-4, 2):
+        for k in range(8):                                                       # one arm leaning forward, one back
+            m.box(x, k * 2, 5 - k, x + 1, k * 2 + 1, 6 - k, "WOOD_DARK")
+            m.box(x, k * 2, -6 + k, x + 1, k * 2 + 1, -5 + k, "WOOD_DARK")
+        m.box(x, 16, -3, x + 1, 17, -2, "WOOD_LIGHT"); m.box(x, 16, 2, x + 1, 17, 3, "WOOD_LIGHT")
+        m.box(x - 1, 5, -2, x + 2, 7, 2, "STRAP")
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def stakes_outward():
+    """C: a low bank of earth and stone with thick spikes set in it, all pointing out."""
+    m = Model("stakes_outward")
+    m.box(-5, 0, -3, 4, 3, 3, "FARM_SOIL"); m.box(-5, 4, -2, 4, 5, 2, "FARM_SOIL_LIGHT")
+    m.box(-5, 0, -4, -2, 2, -3, "STONE"); m.box(1, 0, -4, 4, 3, -3, "STONE_DARK")
+    for i, x in enumerate((-4, -1, 2)):
+        for k in range(7):
+            m.box(x, 4 + k * 2, -1 - k, x + 2, 5 + k * 2, 1 - k, "WOOD_DEEP" if (i + k // 3) % 2 else "WOOD_DARK")
+        m.box(x, 18, -8, x + 2, 19, -7, "WOOD"); m.box(x + 1, 20, -9, x + 1, 21, -8, "WOOD_LIGHT")
+    m.set_pivot(0, 0, 0)
+    return _turned(m)
+
+
+def stakes_sheet(out):
+    import icons, villager
+    ms = [("A · Paliçada curta", stakes_palisade()), ("B · Espinhos cruzados", stakes_cross()), ("C · Barranco com espinhos", stakes_outward())]
+    icons.sheet([icons.icon(m, size=520) for _, m in ms], [l for l, _ in ms], out, per_row=3)
