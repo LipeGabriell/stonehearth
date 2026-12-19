@@ -791,6 +791,25 @@ namespace Hearth.Voxels.Tests
                 if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
             }
         }
+
+        /// <summary>
+        /// A road with ladders on the Natural relief that the old budget of 60 000 cells could not
+        /// find (line 10 of the measure of 19/12: it ran out 19 blocks from the end) is found, and
+        /// quickly: the walk's budget, and each column worked out once per search.
+        /// </summary>
+        [Test]
+        public void ALongRoadWithLadders_OnNaturalRelief_IsFound()
+        {
+            _w.Dispose();
+            _w = new TravelWorld("TravelTests.Natural", road: false, config: VoxelWorldBootstrap.ConfigForTest(12345, 32));
+            var route = new List<int3>();
+            int3 from = _w.Feet(new int2(224, 96)), to = _w.Feet(new int2(224, 396));
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Assert.IsTrue(_w.Travel.RouteOnFoot(from, to, route, ladders: true), "a road, with ladders");
+            Debug.Log($"[Travel] estrada com escada no relevo Natural: {route.Count} células em {clock.Elapsed.TotalMilliseconds:0} ms");
+            Assert.Less(clock.Elapsed.TotalSeconds, 5.0, "found in a few seconds at most");
+            Assert.Greater(_w.Travel.LadderBlocks(route, 0, out _), 0, "it needs ladders");
+        }
     }
 
     /// <summary>

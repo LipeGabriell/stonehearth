@@ -34,7 +34,7 @@ namespace Hearth.Village
 
     public partial class TravelSystem
     {
-        /// <summary>Cells a walking search expands by default (CartRouteJob's budget for walks and legs).</summary>
+        /// <summary>The budget measured before 19/12 (CartRouteJob's for walks and legs), for comparison.</summary>
         public static int WalkBudget => 60000;
 
         /// <summary>

@@ -154,6 +154,10 @@ namespace Hearth.Village
         public const int LadderDetour = 3;
         /// <summary>Logs lying or stored this near (blocks, across) a ladder being put up are used first.</summary>
         public const int SiteReach = 4;
+        /// <summary>Cells a search on foot may expand (the orcs' climbing keeps the usual 60 000). Measured
+        /// 19/12 on 32 lines of 300 blocks: 60 000 found 5 (every other failed on this budget, none
+        /// on the ground's reading), 600 000 found all 32, in 0.1 to 1 s on the Natural relief.</summary>
+        public const int WalkSearchBudget = 600000;
         /// <summary>The highest wall a ladder is planned up (blocks): a bound on the search, not a rule of play.</summary>
         public const int MostLadder = 32;
 
@@ -572,7 +576,8 @@ namespace Hearth.Village
             EntityManager.CompleteAllTrackedJobs();
             CartSurface surface = Surface();
             var requests = new NativeArray<CartRouteRequest>(1, Allocator.TempJob);
-            requests[0] = new CartRouteRequest { Start = from, End = to, Walk = true, Legs = nearest, Climb = climb, Ladders = ladders, MostSteps = mostSteps };
+            requests[0] = new CartRouteRequest { Start = from, End = to, Walk = true, Legs = nearest, Climb = climb, Ladders = ladders, MostSteps = mostSteps,
+                Budget = climb ? 0 : TravelRules.WalkSearchBudget };
             using var paths = new NativeArray<int3>(CartRouteJob.MaxRoute, Allocator.TempJob);
             using var lengths = new NativeArray<int>(1, Allocator.TempJob);
             new CartRouteJob { Surface = surface, Requests = requests, Paths = paths, Lengths = lengths }.Schedule(1, 1).Complete();

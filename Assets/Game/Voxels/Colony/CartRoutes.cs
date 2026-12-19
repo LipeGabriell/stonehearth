@@ -346,7 +346,8 @@ namespace Hearth.Village
             }
             else if ((!Surface.Standable(req.Start) && !(req.Legs && Surface.Ferry(req.Start))) || !Surface.Standable(req.End)) return;
             int budget = req.Budget > 0 ? req.Budget : req.Legs || req.Walk ? LegBudget : SearchBudget;
-            using var allocatedNodes = new NativeHashMap<int3, Node>(budget * 2, Allocator.Temp);
+            // Room for the usual search up front; a long one (a walk's larger budget) grows it.
+            using var allocatedNodes = new NativeHashMap<int3, Node>(math.min(budget, LegBudget) * 2, Allocator.Temp);
             var nodes = allocatedNodes;
             using var open = new NativeList<Candidate>(512, Allocator.Temp);
             using var columns = new NativeHashMap<int2,TerrainColumn>(1024,Allocator.Temp);
