@@ -862,7 +862,7 @@ namespace Hearth.Village
                     t.Since = now;
                     ColonyLog.Post(em, $"O caminho mudou e a escada pede {logs} toras; o grupo leva {carried}. Parou.", MessageKind.Danger, from);
                 }
-                t.Arrive = ArriveIndex(road, t, config);
+                t.Arrive = ArriveIndex(em.GetBuffer<TravelStep>(g), t, config); // looked up again after the ladder count
                 return null;
             }
             if (t.Blocked) return null;

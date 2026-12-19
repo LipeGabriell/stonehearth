@@ -903,7 +903,7 @@ namespace Hearth.Voxels.Tests
             }
             Assert.IsTrue(planned, "the plan came in");
             Assert.IsTrue(Em.HasComponent<Travelling>(v), "and they set off");
-            Assert.Greater(Em.GetBuffer<TravelStep>(group).Length, 200);
+            Assert.Greater(Em.GetBuffer<TravelStep>(group).Length, 140, "the road to the far spot, 160 blocks on");
 
             using var restored = new TravelWorld("TravelTests.PlanningRestored");
             restored.Travel.PlanAtOnce = false;
