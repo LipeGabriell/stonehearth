@@ -604,8 +604,8 @@ namespace Hearth.Village
             // H4-3: gelando, a chance é três vezes maior (e conta mesmo sem chuva: leitura assumida).
             bool freezing = em.HasComponent<Warmth>(v) && Frost.Band(em.GetComponentData<Warmth>(v).Value) >= WarmthBand.Freezing;
             if ((!_raining && !freezing) || body.Sleeping) return false;
-            float perHour = Colds.ChancePerHour * (freezing ? FrostRules.FreezingColdChance : 1f);
-            float chance = 1f - math.pow(1f - math.saturate(perHour), day * 24f);
+            float coldPerHour = Colds.ChancePerHour * (freezing ? FrostRules.FreezingColdChance : 1f);
+            float chance = 1f - math.pow(1f - math.saturate(coldPerHour), day * 24f);
             if (_random.NextFloat() >= chance) return false;
             em.AddComponentData(v, Colds.ColdFor(em.GetComponentData<Villager>(v), _now));
             ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} pegou um resfriado {(freezing && !_raining ? "no frio" : "na chuva")} (melhora em ~2 dias; chá de ervas cura).", MessageKind.Villager, null, v);
