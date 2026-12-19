@@ -19,6 +19,8 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | Tempo e seca | A sob o relógio, sempre à vista · B cartão na janela da Cidade, com o que a seca muda · C discreto no canto, faixa só quando a seca se aproxima | C no dia a dia, com o cartão da B dentro da Cidade |
 | Acampamento orc | A ficha ao lado do acampamento · B dentro da faixa de Defesa | B (segue a Defesa A já escolhida), com a A ao clicar no acampamento |
 | Onde fica a vila | A terras da vila com contorno, fora escurecido · B só as terras da vila à vista, o resto névoa | A |
+| O que está travando | A lista que desce do botão, por gravidade · B aba da Cidade, agrupado por lugar · C coluna de ícones na borda, cada um abre a sua linha | A, com o botão e a contagem no HUD |
+| Cercado | A janela com cada animal à vista (sexo pela cor da moldura, filhotes menores, nome nos queridos) · B faixa sobre a barra, o pasto à vista | A |
 
 ## Telas esperando mockup
 
