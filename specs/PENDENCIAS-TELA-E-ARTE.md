@@ -15,7 +15,7 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | BASE-4 mundo | Escolha do estandarte | **A · Terras da vila com contorno; fora, escurecido** (19/12). No jogo o texto passa de "berço" para "terras da vila". | A implementar |
 | H3-5 gestão | O que está travando | **B · Aba da Cidade, agrupado por lugar**, com o botão e a contagem no HUD (19/12). As abas Estoque e Transporte da mesma janela ainda pedem mockup. | A implementar com a H3-5 |
 | EXTRA-1 rebanho | Ficha do cercado | **A · Janela com cada animal à vista** (19/12) | Em implementação |
-| H3-4 e H2-5 | Ficha do aldeão com vida, família e doença | **C · Duas abas: Agora (a B2 já escolhida, com a faixa de doença) e Vida (traços, marcas, árvore da família, amigos, o que viveu)** (19/12) | Em implementação |
+| H3-4 e H2-5 | Ficha do aldeão com vida, família e doença | **C · Duas abas: Agora (a B2 já escolhida, com a faixa de doença) e Vida (traços, marcas, árvore da família, amigos, o que viveu)** (19/12) | Feita: duas abas, a aba lembrada; faixa de febre/resfriado; árvore com mortos em cinza e clique na ficha; "O que viveu" só com o que o diário (40 linhas da vila) e o livro dos mortos guardam. Sem "Levar à enfermaria" nem "Dar poção" (não existem) |
 
 ## No artefato, esperando a escolha do Felipe
 
@@ -68,7 +68,7 @@ Dito pelo Felipe em 19/12: o marco caído está bom; a fogueira não leva chama 
 | H2-5 doença | Ícone e pensamento de febre | O balão de resfriado serve para as duas |
 | H1-1 acampamento | Totem, fogueira, depósito, jaula, tendas, estacas | Blocos de tora e pedra (totem: 3 toras; jaula: 4 postes; tenda: 3 toras) |
 | BASE-2 viagem | Ícone de "em viagem" | Usa o ícone de mapa que já existia |
-| H3-4 vivência | Ícones de cada marca e cada título (pixel art, quadrado) | Só texto na ficha |
+| H3-4 vivência | Ícones de cada marca e cada título (pixel art, quadrado) | Ícones da interface reaproveitados (espadas, mapa, vela, coração, toras…); repetidos entre traços parecidos |
 
 ## Para olhar com calma
 
