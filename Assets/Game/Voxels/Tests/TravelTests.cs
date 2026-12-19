@@ -33,7 +33,7 @@ namespace Hearth.Voxels.Tests
         public int3 FarFeet => Path[Path.Count - 1];
         public const float Dt = 0.25f;
 
-        public TravelWorld(string name)
+        public TravelWorld(string name, bool road = true)
         {
             World = new World(name);
             World.CreateSystem<BlockRegistrySystem>();
@@ -49,7 +49,8 @@ namespace Hearth.Voxels.Tests
             Config = VoxelWorldBootstrap.DefaultConfig(12345);
             VoxelWorldBootstrap.CreateWorld(Em, Config);
             Context = VoxelWorldBootstrap.TerrainContextOf(Em);
-            LayRoad(300);
+            if (road) LayRoad(300);
+            else Banner = Feet(new int2(192, 368));
             Colony.Ensure(Em);
             Colony.SetClock(Em, new ColonyClock { FixedDeltaTime = Dt, TimeScale = 1f });
         }
@@ -567,6 +568,284 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(Travel.Send(Em, new List<Entity> { v }, near, TravelFaction.Village, "ali", TravelErrand.None, out Entity group, out string why), why);
             Assert.AreEqual(Entity.Null, group);
             Assert.IsFalse(Em.HasComponent<OnJourney>(v));
+        }
+
+        // ------------------------------------------------------------------ ladders (BASE-2, paredões)
+
+        /// <summary>
+        /// A closed hall underground (as in the villager tests): a floor at Floor, and from x = 32 on
+        /// a ledge Rise blocks higher, wall to wall, so the only way up without a ladder is the one a
+        /// test opens. No anchors: the whole hall is road.
+        /// </summary>
+        sealed class Hall : System.IDisposable
+        {
+            public const int Floor = -124, Rise = 6, LedgeX = 32;
+            public readonly World World;
+            public EntityManager Em => World.EntityManager;
+            public readonly TravelSystem Travel;
+            readonly SystemHandle _streaming, _edit;
+            readonly SystemBase _construction, _stock, _villagers;
+            public Entity Pile;
+
+            public Hall(string name, bool create = true)
+            {
+                World = new World(name);
+                World.CreateSystem<BlockRegistrySystem>();
+                _streaming = World.CreateSystem<SubchunkStreamingSystem>();
+                _construction = World.CreateSystemManaged<ConstructionSystem>();
+                _stock = World.CreateSystemManaged<StockSystem>();
+                _villagers = World.CreateSystemManaged<VillagerSystem>();
+                Travel = World.CreateSystemManaged<TravelSystem>();
+                _edit = World.CreateSystem<VoxelEditSystem>();
+                if (!create) return;
+                var config = VoxelWorldBootstrap.DefaultConfig(5);
+                config.WorldSizeInColumns = new int2(4, 4);
+                VoxelWorldBootstrap.CreateWorld(Em, config);
+                Load();
+                Clock();
+                Em.AddComponentData(Colony.Ensure(Em), new ColonyRules { VillagersDoTheWork = true });
+                for (int x = 16; x <= 47; x++)
+                for (int y = Floor; y <= -113; y++)
+                for (int z = 16; z <= 31; z++)
+                    VoxelWorldBootstrap.RequestEdit(Em, new int3(x, y, z), x >= LedgeX && y < Floor + Rise ? BlockIds.Stone : BlockIds.Air);
+                Tick();
+                Pile = StockpileOps.Create(Em, new int3(17, Floor, 17), new int2(4, 3));
+            }
+
+            public void Load()
+            {
+                for (int sx = 1; sx <= 2; sx++) VoxelWorldBootstrap.RequestLoad(Em, new int3(sx, -8, 1));
+                Tick();
+            }
+
+            public void Clock() => Colony.SetClock(Em, new ColonyClock { FixedDeltaTime = TravelWorld.Dt, TimeScale = 1f });
+
+            public void Tick(int frames = 1)
+            {
+                for (int i = 0; i < frames; i++)
+                {
+                    _streaming.Update(World.Unmanaged);
+                    _construction.Update();
+                    _stock.Update();
+                    _villagers.Update();
+                    Travel.Update();
+                    _edit.Update(World.Unmanaged);
+                }
+            }
+
+            public Entity Villager(int3 feet, uint look)
+            {
+                Entity v = ColonySetup.SpawnVillager(Em, "Escada", feet, Profession.Worker, look);
+                VillagerNeeds n = Em.GetComponentData<VillagerNeeds>(v);
+                n.Food = 1f;
+                n.Energy = 1f;
+                Em.SetComponentData(v, n);
+                return v;
+            }
+
+            public int Logs => StockpileOps.Count(Em.GetBuffer<StockpileSlot>(Pile), Item.Log);
+            public int Carried(Entity v) => Em.GetComponentData<Carrying>(v).Item == Item.Log ? Em.GetComponentData<Carrying>(v).Count : 0;
+
+            public int LaddersIn(int3 min, int3 max)
+            {
+                VoxelReader reader = VoxelReader.Create(Em);
+                int n = 0;
+                for (int x = min.x; x <= max.x; x++)
+                for (int y = min.y; y <= max.y; y++)
+                for (int z = min.z; z <= max.z; z++)
+                    if (reader.Block(new int3(x, y, z)) == BlockIds.Ladder) n++;
+                return n;
+            }
+
+            /// <summary>Ticks while a villager is on a journey (and keeps them fed and awake).</summary>
+            public bool Until(Entity v, int frames = 2400)
+            {
+                for (int i = 0; i < frames && Em.HasComponent<OnJourney>(v); i++)
+                {
+                    VillagerNeeds n = Em.GetComponentData<VillagerNeeds>(v);
+                    n.Food = 1f;
+                    n.Energy = 1f;
+                    Em.SetComponentData(v, n);
+                    Tick();
+                }
+                return !Em.HasComponent<OnJourney>(v);
+            }
+
+            public void Dispose() => World.Dispose();
+        }
+
+        static readonly int3 Below = new int3(20, Hall.Floor, 24), Above = new int3(44, Hall.Floor + Hall.Rise, 24);
+        static readonly int3 HallMin = new int3(16, Hall.Floor, 16), HallMax = new int3(47, -113, 31);
+
+        /// <summary>
+        /// BASE-2, walls (a): a ledge six blocks up with no way round. With no logs the group does not
+        /// set off and says how many it lacks; with them it sets off carrying them, puts up a ladder
+        /// of seven blocks for two logs, and the ladder stays: the way back costs nothing.
+        /// </summary>
+        [Test]
+        public void AWallSixHigh_NeedsTwoLogs_TheLadderStays_AndTheWayBackIsFree()
+        {
+            using var hall = new Hall("TravelTests.Wall");
+            Entity v = hall.Villager(Below, 41);
+            var party = new List<Entity> { v };
+            Assert.IsFalse(Travel.Send(hall.Em, party, Above, TravelFaction.Village, "a borda", TravelErrand.None, out _, out string why));
+            StringAssert.Contains("faltam 2 toras", why, "no logs: says how many it lacks");
+            Assert.IsFalse(hall.Em.HasComponent<OnJourney>(v));
+
+            StockpileOps.Deposit(hall.Em.GetBuffer<StockpileSlot>(hall.Pile), Item.Log, 5);
+            Assert.IsTrue(Travel.Send(hall.Em, party, Above, TravelFaction.Village, "a borda", TravelErrand.None, out Entity group, out why), why);
+            Assert.AreEqual(3, hall.Logs, "two logs out of the stock");
+            Assert.AreEqual(2, hall.Carried(v), "carried along");
+            bool built = false;
+            for (int i = 0; i < 2400 && hall.Em.HasComponent<OnJourney>(v); i++)
+            {
+                hall.Tick();
+                if (hall.Em.Exists(group) && hall.Em.GetComponentData<TravelGroup>(group).Building) built = true;
+            }
+            Assert.IsTrue(built, "they stopped to build");
+            Assert.IsFalse(hall.Em.HasComponent<OnJourney>(v), "and got up there");
+            Assert.AreEqual(Above.y, hall.Em.GetComponentData<VillagerBody>(v).Feet.y, "on the ledge");
+            Assert.AreEqual(Hall.Rise + 1, hall.LaddersIn(HallMin, HallMax), "a ladder of seven blocks stands in the world");
+            Assert.AreEqual(0, hall.Carried(v), "the two logs went into it");
+            Assert.AreEqual(3, hall.Logs);
+
+            Assert.IsTrue(Travel.Send(hall.Em, party, Below, TravelFaction.Village, "o fundo", TravelErrand.None, out _, out why), why);
+            Assert.AreEqual(3, hall.Logs, "the way back takes no log");
+            Assert.AreEqual(0, hall.Carried(v));
+            Assert.IsTrue(hall.Until(v), "and it gets down");
+            Assert.AreEqual(Below.y, hall.Em.GetComponentData<VillagerBody>(v).Feet.y);
+            Assert.AreEqual(Hall.Rise + 1, hall.LaddersIn(HallMin, HallMax), "by the same ladder");
+        }
+
+        /// <summary>BASE-2, walls (b): a stair of climbs of 2 within three times the distance is taken
+        /// instead of building.</summary>
+        [Test]
+        public void AWayRoundWithinTheDetour_IsTakenInsteadOfALadder()
+        {
+            using var hall = new Hall("TravelTests.WayRound");
+            // Steps of two up to the ledge along the far wall.
+            for (int z = 30; z <= 31; z++)
+            {
+                for (int y = Hall.Floor; y < Hall.Floor + 2; y++) VoxelWorldBootstrap.RequestEdit(hall.Em, new int3(30, y, z), BlockIds.Stone);
+                for (int y = Hall.Floor; y < Hall.Floor + 4; y++) VoxelWorldBootstrap.RequestEdit(hall.Em, new int3(31, y, z), BlockIds.Stone);
+            }
+            hall.Tick();
+            int3 from = new int3(20, Hall.Floor, 17), to = new int3(44, Hall.Floor + Hall.Rise, 17);
+            var route = new List<int3>();
+            Assert.IsTrue(hall.Travel.RouteOnFoot(from, to, route, ladders: true));
+            for (int i = 0; i + 1 < route.Count; i++)
+                Assert.LessOrEqual(math.abs(route[i + 1].y - route[i].y), CharacterScale.MaxClimb, "no ladder on the way chosen");
+            Assert.LessOrEqual(route.Count, TravelRules.LadderDetour * math.distance((float2)from.xz, (float2)to.xz) + 1);
+            Entity v = hall.Villager(from, 42);
+            Assert.IsTrue(Travel.Send(hall.Em, new List<Entity> { v }, to, TravelFaction.Village, "a borda", TravelErrand.None, out _, out string why), why);
+            Assert.AreEqual(0, hall.Carried(v), "nothing to build: no logs taken");
+        }
+
+        /// <summary>BASE-2, walls (c): saved half way up the ladder, loaded, and finished with no block
+        /// or log twice.</summary>
+        [Test]
+        public void ALadderHalfBuilt_GoesThroughTheSave()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aconchego-travel-ladder");
+            if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            int villagerId;
+            TravelGroup saved;
+            try
+            {
+                using (var hall = new Hall("TravelTests.LadderSave"))
+                {
+                    Entity v = hall.Villager(Below, 43);
+                    villagerId = hall.Em.GetComponentData<Villager>(v).Id;
+                    StockpileOps.Deposit(hall.Em.GetBuffer<StockpileSlot>(hall.Pile), Item.Log, 2);
+                    Assert.IsTrue(Travel.Send(hall.Em, new List<Entity> { v }, Above, TravelFaction.Village, "a borda", TravelErrand.None, out Entity group, out string why), why);
+                    for (int i = 0; i < 2400 && hall.LaddersIn(HallMin, HallMax) < 3; i++) hall.Tick();
+                    saved = hall.Em.GetComponentData<TravelGroup>(group);
+                    Assert.IsTrue(saved.Building, "half way up");
+                    Assert.AreEqual(3, hall.LaddersIn(HallMin, HallMax));
+                    Assert.AreEqual(1, hall.Carried(v), "one log used, one to go");
+                    GameSave.Save(hall.Em, folder);
+                }
+                using var loaded = new Hall("TravelTests.LadderLoad", create: false);
+                GameSave.ColonyDto dto = GameSave.BeginLoad(loaded.Em, folder);
+                loaded.Load();
+                GameSave.RestoreColony(loaded.Em, dto);
+                loaded.Clock();
+                Entity again = ColonyLog.Find(loaded.Em, villagerId);
+                Assert.IsTrue(loaded.Em.HasComponent<Travelling>(again));
+                TravelGroup back = loaded.Em.GetComponentData<TravelGroup>(loaded.Em.GetComponentData<OnJourney>(again).Group);
+                Assert.IsTrue(back.Building);
+                Assert.AreEqual(saved.Placed, back.Placed);
+                Assert.AreEqual(saved.Laid, back.Laid);
+                Assert.AreEqual(saved.Work, back.Work, 1e-4f);
+                Assert.AreEqual(1, loaded.Carried(again), "the log still carried");
+                Assert.AreEqual(3, loaded.LaddersIn(HallMin, HallMax), "the blocks put up are in the world");
+                Assert.IsTrue(loaded.Until(again), "and the journey ends up there");
+                Assert.AreEqual(Above.y, loaded.Em.GetComponentData<VillagerBody>(again).Feet.y);
+                Assert.AreEqual(Hall.Rise + 1, loaded.LaddersIn(HallMin, HallMax), "seven blocks, none twice");
+                Assert.AreEqual(0, loaded.Carried(again), "two logs in all");
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        /// <summary>Not a rule: on the generated relief of seed 12345, the 16 dry straight lines of
+        /// 300 blocks measured on 18/12 (none had a road with climbs of 2): how many have one now
+        /// that the group puts up ladders, and how many ladder blocks they ask for.</summary>
+        [Test]
+        public void Measure_DryLinesWithLadders()
+        {
+            _w.Dispose();
+            _w = new TravelWorld("TravelTests.Measure", road: false);
+            int2 size = _w.Config.WorldSizeInColumns * _w.Config.SubchunkSize.xz;
+            var banners = new List<int2> { new int2(192, 368) };
+            for (int z = 96; z <= size.y - 96; z += 64)
+            for (int x = 96; x <= size.x - 96; x += 64)
+                banners.Add(new int2(x, z));
+            var route = new List<int3>();
+            int lines = 0, flat = 0, laddered = 0, blocks = 0, logs = 0;
+            foreach (int2 home in banners)
+            {
+                if (lines >= 16) break;
+                if (!Dry(home, home)) continue;
+                for (int k = 0; k < 72 && lines < 16; k++)
+                {
+                    float angle = (k * 5f + 90f) * math.PI / 180f;
+                    int2 at = home + (int2)math.round(new float2(math.cos(angle), math.sin(angle)) * 300);
+                    if (math.any(at < 64) || math.any(at >= size - 64) || !Dry(home, at)) continue;
+                    lines++;
+                    int3 start = _w.Feet(home), end = _w.Feet(at);
+                    if (_w.Travel.RouteOnFoot(start, end, route)) { flat++; continue; }
+                    if (!_w.Travel.RouteOnFoot(start, end, route, ladders: true)) continue;
+                    laddered++;
+                    blocks += _w.Travel.LadderBlocks(route, 0, out int n);
+                    logs += n;
+                }
+            }
+            Debug.Log($"[Travel] medida: {lines} linhas secas de 300 blocos; {flat} com rota sem escada; {laddered} só com escada, "
+                + $"{(laddered > 0 ? blocks / (float)laddered : 0f):0.0} blocos de escada ({(laddered > 0 ? logs / (float)laddered : 0f):0.0} toras) em média; "
+                + $"{lines - flat - laddered} sem rota");
+            Assert.Greater(lines, 0);
+        }
+
+        /// <summary>No water and no bare rock on the line between two spots (every two blocks, and round the end).</summary>
+        bool Dry(int2 from, int2 to)
+        {
+            float length = math.distance((float2)from, (float2)to);
+            for (float d = 0f; d <= length; d += 2f)
+            {
+                int2 at = from + (int2)math.round(math.normalizesafe((float2)(to - from)) * d);
+                TerrainColumn c = TerrainGenerator.Column(at.x, at.y, _w.Context);
+                if (c.HasWater || c.Rocky) return false;
+            }
+            for (int dz = -12; dz <= 12; dz += 4)
+            for (int dx = -12; dx <= 12; dx += 4)
+            {
+                TerrainColumn c = TerrainGenerator.Column(to.x + dx, to.y + dz, _w.Context);
+                if (c.HasWater || c.Rocky) return false;
+            }
+            return true;
         }
     }
 }

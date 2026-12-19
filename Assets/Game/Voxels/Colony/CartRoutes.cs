@@ -28,6 +28,12 @@ namespace Hearth.Village
         /// height where a step will not do, each block climbed costing CampRules.ClimbWalkPerBlock
         /// blocks of walking.</summary>
         [MarshalAs(UnmanagedType.U1)] public bool Climb;
+        /// <summary>On foot, and a wall too high to climb may be crossed by a new ladder (the
+        /// group builds it, BASE-2): each new ladder block weighs more than any detour within
+        /// MostSteps, so the fewest new blocks win. Ladders already standing are always walked.</summary>
+        [MarshalAs(UnmanagedType.U1)] public bool Ladders;
+        /// <summary>The longest route allowed, in steps (0: no limit).</summary>
+        public int MostSteps;
     }
 
     struct CartSurface
@@ -166,6 +172,48 @@ namespace Hearth.Village
             return true;
         }
 
+        /// <summary>The block at a voxel: loaded, else edited, else generated.</summary>
+        public ushort BlockOf(int3 at)
+        {
+            var key = Key(at);
+            if (Loaded.TryGetValue(key.Subchunk, out Entity e) && Cells.HasBuffer(e)) return Cells[e][key.LocalIndex].Block;
+            if (Edits.TryGetValue(key, out ushort block)) return block;
+            return TerrainGenerator.BlockAt(at.y, TerrainGenerator.Column(at.x, at.z, TerrainContext.For(Config.Seed, Map)), Config.MinY);
+        }
+
+        /// <summary>A feet height past a climb (more than MaxClimb up or down, at most
+        /// TravelRules.MostLadder), the nearest first: where a ladder would lead.</summary>
+        public int LadderHeight(int2 xz, int near, in TerrainColumn column)
+        {
+            for (int d = CharacterScale.MaxClimb + 1; d <= TravelRules.MostLadder; d++)
+            {
+                if (StandableOnFoot(new int3(xz.x, near + d, xz.y), column)) return near + d;
+                if (StandableOnFoot(new int3(xz.x, near - d, xz.y), column)) return near - d;
+            }
+            return Blocked;
+        }
+
+        /// <summary>
+        /// A ladder between neighbouring cells too far apart in height to climb: it stands in the
+        /// lower cell's column from its feet up to the upper cell's feet (as a ladder the player
+        /// puts up), with room for a body at the top. The blocks still to put there (0 when it is
+        /// already standing), or -1 when there is no room for it.
+        /// </summary>
+        public int LadderBlocks(int3 from, int3 to)
+        {
+            if (math.csum(math.abs(from.xz - to.xz)) != 1 || math.abs(from.y - to.y) <= CharacterScale.MaxClimb) return -1;
+            int3 low = from.y < to.y ? from : to, high = from.y < to.y ? to : from;
+            TerrainColumn column = TerrainGenerator.Column(low.x, low.z, TerrainContext.For(Config.Seed, Map));
+            int missing = 0;
+            for (int y = low.y; y < high.y + CharacterScale.BodyCells; y++)
+            {
+                int3 at = new int3(low.x, y, low.z);
+                if (Solid(at, column)) return -1;
+                if (y <= high.y && BlockOf(at) != BlockIds.Ladder) missing++;
+            }
+            return missing;
+        }
+
         bool Clear(int3 at, in TerrainColumn column)
         {
             if (Solid(at, column)) return false;
@@ -244,7 +292,7 @@ namespace Hearth.Village
         struct Node
         {
             public int3 Previous;
-            public int Cost;
+            public int Cost, Steps;
         }
 
         struct Candidate
@@ -299,12 +347,26 @@ namespace Hearth.Village
                         columns.TryAdd(next.xz,column);
                     }
                     bool ferry = false;
+                    int newLadder = 0;
                     if (req.Walk)
                     {
                         next.y = Surface.FootHeight(next.xz, current.At.y, column);
-                        // Climbing: no step up or down will do, so up or down the face to the column's top.
+                        // Climbing (orcs, H1-1): no step up or down will do, so up or down the face to the column's top.
                         if (next.y == CartSurface.Blocked && req.Climb) next.y = Surface.FootHeight(next.xz, CartSurface.Blocked, column);
-                        if (next.y == CartSurface.Blocked || !Surface.FootStep(current.At, next, req.Climb)) continue;
+                        if (req.Climb)
+                        {
+                            if (next.y == CartSurface.Blocked || !Surface.FootStep(current.At, next, true)) continue;
+                        }
+                        else if (next.y == CartSurface.Blocked || !Surface.FootStep(current.At, next))
+                        {
+                            // Too high to climb (on foot, BASE-2): a ladder standing there, or (when allowed) one to build.
+                            next.y = Surface.LadderHeight(next.xz, current.At.y, column);
+                            if (next.y == CartSurface.Blocked) continue;
+                            newLadder = Surface.LadderBlocks(current.At, next);
+                            if (newLadder < 0 || (newLadder > 0 && !req.Ladders)) continue;
+                        }
+                        int steps = nodes[current.At].Steps + 1;
+                        if (req.MostSteps > 0 && steps + math.csum(math.abs(next.xz - req.End.xz)) > req.MostSteps) continue;
                     }
                     else
                     {
@@ -315,9 +377,10 @@ namespace Hearth.Village
                     int cost = current.Cost + 10 + (req.Walk ? 3 * climb : climb > 1 ? 15 + 6 * climb : 3 * climb);
                     int up = next.y - current.At.y;
                     if (req.Climb && up > CharacterScale.MaxClimb) cost += (int)(10 * CampRules.ClimbWalkPerBlock) * up;
+                    if (newLadder > 0) cost += newLadder * (10 * req.MostSteps + 1);
                     if (ferry) cost += 20;
                     if (nodes.TryGetValue(next, out Node prior) && prior.Cost <= cost) continue;
-                    nodes[next] = new Node { Previous = current.At, Cost = cost };
+                    nodes[next] = new Node { Previous = current.At, Cost = cost, Steps = nodes[current.At].Steps + 1 };
                     Push(open, new Candidate { At = next, Cost = cost, Score = cost + Estimate(next, req.End) });
                 }
             }
