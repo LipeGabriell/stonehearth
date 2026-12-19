@@ -1101,7 +1101,7 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             if (!OrcCamps.Has(em, out _, out OrcCamp camp) || !camp.Built) return false;
             int3 home = HomeFeet(camp);
-            if (ByTheCamp(r.Position))
+            if (ByTheCamp(r.Position) || math.distance(r.Position.xz, VillagerBody.Centre(home).xz) <= CampRules.EnterCampReach + 1f)
             {
                 em.SetComponentData(e, r);
                 OrcCamps.Enter(em, e, now);
@@ -1122,12 +1122,12 @@ namespace Hearth.Village
             return true;
         }
 
-        /// <summary>Is a spot by the totem (where orcs coming home are in the camp)?</summary>
+        /// <summary>Is a spot inside the camp (within its palisade's ring), where orcs coming home are in it?</summary>
         bool ByTheCamp(float3 at)
         {
             if (!OrcCamps.Has(EntityManager, out _, out OrcCamp camp) || !camp.Built) return false;
             float3 totem = VillagerBody.Centre(camp.Center);
-            return math.distance(at.xz, totem.xz) <= CampRules.EnterCampReach + CampRules.GatherRing + 1f && math.abs(at.y - totem.y) <= 4f;
+            return math.distance(at.xz, totem.xz) <= CampRules.PalisadeRadius + 1f && math.abs(at.y - totem.y) <= 4f;
         }
 
         /// <summary>A villager carried off on the road goes where the captor goes.</summary>
