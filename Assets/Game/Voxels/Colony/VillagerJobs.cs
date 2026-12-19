@@ -91,6 +91,8 @@ namespace Hearth.Village
             if (TryManEngine(v, villager)) return;
             if (sleepy && TrySleep(v)) return;
             if (TryShelter(v)) return;
+            // H1-4: the banner out of its place: whoever carries it takes it home; lying here, someone fetches it.
+            if (_bannerOut && TryBanner(v)) return;
             if (TryHelpUp(v)) return;
             if (TryTreatFever(v)) return;
             if (TryBringFood(v)) return;
@@ -1624,6 +1626,8 @@ namespace Hearth.Village
                 case TaskKind.LoadCart: DoLoadCart(v, task); break;
                 case TaskKind.UnloadCart: DoUnloadCart(v, task); break;
                 case TaskKind.RaiseMarker: DoRaiseMarker(v, task); break;
+                case TaskKind.FetchBanner: DoFetchBanner(v, task); break;
+                case TaskKind.RaiseBanner: DoRaiseBanner(v, task); break;
                 case TaskKind.TakeCart: DoTakeCart(v, task); break;
                 case TaskKind.TakeLunch: DoTakeLunch(v, task); break;
                 case TaskKind.Build:

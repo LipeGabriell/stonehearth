@@ -385,6 +385,8 @@ namespace Hearth.Client
                 if (!_hasHover || overUi) return;
                 int3 spot = _hover.Voxel + new int3(0, 1, 0);
                 bool ok = GameBootstrap.CanPlant(Em, spot, out string why);
+                string out_ = Banners.MoveBlocked(Em); // H1-4: not while the banner is out of its place
+                if (out_ != null) { ok = false; why = Capital(out_) + "."; }
                 ColonyRenderSystem.DrawBanner(spot, Time.time, ghost: true);
                 if (m.leftButton.wasPressedThisFrame)
                 {

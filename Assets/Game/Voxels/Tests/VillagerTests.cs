@@ -2634,30 +2634,6 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(Defense.RaidersAround(_em));
         }
 
-        [Test]
-        public void OnlyAnUninterruptedChiefCanTakeTheBanner()
-        {
-            var b = new int3(24, Floor, 24);
-            var raids = RaidWorld(b);
-            var colony = Colony.Ensure(_em);
-            raids.Spawn(b, RaiderKind.Raider);
-            raids.Update();
-            Assert.IsFalse(_em.HasComponent<ColonyDefeat>(colony));
-            var chief = raids.Spawn(b, RaiderKind.Chief);
-            for (int i = 0; i < Combat.BannerHoldSeconds / Dt - 1; i++) raids.Update();
-            Assert.IsFalse(_em.HasComponent<ColonyDefeat>(colony));
-            var r = _em.GetComponentData<Raider>(chief);
-            double now = _em.GetComponentData<WorldTime>(colony).Seconds;
-            r.StunnedUntil = now + 1;
-            _em.SetComponentData(chief, r);
-            raids.Update();
-            Assert.AreEqual(0, _em.GetComponentData<Raider>(chief).CaptureSeconds);
-            _em.SetComponentData(colony, new WorldTime { Seconds = now + 2 });
-            for (int i = 0; i < Combat.BannerHoldSeconds / Dt; i++) raids.Update();
-            Assert.IsTrue(_em.HasComponent<ColonyDefeat>(colony));
-            Assert.AreEqual(0, _em.GetComponentData<ColonyClock>(colony).TimeScale);
-        }
-
         [TestCase(WildAnimalKind.Deer, false)]
         [TestCase(WildAnimalKind.Rabbit, false)]
         [TestCase(WildAnimalKind.Deer, true)]

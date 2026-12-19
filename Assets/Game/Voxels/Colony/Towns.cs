@@ -155,7 +155,9 @@ namespace Hearth.Village
         public bool MoodOk => People > 0 && Mood >= MoodNeeded;
         public bool FoodOk => Food >= FoodNeeded;
         public bool RoomOk => People < MostPeople;
-        public bool All => MoodOk && FoodOk && RoomOk;
+        /// <summary>H1-4: nobody comes to a village whose banner is out of its place.</summary>
+        public bool BannerOk;
+        public bool All => MoodOk && FoodOk && RoomOk && BannerOk;
 
         public static ImmigrationCheck Of(EntityManager em)
         {
@@ -174,6 +176,7 @@ namespace Hearth.Village
             c.MoodNeeded = Mayors.MayorId(em) != 0 ? Mayors.ImmigrationMoodWithMayor : Mayors.ImmigrationMood;
             c.Food = Colony.Stock(em).Food;
             c.FoodNeeded = c.People * 2;
+            c.BannerOk = !Banners.Lost(em);
             return c;
         }
     }
@@ -669,6 +672,7 @@ namespace Hearth.Village
             _nextTravellerDay = now + WorldTime.DayLength;
             using (var q = em.CreateEntityQuery(typeof(Traveller)))
                 if (!q.IsEmpty) return; // one at a time
+            if (Banners.Lost(em)) return; // H1-4: no traveller comes while the banner is out
             float chance = Travellers.ChancePerDay(Travellers.Beauty(em)) + (TownPaths.Has(em, TownPath.Commerce) ? 0.15f : 0f);
             if (_random.NextFloat() >= chance) return;
             SendTraveller(now);
@@ -1067,6 +1071,7 @@ namespace Hearth.Village
             if (who < 0 || who >= traders.Length) return;
             TownTrader person = traders[who];
             if (person.Asked || person.Friendship < TownTrader.AskFrom || person.Visits < TownTrader.AskAfterVisits) return;
+            if (Banners.Lost(em)) return; // H1-4: not while the banner is out
             if (em.GetComponentData<PendingImmigrant>(colony).Active) return;
             person.Asked = true;
             traders[who] = person;

@@ -351,8 +351,11 @@ namespace Hearth.Client
                 box.style.backgroundColor = Cozy.TelhaEscura;
                 Cozy.Border(box, Cozy.Terracotta, 2f);
             }
-            if (chief)
-                box.Add(Cozy.Txt($"O chefe pode tomar o estandarte em {Combat.BannerHoldSeconds:0} s se ninguém o interromper.", 12f, Cozy.Creme, wrap: true));
+            if (chief && Banners.AtHome(em))
+                box.Add(Cozy.Txt($"Sozinho junto do estandarte, o chefe o toma em {Combat.BannerCaptureSeconds:0} s; alguém de pé a {Combat.CaptureReach:0} blocos segura a captura.", 12f, Cozy.Creme, wrap: true));
+            // H1-4: the meter, or where the banner is (the bar at the top of the screen waits for a mockup).
+            string bannerLine = Banners.Summary(em, time.Seconds);
+            if (bannerLine != null) box.Add(Cozy.Txt(bannerLine, 12f, Cozy.Creme, wrap: true));
             var actions = Cozy.Row(4);
             actions.style.flexWrap = Wrap.Wrap;
             actions.style.marginTop = 4;
@@ -398,12 +401,33 @@ namespace Hearth.Client
             }
             if (actions.childCount > 0) box.Add(actions);
             if (campKnown || CampAssaults.Out(em)) AttackLines(box, em, time.Seconds);
+            if (Banners.Lost(em))
+            {
+                // H1-4: where the banner is, to go and see.
+                actions.Add(Cozy.Button("Ver estandarte", () =>
+                {
+                    BannerState now = Banners.Of(Em);
+                    float3 at = now.Place is BannerPlace.Ground or BannerPlace.Camp ? VillagerBody.Centre(now.Cell) : now.At;
+                    CloseSubmenu();
+                    Rig?.MoveTo(new Vector3(at.x, at.y + 1f, at.z));
+                }, Cozy.CreamDark, 11f));
+                if (actions.parent == null) box.Add(actions);
+            }
             panel.Add(box);
 
             _submenu.Add(panel);
         }
 
-        static readonly CampObjective[] Objectives = { CampObjective.FreeCaptives, CampObjective.Loot, CampObjective.BurnDepot, CampObjective.Totem };
+        static readonly CampObjective[] AllObjectives = { CampObjective.FreeCaptives, CampObjective.Loot, CampObjective.BurnDepot, CampObjective.Totem, CampObjective.Banner };
+
+        /// <summary>The objectives offered: "Retomar o estandarte" only while the banner is at the camp (H1-4).</summary>
+        static List<CampObjective> Objectives(EntityManager em)
+        {
+            var list = new List<CampObjective>();
+            foreach (CampObjective o in AllObjectives)
+                if (o != CampObjective.Banner || Banners.AtTheCamp(em)) list.Add(o);
+            return list;
+        }
 
         /// <summary>
         /// The attack on the orc camp (H1-3), in lines of the defence strip until the camp's sheet
@@ -419,7 +443,7 @@ namespace Hearth.Client
             if (!CampAssaults.Has(em, out _, out CampAssault a))
             {
                 string blocked = CampAssaults.Blocked(em);
-                foreach (CampObjective o in Objectives)
+                foreach (CampObjective o in Objectives(em))
                 {
                     CampObjective chosen = o;
                     string why = blocked ?? CampAssaults.Unworkable(em, o) ?? (o == CampObjective.Totem ? CampAssaults.TotemBlock(em) : null);
@@ -451,13 +475,12 @@ namespace Hearth.Client
             }
             string phase = a.Phase == AssaultPhase.Going ? "a caminho" : a.Phase == AssaultPhase.Fighting ? "no acampamento" : a.Retreating ? "recuando" : "voltando";
             string work = "";
-            float need = CampAssaults.Seconds(a.Objective);
-            if (need > 0f && CampAssaults.Target(em, a.Objective, out _, out CampStructure s)) work = $" · {math.saturate(s.Work / need) * 100f:0}%";
+            if (CampAssaults.Seconds(a.Objective) > 0f && CampAssaults.Spot(em, a.Objective, out _)) work = $" · {CampAssaults.Progress(em, a.Objective) * 100f:0}%";
             string block = a.Objective == CampObjective.Totem && a.Phase == AssaultPhase.Fighting ? CampAssaults.TotemBlock(em) : null;
             box.Add(Cozy.Txt($"Ataque ao acampamento ({phase}): {CampAssaults.Name(a.Objective)}{work}{(block != null ? " · " + block : "")}.", 12f, Cozy.Creme, wrap: true));
             box.Add(Cozy.Txt(string.Join(", ", members) + ".", 11f, Cozy.Creme, wrap: true));
             if (a.Phase == AssaultPhase.Homeward) return;
-            foreach (CampObjective o in Objectives)
+            foreach (CampObjective o in Objectives(em))
             {
                 if (o == a.Objective) continue;
                 CampObjective chosen = o;

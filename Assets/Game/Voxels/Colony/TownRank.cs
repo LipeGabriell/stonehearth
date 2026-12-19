@@ -398,7 +398,8 @@ namespace Hearth.Village
                     : $"falta o marco {Hearth.Voxels.Mechanics.PartCatalog.Name(Landmark(rank.Rank + 1))} (Colocar › Marcos)";
                 ColonyLog.Post(em, $"A vila já tem pontos para ser {Article(rank.Rank + 1)} {Names[rank.Rank + 1]} e {missing}.", MessageKind.Goal);
             }
-            while (rank.Rank < reached)
+            // H1-4: no title is reached while the banner is out of its place.
+            while (rank.Rank < reached && !Banners.Lost(em))
             {
                 rank.Rank++;
                 ColonyPaths paths = TownPaths.Of(em);

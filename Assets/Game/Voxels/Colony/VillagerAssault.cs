@@ -40,12 +40,12 @@ namespace Hearth.Village
                     Combat.Ranged(villager.Profession) ? "atirando nos orcs do acampamento" : "atacando o acampamento");
                 return true;
             }
-            if (!CampAssaults.Target(em, a.Objective, out _, out CampStructure s))
+            if (!CampAssaults.Spot(em, a.Objective, out int3 cell))
             {
                 Begin(v, new VillagerTask { Kind = TaskKind.Defend, Timer = 2f }, "esperando no acampamento");
                 return true;
             }
-            float3 spot = VillagerBody.Centre(s.Cell);
+            float3 spot = VillagerBody.Centre(cell);
             bool worker = a.Worker == v;
             string doing = worker ? CampAssaults.DoingOf(a.Objective) : "guardando o objetivo";
             if (a.Objective == CampObjective.Loot && Carried(v).Count == 0 && CampAssaults.LootPiles(em) > 0)
@@ -63,17 +63,17 @@ namespace Hearth.Village
                 bool walking;
                 if (worker)
                 {
-                    Nav.WorkSpots(ref _w, s.Cell, _goals);
+                    Nav.WorkSpots(ref _w, cell, _goals);
                     walking = _goals.Count > 0 && StartWalk(v, _goals);
                 }
                 else
                 {
-                    int2 around = s.Cell.xz + new int2((v.Index % 5) - 2, (v.Index / 5 % 5) - 2);
-                    walking = Nav.TryStandNear(ref _w, around, s.Cell.y, 3, out int3 guard) && StartWalk(v, guard);
+                    int2 around = cell.xz + new int2((v.Index % 5) - 2, (v.Index / 5 % 5) - 2);
+                    walking = Nav.TryStandNear(ref _w, around, cell.y, 3, out int3 guard) && StartWalk(v, guard);
                 }
                 if (!walking) doing = "sem caminho até o objetivo";
             }
-            Begin(v, new VillagerTask { Kind = TaskKind.Defend, Target = s.Cell, Timer = 1f }, doing);
+            Begin(v, new VillagerTask { Kind = TaskKind.Defend, Target = cell, Timer = 1f }, doing);
             return true;
         }
 

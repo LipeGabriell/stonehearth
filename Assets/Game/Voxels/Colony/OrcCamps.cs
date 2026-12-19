@@ -91,6 +91,10 @@ namespace Hearth.Village
         public const float WorkerReach = 2.5f;
         /// <summary>Seconds of work: the cage opened, the depot set on fire, the totem brought down.</summary>
         public const float FreeSeconds = 5f, BurnSeconds = 10f, TotemSeconds = 30f;
+        /// <summary>Seconds to pull the village's banner out by the totem (H1-4; the chief alive or not).</summary>
+        public const float RetakeSeconds = 5f;
+        /// <summary>The banner is staked this far from the totem (blocks, towards the village).</summary>
+        public const int BannerFromTotem = 2;
         /// <summary>The camp's orcs go for attackers this far beyond the camp (they chase a retreat so far).</summary>
         public const float ChaseBlocks = 20f;
         /// <summary>An attacker goes for an orc this near.</summary>

@@ -164,7 +164,12 @@ namespace Hearth.Client
             var row = Cozy.Row(6);
             row.style.marginTop = 10;
             row.Add(Cozy.Button("Ir até o estandarte", () => { GoToBanner(); CloseWindow(); }, Cozy.CreamDark, 13f));
-            row.Add(Cozy.Button("Mover estandarte", () => { CloseWindow(); ToolController.Instance?.SetTool(Tool.MoveBanner); }, Cozy.Honey, 13f));
+            Button move = Cozy.Button("Mover estandarte", () => { CloseWindow(); ToolController.Instance?.SetTool(Tool.MoveBanner); }, Cozy.Honey, 13f);
+            // H1-4: its place cannot move while the banner is out of it; the reason shows.
+            string moveBlocked = Banners.MoveBlocked(Em);
+            move.SetEnabled(moveBlocked == null);
+            if (moveBlocked != null) move.tooltip = Capital(moveBlocked) + ".";
+            row.Add(move);
             row.Add(Cozy.Button("Mover fogueira", () => { CloseWindow(); ToolController.Instance?.SetTool(Tool.MoveCampfire); }, Cozy.Honey, 13f));
             Add(row);
         }

@@ -208,6 +208,8 @@ namespace Hearth.Village
             public double campReturnAt;
             public bool hasAssault, assaultRetreatOrdered, assaultRetreating, assaultDeparted; public int assaultObjective, assaultPhase, assaultWorker;
             public double assaultRetryAt, assaultToldChiefAt;
+            /// <summary>H1-4: the banner: the meter, where it is (and who carries it), the days at the camp, and the defeat.</summary>
+            public Banners.BannerSave bannerState = new Banners.BannerSave();
             /// <summary>The camp's patrol as a whole (H1-2).</summary>
             public OrcPatrols.PartySave orcPatrol = new OrcPatrols.PartySave();
             public List<int> campLoot = new List<int>();
@@ -742,6 +744,7 @@ namespace Hearth.Village
             if (em.HasBuffer<PatrolPoint>(colony))
                 foreach (var point in em.GetBuffer<PatrolPoint>(colony,true)) dto.patrols.Add(point);
             CaptureAssault(em, dto);
+            dto.bannerState = Banners.Capture(em);
             return dto;
         }
 
@@ -1380,6 +1383,7 @@ namespace Hearth.Village
             VillageRecord.Restore(em, dto.record);
             OrcPatrols.Restore(em, dto.orcPatrol);
             RestoreAssault(em, colony, dto);
+            Banners.Restore(em, dto.bannerState);
         }
         static List<RaiderDto> RaidersOf(EntityManager em)
         {

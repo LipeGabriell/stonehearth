@@ -82,6 +82,8 @@ namespace Hearth.Village
         InTheDark = 55,
         /// <summary>H4-1: passou por uma relíquia exposta num pedestal (uma vez por dia).</summary>
         SawARelic = 56,
+        /// <summary>H1-4: the village's banner is out of its place (a state, on while it lasts).</summary>
+        LostTheBanner = 57,
     }
 
     /// <summary>
@@ -166,6 +168,7 @@ namespace Hearth.Village
             ThoughtKind.StarvedAtPost => "Passei fome no posto",
             ThoughtKind.InTheDark => "No escuro",
             ThoughtKind.SawARelic => "Vi uma relíquia",
+            ThoughtKind.LostTheBanner => "Perdemos o estandarte",
             _ => "",
         };
 
@@ -201,6 +204,7 @@ namespace Hearth.Village
             ThoughtKind.FamilyMourning => "A casa ficou vazia.",
             ThoughtKind.InTheDark => "Não se enxerga nada lá embaixo.",
             ThoughtKind.SawARelic => "Que coisa antiga aquela do pedestal!",
+            ThoughtKind.LostTheBanner => "Sem o estandarte, a vila não parece nossa.",
             _ => "Dia tranquilo na vila.",
         };
 
@@ -263,6 +267,7 @@ namespace Hearth.Village
             ThoughtKind.StarvedAtPost => OutpostRules.StarvedAtPostMood,
             ThoughtKind.InTheDark => -5,
             ThoughtKind.SawARelic => 3,
+            ThoughtKind.LostTheBanner => Combat.LostBannerMood,
             _ => 0,
         };
 

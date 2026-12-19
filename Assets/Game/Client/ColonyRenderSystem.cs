@@ -194,7 +194,7 @@ namespace Hearth.Client
                 if (!colonyQuery.IsEmpty)
                 {
                     Entity colony = colonyQuery.GetSingletonEntity();
-                    DrawBanner(em.GetComponentData<ColonyBanner>(colony).Cell, time);
+                    DrawVillageBanner(em, colony, time);
                     // (What is marked to be felled or picked carries a balloon: GameUI.TaskMarks.)
                 }
             }
@@ -561,14 +561,62 @@ namespace Hearth.Client
             }
         }
 
+        /// <summary>
+        /// The village's banner where it is (H1-4, PROVISIONAL art: the banner of today, tilted): in its
+        /// place; out of it, the bare pole there, and the banner lying on the ground, staked by the
+        /// orc camp's totem, or carried slanting over the shoulder of the chief or of a villager.
+        /// </summary>
+        static void DrawVillageBanner(EntityManager em, Entity colony, float time)
+        {
+            int3 home = em.GetComponentData<ColonyBanner>(colony).Cell;
+            BannerState s = em.HasComponent<BannerState>(colony) ? em.GetComponentData<BannerState>(colony) : default;
+            if (s.Place == BannerPlace.Home) { DrawBanner(home, time); return; }
+            DrawBanner(home, time, bare: true);
+            switch (s.Place)
+            {
+                case BannerPlace.Ground: DrawBanner(s.Cell, time, fallen: true); break;
+                case BannerPlace.Camp: DrawBanner(s.Cell, time); break;
+                case BannerPlace.Chief:
+                {
+                    Entity chief = Banners.Chief(em);
+                    if (chief == Entity.Null || em.HasComponent<Travelling>(chief)) break;
+                    Raider r = em.GetComponentData<Raider>(chief);
+                    if (ViewSlice.HidesThingAt(r.Position.y) || !Sight.Sees(em, r.Position)) break;
+                    DrawCarried(r.Position, r.Heading, 1.25f);
+                    break;
+                }
+                case BannerPlace.Villager:
+                    if (s.Carrier == Entity.Null || !em.Exists(s.Carrier) || !em.HasComponent<VillagerBody>(s.Carrier) || em.HasComponent<Travelling>(s.Carrier)) break;
+                    VillagerBody b = em.GetComponentData<VillagerBody>(s.Carrier);
+                    if (ViewSlice.HidesThingAt(b.Position.y)) break;
+                    DrawCarried(b.Position, b.Heading, 1f);
+                    break;
+            }
+        }
+
+        /// <summary>The banner over a carrier's shoulder: the pole slanting back, shorter, the flag on it.</summary>
+        static void DrawCarried(float3 at, float heading, float size)
+        {
+            Vector3 foot = new Vector3(at.x, at.y, at.z);
+            Matrix4x4 root = Matrix4x4.Translate(foot + new Vector3(0f, 0.9f * size, 0f)) * Matrix4x4.Rotate(Quaternion.Euler(-35f, heading * Mathf.Rad2Deg, 0f))
+                * Matrix4x4.Scale(Vector3.one * 0.7f) * Matrix4x4.Translate(-foot);
+            DrawBannerModel(foot, root, ghost: false, flag: true);
+        }
+
         /// <summary>The colony's banner; as a see-through ghost while the player is still choosing its spot.
-        /// Scaled down and lying on the ground: an outpost's marker standing or fallen (H2-1, PROVISIONAL art).</summary>
-        public static void DrawBanner(int3 cell, float time, bool ghost = false, float scale = 1f, bool fallen = false)
+        /// Scaled down and lying on the ground: an outpost's marker standing or fallen (H2-1, PROVISIONAL art).
+        /// Bare: the pole without its flag (the banner taken away, H1-4).</summary>
+        public static void DrawBanner(int3 cell, float time, bool ghost = false, float scale = 1f, bool fallen = false, bool bare = false)
         {
             Vector3 foot = new Vector3(cell.x + 0.5f, cell.y, cell.z + 0.5f);
             // Everything is drawn about the foot: scaled, and tipped over onto its side when fallen.
             Matrix4x4 root = Matrix4x4.Translate(foot) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, fallen ? 90f : 0f))
                 * Matrix4x4.Translate(new Vector3(0f, fallen ? 0.15f : 0f, 0f)) * Matrix4x4.Scale(Vector3.one * scale) * Matrix4x4.Translate(-foot);
+            DrawBannerModel(foot, root, ghost, flag: !fallen && !bare);
+        }
+
+        static void DrawBannerModel(Vector3 foot, Matrix4x4 root, bool ghost, bool flag)
+        {
             if (!VoxArt.Ready)
             {
                 Cubes.Draw(root * Matrix4x4.TRS(foot + new Vector3(0, 2.2f, 0), Quaternion.identity, new Vector3(0.18f, 4.4f, 0.18f)), Cozy.WoodDark, !ghost);
@@ -580,7 +628,7 @@ namespace Hearth.Client
                 else VoxArt.Draw(path, root * m);
             }
             Draw("props/banner_pole", Matrix4x4.Translate(foot + new Vector3(0, 0.05f, 0)));
-            if (fallen) return; // the flag lies under the pole
+            if (!flag) return; // fallen, the flag lies under the pole; bare, it is gone
             // Three strips hinged one after the other, the flag flying downwind: a slow lazy wave
             // in a breeze, a fast hard flapping in a storm (the wind's clock runs faster then too).
             float strength = Wind.Strength, t = Wind.Time;

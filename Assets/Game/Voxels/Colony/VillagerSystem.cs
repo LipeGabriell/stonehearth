@@ -182,6 +182,7 @@ namespace Hearth.Village
             using (var assaultQuery = EntityManager.CreateEntityQuery(typeof(Assaulting))) _anyAssault = !assaultQuery.IsEmpty;
             _raid = Defense.RaidersAround(EntityManager);
             _defense = Defense.Rules(EntityManager);
+            _bannerOut = Banners.Lost(EntityManager);
             NavIslands.Update(EntityManager);
             CheerBySquare();
             FindLights();
@@ -397,6 +398,7 @@ namespace Hearth.Village
             Thoughts.Set(thoughts, ThoughtKind.ColdOutside, _snowing && !Nav.IsSheltered(ref _w, em.GetComponentData<VillagerBody>(v).Feet));
             Thoughts.Set(thoughts, ThoughtKind.HasACold, em.HasComponent<Illness>(v));
             Thoughts.Set(thoughts, ThoughtKind.HasAFamily, em.HasComponent<Family>(v));
+            Thoughts.Set(thoughts, ThoughtKind.LostTheBanner, _bannerOut); // H1-4
             // Resting (asleep or at leisure) with their pet beside them.
             if (_anyPets && (body.Sleeping || em.GetComponentData<VillagerTask>(v).Kind == TaskKind.Leisure) && Pets.Near(em, villager.Id, body.Position))
                 Thoughts.Add(em, v, ThoughtKind.PlayedWithPet, _now);

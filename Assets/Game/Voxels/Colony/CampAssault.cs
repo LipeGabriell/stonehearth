@@ -8,8 +8,8 @@ using Unity.Mathematics;
 
 namespace Hearth.Village
 {
-    /// <summary>What the attackers do at the orc camp (H1-3).</summary>
-    public enum CampObjective : byte { FreeCaptives, Loot, BurnDepot, Totem }
+    /// <summary>What the attackers do at the orc camp (H1-3; the banner taken back, H1-4).</summary>
+    public enum CampObjective : byte { FreeCaptives, Loot, BurnDepot, Totem, Banner }
 
     /// <summary>Where the attack is: on the road there, at the camp, or on the way home.</summary>
     public enum AssaultPhase : byte { Going, Fighting, Homeward }
@@ -75,6 +75,7 @@ namespace Hearth.Village
             CampObjective.FreeCaptives => "soltar os cativos",
             CampObjective.Loot => "recuperar o saque",
             CampObjective.BurnDepot => "queimar o depósito",
+            CampObjective.Banner => "retomar o estandarte",
             _ => "derrubar o totem",
         };
 
@@ -83,6 +84,7 @@ namespace Hearth.Village
             CampObjective.FreeCaptives => "abrindo a jaula",
             CampObjective.Loot => "pegando o saque",
             CampObjective.BurnDepot => "pondo fogo no depósito",
+            CampObjective.Banner => "arrancando o estandarte",
             _ => "derrubando o totem",
         };
 
@@ -92,6 +94,7 @@ namespace Hearth.Village
             CampObjective.FreeCaptives => CampRules.FreeSeconds,
             CampObjective.BurnDepot => CampRules.BurnSeconds,
             CampObjective.Totem => CampRules.TotemSeconds,
+            CampObjective.Banner => CampRules.RetakeSeconds,
             _ => 0f,
         };
 
@@ -99,8 +102,33 @@ namespace Hearth.Village
         {
             CampObjective.FreeCaptives => CampStructureKind.Cage,
             CampObjective.Totem => CampStructureKind.Totem,
+            CampObjective.Banner => CampStructureKind.Totem, // staked beside it (Banners.CampSpot)
             _ => CampStructureKind.Depot,
         };
+
+        /// <summary>The cell an objective is worked at: its structure's, or where the banner stands or lies in the camp.</summary>
+        public static bool Spot(EntityManager em, CampObjective o, out int3 cell)
+        {
+            cell = default;
+            if (o == CampObjective.Banner)
+            {
+                if (!Banners.AtTheCamp(em)) return false;
+                cell = Banners.Of(em).Cell;
+                return true;
+            }
+            if (!Target(em, o, out _, out CampStructure s)) return false;
+            cell = s.Cell;
+            return true;
+        }
+
+        /// <summary>How far the objective's work is (0 to 1; the loot has none).</summary>
+        public static float Progress(EntityManager em, CampObjective o)
+        {
+            float need = Seconds(o);
+            if (need <= 0f) return 0f;
+            if (o == CampObjective.Banner) return math.saturate(Banners.Of(em).Work / need);
+            return Target(em, o, out _, out CampStructure s) ? math.saturate(s.Work / need) : 0f;
+        }
 
         /// <summary>The structure an objective is worked at.</summary>
         public static bool Target(EntityManager em, CampObjective o, out Entity e, out CampStructure s)
@@ -179,6 +207,8 @@ namespace Hearth.Village
                     return LootPiles(em) == 0 ? "nada no depósito" : null;
                 case CampObjective.BurnDepot:
                     return Target(em, o, out _, out CampStructure depot) && depot.Burnt ? "o depósito já queimou" : null;
+                case CampObjective.Banner:
+                    return Banners.AtTheCamp(em) ? null : "o estandarte não está lá"; // the chief alive or not (H1-4)
             }
             return null;
         }
@@ -363,6 +393,8 @@ namespace Hearth.Village
         {
             if (!OrcCamps.Has(em, out Entity colony, out OrcCamp camp)) return;
             bool attack = Has(em, out _, out CampAssault a);
+            // H1-4: the village's banner there: the days stop, and the group takes it (or it lies on the ground).
+            Banners.CampFell(em, attack && a.Phase == AssaultPhase.Fighting ? Members(em) : null, now);
             int3 banner = Defense.RallyPoint(em);
             // The ruins.
             int3 depotCell = camp.Center;
@@ -543,12 +575,15 @@ namespace Hearth.Village
                 GoHome(ref a, retreat: true, now);
                 return;
             }
-            if (!CampAssaults.Target(em, a.Objective, out Entity target, out CampStructure s))
+            bool banner = a.Objective == CampObjective.Banner;
+            Entity target = Entity.Null;
+            CampStructure s = default;
+            if (!CampAssaults.Spot(em, a.Objective, out int3 cell) || (!banner && !CampAssaults.Target(em, a.Objective, out target, out s)))
             {
                 ObjectiveDone(ref a, now);
                 return;
             }
-            float3 spot = VillagerBody.Centre(s.Cell);
+            float3 spot = VillagerBody.Centre(cell);
             bool orcNear = false;
             using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>()))
             using (var orcs = q.ToComponentDataArray<Raider>(Allocator.Temp))
@@ -571,7 +606,7 @@ namespace Hearth.Village
                 if (now >= a.ToldChiefAt)
                 {
                     a.ToldChiefAt = now + WorldTime.DayLength;
-                    ColonyLog.Post(em, "O totem não cai com o chefe no acampamento: derrube o chefe primeiro.", MessageKind.Danger, s.Cell);
+                    ColonyLog.Post(em, "O totem não cai com o chefe no acampamento: derrube o chefe primeiro.", MessageKind.Danger, cell);
                 }
                 return;
             }
@@ -590,6 +625,17 @@ namespace Hearth.Village
             if (a.Worker == Entity.Null) return;
             float3 at = em.GetComponentData<VillagerBody>(a.Worker).Position;
             if (math.distance(at.xz, spot.xz) > CampRules.WorkerReach || math.abs(at.y - spot.y) > 2.5f || struck.Contains(a.Worker)) return;
+            if (banner)
+            {
+                // H1-4: pulled out, the worker carries it home with the group (dropped where they fall).
+                BannerState b = Banners.Of(em);
+                b.Work += dt;
+                Banners.Set(em, b);
+                if (b.Work < CampAssaults.Seconds(a.Objective)) return;
+                Banners.PickUp(em, a.Worker, now);
+                ObjectiveDone(ref a, now);
+                return;
+            }
             s.Work += dt;
             em.SetComponentData(target, s);
             if (s.Work < CampAssaults.Seconds(a.Objective)) return;

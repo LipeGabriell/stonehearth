@@ -173,6 +173,7 @@ namespace Hearth.Client
                 Need("Ânimo médio", $"{Mathf.RoundToInt(check.Mood * 100f)}% / {Mathf.RoundToInt(check.MoodNeeded * 100f)}%", check.MoodOk);
                 Need("Comida", $"{check.Food} / {check.FoodNeeded}", check.FoodOk);
                 Need("Vagas", $"{check.People} / {ImmigrationCheck.MostPeople}", check.RoomOk);
+                if (!check.BannerOk) Need("Estandarte", "fora do lugar", false); // H1-4
                 left.Add(arrive);
 
                 // The village's way: its stance and the paths it took.

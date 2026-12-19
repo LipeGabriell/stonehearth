@@ -255,7 +255,33 @@ namespace Hearth.Village
         public const float RaiderSpeed = 3.2f;
         /// <summary>Hours of warning before a raid (more with a lookout on watch, up to three times).</summary>
         public const float WarningHours = 6f;
-        public const float BannerHoldSeconds = 12f;
+
+        // ------------------------------------------------------------------ the banner (H1-4)
+
+        /// <summary>The capture meter (on the colony): full at this many seconds.</summary>
+        public const float BannerCaptureSeconds = 30f;
+        /// <summary>Who stands this near the banner counts for the meter (blocks)...</summary>
+        public const float CaptureReach = 4f;
+        /// <summary>...and the chief takes it only from this near.</summary>
+        public const float ChiefAtBanner = 2f;
+        /// <summary>The meter a second: up with the chief alone at the banner, down with only defenders (or nobody) by it.</summary>
+        public const float CaptureUp = 1f, CaptureDown = 2f;
+        /// <summary>The chief this near the banner is in the village (the warning, once).</summary>
+        public const float ChiefInVillage = 30f;
+        /// <summary>The meter is said in the log at these shares of it.</summary>
+        public const float CaptureHalf = 0.5f, CaptureMost = 0.8f;
+        /// <summary>Normal: days from the banner reaching the camp until the village falls.</summary>
+        public const float BannerDays = 10f;
+        /// <summary>Days on the ground with nobody picking it up: it is found and back in its place.</summary>
+        public const float BannerGroundDays = 1f;
+        /// <summary>Seconds to pick the banner up from the ground, and to raise it in its place.</summary>
+        public const float BannerPickUpSeconds = 1f, BannerRaiseSeconds = 10f;
+        /// <summary>A villager goes for the banner on the ground this near its place (farther: the day's wait brings it back).</summary>
+        public const float BannerFetchReach = 48f;
+        /// <summary>Everyone's mood while the banner is out ("Perdemos o estandarte").</summary>
+        public const sbyte LostBannerMood = -15;
+        /// <summary>The camp's alert does not go below this while the banner is out.</summary>
+        public const float LostBannerAlert = 50f;
 
         public static float Attack(Profession p, bool ironSword = false) => p switch
         {
@@ -627,6 +653,8 @@ namespace Hearth.Village
             }
             else if (rules.Difficulty != Difficulty.Peaceful) Refound(colony, banner, now);
             UpdateRaiders(colony, banner, dt, now);
+            BannerLife(colony, banner, rules, dt, now); // H1-4: the meter, the banner carried off, the days without it
+            if (em.HasComponent<ColonyDefeat>(colony)) return;
             TrackLife(banner, now);
             CarryCaptives();
             RecoverKnockedOut(now);
@@ -838,7 +866,7 @@ namespace Hearth.Village
             else em.AddComponentData(colony, w);
             float hours = (float)((w.ArriveAt - now) / hour);
             ColonyLog.Post(em, $"Os orcs estão se reunindo. Batedores avisam: {w.Strength} {(w.Strength == 1 ? "orc vem" : "orcs vêm")} em umas {hours:0} horas. " +
-                (w.Chief ? "O chefe também vem tomar o estandarte. Se conseguir, a vila cai!" : "Guardas a postos, ou pague o pedágio."), MessageKind.Danger, camp.Center);
+                (w.Chief ? "O chefe também vem tomar o estandarte." + (rules.Difficulty == Difficulty.Challenging ? " Se conseguir, a vila cai!" : "") : "Guardas a postos, ou pague o pedágio."), MessageKind.Danger, camp.Center);
         }
 
         /// <summary>What each of the band is, as the raids always were: a raider, a climber, a captor, a digger, and again.</summary>
@@ -900,13 +928,17 @@ namespace Hearth.Village
                 r.HasPath = false;
                 em.SetComponentData(e, r);
             }
+            bool chief = false;
+            foreach (Entity e in _members) chief |= em.GetComponentData<Raider>(e).Kind == RaiderKind.Chief;
             camp.Band = BandPhase.Out;
             camp.BandArrived = false;
             camp.Raids++;
             OrcCamps.AddAlert(ref camp, -CampRules.AlertPerBand);
             OrcCamps.AddSupply(ref camp, -CampRules.SupplyPerBand);
             em.SetComponentData(colony, camp);
-            ColonyLog.Post(em, "O bando saiu do acampamento.", MessageKind.Danger, camp.Center);
+            // H1-4: the chief out is the first of its three warnings (with a pause).
+            if (chief) ColonyLog.Attack(em, "O chefe saiu do acampamento com o bando: vem tomar o estandarte.", camp.Center);
+            else ColonyLog.Post(em, "O bando saiu do acampamento.", MessageKind.Danger, camp.Center);
         }
 
         /// <summary>The band out: its arrival at the village (the warning is over, the alarm goes up),
@@ -945,7 +977,9 @@ namespace Hearth.Village
                 r.Home = r.Feet; // as far as it can run without the road
                 em.SetComponentData(e, r);
             }
-            ColonyLog.Attack(em, chief ? "O chefe orc chegou! Proteja o estandarte." : captor ? "Os orcs chegaram, e um deles é sequestrador: não deixe ninguém caído sem proteção!"
+            // With the chief, the pause waits for it to come within reach of the banner (H1-4: BannerLife).
+            if (chief) ColonyLog.Post(em, "Os orcs chegaram, com o chefe.", MessageKind.Danger, em.GetComponentData<Raider>(first).Feet);
+            else ColonyLog.Attack(em, captor ? "Os orcs chegaram, e um deles é sequestrador: não deixe ninguém caído sem proteção!"
                                       : "Orcs à vista! Proteja os estoques.", em.GetComponentData<Raider>(first).Feet);
         }
 
@@ -1325,6 +1359,7 @@ namespace Hearth.Village
                 return;
             }
             using NativeArray<Entity> raiders = q.ToEntityArray(Allocator.Temp);
+            bool bannerHome = Banners.AtHome(em);
             bool hasActiveRaid = false;
             foreach (Entity re in raiders)
                 if (!Defense.AwayFromTheVillage(em, re)) { hasActiveRaid = true; break; }
@@ -1537,9 +1572,9 @@ namespace Hearth.Village
                 {
                     // On its way home (or in the camp now).
                 }
-                else if (r.Kind == RaiderKind.Chief && r.State == RaiderState.Approach && !em.HasComponent<OnJourney>(e))
+                else if (r.Kind == RaiderKind.Chief && r.State == RaiderState.Approach && !em.HasComponent<OnJourney>(e) && bannerHome)
                 {
-                    if (TakeBanner(e, ref r, colony, banner, hurt, dt, now, ref world)) return;
+                    TakeBanner(e, ref r, banner, dt, now, ref world);
                 }
                 else if (!Hunt(e, ref r, dt, now, ref world, fighters))
                 {
@@ -1788,6 +1823,7 @@ namespace Hearth.Village
             }
             if (r.Kind == RaiderKind.Chief)
             {
+                Banners.ChiefFell(em, at, now); // carrying the village's banner: it drops here (H1-4)
                 StockpileOps.Drop(em, Item.Trophy, 1, at);
                 ColonyLog.Post(em, "O chefe orc foi derrotado, deixando o estandarte: um troféu para a vila!", MessageKind.Goal, at);
                 TownStances.OnVictory(em);
@@ -1799,48 +1835,36 @@ namespace Hearth.Village
             em.DestroyEntity(e);
         }
 
-        // Only a chief occupies the banner. A looter walking past it cannot end the game.
-        bool TakeBanner(Entity e, ref Raider r, Entity colony, int3 banner, bool hurt, float dt, double now, ref VoxelReader world)
+        /// <summary>
+        /// The chief makes for the banner and stands by it (with walls in the way it breaks
+        /// through, as anyone). Only a chief takes it, and the taking is the colony's meter
+        /// (H1-4: BannerLife), which runs on who stands round the banner, not on the chief's blows.
+        /// </summary>
+        void TakeBanner(Entity e, ref Raider r, int3 banner, float dt, double now, ref VoxelReader world)
         {
             EntityManager em = EntityManager;
-            if (math.distance(r.Position, VillagerBody.Centre(banner)) > 1.5f)
+            if (math.distance(r.Position, VillagerBody.Centre(banner)) <= 1.5f) return; // there: it holds the spot
+            var steps = em.GetBuffer<RaiderStep>(e);
+            if (r.HasGate && r.Next >= steps.Length)
             {
-                r.CaptureSeconds = 0f;
-                var steps = em.GetBuffer<RaiderStep>(e);
-                if (r.HasGate && r.Next >= steps.Length)
-                {
-                    ForceGate(ref r, dt, now);
-                    return false;
-                }
-                if (!r.HasPath || r.Next >= steps.Length || now >= r.RepathAt)
-                {
-                    _goals.Clear();
-                    _goals.Add(banner);
-                    r.RepathAt = now + 3.0;
-                    r.HasGate = false;
-                    if (!FindPath(r.Feet, ref world, steps, ref r) && !ToTheGate(ref world, steps, ref r)
-                        && !BreakIn(ref r, banner, 3f, ref world) && !ComeCloser(ref r, banner, steps, ref world))
-                    {
-                        r.State = RaiderState.Flee;
-                        r.HasPath = false;
-                        return false;
-                    }
-                }
-                Step(ref r, steps, dt);
-                return false;
+                ForceGate(ref r, dt, now);
+                return;
             }
-            if (hurt) return false;
-            if (r.CaptureSeconds == 0f)
-                ColonyLog.Post(em, $"O chefe está tomando o estandarte! Interrompa a captura em {Combat.BannerHoldSeconds:0} segundos.", MessageKind.Danger, banner);
-            r.CaptureSeconds += dt;
-            if (r.CaptureSeconds < Combat.BannerHoldSeconds) return false;
-            em.SetComponentData(e, r);
-            em.AddComponentData(colony, new ColonyDefeat { At = now });
-            ColonyClock clock = em.GetComponentData<ColonyClock>(colony);
-            clock.TimeScale = 0f;
-            em.SetComponentData(colony, clock);
-            ColonyLog.Post(em, "O estandarte foi tomado pelos orcs. A vila caiu.", MessageKind.Danger, banner);
-            return true;
+            if (!r.HasPath || r.Next >= steps.Length || now >= r.RepathAt)
+            {
+                _goals.Clear();
+                _goals.Add(banner);
+                r.RepathAt = now + 3.0;
+                r.HasGate = false;
+                if (!FindPath(r.Feet, ref world, steps, ref r) && !ToTheGate(ref world, steps, ref r)
+                    && !BreakIn(ref r, banner, 3f, ref world) && !ComeCloser(ref r, banner, steps, ref world))
+                {
+                    r.State = RaiderState.Flee;
+                    r.HasPath = false;
+                    return;
+                }
+            }
+            Step(ref r, steps, dt);
         }
 
         /// <summary>To the nearest pile with something in it; there, take what it can carry; then back

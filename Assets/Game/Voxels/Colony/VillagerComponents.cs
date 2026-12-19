@@ -410,6 +410,10 @@ namespace Hearth.Village
         UnloadCart,
         /// <summary>H2-1: a founder raising the outpost's marker (Entity the outpost, Target the marker).</summary>
         RaiseMarker,
+        /// <summary>H1-4: going to the village's banner lying on the ground and picking it up (Target where it lies).</summary>
+        FetchBanner,
+        /// <summary>H1-4: carrying the banner back to its place and raising it there (Target its place).</summary>
+        RaiseBanner,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to
