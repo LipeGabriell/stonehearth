@@ -108,11 +108,19 @@ namespace Hearth.Client
             _coins = StatSlot(bar, "icons/coins", Cozy.Honey, "Moedas");
             _hud.Add(bar);
 
+            // Top right: what is stuck (H3-5, Gargalos B), then the clock and what hangs under it.
+            var topRight = Cozy.Row(0);
+            topRight.style.position = Position.Absolute;
+            topRight.style.top = 10;
+            topRight.style.right = 10;
+            topRight.style.alignItems = Align.FlexStart;
+            topRight.pickingMode = PickingMode.Ignore;
+            VisualElement stuck = BuildStuckButton();
+            stuck.style.marginRight = 90;
+            topRight.Add(stuck);
             var column = Cozy.Column();
-            column.style.position = Position.Absolute;
-            column.style.top = 10;
-            column.style.right = 10;
             column.style.alignItems = Align.FlexEnd;
+            topRight.Add(column);
             // The clock in one line: the sky now, the hour, the season and the day.
             var clock = HudPanel(Cozy.Row(0), 12f, 6f);
             clock.style.alignItems = Align.Center;
@@ -155,7 +163,7 @@ namespace Hearth.Client
             column.Add(_tracker);
             _pins = ItemPins.Parse(PlayerPrefs.GetString(PinsKey, ""));
             RebuildTracker();
-            _hud.Add(column);
+            _hud.Add(topRight);
         }
 
         VisualElement _clockGlyph, _forecastIcons;
@@ -929,6 +937,7 @@ namespace Hearth.Client
             _window.style.top = kind == "ficha" ? 10 : 40;
             _window.style.maxHeight = kind == "ficha" ? 792 : Length.Percent(86);
             if (changed) Sounds.Ui("open", 0.35f);
+            if (changed) _stuckFresh = false;
             RenderWindow();
         }
 
@@ -1054,9 +1063,11 @@ namespace Hearth.Client
                     break;
                 default:
                     _windowTitle.text = "Cidade";
-                    Tabs(new[] { "Geral", "Estoque", "Metas", "Diário", "Vizinhos", "Mapa" });
+                    if (_windowTab != "Travando") _stuckFresh = false; // back on the tab: worked out again at once
+                    Tabs(new[] { "Geral", "Travando", "Estoque", "Metas", "Diário", "Vizinhos", "Mapa" });
                     switch (_windowTab)
                     {
+                        case "Travando": StuckTab(); break;
                         case "Estoque": StockTab(); break;
                         case "Metas": GoalsTab(); break;
                         case "Diário": DiaryTab(); break;
@@ -1080,6 +1091,7 @@ namespace Hearth.Client
             "Receitas" => "icons/book",
             "Pedidos" => "icons/ficha",
             "Geral" => "icons/flag",
+            "Travando" => "icons/aviso",
             "Estoque" => "icons/pouch",
             "Metas" => "icons/estrela",
             "Diário" => "icons/book",
@@ -2184,6 +2196,7 @@ namespace Hearth.Client
         void RefreshHud()
         {
             RefreshClock();
+            RefreshStuck();
             RefreshTutorial();
             RefreshEncounter();
             RefreshUnitFrame();
