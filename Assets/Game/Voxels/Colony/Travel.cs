@@ -1209,6 +1209,7 @@ namespace Hearth.Village
                 if (!touched) return;
                 EntityManager.CompleteAllTrackedJobs();
                 CartSurface surface = Surface();
+                route = em.GetBuffer<TravelStep>(g); // looked up again after completing the jobs
                 for (int i = math.max(tail, 1); i < route.Length && !cut; i++)
                 {
                     if (!changed.Contains(route[i].Cell.xz) && !changed.Contains(route[i - 1].Cell.xz)) continue;
