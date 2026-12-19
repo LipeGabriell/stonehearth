@@ -40,7 +40,6 @@ Entidades próprias (`CampStructure { Kind, Cell, Health }`), que ocupam célula
 | Tenda | 1 para cada 2 guerreiros (2 a 4) | Mostra o tamanho do bando: tenda some quando o número cai, aparece quando sobe. |
 | Depósito | 1 | Guarda o Suprimento e o saque. Mostra pilhas conforme o Suprimento (vazio, meio, cheio). |
 | Jaula | 1 | Onde os cativos ficam de fato. |
-| Paliçada | Meio anel de estacas no lado da vila, com uma abertura | Barra aldeões como muro; os orcs passam pela abertura. |
 
 Os orcs que não estão em patrulha nem em bando ficam no acampamento: de dia espalhados entre as tendas, à noite em volta da fogueira.
 
@@ -88,7 +87,9 @@ Avisos no log: "Os orcs estão se reunindo" (início da reunião), "O bando saiu
 
 ## Arte
 
-Modelos do totem, tenda, fogueira com fumaça em cubos, depósito em três enchimentos, jaula (aberta e fechada), estaca de paliçada. Provisório: blocos de tora e pedra.
+Decidido pelo Felipe em 19/12, vendo os modelos: **o acampamento não tem borda**. Sai a paliçada de estacas; totem, fogueira, tendas, depósito e jaula bastam para dizer onde ele é. A fogueira não leva chama no modelo: o fogo é das partículas em voxel, à noite.
+
+Modelos do totem, tenda, fogueira com fumaça em cubos, depósito em três enchimentos, jaula (aberta e fechada). Provisório: blocos de tora e pedra.
 
 ## Aceite
 

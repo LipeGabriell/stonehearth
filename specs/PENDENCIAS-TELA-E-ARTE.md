@@ -46,7 +46,9 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | H3-4 vivência | Escolher qual marca sai, ao ganhar a quarta (com pausa) | A quarta não entra e o diário avisa; `Marks.Replace` pronto |
 | H3-4 família | Livro da vila (os mortos em ordem, com a causa) | Nada (dados no livro) |
 
-## Arte esperando a aprovação do Felipe
+## Arte aprovada pelo Felipe em 19/12, a ligar no jogo
+
+Aprovados: poço, toca de lobos, toca de urso, totem, fogueira (sem chama), depósito, jaula, tenda, marco do posto de pé e caído. **As estacas saíram: o acampamento orc não tem borda** (tirar do jogo o meio anel de estacas que a H1-1 pôs).
 
 Prévia em `Captures/Fronteira/arte-fronteira.png` (gerada por `python Tools/voxart/frontier.py`; nada ligado no jogo ainda).
 
@@ -54,7 +56,7 @@ Prévia em `Captures/Fronteira/arte-fronteira.png` (gerada por `python Tools/vox
 | --- | --- |
 | Poço | O baú de pedra usado como poço |
 | Toca de lobos, toca de urso | A mancha de terra ou pedra no chão |
-| Totem, fogueira, depósito (vazio e cheio), jaula (fechada e aberta), tenda, estacas | Os blocos de tora e pedra do acampamento orc |
+| Totem, fogueira, depósito (vazio e cheio), jaula (fechada e aberta), tenda | Os blocos de tora e pedra do acampamento orc |
 | Marco do posto (de pé e caído) | O estandarte em escala menor |
 
 Dito pelo Felipe em 19/12: o marco caído está bom; a fogueira não leva chama no modelo, o fogo é feito pelas partículas em voxel, de noite. Fogueira, depósito e estacas foram refeitos na segunda rodada (fogueira sem chama e sem espeto; depósito de peles costuradas; estacas grossas).

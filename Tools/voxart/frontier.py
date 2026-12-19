@@ -249,7 +249,7 @@ def outpost_marker(fallen=False):
 
 def models():
     return [well(), wolf_den(), bear_den(), orc_totem(), orc_fire(), orc_store(0), orc_store(2), orc_cage(), orc_cage(False),
-            orc_tent(), orc_stakes(), outpost_marker(), outpost_marker(True)]
+            orc_tent(), outpost_marker(), outpost_marker(True)]
 
 
 if __name__ == "__main__":
