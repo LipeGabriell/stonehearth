@@ -12,13 +12,13 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | H2-1 posto | Fundar posto | **A · Uma janela: grupo e carga lado a lado, lugar à vista** (19/12) | Em implementação |
 | H2-5 seca | Previsão do tempo com a Secura | **C · o canto discreto sob o relógio** (previsão em ícones e o número da Secura), comentado "curti mto" no artefato em 19/12. A faixa de aviso no topo, da mesma prancha, espera confirmação. | A implementar |
 | H1-1 acampamento | Ficha do acampamento orc | **A · Ficha ao lado do acampamento, ao clicar nele** (19/12) | A implementar |
+| BASE-4 mundo | Escolha do estandarte | **A · Terras da vila com contorno; fora, escurecido** (19/12). No jogo o texto passa de "berço" para "terras da vila". | A implementar |
 | H3-4 e H2-5 | Ficha do aldeão com vida, família e doença | **C · Duas abas: Agora (a B2 já escolhida, com a faixa de doença) e Vida (traços, marcas, árvore da família, amigos, o que viveu)** (19/12) | Em implementação |
 
 ## No artefato, esperando a escolha do Felipe
 
 | Página do artefato | Versões | Recomendação |
 | --- | --- | --- |
-| Onde fica a vila | A terras da vila com contorno, fora escurecido · B só as terras da vila à vista, o resto névoa | A |
 | O que está travando | A lista que desce do botão, por gravidade · B aba da Cidade, agrupado por lugar · C coluna de ícones na borda, cada um abre a sua linha | A, com o botão e a contagem no HUD |
 | Cercado | A janela com cada animal à vista (sexo pela cor da moldura, filhotes menores, nome nos queridos) · B faixa sobre a barra, o pasto à vista | A |
 
