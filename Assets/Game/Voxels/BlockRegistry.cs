@@ -165,6 +165,17 @@ namespace Hearth.Voxels
             blocks[BlockIds.MossyBrick] = Solid(new Color32(104, 128, 92, 255), new Color32(110, 116, 112, 255), new Color32(96, 96, 104, 255));
             blocks[BlockIds.RuinDoor] = Solid(new Color32(96, 92, 100, 255), new Color32(84, 80, 92, 255), new Color32(72, 70, 80, 255));
             blocks[BlockIds.AncientChest] = Solid(new Color32(150, 124, 76, 255), new Color32(120, 96, 60, 255), new Color32(96, 78, 50, 255));
+            // H4-3: gelo azul-claro (provisório: liso, sem transparência), cristal glacial azul forte
+            // (distinto do cristal de caverna) e a flor-da-neve como bloco branco (provisório até o modelo).
+            blocks[BlockIds.Ice] = Solid(new Color32(206, 232, 246, 255), new Color32(176, 214, 236, 255), new Color32(150, 194, 224, 255));
+            blocks[BlockIds.GlacialCrystal] = Solid(new Color32(120, 176, 246, 255), new Color32(84, 140, 226, 255), new Color32(64, 110, 200, 255));
+            blocks[BlockIds.Snowflower] = new BlockDefinition
+            {
+                Flags = BlockDefinition.OpaqueFlag, // desenhado como bloco; não atrapalha o passo
+                Top = new Color32(246, 248, 255, 255),
+                Side = new Color32(206, 222, 244, 255),
+                Bottom = new Color32(150, 178, 140, 255),
+            };
             blocks[BlockIds.Farmland] = Solid(new Color32(132, 96, 66, 255), new Color32(122, 92, 64, 255), new Color32(122, 92, 64, 255));
             blocks[BlockIds.Ladder] = new BlockDefinition
             {

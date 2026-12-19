@@ -429,6 +429,10 @@ namespace Hearth.Village
         /// <summary>H4-3: ir se aquecer junto ao fogo (Index 1) ou sob teto (0), voltar para casa na
         /// hipotermia sem nenhum ao alcance (2), ou levar uma tora ao fogo da tenda (3, Entity a tenda).</summary>
         WarmUp,
+        /// <summary>H4-3: levar gelo do estoque a uma caixa de gelo (Entity) que tem lugar.</summary>
+        FillIceBox,
+        /// <summary>H4-3: levar 10 de comida (Item) à mesa do troll e deixar como oferenda (Target a mesa).</summary>
+        Offering,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to

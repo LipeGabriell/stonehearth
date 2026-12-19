@@ -90,6 +90,8 @@ namespace Hearth.Voxels
 
             // H4-1: a camada profunda, ligada a estes salões pelas fendas.
             DeepKarst.Build(ref map, seedOffset, allocator);
+            // H4-3: os lugares do maciço gelado, como blocos fixos.
+            FrozenMassif.Build(ref map, seedOffset);
         }
 
         static void Mark(ref WorldMap map, float2 lo, float2 hi, int id)

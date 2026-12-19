@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using Hearth.Voxels;
 using Hearth.Voxels.Construction;
+using Hearth.Voxels.Mechanics;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 
@@ -225,6 +227,92 @@ namespace Hearth.Village
             task.Timer -= _dt;
             em.SetComponentData(v, task);
             if (w.Value >= FrostRules.WarmUpUntil || task.Timer <= 0f) Finish(v);
+        }
+
+        /// <summary>Uma caixa de gelo construída com lugar e gelo no estoque: alguém leva.</summary>
+        bool TryFillIceBox(Entity v)
+        {
+            EntityManager em = EntityManager;
+            if (!Available(v, Item.Ice, 1)) return false;
+            using NativeArray<Entity> parts = _objects.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in parts)
+            {
+                MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
+                if (p.Kind != Hearth.Voxels.Mechanics.PartKind.IceBox || !Hearth.Voxels.Mechanics.MechanicsSystem.IsBuilt(em, e) || !Ours(v, p.Anchor)) continue;
+                int room = ColdStoreRules.IceBoxCapacity - ColdStore.IceIn(em, e, _now);
+                if (room <= 0 || IsReserved(p.Anchor, v) || !Reserve(p.Anchor, v)) continue;
+                int want = math.min(room, ItemCatalog.CarryLimit(Item.Ice));
+                Begin(v, new VillagerTask { Kind = TaskKind.FillIceBox, Entity = e, Target = p.Anchor, Item = Item.Ice, Count = want }, "levando gelo à caixa de gelo");
+                return true;
+            }
+            return false;
+        }
+
+        void DoFillIceBox(Entity v, VillagerTask task)
+        {
+            EntityManager em = EntityManager;
+            if (!em.Exists(task.Entity)) { Finish(v); return; }
+            if (task.Step <= 1)
+            {
+                if (!Fetch(v, ref task, Item.Ice, 1)) return;
+                Next(v, ref task, 2);
+                return;
+            }
+            if (task.Step == 2)
+            {
+                if (!WalkToStation(v, task.Entity, task.Target)) { Fail(v, task.Target, "sem caminho até a caixa de gelo"); return; }
+                Next(v, ref task, 3, ColdStoreRules.FillSeconds);
+                return;
+            }
+            if (!Work(v, ref task, task.Target)) return;
+            Carrying c = Carried(v);
+            if (c.Item == Item.Ice && c.Count > 0)
+            {
+                int put = ColdStore.AddIce(em, task.Entity, c.Count, _now);
+                SetCarried(v, Item.Ice, c.Count - put);
+            }
+            Finish(v);
+        }
+
+        /// <summary>A ordem "Deixar oferenda": pega 10 da comida que mais há e leva à mesa do troll.</summary>
+        bool TryOffering(Entity v)
+        {
+            EntityManager em = EntityManager;
+            if (!em.HasComponent<OfferingOrder>(v)) return false;
+            em.RemoveComponent<OfferingOrder>(v);
+            MassifState s = Massif.State(em);
+            if (!s.HasTable || s.TrollDead || !Massif.OfferingFood(em, out Item food))
+            {
+                ColonyLog.Post(em, "Oferenda recusada: falta comida ou não há troll.", MessageKind.Work, null, v);
+                return false;
+            }
+            Begin(v, new VillagerTask { Kind = TaskKind.Offering, Target = s.Table, Item = food, Count = MassifCreatureRules.OfferingFood }, "levando a oferenda ao troll");
+            return true;
+        }
+
+        void DoOffering(Entity v, VillagerTask task)
+        {
+            EntityManager em = EntityManager;
+            if (task.Step <= 1)
+            {
+                if (!Fetch(v, ref task, task.Item, task.Count)) return;
+                Next(v, ref task, 2);
+                return;
+            }
+            if (task.Step == 2)
+            {
+                if (!Nav.TryStandNear(ref _w, task.Target.xz + new int2(0, -2), task.Target.y, 4, out int3 spot) || !StartWalk(v, spot))
+                { Fail(v, task.Target, "sem caminho até a mesa do troll"); return; }
+                Next(v, ref task, 3, MassifCreatureRules.OfferingSeconds);
+                SetStatus(v, "deixando a oferenda na mesa");
+                return;
+            }
+            if (!Work(v, ref task, task.Target)) return;
+            Carrying c = Carried(v);
+            if (c.Item != task.Item || c.Count < task.Count) { Fail(v, task.Target, "sem a comida da oferenda"); return; }
+            SetCarried(v, c.Item, c.Count - task.Count);
+            Massif.Offer(em, _now);
+            Finish(v);
         }
 
         /// <summary>Quem sente frio veste o que há no estoque: o casaco de pele (o colete volta ao

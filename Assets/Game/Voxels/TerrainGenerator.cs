@@ -1503,6 +1503,14 @@ namespace Hearth.Voxels
             if (origin.y <= highest)
                 Geology.Stamp(ore, origin, size, ctx);
 
+            // H4-3: os paredões de gelo nas encostas frias voltadas ao norte (+z), da neve eterna
+            // para cima: a altura do chão da coluna seguinte ao norte de cada uma.
+            bool iceWalls = highest >= MassifRules.IceWallFrom && origin.y + size.y > MassifRules.IceWallFrom && origin.y <= highest;
+            var northRow = new NativeArray<int>(iceWalls ? size.x : 0, Allocator.Temp);
+            if (iceWalls)
+                for (int x = 0; x < size.x; x++)
+                    northRow[x] = Column(origin.x + x, origin.z + size.z, ctx).Surface;
+
             for (int z = 0; z < size.z; z++)
             for (int x = 0; x < size.x; x++)
             {
@@ -1516,6 +1524,14 @@ namespace Hearth.Voxels
                     ushort block = BlockAt(v.y, column, config.MinY);
                     if (ore[i] != 0 && Geology.IsHostRock(block))
                         block = ore[i];
+                    // H4-3: a rocha à mostra ao norte, no frio e acima da neve eterna, é gelo.
+                    if (iceWalls && v.y >= MassifRules.IceWallFrom && column.Biome == Biome.Cold && Geology.IsHostRock(block)
+                        && v.y > (z + 1 < size.z ? columns[x + (z + 1) * size.x].Surface : northRow[x]))
+                        block = BlockIds.Ice;
+                    // H4-3: lagos e rios do bioma Frio acima de 60 cobertos por 2 de gelo.
+                    if (block == BlockIds.Air && column.Biome == Biome.Cold && column.HasWater && column.WaterTop > MassifRules.IceAbove
+                        && v.y > column.WaterTop - MassifRules.IceThickness && v.y <= column.WaterTop && v.y > column.Surface)
+                        block = BlockIds.Ice;
                     if (block == BlockIds.Air && column.HasCave && v.y > column.CaveFloor && v.y <= column.CaveFloor + column.CaveHeight)
                         block = Speleothem(v, column, ctx.SeedOffset);
                     if (block == BlockIds.Air && column.HasCave && v.y == column.CaveFloor + 1 && !column.HasCaveWater
@@ -1554,6 +1570,7 @@ namespace Hearth.Voxels
             bushes.Dispose();
             columns.Dispose();
             ore.Dispose();
+            northRow.Dispose();
             return anyWater;
         }
     }

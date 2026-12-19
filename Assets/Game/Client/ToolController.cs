@@ -1216,7 +1216,7 @@ namespace Hearth.Client
             foreach (int3 v in new[] { _hover.Voxel, _hover.Voxel + new int3(0, 1, 0) })
             {
                 ushort b = reader.Block(v);
-                if (b == BlockIds.BerryBush || b == BlockIds.Mushroom) return v;
+                if (b == BlockIds.BerryBush || b == BlockIds.Mushroom || b == BlockIds.Snowflower) return v;
             }
             return null;
         }
@@ -1560,7 +1560,7 @@ namespace Hearth.Client
                     {
                         var v = new int3(x, y, z);
                         ushort b = reader.Block(v);
-                        bool hit = b == BlockIds.BerryBush || b == BlockIds.Mushroom || b == BlockIds.Fruit;
+                        bool hit = b == BlockIds.BerryBush || b == BlockIds.Mushroom || b == BlockIds.Fruit || b == BlockIds.Snowflower;
                         if (!hit) continue;
                         HarvestKind kind = HarvestKind.Bush;
                         if (b == BlockIds.Fruit)

@@ -113,7 +113,15 @@ namespace Hearth.Voxels
         /// <summary>Estaca de ponte (H2-2): tora fincada do tabuleiro até o fundo.</summary>
         public const ushort BridgePile = 52;
 
-        public const int Count = 53;
+        // H4-3 · montanhas congeladas.
+        /// <summary>Gelo: sobre os lagos frios e nos paredões ao norte; a picareta o corta em um item.</summary>
+        public const ushort Ice = 53;
+        /// <summary>Cristal glacial: veios na rocha exposta do maciço; só a picareta de ferro o tira.</summary>
+        public const ushort GlacialCrystal = 54;
+        /// <summary>Flor-da-neve: na encosta gelada; não atrapalha o passo; colhida.</summary>
+        public const ushort Snowflower = 55;
+
+        public const int Count = 56;
 
         public static bool IsOre(ushort block) => block >= Coal && block <= Silver;
 

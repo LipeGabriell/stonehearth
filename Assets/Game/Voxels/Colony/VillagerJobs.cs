@@ -108,6 +108,7 @@ namespace Hearth.Village
             if (TryDrinkCarried(v) || TryOrderedPotion(v)) return;
             // H2-6: a milícia convocada vai pegar a arma; dispensada, devolve.
             if (TryMilitiaDuty(v)) return;
+            if (TryOffering(v)) return; // H4-3: a ordem "Deixar oferenda" ao troll
             bool fighter = Professions.Fights(villager.Profession) || Militia.Fights(em, v);
             if (fighter && TryArmPotions(v, villager)) return;
             // A raid: fighters defend; with the alert on, everyone else goes under a roof.
@@ -198,6 +199,7 @@ namespace Hearth.Village
             if (mayHaul && TryStockRack(v)) return; // H2-6: lanças e fundas aos suportes
             if (mayHaul && TryHaul(v)) return;
             if (mayHaul && TryRestock(v)) return;
+            if (mayHaul && TryFillIceBox(v)) return; // H4-3
             if (TryTendStall(v)) return;
             if (TryGetDown(v)) return;
             if (TryDrill(v, villager)) return;
@@ -1306,6 +1308,11 @@ namespace Hearth.Village
                 var a = em.GetComponentData<WildAnimal>(animal);
                 if (!a.Prey && !a.Tamed && !a.Taming && a.Health > 0 && Near(a.Position, 6)) _localEnemies.Add(animal);
             }
+            // H4-3: o troll que ataca e os elementais de gelo, como os bichos: por quem está perto.
+            using (var massif = em.CreateEntityQuery(ComponentType.ReadOnly<MassifCreature>()))
+            using (var creatures = massif.ToEntityArray(Allocator.Temp))
+                foreach (var c in creatures)
+                    if (EnemyPosition(c, out float3 where) && Near(where, ProtectRadius)) _localEnemies.Add(c);
             foreach (var person in people)
             {
                 var who = em.GetComponentData<Villager>(person);
@@ -1347,6 +1354,13 @@ namespace Hearth.Village
                 var r = em.GetComponentData<Raider>(e);
                 position = r.Position;
                 return r.Health > 0;
+            }
+            if (em.HasComponent<MassifCreature>(e))
+            {
+                // H4-3: o troll (quando ataca) e os elementais de gelo.
+                MassifCreature c = em.GetComponentData<MassifCreature>(e);
+                position = c.Position;
+                return c.Health > 0 && (c.Kind == MassifCreatureKind.IceElemental || c.Target != 0);
             }
             if (!em.HasComponent<WildAnimal>(e)) return false;
             var a = em.GetComponentData<WildAnimal>(e);
@@ -1708,6 +1722,8 @@ namespace Hearth.Village
                 case TaskKind.Train: DoTrain(v, task); break;
                 case TaskKind.Shelter: DoShelter(v, task); break;
                 case TaskKind.WarmUp: DoWarmUp(v, task); break;
+                case TaskKind.FillIceBox: DoFillIceBox(v, task); break;
+                case TaskKind.Offering: DoOffering(v, task); break;
                 case TaskKind.PlantTree: DoPlantTree(v, task); break;
                 case TaskKind.WaterField: WaterField(v,task); break;
                 case TaskKind.Fish: DoFish(v, task); break;
@@ -3702,6 +3718,7 @@ namespace Hearth.Village
             BlockIds.LooseStone => BuildCredit.LoosePerStone,
             BlockIds.Clay => 1,
             BlockIds.Crystal => 1,
+            BlockIds.Ice or BlockIds.GlacialCrystal => 1, // H4-3: um bloco, um item
             _ => BlockIds.IsOre(block) ? 4 : BuildCredit.BlocksPerResource,
         };
 
@@ -3719,6 +3736,8 @@ namespace Hearth.Village
             // H4-1: um bloco de cristal dá um cristal; o tijolo antigo, pedra escura.
             BlockIds.Crystal => Item.Crystal,
             BlockIds.MossyBrick => Item.DarkStone,
+            BlockIds.Ice => Item.Ice,
+            BlockIds.GlacialCrystal => Item.GlacialCrystal,
             BlockIds.Log or BlockIds.Planks or BlockIds.RoofTiles or BlockIds.DarkWood => Item.Log,
             _ => null,
         };
@@ -3859,7 +3878,7 @@ namespace Hearth.Village
                 HarvestOrder o = orders[i];
                 if (o.Kind != kind) continue;
                 ushort block = _w.Block(o.Voxel);
-                bool present = kind == HarvestKind.Bush ? block == BlockIds.BerryBush || block == BlockIds.Mushroom || block == BlockIds.GlowMushroom : block == BlockIds.Log;
+                bool present = kind == HarvestKind.Bush ? block == BlockIds.BerryBush || block == BlockIds.Mushroom || block == BlockIds.GlowMushroom || block == BlockIds.Snowflower : block == BlockIds.Log;
                 if (present && kind == HarvestKind.Fruit) present = HasRipeFruit(o.Voxel);
                 if (!present && _w.IsLoaded(o.Voxel))
                 {
@@ -3910,6 +3929,12 @@ namespace Hearth.Village
                 {
                     edits.Add(new VoxelEditRequest { Voxel = task.Target, Block = BlockIds.Air });
                     StockpileOps.Drop(em, Item.Mushroom, 1, feet);
+                }
+                else if (_w.Block(task.Target) == BlockIds.Snowflower)
+                {
+                    // H4-3: a flor-da-neve, ingrediente do elixir de calor.
+                    edits.Add(new VoxelEditRequest { Voxel = task.Target, Block = BlockIds.Air });
+                    StockpileOps.Drop(em, Item.Snowflower, 1, feet);
                 }
                 else if (_w.Block(task.Target) == BlockIds.GlowMushroom)
                 {

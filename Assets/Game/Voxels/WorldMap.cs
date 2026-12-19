@@ -69,6 +69,8 @@ namespace Hearth.Voxels
         [ReadOnly] public NativeParallelMultiHashMap<int, int> DeepAt;
         [ReadOnly] public NativeHashMap<int3, ushort> DeepProps;
         [ReadOnly] public NativeHashSet<int2> DeepPropColumns;
+        /// <summary>H4-3: o maciço gelado (veios de cristal glacial, toca, mesa do troll, flores-da-neve).</summary>
+        public MassifSite Massif;
         public int2 Size;
         /// <summary>Which world edge is the coast: 0 = -x, 1 = +x, 2 = -z, 3 = +z.</summary>
         public int CoastSide;

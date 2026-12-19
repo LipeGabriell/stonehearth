@@ -26,8 +26,14 @@ namespace Hearth.Village
         public bool Moving, Marked, Taming, Tamed;
         [System.NonSerialized] public bool FollowingRoute;
         public bool Prey => Kind == WildAnimalKind.Deer || Kind == WildAnimalKind.Rabbit;
-        public int Meat => Kind == WildAnimalKind.Bear ? 4 : Kind == WildAnimalKind.Rabbit ? 1 : 2;
-        public int Hides => Kind == WildAnimalKind.Bear ? 2 : Kind == WildAnimalKind.Wolf ? 0 : 1;
+        /// <summary>H4-3: o bicho do maciço gelado (<see cref="FaunaVariant"/>): lebre-das-neves e
+        /// lobo-das-neves (Snow), cabra-montês (Goat, num cervo), urso-gigante (Giant, num urso).</summary>
+        public byte Variant;
+        public int Meat => Kind == WildAnimalKind.Bear ? (Variant == FaunaVariant.Giant ? MassifFaunaRules.GiantMeat : 4) : Kind == WildAnimalKind.Rabbit ? 1 : 2;
+        public int Hides => Variant != FaunaVariant.Normal && Kind != WildAnimalKind.Rabbit ? 0 : Kind == WildAnimalKind.Bear ? 2 : Kind == WildAnimalKind.Wolf ? 0 : 1;
+        /// <summary>H4-3: a pele grossa da cabra e do lobo-das-neves; a do urso-gigante (uma).</summary>
+        public int Pelts => Variant == FaunaVariant.Giant || Variant == FaunaVariant.Goat || (Variant == FaunaVariant.Snow && Kind == WildAnimalKind.Wolf) ? 1 : 0;
+        public Item Pelt => Variant == FaunaVariant.Giant ? Item.GiantBearPelt : Item.ThickPelt;
         public float Health;
         public float MaxHealth;
         public int2 HomeRegion;
@@ -273,7 +279,7 @@ namespace Hearth.Village
             a.Moving = false;
             FaunaContact nearest = default;
             // A bear goes for whoever comes near; a sow with her cub, from further (EXTRA-1 E).
-            float aggro = a.Kind == WildAnimalKind.Bear ? (a.Cub ? FaunaRules.SowWithCubReach : FaunaRules.BearReach) : 12f;
+            float aggro = a.Kind == WildAnimalKind.Bear ? (a.Variant == FaunaVariant.Giant ? MassifFaunaRules.GiantReach : a.Cub ? FaunaRules.SowWithCubReach : FaunaRules.BearReach) : 12f;
             float best = math.max(144f, aggro * aggro);
             int span = aggro > 12f ? 2 : 1;
             bool protectedFlock = false, calming = false;
@@ -411,7 +417,9 @@ namespace Hearth.Village
                 float step = math.min(distance, speed * Dt);
                 float3 next = a.Position + delta / distance * step;
                 bool leashed = order.Mode == PredatorOrder.Leash && math.distancesq(next.xz, order.Den.xz) > order.Range * order.Range;
-                if (!leashed && Nav.TryStandNear(ref world, (int2)math.floor(next.xz), (int)math.floor(a.Position.y), Nav.MaxClimb, out int3 ground))
+                // H4-3: a cabra-montês sobe degraus de 3, onde aldeão e lobo não sobem.
+                int climb = a.Variant == FaunaVariant.Goat ? MassifFaunaRules.GoatClimb : Nav.MaxClimb;
+                if (!leashed && Nav.TryStandNear(ref world, (int2)math.floor(next.xz), (int)math.floor(a.Position.y), climb, out int3 ground))
                 {
                     next.y = ground.y;
                     a.Position = next;
@@ -496,7 +504,9 @@ namespace Hearth.Village
                 counts.TryGetValue(region, out int2 count);
                 if (deer ? count.y >= pop.Deer : count.x >= pop.Rabbits) continue;
                 counts[region] = count + (deer ? new int2(0, 1) : new int2(1, 0));
-                Entity body = Spawn(em, region, kind, spot);
+                // H4-3: no maciço gelado, o coelho é lebre-das-neves e o cervo, cabra-montês.
+                byte variant = MassifFauna.InMassif(em, spot.xz) ? (deer ? FaunaVariant.Goat : FaunaVariant.Snow) : FaunaVariant.Normal;
+                Entity body = Spawn(em, region, kind, spot, variant);
                 // Its sex by the region's share of females (EXTRA-1 E): not kept animal by animal.
                 WildAnimal drawn = em.GetComponentData<WildAnimal>(body);
                 drawn.Female = (math.hash(new float4(spot, (float)em.GetComponentData<WorldTime>(colony).Seconds)) & 0xFFFF) / 65536f < pop.FemaleShare(deer);
@@ -597,7 +607,7 @@ namespace Hearth.Village
                 {
                     int2 offset = new int2(_random.NextInt(-2, 3), _random.NextInt(-2, 3));
                     if (!Nav.TryStandNear(ref world, from.xz + offset, from.y, 3, out int3 spot)) spot = from;
-                    Entity body = Spawn(em, Regions.Of(spot.xz), lair.Kind, VillagerBody.Centre(spot));
+                    Entity body = Spawn(em, Regions.Of(spot.xz), lair.Kind, VillagerBody.Centre(spot), lair.Variant);
                     WildAnimal a = em.GetComponentData<WildAnimal>(body);
                     a.Lair = lair.Id;
                     a.Den = lair.Centre;
@@ -700,7 +710,7 @@ namespace Hearth.Village
                 float2 offset = _random.NextFloat2Direction() * _random.NextFloat(8f, radius);
                 var column = new int2((int)math.floor(around.x + offset.x), (int)math.floor(around.z + offset.y));
                 if (!Hearth.Village.Nav.TryStandNear(ref reader, column, (int)around.y, 14, out int3 feet)
-                    || reader.IsSolid(feet) || !(reader.Block(feet - new int3(0, 1, 0)) is BlockIds.Grass or BlockIds.GrassDark or BlockIds.ColdGrass))
+                    || reader.IsSolid(feet) || !(reader.Block(feet - new int3(0, 1, 0)) is BlockIds.Grass or BlockIds.GrassDark or BlockIds.ColdGrass or BlockIds.Snow))
                     continue;
                 float fit = Habitat(kind, feet.xz, ctx);
                 fit += _random.NextFloat(0f, 0.25f); // not always the very best spot
@@ -720,14 +730,15 @@ namespace Hearth.Village
             return math.max(edge, water * 0.9f);                                                              // or the water's margin
         }
 
-        Entity Spawn(EntityManager em, int2 region, WildAnimalKind kind, float3 at)
+        Entity Spawn(EntityManager em, int2 region, WildAnimalKind kind, float3 at, byte variant = FaunaVariant.Normal)
         {
-            float hp = kind == WildAnimalKind.Bear ? 24f : kind == WildAnimalKind.Wolf ? FaunaRules.WolfHealth : 8f;
+            float hp = MassifFaunaRules.Health(kind, variant);
             Entity e = em.CreateEntity(typeof(WildAnimal));
             em.SetName(e, kind.ToString());
             em.SetComponentData(e, new WildAnimal
             {
                 Kind = kind,
+                Variant = variant,
                 State = WildAnimalState.Roam,
                 Position = at,
                 Health = hp,
@@ -857,6 +868,7 @@ namespace Hearth.Village
                     {
                         StockpileOps.Drop(em, Item.Meat, a.Meat, at);
                         if (a.Hides > 0) StockpileOps.Drop(em, Item.Hide, a.Hides, at);
+                        if (a.Pelts > 0) StockpileOps.Drop(em, a.Pelt, a.Pelts, at); // H4-3
                     }
                     em.DestroyEntity(e);
                     continue;
@@ -884,14 +896,14 @@ namespace Hearth.Village
                 VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
                 var who = em.GetComponentData<Villager>(v);
                 bool bear = a.Kind == WildAnimalKind.Bear;
-                Defense.WarnVictim(em, v, a.Position, bear ? "um urso" : "um lobo", now);
+                Defense.WarnVictim(em, v, a.Position, a.Variant == FaunaVariant.Giant ? "o urso-gigante" : bear ? "um urso" : "um lobo", now);
                 float exposure = bear ? dt : 1.8f;
                 if (!Professions.Fights(who.Profession) && who.Profession != Profession.Trapper && Defense.FacesThreat(em, v))
                 {
                     a.Health -= 0.65f * exposure;
                     em.SetComponentData(e, a);
                 }
-                n.Health = math.max(0.1f, n.Health - Combat.WoundRate(bear ? 2.5f : 1.5f, 1f, who.Stats.MaxHealth) * exposure * Defense.Exposure(em, v, now));
+                n.Health = math.max(0.1f, n.Health - Combat.WoundRate(MassifFaunaRules.Attack(a.Kind, a.Variant), 1f, who.Stats.MaxHealth) * exposure * Defense.Exposure(em, v, now));
                 em.SetComponentData(v, n);
                 if (n.Health <= 0.1f) Defense.KnockDown(em, v, now);
             }

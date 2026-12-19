@@ -142,6 +142,8 @@ namespace Hearth.Village
         {
             public int id, kind, count, daysUnfed, howlNight, idleHungryDays; public V3 at;
             public bool hungry, marked, found, quarrySeen, ateStock; public double nextGrowth, returnAt;
+            /// <summary>H4-3: lobos-das-neves, urso-gigante.</summary>
+            public int variant;
         }
         [Serializable] public class RaiderDto
         {
@@ -319,6 +321,9 @@ namespace Hearth.Village
             public DiplomacySave diplomacy = new DiplomacySave();
             /// <summary>H4-3: o fogo das tendas armadas.</summary>
             public FrostSave frost = new FrostSave();
+            /// <summary>H4-3: o gelo das caixas de gelo; o maciço (urso, troll, elementais, populações).</summary>
+            public ColdStoreSave coldStore = new ColdStoreSave();
+            public MassifSave massif = new MassifSave();
         }
 
         public static string Folder => Path.Combine(Application.persistentDataPath, "aconchego");
@@ -375,6 +380,8 @@ namespace Hearth.Village
                 deep = DeepCaveSave.Capture(em),
                 alchemy = AlchemySave.Capture(em),
                 frost = FrostSave.Capture(em),
+                coldStore = ColdStoreSave.Capture(em),
+                massif = MassifSave.Capture(em),
                 settlements = Settlements.Capture(em, out settlementOrder),
                 travel = Travel.Capture(em, All(em, typeof(Raider))),
                 ambush = Ambushes.Capture(em, All(em, typeof(Raider))),
@@ -945,7 +952,7 @@ namespace Hearth.Village
                     {
                         Id = l.id, Kind = (WildAnimalKind)l.kind, At = l.at.I, Count = l.count, Hungry = l.hungry, DaysUnfed = l.daysUnfed,
                         NextGrowth = l.nextGrowth, ReturnAt = l.returnAt, Marked = l.marked, Found = l.found, HowlNight = l.howlNight,
-                        IdleHungryDays = l.idleHungryDays, QuarrySeen = l.quarrySeen, AteStock = l.ateStock,
+                        IdleHungryDays = l.idleHungryDays, QuarrySeen = l.quarrySeen, AteStock = l.ateStock, Variant = (byte)l.variant,
                     });
             }
             if (dto.fauna != null && dto.fauna.Count >= 6)
@@ -1343,6 +1350,8 @@ namespace Hearth.Village
                         Chains.Link(em, a, b, takeChain: false);
             }
             FrostSave.Restore(em, dto.frost); // H4-3: o fogo das tendas (as peças já voltaram)
+            ColdStoreSave.Restore(em, dto.coldStore); // H4-3: o gelo das caixas
+            MassifSave.Restore(em, dto.massif); // H4-3: o maciço e as criaturas
             // Beds go back to their owners.
             // Beds set aside for travellers (the parts are back by now).
             if (em.HasComponent<ColonyOrigin>(colony)) em.SetComponentData(colony, new ColonyOrigin { Origin = (ColonySetup.Origin)dto.origin });
@@ -1724,7 +1733,7 @@ namespace Hearth.Village
                 {
                     id = l.Id, kind = (int)l.Kind, at = new V3(l.At), count = l.Count, hungry = l.Hungry, daysUnfed = l.DaysUnfed,
                     nextGrowth = l.NextGrowth, returnAt = l.ReturnAt, marked = l.Marked, found = l.Found, howlNight = l.HowlNight,
-                    idleHungryDays = l.IdleHungryDays, quarrySeen = l.QuarrySeen, ateStock = l.AteStock,
+                    idleHungryDays = l.IdleHungryDays, quarrySeen = l.QuarrySeen, ateStock = l.AteStock, variant = l.Variant,
                 });
             return list;
         }
