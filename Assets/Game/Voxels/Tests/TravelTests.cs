@@ -584,7 +584,7 @@ namespace Hearth.Voxels.Tests
             public EntityManager Em => World.EntityManager;
             public readonly TravelSystem Travel;
             readonly SystemHandle _streaming, _edit;
-            readonly SystemBase _construction, _stock, _villagers;
+            readonly SystemBase _construction, _stock, _villagers, _mechanics;
             public Entity Pile;
 
             public Hall(string name, bool create = true)
@@ -597,6 +597,7 @@ namespace Hearth.Voxels.Tests
                 _villagers = World.CreateSystemManaged<VillagerSystem>();
                 Travel = World.CreateSystemManaged<TravelSystem>();
                 _edit = World.CreateSystem<VoxelEditSystem>();
+                _mechanics = World.CreateSystemManaged<MechanicsSystem>();
                 if (!create) return;
                 var config = VoxelWorldBootstrap.DefaultConfig(5);
                 config.WorldSizeInColumns = new int2(4, 4);
@@ -630,6 +631,7 @@ namespace Hearth.Voxels.Tests
                     _villagers.Update();
                     Travel.Update();
                     _edit.Update(World.Unmanaged);
+                    _mechanics.Update();
                 }
             }
 
@@ -793,7 +795,7 @@ namespace Hearth.Voxels.Tests
         /// <summary>Not a rule: on the generated relief of seed 12345, the 16 dry straight lines of
         /// 300 blocks measured on 18/12 (none had a road with climbs of 2): how many have one now
         /// that the group puts up ladders, and how many ladder blocks they ask for.</summary>
-        [Test]
+        [Test, Explicit("a measure for the report, slow"), Timeout(3600000)]
         public void Measure_DryLinesWithLadders()
         {
             _w.Dispose();
@@ -817,10 +819,12 @@ namespace Hearth.Voxels.Tests
                     lines++;
                     int3 start = _w.Feet(home), end = _w.Feet(at);
                     if (_w.Travel.RouteOnFoot(start, end, route)) { flat++; continue; }
-                    if (!_w.Travel.RouteOnFoot(start, end, route, ladders: true)) continue;
+                    if (!_w.Travel.RouteOnFoot(start, end, route, ladders: true)) { Debug.Log($"[Travel] linha {home}->{at}: sem rota"); continue; }
                     laddered++;
-                    blocks += _w.Travel.LadderBlocks(route, 0, out int n);
+                    int b = _w.Travel.LadderBlocks(route, 0, out int n);
+                    blocks += b;
                     logs += n;
+                    Debug.Log($"[Travel] linha {home}->{at}: {b} blocos de escada, {n} toras, {route.Count} passos");
                 }
             }
             Debug.Log($"[Travel] medida: {lines} linhas secas de 300 blocos; {flat} com rota sem escada; {laddered} só com escada, "

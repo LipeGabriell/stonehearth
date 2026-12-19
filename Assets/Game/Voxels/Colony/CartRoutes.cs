@@ -185,6 +185,14 @@ namespace Hearth.Village
         /// TravelRules.MostLadder), the nearest first: where a ladder would lead.</summary>
         public int LadderHeight(int2 xz, int near, in TerrainColumn column)
         {
+            if (column.HasWater) return Blocked; // deep water has no ladder
+            // Ground not loaded: the generated top (with its edits) is the one to reach; loaded
+            // ground may have been built on, so every height is looked at.
+            if (!Loaded.ContainsKey(VoxelMath.WorldToSubchunk(new int3(xz.x, near, xz.y), Config.SubchunkSize)))
+            {
+                int top = column.Surface + 1, rise = math.abs(top - near);
+                return rise > CharacterScale.MaxClimb && rise <= TravelRules.MostLadder && StandableOnFoot(new int3(xz.x, top, xz.y), column) ? top : Blocked;
+            }
             for (int d = CharacterScale.MaxClimb + 1; d <= TravelRules.MostLadder; d++)
             {
                 if (StandableOnFoot(new int3(xz.x, near + d, xz.y), column)) return near + d;
