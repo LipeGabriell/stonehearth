@@ -1243,6 +1243,8 @@ namespace Hearth.Village
                 foreach (TravelRoadEdit edit in edits) _changed.Add(edit.Cell.xz);
                 edits.Clear();
             }
+            // H2-3: os de fora mortos na estrada somem agora.
+            using (var dead = em.CreateEntityQuery(ComponentType.ReadOnly<NeighbourDead>())) if (!dead.IsEmpty) em.DestroyEntity(dead);
             for (int i = _orphans.Count - 1; i >= 0; i--)
                 if (_orphans[i].Handle.IsCompleted) { _orphans[i].Dispose(); _orphans.RemoveAt(i); }
             if (_groups.IsEmpty && _meetings.IsEmpty && !AnyHelp()) { _ordered.Clear(); _targets.Clear(); _changed.Clear(); return; }

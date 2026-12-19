@@ -320,7 +320,7 @@ namespace Hearth.Village
             float best = TravelRules.QuietReach;
             foreach (var f in _fallen)
             {
-                if (!EntityManager.Exists(f.v) || !EntityManager.HasComponent<KnockedOut>(f.v)) continue;
+                if (!EntityManager.Exists(f.v) || !EntityManager.HasComponent<KnockedOut>(f.v) || EntityManager.HasComponent<NeighbourDead>(f.v)) continue;
                 float d = math.distance(f.at, centre);
                 if (d > best) continue;
                 best = d;

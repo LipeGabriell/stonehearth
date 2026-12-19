@@ -16,6 +16,9 @@ namespace Hearth.Village
         [MarshalAs(UnmanagedType.U1)] public bool Guard;
     }
 
+    /// <summary>Um de fora que morreu na estrada: some no começo do próximo quadro.</summary>
+    public struct NeighbourDead : IComponentData { }
+
     /// <summary>No grupo de viagem da caravana vizinha: de onde vem, o que leva para vender (pilhas) e se o jogador mandou ajuda.</summary>
     public struct NeighbourCaravan : IComponentData
     {
@@ -124,7 +127,9 @@ namespace Hearth.Village
                 em.SetComponentData(f.Town, t);
                 ColonyLog.Post(em, $"{name}, {(f.Guard ? "guarda" : "mercador")} de {t.Name}, morreu na estrada.", MessageKind.Danger, at);
             }
-            em.DestroyEntity(v);
+            // Some no começo do próximo quadro (TravelSystem): outros ainda podem estar olhando para ele neste.
+            em.AddComponent<NeighbourDead>(v);
+            em.AddComponentData(v, new KnockedOut { DiesAt = double.MaxValue });
         }
 
         /// <summary>Tira uma pilha do que a caravana leva (o que a vila produz). Falso quando não há mais.</summary>

@@ -491,6 +491,7 @@ namespace Hearth.Village
         public static void KnockDown(EntityManager em, Entity v, double now)
         {
             if (em.HasComponent<KnockedOut>(v) || em.HasComponent<Captive>(v)) return;
+            if (em.HasComponent<NeighbourDead>(v)) return;
             if (em.HasComponent<NeighbourFolk>(v)) { NeighbourCaravans.Fell(em, v); return; } // H2-3: o de fora não fica caído
 
             em.AddComponentData(v, new KnockedOut { DiesAt = now + Combat.BleedOutDays * WorldTime.DayLength });
