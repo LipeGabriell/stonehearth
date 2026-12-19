@@ -749,7 +749,9 @@ namespace Hearth.Voxels.Tests
                 Pointer<PointerDownEvent>(EventType.MouseDown, start, default);
                 yield return null;
                 Pointer<PointerMoveEvent>(EventType.MouseDrag, start + new Vector2(60f, 0f), new Vector2(60f, 0f));
-                yield return null;
+                // O estilo resolvido só muda depois do layout: com a máquina carregada um quadro não basta.
+                for (int wait = 0; wait < 10 && Mathf.Abs(tree.resolvedStyle.translate.x - (from.x + 60f)) > 1f; wait++) yield return null;
+                Assert.AreNotEqual(default(Vector2), start, "there is a tile to start the drag on");
                 Assert.AreEqual(from.x + 60f, tree.resolvedStyle.translate.x, 1f, "the canvas follows the pointer");
                 for (int i = 0; i < 120; i++) yield return null;
                 Assert.AreSame(tree, Canvas()[0], "the window waits for the drag to end before it is drawn anew");
