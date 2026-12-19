@@ -44,6 +44,17 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | H3-4 vivência | Escolher qual marca sai, ao ganhar a quarta (com pausa) | A quarta não entra e o diário avisa; `Marks.Replace` pronto |
 | H3-4 família | Livro da vila (os mortos em ordem, com a causa) | Nada (dados no livro) |
 
+## Arte esperando a aprovação do Felipe
+
+Prévia em `Captures/Fronteira/arte-fronteira.png` (gerada por `python Tools/voxart/frontier.py`; nada ligado no jogo ainda).
+
+| Modelo | Substitui |
+| --- | --- |
+| Poço | O baú de pedra usado como poço |
+| Toca de lobos, toca de urso | A mancha de terra ou pedra no chão |
+| Totem, fogueira, depósito (vazio e cheio), jaula (fechada e aberta), tenda, estacas | Os blocos de tora e pedra do acampamento orc |
+| Marco do posto (de pé e caído) | O estandarte em escala menor |
+
 ## Arte provisória
 
 | De onde | O quê | Provisório de hoje |
