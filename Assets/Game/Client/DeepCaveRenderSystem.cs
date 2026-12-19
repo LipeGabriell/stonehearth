@@ -23,6 +23,8 @@ namespace Hearth.Client
         protected override void OnCreate()
         {
             RequireForUpdate<WorldTime>();
+            RequireForUpdate<VoxelWorldConfig>();
+            RequireForUpdate<VoxelWorldState>();
         }
 
         protected override void OnUpdate()

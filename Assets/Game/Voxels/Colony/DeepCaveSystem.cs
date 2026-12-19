@@ -127,7 +127,9 @@ namespace Hearth.Village
     [UpdateInGroup(typeof(SimulationSystemGroup))]
     public partial class DeepCaveSystem : SystemBase
     {
-        public readonly DeepLight Light = new DeepLight();
+        public DeepLight Light { get; private set; } = new DeepLight();
+        ulong _seed;
+        bool _started;
         double _nextSecond = double.MinValue, _lastNow = double.NaN;
         /// <summary>Quem está presente neste quadro: onde, ofício, salão profundo (-1), caído, e se está
         /// no claro (olhado uma vez por quadro).</summary>
@@ -137,13 +139,27 @@ namespace Hearth.Village
 
         protected override void OnCreate()
         {
+            // Só com o mundo de voxels de pé (no menu ele ainda não existe).
             RequireForUpdate<VoxelWorldState>();
+            RequireForUpdate<VoxelWorldConfig>();
+            RequireForUpdate<WorldMapData>();
+            RequireForUpdate<BlockRegistry>();
             RequireForUpdate<ColonyClock>();
         }
 
         protected override void OnUpdate()
         {
             EntityManager em = EntityManager;
+            // Outro mundo no mesmo World (um save carregado por cima): a conta de luz recomeça.
+            ulong seed = SystemAPI.GetSingleton<VoxelWorldConfig>().Seed;
+            if (!_started || seed != _seed)
+            {
+                _started = true;
+                _seed = seed;
+                Light = new DeepLight();
+                _nextSecond = double.MinValue;
+                _lastNow = double.NaN;
+            }
             Entity colony = Colony.Ensure(em);
             float dt = em.GetComponentData<ColonyClock>(colony).DeltaTime(SystemAPI.Time.DeltaTime);
             if (dt <= 0f) return;
