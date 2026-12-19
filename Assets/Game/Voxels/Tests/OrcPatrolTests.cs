@@ -31,7 +31,7 @@ namespace Hearth.Voxels.Tests
 
         int2 CampSpot()
         {
-            int side = TravelWorld.RoadHalfWidth + CampRules.PalisadeRadius + 1;
+            int side = TravelWorld.RoadHalfWidth + CampRules.CampRadius + 1;
             foreach (int2 offset in new[] { new int2(side, 0), new int2(-side, 0), new int2(side, 6), new int2(-side, 6), new int2(side + 4, 0), new int2(-side - 4, 0) })
             {
                 int2 at = _w.Far + offset;
@@ -94,14 +94,14 @@ namespace Hearth.Voxels.Tests
         void AwayFromTheCamp()
         {
             float3 totem = VillagerBody.Centre(CampNow.Center);
-            for (int i = 0; i < 400 && OrcPatrols.Out(Em) && math.distance(Leader().xz, totem.xz) < CampRules.PalisadeRadius + 5f; i++) _w.Tick();
+            for (int i = 0; i < 400 && OrcPatrols.Out(Em) && math.distance(Leader().xz, totem.xz) < CampRules.CampRadius + 5f; i++) _w.Tick();
             Assert.IsTrue(OrcPatrols.Out(Em));
             Entity lead = Members()[0];
             Raider r = Em.GetComponentData<Raider>(lead);
             PatrolParty p = PartyNow;
             var pts = new System.Text.StringBuilder();
             foreach (OrcWaypoint w in Em.GetBuffer<OrcWaypoint>(PartyEntity())) pts.Append(w.Cell).Append(' ');
-            Assert.GreaterOrEqual(math.distance(Leader().xz, totem.xz), CampRules.PalisadeRadius + 5f,
+            Assert.GreaterOrEqual(math.distance(Leader().xz, totem.xz), CampRules.CampRadius + 5f,
                 $"the patrol left the camp's ring (state {p.State} index {p.Index} since {_w.Now - p.Since:0} s; points {pts}; leader at {r.Position} path {r.HasPath} {r.Next}/{Em.GetBuffer<RaiderStep>(lead).Length} repath in {r.RepathAt - _w.Now:0.0}; state {r.State} duty {Em.GetComponentData<OrcPatrol>(lead).Duty}; totem {CampNow.Center})");
         }
 

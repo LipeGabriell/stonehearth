@@ -1086,12 +1086,12 @@ namespace Hearth.Village
             return true;
         }
 
-        /// <summary>Is a spot inside the camp (within its palisade's ring), where orcs coming home are in it?</summary>
+        /// <summary>Is a spot inside the camp (within its ring round the totem), where orcs coming home are in it?</summary>
         bool ByTheCamp(float3 at)
         {
             if (!OrcCamps.Has(EntityManager, out _, out OrcCamp camp) || !camp.Built) return false;
             float3 totem = VillagerBody.Centre(camp.Center);
-            return math.distance(at.xz, totem.xz) <= CampRules.PalisadeRadius + 1f && math.abs(at.y - totem.y) <= 4f;
+            return math.distance(at.xz, totem.xz) <= CampRules.CampRadius + 1f && math.abs(at.y - totem.y) <= 4f;
         }
 
         /// <summary>A villager carried off on the road goes where the captor goes.</summary>
@@ -1148,10 +1148,9 @@ namespace Hearth.Village
 
         /// <summary>
         /// The camp on the ground, once its area is loaded: the totem at the free spot nearest its
-        /// place, the fire, the depot, the cage, the tents and half a ring of stakes on the
-        /// village's side with an opening (all of placeholder blocks, log and stone, until there is
-        /// art). Then kept: a tent for every two warriors, the depot's piles by the supply, and the
-        /// orcs who live there (the patrol is theirs: PatrolLife).
+        /// place, the fire, the depot, the cage and the tents, drawn with their models. Then kept: a
+        /// tent for every two warriors, the depot's piles by the supply, and the orcs who live there
+        /// (the patrol is theirs: PatrolLife).
         /// </summary>
         void MaintainCampAndPatrols(Entity colony, int3 banner)
         {
@@ -1226,18 +1225,6 @@ namespace Hearth.Village
             return false;
         }
 
-        void Put(int3 voxel, ushort block, ref VoxelReader world)
-        {
-            if (!world.IsLoaded(voxel) || world.Block(voxel) != BlockIds.Air) return;
-            EntityManager.GetBuffer<VoxelEditRequest>(SystemAPI.GetSingletonEntity<VoxelWorldState>()).Add(new VoxelEditRequest { Voxel = voxel, Block = block });
-        }
-
-        void Clear(int3 voxel, ushort block, ref VoxelReader world)
-        {
-            if (!world.IsLoaded(voxel) || world.Block(voxel) != block) return;
-            EntityManager.GetBuffer<VoxelEditRequest>(SystemAPI.GetSingletonEntity<VoxelWorldState>()).Add(new VoxelEditRequest { Voxel = voxel, Block = BlockIds.Air });
-        }
-
         Entity Structure(CampStructureKind kind, int3 cell, int slot = 0)
         {
             Entity e = EntityManager.CreateEntity(typeof(CampStructure));
@@ -1246,43 +1233,17 @@ namespace Hearth.Village
             return e;
         }
 
-        /// <summary>The structures that stand once (tents and the depot's piles are kept by the warriors and the supply).</summary>
+        /// <summary>The structures that stand once (tents and the depot's piles are kept by the warriors
+        /// and the supply). They are drawn with their models (OrcSigns): no blocks are put down, and
+        /// the camp has no border (decided 19/12).</summary>
         void Lay(in OrcCamp camp, int3 banner, ref VoxelReader world)
         {
             Frame(camp, banner, out float2 f, out float2 s);
             int3 c = camp.Center;
             Structure(CampStructureKind.Totem, c);
-            for (int h = 0; h < 3; h++) Put(c + new int3(0, h, 0), BlockIds.Log, ref world);
-            if (GroundAt(ref world, Offset(camp, f, s, 0, 3), c.y, out int3 fire))
-            {
-                Structure(CampStructureKind.Fire, fire);
-                Put(fire, BlockIds.Stone, ref world);
-            }
-            if (GroundAt(ref world, Offset(camp, f, s, -3, -3), c.y, out int3 depot))
-            {
-                Structure(CampStructureKind.Depot, depot);
-                Put(depot, BlockIds.Stone, ref world);
-            }
-            if (GroundAt(ref world, Offset(camp, f, s, -3, 3), c.y, out int3 cage))
-            {
-                Structure(CampStructureKind.Cage, cage);
-                for (int dz = -1; dz <= 1; dz += 2)
-                for (int dx = -1; dx <= 1; dx += 2)
-                    for (int h = 0; h < 2; h++) Put(cage + new int3(dx, h, dz), BlockIds.Log, ref world);
-            }
-            // Half a ring of stakes facing the village, open in the middle.
-            var stakes = new HashSet<int2>();
-            int r = CampRules.PalisadeRadius;
-            for (int i = 0; i <= 64; i++)
-            {
-                float a = -math.PI / 2f + math.PI * i / 64f;
-                float across = r * math.sin(a);
-                if (math.abs(across) <= CampRules.PalisadeOpening / 2f) continue;
-                int2 xz = Offset(camp, f, s, r * math.cos(a), across);
-                if (!stakes.Add(xz) || !GroundAt(ref world, xz, c.y, out int3 stake)) continue;
-                Structure(CampStructureKind.Stake, stake);
-                for (int h = 0; h < 2; h++) Put(stake + new int3(0, h, 0), BlockIds.Log, ref world);
-            }
+            if (GroundAt(ref world, Offset(camp, f, s, 0, 3), c.y, out int3 fire)) Structure(CampStructureKind.Fire, fire);
+            if (GroundAt(ref world, Offset(camp, f, s, -3, -3), c.y, out int3 depot)) Structure(CampStructureKind.Depot, depot);
+            if (GroundAt(ref world, Offset(camp, f, s, -3, 3), c.y, out int3 cage)) Structure(CampStructureKind.Cage, cage);
         }
 
         /// <summary>A tent for every two warriors: put up when they grow, taken down when they fall.</summary>
@@ -1290,38 +1251,26 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             int want = OrcCamps.Tents(camp.Warriors);
-            var standing = new Dictionary<int, (Entity e, CampStructure s)>();
+            var standing = new Dictionary<int, Entity>();
             using (var q = em.CreateEntityQuery(typeof(CampStructure)))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
                     CampStructure s = em.GetComponentData<CampStructure>(e);
-                    if (s.Kind == CampStructureKind.Tent) standing[s.Slot] = (e, s);
+                    if (s.Kind == CampStructureKind.Tent) standing[s.Slot] = e;
                 }
             Frame(camp, banner, out float2 f, out float2 side);
             for (int slot = 0; slot < CampRules.MostTents; slot++)
             {
-                bool up = standing.TryGetValue(slot, out var tent);
+                bool up = standing.TryGetValue(slot, out Entity tent);
                 if (slot < want && !up)
                 {
                     float2 spot = TentSpots[slot];
                     if (!GroundAt(ref world, Offset(camp, f, side, spot.x, spot.y), camp.Center.y, out int3 cell)) continue;
                     Structure(CampStructureKind.Tent, cell, slot);
-                    foreach (int3 v in TentBlocks(cell)) Put(v, BlockIds.Log, ref world);
                 }
-                else if (slot >= want && up)
-                {
-                    foreach (int3 v in TentBlocks(tent.s.Cell)) Clear(v, BlockIds.Log, ref world);
-                    em.DestroyEntity(tent.e);
-                }
+                else if (slot >= want && up) em.DestroyEntity(tent);
             }
-        }
-
-        static IEnumerable<int3> TentBlocks(int3 cell)
-        {
-            yield return cell;
-            yield return cell + new int3(1, 0, 0);
-            yield return cell + new int3(0, 1, 0);
         }
 
         /// <summary>The depot shows its piles: none when supply is scant, one, two when plenty.</summary>
@@ -1330,19 +1279,12 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             using var q = em.CreateEntityQuery(typeof(CampStructure));
             using var all = q.ToEntityArray(Allocator.Temp);
-            VoxelReader world = VoxelReader.Create(em);
             int want = OrcCamps.Piles(camp.Supply);
             foreach (Entity e in all)
             {
                 CampStructure s = em.GetComponentData<CampStructure>(e);
                 if (s.Kind != CampStructureKind.Depot || s.Level == want) continue;
-                for (int h = 1; h <= 2; h++)
-                {
-                    int3 v = s.Cell + new int3(0, h, 0);
-                    if (h <= want) Put(v, BlockIds.Log, ref world);
-                    else Clear(v, BlockIds.Log, ref world);
-                }
-                s.Level = want;
+                s.Level = s.Burnt ? 0 : want;
                 em.SetComponentData(e, s);
             }
         }
@@ -1410,8 +1352,14 @@ namespace Hearth.Village
                     else if (!night) around = RandomTent(around);
                     reach = 3;
                 }
-                int2 xz = around.xz + new int2(_random.NextInt(-reach, reach + 1), _random.NextInt(-reach, reach + 1));
-                if (Nav.TryStandNear(ref world, xz, around.y, 2, out int3 spot)) home.Spot = spot;
+                // The structures put no block down: a spot inside one (a tent, the depot) is not stood on.
+                for (int tries = 0; tries < 4; tries++)
+                {
+                    int2 xz = around.xz + new int2(_random.NextInt(-reach, reach + 1), _random.NextInt(-reach, reach + 1));
+                    if (!Nav.TryStandNear(ref world, xz, around.y, 2, out int3 spot) || OrcCamps.OnAStructure(em, spot)) continue;
+                    home.Spot = spot;
+                    break;
+                }
                 em.SetComponentData(e, home);
                 r.HasPath = false;
             }

@@ -39,7 +39,7 @@ namespace Hearth.Voxels.Tests
         /// </summary>
         int2 CampSpot()
         {
-            int side = TravelWorld.RoadHalfWidth + CampRules.PalisadeRadius + 1;
+            int side = TravelWorld.RoadHalfWidth + CampRules.CampRadius + 1;
             foreach (int2 offset in new[] { new int2(side, 0), new int2(-side, 0), new int2(side, 6), new int2(-side, 6), new int2(side + 4, 0), new int2(-side - 4, 0) })
             {
                 int2 at = _w.Far + offset;

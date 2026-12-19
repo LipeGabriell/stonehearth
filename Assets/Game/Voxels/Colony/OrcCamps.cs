@@ -66,8 +66,8 @@ namespace Hearth.Village
         public const int CenterSearch = 12;
         /// <summary>One tent for every two warriors, up to four.</summary>
         public const int WarriorsPerTent = 2, MostTents = 4;
-        /// <summary>The palisade: half a ring this far from the totem, on the village's side, with an opening this many cells wide.</summary>
-        public const int PalisadeRadius = 8, PalisadeOpening = 3;
+        /// <summary>How far round the totem the camp reaches (no border marks it: decided 19/12).</summary>
+        public const int CampRadius = 8;
         /// <summary>The depot shows its piles by the supply: none under Scant, one under Plenty, two from it.</summary>
         public const float Scant = 30f, Plenty = 70f;
         /// <summary>The alert reads "calmo" under this ("reunindo" from GatherAlert).</summary>
@@ -82,9 +82,10 @@ namespace Hearth.Village
         public const float SeenReach = 22f;
     }
 
-    public enum CampStructureKind : byte { Totem, Fire, Tent, Depot, Cage, Stake }
+    public enum CampStructureKind : byte { Totem, Fire, Tent, Depot, Cage }
 
-    /// <summary>A structure of the orc camp, standing on its cell (built of placeholder blocks for now).</summary>
+    /// <summary>A structure of the orc camp, standing on its cell, drawn with its model (it puts no
+    /// block in the world). H1-3: the work done on it by an attacker (seconds), and the depot burnt.</summary>
     public struct CampStructure : IComponentData
     {
         public CampStructureKind Kind;
@@ -92,6 +93,21 @@ namespace Hearth.Village
         public float Health;
         /// <summary>A tent's place in the layout; the depot's piles shown (0 to 2).</summary>
         public int Slot, Level;
+        /// <summary>Seconds of an attacker's work on it towards the objective (H1-3), kept when interrupted.</summary>
+        public float Work;
+        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.U1)] public bool Burnt;
+    }
+
+    /// <summary>What is left of a destroyed camp's structure (H1-3): it stays where it stood, the
+    /// totem fallen. Not a structure of any camp any more.</summary>
+    public struct CampRuin : IComponentData
+    {
+        public CampStructureKind Kind;
+        public int3 Cell;
+        public int Slot, Level;
+        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.U1)] public bool Burnt;
+        /// <summary>Which way it faced (the totem: the way it fell), in quarter turns.</summary>
+        public int Facing;
     }
 
     /// <summary>Loot kept in the camp's depot, item by item (on the colony).</summary>
@@ -170,6 +186,29 @@ namespace Hearth.Village
             using var all = q.ToComponentDataArray<CampStructure>(Allocator.Temp);
             foreach (CampStructure s in all)
                 if (s.Kind == kind) { found = s; return true; }
+            return false;
+        }
+
+        /// <summary>How far (blocks, across) a structure's model reaches from its cell: what nobody stands inside.</summary>
+        public static float Reach(CampStructureKind kind) => kind switch
+        {
+            CampStructureKind.Tent => 1.3f,
+            CampStructureKind.Depot => 1.1f,
+            CampStructureKind.Fire => 0.8f,
+            _ => 0.5f, // the totem's post; the cage is stood in by its captives
+        };
+
+        /// <summary>Is a cell inside a structure's model?</summary>
+        public static bool OnAStructure(EntityManager em, int3 cell)
+        {
+            using var q = em.CreateEntityQuery(typeof(CampStructure));
+            using var all = q.ToComponentDataArray<CampStructure>(Allocator.Temp);
+            foreach (CampStructure s in all)
+            {
+                if (s.Kind == CampStructureKind.Cage) continue;
+                float2 d = math.abs((float2)(cell.xz - s.Cell.xz));
+                if (math.cmax(d) <= Reach(s.Kind) && math.abs(cell.y - s.Cell.y) <= 2) return true;
+            }
             return false;
         }
 
