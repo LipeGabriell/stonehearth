@@ -544,6 +544,9 @@ namespace Hearth.Voxels.Tests
             }
         }
 
+        /// <summary>O que um cartógrafo ou um trabalhador pode trazer.</summary>
+        static readonly Item[] Finds = { Item.IronOre, Item.CopperOre, Item.SilverOre, Item.Herbs, Item.Sapling, Item.Mushroom };
+
         static int Piles(TravelWorld w, List<Entity> members, out List<Item> items)
         {
             items = new List<Item>();
@@ -551,7 +554,7 @@ namespace Hearth.Voxels.Tests
             {
                 if (!w.Em.Exists(m)) continue;
                 Carrying c = w.Em.GetComponentData<Carrying>(m);
-                if (c.Count > 0 && !ItemCatalog.IsFood(c.Item)) items.Add(c.Item);
+                if (c.Count > 0) items.Add(c.Item); // a comida da estrada vai no farnel (Lunch), não na mão
             }
             return items.Count;
         }
@@ -667,7 +670,7 @@ namespace Hearth.Voxels.Tests
                     int onGround = 0;
                     using (var q = w.Em.CreateEntityQuery(typeof(GroundItem)))
                     using (var all = q.ToComponentDataArray<GroundItem>(Allocator.Temp))
-                        foreach (GroundItem g in all) if (!ItemCatalog.IsFood(g.Item) && g.Item != Item.Log) onGround++;
+                        foreach (GroundItem g in all) if (System.Array.IndexOf(Finds, g.Item) >= 0) onGround++;
                     if (guard) Assert.AreEqual(bearers, piles + onGround, "com guarda, ninguém perde pilha");
                     else
                     {

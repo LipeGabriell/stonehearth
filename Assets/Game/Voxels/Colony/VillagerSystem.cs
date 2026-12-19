@@ -210,6 +210,7 @@ namespace Hearth.Village
                 ScheduleOrders();
             }
 
+            MilitiaTick(); // H2-6: antes da lista de moradores (a expedição pode perder alguém na estrada)
             using NativeArray<Entity> villagers = _villagers.ToEntityArray(Allocator.Temp);
             _occupied.Clear();
             _feet.Clear();
@@ -223,7 +224,6 @@ namespace Hearth.Village
             if (_moveOrders.Count > 0) ApplyMoveOrders();
             FindContagious(villagers);
             CheckWatch(villagers);
-            MilitiaTick(); // H2-6
             if (_recheck)
             {
                 _recheck = false;
