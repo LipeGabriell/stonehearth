@@ -203,7 +203,7 @@ namespace Hearth.Village
             /// <summary>H1-3: a destroyed camp's ruins and when the next band settles; the attack under way.</summary>
             public List<CampStructureDto> campRuins = new List<CampStructureDto>();
             public double campReturnAt;
-            public bool hasAssault, assaultRetreatOrdered, assaultRetreating; public int assaultObjective, assaultPhase, assaultWorker;
+            public bool hasAssault, assaultRetreatOrdered, assaultRetreating, assaultDeparted; public int assaultObjective, assaultPhase, assaultWorker;
             public double assaultRetryAt, assaultToldChiefAt;
             /// <summary>The camp's patrol as a whole (H1-2).</summary>
             public OrcPatrols.PartySave orcPatrol = new OrcPatrols.PartySave();
@@ -1486,6 +1486,7 @@ namespace Hearth.Village
             dto.assaultPhase = (int)a.Phase;
             dto.assaultRetreatOrdered = a.RetreatOrdered;
             dto.assaultRetreating = a.Retreating;
+            dto.assaultDeparted = a.Departed;
             dto.assaultWorker = a.Worker != Entity.Null && em.Exists(a.Worker) && em.HasComponent<Villager>(a.Worker) ? em.GetComponentData<Villager>(a.Worker).Id : 0;
             dto.assaultRetryAt = a.RetryAt;
             dto.assaultToldChiefAt = a.ToldChiefAt;
@@ -1504,7 +1505,7 @@ namespace Hearth.Village
             em.AddComponentData(colony, new CampAssault
             {
                 Objective = (CampObjective)dto.assaultObjective, Phase = (AssaultPhase)dto.assaultPhase, RetreatOrdered = dto.assaultRetreatOrdered,
-                Retreating = dto.assaultRetreating, Worker = ColonyLog.Find(em, dto.assaultWorker), RetryAt = dto.assaultRetryAt, ToldChiefAt = dto.assaultToldChiefAt,
+                Retreating = dto.assaultRetreating, Departed = dto.assaultDeparted, Worker = ColonyLog.Find(em, dto.assaultWorker), RetryAt = dto.assaultRetryAt, ToldChiefAt = dto.assaultToldChiefAt,
             });
         }
 

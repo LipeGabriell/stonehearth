@@ -60,18 +60,26 @@ namespace Hearth.Client
             {
                 if (!em.HasBuffer<OutpostRoad>(e)) continue;
                 Outpost p = em.GetComponentData<Outpost>(e);
-                // The marker (PROVISIONAL art: the village's banner, smaller; lying down on a ruin).
+                // The marker: its model (approved 19/12), standing, or fallen on a ruin; see-through on the way.
                 if (p.Phase is OutpostPhase.Founded or OutpostPhase.Ruin && Visible(p.Site, view, chunkSize, chunks))
-                    ColonyRenderSystem.DrawBanner(p.Site, time, scale: MarkerScale, fallen: p.Phase == OutpostPhase.Ruin);
+                    DrawMarker(p.Site, fallen: p.Phase == OutpostPhase.Ruin);
                 else if (p.Phase == OutpostPhase.Travelling && Visible(p.Site, view, chunkSize, chunks))
-                    ColonyRenderSystem.DrawBanner(p.Site, time, ghost: true, scale: MarkerScale);
+                    DrawMarker(p.Site, ghost: true);
                 if (!p.CartRetired && Visible(p.CartCell, view, chunkSize, chunks))
                     DrawCart(p, em.GetBuffer<OutpostRoad>(e, true), now, loaded: OutpostSystem.CargoCount(em, e) > 0);
             }
         }
 
-        /// <summary>The outpost's marker against the village's banner (PROVISIONAL until its own art).</summary>
-        public const float MarkerScale = 0.6f;
+        /// <summary>The outpost's marker (frontier/outpost_marker, or _fallen) standing on its cell; a
+        /// see-through ghost where one is about to be put or is on its way.</summary>
+        public static void DrawMarker(int3 site, bool fallen = false, bool ghost = false)
+        {
+            if (!VoxArt.Ready) return;
+            string model = fallen ? "frontier/outpost_marker_fallen" : "frontier/outpost_marker";
+            var at = Matrix4x4.TRS(new Vector3(site.x + 0.5f, site.y + VoxMesher.VoxelSize * 0.5f, site.z + 0.5f), Quaternion.identity, Vector3.one);
+            if (ghost) VoxArt.DrawGhost(VoxArt.Mesh(model), at);
+            else VoxArt.Draw(model, at);
+        }
 
         static bool Visible(int3 cell, Vector3 eye, int3 size, NativeHashMap<int3, Entity> chunks)
             => !ViewSlice.HidesThingAt(cell.y) && (Centre(cell) - eye).sqrMagnitude < 200 * 200

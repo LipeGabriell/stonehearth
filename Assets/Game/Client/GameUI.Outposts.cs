@@ -712,7 +712,7 @@ namespace Hearth.Client
             {
                 at = _foundSite;
                 routeKnown = true;
-                ColonyRenderSystem.DrawBanner(_foundSite.Value, Time.time, ghost: true, scale: OutpostRenderSystem.MarkerScale);
+                OutpostRenderSystem.DrawMarker(_foundSite.Value, ghost: true);
             }
             else if (ToolController.Instance != null && ToolController.Instance.Current == Tool.OutpostMarker && ToolController.Instance.MarkerAt.HasValue)
             {

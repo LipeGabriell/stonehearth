@@ -30,6 +30,7 @@ namespace Hearth.Voxels.Tests
             int3 b = banner.HasValue ? new int3(banner.Value.x, Floor, banner.Value.y) : AssaultBanner;
             _assaultRaids = RaidWorld(b);
             _assaultTravel = _world.CreateSystemManaged<TravelSystem>();
+            _assaultTravel.PlanAtOnce = true; // the road is planned within Send (the game plans it in the background)
             _assault = _world.CreateSystemManaged<CampAssaultSystem>();
             Defense.SetRules(_em, new DefenseRules { Difficulty = Difficulty.Normal });
             Entity colony = Colony.Ensure(_em);

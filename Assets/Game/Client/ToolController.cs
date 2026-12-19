@@ -911,7 +911,7 @@ namespace Hearth.Client
             bool ready = _markerOk && (MarkerRouteKnown || _markerMoving != Entity.Null);
             Color c = _markerOk ? Cozy.Sage : Cozy.Terracotta;
             Cubes.Draw(Matrix4x4.TRS((float3)feet + new float3(0.5f, 0.04f, 0.5f), Quaternion.identity, new Vector3(1.1f, 0.08f, 1.1f)), c, false);
-            ColonyRenderSystem.DrawBanner(feet, Time.time, ghost: true, scale: OutpostRenderSystem.MarkerScale);
+            OutpostRenderSystem.DrawMarker(feet, ghost: true);
             Message = _markerOk ? "Clique para cravar o marco." : "Aqui não: " + MarkerWhy;
             if (!m.leftButton.wasPressedThisFrame) return;
             if (!ready) { Sounds.Ui("error", 0.45f); return; }

@@ -26,6 +26,8 @@ namespace Hearth.Village
         [MarshalAs(UnmanagedType.U1)] public bool RetreatOrdered;
         /// <summary>Homeward beaten (not with the objective done).</summary>
         [MarshalAs(UnmanagedType.U1)] public bool Retreating;
+        /// <summary>The road there was found (the plan is made in the background: without one the group never leaves).</summary>
+        [MarshalAs(UnmanagedType.U1)] public bool Departed;
         /// <summary>The fighter working the objective now (Null: nobody, orcs too near).</summary>
         public Entity Worker;
         /// <summary>Not before then: going home again (no way was found) or telling again that the totem waits for the chief.</summary>
@@ -477,7 +479,19 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             bool onRoad = false;
-            foreach (Entity v in _members) onRoad |= em.HasComponent<OnJourney>(v);
+            foreach (Entity v in _members)
+            {
+                if (!Travel.InGroup(em, v, out _, out TravelGroup t)) continue;
+                onRoad = true;
+                if (t.State != TravelState.Planning) a.Departed = true;
+            }
+            if (!onRoad && !a.Departed)
+            {
+                // No way there (the road planner said so, and the log too): the attack never left.
+                foreach (Entity v in _members) em.RemoveComponent<Assaulting>(v);
+                em.RemoveComponent<CampAssault>(colony);
+                return;
+            }
             if (!OrcCamps.Has(em, out _, out OrcCamp camp) || a.RetreatOrdered)
             {
                 foreach (Entity v in _members)
