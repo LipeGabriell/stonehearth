@@ -1451,6 +1451,88 @@ namespace Hearth.Voxels.Tests
             }
         }
 
+        /// <summary>H4-1: o salão profundo com ruína mais perto da vila, visto com o corte logo acima
+        /// do chão dele (como se um aldeão tivesse andado por lá): cristal, cogumelo luminoso, ninho,
+        /// ruína e os bichos (vistos).</summary>
+        [UnityTest, Timeout(1200000)]
+        public IEnumerator DeepHall()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            WorldMap map = ctx.Map;
+            float2 home = bootstrap.Banner.xz;
+            Assert.Greater(map.DeepHalls.Length, 0, "salões profundos");
+            int pick = -1;
+            float best = float.MaxValue;
+            for (int i = 0; i < map.DeepHalls.Length; i++)
+            {
+                DeepHall h = map.DeepHalls[i];
+                float score = math.distance(h.Centre, home) - (h.HasRuin ? 2000f : 0f) - (h.HasNest ? 500f : 0f);
+                if (score < best) { best = score; pick = i; }
+            }
+            DeepHall hall = map.DeepHalls[pick];
+            Debug.Log($"[DeepHall] salão {pick} em {hall.Centre}, chão {hall.Floor}, altura {hall.Height}, ruína {hall.HasRuin}, ninho {hall.HasNest}, {math.distance(hall.Centre, home):0} do estandarte");
+            VoxelWorldConfig config;
+            using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig))) config = q.GetSingleton<VoxelWorldConfig>();
+            using (var q = em.CreateEntityQuery(typeof(VoxelWorldState)))
+            {
+                VoxelWorldState state = q.GetSingleton<VoxelWorldState>();
+                int r = (int)hall.Reach + 12;
+                for (int y = hall.Floor - 4; y <= hall.Floor + hall.Height + 4; y += Exploration.Region)
+                for (int z = (int)hall.Centre.y - r; z <= (int)hall.Centre.y + r; z += Exploration.Region)
+                for (int x = (int)hall.Centre.x - r; x <= (int)hall.Centre.x + r; x += Exploration.Region)
+                    state.Explored.Add(Exploration.RegionOf(new int3(x, y, z)));
+            }
+            yield return LoadAround(em, config, hall.Centre);
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var rig = cam.GetComponent<CameraRig>();
+            // Os bichos só se desenham vistos: na captura, todos vistos.
+            for (int i = 0; i < 240; i++)
+            {
+                yield return null;
+                using var cq = em.CreateEntityQuery(typeof(DeepCreature));
+                using var bodies = cq.ToEntityArray(Allocator.Temp);
+                foreach (Entity e in bodies)
+                {
+                    DeepCreature c = em.GetComponentData<DeepCreature>(e);
+                    c.Seen = true;
+                    em.SetComponentData(e, c);
+                }
+            }
+            rig.JumpTo(new Vector3(hall.Centre.x, hall.Floor + 2, hall.Centre.y));
+            ViewSlice.Set(em, hall.Floor + 9);
+            rig.SetView(150f, 55f, hall.Reach * 1.6f);
+            for (int i = 0; i < 120; i++) yield return null;
+            yield return Capture("cavernas-salao-profundo.png");
+            if (hall.HasRuin)
+            {
+                float2 ruin = (float2)hall.RuinCorner + DeepRules.RuinSide * 0.5f;
+                rig.JumpTo(new Vector3(ruin.x, hall.RuinFloor + 1, ruin.y));
+                ViewSlice.Set(em, hall.RuinFloor + 7);
+                rig.SetView(210f, 45f, 26f);
+                for (int i = 0; i < 90; i++) yield return null;
+                yield return Capture("cavernas-ruina.png");
+            }
+            if (hall.HasNest)
+            {
+                rig.JumpTo(new Vector3(hall.Nest.x, hall.Nest.y, hall.Nest.z));
+                ViewSlice.Set(em, hall.Nest.y + 6);
+                rig.SetView(60f, 40f, 20f);
+                for (int i = 0; i < 90; i++) yield return null;
+                yield return Capture("cavernas-ninho.png");
+            }
+            ViewSlice.Set(em, ViewSlice.Off);
+        }
+
         /// <summary>A dam: a river near the village closed with stone from bank to bank, two high;
         /// the water climbs behind it (a spring rises upstream at the crest). Before and after.</summary>
         [UnityTest, Timeout(900000)]

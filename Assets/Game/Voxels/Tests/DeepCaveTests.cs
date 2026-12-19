@@ -21,7 +21,7 @@ namespace Hearth.Voxels.Tests
         static int s_hall = -1;
 
         /// <summary>A primeira semente cujo mundo de teste tem um salão profundo com ninho e ruína.</summary>
-        static void FindHall()
+        internal static void FindHall()
         {
             if (s_hall >= 0) return;
             for (ulong seed = 1; seed < 200; seed++)
@@ -40,7 +40,7 @@ namespace Hearth.Voxels.Tests
             Assert.Fail("nenhuma semente com salão profundo de ninho e ruína");
         }
 
-        sealed class Deep : System.IDisposable
+        internal sealed class Deep : System.IDisposable
         {
             public readonly World World;
             public EntityManager Em => World.EntityManager;
@@ -182,7 +182,7 @@ namespace Hearth.Voxels.Tests
             public void Dispose() => World.Dispose();
         }
 
-        static void Rest(EntityManager em, Entity v)
+        internal static void Rest(EntityManager em, Entity v)
         {
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
             n.Food = 1f;
@@ -247,11 +247,14 @@ namespace Hearth.Voxels.Tests
             deep.Create();
             EntityManager em = deep.Em;
             int3 spot = deep.DarkSpot();
-            Entity pile = StockpileOps.Create(em, spot + new int3(1, 0, 0), new int2(1, 1));
-            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Candle, 2);
-            Entity v = ColonySetup.SpawnVillager(em, "Mineira", spot, Profession.Worker, 3);
+            Entity pile = StockpileOps.Create(em, spot, new int2(1, 1));
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Candle, 1);
+            int3 beside = deep.Floor(spot.xz + new int2(2, 0)) ?? deep.Floor(spot.xz + new int2(-2, 0)) ?? deep.Floor(spot.xz + new int2(0, 2)) ?? spot;
+            Entity v = ColonySetup.SpawnVillager(em, "Mineira", beside, Profession.Worker, 3);
             Rest(em, v);
             for (int i = 0; i < 400 && !em.HasComponent<Candle>(v); i++) { deep.Tick(); Rest(em, v); }
+            if (!em.HasComponent<Candle>(v))
+                Debug.Log($"[deep] sem vela: tarefa {em.GetComponentData<VillagerTask>(v).Kind}, quer vela {em.HasComponent<CandleWanted>(v)}, no estoque {Colony.Stock(em).Get(Item.Candle)}, pés {em.GetComponentData<VillagerBody>(v).Feet}");
             Assert.IsTrue(em.HasComponent<Candle>(v), "pegou uma vela do estoque");
             deep.Tick(4);
             Assert.IsTrue(em.GetComponentData<Candle>(v).Lit, "acesa na caverna");
@@ -342,6 +345,8 @@ namespace Hearth.Voxels.Tests
             deep.Caves.Light.Refresh(em, deep.Now, force: true);
             int litSteps = 0, ticks = (int)(600f / Dt);
             float closest = float.MaxValue;
+            // Os primeiros 10 s: a luz chegou até ele (não foi ele que pisou nela); ele sai.
+            deep.Tick(40);
             for (int i = 0; i < ticks; i++)
             {
                 deep.Tick();
@@ -626,9 +631,9 @@ namespace Hearth.Voxels.Tests
                 MechanicalPart moved = em.GetComponentData<MechanicalPart>(parts[round % parts.Count]);
                 moved.Anchor += new int3(0, 0, round % 2 == 0 ? 1 : -1);
                 em.SetComponentData(parts[round % parts.Count], moved);
-                clock.Restart();
-                deep.Caves.Light.Refresh(em, deep.Now + round, force: true);
                 VoxelReader w = deep.Reader;
+                clock.Restart();
+                deep.Caves.Light.Refresh(em, ref w, deep.Now + round, force: true);
                 for (int k = 0; k < 12; k++) deep.Caves.Light.IsLit(em, ref w, spots[(k * 7 + round) % spots.Count]);
                 clock.Stop();
                 if (round > 0) times.Add(clock.Elapsed.TotalMilliseconds);
@@ -681,6 +686,7 @@ namespace Hearth.Voxels.Tests
                 using (var q = restored.CreateEntityQuery(typeof(VoxelWorldConfig)))
                     after.Setup(q.GetSingleton<VoxelWorldConfig>());
                 GameSave.RestoreColony(restored, dto);
+                Colony.SetClock(restored, new ColonyClock { FixedDeltaTime = Dt, TimeScale = 1f });
                 DeepHallState r = after.State;
                 Assert.AreEqual(3, r.Crawlers);
                 Assert.IsTrue(r.Nest && r.Found && r.RuinOpen);
@@ -704,6 +710,55 @@ namespace Hearth.Voxels.Tests
             {
                 if (Directory.Exists(folder)) Directory.Delete(folder, true);
             }
+        }
+    }
+    /// <summary>H4-1, custo por quadro (grupo desempenho): 12 aldeões num salão profundo com quatro
+    /// rastejantes e a sentinela acordada; o sistema das cavernas medido sozinho, 600 quadros.</summary>
+    public class DeepCavePerformanceTests
+    {
+        [Test]
+        public void TwelveVillagersInADeepHall_TheCaveSystemStaysCheap()
+        {
+            using var deep = new DeepCaveTests.Deep("Custo das cavernas");
+            deep.Create();
+            EntityManager em = deep.Em;
+            deep.Tick(8);
+            DeepHallState s = deep.State;
+            s.Crawlers = 4;
+            s.RuinOpen = true;
+            s.Sentinel = SentinelState.Awake;
+            deep.State = s;
+            var people = new List<Entity>();
+            for (int i = 0; i < 12; i++)
+            {
+                Entity v = ColonySetup.SpawnVillager(em, "Mineiro " + i, deep.DarkSpot(minFromGlow: 0f, skip: i), i % 3 == 0 ? Profession.Guard : Profession.Worker, (uint)(20 + i));
+                if (i % 2 == 0) em.AddComponentData(v, new Candle { Left = 1f });
+                people.Add(v);
+            }
+            deep.Tick(20);
+            var times = new List<double>();
+            var clock = new System.Diagnostics.Stopwatch();
+            for (int frame = 0; frame < 600; frame++)
+            {
+                foreach (Entity v in people)
+                {
+                    DeepCaveTests.Rest(em, v);
+                    VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
+                    n.Health = 1f;
+                    em.SetComponentData(v, n);
+                    if (em.HasComponent<KnockedOut>(v)) em.RemoveComponent<KnockedOut>(v);
+                }
+                deep.RunVillagers = true;
+                deep.Tick();
+                clock.Restart();
+                deep.Caves.Update();
+                clock.Stop();
+                times.Add(clock.Elapsed.TotalMilliseconds);
+            }
+            times.Sort();
+            double median = times[times.Count / 2], p95 = times[(int)(times.Count * 0.95)];
+            Debug.Log($"[deep] sistema das cavernas com 12 aldeões, {deep.Creatures(DeepCreatureKind.Crawler).Count} rastejantes e a sentinela: mediana {median:F3} ms, 95% {p95:F3} ms, pior {times[times.Count - 1]:F3} ms");
+            Assert.Less(median, 1.0, "mediana abaixo de 1 ms por quadro");
         }
     }
 }

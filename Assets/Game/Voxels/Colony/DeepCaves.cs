@@ -330,15 +330,39 @@ namespace Hearth.Village
 
         /// <summary>As fontes fixas de novo (peças de luz, fogueira, cristal e cogumelo luminoso ainda
         /// no lugar) e as velas acesas; se as fixas mudaram, a conta guardada é jogada fora.</summary>
+        EntityQuery _candleQuery, _partQuery, _bannerQuery, _fireQuery;
+        bool _queries;
+        readonly List<Source> _next = new List<Source>();
+        readonly Dictionary<int2, List<int3>> _glowColumns = new Dictionary<int2, List<int3>>();
+
+        void Queries(EntityManager em)
+        {
+            if (_queries) return;
+            _queries = true;
+            _candleQuery = em.CreateEntityQuery(typeof(Candle), typeof(VillagerBody));
+            _partQuery = em.CreateEntityQuery(typeof(MechanicalPart));
+            _bannerQuery = em.CreateEntityQuery(typeof(ColonyBanner));
+            _fireQuery = em.CreateEntityQuery(typeof(ColonyCampfire));
+        }
+
         public void Refresh(EntityManager em, double now, bool force = false)
         {
+            if (_off) return;
+            VoxelReader w = VoxelReader.Create(em);
+            Refresh(em, ref w, now, force);
+        }
+
+        public void Refresh(EntityManager em, ref VoxelReader w, double now, bool force = false)
+        {
+            if (_off) return;
             var clock = System.Diagnostics.Stopwatch.StartNew();
+            Queries(em);
             _candles.Clear();
-            using (var q = em.CreateEntityQuery(typeof(Candle), typeof(VillagerBody)))
-            using (var candles = q.ToComponentDataArray<Candle>(Allocator.Temp))
-            using (var bodies = q.ToComponentDataArray<VillagerBody>(Allocator.Temp))
-                for (int i = 0; i < candles.Length; i++)
-                    if (candles[i].Lit) _candles.Add(bodies[i].Position);
+            if (!_candleQuery.IsEmpty)
+                using (var candles = _candleQuery.ToComponentDataArray<Candle>(Allocator.Temp))
+                using (var bodies = _candleQuery.ToComponentDataArray<VillagerBody>(Allocator.Temp))
+                    for (int i = 0; i < candles.Length; i++)
+                        if (candles[i].Lit) _candles.Add(bodies[i].Position);
             if (!force && now < _nextRefresh) return;
             _nextRefresh = now + 0.5;
             // O céu de uma célula muda com o que se cava: de tempos em tempos tudo é olhado de novo.
@@ -350,30 +374,29 @@ namespace Hearth.Village
                 _lit.Clear();
             }
 
-            var list = new List<Source>();
-            using (var q = em.CreateEntityQuery(typeof(MechanicalPart)))
-            using (var parts = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity e in parts)
+            List<Source> list = _next;
+            list.Clear();
+            using (var parts = _partQuery.ToComponentDataArray<MechanicalPart>(Allocator.Temp))
+            using (var entities = _partQuery.ToEntityArray(Allocator.Temp))
+                for (int i = 0; i < parts.Length; i++)
                 {
-                    MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
-                    float r = RadiusOf(p.Kind);
-                    if (r <= 0f || !MechanicsSystem.IsBuilt(em, e)) continue;
-                    list.Add(new Source { At = (float3)p.Anchor + new float3(0.5f, 1.2f, 0.5f), Radius = r, Cell = p.Anchor });
+                    float r = RadiusOf(parts[i].Kind);
+                    if (r <= 0f || !MechanicsSystem.IsBuilt(em, entities[i])) continue;
+                    list.Add(new Source { At = (float3)parts[i].Anchor + new float3(0.5f, 1.2f, 0.5f), Radius = r, Cell = parts[i].Anchor });
                 }
-            using (var bq = em.CreateEntityQuery(typeof(ColonyBanner)))
-                if (!bq.IsEmpty)
-                {
-                    float3 fire = VillageSpots.Campfire(em);
-                    list.Add(new Source { At = fire + new float3(0f, 0.8f, 0f), Radius = CaveRules.FireRadius, Cell = (int3)math.floor(fire) });
-                }
+            if (!_bannerQuery.IsEmpty)
+            {
+                float3 fire = !_fireQuery.IsEmpty ? _fireQuery.GetSingleton<ColonyCampfire>().At : VillageSpots.Campfire(_bannerQuery.GetSingleton<ColonyBanner>().Cell);
+                list.Add(new Source { At = fire + new float3(0f, 0.8f, 0f), Radius = CaveRules.FireRadius, Cell = (int3)math.floor(fire) });
+            }
             if (!_glowRead) ReadGlow(em);
             _glowing.Clear();
-            if (_glow.Count > 0)
+            // Cristal e cogumelo luminoso: só onde o terreno está carregado (olhado por coluna).
+            foreach (var column in _glowColumns)
             {
-                VoxelReader w = VoxelReader.Create(em);
-                foreach (int3 g in _glow)
+                if (!w.IsLoaded(column.Value[0])) continue;
+                foreach (int3 g in column.Value)
                 {
-                    if (!w.IsLoaded(g)) continue;
                     ushort b = w.Block(g);
                     if (!BlockIds.Glows(b)) continue;
                     _glowing.Add(g);
@@ -421,7 +444,13 @@ namespace Hearth.Village
             if (!map.DeepProps.IsCreated) return;
             using NativeArray<int3> keys = map.DeepProps.GetKeyArray(Allocator.Temp);
             foreach (int3 k in keys)
-                if (BlockIds.Glows(map.DeepProps[k])) _glow.Add(k);
+            {
+                if (!BlockIds.Glows(map.DeepProps[k])) continue;
+                _glow.Add(k);
+                int2 column = (int2)math.floor((float2)k.xz / 16f);
+                if (!_glowColumns.TryGetValue(column, out List<int3> cells)) _glowColumns[column] = cells = new List<int3>();
+                cells.Add(k);
+            }
         }
 
         public static float RadiusOf(PartKind kind) => kind switch
@@ -432,6 +461,22 @@ namespace Hearth.Village
             PartKind.CrystalLamp => CaveRules.CrystalLampRadius,
             _ => 0f,
         };
+
+        /// <summary>A fonte fixa mais perto de um ponto, se alguma o alcança.</summary>
+        public bool NearestFixed(float3 at, out float3 source)
+        {
+            source = default;
+            float best = float.MaxValue;
+            if (!_grid.TryGetValue((int2)math.floor(at.xz / GridCell), out List<int> bucket)) return false;
+            foreach (int i in bucket)
+            {
+                float d = math.distancesq(_fixed[i].At, at);
+                if (d > _fixed[i].Radius * _fixed[i].Radius || d >= best) continue;
+                best = d;
+                source = _fixed[i].At;
+            }
+            return best < float.MaxValue;
+        }
 
         /// <summary>Esquece o que foi guardado (depois de uma escavação perto, por exemplo).</summary>
         public void Forget()

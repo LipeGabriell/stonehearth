@@ -50,6 +50,14 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | EXTRA-1 compra | Comprar animal vivo do mascate, escolhendo o sexo | Não existe: o primeiro casal vem do vizinho (gado só com vila de pastores conhecida) |
 | EXTRA-1 e H3-5 | Linhas do painel de gargalos: "[Cercado] sem casal", "Pasto de [cercado] acaba em N dias", "[Lobo] com fome" | Nada |
 | EXTRA-1 e H2-2 | Linha "boi" na ficha da carroça | Nada (a carroça com condutor não existe) |
+| H4-1 cavernas | Sobreposição de luz junto às camadas de corte (claro e escuro do nível visível) | Nada; a regra existe (`DeepLight.IsLit`) |
+| H4-1 cavernas | Janela de conhecimento achado (o que cada tábua libera) | Uma linha no diário ao chegar cada tábua: "Tábua do lampião no estoque: libera …" |
+| H4-1 cavernas | Ficha do aldeão: vela (quanto resta) e o estado "No escuro" | Só o pensamento "No escuro" (−5) na lista de pensamentos; a vela não aparece |
+| H4-1 cavernas | Confirmação ao marcar a porta de uma ruína ("Algo guarda este lugar") | Uma linha de perigo no diário ao marcar; não pede confirmação |
+| H4-1 e H3-5 | Camada de recursos do mapa: bocas, salões achados, fendas, ninhos de pé, ruínas abertas e fechadas | Nada (os dados estão em `DeepHallState`: achado, fenda achada, ruína achada, ninho, aberta) |
+| H4-1 relíquia | Vender (120) e dar de presente a um vizinho (200) | Vende pelo valor 120 no comércio de hoje; o presente espera H3-2 |
+| H4-1 lente | Montar a lente numa balista (+25% de alcance) | A lente é feita (engenheiro), mas não se monta: falta a ordem de montar; número em `DeepKnowledge.LensReach` |
+| H4-1 sino | O vigia tocar o sino no aviso de ataque (milícia armada 30% mais rápido) | O sino se faz e se põe; o efeito espera a milícia (H2-6): `DeepKnowledge.BellRings` e `BellMusterFactor` |
 
 ## Arte aprovada pelo Felipe em 19/12, a ligar no jogo
 
@@ -88,6 +96,13 @@ Dito pelo Felipe em 19/12: o marco caído está bom; a fogueira não leva chama 
 | EXTRA-1 lobo de guarda | Coleira de couro, filhote | Lobo como o selvagem, filhote em tamanho de adulto |
 | H2-1 posto | Carroça carregada e vazia | A carroça de hoje; a caixa fica verde-musgo quando leva carga |
 | H2-1 posto | Ícones de "Não trazer" e da carroça na tela | Cadeado e bolsa, que já existiam |
+| H4-1 blocos | Cristal (3 tons, facetado, brilha), cogumelo luminoso, ninho, tijolo antigo com musgo, porta de pedra (selada e aberta), arca antiga | Blocos lisos com cor própria: cristal azul-claro, cogumelo luminoso verde-água (bloco inteiro, atravessável), ninho terra escura, tijolo escuro esverdeado, porta cinza, arca marrom; o brilho do cristal e do cogumelo são cubinhos acesos que sobem (`Client/DeepCaveRenderSystem.cs`) |
+| H4-1 peças | Lampião de cristal, pedestal com relíquia (5 aparências), sino de prata, lente na balista | Lampião: modelo do poste de luz; pedestal e sino: baú de pedra; a relíquia exposta não aparece em cima |
+| H4-1 criaturas | Morcego (voo e pendurado) | Não existe ainda |
+| H4-1 criaturas | Rastejante (andar, rondar, atacar, fugir, morrer) | Caixas escuras: corpo baixo, cabeça, seis patas que se mexem andando, dois olhos acesos |
+| H4-1 criaturas | Sentinela de pedra (dormente, levantar, andar, golpe, desabar) | Blocos de pedra empilhados (pernas, tronco, braços, cabeça); olhos acesos só acordada |
+| H4-1 na mão | Vela | Não aparece na mão (só a luz da regra) |
+| H4-1 itens | Cristal, cogumelo luminoso, glândula, peixe cego, coração de pedra, relíquia, tábua, lampião, pedestal, lente, barras de prata e ouro, sino, joia | Silhuetas existentes recoloridas (minério, maçã, bolsa, coração, prêmio, livro, vela, bloco, coroa) |
 
 ## Para olhar com calma
 

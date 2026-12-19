@@ -103,6 +103,8 @@ $Cases = switch ($Grupo) {
         'StreamLoadTests'
         'LivesPerformanceTests'
         'HerdPerformanceTests'
+        # H4-1: o sistema das cavernas por quadro.
+        'DeepCavePerformanceTests'
     }
 }
 $Tests = $Cases | ForEach-Object { if ($_) { "Hearth.Voxels.Tests.$_" } else { "Hearth.Voxels.Tests" } }

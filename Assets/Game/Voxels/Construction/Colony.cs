@@ -799,7 +799,7 @@ namespace Hearth.Voxels.Construction
             Item.BlindFish => 3,
             Item.StoneHeart => 40,
             Item.Relic => 120,
-            Item.Tablet => 0,
+            Item.Tablet => 10,
             Item.CrystalLamp => 30,
             Item.Pedestal => 14,
             Item.CrystalLens => 50,

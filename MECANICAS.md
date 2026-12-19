@@ -4,7 +4,7 @@ Levantamento feito a partir do código (`Assets/Game`). Valores de tempo: 1 dia 
 
 ## 1. Mundo
 
-### Geração (`Voxels/TerrainGenerator.cs`, versão 21)
+### Geração (`Voxels/TerrainGenerator.cs`, versão 22)
 - Determinística: cada voxel depende só de semente, versão e coordenadas.
 - Dois relevos: **Patamares** (platôs planos de 12/13 voxels separados por paredões) e **Natural** (teste; patamares 80–96% planos, degraus de 2).
 - Montanhas sobem para o interior: rocha nua a partir de y=56, neve a partir de y=81.
@@ -12,6 +12,7 @@ Levantamento feito a partir do código (`Assets/Game`). Valores de tempo: 1 dia 
 - Mar em y=-13; uma borda do mundo é a costa (sorteada pela semente).
 - Rios nascem com 48 células de drenagem; largura cresce com o fluxo; leito 2 voxels abaixo das margens (vau atravessável a pé); cascatas nos paredões; erosão do mapa em 20 iterações.
 - Lagos em terreno plano (raio 5–15); cavernas em grade (`Karst.cs`, 72% por célula, 45% com claraboia, túneis entre elas, lagos no piso); bocas de caverna e vales em paredões.
+- **Camada profunda** (`DeepKarst.cs`, H4-1, só nos relevos Natural e Platôs amplos; os Patamares não têm caverna profunda nenhuma): salões numa grade de 216 (50% por célula), teto 48 a 72 abaixo do chão mais baixo sobre eles (e 8 abaixo de qualquer salão de cima que encoste), raio 24–44, cúpula 12 + 0,5 × raio, lago em 75%, nunca claraboia nem boca. Só onde sobram 12 de rocha até a rocha-mãe. Cada um tem a **fenda**: da borda do salão de cima mais próximo (até 300, em chão seco longe do lago dele) até a borda do profundo, em degraus de 2, raio 2–3, em dois trechos que fazem a volta quando a distância não dá para os degraus (subida de no máximo 0,85 por bloco). Sem salão de cima que dê, liga-se a outro profundo (até 350) que tenha fenda; grupo sem nenhuma fenda não é gerado. Vizinhos profundos até 350 se ligam por túnel. Em cada salão: 3 a 6 aglomerados de **cristal** (3 a 7 blocos, no chão junto à parede subindo por ela), 6 a 14 **cogumelos luminosos** no chão seco a até 4 da água do lago, estalactites e cogumelos comuns como em cima, e em 70% um **ninho** 2 × 2 no ponto mais longe da fenda. **Ruínas**: 6/8/10 por mundo (Pequeno/Médio/Grande; no de teste, as que couberem), cada uma num salão diferente, a mais de 250 uma da outra (no tamanho de jogo, se faltar lugar, a 125 e depois sem distância): sala 9 × 9 por 5 de tijolo escuro com musgo, porta de pedra selada (2 de altura) de frente para o meio do salão, arca antiga no fundo, chão plano.
 - Minérios (`Geology.cs`): carvão, cobre, ferro, ouro, estanho e prata em veios 2×2×2, por faixa de profundidade e riqueza regional.
 - Regiões de 64×64 voxels com nota 0–5 de caça e minério, bioma, % de terra e rocha (`Regions.cs`).
 - Tamanhos (`WorldSize.cs`): Pequeno (96 colunas, 1 536 blocos de lado, 3 vilas vizinhas), Médio (144, 2 304, 5), Grande (192, 3 072, 7). Qualquer outra largura é **mundo de teste**: sem planta, gerador como antes da versão 21 (e o número de vilas e matilhas que a largura tinha: 24 colunas 1, 44 colunas 3, as outras 2).
@@ -74,6 +75,18 @@ Levantamento feito a partir do código (`Assets/Game`). Valores de tempo: 1 dia 
 - Corte de vista por camada (`[`, `]`, `\`; Shift = andar inteiro de 6 voxels). Subsolo só aparece onde um aldeão enxergou (7 passos); o resto é rocha escura.
 - Escuridão em cavernas por nível 0–3 (`CaveLight.cs`). Trabalho no escuro à noite sem luz ou lanterna rende ×0,6; lampião, poste e lareira da vila iluminam raio 6.
 - Aviso "Caverna descoberta!" uma vez por câmara.
+
+### Cavernas profundas (`Colony/DeepCaves.cs`, `DeepCaveSystem.cs`; H4-1, em fatia)
+- **Luz como regra** (`DeepLight`, números em `CaveRules`). Caverna = célula dentro de um vão gerado (salão ou túnel, de cima ou profundo) a mais de 3 blocos do céu aberto; galeria cavada pelo jogador não conta. Na caverna, um ponto está no **claro** se tem linha livre (a conta de `Combat.Sees`) até uma fonte no raio dela: vela na mão 4, lamparina 7, poste de luz 9, fogueira da vila 9, lampião de cristal 12, bloco de cristal 3, cogumelo luminoso 2. Fora da caverna é sempre claro. A luz das fontes fixas é guardada por célula e jogada fora quando uma fonte entra, sai ou anda (olhadas a cada 0,5 s); as velas são olhadas na hora.
+- **No escuro** (caverna, fora do claro): trabalho ×0,7 (à noite na caverna vale só esta regra), pensamento "No escuro" −5 enquanto durar, um aldeão vê criatura a só 3 blocos (12 no claro).
+- **Vela**: quem está numa caverna sem vela fica querendo uma e, na próxima escolha de tarefa, vai ao estoque buscar (se houver); sem vela, entra assim mesmo. Acesa só dentro da caverna, dura 1 dia de jogo aceso; apaga de vez se quem a leva cai ou passa 10 s em luta corpo a corpo (a conta zera com 3 s sem contato). Acabou no escuro: antes de qualquer tarefa ele volta ao claro mais perto. Receita de sempre (1 cera → 2 velas).
+- **Salões como números** (`DeepHallState`): achado, fenda achada, ruína achada, rastejantes vivos, ninho de pé, ruína aberta, sentinela (dormente, acordada, morta, vida). Corpos só com o salão carregado (BASE-1); descarregado, ficam os números e a vida da sentinela.
+- **Rastejante** (vida 16, ataque 2, defesa 0,5, passo 4, sobe 2): 2 a 4 por ninho; ataca quem está no escuro a até 14 no mesmo salão (mordida a cada 2,4 s); nunca pisa no claro e para a 2 blocos da borda dele; no claro ou ferido de longe (arco, funda, besta), recua por 3 s; não sai do salão nem entra na água. Lutadores e caçador o ferem pelas regras da vila. Um em cada dois mortos deixa uma **glândula**. O ninho repõe 1 por dia até 4; destruído a picareta (4 blocos de 5 s) ou submerso, para.
+- **Sentinela de pedra** (vida 80, ataque 4, defesa 3, passo 1,6, sobe só 1): dorme junto à arca; acorda quando a porta cede e vai atrás de quem estiver no salão, sem sair dele; salão vazio por 1 dia, volta a dormir no lugar com a vida cheia (e acorda de novo quando alguém entra). Morta, deixa 6 tijolos de pedra e o **coração de pedra**.
+- **Ruína**: a porta (2 blocos de 15 s de picareta) não volta; marcada para cavar, o diário avisa "algo guarda este lugar". Aberta, a arca solta 1 **relíquia** e, enquanto houver, 1 **tábua**. A tábua levada ao estoque sai dele e libera para sempre, na ordem fixa: lampião de cristal (artesão de pedra: 1 cristal, 2 pedras), alambique (gancho para H4-2: `DeepKnowledge.AlchemyUnlocked`), lente de cristal (engenheiro: 2 cristais, 1 barra de ferro), mapa (salões e ruínas da região da vila e das 8 vizinhas ficam conhecidos), sino de prata (ferreiro: 4 barras de prata, 2 toras), ourivesaria (ferreiro: 2 barras de ouro → joia de 60). Barras de prata e de ouro: fornalha, como a do ferro (2 minérios e 1 tora).
+- **Relíquia**: vale 120; num **pedestal** (artesão de pedra: 4 tijolos) soma 30 ao rank; quem passa a até 6 ganha "Vi uma relíquia" (+3), uma vez por dia. Alguém leva a relíquia do estoque ao pedestal vazio.
+- **Cristal** só sai com picareta de ferro (com outra, a escavação diz "cristal só sai com picareta de ferro"); 1 bloco dá 1 cristal; não renasce. **Cogumelo luminoso** colhido como o comum (não é comida). Pescar em lago de salão profundo dá **peixe cego** (comida comum).
+- Avisos: fenda achada, salão profundo, ruína selada, "Algo se move no escuro" na primeira vez que um rastejante é visto, ninho destruído, porta cedida, sentinela abatida, tábua no estoque com o que libera, vela que acaba ou apaga.
 
 ### Água (`WaterSimulationSystem.cs`)
 - Autômato celular, 64 unidades por voxel, 8 passos/s; cai primeiro, depois reparte com vizinhos laterais. Sem correnteza em canal plano.
@@ -220,7 +233,7 @@ Ordem: (febre: comer perto ou cama) → comer → guardar carga → defender →
 - **Imigrantes**: a cada 1,5 dia, se humor médio ≥ 0,55 e comida ≥ 2× moradores; máx. 20 moradores; jogador aceita ou recusa em 0,5 dia.
 
 ### Rank da vila (`TownRank.cs`)
-- Pontos: 20 por morador, 40 por casa, 1 por 10 de valor em estoque, 15 por meta, 60 × humor médio, 60 por monumento.
+- Pontos: 20 por morador, 40 por casa, 1 por 10 de valor em estoque, 15 por meta, 60 × humor médio, 60 por monumento, 30 por relíquia exposta.
 - Acampamento 0 → **Aldeia** 220 → **Vila** 650 → **Cidade** 1600; recompensas 50/150/400 moedas. Aldeia exige lareira da vila; Vila e Cidade exigem santuário.
 - A cada rank, um **caminho**: Aconchego (moral maior, festas pela metade), Ofício (peças finas mais frequentes, cofre rende 2%/dia), Comércio (mercadores ×0,7, viajantes +0,15).
 - **Postura** (uma vez, irreversível): pacífica, mercante ou fortaleza — ver `COMO-JOGAR.md` para os efeitos.

@@ -147,9 +147,9 @@ namespace Hearth.Village
             double now = em.GetComponentData<WorldTime>(colony).Seconds;
             double days = double.IsNaN(_lastNow) ? 0 : math.max(0, now - _lastNow) / WorldTime.DayLength;
             _lastNow = now;
-            Light.Refresh(em, now);
-            WorldMap map = DeepHalls.Map(em);
             VoxelReader w = VoxelReader.Create(em);
+            Light.Refresh(em, ref w, now);
+            WorldMap map = DeepHalls.Map(em);
             Snapshot(em, map);
             Candles(em, ref w, dt, (float)days, now);
             if (!DeepHalls.Any(map)) return;
@@ -566,8 +566,9 @@ namespace Hearth.Village
             float speed = CaveRules.CrawlerSpeed;
             if (c.Fleeing)
             {
-                float3 from = shot ? shooter : target >= 0 ? _people[target].At : c.Position + new float3(1f, 0f, 0f);
-                c.Goal = c.Position + math.normalizesafe(c.Position - from, new float3(1f, 0f, 0f)) * 6f;
+                // Para longe de quem atira, ou da luz: o passo vizinho escuro que mais afasta.
+                float3 from = shot ? shooter : NearestLight(em, ref w, c.Position);
+                c.Goal = Away(em, ref w, c, h, from);
             }
             else if (c.Chasing) c.Goal = _people[target].At;
             else
@@ -581,7 +582,7 @@ namespace Hearth.Village
                     c.Goal = home + new float3(math.cos(ang), 0f, math.sin(ang)) * _random.NextFloat(2f, 8f);
                 }
             }
-            Step(em, ref w, ref c, h, speed, dt, maxClimb: CharacterScale.MaxClimb, avoidLight: !c.Fleeing);
+            Step(em, ref w, ref c, h, speed, dt, maxClimb: CharacterScale.MaxClimb, avoidLight: !c.Fleeing, stopAt: c.Chasing ? 1.1f : 0.6f);
 
             // A mordida: no escuro, de perto.
             if (c.Chasing && target >= 0)
@@ -623,7 +624,7 @@ namespace Hearth.Village
             }
             c.Chasing = target >= 0;
             c.Goal = c.Chasing ? _people[target].At : rest;
-            Step(em, ref w, ref c, h, CaveRules.SentinelSpeed, dt, maxClimb: 1, avoidLight: false);
+            Step(em, ref w, ref c, h, CaveRules.SentinelSpeed, dt, maxClimb: 1, avoidLight: false, stopAt: c.Chasing ? 1.1f : 0.6f);
             if (!c.Chasing) return;
             var t = _people[target];
             if (math.distance(t.At, c.Position) > Combat.MeleeReach) return;
@@ -633,13 +634,47 @@ namespace Hearth.Village
             Hurt(em, t.E, c.Position, "a sentinela de pedra", CaveRules.SentinelAttack, CaveRules.SentinelBiteWeight, now);
         }
 
-        void Step(EntityManager em, ref VoxelReader w, ref DeepCreature c, in DeepHall h, float speed, float dt, int maxClimb, bool avoidLight)
+        /// <summary>O ponto de luz mais perto de onde está (vela de alguém ou fonte fixa).</summary>
+        float3 NearestLight(EntityManager em, ref VoxelReader w, float3 at)
+        {
+            float best = float.MaxValue;
+            float3 from = at + new float3(1f, 0f, 0f);
+            foreach (var p in _people)
+            {
+                if (!em.HasComponent<Candle>(p.E) || !em.GetComponentData<Candle>(p.E).Lit) continue;
+                float d = math.distancesq(p.At, at);
+                if (d < best) { best = d; from = p.At; }
+            }
+            if (Light.NearestFixed(at, out float3 source) && math.distancesq(source, at) < best) from = source;
+            return from;
+        }
+
+        /// <summary>Um alvo de fuga: das oito direções, a que dá chão dentro do salão, de preferência
+        /// no escuro, e mais longe do perigo.</summary>
+        float3 Away(EntityManager em, ref VoxelReader w, in DeepCreature c, in DeepHall h, float3 from)
+        {
+            float3 best = c.Position;
+            float bestScore = float.MinValue;
+            int y = (int)math.floor(c.Position.y + 0.01f);
+            for (int k = 0; k < 8; k++)
+            {
+                float ang = k * math.PI / 4f;
+                float3 dir = new float3(math.cos(ang), 0f, math.sin(ang));
+                float3 probe = c.Position + dir * 2.5f;
+                if (!Nav.TryStandNear(ref w, (int2)math.floor(probe.xz), y, CharacterScale.MaxClimb, out int3 ground) || !Inside(ref w, h, ground)) continue;
+                float score = math.distance(probe.xz, from.xz) + (Light.IsLit(em, ref w, ground) ? 0f : 20f);
+                if (score > bestScore) { bestScore = score; best = c.Position + dir * 4f; }
+            }
+            return best;
+        }
+
+        void Step(EntityManager em, ref VoxelReader w, ref DeepCreature c, in DeepHall h, float speed, float dt, int maxClimb, bool avoidLight, float stopAt = 0.6f)
         {
             c.Moving = false;
             float3 delta = c.Goal - c.Position;
             delta.y = 0f;
             float distance = math.length(delta);
-            if (distance < 0.6f) return;
+            if (distance < stopAt) return;
             float3 dir = delta / distance;
             float step = math.min(distance, speed * dt);
             float3 next = c.Position + dir * step;
