@@ -205,11 +205,9 @@ namespace Hearth.Client
         {
             if (!WindowOpen || _windowKind != "acampamento" || _camera == null) return;
             if (!OrcCamps.Has(Em, out _, out OrcCamp camp) || !camp.Built) return;
-            Vector3 screen = _camera.WorldToScreenPoint(new Vector3(camp.Center.x + 0.5f, camp.Center.y + 1f, camp.Center.z + 0.5f));
             float left = 0f, top = 0f;
-            if (screen.z > 0f)
+            if (WorldToPanel(new Vector3(camp.Center.x + 0.5f, camp.Center.y + 1f, camp.Center.z + 0.5f), out Vector2 panel))
             {
-                Vector2 panel = RuntimePanelUtils.ScreenToPanel(_root.panel, new Vector2(screen.x, Screen.height - screen.y));
                 left = panel.x + 110f;
                 top = panel.y - 120f;
             }

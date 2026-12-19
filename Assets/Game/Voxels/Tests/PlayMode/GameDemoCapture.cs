@@ -372,6 +372,161 @@ namespace Hearth.Voxels.Tests
             yield return Capture("outposts-found-A.png");
         }
 
+        /// <summary>H2-5, Tempo C (specs/mockups/Clima-C.png): the clock in one line and, under it,
+        /// the next days in icons and the Secura.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator WeatherCorner()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            DevControls.SetHour(9.7f);
+            using (var q = em.CreateEntityQuery(typeof(Weather)))
+            {
+                Weather w = q.GetSingleton<Weather>();
+                w.Dryness = 52f;
+                q.SetSingleton(w);
+            }
+            yield return new WaitForSecondsRealtime(1.5f); // the forecast is read once a second
+            yield return Capture("tempo-C.png");
+        }
+
+        /// <summary>H1-1, Acampamento A (specs/mockups/Acampamento-A.png): the camp's sheet beside it.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator CampSheet()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = bootstrap.Banner;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            DevControls.SetHour(10f);
+            Entity colony = Colony.Ensure(em);
+            if (em.HasComponent<OrcCamp>(colony)) em.RemoveComponent<OrcCamp>(colony);
+            using (var q = em.CreateEntityQuery(typeof(CampStructure))) em.DestroyEntity(q);
+            using (var q = em.CreateEntityQuery(typeof(Raider))) em.DestroyEntity(q);
+            OrcCamp camp = OrcCamps.Founded(banner.xz + new int2(-40, 6), em.GetComponentData<WorldTime>(colony).Seconds);
+            camp.Warriors = 6;
+            camp.Supply = 45f;
+            camp.Alert = 68f;
+            em.AddComponentData(colony, camp);
+            for (int i = 0; i < 3000 && !em.GetComponentData<OrcCamp>(colony).Built; i++) yield return null;
+            Assert.IsTrue(em.GetComponentData<OrcCamp>(colony).Built, "the camp stands");
+            for (int i = 0; i < 60; i++) yield return null;
+            camp = em.GetComponentData<OrcCamp>(colony);
+            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            camp.SeenAt = now - 3.2 * WorldTime.DayLength / 24.0;
+            camp.SeenWarriors = 6;
+            camp.Supply = 45f;
+            camp.Alert = 68f;
+            using (var q = em.CreateEntityQuery(typeof(Villager)))
+            using (var all = q.ToComponentDataArray<Villager>(Allocator.Temp))
+                camp.SeenBy = all.Length > 0 ? all[0].Id : 0;
+            em.SetComponentData(colony, camp);
+            CameraRig rig = Camera.main.GetComponent<CameraRig>();
+            rig.JumpTo(new Vector3(camp.Center.x - 6f, camp.Center.y, camp.Center.z));
+            rig.SetView(0f, 55f, 34f);
+            for (int i = 0; i < 20; i++) yield return null;
+            GameUI.Instance.OpenCamp();
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("acampamento-A.png");
+        }
+
+        /// <summary>BASE-4, Berço A (specs/mockups/Berco-A.png): the village's lands outlined, the
+        /// rest darker, a spot chosen near their edge.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator BannerLands()
+        {
+            GameBootstrap.ChooseBannerSeed = 12345;
+            SceneManager.LoadScene("Game");
+            yield return null;
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            for (int i = 0; i < 4000 && !GameBootstrap.Choosing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Choosing);
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            WorldMap map;
+            using (var q = em.CreateEntityQuery(typeof(WorldMapData))) map = q.GetSingleton<WorldMapData>().Map;
+            Assert.IsTrue(WorldPlan.TryFind(map.Plan, PlaceKind.Cradle, out PlanPlace cradle), "a cradle");
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            // Looking at the lands' edge from inside them.
+            float2 edge = cradle.Centre + new float2(0f, -1f) * (cradle.Radius - 30f);
+            var rig = cam.GetComponent<CameraRig>();
+            rig.JumpTo(new Vector3(edge.x, TerrainGenerator.SurfaceHeight((int)edge.x, (int)edge.y, ctx), edge.y));
+            rig.SetView(0f, 62f, 170f);
+            for (int i = 0; i < 300; i++) yield return null; // the land streams in round the camera
+            int3 spot = default;
+            for (int r = 0; r <= 30 && spot.Equals(default(int3)); r++)
+            for (int dz = -r; dz <= r && spot.Equals(default(int3)); dz++)
+            for (int dx = -r; dx <= r && spot.Equals(default(int3)); dx++)
+            {
+                int2 c = (int2)edge + new int2(dx - 25, dz + 20);
+                var feet = new int3(c.x, TerrainGenerator.SurfaceHeight(c.x, c.y, ctx) + 1, c.y);
+                if (GameBootstrap.CanPlant(em, feet, out _)) spot = feet;
+            }
+            Assert.IsFalse(spot.Equals(default(int3)), "firm ground in the lands");
+            ToolController.Instance.ChooseBannerSpot(spot);
+            for (int i = 0; i < 20; i++) yield return null;
+            yield return Capture("berco-A.png");
+        }
+
+        /// <summary>H3-5, Gargalos B (specs/mockups/Gargalos-B.png): the town window's "Travando" tab
+        /// with the village and an outpost, and the button with the count by the clock.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator StuckPanel()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            var banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var people = new System.Collections.Generic.List<Entity>();
+            using (var q = em.CreateEntityQuery(typeof(Villager)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in all) people.Add(v);
+            // An outpost with two of them and no food; chairs wanted with no workbench; a pasture of ewes alone.
+            Entity post = Outposts.FoundForTests(em, banner + new int3(170, 0, 0), people.GetRange(0, Mathf.Min(2, people.Count)));
+            Assert.AreNotEqual(Entity.Null, post);
+            Outposts.Rename(em, post, "Pedra Funda");
+            for (int i = 0; i < 5; i++) ProductionApi.AddOrder(em, 9, OrderMode.Once, 1);
+            Entity pen = Pens.Create(em, banner + new int3(6, 0, 6), new int2(6, 6), AnimalKind.Sheep);
+            for (uint i = 0; i < 3; i++) Pens.Add(em, pen, AnimalKind.Sheep, i + 1);
+            for (int i = 0; i < 30; i++) yield return null;
+            GameUI.Instance.Stuck.Refresh(em, force: true);
+            // Seven hours on: the orders have been stopped long enough to count.
+            Entity colony = Colony.Ensure(em);
+            WorldTime time = em.GetComponentData<WorldTime>(colony);
+            time.Seconds += 7.0 * WorldTime.DayLength / 24.0;
+            em.SetComponentData(colony, time);
+            for (int i = 0; i < 5; i++) yield return null;
+            GameUI.Instance.Stuck.Refresh(em, force: true);
+            foreach (Bottleneck b in GameUI.Instance.Stuck.Lines) Debug.Log($"[Travando] {b.Kind}: {b.Title} · {b.Detail}");
+            Assert.Greater(GameUI.Instance.Stuck.Count, 0, "something is stuck");
+            GameUI.Instance.SelectTab("Travando");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("gargalos-B.png");
+        }
+
         /// <summary>The villager's sheet with everything in view (a while into the game, so they
         /// have thoughts and work), the grid of trades over it, and a tooltip on an attribute.</summary>
         [UnityTest, Timeout(600000)]

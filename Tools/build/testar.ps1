@@ -102,6 +102,10 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.WildAnimalSheet'
         'GameDemoCapture.PenWindow'
         'GameDemoCapture.OutpostWindows'
+        'GameDemoCapture.WeatherCorner'
+        'GameDemoCapture.CampSheet'
+        'GameDemoCapture.BannerLands'
+        'GameDemoCapture.StuckPanel'
     }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'
