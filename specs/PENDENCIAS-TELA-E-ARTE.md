@@ -2,6 +2,15 @@
 
 O que cada lote implementado deixou esperando o Felipe: telas que pedem mockup com 2 ou 3 versões, e arte que está provisória. Atualizado a cada lote integrado. Começado em 18/12.
 
+## Telas já escolhidas pelo Felipe
+
+Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das pranchas escolhidas (HTML e imagem) em `specs/mockups/`.
+
+| De onde | Tela | Escolha | Estado no jogo |
+| --- | --- | --- | --- |
+| H2-1 posto | Lista e ficha de postos | **B · Cartões em cima, ficha embaixo** (19/12) | Em implementação |
+| H2-1 posto | Fundar posto | **A · Uma janela: grupo e carga lado a lado, lugar à vista** (19/12) | Em implementação |
+
 ## Telas esperando mockup
 
 | De onde | Tela | O que existe hoje |
