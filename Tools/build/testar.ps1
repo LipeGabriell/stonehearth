@@ -117,7 +117,14 @@ try {
     $Process = Start-Process -FilePath $Editor -ArgumentList $Options -WindowStyle Hidden -PassThru
     $null = $Process.Handle
     $Process.WaitForExit()
-} finally { $env:HEARTH_CAPTURE_DIR = $PriorCapture }
+} finally {
+    $env:HEARTH_CAPTURE_DIR = $PriorCapture
+    # A copia do projeto pesa cerca de 1 GB por rodada e ja encheu o disco: ficam so o log, o resultado e as capturas.
+    foreach ($Heavy in 'Library','Assets','Packages','ProjectSettings','Temp','obj','Logs','UserSettings') {
+        $Path = Join-Path $Copy $Heavy
+        if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Recurse -Force -Confirm:$false -ErrorAction SilentlyContinue }
+    }
+}
 if (!(Test-Path -LiteralPath $Result)) { throw "O Unity nao concluiu os testes. Consulte $Log" }
 [xml]$Report = Get-Content -LiteralPath $Result -Raw
 $Report.SelectNodes('//test-case[@result="Failed"]') | ForEach-Object { Write-Host $_.name $_.failure.message.InnerText }
