@@ -342,9 +342,7 @@ namespace Hearth.Client
                 detail = "Evite mandar moradores para perto do acampamento até ter guardas.";
             }
             else { title = "Sem ataque anunciado"; detail = null; }
-            // The camp as last seen (H1-1); its own sheet waits for a mockup.
-            string campLine = campKnown ? OrcCamps.Summary(em, time.Seconds) : null;
-            if (campLine != null) detail = detail == null ? campLine : detail + " " + campLine;
+            // The camp's numbers are on its own sheet now (Acampamento A): "Ver acampamento" opens it.
             VisualElement box = StripPalette(title, detail);
             if (danger)
             {
@@ -379,6 +377,7 @@ namespace Hearth.Client
                     int y = TerrainGenerator.SurfaceHeight(camp.Location.x, camp.Location.y, terrain);
                     CloseSubmenu();
                     Rig?.MoveTo(new Vector3(camp.Location.x + 0.5f, y + 1f, camp.Location.y + 0.5f));
+                    OpenCamp();
                 }, Cozy.CreamDark, 11f));
             }
             List<Entity> captives = Defense.Captives(em);

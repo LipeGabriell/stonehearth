@@ -920,11 +920,12 @@ namespace Hearth.Client
             if (tab != "") _windowTab = tab;
             else if (changed) _windowTab = kind switch { "cidade" => "Geral", "oficina" => "Receitas", "moradores" => "Lista", _ => "" };
             _window.style.display = DisplayStyle.Flex;
-            _window.style.width = kind switch { "postos" => 1400, "fundar" => 900, "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "maquina" => 460, "armazem" => 520, "cercado" => 820, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "escada" => 360, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, _ => 900 };
+            _window.style.width = kind switch { "postos" => 1400, "fundar" => 900, "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "maquina" => 460, "armazem" => 520, "cercado" => 820, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "escada" => 360, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, "acampamento" => 440, _ => 900 };
             // The sheet shows everything at once (no scrolling): it takes the screen's height.
             // The founding window sits on the left: the marker's spot shows beside it in the world.
             _window.style.left = kind == "obra" ? new Length(12) : kind == "fundar" ? new Length(40) : Length.Percent(50);
-            _window.style.translate = new Translate(Length.Percent(kind is "obra" or "fundar" ? 0 : -50), 0);
+            // The orc camp's sheet stands beside the camp (UpdateCampSheet moves it there).
+            _window.style.translate = new Translate(Length.Percent(kind is "obra" or "fundar" or "acampamento" ? 0 : -50), 0);
             _window.style.top = kind == "ficha" ? 10 : 40;
             _window.style.maxHeight = kind == "ficha" ? 792 : Length.Percent(86);
             if (changed) Sounds.Ui("open", 0.35f);
@@ -1026,6 +1027,7 @@ namespace Hearth.Client
                     HouseWindow();
                     break;
                 case "postos": OutpostsWindow(); break;
+                case "acampamento": CampWindow(); break;
                 case "fundar": FoundWindow(); break;
                 case "chao":
                     GroundItemWindow();
@@ -2205,7 +2207,7 @@ namespace Hearth.Client
                     "colocar" => _submenuKind == "colocar" || tools != null && tools.Current == Tool.Place,
                     "colher" => _submenuKind == "colher" || tools != null && (tools.Current == Tool.Chop || tools.Current == Tool.Forage || tools.Current == Tool.Mine),
                     "zonas" => _submenuKind == "zonas" || tools != null && (tools.Current == Tool.Stockpile || tools.Current == Tool.Field || tools.Current == Tool.Pasture || tools.Current == Tool.Coop),
-                    "defesa" => _submenuKind == "defesa" || tools != null && (tools.Current == Tool.Rally || tools.Current == Tool.Lookout),
+                    "defesa" => _submenuKind == "defesa" || WindowOpen && _windowKind == "acampamento" || tools != null && (tools.Current == Tool.Rally || tools.Current == Tool.Lookout),
                     _ => false,
                 };
                 Cozy.SetBarActive(pair.Value, active);

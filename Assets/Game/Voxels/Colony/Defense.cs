@@ -59,6 +59,8 @@ namespace Hearth.Village
         /// <summary>The last time a villager saw the camp, and how many warriors it had then.</summary>
         public double SeenAt;
         public int SeenWarriors;
+        /// <summary>Who saw it then (Villager.Id; 0: nobody known), for the camp's sheet.</summary>
+        public int SeenBy;
         public bool Built;
         public bool RequestedLoad;
         /// <summary>Destroyed (H1-3): no camp now; another band settles elsewhere at ReturnAt.</summary>
@@ -801,11 +803,13 @@ namespace Hearth.Village
             using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>(),
                 ComponentType.Exclude<Away>(), ComponentType.Exclude<Captive>());
             using var bodies = q.ToComponentDataArray<VillagerBody>(Allocator.Temp);
-            foreach (VillagerBody b in bodies)
+            using var who = q.ToComponentDataArray<Villager>(Allocator.Temp);
+            for (int i = 0; i < bodies.Length; i++)
             {
-                if (math.distance(b.Position, VillagerBody.Centre(camp.Center)) > CampRules.SeenReach) continue;
+                if (math.distance(bodies[i].Position, VillagerBody.Centre(camp.Center)) > CampRules.SeenReach) continue;
                 camp.SeenAt = now;
                 camp.SeenWarriors = camp.Warriors;
+                camp.SeenBy = who[i].Id;
                 return;
             }
         }
