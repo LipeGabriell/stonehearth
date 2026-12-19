@@ -1198,6 +1198,16 @@ namespace Hearth.Client
             if (!_hasHover) return null;
             VoxelReader reader = VoxelReader.Create(Em);
             ushort block = reader.Block(_hover.Voxel);
+            if (block == BlockIds.AncientWood || block == BlockIds.AncientLeaves)
+            {
+                // H4-5: uma árvore ancestral: a ordem fica no pé do tronco (derrubar custa Favor; o diário avisa).
+                TerrainContext actx = VoxelWorldBootstrap.TerrainContextOf(Em);
+                int ground = TerrainGenerator.Column(_hover.Voxel.x, _hover.Voxel.z, actx).Surface;
+                int tree = AncientGrove.TreeAt(actx.Map, _hover.Voxel, ground);
+                if (tree < 0) return null;
+                int3 foot = AncientGrove.Foot(actx.Map.AncientTrees[tree]);
+                return reader.Block(foot) == BlockIds.AncientWood ? foot : (int3?)null;
+            }
             if (block != BlockIds.Log && block != BlockIds.OakLeaves && block != BlockIds.PineLeaves && block != BlockIds.Fruit) return null;
             if (!_hover.Voxel.Equals(_treeVoxel))
             {
@@ -1533,6 +1543,14 @@ namespace Hearth.Client
                         for (int i = 0; i < orders.Length; i++) known |= orders[i].Voxel.Equals(single.Value);
                         if (!known) orders.Add(new HarvestOrder { Kind = trees ? HarvestKind.Tree : HarvestKind.Bush, Voxel = single.Value });
                         Message = known ? "Já estava marcada." : trees ? "Árvore marcada para corte." : "Marcado para colher.";
+                        // H4-5: a árvore ancestral custa Favor; com o pacto da guarda, quebra o pacto.
+                        if (!known && trees && reader.Block(single.Value) == BlockIds.AncientWood)
+                        {
+                            bool pact = AncientForests.Has(em) && AncientForests.Of(em).PactGuard;
+                            Message = pact ? $"Árvore ancestral: {ForestRules.FellAncient} de Favor e quebra o pacto da guarda ({ForestRules.BreakGuardPact})."
+                                : $"Árvore ancestral marcada: {ForestRules.FellAncient} de Favor.";
+                            ColonyLog.Post(em, Message, MessageKind.Danger, single.Value);
+                        }
                         break;
                     }
                     if (trees)

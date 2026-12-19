@@ -448,8 +448,6 @@ namespace Hearth.Village
         TapSap,
         /// <summary>H4-5: colher uma flor-da-lua (Target), só à noite.</summary>
         PickMoonflower,
-        /// <summary>H4-5: o rito do Druida, no círculo (3 dias, sem trabalhar).</summary>
-        DruidRite,
         /// <summary>H4-5: o Druida cumpre uma ordem de poder (DruidOrder).</summary>
         DruidPower,
         /// <summary>H4-5: plantar a muda ancestral (Target o lugar).</summary>

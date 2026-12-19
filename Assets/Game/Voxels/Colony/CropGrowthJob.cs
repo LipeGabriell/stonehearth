@@ -17,6 +17,10 @@ namespace Hearth.Village
         public VoxelWorldConfig Config;
         public Season Season;
         public float Days, WeatherFactor;
+        /// <summary>H4-5: onde há muda ancestral crescida (a lavoura a até 10 blocos cresce 20% mais), e se
+        /// as fadas cuidam da lavoura dentro da floresta (Amiga em diante).</summary>
+        [ReadOnly] public NativeArray<float3> Shade;
+        public bool Fairies;
 
 
         void Execute(in Field field, DynamicBuffer<FieldCell> cells)
@@ -31,7 +35,7 @@ namespace Hearth.Village
                 bool dry = WeatherFactor < 1f;
                 cell.NeedsWater = dry && cell.WaterDays <= 0f && !(field.Size.x > 0 && Irrigated(field.Ground(i)));
                 float factor = dry && !cell.NeedsWater ? 1f : WeatherFactor;
-                cell.Growth += growth * factor * (cell.Fertilized ? AlchemyRules.FertilizerGrowth : 1f);
+                cell.Growth += growth * factor * (cell.Fertilized ? AlchemyRules.FertilizerGrowth : 1f) * (field.Size.x > 0 ? Tended(field.Ground(i)) : 1f);
                 if (cell.Growth >= 1f)
                 {
                     cell.Growth = 1f;
@@ -39,6 +43,17 @@ namespace Hearth.Village
                 }
                 cells[i] = cell;
             }
+        }
+
+        /// <summary>H4-5: a sombra da árvore antiga e as fadas (o maior dos dois, não somados).</summary>
+        float Tended(int3 ground)
+        {
+            float k = 1f;
+            float reach = ForestRules.ShadeReach * ForestRules.ShadeReach;
+            for (int s = 0; s < Shade.Length; s++)
+                if (math.distancesq(Shade[s].xz, (float2)ground.xz + 0.5f) <= reach) { k = ForestRules.ShadeGrowth; break; }
+            if (Fairies && Map.Forest.Contains((float2)ground.xz + 0.5f)) k = math.max(k, ForestRules.FairyGrowth);
+            return k;
         }
 
         bool Irrigated(int3 ground)

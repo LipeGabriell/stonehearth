@@ -136,6 +136,15 @@ namespace Hearth.Village
             {
                 Entity v = pair.Key;
                 if (!CanDirect(EntityManager, v)) continue;
+                if (Druids.Form(EntityManager, v) == DruidForm.Owl)
+                {
+                    // H4-5: a coruja voa até lá, sem caminho.
+                    Druid owl = EntityManager.GetComponentData<Druid>(v);
+                    owl.OwlGoal = VillagerBody.Centre(pair.Value.Feet);
+                    owl.OwlGoing = true;
+                    EntityManager.SetComponentData(v, owl);
+                    continue;
+                }
                 var task = EntityManager.GetComponentData<VillagerTask>(v);
                 string name = EntityManager.GetComponentData<Villager>(v).Name.ToString();
                 if (task.Kind is TaskKind.TendStall or TaskKind.Craft or TaskKind.Sleep or TaskKind.Eat or TaskKind.HelpUp)
@@ -186,6 +195,7 @@ namespace Hearth.Village
             _raid = Defense.RaidersAround(EntityManager);
             _defense = Defense.Rules(EntityManager);
             _bannerOut = Banners.Lost(EntityManager);
+            ForestFrame(); // H4-5
             NavIslands.Update(EntityManager);
             CheerBySquare();
             FindLights();
@@ -279,6 +289,8 @@ namespace Hearth.Village
                     SetStatus(v, "ferido(a) no chão, precisa de tratamento");
                     continue;
                 }
+                // H4-5: sem a ferramenta, no rito, em voo de coruja: nada mais neste quadro.
+                if (_anyForestCare && ForestBody(v)) { FlushWalks(); continue; }
                 Unbury(v);
                 Explore(v);
                 if (canBatch)
@@ -367,6 +379,7 @@ namespace Hearth.Village
             // H4-2: as poções passam com o tempo; o vigor tira o sono (a energia não cai).
             Alchemy.Tick(em, v, _now, ref _w);
             if (Alchemy.Wakeful(em, v)) tiring = 0f;
+            if (body.Sleeping && Alchemy.Active(em, v, Potion.MoonTea)) resting *= ForestRules.MoonTeaRest; // H4-5: o chá da lua
             needs.Energy = body.Sleeping
                 ? math.min(1f, needs.Energy + VillagerRules.SleepPerDay * resting * day)
                 : math.max(0f, needs.Energy - VillagerRules.EnergyPerDay * tiring * day);
@@ -380,6 +393,8 @@ namespace Hearth.Village
             if (Colds.HasFever(em, v)) mend = 0f;
             // H4-6: no quente do vulcão sem traje (e com os pés na lava), a vida não se refaz.
             if (em.HasComponent<HeatFelt>(v) && em.GetComponentData<HeatFelt>(v).Hot && !Heat.Suited(em, v)) mend = 0f;
+            // H4-5: o bálsamo de seiva devolve a vida inteira em uma hora.
+            if (Alchemy.Active(em, v, Potion.SapBalm)) mend = math.max(mend, 24f / ForestRules.BalmHours);
             needs.Health = suffering
                 ? math.max(0.05f, needs.Health - VillagerRules.HurtPerDay * day)
                 : math.min(1f, needs.Health + mend * day);
@@ -946,6 +961,7 @@ namespace Hearth.Village
                          * (em.HasComponent<Illness>(v) ? Colds.WalkFactor : 1f)
                          * Alchemy.WalkFactor(em, v) // H4-2: a pele de pedra pesa
                          * BlizzardPace(v); // H4-3: a nevasca no frio de base
+                         * Druids.WalkFactor(em, v); // H4-5: lobo e cervo correm, o urso é lento
             return new Walk
             {
                 Villager = v, State = state, Body = body, Budget = VillagerRules.WalkSpeed * _dt * pace

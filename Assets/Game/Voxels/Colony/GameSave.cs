@@ -72,6 +72,13 @@ namespace Hearth.Village
             /// <summary>H4-2: o efeito que dura (-1: nenhum) e quando acaba; a ressaca; a dose levada (-1: nenhuma); a ordem direta (-1).</summary>
             public int potion = -1; public double potionUntil; public double hangoverFrom, hangoverUntil;
             public int carriedPotion = -1, carriedPotionCount; public int potionOrder = -1;
+            /// <summary>H4-5: o Druida (Vigor -1: não é), a forma, calado, as regras, a coruja; o rito; perdido na
+            /// floresta; sem a ferramenta; quando viu o cervo-branco; o arco longo.</summary>
+            public float druidVigor = -1f; public int druidForm; public bool druidSilenced, druidAutoFight, druidAutoGrow, druidOwlGoing, druidGroveLost;
+            public float owlX, owlY, owlZ;
+            public double riteStart = -1; public float riteHealth;
+            public bool lost, lostEscorted; public float lostX, lostY, lostZ; public double disarmedUntil;
+            public double sawWhiteDeer = double.MinValue; public bool longbow;
             public bool ironPickaxe, ironAxe;
             public float illness; public double illUntil;
             /// <summary>The illness: kind, treatments (in halves), last treated and last reckoned day, bed and tea this cold; immune until.</summary>
@@ -326,6 +333,8 @@ namespace Hearth.Village
             public MassifSave massif = new MassifSave();
             /// <summary>H4-6: a lava, o que arde, o dragão, as criaturas do vulcão, o altar e o Mago.</summary>
             public VolcanoSave volcano = new VolcanoSave();
+            /// <summary>H4-5: a floresta ancestral (Favor, pactos, guardiões, árvores, rito) e as mudas ancestrais.</summary>
+            public ForestSave forest = new ForestSave();
         }
 
         public static string Folder => Path.Combine(Application.persistentDataPath, "aconchego");
@@ -385,6 +394,7 @@ namespace Hearth.Village
                 coldStore = ColdStoreSave.Capture(em),
                 massif = MassifSave.Capture(em),
                 volcano = VolcanoSave.Capture(em),
+                forest = ForestSave.Capture(em),
                 settlements = Settlements.Capture(em, out settlementOrder),
                 travel = Travel.Capture(em, All(em, typeof(Raider))),
                 ambush = Ambushes.Capture(em, All(em, typeof(Raider))),
@@ -573,6 +583,20 @@ namespace Hearth.Village
                 if (em.HasComponent<Hangover>(e)) { vd.hangoverFrom = em.GetComponentData<Hangover>(e).From; vd.hangoverUntil = em.GetComponentData<Hangover>(e).Until; }
                 if (em.HasComponent<CarriedPotion>(e)) { vd.carriedPotion = (int)em.GetComponentData<CarriedPotion>(e).Kind; vd.carriedPotionCount = em.GetComponentData<CarriedPotion>(e).Count; }
                 if (em.HasComponent<PotionOrder>(e)) vd.potionOrder = (int)em.GetComponentData<PotionOrder>(e).Kind;
+                if (em.HasComponent<Druid>(e))
+                {
+                    Druid d = em.GetComponentData<Druid>(e);
+                    vd.druidVigor = d.Vigor; vd.druidForm = (int)d.Form; vd.druidSilenced = d.Silenced; vd.druidAutoFight = d.AutoFight; vd.druidAutoGrow = d.AutoGrow;
+                    vd.druidOwlGoing = d.OwlGoing; vd.owlX = d.OwlGoal.x; vd.owlY = d.OwlGoal.y; vd.owlZ = d.OwlGoal.z; vd.druidGroveLost = d.GroveLost;
+                }
+                if (em.HasComponent<InRite>(e)) { vd.riteStart = em.GetComponentData<InRite>(e).Start; vd.riteHealth = em.GetComponentData<InRite>(e).HealthAtStart; }
+                if (em.HasComponent<LostInForest>(e))
+                {
+                    LostInForest lost = em.GetComponentData<LostInForest>(e);
+                    vd.lost = true; vd.lostEscorted = lost.Escorted; vd.lostX = lost.Exit.x; vd.lostY = lost.Exit.y; vd.lostZ = lost.Exit.z;
+                }
+                if (em.HasComponent<Disarmed>(e)) vd.disarmedUntil = em.GetComponentData<Disarmed>(e).Until;
+                if (em.HasComponent<SawWhiteDeer>(e)) vd.sawWhiteDeer = em.GetComponentData<SawWhiteDeer>(e).Last;
                 vd.ironSword = v.IronSword;
                 if (em.HasComponent<Illness>(e))
                 {
@@ -591,6 +615,7 @@ namespace Hearth.Village
                     vd.warmth = wm.Value; vd.warmthSince = wm.Since; vd.warmthFelt = wm.Felt; vd.warmthLevel = wm.Level;
                     vd.warmthColdGround = wm.ColdGround; vd.warmthNearFire = wm.NearFire;
                 }
+                if (em.HasComponent<Equipment>(e)) { vd.helmet = em.GetComponentData<Equipment>(e).Helmet; vd.vest = em.GetComponentData<Equipment>(e).Vest; vd.longbow = em.GetComponentData<Equipment>(e).Longbow; }
                 if (em.HasComponent<KnockedOut>(e))
                 {
                     vd.urgent = em.HasComponent<WorkFirst>(e);
@@ -947,6 +972,7 @@ namespace Hearth.Village
                 }
             DeepCaveSave.Restore(em, dto.deep);
             AlchemySave.Restore(em, dto.alchemy);
+            ForestSave.Restore(em, dto.forest);
             if (dto.lairsPlaced)
             {
                 DynamicBuffer<PredatorLair> dens = Lairs.Of(em, colony);
@@ -1140,6 +1166,16 @@ namespace Hearth.Village
                 if (v.hangoverUntil > 0) em.AddComponentData(e, new Hangover { From = v.hangoverFrom, Until = v.hangoverUntil });
                 if (v.carriedPotion >= 0 && v.carriedPotionCount > 0) em.AddComponentData(e, new CarriedPotion { Kind = (Potion)v.carriedPotion, Count = v.carriedPotionCount });
                 if (v.potionOrder >= 0) em.AddComponentData(e, new PotionOrder { Kind = (Potion)v.potionOrder });
+                if (v.druidVigor >= 0f)
+                    em.AddComponentData(e, new Druid
+                    {
+                        Vigor = v.druidVigor, Form = (DruidForm)v.druidForm, Silenced = v.druidSilenced, AutoFight = v.druidAutoFight, AutoGrow = v.druidAutoGrow,
+                        OwlGoing = v.druidOwlGoing, OwlGoal = new float3(v.owlX, v.owlY, v.owlZ), GroveLost = v.druidGroveLost,
+                    });
+                if (v.riteStart >= 0) em.AddComponentData(e, new InRite { Start = v.riteStart, HealthAtStart = v.riteHealth });
+                if (v.lost) em.AddComponentData(e, new LostInForest { Exit = new float3(v.lostX, v.lostY, v.lostZ), Escorted = v.lostEscorted });
+                if (v.disarmedUntil > 0) em.AddComponentData(e, new Disarmed { Until = v.disarmedUntil });
+                if (v.sawWhiteDeer > double.MinValue) em.AddComponentData(e, new SawWhiteDeer { Last = v.sawWhiteDeer });
                 villager.IronSword = v.ironSword && Professions.BetterWeapon(savedProfession, v.experience, out _);
                 villager.Titles = (ushort)v.titles;
                 villager.Marks = (VillagerMark)v.marks;
@@ -1159,6 +1195,7 @@ namespace Hearth.Village
                 if (v.warmth >= 0f)
                     em.AddComponentData(e, new Warmth { Value = v.warmth, Since = v.warmthSince, Felt = (sbyte)v.warmthFelt, Level = (sbyte)v.warmthLevel,
                         ColdGround = v.warmthColdGround, NearFire = v.warmthNearFire });
+                if (v.helmet || v.vest || v.longbow) em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest, Longbow = v.longbow });
                 if (v.knockedUntil > 0)
                     em.AddComponentData(e, new KnockedOut { DiesAt = v.knockedUntil, Finishing = v.knockedFinishing });
                 if (v.urgent && v.knockedUntil > 0) em.AddComponent<WorkFirst>(e);
