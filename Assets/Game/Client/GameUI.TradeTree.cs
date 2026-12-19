@@ -23,7 +23,7 @@ namespace Hearth.Client
         /// the farmer's last, so the cook's two ways in do not cross other trades.</summary>
         static readonly Profession[] s_treeOrder =
         {
-            Profession.Healer, Profession.Alchemist, Profession.Weaver, Profession.Bard, Profession.Carpenter, Profession.Smith, Profession.Mason,
+            Profession.Healer, Profession.Alchemist, Profession.Druid, Profession.Weaver, Profession.Bard, Profession.Carpenter, Profession.Smith, Profession.Mason,
             Profession.Farmer, Profession.Cook, Profession.Fisher,
             Profession.Trapper, Profession.Shepherd, Profession.Cartographer, Profession.Tanner,
             Profession.Guard, Profession.Archer, Profession.Knight,

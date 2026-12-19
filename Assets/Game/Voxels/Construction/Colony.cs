@@ -259,6 +259,26 @@ namespace Hearth.Voxels.Construction
         BlackAxe = 163,
         /// <summary>Espada de aço negro: o Guarda ataca a 5,5.</summary>
         BlackSword = 164,
+        // H4-5 · floresta ancestral e o Druida: faixa 150 a 159 (de 134 a 149 ficam para as outras frentes;
+        // os buracos não são itens: ItemCatalog.IsDefined sabe disso).
+        /// <summary>Tora ancestral: de árvore ancestral derrubada ou de galho caído na floresta.</summary>
+        AncientLog = 150,
+        /// <summary>Seiva de árvore ancestral (sangrada; uma a cada 3 dias por árvore).</summary>
+        Sap = 151,
+        /// <summary>Flor-da-lua, colhida à noite nas clareiras da floresta.</summary>
+        Moonflower = 152,
+        /// <summary>Muda ancestral: presente do espírito; plantada na vila, vira árvore em 20 dias.</summary>
+        AncientSapling = 153,
+        /// <summary>Galhada branca de um cervo-branco morto.</summary>
+        WhiteAntler = 154,
+        /// <summary>O cajado: a ferramenta do Druida (2 toras ancestrais).</summary>
+        DruidStaff = 155,
+        /// <summary>Arco longo do arqueiro: alcance +2 sobre o arco.</summary>
+        Longbow = 156,
+        MoonTea = 157,
+        SapBalm = 158,
+        /// <summary>A pedra de pé do artesão de pedra (o bosque do druida).</summary>
+        StandingStone = 159,
         Kiln = 99,
         Anvil = 98,
         Forge = 97,
@@ -444,9 +464,19 @@ namespace Hearth.Voxels.Construction
     {
         /// <summary>The last item of the enum: move it when an item is added at the end.</summary>
         public const Item Last = Item.BlackSword;
+        public const Item Last = Item.StandingStone;
         public const int Count = (int)Last + 1;
         // Slot 1 is reserved for planks in legacy saves.
-        public static bool IsDefined(Item item) => (int)item < Count && (int)item != 1;
+        // H4-5: a numeração tem buracos (faixas reservadas por frente): só conta o que o enum declara.
+        static readonly bool[] s_declared = BuildDeclared();
+        static bool[] BuildDeclared()
+        {
+            var declared = new bool[Count];
+            foreach (Item i in System.Enum.GetValues(typeof(Item)))
+                if ((int)i >= 0 && (int)i < Count) declared[(int)i] = true;
+            return declared;
+        }
+        public static bool IsDefined(Item item) => (int)item >= 0 && (int)item < Count && (int)item != 1 && s_declared[(int)item];
 
         /// <summary>An item a switch has no case for: reported (tests fail on it), never silent.</summary>
         static T Missing<T>(Item item, T fallback, string what)
@@ -621,6 +651,16 @@ namespace Hearth.Voxels.Construction
             Item.BlackPickaxe => "Picareta de aço negro",
             Item.BlackAxe => "Machado de aço negro",
             Item.BlackSword => "Espada de aço negro",
+            Item.AncientLog => "Tora ancestral",
+            Item.Sap => "Seiva",
+            Item.Moonflower => "Flor-da-lua",
+            Item.AncientSapling => "Muda ancestral",
+            Item.WhiteAntler => "Galhada branca",
+            Item.DruidStaff => "Cajado de druida",
+            Item.Longbow => "Arco longo",
+            Item.MoonTea => "Chá da lua",
+            Item.SapBalm => "Bálsamo de seiva",
+            Item.StandingStone => "Pedra de pé",
             _ => Missing(item, "?", "nome"),
         };
 
@@ -741,6 +781,16 @@ namespace Hearth.Voxels.Construction
                 Item.BlackPickaxe => count == 1 ? "picareta de aço negro" : "picaretas de aço negro",
                 Item.BlackAxe => count == 1 ? "machado de aço negro" : "machados de aço negro",
                 Item.BlackSword => count == 1 ? "espada de aço negro" : "espadas de aço negro",
+                Item.AncientLog => count == 1 ? "tora ancestral" : "toras ancestrais",
+                Item.Sap => count == 1 ? "porção de seiva" : "porções de seiva",
+                Item.Moonflower => count == 1 ? "flor-da-lua" : "flores-da-lua",
+                Item.AncientSapling => count == 1 ? "muda ancestral" : "mudas ancestrais",
+                Item.WhiteAntler => count == 1 ? "galhada branca" : "galhadas brancas",
+                Item.DruidStaff => count == 1 ? "cajado de druida" : "cajados de druida",
+                Item.Longbow => count == 1 ? "arco longo" : "arcos longos",
+                Item.MoonTea => count == 1 ? "chá da lua" : "doses de chá da lua",
+                Item.SapBalm => count == 1 ? "bálsamo de seiva" : "doses de bálsamo de seiva",
+                Item.StandingStone => count == 1 ? "pedra de pé" : "pedras de pé",
                 _ => PluralName(item, count),
             };
             return $"{count} {noun}";
@@ -918,6 +968,16 @@ namespace Hearth.Voxels.Construction
             Item.BlackPickaxe => new UnityEngine.Color32(70, 74, 86, 255),
             Item.BlackAxe => new UnityEngine.Color32(70, 74, 86, 255),
             Item.BlackSword => new UnityEngine.Color32(70, 74, 86, 255),
+            Item.AncientLog => new UnityEngine.Color32(110, 82, 58, 255),
+            Item.Sap => new UnityEngine.Color32(214, 170, 74, 255),
+            Item.Moonflower => new UnityEngine.Color32(196, 212, 240, 255),
+            Item.AncientSapling => new UnityEngine.Color32(92, 150, 96, 255),
+            Item.WhiteAntler => new UnityEngine.Color32(236, 232, 222, 255),
+            Item.DruidStaff => new UnityEngine.Color32(124, 96, 62, 255),
+            Item.Longbow => new UnityEngine.Color32(150, 112, 70, 255),
+            Item.MoonTea => new UnityEngine.Color32(170, 190, 230, 255),
+            Item.SapBalm => new UnityEngine.Color32(220, 176, 84, 255),
+            Item.StandingStone => new UnityEngine.Color32(132, 134, 140, 255),
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => new UnityEngine.Color32(120, 128, 140, 255),
             _ => Missing(item, new UnityEngine.Color32(255, 0, 255, 255), "cor"),
         };
@@ -1080,6 +1140,17 @@ namespace Hearth.Voxels.Construction
             Item.BlackPickaxe => 90,
             Item.BlackAxe => 90,
             Item.BlackSword => 140,
+            // H4-5: a galhada branca vale 100; a madeira ancestral é o melhor material do jogo.
+            Item.AncientLog => 12,
+            Item.Sap => 15,
+            Item.Moonflower => 8,
+            Item.AncientSapling => 60,
+            Item.WhiteAntler => 100,
+            Item.DruidStaff => 40,
+            Item.Longbow => 45,
+            Item.MoonTea => 30,
+            Item.SapBalm => 55,
+            Item.StandingStone => 20,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => 25,
             _ => Missing(item, 1, "valor"),
         };
@@ -1122,6 +1193,7 @@ namespace Hearth.Voxels.Construction
             item is >= Item.Strongbox and <= Item.Smelter || item == Item.CrystalLamp || item == Item.Pedestal || item == Item.SilverBell || item == Item.AlchemyBench || item == Item.WeaponRack || item == Item.MayorDesk
             || item == Item.Tent || item == Item.IceBox || item == Item.ColdChamber || item == Item.FurRug
             || item == Item.OfferingPost || item == Item.IgneousAltar || item == Item.DragonSkull;
+            item is >= Item.Strongbox and <= Item.Smelter || item == Item.CrystalLamp || item == Item.Pedestal || item == Item.SilverBell || item == Item.AlchemyBench || item == Item.WeaponRack || item == Item.MayorDesk || item == Item.StandingStone;
 
         /// <summary>Ore dug out of the rock, as it comes from the mine.</summary>
         public static readonly Item[] Ores = { Item.Coal, Item.CopperOre, Item.IronOre, Item.GoldOre, Item.TinOre, Item.SilverOre };
@@ -1181,6 +1253,8 @@ namespace Hearth.Voxels.Construction
             Item.BlackPickaxe => 1,
             Item.BlackAxe => 1,
             Item.BlackSword => 1,
+            Item.AncientLog => 5,
+            Item.DruidStaff or Item.Longbow or Item.StandingStone or Item.AncientSapling or Item.WhiteAntler => 1,
             _ => 10,
         };
     }
@@ -1271,6 +1345,8 @@ namespace Hearth.Voxels.Construction
                     return true;
                 case BlockIds.Obsidian: // H4-6: a obsidiana é bloco de construção
                     item = Item.Obsidian;
+                case BlockIds.AncientPlanks: // H4-5
+                    item = Item.AncientLog;
                     return true;
                 default:
                     item = default;

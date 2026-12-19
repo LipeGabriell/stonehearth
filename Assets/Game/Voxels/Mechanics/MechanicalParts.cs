@@ -134,6 +134,8 @@ namespace Hearth.Voxels.Mechanics
         IgneousAltar,
         /// <summary>H4-6: o crânio do dragão num pedestal (2 × 2): peça de monumento.</summary>
         DragonSkull,
+        /// <summary>H4-5: a pedra de pé (o bosque do druida, com 6 árvores vivas a 10 blocos, uma a muda ancestral crescida).</summary>
+        StandingStone,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -313,6 +315,7 @@ namespace Hearth.Voxels.Mechanics
             PartKind.OfferingPost => "poste de oferenda",
             PartKind.IgneousAltar => "altar ígneo",
             PartKind.DragonSkull => "crânio do dragão",
+            PartKind.StandingStone => "pedra de pé",
             _ => "cadeira",
         };
 
@@ -591,6 +594,7 @@ namespace Hearth.Voxels.Mechanics
             PartKind.LampPost => 0.5f,
             PartKind.CrystalLamp => 1f,
             PartKind.Pedestal => 1f,
+            PartKind.StandingStone => 1f,
             PartKind.VillageHearth or PartKind.Shrine or PartKind.TrophyStand => 2f,
             PartKind.Fountain => 3f,
             PartKind.Vase => 2f,

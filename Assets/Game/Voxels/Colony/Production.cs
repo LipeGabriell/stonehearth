@@ -30,6 +30,8 @@ namespace Hearth.Village
         public Knowledge Knowledge;
         /// <summary>H4-2: uma poção, que gasta 1 frasco por dose (e o especialista tira 1 dose a mais).</summary>
         public bool Alchemy;
+        /// <summary>H4-5: a receita que o espírito da floresta ensina (bit em ForestState.Taught; 0: nenhuma).</summary>
+        public byte Spirit;
     }
 
     public static class Recipes
@@ -210,6 +212,11 @@ namespace Hearth.Village
             new RecipeDef { Name = "Espada de aço negro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.BlackSteelBar, N1 = 3, In2 = Item.Log, N2 = 1, Out = Item.BlackSword, OutCount = 1, Seconds = 24f, MinLevel = 2, Forged = true },
             new RecipeDef { Name = "Catalisador", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.IgneousCore, N1 = MageRules.CatalystCores, In2 = Item.IgneousCrystal, N2 = MageRules.CatalystCrystals, Out = Item.Catalyst, OutCount = 1, Seconds = 30f, Knowledge = Knowledge.Alembic },
             new RecipeDef { Name = "Altar ígneo", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Obsidian, N1 = MageRules.AltarObsidian, In2 = Item.Catalyst, N2 = MageRules.AltarCatalyst, Out = Item.IgneousAltar, OutCount = 1, Seconds = 40f },
+            // H4-5: as duas receitas que o espírito ensina, o arco longo e a pedra de pé do bosque do druida.
+            new RecipeDef { Name = "Chá da lua", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.Moonflower, N1 = 2, In2 = Item.Honey, N2 = 1, Out = Item.MoonTea, OutCount = 2, Seconds = 12f, Knowledge = Knowledge.Alembic, Alchemy = true, Spirit = 1 },
+            new RecipeDef { Name = "Bálsamo de seiva", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.Sap, N1 = 2, In2 = Item.Herbs, N2 = 1, Out = Item.SapBalm, OutCount = 2, Seconds = 14f, Knowledge = Knowledge.Alembic, Alchemy = true, Spirit = 2 },
+            new RecipeDef { Name = "Arco longo", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.AncientLog, N1 = 3, In2 = Item.Flax, N2 = 1, Out = Item.Longbow, OutCount = 1, Seconds = 18f },
+            new RecipeDef { Name = "Pedra de pé", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 6, Out = Item.StandingStone, OutCount = 1, Seconds = 16f },
         };
 
         /// <summary>H4-2: as doses que um lote rende a quem o faz (do nível de especialista em diante, uma a mais).</summary>
@@ -222,7 +229,8 @@ namespace Hearth.Village
         /// <summary>Is a recipe made in this village (an origin's own recipe only in that origin's)?</summary>
         public static bool ForVillage(EntityManager em, int recipe) =>
             (All[recipe].Origin == 0 || All[recipe].Origin == 1 + (int)ColonyOrigin.Of(em))
-            && DeepKnowledge.Has(em, All[recipe].Knowledge);
+            && DeepKnowledge.Has(em, All[recipe].Knowledge)
+            && AncientForests.Taught(em, All[recipe].Spirit); // H4-5: só depois de o espírito ensinar
 
         static string LevelWord(int level) => level >= 2 ? "especialista" : "experiente";
 
@@ -233,6 +241,7 @@ namespace Hearth.Village
             RecipeDef r = All[recipe];
             if (All[recipe].Knowledge != Knowledge.None && !DeepKnowledge.Has(em, All[recipe].Knowledge))
                 return $"pede a {DeepKnowledge.Name(All[recipe].Knowledge).ToLowerInvariant()}, de uma ruína";
+            if (All[recipe].Spirit != 0 && !AncientForests.Taught(em, All[recipe].Spirit)) return "o espírito da floresta ainda não a ensinou";
             if (!ForVillage(em, recipe)) return "é uma receita de outra origem";
             bool any = false, skilled = false;
             using (var q = em.CreateEntityQuery(typeof(Villager)))

@@ -222,6 +222,7 @@ namespace Hearth.Village
             Profession.Tanner => Body * 10 + Diligence * 0.3f + Stamina * 0.2f,
             Profession.Engineer => Mind * 10 + Diligence * 0.3f + Courage * 0.2f,
             Profession.Alchemist => Mind * 10 + Curiosity * 0.3f + Diligence * 0.2f,
+            Profession.Druid => 0f, // H4-5: não se escolhe por aptidão
             _ => 0f,
         };
 
@@ -441,6 +442,20 @@ namespace Hearth.Village
         Rite,
         /// <summary>H4-6: um poder do Mago de Fogo (Index o poder, Target o alvo).</summary>
         MagePower,
+        /// <summary>H4-5: ir ao círculo de pedras falar com o espírito (com a oferenda, se houver).</summary>
+        TalkToSpirit,
+        /// <summary>H4-5: sangrar uma árvore ancestral (Index a árvore).</summary>
+        TapSap,
+        /// <summary>H4-5: colher uma flor-da-lua (Target), só à noite.</summary>
+        PickMoonflower,
+        /// <summary>H4-5: o rito do Druida, no círculo (3 dias, sem trabalhar).</summary>
+        DruidRite,
+        /// <summary>H4-5: o Druida cumpre uma ordem de poder (DruidOrder).</summary>
+        DruidPower,
+        /// <summary>H4-5: plantar a muda ancestral (Target o lugar).</summary>
+        PlantAncient,
+        /// <summary>H4-5: perdido na floresta ou levado para fora: anda até a borda.</summary>
+        LeaveForest,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to
@@ -969,6 +984,7 @@ namespace Hearth.Village
             PartKind.CrystalLamp => Cost(Item.CrystalLamp, 1),
             PartKind.Pedestal => Cost(Item.Pedestal, 1),
             PartKind.SilverBell => Cost(Item.SilverBell, 1),
+            PartKind.StandingStone => Cost(Item.StandingStone, 1), // H4-5
             // H4-2: a peça do carpinteiro (3 toras e 1 cristal), montada com 1 vaso.
             PartKind.AlchemyBench => Cost(Item.AlchemyBench, 1, Item.Vase, 1),
             PartKind.WeaponRack => Cost(Item.WeaponRack, 1), // H2-6: a peça do carpinteiro

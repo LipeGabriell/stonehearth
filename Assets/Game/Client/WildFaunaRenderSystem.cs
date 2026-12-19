@@ -42,13 +42,15 @@ namespace Hearth.Client
             // a lebre, a cabra e o lobo-das-neves usam os modelos de coelho, cervo e lobo.
             float scale = a.Variant == FaunaVariant.Giant ? 1.6f : 1f;
             var root = Matrix4x4.TRS(pos, Quaternion.Euler(0f, a.Heading * Mathf.Rad2Deg, 0f), Vector3.one * scale);
+            // H4-5 (provisório até a arte própria): o javali-de-musgo é o urso menor.
+            var root = Matrix4x4.TRS(pos, Quaternion.Euler(0f, a.Heading * Mathf.Rad2Deg, 0f), Vector3.one * (a.Kind == WildAnimalKind.MossBoar ? 0.7f : 1f));
             float graze = a.Moving ? 0f : 0.3f + 0.27f * Mathf.Sin(t * 1.4f);
             if (rabbit) Wildlife.DrawRabbit(root, a.Moving, a.Stride, graze);
-            else if (a.Kind == WildAnimalKind.Deer) Wildlife.DrawDeer(root, a.Moving, a.Stride, graze);
+            else if (a.Kind == WildAnimalKind.Deer || a.Kind == WildAnimalKind.WhiteDeer) Wildlife.DrawDeer(root, a.Moving, a.Stride, graze); // H4-5: o cervo-branco, provisório com o cervo
             else
             {
                 const float V = VoxMesher.VoxelSize;
-                bool bear = a.Kind == WildAnimalKind.Bear;
+                bool bear = a.Kind == WildAnimalKind.Bear || a.Kind == WildAnimalKind.MossBoar;
                 float hip = bear ? 4 : 2;
                 float front = bear ? 6 : 5;
                 float neck = bear ? 7 : 5;

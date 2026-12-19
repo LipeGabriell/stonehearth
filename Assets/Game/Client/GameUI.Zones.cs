@@ -142,11 +142,13 @@ namespace Hearth.Client
             string name = a.Kind switch
             {
                 WildAnimalKind.Deer => "Cervo", WildAnimalKind.Rabbit => "Coelho",
-                WildAnimalKind.Bear => "Urso", _ => "Lobo"
+                WildAnimalKind.Bear => "Urso", WildAnimalKind.WhiteDeer => "Cervo-branco", WildAnimalKind.MossBoar => "Javali-de-musgo", _ => "Lobo"
             };
             string state = a.Tamed ? "Domesticado" : a.Taming ? "Aguardando domesticação" : a.Marked ? "Abate solicitado" : a.State == WildAnimalState.Hunt ? "Caçando" :
                 a.State == WildAnimalState.Flee ? "Fugindo" : a.Moving ? "Andando" : a.Prey ? "Pastando" : "Descansando";
-            ObjectIdentity(name, AnimalPortrait(a.Kind.ToString().ToLowerInvariant()), state, !a.Prey && !a.Tamed);
+            // H4-5 (provisório): o cervo-branco e o javali-de-musgo usam o retrato do cervo e do urso.
+            string portrait = a.Kind == WildAnimalKind.WhiteDeer ? "deer" : a.Kind == WildAnimalKind.MossBoar ? "bear" : a.Kind.ToString().ToLowerInvariant();
+            ObjectIdentity(name, AnimalPortrait(portrait), state, !a.Prey && !a.Tamed);
             if (a.Prey) Add(Cozy.Txt(a.Female ? "Fêmea" : "Macho", 13f, Cozy.CremeSuave));
             else if (a.Cub) Add(Cozy.Txt("Ursa com filhote: ataca de mais longe.", 13f, Cozy.Telha));
             if (!a.Prey)

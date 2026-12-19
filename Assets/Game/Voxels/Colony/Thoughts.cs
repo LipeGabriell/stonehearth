@@ -98,6 +98,13 @@ namespace Hearth.Village
         DragonSlain = 80,
         /// <summary>H4-6: o dragão queimou o assentamento (o sopro).</summary>
         DragonFire = 81,
+        // H4-5: faixa 75 a 79 (as outras frentes dos Horizontes usam as de antes).
+        /// <summary>Passou perto da muda ancestral crescida.</summary>
+        ShadeOfOldTree = 75,
+        /// <summary>Viu o cervo-branco (uma vez por aldeão a cada 10 dias).</summary>
+        SawWhiteDeer = 76,
+        /// <summary>Bebeu o chá da lua antes de dormir.</summary>
+        DreamtWell = 77,
     }
 
     /// <summary>
@@ -190,6 +197,9 @@ namespace Hearth.Village
             ThoughtKind.LongVigil => "Vigília longa",
             ThoughtKind.DefendedTheVillage => "Defendi a vila",
             ThoughtKind.HomelandAtWar => "Minha terra virou inimiga",
+            ThoughtKind.ShadeOfOldTree => "Sombra da árvore antiga",
+            ThoughtKind.SawWhiteDeer => "Vi o cervo-branco",
+            ThoughtKind.DreamtWell => "Sonhou bem",
             _ => "",
         };
 
@@ -227,6 +237,9 @@ namespace Hearth.Village
             ThoughtKind.SawARelic => "Que coisa antiga aquela do pedestal!",
             ThoughtKind.LostTheBanner => "Sem o estandarte, a vila não parece nossa.",
             ThoughtKind.ColdOutside or ThoughtKind.Freezing => "Que frio! Preciso de um fogo.",
+            ThoughtKind.ShadeOfOldTree => "Que sombra boa a daquela árvore antiga.",
+            ThoughtKind.SawWhiteDeer => "Vi um cervo todo branco no meio das árvores!",
+            ThoughtKind.DreamtWell => "Dormi como nunca.",
             _ => "Dia tranquilo na vila.",
         };
 
@@ -297,6 +310,9 @@ namespace Hearth.Village
             ThoughtKind.LongVigil => MilitiaRules.LongVigilMood,
             ThoughtKind.DefendedTheVillage => MilitiaRules.DefendedMood,
             ThoughtKind.HomelandAtWar => DiplomacyRules.HomelandMood,
+            ThoughtKind.ShadeOfOldTree => 3,
+            ThoughtKind.SawWhiteDeer => 5,
+            ThoughtKind.DreamtWell => 5,
             _ => 0,
         };
 
@@ -335,6 +351,8 @@ namespace Hearth.Village
             ThoughtKind.HomelandAtWar => DiplomacyRules.HomelandDays,
             ThoughtKind.DragonSlain => DragonRules.SlayerThoughtDays,
             ThoughtKind.DragonFire => 3f,
+            ThoughtKind.ShadeOfOldTree => 0.5f,
+            ThoughtKind.SawWhiteDeer or ThoughtKind.DreamtWell => 1f,
             _ => 0f,
         };
 

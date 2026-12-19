@@ -2518,6 +2518,7 @@ namespace Hearth.Village
             }
             string cannot = Professions.Requirement(request.Wanted, villager,
                 em.HasComponent<TradeExperience>(v) ? em.GetComponentData<TradeExperience>(v) : default);
+            if (villager.Profession == Profession.Druid) cannot = "o Druida não deixa de ser Druida"; // H4-5
             if (cannot == null && !Deeds.Known(em, request.Wanted)) cannot = "esse ofício ainda não foi descoberto";
             if (cannot != null)
             {
@@ -3769,6 +3770,8 @@ namespace Hearth.Village
             BlockIds.Sulfur => Item.Sulfur,
             BlockIds.Ash => Item.Ash,
             BlockIds.Log or BlockIds.Planks or BlockIds.RoofTiles or BlockIds.DarkWood => Item.Log,
+            BlockIds.AncientPlanks => Item.AncientLog, // H4-5: o bloco construído volta a ser tora ancestral
+            BlockIds.RuneStone => Item.Stone,
             _ => null,
         };
 

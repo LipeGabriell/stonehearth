@@ -587,6 +587,8 @@ namespace Hearth.Client
             PartKind.OfferingPost => VoxArt.Has("furniture/offeringpost") ? "furniture/offeringpost" : "furniture/dummy",
             PartKind.IgneousAltar => VoxArt.Has("furniture/igneousaltar") ? "furniture/igneousaltar" : "furniture/chest_stone",
             PartKind.DragonSkull => VoxArt.Has("furniture/dragonskull") ? "furniture/dragonskull" : VoxArt.Has("furniture/pedestal") ? "furniture/pedestal" : "furniture/chest_stone",
+            // H4-5, provisório até a arte própria: a pedra de pé usa o pedestal (ou o baú de pedra).
+            PartKind.StandingStone => VoxArt.Has("furniture/standingstone") ? "furniture/standingstone" : VoxArt.Has("furniture/pedestal") ? "furniture/pedestal" : "furniture/chest_stone",
             _ => null,
         };
 

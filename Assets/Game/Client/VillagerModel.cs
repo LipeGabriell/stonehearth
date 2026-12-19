@@ -65,6 +65,7 @@ namespace Hearth.Client
             Profession.Engineer => Cozy.Hex(0x70645A),
             Profession.Alchemist => Cozy.Hex(0x5C7896),
             Profession.FireMage => Cozy.Hex(0xB04028), // H4-6, provisório: a roupa do Mago em vermelho-brasa
+            Profession.Druid => Cozy.Hex(0x547850), // H4-5 (provisório: só a cor da roupa)
             _ => Color.clear,
         };
     }
