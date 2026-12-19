@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','desempenho','h2','arte','nevoa','mundo','tudo')]
+    [ValidateSet('construcao','interface','desempenho','h2','arte','nevoa','mundo','medidas','tudo')]
     [string]$Grupo = 'construcao',
     [switch]$Listar
 )
@@ -22,6 +22,7 @@ $Cases = switch ($Grupo) {
     }
     'tudo' { '' }
     'arte' { 'AnimationClipTests' }
+    'medidas' { 'TravelMeasures' }
     'nevoa' { 'FogCapture' }
     # BASE-4: tamanhos e planta do mundo (lento: 30 sementes de cada tamanho).
     'mundo' { 'WorldPlanTests' }

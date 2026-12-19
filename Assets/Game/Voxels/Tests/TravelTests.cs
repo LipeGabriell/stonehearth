@@ -33,7 +33,7 @@ namespace Hearth.Voxels.Tests
         public int3 FarFeet => Path[Path.Count - 1];
         public const float Dt = 0.25f;
 
-        public TravelWorld(string name, bool road = true)
+        public TravelWorld(string name, bool road = true, VoxelWorldConfig? config = null)
         {
             World = new World(name);
             World.CreateSystem<BlockRegistrySystem>();
@@ -46,7 +46,7 @@ namespace Hearth.Voxels.Tests
             _edit = World.CreateSystem<VoxelEditSystem>();
             _mechanics = World.CreateSystemManaged<MechanicsSystem>();
 
-            Config = VoxelWorldBootstrap.DefaultConfig(12345);
+            Config = config ?? VoxelWorldBootstrap.DefaultConfig(12345);
             VoxelWorldBootstrap.CreateWorld(Em, Config);
             Context = VoxelWorldBootstrap.TerrainContextOf(Em);
             if (road) LayRoad(300);
@@ -793,70 +793,168 @@ namespace Hearth.Voxels.Tests
         }
     }
 
-    /// <summary>Measures for reports (slow, run by name): kept apart from TravelTests, which the h2 group runs.</summary>
+    /// <summary>
+    /// Measures for reports (slow; the "medidas" group runs them, no other). Route searches on foot
+    /// on generated relief, each one explained: found, or why not (start or end not standable,
+    /// every reachable cell expanded, the budget spent, a route over the 1 024 cells of one), how
+    /// many cells it expanded, the cell it got nearest the end and what lies just past it, and
+    /// how long it took.
+    /// </summary>
     public class TravelMeasures
     {
-        TravelWorld _w;
+        const int Seed = 12345;
 
-        [SetUp]
-        public void SetUp() => _w = new TravelWorld("TravelMeasures", road: false);
-
-        [TearDown]
-        public void TearDown() => _w?.Dispose();
-
-        /// <summary>Not a rule: on the generated relief of seed 12345, the 16 dry straight lines of
-        /// 300 blocks measured on 18/12 (none had a road with climbs of 2): how many have one now
-        /// that the group puts up ladders, and how many ladder blocks they ask for.</summary>
-        [Test, Explicit("a measure for the report, slow"), Timeout(3600000)]
-        public void Measure_DryLinesWithLadders()
+        static string Row(RouteProbe p, List<int3> route, TravelWorld w)
         {
-            int2 size = _w.Config.WorldSizeInColumns * _w.Config.SubchunkSize.xz;
+            if (p.Found)
+            {
+                int blocks = w.Travel.LadderBlocks(route, 0, out int logs);
+                return $"achou: {route.Count} células, {Hearth.Village.Travel.Length(route):0} blocos{(blocks > 0 ? $", escada {blocks} blocos ({logs} toras)" : "")}, {p.Milliseconds:0} ms";
+            }
+            return $"{p.Why}: {p.Expanded} expandidos, mais perto a {p.Left:0} do destino em {p.Nearest}, {p.Milliseconds:0} ms; depois: {p.Frontier}";
+        }
+
+        /// <summary>A search without new ladders and, if it fails, one with them.</summary>
+        static string Search(TravelWorld w, int3 from, int3 to, int budget, List<int3> route)
+        {
+            RouteProbe flat = w.Travel.Probe(from, to, false, budget, route);
+            if (flat.Found) return "sem escada " + Row(flat, route, w);
+            RouteProbe ladder = w.Travel.Probe(from, to, true, budget, route);
+            return $"sem escada [{flat.Why}, {flat.Expanded}, {flat.Milliseconds:0} ms] / com escada " + Row(ladder, route, w);
+        }
+
+        /// <summary>Loads every column within one of the line between two spots, and waits for it.</summary>
+        static void LoadCorridor(TravelWorld w, int2 from, int2 to)
+        {
+            var columns = new HashSet<int2>();
+            float length = math.distance((float2)from, (float2)to);
+            for (float d = 0f; d <= length; d += 4f)
+            {
+                int2 at = from + (int2)math.round(math.normalizesafe((float2)(to - from)) * d);
+                int2 c = w.Column(at);
+                for (int dz = -1; dz <= 1; dz++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    int2 k = c + new int2(dx, dz);
+                    if (math.all(k >= 0) && math.all(k < w.Config.WorldSizeInColumns)) columns.Add(k);
+                }
+            }
+            foreach (int2 c in columns) VoxelWorldBootstrap.RequestLoadAroundSurface(w.Em, w.Config, c, c, 1);
+            for (int i = 0; i < 800; i++)
+            {
+                w.Tick();
+                VoxelReader reader = VoxelReader.Create(w.Em);
+                bool all = true;
+                foreach (int2 c in columns)
+                {
+                    int2 mid = c * w.Config.SubchunkSize.xz + w.Config.SubchunkSize.xz / 2;
+                    if (!reader.IsLoaded(w.Feet(mid))) { all = false; break; }
+                }
+                if (all) return;
+            }
+            Debug.Log("[Medida] corredor não terminou de carregar");
+        }
+
+        /// <summary>
+        /// The 16 dry straight lines of 300 blocks of 18/12 (seed 12345, the default test world,
+        /// which has the old terraced relief), and the same search on the game's Natural relief:
+        /// each line under three conditions, (a) as the game searches, (b) with ten times the
+        /// budget, (c) with the corridor between the two spots loaded.
+        /// </summary>
+        [Test, Timeout(7200000)]
+        public void Measure_SixteenDryLines([Values(false, true)] bool natural)
+        {
+            VoxelWorldConfig config = natural ? VoxelWorldBootstrap.ConfigForTest(Seed, 32) : VoxelWorldBootstrap.DefaultConfig(Seed);
+            using var w = new TravelWorld("TravelMeasures.Lines", road: false, config: config);
+            Debug.Log($"[Medida] relevo {(natural ? "Natural" : "Patamares (o mundo padrão dos testes)")}, {config.WorldSizeInColumns.x * 16} blocos de lado, semente {Seed}");
+            int2 size = w.Config.WorldSizeInColumns * w.Config.SubchunkSize.xz;
             var banners = new List<int2> { new int2(192, 368) };
             for (int z = 96; z <= size.y - 96; z += 64)
             for (int x = 96; x <= size.x - 96; x += 64)
                 banners.Add(new int2(x, z));
             var route = new List<int3>();
-            int lines = 0, flat = 0, laddered = 0, blocks = 0, logs = 0;
+            int lines = 0, foundA = 0, foundB = 0, foundC = 0;
             foreach (int2 home in banners)
             {
                 if (lines >= 16) break;
-                if (!Dry(home, home)) continue;
+                if (!Dry(w, home, home)) continue;
                 for (int k = 0; k < 72 && lines < 16; k++)
                 {
                     float angle = (k * 5f + 90f) * math.PI / 180f;
                     int2 at = home + (int2)math.round(new float2(math.cos(angle), math.sin(angle)) * 300);
-                    if (math.any(at < 64) || math.any(at >= size - 64) || !Dry(home, at)) continue;
+                    if (math.any(at < 64) || math.any(at >= size - 64) || !Dry(w, home, at)) continue;
                     lines++;
-                    int3 start = _w.Feet(home), end = _w.Feet(at);
-                    if (_w.Travel.RouteOnFoot(start, end, route)) { flat++; continue; }
-                    if (!_w.Travel.RouteOnFoot(start, end, route, ladders: true)) { Debug.Log($"[Travel] linha {home}->{at}: sem rota"); continue; }
-                    laddered++;
-                    int b = _w.Travel.LadderBlocks(route, 0, out int n);
-                    blocks += b;
-                    logs += n;
-                    Debug.Log($"[Travel] linha {home}->{at}: {b} blocos de escada, {n} toras, {route.Count} passos");
+                    int3 start = w.Feet(home), end = w.Feet(at);
+                    string a = Search(w, start, end, 0, route);
+                    if (a.Contains("achou")) foundA++;
+                    string b = Search(w, start, end, TravelSystem.WalkBudget * 10, route);
+                    if (b.Contains("achou")) foundB++;
+                    LoadCorridor(w, home, at);
+                    string c = Search(w, start, end, 0, route);
+                    if (c.Contains("achou")) foundC++;
+                    Debug.Log($"[Medida] linha {lines}: {home} -> {at}, reta {math.distance((float2)home, (float2)at):0}\n  (a) {a}\n  (b) {b}\n  (c) {c}");
                 }
             }
-            Debug.Log($"[Travel] medida: {lines} linhas secas de 300 blocos; {flat} com rota sem escada; {laddered} só com escada, "
-                + $"{(laddered > 0 ? blocks / (float)laddered : 0f):0.0} blocos de escada ({(laddered > 0 ? logs / (float)laddered : 0f):0.0} toras) em média; "
-                + $"{lines - flat - laddered} sem rota");
+            Debug.Log($"[Medida] resumo {(natural ? "Natural" : "Patamares")}: {lines} linhas; com rota (a) {foundA}, (b) {foundB}, (c) {foundC}");
             Assert.Greater(lines, 0);
         }
 
+        /// <summary>
+        /// A planned world (Small, 1 536 blocks, the game's relief): from the middle of the cradle
+        /// to the near edge of every neighbouring town and special place, a search on foot with
+        /// ladders, as the game searches and with ten times the budget.
+        /// </summary>
+        [Test, Timeout(7200000)]
+        public void Measure_PlannedSmallWorld()
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor(Seed, WorldSize.Small);
+            using var w = new TravelWorld("TravelMeasures.Planned", road: false, config: config);
+            Debug.Log($"[Medida] mundo com planta Pequeno ({config.WorldSizeInColumns.x * 16} blocos), semente {Seed}, feito em {clock.Elapsed.TotalSeconds:0.0} s");
+            NativeArray<PlanPlace> plan = w.Context.Map.Plan;
+            Assert.IsTrue(WorldPlan.TryFind(plan, PlaceKind.Cradle, out PlanPlace cradle), "a cradle");
+            int3 start = Stand(w, (int2)math.round(cradle.Centre), (int2)math.round(cradle.Centre));
+            var route = new List<int3>();
+            foreach (PlanPlace place in plan)
+            {
+                if (place.Kind == PlaceKind.Cradle) continue;
+                float2 back = math.normalizesafe(cradle.Centre - place.Centre);
+                int2 edge = (int2)math.round(place.Centre + back * place.Radius);
+                int3 end = Stand(w, edge, (int2)math.round(cradle.Centre));
+                float straight = math.distance((float2)start.xz, (float2)end.xz);
+                string a = Search(w, start, end, 0, route);
+                string b = Search(w, start, end, TravelSystem.WalkBudget * 10, route);
+                Debug.Log($"[Medida] {WorldPlan.Name(place.Kind)} ({place.Kind}): de {start} a {end}, reta {straight:0}, "
+                    + $"{math.csum(math.abs(end.xz - start.xz))} células em linha de passos\n  (a) {a}\n  (b) {b}");
+            }
+        }
+
+        /// <summary>Ground to stand on at a spot, or the nearest towards another (every 8 blocks).</summary>
+        static int3 Stand(TravelWorld w, int2 at, int2 towards)
+        {
+            float2 dir = math.normalizesafe((float2)(towards - at));
+            for (int k = 0; k < 24; k++)
+            {
+                int2 xz = at + (int2)math.round(dir * 8f * k);
+                if (w.Travel.GroundAt(w.Feet(xz), out int3 feet) && w.Travel.StandsOnFoot(feet)) return feet;
+            }
+            return w.Feet(at);
+        }
+
         /// <summary>No water and no bare rock on the line between two spots (every two blocks, and round the end).</summary>
-        bool Dry(int2 from, int2 to)
+        static bool Dry(TravelWorld w, int2 from, int2 to)
         {
             float length = math.distance((float2)from, (float2)to);
             for (float d = 0f; d <= length; d += 2f)
             {
                 int2 at = from + (int2)math.round(math.normalizesafe((float2)(to - from)) * d);
-                TerrainColumn c = TerrainGenerator.Column(at.x, at.y, _w.Context);
+                TerrainColumn c = TerrainGenerator.Column(at.x, at.y, w.Context);
                 if (c.HasWater || c.Rocky) return false;
             }
             for (int dz = -12; dz <= 12; dz += 4)
             for (int dx = -12; dx <= 12; dx += 4)
             {
-                TerrainColumn c = TerrainGenerator.Column(to.x + dx, to.y + dz, _w.Context);
+                TerrainColumn c = TerrainGenerator.Column(to.x + dx, to.y + dz, w.Context);
                 if (c.HasWater || c.Rocky) return false;
             }
             return true;

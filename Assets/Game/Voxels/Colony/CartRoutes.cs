@@ -34,6 +34,11 @@ namespace Hearth.Village
         [MarshalAs(UnmanagedType.U1)] public bool Ladders;
         /// <summary>The longest route allowed, in steps (0: no limit).</summary>
         public int MostSteps;
+        /// <summary>Cells the search may expand (0: the usual budget).</summary>
+        public int Budget;
+        /// <summary>Measures (BASE-2): on failure, why, in the last two cells of the request's
+        /// path slot (CartRouteJob.Diagnosis).</summary>
+        [MarshalAs(UnmanagedType.U1)] public bool Diagnose;
     }
 
     struct CartSurface
@@ -163,22 +168,33 @@ namespace Hearth.Village
         /// headroom over the lower one for the climb.</summary>
         public bool FootStep(int3 from, int3 to, bool climb = false)
         {
+            int3 low = from.y < to.y ? from : to;
+            TerrainColumn column = TerrainGenerator.Column(low.x, low.z, TerrainContext.For(Config.Seed, Map));
+            return FootStep(from, to, climb, column, column);
+        }
+
+        /// <summary>The same, with the two cells' generated columns at hand (the search keeps them:
+        /// working a column out again for every step was most of a long search's time).</summary>
+        public bool FootStep(int3 from, int3 to, bool climb, in TerrainColumn fromColumn, in TerrainColumn toColumn)
+        {
             int h = math.abs(from.y - to.y);
             if (math.csum(math.abs(from.xz - to.xz)) != 1 || (h > CharacterScale.MaxClimb && !climb)) return false;
             int3 low = from.y < to.y ? from : to;
-            TerrainColumn column = TerrainGenerator.Column(low.x, low.z, TerrainContext.For(Config.Seed, Map));
+            TerrainColumn column = from.y < to.y ? fromColumn : toColumn;
             for (int k = 0; k < h; k++)
                 if (Solid(low + new int3(0, CharacterScale.BodyCells + k, 0), column)) return false;
             return true;
         }
 
         /// <summary>The block at a voxel: loaded, else edited, else generated.</summary>
-        public ushort BlockOf(int3 at)
+        public ushort BlockOf(int3 at) => BlockOf(at, TerrainGenerator.Column(at.x, at.z, TerrainContext.For(Config.Seed, Map)));
+
+        public ushort BlockOf(int3 at, in TerrainColumn column)
         {
             var key = Key(at);
             if (Loaded.TryGetValue(key.Subchunk, out Entity e) && Cells.HasBuffer(e)) return Cells[e][key.LocalIndex].Block;
             if (Edits.TryGetValue(key, out ushort block)) return block;
-            return TerrainGenerator.BlockAt(at.y, TerrainGenerator.Column(at.x, at.z, TerrainContext.For(Config.Seed, Map)), Config.MinY);
+            return TerrainGenerator.BlockAt(at.y, column, Config.MinY);
         }
 
         /// <summary>A feet height past a climb (more than MaxClimb up or down, at most
@@ -209,15 +225,22 @@ namespace Hearth.Village
         /// </summary>
         public int LadderBlocks(int3 from, int3 to)
         {
+            int3 low = from.y < to.y ? from : to;
+            TerrainColumn column = TerrainGenerator.Column(low.x, low.z, TerrainContext.For(Config.Seed, Map));
+            return LadderBlocks(from, to, column, column);
+        }
+
+        public int LadderBlocks(int3 from, int3 to, in TerrainColumn fromColumn, in TerrainColumn toColumn)
+        {
             if (math.csum(math.abs(from.xz - to.xz)) != 1 || math.abs(from.y - to.y) <= CharacterScale.MaxClimb) return -1;
             int3 low = from.y < to.y ? from : to, high = from.y < to.y ? to : from;
-            TerrainColumn column = TerrainGenerator.Column(low.x, low.z, TerrainContext.For(Config.Seed, Map));
+            TerrainColumn column = from.y < to.y ? fromColumn : toColumn;
             int missing = 0;
             for (int y = low.y; y < high.y + CharacterScale.BodyCells; y++)
             {
                 int3 at = new int3(low.x, y, low.z);
                 if (Solid(at, column)) return -1;
-                if (y <= high.y && BlockOf(at) != BlockIds.Ladder) missing++;
+                if (y <= high.y && BlockOf(at, column) != BlockIds.Ladder) missing++;
             }
             return missing;
         }
@@ -314,10 +337,15 @@ namespace Hearth.Village
             CartRouteRequest req = Requests[index];
             if (req.Walk)
             {
-                if (!Surface.StandableOnFoot(req.Start) || !Surface.StandableOnFoot(req.End)) return;
+                bool startStands = Surface.StandableOnFoot(req.Start), endStands = Surface.StandableOnFoot(req.End);
+                if (!startStands || !endStands)
+                {
+                    Diagnosis(index, req, 0, (startStands ? 0 : StartFails) | (endStands ? 0 : EndFails), req.Start, 0);
+                    return;
+                }
             }
             else if ((!Surface.Standable(req.Start) && !(req.Legs && Surface.Ferry(req.Start))) || !Surface.Standable(req.End)) return;
-            int budget = req.Legs || req.Walk ? LegBudget : SearchBudget;
+            int budget = req.Budget > 0 ? req.Budget : req.Legs || req.Walk ? LegBudget : SearchBudget;
             using var allocatedNodes = new NativeHashMap<int3, Node>(budget * 2, Allocator.Temp);
             var nodes = allocatedNodes;
             using var open = new NativeList<Candidate>(512, Allocator.Temp);
@@ -335,7 +363,8 @@ namespace Hearth.Village
                 if (nodes[current.At].Cost != current.Cost) continue;
                 if (current.At.Equals(req.End))
                 {
-                    WritePath(index, current.At, req.Start, nodes, req.Legs);
+                    if (!WritePath(index, current.At, req.Start, nodes, req.Legs, out int tooLong))
+                        Diagnosis(index, req, found, TooLong, current.At, tooLong);
                     return;
                 }
                 int left = current.Score - current.Cost;
@@ -343,6 +372,11 @@ namespace Hearth.Village
                 {
                     nearestLeft = left;
                     nearest = current.At;
+                }
+                if (!columns.TryGetValue(current.At.xz, out TerrainColumn here))
+                {
+                    here = TerrainGenerator.Column(current.At.x, current.At.z, terrain);
+                    columns.TryAdd(current.At.xz, here);
                 }
                 for (int direction = 0; direction < 4; direction++)
                 {
@@ -363,14 +397,14 @@ namespace Hearth.Village
                         if (next.y == CartSurface.Blocked && req.Climb) next.y = Surface.FootHeight(next.xz, CartSurface.Blocked, column);
                         if (req.Climb)
                         {
-                            if (next.y == CartSurface.Blocked || !Surface.FootStep(current.At, next, true)) continue;
+                            if (next.y == CartSurface.Blocked || !Surface.FootStep(current.At, next, true, here, column)) continue;
                         }
-                        else if (next.y == CartSurface.Blocked || !Surface.FootStep(current.At, next))
+                        else if (next.y == CartSurface.Blocked || !Surface.FootStep(current.At, next, false, here, column))
                         {
                             // Too high to climb (on foot, BASE-2): a ladder standing there, or (when allowed) one to build.
                             next.y = Surface.LadderHeight(next.xz, current.At.y, column);
                             if (next.y == CartSurface.Blocked) continue;
-                            newLadder = Surface.LadderBlocks(current.At, next);
+                            newLadder = Surface.LadderBlocks(current.At, next, here, column);
                             if (newLadder < 0 || (newLadder > 0 && !req.Ladders)) continue;
                         }
                         int steps = nodes[current.At].Steps + 1;
@@ -392,19 +426,34 @@ namespace Hearth.Village
                     Push(open, new Candidate { At = next, Cost = cost, Score = cost + Estimate(next, req.End) });
                 }
             }
-            if (req.Legs && !nearest.Equals(req.Start)) WritePath(index, nearest, req.Start, nodes, true);
+            if (req.Legs && !nearest.Equals(req.Start)) WritePath(index, nearest, req.Start, nodes, true, out _);
+            else Diagnosis(index, req, found, open.Length == 0 ? Exhausted : OutOfBudget, nearest, 0);
+        }
+
+        /// <summary>Why a search failed (Diagnose): the start or end not standable, every reachable
+        /// cell expanded, the budget spent, or the end reached by a route over MaxRoute cells.</summary>
+        public const int StartFails = 1, EndFails = 2, Exhausted = 4, OutOfBudget = 8, TooLong = 16;
+
+        /// <summary>Written in the request's path slot: (expanded, reason, cells of a route too long)
+        /// in the last cell, and the cell reached nearest the end in the one before it.</summary>
+        void Diagnosis(int index, in CartRouteRequest req, int expanded, int reason, int3 nearest, int length)
+        {
+            if (!req.Diagnose) return;
+            int last = index * MaxRoute + MaxRoute - 1;
+            Paths[last] = new int3(expanded, reason, length);
+            Paths[last - 1] = nearest;
         }
 
         static int Estimate(int3 a, int3 b) => 15 * math.csum(math.abs(a.xz - b.xz)) + 3 * math.abs(a.y - b.y);
 
-        void WritePath(int index, int3 end, int3 start, NativeHashMap<int3, Node> nodes, bool legs)
+        bool WritePath(int index, int3 end, int3 start, NativeHashMap<int3, Node> nodes, bool legs, out int length)
         {
-            int length = 1;
+            length = 1;
             for (int3 at = end; !at.Equals(start); at = nodes[at].Previous) length++;
             if (length > MaxRoute)
             {
                 // Too long for one route: a leg keeps its first MaxRoute cells.
-                if (!legs) return;
+                if (!legs) return false;
                 for (; length > MaxRoute; length--) end = nodes[end].Previous;
             }
             Lengths[index] = length;
@@ -414,6 +463,7 @@ namespace Hearth.Village
                 Paths[offset + i] = end;
                 end = nodes[end].Previous;
             }
+            return true;
         }
 
         static void Push(NativeList<Candidate> heap, Candidate item)
