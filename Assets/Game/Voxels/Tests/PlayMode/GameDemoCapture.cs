@@ -997,6 +997,55 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(em.HasComponent<RaidWarning>(colony), "no raid on the village came of it");
         }
 
+        /// <summary>H1-1 and H1-3: the orc camp with its models (no border), by day and at night (the
+        /// fire of cubes over the pit), and the attack lines of the defence strip.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator OrcCampArt()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = bootstrap.Banner;
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+
+            // The camp near the banner, calm, with six warriors (three tents) and plenty of supply.
+            Entity colony = Colony.Ensure(em);
+            if (em.HasComponent<OrcCamp>(colony)) em.RemoveComponent<OrcCamp>(colony);
+            using (var q = em.CreateEntityQuery(typeof(CampStructure))) em.DestroyEntity(q);
+            using (var q = em.CreateEntityQuery(typeof(Raider))) em.DestroyEntity(q);
+            OrcCamp camp = OrcCamps.Founded(banner.xz + new int2(18, 8), em.GetComponentData<WorldTime>(colony).Seconds);
+            camp.Alert = 0f;
+            camp.Warriors = 6;
+            camp.Supply = 80f;
+            em.AddComponentData(colony, camp);
+            for (int i = 0; i < 3000 && !em.GetComponentData<OrcCamp>(colony).Built; i++) yield return null;
+            camp = em.GetComponentData<OrcCamp>(colony);
+            Assert.IsTrue(camp.Built, "the camp stands");
+            for (int i = 0; i < 120; i++) yield return null;
+            CameraRig rig = Camera.main.GetComponent<CameraRig>();
+            rig.JumpTo(new Vector3(camp.Center.x, camp.Center.y, camp.Center.z));
+            rig.SetView(35f, 52f, 20f);
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("acampamento-dia.png");
+
+            WorldTime time = em.GetComponentData<WorldTime>(colony);
+            time.Seconds = Math.Floor(time.Seconds / WorldTime.DayLength) * WorldTime.DayLength + WorldTime.DayLength * 23.0 / 24.0;
+            em.SetComponentData(colony, time);
+            for (int i = 0; i < 30; i++) yield return null;
+            yield return Capture("acampamento-noite.png");
+
+            GameUI.Instance.SendMessage("OpenSubmenu", "defesa");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("acampamento-faixa.png");
+        }
+
         /// <summary>Defence A: the same command strip in calm and when scouts report a raid.</summary>
         [UnityTest, Timeout(600000)]
         public IEnumerator DefenseMenu()
