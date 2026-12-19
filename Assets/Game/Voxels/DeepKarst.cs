@@ -23,7 +23,10 @@ namespace Hearth.Voxels
         public const float FissureReach = 300f;
         /// <summary>Salões profundos vizinhos até esta distância se ligam por túnel.</summary>
         public const float DeepLinkReach = 350f;
-        public const float FissureRadiusMin = 2f, FissureRadiusMax = 3f;
+        public const float FissureRadiusMin = 2.5f, FissureRadiusMax = 3f;
+        /// <summary>Altura do túnel no meio: subir um degrau de 2 pede 5 de ar sobre o chão (corpo
+        /// de 3 e a subida), e isso tem de valer numa faixa larga, não só no eixo.</summary>
+        public const int TunnelHeightMin = 6, TunnelHeightMax = 8;
         /// <summary>A fenda nunca sobe mais que isto por bloco andado (degraus de 2 a cada 2 blocos ou mais).</summary>
         public const float FissureSlope = 0.85f;
 
@@ -436,7 +439,7 @@ namespace Hearth.Voxels
                     var t = new DeepTunnel
                     {
                         A = a.Centre, B = b.Centre, FloorA = a.Floor + 1, FloorB = b.Floor + 1,
-                        Radius = random.NextFloat(2.4f, 3.2f), Height = random.NextInt(4, 7),
+                        Radius = random.NextFloat(2.5f, 3.2f), Height = random.NextInt(DeepRules.TunnelHeightMin, DeepRules.TunnelHeightMax + 1),
                         HallA = i, HallB = nearest,
                     };
                     float len = math.distance(t.A, t.B);
@@ -461,7 +464,7 @@ namespace Hearth.Voxels
                     var t = new DeepTunnel
                     {
                         A = a.Centre, B = b.Centre, FloorA = a.Floor + 1, FloorB = b.Floor + 1,
-                        Radius = random.NextFloat(2.4f, 3.2f), Height = random.NextInt(4, 7),
+                        Radius = random.NextFloat(2.5f, 3.2f), Height = random.NextInt(DeepRules.TunnelHeightMin, DeepRules.TunnelHeightMax + 1),
                         HallA = i, HallB = nearest,
                     };
                     if (math.abs(t.FloorB - t.FloorA) > math.distance(t.A, t.B) * DeepRules.FissureSlope) continue;
@@ -578,7 +581,7 @@ namespace Hearth.Voxels
                 float2 across = chord < 1f ? new float2(-dir.y, dir.x) : new float2(-(down - up).y, (down - up).x) / chord;
                 float bend = math.sqrt(math.max(0f, need * need * 0.25f - half * half));
                 float radius = random.NextFloat(DeepRules.FissureRadiusMin, DeepRules.FissureRadiusMax);
-                int height = random.NextInt(4, 7);
+                int height = random.NextInt(DeepRules.TunnelHeightMin, DeepRules.TunnelHeightMax + 1);
                 for (int side = 0; side < 2; side++)
                 {
                     float2 mid = (up + down) * 0.5f + across * bend * (side == 0 ? 1f : -1f);

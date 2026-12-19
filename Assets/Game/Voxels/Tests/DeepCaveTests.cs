@@ -290,10 +290,11 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(deep.Caves.Light.InTheDark(em, ref w, v), "com a vela, no claro");
 
             // Sem vela no estoque: entra assim mesmo, e no escuro o trabalho anda 30% mais devagar.
-            Entity other = ColonySetup.SpawnVillager(em, "Outro", deep.DarkSpot(skip: 6), Profession.Worker, 4);
-            Rest(em, other);
-            deep.Tick(8);
             em.RemoveComponent<Candle>(v);
+            deep.RunVillagers = false;
+            deep.Tick(2);
+            Entity other = ColonySetup.SpawnVillager(em, "Outro", deep.DarkSpot(), Profession.Worker, 4);
+            Rest(em, other);
             deep.Caves.Light.Refresh(em, deep.Now, force: true);
             w = deep.Reader;
             Assert.IsTrue(deep.Caves.Light.InTheDark(em, ref w, other), "sem vela, no escuro");
