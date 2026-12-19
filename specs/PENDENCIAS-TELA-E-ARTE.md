@@ -20,6 +20,11 @@ O que cada lote implementado deixou esperando o Felipe: telas que pedem mockup c
 | BASE-3 assentamentos | Filtro por lugar na lista de moradores | Nada |
 | BASE-3 assentamentos | Avisos e diário dizendo o lugar | Nada |
 | H1-1 acampamento | Ficha do acampamento (clicar nele ou numa estrutura) | Uma linha na faixa de Defesa |
+| H3-4 vivência | Ficha redesenhada: personalidade, linhagem, títulos e méritos, marcas lado a lado; parceiro, pais, filhos e amigos com rosto, clicáveis | Sobrenome junto do nome; linhas de texto "Títulos" e "Marcas" com o efeito e "Amigos" com os nomes na ficha atual; "(forte)" na linhagem |
+| H3-4 família | Árvore da família (vivos e mortos, rosto, ofício, marcas) | Nada (os dados estão em `VillagerLife` e no livro `RecordEntry`) |
+| H3-4 família | Agrupar por família na lista de moradores | Só o sobrenome no nome |
+| H3-4 vivência | Escolher qual marca sai, ao ganhar a quarta (com pausa) | A quarta não entra e o diário avisa; `Marks.Replace` pronto |
+| H3-4 família | Livro da vila (os mortos em ordem, com a causa) | Nada (dados no livro) |
 
 ## Arte provisória
 
@@ -31,6 +36,7 @@ O que cada lote implementado deixou esperando o Felipe: telas que pedem mockup c
 | H2-5 doença | Ícone e pensamento de febre | O balão de resfriado serve para as duas |
 | H1-1 acampamento | Totem, fogueira, depósito, jaula, tendas, estacas | Blocos de tora e pedra (totem: 3 toras; jaula: 4 postes; tenda: 3 toras) |
 | BASE-2 viagem | Ícone de "em viagem" | Usa o ícone de mapa que já existia |
+| H3-4 vivência | Ícones de cada marca e cada título (pixel art, quadrado) | Só texto na ficha |
 
 ## Para olhar com calma
 
