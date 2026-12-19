@@ -190,7 +190,7 @@ namespace Hearth.Client
         string CartLine(Entity e, in Outpost p, out bool alert)
         {
             EntityManager em = Em;
-            alert = p.AmbushUntil > 0 || p.RouteBlocked || p.SiteBlocked;
+            alert = Ambushes.MeetingOf(em, p.Cart) != Entity.Null || p.RouteBlocked || p.SiteBlocked;
             if (p.Phase == OutpostPhase.Loading) return "o grupo carrega a carroça na vila";
             if (p.Phase == OutpostPhase.Travelling)
             {
@@ -456,8 +456,14 @@ namespace Hearth.Client
                     load.Add(Cozy.Space(6));
                 }
                 if (load.childCount > 0) column.Add(load);
-                if (p.AmbushUntil > 0) column.Add(RescueCart(p.CartCell));
-                if (p.LostCargo > 0) column.Add(Cozy.Chip($"{p.LostCargo} itens saqueados", Cozy.ChipKind.Bad));
+                // H2-3: a escolta; em encontro na estrada, mandar ajuda.
+                column.Add(EscortRow(p.Cart));
+                Entity meeting = Ambushes.MeetingOf(em, p.Cart);
+                if (meeting != Entity.Null)
+                {
+                    column.Add(Cozy.Chip("emboscada na estrada", Cozy.ChipKind.Alarm));
+                    column.Add(HelpRow(em.GetComponentData<TravelMeeting>(meeting).Cell));
+                }
             }
 
             var actions = Cozy.Row(8);
@@ -531,17 +537,6 @@ namespace Hearth.Client
             if (blocked != null) { go.SetEnabled(false); go.style.opacity = 0.5f; go.tooltip = blocked + (notes.Count > 0 ? "\n" + string.Join("\n", notes) : ""); }
             return go;
         }
-
-        Button RescueCart(int3 cell) => Cozy.Button("Enviar ajuda", () =>
-        {
-            Entity who = RoadFight.SendHelp(Em, cell);
-            if (who == Entity.Null)
-            {
-                ColonyLog.Post(Em, "Nenhum combatente disponível.", MessageKind.Work, cell);
-                return;
-            }
-            ShowOutpostLocation(cell);
-        }, Cozy.Sage, 11f);
 
         void ShowOutpostLocation(int3 cell)
         {

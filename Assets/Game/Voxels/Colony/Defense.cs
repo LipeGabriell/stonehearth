@@ -314,8 +314,6 @@ namespace Hearth.Village
 
         public static float RaiderAttack(RaiderKind k) => k == RaiderKind.Chief ? 3f : k == RaiderKind.Captor ? 1.5f : 2f;
         public static float RaiderDefense(RaiderKind k) => k == RaiderKind.Chief ? 2f : k == RaiderKind.Captor ? 1.5f : 1f;
-        /// <summary>The orc that waylays a cart is a lone straggler: the road fight keeps its own measure.</summary>
-        public const float AmbushHealth = 10f;
         public static float RaiderHealth(RaiderKind k) => k == RaiderKind.Chief ? 60f : k == RaiderKind.Captor ? 30f : 24f;
 
         /// <summary>Is there a clear line from a fighter's eyes to a raider's chest? Walls, ground and
@@ -432,7 +430,8 @@ namespace Hearth.Village
             {
                 All = new[] { ComponentType.ReadOnly<Raider>() },
                 None = new[] { ComponentType.ReadOnly<OrcPatrol>(), ComponentType.ReadOnly<OnJourney>(), ComponentType.ReadOnly<AtCamp>(),
-                    ComponentType.ReadOnly<OrcScout>(), ComponentType.ReadOnly<PostRaider>(), ComponentType.ReadOnly<OrcGarrison>() },
+                    ComponentType.ReadOnly<OrcScout>(), ComponentType.ReadOnly<PostRaider>(), ComponentType.ReadOnly<OrcGarrison>(),
+                    ComponentType.ReadOnly<RoadBand>() }, // H2-3: nem o bando de estrada
             });
             return !q.IsEmpty;
         }
@@ -440,7 +439,8 @@ namespace Hearth.Village
         /// <summary>An orc that is no raid on the village: a patrol, the scout, one on the road, one at the camp.</summary>
         public static bool AwayFromTheVillage(EntityManager em, Entity orc) =>
             em.HasComponent<OrcPatrol>(orc) || em.HasComponent<OrcScout>(orc) || em.HasComponent<OnJourney>(orc) || em.HasComponent<AtCamp>(orc)
-            || em.HasComponent<PostRaider>(orc) || em.HasComponent<OrcGarrison>(orc);
+            || em.HasComponent<PostRaider>(orc) || em.HasComponent<OrcGarrison>(orc)
+            || em.HasComponent<RoadBand>(orc); // H2-3: o bando de estrada
 
         /// <summary>O ponto de reunião de um assentamento: o da vila (o marcado, ou o estandarte); o
         /// de um posto é o marco dele (H2-4, BASE-3).</summary>
@@ -491,6 +491,8 @@ namespace Hearth.Village
         public static void KnockDown(EntityManager em, Entity v, double now)
         {
             if (em.HasComponent<KnockedOut>(v) || em.HasComponent<Captive>(v)) return;
+            if (em.HasComponent<NeighbourFolk>(v)) { NeighbourCaravans.Fell(em, v); return; } // H2-3: o de fora não fica caído
+
             em.AddComponentData(v, new KnockedOut { DiesAt = now + Combat.BleedOutDays * WorldTime.DayLength });
             Alchemy.DropCarried(em, v, em.GetComponentData<VillagerBody>(v).Feet); // H4-2: a dose que levava fica no chão
             Militia.Drop(em, v, em.GetComponentData<VillagerBody>(v).Feet); // H2-6: a arma de milícia também
@@ -1296,6 +1298,7 @@ namespace Hearth.Village
             using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcScout>())) out_ += q.CalculateEntityCount();
             // A guarnição de um posto tomado também (H2-4).
             using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcGarrison>())) out_ += q.CalculateEntityCount();
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<RoadBand>())) out_ += q.CalculateEntityCount(); // H2-3
             int want = math.max(0, camp.Warriors - out_);
             if (home > want && spare != Entity.Null) em.DestroyEntity(spare); // one at a time
             else if (home < want) Settle(camp, RaiderKind.Raider, ref world);
@@ -1421,7 +1424,8 @@ namespace Hearth.Village
                 foreach (Entity v in all)
                 {
                     Villager villager = em.GetComponentData<Villager>(v);
-                    if (villager.IsTrader || em.HasComponent<Away>(v) || em.HasComponent<Captive>(v) || em.HasComponent<Travelling>(v)) continue;
+                    // H2-3: os de fora da caravana vizinha lutam e apanham como os da vila.
+                    if ((villager.IsTrader && !em.HasComponent<NeighbourFolk>(v)) || em.HasComponent<Away>(v) || em.HasComponent<Captive>(v) || em.HasComponent<Travelling>(v)) continue;
                     float3 at = em.GetComponentData<VillagerBody>(v).Position;
                     if (em.HasComponent<KnockedOut>(v)) { _fallen.Add((v, at)); continue; }
                     _standing.Add((v, at));
@@ -1620,6 +1624,8 @@ namespace Hearth.Village
                     PatrolWalk(e, ref r, colony, dt, now, ref world);
                 else if (em.HasComponent<OrcScout>(e))
                     ScoutWalk(e, ref r, dt, now, ref world);
+                else if (em.HasComponent<RoadBand>(e))
+                    RoadBandWalk(e, ref r, dt, now, ref world); // H2-3: o bando de estrada
                 else if (em.HasComponent<AtCamp>(e))
                 {
                     if (!DefendCamp(e, ref r, dt, now, ref world)) CampWalk(e, ref r, colony, dt, now, ref world);

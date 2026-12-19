@@ -7,17 +7,18 @@ using Unity.Mathematics;
 
 namespace Hearth.Village
 {
+    /// <summary>
+    /// A caravana de uma vila vizinha a caminho (H2-3): ela é um grupo de viagem da facção Vizinho
+    /// (NeighbourCaravans); aqui fica só que ela existe e onde chegou.
+    /// </summary>
     [System.Serializable]
     public struct VisitingCart
     {
-        public bool Active, Passed, Blocked;
-        public float Progress, Guard;
-        public double LastTravel, AmbushUntil;
+        public bool Active;
+        /// <summary>Chegou à área da vila: o comerciante entra em Cell.</summary>
+        public bool Arrived;
         public int3 Cell;
-        public RoadFight Fight;
     }
-
-    public struct VisitingStep : IBufferElementData { public OutpostRoad Step; }
 
     /// <summary>
     /// A neighbouring town, with an abstract economy and buildings streamed into the terrain: it grows with its
@@ -47,9 +48,7 @@ namespace Hearth.Village
         public int RequestReward;
         public double RequestUntil;
         public double DeliveryAt;
-        public bool OnRoad, RouteReady, RoadBlocked, PassedPatrol;
-        public double AmbushUntil;
-        public RoadFight Fight;
+        public bool OnRoad, RouteReady, RoadBlocked;
         public int3 CartCell;
         public float RoadProgress;
         public double LastTravel;
@@ -358,9 +357,6 @@ namespace Hearth.Village
             t = em.GetComponentData<Town>(town);
             t.OnRoad = true;
             t.DeliveryAt = 0;
-            t.PassedPatrol = false;
-            t.AmbushUntil = 0;
-            t.Fight = default;
             t.RoadBlocked = false;
             t.BlockedSince = 0;
             t.CartCell = em.GetComponentData<Cart>(cart).Cell;
@@ -421,8 +417,6 @@ namespace Hearth.Village
             t.OnRoad = false;
             t.RoadBlocked = false;
             t.BlockedSince = 0;
-            t.AmbushUntil = 0;
-            t.PassedPatrol = false;
             em.SetComponentData(town, t);
         }
 
@@ -629,7 +623,6 @@ namespace Hearth.Village
         protected override void OnCreate()
         {
             _towns = GetEntityQuery(typeof(Town));
-            _caravans = GetEntityQuery(typeof(Town), typeof(OutpostRoad));
             _villagers = GetEntityQuery(typeof(Villager));
             RequireForUpdate<ColonyBanner>();
             RequireForUpdate<VoxelWorldConfig>();
@@ -643,12 +636,6 @@ namespace Hearth.Village
             Trade.s_coast = ColonyOrigin.Of(em) == ColonySetup.Origin.Coast;
             if (!em.HasComponent<PendingImmigrant>(colony)) em.AddComponent<PendingImmigrant>(colony);
             if (_towns.IsEmpty) CreateTowns(now);
-            if (SystemAPI.HasSingleton<VoxelWorldState>() && SystemAPI.HasSingleton<BlockRegistry>())
-            {
-                var state = SystemAPI.GetSingletonEntity<VoxelWorldState>();
-                if (!em.HasBuffer<TradeRoadEdit>(state)) em.AddBuffer<TradeRoadEdit>(state);
-            }
-            AdvanceCaravans(now);
 
             bool survey = now >= _nextSurvey && SystemAPI.HasSingleton<VoxelWorldState>();
             if (survey) _nextSurvey = now + 2;
@@ -693,17 +680,13 @@ namespace Hearth.Village
                 }
                 if (t.Visitor.Active || ((t.Trader == Entity.Null || !em.Exists(t.Trader)) && now >= t.NextTrader && t.Relation > -0.5f))
                 {
-                    if (!t.Visitor.Active && t.RouteReady && em.HasBuffer<OutpostRoad>(e))
+                    if (!t.Visitor.Active && t.RouteReady && em.HasBuffer<OutpostRoad>(e) && NeighbourCaravans.Send(em, e, now))
                     {
-                        if (!em.HasBuffer<VisitingStep>(e)) em.AddBuffer<VisitingStep>(e);
-                        var incoming = em.GetBuffer<VisitingStep>(e);
-                        incoming.Clear();
-                        var route = em.GetBuffer<OutpostRoad>(e);
-                        for (int j=route.Length-1;j>=0;j--) incoming.Add(new VisitingStep { Step = route[j] });
-                        t.Visitor = new VisitingCart { Active=true, Guard=1, Cell=incoming[0].Step.Cell, LastTravel=now };
-                        ColonyLog.Post(em,$"Uma caravana saiu de {t.Name} com escolta.",MessageKind.Trade,t.Visitor.Cell);
+                        // H2-3: a caravana é um grupo de viagem (o mercador e os guardas, facção Vizinho).
+                        t = em.GetComponentData<Town>(e);
+                        t.Visitor = new VisitingCart { Active = true, Cell = em.GetBuffer<OutpostRoad>(e)[em.GetBuffer<OutpostRoad>(e).Length - 1].Cell };
                     }
-                    else if (!t.Visitor.Active && !t.RouteReady)
+                    else if (!t.Visitor.Active)
                     {
                         // H2-2: sem rota de carroça entre as vilas, o mascate vem a pé, sem carroça.
                         int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
@@ -714,16 +697,27 @@ namespace Hearth.Village
                         }
                         else t.NextTrader = now + WorldTime.DayLength * 0.25;
                     }
-                    if (t.Visitor.Active && !t.Visitor.Blocked && t.Visitor.AmbushUntil == 0 &&
-                        math.cmax(math.abs(t.Visitor.Cell.xz - em.GetComponentData<ColonyBanner>(colony).Cell.xz)) <= 6)
+                    if (t.Visitor.Active && t.Visitor.Arrived)
                     {
+                        // A caravana chegou à área da vila: o comerciante entra ali, como antes.
                         var reader = VoxelReader.Create(em);
-                        if (Nav.IsStandable(ref reader,t.Visitor.Cell))
-                        {
-                            t.Trader = SendTrader(e,t,now,t.Visitor.Cell);
-                            t.Visitor = default;
-                            em.GetBuffer<VisitingStep>(e).Clear();
-                        }
+                        int3 cell = t.Visitor.Cell;
+                        if (!Nav.IsStandable(ref reader, cell) && Nav.TryStandNear(ref reader, cell.xz, cell.y, 4, out int3 near)) cell = near;
+                        t.Trader = SendTrader(e, t, now, cell);
+                        t.Visitor = default;
+                    }
+                    else if (t.Visitor.Active && NeighbourCaravans.GroupOf(em, e) == Entity.Null)
+                    {
+                        // H2-3: a caravana não chegou (perdeu a luta na estrada): a visita é cancelada e a próxima vem 1 dia depois.
+                        ColonyLog.Post(em, $"A caravana de {t.Name} não chegou. A visita foi cancelada.", MessageKind.Danger, t.Visitor.Cell);
+                        t.Visitor = default;
+                        t.NextTrader = now + WorldTime.DayLength;
+                    }
+                    else if (t.Visitor.Active)
+                    {
+                        Entity g = NeighbourCaravans.GroupOf(em, e);
+                        DynamicBuffer<TravelStep> steps = em.GetBuffer<TravelStep>(g, true);
+                        if (steps.Length > 0) t.Visitor.Cell = steps[math.clamp((int)em.GetComponentData<TravelGroup>(g).Progress, 0, steps.Length - 1)].Cell;
                     }
                     if (t.Trader != Entity.Null && em.Exists(t.Trader))
                     {
@@ -792,121 +786,6 @@ namespace Hearth.Village
             em.SetComponentData(v, new VillagerNeeds { Food = 1f, Energy = 1f, Mood = 1f, Health = 1f });
             ColonyLog.Post(em, $"Um viajante, {em.GetComponentData<Villager>(v).Name}, está passando pela vila.", MessageKind.Trade, start, v);
             return v;
-        }
-
-        public int RouteSearches { get; private set; }
-        public double SearchMilliseconds { get; private set; }
-        double _nextCaravanTick;
-        EntityQuery _caravans;
-
-        /// <summary>
-        /// A caravana de uma vila vizinha (H2-2) vem pela rota de carroça que a nossa primeira entrega
-        /// abriu, no passo de cada trecho (CartRules), e não abre caminho: um trecho que deixou de
-        /// passar faz a rota ser buscada de novo dali (sem abrir degrau); sem rota, ela espera.
-        /// </summary>
-        void Visit(EntityManager em, Entity e, Entity colony, ref Town t, double now,
-            in CartSurface surface, NativeHashSet<int2> changed)
-        {
-            ref var cart = ref t.Visitor;
-            var road = em.GetBuffer<VisitingStep>(e).Reinterpret<OutpostRoad>();
-            double elapsed = now - cart.LastTravel;
-            cart.LastTravel = now;
-            if (!cart.Passed && (cart.AmbushUntil > 0 || RoadFight.Dangerous(em,colony,cart.Cell)))
-            {
-                if (cart.Fight.Repelled(em,cart.Cell,Entity.Null,now,ref cart.AmbushUntil,true,ref cart.Guard))
-                {
-                    cart.Passed = true;
-                    cart.AmbushUntil = 0;
-                    t.Relation = math.min(1f,t.Relation + 0.03f);
-                }
-                else if (now >= cart.AmbushUntil)
-                {
-                    ColonyLog.Post(em,$"A caravana de {t.Name} perdeu a carga. A visita foi cancelada.",MessageKind.Danger,cart.Cell);
-                    cart = default;
-                    road.Clear();
-                    t.NextTrader = now + WorldTime.DayLength;
-                }
-                return;
-            }
-            if (cart.Blocked && changed.IsEmpty) return;
-            float time = (float)math.max(0.0, elapsed);
-            float progress = cart.Progress;
-            while (time > 0f && progress < road.Length - 1)
-            {
-                int i = (int)progress;
-                int kind = surface.CartStep(road[i].Cell, road[i + 1].Cell);
-                if (kind == CartSurface.CartNone || kind == CartSurface.CartOpen)
-                {
-                    // Um trecho que não passa mais: outra rota daqui, sem abrir degrau.
-                    int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
-                    using var requests = new NativeArray<CartRouteRequest>(1, Allocator.TempJob);
-                    var input = requests;
-                    using var paths = new NativeArray<int3>(CartRouteJob.MaxRoute, Allocator.TempJob);
-                    using var lengths = new NativeArray<int>(1, Allocator.TempJob);
-                    input[0] = new CartRouteRequest { Start = road[i].Cell, End = banner, Cart = true, Shut = true,
-                        CartStepMs = (int)(1000f / CartRules.RoadSpeed) };
-                    RouteSearches++;
-                    new CartRouteJob { Surface = surface, Requests = input, Paths = paths, Lengths = lengths }.Schedule(1, 1).Complete();
-                    if (lengths[0] < 2)
-                    {
-                        if (!cart.Blocked) ColonyLog.Post(em,$"A caravana de {t.Name} está sem passagem.",MessageKind.Trade,cart.Cell);
-                        cart.Blocked = true;
-                        cart.Progress = i;
-                        cart.Cell = road[i].Cell;
-                        return;
-                    }
-                    road.Clear();
-                    for (int k = 0; k < lengths[0]; k++) road.Add(new OutpostRoad { Cell = paths[k] });
-                    cart.Progress = 0;
-                    cart.Blocked = false;
-                    cart.Cell = road[0].Cell;
-                    return;
-                }
-                float seconds = surface.CartSeconds(road[i].Cell, road[i + 1].Cell, kind);
-                float left = (i + 1 - progress) * seconds;
-                if (time < left) { progress += time / seconds; time = 0f; break; }
-                time -= left;
-                progress = i + 1;
-            }
-            cart.Blocked = false;
-            cart.Progress = progress;
-            cart.Cell = road[math.clamp((int)progress, 0, road.Length - 1)].Cell;
-        }
-
-        /// <summary>As caravanas vizinhas na estrada (a nossa carroça de entrega é um grupo de viagem: TravelSystem e CartSystem).</summary>
-        void AdvanceCaravans(double now)
-        {
-            if (_caravans.IsEmpty || !SystemAPI.HasSingleton<BlockRegistry>() || !SystemAPI.HasSingleton<VoxelWorldState>()) return;
-            var changes = SystemAPI.GetSingletonBuffer<TradeRoadEdit>();
-            if (now < _nextCaravanTick && changes.Length == 0) return;
-            _nextCaravanTick = now + 0.25;
-            var em = EntityManager;
-            using var towns = _caravans.ToEntityArray(Allocator.Temp);
-            using var changed = new NativeHashSet<int2>(math.max(1,changes.Length), Allocator.Temp);
-            foreach (var edit in changes) changed.Add(edit.Cell.xz);
-            changes.Clear();
-            bool any = false;
-            foreach (Entity e in towns) any |= em.GetComponentData<Town>(e).Visitor.Active;
-            if (!any) return;
-            em.CompleteAllTrackedJobs();
-            var world = SystemAPI.GetSingleton<VoxelWorldState>();
-            var surface = new CartSurface
-            {
-                Config = SystemAPI.GetSingleton<VoxelWorldConfig>(), Map = SystemAPI.GetSingleton<WorldMapData>().Map,
-                Blocks = SystemAPI.GetSingleton<BlockRegistry>().Value, Edits = world.Deltas,
-                Loaded = world.LoadedSubchunks, WaterKept = world.WaterKept,
-                Cells = SystemAPI.GetBufferLookup<VoxelCell>(true), Water = SystemAPI.GetBufferLookup<WaterCell>(true)
-            };
-            Entity colony = SystemAPI.GetSingletonEntity<ColonyBanner>();
-            foreach (Entity e in towns)
-            {
-                Town t = em.GetComponentData<Town>(e);
-                if (!t.Visitor.Active) continue;
-                long started = System.Diagnostics.Stopwatch.GetTimestamp();
-                Visit(em,e,colony,ref t,now,surface,changed);
-                SearchMilliseconds += (System.Diagnostics.Stopwatch.GetTimestamp()-started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-                em.SetComponentData(e,t);
-            }
         }
 
         void CreateTowns(double now)

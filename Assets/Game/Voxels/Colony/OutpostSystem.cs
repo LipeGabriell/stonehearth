@@ -746,16 +746,9 @@ namespace Hearth.Village
             Cart c = em.GetComponentData<Cart>(cart);
             p.CartCell = c.Cell;
             p.LastTravel = now;
-            // Orcs na estrada param a carroça, ande ela ou não (a escolta e quem estiver perto lutam).
-            Threat(e, now, ref p);
+            // Orcs na estrada: a emboscada é um encontro do grupo da carroça (H2-3, TravelSystem).
             if (c.Group != Entity.Null && em.Exists(c.Group) && em.HasComponent<TravelGroup>(c.Group))
             {
-                if (p.AmbushUntil > 0 && em.HasComponent<TravelCart>(c.Group))
-                {
-                    TravelCart tc = em.GetComponentData<TravelCart>(c.Group);
-                    tc.HoldUntil = now + Step * 2;
-                    em.SetComponentData(c.Group, tc);
-                }
                 TravelGroup t = em.GetComponentData<TravelGroup>(c.Group);
                 p.RouteBlocked = t.Blocked;
                 p.Progress = t.Progress;
@@ -771,7 +764,6 @@ namespace Hearth.Village
                 if (Near(arrived.Cell, target))
                 {
                     em.GetBuffer<OutpostRoad>(e).Clear();
-                    p.PassedPatrol = false;
                     p.RouteBlocked = false;
                     p.BlockedSince = 0;
                     p.Leg = CartLeg.Unloading;
@@ -789,19 +781,11 @@ namespace Hearth.Village
                 }
                 // Parada no caminho (o condutor caiu): fica ali; alguém vem buscá-la (CartSystem).
             }
-            if (now < p.NextRoute || p.AmbushUntil > 0) { Set(e, p); return; }
+            if (now < p.NextRoute) { Set(e, p); return; }
             p.NextRoute = now + OutpostRules.RetryRoute;
             Set(e, p);
-            var others = new List<Entity>();
-            if (p.Escort != Entity.Null && Carts.CanDrive(em, p.Escort)
-                && math.distance(em.GetComponentData<VillagerBody>(p.Escort).Position, VillagerBody.Centre(c.Cell)) <= CartRules.DriverReach)
-                others.Add(p.Escort);
-            if (others.Count > 0)
-            {
-                Entity driver = Carts.PickDriver(em, cart, others, out _);
-                if (driver != Entity.Null) others.Insert(0, driver);
-            }
-            if (Carts.Go(em, cart, target, others, e, TravelErrand.None, Outposts.Name(em, e), out _, out string why))
+            // A escolta da carroça (H2-3) vai junto: Carts.Go a acrescenta.
+            if (Carts.Go(em, cart, target, null, e, TravelErrand.None, Outposts.Name(em, e), out _, out string why))
             {
                 p = Get(e);
                 p.RouteBlocked = false;
@@ -848,51 +832,6 @@ namespace Hearth.Village
             p.Trip = (byte)(p.CartAt == CartEnd.Post ? 1 : 2);
             p.NextRoute = now;
             ColonyLog.Post(EntityManager, "A carroça do posto ficou um dia sem caminho e volta com a carga.", MessageKind.Danger, p.CartCell);
-        }
-
-        // One encounter per leg. The deadline and the outcome survive saving and rerouting.
-        void Threat(Entity e, double now, ref Outpost p)
-        {
-            EntityManager em = EntityManager;
-            Entity colony = Colony.Ensure(em);
-            if (!em.HasComponent<OrcCamp>(colony) || em.GetComponentData<OrcCamp>(colony).Cleared ||
-                (em.HasComponent<DefenseRules>(colony) && em.GetComponentData<DefenseRules>(colony).Difficulty == Difficulty.Peaceful))
-            {
-                p.AmbushUntil = 0;
-                return;
-            }
-            OrcCamp camp = em.GetComponentData<OrcCamp>(colony);
-            if (!camp.Built || math.distancesq((float2)p.CartCell.xz, camp.Location) > 12 * 12)
-            {
-                p.AmbushUntil = 0;
-                return;
-            }
-            if (p.PassedPatrol) return;
-            int cargo = CargoCount(e);
-            if (cargo == 0) return;
-            if (p.Fight.Repelled(em, p.CartCell, p.Escort, now, ref p.AmbushUntil))
-            {
-                p.AmbushUntil = 0;
-                p.PassedPatrol = true;
-                return;
-            }
-            if (now < p.AmbushUntil) return;
-            // Lost: half the load, taken from the first goods in the cart.
-            int lost = (cargo + 1) / 2, left = lost;
-            DynamicBuffer<OutpostCargo> goods = em.GetBuffer<OutpostCargo>(e);
-            for (int i = 0; i < goods.Length && left > 0; i++)
-            {
-                OutpostCargo g = goods[i];
-                int n = math.min(left, g.Count);
-                g.Count -= n;
-                left -= n;
-                goods[i] = g;
-            }
-            for (int i = goods.Length - 1; i >= 0; i--) if (goods[i].Count <= 0) goods.RemoveAt(i);
-            p.LostCargo += lost;
-            p.AmbushUntil = 0;
-            p.PassedPatrol = true;
-            ColonyLog.Post(em, $"Os orcs saquearam a carroça. Perdas na viagem: {lost} de {cargo}.", MessageKind.Danger, p.CartCell);
         }
     }
 }

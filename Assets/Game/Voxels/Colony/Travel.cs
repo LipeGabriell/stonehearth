@@ -23,8 +23,10 @@ namespace Hearth.Village
     /// (Assault, H1-3) and come home from it (Home); an orc band goes to raid the village (Raid)
     /// and its orcs come home to the camp (Return); a cart takes a delivery to a neighbour (Deliver)
     /// and a works crew goes to build a ramp, bridge or road (Works), H2-2; an expedition goes out to
-    /// explore and comes back (Expedition, H2-6).</summary>
-    public enum TravelErrand : byte { None, Assault, Raid, Return, Home, Deliver, Works, Expedition }
+    /// explore and comes back (Expedition, H2-6). H2-3: o bando de estrada
+    /// vai ficar de tocaia num trecho (Ambush), lutadores vão em ajuda a um encontro (Help), e a
+    /// caravana de uma vila vizinha vem visitar (Visit).</summary>
+    public enum TravelErrand : byte { None, Assault, Raid, Return, Home, Deliver, Works, Expedition, Ambush, Help, Visit }
 
     /// <summary>Where a member is: walking (in the world) to where the group joins the road, on
     /// the road (no body in the world), or walking on its own again (arrived, or at a meeting).</summary>
@@ -306,18 +308,22 @@ namespace Hearth.Village
                 return true;
             }
             if (t.State != TravelState.Meeting || !em.Exists(t.Meeting)) return false;
-            TravelMeeting meeting = em.GetComponentData<TravelMeeting>(t.Meeting);
-            Entity foe = meeting.A == group ? meeting.B : meeting.A;
-            if (!em.Exists(foe) || !em.HasBuffer<TravelMember>(foe)) return true;
+            // Os inimigos de todos os lados do encontro (H2-3: pode haver mais de dois grupos).
+            var sides = new List<Entity>();
+            Ambushes.Sides(em, t.Meeting, sides);
             float best = TravelRules.QuietReach;
-            foreach (TravelMember m in em.GetBuffer<TravelMember>(foe, true))
+            foreach (Entity foe in sides)
             {
-                if (!Standing(em, m.Member) || !em.HasComponent<VillagerBody>(m.Member)) continue;
-                float3 p = em.GetComponentData<VillagerBody>(m.Member).Position;
-                float d = math.distance(p, at);
-                if (d >= best) continue;
-                best = d;
-                goal = em.GetComponentData<VillagerBody>(m.Member).Feet;
+                if (foe == group || !TravelRules.Enemies(t.Faction, em.GetComponentData<TravelGroup>(foe).Faction)) continue;
+                foreach (TravelMember m in em.GetBuffer<TravelMember>(foe, true))
+                {
+                    if (!Standing(em, m.Member) || !em.HasComponent<VillagerBody>(m.Member)) continue;
+                    float3 p = em.GetComponentData<VillagerBody>(m.Member).Position;
+                    float d = math.distance(p, at);
+                    if (d >= best) continue;
+                    best = d;
+                    goal = em.GetComponentData<VillagerBody>(m.Member).Feet;
+                }
             }
             return true;
         }
@@ -411,6 +417,13 @@ namespace Hearth.Village
             public bool opening;
             public double holdUntil;
             public List<int> works = new List<int>();
+            /// <summary>H2-3: o condutor (número do morador; 0 nenhum) e, no bando de estrada, o ponto de tocaia,
+            /// desde quando espera, as pilhas levadas e se o encontro já começou.</summary>
+            public int driver;
+            public bool ambush, ambushMet;
+            public GameSave.V3 ambushSpot;
+            public double ambushSince;
+            public int ambushTaken;
         }
 
         /// <summary>Every travelling group. Orcs are referred to by their place among the raiders as the save lists them.</summary>
@@ -418,9 +431,12 @@ namespace Hearth.Village
         {
             var list = new List<GroupSave>();
             using var q = em.CreateEntityQuery(typeof(TravelGroup));
-            using var groups = q.ToEntityArray(Allocator.Temp);
+            using var all = q.ToEntityArray(Allocator.Temp);
+            // A caravana vizinha (H2-3) é salva à parte, com seus personagens (Ambushes).
+            var groups = new List<Entity>();
+            foreach (Entity g in all) if (!em.HasComponent<NeighbourCaravan>(g)) groups.Add(g);
             var index = new Dictionary<Entity, int>();
-            for (int i = 0; i < groups.Length; i++) index[groups[i]] = i;
+            for (int i = 0; i < groups.Count; i++) index[groups[i]] = i;
             foreach (Entity g in groups)
             {
                 TravelGroup t = em.GetComponentData<TravelGroup>(g);
@@ -441,6 +457,16 @@ namespace Hearth.Village
                     dto.cartWork = tc.Work;
                     dto.opening = tc.Opening;
                     dto.holdUntil = tc.HoldUntil;
+                    dto.driver = tc.Driver != Entity.Null && em.Exists(tc.Driver) && em.HasComponent<Villager>(tc.Driver) ? em.GetComponentData<Villager>(tc.Driver).Id : 0;
+                }
+                if (em.HasComponent<RoadAmbush>(g))
+                {
+                    RoadAmbush a = em.GetComponentData<RoadAmbush>(g);
+                    dto.ambush = true;
+                    dto.ambushSpot = new GameSave.V3(a.Spot);
+                    dto.ambushSince = a.WaitSince;
+                    dto.ambushTaken = a.Taken;
+                    dto.ambushMet = a.Met;
                 }
                 if (em.HasBuffer<CrewJob>(g))
                     foreach (CrewJob j in em.GetBuffer<CrewJob>(g)) if (em.Exists(j.Work) && em.HasComponent<RoadWork>(j.Work)) dto.works.Add(em.GetComponentData<RoadWork>(j.Work).Id);
@@ -459,8 +485,11 @@ namespace Hearth.Village
                     dto.meetingReady = meeting.Ready;
                     dto.meetingCell = new GameSave.V3(meeting.Cell);
                     dto.quietSince = meeting.QuietSince;
+                    // A outra ponta; os outros lados (H2-3) apontam para A e entram no mesmo encontro.
                     Entity other = meeting.A == g ? meeting.B : meeting.A;
-                    dto.meetingWith = index.TryGetValue(other, out int at) ? at : -1;
+                    if (meeting.A != g && meeting.B != g) other = meeting.A;
+                    if (!index.ContainsKey(other)) other = meeting.A != g && index.ContainsKey(meeting.A) ? meeting.A : meeting.B != g && index.ContainsKey(meeting.B) ? meeting.B : Entity.Null;
+                    dto.meetingWith = other != Entity.Null && index.TryGetValue(other, out int at) ? at : -1;
                 }
                 list.Add(dto);
             }
@@ -495,7 +524,7 @@ namespace Hearth.Village
                     em.AddComponentData(g, new TravelCart
                     {
                         Cart = cart, Owner = TravelSystem.FindOwner(em, dto.ownerKind, dto.ownerName), Work = dto.cartWork,
-                        Opening = dto.opening, HoldUntil = dto.holdUntil, PaceDirty = true,
+                        Opening = dto.opening, HoldUntil = dto.holdUntil, PaceDirty = true, Driver = ColonyLog.Find(em, dto.driver),
                     });
                     em.AddBuffer<CartPace>(g);
                     Cart c = em.GetComponentData<Cart>(cart);
@@ -504,6 +533,8 @@ namespace Hearth.Village
                     c.Owner = owner != Entity.Null ? owner : (TravelErrand)dto.errand == TravelErrand.Works ? g : c.Owner;
                     em.SetComponentData(cart, c);
                 }
+                if (dto.ambush)
+                    em.AddComponentData(g, new RoadAmbush { Spot = dto.ambushSpot.I, WaitSince = dto.ambushSince, Taken = dto.ambushTaken, Met = dto.ambushMet });
                 if (dto.works != null && dto.works.Count > 0)
                 {
                     DynamicBuffer<CrewJob> jobs = em.AddBuffer<CrewJob>(g);
@@ -542,6 +573,17 @@ namespace Hearth.Village
                 Entity g = groups[i];
                 if (em.GetComponentData<TravelGroup>(g).Meeting != Entity.Null) continue;
                 Entity other = dto.meetingWith >= 0 && dto.meetingWith < groups.Count ? groups[dto.meetingWith] : Entity.Null;
+                if (other != Entity.Null && em.GetComponentData<TravelGroup>(other).Meeting != Entity.Null)
+                {
+                    // Um terceiro lado (H2-3): entra no encontro que a outra ponta já tem.
+                    Entity joined = em.GetComponentData<TravelGroup>(other).Meeting;
+                    if (!em.HasBuffer<TravelMeetingSide>(joined)) em.AddBuffer<TravelMeetingSide>(joined);
+                    em.GetBuffer<TravelMeetingSide>(joined).Add(new TravelMeetingSide { Group = g });
+                    TravelGroup tg = em.GetComponentData<TravelGroup>(g);
+                    tg.Meeting = joined;
+                    em.SetComponentData(g, tg);
+                    continue;
+                }
                 Entity meeting = em.CreateEntity(typeof(TravelMeeting));
                 em.SetName(meeting, "TravelMeeting");
                 em.SetComponentData(meeting, new TravelMeeting { Cell = dto.meetingCell.I, A = g, B = other, QuietSince = dto.quietSince, Ready = dto.meetingReady });
@@ -773,7 +815,7 @@ namespace Hearth.Village
             em.GetBuffer<TravelMember>(group).AddRange(list);
             list.Dispose();
             foreach (Entity m in members) em.AddComponentData(m, new OnJourney { Group = group });
-            if (cart != Entity.Null) BoardCart(group, cart, owner);
+            if (cart != Entity.Null) BoardCart(group, cart, owner, members[0]);
             Travel.EnsureEdits(em);
             Schedule(group, from, to, faction, -1);
             if (PlanAtOnce)
@@ -1202,7 +1244,7 @@ namespace Hearth.Village
             }
             for (int i = _orphans.Count - 1; i >= 0; i--)
                 if (_orphans[i].Handle.IsCompleted) { _orphans[i].Dispose(); _orphans.RemoveAt(i); }
-            if (_groups.IsEmpty && _meetings.IsEmpty) { _ordered.Clear(); _targets.Clear(); _changed.Clear(); return; }
+            if (_groups.IsEmpty && _meetings.IsEmpty && !AnyHelp()) { _ordered.Clear(); _targets.Clear(); _changed.Clear(); return; }
             Entity colony = Colony.Ensure(em);
             Plans(em.GetComponentData<WorldTime>(colony).Seconds);
             float dt = em.GetComponentData<ColonyClock>(colony).DeltaTime(SystemAPI.Time.DeltaTime);
@@ -1318,6 +1360,13 @@ namespace Hearth.Village
                 {
                     // H2-6: a expedição explora meio dia no destino, na estrada, e volta.
                     if (Journeys.Explore(em, g, now)) TurnBack(g, ref t, "a vila", config);
+                    em.SetComponentData(g, t);
+                    Place(g, t);
+                    return;
+                }
+                if (Waits(g, ref t, now))
+                {
+                    // O bando de estrada fica de tocaia no fim da rota (H2-3).
                     em.SetComponentData(g, t);
                     Place(g, t);
                     return;
@@ -1599,6 +1648,7 @@ namespace Hearth.Village
             if (Covers(_anchors, cell, config) && !TryGetOff(g, t, cell, TravelStage.Afoot)) return;
             for (int i = 0; i < em.GetBuffer<TravelMember>(g).Length; i++)
                 if (em.GetBuffer<TravelMember>(g)[i].Stage == TravelStage.OnRoad) GetOff(g, i, cell, TravelStage.Afoot);
+            if (CaravanArrives(g, cell)) return; // H2-3: a caravana vizinha chegou (a visita, como hoje)
             var walkers = new List<Entity>();
             foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) walkers.Add(m.Member);
             if (em.HasComponent<TravelCart>(g)) CartHome(g, t, cell);
@@ -1841,17 +1891,17 @@ namespace Hearth.Village
                 StreamAnchors.Put(em, meeting, AnchorKind.Encounter, StreamAnchors.ColumnOf(spot, config));
                 StartMeeting(ga, ref ta, meeting);
                 StartMeeting(gb, ref tb, meeting);
-                if (ta.Faction == TravelFaction.Village || tb.Faction == TravelFaction.Village)
-                    ColonyLog.Attack(em, "Um grupo da vila cruzou com orcs na estrada!", spot);
+                TellMeeting(ga, ta, gb, tb, spot);
             }
+            JoinMeetings(groups);
 
             using NativeArray<Entity> meetings = _meetings.ToEntityArray(Allocator.Temp);
             VoxelReader reader = VoxelReader.Create(em);
             foreach (Entity e in meetings)
             {
                 TravelMeeting meeting = em.GetComponentData<TravelMeeting>(e);
-                bool inA = Refers(meeting.A, e), inB = Refers(meeting.B, e);
-                if (!inA && !inB)
+                Ambushes.Sides(em, e, _sides);
+                if (_sides.Count == 0)
                 {
                     StreamAnchors.Remove(em, e, AnchorKind.Encounter);
                     em.DestroyEntity(e);
@@ -1861,29 +1911,35 @@ namespace Hearth.Village
                 {
                     // The ground loads round the spot; then both groups come off the road there.
                     if (!reader.IsLoaded(meeting.Cell)) continue;
-                    if (inA) ComeOff(meeting.A);
-                    if (inB) ComeOff(meeting.B);
+                    foreach (Entity side in _sides) ComeOff(side);
                     meeting.Ready = true;
                     em.SetComponentData(e, meeting);
                     continue;
                 }
-                bool fight = inA && inB && Stands(meeting.A, meeting.Cell) && Stands(meeting.B, meeting.Cell);
+                // Luta enquanto houver gente de pé dos dois lados (orcs e os outros) perto do ponto.
+                bool orcs = false, others = false, band = false;
+                foreach (Entity side in _sides)
+                {
+                    // H2-3: o bando de estrada no mundo (lutando, pegando carga) segura o encontro até ir embora.
+                    if (em.HasComponent<RoadAmbush>(side) && em.GetBuffer<TravelMember>(side).Length > 0) band = true;
+                    if (!Stands(side, meeting.Cell)) continue;
+                    if (em.GetComponentData<TravelGroup>(side).Faction == TravelFaction.Orcs) orcs = true;
+                    else others = true;
+                }
+                bool fight = (orcs && others) || band;
                 if (fight) meeting.QuietSince = 0;
                 else if (meeting.QuietSince <= 0) meeting.QuietSince = now;
                 else if (now - meeting.QuietSince >= TravelRules.QuietSeconds)
                 {
                     // Quiet: whoever is left goes back to the road where they left it.
-                    if (inA) Resume(meeting.A);
-                    if (inB) Resume(meeting.B);
+                    foreach (Entity side in new List<Entity>(_sides)) Resume(side);
                     meeting.QuietSince = 0;
                 }
                 em.SetComponentData(e, meeting);
             }
+            Ambush(now);
+            Helpers(now);
         }
-
-        bool Refers(Entity group, Entity meeting) =>
-            group != Entity.Null && EntityManager.Exists(group) && EntityManager.HasComponent<TravelGroup>(group)
-            && EntityManager.GetComponentData<TravelGroup>(group).Meeting == meeting;
 
         bool OnTheRoad(Entity g, in TravelGroup t)
         {

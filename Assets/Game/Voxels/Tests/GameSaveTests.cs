@@ -285,13 +285,7 @@ namespace Hearth.Voxels.Tests
                     var road = em.GetBuffer<OutpostRoad>(destinations[0]);
                     road.Clear();
                     for (int i=0;i<=4;i++) road.Add(new OutpostRoad { Cell = banner + new int3(i,0,0) });
-                    var returning = em.HasBuffer<VisitingStep>(destinations[0]) ?
-                        em.GetBuffer<VisitingStep>(destinations[0]) : em.AddBuffer<VisitingStep>(destinations[0]);
-                    returning.Clear();
-                    var stop = banner + new int3(12,0,0);
-                    returning.Add(new VisitingStep { Step = new OutpostRoad { Cell=stop } });
-                    town.Visitor = new VisitingCart { Active=true, Cell=stop, Guard=.5f,
-                        AmbushUntil=time+35, Fight=new RoadFight { Health=6, LastHit=time } };
+                    // H2-3: a caravana vizinha na estrada é um grupo de viagem (o save dela: AmbushTests).
                     town.RouteReady = true;
                     town.Known = true;
                     town.RequestCount = 4;
@@ -345,14 +339,10 @@ namespace Hearth.Voxels.Tests
                 using (var tq = em.CreateEntityQuery(typeof(Town)))
                 using (var destinations = tq.ToComponentDataArray<Town>(Allocator.Temp))
                 {
-                    // H2-2: a entrega na estrada é um grupo com carroça (CartTests); aqui, a rota aberta e a caravana vizinha.
-                    int at = destinations[0].Visitor.Active ? 0 : 1;
+                    // H2-2: a entrega na estrada é um grupo com carroça (CartTests); aqui, a rota aberta.
+                    int at = destinations[0].RouteReady ? 0 : 1;
                     var delivery = destinations[at];
                     Assert.IsTrue(delivery.RouteReady);
-                    Assert.IsTrue(delivery.Visitor.Active);
-                    Assert.AreEqual(time+35,delivery.Visitor.AmbushUntil);
-                    Assert.AreEqual(banner+new int3(12,0,0),delivery.Visitor.Cell);
-                    Assert.Greater(delivery.Visitor.Guard,0f);
                     using var entities = tq.ToEntityArray(Allocator.Temp);
                     var restored = em.GetBuffer<OutpostRoad>(entities[at]);
                     Assert.AreEqual(5,restored.Length);

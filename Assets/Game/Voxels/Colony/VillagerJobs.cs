@@ -37,6 +37,8 @@ namespace Hearth.Village
             Villager villager = em.GetComponentData<Villager>(v);
             if (villager.IsTrader)
             {
+                // H2-3: o mercador e os guardas da caravana vizinha, num encontro na estrada.
+                if (em.HasComponent<NeighbourFolk>(v)) { NeighbourFight(v); return; }
                 Visit(v);
                 return;
             }
@@ -1256,7 +1258,7 @@ namespace Hearth.Village
                 {
                     // The attack on the camp (H1-3) fights its own fight there: no alarm in the village for it.
                     if (em.HasComponent<Away>(person) || em.HasComponent<Captive>(person) || em.HasComponent<Travelling>(person)
-                        || em.HasComponent<Assaulting>(person) || em.GetComponentData<Villager>(person).IsTrader) continue;
+                        || em.HasComponent<Assaulting>(person) || (em.GetComponentData<Villager>(person).IsTrader && !em.HasComponent<NeighbourFolk>(person))) continue;
                     if (math.distancesq(em.GetComponentData<VillagerBody>(person).Position, at) <= range * range) return true;
                 }
                 return false;
@@ -1399,7 +1401,9 @@ namespace Hearth.Village
                     if (!_places.Single && _places.Of(pos) != HomeOf(v)) continue; // de outro assentamento (H2-4)
                     float d = math.distancesq(pos, at);
                     if (policy == 2 && d > HoldRadius * HoldRadius) continue;
-                    if (d < bestScore) { bestScore = best = d; target = local; }
+                    // H2-3: a escolta protege a carroça: primeiro o orc que está pegando carga (ou que a leva).
+                    float score = d * (Ambushes.Looting(em, local) ? 0.25f : 1f);
+                    if (score < bestScore) { bestScore = score; best = d; target = local; }
                 }
             if (policy == 2 && target != Entity.Null && _now >= _nextPatrolWarning)
             {

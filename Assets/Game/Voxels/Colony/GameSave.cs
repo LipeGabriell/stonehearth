@@ -166,11 +166,10 @@ namespace Hearth.Village
         [Serializable] public class TownDto
         {
             public VisitingCart visitor;
-            public List<OutpostRoad> incoming = new List<OutpostRoad>();
             public List<OutpostRoad> road = new List<OutpostRoad>();
             public float progress;
             public bool ready;
-            public bool onRoad, passedPatrol; public V3 cart; public double ambushUntil; public RoadFight fight;
+            public bool onRoad; public V3 cart;
             public string name, description; public int lx, lz, population; public float relation, prosperity;
             public int p1, p2, w1, w2, requestItem, requestCount, requestReward; public double nextTrader, requestUntil, nextDay, deliveryAt, blockedSince;
             public List<TraderDto> traders = new List<TraderDto>();
@@ -303,6 +302,8 @@ namespace Hearth.Village
             public AlchemySave alchemy = new AlchemySave();
             /// <summary>H2-6: milícia (marca, arma, convocação), suportes, montagem das máquinas e expedições.</summary>
             public H26Save h26 = new H26Save();
+            /// <summary>H2-3: trechos conhecidos pelos orcs, o bando de estrada, a escolta, a ajuda, as caravanas vizinhas.</summary>
+            public Ambushes.AmbushSave ambush = new Ambushes.AmbushSave();
         }
 
         public static string Folder => Path.Combine(Application.persistentDataPath, "aconchego");
@@ -359,6 +360,7 @@ namespace Hearth.Village
                 alchemy = AlchemySave.Capture(em),
                 settlements = Settlements.Capture(em, out settlementOrder),
                 travel = Travel.Capture(em, All(em, typeof(Raider))),
+                ambush = Ambushes.Capture(em, All(em, typeof(Raider))),
                 carts = Carts.Capture(em),
                 roadWorks = RoadWorks.Capture(em),
                 trails = em.World.GetExistingSystemManaged<TrailSystem>()?.Capture(),
@@ -741,12 +743,10 @@ namespace Hearth.Village
                     name = t.Name.ToString(), description = t.Description.ToString(), lx = t.Location.x, lz = t.Location.y,
                     population = t.Population, relation = t.Relation, prosperity = t.Prosperity,
                     p1 = (int)t.Produces1, p2 = (int)t.Produces2, w1 = (int)t.Wants1, w2 = (int)t.Wants2,
-                    requestItem = (int)t.RequestItem, requestCount = t.RequestCount, requestReward = t.RequestReward, deliveryAt = t.DeliveryAt, blockedSince = t.BlockedSince, onRoad = t.OnRoad, passedPatrol = t.PassedPatrol, ambushUntil = t.AmbushUntil, fight = t.Fight, cart = new V3(t.CartCell),
+                    requestItem = (int)t.RequestItem, requestCount = t.RequestCount, requestReward = t.RequestReward, deliveryAt = t.DeliveryAt, blockedSince = t.BlockedSince, onRoad = t.OnRoad, cart = new V3(t.CartCell),
                     nextTrader = t.NextTrader, requestUntil = t.RequestUntil, nextDay = t.NextDay,
                     treaty = t.Treaty, treatyDue = t.TreatyDue, known = t.Known, villageLots = t.VillageLots, far = t.Far,
                 });
-                if (t.Visitor.Active)
-                    foreach (var visit in em.GetBuffer<VisitingStep>(e)) dto.towns[dto.towns.Count-1].incoming.Add(visit.Step);
                 if (em.HasBuffer<OutpostRoad>(e))
                     foreach (var step in em.GetBuffer<OutpostRoad>(e)) dto.towns[dto.towns.Count-1].road.Add(step);
                 if (em.HasBuffer<TownTrader>(e))
@@ -1375,7 +1375,7 @@ namespace Hearth.Village
                 {
                     Location = new int2(t.lx, t.lz), Population = t.population, Relation = t.relation, Prosperity = t.prosperity,
                     Produces1 = (Item)t.p1, Produces2 = (Item)t.p2, Wants1 = (Item)t.w1, Wants2 = (Item)t.w2,
-                    RequestItem = (Item)t.requestItem, RequestCount = t.requestCount, RequestReward = t.requestReward, DeliveryAt = t.deliveryAt, BlockedSince = t.blockedSince, OnRoad = t.onRoad, PassedPatrol = t.passedPatrol, AmbushUntil = t.ambushUntil, Fight = t.fight, CartCell = t.cart.I,
+                    RequestItem = (Item)t.requestItem, RequestCount = t.requestCount, RequestReward = t.requestReward, DeliveryAt = t.deliveryAt, BlockedSince = t.blockedSince, OnRoad = t.onRoad, CartCell = t.cart.I,
                     NextTrader = t.nextTrader, RequestUntil = t.requestUntil, NextDay = t.nextDay,
                     Treaty = t.treaty, TreatyDue = t.treatyDue, Known = t.known, VillageLots = t.villageLots, Far = t.far,
                 };
@@ -1384,14 +1384,8 @@ namespace Hearth.Village
                 em.SetComponentData(e, town);
                 var road = em.AddBuffer<OutpostRoad>(e);
                 if (t.road != null) foreach (var step in t.road) road.Add(step);
-                if (t.visitor.Active && t.incoming != null && t.incoming.Count>0)
-                {
-                    town.Visitor = t.visitor;
-                    town.Visitor.LastTravel = dto.time;
-                    var incoming = em.AddBuffer<VisitingStep>(e);
-                    foreach (var step in t.incoming) incoming.Add(new VisitingStep { Step=step });
-                    road = em.GetBuffer<OutpostRoad>(e);
-                }
+                // H2-3: a caravana vizinha na estrada volta com o save dela (Ambushes.Restore).
+                town.Visitor = t.visitor;
                 town.RouteReady = t.ready && road.Length > 0;
                 town.LastTravel = dto.time;
                 town.RoadProgress = math.clamp(t.progress,0,math.max(0,road.Length-1));
@@ -1412,6 +1406,7 @@ namespace Hearth.Village
             Outposts.Restore(em, dto.outposts, settlements);
             RegionalDiscovery.Restore(em, colony, dto.regionalSites);
             Travel.Restore(em, dto.travel, raiders);
+            Ambushes.Restore(em, dto.ambush, raiders);
             VillageRecord.Restore(em, dto.record);
             OrcPatrols.Restore(em, dto.orcPatrol);
             RestoreAssault(em, colony, dto);

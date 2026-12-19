@@ -93,6 +93,8 @@ $Cases = switch ($Grupo) {
         'AlchemyTests'
         # H2-6: milícia, engenheiro que monta e expedição em grupo.
         'MilitiaEngineerExpeditionTests'
+        # H2-3: emboscada (bando de estrada, encontro, escolta, ajuda, caravana vizinha, save).
+        'AmbushTests'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'

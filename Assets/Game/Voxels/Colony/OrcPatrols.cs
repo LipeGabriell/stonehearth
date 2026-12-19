@@ -263,6 +263,7 @@ namespace Hearth.Village
         {
             if (Out(em)) return "patrulha fora";
             if (ScoutOut(em) || OrcCamps.BandOut(em).Count > 0) return null;
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<RoadBand>())) if (!q.IsEmpty) return null; // H2-3
             return "todos no acampamento";
         }
 
@@ -279,7 +280,7 @@ namespace Hearth.Village
             using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>()))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
-                    if (everyone || em.HasComponent<OrcPatrol>(e) || em.HasComponent<OrcScout>(e)) orcs.Add(e);
+                    if (everyone || em.HasComponent<OrcPatrol>(e) || em.HasComponent<OrcScout>(e) || em.HasComponent<RoadBand>(e)) orcs.Add(e);
             var one = new List<Entity>(1);
             foreach (Entity e in orcs)
             {
@@ -287,6 +288,7 @@ namespace Hearth.Village
                 if (em.HasComponent<OrcScout>(e)) em.RemoveComponent<OrcScout>(e);
                 if (em.HasComponent<AtCamp>(e)) em.RemoveComponent<AtCamp>(e);
                 if (em.HasComponent<Warband>(e)) em.RemoveComponent<Warband>(e);
+                if (em.HasComponent<RoadBand>(e)) em.RemoveComponent<RoadBand>(e); // H2-3: o bando de estrada foge também
                 if (everyone && em.HasComponent<Travelling>(e))
                 {
                     em.DestroyEntity(e); // out of sight on the road: gone
@@ -491,6 +493,7 @@ namespace Hearth.Village
             }
             em.SetComponentData(pe, p);
             ScoutLife(pe, colony, banner, camp, time);
+            RoadBandLife(colony, camp, time); // H2-3
         }
 
         /// <summary>Two warriors leave the camp for points drawn in its territory.</summary>
@@ -782,6 +785,8 @@ namespace Hearth.Village
         bool Look(Entity e, ref Raider r, ref OrcPatrol o, ref PatrolParty p, Entity colony, double now, ref VoxelReader world)
         {
             EntityManager em = EntityManager;
+            SeeCarts(r.Position, ref world, now); // H2-3: uma carroça em viagem à vista marca o trecho
+
             int fighters = 0;
             Entity lone = Entity.Null;
             float loneD = PatrolRules.SightReach;
@@ -1091,6 +1096,7 @@ namespace Hearth.Village
                 return;
             }
             OrcScout s = em.GetComponentData<OrcScout>(e);
+            SeeCarts(r.Position, ref world, now); // H2-3
             if (!s.Homeward)
             {
                 foreach (var v in _standing)
@@ -1182,6 +1188,8 @@ namespace Hearth.Village
                     if (math.abs(t.Progress - last) < PatrolRules.TrackEvery) continue;
                     _trackRoad[g] = t.Progress;
                     DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g, true);
+                    // H2-3: o bando de estrada deixa rastros só nos últimos blocos antes do ponto de tocaia.
+                    if (em.HasComponent<RoadAmbush>(g) && !t.Homeward && route.Length - 1 - t.Progress > CampRules.RoadBandTracks) continue;
                     if (route.Length > 0) Tracks.Leave(em, TrackKind.Orc, route[math.clamp((int)t.Progress, 0, route.Length - 1)].Cell, now);
                 }
             if (_trackFrom.Count > 64) Forget(_trackFrom);

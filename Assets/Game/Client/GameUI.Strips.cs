@@ -445,6 +445,7 @@ namespace Hearth.Client
             }
             if (actions.childCount > 0) box.Add(actions);
             if (campKnown || CampAssaults.Out(em)) AttackLines(box, em, time.Seconds);
+            AmbushLines(box, em); // H2-3: emboscadas na estrada, com Mandar ajuda
             if (Banners.Lost(em))
             {
                 // H1-4: where the banner is, to go and see.

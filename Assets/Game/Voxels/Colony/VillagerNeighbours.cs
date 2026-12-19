@@ -1,0 +1,55 @@
+using Hearth.Voxels;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+
+namespace Hearth.Village
+{
+    public partial class VillagerSystem
+    {
+        /// <summary>
+        /// Um personagem da caravana vizinha (H2-3) fora da estrada, num encontro: o guarda vai no orc
+        /// de pé mais perto do ponto e luta (os golpes são do RaidSystem); o mercador espera ali.
+        /// </summary>
+        void NeighbourFight(Entity v)
+        {
+            EntityManager em = EntityManager;
+            Villager who = em.GetComponentData<Villager>(v);
+            float3 at = em.GetComponentData<VillagerBody>(v).Position;
+            if (Professions.Fights(who.Profession))
+            {
+                Entity target = Entity.Null;
+                float best = TravelRules.QuietReach * 1.5f;
+                float3 targetAt = default;
+                using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>()))
+                using (var orcs = q.ToEntityArray(Allocator.Temp))
+                    foreach (Entity orc in orcs)
+                    {
+                        Raider r = em.GetComponentData<Raider>(orc);
+                        if (r.Health <= 0f) continue;
+                        float d = math.distance(r.Position, at) * (Ambushes.Looting(em, orc) ? 0.5f : 1f);
+                        if (d >= best) continue;
+                        best = d;
+                        target = orc;
+                        targetAt = r.Position;
+                    }
+                if (target != Entity.Null)
+                {
+                    float reach = Combat.Ranged(who.Profession) ? Combat.Reach(who.Profession) - 1f : Combat.MeleeReach - 0.4f;
+                    int3 rf = (int3)math.floor(targetAt + new float3(0f, 0.01f, 0f));
+                    if (math.distance(targetAt, at) > reach)
+                    {
+                        Nav.WorkSpots(ref _w, rf, _goals);
+                        if (_goals.Count == 0 || !StartWalk(v, _goals)) { Wait(v); return; }
+                    }
+                    Begin(v, new VillagerTask { Kind = TaskKind.Defend, Entity = target, Target = rf, Extra = (int3)math.floor(at), Timer = 1.5f }, "defendendo a caravana");
+                    return;
+                }
+            }
+            Wait(v);
+
+            void Wait(Entity x) =>
+                Begin(x, new VillagerTask { Kind = TaskKind.Wander, Target = em.GetComponentData<VillagerBody>(x).Feet, Timer = 1f }, "esperando na estrada");
+        }
+    }
+}

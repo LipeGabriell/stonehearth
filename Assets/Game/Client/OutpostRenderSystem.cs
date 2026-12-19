@@ -26,7 +26,7 @@ namespace Hearth.Client
         protected override void OnCreate()
         {
             _posts = GetEntityQuery(ComponentType.ReadOnly<Outpost>());
-            _caravans = GetEntityQuery(ComponentType.ReadOnly<Town>(), ComponentType.ReadOnly<OutpostRoad>());
+            _caravans = GetEntityQuery(ComponentType.ReadOnly<NeighbourCaravan>(), ComponentType.ReadOnly<TravelGroup>(), ComponentType.ReadOnly<TravelStep>());
             _carts = GetEntityQuery(ComponentType.ReadOnly<Cart>());
             _barriers = GetEntityQuery(ComponentType.ReadOnly<CartBarrier>());
             RequireAnyForUpdate(_posts, _caravans, _carts, _barriers);
@@ -44,17 +44,16 @@ namespace Hearth.Client
             EntityManager em = EntityManager;
             var chunks = SystemAPI.GetSingleton<VoxelWorldState>().LoadedSubchunks;
             int3 chunkSize = SystemAPI.GetSingleton<VoxelWorldConfig>().SubchunkSize;
-            double now = SystemAPI.GetSingleton<WorldTime>().Seconds;
-            using var destinations = _caravans.ToEntityArray(Allocator.Temp);
-            foreach (var e in destinations)
+            // H2-3: a caravana vizinha é um grupo de viagem; a carroça dela vai à frente (PROVISÓRIO: a de sempre).
+            using var caravans = _caravans.ToEntityArray(Allocator.Temp);
+            foreach (Entity g in caravans)
             {
-                Town t = em.GetComponentData<Town>(e);
-                var visit = t.Visitor;
-                if (visit.Active && em.HasBuffer<VisitingStep>(e) && Visible(visit.Cell,view,chunkSize,chunks))
-                {
-                    var road = em.GetBuffer<VisitingStep>(e,true).Reinterpret<OutpostRoad>();
-                    DrawCart(At(road, visit.Progress, visit.Cell, out Quaternion facing), facing, visit.AmbushUntil, visit.Fight, visit.Cell, now, true, visit.Guard);
-                }
+                TravelGroup t = em.GetComponentData<TravelGroup>(g);
+                var steps = em.GetBuffer<TravelStep>(g, true).Reinterpret<int3>();
+                if (steps.Length == 0) continue;
+                int3 lead = steps[math.clamp((int)t.Progress, 0, steps.Length - 1)];
+                if (!Visible(lead, view, chunkSize, chunks)) continue;
+                DrawCart(At(steps, t.Progress, lead, out Quaternion facing), facing, true, em.GetComponentData<NeighbourCaravan>(g).Stacks > 0);
             }
             // As carroças da vila (H2-2): paradas onde estão, ou na estrada com o grupo delas.
             using var carts = _carts.ToEntityArray(Allocator.Temp);
@@ -64,21 +63,14 @@ namespace Hearth.Client
                 if (!Visible(c.Cell, view, chunkSize, chunks)) continue;
                 Vector3 position = Centre(c.Cell);
                 Quaternion facing = Quaternion.identity;
-                double ambush = 0;
-                RoadFight fight = default;
                 if (c.Group != Entity.Null && em.Exists(c.Group) && em.HasComponent<TravelGroup>(c.Group))
                 {
                     TravelGroup g = em.GetComponentData<TravelGroup>(c.Group);
                     var steps = em.GetBuffer<TravelStep>(c.Group, true).Reinterpret<int3>();
                     position = At(steps, g.Progress, c.Cell, out facing);
                 }
-                if (c.Owner != Entity.Null && em.Exists(c.Owner))
-                {
-                    if (em.HasComponent<Outpost>(c.Owner)) { Outpost p = em.GetComponentData<Outpost>(c.Owner); ambush = p.AmbushUntil; fight = p.Fight; }
-                    else if (em.HasComponent<Town>(c.Owner)) { Town t = em.GetComponentData<Town>(c.Owner); ambush = t.AmbushUntil; fight = t.Fight; }
-                }
                 bool loaded = em.GetBuffer<CartLoad>(e, true).Length > 0 || (c.Owner != Entity.Null && em.Exists(c.Owner) && em.HasComponent<Outpost>(c.Owner) && OutpostSystem.CargoCount(em, c.Owner) > 0);
-                DrawCart(position, facing, ambush, fight, c.Cell, now, false, 0, loaded, c.Harness);
+                DrawCart(position, facing, false, loaded, c.Harness);
             }
             // Marca provisória de "falta rampa" (estaca de pedra) e "falta ponte" (estaca de madeira com tábua).
             using var barriers = _barriers.ToComponentDataArray<CartBarrier>(Allocator.Temp);
@@ -138,15 +130,6 @@ namespace Hearth.Client
 
         static Vector3 Centre(int3 cell) => new Vector3(cell.x + 0.5f, cell.y, cell.z + 0.5f);
 
-        static Vector3 At(DynamicBuffer<OutpostRoad> road, float progress, int3 fallback, out Quaternion facing)
-        {
-            var cells = new NativeArray<int3>(road.Length, Allocator.Temp);
-            for (int i = 0; i < road.Length; i++) cells[i] = road[i].Cell;
-            Vector3 v = At(cells, progress, fallback, out facing);
-            cells.Dispose();
-            return v;
-        }
-
         static Vector3 At(DynamicBuffer<int3> road, float progress, int3 fallback, out Quaternion facing)
         {
             var cells = road.AsNativeArray();
@@ -165,28 +148,9 @@ namespace Hearth.Client
         }
 
         /// <summary>A carroça (PROVISÓRIA: a de sempre em cubos; com arreio, uma faixa de couro na frente).</summary>
-        static void DrawCart(Vector3 position, Quaternion direction, double ambushUntil, RoadFight fight, int3 cell, double now,
-            bool visitor, float guard = 0, bool loaded = false, bool harness = false)
+        static void DrawCart(Vector3 position, Quaternion direction, bool visitor, bool loaded = false, bool harness = false)
         {
-            if (ambushUntil > 0 && VoxArt.Ready)
-            {
-                ColonyRenderSystem.DrawOrc(new Raider { Kind = RaiderKind.Raider, Home = cell,
-                    Position = RoadFight.Position(cell), Health = fight.Health, MaxHealth = Combat.AmbushHealth,
-                    Heading = fight.Heading, StrikeUntil = fight.StrikeUntil, WorkTimer = 1 }, now);
-            }
             Matrix4x4 cart = Matrix4x4.TRS(position, direction, Vector3.one);
-            if (guard > 0)
-            {
-                Vector3 feet = ambushUntil > 0 ? (Vector3)RoadFight.Position(cell) + Vector3.back :
-                    position + direction * Vector3.right * .87f;
-                var sentry = Matrix4x4.TRS(feet,ambushUntil > 0 ? Quaternion.identity : direction,Vector3.one);
-                Box(sentry,0,.32f,0,.35f,.64f,.32f,Timber);
-                Box(sentry,0,.93f,0,.52f,.68f,.4f,Moss);
-                Box(sentry,0,1.47f,0,.45f,.44f,.42f,Plank);
-                Box(sentry,0,1.65f,0,.52f,.22f,.52f,Iron);
-                Box(sentry,-.32f,.93f,.22f,.38f,.59f,.13f,Gold);
-                Box(sentry,.34f,1.1f,.26f,.09f,.9f,.1f,Iron);
-            }
             Box(cart, 0, 0.35f, 0, 0.94f, 0.24f, 1.5f, Timber);
             Box(cart, -0.52f, 0.35f, 0, 0.2f, 0.61f, 0.61f, Iron);
             Box(cart, 0.52f, 0.35f, 0, 0.2f, 0.61f, 0.61f, Iron);

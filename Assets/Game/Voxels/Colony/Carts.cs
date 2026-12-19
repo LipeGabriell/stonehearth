@@ -10,7 +10,7 @@ using Unity.Mathematics;
 namespace Hearth.Village
 {
     /// <summary>Os números da carroça, da estrada, da ponte e da trilha (H2-2).</summary>
-    public static class CartRules
+    public static partial class CartRules
     {
         // ------------------------------------------------------------ por onde ela passa (blocos por segundo)
         /// <summary>Estrada (e os blocos que aceleram aldeão) e tabuleiro de ponte.</summary>
@@ -119,8 +119,10 @@ namespace Hearth.Village
         [MarshalAs(UnmanagedType.U1)] public bool Opening;
         /// <summary>O passo de cada trecho precisa ser recalculado (rota nova, degrau aberto).</summary>
         [MarshalAs(UnmanagedType.U1)] public bool PaceDirty;
-        /// <summary>Parada (emboscada na estrada) até então.</summary>
+        /// <summary>Parada (o boi sendo atrelado) até então.</summary>
         public double HoldUntil;
+        /// <summary>Quem conduz (H2-3: o condutor que não luta foge da emboscada sem escolta de pé).</summary>
+        public Entity Driver;
     }
 
     /// <summary>O tempo de cada passo da rota de um grupo com carroça (segundos; Kind de CartSurface).</summary>
@@ -374,6 +376,11 @@ namespace Hearth.Village
                 why = null;
                 if (driver != Entity.Null) members.Insert(0, driver);
             }
+            // H2-3: a escolta vai junto (os que lutam, livres e perto da carroça) e volta com ela.
+            foreach (Entity x in Ambushes.Escort(em, cart))
+                if (!members.Contains(x) && CanDrive(em, x)
+                    && math.distance(em.GetComponentData<VillagerBody>(x).Position, VillagerBody.Centre(c.Cell)) <= CartRules.DriverReach)
+                    members.Add(x);
             TravelSystem travel = em.World.GetExistingSystemManaged<TravelSystem>();
             if (travel == null) { why = "sem caminho"; return false; }
             if (!travel.SendCart(members, cart, owner, to, destination, errand, out group, out why))

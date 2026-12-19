@@ -1113,44 +1113,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 6; i++) yield return null;
             yield return Capture("caravan-road.png");
 
-            cart = em.GetComponentData<Town>(town).CartCell;
-            em.AddComponentData(colony, new OrcCamp { Location = cart.xz, Built = true });
-            for (int i = 0; i < 600 && em.GetComponentData<Town>(town).AmbushUntil <= 0; i++) yield return null;
-            t = em.GetComponentData<Town>(town);
-            Assert.Greater(t.AmbushUntil, 0, "the orc stops the cart");
-            cart = t.CartCell;
-            rig.JumpTo(new Vector3(cart.x, cart.y, cart.z));
-            rig.SetView(35f, 50f, 14f);
-            for (int i = 0; i < 6; i++) yield return null;
-            yield return Capture("caravan-ambush.png");
-            GameUI.Instance.OpenWindow("cidade", "Vizinhos");
-            for (int i = 0; i < 10; i++) yield return null;
-            yield return Capture("caravan-ambush-panel.png");
-            GameUI.Instance.SendMessage("CloseWindow");
-
-            VoxelReader reader = VoxelReader.Create(em);
-            Assert.IsTrue(Nav.TryStandNear(ref reader, cart.xz + new int2(4, 0), cart.y, 6, out int3 post), "room for a guard near the road");
-            Entity guard = ColonySetup.SpawnVillager(em, "Dora", post, Profession.Guard, 42);
-            yield return null;
-            Assert.AreEqual(guard, RoadFight.SendHelp(em, cart), "the nearest fighter answers");
-            bool struck = false;
-            for (int i = 0; i < 6000; i++)
-            {
-                t = em.GetComponentData<Town>(town);
-                if (t.PassedPatrol) break;
-                if (!struck && t.Fight.Health > 0 && t.Fight.Health < Combat.AmbushHealth * 0.7f)
-                {
-                    struck = true;
-                    yield return Capture("caravan-fight.png");
-                }
-                yield return null;
-            }
-            Assert.IsTrue(t.PassedPatrol, "the fight ends");
-            Assert.IsTrue(struck, "the guard wounded the orc");
-            Assert.AreEqual(4, t.RequestCount, "the cargo is whole");
-            Assert.AreEqual(0, t.AmbushUntil);
-            for (int i = 0; i < 120; i++) yield return null;
-            Assert.AreNotEqual(cart, em.GetComponentData<Town>(town).CartCell, "the cart goes on");
+            // H2-3: a emboscada é um encontro de verdade na estrada, com um bando de orcs reais (AmbushTests).
             Assert.IsFalse(em.HasComponent<RaidWarning>(colony), "no raid on the village came of it");
         }
 

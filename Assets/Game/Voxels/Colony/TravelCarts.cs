@@ -92,10 +92,10 @@ namespace Hearth.Village
             return seconds;
         }
 
-        void BoardCart(Entity g, Entity cart, Entity owner)
+        void BoardCart(Entity g, Entity cart, Entity owner, Entity driver)
         {
             EntityManager em = EntityManager;
-            em.AddComponentData(g, new TravelCart { Cart = cart, Owner = owner, PaceDirty = true });
+            em.AddComponentData(g, new TravelCart { Cart = cart, Owner = owner, PaceDirty = true, Driver = driver });
             em.AddBuffer<CartPace>(g);
             Cart c = em.GetComponentData<Cart>(cart);
             c.Group = g;

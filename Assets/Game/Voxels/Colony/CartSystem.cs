@@ -10,8 +10,8 @@ namespace Hearth.Village
     /// <summary>
     /// As carroças da vila (H2-2), uma vez por segundo: a carroça e o arreio feitos na bancada
     /// saem do estoque e viram carroça estacionada perto do estandarte (o arreio vai na primeira
-    /// sem); a carroça de uma entrega na estrada é seguida (onde está, emboscada perto do
-    /// acampamento orc); o boi atrelado come na estrada; alguém vai buscar a carroça parada longe
+    /// sem); a carroça de uma entrega na estrada é seguida (onde está; a emboscada é um encontro
+    /// na estrada, H2-3); o boi atrelado come na estrada; alguém vai buscar a carroça parada longe
     /// sem condutor; e as obras marcadas fora da vila ganham uma frente de obra quando há
     /// carroça, gente e material.
     /// </summary>
@@ -43,7 +43,7 @@ namespace Hearth.Village
             if (now < _next && now >= _next - 2.0) return;
             _next = now + 1.0;
             Made();
-            Deliveries(colony, now);
+            Deliveries();
             Oxen(now);
             Fetch(now);
             if (now >= _nextCrew || now < _nextCrew - CartRules.CrewRetry * 2)
@@ -75,8 +75,8 @@ namespace Hearth.Village
             }
         }
 
-        /// <summary>A entrega na estrada: onde a carroça está (o desenho e a lista da vila vizinha) e a emboscada perto do acampamento.</summary>
-        void Deliveries(Entity colony, double now)
+        /// <summary>A entrega na estrada: onde a carroça está (o desenho e a lista da vila vizinha).</summary>
+        void Deliveries()
         {
             EntityManager em = EntityManager;
             using var q = em.CreateEntityQuery(typeof(Town));
@@ -101,28 +101,6 @@ namespace Hearth.Village
                     continue;
                 }
                 t.RoadBlocked = data.Group != Entity.Null && em.Exists(data.Group) && em.GetComponentData<TravelGroup>(data.Group).Blocked;
-                if (data.Group != Entity.Null && em.Exists(data.Group) && !em.GetComponentData<TravelGroup>(data.Group).Homeward
-                    && !t.PassedPatrol && (t.AmbushUntil > 0 || RoadFight.Dangerous(em, colony, t.CartCell)))
-                {
-                    TravelCart tc = em.GetComponentData<TravelCart>(data.Group);
-                    tc.HoldUntil = now + 2.0;
-                    em.SetComponentData(data.Group, tc);
-                    if (t.Fight.Repelled(em, t.CartCell, Entity.Null, now, ref t.AmbushUntil)) t.PassedPatrol = true;
-                    else if (now >= t.AmbushUntil)
-                    {
-                        t.PassedPatrol = true;
-                        int load = Carts.Count(em, cart, t.RequestItem);
-                        int lost = load - load / 2;
-                        Carts.Take(em, cart, t.RequestItem, lost);
-                        ColonyLog.Post(em, $"Caravana de {t.Name} saqueada. Restam {load - lost} unidades.", MessageKind.Danger, t.CartCell);
-                    }
-                    if (t.PassedPatrol)
-                    {
-                        t.AmbushUntil = 0;
-                        tc.HoldUntil = 0;
-                        em.SetComponentData(data.Group, tc);
-                    }
-                }
                 em.SetComponentData(e, t);
             }
         }

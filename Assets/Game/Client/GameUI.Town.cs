@@ -673,26 +673,35 @@ namespace Hearth.Client
             }
             if (t.Visitor.Active)
             {
+                // H2-3: a caravana é um grupo (mercador e guardas); em encontro, mandar ajuda.
                 var visit = t.Visitor;
-                bool attack = visit.AmbushUntil > 0;
-                deals.Add(Line("Caravana visitante", attack ? "Emboscada" : visit.Blocked ? "Sem passagem" : "A caminho da vila",
-                    attack || visit.Blocked ? Cozy.Telha : Cozy.Broto));
-                deals.Add(Line("Escolta",visit.Guard > 0 ? $"{math.ceil(visit.Guard*100)}% de vida" : "Recuou"));
-                if (attack) deals.Add(RescueCart(visit.Cell));
+                Entity caravan = NeighbourCaravans.GroupOf(Em, town);
+                Entity met = caravan != Entity.Null ? Em.GetComponentData<TravelGroup>(caravan).Meeting : Entity.Null;
+                bool attack = met != Entity.Null && Em.Exists(met) && Em.HasComponent<TravelMeeting>(met);
+                int guards = 0;
+                if (caravan != Entity.Null)
+                    foreach (TravelMember x in Em.GetBuffer<TravelMember>(caravan, true))
+                        if (Em.Exists(x.Member) && Em.HasComponent<NeighbourFolk>(x.Member) && Em.GetComponentData<NeighbourFolk>(x.Member).Guard) guards++;
+                deals.Add(Line("Caravana visitante", attack ? "Emboscada" : "A caminho da vila", attack ? Cozy.Telha : Cozy.Broto));
+                deals.Add(Line("Guardas", guards.ToString()));
+                if (attack) deals.Add(HelpRow(Em.GetComponentData<TravelMeeting>(met).Cell));
                 deals.Add(Cozy.Button("Ver visitantes", () => ShowOutpostLocation(visit.Cell), Cozy.CreamDark, 11f));
             }
             if (t.OnRoad)
             {
                 // H2-2: a carroça da entrega anda com um condutor; o estado é o do grupo dela.
-                if (t.AmbushUntil > 0)
-                    deals.Add(Line("Emboscada", $"Orc · {math.ceil(t.Fight.Health)} PV · envie combatentes", Cozy.Telha));
+                Entity deliveryCart = Entity.Null;
+                foreach (Entity c in Carts.All(Em)) if (Em.GetComponentData<Cart>(c).Owner == town) deliveryCart = c;
+                Entity ambush = Ambushes.MeetingOf(Em, deliveryCart);
+                if (ambush != Entity.Null)
+                    deals.Add(Line("Emboscada", "Orcs na estrada · mande ajuda", Cozy.Telha));
                 else if (t.RoadBlocked)
                     deals.Add(Line("Caminho bloqueado", "A carroça espera e volta em até 1 dia", Cozy.Telha));
                 else deals.Add(Line("Caravana a caminho", $"{ItemCatalog.CountName(t.RequestItem, t.RequestCount)} · {t.RequestReward} moedas", Cozy.Broto));
                 deals.Add(Cozy.Button("Chamar de volta", () => { if (Trade.RecallCart(Em, town)) RenderWindow(); }, Cozy.CreamDark, 11f));
                 {
                     int3 location = t.CartCell;
-                    if (t.AmbushUntil > 0) deals.Add(RescueCart(location));
+                    if (ambush != Entity.Null) deals.Add(HelpRow(Em.GetComponentData<TravelMeeting>(ambush).Cell));
                     deals.Add(Cozy.Button("Ver carroça", () => ShowOutpostLocation(location), Cozy.CreamDark, 11f));
                 }
             }
@@ -710,6 +719,13 @@ namespace Hearth.Client
                 send.SetEnabled(stock.Get(t.RequestItem) >= t.RequestCount && Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Seconds <= t.RequestUntil);
                 req.Add(send);
                 deals.Add(req);
+                // H2-3: a escolta da carroça que vai levar (a livre mais perto do estandarte).
+                Entity colonyE = Colony.Ensure(Em);
+                if (Em.HasComponent<ColonyBanner>(colonyE))
+                {
+                    Entity freeCart = Carts.Free(Em, Em.GetComponentData<ColonyBanner>(colonyE).Cell);
+                    if (freeCart != Entity.Null) deals.Add(EscortRow(freeCart));
+                }
             }
             if (t.Relation >= Spending.RareOrderFriendship)
             {
