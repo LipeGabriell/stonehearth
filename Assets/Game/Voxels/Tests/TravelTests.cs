@@ -847,7 +847,7 @@ namespace Hearth.Voxels.Tests
             Entity group = _w.SendNow(new List<Entity> { v }, end, TravelFaction.Neighbour, "a vila distante");
             int cells = Em.GetBuffer<TravelStep>(group).Length;
             Debug.Log($"[Travel] {WorldPlan.Name(far.Kind)}: {cells} células de {start} a {end}");
-            Assert.Greater(cells, CartRouteJob.MaxRoute, "a road longer than one route could hold");
+            Assert.Greater(cells, TravelRules.OneRouteCells, "a road longer than one route could hold");
             for (int i = 0; i < 20000 && Em.GetComponentData<TravelGroup>(group).Progress < cells / 2; i++)
             {
                 _w.Rested(v);
