@@ -231,26 +231,33 @@ namespace Hearth.Village
             for (int z = 0; z < p.Size.y; z++)
             {
                 int3 cell = corner + new int3(x, 0, z);
-                if (!HerdRules.Grazes(p.Kind, reader.Block(cell))) continue;
+                // A cell that grew back this morning is grass, though its block changes only when the edit lands.
+                bool fresh = false;
+                if (shorn.IsCreated)
+                    for (int i = 0; i < shorn.Length && !fresh; i++) fresh = shorn[i].Cell.Equals(cell) && shorn[i].Back == int.MinValue;
+                if (!fresh && !HerdRules.Grazes(p.Kind, reader.Block(cell))) continue;
                 bool bare = false;
                 if (shorn.IsCreated)
-                    for (int i = 0; i < shorn.Length && !bare; i++) bare = shorn[i].Cell.Equals(cell);
+                    for (int i = 0; i < shorn.Length && !bare; i++) bare = shorn[i].Cell.Equals(cell) && shorn[i].Back != int.MinValue;
                 if (!bare) cells.Add(cell);
             }
         }
 
-        /// <summary>Cells whose time has come grow back to grass.</summary>
+        /// <summary>Cells whose time has come grow back to grass. They stay listed until the next
+        /// morning, marked fresh (Back = int.MinValue), so today's grazing sees them as grass.</summary>
         public static void Regrow(EntityManager em, Entity pen, int day)
         {
             if (!em.HasBuffer<ShornCell>(pen)) return;
+            bool world = HasWorld(em);
             DynamicBuffer<ShornCell> shorn = em.GetBuffer<ShornCell>(pen);
             for (int i = shorn.Length - 1; i >= 0; i--)
             {
-                if (day < shorn[i].Back) continue;
                 ShornCell c = shorn[i];
-                shorn.RemoveAt(i);
-                if (HasWorld(em)) VoxelWorldBootstrap.RequestEdit(em, c.Cell, c.Was);
-                shorn = em.GetBuffer<ShornCell>(pen);
+                if (c.Back == int.MinValue) { shorn.RemoveAt(i); continue; } // grew back yesterday
+                if (day < c.Back) continue;
+                c.Back = int.MinValue;
+                shorn[i] = c;
+                if (world) VoxelWorldBootstrap.RequestEdit(em, c.Cell, c.Was);
             }
         }
 
@@ -259,6 +266,9 @@ namespace Hearth.Village
         {
             ushort was = VoxelReader.Create(em).Block(cell);
             DynamicBuffer<ShornCell> shorn = em.HasBuffer<ShornCell>(pen) ? em.GetBuffer<ShornCell>(pen) : em.AddBuffer<ShornCell>(pen);
+            // Grazed again the morning it grew back: what it was is already known.
+            for (int i = shorn.Length - 1; i >= 0; i--)
+                if (shorn[i].Cell.Equals(cell)) { was = shorn[i].Was; shorn.RemoveAt(i); }
             shorn.Add(new ShornCell { Cell = cell, Back = day + HerdRules.RegrowDays, Was = was });
             VoxelWorldBootstrap.RequestEdit(em, cell, HerdRules.ShornGround);
         }
@@ -269,7 +279,7 @@ namespace Hearth.Village
             if (!em.HasBuffer<ShornCell>(pen)) return;
             bool world = HasWorld(em);
             foreach (ShornCell c in em.GetBuffer<ShornCell>(pen))
-                if (world) VoxelWorldBootstrap.RequestEdit(em, c.Cell, c.Was);
+                if (world && c.Back != int.MinValue) VoxelWorldBootstrap.RequestEdit(em, c.Cell, c.Was);
         }
 
         /// <summary>Days of pasture left for the grazers in the pen: grass that remains ÷ what they eat a day

@@ -256,26 +256,30 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void SparingTheFemales_LeavesMoreGame_UnderTheSameHunting_AndNoFemaleIsATarget()
         {
+            // Twenty regions of fifteen rabbits, half does (no terrain: the cap is given, the births are Fauna.Breed's).
             int Run(bool spare)
             {
                 using var world = new World("Spare");
                 EntityManager em = world.EntityManager;
-                VoxelWorldBootstrap.CreateWorld(em, VoxelWorldBootstrap.DefaultConfig(42));
                 Entity colony = Colony.Ensure(em);
-                int2 region = default;
-                int rating = 0;
-                for (int i = 0; i < 64 && rating < 4; i++) { region = new int2(i % 8, i / 8); rating = Fauna.RatingOf(em, region); }
-                Assert.GreaterOrEqual(rating, 3, "a region with game");
-                Fauna.Get(em, colony, region);
-                for (int day = 1; day <= 20; day++)
+                const int cap = 15;
+                int rabbits = 0;
+                for (int i = 0; i < 20; i++)
                 {
-                    // The hunter goes out every day: one rabbit, a buck only when sparing the does.
-                    if (spare) Fauna.TakeMale(em, colony, region, deer: false);
-                    else Fauna.Take(em, colony, region, deer: false);
-                    Fauna.Day(em, colony, day);
+                    int2 r = new int2(i, 0);
+                    Fauna.Set(em, colony, new FaunaPopulation { Region = r, Rabbits = cap, RabbitFemales = (cap + 1) / 2 });
+                    for (int day = 1; day <= 20; day++)
+                    {
+                        // The hunter goes out every day: one rabbit, a buck only when sparing the does.
+                        if (spare) Fauna.TakeMale(em, colony, r, deer: false);
+                        else Fauna.Take(em, colony, r, deer: false);
+                        FaunaPopulation p = Fauna.Get(em, colony, r);
+                        Fauna.Breed(ref p, false, cap, day);
+                        Fauna.Set(em, colony, p);
+                    }
+                    rabbits += Fauna.Get(em, colony, r).Rabbits;
                 }
-                FaunaPopulation p = Fauna.Get(em, colony, region);
-                return p.Rabbits;
+                return rabbits;
             }
             int sparing = Run(true), not = Run(false);
             Assert.Greater(sparing, not, $"sparing: {sparing} rabbits; not: {not}");

@@ -495,7 +495,7 @@ namespace Hearth.Village
                 Entity body = Spawn(em, region, kind, spot);
                 // Its sex by the region's share of females (EXTRA-1 E): not kept animal by animal.
                 WildAnimal drawn = em.GetComponentData<WildAnimal>(body);
-                drawn.Female = _random.NextFloat() < pop.FemaleShare(deer);
+                drawn.Female = (math.hash(new float4(spot, (float)em.GetComponentData<WorldTime>(colony).Seconds)) & 0xFFFF) / 65536f < pop.FemaleShare(deer);
                 em.SetComponentData(body, drawn);
                 prey++;
             }
@@ -598,7 +598,8 @@ namespace Hearth.Village
                     a.Lair = lair.Id;
                     a.Den = lair.Centre;
                     // A den's bear is a sow or a boar (half the dens each); a wolf's sex is not shown.
-                    a.Female = lair.Kind == WildAnimalKind.Bear ? (math.hash(new int2(lair.Id, 0x5011)) & 1) == 0 : _random.NextBool();
+                    // (Drawn from a hash, so the den's other draws stay as they were.)
+                    a.Female = lair.Kind == WildAnimalKind.Bear ? (math.hash(new int2(lair.Id, 0x5011)) & 1) == 0 : (math.hash(new int3(lair.Id, n, (int)now)) & 1) == 0;
                     em.SetComponentData(body, a);
                 }
             }

@@ -862,7 +862,7 @@ namespace Hearth.Client
             if (tab != "") _windowTab = tab;
             else if (changed) _windowTab = kind switch { "cidade" => "Geral", "oficina" => "Receitas", "moradores" => "Lista", _ => "" };
             _window.style.display = DisplayStyle.Flex;
-            _window.style.width = kind switch { "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "maquina" => 460, "armazem" => 520, "cercado" => 520, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "escada" => 360, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, _ => 900 };
+            _window.style.width = kind switch { "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "maquina" => 460, "armazem" => 520, "cercado" => 820, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "escada" => 360, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, _ => 900 };
             // The sheet shows everything at once (no scrolling): it takes the screen's height.
             _window.style.left = kind == "obra" ? new Length(12) : Length.Percent(50);
             _window.style.translate = new Translate(Length.Percent(kind == "obra" ? 0 : -50), 0);
@@ -903,6 +903,7 @@ namespace Hearth.Client
             _windowFoot.Clear();
             _windowOverlay.Clear();
             _windowOverlay.pickingMode = PickingMode.Ignore;
+            _windowTitle.parent?.Q(TitleChips)?.RemoveFromHierarchy(); // the pen's chips (EXTRA-1)
             WindowIcon(_windowKind switch
             {
                 "moradores" => "icons/people",

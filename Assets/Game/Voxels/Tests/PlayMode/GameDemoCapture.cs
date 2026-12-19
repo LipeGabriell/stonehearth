@@ -299,6 +299,48 @@ namespace Hearth.Voxels.Tests
             yield return Capture("storage-chest.png");
         }
 
+        /// <summary>EXTRA-1: the pen's window (version A): ewes, a ram, lambs, two of them named.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator PenWindow()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            var banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            Entity pen = Pens.Create(em, banner + new int3(6, 0, 6), new int2(8, 8), AnimalKind.Sheep);
+            Pen p = em.GetComponentData<Pen>(pen);
+            p.Feed = 12;
+            p.Grass = 36;
+            p.GrainNeed = 0;
+            em.SetComponentData(pen, p);
+            int keeper = em.GetComponentData<Villager>(ColonySetup.SpawnVillager(em, "Bento", banner, Profession.Shepherd, 9)).Id;
+            for (uint i = 0; i < 5; i++)
+            {
+                Entity ewe = Pens.Add(em, pen, AnimalKind.Sheep, i + 1);
+                Animal a = em.GetComponentData<Animal>(ewe);
+                a.KeeperId = keeper;
+                if (i == 0 || i == 3) { a.Name = (byte)(i == 0 ? 7 : 13); a.Friendship = 0.9f; }
+                em.SetComponentData(ewe, a);
+            }
+            Entity ram = Pens.Add(em, pen, AnimalKind.Sheep, 9u, female: false);
+            Animal r = em.GetComponentData<Animal>(ram);
+            r.Name = 11;
+            r.KeeperId = keeper;
+            em.SetComponentData(ram, r);
+            int day = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day;
+            Pens.Add(em, pen, AnimalKind.Sheep, 20u, grow: 3, born: day - 2);
+            Pens.Add(em, pen, AnimalKind.Sheep, 21u, female: false, grow: 1, born: day - 4);
+            GameUI.Instance.OpenPen(pen, banner + new int3(8, 0, 8));
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("cercado.png");
+        }
+
         /// <summary>The villager's sheet with everything in view (a while into the game, so they
         /// have thoughts and work), the grid of trades over it, and a tooltip on an attribute.</summary>
         [UnityTest, Timeout(600000)]

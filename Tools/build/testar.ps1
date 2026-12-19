@@ -85,6 +85,7 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.VillagerSheet'
         'GameDemoCapture.VillagerSheetTabs'
         'GameDemoCapture.WildAnimalSheet'
+        'GameDemoCapture.PenWindow'
     }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'

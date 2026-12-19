@@ -88,6 +88,8 @@ namespace Hearth.Voxels.Tests
             {
                 { ThoughtKind.RemembersCaptivity, -5 }, { ThoughtKind.FarFromFriend, -4 }, { ThoughtKind.LostAFriend, -10 },
                 { ThoughtKind.FarFromFamily, -8 }, { ThoughtKind.FamilyMourning, -15 },
+                // EXTRA-1: a named animal sold or slaughtered, or killed.
+                { ThoughtKind.AnimalTaken, -5 }, { ThoughtKind.LostAnAnimal, -8 },
             };
             foreach (ThoughtKind k in System.Enum.GetValues(typeof(ThoughtKind)))
             {
