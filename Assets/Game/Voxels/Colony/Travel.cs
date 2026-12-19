@@ -540,6 +540,8 @@ namespace Hearth.Village
             if (_changed.IsCreated) _changed.Dispose();
             foreach (Pending p in _pending.Values) p.Dispose();
             _pending.Clear();
+            foreach (Pending p in _orphans) p.Dispose();
+            _orphans.Clear();
         }
 
         protected override void OnCreate()
@@ -744,6 +746,17 @@ namespace Hearth.Village
         }
 
         readonly Dictionary<Entity, Pending> _pending = new Dictionary<Entity, Pending>();
+        /// <summary>Plans no one waits for any more (the group is gone): freed once their job is done,
+        /// never waited on (that would hold the frame for the rest of the search).</summary>
+        readonly List<Pending> _orphans = new List<Pending>();
+
+        void Drop(Entity g)
+        {
+            if (!_pending.TryGetValue(g, out Pending p)) return;
+            _pending.Remove(g);
+            if (p.Handle.IsCompleted) p.Dispose();
+            else _orphans.Add(p);
+        }
 
         /// <summary>Tests: a road is planned within Send (and a cut road at once), as before.</summary>
         public bool PlanAtOnce;
@@ -758,7 +771,7 @@ namespace Hearth.Village
         /// </summary>
         void Schedule(Entity g, int3 from, int3 to, TravelFaction faction, int tail)
         {
-            if (_pending.TryGetValue(g, out Pending old)) { old.Dispose(); _pending.Remove(g); }
+            Drop(g);
             if (!CanPlan) return;
             EntityManager.CompleteAllTrackedJobs();
             var p = new Pending
@@ -891,7 +904,7 @@ namespace Hearth.Village
                 foreach (var pair in _pending) if (pair.Value.Handle.IsCompleted) done.Add(pair.Key);
                 foreach (Entity g in done)
                 {
-                    if (!em.Exists(g) || !em.HasComponent<TravelGroup>(g)) { _pending[g].Dispose(); _pending.Remove(g); continue; }
+                    if (!em.Exists(g) || !em.HasComponent<TravelGroup>(g)) { Drop(g); continue; }
                     TravelGroup t = em.GetComponentData<TravelGroup>(g);
                     Finish(g, ref t, now);
                     if (em.Exists(g)) em.SetComponentData(g, t);
@@ -1082,6 +1095,8 @@ namespace Hearth.Village
                 foreach (TravelRoadEdit edit in edits) _changed.Add(edit.Cell.xz);
                 edits.Clear();
             }
+            for (int i = _orphans.Count - 1; i >= 0; i--)
+                if (_orphans[i].Handle.IsCompleted) { _orphans[i].Dispose(); _orphans.RemoveAt(i); }
             if (_groups.IsEmpty && _meetings.IsEmpty) { _ordered.Clear(); _targets.Clear(); _changed.Clear(); return; }
             Entity colony = Colony.Ensure(em);
             Plans(em.GetComponentData<WorldTime>(colony).Seconds);
@@ -1478,7 +1493,7 @@ namespace Hearth.Village
         void Dissolve(Entity g)
         {
             EntityManager em = EntityManager;
-            if (_pending.TryGetValue(g, out Pending pending)) { pending.Dispose(); _pending.Remove(g); }
+            Drop(g);
             var left = new List<Entity>();
             foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) left.Add(m.Member);
             foreach (Entity m in left)
