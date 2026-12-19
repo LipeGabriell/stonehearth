@@ -74,7 +74,7 @@ namespace Hearth.Client
 
             var columns = Cozy.Row(0);
             columns.style.alignItems = Align.FlexStart;
-            columns.style.marginTop = 10;
+            columns.style.marginTop = 8;
             columns.style.marginBottom = 0;
             VisualElement left = SheetAttributes(villager.Stats);
             left.style.width = 330;
@@ -89,7 +89,7 @@ namespace Hearth.Client
             right.style.width = 330;
             right.style.flexShrink = 0;
             columns.Add(right);
-            columns.style.marginBottom = -10; // into the body's bottom padding: all of it in view
+            columns.style.marginBottom = -14; // into the body's bottom padding: all of it in view
             Add(columns);
             SheetFooter(em, v, villager);
             if (_jobGrid) _windowOverlay.Add(JobGrid(em, v, villager));

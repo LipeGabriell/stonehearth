@@ -101,7 +101,7 @@ namespace Hearth.Client
             strip.name = "sheet-illness";
             strip.style.flexDirection = FlexDirection.Row;
             strip.style.alignItems = Align.Center;
-            strip.style.marginTop = 10;
+            strip.style.marginTop = 8;
             strip.style.minHeight = 40;
             strip.style.paddingLeft = strip.style.paddingRight = 12;
             strip.style.paddingTop = strip.style.paddingBottom = 3;
