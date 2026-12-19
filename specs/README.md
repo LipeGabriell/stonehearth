@@ -20,7 +20,7 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | Ordem | Arquivo | Estado |
 | --- | --- | --- |
 | — | [HORIZONTE_1.md](HORIZONTE_1.md) | Lista prometido × entregue (referência) |
-| 0a | [BASE-1-ancoras-de-carga.md](BASE-1-ancoras-de-carga.md) | Feito em fatia (sem a névoa; posto ainda sem dono no jogo: só a API) |
+| 0a | [BASE-1-ancoras-de-carga.md](BASE-1-ancoras-de-carga.md) | Feito em fatia (posto ainda sem dono no jogo: só a API) |
 | 0b | [BASE-2-viagem-sem-terreno.md](BASE-2-viagem-sem-terreno.md) | A implementar (depende de 0a) |
 | 1 | [H1-1-acampamento-orc.md](H1-1-acampamento-orc.md) | A implementar (depende de 0a e 0b) |
 | 2 | [H1-2-patrulhas.md](H1-2-patrulhas.md) | A implementar (depende de 1) |
