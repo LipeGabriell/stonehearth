@@ -513,9 +513,8 @@ namespace Hearth.Voxels.Tests
             int3 at = new int3(24, Floor, 24);
             RaidWorld(at);
             Entity v = Villager(at);
-            var who = _em.GetComponentData<Villager>(v);
-            who.Stats.Spirit = 6;
-            _em.SetComponentData(v, who);
+            // H2-6: só revida quem luta; o civil corajoso não. Aqui, um miliciano armado e convocado.
+            _em.SetComponentData(v, new Militiaman { Marked = true, Weapon = MilitiaWeapon.Spear, Duty = MilitiaDuty.Ready });
             var sim = _world.CreateSystemManaged<WildFaunaSystem>();
             var wolf = _em.CreateEntity(typeof(WildAnimal));
             _em.SetComponentData(wolf, new WildAnimal { Kind = WildAnimalKind.Wolf, Health = 10, MaxHealth = 10,
