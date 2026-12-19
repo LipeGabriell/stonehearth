@@ -176,8 +176,17 @@ namespace Hearth.Village
             int2 start = math.clamp(WorldMap.CellOf(From.xz), 0, size - 1), end = math.clamp(WorldMap.CellOf(To.xz), 0, size - 1);
             heights.TryAdd(start, From.y);
             heights.TryAdd(end, To.y);
-            using var cost = new NativeHashMap<int2, int>(4096, Allocator.Temp);
-            using var previous = new NativeHashMap<int2, int2>(4096, Allocator.Temp);
+            var cost = new NativeHashMap<int2, int>(4096, Allocator.Temp);
+            var previous = new NativeHashMap<int2, int2>(4096, Allocator.Temp);
+            bool found = Search(ref surface, heights, cells, start, end, size, cost, previous);
+            cost.Dispose();
+            previous.Dispose();
+            return found;
+        }
+
+        bool Search(ref CartSurface surface, NativeHashMap<int2, int> heights, NativeList<int2> cells, int2 start, int2 end, int2 size,
+            NativeHashMap<int2, int> cost, NativeHashMap<int2, int2> previous)
+        {
             using var open = new NativeList<Open>(1024, Allocator.Temp);
             cost.Add(start, 0);
             previous.Add(start, start);
