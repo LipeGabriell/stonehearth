@@ -38,7 +38,9 @@ def groups():
     import world
     import animals
     import flora
+    import frontier
     out += things.groups() + world.groups() + animals.groups() + flora.groups()
+    out.append(("frontier", frontier.models()))  # o poço, as tocas, o acampamento orc e o marco do posto
     return out
 
 

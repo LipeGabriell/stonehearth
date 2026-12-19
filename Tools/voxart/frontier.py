@@ -1,6 +1,7 @@
-"""Proposals for the pieces the frontier work left with stand-ins: the well, the dens, the orc camp
-and the outpost's marker. Not wired into the game: `python frontier.py` only draws the sheet for
-the player to look at. One block is ten voxels; a piece of one block stands on x and z -5..4."""
+"""The pieces the frontier work left with stand-ins: the well, the dens, the orc camp and the
+outpost's marker. build.py writes them under Resources/Vox/frontier; `python frontier.py` draws the
+sheet to look at them. One block is ten voxels; a piece of one block stands on x and z -5..4.
+In the game so far: the camp's totem, fire, tents, depot (three fillings) and cage (H1-1, H1-3)."""
 import math
 from voxlib import Model
 
@@ -248,7 +249,7 @@ def outpost_marker(fallen=False):
 
 
 def models():
-    return [well(), wolf_den(), bear_den(), orc_totem(), orc_fire(), orc_store(0), orc_store(2), orc_cage(), orc_cage(False),
+    return [well(), wolf_den(), bear_den(), orc_totem(), orc_fire(), orc_store(0), orc_store(1), orc_store(2), orc_cage(), orc_cage(False),
             orc_tent(), outpost_marker(), outpost_marker(True)]
 
 
@@ -258,7 +259,7 @@ if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "../../Captures/Fronteira/"
     os.makedirs(out, exist_ok=True)
     labels = {"well": "Poço", "wolf_den": "Toca de lobos", "bear_den": "Toca de urso", "orc_totem": "Totem", "orc_fire": "Fogueira",
-              "orc_store_0": "Depósito vazio", "orc_store_2": "Depósito cheio", "orc_cage": "Jaula", "orc_cage_open": "Jaula aberta",
+              "orc_store_0": "Depósito vazio", "orc_store_1": "Depósito pela metade", "orc_store_2": "Depósito cheio", "orc_cage": "Jaula", "orc_cage_open": "Jaula aberta",
               "orc_tent": "Tenda", "orc_stakes": "Estacas", "outpost_marker": "Marco do posto", "outpost_marker_fallen": "Marco caído"}
     ms = models()
     icons.sheet([icons.icon(m, size=420) for m in ms], [labels[m.name] for m in ms], out + "arte-fronteira.png", per_row=4)
