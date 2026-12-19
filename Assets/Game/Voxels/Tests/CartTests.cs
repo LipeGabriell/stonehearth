@@ -442,7 +442,7 @@ namespace Hearth.Voxels.Tests
         public void WithoutADriver_TheCartDoesNotLeave_AndWithoutACart_TheDeliveryWaits()
         {
             _w.Village();
-            Entity town = Town(NaturalAlong(100, 160));
+            Entity town = Town(NaturalAlong(160, 290));
             StockpileOps.Deposit(Em.GetBuffer<StockpileSlot>(StockpileOps.Create(Em, _w.Banner + new int3(-3, 0, 2), new int2(2, 2))), Item.Bread, 10);
             Tick(4);
             Assert.IsFalse(Trade.FulfilRequest(Em, town, out string why));
@@ -488,7 +488,7 @@ namespace Hearth.Voxels.Tests
         public void ADelivery_GoesWithADriver_IsPaid_AndOnlyThenTheNeighboursSendACaravan()
         {
             _w.Village();
-            Entity town = Town(NaturalAlong(100, 160));
+            Entity town = Town(NaturalAlong(160, 290));
             Entity pile = StockpileOps.Create(Em, _w.Banner + new int3(-3, 0, 2), new int2(2, 2));
             StockpileOps.Deposit(Em.GetBuffer<StockpileSlot>(pile), Item.Bread, 10);
             Entity cart = Hearth.Village.Carts.Make(Em, Hearth.Village.Carts.ParkingSpot(Em));
