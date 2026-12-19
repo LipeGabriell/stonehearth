@@ -39,6 +39,8 @@ $Cases = switch ($Grupo) {
         'WorldPlanTests'
         # H4-1: a camada profunda gerada.
         'DeepCaveGenerationTests'
+        # H4-5: a floresta ancestral gerada.
+        'AncientForestGenerationTests'
         'KarstTests'
         # H4-3: o maciço gelado gerado.
         'MassifGenerationTests'
