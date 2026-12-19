@@ -72,7 +72,7 @@ namespace Hearth.Voxels.Tests
                     Villagers.Update();
                     _edit.Update(World.Unmanaged);
                     _mechanics.Update();
-                    Raids.Update();
+                    Raids?.Update();
                 }
             }
 

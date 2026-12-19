@@ -199,10 +199,9 @@ namespace Hearth.Village
             });
             DynamicBuffer<ExpeditionMember> list = em.GetBuffer<ExpeditionMember>(party);
             foreach (Entity m in members)
-            {
                 list.Add(new ExpeditionMember { Id = em.GetComponentData<Villager>(m).Id, Job = em.GetComponentData<Villager>(m).Profession });
+            foreach (Entity m in members)
                 if (em.HasComponent<ExpeditionCompanion>(m)) em.RemoveComponent<ExpeditionCompanion>(m);
-            }
             string who = members.Count == 1 ? villager.Name.ToString() : $"{villager.Name} e mais {members.Count - 1}";
             ColonyLog.Post(em, $"{who} partiram em expedição, com {need} de comida. Volta em uns {days} {(days == 1 ? "dia" : "dias")}.", MessageKind.Villager, at, v);
             return true;

@@ -98,6 +98,8 @@ namespace Hearth.Voxels.Tests
                 { ThoughtKind.LostTheBanner, -15 },
                 // H2-4: the outpost was taken by the orcs ("Perdemos [posto]", −10 for 3 days).
                 { ThoughtKind.LostPost, OutpostRules.LostPostMood },
+                // H2-6: mais de 4 horas na milícia convocada.
+                { ThoughtKind.LongVigil, MilitiaRules.LongVigilMood },
             };
             foreach (ThoughtKind k in System.Enum.GetValues(typeof(ThoughtKind)))
             {
