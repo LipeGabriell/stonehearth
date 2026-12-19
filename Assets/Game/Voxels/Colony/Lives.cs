@@ -456,7 +456,20 @@ namespace Hearth.Village
             Dictionary<int, Entity> byId = ById(em);
             bool warning = em.HasComponent<RaidWarning>(Colony.Ensure(em));
             var homes = new Dictionary<Entity, Entity>();
-            foreach (var pair in byId) homes[pair.Value] = HomeEntity(em, pair.Value);
+            // Each one's children, gathered once (not a search per parent).
+            var childrenOf = new Dictionary<int, List<Entity>>();
+            foreach (var pair in byId)
+            {
+                homes[pair.Value] = HomeEntity(em, pair.Value);
+                if (!em.HasComponent<VillagerLife>(pair.Value)) continue;
+                VillagerLife l = em.GetComponentData<VillagerLife>(pair.Value);
+                foreach (int parent in new[] { l.ParentA, l.ParentB })
+                {
+                    if (parent == 0) continue;
+                    if (!childrenOf.TryGetValue(parent, out List<Entity> kids)) childrenOf[parent] = kids = new List<Entity>();
+                    kids.Add(pair.Value);
+                }
+            }
             foreach (var pair in byId)
             {
                 Entity v = pair.Value;
@@ -481,14 +494,12 @@ namespace Hearth.Village
                         orderedApart |= HasFlag(em, k, LifeFlags.OrderedAway);
                     }
                     if (partnerId != 0 && byId.TryGetValue(partnerId, out Entity partner)) Count(partner);
-                    foreach (var other in byId)
-                    {
-                        if (!em.HasComponent<VillagerLife>(other.Value)) continue;
-                        VillagerLife l = em.GetComponentData<VillagerLife>(other.Value);
-                        if (l.ParentA != me && l.ParentB != me) continue;
-                        if (homes[other.Value] == home) childNear = true;
-                        if (em.HasComponent<Child>(other.Value)) Count(other.Value);
-                    }
+                    if (childrenOf.TryGetValue(me, out List<Entity> kids))
+                        foreach (Entity kid in kids)
+                        {
+                            if (homes[kid] == home) childNear = true;
+                            if (em.HasComponent<Child>(kid)) Count(kid);
+                        }
                 }
                 DynamicBuffer<Thought> thoughts = em.GetBuffer<Thought>(v);
                 Thoughts.SetValue(thoughts, ThoughtKind.FriendNearby, math.min(BondRules.MostFriendNearby, BondRules.FriendNearby * friendsNear));
