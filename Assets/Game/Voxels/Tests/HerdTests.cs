@@ -256,7 +256,7 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void SparingTheFemales_LeavesMoreGame_UnderTheSameHunting_AndNoFemaleIsATarget()
         {
-            // Twenty regions of fifteen rabbits, half does (no terrain: the cap is given, the births are Fauna.Breed's).
+            // Twenty regions of eight rabbits (room for fifteen), half does (no terrain: the cap is given, the births are Fauna.Breed's).
             int Run(bool spare)
             {
                 using var world = new World("Spare");
@@ -267,7 +267,7 @@ namespace Hearth.Voxels.Tests
                 for (int i = 0; i < 20; i++)
                 {
                     int2 r = new int2(i, 0);
-                    Fauna.Set(em, colony, new FaunaPopulation { Region = r, Rabbits = cap, RabbitFemales = (cap + 1) / 2 });
+                    Fauna.Set(em, colony, new FaunaPopulation { Region = r, Rabbits = 8, RabbitFemales = 4 }); // a region already hunted down to half
                     for (int day = 1; day <= 20; day++)
                     {
                         // The hunter goes out every day: one rabbit, a buck only when sparing the does.
