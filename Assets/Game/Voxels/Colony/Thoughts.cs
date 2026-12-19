@@ -57,6 +57,21 @@ namespace Hearth.Village
         HeardMusic = 38,
         ReturnedFromJourney = 39,
         BroughtCaptivesHome = 40,
+        // H3-4: marks, friends and family.
+        RemembersCaptivity = 41,
+        /// <summary>A friend lives in the same settlement (value 3 a friend, up to 6).</summary>
+        FriendNearby = 42,
+        FarFromFriend = 43,
+        LostAFriend = 44,
+        FriendCameBack = 45,
+        FamilyNearby = 46,
+        FarFromFamily = 47,
+        FamilyMourning = 48,
+        TookInAChild = 49,
+        /// <summary>A parent of a family (the mark) with a child in the same settlement.</summary>
+        ChildNearby = 50,
+        /// <summary>A founder living in the city they founded (hook: cities are H3-1).</summary>
+        FounderAtHome = 51,
     }
 
     /// <summary>
@@ -125,6 +140,17 @@ namespace Hearth.Village
             ThoughtKind.HeardMusic => "Ouviu o bardo tocar",
             ThoughtKind.ReturnedFromJourney => "Completou uma expedição",
             ThoughtKind.BroughtCaptivesHome => "Trouxe aldeões para casa",
+            ThoughtKind.RemembersCaptivity => "Lembra do cativeiro",
+            ThoughtKind.FriendNearby => "Amigo por perto",
+            ThoughtKind.FarFromFriend => "Longe de um amigo",
+            ThoughtKind.LostAFriend => "Perdi um amigo",
+            ThoughtKind.FriendCameBack => "Meu amigo voltou",
+            ThoughtKind.FamilyNearby => "Família por perto",
+            ThoughtKind.FarFromFamily => "Longe da família",
+            ThoughtKind.FamilyMourning => "Luto na família",
+            ThoughtKind.TookInAChild => "Acolheu uma criança",
+            ThoughtKind.ChildNearby => "Um filho mora perto",
+            ThoughtKind.FounderAtHome => "Mora na cidade que fundou",
             _ => "",
         };
 
@@ -152,6 +178,12 @@ namespace Hearth.Village
             ThoughtKind.HeardMusic => "Que música bonita tocaram hoje!",
             ThoughtKind.ReturnedFromJourney => "Agora sei o que tem depois daquela serra.",
             ThoughtKind.BroughtCaptivesHome => "Que alegria trazer nossa gente de volta para casa.",
+            ThoughtKind.FriendNearby => "Bom ter amigos por perto.",
+            ThoughtKind.FriendCameBack => "Meu amigo voltou!",
+            ThoughtKind.FamilyNearby => "Nada como a família por perto.",
+            ThoughtKind.FarFromFriend or ThoughtKind.LostAFriend => "Sinto falta de um amigo.",
+            ThoughtKind.FarFromFamily => "Queria estar com a minha família.",
+            ThoughtKind.FamilyMourning => "A casa ficou vazia.",
             _ => "Dia tranquilo na vila.",
         };
 
@@ -198,6 +230,17 @@ namespace Hearth.Village
             ThoughtKind.HeardMusic => 6,
             ThoughtKind.ReturnedFromJourney => 8,
             ThoughtKind.BroughtCaptivesHome => 12,
+            ThoughtKind.RemembersCaptivity => MarkRules.RemembersCaptivity,
+            ThoughtKind.FriendNearby => BondRules.FriendNearby,
+            ThoughtKind.FarFromFriend => BondRules.FarFromFriend,
+            ThoughtKind.LostAFriend => BondRules.LostAFriend,
+            ThoughtKind.FriendCameBack => BondRules.FriendCameBack,
+            ThoughtKind.FamilyNearby => FamilyRules.FamilyNearby,
+            ThoughtKind.FarFromFamily => FamilyRules.FarFromFamily,
+            ThoughtKind.FamilyMourning => FamilyRules.FamilyMourning,
+            ThoughtKind.TookInAChild => FamilyRules.TookInAChild,
+            ThoughtKind.ChildNearby => MarkRules.ParentChildNearby,
+            ThoughtKind.FounderAtHome => MarkRules.FounderAtHome,
             _ => 0,
         };
 
@@ -222,6 +265,11 @@ namespace Hearth.Village
             ThoughtKind.LovelySquare => 0.5f,
             ThoughtKind.HeardMusic => 0.5f,
             ThoughtKind.ReturnedFromJourney or ThoughtKind.BroughtCaptivesHome => 2f,
+            ThoughtKind.FarFromFriend => BondRules.FarFromFriendDays,
+            ThoughtKind.LostAFriend => BondRules.LostAFriendDays,
+            ThoughtKind.FriendCameBack => BondRules.FriendCameBackDays,
+            ThoughtKind.FamilyMourning => FamilyRules.FamilyMourningDays,
+            ThoughtKind.TookInAChild => FamilyRules.TookInAChildDays,
             _ => 0f,
         };
 
@@ -284,6 +332,30 @@ namespace Hearth.Village
         }
 
         public static float Mood(int sumOfValues) => math.clamp(Base + sumOfValues / 100f, Floor, 1f);
+
+        /// <summary>The mood with bad thoughts weighed by a factor (the mourner's mark: less).</summary>
+        public static float Mood(DynamicBuffer<Thought> thoughts, float badWeight)
+        {
+            if (badWeight == 1f) return Mood(thoughts);
+            float sum = 0f;
+            for (int i = 0; i < thoughts.Length; i++) sum += thoughts[i].Value < 0 ? thoughts[i].Value * badWeight : thoughts[i].Value;
+            return math.clamp(Base + sum / 100f, Floor, 1f);
+        }
+
+        /// <summary>A state thought whose value varies (friends nearby): on with that value, off at 0.</summary>
+        public static void SetValue(DynamicBuffer<Thought> thoughts, ThoughtKind kind, int value)
+        {
+            for (int i = 0; i < thoughts.Length; i++)
+            {
+                if (thoughts[i].Kind != kind) continue;
+                if (value == 0) { thoughts.RemoveAt(i); return; }
+                Thought t = thoughts[i];
+                t.Value = (sbyte)value;
+                thoughts[i] = t;
+                return;
+            }
+            if (value != 0) thoughts.Add(new Thought { Kind = kind, Value = (sbyte)value, Until = double.PositiveInfinity });
+        }
 
         /// <summary>Hours left of a memory, for the sheet; -1 for a state.</summary>
         public static float HoursLeft(in Thought t, double now) =>

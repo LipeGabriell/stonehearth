@@ -159,6 +159,7 @@ namespace Hearth.Village
             needs.Food = math.max(needs.Food, 0.5f); // they ate on the road
             em.SetComponentData(v, needs);
             Deeds.Add(em, v, DeedKind.Explored);
+            Marks.OnExpeditionReturned(em, v); // H3-4: three make them Travelled
             Thoughts.Add(em, v, ThoughtKind.ReturnedFromJourney, em.GetComponentData<WorldTime>(colony).Seconds);
             ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} voltou da expedição com {na} {ItemCatalog.Name(a).ToLowerInvariant()} e {nb} {ItemCatalog.Name(b).ToLowerInvariant()}; a região ficou no mapa.",
                 MessageKind.Villager, away.Gate, v);

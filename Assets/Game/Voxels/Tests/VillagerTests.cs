@@ -2580,6 +2580,8 @@ namespace Hearth.Voxels.Tests
             Entity sad = Villager(new int3(34, Floor, 24));
             void Mood(Entity v, float m) { VillagerNeeds n = _em.GetComponentData<VillagerNeeds>(v); n.Mood = m; _em.SetComponentData(v, n); }
             Mood(a, 0.9f); Mood(b, 0.9f); Mood(sad, 0.4f);
+            // H3-4: a couple forms from two happy friends with a tie of 60, not by registration order.
+            Bonds.Add(_em, a, b, FamilyRules.PairBondAt, 0.0);
             Families.Day(_em, 1);
             Assert.IsTrue(_em.HasComponent<Family>(a) && _em.HasComponent<Family>(b), "two happy villagers make a family");
             Assert.IsFalse(_em.HasComponent<Family>(sad));

@@ -55,6 +55,11 @@ namespace Hearth.Client
                 string own = em.GetComponentData<HouseName>(house).Value.ToString();
                 if (own.Length > 0) return own;
             }
+            var sleepers = new List<int>();
+            foreach (Entity b in beds)
+                if (em.HasComponent<BedOwner>(b) && em.GetComponentData<BedOwner>(b).OwnerId > 0) sleepers.Add(em.GetComponentData<BedOwner>(b).OwnerId);
+            string couple = Lives.CoupleHouseName(em, sleepers); // H3-4: the house a couple sleeps in
+            if (couple != null) return couple;
             int owner = -1;
             foreach (Entity b in beds)
             {

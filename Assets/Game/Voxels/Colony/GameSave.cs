@@ -85,6 +85,14 @@ namespace Hearth.Village
             public double lentUntil;
             /// <summary>Mood samples for the trend arrow (0 in older saves: the arrow starts steady).</summary>
             public float moodHourAgo, moodLastSample; public double moodSampledAt;
+            /// <summary>H3-4: titles and marks (bits), a strong tradition, the main stats (a child's come from the parents).</summary>
+            public int titles, marks; public bool strongLineage; public int mind, body, spirit;
+            /// <summary>H3-4: surname, parents, the counts toward marks, flags, marks offered, the day they may pair again,
+            /// who took them in, the post left for hunger (settlement index + 1).</summary>
+            public int surname, parentA, parentB, raidsWon, expeditions, envoyTrips, childrenRaised, lifeFlags, marksOffered, noPairUntil, guardian, leftPost;
+            /// <summary>H3-4: ties, one entry per tie in each list.</summary>
+            public List<int> bondIds = new List<int>(), bondValues = new List<int>(), bondFed = new List<int>();
+            public List<double> bondSince = new List<double>();
         }
         [Serializable] public class TaskDto { public V3 v; public int block, stage; public bool done, resurface; }
         [Serializable] public class TowerDto { public V3 b; public int h; }
@@ -253,6 +261,8 @@ namespace Hearth.Village
             public List<Settlements.SettlementSave> settlements = new List<Settlements.SettlementSave>();
             /// <summary>Groups travelling on the road (BASE-2): route, progress, members, meetings.</summary>
             public List<Travel.GroupSave> travel = new List<Travel.GroupSave>();
+            /// <summary>The village's book of the dead (H3-4).</summary>
+            public List<VillageRecord.EntrySave> record = new List<VillageRecord.EntrySave>();
             public RegionalDiscovery.SiteDto[] regionalSites;
             /// <summary>The tutorial's steps done and the guides shown (bits), and whether the tutorial was put away.</summary>
             public int guidesShown, stepsDone; public bool tutorialDismissed;
@@ -311,6 +321,7 @@ namespace Hearth.Village
                 outposts = Outposts.Capture(em),
                 settlements = Settlements.Capture(em, out settlementOrder),
                 travel = Travel.Capture(em, All(em, typeof(Raider))),
+                record = VillageRecord.Capture(em),
                 regionalSites = RegionalDiscovery.Capture(em, colony),
                 knownRegions = KnownOf(em, colony),
                 pens = PensOf(em),
@@ -502,6 +513,21 @@ namespace Hearth.Village
                 if (em.HasBuffer<VillagerDeed>(e))
                     foreach (VillagerDeed d in em.GetBuffer<VillagerDeed>(e)) { vd.deeds.Add((int)d.Kind); vd.deeds.Add(d.Count); }
                 vd.titlesTold = em.HasComponent<VillagerTitles>(e) ? em.GetComponentData<VillagerTitles>(e).Announced : 0;
+                vd.titles = v.Titles; vd.marks = (int)v.Marks; vd.strongLineage = v.StrongLineage;
+                vd.mind = v.Stats.Mind; vd.body = v.Stats.Body; vd.spirit = v.Stats.Spirit;
+                if (em.HasComponent<VillagerLife>(e))
+                {
+                    VillagerLife life = em.GetComponentData<VillagerLife>(e);
+                    vd.surname = life.Surname; vd.parentA = life.ParentA; vd.parentB = life.ParentB;
+                    vd.raidsWon = life.RaidsWon; vd.expeditions = life.Expeditions; vd.envoyTrips = life.EnvoyTrips; vd.childrenRaised = life.ChildrenRaised;
+                    vd.lifeFlags = (int)life.Flags; vd.marksOffered = (int)life.Offered; vd.noPairUntil = life.NoPairUntilDay; vd.guardian = life.GuardianId;
+                    vd.leftPost = life.LeftPost == Entity.Null ? 0 : settlementOrder.IndexOf(life.LeftPost) + 1;
+                }
+                if (em.HasBuffer<Bond>(e))
+                    foreach (Bond bond in em.GetBuffer<Bond>(e))
+                    {
+                        vd.bondIds.Add(bond.Id); vd.bondValues.Add(bond.Value); vd.bondFed.Add(bond.Fed); vd.bondSince.Add(bond.Since);
+                    }
                 if (em.HasComponent<Captive>(e))
                 {
                     Captive held = em.GetComponentData<Captive>(e);
@@ -988,6 +1014,10 @@ namespace Hearth.Village
                 villager.Retired = v.retired;
                 villager.Lantern = v.lantern;
                 villager.IronSword = v.ironSword && Professions.BetterWeapon(savedProfession, v.experience, out _);
+                villager.Titles = (ushort)v.titles;
+                villager.Marks = (VillagerMark)v.marks;
+                villager.StrongLineage = v.strongLineage;
+                if (v.mind > 0) { villager.Stats.SetMain(0, v.mind); villager.Stats.SetMain(1, v.body); villager.Stats.SetMain(2, v.spirit); }
                 em.SetComponentData(e, villager);
                 if (v.illness > 0f)
                     em.AddComponentData(e, new Illness
@@ -1023,6 +1053,24 @@ namespace Hearth.Village
                     em.SetComponentData(e, villager);
                 }
                 Deeds.RestoreMerits(em, e);
+                Lives.SetLife(em, e, new VillagerLife
+                {
+                    Surname = (ushort)v.surname, ParentA = v.parentA, ParentB = v.parentB,
+                    RaidsWon = (byte)v.raidsWon, Expeditions = (byte)v.expeditions, EnvoyTrips = (byte)v.envoyTrips, ChildrenRaised = (byte)v.childrenRaised,
+                    Flags = (LifeFlags)v.lifeFlags, Offered = (VillagerMark)v.marksOffered, NoPairUntilDay = v.noPairUntil, GuardianId = v.guardian,
+                    LeftPost = v.leftPost > 0 && v.leftPost - 1 < settlements.Count ? settlements[v.leftPost - 1] : Entity.Null,
+                });
+                if (v.bondIds != null)
+                {
+                    DynamicBuffer<Bond> bonds = em.HasBuffer<Bond>(e) ? em.GetBuffer<Bond>(e) : em.AddBuffer<Bond>(e);
+                    bonds.Clear();
+                    for (int i = 0; i < v.bondIds.Count; i++)
+                        bonds.Add(new Bond
+                        {
+                            Id = v.bondIds[i], Value = (byte)(i < v.bondValues.Count ? v.bondValues[i] : 0),
+                            Fed = (byte)(i < v.bondFed.Count ? v.bondFed[i] : 0), Since = i < v.bondSince.Count ? v.bondSince[i] : 0.0,
+                        });
+                }
                 if (v.home > 0 && v.home < settlements.Count && settlements[v.home] != Entity.Null) Settlements.SetHome(em, e, settlements[v.home]);
                 em.SetComponentData(e, new VillagerNeeds { Food = v.food, Energy = v.energy, Mood = v.mood,
                     Health = v.health > 0f ? v.health : 1f /* saves from before health */ });
@@ -1270,6 +1318,7 @@ namespace Hearth.Village
             Outposts.Restore(em, dto.outposts);
             RegionalDiscovery.Restore(em, colony, dto.regionalSites);
             Travel.Restore(em, dto.travel, raiders);
+            VillageRecord.Restore(em, dto.record);
         }
         static List<RaiderDto> RaidersOf(EntityManager em)
         {

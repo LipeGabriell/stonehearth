@@ -21,6 +21,8 @@ namespace Hearth.Voxels.Tests
             em.SetComponentData(a, first);
             em.SetComponentData(a, new VillagerNeeds { Mood = 0.9f });
             em.SetComponentData(b, new VillagerNeeds { Mood = 0.9f });
+            // H3-4: a couple forms from two happy friends with a tie of 60, not by registration order.
+            Bonds.Add(em, a, b, FamilyRules.PairBondAt, 0.0);
 
             Entity child = Entity.Null;
             for (uint day = 1; day <= Families.HappyDaysForAChild; day++) child = Families.Day(em, day);

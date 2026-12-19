@@ -56,9 +56,13 @@ namespace Hearth.Village
         void CountRetired()
         {
             System.Array.Clear(_retiredBy, 0, _retiredBy.Length);
+            _anyMaster = false;
             using NativeArray<Villager> all = _villagers.ToComponentDataArray<Villager>(Allocator.Temp);
             foreach (Villager v in all)
+            {
                 if (v.Retired && (int)v.Profession < _retiredBy.Length) _retiredBy[(int)v.Profession]++;
+                _anyMaster |= (v.Marks & VillagerMark.Master) != 0;
+            }
         }
         ColonyRules _rules;
         readonly Dictionary<int3, Entity> _reserved = new Dictionary<int3, Entity>();
@@ -395,7 +399,7 @@ namespace Hearth.Village
             // Resting (asleep or at leisure) with their pet beside them.
             if (_anyPets && (body.Sleeping || em.GetComponentData<VillagerTask>(v).Kind == TaskKind.Leisure) && Pets.Near(em, villager.Id, body.Position))
                 Thoughts.Add(em, v, ThoughtKind.PlayedWithPet, _now);
-            needs.Mood = Thoughts.Mood(thoughts);
+            needs.Mood = Thoughts.Mood(thoughts, Marks.BadThoughtWeight(villager)); // a mourner feels the bad less
             em.SetComponentData(v, needs);
             if (em.HasComponent<MoodHistory>(v))
             {
@@ -540,7 +544,8 @@ namespace Hearth.Village
                     ill.SleptInBed = true;
                 if (infirmary) ill.Until -= _dt * (Colds.InfirmaryCure - 1f);
                 if (_now < ill.Until) { em.SetComponentData(v, ill); return false; }
-                if (!ill.SleptInBed && !ill.HadTea && _random.NextFloat() < IllnessRules.FeverChance)
+                bool cured = Marks.Has(em.GetComponentData<Villager>(v), VillagerMark.Cured); // H3-4: never a fever again
+                if (!ill.SleptInBed && !ill.HadTea && !cured && _random.NextFloat() < IllnessRules.FeverChance)
                 {
                     em.SetComponentData(v, Colds.Fever(_time.Day));
                     FeverStarted(v, name);
@@ -553,9 +558,11 @@ namespace Hearth.Village
             if (sheltered)
             {
                 // Under a roof near someone ill: what they have (a fever passes as a fever).
+                bool immuneToFever = Marks.Has(em.GetComponentData<Villager>(v), VillagerMark.Cured);
                 foreach ((float3 at, IllnessKind kind) in _contagious)
                 {
                     if (math.distance(at, body.Position) > IllnessRules.SpreadReach) continue;
+                    if (kind == IllnessKind.Fever && immuneToFever) continue;
                     float perHour = kind == IllnessKind.Fever ? IllnessRules.FeverSpreadPerHour : IllnessRules.ColdSpreadPerHour;
                     if (_random.NextFloat() >= 1f - math.pow(1f - math.saturate(perHour), day * 24f)) continue;
                     string who = em.GetComponentData<Villager>(v).Name.ToString();
@@ -566,7 +573,7 @@ namespace Hearth.Village
                     }
                     else
                     {
-                        em.AddComponentData(v, Colds.Cold(_now));
+                        em.AddComponentData(v, Colds.ColdFor(em.GetComponentData<Villager>(v), _now));
                         ColonyLog.Post(em, $"{who} pegou o resfriado de alguém da casa.", MessageKind.Villager, null, v);
                     }
                     return false;
@@ -576,7 +583,7 @@ namespace Hearth.Village
             if (!_raining || body.Sleeping) return false;
             float chance = 1f - math.pow(1f - math.saturate(Colds.ChancePerHour), day * 24f);
             if (_random.NextFloat() >= chance) return false;
-            em.AddComponentData(v, Colds.Cold(_now));
+            em.AddComponentData(v, Colds.ColdFor(em.GetComponentData<Villager>(v), _now));
             ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} pegou um resfriado na chuva (melhora em ~2 dias; chá de ervas cura).", MessageKind.Villager, null, v);
             return false;
         }
@@ -1200,12 +1207,36 @@ namespace Hearth.Village
             // Curiosity: a chance of a little extra experience (fixed per villager and moment, no dice state).
             uint roll = math.hash(new int2(villager.Id, villager.Experience)) % 100u;
             if (roll < (uint)(villager.Stats.BonusExperienceChance * 100f)) amount++;
+            // A master of the trade working near: a quarter more, as a chance of one more point (H3-4).
+            if (_anyMaster && MasterNear(v, villager) && math.hash(new int2(villager.Experience, villager.Id ^ 0x3A57)) % 100u < (uint)(MarkRules.MasterExperience * 100f)) amount++;
             villager.Experience += amount;
             EntityManager.SetComponentData(v, villager);
+            if (Professions.Level(villager.Experience) > before) Marks.CheckMaster(EntityManager, v);
             if (Professions.Level(villager.Experience) > before && villager.Profession != Profession.Worker)
                 Balloons.Cue(EntityManager, v, BalloonCueKind.LevelUp, Professions.Level(villager.Experience));
             if (Professions.Level(villager.Experience) > before && villager.Profession != Profession.Worker)
                 ColonyLog.Post(EntityManager, $"{villager.Name} agora é {Professions.Name(villager.Profession).ToLowerInvariant()} {Professions.LevelName(villager.Experience)}.", MessageKind.Villager, null, v);
+        }
+
+        bool _anyMaster;
+
+        /// <summary>Is someone with the Master mark, of this villager's trade, at work within reach?</summary>
+        bool MasterNear(Entity v, in Villager learner)
+        {
+            EntityManager em = EntityManager;
+            if (learner.Profession == Profession.Worker) return false;
+            float3 at = em.GetComponentData<VillagerBody>(v).Position;
+            using NativeArray<Entity> all = _villagers.ToEntityArray(Allocator.Temp);
+            foreach (Entity o in all)
+            {
+                if (o == v) continue;
+                Villager other = em.GetComponentData<Villager>(o);
+                if (other.Profession != learner.Profession || !Marks.Has(other, VillagerMark.Master)) continue;
+                TaskKind doing = em.GetComponentData<VillagerTask>(o).Kind;
+                if (doing is TaskKind.None or TaskKind.Wander or TaskKind.Sleep or TaskKind.Eat or TaskKind.Leisure) continue;
+                if (math.distance(at, em.GetComponentData<VillagerBody>(o).Position) <= MarkRules.MasterReach) return true;
+            }
+            return false;
         }
 
         // ------------------------------------------------------------------ stockpiles

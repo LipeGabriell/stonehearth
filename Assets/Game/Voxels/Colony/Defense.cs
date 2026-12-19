@@ -474,6 +474,7 @@ namespace Hearth.Village
             bool healer = helper != Entity.Null && em.Exists(helper) && em.GetComponentData<Villager>(helper).Profession == Profession.Healer;
             if (!healer && !Trade.TakeFromStock(em, Item.Bandage, 1)) return false;
             HelpUp(em, v);
+            Lives.OnRaisedUp(em, v, helper); // H3-4: the scar, and a tie with who helped
             return true;
         }
 
@@ -519,6 +520,7 @@ namespace Hearth.Village
                 if (partner != Entity.Null && em.Exists(partner) && em.HasComponent<Family>(partner)) em.RemoveComponent<Family>(partner);
             }
             if (Mayors.MayorId(em) == me.Id) Mayors.Appoint(em, 0);
+            Lives.OnDeath(em, v, how); // H3-4: the book, family mourning, friends
             using (var q = em.CreateEntityQuery(typeof(GroundItem)))
             using (var items = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in items)
@@ -557,6 +559,7 @@ namespace Hearth.Village
             t.Coins -= Combat.RansomCoins;
             em.SetComponentData(colony, t);
             Release(em, v);
+            Lives.OnCaptivesFreed(em, null, new[] { v }); // H3-4
             ColonyLog.Post(em, $"Pagamos o resgate ({Combat.RansomCoins} moedas): {em.GetComponentData<Villager>(v).Name} voltou para casa.", MessageKind.Villager, null, v);
             return true;
         }
@@ -713,6 +716,7 @@ namespace Hearth.Village
                     Deeds.Add(em, rescuer, DeedKind.Rescued);
                     Thoughts.Add(em, rescuer, ThoughtKind.BroughtCaptivesHome, now);
                 }
+                Lives.OnCaptivesFreed(em, party, captives); // H3-4
                 Milestones.MarkRescue(em);
                 TownStances.OnVictory(em);
                 ColonyLog.Post(em, $"{captives.Count} {(captives.Count == 1 ? "morador foi solto e volta" : "moradores foram soltos e voltam")} com o grupo.", MessageKind.Goal);
@@ -1637,7 +1641,7 @@ namespace Hearth.Village
                     float d = math.distance(f.at, r.Position);
                     if (!Combat.Ranged(f.p) && d <= Combat.HoldReach) engaged = true; // held by the guard coming at it
                     if (_aim[fi] != index) continue;
-                    r.Health -= Combat.Hit(Combat.Attack(f.p, _better[fi]), Combat.RaiderDefense(r.Kind)) * dt;
+                    r.Health -= Combat.Hit(Combat.Attack(f.p, _better[fi]) + VillagerTraits.OrcAttack(em.GetComponentData<Villager>(f.v)), Combat.RaiderDefense(r.Kind)) * dt;
                     r.StruckBy = f.v;
                     hurt = true;
                     if (d <= facingAt && em.Exists(f.v) && !em.HasComponent<KnockedOut>(f.v)) { facingAt = d; facing = fi; }
@@ -1649,7 +1653,7 @@ namespace Hearth.Village
                     engaged = true; // a fighter on it in melee: it stands and fights
                     VillagerNeeds n = em.GetComponentData<VillagerNeeds>(f.v);
                     Villager fv = em.GetComponentData<Villager>(f.v);
-                    n.Health -= Combat.WoundRate(Combat.RaiderAttack(r.Kind), Combat.Defense(f.p, f.gear), fv.Stats.MaxHealth) * dt;
+                    n.Health -= Combat.WoundRate(Combat.RaiderAttack(r.Kind), Combat.Defense(f.p, f.gear) + VillagerTraits.DefenseBonus(fv), fv.Stats.MaxHealth) * dt;
                     if (n.Health <= 0.1f) { n.Health = 0.1f; em.SetComponentData(f.v, n); Defense.KnockDown(em, f.v, now); }
                     else em.SetComponentData(f.v, n);
                 }
@@ -1878,6 +1882,7 @@ namespace Hearth.Village
             r.WorkTimer = 0f;
             r.State = RaiderState.Flee;
             r.HasPath = false;
+            Lives.OnTaken(em, prey); // H3-4: friends feel it
             ColonyLog.Post(em, $"Um orc sequestrador está levando {em.GetComponentData<Villager>(prey).Name}! Derrubem-no antes que fuja.", MessageKind.Danger, r.Feet, prey);
         }
 

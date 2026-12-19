@@ -35,7 +35,14 @@ namespace Hearth.Village
         public bool Lantern, IronSword;
         public Trait Trait;
         public FamilyTrait Lineage;
+        /// <summary>Both parents had the same tradition: its bonus is the strong one (H3-4).</summary>
+        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.U1)]
+        public bool StrongLineage;
         public VillagerMerit Merit;
+        /// <summary>Titles earned (a bit per DeedKind): each one a bonus at its work (H3-4).</summary>
+        public ushort Titles;
+        /// <summary>What happened to them (at most MarkRules.Most at a time).</summary>
+        public VillagerMark Marks;
         /// <summary>Mind, body and spirit, and the attributes that come from them.</summary>
         public VillagerStats Stats;
     }
@@ -126,6 +133,13 @@ namespace Hearth.Village
         /// 1 each plus 10 more points dealt at random (at most 6 in one), so everyone has a
         /// strength and the total stays fair; every attribute gets its own 1..9 bonus (speed 0..5).
         /// </summary>
+        /// <summary>Main stat by index (0 mind, 1 body, 2 spirit).</summary>
+        public void SetMain(int i, int value)
+        {
+            byte b = (byte)math.clamp(value, 1, MaxMain);
+            if (i == 0) Mind = b; else if (i == 1) Body = b; else Spirit = b;
+        }
+
         public static VillagerStats FromLook(uint look)
         {
             var random = new Random(look * 2654435761u + 97u | 1);

@@ -604,6 +604,7 @@ namespace Hearth.Village
                 while (depart + 1 < _plan.Count && Covers(origin, _plan[depart + 1], config)) depart++;
             float speed = float.MaxValue;
             foreach (Entity m in members) speed = math.min(speed, TravelRules.SpeedOf(em, m));
+            speed *= Marks.TravelFactor(em, members); // H3-4: someone travelled leads the way
             var t = new TravelGroup
             {
                 From = from, To = to, Progress = depart, Speed = speed, State = TravelState.Going, Faction = faction,

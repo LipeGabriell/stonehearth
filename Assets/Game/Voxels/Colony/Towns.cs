@@ -502,6 +502,9 @@ namespace Hearth.Village
             newcomer.IsTrader = false;
             newcomer.Trait = trait;
             em.SetComponentData(v, newcomer);
+            if (!em.HasComponent<VillagerLife>(v)) em.AddComponentData(v, new VillagerLife());
+            if (!em.HasBuffer<Bond>(v)) em.AddBuffer<Bond>(v);
+            Lives.GiveSurname(em, v); // H3-4: a trader who moves in arrives without marks, with a surname
             ColonyLog.Post(em, $"{p.Name} está chegando à vila.", MessageKind.Villager, start, v);
             if (p.Person >= 0 && p.FromTown.Length > 0)
             {

@@ -168,7 +168,8 @@ namespace Hearth.Village
             Entity v = em.CreateEntity(typeof(Villager), typeof(VillagerNeeds), typeof(VillagerBody), typeof(VillagerTask),
                 typeof(Carrying), typeof(ExtraLoad), typeof(PathStep), typeof(PathState), typeof(QueuedCraft), typeof(VillagerStatus),
                 typeof(CraftBag), typeof(ProfessionRequest), typeof(Thought), typeof(HaulGear), typeof(VillagerPolicy), typeof(Lunch), typeof(MealMemory), typeof(MealBuff), typeof(Tastes), typeof(MoodHistory), typeof(TradeExperience), typeof(ToolGrade),
-                typeof(VillagerDeed), typeof(VillagerTitles)); // deeds are counted mid-task: no adding later
+                typeof(VillagerDeed), typeof(VillagerTitles), // deeds are counted mid-task: no adding later
+                typeof(VillagerLife), typeof(Bond)); // H3-4: likewise for ties and marks
             em.SetName(v, name);
             var fixedName = new FixedString32Bytes();
             fixedName.CopyFromTruncated(name);
@@ -427,6 +428,7 @@ namespace Hearth.Village
                     if (Professions.Tool(villager.Profession, out Item tool)) StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), tool, 1);
                 }
                 em.SetComponentData(v, villager);
+                Lives.GiveSurname(em, v);
             }
             MarkNearbyTrees(em, banner, 2, logs: 5);
             ColonyLog.Post(em, "Os primeiros moradores chegaram.", MessageKind.Villager, banner);

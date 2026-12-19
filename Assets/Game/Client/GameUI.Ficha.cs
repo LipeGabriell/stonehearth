@@ -186,7 +186,7 @@ namespace Hearth.Client
         VisualElement SheetIdentity(EntityManager em, Entity v, in Villager villager, in VillagerNeeds needs)
         {
             VisualElement bust = Portraits.Element(villager.VisualLook, villager.Profession, 80f, villager.IsTrader);
-            VisualElement band = SheetIdentityBand(villager.Name.ToString(), bust, out VisualElement who);
+            VisualElement band = SheetIdentityBand(Lives.FullName(em, v), bust, out VisualElement who);
             var chips = Cozy.Row(0);
             chips.style.flexWrap = Wrap.Wrap;
             chips.style.marginBottom = 6;
@@ -266,7 +266,7 @@ namespace Hearth.Client
             xpRow.tooltip = next > 0 ? $"Faltam {next - xp} XP em {Professions.Name(villager.Profession).ToLowerInvariant()} para chegar a {(lvl == 0 ? "experiente" : "especialista")}."
                                      : $"Nível máximo de experiência em {Professions.Name(villager.Profession).ToLowerInvariant()}.";
             who.Add(xpRow);
-            who.Add(SheetTraits(villager));
+            who.Add(SheetTraits(em, v, villager));
 
             var actions = Cozy.Column();
             actions.style.marginLeft = 16;
@@ -282,7 +282,7 @@ namespace Hearth.Client
             return band;
         }
 
-        static VisualElement SheetTraits(in Villager villager)
+        static VisualElement SheetTraits(EntityManager em, Entity v, in Villager villager)
         {
             var traits = Cozy.Row(0);
             traits.style.marginTop = 6;
@@ -306,7 +306,8 @@ namespace Hearth.Client
             }
 
             TraitInfo(Layer("Personalidade"), Traits.Name(villager.Trait), Capital(Traits.Description(villager.Trait)) + ".");
-            TraitInfo(Layer("Linhagem"), VillagerTraits.Name(villager.Lineage), VillagerTraits.Effect(villager.Lineage));
+            TraitInfo(Layer("Linhagem"), VillagerTraits.Name(villager.Lineage) + (villager.StrongLineage && villager.Lineage != FamilyTrait.None ? " (forte)" : ""),
+                VillagerTraits.Effect(villager));
             VisualElement merits = Layer("Méritos");
             var achievements = Cozy.Row(0);
             achievements.style.flexWrap = Wrap.Wrap;
@@ -323,6 +324,30 @@ namespace Hearth.Client
                 achievements.Add(tag);
             }
             merits.Add(achievements);
+            // H3-4, until the redesigned sheet: titles and marks with what they give, and friends by name.
+            List<Deeds.Title> titles = Deeds.TitlesOf(villager);
+            if (titles.Count > 0)
+            {
+                VisualElement column = Layer("Títulos");
+                foreach (Deeds.Title t in titles) column.Add(Cozy.Txt($"{t.Name}: {t.Effect}", 12f, Cozy.Broto, wrap: true));
+            }
+            List<VillagerMark> marks = Marks.Of(villager);
+            if (marks.Count > 0)
+            {
+                VisualElement column = Layer("Marcas");
+                foreach (VillagerMark m in marks) column.Add(Cozy.Txt($"{Marks.Name(m)}: {Marks.Effect(m)}", 12f, Cozy.Broto, wrap: true));
+            }
+            List<int> friends = Bonds.Friends(em, v);
+            if (friends.Count > 0)
+            {
+                var names = new List<string>();
+                foreach (int id in friends)
+                {
+                    Entity f = ColonyLog.Find(em, id);
+                    if (f != Entity.Null) names.Add(Lives.FullName(em, f));
+                }
+                TraitInfo(Layer("Amigos"), string.Join(", ", names), $"Amigo no mesmo assentamento: humor +{BondRules.FriendNearby} cada, até +{BondRules.MostFriendNearby}. Lutando a até {BondRules.Reach:0} blocos de um amigo, recua com {BondRules.FriendCourage} de Coragem a mais.");
+            }
             return traits;
         }
 

@@ -274,7 +274,7 @@ namespace Hearth.Client
             row.Add(Cell(face, ColFace));
 
             var name = Cozy.Column();
-            Label n = Cozy.Txt(villager.Name.ToString(), 14f);
+            Label n = Cozy.Txt(Lives.FullName(em, v), 14f);
             name.Add(n);
             Label trait = Cozy.Txt(Traits.Name(villager.Trait), 12f, Cozy.CremeSuave);
             trait.tooltip = Capital(Traits.Description(villager.Trait)) + ".";

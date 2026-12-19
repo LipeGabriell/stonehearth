@@ -78,6 +78,8 @@ namespace Hearth.Village
                 if (TryEat(v)) { SetNoFood(v, false); return; }
             }
             else SetNoFood(v, false);
+            // A friend fallen in sight: helped up before anything else, unless fighting (H3-4).
+            if (TryHelpUpFriend(v)) return;
             // A raid: fighters defend; with the alert on, everyone else goes under a roof.
             if (Professions.Fights(villager.Profession) && TryDefend(v)) return;
             // Whoever is on an engine's crew goes to it, fighter or not.
@@ -687,7 +689,10 @@ namespace Hearth.Village
             bool infirmary = lying.Sleeping && _sleepingIn.TryGetValue(task.Entity, out Entity bed) && em.Exists(bed) && Colds.IsInfirmary(em, bed);
             string name = em.GetComponentData<Villager>(task.Entity).Name.ToString();
             if (Colds.Treat(em, task.Entity, healer, infirmary, _time.Day, _now))
+            {
                 ColonyLog.Post(em, $"{name} sarou da febre.", MessageKind.Villager, null, task.Entity);
+                Lives.OnCuredBy(em, task.Entity, v); // H3-4: a tie with who cured them
+            }
             Deeds.Add(em, v, DeedKind.Treated);
             if (healer) GainExperience(v);
             Finish(v);
@@ -1050,7 +1055,7 @@ namespace Hearth.Village
             if (_defense.Stance != Stance.Retreat && Patrols.OnShift(villager,_time.IsNight) &&
                 Patrols.Next(em,villager,out var assignedPoint)) rally = assignedPoint;
             float health = em.GetComponentData<VillagerNeeds>(v).Health;
-            float retreatBelow = 0.25f + (1f - math.saturate(villager.Stats.Courage / 100f)) * 0.25f;
+            float retreatBelow = 0.25f + (1f - math.saturate(Lives.FightCourage(em, v, villager) / 100f)) * 0.25f; // H3-4: marks, friends
             byte policy = Patrols.OnShift(villager, _time.IsNight) ? Patrols.Assigned(em,villager).Policy : (byte)0;
             bool fallBack = _defense.Stance == Stance.Retreat || policy == 3 || health < retreatBelow;
             if (fallBack) rally = Defense.RallyPoint(em);
@@ -1240,6 +1245,22 @@ namespace Hearth.Village
             int3 feet = em.GetComponentData<VillagerBody>(best).Feet;
             if (!Reserve(feet, v)) return false;
             Begin(v, new VillagerTask { Kind = TaskKind.HelpUp, Entity = best, Target = feet }, "indo tratar quem caiu");
+            return true;
+        }
+
+        /// <summary>A friend down within sight: go and get them up first (not while on a raider).</summary>
+        bool TryHelpUpFriend(Entity v)
+        {
+            if (!_anyKnockedOut) return false;
+            EntityManager em = EntityManager;
+            VillagerTask now = em.GetComponentData<VillagerTask>(v);
+            if (now.Kind == TaskKind.HelpUp || (now.Kind == TaskKind.Defend && now.Entity != Entity.Null)) return false;
+            if (!Defense.CanTreat(em, v)) return false;
+            Entity friend = Lives.FallenFriendInSight(em, v, ref _w);
+            if (friend == Entity.Null) return false;
+            int3 feet = em.GetComponentData<VillagerBody>(friend).Feet;
+            if (IsReserved(feet, v) || !Reserve(feet, v)) return false;
+            Begin(v, new VillagerTask { Kind = TaskKind.HelpUp, Entity = friend, Target = feet }, "indo levantar um amigo");
             return true;
         }
 
@@ -2240,6 +2261,7 @@ namespace Hearth.Village
             TradeExperience.Switch(ref villager, ref kept, request.Wanted); // what they knew of it comes back
             if (em.HasComponent<TradeExperience>(v)) em.SetComponentData(v, kept);
             em.SetComponentData(v, villager);
+            Lives.OnTookTrade(em, v); // H3-4: a parent's trade, learned at home
             em.SetComponentData(v, new ProfessionRequest());
             Carrying c = Carried(v);
             SetCarried(v, c.Item, c.Count - 1);
@@ -3688,6 +3710,7 @@ namespace Hearth.Village
                     if (cell.Stage == CropStage.Ripe)
                     {
                         Item crop = Crops.Yield(em.GetComponentData<Field>(task.Entity).Crop, out int count);
+                        count += VillagerTraits.ExtraCrop(em.GetComponentData<Villager>(v), _random.NextFloat()); // the green hand's title
                         StockpileOps.Drop(em, crop, count, task.Target + new int3(0, 1, 0));
                         Deeds.Add(em, v, DeedKind.Harvested);
                         cell.Stage = CropStage.Tilled;
@@ -4029,7 +4052,7 @@ namespace Hearth.Village
                 DynamicBuffer<FineGoods> fine = FineStock.Of(em);
                 for (int n = 0; n < r.OutCount; n++)
                 {
-                    int band = Professions.Level(maker.Experience) + (_craftPath ? 1 : 0); // the path of Ofício
+                    int band = Professions.Level(maker.Experience) + (_craftPath ? 1 : 0) + VillagerTraits.QualityBands(maker); // the path of Ofício, the title
                     Quality q = Qualities.Roll(math.min(2, band), _random.NextFloat());
                     if (q == Quality.Common) continue;
                     FineStock.Add(fine, r.Out, q);

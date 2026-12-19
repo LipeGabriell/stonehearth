@@ -20,9 +20,9 @@ namespace Hearth.Village
         public float AgeDays;
     }
 
-    /// <summary>Families: happy adults pair up; a couple happy for three days running gets a child
-    /// (who arrives already a child: no babies, no carers), with looks mixed from both,
-    /// a personality of their own and a family tradition. Both traits stay as children grow up.</summary>
+    /// <summary>Families: happy single friends pair up (H3-4); a couple happy for three days running
+    /// gets a child (who arrives already a child: no babies, no carers), with looks mixed from
+    /// both, and a tradition, personality and stats from them. Both traits stay as children grow up.</summary>
     public static class Families
     {
         public const float HappyMood = 0.75f;
@@ -55,21 +55,11 @@ namespace Hearth.Village
                     grown.CanBuild = true;
                     em.SetComponentData(v, grown);
                     ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} cresceu e já pode trabalhar.", MessageKind.Villager, null, v);
+                    Lives.OnGrownUp(em, v);
                 }
                 else em.SetComponentData(v, c);
             }
-            // Happy single adults pair up, two at a time, in id order.
-            Entity waiting = Entity.Null;
-            foreach (Entity v in all)
-            {
-                if (!Adult(em, v) || em.HasComponent<Family>(v) || em.GetComponentData<VillagerNeeds>(v).Mood < HappyMood) continue;
-                if (waiting == Entity.Null) { waiting = v; continue; }
-                int a = em.GetComponentData<Villager>(waiting).Id, b = em.GetComponentData<Villager>(v).Id;
-                em.AddComponentData(waiting, new Family { PartnerId = b });
-                em.AddComponentData(v, new Family { PartnerId = a });
-                ColonyLog.Post(em, $"{em.GetComponentData<Villager>(waiting).Name} e {em.GetComponentData<Villager>(v).Name} agora são uma família.", MessageKind.Villager, null, v);
-                waiting = Entity.Null;
-            }
+            PairUp(em, all);
             // Couples: three happy days in a row bring a child (each couple counted once, by its lower id).
             foreach (Entity v in all)
             {
@@ -95,6 +85,52 @@ namespace Hearth.Village
             return born;
         }
 
+        /// <summary>
+        /// Once a day (H3-4): among the happy single adults, the two friends with the strongest tie
+        /// pair up, if the tie is 60 or more and both live in the same settlement. Kin up to cousins
+        /// never pair; the widowed and those in mourning wait their days. No such two, nobody pairs.
+        /// </summary>
+        static void PairUp(EntityManager em, NativeArray<Entity> all)
+        {
+            var byId = Lives.ById(em);
+            int today = em.HasComponent<WorldTime>(Hearth.Voxels.Construction.Colony.Ensure(em))
+                ? em.GetComponentData<WorldTime>(Hearth.Voxels.Construction.Colony.Ensure(em)).Day : 1;
+            Entity bestA = Entity.Null, bestB = Entity.Null;
+            int best = -1;
+            double oldest = double.MaxValue;
+            foreach (Entity v in all)
+            {
+                if (!Single(em, v, today)) continue;
+                int me = em.GetComponentData<Villager>(v).Id;
+                Entity home = Lives.HomeEntity(em, v);
+                foreach (int id in Bonds.Friends(em, v, byId))
+                {
+                    if (id < me || !byId.TryGetValue(id, out Entity o) || !Single(em, o, today) || Lives.HomeEntity(em, o) != home) continue;
+                    int tie = Bonds.Of(em, v, id);
+                    double since = Since(em, v, id);
+                    if (tie < FamilyRules.PairBondAt || tie < best || (tie == best && since >= oldest)) continue;
+                    if (Lives.Kin(em, me, id, byId)) continue;
+                    best = tie; oldest = since; bestA = v; bestB = o;
+                }
+            }
+            if (bestA == Entity.Null) return;
+            int a = em.GetComponentData<Villager>(bestA).Id, b = em.GetComponentData<Villager>(bestB).Id;
+            em.AddComponentData(bestA, new Family { PartnerId = b });
+            em.AddComponentData(bestB, new Family { PartnerId = a });
+            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(bestA).Name} e {em.GetComponentData<Villager>(bestB).Name} agora são uma família.", MessageKind.Villager, null, bestB);
+        }
+
+        static double Since(EntityManager em, Entity v, int id)
+        {
+            foreach (Bond b in em.GetBuffer<Bond>(v)) if (b.Id == id) return b.Since;
+            return double.MaxValue;
+        }
+
+        static bool Single(EntityManager em, Entity v, int today) =>
+            Adult(em, v) && Lives.IsResident(em, v) && !em.HasComponent<Family>(v)
+            && em.GetComponentData<VillagerNeeds>(v).Mood >= HappyMood && Lives.Life(em, v).NoPairUntilDay <= today
+            && em.HasBuffer<Bond>(v);
+
         static bool Adult(EntityManager em, Entity v)
         {
             Villager villager = em.GetComponentData<Villager>(v);
@@ -111,14 +147,43 @@ namespace Hearth.Village
             string name = ColonySetup.RandomName(ref random);
             Entity child = ColonySetup.SpawnVillager(em, name, feet, Profession.Worker, look);
             Villager c = em.GetComponentData<Villager>(child);
-            c.Trait = (Trait)random.NextInt(1, Traits.Count);
-            c.Lineage = VillagerTraits.Inherit(pa, pb, random.NextBool());
+            Inherit(ref c, pa, pb, ref random, out bool fromFirst);
             c.CanHaul = false;
             c.CanBuild = false;
             em.SetComponentData(child, c);
             em.AddComponentData(child, new Child());
+            // The surname of the parent the tradition came from; both parents in the record.
+            VillagerLife la = Lives.Life(em, a), lb = Lives.Life(em, b);
+            Lives.SetLife(em, child, new VillagerLife { ParentA = pa.Id, ParentB = pb.Id, Surname = fromFirst ? la.Surname : lb.Surname });
+            Settlements.SetHome(em, child, Lives.HomeEntity(em, a));
             ColonyLog.Post(em, $"{pa.Name} e {pb.Name} receberam uma criança: {name}!", MessageKind.Villager, null, child);
             return child;
+        }
+
+        /// <summary>
+        /// What a child takes from the parents (H3-4): the tradition (strong when both had the same
+        /// one), the personality of one or the other a quarter of the time each (else drawn), and
+        /// each main stat the parents' average give or take one, never more than one from it.
+        /// Bonuses stay drawn; marks, titles and merits never pass.
+        /// </summary>
+        public static void Inherit(ref Villager child, in Villager pa, in Villager pb, ref Random random, out bool fromFirst)
+        {
+            child.Lineage = VillagerTraits.Inherit(pa, pb, random.NextBool(), out fromFirst);
+            child.StrongLineage = pa.Lineage != FamilyTrait.None && pa.Lineage == pb.Lineage;
+            float t = random.NextFloat();
+            child.Trait = t < FamilyRules.ParentTraitChance ? pa.Trait
+                : t < 2f * FamilyRules.ParentTraitChance ? pb.Trait
+                : (Trait)random.NextInt(1, Traits.Count);
+            for (int i = 0; i < VillagerStats.Count; i++)
+            {
+                float mean = (pa.Stats[i] + pb.Stats[i]) * 0.5f;
+                int value = (int)math.floor(mean + 0.5f) + random.NextInt(-FamilyRules.StatSpread, FamilyRules.StatSpread + 1);
+                value = math.clamp(value, (int)math.ceil(mean - FamilyRules.StatSpread), (int)math.floor(mean + FamilyRules.StatSpread));
+                child.Stats.SetMain(i, value);
+            }
+            child.Merit = VillagerMerit.None;
+            child.Titles = 0;
+            child.Marks = VillagerMark.None;
         }
     }
 

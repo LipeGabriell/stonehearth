@@ -44,21 +44,30 @@ namespace Hearth.Village
             public DeedKind Kind;
             public int Count;
             public string Name;
+            /// <summary>What the title gives, for the sheet (H3-4).</summary>
+            public string Effect;
         }
 
         /// <summary>One title per kind of deed, and what it takes.</summary>
         public static readonly Title[] Titles =
         {
-            new Title { Kind = DeedKind.Felled, Count = 50, Name = "Lenhador de mão cheia" },
-            new Title { Kind = DeedKind.Mined, Count = 120, Name = "Toupeira da vila" },
-            new Title { Kind = DeedKind.Built, Count = 250, Name = "Mãos de construtor" },
-            new Title { Kind = DeedKind.Crafted, Count = 60, Name = "Artesão dedicado" },
-            new Title { Kind = DeedKind.Harvested, Count = 60, Name = "Mão verde" },
-            new Title { Kind = DeedKind.Foraged, Count = 40, Name = "Catador de frutinhas" },
-            new Title { Kind = DeedKind.Fished, Count = 30, Name = "Pescador de histórias" },
-            new Title { Kind = DeedKind.Beaten, Count = 5, Name = "Terror dos orcs" },
-            new Title { Kind = DeedKind.Treated, Count = 5, Name = "Anjo da guarda" },
+            new Title { Kind = DeedKind.Felled, Count = 50, Name = "Lenhador de mão cheia", Effect = "Corta árvores 15% mais rápido." },
+            new Title { Kind = DeedKind.Mined, Count = 120, Name = "Toupeira da vila", Effect = "Cava 15% mais rápido." },
+            new Title { Kind = DeedKind.Built, Count = 250, Name = "Mãos de construtor", Effect = "Constrói 15% mais rápido." },
+            new Title { Kind = DeedKind.Crafted, Count = 60, Name = "Artesão dedicado", Effect = "+1 faixa de qualidade no que faz." },
+            new Title { Kind = DeedKind.Harvested, Count = 60, Name = "Mão verde", Effect = "10% de chance de colher 1 a mais." },
+            new Title { Kind = DeedKind.Foraged, Count = 40, Name = "Catador de frutinhas", Effect = "Colhe arbusto em metade do tempo." },
+            new Title { Kind = DeedKind.Fished, Count = 30, Name = "Pescador de histórias", Effect = "Pesca 20% mais rápido." },
+            new Title { Kind = DeedKind.Beaten, Count = 5, Name = "Terror dos orcs", Effect = "Ataque +0,5 contra orcs." },
+            new Title { Kind = DeedKind.Treated, Count = 5, Name = "Anjo da guarda", Effect = "Trata e levanta caído 25% mais rápido." },
         };
+
+        /// <summary>The title of a kind of deed, and how many it takes (-1: none).</summary>
+        public static int TitleIndex(DeedKind kind)
+        {
+            for (int i = 0; i < Titles.Length; i++) if (Titles[i].Kind == kind) return i;
+            return -1;
+        }
 
         /// <summary>Bushes the village must pick before the beekeeper's trade is found.</summary>
         public const int BeekeeperForaging = 50;
@@ -99,6 +108,9 @@ namespace Hearth.Village
             VillagerMerit earned = MeritAt(kind, before + n);
             if (earned != VillagerMerit.None && MeritAt(kind, before) == VillagerMerit.None)
                 Earn(em, v, earned);
+            // A title is worth something from the deed that earns it (told in the diary at the next Check).
+            int t = TitleIndex(kind);
+            if (t >= 0 && before + n >= Titles[t].Count) EarnTitle(em, v, kind);
             if (kind == DeedKind.Foraged)
             {
                 ColonyUnlocks u = em.GetComponentData<ColonyUnlocks>(colony);
@@ -125,6 +137,15 @@ namespace Hearth.Village
             em.SetComponentData(v, villager);
         }
 
+        static void EarnTitle(EntityManager em, Entity v, DeedKind kind)
+        {
+            Villager villager = em.GetComponentData<Villager>(v);
+            ushort bit = (ushort)(1 << (int)kind);
+            if (villager.IsTrader || (villager.Titles & bit) != 0) return;
+            villager.Titles |= bit;
+            em.SetComponentData(v, villager);
+        }
+
         /// <summary>Apply accomplishments from old saves and keep any already-earned merits.</summary>
         public static void RestoreMerits(EntityManager em, Entity v)
         {
@@ -133,6 +154,8 @@ namespace Hearth.Village
             foreach (VillagerDeed deed in em.GetBuffer<VillagerDeed>(v))
                 merits |= MeritAt(deed.Kind, deed.Count);
             if (merits != VillagerMerit.None) Earn(em, v, merits);
+            foreach (Title t in Titles)
+                if (Count(em, v, t.Kind) >= t.Count) EarnTitle(em, v, t.Kind);
         }
 
         public static int Count(EntityManager em, Entity v, DeedKind kind)
@@ -156,6 +179,14 @@ namespace Hearth.Village
         }
 
         /// <summary>Is a trade known to the village? Every trade but the hidden ones always is.</summary>
+        /// <summary>Every title this villager holds, in the table's order.</summary>
+        public static System.Collections.Generic.List<Title> TitlesOf(in Villager villager)
+        {
+            var list = new System.Collections.Generic.List<Title>();
+            foreach (Title t in Titles) if (VillagerTraits.HasTitle(villager, t.Kind)) list.Add(t);
+            return list;
+        }
+
         public static bool Known(EntityManager em, Profession p)
         {
             return true;
@@ -205,6 +236,20 @@ namespace Hearth.Village
                 ColonyLog.Post(em, "De tanto colher frutinhas entre as flores, a vila aprendeu a lidar com as abelhas. Com um fumigador do carpinteiro, o fazendeiro experiente colhe mais mel.", MessageKind.Goal);
             }
         }
+    }
+
+    /// <summary>What each title gives (H3-4). The thresholds are in Deeds.Titles.</summary>
+    public static class TitleRules
+    {
+        public const float ChopFactor = 1.15f, MineFactor = 1.15f, BuildFactor = 1.15f;
+        public const int CraftQualityBands = 1;
+        public const float ExtraCropChance = 0.10f;
+        public const int ExtraCrops = 1;
+        /// <summary>A bush picked in half the time.</summary>
+        public const float ForageFactor = 2f;
+        public const float FishFactor = 1.2f;
+        public const float OrcAttack = 0.5f;
+        public const float TreatFactor = 1.25f;
     }
 
     /// <summary>Every couple of seconds, titles earned and trades found are told.</summary>

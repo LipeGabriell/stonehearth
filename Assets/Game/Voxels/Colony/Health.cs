@@ -106,6 +106,13 @@ namespace Hearth.Village
         /// <summary>A new cold.</summary>
         public static Illness Cold(double now) => new Illness { Severity = 0.5f, Until = now + Days * WorldTime.DayLength, Kind = IllnessKind.Cold };
 
+        /// <summary>A new cold for this villager: half as long for the cured (H3-4).</summary>
+        public static Illness ColdFor(in Villager villager, double now)
+        {
+            float days = Days * (Marks.Has(villager, VillagerMark.Cured) ? MarkRules.CuredColdFactor : 1f);
+            return new Illness { Severity = 0.5f, Until = now + days * WorldTime.DayLength, Kind = IllnessKind.Cold };
+        }
+
         /// <summary>A new fever, counted from today.</summary>
         public static Illness Fever(int day) => new Illness { Severity = 1f, Until = double.MaxValue, Kind = IllnessKind.Fever, CountedDay = day };
 
@@ -118,6 +125,7 @@ namespace Hearth.Village
             var immune = new Immunity { Until = now + (fever ? IllnessRules.FeverImmunityDays : IllnessRules.ColdImmunityDays) * WorldTime.DayLength };
             if (em.HasComponent<Immunity>(v)) em.SetComponentData(v, immune);
             else em.AddComponentData(v, immune);
+            if (fever) Marks.Give(em, v, VillagerMark.Cured); // H3-4: had a fever and got over it
         }
 
         /// <summary>Treatments still to give a fever (whole treatments, rounded up), in an infirmary bed or not.</summary>
