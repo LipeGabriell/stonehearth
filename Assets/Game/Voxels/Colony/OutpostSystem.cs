@@ -120,6 +120,11 @@ namespace Hearth.Village
                     case OutpostPhase.Founded:
                         Hunger(e, now);
                         if (em.Exists(e) && em.GetComponentData<Outpost>(e).Phase == OutpostPhase.Founded) Lookout(e, now);
+                        if (em.Exists(e)) PostRaids.ReliefLife(em, e, now); // H2-4: o reforço
+                        break;
+                    case OutpostPhase.Taken: // H2-4: a guarnição, a retomada, a ruína no sexto dia
+                        PostRaids.TakenLife(em, e, now);
+                        if (em.Exists(e)) PostRaids.ReliefLife(em, e, now);
                         break;
                     case OutpostPhase.Ruin: Fall(e); break;
                 }
@@ -404,6 +409,8 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             Outpost p = Get(e);
             if (p.Place == Entity.Null || !em.Exists(p.Place) || em.GetComponentData<Settlement>(p.Place).Kind != SettlementKind.Outpost) return;
+            // H2-4: abandonado durante o ataque, a área fica viva enquanto o bando estiver nela.
+            if (PostRaids.OrcsIn(em, p.Place, _places) > 0) return;
             foreach (OutpostTraveller t in em.GetBuffer<OutpostTraveller>(e, true))
                 if (!t.ToPost && em.Exists(t.Villager) && em.HasComponent<OnJourney>(t.Villager) && !em.HasComponent<Travelling>(t.Villager)
                     && _places.Of(em.GetComponentData<VillagerBody>(t.Villager).Position) == p.Place) return;
@@ -449,7 +456,7 @@ namespace Hearth.Village
             int headcount = Outposts.Headcount(em, e);
             p = Get(e);
             if (headcount > 0 && !p.Peopled) { p.Peopled = true; Set(e, p); }
-            else if (headcount == 0 && p.Peopled) Outposts.Abandon(em, e, hungry: true);
+            else if (headcount == 0 && p.Peopled && !PostRaids.Waiting(em, e, now)) Outposts.Abandon(em, e, hungry: true); // H2-4: retomado, espera um dia
         }
 
         bool CarriesFood(Entity v)
@@ -495,6 +502,17 @@ namespace Hearth.Village
                 int last = math.max(lead, t.Arrive);
                 double eta = now + math.max(0f, last - t.Progress) / math.max(0.1f, t.Speed);
                 int strength = em.GetBuffer<TravelMember>(g, true).Length;
+                // H2-4: um bando a caminho de um posto: aviso com pausa e o tempo até chegar.
+                Entity target = PostRaids.PostAt(em, t.To, OutpostRules.ArriveReach);
+                if (target != Entity.Null)
+                {
+                    PostThreat threat = PostRaids.Threat(em, target);
+                    threat.ToldComing = true;
+                    PostRaids.SetThreat(em, target, threat);
+                    int minutes = math.max(1, (int)math.round((float)(eta - now) / (WorldTime.DayLength / 1440f)));
+                    Outposts.Pause(em, $"O vigia de {Outposts.Name(em, e)} avistou {strength} {(strength == 1 ? "orc" : "orcs")} a caminho de {Outposts.Name(em, target)}: chegam em uns {minutes} minutos.", at);
+                    continue;
+                }
                 Entity colony = Colony.Ensure(em);
                 if (em.HasComponent<RaidWarning>(colony))
                 {

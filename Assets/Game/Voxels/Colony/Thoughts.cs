@@ -84,6 +84,8 @@ namespace Hearth.Village
         SawARelic = 56,
         /// <summary>H1-4: the village's banner is out of its place (a state, on while it lasts).</summary>
         LostTheBanner = 57,
+        /// <summary>Their outpost was taken by the orcs (H2-4): "Perdemos [posto]".</summary>
+        LostPost = 58,
     }
 
     /// <summary>
@@ -169,6 +171,7 @@ namespace Hearth.Village
             ThoughtKind.InTheDark => "No escuro",
             ThoughtKind.SawARelic => "Vi uma relíquia",
             ThoughtKind.LostTheBanner => "Perdemos o estandarte",
+            ThoughtKind.LostPost => "Perdemos o posto",
             _ => "",
         };
 
@@ -268,6 +271,7 @@ namespace Hearth.Village
             ThoughtKind.InTheDark => -5,
             ThoughtKind.SawARelic => 3,
             ThoughtKind.LostTheBanner => Combat.LostBannerMood,
+            ThoughtKind.LostPost => OutpostRules.LostPostMood,
             _ => 0,
         };
 
@@ -300,6 +304,7 @@ namespace Hearth.Village
             ThoughtKind.AnimalTaken or ThoughtKind.LostAnAnimal => HerdRules.GoneThoughtDays,
             ThoughtKind.StarvedAtPost => OutpostRules.StarvedAtPostDays,
             ThoughtKind.SawARelic => 1f,
+            ThoughtKind.LostPost => OutpostRules.LostPostDays,
             _ => 0f,
         };
 

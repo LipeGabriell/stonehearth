@@ -281,6 +281,8 @@ namespace Hearth.Village
             /// <summary>The paths chosen (bits) and the herald's choices waiting.</summary>
             public int pathsChosen, pathsPending, interestDay, pathsStance, government;
             public List<OutpostSave> outposts = new List<OutpostSave>();
+            /// <summary>H2-4: postos descobertos e tomados, o bando ao posto, a guarnição e os grupos de reforço.</summary>
+            public PostRaids.PostRaidSave postRaids = new PostRaids.PostRaidSave();
             /// <summary>Settlements (BASE-3), the village first, each with its stock.</summary>
             public List<Settlements.SettlementSave> settlements = new List<Settlements.SettlementSave>();
             /// <summary>Groups travelling on the road (BASE-2): route, progress, members, meetings.</summary>
@@ -403,6 +405,7 @@ namespace Hearth.Village
                 foraged = em.HasComponent<ColonyUnlocks>(colony) ? em.GetComponentData<ColonyUnlocks>(colony).Foraged : 0,
             };
             dto.outposts = Outposts.Capture(em, settlementOrder);
+            dto.postRaids = PostRaids.Capture(em, All(em, typeof(Raider)));
             using (var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState)))
             {
                 if (!stateQuery.IsEmpty)
@@ -1410,6 +1413,7 @@ namespace Hearth.Village
             OrcPatrols.Restore(em, dto.orcPatrol);
             RestoreAssault(em, colony, dto);
             Banners.Restore(em, dto.bannerState);
+            PostRaids.Restore(em, dto.postRaids, raiders);
         }
         static List<RaiderDto> RaidersOf(EntityManager em)
         {

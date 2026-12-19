@@ -591,10 +591,12 @@ namespace Hearth.Village
                     DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(s, true);
                     if (tasks.Length > 0 && math.distance((float2)tasks[0].Voxel.xz, camp.Location) <= reach) _works.Add(tasks[0].Voxel);
                 }
+            // H2-4: o marco de um posto que a patrulha possa ver de onde anda (o território e mais o que ela enxerga).
+            float postReach = math.max(reach, PatrolRules.Territory + CampRules.PostSeenReach);
             using (var q = em.CreateEntityQuery(typeof(Outpost)))
             using (var posts = q.ToComponentDataArray<Outpost>(Allocator.Temp))
                 foreach (Outpost post in posts)
-                    if (math.distance((float2)post.Site.xz, camp.Location) <= reach) _works.Add(post.Site);
+                    if (math.distance((float2)post.Site.xz, camp.Location) <= (post.Phase == OutpostPhase.Founded ? postReach : reach)) _works.Add(post.Site);
             using (var q = em.CreateEntityQuery(typeof(RoadWork)))
             using (var roads = q.ToComponentDataArray<RoadWork>(Allocator.Temp))
                 foreach (RoadWork road in roads)
@@ -980,6 +982,7 @@ namespace Hearth.Village
                         bool known = false;
                         foreach (CampNotice n in em.GetBuffer<CampNotice>(colony)) known |= n.Cell.Equals(w.Cell);
                         if (!known) em.GetBuffer<CampNotice>(colony).Add(new CampNotice { Cell = w.Cell });
+                        PostRaids.DiscoverAt(em, w.Cell); // H2-4: era o marco de um posto
                     }
                     seen.Dispose();
                     em.GetBuffer<OrcWorkSeen>(pe).Clear();
@@ -1061,9 +1064,8 @@ namespace Hearth.Village
             p.ScoutDay = time.Day;
             em.SetComponentData(pe, p);
             TravelSystem travel = World.GetExistingSystemManaged<TravelSystem>();
-            float2 back = math.normalizesafe((float2)(camp.Center.xz - banner.xz), new float2(1, 0));
-            int2 xz = banner.xz + (int2)math.round(back * PatrolRules.ScoutReach);
-            if (travel == null || !travel.GroundAt(new int3(xz.x, banner.y, xz.y), out int3 spot)) return;
+            // H2-4: a vila, ou um posto ao alcance ainda não descoberto (um dia sim, outro não).
+            if (travel == null || !ScoutGoal(camp, banner, travel, out int3 spot, out string destination)) return;
             Entity orc = free[0];
             em.RemoveComponent<AtCamp>(orc);
             em.AddComponentData(orc, new OrcScout { Spot = spot });
@@ -1072,7 +1074,7 @@ namespace Hearth.Village
             r.State = RaiderState.Approach;
             r.Home = camp.Center;
             em.SetComponentData(orc, r);
-            if (Travel.Send(em, new List<Entity> { orc }, spot, TravelFaction.Orcs, "a vila", TravelErrand.None, out _, out string why)) return;
+            if (Travel.Send(em, new List<Entity> { orc }, spot, TravelFaction.Orcs, destination, TravelErrand.None, out _, out string why)) return;
             UnityEngine.Debug.LogWarning($"[Orcs] the scout has no way from the camp at {camp.Center} to the village ({why}): it stays");
             em.RemoveComponent<OrcScout>(orc);
             em.AddComponentData(orc, new AtCamp { Spot = r.Feet, NextAt = time.Seconds });
@@ -1117,8 +1119,8 @@ namespace Hearth.Village
             if (!OrcCamps.Has(em, out Entity colony, out OrcCamp camp) || !camp.Built) return;
             if (ByTheCamp(r.Position))
             {
-                // Home: what it saw counts now.
-                if (s.Looked)
+                // Home: what it saw counts now (H2-4: a post it looked at is found).
+                if (s.Looked && !PostRaids.ScoutedPost(em, s.Spot))
                 {
                     OrcCamps.AddAlert(ref camp, PatrolRules.AlertPerScout);
                     em.SetComponentData(colony, camp);

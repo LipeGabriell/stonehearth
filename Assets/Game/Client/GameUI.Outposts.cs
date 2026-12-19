@@ -21,6 +21,8 @@ namespace Hearth.Client
         Entity _outpostSelected;
         string _outpostNotice;
         bool _outpostSending, _outpostKeepEdit, _outpostNoBringEdit, _outpostAbandonAsked;
+        /// <summary>H2-4: o grupo de retomada fica morando no posto.</summary>
+        bool _outpostStay;
 
         // ------------------------------------------------------------------ the town window's entry
 
@@ -125,13 +127,18 @@ namespace Hearth.Client
             head.Add(Cozy.Icon("icons/flag", Cozy.Mel, 22f));
             head.Add(Cozy.Heading(Outposts.Name(em, e), 16f, Cozy.Creme));
             head.Add(Cozy.Grow());
+            double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
             (string state, Cozy.ChipKind kind) = p.Phase switch
             {
                 OutpostPhase.Loading or OutpostPhase.Travelling => ("fundando", Cozy.ChipKind.Honey),
                 OutpostPhase.Ruin => ("ruína", Cozy.ChipKind.Plain),
                 OutpostPhase.Lost => ("desfeito", Cozy.ChipKind.Plain),
+                // H2-4: tomado há N dias, sob ataque, descoberto, em paz.
+                OutpostPhase.Taken => (PostRaids.State(em, e, now), Cozy.ChipKind.Alarm),
+                _ when PostRaids.UnderAttack(em, e) => ("sob ataque", Cozy.ChipKind.Alarm),
                 _ when p.Hungry || (p.Place != Entity.Null && Settlements.Stock(em, p.Place).Food == 0) => ("falta comida", Cozy.ChipKind.Alarm),
-                _ => ((string)null, Cozy.ChipKind.Plain),
+                _ when PostRaids.Discovered(em, e) => ("descoberto", Cozy.ChipKind.Honey),
+                _ => ("em paz", Cozy.ChipKind.Plain),
             };
             if (state != null) head.Add(Cozy.Chip(state, kind));
             card.Add(head);
@@ -205,7 +212,7 @@ namespace Hearth.Client
             EntityManager em = Em;
             bool founded = p.Phase == OutpostPhase.Founded;
             List<Entity> residents = founded ? Outposts.Residents(em, post) : Founders(post);
-            column.Add(Cozy.SectionHead(founded ? "Moradores" : "Grupo fundador", "icons/people", extra: founded ? $"{Outposts.Headcount(em, post)}/{OutpostRules.MostResidents}" : null));
+            column.Add(Cozy.SectionHead(founded || p.Phase == OutpostPhase.Taken ? "Moradores" : "Grupo fundador", "icons/people", extra: founded ? $"{Outposts.Headcount(em, post)}/{OutpostRules.MostResidents}" : null));
             var list = Cozy.Inset();
             for (int i = 0; i < residents.Count; i++)
             {
@@ -297,7 +304,7 @@ namespace Hearth.Client
             column.Add(Cozy.SectionHead("Suprimento", "icons/pouch"));
             if (p.Phase != OutpostPhase.Founded)
             {
-                column.Add(Cozy.Txt(p.Phase == OutpostPhase.Ruin ? "Abandonado." : "Depois de fundado.", 12f, Cozy.CremeSuave));
+                column.Add(Cozy.Txt(p.Phase == OutpostPhase.Ruin ? "Abandonado." : p.Phase == OutpostPhase.Taken ? "Tomado pelos orcs." : "Depois de fundado.", 12f, Cozy.CremeSuave));
                 return;
             }
             var list = Cozy.Inset();
@@ -465,7 +472,19 @@ namespace Hearth.Client
                     ToolController.Instance?.BeginMarker(moving);
                 }, Cozy.BtnKind.Primary));
             }
-            if (Outposts.Standing(p))
+            if (p.Phase is OutpostPhase.Founded or OutpostPhase.Taken) actions.Add(ReliefButton(post, p));
+            if (p.Phase == OutpostPhase.Taken)
+            {
+                bool stay = _outpostStay;
+                var keep = Cozy.Row(6);
+                keep.Add(Cozy.Switch(stay, () => { _outpostStay = !stay; RenderWindow(); }));
+                keep.Add(Cozy.Txt("Ficam como moradores", 13f));
+                actions.Add(keep);
+                double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+                int left = PostRaids.DaysLeft(em, post, now);
+                actions.Add(Cozy.Chip($"esvaziam em {left} {(left == 1 ? "dia" : "dias")}", Cozy.ChipKind.Alarm));
+            }
+            if (Outposts.Standing(p) && p.Phase != OutpostPhase.Taken)
             {
                 string label = p.Phase == OutpostPhase.Founded ? "Abandonar posto" : "Mandar voltar";
                 Button abandon = Cozy.Btn(_outpostAbandonAsked ? "Confirmar: " + label.ToLowerInvariant() : label, () =>
@@ -482,6 +501,31 @@ namespace Hearth.Client
                 actions.Add(Cozy.Btn("Trazer a carroça", () => { Outposts.CartHome(Em, post); RenderWindow(); }, Cozy.BtnKind.Primary));
             actions.style.flexWrap = Wrap.Wrap;
             column.Add(actions);
+        }
+
+        /// <summary>H2-4: Mandar reforço (posto de pé) ou Retomar (posto tomado): vão os lutadores de
+        /// fora do posto em condição; quem não pode aparece com o motivo na dica.</summary>
+        Button ReliefButton(Entity post, in Outpost p)
+        {
+            EntityManager em = Em;
+            bool retake = p.Phase == OutpostPhase.Taken;
+            var ready = new List<Entity>();
+            var notes = new List<string>();
+            foreach (var (v, why) in PostRaids.Fighters(em, post))
+            {
+                string name = em.GetComponentData<Villager>(v).Name.ToString();
+                if (why == null) { ready.Add(v); notes.Add(name); }
+                else notes.Add($"{name}: {why}");
+            }
+            string blocked = PostRaids.ReliefBlocked(em, post);
+            Button go = Cozy.Btn(retake ? "Retomar" : "Mandar reforço", () =>
+            {
+                if (!PostRaids.Send(Em, post, ready, retake && _outpostStay, out string fail)) _outpostNotice = fail;
+                RenderWindow();
+            }, retake ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, "icons/people");
+            go.tooltip = notes.Count > 0 ? string.Join("\n", notes) : "ninguém luta";
+            if (blocked != null) { go.SetEnabled(false); go.style.opacity = 0.5f; go.tooltip = blocked + (notes.Count > 0 ? "\n" + string.Join("\n", notes) : ""); }
+            return go;
         }
 
         Button RescueCart(int3 cell) => Cozy.Button("Enviar ajuda", () =>

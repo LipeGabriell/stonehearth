@@ -150,6 +150,10 @@ namespace Hearth.Village
         Ruin,
         /// <summary>No founder left on the way: the planned marker is gone; only the cart is left, where it stopped.</summary>
         Lost,
+        /// <summary>Taken by the orcs (H2-4): the marker is down, their pole stands there, the area
+        /// is still live (its anchor stays) but nobody's; a garrison keeps it until it is retaken
+        /// or emptied (then a ruin).</summary>
+        Taken,
     }
 
     /// <summary>What the outpost's cart is doing (it goes alone until H2-2 gives it a driver).</summary>
@@ -265,7 +269,7 @@ namespace Hearth.Village
     }
 
     /// <summary>The numbers of an outpost (H2-1).</summary>
-    public static class OutpostRules
+    public static partial class OutpostRules
     {
         public const int MostPosts = StreamRules.MaxOutposts;
         /// <summary>Blocks (across) a marker keeps from the banner and from another marker.</summary>
@@ -386,8 +390,8 @@ namespace Hearth.Village
             return list;
         }
 
-        /// <summary>Planned, on the way or founded: what counts against the limit.</summary>
-        public static bool Standing(in Outpost p) => p.Phase is OutpostPhase.Loading or OutpostPhase.Travelling or OutpostPhase.Founded;
+        /// <summary>Planned, on the way, founded or taken by the orcs (H2-4): what counts against the limit.</summary>
+        public static bool Standing(in Outpost p) => p.Phase is OutpostPhase.Loading or OutpostPhase.Travelling or OutpostPhase.Founded or OutpostPhase.Taken;
 
         public static int StandingCount(EntityManager em)
         {
@@ -412,7 +416,7 @@ namespace Hearth.Village
             Outpost p = em.GetComponentData<Outpost>(post);
             string name = p.Name.ToString();
             if (string.IsNullOrEmpty(name)) name = "Posto";
-            return p.Phase == OutpostPhase.Ruin ? "Ruína de " + name : name;
+            return p.Phase == OutpostPhase.Ruin ? "Ruína de " + name : p.Phase == OutpostPhase.Taken ? name + " (dos orcs)" : name;
         }
 
         public static string Name(EntityManager em, Entity post)

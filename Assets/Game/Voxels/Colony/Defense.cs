@@ -413,14 +413,29 @@ namespace Hearth.Village
         {
             // A group on the road (BASE-2), or fighting where it met another, is not a raid on the
             // village; nor are the orcs at their camp (H1-1).
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<OrcPatrol>(), ComponentType.Exclude<OnJourney>(),
-                ComponentType.Exclude<AtCamp>(), ComponentType.Exclude<OrcScout>());
+            // H2-4: nem o bando num posto, nem a guarnição de um posto tomado.
+            using var q = em.CreateEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<Raider>() },
+                None = new[] { ComponentType.ReadOnly<OrcPatrol>(), ComponentType.ReadOnly<OnJourney>(), ComponentType.ReadOnly<AtCamp>(),
+                    ComponentType.ReadOnly<OrcScout>(), ComponentType.ReadOnly<PostRaider>(), ComponentType.ReadOnly<OrcGarrison>() },
+            });
             return !q.IsEmpty;
         }
 
         /// <summary>An orc that is no raid on the village: a patrol, the scout, one on the road, one at the camp.</summary>
         public static bool AwayFromTheVillage(EntityManager em, Entity orc) =>
-            em.HasComponent<OrcPatrol>(orc) || em.HasComponent<OrcScout>(orc) || em.HasComponent<OnJourney>(orc) || em.HasComponent<AtCamp>(orc);
+            em.HasComponent<OrcPatrol>(orc) || em.HasComponent<OrcScout>(orc) || em.HasComponent<OnJourney>(orc) || em.HasComponent<AtCamp>(orc)
+            || em.HasComponent<PostRaider>(orc) || em.HasComponent<OrcGarrison>(orc);
+
+        /// <summary>O ponto de reunião de um assentamento: o da vila (o marcado, ou o estandarte); o
+        /// de um posto é o marco dele (H2-4, BASE-3).</summary>
+        public static int3 RallyPoint(EntityManager em, Entity settlement)
+        {
+            if (settlement != Entity.Null && settlement != Colony.Ensure(em) && em.Exists(settlement) && em.HasComponent<Settlement>(settlement))
+                return em.GetComponentData<Settlement>(settlement).Centre;
+            return RallyPoint(em);
+        }
 
         public static int3 RallyPoint(EntityManager em)
         {
@@ -759,19 +774,21 @@ namespace Hearth.Village
                 Seen(ref camp, now);
             }
             em.SetComponentData(colony, camp);
+            PostsLife(colony, dt); // H2-4: os postos que o acampamento conhece
 
             switch (camp.Band)
             {
                 case BandPhase.None:
+                    if (GatherForPost(colony, now)) break; // H2-4: alerta de 50 a 74, a um posto
                     if (camp.Built && now >= camp.RetryAt && camp.Alert >= CampRules.GatherAlert
                         && camp.Warriors >= CampRules.GatherWarriors && camp.Supply >= CampRules.GatherSupply)
                         Gather(colony, banner, rules, now);
                     break;
                 case BandPhase.Gathering:
-                    if (now >= camp.DepartAt) Depart(colony, banner, now);
+                    if (now >= camp.DepartAt && !DepartForPost(colony, now)) Depart(colony, banner, now);
                     break;
                 case BandPhase.Out:
-                    FollowBand(colony, now);
+                    if (!FollowPostBand(colony, now)) FollowBand(colony, now);
                     break;
             }
         }
@@ -1257,6 +1274,8 @@ namespace Hearth.Village
             // The patrol and the scout are warriors out of the camp too (H1-2).
             using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcPatrol>())) out_ += q.CalculateEntityCount();
             using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcScout>())) out_ += q.CalculateEntityCount();
+            // A guarnição de um posto tomado também (H2-4).
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcGarrison>())) out_ += q.CalculateEntityCount();
             int want = math.max(0, camp.Warriors - out_);
             if (home > want && spare != Entity.Null) em.DestroyEntity(spare); // one at a time
             else if (home < want) Settle(camp, RaiderKind.Raider, ref world);
@@ -1370,7 +1389,7 @@ namespace Hearth.Village
             bool bannerHome = Banners.AtHome(em);
             bool hasActiveRaid = false;
             foreach (Entity re in raiders)
-                if (!Defense.AwayFromTheVillage(em, re)) { hasActiveRaid = true; break; }
+                if (!Defense.AwayFromTheVillage(em, re) || em.HasComponent<PostRaider>(re)) { hasActiveRaid = true; break; }
             if (!hasActiveRaid) { CleanUpRaidEdits(colony); _toldOfWreckage = false; _toldOfBreach = false; }
             VoxelReader world = VoxelReader.Create(em);
             world.Barred = true;
@@ -1575,6 +1594,13 @@ namespace Hearth.Village
                 else if (em.HasComponent<AtCamp>(e))
                 {
                     if (!DefendCamp(e, ref r, dt, now, ref world)) CampWalk(e, ref r, colony, dt, now, ref world);
+                }
+                else if (em.HasComponent<OrcGarrison>(e))
+                    GarrisonWalk(e, ref r, dt, now, ref world); // H2-4: de guarda num posto tomado
+                else if (em.HasComponent<PostRaider>(e) && r.State == RaiderState.Approach && !em.HasComponent<OnJourney>(e))
+                {
+                    // H2-4: o bando num posto (os caídos primeiro, como na vila).
+                    if (!Hunt(e, ref r, dt, now, ref world, fighters)) PostWalk(e, ref r, dt, now, ref world);
                 }
                 else if ((r.State == RaiderState.Flee || ByTheCamp(r.Position)) && em.HasComponent<Warband>(e) && !em.HasComponent<OnJourney>(e) && GoHome(e, ref r, now))
                 {

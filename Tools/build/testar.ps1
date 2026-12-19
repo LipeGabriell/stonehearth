@@ -80,6 +80,8 @@ $Cases = switch ($Grupo) {
         'OrcCampTests'
         'LivesTests'
         'OrcPatrolTests'
+        # H2-4: posto atacado, tomado e retomado.
+        'OutpostRaidTests'
         # EXTRA-1: rebanho e fauna.
         'HerdTests'
         # H4-1: cavernas profundas (luz, vela, rastejante, sentinela, ruína, save).

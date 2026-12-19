@@ -233,7 +233,8 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             if (!em.Exists(task.Entity) || !em.HasComponent<Outpost>(task.Entity)) { Finish(v); return; }
             Outpost p = em.GetComponentData<Outpost>(task.Entity);
-            if (p.Phase != OutpostPhase.Travelling || p.SiteBlocked || p.Raise >= OutpostRules.RaiseSeconds) { Finish(v); return; }
+            // H2-4: também o marco de um posto tomado, erguido de novo por quem o retoma.
+            if ((p.Phase != OutpostPhase.Travelling && p.Phase != OutpostPhase.Taken) || p.SiteBlocked || p.Raise >= OutpostRules.RaiseSeconds) { Finish(v); return; }
             if (task.Step == 0)
             {
                 if (!_w.IsLoaded(p.Site)) { Finish(v); return; } // the ground there is still loading

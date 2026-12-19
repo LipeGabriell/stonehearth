@@ -14,6 +14,8 @@ namespace Hearth.Village
         Outpost,
         /// <summary>An abandoned outpost (H2-1): its area is nobody's, no anchor keeps it.</summary>
         Ruin,
+        /// <summary>An outpost taken by the orcs (H2-4): nobody's, but still a live area (its anchor stays).</summary>
+        Taken,
     }
 
     /// <summary>
@@ -219,9 +221,20 @@ namespace Hearth.Village
         {
             if (!em.Exists(settlement) || !em.HasComponent<Settlement>(settlement)) return;
             Settlement s = em.GetComponentData<Settlement>(settlement);
-            if (s.Kind != SettlementKind.Outpost) return;
+            if (s.Kind != SettlementKind.Outpost && s.Kind != SettlementKind.Taken) return;
             StreamAnchors.Remove(em, settlement, AnchorKind.Outpost);
             s.Kind = SettlementKind.Ruin;
+            em.SetComponentData(settlement, s);
+        }
+
+        /// <summary>An outpost taken by the orcs (H2-4), or retaken (back to an outpost): the anchor
+        /// stays either way, the area being live before, during and after.</summary>
+        public static void SetTaken(EntityManager em, Entity settlement, bool taken)
+        {
+            if (!em.Exists(settlement) || !em.HasComponent<Settlement>(settlement)) return;
+            Settlement s = em.GetComponentData<Settlement>(settlement);
+            if (s.Kind != SettlementKind.Outpost && s.Kind != SettlementKind.Taken) return;
+            s.Kind = taken ? SettlementKind.Taken : SettlementKind.Outpost;
             em.SetComponentData(settlement, s);
         }
 
@@ -240,7 +253,7 @@ namespace Hearth.Village
         {
             if (!em.Exists(settlement) || !em.HasComponent<Settlement>(settlement)
                 || em.GetComponentData<Settlement>(settlement).Kind == SettlementKind.Village) return;
-            if (em.GetComponentData<Settlement>(settlement).Kind == SettlementKind.Outpost)
+            if (em.GetComponentData<Settlement>(settlement).Kind is SettlementKind.Outpost or SettlementKind.Taken)
                 StreamAnchors.Remove(em, settlement, AnchorKind.Outpost);
             em.DestroyEntity(settlement);
         }
@@ -339,6 +352,7 @@ namespace Hearth.Village
                     : (SettlementKind)dto.kind == SettlementKind.Ruin ? Ruin(em, dto.centre.I, dto.radius) : Found(em, dto.centre.I);
                 order.Add(e);
                 if (e == Entity.Null) continue;
+                if ((SettlementKind)dto.kind == SettlementKind.Taken) SetTaken(em, e, true);
                 var stock = new ColonyStock();
                 if (dto.stock != null)
                     for (int i = 0; i < dto.stock.Count && i < ColonyStock.ItemCount; i++)

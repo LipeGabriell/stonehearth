@@ -1897,8 +1897,19 @@ namespace Hearth.Client
                             Rig?.JumpTo(new Vector3(site.x + 0.5f, site.y, site.z + 0.5f));
                             CloseWindow();
                         });
-                        cell.Add(Cozy.Text(satellite ? "V" : "P", 13f, Cozy.Creme, bold: true));
-                        markerTip = (markerTip == null ? "" : markerTip + " ") + (satellite ? "Vila satélite." : "Posto avançado.");
+                        if (post.Phase == OutpostPhase.Taken)
+                        {
+                            // H2-4: a marca dos orcs e os dias que faltam para esvaziarem o posto.
+                            Entity taken = PostRaids.PostAt(em, site);
+                            int left = taken == Entity.Null ? 0 : PostRaids.DaysLeft(em, taken, em.GetComponentData<WorldTime>(colony).Seconds);
+                            cell.Add(Cozy.Text($"O{left}", 13f, Cozy.Telha, bold: true));
+                            markerTip = (markerTip == null ? "" : markerTip + " ") + $"Posto tomado pelos orcs: esvaziam em {left} {(left == 1 ? "dia" : "dias")}.";
+                        }
+                        else
+                        {
+                            cell.Add(Cozy.Text(satellite ? "V" : "P", 13f, Cozy.Creme, bold: true));
+                            markerTip = (markerTip == null ? "" : markerTip + " ") + (satellite ? "Vila satélite." : "Posto avançado.");
+                        }
                     }
                     foreach (PredatorLair den in foundDens)
                     {

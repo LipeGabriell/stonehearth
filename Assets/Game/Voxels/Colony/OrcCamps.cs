@@ -8,7 +8,7 @@ using Unity.Mathematics;
 namespace Hearth.Village
 {
     /// <summary>The numbers of the orc camp (H1-1): its warriors, supply and alert, and its layout.</summary>
-    public static class CampRules
+    public static partial class CampRules
     {
         /// <summary>Warriors the camp starts with, and the most it grows to.</summary>
         public const int StartWarriors = 4, MostWarriors = 8;
@@ -315,6 +315,7 @@ namespace Hearth.Village
             em.SetComponentData(orc, r);
             em.GetBuffer<RaiderStep>(orc).Clear();
             if (em.HasComponent<Warband>(orc)) em.RemoveComponent<Warband>(orc);
+            if (em.HasComponent<PostRaider>(orc)) em.RemoveComponent<PostRaider>(orc); // H2-4
             if (!em.HasComponent<AtCamp>(orc)) em.AddComponentData(orc, new AtCamp { Spot = r.Feet, NextAt = now });
         }
 

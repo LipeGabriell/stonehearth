@@ -45,6 +45,8 @@ namespace Hearth.Village
             if (LeavingAPost(v)) return;
             // At the orc camp with the attack (H1-3): the fight and the objective, nothing else.
             if (_anyAssault && Assault(v)) return;
+            // Mandado a um posto (H2-4: reforço ou retomada), lá: a luta e o marco, nada mais.
+            if (Relief(v)) return;
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
             Carrying carried = Carried(v);
             ColonyRules rules = _rules;
@@ -1188,7 +1190,8 @@ namespace Hearth.Village
         /// <summary>A storm and nothing over their head: off to the nearest covered cell.</summary>
         bool TryShelter(Entity v)
         {
-            bool alert = _defense.Alert && !Professions.Fights(EntityManager.GetComponentData<Villager>(v).Profession);
+            // H2-4: num posto atacado, quem não luta foge para dentro de casa.
+            bool alert = (_defense.Alert || PostAttacked(v)) && !Professions.Fights(EntityManager.GetComponentData<Villager>(v).Profession);
             if (!_storm && !alert) return false;
             EntityManager em = EntityManager;
             int3 feet = em.GetComponentData<VillagerBody>(v).Feet;
@@ -1210,8 +1213,9 @@ namespace Hearth.Village
 
         void DoShelter(Entity v, VillagerTask task)
         {
-            SetStatus(v, _defense.Alert ? "abrigado (alerta da vila)" : "abrigado da tempestade");
-            if (!_storm && !_defense.Alert) Finish(v);
+            bool post = PostAttacked(v);
+            SetStatus(v, post ? "abrigado (orcs no posto)" : _defense.Alert ? "abrigado (alerta da vila)" : "abrigado da tempestade");
+            if (!_storm && !_defense.Alert && !post) Finish(v);
         }
 
         // ------------------------------------------------------------------ defence
@@ -1247,6 +1251,16 @@ namespace Hearth.Village
             }
             foreach (var orc in orcs)
                 if (Near(em.GetComponentData<Raider>(orc).Position, ProtectRadius)) _localEnemies.Add(orc);
+            // H2-4: o bando num posto e a guarnição de um posto tomado: inimigos de quem está por perto.
+            using (var posts = em.CreateEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<Raider>() },
+                Any = new[] { ComponentType.ReadOnly<PostRaider>(), ComponentType.ReadOnly<OrcGarrison>() },
+                None = new[] { ComponentType.ReadOnly<Travelling>(), ComponentType.ReadOnly<OnJourney>() },
+            }))
+            using (var raiding = posts.ToEntityArray(Allocator.Temp))
+                foreach (var orc in raiding)
+                    if (Near(em.GetComponentData<Raider>(orc).Position, OutpostRules.DefendReach)) _localEnemies.Add(orc);
             // The orcs at their camp (H1-1) likewise: fought by whoever is near them, nobody else.
             using (var home = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<AtCamp>()))
             using (var dwellers = home.ToEntityArray(Allocator.Temp))
@@ -1267,11 +1281,12 @@ namespace Hearth.Village
                 var a = em.GetComponentData<WildAnimal>(animal);
                 if (!a.Prey && !a.Tamed && !a.Taming && a.Health > 0 && Near(a.Position, 6)) _localEnemies.Add(animal);
             }
-            bool alarm = _raid || _defense.Alert || _localEnemies.Count > 0;
             foreach (var person in people)
             {
                 var who = em.GetComponentData<Villager>(person);
                 if (!Professions.Fights(who.Profession) || who.Retired || !CanDirect(em,person)) continue;
+                // BASE-3/H2-4: um inimigo perto de outro assentamento não chama quem mora longe dele.
+                bool alarm = _raid || _defense.Alert || LocalEnemyFor(person);
                 var task = em.GetComponentData<VillagerTask>(person);
                 if (!alarm)
                 {
@@ -1317,19 +1332,19 @@ namespace Hearth.Village
         bool TryDefend(Entity v)
         {
             EntityManager em = EntityManager;
-            if (!_raid && !_defense.Alert && _localEnemies.Count == 0) return TryEquip(v);
+            if (!_raid && !_defense.Alert && !LocalEnemyFor(v)) return TryEquip(v); // H2-4: inimigo no seu assentamento
             Villager villager = em.GetComponentData<Villager>(v);
             // An archer with a lookout post to go to fights from up there, the bow reaching farther.
             if (villager.Profession == Profession.Archer && TryLookout(v)) return true;
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
-            int3 rally = Defense.RallyPoint(em);
+            int3 rally = Defense.RallyPoint(em, HomeOf(v)); // H2-4: o de um posto é o marco
             if (_defense.Stance != Stance.Retreat && Patrols.OnShift(villager,_time.IsNight) &&
                 Patrols.Next(em,villager,out var assignedPoint)) rally = assignedPoint;
             float health = em.GetComponentData<VillagerNeeds>(v).Health;
             float retreatBelow = 0.25f + (1f - math.saturate(Lives.FightCourage(em, v, villager) / 100f)) * 0.25f; // H3-4: marks, friends
             byte policy = Patrols.OnShift(villager, _time.IsNight) ? Patrols.Assigned(em,villager).Policy : (byte)0;
             bool fallBack = _defense.Stance == Stance.Retreat || policy == 3 || health < retreatBelow;
-            if (fallBack) rally = Defense.RallyPoint(em);
+            if (fallBack) rally = Defense.RallyPoint(em, HomeOf(v));
             Entity target = Entity.Null;
             float best = float.MaxValue, bestScore = float.MaxValue;
             if (!fallBack && _raid)
@@ -1369,6 +1384,7 @@ namespace Hearth.Village
                 foreach (Entity local in _localEnemies)
                 {
                     if (!EnemyPosition(local,out var pos)) continue;
+                    if (!_places.Single && _places.Of(pos) != HomeOf(v)) continue; // de outro assentamento (H2-4)
                     float d = math.distancesq(pos, at);
                     if (policy == 2 && d > HoldRadius * HoldRadius) continue;
                     if (d < bestScore) { bestScore = best = d; target = local; }
@@ -1414,7 +1430,7 @@ namespace Hearth.Village
             if (task.Kind != TaskKind.Defend || task.Entity == Entity.Null) return true;
             if (!EnemyPosition(task.Entity, out var enemy) ||
                 ((Defense.AwayFromTheVillage(em, task.Entity) || em.HasComponent<WildAnimal>(task.Entity))
-                 && !_localEnemies.Contains(task.Entity) && !em.HasComponent<Assaulting>(v)))
+                 && !_localEnemies.Contains(task.Entity) && !em.HasComponent<Assaulting>(v) && !em.HasComponent<PostRelief>(v)))
             {
                 em.SetComponentData(v, new PathState());
                 Finish(v);

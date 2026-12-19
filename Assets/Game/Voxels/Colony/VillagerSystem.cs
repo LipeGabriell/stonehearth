@@ -195,6 +195,7 @@ namespace Hearth.Village
             DailyComment();
             _stock = em.GetComponentData<ColonyStock>(_colony);
             _places.Refresh(em);
+            RefreshPostsAttacked(); // H2-4
             _stocks.Clear();
             _w = VoxelReader.Create(em);
             _construction = World.GetExistingSystemManaged<ConstructionSystem>();

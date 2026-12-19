@@ -98,6 +98,12 @@ namespace Hearth.Client
                 // The marker: its model (approved 19/12), standing, or fallen on a ruin; see-through on the way.
                 if (p.Phase is OutpostPhase.Founded or OutpostPhase.Ruin && Visible(p.Site, view, chunkSize, chunks))
                     DrawMarker(p.Site, fallen: p.Phase == OutpostPhase.Ruin);
+                else if (p.Phase == OutpostPhase.Taken && Visible(p.Site, view, chunkSize, chunks))
+                {
+                    // H2-4: o marco caído e o poste dos orcs no lugar.
+                    DrawMarker(p.Site, fallen: true);
+                    DrawOrcPole(p.Site);
+                }
                 else if (p.Phase == OutpostPhase.Travelling && Visible(p.Site, view, chunkSize, chunks))
                     DrawMarker(p.Site, ghost: true);
             }
@@ -112,6 +118,17 @@ namespace Hearth.Client
             var at = Matrix4x4.TRS(new Vector3(site.x + 0.5f, site.y + VoxMesher.VoxelSize * 0.5f, site.z + 0.5f), Quaternion.identity, Vector3.one);
             if (ghost) VoxArt.DrawGhost(VoxArt.Mesh(model), at);
             else VoxArt.Draw(model, at);
+        }
+
+        static readonly Color Soot = new Color32(38, 34, 33, 255);
+
+        /// <summary>O poste dos orcs num posto tomado (H2-4). PROVISÓRIO até a arte: uma estaca de tora
+        /// com um bloco escuro em cima, ao lado do marco caído.</summary>
+        static void DrawOrcPole(int3 site)
+        {
+            var at = Matrix4x4.TRS(new Vector3(site.x + 1.5f, site.y, site.z + 0.5f), Quaternion.identity, Vector3.one);
+            Box(at, 0, 1.2f, 0, 0.3f, 2.4f, 0.3f, Timber);
+            Box(at, 0, 2.65f, 0, 0.6f, 0.5f, 0.6f, Soot);
         }
 
         static bool Visible(int3 cell, Vector3 eye, int3 size, NativeHashMap<int3, Entity> chunks)
