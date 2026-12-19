@@ -12,13 +12,14 @@ using UnityEngine.UIElements;
 namespace Hearth.Client
 {
     /// <summary>
-    /// The villager's sheet, everything in view at once (no scrolling): on top the portrait, the
-    /// name, the trait, health and mood as tags, the experience bar, and following or finding them;
-    /// then three columns: the attributes (mind, body and spirit, each attribute with its bar);
-    /// needs, what they do now and the mood (the five steps, the thoughts that help and weigh);
-    /// the trade (changing it in a grid of the trades), what they are best at, the work they take
-    /// and their own rules for eating and sleeping. The bed, the favourite food and the rarer
-    /// actions sit in the footer. What a name means is in its tooltip, never on the sheet.
+    /// The villager's sheet (the mockup "Ficha C"): on top, fixed, the portrait, the name and
+    /// surname, the trait, health and mood as tags, the experience bar, and following or finding
+    /// them; then two tabs. "Agora" (all in view, no scrolling): the illness, when there is one,
+    /// in a strip; then three columns: the attributes; needs, what they do now and the mood; the
+    /// trade (changing it in a grid of the trades), what they are best at, the work they take and
+    /// their own rules for eating and sleeping. "Vida" (GameUI.FichaVida.cs): traits and marks,
+    /// the family and friends, what they lived through. The bed and house and the rarer actions
+    /// sit in the footer.
     /// </summary>
     public partial class GameUI
     {
@@ -27,11 +28,22 @@ namespace Hearth.Client
         bool _jobGrid;
         Profession _jobPick;
 
+        /// <summary>The sheet's open tab, kept while the game runs.</summary>
+        const string SheetNow = "Agora", SheetLife = "Vida";
+        static string s_sheetTab = SheetNow;
+
         /// <summary>Captures: the sheet's trade grid open.</summary>
         void OpenJobGrid()
         {
             _jobGrid = true;
             if (_sheetOf != Entity.Null && Em.Exists(_sheetOf)) _jobPick = Em.GetComponentData<Villager>(_sheetOf).Profession;
+            RenderWindow();
+        }
+
+        /// <summary>Captures: one of the sheet's tabs.</summary>
+        void ShowSheetTab(string tab)
+        {
+            s_sheetTab = tab == SheetLife ? SheetLife : SheetNow;
             RenderWindow();
         }
 
@@ -51,6 +63,14 @@ namespace Hearth.Client
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
             Add(SheetIdentity(em, v, villager, needs));
             if (villager.IsTrader) return;
+            Add(SheetTabs());
+            if (s_sheetTab == SheetLife)
+            {
+                Add(SheetLifeTab(em, v, villager));
+                SheetFooter(em, v, villager);
+                return;
+            }
+            if (em.HasComponent<Illness>(v)) Add(SheetIllness(em, v, em.GetComponentData<Illness>(v)));
 
             var columns = Cozy.Row(0);
             columns.style.alignItems = Align.FlexStart;
@@ -112,7 +132,7 @@ namespace Hearth.Client
             return frame;
         }
 
-        static VisualElement SheetIdentityBand(string title, VisualElement portrait, out VisualElement identity)
+        static VisualElement SheetIdentityBand(string title, VisualElement portrait, out VisualElement identity, string surname = null)
         {
             var band = Cozy.Row(0);
             band.style.alignItems = Align.Center;
@@ -137,7 +157,21 @@ namespace Hearth.Client
             name.style.paddingTop = name.style.paddingBottom = 0;
             name.style.marginTop = -4;
             name.style.marginBottom = 2;
-            identity.Add(name);
+            if (string.IsNullOrEmpty(surname)) identity.Add(name);
+            else
+            {
+                // The surname after the name, smaller and in creme-suave.
+                var full = Cozy.Row(0);
+                full.style.alignItems = Align.FlexEnd;
+                full.style.marginBottom = 0;
+                name.style.marginRight = 8;
+                full.Add(name);
+                Label family = Cozy.Title(surname, 21f, Cozy.CremeSuave);
+                family.style.paddingTop = family.style.paddingBottom = 0;
+                family.style.marginBottom = 5;
+                full.Add(family);
+                identity.Add(full);
+            }
             band.Add(identity);
             return band;
         }
@@ -186,7 +220,7 @@ namespace Hearth.Client
         VisualElement SheetIdentity(EntityManager em, Entity v, in Villager villager, in VillagerNeeds needs)
         {
             VisualElement bust = Portraits.Element(villager.VisualLook, villager.Profession, 80f, villager.IsTrader);
-            VisualElement band = SheetIdentityBand(Lives.FullName(em, v), bust, out VisualElement who);
+            VisualElement band = SheetIdentityBand(villager.Name.ToString(), bust, out VisualElement who, Lives.Surname(em, v));
             var chips = Cozy.Row(0);
             chips.style.flexWrap = Wrap.Wrap;
             chips.style.marginBottom = 6;
@@ -204,22 +238,7 @@ namespace Hearth.Client
                 return band;
             }
             AddResidentArrows(em, v, band, bust);
-            var move = Cozy.Btn("Ir até…", () =>
-            {
-                var tools = ToolController.Instance;
-                if (tools == null) return;
-                CloseWindow();
-                tools.DirectedVillager = v;
-                tools.SetTool(Tool.DirectVillager);
-                tools.Message = "Clique no chão para escolher o destino.";
-            }, Cozy.BtnKind.Secondary, "icons/flag", small: true);
-            move.SetEnabled(VillagerSystem.CanDirect(em, v));
-            chips.Add(em.HasComponent<KnockedOut>(v) ? PriorityButton(v, "Priorizar socorro") : move);
-            if (villager.Profession is Profession.Guard or Profession.Archer && Professions.Tool(villager.Profession, out Item plainWeapon))
-            {
-                Professions.BetterWeapon(villager.Profession, int.MaxValue, out Item betterWeapon);
-                chips.Add(Cozy.Txt(ItemCatalog.Name(villager.IronSword ? betterWeapon : plainWeapon), 12f, Cozy.Creme));
-            }
+            Chip(Cozy.Chip(Traits.Name(villager.Trait), Cozy.ChipKind.Good, TraitIcon(villager.Trait)), Capital(Traits.Description(villager.Trait)) + ".");
             int maxHealth = villager.Stats.MaxHealth;
             Chip(Cozy.Chip($"{Mathf.RoundToInt(needs.Health * maxHealth)}/{maxHealth}", Cozy.ChipKind.Bad, "icons/heart", Cozy.Telha), "Vida");
             MoodLevel level = MoodLevels.Of(needs.Mood);
@@ -252,6 +271,24 @@ namespace Hearth.Client
                 if (buff.Kind != BuffKind.None && em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds < buff.Until)
                     Chip(Cozy.Chip("Bem alimentado", Cozy.ChipKind.Good, "icons/apple"), Capital(MealBuff.Describe(buff.Kind)) + ".");
             }
+            var move = Cozy.Btn("Ir até…", () =>
+            {
+                var tools = ToolController.Instance;
+                if (tools == null) return;
+                CloseWindow();
+                tools.DirectedVillager = v;
+                tools.SetTool(Tool.DirectVillager);
+                tools.Message = "Clique no chão para escolher o destino.";
+            }, Cozy.BtnKind.Secondary, "icons/flag", small: true);
+            move.SetEnabled(VillagerSystem.CanDirect(em, v));
+            VisualElement goTo = em.HasComponent<KnockedOut>(v) ? PriorityButton(v, "Priorizar socorro") : move;
+            goTo.style.marginRight = 6;
+            chips.Add(goTo);
+            if (villager.Profession is Profession.Guard or Profession.Archer && Professions.Tool(villager.Profession, out Item plainWeapon))
+            {
+                Professions.BetterWeapon(villager.Profession, int.MaxValue, out Item betterWeapon);
+                chips.Add(Cozy.Txt(ItemCatalog.Name(villager.IronSword ? betterWeapon : plainWeapon), 12f, Cozy.Creme));
+            }
             who.Add(chips);
             // Experience in the trade, to the next level.
             int xp = villager.Experience;
@@ -266,7 +303,6 @@ namespace Hearth.Client
             xpRow.tooltip = next > 0 ? $"Faltam {next - xp} XP em {Professions.Name(villager.Profession).ToLowerInvariant()} para chegar a {(lvl == 0 ? "experiente" : "especialista")}."
                                      : $"Nível máximo de experiência em {Professions.Name(villager.Profession).ToLowerInvariant()}.";
             who.Add(xpRow);
-            who.Add(SheetTraits(em, v, villager));
 
             var actions = Cozy.Column();
             actions.style.marginLeft = 16;
@@ -280,75 +316,6 @@ namespace Hearth.Client
             actions.Add(find);
             band.Add(actions);
             return band;
-        }
-
-        static VisualElement SheetTraits(EntityManager em, Entity v, in Villager villager)
-        {
-            var traits = Cozy.Row(0);
-            traits.style.marginTop = 6;
-            traits.style.flexWrap = Wrap.Wrap;
-
-            VisualElement Layer(string name)
-            {
-                var column = Cozy.Column();
-                column.style.marginRight = 16;
-                column.style.marginTop = 2;
-                column.Add(Cozy.Txt(name, 11f, Cozy.CremeSuave));
-                traits.Add(column);
-                return column;
-            }
-
-            void TraitInfo(VisualElement column, string name, string effect)
-            {
-                Label label = Cozy.Txt(name, 12f, Cozy.Broto, wrap: true);
-                label.tooltip = effect;
-                column.Add(label);
-            }
-
-            TraitInfo(Layer("Personalidade"), Traits.Name(villager.Trait), Capital(Traits.Description(villager.Trait)) + ".");
-            TraitInfo(Layer("Linhagem"), VillagerTraits.Name(villager.Lineage) + (villager.StrongLineage && villager.Lineage != FamilyTrait.None ? " (forte)" : ""),
-                VillagerTraits.Effect(villager));
-            VisualElement merits = Layer("Méritos");
-            var achievements = Cozy.Row(0);
-            achievements.style.flexWrap = Wrap.Wrap;
-            if (villager.Merit == VillagerMerit.None)
-                TraitInfo(achievements, "Em aprendizado", $"Conquista méritos ao construir {Deeds.BuildingForMerit} blocos, fabricar {Deeds.CraftingForMerit} vezes, " +
-                    $"colher {Deeds.HarvestsForMerit} vezes, concluir uma expedição ou participar de um resgate bem-sucedido.");
-            foreach (VillagerMerit merit in VillagerTraits.Merits)
-            {
-                if ((villager.Merit & merit) == 0) continue;
-                var tag = Cozy.Chip(VillagerTraits.Name(merit), Cozy.ChipKind.Outline, null, Cozy.Broto);
-                tag.style.marginRight = 4;
-                tag.style.marginBottom = 2;
-                tag.tooltip = VillagerTraits.Effect(merit);
-                achievements.Add(tag);
-            }
-            merits.Add(achievements);
-            // H3-4, until the redesigned sheet: titles and marks with what they give, and friends by name.
-            List<Deeds.Title> titles = Deeds.TitlesOf(villager);
-            if (titles.Count > 0)
-            {
-                VisualElement column = Layer("Títulos");
-                foreach (Deeds.Title t in titles) column.Add(Cozy.Txt($"{t.Name}: {t.Effect}", 12f, Cozy.Broto, wrap: true));
-            }
-            List<VillagerMark> marks = Marks.Of(villager);
-            if (marks.Count > 0)
-            {
-                VisualElement column = Layer("Marcas");
-                foreach (VillagerMark m in marks) column.Add(Cozy.Txt($"{Marks.Name(m)}: {Marks.Effect(m)}", 12f, Cozy.Broto, wrap: true));
-            }
-            List<int> friends = Bonds.Friends(em, v);
-            if (friends.Count > 0)
-            {
-                var names = new List<string>();
-                foreach (int id in friends)
-                {
-                    Entity f = ColonyLog.Find(em, id);
-                    if (f != Entity.Null) names.Add(Lives.FullName(em, f));
-                }
-                TraitInfo(Layer("Amigos"), string.Join(", ", names), $"Amigo no mesmo assentamento: humor +{BondRules.FriendNearby} cada, até +{BondRules.MostFriendNearby}. Lutando a até {BondRules.Reach:0} blocos de um amigo, recua com {BondRules.FriendCourage} de Coragem a mais.");
-            }
-            return traits;
         }
 
         // ------------------------------------------------------------------ attributes
@@ -615,6 +582,17 @@ namespace Hearth.Client
             Button change = Cozy.Btn("Trocar de ofício ▾", () => { _jobGrid = !_jobGrid; _jobPick = Em.Exists(self) ? Em.GetComponentData<Villager>(self).Profession : Profession.Worker; RenderWindow(); });
             change.style.marginBottom = 6;
             side.Add(change);
+            {
+                int xp = villager.Experience;
+                int lvl = Professions.Level(xp);
+                int next = lvl == 0 ? Professions.ExperiencedAt : lvl == 1 ? Professions.ExpertAt : 0;
+                if (next > 0)
+                {
+                    Label toNext = Cozy.Txt($"{xp}/{next} xp até {Professions.LevelName(next)}", 12f, Cozy.CremeSuave);
+                    toNext.style.marginBottom = 6;
+                    side.Add(toNext);
+                }
+            }
             var stations = new HashSet<PartKind>();
             foreach (RecipeDef r in Recipes.All)
             {
@@ -832,6 +810,26 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ footer
 
+        /// <summary>The name of the house someone's bed stands in, or null (no bed, or a bed outside a house).</summary>
+        static string HouseOf(EntityManager em, int villagerId)
+        {
+            Entity bed = Entity.Null;
+            using (var bq = em.CreateEntityQuery(typeof(BedOwner), typeof(MechanicalPart)))
+            using (var beds = bq.ToEntityArray(Allocator.Temp))
+                foreach (Entity b in beds)
+                    if (em.GetComponentData<BedOwner>(b).OwnerId == villagerId) { bed = b; break; }
+            if (bed == Entity.Null) return null;
+            var inside = new List<Entity>();
+            using var hq = em.CreateEntityQuery(typeof(BuildingSpec));
+            using var houses = hq.ToEntityArray(Allocator.Temp);
+            foreach (Entity h in houses)
+            {
+                BedsIn(em, em.GetComponentData<BuildingSpec>(h).Room, inside);
+                if (inside.Contains(bed)) return HouseName(em, h, inside);
+            }
+            return null;
+        }
+
         void SheetFooter(EntityManager em, Entity v, in Villager villager)
         {
             Entity self = v;
@@ -853,6 +851,8 @@ namespace Hearth.Client
                 bedText = Rooms.Find(em, ref reader, em.GetComponentData<MechanicalPart>(bed).Anchor, out RoomInfo room)
                     ? "Quarto " + (room.Stars == 0 ? "simples" : new string('★', room.Stars))
                     : "Cama ao ar livre";
+                string house = HouseOf(em, villager.Id);
+                if (house != null) bedText += " · " + house;
             }
             bedInfo.Add(Cozy.Txt(bedText, 12f, Cozy.CremeSuave));
             bedInfo.tooltip = bed == Entity.Null ? "Ainda não tem cama atribuída; dorme no chão até uma cama ficar livre." : "Esta cama é dele. Um quarto bonito aumenta o ânimo.";

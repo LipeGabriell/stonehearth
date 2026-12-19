@@ -80,6 +80,7 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.DefenseMenu'
         'GameDemoCapture.MainMenu_AndChoosingTheSettlers'
         'GameDemoCapture.VillagerSheet'
+        'GameDemoCapture.VillagerSheetTabs'
         'GameDemoCapture.WildAnimalSheet'
     }
     'desempenho' {

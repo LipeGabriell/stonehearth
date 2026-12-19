@@ -327,6 +327,124 @@ namespace Hearth.Voxels.Tests
             yield return Capture("game-hunt.png");
         }
 
+        /// <summary>The sheet's two tabs ("Agora" and "Vida") with a life behind them: a surname,
+        /// a title, two marks, a partner and a child, a mother in the book of the dead and a
+        /// father alive, two friends, and a fever on its second day.</summary>
+        [UnityTest, Timeout(1200000)]
+        public IEnumerator VillagerSheetTabs()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            Colony.SetClock(em, new ColonyClock { TimeScale = 6f });
+            for (int i = 0; i < 200; i++) yield return null;
+            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+
+            Entity laura, partner, nina;
+            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager)))
+            using (var villagers = q.ToEntityArray(Allocator.Temp))
+            {
+                Assert.GreaterOrEqual(villagers.Length, 3);
+                laura = villagers[0];
+                partner = villagers[1];
+                nina = villagers[2];
+            }
+            Entity father = ColonySetup.SpawnVillager(em, "Jonas", banner + new int3(3, 0, 2), Profession.Farmer, 0x51A7u);
+            Entity ivo = ColonySetup.SpawnVillager(em, "Ivo", banner + new int3(-3, 0, 2), Profession.Worker, 0x2B1Du);
+            Entity bia = ColonySetup.SpawnVillager(em, "Bia", banner + new int3(2, 0, -3), Profession.Worker, 0x7E11u);
+            int Id(Entity e) => em.GetComponentData<Hearth.Village.Villager>(e).Id;
+            string Name(Entity e) => em.GetComponentData<Hearth.Village.Villager>(e).Name.ToString();
+            Entity colony = Colony.Ensure(em);
+            double At(int day)
+            {
+                WorldTime t = em.GetComponentData<WorldTime>(colony);
+                t.Seconds = (day - 1) * (double)WorldTime.DayLength + WorldTime.DayLength * 0.4;
+                em.SetComponentData(colony, t);
+                return t.Seconds;
+            }
+            ushort ribeiro = (ushort)(Array.IndexOf(FamilyRules.Surnames, "Ribeiro") + 1);
+            ushort fontes = (ushort)(Array.IndexOf(FamilyRules.Surnames, "Fontes") + 1);
+            void Life(Entity e, ushort surname, int parentA = 0, int parentB = 0)
+            {
+                VillagerLife life = Lives.Life(em, e);
+                life.Surname = surname;
+                life.ParentA = parentA;
+                life.ParentB = parentB;
+                Lives.SetLife(em, e, life);
+            }
+            const int olga = 90001;
+            Life(laura, ribeiro, olga, Id(father));
+            Life(father, ribeiro);
+            Life(partner, fontes);
+            Life(bia, ribeiro, Id(laura), Id(partner));
+            void Pair(Entity a, Entity b)
+            {
+                var family = new Family { PartnerId = Id(b) };
+                if (em.HasComponent<Family>(a)) em.SetComponentData(a, family);
+                else em.AddComponentData(a, family);
+            }
+
+            At(5);
+            Hearth.Village.Villager titled = em.GetComponentData<Hearth.Village.Villager>(laura);
+            titled.Titles |= (ushort)(1 << (int)DeedKind.Felled);
+            em.SetComponentData(laura, titled);
+            ColonyLog.Post(em, $"{Name(laura)} agora é conhecido(a) como \"Lenhador de mão cheia\" (50 feitos).", MessageKind.Goal, null, laura);
+            At(7);
+            Pair(laura, partner);
+            Pair(partner, laura);
+            ColonyLog.Post(em, $"{Name(laura)} e {Name(partner)} agora são uma família.", MessageKind.Villager, null, laura);
+            At(8);
+            Marks.Give(em, laura, VillagerMark.Travelled);
+            var mother = new RecordEntry
+            {
+                Id = olga, Name = "Olga", Surname = ribeiro, Face = em.GetComponentData<Hearth.Village.Villager>(nina).VisualLook ^ 0x3Cu,
+                Profession = Profession.Farmer, Day = 9,
+            };
+            mother.Cause.CopyFromTruncated("de febre, sem tratamento");
+            VillageRecord.Of(em).Add(mother);
+            At(10);
+            Marks.Give(em, laura, VillagerMark.Veteran);
+            em.AddComponentData(bia, new Child { AgeDays = 1.5f });
+            ColonyLog.Post(em, $"{Name(laura)} e {Name(partner)} receberam uma criança: {Name(bia)}!", MessageKind.Villager, null, bia);
+            At(11);
+            Illness fever = Colds.Fever(11);
+            fever.HalfTreatments = 2;
+            fever.TreatedDay = 11;
+            if (em.HasComponent<Illness>(laura)) em.SetComponentData(laura, fever);
+            else em.AddComponentData(laura, fever);
+            ColonyLog.Post(em, $"{Name(laura)} está com febre: de cama até o curandeiro tratar (3 vezes; 2 na enfermaria).", MessageKind.Danger, null, laura);
+            double now = At(12);
+            Bonds.Add(em, laura, nina, 72, now);
+            Bonds.Add(em, laura, ivo, 48, now);
+            Assert.AreEqual(2, Bonds.Friends(em, laura).Count, "two friends");
+
+            GameUI.Instance.OpenSheet(laura);
+            GameUI.Instance.SendMessage("ShowSheetTab", "Agora");
+            for (int i = 0; i < 10; i++) yield return null;
+            VisualElement root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            Assert.IsNotNull(root.Q("sheet-illness"), "the fever strip");
+            yield return Capture("sheet-agora.png");
+            GameUI.Instance.SendMessage("ShowSheetTab", "Vida");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.IsNull(root.Q("sheet-illness"));
+            Assert.IsNotNull(root.Q("sheet-family"), "the family tree");
+            Assert.IsNotNull(root.Q("sheet-story"), "what she lived");
+            yield return Capture("sheet-vida.png");
+            // The tab stays open for the next sheet.
+            GameUI.Instance.OpenSheet(partner);
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.IsNotNull(root.Q("sheet-family"), "the life tab stays open");
+            yield return Capture("sheet-vida-partner.png");
+            GameUI.Instance.SendMessage("ShowSheetTab", "Agora");
+        }
+
         [UnityTest, Timeout(1200000)]
         public IEnumerator VillagerSheet()
         {
