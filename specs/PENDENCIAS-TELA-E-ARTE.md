@@ -10,6 +10,7 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | --- | --- | --- | --- |
 | H2-1 posto | Lista e ficha de postos | **B · Cartões em cima, ficha embaixo** (19/12) | Em implementação |
 | H2-1 posto | Fundar posto | **A · Uma janela: grupo e carga lado a lado, lugar à vista** (19/12) | Em implementação |
+| H3-4 e H2-5 | Ficha do aldeão com vida, família e doença | **C · Duas abas: Agora (a B2 já escolhida, com a faixa de doença) e Vida (traços, marcas, árvore da família, amigos, o que viveu)** (19/12) | Em implementação |
 
 ## Telas esperando mockup
 
