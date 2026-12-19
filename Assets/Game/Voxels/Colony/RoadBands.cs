@@ -157,7 +157,6 @@ namespace Hearth.Village
             if (meeting)
             {
                 int3 spot = em.GetComponentData<TravelMeeting>(t.Meeting).Cell;
-                if (r.State == RaiderState.Flee && r.Carrying == Entity.Null) b.Role = RoadBandRole.Leave; // muito ferido: vai embora
                 if (b.Role == RoadBandRole.Fight)
                 {
                     if (FoeNear(spot, r.Position, out float3 foe))

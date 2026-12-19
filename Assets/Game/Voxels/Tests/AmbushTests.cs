@@ -151,6 +151,34 @@ namespace Hearth.Voxels.Tests
             Em.SetComponentData(v, n);
         }
 
+        /// <summary>Para as mensagens de falha: os grupos na estrada, o bando e os encontros.</summary>
+        string Describe()
+        {
+            var b = new System.Text.StringBuilder();
+            b.Append($"t={_w.Now:0} ");
+            using (var q = Em.CreateEntityQuery(typeof(TravelGroup)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity g in all)
+                {
+                    TravelGroup t = Em.GetComponentData<TravelGroup>(g);
+                    b.Append($"[{t.Faction}/{t.Errand} {t.State} {t.Progress:0.0}/{Em.GetBuffer<TravelStep>(g).Length - 1} arr {t.Arrive} home {t.Homeward} blk {t.Blocked} meet {t.Meeting != Entity.Null} rejoin {t.Rejoin}:");
+                    foreach (TravelMember m in Em.GetBuffer<TravelMember>(g))
+                        b.Append($" {m.Stage}{(Em.Exists(m.Member) ? "" : "(gone)")}");
+                    b.Append("] ");
+                }
+            using (var q = Em.CreateEntityQuery(typeof(RoadBand), typeof(Raider)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity o in all)
+                {
+                    Raider r = Em.GetComponentData<Raider>(o);
+                    b.Append($"(orc {Em.GetComponentData<RoadBand>(o).Role} {r.State} hp {r.Health:0} at {r.Feet} loot {r.LootCount} trav {Em.HasComponent<Travelling>(o)} jour {Em.HasComponent<OnJourney>(o)} path {r.HasPath}) ");
+                }
+            using (var q = Em.CreateEntityQuery(typeof(TravelMeeting)))
+            using (var all = q.ToComponentDataArray<TravelMeeting>(Allocator.Temp))
+                foreach (TravelMeeting m in all) b.Append($"<meeting {m.Cell} ready {m.Ready} quiet {m.QuietSince:0}> ");
+            return b.ToString();
+        }
+
         int MeetingCount()
         {
             using var q = Em.CreateEntityQuery(typeof(TravelMeeting));
@@ -210,14 +238,49 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(warriors, home + Band().Count, "nobody new at the camp for them");
 
             // Um dia sem carroça: volta, e o trecho deixa de ser conhecido.
-            RoadAmbush a = Em.GetComponentData<RoadAmbush>(g);
-            a.WaitSince = _w.Now - CampRules.RoadBandWaitDays * WorldTime.DayLength - 1;
-            Em.SetComponentData(g, a);
+            _w.SetNow(Em.GetComponentData<RoadAmbush>(g).WaitSince + CampRules.RoadBandWaitDays * WorldTime.DayLength + 1);
             Tick(8);
             Assert.IsFalse(Ambushes.KnownNear(Em, Spot, 4f, out _), "the stretch is forgotten");
             Assert.IsTrue(Em.GetComponentData<TravelGroup>(g).Homeward, "the band goes home");
             for (int i = 0; i < 2000 && Band().Count > 0; i++) Tick();
             Assert.AreEqual(0, Band().Count, "home, at the camp again");
+        }
+
+        /// <summary>
+        /// Regra 1: uma patrulha que vê (14 blocos, linha livre) uma carroça em viagem marca aquele
+        /// trecho como conhecido, soma Alerta +3 e o diário avisa.
+        /// </summary>
+        [Test]
+        public void APatrolThatSeesACartOnTheRoad_MarksTheStretch()
+        {
+            Camp();
+            Assert.IsTrue(OrcPatrols.Party(Em, out Entity pe, out PatrolParty p));
+            p.NextOutAt = _w.Now;
+            p.FormAt = 0;
+            Em.SetComponentData(pe, p);
+            for (int i = 0; i < 40 && !OrcPatrols.Out(Em); i++) _w.Tick();
+            Assert.IsTrue(OrcPatrols.Out(Em), "the patrol is out");
+            Quiet();
+            // A patrulha está na estrada, e uma carroça passa a 8 blocos dela.
+            int3 stand = _w.Along(270);
+            foreach (Entity orc in OrcPatrols.Members(Em))
+            {
+                Raider r = Em.GetComponentData<Raider>(orc);
+                r.Position = VillagerBody.Centre(stand);
+                r.HasPath = false;
+                Em.SetComponentData(orc, r);
+            }
+            int3 from = _w.Along(262);
+            Entity cart = Hearth.Village.Carts.Make(Em, from);
+            Entity driver = _w.Villager(from, Profession.Worker, 64);
+            Assert.IsTrue(Hearth.Village.Carts.Go(Em, cart, _w.Along(230), new List<Entity> { driver }, Entity.Null, TravelErrand.None, "ali", out _, out string why), why);
+            float alert = CampNow.Alert;
+            for (int i = 0; i < 40 && !Ambushes.KnownNear(Em, from, 12f, out _); i++) { Rest(driver); _w.Tick(); }
+            Assert.IsTrue(Ambushes.KnownNear(Em, from, 12f, out _), "the stretch where it saw the cart is known");
+            Assert.AreEqual(alert + CampRules.AlertPerCartSeen, CampNow.Alert, 0.5f, "alert +3");
+            bool told = false;
+            foreach (ColonyMessage m in Em.GetBuffer<ColonyMessage>(Home)) told |= m.Text.ToString().Contains("viu nossa carroça");
+            Assert.IsTrue(told, "and the log says so");
         }
 
         /// <summary>Na dificuldade Pacífica não há emboscada (o acampamento não age).</summary>
@@ -277,22 +340,17 @@ namespace Hearth.Voxels.Tests
             Entity cart = CartOut(out Entity driver, 3, Profession.Guard, Profession.Guard);
             List<Entity> escort = Ambushes.Escort(Em, cart);
             Assert.AreEqual(2, escort.Count);
-            // Um dos guardas já vem ferido: pode cair.
-            VillagerNeeds hurt = Em.GetComponentData<VillagerNeeds>(escort[0]);
-            hurt.Health = 0.22f;
-            Em.SetComponentData(escort[0], hurt);
-            bool met = false, below = false, fought = false;
+            bool met = false, fought = false;
             for (int i = 0; i < 6000; i++)
             {
                 foreach (Entity v in escort) Rest(v);
                 Rest(driver);
                 Tick();
                 met |= MeetingCount() > 0;
-                if (Em.Exists(escort[0]) && (Em.GetComponentData<VillagerNeeds>(escort[0]).Health < 0.2f || Em.HasComponent<KnockedOut>(escort[0]))) below = true;
                 foreach (Entity o in orcs) if (Em.Exists(o) && Em.GetComponentData<Raider>(o).Health < Em.GetComponentData<Raider>(o).MaxHealth) fought = true;
                 bool dead = false;
                 foreach (Entity o in orcs) dead |= !Em.Exists(o);
-                if (met && dead && below) break;
+                if (met && dead) break;
             }
             Assert.IsTrue(met, "an encounter");
             Assert.IsTrue(fought, "the escort fought the orcs");
@@ -300,7 +358,29 @@ namespace Hearth.Voxels.Tests
             foreach (Entity o in orcs) if (!Em.Exists(o)) fallen++;
             Assert.Greater(fallen, 0, "an orc fell");
             Assert.AreEqual(warriors - fallen, CampNow.Warriors, "and the camp has fewer warriors");
-            Assert.IsTrue(below, "the wounded guard went below a fifth of their health");
+        }
+
+        /// <summary>Aceite 5: lutador ferido na emboscada pode cair; não existe piso de 20% de vida.</summary>
+        [Test]
+        public void AWoundedEscort_CanFall_ThereIsNoFloor()
+        {
+            Waiting();
+            Entity cart = CartOut(out Entity driver, 3, Profession.Guard);
+            Entity guard = Ambushes.Escort(Em, cart)[0];
+            VillagerNeeds hurt = Em.GetComponentData<VillagerNeeds>(guard);
+            hurt.Health = 0.3f;
+            Em.SetComponentData(guard, hurt);
+            bool met = false, below = false;
+            for (int i = 0; i < 6000 && !below; i++)
+            {
+                Rest(guard);
+                Rest(driver);
+                Tick();
+                met |= MeetingCount() > 0;
+                if (Em.Exists(guard) && (Em.GetComponentData<VillagerNeeds>(guard).Health < 0.2f || Em.HasComponent<KnockedOut>(guard))) below = true;
+            }
+            Assert.IsTrue(met, "an encounter");
+            Assert.IsTrue(below, "the wounded guard went below a fifth of their health: " + Describe());
         }
 
         /// <summary>Aceite 6: ajuda mandada da vila chega no tempo de viagem e entra na luta.</summary>
@@ -397,7 +477,7 @@ namespace Hearth.Voxels.Tests
             }
             Assert.IsTrue(met, "the band met the caravan");
             Town end = Em.GetComponentData<Town>(town);
-            Assert.IsFalse(end.Visitor.Active, "the caravan's trip is over");
+            Assert.IsFalse(end.Visitor.Active, "the caravan's trip is over: " + Describe());
             int fallen = 0;
             foreach (Entity o in orcs) if (!Em.Exists(o)) fallen++;
             if (guards == 2)
@@ -407,7 +487,7 @@ namespace Hearth.Voxels.Tests
             }
             else
             {
-                Assert.AreEqual(Entity.Null, end.Trader, "no visit");
+                Assert.AreEqual(Entity.Null, end.Trader, "no visit: " + Describe());
                 Assert.Greater(end.NextTrader, _w.Now + WorldTime.DayLength * 0.9, "the next one comes a day later");
                 Assert.Less(end.Population, population, "the town lost its dead");
             }
@@ -437,8 +517,11 @@ namespace Hearth.Voxels.Tests
             }
 
             var orcs = Band();
-            Entity cart = CartOut(out Entity driver, 3, Profession.Guard);
-            Entity guard = Ambushes.Escort(Em, cart)[0];
+            // Uma carroça parada com escolta (o que se salva é a escolta dela).
+            Entity parked = Hearth.Village.Carts.Make(Em, _w.Along(10));
+            Entity guard = _w.Villager(_w.Along(10), Profession.Guard, 88);
+            Assert.IsTrue(Ambushes.SetEscort(Em, parked, guard, true));
+            Entity cart = CartOut(out Entity driver, 3);
             for (int i = 0; i < 6000; i++)
             {
                 Rest(driver);
@@ -461,8 +544,9 @@ namespace Hearth.Voxels.Tests
                     foreach (RoadBand b in all) roles.Add(b.Role);
                 CollectionAssert.Contains(roles, RoadBandRole.Fight, "the one who fights");
                 Entity again = Hearth.Village.Carts.ById(em, Em.GetComponentData<Cart>(cart).Id);
-                Assert.AreEqual(1, Ambushes.Escort(em, again).Count, "the cart's escort");
-                Assert.AreEqual(Ambushes.Piles(Em, cart), Ambushes.Piles(em, again), "and its load as it was");
+                Assert.AreEqual(Ambushes.Piles(Em, cart), Ambushes.Piles(em, again), "the cart's load as it was");
+                Entity parkedAgain = Hearth.Village.Carts.ById(em, Em.GetComponentData<Cart>(parked).Id);
+                Assert.AreEqual(1, Ambushes.Escort(em, parkedAgain).Count, "a cart's escort");
             }
 
             // Um orc indo embora com uma pilha.
@@ -475,7 +559,7 @@ namespace Hearth.Voxels.Tests
                 foreach (Entity o in orcs)
                     if (Em.Exists(o) && Em.HasComponent<RoadBand>(o) && Em.GetComponentData<Raider>(o).LootCount > 0 && Em.HasComponent<Travelling>(o)) looter = o;
             }
-            Assert.AreNotEqual(Entity.Null, looter, "an orc on the road home with a pile");
+            Assert.AreNotEqual(Entity.Null, looter, "an orc on the road home with a pile: " + Describe());
             int loot = Em.GetComponentData<Raider>(looter).LootCount;
             using (var restored = new TravelWorld("AmbushTests.Home"))
             {

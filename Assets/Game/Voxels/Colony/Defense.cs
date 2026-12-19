@@ -1590,12 +1590,14 @@ namespace Hearth.Village
                     Defeated(e, r, now);
                     continue;
                 }
-                if (hurt && r.Kind != RaiderKind.Chief && r.Health < r.MaxHealth * 0.3f && r.State == RaiderState.Approach)
+                // H2-3: o bando de estrada não foge ferido: luta até não ter inimigo de pé, e a pilha só cai com ele morto.
+                bool roadBand = em.HasComponent<RoadBand>(e);
+                if (hurt && !roadBand && r.Kind != RaiderKind.Chief && r.Health < r.MaxHealth * 0.3f && r.State == RaiderState.Approach)
                 {
                     r.State = RaiderState.Flee; // badly hurt: it runs
                     r.HasPath = false;
                 }
-                if (hurt && r.LootCount > 0 && r.Health < r.MaxHealth * 0.3f)
+                if (hurt && !roadBand && r.LootCount > 0 && r.Health < r.MaxHealth * 0.3f)
                 {
                     // Too hurt to hold on to what it stole: it drops it and runs.
                     StockpileOps.Drop(em, r.Loot, r.LootCount, r.Feet);

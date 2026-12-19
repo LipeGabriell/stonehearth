@@ -1384,7 +1384,8 @@ namespace Hearth.Village
                 Arrive(g, t);
                 return;
             }
-            if (lead != before && lead > t.Board && !TravelRules.Climbs(t.Faction) && !cart)
+            // A carroça e a caravana vizinha (H2-3) ficam na estrada ao passar por outra área viva.
+            if (lead != before && lead > t.Board && !TravelRules.Climbs(t.Faction) && !cart && !em.HasComponent<NeighbourCaravan>(g))
             {
                 DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
                 if (OnTheWay(route[lead].Cell, t, config))
