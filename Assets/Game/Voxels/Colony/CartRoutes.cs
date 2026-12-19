@@ -29,8 +29,8 @@ namespace Hearth.Village
         /// blocks of walking.</summary>
         [MarshalAs(UnmanagedType.U1)] public bool Climb;
         /// <summary>On foot, and a wall too high to climb may be crossed by a new ladder (the
-        /// group builds it, BASE-2): each new ladder block weighs more than any detour within
-        /// MostSteps, so the fewest new blocks win. Ladders already standing are always walked.</summary>
+        /// group builds it, BASE-2): each new ladder block weighs as TravelRules.LadderBlockWeight
+        /// steps, within MostSteps. Ladders already standing are always walked.</summary>
         [MarshalAs(UnmanagedType.U1)] public bool Ladders;
         /// <summary>The longest route allowed, in steps (0: no limit).</summary>
         public int MostSteps;
@@ -385,7 +385,7 @@ namespace Hearth.Village
                     int cost = current.Cost + 10 + (req.Walk ? 3 * climb : climb > 1 ? 15 + 6 * climb : 3 * climb);
                     int up = next.y - current.At.y;
                     if (req.Climb && up > CharacterScale.MaxClimb) cost += (int)(10 * CampRules.ClimbWalkPerBlock) * up;
-                    if (newLadder > 0) cost += newLadder * (10 * req.MostSteps + 1);
+                                        if (newLadder > 0) cost += newLadder * 10 * TravelRules.LadderBlockWeight;
                     if (ferry) cost += 20;
                     if (nodes.TryGetValue(next, out Node prior) && prior.Cost <= cost) continue;
                     nodes[next] = new Node { Previous = current.At, Cost = cost, Steps = nodes[current.At].Steps + 1 };

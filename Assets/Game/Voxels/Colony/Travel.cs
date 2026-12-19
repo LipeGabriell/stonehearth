@@ -146,6 +146,10 @@ namespace Hearth.Village
         public const int LadderBlocksPerLog = 4;
         /// <summary>Seconds of work a ladder block takes, shared among the members on their feet.</summary>
         public const float LadderSecondsPerBlock = 4f;
+        /// <summary>In the search, a new ladder block weighs as this many steps of walking. Weighing it
+        /// above any detour (the fewest blocks always) makes the search walk every cell within reach
+        /// before it tries a ladder, and it runs out of room on open land: see the report of 18/12.</summary>
+        public const int LadderBlockWeight = 10;
         /// <summary>A route with ladders may be at most this many times the straight distance.</summary>
         public const int LadderDetour = 3;
         /// <summary>Logs lying or stored this near (blocks, across) a ladder being put up are used first.</summary>
