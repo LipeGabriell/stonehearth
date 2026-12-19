@@ -812,6 +812,113 @@ namespace Hearth.Voxels.Tests
             Assert.Less(clock.Elapsed.TotalSeconds, 5.0, "found in a few seconds at most");
             Assert.Greater(_w.Travel.LadderBlocks(route, 0, out _), 0, "it needs ladders");
         }
+    
+        // ------------------------------------------------------------------ two levels, in the background
+
+        /// <summary>
+        /// A planned world (Medium): from the cradle to the place farthest from it, a road of more
+        /// than 1 024 cells (the old limit of one route) is planned in two levels and walked to the
+        /// end; saved half way and loaded, it goes on from the same spot on the same road.
+        /// </summary>
+        [Test, Timeout(1800000)]
+        public void ARoadOfMoreThan1024Cells_IsWalked_AndGoesThroughTheSave()
+        {
+            _w.Dispose();
+            VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor(12345, WorldSize.Medium);
+            _w = new TravelWorld("TravelTests.Long", road: false, config: config);
+            NativeArray<PlanPlace> plan = _w.Context.Map.Plan;
+            Assert.IsTrue(WorldPlan.TryFind(plan, PlaceKind.Cradle, out PlanPlace cradle));
+            int2 middle = (int2)math.round(cradle.Centre);
+            int3 start = TravelMeasures.Stand(_w, middle, middle);
+            PlanPlace far = default;
+            float farthest = 0f;
+            foreach (PlanPlace place in plan)
+            {
+                float d = math.csum(math.abs(place.Centre - cradle.Centre));
+                if (place.Kind != PlaceKind.Cradle && d > farthest) { farthest = d; far = place; }
+            }
+            int3 end = TravelMeasures.Stand(_w, (int2)math.round(far.Centre + math.normalizesafe(cradle.Centre - far.Centre) * far.Radius), middle);
+            // A village (for the save), its banner well off the road.
+            ColonySetup.StartColony(Em, _w.Feet(new int2(40, 40)), 7, villagers: 0);
+            Defense.SetRules(Em, new DefenseRules { Difficulty = Difficulty.Peaceful });
+
+            Entity v = _w.Villager(start);
+            int id = Em.GetComponentData<Villager>(v).Id;
+            Entity group = _w.SendNow(new List<Entity> { v }, end, TravelFaction.Neighbour, "a vila distante");
+            int cells = Em.GetBuffer<TravelStep>(group).Length;
+            Debug.Log($"[Travel] {WorldPlan.Name(far.Kind)}: {cells} células de {start} a {end}");
+            Assert.Greater(cells, CartRouteJob.MaxRoute, "a road longer than one route could hold");
+            for (int i = 0; i < 20000 && Em.GetComponentData<TravelGroup>(group).Progress < cells / 2; i++)
+            {
+                _w.Rested(v);
+                _w.Tick();
+            }
+            TravelGroup half = Em.GetComponentData<TravelGroup>(group);
+            Assert.GreaterOrEqual(half.Progress, cells / 2, "half way");
+            GameSave.ColonyDto dto = JsonUtility.FromJson<GameSave.ColonyDto>(JsonUtility.ToJson(GameSave.Capture(Em)));
+
+            using var restored = new TravelWorld("TravelTests.LongRestored", road: false, config: config);
+            GameSave.RestoreColony(restored.Em, dto);
+            Colony.SetClock(restored.Em, new ColonyClock { FixedDeltaTime = TravelWorld.Dt, TimeScale = 1f });
+            EntityManager em = restored.Em;
+            Entity again = ColonyLog.Find(em, id);
+            Entity back = em.GetComponentData<OnJourney>(again).Group;
+            Assert.AreEqual(cells, em.GetBuffer<TravelStep>(back).Length, "the whole road");
+            Assert.AreEqual(half.Progress, em.GetComponentData<TravelGroup>(back).Progress, 1e-3f, "from the same spot");
+            for (int i = 0; i < 20000 && em.HasComponent<OnJourney>(again); i++)
+            {
+                restored.Rested(again);
+                restored.Tick();
+            }
+            Assert.IsFalse(em.HasComponent<OnJourney>(again), "and it gets there");
+            Assert.Less(math.distance(em.GetComponentData<VillagerBody>(again).Position.xz, VillagerBody.Centre(end).xz), 3f);
+        }
+
+        /// <summary>
+        /// The road is planned in the background: the group waits "planning" (nobody on the road,
+        /// nothing moving) and sets off when the plan is in. Saved while planning and loaded, it
+        /// plans again and sets off.
+        /// </summary>
+        [Test]
+        public void AGroupPlansInTheBackground_ThenSetsOff_AndPlanningGoesThroughTheSave()
+        {
+            _w.Village();
+            _w.Travel.PlanAtOnce = false;
+            Entity v = _w.Villager(_w.Along(140), Profession.Worker, 51);
+            Assert.IsTrue(Travel.Send(Em, new List<Entity> { v }, _w.FarFeet, TravelFaction.Village, "o posto", TravelErrand.None, out Entity group, out string why), why);
+            Assert.AreEqual(TravelState.Planning, Em.GetComponentData<TravelGroup>(group).State, "planning");
+            Assert.AreEqual(0, Em.GetBuffer<TravelStep>(group).Length, "no road yet");
+            StringAssert.Contains("planejando", Travel.Status(Em, v));
+
+            // Saved while planning.
+            GameSave.ColonyDto dto = JsonUtility.FromJson<GameSave.ColonyDto>(JsonUtility.ToJson(GameSave.Capture(Em)));
+            int id = Em.GetComponentData<Villager>(v).Id;
+
+            bool planned = false;
+            for (int i = 0; i < 400 && !Em.HasComponent<Travelling>(v); i++)
+            {
+                _w.Rested(v);
+                _w.Tick();
+                if (Em.Exists(group) && Em.GetComponentData<TravelGroup>(group).State != TravelState.Planning) planned = true;
+            }
+            Assert.IsTrue(planned, "the plan came in");
+            Assert.IsTrue(Em.HasComponent<Travelling>(v), "and they set off");
+            Assert.Greater(Em.GetBuffer<TravelStep>(group).Length, 200);
+
+            using var restored = new TravelWorld("TravelTests.PlanningRestored");
+            restored.Travel.PlanAtOnce = false;
+            GameSave.RestoreColony(restored.Em, dto);
+            Colony.SetClock(restored.Em, new ColonyClock { FixedDeltaTime = TravelWorld.Dt, TimeScale = 1f });
+            Entity again = ColonyLog.Find(restored.Em, id);
+            Entity back = restored.Em.GetComponentData<OnJourney>(again).Group;
+            Assert.AreEqual(TravelState.Planning, restored.Em.GetComponentData<TravelGroup>(back).State, "still planning after the load");
+            for (int i = 0; i < 400 && !restored.Em.HasComponent<Travelling>(again); i++)
+            {
+                restored.Rested(again);
+                restored.Tick();
+            }
+            Assert.IsTrue(restored.Em.HasComponent<Travelling>(again), "planned again and on the road");
+        }
     }
 
     /// <summary>
@@ -950,8 +1057,63 @@ namespace Hearth.Voxels.Tests
             }
         }
 
+        /// <summary>
+        /// Two levels (19/12): planned worlds of the three sizes and three seeds, from the cradle's
+        /// middle to the near edge of every other place: found or not, cells, ladder blocks and
+        /// logs (walkers), the orcs' climbing road, the whole search's time, and the worst frame
+        /// the travel system takes with the plan in the background.
+        /// </summary>
+        [Test, Timeout(7200000)]
+        public void Measure_TwoLevels([Values(WorldSize.Small, WorldSize.Medium, WorldSize.Large)] WorldSize size, [Values(12345u, 7u, 2024u)] uint seed)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor(seed, size);
+            using var w = new TravelWorld("TravelMeasures.TwoLevels", road: false, config: config);
+            Debug.Log($"[Medida2] {size} ({config.WorldSizeInColumns.x * 16} blocos), semente {seed}, mundo em {clock.Elapsed.TotalSeconds:0.0} s");
+            NativeArray<PlanPlace> plan = w.Context.Map.Plan;
+            Assert.IsTrue(WorldPlan.TryFind(plan, PlaceKind.Cradle, out PlanPlace cradle), "a cradle");
+            int2 middle = (int2)math.round(cradle.Centre);
+            int3 start = Stand(w, middle, middle);
+            var route = new List<int3>();
+            int places = 0, found = 0;
+            double worstSearch = 0;
+            foreach (PlanPlace place in plan)
+            {
+                if (place.Kind == PlaceKind.Cradle) continue;
+                places++;
+                float2 back = math.normalizesafe(cradle.Centre - place.Centre);
+                int3 end = Stand(w, (int2)math.round(place.Centre + back * place.Radius), middle);
+                float straight = math.distance((float2)start.xz, (float2)end.xz);
+                clock.Restart();
+                bool walk = w.Travel.RouteOnFoot(start, end, route, ladders: true);
+                double walkMs = clock.Elapsed.TotalMilliseconds;
+                int cells = route.Count, logs = 0, blocks = 0;
+                float length = Hearth.Village.Travel.Length(route);
+                if (walk) blocks = w.Travel.LadderBlocks(route, 0, out logs);
+                clock.Restart();
+                bool climb = w.Travel.RouteOnFoot(start, end, route, climb: true);
+                double climbMs = clock.Elapsed.TotalMilliseconds;
+                // The same road planned in the background, as the game plans it: the worst frame.
+                w.Travel.PlanAtOnce = false;
+                w.Travel.WorstFrameMs = 0;
+                Entity v = w.Villager(start, Profession.Worker, 60);
+                Hearth.Village.Travel.Send(w.Em, new List<Entity> { v }, end, TravelFaction.Neighbour, "medida", TravelErrand.None, out Entity g, out _);
+                int frames = 0;
+                while (frames < 600 && w.Em.Exists(g) && w.Em.GetComponentData<TravelGroup>(g).State == TravelState.Planning) { w.Tick(); frames++; }
+                double frame = w.Travel.WorstFrameMs;
+                w.Em.DestroyEntity(v);
+                w.Travel.PlanAtOnce = true;
+                if (walk) found++;
+                worstSearch = math.max(worstSearch, walkMs);
+                Debug.Log($"[Medida2] {size} {seed} {WorldPlan.Name(place.Kind)}: reta {straight:0}; a pé {(walk ? $"achou, {cells} células, {length:0} blocos" : "NÃO achou")}"
+                    + $"{(walk ? $", escada {blocks} blocos ({logs} toras)" : "")}, {walkMs:0} ms; orcs {(climb ? "acham" : "NÃO acham")} ({climbMs:0} ms); "
+                    + $"em segundo plano: {frames} quadros, pior quadro {frame:0.0} ms");
+            }
+            Debug.Log($"[Medida2] resumo {size} {seed}: {found} de {places} com rota a pé; busca mais longa {worstSearch:0} ms");
+        }
+
         /// <summary>Ground to stand on at a spot, or the nearest towards another (every 8 blocks).</summary>
-        static int3 Stand(TravelWorld w, int2 at, int2 towards)
+        internal static int3 Stand(TravelWorld w, int2 at, int2 towards)
         {
             float2 dir = math.normalizesafe((float2)(towards - at));
             for (int k = 0; k < 24; k++)
