@@ -88,7 +88,7 @@ namespace Hearth.Village
         /// <summary>Someone works the objective once no orc stands this near it (blocks).</summary>
         public const float ObjectiveClear = 6f;
         /// <summary>The worker works from this near the structure (blocks, across).</summary>
-        public const float WorkReach = 2.5f;
+        public const float WorkerReach = 2.5f;
         /// <summary>Seconds of work: the cage opened, the depot set on fire, the totem brought down.</summary>
         public const float FreeSeconds = 5f, BurnSeconds = 10f, TotemSeconds = 30f;
         /// <summary>The camp's orcs go for attackers this far beyond the camp (they chase a retreat so far).</summary>

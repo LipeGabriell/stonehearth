@@ -52,12 +52,12 @@ namespace Hearth.Village
             {
                 worker = true;
                 doing = "pegando o saque";
-                if (math.distance(at.xz, spot.xz) <= CampRules.WorkReach && math.abs(at.y - spot.y) <= 2.5f && CampAssaults.TakePile(em, v))
+                if (math.distance(at.xz, spot.xz) <= CampRules.WorkerReach && math.abs(at.y - spot.y) <= 2.5f && CampAssaults.TakePile(em, v))
                     doing = "levando o saque";
             }
             else if (a.Objective == CampObjective.Loot) doing = Carried(v).Count > 0 ? "levando o saque" : doing;
             // The worker stands at the structure, the others round it.
-            float stay = worker ? CampRules.WorkReach - 0.6f : CampRules.ObjectiveClear - 2f;
+            float stay = worker ? CampRules.WorkerReach - 0.6f : CampRules.ObjectiveClear - 2f;
             if (math.distance(at.xz, spot.xz) > stay || math.abs(at.y - spot.y) > 2.5f)
             {
                 bool walking;

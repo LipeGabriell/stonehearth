@@ -402,7 +402,6 @@ namespace Hearth.Client
 
             _submenu.Add(panel);
         }
-    }
 
         static readonly CampObjective[] Objectives = { CampObjective.FreeCaptives, CampObjective.Loot, CampObjective.BurnDepot, CampObjective.Totem };
 

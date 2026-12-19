@@ -575,7 +575,7 @@ namespace Hearth.Village
             }
             if (a.Worker == Entity.Null) return;
             float3 at = em.GetComponentData<VillagerBody>(a.Worker).Position;
-            if (math.distance(at.xz, spot.xz) > CampRules.WorkReach || math.abs(at.y - spot.y) > 2.5f || struck.Contains(a.Worker)) return;
+            if (math.distance(at.xz, spot.xz) > CampRules.WorkerReach || math.abs(at.y - spot.y) > 2.5f || struck.Contains(a.Worker)) return;
             s.Work += dt;
             em.SetComponentData(target, s);
             if (s.Work < CampAssaults.Seconds(a.Objective)) return;
