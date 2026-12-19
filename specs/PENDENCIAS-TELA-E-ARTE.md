@@ -51,6 +51,13 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 | --- | --- | --- |
 | H1-5 predadores | Ícone de toca no mapa e legenda | Letra "L" ou "U" na região de uma toca achada |
 | H2-5 seca | Dia em que a seca começa, à vista na previsão (a faixa de aviso da prancha Tempo C espera confirmação) | O número da Secura sob o relógio; o dia só na dica |
+| H4-3 frio | Barra de Calor na ficha (ao lado de fome e sono, com a roupa e o que protege) | Faixa provisória na ficha (`SheetWarmth`): "Calor N · Com frio · trabalho −10%", "frio N · sente N" e a roupa com o que tira; só aparece com frio |
+| H4-3 frio | Sobreposição de frio (como a de luz) | Não existe |
+| H4-3 frio | Nevasca na previsão, com o dia | O ícone ❄❄ e o nome "nevasca" na previsão; aviso no diário até 24 h antes |
+| H4-3 frio | Janela do grupo em viagem: roupa de cada um, tenda, aviso de rota mais fria que a roupa | Só o status "parado pela nevasca" / "na tenda, esperando a nevasca passar" |
+| H4-3 frio | Gargalo "[N] gelando em [lugar]" (H3-5) | Aviso no diário quando alguém começa a gelar e na hipotermia |
+| H4-3 frio | Cursor da ordem com "frio 2, sem roupa" | Não existe |
+| H4-3 troll | "Deixar oferenda" | Botão provisório na ficha do aldeão, depois de o troll ser visto (`SheetOffering`) |
 | H2-5 doença | Filtro "doentes" na lista de moradores | Nada |
 | H2-5 rebanho | Priorizar o tratamento de um cercado | Nada |
 | BASE-2 viagem | Marcador do grupo em viagem no mapa | Nada; na ficha, chip "Em viagem" |
@@ -196,6 +203,16 @@ Tamanho, modelos e pose aprovados nas folhas `Captures/Arte/carrocas.png` e `Cap
 | H3-2 vizinhos | Chefe (retrato na ficha) | Só o nome |
 | H3-2 guerra | Soldado vizinho (guarda nas cores da vila) | Desenhado como orc (é um invasor do `RaidSystem` com a marca da vila): é o mais provisório da especificação |
 | H3-2 guerra | Ruína de vila arrasada | As casas ficam de pé, vazias |
+| H4-3 blocos | Gelo translúcido, cristal glacial, neve funda | Blocos lisos: gelo azul-claro opaco, cristal glacial azul forte (distinto do de caverna); neve funda não existe |
+| H4-3 planta | Flor-da-neve | Bloco branco atravessável (como o cogumelo luminoso) |
+| H4-3 peças | Tenda (armada e enrolada), caixa de gelo, câmara fria, tapete de pele, mesa do troll | Tenda: o estandarte de tecido; caixa de gelo: o caixote; câmara fria: o baú de pedra; tapete de pele: o tapete; a mesa é uma laje de tijolo escuro 3 × 3 |
+| H4-3 roupa | Casaco de pele no aldeão | O torso do colete |
+| H4-3 criaturas | Lebre, cabra-montês, lobo-das-neves | Os modelos de coelho, cervo e lobo, sem recolorir |
+| H4-3 criaturas | Urso-gigante (pelo claro, dormir e levantar) | O urso em escala 1,6, sem pelo claro |
+| H4-3 criaturas | Troll (sentado, avisar, andar, atirar pedra, golpe, comer, cair) | Blocos de pedra cinza (tronco, cabeça, braços), mais baixo sentado e alto de pé (`Client/MassifRenderSystem.cs`) |
+| H4-3 criaturas | Elemental de gelo (vagar, golpe, desfazer-se) | Cinco cubos azuis acesos girando e flutuando |
+| H4-3 efeitos | Nevasca em cubinhos, respiração visível | A neve de sempre (sem a névoa só nas áreas frias); a respiração: um cubinho branco saindo da cabeça de quem está com Calor abaixo de 50 |
+| H4-3 itens | Pele grossa, casaco, tenda, gelo, cristal glacial, flor-da-neve, pele de urso-gigante, caixa de gelo, câmara fria, elixir de calor, tapete de pele | Silhuetas existentes recoloridas (bolsa, bandeira, minério, folha, bloco, coração) |
 
 ## Para olhar com calma
 

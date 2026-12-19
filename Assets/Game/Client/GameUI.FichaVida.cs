@@ -116,6 +116,31 @@ namespace Hearth.Client
             return strip;
         }
 
+        /// <summary>H4-3, provisório até haver tela do maciço: a ordem "Deixar oferenda" (com o que
+        /// custa e o que dá), só depois de alguém ter visto o troll, e o tempo que ainda vale.</summary>
+        VisualElement SheetOffering(EntityManager em, Entity v)
+        {
+            MassifState s = Massif.State(em);
+            if (!s.TrollFound || s.TrollDead) return null;
+            WorldTime time = em.GetComponentData<WorldTime>(Colony.Ensure(em));
+            var strip = Cozy.Row(4);
+            strip.name = "sheet-offering";
+            strip.style.marginTop = 8;
+            strip.style.alignItems = Align.Center;
+            if (Massif.OfferingHolds(s, time.Seconds))
+            {
+                float days = (float)((s.OfferingUntil - time.Seconds) / WorldTime.DayLength);
+                strip.Add(Cozy.Chip($"Troll alimentado · {days.ToString("0.#", PtBr)} dias", Cozy.ChipKind.Good));
+            }
+            Button give = Cozy.Btn($"Deixar oferenda ({MassifCreatureRules.OfferingFood} de comida → {MassifCreatureRules.OfferingDays:0} dias de passagem)", () =>
+            {
+                if (!Massif.OrderOffering(Em, v, out string why)) ColonyLog.Post(Em, $"Oferenda recusada: {why}.", MessageKind.Work, null, v);
+                RenderWindow();
+            }, Cozy.BtnKind.Secondary, small: true);
+            strip.Add(give);
+            return strip;
+        }
+
         /// <summary>H4-2, provisório até o mockup da ficha: o efeito de poção com o tempo que resta, a
         /// ressaca, a dose levada e "Dar poção" (uma por poção no estoque, com o que ela dá).</summary>
         VisualElement SheetPotions(EntityManager em, Entity v)

@@ -75,6 +75,8 @@ namespace Hearth.Client
             if (potions != null) Add(potions);
             VisualElement warmth = SheetWarmth(em, v); // H4-3
             if (warmth != null) Add(warmth);
+            VisualElement offering = SheetOffering(em, v); // H4-3
+            if (offering != null) Add(offering);
 
             var columns = Cozy.Row(0);
             columns.style.alignItems = Align.FlexStart;
