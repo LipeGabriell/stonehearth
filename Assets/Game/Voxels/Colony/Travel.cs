@@ -1026,7 +1026,8 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
             int i = (int)t.Progress;
-            if (i + 1 >= route.Length || math.abs(route[i + 1].Cell.y - route[i].Cell.y) <= CharacterScale.MaxClimb)
+            // Orcs climb the face instead (H1-1); only those on foot put up ladders.
+            if (TravelRules.Climbs(t.Faction) || i + 1 >= route.Length || math.abs(route[i + 1].Cell.y - route[i].Cell.y) <= CharacterScale.MaxClimb)
             {
                 t.Building = false;
                 return;

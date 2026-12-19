@@ -385,7 +385,7 @@ namespace Hearth.Village
                     int cost = current.Cost + 10 + (req.Walk ? 3 * climb : climb > 1 ? 15 + 6 * climb : 3 * climb);
                     int up = next.y - current.At.y;
                     if (req.Climb && up > CharacterScale.MaxClimb) cost += (int)(10 * CampRules.ClimbWalkPerBlock) * up;
-                                        if (newLadder > 0) cost += newLadder * 10 * TravelRules.LadderBlockWeight;
+                    if (newLadder > 0) cost += newLadder * 10 * TravelRules.LadderBlockWeight;
                     if (ferry) cost += 20;
                     if (nodes.TryGetValue(next, out Node prior) && prior.Cost <= cost) continue;
                     nodes[next] = new Node { Previous = current.At, Cost = cost, Steps = nodes[current.At].Steps + 1 };
