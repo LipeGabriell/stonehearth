@@ -89,6 +89,7 @@ namespace Hearth.Client
             right.style.width = 330;
             right.style.flexShrink = 0;
             columns.Add(right);
+            columns.style.marginBottom = -10; // into the body's bottom padding: all of it in view
             Add(columns);
             SheetFooter(em, v, villager);
             if (_jobGrid) _windowOverlay.Add(JobGrid(em, v, villager));
@@ -221,6 +222,8 @@ namespace Hearth.Client
         {
             VisualElement bust = Portraits.Element(villager.VisualLook, villager.Profession, 80f, villager.IsTrader);
             VisualElement band = SheetIdentityBand(villager.Name.ToString(), bust, out VisualElement who, Lives.Surname(em, v));
+            band.style.paddingTop = 7;
+            band.style.paddingBottom = 7;
             var chips = Cozy.Row(0);
             chips.style.flexWrap = Wrap.Wrap;
             chips.style.marginBottom = 6;
@@ -570,7 +573,7 @@ namespace Hearth.Client
             var now = Cozy.Row(0);
             now.style.alignItems = Align.FlexStart;
             now.style.marginBottom = 0;
-            VisualElement tile = Cozy.Tile(96f, 70f, null, chosen: true);
+            VisualElement tile = Cozy.Tile(96f, 62f, null, chosen: true);
             tile.Add(Cozy.ProfessionIcon(villager.Profession, 28f));
             tile[tile.childCount - 1].style.marginRight = 0;
             Label job = Cozy.Txt(Professions.Name(villager.Profession), 12f);
@@ -673,7 +676,7 @@ namespace Hearth.Client
             {
                 Profession p = ranked[i];
                 var row = Cozy.Row(0);
-                row.style.marginBottom = i < 2 ? 5 : 0;
+                row.style.marginBottom = i < 2 ? 3 : 0;
                 VisualElement icon = Cozy.ProfessionIcon(p, 18f);
                 icon.style.marginRight = 8;
                 row.Add(icon);
