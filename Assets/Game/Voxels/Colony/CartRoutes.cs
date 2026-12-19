@@ -21,7 +21,8 @@ namespace Hearth.Village
         /// instead, and the cart asks again from there. Never a leg that gets no nearer.</summary>
         public bool Legs;
         /// <summary>On foot (BASE-2): up and down MaxClimb, wading at most one block deep, no
-        /// hoist and no ferry.</summary>
+        /// hoist and no ferry. With Legs too: the way to the cell reached nearest End when End
+        /// cannot be reached.</summary>
         [MarshalAs(UnmanagedType.U1)] public bool Walk;
     }
 

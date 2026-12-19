@@ -501,14 +501,14 @@ namespace Hearth.Village
         bool CanPlan => !_config.IsEmpty && !_state.IsEmpty && !_map.IsEmpty && !_blocks.IsEmpty;
 
         /// <summary>A route on foot (the cart's planner, walking profile). Empty when there is none.</summary>
-        bool PlanOnFoot(int3 from, int3 to, List<int3> route)
+        bool PlanOnFoot(int3 from, int3 to, List<int3> route, bool nearest = false)
         {
             route.Clear();
             if (!CanPlan) return false;
             EntityManager.CompleteAllTrackedJobs();
             CartSurface surface = Surface();
             var requests = new NativeArray<CartRouteRequest>(1, Allocator.TempJob);
-            requests[0] = new CartRouteRequest { Start = from, End = to, Walk = true };
+            requests[0] = new CartRouteRequest { Start = from, End = to, Walk = true, Legs = nearest };
             using var paths = new NativeArray<int3>(CartRouteJob.MaxRoute, Allocator.TempJob);
             using var lengths = new NativeArray<int>(1, Allocator.TempJob);
             new CartRouteJob { Surface = surface, Requests = requests, Paths = paths, Lengths = lengths }.Schedule(1, 1).Complete();
@@ -517,8 +517,9 @@ namespace Hearth.Village
             return route.Count > 0;
         }
 
-        /// <summary>A route on foot between two spots, as a group would take it (empty when there is none).</summary>
-        public bool RouteOnFoot(int3 from, int3 to, List<int3> route) => PlanOnFoot(from, to, route);
+        /// <summary>A route on foot between two spots, as a group would take it (empty when there is
+        /// none); with nearest, the way to the cell it could reach nearest the spot instead.</summary>
+        public bool RouteOnFoot(int3 from, int3 to, List<int3> route, bool nearest = false) => PlanOnFoot(from, to, route, nearest);
 
         /// <summary>Can someone stand here on foot (loaded ground, or the generated one with its edits)?</summary>
         public bool StandsOnFoot(int3 feet)

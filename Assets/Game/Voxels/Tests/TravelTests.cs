@@ -29,6 +29,8 @@ namespace Hearth.Voxels.Tests
         public int2 Far;
         /// <summary>The road on foot from the banner to the far spot (open land, nearly straight).</summary>
         public readonly List<int3> Path = new List<int3>();
+        /// <summary>Where someone stands at the far spot (the road's end).</summary>
+        public int3 FarFeet => Path[Path.Count - 1];
         public const float Dt = 0.25f;
 
         public TravelWorld(string name)
@@ -63,50 +65,64 @@ namespace Hearth.Voxels.Tests
             Tick(20);
         }
 
+        /// <summary>The banner, far spot and road picked for this seed (the same for every test).</summary>
+        static int3 s_banner;
+        static int2 s_far;
+        static List<int3> s_path;
+
         /// <summary>
-        /// A banner and a far spot about this far away on dry land with a nearly straight road on
-        /// foot between them (no river nor lake on the line: nobody wades deeper than one block,
-        /// and no cliff taller than a climb). The usual banner spot first, then others.
+        /// A banner and a far spot at least this far away with a nearly straight road on foot
+        /// between them: on natural relief the climbs of 2 do not reach everywhere, so the far spot
+        /// is where the road towards a dry spot that far away gets to. The usual banner spot first.
         /// </summary>
         void PickBannerAndFar(int distance)
         {
+            if (s_path != null)
+            {
+                Banner = s_banner;
+                Far = s_far;
+                Path.AddRange(s_path);
+                return;
+            }
             int2 size = Config.WorldSizeInColumns * Config.SubchunkSize.xz;
             var route = new List<int3>();
             var banners = new List<int2> { new int2(192, 368) };
             for (int z = 96; z <= size.y - 96; z += 64)
             for (int x = 96; x <= size.x - 96; x += 64)
                 banners.Add(new int2(x, z));
-            int dryLines = 0, tried = 0;
+            int tried = 0;
+            float best = 0f;
             foreach (int2 home in banners)
             {
+                if (tried >= 40) break;
                 if (!Dry(home, home)) continue;
-                for (int k = 0; k < 72 && tried < 16; k++)
+                int3 start = Feet(home);
+                if (!Travel.StandsOnFoot(start)) continue;
+                int here = 0;
+                for (int k = 0; k < 72 && here < 6; k++)
                 {
                     float angle = (k * 5f + 90f) * math.PI / 180f;
-                    int2 at = home + (int2)math.round(new float2(math.cos(angle), math.sin(angle)) * distance);
-                    if (math.any(at < 64) || math.any(at >= size - 64) || !Dry(home, at)) continue;
-                    dryLines++;
-                    int3 start = Feet(home), end = Feet(at);
+                    int2 at = home + (int2)math.round(new float2(math.cos(angle), math.sin(angle)) * (distance + 20));
+                    if (math.any(at < 48) || math.any(at >= size - 48)) continue;
+                    here++;
                     tried++;
-                    if (!Travel.RouteOnFoot(start, end, route)) continue;
+                    if (!Travel.RouteOnFoot(start, Feet(at), route, nearest: true) || route.Count < 2) continue;
+                    int3 end = route[route.Count - 1];
                     float straight = math.distance((float2)start.xz, (float2)end.xz);
                     float length = Hearth.Village.Travel.Length(route);
-                    Debug.Log($"[Travel] road from {home} to {at}: {length:0} blocks for {straight:0} straight");
-                    if (length > straight * 1.06f) continue;
+                    best = math.max(best, straight);
+                    Debug.Log($"[Travel] road from {home} towards {at} reaches {end.xz}: {length:0} blocks for {straight:0} straight");
+                    if (straight < distance || length > straight * 1.1f) continue;
                     Banner = start;
-                    Far = at;
-                    Path.Clear();
+                    Far = end.xz;
                     Path.AddRange(route);
+                    s_banner = Banner;
+                    s_far = Far;
+                    s_path = new List<int3>(route);
                     return;
                 }
             }
-            // Not found: is it the land, or the planner? Short walks from the usual spot.
-            int3 here = Feet(new int2(192, 368));
-            int shortOnes = 0;
-            foreach (int2 step in new[] { new int2(4, 0), new int2(0, 4), new int2(-4, 0), new int2(0, -4), new int2(16, 0), new int2(0, 16) })
-                if (Travel.RouteOnFoot(here, Feet(here.xz + step), route)) shortOnes++;
-            Assert.Fail($"no nearly straight road on foot {distance} blocks long ({dryLines} dry lines, {tried} tried; "
-                + $"short walks from {here} found: {shortOnes} of 6; it stands: {Travel.StandsOnFoot(here)}, the next one: {Travel.StandsOnFoot(Feet(here.xz + new int2(4, 0)))})");
+            Assert.Fail($"no nearly straight road on foot {distance} blocks long ({tried} tried; the farthest got {best:0} blocks)");
         }
 
         /// <summary>No water and no bare rock on the line between two spots (every two blocks, and round the end).</summary>
@@ -243,7 +259,7 @@ namespace Hearth.Voxels.Tests
             VoxelReader reader = VoxelReader.Create(Em);
             Assert.IsTrue(Nav.TryStandNear(ref reader, _w.Banner.xz + new int2(-2, 0), _w.Banner.y, 6, out int3 start));
             Entity v = _w.Villager(start);
-            int3 to = _w.Feet(_w.Far);
+            int3 to = _w.FarFeet;
 
             Assert.IsTrue(Travel.Send(Em, new List<Entity> { v }, to, TravelFaction.Village, "o posto", TravelErrand.None, out Entity group, out string why), why);
             Assert.AreNotEqual(Entity.Null, group);
@@ -271,8 +287,11 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(travelled, "they went on the road");
             Assert.Greater(arrived, 0, "and got there");
             double took = arrived - sent;
-            double walk = math.distance((float2)start.xz, (float2)to.xz) / VillagerRules.WalkSpeed;
-            Debug.Log($"[Travel] {math.distance((float2)start.xz, (float2)to.xz):0} blocks in {took:0.0} s (walking: {walk:0.0} s)");
+            var road = new List<int3>();
+            Assert.IsTrue(_w.Travel.RouteOnFoot(start, to, road));
+            double walk = Travel.Length(road) / VillagerRules.WalkSpeed;
+            Debug.Log($"[Travel] {math.distance((float2)start.xz, (float2)to.xz):0} blocks straight, {Travel.Length(road):0} on the road, in {took:0.0} s (walking: {walk:0.0} s)");
+            Assert.GreaterOrEqual(math.distance((float2)start.xz, (float2)to.xz), 290f, "about 300 blocks away");
             Assert.AreEqual(walk, took, walk * 0.1, "in walking time");
 
             Villager villager = Em.GetComponentData<Villager>(v);
@@ -285,7 +304,7 @@ namespace Hearth.Voxels.Tests
         {
             members = new List<Entity>();
             for (int i = 0; i < count; i++) members.Add(_w.Villager(at, Profession.Worker, (uint)(10 + i)));
-            return _w.SendNow(members, _w.Feet(_w.Far), TravelFaction.Village);
+            return _w.SendNow(members, _w.FarFeet, TravelFaction.Village);
         }
 
         /// <summary>BASE-2, acceptance 2b: nobody stops alone. Three of five tired: all sleep;
@@ -346,7 +365,7 @@ namespace Hearth.Voxels.Tests
             _w.Village();
             int3 p1 = _w.Along(140), p2 = _w.Along(195);
             Entity g1 = _w.Villager(p1, Profession.Guard, 21), g2 = _w.Villager(p1, Profession.Guard, 22);
-            Entity village = _w.SendNow(new List<Entity> { g1, g2 }, _w.Feet(_w.Far), TravelFaction.Village);
+            Entity village = _w.SendNow(new List<Entity> { g1, g2 }, _w.FarFeet, TravelFaction.Village);
             Entity orc = _w.Raids.Spawn(p2, RaiderKind.Raider);
             Raider r = Em.GetComponentData<Raider>(orc);
             r.Health = 8f;
@@ -478,10 +497,10 @@ namespace Hearth.Voxels.Tests
             Entity b = _w.Villager(_w.Along(145), Profession.Worker, 32), b2 = _w.Villager(_w.Along(145), Profession.Worker, 33);
             Entity c = _w.Villager(_w.Along(150), Profession.Worker, 34);
             Entity d = _w.Villager(_w.Along(155), Profession.Guard, 35);
-            Entity going = _w.SendNow(new List<Entity> { a }, _w.Feet(_w.Far), TravelFaction.Village);
-            Entity asleep = _w.SendNow(new List<Entity> { b, b2 }, _w.Feet(_w.Far), TravelFaction.Village);
-            Entity cut = _w.SendNow(new List<Entity> { c }, _w.Feet(_w.Far), TravelFaction.Village);
-            Entity meeting = _w.SendNow(new List<Entity> { d }, _w.Feet(_w.Far), TravelFaction.Village);
+            Entity going = _w.SendNow(new List<Entity> { a }, _w.FarFeet, TravelFaction.Village);
+            Entity asleep = _w.SendNow(new List<Entity> { b, b2 }, _w.FarFeet, TravelFaction.Village);
+            Entity cut = _w.SendNow(new List<Entity> { c }, _w.FarFeet, TravelFaction.Village);
+            Entity meeting = _w.SendNow(new List<Entity> { d }, _w.FarFeet, TravelFaction.Village);
             Entity orc = _w.Raids.Spawn(_w.Along(200), RaiderKind.Raider);
             Entity orcs = _w.SendNow(new List<Entity> { orc }, _w.Banner, TravelFaction.Orcs, "a vila");
             _w.Tick(4);
