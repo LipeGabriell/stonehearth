@@ -563,7 +563,7 @@ namespace Hearth.Client
                             {
                                 if (!Defense.PayToll(Em, out string why)) ToolController.Instance.Message = "Não deu: " + why + ".";
                                 OpenSubmenu("defesa");
-                            }, "Paga o pedágio dos orcs e adia o ataque por 2 dias.");
+                            }, $"Enquanto o bando se reúne: ele se desfaz e o alerta do acampamento cai {CampRules.AlertPerToll:0}.");
                     // Villagers held at the orc camp: a ransom each, or the fighters to fetch them all.
                     List<Entity> captives = Defense.Captives(Em);
                     if (captives.Count > 0)

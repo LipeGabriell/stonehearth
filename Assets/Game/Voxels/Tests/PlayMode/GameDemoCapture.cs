@@ -766,7 +766,7 @@ namespace Hearth.Voxels.Tests
             yield return Capture("caravan-road.png");
 
             cart = em.GetComponentData<Town>(town).CartCell;
-            em.AddComponentData(colony, new OrcCamp { Location = cart.xz, Built = true, NextRaid = 1e9 });
+            em.AddComponentData(colony, new OrcCamp { Location = cart.xz, Built = true });
             for (int i = 0; i < 600 && em.GetComponentData<Town>(town).AmbushUntil <= 0; i++) yield return null;
             t = em.GetComponentData<Town>(town);
             Assert.Greater(t.AmbushUntil, 0, "the orc stops the cart");

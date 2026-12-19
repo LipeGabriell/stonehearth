@@ -208,10 +208,7 @@ namespace Hearth.Village
                 Intercept(em, e, now, ref post);
                 return; // A roadside fight is separate from an attack on the settlement.
             }
-            if (camp.Provoked || now < camp.NextRaid) return;
-            camp.Provoked = true;
-            camp.NextRaid = now + WorldTime.DayLength / 8.0;
-            em.SetComponentData(colony, camp);
+            // An outpost near the camp raises its alert once (RaidSystem's Notice, H1-1).
         }
 
         bool Load(Entity e, ref Outpost post)

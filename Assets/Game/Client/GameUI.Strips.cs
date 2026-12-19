@@ -312,7 +312,7 @@ namespace Hearth.Client
             {
                 title = "Ataque em andamento";
                 detail = null;
-                using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<OrcPatrol>());
+                using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<OrcPatrol>(), ComponentType.Exclude<AtCamp>(), ComponentType.Exclude<OnJourney>());
                 using var attackers = q.ToComponentDataArray<Raider>(Allocator.Temp);
                 foreach (Raider raider in attackers)
                     if (raider.Kind == RaiderKind.Chief && raider.State == RaiderState.Approach) { chief = true; break; }
@@ -324,6 +324,9 @@ namespace Hearth.Client
                 detail = "Evite mandar moradores para perto do acampamento até ter guardas.";
             }
             else { title = "Sem ataque anunciado"; detail = null; }
+            // The camp as last seen (H1-1); its own sheet waits for a mockup.
+            string campLine = campKnown ? OrcCamps.Summary(em, time.Seconds) : null;
+            if (campLine != null) detail = detail == null ? campLine : detail + " " + campLine;
             VisualElement box = StripPalette(title, detail);
             if (danger)
             {

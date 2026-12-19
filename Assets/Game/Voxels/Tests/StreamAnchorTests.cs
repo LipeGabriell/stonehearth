@@ -261,7 +261,7 @@ namespace Hearth.Voxels.Tests
         {
             StreamAnchors.SetCamera(Em, BannerColumn, View);
             Entity colony = Colony.Ensure(Em);
-            Em.AddComponentData(colony, new OrcCamp { Location = _w.Far, Built = true, NextRaid = 1e9 });
+            Em.AddComponentData(colony, new OrcCamp { Location = _w.Far, Built = true });
             _w.Tick(60);
             Assert.AreEqual(1, CountAnchors(AnchorKind.OrcCamp));
             Assert.IsTrue(_w.Loaded(FarColumn), "the camp's ground is loaded by its anchor");

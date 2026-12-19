@@ -458,7 +458,9 @@ namespace Hearth.Voxels.Tests
                     campAt = banner.xz + new int2(18, -12);
                     em.AddComponentData(colony, new OrcCamp
                     {
-                        Location = campAt, Built = true, Provoked = true, RequestedLoad = true, Raids = 3, NextRaid = now + 250,
+                        Location = campAt, Built = true, RequestedLoad = true, Raids = 3, Center = new int3(campAt.x, banner.y, campAt.y),
+                        Warriors = 5, Supply = 42.5f, Alert = 81f, Started = true, ChiefBackAt = now + 400, GrowAt = now + 300,
+                        Band = BandPhase.Out, DepartAt = now + 10, BandArrived = true, RetryAt = now + 7, SeenAt = now - 3, SeenWarriors = 4,
                     });
                     em.AddComponentData(colony, new RaidWarning { Strength = 5, Chief = true, ArriveAt = now + 250 });
                     em.AddBuffer<RaidEdit>(colony).Add(new RaidEdit { Voxel = ladder });
@@ -514,11 +516,21 @@ namespace Hearth.Voxels.Tests
                 Assert.AreEqual(banner + new int3(6, 0, 7), hunt.Max);
                 Assert.AreEqual(WorldTime.DefaultCalendarRate, restored.GetComponentData<ColonyClock>(restoredColony).EffectiveCalendarRate);
                 OrcCamp camp = restored.GetComponentData<OrcCamp>(restoredColony);
-                Assert.IsTrue(camp.Built && camp.Provoked);
+                Assert.IsTrue(camp.Built && camp.Started && !camp.ChiefAlive && camp.BandArrived);
                 Assert.IsFalse(camp.RequestedLoad);
                 Assert.AreEqual(campAt, camp.Location);
                 Assert.AreEqual(3, camp.Raids);
-                Assert.AreEqual(now + 250, camp.NextRaid);
+                Assert.AreEqual(new int3(campAt.x, banner.y, campAt.y), camp.Center);
+                Assert.AreEqual(5, camp.Warriors);
+                Assert.AreEqual(42.5f, camp.Supply);
+                Assert.AreEqual(81f, camp.Alert);
+                Assert.AreEqual(now + 400, camp.ChiefBackAt);
+                Assert.AreEqual(now + 300, camp.GrowAt);
+                Assert.AreEqual(BandPhase.Out, camp.Band);
+                Assert.AreEqual(now + 10, camp.DepartAt);
+                Assert.AreEqual(now + 7, camp.RetryAt);
+                Assert.AreEqual(now - 3, camp.SeenAt);
+                Assert.AreEqual(4, camp.SeenWarriors);
                 RaidWarning warning = restored.GetComponentData<RaidWarning>(restoredColony);
                 Assert.AreEqual(now + 250, warning.ArriveAt);
                 Assert.AreEqual(5, warning.Strength);

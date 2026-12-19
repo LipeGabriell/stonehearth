@@ -135,7 +135,10 @@ namespace Hearth.Village
             public bool moving, patrol;
             public int patrolX, patrolZ;
             public float patrolAngle;
+            /// <summary>At the orc camp (and where it is going there), and of the band the camp sent out.</summary>
+            public bool atCamp, warband; public V3 campSpot; public double campNextAt;
         }
+        [Serializable] public class CampStructureDto { public int kind, slot, level; public V3 cell; public float health; }
         [Serializable] public class ImmigrantDto { public bool active; public string name; public double until; public uint look; public int trait; public string fromTown; public int person; }
         /// <summary>A town's trader who comes back (older saves have none: two are made up on load).</summary>
         [Serializable] public class TraderDto { public string name; public uint look; public int trait, visits; public float friendship; public bool asked; }
@@ -179,7 +182,13 @@ namespace Hearth.Village
             public int difficulty, stance; public bool hasRally, alert; public V3 rally;
             /// <summary>Lookout posts marked high up (none in older saves).</summary>
             public List<V3> lookouts = new List<V3>();
-            public bool hasCamp, campBuilt, campProvoked, campCleared; public int campX, campZ, raids; public double nextRaid;
+            public bool hasCamp, campBuilt, campCleared; public int campX, campZ, raids;
+            /// <summary>The camp (H1-1): its totem, numbers, chief, band, and what a villager last saw of it.</summary>
+            public V3 campCenter; public int warriors; public float supply, campAlert; public bool started, chiefAlive, bandArrived;
+            public double chiefBackAt, growAt, departAt, retryAt, seenAt; public int band, seenWarriors;
+            public List<CampStructureDto> campStructures = new List<CampStructureDto>();
+            public List<int> campLoot = new List<int>();
+            public List<V3> campNotices = new List<V3>();
             public bool raidComing; public double raidAt; public int raidStrength; public bool raidChief;
             public List<RaiderDto> raiders = new List<RaiderDto>();
             public List<V3> raidEdits = new List<V3>();
@@ -310,9 +319,13 @@ namespace Hearth.Village
                 difficulty = (int)Defense.Rules(em).Difficulty, stance = (int)Defense.Rules(em).Stance,
                 hasRally = Defense.Rules(em).HasRally, rally = new V3(Defense.Rules(em).Rally), alert = Defense.Rules(em).Alert,
                 lookouts = LookoutsOf(em),
-                hasCamp = hasCamp, campBuilt = camp.Built, campProvoked = camp.Provoked, campCleared = camp.Cleared,
+                hasCamp = hasCamp, campBuilt = camp.Built, campCleared = camp.Cleared,
                 campX = camp.Location.x, campZ = camp.Location.y,
-                raids = camp.Raids, nextRaid = camp.NextRaid,
+                raids = camp.Raids, campCenter = new V3(camp.Center), warriors = camp.Warriors, supply = camp.Supply, campAlert = camp.Alert,
+                started = camp.Started, chiefAlive = camp.ChiefAlive, bandArrived = camp.BandArrived, chiefBackAt = camp.ChiefBackAt,
+                growAt = camp.GrowAt, departAt = camp.DepartAt, retryAt = camp.RetryAt, seenAt = camp.SeenAt, band = (int)camp.Band,
+                seenWarriors = camp.SeenWarriors, campStructures = CampStructuresOf(em), campLoot = CampLootOf(em, colony),
+                campNotices = CampNoticesOf(em, colony),
                 raidComing = em.HasComponent<RaidWarning>(colony),
                 raidAt = em.HasComponent<RaidWarning>(colony) ? em.GetComponentData<RaidWarning>(colony).ArriveAt : 0,
                 raidStrength = em.HasComponent<RaidWarning>(colony) ? em.GetComponentData<RaidWarning>(colony).Strength : 0,
@@ -743,11 +756,16 @@ namespace Hearth.Village
             if (dto.lookouts != null)
                 foreach (V3 post in dto.lookouts) Lookouts.Toggle(em, post.I, out _);
             if (dto.hasCamp)
+            {
                 em.AddComponentData(colony, new OrcCamp
                 {
-                    Location = new int2(dto.campX, dto.campZ), Raids = dto.raids, NextRaid = dto.nextRaid,
-                    Built = dto.campBuilt, Provoked = dto.campProvoked, Cleared = dto.campCleared,
+                    Location = new int2(dto.campX, dto.campZ), Raids = dto.raids, Built = dto.campBuilt, Cleared = dto.campCleared,
+                    Center = dto.campCenter.I, Warriors = dto.warriors, Supply = dto.supply, Alert = dto.campAlert, Started = dto.started,
+                    ChiefAlive = dto.chiefAlive, ChiefBackAt = dto.chiefBackAt, GrowAt = dto.growAt, Band = (BandPhase)dto.band,
+                    DepartAt = dto.departAt, BandArrived = dto.bandArrived, RetryAt = dto.retryAt, SeenAt = dto.seenAt, SeenWarriors = dto.seenWarriors,
                 });
+                RestoreCamp(em, colony, dto);
+            }
             if (dto.raidComing) em.AddComponentData(colony, new RaidWarning { ArriveAt = dto.raidAt, Strength = dto.raidStrength, Chief = dto.raidChief });
             if (dto.raidEdits != null && dto.raidEdits.Count > 0)
             {
@@ -1271,6 +1289,9 @@ namespace Hearth.Village
                     carryingId = VillagerId(em, raider.Carrying), preyId = VillagerId(em, raider.Prey),
                     struckById = VillagerId(em, raider.StruckBy),
                     patrol = isPatrol, patrolX = patrol.Home.x, patrolZ = patrol.Home.y, patrolAngle = patrol.Angle,
+                    atCamp = em.HasComponent<AtCamp>(e), warband = em.HasComponent<Warband>(e),
+                    campSpot = em.HasComponent<AtCamp>(e) ? new V3(em.GetComponentData<AtCamp>(e).Spot) : default,
+                    campNextAt = em.HasComponent<AtCamp>(e) ? em.GetComponentData<AtCamp>(e).NextAt : 0,
                 });
             }
             return raiders;
@@ -1314,8 +1335,59 @@ namespace Hearth.Village
                 });
                 if (saved.patrol)
                     em.AddComponentData(orc, new OrcPatrol { Home = new int2(saved.patrolX, saved.patrolZ), Angle = saved.patrolAngle });
+                if (saved.atCamp) em.AddComponentData(orc, new AtCamp { Spot = saved.campSpot.I, NextAt = saved.campNextAt });
+                if (saved.warband) em.AddComponent<Warband>(orc);
             }
             return restored;
+        }
+
+        static List<CampStructureDto> CampStructuresOf(EntityManager em)
+        {
+            var list = new List<CampStructureDto>();
+            using var q = em.CreateEntityQuery(typeof(CampStructure));
+            using var all = q.ToComponentDataArray<CampStructure>(Allocator.Temp);
+            foreach (CampStructure s in all)
+                list.Add(new CampStructureDto { kind = (int)s.Kind, slot = s.Slot, level = s.Level, cell = new V3(s.Cell), health = s.Health });
+            return list;
+        }
+
+        /// <summary>The depot's loot as item, count pairs.</summary>
+        static List<int> CampLootOf(EntityManager em, Entity colony)
+        {
+            var list = new List<int>();
+            if (!em.HasBuffer<CampLoot>(colony)) return list;
+            foreach (CampLoot l in em.GetBuffer<CampLoot>(colony)) { list.Add((int)l.Item); list.Add(l.Count); }
+            return list;
+        }
+
+        static List<V3> CampNoticesOf(EntityManager em, Entity colony)
+        {
+            var list = new List<V3>();
+            if (!em.HasBuffer<CampNotice>(colony)) return list;
+            foreach (CampNotice n in em.GetBuffer<CampNotice>(colony)) list.Add(new V3(n.Cell));
+            return list;
+        }
+
+        /// <summary>The camp's structures, its depot and the works it has noticed, back.</summary>
+        static void RestoreCamp(EntityManager em, Entity colony, ColonyDto dto)
+        {
+            if (dto.campStructures != null)
+                foreach (CampStructureDto s in dto.campStructures)
+                {
+                    Entity e = em.CreateEntity(typeof(CampStructure));
+                    em.SetName(e, "CampStructure");
+                    em.SetComponentData(e, new CampStructure { Kind = (CampStructureKind)s.kind, Cell = s.cell.I, Health = s.health, Slot = s.slot, Level = s.level });
+                }
+            if (dto.campLoot != null && dto.campLoot.Count > 0)
+            {
+                DynamicBuffer<CampLoot> loot = em.AddBuffer<CampLoot>(colony);
+                for (int i = 0; i + 1 < dto.campLoot.Count; i += 2) loot.Add(new CampLoot { Item = (Item)dto.campLoot[i], Count = dto.campLoot[i + 1] });
+            }
+            if (dto.campNotices != null && dto.campNotices.Count > 0)
+            {
+                DynamicBuffer<CampNotice> noticed = em.AddBuffer<CampNotice>(colony);
+                foreach (V3 c in dto.campNotices) noticed.Add(new CampNotice { Cell = c.I });
+            }
         }
 
         [Serializable] public class PlantedDto { public V3 at; public int stage; public float days; }

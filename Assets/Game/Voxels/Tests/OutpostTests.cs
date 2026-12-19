@@ -112,7 +112,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(10, em.GetComponentData<Treasury>(colony).Coins);
             if (ambush)
             {
-                em.AddComponentData(colony, new OrcCamp { Location = moving.CartCell.xz, Built = true, NextRaid = 5000 });
+                em.AddComponentData(colony, new OrcCamp { Location = moving.CartCell.xz, Built = true });
                 em.SetComponentData(colony, new WorldTime { Seconds = 102 });
                 system.Update();
                 Assert.Greater(em.GetComponentData<Town>(town).AmbushUntil, 0);

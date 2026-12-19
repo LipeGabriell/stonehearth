@@ -24,6 +24,10 @@ namespace Hearth.Village
         /// hoist and no ferry. With Legs too: the way to the cell reached nearest End when End
         /// cannot be reached.</summary>
         [MarshalAs(UnmanagedType.U1)] public bool Walk;
+        /// <summary>With Walk: an orc band's way (H1-1, PROVISIONAL), up and down walls of any
+        /// height where a step will not do, each block climbed costing CampRules.ClimbWalkPerBlock
+        /// blocks of walking.</summary>
+        [MarshalAs(UnmanagedType.U1)] public bool Climb;
     }
 
     struct CartSurface
@@ -151,10 +155,10 @@ namespace Hearth.Village
 
         /// <summary>A step on foot between neighbouring cells: up or down at most MaxClimb, with
         /// headroom over the lower one for the climb.</summary>
-        public bool FootStep(int3 from, int3 to)
+        public bool FootStep(int3 from, int3 to, bool climb = false)
         {
             int h = math.abs(from.y - to.y);
-            if (math.csum(math.abs(from.xz - to.xz)) != 1 || h > CharacterScale.MaxClimb) return false;
+            if (math.csum(math.abs(from.xz - to.xz)) != 1 || (h > CharacterScale.MaxClimb && !climb)) return false;
             int3 low = from.y < to.y ? from : to;
             TerrainColumn column = TerrainGenerator.Column(low.x, low.z, TerrainContext.For(Config.Seed, Map));
             for (int k = 0; k < h; k++)
@@ -298,7 +302,9 @@ namespace Hearth.Village
                     if (req.Walk)
                     {
                         next.y = Surface.FootHeight(next.xz, current.At.y, column);
-                        if (next.y == CartSurface.Blocked || !Surface.FootStep(current.At, next)) continue;
+                        // Climbing: no step up or down will do, so up or down the face to the column's top.
+                        if (next.y == CartSurface.Blocked && req.Climb) next.y = Surface.FootHeight(next.xz, CartSurface.Blocked, column);
+                        if (next.y == CartSurface.Blocked || !Surface.FootStep(current.At, next, req.Climb)) continue;
                     }
                     else
                     {
@@ -307,6 +313,8 @@ namespace Hearth.Village
                     }
                     int climb = math.abs(next.y - current.At.y);
                     int cost = current.Cost + 10 + (req.Walk ? 3 * climb : climb > 1 ? 15 + 6 * climb : 3 * climb);
+                    int up = next.y - current.At.y;
+                    if (req.Climb && up > CharacterScale.MaxClimb) cost += (int)(10 * CampRules.ClimbWalkPerBlock) * up;
                     if (ferry) cost += 20;
                     if (nodes.TryGetValue(next, out Node prior) && prior.Cost <= cost) continue;
                     nodes[next] = new Node { Previous = current.At, Cost = cost };

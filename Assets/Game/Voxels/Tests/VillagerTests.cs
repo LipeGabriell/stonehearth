@@ -2715,76 +2715,8 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(1, results[1].Capped);
         }
 
-        [TestCase(Difficulty.Normal, 42, 1)]
-        [TestCase(Difficulty.Challenging, 36, 1)]
-        public void TheFirstOrcRaidArrivesOnDayTwoWithoutASighting(Difficulty difficulty, int arrival, int attackers)
-        {
-            if (difficulty == Difficulty.Challenging) Stock(Item.Log, 8);
-            int3 banner = new int3(25, Floor, 23);
-            RaidSystem raids = RaidWorld(banner);
-            Entity colony = Colony.Ensure(_em);
-            Defense.SetRules(_em, new DefenseRules { Difficulty = difficulty });
-            _em.AddComponentData(colony, new OrcCamp { Built = true, RequestedLoad = true, Location = new int2(42, 25) });
-            double hour = WorldTime.DayLength / 24.0;
-            _em.SetComponentData(colony, new WorldTime { Seconds = 21 * hour });
-            raids.Update();
-            Assert.IsFalse(_em.HasComponent<RaidWarning>(colony));
-            Assert.IsFalse(Defense.RaidersAround(_em));
-            _em.SetComponentData(colony, new WorldTime { Seconds = (arrival - Combat.WarningHours) * hour });
-            raids.Update();
-            Assert.AreEqual(arrival * hour, _em.GetComponentData<RaidWarning>(colony).ArriveAt);
-            Assert.IsFalse(Defense.RaidersAround(_em));
-            _em.SetComponentData(colony, new WorldTime { Seconds = arrival * hour });
-            raids.Update();
-            Assert.IsTrue(Defense.RaidersAround(_em));
-            using var active = _em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<OrcPatrol>());
-            Assert.AreEqual(attackers, active.CalculateEntityCount());
-            Assert.IsFalse(_em.HasComponent<RaidWarning>(colony));
-            Assert.AreEqual(1, _em.GetComponentData<OrcCamp>(colony).Raids);
-        }
-
-        [Test]
-        public void APeacefulWorld_NeverSchedulesARaid_AndANormalOne_WarnsBeforeItComes()
-        {
-            RaidSystem raids = RaidWorld(new int3(24, Floor, 24));
-            Entity colony = Colony.Ensure(_em);
-            Defense.SetRules(_em, new DefenseRules { Difficulty = Difficulty.Peaceful });
-            for (int d = 0; d < 20; d++)
-            {
-                _em.SetComponentData(colony, new WorldTime { Seconds = WorldTime.DayLength * d });
-                raids.Update();
-            }
-            Assert.IsFalse(_em.HasComponent<OrcCamp>(colony) || _em.HasComponent<RaidWarning>(colony), "peaceful: no camp, no raid");
-
-            Defense.SetRules(_em, new DefenseRules { Difficulty = Difficulty.Normal });
-            raids.Update();
-            Assert.IsTrue(_em.HasComponent<OrcCamp>(colony));
-            var camp = _em.GetComponentData<OrcCamp>(colony);
-            // The opening encounter already happened. Later raids require a sighting.
-            camp.Raids = 1;
-            _em.SetComponentData(colony, camp);
-            double next = WorldTime.DayLength * 60;
-            _em.SetComponentData(colony, new WorldTime { Seconds = next - WorldTime.DayLength });
-            raids.Update();
-            Assert.IsFalse(_em.HasComponent<RaidWarning>(colony), "time alone cannot launch a raid");
-            camp.Provoked = true;
-            camp.NextRaid = next;
-            _em.SetComponentData(colony, camp);
-            double hour = WorldTime.DayLength / 24.0;
-            _em.SetComponentData(colony, new WorldTime { Seconds = next - 8 * hour });
-            raids.Update();
-            Assert.IsFalse(_em.HasComponent<RaidWarning>(colony), "not yet");
-            _em.SetComponentData(colony, new WorldTime { Seconds = next - Combat.WarningHours * hour });
-            raids.Update();
-            Assert.IsTrue(_em.HasComponent<RaidWarning>(colony), "warned hours ahead");
-            Assert.AreEqual(next, _em.GetComponentData<RaidWarning>(colony).ArriveAt, 1e-6, "and it comes when it said");
-            // Noticed late (a loaded game, a long pause), the warning still gives the full hours.
-            _em.RemoveComponent<RaidWarning>(colony);
-            _em.SetComponentData(colony, new WorldTime { Seconds = next - 2 * hour });
-            raids.Update();
-            Assert.GreaterOrEqual(_em.GetComponentData<RaidWarning>(colony).ArriveAt - (next - 2 * hour), Combat.WarningHours * hour - 1e-6, "never less warning than promised");
-            Assert.IsTrue(Defense.PayToll(_em, out _) || _em.GetComponentData<Treasury>(colony).Coins < Defense.TollCoins);
-        }
+        // The calendar raids (first on day two, later ones after a sighting) gave way to the camp's
+        // own band (H1-1): see OrcCampTests.
 
         [Test]
         public void WithoutGuards_TheOrcsSteal_AndGo()
@@ -3223,7 +3155,7 @@ namespace Hearth.Voxels.Tests
             _em.AddComponentData(w, new Captive { AtCamp = true, KillAt = Now() + Combat.CaptiveDays * WorldTime.DayLength });
             Entity g1 = Villager(new int3(32, Floor, 22), Profession.Guard);
             Entity g2 = Villager(new int3(32, Floor, 26), Profession.Knight);
-            _em.AddComponentData(colony, new OrcCamp { Built = true, Location = new int2(44, 28), NextRaid = 1e9 });
+            _em.AddComponentData(colony, new OrcCamp { Built = true, Location = new int2(44, 28) });
             var travel = _world.CreateSystemManaged<TravelSystem>();
             Assert.IsTrue(Defense.SendRescue(_em, out why), why);
             Assert.IsTrue(_em.HasComponent<OnJourney>(g1) && _em.HasComponent<OnJourney>(g2), "the fighters set off together");

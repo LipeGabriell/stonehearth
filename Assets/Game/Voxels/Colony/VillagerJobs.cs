@@ -976,6 +976,11 @@ namespace Hearth.Village
             }
             foreach (var orc in orcs)
                 if (Near(em.GetComponentData<Raider>(orc).Position, ProtectRadius)) _localEnemies.Add(orc);
+            // The orcs at their camp (H1-1) likewise: fought by whoever is near them, nobody else.
+            using (var home = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<AtCamp>()))
+            using (var dwellers = home.ToEntityArray(Allocator.Temp))
+                foreach (var orc in dwellers)
+                    if (Near(em.GetComponentData<Raider>(orc).Position, ProtectRadius)) _localEnemies.Add(orc);
             // Orcs of a group met on the road (BASE-2) are fought there, by those near, like a patrol.
             using (var met = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OnJourney>(), ComponentType.Exclude<Travelling>()))
             using (var wayfarers = met.ToEntityArray(Allocator.Temp))
@@ -1063,7 +1068,7 @@ namespace Hearth.Village
                 using var people = pq.ToComponentDataArray<VillagerBody>(Allocator.Temp);
                 foreach (Entity r in raiders)
                 {
-                    if (em.HasComponent<OrcPatrol>(r) || em.HasComponent<OnJourney>(r)) continue;
+                    if (Defense.AwayFromTheVillage(em, r)) continue;
                     Raider raider = em.GetComponentData<Raider>(r);
                     float3 rp = raider.Position;
                     if (policy == 2 && math.distance(rp, at) > HoldRadius) continue;
@@ -1132,7 +1137,7 @@ namespace Hearth.Village
             VillagerTask task = em.GetComponentData<VillagerTask>(v);
             if (task.Kind != TaskKind.Defend || task.Entity == Entity.Null) return true;
             if (!EnemyPosition(task.Entity, out var enemy) ||
-                ((em.HasComponent<OrcPatrol>(task.Entity) || em.HasComponent<WildAnimal>(task.Entity) || em.HasComponent<OnJourney>(task.Entity))
+                ((Defense.AwayFromTheVillage(em, task.Entity) || em.HasComponent<WildAnimal>(task.Entity))
                  && !_localEnemies.Contains(task.Entity)))
             {
                 em.SetComponentData(v, new PathState());
