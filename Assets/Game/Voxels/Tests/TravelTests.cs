@@ -791,6 +791,18 @@ namespace Hearth.Voxels.Tests
                 if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
             }
         }
+    }
+
+    /// <summary>Measures for reports (slow, run by name): kept apart from TravelTests, which the h2 group runs.</summary>
+    public class TravelMeasures
+    {
+        TravelWorld _w;
+
+        [SetUp]
+        public void SetUp() => _w = new TravelWorld("TravelMeasures", road: false);
+
+        [TearDown]
+        public void TearDown() => _w?.Dispose();
 
         /// <summary>Not a rule: on the generated relief of seed 12345, the 16 dry straight lines of
         /// 300 blocks measured on 18/12 (none had a road with climbs of 2): how many have one now
@@ -798,8 +810,6 @@ namespace Hearth.Voxels.Tests
         [Test, Explicit("a measure for the report, slow"), Timeout(3600000)]
         public void Measure_DryLinesWithLadders()
         {
-            _w.Dispose();
-            _w = new TravelWorld("TravelTests.Measure", road: false);
             int2 size = _w.Config.WorldSizeInColumns * _w.Config.SubchunkSize.xz;
             var banners = new List<int2> { new int2(192, 368) };
             for (int z = 96; z <= size.y - 96; z += 64)
