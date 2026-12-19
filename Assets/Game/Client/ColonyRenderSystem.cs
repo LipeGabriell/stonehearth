@@ -186,6 +186,7 @@ namespace Hearth.Client
             DrawPets(em);
             DrawRaiders(em);
             OrcSigns.Draw(em, time);
+            DenArt.Draw(em);
             DrawEngineMarks(em);
 
             using (var colonyQuery = em.CreateEntityQuery(typeof(ColonyBanner), typeof(HarvestOrder)))

@@ -269,7 +269,8 @@ namespace Hearth.Village
             reader.IsSolid(feet) || reader.IsSolid(feet + new int3(0, 1, 0)) || reader.IsSolid(feet + new int3(0, 2, 0));
 
         /// <summary>The den's mark on the ground, once it is loaded: a patch of bare earth for wolves,
-        /// of stone for a bear, a stone or two at its edge (stand-ins for the den's model).</summary>
+        /// of stone for a bear. The den itself is its model (frontier/wolf_den, bear_den), drawn by
+        /// the client where the den is marked (DenArt); it puts no block up.</summary>
         public static void Mark(EntityManager em, in PredatorLair lair)
         {
             var reader = VoxelReader.Create(em);
@@ -281,10 +282,6 @@ namespace Hearth.Village
                 int3 under = lair.At + new int3(dx, -1, dz);
                 if (reader.IsSolid(under) && !reader.IsSolid(under + new int3(0, 1, 0))) VoxelWorldBootstrap.RequestEdit(em, under, ground);
             }
-            int3 stone = lair.At + new int3(1, 0, 1);
-            if (!reader.IsSolid(stone) && reader.IsSolid(stone - new int3(0, 1, 0))) VoxelWorldBootstrap.RequestEdit(em, stone, BlockIds.Stone);
-            int3 other = lair.At + new int3(-1, 0, -1);
-            if (bear && !reader.IsSolid(other) && reader.IsSolid(other - new int3(0, 1, 0))) VoxelWorldBootstrap.RequestEdit(em, other, BlockIds.Stone);
         }
 
         /// <summary>One of its animals died: the den empties when the last one goes, and another

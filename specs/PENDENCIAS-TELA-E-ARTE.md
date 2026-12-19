@@ -55,7 +55,7 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 
 Aprovados: poço, toca de lobos, toca de urso, totem, fogueira (sem chama), depósito, jaula, tenda, marco do posto de pé e caído. **As estacas saíram: o acampamento orc não tem borda** (tirar do jogo o meio anel de estacas que a H1-1 pôs).
 
-Prévia em `Captures/Fronteira/arte-fronteira.png` (gerada por `python Tools/voxart/frontier.py`). Desde 19/12 todos são gerados por `python Tools/voxart/build.py` em `Resources/Vox/frontier`. **Ligados**: totem, fogueira, depósito (vazio, pela metade, cheio), jaula (fechada com cativo, aberta sem) e tenda. **Gerados e não ligados**: poço (o poço do jogo ocupa 1 bloco e o modelo tem 2 × 2: ligar pede mudar a ocupação da peça), tocas de lobo e de urso (a toca marca o chão com blocos em `Lairs.Mark`; trocar pelo modelo pede desenhar a toca no cliente e tirar os blocos) e o marco do posto (o posto avançado, H2-1, ainda não está neste ramo).
+Prévia em `Captures/Fronteira/arte-fronteira.png` (gerada por `python Tools/voxart/frontier.py`). Desde 19/12 todos são gerados por `python Tools/voxart/build.py` em `Resources/Vox/frontier`. **Ligados**: totem, fogueira, depósito (vazio, pela metade, cheio), jaula (fechada com cativo, aberta sem), tenda e as tocas de lobos e de urso (desenhadas onde a toca está marcada, a boca virada para a vila; a mancha de terra ou pedra no chão fica, as pedras de bloco saíram). **Gerados e não ligados**: poço (o poço do jogo ocupa 1 bloco e o modelo tem 2 × 2: ligar pede mudar a ocupação da peça, decisão do Felipe) e o marco do posto (o posto avançado, H2-1, ainda não está neste ramo). Os bichos da toca ainda podem nascer dentro do modelo (nascem perto do ponto da toca).
 
 | Modelo | Substitui |
 | --- | --- |
@@ -70,7 +70,6 @@ Dito pelo Felipe em 19/12: o marco caído está bom; a fogueira não leva chama 
 
 | De onde | O quê | Provisório de hoje |
 | --- | --- | --- |
-| H1-5 predadores | Toca de lobos e de urso (cova com ossos) | Mancha 3 × 3 de terra ou de pedra, com um ou dois blocos na borda |
 | H1-5 predadores | Som do uivo | Não há; só a linha no diário |
 | H2-5 seca | Poço | Modelo do baú de pedra |
 | H2-5 doença | Ícone e pensamento de febre | O balão de resfriado serve para as duas |
