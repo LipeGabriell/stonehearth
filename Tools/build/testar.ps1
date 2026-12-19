@@ -68,6 +68,7 @@ $Cases = switch ($Grupo) {
         'StreamAnchorTests'
         'DroughtAndIllnessTests'
         'TravelTests'
+        'SettlementTests'
         'VillagerTests.ClearingTheCamp'
     }
     'interface' {

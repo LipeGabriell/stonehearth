@@ -394,11 +394,13 @@ namespace Hearth.Village
         /// <summary>Take items from the stock, all or nothing.</summary>
         public static bool TakeFromStock(EntityManager em, Item item, int count) => Take(em, item, count) >= count;
 
-        /// <summary>Take items out of the stockpiles; returns how many (all or nothing).</summary>
+        /// <summary>Take items out of the village's stockpiles; returns how many (all or nothing).
+        /// What nobody carries (a toll, a cost paid on the spot) comes from the village (BASE-3).</summary>
         static int Take(EntityManager em, Item item, int count)
         {
             using var query = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
-            using var piles = query.ToEntityArray(Allocator.Temp);
+            using var all = query.ToEntityArray(Allocator.Temp);
+            var piles = Settlements.PilesOf(em, all, Settlements.Village(em));
             int have = 0;
             foreach (Entity p in piles) have += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p), item);
             if (have < count) return 0;

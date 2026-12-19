@@ -353,6 +353,18 @@ namespace Hearth.Village
                 }
             }
         }
+        readonly SettlementMap _map = new SettlementMap();
+        ColonyStock[] _counts = new ColonyStock[1];
+        bool[] _counted = new bool[1];
+
+        /// <summary>Index of the settlement a spot is in: 0 the village, then the map's outposts.</summary>
+        int PlaceOf(int3 cell)
+        {
+            Entity owner = _map.Of(cell);
+            for (int i = 0; i < _map.OutpostCount; i++) if (_map.Outpost(i) == owner) return i + 1;
+            return 0;
+        }
+
         /// <summary>When "no room for" was last posted per item (game seconds): at most once a day.</summary>
         readonly System.Collections.Generic.Dictionary<Item, double> _warned = new System.Collections.Generic.Dictionary<Item, double>();
 
@@ -375,8 +387,14 @@ namespace Hearth.Village
             em.SetComponentData(colony, time);
 
             SyncContainers(em);
+            Settlements.SyncVillage(em, colony);
             if (_stockpiles.IsEmpty) return;
-            var stock = new ColonyStock();
+            _map.Refresh(em);
+            // One count per settlement (BASE-3), the village's first: each holds what lies in its
+            // own piles (a settlement with none keeps the count it has).
+            int places = _map.OutpostCount + 1;
+            if (_counts.Length < places) { _counts = new ColonyStock[places]; _counted = new bool[places]; }
+            System.Array.Clear(_counted, 0, places);
             var status = new StorageStatus();
             bool parallel = _stockpiles.CalculateEntityCount() >= 32;
             Allocator lifetime = parallel ? Allocator.TempJob : Allocator.Temp;
@@ -402,15 +420,17 @@ namespace Hearth.Village
                 status.Used += sum.Used;
                 room |= sum.Room;
                 room2 |= sum.Room2;
-                if (i == 0) stock = sum.Stock;
+                int place = _map.Single ? 0 : PlaceOf(em.GetComponentData<Stockpile>(e).Min);
+                if (!_counted[place]) { _counts[place] = sum.Stock; _counted[place] = true; }
                 else if (sum.Used > 0)
                     for (int k = 0; k < ColonyStock.ItemCount; k++)
                     {
                         int n = sum.Stock.Get((Item)k);
-                        if (n != 0) stock.Add((Item)k, n);
+                        if (n != 0) _counts[place].Add((Item)k, n);
                     }
             }
-            em.SetComponentData(colony, stock);
+            for (int p = 0; p < places; p++)
+                if (_counted[p]) em.SetComponentData(p == 0 ? colony : _map.Outpost(p - 1), _counts[p]);
 
             foreach (GroundItem g in ground)
             {

@@ -188,6 +188,8 @@ namespace Hearth.Village
             CountRetired();
             DailyComment();
             _stock = em.GetComponentData<ColonyStock>(_colony);
+            _places.Refresh(em);
+            _stocks.Clear();
             _w = VoxelReader.Create(em);
             _construction = World.GetExistingSystemManaged<ConstructionSystem>();
             _construction?.BeginWork();
@@ -1172,9 +1174,7 @@ namespace Hearth.Village
         void Rescue(Entity v)
         {
             EntityManager em = EntityManager;
-            using var bannerQuery = em.CreateEntityQuery(typeof(ColonyBanner));
-            if (bannerQuery.IsEmpty) return;
-            int3 banner = bannerQuery.GetSingleton<ColonyBanner>().Cell;
+            if (!HomeSpot(v, out int3 banner)) return; // their own settlement's (BASE-3)
             if (StartWalk(v, banner)) { SetStatus(v, "perdido, voltando para a vila", IdleReason.Lost); return; }
             if (!Nav.TryStandNear(ref _w, banner.xz + new int2(1, 1), banner.y, 4, out int3 spot)) return;
             VillagerBody body = em.GetComponentData<VillagerBody>(v);
@@ -1225,7 +1225,7 @@ namespace Hearth.Village
                 if (s < 0) continue;
                 Stockpile sp = EntityManager.GetComponentData<Stockpile>(p);
                 float d = math.distancesq(at, sp.SlotCell(s));
-                if (d >= best || Unreachable(sp.SlotCell(s))) continue;
+                if (d >= best || Unreachable(sp.SlotCell(s)) || !Ours(v, sp.Min)) continue;
                 best = d;
                 pile = p;
                 slot = s;
@@ -1247,7 +1247,7 @@ namespace Hearth.Village
             {
                 if (p == except) continue;
                 Stockpile sp = EntityManager.GetComponentData<Stockpile>(p);
-                if (!sp.Accepts(item) || sp.Rank <= abovePriority || sp.Rank < bestRank) continue;
+                if (!sp.Accepts(item) || sp.Rank <= abovePriority || sp.Rank < bestRank || !Ours(v, sp.Min)) continue;
                 DynamicBuffer<StockpileSlot> slots = EntityManager.GetBuffer<StockpileSlot>(p, true);
                 int s = StockpileOps.SlotFor(slots, item, sp.PerSlot);
                 if (s < 0) continue;
@@ -1263,6 +1263,56 @@ namespace Hearth.Village
         }
 
         bool HasStockpiles => !_stockpiles.IsEmpty;
+
+        // ------------------------------------------------------------------ settlements (BASE-3)
+
+        /// <summary>The settlements this frame: whose area each thing is in.</summary>
+        readonly SettlementMap _places = new SettlementMap();
+        /// <summary>Outposts' stocks this frame, with the inputs promised to orders taken off (the
+        /// village's is <see cref="_stock"/>).</summary>
+        readonly Dictionary<Entity, ColonyStock> _stocks = new Dictionary<Entity, ColonyStock>();
+
+        /// <summary>The settlement a villager works for (the village while there is only one).</summary>
+        Entity HomeOf(Entity v) => _places.Single ? _colony : Settlements.HomeOf(EntityManager, v);
+
+        /// <summary>Is something at this spot the villager's to use (in their settlement's area)?</summary>
+        bool Ours(Entity v, float3 at) => _places.Single || _places.Of(at) == HomeOf(v);
+
+        /// <summary>Do two villagers live in the same settlement?</summary>
+        bool Neighbours(Entity a, Entity b) => _places.Single || HomeOf(a) == HomeOf(b);
+
+        ColonyStock StockOf(Entity settlement)
+        {
+            if (settlement == _colony || settlement == Entity.Null) return _stock;
+            if (!_stocks.TryGetValue(settlement, out ColonyStock stock))
+            {
+                stock = Settlements.Stock(EntityManager, settlement);
+                _stocks[settlement] = stock;
+            }
+            return stock;
+        }
+
+        /// <summary>Promise part of a settlement's stock to an order (this frame's count only).</summary>
+        void ReserveStock(Entity settlement, Item item, int count)
+        {
+            if (settlement == _colony || settlement == Entity.Null) { _stock.Add(item, -count); return; }
+            ColonyStock stock = StockOf(settlement);
+            stock.Add(item, -count);
+            _stocks[settlement] = stock;
+        }
+
+        /// <summary>Where a villager's settlement gathers: the banner for the village, the
+        /// outpost's centre for an outpost. False with no banner yet.</summary>
+        bool HomeSpot(Entity v, out int3 spot)
+        {
+            EntityManager em = EntityManager;
+            Entity home = HomeOf(v);
+            if (home != _colony && home != Entity.Null) { spot = em.GetComponentData<Settlement>(home).Centre; return true; }
+            spot = default;
+            if (!em.HasComponent<ColonyBanner>(_colony)) return false;
+            spot = em.GetComponentData<ColonyBanner>(_colony).Cell;
+            return true;
+        }
 
         /// <summary>
         /// Fetch phase shared by jobs that need material: steps 0 and 1. Returns true once the
@@ -1362,7 +1412,7 @@ namespace Hearth.Village
         {
             Carrying c = Carried(v);
             int carried = c.Item == item ? c.Count : 0;
-            return carried >= count || (!HasStockpiles ? false : _stock.Get(item) + carried >= count);
+            return carried >= count || (!HasStockpiles ? false : StockOf(HomeOf(v)).Get(item) + carried >= count);
         }
     }
 }

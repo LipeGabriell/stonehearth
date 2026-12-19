@@ -258,10 +258,16 @@ namespace Hearth.Village
             em.DestroyEntity(pile);
             for (int i = 0; i < slots.Length; i++)
                 if (slots[i].Count > 0) StockpileOps.Drop(em, slots[i].Item, slots[i].Count, p.SlotCell(i));
+            // With no stockpile StockSystem stops counting a settlement: the last count would stand for ever.
+            var map = new SettlementMap();
+            map.Refresh(em);
+            Entity owner = map.Of(p.Min);
             using var left = em.CreateEntityQuery(typeof(Stockpile));
+            using (var rest = left.ToComponentDataArray<Stockpile>(Allocator.Temp))
+                foreach (Stockpile other in rest)
+                    if (map.Of(other.Min) == owner) return;
+            Settlements.SetStock(em, owner, default);
             if (!left.IsEmpty) return;
-            // With no stockpile StockSystem stops counting: the last count would stand for ever.
-            Colony.SetStock(em, default);
             Entity colony = Colony.Ensure(em);
             if (em.HasComponent<StorageStatus>(colony)) em.SetComponentData(colony, default(StorageStatus));
         }

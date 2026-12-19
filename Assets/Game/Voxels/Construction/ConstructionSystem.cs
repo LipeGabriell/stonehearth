@@ -47,6 +47,7 @@ namespace Hearth.Voxels.Construction
         public void RejectScaffoldBase(int3 baseVoxel) => _rejectedBases[baseVoxel] = _workTime + 8.0;
         VoxelReader _world;
         EntityQuery _sites;
+        readonly StockBook _stocks = new StockBook();
 
         protected override void OnCreate()
         {
@@ -91,7 +92,7 @@ namespace Hearth.Voxels.Construction
             _world = VoxelReader.Create(em);
             CollectAvoid();
             _overlay.Clear();
-            ColonyStock stock = em.GetComponentData<ColonyStock>(colony);
+            _stocks.Begin(em); // each site takes from its settlement's stock (BASE-3)
             BuildCredit credit = BuildCredit.Of(em);
             DynamicBuffer<VoxelEditRequest> edits = em.GetBuffer<VoxelEditRequest>(SystemAPI.GetSingletonEntity<VoxelWorldState>());
 
@@ -153,6 +154,8 @@ namespace Hearth.Voxels.Construction
                     BlockReason reason = BlockReason.None;
                     int3 reasonVoxel = default;
                     bool stuck = false;
+                    Entity owner = tasks.Length > 0 ? _stocks.OwnerOf(tasks[0].Voxel) : Settlements.Village(em);
+                    ColonyStock stock = _stocks.Get(owner);
                     while (site.Work >= 1f)
                     {
                         if (!Step(ref site, tasks, towers, planCells, ref stock, ref credit, edits, ref reason, ref reasonVoxel))
@@ -162,12 +165,13 @@ namespace Hearth.Voxels.Construction
                         }
                         site.Work -= 1f;
                     }
+                    _stocks.Put(owner, stock);
                     Summarize(ref site, tasks, towers, stuck, reason, reasonVoxel);
                     _cooldown[entity] = stuck ? BlockedRetrySeconds : 0f;
                 }
                 em.SetComponentData(entity, site);
             }
-            em.SetComponentData(colony, stock);
+            _stocks.End();
             BuildCredit.Save(em, credit);
         }
 

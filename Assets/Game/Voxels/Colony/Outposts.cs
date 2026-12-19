@@ -421,7 +421,8 @@ namespace Hearth.Village
         static int Have(EntityManager em, Item item)
         {
             using var query = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
-            using var piles = query.ToEntityArray(Allocator.Temp);
+            using var all = query.ToEntityArray(Allocator.Temp);
+            var piles = Settlements.PilesOf(em, all, Settlements.Village(em)); // the village's (BASE-3)
             int count = 0;
             foreach (Entity p in piles) count += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p, true), item);
             return count;
@@ -431,7 +432,8 @@ namespace Hearth.Village
         {
             if (desired <= 0) return 0;
             using var query = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
-            using var piles = query.ToEntityArray(Allocator.Temp);
+            using var all = query.ToEntityArray(Allocator.Temp);
+            var piles = Settlements.PilesOf(em, all, Settlements.Village(em)); // the village's (BASE-3)
             int available = 0;
             foreach (Entity pile in piles)
                 foreach (StockpileSlot slot in em.GetBuffer<StockpileSlot>(pile, true))

@@ -174,7 +174,7 @@ namespace Hearth.Village
             foreach (Entity pen in pens)
             {
                 Pen p = em.GetComponentData<Pen>(pen);
-                if (p.Kind != kind) continue;
+                if (p.Kind != kind || !Ours(v, p.Min)) continue;
                 int animals = Pens.Count(em, pen);
                 if (animals == 0 || p.Feed * 2 >= animals * 3) continue;
                 if (IsReserved(p.Min, v) || !Reserve(p.Min, v)) continue;
@@ -230,7 +230,7 @@ namespace Hearth.Village
             foreach (Entity a in animals)
             {
                 Animal sheep = em.GetComponentData<Animal>(a);
-                if (sheep.Kind != AnimalKind.Sheep || sheep.Wool < 1f) continue;
+                if (sheep.Kind != AnimalKind.Sheep || sheep.Wool < 1f || !Ours(v, sheep.Position)) continue;
                 int3 at = (int3)math.floor(sheep.Position);
                 if (IsReserved(at, v) || !Reserve(at, v)) continue;
                 Begin(v, new VillagerTask { Kind = TaskKind.Shear, Entity = a, Target = at }, "tosquiando");
@@ -408,9 +408,7 @@ namespace Hearth.Village
         {
             if (CoolingDown(v, TaskKind.CheckSnares)) return false;
             EntityManager em = EntityManager;
-            using var bq = em.CreateEntityQuery(typeof(ColonyBanner));
-            if (bq.IsEmpty) return false;
-            int3 banner = bq.GetSingleton<ColonyBanner>().Cell;
+            if (!HomeSpot(v, out int3 banner)) return false; // round their own settlement (BASE-3)
             float angle = _random.NextFloat(0f, 6.283f);
             var column = (int2)math.round(banner.xz + new float2(math.cos(angle), math.sin(angle)) * _random.NextFloat(14f, 24f));
             if (!Nav.TryStandNear(ref _w, column, banner.y, 8, out int3 spot) || Unreachable(spot)) { _needCooldown[(v, TaskKind.CheckSnares)] = _now + 20.0; return false; }
@@ -521,7 +519,7 @@ namespace Hearth.Village
                 for (int i = 0; i < slots.Length; i++)
                 {
                     if (slots[i].Outside || slots[i].Count <= 0 || !ItemCatalog.IsFood(slots[i].Item)) continue;
-                    if (math.distance(at, sp.SlotCell(i)) > IllnessRules.FoodReach) continue;
+                    if (math.distance(at, sp.SlotCell(i)) > IllnessRules.FoodReach || !Ours(v, sp.Min)) continue;
                     food = slots[i].Item;
                     return true;
                 }
@@ -554,7 +552,7 @@ namespace Hearth.Village
             using NativeArray<Entity> all = _villagers.ToEntityArray(Allocator.Temp);
             foreach (Entity o in all)
             {
-                if (o == v || !Colds.HasFever(em, o)) continue;
+                if (o == v || !Colds.HasFever(em, o) || !Neighbours(v, o)) continue;
                 if (em.GetComponentData<Illness>(o).TreatedDay == _time.Day) continue; // once a day
                 int3 f = (int3)math.floor(em.GetComponentData<VillagerBody>(o).Position);
                 if (IsReserved(f, v)) continue;
@@ -593,7 +591,7 @@ namespace Hearth.Village
             using NativeArray<Entity> all = _villagers.ToEntityArray(Allocator.Temp);
             foreach (Entity o in all)
             {
-                if (o == v || !Colds.HasFever(em, o) || o == _feverHelper) continue;
+                if (o == v || !Colds.HasFever(em, o) || o == _feverHelper || !Neighbours(v, o)) continue;
                 if (em.GetComponentData<VillagerNeeds>(o).Food >= VillagerRules.EatBelow(em, o) || FoodNearby(o, out _)) continue;
                 // Reserved a step above their feet, so a treatment on its way does not keep the food back.
                 int3 mark = (int3)math.floor(em.GetComponentData<VillagerBody>(o).Position) + new int3(0, 2, 0);
@@ -707,7 +705,7 @@ namespace Hearth.Village
             foreach (Entity pen in pens)
             {
                 Pen p = em.GetComponentData<Pen>(pen);
-                if (!p.Sick || p.TreatedDay > 0) continue;
+                if (!p.Sick || p.TreatedDay > 0 || !Ours(v, p.Min)) continue;
                 if (IsReserved(p.Min, v) || !Reserve(p.Min, v)) continue;
                 Begin(v, new VillagerTask { Kind = TaskKind.TreatPen, Entity = pen, Item = Item.HerbalTea, Count = 1, Target = p.Min }, "levando chá ao cercado");
                 return true;
@@ -755,7 +753,7 @@ namespace Hearth.Village
             {
                 if (!em.HasComponent<Hive>(e) || em.GetComponentData<Hive>(e).Stored < 1f) continue;
                 int3 at = em.GetComponentData<MechanicalPart>(e).Anchor;
-                if (IsReserved(at, v) || Unreachable(at) || !Reserve(at, v)) continue;
+                if (!Ours(v, at) || IsReserved(at, v) || Unreachable(at) || !Reserve(at, v)) continue;
                 Begin(v, new VillagerTask { Kind = TaskKind.GatherHoney, Entity = e, Target = at }, "colhendo mel");
                 return true;
             }
@@ -782,7 +780,7 @@ namespace Hearth.Village
             {
                 // An experienced farmer with a smoker in the village calms the bees: half as much again.
                 Villager keeper = em.GetComponentData<Villager>(v);
-                bool smoke = Professions.Level(keeper.Experience) >= 1 && Colony.Stock(em).Get(Item.Smoker) > 0;
+                bool smoke = Professions.Level(keeper.Experience) >= 1 && Settlements.Stock(em, HomeOf(v)).Get(Item.Smoker) > 0;
                 int honey = smoke ? combs + (combs + 1) / 2 : combs;
                 StockpileOps.Drop(em, Item.Honey, honey, feet);
                 StockpileOps.Drop(em, Item.Wax, honey, feet);
@@ -883,7 +881,7 @@ namespace Hearth.Village
             for (int i = 0; i < orders.Length; i++)
             {
                 int3 spot = orders[i].Spot;
-                if (IsReserved(spot, v) || Unreachable(spot) || !Reserve(spot, v)) continue;
+                if (!Ours(v, spot) || IsReserved(spot, v) || Unreachable(spot) || !Reserve(spot, v)) continue;
                 Begin(v, new VillagerTask { Kind = TaskKind.PlantTree, Item = Item.Sapling, Count = 1, Target = spot }, "plantando uma árvore");
                 return true;
             }
@@ -1228,7 +1226,7 @@ namespace Hearth.Village
             {
                 if (d == v || (urgentOnly && !em.HasComponent<WorkFirst>(d))) continue;
                 int3 f = em.GetComponentData<VillagerBody>(d).Feet;
-                if (IsReserved(f, v)) continue;
+                if (IsReserved(f, v) || !Ours(v, f)) continue;
                 float dist = math.distancesq(at, em.GetComponentData<VillagerBody>(d).Position);
                 if (em.HasComponent<WorkFirst>(d)) dist -= 1e7f;
                 if (dist < bestD) { bestD = dist; best = d; }
@@ -1432,11 +1430,11 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             int3 home = em.GetComponentData<VillagerBody>(v).Feet;
-            using (var bannerQuery = em.CreateEntityQuery(typeof(ColonyBanner)))
-                if (!bannerQuery.IsEmpty) home = bannerQuery.GetSingleton<ColonyBanner>().Cell;
+            bool village = HomeOf(v) == _colony; // the campfire is the village's (BASE-3)
+            if (HomeSpot(v, out int3 gather)) home = gather;
             int2 offset = _random.NextInt2(-7, 8);
             Trait trait = em.GetComponentData<Villager>(v).Trait;
-            if (trait == Trait.Timid && _time.IsNight)
+            if (trait == Trait.Timid && _time.IsNight && village)
             {
                 // Close to the campfire after dark.
                 home = (int3)math.floor(VillageSpots.Campfire(EntityManager));
@@ -1464,7 +1462,7 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             using (var bq = em.CreateEntityQuery(typeof(ColonyBanner)))
             {
-                if (_time.IsNight && !bq.IsEmpty)
+                if (_time.IsNight && !bq.IsEmpty && HomeOf(v) == _colony)
                 {
                     float3 fire = VillageSpots.Campfire(em);
                     int2 around = (int2)math.floor(fire.xz) + _random.NextInt2(-2, 3);
@@ -1515,7 +1513,7 @@ namespace Hearth.Village
             _needCooldown[(v, TaskKind.Leisure)] = _now + MusicPause;
             using (var bq = em.CreateEntityQuery(typeof(ColonyBanner)))
             {
-                if (!bq.IsEmpty)
+                if (!bq.IsEmpty && HomeOf(v) == _colony)
                 {
                     float3 fire = VillageSpots.Campfire(em);
                     int2 around = (int2)math.floor(fire.xz) + new int2(2, 0);
@@ -1569,7 +1567,7 @@ namespace Hearth.Village
             using NativeArray<Entity> all = _villagers.ToEntityArray(Allocator.Temp);
             foreach (Entity o in all)
             {
-                if (o == v || em.GetComponentData<Villager>(o).IsTrader) continue;
+                if (o == v || em.GetComponentData<Villager>(o).IsTrader || !Neighbours(v, o)) continue;
                 VillagerTask t = em.GetComponentData<VillagerTask>(o);
                 if (t.Kind != TaskKind.None && t.Kind != TaskKind.Wander) continue;
                 if (em.GetComponentData<VillagerBody>(o).Sleeping) continue;
@@ -1685,7 +1683,7 @@ namespace Hearth.Village
             foreach (Entity w in windows)
             {
                 if (em.GetComponentData<MechanicalPart>(w).Kind != PartKind.Window) continue; // doors open by themselves
-                if (em.GetComponentData<Hinged>(w).Open == open) continue;
+                if (em.GetComponentData<Hinged>(w).Open == open || !Ours(v, em.GetComponentData<MechanicalPart>(w).Anchor)) continue;
                 if (_objectUse.TryGetValue(w, out Entity user) && user != v && em.Exists(user)) continue;
                 float d = math.lengthsq(em.GetComponentData<MechanicalPart>(w).Anchor - feet);
                 if (d < bestDistance) { bestDistance = d; best = w; }
@@ -1735,7 +1733,7 @@ namespace Hearth.Village
         static bool IsFieldWork(TaskKind kind) => kind is TaskKind.Mine or TaskKind.Chop or TaskKind.Build or TaskKind.Till
             or TaskKind.Plant or TaskKind.Harvest or TaskKind.Forage;
 
-        bool FarFromStock(int3 at)
+        bool FarFromStock(Entity v, int3 at)
         {
             if (!HasStockpiles) return false;
             using NativeArray<Entity> piles = _stockpiles.ToEntityArray(Allocator.Temp);
@@ -1743,6 +1741,7 @@ namespace Hearth.Village
             foreach (Entity p in piles)
             {
                 Stockpile sp = EntityManager.GetComponentData<Stockpile>(p);
+                if (!Ours(v, sp.Min)) continue;
                 float2 centre = (float2)sp.Min.xz + (float2)sp.Size * 0.5f;
                 nearest = math.min(nearest, math.distance(centre, (float2)at.xz));
             }
@@ -1753,7 +1752,7 @@ namespace Hearth.Village
         bool TryTakeLunch(Entity v, in VillagerNeeds needs)
         {
             if (needs.Food >= VillagerRules.LunchBelow || EntityManager.GetComponentData<Lunch>(v).Count > 0) return false;
-            if (!_lastWorkAt.TryGetValue(v, out int3 at) || !FarFromStock(at)) return false;
+            if (!_lastWorkAt.TryGetValue(v, out int3 at) || !FarFromStock(v, at)) return false;
             foreach (Item f in ItemCatalog.Foods)
             {
                 if (!Available(v, f, 1)) continue;
@@ -1932,7 +1931,7 @@ namespace Hearth.Village
                 foreach (Entity o in objects)
                 {
                     MechanicalPart part = em.GetComponentData<MechanicalPart>(o);
-                    if (part.Kind != PartKind.Bed || !Colds.IsInfirmary(em, o) || !MechanicsSystem.IsBuilt(em, o)) continue;
+                    if (part.Kind != PartKind.Bed || !Colds.IsInfirmary(em, o) || !MechanicsSystem.IsBuilt(em, o) || !Ours(v, part.Anchor)) continue;
                     if (_objectUse.TryGetValue(o, out Entity user) && user != v && em.Exists(user)) continue;
                     if (Unreachable(part.Anchor)) continue;
                     float d = math.distancesq(at, part.Anchor);
@@ -1945,7 +1944,7 @@ namespace Hearth.Village
             foreach (Entity o in objects)
             {
                 MechanicalPart part = em.GetComponentData<MechanicalPart>(o);
-                if (part.Kind != PartKind.Bed || !MechanicsSystem.IsBuilt(em, o)) continue;
+                if (part.Kind != PartKind.Bed || !MechanicsSystem.IsBuilt(em, o) || !Ours(v, part.Anchor)) continue;
                 if (Colds.IsInfirmary(em, o)) continue; // the healthy never take an infirmary bed
                 if (_objectUse.TryGetValue(o, out Entity user) && user != v && em.Exists(user)) continue;
                 if (Unreachable(part.Anchor)) continue;
@@ -2052,7 +2051,7 @@ namespace Hearth.Village
             foreach (Entity o in objects)
             {
                 MechanicalPart part = em.GetComponentData<MechanicalPart>(o);
-                if (part.Kind != kind || !MechanicsSystem.IsBuilt(em, o)) continue;
+                if (part.Kind != kind || !MechanicsSystem.IsBuilt(em, o) || !Ours(v, part.Anchor)) continue;
                 if (_objectUse.TryGetValue(o, out Entity user) && user != v && em.Exists(user)) continue;
                 if (Unreachable(part.Anchor)) continue;
                 if (requireTable && !NextTo(PartKind.Table, part.Anchor) && !NextTo(PartKind.SideTable, part.Anchor)) continue;
@@ -2314,7 +2313,7 @@ namespace Hearth.Village
             {
                 GroundItem g = em.GetComponentData<GroundItem>(e);
                 if (g.ReservedBy != Entity.Null && g.ReservedBy != v && em.Exists(g.ReservedBy)) continue;
-                if (Unreachable(g.Cell)) continue;
+                if (Unreachable(g.Cell) || !Ours(v, g.Cell)) continue;
                 float d = math.distancesq(at, g.Cell);
                 if (em.HasComponent<HaulFirst>(e)) d -= 1e7f; // asked for: before anything else
                 if (d >= bestDistance || PileAt(g.Cell, piles) != Entity.Null) continue;
@@ -2457,6 +2456,7 @@ namespace Hearth.Village
             foreach (Entity p in piles)
             {
                 Stockpile sp = em.GetComponentData<Stockpile>(p);
+                if (!Ours(v, sp.Min)) continue;
                 DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(p, true);
                 for (int i = 0; i < slots.Length; i++)
                 {
@@ -2521,7 +2521,7 @@ namespace Hearth.Village
                 GroundItem g = em.GetComponentData<GroundItem>(e);
                 if (g.ReservedBy != Entity.Null && g.ReservedBy != v && em.Exists(g.ReservedBy)) continue;
                 int3 d = math.abs(g.Cell - at);
-                if (d.x > 3 || d.z > 3 || d.y > 1 || PileAt(g.Cell, piles) != Entity.Null) continue;
+                if (d.x > 3 || d.z > 3 || d.y > 1 || PileAt(g.Cell, piles) != Entity.Null || !Ours(v, g.Cell)) continue;
                 int take;
                 if (g.Item == item)
                 {
@@ -2619,7 +2619,7 @@ namespace Hearth.Village
             foreach (Entity site in sites)
             {
                 if (em.GetComponentData<ConstructionSite>(site).Status == SiteStatus.Complete) continue;
-                if (em.GetBuffer<ScaffoldTower>(site).Length == 0) continue;
+                if (em.GetBuffer<ScaffoldTower>(site).Length == 0 || !OurSite(v, site)) continue;
                 DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(site);
                 if (tasks.Length == 0) continue;
                 int3 lo = tasks[0].Voxel, hi = lo;
@@ -2648,7 +2648,7 @@ namespace Hearth.Village
             foreach (Entity o in objects)
             {
                 MechanicalPart part = em.GetComponentData<MechanicalPart>(o);
-                if (part.Kind != PartKind.MarketStall || !MechanicsSystem.IsBuilt(em, o)) continue;
+                if (part.Kind != PartKind.MarketStall || !MechanicsSystem.IsBuilt(em, o) || !Ours(v, part.Anchor)) continue;
                 if (_objectUse.TryGetValue(o, out Entity user) && user != v && em.Exists(user)) continue;
                 if (Unreachable(part.Anchor) || !Stalls.HasGoods(em, o)) continue;
                 _objectUse[o] = v;
@@ -2762,7 +2762,7 @@ namespace Hearth.Village
             {
                 MechanicalPart part = em.GetComponentData<MechanicalPart>(engine);
                 EngineCrew crew = em.GetComponentData<EngineCrew>(engine);
-                if (crew.Shooter == id || crew.Loader == id) continue;
+                if (crew.Shooter == id || crew.Loader == id || !Ours(v, part.Anchor)) continue;
                 if (!SiegeEngines.AtPost(em, part, crew.Shooter, out _) && !SiegeEngines.AtPost(em, part, crew.Loader, out _)) continue;
                 if (!Nav.TryStandNear(ref _w, part.Anchor.xz + new int2(-1, -2), part.Anchor.y, 3, out int3 post) || Unreachable(post)) continue;
                 Begin(v, new VillagerTask { Kind = TaskKind.Operate, Entity = engine, Target = post, Index = 2, Timer = Training.SecondsPerPoint }, "indo ensinar o manejo da máquina");
@@ -2835,7 +2835,7 @@ namespace Hearth.Village
             for (int i = 0; i < posts.Length; i++)
             {
                 int3 cell = posts[i].Cell;
-                if (IsReserved(cell, v)) continue;
+                if (IsReserved(cell, v) || !Ours(v, cell)) continue;
                 if (_lookoutBlocked.TryGetValue(cell, out double until) && until > _now) continue;
                 float d = math.distancesq(at, cell);
                 if (d < bestD) { bestD = d; best = cell; }
@@ -2920,6 +2920,7 @@ namespace Hearth.Village
             {
                 ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
                 if (s.Status == SiteStatus.Complete || s.Draft || s.Paused || s.Builders > 0 || s.Mining != mining) continue;
+                if (!OurSite(v, site)) continue; // another settlement's work (BASE-3)
 
                 if (!SomeoneUpOn(site) && _construction.FindTakeDown(site, out ConstructionSystem.SiteWork down) && Reserve(down.TowerBase, v))
                 {
@@ -3009,6 +3010,14 @@ namespace Hearth.Village
                 else if (anyStuck) _construction.ReportBlocked(site, BlockReason.Unreachable, firstStuck);
             }
             return false;
+        }
+
+        /// <summary>Is a site (a building or a dig) in the villager's settlement? By its first block.</summary>
+        bool OurSite(Entity v, Entity site)
+        {
+            if (_places.Single) return true;
+            DynamicBuffer<BuildTask> tasks = EntityManager.GetBuffer<BuildTask>(site, true);
+            return tasks.Length == 0 || Ours(v, tasks[0].Voxel);
         }
 
         bool BeginScaffold(Entity v, Entity site, in ConstructionSystem.SiteWork scaffold, int3 stuck)
@@ -3283,7 +3292,7 @@ namespace Hearth.Village
         bool TryChop(Entity v)
         {
             if (TryHarvestOrder(v, HarvestKind.Tree)) return true;
-            if (_now < _nextAutoMark || _stock.Get(Item.Log) >= 2) return false;
+            if (_now < _nextAutoMark || StockOf(HomeOf(v)).Get(Item.Log) >= 2) return false;
             _nextAutoMark = _now + 15.0;
             int marked = ColonySetup.MarkNearbyTrees(EntityManager, EntityManager.GetComponentData<VillagerBody>(v).Feet, 1, logs: 3);
             if (marked > 0) ColonyLog.Post(EntityManager, $"{EntityManager.GetComponentData<Villager>(v).Name} foi buscar mais madeira.", MessageKind.Work, null, v);
@@ -3297,7 +3306,7 @@ namespace Hearth.Village
         bool TryForage(Entity v)
         {
             if (TryHarvestOrder(v, HarvestKind.Bush) || TryHarvestOrder(v, HarvestKind.Fruit)) return true;
-            int food = _stock.Food;
+            int food = StockOf(HomeOf(v)).Food;
             if (_now < _nextAutoForage || food >= _villagers.CalculateEntityCount()) return false;
             _nextAutoForage = _now + 20.0;
             int3 feet = EntityManager.GetComponentData<VillagerBody>(v).Feet;
@@ -3311,7 +3320,7 @@ namespace Hearth.Village
         /// pick the berry bushes nearest, where herbs grow, and find three times as many.</summary>
         bool TryGatherHerbs(Entity v)
         {
-            if (_stock.Get(Item.Herbs) >= HerbsWanted || CoolingDown(v, TaskKind.Forage)) return false;
+            if (StockOf(HomeOf(v)).Get(Item.Herbs) >= HerbsWanted || CoolingDown(v, TaskKind.Forage)) return false;
             if (TryHarvestOrder(v, HarvestKind.Bush)) return true;
             // The herbalist's own ground first, if the player drew one; else round where they stand.
             int marked = 0;
@@ -3349,7 +3358,7 @@ namespace Hearth.Village
                     if (best > i) best--;
                     continue;
                 }
-                if (IsReserved(o.Voxel, v) || Unreachable(o.Voxel)) continue;
+                if (IsReserved(o.Voxel, v) || Unreachable(o.Voxel) || !Ours(v, o.Voxel)) continue;
                 float d = math.distancesq(at, o.Voxel) - (o.Urgent ? 1e7f : 0f);
                 if (d < bestDistance) { bestDistance = d; best = i; }
             }
@@ -3532,7 +3541,7 @@ namespace Hearth.Village
                     if (rank > 0 && (!season || field.Crop == Crop.Fallow)) continue; // winter or fallow: only the harvest left
                     if (rank == int.MaxValue) continue;
                     int3 ground = field.Ground(i);
-                    if (IsReserved(ground, v) || Unreachable(ground)) continue;
+                    if (IsReserved(ground, v) || Unreachable(ground) || !Ours(v, ground)) continue;
                     float d = math.distancesq(at, ground);
                     if (rank < bestRank || (rank == bestRank && d < bestDistance))
                     {
@@ -3699,7 +3708,7 @@ namespace Hearth.Village
                 if (b.Built || (b.ReservedBy != Entity.Null && b.ReservedBy != v && em.Exists(b.ReservedBy))) continue;
                 if (Wreckage.Waits(em, o)) continue;
                 int3 anchor = em.GetComponentData<MechanicalPart>(o).Anchor;
-                if (Unreachable(anchor)) continue;
+                if (Unreachable(anchor) || !Ours(v, anchor)) continue;
                 if (em.GetComponentData<MechanicalPart>(o).Kind == PartKind.MasonBench && b.Have1 == 0)
                 {
                     b.Cost1 = Available(v, Item.MasonBench, 1) ? Item.MasonBench : Item.Stone;
@@ -3823,7 +3832,7 @@ namespace Hearth.Village
             foreach (Entity o in objects)
             {
                 MechanicalPart part = em.GetComponentData<MechanicalPart>(o);
-                if (part.OwnerId != owner || part.Kind != kind || !MechanicsSystem.IsBuilt(em, o)) continue;
+                if (part.OwnerId != owner || part.Kind != kind || !MechanicsSystem.IsBuilt(em, o) || !Ours(v, part.Anchor)) continue;
                 if (_objectUse.TryGetValue(o, out Entity user) && user != v && em.Exists(user)) continue;
                 if (Unreachable(part.Anchor)) continue;
                 float d = math.distancesq(at, part.Anchor);
@@ -3844,7 +3853,7 @@ namespace Hearth.Village
             foreach (Entity o in objects)
             {
                 MechanicalPart part = em.GetComponentData<MechanicalPart>(o);
-                if (part.OwnerId != owner || part.Kind != PartKind.Anvil || !MechanicsSystem.IsBuilt(em, o)) continue;
+                if (part.OwnerId != owner || part.Kind != PartKind.Anvil || !MechanicsSystem.IsBuilt(em, o) || !Ours(v, part.Anchor)) continue;
                 if (_objectUse.TryGetValue(o, out Entity user) && user != v && em.Exists(user)) continue;
                 if (Unreachable(part.Anchor) || Smithing.ForgeNear(em, o) == Entity.Null) continue;
                 float d = math.distancesq(at, part.Anchor);
@@ -3857,11 +3866,12 @@ namespace Hearth.Village
 
         bool CanUseStation(PartKind kind, int id) => _availableStations.Contains((kind, 0)) || _availableStations.Contains((kind, id));
 
-        bool StationExists(PartKind kind)
+        bool StationExists(PartKind kind, Entity place)
         {
             using NativeArray<Entity> objects = _objects.ToEntityArray(Allocator.Temp);
             foreach (Entity o in objects)
-                if (EntityManager.GetComponentData<MechanicalPart>(o).Kind == kind && MechanicsSystem.IsBuilt(EntityManager, o)) return true;
+                if (EntityManager.GetComponentData<MechanicalPart>(o).Kind == kind && MechanicsSystem.IsBuilt(EntityManager, o)
+                    && (_places.Single || _places.Of(EntityManager.GetComponentData<MechanicalPart>(o).Anchor) == place)) return true;
             return false;
         }
 
@@ -4100,6 +4110,9 @@ namespace Hearth.Village
                     continue;
                 }
                 RecipeDef r = Recipes.All[o.Recipe];
+                // An order is a settlement's: its workers, stations and stock (BASE-3).
+                Entity place = OrderPlace(o);
+                ColonyStock stock = StockOf(place);
                 if (!Recipes.ForVillage(em, o.Recipe))
                 {
                     o.Blocked = default;
@@ -4122,6 +4135,7 @@ namespace Hearth.Village
                 {
                     Villager villager = em.GetComponentData<Villager>(v);
                     if (villager.IsTrader || villager.Retired || villager.Profession != r.Profession) continue;
+                    if (!_places.Single && HomeOf(v) != place) continue;
                     if (Professions.Level(villager.Experience) < r.MinLevel) continue; // not skilled enough yet
                     anyQualified = true;
                     if (!CanUseStation(r.Station, villager.Id)) continue;
@@ -4129,10 +4143,10 @@ namespace Hearth.Village
                     if (length < shortest) { shortest = length; worker = v; }
                 }
                 if (!anyQualified) blocked = "precisa de " + Professions.Name(r.Profession).ToLowerInvariant();
-                else if (!StationExists(r.Station)) blocked = "precisa de " + PartCatalog.Name(r.Station);
-                else if (!o.Wants(_stock)) blocked = "";
-                else if (_stock.Get(r.In1) < r.N1) { blocked = "esperando " + ItemCatalog.Name(r.In1).ToLowerInvariant(); RequestInput(r.In1, r.N1 - _stock.Get(r.In1), o.Urgent); }
-                else if (r.N2 > 0 && _stock.Get(r.In2) < r.N2) { blocked = "esperando " + ItemCatalog.Name(r.In2).ToLowerInvariant(); RequestInput(r.In2, r.N2 - _stock.Get(r.In2), o.Urgent); }
+                else if (!StationExists(r.Station, place)) blocked = "precisa de " + PartCatalog.Name(r.Station);
+                else if (!o.Wants(stock)) blocked = "";
+                else if (stock.Get(r.In1) < r.N1) { blocked = "esperando " + ItemCatalog.Name(r.In1).ToLowerInvariant(); RequestInput(r.In1, r.N1 - stock.Get(r.In1), o.Urgent, place); }
+                else if (r.N2 > 0 && stock.Get(r.In2) < r.N2) { blocked = "esperando " + ItemCatalog.Name(r.In2).ToLowerInvariant(); RequestInput(r.In2, r.N2 - stock.Get(r.In2), o.Urgent, place); }
                 else if (worker == Entity.Null) blocked = "sem oficina disponível para este profissional";
                 else
                 {
@@ -4147,8 +4161,8 @@ namespace Hearth.Village
                     else queue.Add(new QueuedCraft { Order = e, Recipe = o.Recipe });
                     o.Assigned++;
                     // Reserve the inputs against the next orders this round.
-                    _stock.Add(r.In1, -r.N1);
-                    if (r.N2 > 0) _stock.Add(r.In2, -r.N2);
+                    ReserveStock(place, r.In1, r.N1);
+                    if (r.N2 > 0) ReserveStock(place, r.In2, r.N2);
                 }
                 o.Blocked = default;
                 o.Blocked.CopyFromTruncated(blocked);
@@ -4161,8 +4175,9 @@ namespace Hearth.Village
         void RequestBuildingMaterials()
         {
             EntityManager em = EntityManager;
-            var need = new Dictionary<Item, int>();
-            var urgent = new HashSet<Item>();
+            // By settlement and item: each settlement's sites ask against its own stock (BASE-3).
+            var need = new Dictionary<(Entity Place, Item Item), int>();
+            var urgent = new HashSet<(Entity, Item)>();
             using (NativeArray<Entity> sites = _sites.ToEntityArray(Allocator.Temp))
             {
                 foreach (Entity site in sites)
@@ -4170,16 +4185,17 @@ namespace Hearth.Village
                     ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
                     if (s.Status == SiteStatus.Complete || s.Draft || s.Paused || s.Builders > 0 || s.Mining) continue;
                     DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(site, true);
+                    Entity place = tasks.Length > 0 ? _places.Of(tasks[0].Voxel) : _colony;
                     for (int i = 0; i < tasks.Length; i++)
                     {
                         if (tasks[i].Done || !Colony.CostOf(tasks[i].Block, out Item cost)) continue;
-                        need.TryGetValue(cost, out int n);
-                        need[cost] = n + 1;
-                        if (em.HasComponent<WorkFirst>(site)) urgent.Add(cost);
+                        need.TryGetValue((place, cost), out int n);
+                        need[(place, cost)] = n + 1;
+                        if (em.HasComponent<WorkFirst>(site)) urgent.Add((place, cost));
                     }
                 }
             }
-            foreach (Item blocksOf in new List<Item>(need.Keys)) need[blocksOf] = BuildCredit.Resources(need[blocksOf]);
+            foreach (var blocksOf in new List<(Entity, Item)>(need.Keys)) need[blocksOf] = BuildCredit.Resources(need[blocksOf]);
             // A confirmed house can commission its furniture while the shell is going up.
             // WindowFittingSystem converts these to ObjectBuild when the house is ready.
             using (var q = em.CreateEntityQuery(typeof(SiteFixture), typeof(ConstructionSite)))
@@ -4188,15 +4204,17 @@ namespace Hearth.Village
                 {
                     var s = em.GetComponentData<ConstructionSite>(site);
                     if (s.Draft || s.Paused) continue;
+                    Entity place = em.HasBuffer<BuildTask>(site) && em.GetBuffer<BuildTask>(site, true).Length > 0
+                        ? _places.Of(em.GetBuffer<BuildTask>(site, true)[0].Voxel) : _colony;
                     foreach (var f in em.GetBuffer<SiteFixture>(site, true))
                     {
                         var cost = ObjectCosts.For(f.Kind, f.Style);
-                        if (em.HasComponent<WorkFirst>(site)) { urgent.Add(cost.Cost1); if (cost.Need2 > 0) urgent.Add(cost.Cost2); }
-                        need.TryGetValue(cost.Cost1, out int n);
-                        need[cost.Cost1] = n + cost.Need1;
+                        if (em.HasComponent<WorkFirst>(site)) { urgent.Add((place, cost.Cost1)); if (cost.Need2 > 0) urgent.Add((place, cost.Cost2)); }
+                        need.TryGetValue((place, cost.Cost1), out int n);
+                        need[(place, cost.Cost1)] = n + cost.Need1;
                         if (cost.Need2 <= 0) continue;
-                        need.TryGetValue(cost.Cost2, out int extra);
-                        need[cost.Cost2] = extra + cost.Need2;
+                        need.TryGetValue((place, cost.Cost2), out int extra);
+                        need[(place, cost.Cost2)] = extra + cost.Need2;
                     }
                 }
             using (NativeArray<Entity> objects = _objects.ToEntityArray(Allocator.Temp))
@@ -4206,13 +4224,14 @@ namespace Hearth.Village
                     if (!em.HasComponent<ObjectBuild>(o)) continue;
                     ObjectBuild b = em.GetComponentData<ObjectBuild>(o);
                     if (b.Built) continue;
-                    if (em.HasComponent<WorkFirst>(o)) { urgent.Add(b.Cost1); if (b.Need2 > b.Have2) urgent.Add(b.Cost2); }
-                    need.TryGetValue(b.Cost1, out int n1);
-                    need[b.Cost1] = n1 + b.Need1 - b.Have1;
+                    Entity place = _places.Of(em.GetComponentData<MechanicalPart>(o).Anchor);
+                    if (em.HasComponent<WorkFirst>(o)) { urgent.Add((place, b.Cost1)); if (b.Need2 > b.Have2) urgent.Add((place, b.Cost2)); }
+                    need.TryGetValue((place, b.Cost1), out int n1);
+                    need[(place, b.Cost1)] = n1 + b.Need1 - b.Have1;
                     if (b.Need2 > 0)
                     {
-                        need.TryGetValue(b.Cost2, out int n2);
-                        need[b.Cost2] = n2 + b.Need2 - b.Have2;
+                        need.TryGetValue((place, b.Cost2), out int n2);
+                        need[(place, b.Cost2)] = n2 + b.Need2 - b.Have2;
                     }
                 }
             }
@@ -4222,13 +4241,14 @@ namespace Hearth.Village
                 foreach (Entity worker in workers)
                 {
                     var load = Carried(worker);
-                    if (load.Count > 0 && ItemCatalog.IsFurniture(load.Item) && need.TryGetValue(load.Item, out int pending))
-                        need[load.Item] = pending - load.Count;
+                    Entity place = HomeOf(worker);
+                    if (load.Count > 0 && ItemCatalog.IsFurniture(load.Item) && need.TryGetValue((place, load.Item), out int pending))
+                        need[(place, load.Item)] = pending - load.Count;
                 }
             foreach (var pair in need)
             {
-                int missing = pair.Value - _stock.Get(pair.Key);
-                if (missing > 0) RequestInput(pair.Key, math.min(missing, 24), urgent.Contains(pair.Key));
+                int missing = pair.Value - StockOf(pair.Key.Place).Get(pair.Key.Item);
+                if (missing > 0) RequestInput(pair.Key.Item, math.min(missing, 24), urgent.Contains(pair.Key), pair.Key.Place);
             }
         }
 
@@ -4250,23 +4270,28 @@ namespace Hearth.Village
 
         /// <summary>An input is short: an automatic order makes just what is missing. For an urgent
         /// order its inputs are urgent too (only the steps it depends on).</summary>
-        void RequestInput(Item item, int missing, bool urgent = false)
+        void RequestInput(Item item, int missing, bool urgent = false, Entity place = default)
         {
             int recipe = Recipes.Making(item);
             if (recipe < 0 || missing <= 0 || item == Item.MasonBench) return;
             EntityManager em = EntityManager;
+            if (place == Entity.Null) place = _colony;
             using NativeArray<Entity> existing = _orders.ToEntityArray(Allocator.Temp);
             foreach (Entity e in existing)
             {
                 ProductionOrder o = em.GetComponentData<ProductionOrder>(e);
-                if (o.Finished || Recipes.All[o.Recipe].Out != item) continue;
+                if (o.Finished || Recipes.All[o.Recipe].Out != item || OrderPlace(o) != place) continue;
                 if (urgent && o.Automatic && !o.Urgent) { o.Urgent = true; em.SetComponentData(e, o); }
                 return;
             }
             int batches = (missing + Recipes.All[recipe].OutCount - 1) / Recipes.All[recipe].OutCount;
-            Entity made = ProductionApi.AddOrder(em, recipe, OrderMode.Once, batches, automatic: true);
+            Entity made = ProductionApi.AddOrder(em, recipe, OrderMode.Once, batches, automatic: true, settlement: place == _colony ? Entity.Null : place);
             if (urgent) ProductionApi.SetUrgent(em, made, true);
         }
+
+        /// <summary>The settlement an order is for (the village unless it names a live outpost).</summary>
+        Entity OrderPlace(in ProductionOrder o) =>
+            o.Settlement != Entity.Null && EntityManager.Exists(o.Settlement) && EntityManager.HasComponent<Settlement>(o.Settlement) ? o.Settlement : _colony;
 
         // ------------------------------------------------------------------ visitors
 

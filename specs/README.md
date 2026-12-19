@@ -28,7 +28,7 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 4 | [H1-4-derrota-no-estandarte.md](H1-4-derrota-no-estandarte.md) | A implementar (a parte de recuperação depende de 3) |
 | 5 | [H1-5-predadores.md](H1-5-predadores.md) | Feito em fatia: faltam os rastros no pasto (esperam a marca de H1-2), o uivo como som (não há som livre no pacote), a âncora de carga da toca (BASE-1) e a arte das tocas (provisório: terra e pedra) |
 | — | [BASE-areas-distantes.md](BASE-areas-distantes.md) | Pesquisa que deu origem a BASE-1 e BASE-2 (referência) |
-| 6 | [BASE-3-assentamentos.md](BASE-3-assentamentos.md) | A implementar (depende de 0a) |
+| 6 | [BASE-3-assentamentos.md](BASE-3-assentamentos.md) | Feito em fatia: faltam as telas que pedem mockup (barra de estoque com o lugar ao lado, hoje só o nome no título; filtro por lugar na lista de moradores; avisos e log com o lugar), a recusa de ordem direta "é de outro lugar" (não há ordem sobre coisa de outro lugar hoje: só andar até um ponto), o ponto de reunião da defesa por assentamento (gancho em `Defense.RallyPoint`), o crédito de material (`BuildCredit`) por assentamento, o rebanho pelo cercado e o "não pertence a ninguém" de assentamento removido (hoje volta a ser da vila) |
 | 7 | [H2-1-posto-avancado.md](H2-1-posto-avancado.md) | A implementar (depende de 0a, 0b e 6) |
 | 8 | [H2-2-carroca-estrada-e-ponte.md](H2-2-carroca-estrada-e-ponte.md) | A implementar (depende de 0a e 0b) |
 | 9 | [H2-3-emboscada.md](H2-3-emboscada.md) | A implementar (depende de 0b, 1, 2 e 8) |

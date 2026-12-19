@@ -2166,7 +2166,9 @@ namespace Hearth.Client
             EntityManager em = Em;
             Entity colony = Colony.Ensure(em);
             WorldTime time = em.GetComponentData<WorldTime>(colony);
-            ColonyStock stock = em.GetComponentData<ColonyStock>(colony);
+            // The stock of the settlement the camera looks at (BASE-3).
+            Entity watched = Settlements.Watched(em);
+            ColonyStock stock = Settlements.Stock(em, watched);
             float scale = em.GetComponentData<ColonyClock>(colony).TimeScale;
             Weather weather = WeatherSystem.Of(em);
             WeatherKind kind = weather.Kind;
@@ -2206,7 +2208,8 @@ namespace Hearth.Client
             _food.text = stock.Food.ToString();
             _coins.text = em.GetComponentData<Treasury>(colony).Coins.ToString();
             foreach ((Item item, Label count) in _trackerRows) count.text = stock.Get(item).ToString();
-            if (_villageName != null) _villageName.text = VillageName.Of(Em) is string vn && vn.Length > 0 ? vn : "Vila sem nome";
+            if (_villageName != null) _villageName.text = watched != colony ? Settlements.Name(em, watched)
+                : VillageName.Of(Em) is string vn && vn.Length > 0 ? vn : "Vila sem nome";
         }
 
         void RefreshUnitFrame()

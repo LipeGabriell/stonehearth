@@ -797,20 +797,27 @@ namespace Hearth.Voxels.Construction
 
     public static class Colony
     {
-        /// <summary>The colony entity (stock and clock), created on first use.</summary>
+        /// <summary>The colony entity (clock, and the village's settlement and stock), created on first use.</summary>
         public static Entity Ensure(EntityManager em)
         {
-            using var query = em.CreateEntityQuery(typeof(ColonyStock));
+            // By the clock: every settlement has a stock (BASE-3), only the colony has a clock.
+            using var query = em.CreateEntityQuery(typeof(ColonyClock));
             if (!query.IsEmpty)
                 return query.GetSingletonEntity();
             Entity entity = em.CreateEntity(typeof(ColonyStock), typeof(ColonyClock), typeof(Hearth.Village.WorldTime),
-                typeof(Hearth.Village.Treasury), typeof(Hearth.Village.HarvestOrder), typeof(Hearth.Village.ColonyMessage), typeof(Hearth.Village.ColonyUnlocks), typeof(Hearth.Village.BalloonCue));
+                typeof(Hearth.Village.Treasury), typeof(Hearth.Village.HarvestOrder), typeof(Hearth.Village.ColonyMessage), typeof(Hearth.Village.ColonyUnlocks), typeof(Hearth.Village.BalloonCue),
+                typeof(Hearth.Village.Settlement));
             em.SetName(entity, "Colony");
             em.SetComponentData(entity, new ColonyClock { TimeScale = 1f });
             em.SetComponentData(entity, Hearth.Village.WorldTime.StartOfGame);
+            em.SetComponentData(entity, new Hearth.Village.Settlement
+            {
+                Kind = Hearth.Village.SettlementKind.Village, Radius = Hearth.Village.SettlementRules.VillageRadius,
+            });
             return entity;
         }
 
+        /// <summary>The village's stock (each settlement has its own: <see cref="Hearth.Village.Settlements.Stock"/>).</summary>
         public static ColonyStock Stock(EntityManager em) => em.GetComponentData<ColonyStock>(Ensure(em));
 
         public static void SetStock(EntityManager em, ColonyStock stock) => em.SetComponentData(Ensure(em), stock);

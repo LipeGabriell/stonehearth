@@ -58,6 +58,8 @@ namespace Hearth.Village
             public int buff; public double buffUntil;
             /// <summary>Their own bed, by where it stands (entities are not saved).</summary>
             public bool hasOwnBed; public V3 ownBed;
+            /// <summary>Their settlement: an index into the colony's settlements (0, the village).</summary>
+            public int home;
             /// <summary>Their looks as chosen (Appearance); 0 in older saves, which keep the derived ones.</summary>
             public uint face;
             /// <summary>Tastes (favourite food and thing, disliked food) and which they found out; hasTastes false in older saves.</summary>
@@ -138,7 +140,7 @@ namespace Hearth.Village
         /// <summary>A town's trader who comes back (older saves have none: two are made up on load).</summary>
         [Serializable] public class TraderDto { public string name; public uint look; public int trait, visits; public float friendship; public bool asked; }
         [Serializable] public class LogDto { public string text; public double time; public int kind; public bool hasAt; public V3 at; public int who; }
-        [Serializable] public class OrderDto { public int recipe, mode, amount, made, sequence; public bool automatic, finished, paused, urgent; }
+        [Serializable] public class OrderDto { public int recipe, mode, amount, made, sequence, settlement; public bool automatic, finished, paused, urgent; }
         [Serializable] public class TownDto
         {
             public VisitingCart visitor;
@@ -238,6 +240,8 @@ namespace Hearth.Village
             /// <summary>The paths chosen (bits) and the herald's choices waiting.</summary>
             public int pathsChosen, pathsPending, interestDay, pathsStance, government;
             public List<OutpostSave> outposts = new List<OutpostSave>();
+            /// <summary>Settlements (BASE-3), the village first, each with its stock.</summary>
+            public List<Settlements.SettlementSave> settlements = new List<Settlements.SettlementSave>();
             /// <summary>Groups travelling on the road (BASE-2): route, progress, members, meetings.</summary>
             public List<Travel.GroupSave> travel = new List<Travel.GroupSave>();
             public RegionalDiscovery.SiteDto[] regionalSites;
@@ -276,6 +280,7 @@ namespace Hearth.Village
             bool hasCamp = em.HasComponent<OrcCamp>(colony);
             OrcCamp camp = hasCamp ? em.GetComponentData<OrcCamp>(colony) : default;
             HuntingArea? huntingArea = Hunting.Area(em, colony);
+            List<Entity> settlementOrder;
             var dto = new ColonyDto
             {
                 time = em.GetComponentData<WorldTime>(colony).Seconds,
@@ -295,6 +300,7 @@ namespace Hearth.Village
                 wildlife = WildlifeOf(em),
                 lairsPlaced = em.HasBuffer<PredatorLair>(colony), lairs = LairsOf(em, colony),
                 outposts = Outposts.Capture(em),
+                settlements = Settlements.Capture(em, out settlementOrder),
                 travel = Travel.Capture(em, All(em, typeof(Raider))),
                 regionalSites = RegionalDiscovery.Capture(em, colony),
                 knownRegions = KnownOf(em, colony),
@@ -532,6 +538,7 @@ namespace Hearth.Village
                     for (int i = em.GetComponentData<PathState>(e).Next; i < route.Length; i++)
                         vd.arrival.Add(new V3(route[i].Cell));
                 }
+                if (em.HasComponent<Home>(e)) vd.home = math.max(0, settlementOrder.IndexOf(em.GetComponentData<Home>(e).Settlement));
                 dto.villagers.Add(vd);
             }
             foreach (Entity e in All(em, typeof(ConstructionSite)))
@@ -623,7 +630,8 @@ namespace Hearth.Village
             {
                 ProductionOrder o = em.GetComponentData<ProductionOrder>(e);
                 if (o.Finished && o.Automatic) continue;
-                dto.orders.Add(new OrderDto { recipe = o.Recipe, mode = (int)o.Mode, amount = o.Amount, made = o.Made, automatic = o.Automatic, finished = o.Finished, paused = o.Paused, urgent = o.Urgent, sequence = o.Sequence });
+                dto.orders.Add(new OrderDto { recipe = o.Recipe, mode = (int)o.Mode, amount = o.Amount, made = o.Made, automatic = o.Automatic, finished = o.Finished, paused = o.Paused, urgent = o.Urgent, sequence = o.Sequence,
+                    settlement = o.Settlement == Entity.Null ? 0 : math.max(0, settlementOrder.IndexOf(o.Settlement)) });
             }
             foreach (Entity e in All(em, typeof(Town)))
             {
@@ -908,6 +916,7 @@ namespace Hearth.Village
                 }
             }
 
+            List<Entity> settlements = Settlements.Restore(em, dto.settlements);
             var containers = new List<(Entity Pile, int3 Anchor)>();
             foreach (StockpileDto s in dto.stockpiles)
             {
@@ -996,6 +1005,7 @@ namespace Hearth.Village
                     em.SetComponentData(e, villager);
                 }
                 Deeds.RestoreMerits(em, e);
+                if (v.home > 0 && v.home < settlements.Count && settlements[v.home] != Entity.Null) Settlements.SetHome(em, e, settlements[v.home]);
                 em.SetComponentData(e, new VillagerNeeds { Food = v.food, Energy = v.energy, Mood = v.mood,
                     Health = v.health > 0f ? v.health : 1f /* saves from before health */ });
                 DynamicBuffer<Thought> thoughts = em.GetBuffer<Thought>(e);
@@ -1197,6 +1207,7 @@ namespace Hearth.Village
                 order.Paused = o.paused;
                 order.Urgent = o.urgent;
                 if (o.sequence != 0) order.Sequence = o.sequence;
+                if (o.settlement > 0 && o.settlement < settlements.Count) order.Settlement = settlements[o.settlement];
                 em.SetComponentData(e, order);
             }
             foreach (TownDto t in dto.towns)

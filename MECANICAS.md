@@ -39,6 +39,16 @@ Levantamento feito a partir do código (`Assets/Game`). Valores de tempo: 1 dia 
 - Desenhado na rota só onde a câmera desenha o chão; orc em viagem, só se visto. O aldeão em viagem enxerga. Na ficha: "Em viagem" com o estado ("em viagem para X (40%)", dormindo, comendo, caminho cortado, em encontro).
 - Save: rota, progresso, estado, membros e lugares, encontro e sua âncora; carregar retoma do mesmo ponto.
 
+### Assentamentos (`Colony/Settlements.cs`, BASE-3)
+- Cada **assentamento** (`Settlement`: centro, raio, tipo) tem área e estoque próprios. A vila é um assentamento, na entidade da colônia, centrado no estandarte, raio 4 colunas (o da âncora do estandarte). Um posto é outro (`Settlements.Found`), raio 3, com âncora de posto (máximo 3). Fora da área de todo posto, tudo é da vila.
+- O aldeão pertence a um assentamento (`Home`; sem ele, a vila). Em viagem não pertence a nenhum até chegar. Pilhas, itens no chão, obras e escavações (pelo primeiro bloco), móveis, oficinas, camas, cercados, lavouras, marcações de corte e coleta, plantio de muda, janelas, postos de vigia e a barraca são do assentamento em cuja área estão, pela posição.
+- O aldeão só procura o que é do seu assentamento: tarefa, material, comida, cama, enfermaria, oficina, quem tratar ou socorrer, com quem conversar. Passeia e, perdido, volta ao centro do seu (a fogueira e a música são da vila). Sem comida no seu estoque fica com fome lá; não busca na vila.
+- **Estoque por assentamento** (`Settlements.Stock`): cada um soma as pilhas da sua área (sem pilha, guarda a última conta). A barra de estoque do topo mostra o do assentamento que a câmera olha (fora de todos, a vila), com o nome do lugar no título. `Colony.Stock` é o da vila.
+- Obra e máquina sem aldeão gastam do estoque do assentamento onde estão; a prévia de custo de uma planta compara com o estoque do lugar da planta.
+- **Pedidos de produção** são de um assentamento (sem indicação, da vila): só moradores dele os pegam, só estações dele contam e os insumos vêm do estoque dele; pedidos automáticos de insumo e de material de obra ficam no assentamento que precisa.
+- O que sai do estoque sem ninguém carregar (custos pagos na hora, pedágio, encontros, chá e bandagem pagos na hora, posto mineiro antigo) sai das pilhas da vila. Moedas são da colônia.
+- Save: os assentamentos (centro, raio, estoque), a casa de cada aldeão e o assentamento de cada pedido. O resto se refaz pela posição.
+
 ### Flora
 - Árvores de voxel real (carvalho, pinheiro, bétula, macieira, laranjeira, cacto), em povoamentos de uma espécie, tamanhos pequeno/médio/grande/ancião, 95 modelos de voxel-art.
 - Arbustos de frutinhas, cogumelos, e cobertura de chão sem bloco (tufos, flores, brotos, juncos, samambaias, vitórias-régias) que some se o chão for construído, cavado ou arado.

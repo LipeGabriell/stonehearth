@@ -44,6 +44,7 @@ namespace Hearth.Voxels.Mechanics
         Entity _entity;
         MechanicsState _owned;
         EntityQuery _parts;
+        readonly Hearth.Village.StockBook _stocks = new Hearth.Village.StockBook();
 
         protected override void OnCreate()
         {
@@ -130,7 +131,7 @@ namespace Hearth.Voxels.Mechanics
 
             // Machines: fetch inputs, then say whether they want power. With villagers doing the
             // work, the villager operating a machine marks it as having work instead.
-            ColonyStock stock = em.GetComponentData<ColonyStock>(colony);
+            _stocks.Begin(em); // a machine works from its settlement's stock (BASE-3)
             bool villagers = em.HasComponent<Hearth.Village.ColonyRules>(colony)
                 && em.GetComponentData<Hearth.Village.ColonyRules>(colony).VillagersDoTheWork;
             foreach (Entity entity in parts)
@@ -140,8 +141,11 @@ namespace Hearth.Voxels.Mechanics
                 Recipe recipe = machine.Recipe;
                 if (!villagers)
                 {
+                    Entity owner = _stocks.OwnerOf(em.GetComponentData<MechanicalPart>(entity).Anchor);
+                    ColonyStock stock = _stocks.Get(owner);
                     while (machine.Input < recipe.InputCount * 2 && stock.TryTake(recipe.Input, recipe.InputCount))
                         machine.Input += recipe.InputCount;
+                    _stocks.Put(owner, stock);
                     machine.HasWork = machine.Input >= recipe.InputCount;
                 }
                 em.SetComponentData(entity, machine);
@@ -182,6 +186,8 @@ namespace Hearth.Voxels.Mechanics
                 else if (machine.HasWork)
                 {
                     machine.Progress += machine.RatePerMinute / 60f * dt;
+                    Entity owner = _stocks.OwnerOf(em.GetComponentData<MechanicalPart>(entity).Anchor);
+                    ColonyStock stock = _stocks.Get(owner);
                     while (machine.Progress >= 1f && machine.Input >= recipe.InputCount)
                     {
                         machine.Progress -= 1f;
@@ -189,12 +195,13 @@ namespace Hearth.Voxels.Mechanics
                         stock.Add(recipe.Output, recipe.OutputCount);
                         machine.Produced++;
                     }
+                    _stocks.Put(owner, stock);
                     if (machine.Input < recipe.InputCount)
                         machine.Progress = math.min(machine.Progress, 1f);
                 }
                 em.SetComponentData(entity, machine);
             }
-            em.SetComponentData(colony, stock);
+            _stocks.End();
         }
 
         public static bool IsBuilt(EntityManager em, Entity part) =>

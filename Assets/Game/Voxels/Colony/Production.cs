@@ -246,6 +246,8 @@ namespace Hearth.Village
         /// of a qualified worker's queue, ahead of repeating work, which carries on afterwards.</summary>
         public bool Urgent;
         public FixedString64Bytes Blocked;
+        /// <summary>The settlement whose workers, stations and stock it uses (BASE-3); null: the village.</summary>
+        public Entity Settlement;
 
         public bool Wants(in ColonyStock stock)
         {
@@ -354,7 +356,7 @@ namespace Hearth.Village
             return true;
         }
 
-        public static Entity AddOrder(EntityManager em, int recipe, OrderMode mode, int amount, bool automatic = false)
+        public static Entity AddOrder(EntityManager em, int recipe, OrderMode mode, int amount, bool automatic = false, Entity settlement = default)
         {
             int last = 0;
             using (var q = em.CreateEntityQuery(typeof(ProductionOrder)))
@@ -362,7 +364,7 @@ namespace Hearth.Village
                 foreach (ProductionOrder o in all) last = System.Math.Max(last, o.Sequence);
             Entity e = em.CreateEntity(typeof(ProductionOrder));
             em.SetName(e, "Order " + Recipes.All[recipe].Name);
-            em.SetComponentData(e, new ProductionOrder { Recipe = recipe, Mode = mode, Amount = amount, Automatic = automatic, Sequence = last + 1 });
+            em.SetComponentData(e, new ProductionOrder { Recipe = recipe, Mode = mode, Amount = amount, Automatic = automatic, Sequence = last + 1, Settlement = settlement });
             return e;
         }
     }

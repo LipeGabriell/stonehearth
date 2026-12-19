@@ -612,7 +612,8 @@ namespace Hearth.Voxels.Construction
         {
             VoxelReader world = VoxelReader.Create(em);
             cost.Clear();
-            ColonyStock stock = Colony.Stock(em);
+            // Measured against the stock of the settlement the plan stands in (BASE-3).
+            ColonyStock stock = plan.Length > 0 ? Hearth.Village.Settlements.Stock(em, Hearth.Village.Settlements.Of(em, plan[0].Voxel)) : Colony.Stock(em);
             var blocks = new System.Collections.Generic.Dictionary<Item, int>();
             foreach (PlannedVoxel p in plan)
             {
