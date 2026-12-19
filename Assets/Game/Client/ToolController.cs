@@ -837,19 +837,33 @@ namespace Hearth.Client
             }
         }
 
+        /// <summary>The banner's spot chosen with a click (planted by "Fincar o estandarte").</summary>
+        public int3? BannerChosen { get; private set; }
+        /// <summary>The spot under the cursor while the banner is in hand, and why not there (null: it can go).</summary>
+        public int3? BannerHover { get; private set; }
+        public string BannerWhy { get; private set; }
+
         /// <summary>
-        /// The start of the game: the player holds the banner. A ghost of it stands on the voxel
-        /// under the mouse (on a green base where it can go, a red one where not) and a click on
-        /// firm ground plants it there.
+        /// The start of the game (Berço A, 19/12): the player holds the banner. A ghost of it stands
+        /// on the voxel under the mouse (on a green base where it can go, a red one where not); a
+        /// click on firm ground in the village's lands chooses the spot (a mel base), and the
+        /// window's "Fincar o estandarte" plants it there.
         /// </summary>
         void HoldBanner(Mouse m)
         {
             Current = Tool.Banner;
+            if (BannerChosen.HasValue)
+            {
+                int3 chosen = BannerChosen.Value;
+                Cubes.Draw(Matrix4x4.TRS((float3)chosen + new float3(0.5f, 0.04f, 0.5f), Quaternion.identity, new Vector3(1.1f, 0.08f, 1.1f)), Cozy.Mel, false);
+                ColonyRenderSystem.DrawBanner(chosen, Time.time, ghost: true);
+            }
             Ray ray = _camera.ScreenPointToRay(m.position.ReadValue());
             _hasHover = VoxelRaycast.Cast(Em, ray.origin, ray.direction, 400f, out _hover);
             if (!_hasHover || GameUI.PointerOverUI)
             {
                 Message = "";
+                BannerHover = null;
                 return;
             }
             int3 feet = _hover.Voxel + _hover.Normal;
@@ -861,15 +875,33 @@ namespace Hearth.Client
                 why = "Aponte para o chão, não para um paredão.";
             }
             else ok = GameBootstrap.CanPlant(Em, feet, out why);
-            Message = ok ? "Clique para fundar a vila aqui." : "Aqui não: " + why;
-            Color c = ok ? Cozy.Sage : Cozy.Terracotta;
-            Cubes.Draw(Matrix4x4.TRS((float3)feet + new float3(0.5f, 0.04f, 0.5f), Quaternion.identity, new Vector3(1.1f, 0.08f, 1.1f)), c, false);
-            ColonyRenderSystem.DrawBanner(feet, Time.time, ghost: true);
+            BannerHover = feet;
+            BannerWhy = ok ? null : why;
+            Message = ok ? "Clique para escolher este lugar." : "Aqui não: " + why;
+            if (!BannerChosen.HasValue || !BannerChosen.Value.Equals(feet))
+            {
+                Color c = ok ? Cozy.Sage : Cozy.Terracotta;
+                Cubes.Draw(Matrix4x4.TRS((float3)feet + new float3(0.5f, 0.04f, 0.5f), Quaternion.identity, new Vector3(1.1f, 0.08f, 1.1f)), c, false);
+                ColonyRenderSystem.DrawBanner(feet, Time.time, ghost: true);
+            }
             if (m.leftButton.wasPressedThisFrame)
             {
-                bool planted = ok && GameBootstrap.Instance != null && GameBootstrap.Instance.Plant(feet);
-                Sounds.Ui(planted ? "confirm" : "error", 0.45f);
+                if (ok) BannerChosen = feet;
+                Sounds.Ui(ok ? "select" : "error", 0.45f);
             }
+        }
+
+        /// <summary>Choose the banner's spot without the mouse (tests, captures).</summary>
+        public void ChooseBannerSpot(int3? spot) => BannerChosen = spot;
+
+        /// <summary>Plant the banner on the chosen spot ("Fincar o estandarte").</summary>
+        public bool PlantChosenBanner()
+        {
+            if (!BannerChosen.HasValue || GameBootstrap.Instance == null) return false;
+            bool planted = GameBootstrap.Instance.Plant(BannerChosen.Value);
+            Sounds.Ui(planted ? "confirm" : "error", 0.45f);
+            if (planted) BannerChosen = null;
+            return planted;
         }
 
         // ------------------------------------------------------------------ the outpost's marker (H2-1)

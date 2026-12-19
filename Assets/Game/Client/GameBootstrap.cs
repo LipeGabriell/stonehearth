@@ -345,7 +345,7 @@ namespace Hearth.Client
             using (var maps = em.CreateEntityQuery(typeof(WorldMapData)))
                 if (!maps.IsEmpty && !WorldPlan.InCradle(feet.xz, maps.GetSingleton<WorldMapData>().Map.Plan))
                 {
-                    why = "Fora do berço da vila.";
+                    why = "Fora das terras da vila.";
                     return false;
                 }
             int3 below = feet - new int3(0, 1, 0);
