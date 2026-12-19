@@ -89,6 +89,10 @@ namespace Hearth.Voxels
         /// sector starts (radians).</summary>
         public int PlanAttempts, PlanFailures;
         public float PlanSectorAngle;
+        /// <summary>H4-5: a floresta ancestral (AncientGrove): o lugar, o círculo de pedras e as árvores
+        /// ancestrais, a árvore-mãe primeiro. Vazia num mundo sem floresta.</summary>
+        public ForestSite Forest;
+        [ReadOnly] public NativeArray<AncientTree> AncientTrees;
 
         public bool HasPlan => Plan.IsCreated && Plan.Length > 0;
 
@@ -240,12 +244,16 @@ namespace Hearth.Voxels
             clock.Restart();
             Karst.Build(ref map, seedOffset, allocator);
             times.Caves = clock.Elapsed.TotalMilliseconds;
+            // H4-5: a floresta ancestral, no chão já feito.
+            clock.Restart();
+            AncientGrove.Build(ref map, seedOffset, allocator);
+            times.Forest = clock.Elapsed.TotalMilliseconds;
             Finish(ref map, ref times, into);
         }
 
         static void Finish(ref WorldMap map, ref WorldMapTimes times, WorldMap[] into)
         {
-            times.Total = times.Plan + times.Erosion + times.Check + times.Rivers + times.Lakes + times.Caves;
+            times.Total = times.Plan + times.Erosion + times.Check + times.Rivers + times.Lakes + times.Caves + times.Forest;
             times.Attempts = map.PlanAttempts;
             WorldMapTimes.Last = times;
             into[0] = map;
@@ -370,6 +378,7 @@ namespace Hearth.Voxels
             if (DeepProps.IsCreated) DeepProps.Dispose();
             if (DeepPropColumns.IsCreated) DeepPropColumns.Dispose();
             if (Plan.IsCreated) Plan.Dispose();
+            if (AncientTrees.IsCreated) AncientTrees.Dispose();
         }
     }
 
@@ -377,13 +386,13 @@ namespace Hearth.Voxels
     /// times its plan was laid: what the creation's progress and the timing tests read.</summary>
     public struct WorldMapTimes
     {
-        public double Plan, Erosion, Check, Rivers, Lakes, Caves, Total;
+        public double Plan, Erosion, Check, Rivers, Lakes, Caves, Forest, Total;
         public int Attempts;
 
         public static WorldMapTimes Last;
 
         public override string ToString() =>
-            $"total {Total:F0} ms: plan {Plan:F0}, relief and erosion {Erosion:F0}, check {Check:F0}, rivers {Rivers:F0}, lakes {Lakes:F0}, caves {Caves:F0}; {Attempts} attempt(s)";
+            $"total {Total:F0} ms: plan {Plan:F0}, relief and erosion {Erosion:F0}, check {Check:F0}, rivers {Rivers:F0}, lakes {Lakes:F0}, caves {Caves:F0}, forest {Forest:F0}; {Attempts} attempt(s)";
     }
 
     /// <summary>

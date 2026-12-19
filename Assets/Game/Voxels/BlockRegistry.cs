@@ -186,6 +186,21 @@ namespace Hearth.Voxels
             blocks[BlockIds.BlackIron] = Solid(new Color32(52, 56, 64, 255), new Color32(44, 48, 56, 255), new Color32(38, 40, 48, 255));
             blocks[BlockIds.IgneousCrystal] = Solid(new Color32(255, 140, 70, 255), new Color32(232, 96, 52, 255), new Color32(196, 70, 40, 255));
             blocks[BlockIds.Sulfur] = Solid(new Color32(232, 210, 72, 255), new Color32(214, 190, 60, 255), new Color32(190, 168, 52, 255));
+            // H4-5: madeira ancestral (casca escura, anel claro no topo), folha ancestral em verde
+            // fundo, musgo verde-azulado, flor-da-lua clara (bloco que não atrapalha o passo), pedra de
+            // pé cinza com musgo no topo, e o bloco de construção de madeira ancestral, dourado.
+            blocks[BlockIds.AncientWood] = Solid(new Color32(170, 138, 96, 255), new Color32(96, 72, 54, 255), new Color32(80, 60, 46, 255));
+            blocks[BlockIds.AncientLeaves] = Solid(new Color32(92, 150, 96, 255), new Color32(70, 124, 82, 255), new Color32(54, 98, 68, 255));
+            blocks[BlockIds.Moss] = Solid(new Color32(96, 150, 104, 255), new Color32(116, 164, 116, 255), dirt);
+            blocks[BlockIds.MoonFlower] = new BlockDefinition
+            {
+                Flags = BlockDefinition.OpaqueFlag,
+                Top = new Color32(214, 226, 244, 255),
+                Side = new Color32(168, 190, 226, 255),
+                Bottom = new Color32(96, 140, 100, 255),
+            };
+            blocks[BlockIds.RuneStone] = Solid(new Color32(112, 146, 104, 255), new Color32(132, 134, 140, 255), new Color32(110, 112, 118, 255));
+            blocks[BlockIds.AncientPlanks] = Solid(new Color32(204, 170, 110, 255), new Color32(184, 148, 92, 255), new Color32(158, 126, 78, 255));
             blocks[BlockIds.Farmland] = Solid(new Color32(132, 96, 66, 255), new Color32(122, 92, 64, 255), new Color32(122, 92, 64, 255));
             blocks[BlockIds.Ladder] = new BlockDefinition
             {

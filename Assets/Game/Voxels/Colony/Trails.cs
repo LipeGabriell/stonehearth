@@ -118,7 +118,7 @@ namespace Hearth.Village
         bool Natural(EntityManager em, in VoxelWorldState world, int3 support, ushort block)
         {
             if (block == BlockIds.Trail) return true;
-            if (block != BlockIds.Grass && block != BlockIds.GrassDark && block != BlockIds.ColdGrass && block != BlockIds.Dirt) return false;
+            if (block != BlockIds.Grass && block != BlockIds.GrassDark && block != BlockIds.ColdGrass && block != BlockIds.Moss && block != BlockIds.Dirt) return false;
             if (_cells.TryGetValue(support, out Cell c) && (c.Flags & Ours) != 0) return true;
             VoxelWorldConfig config = SystemAPI.GetSingleton<VoxelWorldConfig>();
             int3 sub = VoxelMath.WorldToSubchunk(support, config.SubchunkSize);

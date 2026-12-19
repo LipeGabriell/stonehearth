@@ -711,6 +711,7 @@ namespace Hearth.Village
                 var column = new int2((int)math.floor(around.x + offset.x), (int)math.floor(around.z + offset.y));
                 if (!Hearth.Village.Nav.TryStandNear(ref reader, column, (int)around.y, 14, out int3 feet)
                     || reader.IsSolid(feet) || !(reader.Block(feet - new int3(0, 1, 0)) is BlockIds.Grass or BlockIds.GrassDark or BlockIds.ColdGrass or BlockIds.Snow))
+                    || reader.IsSolid(feet) || !(reader.Block(feet - new int3(0, 1, 0)) is BlockIds.Grass or BlockIds.GrassDark or BlockIds.ColdGrass or BlockIds.Moss))
                     continue;
                 float fit = Habitat(kind, feet.xz, ctx);
                 fit += _random.NextFloat(0f, 0.25f); // not always the very best spot

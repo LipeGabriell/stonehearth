@@ -4237,7 +4237,7 @@ namespace Hearth.Village
                 {
                     ushort ground = _w.Block(task.Target);
                     bool soil = ground == BlockIds.Grass || ground == BlockIds.GrassDark || ground == BlockIds.Dirt
-                                || ground == BlockIds.ColdGrass || ground == BlockIds.Farmland || ground == BlockIds.Sand || ground == BlockIds.SandDark;
+                                || ground == BlockIds.ColdGrass || ground == BlockIds.Moss || ground == BlockIds.Farmland || ground == BlockIds.Sand || ground == BlockIds.SandDark;
                     if (!soil) { Fail(v, task.Target, "chão que não dá para arar"); return; }
                     em.GetBuffer<VoxelEditRequest>(SystemAPI.GetSingletonEntity<VoxelWorldState>())
                         .Add(new VoxelEditRequest { Voxel = task.Target, Block = BlockIds.Farmland });
