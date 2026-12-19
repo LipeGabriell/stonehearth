@@ -415,7 +415,8 @@ namespace Hearth.Village
             _signature = signature;
             _fixed.Clear();
             _fixed.AddRange(list);
-            _grid.Clear();
+            // As listas do índice são reaproveitadas (nada novo na memória a cada vez).
+            foreach (List<int> bucket in _grid.Values) bucket.Clear();
             for (int i = 0; i < _fixed.Count; i++)
             {
                 int2 lo = (int2)math.floor((_fixed[i].At.xz - _fixed[i].Radius) / GridCell);

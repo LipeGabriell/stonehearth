@@ -129,7 +129,10 @@ namespace Hearth.Village
     {
         public readonly DeepLight Light = new DeepLight();
         double _nextSecond = double.MinValue, _lastNow = double.NaN;
-        readonly List<(Entity E, float3 At, int3 Feet, Profession Job, bool Iron, int Hall, bool Down)> _people = new List<(Entity, float3, int3, Profession, bool, int, bool)>();
+        /// <summary>Quem está presente neste quadro: onde, ofício, salão profundo (-1), caído, e se está
+        /// no claro (olhado uma vez por quadro).</summary>
+        readonly List<(Entity E, float3 At, int3 Feet, Profession Job, bool Iron, int Hall, bool Down, bool Lit)> _people = new List<(Entity, float3, int3, Profession, bool, int, bool, bool)>();
+        double _nextLook;
         Random _random = new Random(0x4445u);
 
         protected override void OnCreate()
@@ -150,7 +153,7 @@ namespace Hearth.Village
             VoxelReader w = VoxelReader.Create(em);
             Light.Refresh(em, ref w, now);
             WorldMap map = DeepHalls.Map(em);
-            Snapshot(em, map);
+            Snapshot(em, map, ref w);
             Candles(em, ref w, dt, (float)days, now);
             if (!DeepHalls.Any(map)) return;
             DeepHalls.Of(em, now);
@@ -165,7 +168,7 @@ namespace Hearth.Village
             Creatures(em, map, ref w, dt, now);
         }
 
-        void Snapshot(EntityManager em, in WorldMap map)
+        void Snapshot(EntityManager em, in WorldMap map, ref VoxelReader w)
         {
             _people.Clear();
             using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
@@ -175,7 +178,10 @@ namespace Hearth.Village
                 Villager who = em.GetComponentData<Villager>(v);
                 if (who.IsTrader || em.HasComponent<Away>(v) || em.HasComponent<Travelling>(v) || em.HasComponent<Captive>(v)) continue;
                 VillagerBody body = em.GetComponentData<VillagerBody>(v);
-                _people.Add((v, body.Position, body.Feet, who.Profession, who.IronSword, DeepHalls.At(map, body.Position), em.HasComponent<KnockedOut>(v)));
+                int hall = DeepHalls.At(map, body.Position);
+                // Só quem está num salão profundo precisa da pergunta da luz para as criaturas.
+                bool lit = hall < 0 || Light.IsLit(em, ref w, body.Feet);
+                _people.Add((v, body.Position, body.Feet, who.Profession, who.IronSword, hall, em.HasComponent<KnockedOut>(v), lit));
             }
         }
 
@@ -473,6 +479,9 @@ namespace Hearth.Village
             if (q.IsEmpty) return;
             using var bodies = q.ToEntityArray(Allocator.Temp);
             DeepFinds finds = DeepKnowledge.Of(em);
+            // Quem vê quem: quatro vezes por segundo basta (para o desenho e o primeiro aviso).
+            bool look = now >= _nextLook;
+            if (look) _nextLook = now + 0.25;
             foreach (Entity e in bodies)
             {
                 DeepCreature c = em.GetComponentData<DeepCreature>(e);
@@ -482,16 +491,15 @@ namespace Hearth.Village
                 bool awake = !sentinel || s.Sentinel == SentinelState.Awake;
 
                 // Quem a vê, e quem a acerta (de perto ou, com arco e funda, do claro).
-                c.Seen = false;
+                if (look) c.Seen = false;
                 float3 shooter = default;
                 bool shot = false;
                 foreach (var p in _people)
                 {
                     if (p.Down) continue;
                     float d = math.distance(p.At, c.Position);
-                    bool dark = Light.InCave(em, ref w, p.Feet) && !Light.IsLit(em, ref w, p.Feet);
-                    float sight = dark ? CaveRules.DarkSight : 12f;
-                    if (d <= sight && Combat.Sees(ref w, p.At, c.Position)) c.Seen = true;
+                    float sight = p.Lit ? 12f : CaveRules.DarkSight;
+                    if (look && !c.Seen && d <= sight && Combat.Sees(ref w, p.At, c.Position)) c.Seen = true;
                     if (!awake) continue;
                     float reach = p.Job == Profession.Trapper ? Combat.BowReach : Professions.Fights(p.Job) ? Combat.Reach(p.Job) : 0f;
                     if (reach <= 0f || d > reach || !Combat.Sees(ref w, p.At, c.Position)) continue;
@@ -556,7 +564,7 @@ namespace Hearth.Village
                 var p = _people[i];
                 if (p.Hall != c.Hall || p.Down) continue;
                 float d = math.distance(p.At, c.Position);
-                if (d >= best || Light.IsLit(em, ref w, p.Feet)) continue;
+                if (d >= best || p.Lit) continue;
                 best = d;
                 target = i;
             }
