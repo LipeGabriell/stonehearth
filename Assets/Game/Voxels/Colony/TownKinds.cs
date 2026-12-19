@@ -27,8 +27,9 @@ namespace Hearth.Village
         // Reading the land round a town (within the plan's town radius).
         /// <summary>Columns looked at, this far apart; and every this many tree cells.</summary>
         public const int SampleStep = 8, TreeStep = 2;
-        /// <summary>Sea this near the centre: a coast town; a river this near: a riverside one.</summary>
-        public const float CoastReach = 120f, RiverReach = 80f;
+        /// <summary>Sea this near the centre: a coast town (the plan keeps towns off the coastal
+        /// band, so this reaches past it); a river this near: a riverside one.</summary>
+        public const float CoastReach = 200f, RiverReach = 80f;
         /// <summary>Mining country: this share of bare rock, or this much height between its lowest and highest ground.</summary>
         public const float MinersRock = 0.2f, MinersRelief = 30f;
         /// <summary>Farmland: no more height than this across it (a plain).</summary>

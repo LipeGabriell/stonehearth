@@ -64,7 +64,7 @@ namespace Hearth.Voxels.Tests
                 total += times.Total;
                 slowest = math.max(slowest, times.Total);
                 if (map.PlanAttempts > 1) retried.Add($"{seed} ({map.PlanAttempts})");
-                if (map.PlanFailures != 0) { failed.Add($"{seed} (falhas {map.PlanFailures})"); continue; }
+                if (map.PlanFailures != 0) { failed.Add($"{seed} (falhas {map.PlanFailures}: {Diagnose(map)})"); continue; }
 
                 string at = $"{size} seed {seed}";
                 Assert.AreEqual(1, Of(map, PlaceKind.Cradle).Count, at);
@@ -102,6 +102,37 @@ namespace Hearth.Voxels.Tests
             Debug.Log($"[Plan] {size}: {PlanSeeds} seeds, relief {total / PlanSeeds:F0} ms on average, slowest {slowest:F0} ms; "
                       + $"laid again in {retried.Count}: {string.Join(", ", retried)}; failed all {WorldPlanRules.MaxAttempts}: {failed.Count} {string.Join(", ", failed)}");
             Assert.IsEmpty(failed, $"{size}: seeds whose plan failed every try (a defect to fix)");
+        }
+
+        /// <summary>What a failed plan looks like: the swamp's low share and height, how far its
+        /// water runs to the sea, the coast side, and each place's dry share.</summary>
+        static string Diagnose(in WorldMap map)
+        {
+            var parts = new List<string> { $"costa {map.CoastSide}" };
+            foreach (PlanPlace q in map.Plan)
+            {
+                int total = 0, land = 0, low = 0;
+                float lowest = float.MaxValue, highest = float.MinValue;
+                for (int i = 0; i < map.Height.Length; i++)
+                {
+                    if (math.distance(WorldMap.CellCentre(map.CellOfIndex(i)), q.Centre) > q.Radius) continue;
+                    total++;
+                    if (map.IsSea(i)) continue;
+                    land++;
+                    if (map.Height[i] < WorldMap.SeaLevel + WorldPlanRules.SwampAbove) low++;
+                    lowest = math.min(lowest, map.Height[i]);
+                    highest = math.max(highest, map.Height[i]);
+                }
+                string extra = "";
+                if (q.Kind == PlaceKind.Swamp)
+                {
+                    int i = map.Index(WorldMap.CellOf(q.Centre)), steps = 0;
+                    while (i >= 0 && !map.IsSea(i) && steps < map.Height.Length) { i = map.Downstream[i]; steps++; }
+                    extra = $" baixo {low}/{total} alturas {lowest:F1}..{highest:F1} até o mar {steps} células";
+                }
+                parts.Add($"{q.Kind} {q.Centre} terra {land}/{total}{extra}");
+            }
+            return string.Join("; ", parts);
         }
 
         [TestCase(WorldSize.Small)]
@@ -218,7 +249,8 @@ namespace Hearth.Voxels.Tests
                     if (math.distance((float2)t.Location, p.Centre) < 1f) { onItsPlace = true; Assert.AreEqual(p.Kind == PlaceKind.FarTown, t.Far); }
                 Assert.IsTrue(onItsPlace, $"{t.Name} stands on its place of the plan");
                 if (t.Far) Assert.GreaterOrEqual(t.Population, TownKinds.FarPopulation.x);
-                kinds.Add($"{t.Name}: {t.Description}{(t.Far ? " (longe)" : "")}");
+                float[] scores = TownKinds.Scores((float2)t.Location, ctx);
+                kinds.Add($"{t.Name}: {t.Description}{(t.Far ? " (longe)" : "")} [{string.Join(" ", System.Array.ConvertAll(scores, x => x.ToString("F2")))}]");
             }
             Debug.Log($"[Plan] {size} towns: {string.Join("; ", kinds)}");
             Assert.GreaterOrEqual(TownKinds.Names.Length, 24);
