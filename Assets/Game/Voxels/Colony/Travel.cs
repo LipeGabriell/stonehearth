@@ -13,13 +13,17 @@ namespace Hearth.Village
     /// <summary>What a travelling group is doing on the road.</summary>
     public enum TravelState : byte { Going, Stopped, Meeting, Arrived, Planning }
 
+    /// <summary>A resposta de uma rota pedida em segundo plano (TravelSystem.RouteLater).</summary>
+    public enum RouteAnswer : byte { Waiting, Found, None }
+
     /// <summary>Whose group it is: the village's, the orcs', a neighbour's.</summary>
     public enum TravelFaction : byte { Village, Orcs, Neighbour }
 
     /// <summary>What the group goes to do there: the village's fighters go to attack the orc camp
     /// (Assault, H1-3) and come home from it (Home); an orc band goes to raid the village (Raid)
-    /// and its orcs come home to the camp (Return).</summary>
-    public enum TravelErrand : byte { None, Assault, Raid, Return, Home }
+    /// and its orcs come home to the camp (Return); a cart takes a delivery to a neighbour (Deliver)
+    /// and a works crew goes to build a ramp, bridge or road (Works), H2-2.</summary>
+    public enum TravelErrand : byte { None, Assault, Raid, Return, Home, Deliver, Works }
 
     /// <summary>Where a member is: walking (in the world) to where the group joins the road, on
     /// the road (no body in the world), or walking on its own again (arrived, or at a meeting).</summary>
@@ -357,6 +361,13 @@ namespace Hearth.Village
             return label;
         }
 
+        public static FixedString64Bytes Label64(string text)
+        {
+            FixedString64Bytes label = default;
+            label.CopyFromTruncated(text ?? "");
+            return label;
+        }
+
         public static float3 PositionOf(EntityManager em, Entity e) =>
             em.HasComponent<Raider>(e) ? em.GetComponentData<Raider>(e).Position :
             em.HasComponent<VillagerBody>(e) ? em.GetComponentData<VillagerBody>(e).Position : float3.zero;
@@ -391,6 +402,14 @@ namespace Hearth.Village
             public GameSave.V3 meetingCell;
             public double quietSince;
             public int meetingWith = -1;
+            /// <summary>Com carroça (H2-2): o número dela, a quem serve (1 vila vizinha, 2 posto, e o nome),
+            /// o degrau sendo aberto, a parada e as obras da frente de obra (números).</summary>
+            public int cart, ownerKind;
+            public string ownerName;
+            public float cartWork;
+            public bool opening;
+            public double holdUntil;
+            public List<int> works = new List<int>();
         }
 
         /// <summary>Every travelling group. Orcs are referred to by their place among the raiders as the save lists them.</summary>
@@ -413,6 +432,17 @@ namespace Hearth.Village
                     destination = t.Destination.ToString(),
                 };
                 foreach (TravelStep s in em.GetBuffer<TravelStep>(g)) dto.route.Add(new GameSave.V3(s.Cell));
+                if (em.HasComponent<TravelCart>(g))
+                {
+                    TravelCart tc = em.GetComponentData<TravelCart>(g);
+                    dto.cart = Carts.IdOf(em, tc.Cart);
+                    TravelSystem.OwnerOf(em, tc.Owner, out dto.ownerKind, out dto.ownerName);
+                    dto.cartWork = tc.Work;
+                    dto.opening = tc.Opening;
+                    dto.holdUntil = tc.HoldUntil;
+                }
+                if (em.HasBuffer<CrewJob>(g))
+                    foreach (CrewJob j in em.GetBuffer<CrewJob>(g)) if (em.Exists(j.Work) && em.HasComponent<RoadWork>(j.Work)) dto.works.Add(em.GetComponentData<RoadWork>(j.Work).Id);
                 foreach (TravelMember m in em.GetBuffer<TravelMember>(g))
                 {
                     var saved = new MemberSave { slot = m.Slot, stage = (int)m.Stage };
@@ -458,6 +488,34 @@ namespace Hearth.Village
                 em.SetComponentData(g, t);
                 DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
                 foreach (GameSave.V3 c in dto.route) route.Add(new TravelStep { Cell = c.I });
+                Entity cart = Carts.ById(em, dto.cart);
+                if (cart != Entity.Null)
+                {
+                    em.AddComponentData(g, new TravelCart
+                    {
+                        Cart = cart, Owner = TravelSystem.FindOwner(em, dto.ownerKind, dto.ownerName), Work = dto.cartWork,
+                        Opening = dto.opening, HoldUntil = dto.holdUntil, PaceDirty = true,
+                    });
+                    em.AddBuffer<CartPace>(g);
+                    Cart c = em.GetComponentData<Cart>(cart);
+                    c.Group = g;
+                    Entity owner = em.GetComponentData<TravelCart>(g).Owner;
+                    c.Owner = owner != Entity.Null ? owner : (TravelErrand)dto.errand == TravelErrand.Works ? g : c.Owner;
+                    em.SetComponentData(cart, c);
+                }
+                if (dto.works != null && dto.works.Count > 0)
+                {
+                    DynamicBuffer<CrewJob> jobs = em.AddBuffer<CrewJob>(g);
+                    foreach (int id in dto.works)
+                    {
+                        Entity w = RoadWorks.ById(em, id);
+                        if (w == Entity.Null) continue;
+                        jobs.Add(new CrewJob { Work = w });
+                        RoadWork rw = em.GetComponentData<RoadWork>(w);
+                        rw.Crew = g;
+                        em.SetComponentData(w, rw);
+                    }
+                }
                 var members = new List<TravelMember>();
                 foreach (MemberSave m in dto.members)
                 {
@@ -543,6 +601,8 @@ namespace Hearth.Village
             _pending.Clear();
             foreach (Pending p in _orphans) p.Dispose();
             _orphans.Clear();
+            foreach (Pending p in _queries.Values) p.Dispose();
+            _queries.Clear();
         }
 
         protected override void OnCreate()
@@ -608,7 +668,7 @@ namespace Hearth.Village
             EntityManager.CompleteAllTrackedJobs();
             CartSurface surface = Surface();
             var requests = new NativeArray<CartRouteRequest>(1, Allocator.TempJob);
-            requests[0] = new CartRouteRequest { Start = from, End = to, Walk = true, Legs = nearest, Climb = climb, Ladders = ladders, MostSteps = mostSteps,
+            requests[0] = new CartRouteRequest { Start = from, End = to, Walk = true, Nearest = nearest, Climb = climb, Ladders = ladders, MostSteps = mostSteps,
                 Budget = climb ? 0 : TravelRules.WalkSearchBudget };
             using var paths = new NativeArray<int3>(CartRouteJob.MaxRoute, Allocator.TempJob);
             using var lengths = new NativeArray<int>(1, Allocator.TempJob);
@@ -672,22 +732,24 @@ namespace Hearth.Village
             TravelErrand errand, out Entity group, out string why)
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            bool sent = SendNow(members, to, faction, destination, errand, out group, out why);
+            bool sent = SendNow(members, to, faction, destination, errand, Entity.Null, Entity.Null, out group, out why);
             if (!PlanAtOnce) WorstFrameMs = math.max(WorstFrameMs, clock.Elapsed.TotalMilliseconds);
             return sent;
         }
 
         bool SendNow(IReadOnlyList<Entity> members, int3 to, TravelFaction faction, string destination,
-            TravelErrand errand, out Entity group, out string why)
+            TravelErrand errand, Entity cart, Entity owner, out Entity group, out string why)
         {
             EntityManager em = EntityManager;
             group = Entity.Null;
             why = null;
-            int3 from = (int3)math.floor(Travel.PositionOf(em, members[0]) + new float3(0f, 0.01f, 0f));
+            // Com carroça (H2-2), a rota sai de onde ela está; o condutor anda até ela.
+            int3 from = cart != Entity.Null ? em.GetComponentData<Cart>(cart).Cell
+                : (int3)math.floor(Travel.PositionOf(em, members[0]) + new float3(0f, 0.01f, 0f));
             if (!Ground(to, out to)) { why = "sem caminho"; return false; }
             LoadAnchors();
             VoxelWorldConfig config = _config.GetSingleton<VoxelWorldConfig>();
-            if (errand == TravelErrand.None && SameArea(from, to, config))
+            if (cart == Entity.Null && errand == TravelErrand.None && SameArea(from, to, config))
             {
                 // Within one live area there is no journey: an ordinary walk.
                 VillagerSystem villagers = World.GetExistingSystemManaged<VillagerSystem>();
@@ -710,6 +772,7 @@ namespace Hearth.Village
             em.GetBuffer<TravelMember>(group).AddRange(list);
             list.Dispose();
             foreach (Entity m in members) em.AddComponentData(m, new OnJourney { Group = group });
+            if (cart != Entity.Null) BoardCart(group, cart, owner);
             Travel.EnsureEdits(em);
             Schedule(group, from, to, faction, -1);
             if (PlanAtOnce)
@@ -774,6 +837,14 @@ namespace Hearth.Village
         {
             Drop(g);
             if (!CanPlan) return;
+            bool climbs = TravelRules.Climbs(faction);
+            bool cart = EntityManager.HasComponent<TravelCart>(g);
+            _pending[g] = Start(from, to, climbs, !climbs && !cart, cart, tail);
+        }
+
+        /// <summary>Uma busca em segundo plano (a pé, escalando ou de carroça) sobre uma cópia das edições.</summary>
+        Pending Start(int3 from, int3 to, bool climbs, bool ladders, bool cart, int tail)
+        {
             EntityManager.CompleteAllTrackedJobs();
             var p = new Pending
             {
@@ -793,10 +864,37 @@ namespace Hearth.Village
                 surface.WaterKept = p.Water;
                 surface.Loaded = p.Loaded;
             }
-            bool climbs = TravelRules.Climbs(faction);
-            p.Handle = new WalkPlanJob { Surface = surface, From = from, To = to, Climb = climbs, Ladders = !climbs, Route = p.Route, Result = p.Result }.Schedule();
+            p.Handle = new WalkPlanJob { Surface = surface, From = from, To = to, Climb = climbs, Ladders = ladders, Cart = cart, CartStepMs = CartStepMs(),
+                Route = p.Route, Result = p.Result }.Schedule();
             if (PlanAtOnce) p.Handle.Complete();
-            _pending[g] = p;
+            return p;
+        }
+
+        /// <summary>Rotas pedidas por quem não é grupo (o bando que se reúne, H1-1), uma por quem pede.</summary>
+        readonly Dictionary<Entity, Pending> _queries = new Dictionary<Entity, Pending>();
+
+        /// <summary>
+        /// Uma rota pedida em segundo plano: Waiting enquanto a busca corre (pergunte de novo nos
+        /// quadros seguintes, com o mesmo asker), depois Found (com a rota) ou None. Uma pergunta
+        /// por asker; a resposta é a da busca começada na primeira pergunta. Com PlanAtOnce
+        /// (testes), responde já.
+        /// </summary>
+        public RouteAnswer RouteLater(Entity asker, int3 from, int3 to, List<int3> route, bool climb = false, bool ladders = false, bool cart = false)
+        {
+            route.Clear();
+            if (!_queries.TryGetValue(asker, out Pending p))
+            {
+                if (!CanPlan) return RouteAnswer.None;
+                p = Start(from, to, climb, ladders && !climb, cart, -1);
+                _queries[asker] = p;
+            }
+            if (!p.Handle.IsCompleted) return RouteAnswer.Waiting;
+            _queries.Remove(asker);
+            p.Handle.Complete();
+            bool found = p.Result[WalkPlanJob.Found] != 0;
+            if (found) for (int i = 0; i < p.Route.Length; i++) route.Add(p.Route[i]);
+            p.Dispose();
+            return found ? RouteAnswer.Found : RouteAnswer.None;
         }
 
         /// <summary>
@@ -815,6 +913,7 @@ namespace Hearth.Village
             _plan.Clear();
             for (int i = 0; i < p.Route.Length; i++) _plan.Add(p.Route[i]);
             int tail = p.Tail;
+            int3 nearest = new int3(p.Result[WalkPlanJob.NearestX], p.Result[WalkPlanJob.NearestY], p.Result[WalkPlanJob.NearestZ]);
             p.Dispose();
             VoxelWorldConfig config = _config.GetSingleton<VoxelWorldConfig>();
             LoadAnchors();
@@ -822,8 +921,9 @@ namespace Hearth.Village
             {
                 var members = new List<Entity>();
                 foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) members.Add(m.Member);
-                string why = found ? null : "sem caminho";
-                if (found && t.Faction == TravelFaction.Village)
+                bool cart = em.HasComponent<TravelCart>(g);
+                string why = found ? null : cart ? NoCartWay(g, t, nearest) : "sem caminho";
+                if (found && t.Faction == TravelFaction.Village && !cart)
                 {
                     LadderBlocks(_plan, 0, out int logs);
                     if (logs > 0) TakeWood(members, logs, out why);
@@ -831,7 +931,7 @@ namespace Hearth.Village
                 if (why != null)
                 {
                     if (t.Faction == TravelFaction.Village)
-                        ColonyLog.Post(em, $"O grupo para {t.Destination} não partiu: {why}.", MessageKind.Danger, t.From);
+                        ColonyLog.Post(em, $"{(cart ? "A carroça" : "O grupo")} para {t.Destination} não partiu: {why}.", MessageKind.Danger, cart ? CartBarrierCell(g, t.From) : t.From);
                     else UnityEngine.Debug.LogWarning($"[Travel] a group ({t.Faction}) for {t.Destination} did not set off: {why}");
                     Dissolve(g);
                     return why;
@@ -843,7 +943,7 @@ namespace Hearth.Village
                 int depart = 0;
                 var origin = new List<StreamAnchor>();
                 Covering(t.From, config, origin, encounters: false);
-                if (origin.Count > 0 && !TravelRules.Climbs(t.Faction))
+                if (origin.Count > 0 && !TravelRules.Climbs(t.Faction) && !cart)
                     while (depart + 1 < _plan.Count && Covers(origin, _plan[depart + 1], config)) depart++;
                 float speed = float.MaxValue;
                 foreach (Entity m in members) speed = math.min(speed, TravelRules.SpeedOf(em, m));
@@ -852,7 +952,8 @@ namespace Hearth.Village
                 t.Progress = depart;
                 t.Board = depart;
                 t.State = TravelState.Going;
-                t.Arrive = ArriveIndex(route, t, config);
+                t.Arrive = ArriveIndex(route, t, config, g);
+                if (cart) PaceChanged(g);
                 return null;
             }
             // A new road past a cut.
@@ -870,13 +971,14 @@ namespace Hearth.Village
                 // The new road's ladders: wood enough with them, or the group stops (and turns back later).
                 LadderBlocks(_plan, 0, out int logs);
                 int carried = WoodCarried(g);
+                if (em.HasComponent<TravelCart>(g)) { PaceChanged(g); logs = 0; }
                 if (t.Faction == TravelFaction.Village && logs > carried)
                 {
                     t.Blocked = t.NoWood = true;
                     t.Since = now;
                     ColonyLog.Post(em, $"O caminho mudou e a escada pede {logs} toras; o grupo leva {carried}. Parou.", MessageKind.Danger, from);
                 }
-                t.Arrive = ArriveIndex(em.GetBuffer<TravelStep>(g), t, config); // looked up again after the ladder count
+                t.Arrive = ArriveIndex(em.GetBuffer<TravelStep>(g), t, config, g); // looked up again after the ladder count
                 return null;
             }
             if (t.Blocked) return null;
@@ -1046,9 +1148,10 @@ namespace Hearth.Village
         readonly List<StreamAnchor> _destination = new List<StreamAnchor>();
 
         /// <summary>The first cell of the route, from where the group is, inside its destination's live area (the last when there is none).</summary>
-        int ArriveIndex(DynamicBuffer<TravelStep> route, in TravelGroup t, in VoxelWorldConfig config)
+        int ArriveIndex(DynamicBuffer<TravelStep> route, in TravelGroup t, in VoxelWorldConfig config, Entity g)
         {
             int last = route.Length - 1;
+            if (EntityManager.HasComponent<TravelCart>(g)) return last; // a carroça vai até o fim da rota
             Covering(t.To, config, _destination, encounters: false);
             if (_destination.Count == 0) return last;
             int first = last;
@@ -1186,29 +1289,42 @@ namespace Hearth.Village
                 }
                 Needs(g, ref t, now, night);
                 Edits(g, ref t, changed, now, config);
-                if (t.Blocked && now - t.Since >= TravelRules.BlockedPatience)
+                if (t.Blocked && now - t.Since >= (em.HasComponent<TravelCart>(g) ? CartRules.BlockedPatience : TravelRules.BlockedPatience))
                 {
                     if (t.Faction == TravelFaction.Village) ColonyLog.Post(em, "Sem caminho há meio dia: o grupo desistiu e volta.", MessageKind.Danger, em.GetBuffer<TravelStep>(g)[(int)t.Progress].Cell);
                     TurnBack(g, ref t, t.Faction == TravelFaction.Orcs ? "o acampamento" : "a vila", config);
                 }
-                t.Arrive = ArriveIndex(em.GetBuffer<TravelStep>(g), t, config);
+                t.Arrive = ArriveIndex(em.GetBuffer<TravelStep>(g), t, config, g);
             }
             last = em.GetBuffer<TravelStep>(g).Length - 1;
-            if (!t.Asleep && !t.Blocked && now >= t.MealUntil) Build(g, ref t, dt, now);
-            bool stopped = t.Asleep || t.Blocked || t.Building || t.Replanning || now < t.MealUntil;
+            bool cart = em.HasComponent<TravelCart>(g);
+            if (!t.Asleep && !t.Blocked && now >= t.MealUntil)
+            {
+                if (cart) Open(g, ref t, dt, now);
+                else Build(g, ref t, dt, now);
+            }
+            bool stopped = t.Asleep || t.Blocked || t.Building || t.Replanning || now < t.MealUntil || (cart && CartHeld(g, now));
             t.State = stopped ? TravelState.Stopped : TravelState.Going;
             int before = (int)t.Progress;
-            if (!stopped) t.Progress = Advance(em.GetBuffer<TravelStep>(g), t.Progress, t.Speed * dt);
+            if (!stopped) t.Progress = cart ? AdvanceCart(g, t.Progress, dt) : Advance(em.GetBuffer<TravelStep>(g), t.Progress, t.Speed * dt);
             int lead = (int)t.Progress;
+            if (lead != before && t.Faction == TravelFaction.Village) Tread(g, before, lead); // a trilha pisada (H2-2)
 
             if (lead >= t.Arrive)
             {
                 t.Progress = math.min(t.Progress, t.Arrive);
+                if (cart && CartThere(g, ref t, dt, now, config))
+                {
+                    if (!em.Exists(g)) return;
+                    em.SetComponentData(g, t);
+                    Place(g, t);
+                    return;
+                }
                 em.SetComponentData(g, t);
                 Arrive(g, t);
                 return;
             }
-            if (lead != before && lead > t.Board && !TravelRules.Climbs(t.Faction))
+            if (lead != before && lead > t.Board && !TravelRules.Climbs(t.Faction) && !cart)
             {
                 DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
                 if (OnTheWay(route[lead].Cell, t, config))
@@ -1429,6 +1545,8 @@ namespace Hearth.Village
             DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
             int last = route.Length - 1;
             if (last < 0) return;
+            if (em.HasComponent<TravelCart>(g)) PlaceCart(g, t);
+            route = em.GetBuffer<TravelStep>(g);
             foreach (TravelMember m in em.GetBuffer<TravelMember>(g))
             {
                 if (m.Stage != TravelStage.OnRoad || !em.Exists(m.Member)) continue;
@@ -1473,6 +1591,7 @@ namespace Hearth.Village
                 if (em.GetBuffer<TravelMember>(g)[i].Stage == TravelStage.OnRoad) GetOff(g, i, cell, TravelStage.Afoot);
             var walkers = new List<Entity>();
             foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) walkers.Add(m.Member);
+            if (em.HasComponent<TravelCart>(g)) CartHome(g, t, cell);
             VillagerSystem villagers = World.GetExistingSystemManaged<VillagerSystem>();
             foreach (Entity m in walkers)
             {
@@ -1488,6 +1607,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             Drop(g);
+            if (em.HasComponent<TravelCart>(g)) CartStops(g);
             var left = new List<Entity>();
             foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) left.Add(m.Member);
             foreach (Entity m in left)
@@ -1536,7 +1656,8 @@ namespace Hearth.Village
             t.Work = 0f;
             t.Homeward = true;
             t.Destination = Travel.Label(destination);
-            t.Arrive = ArriveIndex(route, t, config);
+            t.Arrive = ArriveIndex(route, t, config, g);
+            if (em.HasComponent<TravelCart>(g)) PaceChanged(g);
         }
 
         // ------------------------------------------------------------------ needs on the road
@@ -1639,8 +1760,7 @@ namespace Hearth.Village
                     }
                 }
             }
-            item = default;
-            return false;
+            return TakeCartFood(people, out item); // a frente de obra come do que leva na carroça
         }
 
         // ------------------------------------------------------------------ cut roads
@@ -1676,7 +1796,8 @@ namespace Hearth.Village
                 {
                     if (!changed.Contains(route[i].Cell.xz) && !changed.Contains(route[i - 1].Cell.xz)) continue;
                     cut = !surface.StandableOnFoot(route[i].Cell)
-                        || (!surface.FootStep(route[i - 1].Cell, route[i].Cell, TravelRules.Climbs(t.Faction)) && surface.LadderBlocks(route[i - 1].Cell, route[i].Cell) < 0);
+                        || (em.HasComponent<TravelCart>(g) ? surface.CartStep(route[i - 1].Cell, route[i].Cell) == CartSurface.CartNone
+                            : !surface.FootStep(route[i - 1].Cell, route[i].Cell, TravelRules.Climbs(t.Faction)) && surface.LadderBlocks(route[i - 1].Cell, route[i].Cell) < 0);
                 }
                 if (!cut) return;
             }

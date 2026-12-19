@@ -22,7 +22,7 @@ $Cases = switch ($Grupo) {
     }
     'tudo' { '' }
     'arte' { 'AnimationClipTests' }
-    'medidas' { 'TravelMeasures' }
+    'medidas' { 'TravelMeasures'; 'CartMeasures' }
     'nevoa' { 'FogCapture' }
     # BASE-4: tamanhos e planta do mundo (lento: 30 sementes de cada tamanho).
     'mundo' {
@@ -84,6 +84,9 @@ $Cases = switch ($Grupo) {
         'HerdTests'
         # H4-1: cavernas profundas (luz, vela, rastejante, sentinela, ruína, save).
         'DeepCaveTests'
+        # H2-2: carroça, estrada, rampa, ponte, frente de obra, trilha.
+        'CartTests'
+        'CartHallTests'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'

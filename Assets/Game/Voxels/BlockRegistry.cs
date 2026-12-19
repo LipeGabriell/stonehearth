@@ -130,6 +130,10 @@ namespace Hearth.Voxels
             blocks[BlockIds.Plaster] = Solid(new Color32(234, 224, 200, 255), new Color32(226, 214, 188, 255), new Color32(200, 190, 166, 255));
             blocks[BlockIds.LooseStone] = Solid(new Color32(170, 170, 176, 255), new Color32(146, 146, 154, 255), new Color32(120, 120, 128, 255));
             blocks[BlockIds.Dripstone] = Solid(new Color32(198, 188, 170, 255), new Color32(180, 170, 152, 255), new Color32(160, 150, 134, 255));
+            // H2-2: trilha (terra batida, um tom mais claro que a terra), tabuleiro e estaca de ponte (provisórios).
+            blocks[BlockIds.Trail] = Solid(new Color32(146, 114, 82, 255), new Color32(134, 102, 72, 255), dirt);
+            blocks[BlockIds.BridgeDeck] = Solid(new Color32(178, 136, 88, 255), new Color32(160, 120, 76, 255), new Color32(140, 104, 66, 255));
+            blocks[BlockIds.BridgePile] = Solid(new Color32(120, 88, 58, 255), new Color32(104, 76, 50, 255), new Color32(90, 66, 44, 255));
             blocks[BlockIds.SandstoneBrick] = Solid(new Color32(214, 180, 132, 255), new Color32(196, 162, 118, 255), new Color32(178, 146, 104, 255));
             // Trees and bushes are drawn as voxel-art models over their blocks (the client's
             // FloraRenderSystem): the blocks stay solid for walking and felling but are not meshed.

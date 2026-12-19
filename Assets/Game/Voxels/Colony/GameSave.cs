@@ -282,6 +282,10 @@ namespace Hearth.Village
             public List<Settlements.SettlementSave> settlements = new List<Settlements.SettlementSave>();
             /// <summary>Groups travelling on the road (BASE-2): route, progress, members, meetings.</summary>
             public List<Travel.GroupSave> travel = new List<Travel.GroupSave>();
+            /// <summary>H2-2: as carroças, as obras de caminho marcadas fora da vila e a trilha pisada.</summary>
+            public List<Carts.CartSave> carts = new List<Carts.CartSave>();
+            public List<RoadWorks.WorkSave> roadWorks = new List<RoadWorks.WorkSave>();
+            public Trails.TrailSave trails;
             /// <summary>The village's book of the dead (H3-4).</summary>
             public List<VillageRecord.EntrySave> record = new List<VillageRecord.EntrySave>();
             public RegionalDiscovery.SiteDto[] regionalSites;
@@ -345,6 +349,9 @@ namespace Hearth.Village
                 deep = DeepCaveSave.Capture(em),
                 settlements = Settlements.Capture(em, out settlementOrder),
                 travel = Travel.Capture(em, All(em, typeof(Raider))),
+                carts = Carts.Capture(em),
+                roadWorks = RoadWorks.Capture(em),
+                trails = em.World.GetExistingSystemManaged<TrailSystem>()?.Capture(),
                 record = VillageRecord.Capture(em),
                 regionalSites = RegionalDiscovery.Capture(em, colony),
                 knownRegions = KnownOf(em, colony),
@@ -1377,6 +1384,9 @@ namespace Hearth.Village
                     }
                 TownTrader.Ensure(em, e);
             }
+            Carts.Restore(em, dto.carts);
+            RoadWorks.Restore(em, dto.roadWorks);
+            em.World.GetExistingSystemManaged<TrailSystem>()?.Restore(dto.trails);
             Outposts.Restore(em, dto.outposts, settlements);
             RegionalDiscovery.Restore(em, colony, dto.regionalSites);
             Travel.Restore(em, dto.travel, raiders);

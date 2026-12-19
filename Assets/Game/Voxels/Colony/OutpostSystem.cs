@@ -74,11 +74,13 @@ namespace Hearth.Village
             if (!CanPlan) return false;
             EntityManager.CompleteAllTrackedJobs();
             CartSurface surface = Surface();
-            int start = surface.Standable(from) ? from.y : surface.Height(from.xz, from.y);
-            int end = surface.Standable(to) ? to.y : surface.Height(to.xz, to.y);
+            int start = surface.StandableOnFoot(from) ? from.y : surface.FootHeight(from.xz, from.y);
+            int end = surface.StandableOnFoot(to) ? to.y : surface.FootHeight(to.xz, to.y);
             if (start == CartSurface.Blocked || end == CartSurface.Blocked) return false;
             var requests = new NativeArray<CartRouteRequest>(1, Allocator.TempJob);
-            requests[0] = new CartRouteRequest { Start = new int3(from.x, start, from.z), End = new int3(to.x, end, to.z) };
+            // H2-2: o perfil da carroça (rampa de 1, degrau de 2 em terra aberto, vau; custo em tempo).
+            requests[0] = new CartRouteRequest { Start = new int3(from.x, start, from.z), End = new int3(to.x, end, to.z), Cart = true,
+                CartStepMs = (int)(1000f / (RoadIndex.Has(EntityManager) ? CartRules.RoadSpeed : CartRules.NaturalSpeed)) };
             using var paths = new NativeArray<int3>(CartRouteJob.MaxRoute, Allocator.TempJob);
             using var lengths = new NativeArray<int>(1, Allocator.TempJob);
             new CartRouteJob { Surface = surface, Requests = requests, Paths = paths, Lengths = lengths }.Schedule(1, 1).Complete();
@@ -93,7 +95,7 @@ namespace Hearth.Village
             if (!CanPlan) return false;
             EntityManager.CompleteAllTrackedJobs();
             CartSurface surface = Surface();
-            return surface.Standable(feet) && !surface.Ferry(feet);
+            return surface.StandableOnFoot(feet) && !surface.Wet(feet);
         }
 
         // ------------------------------------------------------------------ update
@@ -203,9 +205,16 @@ namespace Hearth.Village
             }
             if (ManifestCount(e) > 0 && now - p.LegSince < OutpostRules.LoadWait) return;
             if (now < p.NextRoute) return;
+            // H2-2: a rota da carroça é conferida em segundo plano antes de o grupo sair.
+            TravelSystem travel = World.GetExistingSystemManaged<TravelSystem>();
+            Entity cart = CartOf(e);
+            if (cart == Entity.Null) { Tell(e, "sem carroça livre", p.Site); return; }
+            p = Get(e);
+            RouteAnswer answer = travel != null ? travel.RouteLater(e, em.GetComponentData<Cart>(cart).Cell, p.Site, _route, cart: true) : RouteAnswer.None;
+            if (answer == RouteAnswer.Waiting) return;
             p.NextRoute = now + OutpostRules.RetryRoute;
             Set(e, p);
-            if (!CartRoute(p.Gate, p.Site, _route))
+            if (answer != RouteAnswer.Found)
             {
                 p.RouteBlocked = true;
                 Set(e, p);
@@ -216,17 +225,11 @@ namespace Hearth.Village
             foreach (Entity v in founders)
                 if (!em.HasComponent<OnJourney>(v) && !em.HasComponent<Captive>(v) && !em.HasComponent<KnockedOut>(v) && !em.HasComponent<Away>(v)) going.Add(v);
             if (going.Count == 0) return;
-            if (!Travel.Send(em, going, p.Site, TravelFaction.Village, Outposts.Name(em, e), TravelErrand.None, out Entity group, out string why))
+            // O grupo vai com a carroça (o primeiro conduz), no passo dela.
+            if (!Carts.Go(em, p.Cart, p.Site, going, e, TravelErrand.None, Outposts.Name(em, e), out Entity group, out string why))
             {
                 Tell(e, why, p.Site);
                 return;
-            }
-            if (group != Entity.Null && em.HasComponent<TravelGroup>(group))
-            {
-                // The group keeps to the cart's pace.
-                TravelGroup t = em.GetComponentData<TravelGroup>(group);
-                t.Speed = math.min(t.Speed, OutpostRules.CartSpeed);
-                em.SetComponentData(group, t);
             }
             p = Get(e);
             p.Phase = OutpostPhase.Travelling;
@@ -241,7 +244,7 @@ namespace Hearth.Village
             p.Trip = 1;
             p.Progress = 0;
             p.LastTravel = now;
-            p.CartCell = _route[0];
+            p.CartCell = _route.Count > 0 ? _route[0] : p.CartCell;
             Set(e, p);
             _toldWhy.Remove(e);
             ColonyLog.Post(em, $"O grupo de {Outposts.Name(em, e)} partiu com a carroça.", MessageKind.Villager, p.Gate);
@@ -344,7 +347,7 @@ namespace Hearth.Village
                 Settlements.Remove(em, o.Place);
                 o.Place = Entity.Null;
                 Set(other, o);
-                if (o.CartRetired) em.DestroyEntity(other);
+                if (o.CartRetired) { Outposts.FreeCart(em, other); em.DestroyEntity(other); }
             }
             Entity place = Settlements.Found(em, p.Site);
             if (place == Entity.Null)
@@ -567,6 +570,7 @@ namespace Hearth.Village
             {
                 p.CartRetired = true;
                 Set(e, p);
+                Outposts.FreeCart(em, e);
                 if (p.Phase == OutpostPhase.Lost) em.DestroyEntity(e);
                 return;
             }
@@ -649,7 +653,7 @@ namespace Hearth.Village
             int Take(Item item, int count)
             {
                 count = math.min(count, village.Get(item));
-                count = math.min(count, (OutpostRules.CartStacks - stacks) * OutpostRules.StackSize);
+                count = math.min(count, (Carts.Capacity(em, em.GetComponentData<Outpost>(e).Cart) - stacks) * OutpostRules.StackSize);
                 if (count <= 0) return 0;
                 load.Add((item, count));
                 village.Add(item, -count);
@@ -684,7 +688,7 @@ namespace Hearth.Village
                 if (have <= 0) continue;
                 OutpostRule rule = Outposts.RuleFor(em, e, item);
                 if (!Outposts.Brought(rule)) continue;
-                int count = math.min(have - rule.Keep, (OutpostRules.CartStacks - stacks) * OutpostRules.StackSize);
+                int count = math.min(have - rule.Keep, (Carts.Capacity(em, em.GetComponentData<Outpost>(e).Cart) - stacks) * OutpostRules.StackSize);
                 if (count <= 0) continue;
                 load.Add((item, count));
                 stacks += Outposts.Stacks(count);
@@ -696,9 +700,12 @@ namespace Hearth.Village
 
         int BringBackStacks(Entity e) => Outposts.Stacks(BringBack(e));
 
-        /// <summary>On the road: planned when it has none, along it at the cart's pace; a cut road is
-        /// planned again, and after a day with no way it heads back with its load. Orcs by the road
-        /// stop it (the escort and anyone near fight them off).</summary>
+        /// <summary>
+        /// A carroça da linha anda com um condutor (H2-2): parte com quem estiver livre perto dela (o
+        /// fixado, se houver; a escolta vai junto), como um grupo (BASE-2) no passo de cada trecho, e
+        /// abre os degraus de terra pelo caminho. Chegou: descarregam. Sem rota, tenta de novo mais
+        /// tarde e, depois de um dia, volta com a carga. Orcs na estrada a param (Threat).
+        /// </summary>
         void Drive(Entity e, double now)
         {
             EntityManager em = EntityManager;
@@ -710,51 +717,105 @@ namespace Hearth.Village
                 Outposts.CartHome(em, e);
                 p = Get(e);
             }
-            if (em.GetBuffer<OutpostRoad>(e).Length == 0)
+            Entity cart = CartOf(e);
+            p = Get(e);
+            if (cart == Entity.Null)
             {
-                p.LastTravel = now;
-                if (now < p.NextRoute) { Set(e, p); return; }
-                int3 target = p.CartAt == CartEnd.Post ? p.Site : p.Gate;
-                if (CartRoute(p.CartCell, target, _route))
+                p.RouteBlocked = true;
+                Set(e, p);
+                return;
+            }
+            Cart c = em.GetComponentData<Cart>(cart);
+            p.CartCell = c.Cell;
+            p.LastTravel = now;
+            // Orcs na estrada param a carroça, ande ela ou não (a escolta e quem estiver perto lutam).
+            Threat(e, now, ref p);
+            if (c.Group != Entity.Null && em.Exists(c.Group) && em.HasComponent<TravelGroup>(c.Group))
+            {
+                if (p.AmbushUntil > 0 && em.HasComponent<TravelCart>(c.Group))
                 {
-                    DynamicBuffer<OutpostRoad> road = em.GetBuffer<OutpostRoad>(e);
-                    foreach (int3 c in _route) road.Add(new OutpostRoad { Cell = c });
-                    p.Progress = 0;
+                    TravelCart tc = em.GetComponentData<TravelCart>(c.Group);
+                    tc.HoldUntil = now + Step * 2;
+                    em.SetComponentData(c.Group, tc);
+                }
+                TravelGroup t = em.GetComponentData<TravelGroup>(c.Group);
+                p.RouteBlocked = t.Blocked;
+                p.Progress = t.Progress;
+                Set(e, p);
+                return;
+            }
+            int3 target = p.CartAt == CartEnd.Post ? p.Site : p.Gate;
+            int3 origin = p.CartAt == CartEnd.Post ? p.Gate : p.Site;
+            if (em.HasComponent<CartArrived>(cart))
+            {
+                CartArrived arrived = em.GetComponentData<CartArrived>(cart);
+                em.RemoveComponent<CartArrived>(cart);
+                if (Near(arrived.Cell, target))
+                {
+                    em.GetBuffer<OutpostRoad>(e).Clear();
+                    p.PassedPatrol = false;
                     p.RouteBlocked = false;
                     p.BlockedSince = 0;
+                    p.Leg = CartLeg.Unloading;
+                    p.LegSince = now;
+                    p.Trip = 0;
+                    Set(e, p);
+                    return;
                 }
-                else Blocked(ref p, now);
-                Set(e, p);
-                return;
+                if (Near(arrived.Cell, origin))
+                {
+                    // Não saiu (sem rota) ou voltou: tenta de novo mais tarde; depois de um dia, desiste.
+                    Blocked(ref p, now);
+                    Set(e, p);
+                    return;
+                }
+                // Parada no caminho (o condutor caiu): fica ali; alguém vem buscá-la (CartSystem).
             }
-            Threat(e, now, ref p);
-            if (p.AmbushUntil > 0) { p.LastTravel = now; Set(e, p); return; }
-            DynamicBuffer<OutpostRoad> steps = em.GetBuffer<OutpostRoad>(e);
-            VoxelReader reader = VoxelReader.Create(em);
-            float end = math.min(steps.Length - 1, p.Progress + (float)math.max(0.0, now - p.LastTravel) * OutpostRules.CartSpeed);
-            p.LastTravel = now;
-            int current = math.clamp((int)p.Progress, 0, steps.Length - 1);
-            int last = math.min((int)math.ceil(end), steps.Length - 1);
-            for (int i = current + 1; i <= last; i++)
-            {
-                // Only ground loaded now can have been cut since the road was planned.
-                int3 cell = steps[i].Cell;
-                if (!reader.IsLoaded(cell) || (Nav.IsStandable(ref reader, cell) && Outposts.CanCartStep(steps[i - 1].Cell, cell))) continue;
-                p.CartCell = steps[i - 1].Cell;
-                steps.Clear();
-                p.NextRoute = now;
-                Set(e, p);
-                return;
-            }
-            p.Progress = end;
-            p.CartCell = steps[(int)end].Cell;
-            if (end < steps.Length - 1) { Set(e, p); return; }
-            steps.Clear();
-            p.PassedPatrol = false;
-            p.Leg = CartLeg.Unloading;
-            p.LegSince = now;
-            p.Trip = 0;
+            if (now < p.NextRoute || p.AmbushUntil > 0) { Set(e, p); return; }
+            p.NextRoute = now + OutpostRules.RetryRoute;
             Set(e, p);
+            var others = new List<Entity>();
+            if (p.Escort != Entity.Null && Carts.CanDrive(em, p.Escort)
+                && math.distance(em.GetComponentData<VillagerBody>(p.Escort).Position, VillagerBody.Centre(c.Cell)) <= CartRules.DriverReach)
+                others.Add(p.Escort);
+            if (others.Count > 0)
+            {
+                Entity driver = Carts.PickDriver(em, cart, others, out _);
+                if (driver != Entity.Null) others.Insert(0, driver);
+            }
+            if (Carts.Go(em, cart, target, others, e, TravelErrand.None, Outposts.Name(em, e), out _, out string why))
+            {
+                p = Get(e);
+                p.RouteBlocked = false;
+                p.Progress = 0;
+                Set(e, p);
+                return;
+            }
+            p = Get(e);
+            p.RouteBlocked = true;
+            if (p.BlockedSince <= 0) p.BlockedSince = now;
+            Set(e, p);
+            if (why != null && (!_toldWhy.TryGetValue(e, out string told) || told != why))
+            {
+                _toldWhy[e] = why;
+                ColonyLog.Post(em, $"A carroça de {Outposts.Name(em, e)} não partiu: {why}.", MessageKind.Danger, c.Cell);
+            }
+        }
+
+        static bool Near(int3 a, int3 b) => math.distance((float3)a, (float3)b) <= OutpostRules.ArriveReach;
+
+        /// <summary>A carroça da linha; uma livre da vila se ela ainda não tem (save antigo, carroça desfeita).</summary>
+        Entity CartOf(Entity e)
+        {
+            EntityManager em = EntityManager;
+            Outpost p = Get(e);
+            if (p.Cart != Entity.Null && em.Exists(p.Cart) && em.HasComponent<Cart>(p.Cart)) return p.Cart;
+            Entity free = Carts.Free(em, p.Gate);
+            if (free == Entity.Null) return Entity.Null;
+            Carts.Claim(em, free, e);
+            p.Cart = free;
+            Set(e, p);
+            return free;
         }
 
         /// <summary>No road: try again later; after a day, back where it came from with its load.</summary>

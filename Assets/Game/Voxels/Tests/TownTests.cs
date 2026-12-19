@@ -237,73 +237,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(5, slots[0].Count);
         }
 
-        [Test]
-        public void Caravan_WithdrawsOnceAndPaysOnlyAfterTravel()
-        {
-            using var world = new Unity.Entities.World("Caravan");
-            var em = world.EntityManager;
-            var colony = Colony.Ensure(em);
-            em.AddComponentData(colony, new ColonyBanner { Cell = new int3(10, 5, 10) });
-            em.SetComponentData(colony, new Treasury { Coins = 10 });
-            em.SetComponentData(colony, new WorldTime { Seconds = 20 });
-            var pile = StockpileOps.Create(em, new int3(10, 5, 12), new int2(2, 2));
-            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Bread, 10);
-            var town = em.CreateEntity(typeof(Town));
-            em.SetComponentData(town, new Town { Known = true, Name = "Porto", Location = new int2(266, 10),
-                RequestItem = Item.Bread, RequestCount = 4, RequestReward = 30, RequestUntil = 21 });
-            Assert.IsTrue(Trade.FulfilRequest(em, town));
-            Assert.IsFalse(Trade.FulfilRequest(em, town));
-            Assert.AreEqual(6, StockpileOps.Count(em.GetBuffer<StockpileSlot>(pile), Item.Bread));
-            double eta = em.GetComponentData<Town>(town).DeliveryAt;
-            Assert.AreEqual(20 + WorldTime.DayLength * 0.5, eta, 0.01);
-            Assert.IsFalse(Trade.SettleDelivery(em, town, eta - 1));
-            Assert.AreEqual(10, em.GetComponentData<Treasury>(colony).Coins);
-            Assert.IsFalse(Trade.SettleDelivery(em, town, eta), "time alone cannot deliver a cart");
-            var arrived = em.GetComponentData<Town>(town);
-            arrived.OnRoad = false;
-            em.SetComponentData(town, arrived);
-            Assert.IsTrue(Trade.SettleDelivery(em, town, eta));
-            Assert.IsFalse(Trade.SettleDelivery(em, town, eta));
-            Assert.AreEqual(40, em.GetComponentData<Treasury>(colony).Coins);
-        }
-
-        [Test]
-        public void BlockedCart_ComesHomeWithItsCargo_AndIsNotPaid()
-        {
-            using var world = new Unity.Entities.World("Recall");
-            var em = world.EntityManager;
-            var colony = Colony.Ensure(em);
-            em.AddComponentData(colony, new ColonyBanner { Cell = new int3(10, 5, 10) });
-            em.SetComponentData(colony, new Treasury { Coins = 10 });
-            em.SetComponentData(colony, new WorldTime { Seconds = 20 });
-            var pile = StockpileOps.Create(em, new int3(10, 5, 12), new int2(2, 2));
-            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Bread, 10);
-            var town = em.CreateEntity(typeof(Town));
-            em.SetComponentData(town, new Town { Known = true, Name = "Porto", Location = new int2(266, 10),
-                RequestItem = Item.Bread, RequestCount = 4, RequestReward = 30, RequestUntil = 21 + WorldTime.DayLength });
-            Assert.IsTrue(Trade.FulfilRequest(em, town));
-            Assert.IsFalse(Trade.RecallCart(em, town), "a cart with a way ahead keeps going");
-            Town t = em.GetComponentData<Town>(town);
-            t.RoadBlocked = true;
-            t.AmbushUntil = 50;
-            em.SetComponentData(town, t);
-            Assert.IsFalse(Trade.RecallCart(em, town), "not in the middle of an ambush");
-            t.AmbushUntil = 0;
-            em.SetComponentData(town, t);
-            Assert.IsTrue(Trade.RecallCart(em, town));
-            Assert.IsFalse(Trade.RecallCart(em, town), "only once");
-            t = em.GetComponentData<Town>(town);
-            Assert.IsFalse(t.OnRoad);
-            Assert.AreEqual(0, t.DeliveryAt);
-            Assert.AreEqual(4, t.RequestCount, "the request stays open until its deadline");
-            int onGround = 0;
-            using (var q = em.CreateEntityQuery(typeof(GroundItem)))
-            using (var items = q.ToComponentDataArray<GroundItem>(Unity.Collections.Allocator.Temp))
-                foreach (var g in items) if (g.Item == Item.Bread) onGround += g.Count;
-            Assert.AreEqual(4, onGround, "the cargo is back at the banner");
-            Assert.AreEqual(10, em.GetComponentData<Treasury>(colony).Coins, "nothing is paid");
-            Assert.IsFalse(Trade.SettleDelivery(em, town, 1e9));
-        }
+        // H2-2: a entrega vai numa carroça com condutor (CartTests: a entrega de ponta a ponta, chamar de volta).
 
         [Test]
         public void GoldBuysAFestival_ARareOrder_AndAMaster_ButNotWithoutTheCoins()
@@ -554,10 +488,10 @@ namespace Hearth.Voxels.Tests
             em.SetComponentData(town, t);
 
             Tick();
+            // H2-2: sem rota de carroça aberta pela vila, o mascate vem a pé (a caravana: CartTests).
             var caravan = em.GetComponentData<Town>(town).Visitor;
-            Assert.IsTrue(caravan.Active);
-            Assert.AreEqual(1f,caravan.Guard);
-            Assert.Greater(math.distance((float2)banner.xz,caravan.Cell.xz),6f);
+            Assert.IsFalse(caravan.Active, "no cart road yet: no caravan");
+            Assert.AreNotEqual(Entity.Null, em.GetComponentData<Town>(town).Trader, "the pedlar walks in");
             Assert.IsFalse(Trade.TraderPresent(em,town));
             bool arrived = false;
             for (int i = 0; i < 2000 && !arrived; i++)

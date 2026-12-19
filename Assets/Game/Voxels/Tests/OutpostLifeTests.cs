@@ -46,6 +46,7 @@ namespace Hearth.Voxels.Tests
             Entity colony = Colony.Ensure(Em);
             DynamicBuffer<KnownRegion> known = Em.HasBuffer<KnownRegion>(colony) ? Em.GetBuffer<KnownRegion>(colony) : Em.AddBuffer<KnownRegion>(colony);
             known.Add(new KnownRegion { Region = Regions.Of(_w.Far) });
+            Carts.Make(Em, Carts.ParkingSpot(Em)); // H2-2: a linha do posto ocupa uma carroça da vila
         }
 
         /// <summary>A cell on the road this far across (x) and along (towards the far end, z) from the banner.</summary>

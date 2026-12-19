@@ -839,7 +839,14 @@ namespace Hearth.Village
 
             TravelSystem travel = World.GetExistingSystemManaged<TravelSystem>();
             int3 from = em.GetComponentData<Raider>(warriors[0].e).Feet;
-            if (!VillageGoal(banner, out int3 goal) || !travel.RouteOnFoot(from, goal, _route, climb: true))
+            // A checagem da rota (com escalada) corre em segundo plano: o bando só se reúne quando ela volta.
+            RouteAnswer answer = RouteAnswer.None;
+            if (VillageGoal(banner, out int3 goal) && travel != null)
+            {
+                answer = travel.RouteLater(colony, from, goal, _route, climb: true);
+                if (answer == RouteAnswer.Waiting) return;
+            }
+            if (answer != RouteAnswer.Found)
             {
                 UnityEngine.Debug.LogWarning($"[Orcs] no way on foot (climbing) from the camp at {camp.Center} to the village at {banner}: no band gathers");
                 camp.RetryAt = now + CampRules.NoRouteRetryHours * hour;

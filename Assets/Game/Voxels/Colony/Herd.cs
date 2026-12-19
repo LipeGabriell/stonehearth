@@ -145,9 +145,8 @@ namespace Hearth.Village
         /// <summary>A farmer with an ox and a plough tills this many times faster.</summary>
         public const float PloughSpeed = 3f;
 
-        // The ox on the cart (H2-2: the cart with a driver does not exist yet). Off until then;
-        // the numbers of the spec wait here.
-        public const bool CartEnabled = false;
+        // O boi na carroça (H2-2, ligado com a carroça com condutor).
+        public const bool CartEnabled = true;
         public const int CartLoadDriver = 24, CartLoadDriverHarness = 32, CartLoadOx = 40, CartLoadOxHarness = 48;
         public const float CartPaceOx = 0.9f;
         /// <summary>Grain the ox eats a day on the road when it finds no grass at a stop; after this
@@ -384,19 +383,20 @@ namespace Hearth.Village
             foreach (Entity e in all)
             {
                 Animal a = em.GetComponentData<Animal>(e);
-                if (a.Yoke == Entity.Null) continue;
+                if (a.Yoke == Entity.Null || a.Use == OxUse.Cart) continue; // o da carroça anda com o condutor
                 bool farmer = em.Exists(a.Yoke) && em.HasComponent<Villager>(a.Yoke)
                     && em.GetComponentData<Villager>(a.Yoke).Profession == Profession.Farmer;
                 if (night || !farmer || a.Use != OxUse.Plough) Release(em, e);
             }
         }
 
-        /// <summary>The ox's use, as the player sets it. The cart waits for H2-2 (refused).</summary>
+        /// <summary>The ox's use, as the player sets it (na carroça: o condutor o atrela na próxima saída, H2-2).</summary>
         public static bool SetUse(EntityManager em, Entity ox, OxUse use)
         {
             if (!em.HasComponent<Animal>(ox)) return false;
             Animal a = em.GetComponentData<Animal>(ox);
             if (!a.IsOx || (use == OxUse.Cart && !HerdRules.CartEnabled)) return false;
+            if (a.Use == OxUse.Cart && use != OxUse.Cart) Carts.FreeOx(em, ox);
             if (a.Yoke != Entity.Null && use != OxUse.Plough) Release(em, ox);
             a = em.GetComponentData<Animal>(ox);
             a.Use = use;

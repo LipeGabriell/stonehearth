@@ -315,65 +315,134 @@ namespace Hearth.Village
             return true;
         }
 
-        /// <summary>Reserve the cargo at departure. The town pays only on arrival.</summary>
-        public static bool FulfilRequest(EntityManager em, Entity town)
+        /// <summary>
+        /// Atender o pedido (H2-2): a carga vai numa carroça livre da vila, com um condutor, como um
+        /// grupo (BASE-2) até a vila vizinha; a vizinha paga na chegada. Sem carroça livre, sem
+        /// condutor ou sem rota (falta rampa, falta ponte), não parte, e o diário diz o motivo.
+        /// </summary>
+        public static bool FulfilRequest(EntityManager em, Entity town) => FulfilRequest(em, town, out _);
+
+        public static bool FulfilRequest(EntityManager em, Entity town, out string why)
         {
+            why = null;
             Town t = em.GetComponentData<Town>(town);
             Entity colony = Colony.Ensure(em);
             double now = em.GetComponentData<WorldTime>(colony).Seconds;
-            if (!t.Known || t.RequestCount <= 0 || t.DeliveryAt > 0 || now > t.RequestUntil) return false;
-            if (Take(em, t.RequestItem, t.RequestCount) < t.RequestCount) return false;
-            int2 origin = em.GetComponentData<ColonyBanner>(colony).Cell.xz;
-            float distance = math.distance((float2)origin, (float2)t.Location);
-            double days = math.clamp(distance / 512f, 0.2f, 1.5f);
-            t.DeliveryAt = now + days * WorldTime.DayLength;
-            t.CartCell = em.GetComponentData<ColonyBanner>(colony).Cell;
+            if (!t.Known || t.RequestCount <= 0 || t.OnRoad || now > t.RequestUntil) { why = "sem pedido aberto"; return false; }
+            int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
+            Entity cart = Carts.Free(em, banner);
+            if (cart == Entity.Null) { why = "sem carroça livre"; }
+            else if (Outposts.Stacks(t.RequestCount) > Carts.Capacity(em, cart)) why = $"a carroça leva {Carts.Capacity(em, cart)} pilhas";
+            else if (Count(em, t.RequestItem) < t.RequestCount) why = $"faltam {ItemCatalog.Name(t.RequestItem).ToLowerInvariant()}";
+            if (why == null) Carts.PickDriver(em, cart, null, out why);
+            if (why != null)
+            {
+                ColonyLog.Post(em, $"A caravana para {t.Name} não partiu: {why}.", MessageKind.Trade, banner);
+                return false;
+            }
+            Take(em, t.RequestItem, t.RequestCount);
+            Carts.Put(em, cart, t.RequestItem, t.RequestCount);
+            Carts.Claim(em, cart, town);
+            int3 to = TownGate(em, t);
+            if (!Carts.Go(em, cart, to, null, town, TravelErrand.Deliver, t.Name.ToString(), out _, out why))
+            {
+                // Sem rota (a viagem diz o que falta): a carga volta ao estoque e a carroça fica livre.
+                if (em.Exists(cart) && em.GetComponentData<Cart>(cart).Group == Entity.Null)
+                {
+                    Carts.Unload(em, cart, em.GetComponentData<Cart>(cart).Cell);
+                    Carts.Release(em, cart);
+                }
+                if (why != null && !why.StartsWith("falta")) ColonyLog.Post(em, $"A caravana para {t.Name} não partiu: {why}.", MessageKind.Trade, banner);
+                return false;
+            }
+            t = em.GetComponentData<Town>(town);
             t.OnRoad = true;
+            t.DeliveryAt = 0;
             t.PassedPatrol = false;
             t.AmbushUntil = 0;
             t.Fight = default;
             t.RoadBlocked = false;
             t.BlockedSince = 0;
-            t.RoadProgress = 0;
+            t.CartCell = em.GetComponentData<Cart>(cart).Cell;
             t.LastTravel = now;
-            if (!em.HasBuffer<OutpostRoad>(town)) em.AddBuffer<OutpostRoad>(town);
-            var cached = em.GetBuffer<OutpostRoad>(town);
-            if (cached.Length > 0 && !cached[0].Cell.xz.Equals(origin)) { cached.Clear(); t.RouteReady = false; }
-            if (cached.Length > 0)
-            {
-                t.CartCell = cached[0].Cell;
-                t.DeliveryAt = now + TradeTravel.Seconds(cached);
-            }
-            if (t.Treaty) t.TreatyDue = math.max(t.TreatyDue, t.DeliveryAt);
+            if (t.Treaty) t.TreatyDue = math.max(t.TreatyDue, now + WorldTime.DayLength);
             em.SetComponentData(town, t);
             ColonyLog.Post(em, $"Caravana a caminho de {t.Name} com {ItemCatalog.CountName(t.RequestItem, t.RequestCount)}.", MessageKind.Trade);
             return true;
         }
 
-        /// <summary>A cart waits this long for a way through before it turns back.</summary>
-        public const double BlockedPatience = WorldTime.DayLength;
-
-        /// <summary>The cart on a blocked road comes home: its cargo is set down at the banner and
-        /// the request stays open while its deadline lasts. Nothing is paid.</summary>
-        public static bool RecallCart(EntityManager em, Entity town, bool gaveUp = false)
+        /// <summary>Onde a carroça para na vila vizinha: chão de pé perto dela, o mais perto da nossa.</summary>
+        public static int3 TownGate(EntityManager em, in Town t)
         {
+            var terrain = VoxelWorldBootstrap.TerrainContextOf(em);
+            TerrainColumn c = TerrainGenerator.Column(t.Location.x, t.Location.y, terrain);
+            return new int3(t.Location.x, c.Surface + 1, t.Location.y);
+        }
+
+        /// <summary>A carroça chegou à vila vizinha: ela paga pelo que veio (a fração do pedido que chegou),
+        /// e o caminho fica conhecido: daí em diante a vizinha manda caravana por ele.</summary>
+        public static void Delivered(EntityManager em, Entity town, Entity cart, DynamicBuffer<TravelStep> route)
+        {
+            if (!em.Exists(town) || !em.HasComponent<Town>(town)) return;
             Town t = em.GetComponentData<Town>(town);
-            if (!t.OnRoad || !t.RoadBlocked || t.AmbushUntil > 0 || t.RequestCount <= 0) return false;
+            int asked = math.max(1, t.RequestCount);
+            int came = Carts.Take(em, cart, t.RequestItem, t.RequestCount);
             Entity colony = Colony.Ensure(em);
-            double now = em.GetComponentData<WorldTime>(colony).Seconds;
-            StockpileOps.Drop(em, t.RequestItem, t.RequestCount, em.GetComponentData<ColonyBanner>(colony).Cell);
-            ColonyLog.Post(em, gaveUp
-                ? $"A carroça para {t.Name} desistiu de esperar e voltou com {ItemCatalog.CountName(t.RequestItem, t.RequestCount)}."
-                : $"A carroça para {t.Name} voltou com {ItemCatalog.CountName(t.RequestItem, t.RequestCount)}.", MessageKind.Trade);
+            if (came > 0)
+            {
+                Treasury money = em.GetComponentData<Treasury>(colony);
+                int paid = t.RequestReward * came / asked;
+                money.Coins += paid;
+                em.SetComponentData(colony, money);
+                t.Relation = math.min(1f, t.Relation + 0.15f * TownStances.RelationGain(em) * came / asked);
+                t.Prosperity += 0.5f;
+                ColonyLog.Post(em, $"Entrega concluída em {t.Name}. +{paid} moedas.", MessageKind.Trade);
+                if (t.Treaty) t.TreatyDue = em.GetComponentData<WorldTime>(colony).Seconds + WorldTime.DayLength * TreatyWeek;
+            }
+            t.RequestCount = 0;
+            t.DeliveryAt = 0;
+            // A rota de carroça entre as duas vilas existe: a nossa ponta primeiro.
+            var cells = new NativeArray<int3>(route.Length, Allocator.Temp);
+            for (int i = 0; i < route.Length; i++) cells[i] = route[i].Cell;
+            if (!em.HasBuffer<OutpostRoad>(town)) em.AddBuffer<OutpostRoad>(town);
+            DynamicBuffer<OutpostRoad> road = em.GetBuffer<OutpostRoad>(town);
+            road.Clear();
+            foreach (int3 c in cells) road.Add(new OutpostRoad { Cell = c });
+            cells.Dispose();
+            t.RouteReady = road.Length > 1;
+            em.SetComponentData(town, t);
+        }
+
+        /// <summary>A carroça da entrega voltou (ou nem saiu): a vila vizinha não espera mais por ela.</summary>
+        public static void CartBack(EntityManager em, Entity town)
+        {
+            if (!em.Exists(town) || !em.HasComponent<Town>(town)) return;
+            Town t = em.GetComponentData<Town>(town);
             t.OnRoad = false;
             t.RoadBlocked = false;
             t.BlockedSince = 0;
-            t.DeliveryAt = 0;
-            t.RoadProgress = 0;
+            t.AmbushUntil = 0;
             t.PassedPatrol = false;
-            if (now > t.RequestUntil) t.RequestCount = 0;
             em.SetComponentData(town, t);
-            return true;
+        }
+
+        /// <summary>A carroça parada este tempo sem rota volta (CartRules.BlockedPatience).</summary>
+        public const double BlockedPatience = CartRules.BlockedPatience;
+
+        /// <summary>Chamar a carroça de volta: ela dá meia-volta de onde está; a carga volta ao estoque ao chegar.</summary>
+        public static bool RecallCart(EntityManager em, Entity town, bool gaveUp = false)
+        {
+            Town t = em.GetComponentData<Town>(town);
+            if (!t.OnRoad) return false;
+            foreach (Entity cart in Carts.All(em))
+            {
+                Cart c = em.GetComponentData<Cart>(cart);
+                if (c.Owner != town || c.Group == Entity.Null) continue;
+                Travel.Recall(em, c.Group);
+                ColonyLog.Post(em, $"A carroça para {t.Name} foi chamada de volta.", MessageKind.Trade);
+                return true;
+            }
+            return false;
         }
 
         public static bool SettleDelivery(EntityManager em, Entity town, double now)
@@ -396,6 +465,15 @@ namespace Hearth.Village
 
         /// <summary>Take items from the stock, all or nothing.</summary>
         public static bool TakeFromStock(EntityManager em, Item item, int count) => Take(em, item, count) >= count;
+
+        static int Count(EntityManager em, Item item)
+        {
+            using var query = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+            using var all = query.ToEntityArray(Allocator.Temp);
+            int have = 0;
+            foreach (Entity p in Settlements.PilesOf(em, all, Settlements.Village(em))) have += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p), item);
+            return have;
+        }
 
         /// <summary>Take items out of the village's stockpiles; returns how many (all or nothing).
         /// What nobody carries (a toll, a cost paid on the spot) comes from the village (BASE-3).</summary>
@@ -623,6 +701,17 @@ namespace Hearth.Village
                         t.Visitor = new VisitingCart { Active=true, Guard=1, Cell=incoming[0].Step.Cell, LastTravel=now };
                         ColonyLog.Post(em,$"Uma caravana saiu de {t.Name} com escolta.",MessageKind.Trade,t.Visitor.Cell);
                     }
+                    else if (!t.Visitor.Active && !t.RouteReady)
+                    {
+                        // H2-2: sem rota de carroça entre as vilas, o mascate vem a pé, sem carroça.
+                        int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
+                        if (Trade.ArrivalRoute(em, banner, (float2)(t.Location - banner.xz), Entity.Null, out int3 start, out var walk))
+                        {
+                            t.Trader = SendTrader(e, t, now, start);
+                            Trade.WalkIn(em, t.Trader, walk);
+                        }
+                        else t.NextTrader = now + WorldTime.DayLength * 0.25;
+                    }
                     if (t.Visitor.Active && !t.Visitor.Blocked && t.Visitor.AmbushUntil == 0 &&
                         math.cmax(math.abs(t.Visitor.Cell.xz - em.GetComponentData<ColonyBanner>(colony).Cell.xz)) <= 6)
                     {
@@ -708,24 +797,12 @@ namespace Hearth.Village
         double _nextCaravanTick;
         EntityQuery _caravans;
 
-        static bool Stop(in CartSurface surface, int2 at, int near, int radius, out int3 cell)
-        {
-            for (int r = 0; r <= radius; r++)
-            for (int x = -r; x <= r; x++)
-            for (int z = -r; z <= r; z++)
-            {
-                if (math.max(math.abs(x), math.abs(z)) != r) continue;
-                int2 column = at + new int2(x,z);
-                int y = surface.Height(column, near, near != CartSurface.Blocked);
-                if (y == CartSurface.Blocked) continue;
-                cell = new int3(column.x, y, column.y);
-                return true;
-            }
-            cell = default;
-            return false;
-        }
-
-        static void Visit(EntityManager em, Entity e, Entity colony, ref Town t, double now,
+        /// <summary>
+        /// A caravana de uma vila vizinha (H2-2) vem pela rota de carroça que a nossa primeira entrega
+        /// abriu, no passo de cada trecho (CartRules), e não abre caminho: um trecho que deixou de
+        /// passar faz a rota ser buscada de novo dali (sem abrir degrau); sem rota, ela espera.
+        /// </summary>
+        void Visit(EntityManager em, Entity e, Entity colony, ref Town t, double now,
             in CartSurface surface, NativeHashSet<int2> changed)
         {
             ref var cart = ref t.Visitor;
@@ -750,34 +827,51 @@ namespace Hearth.Village
                 return;
             }
             if (cart.Blocked && changed.IsEmpty) return;
-            float next = TradeTravel.Advance(road,cart.Progress,elapsed);
-            for (int j=(int)cart.Progress+1;j<=(int)math.ceil(next);j++)
+            float time = (float)math.max(0.0, elapsed);
+            float progress = cart.Progress;
+            while (time > 0f && progress < road.Length - 1)
             {
-                if (Passable(surface,road,j)) continue;
-                int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
-                using var input = new NativeArray<CartRouteRequest>(1,Allocator.TempJob);
-                var requests = input;
-                using var paths = new NativeArray<int3>(CartRouteJob.MaxRoute,Allocator.TempJob);
-                using var lengths = new NativeArray<int>(1,Allocator.TempJob);
-                requests[0] = new CartRouteRequest { Start=cart.Cell, End=banner, Legs=true };
-                new CartRouteJob { Surface=surface, Requests=requests, Paths=paths, Lengths=lengths }.Schedule(1,1).Complete();
-                if (lengths[0]<2 || !paths[lengths[0]-1].Equals(banner))
+                int i = (int)progress;
+                int kind = surface.CartStep(road[i].Cell, road[i + 1].Cell);
+                if (kind == CartSurface.CartNone || kind == CartSurface.CartOpen)
                 {
-                    if (!cart.Blocked) ColonyLog.Post(em,$"A caravana de {t.Name} está sem passagem.",MessageKind.Trade,cart.Cell);
-                    cart.Blocked=true;
+                    // Um trecho que não passa mais: outra rota daqui, sem abrir degrau.
+                    int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
+                    using var requests = new NativeArray<CartRouteRequest>(1, Allocator.TempJob);
+                    var input = requests;
+                    using var paths = new NativeArray<int3>(CartRouteJob.MaxRoute, Allocator.TempJob);
+                    using var lengths = new NativeArray<int>(1, Allocator.TempJob);
+                    input[0] = new CartRouteRequest { Start = road[i].Cell, End = banner, Cart = true, Shut = true,
+                        CartStepMs = (int)(1000f / CartRules.RoadSpeed) };
+                    RouteSearches++;
+                    new CartRouteJob { Surface = surface, Requests = input, Paths = paths, Lengths = lengths }.Schedule(1, 1).Complete();
+                    if (lengths[0] < 2)
+                    {
+                        if (!cart.Blocked) ColonyLog.Post(em,$"A caravana de {t.Name} está sem passagem.",MessageKind.Trade,cart.Cell);
+                        cart.Blocked = true;
+                        cart.Progress = i;
+                        cart.Cell = road[i].Cell;
+                        return;
+                    }
+                    road.Clear();
+                    for (int k = 0; k < lengths[0]; k++) road.Add(new OutpostRoad { Cell = paths[k] });
+                    cart.Progress = 0;
+                    cart.Blocked = false;
+                    cart.Cell = road[0].Cell;
                     return;
                 }
-                road.Clear();
-                for (int k=0;k<lengths[0];k++) road.Add(new OutpostRoad { Cell=paths[k], Ferry=surface.Ferry(paths[k]) });
-                cart.Progress=0;
-                cart.Blocked=false;
-                return;
+                float seconds = surface.CartSeconds(road[i].Cell, road[i + 1].Cell, kind);
+                float left = (i + 1 - progress) * seconds;
+                if (time < left) { progress += time / seconds; time = 0f; break; }
+                time -= left;
+                progress = i + 1;
             }
-            cart.Blocked=false;
-            cart.Progress=next;
-            cart.Cell=road[(int)next].Cell;
+            cart.Blocked = false;
+            cart.Progress = progress;
+            cart.Cell = road[math.clamp((int)progress, 0, road.Length - 1)].Cell;
         }
 
+        /// <summary>As caravanas vizinhas na estrada (a nossa carroça de entrega é um grupo de viagem: TravelSystem e CartSystem).</summary>
         void AdvanceCaravans(double now)
         {
             if (_caravans.IsEmpty || !SystemAPI.HasSingleton<BlockRegistry>() || !SystemAPI.HasSingleton<VoxelWorldState>()) return;
@@ -785,6 +879,14 @@ namespace Hearth.Village
             if (now < _nextCaravanTick && changes.Length == 0) return;
             _nextCaravanTick = now + 0.25;
             var em = EntityManager;
+            using var towns = _caravans.ToEntityArray(Allocator.Temp);
+            using var changed = new NativeHashSet<int2>(math.max(1,changes.Length), Allocator.Temp);
+            foreach (var edit in changes) changed.Add(edit.Cell.xz);
+            changes.Clear();
+            bool any = false;
+            foreach (Entity e in towns) any |= em.GetComponentData<Town>(e).Visitor.Active;
+            if (!any) return;
+            em.CompleteAllTrackedJobs();
             var world = SystemAPI.GetSingleton<VoxelWorldState>();
             var surface = new CartSurface
             {
@@ -794,168 +896,15 @@ namespace Hearth.Village
                 Cells = SystemAPI.GetBufferLookup<VoxelCell>(true), Water = SystemAPI.GetBufferLookup<WaterCell>(true)
             };
             Entity colony = SystemAPI.GetSingletonEntity<ColonyBanner>();
-            using var towns = _caravans.ToEntityArray(Allocator.Temp);
-            using var changed = new NativeHashSet<int2>(math.max(1,changes.Length), Allocator.Temp);
-            foreach (var edit in changes) changed.Add(edit.Cell.xz);
-            changes.Clear();
-            using var requests = new NativeList<CartRouteRequest>(towns.Length, Allocator.TempJob);
-            using var waiting = new NativeList<Entity>(towns.Length, Allocator.Temp);
             foreach (Entity e in towns)
             {
                 Town t = em.GetComponentData<Town>(e);
-                if (t.Visitor.Active)
-                {
-                    Visit(em,e,colony,ref t,now,surface,changed);
-                    em.SetComponentData(e,t);
-                }
-                var road = em.GetBuffer<OutpostRoad>(e);
-                if (t.RoadBlocked && t.OnRoad && t.AmbushUntil <= 0 && t.BlockedSince > 0
-                    && now - t.BlockedSince >= Trade.BlockedPatience && Trade.RecallCart(em, e, true))
-                    continue;
-                if (t.RoadBlocked)
-                {
-                    // A failed search has no complete road. Watch the corridor and its approaches.
-                    int2 from = road.Length > 0 ? road[0].Cell.xz : t.CartCell.xz;
-                    bool retry = false;
-                    foreach (var cell in changed)
-                        if (math.all(cell >= math.min(from,t.Location)-8) && math.all(cell <= math.max(from,t.Location)+8))
-                        { retry = true; break; }
-                    if (!retry) continue;
-                }
-                if (!changed.IsEmpty && road.Length > 0)
-                {
-                    if (!t.OnRoad && changed.Contains(road[0].Cell.xz) && !ClearStop(surface,road[0]))
-                    {
-                        road.Clear();
-                        t.RouteReady = false;
-                        em.SetComponentData(e,t);
-                    }
-                    for (int j = 1; j < road.Length; j++)
-                    {
-                        if (!changed.Contains(road[j].Cell.xz) && !changed.Contains(road[j-1].Cell.xz)) continue;
-                        if (Passable(surface,road,j)) continue;
-                        if (t.OnRoad && j <= (int)t.RoadProgress) continue;
-                        road.ResizeUninitialized(j);
-                        t.RouteReady = false;
-                        em.SetComponentData(e,t);
-                        break;
-                    }
-                }
-                if (!t.OnRoad && road.Length > 0 && t.RouteReady) continue;
-                if (!t.OnRoad && road.Length == 0) t.CartCell = em.GetComponentData<ColonyBanner>(colony).Cell;
-                // A restored or just dispatched cart cannot spend a tick before time advances.
-                if (t.OnRoad && now <= t.LastTravel && t.RouteReady) continue;
-                if (t.OnRoad && !t.PassedPatrol && (t.AmbushUntil > 0 || RoadFight.Dangerous(em, colony, t.CartCell)))
-                {
-                    t.LastTravel = now;
-                    if (t.Fight.Repelled(em, t.CartCell, Entity.Null, now, ref t.AmbushUntil))
-                        t.PassedPatrol = true;
-                    else if (now >= t.AmbushUntil)
-                    {
-                        t.PassedPatrol = true;
-                        int kept = t.RequestCount / 2;
-                        t.RequestReward = t.RequestReward * kept / t.RequestCount;
-                        t.RequestCount = kept;
-                        ColonyLog.Post(em, $"Caravana de {t.Name} saqueada. Restam {kept} unidades.", MessageKind.Danger, t.CartCell);
-                        if (kept == 0)
-                        {
-                            t.OnRoad = false;
-                            t.DeliveryAt = 0;
-                            t.RoadProgress = 0;
-                        }
-                    }
-                    if (t.PassedPatrol) t.AmbushUntil = 0;
-                    em.SetComponentData(e, t);
-                    continue;
-                }
-                t.AmbushUntil = 0;
-                if (road.Length == 0 || !t.RouteReady)
-                {
-                    int3 origin = road.Length == 0 ? t.CartCell : road[road.Length-1].Cell;
-                    if (Stop(surface, origin.xz, origin.y, 0, out var start)
-                        && Stop(surface, t.Location, CartSurface.Blocked, 8, out var end))
-                    {
-                        waiting.Add(e);
-                        requests.Add(new CartRouteRequest { Start = start, End = end, Legs = true });
-                    }
-                    else BlockRoad(em, e, now, t);
-                    continue;
-                }
-                float advance = TradeTravel.Advance(road,t.RoadProgress,now-t.LastTravel);
-                bool blocked = false;
-                for (int j = (int)t.RoadProgress + 1; j <= (int)math.ceil(advance); j++)
-                {
-                    if (Passable(surface,road,j)) continue;
-                    blocked = true;
-                    break;
-                }
-                if (blocked)
-                {
-                    road.ResizeUninitialized((int)t.RoadProgress + 1);
-                    t.RouteReady = false;
-                    t.LastTravel = now;
-                    em.SetComponentData(e,t);
-                    continue;
-                }
-                t.CartCell = road[(int)advance].Cell;
-                t.LastTravel = now;
-                t.RoadProgress = advance;
-                if (advance < road.Length - 1 && t.DeliveryAt <= now) t.DeliveryAt = now + 1;
-                if (advance >= road.Length - 1)
-                {
-                    t.RoadProgress = 0;
-                    t.OnRoad = false;
-                    t.DeliveryAt = now;
-                }
-                em.SetComponentData(e, t);
+                if (!t.Visitor.Active) continue;
+                long started = System.Diagnostics.Stopwatch.GetTimestamp();
+                Visit(em,e,colony,ref t,now,surface,changed);
+                SearchMilliseconds += (System.Diagnostics.Stopwatch.GetTimestamp()-started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                em.SetComponentData(e,t);
             }
-            if (waiting.Length == 0) return;
-            using var paths = new NativeArray<int3>(waiting.Length * CartRouteJob.MaxRoute, Allocator.TempJob);
-            using var lengths = new NativeArray<int>(waiting.Length, Allocator.TempJob);
-            long started = System.Diagnostics.Stopwatch.GetTimestamp();
-            RouteSearches += waiting.Length;
-            new CartRouteJob { Surface = surface, Requests = requests.AsArray(), Paths = paths, Lengths = lengths }
-                .Schedule(waiting.Length, 1).Complete();
-            SearchMilliseconds += (System.Diagnostics.Stopwatch.GetTimestamp()-started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-            for (int i = 0; i < waiting.Length; i++)
-            {
-                Entity e = waiting[i];
-                Town t = em.GetComponentData<Town>(e);
-                if (lengths[i] == 0) { BlockRoad(em, e, now, t); continue; }
-                var road = em.GetBuffer<OutpostRoad>(e);
-                for (int j = road.Length > 0 ? 1 : 0; j < lengths[i]; j++)
-                {
-                    int3 cell = paths[i * CartRouteJob.MaxRoute + j];
-                    road.Add(new OutpostRoad { Cell = cell, Ferry = surface.Ferry(cell) });
-                }
-                t.RouteReady = road[road.Length-1].Cell.Equals(requests[i].End);
-                t.RoadBlocked = false;
-                t.BlockedSince = 0;
-                if (t.OnRoad)
-                {
-                    t.RoadProgress = math.min(t.RoadProgress, road.Length-1);
-                    t.CartCell = road[(int)t.RoadProgress].Cell;
-                    t.LastTravel = now;
-                    t.DeliveryAt = now + TradeTravel.Seconds(road,(int)t.RoadProgress);
-                }
-                em.SetComponentData(e, t);
-            }
-        }
-
-        static bool ClearStop(in CartSurface surface, OutpostRoad stop) =>
-            stop.Ferry ? surface.Ferry(stop.Cell) : surface.Standable(stop.Cell);
-
-        static bool Passable(in CartSurface surface, DynamicBuffer<OutpostRoad> road, int j) =>
-            ClearStop(surface,road[j]) &&
-            surface.TradeStep(road[j-1].Cell,road[j].Cell);
-
-        static void BlockRoad(EntityManager em, Entity e, double now, Town t)
-        {
-            if (t.OnRoad && !t.RoadBlocked) ColonyLog.Post(em, $"Caminho para {t.Name} bloqueado. A carroça aguarda passagem.", MessageKind.Trade, t.CartCell);
-            if (t.OnRoad && t.BlockedSince == 0) t.BlockedSince = now;
-            t.RoadBlocked = true;
-            t.RouteReady = false;
-            em.SetComponentData(e, t);
         }
 
         void CreateTowns(double now)

@@ -282,11 +282,9 @@ namespace Hearth.Voxels.Tests
                 using (var destinations = tq.ToEntityArray(Allocator.Temp))
                 {
                     var town = em.GetComponentData<Town>(destinations[0]);
-                    town.DeliveryAt = time + 123;
-                    town.OnRoad = true;
                     var road = em.GetBuffer<OutpostRoad>(destinations[0]);
                     road.Clear();
-                    for (int i=0;i<=4;i++) road.Add(new OutpostRoad { Cell = banner + new int3(i,0,0), Ferry = i==4 });
+                    for (int i=0;i<=4;i++) road.Add(new OutpostRoad { Cell = banner + new int3(i,0,0) });
                     var returning = em.HasBuffer<VisitingStep>(destinations[0]) ?
                         em.GetBuffer<VisitingStep>(destinations[0]) : em.AddBuffer<VisitingStep>(destinations[0]);
                     returning.Clear();
@@ -294,12 +292,8 @@ namespace Hearth.Voxels.Tests
                     returning.Add(new VisitingStep { Step = new OutpostRoad { Cell=stop } });
                     town.Visitor = new VisitingCart { Active=true, Cell=stop, Guard=.5f,
                         AmbushUntil=time+35, Fight=new RoadFight { Health=6, LastHit=time } };
-                    town.RoadProgress = 3.25f;
                     town.RouteReady = true;
                     town.Known = true;
-                    town.CartCell = banner + new int3(3,0,0);
-                    town.AmbushUntil = time + 42;
-                    town.Fight = new RoadFight { Health = 6, LastHit = time };
                     town.RequestCount = 4;
                     em.SetComponentData(destinations[0], town);
                 }
@@ -351,23 +345,18 @@ namespace Hearth.Voxels.Tests
                 using (var tq = em.CreateEntityQuery(typeof(Town)))
                 using (var destinations = tq.ToComponentDataArray<Town>(Allocator.Temp))
                 {
-                    var delivery = destinations[0].OnRoad ? destinations[0] : destinations[1];
-                    Assert.IsTrue(delivery.OnRoad);
+                    // H2-2: a entrega na estrada é um grupo com carroça (CartTests); aqui, a rota aberta e a caravana vizinha.
+                    int at = destinations[0].Visitor.Active ? 0 : 1;
+                    var delivery = destinations[at];
                     Assert.IsTrue(delivery.RouteReady);
                     Assert.IsTrue(delivery.Visitor.Active);
                     Assert.AreEqual(time+35,delivery.Visitor.AmbushUntil);
                     Assert.AreEqual(banner+new int3(12,0,0),delivery.Visitor.Cell);
                     Assert.Greater(delivery.Visitor.Guard,0f);
-                    Assert.AreEqual(3.25f,delivery.RoadProgress);
                     using var entities = tq.ToEntityArray(Allocator.Temp);
-                    var restored = em.GetBuffer<OutpostRoad>(entities[destinations[0].OnRoad ? 0 : 1]);
+                    var restored = em.GetBuffer<OutpostRoad>(entities[at]);
                     Assert.AreEqual(5,restored.Length);
-                    Assert.IsTrue(restored[4].Ferry);
-                    Assert.AreEqual(delivery.CartCell,restored[3].Cell);
-                    Assert.Greater(delivery.DeliveryAt, time, "the arrival is reckoned again from the road found after loading");
-                    Assert.AreEqual(time + 42, delivery.AmbushUntil);
-                    Assert.AreEqual(6, delivery.Fight.Health);
-                    Assert.AreEqual(banner + new int3(3,0,0), delivery.CartCell);
+                    Assert.AreEqual(banner + new int3(3,0,0),restored[3].Cell);
                 }
                 Assert.AreEqual(2, Count(em, typeof(Town)), "the neighbouring towns are remembered, not made again");
                 Assert.IsTrue(VoxelWorldBootstrap.TryGetBlock(em, banner + new int3(-6, -1, -6), out ushort dug));

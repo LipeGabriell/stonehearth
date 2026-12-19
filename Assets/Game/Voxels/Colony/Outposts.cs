@@ -202,6 +202,8 @@ namespace Hearth.Village
         public bool FoundingLoad;
         /// <summary>The cart's last trip is done (ruin, lost): it is no longer drawn or used.</summary>
         public bool CartRetired;
+        /// <summary>A carroça da linha (H2-2): ocupada enquanto o posto dura; volta a ser livre quando ele acaba.</summary>
+        public Entity Cart;
         /// <summary>Someone has lived there: once nobody does, it is abandoned.</summary>
         public bool Peopled;
         /// <summary>H3-1 (cities): off until then. Only TownRank reads it (SatelliteCount).</summary>
@@ -301,7 +303,7 @@ namespace Hearth.Village
         /// <summary>A cut road (no way round): after this the cart heads back with its load.</summary>
         public const double BlockedPatience = WorldTime.DayLength;
         /// <summary>The cart's pace, blocks a second (as before; the founders keep to it).</summary>
-        public const float CartSpeed = TradeTravel.Speed;
+        public const float CartSpeed = CartRules.NaturalSpeed; // H2-2: na verdade, o passo de cada trecho
         public const double RetryRoute = WorldTime.DayLength / 12.0;
         /// <summary>A founder this near the marker (blocks) is there.</summary>
         public const float ArriveReach = 12f;
@@ -333,6 +335,8 @@ namespace Hearth.Village
         public int foodPerResident, tripsDay, tripsToday;
         public bool bringPickaxe, bringAxe, routeBlocked, hungry, siteBlocked, foundingLoad, cartRetired, satellite, peopled;
         public int escort, lostCargo;
+        /// <summary>O número da carroça da linha (H2-2; 0: nenhuma).</summary>
+        public int cart;
         public RoadFight fight;
         public double ambushUntil;
         public bool passedPatrol;
@@ -586,6 +590,9 @@ namespace Hearth.Village
             if (why != null) return false;
             double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
             int3 gate = Gate(em, site);
+            // H2-2: a linha ocupa uma carroça da vila enquanto durar.
+            Entity cart = Carts.Free(em, gate);
+            if (cart == Entity.Null) { why = "sem carroça livre"; return false; }
             post = em.CreateEntity(typeof(Outpost), typeof(OutpostCargo), typeof(OutpostManifest), typeof(OutpostFounder),
                 typeof(OutpostTraveller), typeof(OutpostRule), typeof(OutpostRoad));
             em.SetName(post, "Outpost");
@@ -593,8 +600,9 @@ namespace Hearth.Village
             {
                 Site = site, Gate = gate, CartCell = gate, Phase = OutpostPhase.Loading, Leg = CartLeg.Loading, CartAt = CartEnd.Village,
                 LegSince = now, Name = NextName(em), FoodPerResident = OutpostRules.DefaultFoodPerResident,
-                BringPickaxe = true, BringAxe = true, FoundingLoad = true,
+                BringPickaxe = true, BringAxe = true, FoundingLoad = true, Cart = cart,
             });
+            TakeCart(em, post, cart, gate);
             DynamicBuffer<OutpostManifest> manifest = em.GetBuffer<OutpostManifest>(post);
             foreach (var (item, count) in cargo) if (count > 0) Add(manifest, item, count);
             DynamicBuffer<OutpostFounder> group = em.GetBuffer<OutpostFounder>(post);
@@ -631,8 +639,34 @@ namespace Hearth.Village
                 Site = site, Gate = gate, CartCell = gate, Phase = OutpostPhase.Founded, Leg = CartLeg.Parked, CartAt = CartEnd.Village,
                 Place = place, Name = NextName(em), FoodPerResident = OutpostRules.DefaultFoodPerResident, BringPickaxe = true, BringAxe = true,
             });
+            Entity cart = Carts.Free(em, gate);
+            if (cart == Entity.Null) cart = Carts.Make(em, gate);
+            Outpost made = em.GetComponentData<Outpost>(post);
+            made.Cart = cart;
+            em.SetComponentData(post, made);
+            TakeCart(em, post, cart, gate);
             if (residents != null) foreach (Entity v in residents) Settlements.SetHome(em, v, place);
             return post;
+        }
+
+        /// <summary>A carroça passa a ser da linha e vai para o portão (onde se carrega).</summary>
+        static void TakeCart(EntityManager em, Entity post, Entity cart, int3 gate)
+        {
+            Carts.Claim(em, cart, post);
+            Cart c = em.GetComponentData<Cart>(cart);
+            c.Cell = gate;
+            em.SetComponentData(cart, c);
+        }
+
+        /// <summary>A linha acabou: a carroça fica livre onde está (H2-2).</summary>
+        public static void FreeCart(EntityManager em, Entity post)
+        {
+            if (!em.Exists(post) || !em.HasComponent<Outpost>(post)) return;
+            Outpost p = em.GetComponentData<Outpost>(post);
+            if (p.Cart == Entity.Null) return;
+            if (em.Exists(p.Cart) && em.HasComponent<Cart>(p.Cart) && em.GetComponentData<Cart>(p.Cart).Owner == post) Carts.Release(em, p.Cart);
+            p.Cart = Entity.Null;
+            em.SetComponentData(post, p);
         }
 
         /// <summary>The marker's spot was taken or flooded: put it elsewhere, near (OutpostRules.MoveMarkerReach).</summary>
@@ -907,6 +941,7 @@ namespace Hearth.Village
                     bringPickaxe = p.BringPickaxe, bringAxe = p.BringAxe, routeBlocked = p.RouteBlocked, hungry = p.Hungry,
                     siteBlocked = p.SiteBlocked, foundingLoad = p.FoundingLoad, cartRetired = p.CartRetired, satellite = p.Satellite, peopled = p.Peopled,
                     escort = Id(p.Escort), lostCargo = p.LostCargo, fight = p.Fight, ambushUntil = p.AmbushUntil, passedPatrol = p.PassedPatrol,
+                    cart = Carts.IdOf(em, p.Cart),
                 };
                 foreach (OutpostFounder f in em.GetBuffer<OutpostFounder>(e, true)) if (Id(f.Villager) > 0) dto.founders.Add(Id(f.Villager));
                 foreach (OutpostTraveller t in em.GetBuffer<OutpostTraveller>(e, true))
@@ -951,9 +986,11 @@ namespace Hearth.Village
                     BringPickaxe = dto.bringPickaxe, BringAxe = dto.bringAxe, RouteBlocked = dto.routeBlocked, Hungry = dto.hungry,
                     SiteBlocked = dto.siteBlocked, FoundingLoad = dto.foundingLoad, CartRetired = dto.cartRetired, Satellite = dto.satellite, Peopled = dto.peopled,
                     Escort = Find(dto.escort), LostCargo = dto.lostCargo, Fight = dto.fight, AmbushUntil = dto.ambushUntil, PassedPatrol = dto.passedPatrol,
+                    Cart = Carts.ById(em, dto.cart),
                 };
                 p.Name.CopyFromTruncated(dto.name ?? "");
                 em.SetComponentData(e, p);
+                if (p.Cart != Entity.Null) Carts.Claim(em, p.Cart, e);
                 foreach (int id in dto.founders) if (Find(id) != Entity.Null) em.GetBuffer<OutpostFounder>(e).Add(new OutpostFounder { Villager = Find(id) });
                 foreach (OutpostSave.Traveller t in dto.travellers)
                     if (Find(t.villager) != Entity.Null) em.GetBuffer<OutpostTraveller>(e).Add(new OutpostTraveller { Villager = Find(t.villager), ToPost = t.toPost });

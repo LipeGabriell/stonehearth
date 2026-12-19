@@ -26,6 +26,10 @@ namespace Hearth.Village
         [MarshalAs(UnmanagedType.U1)] public bool Climb;
         /// <summary>Those who put up ladders (the village, neighbours).</summary>
         [MarshalAs(UnmanagedType.U1)] public bool Ladders;
+        /// <summary>Uma carroça (H2-2): o perfil de carroça, custo em tempo, paredão sem passagem.</summary>
+        [MarshalAs(UnmanagedType.U1)] public bool Cart;
+        /// <summary>De carroça: milissegundos do passo mais rápido do mundo (a estimativa da busca).</summary>
+        public int CartStepMs;
         public NativeList<int3> Route;
         /// <summary>Found (1/0), reason, cells expanded, the nearest cell reached (x, y, z), legs, coarse cells.</summary>
         public NativeArray<int> Result;
@@ -98,10 +102,11 @@ namespace Hearth.Village
         bool Leg(ref CartSurface surface, int3 from, int3 to, NativeList<int3> path)
         {
             int most = (int)math.ceil(TravelRules.LadderDetour * math.distance((float2)from.xz, (float2)to.xz)) + TravelRules.LegSlack;
-            var req = new CartRouteRequest { Start = from, End = to, Walk = true, Climb = Climb, MostSteps = most, Budget = TravelRules.WalkSearchBudget };
+            var req = new CartRouteRequest { Start = from, End = to, Walk = !Cart, Cart = Cart, CartStepMs = math.max(1, CartStepMs), Climb = Climb && !Cart,
+                MostSteps = most, Budget = TravelRules.WalkSearchBudget };
             if (CartRouteJob.Search(ref surface, req, path, out int expanded, out int reason, out int3 nearest)) { Count(expanded, 0, nearest); return true; }
             Count(expanded, reason, nearest);
-            if (!Ladders || Climb) return false;
+            if (!Ladders || Climb || Cart) return false;
             req.Ladders = true;
             if (CartRouteJob.Search(ref surface, req, path, out expanded, out reason, out nearest)) { Count(expanded, 0, nearest); return true; }
             Count(expanded, reason, nearest);
@@ -191,7 +196,8 @@ namespace Hearth.Village
             cost.Add(start, 0);
             previous.Add(start, start);
             Push(open, new Open { Cell = start, Score = Estimate(start, end) });
-            int wall = Climb ? (int)(10 * CampRules.ClimbWalkPerBlock) : 10 * TravelRules.LadderBlockWeight;
+            // A carroça não sobe paredão: ele pesa muito, e o trecho que cai nele não acha rota (falta rampa).
+            int wall = Cart ? 1000 : Climb ? (int)(10 * CampRules.ClimbWalkPerBlock) : 10 * TravelRules.LadderBlockWeight;
             while (open.Length > 0)
             {
                 Open current = Pop(open);

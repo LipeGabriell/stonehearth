@@ -101,12 +101,17 @@ namespace Hearth.Voxels.Tests
         {
             using var world = new World("Sexes");
             EntityManager em = world.EntityManager;
-            Entity pen = Pens.Create(em, new int3(0, 5, 0), new int2(16, 16), AnimalKind.Hen);
+            // Cinco cercados (1 000 nascimentos): o sorteio usa o índice da entidade, que muda com o
+            // que os outros testes deixaram no processo; com mil a conta não depende disso.
             int females = 0;
-            for (int day = 1; day <= 20; day++)
-            for (int birth = 0; birth < 10; birth++)
-                if (Pens.NewbornFemale(day, pen, birth)) females++;
-            Assert.That(females, Is.InRange(85, 115), $"{females} females in 200 births");
+            for (int k = 0; k < 5; k++)
+            {
+                Entity pen = Pens.Create(em, new int3(0, 5, 20 * k), new int2(16, 16), AnimalKind.Hen);
+                for (int day = 1; day <= 20; day++)
+                for (int birth = 0; birth < 10; birth++)
+                    if (Pens.NewbornFemale(day, pen, birth)) females++;
+            }
+            Assert.That(females, Is.InRange(425, 575), $"{females} females in 1000 births");
         }
 
         /// <summary>Aceite 4.</summary>
@@ -541,7 +546,8 @@ namespace Hearth.Voxels.Tests
             Entity pen = Pens.Create(_em, new int3(26, Floor, 26), new int2(5, 5), AnimalKind.Cattle);
             Entity ox = Pens.Add(_em, pen, AnimalKind.Cattle, 1u, female: false);
             Assert.IsTrue(Ploughing.SetUse(_em, ox, OxUse.Plough));
-            Assert.IsFalse(Ploughing.SetUse(_em, ox, OxUse.Cart), "the cart waits for H2-2");
+            Assert.IsTrue(Ploughing.SetUse(_em, ox, OxUse.Cart), "the cart is on (H2-2)");
+            Assert.IsTrue(Ploughing.SetUse(_em, ox, OxUse.Plough), "and back to the plough");
             Stock(Item.Plough, 1);
             Entity second = Person(new int3(30, Floor, 24), Profession.Farmer);
             Entity field = MakeField(new int3(36, Floor - 1, 18));

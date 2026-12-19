@@ -48,12 +48,17 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | H3-4 família | Agrupar por família na lista de moradores | Só o sobrenome no nome |
 | H3-4 vivência | Escolher qual marca sai, ao ganhar a quarta (com pausa) | A quarta não entra e o diário avisa; `Marks.Replace` pronto |
 | H3-4 família | Livro da vila (os mortos em ordem, com a causa) | Nada (dados no livro) |
-| EXTRA-1 gado | Ficha do boi (uso e a quem está ligado) | Na ficha do animal: botões Cercado, Arado e Carroça (desligado: falta H2-2) e "No arado com [nome]"; nome do bicho por sexo e idade (Boi, Vaca, Bezerro...) |
+| EXTRA-1 gado | Ficha do boi (uso e a quem está ligado) | Na ficha do animal: botões Cercado, Arado e Carroça e "No arado com [nome]" ou "Atrelado à carroça N"; nome do bicho por sexo e idade (Boi, Vaca, Bezerro...) |
 | EXTRA-1 lobo de guarda | Ficha do lobo de guarda (vida, fome, tratador, posto, amizade) | Na ficha do lobo: nome, tratador, filhote, dias sem carne e o alcance; sem amizade à vista |
 | EXTRA-1 caça | "Poupar fêmeas" na zona de caça e na ficha do caçador, com machos e fêmeas estimados | Botão "Poupar fêmeas: sim/não" e a linha "Na região: N machos, N fêmeas · só fêmeas por aqui" na faixa de zonas (região do centro da zona); nada na ficha do caçador |
 | EXTRA-1 compra | Comprar animal vivo do mascate, escolhendo o sexo | Não existe: o primeiro casal vem do vizinho (gado só com vila de pastores conhecida) |
 | EXTRA-1 e H3-5 | Linhas do painel de gargalos: "[Cercado] sem casal", "Pasto de [cercado] acaba em N dias", "[Lobo] com fome" | Nada |
-| EXTRA-1 e H2-2 | Linha "boi" na ficha da carroça | Nada (a carroça com condutor não existe) |
+| EXTRA-1 e H2-2 | Linha "boi" na ficha da carroça | Nada (não há ficha da carroça); na ficha do boi: "Atrelado à carroça N, com [condutor]" |
+| H2-2 carroça | Ficha da carroça (clicando nela): condutor (e fixar um), carga, destino, a rota no mapa por trechos de velocidade | Nada; o condutor fixo existe na API (`Cart.Driver`); o motivo de não partir fica em `Cart.Why` e no diário |
+| H2-2 carroça | Marcador de "falta rampa" e "falta ponte" no mapa e no mundo, que leva a câmera | Linha no diário com o ponto (clicar leva a câmera) e uma estaca provisória no mundo (`CartBarrier`) |
+| H2-2 obras | Prévia da rampa e da ponte com o custo antes de confirmar | Cubos claros (aterro, tabuleiro) e avermelhados (corte) no cursor, custo e recusa na linha de mensagem da ferramenta |
+| H2-2 frente de obra | Painel: quem vai, o que leva, a lista de obras | Nada: a frente sai sozinha (a cada 30 s) quando há carroça livre, 2 a 4 moradores livres, material e comida; o diário diz o que falta |
+| H2-2 entrega | Estado da caravana na janela do vizinho | Linha "Caravana a caminho / Caminho bloqueado / Emboscada" e botões "Chamar de volta" e "Ver carroça" |
 | H4-1 cavernas | Sobreposição de luz junto às camadas de corte (claro e escuro do nível visível) | Nada; a regra existe (`DeepLight.IsLit`) |
 | H4-1 cavernas | Janela de conhecimento achado (o que cada tábua libera) | Uma linha no diário ao chegar cada tábua: "Tábua do lampião no estoque: libera …" |
 | H4-1 cavernas | Ficha do aldeão: vela (quanto resta) e o estado "No escuro" | Só o pensamento "No escuro" (−5) na lista de pensamentos; a vela não aparece |
@@ -103,6 +108,11 @@ Dito pelo Felipe em 19/12: o marco caído está bom; a fogueira não leva chama 
 | EXTRA-1 fauna | Cervo macho com galhada e fêmea sem (macho maior no outono), filhotes de coelho na primavera, javali macho, filhote de urso | Sem diferença à vista; o sexo só na ficha do bicho e a ursa com filhote numa linha da ficha |
 | EXTRA-1 lobo de guarda | Coleira de couro, filhote | Lobo como o selvagem, filhote em tamanho de adulto |
 | H2-1 posto | Carroça carregada e vazia | A carroça de hoje; a caixa fica verde-musgo quando leva carga |
+| H2-2 carroça | Carroça (vazia, carregada, com arreio), condutor puxando, peça colocada na vila (2 × 1) | A carroça em cubos de sempre, estacionada perto do estandarte (não é peça); arreio: faixa vermelha na frente; o condutor anda ao lado como aldeão comum |
+| H2-2 ponte | Tabuleiro e estaca de ponte | Blocos lisos novos `BridgeDeck` (tábua) e `BridgePile` (tora escura) |
+| H2-2 trilha | Trilha pisada | Bloco liso `Trail`, terra um tom mais clara |
+| H2-2 itens | Ícones da carroça e do arreio | Ícone da mão (o do carrinho) recolorido |
+| H2-2 marca | "Falta rampa" e "falta ponte" no mundo | Estaca de pedra (ou de madeira com tábua) com placa vermelha |
 | H2-1 posto | Ícones de "Não trazer" e da carroça na tela | Cadeado e bolsa, que já existiam |
 | H4-1 blocos | Cristal (3 tons, facetado, brilha), cogumelo luminoso, ninho, tijolo antigo com musgo, porta de pedra (selada e aberta), arca antiga | Blocos lisos com cor própria: cristal azul-claro, cogumelo luminoso verde-água (bloco inteiro, atravessável), ninho terra escura, tijolo escuro esverdeado, porta cinza, arca marrom; o brilho do cristal e do cogumelo são cubinhos acesos que sobem (`Client/DeepCaveRenderSystem.cs`) |
 | H4-1 peças | Lampião de cristal, pedestal com relíquia (5 aparências), sino de prata, lente na balista | Lampião: modelo do poste de luz; pedestal e sino: baú de pedra; a relíquia exposta não aparece em cima |

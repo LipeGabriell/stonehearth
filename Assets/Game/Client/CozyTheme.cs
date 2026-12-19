@@ -219,6 +219,8 @@ namespace Hearth.Client
                 Hearth.Voxels.Construction.Item.GoldBar => ("icons/ore", Hex(0xECBE42)),
                 Hearth.Voxels.Construction.Item.SilverBell => ("icons/award", Hex(0xD6DEE8)),
                 Hearth.Voxels.Construction.Item.Jewel => ("icons/crown", Hex(0xF0C850)),
+                Hearth.Voxels.Construction.Item.Cart => ("icons/hand", Hex(0x966840)), // PROVISÓRIO: ícone próprio da carroça
+                Hearth.Voxels.Construction.Item.Harness => ("icons/hand", Hex(0x7A5638)), // PROVISÓRIO
                 Hearth.Voxels.Construction.Item.Snare => ("icons/hand", Hex(0x8A6848)),
                 Hearth.Voxels.Construction.Item.Bow => ("icons/hand", Hex(0x8F6942)),
                 Hearth.Voxels.Construction.Item.Shield => ("icons/hand", Hex(0x788096)),

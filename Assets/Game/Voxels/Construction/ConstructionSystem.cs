@@ -241,7 +241,7 @@ namespace Hearth.Voxels.Construction
                 if (task.Block != BlockIds.Air && Colony.CostOf(task.Block, out Item cost) && !credit.TryUse(cost))
                 {
                     stock.Add(cost, -1);
-                    credit.Paid(cost);
+                    credit.Paid(cost, Colony.BlocksPerUnit(task.Block));
                 }
                 if (task.Block == BlockIds.Air && site.Refund && Colony.CostOf(BlockAt(task.Voxel), out Item back) && credit.GiveBack(back))
                     stock.Add(back, 1); // return recovered material

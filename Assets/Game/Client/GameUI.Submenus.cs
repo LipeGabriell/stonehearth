@@ -378,6 +378,8 @@ namespace Hearth.Client
             Add("fechar", "Fechar", "icons/parede", Tool.CloseOpening, "Clique numa porta ou janela: a parede fecha");
             list.Add(null);
             Add("estrada", "Estrada", "icons/estrada", Tool.Road, "Arraste: chão de cascalho");
+            Add("rampa", "Rampa", "icons/estrada", Tool.Ramp, "Clique no pé e no topo do desnível");
+            Add("ponte", "Ponte", "icons/estrada", Tool.Bridge, "Clique numa margem e na outra");
             Add("escada", "Escada de mão", "icons/escada", Tool.Ladder, "Clique na parede ou no barranco", null, KeyBindings.Label(GameAction.Ladder));
             list.Add(null);
             Add("blocos", "Blocos", "icons/bloco", Tool.Blocks, "Cliques marcam blocos; Ctrl+Z desfaz; Enter manda");

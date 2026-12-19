@@ -681,19 +681,15 @@ namespace Hearth.Client
                 if (attack) deals.Add(RescueCart(visit.Cell));
                 deals.Add(Cozy.Button("Ver visitantes", () => ShowOutpostLocation(visit.Cell), Cozy.CreamDark, 11f));
             }
-            if (t.DeliveryAt > 0)
+            if (t.OnRoad)
             {
-                double remaining = System.Math.Max(0, t.DeliveryAt - Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Seconds);
+                // H2-2: a carroça da entrega anda com um condutor; o estado é o do grupo dela.
                 if (t.AmbushUntil > 0)
                     deals.Add(Line("Emboscada", $"Orc · {math.ceil(t.Fight.Health)} PV · envie combatentes", Cozy.Telha));
                 else if (t.RoadBlocked)
-                {
-                    double left = System.Math.Max(0, Trade.BlockedPatience - (Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Seconds - t.BlockedSince));
-                    deals.Add(Line("Caminho bloqueado", $"Volta em {left / WorldTime.DayLength * 24:0} h", Cozy.Telha));
-                    if (t.OnRoad) deals.Add(Cozy.Button("Chamar de volta", () => { if (Trade.RecallCart(Em, town)) RenderWindow(); }, Cozy.CreamDark, 11f));
-                }
-                else deals.Add(Line("Caravana a caminho", $"{ItemCatalog.CountName(t.RequestItem, t.RequestCount)} · {remaining / WorldTime.DayLength:0.0} d · {t.RequestReward} moedas", Cozy.Broto));
-                if (t.OnRoad)
+                    deals.Add(Line("Caminho bloqueado", "A carroça espera e volta em até 1 dia", Cozy.Telha));
+                else deals.Add(Line("Caravana a caminho", $"{ItemCatalog.CountName(t.RequestItem, t.RequestCount)} · {t.RequestReward} moedas", Cozy.Broto));
+                deals.Add(Cozy.Button("Chamar de volta", () => { if (Trade.RecallCart(Em, town)) RenderWindow(); }, Cozy.CreamDark, 11f));
                 {
                     int3 location = t.CartCell;
                     if (t.AmbushUntil > 0) deals.Add(RescueCart(location));

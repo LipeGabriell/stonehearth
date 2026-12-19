@@ -3538,7 +3538,7 @@ namespace Hearth.Village
                 if (c.Item != task.Item || c.Count <= 0) { Next(v, ref task, 0); return; }
                 SetCarried(v, c.Item, c.Count - 1);
                 BuildCredit credit = BuildCredit.Of(em);
-                credit.Paid(task.Item);
+                credit.Paid(task.Item, Colony.BlocksPerUnit(task.Block));
                 BuildCredit.Save(em, credit);
             }
             else if (task.Kind == TaskKind.Build && task.Block != BlockIds.Air && Colony.CostOf(task.Block, out Item material))

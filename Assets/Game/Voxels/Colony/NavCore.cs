@@ -152,7 +152,9 @@ namespace Hearth.Village
 
         public static float FloorFactor(ushort floor) => floor switch
         {
-            BlockIds.Road or BlockIds.StoneBrick or BlockIds.StoneBrickDark or BlockIds.SandstoneBrick or BlockIds.ClayBrick or BlockIds.Planks => FastestFloor,
+            BlockIds.Road or BlockIds.StoneBrick or BlockIds.StoneBrickDark or BlockIds.SandstoneBrick or BlockIds.ClayBrick or BlockIds.Planks or BlockIds.BridgeDeck => FastestFloor,
+            // Trilha pisada (H2-2): metade do ganho da estrada (CartRules.TrailFloor).
+            BlockIds.Trail => (1f + FastestFloor) * 0.5f,
             BlockIds.Sand or BlockIds.SandDark or BlockIds.Farmland => 1.2f,
             _ => 1f,
         };

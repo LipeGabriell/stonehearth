@@ -15,6 +15,8 @@ namespace Hearth.Village
         OrcCamp,
         Outpost,
         Encounter,
+        /// <summary>Uma frente de obra trabalhando fora da vila (H2-2), enquanto dura.</summary>
+        Works,
     }
 
     /// <summary>
@@ -70,6 +72,7 @@ namespace Hearth.Village
             AnchorKind.OrcCamp => OrcCampRadius,
             AnchorKind.Outpost => OutpostRadius,
             AnchorKind.Encounter => EncounterRadius,
+            AnchorKind.Works => EncounterRadius,
             _ => 0,
         };
     }

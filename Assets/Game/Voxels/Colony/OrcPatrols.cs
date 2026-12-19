@@ -577,7 +577,7 @@ namespace Hearth.Village
         }
 
         /// <summary>Works, roads and outposts within the territory the patrol may look at (once each).
-        /// Roads: none built yet (H2-2) — they go here when there are.</summary>
+        /// Roads, ramps and bridges marked outside the village (H2-2: RoadWork, feitas ou não) contam como obra.</summary>
         void Works(in OrcCamp camp)
         {
             EntityManager em = EntityManager;
@@ -595,6 +595,10 @@ namespace Hearth.Village
             using (var posts = q.ToComponentDataArray<Outpost>(Allocator.Temp))
                 foreach (Outpost post in posts)
                     if (math.distance((float2)post.Site.xz, camp.Location) <= reach) _works.Add(post.Site);
+            using (var q = em.CreateEntityQuery(typeof(RoadWork)))
+            using (var roads = q.ToComponentDataArray<RoadWork>(Allocator.Temp))
+                foreach (RoadWork road in roads)
+                    if (math.distance((float2)road.Stand.xz, camp.Location) <= reach) _works.Add(road.Stand);
         }
 
         bool Known(Entity pe, int3 cell)

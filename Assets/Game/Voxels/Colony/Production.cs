@@ -171,6 +171,9 @@ namespace Hearth.Village
             new RecipeDef { Name = "Lente de cristal", Profession = Profession.SiegeEngineer, Station = PartKind.Workbench, In1 = Item.Crystal, N1 = 2, In2 = Item.IronBar, N2 = 1, Out = Item.CrystalLens, OutCount = 1, Seconds = 16f, Knowledge = Knowledge.Lens },
             new RecipeDef { Name = "Sino de prata", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.SilverBar, N1 = 4, In2 = Item.Log, N2 = 2, Out = Item.SilverBell, OutCount = 1, Seconds = 20f, Forged = true, Knowledge = Knowledge.Bell },
             new RecipeDef { Name = "Joia de ouro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.GoldBar, N1 = 2, Out = Item.Jewel, OutCount = 1, Seconds = 16f, Forged = true, Knowledge = Knowledge.Crown },
+            // H2-2: a carroça é do Engenheiro (hoje o engenheiro de cerco, até a H2-6); o arreio, do Curtidor.
+            new RecipeDef { Name = "Carroça", Profession = Profession.SiegeEngineer, Station = PartKind.Workbench, In1 = Item.Log, N1 = CartRules.CartLogs, In2 = Item.IronBar, N2 = CartRules.CartIron, Out = Item.Cart, OutCount = 1, Seconds = CartRules.CartCraftSeconds },
+            new RecipeDef { Name = "Arreio", Profession = Profession.Tanner, Station = PartKind.Workbench, In1 = Item.Leather, N1 = CartRules.HarnessLeather, Out = Item.Harness, OutCount = 1, Seconds = CartRules.HarnessCraftSeconds },
         };
 
         /// <summary>Is a recipe made in this village (an origin's own recipe only in that origin's)?</summary>

@@ -119,7 +119,11 @@ namespace Hearth.Client
                 row.Add(b);
             }
             Add(row);
-            if (a.Yoke != Entity.Null && Em.Exists(a.Yoke) && Em.HasComponent<Villager>(a.Yoke))
+            Entity cart = a.Use == OxUse.Cart ? Carts.OxCart(Em, ox) : Entity.Null;
+            if (cart != Entity.Null)
+                Add(Cozy.Txt($"Atrelado à carroça {Em.GetComponentData<Cart>(cart).Id}" +
+                    (a.Yoke != Entity.Null && Em.Exists(a.Yoke) && Em.HasComponent<Villager>(a.Yoke) ? $", com {Em.GetComponentData<Villager>(a.Yoke).Name}" : ""), 13f, Cozy.Creme));
+            else if (a.Yoke != Entity.Null && Em.Exists(a.Yoke) && Em.HasComponent<Villager>(a.Yoke))
                 Add(Cozy.Txt($"No arado com {Em.GetComponentData<Villager>(a.Yoke).Name}", 13f, Cozy.Creme));
         }
 

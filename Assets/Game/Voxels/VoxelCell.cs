@@ -91,7 +91,6 @@ namespace Hearth.Voxels
         public const ushort Thatch = 42;
         /// <summary>Whitewashed plaster between dark beams: timber-framed walls (enxaimel).</summary>
         public const ushort Plaster = 43;
-
         // H4-1 · cavernas profundas.
         /// <summary>Cristal: em aglomerados nos salões profundos; brilha; só a picareta de ferro o tira.</summary>
         public const ushort Crystal = 44;
@@ -106,7 +105,15 @@ namespace Hearth.Voxels
         /// <summary>A arca antiga de uma ruína: uma relíquia e talvez uma tábua.</summary>
         public const ushort AncientChest = 49;
 
-        public const int Count = 50;
+        /// <summary>Trilha pisada (H2-2): terra batida, um tom mais claro que a terra; a grama que muito
+        /// passo gastou. Volta a ser grama sem uso.</summary>
+        public const ushort Trail = 50;
+        /// <summary>Tabuleiro de ponte (H2-2): tábuas por onde a carroça passa como em estrada.</summary>
+        public const ushort BridgeDeck = 51;
+        /// <summary>Estaca de ponte (H2-2): tora fincada do tabuleiro até o fundo.</summary>
+        public const ushort BridgePile = 52;
+
+        public const int Count = 53;
 
         public static bool IsOre(ushort block) => block >= Coal && block <= Silver;
 

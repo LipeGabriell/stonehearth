@@ -171,6 +171,10 @@ namespace Hearth.Voxels.Construction
         SilverBell = 117,
         /// <summary>Joia de ouro (pede a sexta tábua): vale 60 moedas.</summary>
         Jewel = 118,
+        /// <summary>A carroça (H2-2): sai do estoque e fica estacionada na vila; leva 24 pilhas.</summary>
+        Cart = 119,
+        /// <summary>O arreio do curtidor (H2-2): numa carroça, ela leva 32 pilhas.</summary>
+        Harness = 120,
         Kiln = 99,
         Anvil = 98,
         Forge = 97,
@@ -224,7 +228,7 @@ namespace Hearth.Voxels.Construction
         }
 
         /// <summary>A whole unit went into a block: the rest of it is credit.</summary>
-        public void Paid(Item item) => Set(item, Get(item) + BlocksPerResource - 1);
+        public void Paid(Item item, int blocks = BlocksPerResource) => Set(item, Get(item) + blocks - 1);
 
         /// <summary>How many units so many blocks take.</summary>
         public static int Resources(int blocks) => (blocks + BlocksPerResource - 1) / BlocksPerResource;
@@ -354,7 +358,7 @@ namespace Hearth.Voxels.Construction
     public static class ItemCatalog
     {
         /// <summary>The last item of the enum: move it when an item is added at the end.</summary>
-        public const Item Last = Item.Jewel;
+        public const Item Last = Item.Harness;
         public const int Count = (int)Last + 1;
         // Slot 1 is reserved for planks in legacy saves.
         public static bool IsDefined(Item item) => (int)item < Count && (int)item != 1;
@@ -486,6 +490,8 @@ namespace Hearth.Voxels.Construction
             Item.GoldBar => "Barra de ouro",
             Item.SilverBell => "Sino de prata",
             Item.Jewel => "Joia de ouro",
+            Item.Cart => "Carroça",
+            Item.Harness => "Arreio",
             _ => Missing(item, "?", "nome"),
         };
 
@@ -563,6 +569,8 @@ namespace Hearth.Voxels.Construction
                 Item.GoldBar => count == 1 ? "barra de ouro" : "barras de ouro",
                 Item.SilverBell => count == 1 ? "sino de prata" : "sinos de prata",
                 Item.Jewel => count == 1 ? "joia de ouro" : "joias de ouro",
+                Item.Cart => count == 1 ? "carroça" : "carroças",
+                Item.Harness => count == 1 ? "arreio" : "arreios",
                 _ => PluralName(item, count),
             };
             return $"{count} {noun}";
@@ -694,6 +702,8 @@ namespace Hearth.Voxels.Construction
             Item.GoldBar => new UnityEngine.Color32(236, 190, 66, 255),
             Item.SilverBell => new UnityEngine.Color32(214, 222, 232, 255),
             Item.Jewel => new UnityEngine.Color32(240, 200, 80, 255),
+            Item.Cart => new UnityEngine.Color32(150, 104, 64, 255),
+            Item.Harness => new UnityEngine.Color32(122, 86, 56, 255),
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => new UnityEngine.Color32(120, 128, 140, 255),
             _ => Missing(item, new UnityEngine.Color32(255, 0, 255, 255), "cor"),
         };
@@ -807,6 +817,8 @@ namespace Hearth.Voxels.Construction
             Item.GoldBar => 38,
             Item.SilverBell => 120,
             Item.Jewel => 60,
+            Item.Cart => 60,
+            Item.Harness => 25,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => 25,
             _ => Missing(item, 1, "valor"),
         };
@@ -880,6 +892,7 @@ namespace Hearth.Voxels.Construction
             Item.Plough => 1,
             Item.CrystalLamp or Item.Pedestal or Item.SilverBell or Item.Relic or Item.Tablet or Item.StoneHeart or Item.CrystalLens => 1,
             Item.SilverBar or Item.GoldBar => 4,
+            Item.Cart or Item.Harness => 1,
             _ => 10,
         };
     }
@@ -941,6 +954,8 @@ namespace Hearth.Voxels.Construction
                 case BlockIds.RoofTiles: // wooden shingles
                 case BlockIds.DarkWood:
                 case BlockIds.Ladder:
+                case BlockIds.BridgeDeck:
+                case BlockIds.BridgePile:
                     item = Item.Log;
                     return true;
                 case BlockIds.StoneBrick:
@@ -971,5 +986,23 @@ namespace Hearth.Voxels.Construction
                     return false;
             }
         }
+
+        /// <summary>Blocos que uma unidade do material assenta: 24 em geral (BuildCredit); a ponte
+        /// (H2-2) custa 1 tora a cada 2 blocos de tabuleiro e 1 por estaca (uma estaca tem até
+        /// CartRules.PileBlocks blocos).</summary>
+        public static int BlocksPerUnit(ushort block) => block switch
+        {
+            BlockIds.BridgeDeck => Hearth.Voxels.Construction.BridgeCost.DeckPerLog,
+            BlockIds.BridgePile => Hearth.Voxels.Construction.BridgeCost.PileBlocks,
+            _ => BuildCredit.BlocksPerResource,
+        };
+    }
+
+    /// <summary>O custo da ponte (H2-2), aqui porque a obra é que o cobra.</summary>
+    public static class BridgeCost
+    {
+        public const int DeckPerLog = 2;
+        /// <summary>Blocos de estaca que uma tora faz (uma estaca do tabuleiro até o fundo).</summary>
+        public const int PileBlocks = 4;
     }
 }

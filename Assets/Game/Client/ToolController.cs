@@ -75,6 +75,10 @@ namespace Hearth.Client
         AimEngine,
         /// <summary>H2-1: the outpost's marker in hand: click where the post goes (or where a taken marker moves).</summary>
         OutpostMarker,
+        /// <summary>H2-2: clique no pé e no topo de um desnível: uma rampa de carroça entre eles.</summary>
+        Ramp,
+        /// <summary>H2-2: clique numa margem e na outra: uma ponte de tábuas entre elas.</summary>
+        Bridge,
     }
 
     /// <summary>
@@ -227,6 +231,8 @@ namespace Hearth.Client
             Tool.Ladder => "Clique num paredão, ou na beirada de cima, para pôr uma escada.",
             Tool.Banner => "Clique em chão firme para fundar a vila.",
             Tool.Road => "Arraste no chão para abrir uma estrada de cascalho (1 pedra por bloco). Anda-se mais rápido nela.",
+            Tool.Ramp => "Clique no pé do desnível e depois no topo.",
+            Tool.Bridge => "Clique numa margem e depois na outra.",
             Tool.AimEngine => "Clique no chão, dentro do alcance, para marcar o alvo da catapulta.",
             Tool.PlantTree => "Clique no chão para marcar onde plantar uma muda (um fazendeiro experiente planta).",
             Tool.Blueprint => "Clique no chão para construir a planta. R gira.",
@@ -305,7 +311,7 @@ namespace Hearth.Client
             if ((!typing && k.escapeKey.wasPressedThisFrame) || (m.rightButton.wasReleasedThisFrame && !CameraRig.RightDragEnded && !GameUI.PointerOverUI))
             {
                 // A wall being drawn ends first (the tool stays in hand for the next one).
-                if (Current == Tool.Wall && _wallStart.HasValue) _wallStart = null;
+                if ((Current == Tool.Wall || Current == Tool.Ramp || Current == Tool.Bridge) && _wallStart.HasValue) _wallStart = null;
                 else if (Current != Tool.Select) SetTool(Tool.Select);
                 else ColonyRenderSystem.Selected = Entity.Null;
             }
@@ -497,6 +503,13 @@ namespace Hearth.Client
                         Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
                     }
                     cells.Dispose();
+                    break;
+                }
+                case Tool.Ramp:
+                case Tool.Bridge:
+                {
+                    if (_hover.Normal.y != 1) return;
+                    RoadWorkTool(m, feet, overUi);
                     break;
                 }
                 case Tool.Wall:
@@ -1525,6 +1538,15 @@ namespace Hearth.Client
                 }
                 case Tool.Road:
                 {
+                    // Fora de qualquer assentamento a estrada é obra de uma frente de obra (H2-2).
+                    TravelSystem travel = World.DefaultGameObjectInjectionWorld?.GetExistingSystemManaged<TravelSystem>();
+                    var cells = new System.Collections.Generic.List<PlannedVoxel>();
+                    if (travel != null && travel.PlanRoad(min, max, cells, out _) && !RoadWorks.Owned(em, cells))
+                    {
+                        bool ok = RoadWorks.Mark(em, RoadWorkKind.Road, min, max, cells, travel.StandNear(min), out _, out string why);
+                        Message = ok ? "Estrada marcada fora da vila: vai uma frente de obra." : "Não dá para abrir estrada aqui: " + why;
+                        break;
+                    }
                     PlanCheck check = ConstructionApi.SubmitRoad(em, min, max, out _);
                     Message = check.Ok ? "Estrada marcada." : "Não dá para abrir estrada aqui: " + check;
                     break;
@@ -1873,6 +1895,44 @@ namespace Hearth.Client
             bool ok = History.Undo(Em);
             Message = ok ? "Alteração desfeita." : "Nada para desfazer.";
             if (ok) GameUI.Instance?.AfterDraftUndo();
+        }
+
+        readonly System.Collections.Generic.List<PlannedVoxel> _workCells = new System.Collections.Generic.List<PlannedVoxel>();
+
+        /// <summary>
+        /// Rampa e ponte (H2-2): o primeiro clique marca o pé (ou uma margem), o segundo o topo (ou a
+        /// outra margem). Entre os dois, a prévia da obra (os blocos a cortar e a pôr) e o custo; a
+        /// ponte recusada (vão, níveis) diz o motivo no cursor.
+        /// </summary>
+        void RoadWorkTool(Mouse m, int3 feet, bool overUi)
+        {
+            TravelSystem travel = World.DefaultGameObjectInjectionWorld?.GetExistingSystemManaged<TravelSystem>();
+            if (travel == null) return;
+            if (!_wallStart.HasValue)
+            {
+                DrawRect(feet - new int3(0, 1, 0), feet - new int3(0, 1, 0));
+                Message = Current == Tool.Ramp ? "Clique no pé do desnível." : "Clique numa margem.";
+                if (m.leftButton.wasPressedThisFrame && !overUi) _wallStart = feet;
+                return;
+            }
+            int3 a = _wallStart.Value;
+            bool ramp = Current == Tool.Ramp;
+            bool ok = ramp ? travel.PlanRamp(a, feet, _workCells, out string why) : travel.PlanBridge(a, feet, _workCells, out why);
+            foreach (PlannedVoxel v in _workCells)
+                Cubes.Draw(Matrix4x4.TRS(new Vector3(v.Voxel.x + 0.5f, v.Voxel.y + 0.5f, v.Voxel.z + 0.5f), Quaternion.identity, Vector3.one * 1.03f),
+                    v.Block == BlockIds.Air ? new Color(0.9f, 0.4f, 0.3f, 0.35f) : new Color(0.9f, 0.75f, 0.4f, 0.5f), false);
+            PlanCost cost = RoadWorks.Cost(_workCells);
+            cost.Have(Colony.Stock(Em));
+            Message = ok ? (cost.Lines.Count > 0 ? cost.Describe() : "sem custo") + (RoadWorks.Owned(Em, _workCells) ? "" : " · fora da vila: frente de obra")
+                : "Não dá: " + why;
+            if (!m.leftButton.wasPressedThisFrame || overUi) return;
+            if (!ok) { Sounds.Ui("error", 0.45f); return; }
+            History.Begin(Em);
+            bool marked = RoadWorks.Mark(Em, ramp ? RoadWorkKind.Ramp : RoadWorkKind.Bridge, a, feet, _workCells, travel.StandNear(a), out _, out string fail);
+            History.End(Em);
+            Message = marked ? (ramp ? "Rampa marcada." : "Ponte marcada.") : "Não dá: " + fail;
+            Sounds.Ui(marked ? "confirm" : "error", 0.45f);
+            _wallStart = null;
         }
 
         PlanCheck AsPlan(System.Func<PlanCheck> submit)
