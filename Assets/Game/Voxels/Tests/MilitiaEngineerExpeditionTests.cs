@@ -49,6 +49,7 @@ namespace Hearth.Voxels.Tests
                 Colony.SetClock(Em, new ColonyClock { FixedDeltaTime = Dt, TimeScale = 1f });
                 Em.AddComponentData(colony, new ColonyRules { VillagersDoTheWork = true });
                 Em.AddComponentData(colony, new ColonyBanner { Cell = Banner });
+                Defense.SetRules(Em, new DefenseRules { Difficulty = Difficulty.Peaceful }); // sem acampamento: só os orcs do teste
                 for (int sx = 1; sx <= 2; sx++) VoxelWorldBootstrap.RequestLoad(Em, new int3(sx, -8, 1));
                 Tick();
                 for (int x = HallMin.x; x <= HallMax.x; x++)

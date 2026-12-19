@@ -190,6 +190,13 @@ namespace Hearth.Client
                 gear.TwoHanded = true;
                 gear.Back = "villager/back_quiver";
             }
+            // H2-6: a arma de milícia na mão (provisório: a lança usa a espada do guarda).
+            if (!trader && em.HasComponent<Hearth.Village.Militiaman>(v))
+            {
+                Hearth.Village.MilitiaWeapon w = em.GetComponentData<Hearth.Village.Militiaman>(v).Weapon;
+                if (w == Hearth.Village.MilitiaWeapon.Spear) gear.MainHand = "villager/tool_sword";
+                else if (w == Hearth.Village.MilitiaWeapon.Sling) gear.MainHand = "villager/tool_sling";
+            }
             if (em.HasComponent<Equipment>(v))
             {
                 Equipment worn = em.GetComponentData<Equipment>(v);

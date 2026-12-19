@@ -69,6 +69,11 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | H4-2 alquimia | Ficha do aldeão: efeito ativo com o tempo que resta, "Dar poção" | Uma faixa na aba Agora: o efeito com as horas que restam, a ressaca, a dose que leva, e um botão "Dar …" por poção no estoque (dica: o que ela dá) |
 | H4-2 alquimia | Janela de grupo: poções levadas (uma linha por poção, com a quantidade) | Nada: o grupo não tem janela de carga; só os lutadores levam a cura pela regra (vale também no encontro e no ataque ao acampamento) |
 | H4-2 adubo | Marcar canteiro para o adubo | Botão "Adubar: sim/não" e "N de M adubados" na janela do campo |
+| H2-6 milícia | Ficha do morador: marca Milícia | Botão "Milícia" / "Na milícia" nas ações da ficha (dica com o motivo quando não pode) |
+| H2-6 milícia | Painel de defesa: milicianos (marcados / armados / sem arma), armas nos suportes por tipo, Convocar ou Dispensar, horas convocada | Uma linha por assentamento na faixa de Defesa, com chips e o botão (apagado com o motivo) |
+| H2-6 milícia | Suporte: o que guarda | Nada: a ficha da peça é a genérica (o número aparece só na linha da Defesa) |
+| H2-6 engenheiro | Motivo de bloqueio no contorno da peça ("precisa de um Engenheiro") | Só na ficha da máquina (estado no topo) |
+| H2-6 expedição | Janela de expedição: as 8 direções com o que se conhece, lista de moradores com o que cada ofício traz, provisões × estoque, dia de retorno, Partir apagado com o motivo | O compasso do Mapa (Cidade › Mapa) manda o cartógrafo; "Ir na expedição" na ficha marca os acompanhantes (dica com o que o ofício traz); "Partir em expedição (+N)" na ficha do cartógrafo; o motivo de não partir (comida que falta) sai na mensagem |
 | H2-4 posto atacado | Escolha de quem vai no reforço e na retomada (lista dos lutadores com vida, arma e o motivo de quem não pode) | Na ficha do posto (janela Postos): um botão "Mandar reforço" (posto de pé) ou "Retomar" (posto tomado) que manda todos os lutadores de fora do posto em condição; quem não pode aparece com o motivo na dica do botão; a chave "Ficam como moradores" ao lado de Retomar |
 | H2-4 posto atacado | Botões "Ir ao local" e "Mandar reforço" dentro do aviso de ataque | O aviso vai ao diário com pausa e com o lugar (clicar leva a câmera); "Mandar reforço" fica na janela Postos |
 | H2-4 posto atacado | Estado do posto em uma palavra no cartão (em paz, descoberto, sob ataque, tomado há N dias) e "esvaziam em N dias" | Chip no cartão da janela Postos e na ficha, com as palavras da especificação (sem mockup próprio) |
@@ -131,6 +136,9 @@ Dito pelo Felipe em 19/12: o marco caído está bom; a fogueira não leva chama 
 | H4-2 alquimia | Almofariz, frasco vazio e cheio em sete cores | Silhuetas existentes recoloridas (mão, bolsa, coração) |
 | H4-2 alquimia | Pose de trabalho na bancada, gesto de beber (3 s) | A pose de oficina de sempre; o gesto de comer |
 | H4-2 alquimia | Marca de quem está sob efeito | Dois cubinhos acesos da cor da poção subindo (`Client/AlchemyRenderSystem.cs`) |
+| H2-6 milícia | Lança de milícia (item e na mão), golpe de lança (estocada) | Ícone das espadas recolorido; na mão, a espada do guarda com a pose dele (a funda usa o modelo de antes) |
+| H2-6 milícia | Suporte de armas vazio e com 1 a 4 armas | Modelo do boneco de treino |
+| H2-6 expedição | Trouxa de viagem nas costas | Nada (a própria spec aceita) |
 | H2-4 posto atacado | Poste dos orcs no lugar do marco (posto tomado) | Estaca de tora com um bloco escuro em cima, ao lado do marco caído (`OutpostRenderSystem.DrawOrcPole`) |
 
 ## Para olhar com calma
