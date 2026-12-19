@@ -118,37 +118,52 @@ def orc_totem():
 
 
 def orc_fire():
-    """A big fire in a ring of stones, a spit across it."""
+    """A big fire pit: a ring of stones, thick logs leaning together over a bed of embers. No flame
+    in the model: the fire itself is drawn by the game's cube particles, at night."""
     m = Model("orc_fire")
-    for (x, z) in ((-6, -2), (-6, 1), (5, -2), (5, 1), (-2, -6), (1, -6), (-2, 5), (1, 5), (-5, -5), (4, -5), (-5, 4), (4, 4)):
-        m.box(x, 0, z, x + 1, 1, z + 1, "STONE_DARK" if (x + z) % 2 else "STONE")
-    m.box(-4, 0, -1, 3, 1, 0, "CHARCOAL"); m.box(-1, 0, -4, 0, 1, 3, "WOOD_DEEP")
-    m.box(-3, 2, -3, 2, 3, 2, "FLAME_3"); m.box(-2, 4, -2, 1, 6, 1, "FLAME_2"); m.box(-1, 7, -1, 0, 9, 0, "FLAME_1")
-    m.box(-3, 4, 1, -3, 5, 1, "FLAME_3"); m.box(2, 4, -2, 2, 6, -2, "FLAME_2")
-    for x in (-8, 7):
-        m.box(x, 0, -1, x, 11, 0, "WOOD_DARK")
-    m.box(-8, 12, -1, 7, 12, 0, "WOOD")
-    m.box(-2, 11, -1, 1, 11, 0, "CRUST_DARK")
+    for (x, z) in ((-7, -2), (-7, 1), (5, -2), (5, 1), (-2, -7), (1, -7), (-2, 5), (1, 5), (-6, -6), (4, -6), (-6, 4), (4, 4)):
+        m.box(x, 0, z, x + 2, 2, z + 2, "STONE_DARK" if (x + z) % 2 else "STONE")
+        m.box(x, 3, z, x + 1, 3, z + 1, "STONE_LIGHT" if (x * z) % 3 == 0 else "STONE")
+    m.box(-4, 0, -4, 3, 0, 3, "CHARCOAL")                           # the bed of ash
+    m.box(-2, 1, -2, 1, 1, 1, "ASH"); m.box(-1, 1, -1, 0, 1, 0, "FLAME_3"); m.set(-2, 1, 1, "FLAME_3"); m.set(1, 1, -2, "FLAME_2")
+    for (dx, dz) in ((1, 0), (-1, 0), (0, 1), (0, -1)):             # four thick logs leaning to the middle
+        for k in range(5):
+            x0 = dx * (4 - k) - (1 if dx <= 0 else 0) + (0 if dx else -1)
+            z0 = dz * (4 - k) - (1 if dz <= 0 else 0) + (0 if dz else -1)
+            tone = "WOOD_DEEP" if k % 2 else "CHARCOAL" if k == 4 else "WOOD_DARK"
+            m.box(x0, 1 + k * 2, z0, x0 + 1, 2 + k * 2, z0 + 1, tone)
     m.set_pivot(0, 0, 0)
     return m
 
 
 def orc_store(piles=2):
-    """Where the loot goes: a hide stretched over two poles, crates and sacks under it."""
+    """Where the loot goes: stitched hides slung low over crossed poles, open at the front, the
+    crates and sacks under it."""
     m = Model(f"orc_store_{piles}")
-    for (x, z, h) in ((-9, -8, 16), (8, -8, 16), (-9, 7, 11), (8, 7, 11)):
+    for (x, z, h) in ((-10, -9, 17), (8, -9, 17), (-10, 8, 6), (8, 8, 6)):
         m.box(x, 0, z, x + 1, h, z + 1, "WOOD_DEEP")
-    for z in range(-9, 9):                                        # the hide, sloping back
-        y = 16 - int((z + 9) * 5 / 17)
-        m.box(-10, y + 1, z, 10, y + 1, z, "LEATHER" if (z // 3) % 2 else "LEATHER_SHADE")
+    m.box(-10, 18, -9, -9, 21, -8, "WOOD_DEEP"); m.box(8, 18, -9, 9, 20, -8, "WOOD_DEEP")       # pole tips above the hide
+    for z in range(-10, 11):                                         # the hide, falling to the back in big patches
+        y = 17 - int((z + 10) * 11 / 20)
+        for x0 in range(-11, 11, 6):
+            patch = ((x0 + 11) // 6 + (z + 10) // 7) % 3
+            m.box(x0, y + 1, z, min(x0 + 5, 10), y + 1, z, ("LEATHER", "LEATHER_SHADE", "FUR")[patch])
+    for x0 in (-5, 1, 7):                                            # the seams
+        for z in range(-10, 11, 2):
+            y = 17 - int((z + 10) * 11 / 20)
+            m.set(x0, y + 1, z, "STRAP_DARK")
+    for x in (-11, 10):                                              # ragged flaps down the sides
+        for z in range(-6, 9, 4):
+            y = 17 - int((z + 10) * 11 / 20)
+            m.box(x, y - 2 - (z % 3), z, x, y, z + 2, "LEATHER_SHADE")
     if piles >= 1:
-        m.box(-7, 0, -5, -1, 5, 1, "WOOD_DARK"); m.box(-7, 5, -5, -1, 5, 1, "WOOD"); m.box(-7, 2, -5, -1, 2, -5, "IRON_DARK")
-        m.box(1, 0, -4, 6, 4, 0, "SACK"); m.box(2, 5, -3, 5, 5, -1, "SACK_SHADE")
+        m.box(-7, 0, -6, -1, 5, 0, "WOOD_DARK"); m.box(-7, 5, -6, -1, 5, 0, "WOOD"); m.box(-7, 2, -6, -1, 2, -6, "IRON_DARK")
+        m.box(1, 0, -5, 6, 4, -1, "SACK"); m.box(2, 5, -4, 5, 5, -2, "SACK_SHADE")
     if piles >= 2:
-        m.box(-6, 6, -4, -2, 9, 0, "WOOD"); m.box(-6, 9, -4, -2, 9, 0, "WOOD_LIGHT")
-        m.box(0, 0, 2, 6, 3, 6, "WOOD_DARK"); m.box(1, 4, 3, 5, 5, 5, "SACK")
+        m.box(-6, 6, -5, -2, 9, -1, "WOOD"); m.box(-6, 9, -5, -2, 9, -1, "WOOD_LIGHT")
+        m.box(0, 0, 1, 6, 3, 5, "WOOD_DARK"); m.box(1, 4, 2, 5, 5, 4, "SACK")
     m.set_pivot(0, 0, 0)
-    return m
+    return _turned(m)
 
 
 def orc_cage(shut=True):
@@ -197,17 +212,19 @@ def orc_tent():
 
 
 def orc_stakes():
-    """Sharpened logs driven in at a lean, three to the block, lashed with one strap."""
+    """Three thick sharpened logs to the block, driven in at a lean and lashed with one strap."""
     m = Model("orc_stakes")
-    for i, x in enumerate((-5, -1, 3)):
+    for i, x in enumerate((-5, -1, 2)):
         tone = ("WOOD_DARK", "WOOD_DEEP", "WOOD_DARK")[i]
-        top = (19, 22, 18)[i]
+        top = (18, 21, 17)[i]
         for y in range(top):
-            z = 2 - y // 5
-            m.box(x, y, z, x + 1, y, z + 1, tone)
-        z = 2 - (top - 1) // 5
-        m.box(x, top, z, x + 1, top + 1, z, "WOOD_LIGHT"); m.set(x, top + 2, z, "WOOD_LIGHT")
-    m.box(-5, 8, 2, 4, 9, 2, "STRAP")
+            z = 1 - y // 6
+            m.box(x, y, z, x + 2, y, z + 2, tone)
+            if y % 7 == 3:
+                m.box(x, y, z, x + 2, y, z, "WOOD")                 # a ring of paler bark
+        z = 1 - (top - 1) // 6
+        m.box(x, top, z, x + 2, top + 1, z + 1, "WOOD"); m.box(x + 1, top + 2, z, x + 1, top + 3, z + 1, "WOOD_LIGHT")
+    m.box(-5, 8, 3, 4, 10, 3, "STRAP"); m.box(-5, 8, 0, -5, 10, 3, "STRAP"); m.box(4, 8, 0, 4, 10, 3, "STRAP")
     m.set_pivot(0, 0, 0)
     return _turned(m)
 

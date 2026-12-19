@@ -57,6 +57,8 @@ Prévia em `Captures/Fronteira/arte-fronteira.png` (gerada por `python Tools/vox
 | Totem, fogueira, depósito (vazio e cheio), jaula (fechada e aberta), tenda, estacas | Os blocos de tora e pedra do acampamento orc |
 | Marco do posto (de pé e caído) | O estandarte em escala menor |
 
+Dito pelo Felipe em 19/12: o marco caído está bom; a fogueira não leva chama no modelo, o fogo é feito pelas partículas em voxel, de noite. Fogueira, depósito e estacas foram refeitos na segunda rodada (fogueira sem chama e sem espeto; depósito de peles costuradas; estacas grossas).
+
 ## Arte provisória
 
 | De onde | O quê | Provisório de hoje |
