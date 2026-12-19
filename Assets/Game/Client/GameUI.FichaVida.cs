@@ -37,14 +37,14 @@ namespace Hearth.Client
             strip.style.alignItems = Align.FlexEnd;
             strip.style.backgroundColor = Cozy.Moldura;
             strip.style.paddingLeft = 12;
-            strip.style.paddingTop = 6;
+            strip.style.paddingTop = 4;
             foreach ((string key, string icon) in new[] { (SheetNow, "icons/sol"), (SheetLife, "icons/book") })
             {
                 bool on = s_sheetTab == key;
                 var tab = Cozy.Row(0);
                 tab.name = "sheet-tab-" + key;
                 tab.style.marginBottom = 0;
-                tab.style.height = 38;
+                tab.style.height = 34;
                 tab.style.paddingLeft = tab.style.paddingRight = 14;
                 tab.style.borderBottomWidth = 2;
                 tab.style.borderBottomColor = on ? Cozy.Mel : Color.clear;
@@ -101,10 +101,10 @@ namespace Hearth.Client
             strip.name = "sheet-illness";
             strip.style.flexDirection = FlexDirection.Row;
             strip.style.alignItems = Align.Center;
-            strip.style.marginTop = 12;
-            strip.style.minHeight = 46;
+            strip.style.marginTop = 10;
+            strip.style.minHeight = 40;
             strip.style.paddingLeft = strip.style.paddingRight = 12;
-            strip.style.paddingTop = strip.style.paddingBottom = 6;
+            strip.style.paddingTop = strip.style.paddingBottom = 3;
             Cozy.Border(strip, fever ? Cozy.Alarme : Cozy.Telha, 2f, 6f);
             void Piece(VisualElement e, float gap)
             {
@@ -208,7 +208,7 @@ namespace Hearth.Client
             var columns = Cozy.Row(0);
             columns.name = "sheet-life";
             columns.style.alignItems = Align.FlexStart;
-            columns.style.marginTop = 12;
+            columns.style.marginTop = 10;
             columns.style.marginBottom = 0;
             VisualElement left = LifeColumn(0, 330f);
             left.Add(LifeTraits(villager));
@@ -372,7 +372,7 @@ namespace Hearth.Client
         VisualElement Person(in Kin kin, string caption, bool self = false)
         {
             var person = Cozy.Column();
-            person.style.width = 66;
+            person.style.width = 74;
             person.style.alignItems = Align.Center;
             person.style.flexShrink = 0;
             VisualElement face = Portraits.Element(kin.Look, kin.Profession, 44f);
@@ -428,7 +428,7 @@ namespace Hearth.Client
             line.style.width = width;
             line.style.height = 2;
             line.style.backgroundColor = Cozy.MadeiraClara;
-            line.style.marginTop = line.style.marginBottom = 8;
+            line.style.marginTop = line.style.marginBottom = 5;
             return line;
         }
 
@@ -442,8 +442,8 @@ namespace Hearth.Client
         {
             string surname = Lives.Surname(em, v);
             VisualElement section = Cozy.Section(surname.Length > 0 ? "Família " + surname : "Família", "icons/house", null, HouseOf(em, villager.Id));
-            section.style.marginBottom = 14;
-            VisualElement tree = Cozy.Inset(12f);
+            section.style.marginBottom = 10;
+            VisualElement tree = Cozy.Inset(8f);
             tree.name = "sheet-family";
             tree.style.alignItems = Align.Center;
 

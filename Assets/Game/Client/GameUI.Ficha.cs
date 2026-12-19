@@ -74,7 +74,7 @@ namespace Hearth.Client
 
             var columns = Cozy.Row(0);
             columns.style.alignItems = Align.FlexStart;
-            columns.style.marginTop = 12;
+            columns.style.marginTop = 10;
             columns.style.marginBottom = 0;
             VisualElement left = SheetAttributes(villager.Stats);
             left.style.width = 330;
@@ -451,7 +451,7 @@ namespace Hearth.Client
                 now.Add(cart);
             }
             needsSection.Add(now);
-            needsSection.style.marginBottom = 12;
+            needsSection.style.marginBottom = 8;
             column.Add(needsSection);
 
             // The mood: its five steps, then the thoughts that help and those that weigh.
@@ -487,9 +487,11 @@ namespace Hearth.Client
             }
             moodSection.Add(scale);
             double clock = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
-            // Room for eight lines in all: what weighs gets up to three, what helps the rest.
+            // Room for eight lines in all (six under a strip): what weighs gets up to three, what helps the rest.
+            // (Two fewer with the illness strip over the columns.)
+            int room = em.HasComponent<Illness>(v) ? 6 : 8;
             int badLines = math.clamp(bad.Count, 1, 3);
-            int goodLines = math.clamp(good.Count, 1, 8 - badLines);
+            int goodLines = math.clamp(good.Count, 1, room - badLines);
             moodSection.Add(ThoughtList("Ajudando", good, goodLines, clock, true));
             VisualElement weighing = ThoughtList("Pesando", bad, badLines, clock, false);
             weighing.style.marginTop = 10;
@@ -582,17 +584,6 @@ namespace Hearth.Client
             Button change = Cozy.Btn("Trocar de ofício ▾", () => { _jobGrid = !_jobGrid; _jobPick = Em.Exists(self) ? Em.GetComponentData<Villager>(self).Profession : Profession.Worker; RenderWindow(); });
             change.style.marginBottom = 6;
             side.Add(change);
-            {
-                int xp = villager.Experience;
-                int lvl = Professions.Level(xp);
-                int next = lvl == 0 ? Professions.ExperiencedAt : lvl == 1 ? Professions.ExpertAt : 0;
-                if (next > 0)
-                {
-                    Label toNext = Cozy.Txt($"{xp}/{next} xp até {Professions.LevelName(next)}", 12f, Cozy.CremeSuave);
-                    toNext.style.marginBottom = 6;
-                    side.Add(toNext);
-                }
-            }
             var stations = new HashSet<PartKind>();
             foreach (RecipeDef r in Recipes.All)
             {
@@ -668,7 +659,7 @@ namespace Hearth.Client
             }
             now.Add(side);
             trade.Add(now);
-            trade.style.marginBottom = 12;
+            trade.style.marginBottom = 8;
             column.Add(trade);
 
             // What these stats suit best: the three trades with the highest aptitude.
@@ -696,7 +687,7 @@ namespace Hearth.Client
                 row.Add(value);
                 suits.Add(row);
             }
-            suits.style.marginBottom = 12;
+            suits.style.marginBottom = 8;
             column.Add(suits);
 
             // The work they take: carrying, building, digging and their trade's own.
@@ -749,7 +740,7 @@ namespace Hearth.Client
                 grid.Add(cell);
             }
             work.Add(grid);
-            work.style.marginBottom = 12;
+            work.style.marginBottom = 8;
             column.Add(work);
 
             // Their own thresholds to stop and eat or sleep, or the village's.
