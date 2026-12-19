@@ -23,8 +23,10 @@ namespace Hearth.Client
     {
         // ------------------------------------------------------------------ state
 
-        Label _clock, _hint, _people, _mood, _food, _coins, _forecast;
-        readonly WeatherKind[] _forecastDays = new WeatherKind[3];
+        Label _clock, _hint, _people, _mood, _food, _coins;
+        VisualElement _forecast;
+        /// <summary>Four days in icons, as on the chosen mockup (Tempo C).</summary>
+        readonly WeatherKind[] _forecastDays = new WeatherKind[4];
         readonly float[] _forecastDryness = new float[3];
         float _forecastTimer;
         VisualElement _submenu, _unitFrame, _bulletins, _immigrant, _pause;
@@ -111,24 +113,42 @@ namespace Hearth.Client
             column.style.top = 10;
             column.style.right = 10;
             column.style.alignItems = Align.FlexEnd;
-            var clock = HudPanel(Cozy.Row(0), 10f, 5f);
+            // The clock in one line: the sky now, the hour, the season and the day.
+            var clock = HudPanel(Cozy.Row(0), 12f, 6f);
             clock.style.alignItems = Align.Center;
             clock.tooltip = "Clique para o menu (Esc)";
             clock.RegisterCallback<ClickEvent>(_ => TogglePause());
-            _clockGlyph = Cozy.Txt("☀", 26f, Cozy.Mel);
-            _clockGlyph.pickingMode = PickingMode.Ignore;
+            _clockGlyph = new VisualElement { pickingMode = PickingMode.Ignore };
             clock.Add(_clockGlyph);
-            var when = Cozy.Column();
-            when.style.marginLeft = 8;
-            when.pickingMode = PickingMode.Ignore;
-            _clock = Cozy.Txt("", 14f, Cozy.Creme);
+            _clock = Cozy.Heading("", 18f, Cozy.Creme);
+            _clock.style.marginLeft = 10;
             _clock.pickingMode = PickingMode.Ignore;
-            when.Add(_clock);
-            _forecast = Cozy.Txt("", 11f, Cozy.CremeSuave);
-            _forecast.pickingMode = PickingMode.Position;
-            when.Add(_forecast);
-            clock.Add(when);
+            clock.Add(_clock);
+            _clockDay = Cozy.Txt("", 12f, Cozy.CremeSuave);
+            _clockDay.style.marginLeft = 10;
+            _clockDay.pickingMode = PickingMode.Ignore;
+            clock.Add(_clockDay);
             column.Add(clock);
+            // Under it (H2-5, Tempo C chosen on 19/12): the next three days in icons and the Secura.
+            _forecast = HudPanel(Cozy.Row(0), 10f, 6f);
+            _forecast.style.marginTop = 6;
+            _forecast.style.alignItems = Align.Center;
+            _forecastIcons = Cozy.Row(0);
+            _forecastIcons.style.marginBottom = 0;
+            _forecastIcons.pickingMode = PickingMode.Ignore;
+            _forecast.Add(_forecastIcons);
+            var split = new VisualElement { pickingMode = PickingMode.Ignore };
+            split.style.width = 2;
+            split.style.height = 20;
+            split.style.marginLeft = split.style.marginRight = 8;
+            split.style.backgroundColor = Cozy.Moldura;
+            _forecast.Add(split);
+            _forecast.Add(Cozy.Icon("icons/gota", Cozy.Ceu, 20f));
+            _dryness = Cozy.Txt("", 14f, Cozy.Mel);
+            _dryness.style.marginLeft = 6;
+            _dryness.pickingMode = PickingMode.Ignore;
+            _forecast.Add(_dryness);
+            column.Add(_forecast);
             _tracker = HudPanel(Cozy.Column(), 8f, 6f);
             _tracker.style.marginTop = 6;
             _tracker.style.minWidth = 150;
@@ -138,7 +158,19 @@ namespace Hearth.Client
             _hud.Add(column);
         }
 
-        Label _clockGlyph;
+        VisualElement _clockGlyph, _forecastIcons;
+        Label _clockDay, _dryness;
+        string _clockGlyphShown, _forecastShown;
+
+        /// <summary>The weather's square icon (uiicons): the sky now, or a day of the forecast.</summary>
+        static string WeatherIcon(WeatherKind kind, bool night = false) => kind switch
+        {
+            WeatherKind.Rain => "icons/chuva",
+            WeatherKind.Storm => "icons/tempestade",
+            WeatherKind.Snow => "icons/neve",
+            WeatherKind.Fog or WeatherKind.Wind => "icons/nuvem",
+            _ => night ? "icons/lua" : "icons/sol",
+        };
 
         Label _villageName;
 
@@ -2217,8 +2249,19 @@ namespace Hearth.Client
             float scale = em.GetComponentData<ColonyClock>(colony).TimeScale;
             Weather weather = WeatherSystem.Of(em);
             WeatherKind kind = weather.Kind;
-            _clockGlyph.text = kind != WeatherKind.Clear ? WeatherSystem.Glyph(kind) : time.IsNight ? "☾" : "☀";
-            _clock.text = time.ToString();
+            string sky = WeatherIcon(kind, time.IsNight);
+            if (_clockGlyphShown != sky)
+            {
+                _clockGlyphShown = sky;
+                _clockGlyph.Clear();
+                _clockGlyph.Add(Cozy.Icon(sky, Cozy.Mel, 24f));
+            }
+            {
+                float h = time.Hour;
+                int hh = (int)h, mm = (int)((h - hh) * 60f) / 10 * 10;
+                _clock.text = $"{hh:00}:{mm:00}";
+            }
+            _clockDay.text = $"{WorldTime.SeasonName(time.Season)} · dia {time.Day}";
             _clock.tooltip = $"{WorldTime.SeasonName(time.Season)}, dia {time.DayOfSeason} de {WorldTime.DaysPerSeason}; agora: {WeatherSystem.Name(kind)}."
                              + (time.Season == Season.Winter ? " No inverno nada cresce nem se planta." : "")
                              + (weather.Drought ? $" Seca: lavoura sem água a {Mathf.RoundToInt(WeatherSystem.DroughtGrowth * 100f)}%, rios a {Mathf.RoundToInt(WeatherRules.SpringFactor(weather.Dryness) * 100f)}%." : "");
@@ -2228,10 +2271,21 @@ namespace Hearth.Client
                 _forecastTimer = 1f;
                 WeatherSystem.Forecast(weather, time.Seconds, _forecastDays);
                 int droughtOn = WeatherSystem.ForecastDryness(weather, time.Seconds, _forecastDryness);
-                string season = weather.Drought ? "Seca" : WorldTime.SeasonName(time.Season);
-                _forecast.text = $"{season}   {WeatherSystem.Glyph(_forecastDays[0])}  {WeatherSystem.Glyph(_forecastDays[1])}  {WeatherSystem.Glyph(_forecastDays[2])}";
-                string[] dayNames = { "hoje", "amanhã", "depois" };
-                _forecast.tooltip = $"Previsão: hoje {WeatherSystem.Name(_forecastDays[0])}, amanhã {WeatherSystem.Name(_forecastDays[1])}, depois {WeatherSystem.Name(_forecastDays[2])}."
+                string days = string.Join("|", _forecastDays);
+                if (_forecastShown != days)
+                {
+                    _forecastShown = days;
+                    _forecastIcons.Clear();
+                    for (int d = 0; d < _forecastDays.Length; d++)
+                    {
+                        VisualElement icon = Cozy.Icon(WeatherIcon(_forecastDays[d]), Cozy.Mel, 20f);
+                        if (d > 0) icon.style.marginLeft = 8;
+                        _forecastIcons.Add(icon);
+                    }
+                }
+                _dryness.text = Mathf.RoundToInt(weather.Dryness).ToString();
+                string[] dayNames = { "hoje", "amanhã", "depois", "em 3 dias" };
+                _forecast.tooltip = $"Previsão: hoje {WeatherSystem.Name(_forecastDays[0])}, amanhã {WeatherSystem.Name(_forecastDays[1])}, depois {WeatherSystem.Name(_forecastDays[2])}, em 3 dias {WeatherSystem.Name(_forecastDays[3])}."
                     + $"\nSecura {Mathf.RoundToInt(weather.Dryness)} → {Mathf.RoundToInt(_forecastDryness[0])}, {Mathf.RoundToInt(_forecastDryness[1])}, {Mathf.RoundToInt(_forecastDryness[2])} (seca a partir de {Mathf.RoundToInt(WeatherRules.DroughtFrom)})."
                     + (droughtOn >= 0 ? $" Seca prevista {dayNames[droughtOn]}." : "");
             }
