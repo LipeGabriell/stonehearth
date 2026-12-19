@@ -396,6 +396,14 @@ namespace Hearth.Village
         TreatPen,
         /// <summary>Taking a food from the stock to someone in bed with a fever, far from any (Entity them).</summary>
         BringFood,
+        /// <summary>EXTRA-1: milking a cow (Entity the cow).</summary>
+        Milk,
+        /// <summary>EXTRA-1: seeing a pen's herd through the gate to the next pen (Entity the pen, Target the gate).</summary>
+        MoveHerd,
+        /// <summary>EXTRA-1: taking a guard wolf its meat, or bandaging it (Entity the wolf, Item which).</summary>
+        TendWolf,
+        /// <summary>EXTRA-1: putting an ox to the plough (Entity the ox).</summary>
+        Yoke,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to

@@ -213,8 +213,12 @@ namespace Hearth.Village
             public List<PenDto> pens = new List<PenDto>();
             /// <summary>Regions seen on journeys: x, z pairs.</summary>
             public List<int> knownRegions = new List<int>();
-            /// <summary>Wild animals by region: x, z, rabbits, deer, four numbers each.</summary>
+            /// <summary>Wild animals by region: x, z, rabbits, deer, and the females of each (EXTRA-1), six numbers each.</summary>
             public List<int> fauna = new List<int>();
+            /// <summary>Births on their way by region: rabbits, deer.</summary>
+            public List<float> faunaBirths = new List<float>();
+            /// <summary>The hunting zone spares the females (EXTRA-1 E).</summary>
+            public bool huntSpare;
             public List<WildAnimal> wildlife = new List<WildAnimal>();
             /// <summary>Wolf and bear dens, once placed.</summary>
             public bool lairsPlaced; public List<LairDto> lairs = new List<LairDto>();
@@ -321,6 +325,7 @@ namespace Hearth.Village
                 cavesFound = CavesOf(em, colony),
                 planted = PlantedOf(em, colony),
                 fauna = FaunaOf(em, colony),
+                faunaBirths = FaunaBirthsOf(em, colony),
                 wildlife = WildlifeOf(em),
                 lairsPlaced = em.HasBuffer<PredatorLair>(colony), lairs = LairsOf(em, colony),
                 outposts = Outposts.Capture(em),
@@ -353,7 +358,7 @@ namespace Hearth.Village
                 calendarRate = em.GetComponentData<ColonyClock>(colony).EffectiveCalendarRate,
                 coins = em.GetComponentData<Treasury>(colony).Coins,
                 materialCredit = BuildCredit.Of(em).Capture(),
-                hasHuntingArea = huntingArea.HasValue,
+                hasHuntingArea = huntingArea.HasValue, huntSpare = huntingArea.HasValue && huntingArea.Value.SpareFemales,
                 huntMin = new V3(huntingArea.GetValueOrDefault().Min),
                 huntMax = new V3(huntingArea.GetValueOrDefault().Max),
                 banner = em.HasComponent<ColonyBanner>(colony) ? new V3(em.GetComponentData<ColonyBanner>(colony).Cell) : default,
@@ -747,7 +752,7 @@ namespace Hearth.Village
             if (dto.hasHerbArea) em.AddComponentData(colony, new HerbArea { Min = dto.herbMin.I, Max = dto.herbMax.I });
             if (dto.hasCampfire) em.AddComponentData(colony, new ColonyCampfire { At = new float3(dto.fireX, dto.fireY, dto.fireZ) });
             em.SetComponentData(colony, new Treasury { Coins = dto.coins });
-            if (dto.hasHuntingArea) em.AddComponentData(colony, new HuntingArea { Min = dto.huntMin.I, Max = dto.huntMax.I });
+            if (dto.hasHuntingArea) em.AddComponentData(colony, new HuntingArea { Min = dto.huntMin.I, Max = dto.huntMax.I, SpareFemales = dto.huntSpare });
             if (dto.materialCredit != null) BuildCredit.Save(em, BuildCredit.Restore(dto.materialCredit));
             em.SetComponentData(colony, new WorldTime { Seconds = dto.time });
             MarketExchange.Ensure(em);
@@ -820,14 +825,25 @@ namespace Hearth.Village
                     p.Feed = pd.feed;
                     p.Policy = (SurplusPolicy)pd.policy;
                     p.Sick = pd.sick; p.Cause = (byte)pd.cause; p.SickSince = pd.sickSince; p.TreatedDay = pd.treatedDay; p.WellMornings = (byte)pd.wellMornings;
+                    p.Brood = pd.brood; p.KeepMales = (byte)pd.keepMales; p.Grass = (short)pd.grass; p.GrainNeed = (short)pd.grainNeed;
+                    p.MoveOrder = pd.moveOrder; p.MoveBlocked = (byte)pd.moveBlocked;
                     em.SetComponentData(pen, p);
-                    for (int i = 0; i < pd.animals; i++)
-                    {
-                        Entity a = Pens.Add(em, pen, p.Kind, (uint)(i * 31 + 7));
-                        Animal an = em.GetComponentData<Animal>(a);
-                        an.Wool = i < pd.wool.Count ? pd.wool[i] : 0f;
-                        em.SetComponentData(a, an);
-                    }
+                    DynamicBuffer<ShornCell> shorn = em.GetBuffer<ShornCell>(pen);
+                    if (pd.shorn != null) foreach (ShornDto c in pd.shorn) shorn.Add(new ShornCell { Cell = c.cell.I, Back = c.back, Was = (ushort)c.was });
+                    if (pd.herd != null)
+                        for (int i = 0; i < pd.herd.Count; i++)
+                        {
+                            AnimalDto d = pd.herd[i];
+                            Entity a = Pens.Add(em, pen, p.Kind, (uint)(i * 31 + 7), d.female, (byte)d.grow, d.born);
+                            Animal an = em.GetComponentData<Animal>(a);
+                            an.Position = an.Target = new float3(d.x, d.y, d.z);
+                            an.Wool = d.wool; an.Friendship = d.friendship; an.Health = d.health; an.KeeperId = d.keeper;
+                            an.Use = (OxUse)d.use; an.Name = (byte)d.name; an.Breed = (byte)d.breed; an.Milk = d.milk; an.Fed = d.fed;
+                            // An ox at the plough at saving: home with the plough beside it (Yoke is not kept).
+                            an.Plough = d.plough;
+                            em.SetComponentData(a, an);
+                            if (d.plough) Ploughing.Release(em, a);
+                        }
                 }
             if (dto.knownRegions != null && dto.knownRegions.Count >= 2)
             {
@@ -851,11 +867,17 @@ namespace Hearth.Village
                         IdleHungryDays = l.idleHungryDays, QuarrySeen = l.quarrySeen, AteStock = l.ateStock,
                     });
             }
-            if (dto.fauna != null && dto.fauna.Count >= 4)
+            if (dto.fauna != null && dto.fauna.Count >= 6)
             {
                 DynamicBuffer<FaunaPopulation> wild = em.HasBuffer<FaunaPopulation>(colony) ? em.GetBuffer<FaunaPopulation>(colony) : em.AddBuffer<FaunaPopulation>(colony);
-                for (int i = 0; i + 3 < dto.fauna.Count; i += 4)
-                    wild.Add(new FaunaPopulation { Region = new int2(dto.fauna[i], dto.fauna[i + 1]), Rabbits = (byte)dto.fauna[i + 2], Deer = (byte)dto.fauna[i + 3] });
+                for (int i = 0, r = 0; i + 5 < dto.fauna.Count; i += 6, r++)
+                    wild.Add(new FaunaPopulation
+                    {
+                        Region = new int2(dto.fauna[i], dto.fauna[i + 1]), Rabbits = (byte)dto.fauna[i + 2], Deer = (byte)dto.fauna[i + 3],
+                        RabbitFemales = (byte)dto.fauna[i + 4], DeerFemales = (byte)dto.fauna[i + 5],
+                        RabbitBirths = dto.faunaBirths != null && 2 * r + 1 < dto.faunaBirths.Count ? dto.faunaBirths[2 * r] : 0f,
+                        DeerBirths = dto.faunaBirths != null && 2 * r + 1 < dto.faunaBirths.Count ? dto.faunaBirths[2 * r + 1] : 0f,
+                    });
             }
             if (dto.plantOrders != null && dto.plantOrders.Count > 0)
             {
@@ -1488,9 +1510,23 @@ namespace Hearth.Village
 
         [Serializable] public class PenDto
         {
-            public V3 min; public int sx, sz, kind, feed, policy, animals; public List<float> wool = new List<float>();
+            public V3 min; public int sx, sz, kind, feed, policy;
             /// <summary>An outbreak: why, since when, treated on which day, mornings well in a row.</summary>
             public bool sick; public int cause, sickSince, treatedDay, wellMornings;
+            /// <summary>EXTRA-1: brood, males kept, grass left, grain asked, the move order and why it waits.</summary>
+            public bool brood, moveOrder; public int keepMales, grass, grainNeed, moveBlocked;
+            /// <summary>Grazed cells: where, the day they are grass again, the block they were.</summary>
+            public List<ShornDto> shorn = new List<ShornDto>();
+            public List<AnimalDto> herd = new List<AnimalDto>();
+        }
+
+        [Serializable] public class ShornDto { public V3 cell; public int back, was; }
+
+        /// <summary>A pen animal (EXTRA-1: sex, age, name, an ox's use and wounds, milk waiting).</summary>
+        [Serializable] public class AnimalDto
+        {
+            public float x, y, z, wool, friendship, health; public int keeper, born, use, name, grow, breed;
+            public bool female, milk, fed, plough;
         }
 
         static List<PenDto> PensOf(EntityManager em)
@@ -1504,9 +1540,18 @@ namespace Hearth.Village
             {
                 Pen p = em.GetComponentData<Pen>(e);
                 var pd = new PenDto { min = new V3(p.Min), sx = p.Size.x, sz = p.Size.y, kind = (int)p.Kind, feed = p.Feed,
-                    policy = (int)p.Policy, sick = p.Sick, cause = p.Cause, sickSince = p.SickSince, treatedDay = p.TreatedDay, wellMornings = p.WellMornings };
+                    policy = (int)p.Policy, sick = p.Sick, cause = p.Cause, sickSince = p.SickSince, treatedDay = p.TreatedDay, wellMornings = p.WellMornings,
+                    brood = p.Brood, keepMales = p.KeepMales, grass = p.Grass, grainNeed = p.GrainNeed, moveOrder = p.MoveOrder, moveBlocked = p.MoveBlocked };
+                if (em.HasBuffer<ShornCell>(e))
+                    foreach (ShornCell c in em.GetBuffer<ShornCell>(e)) pd.shorn.Add(new ShornDto { cell = new V3(c.Cell), back = c.Back, was = c.Was });
                 foreach (Animal a in animals)
-                    if (a.Pen == e) { pd.animals++; pd.wool.Add(a.Wool); }
+                    if (a.Pen == e)
+                        pd.herd.Add(new AnimalDto
+                        {
+                            x = a.Position.x, y = a.Position.y, z = a.Position.z, wool = a.Wool, friendship = a.Friendship, health = a.Health,
+                            keeper = a.KeeperId, born = a.Born, use = (int)a.Use, name = a.Name, grow = a.Grow, breed = a.Breed,
+                            female = a.Female, milk = a.Milk, fed = a.Fed, plough = a.Plough,
+                        });
                 list.Add(pd);
             }
             return list;
@@ -1545,7 +1590,16 @@ namespace Hearth.Village
         {
             var list = new List<int>();
             if (!em.HasBuffer<FaunaPopulation>(colony)) return list;
-            foreach (FaunaPopulation p in em.GetBuffer<FaunaPopulation>(colony)) { list.Add(p.Region.x); list.Add(p.Region.y); list.Add(p.Rabbits); list.Add(p.Deer); }
+            foreach (FaunaPopulation p in em.GetBuffer<FaunaPopulation>(colony))
+            { list.Add(p.Region.x); list.Add(p.Region.y); list.Add(p.Rabbits); list.Add(p.Deer); list.Add(p.RabbitFemales); list.Add(p.DeerFemales); }
+            return list;
+        }
+
+        static List<float> FaunaBirthsOf(EntityManager em, Entity colony)
+        {
+            var list = new List<float>();
+            if (!em.HasBuffer<FaunaPopulation>(colony)) return list;
+            foreach (FaunaPopulation p in em.GetBuffer<FaunaPopulation>(colony)) { list.Add(p.RabbitBirths); list.Add(p.DeerBirths); }
             return list;
         }
 

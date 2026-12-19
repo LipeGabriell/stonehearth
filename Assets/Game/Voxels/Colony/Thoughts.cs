@@ -72,6 +72,10 @@ namespace Hearth.Village
         ChildNearby = 50,
         /// <summary>A founder living in the city they founded (hook: cities are H3-1).</summary>
         FounderAtHome = 51,
+        /// <summary>EXTRA-1: a named animal of theirs was sold or slaughtered.</summary>
+        AnimalTaken = 52,
+        /// <summary>EXTRA-1: a named animal or guard wolf of theirs was killed.</summary>
+        LostAnAnimal = 53,
     }
 
     /// <summary>
@@ -151,6 +155,8 @@ namespace Hearth.Village
             ThoughtKind.TookInAChild => "Acolheu uma criança",
             ThoughtKind.ChildNearby => "Um filho mora perto",
             ThoughtKind.FounderAtHome => "Mora na cidade que fundou",
+            ThoughtKind.AnimalTaken => "Levaram um animal querido",
+            ThoughtKind.LostAnAnimal => "Perdemos um animal querido",
             _ => "",
         };
 
@@ -241,6 +247,8 @@ namespace Hearth.Village
             ThoughtKind.TookInAChild => FamilyRules.TookInAChild,
             ThoughtKind.ChildNearby => MarkRules.ParentChildNearby,
             ThoughtKind.FounderAtHome => MarkRules.FounderAtHome,
+            ThoughtKind.AnimalTaken => HerdRules.AnimalTakenMood,
+            ThoughtKind.LostAnAnimal => HerdRules.LostAnimalMood,
             _ => 0,
         };
 
@@ -270,6 +278,7 @@ namespace Hearth.Village
             ThoughtKind.FriendCameBack => BondRules.FriendCameBackDays,
             ThoughtKind.FamilyMourning => FamilyRules.FamilyMourningDays,
             ThoughtKind.TookInAChild => FamilyRules.TookInAChildDays,
+            ThoughtKind.AnimalTaken or ThoughtKind.LostAnAnimal => HerdRules.GoneThoughtDays,
             _ => 0f,
         };
 

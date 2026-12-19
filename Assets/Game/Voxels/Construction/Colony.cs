@@ -138,6 +138,12 @@ namespace Hearth.Voxels.Construction
         EngineerSquare = 83,
         Smelter = 100,
         WoodenSword = 101,
+        /// <summary>A cow's milk (EXTRA-1): food that goes off in two days.</summary>
+        Milk = 102,
+        /// <summary>The cook's cheese, from milk: food that keeps.</summary>
+        Cheese = 103,
+        /// <summary>The plough an ox draws for a farmer (EXTRA-1).</summary>
+        Plough = 104,
         Kiln = 99,
         Anvil = 98,
         Forge = 97,
@@ -321,7 +327,7 @@ namespace Hearth.Voxels.Construction
     public static class ItemCatalog
     {
         /// <summary>The last item of the enum: move it when an item is added at the end.</summary>
-        public const Item Last = Item.WoodenSword;
+        public const Item Last = Item.Plough;
         public const int Count = (int)Last + 1;
         // Slot 1 is reserved for planks in legacy saves.
         public static bool IsDefined(Item item) => (int)item < Count && (int)item != 1;
@@ -436,6 +442,9 @@ namespace Hearth.Voxels.Construction
             Item.TrainingDummy => "Boneco de treino",
             Item.MarketStall => "Barraca de venda",
             Item.Strongbox => "Cofre",
+            Item.Milk => "Leite",
+            Item.Cheese => "Queijo",
+            Item.Plough => "Arado",
             _ => Missing(item, "?", "nome"),
         };
 
@@ -616,6 +625,9 @@ namespace Hearth.Voxels.Construction
             Item.TrainingDummy => new UnityEngine.Color32(203, 147, 85, 255),
             Item.MarketStall => new UnityEngine.Color32(203, 147, 85, 255),
             Item.Strongbox => new UnityEngine.Color32(203, 147, 85, 255),
+            Item.Milk => new UnityEngine.Color32(250, 246, 238, 255),
+            Item.Cheese => new UnityEngine.Color32(240, 200, 96, 255),
+            Item.Plough => new UnityEngine.Color32(132, 94, 62, 255),
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => new UnityEngine.Color32(120, 128, 140, 255),
             _ => Missing(item, new UnityEngine.Color32(255, 0, 255, 255), "cor"),
         };
@@ -712,6 +724,9 @@ namespace Hearth.Voxels.Construction
             Item.TrainingDummy => 16,
             Item.MarketStall => 16,
             Item.Strongbox => 13,
+            Item.Milk => 3,
+            Item.Cheese => 10,
+            Item.Plough => 30,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => 25,
             _ => Missing(item, 1, "valor"),
         };
@@ -734,11 +749,13 @@ namespace Hearth.Voxels.Construction
             Item.Honey => 0.55f,
             Item.Egg => 0.3f,
             Item.Meat => 0.4f,
+            Item.Milk => 0.25f,
+            Item.Cheese => 0.5f,
             _ => 0f,
         };
 
         /// <summary>Everything that can be eaten, best first.</summary>
-        public static readonly Item[] Foods = { Item.Stew, Item.ApplePie, Item.Bread, Item.RoastFish, Item.Honey, Item.Pumpkin, Item.Apple, Item.Orange, Item.Carrot, Item.Corn, Item.Meat, Item.Berries, Item.Turnip, Item.Egg, Item.Mushroom };
+        public static readonly Item[] Foods = { Item.Stew, Item.ApplePie, Item.Bread, Item.RoastFish, Item.Honey, Item.Pumpkin, Item.Apple, Item.Orange, Item.Carrot, Item.Corn, Item.Meat, Item.Berries, Item.Turnip, Item.Egg, Item.Mushroom, Item.Cheese, Item.Milk };
 
         /// <summary>A cooked dish: eating one gives a small lift until bedtime (MealBuff) and a good thought.</summary>
         public static bool IsDish(Item item) => item == Item.Stew || item == Item.ApplePie;
@@ -779,6 +796,7 @@ namespace Hearth.Voxels.Construction
             Item.IronPickaxe or Item.IronAxe or Item.Sword or Item.WoodenSword or Item.Hammer or Item.Chisel => 1,
             Item.IronBar or Item.CopperBar => 4,
             Item.Lantern => 2,
+            Item.Plough => 1,
             _ => 10,
         };
     }

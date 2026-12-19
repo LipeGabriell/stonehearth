@@ -51,7 +51,7 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | 22 | [H4-5-floresta-ancestral-e-druida.md](H4-5-floresta-ancestral-e-druida.md) | A implementar (depende de 0a, 0b e 19; um poder do Druida depende de 21) |
 | 23 | [H4-6-vulcao-dragao-e-mago-de-fogo.md](H4-6-vulcao-dragao-e-mago-de-fogo.md) | A implementar (três partes em ordem: lava, vulcão e dragão, Mago; depende de 0a, 0b, 12, 18 e 19) |
 | 24 | [H4-7-eventos-mundiais.md](H4-7-eventos-mundiais.md) | A implementar (cada evento depende da região ou sistema que usa; meteoros só da base) |
-| 12a | [EXTRA-1-rebanho-e-fauna.md](EXTRA-1-rebanho-e-fauna.md) | A implementar depois de 12 (depende de 5, 6, 8 e 11; a cabra, de 20). Fecha o lobo de guarda do Horizonte 2 e o boi de H2-2. |
+| 12a | [EXTRA-1-rebanho-e-fauna.md](EXTRA-1-rebanho-e-fauna.md) | Feito em fatia: falta o boi na carroça (H2-2: campo de uso e números em `HerdRules`, desligados), a cabra (H4-3: tipo declarado, desligado), comprar animais do mascate (o primeiro casal vem do vizinho; gado só com vila de pastores conhecida), o lobo de guarda acompanhando o tratador em viagem (BASE-2: campo `Follows`, não ligado), os orcs indo atrás do lobo de guarda (`Defense.cs` não mexido: hoje ele só leva golpe de orc colado nele), o filhote da ursa que fica 2 dias depois de ela morrer, os ganchos de caixa de gelo (H4-3), dragão (H4-6), Druida (H4-5) e neve e cinza sobre o pasto (H4-7), as telas que pedem mockup (ficha do cercado, do boi, do lobo de guarda, poupar fêmeas na ficha do caçador, gargalos) e a arte (provisórios em PENDENCIAS) |
 
 ## Decisões do Felipe ainda em aberto
 

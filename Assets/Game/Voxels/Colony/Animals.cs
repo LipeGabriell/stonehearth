@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Hearth.Voxels;
 using Hearth.Voxels.Construction;
 using Unity.Collections;
@@ -6,12 +7,14 @@ using Unity.Mathematics;
 
 namespace Hearth.Village
 {
-    public enum AnimalKind : byte { Hen, Sheep }
+    /// <summary>The herd's kinds. Saved as its number: new kinds at the end. The goat waits for H4-3
+    /// (<see cref="HerdRules.GoatEnabled"/>).</summary>
+    public enum AnimalKind : byte { Hen, Sheep, Cattle, Goat }
 
     /// <summary>What a pen does with animals over its cap (the shepherd's choice; selling is the default).</summary>
     public enum SurplusPolicy : byte { Sell, Slaughter, Release }
 
-    /// <summary>A fenced pen: a coop for hens or a pasture for sheep. Feed is the grain in its trough.</summary>
+    /// <summary>A fenced pen: a coop for hens, a pasture for sheep or cattle. Feed is the grain in its trough.</summary>
     public struct Pen : IComponentData
     {
         public int3 Min;
@@ -29,11 +32,25 @@ namespace Hearth.Village
         public int TreatedDay;
         /// <summary>Mornings in a row it has been fed and within its cap while sick.</summary>
         public byte WellMornings;
+        /// <summary>A coop with the brood on: half the eggs are kept to brood, and the hens have chicks.</summary>
+        public bool Brood;
+        /// <summary>Males the surplus keeps (0: one for every six females).</summary>
+        public byte KeepMales;
+        /// <summary>Grass cells left this morning, after the grazing.</summary>
+        public short Grass;
+        /// <summary>Grain the herd asked of the trough this morning (eaten or not); -1 before its first morning.</summary>
+        public short GrainNeed;
+        /// <summary>The player asked to move the herd to the next pen (the shepherd sees to it).</summary>
+        public bool MoveOrder;
+        /// <summary>Why the order to move the herd to the next pen is stuck (Rotation), 0: not stuck.</summary>
+        public byte MoveBlocked;
 
-        /// <summary>The most animals it keeps: one hen for every 4 cells, one sheep for every 8.</summary>
-        public int Cap => math.max(1, Size.x * Size.y / (Kind == AnimalKind.Hen ? 4 : 8));
+        /// <summary>The most animals it keeps (young count half).</summary>
+        public int Cap => math.max(1, Size.x * Size.y / HerdRules.CellsPerHead(Kind));
 
         public bool Contains(int3 cell) => cell.x >= Min.x && cell.x < Min.x + Size.x && cell.z >= Min.z && cell.z < Min.z + Size.y;
+        public bool Contains(float3 at) => at.x >= Min.x && at.x <= Min.x + Size.x && at.z >= Min.z && at.z <= Min.z + Size.y;
+        public float3 Centre => new float3(Min.x + Size.x * 0.5f, Min.y, Min.z + Size.y * 0.5f);
         public bool IsSick => Sick;
 
         /// <summary>Days it has been sick, today included as the first.</summary>
@@ -57,7 +74,7 @@ namespace Hearth.Village
         public float3 Target;
         public float Heading;
         public float Wait;
-        /// <summary>Fed today (a ration from the trough this morning).</summary>
+        /// <summary>Fed today (pasture or a ration from the trough this morning).</summary>
         public bool Fed;
         /// <summary>Wool grown since the last shearing (sheep), 0..1.</summary>
         public float Wool;
@@ -65,8 +82,36 @@ namespace Hearth.Village
         public int KeeperId;
         /// <summary>How friendly it is with that keeper, 0..1: it grows as they tend it and fades
         /// a little each day. A friendly hen now and then lays a second egg; a friendly sheep
-        /// grows its wool faster.</summary>
+        /// grows its wool faster; at 0.8 it gets a name.</summary>
         public float Friendship;
+        /// <summary>EXTRA-1 A: female (eggs, milk, young) or male.</summary>
+        public bool Female;
+        /// <summary>Days until it is grown (0: grown). A young one gives nothing.</summary>
+        public byte Grow;
+        /// <summary>The day it was born (0: came from elsewhere); the surplus takes the newest first.</summary>
+        public int Born;
+        /// <summary>A grown female's days toward her next young.</summary>
+        public byte Breed;
+        /// <summary>Its name (HerdNames), 0: none. A named animal never goes by the pen's policy.</summary>
+        public byte Name;
+        /// <summary>A grown ox's use (EXTRA-1 C).</summary>
+        public OxUse Use;
+        /// <summary>Cattle's wounds: health left (a grown ox fights back); 0 for the others.</summary>
+        public float Health;
+        /// <summary>A cow with milk waiting for the shepherd.</summary>
+        public bool Milk;
+        /// <summary>An ox with the plough on.</summary>
+        public bool Plough;
+        /// <summary>The farmer an ox at the plough walks beside (not saved: at night it is home).</summary>
+        public Entity Yoke;
+        /// <summary>Walking to another pen through the gate <see cref="Via"/> (rotation).</summary>
+        public bool Herding;
+        public float3 Via;
+        /// <summary>What it ate this morning: 0 nothing, 1 pasture, 2 grain.</summary>
+        public byte Ate;
+
+        public bool Adult => Grow == 0;
+        public bool IsOx => Kind == AnimalKind.Cattle && !Female && Grow == 0;
 
         /// <summary>Tended by a villager: a new keeper starts with half of what the last one had.</summary>
         public void Tend(int keeperId, float gain)
@@ -80,16 +125,15 @@ namespace Hearth.Village
         }
     }
 
-    /// <summary>Pens and their animals: wandering inside, a ration of grain each morning, an egg a
-    /// day from each fed hen, slow young up to the cap. Nobody starves: unfed animals only stop
-    /// giving. A pen short of feed or over its cap falls sick; it passes to pens near it, and from
-    /// its fourth day untreated it loses an animal a day, until a keeper brings tea or it has been
-    /// fed and within its cap two mornings running.</summary>
+    /// <summary>Pens and their animals: wandering inside, grazing the grass of the pen and, failing
+    /// that, a ration of grain each morning; an egg a day from each fed hen, milk from each fed cow;
+    /// young only from a couple (EXTRA-1). Nobody starves: unfed animals only stop giving. A pen short
+    /// of feed or over its cap falls sick; it passes to pens near it, and from its fourth day
+    /// untreated it loses an animal a day, until a keeper brings tea or it has been fed and within
+    /// its cap two mornings running.</summary>
     public static class Pens
     {
         public const float Speed = 1.2f;
-        /// <summary>Days between young when the pen is fed and below its cap.</summary>
-        public const int DaysPerYoung = 3;
         /// <summary>The shortest and the longest side of a pen.</summary>
         public const int SmallestSide = 2, LongestSide = 16;
 
@@ -111,7 +155,20 @@ namespace Hearth.Village
             p.WellMornings = 0;
         }
 
-        /// <summary>Open a pen. The first of each kind: a neighbour gives two animals to start with.</summary>
+        /// <summary>A herders' town the village knows, that gives the first cattle.</summary>
+        static bool KnowsHerders(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(Town));
+            using var towns = q.ToComponentDataArray<Town>(Allocator.Temp);
+            // A town keeps no kind of its own: the herders are the ones that make their goods.
+            TownKinds.Goods herders = TownKinds.GoodsOf(TownKind.Herders);
+            foreach (Town t in towns)
+                if (t.Known && t.Produces1 == herders.P1 && t.Produces2 == herders.P2) return true;
+            return false;
+        }
+
+        /// <summary>Open a pen. The first of each kind: a neighbour gives a couple to start with
+        /// (cattle only from a herders' town the village knows; otherwise they are bought).</summary>
         public static Entity Found(EntityManager em, int3 min, int2 size, AnimalKind kind)
         {
             bool first = true;
@@ -120,37 +177,71 @@ namespace Hearth.Village
                 foreach (Pen other in pens) if (other.Kind == kind) first = false;
             Entity pen = Create(em, min, size, kind);
             if (!first) return pen;
-            Add(em, pen, kind, 11u);
-            Add(em, pen, kind, 29u);
-            ColonyLog.Post(em, kind == AnimalKind.Hen ? "Galinheiro pronto: um vizinho deu duas galinhas para começar." : "Pasto pronto: um vizinho deu duas ovelhas para começar.", MessageKind.Villager, min);
+            if (kind == AnimalKind.Cattle && !KnowsHerders(em))
+            {
+                // Hook: buying live animals from the trader (Herd.Buy) is not in the game yet.
+                ColonyLog.Post(em, "Pasto de gado pronto. Sem vila de pastores conhecida, o gado tem de ser comprado.", MessageKind.Villager, min);
+                return pen;
+            }
+            Add(em, pen, kind, 11u, female: true);
+            Add(em, pen, kind, 29u, female: false);
+            ColonyLog.Post(em, kind switch
+            {
+                AnimalKind.Hen => "Galinheiro pronto: um vizinho deu um galo e uma galinha para começar.",
+                AnimalKind.Cattle => "Pasto de gado pronto: os pastores deram um boi e uma vaca para começar.",
+                _ => "Pasto pronto: um vizinho deu um carneiro e uma ovelha para começar.",
+            }, MessageKind.Villager, min);
             return pen;
         }
 
-        /// <summary>Close a pen: its animals go off into the wild.</summary>
+        /// <summary>Close a pen: its animals go off into the wild, and its bare ground is grass again.</summary>
         public static void Remove(EntityManager em, Entity pen)
         {
             using (var q = em.CreateEntityQuery(typeof(Animal)))
             using (var all = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity a in all) if (em.GetComponentData<Animal>(a).Pen == pen) em.DestroyEntity(a);
+                foreach (Entity a in all)
+                {
+                    Animal animal = em.GetComponentData<Animal>(a);
+                    if (animal.Pen != pen) continue;
+                    if (animal.Plough) Ploughing.Release(em, a);
+                    em.DestroyEntity(a);
+                }
+            Pasture.Restore(em, pen);
             em.DestroyEntity(pen);
         }
+
+        public static string KindName(AnimalKind kind) => kind switch
+        {
+            AnimalKind.Hen => "Coop",
+            AnimalKind.Cattle => "Cattle pasture",
+            AnimalKind.Goat => "Goat pasture",
+            _ => "Pasture",
+        };
 
         public static Entity Create(EntityManager em, int3 min, int2 size, AnimalKind kind)
         {
             Entity e = em.CreateEntity(typeof(Pen));
-            em.SetName(e, kind == AnimalKind.Hen ? "Coop" : "Pasture");
-            em.SetComponentData(e, new Pen { Min = min, Size = size, Kind = kind });
+            em.SetName(e, KindName(kind));
+            em.SetComponentData(e, new Pen { Min = min, Size = size, Kind = kind, GrainNeed = -1 });
+            em.AddBuffer<ShornCell>(e);
             return e;
         }
 
-        public static Entity Add(EntityManager em, Entity pen, AnimalKind kind, uint seed)
+        /// <summary>An animal in a pen: grown and female unless said otherwise.</summary>
+        public static Entity Add(EntityManager em, Entity pen, AnimalKind kind, uint seed, bool female = true, byte grow = 0, int born = 0)
         {
             Pen p = em.GetComponentData<Pen>(pen);
             var random = Random.CreateFromIndex(seed);
             float3 at = new float3(p.Min.x + random.NextFloat(0.3f, p.Size.x - 0.3f), p.Min.y, p.Min.z + random.NextFloat(0.3f, p.Size.y - 0.3f));
             Entity a = em.CreateEntity(typeof(Animal));
-            em.SetName(a, kind == AnimalKind.Hen ? "Hen" : "Sheep");
-            em.SetComponentData(a, new Animal { Kind = kind, Pen = pen, Position = at, Target = at, Heading = random.NextFloat(0f, 6.28f) });
+            em.SetName(a, kind.ToString());
+            var animal = new Animal
+            {
+                Kind = kind, Pen = pen, Position = at, Target = at, Heading = random.NextFloat(0f, 6.28f),
+                Female = female, Grow = grow, Born = born,
+            };
+            if (kind == AnimalKind.Cattle) animal.Health = HerdRules.OxHealth;
+            em.SetComponentData(a, animal);
             return a;
         }
 
@@ -163,7 +254,13 @@ namespace Hearth.Village
             return n;
         }
 
-        /// <summary>Walk each animal toward a spot of its pen; pick a new one after a pause.</summary>
+        /// <summary>A newborn's sex: half and half, from the day, the pen and the birth.</summary>
+        public static bool NewbornFemale(int day, Entity pen, int birth) =>
+            Random.CreateFromIndex((uint)(day * 7919 + pen.Index * 104729 + birth * 31 + 1)).NextBool();
+
+        /// <summary>Walk each animal toward a spot of its pen; pick a new one after a pause. An ox at
+        /// the plough walks beside its farmer; a herd being moved goes through the gate first; one
+        /// out of its pen walks back in.</summary>
         public static void Wander(EntityManager em, float dt, ref Random random)
         {
             using var q = em.CreateEntityQuery(typeof(Animal));
@@ -173,13 +270,38 @@ namespace Hearth.Village
                 Animal a = em.GetComponentData<Animal>(e);
                 if (!em.Exists(a.Pen)) { em.DestroyEntity(e); continue; }
                 Pen p = em.GetComponentData<Pen>(a.Pen);
+                bool loose = false;
+                if (a.Yoke != Entity.Null)
+                {
+                    if (em.Exists(a.Yoke) && em.HasComponent<VillagerBody>(a.Yoke))
+                    {
+                        // Beside the farmer, a step behind.
+                        VillagerBody body = em.GetComponentData<VillagerBody>(a.Yoke);
+                        a.Target = body.Position + new float3(-1.2f, 0f, 0f);
+                        a.Wait = 0f;
+                        loose = true;
+                    }
+                    else a.Yoke = Entity.Null;
+                }
+                else if (a.Herding)
+                {
+                    loose = true;
+                    if (math.distancesq(a.Position.xz, a.Via.xz) < 0.09f) a.Via = p.Centre;
+                    a.Target = a.Via;
+                    if (p.Contains(a.Position) && math.distancesq(a.Via.xz, p.Centre.xz) < 0.01f) a.Herding = false;
+                }
+                else if (!p.Contains(a.Position))
+                {
+                    loose = true; // back from the plough: home first
+                    a.Target = p.Centre;
+                }
                 float3 d = a.Target - a.Position;
                 d.y = 0f;
                 float dist = math.length(d);
                 if (dist < 0.05f)
                 {
                     a.Wait -= dt;
-                    if (a.Wait <= 0f)
+                    if (a.Wait <= 0f && !loose)
                     {
                         a.Target = new float3(p.Min.x + random.NextFloat(0.3f, p.Size.x - 0.3f), p.Min.y, p.Min.z + random.NextFloat(0.3f, p.Size.y - 0.3f));
                         a.Wait = random.NextFloat(1.5f, 6f);
@@ -187,54 +309,135 @@ namespace Hearth.Village
                 }
                 else
                 {
-                    float step = math.min(dist, Speed * dt);
+                    float step = math.min(dist, Speed * (loose ? 2f : 1f) * dt);
                     a.Position += d / dist * step;
                     a.Heading = math.atan2(d.x, d.z);
                 }
-                // Inside the fence, whatever happens.
-                a.Position.x = math.clamp(a.Position.x, p.Min.x + 0.2f, p.Min.x + p.Size.x - 0.2f);
-                a.Position.z = math.clamp(a.Position.z, p.Min.z + 0.2f, p.Min.z + p.Size.y - 0.2f);
-                a.Position.y = p.Min.y;
+                if (loose)
+                {
+                    if (a.Yoke != Entity.Null && em.Exists(a.Yoke)) a.Position.y = em.GetComponentData<VillagerBody>(a.Yoke).Position.y;
+                }
+                else
+                {
+                    // Inside the fence, whatever happens.
+                    a.Position.x = math.clamp(a.Position.x, p.Min.x + 0.2f, p.Min.x + p.Size.x - 0.2f);
+                    a.Position.z = math.clamp(a.Position.z, p.Min.z + 0.2f, p.Min.z + p.Size.y - 0.2f);
+                    a.Position.y = p.Min.y;
+                }
                 em.SetComponentData(e, a);
             }
         }
 
-        /// <summary>The morning round: each animal eats a ration if the trough has one; fed hens lay
-        /// an egg, fed sheep grow wool; a fed pen under its cap has young every few days.</summary>
+        /// <summary>The morning round: grass grows back; each grown grazer eats the pasture of the
+        /// pen or, failing that, a ration from the trough; fed hens lay an egg, fed sheep grow wool,
+        /// fed cows have milk; each fed female with a male to cover her has young every few days,
+        /// while there is room; the young grow.</summary>
         public static void Morning(EntityManager em, int day)
         {
             using var pq = em.CreateEntityQuery(typeof(Pen));
             using var pens = pq.ToEntityArray(Allocator.Temp);
             using var aq = em.CreateEntityQuery(typeof(Animal));
+            var grass = new NativeList<int3>(64, Allocator.Temp);
+            var herd = new List<Entity>();
             foreach (Entity pen in pens)
             {
                 Pen p = em.GetComponentData<Pen>(pen);
-                int fed = 0, count = 0;
                 bool sick = p.Sick;
+                Pasture.Regrow(em, pen, day);
+                Pasture.Grass(em, pen, p, grass);
+                herd.Clear();
                 using (var animals = aq.ToEntityArray(Allocator.Temp))
                     foreach (Entity e in animals)
+                        if (em.GetComponentData<Animal>(e).Pen == pen) herd.Add(e);
+
+                int adults = 0, fedAdults = 0, grainNeed = 0, males = 0;
+                float load = 0f;
+                bool cock = false;
+                // Eating: the pasture first, then the trough.
+                foreach (Entity e in herd)
+                {
+                    Animal a = em.GetComponentData<Animal>(e);
+                    a.Friendship = math.max(0f, a.Friendship - HerdRules.FriendshipFade);
+                    if (a.Friendship >= HerdRules.NameFriendship && a.Name == 0 && a.KeeperId != 0)
                     {
-                        Animal a = em.GetComponentData<Animal>(e);
-                        if (a.Pen != pen) continue;
-                        count++;
-                        a.Friendship = math.max(0f, a.Friendship - 0.02f);
-                        a.Fed = p.Feed > 0;
-                        if (a.Fed)
-                        {
-                            p.Feed--;
-                            fed++;
-                            if (!sick && a.Kind == AnimalKind.Hen)
-                            {
-                                // A friendly hen now and then lays a second egg.
-                                bool second = (math.hash(new int2(day, e.Index)) & 0xFF) / 255f < a.Friendship * 0.5f;
-                                StockpileOps.Drop(em, Item.Egg, second ? 2 : 1, (int3)math.floor(a.Position));
-                            }
-                            else if (!sick)
-                                a.Wool = math.min(1f, a.Wool + 0.34f * (1f + 0.5f * a.Friendship));
-                        }
-                        em.SetComponentData(e, a);
+                        a.Name = HerdNames.Pick((uint)(e.Index * 131 + day));
+                        ColonyLog.Post(em, $"Um animal do cercado ganhou nome: {HerdNames.Of(a.Name)}.", MessageKind.Villager, p.Min);
                     }
-                bool stressed = fed < count || count > p.Cap;
+                    if (!a.Adult)
+                    {
+                        // The young give nothing and grow, whatever the trough holds.
+                        a.Grow--;
+                        a.Fed = true;
+                        a.Ate = 0;
+                        load += a.Grow == 0 ? 1f : HerdRules.YoungLoad;
+                        em.SetComponentData(e, a);
+                        continue;
+                    }
+                    adults++;
+                    load += 1f;
+                    int graze = HerdRules.GrazeCells(a.Kind);
+                    int ration = HerdRules.GrainPerDay(a.Kind);
+                    a.Ate = 0;
+                    if (graze > 0 && grass.Length >= graze)
+                    {
+                        for (int g = 0; g < graze; g++)
+                        {
+                            Pasture.Graze(em, pen, grass[grass.Length - 1], day);
+                            grass.RemoveAt(grass.Length - 1);
+                        }
+                        a.Ate = 1;
+                    }
+                    else
+                    {
+                        grainNeed += ration;
+                        if (p.Feed >= ration) { p.Feed -= ration; a.Ate = 2; }
+                    }
+                    a.Fed = a.Ate != 0;
+                    if (a.Fed) fedAdults++;
+                    if (a.Fed && !a.Female) { males++; if (a.Kind == AnimalKind.Hen) cock = true; }
+                    a.Milk = false;
+                    em.SetComponentData(e, a);
+                }
+                p.Grass = (short)math.min(short.MaxValue, grass.Length);
+                p.GrainNeed = (short)math.min(short.MaxValue, grainNeed);
+                // Giving: eggs, wool, milk; and young, from a couple.
+                int covered = males * HerdRules.FemalesPerMale, births = 0;
+                bool breeds = !sick && (p.Kind != AnimalKind.Hen || p.Brood);
+                foreach (Entity e in herd)
+                {
+                    Animal a = em.GetComponentData<Animal>(e);
+                    if (!a.Adult || !a.Fed || sick) continue;
+                    if (a.Kind == AnimalKind.Hen && a.Female)
+                    {
+                        // A friendly hen now and then lays a second egg; with the brood on (and a
+                        // cock) one egg in two is kept to brood.
+                        bool second = (math.hash(new int2(day, e.Index)) & 0xFF) / 255f < a.Friendship * 0.5f;
+                        int eggs = second ? 2 : 1;
+                        if (p.Brood && cock && (day + e.Index) % HerdRules.BroodShare == 0) eggs--;
+                        if (eggs > 0) StockpileOps.Drop(em, Item.Egg, eggs, (int3)math.floor(a.Position));
+                    }
+                    else if (a.Kind == AnimalKind.Sheep)
+                        a.Wool = math.min(1f, a.Wool + 0.34f * (1f + 0.5f * a.Friendship));
+                    else if (a.Kind == AnimalKind.Cattle && a.Female)
+                        a.Milk = true;
+                    if (a.Female && breeds && covered > 0)
+                    {
+                        covered--;
+                        a.Breed = (byte)math.min(255, a.Breed + 1);
+                        if (a.Breed >= HerdRules.DaysPerYoung(a.Kind) && load + HerdRules.YoungLoad <= p.Cap)
+                        {
+                            a.Breed = 0;
+                            load += HerdRules.YoungLoad;
+                            Add(em, pen, p.Kind, (uint)(day * 977 + pen.Index * 13 + births), NewbornFemale(day, pen, births),
+                                (byte)HerdRules.DaysToGrow(p.Kind), day);
+                            births++;
+                        }
+                    }
+                    em.SetComponentData(e, a);
+                }
+
+                int count = herd.Count;
+                bool stressed = fedAdults < adults || load > p.Cap;
                 if (sick)
                 {
                     if (p.TreatedDay > 0 && day > p.TreatedDay) Heal(ref p); // treated yesterday: well today
@@ -250,23 +453,24 @@ namespace Hearth.Village
                             if (days > IllnessRules.PenDaysBeforeLosses && count > 0 && LoseOne(em, pen))
                             {
                                 count--;
-                                ColonyLog.Post(em, p.Kind == AnimalKind.Hen ? "Uma galinha morreu da doença do cercado." : "Uma ovelha morreu da doença do cercado.", MessageKind.Danger, p.Min);
+                                ColonyLog.Post(em, p.Kind switch
+                                {
+                                    AnimalKind.Hen => "Uma galinha morreu da doença do cercado.",
+                                    AnimalKind.Cattle => "Uma cabeça de gado morreu da doença do cercado.",
+                                    _ => "Uma ovelha morreu da doença do cercado.",
+                                }, MessageKind.Danger, p.Min);
                             }
                         }
                     }
-                    sick = p.Sick;
                 }
-                else if (count >= 2 && stressed && (fed == 0 || math.hash(new int4(p.Min, day)) % 4 == 0))
+                else if (count >= 2 && stressed && (fedAdults == 0 || math.hash(new int4(p.Min, day)) % 4 == 0))
                 {
-                    sick = true;
-                    FallSick(ref p, day, count > p.Cap ? PenCause.Crowding : PenCause.Hunger);
+                    FallSick(ref p, day, load > p.Cap ? PenCause.Crowding : PenCause.Hunger);
                     ColonyLog.Post(em, "Os animais adoeceram num cercado. Garanta espaço e ração; o curandeiro ou o pastor trata com chá.", MessageKind.Danger, p.Min);
                 }
                 em.SetComponentData(pen, p);
-                // Young keep coming one past the cap: the shepherd sees to the surplus.
-                if (!sick && fed == count && count >= 2 && count <= p.Cap && day % DaysPerYoung == 0)
-                    Add(em, pen, p.Kind, (uint)(day * 977 + pen.Index));
             }
+            grass.Dispose();
             Spread(em, pens, day);
         }
 
@@ -279,13 +483,20 @@ namespace Hearth.Village
             p.WellMornings = 0;
         }
 
-        /// <summary>One animal of the pen dies.</summary>
+        /// <summary>One animal of the pen dies (a named one is mourned by its keeper).</summary>
         static bool LoseOne(EntityManager em, Entity pen)
         {
             using var q = em.CreateEntityQuery(typeof(Animal));
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity a in all)
-                if (em.GetComponentData<Animal>(a).Pen == pen) { em.DestroyEntity(a); return true; }
+            {
+                Animal animal = em.GetComponentData<Animal>(a);
+                if (animal.Pen != pen) continue;
+                HerdNames.Gone(em, animal.KeeperId, animal.Name, killed: true);
+                if (animal.Plough) Ploughing.Release(em, a);
+                em.DestroyEntity(a);
+                return true;
+            }
             return false;
         }
 
@@ -322,11 +533,13 @@ namespace Hearth.Village
     public static class Surplus
     {
         /// <summary>Coins a trader pays for an animal.</summary>
-        public static int Price(AnimalKind kind) => kind == AnimalKind.Sheep ? 18 : 6;
+        public static int Price(AnimalKind kind) => HerdRules.SellPrice(kind);
 
-        /// <summary>Animals over a pen's cap go by its policy: sold to a trader who is in the village
-        /// (the default: otherwise they wait for one), slaughtered for meat (and wool), or let go.
-        /// Returns how many went.</summary>
+        /// <summary>Animals over a pen's cap (young count half), or over the settlement's
+        /// <see cref="HerdRules.MostPerSettlement"/>, go by the pen's policy: sold to a trader who is
+        /// in the village (the default: otherwise they wait for one), slaughtered for meat (and wool,
+        /// hides), or let go. The males past those the pen keeps go first, then the newest females;
+        /// a named animal never goes. Returns how many went.</summary>
         public static int Settle(EntityManager em)
         {
             int gone = 0;
@@ -334,19 +547,37 @@ namespace Hearth.Village
             using (var tq = em.CreateEntityQuery(typeof(TraderVisit))) trader = !tq.IsEmpty;
             using var pq = em.CreateEntityQuery(typeof(Pen));
             using var pens = pq.ToEntityArray(Allocator.Temp);
+            using var aq = em.CreateEntityQuery(typeof(Animal));
+            // Heads in each settlement, for its cap.
+            var heads = new Dictionary<Entity, int>();
+            var homeOf = new Dictionary<Entity, Entity>();
+            foreach (Entity pen in pens)
+            {
+                Entity home = Settlements.Of(em, em.GetComponentData<Pen>(pen).Centre);
+                homeOf[pen] = home;
+                heads.TryGetValue(home, out int n);
+                heads[home] = n + Pens.Count(em, pen);
+            }
+            var herd = new List<Entity>();
             foreach (Entity pen in pens)
             {
                 Pen p = em.GetComponentData<Pen>(pen);
-                int over = Pens.Count(em, pen) - p.Cap;
-                if (over <= 0) continue;
+                Entity home = homeOf[pen];
                 if (p.Policy == SurplusPolicy.Sell && !trader) continue;
-                using var aq = em.CreateEntityQuery(typeof(Animal));
-                using var animals = aq.ToEntityArray(Allocator.Temp);
-                foreach (Entity e in animals)
+                herd.Clear();
+                using (var animals = aq.ToEntityArray(Allocator.Temp))
+                    foreach (Entity e in animals) if (em.GetComponentData<Animal>(e).Pen == pen) herd.Add(e);
+                HerdCount count = HerdCount.Of(em, pen);
+                float load = count.Load;
+                int keep = HerdCount.KeepMales(p, count.Females);
+                while (load > p.Cap || heads[home] > HerdRules.MostPerSettlement)
                 {
-                    if (over <= 0) break;
-                    Animal a = em.GetComponentData<Animal>(e);
-                    if (a.Pen != pen) continue;
+                    Entity next = NextToGo(em, herd, keep);
+                    if (next == Entity.Null) break;
+                    Animal a = em.GetComponentData<Animal>(next);
+                    load -= a.Adult ? 1f : HerdRules.YoungLoad;
+                    heads[home]--;
+                    herd.Remove(next);
                     var at = (int3)math.floor(a.Position);
                     switch (p.Policy)
                     {
@@ -357,18 +588,46 @@ namespace Hearth.Village
                             em.SetComponentData(colony, t);
                             break;
                         case SurplusPolicy.Slaughter:
-                            StockpileOps.Drop(em, Item.Meat, a.Kind == AnimalKind.Sheep ? 3 : 1, at);
+                            int2 gives = HerdRules.Slaughter(a.Kind);
+                            StockpileOps.Drop(em, Item.Meat, gives.x, at);
+                            if (gives.y > 0) StockpileOps.Drop(em, Item.Hide, gives.y, at);
                             if (a.Wool >= 0.5f) StockpileOps.Drop(em, Item.Wool, 1, at);
                             break;
                     }
-                    em.DestroyEntity(e);
-                    over--;
+                    if (a.Plough) Ploughing.Release(em, next);
+                    em.DestroyEntity(next);
                     gone++;
                 }
             }
             if (gone > 0)
                 ColonyLog.Post(em, $"Excedente do cercado resolvido: {gone} {(gone == 1 ? "animal" : "animais")} a menos.", MessageKind.Work);
             return gone;
+        }
+
+        /// <summary>Who leaves first: a male past the oldest <paramref name="keep"/> grown males (the
+        /// newest first), then the newest female; never a named one nor an ox at work.</summary>
+        static Entity NextToGo(EntityManager em, List<Entity> herd, int keep)
+        {
+            // The males kept: the oldest grown ones.
+            var kept = new List<Entity>();
+            var grown = new List<Entity>();
+            foreach (Entity e in herd)
+            {
+                Animal a = em.GetComponentData<Animal>(e);
+                if (!a.Female && a.Adult) grown.Add(e);
+            }
+            grown.Sort((x, y) => em.GetComponentData<Animal>(x).Born.CompareTo(em.GetComponentData<Animal>(y).Born));
+            for (int i = 0; i < grown.Count && kept.Count < keep; i++) kept.Add(grown[i]);
+            Entity male = Entity.Null, female = Entity.Null;
+            int maleBorn = int.MinValue, femaleBorn = int.MinValue;
+            foreach (Entity e in herd)
+            {
+                Animal a = em.GetComponentData<Animal>(e);
+                if (a.Name != 0 || a.Yoke != Entity.Null || kept.Contains(e)) continue;
+                if (!a.Female) { if (a.Born > maleBorn || male == Entity.Null) { male = e; maleBorn = a.Born; } }
+                else if (a.Born > femaleBorn || female == Entity.Null) { female = e; femaleBorn = a.Born; }
+            }
+            return male != Entity.Null ? male : female;
         }
     }
 
@@ -387,7 +646,12 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             Entity colony = SystemAPI.GetSingletonEntity<WorldTime>();
             float dt = em.HasComponent<ColonyClock>(colony) ? em.GetComponentData<ColonyClock>(colony).DeltaTime(SystemAPI.Time.DeltaTime) : 0f;
-            if (dt > 0f) Pens.Wander(em, dt, ref _random);
+            WorldTime time = SystemAPI.GetSingleton<WorldTime>();
+            if (dt > 0f)
+            {
+                Ploughing.ReleaseIdle(em, time.IsNight);
+                Pens.Wander(em, dt, ref _random);
+            }
             // Every half minute, the surplus (a trader may have come in the meantime).
             _settle -= dt;
             if (_settle <= 0f)
@@ -395,7 +659,6 @@ namespace Hearth.Village
                 _settle = 30f;
                 Surplus.Settle(em);
             }
-            WorldTime time = SystemAPI.GetSingleton<WorldTime>();
             if (time.Hour < WorldTime.NightEnds) return;
             int day = time.Day;
             if (_lastDay < 0) { _lastDay = day; return; }

@@ -166,6 +166,24 @@ namespace Hearth.Client
                     if (Em.HasComponent<HuntingArea>(colony)) Em.RemoveComponent<HuntingArea>(colony);
                     OpenSubmenu("zonas");
                 }, small: true));
+            if (_zoneKind == "caca" && em.HasComponent<HuntingArea>(colony))
+            {
+                // EXTRA-1 E: spare the females (only males are taken); the region's males and females.
+                HuntingArea area = em.GetComponentData<HuntingArea>(colony);
+                var spare = Cozy.Row(6);
+                spare.style.alignItems = Align.Center;
+                spare.style.marginTop = 6;
+                spare.Add(Cozy.Btn(area.SpareFemales ? "Poupar fêmeas: sim" : "Poupar fêmeas: não", () =>
+                {
+                    HuntingArea h = Em.GetComponentData<HuntingArea>(colony);
+                    h.SpareFemales = !h.SpareFemales;
+                    Em.SetComponentData(colony, h);
+                    OpenSubmenu("zonas");
+                }, area.SpareFemales ? Cozy.BtnKind.Primary : Cozy.BtnKind.Ghost, small: true));
+                string line = Hunting.RegionLine(em, colony, area, out bool onlyFemales);
+                spare.Add(Cozy.Txt(area.SpareFemales && onlyFemales ? line + " · só fêmeas por aqui" : line, 12f, Cozy.CremeSuave));
+                panel.Add(spare);
+            }
 
             if (_zoneKind == "campo")
             {

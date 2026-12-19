@@ -122,7 +122,7 @@ namespace Hearth.Village
         /// walk anywhere in it; Null when it is not.</summary>
         public static Entity CreatePen(EntityManager em, int3 min, int2 size, AnimalKind kind)
         {
-            if (math.any(size < Pens.SmallestSide)) return Entity.Null;
+            if (math.any(size < HerdRules.SmallestSide(kind))) return Entity.Null;
             foreach (bool free in Free(em, min, size, overObjects: true)) if (!free) return Entity.Null;
             return Pens.Found(em, min, size, kind);
         }

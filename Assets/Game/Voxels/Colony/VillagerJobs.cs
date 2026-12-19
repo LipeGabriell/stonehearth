@@ -138,10 +138,11 @@ namespace Hearth.Village
             if (TryShutter(v)) return;
             switch (villager.Profession)
             {
-                case Profession.Farmer: if (mayTrade && (TryFarm(v) || TryGatherHoney(v) || TryFeedAnimals(v, AnimalKind.Hen) || TryPlantTree(v))) return; break;
+                case Profession.Farmer: if (mayTrade && (TryYoke(v) || TryFarm(v) || TryGatherHoney(v) || TryFeedAnimals(v, AnimalKind.Hen) || TryPlantTree(v))) return; break;
                 case Profession.Fisher: if (mayTrade && TryFish(v)) return; break;
-                case Profession.Shepherd: if (mayTrade && (TryTreatPen(v) || TryShear(v) || TryFeedAnimals(v, AnimalKind.Sheep))) return; break;
-                case Profession.Trapper: if (mayTrade && TryCheckSnares(v)) return; break;
+                case Profession.Shepherd: if (mayTrade && (TryTendWolf(v) || TryTreatPen(v) || TryMoveHerd(v) || TryMilk(v) || TryShear(v)
+                    || TryFeedAnimals(v, AnimalKind.Sheep) || TryFeedAnimals(v, AnimalKind.Cattle))) return; break;
+                case Profession.Trapper: if (mayTrade && (TryTendWolf(v) || TryCheckSnares(v))) return; break;
                 case Profession.Archer: if (TryLookout(v)) return; break;
                 case Profession.Healer: if (mayTrade && (TryTreatPen(v) || TryGatherHerbs(v))) return; break;
                 case Profession.Bard: if (mayTrade && TryPlayMusic(v)) return; break;
@@ -166,7 +167,8 @@ namespace Hearth.Village
 
         // ------------------------------------------------------------------ animals
 
-        /// <summary>A pen whose trough holds less than a day and a half for its animals gets grain.</summary>
+        /// <summary>A pen whose trough holds less than a day and a half of what its animals ask of it
+        /// gets grain (a pasture that feeds them asks for none: EXTRA-1 B).</summary>
         bool TryFeedAnimals(Entity v, AnimalKind kind)
         {
             EntityManager em = EntityManager;
@@ -178,9 +180,10 @@ namespace Hearth.Village
                 Pen p = em.GetComponentData<Pen>(pen);
                 if (p.Kind != kind || !Ours(v, p.Min)) continue;
                 int animals = Pens.Count(em, pen);
-                if (animals == 0 || p.Feed * 2 >= animals * 3) continue;
+                int daily = p.GrainNeed >= 0 ? p.GrainNeed : animals * HerdRules.GrainPerDay(kind);
+                if (animals == 0 || daily == 0 || p.Feed * 2 >= daily * 3) continue;
                 if (IsReserved(p.Min, v) || !Reserve(p.Min, v)) continue;
-                int want = math.min(Hearth.Voxels.Construction.ItemCatalog.CarryLimit(Item.Grain), animals * 3 - p.Feed);
+                int want = math.min(Hearth.Voxels.Construction.ItemCatalog.CarryLimit(Item.Grain), daily * 3 - p.Feed);
                 Begin(v, new VillagerTask { Kind = TaskKind.FeedAnimals, Entity = pen, Item = Item.Grain, Count = want, Target = p.Min }, "levando grão aos bichos");
                 return true;
             }
@@ -217,7 +220,7 @@ namespace Hearth.Village
                 {
                     Animal animal = em.GetComponentData<Animal>(a);
                     if (animal.Pen != task.Entity) continue;
-                    animal.Tend(keeper, 0.05f);
+                    animal.Tend(keeper, HerdRules.FeedGain);
                     em.SetComponentData(a, animal);
                 }
             Finish(v);
@@ -255,7 +258,7 @@ namespace Hearth.Village
             }
             if (!Work(v, ref task, (int3)math.floor(sheep.Position))) return;
             sheep.Wool = 0f;
-            sheep.Tend(em.GetComponentData<Villager>(v).Id, 0.15f);
+            sheep.Tend(em.GetComponentData<Villager>(v).Id, HerdRules.ShearGain);
             em.SetComponentData(task.Entity, sheep);
             StockpileOps.Drop(em, Item.Wool, 2, em.GetComponentData<VillagerBody>(v).Feet);
             GainExperience(v);
@@ -266,6 +269,8 @@ namespace Hearth.Village
         {
             if (CoolingDown(v, TaskKind.Tame) || !Available(v, Item.Meat, 1)) return false;
             var em = EntityManager;
+            // A keeper looks after two guard wolves at most (EXTRA-1 D).
+            if (GuardWolves.Count(em, em.GetComponentData<Villager>(v).Id) >= FaunaRules.GuardsPerKeeper) return false;
             using var q = em.CreateEntityQuery(typeof(WildAnimal));
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (var e in all)
@@ -309,8 +314,7 @@ namespace Hearth.Village
             }
             if (!Work(v, ref task, cell)) return;
             SetCarried(v, food.Item, food.Count - 1);
-            a.Tamed = true;
-            a.Taming = false;
+            GuardWolves.Tamed(em, ref a, who.Id, _time.Day);
             a.AtPen = 0;
             a.State = WildAnimalState.Roam;
             a.Den = a.Position;
@@ -327,6 +331,219 @@ namespace Hearth.Village
             a.NextDecision = 0;
             em.SetComponentData(task.Entity, a);
             ColonyLog.Post(em, pastures.Length > 0 ? "Lobo domesticado. Ele vai proteger o pasto." : "Lobo domesticado. Ele vai vigiar a área.", MessageKind.Villager, cell, v);
+            Finish(v);
+        }
+
+        // ------------------------------------------------------------------ the herd (EXTRA-1)
+
+        /// <summary>A cow with milk: the shepherd milks her beside the pen.</summary>
+        bool TryMilk(Entity v)
+        {
+            EntityManager em = EntityManager;
+            using var q = em.CreateEntityQuery(typeof(Animal));
+            using var animals = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity a in animals)
+            {
+                Animal cow = em.GetComponentData<Animal>(a);
+                if (!cow.Milk || !em.Exists(cow.Pen) || !Ours(v, cow.Position)) continue;
+                int3 at = (int3)math.floor(cow.Position);
+                if (IsReserved(at, v) || !Reserve(at, v)) continue;
+                Begin(v, new VillagerTask { Kind = TaskKind.Milk, Entity = a, Target = at }, "ordenhando");
+                return true;
+            }
+            return false;
+        }
+
+        void DoMilk(Entity v, VillagerTask task)
+        {
+            EntityManager em = EntityManager;
+            if (!em.Exists(task.Entity) || !em.HasComponent<Animal>(task.Entity)) { Finish(v); return; }
+            Animal cow = em.GetComponentData<Animal>(task.Entity);
+            if (!cow.Milk || !em.Exists(cow.Pen)) { Finish(v); return; }
+            if (task.Step == 0)
+            {
+                Pen p = em.GetComponentData<Pen>(cow.Pen);
+                if (!Nav.TryStandNear(ref _w, p.Min.xz - 1, p.Min.y, 3, out int3 spot) || !StartWalk(v, spot)) { Fail(v, p.Min, "sem caminho até o cercado"); return; }
+                Next(v, ref task, 1, HerdRules.MilkSeconds);
+                return;
+            }
+            if (!Work(v, ref task, (int3)math.floor(cow.Position))) return;
+            cow.Milk = false;
+            cow.Tend(em.GetComponentData<Villager>(v).Id, HerdRules.MilkGain);
+            em.SetComponentData(task.Entity, cow);
+            StockpileOps.Drop(em, Item.Milk, 1, em.GetComponentData<VillagerBody>(v).Feet);
+            GainExperience(v);
+            Finish(v);
+        }
+
+        /// <summary>A pen with the order to move its herd: the shepherd goes to the gate and sees them
+        /// through; with no gate, or a gate shut or broken, the order waits and says why.</summary>
+        bool TryMoveHerd(Entity v)
+        {
+            EntityManager em = EntityManager;
+            using var q = em.CreateEntityQuery(typeof(Pen));
+            using var pens = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity pen in pens)
+            {
+                Pen p = em.GetComponentData<Pen>(pen);
+                if (!p.MoveOrder || !Ours(v, p.Min)) continue;
+                Rotation.Neighbour(em, pen, out int3 gate, out byte blocked);
+                if (p.MoveBlocked != blocked) { p.MoveBlocked = blocked; em.SetComponentData(pen, p); }
+                if (blocked != Rotation.Free || IsReserved(gate, v) || !Reserve(gate, v)) continue;
+                Begin(v, new VillagerTask { Kind = TaskKind.MoveHerd, Entity = pen, Target = gate }, "mudando o rebanho de pasto");
+                return true;
+            }
+            return false;
+        }
+
+        void DoMoveHerd(Entity v, VillagerTask task)
+        {
+            EntityManager em = EntityManager;
+            if (!em.Exists(task.Entity) || !em.HasComponent<Pen>(task.Entity)) { Finish(v); return; }
+            if (task.Step == 0)
+            {
+                if (!Nav.TryStandNear(ref _w, task.Target.xz, task.Target.y, 3, out int3 spot) || !StartWalk(v, spot)) { Fail(v, task.Target, "sem caminho até o portão"); return; }
+                Next(v, ref task, 1, HerdRules.YokeSeconds);
+                return;
+            }
+            if (!Work(v, ref task, task.Target)) return;
+            Pen p = em.GetComponentData<Pen>(task.Entity);
+            Entity to = Rotation.Neighbour(em, task.Entity, out int3 gate, out byte blocked);
+            p.MoveBlocked = blocked;
+            if (blocked == Rotation.Free && Rotation.Move(em, task.Entity, to, gate))
+            {
+                p.MoveOrder = false;
+                ColonyLog.Post(em, "O rebanho mudou de pasto.", MessageKind.Work, gate, v);
+            }
+            em.SetComponentData(task.Entity, p);
+            Finish(v);
+        }
+
+        /// <summary>A guard wolf of theirs (or one with no keeper) hungry, or hurt and not bandaged
+        /// today: its keeper takes it a meat or a bandage (EXTRA-1 D).</summary>
+        bool TryTendWolf(Entity v)
+        {
+            EntityManager em = EntityManager;
+            Villager who = em.GetComponentData<Villager>(v);
+            if (!WolfTraining.Qualified(who)) return false;
+            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in all)
+            {
+                WildAnimal a = em.GetComponentData<WildAnimal>(e);
+                if (!GuardWolves.IsGuard(a)) continue;
+                bool mine = a.KeeperId == who.Id;
+                if (!mine && (GuardWolves.HasKeeper(em, a) || GuardWolves.Count(em, who.Id) >= FaunaRules.GuardsPerKeeper)) continue;
+                if (_objectUse.TryGetValue(e, out Entity other) && em.Exists(other) && other != v) continue;
+                Item item;
+                if (a.DaysUnfed >= 1 && a.FedDay != _time.Day && Available(v, Item.Meat, FaunaRules.GuardMeatPerDay)) item = Item.Meat;
+                else if (a.Health < a.MaxHealth && a.TreatedDay != _time.Day && Available(v, Item.Bandage, 1)) item = Item.Bandage;
+                else continue;
+                int3 cell = (int3)math.floor(a.Position);
+                if (Unreachable(cell)) continue;
+                _objectUse[e] = v;
+                Begin(v, new VillagerTask { Kind = TaskKind.TendWolf, Entity = e, Target = cell, Item = item, Count = item == Item.Meat ? FaunaRules.GuardMeatPerDay : 1 },
+                    item == Item.Meat ? "levando carne ao lobo" : "tratando o lobo");
+                return true;
+            }
+            return false;
+        }
+
+        void DoTendWolf(Entity v, VillagerTask task)
+        {
+            EntityManager em = EntityManager;
+            if (!em.HasComponent<WildAnimal>(task.Entity) || !GuardWolves.IsGuard(em.GetComponentData<WildAnimal>(task.Entity))) { _objectUse.Remove(task.Entity); Finish(v); return; }
+            WildAnimal a = em.GetComponentData<WildAnimal>(task.Entity);
+            if (task.Step < 2)
+            {
+                if (!Fetch(v, ref task, task.Item, task.Count)) return;
+                Next(v, ref task, 2, task.Item == Item.Meat ? FaunaRules.GuardFeedSeconds : FaunaRules.GuardTreatSeconds);
+                return;
+            }
+            Carrying held = Carried(v);
+            if (held.Item != task.Item || held.Count < task.Count) { _objectUse.Remove(task.Entity); Finish(v); return; }
+            int3 cell = (int3)math.floor(a.Position);
+            if (math.distancesq(em.GetComponentData<VillagerBody>(v).Position, a.Position) > 9f)
+            {
+                if (Nav.Expansions > PathBudget) return;
+                if (++task.Index > 5 || !StartWalk(v, cell)) { _objectUse.Remove(task.Entity); Fail(v, cell, "lobo fora de alcance"); return; }
+                task.Target = cell;
+                Begin(v, task, task.Item == Item.Meat ? "levando carne ao lobo" : "tratando o lobo");
+                return;
+            }
+            if (!Work(v, ref task, cell)) return;
+            SetCarried(v, held.Item, held.Count - task.Count);
+            int keeper = em.GetComponentData<Villager>(v).Id;
+            if (task.Item == Item.Meat) GuardWolves.Fed(em, task.Entity, keeper, _time.Day);
+            else GuardWolves.Treated(em, task.Entity, keeper, _time.Day);
+            _objectUse.Remove(task.Entity);
+            Finish(v);
+        }
+
+        /// <summary>Ground of their own fields left to till, in a season for sowing.</summary>
+        bool AnyUntilled(Entity v)
+        {
+            if (!Seasons.CanSow(_time.Season)) return false;
+            EntityManager em = EntityManager;
+            using NativeArray<Entity> fields = _fields.ToEntityArray(Allocator.Temp);
+            foreach (Entity f in fields)
+            {
+                Field field = em.GetComponentData<Field>(f);
+                if (field.Crop == Crop.Fallow) continue;
+                DynamicBuffer<FieldCell> cells = em.GetBuffer<FieldCell>(f, true);
+                for (int i = 0; i < cells.Length; i++)
+                    if (cells[i].Stage == CropStage.Untilled && Ours(v, field.Ground(i))) return true;
+            }
+            return false;
+        }
+
+        /// <summary>A farmer with ground to till, a plough in the stock and an ox chosen for the
+        /// plough puts the ox to it first (EXTRA-1 C); by day only.</summary>
+        bool TryYoke(Entity v)
+        {
+            EntityManager em = EntityManager;
+            if (_time.IsNight || Ploughing.OxOf(em, v) != Entity.Null || !Available(v, Item.Plough, 1) || !AnyUntilled(v)) return false;
+            using var q = em.CreateEntityQuery(typeof(Animal));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in all)
+            {
+                Animal ox = em.GetComponentData<Animal>(e);
+                if (!ox.IsOx || ox.Use != OxUse.Plough || ox.Yoke != Entity.Null || !em.Exists(ox.Pen) || !Ours(v, ox.Position)) continue;
+                if (_objectUse.TryGetValue(e, out Entity other) && em.Exists(other) && other != v) continue;
+                _objectUse[e] = v;
+                Begin(v, new VillagerTask { Kind = TaskKind.Yoke, Entity = e, Target = (int3)math.floor(ox.Position), Item = Item.Plough, Count = 1 }, "buscando o arado");
+                return true;
+            }
+            return false;
+        }
+
+        void DoYoke(Entity v, VillagerTask task)
+        {
+            EntityManager em = EntityManager;
+            bool free = em.HasComponent<Animal>(task.Entity) && em.GetComponentData<Animal>(task.Entity).Yoke == Entity.Null
+                        && em.GetComponentData<Animal>(task.Entity).Use == OxUse.Plough && em.Exists(em.GetComponentData<Animal>(task.Entity).Pen);
+            if (!free) { _objectUse.Remove(task.Entity); Finish(v); return; }
+            Animal ox = em.GetComponentData<Animal>(task.Entity);
+            if (task.Step < 2)
+            {
+                if (!Fetch(v, ref task, Item.Plough, 1)) return;
+                Next(v, ref task, 2);
+                return;
+            }
+            if (task.Step == 2)
+            {
+                Pen p = em.GetComponentData<Pen>(ox.Pen);
+                if (!Nav.TryStandNear(ref _w, p.Min.xz - 1, p.Min.y, 3, out int3 spot) || !StartWalk(v, spot)) { _objectUse.Remove(task.Entity); Fail(v, p.Min, "sem caminho até o cercado"); return; }
+                Next(v, ref task, 3, HerdRules.YokeSeconds);
+                SetStatus(v, "atrelando o boi ao arado");
+                return;
+            }
+            if (!Work(v, ref task, (int3)math.floor(ox.Position))) return;
+            Carrying held = Carried(v);
+            if (held.Item != Item.Plough || held.Count < 1) { _objectUse.Remove(task.Entity); Finish(v); return; }
+            SetCarried(v, held.Item, held.Count - 1);
+            Ploughing.Yoke(em, task.Entity, v);
+            _objectUse.Remove(task.Entity);
             Finish(v);
         }
 
@@ -449,7 +666,8 @@ namespace Hearth.Village
                     }
                     break;
                 case CatchPolicy.Meat:
-                    if (Fauna.Take(em, _colony, region, deer: false))
+                    // Sparing the females, a snared doe is let go (EXTRA-1 E).
+                    if (Hunting.Spares(Hunting.Area(em, _colony)) ? Fauna.TakeMale(em, _colony, region, deer: false) : Fauna.Take(em, _colony, region, deer: false))
                     {
                         StockpileOps.Drop(em, Item.Meat, 2, em.GetComponentData<VillagerBody>(v).Feet);
                         StockpileOps.Drop(em, Item.Hide, 1, em.GetComponentData<VillagerBody>(v).Feet);
@@ -1374,6 +1592,10 @@ namespace Hearth.Village
                 case TaskKind.FeedAnimals: DoFeedAnimals(v, task); break;
                 case TaskKind.Shear: DoShear(v, task); break;
                 case TaskKind.Tame: DoTame(v, task); break;
+                case TaskKind.Milk: DoMilk(v, task); break;
+                case TaskKind.MoveHerd: DoMoveHerd(v, task); break;
+                case TaskKind.TendWolf: DoTendWolf(v, task); break;
+                case TaskKind.Yoke: DoYoke(v, task); break;
                 case TaskKind.Hunt: DoHunt(v, task); break;
                 case TaskKind.CheckSnares: DoCheckSnares(v, task); break;
                 case TaskKind.Defend: DoDefend(v, task); break;
@@ -3686,7 +3908,8 @@ namespace Hearth.Village
             {
                 int3 above = task.Target + new int3(0, 1, 0);
                 if (!WalkToWork(v, above, includeTarget: true)) { Fail(v, task.Target, "sem caminho até o campo"); return; }
-                Next(v, ref task, 1, task.Kind == TaskKind.Plant ? 1.5f : 2f);
+                // An ox at the plough beside the farmer tills three times as fast (EXTRA-1 C).
+                Next(v, ref task, 1, task.Kind == TaskKind.Plant ? 1.5f : task.Kind == TaskKind.Till ? 2f / Ploughing.TillSpeed(em, v) : 2f);
                 return;
             }
             if (!Work(v, ref task, task.Target)) return;

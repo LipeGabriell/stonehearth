@@ -158,6 +158,9 @@ namespace Hearth.Village
             new RecipeDef { Name = "Forno de oleiro", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Clay, N1 = 6, In2 = Item.Stone, N2 = 2, Out = Item.Kiln, OutCount = 1, Seconds = 14f },
             new RecipeDef { Name = "Fornalha de fundição", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 10, In2 = Item.Clay, N2 = 4, Out = Item.Smelter, OutCount = 1, Seconds = 14f },
             new RecipeDef { Name = "Espada de madeira", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, Out = Item.WoodenSword, OutCount = 1, Seconds = 8f },
+            // EXTRA-1: cheese keeps the milk; the plough is for an ox.
+            new RecipeDef { Name = "Queijo", Profession = Profession.Cook, Station = PartKind.Oven, In1 = Item.Milk, N1 = HerdRules.CheeseMilk, Out = Item.Cheese, OutCount = 1, Seconds = 10f },
+            new RecipeDef { Name = "Arado", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 3, In2 = Item.IronBar, N2 = 1, Out = Item.Plough, OutCount = 1, Seconds = 14f },
         };
 
         /// <summary>Is a recipe made in this village (an origin's own recipe only in that origin's)?</summary>

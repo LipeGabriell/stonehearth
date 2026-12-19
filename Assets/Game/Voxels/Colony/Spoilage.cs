@@ -22,8 +22,13 @@ namespace Hearth.Village
             Item.RoastFish => 0.06f,
             Item.Stew or Item.ApplePie => 0.05f,
             Item.Bread => 0.04f,
+            // Milk goes off in two days wherever it is (only the ice box, H4-3, will keep it).
+            Item.Milk => HerdRules.MilkSpoilPerDay,
             _ => 0f,
         };
+
+        /// <summary>Chests, pots and mice change how fast it goes; milk goes in two days whatever.</summary>
+        static bool KeepsAnywhere(Item item) => item != Item.Milk;
 
         /// <summary>How fast food spoils with this many pots in the stockpiles (1 none, 0.5 with ten or more).</summary>
         public static float PotFactor(int pots) => Unity.Mathematics.math.max(0.5f, 1f - 0.05f * pots);
@@ -63,7 +68,7 @@ namespace Hearth.Village
                         StockpileSlot s = slots[i];
                         float rate = PerDay(s.Item);
                         if (s.Count <= 0 || rate <= 0f) continue;
-                        s.Spoil += rate * factor * days;
+                        s.Spoil += rate * (KeepsAnywhere(s.Item) ? factor : 1f) * days;
                         if (s.Spoil >= 1f)
                         {
                             lost.TryGetValue(s.Item, out int n);

@@ -465,7 +465,9 @@ namespace Hearth.Client
                 float peck = !moving && Mathf.Sin(time * 2f + a.Position.z * 3f) > 0.6f ? 25f : 0f;
                 var at = new Vector3(a.Position.x, a.Position.y + bob, a.Position.z);
                 Quaternion turn = Quaternion.Euler(peck, a.Heading * Mathf.Rad2Deg, 0f);
-                float scale = a.Kind == AnimalKind.Hen ? 0.5f : 1f;
+                // Stand-ins until the herd's own models (EXTRA-1, see PENDENCIAS): cattle are a big
+                // sheep, the young a small one of their kind.
+                float scale = (a.Kind == AnimalKind.Hen ? 0.5f : a.Kind == AnimalKind.Cattle ? 1.6f : 1f) * (a.Adult ? 1f : 0.6f);
                 Highlight.Capturing = ae == ToolController.HoverAnimal;
                 VoxArt.Draw(a.Kind == AnimalKind.Hen ? "animals/chicken" : "animals/sheep", Matrix4x4.TRS(at, turn, Vector3.one * scale));
                 Highlight.Capturing = false;

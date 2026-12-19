@@ -284,6 +284,7 @@ namespace Hearth.Client
             Item.Hide => "Caçador · cace animais que fornecem pele.",
             Item.Wool => "Pastor · crie ovelhas.",
             Item.Egg => "Pastor · crie galinhas.",
+            Item.Milk => "Pastor · ordenhe as vacas.",
             Item.Fish => "Pescador · pesque na água.",
             Item.Wax => "Apicultor · colha nas colmeias.",
             Item.Apple => "Colha numa macieira.",

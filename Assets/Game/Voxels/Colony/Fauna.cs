@@ -11,6 +11,17 @@ namespace Hearth.Village
     {
         public int2 Region;
         public byte Rabbits, Deer;
+        /// <summary>EXTRA-1 E: how many of them are females (half to begin with).</summary>
+        public byte RabbitFemales, DeerFemales;
+        /// <summary>Births on their way (a fraction of a young carried to the next day).</summary>
+        public float RabbitBirths, DeerBirths;
+
+        public int Females(bool deer) => math.min((int)(deer ? DeerFemales : RabbitFemales), (int)(deer ? Deer : Rabbits));
+        public int Total(bool deer) => deer ? Deer : Rabbits;
+        /// <summary>The share of females of a kind (half where none is counted).</summary>
+        public float FemaleShare(bool deer) => Total(deer) == 0 ? 0.5f : Females(deer) / (float)Total(deer);
+        /// <summary>Few males: under one for every eight females.</summary>
+        public bool FewMales(bool deer) => (Total(deer) - Females(deer)) * FaunaRules.FemalesPerWildMale < Females(deer);
     }
 
     public static class Fauna
@@ -26,7 +37,8 @@ namespace Hearth.Village
             for (int i = 0; i < all.Length; i++)
                 if (all[i].Region.Equals(region)) return all[i];
             int2 cap = Cap(RatingOf(em, region));
-            var p = new FaunaPopulation { Region = region, Rabbits = (byte)cap.x, Deer = (byte)cap.y };
+            var p = new FaunaPopulation { Region = region, Rabbits = (byte)cap.x, Deer = (byte)cap.y,
+                RabbitFemales = (byte)((cap.x + 1) / 2), DeerFemales = (byte)((cap.y + 1) / 2) };
             em.GetBuffer<FaunaPopulation>(colony).Add(p);
             return p;
         }
@@ -47,13 +59,14 @@ namespace Hearth.Village
             return Regions.Rate(region, VoxelWorldBootstrap.TerrainContextOf(em), q.GetSingleton<VoxelWorldConfig>().Seed).Fauna;
         }
 
-        /// <summary>A day: each known region grows back a little toward its cap (one of each kind
-        /// every other day; deer only where two or more are left; none at all in a drought); and
-        /// every third day deer move from fuller regions to emptier neighbours.</summary>
+        /// <summary>A day: each known region grows back toward its cap, by births in proportion to
+        /// its females while there is a male for every eight of them (fewer males, fewer births;
+        /// deer only where two or more are left; none at all in a drought); and every third day deer
+        /// move from fuller regions to emptier neighbours.</summary>
         public static void Day(EntityManager em, Entity colony, int day)
         {
             if (!em.HasBuffer<FaunaPopulation>(colony)) return;
-            if (day % 2 == 0 && !WeatherRules.InDrought(em))
+            if (!WeatherRules.InDrought(em))
             {
                 DynamicBuffer<FaunaPopulation> all = em.GetBuffer<FaunaPopulation>(colony);
                 for (int i = 0; i < all.Length; i++)
@@ -61,12 +74,31 @@ namespace Hearth.Village
                     FaunaPopulation p = all[i];
                     int2 cap = Cap(RatingOf(em, p.Region));
                     all = em.GetBuffer<FaunaPopulation>(colony);
-                    if (p.Rabbits < cap.x) p.Rabbits++;
-                    if (p.Deer < cap.y && p.Deer >= FaunaRules.DeerToBreed) p.Deer++;
+                    Breed(ref p, false, cap.x, day);
+                    if (p.Deer >= FaunaRules.DeerToBreed) Breed(ref p, true, cap.y, day);
                     all[i] = p;
                 }
             }
             if (day % FaunaRules.MigrationDays == 0) Migrate(em, colony, day);
+        }
+
+        /// <summary>The births of a day for one kind of a region (EXTRA-1 E).</summary>
+        public static void Breed(ref FaunaPopulation p, bool deer, int cap, int day)
+        {
+            int total = p.Total(deer), females = p.Females(deer), males = total - females;
+            // A male covers eight females; fewer males, births fall in the same proportion.
+            int mothers = math.min(females, males * FaunaRules.FemalesPerWildMale);
+            float births = (deer ? p.DeerBirths : p.RabbitBirths) + mothers * (deer ? FaunaRules.DeerBirthsPerFemale : FaunaRules.RabbitBirthsPerFemale);
+            var random = Random.CreateFromIndex((uint)(day * 7919 + p.Region.x * 131 + p.Region.y * 31 + (deer ? 7 : 3)));
+            while (births >= 1f && total < cap)
+            {
+                births -= 1f;
+                total++;
+                if (random.NextBool()) females++;
+            }
+            if (total >= cap) births = 0f;
+            if (deer) { p.Deer = (byte)total; p.DeerFemales = (byte)females; p.DeerBirths = births; }
+            else { p.Rabbits = (byte)total; p.RabbitFemales = (byte)females; p.RabbitBirths = births; }
         }
 
         static readonly int2[] s_sides = { new int2(1, 0), new int2(-1, 0), new int2(0, 1), new int2(0, -1) };
@@ -123,6 +155,10 @@ namespace Hearth.Village
                 known[from] = have - moving;
                 known[to] = fewest + moving;
                 FaunaPopulation source = Get(em, colony, from), target = Get(em, colony, to);
+                // The share of females moves with them.
+                int does = math.min(source.Females(true), (int)math.round(moving * source.FemaleShare(true)));
+                source.DeerFemales = (byte)(source.Females(true) - does);
+                target.DeerFemales = (byte)(target.Females(true) + does);
                 source.Deer = (byte)(have - moving);
                 target.Deer = (byte)(fewest + moving);
                 Set(em, colony, source);
@@ -130,14 +166,37 @@ namespace Hearth.Village
             }
         }
 
-        /// <summary>One animal of a kind leaves a region's count (caught, or moved to a pasture).</summary>
+        /// <summary>One animal of a kind leaves a region's count (caught, or moved to a pasture):
+        /// male or female by the region's share, as predators take them.</summary>
         public static bool Take(EntityManager em, Entity colony, int2 region, bool deer)
         {
             FaunaPopulation p = Get(em, colony, region);
-            if (deer ? p.Deer == 0 : p.Rabbits == 0) return false;
-            if (deer) p.Deer--; else p.Rabbits--;
+            if (p.Total(deer) == 0) return false;
+            var random = Random.CreateFromIndex((uint)(p.Total(deer) * 977 + p.Females(deer) * 131 + region.x * 31 + region.y * 7 + (deer ? 5 : 1)));
+            return Take(em, colony, region, deer, random.NextFloat() < p.FemaleShare(deer));
+        }
+
+        /// <summary>One animal of a kind and sex leaves a region's count (a male where no female is
+        /// left, and the other way round).</summary>
+        public static bool Take(EntityManager em, Entity colony, int2 region, bool deer, bool female)
+        {
+            FaunaPopulation p = Get(em, colony, region);
+            int total = p.Total(deer), females = p.Females(deer);
+            if (total == 0) return false;
+            if (female ? females > 0 : total - females == 0) females--;
+            total--;
+            if (deer) { p.Deer = (byte)total; p.DeerFemales = (byte)females; }
+            else { p.Rabbits = (byte)total; p.RabbitFemales = (byte)females; }
             Set(em, colony, p);
             return true;
+        }
+
+        /// <summary>A male of a kind leaves the count, if the region has one (the hunter who spares the females).</summary>
+        public static bool TakeMale(EntityManager em, Entity colony, int2 region, bool deer)
+        {
+            FaunaPopulation p = Get(em, colony, region);
+            if (p.Total(deer) - p.Females(deer) <= 0) return false;
+            return Take(em, colony, region, deer, female: false);
         }
     }
 
@@ -159,6 +218,7 @@ namespace Hearth.Village
             // The packs eat first, then the regions grow back.
             Lairs.Day(EntityManager, colony, SystemAPI.GetSingleton<WorldTime>().Seconds);
             Fauna.Day(EntityManager, colony, day);
+            GuardWolves.Day(EntityManager, day);
         }
     }
 }

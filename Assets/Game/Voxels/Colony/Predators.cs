@@ -54,6 +54,44 @@ namespace Hearth.Village
         public const float Woods = 0f, ThickWoods = 0.3f;
         /// <summary>A villager this near a den finds it (how far a villager on the ground sees).</summary>
         public const float DenSeen = 22f;
+
+        // ------------------------------------------------------------ EXTRA-1 E · male and female
+
+        /// <summary>One wild male covers this many females; with fewer males, fewer births.</summary>
+        public const int FemalesPerWildMale = 8;
+        /// <summary>Young a day for each covered female. Not in the spec: chosen so a half-full
+        /// region of grassland grows back about as fast as it did before sexes (one every other day).</summary>
+        public const float RabbitBirthsPerFemale = 0.15f, DeerBirthsPerFemale = 0.15f;
+        /// <summary>A bear goes for whoever comes this near; a sow with her cub in spring, this near.</summary>
+        public const float BearReach = 5f, SowWithCubReach = 20f;
+
+        // ------------------------------------------------------------ EXTRA-1 D · the guard wolf
+
+        /// <summary>A wolf's and a bear's measure in a fight (a guard wolf's is a wolf's).</summary>
+        public const float WolfHealth = 10f, WolfAttack = 1.5f, WolfDefense = 0.5f, BearAttack = 2.5f, BearDefense = 0.5f;
+        /// <summary>A named guard wolf hits this much harder.</summary>
+        public const float GuardNamedAttack = 0.5f;
+        /// <summary>It fights wild wolves, bears and orcs this near its post, and whoever attacks its
+        /// keeper this near the keeper; it keeps within <see cref="GuardLeash"/> of its post.</summary>
+        public const float GuardReach = 16f, GuardLeash = 20f;
+        /// <summary>An enemy this near the keeper is attacking them.</summary>
+        public const float KeeperAttackedReach = 3f;
+        /// <summary>Below this share of its health it falls back to its keeper or post.</summary>
+        public const float GuardRetreat = 0.3f;
+        /// <summary>Health it gets back a day (twice as much the day it is treated with a bandage).</summary>
+        public const float GuardHealPerDay = 0.15f, GuardTreatedFactor = 2f;
+        /// <summary>Meat it eats a day, brought by its keeper; days without before it leaves.</summary>
+        public const int GuardMeatPerDay = 1, GuardStarveDays = 3;
+        /// <summary>Seconds to hand it its meat, and to bandage it.</summary>
+        public const float GuardFeedSeconds = 2f, GuardTreatSeconds = 10f;
+        /// <summary>Guard wolves a keeper can have.</summary>
+        public const int GuardsPerKeeper = 2;
+        /// <summary>A guard couple at one post has a pup every so many days; it grows up in so many.</summary>
+        public const int GuardPupDays = 15, GuardPupGrowDays = 8;
+        /// <summary>Days a guard waits at its post for a new keeper before it leaves.</summary>
+        public const int GuardKeeperlessDays = 3;
+        /// <summary>Two guards this near each other share a post.</summary>
+        public const float GuardSamePost = 2f;
     }
 
     /// <summary>A den: a wolf pack or a bear, counted whether or not its animals have a body.

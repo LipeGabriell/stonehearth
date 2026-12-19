@@ -54,9 +54,14 @@ namespace Hearth.Client
             Animal a = em.GetComponentData<Animal>(_animal);
             bool hen = a.Kind == AnimalKind.Hen;
             bool sick = em.Exists(a.Pen) && em.HasComponent<Pen>(a.Pen) && em.GetComponentData<Pen>(a.Pen).IsSick;
-            ObjectIdentity(hen ? "Galinha" : "Ovelha", AnimalPortrait(hen ? "chicken" : "sheep"),
-                sick ? "Doente" : a.Fed ? "Comeu hoje" : "Sem ração hoje", danger: sick || !a.Fed);
-            if (!hen)
+            string named = HerdNames.Of(a.Name);
+            ObjectIdentity(named.Length > 0 ? named : AnimalName(a), AnimalPortrait(hen ? "chicken" : "sheep"),
+                sick ? "Doente" : !a.Adult ? $"Filhote · cresce em {a.Grow} {(a.Grow == 1 ? "dia" : "dias")}"
+                : a.Ate == 1 ? "Pastou hoje" : a.Fed ? "Comeu hoje" : "Sem ração hoje", danger: sick || !a.Fed);
+            if (named.Length > 0) Add(Cozy.Txt(AnimalName(a), 13f, Cozy.CremeSuave));
+            if (a.Milk) Add(Cozy.Txt("Leite para tirar", 13f, Cozy.Creme));
+            if (a.IsOx) OxUseRow(_animal, a);
+            if (a.Kind == AnimalKind.Sheep)
             {
                 var wool = Cozy.Row(6);
                 wool.style.marginTop = 6;
@@ -78,6 +83,44 @@ namespace Hearth.Client
             }
             else bond.Add(Cozy.Txt("Sem cuidador", 13f, Cozy.CremeSuave));
             Add(bond);
+        }
+
+        /// <summary>Kind, sex and age in a word ("Carneiro", "Bezerro"...).</summary>
+        static string AnimalName(in Animal a) => a.Kind switch
+        {
+            AnimalKind.Hen => !a.Adult ? "Pinto" : a.Female ? "Galinha" : "Galo",
+            AnimalKind.Cattle => !a.Adult ? "Bezerro" : a.Female ? "Vaca" : "Boi",
+            AnimalKind.Goat => !a.Adult ? "Cabrito" : a.Female ? "Cabra" : "Bode",
+            _ => !a.Adult ? "Cordeiro" : a.Female ? "Ovelha" : "Carneiro",
+        };
+
+        /// <summary>An ox's use (EXTRA-1 C): the pen or the plough; the cart waits for H2-2.</summary>
+        void OxUseRow(Entity ox, in Animal a)
+        {
+            var row = Cozy.Row(4);
+            row.style.marginTop = 6;
+            row.style.alignItems = Align.Center;
+            var label = Cozy.Text("Uso", 13f, Cozy.Creme, bold: true);
+            label.style.width = 40;
+            row.Add(label);
+            foreach ((string name, OxUse use) in new[] { ("Cercado", OxUse.Pen), ("Arado", OxUse.Plough), ("Carroça", OxUse.Cart) })
+            {
+                OxUse choice = use;
+                Button b = Cozy.Button(name, () =>
+                {
+                    Ploughing.SetUse(Em, ox, choice);
+                    RenderWindow();
+                }, a.Use == use ? Cozy.Honey : Cozy.CreamDark, 12f);
+                if (use == OxUse.Cart && !HerdRules.CartEnabled)
+                {
+                    b.SetEnabled(false);
+                    b.tooltip = "Falta a carroça com condutor.";
+                }
+                row.Add(b);
+            }
+            Add(row);
+            if (a.Yoke != Entity.Null && Em.Exists(a.Yoke) && Em.HasComponent<Villager>(a.Yoke))
+                Add(Cozy.Txt($"No arado com {Em.GetComponentData<Villager>(a.Yoke).Name}", 13f, Cozy.Creme));
         }
 
         Entity _tree;
@@ -263,18 +306,31 @@ namespace Hearth.Client
             {
                 Pen p = em.GetComponentData<Pen>(_pen);
                 bool hens = p.Kind == AnimalKind.Hen;
-                int animals = Pens.Count(em, _pen);
                 Entity pen = _pen;
                 int day = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day;
                 bool sick = p.IsSick;
-                ObjectIdentity(hens ? "Galinheiro" : "Pasto", SheetIcon(hens ? "icons/galinha" : "icons/ovelha"),
-                    $"{animals}/{p.Cap} {(hens ? "galinhas" : "ovelhas")}" + (sick ? " · Doença no cercado" : ""), danger: sick);
-                var feed = Cozy.Txt($"{p.Size.x} × {p.Size.y} · {ItemCatalog.CountName(Item.Grain, p.Feed)} no cocho", 13f, Cozy.CremeSuave);
-                feed.tooltip = hens ? "Cada galinha consome uma ração de manhã e põe um ovo." : "Cada ovelha consome uma ração de manhã.";
+                HerdCount herd = HerdCount.Of(em, _pen);
+                ObjectIdentity(PenName(p.Kind), SheetIcon(hens ? "icons/galinha" : "icons/ovelha"),
+                    $"{herd.Load:0.#}/{p.Cap}" + (sick ? " · Doença no cercado" : ""), danger: sick);
+                // EXTRA-1: who is in it, whether there is a couple, the pasture in days (lines until the sheet is redrawn).
+                Add(Cozy.Txt($"{herd.Males} {(hens ? "galos" : p.Kind == AnimalKind.Cattle ? "bois" : "machos")} · {herd.Females} {(hens ? "galinhas" : p.Kind == AnimalKind.Cattle ? "vacas" : "fêmeas")} · {herd.Young} filhotes"
+                    + (herd.Couple ? "" : " · sem casal"), 13f, herd.Couple ? Cozy.Creme : Cozy.Telha));
+                float pasture = Pasture.DaysLeft(p, herd.Males + herd.Females);
+                string grass = pasture < 0f ? "" : $" · pasto para {pasture:0.#} {(pasture == 1f ? "dia" : "dias")}";
+                var feed = Cozy.Txt($"{p.Size.x} × {p.Size.y} · {ItemCatalog.CountName(Item.Grain, p.Feed)} no cocho" + grass, 13f, Cozy.CremeSuave);
                 feed.pickingMode = PickingMode.Position;
                 feed.style.whiteSpace = WhiteSpace.Normal;
                 feed.style.marginTop = 4;
                 Add(feed);
+                int heads = 0;
+                Entity home = Settlements.Of(em, p.Centre);
+                using (var pq = em.CreateEntityQuery(typeof(Pen)))
+                using (var all = pq.ToEntityArray(Unity.Collections.Allocator.Temp))
+                    foreach (Entity other in all)
+                        if (Settlements.Of(em, em.GetComponentData<Pen>(other).Centre) == home) heads += Pens.Count(em, other);
+                if (heads > HerdRules.MostPerSettlement)
+                    Add(Cozy.Txt($"{heads} animais no lugar: o excedente sai até {HerdRules.MostPerSettlement}.", 12f, Cozy.Telha, wrap: true));
+                PenControls(pen, p, herd);
                 if (sick)
                 {
                     string state = p.TreatedDay > 0 ? "Tratado com chá: sara amanhã."
@@ -335,10 +391,12 @@ namespace Hearth.Client
             }
             var choices = Cozy.Row(8);
             choices.style.marginTop = 10;
-            foreach ((string name, AnimalKind kind, string icon) in new[] { ("Pasto de ovelhas", AnimalKind.Sheep, "icons/ovelha"), ("Galinheiro", AnimalKind.Hen, "icons/galinha") })
+            foreach ((string name, AnimalKind kind, string icon) in new[] { ("Pasto de ovelhas", AnimalKind.Sheep, "icons/ovelha"), ("Galinheiro", AnimalKind.Hen, "icons/galinha"), ("Pasto de gado", AnimalKind.Cattle, "icons/ovelha") })
             {
                 AnimalKind k = kind;
-                int cap = math.max(1, size.x * size.y / (kind == AnimalKind.Hen ? 4 : 8));
+                // Cattle need a side of four (EXTRA-1 C).
+                if (math.any(size < HerdRules.SmallestSide(kind))) continue;
+                int cap = math.max(1, size.x * size.y / HerdRules.CellsPerHead(kind));
                 // The animal's icon and the words side by side inside the button.
                 Button b = Cozy.Button("", () => MakePen(min, size, k), Cozy.Sage, 15f);
                 var inside = Cozy.Row(6);
@@ -349,12 +407,76 @@ namespace Hearth.Client
                 words.pickingMode = PickingMode.Ignore;
                 inside.Add(words);
                 b.Add(inside);
-                b.tooltip = k == AnimalKind.Hen ? "Produz ovos." : "Produz lã.";
+                b.tooltip = k == AnimalKind.Hen ? "Produz ovos." : k == AnimalKind.Cattle ? "Produz leite; o boi puxa o arado." : "Produz lã.";
                 b.style.paddingLeft = b.style.paddingRight = 10;
                 b.style.height = 40;
                 choices.Add(b);
             }
             Add(choices);
+        }
+
+        static string PenName(AnimalKind kind) => kind switch
+        {
+            AnimalKind.Hen => "Galinheiro",
+            AnimalKind.Cattle => "Pasto de gado",
+            AnimalKind.Goat => "Pasto de cabras",
+            _ => "Pasto",
+        };
+
+        /// <summary>The pen's own choices (EXTRA-1): males kept by the surplus, the brood in a coop,
+        /// moving the herd to the pen next door.</summary>
+        void PenControls(Entity pen, Pen p, HerdCount herd)
+        {
+            var row = Cozy.Row(4);
+            row.style.marginTop = 8;
+            row.style.alignItems = Align.Center;
+            row.style.flexWrap = Wrap.Wrap;
+            int keep = HerdCount.KeepMales(p, herd.Females);
+            var label = Cozy.Text($"Manter {keep} {(keep == 1 ? "macho" : "machos")}" + (p.KeepMales == 0 ? " (padrão)" : ""), 13f, Cozy.Creme, bold: true);
+            label.style.width = 170;
+            row.Add(label);
+            void Keep(int to)
+            {
+                Pen q = Em.GetComponentData<Pen>(pen);
+                q.KeepMales = (byte)math.clamp(to, 0, 255);
+                Em.SetComponentData(pen, q);
+                RenderWindow();
+            }
+            row.Add(Cozy.Button("−", () => Keep(math.max(1, keep - 1)), Cozy.CreamDark, 12f));
+            row.Add(Cozy.Button("+", () => Keep(keep + 1), Cozy.CreamDark, 12f));
+            if (p.KeepMales != 0) row.Add(Cozy.Button("Padrão", () => Keep(0), Cozy.CreamDark, 12f));
+            Add(row);
+            if (p.Kind == AnimalKind.Hen)
+            {
+                Button brood = Cozy.Button(p.Brood ? "Choco: sim" : "Choco: não", () =>
+                {
+                    Pen q = Em.GetComponentData<Pen>(pen);
+                    q.Brood = !q.Brood;
+                    Em.SetComponentData(pen, q);
+                    RenderWindow();
+                }, p.Brood ? Cozy.Honey : Cozy.CreamDark, 12f);
+                brood.tooltip = "Metade dos ovos vira pinto.";
+                brood.style.marginTop = 6;
+                brood.style.alignSelf = Align.FlexStart;
+                Add(brood);
+                return;
+            }
+            Rotation.Neighbour(Em, pen, out _, out byte blocked);
+            var move = Cozy.Row(6);
+            move.style.marginTop = 6;
+            move.style.alignItems = Align.Center;
+            Button go = Cozy.Button(p.MoveOrder ? "Cancelar mudança" : "Mudar o rebanho", () =>
+            {
+                Pen q = Em.GetComponentData<Pen>(pen);
+                q.MoveOrder = !q.MoveOrder;
+                Em.SetComponentData(pen, q);
+                RenderWindow();
+            }, p.MoveOrder ? Cozy.CreamDark : Cozy.Sage, 12f);
+            go.SetEnabled(p.MoveOrder || blocked != Rotation.NoPen);
+            move.Add(go);
+            byte why = p.MoveOrder && p.MoveBlocked != 0 ? p.MoveBlocked : blocked;
+            if (why != Rotation.Free) move.Add(Cozy.Txt(Rotation.Why(why), 12f, p.MoveOrder ? Cozy.Telha : Cozy.CremeSuave));
+            Add(move);
         }
 
         /// <summary>Captures: make the open fenced ground a pen (0 a coop, 1 a pasture).</summary>

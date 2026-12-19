@@ -42,6 +42,13 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | H3-4 família | Agrupar por família na lista de moradores | Só o sobrenome no nome |
 | H3-4 vivência | Escolher qual marca sai, ao ganhar a quarta (com pausa) | A quarta não entra e o diário avisa; `Marks.Replace` pronto |
 | H3-4 família | Livro da vila (os mortos em ordem, com a causa) | Nada (dados no livro) |
+| EXTRA-1 rebanho | Ficha do cercado redesenhada: machos, fêmeas e filhotes com ícone, casal, pasto em dias, cocho, o que dá por dia, política com "manter N machos", choco | Linhas de texto na ficha atual: "N machos · N fêmeas · N filhotes · sem casal", pasto em dias na linha do cocho, aviso dos 40 animais; botões −/+ e "Padrão" de "Manter N machos", "Choco: sim/não", "Mudar o rebanho" com o motivo; escolha "Pasto de gado" no cercado fechado |
+| EXTRA-1 gado | Ficha do boi (uso e a quem está ligado) | Na ficha do animal: botões Cercado, Arado e Carroça (desligado: falta H2-2) e "No arado com [nome]"; nome do bicho por sexo e idade (Boi, Vaca, Bezerro...) |
+| EXTRA-1 lobo de guarda | Ficha do lobo de guarda (vida, fome, tratador, posto, amizade) | Na ficha do lobo: nome, tratador, filhote, dias sem carne e o alcance; sem amizade à vista |
+| EXTRA-1 caça | "Poupar fêmeas" na zona de caça e na ficha do caçador, com machos e fêmeas estimados | Botão "Poupar fêmeas: sim/não" e a linha "Na região: N machos, N fêmeas · só fêmeas por aqui" na faixa de zonas (região do centro da zona); nada na ficha do caçador |
+| EXTRA-1 compra | Comprar animal vivo do mascate, escolhendo o sexo | Não existe: o primeiro casal vem do vizinho (gado só com vila de pastores conhecida) |
+| EXTRA-1 e H3-5 | Linhas do painel de gargalos: "[Cercado] sem casal", "Pasto de [cercado] acaba em N dias", "[Lobo] com fome" | Nada |
+| EXTRA-1 e H2-2 | Linha "boi" na ficha da carroça | Nada (a carroça com condutor não existe) |
 
 ## Arte aprovada pelo Felipe em 19/12, a ligar no jogo
 
@@ -69,6 +76,13 @@ Dito pelo Felipe em 19/12: o marco caído está bom; a fogueira não leva chama 
 | H1-1 acampamento | Totem, fogueira, depósito, jaula, tendas, estacas | Blocos de tora e pedra (totem: 3 toras; jaula: 4 postes; tenda: 3 toras) |
 | BASE-2 viagem | Ícone de "em viagem" | Usa o ícone de mapa que já existia |
 | H3-4 vivência | Ícones de cada marca e cada título (pixel art, quadrado) | Ícones da interface reaproveitados (espadas, mapa, vela, coração, toras…); repetidos entre traços parecidos |
+| EXTRA-1 gado | Vaca, boi (maior, com chifres), bezerro; pastando, deitado, ordenhada, no arado, na carroça com canga | Modelo da ovelha em escala 1,6 (bezerro: 1,6 × 0,6); o boi no arado anda ao lado do lavrador, sem arado nem canga à vista |
+| EXTRA-1 rebanho | Galo (crista grande), pinto, carneiro (chifre enrolado), cordeiro | Galinha e ovelha; filhote no modelo do adulto em escala 0,6 |
+| EXTRA-1 rebanho | Arado (item) | Caixote de item com a cor de madeira |
+| EXTRA-1 pasto | Relva rapada | Bloco de terra |
+| EXTRA-1 itens | Leite, queijo | Ícones de bolsa e de maçã recoloridos |
+| EXTRA-1 fauna | Cervo macho com galhada e fêmea sem (macho maior no outono), filhotes de coelho na primavera, javali macho, filhote de urso | Sem diferença à vista; o sexo só na ficha do bicho e a ursa com filhote numa linha da ficha |
+| EXTRA-1 lobo de guarda | Coleira de couro, filhote | Lobo como o selvagem, filhote em tamanho de adulto |
 
 ## Para olhar com calma
 

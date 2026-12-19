@@ -36,6 +36,29 @@ namespace Hearth.Village
         public float AtPen;
         /// <summary>The den it belongs to (<see cref="PredatorLair.Id"/>); 0: none (a tamed wolf).</summary>
         public int Lair;
+        /// <summary>EXTRA-1 E: drawn when its body appears, by its region's share of females (a
+        /// bear's by its den). Not counted animal by animal.</summary>
+        public bool Female;
+        /// <summary>A sow with her cub, in spring (the cub is only seen, never a target).</summary>
+        public bool Cub;
+        // EXTRA-1 D · the guard wolf.
+        /// <summary>Villager.Id of its keeper (who tamed it, or took it over).</summary>
+        public int KeeperId;
+        public float Friendship;
+        /// <summary>Its name (HerdNames), 0: none. Named, it fights a little harder.</summary>
+        public byte Name;
+        /// <summary>Days since it last ate; the day it ate; the day it was bandaged; the day of its last pup.</summary>
+        public byte DaysUnfed;
+        public int FedDay, TreatedDay, PupDay;
+        /// <summary>Days it has waited at its post without a keeper.</summary>
+        public byte KeeperlessDays;
+        /// <summary>A pup: days until it is grown (it does not fight).</summary>
+        public byte Grow;
+        /// <summary>Hook (BASE-2): goes with its keeper on a journey, as one more fighter. Not wired
+        /// to the travel groups yet.</summary>
+        public bool Follows;
+        /// <summary>Not saved: the guard steering has set where it goes this frame.</summary>
+        [System.NonSerialized] public bool Guarding;
     }
 
     /// <summary>What its den asks of a wolf or bear this frame (see PredatorLair).</summary>
@@ -50,6 +73,8 @@ namespace Hearth.Village
     public struct HuntingArea : IComponentData
     {
         public int3 Min, Max;
+        /// <summary>EXTRA-1 E: the hunter takes only males (fewer targets, more young later).</summary>
+        public bool SpareFemales;
 
         public bool Contains(float3 position)
         {
@@ -61,6 +86,8 @@ namespace Hearth.Village
     [InternalBufferCapacity(0)]
     public struct PatrolStep : IBufferElementData { public int3 Cell; }
 
+    /// <summary>Taming a wolf into a guard wolf (EXTRA-1 D). Hook (H4-5): a wild wolf the Druid
+    /// has calmed can be tamed at once, and is then a guard wolf like any other (GuardWolves.Tamed).</summary>
     public static class WolfTraining
     {
         public static bool Patrol(EntityManager em, Entity wolf, int3 goal)
@@ -95,7 +122,7 @@ namespace Hearth.Village
             {
                 var who = em.GetComponentData<Villager>(v);
                 if (Qualified(who) && VillagerSystem.CanDirect(em, v) && !em.HasComponent<Child>(v)
-                    && WorkRules.Allowed(who, rules, WorkKind.Trade)) return true;
+                    && WorkRules.Allowed(who, rules, WorkKind.Trade) && GuardWolves.Count(em, who.Id) < FaunaRules.GuardsPerKeeper) return true;
             }
             return false;
         }
@@ -116,8 +143,23 @@ namespace Hearth.Village
     public static class Hunting
     {
         public static bool IsTarget(in WildAnimal animal, HuntingArea? area) =>
-            animal.Health > 0f && (animal.Prey && (animal.Marked || area?.Contains(animal.Position) == true) ||
+            animal.Health > 0f && !(animal.Prey && animal.Female && Spares(area)) &&
+            (animal.Prey && (animal.Marked || area?.Contains(animal.Position) == true) ||
                 animal.Kind == WildAnimalKind.Wolf && animal.Marked && !animal.Tamed && !animal.Taming);
+
+        /// <summary>"Poupar fêmeas" is on: the hunter takes only males.</summary>
+        public static bool Spares(HuntingArea? area) => area?.SpareFemales == true;
+
+        /// <summary>The zone's line on what the hunter finds: the region's males and females, and
+        /// "só fêmeas por aqui" when sparing them leaves no target (fewer than one male for eight).</summary>
+        public static string RegionLine(EntityManager em, Entity colony, HuntingArea area, out bool onlyFemales)
+        {
+            int2 region = Regions.Of((int2)math.floor((float2)(area.Min.xz + area.Max.xz) * 0.5f));
+            FaunaPopulation p = Fauna.Get(em, colony, region);
+            int females = p.Females(false) + p.Females(true), total = p.Total(false) + p.Total(true);
+            onlyFemales = p.FewMales(false) && p.FewMales(true);
+            return $"Na região: {total - females} machos, {females} fêmeas";
+        }
 
         public static HuntingArea? Area(EntityManager em, Entity colony) =>
             em.HasComponent<HuntingArea>(colony) ? em.GetComponentData<HuntingArea>(colony) : null;
@@ -226,11 +268,14 @@ namespace Hearth.Village
             var random = Random.CreateFromIndex(Seed + (uint)index);
             a.Moving = false;
             FaunaContact nearest = default;
-            float best = 144f;
+            // A bear goes for whoever comes near; a sow with her cub, from further (EXTRA-1 E).
+            float aggro = a.Kind == WildAnimalKind.Bear ? (a.Cub ? FaunaRules.SowWithCubReach : FaunaRules.BearReach) : 12f;
+            float best = math.max(144f, aggro * aggro);
+            int span = aggro > 12f ? 2 : 1;
             bool protectedFlock = false, calming = false;
             int2 cell = FaunaContact.Cell(a.Position);
-            for (int dx = -1; dx <= 1; dx++)
-            for (int dz = -1; dz <= 1; dz++)
+            for (int dx = -span; dx <= span; dx++)
+            for (int dz = -span; dz <= span; dz++)
             {
                 if (!Grid.TryGetFirstValue(cell + new int2(dx, dz), out var person, out var iterator)) continue;
                 do
@@ -271,9 +316,10 @@ namespace Hearth.Village
             if (!close || !huntingStock) a.AtPen = 0f;
             if (a.Tamed || calming)
             {
-                a.State = WildAnimalState.Roam;
+                // A guard wolf the steering sent somewhere (a foe, its keeper, back to its post) runs.
+                a.State = a.Guarding ? WildAnimalState.Hunt : WildAnimalState.Roam;
                 if (calming) a.WanderTarget = a.Position;
-                else if (!a.FollowingRoute && (Now >= a.NextDecision || math.distancesq(a.Position, a.Den) > 36f))
+                else if (!a.FollowingRoute && !a.Guarding && (Now >= a.NextDecision || math.distancesq(a.Position, a.Den) > 36f))
                 {
                     a.WanderTarget = a.Den;
                     if (math.distancesq(a.Position, a.Den) <= 36f)
@@ -287,7 +333,7 @@ namespace Hearth.Village
                 float3 away = math.normalizesafe(a.Position - nearest.At, new float3(1, 0, 0));
                 a.WanderTarget = a.Position + away * 6f;
             }
-            else if (!a.Prey && best < (a.Kind == WildAnimalKind.Bear ? 25f : 144f))
+            else if (!a.Prey && best < aggro * aggro)
             {
                 a.State = WildAnimalState.Hunt;
                 a.WanderTarget = huntingStock ? victim.At : nearest.At;
@@ -446,7 +492,11 @@ namespace Hearth.Village
                 counts.TryGetValue(region, out int2 count);
                 if (deer ? count.y >= pop.Deer : count.x >= pop.Rabbits) continue;
                 counts[region] = count + (deer ? new int2(0, 1) : new int2(1, 0));
-                Spawn(em, region, kind, spot);
+                Entity body = Spawn(em, region, kind, spot);
+                // Its sex by the region's share of females (EXTRA-1 E): not kept animal by animal.
+                WildAnimal drawn = em.GetComponentData<WildAnimal>(body);
+                drawn.Female = _random.NextFloat() < pop.FemaleShare(deer);
+                em.SetComponentData(body, drawn);
                 prey++;
             }
             KeepDens(em, colony, banner, villagers);
@@ -547,6 +597,8 @@ namespace Hearth.Village
                     WildAnimal a = em.GetComponentData<WildAnimal>(body);
                     a.Lair = lair.Id;
                     a.Den = lair.Centre;
+                    // A den's bear is a sow or a boar (half the dens each); a wolf's sex is not shown.
+                    a.Female = lair.Kind == WildAnimalKind.Bear ? (math.hash(new int2(lair.Id, 0x5011)) & 1) == 0 : _random.NextBool();
                     em.SetComponentData(body, a);
                 }
             }
@@ -665,7 +717,7 @@ namespace Hearth.Village
 
         Entity Spawn(EntityManager em, int2 region, WildAnimalKind kind, float3 at)
         {
-            float hp = kind == WildAnimalKind.Bear ? 24f : kind == WildAnimalKind.Wolf ? 10f : 8f;
+            float hp = kind == WildAnimalKind.Bear ? 24f : kind == WildAnimalKind.Wolf ? FaunaRules.WolfHealth : 8f;
             Entity e = em.CreateEntity(typeof(WildAnimal));
             em.SetName(e, kind.ToString());
             em.SetComponentData(e, new WildAnimal
@@ -737,9 +789,12 @@ namespace Hearth.Village
             int wolves = 0;
             float3 center = default;
             using var orders = Orders(em, animals);
+            // In spring a sow walks with her cub, and is the fiercer for it.
+            bool spring = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Season == Season.Spring;
             for (int i = 0; i < animals.Length; i++)
             {
                 var a = animals[i];
+                if (a.Kind == WildAnimalKind.Bear) { a.Cub = a.Female && spring && !a.Tamed; animals[i] = a; continue; }
                 if (a.Kind != WildAnimalKind.Wolf || a.Health <= 0) continue;
                 if (!a.Tamed) { if (a.Lair == 0) { wolves++; center += a.Position; } continue; }
                 grid.Add(FaunaContact.Cell(a.Position), new FaunaContact { At = a.Position, Watchdog = true });
@@ -768,6 +823,7 @@ namespace Hearth.Village
                 }
                 animals[i] = a;
             }
+            GuardWolves.Steer(em, animals);
             using var events = new NativeArray<FaunaContactResult>(animals.Length, Allocator.TempJob);
             var view = VoxelReader.Create(em).ForJobs(GetBufferLookup<VoxelCell>(true));
             JobHandle indexed = new IndexVillagersJob { Grid = grid.AsParallelWriter() }.ScheduleParallel(Dependency);
@@ -778,6 +834,9 @@ namespace Hearth.Village
                 Ids = entities, Orders = orders, Grid = grid, Animals = animals, Flock = flock, Wolves = wolves, PackCenter = center / math.max(1, wolves), Events = events,
                 Terrain = view, Dt = dt, Now = now, Seed = _random.NextUInt()
             }.Schedule(animals.Length, 4, JobHandle.CombineDependencies(indexed, livestock)).Complete();
+            // The guard wolves' fights, and the oxen that butt the wolves at them (EXTRA-1 C and D).
+            GuardWolves.Fight(em, animals, dt);
+            GuardWolves.OxenFightBack(em, animals, dt);
 
             // Resolve competing claims in one place. Two wolves cannot take the same sheep twice.
             for (int i = 0; i < entities.Length; i++)
@@ -788,7 +847,8 @@ namespace Hearth.Village
                 if (a.Health <= 0f)
                 {
                     if (a.Lair != 0) Lairs.Lost(em, Colony.Ensure(em), a.Lair, now);
-                    if (!a.Prey || Fauna.Take(em, Colony.Ensure(em), a.HomeRegion, a.Kind == WildAnimalKind.Deer))
+                    if (a.Tamed) GuardWolves.Died(em, a, at);
+                    else if (!a.Prey || Fauna.Take(em, Colony.Ensure(em), a.HomeRegion, a.Kind == WildAnimalKind.Deer, a.Female))
                     {
                         StockpileOps.Drop(em, Item.Meat, a.Meat, at);
                         if (a.Hides > 0) StockpileOps.Drop(em, Item.Hide, a.Hides, at);
@@ -799,12 +859,20 @@ namespace Hearth.Village
                 em.SetComponentData(e, a);
                 var ev = events[i];
                 if (ev.Warn) ColonyLog.Post(em, "Lobo perto do rebanho. Envie um pastor ou um guarda.", MessageKind.Danger, at);
-                if (ev.Livestock != Entity.Null && em.HasComponent<Animal>(ev.Livestock))
+                // A grown ox is not carried off: it fights (OxenFightBack).
+                if (ev.Livestock != Entity.Null && em.HasComponent<Animal>(ev.Livestock) && !GuardWolves.StandsItsGround(em, ev.Livestock))
                 {
-                    bool hen = em.GetComponentData<Animal>(ev.Livestock).Kind == AnimalKind.Hen;
+                    Animal taken = em.GetComponentData<Animal>(ev.Livestock);
                     if (a.Lair != 0) Lairs.Fed(em, Colony.Ensure(em), a.Lair);
+                    if (taken.Plough) Ploughing.Release(em, ev.Livestock);
                     em.DestroyEntity(ev.Livestock);
-                    ColonyLog.Post(em, hen ? "Um lobo levou uma galinha." : "Um lobo levou uma ovelha.", MessageKind.Danger, at);
+                    ColonyLog.Post(em, taken.Kind switch
+                    {
+                        AnimalKind.Hen => "Um lobo levou uma galinha.",
+                        AnimalKind.Cattle => taken.Adult ? "Um lobo levou uma vaca." : "Um lobo levou um bezerro.",
+                        _ => "Um lobo levou uma ovelha.",
+                    }, MessageKind.Danger, at);
+                    HerdNames.Gone(em, taken.KeeperId, taken.Name, killed: true, at);
                 }
                 Entity v = ev.Hurt;
                 if (v == Entity.Null || em.HasComponent<KnockedOut>(v)) continue;

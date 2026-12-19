@@ -132,6 +132,8 @@ namespace Hearth.Client
             string state = a.Tamed ? "Domesticado" : a.Taming ? "Aguardando domesticação" : a.Marked ? "Abate solicitado" : a.State == WildAnimalState.Hunt ? "Caçando" :
                 a.State == WildAnimalState.Flee ? "Fugindo" : a.Moving ? "Andando" : a.Prey ? "Pastando" : "Descansando";
             ObjectIdentity(name, AnimalPortrait(a.Kind.ToString().ToLowerInvariant()), state, !a.Prey && !a.Tamed);
+            if (a.Prey) Add(Cozy.Txt(a.Female ? "Fêmea" : "Macho", 13f, Cozy.CremeSuave));
+            else if (a.Cub) Add(Cozy.Txt("Ursa com filhote: ataca de mais longe.", 13f, Cozy.Telha));
             if (!a.Prey)
             {
                 Add(Cozy.Text($"Vida  {Mathf.CeilToInt(a.Health)}/{a.MaxHealth:0}", 14f, Cozy.Creme));
@@ -140,7 +142,14 @@ namespace Hearth.Client
                     Add(Cozy.Txt(pack.Hungry ? $"Matilha de {pack.Count} · faminta" : $"Matilha de {pack.Count}", 13f, pack.Hungry ? Cozy.Telha : Cozy.Creme));
                 if (a.Tamed)
                 {
-                    Add(Cozy.Txt("Protege o rebanho a até 8 blocos de distância.", 13f, Cozy.Creme));
+                    // EXTRA-1 D: the guard wolf's name, keeper and hunger (lines until its sheet is redrawn).
+                    Entity keeper = a.KeeperId != 0 ? ColonyLog.Find(Em, a.KeeperId) : Entity.Null;
+                    string named = HerdNames.Of(a.Name);
+                    if (named.Length > 0) Add(Cozy.Text(named + (a.Female ? " · loba" : " · lobo"), 14f, Cozy.Mel, bold: true));
+                    Add(Cozy.Txt(keeper != Entity.Null && Em.Exists(keeper) ? $"Tratador: {Em.GetComponentData<Villager>(keeper).Name}" : "Sem tratador", 13f, Cozy.Creme));
+                    if (a.Grow > 0) Add(Cozy.Txt($"Filhote · cresce em {a.Grow} {(a.Grow == 1 ? "dia" : "dias")}", 13f, Cozy.Creme));
+                    if (a.DaysUnfed > 0) Add(Cozy.Txt($"Com fome · {a.DaysUnfed} de {FaunaRules.GuardStarveDays} dias sem carne", 13f, Cozy.Telha));
+                    Add(Cozy.Txt($"Guarda o posto a até {FaunaRules.GuardReach:0} blocos.", 13f, Cozy.Creme));
                     Add(Cozy.Button("Mudar área de guarda", () =>
                     {
                         CloseWindow();

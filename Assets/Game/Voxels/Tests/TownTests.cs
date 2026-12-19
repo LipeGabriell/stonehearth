@@ -85,11 +85,14 @@ namespace Hearth.Voxels.Tests
             FaunaPopulation p = Fauna.Get(em, colony, region);
             int2 cap = Fauna.Cap(rating);
             Assert.AreEqual(cap.x, p.Rabbits);
-            for (int i = 0; i < 3; i++) Assert.IsTrue(Fauna.Take(em, colony, region, false));
+            // EXTRA-1: births come from the females, with a male about; two bucks and a doe are taken.
+            Assert.IsTrue(Fauna.Take(em, colony, region, false, female: false));
+            Assert.IsTrue(Fauna.Take(em, colony, region, false, female: false));
+            Assert.IsTrue(Fauna.Take(em, colony, region, false, female: true));
             Assert.AreEqual(cap.x - 3, Fauna.Get(em, colony, region).Rabbits);
             Fauna.Day(em, colony, 1);
             Assert.AreEqual(cap.x - 3, Fauna.Get(em, colony, region).Rabbits, "not every day");
-            for (int day = 2; day <= 20; day++) Fauna.Day(em, colony, day);
+            for (int day = 2; day <= 30; day++) Fauna.Day(em, colony, day);
             Assert.AreEqual(cap.x, Fauna.Get(em, colony, region).Rabbits, "back to the cap, never past it");
         }
 
@@ -192,10 +195,12 @@ namespace Hearth.Voxels.Tests
                 foreach (GroundItem g in all) if (g.Item == Item.Meat) meat += g.Count;
             Assert.AreEqual(3, meat, "the meat goes to the stock");
 
-            // Fed and under the cap they have young, but never more than one past it.
+            // Fed, with a ram (EXTRA-1: young only from a couple), but full: no young past the cap.
             p.Feed = 1000;
             em.SetComponentData(pasture, p);
+            Pens.Add(em, pasture, AnimalKind.Sheep, 30u, female: false);
             for (int day = 1; day <= 60; day++) Pens.Morning(em, day);
+            Assert.AreEqual(0, HerdCount.Of(em, pasture).Young, "no lamb in a full pasture");
             Assert.LessOrEqual(Pens.Count(em, pasture), em.GetComponentData<Pen>(pasture).Cap + 1);
         }
 
