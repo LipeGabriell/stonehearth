@@ -626,6 +626,33 @@ namespace Hearth.Village
 
         /// <summary>A sentinela: dormente junto à arca; acordada, vai atrás de quem estiver no salão,
         /// devagar, sem subir degrau de 2, e não sai dele.</summary>
+        /// <summary>O caminho da sentinela até quem ela persegue (refeito a cada 2 s): ela sai da sala
+        /// pela porta em vez de empurrar a parede. Não salvo.</summary>
+        readonly Dictionary<int, (double Until, List<int3> Steps)> _routes = new Dictionary<int, (double, List<int3>)>();
+        readonly List<int3> _goals = new List<int3>(1);
+        const double RouteSeconds = 2.0;
+        const int RouteExpansions = 4000;
+
+        float3 RouteGoal(ref VoxelReader w, in DeepCreature c, float3 goal, double now)
+        {
+            if (!_routes.TryGetValue(c.Hall, out var route) || now >= route.Until)
+            {
+                var steps = route.Steps ?? new List<int3>();
+                _goals.Clear();
+                int3 to = (int3)math.floor(goal + new float3(0f, 0.01f, 0f));
+                if (!Nav.TryStandNear(ref w, to.xz, to.y, 2, out int3 stand)) stand = to;
+                _goals.Add(stand);
+                int3 from = (int3)math.floor(c.Position + new float3(0f, 0.01f, 0f));
+                if (!Nav.FindPath(ref w, from, _goals, steps, RouteExpansions)) steps.Clear();
+                route = (now + RouteSeconds, steps);
+                _routes[c.Hall] = route;
+            }
+            // O primeiro passo do caminho que ainda não foi alcançado.
+            List<int3> path = route.Steps;
+            while (path.Count > 0 && math.distancesq(VillagerBody.Centre(path[0]).xz, c.Position.xz) < 0.3f) path.RemoveAt(0);
+            return path.Count > 0 ? VillagerBody.Centre(path[0]) : goal;
+        }
+
         void Sentinel(EntityManager em, ref VoxelReader w, ref DeepCreature c, in DeepHall h, bool awake, float dt, double now)
         {
             float3 rest = VillagerBody.Centre(h.RuinSentinel);
@@ -647,8 +674,10 @@ namespace Hearth.Village
                 if (d < best) { best = d; target = i; }
             }
             c.Chasing = target >= 0;
-            c.Goal = c.Chasing ? _people[target].At : rest;
-            Step(em, ref w, ref c, h, CaveRules.SentinelSpeed, dt, maxClimb: 1, avoidLight: false, stopAt: c.Chasing ? 1.1f : 0.6f);
+            float3 want = c.Chasing ? _people[target].At : rest;
+            bool close = math.distance(want, c.Position) <= 2.5f;
+            c.Goal = close ? want : RouteGoal(ref w, c, want, now);
+            Step(em, ref w, ref c, h, CaveRules.SentinelSpeed, dt, maxClimb: 1, avoidLight: false, stopAt: c.Chasing && close ? 1.1f : 0.2f);
             if (!c.Chasing) return;
             var t = _people[target];
             if (math.distance(t.At, c.Position) > Combat.MeleeReach) return;
