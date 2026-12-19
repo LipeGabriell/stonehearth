@@ -83,9 +83,20 @@ namespace Hearth.Voxels.Tests
             // The weather and a cold may weigh a little (the notebook: a light thought, never more);
             // everything else from the traits on is a good thought.
             var mild = new HashSet<ThoughtKind> { ThoughtKind.ColdOutside, ThoughtKind.HasACold };
+            // H3-4: what happens to one's people weighs, exactly as the spec gives it (and no more).
+            var lives = new Dictionary<ThoughtKind, int>
+            {
+                { ThoughtKind.RemembersCaptivity, -5 }, { ThoughtKind.FarFromFriend, -4 }, { ThoughtKind.LostAFriend, -10 },
+                { ThoughtKind.FarFromFamily, -8 }, { ThoughtKind.FamilyMourning, -15 },
+            };
             foreach (ThoughtKind k in System.Enum.GetValues(typeof(ThoughtKind)))
             {
                 if (k < ThoughtKind.EnjoyingSolitude) continue;
+                if (lives.TryGetValue(k, out int weight))
+                {
+                    Assert.AreEqual(weight, Thoughts.Value(k), $"{k}");
+                    continue;
+                }
                 if (k == ThoughtKind.Mourning)
                 {
                     // Grief for someone the orcs killed: heavy, but it passes.

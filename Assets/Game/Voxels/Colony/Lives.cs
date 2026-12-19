@@ -592,8 +592,9 @@ namespace Hearth.Village
         protected override void OnCreate()
         {
             RequireForUpdate<WorldTime>();
-            // A raid on the village: orcs that are neither a patrol nor a group on the road (as Defense.RaidersAround).
-            _raiders = GetEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<OrcPatrol>(), ComponentType.Exclude<OnJourney>());
+            // A raid on the village: orcs that are neither a patrol, a group on the road nor at their camp (as Defense.RaidersAround).
+            _raiders = GetEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<OrcPatrol>(), ComponentType.Exclude<OnJourney>(),
+                ComponentType.Exclude<AtCamp>());
             _colony = GetEntityQuery(ComponentType.ReadOnly<ColonyClock>());
         }
 
@@ -648,7 +649,7 @@ namespace Hearth.Village
                 {
                     VillagerTask task = em.GetComponentData<VillagerTask>(v);
                     if (task.Kind != TaskKind.Defend || task.Entity == Entity.Null || !em.Exists(task.Entity) || !em.HasComponent<Raider>(task.Entity)) continue;
-                    if (em.HasComponent<OrcPatrol>(task.Entity) || !Lives.IsResident(em, v)) continue;
+                    if (Defense.AwayFromTheVillage(em, task.Entity) || !Lives.IsResident(em, v)) continue;
                     Lives.SetFlag(em, v, LifeFlags.FoughtThisRaid, true);
                     if (Lives.HasFlag(em, v, LifeFlags.ScarFresh)) Lives.SetFlag(em, v, LifeFlags.ScarTested, true);
                     _fighting.Add((v, em.GetComponentData<VillagerBody>(v).Position, em.GetComponentData<Villager>(v).Id));
