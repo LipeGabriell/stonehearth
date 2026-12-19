@@ -11,6 +11,8 @@ namespace Hearth.Village
         /// Um personagem da caravana vizinha (H2-3) fora da estrada, num encontro: o guarda vai no orc
         /// de pé mais perto do ponto e luta (os golpes são do RaidSystem); o mercador espera ali.
         /// </summary>
+        static readonly float3[] Sides = { new float3(1f, 0f, 0f), new float3(-1f, 0f, 0f), new float3(0f, 0f, 1f), new float3(0f, 0f, -1f) };
+
         void NeighbourFight(Entity v)
         {
             EntityManager em = EntityManager;
@@ -39,7 +41,16 @@ namespace Hearth.Village
                     int3 rf = (int3)math.floor(targetAt + new float3(0f, 0.01f, 0f));
                     if (math.distance(targetAt, at) > reach)
                     {
-                        Nav.WorkSpots(ref _w, rf, _goals);
+                        // Ao lado de onde o orc está de fato (ele pode estar parado fora do centro da
+                        // célula, preso na luta): as quatro células a 1 bloco dele, a mais perto primeiro.
+                        _goals.Clear();
+                        foreach (float3 step in Sides)
+                        {
+                            int3 c = (int3)math.floor(targetAt + step + new float3(0f, 0.01f, 0f));
+                            if (Nav.IsStandable(ref _w, c) && !_goals.Contains(c)) _goals.Add(c);
+                        }
+                        _goals.Sort((p, q) => math.distancesq(VillagerBody.Centre(p), at).CompareTo(math.distancesq(VillagerBody.Centre(q), at)));
+                        if (_goals.Count == 0) Nav.WorkSpots(ref _w, rf, _goals);
                         if (_goals.Count == 0 || !StartWalk(v, _goals)) { Wait(v); return; }
                     }
                     Begin(v, new VillagerTask { Kind = TaskKind.Defend, Entity = target, Target = rf, Extra = (int3)math.floor(at), Timer = 1.5f }, "defendendo a caravana");

@@ -176,6 +176,24 @@ namespace Hearth.Voxels.Tests
             using (var q = Em.CreateEntityQuery(typeof(TravelMeeting)))
             using (var all = q.ToComponentDataArray<TravelMeeting>(Allocator.Temp))
                 foreach (TravelMeeting m in all) b.Append($"<meeting {m.Cell} ready {m.Ready} quiet {m.QuietSince:0}> ");
+            using (var q = Em.CreateEntityQuery(typeof(NeighbourFolk), typeof(VillagerBody)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in all)
+                    b.Append($"{{vz {Em.GetComponentData<Villager>(v).Profession} at {Em.GetComponentData<VillagerBody>(v).Position} task {Em.GetComponentData<VillagerTask>(v).Kind} " +
+                        $"'{Em.GetComponentData<VillagerStatus>(v).Text}' hp {Em.GetComponentData<VillagerNeeds>(v).Health:0.00} path {Em.GetComponentData<PathState>(v).Active} trav {Em.HasComponent<Travelling>(v)}}} ");
+            VoxelReader reader = VoxelReader.Create(Em);
+            reader.Barred = true;
+            using (var q = Em.CreateEntityQuery(typeof(NeighbourFolk), typeof(VillagerBody)))
+            using (var vz = q.ToEntityArray(Allocator.Temp))
+            using (var oq = Em.CreateEntityQuery(typeof(RoadBand), typeof(Raider)))
+            using (var orcs = oq.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in vz)
+                    foreach (Entity o in orcs)
+                    {
+                        float3 a = Em.GetComponentData<VillagerBody>(v).Position, c = Em.GetComponentData<Raider>(o).Position;
+                        Raider r = Em.GetComponentData<Raider>(o);
+                        b.Append($"<d {math.distance(a, c):0.00} sees {Combat.Sees(ref reader, a, c)} orc {c} max {r.MaxHealth} stun {r.StunnedUntil - _w.Now:0} kind {r.Kind}> ");
+                    }
             return b.ToString();
         }
 
@@ -467,7 +485,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(1 + guards, Em.GetBuffer<TravelMember>(caravan).Length, "the merchant and the guards");
             Assert.AreEqual(TravelFaction.Neighbour, Em.GetComponentData<TravelGroup>(caravan).Faction);
             bool met = false;
-            for (int i = 0; i < 9000; i++)
+            for (int i = 0; i < 5000; i++)
             {
                 Tick();
                 towns.Update();
