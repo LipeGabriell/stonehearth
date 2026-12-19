@@ -202,11 +202,11 @@ namespace Hearth.Voxels.Tests
             EntityManager em = peak.Em;
             var table = new int3(44, Floor + 1, 24);
             global::Hearth.Village.Massif.SetSite(em, new float2(32f, 24f), 120f, table, default);
+            Entity v = peak.Villager(new int3(36, Floor, 24));
             peak.Massif.LookNow();
             peak.Tick(2);
             Entity troll = Troll(em);
-            Assert.AreNotEqual(Entity.Null, troll, "o troll junto à mesa (chão carregado)");
-            Entity v = peak.Villager(new int3(36, Floor, 24));
+            Assert.AreNotEqual(Entity.Null, troll, "o troll junto à mesa (chão carregado, alguém perto)");
             for (int i = 0; i < 4; i++) { peak.Massif.LookNow(); peak.Rest(v); peak.Tick(); }
             DynamicBuffer<TrollVisitor> visitors = em.GetBuffer<TrollVisitor>(Colony.Ensure(em));
             Assert.AreEqual(1, visitors.Length);

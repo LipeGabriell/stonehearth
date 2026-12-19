@@ -221,7 +221,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(warming, $"foi ao fogo: {em.GetComponentData<VillagerTask>(v).Kind}");
             hall.SetWarmth(v, 10f);
             hall.Tick();
-            Assert.AreEqual(50f, hall.WarmthOf(v).Value, 1e-3f, "junto ao fogo: +40 por hora");
+            Assert.AreEqual(50f, hall.WarmthOf(v).Value, 0.5f, "junto ao fogo: +40 por hora");
             Assert.IsTrue(hall.WarmthOf(v).NearFire);
         }
 

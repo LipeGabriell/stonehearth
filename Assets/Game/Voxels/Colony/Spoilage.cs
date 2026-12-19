@@ -70,13 +70,17 @@ namespace Hearth.Village
                     float factor = (em.GetComponentData<Stockpile>(p).Protected ? ProtectedFactor : p == mice ? MiceFactor : 1f) * kept;
                     Stockpile pile = em.GetComponentData<Stockpile>(p);
                     int coldPlace = -1; // o bioma Frio, olhado só se houver gelo na pilha
+                    // H4-3: a pilha com algum bloco ao alcance da caixa com gelo ou da câmara fica toda guardada.
+                    bool keptPile = false;
+                    DynamicBuffer<StockpileSlot> look = em.GetBuffer<StockpileSlot>(p);
+                    for (int i = 0; i < look.Length && keepers.Count > 0 && !keptPile; i++) keptPile = ColdStore.Kept(keepers, pile.SlotCell(i));
                     DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(p);
                     for (int i = 0; i < slots.Length; i++)
                     {
                         StockpileSlot s = slots[i];
                         float rate = PerDay(s.Item);
                         if (s.Count <= 0 || rate <= 0f) continue;
-                        if (keepers.Count > 0 && ColdStore.Kept(keepers, pile.SlotCell(i))) continue;
+                        if (keptPile) continue;
                         if (s.Item == Item.Ice)
                         {
                             if (coldPlace < 0) coldPlace = ColdStore.ColdPlace(em, pile.Min) ? 1 : 0;
