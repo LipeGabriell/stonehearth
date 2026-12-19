@@ -94,6 +94,8 @@ namespace Hearth.Voxels.Tests
                 { ThoughtKind.StarvedAtPost, OutpostRules.StarvedAtPostMood },
                 // H4-1: na caverna fora do claro.
                 { ThoughtKind.InTheDark, -5 },
+                // H1-4: the banner out of its place.
+                { ThoughtKind.LostTheBanner, -15 },
             };
             foreach (ThoughtKind k in System.Enum.GetValues(typeof(ThoughtKind)))
             {
