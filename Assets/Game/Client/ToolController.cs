@@ -73,6 +73,8 @@ namespace Hearth.Client
         PriorityHaul,
         /// <summary>Click the ground in range: the catapult drops its stones there.</summary>
         AimEngine,
+        /// <summary>H2-1: the outpost's marker in hand: click where the post goes (or where a taken marker moves).</summary>
+        OutpostMarker,
     }
 
     /// <summary>
@@ -237,6 +239,7 @@ namespace Hearth.Client
             Tool.Rally => "Clique no chão para marcar o ponto de reunião dos guardas.",
             Tool.Chain => "Clique numa roda dentada e depois na outra para ligar os eixos com uma corrente.",
             Tool.MoveBanner => "Clique em chão firme para levar o estandarte para lá.",
+            Tool.OutpostMarker => "Clique onde o marco do posto vai ficar.",
             Tool.Lookout => "Clique no alto da sua torre para marcar um posto de vigia (o arqueiro sobe por escada). Clique num posto para tirá-lo.",
             _ => "Clique num aldeão para ver seus detalhes.",
         };
@@ -370,6 +373,11 @@ namespace Hearth.Client
                     }
                     Sounds.Ui(_movingPart == Entity.Null ? "confirm" : "select", 0.4f);
                 }
+                return;
+            }
+            if (Current == Tool.OutpostMarker)
+            {
+                HoldMarker(m, overUi);
                 return;
             }
             if (Current == Tool.MoveBanner)
@@ -847,6 +855,78 @@ namespace Hearth.Client
                 bool planted = ok && GameBootstrap.Instance != null && GameBootstrap.Instance.Plant(feet);
                 Sounds.Ui(planted ? "confirm" : "error", 0.45f);
             }
+        }
+
+        // ------------------------------------------------------------------ the outpost's marker (H2-1)
+
+        Entity _markerMoving;
+        int3 _markerCell = new int3(int.MinValue);
+        float _markerSince;
+        bool _markerOk;
+        /// <summary>The spot under the cursor while the marker is in hand, what is wrong there, and
+        /// whether the cart's road was already looked for (the window's tag reads them).</summary>
+        public int3? MarkerAt { get; private set; }
+        public string MarkerWhy { get; private set; }
+        public bool MarkerRouteKnown { get; private set; }
+        /// <summary>The cart's road is looked for once the cursor rests on a spot this long (it is slow).</summary>
+        const float MarkerRouteDelay = 0.3f;
+
+        /// <summary>The marker in hand: for a new post (moving Null) or to move one whose spot was taken.</summary>
+        public void BeginMarker(Entity moving)
+        {
+            SetTool(Tool.OutpostMarker);
+            _markerMoving = moving;
+            _markerCell = new int3(int.MinValue);
+            MarkerAt = null;
+        }
+
+        void HoldMarker(Mouse m, bool overUi)
+        {
+            if (!_hasHover || overUi) { MarkerAt = null; Message = ""; return; }
+            int3 feet = _hover.Voxel + _hover.Normal;
+            if (!feet.Equals(_markerCell))
+            {
+                _markerCell = feet;
+                _markerSince = Time.unscaledTime;
+                MarkerRouteKnown = false;
+                if (_hover.Normal.y != 1) { _markerOk = false; MarkerWhy = "aponte para o chão"; }
+                else
+                {
+                    _markerOk = Outposts.CanPlace(Em, feet, out string why, route: false, moving: _markerMoving);
+                    MarkerWhy = why;
+                }
+                if (_markerOk && _markerMoving != Entity.Null)
+                {
+                    Outpost p = Em.GetComponentData<Outpost>(_markerMoving);
+                    if (math.distance((float2)feet.xz, p.Site.xz) > OutpostRules.MoveMarkerReach) { _markerOk = false; MarkerWhy = $"a até {OutpostRules.MoveMarkerReach:0} blocos do marco"; }
+                }
+            }
+            if (_markerOk && !MarkerRouteKnown && _markerMoving == Entity.Null && Time.unscaledTime - _markerSince >= MarkerRouteDelay)
+            {
+                _markerOk = Outposts.CanPlace(Em, feet, out string why);
+                MarkerWhy = why;
+                MarkerRouteKnown = true;
+            }
+            MarkerAt = feet;
+            bool ready = _markerOk && (MarkerRouteKnown || _markerMoving != Entity.Null);
+            Color c = _markerOk ? Cozy.Sage : Cozy.Terracotta;
+            Cubes.Draw(Matrix4x4.TRS((float3)feet + new float3(0.5f, 0.04f, 0.5f), Quaternion.identity, new Vector3(1.1f, 0.08f, 1.1f)), c, false);
+            ColonyRenderSystem.DrawBanner(feet, Time.time, ghost: true, scale: OutpostRenderSystem.MarkerScale);
+            Message = _markerOk ? "Clique para cravar o marco." : "Aqui não: " + MarkerWhy;
+            if (!m.leftButton.wasPressedThisFrame) return;
+            if (!ready) { Sounds.Ui("error", 0.45f); return; }
+            Sounds.Ui("place", 0.45f);
+            MarkerAt = null;
+            if (_markerMoving != Entity.Null)
+            {
+                if (!Outposts.MoveMarker(Em, _markerMoving, feet, out string why)) { Message = why; return; }
+                Message = "O marco vai ficar aqui.";
+                _markerMoving = Entity.Null;
+                SetTool(Tool.Select);
+                return;
+            }
+            SetTool(Tool.Select);
+            GameUI.Instance?.FoundAt(feet);
         }
 
         /// <summary>The villager under the mouse (within 42 pixels of its middle), recomputed every

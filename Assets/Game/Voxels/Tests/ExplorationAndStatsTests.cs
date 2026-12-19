@@ -90,6 +90,8 @@ namespace Hearth.Voxels.Tests
                 { ThoughtKind.FarFromFamily, -8 }, { ThoughtKind.FamilyMourning, -15 },
                 // EXTRA-1: a named animal sold or slaughtered, or killed.
                 { ThoughtKind.AnimalTaken, -5 }, { ThoughtKind.LostAnAnimal, -8 },
+                // H2-1: left an outpost for hunger (the value is provisional: the spec gives none).
+                { ThoughtKind.StarvedAtPost, OutpostRules.StarvedAtPostMood },
             };
             foreach (ThoughtKind k in System.Enum.GetValues(typeof(ThoughtKind)))
             {

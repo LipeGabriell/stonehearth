@@ -1181,6 +1181,7 @@ namespace Hearth.Village
         void Rescue(Entity v)
         {
             EntityManager em = EntityManager;
+            if (em.HasComponent<OnJourney>(v)) return; // on a journey (BASE-2): the group leads them, not home
             if (!HomeSpot(v, out int3 banner)) return; // their own settlement's (BASE-3)
             if (StartWalk(v, banner)) { SetStatus(v, "perdido, voltando para a vila", IdleReason.Lost); return; }
             if (!Nav.TryStandNear(ref _w, banner.xz + new int2(1, 1), banner.y, 4, out int3 spot)) return;

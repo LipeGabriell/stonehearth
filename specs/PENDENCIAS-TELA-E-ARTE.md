@@ -8,8 +8,8 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 
 | De onde | Tela | Escolha | Estado no jogo |
 | --- | --- | --- | --- |
-| H2-1 posto | Lista e ficha de postos | **B · Cartões em cima, ficha embaixo** (19/12) | Em implementação |
-| H2-1 posto | Fundar posto | **A · Uma janela: grupo e carga lado a lado, lugar à vista** (19/12) | Em implementação |
+| H2-1 posto | Lista e ficha de postos | **B · Cartões em cima, ficha embaixo** (19/12) | No jogo (19/12), janela "postos" aberta pelo botão "Postos" da aba Geral da Cidade. Diferente do mockup: o contador 3/3 conta postos planejados, a caminho e fundados; "Mandar morador" e os dois "Mudar" abrem listas na própria ficha (o mockup não mostrava o que abrem); "Não trazer" mostra o ícone de cadeado (não há ícone próprio); cartões de ruína e de posto desfeito aparecem na fila. Captura `outposts-B.png` (teste `GameDemoCapture.OutpostWindows`, grupo interface) comparada em 19/12: mesma disposição; o cartão único ocupava a largura toda (corrigido para um terço, sem nova captura) |
+| H2-1 posto | Fundar posto | **A · Uma janela: grupo e carga lado a lado, lugar à vista** (19/12) | No jogo (19/12): o marco vai na mão (ferramenta) com etiqueta verde/vermelha ao lado do cursor; o clique abre a janela à esquerda com a etiqueta do lugar ao lado. Diferente do mockup: "N de 24 pilhas" conta pilhas de até 20 de um item (no mockup cada item contava 1); os itens oferecidos são toras, as comidas que a vila tem, cama, picareta, machado, enxada, pedra, grão, baú e carrinho; "Semente" não existe como item. Captura `outposts-found-A.png` comparada em 19/12: mesma disposição; a etiqueta do lugar no mundo não aparece na captura (o lugar fica fora do quadro da câmera da captura) |
 | H2-5 seca | Previsão do tempo com a Secura | **C · o canto discreto sob o relógio** (previsão em ícones e o número da Secura), comentado "curti mto" no artefato em 19/12. A faixa de aviso no topo, da mesma prancha, espera confirmação. | A implementar |
 | H1-1 acampamento | Ficha do acampamento orc | **A · Ficha ao lado do acampamento, ao clicar nele** (19/12) | A implementar |
 | BASE-4 mundo | Escolha do estandarte | **A · Terras da vila com contorno; fora, escurecido** (19/12). No jogo o texto passa de "berço" para "terras da vila". | A implementar |
@@ -82,6 +82,9 @@ Dito pelo Felipe em 19/12: o marco caído está bom; a fogueira não leva chama 
 | EXTRA-1 itens | Leite, queijo | Ícones de bolsa e de maçã recoloridos |
 | EXTRA-1 fauna | Cervo macho com galhada e fêmea sem (macho maior no outono), filhotes de coelho na primavera, javali macho, filhote de urso | Sem diferença à vista; o sexo só na ficha do bicho e a ursa com filhote numa linha da ficha |
 | EXTRA-1 lobo de guarda | Coleira de couro, filhote | Lobo como o selvagem, filhote em tamanho de adulto |
+| H2-1 posto | Marco do posto, de pé e caído | O estandarte da vila a 60% (`OutpostRenderSystem.MarkerScale`); caído: só o mastro deitado; planejado: o mesmo, transparente |
+| H2-1 posto | Carroça carregada e vazia | A carroça de hoje; a caixa fica verde-musgo quando leva carga |
+| H2-1 posto | Ícones de "Não trazer" e da carroça na tela | Cadeado e bolsa, que já existiam |
 
 ## Para olhar com calma
 

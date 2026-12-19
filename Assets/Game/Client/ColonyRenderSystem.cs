@@ -560,21 +560,26 @@ namespace Hearth.Client
             }
         }
 
-        /// <summary>The colony's banner; as a see-through ghost while the player is still choosing its spot.</summary>
-        public static void DrawBanner(int3 cell, float time, bool ghost = false)
+        /// <summary>The colony's banner; as a see-through ghost while the player is still choosing its spot.
+        /// Scaled down and lying on the ground: an outpost's marker standing or fallen (H2-1, PROVISIONAL art).</summary>
+        public static void DrawBanner(int3 cell, float time, bool ghost = false, float scale = 1f, bool fallen = false)
         {
             Vector3 foot = new Vector3(cell.x + 0.5f, cell.y, cell.z + 0.5f);
+            // Everything is drawn about the foot: scaled, and tipped over onto its side when fallen.
+            Matrix4x4 root = Matrix4x4.Translate(foot) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, fallen ? 90f : 0f))
+                * Matrix4x4.Translate(new Vector3(0f, fallen ? 0.15f : 0f, 0f)) * Matrix4x4.Scale(Vector3.one * scale) * Matrix4x4.Translate(-foot);
             if (!VoxArt.Ready)
             {
-                Cubes.Draw(Matrix4x4.TRS(foot + new Vector3(0, 2.2f, 0), Quaternion.identity, new Vector3(0.18f, 4.4f, 0.18f)), Cozy.WoodDark, !ghost);
+                Cubes.Draw(root * Matrix4x4.TRS(foot + new Vector3(0, 2.2f, 0), Quaternion.identity, new Vector3(0.18f, 4.4f, 0.18f)), Cozy.WoodDark, !ghost);
                 return;
             }
             void Draw(string path, Matrix4x4 m)
             {
-                if (ghost) VoxArt.DrawGhost(VoxArt.Mesh(path), m);
-                else VoxArt.Draw(path, m);
+                if (ghost) VoxArt.DrawGhost(VoxArt.Mesh(path), root * m);
+                else VoxArt.Draw(path, root * m);
             }
             Draw("props/banner_pole", Matrix4x4.Translate(foot + new Vector3(0, 0.05f, 0)));
+            if (fallen) return; // the flag lies under the pole
             // Three strips hinged one after the other, the flag flying downwind: a slow lazy wave
             // in a breeze, a fast hard flapping in a storm (the wind's clock runs faster then too).
             float strength = Wind.Strength, t = Wind.Time;

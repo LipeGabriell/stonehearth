@@ -328,7 +328,6 @@ namespace Hearth.Village
                 faunaBirths = FaunaBirthsOf(em, colony),
                 wildlife = WildlifeOf(em),
                 lairsPlaced = em.HasBuffer<PredatorLair>(colony), lairs = LairsOf(em, colony),
-                outposts = Outposts.Capture(em),
                 settlements = Settlements.Capture(em, out settlementOrder),
                 travel = Travel.Capture(em, All(em, typeof(Raider))),
                 record = VillageRecord.Capture(em),
@@ -374,6 +373,7 @@ namespace Hearth.Village
                 unlockFlags = em.HasComponent<ColonyUnlocks>(colony) ? em.GetComponentData<ColonyUnlocks>(colony).Flags : 0,
                 foraged = em.HasComponent<ColonyUnlocks>(colony) ? em.GetComponentData<ColonyUnlocks>(colony).Foraged : 0,
             };
+            dto.outposts = Outposts.Capture(em, settlementOrder);
             using (var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState)))
             {
                 if (!stateQuery.IsEmpty)
@@ -1343,7 +1343,7 @@ namespace Hearth.Village
                     }
                 TownTrader.Ensure(em, e);
             }
-            Outposts.Restore(em, dto.outposts);
+            Outposts.Restore(em, dto.outposts, settlements);
             RegionalDiscovery.Restore(em, colony, dto.regionalSites);
             Travel.Restore(em, dto.travel, raiders);
             VillageRecord.Restore(em, dto.record);

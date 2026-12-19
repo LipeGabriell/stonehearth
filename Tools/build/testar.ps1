@@ -70,6 +70,7 @@ $Cases = switch ($Grupo) {
         'DroughtAndIllnessTests'
         'TravelTests'
         'SettlementTests'
+        'OutpostLifeTests'
         'VillagerTests.ClearingTheCamp'
         'OrcCampTests'
         'LivesTests'
@@ -86,6 +87,7 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.VillagerSheetTabs'
         'GameDemoCapture.WildAnimalSheet'
         'GameDemoCapture.PenWindow'
+        'GameDemoCapture.OutpostWindows'
     }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'

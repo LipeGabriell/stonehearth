@@ -341,6 +341,37 @@ namespace Hearth.Voxels.Tests
             yield return Capture("cercado.png");
         }
 
+        /// <summary>H2-1: the outposts' windows as chosen on the mockups (specs/mockups/Posto-B.png and
+        /// Fundar-A.png): a founded post with residents and one on its way, then founding a third.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator OutpostWindows()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            var banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var people = new System.Collections.Generic.List<Entity>();
+            using (var q = em.CreateEntityQuery(typeof(Villager)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in all) people.Add(v);
+            Entity post = Outposts.FoundForTests(em, banner + new int3(170, 0, 0), people.GetRange(0, Mathf.Min(3, people.Count)));
+            Assert.AreNotEqual(Entity.Null, post);
+            Outposts.Rename(em, post, "Pedra Funda");
+            Outposts.SetRule(em, post, Item.Stone, 20, false);
+            Outposts.SetRule(em, post, Item.IronOre, 0, true);
+            yield return null;
+            GameUI.Instance.OpenWindow("postos");
+            yield return Capture("outposts-B.png");
+            GameUI.Instance.FoundAt(banner + new int3(0, 0, 170));
+            yield return Capture("outposts-found-A.png");
+        }
+
         /// <summary>The villager's sheet with everything in view (a while into the game, so they
         /// have thoughts and work), the grid of trades over it, and a tooltip on an attribute.</summary>
         [UnityTest, Timeout(600000)]

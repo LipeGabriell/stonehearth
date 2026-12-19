@@ -76,6 +76,8 @@ namespace Hearth.Village
         AnimalTaken = 52,
         /// <summary>EXTRA-1: a named animal or guard wolf of theirs was killed.</summary>
         LostAnAnimal = 53,
+        /// <summary>Left an outpost for hunger (H2-1).</summary>
+        StarvedAtPost = 54,
     }
 
     /// <summary>
@@ -157,6 +159,7 @@ namespace Hearth.Village
             ThoughtKind.FounderAtHome => "Mora na cidade que fundou",
             ThoughtKind.AnimalTaken => "Levaram um animal querido",
             ThoughtKind.LostAnAnimal => "Perdemos um animal querido",
+            ThoughtKind.StarvedAtPost => "Passei fome no posto",
             _ => "",
         };
 
@@ -249,6 +252,7 @@ namespace Hearth.Village
             ThoughtKind.FounderAtHome => MarkRules.FounderAtHome,
             ThoughtKind.AnimalTaken => HerdRules.AnimalTakenMood,
             ThoughtKind.LostAnAnimal => HerdRules.LostAnimalMood,
+            ThoughtKind.StarvedAtPost => OutpostRules.StarvedAtPostMood,
             _ => 0,
         };
 
@@ -279,6 +283,7 @@ namespace Hearth.Village
             ThoughtKind.FamilyMourning => FamilyRules.FamilyMourningDays,
             ThoughtKind.TookInAChild => FamilyRules.TookInAChildDays,
             ThoughtKind.AnimalTaken or ThoughtKind.LostAnAnimal => HerdRules.GoneThoughtDays,
+            ThoughtKind.StarvedAtPost => OutpostRules.StarvedAtPostDays,
             _ => 0f,
         };
 

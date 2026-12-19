@@ -223,55 +223,16 @@ namespace Hearth.Voxels.Tests
             UnityEngine.Debug.Log($"far road {seed} {columns} columns: {arrived} of {count} arrived, {system.RouteSearches} searches, {system.SearchMilliseconds:F1} ms");
         }
 
-        [Test]
-        public void ResidentsAndInTransitCargoRoundTripWithNewEntityIdentities()
-        {
-            using var world = new World("Outpost save");
-            EntityManager em = world.EntityManager;
-            Entity first = ColonySetup.SpawnVillager(em, "Dora", new int3(10, 1, 10), Profession.Worker, 42);
-            int personId = em.GetComponentData<Villager>(first).Id;
-            var site = new int3(65, 3, 12);
-            var dto = new OutpostSave
-            {
-                site = new GameSave.V3(site), gate = new GameSave.V3(new int3(12, 1, 8)),
-                cartCell = new GameSave.V3(new int3(33, 2, 8)), satellite = true, mayor = personId,
-                food = 8, tools = 1, cargoFood = 5, trip = 1, progress = 1.4f, miningCursor = 21,
-                crew = new List<int> { personId },
-                goods = new List<OutpostSave.Goods> { new OutpostSave.Goods { item = (int)Item.IronOre, stored = 4, cargo = 2 } },
-                road = new List<GameSave.V3> { new GameSave.V3(new int3(33, 2, 8)), new GameSave.V3(new int3(34, 3, 8)) }
-            };
-            Outposts.Restore(em, new List<OutpostSave> { dto });
-            var saved = Outposts.Capture(em);
-            Entity formerPost = Outposts.AtRegion(em, Regions.Of(site.xz));
-            em.DestroyEntity(first);
-            Entity next = ColonySetup.SpawnVillager(em, "Dora", new int3(10, 1, 10), Profession.Worker, 42);
-            Villager villager = em.GetComponentData<Villager>(next);
-            villager.Id = personId;
-            em.SetComponentData(next, villager);
-
-            Outposts.Restore(em, saved);
-            Entity restored = Outposts.AtRegion(em, Regions.Of(site.xz));
-            Assert.AreNotEqual(formerPost, restored);
-            Assert.AreEqual(next, em.GetBuffer<OutpostCrew>(restored)[0].Villager);
-            Assert.AreEqual(restored, em.GetComponentData<OutpostResident>(next).Settlement);
-            Assert.IsTrue(em.HasComponent<Away>(next));
-            Outpost state = em.GetComponentData<Outpost>(restored);
-            Assert.AreEqual(next, state.Mayor);
-            Assert.AreEqual(5, state.CargoFood);
-            Assert.AreEqual(21, state.MiningCursor);
-            Assert.AreEqual(2, em.GetBuffer<OutpostGoods>(restored)[0].Cargo);
-            Assert.AreEqual(2, em.GetBuffer<OutpostRoad>(restored).Length);
-            Assert.AreEqual(1, Outposts.SatelliteCount(em));
-            state.RouteBlocked = true;
-            em.SetComponentData(restored, state);
-            Assert.AreEqual(0, Outposts.SatelliteCount(em));
-        }
-
+        /// <summary>
+        /// The outpost's cart on its way home with a load passes the orc camp (H2-1 keeps the
+        /// ambush on the road and the escort): one encounter, resolved once, and the load and the
+        /// fight survive a save. Lost: half the load, from the cart's own goods.
+        /// </summary>
         [TestCase("escort")]
         [TestCase("aid")]
         [TestCase("loss")]
         [TestCase("peace")]
-        public void Ambush_ResolvesOnceAndPreservesCargoAcrossLoad(string outcome)
+        public void Ambush_ResolvesOnceAndPreservesCargoAcrossASave(string outcome)
         {
             using var world = new World("Road patrol");
             var em = world.EntityManager;
@@ -284,38 +245,48 @@ namespace Hearth.Voxels.Tests
             em.AddComponentData(colony, new ColonyBanner { Cell = cart });
             em.AddComponentData(colony, new OrcCamp { Location = cart.xz, Built = true });
             if (outcome == "peace") em.AddComponentData(colony, new DefenseRules { Difficulty = Difficulty.Peaceful });
-            Outposts.Restore(em, new List<OutpostSave> { new OutpostSave
+            Entity place = Settlements.Found(em, site);
+            var settlements = new List<Entity> { colony, place };
+            OutpostSave Dto() => new OutpostSave
             {
-                site = new GameSave.V3(site), cartCell = new GameSave.V3(cart), gate = new GameSave.V3(cart),
-                nextRoute = 5000, nextWork = 5000,
-                goods = new List<OutpostSave.Goods> { new OutpostSave.Goods { item = (int)Item.IronOre, cargo = 5 } }
-            } });
+                site = new GameSave.V3(site), cartCell = new GameSave.V3(cart), gate = new GameSave.V3(cart - new int3(3, 0, 0)),
+                phase = (int)OutpostPhase.Founded, leg = (int)CartLeg.Going, cartAt = (int)CartEnd.Village, trip = 2, place = 1,
+                nextRoute = 5000, lastTravel = 500,
+                road = new List<GameSave.V3> { new GameSave.V3(cart), new GameSave.V3(cart - new int3(1, 0, 0)), new GameSave.V3(cart - new int3(2, 0, 0)) },
+                cargo = new List<OutpostSave.Goods> { new OutpostSave.Goods { item = (int)Item.IronOre, count = 5 } },
+            };
+            Outposts.Restore(em, new List<OutpostSave> { Dto() }, settlements);
             var system = world.CreateSystemManaged<OutpostSystem>();
-            Entity post = Outposts.AtRegion(em, Regions.Of(site.xz));
+            Entity post = Outposts.All(em)[0];
             Entity guard = Entity.Null;
             if (outcome == "escort")
             {
                 guard = ColonySetup.SpawnVillager(em, "Dora", site, Profession.Guard, 42);
-                Assert.IsTrue(Outposts.Assign(em, post, guard));
+                Settlements.SetHome(em, guard, place);
+                Outpost parked = em.GetComponentData<Outpost>(post);
+                parked.Leg = CartLeg.Parked;
+                em.SetComponentData(post, parked);
                 Assert.IsTrue(Outposts.SetEscort(em, post, guard));
+                parked.Leg = CartLeg.Going;
+                parked.Escort = guard;
+                em.SetComponentData(post, parked);
             }
-            var data = em.GetComponentData<Outpost>(post);
-            data.Trip = 2;
-            em.SetComponentData(post, data);
             void Step(double now)
             {
                 em.SetComponentData(colony, new WorldTime { Seconds = now });
                 system.Update();
             }
+            int Cargo() { int n = 0; foreach (OutpostCargo c in em.GetBuffer<OutpostCargo>(post)) n += c.Count; return n; }
             Step(500);
-            data = em.GetComponentData<Outpost>(post);
+            var data = em.GetComponentData<Outpost>(post);
             Assert.AreEqual(outcome != "peace", data.AmbushUntil > 0);
-            Outposts.Restore(em, Outposts.Capture(em));
-            post = Outposts.AtRegion(em, Regions.Of(site.xz));
+            Outposts.Restore(em, Outposts.Capture(em, settlements), settlements);
+            post = Outposts.All(em)[0];
+            Assert.AreEqual(5, Cargo(), "the load, through the save");
             if (outcome == "escort")
             {
                 Assert.AreEqual(guard, em.GetComponentData<Outpost>(post).Escort);
-                Assert.IsFalse(Outposts.Recall(em, post, guard));
+                Assert.IsNotNull(Outposts.RecallBlocked(em, post, guard), "escorting the cart: not called back");
             }
             if (outcome == "aid") ColonySetup.SpawnVillager(em, "Lia", cart, Profession.Archer, 43);
             Step(501);
@@ -326,88 +297,14 @@ namespace Hearth.Voxels.Tests
                 Assert.Less(fighting.Fight.Health, Combat.AmbushHealth);
                 if (outcome == "escort") Assert.Less(em.GetComponentData<VillagerNeeds>(guard).Health, 1);
             }
-            for (int second=502; second<=510; second++) Step(second);
-            Assert.AreEqual(5, em.GetBuffer<OutpostGoods>(post)[0].Cargo);
+            for (int second = 502; second <= 510; second++) Step(second);
+            Assert.AreEqual(5, Cargo());
             Step(561);
             Step(700);
             data = em.GetComponentData<Outpost>(post);
             Assert.AreEqual(0, data.AmbushUntil);
             Assert.AreEqual(outcome == "loss" ? 3 : 0, data.LostCargo);
-            Assert.AreEqual(5 - data.LostCargo, em.GetBuffer<OutpostGoods>(post)[0].Cargo);
-        }
-
-        [Test]
-        public void OutpostDispatchConsumesRealFoodAndTransfersItExactlyOnce()
-        {
-            using var world = new World("Outpost dispatch");
-            EntityManager em = world.EntityManager;
-            VoxelWorldConfig cfg = VoxelWorldBootstrap.ConfigForTest(42, WorldSizes.LegacySmallColumns);
-            VoxelWorldBootstrap.CreateWorld(em, cfg);
-            world.CreateSystem<BlockRegistrySystem>();
-            world.CreateSystem<SubchunkStreamingSystem>();
-            TerrainContext terrain = VoxelWorldBootstrap.TerrainContextOf(em);
-            int3 site = default;
-            for (int z = 32; z < 160 && site.Equals(default); z += 8)
-            for (int x = 32; x < 160 && site.Equals(default); x += 8)
-            {
-                TerrainColumn c = TerrainGenerator.Column(x, z, terrain);
-                if (!c.HasWater) site = new int3(x, c.Surface + 1, z);
-            }
-            Assert.IsFalse(site.Equals(default), "The test needs a dry cart stop.");
-            Entity colony = Colony.Ensure(em);
-            em.AddComponentData(colony, new ColonyBanner { Cell = site });
-            Entity resident = ColonySetup.SpawnVillager(em, "Dora", site, Profession.Worker, 42);
-            int id = em.GetComponentData<Villager>(resident).Id;
-            Entity pile = StockpileOps.Create(em, site + new int3(2, 0, 0), new int2(2, 1));
-            var slots = em.GetBuffer<StockpileSlot>(pile);
-            StockpileOps.Deposit(slots, Item.Bread, 7);
-            StockpileOps.Deposit(slots, Item.Pickaxe, 1);
-            Outposts.Restore(em, new List<OutpostSave> { new OutpostSave
-            {
-                site = new GameSave.V3(site), gate = new GameSave.V3(site), cartCell = new GameSave.V3(site),
-                nextWork = WorldTime.DayLength, crew = new List<int> { id }
-            } });
-            var system = world.CreateSystemManaged<OutpostSystem>();
-            system.Update();
-            Entity post = Outposts.AtRegion(em, Regions.Of(site.xz));
-            Outpost sent = em.GetComponentData<Outpost>(post);
-            Assert.AreEqual(1, sent.Trip, "The route job should return one point for colocated stops.");
-            Assert.AreEqual(3, sent.CargoFood);
-            Assert.AreEqual(1, sent.CargoTools);
-            Assert.AreEqual(4, StockpileOps.Count(em.GetBuffer<StockpileSlot>(pile), Item.Bread));
-            Assert.AreEqual(0, StockpileOps.Count(em.GetBuffer<StockpileSlot>(pile), Item.Pickaxe));
-            em.GetBuffer<OutpostGoods>(post).Add(new OutpostGoods { Item = Item.CopperOre, Stored = 2 });
-
-            em.SetComponentData(colony, new WorldTime { Seconds = WorldTime.StartOfGame.Seconds + 1 });
-            system.Update();
-            Outpost unloading = em.GetComponentData<Outpost>(post);
-            Assert.AreEqual(2, unloading.Trip);
-            Assert.AreEqual(3, unloading.Food);
-            Assert.AreEqual(1, unloading.Tools);
-            Assert.AreEqual(0, unloading.CargoFood);
-            Assert.AreEqual(0, unloading.CargoTools);
-            Assert.AreEqual(0, em.GetBuffer<OutpostGoods>(post)[0].Stored);
-            Assert.AreEqual(2, em.GetBuffer<OutpostGoods>(post)[0].Cargo);
-
-            em.AddComponentData(colony, new OrcCamp { Location = site.xz });
-            em.SetComponentData(colony, new WorldTime { Seconds = WorldTime.StartOfGame.Seconds + 2 });
-            system.Update();
-            Assert.IsTrue(em.GetComponentData<Outpost>(post).Contested);
-            Assert.AreEqual(2, em.GetBuffer<OutpostGoods>(post)[0].Cargo);
-            em.SetComponentData(colony, new OrcCamp { Location = site.xz, Cleared = true });
-            for (int t = 3; t < 6; t++)
-            {
-                em.SetComponentData(colony, new WorldTime { Seconds = WorldTime.StartOfGame.Seconds + t });
-                system.Update();
-            }
-            Assert.IsFalse(em.GetComponentData<Outpost>(post).Contested);
-            Assert.AreEqual(1, em.GetComponentData<Outpost>(post).Deliveries);
-            Assert.AreEqual(0, em.GetBuffer<OutpostGoods>(post)[0].Cargo);
-            using var groundQuery = em.CreateEntityQuery(typeof(GroundItem));
-            using var ground = groundQuery.ToComponentDataArray<GroundItem>(Allocator.Temp);
-            Assert.AreEqual(1, ground.Length);
-            Assert.AreEqual(Item.CopperOre, ground[0].Item);
-            Assert.AreEqual(2, ground[0].Count);
+            Assert.AreEqual(5 - data.LostCargo, Cargo());
         }
     }
 }

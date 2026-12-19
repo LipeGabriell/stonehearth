@@ -261,7 +261,8 @@ namespace Hearth.Client
                 }
                 else Chip(Cozy.Chip("Resfriado", Cozy.ChipKind.Bad), $"Anda e trabalha mais devagar; passa em {Mathf.Max(0f, (float)((ill.Until - now) / WorldTime.DayLength)):0.#} dias.");
             }
-            if (em.HasComponent<OutpostResident>(v)) Chip(Cozy.Chip("No posto", Cozy.ChipKind.Info, "icons/mapa"), "Volta quando for chamado pela vila.");
+            Entity home = Settlements.HomeOf(em, v);
+            if (home != Entity.Null && home != Settlements.Village(em)) Chip(Cozy.Chip(Settlements.Name(em, home), Cozy.ChipKind.Info, "icons/mapa"), "Mora neste posto avançado.");
             else if (em.HasComponent<Away>(v)) Chip(Cozy.Chip("Em expedição", Cozy.ChipKind.Info, "icons/mapa"), "Fora da vila até o retorno do grupo.");
             else if (em.HasComponent<OnJourney>(v)) Chip(Cozy.Chip("Em viagem", Cozy.ChipKind.Info, "icons/mapa"), Capital(Travel.Status(em, v)) + ".");
             if (Mayors.MayorId(em) == villager.Id) Chip(Cozy.Chip("Prefeito(a)", Cozy.ChipKind.Outline, "icons/crown", Cozy.Mel), "Representa a vila: todos se animam um pouco.");

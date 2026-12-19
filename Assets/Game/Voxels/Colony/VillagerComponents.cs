@@ -404,6 +404,12 @@ namespace Hearth.Village
         TendWolf,
         /// <summary>EXTRA-1: putting an ox to the plough (Entity the ox).</summary>
         Yoke,
+        /// <summary>H2-1: fetching an item from the stock and putting it in an outpost's cart (Entity the outpost, Target the cart).</summary>
+        LoadCart,
+        /// <summary>H2-1: taking an item out of an outpost's cart and storing it (Entity the outpost, Target the cart).</summary>
+        UnloadCart,
+        /// <summary>H2-1: a founder raising the outpost's marker (Entity the outpost, Target the marker).</summary>
+        RaiseMarker,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to

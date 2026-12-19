@@ -1255,6 +1255,7 @@ namespace Hearth.Client
             using (s_balloonsMarker.Auto()) UpdateBalloons();
             using (s_marksMarker.Auto()) UpdateTaskMarks();
             UpdateFieldTag();
+            UpdateMarkerTag();
             UpdateDraftHandles();
             UpdatePatrolMap();
             UpdateCaptiveBalloons();

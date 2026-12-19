@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Hearth.Voxels;
 using Hearth.Voxels.Construction;
 using Unity.Collections;
@@ -7,354 +8,812 @@ using Unity.Mathematics;
 
 namespace Hearth.Village
 {
+    /// <summary>
+    /// Outposts (H2-1), twice a second: the founders leave once the cart is loaded and found the
+    /// post where a founder raised the marker; whoever was sent or called changes home on getting
+    /// there; residents with nothing to eat walk home and an empty post is abandoned; a lookout at
+    /// the post sees orc bands on the road. And the cart: it goes alone between the gate and the
+    /// marker (H2-2 gives it a driver), waits at each end for people to unload and load it (an
+    /// hour at most), and sets off from the village when the post needs something or has plenty
+    /// to send home.
+    /// </summary>
     [UpdateInGroup(typeof(VoxelWorldSystemGroup))]
     [UpdateAfter(typeof(StockSystem))]
     [UpdateAfter(typeof(VillagerSystem))]
+    [UpdateAfter(typeof(TravelSystem))]
     [UpdateBefore(typeof(VoxelEditSystem))]
     public partial class OutpostSystem : SystemBase
     {
-        EntityQuery _settlements;
-        double _next;
-
-        struct Delivery
-        {
-            public int3 At;
-            public Item Item;
-            public int Count;
-        }
+        EntityQuery _posts, _config, _state, _map, _blocks, _groups;
+        BufferLookup<VoxelCell> _cells;
+        BufferLookup<WaterCell> _water;
+        double _next = double.MinValue;
+        readonly SettlementMap _places = new SettlementMap();
+        /// <summary>Orc bands already seen from a post (by group), so each is told once.</summary>
+        readonly HashSet<Entity> _seen = new HashSet<Entity>();
+        readonly List<int3> _route = new List<int3>();
+        /// <summary>Why the founders could not leave, said once until it changes.</summary>
+        readonly Dictionary<Entity, string> _toldWhy = new Dictionary<Entity, string>();
+        public const double Step = 0.5;
 
         protected override void OnCreate()
         {
-            _settlements = GetEntityQuery(typeof(Outpost));
-            RequireForUpdate(_settlements);
+            _posts = GetEntityQuery(typeof(Outpost), typeof(OutpostCargo));
+            _config = GetEntityQuery(typeof(VoxelWorldConfig));
+            _state = GetEntityQuery(typeof(VoxelWorldState));
+            _map = GetEntityQuery(typeof(WorldMapData));
+            _blocks = GetEntityQuery(typeof(BlockRegistry));
+            _groups = GetEntityQuery(typeof(TravelGroup), typeof(TravelStep), typeof(TravelMember));
+            _cells = GetBufferLookup<VoxelCell>(true);
+            _water = GetBufferLookup<WaterCell>(true);
+            RequireForUpdate(_posts);
             RequireForUpdate<ColonyBanner>();
-            RequireForUpdate<WorldMapData>();
-            RequireForUpdate<VoxelWorldState>();
-            RequireForUpdate<BlockRegistry>();
         }
+
+        // ------------------------------------------------------------------ roads
+
+        bool CanPlan => !_config.IsEmpty && !_state.IsEmpty && !_map.IsEmpty && !_blocks.IsEmpty;
+
+        CartSurface Surface()
+        {
+            _cells.Update(this);
+            _water.Update(this);
+            VoxelWorldState world = _state.GetSingleton<VoxelWorldState>();
+            return new CartSurface
+            {
+                Config = _config.GetSingleton<VoxelWorldConfig>(), Map = _map.GetSingleton<WorldMapData>().Map,
+                Blocks = _blocks.GetSingleton<BlockRegistry>().Value, Edits = world.Deltas,
+                Loaded = world.LoadedSubchunks, WaterKept = world.WaterKept, Cells = _cells, Water = _water,
+            };
+        }
+
+        /// <summary>A cart road between two spots (each moved to the cart's ground there); into route when given.</summary>
+        public bool CartRoute(int3 from, int3 to, List<int3> route)
+        {
+            route?.Clear();
+            if (!CanPlan) return false;
+            EntityManager.CompleteAllTrackedJobs();
+            CartSurface surface = Surface();
+            int start = surface.Standable(from) ? from.y : surface.Height(from.xz, from.y);
+            int end = surface.Standable(to) ? to.y : surface.Height(to.xz, to.y);
+            if (start == CartSurface.Blocked || end == CartSurface.Blocked) return false;
+            var requests = new NativeArray<CartRouteRequest>(1, Allocator.TempJob);
+            requests[0] = new CartRouteRequest { Start = new int3(from.x, start, from.z), End = new int3(to.x, end, to.z) };
+            using var paths = new NativeArray<int3>(CartRouteJob.MaxRoute, Allocator.TempJob);
+            using var lengths = new NativeArray<int>(1, Allocator.TempJob);
+            new CartRouteJob { Surface = surface, Requests = requests, Paths = paths, Lengths = lengths }.Schedule(1, 1).Complete();
+            requests.Dispose();
+            if (route != null) for (int i = 0; i < lengths[0]; i++) route.Add(paths[i]);
+            return lengths[0] > 0;
+        }
+
+        /// <summary>Firm, dry ground where nothing is loaded (the generated ground with its edits).</summary>
+        public bool DryGround(int3 feet)
+        {
+            if (!CanPlan) return false;
+            EntityManager.CompleteAllTrackedJobs();
+            CartSurface surface = Surface();
+            return surface.Standable(feet) && !surface.Ferry(feet);
+        }
+
+        // ------------------------------------------------------------------ update
 
         protected override void OnUpdate()
         {
             EntityManager em = EntityManager;
             Entity colony = SystemAPI.GetSingletonEntity<ColonyBanner>();
             if (em.HasComponent<ColonyDefeat>(colony)) return;
-            double now = SystemAPI.GetSingleton<WorldTime>().Seconds;
-            if (now < _next) return;
-            _next = now + 0.5;
-            VoxelWorldConfig config = SystemAPI.GetSingleton<VoxelWorldConfig>();
-            WorldMap map = SystemAPI.GetSingleton<WorldMapData>().Map;
-            VoxelWorldState world = SystemAPI.GetSingleton<VoxelWorldState>();
-            DynamicBuffer<VoxelEditRequest> edits = SystemAPI.GetSingletonBuffer<VoxelEditRequest>();
-            var surface = new CartSurface
+            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            if (now < _next && now >= _next - Step * 2) return;
+            _next = now + Step;
+            _places.Refresh(em);
+            foreach (Entity e in Outposts.All(em))
             {
-                Config = config, Map = map, Blocks = SystemAPI.GetSingleton<BlockRegistry>().Value,
-                Edits = world.Deltas, Loaded = world.LoadedSubchunks, WaterKept = world.WaterKept,
-                Cells = SystemAPI.GetBufferLookup<VoxelCell>(true), Water = SystemAPI.GetBufferLookup<WaterCell>(true)
-            };
-            TerrainContext terrain = TerrainContext.For(config.Seed, map);
-            using var entities = _settlements.ToEntityArray(Allocator.Temp);
-            using var requests = new NativeList<CartRouteRequest>(entities.Length, Allocator.TempJob);
-            using var waiting = new NativeList<Entity>(entities.Length, Allocator.Temp);
-            using var deliveries = new NativeList<Delivery>(Allocator.Temp);
-            foreach (Entity e in entities)
-            {
-                Outpost post = em.GetComponentData<Outpost>(e);
-                if (post.LastTravel > now) post.LastTravel = now;
-                int crew = Crew(em, e, ref post);
-                Threat(em, colony, e, now, ref post);
-                if (now >= post.NextWork)
+                if (!em.Exists(e)) continue;
+                Travellers(e);
+                switch (em.GetComponentData<Outpost>(e).Phase)
                 {
-                    post.NextWork = now + Outposts.WorkInterval;
-                    Work(e, crew, config, terrain, world, edits, ref post);
+                    case OutpostPhase.Loading: Depart(e, now); break;
+                    case OutpostPhase.Travelling: Arrive(e, now); break;
+                    case OutpostPhase.Founded:
+                        Hunger(e, now);
+                        if (em.Exists(e) && em.GetComponentData<Outpost>(e).Phase == OutpostPhase.Founded) Lookout(e, now);
+                        break;
+                    case OutpostPhase.Ruin: Fall(e); break;
                 }
-
-                var road = em.GetBuffer<OutpostRoad>(e);
-                if (road.Length > 0)
-                {
-                    if (!post.Contested && post.AmbushUntil == 0) Advance(e, now, surface, road, deliveries, ref post);
-                    else post.LastTravel = now;
-                }
-                else if (!post.Contested && post.AmbushUntil == 0 && now >= post.NextRoute && (post.Trip != 0 || crew > 0))
-                {
-                    int3 target = post.Trip == 2 ? post.Gate : post.Site;
-                    int start = surface.Standable(post.CartCell) ? post.CartCell.y : surface.Height(post.CartCell.xz, post.CartCell.y);
-                    int arrival = surface.Standable(target) ? target.y : surface.Height(target.xz, target.y);
-                    if (start != CartSurface.Blocked && arrival != CartSurface.Blocked)
-                    {
-                        post.CartCell.y = start;
-                        target.y = arrival;
-                        waiting.Add(e);
-                        requests.Add(new CartRouteRequest { Start = post.CartCell, End = target });
-                    }
-                    else post.RouteBlocked = true;
-                    post.NextRoute = now + Outposts.SupplyInterval;
-                }
-                em.SetComponentData(e, post);
+                if (em.Exists(e)) Cart(e, now);
             }
-
-            if (waiting.Length > 0) Plan(now, surface, requests, waiting);
-            foreach (Delivery delivery in deliveries)
-                StockpileOps.Drop(em, delivery.Item, delivery.Count, delivery.At);
         }
 
-        void Plan(double now, in CartSurface surface, NativeList<CartRouteRequest> requests, NativeList<Entity> waiting)
+        Outpost Get(Entity e) => EntityManager.GetComponentData<Outpost>(e);
+        void Set(Entity e, in Outpost p) => EntityManager.SetComponentData(e, p);
+
+        // ------------------------------------------------------------------ people
+
+        /// <summary>Whoever was on the road to or from the post and got there: their home changes.
+        /// Back where they started (turned round): nothing changes.</summary>
+        void Travellers(Entity e)
         {
             EntityManager em = EntityManager;
-            using var paths = new NativeArray<int3>(waiting.Length * CartRouteJob.MaxRoute, Allocator.TempJob);
-            using var lengths = new NativeArray<int>(waiting.Length, Allocator.TempJob);
-            new CartRouteJob { Surface = surface, Requests = requests.AsArray(), Paths = paths, Lengths = lengths }
-                .Schedule(waiting.Length, 1).Complete();
-            for (int i = 0; i < waiting.Length; i++)
+            var list = new List<OutpostTraveller>();
+            foreach (OutpostTraveller t in em.GetBuffer<OutpostTraveller>(e, true)) list.Add(t);
+            if (list.Count == 0) return;
+            Outpost p = Get(e);
+            Entity village = Settlements.Village(em);
+            var keep = new List<OutpostTraveller>();
+            foreach (OutpostTraveller t in list)
             {
-                Entity e = waiting[i];
-                Outpost post = em.GetComponentData<Outpost>(e);
-                post.RouteBlocked = lengths[i] == 0;
-                if (!post.RouteBlocked)
+                Entity v = t.Villager;
+                if (!em.Exists(v) || !em.HasComponent<VillagerBody>(v)) continue;
+                if (em.HasComponent<OnJourney>(v)) { keep.Add(t); continue; }
+                Entity at = _places.Of(em.GetComponentData<VillagerBody>(v).Position);
+                if (t.ToPost && p.Phase == OutpostPhase.Founded && at == p.Place)
                 {
-                    if (post.Trip == 0)
-                    {
-                        if (!Load(e, ref post))
-                        {
-                            em.SetComponentData(e, post);
-                            continue;
-                        }
-                        post.Trip = 1;
-                    }
-                    var route = em.GetBuffer<OutpostRoad>(e);
-                    for (int j = 0; j < lengths[i]; j++) route.Add(new OutpostRoad { Cell = paths[i * CartRouteJob.MaxRoute + j] });
-                    post.Progress = 0;
-                    post.LastTravel = now;
+                    Lives.MoveByOrder(em, v, p.Place);
+                    ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} agora mora em {Outposts.Name(em, e)}.", MessageKind.Villager, p.Site, v);
+                    FollowParents(e, keep);
                 }
-                em.SetComponentData(e, post);
-            }
-        }
-
-        static int Crew(EntityManager em, Entity e, ref Outpost post)
-        {
-            if (post.Escort != Entity.Null && !Outposts.CanEscort(em, e, post.Escort)) post.Escort = Entity.Null;
-            var crew = em.GetBuffer<OutpostCrew>(e);
-            for (int i = crew.Length - 1; i >= 0; i--)
-                if (!em.Exists(crew[i].Villager)) crew.RemoveAt(i);
-            for (int i = 0; i < crew.Length; i++)
-            {
-                Entity v = crew[i].Villager;
-                VillagerBody body = em.GetComponentData<VillagerBody>(v);
-                int3 seat = v == post.Escort && post.Trip != 0 ? post.CartCell + new int3(1,0,0)
-                    : post.Site + new int3(i % 3 - 1, 0, 2 + i / 3);
-                if (body.Feet.Equals(seat)) continue;
-                body.Position = VillagerBody.Centre(seat);
-                body.Sleeping = body.Working = false;
-                em.SetComponentData(v, body);
-            }
-            if (post.Satellite && !em.Exists(post.Mayor) && crew.Length > 0) post.Mayor = crew[0].Villager;
-            return crew.Length;
-        }
-
-        // One encounter per leg. The deadline and the outcome survive saving and rerouting.
-        static void Intercept(EntityManager em, Entity e, double now, ref Outpost post)
-        {
-            if (post.PassedPatrol || post.Trip == 0) return;
-            var goods = em.GetBuffer<OutpostGoods>(e);
-            int cargo = post.CargoFood + post.CargoTools;
-            foreach (var g in goods) cargo += g.Cargo;
-            if (cargo == 0) return;
-            if (post.Fight.Repelled(em, post.CartCell, post.Escort, now, ref post.AmbushUntil))
-            {
-                post.AmbushUntil = 0;
-                post.PassedPatrol = true;
-                return;
-            }
-            if (now < post.AmbushUntil) return;
-            int lost = (cargo + 1) / 2;
-            int left = lost;
-            int Take(int amount)
-            {
-                int n = math.min(left, amount);
-                left -= n;
-                return amount - n;
-            }
-            post.CargoFood = Take(post.CargoFood);
-            post.CargoTools = Take(post.CargoTools);
-            for (int i = 0; i < goods.Length && left > 0; i++)
-            {
-                var g = goods[i];
-                g.Cargo = Take(g.Cargo);
-                goods[i] = g;
-            }
-            post.LostCargo += lost;
-            post.AmbushUntil = 0;
-            post.PassedPatrol = true;
-            ColonyLog.Post(em, $"Os orcs saquearam a carroça. Perdas na viagem: {lost} de {cargo}.", MessageKind.Danger, post.CartCell);
-        }
-
-        static void Threat(EntityManager em, Entity colony, Entity e, double now, ref Outpost post)
-        {
-            post.Contested = false;
-            if (!em.HasComponent<OrcCamp>(colony) || em.GetComponentData<OrcCamp>(colony).Cleared ||
-                (em.HasComponent<DefenseRules>(colony) && em.GetComponentData<DefenseRules>(colony).Difficulty == Difficulty.Peaceful))
-            {
-                post.AmbushUntil = 0;
-                return;
-            }
-            OrcCamp camp = em.GetComponentData<OrcCamp>(colony);
-            post.Contested = math.distancesq((float2)post.Site.xz, camp.Location) <= 30 * 30;
-            if (!post.Contested)
-            {
-                if (!camp.Built || post.Trip == 0 || math.distancesq((float2)post.CartCell.xz, camp.Location) > 12 * 12)
+                else if (!t.ToPost && at == village)
                 {
-                    post.AmbushUntil = 0;
+                    Settlements.SetHome(em, v, village);
+                    ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} voltou para a vila.", MessageKind.Villager, null, v);
+                }
+            }
+            DynamicBuffer<OutpostTraveller> buffer = em.GetBuffer<OutpostTraveller>(e);
+            buffer.Clear();
+            foreach (OutpostTraveller t in keep) buffer.Add(t);
+        }
+
+        /// <summary>Children whose home moved with a parent's (Lives.MoveByOrder) travel there too.</summary>
+        void FollowParents(Entity e, List<OutpostTraveller> keep)
+        {
+            EntityManager em = EntityManager;
+            Outpost p = Get(e);
+            var kids = new List<Entity>();
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Child>(), ComponentType.ReadOnly<Home>(), ComponentType.ReadOnly<VillagerBody>()))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity c in all) kids.Add(c);
+            foreach (Entity c in kids)
+            {
+                if (em.GetComponentData<Home>(c).Settlement != p.Place || em.HasComponent<OnJourney>(c)) continue;
+                if (_places.Of(em.GetComponentData<VillagerBody>(c).Position) == p.Place) continue;
+                bool listed = false;
+                foreach (OutpostTraveller t in keep) if (t.Villager == c) listed = true;
+                if (listed) continue;
+                if (Travel.Send(em, new List<Entity> { c }, p.Site, TravelFaction.Village, Outposts.Name(em, e), TravelErrand.None, out _, out _))
+                    keep.Add(new OutpostTraveller { Villager = c, ToPost = true });
+            }
+        }
+
+        /// <summary>Founding: once the cart is loaded (or has waited its hour), the founders set off
+        /// with it, at its pace.</summary>
+        void Depart(Entity e, double now)
+        {
+            EntityManager em = EntityManager;
+            Outpost p = Get(e);
+            List<Entity> founders = Founders(e);
+            if (founders.Count == 0)
+            {
+                p.Phase = OutpostPhase.Lost;
+                p.NoFounderSince = now;
+                Set(e, p);
+                Outposts.CartHome(em, e);
+                ColonyLog.Post(em, $"Ninguém do grupo de {Outposts.Name(em, e)} pode partir: a fundação foi desfeita.", MessageKind.Danger, p.Site);
+                return;
+            }
+            if (ManifestCount(e) > 0 && now - p.LegSince < OutpostRules.LoadWait) return;
+            if (now < p.NextRoute) return;
+            p.NextRoute = now + OutpostRules.RetryRoute;
+            Set(e, p);
+            if (!CartRoute(p.Gate, p.Site, _route))
+            {
+                p.RouteBlocked = true;
+                Set(e, p);
+                Tell(e, "sem caminho para a carroça", p.Site);
+                return;
+            }
+            var going = new List<Entity>();
+            foreach (Entity v in founders)
+                if (!em.HasComponent<OnJourney>(v) && !em.HasComponent<Captive>(v) && !em.HasComponent<KnockedOut>(v) && !em.HasComponent<Away>(v)) going.Add(v);
+            if (going.Count == 0) return;
+            if (!Travel.Send(em, going, p.Site, TravelFaction.Village, Outposts.Name(em, e), TravelErrand.None, out Entity group, out string why))
+            {
+                Tell(e, why, p.Site);
+                return;
+            }
+            if (group != Entity.Null && em.HasComponent<TravelGroup>(group))
+            {
+                // The group keeps to the cart's pace.
+                TravelGroup t = em.GetComponentData<TravelGroup>(group);
+                t.Speed = math.min(t.Speed, OutpostRules.CartSpeed);
+                em.SetComponentData(group, t);
+            }
+            p = Get(e);
+            p.Phase = OutpostPhase.Travelling;
+            p.RouteBlocked = false;
+            p.NoFounderSince = 0;
+            em.GetBuffer<OutpostManifest>(e).Clear();
+            DynamicBuffer<OutpostRoad> road = em.GetBuffer<OutpostRoad>(e);
+            road.Clear();
+            foreach (int3 c in _route) road.Add(new OutpostRoad { Cell = c });
+            p.Leg = CartLeg.Going;
+            p.CartAt = CartEnd.Post;
+            p.Trip = 1;
+            p.Progress = 0;
+            p.LastTravel = now;
+            p.CartCell = _route[0];
+            Set(e, p);
+            _toldWhy.Remove(e);
+            ColonyLog.Post(em, $"O grupo de {Outposts.Name(em, e)} partiu com a carroça.", MessageKind.Villager, p.Gate);
+        }
+
+        void Tell(Entity e, string why, int3 at)
+        {
+            if (_toldWhy.TryGetValue(e, out string told) && told == why) return;
+            _toldWhy[e] = why;
+            ColonyLog.Post(EntityManager, $"O grupo de {Outposts.Name(EntityManager, e)} não pode partir: {why}.", MessageKind.Danger, at);
+        }
+
+        /// <summary>The founders still alive (the dead are dropped from the list).</summary>
+        List<Entity> Founders(Entity e)
+        {
+            EntityManager em = EntityManager;
+            var list = new List<Entity>();
+            DynamicBuffer<OutpostFounder> buffer = em.GetBuffer<OutpostFounder>(e);
+            for (int i = buffer.Length - 1; i >= 0; i--)
+                if (!em.Exists(buffer[i].Villager) || !em.HasComponent<VillagerBody>(buffer[i].Villager)) buffer.RemoveAt(i);
+            foreach (OutpostFounder f in buffer) list.Add(f.Villager);
+            return list;
+        }
+
+        /// <summary>A founder there: at the marker, off the road.</summary>
+        public static bool AtSite(EntityManager em, Entity v, int3 site) =>
+            !em.HasComponent<OnJourney>(v) && em.HasComponent<VillagerBody>(v)
+            && math.distance(em.GetComponentData<VillagerBody>(v).Position.xz, VillagerBody.Centre(site).xz) <= OutpostRules.ArriveReach;
+
+        /// <summary>On the way: founders arrive; the first there raises the marker (their work); then
+        /// the post is founded. With no founder on the way or there for a day, the plan is given up.</summary>
+        void Arrive(Entity e, double now)
+        {
+            EntityManager em = EntityManager;
+            Outpost p = Get(e);
+            var there = new List<Entity>();
+            var coming = new List<Entity>();
+            var gone = new List<Entity>();
+            foreach (Entity v in Founders(e))
+            {
+                if (AtSite(em, v, p.Site)) there.Add(v);
+                else if (Travel.InGroup(em, v, out _, out TravelGroup t) && !t.Homeward) coming.Add(v);
+                else if (!em.HasComponent<OnJourney>(v)) gone.Add(v); // turned round and home (or never left)
+            }
+            if (gone.Count > 0)
+            {
+                DynamicBuffer<OutpostFounder> buffer = em.GetBuffer<OutpostFounder>(e);
+                for (int i = buffer.Length - 1; i >= 0; i--) if (gone.Contains(buffer[i].Villager)) buffer.RemoveAt(i);
+            }
+            if (there.Count == 0 && coming.Count == 0)
+            {
+                if (p.NoFounderSince <= 0) p.NoFounderSince = now;
+                else if (now - p.NoFounderSince >= OutpostRules.NoFounderPatience)
+                {
+                    // The cart stays where it is, with its load.
+                    p.Phase = OutpostPhase.Lost;
+                    if (p.Leg == CartLeg.Going)
+                    {
+                        p.Leg = CartLeg.Parked;
+                        p.Trip = 0;
+                        em.GetBuffer<OutpostRoad>(e).Clear();
+                    }
+                    em.GetBuffer<OutpostFounder>(e).Clear();
+                    Set(e, p);
+                    ColonyLog.Post(em, $"Ninguém chegou para erguer o marco de {Outposts.Name(em, e)}: o posto planejado foi desfeito.", MessageKind.Danger, p.Site);
                     return;
                 }
-                Intercept(em, e, now, ref post);
-                return; // A roadside fight is separate from an attack on the settlement.
+                Set(e, p);
+                return;
             }
-            // An outpost near the camp raises its alert once (RaidSystem's Notice, H1-1).
-        }
-
-        bool Load(Entity e, ref Outpost post)
-        {
-            EntityManager em = EntityManager;
-            int crew = em.GetBuffer<OutpostCrew>(e, true).Length;
-            int limit = Outposts.FoodLoad + TownGovernments.OutpostShippingBudgetBonus(em);
-            if (crew > 0)
+            p.NoFounderSince = 0;
+            if (there.Count > 0 && !p.SiteBlocked)
             {
-                post.CargoFood = Outposts.LoadFood(em, math.min(limit, math.max(0, 5 * crew - post.Food)));
-                if (post.Tools < 2 && Trade.TakeFromStock(em, Item.Pickaxe, 1)) post.CargoTools = 1;
-            }
-            foreach (OutpostGoods goods in em.GetBuffer<OutpostGoods>(e, true))
-                if (goods.Stored > 0) return true;
-            return post.CargoFood > 0 || post.CargoTools > 0;
-        }
-
-        void Work(Entity e, int crew, in VoxelWorldConfig config, in TerrainContext terrain, in VoxelWorldState state,
-            DynamicBuffer<VoxelEditRequest> edits, ref Outpost post)
-        {
-            if (crew == 0) return;
-            int fed = math.min(crew, post.Food);
-            post.Food -= fed;
-            EntityManager em = EntityManager;
-            var members = em.GetBuffer<OutpostCrew>(e, true);
-            for (int i = 0; i < members.Length; i++)
-            {
-                Entity member = members[i].Villager;
-                VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(member);
-                needs.Food = i < fed ? 0.8f : math.max(0f, needs.Food - 0.25f);
-                needs.Energy = math.max(needs.Energy, 0.55f);
-                em.SetComponentData(member, needs);
-            }
-            if (post.Contested || post.DepositEmpty) return;
-            for (int i = 0; i < fed && post.Tools > 0; i++)
-            {
-                if (post.Trip != 0 && members[i].Villager == post.Escort) continue;
-                if (!Mine(e, config, terrain, state, edits, ref post)) break;
-                if (++post.ToolWear < Outposts.ToolUses) continue;
-                post.ToolWear = 0;
-                post.Tools--;
-            }
-        }
-
-        bool Mine(Entity e, in VoxelWorldConfig config, in TerrainContext terrain, in VoxelWorldState state,
-            DynamicBuffer<VoxelEditRequest> edits, ref Outpost post)
-        {
-            const int Width = 11, Depth = 9, Limit = Width * Width * Depth;
-            EntityManager em = EntityManager;
-            for (int attempt = 0; attempt < 30 && post.MiningCursor < Limit; attempt++)
-            {
-                int n = post.MiningCursor++;
-                int column = (n % (Width * Width)) * 43 % (Width * Width);
-                int2 p = post.Site.xz + new int2(column % Width - Width / 2, column / Width - Width / 2);
-                TerrainColumn c = TerrainGenerator.Column(p.x, p.y, terrain);
-                int3 at = new int3(p.x, c.Surface - 7 - n / (Width * Width), p.y);
-                if (!VoxelMath.IsVoxelInWorld(at, config) || c.HasWater) continue;
-                int3 sub = VoxelMath.WorldToSubchunk(at, config.SubchunkSize);
-                int index = VoxelMath.LocalIndex(at - sub * config.SubchunkSize, config.SubchunkSize);
-                if (state.Deltas.ContainsKey(new VoxelDeltaKey(sub, index))) continue;
-                bool pending = false;
-                foreach (VoxelEditRequest edit in edits)
-                    if (edit.Voxel.Equals(at)) { pending = true; break; }
-                if (pending) continue;
-                ushort block = TerrainGenerator.BlockAt(at.y, c, config.MinY);
-                if (!Geology.IsHostRock(block)) continue;
-                ushort ore = Geology.OreAt(at, terrain);
-                if (ore != BlockIds.Air) block = ore;
-                Item item = BlockIds.IsOre(block) ? ItemCatalog.OreOf(block) : Item.Stone;
-                edits.Add(new VoxelEditRequest { Voxel = at, Block = BlockIds.Air });
-                var goods = em.GetBuffer<OutpostGoods>(e);
-                for (int i = 0; i < goods.Length; i++)
+                VoxelReader reader = VoxelReader.Create(em);
+                if (reader.IsLoaded(p.Site) && (!Nav.IsStandable(ref reader, p.Site) || reader.Water(p.Site) != 0))
                 {
-                    var g = goods[i];
-                    if (g.Item != item) continue;
-                    g.Stored++;
-                    goods[i] = g;
-                    return true;
+                    p.SiteBlocked = true;
+                    Set(e, p);
+                    Outposts.Pause(em, $"O lugar do marco de {Outposts.Name(em, e)} está ocupado ou alagado: escolha outro ponto perto ou mande o grupo voltar.", p.Site);
+                    return;
                 }
-                goods.Add(new OutpostGoods { Item = item, Stored = 1 });
-                return true;
             }
-            post.DepositEmpty = post.MiningCursor >= Limit;
+            Set(e, p);
+            if (p.Raise >= OutpostRules.RaiseSeconds) Found(e, there, coming);
+        }
+
+        /// <summary>The marker is up: the post is a settlement with its anchor, a first stockpile by
+        /// the marker, and the founders there live in it (those still coming, once they get there).</summary>
+        void Found(Entity e, List<Entity> there, List<Entity> coming)
+        {
+            EntityManager em = EntityManager;
+            Outpost p = Get(e);
+            // On a ruin: the new post takes its place (what stands there is reused).
+            foreach (Entity other in Outposts.All(em))
+            {
+                if (other == e || !em.Exists(other)) continue;
+                Outpost o = Get(other);
+                if (o.Phase != OutpostPhase.Ruin || o.Place == Entity.Null || !em.Exists(o.Place)) continue;
+                if (_places.Of(VillagerBody.Centre(p.Site)) != o.Place) continue;
+                Settlements.Remove(em, o.Place);
+                o.Place = Entity.Null;
+                Set(other, o);
+                if (o.CartRetired) em.DestroyEntity(other);
+            }
+            Entity place = Settlements.Found(em, p.Site);
+            if (place == Entity.Null)
+            {
+                ColonyLog.Post(em, $"Não cabe mais um posto: {Outposts.Name(em, e)} não pôde ser fundado.", MessageKind.Danger, p.Site);
+                return;
+            }
+            p.Place = place;
+            p.Phase = OutpostPhase.Founded;
+            p.Hungry = false;
+            Set(e, p);
+            FirstPile(p.Site);
+            _places.Refresh(em);
+            foreach (Entity v in there) Lives.MoveByOrder(em, v, place);
+            DynamicBuffer<OutpostTraveller> travellers = em.GetBuffer<OutpostTraveller>(e);
+            foreach (Entity v in coming) travellers.Add(new OutpostTraveller { Villager = v, ToPost = true });
+            em.GetBuffer<OutpostFounder>(e).Clear();
+            ColonyLog.Post(em, $"O marco foi erguido: {Outposts.Name(em, e)} foi fundado.", MessageKind.Goal, p.Site);
+        }
+
+        /// <summary>A 3 × 3 stockpile on level ground by the marker (none where there is no room:
+        /// the cart unloads on the ground there).</summary>
+        void FirstPile(int3 site)
+        {
+            EntityManager em = EntityManager;
+            VoxelReader reader = VoxelReader.Create(em);
+            int size = OutpostRules.FirstPile;
+            for (int r = 2; r <= 6; r++)
+            for (int dz = -r; dz <= r; dz++)
+            for (int dx = -r; dx <= r; dx++)
+            {
+                if (math.max(math.abs(dx), math.abs(dz)) != r) continue;
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    int3 min = site + new int3(dx, dy, dz);
+                    bool fits = true;
+                    for (int z = 0; z < size && fits; z++)
+                    for (int x = 0; x < size && fits; x++)
+                    {
+                        int3 c = min + new int3(x, 0, z);
+                        fits = (c.x != site.x || c.z != site.z) && Nav.IsStandable(ref reader, c) && reader.Water(c) == 0;
+                    }
+                    if (!fits) continue;
+                    StockpileOps.Create(em, min, new int2(size, size));
+                    return;
+                }
+            }
+        }
+
+        /// <summary>An abandoned post's area becomes a ruin (its anchor goes) once nobody is still
+        /// walking out of it to take the road.</summary>
+        void Fall(Entity e)
+        {
+            EntityManager em = EntityManager;
+            Outpost p = Get(e);
+            if (p.Place == Entity.Null || !em.Exists(p.Place) || em.GetComponentData<Settlement>(p.Place).Kind != SettlementKind.Outpost) return;
+            foreach (OutpostTraveller t in em.GetBuffer<OutpostTraveller>(e, true))
+                if (!t.ToPost && em.Exists(t.Villager) && em.HasComponent<OnJourney>(t.Villager) && !em.HasComponent<Travelling>(t.Villager)
+                    && _places.Of(em.GetComponentData<VillagerBody>(t.Villager).Position) == p.Place) return;
+            Settlements.MakeRuin(em, p.Place);
+        }
+
+        // ------------------------------------------------------------------ hunger and the lookout
+
+        /// <summary>Nothing to eat at the post: told once; a resident hungrier than LeaveHunger with
+        /// nothing on them walks home. An empty post is abandoned.</summary>
+        void Hunger(Entity e, double now)
+        {
+            EntityManager em = EntityManager;
+            Outpost p = Get(e);
+            if (p.Place == Entity.Null || !em.Exists(p.Place)) return;
+            List<Entity> residents = Outposts.Residents(em, e);
+            int food = Settlements.Stock(em, p.Place).Food;
+            if (food > 0)
+            {
+                if (p.Hungry) { p.Hungry = false; Set(e, p); }
+            }
+            else
+            {
+                bool hungry = false;
+                foreach (Entity v in residents)
+                    if (!em.HasComponent<OnJourney>(v) && em.GetComponentData<VillagerNeeds>(v).Food < VillagerRules.EatBelow(em, v)) hungry = true;
+                if (hungry && !p.Hungry)
+                {
+                    p.Hungry = true;
+                    Set(e, p);
+                    Outposts.Pause(em, $"Falta comida em {Outposts.Name(em, e)}.", p.Site);
+                }
+                foreach (Entity v in residents)
+                {
+                    if (em.HasComponent<OnJourney>(v) || em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v)) continue;
+                    if (em.GetComponentData<VillagerNeeds>(v).Food >= OutpostRules.LeaveHunger || CarriesFood(v)) continue;
+                    if (!Outposts.GoHome(em, e, v, out _)) continue;
+                    Marks.OnLeftPostForHunger(em, v, p.Place);
+                    Thoughts.Add(em, v, ThoughtKind.StarvedAtPost, now);
+                    ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} passou fome em {Outposts.Name(em, e)} e voltou para a vila.", MessageKind.Danger, p.Site, v);
+                }
+            }
+            int headcount = Outposts.Headcount(em, e);
+            p = Get(e);
+            if (headcount > 0 && !p.Peopled) { p.Peopled = true; Set(e, p); }
+            else if (headcount == 0 && p.Peopled) Outposts.Abandon(em, e, hungry: true);
+        }
+
+        bool CarriesFood(Entity v)
+        {
+            EntityManager em = EntityManager;
+            if (em.HasComponent<Carrying>(v))
+            {
+                Carrying c = em.GetComponentData<Carrying>(v);
+                if (c.Count > 0 && ItemCatalog.IsFood(c.Item)) return true;
+            }
+            if (em.HasComponent<Lunch>(v))
+            {
+                Lunch l = em.GetComponentData<Lunch>(v);
+                if (l.Count > 0 && ItemCatalog.IsFood(l.Food)) return true;
+            }
             return false;
         }
 
-        void Advance(Entity e, double now, in CartSurface surface, DynamicBuffer<OutpostRoad> road,
-            NativeList<Delivery> deliveries, ref Outpost post)
+        /// <summary>A lookout on watch at the post sees an orc band on the road within
+        /// OutpostRules.LookoutReach of the marker: the village is told, with when it will be there.</summary>
+        void Lookout(Entity e, double now)
         {
-            float end = math.min(road.Length - 1, post.Progress + (float)math.max(0.0, now - post.LastTravel) * 2.4f);
-            post.LastTravel = now;
-            int current = math.clamp((int)post.Progress, 0, road.Length - 1);
-            int last = math.min((int)math.ceil(end), road.Length - 1);
+            EntityManager em = EntityManager;
+            if (_groups.IsEmpty) return;
+            Outpost p = Get(e);
+            bool watching = false;
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerTask>(), ComponentType.ReadOnly<VillagerBody>()))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in all)
+                    if (Lookouts.OnWatch(em, v, out int3 post) && _places.Of(VillagerBody.Centre(post)) == p.Place) { watching = true; break; }
+            if (!watching) return;
+            using NativeArray<Entity> groups = _groups.ToEntityArray(Allocator.Temp);
+            foreach (Entity g in groups)
+            {
+                TravelGroup t = em.GetComponentData<TravelGroup>(g);
+                if (t.Faction != TravelFaction.Orcs || t.Errand != TravelErrand.Raid || t.Homeward || _seen.Contains(g)) continue;
+                DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g, true);
+                if (route.Length == 0) continue;
+                int lead = math.clamp((int)t.Progress, 0, route.Length - 1);
+                int3 at = route[lead].Cell;
+                if (math.distance((float2)at.xz, p.Site.xz) > OutpostRules.LookoutReach) continue;
+                _seen.Add(g);
+                int last = math.max(lead, t.Arrive);
+                double eta = now + math.max(0f, last - t.Progress) / math.max(0.1f, t.Speed);
+                int strength = em.GetBuffer<TravelMember>(g, true).Length;
+                Entity colony = Colony.Ensure(em);
+                if (em.HasComponent<RaidWarning>(colony))
+                {
+                    RaidWarning w = em.GetComponentData<RaidWarning>(colony);
+                    w.ArriveAt = eta;
+                    em.SetComponentData(colony, w);
+                }
+                else em.AddComponentData(colony, new RaidWarning { ArriveAt = eta, Strength = strength });
+                float hours = (float)((eta - now) / (WorldTime.DayLength / 24.0));
+                ColonyLog.Attack(em, $"O vigia de {Outposts.Name(em, e)} avistou {strength} {(strength == 1 ? "orc" : "orcs")} a caminho da vila: chegam em umas {hours:0} horas.", at);
+            }
+            _seen.RemoveWhere(g => !em.Exists(g));
+        }
+
+        // ------------------------------------------------------------------ the cart
+
+        void Cart(Entity e, double now)
+        {
+            Outpost p = Get(e);
+            if (p.CartRetired) return;
+            switch (p.Leg)
+            {
+                case CartLeg.Going: Drive(e, now); break;
+                case CartLeg.Unloading: Unloading(e, now); break;
+                case CartLeg.Loading: if (p.Phase != OutpostPhase.Loading) Loading(e, now); break;
+                case CartLeg.Parked: Parked(e, now); break;
+            }
+        }
+
+        public static int CargoCount(EntityManager em, Entity e)
+        {
+            int n = 0;
+            foreach (OutpostCargo c in em.GetBuffer<OutpostCargo>(e, true)) n += c.Count;
+            return n;
+        }
+
+        public static int ManifestCount(EntityManager em, Entity e)
+        {
+            int n = 0;
+            foreach (OutpostManifest m in em.GetBuffer<OutpostManifest>(e, true)) n += m.Count;
+            return n;
+        }
+
+        int CargoCount(Entity e) => CargoCount(EntityManager, e);
+        int ManifestCount(Entity e) => ManifestCount(EntityManager, e);
+
+        void Unloading(Entity e, double now)
+        {
+            EntityManager em = EntityManager;
+            Outpost p = Get(e);
+            if (p.CartAt == CartEnd.Post && p.Phase != OutpostPhase.Founded)
+            {
+                // Nobody lives there yet to unload it: the wait starts once the post is founded.
+                if (p.Phase == OutpostPhase.Travelling) { p.LegSince = now; Set(e, p); return; }
+                Outposts.CartHome(em, e);
+                return;
+            }
+            bool done = CargoCount(e) == 0 || (!p.FoundingLoad && now - p.LegSince >= OutpostRules.LoadWait);
+            if (!done) return;
+            p.FoundingLoad = false;
+            if (p.CartAt == CartEnd.Post)
+            {
+                p.Leg = CartLeg.Loading;
+                p.LegSince = now;
+                Set(e, p);
+                SetManifest(e, BringBack(e));
+                return;
+            }
+            p.Leg = CartLeg.Parked;
+            p.Trip = 0;
+            p.NextRoute = now;
+            if (p.Phase is OutpostPhase.Ruin or OutpostPhase.Lost)
+            {
+                p.CartRetired = true;
+                Set(e, p);
+                if (p.Phase == OutpostPhase.Lost) em.DestroyEntity(e);
+                return;
+            }
+            Set(e, p);
+        }
+
+        void Loading(Entity e, double now)
+        {
+            Outpost p = Get(e);
+            bool done = ManifestCount(e) == 0 || now - p.LegSince >= OutpostRules.LoadWait;
+            if (!done) return;
+            EntityManager.GetBuffer<OutpostManifest>(e).Clear();
+            if (p.CartAt == CartEnd.Village && CargoCount(e) == 0 && BringBackStacks(e) < OutpostRules.BringBackStacks)
+            {
+                // Nothing was put in after all: it stays.
+                p.Leg = CartLeg.Parked;
+                p.NextRoute = now + OutpostRules.RetryRoute;
+                Set(e, p);
+                return;
+            }
+            if (p.CartAt == CartEnd.Village)
+            {
+                Day(ref p, now);
+                p.TripsToday++;
+            }
+            p.Leg = CartLeg.Going;
+            p.CartAt = p.CartAt == CartEnd.Village ? CartEnd.Post : CartEnd.Village;
+            p.Trip = (byte)(p.CartAt == CartEnd.Post ? 1 : 2);
+            p.NextRoute = 0;
+            p.BlockedSince = 0;
+            EntityManager.GetBuffer<OutpostRoad>(e).Clear();
+            Set(e, p);
+        }
+
+        static void Day(ref Outpost p, double now)
+        {
+            int day = (int)math.floor(now / WorldTime.DayLength);
+            if (day == p.TripsDay) return;
+            p.TripsDay = day;
+            p.TripsToday = 0;
+        }
+
+        /// <summary>At the village: off when the post needs something or has plenty to send home
+        /// (at most twice a day).</summary>
+        void Parked(Entity e, double now)
+        {
+            Outpost p = Get(e);
+            if (p.Phase != OutpostPhase.Founded || p.CartAt != CartEnd.Village || now < p.NextRoute) return;
+            Day(ref p, now);
+            p.NextRoute = now + Step * 4;
+            if (p.TripsToday >= OutpostRules.MostTripsPerDay) { Set(e, p); return; }
+            List<(Item Item, int Count)> supply = Supply(e);
+            if (supply.Count == 0 && BringBackStacks(e) < OutpostRules.BringBackStacks) { Set(e, p); return; }
+            p.Leg = CartLeg.Loading;
+            p.LegSince = now;
+            Set(e, p);
+            SetManifest(e, supply);
+        }
+
+        void SetManifest(Entity e, List<(Item Item, int Count)> load)
+        {
+            DynamicBuffer<OutpostManifest> manifest = EntityManager.GetBuffer<OutpostManifest>(e);
+            manifest.Clear();
+            foreach (var (item, count) in load) if (count > 0) manifest.Add(new OutpostManifest { Item = item, Count = count });
+        }
+
+        /// <summary>What the cart takes to the post by the rules: food up to so much a resident (the
+        /// village keeping its reserve), a pick and an axe while the post has fewer than two, and
+        /// whatever the post is to keep. As much as fits.</summary>
+        public List<(Item Item, int Count)> Supply(Entity e) => Supply(EntityManager, e);
+
+        public static List<(Item Item, int Count)> Supply(EntityManager em, Entity e)
+        {
+            Outpost p = em.GetComponentData<Outpost>(e);
+            var load = new List<(Item Item, int Count)>();
+            if (p.Phase != OutpostPhase.Founded || p.Place == Entity.Null) return load;
+            ColonyStock post = Settlements.Stock(em, p.Place);
+            ColonyStock village = Settlements.Stock(em, Settlements.Village(em));
+            int stacks = 0;
+            int Take(Item item, int count)
+            {
+                count = math.min(count, village.Get(item));
+                count = math.min(count, (OutpostRules.CartStacks - stacks) * OutpostRules.StackSize);
+                if (count <= 0) return 0;
+                load.Add((item, count));
+                village.Add(item, -count);
+                stacks += Outposts.Stacks(count);
+                return count;
+            }
+            int need = math.min(p.FoodPerResident * Outposts.Headcount(em, e) - post.Food, village.Food - OutpostRules.VillageFoodReserve);
+            foreach (Item food in ItemCatalog.Foods)
+            {
+                if (need <= 0) break;
+                need -= Take(food, need);
+            }
+            if (p.BringPickaxe && post.Get(Item.Pickaxe) + post.Get(Item.IronPickaxe) < OutpostRules.ToolsKept) Take(Item.Pickaxe, 1);
+            if (p.BringAxe && post.Get(Item.Axe) + post.Get(Item.IronAxe) < OutpostRules.ToolsKept) Take(Item.Axe, 1);
+            foreach (OutpostRule r in em.GetBuffer<OutpostRule>(e, true))
+                if (r.Keep > post.Get(r.Item)) Take(r.Item, r.Keep - post.Get(r.Item));
+            return load;
+        }
+
+        /// <summary>What goes home from the post: everything but food, tools, what is kept and what is marked to stay. As much as fits.</summary>
+        public static List<(Item Item, int Count)> BringBack(EntityManager em, Entity e)
+        {
+            Outpost p = em.GetComponentData<Outpost>(e);
+            var load = new List<(Item Item, int Count)>();
+            if (p.Place == Entity.Null || !em.Exists(p.Place)) return load;
+            ColonyStock post = Settlements.Stock(em, p.Place);
+            int stacks = 0;
+            for (int i = 0; i < ColonyStock.ItemCount; i++)
+            {
+                Item item = (Item)i;
+                int have = post.Get(item);
+                if (have <= 0) continue;
+                OutpostRule rule = Outposts.RuleFor(em, e, item);
+                if (!Outposts.Brought(rule)) continue;
+                int count = math.min(have - rule.Keep, (OutpostRules.CartStacks - stacks) * OutpostRules.StackSize);
+                if (count <= 0) continue;
+                load.Add((item, count));
+                stacks += Outposts.Stacks(count);
+            }
+            return load;
+        }
+
+        List<(Item Item, int Count)> BringBack(Entity e) => BringBack(EntityManager, e);
+
+        int BringBackStacks(Entity e) => Outposts.Stacks(BringBack(e));
+
+        /// <summary>On the road: planned when it has none, along it at the cart's pace; a cut road is
+        /// planned again, and after a day with no way it heads back with its load. Orcs by the road
+        /// stop it (the escort and anyone near fight them off).</summary>
+        void Drive(Entity e, double now)
+        {
+            EntityManager em = EntityManager;
+            Outpost p = Get(e);
+            if (p.LastTravel > now) p.LastTravel = now;
+            if (p.CartAt == CartEnd.Post && p.Phase is OutpostPhase.Ruin or OutpostPhase.Lost)
+            {
+                Set(e, p);
+                Outposts.CartHome(em, e);
+                p = Get(e);
+            }
+            if (em.GetBuffer<OutpostRoad>(e).Length == 0)
+            {
+                p.LastTravel = now;
+                if (now < p.NextRoute) { Set(e, p); return; }
+                int3 target = p.CartAt == CartEnd.Post ? p.Site : p.Gate;
+                if (CartRoute(p.CartCell, target, _route))
+                {
+                    DynamicBuffer<OutpostRoad> road = em.GetBuffer<OutpostRoad>(e);
+                    foreach (int3 c in _route) road.Add(new OutpostRoad { Cell = c });
+                    p.Progress = 0;
+                    p.RouteBlocked = false;
+                    p.BlockedSince = 0;
+                }
+                else Blocked(ref p, now);
+                Set(e, p);
+                return;
+            }
+            Threat(e, now, ref p);
+            if (p.AmbushUntil > 0) { p.LastTravel = now; Set(e, p); return; }
+            DynamicBuffer<OutpostRoad> steps = em.GetBuffer<OutpostRoad>(e);
+            VoxelReader reader = VoxelReader.Create(em);
+            float end = math.min(steps.Length - 1, p.Progress + (float)math.max(0.0, now - p.LastTravel) * OutpostRules.CartSpeed);
+            p.LastTravel = now;
+            int current = math.clamp((int)p.Progress, 0, steps.Length - 1);
+            int last = math.min((int)math.ceil(end), steps.Length - 1);
             for (int i = current + 1; i <= last; i++)
             {
-                if (surface.Standable(road[i].Cell) && Outposts.CanCartStep(road[i - 1].Cell, road[i].Cell)) continue;
-                post.CartCell = road[i - 1].Cell;
-                post.RouteBlocked = true;
-                post.NextRoute = now + Outposts.SupplyInterval;
-                road.Clear();
+                // Only ground loaded now can have been cut since the road was planned.
+                int3 cell = steps[i].Cell;
+                if (!reader.IsLoaded(cell) || (Nav.IsStandable(ref reader, cell) && Outposts.CanCartStep(steps[i - 1].Cell, cell))) continue;
+                p.CartCell = steps[i - 1].Cell;
+                steps.Clear();
+                p.NextRoute = now;
+                Set(e, p);
                 return;
             }
-            post.Progress = end;
-            post.CartCell = road[(int)end].Cell;
-            if (end < road.Length - 1) return;
-            road.Clear();
-            post.PassedPatrol = false;
-            post.NextRoute = now;
-            if (post.Trip == 1)
-            {
-                post.Food += post.CargoFood;
-                post.Tools += post.CargoTools;
-                post.CargoFood = post.CargoTools = 0;
-                var stored = EntityManager.GetBuffer<OutpostGoods>(e);
-                int capacity = 24 + TownGovernments.OutpostShippingBudgetBonus(EntityManager);
-                for (int i = 0; i < stored.Length && capacity > 0; i++)
-                {
-                    var goods = stored[i];
-                    int load = math.min(goods.Stored, capacity);
-                    goods.Cargo += load;
-                    goods.Stored -= load;
-                    capacity -= load;
-                    stored[i] = goods;
-                }
-                post.Trip = 2;
-                return;
-            }
+            p.Progress = end;
+            p.CartCell = steps[(int)end].Cell;
+            if (end < steps.Length - 1) { Set(e, p); return; }
+            steps.Clear();
+            p.PassedPatrol = false;
+            p.Leg = CartLeg.Unloading;
+            p.LegSince = now;
+            p.Trip = 0;
+            Set(e, p);
+        }
 
-            var returning = EntityManager.GetBuffer<OutpostGoods>(e);
-            int delivered = 0;
-            for (int i = 0; i < returning.Length; i++)
+        /// <summary>No road: try again later; after a day, back where it came from with its load.</summary>
+        void Blocked(ref Outpost p, double now)
+        {
+            p.RouteBlocked = true;
+            p.NextRoute = now + OutpostRules.RetryRoute;
+            if (p.BlockedSince <= 0) { p.BlockedSince = now; return; }
+            if (now - p.BlockedSince < OutpostRules.BlockedPatience) return;
+            p.BlockedSince = 0;
+            p.CartAt = p.CartAt == CartEnd.Post ? CartEnd.Village : CartEnd.Post;
+            p.Trip = (byte)(p.CartAt == CartEnd.Post ? 1 : 2);
+            p.NextRoute = now;
+            ColonyLog.Post(EntityManager, "A carroça do posto ficou um dia sem caminho e volta com a carga.", MessageKind.Danger, p.CartCell);
+        }
+
+        // One encounter per leg. The deadline and the outcome survive saving and rerouting.
+        void Threat(Entity e, double now, ref Outpost p)
+        {
+            EntityManager em = EntityManager;
+            Entity colony = Colony.Ensure(em);
+            if (!em.HasComponent<OrcCamp>(colony) || em.GetComponentData<OrcCamp>(colony).Cleared ||
+                (em.HasComponent<DefenseRules>(colony) && em.GetComponentData<DefenseRules>(colony).Difficulty == Difficulty.Peaceful))
             {
-                var goods = returning[i];
-                if (goods.Cargo <= 0) continue;
-                deliveries.Add(new Delivery { At = post.CartCell, Item = goods.Item, Count = goods.Cargo });
-                delivered += goods.Cargo;
-                goods.Cargo = 0;
-                returning[i] = goods;
+                p.AmbushUntil = 0;
+                return;
             }
-            if (delivered > 0)
+            OrcCamp camp = em.GetComponentData<OrcCamp>(colony);
+            if (!camp.Built || math.distancesq((float2)p.CartCell.xz, camp.Location) > 12 * 12)
             {
-                post.Deliveries++;
-                post.Delivered += delivered;
+                p.AmbushUntil = 0;
+                return;
             }
-            post.Trip = 0;
-            post.NextRoute = now + Outposts.SupplyInterval;
+            if (p.PassedPatrol) return;
+            int cargo = CargoCount(e);
+            if (cargo == 0) return;
+            if (p.Fight.Repelled(em, p.CartCell, p.Escort, now, ref p.AmbushUntil))
+            {
+                p.AmbushUntil = 0;
+                p.PassedPatrol = true;
+                return;
+            }
+            if (now < p.AmbushUntil) return;
+            // Lost: half the load, taken from the first goods in the cart.
+            int lost = (cargo + 1) / 2, left = lost;
+            DynamicBuffer<OutpostCargo> goods = em.GetBuffer<OutpostCargo>(e);
+            for (int i = 0; i < goods.Length && left > 0; i++)
+            {
+                OutpostCargo g = goods[i];
+                int n = math.min(left, g.Count);
+                g.Count -= n;
+                left -= n;
+                goods[i] = g;
+            }
+            for (int i = goods.Length - 1; i >= 0; i--) if (goods[i].Count <= 0) goods.RemoveAt(i);
+            p.LostCargo += lost;
+            p.AmbushUntil = 0;
+            p.PassedPatrol = true;
+            ColonyLog.Post(em, $"Os orcs saquearam a carroça. Perdas na viagem: {lost} de {cargo}.", MessageKind.Danger, p.CartCell);
         }
     }
 }

@@ -16,6 +16,8 @@ namespace Hearth.Village
         Defense,
         /// <summary>Half speed (0.5x).</summary>
         SpeedHalf,
+        /// <summary>H2-1: the camera from the village to each outpost in turn.</summary>
+        OutpostCamera,
     }
 
     /// <summary>
@@ -40,6 +42,7 @@ namespace Hearth.Village
             { GameAction.CameraForward, "W" }, { GameAction.CameraBack, "S" }, { GameAction.CameraLeft, "A" }, { GameAction.CameraRight, "D" },
             { GameAction.TurnLeft, "Q" }, { GameAction.TurnRight, "E" },
             { GameAction.Defense, "U" },
+            { GameAction.OutpostCamera, "F2" },
         };
 
         readonly Dictionary<GameAction, string> _keys = new Dictionary<GameAction, string>(Defaults);
@@ -77,6 +80,7 @@ namespace Hearth.Village
             GameAction.CameraRight => "Câmera: direita",
             GameAction.TurnLeft => "Câmera: girar à esquerda",
             GameAction.Defense => "Defesa",
+            GameAction.OutpostCamera => "Câmera: vila e postos",
             _ => "Câmera: girar à direita",
         };
 

@@ -137,30 +137,121 @@ namespace Hearth.Village
         }
     }
 
+    /// <summary>Where an outpost stands in its life (H2-1).</summary>
+    public enum OutpostPhase : byte
+    {
+        /// <summary>The marker is planned; the founders load the cart at the village's gate.</summary>
+        Loading,
+        /// <summary>The founders and the cart are on their way; on arrival a founder raises the marker.</summary>
+        Travelling,
+        /// <summary>A settlement (BASE-3) of its own: people live and work there.</summary>
+        Founded,
+        /// <summary>Abandoned: the marker is down, the area is nobody's, what was built stays.</summary>
+        Ruin,
+        /// <summary>No founder left on the way: the planned marker is gone; only the cart is left, where it stopped.</summary>
+        Lost,
+    }
+
+    /// <summary>What the outpost's cart is doing (it goes alone until H2-2 gives it a driver).</summary>
+    public enum CartLeg : byte { Parked, Loading, Going, Unloading }
+
+    /// <summary>The end of the supply line the cart is at, or going to.</summary>
+    public enum CartEnd : byte { Village, Post }
+
+    /// <summary>
+    /// An outpost (H2-1), from the planned marker on: the marker, the settlement it became
+    /// (<see cref="Place"/>), its supply cart and the rules the player set for it.
+    /// </summary>
     public struct Outpost : IComponentData
     {
-        public int3 Site, Gate, CartCell;
-        public double NextWork, NextRoute, LastTravel;
+        /// <summary>The marker's cell (where it stands, or will).</summary>
+        public int3 Site;
+        /// <summary>The cart's stop at the village, by the banner.</summary>
+        public int3 Gate;
+        public int3 CartCell;
+        public double NextRoute, LastTravel;
+        /// <summary>When the cart's current leg (loading, unloading) began: it waits at most OutpostRules.LoadWait.</summary>
+        public double LegSince;
+        /// <summary>Since when the road has been cut (0: it is not).</summary>
+        public double BlockedSince;
+        /// <summary>Since when no founder is on the way or at the marker (0: someone is).</summary>
+        public double NoFounderSince;
         public float Progress;
-        public int Food, Tools, ToolWear, CargoFood, CargoTools, Delivered, Deliveries, MiningCursor;
-        public byte Trip; // 0 at home, 1 outbound, 2 returning
-        public bool Satellite, Contested, RouteBlocked, DepositEmpty;
-        public Entity Mayor, Escort;
+        /// <summary>Seconds of work done raising the marker.</summary>
+        public float Raise;
+        public OutpostPhase Phase;
+        public CartLeg Leg;
+        /// <summary>Where the cart is (parked, loading, unloading) or where it is going.</summary>
+        public CartEnd CartAt;
+        /// <summary>For drawing: 0 standing, 1 going to the post, 2 going to the village.</summary>
+        public byte Trip;
+        /// <summary>The settlement (or, abandoned, the ruin) it became; Null before it is founded.</summary>
+        public Entity Place;
+        public FixedString64Bytes Name;
+        /// <summary>Supply rule: food taken until the post has this much per resident.</summary>
+        public int FoodPerResident;
+        /// <summary>Departures from the village on day TripsDay (at most OutpostRules.MostTripsPerDay).</summary>
+        public int TripsDay, TripsToday;
+        public bool BringPickaxe, BringAxe;
+        public bool RouteBlocked;
+        /// <summary>The post has been told it ran out of food (until it has some again).</summary>
+        public bool Hungry;
+        /// <summary>The marker's spot was taken or flooded before the founders got there.</summary>
+        public bool SiteBlocked;
+        /// <summary>The cart carries the founding load: unloaded whole, however long it takes.</summary>
+        public bool FoundingLoad;
+        /// <summary>The cart's last trip is done (ruin, lost): it is no longer drawn or used.</summary>
+        public bool CartRetired;
+        /// <summary>Someone has lived there: once nobody does, it is abandoned.</summary>
+        public bool Peopled;
+        /// <summary>H3-1 (cities): off until then. Only TownRank reads it (SatelliteCount).</summary>
+        public bool Satellite;
+        public Entity Escort;
         public RoadFight Fight;
         public double AmbushUntil;
         public bool PassedPatrol;
         public int LostCargo;
     }
 
-    public struct OutpostResident : IComponentData
+    /// <summary>What is in the outpost's cart, item by item.</summary>
+    [InternalBufferCapacity(8)]
+    public struct OutpostCargo : IBufferElementData
     {
-        public Entity Settlement;
+        public Item Item;
+        public int Count;
     }
 
-    [InternalBufferCapacity(4)]
-    public struct OutpostCrew : IBufferElementData
+    /// <summary>What is still to be put in the cart at the end it is loading at.</summary>
+    [InternalBufferCapacity(8)]
+    public struct OutpostManifest : IBufferElementData
+    {
+        public Item Item;
+        public int Count;
+    }
+
+    /// <summary>The founding group, until the post is founded.</summary>
+    [InternalBufferCapacity(6)]
+    public struct OutpostFounder : IBufferElementData
     {
         public Entity Villager;
+    }
+
+    /// <summary>A villager on the road to (ToPost) or from the post by order or hunger: their home
+    /// changes when they get there.</summary>
+    [InternalBufferCapacity(2)]
+    public struct OutpostTraveller : IBufferElementData
+    {
+        public Entity Villager;
+        public bool ToPost;
+    }
+
+    /// <summary>Supply rules for one item: keep this many at the post; never bring it back.</summary>
+    [InternalBufferCapacity(4)]
+    public struct OutpostRule : IBufferElementData
+    {
+        public Item Item;
+        public int Keep;
+        public bool NoBring;
     }
 
     [InternalBufferCapacity(0)]
@@ -171,380 +262,708 @@ namespace Hearth.Village
         public bool Ferry;
     }
 
-    [InternalBufferCapacity(6)]
-    public struct OutpostGoods : IBufferElementData
+    /// <summary>The numbers of an outpost (H2-1).</summary>
+    public static class OutpostRules
     {
-        public Item Item;
-        public int Stored, Cargo;
+        public const int MostPosts = StreamRules.MaxOutposts;
+        /// <summary>Blocks (across) a marker keeps from the banner and from another marker.</summary>
+        public const float MinDistance = 150f;
+        public const int FewestFounders = 2, MostFounders = 6;
+        public const int MostResidents = 6, FewestResidents = 1;
+        public const int FoundingLogs = 12, FoundingFoodPerPerson = 5;
+        /// <summary>The cart holds this many stacks ("pilhas")...</summary>
+        public const int CartStacks = 24;
+        /// <summary>...each up to a stockpile slot's worth of one item.</summary>
+        public const int StackSize = Stockpile.SlotCapacity;
+        /// <summary>Seconds of work to raise the marker.</summary>
+        public const float RaiseSeconds = 10f;
+        /// <summary>The post's first stockpile, beside the marker (blocks a side).</summary>
+        public const int FirstPile = 3;
+        public const int DefaultFoodPerResident = 5, MostFoodPerResident = 30;
+        /// <summary>A pick or an axe goes when the post has fewer than this.</summary>
+        public const int ToolsKept = 2;
+        /// <summary>Stacks waiting at the post that send the cart off even with nothing to take.</summary>
+        public const int BringBackStacks = 12;
+        public const int MostTripsPerDay = 2;
+        /// <summary>The cart waits this long to be loaded or unloaded, then goes with what it has (1 hour).</summary>
+        public const double LoadWait = WorldTime.DayLength / 24.0;
+        /// <summary>The village always keeps this much food.</summary>
+        public const int VillageFoodReserve = 4;
+        /// <summary>Hungrier than this, with nothing to eat at the post: the resident walks home.</summary>
+        public const float LeaveHunger = 0.15f;
+        /// <summary>"Passei fome no posto". PROVISIONAL value: the spec gives no number.</summary>
+        public const sbyte StarvedAtPostMood = -10;
+        public const float StarvedAtPostDays = 3f;
+        /// <summary>A lookout on watch at the post sees orc bands on the road this near the marker (blocks).</summary>
+        public const float LookoutReach = 60f;
+        /// <summary>A planned marker with no founder on the way is given up after this.</summary>
+        public const double NoFounderPatience = WorldTime.DayLength;
+        /// <summary>A cut road (no way round): after this the cart heads back with its load.</summary>
+        public const double BlockedPatience = WorldTime.DayLength;
+        /// <summary>The cart's pace, blocks a second (as before; the founders keep to it).</summary>
+        public const float CartSpeed = TradeTravel.Speed;
+        public const double RetryRoute = WorldTime.DayLength / 12.0;
+        /// <summary>A founder this near the marker (blocks) is there.</summary>
+        public const float ArriveReach = 12f;
+        /// <summary>A taken or flooded marker may be moved this far (blocks).</summary>
+        public const float MoveMarkerReach = 30f;
+        /// <summary>The cart's stop at the village: this many blocks (at least, at most) from the banner.</summary>
+        public const int GateNear = 3, GateFar = 6;
+
+        public static readonly string[] Names =
+        {
+            "Pedra Alta", "Vau do Corvo", "Clareira Funda", "Toca do Urso", "Morro Ventoso", "Lapa Fria",
+            "Campo Raso", "Bosque Velho", "Fonte Clara", "Penhasco Rubro", "Vale Quieto", "Rocha Torta",
+        };
+
+        /// <summary>The tools the supply rule carries (and that stay at the post).</summary>
+        public static bool IsTool(Item item) => item is Item.Pickaxe or Item.IronPickaxe or Item.Axe or Item.IronAxe;
     }
 
     [Serializable]
     public sealed class OutpostSave
     {
         public GameSave.V3 site, gate, cartCell;
-        public double nextWork, nextRoute, lastTravel;
-        public float progress;
-        public int food, tools, toolWear, cargoFood, cargoTools, delivered, deliveries, miningCursor, trip, mayor;
+        public double nextRoute, lastTravel, legSince, blockedSince, noFounderSince;
+        public float progress, raise;
+        public int phase, leg, cartAt, trip;
+        /// <summary>The settlement or ruin it became: index into the saved settlements (0: none).</summary>
+        public int place;
+        public string name;
+        public int foodPerResident, tripsDay, tripsToday;
+        public bool bringPickaxe, bringAxe, routeBlocked, hungry, siteBlocked, foundingLoad, cartRetired, satellite, peopled;
         public int escort, lostCargo;
         public RoadFight fight;
         public double ambushUntil;
         public bool passedPatrol;
-        public bool satellite, contested, routeBlocked, depositEmpty;
-        public List<int> crew = new List<int>();
+        public List<int> founders = new List<int>();
+        public List<Traveller> travellers = new List<Traveller>();
         public List<GameSave.V3> road = new List<GameSave.V3>();
-        public List<Goods> goods = new List<Goods>();
+        public List<Goods> cargo = new List<Goods>();
+        public List<Goods> manifest = new List<Goods>();
+        public List<Rule> rules = new List<Rule>();
 
-        [Serializable]
-        public sealed class Goods
-        {
-            public int item, stored, cargo;
-        }
+        [Serializable] public sealed class Goods { public int item, count; }
+        [Serializable] public sealed class Traveller { public int villager; public bool toPost; }
+        [Serializable] public sealed class Rule { public int item, keep; public bool noBring; }
     }
 
+    /// <summary>
+    /// Outposts (H2-1): founding one where the player plants its marker, sending and calling
+    /// people, the supply rules, abandoning. The cart, arrivals, hunger and the lookout are
+    /// <see cref="OutpostSystem"/>'s; loading and unloading the cart is the villagers' work.
+    /// </summary>
     public static class Outposts
     {
-        public const int BuildLogs = 12, CharterLogs = 16, CharterStone = 12;
-        public const int CharterCrew = 3, CharterDeliveries = 3, CharterOre = 16;
-        public const int FoodLoad = 20, ToolUses = 12;
-        public const double SupplyInterval = WorldTime.DayLength / 12.0;
-        public const double WorkInterval = WorldTime.DayLength / 3.0;
-        const double AssignedUntilRecalled = 1e15;
-
         public static int2 Region(in Outpost post) => Regions.Of(post.Site.xz);
 
         public static bool CanCartStep(int3 from, int3 to) =>
             math.csum(math.abs(from.xz - to.xz)) == 1 && math.abs(from.y - to.y) <= 1;
 
+        /// <summary>Satellite cities (H3-1) are off: nothing makes one in the game. Kept for TownRank
+        /// (the Regional Centre needs two) and its tests.</summary>
         public static int SatelliteCount(EntityManager em)
         {
             using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Outpost>());
             using var posts = q.ToComponentDataArray<Outpost>(Allocator.Temp);
             int n = 0;
-            foreach (Outpost post in posts) if (post.Satellite && !post.Contested && !post.RouteBlocked) n++;
+            foreach (Outpost post in posts) if (post.Satellite && !post.RouteBlocked) n++;
             return n;
         }
 
-        public static Entity AtRegion(EntityManager em, int2 region)
+        /// <summary>Every outpost entity (with its buffers), founded or not, ruins too.</summary>
+        public static List<Entity> All(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Outpost>());
-            using var posts = q.ToEntityArray(Allocator.Temp);
-            foreach (Entity e in posts) if (Region(em.GetComponentData<Outpost>(e)).Equals(region)) return e;
+            var list = new List<Entity>();
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Outpost>(), ComponentType.ReadOnly<OutpostCargo>());
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in all) list.Add(e);
+            list.Sort((a, b) => a.Index.CompareTo(b.Index));
+            return list;
+        }
+
+        /// <summary>Planned, on the way or founded: what counts against the limit.</summary>
+        public static bool Standing(in Outpost p) => p.Phase is OutpostPhase.Loading or OutpostPhase.Travelling or OutpostPhase.Founded;
+
+        public static int StandingCount(EntityManager em)
+        {
+            int n = 0;
+            foreach (Entity e in All(em)) if (Standing(em.GetComponentData<Outpost>(e))) n++;
+            return n;
+        }
+
+        /// <summary>The outpost a settlement (or ruin) is, or Null.</summary>
+        public static Entity OfPlace(EntityManager em, Entity place)
+        {
+            if (place == Entity.Null) return Entity.Null;
+            foreach (Entity e in All(em)) if (em.GetComponentData<Outpost>(e).Place == place) return e;
             return Entity.Null;
         }
 
-        public static bool TrySite(EntityManager em, int2 region, out int3 site, out string why)
+        /// <summary>What the player calls a settlement that is an outpost (or its ruin).</summary>
+        public static string NameOf(EntityManager em, Entity place)
         {
-            site = default;
+            Entity post = OfPlace(em, place);
+            if (post == Entity.Null) return "Posto";
+            Outpost p = em.GetComponentData<Outpost>(post);
+            string name = p.Name.ToString();
+            if (string.IsNullOrEmpty(name)) name = "Posto";
+            return p.Phase == OutpostPhase.Ruin ? "Ruína de " + name : name;
+        }
+
+        public static string Name(EntityManager em, Entity post)
+        {
+            string name = em.GetComponentData<Outpost>(post).Name.ToString();
+            return string.IsNullOrEmpty(name) ? "Posto" : name;
+        }
+
+        public static void Rename(EntityManager em, Entity post, string name)
+        {
+            if (!em.HasComponent<Outpost>(post) || string.IsNullOrWhiteSpace(name)) return;
+            Outpost p = em.GetComponentData<Outpost>(post);
+            p.Name = default;
+            p.Name.CopyFromTruncated(name.Trim());
+            em.SetComponentData(post, p);
+        }
+
+        static FixedString64Bytes NextName(EntityManager em)
+        {
+            var used = new HashSet<string>();
+            foreach (Entity e in All(em)) used.Add(em.GetComponentData<Outpost>(e).Name.ToString());
+            FixedString64Bytes name = default;
+            foreach (string n in OutpostRules.Names)
+                if (!used.Contains(n)) { name.CopyFromTruncated(n); return name; }
+            name.CopyFromTruncated($"Posto {used.Count + 1}");
+            return name;
+        }
+
+        /// <summary>A warning in the log that pauses the game when it arrives.</summary>
+        public static void Pause(EntityManager em, string text, int3 at)
+        {
+            ColonyLog.Post(em, text, MessageKind.Danger, at);
+            using var q = em.CreateEntityQuery(typeof(ColonyMessage));
+            if (q.IsEmpty) return;
+            DynamicBuffer<ColonyMessage> log = em.GetBuffer<ColonyMessage>(q.GetSingletonEntity());
+            if (log.Length == 0) return;
+            ColonyMessage msg = log[log.Length - 1];
+            msg.PauseOnArrival = true;
+            log[log.Length - 1] = msg;
+        }
+
+        // ------------------------------------------------------------------ founding
+
+        /// <summary>
+        /// Can the marker go here (the feet's cell)? Mapped region, far enough from the banner and
+        /// from every other marker, firm dry ground, a cart road to the village. With route false
+        /// the road is not looked for (it is the slow part). Why not, for the cursor.
+        /// </summary>
+        public static bool CanPlace(EntityManager em, int3 feet, out string why, bool route = true, Entity moving = default)
+        {
             why = null;
             Entity colony = Colony.Ensure(em);
-            if (!em.HasComponent<ColonyBanner>(colony)) { why = "Finque o estandarte."; return false; }
-            int3 home = em.GetComponentData<ColonyBanner>(colony).Cell;
-            if (Regions.Of(home.xz).Equals(region) || !Journeys.Known(em, colony, region))
-            { why = "Escolha uma região mapeada pelo cartógrafo."; return false; }
-            if (AtRegion(em, region) != Entity.Null) { why = "A região já tem um posto."; return false; }
-            using var cfg = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
-            if (cfg.IsEmpty) { why = "Mapa indisponível."; return false; }
-            VoxelWorldConfig config = cfg.GetSingleton<VoxelWorldConfig>();
-            TerrainContext ctx = TerrainContext.For(config.Seed, cfg.GetSingleton<WorldMapData>().Map);
-            int2 size = config.WorldSizeInColumns * config.SubchunkSize.xz;
-            int2 min = region * Regions.Size;
-            int2 max = math.min(min + Regions.Size, size);
-            if (math.any(min < 0) || math.any(max - min < 12)) { why = "Fora do terreno jogável."; return false; }
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Town>()))
-            using (var towns = q.ToComponentDataArray<Town>(Allocator.Temp))
-                foreach (Town town in towns)
-                    if (Regions.Of(town.Location).Equals(region)) { why = "Já há um povoado nessa região."; return false; }
-            int best = int.MaxValue;
-            for (int z = min.y + 6; z < max.y - 6; z += 4)
-            for (int x = min.x + 6; x < max.x - 6; x += 4)
+            if (!em.HasComponent<ColonyBanner>(colony)) { why = "finque o estandarte antes"; return false; }
+            int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
+            if (moving == Entity.Null && StandingCount(em) >= OutpostRules.MostPosts) { why = $"já há {OutpostRules.MostPosts} postos"; return false; }
+            if (!Journeys.Known(em, colony, Regions.Of(feet.xz))) { why = "região não mapeada"; return false; }
+            if (math.distance((float2)feet.xz, banner.xz) < OutpostRules.MinDistance) { why = "perto demais da vila"; return false; }
+            foreach (Entity e in All(em))
             {
-                int distance = math.csum(math.abs(new int2(x, z) - home.xz));
-                if (distance >= best || distance < 32) continue;
-                TerrainColumn c = TerrainGenerator.Column(x, z, ctx);
-                if (c.HasWater || c.Surface - config.MinY < 16 || c.Surface + 5 >= config.MaxY) continue;
-                if (!Flat(x, z, c.Surface, ctx)) continue;
-                site = new int3(x, c.Surface + 1, z);
-                best = distance;
+                if (e == moving) continue;
+                Outpost p = em.GetComponentData<Outpost>(e);
+                if (Standing(p) && math.distance((float2)feet.xz, p.Site.xz) < OutpostRules.MinDistance) { why = "perto demais de outro posto"; return false; }
             }
-            if (best == int.MaxValue) { why = "Sem terreno seco com espaço para o posto."; return false; }
+            if (!Firm(em, feet)) { why = "chão alagado ou sem firmeza"; return false; }
+            if (!route) return true;
+            OutpostSystem system = em.World.GetExistingSystemManaged<OutpostSystem>();
+            if (system == null || !system.CartRoute(Gate(em, feet), feet, null)) { why = "sem caminho para a carroça"; return false; }
             return true;
         }
 
-        static bool Flat(int x, int z, int y, in TerrainContext terrain)
+        /// <summary>Firm, dry ground to stand the marker on.</summary>
+        static bool Firm(EntityManager em, int3 feet)
         {
-            for (int dz = -3; dz <= 3; dz += 3)
-            for (int dx = -3; dx <= 3; dx += 3)
-            {
-                if (dx == 0 && dz == 0) continue;
-                TerrainColumn c = TerrainGenerator.Column(x + dx, z + dz, terrain);
-                if (c.HasWater || math.abs(c.Surface - y) > 1) return false;
-            }
-            return true;
+            VoxelReader reader = VoxelReader.Create(em);
+            if (reader.IsLoaded(feet))
+                return Nav.IsStandable(ref reader, feet) && reader.Water(feet) == 0 && reader.Water(feet - new int3(0, 1, 0)) == 0;
+            OutpostSystem system = em.World.GetExistingSystemManaged<OutpostSystem>();
+            return system != null && system.DryGround(feet);
         }
 
-        public static bool Found(EntityManager em, int2 region, out Entity settlement, out string why)
+        /// <summary>The cart's stop at the village: dry ground a few blocks from the banner, on the side of the marker.</summary>
+        public static int3 Gate(EntityManager em, int3 toward)
         {
-            settlement = Entity.Null;
-            if (!TrySite(em, region, out int3 site, out why)) return false;
-            if (Have(em, Item.Wheelbarrow) < 1 || Have(em, Item.Log) < BuildLogs)
-            { why = $"A obra precisa de {BuildLogs} toras e 1 carrinho de mão para montar a carroça."; return false; }
             Entity colony = Colony.Ensure(em);
             int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
             VoxelReader world = VoxelReader.Create(em);
-            int3 gate = default;
+            int3 gate = banner;
             int score = int.MaxValue;
-            for (int z = -6; z <= 6; z++)
-            for (int x = -6; x <= 6; x++)
+            for (int z = -OutpostRules.GateFar; z <= OutpostRules.GateFar; z++)
+            for (int x = -OutpostRules.GateFar; x <= OutpostRules.GateFar; x++)
             {
-                if (math.max(math.abs(x), math.abs(z)) < 3) continue;
+                if (math.max(math.abs(x), math.abs(z)) < OutpostRules.GateNear) continue;
                 int2 column = banner.xz + new int2(x, z);
-                int distance = math.csum(math.abs(column - site.xz));
+                int distance = math.csum(math.abs(column - toward.xz));
                 if (distance >= score || !Nav.TryStandNear(ref world, column, banner.y, 2, out int3 candidate)) continue;
                 if (world.Water(candidate) != 0) continue;
                 gate = candidate;
                 score = distance;
             }
-            if (score == int.MaxValue) { why = "Falta uma saída seca perto do estandarte."; return false; }
-            Trade.TakeFromStock(em, Item.Log, BuildLogs);
-            Trade.TakeFromStock(em, Item.Wheelbarrow, 1);
-            double now = em.GetComponentData<WorldTime>(colony).Seconds;
-            settlement = Make(em, new Outpost { Site = site, Gate = gate, CartCell = gate, NextWork = now + WorkInterval });
-            ColonyLog.Post(em, "Posto mineiro fundado. Escolha a equipe para iniciar o abastecimento.", MessageKind.Goal, site);
-            return true;
+            return gate;
         }
 
-        static Entity Make(EntityManager em, in Outpost post)
-        {
-            Entity e = em.CreateEntity(typeof(Outpost), typeof(OutpostCrew), typeof(OutpostRoad), typeof(OutpostGoods));
-            em.SetName(e, "Posto mineiro");
-            em.SetComponentData(e, post);
-            return e;
-        }
-
-        public static bool CanAssign(EntityManager em, Entity v)
+        /// <summary>Can this villager be sent off (founding, moving to a post)?</summary>
+        public static bool CanSend(EntityManager em, Entity v)
         {
             if (!em.Exists(v) || !em.HasComponent<Villager>(v) || !em.HasComponent<VillagerBody>(v)
-                || em.HasComponent<Away>(v) || em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<Child>(v) || em.HasComponent<OnJourney>(v)
-                || em.HasComponent<OutpostResident>(v)) return false;
+                || em.HasComponent<Away>(v) || em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<Child>(v)
+                || em.HasComponent<OnJourney>(v)) return false;
             Villager who = em.GetComponentData<Villager>(v);
-            return !who.IsTrader && !who.Retired && who.Id > 0;
+            return !who.IsTrader && !who.Retired && who.Id > 0 && !Moving(em, v);
         }
 
-        public static bool Assign(EntityManager em, Entity post, Entity v)
+        /// <summary>On an outpost's list of founders or travellers (already sent somewhere).</summary>
+        public static bool Moving(EntityManager em, Entity v)
         {
-            if (!em.Exists(post) || !em.HasComponent<Outpost>(post) || !CanAssign(em, v)) return false;
-            Outpost data = em.GetComponentData<Outpost>(post);
-            if (em.GetBuffer<OutpostCrew>(post).Length >= (data.Satellite ? 6 : 4)) return false;
-            em.GetBuffer<OutpostCrew>(post).Add(new OutpostCrew { Villager = v });
-            em.AddComponentData(v, new OutpostResident { Settlement = post });
-            em.AddComponentData(v, new Away { ReturnAt = AssignedUntilRecalled, Gate = data.Gate, Region = Region(data) });
-            em.SetComponentData(v, new PathState());
-            if (em.HasComponent<VillagerStatus>(v))
-                em.SetComponentData(v, new VillagerStatus { Text = "a serviço no posto mineiro" });
+            foreach (Entity e in All(em))
+            {
+                Outpost p = em.GetComponentData<Outpost>(e);
+                if (p.Phase is OutpostPhase.Loading or OutpostPhase.Travelling)
+                    foreach (OutpostFounder f in em.GetBuffer<OutpostFounder>(e, true)) if (f.Villager == v) return true;
+                foreach (OutpostTraveller t in em.GetBuffer<OutpostTraveller>(e, true)) if (t.Villager == v) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Stacks a load takes in the cart.</summary>
+        public static int Stacks(int count) => (count + OutpostRules.StackSize - 1) / OutpostRules.StackSize;
+
+        public static int Stacks(IEnumerable<(Item Item, int Count)> load)
+        {
+            int n = 0;
+            foreach (var (_, count) in load) n += Stacks(count);
+            return n;
+        }
+
+        /// <summary>Why a founding load will not do (null when it will): logs and food enough, room in the cart, in the village's stock.</summary>
+        public static string LoadBlocked(EntityManager em, int founders, IReadOnlyList<(Item Item, int Count)> cargo)
+        {
+            if (founders < OutpostRules.FewestFounders || founders > OutpostRules.MostFounders)
+                return $"o grupo tem de {OutpostRules.FewestFounders} a {OutpostRules.MostFounders} moradores";
+            var total = new Dictionary<Item, int>();
+            foreach (var (item, count) in cargo)
+            {
+                if (count <= 0) continue;
+                total.TryGetValue(item, out int n);
+                total[item] = n + count;
+            }
+            int logs = total.TryGetValue(Item.Log, out int l) ? l : 0, food = 0;
+            foreach (var pair in total) if (ItemCatalog.IsFood(pair.Key)) food += pair.Value;
+            if (logs < OutpostRules.FoundingLogs) return $"faltam {OutpostRules.FoundingLogs - logs} toras na carga";
+            int needFood = OutpostRules.FoundingFoodPerPerson * founders;
+            if (food < needFood) return $"faltam {needFood - food} de comida na carga";
+            int stacks = 0;
+            foreach (var pair in total) stacks += Stacks(pair.Value);
+            if (stacks > OutpostRules.CartStacks) return $"a carroça leva {OutpostRules.CartStacks} pilhas";
+            ColonyStock stock = Settlements.Stock(em, Settlements.Village(em));
+            foreach (var pair in total)
+                if (stock.Get(pair.Key) < pair.Value) return $"a vila não tem {pair.Value} de {ItemCatalog.Name(pair.Key).ToLowerInvariant()}";
+            return null;
+        }
+
+        /// <summary>
+        /// Plant the marker (planned): the founders load the cart at the village's gate with this
+        /// load, then go with it. False, and why, when something is missing.
+        /// </summary>
+        public static bool Plan(EntityManager em, int3 site, IReadOnlyList<Entity> founders, IReadOnlyList<(Item Item, int Count)> cargo,
+            out Entity post, out string why)
+        {
+            post = Entity.Null;
+            if (!CanPlace(em, site, out why)) return false;
+            Entity village = Settlements.Village(em);
+            foreach (Entity v in founders)
+                if (!CanSend(em, v) || Settlements.HomeOf(em, v) != village) { why = "alguém do grupo não pode ir"; return false; }
+            why = LoadBlocked(em, founders.Count, cargo);
+            if (why != null) return false;
+            double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+            int3 gate = Gate(em, site);
+            post = em.CreateEntity(typeof(Outpost), typeof(OutpostCargo), typeof(OutpostManifest), typeof(OutpostFounder),
+                typeof(OutpostTraveller), typeof(OutpostRule), typeof(OutpostRoad));
+            em.SetName(post, "Outpost");
+            em.SetComponentData(post, new Outpost
+            {
+                Site = site, Gate = gate, CartCell = gate, Phase = OutpostPhase.Loading, Leg = CartLeg.Loading, CartAt = CartEnd.Village,
+                LegSince = now, Name = NextName(em), FoodPerResident = OutpostRules.DefaultFoodPerResident,
+                BringPickaxe = true, BringAxe = true, FoundingLoad = true,
+            });
+            DynamicBuffer<OutpostManifest> manifest = em.GetBuffer<OutpostManifest>(post);
+            foreach (var (item, count) in cargo) if (count > 0) Add(manifest, item, count);
+            DynamicBuffer<OutpostFounder> group = em.GetBuffer<OutpostFounder>(post);
+            foreach (Entity v in founders) group.Add(new OutpostFounder { Villager = v });
+            ColonyLog.Post(em, $"Marco de {Name(em, post)} planejado: o grupo carrega a carroça no portão.", MessageKind.Goal, site);
             return true;
         }
 
-        public static bool CanEscort(EntityManager em, Entity post, Entity v) =>
-            em.HasComponent<OutpostResident>(v) && em.GetComponentData<OutpostResident>(v).Settlement == post
-            && em.HasComponent<Villager>(v) && Professions.Fights(em.GetComponentData<Villager>(v).Profession)
-            && !em.HasComponent<KnockedOut>(v) && !em.HasComponent<Captive>(v);
+        static void Add(DynamicBuffer<OutpostManifest> list, Item item, int count)
+        {
+            for (int i = 0; i < list.Length; i++)
+            {
+                if (list[i].Item != item) continue;
+                OutpostManifest m = list[i];
+                m.Count += count;
+                list[i] = m;
+                return;
+            }
+            list.Add(new OutpostManifest { Item = item, Count = count });
+        }
+
+        /// <summary>A founded post at once, these villagers its residents, the cart parked at the
+        /// gate: only for tests (in the game a post is always founded by the walk and the marker).</summary>
+        public static Entity FoundForTests(EntityManager em, int3 site, IReadOnlyList<Entity> residents)
+        {
+            Entity place = Settlements.Found(em, site);
+            if (place == Entity.Null) return Entity.Null;
+            int3 gate = Gate(em, site);
+            Entity post = em.CreateEntity(typeof(Outpost), typeof(OutpostCargo), typeof(OutpostManifest), typeof(OutpostFounder),
+                typeof(OutpostTraveller), typeof(OutpostRule), typeof(OutpostRoad));
+            em.SetName(post, "Outpost");
+            em.SetComponentData(post, new Outpost
+            {
+                Site = site, Gate = gate, CartCell = gate, Phase = OutpostPhase.Founded, Leg = CartLeg.Parked, CartAt = CartEnd.Village,
+                Place = place, Name = NextName(em), FoodPerResident = OutpostRules.DefaultFoodPerResident, BringPickaxe = true, BringAxe = true,
+            });
+            if (residents != null) foreach (Entity v in residents) Settlements.SetHome(em, v, place);
+            return post;
+        }
+
+        /// <summary>The marker's spot was taken or flooded: put it elsewhere, near (OutpostRules.MoveMarkerReach).</summary>
+        public static bool MoveMarker(EntityManager em, Entity post, int3 feet, out string why)
+        {
+            why = null;
+            Outpost p = em.GetComponentData<Outpost>(post);
+            if (p.Phase != OutpostPhase.Travelling) { why = "o marco já foi erguido"; return false; }
+            if (math.distance((float2)feet.xz, p.Site.xz) > OutpostRules.MoveMarkerReach) { why = $"a até {OutpostRules.MoveMarkerReach:0} blocos do marco"; return false; }
+            if (!CanPlace(em, feet, out why, route: false, moving: post)) return false;
+            p.Site = feet;
+            p.SiteBlocked = false;
+            p.Raise = 0f;
+            em.SetComponentData(post, p);
+            return true;
+        }
+
+        // ------------------------------------------------------------------ people
+
+        /// <summary>Those who live at the post now (their home), without those already on their way out.</summary>
+        public static List<Entity> Residents(EntityManager em, Entity post)
+        {
+            var list = new List<Entity>();
+            Outpost p = em.GetComponentData<Outpost>(post);
+            if (p.Phase != OutpostPhase.Founded || p.Place == Entity.Null) return list;
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<Home>());
+            using var all = q.ToEntityArray(Allocator.Temp);
+            DynamicBuffer<OutpostTraveller> travellers = em.GetBuffer<OutpostTraveller>(post, true);
+            foreach (Entity v in all)
+            {
+                if (em.GetComponentData<Home>(v).Settlement != p.Place) continue;
+                bool leaving = false;
+                foreach (OutpostTraveller t in travellers) if (t.Villager == v && !t.ToPost) leaving = true;
+                if (!leaving) list.Add(v);
+            }
+            list.Sort((a, b) => em.GetComponentData<Villager>(a).Id.CompareTo(em.GetComponentData<Villager>(b).Id));
+            return list;
+        }
+
+        /// <summary>Residents plus those on their way in.</summary>
+        public static int Headcount(EntityManager em, Entity post)
+        {
+            int n = Residents(em, post).Count;
+            foreach (OutpostTraveller t in em.GetBuffer<OutpostTraveller>(post, true)) if (t.ToPost) n++;
+            return n;
+        }
+
+        /// <summary>Why this villager cannot be sent to the post now (null: they can).</summary>
+        public static string SendBlocked(EntityManager em, Entity post, Entity v)
+        {
+            Outpost p = em.GetComponentData<Outpost>(post);
+            if (p.Phase != OutpostPhase.Founded) return "o posto ainda não foi fundado";
+            if (Headcount(em, post) >= OutpostRules.MostResidents) return $"o posto já tem {OutpostRules.MostResidents} moradores";
+            if (!CanSend(em, v)) return "não pode viajar agora";
+            if (Settlements.HomeOf(em, v) != Settlements.Village(em)) return "não mora na vila";
+            if (!Marks.MayBeSentTo(em, v, p.Place)) return "passou fome lá e não volta";
+            return null;
+        }
+
+        /// <summary>Mandar morador: the villager travels to the post; it becomes their home when they get there.</summary>
+        public static bool Send(EntityManager em, Entity post, Entity v, out string why)
+        {
+            why = SendBlocked(em, post, v);
+            if (why != null) return false;
+            Outpost p = em.GetComponentData<Outpost>(post);
+            if (!Travel.Send(em, new List<Entity> { v }, p.Site, TravelFaction.Village, Name(em, post), TravelErrand.None, out _, out why)) return false;
+            em.GetBuffer<OutpostTraveller>(post).Add(new OutpostTraveller { Villager = v, ToPost = true });
+            return true;
+        }
+
+        /// <summary>Why this resident cannot be called back (null: they can).</summary>
+        public static string RecallBlocked(EntityManager em, Entity post, Entity v)
+        {
+            Outpost p = em.GetComponentData<Outpost>(post);
+            List<Entity> residents = Residents(em, post);
+            if (!residents.Contains(v)) return "não mora no posto";
+            if (residents.Count <= OutpostRules.FewestResidents) return "é o último morador: abandone o posto";
+            if (p.Escort == v && p.Leg == CartLeg.Going) return "escoltando a carroça";
+            if (em.HasComponent<OnJourney>(v) || em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v)) return "não pode viajar agora";
+            return null;
+        }
+
+        /// <summary>Chamar de volta: the resident travels to the village; it is their home again when they get there.</summary>
+        public static bool Recall(EntityManager em, Entity post, Entity v, out string why)
+        {
+            why = RecallBlocked(em, post, v);
+            if (why != null) return false;
+            return GoHome(em, post, v, out why);
+        }
+
+        /// <summary>A resident heads for the village (called back, hungry, the post abandoned).</summary>
+        internal static bool GoHome(EntityManager em, Entity post, Entity v, out string why)
+        {
+            why = null;
+            Entity colony = Colony.Ensure(em);
+            if (!em.HasComponent<ColonyBanner>(colony)) { why = "sem estandarte"; return false; }
+            int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
+            if (!Travel.Send(em, new List<Entity> { v }, banner, TravelFaction.Village, "a vila", TravelErrand.None, out _, out why)) return false;
+            Outpost p = em.GetComponentData<Outpost>(post);
+            if (p.Escort == v)
+            {
+                p.Escort = Entity.Null;
+                em.SetComponentData(post, p);
+            }
+            em.GetBuffer<OutpostTraveller>(post).Add(new OutpostTraveller { Villager = v, ToPost = false });
+            return true;
+        }
+
+        public static bool CanEscort(EntityManager em, Entity post, Entity v)
+        {
+            if (!em.Exists(v) || !em.HasComponent<Villager>(v) || !Professions.Fights(em.GetComponentData<Villager>(v).Profession)
+                || em.HasComponent<KnockedOut>(v) || em.HasComponent<Captive>(v)) return false;
+            Outpost p = em.GetComponentData<Outpost>(post);
+            return p.Phase == OutpostPhase.Founded && em.HasComponent<Home>(v) && em.GetComponentData<Home>(v).Settlement == p.Place;
+        }
 
         public static bool SetEscort(EntityManager em, Entity post, Entity v)
         {
             if (!em.HasComponent<Outpost>(post)) return false;
             var p = em.GetComponentData<Outpost>(post);
-            if (p.Trip != 0 || (v != Entity.Null && !CanEscort(em, post, v))) return false;
+            if (p.Leg == CartLeg.Going || (v != Entity.Null && !CanEscort(em, post, v))) return false;
             p.Escort = v;
             em.SetComponentData(post, p);
             return true;
         }
 
-        public static bool Recall(EntityManager em, Entity post, Entity v)
+        /// <summary>
+        /// Abandonar: the marker falls, the settlement and its anchor go (the area is nobody's),
+        /// the residents walk home, the cart comes home with what it has. Before founding: the
+        /// founders are called back and the plan is given up.
+        /// </summary>
+        public static void Abandon(EntityManager em, Entity post, bool hungry = false)
         {
-            if (!em.Exists(post) || !em.HasComponent<Outpost>(post) || !em.Exists(v) ||
-                !em.HasComponent<OutpostResident>(v) || em.GetComponentData<OutpostResident>(v).Settlement != post) return false;
-            Outpost data = em.GetComponentData<Outpost>(post);
-            if (data.Escort == v && data.Trip != 0) return false;
-            if (data.Escort == v) data.Escort = Entity.Null;
-            if (data.Mayor == v) data.Mayor = Entity.Null;
-            var crew = em.GetBuffer<OutpostCrew>(post);
-            for (int i = crew.Length - 1; i >= 0; i--) if (crew[i].Villager == v) crew.RemoveAt(i);
-            em.RemoveComponent<OutpostResident>(v);
-            em.RemoveComponent<Away>(v);
-            VillagerBody body = em.GetComponentData<VillagerBody>(v);
-            VoxelReader world = VoxelReader.Create(em);
-            Nav.TryRescue(ref world, data.Gate, out int3 home);
-            body.Position = VillagerBody.Centre(home);
-            em.SetComponentData(v, body);
-            em.SetComponentData(v, new PathState());
-            em.SetComponentData(post, data);
-            return true;
-        }
-
-        public static string CharterBlocked(EntityManager em, Entity e)
-        {
-            Outpost d = em.GetComponentData<Outpost>(e);
-            if (d.Satellite) return "O posto já é uma cidade satélite.";
-            if (d.Contested || d.RouteBlocked) return "A cidade precisa de uma rota segura e em operação.";
-            if (em.GetBuffer<OutpostCrew>(e).Length < CharterCrew || d.Deliveries < CharterDeliveries || d.Delivered < CharterOre)
-                return $"Precisa de {CharterCrew} moradores, {CharterDeliveries} entregas e {CharterOre} recursos extraídos.";
-            if (Have(em, Item.Log) < CharterLogs || Have(em, Item.Stone) < CharterStone)
-                return $"A sede precisa de {CharterLogs} toras e {CharterStone} pedras no estoque.";
-            return null;
-        }
-
-        public static bool Charter(EntityManager em, Entity e, out string why)
-        {
-            why = CharterBlocked(em, e);
-            if (why != null) return false;
-            Trade.TakeFromStock(em, Item.Log, CharterLogs);
-            Trade.TakeFromStock(em, Item.Stone, CharterStone);
-            Outpost post = em.GetComponentData<Outpost>(e);
-            post.Satellite = true;
-            post.Mayor = em.GetBuffer<OutpostCrew>(e)[0].Villager;
-            em.SetComponentData(e, post);
-            em.SetName(e, "Cidade satélite");
-            ColonyLog.Post(em, "O posto mineiro virou cidade satélite. Sua equipe escolheu um prefeito.", MessageKind.Goal, post.Site, post.Mayor);
-            return true;
-        }
-
-        public static bool Appoint(EntityManager em, Entity post, Entity v)
-        {
-            if (!em.Exists(v) || !em.HasComponent<OutpostResident>(v) || em.GetComponentData<OutpostResident>(v).Settlement != post) return false;
-            Outpost data = em.GetComponentData<Outpost>(post);
-            if (!data.Satellite) return false;
-            data.Mayor = v;
-            em.SetComponentData(post, data);
-            return true;
-        }
-
-        static int Have(EntityManager em, Item item)
-        {
-            using var query = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
-            using var all = query.ToEntityArray(Allocator.Temp);
-            var piles = Settlements.PilesOf(em, all, Settlements.Village(em)); // the village's (BASE-3)
-            int count = 0;
-            foreach (Entity p in piles) count += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p, true), item);
-            return count;
-        }
-
-        internal static int LoadFood(EntityManager em, int desired)
-        {
-            if (desired <= 0) return 0;
-            using var query = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
-            using var all = query.ToEntityArray(Allocator.Temp);
-            var piles = Settlements.PilesOf(em, all, Settlements.Village(em)); // the village's (BASE-3)
-            int available = 0;
-            foreach (Entity pile in piles)
-                foreach (StockpileSlot slot in em.GetBuffer<StockpileSlot>(pile, true))
-                    if (slot.Count > 0 && ItemCatalog.IsFood(slot.Item)) available += slot.Count;
-            int left = math.clamp(available - 4, 0, desired);
-            int total = left;
-            foreach (Entity pile in piles)
+            if (!em.Exists(post) || !em.HasComponent<Outpost>(post)) return;
+            Outpost p = em.GetComponentData<Outpost>(post);
+            double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+            if (p.Phase is OutpostPhase.Loading or OutpostPhase.Travelling)
             {
-                var slots = em.GetBuffer<StockpileSlot>(pile);
-                for (int i = 0; i < slots.Length && left > 0; i++)
-                {
-                    StockpileSlot slot = slots[i];
-                    if (slot.Count <= 0 || !ItemCatalog.IsFood(slot.Item)) continue;
-                    int taken = math.min(slot.Count, left);
-                    slot.Count -= taken;
-                    slots[i] = slot;
-                    left -= taken;
-                }
-                if (left == 0) break;
+                foreach (OutpostFounder f in em.GetBuffer<OutpostFounder>(post, true))
+                    if (Travel.InGroup(em, f.Villager, out Entity group, out _)) Travel.Recall(em, group);
+                em.GetBuffer<OutpostFounder>(post).Clear();
+                p.Phase = OutpostPhase.Lost;
+                p.NoFounderSince = now;
+                em.GetBuffer<OutpostManifest>(post).Clear();
+                em.SetComponentData(post, p);
+                CartHome(em, post);
+                ColonyLog.Post(em, $"A fundação de {Name(em, post)} foi cancelada.", MessageKind.Villager, p.Site);
+                return;
             }
-            return total - left;
+            if (p.Phase != OutpostPhase.Founded) return;
+            foreach (Entity v in Residents(em, post)) GoHome(em, post, v, out _);
+            // The area becomes a ruin (no anchor) once those leaving are on the road (OutpostSystem):
+            // until then its ground stays loaded for them to walk out on.
+            p = em.GetComponentData<Outpost>(post);
+            p.Phase = OutpostPhase.Ruin;
+            p.Escort = Entity.Null;
+            em.GetBuffer<OutpostManifest>(post).Clear();
+            em.SetComponentData(post, p);
+            CartHome(em, post);
+            ColonyLog.Post(em, hungry ? $"{Name(em, post)} ficou sem moradores e foi abandonado. As construções ficam."
+                                      : $"{Name(em, post)} foi abandonado. As construções ficam.", MessageKind.Danger, p.Site);
         }
 
-        public static List<OutpostSave> Capture(EntityManager em)
+        /// <summary>The cart heads home with what it has (abandoned, lost, called back), unless it is already on its way there.</summary>
+        public static void CartHome(EntityManager em, Entity post)
+        {
+            Outpost p = em.GetComponentData<Outpost>(post);
+            if (p.CartRetired) return;
+            if (p.CartAt == CartEnd.Village && p.Leg != CartLeg.Going)
+            {
+                // At the village: unload what it has, then it is done.
+                p.Leg = CartLeg.Unloading;
+                p.FoundingLoad = false;
+                em.GetBuffer<OutpostManifest>(post).Clear();
+                em.SetComponentData(post, p);
+                return;
+            }
+            if (p.Leg == CartLeg.Going && p.CartAt == CartEnd.Village) return;
+            p.Leg = CartLeg.Going;
+            p.CartAt = CartEnd.Village;
+            p.Trip = 2;
+            p.FoundingLoad = false;
+            p.NextRoute = 0;
+            em.GetBuffer<OutpostRoad>(post).Clear();
+            em.GetBuffer<OutpostManifest>(post).Clear();
+            em.SetComponentData(post, p);
+        }
+
+        // ------------------------------------------------------------------ supply rules
+
+        public static void SetFoodPerResident(EntityManager em, Entity post, int food)
+        {
+            Outpost p = em.GetComponentData<Outpost>(post);
+            p.FoodPerResident = math.clamp(food, 0, OutpostRules.MostFoodPerResident);
+            em.SetComponentData(post, p);
+        }
+
+        public static void SetTool(EntityManager em, Entity post, Item tool, bool bring)
+        {
+            Outpost p = em.GetComponentData<Outpost>(post);
+            if (tool == Item.Pickaxe) p.BringPickaxe = bring;
+            if (tool == Item.Axe) p.BringAxe = bring;
+            em.SetComponentData(post, p);
+        }
+
+        public static OutpostRule RuleFor(EntityManager em, Entity post, Item item)
+        {
+            foreach (OutpostRule r in em.GetBuffer<OutpostRule>(post, true)) if (r.Item == item) return r;
+            return new OutpostRule { Item = item };
+        }
+
+        /// <summary>"Manter N no posto" and "não trazer" for an item (both off: the rule goes).</summary>
+        public static void SetRule(EntityManager em, Entity post, Item item, int keep, bool noBring)
+        {
+            DynamicBuffer<OutpostRule> rules = em.GetBuffer<OutpostRule>(post);
+            for (int i = rules.Length - 1; i >= 0; i--) if (rules[i].Item == item) rules.RemoveAt(i);
+            if (keep > 0 || noBring) rules.Add(new OutpostRule { Item = item, Keep = math.max(0, keep), NoBring = noBring });
+        }
+
+        /// <summary>Is this item brought back to the village (not food, not a tool, not kept, not marked)?</summary>
+        public static bool Brought(in OutpostRule rule) =>
+            !ItemCatalog.IsFood(rule.Item) && !OutpostRules.IsTool(rule.Item) && !rule.NoBring;
+
+        /// <summary>Days of food at the post: what the stock feeds ÷ residents ÷ what one eats a day.</summary>
+        public static float FoodDays(EntityManager em, Entity post)
+        {
+            Outpost p = em.GetComponentData<Outpost>(post);
+            int residents = Residents(em, post).Count;
+            if (residents == 0 || p.Place == Entity.Null) return 0f;
+            ColonyStock stock = Settlements.Stock(em, p.Place);
+            float meals = 0f;
+            foreach (Item food in ItemCatalog.Foods) meals += stock.Get(food) * ItemCatalog.FoodValue(food);
+            return meals / residents / VillagerRules.FoodPerDay;
+        }
+
+        /// <summary>The cart's state in a few words, for the list.</summary>
+        public static string CartStatus(in Outpost p)
+        {
+            if (p.CartRetired) return "sem carroça";
+            if (p.AmbushUntil > 0) return "emboscada!";
+            if (p.RouteBlocked) return "sem caminho";
+            return (p.Leg, p.CartAt) switch
+            {
+                (CartLeg.Parked, CartEnd.Village) => "na vila",
+                (CartLeg.Parked, _) => "no posto",
+                (CartLeg.Loading, CartEnd.Village) => "carregando na vila",
+                (CartLeg.Loading, _) => "carregando no posto",
+                (CartLeg.Unloading, CartEnd.Village) => "descarregando na vila",
+                (CartLeg.Unloading, _) => "descarregando no posto",
+                (CartLeg.Going, CartEnd.Village) => "voltando à vila",
+                _ => "a caminho do posto",
+            };
+        }
+
+        // ------------------------------------------------------------------ save
+
+        public static List<OutpostSave> Capture(EntityManager em, List<Entity> settlementOrder)
         {
             var result = new List<OutpostSave>();
-            using var q = em.CreateEntityQuery(typeof(Outpost));
-            using var entities = q.ToEntityArray(Allocator.Temp);
-            foreach (Entity entity in entities)
+            int Id(Entity v) => em.Exists(v) && em.HasComponent<Villager>(v) ? em.GetComponentData<Villager>(v).Id : 0;
+            foreach (Entity e in All(em))
             {
-                Outpost p = em.GetComponentData<Outpost>(entity);
+                Outpost p = em.GetComponentData<Outpost>(e);
                 var dto = new OutpostSave
                 {
                     site = new GameSave.V3(p.Site), gate = new GameSave.V3(p.Gate), cartCell = new GameSave.V3(p.CartCell),
-                    nextWork = p.NextWork, nextRoute = p.NextRoute, lastTravel = p.LastTravel, progress = p.Progress,
-                    food = p.Food, tools = p.Tools, toolWear = p.ToolWear, cargoFood = p.CargoFood, cargoTools = p.CargoTools,
-                    delivered = p.Delivered, deliveries = p.Deliveries, miningCursor = p.MiningCursor, trip = p.Trip,
-                    passedPatrol = p.PassedPatrol, ambushUntil = p.AmbushUntil, fight = p.Fight, lostCargo = p.LostCargo,
-                    satellite = p.Satellite, contested = p.Contested, routeBlocked = p.RouteBlocked, depositEmpty = p.DepositEmpty
+                    nextRoute = p.NextRoute, lastTravel = p.LastTravel, legSince = p.LegSince, blockedSince = p.BlockedSince,
+                    noFounderSince = p.NoFounderSince, progress = p.Progress, raise = p.Raise,
+                    phase = (int)p.Phase, leg = (int)p.Leg, cartAt = (int)p.CartAt, trip = p.Trip,
+                    place = p.Place == Entity.Null || settlementOrder == null ? 0 : math.max(0, settlementOrder.IndexOf(p.Place)),
+                    name = p.Name.ToString(), foodPerResident = p.FoodPerResident, tripsDay = p.TripsDay, tripsToday = p.TripsToday,
+                    bringPickaxe = p.BringPickaxe, bringAxe = p.BringAxe, routeBlocked = p.RouteBlocked, hungry = p.Hungry,
+                    siteBlocked = p.SiteBlocked, foundingLoad = p.FoundingLoad, cartRetired = p.CartRetired, satellite = p.Satellite, peopled = p.Peopled,
+                    escort = Id(p.Escort), lostCargo = p.LostCargo, fight = p.Fight, ambushUntil = p.AmbushUntil, passedPatrol = p.PassedPatrol,
                 };
-                if (CanEscort(em, entity, p.Escort)) dto.escort = em.GetComponentData<Villager>(p.Escort).Id;
-                if (em.Exists(p.Mayor) && em.HasComponent<Villager>(p.Mayor)) dto.mayor = em.GetComponentData<Villager>(p.Mayor).Id;
-                foreach (OutpostCrew member in em.GetBuffer<OutpostCrew>(entity, true))
-                    if (em.Exists(member.Villager)) dto.crew.Add(em.GetComponentData<Villager>(member.Villager).Id);
-                foreach (OutpostRoad step in em.GetBuffer<OutpostRoad>(entity, true)) dto.road.Add(new GameSave.V3(step.Cell));
-                foreach (OutpostGoods g in em.GetBuffer<OutpostGoods>(entity, true))
-                    dto.goods.Add(new OutpostSave.Goods { item = (int)g.Item, stored = g.Stored, cargo = g.Cargo });
+                foreach (OutpostFounder f in em.GetBuffer<OutpostFounder>(e, true)) if (Id(f.Villager) > 0) dto.founders.Add(Id(f.Villager));
+                foreach (OutpostTraveller t in em.GetBuffer<OutpostTraveller>(e, true))
+                    if (Id(t.Villager) > 0) dto.travellers.Add(new OutpostSave.Traveller { villager = Id(t.Villager), toPost = t.ToPost });
+                foreach (OutpostRoad step in em.GetBuffer<OutpostRoad>(e, true)) dto.road.Add(new GameSave.V3(step.Cell));
+                foreach (OutpostCargo c in em.GetBuffer<OutpostCargo>(e, true)) dto.cargo.Add(new OutpostSave.Goods { item = (int)c.Item, count = c.Count });
+                foreach (OutpostManifest m in em.GetBuffer<OutpostManifest>(e, true)) dto.manifest.Add(new OutpostSave.Goods { item = (int)m.Item, count = m.Count });
+                foreach (OutpostRule r in em.GetBuffer<OutpostRule>(e, true)) dto.rules.Add(new OutpostSave.Rule { item = (int)r.Item, keep = r.Keep, noBring = r.NoBring });
                 result.Add(dto);
             }
             return result;
         }
 
-        public static void Restore(EntityManager em, List<OutpostSave> saved)
+        /// <summary>The outposts back (after the villagers and the settlements: they refer to both).</summary>
+        public static void Restore(EntityManager em, List<OutpostSave> saved, List<Entity> settlements)
         {
-            using var posts = em.CreateEntityQuery(typeof(Outpost));
-            em.DestroyEntity(posts);
-            using var residents = em.CreateEntityQuery(typeof(OutpostResident));
-            using (var oldResidents = residents.ToEntityArray(Allocator.Temp))
-                foreach (Entity e in oldResidents)
-                {
-                    em.RemoveComponent<OutpostResident>(e);
-                    em.RemoveComponent<Away>(e);
-                }
+            using (var posts = em.CreateEntityQuery(typeof(Outpost))) em.DestroyEntity(posts);
             if (saved == null || saved.Count == 0) return;
-
-            using var peopleQuery = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>());
-            using var people = peopleQuery.ToEntityArray(Allocator.Temp);
-            var byId = new Dictionary<int, Entity>(people.Length);
-            foreach (Entity e in people)
-            {
-                Villager v = em.GetComponentData<Villager>(e);
-                if (v.Id > 0) byId[v.Id] = e;
-            }
+            var byId = new Dictionary<int, Entity>();
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>()))
+            using (var people = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in people)
+                {
+                    int id = em.GetComponentData<Villager>(v).Id;
+                    if (id > 0) byId[id] = v;
+                }
+            Entity Find(int id) => id > 0 && byId.TryGetValue(id, out Entity v) ? v : Entity.Null;
             foreach (OutpostSave dto in saved)
             {
                 if (dto == null) continue;
+                Entity e = em.CreateEntity(typeof(Outpost), typeof(OutpostCargo), typeof(OutpostManifest), typeof(OutpostFounder),
+                    typeof(OutpostTraveller), typeof(OutpostRule), typeof(OutpostRoad));
+                em.SetName(e, "Outpost");
                 var p = new Outpost
                 {
-                    Site = dto.site.I, Gate = dto.gate.I, CartCell = dto.cartCell.I,
-                    NextWork = dto.nextWork, NextRoute = dto.nextRoute, LastTravel = dto.lastTravel, Progress = dto.progress,
-                    Food = dto.food, Tools = dto.tools, ToolWear = dto.toolWear, CargoFood = dto.cargoFood, CargoTools = dto.cargoTools,
-                    Delivered = dto.delivered, Deliveries = dto.deliveries, MiningCursor = dto.miningCursor, Trip = (byte)dto.trip,
-                    PassedPatrol = dto.passedPatrol, AmbushUntil = dto.ambushUntil, Fight = dto.fight, LostCargo = dto.lostCargo,
-                    Satellite = dto.satellite, Contested = dto.contested, RouteBlocked = dto.routeBlocked, DepositEmpty = dto.depositEmpty
+                    Site = dto.site.I, Gate = dto.gate.I, CartCell = dto.cartCell.I, NextRoute = dto.nextRoute, LastTravel = dto.lastTravel,
+                    LegSince = dto.legSince, BlockedSince = dto.blockedSince, NoFounderSince = dto.noFounderSince,
+                    Progress = dto.progress, Raise = dto.raise, Phase = (OutpostPhase)dto.phase, Leg = (CartLeg)dto.leg,
+                    CartAt = (CartEnd)dto.cartAt, Trip = (byte)dto.trip,
+                    Place = settlements != null && dto.place > 0 && dto.place < settlements.Count ? settlements[dto.place] : Entity.Null,
+                    FoodPerResident = dto.foodPerResident, TripsDay = dto.tripsDay, TripsToday = dto.tripsToday,
+                    BringPickaxe = dto.bringPickaxe, BringAxe = dto.bringAxe, RouteBlocked = dto.routeBlocked, Hungry = dto.hungry,
+                    SiteBlocked = dto.siteBlocked, FoundingLoad = dto.foundingLoad, CartRetired = dto.cartRetired, Satellite = dto.satellite, Peopled = dto.peopled,
+                    Escort = Find(dto.escort), LostCargo = dto.lostCargo, Fight = dto.fight, AmbushUntil = dto.ambushUntil, PassedPatrol = dto.passedPatrol,
                 };
-                Entity e = Make(em, p);
-                if (dto.crew != null)
-                    foreach (int id in dto.crew)
-                    {
-                        if (!byId.TryGetValue(id, out Entity v) || em.HasComponent<OutpostResident>(v)) continue;
-                        em.GetBuffer<OutpostCrew>(e).Add(new OutpostCrew { Villager = v });
-                        em.AddComponentData(v, new OutpostResident { Settlement = e });
-                        var away = new Away { ReturnAt = AssignedUntilRecalled, Gate = p.Gate, Region = Region(p) };
-                        if (em.HasComponent<Away>(v)) em.SetComponentData(v, away);
-                        else em.AddComponentData(v, away);
-                        if (id == dto.escort && CanEscort(em, e, v)) p.Escort = v;
-                        if (id == dto.mayor) p.Mayor = v;
-                    }
-                if (dto.road != null)
-                {
-                    var road = em.GetBuffer<OutpostRoad>(e);
-                    foreach (GameSave.V3 step in dto.road) road.Add(new OutpostRoad { Cell = step.I });
-                }
-                if (dto.goods != null)
-                {
-                    var goods = em.GetBuffer<OutpostGoods>(e);
-                    foreach (OutpostSave.Goods item in dto.goods)
-                        if (ItemCatalog.IsDefined((Item)item.item))
-                            goods.Add(new OutpostGoods { Item = (Item)item.item, Stored = item.stored, Cargo = item.cargo });
-                }
+                p.Name.CopyFromTruncated(dto.name ?? "");
                 em.SetComponentData(e, p);
+                foreach (int id in dto.founders) if (Find(id) != Entity.Null) em.GetBuffer<OutpostFounder>(e).Add(new OutpostFounder { Villager = Find(id) });
+                foreach (OutpostSave.Traveller t in dto.travellers)
+                    if (Find(t.villager) != Entity.Null) em.GetBuffer<OutpostTraveller>(e).Add(new OutpostTraveller { Villager = Find(t.villager), ToPost = t.toPost });
+                foreach (GameSave.V3 step in dto.road) em.GetBuffer<OutpostRoad>(e).Add(new OutpostRoad { Cell = step.I });
+                foreach (OutpostSave.Goods g in dto.cargo)
+                    if (ItemCatalog.IsDefined((Item)g.item)) em.GetBuffer<OutpostCargo>(e).Add(new OutpostCargo { Item = (Item)g.item, Count = g.count });
+                foreach (OutpostSave.Goods g in dto.manifest)
+                    if (ItemCatalog.IsDefined((Item)g.item)) em.GetBuffer<OutpostManifest>(e).Add(new OutpostManifest { Item = (Item)g.item, Count = g.count });
+                foreach (OutpostSave.Rule r in dto.rules)
+                    if (ItemCatalog.IsDefined((Item)r.item)) em.GetBuffer<OutpostRule>(e).Add(new OutpostRule { Item = (Item)r.item, Keep = r.keep, NoBring = r.noBring });
             }
         }
     }

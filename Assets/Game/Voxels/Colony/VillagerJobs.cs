@@ -38,6 +38,9 @@ namespace Hearth.Village
                 Visit(v);
                 return;
             }
+            // H2-1: a founder at the outpost's marker raises it (or waits there) before anything else.
+            if (TryOutpostFounder(v)) return;
+            if (LeavingAPost(v)) return;
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
             Carrying carried = Carried(v);
             ColonyRules rules = _rules;
@@ -121,6 +124,7 @@ namespace Hearth.Village
                 return;
             }
             if (carried.Count == 0 && TryPriority(v, villager)) return;
+            if (carried.Count == 0 && mayHaul && TryCartWork(v)) return; // H2-1: an outpost's cart standing here
             if (TryTakeLunch(v, needs)) return;
             if (TryTakeProfession(v)) return;
             if (TryUpgradeTool(v, carried, mayMine, mayChop)) return;
@@ -1608,6 +1612,9 @@ namespace Hearth.Village
                 case TaskKind.Sleep: DoSleep(v, task); break;
                 case TaskKind.Haul: DoHaul(v, task); break;
                 case TaskKind.Restock: DoRestock(v, task); break;
+                case TaskKind.LoadCart: DoLoadCart(v, task); break;
+                case TaskKind.UnloadCart: DoUnloadCart(v, task); break;
+                case TaskKind.RaiseMarker: DoRaiseMarker(v, task); break;
                 case TaskKind.TakeCart: DoTakeCart(v, task); break;
                 case TaskKind.TakeLunch: DoTakeLunch(v, task); break;
                 case TaskKind.Build:

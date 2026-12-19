@@ -12,6 +12,8 @@ namespace Hearth.Village
     {
         Village,
         Outpost,
+        /// <summary>An abandoned outpost (H2-1): its area is nobody's, no anchor keeps it.</summary>
+        Ruin,
     }
 
     /// <summary>
@@ -211,13 +213,35 @@ namespace Hearth.Village
             return Entity.Null;
         }
 
+        /// <summary>An abandoned outpost becomes a ruin (H2-1): its anchor goes, and what lies in
+        /// its area stays there belonging to nobody (no one's home is a ruin).</summary>
+        public static void MakeRuin(EntityManager em, Entity settlement)
+        {
+            if (!em.Exists(settlement) || !em.HasComponent<Settlement>(settlement)) return;
+            Settlement s = em.GetComponentData<Settlement>(settlement);
+            if (s.Kind != SettlementKind.Outpost) return;
+            StreamAnchors.Remove(em, settlement, AnchorKind.Outpost);
+            s.Kind = SettlementKind.Ruin;
+            em.SetComponentData(settlement, s);
+        }
+
+        /// <summary>A ruin back from a save: its area, no anchor.</summary>
+        static Entity Ruin(EntityManager em, int3 centre, int radius)
+        {
+            Entity e = em.CreateEntity(typeof(Settlement), typeof(ColonyStock));
+            em.SetName(e, "Ruin");
+            em.SetComponentData(e, new Settlement { Centre = centre, Radius = radius, Kind = SettlementKind.Ruin });
+            return e;
+        }
+
         /// <summary>An outpost settlement goes (abandoned, H2-1): its anchor goes with it. What
         /// lies in its area stays on the ground.</summary>
         public static void Remove(EntityManager em, Entity settlement)
         {
             if (!em.Exists(settlement) || !em.HasComponent<Settlement>(settlement)
                 || em.GetComponentData<Settlement>(settlement).Kind == SettlementKind.Village) return;
-            StreamAnchors.Remove(em, settlement, AnchorKind.Outpost);
+            if (em.GetComponentData<Settlement>(settlement).Kind == SettlementKind.Outpost)
+                StreamAnchors.Remove(em, settlement, AnchorKind.Outpost);
             em.DestroyEntity(settlement);
         }
 
@@ -253,7 +277,7 @@ namespace Hearth.Village
                 string village = VillageName.Of(em);
                 return string.IsNullOrEmpty(village) ? "Vila" : village;
             }
-            return "Posto";
+            return Outposts.NameOf(em, settlement);
         }
 
         // ------------------------------------------------------------------ save
@@ -311,7 +335,8 @@ namespace Hearth.Village
             for (int n = 0; n < saved.Count; n++)
             {
                 SettlementSave dto = saved[n];
-                Entity e = n == 0 ? village : Found(em, dto.centre.I);
+                Entity e = n == 0 ? village
+                    : (SettlementKind)dto.kind == SettlementKind.Ruin ? Ruin(em, dto.centre.I, dto.radius) : Found(em, dto.centre.I);
                 order.Add(e);
                 if (e == Entity.Null) continue;
                 var stock = new ColonyStock();

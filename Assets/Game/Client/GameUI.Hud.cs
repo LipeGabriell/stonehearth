@@ -787,6 +787,10 @@ namespace Hearth.Client
             _windowTitle.style.paddingTop = _windowTitle.style.paddingBottom = 0;
             _windowTitle.style.flexGrow = 1;
             header.Add(_windowTitle);
+            _windowExtra = Cozy.Row(0);
+            _windowExtra.style.alignItems = Align.Center;
+            _windowExtra.style.marginRight = 10;
+            header.Add(_windowExtra);
             Button close = Cozy.Btn("", () => CloseWindow(), Cozy.BtnKind.Secondary, "icons/x", iconTint: Cozy.Creme);
             close.style.width = close.style.height = 34;
             close.style.backgroundColor = Cozy.Moldura;
@@ -827,7 +831,7 @@ namespace Hearth.Client
             _hud.Add(_window);
         }
 
-        VisualElement _windowIcon, _windowFoot, _windowOverlay;
+        VisualElement _windowIcon, _windowFoot, _windowOverlay, _windowExtra;
 
         /// <summary>The icon on the window's title tab.</summary>
         void WindowIcon(string icon, Color? tint = null)
@@ -862,10 +866,11 @@ namespace Hearth.Client
             if (tab != "") _windowTab = tab;
             else if (changed) _windowTab = kind switch { "cidade" => "Geral", "oficina" => "Receitas", "moradores" => "Lista", _ => "" };
             _window.style.display = DisplayStyle.Flex;
-            _window.style.width = kind switch { "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "maquina" => 460, "armazem" => 520, "cercado" => 820, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "escada" => 360, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, _ => 900 };
+            _window.style.width = kind switch { "postos" => 1400, "fundar" => 900, "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "maquina" => 460, "armazem" => 520, "cercado" => 820, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "escada" => 360, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, _ => 900 };
             // The sheet shows everything at once (no scrolling): it takes the screen's height.
-            _window.style.left = kind == "obra" ? new Length(12) : Length.Percent(50);
-            _window.style.translate = new Translate(Length.Percent(kind == "obra" ? 0 : -50), 0);
+            // The founding window sits on the left: the marker's spot shows beside it in the world.
+            _window.style.left = kind == "obra" ? new Length(12) : kind == "fundar" ? new Length(40) : Length.Percent(50);
+            _window.style.translate = new Translate(Length.Percent(kind is "obra" or "fundar" ? 0 : -50), 0);
             _window.style.top = kind == "ficha" ? 10 : 40;
             _window.style.maxHeight = kind == "ficha" ? 792 : Length.Percent(86);
             if (changed) Sounds.Ui("open", 0.35f);
@@ -901,6 +906,7 @@ namespace Hearth.Client
             _windowBody.Clear();
             _windowTabs.Clear();
             _windowFoot.Clear();
+            _windowExtra.Clear();
             _windowOverlay.Clear();
             _windowOverlay.pickingMode = PickingMode.Ignore;
             _windowTitle.parent?.Q(TitleChips)?.RemoveFromHierarchy(); // the pen's chips (EXTRA-1)
@@ -965,6 +971,8 @@ namespace Hearth.Client
                 case "casa":
                     HouseWindow();
                     break;
+                case "postos": OutpostsWindow(); break;
+                case "fundar": FoundWindow(); break;
                 case "chao":
                     GroundItemWindow();
                     break;
@@ -2449,6 +2457,7 @@ namespace Hearth.Client
                 ToggleFollow(ColonyRenderSystem.Selected);
             if (KeyBindings.Pressed(GameAction.Diary)) OnCommand("diario");
             if (KeyBindings.Pressed(GameAction.Defense)) OnCommand("defesa");
+            if (KeyBindings.Pressed(GameAction.OutpostCamera)) CycleOutpostCamera();
             if (KeyBindings.Pressed(GameAction.Chop)) UseTool(Tool.Chop);
             if (KeyBindings.Pressed(GameAction.Mine)) UseTool(Tool.Mine);
             if (KeyBindings.Pressed(GameAction.Stockpile)) UseTool(Tool.Stockpile);

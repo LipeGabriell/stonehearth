@@ -72,5 +72,67 @@ namespace Hearth.Voxels.Tests
             Assert.Less(average, 10.0, "two places alive cost what forty villagers may");
             Assert.LessOrEqual(slow, 8, "only rare hitches");
         }
+
+        /// <summary>H2-1, acceptance 10: the same load with the outpost founded and living (its own
+        /// settlement, six residents cutting wood into its stock, the cart going to and fro).</summary>
+        [Test]
+        public void TwentyFourAtHome_AndAFoundedOutpostOfSixProducing_StayWithinTheFrameBudget()
+        {
+            using var w = new StreamWorld("StreamLoadOutpost");
+            EntityManager em = w.Em;
+            OutpostSystem posts = w.World.CreateSystemManaged<OutpostSystem>();
+            int2 home = w.Column(w.Banner.xz), far = w.Column(w.Far);
+            StreamAnchors.SetCamera(em, home, 6);
+            int y = TerrainGenerator.SurfaceHeight(w.Far.x, w.Far.y, w.Context) + 1;
+            Entity pile = ColonySetup.StartColony(em, w.Banner, 9, villagers: 24);
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Grain, 60);
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Log, 60);
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Bread, 60);
+            ColonySetup.MarkNearbyTrees(em, w.Banner, 20);
+            Entity post = Outposts.FoundForTests(em, new int3(w.Far.x, y, w.Far.y), null);
+            Assert.AreNotEqual(Entity.Null, post, "the outpost founded");
+            Entity place = em.GetComponentData<Outpost>(post).Place;
+            for (int i = 0; i < 200; i++) { w.Tick(); posts.Update(); }
+
+            VoxelReader reader = VoxelReader.Create(em);
+            Assert.IsTrue(Nav.TryStandNear(ref reader, w.Far, y, 8, out int3 pileAt));
+            Entity outpostPile = StockpileOps.Create(em, pileAt, new int2(4, 3));
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(outpostPile), Item.Grain, 40);
+            reader = VoxelReader.Create(em);
+            int placed = 0;
+            for (int i = 0; i < 12 && placed < 6; i++)
+            {
+                if (!Nav.TryStandNear(ref reader, w.Far + new int2(-3 + i % 4 * 2, 3 + i / 4 * 2), y, 6, out int3 feet)) continue;
+                Settlements.SetHome(em, ColonySetup.SpawnVillager(em, "Posto", feet, Profession.Worker, (uint)(20 + i)), place);
+                placed++;
+            }
+            Assert.AreEqual(6, placed, "six residents at the outpost");
+            ColonySetup.MarkNearbyTrees(em, pileAt, 20);
+            Colony.SetClock(em, new ColonyClock { FixedDeltaTime = 1f / 30f, TimeScale = 1f });
+
+            for (int i = 0; i < 90; i++) { w.Tick(); posts.Update(); }
+            var watch = new System.Diagnostics.Stopwatch();
+            double worst = 0;
+            int slow = 0;
+            const int frames = 1800;
+            for (int i = 0; i < frames; i++)
+            {
+                long before = watch.ElapsedTicks;
+                watch.Start();
+                w.Tick();
+                posts.Update();
+                watch.Stop();
+                double ms = (watch.ElapsedTicks - before) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                worst = System.Math.Max(worst, ms);
+                if (ms > 16.0) slow++;
+            }
+            double average = watch.Elapsed.TotalMilliseconds / frames;
+            Debug.Log($"[Stress] 24 at home and a founded outpost of 6 (cart {Outposts.CartStatus(em.GetComponentData<Outpost>(post))}): "
+                      + $"{average:0.00} ms a frame on average, worst {worst:0.0} ms, {slow} frames over 16 ms");
+            Assert.IsTrue(w.Anchors.IsDataOnly(far), "the outpost stays only data, far from the camera");
+            Assert.AreEqual(OutpostPhase.Founded, em.GetComponentData<Outpost>(post).Phase, "still living");
+            Assert.Less(average, 10.0, "an outpost alive costs what forty villagers may");
+            Assert.LessOrEqual(slow, 8, "only rare hitches");
+        }
     }
 }

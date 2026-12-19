@@ -10,184 +10,478 @@ using UnityEngine.UIElements;
 
 namespace Hearth.Client
 {
+    /// <summary>
+    /// H2-1: the outposts' windows, as chosen on the mockups (specs/mockups): "Postos" (version B:
+    /// a card per post, the chosen one's residents, supply rules and cart below) and "Fundar
+    /// posto" (version A: who goes and the cart's load side by side, the marker in the world
+    /// beside the window with what it meets).
+    /// </summary>
     public partial class GameUI
     {
-        string _outpostNotice;
-        int _outpostRegionIndex;
         Entity _outpostSelected;
+        string _outpostNotice;
+        bool _outpostSending, _outpostKeepEdit, _outpostNoBringEdit, _outpostAbandonAsked;
 
+        // ------------------------------------------------------------------ the town window's entry
+
+        /// <summary>In the town window: the outposts at a glance and the way to their window.</summary>
         VisualElement OutpostPanel()
         {
             EntityManager em = Em;
-            Entity colony = Colony.Ensure(em);
-            var panel = Section("Postos avançados");
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Outpost>());
-            using var posts = q.ToEntityArray(Allocator.Temp);
-            using var config = em.CreateEntityQuery(ComponentType.ReadOnly<VoxelWorldConfig>());
-            if (config.IsEmpty) return panel;
-
-            var regions = new List<int2>();
-            var choices = new List<string>();
-            if (em.HasBuffer<KnownRegion>(colony))
-            {
-                var occupied = new HashSet<int2>();
-                foreach (Entity post in posts) occupied.Add(Outposts.Region(em.GetComponentData<Outpost>(post)));
-                VoxelWorldConfig cfg = config.GetSingleton<VoxelWorldConfig>();
-                int2 size = cfg.WorldSizeInColumns * cfg.SubchunkSize.xz;
-                int2 home = em.HasComponent<ColonyBanner>(colony)
-                    ? Regions.Of(em.GetComponentData<ColonyBanner>(colony).Cell.xz) : new int2(-1);
-                var known = em.GetBuffer<KnownRegion>(colony, true);
-                foreach (KnownRegion record in known)
-                {
-                    int2 r = record.Region;
-                    if (r.Equals(home) || math.any(r < 0) || math.any(r * Regions.Size >= size) || occupied.Contains(r)) continue;
-                    regions.Add(r);
-                }
-                // Nearest candidates come first, so the first route can be short.
-                regions.Sort((a, b) => math.csum(math.abs(a - home)).CompareTo(math.csum(math.abs(b - home))));
-                foreach (int2 r in regions) choices.Add(RegionName(r));
-            }
-            if (_outpostNotice != null) panel.Add(Cozy.Txt(_outpostNotice, 12f, Cozy.Mel, wrap: true));
-            var actions = Cozy.Row(6f);
-            actions.style.flexWrap = Wrap.Wrap;
-            actions.Add(Cozy.Button("Mapa e expedições", () => SelectTab("Mapa"), Cozy.CreamDark, 11f));
-            if (choices.Count > 0)
-            {
-                _outpostRegionIndex = Mathf.Clamp(_outpostRegionIndex, 0, choices.Count - 1);
-                var pick = new DropdownField(choices, _outpostRegionIndex);
-                pick.RegisterValueChangedCallback(evt => _outpostRegionIndex = choices.IndexOf(evt.newValue));
-                actions.Add(pick);
-                actions.Add(Cozy.Button("Ver local", () =>
-                {
-                    if (Outposts.TrySite(Em, regions[_outpostRegionIndex], out int3 cell, out string why))
-                        ShowOutpostLocation(cell);
-                    else { _outpostNotice = why; RenderWindow(); }
-                }, Cozy.CreamDark, 11f));
-                actions.Add(Cozy.Button($"Fundar · {Outposts.BuildLogs} toras e 1 carrinho de mão", () =>
-                {
-                    if (Outposts.Found(Em, regions[_outpostRegionIndex], out Entity e, out string why))
-                    {
-                        _outpostSelected = e;
-                        _outpostNotice = null;
-                    }
-                    else _outpostNotice = why;
-                    RenderWindow();
-                }, Cozy.Sage, 11f));
-            }
-            else if (posts.Length == 0)
-                panel.Add(Cozy.Txt("Envie um cartógrafo para mapear uma região e fundar um posto mineiro.", 12f, Cozy.CremeSuave, wrap: true));
-            panel.Add(actions);
-
-            if (posts.Length == 0) return panel;
-            var tabs = Cozy.Row(6f);
-            tabs.style.flexWrap = Wrap.Wrap;
-            if (!em.Exists(_outpostSelected) || !em.HasComponent<Outpost>(_outpostSelected)) _outpostSelected = posts[0];
-            foreach (Entity e in posts)
-            {
-                Outpost p = em.GetComponentData<Outpost>(e);
-                tabs.Add(Cozy.Button((p.Satellite ? "Cidade " : "Posto ") + RegionName(Outposts.Region(p)),
-                    () => { _outpostSelected = e; _outpostNotice = null; RenderWindow(); },
-                    e == _outpostSelected ? Cozy.Sage : Cozy.CreamDark, 11f));
-            }
-            panel.Add(tabs);
-            RenderOutpost(panel, _outpostSelected);
+            var panel = Cozy.Section("Postos avançados", "icons/flag", extra: $"{Outposts.StandingCount(em)}/{OutpostRules.MostPosts}");
+            var row = Cozy.Row(6);
+            row.Add(Cozy.Btn("Postos", () => OpenWindow("postos"), Cozy.BtnKind.Secondary, "icons/flag", small: true));
+            panel.Add(row);
             return panel;
         }
 
-        static string RegionName(int2 region) => $"{region.x + 1}, {region.y + 1}";
+        // ------------------------------------------------------------------ Postos (B)
 
-        void RenderOutpost(VisualElement panel, Entity e)
+        /// <summary>Why no post can be founded now (null: one can).</summary>
+        string FoundBlocked(EntityManager em)
+        {
+            if (!em.HasComponent<ColonyBanner>(Colony.Ensure(em))) return "Finque o estandarte antes.";
+            if (Outposts.StandingCount(em) >= OutpostRules.MostPosts) return $"Limite de {OutpostRules.MostPosts} postos.";
+            return null;
+        }
+
+        void OutpostsWindow()
+        {
+            EntityManager em = Em;
+            _windowTitle.text = "Postos";
+            WindowIcon("icons/flag");
+            List<Entity> posts = Outposts.All(em);
+            posts.RemoveAll(e => em.GetComponentData<Outpost>(e).CartRetired && em.GetComponentData<Outpost>(e).Phase != OutpostPhase.Ruin);
+
+            Label count = Cozy.Count(Outposts.StandingCount(em), honey: false);
+            count.text = $"{Outposts.StandingCount(em)}/{OutpostRules.MostPosts}";
+            count.tooltip = $"Limite de {OutpostRules.MostPosts} postos";
+            _windowExtra.Add(count);
+            _windowExtra.Add(Cozy.Space(12));
+            string blocked = FoundBlocked(em);
+            Button found = Cozy.Btn("Fundar posto", StartFounding, Cozy.BtnKind.Primary, "icons/flag");
+            found.SetEnabled(blocked == null);
+            if (blocked != null) { found.style.opacity = 0.5f; found.tooltip = blocked; }
+            _windowExtra.Add(found);
+
+            if (_outpostNotice != null) Add(Cozy.Chip(_outpostNotice, Cozy.ChipKind.Bad));
+            if (posts.Count == 0)
+            {
+                Add(Cozy.Txt("Nenhum posto. Mapeie uma região com o cartógrafo e funde o primeiro.", 13f, Cozy.CremeSuave, wrap: true));
+                return;
+            }
+            if (!posts.Contains(_outpostSelected)) _outpostSelected = posts[0];
+
+            var cards = Cozy.Row(12);
+            cards.style.marginBottom = 14;
+            foreach (Entity e in posts) cards.Add(OutpostCard(e));
+            Add(cards);
+
+            Entity post = _outpostSelected;
+            Outpost p = em.GetComponentData<Outpost>(post);
+            var columns = Cozy.Row(16);
+            columns.style.alignItems = Align.FlexStart;
+            VisualElement Column()
+            {
+                var c = Cozy.Column();
+                c.style.flexGrow = 1;
+                c.style.flexBasis = 0;
+                columns.Add(c);
+                return c;
+            }
+            ResidentsColumn(Column(), post, p);
+            SupplyColumn(Column(), post, p);
+            CartColumn(Column(), post, p);
+            Add(columns);
+        }
+
+        /// <summary>A card: name, state, faces, food in days and the cart, the chosen one bracketed.</summary>
+        VisualElement OutpostCard(Entity e)
         {
             EntityManager em = Em;
             Outpost p = em.GetComponentData<Outpost>(e);
-            var crew = em.GetBuffer<OutpostCrew>(e, true);
-            int count = crew.Length, capacity = p.Satellite ? 6 : 4;
-            var (row, left, right) = Columns();
-            var supply = Section(p.Satellite ? "Cidade satélite" : "Posto mineiro", "Estoque, extração e rota deste assentamento.");
-            string status = p.AmbushUntil > 0 ? "Emboscada! Aproxime um combatente da carroça."
-                : p.Contested ? "Patrulha orc: transporte suspenso"
-                : p.RouteBlocked ? "Sem rota. Abra uma passagem seca com degraus de até 1 voxel."
-                : p.Trip == 1 ? "Carroça a caminho do posto"
-                : p.Trip == 2 ? "Carroça voltando à vila" : "Carroça na vila";
-            supply.Add(Cozy.Txt(status, 12f, p.Contested || p.RouteBlocked || p.AmbushUntil > 0 ? Cozy.Telha : Cozy.Creme, wrap: true));
-            supply.Add(Line("Escolta", em.Exists(p.Escort) ? em.GetComponentData<Villager>(p.Escort).Name.ToString() : "Sem escolta"));
-            if (p.LostCargo > 0) supply.Add(Line("Itens saqueados", p.LostCargo.ToString(), Cozy.Telha));
-            supply.Add(Line("Rações", p.Food.ToString(), p.Food == 0 ? Cozy.Telha : Cozy.Creme));
-            supply.Add(Line("Picaretas", p.Tools.ToString(), p.Tools == 0 ? Cozy.Telha : Cozy.Creme));
-            if (p.CargoFood + p.CargoTools > 0)
-                supply.Add(Line("Suprimentos em trânsito", $"{p.CargoFood} rações · {p.CargoTools} picaretas"));
-            foreach (OutpostGoods g in em.GetBuffer<OutpostGoods>(e, true))
-                if (g.Stored + g.Cargo > 0)
-                    supply.Add(Line(ItemCatalog.Name(g.Item), $"{g.Stored} no posto · {g.Cargo} na carroça"));
-            supply.Add(Line("Entregas à vila", $"{p.Deliveries} viagens · {p.Delivered} recursos"));
-            if (p.DepositEmpty) supply.Add(Cozy.Txt("Jazida esgotada.", 12f, Cozy.Telha));
-            supply.Add(Cozy.Button("Ir ao posto", () => ShowOutpostLocation(p.Site), Cozy.CreamDark, 11f));
-            if (p.AmbushUntil > 0) supply.Add(RescueCart(p.CartCell));
-            if (p.Trip != 0) supply.Add(Cozy.Button("Ver carroça", () => ShowOutpostLocation(p.CartCell), Cozy.CreamDark, 11f));
-            if (!p.Satellite)
+            bool chosen = e == _outpostSelected;
+            var card = Cozy.Column();
+            // A third of the row each (room for the three posts), as on the mockup.
+            card.style.width = Length.Percent(32);
+            card.style.flexShrink = 0;
+            card.style.minHeight = 120;
+            card.style.paddingLeft = card.style.paddingRight = 14;
+            card.style.paddingTop = card.style.paddingBottom = 10;
+            card.style.backgroundColor = Cozy.Fundo;
+            Cozy.Border(card, chosen ? Cozy.Mel : Cozy.Moldura, chosen ? 3f : 2f);
+            if (chosen) Cozy.Brackets(card);
+            card.RegisterCallback<ClickEvent>(_ =>
             {
-                string blocked = Outposts.CharterBlocked(em, e);
-                if (blocked != null) supply.Add(Cozy.Txt(blocked, 11f, Cozy.CremeSuave, wrap: true));
-                Button charter = Cozy.Button("Fundar cidade satélite", () =>
-                {
-                    Outposts.Charter(Em, e, out _outpostNotice);
-                    RenderWindow();
-                }, Cozy.Sage, 11f);
-                charter.SetEnabled(blocked == null);
-                supply.Add(charter);
-            }
-            left.Add(supply);
+                if (_outpostSelected == e) return;
+                _outpostSelected = e;
+                _outpostSending = _outpostKeepEdit = _outpostNoBringEdit = _outpostAbandonAsked = false;
+                _outpostNotice = null;
+                Sounds.Ui("select", 0.3f);
+                RenderWindow();
+            });
 
-            var roster = Section($"Equipe fixa · {count}/{capacity}");
-            roster.Add(Cozy.Txt("Com a carroça na vila, escolha um combatente da equipe para proteger a carga.", 11f, Cozy.CremeSuave, wrap: true));
-            foreach (OutpostCrew member in crew)
+            var head = Cozy.Row(8);
+            head.Add(Cozy.Icon("icons/flag", Cozy.Mel, 22f));
+            head.Add(Cozy.Heading(Outposts.Name(em, e), 16f, Cozy.Creme));
+            head.Add(Cozy.Grow());
+            (string state, Cozy.ChipKind kind) = p.Phase switch
             {
-                Entity v = member.Villager;
-                if (!em.Exists(v)) continue;
+                OutpostPhase.Loading or OutpostPhase.Travelling => ("fundando", Cozy.ChipKind.Honey),
+                OutpostPhase.Ruin => ("ruína", Cozy.ChipKind.Plain),
+                OutpostPhase.Lost => ("desfeito", Cozy.ChipKind.Plain),
+                _ when p.Hungry || (p.Place != Entity.Null && Settlements.Stock(em, p.Place).Food == 0) => ("falta comida", Cozy.ChipKind.Alarm),
+                _ => ((string)null, Cozy.ChipKind.Plain),
+            };
+            if (state != null) head.Add(Cozy.Chip(state, kind));
+            card.Add(head);
+
+            var people = Cozy.Row(6);
+            people.style.marginTop = 8;
+            List<Entity> faces = p.Phase == OutpostPhase.Founded ? Outposts.Residents(em, e) : Founders(e);
+            foreach (Entity v in faces)
+            {
                 Villager villager = em.GetComponentData<Villager>(v);
-                var person = Cozy.Row(6f);
-                bool mayor = p.Mayor == v;
-                person.Add(Cozy.Txt(villager.Name.ToString() + (mayor ? " · Prefeitura" : ""), 12f, Cozy.Creme));
-                if (p.Satellite && !mayor)
-                    person.Add(Cozy.Button("Nomear", () => { Outposts.Appoint(Em, e, v); RenderWindow(); }, Cozy.CreamDark, 10f));
-                person.style.flexWrap = Wrap.Wrap;
-                if (p.Trip == 0 && Outposts.CanEscort(em, e, v))
-                    person.Add(Cozy.Button(p.Escort == v ? "Retirar escolta" : "Escoltar", () =>
-                    {
-                        Outposts.SetEscort(Em, e, p.Escort == v ? Entity.Null : v);
-                        RenderWindow();
-                    }, Cozy.Sage, 10f));
-                if (p.Escort != v || p.Trip == 0)
-                    person.Add(Cozy.Button("Chamar de volta", () => { Outposts.Recall(Em, e, v); RenderWindow(); }, Cozy.CreamDark, 10f));
-                roster.Add(person);
+                VisualElement face = Portraits.Element(villager.VisualLook, villager.Profession, 26f);
+                face.tooltip = $"{villager.Name} · {Professions.Name(villager.Profession)}";
+                people.Add(face);
             }
-            if (count < capacity)
+            people.Add(Cozy.Grow());
+            if (p.Phase == OutpostPhase.Founded)
             {
-                using var query = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>());
-                using var villagers = query.ToEntityArray(Allocator.Temp);
-                var names = new List<string>();
-                var workers = new List<Entity>();
-                foreach (Entity v in villagers)
-                {
-                    if (!Outposts.CanAssign(em, v)) continue;
-                    Villager villager = em.GetComponentData<Villager>(v);
-                    names.Add($"{villager.Name} · {Professions.Name(villager.Profession)}");
-                    workers.Add(v);
-                }
-                if (workers.Count > 0)
-                {
-                    var worker = new DropdownField(names, 0);
-                    roster.Add(worker);
-                    roster.Add(Cozy.Button("Designar morador", () =>
-                    {
-                        if (worker.index >= 0 && worker.index < workers.Count) Outposts.Assign(Em, e, workers[worker.index]);
-                        RenderWindow();
-                    }, Cozy.Sage, 11f));
-                }
-                else roster.Add(Cozy.Txt("Nenhum morador disponível.", 11f, Cozy.CremeSuave));
+                float days = Outposts.FoodDays(em, e);
+                VisualElement food = Cozy.Chip($"{days:0.0} dias".Replace('.', ','), days < 1f ? Cozy.ChipKind.Alarm : Cozy.ChipKind.Good, "icons/apple");
+                food.tooltip = "Comida no posto ÷ moradores ÷ consumo";
+                people.Add(food);
             }
-            right.Add(roster);
-            panel.Add(row);
+            card.Add(people);
+
+            var cart = Cozy.Row(8);
+            cart.style.marginTop = 8;
+            cart.Add(Cozy.Icon("icons/pouch", Cozy.CremeSuave, 16f));
+            string line = CartLine(e, p, out bool alert);
+            VisualElement status = Cozy.Chip(line, alert ? Cozy.ChipKind.Honey : Cozy.ChipKind.Info);
+            status.style.flexGrow = 1;
+            cart.Add(status);
+            card.Add(cart);
+            return card;
+        }
+
+        List<Entity> Founders(Entity e)
+        {
+            var list = new List<Entity>();
+            foreach (OutpostFounder f in Em.GetBuffer<OutpostFounder>(e, true))
+                if (Em.Exists(f.Villager) && Em.HasComponent<Villager>(f.Villager)) list.Add(f.Villager);
+            return list;
+        }
+
+        /// <summary>The cart's line on a card: its state and load, or the founding group on its way.</summary>
+        string CartLine(Entity e, in Outpost p, out bool alert)
+        {
+            EntityManager em = Em;
+            alert = p.AmbushUntil > 0 || p.RouteBlocked || p.SiteBlocked;
+            if (p.Phase == OutpostPhase.Loading) return "o grupo carrega a carroça na vila";
+            if (p.Phase == OutpostPhase.Travelling)
+            {
+                alert = true;
+                if (p.SiteBlocked) return "o lugar do marco está ocupado";
+                foreach (Entity v in Founders(e))
+                    if (Travel.InGroup(em, v, out Entity group, out TravelGroup t) && !t.Homeward)
+                    {
+                        int last = em.GetBuffer<TravelStep>(group).Length - 1;
+                        float hours = math.max(0f, last - t.Progress) / math.max(0.1f, t.Speed) / (WorldTime.DayLength / 24f);
+                        return $"grupo fundador a caminho · chega em {math.max(1, (int)math.round(hours))} h";
+                    }
+                return "erguendo o marco";
+            }
+            int stacks = 0;
+            foreach (OutpostCargo c in em.GetBuffer<OutpostCargo>(e, true)) stacks += Outposts.Stacks(c.Count);
+            string state = Outposts.CartStatus(p);
+            return stacks > 0 ? $"{state} · {stacks} {(stacks == 1 ? "pilha" : "pilhas")}" : state;
+        }
+
+        void ResidentsColumn(VisualElement column, Entity post, in Outpost p)
+        {
+            EntityManager em = Em;
+            bool founded = p.Phase == OutpostPhase.Founded;
+            List<Entity> residents = founded ? Outposts.Residents(em, post) : Founders(post);
+            column.Add(Cozy.SectionHead(founded ? "Moradores" : "Grupo fundador", "icons/people", extra: founded ? $"{Outposts.Headcount(em, post)}/{OutpostRules.MostResidents}" : null));
+            var list = Cozy.Inset();
+            for (int i = 0; i < residents.Count; i++)
+            {
+                Entity v = residents[i];
+                Villager villager = em.GetComponentData<Villager>(v);
+                var row = Cozy.ListRow(i == 0, 48);
+                row.Add(Portraits.Element(villager.VisualLook, villager.Profession, 30f));
+                row.Add(Cozy.Space(10));
+                row.Add(Cozy.Txt(villager.Name.ToString(), 14f));
+                row.Add(Cozy.Grow());
+                VisualElement trade = Cozy.ProfessionIcon(villager.Profession, 16f);
+                trade.style.marginRight = 4;
+                row.Add(trade);
+                row.Add(Cozy.Txt(Professions.Name(villager.Profession), 12f, Cozy.CremeSuave));
+                if (founded)
+                {
+                    row.Add(Cozy.Space(10));
+                    string why = Outposts.RecallBlocked(em, post, v);
+                    Entity who = v;
+                    Button back = Cozy.Btn("Chamar de volta", () =>
+                    {
+                        if (!Outposts.Recall(Em, post, who, out string fail)) _outpostNotice = fail;
+                        RenderWindow();
+                    }, Cozy.BtnKind.Secondary, small: true);
+                    back.tooltip = why ?? "Volta andando para a vila";
+                    back.SetEnabled(why == null);
+                    if (why != null) back.style.opacity = 0.5f;
+                    row.Add(back);
+                }
+                else if (em.HasComponent<OnJourney>(v)) row.Add(Cozy.Chip("em viagem", Cozy.ChipKind.Info));
+                list.Add(row);
+            }
+            // Those on their way in or out.
+            foreach (OutpostTraveller t in em.GetBuffer<OutpostTraveller>(post, true))
+            {
+                if (!em.Exists(t.Villager) || !em.HasComponent<Villager>(t.Villager)) continue;
+                Villager villager = em.GetComponentData<Villager>(t.Villager);
+                var row = Cozy.ListRow(list.childCount == 0, 40);
+                row.Add(Portraits.Element(villager.VisualLook, villager.Profession, 24f));
+                row.Add(Cozy.Space(10));
+                row.Add(Cozy.Txt(villager.Name.ToString(), 13f, Cozy.CremeSuave));
+                row.Add(Cozy.Grow());
+                row.Add(Cozy.Chip(t.ToPost ? "a caminho" : "voltando", Cozy.ChipKind.Info));
+                list.Add(row);
+            }
+            if (list.childCount > 0) column.Add(list);
+            if (!founded) return;
+
+            var send = Cozy.Btn("Mandar morador", () => { _outpostSending = !_outpostSending; RenderWindow(); },
+                _outpostSending ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, "icons/person");
+            send.style.alignSelf = Align.FlexStart;
+            send.style.marginTop = 10;
+            if (Outposts.Headcount(em, post) >= OutpostRules.MostResidents) { send.SetEnabled(false); send.style.opacity = 0.5f; send.tooltip = $"No máximo {OutpostRules.MostResidents} moradores"; }
+            column.Add(send);
+            if (!_outpostSending) return;
+            var pick = Cozy.Inset();
+            pick.style.marginTop = 6;
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>());
+            using var all = q.ToEntityArray(Allocator.Temp);
+            var candidates = new List<Entity>();
+            foreach (Entity v in all) if (Outposts.SendBlocked(em, post, v) == null) candidates.Add(v);
+            candidates.Sort((a, b) => em.GetComponentData<Villager>(a).Id.CompareTo(em.GetComponentData<Villager>(b).Id));
+            foreach (Entity v in candidates)
+            {
+                Villager villager = em.GetComponentData<Villager>(v);
+                var row = Cozy.ListRow(pick.childCount == 0, 40);
+                row.Add(Portraits.Element(villager.VisualLook, villager.Profession, 24f));
+                row.Add(Cozy.Space(10));
+                row.Add(Cozy.Txt(villager.Name.ToString(), 13f));
+                row.Add(Cozy.Grow());
+                row.Add(Cozy.Txt(Professions.Name(villager.Profession), 12f, Cozy.CremeSuave));
+                row.Add(Cozy.Space(8));
+                Entity who = v;
+                row.Add(Cozy.Btn("Mandar", () =>
+                {
+                    if (!Outposts.Send(Em, post, who, out string why)) _outpostNotice = why;
+                    else _outpostSending = false;
+                    RenderWindow();
+                }, Cozy.BtnKind.Primary, small: true));
+                pick.Add(row);
+            }
+            if (candidates.Count == 0) pick.Add(Cozy.Txt("Ninguém da vila pode ir agora.", 12f, Cozy.CremeSuave));
+            column.Add(pick);
+        }
+
+        void SupplyColumn(VisualElement column, Entity post, in Outpost p)
+        {
+            EntityManager em = Em;
+            column.Add(Cozy.SectionHead("Suprimento", "icons/pouch"));
+            if (p.Phase != OutpostPhase.Founded)
+            {
+                column.Add(Cozy.Txt(p.Phase == OutpostPhase.Ruin ? "Abandonado." : "Depois de fundado.", 12f, Cozy.CremeSuave));
+                return;
+            }
+            var list = Cozy.Inset();
+            VisualElement Row(string icon, Item? item, string label)
+            {
+                var row = Cozy.ListRow(list.childCount == 0, 44);
+                row.Add(item.HasValue ? Cozy.ItemIcon(item.Value, 20f) : Cozy.Icon(icon, Cozy.Mel, 20f));
+                row.Add(Cozy.Space(10));
+                row.Add(Cozy.Txt(label, 14f));
+                row.Add(Cozy.Grow());
+                list.Add(row);
+                return row;
+            }
+            VisualElement food = Row(null, Item.Bread, "Levar comida até");
+            int per = p.FoodPerResident;
+            food.Add(Cozy.Btn("−", () => { Outposts.SetFoodPerResident(Em, post, per - 1); RenderWindow(); }, Cozy.BtnKind.Secondary, small: true));
+            Label n = Cozy.Txt(per.ToString(), 15f);
+            n.style.minWidth = 30;
+            n.style.unityTextAlign = TextAnchor.MiddleCenter;
+            food.Add(n);
+            food.Add(Cozy.Btn("+", () => { Outposts.SetFoodPerResident(Em, post, per + 1); RenderWindow(); }, Cozy.BtnKind.Secondary, small: true));
+            food.Add(Cozy.Space(8));
+            food.Add(Cozy.Txt("por morador", 13f, Cozy.CremeSuave));
+
+            bool pick = p.BringPickaxe, axe = p.BringAxe;
+            VisualElement picks = Row(null, Item.Pickaxe, "Levar picareta se faltar");
+            VisualElement s1 = Cozy.Switch(pick, () => { Outposts.SetTool(Em, post, Item.Pickaxe, !pick); RenderWindow(); });
+            s1.tooltip = $"Uma quando o posto tem menos de {OutpostRules.ToolsKept}";
+            picks.Add(s1);
+            VisualElement axes = Row(null, Item.Axe, "Levar machado se faltar");
+            VisualElement s2 = Cozy.Switch(axe, () => { Outposts.SetTool(Em, post, Item.Axe, !axe); RenderWindow(); });
+            s2.tooltip = $"Um quando o posto tem menos de {OutpostRules.ToolsKept}";
+            axes.Add(s2);
+
+            var rules = new List<OutpostRule>();
+            foreach (OutpostRule r in em.GetBuffer<OutpostRule>(post, true)) rules.Add(r);
+            VisualElement keep = Row("icons/pouch", null, "Manter no posto");
+            foreach (OutpostRule r in rules)
+            {
+                if (r.Keep <= 0) continue;
+                VisualElement icon = Cozy.ItemIcon(r.Item, 16f);
+                icon.tooltip = ItemCatalog.Name(r.Item);
+                keep.Add(icon);
+                keep.Add(Cozy.Txt(r.Keep.ToString(), 13f));
+                keep.Add(Cozy.Space(8));
+            }
+            keep.Add(Cozy.Btn("Mudar", () => { _outpostKeepEdit = !_outpostKeepEdit; RenderWindow(); }, _outpostKeepEdit ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, small: true));
+            if (_outpostKeepEdit) list.Add(ItemPicker(post, keepList: true));
+
+            VisualElement stay = Row("icons/cadeado", null, "Não trazer");
+            foreach (OutpostRule r in rules)
+            {
+                if (!r.NoBring) continue;
+                VisualElement icon = Cozy.ItemIcon(r.Item, 16f);
+                icon.tooltip = ItemCatalog.Name(r.Item);
+                stay.Add(icon);
+                stay.Add(Cozy.Space(4));
+            }
+            stay.Add(Cozy.Btn("Mudar", () => { _outpostNoBringEdit = !_outpostNoBringEdit; RenderWindow(); }, _outpostNoBringEdit ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, small: true));
+            if (_outpostNoBringEdit) list.Add(ItemPicker(post, keepList: false));
+            column.Add(list);
+        }
+
+        /// <summary>The items in either stock, to keep N of at the post or to leave there.</summary>
+        VisualElement ItemPicker(Entity post, bool keepList)
+        {
+            EntityManager em = Em;
+            Outpost p = em.GetComponentData<Outpost>(post);
+            ColonyStock village = Settlements.Stock(em, Settlements.Village(em));
+            ColonyStock here = Settlements.Stock(em, p.Place);
+            var box = Cozy.Column();
+            box.style.paddingLeft = 40;
+            box.style.paddingRight = 12;
+            box.style.paddingBottom = 6;
+            for (int i = 0; i < ColonyStock.ItemCount; i++)
+            {
+                Item item = (Item)i;
+                OutpostRule rule = Outposts.RuleFor(em, post, item);
+                if (village.Get(item) + here.Get(item) <= 0 && rule.Keep == 0 && !rule.NoBring) continue;
+                if (!keepList && (ItemCatalog.IsFood(item) || OutpostRules.IsTool(item))) continue; // they stay anyway
+                var row = Cozy.Row(6);
+                row.style.minHeight = 30;
+                row.Add(Cozy.ItemIcon(item, 18f));
+                row.Add(Cozy.Txt(ItemCatalog.Name(item), 12f));
+                row.Add(Cozy.Grow());
+                if (keepList)
+                {
+                    int keep = rule.Keep;
+                    bool noBring = rule.NoBring;
+                    row.Add(Cozy.Btn("−", () => { Outposts.SetRule(Em, post, item, keep - 1, noBring); RenderWindow(); }, Cozy.BtnKind.Secondary, small: true));
+                    Label n = Cozy.Txt(keep.ToString(), 13f);
+                    n.style.minWidth = 26;
+                    n.style.unityTextAlign = TextAnchor.MiddleCenter;
+                    row.Add(n);
+                    row.Add(Cozy.Btn("+", () => { Outposts.SetRule(Em, post, item, keep + 1, noBring); RenderWindow(); }, Cozy.BtnKind.Secondary, small: true));
+                }
+                else
+                {
+                    int keep = rule.Keep;
+                    bool noBring = rule.NoBring;
+                    row.Add(Cozy.Switch(noBring, () => { Outposts.SetRule(Em, post, item, keep, !noBring); RenderWindow(); }));
+                }
+                box.Add(row);
+            }
+            return box;
+        }
+
+        void CartColumn(VisualElement column, Entity post, in Outpost p)
+        {
+            EntityManager em = Em;
+            column.Add(Cozy.SectionHead("Carroça", "icons/pouch"));
+            if (!p.CartRetired)
+            {
+                var state = Cozy.Row(8);
+                state.Add(Cozy.Chip(CartLine(post, p, out bool alert), alert ? Cozy.ChipKind.Honey : Cozy.ChipKind.Info));
+                float fill;
+                if (p.Leg == CartLeg.Going)
+                {
+                    int last = em.GetBuffer<OutpostRoad>(post).Length - 1;
+                    fill = last > 0 ? p.Progress / last : 0f;
+                }
+                else
+                {
+                    int stacks = 0;
+                    foreach (OutpostCargo c in em.GetBuffer<OutpostCargo>(post, true)) stacks += Outposts.Stacks(c.Count);
+                    fill = stacks / (float)OutpostRules.CartStacks;
+                }
+                VisualElement bar = Cozy.Meter(fill, Cozy.Mel, 12f);
+                bar.tooltip = p.Leg == CartLeg.Going ? "Viagem" : $"Carga, de {OutpostRules.CartStacks} pilhas";
+                state.Add(bar);
+                int3 at = p.CartCell;
+                Button look = Cozy.Btn("", () => ShowOutpostLocation(at), Cozy.BtnKind.Secondary, "icons/olho", small: true);
+                look.tooltip = "Ver a carroça";
+                state.Add(look);
+                column.Add(state);
+                var load = Cozy.Row(6);
+                load.style.marginTop = 8;
+                load.style.flexWrap = Wrap.Wrap;
+                foreach (OutpostCargo c in em.GetBuffer<OutpostCargo>(post, true))
+                {
+                    VisualElement icon = Cozy.ItemIcon(c.Item, 16f);
+                    icon.tooltip = ItemCatalog.Name(c.Item);
+                    load.Add(icon);
+                    load.Add(Cozy.Txt(c.Count.ToString(), 13f));
+                    load.Add(Cozy.Space(6));
+                }
+                if (load.childCount > 0) column.Add(load);
+                if (p.AmbushUntil > 0) column.Add(RescueCart(p.CartCell));
+                if (p.LostCargo > 0) column.Add(Cozy.Chip($"{p.LostCargo} itens saqueados", Cozy.ChipKind.Bad));
+            }
+
+            var actions = Cozy.Row(8);
+            actions.style.marginTop = 14;
+            int3 site = p.Site;
+            Button go = Cozy.Btn("Ir até lá", () => ShowOutpostLocation(site), Cozy.BtnKind.Secondary, "icons/olho");
+            go.Add(Cozy.Space(6));
+            go.Add(Cozy.Key(KeyBindings.Label(GameAction.OutpostCamera)));
+            actions.Add(go);
+            if (p.Phase == OutpostPhase.Travelling && p.SiteBlocked)
+            {
+                Entity moving = post;
+                actions.Add(Cozy.Btn("Outro ponto", () =>
+                {
+                    CloseWindow();
+                    ToolController.Instance?.BeginMarker(moving);
+                }, Cozy.BtnKind.Primary));
+            }
+            if (Outposts.Standing(p))
+            {
+                string label = p.Phase == OutpostPhase.Founded ? "Abandonar posto" : "Mandar voltar";
+                Button abandon = Cozy.Btn(_outpostAbandonAsked ? "Confirmar: " + label.ToLowerInvariant() : label, () =>
+                {
+                    if (!_outpostAbandonAsked) { _outpostAbandonAsked = true; RenderWindow(); return; }
+                    _outpostAbandonAsked = false;
+                    Outposts.Abandon(Em, post);
+                    RenderWindow();
+                }, Cozy.BtnKind.Alarm);
+                abandon.tooltip = p.Phase == OutpostPhase.Founded ? "Os moradores voltam andando; as construções ficam" : "O grupo volta para a vila";
+                actions.Add(abandon);
+            }
+            if (p.Phase == OutpostPhase.Lost && !p.CartRetired && !(p.Leg == CartLeg.Going && p.CartAt == CartEnd.Village))
+                actions.Add(Cozy.Btn("Trazer a carroça", () => { Outposts.CartHome(Em, post); RenderWindow(); }, Cozy.BtnKind.Primary));
+            actions.style.flexWrap = Wrap.Wrap;
+            column.Add(actions);
         }
 
         Button RescueCart(int3 cell) => Cozy.Button("Enviar ajuda", () =>
@@ -206,6 +500,271 @@ namespace Hearth.Client
             Rig?.ToSurface();
             Rig?.MoveTo(new Vector3(cell.x + 0.5f, cell.y, cell.z + 0.5f));
             CloseWindow();
+        }
+
+        int _cameraPost = -1;
+
+        /// <summary>The shortcut: the camera from the village to each outpost in turn, and back.</summary>
+        void CycleOutpostCamera()
+        {
+            EntityManager em = Em;
+            var stops = new List<int3>();
+            if (em.HasComponent<ColonyBanner>(Colony.Ensure(em))) stops.Add(em.GetComponentData<ColonyBanner>(Colony.Ensure(em)).Cell);
+            foreach (Entity e in Outposts.All(em))
+            {
+                Outpost p = em.GetComponentData<Outpost>(e);
+                if (p.Phase == OutpostPhase.Founded) stops.Add(p.Site);
+            }
+            if (stops.Count < 2) return;
+            _cameraPost = (_cameraPost + 1) % stops.Count;
+            Rig?.ToSurface();
+            Rig?.MoveTo(new Vector3(stops[_cameraPost].x + 0.5f, stops[_cameraPost].y, stops[_cameraPost].z + 0.5f));
+        }
+
+        // ------------------------------------------------------------------ Fundar posto (A)
+
+        int3? _foundSite;
+        readonly List<Entity> _foundGroup = new List<Entity>();
+        readonly Dictionary<Item, int> _foundLoad = new Dictionary<Item, int>();
+
+        /// <summary>Fundar posto: the marker in hand (the tool), then the window once it is down.</summary>
+        void StartFounding()
+        {
+            _outpostNotice = null;
+            CloseWindow();
+            ToolController.Instance?.BeginMarker(Entity.Null);
+        }
+
+        /// <summary>The marker went down on a good spot: choose who goes and what they take.</summary>
+        public void FoundAt(int3 site)
+        {
+            _foundSite = site;
+            _foundGroup.Clear();
+            _foundLoad.Clear();
+            _foundLoad[Item.Log] = OutpostRules.FoundingLogs;
+            Rig?.MoveTo(new Vector3(site.x + 0.5f, site.y, site.z + 0.5f));
+            OpenWindow("fundar");
+        }
+
+        /// <summary>The items offered for the cart: logs, the foods the village has, then tools and the rest worth taking.</summary>
+        List<Item> LoadChoices(in ColonyStock stock)
+        {
+            var items = new List<Item> { Item.Log };
+            foreach (Item food in ItemCatalog.Foods) if (stock.Get(food) > 0) items.Add(food);
+            foreach (Item item in new[] { Item.Bed, Item.Pickaxe, Item.Axe, Item.Hoe, Item.Stone, Item.Grain, Item.Chest, Item.Wheelbarrow })
+                if (stock.Get(item) > 0 || (_foundLoad.TryGetValue(item, out int n) && n > 0)) items.Add(item);
+            return items;
+        }
+
+        void FoundWindow()
+        {
+            EntityManager em = Em;
+            _windowTitle.text = "Fundar posto";
+            WindowIcon("icons/flag");
+            if (!_foundSite.HasValue) { CloseWindow(); return; }
+            Entity village = Settlements.Village(em);
+            ColonyStock stock = Settlements.Stock(em, village);
+            _foundGroup.RemoveAll(v => !em.Exists(v) || !Outposts.CanSend(em, v));
+
+            var columns = Cozy.Row(16);
+            columns.style.alignItems = Align.FlexStart;
+
+            // Who goes.
+            var who = Cozy.Column();
+            who.style.flexGrow = 1;
+            who.style.flexBasis = 0;
+            who.Add(Cozy.SectionHead("Quem vai", "icons/people", extra: $"{_foundGroup.Count} · de {OutpostRules.FewestFounders} a {OutpostRules.MostFounders}"));
+            var people = Cozy.Inset();
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>()))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+            {
+                var list = new List<Entity>();
+                foreach (Entity v in all) if (Outposts.CanSend(em, v) && Settlements.HomeOf(em, v) == village) list.Add(v);
+                list.Sort((a, b) => em.GetComponentData<Villager>(a).Id.CompareTo(em.GetComponentData<Villager>(b).Id));
+                foreach (Entity v in list)
+                {
+                    Villager villager = em.GetComponentData<Villager>(v);
+                    bool on = _foundGroup.Contains(v);
+                    var row = Cozy.ListRow(people.childCount == 0, 44);
+                    var box = new VisualElement();
+                    box.style.width = box.style.height = 22;
+                    box.style.backgroundColor = on ? Cozy.Mel : Cozy.Creme;
+                    Cozy.Border(box, Cozy.Moldura, 2f);
+                    box.style.alignItems = Align.Center;
+                    box.style.justifyContent = Justify.Center;
+                    if (on) box.Add(Cozy.Icon("icons/check", Cozy.Tinta, 14f));
+                    row.Add(box);
+                    row.Add(Cozy.Space(10));
+                    row.Add(Portraits.Element(villager.VisualLook, villager.Profession, 28f));
+                    row.Add(Cozy.Space(10));
+                    row.Add(Cozy.Txt(villager.Name.ToString(), 14f));
+                    row.Add(Cozy.Grow());
+                    VisualElement trade = Cozy.ProfessionIcon(villager.Profession, 16f);
+                    trade.style.marginRight = 4;
+                    row.Add(trade);
+                    row.Add(Cozy.Txt(Professions.Name(villager.Profession), 12f, Cozy.CremeSuave));
+                    Entity person = v;
+                    row.RegisterCallback<ClickEvent>(_ =>
+                    {
+                        if (_foundGroup.Contains(person)) _foundGroup.Remove(person);
+                        else if (_foundGroup.Count < OutpostRules.MostFounders) _foundGroup.Add(person);
+                        Sounds.Ui("click", 0.3f);
+                        RenderWindow();
+                    });
+                    people.Add(row);
+                }
+            }
+            who.Add(people);
+            columns.Add(who);
+
+            // The cart's load.
+            var cargo = Cozy.Column();
+            cargo.style.flexGrow = 1;
+            cargo.style.flexBasis = 0;
+            var load = new List<(Item Item, int Count)>();
+            foreach (var pair in _foundLoad) if (pair.Value > 0) load.Add((pair.Key, pair.Value));
+            int stacks = Outposts.Stacks(load);
+            cargo.Add(Cozy.SectionHead("Carga da carroça", "icons/pouch", extra: $"{stacks} de {OutpostRules.CartStacks} pilhas"));
+            var items = Cozy.Inset();
+            bool foodNoted = false;
+            foreach (Item item in LoadChoices(stock))
+            {
+                _foundLoad.TryGetValue(item, out int n);
+                var row = Cozy.ListRow(items.childCount == 0, 44);
+                row.Add(Cozy.ItemIcon(item, 20f));
+                row.Add(Cozy.Space(10));
+                row.Add(Cozy.Txt(ItemCatalog.Name(item), 14f));
+                row.Add(Cozy.Grow());
+                if (item == Item.Log) row.Add(Cozy.Chip($"mínimo {OutpostRules.FoundingLogs}", Cozy.ChipKind.Outline));
+                else if (ItemCatalog.IsFood(item) && !foodNoted)
+                {
+                    foodNoted = true;
+                    VisualElement min = Cozy.Chip($"mínimo {OutpostRules.FoundingFoodPerPerson} por pessoa", Cozy.ChipKind.Outline);
+                    min.tooltip = "Comida de qualquer tipo, somada";
+                    row.Add(min);
+                }
+                row.Add(Cozy.Space(8));
+                Label have = Cozy.Txt($"tem {stock.Get(item)}", 12f, Cozy.CremeSuave);
+                have.tooltip = "No estoque da vila";
+                row.Add(have);
+                row.Add(Cozy.Space(8));
+                Item chosen = item;
+                int count = n;
+                Button less = Cozy.Btn("−", () => { _foundLoad[chosen] = math.max(0, count - 1); RenderWindow(); }, Cozy.BtnKind.Secondary, small: true);
+                less.tooltip = "Menos";
+                row.Add(less);
+                Label num = Cozy.Txt(n.ToString(), 15f);
+                num.style.minWidth = 30;
+                num.style.unityTextAlign = TextAnchor.MiddleCenter;
+                row.Add(num);
+                Button more = Cozy.Btn("+", () => { _foundLoad[chosen] = math.min(stock.Get(chosen), count + 1); RenderWindow(); }, Cozy.BtnKind.Secondary, small: true);
+                more.tooltip = "Mais";
+                row.Add(more);
+                items.Add(row);
+            }
+            cargo.Add(items);
+            columns.Add(cargo);
+            Add(columns);
+
+            // Why not, and the departure.
+            string why = FoundWhy(load, stacks);
+            if (why != null) Foot(Cozy.Chip(why, Cozy.ChipKind.Alarm));
+            Foot(Cozy.Grow());
+            Button go = Cozy.Btn("Partir", () =>
+            {
+                if (!Outposts.Plan(Em, _foundSite.Value, _foundGroup, load, out Entity post, out string fail))
+                {
+                    _outpostNotice = fail;
+                    RenderWindow();
+                    return;
+                }
+                _foundSite = null;
+                _outpostSelected = post;
+                _outpostNotice = null;
+                OpenWindow("postos");
+            }, Cozy.BtnKind.Primary, "icons/flag");
+            go.SetEnabled(why == null);
+            if (why != null) go.style.opacity = 0.5f;
+            Foot(go);
+        }
+
+        /// <summary>What stops the founding, in the player's words (null: nothing).</summary>
+        string FoundWhy(List<(Item Item, int Count)> load, int stacks)
+        {
+            if (_outpostNotice != null) return _outpostNotice;
+            if (stacks > OutpostRules.CartStacks) return $"a carga não cabe: tire {stacks - OutpostRules.CartStacks} {(stacks - OutpostRules.CartStacks == 1 ? "pilha" : "pilhas")}";
+            if (_foundGroup.Count < OutpostRules.FewestFounders) return $"escolha ao menos {OutpostRules.FewestFounders} moradores";
+            return Outposts.LoadBlocked(Em, _foundGroup.Count, load);
+        }
+
+        // ------------------------------------------------------------------ the marker in the world
+
+        VisualElement _markerTag;
+
+        /// <summary>The marker's spot beside the window (and under the cursor while placing it): what
+        /// it meets in green, or why not in red.</summary>
+        void UpdateMarkerTag()
+        {
+            int3? at = null;
+            string why = null;
+            bool routeKnown = false;
+            if (WindowOpen && _windowKind == "fundar" && _foundSite.HasValue)
+            {
+                at = _foundSite;
+                routeKnown = true;
+                ColonyRenderSystem.DrawBanner(_foundSite.Value, Time.time, ghost: true, scale: OutpostRenderSystem.MarkerScale);
+            }
+            else if (ToolController.Instance != null && ToolController.Instance.Current == Tool.OutpostMarker && ToolController.Instance.MarkerAt.HasValue)
+            {
+                at = ToolController.Instance.MarkerAt;
+                why = ToolController.Instance.MarkerWhy;
+                routeKnown = ToolController.Instance.MarkerRouteKnown;
+            }
+            if (!at.HasValue || _camera == null)
+            {
+                if (_markerTag != null) _markerTag.style.display = DisplayStyle.None;
+                return;
+            }
+            if (_markerTag == null)
+            {
+                _markerTag = Cozy.Column();
+                _markerTag.pickingMode = PickingMode.Ignore;
+                _markerTag.style.position = Position.Absolute;
+                _markerTag.style.backgroundColor = Cozy.Fundo;
+                Cozy.Border(_markerTag, Cozy.Moldura, 3f);
+                _markerTag.style.paddingLeft = _markerTag.style.paddingRight = 12;
+                _markerTag.style.paddingTop = _markerTag.style.paddingBottom = 8;
+                _hud.Add(_markerTag);
+            }
+            Vector3 screen = _camera.WorldToScreenPoint(new Vector3(at.Value.x + 0.5f, at.Value.y + 1f, at.Value.z + 0.5f));
+            if (screen.z < 0) { _markerTag.style.display = DisplayStyle.None; return; }
+            Vector2 panel = RuntimePanelUtils.ScreenToPanel(_root.panel, new Vector2(screen.x, Screen.height - screen.y));
+            _markerTag.style.display = DisplayStyle.Flex;
+            _markerTag.style.left = panel.x + 60;
+            _markerTag.style.top = panel.y - 30;
+            string key = $"{at.Value}|{why}|{routeKnown}";
+            if (_markerTag.userData as string == key) return;
+            _markerTag.userData = key;
+            _markerTag.Clear();
+            var chips = Cozy.Row(6);
+            chips.style.marginTop = 6;
+            if (why == null)
+            {
+                _markerTag.Add(Cozy.Heading("Marco do posto", 15f, Cozy.Mel));
+                chips.Add(Cozy.Chip("região mapeada", Cozy.ChipKind.Good));
+                if (Em.HasComponent<ColonyBanner>(Colony.Ensure(Em)))
+                {
+                    int3 banner = Em.GetComponentData<ColonyBanner>(Colony.Ensure(Em)).Cell;
+                    chips.Add(Cozy.Chip($"{math.distance((float2)at.Value.xz, banner.xz):0} blocos da vila", Cozy.ChipKind.Good));
+                }
+                if (routeKnown) chips.Add(Cozy.Chip("carroça chega", Cozy.ChipKind.Good));
+            }
+            else
+            {
+                _markerTag.Add(Cozy.Heading("Aqui não", 15f, Cozy.Telha));
+                chips.Add(Cozy.Chip(why, Cozy.ChipKind.Alarm));
+            }
+            _markerTag.Add(chips);
         }
     }
 }

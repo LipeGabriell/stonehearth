@@ -55,24 +55,23 @@ namespace Hearth.Client
                     em.GetBuffer<OutpostRoad>(e, true), now, trade:true);
             }
             using var entities = _posts.ToEntityArray(Allocator.Temp);
+            float time = (float)SystemAPI.Time.ElapsedTime;
             foreach (Entity e in entities)
             {
+                if (!em.HasBuffer<OutpostRoad>(e)) continue;
                 Outpost p = em.GetComponentData<Outpost>(e);
-                if (Visible(p.Site, view, chunkSize, chunks))
-                {
-                    DrawSettlement(p);
-                    foreach (OutpostCrew member in em.GetBuffer<OutpostCrew>(e, true))
-                        if ((p.Trip == 0 || p.Escort != member.Villager) && em.Exists(member.Villager) && math.distancesq(em.GetComponentData<VillagerBody>(member.Villager).Position, (float3)p.Site) < 20)
-                            VillagerModel.Draw(em, member.Villager, (float)SystemAPI.Time.ElapsedTime, false);
-                }
-                if (Visible(p.CartCell, view, chunkSize, chunks))
-                {
-                    DrawCart(p, em.GetBuffer<OutpostRoad>(e, true), now);
-                    if (p.Trip != 0 && em.Exists(p.Escort))
-                        VillagerModel.Draw(em, p.Escort, (float)SystemAPI.Time.ElapsedTime, false);
-                }
+                // The marker (PROVISIONAL art: the village's banner, smaller; lying down on a ruin).
+                if (p.Phase is OutpostPhase.Founded or OutpostPhase.Ruin && Visible(p.Site, view, chunkSize, chunks))
+                    ColonyRenderSystem.DrawBanner(p.Site, time, scale: MarkerScale, fallen: p.Phase == OutpostPhase.Ruin);
+                else if (p.Phase == OutpostPhase.Travelling && Visible(p.Site, view, chunkSize, chunks))
+                    ColonyRenderSystem.DrawBanner(p.Site, time, ghost: true, scale: MarkerScale);
+                if (!p.CartRetired && Visible(p.CartCell, view, chunkSize, chunks))
+                    DrawCart(p, em.GetBuffer<OutpostRoad>(e, true), now, loaded: OutpostSystem.CargoCount(em, e) > 0);
             }
         }
+
+        /// <summary>The outpost's marker against the village's banner (PROVISIONAL until its own art).</summary>
+        public const float MarkerScale = 0.6f;
 
         static bool Visible(int3 cell, Vector3 eye, int3 size, NativeHashMap<int3, Entity> chunks)
             => !ViewSlice.HidesThingAt(cell.y) && (Centre(cell) - eye).sqrMagnitude < 200 * 200
@@ -81,31 +80,7 @@ namespace Hearth.Client
 
         static Vector3 Centre(int3 cell) => new Vector3(cell.x + 0.5f, cell.y, cell.z + 0.5f);
 
-        static void DrawSettlement(in Outpost p)
-        {
-            Matrix4x4 root = Matrix4x4.Translate(Centre(p.Site));
-            Color flag = p.Contested ? Red : p.Satellite ? Gold : Moss;
-            Box(root, 0, -0.3f, -0.1f, 5.3f, 0.6f, 5.3f, Stone);
-            Box(root, -1.9f, 1.0f, -1.3f, 2, 2, 2.4f, Plank);
-            Box(root, -1.9f, 2.1f, -1.3f, 2.5f, 0.25f, 2.75f, Timber);
-            Box(root, -1.9f, 2.3f, -1.3f, 1.9f, 0.25f, 2.74f, Timber);
-            Box(root, -1.9f, 0.85f, 0, 0.7f, 1.7f, 0.1f, Timber);
-            Box(root, 1.5f, 1.05f, -1.6f, 1.4f, 2.1f, 0.45f, Iron);
-            Box(root, 0.72f, 1.2f, -1.3f, .3f, 2.4f, .4f, Timber);
-            Box(root, 2.28f, 1.2f, -1.3f, .3f, 2.4f, .4f, Timber);
-            Box(root, 1.5f, 2.36f, -1.3f, 1.86f, 0.35f, .44f, Timber);
-            Box(root, 2.1f, 1.6f, 1.4f, 0.18f, 3.2f, 0.18f, Timber);
-            Box(root, 2.1f, 2.81f, 1.9f, 0.12f, 0.7f, 1.0f, flag);
-            if (p.Satellite)
-            {
-                Box(root, -1.75f, 1.35f, 2.1f, 1.7f, 2.7f, 1.75f, Plank);
-                Box(root, -1.75f, 2.78f, 2.1f, 2.05f, 0.32f, 2.12f, Moss);
-                Box(root, -1.75f, 3.02f, 2.1f, 1.65f, 0.25f, 1.72f, Moss);
-                Box(root, -1.74f, 1.45f, 1.17f, .5f, .6f, .11f, Gold);
-            }
-        }
-
-        static void DrawCart(in Outpost p, DynamicBuffer<OutpostRoad> road, double now, bool trade = false, float guard = 0)
+        static void DrawCart(in Outpost p, DynamicBuffer<OutpostRoad> road, double now, bool trade = false, float guard = 0, bool loaded = false)
         {
             if (p.AmbushUntil > 0 && VoxArt.Ready)
             {
@@ -118,7 +93,7 @@ namespace Hearth.Client
             Quaternion direction = Quaternion.identity;
             if (road.Length > 1)
             {
-                float t = p.Progress + (p.Contested || p.AmbushUntil > 0 ? 0 : (float)math.max(0.0, now - p.LastTravel) * 2.4f);
+                float t = p.Progress + (p.AmbushUntil > 0 ? 0 : (float)math.max(0.0, now - p.LastTravel) * OutpostRules.CartSpeed);
                 if (trade && p.AmbushUntil == 0) t = TradeTravel.Advance(road,p.Progress,now-p.LastTravel);
                 t = math.clamp(t, 0, road.Length - 1);
                 int i = math.min((int)t, road.Length - 2);
@@ -173,7 +148,7 @@ namespace Hearth.Client
             Box(cart, -0.52f, 0.35f, 0, 0.2f, 0.61f, 0.61f, Iron);
             Box(cart, 0.52f, 0.35f, 0, 0.2f, 0.61f, 0.61f, Iron);
             Box(cart, 0, 0.49f, 0.8f, 0.15f, 0.13f, 0.85f, Plank);
-            Box(cart, 0, 0.59f, -0.1f, 0.75f, 0.34f, 0.92f, p.Trip == 1 ? Moss : Plank);
+            Box(cart, 0, 0.59f, -0.1f, 0.75f, 0.34f, 0.92f, p.Trip == 1 || loaded ? Moss : Plank);
         }
 
         static void Box(Matrix4x4 parent, float x, float y, float z, float w, float h, float d, Color color) =>
