@@ -330,15 +330,6 @@ namespace Hearth.Voxels.Tests
                 _w.Rested(g2);
                 _w.Tick();
                 met |= _w.CountAnchors(AnchorKind.Encounter) > 0;
-                if (tick % 40 == 0 && Em.Exists(orc))
-                {
-                    Entity og = Em.HasComponent<OnJourney>(orc) ? Em.GetComponentData<OnJourney>(orc).Group : Entity.Null;
-                    Entity vg = Em.HasComponent<OnJourney>(g1) ? Em.GetComponentData<OnJourney>(g1).Group : Entity.Null;
-                    string Lead(Entity g) => g != Entity.Null && Em.Exists(g)
-                        ? $"{Em.GetBuffer<TravelStep>(g)[math.clamp((int)Em.GetComponentData<TravelGroup>(g).Progress, 0, Em.GetBuffer<TravelStep>(g).Length - 1)].Cell} {Em.GetComponentData<TravelGroup>(g).State}"
-                        : "-";
-                    Debug.Log($"[Orcs] tick {tick}: orc at {Em.GetComponentData<Raider>(orc).Position} ({Lead(og)}), guards at {Em.GetComponentData<VillagerBody>(g1).Position} ({Lead(vg)}), met {met}");
-                }
             }
             Assert.IsTrue(met, "the orc going home met the guards on the road");
             Assert.IsFalse(Em.Exists(orc), "the orc fell on the way");
