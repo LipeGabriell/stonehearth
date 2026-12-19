@@ -195,6 +195,29 @@ namespace Hearth.Voxels.Construction
         WeaponRack = 132,
         /// <summary>H3-1: a mesa do prefeito (peça do carpinteiro, 2 × 1), a sede da cidade.</summary>
         MayorDesk = 133,
+        // H4-3 · montanhas congeladas.
+        /// <summary>Pele grossa (cabra-montês, lobo-das-neves): o casaco de pele.</summary>
+        ThickPelt = 134,
+        /// <summary>Casaco de pele: tira 2 do nível de frio; não é armadura.</summary>
+        FurCoat = 135,
+        /// <summary>Tenda do tecelão: um grupo a leva; armada, é teto (e fogo com uma tora).</summary>
+        Tent = 136,
+        /// <summary>Gelo cortado: derrete em 3 dias fora do bioma Frio; vai à caixa de gelo.</summary>
+        Ice = 137,
+        /// <summary>Cristal glacial (picareta de ferro): câmara fria, alquimia.</summary>
+        GlacialCrystal = 138,
+        /// <summary>Flor-da-neve: o elixir de calor.</summary>
+        Snowflower = 139,
+        /// <summary>Pele do urso-gigante: o tapete de pele.</summary>
+        GiantBearPelt = 140,
+        /// <summary>Caixa de gelo (peça do carpinteiro): com gelo, a comida perto não estraga.</summary>
+        IceBox = 141,
+        /// <summary>Câmara fria (peça do artesão de pedra): o mesmo, sem gastar nada.</summary>
+        ColdChamber = 142,
+        /// <summary>Elixir de calor: tira 2 do nível de frio, somando com a roupa.</summary>
+        WarmthElixir = 143,
+        /// <summary>Tapete de pele de urso-gigante: beleza de móvel fino.</summary>
+        FurRug = 144,
         Kiln = 99,
         Anvil = 98,
         Forge = 97,
@@ -379,7 +402,7 @@ namespace Hearth.Voxels.Construction
     public static class ItemCatalog
     {
         /// <summary>The last item of the enum: move it when an item is added at the end.</summary>
-        public const Item Last = Item.MayorDesk;
+        public const Item Last = Item.FurRug;
         public const int Count = (int)Last + 1;
         // Slot 1 is reserved for planks in legacy saves.
         public static bool IsDefined(Item item) => (int)item < Count && (int)item != 1;
@@ -526,6 +549,17 @@ namespace Hearth.Voxels.Construction
             Item.MilitiaSpear => "Lança de milícia",
             Item.WeaponRack => "Suporte de armas",
             Item.MayorDesk => "Mesa do prefeito",
+            Item.ThickPelt => "Pele grossa",
+            Item.FurCoat => "Casaco de pele",
+            Item.Tent => "Tenda",
+            Item.Ice => "Gelo",
+            Item.GlacialCrystal => "Cristal glacial",
+            Item.Snowflower => "Flor-da-neve",
+            Item.GiantBearPelt => "Pele de urso-gigante",
+            Item.IceBox => "Caixa de gelo",
+            Item.ColdChamber => "Câmara fria",
+            Item.WarmthElixir => "Elixir de calor",
+            Item.FurRug => "Tapete de pele",
             _ => Missing(item, "?", "nome"),
         };
 
@@ -616,6 +650,16 @@ namespace Hearth.Voxels.Construction
                 Item.WeaponRack => count == 1 ? "suporte de armas" : "suportes de armas",
                 Item.MayorDesk => count == 1 ? "mesa do prefeito" : "mesas do prefeito",
                 Item.AlchemyBench => count == 1 ? "bancada de alquimia" : "bancadas de alquimia",
+                Item.ThickPelt => count == 1 ? "pele grossa" : "peles grossas",
+                Item.FurCoat => count == 1 ? "casaco de pele" : "casacos de pele",
+                Item.Ice => count == 1 ? "bloco de gelo" : "blocos de gelo",
+                Item.GlacialCrystal => count == 1 ? "cristal glacial" : "cristais glaciais",
+                Item.Snowflower => count == 1 ? "flor-da-neve" : "flores-da-neve",
+                Item.GiantBearPelt => count == 1 ? "pele de urso-gigante" : "peles de urso-gigante",
+                Item.IceBox => count == 1 ? "caixa de gelo" : "caixas de gelo",
+                Item.ColdChamber => count == 1 ? "câmara fria" : "câmaras frias",
+                Item.WarmthElixir => count == 1 ? "elixir de calor" : "elixires de calor",
+                Item.FurRug => count == 1 ? "tapete de pele" : "tapetes de pele",
                 _ => PluralName(item, count),
             };
             return $"{count} {noun}";
@@ -762,6 +806,17 @@ namespace Hearth.Voxels.Construction
             Item.MilitiaSpear => new UnityEngine.Color32(150, 112, 72, 255),
             Item.WeaponRack => new UnityEngine.Color32(140, 100, 64, 255),
             Item.MayorDesk => new UnityEngine.Color32(150, 104, 62, 255),
+            Item.ThickPelt => new UnityEngine.Color32(214, 206, 190, 255),
+            Item.FurCoat => new UnityEngine.Color32(176, 140, 104, 255),
+            Item.Tent => new UnityEngine.Color32(214, 196, 160, 255),
+            Item.Ice => new UnityEngine.Color32(196, 228, 242, 255),
+            Item.GlacialCrystal => new UnityEngine.Color32(92, 150, 230, 255),
+            Item.Snowflower => new UnityEngine.Color32(236, 240, 252, 255),
+            Item.GiantBearPelt => new UnityEngine.Color32(232, 226, 214, 255),
+            Item.IceBox => new UnityEngine.Color32(150, 104, 66, 255),
+            Item.ColdChamber => new UnityEngine.Color32(150, 156, 163, 255),
+            Item.WarmthElixir => new UnityEngine.Color32(236, 110, 60, 255),
+            Item.FurRug => new UnityEngine.Color32(232, 226, 214, 255),
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => new UnityEngine.Color32(120, 128, 140, 255),
             _ => Missing(item, new UnityEngine.Color32(255, 0, 255, 255), "cor"),
         };
@@ -891,6 +946,18 @@ namespace Hearth.Voxels.Construction
             Item.MilitiaSpear => 12,
             Item.WeaponRack => 25,
             Item.MayorDesk => 60,
+            // H4-3.
+            Item.ThickPelt => 8,
+            Item.FurCoat => 30,
+            Item.Tent => 24,
+            Item.Ice => 2,
+            Item.GlacialCrystal => 24,
+            Item.Snowflower => 4,
+            Item.GiantBearPelt => 40,
+            Item.IceBox => 12,
+            Item.ColdChamber => 60,
+            Item.WarmthElixir => 35,
+            Item.FurRug => 60,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => 25,
             _ => Missing(item, 1, "valor"),
         };
@@ -930,7 +997,8 @@ namespace Hearth.Voxels.Construction
         /// <summary>Furniture carried as one piece (two fit in a wheelbarrow).</summary>
         public static bool IsFurniture(Item item) =>
             item == Item.Bed || item == Item.Table || item == Item.Chair || item == Item.Chest || item == Item.Crate || item == Item.Workbench ||
-            item is >= Item.Strongbox and <= Item.Smelter || item == Item.CrystalLamp || item == Item.Pedestal || item == Item.SilverBell || item == Item.AlchemyBench || item == Item.WeaponRack || item == Item.MayorDesk;
+            item is >= Item.Strongbox and <= Item.Smelter || item == Item.CrystalLamp || item == Item.Pedestal || item == Item.SilverBell || item == Item.AlchemyBench || item == Item.WeaponRack || item == Item.MayorDesk
+            || item == Item.Tent || item == Item.IceBox || item == Item.ColdChamber || item == Item.FurRug;
 
         /// <summary>Ore dug out of the rock, as it comes from the mine.</summary>
         public static readonly Item[] Ores = { Item.Coal, Item.CopperOre, Item.IronOre, Item.GoldOre, Item.TinOre, Item.SilverOre };
@@ -966,6 +1034,9 @@ namespace Hearth.Voxels.Construction
             Item.SilverBar or Item.GoldBar => 4,
             Item.Cart or Item.Harness or Item.Mortar or Item.AlchemyBench => 1,
             Item.MilitiaSpear or Item.WeaponRack or Item.MayorDesk => 1,
+            Item.FurCoat or Item.Tent or Item.IceBox or Item.ColdChamber or Item.FurRug or Item.GiantBearPelt => 1,
+            Item.ThickPelt => 4,
+            Item.Ice or Item.GlacialCrystal => 5,
             _ => 10,
         };
     }

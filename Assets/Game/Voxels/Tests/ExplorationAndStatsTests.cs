@@ -102,6 +102,8 @@ namespace Hearth.Voxels.Tests
                 { ThoughtKind.LongVigil, MilitiaRules.LongVigilMood },
                 // H3-2: a vila vizinha de onde veio virou inimiga.
                 { ThoughtKind.HomelandAtWar, DiplomacyRules.HomelandMood },
+                // H4-3: o frio ("Com frio" e "Gelando").
+                { ThoughtKind.ColdOutside, -5 }, { ThoughtKind.Freezing, -10 },
             };
             foreach (ThoughtKind k in System.Enum.GetValues(typeof(ThoughtKind)))
             {
@@ -333,7 +335,7 @@ namespace Hearth.Voxels.Tests
                     while (live.Until <= at) WeatherSystem.Advance(ref live, live.Until);
                     int d = (int)((at - morning) / WorldTime.DayLength);
                     double hour = (at - morning - d * WorldTime.DayLength) / Hour;
-                    bool wet = live.Raining || live.Kind == WeatherKind.Snow;
+                    bool wet = live.Raining || live.Kind == WeatherKind.Snow || live.Kind == WeatherKind.Blizzard;
                     if (live.Kind == WeatherKind.Snow)
                     {
                         if (new WorldTime { Seconds = at }.Season == Season.Winter) snowInWinter++;
@@ -357,8 +359,8 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(0, snowOutOfWinter, "snow only in winter");
             Assert.Greater(snowInWinter, 0, "and some in winter");
 
-            static int Rank(WeatherKind k) => k == WeatherKind.Storm ? 3 : k == WeatherKind.Snow ? 2 : k == WeatherKind.Rain ? 1 : 0;
-            static bool IsWetKind(WeatherKind k) => k == WeatherKind.Rain || k == WeatherKind.Storm || k == WeatherKind.Snow;
+            static int Rank(WeatherKind k) => k == WeatherKind.Blizzard ? 4 : k == WeatherKind.Storm ? 3 : k == WeatherKind.Snow ? 2 : k == WeatherKind.Rain ? 1 : 0;
+            static bool IsWetKind(WeatherKind k) => k == WeatherKind.Rain || k == WeatherKind.Storm || k == WeatherKind.Snow || k == WeatherKind.Blizzard;
         }
 
         [Test]

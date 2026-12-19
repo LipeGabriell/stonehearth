@@ -78,6 +78,8 @@ namespace Hearth.Village
             public int illKind, illHalfTreatments, illTreatedDay, illCountedDay; public bool illSleptInBed, illHadTea; public double immuneUntil;
             public int partner, happyDays, children; public float childAge = -1f;
             public bool helmet, vest; public double knockedUntil; public float knockedFinishing;
+            /// <summary>H4-3: o casaco de pele; o Calor (-1: ainda sem conta), a última conta, o nível sentido e o do lugar.</summary>
+            public bool coat; public float warmth = -1f; public double warmthSince; public int warmthFelt, warmthLevel; public bool warmthColdGround, warmthNearFire;
             public double awayUntil; public int awayX, awayZ; public V3 awayGate; public int towardX, towardZ;
             /// <summary>Deadline at the camp (also used by older saves). Captives in transit are
             /// linked to their carrier after the villagers and raiders have been restored.</summary>
@@ -196,6 +198,8 @@ namespace Hearth.Village
             public int unlockFlags, foraged;
             public bool raining; public double weatherUntil; public uint weatherSeed;
             public bool stormy; public double lastRainEnd; public int weatherKind;
+            /// <summary>H4-3: a frente cuja nevasca seguinte já foi anunciada.</summary>
+            public double blizzardTold;
             /// <summary>The world's dryness and drought, and the wettest weather of the day being counted.</summary>
             public float dryness; public bool drought; public int wetToday, dayCounted;
             /// <summary>Caves already announced, as x,z pairs of their feature cells.</summary>
@@ -313,6 +317,8 @@ namespace Hearth.Village
             public Cities.CitiesSave cities = new Cities.CitiesSave();
             /// <summary>H3-2: chefe, guerra, aliança, queixa, rixa, enviados e emissários, bandos, ruínas.</summary>
             public DiplomacySave diplomacy = new DiplomacySave();
+            /// <summary>H4-3: o fogo das tendas armadas.</summary>
+            public FrostSave frost = new FrostSave();
         }
 
         public static string Folder => Path.Combine(Application.persistentDataPath, "aconchego");
@@ -355,6 +361,7 @@ namespace Hearth.Village
                 stormy = em.HasComponent<Weather>(colony) && em.GetComponentData<Weather>(colony).Heavy,
                 lastRainEnd = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony).LastRainEnd : 0,
                 weatherKind = em.HasComponent<Weather>(colony) ? (int)em.GetComponentData<Weather>(colony).Kind : 0,
+                blizzardTold = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony).BlizzardTold : 0,
                 dryness = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony).Dryness : 0f,
                 drought = em.HasComponent<Weather>(colony) && em.GetComponentData<Weather>(colony).Drought,
                 wetToday = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony).WetToday : 0,
@@ -367,6 +374,7 @@ namespace Hearth.Village
                 lairsPlaced = em.HasBuffer<PredatorLair>(colony), lairs = LairsOf(em, colony),
                 deep = DeepCaveSave.Capture(em),
                 alchemy = AlchemySave.Capture(em),
+                frost = FrostSave.Capture(em),
                 settlements = Settlements.Capture(em, out settlementOrder),
                 travel = Travel.Capture(em, All(em, typeof(Raider))),
                 ambush = Ambushes.Capture(em, All(em, typeof(Raider))),
@@ -566,7 +574,13 @@ namespace Hearth.Village
                 if (em.HasComponent<Immunity>(e)) vd.immuneUntil = em.GetComponentData<Immunity>(e).Until;
                 if (em.HasComponent<Family>(e)) { Family f = em.GetComponentData<Family>(e); vd.partner = f.PartnerId; vd.happyDays = f.HappyDays; vd.children = f.Children; }
                 vd.childAge = em.HasComponent<Child>(e) ? em.GetComponentData<Child>(e).AgeDays : -1f;
-                if (em.HasComponent<Equipment>(e)) { vd.helmet = em.GetComponentData<Equipment>(e).Helmet; vd.vest = em.GetComponentData<Equipment>(e).Vest; }
+                if (em.HasComponent<Equipment>(e)) { vd.helmet = em.GetComponentData<Equipment>(e).Helmet; vd.vest = em.GetComponentData<Equipment>(e).Vest; vd.coat = em.GetComponentData<Equipment>(e).Coat; }
+                if (em.HasComponent<Warmth>(e))
+                {
+                    Warmth wm = em.GetComponentData<Warmth>(e);
+                    vd.warmth = wm.Value; vd.warmthSince = wm.Since; vd.warmthFelt = wm.Felt; vd.warmthLevel = wm.Level;
+                    vd.warmthColdGround = wm.ColdGround; vd.warmthNearFire = wm.NearFire;
+                }
                 if (em.HasComponent<KnockedOut>(e))
                 {
                     vd.urgent = em.HasComponent<WorkFirst>(e);
@@ -964,6 +978,7 @@ namespace Hearth.Village
                     Raining = dto.raining, Heavy = dto.stormy, LastRainEnd = dto.lastRainEnd, Until = dto.weatherUntil, Seed = dto.weatherSeed,
                     Kind = dto.weatherKind != 0 ? (WeatherKind)dto.weatherKind : dto.stormy ? WeatherKind.Storm : dto.raining ? WeatherKind.Rain : WeatherKind.Clear,
                     Dryness = dto.dryness, Drought = dto.drought, WetToday = (byte)dto.wetToday, DayCounted = dto.dayCounted,
+                    BlizzardTold = dto.blizzardTold,
                 });
                 WeatherRules.ApplyToSprings(em, dto.dryness);
             }
@@ -1130,7 +1145,10 @@ namespace Hearth.Village
                 if (v.immuneUntil > 0) em.AddComponentData(e, new Immunity { Until = v.immuneUntil });
                 if (v.partner != 0) em.AddComponentData(e, new Family { PartnerId = v.partner, HappyDays = v.happyDays, Children = v.children });
                 if (v.childAge >= 0f) em.AddComponentData(e, new Child { AgeDays = v.childAge });
-                if (v.helmet || v.vest) em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest });
+                if (v.helmet || v.vest || v.coat) em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest, Coat = v.coat });
+                if (v.warmth >= 0f)
+                    em.AddComponentData(e, new Warmth { Value = v.warmth, Since = v.warmthSince, Felt = (sbyte)v.warmthFelt, Level = (sbyte)v.warmthLevel,
+                        ColdGround = v.warmthColdGround, NearFire = v.warmthNearFire });
                 if (v.knockedUntil > 0)
                     em.AddComponentData(e, new KnockedOut { DiesAt = v.knockedUntil, Finishing = v.knockedFinishing });
                 if (v.urgent && v.knockedUntil > 0) em.AddComponent<WorkFirst>(e);
@@ -1324,6 +1342,7 @@ namespace Hearth.Village
                     if (occupied.TryGetValue(dto.chainA[i].I, out Entity a) && occupied.TryGetValue(dto.chainB[i].I, out Entity b))
                         Chains.Link(em, a, b, takeChain: false);
             }
+            FrostSave.Restore(em, dto.frost); // H4-3: o fogo das tendas (as peças já voltaram)
             // Beds go back to their owners.
             // Beds set aside for travellers (the parts are back by now).
             if (em.HasComponent<ColonyOrigin>(colony)) em.SetComponentData(colony, new ColonyOrigin { Origin = (ColonySetup.Origin)dto.origin });

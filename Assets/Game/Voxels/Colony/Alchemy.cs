@@ -8,8 +8,8 @@ using Unity.Mathematics;
 
 namespace Hearth.Village
 {
-    /// <summary>As sete poções da H4-2. Salvas pelo número.</summary>
-    public enum Potion : byte { Healing, Fever, Sight, Oil, Vigor, Stoneskin, Fertilizer }
+    /// <summary>As sete poções da H4-2 e o elixir de calor (H4-3). Salvas pelo número.</summary>
+    public enum Potion : byte { Healing, Fever, Sight, Oil, Vigor, Stoneskin, Fertilizer, Warmth }
 
     /// <summary>
     /// Quando cada poção é usada (H4-2): ninguém bebe por capricho. Cada poção tem as suas regras
@@ -33,12 +33,14 @@ namespace Hearth.Village
         MeleeNear,
         /// <summary>Adubo: o lavrador aplica nos canteiros marcados pelo jogador.</summary>
         FarmerFields,
+        /// <summary>H4-3, elixir de calor: quem fica "Com frio" (Calor abaixo de 50) e sente frio bebe 1.</summary>
+        WhenFreezing,
     }
 
     /// <summary>Os números da alquimia (H4-2).</summary>
     public static class AlchemyRules
     {
-        public const int Count = 7;
+        public const int Count = 8;
         /// <summary>Do nível de especialista em diante, cada receita rende 1 dose a mais.</summary>
         public const int BonusDoseLevel = 2;
         public const string NoRoof = "a bancada de alquimia precisa de teto";
@@ -52,6 +54,9 @@ namespace Hearth.Village
         /// <summary>Quanto duram os efeitos que duram, em dias de jogo; a pele de pedra, 10 minutos.</summary>
         public const float SightDays = 1f, OilDays = 1f, VigorDays = 1f;
         public const float StoneskinSeconds = 600f;
+        /// <summary>H4-3: o elixir de calor tira do nível de frio (somando com a roupa), por um dia.</summary>
+        public const int WarmthLevels = 2;
+        public const float WarmthDays = 1f;
         public const float OilAttack = 1f;
         public const float VigorWork = 1.2f, HangoverWork = 0.9f;
         public const float HangoverDays = 1f, HangoverAgainDays = 2f;
@@ -105,7 +110,7 @@ namespace Hearth.Village
 
     public static class Alchemy
     {
-        public static readonly Potion[] All = { Potion.Healing, Potion.Fever, Potion.Sight, Potion.Oil, Potion.Vigor, Potion.Stoneskin, Potion.Fertilizer };
+        public static readonly Potion[] All = { Potion.Healing, Potion.Fever, Potion.Sight, Potion.Oil, Potion.Vigor, Potion.Stoneskin, Potion.Fertilizer, Potion.Warmth };
 
         public static Item ItemOf(Potion p) => p switch
         {
@@ -115,12 +120,15 @@ namespace Hearth.Village
             Potion.Oil => Item.CrawlerOil,
             Potion.Vigor => Item.VigorTonic,
             Potion.Stoneskin => Item.StoneskinPotion,
+            Potion.Warmth => Item.WarmthElixir,
             _ => Item.Fertilizer,
         };
 
         public static bool Of(Item item, out Potion p)
         {
             p = default;
+            // H4-3: o elixir de calor não fica junto das outras (124 a 130): mapeado à parte.
+            if (item == Item.WarmthElixir) { p = Potion.Warmth; return true; }
             if (item < Item.HealingPotion || item > Item.Fertilizer) return false;
             p = (Potion)(item - Item.HealingPotion);
             return true;
@@ -129,7 +137,7 @@ namespace Hearth.Village
         public static string Name(Potion p) => ItemCatalog.Name(ItemOf(p));
 
         /// <summary>Um efeito que dura (cura e tônico de febre são na hora; o adubo vai ao canteiro).</summary>
-        public static bool Lasting(Potion p) => p is Potion.Sight or Potion.Oil or Potion.Vigor or Potion.Stoneskin;
+        public static bool Lasting(Potion p) => p is Potion.Sight or Potion.Oil or Potion.Vigor or Potion.Stoneskin or Potion.Warmth;
 
         public static bool Drinkable(Potion p) => p != Potion.Fertilizer;
 
@@ -142,6 +150,7 @@ namespace Hearth.Village
             Potion.Oil => $"ataque +{AlchemyRules.OilAttack:0} contra criaturas vivas · {AlchemyRules.OilDays:0} dia",
             Potion.Vigor => $"trabalho +{(AlchemyRules.VigorWork - 1f) * 100f:0}%, sem sono · {AlchemyRules.VigorDays:0} dia; depois −{(1f - AlchemyRules.HangoverWork) * 100f:0}% por 1 dia",
             Potion.Stoneskin => $"defesa +{AlchemyRules.StoneskinDefense:0.#}, passo −{(1f - AlchemyRules.StoneskinWalk) * 100f:0}% · {AlchemyRules.StoneskinSeconds / 60f:0} min",
+            Potion.Warmth => $"frio −{AlchemyRules.WarmthLevels}, somado à roupa · {AlchemyRules.WarmthDays:0} dia",
             _ => $"próxima colheita +{(AlchemyRules.FertilizerGrowth - 1f) * 100f:0}% · {AlchemyRules.FertilizerCells} blocos",
         };
 
@@ -155,6 +164,7 @@ namespace Hearth.Village
             Potion.Oil => new[] { PotionRule.Keep, PotionRule.FightersOil, PotionRule.FightersAndMilitiaOil },
             Potion.Stoneskin => new[] { PotionRule.Keep, PotionRule.MeleeNear },
             Potion.Fertilizer => new[] { PotionRule.Keep, PotionRule.FarmerFields },
+            Potion.Warmth => new[] { PotionRule.Keep, PotionRule.WhenFreezing },
             _ => new[] { PotionRule.Keep },
         };
 
@@ -167,6 +177,7 @@ namespace Hearth.Village
             PotionRule.FightersAndMilitiaOil => "lutadores e milícia, no aviso",
             PotionRule.MeleeNear => $"corpo a corpo, inimigo a {AlchemyRules.StoneskinEnemyReach:0}",
             PotionRule.FarmerFields => "lavrador, canteiros marcados",
+            PotionRule.WhenFreezing => "bebe ao ficar com frio",
             _ => "guardar",
         };
 
@@ -298,6 +309,7 @@ namespace Hearth.Village
                 Potion.Sight => AlchemyRules.SightDays * WorldTime.DayLength,
                 Potion.Oil => AlchemyRules.OilDays * WorldTime.DayLength,
                 Potion.Vigor => AlchemyRules.VigorDays * WorldTime.DayLength,
+                Potion.Warmth => AlchemyRules.WarmthDays * WorldTime.DayLength,
                 _ => AlchemyRules.StoneskinSeconds,
             };
             var effect = new PotionEffect { Kind = p, Until = until };
@@ -359,6 +371,10 @@ namespace Hearth.Village
 
         public static float WalkFactor(EntityManager em, Entity v) =>
             Active(em, v, Potion.Stoneskin) ? AlchemyRules.StoneskinWalk : 1f;
+
+        /// <summary>H4-3: quanto o elixir de calor tira do nível de frio (soma com a roupa).</summary>
+        public static int WarmthBonus(EntityManager em, Entity v) =>
+            Active(em, v, Potion.Warmth) ? AlchemyRules.WarmthLevels : 0;
 
         // ------------------------------------------------------------------ doses levadas
 

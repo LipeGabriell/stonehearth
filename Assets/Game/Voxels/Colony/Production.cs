@@ -191,6 +191,13 @@ namespace Hearth.Village
             new RecipeDef { Name = "Lança de milícia", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = MilitiaRules.SpearLogs, Out = Item.MilitiaSpear, OutCount = 1, Seconds = MilitiaRules.SpearSeconds },
             new RecipeDef { Name = "Suporte de armas", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = MilitiaRules.RackLogs, Out = Item.WeaponRack, OutCount = 1, Seconds = MilitiaRules.RackSeconds },
             new RecipeDef { Name = "Mesa do prefeito", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = CityRules.DeskLogs, In2 = Item.Cloth, N2 = CityRules.DeskCloth, Out = Item.MayorDesk, OutCount = 1, Seconds = CityRules.DeskSeconds },
+            // H4-3: o que o frio pede e o que a montanha dá.
+            new RecipeDef { Name = "Casaco de pele", Profession = Profession.Tanner, Station = PartKind.Workbench, In1 = Item.ThickPelt, N1 = FrostRules.CoatPelts, In2 = Item.Wool, N2 = FrostRules.CoatWool, Out = Item.FurCoat, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Tenda", Profession = Profession.Weaver, Station = PartKind.Loom, In1 = Item.Cloth, N1 = FrostRules.TentCloth, In2 = Item.Log, N2 = FrostRules.TentLogs, Out = Item.Tent, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Caixa de gelo", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = ColdStoreRules.IceBoxLogs, Out = Item.IceBox, OutCount = 1, Seconds = 12f },
+            new RecipeDef { Name = "Câmara fria", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.StoneBrick, N1 = ColdStoreRules.ChamberBricks, In2 = Item.GlacialCrystal, N2 = ColdStoreRules.ChamberCrystals, Out = Item.ColdChamber, OutCount = 1, Seconds = 20f },
+            new RecipeDef { Name = "Elixir de calor", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.Snowflower, N1 = 2, In2 = Item.Honey, N2 = 1, Out = Item.WarmthElixir, OutCount = 2, Seconds = 12f, Knowledge = Knowledge.Alembic, Alchemy = true },
+            new RecipeDef { Name = "Tapete de pele", Profession = Profession.Tanner, Station = PartKind.Workbench, In1 = Item.GiantBearPelt, N1 = 1, Out = Item.FurRug, OutCount = 1, Seconds = 12f },
         };
 
         /// <summary>H4-2: as doses que um lote rende a quem o faz (do nível de especialista em diante, uma a mais).</summary>

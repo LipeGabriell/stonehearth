@@ -4,7 +4,8 @@ using Unity.Mathematics;
 
 namespace Hearth.Village
 {
-    public enum WeatherKind : byte { Clear, Rain, Storm, Snow, Fog, Wind, Drought }
+    /// <summary>Salvo pelo número. Blizzard (H4-3): a nevasca; fora do frio de base é neve comum.</summary>
+    public enum WeatherKind : byte { Clear, Rain, Storm, Snow, Fog, Wind, Drought, Blizzard }
 
     /// <summary>The weather over the colony: dry spells and showers, in game time.</summary>
     public struct Weather : IComponentData
@@ -27,6 +28,8 @@ namespace Hearth.Village
         public byte WetToday;
         /// <summary>The day (WorldTime.Day) WetToday is about; 0 before the first look.</summary>
         public int DayCounted;
+        /// <summary>H4-3: the spell (its end, Until) whose following blizzard was announced.</summary>
+        public double BlizzardTold;
     }
 
     /// <summary>Dryness and drought: a number of the world, moved by each day's weather, never a
@@ -50,7 +53,7 @@ namespace Hearth.Village
             math.clamp(1f - SpringLoss * (dryness - DroughtUntil) / (MaxDryness - DroughtUntil), SpringLowest, 1f);
 
         public static byte WetnessOf(WeatherKind kind) =>
-            kind == WeatherKind.Storm ? Stormy : kind == WeatherKind.Rain ? Rainy : kind == WeatherKind.Snow ? Snowy : Dry;
+            kind == WeatherKind.Storm ? Stormy : kind == WeatherKind.Rain ? Rainy : kind == WeatherKind.Snow || kind == WeatherKind.Blizzard ? Snowy : Dry;
 
         /// <summary>A day ends: its wettest weather moves the dryness, and a drought starts or ends.</summary>
         public static void CloseDay(ref Weather w, Season season)
@@ -123,10 +126,25 @@ namespace Hearth.Village
             if (now >= w.Until) Advance(ref w, now);
             EntityManager.SetComponentData(colony, w);
             WeatherRules.ApplyToSprings(EntityManager, w.Dryness);
+            AnnounceBlizzard(ref w, now);
+            EntityManager.SetComponentData(colony, w);
             if (w.Drought && !drought)
                 Alerts.Warn(EntityManager, $"Começou a seca: os rios correm a {UnityEngine.Mathf.RoundToInt(WeatherRules.SpringFactor(w.Dryness) * 100f)}% e a lavoura sem água cresce a {UnityEngine.Mathf.RoundToInt(DroughtGrowth * 100f)}%.");
             else if (!w.Drought && drought)
                 ColonyLog.Post(EntityManager, "A seca acabou.", MessageKind.Goal);
+        }
+
+        /// <summary>H4-3: a nevasca é anunciada com um dia: quando a próxima frente é nevasca e começa
+        /// em até 24 horas, uma vez.</summary>
+        void AnnounceBlizzard(ref Weather w, double now)
+        {
+            if (w.Kind == WeatherKind.Blizzard || w.Until - now > WorldTime.DayLength || w.BlizzardTold == w.Until) return;
+            w.BlizzardTold = w.Until; // olhada uma vez por frente
+            Weather next = w;
+            Advance(ref next, w.Until);
+            if (next.Kind != WeatherKind.Blizzard) return;
+            int hours = (int)math.ceil((w.Until - now) / Hour);
+            Alerts.Warn(EntityManager, $"Nevasca em {hours} h: nas montanhas e no frio, o passo cai e quem viaja para; a carroça não anda.");
         }
 
         /// <summary>The day's weather is noted as it comes; when a new day starts, the last one moves
@@ -149,23 +167,31 @@ namespace Hearth.Village
         public static void Advance(ref Weather w, double now)
         {
             var random = new Random(w.Seed == 0 ? 1u : w.Seed);
-            bool wasWet = w.Raining || w.Kind == WeatherKind.Snow;
+            bool wasWet = w.Raining || w.Kind == WeatherKind.Snow || w.Kind == WeatherKind.Blizzard;
             if (w.Raining) w.LastRainEnd = now;
             Season season = new WorldTime { Seconds = now }.Season;
             double seasonLength = WorldTime.DaysPerSeason * (double)WorldTime.DayLength;
             double startOfSeason = math.floor(now / seasonLength) * seasonLength;
             float roll = random.NextFloat();
+            // H4-3: a nevasca, por um sorteio próprio da semente (a sequência do resto não muda): no
+            // inverno, e nos últimos dias do outono e nos primeiros da primavera (lá, no bioma Frio;
+            // no resto do mundo é neve comum).
+            uint blizzardRoll = math.hash(new uint2(w.Seed == 0 ? 1u : w.Seed, 0xB1122A7Du));
+            bool blizzard = !wasWet && (blizzardRoll & 0xFFFF) < FrostRules.BlizzardChance * 65536f && BlizzardSeason(now);
             if (!wasWet)
-                w.Kind = season == Season.Winter ? WeatherKind.Snow : roll < 0.3f ? WeatherKind.Storm : WeatherKind.Rain;
+                w.Kind = blizzard ? WeatherKind.Blizzard : season == Season.Winter ? WeatherKind.Snow : roll < 0.3f ? WeatherKind.Storm : WeatherKind.Rain;
             else
                 w.Kind = roll < 0.15f ? WeatherKind.Fog : roll < 0.3f ? WeatherKind.Wind : WeatherKind.Clear;
             w.Raining = w.Kind == WeatherKind.Rain || w.Kind == WeatherKind.Storm;
             w.Heavy = w.Kind == WeatherKind.Storm;
             float2 dry = Seasons.DryHours(season);
-            bool wet = w.Raining || w.Kind == WeatherKind.Snow;
+            bool wet = w.Raining || w.Kind == WeatherKind.Snow || w.Kind == WeatherKind.Blizzard;
             w.Until = now + (wet ? random.NextFloat(1f, 4f) : random.NextFloat(dry.x, dry.y)) * Hour;
             // Snow stops when winter does.
             if (w.Kind == WeatherKind.Snow) w.Until = math.min(w.Until, startOfSeason + seasonLength);
+            // A nevasca dura de meio dia a um dia e meio.
+            if (w.Kind == WeatherKind.Blizzard)
+                w.Until = now + math.lerp(FrostRules.BlizzardMinHours, FrostRules.BlizzardMaxHours, (blizzardRoll >> 16) / 65535f) * Hour;
             w.Seed = random.NextUInt();
         }
 
@@ -184,7 +210,7 @@ namespace Hearth.Village
                 {
                     double light0 = dayStart + d * WorldTime.DayLength + 6 * Hour, light1 = dayStart + d * WorldTime.DayLength + 20 * Hour;
                     double noon = math.max(at, dayStart + d * WorldTime.DayLength + 12 * Hour);
-                    bool wet = w.Raining || w.Kind == WeatherKind.Snow;
+                    bool wet = IsWet(w.Kind);
                     if (wet && start < light1 && end > light0)
                     {
                         if (Rank(w.Kind) > Rank(days[d]) || !IsWet(days[d])) days[d] = w.Kind;
@@ -235,14 +261,24 @@ namespace Hearth.Village
             return startsOn;
         }
 
-        static bool IsWet(WeatherKind k) => k == WeatherKind.Rain || k == WeatherKind.Storm || k == WeatherKind.Snow;
-        static int Rank(WeatherKind k) => k == WeatherKind.Storm ? 3 : k == WeatherKind.Snow ? 2 : k == WeatherKind.Rain ? 1 : 0;
+        /// <summary>H4-3: quando a nevasca pode vir: o inverno inteiro, os últimos dias do outono e os primeiros da primavera.</summary>
+        public static bool BlizzardSeason(double at)
+        {
+            var t = new WorldTime { Seconds = at };
+            return t.Season == Season.Winter
+                || (t.Season == Season.Autumn && t.DayOfSeason > WorldTime.DaysPerSeason - FrostRules.ShoulderDays)
+                || (t.Season == Season.Spring && t.DayOfSeason <= FrostRules.ShoulderDays);
+        }
+
+        static bool IsWet(WeatherKind k) => k == WeatherKind.Rain || k == WeatherKind.Storm || k == WeatherKind.Snow || k == WeatherKind.Blizzard;
+        static int Rank(WeatherKind k) => k == WeatherKind.Blizzard ? 4 : k == WeatherKind.Storm ? 3 : k == WeatherKind.Snow ? 2 : k == WeatherKind.Rain ? 1 : 0;
 
         public static string Glyph(WeatherKind k) => k switch
         {
             WeatherKind.Rain => "☂",
             WeatherKind.Storm => "⚡",
             WeatherKind.Snow => "❄",
+            WeatherKind.Blizzard => "❄❄",
             WeatherKind.Fog => "≈",
             WeatherKind.Wind => "~",
             WeatherKind.Drought => "☼",
@@ -254,6 +290,7 @@ namespace Hearth.Village
             WeatherKind.Rain => "chuva",
             WeatherKind.Storm => "tempestade",
             WeatherKind.Snow => "neve",
+            WeatherKind.Blizzard => "nevasca",
             WeatherKind.Fog => "neblina",
             WeatherKind.Wind => "vento forte",
             WeatherKind.Drought => "seca",

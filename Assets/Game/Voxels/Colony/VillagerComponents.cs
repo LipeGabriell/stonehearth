@@ -426,6 +426,9 @@ namespace Hearth.Village
         Militia,
         /// <summary>H3-1: o prefeito à mesa do prefeito (Entity a mesa), 20 s de despacho.</summary>
         Dispatch,
+        /// <summary>H4-3: ir se aquecer junto ao fogo (Index 1) ou sob teto (0), voltar para casa na
+        /// hipotermia sem nenhum ao alcance (2), ou levar uma tora ao fogo da tenda (3, Entity a tenda).</summary>
+        WarmUp,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to
@@ -958,6 +961,11 @@ namespace Hearth.Village
             PartKind.AlchemyBench => Cost(Item.AlchemyBench, 1, Item.Vase, 1),
             PartKind.WeaponRack => Cost(Item.WeaponRack, 1), // H2-6: a peça do carpinteiro
             PartKind.MayorDesk => Cost(Item.MayorDesk, 1), // H3-1: a peça do carpinteiro
+            // H4-3: a tenda vem armada do estoque; a caixa de gelo, a câmara fria e o tapete de pele, prontos.
+            PartKind.Tent => Cost(Item.Tent, 1),
+            PartKind.IceBox => Cost(Item.IceBox, 1),
+            PartKind.ColdChamber => Cost(Item.ColdChamber, 1),
+            PartKind.FurRug => Cost(Item.FurRug, 1),
             PartKind.Beehive => Cost(Item.Log, 1, Item.Grain, 1),
             PartKind.Well => Cost(Item.Stone, WellCost.Stone, Item.Log, WellCost.Logs), // stone first: the mason builds it
             PartKind.Fence => Cost(Item.Log, 1),

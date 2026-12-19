@@ -91,13 +91,7 @@ namespace Hearth.Village
             sites.Add(new RegionalSite { Chamber = Regions.Of(feet.xz), Entrance = feet, Highland = true });
             ColonyLog.Post(em, "Encosta gelada mapeada. O frio mantém as ervas de altitude mesmo no inverno.",
                 MessageKind.Work, feet, visitor);
-
-            if (em.HasComponent<Equipment>(visitor) && em.GetComponentData<Equipment>(visitor).Vest) return true;
-            if (em.HasComponent<Illness>(visitor)) return true;
-            double now = em.GetComponentData<WorldTime>(colony).Seconds;
-            em.AddComponentData(visitor, new Illness { Severity = 1f, Until = now + Colds.Days * WorldTime.DayLength });
-            ColonyLog.Post(em, $"{person.Name} pegou um resfriado na encosta. Uma infusão apressa a recuperação.",
-                MessageKind.Villager, feet, visitor);
+            // H4-3: o resfriado de quem subia sem colete saiu; lá vale o frio como regra (Frost).
             return true;
         }
     }

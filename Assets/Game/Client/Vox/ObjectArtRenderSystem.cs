@@ -576,6 +576,12 @@ namespace Hearth.Client
             PartKind.WeaponRack => VoxArt.Has("furniture/weaponrack") ? "furniture/weaponrack" : "furniture/dummy",
             // H3-1, provisório até a arte própria (mesa do prefeito): a mesa comum.
             PartKind.MayorDesk => VoxArt.Has("furniture/mayordesk") ? "furniture/mayordesk" : "furniture/table",
+            // H4-3, provisórios até a arte própria: a tenda usa o estandarte de tecido, a caixa de
+            // gelo o caixote, a câmara fria o baú de pedra, o tapete de pele o tapete.
+            PartKind.Tent => VoxArt.Has("furniture/tent") ? "furniture/tent" : "furniture/clothbanner",
+            PartKind.IceBox => VoxArt.Has("furniture/icebox") ? "furniture/icebox" : "furniture/crate",
+            PartKind.ColdChamber => VoxArt.Has("furniture/coldchamber") ? "furniture/coldchamber" : "furniture/chest_stone",
+            PartKind.FurRug => VoxArt.Has("furniture/furrug") ? "furniture/furrug" : "furniture/rug",
             _ => null,
         };
 

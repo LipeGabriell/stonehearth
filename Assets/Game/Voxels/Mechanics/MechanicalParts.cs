@@ -120,6 +120,14 @@ namespace Hearth.Voxels.Mechanics
         WeaponRack,
         /// <summary>H3-1: a mesa do prefeito (dois de comprido): a sede da cidade, uma por assentamento.</summary>
         MayorDesk,
+        /// <summary>H4-3: a tenda armada (o mastro no meio); cobre 3 × 3 como teto e, com lenha, aquece.</summary>
+        Tent,
+        /// <summary>H4-3: a caixa de gelo (um bloco); com gelo dentro, a comida a até 3 blocos não estraga.</summary>
+        IceBox,
+        /// <summary>H4-3: a câmara fria (2 × 2); a comida a até 5 blocos não estraga, sem gastar nada.</summary>
+        ColdChamber,
+        /// <summary>H4-3: o tapete de pele de urso-gigante (pisa-se nele).</summary>
+        FurRug,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -292,6 +300,10 @@ namespace Hearth.Voxels.Mechanics
             PartKind.AlchemyBench => "bancada de alquimia",
             PartKind.WeaponRack => "suporte de armas",
             PartKind.MayorDesk => "mesa do prefeito",
+            PartKind.Tent => "tenda",
+            PartKind.IceBox => "caixa de gelo",
+            PartKind.ColdChamber => "câmara fria",
+            PartKind.FurRug => "tapete de pele",
             _ => "cadeira",
         };
 
@@ -408,6 +420,16 @@ namespace Hearth.Voxels.Mechanics
                 case PartKind.Trap: // flush with the ground
                     cells.Add(int3.zero);
                     break;
+                case PartKind.ColdChamber: // H4-3: dois por dois, dois de altura: a câmara de pedra
+                    for (int y = 0; y <= 1; y++)
+                    for (int z = 0; z <= 1; z++)
+                    for (int x = 0; x <= 1; x++)
+                        cells.Add(new int3(x, y, z));
+                    break;
+                case PartKind.Tent: // H4-3: o mastro do meio (a lona cobre 3 × 3 em volta, sem ocupar)
+                    cells.Add(int3.zero);
+                    cells.Add(new int3(0, 1, 0));
+                    break;
                 case PartKind.Smelter: // two by two, three tall: the furnace and its chimney
                 case PartKind.Oven: // two by two, nearly three tall: its base, ledge and great block of stone
                 case PartKind.Loom: // two by two, a little over two tall: its frame, posts and capping beams
@@ -522,7 +544,7 @@ namespace Hearth.Voxels.Mechanics
 
         /// <summary>Parts villagers walk through although they hold their cells (nothing else can
         /// be put there).</summary>
-        public static bool Passable(PartKind kind) => kind == PartKind.Door || kind == PartKind.Rug || kind == PartKind.Gate || kind == PartKind.Trap;
+        public static bool Passable(PartKind kind) => kind == PartKind.Door || kind == PartKind.Rug || kind == PartKind.Gate || kind == PartKind.Trap || kind == PartKind.FurRug;
 
         /// <summary>Parts the village walks through and raiders do not, until they force them.</summary>
         public static bool Bars(PartKind kind) => kind == PartKind.Door || kind == PartKind.Gate;
@@ -543,6 +565,8 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Bed or PartKind.Table or PartKind.SideTable or PartKind.Window => 1f,
             PartKind.Chair or PartKind.Chest or PartKind.MarketStall => 0.5f,
             PartKind.Rug or PartKind.FlowerPot or PartKind.Lamp => 1.5f,
+            // H4-3: o tapete de pele vale um móvel fino (o tapete comum, em dobro).
+            PartKind.FurRug => 3f,
             PartKind.LampPost => 0.5f,
             PartKind.CrystalLamp => 1f,
             PartKind.Pedestal => 1f,
@@ -570,7 +594,7 @@ namespace Hearth.Voxels.Mechanics
         /// the wall beside it.</summary>
         public static void PassableCells(PartKind kind, int3 anchor, byte orientation, NativeList<int3> cells)
         {
-            if (kind == PartKind.Rug || kind == PartKind.Gate || kind == PartKind.Trap) { cells.Add(anchor); return; }
+            if (kind == PartKind.Rug || kind == PartKind.FurRug || kind == PartKind.Gate || kind == PartKind.Trap) { cells.Add(anchor); return; }
             if (kind != PartKind.Door) return;
             for (int y = 0; y <= 3; y++)
             for (int z = -2; z <= 0; z++)

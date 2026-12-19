@@ -44,7 +44,7 @@ namespace Hearth.Village
         SatInAFineChair = 29,
         Festival = 30,
         CozyVillage = 31,
-        /// <summary>Out in the snow with nothing over their head (a light thought, never more).</summary>
+        /// <summary>H4-3: "Com frio" (Calor de 25 a 49). Era "frio ao relento", que saiu.</summary>
         ColdOutside = 32,
         HasACold = 33,
         PlayedWithPet = 34,
@@ -92,6 +92,8 @@ namespace Hearth.Village
         DefendedTheVillage = 60,
         /// <summary>H3-2: a vila vizinha de onde veio virou inimiga.</summary>
         HomelandAtWar = 61,
+        /// <summary>H4-3: "Gelando" (Calor abaixo de 25, e a hipotermia).</summary>
+        Freezing = 70,
     }
 
     /// <summary>
@@ -151,7 +153,8 @@ namespace Hearth.Village
             ThoughtKind.SatInAFineChair => "Comeu numa cadeira caprichada",
             ThoughtKind.Festival => "Festa da colheita!",
             ThoughtKind.CozyVillage => "Vive numa vila aconchegante",
-            ThoughtKind.ColdOutside => "Frio ao relento",
+            ThoughtKind.ColdOutside => "Com frio",
+            ThoughtKind.Freezing => "Gelando",
             ThoughtKind.HasACold => "Está resfriado",
             ThoughtKind.PlayedWithPet => "Brincou com o mascote",
             ThoughtKind.HasAFamily => "Tem uma família",
@@ -217,6 +220,7 @@ namespace Hearth.Village
             ThoughtKind.InTheDark => "Não se enxerga nada lá embaixo.",
             ThoughtKind.SawARelic => "Que coisa antiga aquela do pedestal!",
             ThoughtKind.LostTheBanner => "Sem o estandarte, a vila não parece nossa.",
+            ThoughtKind.ColdOutside or ThoughtKind.Freezing => "Que frio! Preciso de um fogo.",
             _ => "Dia tranquilo na vila.",
         };
 
@@ -254,7 +258,8 @@ namespace Hearth.Village
             ThoughtKind.SatInAFineChair => 3,
             ThoughtKind.Festival => 15,
             ThoughtKind.CozyVillage => 5,
-            ThoughtKind.ColdOutside => -3,
+            ThoughtKind.ColdOutside => -5,
+            ThoughtKind.Freezing => -10,
             ThoughtKind.HasACold => -4,
             ThoughtKind.PlayedWithPet => 4,
             ThoughtKind.HasAFamily => 3,

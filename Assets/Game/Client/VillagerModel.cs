@@ -202,6 +202,8 @@ namespace Hearth.Client
                 Equipment worn = em.GetComponentData<Equipment>(v);
                 if (worn.Helmet) gear.Head = "villager/hat_helmet";
                 if (worn.Vest) gear.Body = "villager/torso_vest";
+                // H4-3, provisório até a arte própria: o casaco de pele usa o torso do colete.
+                if (worn.Coat) gear.Body = VoxArt.Has("villager/torso_furcoat") ? "villager/torso_furcoat" : "villager/torso_vest";
             }
             return gear;
         }

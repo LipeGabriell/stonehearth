@@ -275,6 +275,9 @@ namespace Hearth.Village
             if (t.Building) return "construindo uma escada na estrada";
             double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
             if (now < t.MealUntil) return "comendo na estrada";
+            if (t.State == TravelState.Stopped && em.HasComponent<TravelTent>(group) && em.GetComponentData<TravelTent>(group).Pitched)
+                return "na tenda, esperando a nevasca passar"; // H4-3
+            if (t.State == TravelState.Stopped && WeatherSystem.KindNow(em) == WeatherKind.Blizzard) return "parado pela nevasca";
             return $"em viagem para {t.Destination} ({Fraction(em, group) * 100f:0}%)";
         }
 
@@ -427,6 +430,8 @@ namespace Hearth.Village
             public GameSave.V3 ambushSpot;
             public double ambushSince;
             public int ambushTaken;
+            /// <summary>H4-3: a tenda que o grupo leva (-1: nenhuma; senão as toras), armada, e o fogo até quando.</summary>
+            public int tentLogs = -1; public bool tentPitched; public double tentFire;
         }
 
         /// <summary>Every travelling group. Orcs are referred to by their place among the raiders as the save lists them.</summary>
@@ -453,6 +458,11 @@ namespace Hearth.Village
                     destination = t.Destination.ToString(),
                 };
                 foreach (TravelStep s in em.GetBuffer<TravelStep>(g)) dto.route.Add(new GameSave.V3(s.Cell));
+                if (em.HasComponent<TravelTent>(g))
+                {
+                    TravelTent tent = em.GetComponentData<TravelTent>(g);
+                    dto.tentLogs = tent.Logs; dto.tentPitched = tent.Pitched; dto.tentFire = tent.FireUntil;
+                }
                 if (em.HasComponent<TravelCart>(g))
                 {
                     TravelCart tc = em.GetComponentData<TravelCart>(g);
@@ -522,6 +532,7 @@ namespace Hearth.Village
                 em.SetComponentData(g, t);
                 DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
                 foreach (GameSave.V3 c in dto.route) route.Add(new TravelStep { Cell = c.I });
+                if (dto.tentLogs >= 0) em.AddComponentData(g, new TravelTent { Logs = dto.tentLogs, Pitched = dto.tentPitched, FireUntil = dto.tentFire });
                 Entity cart = Carts.ById(em, dto.cart);
                 if (cart != Entity.Null)
                 {
@@ -820,6 +831,7 @@ namespace Hearth.Village
             list.Dispose();
             foreach (Entity m in members) em.AddComponentData(m, new OnJourney { Group = group });
             if (cart != Entity.Null) BoardCart(group, cart, owner, members[0]);
+            else if (faction == TravelFaction.Village) Frost.PackTent(em, group); // H4-3: a tenda vai com o grupo a pé
             Travel.EnsureEdits(em);
             Schedule(group, from, to, faction, -1);
             if (PlanAtOnce)
@@ -1354,7 +1366,8 @@ namespace Hearth.Village
                 if (cart) Open(g, ref t, dt, now);
                 else Build(g, ref t, dt, now);
             }
-            bool stopped = t.Asleep || t.Blocked || t.Building || t.Replanning || now < t.MealUntil || (cart && CartHeld(g, now));
+            bool stopped = t.Asleep || t.Blocked || t.Building || t.Replanning || now < t.MealUntil || (cart && CartHeld(g, now))
+                || (t.Faction == TravelFaction.Village && Frost.HoldsGroup(em, g, t.Progress, now)); // H4-3: a nevasca
             t.State = stopped ? TravelState.Stopped : TravelState.Going;
             int before = (int)t.Progress;
             if (!stopped) t.Progress = cart ? AdvanceCart(g, t.Progress, dt) : Advance(em.GetBuffer<TravelStep>(g), t.Progress, t.Speed * dt);
@@ -1676,6 +1689,7 @@ namespace Hearth.Village
             var walkers = new List<Entity>();
             foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) walkers.Add(m.Member);
             if (em.HasComponent<TravelCart>(g)) CartHome(g, t, cell);
+            Frost.UnpackTent(em, g, cell); // H4-3: a tenda fica onde o grupo chegou
             VillagerSystem villagers = World.GetExistingSystemManaged<VillagerSystem>();
             foreach (Entity m in walkers)
             {
@@ -1692,6 +1706,8 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             Drop(g);
             if (em.HasComponent<TravelCart>(g)) CartStops(g);
+            if (em.GetBuffer<TravelStep>(g).Length > 0)
+                Frost.UnpackTent(em, g, em.GetBuffer<TravelStep>(g)[math.clamp((int)em.GetComponentData<TravelGroup>(g).Progress, 0, em.GetBuffer<TravelStep>(g).Length - 1)].Cell); // H4-3
             var left = new List<Entity>();
             foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) left.Add(m.Member);
             foreach (Entity m in left)

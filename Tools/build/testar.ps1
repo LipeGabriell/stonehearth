@@ -99,6 +99,8 @@ $Cases = switch ($Grupo) {
         'AmbushTests'
         # H3-1: cidade satélite e capital (carta, prefeito, lotes, ligada, imposto, save).
         'CityTests'
+        # H4-3: montanhas congeladas (frio, Calor, nevasca, tenda, gelo, criaturas, save).
+        'FrostTests'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'

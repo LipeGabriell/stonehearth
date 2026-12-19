@@ -91,6 +91,31 @@ namespace Hearth.Client
 
         static int Pct(float f) => Mathf.RoundToInt(f * 100f);
 
+        /// <summary>H4-3, provisório até o mockup da barra de Calor: o Calor e a faixa (com o que ela
+        /// tira do trabalho), o frio do lugar e a roupa com o que ela protege. Só aparece com frio.</summary>
+        VisualElement SheetWarmth(EntityManager em, Entity v)
+        {
+            if (!em.HasComponent<Warmth>(v)) return null;
+            Warmth w = em.GetComponentData<Warmth>(v);
+            int clothes = Frost.Clothing(em, v);
+            if (w.Value >= FrostRules.Full && w.Level <= 0) return null;
+            var strip = Cozy.Row(4);
+            strip.name = "sheet-warmth";
+            strip.style.marginTop = 8;
+            strip.style.flexWrap = Wrap.Wrap;
+            strip.style.alignItems = Align.Center;
+            WarmthBand band = Frost.Band(w.Value);
+            string text = $"Calor {Mathf.RoundToInt(w.Value)}";
+            if (band != WarmthBand.Fine) text += $" · {Frost.BandName(band)} · trabalho {Cozy.Change(Frost.WorkFactor(w.Value))}";
+            if (band == WarmthBand.Hypothermia) text += $" · vida −{Pct(FrostRules.HypothermiaPerHour)}%/h";
+            strip.Add(Cozy.Chip(text, band == WarmthBand.Fine ? Cozy.ChipKind.Info : Cozy.ChipKind.Alarm));
+            strip.Add(Cozy.Chip($"frio {w.Level} · sente {w.Felt}", Cozy.ChipKind.Info));
+            Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
+            string worn = gear.Coat ? $"casaco de pele (frio −{FrostRules.CoatLevels}; sem armadura)" : gear.Vest ? $"colete (frio −{FrostRules.VestLevels})" : "sem roupa de frio";
+            strip.Add(Cozy.Chip(worn, clothes > 0 ? Cozy.ChipKind.Good : Cozy.ChipKind.Alarm));
+            return strip;
+        }
+
         /// <summary>H4-2, provisório até o mockup da ficha: o efeito de poção com o tempo que resta, a
         /// ressaca, a dose levada e "Dar poção" (uma por poção no estoque, com o que ela dá).</summary>
         VisualElement SheetPotions(EntityManager em, Entity v)

@@ -95,6 +95,8 @@ namespace Hearth.Village
                 BedRest(v);
                 return;
             }
+            // H4-3: a 0 de Calor, larga tudo e vai ao fogo ou ao teto.
+            if (TryWarmUp(v, urgent: true)) return;
             if (hungry)
             {
                 if (TryEat(v)) { SetNoFood(v, false); return; }
@@ -117,6 +119,8 @@ namespace Hearth.Village
             if (TryShelter(v)) return;
             // H3-1: o prefeito da cidade vai despachar na hora.
             if (TryDispatch(v)) return;
+            // H4-3: com frio e sentindo frio, aquecer-se antes do trabalho.
+            if (TryWarmUp(v, urgent: false)) return;
             // H1-4: the banner out of its place: whoever carries it takes it home; lying here, someone fetches it.
             if (_bannerOut && TryBanner(v)) return;
             if (TryHelpUp(v)) return;
@@ -160,6 +164,7 @@ namespace Hearth.Village
             if (TryTakeProfession(v)) return;
             if (TryUpgradeTool(v, carried, mayMine, mayChop)) return;
             if (TryTakeLantern(v)) return;
+            if (carried.Count == 0 && TryDress(v)) return; // H4-3: o casaco ou o colete, a quem sente frio
             // H4-1: a vela acabou no escuro: primeiro ao claro; quem entrou sem vela vai buscar uma.
             if (TryLeaveDark(v)) return;
             if (carried.Count == 0 && TryTakeCandle(v)) return;
@@ -1513,7 +1518,8 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
-            Item want = !gear.Helmet && Available(v, Item.Helmet, 1) ? Item.Helmet : !gear.Vest && Available(v, Item.Vest, 1) ? Item.Vest : default;
+            // H4-3: quem veste o casaco não põe o colete por cima.
+            Item want = !gear.Helmet && Available(v, Item.Helmet, 1) ? Item.Helmet : !gear.Vest && !gear.Coat && Available(v, Item.Vest, 1) ? Item.Vest : default;
             if (want != Item.Helmet && want != Item.Vest) return false;
             Begin(v, new VillagerTask { Kind = TaskKind.Equip, Item = want, Count = 1 }, "vestindo " + ItemCatalog.Name(want).ToLowerInvariant());
             return true;
@@ -1526,7 +1532,20 @@ namespace Hearth.Village
             Carrying c = Carried(v);
             if (c.Item == task.Item && c.Count > 0) SetCarried(v, c.Item, c.Count - 1);
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
-            if (task.Item == Item.Helmet) gear.Helmet = true; else gear.Vest = true;
+            if (task.Item == Item.Helmet) gear.Helmet = true;
+            else if (task.Item == Item.FurCoat)
+            {
+                // H4-3: o casaco no lugar do colete (que volta ao estoque): perde a armadura do colete.
+                if (gear.Vest)
+                {
+                    StockpileOps.Drop(em, Item.Vest, 1, em.GetComponentData<VillagerBody>(v).Feet);
+                    if (Professions.Fights(em.GetComponentData<Villager>(v).Profession))
+                        ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} trocou o colete pelo casaco de pele: sem a armadura do colete (defesa −0,75).", MessageKind.Villager, null, v);
+                }
+                gear.Coat = true;
+                gear.Vest = false;
+            }
+            else if (!gear.Coat) gear.Vest = true;
             if (em.HasComponent<Equipment>(v)) em.SetComponentData(v, gear); else em.AddComponentData(v, gear);
             Finish(v);
         }
@@ -1688,6 +1707,7 @@ namespace Hearth.Village
                 case TaskKind.Leisure: DoLeisure(v, task); break;
                 case TaskKind.Train: DoTrain(v, task); break;
                 case TaskKind.Shelter: DoShelter(v, task); break;
+                case TaskKind.WarmUp: DoWarmUp(v, task); break;
                 case TaskKind.PlantTree: DoPlantTree(v, task); break;
                 case TaskKind.WaterField: WaterField(v,task); break;
                 case TaskKind.Fish: DoFish(v, task); break;

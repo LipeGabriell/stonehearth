@@ -220,6 +220,8 @@ namespace Hearth.Village
     {
         public bool Helmet;
         public bool Vest;
+        /// <summary>H4-3: o casaco de pele (no lugar do colete: protege do frio, não é armadura).</summary>
+        public bool Coat;
     }
 
     /// <summary>The numbers of the fights.</summary>

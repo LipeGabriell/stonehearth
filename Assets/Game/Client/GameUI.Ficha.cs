@@ -73,6 +73,8 @@ namespace Hearth.Client
             if (em.HasComponent<Illness>(v)) Add(SheetIllness(em, v, em.GetComponentData<Illness>(v)));
             VisualElement potions = SheetPotions(em, v);
             if (potions != null) Add(potions);
+            VisualElement warmth = SheetWarmth(em, v); // H4-3
+            if (warmth != null) Add(warmth);
 
             var columns = Cozy.Row(0);
             columns.style.alignItems = Align.FlexStart;
