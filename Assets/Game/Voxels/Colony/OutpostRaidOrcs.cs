@@ -400,6 +400,21 @@ namespace Hearth.Village
             GoTo(e, ref r, g.Spot, dt, now, ref world);
         }
 
+        /// <summary>O lutador corpo a corpo mais perto, fora do alcance do golpe: o orc chega até ele.</summary>
+        static void CloseOnFighter(ref Raider r, List<(Entity v, float3 at, Profession p, Equipment gear)> fighters, float dt, ref VoxelReader world)
+        {
+            float best = Combat.HoldReach + 0.1f;
+            float3 at = default;
+            bool found = false;
+            foreach (var f in fighters)
+            {
+                if (Combat.Ranged(f.p)) continue;
+                float d = math.distance(f.at, r.Position);
+                if (d < best && d > Combat.MeleeReach - 0.05f) { best = d; at = f.at; found = true; }
+            }
+            if (found && math.abs(at.y - r.Position.y) < 0.5f) Close(ref r, at, dt, ref world);
+        }
+
         /// <summary>A um passo do inimigo, fora do alcance do golpe (parado na diagonal de uma célula):
         /// chega mais perto direto, sem caminho, se o chão deixa.</summary>
         static void Close(ref Raider r, float3 foe, float dt, ref VoxelReader world)

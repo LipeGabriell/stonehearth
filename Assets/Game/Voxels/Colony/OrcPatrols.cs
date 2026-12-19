@@ -1110,7 +1110,12 @@ namespace Hearth.Village
                 }
                 if (way != Way.NoWay) s.Since = 0;
                 else if (s.Since == 0) s.Since = now;
-                else if (now - s.Since > PatrolRules.GiveUpSeconds) s.Homeward = true;
+                else if (now - s.Since > PatrolRules.GiveUpSeconds)
+                {
+                    s.Homeward = true;
+                    // H2-4: sem caminho até o ponto, mas já na área do posto: viu o posto daqui.
+                    s.Looked |= PostRaids.SeesPostFrom(em, s.Spot, r.Position);
+                }
                 em.SetComponentData(e, s);
                 if (!s.Homeward) return;
                 r.RepathAt = now;

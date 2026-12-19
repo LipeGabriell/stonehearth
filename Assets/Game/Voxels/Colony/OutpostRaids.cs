@@ -734,6 +734,15 @@ namespace Hearth.Village
             return false;
         }
 
+        /// <summary>O batedor mandado a um posto está perto o bastante dele (na área viva) para tê-lo visto?</summary>
+        public static bool SeesPostFrom(EntityManager em, int3 spot, float3 at)
+        {
+            Entity post = PostAt(em, spot, PatrolRules.ScoutReach + 6f);
+            if (post == Entity.Null) return false;
+            Outpost p = em.GetComponentData<Outpost>(post);
+            return p.Place != Entity.Null && Settlements.Of(em, at) == p.Place;
+        }
+
         // ------------------------------------------------------------------ save
 
         [Serializable]

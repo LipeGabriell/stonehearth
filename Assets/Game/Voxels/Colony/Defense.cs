@@ -1586,7 +1586,13 @@ namespace Hearth.Village
                     continue;
                 }
 
-                if (engaged) { em.SetComponentData(e, r); continue; } // held in the fight
+                if (engaged)
+                {
+                    // H2-4: no posto, preso por um lutador fora do alcance do golpe (na diagonal), chega mais perto.
+                    if (!hurt && facing < 0 && (em.HasComponent<OrcGarrison>(e) || em.HasComponent<PostRaider>(e))) CloseOnFighter(ref r, fighters, dt, ref world);
+                    em.SetComponentData(e, r);
+                    continue; // held in the fight
+                }
                 if (em.HasComponent<OrcPatrol>(e))
                     PatrolWalk(e, ref r, colony, dt, now, ref world);
                 else if (em.HasComponent<OrcScout>(e))
