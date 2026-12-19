@@ -19,6 +19,9 @@ namespace Hearth.Voxels
         /// <summary>Bits 0..3: raiz para +x, -x, +z, -z.</summary>
         public byte Roots;
         public bool Mother;
+        /// <summary>O pé do tronco no canto Corner: o primeiro bloco acima do chão dessa coluna (onde fica a ordem de derrubar).</summary>
+        public int FootY;
+        public bool HasFoot;
 
         public float2 Centre => (float2)Corner + Trunk * 0.5f;
         /// <summary>O topo da madeira (a copa passa um pouco dele).</summary>
@@ -170,7 +173,7 @@ namespace Hearth.Voxels
                 };
                 motherOk = Ground(ref mother, ctx);
             }
-            if (!motherOk) mother.Base = TerrainGenerator.Column((int)site.Centre.x, (int)site.Centre.y, ctx).Surface;
+            if (!motherOk) { mother.Base = TerrainGenerator.Column(mother.Corner.x, mother.Corner.y, ctx).Surface; mother.FootY = mother.Base + 1; mother.HasFoot = true; }
             site.Mother = 0;
             trees.Add(mother);
             float2 circle = mother.Centre;
@@ -258,6 +261,7 @@ namespace Hearth.Voxels
                 int2 q = t.Corner + new int2(k % 3 == 0 ? 0 : k % 3 == 1 ? last / 2 : last, k / 3 == 0 ? 0 : k / 3 == 1 ? last / 2 : last);
                 TerrainColumn c = TerrainGenerator.Column(q.x, q.y, ctx);
                 if (c.HasWater || c.Rocky || c.Beach) return false;
+                if (k == 0) { t.FootY = c.Surface + 1; t.HasFoot = true; }
                 low = math.min(low, c.Surface);
                 high = math.max(high, c.Surface);
             }
@@ -461,7 +465,7 @@ namespace Hearth.Voxels
         }
 
         /// <summary>O voxel do pé do tronco (onde fica a ordem de derrubar).</summary>
-        public static int3 Foot(in AncientTree t) => new int3(t.Corner.x, t.Base + 1, t.Corner.y);
+        public static int3 Foot(in AncientTree t) => new int3(t.Corner.x, t.HasFoot ? t.FootY : t.Base + 1, t.Corner.y);
 
         /// <summary>A árvore cujo pé de tronco é este voxel, -1 nenhuma.</summary>
         public static int TreeWithFoot(in WorldMap map, int3 foot)
