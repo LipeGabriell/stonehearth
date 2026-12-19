@@ -194,19 +194,24 @@ namespace Hearth.Village
             if (em.HasComponent<RoadBand>(e)) em.SetComponentData(e, b);
         }
 
-        /// <summary>Alguém de pé a até QuietReach do ponto do encontro (o mais perto do orc).</summary>
+        /// <summary>Alguém de pé a até QuietReach do ponto do encontro: o lutador mais perto do orc
+        /// (quem luta vai em quem defende); sem nenhum, quem estiver mais perto.</summary>
         bool FoeNear(int3 spot, float3 at, out float3 foe)
         {
             foe = default;
             float best = float.MaxValue;
+            bool fighter = false;
             float3 centre = VillagerBody.Centre(spot);
             foreach (var s in _standing)
             {
                 if (math.distance(s.at, centre) > TravelRules.QuietReach) continue;
+                bool fights = Professions.Fights(EntityManager.GetComponentData<Villager>(s.v).Profession);
                 float d = math.distance(s.at, at);
-                if (d >= best) continue;
+                if (fighter && !fights) continue;
+                if (fights == fighter && d >= best) continue;
                 best = d;
                 foe = s.at;
+                fighter |= fights;
             }
             return best < float.MaxValue;
         }

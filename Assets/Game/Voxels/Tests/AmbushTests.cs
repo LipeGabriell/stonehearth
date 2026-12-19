@@ -483,6 +483,16 @@ namespace Hearth.Voxels.Tests
             Entity caravan = NeighbourCaravans.GroupOf(Em, town);
             Assert.AreNotEqual(Entity.Null, caravan);
             Assert.AreEqual(1 + guards, Em.GetBuffer<TravelMember>(caravan).Length, "the merchant and the guards");
+            // Guardas comuns (Corpo 3, sem sorte no vigor), para o resultado não depender do rosto sorteado.
+            foreach (TravelMember m in Em.GetBuffer<TravelMember>(caravan))
+            {
+                Villager v = Em.GetComponentData<Villager>(m.Member);
+                if (v.Profession != Profession.Guard) continue;
+                v.Stats.Body = 3;
+                v.Stats.StaminaBonus = 0;
+                v.Stats.MuscleBonus = 0;
+                Em.SetComponentData(m.Member, v);
+            }
             Assert.AreEqual(TravelFaction.Neighbour, Em.GetComponentData<TravelGroup>(caravan).Faction);
             bool met = false;
             for (int i = 0; i < 5000; i++)
