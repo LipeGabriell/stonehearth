@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Hearth.Village;
 using Hearth.Voxels.Construction;
+using Hearth.Voxels.Mechanics;
 using Unity.Collections;
 using Unity.Entities;
 using UnityEngine;
