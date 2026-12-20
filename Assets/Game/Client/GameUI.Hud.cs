@@ -1835,7 +1835,7 @@ namespace Hearth.Client
             if (listed == 0) Add(Cozy.Text(log.Length == 0 ? "Nada ainda." : "Nada nestas categorias.", 12f, Cozy.InkSoft));
         }
 
-        void MapTab()
+        void MapTabRegions() // a grade antiga das regiões (substituída por Mapa e grupos A)
         {
             EntityManager em = Em;
             Entity colony = Colony.Ensure(em);

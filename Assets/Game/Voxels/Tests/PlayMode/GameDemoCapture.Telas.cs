@@ -72,6 +72,8 @@ namespace Hearth.Voxels.Tests
                         throw new Exception("sem obra de caminho para mostrar");
                     }
                 }),
+                ("mapa-grupos-A.png", () => ui.SelectTab("Mapa")),
+                ("expedicao-B.png", () => ui.ShowExpeditionAt(Regions.Of(banner.xz) + new int2(2, 1))),
             };
             foreach ((string file, Action setup) in steps)
             {
