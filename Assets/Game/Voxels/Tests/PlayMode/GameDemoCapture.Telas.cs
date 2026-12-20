@@ -74,6 +74,14 @@ namespace Hearth.Voxels.Tests
                 }),
                 ("mapa-grupos-A.png", () => ui.SelectTab("Mapa")),
                 ("expedicao-B.png", () => ui.ShowExpeditionAt(Regions.Of(banner.xz) + new int2(2, 1))),
+                ("moradores-doentes-A.png", () =>
+                {
+                    double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+                    if (people.Count > 2) em.AddComponentData(people[2], Colds.Fever(1));
+                    if (people.Count > 3) em.AddComponentData(people[3], Colds.Cold(now));
+                    ui.ShowCitizens(1, family: false);
+                }),
+                ("moradores-familia-A.png", () => ui.ShowCitizens(0, family: true)),
             };
             foreach ((string file, Action setup) in steps)
             {

@@ -48,11 +48,13 @@ namespace Hearth.Client
             using var all = q.ToEntityArray(Allocator.Temp);
             var rows = new List<CitizenRow>();
             string find = (_citizenSearch ?? "").Trim();
+            HashSet<int> bedded = filtered ? BeddedIds(em) : null;
             foreach (Entity v in all)
             {
                 Villager villager = em.GetComponentData<Villager>(v);
                 if (villager.IsTrader) continue;
                 string name = villager.Name.ToString();
+                if (filtered && !CitizenPasses(em, v, _citizenFilter, bedded)) continue;
                 if (filtered && find.Length > 0 && name.IndexOf(find, System.StringComparison.CurrentCultureIgnoreCase) < 0
                     && Professions.Name(villager.Profession).IndexOf(find, System.StringComparison.CurrentCultureIgnoreCase) < 0) continue;
                 VillagerStatus status = em.GetComponentData<VillagerStatus>(v);
@@ -103,6 +105,9 @@ namespace Hearth.Client
         void CitizenList()
         {
             EntityManager em = Em;
+            CitizenFilterBar(em);
+            if (_citizenFamily) { FamilyView(em); return; }
+            if (_citizenFilter == 1) { SickList(em); return; }
             List<CitizenRow> rows = CitizenRows(em, filtered: true);
 
             var bar = Cozy.Row(0);
