@@ -36,6 +36,8 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | Moradores, marcas e livro | Doentes; famílias; quarta marca; livro da vila |
 | Estoque | Aba Estoque por lugar |
 
+Escolhidas em 20/12 (a implementar): Emboscada B com a pilha de avisos, Mapa com grupos, Milícia B, Máquina de cerco, Luz, porta da ruína, zona de caça, lobo de guarda, moradores (doentes e por família), quarta marca, livro da vila, aba Estoque. Expedição: A ou B em aberto. Pranchas novas esperando reação: "Caminho por pontos" (mecânica nova pedida por ele) e "Avisos". Pedido à parte: rever a mecânica de animal de estimação.
+
 Ainda sem mockup: telas das specs não implementadas (cidade satélite, diplomacia, governo, pântano, vulcão, eventos, montanhas, floresta).
 
 | Página do artefato | Versões | Recomendação |
