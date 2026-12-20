@@ -161,28 +161,12 @@ namespace Hearth.Client
             Zone("caca", "Caça", "icons/flag", Tool.HuntingArea, "Arraste para definir onde o caçador abate cervos e coelhos.");
             panel.Add(strip);
             if (_zoneKind == "caca" && em.HasComponent<HuntingArea>(colony))
-                panel.Add(Cozy.Btn("Remover área de caça", () =>
-                {
-                    if (Em.HasComponent<HuntingArea>(colony)) Em.RemoveComponent<HuntingArea>(colony);
-                    OpenSubmenu("zonas");
-                }, small: true));
-            if (_zoneKind == "caca" && em.HasComponent<HuntingArea>(colony))
             {
-                // EXTRA-1 E: spare the females (only males are taken); the region's males and females.
-                HuntingArea area = em.GetComponentData<HuntingArea>(colony);
-                var spare = Cozy.Row(6);
-                spare.style.alignItems = Align.Center;
-                spare.style.marginTop = 6;
-                spare.Add(Cozy.Btn(area.SpareFemales ? "Poupar fêmeas: sim" : "Poupar fêmeas: não", () =>
-                {
-                    HuntingArea h = Em.GetComponentData<HuntingArea>(colony);
-                    h.SpareFemales = !h.SpareFemales;
-                    Em.SetComponentData(colony, h);
-                    OpenSubmenu("zonas");
-                }, area.SpareFemales ? Cozy.BtnKind.Primary : Cozy.BtnKind.Ghost, small: true));
-                string line = Hunting.RegionLine(em, colony, area, out bool onlyFemales);
-                spare.Add(Cozy.Txt(area.SpareFemales && onlyFemales ? line + " · só fêmeas por aqui" : line, 12f, Cozy.CremeSuave));
-                panel.Add(spare);
+                // Caça A: a ficha da zona tem a região, Poupar fêmeas e Desfazer.
+                Button sheet = Cozy.Btn("Zona de caça", OpenHunting, small: true);
+                sheet.style.marginTop = 6;
+                sheet.style.alignSelf = Align.FlexStart;
+                panel.Add(sheet);
             }
 
             if (_zoneKind == "campo")

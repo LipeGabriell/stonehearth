@@ -82,6 +82,23 @@ namespace Hearth.Voxels.Tests
                     ui.ShowCitizens(1, family: false);
                 }),
                 ("moradores-familia-A.png", () => ui.ShowCitizens(0, family: true)),
+                ("caca-A.png", () =>
+                {
+                    em.AddComponentData(Colony.Ensure(em), new HuntingArea { Min = banner + new int3(-30, 0, 10), Max = banner + new int3(-10, 0, 30), SpareFemales = true });
+                    ui.OpenHunting();
+                }),
+                ("lobo-A.png", () =>
+                {
+                    int keeper = em.GetComponentData<Villager>(people[0]).Id;
+                    Entity wolf = em.CreateEntity(typeof(WildAnimal));
+                    float3 at = VillagerBody.Centre(banner + new int3(5, 0, 5));
+                    em.SetComponentData(wolf, new WildAnimal
+                    {
+                        Kind = WildAnimalKind.Wolf, State = WildAnimalState.Roam, Tamed = true, KeeperId = keeper, Name = 1, DaysUnfed = 1,
+                        Position = at, Den = at, WanderTarget = at, Health = FaunaRules.WolfHealth * 0.64f, MaxHealth = FaunaRules.WolfHealth,
+                    });
+                    ui.OpenWildAnimal(wolf);
+                }),
             };
             foreach ((string file, Action setup) in steps)
             {

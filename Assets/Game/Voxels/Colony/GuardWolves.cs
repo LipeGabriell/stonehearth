@@ -287,6 +287,16 @@ namespace Hearth.Village
                 && WolfTraining.Qualified(em.GetComponentData<Villager>(keeper));
         }
 
+        /// <summary>Soltar (Lobo A): o jogador devolve o lobo ao mato.</summary>
+        public static void Release(EntityManager em, Entity wolf)
+        {
+            if (!em.Exists(wolf) || !em.HasComponent<WildAnimal>(wolf)) return;
+            WildAnimal a = em.GetComponentData<WildAnimal>(wolf);
+            if (!a.Tamed) return;
+            Leave(em, wolf, ref a, "foi solto");
+            em.SetComponentData(wolf, a);
+        }
+
         /// <summary>A guard leaves: wild again.</summary>
         static void Leave(EntityManager em, Entity e, ref WildAnimal a, string why)
         {

@@ -1021,6 +1021,8 @@ namespace Hearth.Client
                 }
                 // Uma carroça, a marca de "falta ponte/rampa" ou uma obra de caminho: a ficha dela (20/12).
                 if (_hasHover && GameUI.Instance.OpenTransportAt(_hover.Voxel)) return;
+                // Dentro da zona de caça: a ficha dela (Caça A).
+                if (_hasHover && GameUI.Instance.OpenHuntingAt(_hover.Voxel)) return;
                 // The orc camp (its ground round the totem): its sheet beside it (H1-1, Acampamento A).
                 if (_hasHover && GameUI.IsCampAt(Em, _hover.Voxel))
                 {

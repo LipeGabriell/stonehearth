@@ -139,6 +139,7 @@ namespace Hearth.Client
                 return;
             }
             WildAnimal a = Em.GetComponentData<WildAnimal>(target);
+            if (a.Kind == WildAnimalKind.Wolf && a.Tamed) { GuardWolfWindow(target, a); return; }
             string name = a.Kind switch
             {
                 WildAnimalKind.Deer => "Cervo", WildAnimalKind.Rabbit => "Coelho",
