@@ -35,7 +35,7 @@ RB = f'''<section class="janela" style="position:absolute;left:50%;top:50px;tran
 <div class="j-corpo" style="display:grid;grid-template-columns:760px minmax(0,1fr);gap:20px;align-items:start">
 <div class="mapa" style="height:560px">{MAP}</div>
 <div class="col" style="gap:14px">
-<div class="secao"><div class="s-cab">{img('alfinete')}<b class="t-secao">Pontos</b><span class="extra">clique no mapa para pôr · arraste para mudar</span></div>
+<div class="secao"><div class="s-cab">{img('alfinete')}<b class="t-secao">Pontos</b></div>
 <div class="inset">{leg(1, 'Portão da vila', 'estrada · 2,6')}{leg(2, 'Colina', 'trilha · 2,1')}{leg(3, 'Margem do rio', 'falta ponte', 'alarme')}{leg(4, 'Outra margem', 'campo · 1,6')}{leg(5, 'Pedra Funda', 'chegada', 'bom')}</div></div>
 <div class="fila" style="gap:6px"><span class="chip">620 blocos</span><span class="chip">{img('ampulheta')}5 h</span><span class="chip alarme">1 trecho sem passagem</span></div>
 <div class="fila" style="gap:8px;flex-wrap:nowrap;justify-content:space-between;padding:8px 10px;border:2px solid #FF4A3D;background:#2A2622"><span class="fila" style="gap:6px;flex-wrap:nowrap">{img('aviso-alarme', 20)}<b>Ponte no ponto 3</b></span><span class="fila" style="gap:6px">{custo('tora', 14)}{custo('pedra', 4)}<button type="button" class="btn pri">{img('martelo')}Construir</button></span></div>
@@ -51,7 +51,5 @@ STACK = f'''<div style="position:absolute;right:16px;top:64px;width:320px;displa
 {av('sino-alarme', 'Carroça emboscada', '3 orcs · escolta 2', 'ajuda')}
 {av('sino-alarme', 'Pedra Funda atacado', 'tomado em 40 s', 'reforço')}
 {av('bandeira', 'Estandarte com os orcs', 'faltam 3 dias', 'retomar')}
-{av('gota', 'Seca em 2 dias', 'rios a 86%', 'ver', 'mel')}</div>
-<div class="hud" style="position:absolute;left:16px;top:16px;padding:8px 12px;display:flex;flex-direction:column;gap:4px;max-width:420px">
-<b style="color:#F0C24F">Uma regra só</b><span class="mini">Aviso que pede decisão abre a janela uma vez e pausa. Fechada, vira uma linha aqui, sob o relógio, até acabar. A faixa larga no topo fica só para o estandarte sendo tomado.</span></div>'''
+{av('gota', 'Seca em 2 dias', 'rios a 86%', 'ver', 'mel')}</div>'''
 write('Avisos-A.dc.html', 'Avisos · Uma pilha só, sob o relógio; cada linha reabre a janela', 1600, 900, frame(1600, 900, STACK, bottom_bar('defesa', alarm=True)), css=CSS)

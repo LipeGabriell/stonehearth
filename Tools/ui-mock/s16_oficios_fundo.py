@@ -138,8 +138,7 @@ FE = f'''<section class="janela" style="position:absolute;left:50%;top:120px;tra
 {band('#5A4334', flask('#E2735A'), 'Leva', '<span class="chip">1 cura</span>', '<button type="button" class="btn p">Dar outra ▾</button>')}
 {band('#C9B99C', img('ampulheta', 24), 'Ressaca', '<span class="chip">sem outra poção por 40 min</span>')}
 {band('#F0C24F', img('fogueira', 24), 'Vela', '<span class="chip bom">acesa</span><span class="chip">' + img('ampulheta') + '3 h</span>')}
-{band('#FF4A3D', img('lua', 24), 'No escuro', '<span class="chip alarme">anda −30%</span><span class="chip alarme">ânimo −6</span>', '<button type="button" class="btn p">Dar elixir</button>')}
-<span class="mini">As faixas aparecem só quando valem; aqui estão as cinco juntas para comparar.</span></div></section>'''
+{band('#FF4A3D', img('lua', 24), 'No escuro', '<span class="chip alarme">anda −30%</span><span class="chip alarme">ânimo −6</span>', '<button type="button" class="btn p">Dar elixir</button>')}</div></section>'''
 write('Ficha-Efeitos-A.dc.html', 'Ficha · Faixas de efeito, dose levada, ressaca, vela e escuro', 1600, 900, frame(1600, 900, FE, bottom_bar('moradores')), css=CSS)
 
 # ------------------------------------------------------------------ Cavernas: the light overlay
