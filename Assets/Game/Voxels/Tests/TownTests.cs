@@ -27,14 +27,18 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual("desconfiados", Trade.Mood(foes));
         }
 
-        [TestCase(WorldSize.Small, 1)]
-        [TestCase(WorldSize.Medium, 2)]
-        [TestCase(WorldSize.Large, 3)]
-        public void TheWorldsSize_SetsHowManyNeighbours_AndWhereTheyStand(WorldSize size, int towns)
+        /// <summary>Test worlds (no plan, BASE-4) keep the neighbours their width had; the three
+        /// sizes' towns are WorldPlanTests'.</summary>
+        [TestCase(WorldSizes.LegacySmallColumns, 1)]
+        [TestCase(32, 2)]
+        [TestCase(WorldSizes.LegacyLargeColumns, 3)]
+        public void TheWorldsSize_SetsHowManyNeighbours_AndWhereTheyStand(int columns, int towns)
         {
             using var world = new Unity.Entities.World("Sizes");
             EntityManager em = world.EntityManager;
-            VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor(42, size);
+            VoxelWorldConfig config = VoxelWorldBootstrap.ConfigForTest(42, columns);
+            WorldSize size = WorldSizes.Of(config);
+            Assert.AreEqual(WorldSize.Test, size);
             VoxelWorldBootstrap.CreateWorld(em, config);
             int2 land = config.WorldSizeInColumns * config.SubchunkSize.xz;
             Entity colony = Colony.Ensure(em);
@@ -43,7 +47,7 @@ namespace Hearth.Voxels.Tests
             world.CreateSystemManaged<TownSystem>().Update();
             using var q = em.CreateEntityQuery(typeof(Town));
             using var all = q.ToComponentDataArray<Town>(Allocator.Temp);
-            Assert.AreEqual(towns, all.Length, $"a {size} world has {towns} neighbour(s)");
+            Assert.AreEqual(towns, all.Length, $"a {columns}-column world has {towns} neighbour(s)");
             foreach (Town t in all)
             {
                 Assert.IsTrue(math.all(t.Location >= 0) && math.all(t.Location < land), $"{t.Name} stands inside the land");
@@ -52,13 +56,16 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < all.Length; i++)
             for (int j = i + 1; j < all.Length; j++)
                 Assert.Greater(math.distance((float2)all[i].Location, (float2)all[j].Location), 40f, "the towns are apart");
-            Assert.AreEqual(size, WorldSizes.Of(config));
 
             // The size is in the world's save (its config is written with it).
-            using var stream = new System.IO.MemoryStream();
-            VoxelWorldSave.Write(stream, new VoxelWorldSaveData { Config = config });
-            stream.Position = 0;
-            Assert.AreEqual(size, WorldSizes.Of(VoxelWorldSave.Read(stream).Config));
+            foreach (WorldSize playable in WorldSizes.Playable)
+            {
+                VoxelWorldConfig sized = VoxelWorldBootstrap.ConfigFor(42, playable);
+                using var stream = new System.IO.MemoryStream();
+                VoxelWorldSave.Write(stream, new VoxelWorldSaveData { Config = sized });
+                stream.Position = 0;
+                Assert.AreEqual(playable, WorldSizes.Of(VoxelWorldSave.Read(stream).Config));
+            }
         }
 
         [Test]
@@ -78,11 +85,14 @@ namespace Hearth.Voxels.Tests
             FaunaPopulation p = Fauna.Get(em, colony, region);
             int2 cap = Fauna.Cap(rating);
             Assert.AreEqual(cap.x, p.Rabbits);
-            for (int i = 0; i < 3; i++) Assert.IsTrue(Fauna.Take(em, colony, region, false));
+            // EXTRA-1: births come from the females, with a male about; two bucks and a doe are taken.
+            Assert.IsTrue(Fauna.Take(em, colony, region, false, female: false));
+            Assert.IsTrue(Fauna.Take(em, colony, region, false, female: false));
+            Assert.IsTrue(Fauna.Take(em, colony, region, false, female: true));
             Assert.AreEqual(cap.x - 3, Fauna.Get(em, colony, region).Rabbits);
             Fauna.Day(em, colony, 1);
             Assert.AreEqual(cap.x - 3, Fauna.Get(em, colony, region).Rabbits, "not every day");
-            for (int day = 2; day <= 20; day++) Fauna.Day(em, colony, day);
+            for (int day = 2; day <= 30; day++) Fauna.Day(em, colony, day);
             Assert.AreEqual(cap.x, Fauna.Get(em, colony, region).Rabbits, "back to the cap, never past it");
         }
 
@@ -121,6 +131,44 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void AilingFlock_GivesNothing_UntilTreated_OrFedAndRoomyTwoMorningsRunning()
+        {
+            using var world = new World("Ailing flock");
+            EntityManager em = world.EntityManager;
+            Colony.Ensure(em);
+            Entity pen = Pens.Create(em, new int3(0, 5, 0), new int2(6, 6), AnimalKind.Sheep); // room for four
+            Entity sheep = Pens.Add(em, pen, AnimalKind.Sheep, 1);
+            Pens.Add(em, pen, AnimalKind.Sheep, 2);
+            Pens.Morning(em, 1);
+            Assert.IsTrue(em.GetComponentData<Pen>(pen).IsSick, "leaving the whole flock without feed triggers an outbreak");
+            Assert.AreEqual(PenCause.Hunger, em.GetComponentData<Pen>(pen).Cause);
+
+            // Treated with tea (by someone who walked there): well the next morning, and giving again.
+            Pens.Treated(em, pen, 1);
+            Pen state = em.GetComponentData<Pen>(pen);
+            state.Feed = 8;
+            em.SetComponentData(pen, state);
+            Pens.Morning(em, 2);
+            Assert.IsFalse(em.GetComponentData<Pen>(pen).IsSick, "treated yesterday: well today");
+            Pens.Morning(em, 3);
+            Assert.Greater(em.GetComponentData<Animal>(sheep).Wool, 0f);
+
+            // Untreated, it gets well only after two mornings in a row fed and within the cap.
+            state = em.GetComponentData<Pen>(pen);
+            state.Feed = 0;
+            em.SetComponentData(pen, state);
+            Pens.Morning(em, 4);
+            Assert.IsTrue(em.GetComponentData<Pen>(pen).IsSick, "the feed ran out: sick again");
+            state = em.GetComponentData<Pen>(pen);
+            state.Feed = 20;
+            em.SetComponentData(pen, state);
+            Pens.Morning(em, 5);
+            Assert.IsTrue(em.GetComponentData<Pen>(pen).IsSick, "one good morning is not enough");
+            Pens.Morning(em, 6);
+            Assert.IsFalse(em.GetComponentData<Pen>(pen).IsSick, "two are");
+        }
+
+        [Test]
         public void SurplusSheep_AreSoldToTheTrader_OrSlaughtered_AndThePastureKeepsItsCap()
         {
             using var world = new Unity.Entities.World("Pasture");
@@ -147,10 +195,12 @@ namespace Hearth.Voxels.Tests
                 foreach (GroundItem g in all) if (g.Item == Item.Meat) meat += g.Count;
             Assert.AreEqual(3, meat, "the meat goes to the stock");
 
-            // Fed and under the cap they have young, but never more than one past it.
+            // Fed, with a ram (EXTRA-1: young only from a couple), but full: no young past the cap.
             p.Feed = 1000;
             em.SetComponentData(pasture, p);
+            Pens.Add(em, pasture, AnimalKind.Sheep, 30u, female: false);
             for (int day = 1; day <= 60; day++) Pens.Morning(em, day);
+            Assert.AreEqual(0, HerdCount.Of(em, pasture).Young, "no lamb in a full pasture");
             Assert.LessOrEqual(Pens.Count(em, pasture), em.GetComponentData<Pen>(pasture).Cap + 1);
         }
 
@@ -170,12 +220,12 @@ namespace Hearth.Voxels.Tests
             StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(chest), Item.Berries, 10);
             int days = 0;
             while (StockpileOps.Count(em.GetBuffer<StockpileSlot>(open), Item.Berries) > 0 && days < 30) { Spoilage.Day(em); days++; }
-            Assert.That(days, Is.InRange(6, 8), "berries in the open go in about a week");
+            Assert.AreEqual(4, days, "25% spoilage per day with the open stockpile mouse penalty");
             Assert.AreEqual(10, StockpileOps.Count(em.GetBuffer<StockpileSlot>(chest), Item.Berries), "in the chest they are still good");
             Assert.AreEqual(10, StockpileOps.Count(em.GetBuffer<StockpileSlot>(open), Item.Grain), "grain keeps");
             int chestDays = days;
             while (StockpileOps.Count(em.GetBuffer<StockpileSlot>(chest), Item.Berries) > 0 && chestDays < 60) { Spoilage.Day(em); chestDays++; }
-            Assert.That(chestDays, Is.InRange(25, 29), "a chest keeps them four times as long as the open rate (the mice made the open pile a little quicker)");
+            Assert.AreEqual(16, chestDays, "a chest applies one quarter of the base spoilage rate");
 
             // The oldest stack goes first.
             DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(open);
@@ -186,6 +236,8 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(2, slots[1].Count, "the older bread is eaten first");
             Assert.AreEqual(5, slots[0].Count);
         }
+
+        // H2-2: a entrega vai numa carroça com condutor (CartTests: a entrega de ponta a ponta, chamar de volta).
 
         [Test]
         public void GoldBuysAFestival_ARareOrder_AndAMaster_ButNotWithoutTheCoins()
@@ -266,7 +318,7 @@ namespace Hearth.Voxels.Tests
             EntityManager em = world.EntityManager;
             Entity colony = Colony.Ensure(em);
             Entity town = em.CreateEntity(typeof(Town));
-            var t = new Town { Relation = 0.3f, Produces1 = Item.Stone, Produces2 = Item.Log, Wants1 = Item.Bread, Wants2 = Item.Plank };
+            var t = new Town { Relation = 0.3f, Produces1 = Item.Stone, Produces2 = Item.Log, Wants1 = Item.Bread, Wants2 = Item.Chair };
             t.Name.CopyFromTruncated("Pedravale");
             em.SetComponentData(town, t);
             Assert.IsFalse(Trade.CanSignTreaty(t), "not offered below the friendship threshold");
@@ -324,16 +376,34 @@ namespace Hearth.Voxels.Tests
                 em.SetComponentData(site, new ConstructionSite { Status = SiteStatus.Complete, Total = 120 });
             }
             TownRanks.Update(em);
-            Assert.AreEqual(0, TownRanks.Of(em).Rank, "points enough, but no landmark yet: the title waits");
+            Assert.AreEqual(1, TownRanks.Of(em).Rank, "the hamlet needs no extra landmark");
+            Assert.AreEqual(1, TownRanks.LandmarkLimit(em), "the next title waits for the shrine");
             Entity hearth = em.CreateEntity(typeof(Hearth.Voxels.Mechanics.MechanicalPart));
             em.SetComponentData(hearth, new Hearth.Voxels.Mechanics.MechanicalPart { Kind = Hearth.Voxels.Mechanics.PartKind.VillageHearth });
             TownRanks.Update(em);
             Assert.AreEqual(1, TownRanks.Of(em).Rank, "the village hearth built: a hamlet");
             Assert.AreEqual(TownRanks.Reward[1], em.GetComponentData<Treasury>(colony).Coins, "paid for the new title");
 
+            Assert.AreEqual(1, TownRanks.LandmarkLimit(em), "a hearth is not a shrine");
+            em.SetComponentData(hearth, new Hearth.Voxels.Mechanics.MechanicalPart { Kind = Hearth.Voxels.Mechanics.PartKind.Shrine });
+            Assert.AreEqual(TownRanks.Top, TownRanks.LandmarkLimit(em), "building the shrine removes the limit");
+
             // The herald offers the paths: one is taken, with its lasting bonus; no second pick for one title.
             Assert.AreEqual(1, TownPaths.Of(em).Pending, "the herald waits for a choice");
+            var partner = em.CreateEntity(typeof(Town));
+            var busy = em.CreateEntity(typeof(Town));
+            var hidden = em.CreateEntity(typeof(Town));
+            em.SetComponentData(partner, new Town { Known = true, Name = "Ponte", Wants1 = Item.Grain, NextTrader = 1e9 });
+            em.SetComponentData(busy, new Town { Known = true, Relation = 0.9f, RequestCount = 9 });
+            em.SetComponentData(hidden, new Town { Relation = 1f });
             Assert.IsTrue(TownPaths.Choose(em, TownPath.Commerce));
+            var deal = em.GetComponentData<Town>(partner);
+            Assert.AreEqual(4, deal.RequestCount);
+            Assert.AreEqual(Item.Grain, deal.RequestItem);
+            Assert.Less(deal.NextTrader, 1e9);
+            Assert.Greater(deal.RequestReward, TownPaths.Reward(Item.Grain, 4, false));
+            Assert.AreEqual(9, em.GetComponentData<Town>(busy).RequestCount);
+            Assert.AreEqual(0, em.GetComponentData<Town>(hidden).RequestCount);
             Assert.IsTrue(TownPaths.Has(em, TownPath.Commerce));
             Assert.IsFalse(TownPaths.Choose(em, TownPath.Cozy), "one path per new title");
             Assert.AreEqual(Spending.FestivalCoins, Spending.FestivalPrice(em), "festivals at full price without Aconchego");
@@ -363,7 +433,7 @@ namespace Hearth.Voxels.Tests
 
         /// <summary>The immigrant who arrives is the one the card showed: same looks, attributes and trait.</summary>
         [Test]
-        public void AcceptedImmigrant_IsWhoTheCardShowed()
+        public void Immigrant_WaitsWhenNoRouteExists()
         {
             using var world = new Unity.Entities.World("Immigrant");
             EntityManager em = world.EntityManager;
@@ -373,17 +443,8 @@ namespace Hearth.Voxels.Tests
             p.Name.CopyFromTruncated("Teste");
             em.AddComponentData(colony, p);
 
-            Trade.AcceptImmigrant(em);
-
-            using var q = em.CreateEntityQuery(typeof(Villager));
-            using NativeArray<Entity> all = q.ToEntityArray(Allocator.Temp);
-            Assert.AreEqual(1, all.Length);
-            Villager v = em.GetComponentData<Villager>(all[0]);
-            Assert.AreEqual("Teste", v.Name.ToString());
-            Assert.AreEqual(123u, v.Look);
-            Assert.AreEqual(VillagerStats.FromLook(123), v.Stats, "the attributes shown on the card");
-            Assert.AreEqual(Trait.Cheerful, v.Trait, "and the trait");
-            Assert.IsFalse(em.GetComponentData<PendingImmigrant>(colony).Active, "the request is answered");
+            Assert.IsFalse(Trade.AcceptImmigrant(em));
+            Assert.IsTrue(em.GetComponentData<PendingImmigrant>(colony).Active);
         }
 
         [Test]
@@ -426,6 +487,12 @@ namespace Hearth.Voxels.Tests
             t.NextTrader = 0;
             em.SetComponentData(town, t);
 
+            Tick();
+            // H2-2: sem rota de carroça aberta pela vila, o mascate vem a pé (a caravana: CartTests).
+            var caravan = em.GetComponentData<Town>(town).Visitor;
+            Assert.IsFalse(caravan.Active, "no cart road yet: no caravan");
+            Assert.AreNotEqual(Entity.Null, em.GetComponentData<Town>(town).Trader, "the pedlar walks in");
+            Assert.IsFalse(Trade.TraderPresent(em,town));
             bool arrived = false;
             for (int i = 0; i < 2000 && !arrived; i++)
             {
@@ -435,7 +502,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(arrived, "the trader walked to the banner");
 
             int coins = em.GetComponentData<Treasury>(Colony.Ensure(em)).Coins;
-            Assert.IsTrue(Trade.Sell(em, town, Item.Plank, 5), "sell planks");
+            Assert.IsTrue(Trade.Sell(em, town, Item.Log, 5), "sell logs");
             int afterSale = em.GetComponentData<Treasury>(Colony.Ensure(em)).Coins;
             Assert.Greater(afterSale, coins);
             Assert.IsTrue(Trade.Buy(em, town, t.Produces1, 1), "buy the town's speciality");
@@ -478,7 +545,10 @@ namespace Hearth.Voxels.Tests
             PendingImmigrant asks = em.GetComponentData<PendingImmigrant>(Colony.Ensure(em));
             Assert.IsTrue(asks.Active, "the trader asks to live here");
             Assert.AreEqual(firstLooks.Name.ToString(), asks.Name.ToString());
-            Trade.AcceptImmigrant(em);
+            int3 before = em.GetComponentData<VillagerBody>(visitor).Feet;
+            Assert.IsTrue(Trade.AcceptImmigrant(em));
+            Assert.AreEqual(before, em.GetComponentData<VillagerBody>(visitor).Feet);
+            Assert.IsFalse(em.HasComponent<TraderVisit>(visitor));
             bool joined = false;
             using (var vq = em.CreateEntityQuery(typeof(Villager)))
             using (var everyone = vq.ToComponentDataArray<Villager>(Allocator.Temp))

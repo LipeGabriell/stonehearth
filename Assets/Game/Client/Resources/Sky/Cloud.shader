@@ -22,6 +22,7 @@ Shader "Hearth/Cloud"
             #pragma fragment Frag
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Assets/Game/Voxels/Shaders/HearthFog.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
             float4 _CloudLight;
@@ -30,7 +31,7 @@ Shader "Hearth/Cloud"
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; float fog : TEXCOORD1; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; float3 positionWS : TEXCOORD1; };
 
             Varyings Vert(Attributes v)
             {
@@ -38,7 +39,7 @@ Shader "Hearth/Cloud"
                 VertexPositionInputs p = GetVertexPositionInputs(v.positionOS.xyz);
                 o.positionCS = p.positionCS;
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
-                o.fog = ComputeFogFactor(p.positionCS.z);
+                o.positionWS = p.positionWS;
                 return o;
             }
 
@@ -56,7 +57,10 @@ Shader "Hearth/Cloud"
                 float3 n = normalize(i.normalWS);
                 // Three tones by face, no gradients: top, sides, underside.
                 float3 c = n.y > 0.5 ? _CloudLight.rgb : n.y < -0.5 ? _CloudShade.rgb * 0.95 : lerp(_CloudShade.rgb, _CloudLight.rgb, abs(n.x) > 0.5 ? 0.55 : 0.35);
-                c = lerp(c, MixFog(c, i.fog), 0.45); // up in the bright air: only some of the haze
+                // Up in the bright air only some of the haze, the weather's or the edge's: a cloud
+                // near the eye is often past the drawn edge, and taking all of it there it would
+                // stand in front of the land as a wall of fog.
+                c = lerp(c, HearthFogColor(), HearthFogAmount(i.positionWS, i.positionCS) * 0.45);
                 return half4(c, 1.0);
             }
             ENDHLSL

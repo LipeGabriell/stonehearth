@@ -12,6 +12,37 @@ namespace Hearth.Voxels.Tests
         static readonly int2 Size = new int2(512);
 
         [Test]
+        public void Highlands_HaveMoreDryBuildingPlotsAcrossSeeds()
+        {
+            int Plots(byte style)
+            {
+                int plots = 0;
+                foreach (ulong seed in Seeds)
+                {
+                    using var map = WorldMap.Create(seed, Size, Allocator.TempJob, TerrainGenerator.CurrentVersion, style);
+                    var ctx = TerrainContext.For(seed, map);
+                    using var columns = TerrainPreview.ComputeColumns(ctx, int2.zero, Size, 1, Allocator.TempJob);
+                    for (int z = 0; z <= Size.y - 16; z += 8)
+                    for (int x = 0; x <= Size.x - 16; x += 8)
+                    {
+                        int level = columns[x + z * Size.x].Surface;
+                        bool flat = true;
+                        for (int i = 0; i < 256 && flat; i++)
+                        {
+                            var cell = columns[x + i % 16 + (z + i / 16) * Size.x];
+                            flat = cell.Surface == level && cell.WaterTop <= level;
+                        }
+                        if (flat) plots++;
+                    }
+                }
+                return plots;
+            }
+            int natural = Plots(TerrainStyles.Natural), wide = Plots(TerrainStyles.Highlands);
+            TestContext.WriteLine($"Dry 16x16 samples: {natural} natural, {wide} highlands");
+            Assert.Greater(wide, natural);
+        }
+
+        [Test]
         public void Caverns_KeepARoof_SkylightsOpen_TunnelsJoinThem_RiversFallIn()
         {
             int caverns = 0, skylights = 0, tunnels = 0, sinks = 0, cavernColumns = 0, openColumns = 0, wet = 0, mouths = 0;

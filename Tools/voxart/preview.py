@@ -73,6 +73,29 @@ def _place(cells, model, offset):
         cells[(x + ox, y + oy, z + oz)] = col
 
 
+def animals_assembled(models, path):
+    parts = {m.name: m for m in models}
+    poses = []
+    for name, hip, front, neck in (("wolf", 2, 5, 5), ("bear", 4, 6, 7)):
+        m = voxlib.Model(name)
+        _place(m.v, parts[name + "_body"], (0, 6, 0))
+        _place(m.v, parts[name + "_head"], (0, 6 + neck, front + 2))
+        _place(m.v, parts[name + "_tail"], (0, 5 + neck, -front - 2))
+        for side in (-hip, hip):
+            for z in (-front, front):
+                _place(m.v, parts[name + "_leg"], (side, 6, z))
+        poses.append(m)
+    for name in ("orc", "orc_captor_full"):
+        m = voxlib.Model(name)
+        _place(m.v, parts[name], (0, 0, 0))
+        for side in (-1, 1):
+            hand = parts["orc_hand"]
+            _place(m.v, hand if side == 1 else hand.mirrored("left"), (9*side, 8, 1))
+            _place(m.v, villager.boot(), (3*side, 1, 0))
+        poses.append(m)
+    sheet(poses, path, per_row=4)
+
+
 def assembled(path):
     """A few villagers put together as the game does (standing, no animation)."""
     looks = [("worker", 0, None, False), ("farmer", 1, "farmer", False), ("woodcutter", 3, "woodcutter", True),

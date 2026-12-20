@@ -177,7 +177,7 @@ namespace Hearth.Voxels.Tests
 
         static readonly Profession[] Trades =
         {
-            Profession.Worker, Profession.Woodcutter, Profession.Miner, Profession.Farmer,
+            Profession.Worker, Profession.Tanner, Profession.Weaver, Profession.Farmer,
             Profession.Carpenter, Profession.Cook, Profession.Smith, Profession.Mason,
         };
 
@@ -197,7 +197,7 @@ namespace Hearth.Voxels.Tests
                 em.SetComponentData(people[i], v);
             }
             DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(c.Pile);
-            StockpileOps.Deposit(slots, Item.Plank, 120);
+            StockpileOps.Deposit(slots, Item.Log, 120);
             StockpileOps.Deposit(slots, Item.Stone, 120);
             StockpileOps.Deposit(slots, Item.Grain, 40);
             StockpileOps.Deposit(slots, Item.Apple, 40);

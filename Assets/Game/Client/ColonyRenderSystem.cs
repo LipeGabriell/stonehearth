@@ -60,6 +60,43 @@ namespace Hearth.Client
             return mesh;
         }
 
+        /// <summary>A cube in a flat colour that neither casts nor takes shadows (outlines and marks,
+        /// meant to read the same anywhere).</summary>
+        public static void DrawFlat(Matrix4x4 matrix, Color color)
+        {
+            if (s_material == null) return;
+            if (ViewSlice.HidesThingAt(matrix.m13)) return;
+            s_props.SetColor(BaseColor, color);
+            var rp = new RenderParams(s_material)
+            {
+                matProps = s_props,
+                shadowCastingMode = ShadowCastingMode.Off,
+                receiveShadows = false,
+            };
+            Graphics.RenderMesh(rp, s_cube, 0, matrix);
+            DrawCounts.Cubes++;
+        }
+
+        /// <summary>Many flat cubes of one colour in instanced batches (the dashed marks).</summary>
+        public static void DrawFlatMany(System.Collections.Generic.List<Matrix4x4> matrices, Color color)
+        {
+            if (s_material == null || matrices.Count == 0) return;
+            s_props.SetColor(BaseColor, color);
+            var rp = new RenderParams(s_material)
+            {
+                matProps = s_props,
+                shadowCastingMode = ShadowCastingMode.Off,
+                receiveShadows = false,
+            };
+            const int Batch = 1023;
+            for (int start = 0; start < matrices.Count; start += Batch)
+            {
+                int count = Mathf.Min(Batch, matrices.Count - start);
+                Graphics.RenderMeshInstanced(rp, s_cube, 0, matrices, count, start);
+                DrawCounts.Cubes += count;
+            }
+        }
+
         public static void Draw(Matrix4x4 matrix, Color color, bool shadows = true)
         {
             if (s_material == null) return;
@@ -118,13 +155,23 @@ namespace Hearth.Client
             using (NativeArray<Entity> villagers = _villagers.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in villagers)
                     // Away on a journey, or carried off by the orcs (in the captor's sack): not here.
-                    if (!em.HasComponent<Away>(v) && !em.HasComponent<Captive>(v)) VillagerModel.Draw(em, v, time, v == Selected);
+                    // On the road (BASE-2): drawn on it only where the camera draws the ground.
+                    if (!em.HasComponent<Away>(v) && !em.HasComponent<Captive>(v)
+                        && Travel.Drawn(em, v, em.GetComponentData<VillagerBody>(v).Position))
+                    {
+                        Highlight.Capturing = v == ToolController.HoverVillager;
+                        VillagerModel.Draw(em, v, time, v == Selected);
+                        Highlight.Capturing = false;
+                    }
             ClipProbe.Owner = "other";
-            using (NativeArray<GroundItem> items = _items.ToComponentDataArray<GroundItem>(Allocator.Temp))
-                foreach (GroundItem g in items)
+            using (NativeArray<Entity> itemEntities = _items.ToEntityArray(Allocator.Temp))
+                foreach (Entity ie in itemEntities)
                 {
+                    GroundItem g = em.GetComponentData<GroundItem>(ie);
                     var feet = new Vector3(g.Cell.x + 0.5f, g.Cell.y, g.Cell.z + 0.5f);
+                    Highlight.Capturing = ie == ToolController.HoverItem;
                     DrawCrates(feet, g.Item, g.Count);
+                    Highlight.Capturing = false;
                     // Something rare lying about shines: gold and orange squares rising round it.
                     if (CubeFx.IsRare(g.Item)) CubeFx.Aura(feet, time, g.Cell.x * 73 + g.Cell.z * 19 + g.Cell.y);
                 }
@@ -137,18 +184,86 @@ namespace Hearth.Client
             DrawPens(em, time);
             DrawLookouts(em, time);
             DrawPets(em);
-            DrawRaiders(em, time);
+            DrawRaiders(em);
+            OrcSigns.Draw(em, time);
+            DenArt.Draw(em);
+            DrawEngineMarks(em);
 
             using (var colonyQuery = em.CreateEntityQuery(typeof(ColonyBanner), typeof(HarvestOrder)))
             {
                 if (!colonyQuery.IsEmpty)
                 {
                     Entity colony = colonyQuery.GetSingletonEntity();
-                    DrawBanner(em.GetComponentData<ColonyBanner>(colony).Cell, time);
+                    DrawVillageBanner(em, colony, time);
                     // (What is marked to be felled or picked carries a balloon: GameUI.TaskMarks.)
                 }
             }
+            ZoneMarks.Draw(em);
+            DrawMarks(em);
             CubeFx.Flush();
+        }
+
+        static readonly System.Collections.Generic.HashSet<int3> s_marked = new System.Collections.Generic.HashSet<int3>();
+        static readonly System.Collections.Generic.List<Matrix4x4> s_dashes = new System.Collections.Generic.List<Matrix4x4>();
+        static readonly Color MarkColor = new Color(1f, 1f, 1f, 1f);
+        /// <summary>Most marked blocks outlined at once (a huge dig shows its first ones).</summary>
+        const int MostMarked = 4000;
+
+        /// <summary>
+        /// What is marked to be dug out, and the bushes marked to be picked, outlined in white
+        /// dashes as in Stonehearth: only the outer edges of the marked blocks taken together (an
+        /// edge where the blocks round it are not all marked, nor all unmarked across a flat face).
+        /// </summary>
+        static void DrawMarks(EntityManager em)
+        {
+            s_marked.Clear();
+            using (var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask)))
+            using (NativeArray<Entity> sites = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity site in sites)
+                {
+                    if (!em.GetComponentData<ConstructionSite>(site).Mining) continue;
+                    foreach (BuildTask t in em.GetBuffer<BuildTask>(site, true))
+                        if (!t.Done && s_marked.Count < MostMarked) s_marked.Add(t.Voxel);
+                }
+            Entity colony = Colony.Ensure(em);
+            if (em.HasBuffer<HarvestOrder>(colony))
+                foreach (HarvestOrder o in em.GetBuffer<HarvestOrder>(colony))
+                    if (o.Kind == HarvestKind.Bush && s_marked.Count < MostMarked) s_marked.Add(o.Voxel);
+            if (s_marked.Count == 0) return;
+
+            s_dashes.Clear();
+            const float thick = 0.07f, dash = 0.3f;
+            foreach (int3 v in s_marked)
+            {
+                if (ViewSlice.HidesThingAt(v.y)) continue;
+                for (int axis = 0; axis < 3; axis++)
+                {
+                    int3 along = axis == 0 ? new int3(1, 0, 0) : axis == 1 ? new int3(0, 1, 0) : new int3(0, 0, 1);
+                    int3 e1 = axis == 0 ? new int3(0, 1, 0) : new int3(1, 0, 0);
+                    int3 e2 = axis == 2 ? new int3(0, 1, 0) : new int3(0, 0, 1);
+                    for (int o1 = 0; o1 <= 1; o1++)
+                    for (int o2 = 0; o2 <= 1; o2++)
+                    {
+                        // The four blocks round this edge; drawn once, by the first marked one of them.
+                        int3 c00 = v + (o1 - 1) * e1 + (o2 - 1) * e2;
+                        int3 c10 = c00 + e1, c01 = c00 + e2, c11 = c00 + e1 + e2;
+                        bool b00 = s_marked.Contains(c00), b10 = s_marked.Contains(c10), b01 = s_marked.Contains(c01), b11 = s_marked.Contains(c11);
+                        int count = (b00 ? 1 : 0) + (b10 ? 1 : 0) + (b01 ? 1 : 0) + (b11 ? 1 : 0);
+                        bool crease = count == 1 || count == 3 || (count == 2 && b00 == b11);
+                        if (!crease) continue;
+                        int3 owner = b00 ? c00 : b10 ? c10 : b01 ? c01 : c11;
+                        if (!owner.Equals(v)) continue;
+                        float3 corner = (float3)(v + o1 * e1 + o2 * e2);
+                        Vector3 size = (Vector3)(float3)(along) * dash + (Vector3)(float3)(e1 + e2) * thick;
+                        for (int d = 0; d < 2; d++)
+                        {
+                            float3 centre = corner + (float3)along * (0.25f + 0.5f * d);
+                            s_dashes.Add(Matrix4x4.TRS((Vector3)centre, Quaternion.identity, size));
+                        }
+                    }
+                }
+            }
+            Cubes.DrawFlatMany(s_dashes, MarkColor);
         }
 
         /// <summary>Lookout posts: a little pennant on a pole at the corner of the post's cell.</summary>
@@ -191,35 +306,14 @@ namespace Hearth.Client
             Stockpile pile = em.GetComponentData<Stockpile>(p);
             if (pile.Container != Entity.Null) return; // a chest or crate: its own model shows it
             DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(p, true);
-            // A low wooden border around the zone.
+            // (The zone itself is marked on the ground in blue: ZoneMarks.)
             Vector3 min = new Vector3(pile.Min.x, pile.Min.y, pile.Min.z);
             Vector3 size = new Vector3(pile.Size.x, 0f, pile.Size.y);
-            if (VoxArt.Ready)
-            {
-                // A low fence around the zone, a block of fence per cell of each side.
-                Mesh fence = VoxArt.Mesh("props/fence");
-                for (int x = 0; x < pile.Size.x; x++)
-                {
-                    VoxArt.Draw(fence, Matrix4x4.TRS(min + new Vector3(x + 0.5f, 0.05f, 0.05f), Quaternion.identity, Vector3.one));
-                    VoxArt.Draw(fence, Matrix4x4.TRS(min + new Vector3(x + 0.5f, 0.05f, size.z - 0.05f), Quaternion.Euler(0, 180f, 0), Vector3.one));
-                }
-                for (int z = 0; z < pile.Size.y; z++)
-                {
-                    VoxArt.Draw(fence, Matrix4x4.TRS(min + new Vector3(0.05f, 0.05f, z + 0.5f), Quaternion.Euler(0, 90f, 0), Vector3.one));
-                    VoxArt.Draw(fence, Matrix4x4.TRS(min + new Vector3(size.x - 0.05f, 0.05f, z + 0.5f), Quaternion.Euler(0, -90f, 0), Vector3.one));
-                }
-            }
-            else
-            {
-            Color frame = Cozy.Wood;
-            Cubes.Draw(Matrix4x4.TRS(min + new Vector3(size.x * 0.5f, 0.04f, 0.05f), Quaternion.identity, new Vector3(size.x, 0.08f, 0.1f)), frame, false);
-            Cubes.Draw(Matrix4x4.TRS(min + new Vector3(size.x * 0.5f, 0.04f, size.z - 0.05f), Quaternion.identity, new Vector3(size.x, 0.08f, 0.1f)), frame, false);
-            Cubes.Draw(Matrix4x4.TRS(min + new Vector3(0.05f, 0.04f, size.z * 0.5f), Quaternion.identity, new Vector3(0.1f, 0.08f, size.z)), frame, false);
-            Cubes.Draw(Matrix4x4.TRS(min + new Vector3(size.x - 0.05f, 0.04f, size.z * 0.5f), Quaternion.identity, new Vector3(0.1f, 0.08f, size.z)), frame, false);
-            }
             int used = 0;
+            bool whole = true;
             for (int i = 0; i < slots.Length; i++)
             {
+                whole &= !slots[i].Outside;
                 if (slots[i].Count <= 0) continue;
                 used += slots[i].Count;
                 int3 c = pile.SlotCell(i);
@@ -227,7 +321,7 @@ namespace Hearth.Client
             }
             // How full it is: a thin strip along the front edge, green to honey to terracotta.
             float fill = slots.Length > 0 ? used / (float)(slots.Length * pile.PerSlot) : 0f;
-            if (fill > 0f)
+            if (fill > 0f && whole)
             {
                 Color strip = fill < 0.7f ? Cozy.Sage : fill < 0.95f ? Cozy.Honey : Cozy.Terracotta;
                 float length = size.x * fill;
@@ -235,8 +329,54 @@ namespace Hearth.Client
             }
         }
 
+        /// <summary>Where each catapult is set to drop its stones: a ring of flat tiles on the ground.</summary>
+        static void DrawEngineMarks(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(EngineCrew), typeof(Hearth.Voxels.Mechanics.MechanicalPart));
+            if (q.IsEmpty) return;
+            using var crews = q.ToComponentDataArray<EngineCrew>(Allocator.Temp);
+            using var engines = q.ToComponentDataArray<Hearth.Voxels.Mechanics.MechanicalPart>(Allocator.Temp);
+            double now = 0;
+            using (var tq = em.CreateEntityQuery(typeof(WorldTime))) if (!tq.IsEmpty) now = tq.GetSingleton<WorldTime>().Seconds;
+            int r = Mathf.CeilToInt(SiegeEngines.AimRadius);
+            for (int k = 0; k < crews.Length; k++)
+            {
+                EngineCrew crew = crews[k];
+                if (crew.HasShot) DrawShot(crew, engines[k].Kind == Hearth.Voxels.Mechanics.PartKind.Catapult, now);
+                if (!crew.HasAim || ViewSlice.HidesThingAt(crew.Aim.y)) continue;
+                for (int dz = -r; dz <= r; dz++)
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    float d = Mathf.Sqrt(dx * dx + dz * dz);
+                    if (d > SiegeEngines.AimRadius || d < SiegeEngines.AimRadius - 1f) continue;
+                    Cubes.Draw(Matrix4x4.TRS((Vector3)(Unity.Mathematics.float3)(crew.Aim + new Unity.Mathematics.int3(dx, 0, dz)) + new Vector3(0.5f, 0.04f, 0.5f),
+                        Quaternion.identity, new Vector3(0.6f, 0.06f, 0.6f)), Cozy.Telha, false);
+                }
+            }
+        }
+
+        /// <summary>An engine's last shot in the air: the ballista's bolt straight to its mark, the
+        /// catapult's stone thrown over in an arc, tumbling.</summary>
+        static void DrawShot(in EngineCrew crew, bool stone, double now)
+        {
+            Vector3 from = crew.ShotFrom, to = crew.ShotTo;
+            float length = Vector3.Distance(from, to);
+            float flight = (float)(crew.LandsAt - crew.ShotAt);
+            float t = flight <= 0f ? 2f : (float)(now - crew.ShotAt) / flight;
+            if (t < 0f || t > 1f || !VoxArt.Ready) return;
+            Vector3 at = Vector3.Lerp(from, to, t);
+            if (ViewSlice.HidesThingAt(Mathf.FloorToInt(at.y))) return;
+            if (stone)
+            {
+                at.y += 4f * t * (1f - t) * (2f + length * 0.25f);
+                VoxArt.Draw("furniture/catapult_stone", Matrix4x4.TRS(at, Quaternion.AngleAxis(t * 540f, Vector3.Cross(Vector3.up, to - from).normalized), Vector3.one));
+            }
+            else if (length > 0.01f)
+                VoxArt.Draw("furniture/ballista_bolt", Matrix4x4.TRS(at, Quaternion.LookRotation(to - from), Vector3.one));
+        }
+
         /// <summary>The orc raiders: walking with a bob, the chief bigger, down in a trap lying on their side.</summary>
-        static void DrawRaiders(EntityManager em, float time)
+        static void DrawRaiders(EntityManager em)
         {
             if (!VoxArt.Ready) return;
             using var q = em.CreateEntityQuery(typeof(Raider));
@@ -244,15 +384,47 @@ namespace Hearth.Client
             double now = 0;
             using (var tq = em.CreateEntityQuery(typeof(WorldTime))) if (!tq.IsEmpty) now = tq.GetSingleton<WorldTime>().Seconds;
             using var raiders = q.ToComponentDataArray<Raider>(Allocator.Temp);
-            foreach (Raider r in raiders)
+            using var orcs = q.ToEntityArray(Allocator.Temp);
+            for (int i = 0; i < raiders.Length; i++)
             {
-                if (ViewSlice.HidesThingAt(r.Position.y)) continue;
-                bool down = now < r.StunnedUntil;
-                float bob = down ? 0f : Mathf.Abs(Mathf.Sin(time * 9f + r.Position.x)) * 0.08f;
-                Quaternion turn = Quaternion.Euler(down ? 80f : 0f, r.Heading * Mathf.Rad2Deg, 0f);
-                float scale = r.Kind == RaiderKind.Chief ? 1.25f : 1f;
-                string model = r.Kind != RaiderKind.Captor ? "animals/orc" : r.Carrying != Entity.Null ? "animals/orc_captor_full" : "animals/orc_captor";
-                VoxArt.Draw(model, Matrix4x4.TRS(new Vector3(r.Position.x, r.Position.y + bob, r.Position.z), turn, Vector3.one * scale));
+                Raider r = raiders[i];
+                if (ViewSlice.HidesThingAt(r.Position.y) || !Sight.Sees(em, r.Position) || !Travel.Drawn(em, orcs[i], r.Position)) continue;
+                DrawOrc(r, now);
+            }
+        }
+
+        internal static void DrawOrc(in Raider r, double now)
+        {
+            bool down = now < r.StunnedUntil;
+            bool laden = r.Carrying != Entity.Null || r.LootCount > 0;
+            bool taking = r.CaptureSeconds > 0f;
+            bool reaching = !r.Moving && (r.Prey != Entity.Null || r.WorkTimer > 0f);
+            float t = (float)now;
+            float stride = r.Moving && !down ? Mathf.Sin(r.Stride) : 0f;
+            float breath = down ? 0f : Mathf.Sin(t * 2.6f + r.Home.x) * 0.018f;
+            float swing = !down && now < r.StrikeUntil ? Mathf.Pow(0.5f + 0.5f * Mathf.Sin(t * 11f), 2) : 0f;
+            float lean = down ? 84f : reaching ? 22f : laden ? 12f : taking ? -6f : 8f * swing;
+            float scale = r.Kind == RaiderKind.Chief ? 1.25f : 1f;
+            var root = Matrix4x4.TRS((Vector3)r.Position, Quaternion.Euler(0, r.Heading * Mathf.Rad2Deg, 0), Vector3.one * scale);
+            float lift = down ? 0.76f : 0.05f + breath + 0.065f * Mathf.Abs(stride);
+            var torso = root * Matrix4x4.TRS(new Vector3(0, lift, 0), Quaternion.Euler(lean, 0, stride * 3f), Vector3.one);
+            string model = r.Kind != RaiderKind.Captor ? "animals/orc" : r.Carrying != Entity.Null ? "animals/orc_captor_full" : "animals/orc_captor";
+            VoxArt.Draw(model, torso);
+            // What it took (a pile, a patrol's catch) over its head: a placeholder until there is art.
+            if (r.LootCount > 0 && r.Carrying == Entity.Null) Cubes.Box(torso, new Vector3(0f, 2.95f, 0f), new Vector3(0.6f, 0.45f, 0.6f), ItemCatalog.Color(r.Loot));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float foot = stride * side;
+                float rise = r.Moving && !down ? Mathf.Max(0, side * Mathf.Cos(r.Stride)) : 0f;
+                var boot = new Vector3(side * 0.3f, 0.15f + rise * 0.16f, foot * 0.32f);
+                VoxArt.Draw(side > 0 ? "villager/boot" : "villager/boot_left", down
+                    ? torso * Matrix4x4.Translate(boot)
+                    : root * Matrix4x4.TRS(boot, Quaternion.Euler(-foot * 9f, 0, 0), Vector3.one));
+                float punch = side > 0 ? swing : 0f;
+                float raise = down ? 0 : taking ? 0.66f + 0.12f * Mathf.Sin(t * 5f) : laden ? 0.38f : 0.31f * punch;
+                float reach = down ? 0 : taking || reaching ? 0.58f : laden ? 0.28f : 0.67f * punch - foot * 0.32f;
+                var hand = new Vector3(side * 0.9f, 0.8f + raise + 0.08f * Mathf.Abs(foot), 0.1f + reach);
+                VoxArt.Draw(side < 0 ? "animals/orc_hand_left" : "animals/orc_hand", torso * Matrix4x4.TRS(hand, Quaternion.Euler(-raise * 48, 0, 0), Vector3.one));
             }
         }
 
@@ -261,14 +433,17 @@ namespace Hearth.Client
             if (!VoxArt.Ready) return;
             using var q = em.CreateEntityQuery(typeof(Pet));
             if (q.IsEmpty) return;
-            using var pets = q.ToComponentDataArray<Pet>(Allocator.Temp);
-            foreach (Pet p in pets)
+            using var petEntities = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity pe in petEntities)
             {
+                Pet p = em.GetComponentData<Pet>(pe);
                 if (ViewSlice.HidesThingAt(p.Position.y)) continue;
                 bool moving = p.Moving;
                 float hop = moving ? Mathf.Abs(Mathf.Sin(p.Phase)) * 0.25f : 0f;
                 Matrix4x4 root = Matrix4x4.TRS(new Vector3(p.Position.x, p.Position.y + hop, p.Position.z), Quaternion.Euler(0, p.Heading * Mathf.Rad2Deg, 0), Vector3.one);
+                Highlight.Capturing = pe == ToolController.HoverAnimal;
                 Wildlife.DrawRabbit(root, moving, p.Phase, moving ? 0f : 0.3f);
+                Highlight.Capturing = false;
             }
         }
 
@@ -280,9 +455,10 @@ namespace Hearth.Client
             if (pq.IsEmpty) return;
             // (The fence round a pen is the player's own: fence pieces, a gate.)
             using var aq = em.CreateEntityQuery(typeof(Animal));
-            using var animals = aq.ToComponentDataArray<Animal>(Allocator.Temp);
-            foreach (Animal a in animals)
+            using var animalEntities = aq.ToEntityArray(Allocator.Temp);
+            foreach (Entity ae in animalEntities)
             {
+                Animal a = em.GetComponentData<Animal>(ae);
                 if (ViewSlice.HidesThingAt(a.Position.y)) continue;
                 bool moving = math.distancesq(a.Position.xz, a.Target.xz) > 0.0025f;
                 float bob = moving ? Mathf.Abs(Mathf.Sin(time * 8f + a.Position.x)) * 0.05f : 0f;
@@ -290,8 +466,12 @@ namespace Hearth.Client
                 float peck = !moving && Mathf.Sin(time * 2f + a.Position.z * 3f) > 0.6f ? 25f : 0f;
                 var at = new Vector3(a.Position.x, a.Position.y + bob, a.Position.z);
                 Quaternion turn = Quaternion.Euler(peck, a.Heading * Mathf.Rad2Deg, 0f);
-                float scale = a.Kind == AnimalKind.Hen ? 0.5f : 1f;
+                // Stand-ins until the herd's own models (EXTRA-1, see PENDENCIAS): cattle are a big
+                // sheep, the young a small one of their kind.
+                float scale = (a.Kind == AnimalKind.Hen ? 0.5f : a.Kind == AnimalKind.Cattle ? 1.6f : 1f) * (a.Adult ? 1f : 0.6f);
+                Highlight.Capturing = ae == ToolController.HoverAnimal;
                 VoxArt.Draw(a.Kind == AnimalKind.Hen ? "animals/chicken" : "animals/sheep", Matrix4x4.TRS(at, turn, Vector3.one * scale));
+                Highlight.Capturing = false;
             }
         }
 
@@ -325,6 +505,7 @@ namespace Hearth.Client
                 int3 g = field.Ground(i);
                 Vector3 top = new Vector3(g.x + 0.5f, g.y + 1f, g.z + 0.5f);
                 FieldCell c = cells[i];
+                if (c.Stage == CropStage.Outside) continue;
                 float sway = Mathf.Sin(time * 1.7f + g.x * 0.7f + g.z * 0.3f) * 3f;
                 if (VoxArt.Ready)
                 {
@@ -380,21 +561,74 @@ namespace Hearth.Client
             }
         }
 
-        /// <summary>The colony's banner; as a see-through ghost while the player is still choosing its spot.</summary>
-        public static void DrawBanner(int3 cell, float time, bool ghost = false)
+        /// <summary>
+        /// The village's banner where it is (H1-4, PROVISIONAL art: the banner of today, tilted): in its
+        /// place; out of it, the bare pole there, and the banner lying on the ground, staked by the
+        /// orc camp's totem, or carried slanting over the shoulder of the chief or of a villager.
+        /// </summary>
+        static void DrawVillageBanner(EntityManager em, Entity colony, float time)
+        {
+            int3 home = em.GetComponentData<ColonyBanner>(colony).Cell;
+            BannerState s = em.HasComponent<BannerState>(colony) ? em.GetComponentData<BannerState>(colony) : default;
+            if (s.Place == BannerPlace.Home) { DrawBanner(home, time); return; }
+            DrawBanner(home, time, bare: true);
+            switch (s.Place)
+            {
+                case BannerPlace.Ground: DrawBanner(s.Cell, time, fallen: true); break;
+                case BannerPlace.Camp: DrawBanner(s.Cell, time); break;
+                case BannerPlace.Chief:
+                {
+                    Entity chief = Banners.Chief(em);
+                    if (chief == Entity.Null || em.HasComponent<Travelling>(chief)) break;
+                    Raider r = em.GetComponentData<Raider>(chief);
+                    if (ViewSlice.HidesThingAt(r.Position.y) || !Sight.Sees(em, r.Position)) break;
+                    DrawCarried(r.Position, r.Heading, 1.25f);
+                    break;
+                }
+                case BannerPlace.Villager:
+                    if (s.Carrier == Entity.Null || !em.Exists(s.Carrier) || !em.HasComponent<VillagerBody>(s.Carrier) || em.HasComponent<Travelling>(s.Carrier)) break;
+                    VillagerBody b = em.GetComponentData<VillagerBody>(s.Carrier);
+                    if (ViewSlice.HidesThingAt(b.Position.y)) break;
+                    DrawCarried(b.Position, b.Heading, 1f);
+                    break;
+            }
+        }
+
+        /// <summary>The banner over a carrier's shoulder: the pole slanting back, shorter, the flag on it.</summary>
+        static void DrawCarried(float3 at, float heading, float size)
+        {
+            Vector3 foot = new Vector3(at.x, at.y, at.z);
+            Matrix4x4 root = Matrix4x4.Translate(foot + new Vector3(0f, 0.9f * size, 0f)) * Matrix4x4.Rotate(Quaternion.Euler(-35f, heading * Mathf.Rad2Deg, 0f))
+                * Matrix4x4.Scale(Vector3.one * 0.7f) * Matrix4x4.Translate(-foot);
+            DrawBannerModel(foot, root, ghost: false, flag: true);
+        }
+
+        /// <summary>The colony's banner; as a see-through ghost while the player is still choosing its spot.
+        /// Scaled down and lying on the ground: an outpost's marker standing or fallen (H2-1, PROVISIONAL art).
+        /// Bare: the pole without its flag (the banner taken away, H1-4).</summary>
+        public static void DrawBanner(int3 cell, float time, bool ghost = false, float scale = 1f, bool fallen = false, bool bare = false)
         {
             Vector3 foot = new Vector3(cell.x + 0.5f, cell.y, cell.z + 0.5f);
+            // Everything is drawn about the foot: scaled, and tipped over onto its side when fallen.
+            Matrix4x4 root = Matrix4x4.Translate(foot) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, fallen ? 90f : 0f))
+                * Matrix4x4.Translate(new Vector3(0f, fallen ? 0.15f : 0f, 0f)) * Matrix4x4.Scale(Vector3.one * scale) * Matrix4x4.Translate(-foot);
+            DrawBannerModel(foot, root, ghost, flag: !fallen && !bare);
+        }
+
+        static void DrawBannerModel(Vector3 foot, Matrix4x4 root, bool ghost, bool flag)
+        {
             if (!VoxArt.Ready)
             {
-                Cubes.Draw(Matrix4x4.TRS(foot + new Vector3(0, 2.2f, 0), Quaternion.identity, new Vector3(0.18f, 4.4f, 0.18f)), Cozy.WoodDark, !ghost);
+                Cubes.Draw(root * Matrix4x4.TRS(foot + new Vector3(0, 2.2f, 0), Quaternion.identity, new Vector3(0.18f, 4.4f, 0.18f)), Cozy.WoodDark, !ghost);
                 return;
             }
             void Draw(string path, Matrix4x4 m)
             {
-                if (ghost) VoxArt.DrawGhost(VoxArt.Mesh(path), m);
-                else VoxArt.Draw(path, m);
+                if (ghost) VoxArt.DrawGhost(VoxArt.Mesh(path), root * m);
+                else VoxArt.Draw(path, root * m);
             }
             Draw("props/banner_pole", Matrix4x4.Translate(foot + new Vector3(0, 0.05f, 0)));
+            if (!flag) return; // fallen, the flag lies under the pole; bare, it is gone
             // Three strips hinged one after the other, the flag flying downwind: a slow lazy wave
             // in a breeze, a fast hard flapping in a storm (the wind's clock runs faster then too).
             float strength = Wind.Strength, t = Wind.Time;

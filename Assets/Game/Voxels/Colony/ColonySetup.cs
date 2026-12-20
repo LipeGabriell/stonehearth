@@ -117,6 +117,30 @@ namespace Hearth.Village
         }
 
         /// <summary>Mark the berry bushes nearest a spot for picking.</summary>
+        /// <summary>Mark the berry bushes inside an area (the herbalist's ground) for picking.</summary>
+        public static int MarkBushesIn(EntityManager em, int3 min, int3 max, int count)
+        {
+            int3 centre = (min + max) / 2;
+            VoxelReader reader = VoxelReader.Create(em);
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            DynamicBuffer<HarvestOrder> orders = em.GetBuffer<HarvestOrder>(Colony.Ensure(em));
+            int2 c0 = (int2)math.floor((float2)min.xz / Flora.Grid) - 1, c1 = (int2)math.floor((float2)max.xz / Flora.Grid) + 1;
+            var found = BushScanJob.Scan(ctx, c0, c1);
+            found.RemoveAll(bush => reader.Block(bush) != BlockIds.BerryBush || bush.x < min.x || bush.x > max.x || bush.z < min.z || bush.z > max.z);
+            found.Sort((a, b) => math.lengthsq(a - centre).CompareTo(math.lengthsq(b - centre)));
+            int marked = 0;
+            foreach (int3 v in found)
+            {
+                if (marked >= count) break;
+                bool known = false;
+                for (int i = 0; i < orders.Length; i++) known |= orders[i].Voxel.Equals(v);
+                if (known) continue;
+                orders.Add(new HarvestOrder { Kind = HarvestKind.Bush, Voxel = v });
+                marked++;
+            }
+            return marked;
+        }
+
         public static int MarkNearbyBushes(EntityManager em, int3 around, int count)
         {
             VoxelReader reader = VoxelReader.Create(em);
@@ -142,9 +166,11 @@ namespace Hearth.Village
         public static Entity SpawnVillager(EntityManager em, string name, int3 feet, Profession profession, uint look, bool trader = false)
         {
             Entity v = em.CreateEntity(typeof(Villager), typeof(VillagerNeeds), typeof(VillagerBody), typeof(VillagerTask),
-                typeof(Carrying), typeof(PathStep), typeof(PathState), typeof(QueuedCraft), typeof(VillagerStatus),
+                typeof(Carrying), typeof(ExtraLoad), typeof(PathStep), typeof(PathState), typeof(QueuedCraft), typeof(VillagerStatus),
                 typeof(CraftBag), typeof(ProfessionRequest), typeof(Thought), typeof(HaulGear), typeof(VillagerPolicy), typeof(Lunch), typeof(MealMemory), typeof(MealBuff), typeof(Tastes), typeof(MoodHistory), typeof(TradeExperience), typeof(ToolGrade),
-                typeof(VillagerDeed), typeof(VillagerTitles)); // deeds are counted mid-task: no adding later
+                typeof(VillagerDeed), typeof(VillagerTitles), // deeds are counted mid-task: no adding later
+                typeof(VillagerLife), typeof(Bond), // H3-4: likewise for ties and marks
+                typeof(Militiaman)); // H2-6: a marca de milícia
             em.SetName(v, name);
             var fixedName = new FixedString32Bytes();
             fixedName.CopyFromTruncated(name);
@@ -163,6 +189,7 @@ namespace Hearth.Village
             em.SetComponentData(v, new VillagerNeeds { Food = 0.8f, Energy = 0.9f, Mood = 0.6f, Health = 1f });
             em.SetComponentData(v, Tastes.Roll(look ^ 0x9E3779B9u));
             em.SetComponentData(v, new VillagerBody { Position = VillagerBody.Centre(feet), Heading = 0f });
+            Militia.OnArrived(em, v); // H2-6: Coragem alta, já marcado
             return v;
         }
 
@@ -179,6 +206,8 @@ namespace Hearth.Village
             /// <summary>Their looks, editable on the embark screen (the attributes stay with Look).</summary>
             public uint Face;
             public Trait Trait;
+            public FamilyTrait Lineage;
+            public VillagerMerit Merit;
             public VillagerStats Stats => VillagerStats.FromLook(Look);
             /// <summary>A veteran of a former village (new expedition): their trade and experience come along.</summary>
             public bool Veteran;
@@ -247,9 +276,9 @@ namespace Hearth.Village
 
         public static string OriginDescription(Origin o) => o switch
         {
-            Origin.Mountain => "mineradores 20% mais rápidos, pedra a mais; boa para relevo alto",
-            Origin.Coast => "mercadores mais frequentes e preços melhores, moedas a mais; boa perto do mar",
-            _ => "fazendeiros 20% mais rápidos, um ensopado próprio; boa em vales férteis",
+            Origin.Mountain => "Mineração 20% mais rápida.",
+            Origin.Coast => "Mercadores visitam mais vezes e oferecem preços melhores.",
+            _ => "Trabalho agrícola 20% mais rápido e receita de ensopado.",
         };
 
         /// <summary>What an origin adds on top of the chosen kit (items and coins).</summary>
@@ -257,9 +286,9 @@ namespace Hearth.Village
         {
             switch (o)
             {
-                case Origin.Mountain: items.Add((Item.Stone, 20)); items.Add((Item.Coal, 6)); break;
-                case Origin.Coast: coins += 60; break;
-                default: items.Add((Item.Grain, 10)); items.Add((Item.Berries, 10)); break;
+                case Origin.Mountain: items.Add((Item.Stone, 5)); items.Add((Item.Coal, 2)); break;
+                case Origin.Coast: coins += 20; break;
+                default: items.Add((Item.Grain, 3)); items.Add((Item.Berries, 2)); break;
             }
         }
 
@@ -271,7 +300,7 @@ namespace Hearth.Village
             Balanced = 0,
             /// <summary>Plenty of food, fewer tools.</summary>
             Plenty = 1,
-            /// <summary>Tools for every trade and more planks, less food.</summary>
+            /// <summary>Tools for every trade and more logs, less food.</summary>
             Workshop = 2,
             /// <summary>A purse of coins to trade with, less of the rest.</summary>
             Purse = 3,
@@ -287,61 +316,55 @@ namespace Hearth.Village
 
         public static string KitDescription(StartKit kit) => kit switch
         {
-            StartKit.Plenty => "muita comida e o machado; o resto se faz depois",
-            StartKit.Workshop => "ferramenta de todo ofício e tábuas de sobra, pouca comida",
-            StartKit.Purse => "200 moedas para negociar com os vizinhos, pouco do resto",
-            _ => "comida, as primeiras ferramentas, madeira e pedra",
+            StartKit.Plenty => "Mais comida, menos ferramentas.",
+            StartKit.Workshop => "Mais ferramentas e materiais, menos comida.",
+            StartKit.Purse => "Mais moedas para negociar, menos provisões.",
+            _ => "Comida, ferramentas e materiais para começar.",
         };
 
         static void FillKit(System.Collections.Generic.List<(Item item, int count)> items, StartKit kit, out int coins)
         {
-            // The carpenter's first workbench is supplied as a stored item; placing it is the player's choice.
             items.Add((Item.Workbench, 1));
+            items.Add((Item.Saw, 1));
             switch (kit)
             {
                 case StartKit.Plenty:
-                    coins = 40;
-                    items.Add((Item.Bread, 30));
-                    items.Add((Item.Berries, 20));
-                    items.Add((Item.Apple, 10));
-                    items.Add((Item.Plank, 40));
-                    items.Add((Item.Log, 10));
-                    items.Add((Item.Stone, 10));
+                    coins = 15;
+                    items.Add((Item.Bread, 9));
+                    items.Add((Item.Berries, 4));
+                    items.Add((Item.Apple, 2));
+                    items.Add((Item.Log, 4));
+                    items.Add((Item.Stone, 2));
                     items.Add((Item.Axe, 1));
                     break;
                 case StartKit.Workshop:
-                    coins = 40;
-                    items.Add((Item.Bread, 10));
-                    items.Add((Item.Berries, 6));
-                    items.Add((Item.Plank, 80));
-                    items.Add((Item.Log, 10));
-                    items.Add((Item.Stone, 30));
+                    coins = 15;
+                    items.Add((Item.Bread, 4));
+                    items.Add((Item.Berries, 2));
+                    items.Add((Item.Log, 9));
+                    items.Add((Item.Stone, 8));
                     items.Add((Item.Axe, 1));
                     items.Add((Item.Pickaxe, 1));
                     items.Add((Item.Hoe, 1));
-                    items.Add((Item.Saw, 1));
                     items.Add((Item.Ladle, 1));
                     break;
                 case StartKit.Purse:
-                    coins = 200;
-                    items.Add((Item.Bread, 10));
-                    items.Add((Item.Berries, 6));
-                    items.Add((Item.Plank, 30));
-                    items.Add((Item.Stone, 10));
+                    coins = 65;
+                    items.Add((Item.Bread, 4));
+                    items.Add((Item.Berries, 2));
+                    items.Add((Item.Log, 3));
+                    items.Add((Item.Stone, 2));
                     items.Add((Item.Axe, 1));
-                    items.Add((Item.Saw, 1));
                     break;
                 default:
-                    coins = 60;
-                    items.Add((Item.Bread, 16));
-                    items.Add((Item.Berries, 10));
-                    items.Add((Item.Plank, 60));
-                    items.Add((Item.Log, 10));
-                    items.Add((Item.Stone, 20));
+                    coins = 20;
+                    items.Add((Item.Bread, 5));
+                    items.Add((Item.Berries, 3));
+                    items.Add((Item.Log, 6));
+                    items.Add((Item.Stone, 4));
                     items.Add((Item.Axe, 1));
                     items.Add((Item.Pickaxe, 1));
                     items.Add((Item.Hoe, 1));
-                    items.Add((Item.Saw, 1));
                     break;
             }
         }
@@ -395,6 +418,8 @@ namespace Hearth.Village
                 Entity v = SpawnVillager(em, settlers[i].Name, feet, Profession.Worker, settlers[i].Look);
                 Villager villager = em.GetComponentData<Villager>(v);
                 villager.Trait = settlers[i].Trait;
+                villager.Lineage = settlers[i].Lineage;
+                villager.Merit = settlers[i].Merit;
                 if (settlers[i].Face != 0) villager.Face = settlers[i].Face; // as edited on the embark screen
                 if (settlers[i].Veteran)
                 {
@@ -405,8 +430,9 @@ namespace Hearth.Village
                     if (Professions.Tool(villager.Profession, out Item tool)) StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), tool, 1);
                 }
                 em.SetComponentData(v, villager);
+                Lives.GiveSurname(em, v);
             }
-            MarkNearbyTrees(em, banner, 8, logs: 30);
+            MarkNearbyTrees(em, banner, 2, logs: 5);
             ColonyLog.Post(em, "Os primeiros moradores chegaram.", MessageKind.Villager, banner);
             return pile;
         }

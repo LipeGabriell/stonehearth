@@ -48,13 +48,15 @@ namespace Hearth.Voxels
     public static class BlockCatalog
     {
         public const int PaletteWidth = 16;
-        public const int PaletteHeight = 16;
+        public const int PaletteHeight = 32;
+        /// <summary>Where the strata colours start: after room for 128 blocks of three colours.</summary>
+        public const int StrataBase = 384;
 
         public static int PaletteIndex(ushort block, BlockFace face) => block * 3 + (int)face;
 
         /// <summary>The side of a stratified block (rock, earth) in one of its strata bands (1, 2:
         /// lighter and darker than its plain side, which is band 0).</summary>
-        public static int StrataIndex(ushort block, int band) => 128 + block * 2 + (band - 1);
+        public static int StrataIndex(ushort block, int band) => StrataBase + block * 2 + (band - 1);
 
         /// <summary>Rock and earth show horizontal strata on their sides.</summary>
         public static bool HasStrata(ushort block) =>
@@ -123,7 +125,15 @@ namespace Hearth.Voxels
                 Side = new Color32(190, 120, 96, 255),
                 Bottom = new Color32(170, 150, 128, 255),
             };
+            // Straw thatch (a roof or walls of sheaves) and plaster for timber framing.
+            blocks[BlockIds.Thatch] = Solid(new Color32(206, 176, 98, 255), new Color32(186, 154, 82, 255), new Color32(156, 128, 66, 255));
+            blocks[BlockIds.Plaster] = Solid(new Color32(234, 224, 200, 255), new Color32(226, 214, 188, 255), new Color32(200, 190, 166, 255));
+            blocks[BlockIds.LooseStone] = Solid(new Color32(170, 170, 176, 255), new Color32(146, 146, 154, 255), new Color32(120, 120, 128, 255));
             blocks[BlockIds.Dripstone] = Solid(new Color32(198, 188, 170, 255), new Color32(180, 170, 152, 255), new Color32(160, 150, 134, 255));
+            // H2-2: trilha (terra batida, um tom mais claro que a terra), tabuleiro e estaca de ponte (provisórios).
+            blocks[BlockIds.Trail] = Solid(new Color32(146, 114, 82, 255), new Color32(134, 102, 72, 255), dirt);
+            blocks[BlockIds.BridgeDeck] = Solid(new Color32(178, 136, 88, 255), new Color32(160, 120, 76, 255), new Color32(140, 104, 66, 255));
+            blocks[BlockIds.BridgePile] = Solid(new Color32(120, 88, 58, 255), new Color32(104, 76, 50, 255), new Color32(90, 66, 44, 255));
             blocks[BlockIds.SandstoneBrick] = Solid(new Color32(214, 180, 132, 255), new Color32(196, 162, 118, 255), new Color32(178, 146, 104, 255));
             // Trees and bushes are drawn as voxel-art models over their blocks (the client's
             // FloraRenderSystem): the blocks stay solid for walking and felling but are not meshed.
@@ -141,6 +151,20 @@ namespace Hearth.Voxels
                 Side = new Color32(112, 150, 82, 255), // berries are drawn over it as little props
                 Bottom = new Color32(96, 132, 70, 255),
             };
+            // H4-1: cristal claro e frio (brilha: o desenho o deixa sempre aceso), cogumelo luminoso
+            // azul-esverdeado, o ninho de terra escura, e a ruína em tijolo escuro com musgo.
+            blocks[BlockIds.Crystal] = Solid(new Color32(170, 226, 236, 255), new Color32(128, 198, 220, 255), new Color32(96, 162, 196, 255));
+            blocks[BlockIds.GlowMushroom] = new BlockDefinition
+            {
+                Flags = BlockDefinition.OpaqueFlag, // desenhado como bloco; não atrapalha o passo
+                Top = new Color32(120, 232, 206, 255),
+                Side = new Color32(84, 196, 184, 255),
+                Bottom = new Color32(206, 220, 196, 255),
+            };
+            blocks[BlockIds.Nest] = Solid(new Color32(92, 74, 62, 255), new Color32(78, 62, 54, 255), new Color32(64, 52, 46, 255));
+            blocks[BlockIds.MossyBrick] = Solid(new Color32(104, 128, 92, 255), new Color32(110, 116, 112, 255), new Color32(96, 96, 104, 255));
+            blocks[BlockIds.RuinDoor] = Solid(new Color32(96, 92, 100, 255), new Color32(84, 80, 92, 255), new Color32(72, 70, 80, 255));
+            blocks[BlockIds.AncientChest] = Solid(new Color32(150, 124, 76, 255), new Color32(120, 96, 60, 255), new Color32(96, 78, 50, 255));
             blocks[BlockIds.Farmland] = Solid(new Color32(132, 96, 66, 255), new Color32(122, 92, 64, 255), new Color32(122, 92, 64, 255));
             blocks[BlockIds.Ladder] = new BlockDefinition
             {

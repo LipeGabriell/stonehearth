@@ -1,0 +1,169 @@
+# Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
+[CmdletBinding()]
+param(
+    [ValidateSet('construcao','interface','desempenho','h2','arte','nevoa','mundo','medidas','tudo')]
+    [string]$Grupo = 'construcao',
+    [switch]$Listar
+)
+$ErrorActionPreference = 'Stop'
+$Repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$Version = (Get-Content -LiteralPath (Join-Path $Repo 'ProjectSettings\ProjectVersion.txt') -TotalCount 1).Split(' ')[1]
+$Editor = Join-Path $env:ProgramFiles "Unity\Hub\Editor\$Version\Editor\Unity.exe"
+$Cases = switch ($Grupo) {
+    'construcao' {
+        'ConstructionAndMechanicsTests'
+        'VillagerTests.ManualHouse'
+        'VillagerTests.StartingGrain'
+        'VillagerTests.Villagers_BuildAHouse'
+        'VillagerTests.StoppingBuilding'
+        'VillagerTests.Windows_Go'
+        'VillagerTests.AFinishedHouse'
+        'GameSaveTests'
+    }
+    'tudo' { '' }
+    'arte' { 'AnimationClipTests' }
+    'medidas' { 'TravelMeasures'; 'CartMeasures' }
+    'nevoa' { 'FogCapture' }
+    # BASE-4: tamanhos e planta do mundo (lento: 30 sementes de cada tamanho).
+    'mundo' {
+        'WorldPlanTests'
+        # H4-1: a camada profunda gerada.
+        'DeepCaveGenerationTests'
+        'KarstTests'
+    }
+    'h2' {
+        'TownTests'
+        'OutpostTests'
+        'GameSaveTests'
+        'SocietyTests'
+        'VillagerTests.IdleVillager_TrainsAtTheDummy'
+        'VillagerTests.SwitchingTrade'
+        'VillagerTests.AnExperiencedMason'
+        'VillagerTests.Deeds_'
+        'VillagerTests.TradeTree'
+        'VillagerTests.OnlyAnExpertGuard'
+        'VillagerTests.GuardSword'
+        'VillagerTests.AnArcher'
+        'VillagerTests.ArcherCrossbow'
+        'VillagerTests.CitizenSort'
+        'VillagerTests.AGate'
+        'VillagerTests.Designs_'
+        'VillagerTests.ABallista'
+        'VillagerTests.InPeace'
+        'VillagerTests.Wolf'
+        'VillagerTests.HuntNeeds'
+        'VillagerTests.ACatapult'
+        'VillagerTests.WallingIn'
+        'VillagerTests.AnArcher_DoesNot'
+        'VillagerTests.Banner_'
+        'VillagerTests.ACaptor'
+        'VillagerTests.ARansom'
+        'VillagerTests.ALadder'
+        'VillagerTests.Islands'
+        'ConstructionAndMechanicsTests'
+        'VillagerTests.Villagers_BuildAHouse'
+        'VillagerTests.AFence'
+        'VillagerTests.WithoutGuards'
+        'VillagerTests.TwoGuards'
+        'VillagerTests.AnOrc'
+        'VillagerTests.ADefensive'
+        'VillagerTests.Patrols'
+        'VillagerTests.Predators_'
+        'VillagerMovementTests'
+        'ExplorationAndStatsTests'
+        'StreamAnchorTests'
+        'DroughtAndIllnessTests'
+        'TravelTests'
+        'SettlementTests'
+        'OutpostLifeTests'
+        'VillagerTests.Assault_'
+        'OrcCampTests'
+        'LivesTests'
+        'OrcPatrolTests'
+        # H2-4: posto atacado, tomado e retomado.
+        'OutpostRaidTests'
+        # EXTRA-1: rebanho e fauna.
+        'HerdTests'
+        # H4-1: cavernas profundas (luz, vela, rastejante, sentinela, ruína, save).
+        'DeepCaveTests'
+        # H2-2: carroça, estrada, rampa, ponte, frente de obra, trilha.
+        'CartTests'
+        'CartHallTests'
+        # H4-2: alquimia (frasco, poções, regras de uso, save).
+        'AlchemyTests'
+        # H2-6: milícia, engenheiro que monta e expedição em grupo.
+        'MilitiaEngineerExpeditionTests'
+        # H2-3: emboscada (bando de estrada, encontro, escolta, ajuda, caravana vizinha, save).
+        'AmbushTests'
+    }
+    'interface' {
+        'GameDemoCapture.BuildMenu'
+        'GameDemoCapture.NeighborsMap'
+        'GameDemoCapture.DefenseMenu'
+        'GameDemoCapture.MainMenu_AndChoosingTheSettlers'
+        'GameDemoCapture.VillagerSheet'
+        'GameDemoCapture.VillagerSheetTabs'
+        'GameDemoCapture.WildAnimalSheet'
+        'GameDemoCapture.PenWindow'
+        'GameDemoCapture.OutpostWindows'
+        'GameDemoCapture.WeatherCorner'
+        'GameDemoCapture.CampSheet'
+        'GameDemoCapture.BannerLands'
+        'GameDemoCapture.StuckPanel'
+    }
+    'desempenho' {
+        'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'
+        'VillagerMovementTests.EstablishedWalkers_MedianUpdate'
+        'VillagerMovementTests.ReachableRoutes_NavFindPathVsNavBatch_Median'
+        'StreamLoadTests'
+        'LivesPerformanceTests'
+        'HerdPerformanceTests'
+        # H4-1: o sistema das cavernas por quadro.
+        'DeepCavePerformanceTests'
+    }
+}
+$Tests = $Cases | ForEach-Object { if ($_) { "Hearth.Voxels.Tests.$_" } else { "Hearth.Voxels.Tests" } }
+if ($Listar) { $Tests; return }
+if (!(Test-Path -LiteralPath $Editor)) { throw "Unity $Version ausente em $Editor" }
+
+# Uma pasta nova por rodada evita misturar arquivos de outra branch ou tocar no editor.
+$Copy = Join-Path ([IO.Path]::GetTempPath()) ("Aconchego-" + [guid]::NewGuid().ToString('N'))
+New-Item -Path $Copy -ItemType Directory | Out-Null
+Write-Host "Projeto, log e resultados em $Copy"
+foreach ($Folder in 'Assets','Packages','ProjectSettings') {
+    robocopy (Join-Path $Repo $Folder) (Join-Path $Copy $Folder) /E /XJ /NFL /NDL /NJH /NJS /NP /XD _Recovery | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "Erro ao copiar $Folder" }
+}
+$Mode = if ($Grupo -in 'interface','arte','nevoa') { 'PlayMode' } else { 'EditMode' }
+$Video = if ($Mode -eq 'PlayMode') { '-force-d3d11' } else { '-nographics' }
+$Result = Join-Path $Copy 'resultado.xml'
+$Log = Join-Path $Copy 'unity.log'
+$PriorCapture = $env:HEARTH_CAPTURE_DIR
+try {
+    $env:HEARTH_CAPTURE_DIR = Join-Path $Copy 'Capturas'
+    New-Item -Path $env:HEARTH_CAPTURE_DIR -ItemType Directory | Out-Null
+    $Options = @('-batchmode', $Video, '-projectPath', ('"{0}"' -f $Copy), '-runTests', '-testPlatform', $Mode,
+        '-testFilter', ($Tests -join ';'), '-testResults', ('"{0}"' -f $Result), '-logFile', ('"{0}"' -f $Log))
+    # Sem -Wait: ele espera a arvore inteira de processos, e o cliente de licenca do Unity e
+    # compartilhado entre instancias. Com outra rodada aberta, o script ficava preso ate ela acabar.
+    $Process = Start-Process -FilePath $Editor -ArgumentList $Options -WindowStyle Hidden -PassThru
+    $null = $Process.Handle
+    $Process.WaitForExit()
+} finally {
+    $env:HEARTH_CAPTURE_DIR = $PriorCapture
+    # A copia do projeto pesa cerca de 1 GB por rodada e ja encheu o disco: ficam so o log, o resultado e as capturas.
+    foreach ($Heavy in 'Library','Assets','Packages','ProjectSettings','Temp','obj','Logs','UserSettings') {
+        $Path = Join-Path $Copy $Heavy
+        if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Recurse -Force -Confirm:$false -ErrorAction SilentlyContinue }
+    }
+}
+if (!(Test-Path -LiteralPath $Result)) { throw "O Unity nao concluiu os testes. Consulte $Log" }
+[xml]$Report = Get-Content -LiteralPath $Result -Raw
+$Report.SelectNodes('//test-case[@result="Failed"]') | ForEach-Object { Write-Host $_.name $_.failure.message.InnerText }
+$Run = $Report.'test-run'
+Write-Host "$($Run.passed) de $($Run.total) testes passaram"
+# Um erro de Burst nao falha teste nenhum, mas tira o Burst do jogo inteiro no editor.
+$Burst = @(Select-String -LiteralPath $Log -Pattern 'Burst error' -SimpleMatch)
+if ($Burst.Count -gt 0) { $Burst | Select-Object -First 3 | ForEach-Object { Write-Host $_.Line.Substring(0, [Math]::Min(220, $_.Line.Length)) }; throw "Erros de Burst: $($Burst.Count). Verifique $Log" }
+if ($Grupo -eq 'desempenho') { $Report.SelectNodes('//test-case/output') | ForEach-Object { $_.InnerText } }
+if ($Process.ExitCode -ne 0 -or [int]$Run.total -eq 0 -or $Run.passed -ne $Run.total) { throw "Verifique $Log" }

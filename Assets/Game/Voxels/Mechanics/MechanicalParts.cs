@@ -19,8 +19,6 @@ namespace Hearth.Voxels.Mechanics
         WaterWheel,
         /// <summary>Grain into flour.</summary>
         Millstone,
-        /// <summary>Logs into planks.</summary>
-        Sawmill,
 
         // Workshops and furniture: placed objects without mechanical ports.
         Workbench,
@@ -72,8 +70,6 @@ namespace Hearth.Voxels.Mechanics
         Fence,
         /// <summary>A gate in a fence: villagers go through, animals and raiders do not.</summary>
         Gate,
-        /// <summary>A wooden watchtower: raids are seen coming twice as early.</summary>
-        Watchtower,
         /// <summary>A hidden snare pit: a raider who steps in is down for a while (villagers walk round it).</summary>
         Trap,
         /// <summary>The orc chief's banner on a stand: a trophy that makes the room nicer.</summary>
@@ -104,6 +100,24 @@ namespace Hearth.Voxels.Mechanics
         Windmill3,
         /// <summary>The great windmill: sails turning in 13×13.</summary>
         Windmill4,
+        /// <summary>A ballista (two by two): shoots at raiders within its reach while a siege engineer is in the village.</summary>
+        Ballista,
+        /// <summary>A catapult (two by two): throws stones further than the ballista reaches, though not close by.</summary>
+        Catapult,
+        SideTable,
+        /// <summary>A stone well (one block): a bucket of water for the fields anywhere, slower to
+        /// draw in a drought. It feeds no channel nor wheel.</summary>
+        Well,
+        /// <summary>H4-1: o lampião de cristal, luz de raio 12 (pede a primeira tábua).</summary>
+        CrystalLamp,
+        /// <summary>H4-1: um pedestal de pedra; com uma relíquia, soma ao rank e alegra quem passa.</summary>
+        Pedestal,
+        /// <summary>H4-1: o sino de prata (pede a quinta tábua).</summary>
+        SilverBell,
+        /// <summary>H4-2: a bancada de alquimia (dois de comprido), só sob teto.</summary>
+        AlchemyBench,
+        /// <summary>H2-6: o suporte de armas (um bloco): guarda até 4 armas de milícia.</summary>
+        WeaponRack,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -232,11 +246,11 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Windmill3 => "moinho de vento",
             PartKind.Windmill4 => "grande moinho de vento",
             PartKind.Millstone => "moinho",
-            PartKind.Sawmill => "serraria",
             PartKind.Workbench => "bancada",
             PartKind.Oven => "forno",
             PartKind.Bed => "cama",
             PartKind.Table => "mesa",
+            PartKind.SideTable => "mesa pequena",
             PartKind.Window => "janela",
             PartKind.Door => "porta",
             PartKind.Chest => "baú",
@@ -257,7 +271,6 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Beehive => "colmeia",
             PartKind.Fence => "cerca",
             PartKind.Gate => "portão",
-            PartKind.Watchtower => "torre de vigia",
             PartKind.Trap => "armadilha",
             PartKind.TrophyStand => "troféu do chefe orc",
             PartKind.Statue => "estátua",
@@ -266,13 +279,21 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Kiln => "forno de oleiro",
             PartKind.Vase => "vaso pintado",
             PartKind.ClothBanner => "estandarte de tecido",
+            PartKind.Ballista => "balista",
+            PartKind.Catapult => "catapulta",
             PartKind.Smelter => "fornalha de fundição",
             PartKind.ChainSprocket => "roda dentada",
+            PartKind.Well => "poço",
+            PartKind.CrystalLamp => "lampião de cristal",
+            PartKind.Pedestal => "pedestal",
+            PartKind.SilverBell => "sino de prata",
+            PartKind.AlchemyBench => "bancada de alquimia",
+            PartKind.WeaponRack => "suporte de armas",
             _ => "cadeira",
         };
 
         /// <summary>Placed objects that take part in mechanical networks.</summary>
-        public static bool IsMechanical(PartKind kind) => kind <= PartKind.Sawmill || kind == PartKind.ChainSprocket;
+        public static bool IsMechanical(PartKind kind) => kind <= PartKind.Millstone || kind == PartKind.ChainSprocket;
 
         /// <summary>Parts of one voxel can turn in 45° steps; bigger ones only in 90° steps.</summary>
         public static bool AllowsDiagonal(PartKind kind) =>
@@ -280,11 +301,10 @@ namespace Hearth.Voxels.Mechanics
 
         public static bool IsSource(PartKind kind) => kind == PartKind.HandCrank || kind == PartKind.WaterWheel || IsWindmill(kind);
 
-        public static bool IsMachine(PartKind kind) => kind == PartKind.Millstone || kind == PartKind.Sawmill;
+        public static bool IsMachine(PartKind kind) => kind == PartKind.Millstone;
 
-        public static Recipe RecipeOf(PartKind kind) => kind == PartKind.Millstone
-            ? new Recipe { Input = Item.Grain, InputCount = 1, Output = Item.Flour, OutputCount = 1, ManualPerMinute = 10, PoweredPerMinute = 30, Demand = 4 }
-            : new Recipe { Input = Item.Log, InputCount = 1, Output = Item.Plank, OutputCount = 4, ManualPerMinute = 10, PoweredPerMinute = 30, Demand = 6 };
+        public static Recipe RecipeOf(PartKind kind) =>
+            new Recipe { Input = Item.Grain, InputCount = 3, Output = Item.Flour, OutputCount = 1, ManualPerMinute = 10, PoweredPerMinute = 30, Demand = 4 };
 
         static void LocalFootprint(PartKind kind, NativeList<int3> cells)
         {
@@ -311,12 +331,6 @@ namespace Hearth.Voxels.Mechanics
                     for (int x = -1; x <= 1; x++)
                         cells.Add(new int3(x, y, z));
                     break;
-                case PartKind.Sawmill: // a frame saw: its guide posts stand three blocks tall
-                    for (int y = 0; y <= 2; y++)
-                    for (int z = -2; z <= 2; z++)
-                    for (int x = -1; x <= 1; x++)
-                        cells.Add(new int3(x, y, z));
-                    break;
                 case PartKind.Bed: // two wide, three long (a sleeper shows a head and a blanket, the boots tucked away), three tall (the blanket over a sleeper)
                     for (int y = 0; y <= 2; y++)
                     for (int z = 0; z <= 1; z++)
@@ -337,6 +351,7 @@ namespace Hearth.Voxels.Mechanics
                     break;
                 case PartKind.Workbench: // two blocks long, its top a block up, the tools on it above
                 case PartKind.MasonBench:
+                case PartKind.AlchemyBench:
                     for (int y = 0; y <= 1; y++)
                     for (int x = 0; x <= 1; x++)
                         cells.Add(new int3(x, y, 0));
@@ -356,11 +371,19 @@ namespace Hearth.Voxels.Mechanics
                     cells.Add(int3.zero);
                     cells.Add(new int3(0, 1, 0));
                     break;
+                case PartKind.Ballista: // two by two, two tall: its frame, bow and bolt
+                case PartKind.Catapult: // two by two, two tall: its frame and arm
+                    for (int y = 0; y <= 1; y++)
+                    for (int z = 0; z <= 1; z++)
+                    for (int x = 0; x <= 1; x++)
+                        cells.Add(new int3(x, y, z));
+                    break;
                 case PartKind.Table: // two by two, its top a block up
                     for (int z = 0; z <= 1; z++)
                     for (int x = 0; x <= 1; x++)
                         cells.Add(new int3(x, 0, z));
                     break;
+                case PartKind.SideTable:
                 case PartKind.Chest: // a square chest, its barrel lid arched: one block
                     cells.Add(int3.zero);
                     break;
@@ -369,11 +392,11 @@ namespace Hearth.Voxels.Mechanics
                 case PartKind.Shrine: // a little roofed shrine
                 case PartKind.TrophyStand: // a banner on a pole
                 case PartKind.LampPost: // the pole and its lantern
+                case PartKind.CrystalLamp: // o poste e o cristal no alto
+                case PartKind.SilverBell: // a armação e o sino
+                case PartKind.WeaponRack: // H2-6: o cavalete e as armas em pé
                     cells.Add(int3.zero);
                     cells.Add(new int3(0, 1, 0));
-                    break;
-                case PartKind.Watchtower: // a tall post with a lookout: four blocks
-                    for (int y = 0; y < 4; y++) cells.Add(new int3(0, y, 0));
                     break;
                 case PartKind.Trap: // flush with the ground
                     cells.Add(int3.zero);
@@ -437,8 +460,7 @@ namespace Hearth.Voxels.Mechanics
                 case PartKind.HandCrank:
                     ports.Add(new Port { Cell = int3.zero, Direction = 0 });
                     break;
-                case PartKind.Millstone:
-                case PartKind.Sawmill: // the drive axle comes in at the middle of the -x side
+                case PartKind.Millstone: // the drive axle comes in at the middle of the -x side
                     ports.Add(new Port { Cell = new int3(-1, 0, 0), Direction = 4 });
                     break;
                 default: // furniture and workshops have no ports
@@ -495,13 +517,28 @@ namespace Hearth.Voxels.Mechanics
         /// be put there).</summary>
         public static bool Passable(PartKind kind) => kind == PartKind.Door || kind == PartKind.Rug || kind == PartKind.Gate || kind == PartKind.Trap;
 
+        /// <summary>Parts the village walks through and raiders do not, until they force them.</summary>
+        public static bool Bars(PartKind kind) => kind == PartKind.Door || kind == PartKind.Gate;
+
+        /// <summary>Seconds a raider spends forcing one open.</summary>
+        public static float ForceSeconds(PartKind kind) => kind == PartKind.Gate ? 20f : 12f;
+
+        /// <summary>The same for a piece of a given design: a reinforced door holds twice as long.</summary>
+        public static float ForceSeconds(PartKind kind, byte style) => ForceSeconds(kind) * (PartStyles.Reinforced(kind, style) ? 2f : 1f);
+
+        /// <summary>Beauty of a piece of a given design: a rough one half, a fine one double.</summary>
+        public static float Beauty(PartKind kind, byte style) =>
+            Beauty(kind) * (!PartStyles.HasTiers(kind) ? 1f : style == PartStyles.Rough ? 0.5f : style == PartStyles.Fine ? 2f : 1f);
+
         /// <summary>How much a placed object adds to the beauty of the room it stands in.</summary>
         public static float Beauty(PartKind kind) => kind switch
         {
-            PartKind.Bed or PartKind.Table or PartKind.Window => 1f,
+            PartKind.Bed or PartKind.Table or PartKind.SideTable or PartKind.Window => 1f,
             PartKind.Chair or PartKind.Chest or PartKind.MarketStall => 0.5f,
             PartKind.Rug or PartKind.FlowerPot or PartKind.Lamp => 1.5f,
             PartKind.LampPost => 0.5f,
+            PartKind.CrystalLamp => 1f,
+            PartKind.Pedestal => 1f,
             PartKind.VillageHearth or PartKind.Shrine or PartKind.TrophyStand => 2f,
             PartKind.Fountain => 3f,
             PartKind.Vase => 2f,
@@ -579,10 +616,29 @@ namespace Hearth.Voxels.Mechanics
         }
     }
 
+    /// <summary>What MechanicalPart.OpeningStyle means for each kind. Furniture (bed, tables, chair)
+    /// comes in three tiers: 0 the common piece, Rough, Fine. A door's style holds two choices: the
+    /// surround in its low three bits (plain, carved-medieval, stone, worked) and the leaf above
+    /// them (dark boards, framed, knot, diamonds, arch, reinforced with iron).</summary>
+    public static class PartStyles
+    {
+        public const byte Common = 0, Rough = 1, Fine = 2;
+        public const int Surrounds = 4, Leaves = 6, ReinforcedLeaf = 5, WorkedSurround = 3;
+
+        public static bool HasTiers(PartKind kind) => kind is PartKind.Bed or PartKind.Table or PartKind.SideTable or PartKind.Chair;
+        public static byte Tier(PartKind kind, byte style) => HasTiers(kind) && style <= Fine ? style : Common;
+        public static int Surround(byte style) => math.min(style & 7, Surrounds - 1);
+        public static int Leaf(byte style) => math.min(style >> 3, Leaves - 1);
+        public static byte Door(int surround, int leaf) => (byte)(surround | leaf << 3);
+        public static bool Reinforced(PartKind kind, byte style) => kind == PartKind.Door && Leaf(style) == ReinforcedLeaf;
+    }
+
     /// <summary>A placed mechanical part. Parts are not voxels: they sit in air voxels the
     /// occupancy map reserves, and water passes through them.</summary>
     public struct MechanicalPart : IComponentData
     {
+        public int OwnerId;
+        public byte OpeningStyle;
         public PartKind Kind;
         public int3 Anchor;
         /// <summary>0..7, in 45° steps; 0 has the part's local +x along world +x.</summary>
@@ -672,6 +728,8 @@ namespace Hearth.Voxels.Mechanics
         public NativeHashMap<int3, Entity> Occupancy;
         /// <summary>Occupied voxels villagers may walk through all the same: a door's.</summary>
         public NativeHashSet<int3> Passable;
+        /// <summary>Passable voxels that are shut to raiders: a door's and a gate's, until forced.</summary>
+        public NativeHashSet<int3> Barriers;
         public NativeList<NetworkInfo> Networks;
         /// <summary>Set when parts are placed or removed: connectivity is rebuilt only then.</summary>
         public bool Dirty;

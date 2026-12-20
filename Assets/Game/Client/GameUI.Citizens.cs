@@ -24,6 +24,7 @@ namespace Hearth.Client
         bool _citizenGroup;
         string _citizenSearch = "";
         bool _typingCitizens;
+        float _citizenTableX;
 
         void SortCitizensBy(CitizenSortKey key)
         {
@@ -83,22 +84,21 @@ namespace Hearth.Client
             lens.style.left = 9;
             lens.style.top = 7;
             box.Add(lens);
-            if (string.IsNullOrEmpty(value))
-            {
-                Label placeholder = Cozy.Txt(hint, 13f, Cozy.CremeSuave);
-                placeholder.pickingMode = PickingMode.Ignore;
-                placeholder.style.position = Position.Absolute;
-                placeholder.style.left = 32;
-                placeholder.style.top = 7;
-                box.Add(placeholder);
-                box.RegisterCallback<FocusInEvent>(_ => placeholder.style.display = DisplayStyle.None);
-            }
+            Label placeholder = Cozy.Txt(hint, 13f, Cozy.CremeSuave);
+            placeholder.pickingMode = PickingMode.Ignore;
+            placeholder.style.position = Position.Absolute;
+            placeholder.style.left = 32;
+            placeholder.style.top = 7;
+            placeholder.style.display = string.IsNullOrEmpty(value) ? DisplayStyle.Flex : DisplayStyle.None;
+            box.Add(placeholder);
+            box.RegisterCallback<FocusInEvent>(_ => placeholder.style.display = DisplayStyle.None);
+            box.RegisterCallback<FocusOutEvent>(_ => placeholder.style.display = string.IsNullOrEmpty(box.value) ? DisplayStyle.Flex : DisplayStyle.None);
             return box;
         }
 
         // ------------------------------------------------------------------ Lista
 
-        const float ColFace = 40f, ColName = 170f, ColTrade = 160f, ColNeeds = 104f, ColStats = 96f, ColMood = 100f, ColActions = 122f;
+        const float ColFace = 40f, ColName = 170f, ColTrade = 160f, ColNeeds = 100f, ColStats = 98f, ColMood = 100f, ColActions = 122f;
 
         void CitizenList()
         {
@@ -107,20 +107,22 @@ namespace Hearth.Client
 
             var bar = Cozy.Row(0);
             bar.style.marginBottom = 10;
-            TypeBox search = SearchBox(_citizenSearch, "Buscar morador", 240f, typed => { _citizenSearch = typed; _typingCitizens = true; RenderWindow(); });
-            if (_typingCitizens) { _typingCitizens = false; search.schedule.Execute(() => search.Focus()); }
+            TypeBox search = SearchBox(_citizenSearch, "Buscar nome ou ofício", 240f, typed => { _citizenSearch = typed; _typingCitizens = true; RenderWindow(); });
+            if (_typingCitizens) { _typingCitizens = false; search.schedule.Execute(() => search.Type()); }
             search.style.marginRight = 10;
             bar.Add(search);
-            bar.Add(Cozy.Seg(new[] { "Lista", "Por ofício" }, _citizenGroup ? 1 : 0, i => { _citizenGroup = i == 1; RenderWindow(); }, small: true));
+            bar.Add(Cozy.Seg(new[] { "Todos juntos", "Por ofício" }, _citizenGroup ? 1 : 0, i => { _citizenGroup = i == 1; RenderWindow(); }, small: true));
             bar.Add(Cozy.Grow());
             int everyone = CitizenRows(em, filtered: false).Count;
-            bar.Add(Cozy.Chip($"{everyone} {(everyone == 1 ? "morador" : "moradores")}", Cozy.ChipKind.Plain, "icons/people"));
+            string count = rows.Count == everyone ? $"{everyone} {(everyone == 1 ? "morador" : "moradores")}" : $"{rows.Count} de {everyone} moradores";
+            bar.Add(Cozy.Chip(count, Cozy.ChipKind.Plain, "icons/people"));
             Add(bar);
 
             VisualElement inset = Cozy.Inset();
             var head = Cozy.Row(0);
             head.style.marginBottom = 0;
-            head.style.height = 34;
+            head.style.height = 36;
+            head.style.backgroundColor = Cozy.Moldura;
             head.style.paddingLeft = head.style.paddingRight = 12;
             head.style.borderBottomWidth = 2;
             head.style.borderBottomColor = Cozy.Moldura;
@@ -129,12 +131,33 @@ namespace Hearth.Client
             {
                 ("Nome", ColName, CitizenSortKey.Name), ("Ofício", ColTrade, CitizenSortKey.Profession),
                 ("Vida · fome · sono", ColNeeds, CitizenSortKey.Health), ("Mente Corpo Esp.", ColStats, CitizenSortKey.Name),
-                ("Fazendo agora", -1f, CitizenSortKey.Status), ("Ânimo", ColMood, CitizenSortKey.Mood),
+                ("Atividade", -1f, CitizenSortKey.Status), ("Ânimo", ColMood, CitizenSortKey.Mood),
             })
             {
-                if (width == ColStats)
+                if (width == ColStats || width == ColNeeds)
                 {
-                    head.Add(Cell(Cozy.Txt(label, 12f, Cozy.CremeSuave), width));
+                    // Icons for the attributes and the needs (names in the tooltips), lined up over their columns.
+                    var icons = Cozy.Row(0);
+                    (string icon, string tip)[] marks = width == ColStats
+                        ? new[] { ("icons/book", "Mente"), ("items/hammer", "Corpo"), ("uiicons/estrela", "Espírito") }
+                        : new[] { ("icons/heart", "Vida"), ("icons/apple", "Fome"), ("uiicons/vela", "Sono") };
+                    foreach ((string icon, string tip) in marks)
+                    {
+                        var slot = new VisualElement();
+                        slot.style.width = 32;
+                        slot.style.alignItems = Align.Center;
+                        VisualElement i = Cozy.Icon(icon, Cozy.CremeSuave, 15f);
+                        i.style.marginRight = 0;
+                        slot.Add(i);
+                        slot.tooltip = tip;
+                        icons.Add(slot);
+                    }
+                    if (width == ColNeeds)
+                    {
+                        CitizenSortKey needsKey = key;
+                        icons.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("click", 0.3f); SortCitizensBy(needsKey); });
+                    }
+                    head.Add(Cell(icons, width));
                     continue;
                 }
                 CitizenSortKey k = key;
@@ -144,7 +167,9 @@ namespace Hearth.Client
                 l.tooltip = "Ordenar por " + label.ToLowerInvariant();
                 head.Add(Cell(l, width));
             }
-            head.Add(Cell(Cozy.Space(1), ColActions));
+            VisualElement actionsHead = Cell(Cozy.Txt("Ações", 12f, Cozy.CremeSuave), ColActions, centre: true);
+            actionsHead.style.marginRight = 0;
+            head.Add(actionsHead);
             inset.Add(head);
 
             double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
@@ -153,8 +178,8 @@ namespace Hearth.Client
                 if (_citizenGroup && (r == 0 || rows[r - 1].Profession != rows[r].Profession))
                 {
                     Profession p = rows[r].Profession;
-                    int count = 0;
-                    foreach (CitizenRow other in rows) if (other.Profession == p) count++;
+                    int groupCount = 0;
+                    foreach (CitizenRow other in rows) if (other.Profession == p) groupCount++;
                     var group = Cozy.Row(0);
                     group.style.marginBottom = 0;
                     group.style.height = 30;
@@ -163,7 +188,7 @@ namespace Hearth.Client
                     VisualElement icon = Cozy.ProfessionIcon(p, 18f);
                     icon.style.marginRight = 8;
                     group.Add(icon);
-                    group.Add(Cozy.Heading($"{Professions.Name(p)} · {count}", 14f));
+                    group.Add(Cozy.Heading($"{Professions.Name(p)} · {groupCount}", 15f));
                     inset.Add(group);
                 }
                 inset.Add(CitizenRowView(em, rows[r].Entity, r == 0 || _citizenGroup && rows[r - 1].Profession != rows[r].Profession, now));
@@ -171,10 +196,22 @@ namespace Hearth.Client
             if (rows.Count == 0)
             {
                 var empty = Cozy.ListRow(true);
-                empty.Add(Cozy.Txt("Ninguém com esse nome.", 13f, Cozy.CremeSuave));
+                empty.Add(Cozy.Txt("Nenhum morador encontrado.", 13f, Cozy.CremeSuave));
                 inset.Add(empty);
             }
-            Add(inset);
+            const float minCitizenWidth = ColFace + ColName + ColTrade + ColNeeds + ColStats + ColMood + ColActions + 215f;
+            float lastX = _citizenTableX;
+            var scroll = new ScrollView(ScrollViewMode.Horizontal);
+            scroll.verticalScrollerVisibility = ScrollerVisibility.Hidden;
+            Cozy.StyleScroll(scroll);
+            scroll.style.alignSelf = Align.Stretch;
+            scroll.contentContainer.style.minWidth = Length.Percent(100);
+            inset.style.minWidth = minCitizenWidth;
+            inset.style.flexGrow = 1;
+            scroll.Add(inset);
+            scroll.horizontalScroller.valueChanged += value => _citizenTableX = value;
+            scroll.schedule.Execute(() => scroll.horizontalScroller.value = lastX);
+            Add(scroll);
         }
 
         /// <summary>A fixed-width cell of a table row (a negative width takes what is left).</summary>
@@ -199,14 +236,14 @@ namespace Hearth.Client
             if (em.HasComponent<KnockedOut>(v))
             {
                 int hours = Mathf.Max(0, Mathf.CeilToInt((float)((em.GetComponentData<KnockedOut>(v).DiesAt - now) / Hour)));
-                VisualElement chip = Cozy.Chip($"caiu ferido · {hours} h", Cozy.ChipKind.Alarm);
+                VisualElement chip = Cozy.Chip($"Ferido · {hours} h", Cozy.ChipKind.Alarm);
                 chip.tooltip = "Precisa ser socorrido antes que o prazo acabe.";
                 return chip;
             }
             if (em.HasComponent<Captive>(v))
             {
                 int hours = Mathf.Max(0, Mathf.CeilToInt((float)((em.GetComponentData<Captive>(v).KillAt - now) / Hour)));
-                VisualElement chip = Cozy.Chip($"no acampamento orc · {hours} h", Cozy.ChipKind.Alarm);
+                VisualElement chip = Cozy.Chip($"Capturado · {hours} h", Cozy.ChipKind.Alarm);
                 chip.tooltip = "Pague o resgate ou envie lutadores em Defesa.";
                 return chip;
             }
@@ -233,11 +270,11 @@ namespace Hearth.Client
                 Focus(who);
                 if (e.clickCount >= 2 && _followed != who) ToggleFollow(who);
             });
-            face.tooltip = "Clique para selecionar e focar; duplo clique para seguir.";
+            face.tooltip = "Clique duas vezes para seguir.";
             row.Add(Cell(face, ColFace));
 
             var name = Cozy.Column();
-            Label n = Cozy.Txt(villager.Name.ToString(), 14f);
+            Label n = Cozy.Txt(Lives.FullName(em, v), 14f);
             name.Add(n);
             Label trait = Cozy.Txt(Traits.Name(villager.Trait), 12f, Cozy.CremeSuave);
             trait.tooltip = Capital(Traits.Description(villager.Trait)) + ".";
@@ -265,21 +302,31 @@ namespace Hearth.Client
             trade.Add(tradeText);
             row.Add(Cell(trade, ColTrade));
 
-            // Health, food and rest at a glance (the weakest bar in telha).
+            // Health, food and rest: three short bars side by side, under their icons (the weakest in telha).
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
-            var meters = Cozy.Column();
+            var meters = Cozy.Row(0);
             foreach ((float value, Color color, string what) in new[] { (needs.Health, Cozy.Broto, "vida"), (needs.Food, Cozy.Mel, "fome"), (needs.Energy, Cozy.Ceu, "sono") })
             {
-                VisualElement m = Cozy.Meter(value, value < 0.25f ? Cozy.Telha : color, 5f, 92f);
-                m.style.marginBottom = 2;
+                var slot = new VisualElement();
+                slot.style.width = 32;
+                slot.style.alignItems = Align.Center;
+                VisualElement m = Cozy.Meter(value, value < 0.25f ? Cozy.Telha : color, 6f, 26f);
                 m.tooltip = $"{Capital(what)}: {Mathf.RoundToInt(value * 100f)}%";
-                meters.Add(m);
+                slot.Add(m);
+                meters.Add(slot);
             }
             row.Add(Cell(meters, ColNeeds));
 
-            // The three main attributes (the rest is on the sheet).
+            // The three main attributes (the rest is on the sheet), each under its icon.
             VillagerStats stats = villager.Stats;
-            Label main = Cozy.Txt($"{stats.Mind}   {stats.Body}   {stats.Spirit}", 14f);
+            var main = Cozy.Row(0);
+            foreach (int value in new[] { stats.Mind, stats.Body, stats.Spirit })
+            {
+                Label l = Cozy.Txt(value.ToString(), 13f);
+                l.style.width = 32;
+                l.style.unityTextAlign = TextAnchor.MiddleCenter;
+                main.Add(l);
+            }
             main.tooltip = $"Mente {stats.Mind} · Corpo {stats.Body} · Espírito {stats.Spirit}. Aptidão no ofício atual: {Mathf.RoundToInt(stats.Aptitude(villager.Profession))}.";
             row.Add(Cell(main, ColStats));
 
@@ -296,7 +343,7 @@ namespace Hearth.Client
             actions.style.justifyContent = Justify.FlexEnd;
             actions.style.flexGrow = 1;
             Button jobs = Cozy.Btn("Ofício", () => OpenTradeTree(who), Cozy.BtnKind.Secondary, small: true);
-            jobs.tooltip = "Trocar de ofício (árvore de ofícios)";
+            jobs.tooltip = "Trocar de ofício";
             jobs.style.marginRight = 4;
             actions.Add(jobs);
             Button sheet = Cozy.Btn("", () => OpenSheet(who), Cozy.BtnKind.Secondary, "icons/ficha", small: true);
@@ -304,7 +351,7 @@ namespace Hearth.Client
             sheet.style.marginRight = 4;
             actions.Add(sheet);
             Button map = Cozy.Btn("", () => { CloseWindow(); Focus(who); }, Cozy.BtnKind.Secondary, "icons/olho", small: true);
-            map.tooltip = "Ver no mapa";
+            map.tooltip = "Localizar na vila";
             actions.Add(map);
             VisualElement last = Cell(actions, ColActions);
             last.style.marginRight = 0;
@@ -399,7 +446,8 @@ namespace Hearth.Client
             head.style.marginBottom = 0;
             head.style.paddingLeft = head.style.paddingRight = 12;
             head.style.paddingTop = 8;
-            head.style.paddingBottom = 6;
+            head.style.paddingBottom = 8;
+            head.style.backgroundColor = Cozy.Moldura;
             head.Add(Cell(Cozy.Space(1), ColFace));
             head.Add(Cell(Cozy.Space(1), -1f));
             for (int k = 0; k < WorkRules.Count; k++)
@@ -424,8 +472,8 @@ namespace Hearth.Client
             VisualElement all = MatrixRow(false);
             all.style.backgroundColor = new Color(Cozy.Mel.r, Cozy.Mel.g, Cozy.Mel.b, 0.08f);
             all.Add(Cell(Cozy.Space(1), ColFace));
-            Label everyone = Cozy.Txt("Para todos", 14f);
-            everyone.tooltip = "Use as chaves de cada ofício para suspender ou retomar esse trabalho para toda a vila, sem mudar as escolhas individuais.";
+            Label everyone = Cozy.Txt("Toda a vila", 14f);
+            everyone.tooltip = "Suspenda ou retome um trabalho para toda a vila. As escolhas individuais são mantidas.";
             all.Add(Cell(everyone, -1f));
             for (int k = 0; k < WorkRules.Count; k++)
             {
@@ -496,7 +544,7 @@ namespace Hearth.Client
             VisualElement totals = MatrixRow(false);
             totals.style.minHeight = 34;
             totals.Add(Cell(Cozy.Space(1), ColFace));
-            totals.Add(Cell(Cozy.Txt("aceitam", 13f, Cozy.CremeSuave), -1f));
+            totals.Add(Cell(Cozy.Txt("Aceitam o trabalho", 13f, Cozy.CremeSuave), -1f));
             for (int k = 0; k < WorkRules.Count; k++)
             {
                 VisualElement cell = Cell(Cozy.Txt($"{taking[k]}/{able[k]}", 14f), MatrixColumn, centre: true);
@@ -509,6 +557,7 @@ namespace Hearth.Client
             // What the boxes mean.
             var legend = Cozy.Row(0);
             legend.style.marginTop = 10;
+            legend.style.flexWrap = Wrap.Wrap;
             foreach ((WorkMark mark, string label) in new[] { (WorkMark.Yes, "aceita"), (WorkMark.No, "não aceita"), (WorkMark.Suspended, "suspenso"), (WorkMark.Locked, "o ofício não permite") })
             {
                 VisualElement box = MarkBox(mark, 26f);

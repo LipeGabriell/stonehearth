@@ -21,8 +21,8 @@ namespace Hearth.Voxels.Tests
         public void EveryItem_HasItsOwnEntry_AndTheStockHasRoomForMore()
         {
             var items = (Hearth.Voxels.Construction.Item[])System.Enum.GetValues(typeof(Hearth.Voxels.Construction.Item));
-            Assert.AreEqual(items.Length, Hearth.Voxels.Construction.ItemCatalog.Count, "ItemCatalog.Last is the last item");
-            Assert.AreEqual(items.Length, Hearth.Voxels.Construction.ColonyStock.ItemCount);
+            Assert.AreEqual((int)items[items.Length - 1] + 1, Hearth.Voxels.Construction.ItemCatalog.Count, "ItemCatalog.Last is the last item");
+            Assert.AreEqual(Hearth.Voxels.Construction.ItemCatalog.Count, Hearth.Voxels.Construction.ColonyStock.ItemCount);
             var names = new HashSet<string>();
             foreach (var item in items)
             {
@@ -64,7 +64,6 @@ namespace Hearth.Voxels.Tests
             }
             Assert.Greater(Layers(20), Layers(4), "twenty logs make more rows than four");
             Assert.AreEqual(StackStyle.Pyramid, StackLayout.StyleOf(Hearth.Voxels.Construction.Item.Log));
-            Assert.AreEqual(StackStyle.Crisscross, StackLayout.StyleOf(Hearth.Voxels.Construction.Item.Plank));
             Assert.AreEqual(0, StackLayout.CoinPiles(10));
             Assert.AreEqual(1, StackLayout.CoinPiles(60));
             Assert.AreEqual(2, StackLayout.CoinPiles(250));
@@ -84,9 +83,32 @@ namespace Hearth.Voxels.Tests
             // The weather and a cold may weigh a little (the notebook: a light thought, never more);
             // everything else from the traits on is a good thought.
             var mild = new HashSet<ThoughtKind> { ThoughtKind.ColdOutside, ThoughtKind.HasACold };
+            // H3-4: what happens to one's people weighs, exactly as the spec gives it (and no more).
+            var lives = new Dictionary<ThoughtKind, int>
+            {
+                { ThoughtKind.RemembersCaptivity, -5 }, { ThoughtKind.FarFromFriend, -4 }, { ThoughtKind.LostAFriend, -10 },
+                { ThoughtKind.FarFromFamily, -8 }, { ThoughtKind.FamilyMourning, -15 },
+                // EXTRA-1: a named animal sold or slaughtered, or killed.
+                { ThoughtKind.AnimalTaken, -5 }, { ThoughtKind.LostAnAnimal, -8 },
+                // H2-1: left an outpost for hunger (the value is provisional: the spec gives none).
+                { ThoughtKind.StarvedAtPost, OutpostRules.StarvedAtPostMood },
+                // H4-1: na caverna fora do claro.
+                { ThoughtKind.InTheDark, -5 },
+                // H1-4: the banner out of its place.
+                { ThoughtKind.LostTheBanner, -15 },
+                // H2-4: the outpost was taken by the orcs ("Perdemos [posto]", −10 for 3 days).
+                { ThoughtKind.LostPost, OutpostRules.LostPostMood },
+                // H2-6: mais de 4 horas na milícia convocada.
+                { ThoughtKind.LongVigil, MilitiaRules.LongVigilMood },
+            };
             foreach (ThoughtKind k in System.Enum.GetValues(typeof(ThoughtKind)))
             {
                 if (k < ThoughtKind.EnjoyingSolitude) continue;
+                if (lives.TryGetValue(k, out int weight))
+                {
+                    Assert.AreEqual(weight, Thoughts.Value(k), $"{k}");
+                    continue;
+                }
                 if (k == ThoughtKind.Mourning)
                 {
                     // Grief for someone the orcs killed: heavy, but it passes.
@@ -99,13 +121,14 @@ namespace Hearth.Voxels.Tests
             }
         }
 
-        [Test]
-        public void BuildingView_TakesOffTheRoof_ThenTheWalls_ThenPutsThemBack()
+        [TestCase(Hearth.Voxels.Construction.SiteStatus.Complete)]
+        [TestCase(Hearth.Voxels.Construction.SiteStatus.Building)]
+        public void BuildingView_TakesOffTheRoof_ThenTheWalls_ThenPutsThemBack(Hearth.Voxels.Construction.SiteStatus status)
         {
             using var world = new Unity.Entities.World("BuildingView");
             EntityManager em = world.EntityManager;
             Entity site = em.CreateEntity(typeof(Hearth.Voxels.Construction.ConstructionSite));
-            em.SetComponentData(site, new Hearth.Voxels.Construction.ConstructionSite { Status = Hearth.Voxels.Construction.SiteStatus.Complete });
+            em.SetComponentData(site, new Hearth.Voxels.Construction.ConstructionSite { Status = status });
             DynamicBuffer<Hearth.Voxels.Construction.BuildTask> tasks = em.AddBuffer<Hearth.Voxels.Construction.BuildTask>(site);
             void Add(int y, Hearth.Voxels.Construction.BuildStage stage) =>
                 tasks.Add(new Hearth.Voxels.Construction.BuildTask { Voxel = new int3(5, y, 5), Block = BlockIds.Planks, Stage = stage, Done = true });
@@ -226,7 +249,7 @@ namespace Hearth.Voxels.Tests
             for (uint look = 1; look < 400; look++)
             {
                 VillagerStats s = VillagerStats.FromLook(look * 2654435761u);
-                Assert.AreEqual(10, s.Mind + s.Body + s.Spirit, "everyone gets the same number of points");
+                Assert.AreEqual(13, s.Mind + s.Body + s.Spirit, "everyone gets the same number of points");
                 for (int i = 0; i < VillagerStats.Count; i++) Assert.That(s[i], Is.InRange(1, VillagerStats.MaxMain));
                 Assert.That(s.Diligence - 10 * s.Mind, Is.InRange(1, 9));
                 Assert.That(s.Curiosity - 10 * s.Mind, Is.InRange(1, 9));
@@ -254,7 +277,7 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(strong.WalkFactor, clever.WalkFactor, "body makes villagers quicker on their feet");
             Assert.AreEqual(1f, VillagerStats.FromMain(3), 1e-5f, "an average main stat changes nothing");
             Assert.AreEqual(1f, VillagerStats.FromAttribute(35), 1e-5f, "an average attribute changes nothing");
-            Assert.AreEqual(Profession.Woodcutter, strong.BestProfession());
+            Assert.AreEqual(Profession.Knight, strong.BestProfession());
             Assert.AreEqual(Profession.Carpenter, new VillagerStats { Mind = 6, Body = 1, Spirit = 3, DiligenceBonus = 9 }.BestProfession());
         }
 
@@ -263,7 +286,7 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void BlockColours_StayClearOfTheStrataBands_AndTheUnknownColour()
         {
-            Assert.LessOrEqual(BlockIds.Count * 3, 128, "three colours a block, below the strata bands at 128");
+            Assert.LessOrEqual(BlockIds.Count * 3, BlockCatalog.StrataBase, "three colours a block, below the strata bands");
             Assert.Less(BlockCatalog.StrataIndex(BlockIds.SandstoneDark, 2), BlockCatalog.UnknownIndex(BlockFace.Top));
         }
 

@@ -56,7 +56,11 @@ namespace Hearth.Village
             using var q = em.CreateEntityQuery(typeof(MechanicalPart));
             using var parts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in parts)
-                if (MechanicsSystem.IsBuilt(em, e)) sum += PartCatalog.Beauty(em.GetComponentData<MechanicalPart>(e).Kind);
+                if (MechanicsSystem.IsBuilt(em, e))
+                {
+                    MechanicalPart part = em.GetComponentData<MechanicalPart>(e);
+                    sum += PartCatalog.Beauty(part.Kind, part.OpeningStyle);
+                }
             return sum;
         }
 
@@ -124,6 +128,7 @@ namespace Hearth.Village
         {
             bought = default;
             if (stall == Entity.Null || !em.Exists(stall)) return 0;
+            MarketExchange.Ensure(em); // Add quote buffers before borrowing the stockpile buffer.
             ContainerUse.Touch(em.GetComponentData<Stockpile>(stall).Container);
             DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(stall);
             int paid = 0, taken = 0;

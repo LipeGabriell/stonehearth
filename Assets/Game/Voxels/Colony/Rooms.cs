@@ -90,9 +90,10 @@ namespace Hearth.Village
                 int owner = -1;
                 foreach (Entity p in parts)
                 {
-                    PartKind kind = em.GetComponentData<MechanicalPart>(p).Kind;
+                    MechanicalPart placed = em.GetComponentData<MechanicalPart>(p);
+                    PartKind kind = placed.Kind;
                     if ((int)kind < 64) info.Kinds |= 1ul << (int)kind;
-                    info.BeautyPoints += PartCatalog.Beauty(kind)
+                    info.BeautyPoints += PartCatalog.Beauty(kind, placed.OpeningStyle)
                         + (em.HasComponent<PartQuality>(p) ? Qualities.BeautyBonus(em.GetComponentData<PartQuality>(p).Quality) : 0f);
                     if (kind != PartKind.Bed) continue;
                     info.Beds++;

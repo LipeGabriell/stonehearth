@@ -44,10 +44,11 @@ namespace Hearth.Village
             if (!em.HasBuffer<MarketMargin>(colony)) em.AddBuffer<MarketMargin>(colony);
             if (!em.HasBuffer<MarketHistory>(colony)) em.AddBuffer<MarketHistory>(colony);
             DynamicBuffer<MarketQuote> quotes = em.GetBuffer<MarketQuote>(colony);
+            if (quotes.Length == ItemCatalog.Count - 1) return; // All current items, excluding legacy planks.
             for (int i = 0; i < ItemCatalog.Count; i++)
             {
                 Item item = (Item)i;
-                if (FindQuote(quotes, item) >= 0) continue;
+                if (!ItemCatalog.IsDefined(item) || FindQuote(quotes, item) >= 0) continue;
                 float price = math.max(1, ItemCatalog.Value(item));
                 quotes.Add(new MarketQuote { Item = item, Price = price, Day = 1 });
                 em.GetBuffer<MarketHistory>(colony).Add(new MarketHistory { Item = item, Price = price, Day = 1 });
@@ -149,11 +150,12 @@ namespace Hearth.Village
                 quotes[i] = quote;
                 history.Add(new MarketHistory { Item = quote.Item, Price = quote.Price, Day = day });
             }
-            for (int i = history.Length - 1; i >= 0; i--)
+            // Oldest first: drop a close once more than HistoryDays newer ones follow it.
+            for (int i = 0; i < history.Length; i++)
             {
                 int count = 0;
-                for (int j = i; j >= 0; j--) if (history[j].Item == history[i].Item) count++;
-                if (count > HistoryDays) history.RemoveAt(i);
+                for (int j = i; j < history.Length; j++) if (history[j].Item == history[i].Item) count++;
+                if (count > HistoryDays) history.RemoveAt(i--);
             }
         }
     }

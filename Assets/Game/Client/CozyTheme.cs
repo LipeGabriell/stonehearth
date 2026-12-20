@@ -145,7 +145,6 @@ namespace Hearth.Client
             (string path, Color tint) = item switch
             {
                 Hearth.Voxels.Construction.Item.Log => ("icons/lumber", Hex(0x8A6239)),
-                Hearth.Voxels.Construction.Item.Plank => ("icons/planks", Hex(0xD6AA70)),
                 Hearth.Voxels.Construction.Item.Stone => ("icons/ore", Hex(0x9A9AA2)),
                 Hearth.Voxels.Construction.Item.Grain => ("icons/wheat", Honey),
                 Hearth.Voxels.Construction.Item.Flour => ("items/flour", Color.white),
@@ -171,7 +170,8 @@ namespace Hearth.Client
                 Hearth.Voxels.Construction.Item.CopperBar => ("icons/ore", Hex(0xC47852)),
                 Hearth.Voxels.Construction.Item.IronPickaxe => ("items/pickaxe", Hex(0xC8D0DA)),
                 Hearth.Voxels.Construction.Item.IronAxe => ("items/axe", Hex(0xC8D0DA)),
-                Hearth.Voxels.Construction.Item.Sword => ("items/shovel", Hex(0xC8D0DA)),
+                Hearth.Voxels.Construction.Item.WoodenSword => ("uiicons/espadas", Hex(0xB47D47)),
+                Hearth.Voxels.Construction.Item.Sword => ("uiicons/espadas", Hex(0xC8D0DA)),
                 Hearth.Voxels.Construction.Item.StoneBrick => ("icons/ore", Hex(0x969CA3)),
                 Hearth.Voxels.Construction.Item.Hammer => ("items/hammer", Color.white),
                 Hearth.Voxels.Construction.Item.Chisel => ("items/hammer", Hex(0xB4B8BD)),
@@ -201,6 +201,39 @@ namespace Hearth.Client
                 Hearth.Voxels.Construction.Item.Wool => ("icons/pouch", Hex(0xEFE2CC)),
                 Hearth.Voxels.Construction.Item.Crook => ("icons/lumber", Hex(0x8F6942)),
                 Hearth.Voxels.Construction.Item.Meat => ("icons/apple", Hex(0xB86E5E)),
+                Hearth.Voxels.Construction.Item.Milk => ("icons/pouch", Hex(0xFAF6EE)),
+                Hearth.Voxels.Construction.Item.Cheese => ("icons/apple", Hex(0xF0C860)),
+                Hearth.Voxels.Construction.Item.Plough => ("icons/farm", Hex(0x845E3E)),
+                // H4-1 (provisório: silhuetas tingidas até a arte própria).
+                Hearth.Voxels.Construction.Item.Crystal => ("icons/ore", Hex(0x96D6E6)),
+                Hearth.Voxels.Construction.Item.GlowMushroom => ("icons/apple", Hex(0x60D6C4)),
+                Hearth.Voxels.Construction.Item.CrawlerGland => ("icons/pouch", Hex(0x96AA5C)),
+                Hearth.Voxels.Construction.Item.BlindFish => ("icons/apple", Hex(0xCED2D6)),
+                Hearth.Voxels.Construction.Item.StoneHeart => ("icons/heart", Hex(0x787480)),
+                Hearth.Voxels.Construction.Item.Relic => ("icons/award", Hex(0xD4B060)),
+                Hearth.Voxels.Construction.Item.Tablet => ("icons/book", Hex(0x969084)),
+                Hearth.Voxels.Construction.Item.CrystalLamp => ("uiicons/vela", Hex(0x96D6E6)),
+                Hearth.Voxels.Construction.Item.Pedestal => ("uiicons/bloco", Color.white),
+                Hearth.Voxels.Construction.Item.CrystalLens => ("icons/ore", Hex(0xAAE2EC)),
+                Hearth.Voxels.Construction.Item.SilverBar => ("icons/ore", Hex(0xD6DEE8)),
+                Hearth.Voxels.Construction.Item.GoldBar => ("icons/ore", Hex(0xECBE42)),
+                Hearth.Voxels.Construction.Item.SilverBell => ("icons/award", Hex(0xD6DEE8)),
+                Hearth.Voxels.Construction.Item.Jewel => ("icons/crown", Hex(0xF0C850)),
+                Hearth.Voxels.Construction.Item.Cart => ("icons/hand", Hex(0x966840)), // PROVISÓRIO: ícone próprio da carroça
+                Hearth.Voxels.Construction.Item.Harness => ("icons/hand", Hex(0x7A5638)), // PROVISÓRIO
+                // H4-2 (provisório: silhuetas tingidas até a arte própria).
+                Hearth.Voxels.Construction.Item.Mortar => ("icons/hand", Hex(0x96928C)),
+                Hearth.Voxels.Construction.Item.Flask => ("icons/pouch", Hex(0xC8DCE2)),
+                Hearth.Voxels.Construction.Item.AlchemyBench => ("icons/lumber", Hex(0x9C764E)),
+                Hearth.Voxels.Construction.Item.HealingPotion => ("icons/heart", Hex(0xD64646)),
+                Hearth.Voxels.Construction.Item.FeverTonic => ("icons/heart", Hex(0xECA03C)),
+                Hearth.Voxels.Construction.Item.SightElixir => ("icons/heart", Hex(0x60D6C4)),
+                Hearth.Voxels.Construction.Item.CrawlerOil => ("icons/pouch", Hex(0x96AA5C)),
+                Hearth.Voxels.Construction.Item.VigorTonic => ("icons/heart", Hex(0xF0D246)),
+                Hearth.Voxels.Construction.Item.StoneskinPotion => ("icons/heart", Hex(0x8C8896)),
+                Hearth.Voxels.Construction.Item.Fertilizer => ("icons/pouch", Hex(0x785A3C)),
+                Hearth.Voxels.Construction.Item.MilitiaSpear => ("uiicons/espadas", Hex(0x967048)),
+                Hearth.Voxels.Construction.Item.WeaponRack => ("icons/lumber", Hex(0x8C6440)),
                 Hearth.Voxels.Construction.Item.Snare => ("icons/hand", Hex(0x8A6848)),
                 Hearth.Voxels.Construction.Item.Bow => ("icons/hand", Hex(0x8F6942)),
                 Hearth.Voxels.Construction.Item.Shield => ("icons/hand", Hex(0x788096)),
@@ -215,9 +248,32 @@ namespace Hearth.Client
                 Hearth.Voxels.Construction.Item.Pot => ("icons/pouch", Hex(0xAA6A50)),
                 Hearth.Voxels.Construction.Item.Cloth => ("icons/pouch", Hex(0xECE0C8)),
                 Hearth.Voxels.Construction.Item.Spindle => ("icons/hand", Hex(0xC4A070)),
-                Hearth.Voxels.Construction.Item.Spatula => ("icons/hand", Hex(0xB0885C)),
                 Hearth.Voxels.Construction.Item.Smoker => ("icons/campfire", Hex(0xBE8250)),
                 Hearth.Voxels.Construction.Item.Chain => ("icons/ore", Hex(0x6E7078)),
+                Hearth.Voxels.Construction.Item.Lute => ("icons/hand", Hex(0xA67040)),
+                Hearth.Voxels.Construction.Item.Sling => ("icons/hand", Hex(0x96805C)),
+                Hearth.Voxels.Construction.Item.Hide => ("icons/pouch", Hex(0xAA805A)),
+                Hearth.Voxels.Construction.Item.Leather => ("icons/pouch", Hex(0x805434)),
+                Hearth.Voxels.Construction.Item.TanningKnife => ("icons/hand", Hex(0x8C847C)),
+                Hearth.Voxels.Construction.Item.Crossbow => ("icons/hand", Hex(0x785C40)),
+                Hearth.Voxels.Construction.Item.EngineerSquare => ("items/hammer", Hex(0x96969C)),
+                Hearth.Voxels.Construction.Item.Strongbox => ("icons/pouch", Color.white),
+                Hearth.Voxels.Construction.Item.MarketStall => ("icons/coins", Color.white),
+                Hearth.Voxels.Construction.Item.TrainingDummy => ("uiicons/espadas", Color.white),
+                Hearth.Voxels.Construction.Item.ApprenticeBench => ("items/hammer", Color.white),
+                Hearth.Voxels.Construction.Item.LampPost => ("uiicons/vela", Color.white),
+                Hearth.Voxels.Construction.Item.Loom => ("itemicons/cloth", Color.white),
+                Hearth.Voxels.Construction.Item.MasonBench => ("uiicons/bloco", Color.white),
+                Hearth.Voxels.Construction.Item.Rug => ("uiicons/folha", Color.white),
+                Hearth.Voxels.Construction.Item.FlowerPot => ("itemicons/pot", Color.white),
+                Hearth.Voxels.Construction.Item.Lamp => ("uiicons/vela", Color.white),
+                Hearth.Voxels.Construction.Item.ClothBanner => ("icons/flag", Color.white),
+                Hearth.Voxels.Construction.Item.Oven => ("uiicons/forno", Color.white),
+                Hearth.Voxels.Construction.Item.Millstone => ("icons/farm", Color.white),
+                Hearth.Voxels.Construction.Item.Forge => ("icons/campfire", Color.white),
+                Hearth.Voxels.Construction.Item.Anvil => ("items/hammer", Color.white),
+                Hearth.Voxels.Construction.Item.Kiln => ("uiicons/forno", Color.white),
+                Hearth.Voxels.Construction.Item.Smelter => ("uiicons/forno", Color.white),
                 Hearth.Voxels.Construction.Item.Workbench => ("items/hammer", Hex(0x9C764E)),
                 Hearth.Voxels.Construction.Item.Crate => ("icons/pouch", Hex(0xC8A068)),
                 Hearth.Voxels.Construction.Item.Table => ("items/table", Color.white),
@@ -328,6 +384,34 @@ namespace Hearth.Client
             return field;
         }
 
+        /// <summary>A scroll view in the game's woods: a thin dark track, a light-wood thumb, no arrows.</summary>
+        public static void StyleScroll(ScrollView view)
+        {
+            foreach (Scroller s in new[] { view.verticalScroller, view.horizontalScroller })
+            {
+                s.style.width = s == view.verticalScroller ? 8 : StyleKeyword.Auto;
+                s.style.height = s == view.horizontalScroller ? 8 : StyleKeyword.Auto;
+                s.style.borderLeftWidth = s.style.borderRightWidth = s.style.borderTopWidth = s.style.borderBottomWidth = 0;
+                s.style.backgroundColor = new Color(0, 0, 0, 0);
+                s.lowButton.style.display = DisplayStyle.None;
+                s.highButton.style.display = DisplayStyle.None;
+                s.slider.style.marginTop = s.slider.style.marginBottom = s.slider.style.marginLeft = s.slider.style.marginRight = 0;
+                VisualElement tracker = s.slider.Q(className: "unity-base-slider__tracker");
+                if (tracker != null)
+                {
+                    tracker.style.backgroundColor = Moldura;
+                    tracker.style.borderLeftWidth = tracker.style.borderRightWidth = tracker.style.borderTopWidth = tracker.style.borderBottomWidth = 0;
+                }
+                VisualElement dragger = s.slider.Q(className: "unity-base-slider__dragger");
+                if (dragger != null)
+                {
+                    dragger.style.backgroundColor = MadeiraClara;
+                    dragger.style.borderLeftWidth = dragger.style.borderRightWidth = dragger.style.borderTopWidth = dragger.style.borderBottomWidth = 0;
+                    dragger.style.borderTopLeftRadius = dragger.style.borderTopRightRadius = dragger.style.borderBottomLeftRadius = dragger.style.borderBottomRightRadius = 3;
+                }
+            }
+        }
+
         /// <summary>A box to type in (see <see cref="TypeBox"/>).</summary>
         public static TypeBox Field(string value, int maxLength, System.Action<string> changed = null)
         {
@@ -343,12 +427,15 @@ namespace Hearth.Client
         /// the open one is framed in âmbar.</summary>
         public static void StyleBarButton(Button button)
         {
-            button.style.width = 56;
-            button.style.height = 56;
+            button.style.width = 69;
+            button.style.height = 64;
+            button.style.flexShrink = 0;
+            button.style.flexDirection = FlexDirection.Column;
             button.style.paddingLeft = button.style.paddingRight = button.style.paddingTop = button.style.paddingBottom = 0;
             button.style.marginLeft = button.style.marginRight = button.style.marginTop = button.style.marginBottom = 0;
             button.style.backgroundColor = Botao;
-            Border(button, Moldura, 3f, 8f);
+            Border(button, Moldura, 2f, 8f);
+            button.style.borderBottomWidth = 4;
             button.style.alignItems = Align.Center;
             button.style.justifyContent = Justify.Center;
             button.RegisterCallback<ClickEvent>(_ => Sounds.Ui("click", 0.3f));
@@ -482,7 +569,7 @@ namespace Hearth.Client
         {
             var e = new VisualElement();
             e.style.backgroundColor = Fundo;
-            Border(e, Moldura, 2f);
+            Border(e, Moldura, 2f, 6f);
             e.style.paddingLeft = e.style.paddingRight = e.style.paddingTop = e.style.paddingBottom = padding;
             return e;
         }
@@ -505,7 +592,14 @@ namespace Hearth.Client
             Label t = Heading(title, 16f);
             t.style.flexGrow = 1;
             head.Add(t);
-            if (extra != null) head.Add(Txt(extra, 12f, CremeSuave));
+            if (extra != null)
+            {
+                // Apart from the title, and never squeezed under it.
+                Label note = Txt(extra, 12f, CremeSuave);
+                note.style.marginLeft = 10;
+                note.style.flexShrink = 0;
+                head.Add(note);
+            }
             return head;
         }
 
@@ -780,10 +874,10 @@ namespace Hearth.Client
             tile.style.justifyContent = Justify.Center;
             tile.style.paddingLeft = tile.style.paddingRight = 4;
             tile.style.paddingTop = tile.style.paddingBottom = 6;
-            Color body = fill ?? (chosen ? Madeira : MadeiraClara);
+            Color body = fill ?? (chosen ? Madeira : Botao);
             tile.style.backgroundColor = body;
-            Border(tile, Moldura, 2f);
-            if (off) tile.style.opacity = 0.45f;
+            Border(tile, chosen ? MadeiraClara : Moldura, 2f, 5f);
+            if (off) tile.style.opacity = 0.7f;
             if (chosen) Brackets(tile);
             if (onClick != null)
             {
@@ -804,7 +898,7 @@ namespace Hearth.Client
             row.style.paddingTop = row.style.paddingBottom = 4;
             if (!first)
             {
-                row.style.borderTopWidth = 2;
+                row.style.borderTopWidth = 1;
                 row.style.borderTopColor = Divisor;
             }
             return row;
@@ -864,7 +958,9 @@ namespace Hearth.Client
         {
             _value = value ?? "";
             _max = maxLength;
-            focusable = true;
+            // Focusable only once clicked: the panel's keyboard navigation would otherwise hand it
+            // the keys that move the camera.
+            focusable = false;
             pickingMode = PickingMode.Position;
             style.backgroundColor = Cozy.Fundo;
             Cozy.Border(this, Cozy.Moldura, 2f, 4f);
@@ -878,32 +974,81 @@ namespace Hearth.Client
             _text.pickingMode = PickingMode.Ignore;
             Add(_text);
             Redraw();
-            RegisterCallback<PointerDownEvent>(e => { Focus(); e.StopPropagation(); });
+            RegisterCallback<PointerDownEvent>(e => { Type(); e.StopPropagation(); });
             RegisterCallback<ClickEvent>(e => e.StopPropagation());
             RegisterCallback<FocusInEvent>(_ => { Focused = this; Cozy.Border(this, Cozy.Honey, 2f, 4f); Redraw(); });
-            RegisterCallback<FocusOutEvent>(_ => { if (Focused == this) Focused = null; Cozy.Border(this, Cozy.Moldura, 2f, 4f); _bar = false; Redraw(); });
+            RegisterCallback<FocusOutEvent>(_ => { if (Focused == this) Focused = null; Cozy.Border(this, Cozy.Moldura, 2f, 4f); _bar = false; _all = false; focusable = false; Redraw(); });
             RegisterCallback<DetachFromPanelEvent>(_ => { if (Focused == this) Focused = null; });
             RegisterCallback<KeyDownEvent>(OnKey, TrickleDown.TrickleDown);
             schedule.Execute(() => { if (Focused == this) { _bar = !_bar; Redraw(); } }).Every(500);
         }
 
+        /// <summary>Give it the keyboard.</summary>
+        public void Type()
+        {
+            focusable = true;
+            Focus();
+        }
+
+        /// <summary>Everything selected (Ctrl+A): the next key replaces it, Backspace clears it.</summary>
+        bool _all;
+
         void OnKey(KeyDownEvent e)
         {
             if (Focused != this) return;
             string before = _value;
-            if (e.keyCode == KeyCode.Backspace) { if (_value.Length > 0) _value = _value.Substring(0, _value.Length - 1); }
+            bool ctrl = e.ctrlKey || e.commandKey;
+            bool wasAll = _all;
+            if (ctrl && e.keyCode == KeyCode.A) { _all = _value.Length > 0; Redraw(); e.StopPropagation(); return; }
+            if (e.keyCode == KeyCode.None || e.keyCode == KeyCode.LeftShift || e.keyCode == KeyCode.RightShift
+                || e.keyCode == KeyCode.LeftControl || e.keyCode == KeyCode.RightControl)
+            {
+                // (A character comes in its own event; modifiers alone change nothing.)
+                if (e.character >= ' ' && e.character != (char)127 && !ctrl)
+                {
+                    if (wasAll) _value = "";
+                    if (_value.Length < _max) _value += e.character;
+                    _all = false;
+                }
+                e.StopPropagation();
+                if (_value != before) { _bar = true; Changed?.Invoke(_value); }
+                Redraw();
+                return;
+            }
+            if (ctrl && (e.keyCode == KeyCode.C || e.keyCode == KeyCode.X))
+            {
+                GUIUtility.systemCopyBuffer = _value;
+                if (e.keyCode == KeyCode.X) _value = "";
+            }
+            else if (e.keyCode == KeyCode.Backspace || e.keyCode == KeyCode.Delete)
+            {
+                if (wasAll) _value = "";
+                else if (ctrl) _value = _value.TrimEnd().Contains(" ") ? _value.Substring(0, _value.TrimEnd().LastIndexOf(' ') + 1) : "";
+                else if (_value.Length > 0) _value = _value.Substring(0, _value.Length - 1);
+            }
             else if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter || e.keyCode == KeyCode.Escape) { Blur(); }
-            else if (e.keyCode == KeyCode.V && (e.ctrlKey || e.commandKey))
+            else if (ctrl && e.keyCode == KeyCode.V)
             {
                 string paste = (GUIUtility.systemCopyBuffer ?? "").Replace("\n", " ").Replace("\r", "");
-                _value = (_value + paste).Length > _max ? (_value + paste).Substring(0, _max) : _value + paste;
+                string start = wasAll ? "" : _value;
+                _value = (start + paste).Length > _max ? (start + paste).Substring(0, _max) : start + paste;
             }
-            else if (e.character >= ' ' && e.character != (char)127 && !e.ctrlKey && !e.commandKey && _value.Length < _max)
-                _value += e.character;
+            else if (e.character >= ' ' && e.character != (char)127 && !ctrl)
+            {
+                if (wasAll) _value = "";
+                if (_value.Length < _max) _value += e.character;
+            }
+            else if (!ctrl) { e.StopPropagation(); return; } // a key without a character (arrows…): the selection stays
+            _all = false;
             e.StopPropagation();
-            if (_value != before) { _bar = true; Redraw(); Changed?.Invoke(_value); }
+            if (_value != before) { _bar = true; Changed?.Invoke(_value); }
+            Redraw();
         }
 
-        void Redraw() => _text.text = _value + (Focused == this && _bar ? "|" : "");
+        void Redraw()
+        {
+            _text.text = _value + (Focused == this && _bar && !_all ? "|" : "");
+            _text.style.backgroundColor = _all && Focused == this ? new Color(Cozy.Ceu.r, Cozy.Ceu.g, Cozy.Ceu.b, 0.55f) : new Color(0, 0, 0, 0);
+        }
     }
 }

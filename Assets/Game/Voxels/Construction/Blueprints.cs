@@ -9,6 +9,12 @@ namespace Hearth.Voxels.Construction
 {
     /// <summary>What a building was planned as (its room): kept on the site so it can be saved as a
     /// blueprint, edited and rebuilt.</summary>
+    /// <summary>A house's own name, given by the player (empty: named after who sleeps there).</summary>
+    public struct HouseName : IComponentData
+    {
+        public Unity.Collections.FixedString64Bytes Value;
+    }
+
     public struct BuildingSpec : IComponentData
     {
         public RoomSpec Room;
@@ -27,6 +33,8 @@ namespace Hearth.Voxels.Construction
         public class RoomDto
         {
             public int dx, dy, dz, sx, sz, wallHeight, floor, wall, roof, foundation, roofStyle, doorSide;
+            /// <summary>Other materials on walls 1, 2, 3 (0: the same as wall).</summary>
+            public int wall1, wall2, wall3;
             public bool windows;
             /// <summary>Open sides, a bit per wall (0 in older files: all walls closed).</summary>
             public int openSides;
@@ -49,7 +57,7 @@ namespace Hearth.Voxels.Construction
                 bp.rooms.Add(new Blueprint.RoomDto
                 {
                     dx = d.x, dy = d.y, dz = d.z, sx = r.Size.x, sz = r.Size.y, wallHeight = r.WallHeight,
-                    floor = r.Floor, wall = r.Wall, roof = r.Roof, foundation = r.Foundation,
+                    floor = r.Floor, wall = r.Wall, roof = r.Roof, foundation = r.Foundation, wall1 = r.Wall1, wall2 = r.Wall2, wall3 = r.Wall3,
                     roofStyle = (int)r.RoofStyle, doorSide = r.DoorSide, windows = r.Windows, openSides = r.OpenSides,
                 });
             }
@@ -69,7 +77,7 @@ namespace Hearth.Voxels.Construction
                     Corner = at + new int3(r.dx, r.dy, r.dz),
                     Size = new int2(r.sx, r.sz),
                     WallHeight = r.wallHeight,
-                    Floor = (ushort)r.floor, Wall = (ushort)r.wall, Roof = (ushort)r.roof, Foundation = (ushort)r.foundation,
+                    Floor = (ushort)r.floor, Wall = (ushort)r.wall, Roof = (ushort)r.roof, Foundation = (ushort)r.foundation, Wall1 = (ushort)r.wall1, Wall2 = (ushort)r.wall2, Wall3 = (ushort)r.wall3,
                     RoofStyle = (RoofStyle)r.roofStyle,
                     DoorSide = r.doorSide,
                     Windows = r.windows,
@@ -91,6 +99,14 @@ namespace Hearth.Voxels.Construction
                 var corner = new int3(-(rel.z + size.y - 1), rel.y, rel.x);
                 room.Corner = pivot + corner;
                 room.Size = new int2(size.y, size.x);
+                if (room.Wall1 != 0 || room.Wall2 != 0 || room.Wall3 != 0)
+                {
+                    ushort next = room.WallOf(3);
+                    room.Wall3 = room.WallOf(2);
+                    room.Wall2 = room.WallOf(1);
+                    room.Wall1 = room.Wall;
+                    room.Wall = next;
+                }
                 if (room.DoorSide >= 0) room.DoorSide = (room.DoorSide + 1) % 4;
                 room.OpenSides = (byte)(((room.OpenSides << 1) | (room.OpenSides >> 3)) & 15); // each open side turns with its wall
             }

@@ -152,7 +152,9 @@ namespace Hearth.Village
 
         public static float FloorFactor(ushort floor) => floor switch
         {
-            BlockIds.Road or BlockIds.StoneBrick or BlockIds.StoneBrickDark or BlockIds.SandstoneBrick or BlockIds.ClayBrick or BlockIds.Planks => FastestFloor,
+            BlockIds.Road or BlockIds.StoneBrick or BlockIds.StoneBrickDark or BlockIds.SandstoneBrick or BlockIds.ClayBrick or BlockIds.Planks or BlockIds.BridgeDeck => FastestFloor,
+            // Trilha pisada (H2-2): metade do ganho da estrada (CartRules.TrailFloor).
+            BlockIds.Trail => (1f + FastestFloor) * 0.5f,
             BlockIds.Sand or BlockIds.SandDark or BlockIds.Farmland => 1.2f,
             _ => 1f,
         };
@@ -245,8 +247,8 @@ namespace Hearth.Village
             {
                 int foot = p.y - 1;
                 while (w.Block(new int3(p.x, foot - 1, p.z)) == BlockIds.Scaffold) foot--;
-                // Forwards only to the foot; backwards from every level someone could have climbed from.
-                int highest = backwards ? p.y - 1 - MaxClimb : foot;
+                // A ledge can serve as a landing along the column in either direction.
+                int highest = p.y - 1 - MaxClimb;
                 if (p.y - foot > MaxClimb)
                 {
                     for (int y = foot; y <= highest; y++)

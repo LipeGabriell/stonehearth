@@ -40,6 +40,18 @@ namespace Hearth.Voxels.Tests
             return (vertices, indices);
         }
 
+        [TestCase(BlockIds.Ladder, 4)]
+        [TestCase(BlockIds.Scaffold, 7)]
+        public void Frame_OpenTimbersLeaveTheWallVisible(ushort frame, int pieces)
+        {
+            var (v, i) = Mesh(Padded(BlockIds.Air, p => p.Equals(new int3(1, 2, 1)) ? frame :
+                p.Equals(new int3(1, 2, 2)) ? BlockIds.Stone : BlockIds.Air));
+            Assert.AreEqual((pieces + 1) * 24, v.Length);
+            Assert.AreEqual((pieces + 1) * 36, i.Length);
+            foreach (var vertex in v)
+                Assert.IsTrue(math.all(vertex.Position >= new float3(1,2,1)) && math.all(vertex.Position <= new float3(2,3,3)));
+        }
+
         [Test]
         public void SingleBlock_HasSixFaces()
         {

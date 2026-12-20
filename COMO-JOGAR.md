@@ -1,5 +1,41 @@
 # Aconchego (nome provisório)
 
+## Primeira casa, peça por peça
+
+1. Aperte **B** e deixe **Projeto** ativo. Escolha **Piso** e arraste um retângulo de pelo menos 5 × 5 blocos.
+2. Em **Parede**, clique nas quatro quinas e volte à primeira. O botão direito encerra o traçado.
+3. Marque **Porta** no meio de uma parede. Para uma janela, deixe espaço entre a abertura e a quina.
+4. Com **Telhado**, clique no alto de uma parede para cobrir o retângulo ou arraste entre quinas para ajustar a área.
+5. Confira os materiais e clique em **Construir**. Os moradores precisam de material no estoque, acesso ao local e permissão de construir. Clique na planta para ver o andamento ou um bloqueio.
+
+O modo **Direto** libera o trabalho ao confirmar cada parte. Para revisar uma casa inteira antes de gastar material, prefira **Projeto**.
+
+Selecione a planta para arrastar as setas. Solte para encaixar no bloco, aperte **Esc** para cancelar ou **Ctrl+Z** para desfazer o último movimento. As setas douradas giram a casa. Use **V** para tirar o telhado de vista e distribuir os móveis antes de confirmar.
+
+## Oficinas e prioridades
+
+- Em **Colocar**, instale a bancada de carpinteiro do estoque inicial. Se a vila perdeu a bancada, um carpinteiro monta outra com uma tora.
+- Escolha o móvel e indique seu lugar. Se faltar a peça, a vila abre um pedido para a oficina. Em uma planta, os pedidos entram na fila ao confirmar a obra.
+- Use **Colher → Priorizar** e arraste sobre as pilhas no chão. Para uma obra, instalação ou socorro, selecione o alvo e clique em **Priorizar**. O morador precisa ter a permissão e os materiais necessários.
+
+## Caça
+
+Selecione um cervo ou coelho. **Abater** fica visível mesmo sem caçador. Designe um morador para o ofício e permita o trabalho dele para liberar a ordem. A pele precisa passar pelo curtidor.
+
+Selecione um lobo e escolha **Domesticar**. Um caçador ou pastor especialista busca uma porção de carne. Com mais compaixão, ele leva menos tempo para ganhar a confiança do animal. O lobo passa a vigiar o pasto mais próximo ou o local de domesticação se ainda não houver pastos.
+
+Quando um morador sofrer um ataque, o aviso pausa a partida. **Defender-se** reduz pela metade o dano por 10 segundos. Moradores com pouca coragem tentam fugir.
+
+## Quando a vila crescer
+
+- **Cidade → Mapa** mostra as regiões conhecidas. Envie o cartógrafo para explorar, clique nos povoados ou procure uma entrada de caverna no Diário de exploração.
+- Em **Cidade → Geral**, funde um posto em uma região mapeada. Reserve 12 toras, um carrinho de mão e comida. Designe moradores e acompanhe o retorno da carga.
+- Para desbloquear o **Centro Regional**, mantenha duas cidades satélites conectadas e seguras, alcance a pontuação indicada e construa o marco necessário.
+- A seca de verão desacelera os campos sem água. Mantenha um canal abastecido. Se o rebanho adoecer, confira o alimento no cercado e o tratamento disponível na ficha.
+- Se o chefe orc ocupar o estandarte por 12 segundos, a vila cai. Em **Defesa**, a ordem **Expulsar orcs** leva os combatentes disponíveis para fora da vila por meio dia.
+
+
+
 Uma vila voxel tranquila: aldeões com profissões constroem, plantam, cozinham e negociam com cidades vizinhas.
 
 ## Como abrir
@@ -43,13 +79,17 @@ A interface segue o jeito dos jogos de colônia no estilo do Stonehearth: o mund
 ## O que existe
 
 - **Mundo:** terreno em patamares e paredões, rios até o mar, erosão, cavernas, vales, árvores e arbustos de frutinhas; água com simulação por voxels.
-- **Aldeões:** andam por caminho (sobem até 2 voxels; escadas e andaimes para mais), comem do estoque (mesa e cadeira dão ânimo), dormem (cama dá ânimo), têm ânimo, pensamentos, traços de personalidade e experiência por profissão (iniciante, experiente, especialista). Cada um nasce com três atributos principais de 1 a 6 — mente, corpo e espírito, somando 10 — e oito atributos derivados, cada um 10 × o principal + um bônus sorteado de 1 a 9: diligência (descansa mais depressa) e curiosidade (experiência extra) vêm da mente; músculo (cortar, minerar, carregar), velocidade (77 + 3 × corpo + 0 a 5; andar) e resistência (pontos de vida) vêm do corpo; coragem, força de vontade (recupera vida) e compaixão vêm do espírito. Construir e plantar usam o corpo, fabricar usa a mente. A vida cai com fome ou exaustão (ninguém morre; fraco, só fica lento). Coragem e compaixão ainda não fazem nada: esperam combate, animais e cura. A ficha mostra o busto, os atributos e para que ofício a pessoa leva jeito. Fila de até 7 tarefas de produção.
+- **Aldeões:** andam por caminho (sobem até 2 voxels; escadas e andaimes para mais), comem do estoque (mesa e cadeira dão ânimo), dormem (cama dá ânimo), têm ânimo, pensamentos, traços de personalidade e experiência por profissão (iniciante, experiente, especialista). Cada um nasce com três atributos principais de 1 a 6 — mente, corpo e espírito, somando 13 — e oito atributos derivados, cada um 10 × o principal + um bônus sorteado de 1 a 9: diligência (descansa mais depressa) e curiosidade (experiência extra) vêm da mente; músculo (cortar, minerar, carregar), velocidade (77 + 3 × corpo + 0 a 5; andar) e resistência (pontos de vida) vêm do corpo; coragem, força de vontade (recupera vida) e compaixão vêm do espírito. Construir e plantar usam o corpo, fabricar usa a mente. A vida cai com fome ou exaustão (ninguém morre; fraco, só fica lento). A ficha mostra o busto, os atributos e para que ofício a pessoa leva jeito. A fila de produção aceita mais de sete tarefas.
+- **Guarda** — O carpinteiro faz a espada de madeira necessária para assumir o ofício. Com uma espada de ferro disponível, feita pelo ferreiro, o guarda troca de arma e devolve a de madeira. Ao sair do ofício, devolve a arma equipada.
+- **Bancadas** — Escolha uso livre ou reserve a bancada para um aldeão. A reserva vale para os próximos trabalhos.
 - **Profissões:** lenhador (machado), minerador (picareta), fazendeiro (enxada), carpinteiro (serrote), cozinheiro (concha); trabalhadores fazem o resto.
-- **Árvore de ofícios** (igual à do Stonehearth, reino Ascendancy): o Trabalhador é a raiz e qualquer um corta, minera, constrói e carrega. Direto do trabalhador: carpinteiro, artesão de pedra (faz tijolos na bancada), fazendeiro, caçador, guarda, curandeiro, tecelão e ferreiro. Avançados: cozinheiro ← fazendeiro experiente, pastor ← caçador experiente, arqueiro ← guarda experiente, cavaleiro ← guarda especialista, oleiro ← artesão de pedra especialista. Os nossos que o Stonehearth não tem: pescador (do trabalhador), cartógrafo (← caçador experiente), apicultor (← fazendeiro experiente). Trocar de ofício começa do zero; voltar a um que já fez recupera a experiência (e não pede requisito de novo).
-- **Trabalho físico:** tudo é carregado de verdade, entre estoque, obra e oficina. Ferramentas: estoque, campo, cortar, colher, escavar, casa (3 tamanhos), escada, oficinas (bancada, forno, serraria, moinho), móveis (cama, mesa, cadeira) e engenharia (roda d'água, eixos, caixas de engrenagem, manivela).
-- **Construção:** planta, depois etapas (fundação, paredes, telhado), depois andaimes montados e desmontados sozinhos. Faltou tábua? A obra pede ao carpinteiro.
+- **Árvore de ofícios** (igual à do Stonehearth, reino Ascendancy): o Trabalhador é a raiz e qualquer um corta, minera, constrói e carrega. Direto do trabalhador: carpinteiro, artesão de pedra (faz tijolos na bancada), fazendeiro, caçador, guarda, curandeiro, tecelão e ferreiro. Avançados: cozinheiro ← fazendeiro **ou** pescador experiente, pastor ← caçador experiente, arqueiro ← guarda experiente, cavaleiro ← guarda especialista, oleiro ← artesão de pedra especialista. Os nossos que o Stonehearth não tem: pescador (do trabalhador), cartógrafo e curtidor (← caçador experiente), besteiro (← arqueiro experiente), engenheiro de cerco (← carpinteiro experiente), apicultor (← fazendeiro experiente), bardo (do trabalhador, com alaúde do carpinteiro: toca na fogueira e quem ouve fica mais alegre e anda mais rápido) e fundeiro (do trabalhador, com funda do tecelão: luta à distância, alcance menor que o do arco). O curandeiro também é herborista: com poucas ervas no estoque, vai colher nas moitas e acha o triplo. Cada ofício pede a sua ferramenta no estoque. Trocar de ofício começa do zero; voltar a um que já fez recupera a experiência (e não pede requisito de novo). Na árvore, arraste para mover e use a roda do mouse para o zoom; o caminho até o ofício escolhido fica aceso, tracejado no que ainda falta.
+- **Trabalho físico:** tudo é carregado de verdade, entre estoque, obra e oficina. Ferramentas: estoque, campo, cortar, colher, escavar, casa (3 tamanhos), escada, oficinas (bancada, forno, moinho), móveis (cama, mesa, cadeira) e engenharia (roda d'água, eixos, caixas de engrenagem, manivela).
+- **Construção:** planta, depois etapas (fundação, paredes, telhado), depois andaimes montados e desmontados sozinhos.
+- **Custos (medida do Stonehearth):** não há tábuas: a tora vai direto para receitas e obras. Cada tora ou pedra rende 4 blocos de obra, e desmontar devolve 1 a cada 4 blocos. Quase tudo custa de 1 a 3 recursos (bancada do artesão de pedra: 1 pedra; enxada: 2 toras; arco: 3 toras e 1 linho). O artesão de pedra faz a concha do cozinheiro, o martelo do ferreiro, a espátula do oleiro e a faca e laços do caçador; barras de metal levam 2 minérios e 1 tora. Comida: 3 trigos fazem 1 farinha e 2 farinhas fazem um pão cortado em 4 porções (5 com frutinhas ou ovo).
+- **Pedra:** minerar rocha dá 1 pedra a cada 12 blocos (minério, argila e tronco saem inteiros). Pedras soltas pelo chão (mais comuns em terreno rochoso) dão 1 pedra cada ao serem escavadas.
 - **Produção:** pedidos de fazer, repetir ou manter estoque, com motivo de bloqueio visível e pedidos automáticos para insumos que faltam (pão → farinha → trigo).
-- **Máquinas:** a roda d'água gera força com a água que cai; eixos e engrenagens levam a força à serraria e ao moinho, que trabalham até 3× mais rápido. Clique numa caixa de engrenagem (com a seleção normal) para escolher por quais lados ela aceita eixos: um lado fechado fica tapado com tábuas e não encaixa em nada, nem numa caixa vizinha, então duas caixas lado a lado não se afetam.
+- **Máquinas:** a roda d'água gera força com a água que cai; eixos e engrenagens levam a força ao moinho, que trabalham até 3× mais rápido. Clique numa caixa de engrenagem (com a seleção normal) para escolher por quais lados ela aceita eixos: um lado fechado fica tapado com madeira e não encaixa em nada, nem numa caixa vizinha, então duas caixas lado a lado não se afetam.
 - **Cidades vizinhas:** Pedravale e Ribeirão do Sol. Comerciantes vêm a pé, há compra e venda pelo estoque, pedidos das cidades e relação que melhora com o comércio. Imigrantes pedem para morar na vila.
 - **Metas e marcos:** a trilha de títulos (Acampamento → Aldeia → Vila → Cidade) mostra pontos, marco a construir, recompensa e o que cada título abre; metas opcionais pagam moedas.
 - **Postura da vila** (ao virar Aldeia, escolha definitiva em Cidade › Geral): **pacífica** (amizade +50% e ataques mais espaçados; vende 5% mais barato), **mercante** (compra 10% mais barato, vende 10% mais caro, mais mercadores; pedido ignorado pesa o dobro) ou **fortaleza** (vencer o chefe orc ou um resgate deixa todas as cidades mais amigas; mais ataques e menos mercadores).

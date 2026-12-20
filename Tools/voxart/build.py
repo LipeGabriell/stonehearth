@@ -5,7 +5,7 @@ palette as text, and (with --preview DIR) a contact sheet PNG to look at them.
 A model edited by hand (Tools/voxart/editados/<group>/<name>.vox, see voxedit.py) wins over the
 generated one: its file is copied as it is, and the generator never overwrites it.
 
-    python Tools/voxart/build.py [--preview C:/some/folder]
+    python Tools/voxart/build.py [--animals] [--preview C:/some/folder]
 """
 import os
 import shutil
@@ -38,14 +38,22 @@ def groups():
     import world
     import animals
     import flora
+    import frontier
     out += things.groups() + world.groups() + animals.groups() + flora.groups()
+    out.append(("frontier", frontier.models()))  # o poço, as tocas, o acampamento orc e o marco do posto
     return out
 
 
 def main():
-    voxlib.write_palette_text(os.path.join(OUT, "palette.txt"))
+    animals_only = "--animals" in sys.argv
+    if animals_only:
+        import animals
+        selected = [("animals", animals.models())]
+    else:
+        voxlib.write_palette_text(os.path.join(OUT, "palette.txt"))
+        selected = groups()
     written, kept = [], []
-    for folder, models in groups():
+    for folder, models in selected:
         for m in models:
             target = os.path.join(OUT, folder, m.name + ".vox")
             mine = edited(folder, m.name)
@@ -58,14 +66,15 @@ def main():
     print(f"{len(written)} models written to {OUT}")
     if kept:
         print(f"{len(kept)} edited by hand, kept as they are: {', '.join(kept)}")
-    import flora
-    reach, height = flora.write_shapes(os.path.join(ROOT, "Assets", "Game", "Voxels", "TreeShapes.cs"))
-    print(f"tree shapes written (reach {reach}, height {height})")
+    if not animals_only:
+        import flora
+        reach, height = flora.write_shapes(os.path.join(ROOT, "Assets", "Game", "Voxels", "TreeShapes.cs"))
+        print(f"tree shapes written (reach {reach}, height {height})")
     if "--preview" in sys.argv:
         import preview
         target = sys.argv[sys.argv.index("--preview") + 1]
         os.makedirs(target, exist_ok=True)
-        for folder, models in groups():
+        for folder, models in selected:
             for m in models:
                 mine = edited(folder, m.name)
                 if mine:  # show the hand-edited version
@@ -73,7 +82,10 @@ def main():
                     rel = voxedit.read_model(mine)
                     m.v = {p: i for p, i in rel.items() if i != voxlib.PIVOT}
             preview.sheet(models, os.path.join(target, f"sheet-{folder}.png"))
-        preview.assembled(os.path.join(target, "villager-assembled.png"))
+            if folder == "animals":
+                preview.animals_assembled(models, os.path.join(target, "animals-assembled.png"))
+        if not animals_only:
+            preview.assembled(os.path.join(target, "villager-assembled.png"))
         print("previews in", target)
 
 

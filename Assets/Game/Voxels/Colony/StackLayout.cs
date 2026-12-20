@@ -35,7 +35,6 @@ namespace Hearth.Village
         public static StackStyle StyleOf(Item item) => item switch
         {
             Item.Log => StackStyle.Pyramid,
-            Item.Plank => StackStyle.Crisscross,
             Item.Grain or Item.Flour or Item.Berries or Item.Apple or Item.Orange or Item.Mushroom
                 or Item.Carrot or Item.Turnip or Item.Corn or Item.Pumpkin or Item.Flax or Item.Dye => StackStyle.Mound,
             _ => StackStyle.Heap,

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Hearth.Village;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -7,7 +8,7 @@ namespace Hearth.Voxels.Construction
 {
     /// <summary>
     /// Works on construction sites. Each builder turns work time into one voxel at a time:
-    ///  1. scaffolding nothing needs any more comes down first (its plank returns to the stock);
+    ///  1. scaffolding nothing needs any more comes down first (its log returns to the stock);
     ///  2. only the earliest unfinished stage is worked on (foundation, walls, mechanisms, roof);
     ///  3. a voxel is placed only if something structural is under or beside it, so the building
     ///     never floats while it goes up, and only if the stock has its material;
@@ -32,18 +33,21 @@ namespace Hearth.Voxels.Construction
 
         readonly Dictionary<Entity, NativeHashMap<int3, BuildStage>> _planCells = new Dictionary<Entity, NativeHashMap<int3, BuildStage>>();
         NativeHashMap<int3, BuildStage> _plan; // of the site being worked on
+        bool _digging;                         // and whether it is a dig
         readonly List<Entity> _stale = new List<Entity>();
         readonly Dictionary<Entity, float> _cooldown = new Dictionary<Entity, float>();
         NativeHashMap<int3, ushort> _overlay;
         /// <summary>Voxels scaffolding must keep clear: stockpiles, placed objects and the banner.</summary>
         readonly HashSet<int3> _avoid = new HashSet<int3>();
-        /// <summary>Scaffold bases villagers could not get to; never planned again.</summary>
-        readonly HashSet<int3> _rejectedBases = new HashSet<int3>();
+        readonly Dictionary<int3, double> _rejectedBases = new Dictionary<int3, double>();
+        readonly List<int3> _expiredBases = new List<int3>();
+        double _workTime;
 
-        /// <summary>A villager could not reach where a scaffold column was to stand.</summary>
-        public void RejectScaffoldBase(int3 baseVoxel) => _rejectedBases.Add(baseVoxel);
+        /// <summary>Give alternatives a chance, then reconsider when excavation may have opened the route.</summary>
+        public void RejectScaffoldBase(int3 baseVoxel) => _rejectedBases[baseVoxel] = _workTime + 8.0;
         VoxelReader _world;
         EntityQuery _sites;
+        readonly StockBook _stocks = new StockBook();
 
         protected override void OnCreate()
         {
@@ -82,24 +86,34 @@ namespace Hearth.Voxels.Construction
             if (dt <= 0f)
                 return;
 
+            bool staffed = em.HasComponent<Hearth.Village.ColonyRules>(colony)
+                && em.GetComponentData<Hearth.Village.ColonyRules>(colony).VillagersDoTheWork;
             ForgetRemovedSites();
             _world = VoxelReader.Create(em);
             CollectAvoid();
             _overlay.Clear();
-            ColonyStock stock = em.GetComponentData<ColonyStock>(colony);
+            _stocks.Begin(em); // each site takes from its settlement's stock (BASE-3)
+            BuildCredit credit = BuildCredit.Of(em);
             DynamicBuffer<VoxelEditRequest> edits = em.GetBuffer<VoxelEditRequest>(SystemAPI.GetSingletonEntity<VoxelWorldState>());
 
             using NativeArray<Entity> sites = _sites.ToEntityArray(Allocator.Temp);
             foreach (Entity entity in sites)
             {
                 ConstructionSite site = em.GetComponentData<ConstructionSite>(entity);
-                if (site.Status == SiteStatus.Complete)
+                if (site.Status == SiteStatus.Complete || site.Draft || site.Paused)
                     continue;
                 DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(entity);
                 DynamicBuffer<ScaffoldTower> towers = em.GetBuffer<ScaffoldTower>(entity);
                 NativeHashMap<int3, BuildStage> planCells = PlanCells(entity, tasks);
                 _plan = planCells;
+                _digging = site.Mining;
 
+                if (staffed && site.Builders != 0)
+                {
+                    site.Builders = 0;
+                    site.Work = 0;
+                    em.SetComponentData(entity, site);
+                }
                 if (site.Builders <= 0)
                 {
                     // Villagers do this site's work (see the worker API below); keep its summary current.
@@ -140,25 +154,29 @@ namespace Hearth.Voxels.Construction
                     BlockReason reason = BlockReason.None;
                     int3 reasonVoxel = default;
                     bool stuck = false;
+                    Entity owner = tasks.Length > 0 ? _stocks.OwnerOf(tasks[0].Voxel) : Settlements.Village(em);
+                    ColonyStock stock = _stocks.Get(owner);
                     while (site.Work >= 1f)
                     {
-                        if (!Step(ref site, tasks, towers, planCells, ref stock, edits, ref reason, ref reasonVoxel))
+                        if (!Step(ref site, tasks, towers, planCells, ref stock, ref credit, edits, ref reason, ref reasonVoxel))
                         {
                             stuck = true;
                             break;
                         }
                         site.Work -= 1f;
                     }
+                    _stocks.Put(owner, stock);
                     Summarize(ref site, tasks, towers, stuck, reason, reasonVoxel);
                     _cooldown[entity] = stuck ? BlockedRetrySeconds : 0f;
                 }
                 em.SetComponentData(entity, site);
             }
-            em.SetComponentData(colony, stock);
+            _stocks.End();
+            BuildCredit.Save(em, credit);
         }
 
         bool Step(ref ConstructionSite site, DynamicBuffer<BuildTask> tasks, DynamicBuffer<ScaffoldTower> towers,
-            NativeHashMap<int3, BuildStage> planCells, ref ColonyStock stock, DynamicBuffer<VoxelEditRequest> edits,
+            NativeHashMap<int3, BuildStage> planCells, ref ColonyStock stock, ref BuildCredit credit, DynamicBuffer<VoxelEditRequest> edits,
             ref BlockReason reason, ref int3 reasonVoxel)
         {
             // 1. Take down scaffolding that no remaining work needs, one voxel at a time.
@@ -171,7 +189,7 @@ namespace Hearth.Voxels.Construction
                 if (tower.Height <= 0)
                 {
                     towers.RemoveAt(i);
-                    stock.Plank++;
+                    stock.Log++;
                 }
                 else
                 {
@@ -203,12 +221,12 @@ namespace Hearth.Voxels.Construction
                 }
                 if (task.Block != BlockIds.Air)
                 {
-                    if (!IsSupported(task.Voxel))
+                    if (!IsSupported(task.Voxel, task.Block))
                     {
                         Note(ref reason, ref reasonVoxel, BlockReason.WaitingForSupport, task.Voxel);
                         continue;
                     }
-                    if (Colony.CostOf(task.Block, out Item item) && stock.Get(item) < 1)
+                    if (Colony.CostOf(task.Block, out Item item) && credit.Get(item) < 1 && stock.Get(item) < 1)
                     {
                         Note(ref reason, ref reasonVoxel, BlockReason.NoMaterial, task.Voxel);
                         continue;
@@ -220,11 +238,15 @@ namespace Hearth.Voxels.Construction
                     continue;
                 }
 
-                if (task.Block != BlockIds.Air && Colony.CostOf(task.Block, out Item cost))
+                if (task.Block != BlockIds.Air && Colony.CostOf(task.Block, out Item cost) && !credit.TryUse(cost))
+                {
                     stock.Add(cost, -1);
-                if (task.Block == BlockIds.Air && site.Refund && Colony.CostOf(BlockAt(task.Voxel), out Item back))
-                    stock.Add(back, 1); // taken down: the material comes back
+                    credit.Paid(cost, Colony.BlocksPerUnit(task.Block));
+                }
+                if (task.Block == BlockIds.Air && site.Refund && Colony.CostOf(BlockAt(task.Voxel), out Item back) && credit.GiveBack(back))
+                    stock.Add(back, 1); // return recovered material
                 if (task.Block == BlockIds.Road) RoadIndex.Mark(EntityManager);
+                BuildingView.Placed(task, tasks);
                 Edit(edits, task.Voxel, task.Block);
                 task.Done = true;
                 tasks[i] = task;
@@ -240,7 +262,7 @@ namespace Hearth.Voxels.Construction
             {
                 case ScaffoldResult.Raised:
                     return true;
-                case ScaffoldResult.NoPlank:
+                case ScaffoldResult.NoWood:
                     Note(ref reason, ref reasonVoxel, BlockReason.NoScaffoldMaterial, target);
                     return false;
                 default:
@@ -297,6 +319,7 @@ namespace Hearth.Voxels.Construction
             BlockReason.NoScaffoldMaterial => 3,
             BlockReason.Unreachable => 2,
             BlockReason.TreeInTheWay => 2,
+            BlockReason.NeedsIronPickaxe => 2,
             BlockReason.WaitingForSupport => 1,
             _ => 0,
         };
@@ -320,8 +343,8 @@ namespace Hearth.Voxels.Construction
         }
 
         bool IsSatisfied(in BuildTask task) =>
-            task.Block == BlockIds.Air ? !IsSolid(task.Voxel)
-            : BlockAt(task.Voxel) == task.Block || (IsStructural(task.Voxel) && !Resurfaces(task.Block) && !IsTreeBlock(BlockAt(task.Voxel)));
+            task.Block == BlockIds.Air ? (!IsSolid(task.Voxel) && BlockAt(task.Voxel) != BlockIds.Ladder) || (!_digging && task.Stage == BuildStage.Foundation && !ConstructionApi.Diggable(BlockAt(task.Voxel)))
+            : BlockAt(task.Voxel) == task.Block || (IsStructural(task.Voxel) && !ConstructionApi.Diggable(BlockAt(task.Voxel)) && !Resurfaces(task.Block) && !IsTreeBlock(BlockAt(task.Voxel)));
 
         /// <summary>A tree's blocks (its wood, leaves, fruit): they stand in for nothing of a
         /// building, since the tree is felled and they go with it.</summary>
@@ -335,8 +358,10 @@ namespace Hearth.Voxels.Construction
         /// <summary>Blocks laid in place of the ground's top (a road): the ground there does not count as done.</summary>
         public static bool Resurfaces(ushort block) => block == BlockIds.Road;
 
-        bool IsSupported(int3 voxel)
+        bool IsSupported(int3 voxel, ushort block)
         {
+            // A ladder stands on the rung below it or hangs from the one above (built down into a pit).
+            if (block == BlockIds.Ladder && (BlockAt(voxel - new int3(0, 1, 0)) == BlockIds.Ladder || HangsFromALadder(voxel))) return true;
             for (int d = 0; d < 6; d++)
                 if (IsStructural(voxel + VoxelMath.FaceDirections[d]))
                     return true;
@@ -345,6 +370,9 @@ namespace Hearth.Voxels.Construction
 
         /// <summary>Feet in voxel (c, f): something solid underneath and room for the body. Walls
         /// of the building are not a place to stand: nobody walks up there without scaffolding.</summary>
+        /// <summary>The rung right above is in place: a villager standing on it reaches down to this one.</summary>
+        bool HangsFromALadder(int3 voxel) => BlockAt(voxel + new int3(0, 1, 0)) == BlockIds.Ladder;
+
         bool IsStandable(int2 column, int feet)
         {
             var under = new int3(column.x, feet - 1, column.y);
@@ -360,6 +388,7 @@ namespace Hearth.Voxels.Construction
         /// feet, one below, ReachRadius columns away, and not inside the builder's own body.</summary>
         bool CanReach(int3 target)
         {
+            if (HangsFromALadder(target)) return true;
             int r = CharacterScale.ReachRadius;
             for (int dz = -r; dz <= r; dz++)
             for (int dx = -r; dx <= r; dx++)
@@ -389,7 +418,7 @@ namespace Hearth.Voxels.Construction
             return false;
         }
 
-        enum ScaffoldResult { Raised, NoPlank, NoSpot }
+        enum ScaffoldResult { Raised, NoWood, NoSpot }
 
         /// <summary>
         /// Raise scaffolding so a builder standing on top reaches the target: a new column (one
@@ -403,9 +432,9 @@ namespace Hearth.Voxels.Construction
                 return ScaffoldResult.NoSpot;
             if (bestTower < 0)
             {
-                if (stock.Plank < 1)
-                    return ScaffoldResult.NoPlank;
-                stock.Plank--;
+                if (stock.Log < 1)
+                    return ScaffoldResult.NoWood;
+                stock.Log--;
                 towers.Add(new ScaffoldTower { Base = bestBase, Height = 1 });
                 Edit(edits, bestBase, BlockIds.Scaffold);
                 return ScaffoldResult.Raised;
@@ -447,7 +476,7 @@ namespace Hearth.Voxels.Construction
                 if (existing >= 0)
                 {
                     ScaffoldTower tower = towers[existing];
-                    if (tower.Top >= top) continue;
+                    if (tower.Top >= top || _rejectedBases.ContainsKey(tower.Base)) continue;
                     from = tower.Top + 1;
                     baseVoxel = tower.Base;
                     cost = top - tower.Top;
@@ -463,7 +492,7 @@ namespace Hearth.Voxels.Construction
                     if (ground == int.MinValue || ground >= top) continue;
                     from = ground + 1;
                     baseVoxel = new int3(column.x, from, column.y);
-                    cost = top - ground + 3f; // a new column also costs a plank
+                    cost = top - ground + 3f; // a new column also costs a log
                 }
                 if (math.max(math.abs(dx), math.abs(dz)) > 1) cost += 0.5f;
                 if (cost >= bestCost) continue;
@@ -472,7 +501,7 @@ namespace Hearth.Voxels.Construction
                 for (int y = from; y <= top + CharacterScale.BodyCells && clear; y++)
                 {
                     var cell = new int3(column.x, y, column.y);
-                    clear = !IsSolid(cell) && !planCells.ContainsKey(cell) && !_avoid.Contains(cell);
+                    clear = !IsSolid(cell) && !PlanKeepsOut(cell) && !_avoid.Contains(cell);
                 }
                 if (!clear) continue;
 
@@ -501,6 +530,11 @@ namespace Hearth.Voxels.Construction
         /// <summary>Call once before using the worker API in an update.</summary>
         public void BeginWork()
         {
+            _workTime = EntityManager.GetComponentData<WorldTime>(Colony.Ensure(EntityManager)).Seconds;
+            _expiredBases.Clear();
+            foreach (var blocked in _rejectedBases)
+                if (blocked.Value <= _workTime) _expiredBases.Add(blocked.Key);
+            foreach (var cell in _expiredBases) _rejectedBases.Remove(cell);
             CollectAvoid();
             _world = VoxelReader.Create(EntityManager);
             _overlay.Clear();
@@ -509,6 +543,53 @@ namespace Hearth.Voxels.Construction
         void Select(Entity site)
         {
             _plan = PlanCells(site, EntityManager.GetBuffer<BuildTask>(site));
+            _digging = EntityManager.GetComponentData<ConstructionSite>(site).Mining;
+        }
+
+        /// <summary>Must scaffolding keep out of this voxel? A dig's own voxels, once dug, are open
+        /// ground; a building's are where its blocks go.</summary>
+        bool PlanKeepsOut(int3 voxel) => !_digging && _plan.IsCreated && _plan.ContainsKey(voxel);
+
+        /// <summary>
+        /// A dig's blocks still to do, one height at a time from the top: those of the next height
+        /// (from task index <paramref name="next"/> on) with somewhere to stand to reach them. Heights
+        /// with none leave one of their blocks in <paramref name="stuck"/>. False when there are no more.
+        /// </summary>
+        public bool DigLayer(Entity site, System.Func<int3, bool> reserved, bool closedIn, ref int next,
+            List<(int Index, List<int3> Spots)> result, List<int3> stuck, int max)
+        {
+            result.Clear();
+            Select(site);
+            DynamicBuffer<BuildTask> tasks = EntityManager.GetBuffer<BuildTask>(site);
+            int level = int.MinValue;
+            int3 waiting = default;
+            bool anyWaiting = false;
+            for (; next < tasks.Length; next++)
+            {
+                BuildTask task = tasks[next];
+                if (task.Done || IsSatisfied(task) || (!closedIn && !IsExposed(task.Voxel)) || reserved(task.Voxel)) continue;
+                if (task.Voxel.y != level)
+                {
+                    if (result.Count > 0) return true;
+                    if (anyWaiting) stuck.Add(waiting);
+                    anyWaiting = false;
+                    level = task.Voxel.y;
+                }
+                if (result.Count >= max) return true;
+                var spots = new List<int3>();
+                StandSpots(task.Voxel, spots);
+                if (spots.Count > 0) result.Add((next, spots));
+                else if (!anyWaiting) { anyWaiting = true; waiting = task.Voxel; }
+            }
+            if (result.Count == 0 && anyWaiting) stuck.Add(waiting);
+            return result.Count > 0;
+        }
+
+        bool IsExposed(int3 voxel)
+        {
+            for (int d = 0; d < 6; d++)
+                if (!IsSolid(voxel + VoxelMath.FaceDirections[d])) return true;
+            return false;
         }
 
         /// <summary>Scaffolding the site no longer needs, if any.</summary>
@@ -549,10 +630,24 @@ namespace Hearth.Voxels.Construction
                 // A standing trunk is not built over: the woodcutter fells the tree first (its
                 // leaves and fruit may be built over: they go when it falls, the building stays).
                 if (task.Block != BlockIds.Air && BlockAt(task.Voxel) == BlockIds.Log) { TreeInTheWay = task.Voxel; continue; }
-                if (task.Block != BlockIds.Air && !IsSupported(task.Voxel)) continue;
+                if (task.Block != BlockIds.Air && !IsSupported(task.Voxel, task.Block)) continue;
                 var spots = new List<int3>();
                 StandSpots(task.Voxel, spots);
                 result.Add((i, spots));
+            }
+            // A ladder may only be reachable from its top (down into a pit): its highest rungs that
+            // can go in now are offered first, the lowest ones after them.
+            int fromTheTop = 0;
+            for (int i = tasks.Length - 1; i >= 0 && fromTheTop < 2; i--)
+            {
+                BuildTask task = tasks[i];
+                if (task.Done || (int)task.Stage != stage || task.Block != BlockIds.Ladder || reserved(task.Voxel)) continue;
+                if (IsSatisfied(task) || !IsSupported(task.Voxel, task.Block)) continue;
+                int already = result.FindIndex(c => c.Index == i);
+                if (already >= 0) result.RemoveAt(already);
+                var spots = new List<int3>();
+                StandSpots(task.Voxel, spots);
+                result.Insert(fromTheTop++, (i, spots));
             }
         }
 
@@ -566,6 +661,7 @@ namespace Hearth.Voxels.Construction
         /// <summary>Feet voxels from which a voxel is within reach (see CanReach).</summary>
         public void StandSpots(int3 target, List<int3> spots)
         {
+            if (HangsFromALadder(target)) spots.Add(target + new int3(0, 1, 0));
             int r = CharacterScale.ReachRadius;
             for (int dz = -r; dz <= r; dz++)
             for (int dx = -r; dx <= r; dx++)
@@ -616,7 +712,7 @@ namespace Hearth.Voxels.Construction
                 for (int dz = -1; dz <= 1; dz++)
                 for (int dx = -1; dx <= 1; dx++)
                 {
-                    if (dx == 0 && dz == 0) continue;
+                    if (math.abs(dx) + math.abs(dz) != 1) continue;
                     var column = new int2(spot.x + dx, spot.z + dz);
                     for (int top = spot.y - 1; top >= spot.y - 1 - CharacterScale.MaxClimb; top--)
                     {
@@ -628,7 +724,7 @@ namespace Hearth.Voxels.Construction
                         float cost;
                         if (existing >= 0)
                         {
-                            if (towers[existing].Top >= top) continue;
+                            if (towers[existing].Top >= top || _rejectedBases.ContainsKey(towers[existing].Base)) continue;
                             from = towers[existing].Top + 1;
                             baseVoxel = towers[existing].Base;
                             cost = top - towers[existing].Top;
@@ -649,7 +745,7 @@ namespace Hearth.Voxels.Construction
                         for (int y = from; y <= top + CharacterScale.BodyCells && clear; y++)
                         {
                             var cell = new int3(column.x, y, column.y);
-                            clear = !IsSolid(cell) && !_plan.ContainsKey(cell) && !_avoid.Contains(cell);
+                            clear = !IsSolid(cell) && !PlanKeepsOut(cell) && !_avoid.Contains(cell);
                         }
                         if (!clear) continue;
                         bestCost = cost;
@@ -666,6 +762,7 @@ namespace Hearth.Voxels.Construction
             DynamicBuffer<BuildTask> tasks = EntityManager.GetBuffer<BuildTask>(site);
             BuildTask task = tasks[taskIndex];
             if (task.Block == BlockIds.Road) RoadIndex.Mark(EntityManager);
+            BuildingView.Placed(task, tasks);
             Edit(EditBuffer(), task.Voxel, task.Block);
             task.Done = true;
             tasks[taskIndex] = task;
@@ -751,7 +848,8 @@ namespace Hearth.Voxels.Construction
             ushort block = BlockAt(voxel);
             if (block == BlockIds.Scaffold || block == BlockIds.OakLeaves || block == BlockIds.PineLeaves
                 || block == BlockIds.Log || block == BlockIds.BerryBush || block == BlockIds.Mushroom) return false;
-            if (_rejectedBases.Contains(voxel + new int3(0, 1, 0))) return false;
+            if (_digging && _plan.IsCreated && _plan.ContainsKey(voxel)) return false; // dug out from under it later
+            if (_rejectedBases.ContainsKey(voxel + new int3(0, 1, 0))) return false;
             if (_plan.IsCreated && _plan.TryGetValue(voxel, out BuildStage stage) && stage != BuildStage.Foundation) return false;
             return true;
         }
@@ -760,13 +858,17 @@ namespace Hearth.Voxels.Construction
         {
             _avoid.Clear();
             EntityManager em = EntityManager;
-            using (var piles = em.CreateEntityQuery(typeof(Hearth.Village.Stockpile)))
-            using (var all = piles.ToComponentDataArray<Hearth.Village.Stockpile>(Allocator.Temp))
+            using (var piles = em.CreateEntityQuery(typeof(Hearth.Village.Stockpile), typeof(Hearth.Village.StockpileSlot)))
+            using (var all = piles.ToEntityArray(Allocator.Temp))
             {
-                foreach (Hearth.Village.Stockpile p in all)
-                    for (int i = 0; i < p.Size.x * p.Size.y; i++)
+                foreach (Entity e in all)
+                {
+                    Hearth.Village.Stockpile p = em.GetComponentData<Hearth.Village.Stockpile>(e);
+                    DynamicBuffer<Hearth.Village.StockpileSlot> slots = em.GetBuffer<Hearth.Village.StockpileSlot>(e, true);
+                    for (int i = 0; i < slots.Length; i++)
                         for (int h = 0; h < CharacterScale.BodyCells; h++)
-                            _avoid.Add(p.SlotCell(i) + new int3(0, h, 0));
+                            if (!slots[i].Outside) _avoid.Add(p.SlotCell(i) + new int3(0, h, 0));
+                }
             }
             using (var mech = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicsState)))
             {
@@ -791,7 +893,11 @@ namespace Hearth.Voxels.Construction
         NativeHashMap<int3, BuildStage> PlanCells(Entity site, DynamicBuffer<BuildTask> tasks)
         {
             if (_planCells.TryGetValue(site, out NativeHashMap<int3, BuildStage> cells))
-                return cells;
+            {
+                if (!EntityManager.HasBuffer<ManualWall>(site) || cells.Count == tasks.Length) return cells;
+                cells.Dispose();
+                _planCells.Remove(site);
+            }
             // Every planned voxel, cleared ones included: scaffolding never goes where the plan
             // wants air (a doorway) or a block.
             cells = new NativeHashMap<int3, BuildStage>(tasks.Length, Allocator.Persistent);

@@ -53,6 +53,43 @@ namespace Hearth.Village
         Mourning = 36,
         /// <summary>Passed by the square's statue or fountain.</summary>
         LovelySquare = 37,
+        /// <summary>Listened to the bard play.</summary>
+        HeardMusic = 38,
+        ReturnedFromJourney = 39,
+        BroughtCaptivesHome = 40,
+        // H3-4: marks, friends and family.
+        RemembersCaptivity = 41,
+        /// <summary>A friend lives in the same settlement (value 3 a friend, up to 6).</summary>
+        FriendNearby = 42,
+        FarFromFriend = 43,
+        LostAFriend = 44,
+        FriendCameBack = 45,
+        FamilyNearby = 46,
+        FarFromFamily = 47,
+        FamilyMourning = 48,
+        TookInAChild = 49,
+        /// <summary>A parent of a family (the mark) with a child in the same settlement.</summary>
+        ChildNearby = 50,
+        /// <summary>A founder living in the city they founded (hook: cities are H3-1).</summary>
+        FounderAtHome = 51,
+        /// <summary>EXTRA-1: a named animal of theirs was sold or slaughtered.</summary>
+        AnimalTaken = 52,
+        /// <summary>EXTRA-1: a named animal or guard wolf of theirs was killed.</summary>
+        LostAnAnimal = 53,
+        /// <summary>Left an outpost for hunger (H2-1).</summary>
+        StarvedAtPost = 54,
+        /// <summary>H4-1: na caverna, fora do claro (estado).</summary>
+        InTheDark = 55,
+        /// <summary>H4-1: passou por uma relíquia exposta num pedestal (uma vez por dia).</summary>
+        SawARelic = 56,
+        /// <summary>H1-4: the village's banner is out of its place (a state, on while it lasts).</summary>
+        LostTheBanner = 57,
+        /// <summary>Their outpost was taken by the orcs (H2-4): "Perdemos [posto]".</summary>
+        LostPost = 58,
+        /// <summary>H2-6: mais de 4 horas na milícia convocada (renovado a cada hora).</summary>
+        LongVigil = 59,
+        /// <summary>H2-6: a milícia lutou e ninguém do assentamento morreu nem foi levado.</summary>
+        DefendedTheVillage = 60,
     }
 
     /// <summary>
@@ -118,6 +155,29 @@ namespace Hearth.Village
             ThoughtKind.HasAFamily => "Tem uma família",
             ThoughtKind.Mourning => "De luto",
             ThoughtKind.LovelySquare => "Passou pela praça",
+            ThoughtKind.HeardMusic => "Ouviu o bardo tocar",
+            ThoughtKind.ReturnedFromJourney => "Completou uma expedição",
+            ThoughtKind.BroughtCaptivesHome => "Trouxe aldeões para casa",
+            ThoughtKind.RemembersCaptivity => "Lembra do cativeiro",
+            ThoughtKind.FriendNearby => "Amigo por perto",
+            ThoughtKind.FarFromFriend => "Longe de um amigo",
+            ThoughtKind.LostAFriend => "Perdi um amigo",
+            ThoughtKind.FriendCameBack => "Meu amigo voltou",
+            ThoughtKind.FamilyNearby => "Família por perto",
+            ThoughtKind.FarFromFamily => "Longe da família",
+            ThoughtKind.FamilyMourning => "Luto na família",
+            ThoughtKind.TookInAChild => "Acolheu uma criança",
+            ThoughtKind.ChildNearby => "Um filho mora perto",
+            ThoughtKind.FounderAtHome => "Mora na cidade que fundou",
+            ThoughtKind.AnimalTaken => "Levaram um animal querido",
+            ThoughtKind.LostAnAnimal => "Perdemos um animal querido",
+            ThoughtKind.StarvedAtPost => "Passei fome no posto",
+            ThoughtKind.InTheDark => "No escuro",
+            ThoughtKind.SawARelic => "Vi uma relíquia",
+            ThoughtKind.LostTheBanner => "Perdemos o estandarte",
+            ThoughtKind.LostPost => "Perdemos o posto",
+            ThoughtKind.LongVigil => "Vigília longa",
+            ThoughtKind.DefendedTheVillage => "Defendi a vila",
             _ => "",
         };
 
@@ -142,6 +202,18 @@ namespace Hearth.Village
             ThoughtKind.Weak => "Ando me sentindo fraco.",
             ThoughtKind.Mourning => "Sinto falta de quem se foi.",
             ThoughtKind.LovelySquare => "Que praça bonita a nossa!",
+            ThoughtKind.HeardMusic => "Que música bonita tocaram hoje!",
+            ThoughtKind.ReturnedFromJourney => "Agora sei o que tem depois daquela serra.",
+            ThoughtKind.BroughtCaptivesHome => "Que alegria trazer nossa gente de volta para casa.",
+            ThoughtKind.FriendNearby => "Bom ter amigos por perto.",
+            ThoughtKind.FriendCameBack => "Meu amigo voltou!",
+            ThoughtKind.FamilyNearby => "Nada como a família por perto.",
+            ThoughtKind.FarFromFriend or ThoughtKind.LostAFriend => "Sinto falta de um amigo.",
+            ThoughtKind.FarFromFamily => "Queria estar com a minha família.",
+            ThoughtKind.FamilyMourning => "A casa ficou vazia.",
+            ThoughtKind.InTheDark => "Não se enxerga nada lá embaixo.",
+            ThoughtKind.SawARelic => "Que coisa antiga aquela do pedestal!",
+            ThoughtKind.LostTheBanner => "Sem o estandarte, a vila não parece nossa.",
             _ => "Dia tranquilo na vila.",
         };
 
@@ -185,6 +257,29 @@ namespace Hearth.Village
             ThoughtKind.HasAFamily => 3,
             ThoughtKind.Mourning => -12,
             ThoughtKind.LovelySquare => 5,
+            ThoughtKind.HeardMusic => 6,
+            ThoughtKind.ReturnedFromJourney => 8,
+            ThoughtKind.BroughtCaptivesHome => 12,
+            ThoughtKind.RemembersCaptivity => MarkRules.RemembersCaptivity,
+            ThoughtKind.FriendNearby => BondRules.FriendNearby,
+            ThoughtKind.FarFromFriend => BondRules.FarFromFriend,
+            ThoughtKind.LostAFriend => BondRules.LostAFriend,
+            ThoughtKind.FriendCameBack => BondRules.FriendCameBack,
+            ThoughtKind.FamilyNearby => FamilyRules.FamilyNearby,
+            ThoughtKind.FarFromFamily => FamilyRules.FarFromFamily,
+            ThoughtKind.FamilyMourning => FamilyRules.FamilyMourning,
+            ThoughtKind.TookInAChild => FamilyRules.TookInAChild,
+            ThoughtKind.ChildNearby => MarkRules.ParentChildNearby,
+            ThoughtKind.FounderAtHome => MarkRules.FounderAtHome,
+            ThoughtKind.AnimalTaken => HerdRules.AnimalTakenMood,
+            ThoughtKind.LostAnAnimal => HerdRules.LostAnimalMood,
+            ThoughtKind.StarvedAtPost => OutpostRules.StarvedAtPostMood,
+            ThoughtKind.InTheDark => -5,
+            ThoughtKind.SawARelic => 3,
+            ThoughtKind.LostTheBanner => Combat.LostBannerMood,
+            ThoughtKind.LostPost => OutpostRules.LostPostMood,
+            ThoughtKind.LongVigil => MilitiaRules.LongVigilMood,
+            ThoughtKind.DefendedTheVillage => MilitiaRules.DefendedMood,
             _ => 0,
         };
 
@@ -207,6 +302,19 @@ namespace Hearth.Village
             ThoughtKind.PlayedWithPet => 0.5f,
             ThoughtKind.Mourning => 3f,
             ThoughtKind.LovelySquare => 0.5f,
+            ThoughtKind.HeardMusic => 0.5f,
+            ThoughtKind.ReturnedFromJourney or ThoughtKind.BroughtCaptivesHome => 2f,
+            ThoughtKind.FarFromFriend => BondRules.FarFromFriendDays,
+            ThoughtKind.LostAFriend => BondRules.LostAFriendDays,
+            ThoughtKind.FriendCameBack => BondRules.FriendCameBackDays,
+            ThoughtKind.FamilyMourning => FamilyRules.FamilyMourningDays,
+            ThoughtKind.TookInAChild => FamilyRules.TookInAChildDays,
+            ThoughtKind.AnimalTaken or ThoughtKind.LostAnAnimal => HerdRules.GoneThoughtDays,
+            ThoughtKind.StarvedAtPost => OutpostRules.StarvedAtPostDays,
+            ThoughtKind.SawARelic => 1f,
+            ThoughtKind.LostPost => OutpostRules.LostPostDays,
+            ThoughtKind.LongVigil => MilitiaRules.LongVigilDays,
+            ThoughtKind.DefendedTheVillage => MilitiaRules.DefendedDays,
             _ => 0f,
         };
 
@@ -269,6 +377,30 @@ namespace Hearth.Village
         }
 
         public static float Mood(int sumOfValues) => math.clamp(Base + sumOfValues / 100f, Floor, 1f);
+
+        /// <summary>The mood with bad thoughts weighed by a factor (the mourner's mark: less).</summary>
+        public static float Mood(DynamicBuffer<Thought> thoughts, float badWeight)
+        {
+            if (badWeight == 1f) return Mood(thoughts);
+            float sum = 0f;
+            for (int i = 0; i < thoughts.Length; i++) sum += thoughts[i].Value < 0 ? thoughts[i].Value * badWeight : thoughts[i].Value;
+            return math.clamp(Base + sum / 100f, Floor, 1f);
+        }
+
+        /// <summary>A state thought whose value varies (friends nearby): on with that value, off at 0.</summary>
+        public static void SetValue(DynamicBuffer<Thought> thoughts, ThoughtKind kind, int value)
+        {
+            for (int i = 0; i < thoughts.Length; i++)
+            {
+                if (thoughts[i].Kind != kind) continue;
+                if (value == 0) { thoughts.RemoveAt(i); return; }
+                Thought t = thoughts[i];
+                t.Value = (sbyte)value;
+                thoughts[i] = t;
+                return;
+            }
+            if (value != 0) thoughts.Add(new Thought { Kind = kind, Value = (sbyte)value, Until = double.PositiveInfinity });
+        }
 
         /// <summary>Hours left of a memory, for the sheet; -1 for a state.</summary>
         public static float HoursLeft(in Thought t, double now) =>

@@ -23,6 +23,8 @@ namespace Hearth.Voxels
         {
             public int3 Top;
             public float Landing;
+            // Horizontal run over an intermediate shelf, before the next drop.
+            public int Run;
             /// <summary>Toward the still water it pours from, over a ledge; zero for water already falling.</summary>
             public int2 Lip;
             /// <summary>The height of the water it pours from (its surface): the falling body starts
@@ -183,6 +185,9 @@ namespace Hearth.Voxels
                             Read(ref cache, beyond, out ushort b0, out byte w0);
                             if (b0 != BlockIds.Air || w0 != 0) break; // the ledge runs into a wall
                             if (!OpenNotFull(ref cache, beyond - new int3(0, 1, 0))) continue; // still ledge
+                            var previous = Falls[Falls.Length-1];
+                            previous.Run = step;
+                            Falls[Falls.Length-1] = previous;
                             at = new Found { Top = beyond, Lip = at.Lip, Surface = y + 0.35f };
                             onward = true;
                         }

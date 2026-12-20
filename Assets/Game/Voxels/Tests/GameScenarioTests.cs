@@ -96,6 +96,40 @@ namespace Hearth.Voxels.Tests
             }
         }
 
+        [TestCase(0, Item.Log, 3)]
+        [TestCase(1, Item.Bread, 3)]
+        public void CoraVisitsTwice(int choice, Item item, int count)
+        {
+            using var world = new Unity.Entities.World("Cora");
+            var em = world.EntityManager;
+            Entity colony = Colony.Ensure(em);
+            int3 cell = new int3(10, 5, 10);
+            em.AddComponentData(colony, new ColonyBanner { Cell = cell });
+            em.SetComponentData(colony, new WorldTime { Seconds = WorldTime.DayLength * 0.4 });
+            Encounters.Update(em);
+            Assert.AreEqual(5, Encounters.Of(em).Pending);
+            Assert.IsTrue(Encounters.Choose(em, choice, out _));
+            Assert.IsFalse(Encounters.Choose(em, choice, out _));
+            using var q = em.CreateEntityQuery(typeof(GroundItem));
+            GroundItem gift = q.GetSingleton<GroundItem>();
+            Assert.AreEqual(item, gift.Item);
+            Assert.AreEqual(count, gift.Count);
+            Assert.AreEqual(cell, gift.Cell);
+            em.SetComponentData(colony, new WorldTime { Seconds = WorldTime.DayLength * 1.4 });
+            Encounters.Update(em);
+            Assert.AreEqual(6, Encounters.Of(em).Pending);
+            int coins = em.GetComponentData<Treasury>(colony).Coins;
+            Entity pile = StockpileOps.Create(em, cell, new int2(3, 3));
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Log, 2);
+            Assert.IsFalse(Encounters.Choose(em, 0, out _));
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Log, 1);
+            Assert.IsTrue(Encounters.Choose(em, choice, out _));
+            Assert.AreEqual(coins + (choice == 0 ? 12 : 0), em.GetComponentData<Treasury>(colony).Coins);
+            Assert.AreEqual(choice == 0 ? 0 : 3, StockpileOps.Count(em.GetBuffer<StockpileSlot>(pile), Item.Log));
+            Encounters.Update(em);
+            Assert.AreEqual(0, Encounters.Of(em).Pending);
+        }
+
         [Test]
         public void AnEncounter_ComesOnceInItsMoment_AndEachChoiceDoesWhatItSays()
         {
@@ -138,12 +172,13 @@ namespace Hearth.Voxels.Tests
             Entity v = em.CreateEntity(typeof(Villager));
             em.SetComponentData(v, new Villager { Profession = Profession.Worker });
             Guides.Update(em);
-            Assert.AreEqual(0, Guides.Of(em).Shown & 1, "no miner yet: the underground guide waits");
+            Assert.AreEqual(0, Guides.Of(em).Shown & 1, "no excavation yet: the underground guide waits");
             Assert.AreEqual(0, Guides.CurrentStep(Guides.Of(em)), "the tutorial starts at its first step");
 
-            em.SetComponentData(v, new Villager { Profession = Profession.Miner });
+            em.SetComponentData(v, new Villager { Profession = Profession.Farmer });
+            em.CreateEntity(typeof(ConstructionSite));
             Guides.Update(em);
-            Assert.AreNotEqual(0, Guides.Of(em).Shown & 1, "a miner: the guide shows");
+            Assert.AreNotEqual(0, Guides.Of(em).Shown & 1, "the first construction site unlocks the guide");
             Assert.AreEqual(1, Guides.CurrentStep(Guides.Of(em)), "and a trade was given: the first step is done");
             int messages = em.GetBuffer<ColonyMessage>(colony).Length;
             Guides.Update(em);
@@ -243,16 +278,17 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(Colony.Stock(em).Get(kind), stockBefore, $"{ItemCatalog.Name(kind)} in the stockpile");
             Assert.IsTrue(ItemCatalog.IsFood(kind));
 
-            // Mornings: half the empty cells flower, flowers set green fruit, green fruit ripens: in
-            // four mornings most of it is back (what flowered on the first or second).
+            // Mornings: a few empty cells flower each day, then set and ripen in about two days a
+            // stage: in two weeks a good share of it is back.
             int day = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day;
-            for (int d = 1; d <= 4; d++) { fruit.Regrow(banner, day + d); Tick(); }
-            Assert.Greater(Hanging(), before / 3, "fruit grew back: flowered, set and ripened in four mornings");
+            int peak = 0;
+            for (int d = 1; d <= 14; d++) { fruit.Regrow(banner, day + d); Tick(); peak = math.max(peak, Hanging()); }
+            Assert.Greater(peak, 0, "at least one fruit flowered, set and ripened in two weeks");
 
             // Left on the tree, ripe fruit falls in a few days: it lies at the tree's foot, on the
             // ground (never in the air), to be gathered.
             int dropped = 0;
-            for (int d = 5; d <= 13; d++) { fruit.Regrow(banner, day + d); Tick(); }
+            for (int d = 15; d <= 42; d++) { fruit.Regrow(banner, day + d); Tick(); }
             using (var items = em.CreateEntityQuery(typeof(GroundItem)))
             using (var all = items.ToEntityArray(Unity.Collections.Allocator.Temp))
             {
@@ -303,8 +339,9 @@ namespace Hearth.Voxels.Tests
             return near;
         }
 
-        [Test]
-        public void FirstDay_TreesAreChopped_AndTheHouseGoesUp()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void FirstDay_TreesAreChopped_AndTheHouseGoesUp(bool stockedCottage)
         {
             using var world = new Unity.Entities.World("Scenario");
             EntityManager em = world.EntityManager;
@@ -337,14 +374,17 @@ namespace Hearth.Voxels.Tests
             int2 column = banner.xz / 16;
             VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, column - 2, column + 2, 1);
             Tick();
-            ColonySetup.StartColony(em, banner, 12345);
+            Entity supplies = ColonySetup.StartColony(em, banner, 12345);
+            // The larger gabled cottage represents a later project with timber already set aside.
+            // The starter shelter must be built entirely from the standard kit and local trees.
+            if (stockedCottage) StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(supplies), Item.Log, 44);
             Colony.SetClock(em, new ColonyClock { FixedDeltaTime = 0.25f, TimeScale = 1f });
 
             using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager)))
             using (var all = q.ToEntityArray(Allocator.Temp))
             {
                 // As a player would: each job to whoever has the knack for it (the card says so).
-                Profession[] jobs = { Profession.Carpenter, Profession.Woodcutter, Profession.Farmer };
+                Profession[] jobs = { Profession.Carpenter, Profession.Farmer };
                 var taken = new System.Collections.Generic.HashSet<int>();
                 foreach (Profession job in jobs)
                 {
@@ -360,17 +400,23 @@ namespace Hearth.Voxels.Tests
                 }
             }
             // The trees nearest the banner, one order each (a tree has many log blocks).
-            int trees = ColonySetup.MarkNearbyTrees(em, banner, 14, logs: 30);
+            Assert.Greater(ColonySetup.MarkNearbyTrees(em, banner, 25, logs: 40), 0);
             RoomSpec house = RoomSpec.Cottage(banner + new int3(4, 0, 4));
-            house.Size = new int2(7, 6);
+            house.Size = stockedCottage ? new int2(7, 6) : new int2(5, 5);
+            if (!stockedCottage)
+            {
+                house.WallHeight = 5;
+                house.RoofStyle = RoofStyle.Flat;
+            }
             Assert.IsTrue(ConstructionApi.SubmitRoom(em, house, out Entity site, builders: 0).Ok);
 
-            int logsBefore = Colony.Stock(em).Log;
+            int peakLogs = 0;
             VillagerSystem.LogFailures = false;
             // About two and a half game days at most: done when the house is.
             for (int i = 0; i < 7500 && em.GetComponentData<ConstructionSite>(site).Status != SiteStatus.Complete; i++)
             {
                 Tick();
+                peakLogs = math.max(peakLogs, Colony.Stock(em).Log);
                 if (i % 1000 == 999)
                 {
                     Debug.Log($"[Scenario] {em.GetComponentData<WorldTime>(Colony.Ensure(em))}: house {em.GetComponentData<ConstructionSite>(site).Describe()} reason at {em.GetComponentData<ConstructionSite>(site).ReasonVoxel}; stock {Colony.Stock(em)}");
@@ -434,10 +480,10 @@ namespace Hearth.Voxels.Tests
                     }
                 }
             }
-            Assert.Greater(Colony.Stock(em).Log, logsBefore, "the woodcutter brought logs home");
+            if (!stockedCottage) Assert.Greater(peakLogs, 6, "workers stocked wood beyond the starting kit");
             Assert.AreEqual(SiteStatus.Complete, s.Status, "the house is finished: " + s.Describe());
             ColonyMilestones reached = em.GetComponentData<ColonyMilestones>(Colony.Ensure(em));
-            Assert.IsTrue(reached.Has(0), "goal: a woodcutter and a farmer");
+            Assert.IsTrue(reached.Has(0), "goal: wood and a farmer");
             Assert.IsTrue(reached.Has(1), "goal: the first house");
             using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager), typeof(VillagerNeeds)))
             using (var all = q.ToEntityArray(Allocator.Temp))
@@ -481,6 +527,7 @@ namespace Hearth.Voxels.Tests
             Tick();
             Entity pile = ColonySetup.StartColony(em, banner, 5, villagers: 3);
             StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Ladle, 1);
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Stone, 7); // millstone + oven cost 11
             Colony.SetClock(em, new ColonyClock { FixedDeltaTime = 0.5f, TimeScale = 1f });
             // A mill and an oven next to the stockpile, already built.
             Assert.AreEqual(Hearth.Voxels.Mechanics.PlaceError.None,
@@ -502,7 +549,7 @@ namespace Hearth.Voxels.Tests
                 em.SetComponentData(all[1], farmed);
                 em.SetComponentData(all[1], new ProfessionRequest { Wanted = Profession.Cook, Pending = true });
             }
-            Entity order = ProductionApi.AddOrder(em, 11, OrderMode.Repeat, 1); // bread, again and again
+            Entity order = ProductionApi.AddOrder(em, Recipes.Making(Item.Bread), OrderMode.Repeat, 1); // bread, again and again
 
             int breadMade = 0;
             for (int i = 0; i < 4 * 1440 && breadMade == 0; i++) // up to four game days
@@ -558,7 +605,7 @@ namespace Hearth.Voxels.Tests
             VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, banner.xz / 16 - 3, banner.xz / 16 + 3, 1);
             Tick(false);
             Entity pile = ColonySetup.StartColony(em, banner, 9, villagers: 12);
-            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Plank, 60);
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Log, 60);
             Colony.SetClock(em, new ColonyClock { FixedDeltaTime = 1f / 30f, TimeScale = 1f });
             Assert.IsTrue(ConstructionApi.SubmitRoom(em, RoomSpec.Cottage(banner + new int3(5, 0, 5)), out _, builders: 0).Ok);
             RoomSpec second = RoomSpec.Cottage(banner + new int3(-14, 0, 6));

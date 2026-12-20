@@ -30,20 +30,21 @@ namespace Hearth.Client
         void StallWindow()
         {
             EntityManager em = Em;
-            _windowTitle.text = "Barraca de venda";
-            Tabs(new[] { "Balcão", "Preços" });
             _window.style.width = _windowTab == "Preços" ? 820 : 420;
             if (_stall == Entity.Null || !em.Exists(_stall) || !em.HasComponent<MechanicalPart>(_stall))
             {
-                Add(Cozy.Text("Clique numa barraca de venda.", 13f, Cozy.InkSoft));
+                ObjectIdentity("Barraca de venda", SheetIcon("icons/coins"), "Barraca removida");
                 return;
             }
-            if (_windowTab == "Preços") { StallPrices(em); return; }
             MechanicalPart part = em.GetComponentData<MechanicalPart>(_stall);
-            var hint = Cozy.Text("Lado aberto é entrada. Lado fechado ganha prateleira.", 13f, Cozy.Ink);
-            hint.style.whiteSpace = WhiteSpace.Normal;
-            hint.style.marginBottom = 8;
-            Add(hint);
+            int shelves = 0;
+            foreach (byte side in new byte[] { 0, 4, 6 })
+                if (Stalls.HasShelf(part, side)) shelves++;
+            string state = shelves == 0 ? "Sem prateleiras" : shelves == 1 ? "1 prateleira" : $"{shelves} prateleiras";
+            ObjectIdentity("Barraca de venda", SheetIcon("icons/coins"), state);
+            PartActions(_stall);
+            Tabs(new[] { "Balcão", "Preços" });
+            if (_windowTab == "Preços") { StallPrices(em); return; }
 
             // A 3 x 3 compass: the four sides where they face on screen, the stall in the middle.
             var grid = new VisualElement();
@@ -73,10 +74,8 @@ namespace Hearth.Client
             var presets = Cozy.Row(8);
             presets.style.justifyContent = Justify.Center;
             presets.style.marginTop = 10;
-            presets.Add(Cozy.Button("Tudo aberto", () => SetStallClosed(0), Cozy.CreamDark, 13f));
-            Button back = Cozy.Button("Só o fundo aberto", () => SetStallClosed((ushort)((1 << 0) | (1 << 4))), Cozy.CreamDark, 13f);
-            back.tooltip = "Prateleiras dos dois lados: para barracas lado a lado, numa feirinha.";
-            presets.Add(back);
+            presets.Add(Cozy.Btn("Abrir todos os lados", () => SetStallClosed(0), small: true));
+            presets.Add(Cozy.Btn("Abrir só o fundo", () => SetStallClosed((ushort)((1 << 0) | (1 << 4))), small: true));
             Add(presets);
         }
 
@@ -90,14 +89,10 @@ namespace Hearth.Client
 
             if (pile == Entity.Null)
             {
-                Add(Cozy.Text("A barraca ainda não tem estoque. Coloque nela os produtos que quer vender.", 13f, Cozy.InkSoft));
+                Add(Cozy.Txt("A barraca está sem estoque.", 13f, Cozy.CremeSuave));
                 return;
             }
 
-            var intro = Cozy.Text("Toque num produto para ver o histórico e ajustar o preço pedido.", 13f, Cozy.InkSoft);
-            intro.style.whiteSpace = WhiteSpace.Normal;
-            intro.style.marginBottom = 10;
-            Add(intro);
             DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(pile, true);
             bool any = false;
             var grid = new VisualElement();
@@ -171,14 +166,13 @@ namespace Hearth.Client
                     var controls = Cozy.Row(8f);
                     controls.style.alignItems = Align.Center;
                     Button lower = Cozy.Button("−5%", () => { MarketExchange.SetMargin(Em, item, margin - 5); RenderWindow(); }, Cozy.CreamDark, 12f);
-                    lower.tooltip = "Reduz a margem desejada em 5 pontos percentuais.";
                     controls.Add(lower);
                     controls.Add(Cozy.Text($"Margem {margin}%  ·  pedido {ask} moedas", 13f, Cozy.Ink, bold: true));
                     Button higher = Cozy.Button("+5%", () => { MarketExchange.SetMargin(Em, item, margin + 5); RenderWindow(); }, Cozy.Sage, 12f);
-                    higher.tooltip = "Aumenta a margem desejada em 5 pontos percentuais.";
                     controls.Add(higher);
                     card.Add(controls);
-                    var note = Cozy.Text("O vendedor tenta esse preço. A habilidade de Espírito influencia a negociação; se o pedido for alto demais, o comprador pode recusar ou fazer uma oferta menor.", 11f, Cozy.InkSoft);
+                    var note = Cozy.Txt("O Espírito do vendedor ajuda a negociar. Pedidos altos podem gerar contrapropostas ou recusas.",
+                        11f, Cozy.CremeSuave);
                     note.style.whiteSpace = WhiteSpace.Normal;
                     card.Add(note);
                 }
@@ -186,7 +180,7 @@ namespace Hearth.Client
             }
             if (any) Add(grid);
             if (!selectedStillOnSale) _expandedMarketItem = null;
-            if (!any) Add(Cozy.Text("A prateleira está vazia. Os preços aparecem quando houver produtos para vender.", 13f, Cozy.InkSoft));
+            if (!any) Add(Cozy.Txt("Sem produtos à venda.", 13f, Cozy.CremeSuave));
         }
 
         VisualElement PriceCell(string label, string value, Color color)
@@ -265,7 +259,6 @@ namespace Hearth.Client
             tile.style.height = 60;
             tile.style.unityTextAlign = TextAnchor.MiddleCenter;
             tile.style.backgroundColor = Cozy.Paper;
-            tile.tooltip = "A frente da barraca: o balcão fica sempre aqui.";
             return tile;
         }
 
@@ -276,7 +269,7 @@ namespace Hearth.Client
                 shelf ? Cozy.CreamDark : Cozy.Sage, 13f);
             b.style.width = 120;
             b.style.height = 60;
-            b.tooltip = shelf ? "Clique para abrir: vira entrada" : "Clique para fechar com uma prateleira";
+            b.tooltip = shelf ? "Trocar por entrada" : "Trocar por prateleira";
             return b;
         }
 

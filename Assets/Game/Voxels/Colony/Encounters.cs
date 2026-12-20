@@ -63,6 +63,18 @@ namespace Hearth.Village
                 Text = "Uma cidade amiga quer um baú bem feito para o casamento da filha do moleiro, e paga bem.",
                 Choices = new[] { new Choice { Label = "Aceitar o pedido (1 baú, 80 moedas, 5 dias)" }, new Choice { Label = "Recusar com jeito" } },
             },
+            new Def
+            {
+                Title = "A última carga de Cora",
+                Text = "“Vou passar pela vila amanhã. Hoje ainda cabe uma entrega. O que deixo junto à bandeira?”",
+                Choices = new[] { new Choice { Label = "3 toras para a obra" }, new Choice { Label = "3 pães para a vila" } },
+            },
+            new Def
+            {
+                Title = "Uma roda partida",
+                Text = "Cora voltou a pé. “A roda da carroça rachou na curva. Com 3 toras eu consigo chegar à feira.”",
+                Choices = new[] { new Choice { Label = "Trocar 3 toras por 12 moedas" }, new Choice { Label = "Guardar a madeira" } },
+            },
         };
 
         static double Now(EntityManager em) => em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
@@ -72,7 +84,11 @@ namespace Hearth.Village
         {
             using var q = em.CreateEntityQuery(typeof(Town));
             using var towns = q.ToEntityArray(Allocator.Temp);
-            foreach (Entity t in towns) if (em.GetComponentData<Town>(t).Known && em.GetComponentData<Town>(t).Relation >= from) return t;
+            foreach (Entity e in towns)
+            {
+                var t = em.GetComponentData<Town>(e);
+                if (t.Known && t.Relation >= from && t.RequestCount == 0 && t.DeliveryAt <= 0) return e;
+            }
             return Entity.Null;
         }
 
@@ -90,7 +106,12 @@ namespace Hearth.Village
             0 => Day(em) >= 3 && AnyTown(em) != Entity.Null,
             1 => TownRanks.Of(em).Rank >= 1,
             2 => Day(em) >= 6,
-            _ => FriendlyTown(em, 0.5f) != Entity.Null,
+            3 => FriendlyTown(em, 0.5f) != Entity.Null,
+            4 => Day(em) == 1 && em.HasComponent<ColonyBanner>(Colony.Ensure(em))
+                && em.GetComponentData<WorldTime>(Colony.Ensure(em)).Hour >= 9,
+            5 => Day(em) == 2 && (Of(em).Seen & (1 << 4)) != 0
+                && em.GetComponentData<WorldTime>(Colony.Ensure(em)).Hour >= 9,
+            _ => false,
         };
 
         public static EncounterState Of(EntityManager em)
@@ -140,7 +161,26 @@ namespace Hearth.Village
             if (s.Pending == 0) return false;
             int which = s.Pending - 1;
             Entity colony = Colony.Ensure(em);
-            if (choice == 0)
+            if ((uint)choice >= All[which].Choices.Length) return false;
+            if (which == 4)
+            {
+                int3 cell = em.GetComponentData<ColonyBanner>(colony).Cell;
+                bool timber = choice == 0;
+                StockpileOps.Drop(em, timber ? Item.Log : Item.Bread, 3, cell);
+                ColonyLog.Post(em, timber ? "Cora deixou 3 toras junto à bandeira." : "Cora deixou 3 pães junto à bandeira.", MessageKind.Trade, cell);
+            }
+            else if (which == 5)
+            {
+                if (choice == 0)
+                {
+                    if (!Trade.TakeFromStock(em, Item.Log, 3)) { why = "junte 3 toras no estoque"; return false; }
+                    Treasury money = em.GetComponentData<Treasury>(colony);
+                    money.Coins += 12;
+                    em.SetComponentData(colony, money);
+                    ColonyLog.Post(em, "Cora consertou a roda e pagou 12 moedas.", MessageKind.Trade);
+                }
+            }
+            else if (choice == 0)
             {
                 switch (which)
                 {
@@ -162,14 +202,18 @@ namespace Hearth.Village
                     }
                     case 1:
                     {
+                        int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
+                        var roll = new Unity.Mathematics.Random(1u + (uint)Now(em));
+                        if (!Trade.ArrivalRoute(em, banner, roll.NextFloat2Direction(), Entity.Null, out var start, out var path))
+                        { why = "libere uma entrada até o estandarte"; return false; }
                         if (!Spending.TrySpend(em, 20)) { why = "precisa de 20 moedas"; return false; }
-                        int3 banner = em.HasComponent<ColonyBanner>(colony) ? em.GetComponentData<ColonyBanner>(colony).Cell : int3.zero;
-                        Entity v = ColonySetup.SpawnVillager(em, "Lebrina", banner + new int3(2, 0, 2), Profession.Carpenter, 0x1EB2Eu);
+                        Entity v = ColonySetup.SpawnVillager(em, "Lebrina", start, Profession.Carpenter, 0x1EB2Eu);
+                        Trade.WalkIn(em, v, path);
                         Villager carpenter = em.GetComponentData<Villager>(v);
                         carpenter.Experience = 70;
                         em.SetComponentData(v, carpenter);
                         em.AddComponentData(v, new Lent { Until = Now(em) + WorldTime.DayLength * 3 });
-                        ColonyLog.Post(em, "Lebrina, carpinteira do clã das Lebres, veio ajudar por três dias.", MessageKind.Villager, banner, v);
+                        ColonyLog.Post(em, "Lebrina, carpinteira do clã das Lebres, veio ajudar por três dias.", MessageKind.Villager, start, v);
                         break;
                     }
                     case 2:
@@ -182,7 +226,7 @@ namespace Hearth.Village
                     default:
                     {
                         Entity town = FriendlyTown(em, 0.5f);
-                        if (town == Entity.Null) { why = "a cidade não está mais tão amiga"; return false; }
+                        if (town == Entity.Null) { why = "nenhuma cidade amiga disponível para o pedido"; return false; }
                         Town t = em.GetComponentData<Town>(town);
                         t.RequestItem = Item.Chest;
                         t.RequestCount = 1;

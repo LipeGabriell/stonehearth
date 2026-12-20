@@ -11,6 +11,8 @@ namespace Hearth.Village
     {
         public FixedString32Bytes Name;
         public int Id;
+        public int PatrolGroup, PatrolNext;
+        public bool NightDuty, AlwaysDuty;
         public Profession Profession;
         public int Experience;
         /// <summary>Seed for the attributes (and, without a Face, the looks).</summary>
@@ -30,8 +32,17 @@ namespace Hearth.Village
         /// for whoever still works their trade.</summary>
         public bool Retired;
         /// <summary>Carries a lantern: at night the work goes at the day's pace anywhere.</summary>
-        public bool Lantern;
+        public bool Lantern, IronSword;
         public Trait Trait;
+        public FamilyTrait Lineage;
+        /// <summary>Both parents had the same tradition: its bonus is the strong one (H3-4).</summary>
+        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.U1)]
+        public bool StrongLineage;
+        public VillagerMerit Merit;
+        /// <summary>Titles earned (a bit per DeedKind): each one a bonus at its work (H3-4).</summary>
+        public ushort Titles;
+        /// <summary>What happened to them (at most MarkRules.Most at a time).</summary>
+        public VillagerMark Marks;
         /// <summary>Mind, body and spirit, and the attributes that come from them.</summary>
         public VillagerStats Stats;
     }
@@ -119,14 +130,21 @@ namespace Hearth.Village
 
         /// <summary>
         /// Stats a villager is born with, fixed by their looks seed: the three main stats get
-        /// 1 each plus 7 more points dealt at random (at most 6 in one), so everyone has a
+        /// 1 each plus 10 more points dealt at random (at most 6 in one), so everyone has a
         /// strength and the total stays fair; every attribute gets its own 1..9 bonus (speed 0..5).
         /// </summary>
+        /// <summary>Main stat by index (0 mind, 1 body, 2 spirit).</summary>
+        public void SetMain(int i, int value)
+        {
+            byte b = (byte)math.clamp(value, 1, MaxMain);
+            if (i == 0) Mind = b; else if (i == 1) Body = b; else Spirit = b;
+        }
+
         public static VillagerStats FromLook(uint look)
         {
             var random = new Random(look * 2654435761u + 97u | 1);
             var main = new int3(1);
-            for (int dealt = 0; dealt < 7;)
+            for (int dealt = 0; dealt < 10;)
             {
                 int i = random.NextInt(3);
                 if (main[i] >= MaxMain) continue;
@@ -186,8 +204,6 @@ namespace Hearth.Village
         /// <summary>How well suited someone is to a profession.</summary>
         public float Aptitude(Profession p) => p switch
         {
-            Profession.Woodcutter => Body * 10 + Muscle * 0.5f,
-            Profession.Miner => Body * 10 + Muscle * 0.4f + Stamina * 0.1f,
             Profession.Farmer => Body * 10 + Stamina * 0.3f + Willpower * 0.2f,
             Profession.Carpenter => Mind * 10 + Diligence * 0.3f + Curiosity * 0.2f,
             Profession.Cook => Mind * 10 + Curiosity * 0.3f + Compassion * 0.2f,
@@ -201,8 +217,11 @@ namespace Hearth.Village
             Profession.Knight => Body * 10 + Courage * 0.4f + Stamina * 0.3f,
             Profession.Healer => Spirit * 10 + Compassion * 0.5f,
             Profession.Cartographer => Mind * 10 + Curiosity * 0.5f,
-            Profession.Potter => Mind * 10 + Diligence * 0.3f + Willpower * 0.2f,
             Profession.Weaver => Mind * 10 + Diligence * 0.4f + Compassion * 0.1f,
+            Profession.Bard => Spirit * 10 + Compassion * 0.3f + Curiosity * 0.2f,
+            Profession.Tanner => Body * 10 + Diligence * 0.3f + Stamina * 0.2f,
+            Profession.Engineer => Mind * 10 + Diligence * 0.3f + Courage * 0.2f,
+            Profession.Alchemist => Mind * 10 + Curiosity * 0.3f + Diligence * 0.2f,
             _ => 0f,
         };
 
@@ -293,6 +312,8 @@ namespace Hearth.Village
         public float Heading;
         /// <summary>Walking animation phase.</summary>
         public float Walk;
+        public double ThreatUntil;
+        public double GuardUntil;
         public bool Sleeping;
         public bool Working;
 
@@ -362,6 +383,47 @@ namespace Hearth.Village
         TendStall,
         /// <summary>An archer keeping watch at a lookout post high up (Target the post).</summary>
         Lookout,
+        Hunt,
+        MoveOrder,
+        Patrol,
+        Tame,
+        WaterField,
+        /// <summary>At a siege engine, as its crew, while a raid or the alert lasts.</summary>
+        Operate,
+        /// <summary>Taking herbal tea to someone with a fever and treating them beside their bed (Entity them).</summary>
+        TreatPatient,
+        /// <summary>Taking herbal tea to a sick pen and treating its animals (Entity the pen).</summary>
+        TreatPen,
+        /// <summary>Taking a food from the stock to someone in bed with a fever, far from any (Entity them).</summary>
+        BringFood,
+        /// <summary>EXTRA-1: milking a cow (Entity the cow).</summary>
+        Milk,
+        /// <summary>EXTRA-1: seeing a pen's herd through the gate to the next pen (Entity the pen, Target the gate).</summary>
+        MoveHerd,
+        /// <summary>EXTRA-1: taking a guard wolf its meat, or bandaging it (Entity the wolf, Item which).</summary>
+        TendWolf,
+        /// <summary>EXTRA-1: putting an ox to the plough (Entity the ox).</summary>
+        Yoke,
+        /// <summary>H2-1: fetching an item from the stock and putting it in an outpost's cart (Entity the outpost, Target the cart).</summary>
+        LoadCart,
+        /// <summary>H2-1: taking an item out of an outpost's cart and storing it (Entity the outpost, Target the cart).</summary>
+        UnloadCart,
+        /// <summary>H2-1: a founder raising the outpost's marker (Entity the outpost, Target the marker).</summary>
+        RaiseMarker,
+        /// <summary>H1-4: going to the village's banner lying on the ground and picking it up (Target where it lies).</summary>
+        FetchBanner,
+        /// <summary>H1-4: carrying the banner back to its place and raising it there (Target its place).</summary>
+        RaiseBanner,
+        /// <summary>H4-2: pegar uma poção (Item) e beber, ou passar na arma (Index 0); beber a que leva
+        /// (Index 1); pegar uma para levar (Index 2).</summary>
+        DrinkPotion,
+        /// <summary>H4-2: levar uma poção (Item) a alguém e dar a ele (Entity).</summary>
+        GivePotion,
+        /// <summary>H4-2: levar o adubo alquímico a um canteiro marcado (Entity) e espalhar.</summary>
+        Fertilize,
+        /// <summary>H2-6: a milícia no suporte de armas (Entity) ou numa arma no chão: pegar (Index 0),
+        /// devolver (1), ou um carregador levar lança ou funda (Item) ao suporte (2).</summary>
+        Militia,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to
@@ -371,7 +433,7 @@ namespace Hearth.Village
         /// <summary>Game seconds of practice for one point of experience.</summary>
         public const float SecondsPerPoint = 60f;
         /// <summary>Practice stops counting here: being an expert takes real work.</summary>
-        public const int Cap = 59;
+        public const int Cap = Professions.ExpertAt - 1;
         public const float MentorReach = 8f;
 
         /// <summary>Which practice piece suits a trade: the dummy for the field trades, the bench for crafts.</summary>
@@ -385,7 +447,9 @@ namespace Hearth.Village
     /// <summary>What villagers do with free time, instead of wandering about.</summary>
     public static class Leisure
     {
-        public const int Chat = 0, Campfire = 1, Stretch = 2, GiveFruit = 3;
+        public const int Chat = 0, Campfire = 1, Stretch = 2, GiveFruit = 3, Music = 4;
+        /// <summary>How near (cells) a villager must be to hear the bard.</summary>
+        public const float MusicRadius = 8f;
         /// <summary>How near (cells) another idle villager must be to start a chat.</summary>
         public const float PairRadius = 8f;
     }
@@ -443,10 +507,17 @@ namespace Hearth.Village
         }
     }
 
-    /// <summary>Whether the villager works with the iron version of their trade's tool.</summary>
+    /// <summary>Iron tools the villager carries for shared jobs.</summary>
     public struct ToolGrade : IComponentData
     {
-        public bool Iron;
+        public bool IronPickaxe, IronAxe;
+
+        public bool Has(Item tool) => tool switch
+        {
+            Item.IronPickaxe => IronPickaxe,
+            Item.IronAxe => IronAxe,
+            _ => false,
+        };
     }
 
     public static class Retirement
@@ -585,6 +656,7 @@ namespace Hearth.Village
     /// task's phases (fetch, walk, work, deliver), each waiting for the walk to finish.</summary>
     public struct VillagerTask : IComponentData
     {
+        public bool IsArrival;
         public TaskKind Kind;
         public byte Step;
         public float Timer;
@@ -595,6 +667,25 @@ namespace Hearth.Village
         public int Count;
         public ushort Block;
         public int3 Extra;
+    }
+
+    [InternalBufferCapacity(2)]
+    public struct ExtraLoad : IBufferElementData
+    {
+        public Item Item;
+        public int Count;
+
+        public static void Unload(EntityManager em, Entity v, int3 cell)
+        {
+            if (!em.HasBuffer<ExtraLoad>(v)) return;
+            var loads = em.GetBuffer<ExtraLoad>(v);
+            if (loads.Length == 0) return;
+            var first = loads[0];
+            var second = loads.Length > 1 ? loads[1] : default;
+            loads.Clear();
+            StockpileOps.Drop(em, first.Item, first.Count, cell);
+            StockpileOps.Drop(em, second.Item, second.Count, cell);
+        }
     }
 
     public struct Carrying : IComponentData
@@ -671,14 +762,17 @@ namespace Hearth.Village
 
     public static class VillagerRules
     {
-        public const int QueueLimit = 7;
         /// <summary>Voxels per second.</summary>
         public const float WalkSpeed = 3f;
         /// <summary>Food and energy used per game day.</summary>
-        public const float FoodPerDay = 0.85f;
+        public const float FoodPerDay = 1.1f;
         public const float EnergyPerDay = 0.9f;
         public const float SleepPerDay = 3.2f;
         public const float HungryBelow = 0.35f;
+        /// <summary>At meal times (Stonehearth's breakfast, lunch and supper) a villager not quite
+        /// full eats, even before hunger stops their work.</summary>
+        public const float MealBelow = 0.7f;
+        public static bool MealTime(float hour) => (hour >= 7f && hour < 8f) || (hour >= 12f && hour < 13f) || (hour >= 19f && hour < 20f);
         public const float TiredBelow = 0.22f;
 
         /// <summary>Work this far (cells) from the nearest stockpile is "far": a villager not quite
@@ -811,56 +905,84 @@ namespace Hearth.Village
         }
     }
 
+    /// <summary>What a well takes.</summary>
+    public static class WellCost
+    {
+        public const int Stone = 6, Logs = 1;
+    }
+
     public static class ObjectCosts
     {
-        /// <summary>What villagers must bring to build a placed object.</summary>
+        /// <summary>What villagers must bring to build a placed object (Stonehearth's measure: one
+        /// to three of something; wood is whole logs).</summary>
+        /// <summary>The same for a piece of a given design (PartStyles). Every tier of furniture
+        /// takes the carpenter's piece: the rough one that alone, the common one a log more to
+        /// finish it, the fine one cloth. A reinforced door takes iron.</summary>
+        public static ObjectBuild For(PartKind kind, byte style)
+        {
+            if (PartStyles.Reinforced(kind, style)) return Cost(Item.IronBar, 1);
+            byte tier = PartStyles.Tier(kind, style);
+            ObjectBuild bill = For(kind);
+            if (!PartStyles.HasTiers(kind) || tier == PartStyles.Rough) return bill;
+            bill.Cost2 = tier == PartStyles.Fine ? Item.Cloth : Item.Log;
+            bill.Need2 = 1;
+            return bill;
+        }
+
         public static ObjectBuild For(PartKind kind) => kind switch
         {
             PartKind.Workbench => Cost(Item.Workbench, 1),
-            PartKind.Oven => Cost(Item.Stone, 5, Item.Plank, 1),
+            PartKind.Oven => Cost(Item.Oven, 1),
             PartKind.Bed => Cost(Item.Bed, 1),
-            PartKind.Table => Cost(Item.Table, 1),
+            PartKind.Table or PartKind.SideTable => Cost(Item.Table, 1),
             PartKind.Chair => Cost(Item.Chair, 1),
             PartKind.Chest => Cost(Item.Chest, 1),
             PartKind.Crate => Cost(Item.Crate, 1),
-            PartKind.Strongbox => Cost(Item.Plank, 3, Item.Stone, 2),
-            PartKind.MarketStall => Cost(Item.Plank, 5),
-            PartKind.Forge => Cost(Item.Stone, 6, Item.Coal, 2),
-            PartKind.ChainSprocket => Cost(Item.Plank, 2, Item.IronBar, 1),
-            PartKind.Anvil => Cost(Item.Stone, 3, Item.IronOre, 3),
-            PartKind.MasonBench => Cost(Item.Plank, 4, Item.Stone, 2),
-            PartKind.TrainingDummy => Cost(Item.Log, 2, Item.Grain, 2),
-            PartKind.ApprenticeBench => Cost(Item.Plank, 4),
+            PartKind.Strongbox => Cost(Item.Strongbox, 1),
+            PartKind.MarketStall => Cost(Item.MarketStall, 1),
+            PartKind.Forge => Cost(Item.Forge, 1),
+            PartKind.ChainSprocket => Cost(Item.Log, 1, Item.IronBar, 1),
+            PartKind.Anvil => Cost(Item.Anvil, 1),
+            PartKind.MasonBench => Cost(Item.MasonBench, 1),
+            PartKind.TrainingDummy => Cost(Item.TrainingDummy, 1),
+            PartKind.ApprenticeBench => Cost(Item.ApprenticeBench, 1),
             PartKind.VillageHearth => Cost(Item.Stone, 12, Item.Log, 4),
-            PartKind.Shrine => Cost(Item.StoneBrick, 12, Item.Plank, 8),
-            PartKind.LampPost => Cost(Item.Plank, 2, Item.Coal, 1),
-            PartKind.Beehive => Cost(Item.Plank, 3, Item.Grain, 1),
-            PartKind.Fence => Cost(Item.Plank, 1),
-            PartKind.Gate => Cost(Item.Plank, 3),
-            PartKind.Watchtower => Cost(Item.Log, 4, Item.Plank, 6),
-            PartKind.Trap => Cost(Item.Plank, 1, Item.Snare, 1),
-            PartKind.TrophyStand => Cost(Item.Trophy, 1, Item.Plank, 1),
+            PartKind.Shrine => Cost(Item.StoneBrick, 12, Item.Log, 2),
+            PartKind.LampPost => Cost(Item.LampPost, 1),
+            PartKind.CrystalLamp => Cost(Item.CrystalLamp, 1),
+            PartKind.Pedestal => Cost(Item.Pedestal, 1),
+            PartKind.SilverBell => Cost(Item.SilverBell, 1),
+            // H4-2: a peça do carpinteiro (3 toras e 1 cristal), montada com 1 vaso.
+            PartKind.AlchemyBench => Cost(Item.AlchemyBench, 1, Item.Vase, 1),
+            PartKind.WeaponRack => Cost(Item.WeaponRack, 1), // H2-6: a peça do carpinteiro
+            PartKind.Beehive => Cost(Item.Log, 1, Item.Grain, 1),
+            PartKind.Well => Cost(Item.Stone, WellCost.Stone, Item.Log, WellCost.Logs), // stone first: the mason builds it
+            PartKind.Fence => Cost(Item.Log, 1),
+            PartKind.Gate => Cost(Item.Log, 1),
+            PartKind.Trap => Cost(Item.Log, 1, Item.Snare, 1),
+            PartKind.TrophyStand => Cost(Item.Trophy, 1, Item.Log, 1),
+            PartKind.Ballista => Cost(Item.Log, 3, Item.IronBar, 1),
+            PartKind.Catapult => Cost(Item.Log, 4, Item.Stone, 3),
             PartKind.Statue => Cost(Item.Stone, 14),
             PartKind.Fountain => Cost(Item.Stone, 12, Item.IronBar, 1), // the pipe
-            PartKind.Loom => Cost(Item.Plank, 5),
-            PartKind.Kiln => Cost(Item.Clay, 6, Item.Stone, 2),
-            PartKind.Smelter => Cost(Item.Stone, 10, Item.Clay, 4),
+            PartKind.Loom => Cost(Item.Loom, 1),
+            PartKind.Kiln => Cost(Item.Kiln, 1),
+            PartKind.Smelter => Cost(Item.Smelter, 1),
             PartKind.Vase => Cost(Item.Vase, 1),
-            PartKind.ClothBanner => Cost(Item.Cloth, 2, Item.Plank, 1),
-            PartKind.Rug => Cost(Item.Grain, 3),            // a woven straw rug
-            PartKind.FlowerPot => Cost(Item.Stone, 2, Item.Berries, 1),
-            PartKind.Lamp => Cost(Item.Plank, 1, Item.Coal, 1),
-            PartKind.Shaft or PartKind.VerticalShaft => Cost(Item.Plank, 1),
-            PartKind.Gearbox => Cost(Item.Plank, 2, Item.Stone, 1),
-            PartKind.HandCrank => Cost(Item.Plank, 2),
-            PartKind.WaterWheel => Cost(Item.Plank, 8),
-            PartKind.Windmill => Cost(Item.Plank, 6, Item.Cloth, 4), // a wooden frame, cloth sails
-            PartKind.Windmill2 => Cost(Item.Plank, 10, Item.Cloth, 6),
-            PartKind.Windmill3 => Cost(Item.Plank, 16, Item.Cloth, 10),
-            PartKind.Windmill4 => Cost(Item.Plank, 26, Item.Cloth, 16),
-            PartKind.Millstone => Cost(Item.Stone, 6),
-            PartKind.Sawmill => Cost(Item.Plank, 6, Item.Stone, 2),
-            _ => Cost(Item.Plank, 1),
+            PartKind.ClothBanner => Cost(Item.ClothBanner, 1),
+            PartKind.Rug => Cost(Item.Rug, 1),
+            PartKind.FlowerPot => Cost(Item.FlowerPot, 1),
+            PartKind.Lamp => Cost(Item.Lamp, 1),
+            PartKind.Shaft or PartKind.VerticalShaft => Cost(Item.Log, 1),
+            PartKind.Gearbox => Cost(Item.Log, 1, Item.Stone, 1),
+            PartKind.HandCrank => Cost(Item.Log, 1),
+            PartKind.WaterWheel => Cost(Item.Log, 2),
+            PartKind.Windmill => Cost(Item.Log, 2, Item.Cloth, 4), // a wooden frame, cloth sails
+            PartKind.Windmill2 => Cost(Item.Log, 3, Item.Cloth, 6),
+            PartKind.Windmill3 => Cost(Item.Log, 4, Item.Cloth, 10),
+            PartKind.Windmill4 => Cost(Item.Log, 7, Item.Cloth, 16),
+            PartKind.Millstone => Cost(Item.Millstone, 1),
+            _ => Cost(Item.Log, 1),
         };
 
         static ObjectBuild Cost(Item a, int na, Item b = default, int nb = 0) =>

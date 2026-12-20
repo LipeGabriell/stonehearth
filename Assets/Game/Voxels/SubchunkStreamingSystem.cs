@@ -40,7 +40,8 @@ namespace Hearth.Voxels
                 ComponentType.ReadWrite<MeshDirty>(),
                 ComponentType.ReadWrite<VoxelCell>(),
                 ComponentType.ReadWrite<WaterCell>(),
-                ComponentType.ReadWrite<WaterMeshDirty>());
+                ComponentType.ReadWrite<WaterMeshDirty>(),
+                ComponentType.ReadWrite<DataOnly>());
             _cells = state.GetBufferLookup<VoxelCell>();
             _water = state.GetBufferLookup<WaterCell>();
 
@@ -132,15 +133,25 @@ namespace Hearth.Voxels
             var entities = em.CreateEntity(_subchunkArchetype, newCoords.Length, Allocator.TempJob);
             var coords = new NativeArray<int3>(newCoords.AsArray(), Allocator.TempJob);
             int volume = config.SubchunkVolume;
+            // Columns kept only for the simulation (far from the camera): their subchunks are born
+            // without a mesh (no anchors at all, as in bare test worlds: every subchunk is drawn).
+            bool hasDataOnly = SystemAPI.TryGetSingleton(out DataOnlyColumns dataOnly) && dataOnly.Columns.IsCreated;
             for (int i = 0; i < entities.Length; i++)
             {
                 Entity entity = entities[i];
                 em.SetComponentData(entity, new SubchunkCoord { Value = coords[i] });
                 em.GetBuffer<VoxelCell>(entity).ResizeUninitialized(volume);
                 loaded.Add(coords[i], entity);
+                bool hidden = hasDataOnly && dataOnly.Columns.Contains(coords[i].xz);
+                em.SetComponentEnabled<DataOnly>(entity, hidden);
+                if (hidden)
+                {
+                    em.SetComponentEnabled<MeshDirty>(entity, false);
+                    em.SetComponentEnabled<WaterMeshDirty>(entity, false);
+                }
             }
             // Neighbours' border faces now depend on the new subchunks. New subchunks start with
-            // MeshDirty enabled, as enableable components do.
+            // MeshDirty enabled, as enableable components do (unless only data, above).
             for (int i = 0; i < coords.Length; i++)
             {
                 SubchunkDirty.MarkFaceNeighbours(em, loaded, coords[i]);
@@ -192,10 +203,28 @@ namespace Hearth.Voxels
 
     static class SubchunkDirty
     {
+        /// <summary>Loaded only as data (far from the camera): its cells change, it gets no mesh.</summary>
+        public static bool IsDataOnly(EntityManager em, Entity entity) =>
+            em.HasComponent<DataOnly>(entity) && em.IsComponentEnabled<DataOnly>(entity);
+
+        /// <summary>Ask for a subchunk's terrain mesh again, unless it is only data.</summary>
+        public static void MarkMesh(EntityManager em, Entity entity)
+        {
+            if (em.HasComponent<MeshDirty>(entity) && !IsDataOnly(em, entity))
+                em.SetComponentEnabled<MeshDirty>(entity, true);
+        }
+
+        /// <summary>Ask for a subchunk's water mesh again, unless it is only data.</summary>
+        public static void MarkWaterMesh(EntityManager em, Entity entity)
+        {
+            if (em.HasComponent<WaterMeshDirty>(entity) && !IsDataOnly(em, entity))
+                em.SetComponentEnabled<WaterMeshDirty>(entity, true);
+        }
+
         public static void MarkWaterIfLoaded(EntityManager em, in NativeHashMap<int3, Entity> loaded, int3 coord)
         {
             if (loaded.TryGetValue(coord, out Entity entity))
-                em.SetComponentEnabled<WaterMeshDirty>(entity, true);
+                MarkWaterMesh(em, entity);
         }
 
         public static void MarkWaterFaceNeighbours(EntityManager em, in NativeHashMap<int3, Entity> loaded, int3 coord)
@@ -211,7 +240,7 @@ namespace Hearth.Voxels
         public static void MarkIfLoaded(EntityManager em, in NativeHashMap<int3, Entity> loaded, int3 coord)
         {
             if (loaded.TryGetValue(coord, out Entity entity))
-                em.SetComponentEnabled<MeshDirty>(entity, true);
+                MarkMesh(em, entity);
         }
 
         public static void MarkFaceNeighbours(EntityManager em, in NativeHashMap<int3, Entity> loaded, int3 coord)

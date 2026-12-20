@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Hearth.Village;
 using Hearth.Voxels.Construction;
 using Hearth.Voxels.Mechanics;
+using Unity.Collections;
 using NUnit.Framework;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -141,7 +142,34 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void Nav_GoesAroundASawmill_InACorridor()
+        public void ScaffoldConnectsAnIntermediateMiningLedgeInBothDirections()
+        {
+            int3 top = new int3(29, Floor + 9, 24);
+            int3 landing = new int3(30, Floor + 4, 24);
+            for (int y = Floor; y < top.y; y++)
+                VoxelWorldBootstrap.RequestEdit(_em, new int3(top.x, y, top.z), BlockIds.Scaffold);
+            VoxelWorldBootstrap.RequestEdit(_em, landing - new int3(0, 1, 0), BlockIds.Stone);
+            Tick();
+
+            var reader = VoxelReader.Create(_em);
+            var steps = new NativeList<NavStep>(Allocator.Temp);
+            try
+            {
+                bool Reaches(int3 from, int3 to)
+                {
+                    steps.Clear();
+                    NavCore.Neighbours(ref reader, from, ref steps, default);
+                    foreach (NavStep option in steps) if (option.Cell.Equals(to)) return true;
+                    return false;
+                }
+                Assert.IsTrue(Reaches(landing, top), "can climb up from the ledge");
+                Assert.IsTrue(Reaches(top, landing), "can climb down to the same ledge");
+            }
+            finally { steps.Dispose(); }
+        }
+
+        [Test]
+        public void Nav_GoesAroundAMillstone_InACorridor()
         {
             var start = new int3(27, Floor, 23);
             var goal = new int3(39, Floor, 23);
@@ -150,14 +178,14 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(Nav.FindPath(ref reader, start, new List<int3> { goal }, path));
             Assert.AreEqual(12, path.Count, "straight down the empty corridor");
 
-            // A sawmill across the middle (x 32..34, z 21..25) leaves a lane of one voxel each side.
-            Place(PartKind.Sawmill, new int3(33, Floor, 23));
+            // A millstone in the middle (x 32..34, z 22..24) leaves a lane of two voxels each side.
+            Place(PartKind.Millstone, new int3(33, Floor, 23));
             reader = VoxelReader.Create(_em);
-            Assert.IsFalse(Nav.IsWalkable(ref reader, new int3(33, Floor, 23)), "nobody stands inside the sawmill");
+            Assert.IsFalse(Nav.IsWalkable(ref reader, new int3(33, Floor, 23)), "nobody stands inside the millstone");
             Assert.IsTrue(Nav.IsStandable(ref reader, new int3(33, Floor, 23)), "the terrain alone is fine there");
             Assert.IsTrue(Nav.FindPath(ref reader, start, new List<int3> { goal }, path), "there is a way around");
             AssertPathClear(start, path);
-            Assert.IsTrue(path.Exists(c => c.z == 20 || c.z == 26), "it takes a side lane");
+            Assert.IsTrue(path.Exists(c => c.z <= 21 || c.z >= 25), "it takes a side lane");
             Assert.AreEqual(goal, path[path.Count - 1]);
         }
 
@@ -188,9 +216,9 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void Villager_HaulsPastAWorkbenchAndASawmill_WithoutWalkingThroughThem()
+        public void Villager_HaulsPastAWorkbenchAndAMillstone_WithoutWalkingThroughThem()
         {
-            Place(PartKind.Sawmill, new int3(33, Floor, 23));
+            Place(PartKind.Millstone, new int3(33, Floor, 23));
             Place(PartKind.Workbench, new int3(29, Floor, 22));
             Place(PartKind.Workbench, new int3(29, Floor, 24));
             Entity v = Villager(new int3(27, Floor, 23));
@@ -220,14 +248,14 @@ namespace Hearth.Voxels.Tests
             _em.SetComponentData(v, new PathState { Next = 0, Active = true });
 
             // Placed right on the straight path after it was planned.
-            Place(PartKind.Sawmill, new int3(33, Floor, 23));
+            Place(PartKind.Millstone, new int3(33, Floor, 23));
             bool arrived = false;
             for (int i = 0; i < 200 && !arrived; i++)
             {
                 FeedAndRest(v);
                 Tick();
                 int3 feet = _em.GetComponentData<VillagerBody>(v).Feet;
-                Assert.AreEqual(Entity.Null, ObjectInBody(feet), $"tick {i}: the villager walked into the sawmill at {feet}");
+                Assert.AreEqual(Entity.Null, ObjectInBody(feet), $"tick {i}: the villager walked into the millstone at {feet}");
                 arrived = feet.Equals(goal);
             }
             Assert.IsTrue(arrived, "found another way to the same spot");

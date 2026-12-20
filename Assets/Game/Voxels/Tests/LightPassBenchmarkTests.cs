@@ -57,7 +57,7 @@ namespace Hearth.Voxels.Tests
             world.CreateSystem<BlockRegistrySystem>();
             SystemHandle streaming = world.CreateSystem<SubchunkStreamingSystem>();
             var render = world.CreateSystemManaged<SubchunkRenderSystem>();
-            VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor(777, WorldSize.Small);
+            VoxelWorldConfig config = VoxelWorldBootstrap.ConfigForTest(777, WorldSizes.LegacySmallColumns);
             VoxelWorldBootstrap.CreateWorld(em, config);
             WorldMap map;
             using (var q = em.CreateEntityQuery(typeof(WorldMapData))) map = q.GetSingleton<WorldMapData>().Map;

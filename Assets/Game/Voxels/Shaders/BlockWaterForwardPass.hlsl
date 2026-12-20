@@ -6,6 +6,7 @@
 #include "Packages/com.unity.render-pipelines.universal/Shaders/SimpleLitInput.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DistanceFog.hlsl"
+#include "HearthFog.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/Shaders/SimpleLitFeatures.hlsl"
 
@@ -104,6 +105,8 @@ float HearthNoise(float2 p)
 void HearthWater(float3 positionWS, float3 normalWS, inout URP_LIGHT_ACCUM4 color)
 {
     float t = _Time.y;
+    // Tint the lit atlas sample without changing its shadow intensity.
+    color.rgb *= float3(0.52,1.08,0.91);
     if (normalWS.y < 0.5)
     {
         if (normalWS.y < -0.5) return;
@@ -116,13 +119,11 @@ void HearthWater(float3 positionWS, float3 normalWS, inout URP_LIGHT_ACCUM4 colo
         return;
     }
 
-    // The current: the ripples' squares slide down the river, in half-block steps, and flecks
-    // of foam ride along it (none on still water).
-    // Each half-block square reads the current once, at its middle, and is drawn whole: the
+    // Each eighth-block square samples the current at its centre. The
     // pattern steps from square to square, never a speckle of pixels (a current read per pixel,
     // times the game's time, gave every pixel its own fleck). The speed comes in quarter steps so
     // neighbouring squares of one river move together.
-    float2 centre = (floor(positionWS.xz * 2.0) + 0.5) * 0.5;
+    float2 centre = (floor(positionWS.xz * 8.0) + 0.5) * 0.125;
     float2 flow = float2(0.0, 0.0);
     if (_WaterFlowSize.w > 0.5)
     {
@@ -130,7 +131,7 @@ void HearthWater(float3 positionWS, float3 normalWS, inout URP_LIGHT_ACCUM4 colo
         flow = round((f.rg - 0.5) * 2.0 * _WaterFlowSize.z * 4.0) * 0.25;
     }
     float2 drift = centre - flow * t;
-    float2 cell = floor(drift * 2.0);
+    float2 cell = floor(drift * float2(3.0,6.0));
     float h = HearthHash(cell);
     float speed = length(flow);
     float fleck = step(0.988, HearthHash(cell * float2(1.3, 0.7) + 11.0)) * saturate(speed - 0.3);
@@ -150,7 +151,7 @@ void HearthWater(float3 positionWS, float3 normalWS, inout URP_LIGHT_ACCUM4 colo
     float3 r = reflect(-eye, float3(0.0, 1.0, 0.0));
     float2 onSky = centre + r.xz / max(r.y, 0.25) * 24.0;
     float cloud = step(0.62, HearthNoise(onSky / 7.0 + t * float2(0.06, 0.025)));
-    color.rgb = lerp(color.rgb, lerp(sky, float3(1.0, 1.0, 1.0), 0.7), cloud * 0.26);
+    color.rgb = lerp(color.rgb, lerp(sky, float3(1.0, 1.0, 1.0), 0.7), cloud * 0.10);
     color.a = saturate(color.a + fresnel * 0.2 + cloud * 0.08);
 
     // Glints: each square, now and then, flashes whole for a moment.
@@ -159,7 +160,7 @@ void HearthWater(float3 positionWS, float3 normalWS, inout URP_LIGHT_ACCUM4 colo
     float tick = floor(t * 3.0 + h * 17.0);
     float spark = HearthHash(cell + tick * float2(1.7, 3.1));
     float rate = lerp(0.006, 0.06, pow(facing, 8.0));
-    color.rgb += step(1.0 - rate, spark) * sun.color * 1.3;
+    color.rgb += step(1.0 - rate, spark) * sun.color * 0.52;
 }
 
 void InitializeInputData(Varyings input, half3 normalTS, out InputData inputData)
@@ -353,7 +354,8 @@ void LitPassFragmentSimple(
     HearthWater(input.positionWS, inputData.normalWS, color);
     half lit = input.dark < 0.5 ? 1.0 : input.dark < 1.5 ? 0.6 : input.dark < 2.5 ? 0.33 : 0.12;
     color.rgb *= max(lit, _CaveLightFloor);
-    color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS));
+    // The fog at the edge of what is drawn, or the weather's, whichever is thicker (HearthFog.hlsl).
+    color.rgb = ClampExposed(inputData.preExposureMultiplier * HearthMixFog(color.rgb, input.positionWS, input.positionCS));
 #if defined(_TRANSPARENT_RECEIVE_FOG)
     if (IsSurfaceTypeTransparent())
         color.rgb = MixVolumetricFog(color.rgb, color.a, _Blend, UseAlphaPremultiply(), input.positionCS);

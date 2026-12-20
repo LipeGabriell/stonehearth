@@ -21,7 +21,26 @@ namespace Hearth.Village
         const int Reach = 64;
         /// <summary>Chance a ripe fruit falls on a given morning.</summary>
         public const float FallChance = 0.25f;
+        /// <summary>Chance an empty fruit spot flowers on a given morning (a picked tree is bare for days).</summary>
+        public const float FlowerChance = 0.12f;
+        /// <summary>Chance a flower sets, or green fruit ripens, on a given morning (about two days a stage).</summary>
+        public const float RipenChance = 0.5f;
         int _lastDay = -1;
+
+        /// <summary>How much fruit a tree has: ripe to pick, and still growing (flowers and green).</summary>
+        public static void Count(EntityManager em, in TreeSite t, List<int3> cells, out int ripe, out int growing)
+        {
+            ripe = growing = 0;
+            VoxelReader reader = VoxelReader.Create(em);
+            Flora.FruitCells(t, cells);
+            foreach (int3 c in cells)
+            {
+                if (!reader.IsLoaded(c)) continue;
+                ushort b = reader.Block(c);
+                if (b == BlockIds.Fruit) ripe++;
+                else if (b == BlockIds.FruitFlower || b == BlockIds.FruitGreen) growing++;
+            }
+        }
         readonly List<int3> _cells = new List<int3>();
 
         protected override void OnCreate()
@@ -62,9 +81,10 @@ namespace Hearth.Village
                     ushort now = reader.Block(c);
                     ushort next = now;
                     uint h = TerrainGenerator.Mix(math.hash(new int4(c, day)));
-                    if (now == BlockIds.Air) { if ((h & 1) == 0) next = BlockIds.FruitFlower; }
-                    else if (now == BlockIds.FruitFlower) next = BlockIds.FruitGreen;
-                    else if (now == BlockIds.FruitGreen) next = BlockIds.Fruit;
+                    float roll = (h >> 16 & 0xFFFF) / 65536f;
+                    if (now == BlockIds.Air) { if (roll < FlowerChance) next = BlockIds.FruitFlower; }
+                    else if (now == BlockIds.FruitFlower) { if (roll < RipenChance) next = BlockIds.FruitGreen; }
+                    else if (now == BlockIds.FruitGreen) { if (roll < RipenChance) next = BlockIds.Fruit; }
                     else if (now == BlockIds.Fruit && (h >> 8 & 0xFFFF) / 65536f < FallChance)
                     {
                         next = BlockIds.Air;

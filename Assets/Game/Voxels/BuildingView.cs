@@ -61,6 +61,17 @@ namespace Hearth.Voxels
             return mode == BuildingViewMode.LowWalls && task.Stage == BuildStage.Walls && task.Voxel.y > firstWallRow;
         }
 
+        // The edit already dirties the affected chunks. No full remesh of other houses.
+        public static void Placed(in BuildTask task, DynamicBuffer<BuildTask> tasks)
+        {
+            if (Mode == BuildingViewMode.Whole || task.Block == BlockIds.Air) return;
+            int first = int.MaxValue;
+            if (Mode == BuildingViewMode.LowWalls && task.Stage == BuildStage.Walls)
+                foreach (var t in tasks)
+                    if (t.Stage == BuildStage.Walls && t.Block != BlockIds.Air) first = math.min(first, t.Voxel.y);
+            if (Leaves(Mode, task, first)) Hidden.Add(task.Voxel);
+        }
+
         /// <summary>Switch to a mode, remeshing the subchunks that change.</summary>
         public static void Set(EntityManager em, BuildingViewMode mode)
         {
@@ -76,13 +87,13 @@ namespace Hearth.Voxels
                 foreach (Entity site in sites)
                 {
                     ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
-                    if (s.Mining || s.Status != SiteStatus.Complete) continue;
+                    if (s.Mining || s.Refund || s.Draft) continue;
                     DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(site, true);
                     int firstWallRow = int.MaxValue;
                     foreach (BuildTask t in tasks)
                         if (t.Stage == BuildStage.Walls && t.Block != BlockIds.Air) firstWallRow = math.min(firstWallRow, t.Voxel.y);
                     foreach (BuildTask t in tasks)
-                        if (Leaves(mode, t, firstWallRow)) hidden.Add(t.Voxel);
+                        if (t.Done && Leaves(mode, t, firstWallRow)) hidden.Add(t.Voxel);
                 }
             }
             foreach (int3 v in hidden) before.Add(v);
@@ -122,7 +133,7 @@ namespace Hearth.Voxels
                     int3 coord = VoxelMath.FloorDiv(n, config.SubchunkSize);
                     if (!done.Add(coord)) continue;
                     if (!state.LoadedSubchunks.TryGetValue(coord, out Entity e)) continue;
-                    if (em.HasComponent<MeshDirty>(e)) em.SetComponentEnabled<MeshDirty>(e, true);
+                    SubchunkDirty.MarkMesh(em, e);
                 }
             }
             done.Dispose();

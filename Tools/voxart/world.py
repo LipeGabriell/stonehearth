@@ -514,140 +514,6 @@ def windmill(tier):
     return m
 
 
-# The sawmill: a water-powered frame saw (3 x 3 x 5 blocks; voxels x -15..14, y -5..24,
-# z -25..24). The drive axle comes in at the middle of the -x side (y 0) and turns a crank
-# wheel (saw_crank). Its pin drives a pitman rod (saw_pitman) that lifts and drops the sash
-# (saw_sash), a wooden frame holding a straight blade, sliding between four guide posts. The log
-# rides on a carriage (saw_carriage) along the track and through the blade a little each stroke.
-
-SAW_R = 3        # crank radius, voxels
-SAW_L = 9        # pitman length, voxels
-SAW_PIN_X = -12  # the pitman's plane
-SAW_LOG_Y = 11   # the log's axis
-
-
-def sawmill():
-    m = Model("sawmill")
-    # The track: two rails along z on posts with feet turned outwards, wide enough apart for
-    # the sawyer to walk between them, behind the log.
-    for x in (-7, 6):
-        out = -1 if x < 0 else 1
-        for z in (-23, -12, 11, 22):
-            m.box(x, -4, z, x + 1, 2, z + 1, "WOOD")
-            m.box(x + (1 if out > 0 else -1), -5, z - 1, x + (2 if out > 0 else 0), -5, z + 2, "WOOD_DARK")
-        m.box(x, 3, -25, x + 1, 4, 24, "WOOD_DARK")
-        for z in (-24, 23):
-            m.box(x, 3, z, x + 1, 4, z, "METAL_DARK")
-    # Guide frame: four posts in pairs either side of the sash, a head beam over each pair,
-    # and a cross beam over all.
-    for x in (-9, 8):
-        for z in (-3, 2):
-            m.box(x, -5, z, x + 1, 22, z + 1, "WOOD_DARK")
-            out = -1 if z < 0 else 1                               # foot, spread away from the sash's path
-            m.box(x - 1, -5, z if out > 0 else z - 1, x + 2, -4, z + 2 if out > 0 else z + 1, "WOOD")
-        m.box(x, 23, -3, x + 1, 24, 3, "WOOD")                     # head beam
-        for y in (2, 12, 20):                                      # iron straps on the guides
-            m.box(x, y, -3, x + 1, y, -3, "METAL_DARK"); m.box(x, y, 3, x + 1, y, 3, "METAL_DARK")
-    for z in (-3, 2):
-        m.box(-9, 23, z, 9, 24, z + 1, "WOOD_DARK")                # cross beams
-    # Drive axle bearing on the -x side.
-    m.box(-15, -5, -1, -15, -3, 1, "WOOD_DARK")
-    _ring(m, "x", 2.2, 2.9, -15, -15, "METAL_DARK")   # bearing ring, clear of the square axle's corners as it turns
-    # Logs waiting on the -x side, planks stacked on the +x side, sawdust under the blade's exit.
-    for (y, x) in ((-3, -13), (1, -13)):
-        _ring(m, "z", 0, 2.2, 8, 22, "WOOD_DARK", centre=(x, y, 0))
-        _ring(m, "z", 0, 2.2, 22, 22, "WOOD_LIGHT", centre=(x, y, 0))
-        _ring(m, "z", 0, 0.9, 22, 22, "WOOD", centre=(x, y, 0))
-    for i in range(4):
-        m.box(10, -5 + i, 8 - i % 2, 14, -5 + i, 20 - i % 2, "WOOD_LIGHT" if i % 2 == 0 else "WOOD")
-    for x, z, h in ((-2, -6, 0), (-1, -5, 1), (0, -6, 2), (1, -4, 1), (2, -7, 0), (0, -9, 0),
-                    (-3, -8, 0), (1, -10, 0), (3, -5, 0), (-1, -7, 1)):
-        m.box(x, -5, z, x, -5 + h, z, "STRAW_LIGHT")
-    m.bevel(only={"WOOD", "WOOD_DARK"})
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def saw_crank():
-    """The iron crank on the end of the drive axle: a web out to the pin the pitman hangs on,
-    and a counterweight opposite; turns about x."""
-    m = Model("saw_crank")
-    for x in range(-15, -13):
-        for u in (-1, 0, 1):
-            for v in (-1, 0, 1):
-                m.set(x, u, v, "WOOD_DARK" if v == 1 and u == 0 else "WOOD")
-    m.box(-13, -1, -1, -13, SAW_R, 1, "METAL")              # the web
-    m.box(-13, -3, -2, -13, -2, 2, "METAL_DARK")            # counterweight
-    m.box(-13, SAW_R, -1, -13, SAW_R, 1, "METAL_DARK")
-    m.set(SAW_PIN_X, SAW_R, 0, "METAL_DARK")                # the pin
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def saw_pitman():
-    """The pitman rod, hanging from its top eye (the pivot) down to the crank pin."""
-    m = Model("saw_pitman")
-    m.box(0, -SAW_L + 1, -1, 0, -1, 0, "WOOD")
-    m.box(0, -SAW_L + 2, -1, 0, -2, -1, "WOOD_DARK")
-    for y in (0, -SAW_L):
-        m.set(0, y, 0, "METAL_DARK")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def saw_sash():
-    """The sash at mid-stroke: rails and stiles of timber, the straight blade strained between
-    iron buckles, and the arm the pitman lifts it by."""
-    m = Model("saw_sash")
-    for x in (-9, 8):                                       # stiles, between the guide posts
-        m.box(x, -2, -1, x + 1, 19, 1, "WOOD")
-    m.box(-9, -2, -1, 9, -1, 1, "WOOD")                     # bottom rail
-    m.box(-9, 18, -1, 9, 19, 1, "WOOD")                     # top rail
-    m.box(0, 0, 0, 0, 17, 0, "METAL_LIGHT")                 # the blade
-    for y in range(3, 16, 2):                               # its teeth, facing the log
-        m.set(0, y, 1, "METAL")
-    m.box(-1, 0, -1, 1, 1, 1, "METAL_DARK")                 # buckle on the bottom rail
-    m.box(-1, 18, -1, 1, 18, 1, "METAL_DARK")               # and its mate set in the top rail
-    m.box(-11, SAW_L, 0, -10, SAW_L + 1, 0, "WOOD_DARK")    # arm out to the pitman
-    m.box(SAW_PIN_X, SAW_L, 0, SAW_PIN_X, SAW_L + 1, 0, "METAL_DARK")
-    m.bevel(only={"WOOD"})
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def saw_carriage():
-    """The log carriage: two timbers on the rails with iron wheels, a little shorter than the
-    log so the sawyer's hands meet the log, not the carriage. The middle is open, so the blade
-    passes between the timbers."""
-    m = Model("saw_carriage")
-    for x in (-7, 5):
-        m.box(x, 5, -10, x + 2, 6, 10, "WOOD")
-        for z in (-8, 0, 8):
-            m.box(x, 5, z - 1, x + 2, 5, z + 1, "METAL_DARK")
-    m.bevel(only={"WOOD"})
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def saw_log():
-    """The log on the carriage, held by two iron dogs."""
-    m = Model("saw_log")
-    y = SAW_LOG_Y
-    _ring(m, "z", 0, 3.6, -11, 11, "WOOD_DARK", centre=(0, y, 0))
-    for z in (-11, 11):
-        _ring(m, "z", 0, 3.6, z, z, "WOOD_LIGHT", centre=(0, y, 0))
-        _ring(m, "z", 0, 1.5, z, z, "WOOD", centre=(0, y, 0))
-    for z in (-8, 8):                                       # dogs clamping it, standing on the timbers
-        for x in (-4, 4):
-            m.box(x, 8, z, x, y, z, "METAL_DARK")
-            m.box(x + (-1 if x < 0 else 1), 7, z, x + (-1 if x < 0 else 1), 8, z, "METAL_DARK")
-    m.bevel(only={"WOOD_DARK"})
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-# ---------------------------------------------------------------------------- props
-
 def banner_pole():
     m = Model("banner_pole")
     m.box(-1, 0, -1, 0, 43, 0, "WOOD_DARK")
@@ -1148,7 +1014,7 @@ def fence(style="rail", mask=0, layout=0):
 def groups():
     machines = [shaft(), shaft(vertical=True), gearbox(), gear_bearing(), gear_panel(), gear_crown(), crank_base(), crank_arm(),
                 waterwheel(), waterwheel_end(1), waterwheel_end(-1), waterwheel_join(1), waterwheel_join(-1), millstone(), millstone_runner(), mill_crown(),
-                sawmill(), saw_crank(), saw_pitman(), saw_sash(), saw_carriage(), saw_log(), millstone_v2(), millstone_v2_runner(), chain_sprocket(), chain_link(True), chain_link(False)] + [windmill(t) for t in (1, 2, 3, 4)]
+                millstone_v2(), millstone_v2_runner(), chain_sprocket(), chain_link(True), chain_link(False)] + [windmill(t) for t in (1, 2, 3, 4)]
     props = [banner_pole()] + [banner_flag(i) for i in range(3)] + [campfire(), flame("big"), flame("small")]
     props += [wheat(s) for s in ("sprout", "young", "grown", "ripe")] + [seed_stake()]
     props += [fence(style, mask) for style in ("rail", "picket", "lattice") for mask in range(16)]

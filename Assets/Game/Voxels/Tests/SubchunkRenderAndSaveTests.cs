@@ -71,7 +71,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsNotNull(lit);
             Assert.IsNotNull(glow);
             Assert.IsTrue(lit.enableInstancing && glow.enableInstancing, "drawn many at once");
-            Assert.AreEqual("Universal Render Pipeline/Unlit", glow.shader.name);
+            Assert.AreEqual("Hearth/Cube Glow", glow.shader.name); // unlit, into the edge fog like the rest
         }
 
         [Test]

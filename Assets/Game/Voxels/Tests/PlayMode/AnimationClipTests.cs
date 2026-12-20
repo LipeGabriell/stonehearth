@@ -17,8 +17,7 @@ namespace Hearth.Voxels.Tests
     /// <summary>
     /// The voxel art must not clip through itself while it moves: every machine at work, a
     /// villager of each trade working, carrying, sleeping (on the floor and in bed) and standing,
-    /// villagers working at stations where the game puts them, and a sawyer pushing a log all
-    /// the way through the saw, all on a real floor, are drawn for a few seconds of animation. No
+    /// villagers working at stations where the game puts them, all on a real floor, are drawn for a few seconds of animation. No
     /// model may have a voxel inside a voxel of another (apart from the few joints made to touch)
     /// or inside the ground, and every object's art must stay inside the blocks it holds on the
     /// building grid (which must be free to place it).
@@ -43,14 +42,12 @@ namespace Hearth.Voxels.Tests
         }
 
         /// <summary>How many voxels two models of one thing may share because they are made to touch:
-        /// a pin in its eye, pegs of gears in mesh, a tool in the hand, the blade in the log it cuts.</summary>
+        /// a pin in its eye, pegs of gears in mesh, a tool in the hand.</summary>
         static int Allowed(string a, string b)
         {
             bool Is(string x, string y) => (a == x && b == y) || (a == y && b == x);
-            if (Is("machines/saw_pitman", "machines/saw_crank") || Is("machines/saw_pitman", "machines/saw_sash")) return 3;
             if (Is("machines/mill_crown", "machines/millstone_runner")) return 3;
             if (Is("machines/gear_crown", "machines/gear_crown")) return 3;
-            if (Is("machines/saw_sash", "machines/saw_log")) return 16; // the blade, through the cut
             bool hand = a.StartsWith("villager/hand") || b.StartsWith("villager/hand");
             bool tool = a.StartsWith("villager/tool_") || b.StartsWith("villager/tool_");
             return hand && tool ? int.MaxValue : 0;
@@ -73,7 +70,7 @@ namespace Hearth.Voxels.Tests
 
         /// <summary>A frame that stands proud of the wall it is set in (a window's, a door's jambs and
         /// beam): decoration over the wall's face, out of its own blocks by a few voxels.</summary>
-        static bool OnTheWall(string path) => path == "furniture/window_frame" || path.StartsWith("furniture/door_jamb") || path.StartsWith("furniture/door_beam");
+        static bool OnTheWall(string path) => path == "furniture/window_frame" || path.StartsWith("furniture/door_jamb") || path.StartsWith("furniture/door_beam") || path.StartsWith("furniture/door_head");
 
         static string Kind(string owner) => owner.Contains("#") ? owner.Substring(0, owner.IndexOf('#')) : owner;
 
@@ -116,10 +113,10 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(reader.IsSolid(o + new int3(42, -1, 26)) && reader.IsSolid(o + new int3(-6, -1, -6)), "the test floor is in place");
 
             var parts = new Dictionary<string, HashSet<Vector3Int>>(); // owner -> its footprint blocks
-            Entity Put(PartKind kind, int3 at, byte orientation = 0, ushort closed = 0)
+            Entity Put(PartKind kind, int3 at, byte orientation = 0, ushort closed = 0, byte style = 0)
             {
                 // Windows go in by themselves when a house is done (into its openings), unchecked.
-                Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, kind, o + at, orientation, out Entity e, built: true, check: kind != PartKind.Window && kind != PartKind.Door), $"{kind} placed on the grid");
+                Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, kind, o + at, orientation, out Entity e, built: true, check: kind != PartKind.Window && kind != PartKind.Door, style: style), $"{kind} placed on the grid");
                 if (closed != 0) MechanicsApi.SetClosed(em, e, closed);
                 var cells = new Unity.Collections.NativeList<int3>(32, Unity.Collections.Allocator.Temp);
                 PartCatalog.Footprint(kind, o + at, orientation, cells);
@@ -139,33 +136,35 @@ namespace Hearth.Voxels.Tests
             Put(PartKind.Gearbox, new int3(4, 0, 0), 0, 1 << 4);
             Put(PartKind.Shaft, new int3(1, 0, 6));
             Entity mill = Put(PartKind.Millstone, new int3(3, 0, 6));
-            Put(PartKind.Shaft, new int3(-1, 0, 12));
-            Entity saw = Put(PartKind.Sawmill, new int3(1, 0, 12));
             Put(PartKind.WaterWheel, new int3(12, 3, 0));
             Put(PartKind.Shaft, new int3(13, 3, 0));
             for (int x = 20; x <= 22; x++) Put(PartKind.WaterWheel, new int3(x, 3, -4)); // three in a row: one wide wheel
             Entity bench = Put(PartKind.Workbench, new int3(8, 0, 9));
             Entity oven = Put(PartKind.Oven, new int3(12, 0, 9));
-            Entity bed = Put(PartKind.Bed, new int3(16, 0, 9));
-            Put(PartKind.Table, new int3(8, 0, 14));
-            Entity chair = Put(PartKind.Chair, new int3(12, 0, 14));
+            // The fine pieces: the designs with the most on them (the grand bed, the cloth on the table).
+            Entity bed = Put(PartKind.Bed, new int3(16, 0, 9), style: PartStyles.Fine);
+            Put(PartKind.Table, new int3(8, 0, 14), style: PartStyles.Fine);
+            Entity chair = Put(PartKind.Chair, new int3(12, 0, 14), style: PartStyles.Fine);
             Entity window = Put(PartKind.Window, new int3(32, 1, 20));
             Entity forge = Put(PartKind.Forge, new int3(6, 0, 20));
             Entity anvil = Put(PartKind.Anvil, new int3(9, 0, 20));
             Entity masonBench = Put(PartKind.MasonBench, new int3(12, 0, 20));
             Entity dummy = Put(PartKind.TrainingDummy, new int3(16, 0, 21));
-            foreach (int x in new[] { 30, 33, 38 }) Put(PartKind.Door, new int3(x, 0, 25));
+            // Doors in three designs: the plain one, a carved leaf in the worked surround, the reinforced one bound in iron.
+            Put(PartKind.Door, new int3(30, 0, 25));
+            Put(PartKind.Door, new int3(33, 0, 25), style: PartStyles.Door(PartStyles.WorkedSurround, 2));
+            Put(PartKind.Door, new int3(38, 0, 25), style: PartStyles.Door(PartStyles.WorkedSurround, PartStyles.ReinforcedLeaf));
 
             // Villagers: one of each trade at work, two carrying, one asleep on the floor and one in
             // bed, one standing, a trader; one at each station where the game puts them to work (a
-            // free cell beside it, facing it); and a sawyer at the saw.
-            Profession[] jobs = { Profession.Worker, Profession.Woodcutter, Profession.Miner, Profession.Farmer, Profession.Carpenter, Profession.Cook, Profession.Fisher };
+            // free cell beside it, facing it).
+            Profession[] jobs = { Profession.Worker, Profession.Tanner, Profession.Weaver, Profession.Farmer, Profession.Carpenter, Profession.Cook, Profession.Fisher };
             var poses = new List<(Entity v, float3 at, float heading, bool working, bool sleeping, int carry, Entity station)>();
             for (int i = 0; i < jobs.Length; i++)
                 poses.Add((ColonySetup.SpawnVillager(em, $"V{i}", o, jobs[i], (uint)(i * 2654435761u + 7u)), o + new float3(20.5f + i * 3, 0, 0.5f), 0f, true, false, -1, Entity.Null));
             // The trades with a tool of their own and no station: crook, snare, sword, bow, shield,
             // bandage and compass, each swung at work (a row of their own, clear of the bed).
-            Profession[] more = { Profession.Shepherd, Profession.Trapper, Profession.Guard, Profession.Archer, Profession.Knight, Profession.Healer, Profession.Cartographer, Profession.Potter, Profession.Weaver, Profession.Beekeeper };
+            Profession[] more = { Profession.Shepherd, Profession.Trapper, Profession.Guard, Profession.Archer, Profession.Knight, Profession.Healer, Profession.Cartographer, Profession.Weaver };
             for (int i = 0; i < more.Length; i++)
                 poses.Add((ColonySetup.SpawnVillager(em, $"W{i}", o, more[i], (uint)(i * 2246822519u + 3u)), i < 7 ? o + new float3(22.5f + i * 3, 0, 11.5f) : o + new float3(30.5f + (i - 7) * 3, 0, 14.5f), 0f, true, false, -1, Entity.Null));
             // The knight in a helmet and a vest: armour drawn over the clothes, the hair under the helmet.
@@ -175,7 +174,7 @@ namespace Hearth.Voxels.Tests
             poses.Add((ColonySetup.SpawnVillager(em, "Carrega", o, Profession.Worker, 11u), o + new float3(20.5f, 0, 5.5f), 0f, false, false, (int)Item.Log, Entity.Null));
             poses.Add((ColonySetup.SpawnVillager(em, "Carrega2", o, Profession.Cook, 12u), o + new float3(23.5f, 0, 5.5f), 0f, false, false, (int)Item.Grain, Entity.Null));
             poses.Add((ColonySetup.SpawnVillager(em, "Dorme", o, Profession.Farmer, 13u), o + new float3(26.5f, 0, 5.5f), 0f, false, true, -1, Entity.Null));
-            poses.Add((ColonySetup.SpawnVillager(em, "Parado", o, Profession.Miner, 14u), o + new float3(29.5f, 0, 5.5f), 0f, false, false, -1, Entity.Null));
+            poses.Add((ColonySetup.SpawnVillager(em, "Parado", o, Profession.Weaver, 14u), o + new float3(29.5f, 0, 5.5f), 0f, false, false, -1, Entity.Null));
             poses.Add((ColonySetup.SpawnVillager(em, "Mascate", o, Profession.Worker, 15u, trader: true), o + new float3(32.5f, 0, 5.5f), 0f, false, false, -1, Entity.Null));
             var spots = new List<int3>();
             foreach (var (station, job) in new[] { (bench, Profession.Carpenter), (oven, Profession.Cook), (mill, Profession.Cook),
@@ -196,7 +195,7 @@ namespace Hearth.Voxels.Tests
                 int3 facing = Workplaces.Facing(em, dummy, spots[0]);
                 float3 feet = VillagerBody.Centre(spots[0]);
                 float3 d = (float3)facing + 0.5f - feet;
-                Entity trainee = ColonySetup.SpawnVillager(em, "Treino", o, Profession.Woodcutter, 32u);
+                Entity trainee = ColonySetup.SpawnVillager(em, "Treino", o, Profession.Tanner, 32u);
                 poses.Add((trainee, feet, math.atan2(d.x, d.z), true, false, -1, Entity.Null));
                 trainees[trainee] = dummy;
             }
@@ -244,7 +243,7 @@ namespace Hearth.Voxels.Tests
                 Entity sitter = ColonySetup.SpawnVillager(em, "Fogueira", o, Profession.Farmer, 28u);
                 poses.Add((sitter, o + new float3(20.5f, 0, 17.5f), 0f, true, false, -1, Entity.Null)); // clear of the bed's foot
                 tasks[sitter] = new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.Campfire, Timer = 9999f };
-                Entity stretcher = ColonySetup.SpawnVillager(em, "Espreguica", o, Profession.Miner, 29u);
+                Entity stretcher = ColonySetup.SpawnVillager(em, "Espreguica", o, Profession.Weaver, 29u);
                 poses.Add((stretcher, o + new float3(23.5f, 0, 17.5f), 0f, true, false, -1, Entity.Null));
                 tasks[stretcher] = new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.Stretch, Step = 1, Timer = 9999f };
                 Entity talkerA = ColonySetup.SpawnVillager(em, "Conversa", o, Profession.Cook, 30u);
@@ -258,7 +257,6 @@ namespace Hearth.Voxels.Tests
             Entity cheerer = ColonySetup.SpawnVillager(em, "Festa", o, Profession.Farmer, 32u);
             poses.Add((cheerer, o + new float3(32.5f, 0, 17.5f), 0f, false, false, -1, Entity.Null));
             float cheered = -99f;
-            Entity sawyer = ColonySetup.SpawnVillager(em, "Serrador", o, Profession.Carpenter, 16u);
             void Pose()
             {
                 if (Time.time - cheered >= VillagerModel.CheerSeconds) { VillagerModel.Cheer(cheerer, Time.time); cheered = Time.time; }
@@ -276,11 +274,6 @@ namespace Hearth.Voxels.Tests
                     if (em.HasComponent<Carrying>(p.v))
                         em.SetComponentData(p.v, new Carrying { Item = p.carry < 0 ? Item.Log : (Item)p.carry, Count = p.carry < 0 ? 0 : 1 });
                 }
-                VillagerBody s = em.GetComponentData<VillagerBody>(sawyer);
-                s.Position = (float3)(o + new int3(1, 0, 16));
-                s.Working = true;
-                em.SetComponentData(sawyer, s);
-                em.SetComponentData(sawyer, new VillagerTask { Kind = TaskKind.Craft, Entity = saw, Target = o + new int3(1, 0, 12), Timer = 9999f });
             }
 
             ObjectArtRenderSystem.ShowWork = true;
@@ -290,8 +283,7 @@ namespace Hearth.Voxels.Tests
             Time.captureFramerate = 15;
             for (int i = 0; i < 10; i++) { Pose(); yield return null; }
 
-            // Six seconds of animation (more than a turn of the axles and several work strokes),
-            // the saw's log fed from one end to the other meanwhile.
+            // Six seconds of animation (more than a turn of the axles and several work strokes).
             const int frames = 90;
             var worst = new Dictionary<string, (int voxels, int frames, string where)>();
             ClipProbe.Frame.Clear();

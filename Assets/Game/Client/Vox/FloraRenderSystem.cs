@@ -43,7 +43,7 @@ namespace Hearth.Client
 
         static string ModelOf(in TreeSite t)
         {
-            string kind = t.Kind switch { TreeKind.Pine => "pine", TreeKind.Birch => "birch", TreeKind.Apple => "apple", TreeKind.Orange => "orange", _ => "oak" };
+            string kind = t.Kind switch { TreeKind.Pine => "pine", TreeKind.Birch => "birch", TreeKind.Apple => "apple", TreeKind.Orange => "orange", TreeKind.Cactus => "cactus", _ => "oak" };
             int size = t.Kind == TreeKind.Oak ? (int)t.Size : math.min((int)t.Size, 2);
             return $"flora/{kind}_{SizeNames[size]}_{t.Variant % TreeShapes.Variants}";
         }
@@ -66,9 +66,16 @@ namespace Hearth.Client
                 if (stage == null) continue;
                 uint h = math.hash(c);
                 // Big enough to see from afar; swaying with the crown it hangs from.
-                Add(stage, Matrix4x4.TRS(new Vector3(c.x + 0.5f, c.y + 0.3f, c.z + 0.5f) + sway, Quaternion.Euler(0f, h % 360, 0f), Vector3.one * 1.5f));
+                Add(stage, Matrix4x4.TRS(new Vector3(c.x + 0.5f, c.y + 0.3f, c.z + 0.5f) + sway, Quaternion.Euler(0f, h % 360, 0f), Vector3.one * StageScale(block, h)));
             }
         }
+
+        /// <summary>Green fruit hangs small and swells as it ripens (each its own size, from the cell);
+        /// the ripe fruit is full size.</summary>
+        static float StageScale(ushort block, uint h) =>
+            block == BlockIds.FruitGreen ? 0.8f + (h >> 9 & 0xFF) / 255f * 0.4f
+            : block == BlockIds.FruitFlower ? 1.3f
+            : 1.5f;
 
         /// <summary>A tree's two halves: the wood still, the crown (and its fruit) slid by the wind.</summary>
         void AddTree(in TreeSite t, ref VoxelReader reader, bool allFruit)
@@ -79,6 +86,11 @@ namespace Hearth.Client
             Vector3 sway = Wind.CrownOffset(middle, 3f + (int)t.Size * 2.5f);
             Add(model + "_wood", m);
             Add(model + "_crown", Matrix4x4.Translate(sway) * m);
+            if (Highlight.Tree.HasValue && Highlight.Tree.Value.Equals(t.Base))
+            {
+                Highlight.Add(VoxArt.Mesh(model + "_wood"), m);
+                Highlight.Add(VoxArt.Mesh(model + "_crown"), Matrix4x4.Translate(sway) * m);
+            }
             if (t.BearsFruit) AddFruit(t, ref reader, sway, allFruit);
         }
 
@@ -133,8 +145,10 @@ namespace Hearth.Client
                         if (!reader.IsLoaded(s.Bush) || reader.Block(s.Bush) != BlockIds.Mushroom) continue;
                         if (ViewSlice.HidesThingAt(s.Bush.y) || !explored.IsCreated || !explored.Contains(Exploration.RegionOf(s.Bush))) continue;
                         uint hm = math.hash(s.Bush);
-                        Add($"flora/mushroom_{hm % 2}", Matrix4x4.TRS(new Vector3(s.Bush.x + 0.5f, s.Bush.y, s.Bush.z + 0.5f),
-                            Quaternion.Euler(0f, (hm >> 4) % 4 * 90f, 0f), Vector3.one * BushScale));
+                        Matrix4x4 clump = Matrix4x4.TRS(new Vector3(s.Bush.x + 0.5f, s.Bush.y, s.Bush.z + 0.5f),
+                            Quaternion.Euler(0f, (hm >> 4) % 4 * 90f, 0f), Vector3.one * BushScale);
+                        Add($"flora/mushroom_{hm % 2}", clump);
+                        if (Highlight.Bush.HasValue && Highlight.Bush.Value.Equals(s.Bush)) Highlight.Add(VoxArt.Mesh($"flora/mushroom_{hm % 2}"), clump);
                         continue;
                     }
                     if (s.IsBush)
@@ -145,7 +159,9 @@ namespace Hearth.Client
                         var bushAt = new Vector3(s.Bush.x + 0.5f, s.Bush.y + 0.1f, s.Bush.z + 0.5f);
                         // A bush, stiffer than the grass, leans half as far with the wind.
                         Quaternion bushLean = Quaternion.SlerpUnclamped(Quaternion.identity, Wind.Lean(bushAt), 0.5f);
-                        Add($"flora/bush_{hb % 2}", Matrix4x4.TRS(bushAt, bushLean * Quaternion.Euler(0f, (hb >> 4) % 4 * 90f, 0f), Vector3.one * BushScale));
+                        Matrix4x4 bushMatrix = Matrix4x4.TRS(bushAt, bushLean * Quaternion.Euler(0f, (hb >> 4) % 4 * 90f, 0f), Vector3.one * BushScale);
+                        Add($"flora/bush_{hb % 2}", bushMatrix);
+                        if (Highlight.Bush.HasValue && Highlight.Bush.Value.Equals(s.Bush)) Highlight.Add(VoxArt.Mesh($"flora/bush_{hb % 2}"), bushMatrix);
                         continue;
                     }
                     TreeSite t = s.Tree;

@@ -55,6 +55,9 @@ namespace Hearth.Voxels
         /// <summary>Most active cells processed in one step; the rest wait for the next step, so a
         /// big flood advances more slowly instead of stalling the frame.</summary>
         public int MaxCellsPerStep;
+        /// <summary>Share of every spring's flow lost to the dryness of the world (0: all of it runs;
+        /// 0.7: a drought's worst). Set by the weather.</summary>
+        public float SpringSlowdown;
 
         public static WaterSettings Default => new WaterSettings
         {

@@ -13,16 +13,22 @@ namespace Hearth.Village
         /// <summary>Share of freshness lost a day in an open pile.</summary>
         public static float PerDay(Item item) => item switch
         {
-            Item.Berries or Item.Apple or Item.Orange or Item.Mushroom or Item.Fish => 0.15f,
-            Item.RoastFish => 0.12f,
-            Item.Egg => 0.1f,
-            Item.Meat => 0.2f,
-            Item.Bread => 0.1f,
-            Item.Stew or Item.ApplePie => 0.12f,
-            Item.Carrot or Item.Turnip => 0.06f,
-            Item.Pumpkin => 0.04f,
+            // Raw food goes fast (as in Stonehearth); prepared food keeps much longer.
+            Item.Fish or Item.Meat or Item.BlindFish => 0.34f,
+            Item.Berries or Item.Mushroom => 0.25f,
+            Item.Apple or Item.Orange or Item.Egg => 0.2f,
+            Item.Carrot or Item.Turnip or Item.Corn => 0.1f,
+            Item.Pumpkin => 0.07f,
+            Item.RoastFish => 0.06f,
+            Item.Stew or Item.ApplePie => 0.05f,
+            Item.Bread => 0.04f,
+            // Milk goes off in two days wherever it is (only the ice box, H4-3, will keep it).
+            Item.Milk => HerdRules.MilkSpoilPerDay,
             _ => 0f,
         };
+
+        /// <summary>Chests, pots and mice change how fast it goes; milk goes in two days whatever.</summary>
+        static bool KeepsAnywhere(Item item) => item != Item.Milk;
 
         /// <summary>How fast food spoils with this many pots in the stockpiles (1 none, 0.5 with ten or more).</summary>
         public static float PotFactor(int pots) => Unity.Mathematics.math.max(0.5f, 1f - 0.05f * pots);
@@ -46,7 +52,7 @@ namespace Hearth.Village
                 {
                     if (em.GetComponentData<Stockpile>(p).Protected) continue;
                     int food = 0;
-                    foreach (StockpileSlot s in em.GetBuffer<StockpileSlot>(p)) if (PerDay(s.Item) > 0f) food += s.Count;
+                    foreach (StockpileSlot s in em.GetBuffer<StockpileSlot>(p)) if (s.Count > 0 && PerDay(s.Item) > 0f) food += s.Count;
                     if (food > most) { most = food; mice = p; }
                 }
                 // The potter's pots: food keeps longer, a little more for each pot (at most twice as long).
@@ -61,8 +67,8 @@ namespace Hearth.Village
                     {
                         StockpileSlot s = slots[i];
                         float rate = PerDay(s.Item);
-                        if (s.Count == 0 || rate <= 0f) continue;
-                        s.Spoil += rate * factor * days;
+                        if (s.Count <= 0 || rate <= 0f) continue;
+                        s.Spoil += rate * (KeepsAnywhere(s.Item) ? factor : 1f) * days;
                         if (s.Spoil >= 1f)
                         {
                             lost.TryGetValue(s.Item, out int n);

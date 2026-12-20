@@ -617,6 +617,19 @@ def tool(kind, metal=None):
         m.box(-1, -2, 8, 2, -2, 8, "BRONZE_DARK")              # a band
         m.box(0, 4, 8, 1, 5, 10, "BRONZE_DARK")                # the spout, up
         m.box(0, 6, 9, 1, 6, 10, "ASH")                        # a puff of smoke
+    elif kind == "sling":                                      # the slinger's: a leather pouch on two cords
+        _grip(m, -2, 1)
+        m.box(0, 0, 2, 1, 1, 9, "STRAW")                       # the cords, side by side
+        m.box(0, 2, 2, 1, 2, 9, "STRAW_SHADE")
+        m.box(-1, -1, 10, 2, 3, 12, "LEATHER")                 # the pouch
+        m.box(-1, -1, 11, 2, 3, 11, "LEATHER_SHADE")
+        m.box(0, 0, 13, 1, 1, 13, "STONE")                     # a stone in it
+    elif kind == "lute":                                       # the bard's: a round body, a long neck
+        _handle(m, -3, 4, "WOOD_DARK", "WOOD", "WOOD_DEEP")    # the neck, where the hand holds it
+        m.box(0, 0, -4, 1, 1, -4, "WOOD_DEEP")                 # the pegbox
+        _profile(m, {-2: (7, 11), -1: (6, 12), 0: (5, 13), 1: (5, 13), 2: (5, 13), 3: (6, 12), 4: (7, 11)}, "WOOD")
+        m.box(0, 0, 8, 1, 1, 10, "WOOD_DEEP")                  # the sound hole
+        m.box(0, 1, -3, 1, 1, 12, "CREAM_SHADE")               # the strings
     elif kind == "hammer":                                     # the smith's: iron head, square faces
         light, base, dark = metal or IRON_HEAD
         _handle(m, -3, 10)
@@ -639,7 +652,7 @@ def tool(kind, metal=None):
 
 OUTFITS = ["worker", "farmer", "carpenter", "cook", "miner", "woodcutter", "trader", "vest"]
 HATS = ["farmer", "miner", "woodcutter", "carpenter", "cook", "trader", "mayor"]
-TOOLS = ["axe", "pickaxe", "hoe", "saw", "ladle", "mallet", "rod", "crook", "snare", "sword", "bow", "spindle", "spatula", "smoker"]
+TOOLS = ["axe", "pickaxe", "hoe", "saw", "ladle", "mallet", "rod", "crook", "snare", "sword", "bow", "spindle", "spatula", "smoker", "sling", "lute"]
 
 
 def _carve(model, *solids):

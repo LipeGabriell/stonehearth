@@ -85,9 +85,39 @@ namespace Hearth.Voxels
         public const ushort FruitGreen = 39;
         /// <summary>Cave formations: stalactites, stalagmites and columns of pale calcite.</summary>
         public const ushort Dripstone = 40;
+        /// <summary>A loose stone lying on the ground (Stonehearth's): dug up, it gives stone whole.</summary>
+        public const ushort LooseStone = 41;
+        /// <summary>Straw thatch (ACE's): a roof or walls of bundled straw, from wheat.</summary>
+        public const ushort Thatch = 42;
+        /// <summary>Whitewashed plaster between dark beams: timber-framed walls (enxaimel).</summary>
+        public const ushort Plaster = 43;
+        // H4-1 · cavernas profundas.
+        /// <summary>Cristal: em aglomerados nos salões profundos; brilha; só a picareta de ferro o tira.</summary>
+        public const ushort Crystal = 44;
+        /// <summary>Cogumelo luminoso: junto da água dos lagos profundos; brilha; colhido como o comum.</summary>
+        public const ushort GlowMushroom = 45;
+        /// <summary>O ninho dos rastejantes (2 × 2): destruído a picareta, acaba a reposição.</summary>
+        public const ushort Nest = 46;
+        /// <summary>Tijolo antigo com musgo, das ruínas.</summary>
+        public const ushort MossyBrick = 47;
+        /// <summary>A porta de pedra selada de uma ruína (2 de altura): aberta a picareta, não volta.</summary>
+        public const ushort RuinDoor = 48;
+        /// <summary>A arca antiga de uma ruína: uma relíquia e talvez uma tábua.</summary>
+        public const ushort AncientChest = 49;
 
-        public const int Count = 41;
+        /// <summary>Trilha pisada (H2-2): terra batida, um tom mais claro que a terra; a grama que muito
+        /// passo gastou. Volta a ser grama sem uso.</summary>
+        public const ushort Trail = 50;
+        /// <summary>Tabuleiro de ponte (H2-2): tábuas por onde a carroça passa como em estrada.</summary>
+        public const ushort BridgeDeck = 51;
+        /// <summary>Estaca de ponte (H2-2): tora fincada do tabuleiro até o fundo.</summary>
+        public const ushort BridgePile = 52;
+
+        public const int Count = 53;
 
         public static bool IsOre(ushort block) => block >= Coal && block <= Silver;
+
+        /// <summary>H4-1: blocos que dão luz (cristal raio 3, cogumelo luminoso raio 2).</summary>
+        public static bool Glows(ushort block) => block == Crystal || block == GlowMushroom;
     }
 }

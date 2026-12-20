@@ -1,0 +1,425 @@
+using System.Collections.Generic;
+using Hearth.Voxels;
+using Hearth.Voxels.Construction;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Jobs;
+using Unity.Mathematics;
+
+namespace Hearth.Village
+{
+    /// <summary>Onde a carroça não passou (H2-2): o ponto alcançável mais perto e o que faltou ali.</summary>
+    public struct CartBarrier : IComponentData
+    {
+        public int3 Cell;
+        /// <summary>Falta ponte (água funda); senão falta rampa (desnível).</summary>
+        public bool Bridge;
+        public Entity Cart;
+        public double Since;
+    }
+
+    /// <summary>
+    /// A carroça na estrada (H2-2): o grupo dela anda no passo de cada trecho (estrada, trilha,
+    /// chão, rampa, vau), para e abre os degraus de 2 em terra, chega e estaciona.
+    /// </summary>
+    public partial class TravelSystem
+    {
+        /// <summary>
+        /// Manda uma carroça com quem a conduz (e quem mais vai junto) até um ponto, como um grupo
+        /// (BASE-2). A rota sai de onde a carroça está e é planejada em segundo plano pelo perfil da
+        /// carroça; sem rota, não parte e diz o que falta (CartBarrier).
+        /// </summary>
+        internal bool SendCart(IReadOnlyList<Entity> members, Entity cart, Entity owner, int3 to, string destination,
+            TravelErrand errand, out Entity group, out string why)
+        {
+            group = Entity.Null;
+            why = null;
+            if (members == null || members.Count == 0) { why = "sem condutor"; return false; }
+            foreach (Entity m in members)
+                if (!EntityManager.Exists(m) || EntityManager.HasComponent<OnJourney>(m)) { why = "já está em viagem"; return false; }
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            bool sent = SendNow(members, to, TravelFaction.Village, destination, errand, cart, owner, out group, out why);
+            if (!PlanAtOnce) WorstFrameMs = math.max(WorstFrameMs, clock.Elapsed.TotalMilliseconds);
+            return sent;
+        }
+
+        /// <summary>O bloco num ponto (carregado, editado ou gerado).</summary>
+        public ushort BlockAt(int3 at)
+        {
+            if (!CanPlan) return BlockIds.Air;
+            EntityManager.CompleteAllTrackedJobs();
+            return Surface().BlockOf(at);
+        }
+
+        /// <summary>O passo de carroça entre duas células (CartSurface.CartNone ... CartOpen), para testes e a ferramenta.</summary>
+        public int CartStepAt(int3 from, int3 to)
+        {
+            if (!CanPlan) return CartSurface.CartNone;
+            EntityManager.CompleteAllTrackedJobs();
+            return Surface().CartStep(from, to);
+        }
+
+        /// <summary>Uma rota de carroça (perfil H2-2, dois níveis), aqui e agora (testes e medidas).</summary>
+        public bool CartRouteNow(int3 from, int3 to, List<int3> route)
+        {
+            route.Clear();
+            if (!CanPlan) return false;
+            EntityManager.CompleteAllTrackedJobs();
+            using var cells = new NativeList<int3>(1024, Allocator.TempJob);
+            using var result = new NativeArray<int>(WalkPlanJob.Size, Allocator.TempJob);
+            new WalkPlanJob { Surface = Surface(), From = from, To = to, Cart = true, CartStepMs = CartStepMs(), Route = cells, Result = result }.Schedule().Complete();
+            if (result[WalkPlanJob.Found] == 0) return false;
+            for (int i = 0; i < cells.Length; i++) route.Add(cells[i]);
+            return true;
+        }
+
+        /// <summary>Segundos que a carroça leva numa rota (sem paradas de abrir degrau), pelo terreno de agora.</summary>
+        public float CartSeconds(List<int3> route, out int opens)
+        {
+            opens = 0;
+            if (!CanPlan || route.Count < 2) return 0f;
+            EntityManager.CompleteAllTrackedJobs();
+            CartSurface surface = Surface();
+            float seconds = 0f;
+            int last = route.Count - 1;
+            for (int i = 0; i < last; i++)
+            {
+                int kind = surface.CartStep(route[i], route[i + 1]);
+                if (kind == CartSurface.CartOpen) opens++;
+                if (kind == CartSurface.CartNone) kind = CartSurface.CartLevel;
+                seconds += Travel.StepLength(route[math.max(i - 1, 0)], route[i], route[i + 1], route[math.min(i + 2, last)]) * surface.CartSeconds(route[i], route[i + 1], kind);
+            }
+            return seconds;
+        }
+
+        void BoardCart(Entity g, Entity cart, Entity owner, Entity driver)
+        {
+            EntityManager em = EntityManager;
+            em.AddComponentData(g, new TravelCart { Cart = cart, Owner = owner, PaceDirty = true, Driver = driver });
+            em.AddBuffer<CartPace>(g);
+            Cart c = em.GetComponentData<Cart>(cart);
+            c.Group = g;
+            em.SetComponentData(cart, c);
+            if (em.HasComponent<CartArrived>(cart)) em.RemoveComponent<CartArrived>(cart);
+        }
+
+        /// <summary>Milissegundos do passo mais rápido que há no mundo (a estimativa da busca de carroça).</summary>
+        int CartStepMs() =>
+            RoadIndex.Has(EntityManager) ? (int)(1000f / CartRules.RoadSpeed)
+            : Trails.Any(EntityManager) ? (int)(1000f / CartRules.TrailSpeed)
+            : (int)(1000f / CartRules.NaturalSpeed);
+
+        /// <summary>Sem rota de carroça: o que faltou no ponto alcançável mais perto (a marca fica numa CartBarrier).</summary>
+        string NoCartWay(Entity g, in TravelGroup t, int3 nearest)
+        {
+            EntityManager em = EntityManager;
+            TravelCart tc = em.GetComponentData<TravelCart>(g);
+            bool bridge = false;
+            if (CanPlan)
+            {
+                EntityManager.CompleteAllTrackedJobs();
+                CartSurface surface = Surface();
+                // Água funda num vizinho do ponto, na direção do destino ou ao lado: falta ponte.
+                for (int d = 0; d < 4 && !bridge; d++)
+                {
+                    int2 xz = nearest.xz + (d == 0 ? new int2(1, 0) : d == 1 ? new int2(-1, 0) : d == 2 ? new int2(0, 1) : new int2(0, -1));
+                    int3 at = new int3(xz.x, nearest.y, xz.y);
+                    bridge = DeepWater(ref surface, at);
+                }
+            }
+            if (nearest.Equals(default)) nearest = t.From;
+            using (var q = em.CreateEntityQuery(typeof(CartBarrier)))
+            using (var old = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity b in old) if (em.GetComponentData<CartBarrier>(b).Cart == tc.Cart) em.DestroyEntity(b);
+            Entity e = em.CreateEntity(typeof(CartBarrier));
+            em.SetName(e, "CartBarrier");
+            em.SetComponentData(e, new CartBarrier { Cell = nearest, Bridge = bridge, Cart = tc.Cart, Since = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds });
+            return bridge ? "falta ponte" : "falta rampa";
+        }
+
+        static bool DeepWater(ref CartSurface surface, int3 at)
+        {
+            for (int dy = -2; dy <= 1; dy++)
+            {
+                int3 feet = at + new int3(0, dy, 0);
+                if (surface.Wet(feet) && surface.Wet(feet + new int3(0, 1, 0))) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Onde pôr a marca de "falta" no aviso (a última barreira desta carroça), ou o ponto dado.</summary>
+        int3 CartBarrierCell(Entity g, int3 fallback)
+        {
+            EntityManager em = EntityManager;
+            Entity cart = em.GetComponentData<TravelCart>(g).Cart;
+            using var q = em.CreateEntityQuery(typeof(CartBarrier));
+            using var all = q.ToComponentDataArray<CartBarrier>(Allocator.Temp);
+            foreach (CartBarrier b in all) if (b.Cart == cart) return b.Cell;
+            return fallback;
+        }
+
+        void PaceChanged(Entity g)
+        {
+            TravelCart tc = EntityManager.GetComponentData<TravelCart>(g);
+            tc.PaceDirty = true;
+            EntityManager.SetComponentData(g, tc);
+        }
+
+        /// <summary>O tempo de cada passo da rota, lido do terreno de agora.</summary>
+        void RefreshPace(Entity g)
+        {
+            EntityManager em = EntityManager;
+            if (!CanPlan) return;
+            EntityManager.CompleteAllTrackedJobs();
+            CartSurface surface = Surface();
+            DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
+            int last = route.Length - 1;
+            var pace = new NativeArray<CartPace>(math.max(0, last), Allocator.Temp);
+            for (int i = 0; i < last; i++)
+            {
+                int3 a = route[i].Cell, b = route[i + 1].Cell;
+                int kind = surface.CartStep(a, b);
+                if (kind == CartSurface.CartNone) kind = CartSurface.CartLevel; // um corte: Edits replaneja
+                float length = Travel.StepLength(route[math.max(i - 1, 0)].Cell, a, b, route[math.min(i + 2, last)].Cell);
+                pace[i] = new CartPace { Seconds = length * surface.CartSeconds(a, b, kind), Kind = (byte)kind };
+            }
+            DynamicBuffer<CartPace> buffer = em.GetBuffer<CartPace>(g);
+            buffer.Clear();
+            buffer.AddRange(pace);
+            pace.Dispose();
+            TravelCart tc = em.GetComponentData<TravelCart>(g);
+            tc.PaceDirty = false;
+            em.SetComponentData(g, tc);
+        }
+
+        /// <summary>
+        /// Ao longo da rota pelo tempo: cada passo no seu (CartPace), no passo da carroça (o boi a
+        /// 90%). Um degrau de 2 por abrir à frente: para no pé dele (Opening) até o condutor abrir.
+        /// </summary>
+        float AdvanceCart(Entity g, float progress, float dt)
+        {
+            EntityManager em = EntityManager;
+            TravelCart tc = em.GetComponentData<TravelCart>(g);
+            if (tc.PaceDirty || em.GetBuffer<CartPace>(g).Length != em.GetBuffer<TravelStep>(g).Length - 1) RefreshPace(g);
+            DynamicBuffer<CartPace> pace = em.GetBuffer<CartPace>(g);
+            int last = pace.Length;
+            float time = dt * Carts.PaceFactor(em, tc.Cart);
+            while (time > 0f && progress < last)
+            {
+                int i = (int)progress;
+                CartPace step = pace[i];
+                if (step.Kind == CartSurface.CartOpen && progress - i < 1e-4f)
+                {
+                    tc = em.GetComponentData<TravelCart>(g);
+                    tc.Opening = true;
+                    tc.Work = 0f;
+                    em.SetComponentData(g, tc);
+                    return i;
+                }
+                float seconds = math.max(1e-3f, step.Seconds);
+                float left = (i + 1 - progress) * seconds;
+                if (time < left) return progress + time / seconds;
+                time -= left;
+                progress = i + 1;
+            }
+            return math.min(progress, last);
+        }
+
+        bool CartHeld(Entity g, double now)
+        {
+            TravelCart tc = EntityManager.GetComponentData<TravelCart>(g);
+            return tc.Opening || now < tc.HoldUntil;
+        }
+
+        /// <summary>
+        /// O condutor rebaixa o degrau de 2 à frente (CartRules.OpenSeconds): o bloco sob a célula alta
+        /// sai, e o degrau vira dois passos de 1. A mudança fica no terreno (edição comum; em área não
+        /// carregada vai para Deltas). Se ali não dá mais para abrir, a rota é refeita.
+        /// </summary>
+        void Open(Entity g, ref TravelGroup t, float dt, double now)
+        {
+            EntityManager em = EntityManager;
+            TravelCart tc = em.GetComponentData<TravelCart>(g);
+            if (!tc.Opening) return;
+            bool someone = false;
+            foreach (TravelMember m in em.GetBuffer<TravelMember>(g))
+                if (m.Stage == TravelStage.OnRoad && !em.HasComponent<KnockedOut>(m.Member)) someone = true;
+            if (!someone) return;
+            tc.Work += dt;
+            em.SetComponentData(g, tc);
+            if (tc.Work < CartRules.OpenSeconds) return;
+            DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
+            int i = math.clamp((int)t.Progress, 0, route.Length - 2);
+            int3 a = route[i].Cell, b = route[i + 1].Cell;
+            tc.Opening = false;
+            tc.Work = 0f;
+            tc.PaceDirty = true;
+            em.SetComponentData(g, tc);
+            if (!CanPlan) return;
+            EntityManager.CompleteAllTrackedJobs();
+            CartSurface surface = Surface();
+            int kind = surface.CartStep(a, b);
+            if (kind == CartSurface.CartOpen)
+            {
+                bool up = b.y > a.y;
+                int3 high = up ? b : a;
+                VoxelWorldBootstrap.RequestEdit(em, high - new int3(0, 1, 0), BlockIds.Air);
+                route = em.GetBuffer<TravelStep>(g);
+                int k = up ? i + 1 : i;
+                route[k] = new TravelStep { Cell = high - new int3(0, 1, 0) };
+                return;
+            }
+            if (kind != CartSurface.CartNone) return; // aberto por outro, ou já passável
+            // Não dá mais para abrir (alguém construiu ali): outra rota, do último da fila.
+            if (_pending.ContainsKey(g)) return;
+            t.Replanning = true;
+            int tail = Tail(g, t);
+            Schedule(g, route[tail].Cell, t.To, t.Faction, tail);
+            if (PlanAtOnce) Finish(g, ref t, now);
+        }
+
+        /// <summary>A carroça fica onde o primeiro da fila está.</summary>
+        void PlaceCart(Entity g, in TravelGroup t)
+        {
+            EntityManager em = EntityManager;
+            TravelCart tc = em.GetComponentData<TravelCart>(g);
+            if (!em.Exists(tc.Cart)) return;
+            DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
+            Cart c = em.GetComponentData<Cart>(tc.Cart);
+            c.Cell = route[math.clamp((int)t.Progress, 0, route.Length - 1)].Cell;
+            em.SetComponentData(tc.Cart, c);
+        }
+
+        /// <summary>Os passos do grupo da vila na trilha (H2-2): cada um soma ao bloco pisado; a carroça, mais.</summary>
+        void Tread(Entity g, int before, int lead)
+        {
+            EntityManager em = EntityManager;
+            TrailSystem trails = World.GetExistingSystemManaged<TrailSystem>();
+            if (trails == null) return;
+            int people = 0;
+            foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) if (m.Stage == TravelStage.OnRoad && em.HasComponent<Villager>(m.Member)) people++;
+            int points = people * CartRules.TrailStep + (em.HasComponent<TravelCart>(g) ? CartRules.TrailCartStep : 0);
+            if (points <= 0) return;
+            DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
+            for (int i = math.max(before + 1, 0); i <= lead && i < route.Length; i++) trails.Step(route[i].Cell, points);
+        }
+
+        /// <summary>
+        /// Na ponta da rota: a entrega é paga e o grupo volta; a frente de obra trabalha ali.
+        /// Falso quando é a chegada comum (estaciona).
+        /// </summary>
+        bool CartThere(Entity g, ref TravelGroup t, float dt, double now, in VoxelWorldConfig config)
+        {
+            if (t.Homeward) return false;
+            EntityManager em = EntityManager;
+            TravelCart tc = em.GetComponentData<TravelCart>(g);
+            if (t.Errand == TravelErrand.Deliver)
+            {
+                Trade.Delivered(em, tc.Owner, tc.Cart, em.GetBuffer<TravelStep>(g));
+                TurnBack(g, ref t, "a vila", config);
+                return true;
+            }
+            if (t.Errand == TravelErrand.Works)
+            {
+                Crew(g, ref t, dt, now, config);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>A carroça chegou ao fim da rota: estaciona ali; a carga da entrega que voltou vai para o chão.</summary>
+        void CartHome(Entity g, in TravelGroup t, int3 cell)
+        {
+            EntityManager em = EntityManager;
+            TravelCart tc = em.GetComponentData<TravelCart>(g);
+            Entity cart = tc.Cart;
+            if (!em.Exists(cart) || !em.HasComponent<Cart>(cart)) return;
+            Cart c = em.GetComponentData<Cart>(cart);
+            c.Group = Entity.Null;
+            c.Cell = cell;
+            em.SetComponentData(cart, c);
+            UnyokeOx(cart);
+            if (t.Errand is TravelErrand.Deliver or TravelErrand.Works)
+            {
+                Carts.Unload(em, cart, cell);
+                if (t.Errand == TravelErrand.Deliver) Trade.CartBack(em, tc.Owner);
+                Carts.Release(em, cart);
+                return;
+            }
+            var arrived = new CartArrived { Cell = cell, There = !t.Homeward };
+            if (em.HasComponent<CartArrived>(cart)) em.SetComponentData(cart, arrived);
+            else em.AddComponentData(cart, arrived);
+        }
+
+        /// <summary>O grupo acabou sem chegar (rota não achada, condutor caído): a carroça para onde está, com a carga.</summary>
+        void CartStops(Entity g)
+        {
+            EntityManager em = EntityManager;
+            TravelCart tc = em.GetComponentData<TravelCart>(g);
+            Entity cart = tc.Cart;
+            if (!em.Exists(cart) || !em.HasComponent<Cart>(cart)) return;
+            Cart c = em.GetComponentData<Cart>(cart);
+            if (c.Group != g) return;
+            c.Group = Entity.Null;
+            em.SetComponentData(cart, c);
+            UnyokeOx(cart);
+            TravelGroup t = em.GetComponentData<TravelGroup>(g);
+            bool home = t.State == TravelState.Planning; // nem saiu
+            if (t.Errand == TravelErrand.Deliver && home)
+            {
+                Carts.Unload(em, cart, c.Cell);
+                Trade.CartBack(em, tc.Owner);
+                Carts.Release(em, cart);
+                return;
+            }
+            if (t.Errand == TravelErrand.Works && home)
+            {
+                Carts.Unload(em, cart, c.Cell);
+                Carts.Release(em, cart);
+                return;
+            }
+            var arrived = new CartArrived { Cell = c.Cell, There = false };
+            if (em.HasComponent<CartArrived>(cart)) em.SetComponentData(cart, arrived);
+            else em.AddComponentData(cart, arrived);
+        }
+
+        void UnyokeOx(Entity cart)
+        {
+            EntityManager em = EntityManager;
+            Cart c = em.GetComponentData<Cart>(cart);
+            if (c.Ox == Entity.Null || !em.Exists(c.Ox) || !em.HasComponent<Animal>(c.Ox)) return;
+            Animal ox = em.GetComponentData<Animal>(c.Ox);
+            ox.Yoke = Entity.Null; // volta ao cercado entre as viagens; continua ligado à carroça
+            em.SetComponentData(c.Ox, ox);
+        }
+
+        // ------------------------------------------------------------------ save
+
+        /// <summary>Quem a viagem da carroça serve, para o save: 1 vila vizinha, 2 posto (pelo nome).</summary>
+        internal static void OwnerOf(EntityManager em, Entity owner, out int kind, out string name)
+        {
+            kind = 0;
+            name = null;
+            if (owner == Entity.Null || !em.Exists(owner)) return;
+            if (em.HasComponent<Town>(owner)) { kind = 1; name = em.GetComponentData<Town>(owner).Name.ToString(); }
+            else if (em.HasComponent<Outpost>(owner)) { kind = 2; name = em.GetComponentData<Outpost>(owner).Name.ToString(); }
+        }
+
+        internal static Entity FindOwner(EntityManager em, int kind, string name)
+        {
+            if (kind == 1)
+            {
+                using var q = em.CreateEntityQuery(typeof(Town));
+                using var all = q.ToEntityArray(Allocator.Temp);
+                foreach (Entity e in all) if (em.GetComponentData<Town>(e).Name.ToString() == name) return e;
+            }
+            if (kind == 2)
+            {
+                using var q = em.CreateEntityQuery(typeof(Outpost));
+                using var all = q.ToEntityArray(Allocator.Temp);
+                foreach (Entity e in all) if (em.GetComponentData<Outpost>(e).Name.ToString() == name) return e;
+            }
+            return Entity.Null;
+        }
+    }
+}

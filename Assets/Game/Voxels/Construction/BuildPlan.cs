@@ -44,6 +44,17 @@ namespace Hearth.Voxels.Construction
         /// <summary>Wall voxels above the floor.</summary>
         public int WallHeight;
         public ushort Floor, Wall, Roof, Foundation;
+        /// <summary>Another material on one wall (1 +x, 2 +z, 3 -x; 0: the same as Wall, which is wall 0's).</summary>
+        public ushort Wall1, Wall2, Wall3;
+
+        /// <summary>The material of one wall (0 -z, 1 +x, 2 +z, 3 -x).</summary>
+        public ushort WallOf(int side) => side switch
+        {
+            1 when Wall1 != 0 => Wall1,
+            2 when Wall2 != 0 => Wall2,
+            3 when Wall3 != 0 => Wall3,
+            _ => Wall,
+        };
         public RoofStyle RoofStyle;
         /// <summary>Wall that gets the door: 0 = -z, 1 = +x, 2 = +z, 3 = -x; -1 for none.</summary>
         public int DoorSide;
@@ -116,6 +127,7 @@ namespace Hearth.Voxels.Construction
         NotLoaded,
         /// <summary>Part of the plan would float: no path of walls or columns down to the ground.</summary>
         Floating,
+        Occupied,
     }
 
     public struct PlanCheck
@@ -128,6 +140,7 @@ namespace Hearth.Voxels.Construction
         public override string ToString() => Problem switch
         {
             PlanProblem.None => "ok",
+            PlanProblem.Occupied => $"espaço ocupado em {FirstProblem}",
             PlanProblem.Empty => "planta vazia",
             PlanProblem.NotLoaded => $"{ProblemCount} voxels fora da área carregada (ex.: {FirstProblem})",
             _ => $"{ProblemCount} voxels flutuando, sem apoio até o chão (ex.: {FirstProblem})",
@@ -175,7 +188,7 @@ namespace Hearth.Voxels.Construction
                 {
                     var v = new int3(x, y, z);
                     bool opening = perimeter && IsOpening(spec, x, y, z);
-                    if ((!perimeter || opening || (open && y < top)) && world.IsStructural(v))
+                    if ((!perimeter || opening || (open && y < top)) && ConstructionApi.Diggable(world.Block(v)))
                         Add(plan, seen, v, BlockIds.Air, BuildStage.Foundation);
                 }
 
@@ -218,11 +231,25 @@ namespace Hearth.Voxels.Construction
                 bool open = IsOpenCell(spec, x, z);
                 for (int y = y0 + 1; y <= top; y++)
                     if (open ? y == top : !IsOpening(spec, x, y, z))
-                        Add(plan, seen, new int3(x, y, z), spec.Wall, BuildStage.Walls);
+                        Add(plan, seen, new int3(x, y, z), WallBlock(spec, x, y, z), BuildStage.Walls);
             }
 
             AddRoof(spec, top, plan, seen);
             seen.Dispose();
+        }
+
+        /// <summary>The block of a wall voxel: the wall's own, except timber framing (plaster), whose
+        /// corners, sill, top beam and every fourth post are dark wood.</summary>
+        static ushort WallBlock(in RoomSpec spec, int x, int y, int z)
+        {
+            int x0 = spec.Corner.x, z0 = spec.Corner.z, x1 = x0 + spec.Size.x - 1, z1 = z0 + spec.Size.y - 1;
+            int side = z == z0 ? 0 : z == z1 ? 2 : x == x1 ? 1 : 3;
+            ushort wall = spec.WallOf(side);
+            if (wall != BlockIds.Plaster) return wall;
+            bool corner = (x == x0 || x == x1) && (z == z0 || z == z1);
+            int along = z == z0 || z == z1 ? x - x0 : z - z0;
+            bool beam = y == spec.Corner.y + 1 || y == spec.Corner.y + spec.WallHeight || along % 4 == 0;
+            return corner || beam ? BlockIds.DarkWood : BlockIds.Plaster;
         }
 
         /// <summary>A roof alone (the roof tool), on whatever walls are under it.</summary>
@@ -445,7 +472,8 @@ namespace Hearth.Voxels.Construction
             int width = door ? DoorWidth : WindowWidth;
             int start = door ? along - DoorWidth / 2 : along;
             if (start < lo || start + width - 1 > hi) return false;
-            int bottom = door ? 1 : 2, top = door ? DoorHeight : 3;
+            int bottom = door ? 1 : math.clamp(wallVoxel.y - spec.Corner.y, 1, math.max(1, spec.WallHeight - 2));
+            int top = door ? DoorHeight : bottom + 1;
             if (top >= spec.WallHeight) return false;
             for (int a = start; a < start + width; a++)
             for (int h = bottom; h <= top; h++)
@@ -495,7 +523,11 @@ namespace Hearth.Voxels.Construction
         public static PlanCheck Check(NativeArray<PlannedVoxel> plan, ref VoxelReader world) => Check(plan, ref world, default);
 
         /// <summary>The check, also listing every voxel with a problem (when the list is given).</summary>
-        public static PlanCheck Check(NativeArray<PlannedVoxel> plan, ref VoxelReader world, NativeList<int3> problems)
+        public static PlanCheck Check(NativeArray<PlannedVoxel> plan, ref VoxelReader world, NativeList<int3> problems) => Check(plan, ref world, problems, default);
+
+        /// <summary>The check, with the voxels other plans will put up (blueprints and sites not
+        /// yet built) holding it up too: a roof can be drawn on walls still on paper.</summary>
+        public static PlanCheck Check(NativeArray<PlannedVoxel> plan, ref VoxelReader world, NativeList<int3> problems, NativeHashSet<int3> planned)
         {
             var check = new PlanCheck();
             if (plan.Length == 0)
@@ -532,7 +564,7 @@ namespace Hearth.Voxels.Construction
                 for (int d = 0; d < 6; d++)
                 {
                     int3 n = p.Voxel + VoxelMath.FaceDirections[d];
-                    if (!solid.Contains(n) && !cleared.Contains(n) && world.IsStructural(n))
+                    if (!solid.Contains(n) && !cleared.Contains(n) && (world.IsStructural(n) || planned.IsCreated && planned.Contains(n)))
                     {
                         if (reached.Add(p.Voxel)) queue.Enqueue(p.Voxel);
                         break;

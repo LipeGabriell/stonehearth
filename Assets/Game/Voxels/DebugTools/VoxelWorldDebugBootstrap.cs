@@ -73,7 +73,7 @@ namespace Hearth.Voxels.DebugTools
             }
 
             // Starting stock for the construction and machine sandbox.
-            Colony.SetStock(em, new ColonyStock { Plank = 400, Stone = 300, Log = 30, Grain = 30 });
+            Colony.SetStock(em, new ColonyStock { Stone = 300, Log = 130, Grain = 30 });
             Colony.SetClock(em, new ColonyClock { TimeScale = colonyTimeScale });
 
             var center = new int2(centerColumn.x, centerColumn.y);

@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Hearth.Village
 {
     /// <summary>
-    /// A new expedition (the Stonehearth's re-embark): a town at its highest title sends up to three
+    /// A new expedition (the Stonehearth's re-embark): a city sends up to three
     /// villagers and ten items to found a village elsewhere. The plan waits in a file beside the
     /// saves until the next new game, where the veterans are among the candidates (sure to come if
     /// picked) and the items are in the first stockpile.
@@ -18,7 +18,7 @@ namespace Hearth.Village
         public const int MostPeople = 3, MostItems = 10;
         public const string File = "expedicao.json";
 
-        [Serializable] public class Person { public string name; public uint look, face; public int trait, profession, experience; }
+        [Serializable] public class Person { public string name; public uint look, face; public int trait, lineage, merit, profession, experience; }
         [Serializable] public class Goods { public int item, count; }
         [Serializable] public class Plan
         {
@@ -28,7 +28,7 @@ namespace Hearth.Village
             public int ItemCount { get { int n = 0; foreach (Goods g in items) n += g.count; return n; } }
         }
 
-        public static bool CanSend(EntityManager em) => TownRanks.Of(em).Rank >= TownRanks.Top;
+        public static bool CanSend(EntityManager em) => TownRanks.Of(em).Rank >= TownRanks.City;
 
         /// <summary>A plan from chosen villagers and items (at most three people, ten items).</summary>
         public static Plan Make(EntityManager em, IList<Entity> people, IList<(Item item, int count)> items, string from)
@@ -41,6 +41,7 @@ namespace Hearth.Village
                 plan.people.Add(new Person
                 {
                     name = villager.Name.ToString(), look = villager.Look, face = villager.Face, trait = (int)villager.Trait,
+                    lineage = (int)villager.Lineage, merit = (int)villager.Merit,
                     profession = (int)villager.Profession, experience = villager.Experience,
                 });
             }
@@ -90,6 +91,7 @@ namespace Hearth.Village
                 list.Add(new ColonySetup.Candidate
                 {
                     Name = p.name, Look = p.look, Face = p.face, Trait = (Trait)p.trait,
+                    Lineage = (FamilyTrait)p.lineage, Merit = (VillagerMerit)p.merit,
                     Veteran = true, Profession = (Profession)p.profession, Experience = p.experience,
                 });
             return list;

@@ -25,6 +25,8 @@ namespace Hearth.Client
             public Vector3 At;
             public float Born;
             public bool Wanted;
+            /// <summary>A count under the icon (a dig's "12/40"), when it has one.</summary>
+            public Label Count;
         }
 
         readonly Dictionary<long, TaskMark> _marks = new Dictionary<long, TaskMark>();
@@ -33,7 +35,7 @@ namespace Hearth.Client
         readonly Dictionary<int3, Vector3> _markSpots = new Dictionary<int3, Vector3>();
         float _nextDigLook;
         /// <summary>The digs' marks, looked up a few times a second (a big dig has many blocks).</summary>
-        readonly List<(long key, Vector3 at, Item icon)> _digMarks = new List<(long, Vector3, Item)>();
+        readonly List<(long key, Vector3 at, Item icon, string count)> _digMarks = new List<(long, Vector3, Item, string)>();
 
         /// <summary>Farthest from the camera a mark shows, and most marks shown at once.</summary>
         const float MarkReach = 110f;
@@ -87,11 +89,11 @@ namespace Hearth.Client
                 _nextDigLook = now + 0.4f;
                 LookAtDigs(em);
             }
-            foreach ((long key, Vector3 at, Item icon) in _digMarks)
+            foreach ((long key, Vector3 at, Item icon, string count) in _digMarks)
             {
                 if (shown >= MostMarks) break;
                 if ((at - eye).sqrMagnitude > MarkReach * MarkReach || ViewSlice.HidesThingAt(at.y - 1.5f)) continue;
-                Mark(key, at, icon, now);
+                Mark(key, at, icon, now, count);
                 shown++;
             }
 
@@ -116,18 +118,31 @@ namespace Hearth.Client
             TaskMarksShown = _marks.Count;
         }
 
-        void Mark(long key, Vector3 at, Item icon, float now)
+        void Mark(long key, Vector3 at, Item icon, float now, string count = null)
         {
             if (!_marks.TryGetValue(key, out TaskMark m))
             {
-                var inside = Cozy.ItemIcon(icon, MarkIcon);
+                VisualElement inside = Cozy.ItemIcon(icon, MarkIcon);
                 inside.pickingMode = PickingMode.Ignore;
-                m = new TaskMark { Root = Frame(BalloonShape.Speech, BalloonInk, inside), Born = now };
+                Label counter = null;
+                if (count != null)
+                {
+                    // An icon with its count under it: "12/40".
+                    var box = new VisualElement { pickingMode = PickingMode.Ignore };
+                    box.style.alignItems = Align.Center;
+                    box.Add(inside);
+                    counter = Cozy.Txt(count, 11f, BalloonInk);
+                    counter.pickingMode = PickingMode.Ignore;
+                    box.Add(counter);
+                    inside = box;
+                }
+                m = new TaskMark { Root = Frame(BalloonShape.Speech, BalloonInk, inside), Born = now, Count = counter };
                 _tags.Insert(0, m.Root); // under the villagers' balloons
                 _marks[key] = m;
             }
             m.At = at;
             m.Wanted = true;
+            if (m.Count != null && count != null && m.Count.text != count) m.Count.text = count;
         }
 
         /// <summary>The digs: a pickaxe over the middle of the top of what is left of each, and one
@@ -157,13 +172,15 @@ namespace Hearth.Client
                     if (ores < 12 && BlockIds.IsOre(reader.Block(v)) && !reader.IsSolid(v + new int3(0, 1, 0))
                         && (!explored.IsCreated || explored.Contains(Exploration.RegionOf(v))))
                     {
-                        _digMarks.Add((MarkKey(v, 7), new Vector3(v.x + 0.5f, v.y + 1.7f, v.z + 0.5f), Item.Pickaxe));
+                        _digMarks.Add((MarkKey(v, 7), new Vector3(v.x + 0.5f, v.y + 1.7f, v.z + 0.5f), Item.Pickaxe, null));
                         ores++;
                     }
                 }
                 if (count == 0) continue;
                 float3 middle = sum / count;
-                _digMarks.Add((((long)e.Index << 8) ^ 0x5EL, new Vector3(middle.x + 0.5f, top + 2.2f, middle.z + 0.5f), Item.Pickaxe));
+                // The whole dig's count: blocks dug of all marked.
+                ConstructionSite s = em.GetComponentData<ConstructionSite>(e);
+                _digMarks.Add((((long)e.Index << 8) ^ 0x5EL, new Vector3(middle.x + 0.5f, top + 2.2f, middle.z + 0.5f), Item.Pickaxe, $"{s.Total - s.Remaining}/{s.Total}"));
             }
         }
     }

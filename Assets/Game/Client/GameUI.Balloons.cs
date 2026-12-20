@@ -108,7 +108,7 @@ namespace Hearth.Client
                 Vector3 head = HeadOf(body);
                 if (mind.Current != null && now >= mind.Current.Until) Drop(mind);
                 bool near = Vector3.Distance(eye, head) < BalloonReach && !ViewSlice.HidesThingAt(body.Position.y)
-                            && !em.HasComponent<Away>(v) && !em.HasComponent<Captive>(v);
+                            && !em.HasComponent<Away>(v) && !em.HasComponent<Captive>(v) && !em.HasComponent<Travelling>(v);
                 if (!near)
                 {
                     if (mind.Current != null) mind.Current.Root.style.display = DisplayStyle.None;

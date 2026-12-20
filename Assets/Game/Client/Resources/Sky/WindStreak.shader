@@ -35,6 +35,7 @@ Shader "Hearth/WindStreak"
             #pragma fragment Frag
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Assets/Game/Voxels/Shaders/HearthFog.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
             float4 _Color;
@@ -59,7 +60,7 @@ Shader "Hearth/WindStreak"
 
             // position: the corner of a unit box; uv: (which streak or mill, which square, which tip).
             struct Attributes { float4 positionOS : POSITION; float4 index : TEXCOORD0; };
-            struct Varyings { float4 positionCS : SV_POSITION; float alpha : TEXCOORD0; float fog : TEXCOORD1; };
+            struct Varyings { float4 positionCS : SV_POSITION; float alpha : TEXCOORD0; float3 positionWS : TEXCOORD1; };
 
             float Step8(float x) { return round(x * 8.0) / 8.0; }
             float3 Step8(float3 v) { return round(v * 8.0) / 8.0; }
@@ -128,14 +129,14 @@ Shader "Hearth/WindStreak"
                 float3 world = centre + v.positionOS.xyz * size;
                 o.positionCS = TransformWorldToHClip(world);
                 o.alpha = alpha;
-                o.fog = ComputeFogFactor(o.positionCS.z);
+                o.positionWS = world;
                 return o;
             }
 
             half4 Frag(Varyings i) : SV_Target
             {
                 clip(i.alpha - 0.01);
-                float3 c = MixFog(_Color.rgb, i.fog);
+                float3 c = HearthMixFog(_Color.rgb, i.positionWS, i.positionCS);
                 return half4(c, i.alpha);
             }
             ENDHLSL

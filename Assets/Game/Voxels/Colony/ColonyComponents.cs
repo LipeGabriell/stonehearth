@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Hearth.Voxels.Construction;
 using Unity.Collections;
 using Unity.Entities;
@@ -5,53 +6,65 @@ using Unity.Mathematics;
 
 namespace Hearth.Village
 {
-    /// <summary>Professions. Each specialised one is taken up with its tool.</summary>
+    /// <summary>Professions. Each specialised one is taken up with its tool. Values are saved.</summary>
     public enum Profession : byte
     {
         Worker = 0,
-        Woodcutter = 1,
-        Miner = 2,
-        Farmer = 3,
-        Carpenter = 4,
-        Cook = 5,
-        /// <summary>A specialisation of an experienced miner: works iron and copper at the forge and anvil.</summary>
-        Smith = 6,
-        /// <summary>An advanced trade: cuts stone into bricks at the mason's bench.</summary>
-        Mason = 7,
+        Farmer = 1,
+        Carpenter = 2,
+        Cook = 3,
+        /// <summary>Works iron and copper at the smelter, the forge and the anvil.</summary>
+        Smith = 4,
+        /// <summary>Cuts stone into bricks at the mason's bench and, once experienced, fires clay at the kiln.</summary>
+        Mason = 5,
         /// <summary>Fishes at the water's edge with a rod.</summary>
-        Fisher = 8,
+        Fisher = 6,
         /// <summary>Tends the pastures: shears, feeds and sees to the surplus.</summary>
-        Shepherd = 9,
-        /// <summary>Sets snares in the wild: catches animals alive (let go, or a pet); meat only if the player says so.</summary>
-        Trapper = 10,
+        Shepherd = 7,
+        /// <summary>Hunts and sets snares in the wild.</summary>
+        Trapper = 8,
         /// <summary>Defends the village with a sword.</summary>
-        Guard = 11,
-        /// <summary>Defends from a distance with a bow.</summary>
-        Archer = 12,
+        Guard = 9,
+        /// <summary>Defends from a distance with a bow; an expert trades up to a crossbow.</summary>
+        Archer = 10,
         /// <summary>Holds the line with a shield: hard to knock down.</summary>
-        Knight = 13,
+        Knight = 11,
         /// <summary>Gets the knocked-down back on their feet and tends the hurt.</summary>
-        Healer = 14,
-        /// <summary>Goes on journeys beyond the edge of the map and brings back what is out there.</summary>
-        Cartographer = 15,
-        /// <summary>Fires clay at the kiln: bricks, vases, pots that keep food.</summary>
-        Potter = 16,
+        Healer = 12,
+        /// <summary>Goes on journeys and brings back what is out there.</summary>
+        Cartographer = 13,
         /// <summary>Weaves flax and wool into cloth at the loom.</summary>
-        Weaver = 17,
-        /// <summary>A hidden trade (found by foraging): tends the hives, gathering half again as much.</summary>
-        Beekeeper = 18,
+        Weaver = 14,
+        /// <summary>Plays the lute where the villagers gather.</summary>
+        Bard = 15,
+        // H2-6: o Fundeiro (16) deixou de ser ofício: a funda é arma de milícia (MilitiaRules).
+        /// <summary>Tans the trapper's hides into leather.</summary>
+        Tanner = 16,
+        /// <summary>H2-6: o Engenheiro monta, conserta e desmonta as máquinas de cerco, faz a carroça
+        /// e ensina quem as opera (EngineerRules).</summary>
+        Engineer = 17,
+        /// <summary>H4-2: faz poções na bancada de alquimia (só depois da tábua do alambique).</summary>
+        Alchemist = 18,
     }
 
     public static class Professions
     {
         public const int Count = 19;
-        public static bool Selectable(Profession p) => p != Profession.Woodcutter && p != Profession.Miner;
+        public static bool Selectable(Profession p) => true;
 
         public static bool Fights(Profession p) => p == Profession.Guard || p == Profession.Archer || p == Profession.Knight;
 
+        /// <summary>The better weapon a fighter trades up to when one is in stock: the guard's iron
+        /// sword, the expert archer's crossbow. Held in Villager.IronSword.</summary>
+        public static bool BetterWeapon(Profession p, int experience, out Item weapon)
+        {
+            weapon = p == Profession.Guard ? Item.Sword : Item.Crossbow;
+            return p == Profession.Guard || (p == Profession.Archer && Level(experience) >= 2);
+        }
+
+
         public static string Name(Profession p) => p switch
         {
-            Profession.Woodcutter or Profession.Miner => "Trabalhador",
             Profession.Farmer => "Fazendeiro",
             Profession.Carpenter => "Carpinteiro",
             Profession.Cook => "Cozinheiro",
@@ -65,9 +78,11 @@ namespace Hearth.Village
             Profession.Knight => "Cavaleiro",
             Profession.Healer => "Curandeiro",
             Profession.Cartographer => "Cartógrafo",
-            Profession.Potter => "Oleiro",
             Profession.Weaver => "Tecelão",
-            Profession.Beekeeper => "Apicultor",
+            Profession.Bard => "Bardo",
+            Profession.Tanner => "Curtidor",
+            Profession.Engineer => "Engenheiro",
+            Profession.Alchemist => "Alquimista",
             _ => "Trabalhador",
         };
 
@@ -78,24 +93,37 @@ namespace Hearth.Village
         /// farmer, the shepherd from an experienced trapper, the archer from an experienced guard,
         /// the knight from an expert guard and the potter from an expert mason. Ours that
         /// Stonehearth lacks hang where they fit: the fisher from the worker, the cartographer from
-        /// the trapper, the beekeeper from the farmer. One the villager already worked in is open again.
+        /// the trapper, the beekeeper from the farmer, and the bard from the worker. Some
+        /// trades have a second way in (AltParent): the cook from the fisher as well as the farmer.
+        /// One the villager already worked in is open again.
         /// </summary>
         public static Profession Parent(Profession p) => p switch
         {
             Profession.Cook => Profession.Farmer,
-            Profession.Beekeeper => Profession.Farmer,
             Profession.Shepherd => Profession.Trapper,
             Profession.Cartographer => Profession.Trapper,
+            Profession.Tanner => Profession.Trapper,
+            Profession.Engineer => Profession.Carpenter,
             Profession.Archer => Profession.Guard,
             Profession.Knight => Profession.Guard,
-            Profession.Potter => Profession.Mason,
             _ => Profession.Worker,
         };
+
+        /// <summary>A second trade that also leads to this one (at the same level as Parent); false for none.</summary>
+        public static bool AltParent(Profession p, out Profession alt)
+        {
+            alt = p switch
+            {
+                Profession.Cook => Profession.Fisher,
+                _ => Profession.Worker,
+            };
+            return alt != Profession.Worker;
+        }
 
         /// <summary>The level (Level: 1 experienced, 2 expert) the parent trade must reach first; 0 for none.</summary>
         public static int ParentLevel(Profession p) => p switch
         {
-            Profession.Knight or Profession.Potter => 2,
+            Profession.Knight => 2,
             _ => Parent(p) == Profession.Worker ? 0 : 1,
         };
 
@@ -103,29 +131,54 @@ namespace Hearth.Village
         public static int ExperienceIn(Profession p, in Villager v, in TradeExperience kept) =>
             v.Profession == p ? v.Experience : kept.Get(p);
 
-        /// <summary>Why a villager cannot take up a trade now (null when they can).</summary>
-        public static string Requirement(Profession p, in Villager v, in TradeExperience kept, bool masonsBench)
+        /// <summary>
+        /// The trades on the way from the worker to this one, both included. Where two trades lead
+        /// to the same one, the way goes through the one this villager is further along in.
+        /// </summary>
+        public static List<Profession> PathTo(Profession p, in Villager v, in TradeExperience kept)
         {
-            if (p == Profession.Mason && !masonsBench) return "precisa de uma bancada do artesão de pedra na vila";
+            var path = new List<Profession> { p };
+            while (p != Profession.Worker)
+            {
+                Profession parent = Parent(p);
+                if (AltParent(p, out Profession alt) && v.Profession != parent
+                    && (v.Profession == alt || ExperienceIn(alt, v, kept) > ExperienceIn(parent, v, kept)))
+                    parent = alt;
+                path.Add(parent);
+                p = parent;
+            }
+            path.Reverse();
+            return path;
+        }
+
+        /// <summary>Why a villager cannot take up a trade now (null when they can).</summary>
+        public static string Requirement(Profession p, in Villager v, in TradeExperience kept)
+        {
             if (ExperienceIn(p, v, kept) > 0) return null; // done it before: they can go back to it
             int level = ParentLevel(p);
             if (level > 0)
             {
                 Profession parent = Parent(p);
-                if (Level(ExperienceIn(parent, v, kept)) < level)
-                    return $"precisa ser {Name(parent).ToLowerInvariant()} {LevelName(level == 2 ? 600 : 200)} antes";
+                bool hasAlt = AltParent(p, out Profession alt);
+                if (Level(ExperienceIn(parent, v, kept)) < level && (!hasAlt || Level(ExperienceIn(alt, v, kept)) < level))
+                {
+                    string who = hasAlt ? $"{Name(parent).ToLowerInvariant()} ou {Name(alt).ToLowerInvariant()}" : Name(parent).ToLowerInvariant();
+                    return $"precisa ser {who} {LevelName(level == 2 ? 600 : 200)} antes";
+                }
             }
             return null;
         }
 
-        /// <summary>The iron version of a trade's tool (works faster), if there is one.</summary>
-        public static bool IronTool(Profession p, out Item tool)
+        /// <summary>The iron tool for a shared job, independent of the villager's profession.</summary>
+        public static bool IronTool(WorkKind work, out Item tool)
         {
-            tool = p switch
+            tool = work switch
             {
+                WorkKind.Mine => Item.IronPickaxe,
+                WorkKind.Chop => Item.IronAxe,
                 _ => default,
             };
-            return false;
+            return work is WorkKind.Mine or WorkKind.Chop;
         }
 
         /// <summary>How much faster an iron tool works.</summary>
@@ -144,14 +197,16 @@ namespace Hearth.Village
                 Profession.Fisher => Item.FishingRod,
                 Profession.Shepherd => Item.Crook,
                 Profession.Trapper => Item.Snare,
-                Profession.Guard => Item.Sword,
+                Profession.Guard => Item.WoodenSword,
                 Profession.Archer => Item.Bow,
                 Profession.Knight => Item.Shield,
                 Profession.Healer => Item.Bandage,
                 Profession.Cartographer => Item.Compass,
-                Profession.Potter => Item.Spatula,
                 Profession.Weaver => Item.Spindle,
-                Profession.Beekeeper => Item.Smoker,
+                Profession.Bard => Item.Lute,
+                Profession.Tanner => Item.TanningKnife,
+                Profession.Engineer => Item.EngineerSquare,
+                Profession.Alchemist => Item.Mortar,
                 _ => default,
             };
             return p != Profession.Worker && Selectable(p);
@@ -159,8 +214,6 @@ namespace Hearth.Village
 
         public static UnityEngine.Color32 Shirt(Profession p) => p switch
         {
-            Profession.Woodcutter => new UnityEngine.Color32(184, 78, 64, 255),
-            Profession.Miner => new UnityEngine.Color32(94, 112, 140, 255),
             Profession.Farmer => new UnityEngine.Color32(120, 152, 84, 255),
             Profession.Carpenter => new UnityEngine.Color32(190, 140, 70, 255),
             Profession.Cook => new UnityEngine.Color32(236, 228, 210, 255),
@@ -174,16 +227,19 @@ namespace Hearth.Village
             Profession.Knight => new UnityEngine.Color32(120, 128, 150, 255),
             Profession.Healer => new UnityEngine.Color32(236, 230, 214, 255),
             Profession.Cartographer => new UnityEngine.Color32(128, 104, 150, 255),
-            Profession.Potter => new UnityEngine.Color32(178, 112, 84, 255),
             Profession.Weaver => new UnityEngine.Color32(150, 120, 170, 255),
-            Profession.Beekeeper => new UnityEngine.Color32(230, 186, 92, 255),
+            Profession.Bard => new UnityEngine.Color32(176, 72, 108, 255),
+            Profession.Tanner => new UnityEngine.Color32(122, 86, 56, 255),
+            Profession.Engineer => new UnityEngine.Color32(112, 100, 90, 255),
+            Profession.Alchemist => new UnityEngine.Color32(92, 120, 150, 255),
             _ => new UnityEngine.Color32(176, 150, 112, 255),
         };
 
         /// <summary>Experience bands: beginner, experienced, expert.</summary>
         // Leveling takes about ten times as much work: XP is earned repeatedly while a job runs,
         // so the old 20/60 thresholds let a miner master the trade after only a few blocks.
-        public static int Level(int experience) => experience >= 600 ? 2 : experience >= 200 ? 1 : 0;
+        public const int ExperiencedAt = 200, ExpertAt = 600;
+        public static int Level(int experience) => experience >= ExpertAt ? 2 : experience >= ExperiencedAt ? 1 : 0;
 
         public static string LevelName(int experience) => Level(experience) switch
         {
@@ -224,6 +280,7 @@ namespace Hearth.Village
         /// Needs, growing, raids and deadlines count in days; work and walking in seconds, so a
         /// longer day gets more done.</summary>
         public const float DayLength = 1440f;
+        public const float DefaultCalendarRate = 2f;
         public const float NightStarts = 21f;
         public const float NightEnds = 6f;
 
@@ -303,13 +360,21 @@ namespace Hearth.Village
 
         /// <summary>Items 64 to 127 it takes (with Allowed; both 0 takes everything).</summary>
         public ulong Allowed2;
+        /// <summary>Itens de 128 a 191 (H4-2: as poções passaram de 127). Os três 0: aceita tudo.</summary>
+        public ulong Allowed3;
 
-        public bool Accepts(Item item) => (Allowed == 0 && Allowed2 == 0)
-            || ((int)item < 64 ? (Allowed & (1ul << (int)item)) != 0 : (int)item < 128 && (Allowed2 & (1ul << ((int)item - 64))) != 0);
+        public bool TakesAll => Allowed == 0 && Allowed2 == 0 && Allowed3 == 0;
+
+        public bool Accepts(Item item) => TakesAll
+            || ((int)item < 64 ? (Allowed & (1ul << (int)item)) != 0
+                : (int)item < 128 ? (Allowed2 & (1ul << ((int)item - 64))) != 0
+                : (int)item < 192 && (Allowed3 & (1ul << ((int)item - 128))) != 0);
 
         public static ulong Bit(Item item) => (int)item < 64 ? 1ul << (int)item : 0ul;
 
         public int3 SlotCell(int slot) => new int3(Min.x + slot % Size.x, Min.y, Min.z + slot / Size.x);
+
+        public int SlotAt(int3 cell) => cell.x - Min.x + (cell.z - Min.z) * Size.x;
 
         public bool Contains(int3 cell) =>
             cell.y == Min.y && cell.x >= Min.x && cell.z >= Min.z && cell.x < Min.x + Size.x && cell.z < Min.z + Size.y;
@@ -324,6 +389,11 @@ namespace Hearth.Village
         public float UnitCost;
         /// <summary>How far gone the food in it is, 0 (fresh) to 1 (spoiled: it goes). Mixed in by count.</summary>
         public float Spoil;
+
+        /// <summary>A cell of the rectangle that is no part of the stockpile (see Zones): its Count is
+        /// negative, so it is neither empty nor holding anything.</summary>
+        public static StockpileSlot NoCell => new StockpileSlot { Count = -1 };
+        public bool Outside => Count < 0;
     }
 
     /// <summary>Items lying on the ground (dropped by work, or by a villager), waiting to be hauled.</summary>
@@ -333,9 +403,11 @@ namespace Hearth.Village
     {
         public int Used;
         public int Capacity;
-        public ulong FullFor;
+        public ulong FullFor, FullFor2, FullFor3;
 
-        public bool IsFullFor(Item item) => (int)item < 64 && (FullFor & (1ul << (int)item)) != 0;
+        public bool IsFullFor(Item item) => (int)item < 64 ? (FullFor & (1ul << (int)item)) != 0
+            : (int)item < 128 ? (FullFor2 & (1ul << ((int)item - 64))) != 0
+            : (int)item < 192 && (FullFor3 & (1ul << ((int)item - 128))) != 0;
     }
 
     public struct GroundItem : IComponentData
@@ -346,6 +418,51 @@ namespace Hearth.Village
         public Entity ReservedBy;
         /// <summary>How far gone food lying here is (as in a stockpile slot).</summary>
         public float Spoil;
+    }
+
+    /// <summary>The herbalist's gathering ground (a dragged area): there first for herbs.</summary>
+    public struct HerbArea : IComponentData
+    {
+        public int3 Min, Max;
+    }
+
+    /// <summary>An item on the ground the player asked to have put away first.</summary>
+    public struct HaulFirst : IComponentData { }
+
+    public struct WorkFirst : IComponentData { }
+
+    public static class WorkPriority
+    {
+        public static bool Mark(EntityManager em, Entity target, bool urgent = true)
+        {
+            if (!em.Exists(target)) return false;
+            if (em.HasComponent<GroundItem>(target))
+            {
+                if (!urgent) em.RemoveComponent<HaulFirst>(target);
+                else if (!em.HasComponent<HaulFirst>(target)) em.AddComponent<HaulFirst>(target);
+            }
+            else
+            {
+                if (!urgent) em.RemoveComponent<WorkFirst>(target);
+                else if (!em.HasComponent<WorkFirst>(target)) em.AddComponent<WorkFirst>(target);
+            }
+            if (urgent) em.World.GetExistingSystemManaged<VillagerSystem>()?.RequestRecheck();
+            return true;
+        }
+
+        public static int CollectArea(EntityManager em, int2 min, int2 max)
+        {
+            using var q = em.CreateEntityQuery(typeof(GroundItem));
+            using var items = q.ToEntityArray(Allocator.Temp);
+            int count = 0;
+            foreach (Entity e in items)
+            {
+                var item = em.GetComponentData<GroundItem>(e);
+                if (item.Count <= 0 || math.any(item.Cell.xz < min) || math.any(item.Cell.xz > max)) continue;
+                if (!em.HasComponent<HaulFirst>(e) && Mark(em, e)) count++;
+            }
+            return count;
+        }
     }
 
     /// <summary>The colony's coins, for trade. Abstract: coins are not hauled.</summary>
@@ -369,6 +486,8 @@ namespace Hearth.Village
         public HarvestKind Kind;
         /// <summary>The trunk's lowest log, or the bush voxel.</summary>
         public int3 Voxel;
+        /// <summary>Asked for now (a window's "já"): before any other order.</summary>
+        public bool Urgent;
     }
 
     /// <summary>A field: tilled, planted and harvested by farmers. Cells are its voxels of ground.</summary>
@@ -379,6 +498,8 @@ namespace Hearth.Village
         public int2 Size;
         /// <summary>What this field grows (wheat by default), or fallow.</summary>
         public Crop Crop;
+        /// <summary>H4-2: o jogador marcou para adubar; o lavrador aplica o adubo alquímico.</summary>
+        public bool FertilizeMarked;
 
         public int3 Ground(int index) => new int3(Min.x + index % Size.x, Min.y, Min.z + index / Size.x);
     }
@@ -406,7 +527,7 @@ namespace Hearth.Village
 
         public static Hearth.Voxels.Construction.Item Yield(Crop c, out int count)
         {
-            count = c switch { Crop.Pumpkin => 1, Crop.Corn => 3, Crop.Wheat => Farming.GrainPerCell, _ => 2 };
+            count = c switch { Crop.Wheat => Farming.GrainPerCell, _ => 1 };
             return c switch
             {
                 Crop.Carrot => Hearth.Voxels.Construction.Item.Carrot,
@@ -454,6 +575,8 @@ namespace Hearth.Village
         Tilled,
         Growing,
         Ripe,
+        /// <summary>A cell of the rectangle that is no part of the field (see Zones).</summary>
+        Outside,
     }
 
     [InternalBufferCapacity(0)]
@@ -462,6 +585,10 @@ namespace Hearth.Village
         public CropStage Stage;
         /// <summary>0..1 while growing.</summary>
         public float Growth;
+        public float WaterDays;
+        public bool NeedsWater;
+        /// <summary>H4-2: adubo alquímico; a próxima colheita daqui cresce 50% mais rápido.</summary>
+        public bool Fertilized;
     }
 
     /// <summary>Farming numbers.</summary>
@@ -469,7 +596,7 @@ namespace Hearth.Village
     {
         /// <summary>Days from planting to harvest.</summary>
         public const float DaysToGrow = 1.25f;
-        public const int GrainPerCell = 2;
+        public const int GrainPerCell = 1;
     }
 
     /// <summary>Where the village's settlers came from.</summary>
@@ -532,12 +659,57 @@ namespace Hearth.Village
     {
         /// <summary>The campfire beside the banner (its centre, on the ground).</summary>
         public static float3 Campfire(int3 banner) => new float3(banner.x - 2.5f, banner.y, banner.z + 3.5f);
+
+        /// <summary>The village's campfire: where the player moved it, else beside the banner.</summary>
+        public static float3 Campfire(EntityManager em)
+        {
+            using (var q = em.CreateEntityQuery(typeof(ColonyCampfire)))
+                if (!q.IsEmpty) return q.GetSingleton<ColonyCampfire>().At;
+            using (var q = em.CreateEntityQuery(typeof(ColonyBanner)))
+                return q.IsEmpty ? float3.zero : Campfire(q.GetSingleton<ColonyBanner>().Cell);
+        }
+    }
+
+    /// <summary>The campfire moved by the player, on its own (no longer beside the banner).</summary>
+    public struct ColonyCampfire : IComponentData
+    {
+        public float3 At;
     }
 
     /// <summary>Where the colony's banner stands: traders and new arrivals walk here.</summary>
     public struct ColonyBanner : IComponentData
     {
         public int3 Cell;
+    }
+
+    /// <summary>The village's name, chosen by the player when the banner goes in (Stonehearth's
+    /// "name your town"), shown at the top left.</summary>
+    public struct VillageName : IComponentData
+    {
+        public FixedString64Bytes Name;
+
+        static readonly string[] Suggestions =
+            { "Recanto do Vale", "Pedra Mansa", "Riacho Verde", "Bosque Alto", "Vila Serena", "Campo do Sol", "Ninho das Colinas", "Lareira Nova" };
+
+        /// <summary>A name to start with, from the world's seed.</summary>
+        public static string Suggest(uint seed) => Suggestions[seed % (uint)Suggestions.Length];
+
+        public static string Of(EntityManager em)
+        {
+            Entity colony = Hearth.Voxels.Construction.Colony.Ensure(em);
+            return em.HasComponent<VillageName>(colony) ? em.GetComponentData<VillageName>(colony).Name.ToString() : "";
+        }
+
+        public static void Set(EntityManager em, string name)
+        {
+            Entity colony = Hearth.Voxels.Construction.Colony.Ensure(em);
+            var value = new VillageName();
+            string trimmed = (name ?? "").Trim();
+            if (trimmed.Length > 30) trimmed = trimmed.Substring(0, 30);
+            value.Name = trimmed;
+            if (em.HasComponent<VillageName>(colony)) em.SetComponentData(colony, value);
+            else em.AddComponentData(colony, value);
+        }
     }
 
     /// <summary>What a log message is about: each kind has its own colour and icon, and the
@@ -585,6 +757,7 @@ namespace Hearth.Village
         public double Time;
         public MessageKind Kind;
         public bool HasAt;
+        public bool PauseOnArrival;
         public int3 At;
         /// <summary>Villager.Id of who it is about; 0 for nobody (ids are saved, entities are not).</summary>
         public int Who;
@@ -593,6 +766,17 @@ namespace Hearth.Village
     public static class ColonyLog
     {
         public const int Capacity = 40;
+
+        public static void Attack(EntityManager em, string text, int3 at, Entity victim = default)
+        {
+            Post(em, text, MessageKind.Danger, at, victim);
+            using var q = em.CreateEntityQuery(typeof(ColonyMessage));
+            if (q.IsEmpty) return;
+            var log = em.GetBuffer<ColonyMessage>(q.GetSingletonEntity());
+            var msg = log[log.Length - 1];
+            msg.PauseOnArrival = true;
+            log[log.Length - 1] = msg;
+        }
 
         public static void Post(EntityManager em, string text) => Post(em, text, MessageKind.Info);
 

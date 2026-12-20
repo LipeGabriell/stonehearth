@@ -13,6 +13,8 @@ namespace Hearth.Voxels
         /// <summary>Fruit trees: apples and oranges hang on them to pick.</summary>
         Apple = 4,
         Orange = 5,
+        /// <summary>The desert's: a green column, arms on the bigger ones (Flora.CactusChance).</summary>
+        Cactus = 6,
     }
 
     /// <summary>How big a tree grew: bigger trees have thicker trunks and give more wood.</summary>
@@ -42,7 +44,7 @@ namespace Hearth.Voxels
         public int Trunk => Flora.TrunkOf(Kind, Size);
         public bool BearsFruit => Kind == TreeKind.Apple || Kind == TreeKind.Orange;
         /// <summary>Logs it gives when felled.</summary>
-        public int Logs => Size switch { TreeSize.Small => 2, TreeSize.Medium => 5, TreeSize.Large => 10, _ => 20 };
+        public int Logs => Size switch { TreeSize.Small => 1, TreeSize.Medium => 2, TreeSize.Large => 3, _ => 4 };
     }
 
     /// <summary>
@@ -54,6 +56,8 @@ namespace Hearth.Voxels
     public static class Flora
     {
         public const int Grid = 5;
+        /// <summary>Share of the desert's grid cells that grow a cactus.</summary>
+        public const float CactusChance = 0.12f;
         /// <summary>Farthest a crown reaches sideways from its trunk's base column (an ancient oak's).</summary>
         public const int CrownRadius = TreeShapes.MaxReach > 6 ? TreeShapes.MaxReach : 6;
         /// <summary>Tallest tree, ground to top leaf.</summary>
@@ -319,13 +323,17 @@ namespace Hearth.Voxels
         {
             tree = default;
             Roll roll = RollCell(cell, ctx);
-            if (!roll.Grows) return false;
             uint h = roll.H, s = roll.S;
+            // Cacti grow where trees do not (the desert): a cell that grows no tree may still
+            // grow one, so only those few cells look at the ground here.
+            bool maybeCactus = Unit(h >> 8) < CactusChance;
+            if (!roll.Grows && !maybeCactus) return false;
             int2 p = roll.P;
             float forest = roll.Forest;
 
             TerrainColumn column = TerrainGenerator.Column(p.x, p.y, ctx);
-            if (column.HasWater || column.Rocky || column.Biome == Biome.Desert) return false;
+            bool desert = column.Biome == Biome.Desert;
+            if (column.HasWater || column.Rocky || (desert ? !maybeCactus : !roll.Grows)) return false;
             // Flat ground around the trunk: no trees hanging over cliff edges or in river banks.
             for (int d = 0; d < 4; d++)
             {
@@ -342,11 +350,12 @@ namespace Hearth.Voxels
             int stand = StandKind(p, ctx);
             if (column.Surface >= TerrainGenerator.MountainBase && stand == 0 && species < 0.4f) stand = 1;
             if (Unit(h >> 12) < 0.18f) stand = (stand + 1 + (int)(species * 2f)) % 3; // a stranger in the stand
-            TreeKind kind = column.Biome == Biome.Cold ? TreeKind.Pine
+            TreeKind kind = desert ? TreeKind.Cactus
+                : column.Biome == Biome.Cold ? TreeKind.Pine
                 : riverside ? (species > 0.55f ? TreeKind.Birch : TreeKind.Oak)
                 : forest < 0.3f && species < 0.3f ? (species < 0.15f ? TreeKind.Apple : TreeKind.Orange)
                 : stand == 1 ? TreeKind.Pine : stand == 2 ? TreeKind.Birch : TreeKind.Oak;
-            TreeSize size = roll.Size;
+            TreeSize size = desert ? (TreeSize)((s >> 20) % 3u) : roll.Size;
             if (kind != TreeKind.Oak && size == TreeSize.Ancient) size = TreeSize.Large; // only oaks grow ancient
             byte variant = (byte)((s >> 24) % TreeShapes.Variants);
             byte turn = (byte)(math.hash(new int2((int)h, 0x7A11)) & 3);
@@ -402,15 +411,16 @@ namespace Hearth.Voxels
         {
             voxel = default;
             uint h = Hash(cell, ctx, 2);
-            if (Unit(h) >= 0.29f) return false;
+            if (Unit(h) >= 0.15f) return false;
             int2 p = cell * Grid + new int2((int)((h >> 8) % Grid), (int)((h >> 16) % Grid));
             TerrainColumn column = TerrainGenerator.Column(p.x, p.y, ctx);
             if (column.HasWater || column.Rocky || column.Biome != Biome.Temperate || column.Boulder || column.Beach) return false;
             // Bushes crowd the riverside and the woods' edge (the shrub belt between wood and meadow);
             // few in the woods' shade, some out in the open.
             float forest = ForestAt(p, ctx);
-            float belt = forest > -0.12f && forest < 0.3f ? 0.12f : forest >= 0.3f ? -0.04f : 0f;
-            if (Unit(h) >= 0.07f + belt + 0.2f * column.Riparian / 255f) return false;
+            // (About half as many as before: berries are a help in the first days, not a larder.)
+            float belt = forest > -0.12f && forest < 0.3f ? 0.06f : forest >= 0.3f ? -0.02f : 0f;
+            if (Unit(h) >= 0.03f + belt + 0.09f * column.Riparian / 255f) return false;
             voxel = new int3(p.x, column.Surface + 1, p.y);
             return true;
         }
@@ -609,25 +619,26 @@ namespace Hearth.Voxels
         [ReadOnly] public TerrainContext Context;
         public int3 Voxel;
         public bool Containing;
+        public ushort Of;
         [WriteOnly] public NativeArray<TreeSite> Tree;
         [WriteOnly] public NativeArray<bool> Found;
 
         public void Execute()
         {
             TreeSite tree;
-            Found[0] = Containing ? Flora.TryTreeContaining(Voxel, Context, out tree) : Flora.TryStandingTreeAt(Voxel, Context, out tree);
+            Found[0] = Containing ? Flora.TryTreeContaining(Voxel, Context, out tree, Of) : Flora.TryStandingTreeAt(Voxel, Context, out tree);
             Tree[0] = tree;
         }
 
         /// <summary>Flora.TryStandingTreeAt (or TryTreeContaining), the same answer, compiled.</summary>
-        public static bool Find(in TerrainContext ctx, int3 voxel, bool containing, out TreeSite tree)
+        public static bool Find(in TerrainContext ctx, int3 voxel, bool containing, out TreeSite tree, ushort of = BlockIds.Log)
         {
             var trees = new NativeArray<TreeSite>(1, Allocator.TempJob);
             var found = new NativeArray<bool>(1, Allocator.TempJob);
             // The feature-site table for the ground the lookup reads (as TreeScanJob does).
             int margin = Flora.LookAround + Flora.CrownRadius + Flora.Grid;
             TerrainContext withSites = ctx.WithSites(voxel.xz - margin, voxel.xz + margin, Allocator.TempJob);
-            new TreeLookupJob { Context = withSites, Voxel = voxel, Containing = containing, Tree = trees, Found = found }.Run();
+            new TreeLookupJob { Context = withSites, Voxel = voxel, Containing = containing, Of = of, Tree = trees, Found = found }.Run();
             withSites.Sites.Dispose();
             tree = trees[0];
             bool ok = found[0];

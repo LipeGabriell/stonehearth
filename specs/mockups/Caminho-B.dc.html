@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Caminho da carroça · Por pontos, como a patrulha; mostra onde falta passagem</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/fab9710afe6d3d136907235ddae8154a">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&amp;family=Nunito:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+.lab{font:800 12px/16px "Nunito",sans-serif;color:#C9B99C}
+.ft{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 4px;background:#7A5A42;border:2px solid #3A2A22;color:#F3E9D2;font:800 12px/14px "Nunito",sans-serif;cursor:pointer;position:relative;text-align:center}
+.ft:hover{background:#8C6B50}
+.ft.on{background:#5A4334;color:#F0C24F}
+.ft .tecla{position:absolute;top:3px;right:3px;min-width:18px;height:18px;font-size:10px;padding:0 3px}
+.mini{font:700 11px/14px "Nunito",sans-serif;color:#C9B99C}
+.dim{opacity:.42}
+.mapa{position:relative;background:#4B6B3A;border:2px solid #3A2A22;overflow:hidden}
+.pin{position:absolute;display:flex;align-items:center;gap:4px;padding:2px 6px;background:#3A2A22;border:2px solid #2A2622;font:800 11px/14px Nunito,sans-serif;color:#F3E9D2;white-space:nowrap}
+.pin.al{border-color:#FF4A3D}
+.pin.mel{border-color:#F0C24F}
+.pt{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;background:#F0C24F;border:2px solid #3A2A22;display:grid;place-items:center;font:800 12px/1 Nunito,sans-serif;color:#2A2622}
+.tr{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 10px;border-top:2px solid rgba(201,185,156,.14)}
+.tr:first-child{border-top:0}
+.av{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 8px;background:#2A2622;border:2px solid #FF4A3D;color:#F3E9D2;font:800 12px/15px Nunito,sans-serif;text-align:left;cursor:pointer;width:100%;box-sizing:border-box}
+.av.mel{border-color:#F0C24F}
+
+</style>
+</helmet>
+<div style="width:1600px;height:900px;position:relative;overflow:hidden;box-sizing:border-box;background:#4B6B3A;font-family:Nunito,sans-serif;color:#F3E9D2">
+<div class="hud" style="position:absolute;right:16px;top:16px;display:flex;align-items:center;gap:10px;padding:6px 12px"><img src="/_blob/d7ed76730bb9e676cc77608a17afdb17" alt="" class="ic" style="image-rendering:pixelated;width:24px;height:24px"><b style="font:800 18px/22px 'Baloo 2',sans-serif;color:#F3E9D2">09:40</b><span class="sub">Primavera · dia 12</span></div>
+<section class="janela" style="position:absolute;left:50%;top:50px;transform:translateX(-50%);width:1180px">
+<div class="j-topo"><h2 class="t-janela"><img src="/_blob/afcc62cfb23434a9398fc9e86ef79bb0" alt="" class="ic" style="image-rendering:pixelated;width:24px;height:24px">Caminho da carroça · Pedra Mansa → Pedra Funda</h2><button type="button" class="btn-fechar" aria-label="Fechar">×</button></div>
+<div class="j-corpo" style="display:grid;grid-template-columns:760px minmax(0,1fr);gap:20px;align-items:start">
+<div class="mapa" style="height:560px"><div style="position:absolute;left:440px;top:0px;width:40px;height:560px;background:#5E8FA8"></div><div style="position:absolute;left:180px;top:60px;width:180px;height:130px;background:#42603A"></div><div style="position:absolute;left:540px;top:380px;width:180px;height:140px;background:#6B6A5F"></div><svg style="position:absolute;inset:0" width="760" height="560"><polyline points="120,430 260,380 400,300" fill="none" stroke="#E2B45A" stroke-width="6"/><polyline points="400,300 520,300" fill="none" stroke="#FF4A3D" stroke-width="6" stroke-dasharray="10 8"/><polyline points="520,300 640,200" fill="none" stroke="#E2B45A" stroke-width="6"/><polyline points="120,430 300,500 560,440 640,200" fill="none" stroke="#C9B99C" stroke-width="3" stroke-dasharray="4 8"/></svg><span class="pt" style="left:120px;top:430px">1</span><span class="pt" style="left:260px;top:380px">2</span><span class="pt" style="left:400px;top:300px">3</span><span class="pt" style="left:520px;top:300px">4</span><span class="pt" style="left:640px;top:200px">5</span><span class="pin mel" style="left:60px;top:446px"><img src="/_blob/c2d7067ddc07b18f982809e8db895697" alt="" class="ic" style="image-rendering:pixelated">Pedra Mansa</span><span class="pin" style="left:650px;top:176px"><img src="/_blob/81552b96a6a4a01a8dc74bac6c9a5a87" alt="" class="ic" style="image-rendering:pixelated">Pedra Funda</span><span class="pin al" style="left:410px;top:262px"><img src="/_blob/d0bd3605b81893ed410db18c7006b3c6" alt="" class="ic" style="image-rendering:pixelated">falta ponte · vão de 6</span><span class="pin" style="left:300px;top:508px">caminho livre · +2 h</span></div>
+<div class="col" style="gap:14px">
+<div class="secao"><div class="s-cab"><img src="/_blob/98a1eb0926b2d898db2e8aaa529c64a3" alt="" class="ic" style="image-rendering:pixelated"><b class="t-secao">Pontos</b></div>
+<div class="inset"><div class="tr"><b style="color:#F0C24F">1</b><span>Portão da vila</span><span class="chip ">estrada · 2,6</span></div><div class="tr"><b style="color:#F0C24F">2</b><span>Colina</span><span class="chip ">trilha · 2,1</span></div><div class="tr"><b style="color:#F0C24F">3</b><span>Margem do rio</span><span class="chip alarme">falta ponte</span></div><div class="tr"><b style="color:#F0C24F">4</b><span>Outra margem</span><span class="chip ">campo · 1,6</span></div><div class="tr"><b style="color:#F0C24F">5</b><span>Pedra Funda</span><span class="chip bom">chegada</span></div></div></div>
+<div class="fila" style="gap:6px"><span class="chip">620 blocos</span><span class="chip"><img src="/_blob/93946d8987468789266a9f6380161df7" alt="" class="ic" style="image-rendering:pixelated">5 h</span><span class="chip alarme">1 trecho sem passagem</span></div>
+<div class="fila" style="gap:8px;flex-wrap:nowrap;justify-content:space-between;padding:8px 10px;border:2px solid #FF4A3D;background:#2A2622"><span class="fila" style="gap:6px;flex-wrap:nowrap"><img src="/_blob/d0bd3605b81893ed410db18c7006b3c6" alt="" class="ic" style="image-rendering:pixelated;width:20px;height:20px"><b>Ponte no ponto 3</b></span><span class="fila" style="gap:6px"><span class="custo"><img src="/_blob/f943625490e4dd0bb7753c97dce72edc" alt="" class="ic" style="image-rendering:pixelated">14</span><span class="custo"><img src="/_blob/7cd1e1b27707208ef964c38c1d21d710" alt="" class="ic" style="image-rendering:pixelated">4</span><button type="button" class="btn pri"><img src="/_blob/adfec01981d09c88f2b258a08753f461" alt="" class="ic" style="image-rendering:pixelated">Construir</button></span></div>
+<div class="fila" style="gap:8px;justify-content:space-between"><button type="button" class="btn" title="O jogo escolhe o caminho que já passa">Usar o caminho livre · +2 h</button><button type="button" class="btn pri" disabled title="Falta a ponte">Guardar caminho</button></div>
+</div></div></section>
+<nav class="hud" aria-label="Barra de comandos" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:6px;align-items:flex-start;padding:8px 10px 6px"><button type="button" class="bb" title="Cidade (I)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/c2d7067ddc07b18f982809e8db895697" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Cidade</span></button><button type="button" class="bb" title="Moradores (C)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/0b1d903ceabc17839700f476855fcdb5" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Moradores</span></button><span style="width:2px;align-self:stretch;background:#5A4334;margin:0 4px"></span><button type="button" class="bb" title="Construir (B)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/f8e3ac696fb22066ee4a8011a7a5f700" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Construir</span></button><button type="button" class="bb" title="Colocar (P)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/4b025585519343942c1b6c7229eef023" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Colocar</span></button><button type="button" class="bb" title="Colher (H)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/6101507893aafa95f0d1f664064235fc" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Colher</span></button><button type="button" class="bb" title="Zonas (Z)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/36cb1fc8c824e8664d17b2bba6b3aeae" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Zonas</span></button><span style="width:2px;align-self:stretch;background:#5A4334;margin:0 4px"></span><button type="button" class="bb" title="Ofícios (K)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/adfec01981d09c88f2b258a08753f461" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Ofícios</span></button><button type="button" class="bb" title="Defesa (U)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/1c3119691e067c95e6b970421251ee38" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Defesa</span></button><span style="width:2px;align-self:stretch;background:#5A4334;margin:0 4px"></span><button type="button" class="bb" title="Vizinhos (T)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/170d49398f975c545f03010cb99bf83a" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Vizinhos</span></button><button type="button" class="bb" title="Diário (J)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/1dea2d11162a39755228c364ee0ebf8e" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Diário</span></button></nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1600, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

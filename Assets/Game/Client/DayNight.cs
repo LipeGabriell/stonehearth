@@ -22,14 +22,14 @@ namespace Hearth.Client
             SkyRing = Shader.PropertyToID("_SkyRing"), SkyMilky = Shader.PropertyToID("_SkyMilky");
         static readonly Color NightRing = Cozy.Hex(0x6A4FA8), Milky = Cozy.Hex(0x8C86D9);
         static readonly Color NightCloudLit = Cozy.Hex(0x8C82D8), NightCloudShade = Cozy.Hex(0x3B3478);
-        static readonly Color DayZenith = Cozy.Hex(0x4A86D8), NightZenith = Cozy.Hex(0x121A52);
+        static readonly Color DayZenith = Cozy.Hex(0x3063C6), NightZenith = Cozy.Hex(0x0C1042);
         static readonly Color DawnGlow = Cozy.Hex(0xFFB06A), DuskGlow = Cozy.Hex(0xFF7E6B);
         /// <summary>The sky: a skybox drawn in squares (Resources/Sky), the sun and moon crossing it.</summary>
         Material _sky;
         static readonly Color NightSky = Cozy.Hex(0x2E3B5C);
         static readonly Color DawnSky = Cozy.Hex(0xF2C29A);
-        static readonly Color DaySky = Cozy.Hex(0xA9CFE3);
-        static readonly Color DuskSky = Cozy.Hex(0xE7A69A);
+        static readonly Color DaySky = Cozy.Hex(0x95D6F2);
+        static readonly Color DuskSky = Cozy.Hex(0xF18C79);
         static readonly Color NightLight = Cozy.Hex(0x8EA6D6);
         static readonly Color DawnLight = Cozy.Hex(0xFFC98E);
         static readonly Color DayLight = Cozy.Hex(0xFFF1D8);
@@ -62,10 +62,9 @@ namespace Hearth.Client
                 if (Camera != null) Camera.clearFlags = CameraClearFlags.Skybox;
             }
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.fog = true;
+            // Unity's fog is the weather's only (fog days); the edge of what is drawn has its own (EdgeFog).
+            RenderSettings.fog = false;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogStartDistance = 140f;
-            RenderSettings.fogEndDistance = 420f;
         }
 
         void LateUpdate()
@@ -91,11 +90,12 @@ namespace Hearth.Client
             s_snap = false;
             Snow = Mathf.MoveTowards(Snow, snowing ? 1f : 0f, Mathf.Max(Time.deltaTime, 0.001f) * 0.2f * ease);
             Fog = Mathf.MoveTowards(Fog, foggy ? 1f : 0f, Mathf.Max(Time.deltaTime, 0.001f) * 0.15f * ease);
-            // Fog closes the view in; the clear day's haze stays far off.
-            // The haze sits where the loaded world ends (the view distance), so its edge never shows.
-            float reach = GameSettings.ViewRadius / 6f;
-            RenderSettings.fogStartDistance = Mathf.Lerp(140f * reach, 25f, Fog);
-            RenderSettings.fogEndDistance = Mathf.Lerp(420f * reach, 130f, Fog);
+            // A fog day closes the view in, by distance from the eye; a clear day has none of it
+            // (the edge of what is drawn fades on its own: EdgeFog). The shaders take the thicker.
+            RenderSettings.fog = Fog > 0f;
+            float clear = Camera != null ? Camera.farClipPlane : FogRules.WeatherClearReach;
+            RenderSettings.fogStartDistance = Mathf.Lerp(clear, FogRules.WeatherStart, Fog);
+            RenderSettings.fogEndDistance = Mathf.Lerp(clear, FogRules.WeatherEnd, Fog);
             // Rain eases in and out over a few seconds: greyer sky, softer light, drops falling.
             // A storm pours harder than a shower.
             Rain = Mathf.MoveTowards(Rain, raining ? (stormy ? 1.6f : 1f) : 0f, Mathf.Max(Time.deltaTime, 0.001f) * 0.25f * ease);
@@ -125,24 +125,24 @@ namespace Hearth.Client
             float night = hour >= 19f ? Mathf.Clamp01((hour - 19.5f) / 2f) : hour < 5f ? 1f : hour < 7f ? 1f - (hour - 5f) / 2f : 0f;
             Vector3 sun = SkyDirection(hour), moon = SkyDirection(hour + 12f >= 24f ? hour - 12f : hour + 12f);
             Color top = Color.Lerp(sky, Color.Lerp(DayZenith, NightZenith, night), 0.78f);
-            float low = Mathf.Clamp01(1f - Mathf.Abs(sun.y) * 3.5f) * (sun.y > -0.3f ? 1f : 0f);
+            float low = Mathf.Clamp01(1f - Mathf.Abs(sun.y) * 1.65f) * (sun.y > -0.3f ? 1f : 0f);
             Color glow = hour < 12f ? DawnGlow : DuskGlow;
             glow.a = low * (1f - 0.7f * Rain);
             Color tint = Color.Lerp(new Color(1f, 0.93f, 0.68f), light, 0.35f);
-            Shader.SetGlobalColor(SkyTop, top);
-            Shader.SetGlobalColor(SkyHorizon, sky);
-            Shader.SetGlobalColor(SkyGlow, glow);
+            Shader.SetGlobalVector(SkyTop, top.linear);
+            Shader.SetGlobalVector(SkyHorizon, sky.linear);
+            Shader.SetGlobalVector(SkyGlow, glow.linear);
             Shader.SetGlobalVector(SunDir, new Vector4(sun.x, sun.y, sun.z, sun.y > -0.1f && Rain < 0.8f ? 1f : 0f));
             Shader.SetGlobalVector(MoonDir, new Vector4(moon.x, moon.y, moon.z, moon.y > -0.1f ? Mathf.Clamp01(0.35f + night) * (1f - 0.6f * Rain) : 0f));
-            Shader.SetGlobalColor(SunTint, tint);
+            Shader.SetGlobalVector(SunTint, tint.linear);
             Shader.SetGlobalFloat(NightId, night * (1f - Rain));
             // At night a violet glow all round the horizon and the Milky Way overhead.
             Color ring = NightRing;
             ring.a = night * 0.75f * (1f - 0.7f * Rain);
-            Shader.SetGlobalColor(SkyRing, ring);
+            Shader.SetGlobalVector(SkyRing, ring.linear);
             Color milky = Milky;
             milky.a = 0.55f;
-            Shader.SetGlobalColor(SkyMilky, milky);
+            Shader.SetGlobalVector(SkyMilky, milky.linear);
             // The clouds: lit tops in the light's colour, shaded sides toward the sky's.
             // By day white and pale blue; at night lilac tops over deep violet-blue, as moonlit
             // clouds are drawn.
@@ -266,7 +266,7 @@ namespace Hearth.Client
             RenderSettings.fogColor = sky;
             if (Camera != null) Camera.backgroundColor = sky;
             ApplySky(hour, sky, light);
-            Shader.SetGlobalVector(WaterSky, new Vector4(sky.r, sky.g, sky.b, 1f)); // the water reflects it
+            Shader.SetGlobalVector(WaterSky, sky.linear); // the water reflects it
         }
     }
 }

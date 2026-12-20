@@ -1,5 +1,6 @@
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Mathematics;
 
 namespace Hearth.Voxels.Construction
 {
@@ -10,8 +11,8 @@ namespace Hearth.Voxels.Construction
     /// </summary>
     public enum Item : byte
     {
+        /// <summary>Wood, used whole as in Stonehearth (1 was the plank, gone).</summary>
         Log = 0,
-        Plank = 1,
         Stone = 2,
         Grain = 3,
         Flour = 4,
@@ -114,15 +115,100 @@ namespace Hearth.Voxels.Construction
         Cloth = 72,
         /// <summary>The weaver's spindle (makes a villager a weaver).</summary>
         Spindle = 73,
-        /// <summary>The potter's spatula (makes a villager a potter).</summary>
-        Spatula = 74,
         /// <summary>The beekeeper's smoker (makes a villager a beekeeper, once the trade is found).</summary>
-        Smoker = 75,
+        Smoker = 74,
         /// <summary>An iron chain from the smith: laid round two sprockets, it carries the power
         /// from one axle to another (Chains).</summary>
-        Chain = 76,
+        Chain = 75,
         /// <summary>The carpenter's starter workbench: a placeable item kept in the village stock.</summary>
-        Workbench = 77,
+        Workbench = 76,
+        /// <summary>The bard's lute (makes a villager a bard).</summary>
+        Lute = 77,
+        /// <summary>The slinger's sling (makes a villager a slinger).</summary>
+        Sling = 78,
+        /// <summary>A raw hide, from an animal the trapper brings in for meat.</summary>
+        Hide = 79,
+        /// <summary>Leather, tanned from hides by the tanner: for bows and crooks.</summary>
+        Leather = 80,
+        /// <summary>The tanner's knife (makes a villager a tanner).</summary>
+        TanningKnife = 81,
+        /// <summary>The crossbowman's crossbow (makes a villager a crossbowman).</summary>
+        Crossbow = 82,
+        /// <summary>The siege engineer's square (makes a villager a siege engineer).</summary>
+        EngineerSquare = 83,
+        Smelter = 100,
+        WoodenSword = 101,
+        /// <summary>A cow's milk (EXTRA-1): food that goes off in two days.</summary>
+        Milk = 102,
+        /// <summary>The cook's cheese, from milk: food that keeps.</summary>
+        Cheese = 103,
+        /// <summary>The plough an ox draws for a farmer (EXTRA-1).</summary>
+        Plough = 104,
+        // H4-1 · cavernas profundas.
+        /// <summary>Cristal dos salões profundos (só com picareta de ferro): lampião, lente, alquimia.</summary>
+        Crystal = 105,
+        /// <summary>Cogumelo luminoso: não é comida; ingrediente (H4-2).</summary>
+        GlowMushroom = 106,
+        /// <summary>Glândula de rastejante: ingrediente (H4-2).</summary>
+        CrawlerGland = 107,
+        /// <summary>Peixe cego, dos lagos profundos: comida comum e ingrediente (H4-2).</summary>
+        BlindFish = 108,
+        /// <summary>Coração de pedra, da sentinela: ingrediente (H4-2) e peça de monumento.</summary>
+        StoneHeart = 109,
+        /// <summary>Relíquia de uma ruína: vende-se, dá-se de presente ou expõe-se num pedestal.</summary>
+        Relic = 110,
+        /// <summary>Tábua de conhecimento: levada ao estoque, libera uma coisa (DeepKnowledge).</summary>
+        Tablet = 111,
+        /// <summary>Lampião de cristal: peça de luz de raio 12 (pede a primeira tábua).</summary>
+        CrystalLamp = 112,
+        /// <summary>Pedestal de pedra para uma relíquia.</summary>
+        Pedestal = 113,
+        /// <summary>Lente de cristal para a balista (pede a terceira tábua).</summary>
+        CrystalLens = 114,
+        SilverBar = 115,
+        GoldBar = 116,
+        /// <summary>Sino de prata (pede a quinta tábua).</summary>
+        SilverBell = 117,
+        /// <summary>Joia de ouro (pede a sexta tábua): vale 60 moedas.</summary>
+        Jewel = 118,
+        /// <summary>A carroça (H2-2): sai do estoque e fica estacionada na vila; leva 24 pilhas.</summary>
+        Cart = 119,
+        /// <summary>O arreio do curtidor (H2-2): numa carroça, ela leva 32 pilhas.</summary>
+        Harness = 120,
+        // H4-2 · alquimia.
+        /// <summary>Almofariz: a ferramenta do alquimista.</summary>
+        Mortar = 121,
+        /// <summary>Frasco vazio: cada dose de poção gasta um, que volta quando a dose é usada.</summary>
+        Flask = 122,
+        /// <summary>A bancada de alquimia (peça do carpinteiro; montada com um vaso).</summary>
+        AlchemyBench = 123,
+        HealingPotion = 124,
+        FeverTonic = 125,
+        SightElixir = 126,
+        CrawlerOil = 127,
+        VigorTonic = 128,
+        StoneskinPotion = 129,
+        Fertilizer = 130,
+        /// <summary>H2-6: a lança de milícia (do carpinteiro), arma de corpo a corpo de quem é convocado.</summary>
+        MilitiaSpear = 131,
+        /// <summary>H2-6: o suporte de armas (peça do carpinteiro), guarda até 4 armas de milícia.</summary>
+        WeaponRack = 132,
+        Kiln = 99,
+        Anvil = 98,
+        Forge = 97,
+        Millstone = 96,
+        Oven = 95,
+        ClothBanner = 94,
+        Lamp = 93,
+        FlowerPot = 92,
+        Rug = 91,
+        MasonBench = 90,
+        Loom = 89,
+        LampPost = 88,
+        ApprenticeBench = 87,
+        TrainingDummy = 86,
+        MarketStall = 85,
+        Strongbox = 84,
     }
 
     /// <summary>
@@ -130,13 +216,105 @@ namespace Hearth.Voxels.Construction
     /// lies in them (StockSystem keeps it up to date); without (tests, sandbox) systems take from
     /// and give to these counts directly.
     /// </summary>
+    /// <summary>
+    /// Building by Stonehearth's measure: one log or one stone lays several blocks. The first
+    /// block of a material uses up a whole unit and leaves the rest here as blocks already paid
+    /// for, which the next blocks of it use first (village-wide, on the colony).
+    /// </summary>
+    public struct BuildCredit : IComponentData
+    {
+        public const int BlocksPerResource = 24;
+        FixedList512Bytes<byte> _blocks;
+        /// <summary>Blocks of each material taken down or dug out since the last unit came back.</summary>
+        FixedList512Bytes<byte> _taken;
+
+        public int Get(Item item) => (int)item < _blocks.Length ? _blocks[(int)item] : 0;
+
+        void Set(Item item, int blocks)
+        {
+            while (_blocks.Length <= (int)item) _blocks.Add(0);
+            _blocks[(int)item] = (byte)math.clamp(blocks, 0, 255);
+        }
+
+        /// <summary>Lay a block with what is already paid for, if there is some.</summary>
+        public bool TryUse(Item item)
+        {
+            int blocks = Get(item);
+            if (blocks <= 0) return false;
+            Set(item, blocks - 1);
+            return true;
+        }
+
+        /// <summary>A whole unit went into a block: the rest of it is credit.</summary>
+        public void Paid(Item item, int blocks = BlocksPerResource) => Set(item, Get(item) + blocks - 1);
+
+        /// <summary>How many units so many blocks take.</summary>
+        public static int Resources(int blocks) => (blocks + BlocksPerResource - 1) / BlocksPerResource;
+
+        /// <summary>Blocks of natural rock dug for each stone.</summary>
+        public const int RockPerStone = 48;
+        public const int LoosePerStone = 4;
+        public const int TrunkPerLog = 12;
+
+        // All fractions use the same denominator, including mixed sources and save files.
+        public int Recovered(Item item) => (int)item < _taken.Length ? _taken[(int)item] : 0;
+        public int[] Capture()
+        {
+            var data = new int[ItemCatalog.Count * 2];
+            for (int i = 0; i < ItemCatalog.Count; i++)
+            {
+                data[2 * i] = Get((Item)i);
+                data[2 * i + 1] = Recovered((Item)i);
+            }
+            return data;
+        }
+
+        public static BuildCredit Restore(int[] data)
+        {
+            var credit = new BuildCredit();
+            for (int i = 0; i < ItemCatalog.Count && 2 * i + 1 < data.Length; i++)
+            {
+                credit.Set((Item)i, data[2 * i]);
+                credit._taken.Add((byte)math.clamp(data[2 * i + 1], 0, RockPerStone - 1));
+            }
+            return credit;
+        }
+
+        /// <summary>A block of this material taken down or dug out: true when it makes up a whole
+        /// unit again, which then goes back to the stock. What was built gives back what it cost (one
+        /// in BlocksPerResource), natural rock much less (one in RockPerStone).</summary>
+        public bool GiveBack(Item item, bool natural = false) =>
+            Recover(item, natural ? RockPerStone : BlocksPerResource);
+
+        public bool Recover(Item item, int blocksPerUnit)
+        {
+            while (_taken.Length <= (int)item) _taken.Add(0);
+            int taken = _taken[(int)item] + RockPerStone / blocksPerUnit;
+            _taken[(int)item] = (byte)(taken % RockPerStone);
+            return taken >= RockPerStone;
+        }
+
+        public static BuildCredit Of(EntityManager em)
+        {
+            Entity colony = Colony.Ensure(em);
+            return em.HasComponent<BuildCredit>(colony) ? em.GetComponentData<BuildCredit>(colony) : default;
+        }
+
+        public static void Save(EntityManager em, in BuildCredit credit)
+        {
+            Entity colony = Colony.Ensure(em);
+            if (em.HasComponent<BuildCredit>(colony)) em.SetComponentData(colony, credit);
+            else em.AddComponentData(colony, credit);
+        }
+    }
+
     public struct ColonyStock : IComponentData
     {
         public const int ItemCount = ItemCatalog.Count;
-        FixedList512Bytes<int> _counts; // room for 127 items
+        // H4-2: os itens passaram de 127; em short cabem 255 itens no mesmo espaço (até 32 767 de cada).
+        FixedList512Bytes<short> _counts;
 
         public int Log { get => Get(Item.Log); set => Set(Item.Log, value); }
-        public int Plank { get => Get(Item.Plank); set => Set(Item.Plank, value); }
         public int Stone { get => Get(Item.Stone); set => Set(Item.Stone, value); }
         public int Grain { get => Get(Item.Grain); set => Set(Item.Grain, value); }
         public int Flour { get => Get(Item.Flour); set => Set(Item.Flour, value); }
@@ -157,7 +335,7 @@ namespace Hearth.Voxels.Construction
         public void Set(Item item, int value)
         {
             while (_counts.Length <= (int)item) _counts.Add(0);
-            _counts[(int)item] = value;
+            _counts[(int)item] = (short)math.clamp(value, short.MinValue, short.MaxValue);
         }
 
         public void Add(Item item, int amount) => Set(item, Get(item) + amount);
@@ -199,8 +377,10 @@ namespace Hearth.Voxels.Construction
     public static class ItemCatalog
     {
         /// <summary>The last item of the enum: move it when an item is added at the end.</summary>
-        public const Item Last = Item.Workbench;
+        public const Item Last = Item.WeaponRack;
         public const int Count = (int)Last + 1;
+        // Slot 1 is reserved for planks in legacy saves.
+        public static bool IsDefined(Item item) => (int)item < Count && (int)item != 1;
 
         /// <summary>An item a switch has no case for: reported (tests fail on it), never silent.</summary>
         static T Missing<T>(Item item, T fallback, string what)
@@ -212,7 +392,6 @@ namespace Hearth.Voxels.Construction
         public static string Name(Item item) => item switch
         {
             Item.Log => "Tora",
-            Item.Plank => "Tábua",
             Item.Stone => "Pedra",
             Item.Grain => "Trigo",
             Item.Flour => "Farinha",
@@ -241,7 +420,8 @@ namespace Hearth.Voxels.Construction
             Item.CopperBar => "Barra de cobre",
             Item.IronPickaxe => "Picareta de ferro",
             Item.IronAxe => "Machado de ferro",
-            Item.Sword => "Espada",
+            Item.Sword => "Espada de ferro",
+            Item.WoodenSword => "Espada de madeira",
             Item.StoneBrick => "Tijolo de pedra",
             Item.Hammer => "Martelo",
             Item.Chisel => "Cinzel",
@@ -285,10 +465,64 @@ namespace Hearth.Voxels.Construction
             Item.Pot => "Pote de barro",
             Item.Cloth => "Tecido",
             Item.Spindle => "Fuso",
-            Item.Spatula => "Espátula de oleiro",
             Item.Smoker => "Fumigador",
             Item.Chain => "Corrente de ferro",
             Item.Workbench => "Bancada de carpinteiro",
+            Item.Lute => "Alaúde",
+            Item.Sling => "Funda",
+            Item.Hide => "Pele",
+            Item.Leather => "Couro",
+            Item.TanningKnife => "Faca de curtidor",
+            Item.Crossbow => "Besta",
+            Item.EngineerSquare => "Esquadro de engenheiro",
+            Item.Smelter => "Fornalha de fundição",
+            Item.Kiln => "Forno de oleiro",
+            Item.Anvil => "Bigorna",
+            Item.Forge => "Forja",
+            Item.Millstone => "Moinho",
+            Item.Oven => "Forno",
+            Item.ClothBanner => "Estandarte de tecido",
+            Item.Lamp => "Lamparina",
+            Item.FlowerPot => "Vaso de flores",
+            Item.Rug => "Tapete",
+            Item.MasonBench => "Bancada do artesão de pedra",
+            Item.Loom => "Tear",
+            Item.LampPost => "Poste de luz",
+            Item.ApprenticeBench => "Bancada de aprendiz",
+            Item.TrainingDummy => "Boneco de treino",
+            Item.MarketStall => "Barraca de venda",
+            Item.Strongbox => "Cofre",
+            Item.Milk => "Leite",
+            Item.Cheese => "Queijo",
+            Item.Plough => "Arado",
+            Item.Crystal => "Cristal",
+            Item.GlowMushroom => "Cogumelo luminoso",
+            Item.CrawlerGland => "Glândula de rastejante",
+            Item.BlindFish => "Peixe cego",
+            Item.StoneHeart => "Coração de pedra",
+            Item.Relic => "Relíquia",
+            Item.Tablet => "Tábua antiga",
+            Item.CrystalLamp => "Lampião de cristal",
+            Item.Pedestal => "Pedestal",
+            Item.CrystalLens => "Lente de cristal",
+            Item.SilverBar => "Barra de prata",
+            Item.GoldBar => "Barra de ouro",
+            Item.SilverBell => "Sino de prata",
+            Item.Jewel => "Joia de ouro",
+            Item.Cart => "Carroça",
+            Item.Harness => "Arreio",
+            Item.Mortar => "Almofariz",
+            Item.Flask => "Frasco",
+            Item.AlchemyBench => "Bancada de alquimia",
+            Item.HealingPotion => "Poção de cura",
+            Item.FeverTonic => "Tônico de febre",
+            Item.SightElixir => "Elixir de visão",
+            Item.CrawlerOil => "Óleo de rastejante",
+            Item.VigorTonic => "Tônico de vigor",
+            Item.StoneskinPotion => "Pele de pedra",
+            Item.Fertilizer => "Adubo alquímico",
+            Item.MilitiaSpear => "Lança de milícia",
+            Item.WeaponRack => "Suporte de armas",
             _ => Missing(item, "?", "nome"),
         };
 
@@ -346,9 +580,38 @@ namespace Hearth.Voxels.Construction
                 Item.Candle => count == 1 ? "vela" : "velas",
                 Item.Crook => count == 1 ? "cajado" : "cajados",
                 Item.Spindle => count == 1 ? "fuso" : "fusos",
-                Item.Spatula => count == 1 ? "espátula de oleiro" : "espátulas de oleiro",
                 Item.Smoker => count == 1 ? "fumigador" : "fumigadores",
                 Item.Chain => count == 1 ? "corrente de ferro" : "correntes de ferro",
+                Item.Lute => count == 1 ? "alaúde" : "alaúdes",
+                Item.Sling => count == 1 ? "funda" : "fundas",
+                Item.Hide => count == 1 ? "pele" : "peles",
+                Item.Leather => count == 1 ? "couro" : "couros",
+                Item.TanningKnife => count == 1 ? "faca de curtidor" : "facas de curtidor",
+                Item.Crossbow => count == 1 ? "besta" : "bestas",
+                Item.EngineerSquare => count == 1 ? "esquadro de engenheiro" : "esquadros de engenheiro",
+                Item.GlowMushroom => count == 1 ? "cogumelo luminoso" : "cogumelos luminosos",
+                Item.CrawlerGland => count == 1 ? "glândula de rastejante" : "glândulas de rastejante",
+                Item.BlindFish => count == 1 ? "peixe cego" : "peixes cegos",
+                Item.StoneHeart => count == 1 ? "coração de pedra" : "corações de pedra",
+                Item.Tablet => count == 1 ? "tábua antiga" : "tábuas antigas",
+                Item.CrystalLamp => count == 1 ? "lampião de cristal" : "lampiões de cristal",
+                Item.CrystalLens => count == 1 ? "lente de cristal" : "lentes de cristal",
+                Item.SilverBar => count == 1 ? "barra de prata" : "barras de prata",
+                Item.GoldBar => count == 1 ? "barra de ouro" : "barras de ouro",
+                Item.SilverBell => count == 1 ? "sino de prata" : "sinos de prata",
+                Item.Jewel => count == 1 ? "joia de ouro" : "joias de ouro",
+                Item.Cart => count == 1 ? "carroça" : "carroças",
+                Item.Harness => count == 1 ? "arreio" : "arreios",
+                Item.HealingPotion => count == 1 ? "poção de cura" : "poções de cura",
+                Item.FeverTonic => count == 1 ? "tônico de febre" : "tônicos de febre",
+                Item.SightElixir => count == 1 ? "elixir de visão" : "elixires de visão",
+                Item.CrawlerOil => count == 1 ? "óleo de rastejante" : "óleos de rastejante",
+                Item.VigorTonic => count == 1 ? "tônico de vigor" : "tônicos de vigor",
+                Item.StoneskinPotion => count == 1 ? "pele de pedra" : "doses de pele de pedra",
+                Item.Fertilizer => count == 1 ? "adubo alquímico" : "doses de adubo alquímico",
+                Item.MilitiaSpear => count == 1 ? "lança de milícia" : "lanças de milícia",
+                Item.WeaponRack => count == 1 ? "suporte de armas" : "suportes de armas",
+                Item.AlchemyBench => count == 1 ? "bancada de alquimia" : "bancadas de alquimia",
                 _ => PluralName(item, count),
             };
             return $"{count} {noun}";
@@ -372,7 +635,6 @@ namespace Hearth.Voxels.Construction
         public static UnityEngine.Color32 Color(Item item) => item switch
         {
             Item.Log => new UnityEngine.Color32(132, 94, 62, 255),
-            Item.Plank => new UnityEngine.Color32(214, 170, 112, 255),
             Item.Stone => new UnityEngine.Color32(160, 160, 166, 255),
             Item.Grain => new UnityEngine.Color32(232, 196, 104, 255),
             Item.Flour => new UnityEngine.Color32(244, 236, 218, 255),
@@ -393,6 +655,7 @@ namespace Hearth.Voxels.Construction
             Item.ApplePie => new UnityEngine.Color32(214, 158, 92, 255),
             Item.IronBar => new UnityEngine.Color32(150, 156, 166, 255),
             Item.CopperBar => new UnityEngine.Color32(196, 120, 82, 255),
+            Item.WoodenSword => new UnityEngine.Color32(180, 125, 71, 255),
             Item.IronPickaxe or Item.IronAxe or Item.Sword => new UnityEngine.Color32(176, 184, 194, 255),
             Item.StoneBrick => new UnityEngine.Color32(150, 156, 163, 255),
             Item.Hammer or Item.Chisel => new UnityEngine.Color32(140, 145, 150, 255),
@@ -436,10 +699,64 @@ namespace Hearth.Voxels.Construction
             Item.Pot => new UnityEngine.Color32(170, 106, 80, 255),
             Item.Cloth => new UnityEngine.Color32(236, 224, 200, 255),
             Item.Spindle => new UnityEngine.Color32(196, 160, 112, 255),
-            Item.Spatula => new UnityEngine.Color32(176, 136, 92, 255),
             Item.Smoker => new UnityEngine.Color32(190, 130, 80, 255),
             Item.Chain => new UnityEngine.Color32(110, 112, 120, 255),
             Item.Workbench => new UnityEngine.Color32(156, 118, 78, 255),
+            Item.Lute => new UnityEngine.Color32(166, 112, 64, 255),
+            Item.Sling => new UnityEngine.Color32(150, 128, 92, 255),
+            Item.Hide => new UnityEngine.Color32(170, 128, 90, 255),
+            Item.Leather => new UnityEngine.Color32(128, 84, 52, 255),
+            Item.TanningKnife => new UnityEngine.Color32(140, 132, 124, 255),
+            Item.Crossbow => new UnityEngine.Color32(120, 92, 64, 255),
+            Item.EngineerSquare => new UnityEngine.Color32(150, 150, 156, 255),
+            Item.Smelter => new UnityEngine.Color32(150, 151, 156, 255),
+            Item.Kiln => new UnityEngine.Color32(150, 151, 156, 255),
+            Item.Anvil => new UnityEngine.Color32(150, 151, 156, 255),
+            Item.Forge => new UnityEngine.Color32(150, 151, 156, 255),
+            Item.Millstone => new UnityEngine.Color32(150, 151, 156, 255),
+            Item.Oven => new UnityEngine.Color32(150, 151, 156, 255),
+            Item.ClothBanner => new UnityEngine.Color32(203, 147, 85, 255),
+            Item.Lamp => new UnityEngine.Color32(203, 147, 85, 255),
+            Item.FlowerPot => new UnityEngine.Color32(150, 151, 156, 255),
+            Item.Rug => new UnityEngine.Color32(203, 147, 85, 255),
+            Item.MasonBench => new UnityEngine.Color32(203, 147, 85, 255),
+            Item.Loom => new UnityEngine.Color32(203, 147, 85, 255),
+            Item.LampPost => new UnityEngine.Color32(203, 147, 85, 255),
+            Item.ApprenticeBench => new UnityEngine.Color32(203, 147, 85, 255),
+            Item.TrainingDummy => new UnityEngine.Color32(203, 147, 85, 255),
+            Item.MarketStall => new UnityEngine.Color32(203, 147, 85, 255),
+            Item.Strongbox => new UnityEngine.Color32(203, 147, 85, 255),
+            Item.Milk => new UnityEngine.Color32(250, 246, 238, 255),
+            Item.Cheese => new UnityEngine.Color32(240, 200, 96, 255),
+            Item.Plough => new UnityEngine.Color32(132, 94, 62, 255),
+            Item.Crystal => new UnityEngine.Color32(150, 214, 230, 255),
+            Item.GlowMushroom => new UnityEngine.Color32(96, 214, 196, 255),
+            Item.CrawlerGland => new UnityEngine.Color32(150, 170, 92, 255),
+            Item.BlindFish => new UnityEngine.Color32(206, 210, 214, 255),
+            Item.StoneHeart => new UnityEngine.Color32(120, 116, 128, 255),
+            Item.Relic => new UnityEngine.Color32(212, 176, 96, 255),
+            Item.Tablet => new UnityEngine.Color32(150, 144, 132, 255),
+            Item.CrystalLamp => new UnityEngine.Color32(150, 214, 230, 255),
+            Item.Pedestal => new UnityEngine.Color32(160, 160, 166, 255),
+            Item.CrystalLens => new UnityEngine.Color32(170, 226, 236, 255),
+            Item.SilverBar => new UnityEngine.Color32(214, 222, 232, 255),
+            Item.GoldBar => new UnityEngine.Color32(236, 190, 66, 255),
+            Item.SilverBell => new UnityEngine.Color32(214, 222, 232, 255),
+            Item.Jewel => new UnityEngine.Color32(240, 200, 80, 255),
+            Item.Cart => new UnityEngine.Color32(150, 104, 64, 255),
+            Item.Harness => new UnityEngine.Color32(122, 86, 56, 255),
+            Item.Mortar => new UnityEngine.Color32(150, 146, 140, 255),
+            Item.Flask => new UnityEngine.Color32(200, 220, 226, 255),
+            Item.AlchemyBench => new UnityEngine.Color32(156, 118, 78, 255),
+            Item.HealingPotion => new UnityEngine.Color32(214, 70, 70, 255),
+            Item.FeverTonic => new UnityEngine.Color32(236, 160, 60, 255),
+            Item.SightElixir => new UnityEngine.Color32(96, 214, 196, 255),
+            Item.CrawlerOil => new UnityEngine.Color32(150, 170, 92, 255),
+            Item.VigorTonic => new UnityEngine.Color32(240, 210, 70, 255),
+            Item.StoneskinPotion => new UnityEngine.Color32(140, 136, 150, 255),
+            Item.Fertilizer => new UnityEngine.Color32(120, 90, 60, 255),
+            Item.MilitiaSpear => new UnityEngine.Color32(150, 112, 72, 255),
+            Item.WeaponRack => new UnityEngine.Color32(140, 100, 64, 255),
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => new UnityEngine.Color32(120, 128, 140, 255),
             _ => Missing(item, new UnityEngine.Color32(255, 0, 255, 255), "cor"),
         };
@@ -448,7 +765,6 @@ namespace Hearth.Voxels.Construction
         public static int Value(Item item) => item switch
         {
             Item.Log => 2,
-            Item.Plank => 1,
             Item.Stone => 1,
             Item.Grain => 2,
             Item.Flour => 3,
@@ -472,6 +788,7 @@ namespace Hearth.Voxels.Construction
             Item.IronPickaxe or Item.IronAxe => 45,
             Item.Workbench => 20,
             Item.Sword => 60,
+            Item.WoodenSword => 8,
             Item.StoneBrick => 3,
             Item.Hammer or Item.Chisel => 25,
             Item.TinOre => 5,
@@ -510,9 +827,64 @@ namespace Hearth.Voxels.Construction
             Item.Pot => 6,
             Item.Cloth => 6,
             Item.Spindle => 20,
-            Item.Spatula => 20,
             Item.Smoker => 25,
             Item.Chain => 20,
+            Item.Lute => 25,
+            Item.Sling => 15,
+            Item.Hide => 4,
+            Item.Leather => 8,
+            Item.TanningKnife => 18,
+            Item.Crossbow => 40,
+            Item.EngineerSquare => 30,
+            Item.Smelter => 40,
+            Item.Kiln => 28,
+            Item.Anvil => 19,
+            Item.Forge => 28,
+            Item.Millstone => 28,
+            Item.Oven => 25,
+            Item.ClothBanner => 16,
+            Item.Lamp => 13,
+            Item.FlowerPot => 16,
+            Item.Rug => 19,
+            Item.MasonBench => 13,
+            Item.Loom => 16,
+            Item.LampPost => 13,
+            Item.ApprenticeBench => 13,
+            Item.TrainingDummy => 16,
+            Item.MarketStall => 16,
+            Item.Strongbox => 13,
+            Item.Milk => 3,
+            Item.Cheese => 10,
+            Item.Plough => 30,
+            Item.Crystal => 20,
+            Item.GlowMushroom => 4,
+            Item.CrawlerGland => 8,
+            Item.BlindFish => 3,
+            Item.StoneHeart => 40,
+            Item.Relic => 120,
+            Item.Tablet => 10,
+            Item.CrystalLamp => 30,
+            Item.Pedestal => 14,
+            Item.CrystalLens => 50,
+            Item.SilverBar => 26,
+            Item.GoldBar => 38,
+            Item.SilverBell => 120,
+            Item.Jewel => 60,
+            Item.Cart => 60,
+            Item.Harness => 25,
+            Item.Mortar => 15,
+            Item.Flask => 2,
+            Item.AlchemyBench => 70,
+            // H4-2: a dose vale de 25 a 60 (a cotação do mercado parte daqui).
+            Item.HealingPotion => 40,
+            Item.FeverTonic => 35,
+            Item.SightElixir => 45,
+            Item.CrawlerOil => 30,
+            Item.VigorTonic => 25,
+            Item.StoneskinPotion => 60,
+            Item.Fertilizer => 25,
+            Item.MilitiaSpear => 12,
+            Item.WeaponRack => 25,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => 25,
             _ => Missing(item, 1, "valor"),
         };
@@ -520,8 +892,9 @@ namespace Hearth.Voxels.Construction
         /// <summary>How much of the food need one portion fills (0 for things you cannot eat).</summary>
         public static float FoodValue(Item item) => item switch
         {
-            Item.Stew => 0.8f,
-            Item.ApplePie => 0.75f,
+            // A cooked dish comes in servings (Stonehearth's): each is a meal, not a feast.
+            Item.Stew => 0.5f,
+            Item.ApplePie => 0.5f,
             Item.Bread => 0.7f,
             Item.Apple or Item.Orange => 0.45f,
             Item.Berries => 0.35f,
@@ -530,15 +903,18 @@ namespace Hearth.Voxels.Construction
             Item.Carrot or Item.Corn => 0.4f,
             Item.Turnip => 0.35f,
             Item.Fish => 0.3f,
-            Item.RoastFish => 0.65f,
+            Item.BlindFish => 0.3f,
+            Item.RoastFish => 0.45f,
             Item.Honey => 0.55f,
             Item.Egg => 0.3f,
             Item.Meat => 0.4f,
+            Item.Milk => 0.25f,
+            Item.Cheese => 0.5f,
             _ => 0f,
         };
 
         /// <summary>Everything that can be eaten, best first.</summary>
-        public static readonly Item[] Foods = { Item.Stew, Item.ApplePie, Item.Bread, Item.RoastFish, Item.Honey, Item.Pumpkin, Item.Apple, Item.Orange, Item.Carrot, Item.Corn, Item.Meat, Item.Berries, Item.Turnip, Item.Egg, Item.Mushroom };
+        public static readonly Item[] Foods = { Item.Stew, Item.ApplePie, Item.Bread, Item.RoastFish, Item.Honey, Item.Pumpkin, Item.Apple, Item.Orange, Item.Carrot, Item.Corn, Item.Meat, Item.Berries, Item.Turnip, Item.Egg, Item.Mushroom, Item.BlindFish, Item.Cheese, Item.Milk };
 
         /// <summary>A cooked dish: eating one gives a small lift until bedtime (MealBuff) and a good thought.</summary>
         public static bool IsDish(Item item) => item == Item.Stew || item == Item.ApplePie;
@@ -547,7 +923,8 @@ namespace Hearth.Voxels.Construction
 
         /// <summary>Furniture carried as one piece (two fit in a wheelbarrow).</summary>
         public static bool IsFurniture(Item item) =>
-            item == Item.Bed || item == Item.Table || item == Item.Chair || item == Item.Chest || item == Item.Crate || item == Item.Workbench;
+            item == Item.Bed || item == Item.Table || item == Item.Chair || item == Item.Chest || item == Item.Crate || item == Item.Workbench ||
+            item is >= Item.Strongbox and <= Item.Smelter || item == Item.CrystalLamp || item == Item.Pedestal || item == Item.SilverBell || item == Item.AlchemyBench || item == Item.WeaponRack;
 
         /// <summary>Ore dug out of the rock, as it comes from the mine.</summary>
         public static readonly Item[] Ores = { Item.Coal, Item.CopperOre, Item.IronOre, Item.GoldOre, Item.TinOre, Item.SilverOre };
@@ -565,17 +942,24 @@ namespace Hearth.Voxels.Construction
         /// <summary>Most of one item a villager carries in one trip.</summary>
         public static int CarryLimit(Item item) => item switch
         {
-            Item.Log or Item.Stone or Item.DarkStone or Item.Sandstone or Item.Clay or Item.ClayBrick => 4,
-            Item.Coal or Item.CopperOre or Item.IronOre or Item.GoldOre or Item.TinOre or Item.SilverOre => 4,
+            Item.Log or Item.Stone or Item.DarkStone or Item.Sandstone or Item.Clay or Item.ClayBrick => 5,
+            Item.Coal or Item.CopperOre or Item.IronOre or Item.GoldOre or Item.TinOre or Item.SilverOre => 5,
             Item.BronzeBar => 4,
             Item.Bed or Item.Table or Item.Chair or Item.Chest or Item.Crate or Item.Wheelbarrow or Item.Workbench => 1,
+            >= Item.Strongbox and <= Item.Smelter => 1,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle or Item.FishingRod or Item.Crook or Item.Snare => 1,
             Item.Bow or Item.Shield or Item.Helmet or Item.Vest or Item.Trophy or Item.Compass => 1,
-            Item.Spindle or Item.Spatula or Item.Vase or Item.Smoker => 1,
+            Item.Spindle or Item.Vase or Item.Smoker or Item.Lute or Item.Sling or Item.TanningKnife or Item.Crossbow or Item.EngineerSquare => 1,
+            Item.Hide or Item.Leather => 4,
             Item.Chain => 2,
-            Item.IronPickaxe or Item.IronAxe or Item.Sword or Item.Hammer or Item.Chisel => 1,
+            Item.IronPickaxe or Item.IronAxe or Item.Sword or Item.WoodenSword or Item.Hammer or Item.Chisel => 1,
             Item.IronBar or Item.CopperBar => 4,
             Item.Lantern => 2,
+            Item.Plough => 1,
+            Item.CrystalLamp or Item.Pedestal or Item.SilverBell or Item.Relic or Item.Tablet or Item.StoneHeart or Item.CrystalLens => 1,
+            Item.SilverBar or Item.GoldBar => 4,
+            Item.Cart or Item.Harness or Item.Mortar or Item.AlchemyBench => 1,
+            Item.MilitiaSpear or Item.WeaponRack => 1,
             _ => 10,
         };
     }
@@ -586,26 +970,35 @@ namespace Hearth.Voxels.Construction
     {
         public float FixedDeltaTime;
         public float TimeScale;
+        public float CalendarRate;
+        public float EffectiveCalendarRate => CalendarRate > 0f ? CalendarRate : 1f;
 
         public float DeltaTime(float frameDeltaTime) => (FixedDeltaTime > 0f ? FixedDeltaTime : frameDeltaTime) * TimeScale;
     }
 
     public static class Colony
     {
-        /// <summary>The colony entity (stock and clock), created on first use.</summary>
+        /// <summary>The colony entity (clock, and the village's settlement and stock), created on first use.</summary>
         public static Entity Ensure(EntityManager em)
         {
-            using var query = em.CreateEntityQuery(typeof(ColonyStock));
+            // By the clock: every settlement has a stock (BASE-3), only the colony has a clock.
+            using var query = em.CreateEntityQuery(typeof(ColonyClock));
             if (!query.IsEmpty)
                 return query.GetSingletonEntity();
             Entity entity = em.CreateEntity(typeof(ColonyStock), typeof(ColonyClock), typeof(Hearth.Village.WorldTime),
-                typeof(Hearth.Village.Treasury), typeof(Hearth.Village.HarvestOrder), typeof(Hearth.Village.ColonyMessage), typeof(Hearth.Village.ColonyUnlocks), typeof(Hearth.Village.BalloonCue));
+                typeof(Hearth.Village.Treasury), typeof(Hearth.Village.HarvestOrder), typeof(Hearth.Village.ColonyMessage), typeof(Hearth.Village.ColonyUnlocks), typeof(Hearth.Village.BalloonCue),
+                typeof(Hearth.Village.Settlement));
             em.SetName(entity, "Colony");
             em.SetComponentData(entity, new ColonyClock { TimeScale = 1f });
             em.SetComponentData(entity, Hearth.Village.WorldTime.StartOfGame);
+            em.SetComponentData(entity, new Hearth.Village.Settlement
+            {
+                Kind = Hearth.Village.SettlementKind.Village, Radius = Hearth.Village.SettlementRules.VillageRadius,
+            });
             return entity;
         }
 
+        /// <summary>The village's stock (each settlement has its own: <see cref="Hearth.Village.Settlements.Stock"/>).</summary>
         public static ColonyStock Stock(EntityManager em) => em.GetComponentData<ColonyStock>(Ensure(em));
 
         public static void SetStock(EntityManager em, ColonyStock stock) => em.SetComponentData(Ensure(em), stock);
@@ -628,7 +1021,9 @@ namespace Hearth.Voxels.Construction
                 case BlockIds.RoofTiles: // wooden shingles
                 case BlockIds.DarkWood:
                 case BlockIds.Ladder:
-                    item = Item.Plank;
+                case BlockIds.BridgeDeck:
+                case BlockIds.BridgePile:
+                    item = Item.Log;
                     return true;
                 case BlockIds.StoneBrick:
                 case BlockIds.Stone:
@@ -647,10 +1042,34 @@ namespace Hearth.Voxels.Construction
                 case BlockIds.ClayBrick:
                     item = Item.ClayBrick;
                     return true;
+                case BlockIds.Thatch:
+                    item = Item.Grain;
+                    return true;
+                case BlockIds.Plaster:
+                    item = Item.Clay;
+                    return true;
                 default:
                     item = default;
                     return false;
             }
         }
+
+        /// <summary>Blocos que uma unidade do material assenta: 24 em geral (BuildCredit); a ponte
+        /// (H2-2) custa 1 tora a cada 2 blocos de tabuleiro e 1 por estaca (uma estaca tem até
+        /// CartRules.PileBlocks blocos).</summary>
+        public static int BlocksPerUnit(ushort block) => block switch
+        {
+            BlockIds.BridgeDeck => Hearth.Voxels.Construction.BridgeCost.DeckPerLog,
+            BlockIds.BridgePile => Hearth.Voxels.Construction.BridgeCost.PileBlocks,
+            _ => BuildCredit.BlocksPerResource,
+        };
+    }
+
+    /// <summary>O custo da ponte (H2-2), aqui porque a obra é que o cobra.</summary>
+    public static class BridgeCost
+    {
+        public const int DeckPerLog = 2;
+        /// <summary>Blocos de estaca que uma tora faz (uma estaca do tabuleiro até o fundo).</summary>
+        public const int PileBlocks = 4;
     }
 }

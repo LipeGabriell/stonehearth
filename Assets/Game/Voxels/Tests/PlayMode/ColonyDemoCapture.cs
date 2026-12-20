@@ -16,7 +16,7 @@ namespace Hearth.Voxels.Tests
 {
     /// <summary>
     /// Review captures of construction and machines on generated terrain: a cottage mid-build with
-    /// its scaffolding, the finished cottage, and a water wheel driving a sawmill and a mill.
+    /// its scaffolding, the finished cottage, and a water wheel driving a mill.
     /// Saved to HEARTH_CAPTURE_DIR (or the temporary cache folder). Explicit: run it on purpose.
     /// </summary>
     [Explicit("Review captures of construction and machines.")]
@@ -64,7 +64,7 @@ namespace Hearth.Voxels.Tests
 
             int2 column = origin / config.SubchunkSize.xz;
             VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, column - 2, column + 3);
-            Colony.SetStock(em, new ColonyStock { Plank = 600, Stone = 400, Log = 40, Grain = 40 });
+            Colony.SetStock(em, new ColonyStock { Stone = 400, Log = 190, Grain = 40 });
             Colony.SetClock(em, new ColonyClock { FixedDeltaTime = 0.1f, TimeScale = 3f });
             using (var settingsQuery = em.CreateEntityQuery(typeof(WaterSettings)))
             {
@@ -86,7 +86,6 @@ namespace Hearth.Voxels.Tests
             Place(em, PartKind.VerticalShaft, mill + new int3(5, 1, 0), 0);
             Place(em, PartKind.Gearbox, mill + new int3(5, 0, 0), 0);
             Place(em, PartKind.Shaft, mill + new int3(6, 0, 0), 0);
-            Place(em, PartKind.Sawmill, mill + new int3(8, 0, 0), 0);
             Place(em, PartKind.Shaft, mill + new int3(5, 0, -1), 6);
             Place(em, PartKind.Shaft, mill + new int3(5, 0, -2), 6);
             Place(em, PartKind.Millstone, mill + new int3(5, 0, -4), 6);

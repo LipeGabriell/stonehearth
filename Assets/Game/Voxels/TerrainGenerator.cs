@@ -53,6 +53,18 @@ namespace Hearth.Voxels
         /// 3 a skylight's floor (open to the sky).</summary>
         public byte CaveKind;
 
+        /// <summary>H4-1: o vão da camada profunda (DeepKarst), à parte do de cima: chão, altura
+        /// livre, água do lago, o que é (1 salão, 2 túnel ou fenda) e o salão (-1: nenhum).</summary>
+        public int DeepFloor;
+        public int DeepHeight;
+        public int DeepWaterTop;
+        public byte DeepKind;
+        public int DeepHall;
+
+        public bool HasDeep => DeepHeight > 0;
+        public bool HasDeepWater => HasDeep && DeepWaterTop > DeepFloor;
+        public bool InDeep(int y) => y > DeepFloor && y <= DeepFloor + DeepHeight;
+
         public bool HasCave => CaveHeight > 0;
         public bool HasCaveWater => HasCave && CaveWaterTop > CaveFloor;
         public bool HasWater => WaterTop > Surface;
@@ -62,7 +74,7 @@ namespace Hearth.Voxels
 
         /// <summary>Lowest ground a villager can stand on in this column: the cave floor if
         /// there is a cave, otherwise the surface.</summary>
-        public int LowestFloor => HasCave ? math.min(Surface, CaveFloor) : Surface;
+        public int LowestFloor => math.min(HasCave ? math.min(Surface, CaveFloor) : Surface, HasDeep ? DeepFloor : int.MaxValue);
     }
 
     /// <summary>Terrain features that sit on a cliff line and change how two levels meet.</summary>
@@ -205,13 +217,16 @@ namespace Hearth.Voxels
     /// cliffs only where it is steep; rivers, lakes, woods and animals are the same.</summary>
     public static class TerrainStyles
     {
-        public const byte Terraces = 0, Natural = 1;
+        public const byte Terraces = 0, Natural = 1, Highlands = 2;
+        public static bool UsesNaturalLevels(byte style) => style == Natural || style == Highlands;
         public static string Name(byte style) => style == Natural ? "Natural (teste)" : "Patamares";
     }
 
     public static class TerrainGenerator
     {
-        public const int CurrentVersion = 19;
+        /// <summary>21: the world plan (BASE-4) for the three sizes of 1 536 to 3 072 blocks; test
+        /// worlds (any other width) come out as under 20.</summary>
+        public const int CurrentVersion = 22;
 
         /// <summary>Only the current generator: worlds saved by an older one are not kept (the
         /// game is not out yet; a world is made again).</summary>
@@ -235,7 +250,7 @@ namespace Hearth.Voxels
             !fine || h < MountainBase ? h / TerraceStep : 2f + (h - MountainBase) / MountainStep;
 
         /// <summary>Height of a map's level k (half steps if the map has mountains).</summary>
-        public static int LevelHeight(int k, in WorldMap map) => map.Style == TerrainStyles.Natural ? k : LevelHeight(k, true);
+        public static int LevelHeight(int k, in WorldMap map) => TerrainStyles.UsesNaturalLevels(map.Style) ? k : LevelHeight(k, true);
 
         /// <summary>True if a surface height lies exactly on a level.</summary>
         public static bool IsLevel(int height, bool fine) => LevelHeight(StepIndex(height + 1, fine), fine) == height;
@@ -424,11 +439,11 @@ namespace Hearth.Voxels
         /// <summary>Terrace level index of the column containing a point, after the majority filter
         /// (in the natural relief, the ground's height there).</summary>
         internal static int TerraceIndexAt(float2 p, in TerrainContext ctx) =>
-            ctx.Map.Style == TerrainStyles.Natural ? NaturalLevel(p, ctx) : MajorityTerraceIndex((int2)math.floor(p / WallGrain), ctx);
+            TerrainStyles.UsesNaturalLevels(ctx.Map.Style) ? NaturalLevel(p, ctx) : MajorityTerraceIndex((int2)math.floor(p / WallGrain), ctx);
 
         /// <summary>A WallGrain cell's level (the natural relief: the height at its middle).</summary>
         static int CellLevel(int2 cell, in TerrainContext ctx) =>
-            ctx.Map.Style == TerrainStyles.Natural ? NaturalLevel(((float2)cell + 0.5f) * WallGrain, ctx) : MajorityTerraceIndex(cell, ctx);
+            TerrainStyles.UsesNaturalLevels(ctx.Map.Style) ? NaturalLevel(((float2)cell + 0.5f) * WallGrain, ctx) : MajorityTerraceIndex(cell, ctx);
 
         /// <summary>
         /// The natural relief's ground height at a point. The smooth (eroded) height, sampled
@@ -443,19 +458,21 @@ namespace Hearth.Voxels
             float2 s = ctx.SeedOffset;
             float2 warp = new float2(noise.snoise(p * 0.011f + s * 3.7f), noise.snoise(p * 0.011f + s * 3.9f + 41.3f)) * 18f
                         + new float2(noise.snoise(p * 0.045f + s * 2.1f + 7.7f), noise.snoise(p * 0.045f + s * 2.3f + 63.1f)) * 3f;
-            float2 q = p + warp;
+            bool wide = ctx.Map.Style == TerrainStyles.Highlands;
+            float2 q = p + warp * (wide ? .55f : 1f);
             float h = ctx.Map.HeightAt(q);
             if (h < WorldMap.SeaLevel) return (int)math.floor(h);
-            float band = LevelOf(h, true);
+            // Keep the coast unchanged. Inland, broader elevation bands leave room for houses.
+            float band = wide && h >= 0 ? h / 18f : LevelOf(h, true);
             int k = (int)math.floor(band);
             float f = band - k;
             float plains = math.saturate(noise.snoise(p * 0.004f + s * 1.3f + 11.1f) * 0.6f + 0.5f);
             float flat = math.lerp(NaturalFlatLeast, NaturalFlatMost, plains);
             flat = math.max(flat, NaturalFlatMost * ctx.Map.RiparianAt(p));
-            int lo = LevelHeight(k, true);
+            int lo = wide && k >= 0 ? k * 18 : LevelHeight(k, true);
             if (f < flat) return lo;
             float g = (f - flat) / (1f - flat);
-            int hi = LevelHeight(k + 1, true);
+            int hi = wide && k >= 0 ? lo + 18 : LevelHeight(k + 1, true);
             // How wide the riser is here: the band's slope over a map cell either way. Steps a
             // villager could not stand on (narrower than NaturalTread each) would make a cliff
             // speckled with one-voxel ledges, their grass tops and the soil following them; there the
@@ -463,7 +480,7 @@ namespace Hearth.Voxels
             const float e = WorldMap.CellSize * 0.5f;
             float2 dh = new float2(ctx.Map.HeightAt(q + new float2(e, 0f)) - ctx.Map.HeightAt(q - new float2(e, 0f)),
                                    ctx.Map.HeightAt(q + new float2(0f, e)) - ctx.Map.HeightAt(q - new float2(0f, e))) / (2f * e);
-            float bandsPerVoxel = math.length(dh) / (h < MountainBase ? TerraceStep : MountainStep);
+            float bandsPerVoxel = math.length(dh) / (wide && h >= 0 ? 18f : h < MountainBase ? TerraceStep : MountainStep);
             float riser = (1f - flat) / math.max(bandsPerVoxel, 1e-5f);
             int steps = math.max(1, (hi - lo) / NaturalStep);
             if (riser < steps * NaturalTread) return g < 0.5f ? lo : hi;
@@ -807,7 +824,7 @@ namespace Hearth.Voxels
             float2 seedOffset = ctx.SeedOffset;
             // Snapped to terrace levels: flat plateaus, vertical cliffs between them, decided on
             // the WallGrain grid and cleaned by the majority filter.
-            bool natural = ctx.Map.Style == TerrainStyles.Natural;
+            bool natural = TerrainStyles.UsesNaturalLevels(ctx.Map.Style);
             int terrace = natural ? NaturalLevel(p, ctx) : MajorityTerraceIndex((int2)math.floor(p / WallGrain), ctx);
             surface = LevelHeight(terrace, ctx.Map);
             caveFloor = 0;
@@ -956,10 +973,78 @@ namespace Hearth.Voxels
 
         static uint SeedHash(float2 seedOffset) => math.hash(math.asuint(seedOffset));
 
+        /// <summary>H4-1: o vão profundo de uma coluna visto como o vão de cima (para as regras de
+        /// estalactite e cogumelo valerem lá também).</summary>
+        public static TerrainColumn DeepAsCave(in TerrainColumn column)
+        {
+            TerrainColumn deep = column;
+            deep.CaveFloor = column.DeepFloor;
+            deep.CaveHeight = column.DeepHeight;
+            deep.CaveWaterTop = column.DeepWaterTop;
+            deep.CaveKind = column.DeepKind;
+            return deep;
+        }
+
         /// <summary>Could a clump of cave mushrooms grow in this column (if it has a cave)? About one
         /// column in twenty, so every cave has some.</summary>
         public static bool MushroomColumn(int x, int z, float2 seedOffset) =>
             math.hash(new uint3((uint)x, (uint)z, SeedHash(seedOffset) ^ 0x6D757368u)) % 20u == 0u;
+
+        /// <summary>Loose rocks lie in clusters: each cell of this many voxels may hold one.</summary>
+        const int RockGrain = 13;
+
+        /// <summary>
+        /// Generator 20: loose rocks lying on untouched ground, how many voxels of rock stand over
+        /// this column (0: none). Each cell of the rock grid may hold a cluster (often on rocky
+        /// ground, now and then elsewhere): a main rock (a pebble, a stone or a big boulder, round
+        /// and lumpy, lower toward its edge) and up to three small stones scattered round it, so
+        /// they look strewn, not placed one by one.
+        /// </summary>
+        public static int LooseRockHeight(int x, int z, in TerrainColumn column, float2 seedOffset)
+        {
+            if (column.HasWater || column.Beach || column.Boulder || column.Clay) return 0;
+            float chance = column.Rocky ? 0.55f : column.Biome == Biome.Desert ? 0.3f : 0.16f;
+            var p = new float2(x + 0.5f, z + 0.5f);
+            int2 cell = (int2)math.floor(p / RockGrain);
+            uint seed = SeedHash(seedOffset) ^ 0x5701u;
+            uint lump = math.hash(new uint3((uint)x, (uint)z, seed ^ 0x10Fu));
+            int best = 0;
+            for (int dz = -1; dz <= 1; dz++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                int2 c = cell + new int2(dx, dz);
+                uint h = math.hash(new uint3((uint)c.x, (uint)c.y, seed));
+                if ((h & 0xFFFF) / 65536f >= chance) continue;
+                float2 centre = ((float2)c + new float2(((h >> 16) & 0xFF) / 255f, ((h >> 24) & 0xFF) / 255f)) * RockGrain;
+                // The main rock: mostly stones, now and then a boulder, sometimes just a pebble.
+                uint kind = (h >> 8) % 10u;
+                float rx = kind < 3 ? 0.6f : kind < 8 ? 1.3f : 2.4f;
+                float rz = rx * (0.7f + 0.6f * ((h >> 12) & 0xF) / 15f);   // a little long one way
+                int tall = kind < 3 ? 1 : kind < 8 ? 2 : 3;
+                best = math.max(best, RockAt(p, centre, rx, rz, tall, lump));
+                // Small stones strewn round it.
+                int strewn = (int)((h >> 4) % 4u);
+                for (int s = 0; s < strewn; s++)
+                {
+                    uint hs = math.hash(new uint3(h, (uint)s, seed ^ 0x570u));
+                    float angle = (hs & 0xFFFF) / 65536f * 2f * math.PI;
+                    float away = rx + 1.5f + ((hs >> 16) & 0xFF) / 255f * 3f;
+                    float2 at = centre + new float2(math.cos(angle), math.sin(angle)) * away;
+                    best = math.max(best, RockAt(p, at, 0.6f, 0.6f, 1, lump));
+                }
+            }
+            return best;
+        }
+
+        /// <summary>How high a lumpy round rock stands at a column: full height in its middle,
+        /// lower toward its edge, its outline roughened column by column.</summary>
+        static int RockAt(float2 p, float2 centre, float rx, float rz, int tall, uint lump)
+        {
+            float2 d = (p - centre) / new float2(rx, rz);
+            float r = math.length(d) + ((lump & 0xFF) / 255f - 0.5f) * 0.3f;
+            if (r >= 1f) return 0;
+            return math.max(1, (int)math.ceil(tall * math.sqrt(1f - r * r)));
+        }
 
         /// <summary>Where this column's mushrooms stand, if it has any: on the cave floor, under the ground.</summary>
         /// <summary>
@@ -1003,7 +1088,7 @@ namespace Hearth.Voxels
         {
             // The natural relief has its own underground (Karst); valleys, cave mouths and caverns
             // here are the terraces'.
-            if (ctx.Map.Style == TerrainStyles.Natural) { site = default; return false; }
+            if (TerrainStyles.UsesNaturalLevels(ctx.Map.Style)) { site = default; return false; }
             if (TryWallFeature(cell, ctx, out site))
             {
                 if (site.Kind == FeatureKind.CaveMouth)
@@ -1037,7 +1122,7 @@ namespace Hearth.Voxels
                 return false;
             float2 centre = math.floor((float2)cell * FeatureCellSize + random.NextFloat2(new float2(0.25f), new float2(0.75f)) * FeatureCellSize) + 0.5f;
             // The level band the ground there is in (the natural relief's height, as a band).
-            int level = ctx.Map.Style == TerrainStyles.Natural ? StepIndex(NaturalLevel(centre, ctx) + 1, true) : TerraceIndexAt(centre, ctx);
+            int level = TerrainStyles.UsesNaturalLevels(ctx.Map.Style) ? StepIndex(NaturalLevel(centre, ctx) + 1, true) : TerraceIndexAt(centre, ctx);
             // One level down: its passages come out at the foot of nearby cliffs. Deeper: found
             // by digging.
             float roll = random.NextFloat();
@@ -1257,15 +1342,30 @@ namespace Hearth.Voxels
             float temperature = noise.snoise(p * 0.0011f + seedOffset * 0.37f + 7.1f) * 0.5f + 0.5f
                                 - math.max(0, surface) * 0.004f + jitter;
             float humidity = noise.snoise(p * 0.0011f + seedOffset * 0.53f + 53.9f) * 0.5f + 0.5f + jitter;
+            // BASE-4: the plan's places push both fields; inside the cradle nothing is cold or desert.
+            bool cradle = false;
+            if (ctx.Map.Plan.IsCreated && ctx.Map.Plan.Length > 0)
+                PlanPush.PushClimate(p, ctx.Map.Plan, ref temperature, ref humidity, out cradle);
 
-            Biome biome = temperature < 0.24f ? Biome.Cold
+            Biome biome = cradle ? Biome.Temperate
+                : temperature < 0.24f ? Biome.Cold
                 : humidity < 0.38f && temperature > 0.45f ? Biome.Desert
                 : Biome.Temperate;
 
             const bool mountains = true;
             int rockyFrom = MountainRockFrom;
+            // H4-1: a camada profunda, só no relevo natural.
+            int deepFloor = 0, deepHeight = 0, deepWater = int.MinValue, deepHall = -1;
+            byte deepKind = 0;
+            if (TerrainStyles.UsesNaturalLevels(ctx.Map.Style))
+                DeepKarst.Carve(p, ctx, surface, ref deepFloor, ref deepHeight, ref deepWater, ref deepKind, ref deepHall);
             return new TerrainColumn
             {
+                DeepFloor = deepFloor,
+                DeepHeight = deepHeight,
+                DeepWaterTop = deepHeight > 0 ? math.min(deepWater, deepFloor + deepHeight - 1) : int.MinValue,
+                DeepKind = deepHeight > 0 ? deepKind : (byte)0,
+                DeepHall = deepHeight > 0 ? deepHall : -1,
                 Surface = surface,
                 Biome = biome,
                 Fine = mountains,
@@ -1356,6 +1456,8 @@ namespace Hearth.Voxels
             if (y > column.Surface) return BlockIds.Air; // water, if any, lives in the water layer
             if (column.HasCave && y > column.CaveFloor && y <= column.CaveFloor + column.CaveHeight)
                 return BlockIds.Air;
+            if (column.HasDeep && column.InDeep(y))
+                return BlockIds.Air;
             if (y == column.Surface) return TopBlock(column);
             if (column.Boulder && y > column.Surface - 3) return BlockIds.Stone;
             if (!column.Rocky && y >= column.Surface - SoilDepth)
@@ -1405,6 +1507,8 @@ namespace Hearth.Voxels
             for (int x = 0; x < size.x; x++)
             {
                 TerrainColumn column = columns[x + z * size.x];
+                int rock = LooseRockHeight(origin.x + x, origin.z + z, column, ctx.SeedOffset);
+                bool deepProps = ctx.Map.DeepPropColumns.IsCreated && ctx.Map.DeepPropColumns.Contains(new int2(origin.x + x, origin.z + z));
                 for (int y = 0; y < size.y; y++)
                 {
                     int i = VoxelMath.LocalIndex(new int3(x, y, z), size);
@@ -1417,16 +1521,30 @@ namespace Hearth.Voxels
                     if (block == BlockIds.Air && column.HasCave && v.y == column.CaveFloor + 1 && !column.HasCaveWater
                         && TryMushroom(v.x, v.z, column, ctx.SeedOffset, out _))
                         block = BlockIds.Mushroom;
+                    if (block == BlockIds.Air && column.HasDeep && column.InDeep(v.y))
+                    {
+                        // A camada profunda tem as mesmas estalactites e cogumelos comuns.
+                        TerrainColumn deep = DeepAsCave(column);
+                        block = Speleothem(v, deep, ctx.SeedOffset);
+                        if (block == BlockIds.Air && v.y == deep.CaveFloor + 1 && !deep.HasCaveWater && TryMushroom(v.x, v.z, deep, ctx.SeedOffset, out _))
+                            block = BlockIds.Mushroom;
+                    }
+                    if (deepProps && ctx.Map.DeepProps.TryGetValue(v, out ushort prop))
+                        block = prop;
                     if (block == BlockIds.Air && v.y > column.Surface && !column.HasWater)
                     {
                         for (int t = 0; t < trees.Length && block == BlockIds.Air; t++)
                             block = Flora.TreeBlock(trees[t], v);
                         for (int b = 0; b < bushes.Length && block == BlockIds.Air; b++)
                             if (bushes[b].Equals(v)) block = BlockIds.BerryBush;
+                        if (block == BlockIds.Air && v.y <= column.Surface + rock)
+                            block = BlockIds.LooseStone;
                     }
                     cells[i] = new VoxelCell(block);
                     byte amount = block == BlockIds.Air ? WaterAt(v.y, column) : (byte)0;
                     if (block == BlockIds.Air && column.HasCaveWater && v.y > column.CaveFloor && v.y <= column.CaveWaterTop)
+                        amount = Water.Max;
+                    if (block == BlockIds.Air && column.HasDeepWater && v.y > column.DeepFloor && v.y <= column.DeepWaterTop)
                         amount = Water.Max;
                     water[i] = new WaterCell { Amount = amount };
                     anyWater |= amount > 0;

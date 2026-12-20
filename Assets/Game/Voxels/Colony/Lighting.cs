@@ -11,6 +11,6 @@ namespace Hearth.Village
         public const float DarkFactor = 0.6f;
 
         public static bool Gives(PartKind kind) =>
-            kind == PartKind.Lamp || kind == PartKind.LampPost || kind == PartKind.VillageHearth;
+            kind == PartKind.Lamp || kind == PartKind.LampPost || kind == PartKind.VillageHearth || kind == PartKind.CrystalLamp;
     }
 }

@@ -84,14 +84,6 @@ namespace Hearth.Client
                 case Profession.Cook:
                     Rect(10, 0, 21, 6, Cozy.Paper);
                     break;
-                case Profession.Miner:
-                    Rect(6, 0, 10, 7, Cozy.Hex(0x4E4A48));
-                    Rect(21, 0, 25, 7, Cozy.Hex(0x4E4A48));
-                    break;
-                case Profession.Woodcutter:
-                    Rect(5, 2, 26, 2, Dark(shirt, 0.7f));
-                    Rect(5, 5, 26, 5, Dark(shirt, 0.7f));
-                    break;
             }
             // Neck and head, shaded on the right and under the chin.
             Rect(13, 9, 18, 10, Dark(skin, 0.84f));
@@ -171,17 +163,6 @@ namespace Hearth.Client
                     Rect(3, 27, 28, 28, hat);
                     Rect(9, 29, 22, 31, hat);
                     Rect(9, 29, 22, 29, Dark(hat, 0.8f));
-                    break;
-                case Profession.Miner:
-                    Rect(7, 25, 24, 30, hat);
-                    Rect(6, 25, 25, 25, Dark(hat, 0.8f));
-                    Rect(9, 30, 22, 31, hat);
-                    Rect(14, 27, 17, 28, Cozy.Honey);
-                    break;
-                case Profession.Woodcutter:
-                    Rect(7, 25, 24, 30, hat);
-                    Rect(7, 25, 24, 26, Dark(hat, 0.8f));
-                    Rect(14, 31, 17, 31, Cozy.Paper);
                     break;
                 case Profession.Carpenter:
                     Rect(7, 26, 24, 29, hat);

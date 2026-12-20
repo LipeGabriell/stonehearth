@@ -146,6 +146,7 @@ namespace Hearth.Voxels
                     Probes = _owned.FlowProbes,
                     MaxCells = settings.MaxCellsPerStep,
                     Step = waterState.Step,
+                    SpringFactor = math.saturate(1f - settings.SpringSlowdown),
                 }.Run();
                 waterState.Step++;
             }
@@ -277,6 +278,8 @@ namespace Hearth.Voxels
         public NativeParallelHashMap<int3, int> Probes;
         public int MaxCells;
         public long Step;
+        /// <summary>The share of their rate the springs give now (the weather's dryness).</summary>
+        public float SpringFactor;
 
         struct BottomUp : System.Collections.Generic.IComparer<int3>
         {
@@ -286,14 +289,18 @@ namespace Hearth.Voxels
 
         public void Execute()
         {
-            // Springs top up their voxel, never past full.
+            // Springs top up their voxel, never past full. A weakened spring gives the fraction of its
+            // rate spread over the steps (whole units, the same total over time).
             for (int i = 0; i < Springs.Length; i++)
             {
                 WaterSpring spring = Springs[i];
                 if (!Access.IsOpen(spring.Voxel)) continue;
                 int amount = Access.Get(spring.Voxel);
                 if (amount >= Water.Max) continue;
-                Access.Set(spring.Voxel, (byte)math.min(Water.Max, amount + spring.RatePerStep));
+                double rate = spring.RatePerStep * (double)SpringFactor;
+                int add = (int)(math.floor((Step + 1) * rate) - math.floor(Step * rate));
+                if (add <= 0) continue;
+                Access.Set(spring.Voxel, (byte)math.min(Water.Max, amount + add));
                 WaterAccess.Wake(Active, spring.Voxel);
             }
 

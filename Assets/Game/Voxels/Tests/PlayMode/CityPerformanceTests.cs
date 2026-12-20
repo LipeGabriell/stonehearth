@@ -31,14 +31,18 @@ namespace Hearth.Voxels.Tests
     public class CityPerformanceTests
     {
         RenderTexture _scene;
+        bool _changedSettings;
 
         [UnityTearDown]
         public IEnumerator TearDown()
         {
             GameBootstrap.AutoStartSeed = null;
             WindSimSystem.Forced = null;
-            GameSettings.Picture = GameSettings.Quality.High;
-            GameSettings.VSync = true;
+            if (_changedSettings)
+            {
+                GameSettings.Picture = GameSettings.Quality.High;
+                GameSettings.VSync = true;
+            }
             if (_scene != null) _scene.Release();
             foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
                 UnityEngine.Object.Destroy(root);
@@ -49,13 +53,80 @@ namespace Hearth.Voxels.Tests
 
         static readonly Profession[] Trades =
         {
-            Profession.Worker, Profession.Woodcutter, Profession.Farmer, Profession.Carpenter, Profession.Worker,
-            Profession.Cook, Profession.Miner, Profession.Farmer, Profession.Worker, Profession.Woodcutter,
+            Profession.Worker, Profession.Tanner, Profession.Farmer, Profession.Carpenter, Profession.Worker,
+            Profession.Cook, Profession.Weaver, Profession.Farmer, Profession.Worker, Profession.Tanner,
         };
+
+        [UnityTest, Timeout(900000)]
+        public IEnumerator SevenResidents_SmeltIronOnHighlands()
+        {
+            var previous = GameBootstrap.AutoStartStyle;
+            GameBootstrap.AutoStartStyle = TerrainStyles.Highlands;
+            try
+            {
+                GameBootstrap.AutoStartSeed = 12345;
+                SceneManager.LoadScene("Game");
+                for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+                Assert.IsTrue(GameBootstrap.Playing);
+                var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+                int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+                var reader = VoxelReader.Create(em);
+                int spawned = 0;
+                for (int i = 0; spawned < 3 && i < 60; i++)
+                {
+                    int2 spot = banner.xz + new int2(i % 7 - 3, i / 7 + 2);
+                    if (!Nav.TryStandNear(ref reader, spot, banner.y, 3, out int3 at)) continue;
+                    ColonySetup.SpawnVillager(em, "Teste " + spawned, at, spawned == 0 ? Profession.Smith : Profession.Worker, (uint)(30 + spawned));
+                    spawned++;
+                }
+                using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager))) Assert.AreEqual(7, q.CalculateEntityCount());
+                using (var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot)))
+                {
+                    var slots = em.GetBuffer<StockpileSlot>(q.GetSingletonEntity());
+                    StockpileOps.Deposit(slots, Item.Smelter, 1);
+                    StockpileOps.Deposit(slots, Item.IronOre, 2);
+                    StockpileOps.Deposit(slots, Item.Log, 1);
+                }
+                Entity station = Entity.Null;
+                for (int i = 0; i < 100 && station == Entity.Null; i++)
+                {
+                    var cell = banner + new int3(i % 10 - 5, 0, i / 10 + 4);
+                    if (Array.TrueForAll(Zones.Free(em, cell, new int2(4)), free => free))
+                        MechanicsApi.TryPlace(em, PartKind.Smelter, cell + new int3(1,0,1), 0, out station, built: false);
+                }
+                Assert.AreNotEqual(Entity.Null, station);
+                var order = ProductionApi.AddOrder(em, Recipes.Making(Item.IronBar), OrderMode.Once, 1);
+                var colony = Colony.Ensure(em);
+                Assert.AreEqual(1f, em.GetComponentData<ColonyClock>(colony).TimeScale);
+                _scene = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32);
+                Camera.main.targetTexture = _scene;
+                for (int i = 0; i < 60; i++) yield return null;
+                var samples = new List<double>();
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                double last = 0;
+                while (last < 10)
+                {
+                    yield return null;
+                    double time = timer.Elapsed.TotalSeconds;
+                    samples.Add((time - last) * 1000);
+                    last = time;
+                }
+                samples.Sort();
+                Debug.Log($"[Seven] {samples.Count / last:0.0} FPS, p95 {samples[(int)(samples.Count * .95)]:0.0} ms, {samples.Count} frames");
+                Colony.SetClock(em, new ColonyClock { TimeScale = 3, CalendarRate = WorldTime.DefaultCalendarRate });
+                while (timer.Elapsed.TotalSeconds < 80 && !em.GetComponentData<ProductionOrder>(order).Finished) yield return null;
+                Assert.IsTrue(MechanicsSystem.IsBuilt(em, station));
+                Assert.IsTrue(em.GetComponentData<ProductionOrder>(order).Finished, em.GetComponentData<ProductionOrder>(order).Blocked.ToString());
+                GameUI.Instance.OpenWorkshop(station);
+                yield return null;
+            }
+            finally { GameBootstrap.AutoStartStyle = previous; }
+        }
 
         [UnityTest, Timeout(1800000)]
         public IEnumerator GrowingTown_FrameTimes_ForEachPictureSetting()
         {
+            _changedSettings = true;
             GameBootstrap.AutoStartSeed = 12345;
             SceneManager.LoadScene("Game");
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
@@ -86,7 +157,7 @@ namespace Hearth.Voxels.Tests
                 if (piles.Length > 0)
                 {
                     DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(piles[0]);
-                    StockpileOps.Deposit(slots, Item.Plank, 120);
+                    StockpileOps.Deposit(slots, Item.Log, 120);
                     StockpileOps.Deposit(slots, Item.Stone, 120);
                     StockpileOps.Deposit(slots, Item.Grain, 40);
                     StockpileOps.Deposit(slots, Item.Apple, 40);

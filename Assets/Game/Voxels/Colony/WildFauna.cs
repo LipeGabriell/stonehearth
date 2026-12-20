@@ -1,0 +1,900 @@
+using Hearth.Voxels;
+using Hearth.Voxels.Construction;
+using Unity.Collections;
+using Unity.Burst;
+using Unity.Jobs;
+using Unity.Entities;
+using Unity.Mathematics;
+
+namespace Hearth.Village
+{
+    public enum WildAnimalKind : byte { Deer, Wolf, Bear, Rabbit }
+    public enum WildAnimalState : byte { Roam, Flee, Hunt }
+
+    /// <summary>
+    /// A physical wild animal in the world, backed by <see cref="FaunaPopulation"/>.
+    /// Deer flee villagers and wolves; wolves hunt unprotected livestock or lone villagers;
+    /// bears guard their territory.
+    /// </summary>
+    [System.Serializable]
+    public struct WildAnimal : IComponentData
+    {
+        public WildAnimalKind Kind;
+        public WildAnimalState State;
+        public float3 Position;
+        public float Heading, Stride;
+        public bool Moving, Marked, Taming, Tamed;
+        [System.NonSerialized] public bool FollowingRoute;
+        public bool Prey => Kind == WildAnimalKind.Deer || Kind == WildAnimalKind.Rabbit;
+        public int Meat => Kind == WildAnimalKind.Bear ? 4 : Kind == WildAnimalKind.Rabbit ? 1 : 2;
+        public int Hides => Kind == WildAnimalKind.Bear ? 2 : Kind == WildAnimalKind.Wolf ? 0 : 1;
+        public float Health;
+        public float MaxHealth;
+        public int2 HomeRegion;
+        public float3 WanderTarget, Den;
+        public double NextDecision, NextWarning, NextBite, BackOffUntil;
+        public float AtPen;
+        /// <summary>The den it belongs to (<see cref="PredatorLair.Id"/>); 0: none (a tamed wolf).</summary>
+        public int Lair;
+        /// <summary>EXTRA-1 E: drawn when its body appears, by its region's share of females (a
+        /// bear's by its den). Not counted animal by animal.</summary>
+        public bool Female;
+        /// <summary>A sow with her cub, in spring (the cub is only seen, never a target).</summary>
+        public bool Cub;
+        // EXTRA-1 D · the guard wolf.
+        /// <summary>Villager.Id of its keeper (who tamed it, or took it over).</summary>
+        public int KeeperId;
+        public float Friendship;
+        /// <summary>Its name (HerdNames), 0: none. Named, it fights a little harder.</summary>
+        public byte Name;
+        /// <summary>Days since it last ate; the day it ate; the day it was bandaged; the day of its last pup.</summary>
+        public byte DaysUnfed;
+        public int FedDay, TreatedDay, PupDay;
+        /// <summary>Days it has waited at its post without a keeper.</summary>
+        public byte KeeperlessDays;
+        /// <summary>A pup: days until it is grown (it does not fight).</summary>
+        public byte Grow;
+        /// <summary>Hook (BASE-2): goes with its keeper on a journey, as one more fighter. Not wired
+        /// to the travel groups yet.</summary>
+        public bool Follows;
+        /// <summary>Not saved: the guard steering has set where it goes this frame.</summary>
+        [System.NonSerialized] public bool Guarding;
+    }
+
+    /// <summary>What its den asks of a wolf or bear this frame (see PredatorLair).</summary>
+    struct PredatorOrder
+    {
+        public const byte None = 0, Roam = 1, Home = 2, Raid = 3, Leash = 4;
+        public byte Mode;
+        public float3 Den, PackCentre, Quarry;
+        public float Range;
+    }
+
+    public struct HuntingArea : IComponentData
+    {
+        public int3 Min, Max;
+        /// <summary>EXTRA-1 E: the hunter takes only males (fewer targets, more young later).</summary>
+        public bool SpareFemales;
+
+        public bool Contains(float3 position)
+        {
+            int2 cell = (int2)math.floor(position.xz);
+            return math.all(cell >= Min.xz) && math.all(cell <= Max.xz);
+        }
+    }
+
+    [InternalBufferCapacity(0)]
+    public struct PatrolStep : IBufferElementData { public int3 Cell; }
+
+    /// <summary>Taming a wolf into a guard wolf (EXTRA-1 D). Hook (H4-5): a wild wolf the Druid
+    /// has calmed can be tamed at once, and is then a guard wolf like any other (GuardWolves.Tamed).</summary>
+    public static class WolfTraining
+    {
+        public static bool Patrol(EntityManager em, Entity wolf, int3 goal)
+        {
+            if (!em.HasComponent<WildAnimal>(wolf)) return false;
+            var a = em.GetComponentData<WildAnimal>(wolf);
+            if (!a.Tamed || a.Health <= 0) return false;
+            var world = VoxelReader.Create(em);
+            var path = new System.Collections.Generic.List<int3>();
+            if (!Nav.IsStandable(ref world, goal) ||
+                !Nav.FindPath(ref world, (int3)math.floor(a.Position), new[] { goal }, path)) return false;
+            var route = em.HasBuffer<PatrolStep>(wolf) ? em.GetBuffer<PatrolStep>(wolf) : em.AddBuffer<PatrolStep>(wolf);
+            route.Clear();
+            for (int i = path.Count - 1; i >= 0; i--) route.Add(new PatrolStep { Cell = path[i] });
+            a.Den = VillagerBody.Centre(goal);
+            a.NextDecision = 0;
+            a.WanderTarget = a.Den;
+            em.SetComponentData(wolf, a);
+            return true;
+        }
+
+        public static bool Qualified(in Villager who) =>
+            (who.Profession == Profession.Trapper || who.Profession == Profession.Shepherd) &&
+            Professions.Level(who.Experience) >= 2 && !who.IsTrader && !who.Retired;
+
+        public static bool Available(EntityManager em)
+        {
+            var rules = WorkRules.Rules(em);
+            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var people = q.ToEntityArray(Allocator.Temp);
+            foreach (var v in people)
+            {
+                var who = em.GetComponentData<Villager>(v);
+                if (Qualified(who) && VillagerSystem.CanDirect(em, v) && !em.HasComponent<Child>(v)
+                    && WorkRules.Allowed(who, rules, WorkKind.Trade) && GuardWolves.Count(em, who.Id) < FaunaRules.GuardsPerKeeper) return true;
+            }
+            return false;
+        }
+
+        public static bool Request(EntityManager em, Entity wolf, bool tame)
+        {
+            if (!em.HasComponent<WildAnimal>(wolf)) return false;
+            var a = em.GetComponentData<WildAnimal>(wolf);
+            if (a.Kind != WildAnimalKind.Wolf || a.Health <= 0 || a.Tamed || (tame && !Available(em))) return false;
+            a.Taming = tame;
+            if (tame) a.Marked = false;
+            em.SetComponentData(wolf, a);
+            if (tame) em.World.GetExistingSystemManaged<VillagerSystem>()?.RequestRecheck();
+            return true;
+        }
+    }
+
+    public static class Hunting
+    {
+        public static bool IsTarget(in WildAnimal animal, HuntingArea? area) =>
+            animal.Health > 0f && !(animal.Prey && animal.Female && Spares(area)) &&
+            (animal.Prey && (animal.Marked || area?.Contains(animal.Position) == true) ||
+                animal.Kind == WildAnimalKind.Wolf && animal.Marked && !animal.Tamed && !animal.Taming);
+
+        /// <summary>"Poupar fêmeas" is on: the hunter takes only males.</summary>
+        public static bool Spares(HuntingArea? area) => area?.SpareFemales == true;
+
+        /// <summary>The zone's line on what the hunter finds: the region's males and females, and
+        /// "só fêmeas por aqui" when sparing them leaves no target (fewer than one male for eight).</summary>
+        public static string RegionLine(EntityManager em, Entity colony, HuntingArea area, out bool onlyFemales)
+        {
+            int2 region = Regions.Of((int2)math.floor((float2)(area.Min.xz + area.Max.xz) * 0.5f));
+            FaunaPopulation p = Fauna.Get(em, colony, region);
+            int females = p.Females(false) + p.Females(true), total = p.Total(false) + p.Total(true);
+            onlyFemales = p.FewMales(false) && p.FewMales(true);
+            return $"Na região: {total - females} machos, {females} fêmeas";
+        }
+
+        public static HuntingArea? Area(EntityManager em, Entity colony) =>
+            em.HasComponent<HuntingArea>(colony) ? em.GetComponentData<HuntingArea>(colony) : null;
+
+        public static bool Eligible(EntityManager em, Entity v, in ColonyRules rules)
+        {
+            Villager who = em.GetComponentData<Villager>(v);
+            return who.Profession == Profession.Trapper && !who.IsTrader && !who.Retired
+                && !em.HasComponent<Child>(v) && !em.HasComponent<Away>(v) && !em.HasComponent<Travelling>(v)
+                && !em.HasComponent<KnockedOut>(v) && !em.HasComponent<Captive>(v)
+                && WorkRules.Allowed(who, rules, WorkKind.Trade);
+        }
+
+        public static string Blocked(EntityManager em)
+        {
+            var rules = WorkRules.Rules(em);
+            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var people = q.ToEntityArray(Allocator.Temp);
+            bool trained = false;
+            foreach (Entity v in people)
+            {
+                if (em.GetComponentData<Villager>(v).Profession != Profession.Trapper) continue;
+                trained = true;
+                if (Eligible(em, v, rules)) return null;
+            }
+            return trained ? "Nenhum caçador disponível." : "Atribua o ofício de caçador a um morador.";
+        }
+
+        public static bool Mark(EntityManager em, Entity target, bool mark)
+        {
+            if (!em.HasComponent<WildAnimal>(target)) return false;
+            var a = em.GetComponentData<WildAnimal>(target);
+            if ((!a.Prey && a.Kind != WildAnimalKind.Wolf) || a.Tamed || a.Taming || a.Health <= 0f || (mark && Blocked(em) != null)) return false;
+            a.Marked = mark;
+            em.SetComponentData(target, a);
+            return true;
+        }
+    }
+
+    // Cell width is the largest sight radius. Each animal reads only the surrounding nine cells.
+    struct FaunaContact
+    {
+        public Entity Id;
+        public float3 At;
+        public Profession Job;
+        public Entity Training;
+        public bool Watchdog, HasBait, IronSword;
+        /// <summary>H4-2: óleo de rastejante na arma (+1 de ataque contra lobo e urso).</summary>
+        public bool Oil;
+        public static int2 Cell(float3 at) => (int2)math.floor(at.xz / 12f);
+    }
+
+    [BurstCompile]
+    [WithNone(typeof(Away), typeof(Captive), typeof(KnockedOut), typeof(Travelling))]
+    partial struct IndexVillagersJob : IJobEntity
+    {
+        public NativeParallelMultiHashMap<int2, FaunaContact>.ParallelWriter Grid;
+        [ReadOnly] public ComponentLookup<PotionEffect> Effects;
+        void Execute(Entity e, in Villager who, in VillagerBody body, in VillagerNeeds needs, in VillagerTask task)
+        {
+            if (!who.IsTrader)
+                Grid.Add(FaunaContact.Cell(body.Position), new FaunaContact { Id = e, At = body.Position, Job = who.Profession, IronSword = who.IronSword,
+                    Oil = Effects.HasComponent(e) && Effects[e].Kind == Potion.Oil,
+                    Training = task.Kind == TaskKind.Tame ? task.Entity : Entity.Null, HasBait = task.Step >= 2 });
+        }
+    }
+
+    [BurstCompile]
+    partial struct IndexLivestockJob : IJobEntity
+    {
+        public NativeParallelMultiHashMap<int2, FaunaContact>.ParallelWriter Grid;
+        void Execute(Entity e, in Animal animal)
+        {
+            Grid.Add(FaunaContact.Cell(animal.Position), new FaunaContact { Id = e, At = animal.Position });
+        }
+    }
+
+    struct FaunaContactResult
+    {
+        public Entity Hurt, Livestock;
+        public bool Warn;
+    }
+
+    [BurstCompile]
+    struct WildMovementJob : IJobParallelFor
+    {
+        [ReadOnly] public VoxelReader.JobView Terrain;
+        [ReadOnly] public NativeParallelMultiHashMap<int2, FaunaContact> Grid;
+        [ReadOnly] public NativeParallelMultiHashMap<int2, FaunaContact> Flock;
+        [ReadOnly] public NativeArray<Entity> Ids;
+        [ReadOnly] public NativeArray<PredatorOrder> Orders;
+        public float3 PackCenter;
+        public int Wolves;
+        public NativeArray<WildAnimal> Animals;
+        [WriteOnly] public NativeArray<FaunaContactResult> Events;
+        public float Dt;
+        public double Now;
+        public uint Seed;
+
+        public void Execute(int index)
+        {
+            WildAnimal a = Animals[index];
+            PredatorOrder order = Orders[index];
+            FaunaContactResult result = default;
+            Events[index] = result;
+            if (a.Health <= 0f) return;
+            var world = Terrain.Open();
+            // A shut door or gate keeps wild animals out; a tamed wolf goes through like the villagers.
+            world.Barred = !a.Tamed;
+            var random = Random.CreateFromIndex(Seed + (uint)index);
+            a.Moving = false;
+            FaunaContact nearest = default;
+            // A bear goes for whoever comes near; a sow with her cub, from further (EXTRA-1 E).
+            float aggro = a.Kind == WildAnimalKind.Bear ? (a.Cub ? FaunaRules.SowWithCubReach : FaunaRules.BearReach) : 12f;
+            float best = math.max(144f, aggro * aggro);
+            int span = aggro > 12f ? 2 : 1;
+            bool protectedFlock = false, calming = false;
+            int2 cell = FaunaContact.Cell(a.Position);
+            for (int dx = -span; dx <= span; dx++)
+            for (int dz = -span; dz <= span; dz++)
+            {
+                if (!Grid.TryGetFirstValue(cell + new int2(dx, dz), out var person, out var iterator)) continue;
+                do
+                {
+                    float d = math.distancesq(a.Position, person.At);
+                    if (person.Watchdog) { if (d < 64f) protectedFlock = true; continue; }
+                    bool handler = a.Taming && person.Training == Ids[index];
+                    if (handler && person.HasBait && d <= 144f) { calming = true; continue; }
+                    if (d < best || (d == best && person.Id.Index < nearest.Id.Index)) { nearest = person; best = d; }
+                    if (a.Prey || a.Tamed || handler) continue;
+                    Profession p = person.Job;
+                    bool fighter = Professions.Fights(p);
+                    if (d < 64 && (fighter || p == Profession.Shepherd || p == Profession.Trapper)) protectedFlock = true;
+                    float reach = p == Profession.Trapper ? Combat.BowReach : fighter ? Combat.Reach(p) : 0f;
+                    if (reach > 0 && d <= reach * reach)
+                        a.Health -= Combat.Hit(p == Profession.Trapper ? 1.5f : Combat.Attack(p, person.IronSword) + (person.Oil ? AlchemyRules.OilAttack : 0f), 0.5f) * Dt;
+                } while (Grid.TryGetNextValue(out person, ref iterator));
+            }
+            if (a.Health <= 0f) { Animals[index] = a; return; }
+
+            // Wolves give the village time to bring a shepherd or guard to an exposed pen.
+            FaunaContact victim = default;
+            if (a.Kind == WildAnimalKind.Wolf && !protectedFlock && !a.Tamed && !calming)
+            {
+                for (int dx = -1; dx <= 1; dx++)
+                for (int dz = -1; dz <= 1; dz++)
+                {
+                    if (!Flock.TryGetFirstValue(cell + new int2(dx, dz), out var sheep, out var it)) continue;
+                    do
+                    {
+                        float d = math.distancesq(a.Position, sheep.At);
+                        if (d < best || (d == best && sheep.Id.Index < victim.Id.Index)) { best = d; victim = sheep; }
+                    } while (Flock.TryGetNextValue(out sheep, ref it));
+                }
+            }
+            bool huntingStock = victim.Id != Entity.Null;
+            bool close = best <= Combat.MeleeReach * Combat.MeleeReach;
+            if (!close || !huntingStock) a.AtPen = 0f;
+            if (a.Tamed || calming)
+            {
+                // A guard wolf the steering sent somewhere (a foe, its keeper, back to its post) runs.
+                a.State = a.Guarding ? WildAnimalState.Hunt : WildAnimalState.Roam;
+                if (calming) a.WanderTarget = a.Position;
+                else if (!a.FollowingRoute && !a.Guarding && (Now >= a.NextDecision || math.distancesq(a.Position, a.Den) > 36f))
+                {
+                    a.WanderTarget = a.Den;
+                    if (math.distancesq(a.Position, a.Den) <= 36f)
+                        a.WanderTarget += new float3(random.NextFloat(-3, 3), 0, random.NextFloat(-3, 3));
+                    a.NextDecision = Now + 4;
+                }
+            }
+            else if (a.Prey && best < 25f)
+            {
+                a.State = WildAnimalState.Flee;
+                float3 away = math.normalizesafe(a.Position - nearest.At, new float3(1, 0, 0));
+                a.WanderTarget = a.Position + away * 6f;
+            }
+            else if (!a.Prey && best < aggro * aggro)
+            {
+                a.State = WildAnimalState.Hunt;
+                a.WanderTarget = huntingStock ? victim.At : nearest.At;
+                if (huntingStock && Now >= a.NextWarning)
+                {
+                    a.NextWarning = Now + 30;
+                    result.Warn = true;
+                }
+                if (!huntingStock && a.Kind == WildAnimalKind.Wolf)
+                {
+                    float3 away = math.normalizesafe(a.Position - nearest.At, new float3(1,0,0));
+                    if (close && Now >= a.NextBite)
+                    {
+                        result.Hurt = nearest.Id;
+                        a.NextBite = Now + 2.4;
+                        a.BackOffUntil = Now + 0.65;
+                    }
+                    if (Now < a.BackOffUntil) a.WanderTarget = a.Position + away * 2.5f;
+                    else if (Now < a.NextBite) a.WanderTarget = nearest.At + away * 2.6f;
+                    else if (!close) a.WanderTarget = nearest.At + away * 1.1f;
+                }
+                else if (close)
+                {
+                    if (!huntingStock) result.Hurt = nearest.Id;
+                    else if ((a.AtPen += Dt) >= 10f) { result.Livestock = victim.Id; a.AtPen = 0; }
+                }
+            }
+            else if (order.Mode == PredatorOrder.Raid)
+            {
+                // A hungry pack out at night: straight for its quarry.
+                a.State = WildAnimalState.Hunt;
+                a.WanderTarget = order.Quarry;
+            }
+            else if (Now >= a.NextDecision || a.State == WildAnimalState.Hunt)
+            {
+                a.State = WildAnimalState.Roam;
+                a.NextDecision = Now + random.NextFloat(4f, 9f);
+                float ang = random.NextFloat(0f, 6.283f);
+                float3 origin = a.Position;
+                float near = 4f, far = 10f;
+                if (order.Mode == PredatorOrder.Home)
+                {
+                    origin = order.Den;
+                    near = 0.5f; far = FaunaRules.DenRestRadius;
+                }
+                else if (order.Mode == PredatorOrder.Roam)
+                    origin = math.distancesq(order.PackCentre.xz, order.Den.xz) <= order.Range * order.Range ? order.PackCentre : order.Den;
+                else if (a.Kind == WildAnimalKind.Bear)
+                {
+                    if (!math.any(a.Den != 0f)) a.Den = a.Position; // pre-territory save
+                    if (math.distancesq(a.Position, a.Den) > 16f * 16f) origin = a.Den;
+                }
+                else if (a.Kind == WildAnimalKind.Wolf && Wolves > 1)
+                    origin = PackCenter;
+                a.WanderTarget = origin + new float3(math.cos(ang), 0, math.sin(ang)) * random.NextFloat(near, far);
+            }
+            if (order.Mode == PredatorOrder.Leash)
+            {
+                // A bear never leaves its territory, whatever it is after.
+                float2 off = a.WanderTarget.xz - order.Den.xz;
+                if (math.lengthsq(off) > order.Range * order.Range)
+                    a.WanderTarget.xz = order.Den.xz + math.normalize(off) * order.Range;
+            }
+
+            float speed = a.State == WildAnimalState.Flee ? 4.2f : a.State == WildAnimalState.Hunt ? 3.4f : 1.6f;
+            float3 delta = a.WanderTarget - a.Position;
+            delta.y = 0f;
+            float distance = math.length(delta);
+            if (distance > 0.25f)
+            {
+                float step = math.min(distance, speed * Dt);
+                float3 next = a.Position + delta / distance * step;
+                bool leashed = order.Mode == PredatorOrder.Leash && math.distancesq(next.xz, order.Den.xz) > order.Range * order.Range;
+                if (!leashed && Nav.TryStandNear(ref world, (int2)math.floor(next.xz), (int)math.floor(a.Position.y), Nav.MaxClimb, out int3 ground))
+                {
+                    next.y = ground.y;
+                    a.Position = next;
+                    a.Moving = true;
+                    a.Stride += step * (a.Kind == WildAnimalKind.Rabbit ? 5f : 3.6f);
+                    a.Heading = math.atan2(delta.x, delta.z);
+                }
+                else a.NextDecision = 0;
+            }
+            Animals[index] = a;
+            Events[index] = result;
+        }
+    }
+
+    [UpdateInGroup(typeof(SimulationSystemGroup))]
+    public partial class WildFaunaSystem : SystemBase
+    {
+        Random _random = new Random(9187);
+        double _nextSpawnCheck;
+
+        protected override void OnCreate()
+        {
+            RequireForUpdate<ColonyBanner>();
+            RequireForUpdate<WorldTime>();
+            RequireForUpdate<VoxelWorldState>();
+        }
+
+        protected override void OnUpdate()
+        {
+            EntityManager em = EntityManager;
+            Entity colony = Colony.Ensure(em);
+            float dt = em.GetComponentData<ColonyClock>(colony).DeltaTime(SystemAPI.Time.DeltaTime);
+            if (dt <= 0f) return;
+            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+
+            if (now >= _nextSpawnCheck)
+            {
+                _nextSpawnCheck = now + 4.0;
+                EnsureLocalFauna(em, colony, SystemAPI.GetSingleton<ColonyBanner>().Cell);
+            }
+
+            UpdateAnimals(em, dt, now);
+        }
+
+        void EnsureLocalFauna(EntityManager em, Entity colony, int3 banner)
+        {
+            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            using var people = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var villagers = people.ToEntityArray(Allocator.Temp);
+            var nearby = new System.Collections.Generic.List<float3>();
+            foreach (Entity v in villagers)
+                if (!em.GetComponentData<Villager>(v).IsTrader && !em.HasComponent<Away>(v) && !em.HasComponent<Captive>(v) && !em.HasComponent<Travelling>(v))
+                    nearby.Add(em.GetComponentData<VillagerBody>(v).Position);
+
+            int prey = 0;
+            var counts = new System.Collections.Generic.Dictionary<int2, int2>();
+            foreach (Entity e in all)
+            {
+                WildAnimal a = em.GetComponentData<WildAnimal>(e);
+                if (a.Health <= 0f || a.Tamed) continue;
+                if (!a.Prey) continue;
+                bool near = a.Marked;
+                foreach (float3 pos in nearby)
+                    if (math.distancesq(pos, a.Position) < 45*45) { near = true; break; }
+                if (!near) { em.DestroyEntity(e); continue; }
+                counts.TryGetValue(a.HomeRegion, out int2 n);
+                counts[a.HomeRegion] = n + (a.Kind == WildAnimalKind.Deer ? new int2(0, 1) : new int2(1, 0));
+                prey++;
+            }
+
+            VoxelReader world = VoxelReader.Create(em);
+            var ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            for (int attempt = 0; attempt < 12 && prey < 10 && nearby.Count != 0; attempt++)
+            {
+                float3 around = nearby[_random.NextInt(nearby.Count)];
+                bool deer = _random.NextFloat() < 0.35f;
+                var kind = deer ? WildAnimalKind.Deer : WildAnimalKind.Rabbit;
+                if (!TrySpot(ref world, around, 28f, kind, ctx, out float3 spot)) continue;
+                int2 region = Regions.Of((int2)math.floor(spot.xz));
+                var pop = Fauna.Get(em, colony, region);
+                counts.TryGetValue(region, out int2 count);
+                if (deer ? count.y >= pop.Deer : count.x >= pop.Rabbits) continue;
+                counts[region] = count + (deer ? new int2(0, 1) : new int2(1, 0));
+                Entity body = Spawn(em, region, kind, spot);
+                // Its sex by the region's share of females (EXTRA-1 E): not kept animal by animal.
+                WildAnimal drawn = em.GetComponentData<WildAnimal>(body);
+                drawn.Female = (math.hash(new float4(spot, (float)em.GetComponentData<WorldTime>(colony).Seconds)) & 0xFFFF) / 65536f < pop.FemaleShare(deer);
+                em.SetComponentData(body, drawn);
+                prey++;
+            }
+            KeepDens(em, colony, banner, villagers);
+        }
+
+        // ------------------------------------------------------------------ dens
+
+        readonly System.Collections.Generic.Dictionary<int, int> _bodies = new System.Collections.Generic.Dictionary<int, int>();
+
+        /// <summary>The dens' animals: the count is kept by the den; a body is given to each where
+        /// the ground of the den (or, for a hungry pack out at night, of its quarry) is loaded, and
+        /// taken back where the ground is not.</summary>
+        void KeepDens(EntityManager em, Entity colony, int3 banner, NativeArray<Entity> villagers)
+        {
+            WorldTime time = em.GetComponentData<WorldTime>(colony);
+            double now = time.Seconds;
+            if (!em.HasBuffer<PredatorLair>(colony)) Lairs.Place(em, colony, banner, now);
+            VoxelReader world = VoxelReader.Create(em);
+
+            _bodies.Clear();
+            using (var q = em.CreateEntityQuery(typeof(WildAnimal)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in all)
+                {
+                    WildAnimal a = em.GetComponentData<WildAnimal>(e);
+                    if (a.Lair == 0 || a.Health <= 0f) continue;
+                    if (a.Tamed)
+                    {
+                        // Tamed by the shepherd: no longer one of the pack.
+                        Lairs.Lost(em, colony, a.Lair, now);
+                        a.Lair = 0;
+                        em.SetComponentData(e, a);
+                        continue;
+                    }
+                    if (!a.Marked && !a.Taming && !world.IsLoaded((int3)math.floor(a.Position)))
+                    {
+                        em.DestroyEntity(e); // still counted by its den
+                        continue;
+                    }
+                    _bodies.TryGetValue(a.Lair, out int n);
+                    _bodies[a.Lair] = n + 1;
+                }
+
+            bool night = time.IsNight;
+            int tonight = Lairs.Night(time) + 1;
+            int lairs = Lairs.Of(em, colony).Length;
+            for (int i = 0; i < lairs; i++)
+            {
+                PredatorLair lair = Lairs.Of(em, colony)[i];
+                if (lair.Count <= 0 && !Lairs.Reoccupy(ref lair, now)) continue;
+                bool loaded = world.IsLoaded(lair.At);
+                if (loaded)
+                {
+                    if (night && lair.Marked && Lairs.BuiltOver(ref world, lair.At)) Lairs.Move(em, colony, ref lair, banner);
+                    else if (!lair.Marked && Nav.TryStandNear(ref world, lair.At.xz, lair.At.y, 8, out int3 feet) && !Lairs.BuiltOver(ref world, feet))
+                    {
+                        lair.At = feet;
+                        lair.Marked = true;
+                        Lairs.Mark(em, lair);
+                    }
+                }
+                if (!lair.Found)
+                    foreach (Entity v in villagers)
+                        if (!em.GetComponentData<Villager>(v).IsTrader && !em.HasComponent<Away>(v) && !em.HasComponent<Travelling>(v)
+                            && math.distancesq(em.GetComponentData<VillagerBody>(v).Position, lair.Centre) <= FaunaRules.DenSeen * FaunaRules.DenSeen)
+                        {
+                            lair.Found = true;
+                            ColonyLog.Post(em, lair.Kind == WildAnimalKind.Bear ? "Toca de urso encontrada." : "Toca de lobos encontrada.", MessageKind.Danger, lair.At);
+                            break;
+                        }
+
+                lair.Raiding = false;
+                if (lair.Kind == WildAnimalKind.Wolf && lair.Hungry && night)
+                {
+                    if (lair.HowlNight != tonight)
+                    {
+                        lair.HowlNight = tonight;
+                        ColonyLog.Post(em, $"Uivos de lobos {Lairs.Direction(banner, lair.Centre)}.", MessageKind.Danger);
+                    }
+                    if (Quarry(em, lair, banner, villagers, out float3 quarry)) { lair.Raiding = true; lair.QuarrySeen = true; lair.Quarry = quarry; }
+                }
+                DynamicBuffer<PredatorLair> dens = Lairs.Of(em, colony);
+                dens[i] = lair;
+
+                _bodies.TryGetValue(lair.Id, out int bodies);
+                if (bodies > lair.Count) Thin(em, lair.Id, bodies - lair.Count);
+                if (bodies >= lair.Count) continue;
+                bool place = false;
+                int3 from = default;
+                if (loaded && Nav.TryStandNear(ref world, lair.At.xz, lair.At.y, 8, out from)) place = true;
+                else if (lair.Raiding) place = EdgeToward(ref world, lair, out from);
+                if (!place) continue;
+                for (int n = bodies; n < lair.Count; n++)
+                {
+                    int2 offset = new int2(_random.NextInt(-2, 3), _random.NextInt(-2, 3));
+                    if (!Nav.TryStandNear(ref world, from.xz + offset, from.y, 3, out int3 spot)) spot = from;
+                    Entity body = Spawn(em, Regions.Of(spot.xz), lair.Kind, VillagerBody.Centre(spot));
+                    WildAnimal a = em.GetComponentData<WildAnimal>(body);
+                    a.Lair = lair.Id;
+                    a.Den = lair.Centre;
+                    // A den's bear is a sow or a boar (half the dens each); a wolf's sex is not shown.
+                    // (Drawn from a hash, so the den's other draws stay as they were.)
+                    a.Female = lair.Kind == WildAnimalKind.Bear ? (math.hash(new int2(lair.Id, 0x5011)) & 1) == 0 : (math.hash(new int3(lair.Id, n, (int)now)) & 1) == 0;
+                    em.SetComponentData(body, a);
+                }
+            }
+        }
+
+        /// <summary>A pack that shrank by hunger: its extra bodies go.</summary>
+        static void Thin(EntityManager em, int lair, int extra)
+        {
+            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in all)
+            {
+                if (extra <= 0) return;
+                WildAnimal a = em.GetComponentData<WildAnimal>(e);
+                if (a.Lair != lair || a.Tamed || a.Health <= 0f) continue;
+                em.DestroyEntity(e);
+                extra--;
+            }
+        }
+
+        /// <summary>A hungry pack's quarry, within reach of its den: the nearest farm animal outside
+        /// a closed pen; failing that, the nearest villager alone far enough from the banner.</summary>
+        bool Quarry(EntityManager em, in PredatorLair lair, int3 banner, NativeArray<Entity> villagers, out float3 quarry)
+        {
+            quarry = default;
+            float best = FaunaRules.HungryReach * FaunaRules.HungryReach;
+            bool found = false;
+            float3 den = lair.Centre;
+            var pens = new System.Collections.Generic.Dictionary<Entity, bool>();
+            using (var q = em.CreateEntityQuery(typeof(Animal)))
+            using (var stock = q.ToComponentDataArray<Animal>(Allocator.Temp))
+                foreach (Animal s in stock)
+                {
+                    float d = math.distancesq(s.Position.xz, den.xz);
+                    if (d >= best) continue;
+                    bool closed;
+                    if (s.Pen == Entity.Null || !pens.TryGetValue(s.Pen, out closed))
+                    {
+                        closed = Lairs.PenClosed(em, (int3)math.floor(s.Position));
+                        if (s.Pen != Entity.Null) pens[s.Pen] = closed;
+                    }
+                    if (closed) continue;
+                    best = d; quarry = s.Position; found = true;
+                }
+            if (found) return true;
+            best = FaunaRules.HungryReach * FaunaRules.HungryReach;
+            float lone = FaunaRules.LoneFromBanner * FaunaRules.LoneFromBanner, alone = FaunaRules.AloneRadius * FaunaRules.AloneRadius;
+            foreach (Entity v in villagers)
+            {
+                if (em.GetComponentData<Villager>(v).IsTrader || em.HasComponent<Away>(v) || em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<Travelling>(v)) continue;
+                float3 at = em.GetComponentData<VillagerBody>(v).Position;
+                float d = math.distancesq(at.xz, den.xz);
+                if (d >= best || math.distancesq(at.xz, (float2)banner.xz) <= lone) continue;
+                bool company = false;
+                foreach (Entity o in villagers)
+                    if (o != v && !em.HasComponent<Away>(o) && !em.HasComponent<Travelling>(o) && math.distancesq(em.GetComponentData<VillagerBody>(o).Position, at) <= alone) { company = true; break; }
+                if (company) continue;
+                best = d; quarry = at; found = true;
+            }
+            return found;
+        }
+
+        /// <summary>Where a pack whose den lies in unloaded ground comes into the loaded ground, on
+        /// its way from the den to its quarry.</summary>
+        static bool EdgeToward(ref VoxelReader world, in PredatorLair lair, out int3 feet)
+        {
+            feet = default;
+            float3 from = lair.Centre;
+            float2 way = lair.Quarry.xz - from.xz;
+            float length = math.length(way);
+            if (length < 1f) return false;
+            float2 dir = way / length;
+            for (float t = 0f; t < length; t += 2f)
+            {
+                int2 column = (int2)math.floor(from.xz + dir * t);
+                int y = (int)math.floor(math.lerp(from.y, lair.Quarry.y, t / length));
+                if (!world.IsLoaded(new int3(column.x, y, column.y))) continue;
+                if (Nav.TryStandNear(ref world, column, y, 16, out feet)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Where an animal of a kind turns up: of a few grassy spots around, the one its habitat
+        /// suits best. Rabbits keep to the open meadows by the woods (cover a hop away); deer to the
+        /// woods' edge and the water's margin, where most wild things are found (the edge effect).
+        /// </summary>
+        bool TrySpot(ref VoxelReader reader, float3 around, float radius, WildAnimalKind kind, in TerrainContext ctx, out float3 spot)
+        {
+            spot = default;
+            float best = -1f;
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                float2 offset = _random.NextFloat2Direction() * _random.NextFloat(8f, radius);
+                var column = new int2((int)math.floor(around.x + offset.x), (int)math.floor(around.z + offset.y));
+                if (!Hearth.Village.Nav.TryStandNear(ref reader, column, (int)around.y, 14, out int3 feet)
+                    || reader.IsSolid(feet) || !(reader.Block(feet - new int3(0, 1, 0)) is BlockIds.Grass or BlockIds.GrassDark or BlockIds.ColdGrass))
+                    continue;
+                float fit = Habitat(kind, feet.xz, ctx);
+                fit += _random.NextFloat(0f, 0.25f); // not always the very best spot
+                if (fit > best) { best = fit; spot = new float3(feet.x + 0.5f, feet.y, feet.z + 0.5f); }
+            }
+            return best >= 0.15f;
+        }
+
+        /// <summary>How well a place suits a kind, 0..1.</summary>
+        static float Habitat(WildAnimalKind kind, int2 at, in TerrainContext ctx)
+        {
+            float forest = Flora.ForestAt(at, ctx);
+            float water = TerrainGenerator.Column(at.x, at.y, ctx).Riparian / 255f;
+            if (kind == WildAnimalKind.Rabbit)
+                return math.saturate(1f - math.abs(forest + 0.15f) * 2.2f) * 0.85f + 0.15f * (1f - water); // the meadow by the woods
+            float edge = math.saturate(1f - math.abs(forest - 0.15f) * 3f);                                 // the woods' edge
+            return math.max(edge, water * 0.9f);                                                              // or the water's margin
+        }
+
+        Entity Spawn(EntityManager em, int2 region, WildAnimalKind kind, float3 at)
+        {
+            float hp = kind == WildAnimalKind.Bear ? 24f : kind == WildAnimalKind.Wolf ? FaunaRules.WolfHealth : 8f;
+            Entity e = em.CreateEntity(typeof(WildAnimal));
+            em.SetName(e, kind.ToString());
+            em.SetComponentData(e, new WildAnimal
+            {
+                Kind = kind,
+                State = WildAnimalState.Roam,
+                Position = at,
+                Health = hp,
+                MaxHealth = hp,
+                HomeRegion = region,
+                WanderTarget = at, Den = at,
+                Heading = _random.NextFloat(0f, 6.283f),
+            });
+            return e;
+        }
+
+        /// <summary>Each animal's den order: a bear held to its territory; a pack roaming its own,
+        /// resting at the den at night, or out after its quarry on a hungry night.</summary>
+        static NativeArray<PredatorOrder> Orders(EntityManager em, NativeArray<WildAnimal> animals)
+        {
+            var orders = new NativeArray<PredatorOrder>(animals.Length, Allocator.TempJob);
+            Entity colony = Colony.Ensure(em);
+            if (!em.HasBuffer<PredatorLair>(colony)) return orders;
+            DynamicBuffer<PredatorLair> lairs = em.GetBuffer<PredatorLair>(colony);
+            if (lairs.Length == 0) return orders;
+            bool night = em.GetComponentData<WorldTime>(colony).IsNight;
+            var centres = new System.Collections.Generic.Dictionary<int, float4>();
+            foreach (WildAnimal a in animals)
+                if (a.Lair != 0 && !a.Tamed && a.Health > 0f)
+                {
+                    centres.TryGetValue(a.Lair, out float4 sum);
+                    centres[a.Lair] = sum + new float4(a.Position, 1f);
+                }
+            for (int i = 0; i < animals.Length; i++)
+            {
+                WildAnimal a = animals[i];
+                if (a.Lair == 0 || a.Tamed) continue;
+                PredatorLair lair = default;
+                bool found = false;
+                foreach (PredatorLair l in lairs) if (l.Id == a.Lair) { lair = l; found = true; break; }
+                if (!found) continue;
+                centres.TryGetValue(a.Lair, out float4 c);
+                var order = new PredatorOrder
+                {
+                    Den = lair.Centre, Range = lair.Territory, Quarry = lair.Quarry,
+                    PackCentre = c.w > 0f ? c.xyz / c.w : a.Position,
+                };
+                if (lair.Kind == WildAnimalKind.Bear) order.Mode = PredatorOrder.Leash;
+                else if (lair.Raiding) order.Mode = PredatorOrder.Raid;
+                else if (night && !lair.Hungry) order.Mode = PredatorOrder.Home;
+                else order.Mode = PredatorOrder.Roam;
+                orders[i] = order;
+            }
+            return orders;
+        }
+
+        void UpdateAnimals(EntityManager em, float dt, double now)
+        {
+            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            if (q.IsEmpty) return;
+            using var entities = q.ToEntityArray(Allocator.TempJob);
+
+            using var people = em.CreateEntityQuery(typeof(Villager));
+            using var stock = em.CreateEntityQuery(typeof(Animal));
+            using var flock = new NativeParallelMultiHashMap<int2, FaunaContact>(math.max(1, stock.CalculateEntityCount()), Allocator.TempJob);
+            using var snapshot = q.ToComponentDataArray<WildAnimal>(Allocator.TempJob);
+            var animals = snapshot;
+            using var grid = new NativeParallelMultiHashMap<int2, FaunaContact>(math.max(1, people.CalculateEntityCount() + animals.Length), Allocator.TempJob);
+            int wolves = 0;
+            float3 center = default;
+            using var orders = Orders(em, animals);
+            // In spring a sow walks with her cub, and is the fiercer for it.
+            bool spring = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Season == Season.Spring;
+            for (int i = 0; i < animals.Length; i++)
+            {
+                var a = animals[i];
+                if (a.Kind == WildAnimalKind.Bear) { a.Cub = a.Female && spring && !a.Tamed; animals[i] = a; continue; }
+                if (a.Kind != WildAnimalKind.Wolf || a.Health <= 0) continue;
+                if (!a.Tamed) { if (a.Lair == 0) { wolves++; center += a.Position; } continue; }
+                grid.Add(FaunaContact.Cell(a.Position), new FaunaContact { At = a.Position, Watchdog = true });
+                // Rebuild the path once for a newly trained wolf or after loading a save.
+                if (!em.HasBuffer<PatrolStep>(entities[i]) && math.distancesq(a.Position, a.Den) > 36f)
+                {
+                    if (WolfTraining.Patrol(em, entities[i], (int3)math.floor(a.Den)))
+                        a = em.GetComponentData<WildAnimal>(entities[i]);
+                    else em.AddBuffer<PatrolStep>(entities[i]);
+                }
+                a.FollowingRoute = false;
+                if (em.HasBuffer<PatrolStep>(entities[i]))
+                {
+                    var route = em.GetBuffer<PatrolStep>(entities[i]);
+                    while (route.Length > 0)
+                    {
+                        var next = VillagerBody.Centre(route[route.Length - 1].Cell);
+                        if (math.distancesq(a.Position.xz, next.xz) > .07f)
+                        {
+                            a.FollowingRoute = true;
+                            a.WanderTarget = next;
+                            break;
+                        }
+                        route.RemoveAt(route.Length - 1);
+                    }
+                }
+                animals[i] = a;
+            }
+            GuardWolves.Steer(em, animals);
+            using var events = new NativeArray<FaunaContactResult>(animals.Length, Allocator.TempJob);
+            var view = VoxelReader.Create(em).ForJobs(GetBufferLookup<VoxelCell>(true));
+            JobHandle indexed = new IndexVillagersJob { Grid = grid.AsParallelWriter(), Effects = GetComponentLookup<PotionEffect>(true) }.ScheduleParallel(Dependency);
+            JobHandle livestock = stock.IsEmpty ? Dependency :
+                new IndexLivestockJob { Grid = flock.AsParallelWriter() }.ScheduleParallel(Dependency);
+            new WildMovementJob
+            {
+                Ids = entities, Orders = orders, Grid = grid, Animals = animals, Flock = flock, Wolves = wolves, PackCenter = center / math.max(1, wolves), Events = events,
+                Terrain = view, Dt = dt, Now = now, Seed = _random.NextUInt()
+            }.Schedule(animals.Length, 4, JobHandle.CombineDependencies(indexed, livestock)).Complete();
+            // The guard wolves' fights, and the oxen that butt the wolves at them (EXTRA-1 C and D).
+            GuardWolves.Fight(em, animals, dt);
+            GuardWolves.OxenFightBack(em, animals, dt);
+
+            // Resolve competing claims in one place. Two wolves cannot take the same sheep twice.
+            for (int i = 0; i < entities.Length; i++)
+            {
+                Entity e = entities[i];
+                WildAnimal a = animals[i];
+                int3 at = (int3)math.floor(a.Position);
+                if (a.Health <= 0f)
+                {
+                    if (a.Lair != 0) Lairs.Lost(em, Colony.Ensure(em), a.Lair, now);
+                    if (a.Tamed) GuardWolves.Died(em, a, at);
+                    else if (!a.Prey || Fauna.Take(em, Colony.Ensure(em), a.HomeRegion, a.Kind == WildAnimalKind.Deer, a.Female))
+                    {
+                        StockpileOps.Drop(em, Item.Meat, a.Meat, at);
+                        if (a.Hides > 0) StockpileOps.Drop(em, Item.Hide, a.Hides, at);
+                    }
+                    em.DestroyEntity(e);
+                    continue;
+                }
+                em.SetComponentData(e, a);
+                var ev = events[i];
+                if (ev.Warn) ColonyLog.Post(em, "Lobo perto do rebanho. Envie um pastor ou um guarda.", MessageKind.Danger, at);
+                // A grown ox is not carried off: it fights (OxenFightBack).
+                if (ev.Livestock != Entity.Null && em.HasComponent<Animal>(ev.Livestock) && !GuardWolves.StandsItsGround(em, ev.Livestock))
+                {
+                    Animal taken = em.GetComponentData<Animal>(ev.Livestock);
+                    if (a.Lair != 0) Lairs.Fed(em, Colony.Ensure(em), a.Lair);
+                    if (taken.Plough) Ploughing.Release(em, ev.Livestock);
+                    em.DestroyEntity(ev.Livestock);
+                    ColonyLog.Post(em, taken.Kind switch
+                    {
+                        AnimalKind.Hen => "Um lobo levou uma galinha.",
+                        AnimalKind.Cattle => taken.Adult ? "Um lobo levou uma vaca." : "Um lobo levou um bezerro.",
+                        _ => "Um lobo levou uma ovelha.",
+                    }, MessageKind.Danger, at);
+                    HerdNames.Gone(em, taken.KeeperId, taken.Name, killed: true, at);
+                }
+                Entity v = ev.Hurt;
+                if (v == Entity.Null || em.HasComponent<KnockedOut>(v)) continue;
+                VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
+                var who = em.GetComponentData<Villager>(v);
+                bool bear = a.Kind == WildAnimalKind.Bear;
+                Defense.WarnVictim(em, v, a.Position, bear ? "um urso" : "um lobo", now);
+                float exposure = bear ? dt : 1.8f;
+                if (!Professions.Fights(who.Profession) && who.Profession != Profession.Trapper && Defense.FacesThreat(em, v))
+                {
+                    a.Health -= 0.65f * exposure;
+                    em.SetComponentData(e, a);
+                }
+                n.Health = math.max(0.1f, n.Health - Combat.WoundRate(bear ? 2.5f : 1.5f, 1f, who.Stats.MaxHealth) * exposure * Defense.Exposure(em, v, now));
+                em.SetComponentData(v, n);
+                if (n.Health <= 0.1f) Defense.KnockDown(em, v, now);
+            }
+        }
+    }
+}

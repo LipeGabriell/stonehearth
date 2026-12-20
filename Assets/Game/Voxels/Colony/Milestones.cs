@@ -42,9 +42,9 @@ namespace Hearth.Village
 
         public static readonly Goal[] All =
         {
-            new Goal { Name = "Madeira e plantio", Hint = "Corte árvores e plante um campo.", Reward = 10 },
-            new Goal { Name = "Primeira casa", Hint = "Planeje uma casa pela ferramenta Casa.", Reward = 20 },
-            new Goal { Name = "Primeira colheita", Hint = "Marque um campo; o fazendeiro planta e colhe trigo.", Reward = 15 },
+            new Goal { Name = "Madeira e plantio", Hint = "Guarde toras e designe um fazendeiro.", Reward = 10 },
+            new Goal { Name = "Primeira casa", Hint = "Conclua um cômodo com paredes e telhado.", Reward = 20 },
+            new Goal { Name = "Primeira colheita", Hint = "Colha a primeira safra de um campo.", Reward = 15 },
             new Goal { Name = "Uma cama para dormir", Hint = "O carpinteiro faz a cama; coloque-a em Móveis.", Reward = 15 },
             new Goal { Name = "Pão quentinho", Hint = "Um cozinheiro (concha), um moinho e um forno.", Reward = 25 },
             new Goal { Name = "Amizade com os vizinhos", Hint = "Negocie com os comerciantes ou atenda um pedido.", Reward = 20 },
@@ -64,12 +64,25 @@ namespace Hearth.Village
                 case 1:
                 {
                     using var q = em.CreateEntityQuery(typeof(ConstructionSite));
-                    using var sites = q.ToComponentDataArray<ConstructionSite>(Allocator.Temp);
-                    foreach (ConstructionSite s in sites)
-                        if (!s.Mining && s.Status == SiteStatus.Complete && s.Total > 40) return true;
+                    using var sites = q.ToEntityArray(Allocator.Temp);
+                    foreach (Entity e in sites)
+                    {
+                        ConstructionSite s = em.GetComponentData<ConstructionSite>(e);
+                        if (s.Mining || s.Refund || s.Status != SiteStatus.Complete) continue;
+                        if (em.HasComponent<BuildingSpec>(e) && em.GetComponentData<BuildingSpec>(e).Room.RoofStyle != RoofStyle.None) return true;
+                        if (!em.HasBuffer<ManualWall>(e) || em.GetBuffer<ManualWall>(e).Length < 4) continue;
+                        foreach (var t in em.GetBuffer<BuildTask>(e, true)) if (t.Stage == BuildStage.Roof && t.Done) return true;
+                    }
                     return false;
                 }
-                case 2: return Colony.Stock(em).Get(Item.Grain) > 0;
+                case 2:
+                {
+                    using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerDeed));
+                    using var people = q.ToEntityArray(Allocator.Temp);
+                    foreach (Entity v in people)
+                        if (Deeds.Count(em, v, DeedKind.Harvested) > 0) return true;
+                    return false;
+                }
                 case 3: return BuiltObject(em, PartKind.Bed);
                 case 4:
                 {

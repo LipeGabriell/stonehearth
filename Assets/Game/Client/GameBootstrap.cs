@@ -75,11 +75,12 @@ namespace Hearth.Client
             ambience.Camera = _camera;
             gameObject.AddComponent<WaterFx>().Camera = _camera;
             gameObject.AddComponent<Clouds>().Camera = _camera;
+            gameObject.AddComponent<EdgeFog>().Camera = _camera;
             gameObject.AddComponent<Lightning>().Camera = _camera;
             gameObject.AddComponent<Precipitation>().Camera = _camera;
             gameObject.AddComponent<WindFx>().Camera = _camera;
             gameObject.AddComponent<FishFx>().Camera = _camera;
-            gameObject.AddComponent<Wildlife>().Camera = _camera;
+            Wildlife.ClearHover();
             gameObject.AddComponent<VillageSounds>().Camera = _camera;
             if (_camera.GetComponent<AudioListener>() == null && FindAnyObjectByType<AudioListener>() == null)
                 _camera.gameObject.AddComponent<AudioListener>();
@@ -150,8 +151,16 @@ namespace Hearth.Client
             var world = World.DefaultGameObjectInjectionWorld;
             EntityManager em = world.EntityManager;
             VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor((ulong)seed, _ui.ChosenWorldSize);
-            if (AutoStartSeed.HasValue || ChooseBannerSeed.HasValue) config.TerrainStyle = AutoStartStyle;
-            VoxelWorldBootstrap.CreateWorld(em, config);
+            config.TerrainStyle = AutoStartSeed.HasValue || ChooseBannerSeed.HasValue ? AutoStartStyle : _ui.ChosenStyle;
+            // The map a stage at a time, saying which (BASE-4: planta, relevo, rios, cavernas).
+            var made = new WorldMap[1];
+            var stages = VoxelWorldBootstrap.MakeMap(config, made);
+            while (stages.MoveNext())
+            {
+                _ui.ShowLoading($"Gerando o mundo: {WorldMap.Stages[stages.Current]} ({stages.Current + 1} de {WorldMap.Stages.Length})");
+                yield return null;
+            }
+            VoxelWorldBootstrap.CreateWorld(em, config, made[0]);
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             KeepCameraInWorld(config);
 
@@ -210,7 +219,6 @@ namespace Hearth.Client
             map.Dispose();
 
             // The player takes the camera, holding the banner.
-            _streamed.Clear();
             _rig.JumpTo(new Vector3(view.x, TerrainGenerator.SurfaceHeight(view.x, view.y, ctx) + 1, view.y));
             _rig.SetView(45f, 56f, 84f);
             _rig.InputEnabled = true;
@@ -248,7 +256,8 @@ namespace Hearth.Client
         /// <summary>Where the camera starts over a new world: the middle, or the nearest open land to
         /// it (not water, not a bare mountain top). Only a few columns are looked at: no search.</summary>
         static int2 StartView(in VoxelWorldConfig config, in TerrainContext ctx) =>
-            StartView(config, ctx, config.WorldSizeInColumns * config.SubchunkSize.xz / 2);
+            StartView(config, ctx, WorldPlan.TryFind(ctx.Map.Plan, PlaceKind.Cradle, out PlanPlace cradle)
+                ? (int2)math.round(cradle.Centre) : config.WorldSizeInColumns * config.SubchunkSize.xz / 2);
 
         /// <summary>The nearest open land to a spot (the world preview's click).</summary>
         static int2 StartView(in VoxelWorldConfig config, in TerrainContext ctx, int2 middle)
@@ -333,6 +342,12 @@ namespace Hearth.Client
                 why = "Muito perto da borda do mundo.";
                 return false;
             }
+            using (var maps = em.CreateEntityQuery(typeof(WorldMapData)))
+                if (!maps.IsEmpty && !WorldPlan.InCradle(feet.xz, maps.GetSingleton<WorldMapData>().Map.Plan))
+                {
+                    why = "Fora das terras da vila.";
+                    return false;
+                }
             int3 below = feet - new int3(0, 1, 0);
             if (!reader.IsLoaded(feet) || !reader.IsLoaded(below))
             {
@@ -392,10 +407,10 @@ namespace Hearth.Client
                 _rig.MoveTo(new Vector3(banner.x + 0.5f, banner.y, banner.z + 0.5f));
             }
             yield return LoadAround(em, config, ctx, null, banner.xz, loadRadius, minFrames: 0);
-            ReleaseStreamed(config, banner.xz);
             _planting = false;
 
             Entity firstPile = ColonySetup.StartColony(em, Banner, (uint)_seed, settlers: _settlers, kit: _ui.ChosenKit, origin: _ui.ChosenOrigin);
+            VillageName.Set(em, VillageName.Suggest((uint)_seed));
             Defense.SetRules(em, new DefenseRules { Difficulty = _ui.ChosenDifficulty });
             Expedition.Plan expedition = Expedition.Take(SaveSlots.Root);
             if (expedition != null && em.Exists(firstPile))
@@ -403,7 +418,7 @@ namespace Hearth.Client
                 Expedition.Unpack(em.GetBuffer<StockpileSlot>(firstPile), expedition);
                 ColonyLog.Post(em, $"A expedição vinda de {expedition.from} chegou para fundar a vila.", MessageKind.Villager, Banner);
             }
-            Colony.SetClock(em, new ColonyClock { TimeScale = 1f });
+            Colony.SetClock(em, new ColonyClock { TimeScale = 1f, CalendarRate = WorldTime.DefaultCalendarRate });
             if (!glide) _rig.JumpTo(new Vector3(Banner.x, Banner.y, Banner.z));
             _rig.InputEnabled = true;
             Playing = true;
@@ -411,23 +426,16 @@ namespace Hearth.Client
             // The cave mouths' first stretch shows from outside from now on (not while the spot is
             // chosen: nothing underground gives the land away before then).
             Exploration.SeeCaveMouths(em);
-            // No tutorial panel to start with (the game shows no descriptive lines); Metas can show it.
-            GuideState guides = Guides.Of(em);
-            guides.TutorialDismissed = true;
-            Guides.Set(em, guides);
             if (_slot >= 0) StartCoroutine(FirstSave()); // so the world is there, with its picture, from the start
+            // As in Stonehearth: the new village is named as its banner goes in.
+            if (glide) _ui.OpenVillage();
         }
 
         // ------------------------------------------------------------------ the valley around the camera
 
-        /// <summary>Columns of chunks requested while the player looks around (they are unloaded
-        /// again when the camera moves far away, and when the banner is planted).</summary>
-        readonly System.Collections.Generic.HashSet<int2> _streamed = new System.Collections.Generic.HashSet<int2>();
-        readonly System.Collections.Generic.List<int2> _far = new System.Collections.Generic.List<int2>();
-
-        /// <summary>Load the chunks around where the camera looks, nearest first and a few a frame,
-        /// and drop the ones it left well behind.</summary>
-        void StreamAroundView()
+        /// <summary>Tell the world where the camera looks and how far it sees: the stream
+        /// anchors (StreamAnchorSystem) decide what loads, what is drawn and what goes.</summary>
+        void ReportView()
         {
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             VoxelWorldConfig config;
@@ -436,71 +444,7 @@ namespace Hearth.Client
                 if (q.IsEmpty) return;
                 config = q.GetSingleton<VoxelWorldConfig>();
             }
-            int2 width = config.SubchunkSize.xz;
-            var focus = new int2((int)math.floor(_rig.Focus.x), (int)math.floor(_rig.Focus.z));
-            int2 centre = VoxelMath.FloorDiv(new int3(focus.x, 0, focus.y), new int3(width.x, 1, width.y)).xz;
-
-            int viewRadius = GameSettings.ViewRadius;
-            int budget = 3;
-            for (int r = 0; r <= viewRadius && budget > 0; r++)
-            for (int dz = -r; dz <= r && budget > 0; dz++)
-            for (int dx = -r; dx <= r && budget > 0; dx++)
-            {
-                if (math.max(math.abs(dx), math.abs(dz)) != r) continue;
-                int2 c = centre + new int2(dx, dz);
-                if (math.any(c < 0) || math.any(c >= config.WorldSizeInColumns) || !_streamed.Add(c)) continue;
-                VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, c, c, 1);
-                budget--;
-            }
-
-            // Dropped once well behind the camera; while playing, never the village's own ground
-            // nor where a villager is (their work may be out there).
-            _far.Clear();
-            foreach (int2 c in _streamed)
-                if (math.cmax(math.abs(c - centre)) > viewRadius + 3) _far.Add(c);
-            if (_far.Count > 0 && Playing) KeepNearVillage(em, config);
-            foreach (int2 c in _far) Unload(em, config, c);
-        }
-
-        /// <summary>While playing, out of the columns about to be dropped: the village's
-        /// surroundings and two columns round each villager stay (their work may be out there).</summary>
-        void KeepNearVillage(EntityManager em, in VoxelWorldConfig config)
-        {
-            int2 size = config.SubchunkSize.xz;
-            int2 home = (int2)Banner.xz / size;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<VillagerBody>());
-            using var places = q.ToComponentDataArray<VillagerBody>(Unity.Collections.Allocator.Temp);
-            for (int i = _far.Count - 1; i >= 0; i--)
-            {
-                int2 c = _far[i];
-                bool keep = math.cmax(math.abs(c - home)) <= loadRadius;
-                for (int v = 0; v < places.Length && !keep; v++)
-                {
-                    int2 at = new int2((int)math.floor(places[v].Position.x), (int)math.floor(places[v].Position.z)) / size;
-                    keep = math.cmax(math.abs(c - at)) <= 2;
-                }
-                if (keep) _far.RemoveAt(i);
-            }
-        }
-
-        /// <summary>Once the banner stands, keep only the village's surroundings loaded, as a saved
-        /// game loads them.</summary>
-        void ReleaseStreamed(in VoxelWorldConfig config, int2 banner)
-        {
-            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
-            int2 centre = banner / config.SubchunkSize.xz;
-            _far.Clear();
-            foreach (int2 c in _streamed)
-                if (math.cmax(math.abs(c - centre)) > loadRadius) _far.Add(c);
-            foreach (int2 c in _far) Unload(em, config, c);
-            _streamed.Clear();
-        }
-
-        void Unload(EntityManager em, in VoxelWorldConfig config, int2 column)
-        {
-            for (int y = config.MinY / config.SubchunkSize.y; y < config.MaxY / config.SubchunkSize.y; y++)
-                VoxelWorldBootstrap.RequestUnload(em, new int3(column.x, y, column.y));
-            _streamed.Remove(column);
+            StreamAnchors.SetCamera(em, StreamAnchors.ColumnOf(_rig.Focus, config), GameSettings.ViewRadius);
         }
 
         /// <summary>Paint the whole map, a slice of time per frame, so it visibly grows from the middle.</summary>
@@ -677,7 +621,7 @@ namespace Hearth.Client
 
         void Update()
         {
-            if (Choosing || Playing) StreamAroundView();
+            if (Choosing || Playing || _planting) ReportView();
             if (_planting) ColonyRenderSystem.DrawBanner(Banner, Time.time);
             if (!Playing) return;
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
@@ -694,6 +638,7 @@ namespace Hearth.Client
         /// </summary>
         public static void ReturnToMenu()
         {
+            Time.timeScale = 1f;
             Playing = false;
             AutoStartSeed = null;
             ChooseBannerSeed = null;
@@ -727,6 +672,7 @@ namespace Hearth.Client
         public static void Save(string message = "Vila salva.", bool auto = false)
         {
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            if (em.HasComponent<ColonyDefeat>(Colony.Ensure(em))) return;
             try
             {
                 string folder = auto ? SaveSlots.SaveAuto(em, SaveSlots.Root, CurrentName) : SaveSlots.Save(em, SaveSlots.Root, CurrentName);

@@ -47,8 +47,6 @@ namespace Hearth.Client
         public static Color Hat(Profession p) => p switch
         {
             Profession.Farmer => Cozy.Hex(0xE3C77E),
-            Profession.Miner => Cozy.Hex(0x8C8F94),
-            Profession.Woodcutter => Cozy.Hex(0xB2483C),
             Profession.Carpenter => Cozy.Hex(0x8A6239),
             Profession.Cook => Cozy.Hex(0xFAF6EE),
             Profession.Smith => Cozy.Hex(0x5E5446),
@@ -61,9 +59,11 @@ namespace Hearth.Client
             Profession.Knight => Cozy.Hex(0x788096),
             Profession.Healer => Cozy.Hex(0xECE6D6),
             Profession.Cartographer => Cozy.Hex(0x806896),
-            Profession.Potter => Cozy.Hex(0xB27054),
             Profession.Weaver => Cozy.Hex(0x9678AA),
-            Profession.Beekeeper => Cozy.Hex(0xE6BA5C),
+            Profession.Bard => Cozy.Hex(0xB0486C),
+            Profession.Tanner => Cozy.Hex(0x7A5638),
+            Profession.Engineer => Cozy.Hex(0x70645A),
+            Profession.Alchemist => Cozy.Hex(0x5C7896),
             _ => Color.clear,
         };
     }
@@ -129,8 +129,6 @@ namespace Hearth.Client
             Profession.Farmer => "farmer",
             Profession.Carpenter => "carpenter",
             Profession.Cook => "cook",
-            Profession.Miner => "miner",
-            Profession.Woodcutter => "woodcutter",
             Profession.Smith => "carpenter",  // a leather apron
             Profession.Mason => "carpenter",
             _ => "worker",
@@ -141,8 +139,6 @@ namespace Hearth.Client
             Profession.Farmer => "farmer",
             Profession.Carpenter => "carpenter",
             Profession.Cook => "cook",
-            Profession.Miner => "miner",
-            Profession.Woodcutter => "woodcutter",
             _ => null,
         };
 
@@ -194,6 +190,13 @@ namespace Hearth.Client
                 gear.TwoHanded = true;
                 gear.Back = "villager/back_quiver";
             }
+            // H2-6: a arma de milícia na mão (provisório: a lança usa a espada do guarda).
+            if (!trader && em.HasComponent<Hearth.Village.Militiaman>(v))
+            {
+                Hearth.Village.MilitiaWeapon w = em.GetComponentData<Hearth.Village.Militiaman>(v).Weapon;
+                if (w == Hearth.Village.MilitiaWeapon.Spear) gear.MainHand = "villager/tool_sword";
+                else if (w == Hearth.Village.MilitiaWeapon.Sling) gear.MainHand = "villager/tool_sling";
+            }
             if (em.HasComponent<Equipment>(v))
             {
                 Equipment worn = em.GetComponentData<Equipment>(v);
@@ -205,8 +208,6 @@ namespace Hearth.Client
 
         static string ToolOf(Profession p) => p switch
         {
-            Profession.Woodcutter => "axe",
-            Profession.Miner => "pickaxe",
             Profession.Farmer => "hoe",
             Profession.Carpenter => "saw",
             Profession.Cook => "ladle",
@@ -216,9 +217,8 @@ namespace Hearth.Client
             Profession.Guard or Profession.Knight => "sword",
             Profession.Archer => "bow",
             Profession.Healer => "ladle",
-            Profession.Potter => "spatula",
             Profession.Weaver => "spindle",
-            Profession.Beekeeper => "smoker",
+            Profession.Bard => "lute",
             _ => "mallet",
         };
 
@@ -286,17 +286,10 @@ namespace Hearth.Client
             bool Placed(Entity e) => e != Entity.Null && em.Exists(e) && em.HasComponent<MechanicalPart>(e);
             Use use = Use.None;
             bool contact = false;
-            if (working && task.Kind == TaskKind.Craft && ObjectArtRenderSystem.Sawyers.TryGetValue(task.Entity, out ObjectArtRenderSystem.Sawyer sawyer))
-            {
-                // Sawing: behind the sawmill's log, pushing it through, stepping as it goes.
-                use = Use.Push;
-                root = sawyer.Spot;
-                contact = sawyer.Contact;
-                walking = true;
-                body.Walk = sawyer.Fed * 9f;
-            }
-            else if (body.Sleeping)
+            if (body.Sleeping)
                 use = (task.Kind == TaskKind.Sleep || task.Kind == TaskKind.Visit) && Placed(task.Entity) ? Use.Lie : Use.Nap;
+            else if (task.Kind == TaskKind.DrinkPotion && body.Working)
+                use = Use.Eat; // H4-2, provisório: o gesto de comer até o de beber
             else if (task.Kind == TaskKind.Eat && body.Working)
                 use = task.Index == 1 && Placed(task.Entity) ? Use.Sit : Use.Eat;
             else if (working && (task.Kind == TaskKind.Craft || task.Kind == TaskKind.BuildObject

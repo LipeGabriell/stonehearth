@@ -2,12 +2,26 @@ using Hearth.Voxels;
 using Hearth.Voxels.Construction;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Mathematics;
 
 namespace Hearth.Village
 {
     /// <summary>
-    /// A neighbouring town, simulated abstractly (no voxels or citizens): it grows with its
+    /// A caravana de uma vila vizinha a caminho (H2-3): ela é um grupo de viagem da facção Vizinho
+    /// (NeighbourCaravans); aqui fica só que ela existe e onde chegou.
+    /// </summary>
+    [System.Serializable]
+    public struct VisitingCart
+    {
+        public bool Active;
+        /// <summary>Chegou à área da vila: o comerciante entra em Cell.</summary>
+        public bool Arrived;
+        public int3 Cell;
+    }
+
+    /// <summary>
+    /// A neighbouring town, with an abstract economy and buildings streamed into the terrain: it grows with its
     /// prosperity, produces its speciality, wants other things, and sends a trader now and then.
     /// Relations rise with trade and fulfilled requests.
     /// </summary>
@@ -18,6 +32,8 @@ namespace Hearth.Village
         /// <summary>Where it lies on the world map (voxel x, z), outside the colony's area.</summary>
         public int2 Location;
         public int Population;
+        /// <summary>One bit per settled lot. A demolished house stays demolished.</summary>
+        public int VillageLots;
         /// <summary>-1 hostile .. 1 close friends.</summary>
         public float Relation;
         public float Prosperity;
@@ -25,11 +41,19 @@ namespace Hearth.Village
         public Item Wants1, Wants2;
         public double NextTrader;
         public Entity Trader;
+        public VisitingCart Visitor;
         /// <summary>A request the colony can fulfil for coins and goodwill.</summary>
         public Item RequestItem;
         public int RequestCount;
         public int RequestReward;
         public double RequestUntil;
+        public double DeliveryAt;
+        public bool OnRoad, RouteReady, RoadBlocked;
+        public int3 CartCell;
+        public float RoadProgress;
+        public double LastTravel;
+        /// <summary>When the cart first found no way on. Zero while it moves.</summary>
+        public double BlockedSince;
         public double NextDay;
         /// <summary>A trade treaty: better prices and more traders, for one request answered a week.</summary>
         public bool Treaty;
@@ -38,6 +62,8 @@ namespace Hearth.Village
         /// <summary>Met: the village knows it (an expedition came near it). Until then it sends no
         /// trader and no request, and the village does not see it.</summary>
         public bool Known;
+        /// <summary>BASE-4: of the plan's far ring: found later, bigger, with more houses.</summary>
+        public bool Far;
     }
 
     /// <summary>
@@ -128,7 +154,9 @@ namespace Hearth.Village
         public bool MoodOk => People > 0 && Mood >= MoodNeeded;
         public bool FoodOk => Food >= FoodNeeded;
         public bool RoomOk => People < MostPeople;
-        public bool All => MoodOk && FoodOk && RoomOk;
+        /// <summary>H1-4: nobody comes to a village whose banner is out of its place.</summary>
+        public bool BannerOk;
+        public bool All => MoodOk && FoodOk && RoomOk && BannerOk;
 
         public static ImmigrationCheck Of(EntityManager em)
         {
@@ -147,6 +175,7 @@ namespace Hearth.Village
             c.MoodNeeded = Mayors.MayorId(em) != 0 ? Mayors.ImmigrationMoodWithMayor : Mayors.ImmigrationMood;
             c.Food = Colony.Stock(em).Food;
             c.FoodNeeded = c.People * 2;
+            c.BannerOk = !Banners.Lost(em);
             return c;
         }
     }
@@ -189,7 +218,7 @@ namespace Hearth.Village
         public static bool CheckTreaty(EntityManager em, Entity town, double now)
         {
             Town t = em.GetComponentData<Town>(town);
-            if (!t.Treaty || now <= t.TreatyDue) return false;
+            if (!t.Treaty || t.OnRoad || now <= t.TreatyDue) return false;
             t.Treaty = false;
             em.SetComponentData(town, t);
             ColonyLog.Post(em, $"O tratado com {t.Name} se desfez: uma semana sem pedido atendido. Sem ressentimentos; dá para assinar de novo.", MessageKind.Trade);
@@ -285,19 +314,143 @@ namespace Hearth.Village
             return true;
         }
 
-        /// <summary>Deliver what a town asked for (sent with a courier: no trader needed).</summary>
-        public static bool FulfilRequest(EntityManager em, Entity town)
+        /// <summary>
+        /// Atender o pedido (H2-2): a carga vai numa carroça livre da vila, com um condutor, como um
+        /// grupo (BASE-2) até a vila vizinha; a vizinha paga na chegada. Sem carroça livre, sem
+        /// condutor ou sem rota (falta rampa, falta ponte), não parte, e o diário diz o motivo.
+        /// </summary>
+        public static bool FulfilRequest(EntityManager em, Entity town) => FulfilRequest(em, town, out _);
+
+        public static bool FulfilRequest(EntityManager em, Entity town, out string why)
+        {
+            why = null;
+            Town t = em.GetComponentData<Town>(town);
+            Entity colony = Colony.Ensure(em);
+            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            if (!t.Known || t.RequestCount <= 0 || t.OnRoad || now > t.RequestUntil) { why = "sem pedido aberto"; return false; }
+            int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
+            Entity cart = Carts.Free(em, banner);
+            if (cart == Entity.Null) { why = "sem carroça livre"; }
+            else if (Outposts.Stacks(t.RequestCount) > Carts.Capacity(em, cart)) why = $"a carroça leva {Carts.Capacity(em, cart)} pilhas";
+            else if (Count(em, t.RequestItem) < t.RequestCount) why = $"faltam {ItemCatalog.Name(t.RequestItem).ToLowerInvariant()}";
+            if (why == null) Carts.PickDriver(em, cart, null, out why);
+            if (why != null)
+            {
+                ColonyLog.Post(em, $"A caravana para {t.Name} não partiu: {why}.", MessageKind.Trade, banner);
+                return false;
+            }
+            Take(em, t.RequestItem, t.RequestCount);
+            Carts.Put(em, cart, t.RequestItem, t.RequestCount);
+            Carts.Claim(em, cart, town);
+            int3 to = TownGate(em, t);
+            if (!Carts.Go(em, cart, to, null, town, TravelErrand.Deliver, t.Name.ToString(), out _, out why))
+            {
+                // Sem rota (a viagem diz o que falta): a carga volta ao estoque e a carroça fica livre.
+                if (em.Exists(cart) && em.GetComponentData<Cart>(cart).Group == Entity.Null)
+                {
+                    Carts.Unload(em, cart, em.GetComponentData<Cart>(cart).Cell);
+                    Carts.Release(em, cart);
+                }
+                if (why != null && !why.StartsWith("falta")) ColonyLog.Post(em, $"A caravana para {t.Name} não partiu: {why}.", MessageKind.Trade, banner);
+                return false;
+            }
+            t = em.GetComponentData<Town>(town);
+            t.OnRoad = true;
+            t.DeliveryAt = 0;
+            t.RoadBlocked = false;
+            t.BlockedSince = 0;
+            t.CartCell = em.GetComponentData<Cart>(cart).Cell;
+            t.LastTravel = now;
+            if (t.Treaty) t.TreatyDue = math.max(t.TreatyDue, now + WorldTime.DayLength);
+            em.SetComponentData(town, t);
+            ColonyLog.Post(em, $"Caravana a caminho de {t.Name} com {ItemCatalog.CountName(t.RequestItem, t.RequestCount)}.", MessageKind.Trade);
+            return true;
+        }
+
+        /// <summary>Onde a carroça para na vila vizinha: chão de pé perto dela, o mais perto da nossa.</summary>
+        public static int3 TownGate(EntityManager em, in Town t)
+        {
+            var terrain = VoxelWorldBootstrap.TerrainContextOf(em);
+            TerrainColumn c = TerrainGenerator.Column(t.Location.x, t.Location.y, terrain);
+            return new int3(t.Location.x, c.Surface + 1, t.Location.y);
+        }
+
+        /// <summary>A carroça chegou à vila vizinha: ela paga pelo que veio (a fração do pedido que chegou),
+        /// e o caminho fica conhecido: daí em diante a vizinha manda caravana por ele.</summary>
+        public static void Delivered(EntityManager em, Entity town, Entity cart, DynamicBuffer<TravelStep> route)
+        {
+            if (!em.Exists(town) || !em.HasComponent<Town>(town)) return;
+            Town t = em.GetComponentData<Town>(town);
+            int asked = math.max(1, t.RequestCount);
+            int came = Carts.Take(em, cart, t.RequestItem, t.RequestCount);
+            Entity colony = Colony.Ensure(em);
+            if (came > 0)
+            {
+                Treasury money = em.GetComponentData<Treasury>(colony);
+                int paid = t.RequestReward * came / asked;
+                money.Coins += paid;
+                em.SetComponentData(colony, money);
+                t.Relation = math.min(1f, t.Relation + 0.15f * TownStances.RelationGain(em) * came / asked);
+                t.Prosperity += 0.5f;
+                ColonyLog.Post(em, $"Entrega concluída em {t.Name}. +{paid} moedas.", MessageKind.Trade);
+                if (t.Treaty) t.TreatyDue = em.GetComponentData<WorldTime>(colony).Seconds + WorldTime.DayLength * TreatyWeek;
+            }
+            t.RequestCount = 0;
+            t.DeliveryAt = 0;
+            // A rota de carroça entre as duas vilas existe: a nossa ponta primeiro.
+            var cells = new NativeArray<int3>(route.Length, Allocator.Temp);
+            for (int i = 0; i < route.Length; i++) cells[i] = route[i].Cell;
+            if (!em.HasBuffer<OutpostRoad>(town)) em.AddBuffer<OutpostRoad>(town);
+            DynamicBuffer<OutpostRoad> road = em.GetBuffer<OutpostRoad>(town);
+            road.Clear();
+            foreach (int3 c in cells) road.Add(new OutpostRoad { Cell = c });
+            cells.Dispose();
+            t.RouteReady = road.Length > 1;
+            em.SetComponentData(town, t);
+        }
+
+        /// <summary>A carroça da entrega voltou (ou nem saiu): a vila vizinha não espera mais por ela.</summary>
+        public static void CartBack(EntityManager em, Entity town)
+        {
+            if (!em.Exists(town) || !em.HasComponent<Town>(town)) return;
+            Town t = em.GetComponentData<Town>(town);
+            t.OnRoad = false;
+            t.RoadBlocked = false;
+            t.BlockedSince = 0;
+            em.SetComponentData(town, t);
+        }
+
+        /// <summary>A carroça parada este tempo sem rota volta (CartRules.BlockedPatience).</summary>
+        public const double BlockedPatience = CartRules.BlockedPatience;
+
+        /// <summary>Chamar a carroça de volta: ela dá meia-volta de onde está; a carga volta ao estoque ao chegar.</summary>
+        public static bool RecallCart(EntityManager em, Entity town, bool gaveUp = false)
         {
             Town t = em.GetComponentData<Town>(town);
-            if (t.RequestCount <= 0) return false;
-            if (Take(em, t.RequestItem, t.RequestCount) < t.RequestCount) return false;
+            if (!t.OnRoad) return false;
+            foreach (Entity cart in Carts.All(em))
+            {
+                Cart c = em.GetComponentData<Cart>(cart);
+                if (c.Owner != town || c.Group == Entity.Null) continue;
+                Travel.Recall(em, c.Group);
+                ColonyLog.Post(em, $"A carroça para {t.Name} foi chamada de volta.", MessageKind.Trade);
+                return true;
+            }
+            return false;
+        }
+
+        public static bool SettleDelivery(EntityManager em, Entity town, double now)
+        {
+            Town t = em.GetComponentData<Town>(town);
+            if (t.OnRoad || t.DeliveryAt <= 0 || now < t.DeliveryAt || t.RequestCount <= 0) return false;
+            t.DeliveryAt = 0;
             Entity colony = Colony.Ensure(em);
             Treasury money = em.GetComponentData<Treasury>(colony);
             money.Coins += t.RequestReward;
             em.SetComponentData(colony, money);
             t.Relation = math.min(1f, t.Relation + 0.15f * TownStances.RelationGain(em));
             t.Prosperity += 0.5f;
-            ColonyLog.Post(em, $"{t.Name} agradece pelas {ItemCatalog.Name(t.RequestItem).ToLowerInvariant()}s (+{t.RequestReward} moedas).", MessageKind.Trade);
+            ColonyLog.Post(em, $"Entrega concluída em {t.Name}. +{t.RequestReward} moedas.", MessageKind.Trade);
             t.RequestCount = 0;
             if (t.Treaty) t.TreatyDue = em.GetComponentData<WorldTime>(colony).Seconds + WorldTime.DayLength * TreatyWeek; // the week's request answered
             em.SetComponentData(town, t);
@@ -307,11 +460,22 @@ namespace Hearth.Village
         /// <summary>Take items from the stock, all or nothing.</summary>
         public static bool TakeFromStock(EntityManager em, Item item, int count) => Take(em, item, count) >= count;
 
-        /// <summary>Take items out of the stockpiles; returns how many (all or nothing).</summary>
+        static int Count(EntityManager em, Item item)
+        {
+            using var query = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+            using var all = query.ToEntityArray(Allocator.Temp);
+            int have = 0;
+            foreach (Entity p in Settlements.PilesOf(em, all, Settlements.Village(em))) have += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p), item);
+            return have;
+        }
+
+        /// <summary>Take items out of the village's stockpiles; returns how many (all or nothing).
+        /// What nobody carries (a toll, a cost paid on the spot) comes from the village (BASE-3).</summary>
         static int Take(EntityManager em, Item item, int count)
         {
             using var query = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
-            using var piles = query.ToEntityArray(Allocator.Temp);
+            using var all = query.ToEntityArray(Allocator.Temp);
+            var piles = Settlements.PilesOf(em, all, Settlements.Village(em));
             int have = 0;
             foreach (Entity p in piles) have += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p), item);
             if (have < count) return 0;
@@ -321,20 +485,102 @@ namespace Hearth.Village
             return count - left;
         }
 
-        public static void AcceptImmigrant(EntityManager em)
+        public static bool ArrivalRoute(EntityManager em, int3 banner, float2 direction, Entity visitor,
+            out int3 start, out System.Collections.Generic.List<int3> path)
+        {
+            start = default;
+            path = new System.Collections.Generic.List<int3>();
+            using var world = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            if (world.IsEmpty) return false;
+            var reader = VoxelReader.Create(em);
+            var goals = new System.Collections.Generic.List<int3>();
+            for (int radius = 2; radius <= 4 && goals.Count == 0; radius++)
+            for (int x = -radius; x <= radius; x += radius)
+            for (int z = -radius; z <= radius; z += radius)
+                if ((x != 0 || z != 0) && Nav.TryStandNear(ref reader, banner.xz + new int2(x,z), banner.y, 4, out int3 home))
+                    goals.Add(home);
+            if (goals.Count == 0) return false;
+            if (visitor != Entity.Null)
+            {
+                start = em.GetComponentData<VillagerBody>(visitor).Feet;
+                return goals.Contains(start) || Nav.FindPath(ref reader, start, goals, path);
+            }
+            float2 dir = math.normalizesafe(direction, new float2(1,0));
+            for (int i = 0; i < 8; i++)
+            {
+                float turn = (i % 2 == 0 ? -1 : 1) * ((i + 1) / 2) * math.PI / 4;
+                math.sincos(turn, out float sin, out float cos);
+                float2 d = new float2(dir.x * cos - dir.y * sin, dir.x * sin + dir.y * cos);
+                for (int r = 40; r >= 8; r -= 4)
+                {
+                    int2 column = (int2)math.round(banner.xz + d * r);
+                    if (!Nav.TryStandNear(ref reader, column, banner.y, 14, out start)) continue;
+                    if (Nav.FindPath(ref reader, start, goals, path)) return true;
+                    break;
+                }
+            }
+            return false;
+        }
+
+        public static void WalkIn(EntityManager em, Entity v, System.Collections.Generic.List<int3> path)
+        {
+            var steps = em.GetBuffer<PathStep>(v);
+            steps.Clear();
+            foreach (int3 cell in path) steps.Add(new PathStep { Cell = cell });
+            em.SetComponentData(v, new PathState { Active = steps.Length > 0 });
+            em.SetComponentData(v, new VillagerTask { Kind = TaskKind.MoveOrder, IsArrival = true, Timer = 1f, Target = path.Count > 0 ? path[path.Count - 1] : em.GetComponentData<VillagerBody>(v).Feet });
+            em.SetComponentData(v, new VillagerStatus { Text = "chegando à vila" });
+        }
+
+        public static bool AcceptImmigrant(EntityManager em)
         {
             Entity colony = Colony.Ensure(em);
             PendingImmigrant p = em.GetComponentData<PendingImmigrant>(colony);
-            if (!p.Active) return;
+            if (!p.Active) return false;
             int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
             // Older pending requests (from before looks were rolled up front) fall back to the old formula.
             uint look = p.Look != 0 ? p.Look : (uint)(p.Until * 7919);
             Trait trait = p.Look != 0 ? p.Trait : (Trait)(1 + (int)(p.Until * 31) % (Traits.Count - 1));
-            Entity v = ColonySetup.SpawnVillager(em, p.Name.ToString(), banner + new int3(1, 0, 1), Profession.Worker, look);
+            var roll = new Random(math.max(1u, math.hash(new uint2(look, (uint)p.Until))));
+            float2 direction = roll.NextFloat2Direction();
+            Entity v = Entity.Null, origin = Entity.Null;
+            if (p.FromTown.Length > 0)
+            {
+                using var q = em.CreateEntityQuery(typeof(Town));
+                using var towns = q.ToEntityArray(Allocator.Temp);
+                foreach (var e in towns)
+                {
+                    var town = em.GetComponentData<Town>(e);
+                    if (town.Name != p.FromTown) continue;
+                    direction = town.Location - banner.xz;
+                    origin = e;
+                    if (em.HasComponent<TraderVisit>(town.Trader) && em.GetComponentData<TraderVisit>(town.Trader).Person == p.Person
+                        && em.GetComponentData<Villager>(town.Trader).Look == look) v = town.Trader;
+                    break;
+                }
+            }
+            if (!ArrivalRoute(em, banner, direction, v, out var start, out var path))
+            {
+                ColonyLog.Post(em, $"{p.Name} não encontrou entrada. Libere um caminho até o estandarte.", MessageKind.Villager, banner);
+                return false;
+            }
+            if (v == Entity.Null) v = ColonySetup.SpawnVillager(em, p.Name.ToString(), start, Profession.Worker, look);
+            else
+            {
+                var town = em.GetComponentData<Town>(origin);
+                town.Trader = Entity.Null;
+                em.SetComponentData(origin, town);
+                em.RemoveComponent<TraderVisit>(v);
+            }
+            WalkIn(em, v, path);
             Villager newcomer = em.GetComponentData<Villager>(v);
+            newcomer.IsTrader = false;
             newcomer.Trait = trait;
             em.SetComponentData(v, newcomer);
-            ColonyLog.Post(em, $"{p.Name} agora mora na vila.", MessageKind.Villager, banner, v);
+            if (!em.HasComponent<VillagerLife>(v)) em.AddComponentData(v, new VillagerLife());
+            if (!em.HasBuffer<Bond>(v)) em.AddBuffer<Bond>(v);
+            Lives.GiveSurname(em, v); // H3-4: a trader who moves in arrives without marks, with a surname
+            ColonyLog.Post(em, $"{p.Name} está chegando à vila.", MessageKind.Villager, start, v);
             if (p.Person >= 0 && p.FromTown.Length > 0)
             {
                 // A trader who moved here: their town finds someone else for the road.
@@ -352,6 +598,7 @@ namespace Hearth.Village
                 }
             }
             em.SetComponentData(colony, new PendingImmigrant { Person = -1 });
+            return true;
         }
 
         public static void DeclineImmigrant(EntityManager em)
@@ -371,7 +618,7 @@ namespace Hearth.Village
 
         EntityQuery _towns, _villagers;
         Random _random = new Random(77);
-        double _nextImmigrant;
+        double _nextImmigrant, _nextSurvey;
 
         protected override void OnCreate()
         {
@@ -390,11 +637,22 @@ namespace Hearth.Village
             if (!em.HasComponent<PendingImmigrant>(colony)) em.AddComponent<PendingImmigrant>(colony);
             if (_towns.IsEmpty) CreateTowns(now);
 
+            bool survey = now >= _nextSurvey && SystemAPI.HasSingleton<VoxelWorldState>();
+            if (survey) _nextSurvey = now + 2;
             using NativeArray<Entity> towns = _towns.ToEntityArray(Allocator.Temp);
             foreach (Entity e in towns)
             {
                 Town t = em.GetComponentData<Town>(e);
-                if (!t.Known) continue; // nobody from here has found the way yet
+                // Its houses stand there whether or not anyone from here has met it: the player
+                // sees a neighbour's village by taking the camera to it.
+                if (survey && TownLots.HasVacancy(t))
+                {
+                    Entity state = SystemAPI.GetSingletonEntity<VoxelWorldState>();
+                    TownLots.Settle(em, state, SystemAPI.GetSingleton<VoxelWorldConfig>(), ref t);
+                    em.SetComponentData(e, t);
+                }
+                if (!t.Known) continue; // nobody from here has found the way yet: no trade, no growth
+                if (!t.OnRoad && t.DeliveryAt > 0 && Trade.SettleDelivery(em, e, now)) t = em.GetComponentData<Town>(e);
                 if (Trade.CheckTreaty(em, e, now)) t = em.GetComponentData<Town>(e);
                 if (now >= t.NextDay)
                 {
@@ -406,11 +664,13 @@ namespace Hearth.Village
                     {
                         t.RequestItem = _random.NextBool() ? t.Wants1 : t.Wants2;
                         t.RequestCount = _random.NextInt(6, 16);
-                        t.RequestReward = (int)(ItemCatalog.Value(t.RequestItem) * t.RequestCount * 1.6f) + 10;
+                        // H4-2: com a alquimia liberada, às vezes o pedido é de poções.
+                        if (Alchemy.NeighbourAsks(em, ref _random, out Item potion, out int doses)) { t.RequestItem = potion; t.RequestCount = doses; }
+                        t.RequestReward = TownPaths.Reward(t.RequestItem, t.RequestCount, TownPaths.Has(em, TownPath.Commerce));
                         t.RequestUntil = now + WorldTime.DayLength * 2;
                         ColonyLog.Post(em, $"{t.Name} pede {t.RequestCount} {ItemCatalog.Name(t.RequestItem).ToLowerInvariant()}.", MessageKind.Trade);
                     }
-                    else if (t.RequestCount > 0 && now > t.RequestUntil)
+                    else if (t.RequestCount > 0 && t.DeliveryAt <= 0 && now > t.RequestUntil)
                     {
                         // Left unanswered: they take it a little to heart.
                         t.RequestCount = 0;
@@ -418,13 +678,54 @@ namespace Hearth.Village
                         ColonyLog.Post(em, $"{t.Name} ficou sem resposta ao pedido.", MessageKind.Trade);
                     }
                 }
-                if ((t.Trader == Entity.Null || !em.Exists(t.Trader)) && now >= t.NextTrader && t.Relation > -0.5f)
+                if (t.Visitor.Active || ((t.Trader == Entity.Null || !em.Exists(t.Trader)) && now >= t.NextTrader && t.Relation > -0.5f))
                 {
-                    t.Trader = SendTrader(e, t, now);
-                    float commerce = (TownPaths.Has(em, TownPath.Commerce) ? 0.7f : 1f)       // the path of Comércio
+                    if (!t.Visitor.Active && t.RouteReady && em.HasBuffer<OutpostRoad>(e) && NeighbourCaravans.Send(em, e, now))
+                    {
+                        // H2-3: a caravana é um grupo de viagem (o mercador e os guardas, facção Vizinho).
+                        t = em.GetComponentData<Town>(e);
+                        t.Visitor = new VisitingCart { Active = true, Cell = em.GetBuffer<OutpostRoad>(e)[em.GetBuffer<OutpostRoad>(e).Length - 1].Cell };
+                    }
+                    else if (!t.Visitor.Active)
+                    {
+                        // H2-2: sem rota de carroça entre as vilas, o mascate vem a pé, sem carroça.
+                        int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
+                        if (Trade.ArrivalRoute(em, banner, (float2)(t.Location - banner.xz), Entity.Null, out int3 start, out var walk))
+                        {
+                            t.Trader = SendTrader(e, t, now, start);
+                            Trade.WalkIn(em, t.Trader, walk);
+                        }
+                        else t.NextTrader = now + WorldTime.DayLength * 0.25;
+                    }
+                    if (t.Visitor.Active && t.Visitor.Arrived)
+                    {
+                        // A caravana chegou à área da vila: o comerciante entra ali, como antes.
+                        var reader = VoxelReader.Create(em);
+                        int3 cell = t.Visitor.Cell;
+                        if (!Nav.IsStandable(ref reader, cell) && Nav.TryStandNear(ref reader, cell.xz, cell.y, 4, out int3 near)) cell = near;
+                        t.Trader = SendTrader(e, t, now, cell);
+                        t.Visitor = default;
+                    }
+                    else if (t.Visitor.Active && NeighbourCaravans.GroupOf(em, e) == Entity.Null)
+                    {
+                        // H2-3: a caravana não chegou (perdeu a luta na estrada): a visita é cancelada e a próxima vem 1 dia depois.
+                        ColonyLog.Post(em, $"A caravana de {t.Name} não chegou. A visita foi cancelada.", MessageKind.Danger, t.Visitor.Cell);
+                        t.Visitor = default;
+                        t.NextTrader = now + WorldTime.DayLength;
+                    }
+                    else if (t.Visitor.Active)
+                    {
+                        Entity g = NeighbourCaravans.GroupOf(em, e);
+                        DynamicBuffer<TravelStep> steps = em.GetBuffer<TravelStep>(g, true);
+                        if (steps.Length > 0) t.Visitor.Cell = steps[math.clamp((int)em.GetComponentData<TravelGroup>(g).Progress, 0, steps.Length - 1)].Cell;
+                    }
+                    if (t.Trader != Entity.Null && em.Exists(t.Trader))
+                    {
+                        float commerce = (TownPaths.Has(em, TownPath.Commerce) ? 0.7f : 1f)       // the path of Comércio
                         * (ColonyOrigin.Of(em) == ColonySetup.Origin.Coast ? 0.8f : 1f)        // coast folk
                         * TownStances.VisitFactor(em);                                          // the village's stance
-                    t.NextTrader = now + WorldTime.DayLength * Trade.VisitInterval(t) * commerce * _random.NextFloat(0.85f, 1.15f);
+                        t.NextTrader = now + WorldTime.DayLength * Trade.VisitInterval(t) * commerce * _random.NextFloat(0.85f, 1.15f);
+                    }
                 }
                 if (t.Trader != Entity.Null && em.Exists(t.Trader))
                 {
@@ -456,6 +757,7 @@ namespace Hearth.Village
             _nextTravellerDay = now + WorldTime.DayLength;
             using (var q = em.CreateEntityQuery(typeof(Traveller)))
                 if (!q.IsEmpty) return; // one at a time
+            if (Banners.Lost(em)) return; // H1-4: no traveller comes while the banner is out
             float chance = Travellers.ChancePerDay(Travellers.Beauty(em)) + (TownPaths.Has(em, TownPath.Commerce) ? 0.15f : 0f);
             if (_random.NextFloat() >= chance) return;
             SendTraveller(now);
@@ -492,26 +794,46 @@ namespace Hearth.Village
             var config = SystemAPI.GetSingleton<VoxelWorldConfig>();
             int2 size = config.WorldSizeInColumns * config.SubchunkSize.xz;
             int3 banner = SystemAPI.GetSingleton<ColonyBanner>().Cell;
-            // As many towns as the world's size allows, each with a place on the map: spread
-            // round the banner, at least a third of the world away, inside the land.
-            int count = WorldSizes.Towns(WorldSizes.Of(config));
+            using (var maps = em.CreateEntityQuery(typeof(WorldMapData)))
+            {
+                if (!maps.IsEmpty)
+                {
+                    TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+                    if (ctx.Map.HasPlan)
+                    {
+                        // BASE-4: the plan's towns, near ring first, each made by the land round it.
+                        var planned = TownKinds.Lay(ctx, config.Seed);
+                        for (int k = 0; k < planned.Count; k++)
+                        {
+                            TownKinds.Planned town = planned[k];
+                            TownKinds.Goods g = TownKinds.GoodsOf(town.Kind);
+                            Make(town.Name, TownKinds.Description(town.Kind), town.Location, g.P1, g.P2, g.W1, g.W2,
+                                now + WorldTime.DayLength * (0.25 + 0.65 * k), town.Far);
+                        }
+                        return;
+                    }
+                }
+            }
+            // A test world (no plan): as many towns as its width had, spread round the banner, at
+            // least a third of the world away, inside the land.
+            int count = WorldSizes.Towns(config);
             for (int k = 0; k < count && k < TownTemplates.Length; k++)
             {
                 int2 at = TownSite(banner.xz, size, k, count, config.Seed);
                 (string name, string description, Item p1, Item p2, Item w1, Item w2) t = TownTemplates[k];
-                Make(t.name, t.description, at, t.p1, t.p2, t.w1, t.w2, now + WorldTime.DayLength * (0.25 + 0.65 * k));
+                Make(t.name, t.description, at, t.p1, t.p2, t.w1, t.w2, now + WorldTime.DayLength * (0.25 + 0.65 * k), false);
             }
         }
 
         static readonly (string, string, Item, Item, Item, Item)[] TownTemplates =
         {
-            ("Pedravale", "vila de mineiros nas montanhas", Item.Stone, Item.Pickaxe, Item.Bread, Item.Plank),
-            ("Ribeirão do Sol", "aldeia de lavradores à beira do rio", Item.Grain, Item.Flour, Item.Plank, Item.Table),
-            ("Bosque Alto", "vila de lenhadores entre os pinheiros", Item.Log, Item.Plank, Item.Stone, Item.Bread),
+            ("Pedravale", "vila de mineiros nas montanhas", Item.Stone, Item.Pickaxe, Item.Bread, Item.Log),
+            ("Ribeirão do Sol", "aldeia de lavradores à beira do rio", Item.Grain, Item.Flour, Item.Log, Item.Table),
+            ("Bosque Alto", "vila de lenhadores entre os pinheiros", Item.Log, Item.Chair, Item.Stone, Item.Bread),
         };
 
-        /// <summary>Where the k-th of the towns stands: round the banner, evenly apart with a little
-        /// jitter, about two fifths of the world away, kept inside the land.</summary>
+        /// <summary>Where the k-th of the towns stands in a test world (no plan): round the banner,
+        /// evenly apart with a little jitter, about two fifths of the world away, kept inside the land.</summary>
         public static int2 TownSite(int2 banner, int2 worldSize, int k, int count, ulong seed)
         {
             var random = Random.CreateFromIndex((uint)(seed ^ (seed >> 32)) + (uint)k * 7919u);
@@ -521,15 +843,16 @@ namespace Hearth.Village
             return (int2)math.clamp(at, 16f, (float2)worldSize - 17f);
         }
 
-        void Make(string name, string description, int2 location, Item p1, Item p2, Item w1, Item w2, double firstTrader)
+        void Make(string name, string description, int2 location, Item p1, Item p2, Item w1, Item w2, double firstTrader, bool far)
         {
             EntityManager em = EntityManager;
-            Entity e = em.CreateEntity(typeof(Town));
+            Entity e = em.CreateEntity(typeof(Town),typeof(OutpostRoad));
             em.SetName(e, name);
             var t = new Town
             {
                 Location = location,
-                Population = _random.NextInt(30, 70),
+                Population = far ? _random.NextInt(TownKinds.FarPopulation.x, TownKinds.FarPopulation.y) : _random.NextInt(TownKinds.NearPopulation.x, TownKinds.NearPopulation.y),
+                Far = far,
                 Relation = 0.1f,
                 Known = MeetAtStart,
                 Produces1 = p1, Produces2 = p2, Wants1 = w1, Wants2 = w2,
@@ -543,34 +866,9 @@ namespace Hearth.Village
         }
 
         /// <summary>A trader walks in from the side of the map facing its town.</summary>
-        Entity SendTrader(Entity town, in Town t, double now)
+        Entity SendTrader(Entity town, in Town t, double now, int3 start)
         {
             EntityManager em = EntityManager;
-            int3 banner = SystemAPI.GetSingleton<ColonyBanner>().Cell;
-            VoxelReader reader = VoxelReader.Create(em);
-            float2 dir = math.normalizesafe((float2)(t.Location - banner.xz), new float2(1, 0));
-            int3 start = default;
-            bool found = false;
-            // From the side facing the town; if that way is cut off (a cliff, the sea), the nearest
-            // side round from it that has a way to the banner.
-            var goals = new System.Collections.Generic.List<int3>(1);
-            if (Nav.TryStandNear(ref reader, banner.xz + new int2(2, 2), banner.y, 4, out int3 home)) goals.Add(home);
-            var path = new System.Collections.Generic.List<int3>();
-            float[] turns = { 0f, 0.785f, -0.785f, 1.571f, -1.571f, 2.356f, -2.356f, 3.142f };
-            foreach (float turn in turns)
-            {
-                float2 d = new float2(dir.x * math.cos(turn) - dir.y * math.sin(turn), dir.x * math.sin(turn) + dir.y * math.cos(turn));
-                for (int r = 40; r >= 8 && !found; r -= 4)
-                {
-                    var column = (int2)math.round(banner.xz + d * r);
-                    if (!Nav.TryStandNear(ref reader, column, banner.y, 14, out int3 spot)) continue;
-                    if (goals.Count > 0 && !Nav.FindPath(ref reader, spot, goals, path)) break; // cut off this way: turn
-                    start = spot;
-                    found = true;
-                }
-                if (found) break;
-            }
-            if (!found) return Entity.Null;
             // The town's own trader: the same name and face as last time.
             TownTrader.Ensure(em, town);
             DynamicBuffer<TownTrader> traders = em.GetBuffer<TownTrader>(town);
@@ -603,6 +901,7 @@ namespace Hearth.Village
             if (who < 0 || who >= traders.Length) return;
             TownTrader person = traders[who];
             if (person.Asked || person.Friendship < TownTrader.AskFrom || person.Visits < TownTrader.AskAfterVisits) return;
+            if (Banners.Lost(em)) return; // H1-4: not while the banner is out
             if (em.GetComponentData<PendingImmigrant>(colony).Active) return;
             person.Asked = true;
             traders[who] = person;

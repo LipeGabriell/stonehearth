@@ -36,18 +36,20 @@ namespace Hearth.Client
 
         static int KindOf(Item item)
         {
+            if (ItemCatalog.IsFurniture(item)) return 4;
             if (ItemCatalog.IsFood(item) || item == Item.Grain || item == Item.Flour) return 0;
             switch (item)
             {
-                case Item.Log: case Item.Plank: case Item.Sapling:
+                case Item.Log: case Item.Sapling:
                     return 1;
                 case Item.Stone: case Item.StoneBrick: case Item.DarkStone: case Item.Sandstone: case Item.Clay: case Item.ClayBrick:
                 case Item.Coal: case Item.CopperOre: case Item.IronOre: case Item.GoldOre: case Item.TinOre: case Item.SilverOre:
                 case Item.IronBar: case Item.CopperBar: case Item.BronzeBar:
                     return 2;
                 case Item.Axe: case Item.Pickaxe: case Item.Hoe: case Item.Saw: case Item.Ladle: case Item.IronPickaxe: case Item.IronAxe:
-                case Item.Sword: case Item.Hammer: case Item.Chisel: case Item.FishingRod: case Item.Crook: case Item.Snare: case Item.Bow:
-                case Item.Shield: case Item.Helmet: case Item.Vest: case Item.Spindle: case Item.Spatula: case Item.Smoker: case Item.Bandage:
+                case Item.WoodenSword: case Item.Sword: case Item.Hammer: case Item.Chisel: case Item.FishingRod: case Item.Crook: case Item.Snare: case Item.Bow:
+                case Item.Shield: case Item.Helmet: case Item.Vest: case Item.Spindle: case Item.Smoker: case Item.Bandage:
+                case Item.Lute: case Item.Sling: case Item.MilitiaSpear: case Item.TanningKnife: case Item.Crossbow: case Item.EngineerSquare:
                     return 3;
                 case Item.Bed: case Item.Table: case Item.Chair: case Item.Chest: case Item.Crate: case Item.Wheelbarrow: case Item.Vase:
                 case Item.Pot: case Item.Trophy: case Item.Candle: case Item.Lantern: case Item.Compass: case Item.Chain:
@@ -82,8 +84,7 @@ namespace Hearth.Client
             Entity entity = _storageOpen;
             if (entity == Entity.Null || !em.Exists(entity))
             {
-                _windowTitle.text = "Armazenamento";
-                Add(Cozy.Text("Este armazenamento não existe mais.", 13f, Cozy.InkSoft));
+                ObjectIdentity("Estoque", SheetIcon("icons/zone_stock"), "Estoque removido");
                 return;
             }
             PartKind? kind = em.HasComponent<MechanicalPart>(entity) ? em.GetComponentData<MechanicalPart>(entity).Kind : (PartKind?)null;
@@ -91,47 +92,55 @@ namespace Hearth.Client
             // The strongbox: the village's coins.
             if (kind == PartKind.Strongbox)
             {
-                _windowTitle.text = "Cofre";
                 int coins = em.GetComponentData<Treasury>(Colony.Ensure(em)).Coins;
-                var row = Cozy.Row(8);
-                row.style.alignItems = Align.Center;
-                row.Add(Cozy.Icon("icons/coins", Cozy.Honey, 40f));
-                row.Add(Cozy.Text($"{coins} moedas", 22f, Cozy.Creme, bold: true));
-                Add(row);
+                ObjectIdentity("Cofre", SheetIcon("icons/coins"), coins == 1 ? "1 moeda" : $"{coins} moedas");
+                PartActions(entity);
                 return;
             }
 
+            string title = kind.HasValue ? Capital(PartCatalog.Name(kind.Value)) : "Estoque";
+            VisualElement portrait = kind switch
+            {
+                PartKind.Chest => SheetItem(Item.Chest),
+                PartKind.Crate => SheetItem(Item.Crate),
+                _ => SheetIcon("icons/zone_stock"),
+            };
             Entity pile = StockpileOf(entity);
             if (pile == Entity.Null)
             {
-                _windowTitle.text = kind.HasValue ? PartCatalog.Name(kind.Value) : "Armazenamento";
-                Add(Cozy.Text(kind.HasValue && !MechanicsSystem.IsBuilt(em, entity) ? "Ainda não foi construído." : "Não guarda nada ainda.", 13f, Cozy.InkSoft));
+                ObjectIdentity(title, portrait, kind.HasValue && !MechanicsSystem.IsBuilt(em, entity) ? "Em construção" : "Sem espaço para guardar");
                 return;
             }
             Stockpile sp = em.GetComponentData<Stockpile>(pile);
             DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(pile);
-            string title = kind.HasValue ? char.ToUpper(PartCatalog.Name(kind.Value)[0]) + PartCatalog.Name(kind.Value).Substring(1) : $"Estoque {sp.Size.x}×{sp.Size.y}";
-            _windowTitle.text = title;
 
             // ---- what is in it
             int used = 0, things = 0;
-            foreach (StockpileSlot s in slots) if (s.Count > 0) { used++; things += s.Count; }
-            var summary = Cozy.Text($"{used} de {slots.Length} lugares ocupados · {things} coisas · até {sp.PerSlot} por lugar", 13f, Cozy.Creme, bold: true);
-            Add(summary);
-            if (sp.Protected)
+            int places = 0;
+            foreach (StockpileSlot s in slots)
             {
-                var kept = Cozy.Text("Protegido · a comida dura mais aqui", 12f, Cozy.Sage);
-                kept.tooltip = "Guardado do tempo e dos bichos: a comida dura mais aqui.";
-                kept.pickingMode = PickingMode.Position;
-                kept.style.marginTop = 2;
-                Add(kept);
+                if (!s.Outside) places++;
+                if (s.Count > 0) { used++; things += s.Count; }
             }
+            ObjectIdentity(title, portrait, $"{used}/{places} espaços ocupados");
+            PartActions(entity);
+            string units = things == 1 ? "1 unidade" : $"{things} unidades";
+            Add(Cozy.Txt($"{units} · até {sp.PerSlot} por espaço", 13f, Cozy.Creme));
+            if (sp.Protected) Add(Cozy.Txt("Alimentos duram mais aqui", 12f, Cozy.Broto));
+            if (used > 1)
+                Add(Cozy.Button("Organizar pilhas", () =>
+                {
+                    if (!Em.HasBuffer<StockpileSlot>(pile)) return;
+                    StockpileOps.Organize(Em.GetBuffer<StockpileSlot>(pile), Em.GetComponentData<Stockpile>(pile).PerSlot);
+                    RenderWindow();
+                }, Cozy.Sage, 12f));
             var grid = Cozy.Row(4);
             grid.style.flexWrap = Wrap.Wrap;
             grid.style.marginTop = 6;
             for (int i = 0; i < slots.Length; i++)
             {
                 StockpileSlot s = slots[i];
+                if (s.Outside) continue;
                 var tile = new VisualElement();
                 tile.style.width = 52;
                 tile.style.height = 52;
@@ -161,7 +170,7 @@ namespace Hearth.Client
             priority.style.alignItems = Align.Center;
             var pLabel = Cozy.Text("Prioridade", 14f, Cozy.Creme, bold: true);
             pLabel.style.width = 110;
-            pLabel.tooltip = "Os carregadores levam as coisas dos lugares de prioridade mais baixa para os de mais alta.";
+            pLabel.tooltip = "Os carregadores abastecem primeiro os estoques de maior prioridade.";
             priority.Add(pLabel);
             for (int p = 1; p <= 5; p++)
             {
@@ -179,7 +188,7 @@ namespace Hearth.Client
             var tLabel = Cozy.Text("Aceita", 14f, Cozy.Creme, bold: true);
             tLabel.style.width = 110;
             takes.Add(tLabel);
-            takes.Add(Cozy.Button("Tudo", () => SetStorage(pile, (ref Stockpile s2) => { s2.Allowed = 0; s2.Allowed2 = 0; }), sp.Allowed == 0 && sp.Allowed2 == 0 ? Cozy.Honey : Cozy.CreamDark, 12f));
+            takes.Add(Cozy.Button("Tudo", () => SetStorage(pile, (ref Stockpile s2) => { s2.Allowed = 0; s2.Allowed2 = 0; s2.Allowed3 = 0; }), sp.TakesAll ? Cozy.Honey : Cozy.CreamDark, 12f));
             for (int k = 0; k < StorageKinds.Length; k++)
             {
                 int group = k;
@@ -187,11 +196,12 @@ namespace Hearth.Client
                 foreach (Item item in AllItems()) if (KindOf(item) == group) { all++; if (sp.Accepts(item)) on++; }
                 Color fill = on == all ? Cozy.Honey : on > 0 ? Cozy.MadeiraClara : Cozy.CreamDark;
                 Button b = Cozy.Button(StorageKinds[k], () => ToggleKind(pile, group), fill, 12f);
-                b.tooltip = on == all ? "Aceita tudo desse tipo (clique para não aceitar)" : on > 0 ? "Aceita parte desse tipo (clique para aceitar tudo)" : "Não aceita (clique para aceitar)";
+                b.tooltip = on == all ? "Tudo aceito" : on > 0 ? "Alguns itens aceitos" : "Nenhum item aceito";
                 takes.Add(b);
             }
             Add(takes);
-            Button detail = Cozy.Button(_storageItems ? "Esconder a lista de itens" : "Escolher item por item", () => { _storageItems = !_storageItems; RenderWindow(); }, Cozy.CreamDark, 12f);
+            Button detail = Cozy.Btn(_storageItems ? "Ocultar itens" : "Escolher itens", () => { _storageItems = !_storageItems; RenderWindow(); },
+                Cozy.BtnKind.Secondary, small: true);
             detail.style.marginTop = 6;
             detail.style.alignSelf = Align.FlexStart;
             Add(detail);
@@ -218,6 +228,11 @@ namespace Hearth.Client
                 }
                 Add(list);
             }
+
+            if (sp.Container != Entity.Null) return;
+            Entity beside = Zones.StockpileBeside(em, pile);
+            ZoneButtons("Juntar com o estoque ao lado", beside, () => OpenStorage(Zones.JoinStockpiles(Em, pile, beside)),
+                "Excluir estoque", "O que está guardado fica no chão.", () => Zones.RemoveStockpile(Em, pile));
         }
 
         delegate void StorageChange(ref Stockpile s);
@@ -236,7 +251,7 @@ namespace Hearth.Client
         /// <summary>Which items a storage takes, every item: from its two masks (both 0: all).</summary>
         static void SetAccepts(ref Stockpile s, System.Func<Item, bool> takes)
         {
-            ulong a = 0, b = 0;
+            ulong a = 0, b = 0, c3 = 0;
             bool every = true;
             foreach (Item item in AllItems())
             {
@@ -246,11 +261,13 @@ namespace Hearth.Client
                 if (!yes) continue;
                 if (i < 64) a |= 1ul << i;
                 else if (i < 128) b |= 1ul << (i - 64);
+                else if (i < 192) c3 |= 1ul << (i - 128);
             }
-            if (every) { a = 0; b = 0; }
-            else if (a == 0 && b == 0) b = 1ul << 63; // takes nothing: the bit of item 127, which no item is
+            if (every) { a = 0; b = 0; c3 = 0; }
+            else if (a == 0 && b == 0 && c3 == 0) c3 = 1ul << 63; // takes nothing: the bit of item 191, which no item is
             s.Allowed = a;
             s.Allowed2 = b;
+            s.Allowed3 = c3;
         }
 
         void ToggleKind(Entity pile, int group)

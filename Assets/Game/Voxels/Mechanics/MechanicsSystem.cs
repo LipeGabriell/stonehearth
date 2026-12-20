@@ -44,6 +44,7 @@ namespace Hearth.Voxels.Mechanics
         Entity _entity;
         MechanicsState _owned;
         EntityQuery _parts;
+        readonly Hearth.Village.StockBook _stocks = new Hearth.Village.StockBook();
 
         protected override void OnCreate()
         {
@@ -51,6 +52,7 @@ namespace Hearth.Voxels.Mechanics
             {
                 Occupancy = new NativeHashMap<int3, Entity>(256, Allocator.Persistent),
                 Passable = new NativeHashSet<int3>(16, Allocator.Persistent),
+                Barriers = new NativeHashSet<int3>(16, Allocator.Persistent),
                 Networks = new NativeList<NetworkInfo>(16, Allocator.Persistent),
             };
             _entity = EntityManager.CreateEntity(typeof(MechanicsState));
@@ -65,6 +67,7 @@ namespace Hearth.Voxels.Mechanics
         {
             if (_owned.Occupancy.IsCreated) _owned.Occupancy.Dispose();
             if (_owned.Passable.IsCreated) _owned.Passable.Dispose();
+            if (_owned.Barriers.IsCreated) _owned.Barriers.Dispose();
             if (_owned.Networks.IsCreated) _owned.Networks.Dispose();
         }
 
@@ -128,7 +131,7 @@ namespace Hearth.Voxels.Mechanics
 
             // Machines: fetch inputs, then say whether they want power. With villagers doing the
             // work, the villager operating a machine marks it as having work instead.
-            ColonyStock stock = em.GetComponentData<ColonyStock>(colony);
+            _stocks.Begin(em); // a machine works from its settlement's stock (BASE-3)
             bool villagers = em.HasComponent<Hearth.Village.ColonyRules>(colony)
                 && em.GetComponentData<Hearth.Village.ColonyRules>(colony).VillagersDoTheWork;
             foreach (Entity entity in parts)
@@ -138,8 +141,11 @@ namespace Hearth.Voxels.Mechanics
                 Recipe recipe = machine.Recipe;
                 if (!villagers)
                 {
+                    Entity owner = _stocks.OwnerOf(em.GetComponentData<MechanicalPart>(entity).Anchor);
+                    ColonyStock stock = _stocks.Get(owner);
                     while (machine.Input < recipe.InputCount * 2 && stock.TryTake(recipe.Input, recipe.InputCount))
                         machine.Input += recipe.InputCount;
+                    _stocks.Put(owner, stock);
                     machine.HasWork = machine.Input >= recipe.InputCount;
                 }
                 em.SetComponentData(entity, machine);
@@ -180,6 +186,8 @@ namespace Hearth.Voxels.Mechanics
                 else if (machine.HasWork)
                 {
                     machine.Progress += machine.RatePerMinute / 60f * dt;
+                    Entity owner = _stocks.OwnerOf(em.GetComponentData<MechanicalPart>(entity).Anchor);
+                    ColonyStock stock = _stocks.Get(owner);
                     while (machine.Progress >= 1f && machine.Input >= recipe.InputCount)
                     {
                         machine.Progress -= 1f;
@@ -187,12 +195,13 @@ namespace Hearth.Voxels.Mechanics
                         stock.Add(recipe.Output, recipe.OutputCount);
                         machine.Produced++;
                     }
+                    _stocks.Put(owner, stock);
                     if (machine.Input < recipe.InputCount)
                         machine.Progress = math.min(machine.Progress, 1f);
                 }
                 em.SetComponentData(entity, machine);
             }
-            em.SetComponentData(colony, stock);
+            _stocks.End();
         }
 
         public static bool IsBuilt(EntityManager em, Entity part) =>
@@ -401,7 +410,7 @@ namespace Hearth.Voxels.Mechanics
             foreach (int3 cell in previous) state.Occupancy.Remove(cell);
             var oldPassable = new NativeList<int3>(16, Allocator.Temp);
             PartCatalog.PassableCells(value.Kind, value.Anchor, value.Orientation, oldPassable);
-            foreach (int3 cell in oldPassable) state.Passable.Remove(cell);
+            foreach (int3 cell in oldPassable) { state.Passable.Remove(cell); state.Barriers.Remove(cell); }
             var newPassable = new NativeList<int3>(16, Allocator.Temp);
             PartCatalog.PassableCells(value.Kind, anchor, orientation, newPassable);
             using (var waterQuery = em.CreateEntityQuery(typeof(WaterState)))
@@ -414,7 +423,19 @@ namespace Hearth.Voxels.Mechanics
                 }
             }
             foreach (int3 cell in next) state.Occupancy[cell] = part;
-            foreach (int3 cell in newPassable) state.Passable.Add(cell);
+            foreach (int3 cell in newPassable) { state.Passable.Add(cell); if (PartCatalog.Bars(value.Kind)) state.Barriers.Add(cell); }
+            if (Hearth.Village.StockSystem.IsContainer(value.Kind))
+            {
+                using var q = em.CreateEntityQuery(typeof(Hearth.Village.Stockpile));
+                using var piles = q.ToEntityArray(Allocator.Temp);
+                foreach (var e in piles)
+                {
+                    var sp = em.GetComponentData<Hearth.Village.Stockpile>(e);
+                    if (sp.Container != part) continue;
+                    sp.Min = anchor;
+                    em.SetComponentData(e, sp);
+                }
+            }
             value.Anchor = anchor;
             value.Orientation = orientation;
             value.Network = -1;
@@ -425,7 +446,7 @@ namespace Hearth.Voxels.Mechanics
             return PlaceError.None;
         }
 
-        public static PlaceError TryPlace(EntityManager em, PartKind kind, int3 anchor, byte orientation, out Entity part, bool built = true, bool check = true)
+        public static PlaceError TryPlace(EntityManager em, PartKind kind, int3 anchor, byte orientation, out Entity part, bool built = true, bool check = true, byte style = 0)
         {
             part = Entity.Null;
             PlaceError error = check ? CanPlace(em, kind, anchor, orientation) : PlaceError.None;
@@ -434,7 +455,7 @@ namespace Hearth.Voxels.Mechanics
 
             part = em.CreateEntity(typeof(MechanicalPart));
             em.SetName(part, PartCatalog.Name(kind));
-            em.SetComponentData(part, new MechanicalPart { Kind = kind, Anchor = anchor, Orientation = orientation, Network = -1 });
+            em.SetComponentData(part, new MechanicalPart { Kind = kind, Anchor = anchor, Orientation = orientation, Network = -1, OpeningStyle = style });
             if (PartCatalog.IsSource(kind))
             {
                 em.AddComponentData(part, new PowerSource
@@ -455,7 +476,7 @@ namespace Hearth.Voxels.Mechanics
             if (kind == PartKind.Window || kind == PartKind.Door)
                 em.AddComponentData(part, new Hinged());
             if (!built)
-                em.AddComponentData(part, Hearth.Village.ObjectCosts.For(kind));
+                em.AddComponentData(part, Hearth.Village.ObjectCosts.For(kind, style));
 
             Entity stateEntity = StateEntity(em);
             MechanicsState state = em.GetComponentData<MechanicsState>(stateEntity);
@@ -472,7 +493,7 @@ namespace Hearth.Voxels.Mechanics
                 }
                 var through = new NativeList<int3>(16, Allocator.Temp);
                 PartCatalog.PassableCells(kind, anchor, orientation, through);
-                foreach (int3 cell in through) state.Passable.Add(cell);
+                foreach (int3 cell in through) { state.Passable.Add(cell); if (PartCatalog.Bars(kind)) state.Barriers.Add(cell); }
                 through.Dispose();
             }
             cells.Dispose();
@@ -509,6 +530,7 @@ namespace Hearth.Voxels.Mechanics
                     {
                         state.Occupancy.Remove(cell);
                         state.Passable.Remove(cell);
+                        state.Barriers.Remove(cell);
                     }
                     if (probes) water.FlowProbes.Remove(cell);
                 }
