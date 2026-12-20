@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Estoque · Aba da Cidade: um bloco por lugar</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/fab9710afe6d3d136907235ddae8154a">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&amp;family=Nunito:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+.lab{font:800 12px/16px "Nunito",sans-serif;color:#C9B99C}
+.ft{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 4px;background:#7A5A42;border:2px solid #3A2A22;color:#F3E9D2;font:800 12px/14px "Nunito",sans-serif;cursor:pointer;position:relative;text-align:center}
+.ft:hover{background:#8C6B50}
+.ft.on{background:#5A4334;color:#F0C24F}
+.ft .tecla{position:absolute;top:3px;right:3px;min-width:18px;height:18px;font-size:10px;padding:0 3px}
+.mini{font:700 11px/14px "Nunito",sans-serif;color:#C9B99C}
+.dim{opacity:.42}
+button.lin{background:transparent;border:0;border-top:2px solid rgba(201,185,156,.14)}
+button.lin:first-child{border-top:0}
+.sec{position:relative;height:14px;background:#2A2622;border:2px solid #3A2A22}
+.sec i{position:absolute;left:0;top:0;bottom:0;background:#E2B45A}
+.sec .f{position:absolute;left:0;top:0;bottom:0;background:#E2735A}
+.ret{width:40px;height:40px;display:grid;place-items:center;background:#7FB2C9;border:2px solid #3A2A22}
+.mor{display:grid;grid-template-columns:40px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 10px;border-top:2px solid rgba(201,185,156,.14)}
+.fam{padding:10px;background:#2A2622;border:2px solid #3A2A22;display:flex;flex-direction:column;gap:8px}
+.mk{display:flex;flex-direction:column;gap:6px;padding:10px;background:#2A2622;border:2px solid #3A2A22;font:800 13px/16px Nunito,sans-serif;color:#F3E9D2;text-align:left;cursor:pointer}
+.mk.nova{border-color:#F0C24F}
+.mk.sai{outline:3px solid #FF4A3D;outline-offset:-3px}
+.pg{padding:8px 12px;border-top:2px solid rgba(201,185,156,.14);display:grid;grid-template-columns:70px 28px minmax(0,1fr);gap:10px;align-items:center}
+.it{display:grid;grid-template-columns:24px 100px minmax(0,1fr) minmax(40px,auto);gap:8px;white-space:nowrap;align-items:center;padding:4px 10px}
+
+</style>
+</helmet>
+<div style="width:1600px;height:900px;position:relative;overflow:hidden;box-sizing:border-box;background:#4B6B3A;font-family:Nunito,sans-serif;color:#F3E9D2">
+<div class="hud" style="position:absolute;right:16px;top:16px;display:flex;align-items:center;gap:10px;padding:6px 12px"><img src="/_blob/d7ed76730bb9e676cc77608a17afdb17" alt="" class="ic" style="image-rendering:pixelated;width:24px;height:24px"><b style="font:800 18px/22px 'Baloo 2',sans-serif;color:#F3E9D2">09:40</b><span class="sub">Primavera · dia 12</span></div>
+<section class="janela" style="position:absolute;left:50%;top:60px;transform:translateX(-50%);width:1120px">
+<div class="j-topo"><h2 class="t-janela"><img src="/_blob/c2d7067ddc07b18f982809e8db895697" alt="" class="ic" style="image-rendering:pixelated;width:24px;height:24px">Cidade</h2><button type="button" class="btn-fechar" aria-label="Fechar">×</button></div>
+<div class="j-abas"><button type="button" class="aba"><img src="/_blob/c2d7067ddc07b18f982809e8db895697" alt="" class="ic" style="image-rendering:pixelated">Geral</button><button type="button" class="aba"><img src="/_blob/aa91a4c15d032da3ddc37eca0c757871" alt="" class="ic" style="image-rendering:pixelated">Travando</button><button type="button" class="aba on"><img src="/_blob/d9052e904c49ac337acd86a47eff2b7f" alt="" class="ic" style="image-rendering:pixelated">Estoque</button><button type="button" class="aba"><img src="/_blob/afcc62cfb23434a9398fc9e86ef79bb0" alt="" class="ic" style="image-rendering:pixelated">Transporte</button><button type="button" class="aba"><img src="/_blob/5c5bbe01bd0096eb3f38c8fc99c65b4a" alt="" class="ic" style="image-rendering:pixelated">Metas</button><button type="button" class="aba"><img src="/_blob/1dea2d11162a39755228c364ee0ebf8e" alt="" class="ic" style="image-rendering:pixelated">Diário</button></div><div class="j-corpo" style="display:flex;flex-direction:column;gap:12px">
+<div class="fila" style="gap:6px"><button type="button" class="chip mel" style="cursor:pointer">tudo</button><button type="button" class="chip" style="cursor:pointer">comida</button><button type="button" class="chip" style="cursor:pointer">material</button><button type="button" class="chip" style="cursor:pointer">ferramentas</button><button type="button" class="chip" style="cursor:pointer">armas</button><button type="button" class="chip" style="cursor:pointer">poções</button></div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start">
+<div class="inset" style="display:flex;flex-direction:column;padding:8px 0"><div class="fila" style="gap:8px;flex-wrap:nowrap;justify-content:space-between;padding:0 10px 6px"><b style="color:#F0C24F">Pedra Mansa</b><span class="chip"><img src="/_blob/d9052e904c49ac337acd86a47eff2b7f" alt="" class="ic" style="image-rendering:pixelated">38 de 60 pilhas</span></div><div class="it"><img src="/_blob/f943625490e4dd0bb7753c97dce72edc" alt="" class="ic" style="image-rendering:pixelated"><span>Tora</span><span class="sec" style="flex:1"><i style="width:71%;background:#E2B45A"></i></span><b style="text-align:right">86</b></div><div class="it"><img src="/_blob/7cd1e1b27707208ef964c38c1d21d710" alt="" class="ic" style="image-rendering:pixelated"><span>Pedra</span><span class="sec" style="flex:1"><i style="width:33%;background:#E2B45A"></i></span><b style="text-align:right">40</b></div><div class="it"><img src="/_blob/c65e5c1eaa5cd4c75c4888f8ecee46bb" alt="" class="ic" style="image-rendering:pixelated"><span>Pão</span><span class="sec" style="flex:1"><i style="width:36%;background:#E2B45A"></i></span><b style="text-align:right">22</b></div><div class="it"><img src="/_blob/6848a7a5af89205a8717c07849175892" alt="" class="ic" style="image-rendering:pixelated"><span>Frutinha</span><span class="sec" style="flex:1"><i style="width:6%;background:#FF4A3D"></i></span><span class="chip alarme">acaba em 1 dia</span></div><div class="it"><img src="/_blob/334d5acefe51f224d909ba17e25fac94" alt="" class="ic" style="image-rendering:pixelated"><span>Picareta</span><span class="sec" style="flex:1"><i style="width:33%;background:#E2B45A"></i></span><b style="text-align:right">2</b></div><div class="it"><img src="/_blob/4e217bcfa65294edd33376e9b5ec9d0a" alt="" class="ic" style="image-rendering:pixelated"><span>Cura</span><span class="sec" style="flex:1"><i style="width:50%;background:#E2B45A"></i></span><b style="text-align:right">6</b></div></div>
+<div class="inset" style="display:flex;flex-direction:column;padding:8px 0"><div class="fila" style="gap:8px;flex-wrap:nowrap;justify-content:space-between;padding:0 10px 6px"><b style="color:#F0C24F">Pedra Funda</b><span class="chip"><img src="/_blob/d9052e904c49ac337acd86a47eff2b7f" alt="" class="ic" style="image-rendering:pixelated">9 de 9 pilhas</span></div><div class="it"><img src="/_blob/f943625490e4dd0bb7753c97dce72edc" alt="" class="ic" style="image-rendering:pixelated"><span>Tora</span><span class="sec" style="flex:1"><i style="width:85%;background:#E2B45A"></i></span><b style="text-align:right">34</b></div><div class="it"><img src="/_blob/7cd1e1b27707208ef964c38c1d21d710" alt="" class="ic" style="image-rendering:pixelated"><span>Pedra</span><span class="sec" style="flex:1"><i style="width:100%;background:#FF4A3D"></i></span><span class="chip alarme">cheio</span></div><div class="it"><img src="/_blob/c65e5c1eaa5cd4c75c4888f8ecee46bb" alt="" class="ic" style="image-rendering:pixelated"><span>Pão</span><span class="sec" style="flex:1"><i style="width:10%;background:#FF4A3D"></i></span><span class="chip alarme">acaba em 1 dia</span></div><div class="it"><img src="/_blob/334d5acefe51f224d909ba17e25fac94" alt="" class="ic" style="image-rendering:pixelated"><span>Picareta</span><span class="sec" style="flex:1"><i style="width:16%;background:#E2B45A"></i></span><b style="text-align:right">1</b></div></div>
+</div></div></section>
+<nav class="hud" aria-label="Barra de comandos" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:6px;align-items:flex-start;padding:8px 10px 6px"><button type="button" class="bb on" title="Cidade (I)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/c2d7067ddc07b18f982809e8db895697" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Cidade</span></button><button type="button" class="bb" title="Moradores (C)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/0b1d903ceabc17839700f476855fcdb5" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Moradores</span></button><span style="width:2px;align-self:stretch;background:#5A4334;margin:0 4px"></span><button type="button" class="bb" title="Construir (B)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/f8e3ac696fb22066ee4a8011a7a5f700" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Construir</span></button><button type="button" class="bb" title="Colocar (P)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/4b025585519343942c1b6c7229eef023" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Colocar</span></button><button type="button" class="bb" title="Colher (H)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/6101507893aafa95f0d1f664064235fc" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Colher</span></button><button type="button" class="bb" title="Zonas (Z)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/36cb1fc8c824e8664d17b2bba6b3aeae" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Zonas</span></button><span style="width:2px;align-self:stretch;background:#5A4334;margin:0 4px"></span><button type="button" class="bb" title="Ofícios (K)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/adfec01981d09c88f2b258a08753f461" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Ofícios</span></button><button type="button" class="bb" title="Defesa (U)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/1c3119691e067c95e6b970421251ee38" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Defesa</span></button><span style="width:2px;align-self:stretch;background:#5A4334;margin:0 4px"></span><button type="button" class="bb" title="Vizinhos (T)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/170d49398f975c545f03010cb99bf83a" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Vizinhos</span></button><button type="button" class="bb" title="Diário (J)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/1dea2d11162a39755228c364ee0ebf8e" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Diário</span></button></nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1600, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

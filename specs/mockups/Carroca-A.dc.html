@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Carroça · A · Ficha ao lado da carroça</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/fab9710afe6d3d136907235ddae8154a">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&amp;family=Nunito:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+.lab{font:800 12px/16px "Nunito",sans-serif;color:#C9B99C}
+.ft{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 4px;background:#7A5A42;border:2px solid #3A2A22;color:#F3E9D2;font:800 12px/14px "Nunito",sans-serif;cursor:pointer;position:relative;text-align:center}
+.ft:hover{background:#8C6B50}
+.ft.on{background:#5A4334;color:#F0C24F}
+.ft .tecla{position:absolute;top:3px;right:3px;min-width:18px;height:18px;font-size:10px;padding:0 3px}
+.mini{font:700 11px/14px "Nunito",sans-serif;color:#C9B99C}
+.dim{opacity:.42}
+.sec{position:relative;height:14px;background:#2A2622;border:2px solid #3A2A22}
+.sec i{position:absolute;left:0;top:0;bottom:0;background:#E2B45A}
+.ret{width:40px;height:40px;display:grid;place-items:center;background:#7FB2C9;border:2px solid #3A2A22}
+.rota{display:flex;height:16px;border:2px solid #3A2A22}
+.rota i{display:block;height:100%}
+.pil{width:26px;height:26px;border:2px solid #3A2A22;background:#2A2622;display:grid;place-items:center}
+.pil.v{opacity:.35}
+.lut{display:grid;grid-template-columns:24px 40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 10px;border-bottom:2px solid #3A2A22}
+.lut:last-child{border-bottom:0}
+.cx{width:20px;height:20px;border:2px solid #3A2A22;background:#2A2622;display:grid;place-items:center;color:#F0C24F;font:800 14px/14px Nunito,sans-serif}
+.cx.on{background:#5A4334}
+.mapa{position:relative;background:#4B6B3A;border:2px solid #3A2A22;overflow:hidden}
+.pin{position:absolute;display:flex;align-items:center;gap:4px;padding:2px 6px;background:#3A2A22;border:2px solid #2A2622;font:800 11px/14px Nunito,sans-serif;color:#F3E9D2;white-space:nowrap}
+.pin.al{border-color:#FF4A3D}
+.pin.mel{border-color:#F0C24F}
+
+</style>
+</helmet>
+<div style="width:1600px;height:900px;position:relative;overflow:hidden;box-sizing:border-box;background:#4B6B3A;font-family:Nunito,sans-serif;color:#F3E9D2">
+<div class="hud" style="position:absolute;right:16px;top:16px;display:flex;align-items:center;gap:10px;padding:6px 12px"><img src="/_blob/d7ed76730bb9e676cc77608a17afdb17" alt="" class="ic" style="image-rendering:pixelated;width:24px;height:24px"><b style="font:800 18px/22px 'Baloo 2',sans-serif;color:#F3E9D2">09:40</b><span class="sub">Primavera · dia 12</span></div>
+<div style="position:absolute;left:960px;top:420px;width:70px;height:50px;border:2px solid #F0C24F;background:rgba(240,194,79,.18);display:grid;place-items:center"><img src="/_blob/d9052e904c49ac337acd86a47eff2b7f" alt="" class="ic" style="image-rendering:pixelated;width:28px;height:28px"></div><section class="janela" style="position:absolute;left:1060px;top:230px;width:500px">
+<div class="j-topo"><h2 class="t-janela"><img src="/_blob/d9052e904c49ac337acd86a47eff2b7f" alt="" class="ic" style="image-rendering:pixelated;width:24px;height:24px">Carroça</h2><button type="button" class="btn-fechar" aria-label="Fechar">×</button></div>
+<div class="j-corpo" style="display:flex;flex-direction:column;gap:14px">
+<div class="fila" style="gap:8px;flex-wrap:nowrap"><span class="ret"><img src="/_blob/820d3e02f8fdd08752a3356c107bb624" alt="" class="ic" style="image-rendering:pixelated;width:26px;height:26px"></span><div class="col" style="gap:2px;flex:1"><b>Caetano</b><span class="mini">condutor</span></div>
+<span class="chip mel" title="Com boi: 40 pilhas a 90% do passo"><img src="/_blob/709def918a2dd9366b77613bdd12ff2e" alt="" class="ic" style="image-rendering:pixelated">boi</span><span class="chip" title="Arreio: +8 pilhas">arreio</span><button type="button" class="btn p">Trocar</button></div>
+<div class="secao"><div class="s-cab"><img src="/_blob/d9052e904c49ac337acd86a47eff2b7f" alt="" class="ic" style="image-rendering:pixelated"><b class="t-secao">Carga</b><span class="extra">5 de 48</span></div><div class="fila" style="gap:4px"><span class="pil" title="20 toras"><img src="/_blob/f943625490e4dd0bb7753c97dce72edc" alt="" class="ic" style="image-rendering:pixelated"></span><span class="pil" title="12 toras"><img src="/_blob/f943625490e4dd0bb7753c97dce72edc" alt="" class="ic" style="image-rendering:pixelated"></span><span class="pil" title="15 pães"><img src="/_blob/c65e5c1eaa5cd4c75c4888f8ecee46bb" alt="" class="ic" style="image-rendering:pixelated"></span><span class="pil" title="20 pedras"><img src="/_blob/7cd1e1b27707208ef964c38c1d21d710" alt="" class="ic" style="image-rendering:pixelated"></span><span class="pil" title="1 picareta"><img src="/_blob/334d5acefe51f224d909ba17e25fac94" alt="" class="ic" style="image-rendering:pixelated"></span><span class="pil v"></span><span class="pil v"></span><span class="pil v"></span><span class="pil v"></span><span class="pil v"></span><span class="pil v"></span><span class="pil v"></span></div></div>
+<div class="secao"><div class="s-cab"><img src="/_blob/afcc62cfb23434a9398fc9e86ef79bb0" alt="" class="ic" style="image-rendering:pixelated"><b class="t-secao">Caminho</b></div><div class="col" style="gap:8px"><div class="fila" style="gap:8px;flex-wrap:nowrap"><b>Pedra Mansa</b><span class="rota" style="flex:1"><i style="width:34%;background:#E2B45A" title="estrada · 2,6"></i><i style="width:18%;background:#C9B99C" title="trilha · 2,1"></i><i style="width:26%;background:#7BA05B" title="campo · 1,6"></i><i style="width:14%;background:#5A7A44" title="mata · 1,0"></i><i style="width:8%;background:#5E8FA8" title="vau · 0,8"></i></span><b>Pedra Funda</b></div><div class="fila" style="gap:6px"><span class="chip">620 blocos</span><span class="chip"><img src="/_blob/93946d8987468789266a9f6380161df7" alt="" class="ic" style="image-rendering:pixelated">5 h</span><span class="chip alarme" title="A patrulha viu uma carroça aqui">trecho conhecido</span></div></div></div>
+<div class="secao"><div class="s-cab"><img src="/_blob/eebf892e69e7c0760ce253f850c9ff24" alt="" class="ic" style="image-rendering:pixelated"><b class="t-secao">Escolta</b><span class="extra">2 de 3</span></div><div class="fila" style="gap:6px"><span class="chip"><img src="/_blob/820d3e02f8fdd08752a3356c107bb624" alt="" class="ic" style="image-rendering:pixelated">Nina</span><span class="chip"><img src="/_blob/820d3e02f8fdd08752a3356c107bb624" alt="" class="ic" style="image-rendering:pixelated">Ivo</span><button type="button" class="btn p">+ escolta</button></div></div>
+<div class="fila" style="gap:8px;justify-content:flex-end"><button type="button" class="btn"><img src="/_blob/84d73bfa17c2e69963af0306e9ecfadc" alt="" class="ic" style="image-rendering:pixelated">Seguir</button><button type="button" class="btn">Chamar de volta</button></div></div></section>
+<nav class="hud" aria-label="Barra de comandos" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:6px;align-items:flex-start;padding:8px 10px 6px"><button type="button" class="bb" title="Cidade (I)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/c2d7067ddc07b18f982809e8db895697" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Cidade</span></button><button type="button" class="bb" title="Moradores (C)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/0b1d903ceabc17839700f476855fcdb5" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Moradores</span></button><span style="width:2px;align-self:stretch;background:#5A4334;margin:0 4px"></span><button type="button" class="bb" title="Construir (B)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/f8e3ac696fb22066ee4a8011a7a5f700" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Construir</span></button><button type="button" class="bb" title="Colocar (P)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/4b025585519343942c1b6c7229eef023" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Colocar</span></button><button type="button" class="bb" title="Colher (H)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/6101507893aafa95f0d1f664064235fc" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Colher</span></button><button type="button" class="bb" title="Zonas (Z)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/36cb1fc8c824e8664d17b2bba6b3aeae" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Zonas</span></button><span style="width:2px;align-self:stretch;background:#5A4334;margin:0 4px"></span><button type="button" class="bb" title="Ofícios (K)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/adfec01981d09c88f2b258a08753f461" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Ofícios</span></button><button type="button" class="bb" title="Defesa (U)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/1c3119691e067c95e6b970421251ee38" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Defesa</span></button><span style="width:2px;align-self:stretch;background:#5A4334;margin:0 4px"></span><button type="button" class="bb" title="Vizinhos (T)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/170d49398f975c545f03010cb99bf83a" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Vizinhos</span></button><button type="button" class="bb" title="Diário (J)" style="background:none;border:0;padding:0;font:inherit"><span class="q"><img src="/_blob/1dea2d11162a39755228c364ee0ebf8e" alt="" class="ic" style="image-rendering:pixelated"></span><span class="l">Diário</span></button></nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1600, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
