@@ -45,7 +45,7 @@ namespace Hearth.Client
                 {
                     Entity home = Settlements.HomeOf(em, v);
                     if (home != place && !(home == Entity.Null && place == village)) continue;
-                    if (!Militia.CanServe(em, v) && !Militia.Of(em, v).Marked) continue;
+                    if (!Militia.CanServe(em, v)) continue; // quem já luta pelo ofício não entra
                     people.Add(v);
                 }
             people.Sort((a, b) => em.GetComponentData<Villager>(b).Stats.Courage.CompareTo(em.GetComponentData<Villager>(a).Stats.Courage));
@@ -82,7 +82,8 @@ namespace Hearth.Client
                 row.Add(text);
                 VisualElement weapon = !m.Marked ? Cozy.Chip("—")
                     : m.Weapon != MilitiaWeapon.None ? Cozy.Chip(m.Weapon == MilitiaWeapon.Spear ? "lança" : "funda", Cozy.ChipKind.Good, m.Weapon == MilitiaWeapon.Spear ? "icons/sword" : "icons/arrow_rotate", Cozy.Broto)
-                    : Cozy.Chip("sem arma", Cozy.ChipKind.Alarm);
+                    : t.Called ? Cozy.Chip("sem arma", Cozy.ChipKind.Alarm)
+                    : Cozy.Chip(Militia.Prefers(who) == MilitiaWeapon.Spear ? "lança" : "funda", Cozy.ChipKind.Plain, Militia.Prefers(who) == MilitiaWeapon.Spear ? "icons/sword" : "icons/arrow_rotate", Cozy.Mel);
                 weapon.style.marginRight = 10;
                 row.Add(weapon);
                 Entity self = v;

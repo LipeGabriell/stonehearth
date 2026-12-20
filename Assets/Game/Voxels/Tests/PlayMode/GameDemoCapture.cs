@@ -516,7 +516,7 @@ namespace Hearth.Voxels.Tests
             tp.Phase = OutpostPhase.Taken;
             em.SetComponentData(taken, tp);
             PostThreat tt = PostRaids.Threat(em, taken);
-            tt.TakenAt = now - 2.2 * WorldTime.DayLength;
+            tt.TakenAt = math.max(1.0, now - 2.2 * WorldTime.DayLength);
             PostRaids.SetThreat(em, taken, tt);
             int3 attackedSite = em.GetComponentData<Outpost>(attacked).Site;
             em.AddComponentData(colony, new PostBand { Site = attackedSite, Arrived = true, Start = 3 });
@@ -535,10 +535,10 @@ namespace Hearth.Voxels.Tests
             rig.SetView(0f, 55f, 40f);
             yield return new WaitForSecondsRealtime(1.2f);
             foreach (string key in GameUI.Instance.AvisoKeys) Debug.Log($"[Avisos] {key}");
-            yield return Capture("posto-atacado-B.png");
+            yield return Capture("posto-tomado-A.png"); // os postos abrem na ordem de Outposts.All
             GameUI.Instance.CloseWindow();
             yield return new WaitForSecondsRealtime(1f);
-            yield return Capture("posto-tomado-A.png");
+            yield return Capture("posto-atacado-B.png");
             GameUI.Instance.CloseWindow();
             yield return new WaitForSecondsRealtime(1f);
             yield return Capture("atacar-A.png");
