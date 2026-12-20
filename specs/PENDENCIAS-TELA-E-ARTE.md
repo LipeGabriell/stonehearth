@@ -19,6 +19,25 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 
 ## No artefato, esperando a escolha do Felipe
 
+### Mockups publicados em 20/12, esperando a escolha
+
+| Página no artefato | Pranchas |
+| --- | --- |
+| Atacar o acampamento | Atacar A/B; Grupo fora A/B |
+| Estandarte e derrota | Tomado A/B; Com os orcs A/B; Derrota A/B |
+| Posto atacado | Atacado A/B; Posto tomado |
+| Carroça e caminhos | Carroça A/B; Falta ponte; Frente de obra |
+| Emboscada e mapa | Emboscada A/B; Mapa com grupos e trecho conhecido |
+| Expedição | A/B |
+| Milícia e máquinas | Milícia A/B; Máquina em montagem e pronta |
+| Alquimia | A/B; faixas na ficha (efeito, dose levada, ressaca, vela, escuro) |
+| Cavernas | Luz; tábuas; porta da ruína |
+| Caça e lobo de guarda | Zona de caça com poupar fêmeas; lobo de guarda |
+| Moradores, marcas e livro | Doentes; famílias; quarta marca; livro da vila |
+| Estoque | Aba Estoque por lugar |
+
+Ainda sem mockup: telas das specs não implementadas (cidade satélite, diplomacia, governo, pântano, vulcão, eventos, montanhas, floresta).
+
 | Página do artefato | Versões | Recomendação |
 | --- | --- | --- |
 
