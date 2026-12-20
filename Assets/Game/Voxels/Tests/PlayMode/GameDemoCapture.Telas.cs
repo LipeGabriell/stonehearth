@@ -125,6 +125,27 @@ namespace Hearth.Voxels.Tests
                     Marks.Give(em, v, VillagerMark.Parent);
                     ui.OpenFourthMark(v);
                 }),
+                ("conhecimento-A.png", () =>
+                {
+                    DeepKnowledge.Set(em, new DeepFinds { TabletsOut = 3, TabletsIn = 2 });
+                    ui.OpenTablets();
+                }),
+                ("porta-ruina-A.png", () => ui.ConfirmRuinDoor(2, null)),
+                ("ficha-efeitos-A.png", () =>
+                {
+                    Entity v = people[0];
+                    double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+                    em.AddComponentData(v, new PotionEffect { Kind = Potion.Oil, Until = now + WorldTime.DayLength / 18.0 });
+                    Alchemy.Carry(em, v, Potion.Healing, 1);
+                    em.AddComponentData(v, new Hangover { From = now, Until = now + WorldTime.DayLength / 36.0 });
+                    em.AddComponentData(v, new Candle { Left = 0.125f, Lit = true });
+                    ui.OpenSheet(v);
+                }),
+                ("luz-A.png", () =>
+                {
+                    ViewSlice.Set(em, banner.y - 6);
+                    if (!LightOverlayRenderSystem.On) ui.ToggleLight();
+                }),
             };
             foreach ((string file, Action setup) in steps)
             {
@@ -135,6 +156,8 @@ namespace Hearth.Voxels.Tests
                 for (int i = 0; i < 10; i++) yield return null;
                 yield return Capture(file);
             }
+            if (LightOverlayRenderSystem.On) ui.ToggleLight();
+            ViewSlice.Set(em, ViewSlice.Off);
             Assert.IsEmpty(failed, string.Join("\n", failed));
         }
     }

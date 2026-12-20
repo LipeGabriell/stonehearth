@@ -91,46 +91,86 @@ namespace Hearth.Client
 
         static int Pct(float f) => Mathf.RoundToInt(f * 100f);
 
-        /// <summary>H4-2, provisório até o mockup da ficha: o efeito de poção com o tempo que resta, a
-        /// ressaca, a dose levada e "Dar poção" (uma por poção no estoque, com o que ela dá).</summary>
+        /// <summary>Ficha com efeitos A (escolhida em 20/12): uma faixa por coisa que vale agora, cada
+        /// uma só quando vale: o efeito de poção e quanto falta, a dose que leva (e dar outra), a
+        /// ressaca, a vela e o escuro (e dar o elixir). Null quando nenhuma vale.</summary>
         VisualElement SheetPotions(EntityManager em, Entity v)
         {
             WorldTime time = em.GetComponentData<WorldTime>(Colony.Ensure(em));
             ColonyStock stock = Colony.Stock(em);
-            bool any = em.HasComponent<PotionEffect>(v) || Alchemy.InHangover(em, v, time.Seconds) || em.HasComponent<CarriedPotion>(v);
-            foreach (Potion p in Alchemy.All) any |= Alchemy.Drinkable(p) && stock.Get(Alchemy.ItemOf(p)) > 0;
-            if (!any) return null;
-            var strip = Cozy.Row(4);
-            strip.name = "sheet-potions";
-            strip.style.marginTop = 8;
-            strip.style.flexWrap = Wrap.Wrap;
-            strip.style.alignItems = Align.Center;
-            if (em.HasComponent<PotionEffect>(v))
+            var bands = Cozy.Column();
+            bands.name = "sheet-potions";
+            bands.style.marginTop = 8;
+            string Left(double seconds)
             {
-                PotionEffect e = em.GetComponentData<PotionEffect>(v);
-                float hours = Mathf.Max(0f, (float)((e.Until - time.Seconds) / WorldTime.DayLength * 24.0));
-                strip.Add(Cozy.Chip($"{Alchemy.Name(e.Kind)} · {hours.ToString("0.#", PtBr)} h", Cozy.ChipKind.Good));
+                float hours = Mathf.Max(0f, (float)(seconds / WorldTime.DayLength * 24.0));
+                int h = Mathf.FloorToInt(hours), m = Mathf.RoundToInt((hours - h) * 60f);
+                return h > 0 ? (m > 0 ? $"{h} h {m:00}" : $"{h} h") : $"{Mathf.Max(1, m)} min";
             }
-            if (Alchemy.InHangover(em, v, time.Seconds))
-                strip.Add(Cozy.Chip($"Ressaca · trabalho {Cozy.Change(AlchemyRules.HangoverWork)}", Cozy.ChipKind.Alarm));
-            if (em.HasComponent<CarriedPotion>(v))
+            VisualElement Band(Color frame, VisualElement mark, string title)
             {
-                CarriedPotion c = em.GetComponentData<CarriedPotion>(v);
-                strip.Add(Cozy.Chip($"leva {ItemCatalog.CountName(Alchemy.ItemOf(c.Kind), c.Count)}", Cozy.ChipKind.Info));
+                var band = Cozy.Row(10);
+                band.style.marginBottom = 6;
+                band.style.paddingLeft = band.style.paddingRight = 12;
+                band.style.paddingTop = band.style.paddingBottom = 6;
+                band.style.backgroundColor = Cozy.Fundo;
+                Cozy.Border(band, frame, 2f);
+                band.Add(mark);
+                Label t = Cozy.Txt(title, 14f, Cozy.Creme);
+                t.style.minWidth = 150;
+                band.Add(t);
+                bands.Add(band);
+                return band;
             }
-            foreach (Potion p in Alchemy.All)
+            void Give(VisualElement band, string label, Potion which)
             {
-                if (!Alchemy.Drinkable(p) || stock.Get(Alchemy.ItemOf(p)) <= 0) continue;
-                Potion which = p;
-                Button give = Cozy.Btn($"Dar {Alchemy.Name(p).ToLowerInvariant()}", () =>
+                band.Add(Cozy.Grow());
+                Button give = Cozy.Btn(label, () =>
                 {
                     if (!Alchemy.Order(Em, v, which, out string why)) ColonyLog.Post(Em, $"{Alchemy.Name(which)} recusada: {why}.", MessageKind.Work, null, v);
                     RenderWindow();
-                }, Cozy.BtnKind.Secondary, small: true);
-                give.tooltip = Alchemy.Effect(p);
-                strip.Add(give);
+                }, Cozy.BtnKind.Primary, small: true);
+                give.tooltip = Alchemy.Effect(which);
+                give.SetEnabled(stock.Get(Alchemy.ItemOf(which)) > 0);
+                band.Add(give);
             }
-            return strip;
+            if (em.HasComponent<PotionEffect>(v))
+            {
+                PotionEffect e = em.GetComponentData<PotionEffect>(v);
+                VisualElement band = Band(Cozy.Broto, Cozy.ItemIcon(Alchemy.ItemOf(e.Kind), 26f), Alchemy.Name(e.Kind));
+                Label effect = Cozy.Txt(Alchemy.Effect(e.Kind), 12f, Cozy.Broto, wrap: true);
+                effect.style.flexShrink = 1;
+                band.Add(effect);
+                band.Add(Cozy.Chip(Left(e.Until - time.Seconds), Cozy.ChipKind.Plain, "icons/hourglass", Cozy.CremeSuave));
+            }
+            if (em.HasComponent<CarriedPotion>(v))
+            {
+                CarriedPotion c = em.GetComponentData<CarriedPotion>(v);
+                VisualElement band = Band(Cozy.Madeira, Cozy.ItemIcon(Alchemy.ItemOf(c.Kind), 26f), "Leva");
+                band.Add(Cozy.Chip(ItemCatalog.CountName(Alchemy.ItemOf(c.Kind), c.Count)));
+                Give(band, "Dar outra", c.Kind);
+            }
+            if (Alchemy.InHangover(em, v, time.Seconds))
+            {
+                Hangover h = em.GetComponentData<Hangover>(v);
+                VisualElement band = Band(Cozy.CremeSuave, Cozy.Icon("icons/nuvem", Cozy.CremeSuave, 22f), "Ressaca");
+                band.Add(Cozy.Chip($"trabalho {Cozy.Change(AlchemyRules.HangoverWork)} por {Left(h.Until - time.Seconds)}"));
+            }
+            if (em.HasComponent<Candle>(v))
+            {
+                Candle candle = em.GetComponentData<Candle>(v);
+                VisualElement band = Band(Cozy.Mel, Cozy.Icon("icons/vela", Cozy.Mel, 22f), "Vela");
+                band.Add(Cozy.Chip(candle.Lit ? "acesa" : "apagada", candle.Lit ? Cozy.ChipKind.Good : Cozy.ChipKind.Plain));
+                band.Add(Cozy.Chip(Left(candle.Left * WorldTime.DayLength), Cozy.ChipKind.Plain, "icons/hourglass", Cozy.CremeSuave));
+            }
+            var reader = VoxelReader.Create(em);
+            if (DeepLight.For(em).InTheDark(em, ref reader, v) && !Alchemy.SeesInDark(em, v))
+            {
+                VisualElement band = Band(Cozy.AlarmeVivo, Cozy.Icon("icons/lua", Cozy.AlarmeVivo, 22f), "No escuro");
+                band.Add(Cozy.Chip($"trabalho {Cozy.Change(CaveRules.DarkWork)}", Cozy.ChipKind.Alarm));
+                Give(band, "Dar elixir", Potion.Sight);
+            }
+            return bands.childCount > 0 ? bands : null;
         }
 
         /// <summary>The illness in a strip over the columns: a fever with its day, the treatments

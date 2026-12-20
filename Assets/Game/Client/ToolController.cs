@@ -1548,6 +1548,23 @@ namespace Hearth.Client
                     // A top-face drag keeps the familiar three-block depth. On a cliff face,
                     // preserve the vertical drag and remove exactly the selected wall rectangle.
                     int3 digMin = _mineFromTop ? new int3(min.x, min.y - 2, min.z) : min;
+                    // Porta da ruína A: a porta de uma ruína pede confirmação (o que guarda o lugar acorda).
+                    int doors = 0;
+                    var reader = VoxelReader.Create(em);
+                    for (int y = digMin.y; y <= max.y; y++)
+                    for (int z = digMin.z; z <= max.z; z++)
+                    for (int x = digMin.x; x <= max.x; x++)
+                        if (reader.Block(new int3(x, y, z)) == BlockIds.RuinDoor) doors++;
+                    if (doors > 0)
+                    {
+                        int3 from = digMin, to = max;
+                        GameUI.Instance.ConfirmRuinDoor(doors, () =>
+                        {
+                            PlanCheck opened = ConstructionApi.SubmitDig(Em, from, to, out _);
+                            Message = opened.Ok ? "Escavação marcada." : "Nada para escavar aqui.";
+                        });
+                        break;
+                    }
                     PlanCheck check = ConstructionApi.SubmitDig(em, digMin, max, out _);
                     Message = check.Ok ? "Escavação marcada." : "Nada para escavar aqui.";
                     break;
