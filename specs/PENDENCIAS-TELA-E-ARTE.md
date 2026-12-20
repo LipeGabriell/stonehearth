@@ -121,6 +121,14 @@ Prévia em `Captures/Fronteira/arte-fronteira.png` (gerada por `python Tools/vox
 
 Dito pelo Felipe em 19/12: o marco caído está bom; a fogueira não leva chama no modelo, o fogo é feito pelas partículas em voxel, de noite. Fogueira, depósito e estacas foram refeitos na segunda rodada (fogueira sem chama e sem espeto; depósito de peles costuradas; estacas grossas).
 
+## Arte aprovada pelo Felipe em 20/12
+
+- H2-1 e H2-2 — Carroça A (Roça) para a vila e o posto, vazia e carregada, com arreio quando estacionada e equipada.
+- H2-3 — Carroça C (Viagem) para os mercadores, com lona creme e faixas vermelhas.
+- Condutor a pé nas duas carroças, com as mãos envolvendo as pontas dos cabos. A canga do boi continua pendente.
+
+Tamanho, modelos e pose aprovados nas folhas `Captures/Arte/carrocas.png` e `Captures/Arte/condutor.png`. A segunda é gerada por `python Tools/voxart/preview_cart.py`. Modelos ligados em `OutpostRenderSystem` e `VillagerModel`, sem mudar a simulação nem a ocupação.
+
 ## Arte provisória
 
 | De onde | O quê | Provisório de hoje |
@@ -145,14 +153,13 @@ Dito pelo Felipe em 19/12: o marco caído está bom; a fogueira não leva chama 
 | EXTRA-1 itens | Leite, queijo | Ícones de bolsa e de maçã recoloridos |
 | EXTRA-1 fauna | Cervo macho com galhada e fêmea sem (macho maior no outono), filhotes de coelho na primavera, javali macho, filhote de urso | Sem diferença à vista; o sexo só na ficha do bicho e a ursa com filhote numa linha da ficha |
 | EXTRA-1 lobo de guarda | Coleira de couro, filhote | Lobo como o selvagem, filhote em tamanho de adulto |
-| H2-1 posto | Carroça carregada e vazia | A carroça de hoje; a caixa fica verde-musgo quando leva carga |
-| H2-2 carroça | Carroça (vazia, carregada, com arreio), condutor puxando, peça colocada na vila (2 × 1) | A carroça em cubos de sempre, estacionada perto do estandarte (não é peça); arreio: faixa vermelha na frente; o condutor anda ao lado como aldeão comum |
+| H2-2 carroça | Peça colocada na vila (2 × 1) | A carroça fica estacionada perto do estandarte. Ainda não é uma peça de construção. |
 | H2-2 ponte | Tabuleiro e estaca de ponte | Blocos lisos novos `BridgeDeck` (tábua) e `BridgePile` (tora escura) |
 | H2-2 trilha | Trilha pisada | Bloco liso `Trail`, terra um tom mais clara |
 | H2-2 itens | Ícones da carroça e do arreio | Ícone da mão (o do carrinho) recolorido |
 | H2-2 marca | "Falta rampa" e "falta ponte" no mundo | Estaca de pedra (ou de madeira com tábua) com placa vermelha |
 | H2-3 emboscada | Orc carregando pilha (o mesmo de H1-2) | O orc de hoje com a carga sobre a cabeça |
-| H2-3 caravana vizinha | Guarda e mercador vizinhos com roupa própria; a carroça da caravana | Aldeões comuns com rosto e cores sorteados (o guarda com a roupa do ofício de guarda); a carroça desenhada à frente do grupo é a de sempre em cubos, carregada enquanto leva mercadoria |
+| H2-3 caravana vizinha | Guarda e mercador vizinhos com roupa própria | Aldeões comuns com rosto e cores sorteados (o guarda com a roupa do ofício de guarda) |
 | H2-1 posto | Ícones de "Não trazer" e da carroça na tela | Cadeado e bolsa, que já existiam |
 | H4-1 blocos | Cristal (3 tons, facetado, brilha), cogumelo luminoso, ninho, tijolo antigo com musgo, porta de pedra (selada e aberta), arca antiga | Blocos lisos com cor própria: cristal azul-claro, cogumelo luminoso verde-água (bloco inteiro, atravessável), ninho terra escura, tijolo escuro esverdeado, porta cinza, arca marrom; o brilho do cristal e do cogumelo são cubinhos acesos que sobem (`Client/DeepCaveRenderSystem.cs`) |
 | H4-1 peças | Lampião de cristal, pedestal com relíquia (5 aparências), sino de prata, lente na balista | Lampião: modelo do poste de luz; pedestal e sino: baú de pedra; a relíquia exposta não aparece em cima |

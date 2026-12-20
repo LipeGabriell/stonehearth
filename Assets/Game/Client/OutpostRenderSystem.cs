@@ -14,9 +14,6 @@ namespace Hearth.Client
         static readonly Color Timber = new Color32(100, 57, 37, 255);
         static readonly Color Plank = new Color32(182, 129, 77, 255);
         static readonly Color Stone = new Color32(107, 109, 100, 255);
-        static readonly Color Iron = new Color32(48, 53, 54, 255);
-        static readonly Color Moss = new Color32(87, 117, 86, 255);
-        static readonly Color Gold = new Color32(241, 187, 86, 255);
         static readonly Color Red = new Color32(185, 83, 61, 255);
 
         EntityQuery _posts, _caravans;
@@ -44,7 +41,7 @@ namespace Hearth.Client
             EntityManager em = EntityManager;
             var chunks = SystemAPI.GetSingleton<VoxelWorldState>().LoadedSubchunks;
             int3 chunkSize = SystemAPI.GetSingleton<VoxelWorldConfig>().SubchunkSize;
-            // H2-3: a caravana vizinha é um grupo de viagem; a carroça dela vai à frente (PROVISÓRIO: a de sempre).
+            // H2-3: a caravana vizinha é um grupo de viagem; a carroça dela vai à frente.
             using var caravans = _caravans.ToEntityArray(Allocator.Temp);
             foreach (Entity g in caravans)
             {
@@ -70,7 +67,7 @@ namespace Hearth.Client
                     position = At(steps, g.Progress, c.Cell, out facing);
                 }
                 bool loaded = em.GetBuffer<CartLoad>(e, true).Length > 0 || (c.Owner != Entity.Null && em.Exists(c.Owner) && em.HasComponent<Outpost>(c.Owner) && OutpostSystem.CargoCount(em, c.Owner) > 0);
-                DrawCart(position, facing, false, loaded, c.Harness);
+                DrawCart(position, facing, false, loaded, c.Harness && !HasPuller(em, c.Group, c));
             }
             // Marca provisória de "falta rampa" (estaca de pedra) e "falta ponte" (estaca de madeira com tábua).
             using var barriers = _barriers.ToComponentDataArray<CartBarrier>(Allocator.Temp);
@@ -147,16 +144,64 @@ namespace Hearth.Client
             return Vector3.Lerp(a, b, t - i);
         }
 
-        /// <summary>A carroça (PROVISÓRIA: a de sempre em cubos; com arreio, uma faixa de couro na frente).</summary>
-        static void DrawCart(Vector3 position, Quaternion direction, bool visitor, bool loaded = false, bool harness = false)
+        static bool HasPuller(EntityManager em, Entity group, in Cart cart)
         {
-            Matrix4x4 cart = Matrix4x4.TRS(position, direction, Vector3.one);
-            Box(cart, 0, 0.35f, 0, 0.94f, 0.24f, 1.5f, Timber);
-            Box(cart, -0.52f, 0.35f, 0, 0.2f, 0.61f, 0.61f, Iron);
-            Box(cart, 0.52f, 0.35f, 0, 0.2f, 0.61f, 0.61f, Iron);
-            Box(cart, 0, 0.49f, 0.8f, 0.15f, 0.13f, 0.85f, Plank);
-            Box(cart, 0, 0.59f, -0.1f, 0.75f, 0.34f, 0.92f, visitor || loaded ? Moss : Plank);
-            if (harness) Box(cart, 0, 0.56f, 1.2f, 0.6f, 0.1f, 0.12f, Red);
+            if (group == Entity.Null || !em.HasComponent<TravelCart>(group) || Carts.HasOx(em, cart)) return false;
+            Entity driver = em.GetComponentData<TravelCart>(group).Driver;
+            return driver != Entity.Null && em.HasComponent<Travelling>(driver)
+                && em.GetComponentData<Travelling>(driver).Group == group;
+        }
+
+        // A mesma interpolação da carroça mantém as mãos nos cabos inclusive na última célula.
+        public static bool PlaceTraveller(EntityManager em, Entity person, ref VillagerBody body)
+        {
+            if (!em.HasComponent<Travelling>(person)) return false;
+            Travelling travel = em.GetComponentData<Travelling>(person);
+            Entity group = travel.Group;
+            bool pulls;
+            if (!em.HasComponent<TravelGroup>(group) || !em.HasBuffer<TravelStep>(group)) return false;
+            if (em.HasComponent<NeighbourCaravan>(group))
+            {
+                pulls = em.HasComponent<NeighbourFolk>(person) && !em.GetComponentData<NeighbourFolk>(person).Guard;
+            }
+            else
+            {
+                if (!em.HasComponent<TravelCart>(group)) return false;
+                TravelCart tc = em.GetComponentData<TravelCart>(group);
+                if (!em.HasComponent<Cart>(tc.Cart)) return false;
+                pulls = tc.Driver == person && !Carts.HasOx(em, em.GetComponentData<Cart>(tc.Cart));
+            }
+            var steps = em.GetBuffer<TravelStep>(group, true).Reinterpret<int3>();
+            if (steps.Length == 0) return false;
+            float progress = em.GetComponentData<TravelGroup>(group).Progress;
+            Vector3 pos = At(steps, progress, steps[0], out Quaternion facing);
+            if (pulls && !body.Sleeping)
+            {
+                body.Position = pos + facing * Vector3.forward * 3.5f;
+                body.Heading = facing.eulerAngles.y * Mathf.Deg2Rad;
+                return true;
+            }
+            // Afasta a escolta da caixa apenas na cópia visual do corpo.
+            Vector3 local = Quaternion.Inverse(facing) * ((Vector3)body.Position - pos);
+            if (Mathf.Abs(local.x) < 3f && local.z > -2.8f && local.z < 4.8f)
+            {
+                local.x = (travel.Slot % 2 == 0 ? -1f : 1f) * 3.1f;
+                body.Position = pos + facing * local;
+            }
+            return false;
+        }
+
+        public static void DrawCart(Vector3 position, Quaternion direction, bool visitor, bool loaded, bool harness = false)
+        {
+            if (!VoxArt.Ready) return;
+            ClipProbe.Owner = "cart";
+            var cart = Matrix4x4.TRS(position + Vector3.up * (VoxMesher.VoxelSize * 0.5f), direction, Vector3.one);
+            VoxArt.Draw(visitor ? "frontier/carroca_viagem" : "frontier/carroca_campo", cart);
+            VoxArt.Draw("frontier/roda_esquerda", cart);
+            VoxArt.Draw("frontier/roda_direita", cart);
+            if (loaded) VoxArt.Draw("frontier/carga", cart);
+            if (harness) VoxArt.Draw("frontier/arreio", cart);
+            ClipProbe.Owner = "other";
         }
 
         static void Box(Matrix4x4 parent, float x, float y, float z, float w, float h, float d, Color color) =>

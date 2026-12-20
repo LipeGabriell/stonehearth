@@ -2451,3 +2451,110 @@ def _ironed(m):
 def groups():
     import designs  # the carpenter's other designs and the wrecks (it imports this module)
     return [("items", [f() for f in ITEMS]), ("furniture", [_ironed(f()) for f in FURNITURE] + designs.models())]
+
+
+def cart_models():
+    # Pivô comum no chão, fora das peças. As duas carroças usam as mesmas rodas.
+    body, left, right, load, harness = cart_study("campo", True, True)
+    covered = cart_study("viagem")[0]
+    left.name, right.name = "roda_esquerda", "roda_direita"
+    parts = [body, covered, left, right, load, harness]
+    for part in parts:
+        assert (0, 0, 0) not in part.v
+        part.set_pivot(0, 0, 0)
+    return parts
+
+
+def cart_study(style, loaded=False, harness=False):
+    """Frente +z. Cada roda, a carga e o arreio são peças independentes."""
+    body = Model("carroca_" + style)
+    parts = [body]
+    b = body.box
+    heavy = style == "serra"
+    canvas = style == "viagem"
+    axle_z = (-9, 9) if heavy else (-2,)
+    radius = 5 if heavy else 7
+    for z in axle_z:
+        b(-11, radius-1, z-1, 11, radius+1, z+1, "WOOD_DEEP")
+        for s in (-1, 1):
+            wheel = Model(f"roda_{s}_{z}")
+            parts.append(wheel)
+            for dy in range(-radius, radius+1):
+                for dz in range(-radius, radius+1):
+                    edge = max(abs(dy), abs(dz))
+                    diagonal = abs(dy) + abs(dz)
+                    if diagonal > 2*radius-3:
+                        continue
+                    if edge == radius or diagonal == 2*radius-3:
+                        tone = "IRON_DARK" if heavy else "IRON_DEEP"
+                    elif edge >= radius-2 or diagonal >= 2*radius-5:
+                        tone = "WOOD_DARK" if heavy else "WOOD"
+                    elif min(abs(dy), abs(dz)) <= 1:
+                        tone = "WOOD_LIGHT"
+                    else:
+                        continue
+                    wheel.box(12*s, radius+dy, z+dz, 14*s, radius+dy, z+dz, tone)
+            wheel.box(14*s, radius-2, z-2, 15*s, radius+2, z+2, "WOOD_DEEP")
+            wheel.box(16*s, radius-1, z-1, 16*s, radius+1, z+1, "BUCKLE" if heavy else "IRON")
+    for s in (-1, 1):
+        b(s*6, radius+2, -14, s*8, 9, 14, "WOOD_DARK")
+        b(s*6, 8, 15, s*8, 9, 31, "WOOD_DARK")
+        b(s*6, 10, 14, s*8, 10, 31, "WOOD_LIGHT")
+        b(s*6, 8, 27, s*8, 10, 31, "STRAP")
+        b(s*6, 8, 26, s*8, 10, 26, "BUCKLE")
+    for x in range(-10, 11, 3):
+        b(x, 9, -14, x+2, 10, 14, "WOOD" if x%2 else "WOOD_LIGHT")
+    for s in (-1, 1):
+        b(9*s, 8, -14, 10*s, 10, 14, "WOOD_DEEP")
+        for t in (-1, 1):
+            x, z = s*9, t*13
+            b(x-1, 9, z-1, x+1, 20, z+1, "WOOD_DARK")
+            b(x-1, 17, z-1, x+1, 18, z+1, "IRON_DARK" if heavy else "TERRACOTTA_DARK")
+            b(x-1, 20, z-1, x+1, 20, z+1, "WOOD_LIGHT")
+        for y, col in [(11, "WOOD"), (16, "WOOD_LIGHT")]:
+            b(s*9, y, -11, s*10, y+2, 11, col)
+            if s < 0 or y == 11:
+                b(-7, y, 13*s, 7, y+2, 14*s, col)
+        if heavy:
+            b(s*9, 12, -11, s*10, 17, 11, "PINE")
+            b(-7, 12, 13*s, 7, 17, 14*s, "PINE")
+            b(s*9, 18, -11, s*10, 19, 11, "WOOD_DARK")
+            b(-7, 18, 13*s, 7, 19, 14*s, "WOOD_DARK")
+            for z in (-9, 9):
+                b(11*s, 9, z-1, 11*s, 19, z+1, "IRON_DEEP")
+                b(11*s, 16, z-1, 11*s, 17, z+1, "IRON")
+            for y,w in enumerate((1, 2, 3, 2, 1), 13):
+                b(s*11, y, -w, s*11, y, w, "BUCKLE")
+            b(11*s, 14, -1, 11*s, 16, 1, "PINE")
+        elif not canvas:
+            b(s*10, 11, -1, s*11, 19, 1, "WOOD_DARK")
+            b(s*10, 17, -1, s*11, 18, 1, "TERRACOTTA_DARK")
+    if canvas:
+        for z in range(-15, 12):
+            band = z in (-14, -13, -3, -2, 9, 10)
+            for s in (-1, 1):
+                for x, y, high in [(10,19,24), (9,25,27), (7,27,28)]:
+                    b(x*s, y, z, (x+1)*s, high, z, "TERRACOTTA_DARK" if band else "CREAM_SHADE")
+                b(10*s, 19, z, 11*s, 20, z, "TERRACOTTA_DARK")
+            b(-6, 28, z, 6, 29, z, "TERRACOTTA_DARK" if band else "CREAM")
+    if loaded:
+        cargo = Model("carga")
+        parts.append(cargo)
+        for x,z,h in [(-7,-11,12), (1,-11,14), (-7,1,10)]:
+            cargo.box(x,11,z,x+6,10+h,z+9,"STRAW")
+            for dz in (2,7):
+                cargo.box(x,11,z+dz,x+6,10+h,z+dz,"STRAP")
+        cargo.box(1,11,1,7,21,10,"SACK")
+        _round_edges(cargo,1,11,1,7,21,10)
+        cargo.box(2,22,2,6,23,9,"SACK")
+        cargo.box(3,24,4,5,24,7,"STRAP")
+        cargo.box(2,25,3,6,26,8,"SACK")
+    if harness:
+        yoke = Model("arreio")
+        parts.append(yoke)
+        yoke.box(-10,11,28,10,13,31,"STRAP")
+        for s in (-1,1):
+            yoke.box(6*s,11,28,8*s,13,31,"TERRACOTTA_DARK")
+            yoke.box(6*s,11,32,8*s,13,32,"BUCKLE")
+            yoke.set(7*s,12,32,"STRAP_DARK")
+    return parts
