@@ -58,8 +58,20 @@ namespace Hearth.Voxels.Tests
                     Carts.Put(em, cart, Item.Log, 32);
                     Carts.Put(em, cart, Item.Bread, 15);
                     Carts.Make(em, banner + new int3(-4, 0, -3));
+                    // A marca no pé de um desnível de 2 ou mais perto da vila (o que uma carroça não sobe).
+                    TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+                    int3 foot = banner + new int3(12, 0, 0);
+                    for (int r = 4; r < 80 && foot.Equals(banner + new int3(12, 0, 0)); r++)
+                    for (int dx = -r; dx <= r; dx++)
+                    {
+                        int x = banner.x + dx, z = banner.z + r;
+                        int h = TerrainGenerator.SurfaceHeight(x, z, ctx), up = TerrainGenerator.SurfaceHeight(x + 1, z, ctx);
+                        if (up - h < 2 || up - h > 6) continue;
+                        foot = new int3(x, h + 1, z);
+                        break;
+                    }
                     barrier = em.CreateEntity(typeof(CartBarrier));
-                    em.SetComponentData(barrier, new CartBarrier { Cell = banner + new int3(12, 0, 0), Bridge = false, Cart = cart });
+                    em.SetComponentData(barrier, new CartBarrier { Cell = foot, Bridge = false, Cart = cart });
                     ui.SelectTab("Transporte");
                 }),
                 ("carroca-A.png", () => ui.OpenCart(cart)),
@@ -98,6 +110,11 @@ namespace Hearth.Voxels.Tests
                         Position = at, Den = at, WanderTarget = at, Health = FaunaRules.WolfHealth * 0.64f, MaxHealth = FaunaRules.WolfHealth,
                     });
                     ui.OpenWildAnimal(wolf);
+                }),
+                ("livro-vila-A.png", () =>
+                {
+                    if (people.Count > 4) Lives.OnDeath(em, people[4], "de febre");
+                    ui.OpenVillageBook();
                 }),
             };
             foreach ((string file, Action setup) in steps)

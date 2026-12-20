@@ -658,6 +658,7 @@ namespace Hearth.Client
         {
             var line = Row(0);
             line.style.flexShrink = 0;
+            line.style.marginRight = 8;
             VisualElement i = ItemIcon(item, iconSize);
             i.style.marginRight = 4;
             line.Add(i);
