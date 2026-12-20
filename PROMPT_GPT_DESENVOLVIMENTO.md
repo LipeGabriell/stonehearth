@@ -22,7 +22,7 @@ Leia, nesta ordem, antes de escrever qualquer código:
 
 "Em fatia" quer dizer: a mecânica funciona e tem teste, mas a linha dela no índice de `specs/README.md` lista o que ficou de fora.
 
-**Em andamento por outra sessão (não mexa sem combinar):** ligar no jogo as telas escolhidas em 20/12. São dois ramos de worktree, um de defesa e avisos, outro de vila e estrada.
+**Telas escolhidas em 20/12, já codificadas mas ainda fora do ramo principal:** dois ramos no GitHub, `feat/telas-defesa` (pilha de avisos, emboscada, posto atacado e tomado, atacar o acampamento, estandarte, derrota, milícia, máquina de cerco) e `feat/telas-vila` (regra de receita, alquimia, estoque, carroça, falta ponte, frente de obra, mapa com grupos, expedição, moradores, caça, lobo, livro da vila, quarta marca, cavernas). Os dois saem do commit `b0bc3d3`. Em 20/12 estavam com tudo em commit e na rodada final de testes, **sem resultado confirmado**. Primeiro trabalho, se ninguém tiver feito: juntar os dois em `feat/vila-arvore-oficios-mapa` (rebase, resolver conflitos em `specs/PENDENCIAS-TELA-E-ARTE.md`, `GameDemoCapture.cs` e `Tools/build/testar.ps1` mantendo os dois lados), rodar `h2`, `construcao` e `interface`, olhar as capturas contra os mockups, e só então gerar o executável.
 
 **Paradas, em commit, fora do ramo:** montanhas congeladas (H4-3) em `worktree-agent-a04a9765493224f6d` e floresta e druida (H4-5) em `worktree-agent-ac850311a61ff52ab`. Precisam de rebase e renumeração de itens, pensamentos e profissões antes de entrar.
 
