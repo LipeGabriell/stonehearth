@@ -333,7 +333,7 @@ namespace Hearth.Client
             VisualElement icon = Cozy.ItemIcon(item, 14f);
             icon.style.marginRight = 3;
             line.Add(icon);
-            line.Add(Cozy.Txt($"Precisa {need} · estoque: {have}", 10f, have >= need ? Cozy.CremeSuave : Cozy.Telha));
+            line.Add(Cozy.Txt(Cozy.NeedText(item, need, have), 10f, Cozy.NeedColor(need, have, Cozy.CremeSuave)));
             line.tooltip = $"Precisa de {ItemCatalog.CountName(item, need)}; no estoque há {ItemCatalog.CountName(item, have)}.";
             tile.Add(line);
         }
@@ -500,8 +500,12 @@ namespace Hearth.Client
                         OpenSubmenu("construir");
                     }, small: true)));
                     ObjectBuild bill = ObjectCosts.For(tools.PlaceKind, tools.PlaceStyle);
-                    palette.Add(Cozy.Txt(ItemCatalog.CountName(bill.Cost1, bill.Need1) + (bill.Need2 > 0 ? $" e {ItemCatalog.CountName(bill.Cost2, bill.Need2)}" : "")
-                        + $" · beleza {PartCatalog.Beauty(tools.PlaceKind, tools.PlaceStyle):0.#}", 11f, Cozy.Creme));
+                    ColonyStock billStock = Colony.Stock(Em);
+                    var billRow = Cozy.Row(6);
+                    billRow.Add(Cozy.Ingredient(bill.Cost1, bill.Need1, billStock.Get(bill.Cost1), 14f, 11f));
+                    if (bill.Need2 > 0) billRow.Add(Cozy.Ingredient(bill.Cost2, bill.Need2, billStock.Get(bill.Cost2), 14f, 11f));
+                    billRow.Add(Cozy.Txt($"beleza {PartCatalog.Beauty(tools.PlaceKind, tools.PlaceStyle):0.#}", 11f, Cozy.Creme));
+                    palette.Add(billRow);
                 }
                 palette.Add(Cozy.Txt("R para girar", 11f, Cozy.Creme));
             }

@@ -1558,9 +1558,9 @@ namespace Hearth.Client
             int have = stock.Get(item);
             var line = Cozy.Row(0);
             line.Add(Cozy.ItemIcon(item, 24f));
-            line.Add(Cozy.Txt(ItemCatalog.CountName(item, need), 13f));
+            line.Add(Cozy.Txt(Cozy.NeedText(item, need, have), 13f, Cozy.NeedColor(need, have, Cozy.Creme)));
             line.Add(Cozy.Grow());
-            line.Add(Cozy.Txt($"{have} no estoque", 12f, have >= need ? Cozy.CremeSuave : Cozy.Telha));
+            line.Add(Cozy.Txt($"{have} no estoque", 12f, Cozy.NeedColor(need, have, Cozy.CremeSuave)));
             row.Add(line);
         }
 

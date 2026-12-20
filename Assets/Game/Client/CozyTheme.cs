@@ -644,6 +644,28 @@ namespace Hearth.Client
             return chip;
         }
 
+        /// <summary>Regra de receita (20/12): quanto pede um ingrediente. Com tudo no estoque,
+        /// só o número; com parte, "tem/precisa" (1/2); o que falta sai em vermelho.</summary>
+        public static string NeedText(Hearth.Voxels.Construction.Item item, int need, int have) =>
+            have >= need || have <= 0
+                ? Hearth.Voxels.Construction.ItemCatalog.CountName(item, need)
+                : $"{have}/{Hearth.Voxels.Construction.ItemCatalog.CountName(item, need)}";
+
+        public static Color NeedColor(int need, int have, Color ok) => have >= need ? ok : Telha;
+
+        /// <summary>Um ingrediente como etiqueta: ícone e "1/2 cogumelos", vermelho se falta.</summary>
+        public static VisualElement Ingredient(Hearth.Voxels.Construction.Item item, int need, int have, float iconSize = 18f, float size = 12f)
+        {
+            var line = Row(0);
+            line.style.flexShrink = 0;
+            VisualElement i = ItemIcon(item, iconSize);
+            i.style.marginRight = 4;
+            line.Add(i);
+            line.Add(Txt(NeedText(item, need, have), size, NeedColor(need, have, Creme)));
+            line.tooltip = $"No estoque: {have}";
+            return line;
+        }
+
         /// <summary>A count on a dark red (or mel) square: how many wait in a tab or a button.</summary>
         public static Label Count(int n, bool honey = false)
         {

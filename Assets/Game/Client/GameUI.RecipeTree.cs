@@ -144,7 +144,7 @@ namespace Hearth.Client
                 row.Add(Cozy.Txt(Capital(ItemCatalog.Name(item)), 14f));
                 row.Add(Cozy.Grow());
                 row.Add(Cozy.Txt(missing > 0 ? $"{used}/{quantity} · {(missing == 1 ? "falta 1" : "faltam " + missing)}" : $"{quantity}/{quantity} · pronto",
-                    12f, missing > 0 ? Cozy.Mel : Cozy.Sage));
+                    12f, missing > 0 ? Cozy.Telha : Cozy.Sage));
                 box.Add(row);
                 inputs.Add(box);
                 if (recipe < 0)
@@ -249,9 +249,11 @@ namespace Hearth.Client
                 Check(Capital(PartCatalog.Name(kind)), ready);
                 if (ready) return;
                 var cost = ObjectCosts.For(kind);
-                string price = ItemCatalog.CountName(cost.Cost1, cost.Need1);
-                if (cost.Need2 > 0) price += " + " + ItemCatalog.CountName(cost.Cost2, cost.Need2);
-                work.Add(Cozy.Txt("Montar · " + price, 12f, Cozy.CremeSuave, wrap: true));
+                var price = Cozy.Row(6);
+                price.Add(Cozy.Txt("Montar", 12f, Cozy.CremeSuave));
+                price.Add(Cozy.Ingredient(cost.Cost1, cost.Need1, stock.Get(cost.Cost1)));
+                if (cost.Need2 > 0) price.Add(Cozy.Ingredient(cost.Cost2, cost.Need2, stock.Get(cost.Cost2)));
+                work.Add(price);
                 work.Add(Cozy.Btn("Colocar " + PartCatalog.Name(kind), () =>
                 {
                     var tools = ToolController.Instance;
