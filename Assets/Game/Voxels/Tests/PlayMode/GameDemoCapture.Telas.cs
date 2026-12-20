@@ -1,0 +1,88 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using Hearth.Client;
+using Hearth.Village;
+using Hearth.Voxels.Construction;
+using NUnit.Framework;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace Hearth.Voxels.Tests
+{
+    /// <summary>
+    /// As telas escolhidas em mockup em 20/12, ligadas no jogo: uma vila só, carregada uma vez,
+    /// e uma captura por tela (specs/mockups/&lt;Nome&gt;.dc.html para comparar).
+    /// </summary>
+    public partial class GameDemoCapture
+    {
+        [UnityTest, Timeout(1500000)]
+        public IEnumerator Telas20_12()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            for (int i = 0; i < 60; i++) yield return null;
+            var people = new List<Entity>();
+            using (var q = em.CreateEntityQuery(typeof(Villager)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in all) people.Add(v);
+            GameUI ui = GameUI.Instance;
+            var failed = new List<string>();
+            Entity cart = Entity.Null, barrier = Entity.Null;
+
+            var steps = new List<(string file, Action setup)>
+            {
+                ("receita-regra.png", () => ui.OpenWindow("oficina", "Receitas")),
+                ("alquimia-B.png", () => ui.OpenWindow("alquimia")),
+                ("estoque-A.png", () =>
+                {
+                    Entity post = Outposts.FoundForTests(em, banner + new int3(170, 0, 0), people.GetRange(0, Mathf.Min(2, people.Count)));
+                    if (post != Entity.Null) Outposts.Rename(em, post, "Pedra Funda");
+                    ui.SelectTab("Estoque");
+                }),
+                ("carroca-B.png", () =>
+                {
+                    cart = Carts.Make(em, banner + new int3(4, 0, -3), harness: true);
+                    Carts.Put(em, cart, Item.Log, 32);
+                    Carts.Put(em, cart, Item.Bread, 15);
+                    Carts.Make(em, banner + new int3(-4, 0, -3));
+                    barrier = em.CreateEntity(typeof(CartBarrier));
+                    em.SetComponentData(barrier, new CartBarrier { Cell = banner + new int3(12, 0, 0), Bridge = false, Cart = cart });
+                    ui.SelectTab("Transporte");
+                }),
+                ("carroca-A.png", () => ui.OpenCart(cart)),
+                ("caminho-A.png", () => ui.OpenBarrier(barrier)),
+                ("frente-obra-A.png", () =>
+                {
+                    if (!ui.BuildBarrier(barrier))
+                    {
+                        foreach (Entity w in RoadWorks.All(em)) { ui.OpenRoadWork(w); return; }
+                        throw new Exception("sem obra de caminho para mostrar");
+                    }
+                }),
+            };
+            foreach ((string file, Action setup) in steps)
+            {
+                ui.CloseWindow();
+                for (int i = 0; i < 3; i++) yield return null;
+                try { setup(); }
+                catch (Exception e) { failed.Add($"{file}: {e.Message}"); Debug.LogWarning($"[Telas] {file}: {e}"); }
+                for (int i = 0; i < 10; i++) yield return null;
+                yield return Capture(file);
+            }
+            Assert.IsEmpty(failed, string.Join("\n", failed));
+        }
+    }
+}

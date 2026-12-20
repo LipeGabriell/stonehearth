@@ -353,9 +353,7 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ estoque
 
-        static readonly string[] StockCats = { "Tudo", "Comida", "Materiais", "Ferramentas", "Móveis", "Outros" };
         int _stockCat;
-        string _stockSearch = "";
 
         static readonly HashSet<Item> MaterialItems = new HashSet<Item>
         {
@@ -373,80 +371,138 @@ namespace Hearth.Client
             ItemCatalog.IsFood(item) ? 1 : MaterialItems.Contains(item) || ItemCatalog.Name(item).Contains("Barro") || ItemCatalog.Name(item).Contains("Tijolo") ? 2
             : ToolItems.Contains(item) ? 3 : ItemCatalog.IsFurniture(item) || item == Item.Lantern || item == Item.Candle ? 4 : 5;
 
-        /// <summary>The inventory, as Stonehearth's: the categories down the left, a search box, the
-        /// items as slots with their count; a pin puts one by the clock.</summary>
+        /// <summary>Estoque A (escolhido em 20/12): um bloco por assentamento, filtro por tipo, uma
+        /// barra por item (quanto do lugar que o aceita já está ocupado), "acaba em N dia" na
+        /// comida que não dura dois dias e "cheio" no que não cabe mais. Clique fixa ao lado do relógio.</summary>
         void StockTab()
         {
-            ColonyStock stock = Em.GetComponentData<ColonyStock>(Colony.Ensure(Em));
-            var (row, left, right) = Columns(0.32f);
-            for (int c = 0; c < StockCats.Length; c++)
+            EntityManager em = Em;
+            var filters = Cozy.Row(6);
+            filters.style.marginBottom = 12;
+            for (int c = 0; c < StockFilters.Length; c++)
             {
                 int cat = c;
-                int n = 0;
-                for (int i = 0; i < ColonyStock.ItemCount; i++) if (stock.Get((Item)i) > 0 && (c == 0 || StockCategory((Item)i) == c)) n++;
-                bool on = c == _stockCat;
-                var tab = Cozy.Row(0);
-                tab.style.height = 30;
-                tab.style.paddingLeft = 8;
-                tab.style.paddingRight = 8;
-                tab.style.alignItems = Align.Center;
-                tab.style.backgroundColor = on ? Cozy.Moldura : Color.clear;
-                tab.style.borderLeftWidth = 2;
-                tab.style.borderLeftColor = on ? Cozy.Mel : Color.clear;
-                Label name = Cozy.Txt(StockCats[c], 12f, on ? Cozy.Mel : Cozy.CremeSuave);
-                name.style.flexGrow = 1;
-                name.pickingMode = PickingMode.Ignore;
-                tab.Add(name);
-                Label count = Cozy.Count(n, honey: on);
-                count.pickingMode = PickingMode.Ignore;
-                tab.Add(count);
-                tab.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("click", 0.3f); _stockCat = cat; RenderWindow(); });
-                left.Add(tab);
+                Button chip = Cozy.Btn(StockFilters[c], () => { _stockCat = cat; RenderWindow(); }, c == _stockCat ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, small: true);
+                chip.name = "stock-filter-" + c;
+                filters.Add(chip);
             }
+            Add(filters);
 
-            var head = Cozy.Row(6);
-            head.style.alignItems = Align.Center;
-            head.style.marginBottom = 6;
-            var search = SearchBox(_stockSearch, "Buscar item", 220f, null);
-            search.style.flexGrow = 1;
-            head.Add(search);
-            right.Add(head);
+            var places = new List<Entity> { Settlements.Village(em) };
+            foreach (Entity post in Outposts.All(em))
+            {
+                Outpost p = em.GetComponentData<Outpost>(post);
+                if (p.Phase == OutpostPhase.Founded && p.Place != Entity.Null && em.Exists(p.Place)) places.Add(p.Place);
+            }
+            var eaters = new Dictionary<Entity, int>();
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>()))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in all)
+                {
+                    if (em.GetComponentData<Villager>(v).IsTrader || em.HasComponent<Captive>(v) || em.HasComponent<Away>(v)) continue;
+                    Entity home = Settlements.HomeOf(em, v);
+                    if (home != Entity.Null) eaters[home] = (eaters.TryGetValue(home, out int n) ? n : 0) + 1;
+                }
+
             var grid = Cozy.Row(0);
             grid.style.flexWrap = Wrap.Wrap;
-            right.Add(grid);
-            void Fill()
+            grid.style.alignItems = Align.FlexStart;
+            using var pileQuery = em.CreateEntityQuery(ComponentType.ReadOnly<Stockpile>());
+            using var piles = pileQuery.ToEntityArray(Allocator.Temp);
+            foreach (Entity place in places)
             {
-                grid.Clear();
+                ColonyStock stock = Settlements.Stock(em, place);
+                List<Entity> mine = Settlements.PilesOf(em, piles, place);
+                int used = 0, slots = 0;
+                foreach (Entity pile in mine)
+                    foreach (StockpileSlot s in em.GetBuffer<StockpileSlot>(pile, true))
+                    {
+                        if (s.Outside) continue;
+                        slots++;
+                        if (s.Count > 0) used++;
+                    }
+                float meals = 0f;
+                foreach (Item food in ItemCatalog.Foods) meals += stock.Get(food) * ItemCatalog.FoodValue(food);
+                int people = eaters.TryGetValue(place, out int ppl) ? ppl : 0;
+                float days = people > 0 ? meals / people / VillagerRules.FoodPerDay : float.MaxValue;
+
+                VisualElement block = Cozy.Inset(0f);
+                block.name = "stock-place";
+                block.style.width = Length.Percent(49);
+                block.style.marginRight = Length.Percent(1);
+                block.style.marginBottom = 12;
+                block.style.paddingTop = block.style.paddingBottom = 8;
+                var head = Cozy.Row(8);
+                head.style.paddingLeft = head.style.paddingRight = 10;
+                head.style.paddingBottom = 6;
+                head.Add(Cozy.Txt(Settlements.Name(em, place), 14f, Cozy.Mel));
+                head.Add(Cozy.Grow());
+                head.Add(Cozy.Chip($"{used} de {slots} pilhas", Cozy.ChipKind.Plain, "icons/pouch", Cozy.CremeSuave));
+                block.Add(head);
                 int shown = 0;
                 for (int i = 0; i < ColonyStock.ItemCount; i++)
                 {
                     var item = (Item)i;
                     int n = stock.Get(item);
-                    bool pinned = _pins.Contains(item);
-                    if (n <= 0 && !pinned) continue;
-                    if (_stockSearch.Length > 0 ? ItemCatalog.Name(item).IndexOf(_stockSearch, System.StringComparison.OrdinalIgnoreCase) < 0 : _stockCat != 0 && StockCategory(item) != _stockCat) continue;
-                    shown++;
+                    if (n <= 0 || !InStockFilter(item, _stockCat)) continue;
+                    int space = 0;
+                    foreach (Entity pile in mine)
+                    {
+                        Stockpile sp = em.GetComponentData<Stockpile>(pile);
+                        if (sp.Accepts(item)) space += StockpileOps.Space(em.GetBuffer<StockpileSlot>(pile), item, sp.PerSlot);
+                    }
+                    bool full = space == 0 && mine.Count > 0;
+                    bool runningOut = ItemCatalog.IsFood(item) && days < BottleneckRules.FoodDays;
+                    var line = Cozy.Row(8);
+                    line.style.height = 30;
+                    line.style.paddingLeft = line.style.paddingRight = 10;
+                    line.style.borderTopWidth = shown == 0 ? 0 : 2;
+                    line.style.borderTopColor = Cozy.Divisor;
+                    line.Add(Cozy.ItemIcon(item, 20f));
+                    Label name = Cozy.Txt(ItemCatalog.Name(item), 12f, Cozy.Creme);
+                    name.style.width = 110;
+                    line.Add(name);
+                    float fill = n + space > 0 ? n / (float)(n + space) : 1f;
+                    VisualElement bar = Cozy.Meter(full ? 1f : fill, full || runningOut ? Cozy.AlarmeVivo : Cozy.Hex(0xE2B45A), 14f);
+                    bar.style.flexGrow = 1;
+                    line.Add(bar);
+                    if (full) line.Add(Cozy.Chip("cheio", Cozy.ChipKind.Alarm));
+                    else if (runningOut)
+                    {
+                        int left = Mathf.Max(1, Mathf.CeilToInt(days));
+                        line.Add(Cozy.Chip($"acaba em {left} {(left == 1 ? "dia" : "dias")}", Cozy.ChipKind.Alarm));
+                    }
+                    else
+                    {
+                        Label count = Cozy.Txt(n.ToString(), 13f, Cozy.Creme);
+                        count.style.minWidth = 32;
+                        count.style.unityTextAlign = TextAnchor.MiddleRight;
+                        line.Add(count);
+                    }
                     Item toPin = item;
-                    VisualElement slot = Cozy.Tile(64f, 70f, () => TogglePin(toPin), chosen: pinned, fill: Cozy.Fundo);
-                    slot.style.marginRight = 5;
-                    slot.style.marginBottom = 5;
-                    slot.style.paddingTop = 5;
-                    VisualElement icon = Cozy.ItemIcon(item, 30f);
-                    icon.pickingMode = PickingMode.Ignore;
-                    icon.style.marginRight = 0;
-                    slot.Add(icon);
-                    Label count = Cozy.Txt(n.ToString(), 12f, n > 0 ? Cozy.Creme : Cozy.Telha);
-                    count.pickingMode = PickingMode.Ignore;
-                    slot.Add(count);
-                    slot.tooltip = $"{ItemCatalog.Name(item)}: {n}\n" + (pinned ? "Fixado ao lado do relógio · clique para tirar" : "Clique para fixar ao lado do relógio");
-                    grid.Add(slot);
+                    line.tooltip = _pins.Contains(item) ? "Fixado ao lado do relógio · clique para tirar" : "Clique para fixar ao lado do relógio";
+                    line.RegisterCallback<ClickEvent>(_ => TogglePin(toPin));
+                    block.Add(line);
+                    shown++;
                 }
-                if (shown == 0) grid.Add(Cozy.Txt(_stockSearch.Length > 0 ? "Nenhum item encontrado." : "Nenhum item nesta categoria.", 12f, Cozy.CremeSuave));
+                grid.Add(block);
             }
-            Fill();
-            search.Changed += v => { _stockSearch = v ?? ""; Fill(); };
-            Add(row);
+            Add(grid);
         }
+
+        static readonly string[] StockFilters = { "tudo", "comida", "material", "ferramentas", "armas", "poções" };
+
+        static bool InStockFilter(Item item, int filter) => filter switch
+        {
+            1 => ItemCatalog.IsFood(item),
+            2 => StockCategory(item) == 2,
+            3 => StockCategory(item) == 3 && !IsWeaponItem(item),
+            4 => IsWeaponItem(item),
+            5 => Alchemy.Of(item, out _),
+            _ => true,
+        };
+
+        static bool IsWeaponItem(Item item) => Militia.IsWeapon(item) || item is Item.Sword or Item.WoodenSword or Item.Bow or Item.Shield;
 
         // ------------------------------------------------------------------ metas
 

@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','desempenho','h2','arte','nevoa','mundo','medidas','tudo')]
+    [ValidateSet('construcao','interface','telas','desempenho','h2','arte','nevoa','mundo','medidas','tudo')]
     [string]$Grupo = 'construcao',
     [switch]$Listar
 )
@@ -110,7 +110,10 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.CampSheet'
         'GameDemoCapture.BannerLands'
         'GameDemoCapture.StuckPanel'
+        'GameDemoCapture.Telas20_12'
     }
+    # As telas escolhidas em 20/12, numa vila só (as capturas, sem o resto do grupo interface).
+    'telas' { 'GameDemoCapture.Telas20_12' }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'
         'VillagerMovementTests.EstablishedWalkers_MedianUpdate'
@@ -134,7 +137,7 @@ foreach ($Folder in 'Assets','Packages','ProjectSettings') {
     robocopy (Join-Path $Repo $Folder) (Join-Path $Copy $Folder) /E /XJ /NFL /NDL /NJH /NJS /NP /XD _Recovery | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Erro ao copiar $Folder" }
 }
-$Mode = if ($Grupo -in 'interface','arte','nevoa') { 'PlayMode' } else { 'EditMode' }
+$Mode = if ($Grupo -in 'interface','telas','arte','nevoa') { 'PlayMode' } else { 'EditMode' }
 $Video = if ($Mode -eq 'PlayMode') { '-force-d3d11' } else { '-nographics' }
 $Result = Join-Path $Copy 'resultado.xml'
 $Log = Join-Path $Copy 'unity.log'

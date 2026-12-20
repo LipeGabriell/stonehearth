@@ -460,6 +460,10 @@ namespace Hearth.Client
                         tile.style.width = 104; // "Artesão de pedra" whole
                         strip.Add(tile);
                     }
+                    VisualElement lab = StripTool("Alquimia", Cozy.ItemIcon(Item.HealingPotion, 24f), false, () => OpenWindow("alquimia"), "Alquimia");
+                    lab.name = "trade-pick-alchemy";
+                    lab.style.width = 104;
+                    strip.Add(lab);
                     panel.Add(strip);
                     _submenu.Add(panel);
                     return;
@@ -658,24 +662,6 @@ namespace Hearth.Client
 
         /// <summary>H4-2, provisório até o painel de alquimia (mockup): o efeito, a regra de uso e a
         /// reserva mínima da poção, no cartão da receita.</summary>
-        void AddPotionRule(VisualElement card, Potion potion)
-        {
-            EntityManager em = Em;
-            card.Add(Cozy.Txt(Alchemy.Effect(potion), 12f, Cozy.CremeSuave, wrap: true));
-            var rule = Cozy.Row(4);
-            rule.style.marginTop = 4;
-            rule.style.flexWrap = Wrap.Wrap;
-            rule.Add(Cozy.Txt("Uso:", 12f));
-            rule.Add(Cozy.Btn(Alchemy.RuleName(Alchemy.Rule(em, potion)), () => { Alchemy.NextRule(Em, potion); RenderWindow(); }, Cozy.BtnKind.Secondary, small: true));
-            int reserve = Alchemy.Reserve(em, potion);
-            rule.Add(Cozy.Txt("Guardar", 12f));
-            rule.Add(Cozy.Button("−", () => { Alchemy.SetReserve(Em, potion, reserve - 1); RenderWindow(); }));
-            rule.Add(Cozy.Txt(reserve.ToString(), 13f));
-            rule.Add(Cozy.Button("+", () => { Alchemy.SetReserve(Em, potion, reserve + 1); RenderWindow(); }));
-            card.Add(rule);
-            card.Add(Gap(12));
-        }
-
         void AddGroup(string title, PartKind[] kinds)
         {
             var group = Cozy.Column();
@@ -928,7 +914,7 @@ namespace Hearth.Client
             if (tab != "") _windowTab = tab;
             else if (changed) _windowTab = kind switch { "cidade" => "Geral", "oficina" => "Receitas", "moradores" => "Lista", _ => "" };
             _window.style.display = DisplayStyle.Flex;
-            _window.style.width = kind switch { "postos" => 1400, "fundar" => 900, "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "maquina" => 460, "armazem" => 520, "cercado" => 820, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "escada" => 360, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, "acampamento" => 440, _ => 900 };
+            _window.style.width = kind switch { "postos" => 1400, "fundar" => 900, "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "maquina" => 460, "armazem" => 520, "cercado" => 820, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "escada" => 360, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, "acampamento" => 440, "alquimia" => 1180, "carroca" => 520, "caminho" => 380, "frente" => 420, _ => 900 };
             // The sheet shows everything at once (no scrolling): it takes the screen's height.
             // The founding window sits on the left: the marker's spot shows beside it in the world.
             _window.style.left = kind == "obra" ? new Length(12) : kind == "fundar" ? new Length(40) : Length.Percent(50);
@@ -1050,6 +1036,10 @@ namespace Hearth.Client
                 case "expedicao":
                     ExpeditionWindow();
                     break;
+                case "alquimia": AlchemyWindow(); break;
+                case "carroca": CartWindow(); break;
+                case "caminho": BarrierWindow(); break;
+                case "frente": RoadWorkWindow(); break;
                 case "oficina":
                     _windowTitle.text = _stationFilter.HasValue ? "Ofícios · " + PartCatalog.Name(_stationFilter.Value) : _craftFilter.HasValue ? Professions.Name(_craftFilter.Value) : "Ofícios";
                     int open = 0;
@@ -1064,11 +1054,12 @@ namespace Hearth.Client
                 default:
                     _windowTitle.text = "Cidade";
                     if (_windowTab != "Travando") _stuckFresh = false; // back on the tab: worked out again at once
-                    Tabs(new[] { "Geral", "Travando", "Estoque", "Metas", "Diário", "Vizinhos", "Mapa" });
+                    Tabs(new[] { "Geral", "Travando", "Estoque", "Transporte", "Metas", "Diário", "Vizinhos", "Mapa" });
                     switch (_windowTab)
                     {
                         case "Travando": StuckTab(); break;
                         case "Estoque": StockTab(); break;
+                        case "Transporte": TransportTab(); break;
                         case "Metas": GoalsTab(); break;
                         case "Diário": DiaryTab(); break;
                         case "Vizinhos": TownsTab(); break;
@@ -1093,6 +1084,7 @@ namespace Hearth.Client
             "Geral" => "icons/flag",
             "Travando" => "icons/aviso",
             "Estoque" => "icons/pouch",
+            "Transporte" => "icons/estrada",
             "Metas" => "icons/estrela",
             "Diário" => "icons/book",
             "Vizinhos" => "icons/church",
@@ -1493,7 +1485,15 @@ namespace Hearth.Client
             if (def.Alchemy) AddIngredient(ingredients, Item.Flask, def.OutCount, stock); // H4-2: um frasco por dose
             card.Add(ingredients);
             card.Add(Gap(12));
-            if (def.Alchemy && Alchemy.Of(def.Out, out Potion potion)) AddPotionRule(card, potion);
+            if (def.Alchemy)
+            {
+                // Alquimia B: quem usa e quantas guardar ficam na janela da alquimia.
+                Button lab = Cozy.Btn("Alquimia", () => OpenWindow("alquimia"), small: true);
+                lab.name = "open-alchemy";
+                lab.style.alignSelf = Align.FlexStart;
+                card.Add(lab);
+                card.Add(Gap(12));
+            }
 
             var modes = Cozy.Row(4);
             modes.style.flexWrap = Wrap.Wrap;

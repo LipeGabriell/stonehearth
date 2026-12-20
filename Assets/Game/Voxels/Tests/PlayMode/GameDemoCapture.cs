@@ -21,7 +21,7 @@ namespace Hearth.Voxels.Tests
     /// for a while and saves screenshots with the interface. Explicit: run it on purpose.
     /// </summary>
     [Explicit("Review captures of the whole game.")]
-    public class GameDemoCapture
+    public partial class GameDemoCapture
     {
         RenderTexture _scene, _ui;
 
