@@ -30,9 +30,9 @@ namespace Hearth.Client
         protected override void OnUpdate()
         {
             if (!On || !ViewSlice.Active || !Cubes.Ready || Camera.main == null) return;
-            if (Time.unscaledTime >= _next)
+            if (UnityEngine.Time.unscaledTime >= _next)
             {
-                _next = Time.unscaledTime + 0.5f;
+                _next = UnityEngine.Time.unscaledTime + 0.5f;
                 Refresh();
             }
             Cubes.DrawFlatMany(_bright, Bright);
