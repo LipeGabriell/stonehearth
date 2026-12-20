@@ -96,7 +96,7 @@ namespace Hearth.Village
             public int titles, marks; public bool strongLineage; public int mind, body, spirit;
             /// <summary>H3-4: surname, parents, the counts toward marks, flags, marks offered, the day they may pair again,
             /// who took them in, the post left for hunger (settlement index + 1).</summary>
-            public int surname, parentA, parentB, raidsWon, expeditions, envoyTrips, childrenRaised, lifeFlags, marksOffered, noPairUntil, guardian, leftPost;
+            public int surname, parentA, parentB, raidsWon, expeditions, envoyTrips, childrenRaised, lifeFlags, marksOffered, noPairUntil, guardian, leftPost, markPending;
             /// <summary>H3-4: ties, one entry per tie in each list.</summary>
             public List<int> bondIds = new List<int>(), bondValues = new List<int>(), bondFed = new List<int>();
             public List<double> bondSince = new List<double>();
@@ -574,7 +574,7 @@ namespace Hearth.Village
                     VillagerLife life = em.GetComponentData<VillagerLife>(e);
                     vd.surname = life.Surname; vd.parentA = life.ParentA; vd.parentB = life.ParentB;
                     vd.raidsWon = life.RaidsWon; vd.expeditions = life.Expeditions; vd.envoyTrips = life.EnvoyTrips; vd.childrenRaised = life.ChildrenRaised;
-                    vd.lifeFlags = (int)life.Flags; vd.marksOffered = (int)life.Offered; vd.noPairUntil = life.NoPairUntilDay; vd.guardian = life.GuardianId;
+                    vd.lifeFlags = (int)life.Flags; vd.marksOffered = (int)life.Offered; vd.markPending = (int)life.Pending; vd.noPairUntil = life.NoPairUntilDay; vd.guardian = life.GuardianId;
                     vd.leftPost = life.LeftPost == Entity.Null ? 0 : settlementOrder.IndexOf(life.LeftPost) + 1;
                 }
                 if (em.HasBuffer<Bond>(e))
@@ -1147,7 +1147,7 @@ namespace Hearth.Village
                 {
                     Surname = (ushort)v.surname, ParentA = v.parentA, ParentB = v.parentB,
                     RaidsWon = (byte)v.raidsWon, Expeditions = (byte)v.expeditions, EnvoyTrips = (byte)v.envoyTrips, ChildrenRaised = (byte)v.childrenRaised,
-                    Flags = (LifeFlags)v.lifeFlags, Offered = (VillagerMark)v.marksOffered, NoPairUntilDay = v.noPairUntil, GuardianId = v.guardian,
+                    Flags = (LifeFlags)v.lifeFlags, Offered = (VillagerMark)v.marksOffered, Pending = (VillagerMark)v.markPending, NoPairUntilDay = v.noPairUntil, GuardianId = v.guardian,
                     LeftPost = v.leftPost > 0 && v.leftPost - 1 < settlements.Count ? settlements[v.leftPost - 1] : Entity.Null,
                 });
                 if (v.bondIds != null)

@@ -55,6 +55,7 @@ namespace Hearth.Client
         {
             if (_stuckButton == null) return;
             _bottlenecks.Refresh(Em);
+            OfferPendingMark(); // Quarta marca A
             int n = _bottlenecks.Count;
             _stuckCount.text = n.ToString();
             _stuckCount.style.display = n > 0 ? DisplayStyle.Flex : DisplayStyle.None;

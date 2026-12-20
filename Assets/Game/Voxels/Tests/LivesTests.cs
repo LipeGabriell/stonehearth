@@ -157,13 +157,36 @@ namespace Hearth.Voxels.Tests
             VillagerMark three = Of(em, v).Marks;
             Assert.IsFalse(Marks.Give(em, v, VillagerMark.Freed));
             Assert.AreEqual(three, Of(em, v).Marks, "without a choice, nothing changes");
-            DynamicBuffer<ColonyMessage> log = em.GetBuffer<ColonyMessage>(Colony.Ensure(em));
-            StringAssert.Contains("não entrou", log[log.Length - 1].Text.ToString());
-            Assert.IsTrue(Marks.Replace(em, v, VillagerMark.Cured, VillagerMark.Freed));
+            Assert.AreEqual(VillagerMark.Freed, Marks.Pending(em, v), "the fourth waits for the choice");
+            Assert.IsFalse(Marks.Give(em, v, VillagerMark.Scar), "one choice at a time");
+            Assert.AreEqual(VillagerMark.Freed, Marks.Pending(em, v));
+            Assert.IsTrue(Marks.Resolve(em, v, VillagerMark.Cured), "Cured leaves, Freed goes in");
+            Assert.AreEqual(VillagerMark.None, Marks.Pending(em, v));
             Assert.IsTrue(Marks.Has(Of(em, v), VillagerMark.Freed));
             Assert.IsFalse(Marks.Has(Of(em, v), VillagerMark.Cured));
             Assert.AreEqual(MarkRules.Most, Marks.Count(Of(em, v).Marks));
             Assert.IsFalse(Marks.Replace(em, v, VillagerMark.Cured, VillagerMark.Scar), "only a mark they have can leave");
+        }
+
+        [Test]
+        public void TheFourthMark_KeepingTheThree_DropsTheNewOne()
+        {
+            using var world = new World("Keep three");
+            EntityManager em = world.EntityManager;
+            Colony.Ensure(em);
+            Entity v = Spawn(em, "Rui", 52);
+            Marks.Give(em, v, VillagerMark.Veteran);
+            Marks.Give(em, v, VillagerMark.Cured);
+            Marks.Give(em, v, VillagerMark.Travelled);
+            VillagerMark three = Of(em, v).Marks;
+            Marks.Give(em, v, VillagerMark.Parent);
+            Assert.IsTrue(Marks.Resolve(em, v, VillagerMark.None));
+            Assert.AreEqual(three, Of(em, v).Marks);
+            Assert.AreEqual(VillagerMark.None, Marks.Pending(em, v));
+            DynamicBuffer<ColonyMessage> log = em.GetBuffer<ColonyMessage>(Colony.Ensure(em));
+            StringAssert.Contains("não entrou", log[log.Length - 1].Text.ToString());
+            Assert.IsFalse(Marks.Give(em, v, VillagerMark.Parent), "each mark once");
+            Assert.IsFalse(Marks.Resolve(em, v, VillagerMark.None), "nothing waits");
         }
 
         // ------------------------------------------------------------------ 5, 6. surname and strong tradition
@@ -612,6 +635,7 @@ namespace Hearth.Voxels.Tests
                     Lives.SetLife(em, kid, new VillagerLife { ParentA = aId, ParentB = bId, Surname = aSurname });
                     kidId = Id(em, kid);
                     Defense.Die(em, dead, "não resistiu aos ferimentos, sem tratamento");
+                    Marks.Give(em, a, VillagerMark.Travelled); // a quarta: espera a escolha
                     GameSave.Save(em, folder);
                 }
 
@@ -635,6 +659,7 @@ namespace Hearth.Voxels.Tests
                 Assert.IsTrue((l2.Flags & LifeFlags.ScarFresh) != 0);
                 Assert.GreaterOrEqual(l2.NoPairUntilDay, 7);
                 Assert.IsTrue((l2.Offered & VillagerMark.Scar) != 0);
+                Assert.AreEqual(VillagerMark.Travelled, l2.Pending, "the fourth mark still waits after loading");
                 Assert.AreEqual(72, Bonds.Of(restored, ra, bId));
                 Assert.AreEqual(72, Bonds.Of(restored, rb, aId));
                 Assert.AreEqual(123.0, restored.GetBuffer<Bond>(ra)[0].Since, 1e-9);

@@ -42,6 +42,9 @@ namespace Hearth.Village
         public int GuardianId;
         /// <summary>The post they left for hunger (H2-1 hook).</summary>
         public Entity LeftPost;
+        /// <summary>Quarta marca (20/12): a que chegou com três já guardadas, esperando o jogador
+        /// escolher qual sai (ou ficar com as três). None: nenhuma esperando.</summary>
+        public VillagerMark Pending;
     }
 
     /// <summary>The numbers of the family.</summary>

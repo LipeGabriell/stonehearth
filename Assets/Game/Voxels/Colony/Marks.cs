@@ -120,8 +120,8 @@ namespace Hearth.Village
         }
 
         /// <summary>A mark from something that just happened: a line in the diary. With three
-        /// already, the new one does not go in (until the window to choose which leaves exists,
-        /// this is what closing it without choosing does); the diary says so. True when it went in.</summary>
+        /// already, the new one waits (VillagerLife.Pending) for the player to choose which leaves,
+        /// or to keep the three (<see cref="Resolve"/>). True when it went in.</summary>
         public static bool Give(EntityManager em, Entity v, VillagerMark mark)
         {
             if (v == Entity.Null || !em.Exists(v) || !em.HasComponent<Villager>(v) || !Lives.IsResident(em, v)) return false;
@@ -134,13 +134,40 @@ namespace Hearth.Village
             if (em.HasComponent<VillagerLife>(v)) em.SetComponentData(v, life);
             if (Count(villager.Marks) >= MarkRules.Most)
             {
-                ColonyLog.Post(em, $"{villager.Name} já guarda {MarkRules.Most} marcas: {Name(mark)} não entrou.", MessageKind.Villager, null, v);
+                // Uma escolha por vez: com outra esperando, esta não entra.
+                if (life.Pending != VillagerMark.None || !em.HasComponent<VillagerLife>(v))
+                {
+                    ColonyLog.Post(em, $"{villager.Name} já guarda {MarkRules.Most} marcas: {Name(mark)} não entrou.", MessageKind.Villager, null, v);
+                    return false;
+                }
+                life.Pending = mark;
+                em.SetComponentData(v, life);
+                ColonyLog.Post(em, $"{villager.Name} ganhou uma marca: {Name(mark)}. Só cabem {MarkRules.Most}.", MessageKind.Villager, null, v);
                 return false;
             }
             villager.Marks |= mark;
             em.SetComponentData(v, villager);
             if (mark == VillagerMark.Scar) Lives.SetFlag(em, v, LifeFlags.ScarFresh, true);
             ColonyLog.Post(em, $"{villager.Name} agora é {Name(mark)}.", MessageKind.Goal, null, v);
+            return true;
+        }
+
+        /// <summary>A marca esperando a escolha (None: nenhuma).</summary>
+        public static VillagerMark Pending(EntityManager em, Entity v) =>
+            em.Exists(v) && em.HasComponent<VillagerLife>(v) ? em.GetComponentData<VillagerLife>(v).Pending : VillagerMark.None;
+
+        /// <summary>A escolha da quarta marca: leaves sai e a que esperava entra; None fica com as
+        /// três de antes (a nova não entra, e não volta). Falso sem nada esperando.</summary>
+        public static bool Resolve(EntityManager em, Entity v, VillagerMark leaves)
+        {
+            VillagerMark pending = Pending(em, v);
+            if (pending == VillagerMark.None) return false;
+            if (leaves != VillagerMark.None && !Replace(em, v, leaves, pending)) return false;
+            VillagerLife life = em.GetComponentData<VillagerLife>(v);
+            life.Pending = VillagerMark.None;
+            em.SetComponentData(v, life);
+            if (leaves == VillagerMark.None)
+                ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} ficou com as {MarkRules.Most} marcas: {Name(pending)} não entrou.", MessageKind.Villager, null, v);
             return true;
         }
 

@@ -116,6 +116,15 @@ namespace Hearth.Voxels.Tests
                     if (people.Count > 4) Lives.OnDeath(em, people[4], "de febre");
                     ui.OpenVillageBook();
                 }),
+                ("quarta-marca-A.png", () =>
+                {
+                    Entity v = people[1];
+                    Marks.Give(em, v, VillagerMark.Veteran);
+                    Marks.Give(em, v, VillagerMark.Travelled);
+                    Marks.Give(em, v, VillagerMark.HungerHardened);
+                    Marks.Give(em, v, VillagerMark.Parent);
+                    ui.OpenFourthMark(v);
+                }),
             };
             foreach ((string file, Action setup) in steps)
             {
