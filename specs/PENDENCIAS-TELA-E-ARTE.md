@@ -38,7 +38,7 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 
 Escolhidas em 20/12 (a implementar): Emboscada B com a pilha de avisos, Mapa com grupos, Milícia B, Máquina de cerco, Luz, porta da ruína, zona de caça, lobo de guarda, moradores (doentes e por família), quarta marca, livro da vila, aba Estoque. Expedição: A ou B em aberto. Pranchas novas esperando reação: "Caminho por pontos" (mecânica nova pedida por ele) e "Avisos". Pedido à parte: rever a mecânica de animal de estimação.
 
-Ainda sem mockup: telas das specs não implementadas (cidade satélite, diplomacia, governo, pântano, vulcão, eventos, montanhas, floresta).
+Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidade e capital (carta, cidade A/B, lote, capital); Vizinhos e diplomacia (vila vizinha A/B, enviado, guerra); Governo e caminhos; Frio, pântano e floresta (Calor e Miasma na ficha, sobreposição de frio, bruxa, raiz, espírito); Druida, mago e dragão; Eventos e ameaças (evento, camada de ameaças do mapa). Nomes de poderes, preços da bruxa e números do dragão nessas pranchas são exemplos: valem as tabelas das specs.
 
 | Página do artefato | Versões | Recomendação |
 | --- | --- | --- |
