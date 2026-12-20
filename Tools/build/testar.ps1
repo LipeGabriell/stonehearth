@@ -110,6 +110,8 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.CampSheet'
         'GameDemoCapture.BannerLands'
         'GameDemoCapture.StuckPanel'
+        # Telas de defesa escolhidas em 20/12 (avisos, emboscada, posto, ataque, estandarte, milicia, maquina, derrota).
+        'GameDemoCapture.DefenseScreens'
     }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'

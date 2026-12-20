@@ -610,6 +610,29 @@ namespace Hearth.Voxels.Tests
             Colony.SetClock(restored.Em, new ColonyClock { FixedDeltaTime = TravelWorld.Dt, TimeScale = 1f });
         }
 
+        /// <summary>Emboscada B: a janela lista quem pode ir, do mais perto ao mais longe, com o tempo
+        /// de cada um; só os marcados partem, e quem ficou continua na lista.</summary>
+        [Test]
+        public void ChoosingWhoHelps_OnlyTheTickedGo_NearestFirst()
+        {
+            _w.Village();
+            VoxelReader reader = VoxelReader.Create(Em);
+            Assert.IsTrue(Nav.TryStandNear(ref reader, _w.Banner.xz + new int2(2, -3), _w.Banner.y, 4, out int3 near));
+            Assert.IsTrue(Nav.TryStandNear(ref reader, _w.Banner.xz + new int2(-14, 12), _w.Banner.y, 6, out int3 far));
+            Entity a = _w.Villager(near, Profession.Guard, 91), b = _w.Villager(far, Profession.Guard, 92);
+            int3 spot = _w.FarFeet;
+            List<Ambushes.HelpOption> options = Ambushes.HelpOptions(Em, spot);
+            int ia = options.FindIndex(o => o.Villager == a), ib = options.FindIndex(o => o.Villager == b);
+            Assert.IsTrue(ia >= 0 && ib >= 0, "both may go");
+            Assert.Greater(options[ia].Minutes, 0f, "a time to get there");
+            Assert.AreEqual(options[ia].Minutes <= options[ib].Minutes, ia < ib, "nearest first");
+            Assert.IsTrue(Ambushes.SendHelp(Em, spot, new List<Entity> { b }, out string why), why);
+            Assert.IsTrue(Em.HasComponent<AmbushHelp>(b), "the ticked one goes");
+            Assert.IsFalse(Em.HasComponent<AmbushHelp>(a), "the other stays");
+            options = Ambushes.HelpOptions(Em, spot);
+            Assert.IsTrue(options.Exists(o => o.Villager == a) && !options.Exists(o => o.Villager == b), "who stayed is still offered");
+        }
+
         /// <summary>Aceite 8: não existe mais RoadFight nem orc só desenhado.</summary>
         [Test]
         public void ThereIsNoRoadFight()

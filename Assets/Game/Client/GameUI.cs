@@ -966,16 +966,7 @@ namespace Hearth.Client
             _defeatShown = true;
             SetSpeed(0f);
             CloseWindow();
-            _pause.Clear();
-            _pause.style.display = DisplayStyle.Flex;
-            var card = Cozy.Panel(new VisualElement(), 24f);
-            card.style.width = 440;
-            card.style.alignItems = Align.Center;
-            card.Add(Cozy.Banner("A vila caiu", 26f));
-            card.Add(Cozy.Text("O chefe orc tomou o estandarte.", 16f, Cozy.Creme));
-            card.Add(Cozy.Text("Seu último salvamento foi preservado.", 14f, Cozy.Creme));
-            card.Add(Cozy.Button("Voltar ao menu", GameBootstrap.ReturnToMenu, Cozy.Honey, 16f));
-            _pause.Add(card);
+            ShowDefeatCard(); // Derrota A (GameUI.Derrota.cs)
         }
 
         void ShowPauseCard(bool help)
@@ -1257,6 +1248,7 @@ namespace Hearth.Client
             UpdateFieldTag();
             UpdateMarkerTag();
             UpdateCampSheet();
+            UpdateAlarmSheets();
             UpdateDraftHandles();
             UpdatePatrolMap();
             UpdateCaptiveBalloons();

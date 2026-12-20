@@ -507,6 +507,14 @@ namespace Hearth.Client
         /// <summary>The main menu: Continuar (the newest save), Jogar (the four worlds), Configurações, Sair.</summary>
         void ShowMainMenu()
         {
+            // Derrota A: "Carregar" voltou ao menu para abrir aquele save num mundo novo.
+            if (LoadOnStart != null)
+            {
+                string folder = LoadOnStart;
+                LoadOnStart = null;
+                StartCoroutine(LoadGame(folder));
+                return;
+            }
             SaveInfo? latest = SaveSlots.Latest(SaveSlots.Root);
             _ui.ShowMenu(latest.HasValue ? () => StartCoroutine(LoadGame(latest.Value.Folder)) : (System.Action)null,
                 ShowWorlds, () => _ui.ShowSettings(ShowMainMenu), Application.Quit);
@@ -636,6 +644,16 @@ namespace Hearth.Client
         /// Leave the current village for the main menu: the ECS world (voxels, villagers, all of
         /// it) is thrown away and a fresh one created, then the scene reloads.
         /// </summary>
+        /// <summary>Um save para abrir assim que o menu voltar (Derrota A), ou null.</summary>
+        public static string LoadOnStart;
+
+        /// <summary>Volta ao menu e abre este save (o mundo é refeito do zero antes).</summary>
+        public static void LoadFromGame(string folder)
+        {
+            LoadOnStart = folder;
+            ReturnToMenu();
+        }
+
         public static void ReturnToMenu()
         {
             Time.timeScale = 1f;

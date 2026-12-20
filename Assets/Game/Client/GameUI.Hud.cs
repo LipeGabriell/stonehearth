@@ -137,6 +137,7 @@ namespace Hearth.Client
             _clockDay.pickingMode = PickingMode.Ignore;
             clock.Add(_clockDay);
             column.Add(clock);
+            column.Add(BuildAvisos()); // Avisos A: a pilha dos avisos que pedem decisão
             // Under it (H2-5, Tempo C chosen on 19/12): the next three days in icons and the Secura.
             _forecast = HudPanel(Cozy.Row(0), 10f, 6f);
             _forecast.style.marginTop = 6;
@@ -928,12 +929,12 @@ namespace Hearth.Client
             if (tab != "") _windowTab = tab;
             else if (changed) _windowTab = kind switch { "cidade" => "Geral", "oficina" => "Receitas", "moradores" => "Lista", _ => "" };
             _window.style.display = DisplayStyle.Flex;
-            _window.style.width = kind switch { "postos" => 1400, "fundar" => 900, "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "maquina" => 460, "armazem" => 520, "cercado" => 820, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "escada" => 360, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, "acampamento" => 440, _ => 900 };
+            _window.style.width = kind switch { "postos" => 1400, "fundar" => 900, "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "maquina" => 460, "armazem" => 520, "cercado" => 820, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "escada" => 360, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, "acampamento" => 440, _ => AlarmWidth(kind) };
             // The sheet shows everything at once (no scrolling): it takes the screen's height.
             // The founding window sits on the left: the marker's spot shows beside it in the world.
             _window.style.left = kind == "obra" ? new Length(12) : kind == "fundar" ? new Length(40) : Length.Percent(50);
             // The orc camp's sheet stands beside the camp (UpdateCampSheet moves it there).
-            _window.style.translate = new Translate(Length.Percent(kind is "obra" or "fundar" or "acampamento" ? 0 : -50), 0);
+            _window.style.translate = new Translate(Length.Percent(kind is "obra" or "fundar" or "acampamento" || BesideWorld(kind) ? 0 : -50), 0);
             _window.style.top = kind == "ficha" ? 10 : 40;
             _window.style.maxHeight = kind == "ficha" ? 792 : Length.Percent(86);
             if (changed) Sounds.Ui("open", 0.35f);
@@ -974,6 +975,7 @@ namespace Hearth.Client
             _windowOverlay.Clear();
             _windowOverlay.pickingMode = PickingMode.Ignore;
             _windowTitle.parent?.Q(TitleChips)?.RemoveFromHierarchy(); // the pen's chips (EXTRA-1)
+            _windowTitle.parent.style.backgroundColor = Cozy.Musgo; // as janelas de alarme pintam de vermelho
             WindowIcon(_windowKind switch
             {
                 "moradores" => "icons/people",
@@ -1037,6 +1039,7 @@ namespace Hearth.Client
                     break;
                 case "postos": OutpostsWindow(); break;
                 case "acampamento": CampWindow(); break;
+                case "emboscada": case "posto-atacado": case "posto-tomado": case "seca": case "atacar": case "atacar-fora": case "milicia": AlarmWindow(); break;
                 case "fundar": FoundWindow(); break;
                 case "chao":
                     GroundItemWindow();
@@ -2196,6 +2199,7 @@ namespace Hearth.Client
         void RefreshHud()
         {
             RefreshClock();
+            RefreshAvisos();
             RefreshStuck();
             RefreshTutorial();
             RefreshEncounter();
@@ -2286,6 +2290,7 @@ namespace Hearth.Client
                 _forecastTimer = 1f;
                 WeatherSystem.Forecast(weather, time.Seconds, _forecastDays);
                 int droughtOn = WeatherSystem.ForecastDryness(weather, time.Seconds, _forecastDryness);
+                _droughtOn = droughtOn;
                 string days = string.Join("|", _forecastDays);
                 if (_forecastShown != days)
                 {

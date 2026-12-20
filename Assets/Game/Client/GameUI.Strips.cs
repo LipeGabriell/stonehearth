@@ -254,11 +254,14 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ defesa
 
-        /// <summary>H2-6: uma linha de milícia por assentamento: marcados, armados, sem arma, armas no
-        /// suporte por tipo, horas convocada, e Convocar ou Dispensar (apagado com o motivo).</summary>
+        /// <summary>H2-6: um botão de milícia por assentamento (marcados, armados), que abre a janela
+        /// Milícia B com cada pessoa, a marca e Convocar ou Dispensar.</summary>
         void MilitiaRows(VisualElement panel)
         {
             EntityManager em = Em;
+            var row = Cozy.Row(0);
+            row.style.flexWrap = Wrap.Wrap;
+            row.style.marginTop = 4;
             foreach (Entity place in Settlements.Ordered(em))
             {
                 if (!em.Exists(place)) continue;
@@ -266,36 +269,14 @@ namespace Hearth.Client
                 if (kind == SettlementKind.Ruin || kind == SettlementKind.Taken) continue;
                 Militia.Tally t = Militia.Count(em, place);
                 if (place != Settlements.Village(em) && t.Marked == 0 && !t.Called) continue;
-                var row = Cozy.Row(6);
-                row.style.alignItems = Align.Center;
-                row.style.marginTop = 4;
-                row.Add(Cozy.Text($"Milícia · {Settlements.Name(em, place)}", 12f, Cozy.Creme, bold: true));
-                row.Add(Cozy.Chip($"{t.Marked} marcados", Cozy.ChipKind.Plain));
-                if (t.Called)
-                {
-                    row.Add(Cozy.Chip($"{t.Armed} armados" + (t.Arming > 0 ? $" · {t.Arming} indo" : ""), Cozy.ChipKind.Good));
-                    if (t.Unarmed > 0) row.Add(Cozy.Chip($"{t.Unarmed} sem arma", Cozy.ChipKind.Bad));
-                    float hours = Militia.HoursCalled(em, place);
-                    row.Add(Cozy.Chip($"{hours.ToString("0.#", PtBr)} h convocada", hours >= MilitiaRules.VigilHours ? Cozy.ChipKind.Bad : Cozy.ChipKind.Info));
-                }
-                row.Add(Cozy.Chip($"{t.Spears} lanças · {t.Slings} fundas no suporte", Cozy.ChipKind.Plain));
                 Entity target = place;
-                if (t.Called)
-                    row.Add(Cozy.Button("Dispensar", () => { Militia.Dismiss(Em, target); OpenSubmenu("defesa"); }, Cozy.CreamDark, 12f));
-                else
-                {
-                    string why = Militia.CannotCall(em, place);
-                    Button call = Cozy.Button("Convocar milícia", () =>
-                    {
-                        if (!Militia.Call(Em, target, out string reason) && ToolController.Instance != null) ToolController.Instance.Message = "Não deu: " + reason + ".";
-                        OpenSubmenu("defesa");
-                    }, why == null ? Cozy.Terracotta : Cozy.CreamDark, 12f);
-                    call.SetEnabled(why == null);
-                    call.tooltip = why != null ? Capital(why) + "." : "Param o trabalho, pegam arma no suporte e vão ao ponto de reunião.";
-                    row.Add(call);
-                }
-                panel.Add(row);
+                Button b = Cozy.Btn($"Milícia · {Settlements.Name(em, place)} · {(t.Called ? $"{t.Armed} de {t.Marked}" : t.Marked.ToString())}", () => OpenMilitia(target),
+                    t.Called ? Cozy.BtnKind.Alarm : Cozy.BtnKind.Secondary, "icons/people", small: true);
+                b.style.marginRight = 6;
+                b.style.marginBottom = 4;
+                row.Add(b);
             }
+            panel.Add(row);
         }
 
         /// <summary>Defence, as Stonehearth's party bar: the alert, the stance, the rally point and
@@ -396,9 +377,6 @@ namespace Hearth.Client
             }
             if (chief && Banners.AtHome(em))
                 box.Add(Cozy.Txt($"Sozinho junto do estandarte, o chefe o toma em {Combat.BannerCaptureSeconds:0} s; alguém de pé a {Combat.CaptureReach:0} blocos segura a captura.", 12f, Cozy.Creme, wrap: true));
-            // H1-4: the meter, or where the banner is (the bar at the top of the screen waits for a mockup).
-            string bannerLine = Banners.Summary(em, time.Seconds);
-            if (bannerLine != null) box.Add(Cozy.Txt(bannerLine, 12f, Cozy.Creme, wrap: true));
             var actions = Cozy.Row(4);
             actions.style.flexWrap = Wrap.Wrap;
             actions.style.marginTop = 4;
@@ -424,6 +402,8 @@ namespace Hearth.Client
                     Rig?.MoveTo(new Vector3(camp.Location.x + 0.5f, y + 1f, camp.Location.y + 0.5f));
                     OpenCamp();
                 }, Cozy.CreamDark, 11f));
+                // Atacar A (ou, com o grupo fora, a ficha dele ao lado do acampamento).
+                actions.Add(Cozy.Button(CampAssaults.Out(em) ? "Ver o grupo" : "Atacar", () => OpenAttack(), Cozy.Terracotta, 11f));
             }
             List<Entity> captives = Defense.Captives(em);
             if (captives.Count > 0)
@@ -444,103 +424,10 @@ namespace Hearth.Client
                 }
             }
             if (actions.childCount > 0) box.Add(actions);
-            if (campKnown || CampAssaults.Out(em)) AttackLines(box, em, time.Seconds);
-            AmbushLines(box, em); // H2-3: emboscadas na estrada, com Mandar ajuda
-            if (Banners.Lost(em))
-            {
-                // H1-4: where the banner is, to go and see.
-                actions.Add(Cozy.Button("Ver estandarte", () =>
-                {
-                    BannerState now = Banners.Of(Em);
-                    float3 at = now.Place is BannerPlace.Ground or BannerPlace.Camp ? VillagerBody.Centre(now.Cell) : now.At;
-                    CloseSubmenu();
-                    Rig?.MoveTo(new Vector3(at.x, at.y + 1f, at.z));
-                }, Cozy.CreamDark, 11f));
-                if (actions.parent == null) box.Add(actions);
-            }
+            // A emboscada, o posto atacado e o estandarte estão na pilha de avisos (Avisos A).
             panel.Add(box);
 
             _submenu.Add(panel);
-        }
-
-        static readonly CampObjective[] AllObjectives = { CampObjective.FreeCaptives, CampObjective.Loot, CampObjective.BurnDepot, CampObjective.Totem, CampObjective.Banner };
-
-        /// <summary>The objectives offered: "Retomar o estandarte" only while the banner is at the camp (H1-4).</summary>
-        static List<CampObjective> Objectives(EntityManager em)
-        {
-            var list = new List<CampObjective>();
-            foreach (CampObjective o in AllObjectives)
-                if (o != CampObjective.Banner || Banners.AtTheCamp(em)) list.Add(o);
-            return list;
-        }
-
-        /// <summary>
-        /// The attack on the orc camp (H1-3), in lines of the defence strip until the camp's sheet
-        /// has its mockup: with no group out, a button for each objective (every fighter fit to go
-        /// goes) and who cannot go and why; with the group out, who is in it with their health, the
-        /// objective and how far its work is, another objective, and Recuar.
-        /// </summary>
-        void AttackLines(VisualElement box, EntityManager em, double now)
-        {
-            var row = Cozy.Row(4);
-            row.style.flexWrap = Wrap.Wrap;
-            row.style.marginTop = 4;
-            if (!CampAssaults.Has(em, out _, out CampAssault a))
-            {
-                string blocked = CampAssaults.Blocked(em);
-                foreach (CampObjective o in Objectives(em))
-                {
-                    CampObjective chosen = o;
-                    string why = blocked ?? CampAssaults.Unworkable(em, o) ?? (o == CampObjective.Totem ? CampAssaults.TotemBlock(em) : null);
-                    Button b = Cozy.Button($"Atacar: {CampAssaults.Name(o)}", () =>
-                    {
-                        if (!CampAssaults.Send(Em, CampAssaults.Ready(Em), chosen, out string no)) ToolController.Instance.Message = "Não deu: " + no + ".";
-                        OpenSubmenu("defesa");
-                    }, Cozy.Sage, 11f);
-                    // The totem may be chosen with the chief there (the group fights it first); the rest only when it can be done.
-                    b.SetEnabled(blocked == null && CampAssaults.Unworkable(em, o) == null);
-                    if (why != null) b.tooltip = Capital(why) + ".";
-                    row.Add(b);
-                }
-                box.Add(row);
-                var who = new List<string>();
-                foreach (var (v, why) in CampAssaults.Fighters(em))
-                    who.Add($"{em.GetComponentData<Villager>(v).Name}{(why == null ? "" : $" ({why})")}");
-                if (who.Count > 0) box.Add(Cozy.Txt("Lutadores: " + string.Join(", ", who) + ".", 11f, Cozy.Creme, wrap: true));
-                if (blocked != null) box.Add(Cozy.Txt(Capital(blocked) + ".", 11f, Cozy.Creme, wrap: true));
-                return;
-            }
-            var members = new List<string>();
-            foreach (Entity v in CampAssaults.Members(em))
-            {
-                string name = em.GetComponentData<Villager>(v).Name.ToString();
-                if (em.GetComponentData<Assaulting>(v).Freed) { members.Add($"{name} (solto)"); continue; }
-                float health = em.GetComponentData<VillagerNeeds>(v).Health;
-                members.Add(em.HasComponent<KnockedOut>(v) ? $"{name} (caído)" : $"{name} {health * 100f:0}%");
-            }
-            string phase = a.Phase == AssaultPhase.Going ? "a caminho" : a.Phase == AssaultPhase.Fighting ? "no acampamento" : a.Retreating ? "recuando" : "voltando";
-            string work = "";
-            if (CampAssaults.Seconds(a.Objective) > 0f && CampAssaults.Spot(em, a.Objective, out _)) work = $" · {CampAssaults.Progress(em, a.Objective) * 100f:0}%";
-            string block = a.Objective == CampObjective.Totem && a.Phase == AssaultPhase.Fighting ? CampAssaults.TotemBlock(em) : null;
-            box.Add(Cozy.Txt($"Ataque ao acampamento ({phase}): {CampAssaults.Name(a.Objective)}{work}{(block != null ? " · " + block : "")}.", 12f, Cozy.Creme, wrap: true));
-            box.Add(Cozy.Txt(string.Join(", ", members) + ".", 11f, Cozy.Creme, wrap: true));
-            if (a.Phase == AssaultPhase.Homeward) return;
-            foreach (CampObjective o in Objectives(em))
-            {
-                if (o == a.Objective) continue;
-                CampObjective chosen = o;
-                Button b = Cozy.Button($"Trocar: {CampAssaults.Name(o)}", () =>
-                {
-                    if (!CampAssaults.Choose(Em, chosen, out string no)) ToolController.Instance.Message = "Não deu: " + no + ".";
-                    OpenSubmenu("defesa");
-                }, Cozy.CreamDark, 11f);
-                string why = CampAssaults.Unworkable(em, o);
-                b.SetEnabled(why == null);
-                if (why != null) b.tooltip = Capital(why) + ".";
-                row.Add(b);
-            }
-            row.Add(Cozy.Button("Recuar", () => { CampAssaults.Retreat(Em); OpenSubmenu("defesa"); }, Cozy.Terracotta, 11f));
-            box.Add(row);
         }
     }
 }

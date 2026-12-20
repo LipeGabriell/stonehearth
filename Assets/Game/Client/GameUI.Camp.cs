@@ -153,11 +153,7 @@ namespace Hearth.Client
             toll.tooltip = gathering ? $"O bando se desfaz e o alerta cai {CampRules.AlertPerToll:0}" : "Só enquanto o bando se reúne";
             toll.style.marginRight = 8;
             actions.Add(toll);
-            Button attack = Cozy.Btn("Atacar", () =>
-            {
-                CloseWindow();
-                OpenSubmenu("defesa");
-            }, Cozy.BtnKind.Alarm, "icons/espadas", iconTint: Cozy.Creme);
+            Button attack = Cozy.Btn("Atacar", () => OpenAttack(), Cozy.BtnKind.Alarm, "icons/espadas", iconTint: Cozy.Creme);
             attack.tooltip = "Escolher quem vai e o objetivo";
             actions.Add(attack);
             body.Add(actions);

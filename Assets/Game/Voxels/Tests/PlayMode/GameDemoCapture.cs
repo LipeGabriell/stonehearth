@@ -444,6 +444,194 @@ namespace Hearth.Voxels.Tests
             yield return Capture("acampamento-A.png");
         }
 
+        /// <summary>
+        /// As telas de defesa escolhidas em 20/12 (specs/mockups/*.dc.html): os avisos que abrem
+        /// sozinhos (Posto atacado B, Posto tomado A, Atacar A com o estandarte), a pilha com o
+        /// estandarte (Avisos A, Estandarte Dias A), o medidor (Estandarte Medidor B), Emboscada B,
+        /// Atacar Fora A, Milícia B, Máquina A e B e, por último, Derrota A. O tempo fica parado.
+        /// </summary>
+        [UnityTest, Timeout(1200000)]
+        public IEnumerator DefenseScreens()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            CameraRig rig = Camera.main.GetComponent<CameraRig>();
+            DevControls.SetHour(10f);
+            Entity colony = Colony.Ensure(em);
+            Defense.SetRules(em, new DefenseRules { Difficulty = Difficulty.Normal });
+
+            // O acampamento, como na captura da ficha dele.
+            if (em.HasComponent<OrcCamp>(colony)) em.RemoveComponent<OrcCamp>(colony);
+            using (var q = em.CreateEntityQuery(typeof(CampStructure))) em.DestroyEntity(q);
+            using (var q = em.CreateEntityQuery(typeof(Raider))) em.DestroyEntity(q);
+            OrcCamp camp = OrcCamps.Founded(banner.xz + new int2(-40, 6), em.GetComponentData<WorldTime>(colony).Seconds);
+            camp.Warriors = 6;
+            em.AddComponentData(colony, camp);
+            for (int i = 0; i < 3000 && !em.GetComponentData<OrcCamp>(colony).Built; i++) yield return null;
+            Assert.IsTrue(em.GetComponentData<OrcCamp>(colony).Built, "the camp stands");
+            for (int i = 0; i < 30; i++) yield return null;
+
+            // O tempo para: nada mexe no que se arma a seguir.
+            ColonyClock clock = em.GetComponentData<ColonyClock>(colony);
+            clock.TimeScale = 0f;
+            em.SetComponentData(colony, clock);
+            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            camp = em.GetComponentData<OrcCamp>(colony);
+            camp.SeenAt = now - 3.2 * WorldTime.DayLength / 24.0;
+            camp.SeenWarriors = 6;
+            em.SetComponentData(colony, camp);
+
+            var people = new System.Collections.Generic.List<Entity>();
+            using (var q = em.CreateEntityQuery(typeof(Villager)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in all) people.Add(v);
+            Assert.GreaterOrEqual(people.Count, 4, "villagers");
+            // Três lutam (um ferido); os outros ficam para a milícia.
+            for (int i = 0; i < 3; i++)
+            {
+                Villager who = em.GetComponentData<Villager>(people[i]);
+                who.Profession = Profession.Guard;
+                em.SetComponentData(people[i], who);
+            }
+            VillagerNeeds hurt = em.GetComponentData<VillagerNeeds>(people[2]);
+            hurt.Health = 0.74f;
+            em.SetComponentData(people[2], hurt);
+
+            // Dois postos: um atacado (tomado em 40 s), outro tomado há dois dias.
+            Entity attacked = Outposts.FoundForTests(em, banner + new int3(170, 0, 0), new System.Collections.Generic.List<Entity> { people[people.Count - 1] });
+            Assert.AreNotEqual(Entity.Null, attacked);
+            Outposts.Rename(em, attacked, "Pedra Funda");
+            Entity taken = Outposts.FoundForTests(em, banner + new int3(0, 0, 170), new System.Collections.Generic.List<Entity>());
+            Assert.AreNotEqual(Entity.Null, taken);
+            Outposts.Rename(em, taken, "Pedra Mansa");
+            Outpost tp = em.GetComponentData<Outpost>(taken);
+            tp.Phase = OutpostPhase.Taken;
+            em.SetComponentData(taken, tp);
+            PostThreat tt = PostRaids.Threat(em, taken);
+            tt.TakenAt = now - 2.2 * WorldTime.DayLength;
+            PostRaids.SetThreat(em, taken, tt);
+            int3 attackedSite = em.GetComponentData<Outpost>(attacked).Site;
+            em.AddComponentData(colony, new PostBand { Site = attackedSite, Arrived = true, Start = 3 });
+            PostThreat at = PostRaids.Threat(em, attacked);
+            at.EmptySince = now - 20.0;
+            PostRaids.SetThreat(em, attacked, at);
+            // O estandarte com os orcs, faltando 3 dias.
+            BannerState bs = Banners.Of(em);
+            bs.Place = BannerPlace.Camp;
+            bs.Cell = Banners.CampSpot(em);
+            bs.Deadline = now + 3.0 * WorldTime.DayLength - 60.0;
+            Banners.Set(em, bs);
+
+            // Os avisos abrem sozinhos, um de cada vez: o posto atacado, o tomado, e o estandarte (Atacar A).
+            rig.JumpTo(new Vector3(banner.x, banner.y, banner.z));
+            rig.SetView(0f, 55f, 40f);
+            yield return new WaitForSecondsRealtime(1.2f);
+            foreach (string key in GameUI.Instance.AvisoKeys) Debug.Log($"[Avisos] {key}");
+            yield return Capture("posto-atacado-B.png");
+            GameUI.Instance.CloseWindow();
+            yield return new WaitForSecondsRealtime(1f);
+            yield return Capture("posto-tomado-A.png");
+            GameUI.Instance.CloseWindow();
+            yield return new WaitForSecondsRealtime(1f);
+            yield return Capture("atacar-A.png");
+            GameUI.Instance.CloseWindow();
+            yield return new WaitForSecondsRealtime(1f);
+            yield return Capture("avisos-A.png");
+
+            // Emboscada B: um encontro na estrada (sem lados: o que se vê é a escolha de quem vai).
+            Entity meeting = em.CreateEntity(typeof(TravelMeeting));
+            int3 road = banner + new int3(60, 0, 20);
+            em.SetComponentData(meeting, new TravelMeeting { Cell = road });
+            GameUI.Instance.OpenAmbush(road);
+            yield return new WaitForSecondsRealtime(0.6f);
+            yield return Capture("emboscada-B.png");
+            GameUI.Instance.CloseWindow();
+            em.DestroyEntity(meeting);
+
+            // Estandarte Medidor B: de volta ao lugar, sendo tomado (18 de 30 s).
+            bs = default;
+            bs.Capture = 18f;
+            Banners.Set(em, bs);
+            yield return new WaitForSecondsRealtime(1f);
+            yield return Capture("estandarte-medidor-B.png");
+            Banners.Set(em, default);
+
+            // Atacar Fora A: o grupo no acampamento, abrindo a jaula.
+            em.AddComponentData(colony, new CampAssault { Objective = CampObjective.BurnDepot, Phase = AssaultPhase.Fighting });
+            for (int i = 0; i < 3; i++) em.AddComponentData(people[i], new Assaulting { LastHealth = 1f });
+            KnockedOutForCapture(em, people[2]);
+            rig.JumpTo(new Vector3(camp.Center.x - 6f, camp.Center.y, camp.Center.z));
+            rig.SetView(0f, 55f, 34f);
+            for (int i = 0; i < 20; i++) yield return null;
+            GameUI.Instance.OpenAttack();
+            yield return new WaitForSecondsRealtime(0.6f);
+            yield return Capture("atacar-fora-A.png");
+            GameUI.Instance.CloseWindow();
+            em.RemoveComponent<CampAssault>(colony);
+            for (int i = 0; i < 3; i++) em.RemoveComponent<Assaulting>(people[i]);
+
+            // Milícia B: os que não lutam, marcados.
+            for (int i = 3; i < people.Count; i++) Militia.Mark(em, people[i], true, out _);
+            GameUI.Instance.OpenMilitia(Settlements.Village(em));
+            yield return new WaitForSecondsRealtime(0.6f);
+            yield return Capture("milicia-B.png");
+            GameUI.Instance.CloseWindow();
+
+            // Máquina A e B: uma balista em montagem e uma pronta (nível 2).
+            Entity building = Entity.Null, ready = Entity.Null;
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            for (int dx = 6; dx < 30 && (building == Entity.Null || ready == Entity.Null); dx += 3)
+            {
+                int2 c = banner.xz + new int2(dx, 8);
+                var feet = new int3(c.x, TerrainGenerator.SurfaceHeight(c.x, c.y, ctx) + 1, c.y);
+                bool done = building != Entity.Null;
+                if (MechanicsApi.TryPlace(em, PartKind.Ballista, feet, 0, out Entity e, built: done) != PlaceError.None) continue;
+                if (!done) building = e; else ready = e;
+            }
+            if (building != Entity.Null)
+            {
+                Hearth.Village.Engineers.Set(em, building, new EngineBuild { Progress = 0.45f });
+                int3 a = em.GetComponentData<Hearth.Voxels.Mechanics.MechanicalPart>(building).Anchor;
+                rig.JumpTo(new Vector3(a.x, a.y, a.z));
+                for (int i = 0; i < 10; i++) yield return null;
+                GameUI.Instance.OpenEngine(building);
+                yield return new WaitForSecondsRealtime(0.6f);
+                yield return Capture("maquina-A.png");
+                GameUI.Instance.CloseWindow();
+            }
+            if (ready != Entity.Null)
+            {
+                Hearth.Village.Engineers.Set(em, ready, new EngineBuild { Progress = 1f, MasterLevel = 2 });
+                EngineCrew crew = SiegeEngines.CrewOf(em, ready);
+                crew.Shooter = em.GetComponentData<Villager>(people[0]).Id;
+                SiegeEngines.SetCrew(em, ready, crew);
+                GameUI.Instance.OpenEngine(ready);
+                yield return new WaitForSecondsRealtime(0.6f);
+                yield return Capture("maquina-B.png");
+                GameUI.Instance.CloseWindow();
+            }
+
+            // Derrota A: por último (o jogo acaba).
+            Banners.Defeat(em, now, "O chefe orc tomou o estandarte.");
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return Capture("derrota-A.png");
+        }
+
+        static void KnockedOutForCapture(EntityManager em, Entity v)
+        {
+            VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
+            n.Health = 0.1f;
+            em.SetComponentData(v, n);
+        }
+
         /// <summary>BASE-4, Berço A (specs/mockups/Berco-A.png): the village's lands outlined, the
         /// rest darker, a spot chosen near their edge.</summary>
         [UnityTest, Timeout(600000)]

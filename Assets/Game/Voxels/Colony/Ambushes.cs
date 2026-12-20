@@ -372,6 +372,40 @@ namespace Hearth.Village
             return list;
         }
 
+        /// <summary>Um lutador que pode ir ajudar: de onde sai e em quantos minutos do jogo chega.</summary>
+        public struct HelpOption
+        {
+            public Entity Villager, From;
+            public float Minutes;
+        }
+
+        /// <summary>Quanto a estrada alonga o caminho em linha reta (para a estimativa de chegada).</summary>
+        public const float RouteStretch = 1.25f;
+
+        /// <summary>Minutos do jogo andando de um ponto a outro (a estimativa da janela).</summary>
+        public static float WalkMinutes(float3 from, float3 to) =>
+            math.distance(from.xz, to.xz) * RouteStretch / VillagerRules.WalkSpeed / (WorldTime.DayLength / 1440f);
+
+        /// <summary>
+        /// Escolher quem vai (Emboscada B): todos os lutadores livres, de qualquer assentamento, com
+        /// o lugar de onde saem e o tempo até o ponto, o mais perto primeiro. A janela marca quem vai
+        /// e manda só esses (SendHelp).
+        /// </summary>
+        public static List<HelpOption> HelpOptions(EntityManager em, int3 spot)
+        {
+            var list = new List<HelpOption>();
+            var map = new SettlementMap();
+            map.Refresh(em);
+            float3 at = VillagerBody.Centre(spot);
+            foreach (Entity v in Helpers(em, Entity.Null))
+            {
+                float3 p = em.GetComponentData<VillagerBody>(v).Position;
+                list.Add(new HelpOption { Villager = v, From = map.Of(p), Minutes = WalkMinutes(p, at) });
+            }
+            list.Sort((a, b) => a.Minutes.CompareTo(b.Minutes));
+            return list;
+        }
+
         /// <summary>
         /// Mandar ajuda: os lutadores escolhidos viajam até o ponto (BASE-2) e entram na luta ao
         /// chegar. Chegam quando chegarem; a luta não espera. Falso, e por quê, quando ninguém vai.
