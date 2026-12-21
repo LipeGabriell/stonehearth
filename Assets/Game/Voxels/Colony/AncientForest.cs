@@ -63,6 +63,8 @@ namespace Hearth.Village
         public const float DisarmSeconds = 5f;
         /// <summary>Pacto da guarda: assentamento a até tanto da borda da floresta.</summary>
         public const float GuardPactReach = 200f;
+        /// <summary>Orc a até tanto do assentamento defendido: o guardião do pacto ainda tem luta ali.</summary>
+        public const float GuardianFightReach = 60f;
         public const int WhiteDeerMin = 2, WhiteDeerMax = 4, BoarsMin = 4, BoarsMax = 7;
         public const float WhiteDeerHealth = 20f, WhiteDeerDefense = 0.5f;
         public const float BoarHealth = 28f, BoarAttack = 3f, BoarDefense = 1f, BoarReach = 4f;

@@ -518,6 +518,52 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(back, "o guardião que estava fora volta");
         }
 
+        [Test]
+        public void GuardPact_AlsoDefendsAnOutpostWithTheBandInIt()
+        {
+            using var f = new Forest("PactoPosto");
+            f.RunVillagers = false;
+            EntityManager em = f.Em;
+            Entity colony = Colony.Ensure(em);
+            f.Favor = 45;
+            Entity talker = em.CreateEntity(typeof(Villager));
+            AncientForests.Answer(em, talker, new SpiritOrder { Ask = SpiritAsk.PactGuard }, f.Now, out _);
+            Assert.IsTrue(AncientForests.Of(em).PactGuard);
+            // A vila longe (fora do alcance do pacto, sem aviso); o posto a 120 blocos da borda, com o bando nele.
+            em.AddComponentData(colony, new ColonyBanner { Cell = new int3(8, 40, 8) });
+            float2 site = default;
+            bool found = false;
+            for (int k = 0; k < 8 && !found; k++)
+            {
+                float a = k * math.PI / 4f;
+                float2 p = f.Map.Forest.Centre + new float2(math.cos(a), math.sin(a)) * (f.Map.Forest.Radius + 120f);
+                if (math.any(p < 24f) || math.any(p > Columns * 16 - 24)) continue;
+                TerrainColumn c = TerrainGenerator.Column((int)p.x, (int)p.y, f.Ctx);
+                if (c.HasWater || c.Rocky) continue;
+                site = p;
+                found = true;
+            }
+            Assert.IsTrue(found, "um lugar para o posto a 120 da borda");
+            Assume.That(math.distance(new float2(8f, 8f), f.Map.Forest.Centre) - f.Map.Forest.Radius > ForestRules.GuardPactReach, "a vila fora do alcance");
+            f.Load(site, 20);
+            int3 siteCell = f.Feet(site);
+            Entity post = em.CreateEntity(typeof(Outpost));
+            em.AddBuffer<OutpostCargo>(post);
+            em.SetComponentData(post, new Outpost { Site = siteCell, Gate = siteCell, CartCell = siteCell, Phase = OutpostPhase.Founded });
+            em.AddComponentData(colony, new PostBand { Site = siteCell, Start = 1, Arrived = true });
+            Entity orc = em.CreateEntity(typeof(Raider), typeof(PostRaider));
+            int3 orcFeet = f.Feet(site + new float2(5f, 0f));
+            em.SetComponentData(orc, new Raider { Kind = RaiderKind.Raider, State = RaiderState.Approach, Position = VillagerBody.Centre(orcFeet), Health = 10f, MaxHealth = 10f });
+            em.SetComponentData(orc, new PostRaider { Site = siteCell });
+            f.Tick(2);
+            ForestGuardian g = default;
+            foreach (ForestGuardian x in em.GetBuffer<ForestGuardian>(colony)) if (x.Away) g = x;
+            Assert.IsTrue(g.Away, "um guardião sai da floresta para o posto");
+            Assert.AreEqual(((float3)siteCell).xz, g.AwayAt.xz, "vai ao marco do posto");
+            for (int i = 0; i < 2400 && em.GetComponentData<Raider>(orc).Health >= 10f; i++) f.Tick();
+            Assert.Less(em.GetComponentData<Raider>(orc).Health, 10f, "o guardião luta no posto");
+        }
+
         // ------------------------------------------------------------------ 8 · lava (gancho de H4-6)
 
         [Test]

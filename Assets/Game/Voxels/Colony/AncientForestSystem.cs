@@ -313,8 +313,9 @@ namespace Hearth.Village
 
         // ------------------------------------------------------------------ pacto da guarda
 
-        /// <summary>Com aviso de ataque à vila a até 200 blocos da borda, um guardião viaja até lá e luta;
-        /// sem orcs, volta. Com o Favor abaixo de 40, termina a luta e volta.</summary>
+        /// <summary>Com aviso de ataque a um assentamento a até 200 blocos da borda (a vila, ou um posto
+        /// com o bando nele), um guardião viaja até lá e luta; sem orcs, volta. Com o Favor abaixo de 40,
+        /// termina a luta e volta.</summary>
         void Pact(EntityManager em, in WorldMap map, double now)
         {
             ForestState s = AncientForests.Of(em);
@@ -323,42 +324,60 @@ namespace Hearth.Village
             using var bq = em.CreateEntityQuery(typeof(ColonyBanner));
             if (bq.IsEmpty) return;
             float3 banner = bq.GetSingleton<ColonyBanner>().Cell;
-            float reach = math.distance(banner.xz, map.Forest.Centre) - map.Forest.Radius;
-            bool warned = em.HasComponent<RaidWarning>(colony) || Defense.RaidersAround(em);
-            bool raiders = RaidersNear(em, banner, 60f);
+            // O assentamento sob aviso mais perto da floresta: a vila primeiro, depois os postos atacados.
+            bool warned = false;
+            float3 target = banner;
+            float reach = float.MaxValue;
+            if (em.HasComponent<RaidWarning>(colony) || Defense.RaidersAround(em))
+            {
+                warned = true;
+                reach = math.distance(banner.xz, map.Forest.Centre) - map.Forest.Radius;
+            }
+            if (!warned || reach > ForestRules.GuardPactReach) // a vila vem antes
+                foreach (Entity post in Outposts.All(em))
+                {
+                    if (!PostRaids.UnderAttack(em, post)) continue;
+                    float3 site = em.GetComponentData<Outpost>(post).Site;
+                    float d = math.distance(site.xz, map.Forest.Centre) - map.Forest.Radius;
+                    if (d < reach) { reach = d; target = site; warned = true; }
+                }
             bool wanted = s.PactGuard && s.Favor >= ForestRules.PactFrom && warned && reach <= ForestRules.GuardPactReach;
             DynamicBuffer<ForestGuardian> guards = em.GetBuffer<ForestGuardian>(colony);
             int away = -1;
             for (int i = 0; i < guards.Length; i++) if (guards[i].Alive && guards[i].Away) away = i;
-            float travel = math.max(0f, reach) / ForestRules.GuardianSpeed;
             if (away < 0 && wanted)
             {
+                float travel = math.max(0f, reach) / ForestRules.GuardianSpeed;
                 for (int i = 0; i < guards.Length; i++)
                 {
                     if (!guards[i].Alive) continue;
                     ForestGuardian g = guards[i];
                     g.Away = true;
                     g.Returning = false;
-                    g.AwayAt = banner;
+                    g.AwayAt = target;
                     g.Arrives = now + travel;
                     guards[i] = g;
                     RemoveBody(em, g.Id, ref g);
                     guards = em.GetBuffer<ForestGuardian>(colony);
                     guards[i] = g;
-                    ColonyLog.Post(em, "Pacto da guarda: um guardião da floresta vem defender a vila.", MessageKind.Goal, (int3)banner);
+                    bool village = target.Equals(banner);
+                    ColonyLog.Post(em, village ? "Pacto da guarda: um guardião da floresta vem defender a vila."
+                        : "Pacto da guarda: um guardião da floresta vai defender o posto.", MessageKind.Goal, (int3)target);
                     return;
                 }
                 return;
             }
             if (away < 0) return;
             ForestGuardian a = guards[away];
+            float3 at = a.AwayAt;
+            bool raiders = RaidersNear(em, at, ForestRules.GuardianFightReach);
             if (!a.Returning && now >= a.Arrives && !raiders && (!warned || !s.PactGuard || s.Favor < ForestRules.PactFrom))
             {
                 // Acabou a luta (ou o pacto, ou o Favor caiu): volta para a floresta.
                 RemoveBody(em, a.Id, ref a);
                 guards = em.GetBuffer<ForestGuardian>(colony);
                 a.Returning = true;
-                a.Arrives = now + travel;
+                a.Arrives = now + math.max(0f, math.distance(at.xz, map.Forest.Centre) - map.Forest.Radius) / ForestRules.GuardianSpeed;
                 guards[away] = a;
                 ColonyLog.Post(em, "O guardião volta para a floresta ancestral.", MessageKind.Work);
             }
@@ -369,12 +388,15 @@ namespace Hearth.Village
             }
         }
 
+        /// <summary>Os orcs contra quem o guardião do pacto luta: os que atacam a vila e o bando no posto.</summary>
+        static bool Foe(EntityManager em, Entity r) => !Defense.AwayFromTheVillage(em, r) || em.HasComponent<PostRaider>(r);
+
         static bool RaidersNear(EntityManager em, float3 at, float reach)
         {
             using var q = em.CreateEntityQuery(typeof(Raider));
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity r in all)
-                if (!Defense.AwayFromTheVillage(em, r) && em.GetComponentData<Raider>(r).Health > 0f
+                if (Foe(em, r) && em.GetComponentData<Raider>(r).Health > 0f
                     && math.distance(em.GetComponentData<Raider>(r).Position, at) <= reach) return true;
             return false;
         }
@@ -727,7 +749,7 @@ namespace Hearth.Village
             float bestD = 40f;
             foreach (Entity r in all)
             {
-                if (Defense.AwayFromTheVillage(em, r)) continue;
+                if (!Foe(em, r)) continue;
                 Raider raider = em.GetComponentData<Raider>(r);
                 if (raider.Health <= 0f) continue;
                 float d = math.distance(raider.Position, c.Position);

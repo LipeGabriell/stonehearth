@@ -468,15 +468,19 @@ namespace Hearth.Voxels.Construction
         public const int Count = (int)Last + 1;
         // Slot 1 is reserved for planks in legacy saves.
         // H4-5: a numeração tem buracos (faixas reservadas por frente): só conta o que o enum declara.
-        static readonly bool[] s_declared = BuildDeclared();
-        static bool[] BuildDeclared()
+        // A tabela fica numa classe à parte para o ItemCatalog continuar sem estado gerenciado (Burst).
+        static class Declared
         {
-            var declared = new bool[Count];
-            foreach (Item i in System.Enum.GetValues(typeof(Item)))
-                if ((int)i >= 0 && (int)i < Count) declared[(int)i] = true;
-            return declared;
+            internal static readonly bool[] Table = Build();
+            static bool[] Build()
+            {
+                var declared = new bool[Count];
+                foreach (Item i in System.Enum.GetValues(typeof(Item)))
+                    if ((int)i >= 0 && (int)i < Count) declared[(int)i] = true;
+                return declared;
+            }
         }
-        public static bool IsDefined(Item item) => (int)item >= 0 && (int)item < Count && (int)item != 1 && s_declared[(int)item];
+        public static bool IsDefined(Item item) => (int)item >= 0 && (int)item < Count && (int)item != 1 && Declared.Table[(int)item];
 
         /// <summary>An item a switch has no case for: reported (tests fail on it), never silent.</summary>
         static T Missing<T>(Item item, T fallback, string what)
