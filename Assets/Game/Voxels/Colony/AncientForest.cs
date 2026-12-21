@@ -663,6 +663,7 @@ namespace Hearth.Village
                     Set(em, s);
                     return intro + $" Pacto dos galhos firmado: uma oferenda a cada 3 dias; {ForestRules.PactBranches} galhos por dia no círculo.";
                 case SpiritAsk.Druid:
+                    if (s.DruidId != 0) return intro + " Recusa: a floresta já tem um Druida."; // antes do Favor: é o que vale
                     if (s.Favor < ForestRules.DruidFrom) return intro + $" Recusa: um Druida pede Favor {ForestRules.DruidFrom}.";
                     string why = CannotAsk(em, SpiritAsk.Druid, v);
                     if (why != null) return intro + $" Recusa: {why}.";

@@ -331,6 +331,7 @@ namespace Hearth.Voxels.Tests
         public void NoSlingerTrade_AndTheMilitiaGoesThroughASave_AndHaulersStockTheRack()
         {
             Assert.AreEqual(20, Professions.Count); // H4-6: o Mago de Fogo no fim
+            Assert.AreEqual(20, Professions.Count); // H4-5: o Druida depois do Alquimista
             for (int p = 0; p < Professions.Count; p++) Assert.AreNotEqual("Fundeiro", Professions.Name((Profession)p));
             Assert.AreEqual(Profession.Weaver, Recipes.All[Recipes.Making(Item.Sling)].Profession, "a funda segue do tecelão");
             Assert.AreEqual(Profession.Carpenter, Recipes.All[Recipes.Making(Item.MilitiaSpear)].Profession);

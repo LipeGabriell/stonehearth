@@ -675,6 +675,10 @@ namespace Hearth.Voxels.Tests
             VillagerBody body = em.GetComponentData<VillagerBody>(v);
             body.Position = VillagerBody.Centre(feet);
             em.SetComponentData(v, body);
+            // (o carregamento roda o sistema uns segundos com ele ainda na floresta: parte daqui)
+            d = em.GetComponentData<Druid>(v);
+            d.Vigor = 40f;
+            em.SetComponentData(v, d);
             Druids.Tick(em, v, 1f, false);
             Assert.AreEqual(40f, em.GetComponentData<Druid>(v).Vigor, 1e-3f, "fora, não refaz");
 
