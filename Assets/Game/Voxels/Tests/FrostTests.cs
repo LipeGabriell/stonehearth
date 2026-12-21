@@ -380,5 +380,94 @@ namespace Hearth.Voxels.Tests
                 Assert.AreEqual(t0 + FrostRules.TentFireDays * WorldTime.DayLength, fires[0].Until, 1e-3);
             }
         }
+
+        // ------------------------------------------------------------------ bordas e telas
+
+        [Test]
+        public void LakeIce_CutOverWater_ClosesAgainAfterFiveWinterDays_OnlyWinterCounts_AndItIsSaved()
+        {
+            string json;
+            var cell = new int3(40, Floor + 1, 28);
+            using (var hall = new Hall("Gelo de lago"))
+            {
+                EntityManager em = hall.Em;
+                VoxelWorldBootstrap.RequestEdit(em, cell - new int3(0, 1, 0), BlockIds.Water);
+                VoxelWorldBootstrap.RequestEdit(em, cell, BlockIds.Ice);
+                VoxelWorldBootstrap.RequestEdit(em, new int3(20, Floor + 1, 28), BlockIds.Ice); // gelo sobre rocha: paredão
+                VoxelWorldBootstrap.RequestEdit(em, new int3(20, Floor, 28), BlockIds.Stone);
+                hall.Tick();
+                VoxelReader w = VoxelReader.Create(em);
+                Assert.IsTrue(LakeIce.OverWater(ref w, cell), "gelo sobre água: de lago");
+                Assert.IsFalse(LakeIce.OverWater(ref w, new int3(20, Floor + 1, 28)), "gelo sobre rocha: não se refaz");
+                // O salão do teste não tem gerador (bioma): a célula entra como o corte a guardaria.
+                VoxelWorldBootstrap.RequestEdit(em, cell, BlockIds.Air);
+                hall.Tick();
+                LakeIce.Buffer(em).Add(new CutLakeIce { Cell = cell });
+                w = VoxelReader.Create(em);
+                LakeIce.Tick(em, ref w, winter: false, hours: 500f);
+                Assert.AreEqual(0f, LakeIce.Buffer(em)[0].WinterHours, "fora do inverno não conta");
+                LakeIce.Tick(em, ref w, winter: true, hours: LakeIceRules.RegrowDays * 24f - 1f);
+                hall.Tick();
+                Assert.AreEqual(BlockIds.Air, VoxelReader.Create(em).Block(cell), "ainda aberto");
+                json = JsonUtility.ToJson(GameSave.Capture(em));
+            }
+            using var after = new Hall("Gelo de lago depois do save");
+            EntityManager r = after.Em;
+            GameSave.RestoreColony(r, JsonUtility.FromJson<GameSave.ColonyDto>(json));
+            Assert.AreEqual(1, LakeIce.Buffer(r).Length, "o corte guardado");
+            Assert.AreEqual(LakeIceRules.RegrowDays * 24f - 1f, LakeIce.Buffer(r)[0].WinterHours, 1e-3f);
+            VoxelReader rw = VoxelReader.Create(r);
+            LakeIce.Tick(r, ref rw, winter: true, hours: 1f);
+            after.Tick();
+            Assert.AreEqual(BlockIds.Ice, VoxelReader.Create(r).Block(cell), "com 5 dias de inverno o gelo se fecha");
+            Assert.AreEqual(0, LakeIce.Buffer(r).Length);
+        }
+
+        [Test]
+        public void TheAltitudeGarden_CanGrowSnowflowers_AndKeepsItInTheSave()
+        {
+            using var hall = new Hall("Horto de flor-da-neve");
+            EntityManager em = hall.Em;
+            Entity colony = Colony.Ensure(em);
+            DynamicBuffer<RegionalSite> sites = em.HasBuffer<RegionalSite>(colony) ? em.GetBuffer<RegionalSite>(colony) : em.AddBuffer<RegionalSite>(colony);
+            sites.Add(new RegionalSite { Chamber = new int2(1, 1), Highland = true, Cultivated = true, Snowflower = true, Bed = new int3(30, Floor, 24) });
+            sites.Add(new RegionalSite { Chamber = new int2(2, 2), Highland = true, Cultivated = true, Bed = new int3(31, Floor, 24) });
+            sites.Add(new RegionalSite { Chamber = new int2(3, 3), Cultivated = true, Bed = new int3(32, Floor, 24) });
+            Assert.AreEqual(BlockIds.Snowflower, RegionalDiscovery.CropOf(sites[0]));
+            Assert.AreEqual(BlockIds.BerryBush, RegionalDiscovery.CropOf(sites[1]), "o horto de ervas");
+            Assert.AreEqual(BlockIds.Mushroom, RegionalDiscovery.CropOf(sites[2]), "a caverna");
+            string json = JsonUtility.ToJson(new SitesBox { sites = RegionalDiscovery.Capture(em, colony) });
+            em.GetBuffer<RegionalSite>(colony).Clear();
+            RegionalDiscovery.Restore(em, colony, JsonUtility.FromJson<SitesBox>(json).sites);
+            Assert.IsTrue(em.GetBuffer<RegionalSite>(colony)[0].Snowflower, "volta do save com a flor-da-neve");
+            Assert.IsFalse(em.GetBuffer<RegionalSite>(colony)[1].Snowflower);
+        }
+
+        [System.Serializable]
+        class SitesBox { public RegionalDiscovery.SiteDto[] sites; }
+
+        [Test]
+        public void TheStuckPanel_SaysHowManyAreFreezing_InEachPlace()
+        {
+            using var hall = new Hall("Gelando no painel");
+            EntityManager em = hall.Em;
+            Entity a = hall.Villager(new int3(30, Floor, 24));
+            Entity b = hall.Villager(new int3(32, Floor, 24));
+            Entity c = hall.Villager(new int3(34, Floor, 24));
+            hall.Tick(2);
+            foreach (Entity v in new[] { a, b, c })
+            {
+                Warmth w = hall.WarmthOf(v);
+                w.Value = v == c ? 60f : 10f;
+                w.Since = hall.Now;
+                em.SetComponentData(v, w);
+            }
+            var stuck = new Bottlenecks();
+            stuck.Refresh(em, force: true);
+            Bottleneck line = stuck.Lines.Find(l => l.Kind == BottleneckKind.Freezing);
+            Assert.AreEqual("2 gelando", line.Title, "os dois abaixo de 25; o de 60 não");
+            Assert.AreEqual(Settlements.Village(em), line.Place);
+            Assert.IsTrue(line.Grave);
+        }
     }
 }

@@ -22,6 +22,8 @@ namespace Hearth.Village
         PastureEnding,
         /// <summary>H3-1: uma cidade que não está ligada à capital.</summary>
         CityUnlinked,
+        /// <summary>H4-3: gente gelando (Calor abaixo de 25) num lugar.</summary>
+        Freezing,
     }
 
     /// <summary>One line of the panel: what is stuck, where, and what a click on it goes to.</summary>
@@ -338,6 +340,26 @@ namespace Hearth.Village
                     Kind = BottleneckKind.CityUnlinked, Place = place, Target = post, Grave = true,
                     Title = "Cidade desligada: " + why, Detail = Outposts.Name(em, post),
                     Spot = p.Site, HasSpot = true, Key = "cidade:" + post.Index,
+                });
+            }
+
+            // H4-3: "[N] gelando em [lugar]" (Calor abaixo de 25, e a hipotermia).
+            foreach (Entity place in places)
+            {
+                int n = 0;
+                Entity first = Entity.Null;
+                foreach (Entity v in people[place])
+                {
+                    if (!em.HasComponent<Warmth>(v) || Frost.Band(em.GetComponentData<Warmth>(v).Value) < WarmthBand.Freezing) continue;
+                    if (n++ == 0) first = v;
+                }
+                if (n == 0) continue;
+                string name = Settlements.Name(em, place);
+                Lines.Add(new Bottleneck
+                {
+                    Kind = BottleneckKind.Freezing, Place = place, Grave = true, Target = first,
+                    Title = $"{n} gelando", Detail = name, Key = Key("gelando", place),
+                    Spot = em.GetComponentData<VillagerBody>(first).Feet, HasSpot = true,
                 });
             }
 

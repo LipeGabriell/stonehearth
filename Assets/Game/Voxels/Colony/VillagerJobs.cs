@@ -3702,6 +3702,7 @@ namespace Hearth.Village
                     BuildCredit.Save(em, dug);
                 }
                 if (drop.HasValue && count > 0) StockpileOps.Drop(em, drop.Value, count, em.GetComponentData<VillagerBody>(v).Feet);
+                LakeIce.NoteCut(em, ref _w, task.Target, before); // H4-3: o gelo de lago se refaz no inverno
                 Deeds.Add(em, v, DeedKind.Mined);
                 GainExperience(v);
             }

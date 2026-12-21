@@ -416,6 +416,9 @@ namespace Hearth.Village
     {
         [System.Serializable] public class TentDto { public int x, y, z; public double fireUntil; }
         public List<TentDto> tents = new List<TentDto>();
+        /// <summary>O gelo de lago cortado que espera o inverno para se refazer.</summary>
+        [System.Serializable] public class CutIceDto { public int x, y, z; public float winterHours; }
+        public List<CutIceDto> cutIce = new List<CutIceDto>();
 
         public static FrostSave Capture(EntityManager em)
         {
@@ -427,6 +430,10 @@ namespace Hearth.Village
                 int3 a = em.GetComponentData<MechanicalPart>(e).Anchor;
                 save.tents.Add(new TentDto { x = a.x, y = a.y, z = a.z, fireUntil = em.GetComponentData<TentFire>(e).Until });
             }
+            Entity colony = Colony.Ensure(em);
+            if (em.HasBuffer<CutLakeIce>(colony))
+                foreach (CutLakeIce c in em.GetBuffer<CutLakeIce>(colony))
+                    save.cutIce.Add(new CutIceDto { x = c.Cell.x, y = c.Cell.y, z = c.Cell.z, winterHours = c.WinterHours });
             return save;
         }
 
@@ -435,6 +442,10 @@ namespace Hearth.Village
         {
             Frost.ForgetGroups();
             if (save == null) return;
+            DynamicBuffer<CutLakeIce> cuts = LakeIce.Buffer(em);
+            cuts.Clear();
+            if (save.cutIce != null)
+                foreach (CutIceDto c in save.cutIce) cuts.Add(new CutLakeIce { Cell = new int3(c.x, c.y, c.z), WinterHours = c.winterHours });
             using var q = em.CreateEntityQuery(typeof(MechanicalPart));
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (TentDto t in save.tents)

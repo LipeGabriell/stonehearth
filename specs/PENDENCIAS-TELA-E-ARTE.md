@@ -55,9 +55,10 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 | H4-3 frio | Sobreposição de frio (como a de luz) | Não existe |
 | H4-3 frio | Nevasca na previsão, com o dia | O ícone ❄❄ e o nome "nevasca" na previsão; aviso no diário até 24 h antes |
 | H4-3 frio | Janela do grupo em viagem: roupa de cada um, tenda, aviso de rota mais fria que a roupa | Só o status "parado pela nevasca" / "na tenda, esperando a nevasca passar" |
-| H4-3 frio | Gargalo "[N] gelando em [lugar]" (H3-5) | Aviso no diário quando alguém começa a gelar e na hipotermia |
+| H4-3 frio | Gargalo "[N] gelando em [lugar]" (H3-5) | Linha "N gelando · [lugar]" na aba Travando (21/12), com o ícone do casaco como provisório; e o aviso no diário quando alguém começa a gelar e na hipotermia |
 | H4-3 frio | Cursor da ordem com "frio 2, sem roupa" | Não existe |
 | H4-3 troll | "Deixar oferenda" | Botão provisório na ficha do aldeão, depois de o troll ser visto (`SheetOffering`) |
+| H4-3 horto | Escolher ervas ou flor-da-neve no horto de altitude | Um segundo botão "Iniciar horto · 2 flores-da-neve" na janela de descobertas (`GameUI.Discovery.cs`) |
 | H2-5 doença | Filtro "doentes" na lista de moradores | Nada |
 | H2-5 rebanho | Priorizar o tratamento de um cercado | Nada |
 | BASE-2 viagem | Marcador do grupo em viagem no mapa | Nada; na ficha, chip "Em viagem" |
@@ -211,7 +212,7 @@ Tamanho, modelos e pose aprovados nas folhas `Captures/Arte/carrocas.png` e `Cap
 | H4-3 criaturas | Urso-gigante (pelo claro, dormir e levantar) | O urso em escala 1,6, sem pelo claro |
 | H4-3 criaturas | Troll (sentado, avisar, andar, atirar pedra, golpe, comer, cair) | Blocos de pedra cinza (tronco, cabeça, braços), mais baixo sentado e alto de pé (`Client/MassifRenderSystem.cs`) |
 | H4-3 criaturas | Elemental de gelo (vagar, golpe, desfazer-se) | Cinco cubos azuis acesos girando e flutuando |
-| H4-3 efeitos | Nevasca em cubinhos, respiração visível | A neve de sempre (sem a névoa só nas áreas frias); a respiração: um cubinho branco saindo da cabeça de quem está com Calor abaixo de 50 |
+| H4-3 efeitos | Nevasca em cubinhos, respiração visível, vista reduzida (a névoa de tempo fechado) só nas áreas frias | Nada no céu: na subida de 21/12 a nevasca deixou de cair como a neve, porque `DayNight.cs` é da frente do céu (a linha pronta é `snowing = kind == WeatherKind.Snow \|\| kind == WeatherKind.Blizzard`); a respiração: um cubinho branco saindo da cabeça de quem está com Calor abaixo de 50 |
 | H4-3 itens | Pele grossa, casaco, tenda, gelo, cristal glacial, flor-da-neve, pele de urso-gigante, caixa de gelo, câmara fria, elixir de calor, tapete de pele | Silhuetas existentes recoloridas (bolsa, bandeira, minério, folha, bloco, coração) |
 
 ## Para olhar com calma

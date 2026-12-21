@@ -398,6 +398,8 @@ namespace Hearth.Village
                     _posts.Add(($"{MassifCreatureRules.TrollWarning}: {em.GetComponentData<Villager>(v).Name} entrou no território dele.", v, true));
                 }
                 VillagerTask task = em.GetComponentData<VillagerTask>(v);
+                // Quem leva a oferenda à mesa não é atacado no caminho (leitura assumida: ele vem dar de comer).
+                if (task.Kind == TaskKind.Offering) { if (troll.Target == id) troll.Target = 0; visitors[k] = t; continue; }
                 bool mining = task.Kind == TaskKind.Mine && Massif.InTerritory(s, task.Target);
                 if (troll.Target == 0 && (mining || now - t.Since > MassifCreatureRules.TrollPatience))
                 {

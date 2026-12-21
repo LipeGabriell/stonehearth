@@ -250,7 +250,7 @@ namespace Hearth.Voxels.Tests
             Entity v = peak.Villager(new int3(30, Floor, 24));
             Assert.IsTrue(global::Hearth.Village.Massif.OrderOffering(em, v, out string why), why);
             for (int i = 0; i < 1200 && !global::Hearth.Village.Massif.OfferingHolds(global::Hearth.Village.Massif.State(em), peak.Now); i++) { peak.Rest(v); peak.Tick(); }
-            Assert.IsTrue(global::Hearth.Village.Massif.OfferingHolds(global::Hearth.Village.Massif.State(em), peak.Now), "deixou a oferenda");
+            Assert.IsTrue(global::Hearth.Village.Massif.OfferingHolds(global::Hearth.Village.Massif.State(em), peak.Now), $"deixou a oferenda (tarefa {em.GetComponentData<VillagerTask>(v).Kind}, passo {em.GetComponentData<VillagerTask>(v).Step}, {em.GetComponentData<VillagerStatus>(v).Text}, caído {em.HasComponent<KnockedOut>(v)})");
             Assert.LessOrEqual(peak.InStock(Item.Bread), 2, "10 pães foram");
         }
 
