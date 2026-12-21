@@ -1360,6 +1360,13 @@ namespace Hearth.Village
             if (!stopped) t.Progress = cart ? AdvanceCart(g, t.Progress, dt) : Advance(em.GetBuffer<TravelStep>(g), t.Progress, t.Speed * dt);
             int lead = (int)t.Progress;
             if (lead != before && t.Faction == TravelFaction.Village) Tread(g, before, lead); // a trilha pisada (H2-2)
+            if (lead != before && RivalTurnsBack(g, ref t, lead, config))
+            {
+                // H3-2: a patrulha de uma vila rival manda de volta quem entra na área de interesse dela.
+                em.SetComponentData(g, t);
+                Place(g, t);
+                return;
+            }
 
             if (lead >= t.Arrive)
             {
@@ -1773,6 +1780,8 @@ namespace Hearth.Village
             {
                 t.Asleep = true;
                 t.MealUntil = 0;
+                // H3-2: perto de uma vila amiga, dorme lá, como em cama (1 moeda por pessoa).
+                if (Lodging(g, t, people)) foreach (Entity v in people) if (em.HasBuffer<Thought>(v)) Thoughts.Add(em, v, ThoughtKind.SleptInBed, now);
             }
             foreach (Entity v in people)
             {
@@ -1782,6 +1791,18 @@ namespace Hearth.Village
                 em.SetComponentData(v, body);
             }
             if (t.Asleep || now < t.MealUntil || food >= eat) return;
+            if (Lodging(g, t, people))
+            {
+                // H3-2: perto de uma vila amiga, come lá, sem gastar provisão.
+                foreach (Entity v in people)
+                {
+                    VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
+                    n.Food = 1f;
+                    em.SetComponentData(v, n);
+                }
+                t.MealUntil = now + TravelRules.MealSeconds;
+                return;
+            }
             if (Share(people)) t.MealUntil = now + TravelRules.MealSeconds;
         }
 

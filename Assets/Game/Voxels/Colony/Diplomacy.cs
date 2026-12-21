@@ -561,6 +561,43 @@ namespace Hearth.Village
         public static float TreatyDays(in TownDiplomacy d, double now) => d.TreatySince > 0 ? (float)((now - d.TreatySince) / WorldTime.DayLength) : 0f;
         public static float AllianceDays(in TownDiplomacy d) => d.Temper == Temperament.Cautious ? DiplomacyRules.CautiousTreatyDays : DiplomacyRules.AllianceTreatyDays;
 
+        /// <summary>H3-2: um ponto na área de interesse de uma vila rival ou inimiga (a patrulha dela manda de volta).</summary>
+        public static bool RivalLand(EntityManager em, int2 xz, out string name)
+        {
+            name = null;
+            using var q = em.CreateEntityQuery(typeof(Town), typeof(TownDiplomacy));
+            if (q.IsEmpty) return false;
+            using var towns = q.ToComponentDataArray<Town>(Allocator.Temp);
+            using var dips = q.ToComponentDataArray<TownDiplomacy>(Allocator.Temp);
+            for (int i = 0; i < towns.Length; i++)
+            {
+                if (!towns[i].Known || dips[i].Destroyed || (!dips[i].Enemy && towns[i].Relation >= DiplomacyRules.RivalsBelow)) continue;
+                if (!Land.InInterest(towns[i], xz)) continue;
+                name = towns[i].Name.ToString();
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>H3-2: uma vila amiga (0,35 ou mais, aberta) a até 30 blocos, que hospeda os viajantes do jogador.</summary>
+        public static bool Lodges(EntityManager em, int2 xz, out Entity town)
+        {
+            town = Entity.Null;
+            using var q = em.CreateEntityQuery(typeof(Town), typeof(TownDiplomacy));
+            if (q.IsEmpty) return false;
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in all)
+            {
+                Town t = em.GetComponentData<Town>(e);
+                TownDiplomacy d = em.GetComponentData<TownDiplomacy>(e);
+                if (!t.Known || d.Enemy || d.Destroyed || t.Relation < DiplomacyRules.FriendsFrom) continue;
+                if (math.distance((float2)xz, (float2)t.Location) > DiplomacyRules.LodgingReach) continue;
+                town = e;
+                return true;
+            }
+            return false;
+        }
+
         /// <summary>Quantas vilas são aliadas agora.</summary>
         public static int Allies(EntityManager em)
         {
@@ -646,6 +683,10 @@ namespace Hearth.Village
                 if (math.distance(at.xz, (float2)em.GetComponentData<Settlement>(s).Centre.xz) <= DiplomacyRules.EnvoyKilledReach) ours = true;
             if (ours) Change(em, f.Town, -DiplomacyRules.EnvoyKilled);
         }
+
+        /// <summary>O valor de um presente: o do item; a relíquia vale 200 de presente (H4-1), a joia o dela.</summary>
+        public static int GiftValue(Item item, int count) =>
+            item == Item.Relic ? CaveRules.RelicGift * count : (int)math.round(ItemCatalog.Value(item) * count);
 
         /// <summary>Quanto um presente de tantas moedas de valor soma: 0,01 a cada 10, até 0,15; orgulhoso ×2, ganancioso ×0,5.</summary>
         public static float GiftGain(int value, Temperament temper)

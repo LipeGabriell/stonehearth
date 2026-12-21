@@ -431,16 +431,23 @@ namespace Hearth.Village
                 All = new[] { ComponentType.ReadOnly<Raider>() },
                 None = new[] { ComponentType.ReadOnly<OrcPatrol>(), ComponentType.ReadOnly<OnJourney>(), ComponentType.ReadOnly<AtCamp>(),
                     ComponentType.ReadOnly<OrcScout>(), ComponentType.ReadOnly<PostRaider>(), ComponentType.ReadOnly<OrcGarrison>(),
-                    ComponentType.ReadOnly<RoadBand>() }, // H2-3: nem o bando de estrada
+                    ComponentType.ReadOnly<RoadBand>(), // H2-3: nem o bando de estrada
+                    ComponentType.ReadOnly<TownRaider>() }, // H3-2: nem o bando contra uma vila vizinha
             });
-            return !q.IsEmpty;
+            if (q.IsEmpty) return false;
+            // H3-2: nem os soldados de guarda na vila inimiga deles.
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in all)
+                if (!em.HasComponent<NeighbourSoldier>(e) || !em.GetComponentData<NeighbourSoldier>(e).AtHome) return true;
+            return false;
         }
 
         /// <summary>An orc that is no raid on the village: a patrol, the scout, one on the road, one at the camp.</summary>
         public static bool AwayFromTheVillage(EntityManager em, Entity orc) =>
             em.HasComponent<OrcPatrol>(orc) || em.HasComponent<OrcScout>(orc) || em.HasComponent<OnJourney>(orc) || em.HasComponent<AtCamp>(orc)
             || em.HasComponent<PostRaider>(orc) || em.HasComponent<OrcGarrison>(orc)
-            || em.HasComponent<RoadBand>(orc); // H2-3: o bando de estrada
+            || em.HasComponent<RoadBand>(orc) // H2-3: o bando de estrada
+            || em.HasComponent<TownRaider>(orc) || (em.HasComponent<NeighbourSoldier>(orc) && em.GetComponentData<NeighbourSoldier>(orc).AtHome); // H3-2
 
         /// <summary>O ponto de reunião de um assentamento: o da vila (o marcado, ou o estandarte); o
         /// de um posto é o marco dele (H2-4, BASE-3).</summary>

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Hearth.Voxels;
+using Hearth.Voxels.Construction;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -102,6 +103,43 @@ namespace Hearth.Village
             if (t.Errand != TravelErrand.Embassy || t.Homeward) return false;
             Envoys.EmissaryArrived(EntityManager, g, now);
             TurnBack(g, ref t, "a vila", config);
+            return true;
+        }
+
+        /// <summary>
+        /// H3-2: um grupo da vila (ou a carroça) que entra na área de interesse de uma vila rival ou
+        /// inimiga é mandado de volta pela patrulha dela, ali na borda. O emissário e o socorro passam.
+        /// </summary>
+        bool RivalTurnsBack(Entity g, ref TravelGroup t, int lead, in VoxelWorldConfig config)
+        {
+            if (t.Faction != TravelFaction.Village || t.Homeward || t.Errand is TravelErrand.Embassy or TravelErrand.Rescue) return false;
+            EntityManager em = EntityManager;
+            DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
+            if (lead < 0 || lead >= route.Length || !Diplomacy.RivalLand(em, route[lead].Cell.xz, out string town)) return false;
+            bool cart = em.HasComponent<TravelCart>(g);
+            ColonyLog.Post(em, $"A patrulha de {town} mandou de volta {(cart ? "a carroça" : "o grupo")}: terra de rivais.", MessageKind.Danger, route[lead].Cell);
+            TurnBack(g, ref t, "a vila", config);
+            return true;
+        }
+
+        /// <summary>
+        /// H3-2, hospedagem: um grupo da vila a até 30 blocos de uma vila amiga (0,35 ou mais) come e
+        /// dorme lá, pagando 1 moeda por pessoa por parada; sem moedas, vale a regra da estrada.
+        /// </summary>
+        bool Lodging(Entity g, in TravelGroup t, List<Entity> people)
+        {
+            if (t.Faction != TravelFaction.Village) return false;
+            EntityManager em = EntityManager;
+            DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
+            if (route.Length == 0) return false;
+            int3 at = route[math.clamp((int)t.Progress, 0, route.Length - 1)].Cell;
+            if (!Diplomacy.Lodges(em, at.xz, out Entity town)) return false;
+            Entity colony = Colony.Ensure(em);
+            Treasury money = em.GetComponentData<Treasury>(colony);
+            int cost = DiplomacyRules.LodgingCoins * people.Count;
+            if (money.Coins < cost) return false;
+            money.Coins -= cost;
+            em.SetComponentData(colony, money);
             return true;
         }
 

@@ -664,13 +664,7 @@ namespace Hearth.Client
                 double daysLeft = (t.TreatyDue - Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Seconds) / WorldTime.DayLength;
                 deals.Add(Line("Tratado de comércio", $"próximo pedido em {System.Math.Max(0, daysLeft):0.0} d", Cozy.Broto));
             }
-            else if (Trade.CanSignTreaty(t))
-            {
-                Button sign = Cozy.Button("Assinar tratado de comércio", () => { Trade.SignTreaty(Em, town); RenderWindow(); }, Cozy.Sage, 11f);
-                sign.tooltip = "Preços 10% melhores e mercadores mais vezes; em troca, atender um pedido da cidade por semana.";
-                sign.style.marginTop = 4;
-                deals.Add(sign);
-            }
+            // H3-2: o tratado é proposto por emissário (Propostas, GameUI.Diplomacy.cs).
             if (t.Visitor.Active)
             {
                 // H2-3: a caravana é um grupo (mercador e guardas); em encontro, mandar ajuda.
@@ -762,8 +756,10 @@ namespace Hearth.Client
                     cell.style.paddingTop = cell.style.paddingBottom = 4;
                     cell.Add(Cozy.ItemIcon(it, 24f));
                     cell.Add(Cozy.Txt($"{ItemCatalog.Name(it)} ({stock.Get(it)})", 10f, Cozy.Creme));
+                    int maker = Residents.ArtisanOf(em, town, it); // H3-2: quem fez
+                    if (maker >= 0) cell.Add(Cozy.Txt($"{em.GetBuffer<TownResident>(town)[maker].Name} · {Residents.RoleName(em.GetBuffer<TownResident>(town)[maker])}", 9f, Cozy.CremeSuave));
                     int quantity = 1;
-                    int buyPrice = Trade.BuyPrice(em, t, it);
+                    int buyPrice = Trade.BuyPrice(em, town, t, it); // H3-2: com o desconto do artesão amigo
                     int sellPrice = Trade.SellPrice(em, t, it);
                     int coins = em.GetComponentData<Treasury>(Colony.Ensure(em)).Coins;
                     var count = new TypeBox("1", 3);
@@ -794,6 +790,7 @@ namespace Hearth.Client
                 market.Add(grid);
                 into.Add(market);
             }
+            DiplomacyDetail(town, into); // H3-2
         }
     }
 }

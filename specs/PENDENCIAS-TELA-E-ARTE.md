@@ -89,7 +89,7 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 | H4-1 cavernas | Ficha do aldeão: vela (quanto resta) e o estado "No escuro" | Só o pensamento "No escuro" (−5) na lista de pensamentos; a vela não aparece |
 | H4-1 cavernas | Confirmação ao marcar a porta de uma ruína ("Algo guarda este lugar") | Uma linha de perigo no diário ao marcar; não pede confirmação |
 | H4-1 e H3-5 | Camada de recursos do mapa: bocas, salões achados, fendas, ninhos de pé, ruínas abertas e fechadas | Nada (os dados estão em `DeepHallState`: achado, fenda achada, ruína achada, ninho, aberta) |
-| H4-1 relíquia | Vender (120) e dar de presente a um vizinho (200) | Vende pelo valor 120 no comércio de hoje; o presente espera H3-2 |
+| H4-1 relíquia | Vender (120) e dar de presente a um vizinho (200) | Vende pelo valor 120 no comércio de hoje; de presente (H3-2) vale 200, pela carroça, um botão na ficha da vila quando há relíquia (ou joia) no estoque |
 | H4-1 lente | Montar a lente numa balista (+25% de alcance) | A lente é feita (engenheiro), mas não se monta: falta a ordem de montar; número em `DeepKnowledge.LensReach` |
 | H4-1 sino | O vigia tocar o sino no aviso de ataque (milícia armada 30% mais rápido) | O sino se faz e se põe; o efeito espera a milícia (H2-6): `DeepKnowledge.BellRings` e `BellMusterFactor` |
 | H4-2 alquimia | Painel de alquimia: as sete poções com o efeito numa linha, doses em estoque, regra de uso e reserva | No cartão de cada receita de poção (janela de ofícios): o efeito numa linha, a regra (botão que gira entre as possíveis) e "Guardar" com − e + |
@@ -110,6 +110,12 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 | H3-1 lote | Zona Lote: cursor com a planta fantasma e o motivo de recusa (mockup Lote-A, sem escolha) | PROVISÓRIO (`ToolController.HoldLot`): a planta escolhida na ficha da cidade vai para o cursor; o contorno de cada cômodo verde ou vermelho no chão, os lotes que existem em mel, e "Aqui não: motivo" na linha de mensagem; R gira; clique marca. Não há planta fantasma em blocos (só o contorno) |
 | H3-1 capital | Painel da vila com o nome "Capital" e a parcela de pontos de cada cidade (mockup Capital-A, sem escolha) | PROVISÓRIO: no painel "Postos avançados" da janela Cidade, um chip "Capital" e um chip por cidade ligada com os pontos que dá; o título da vila no topo não muda. No mapa, a cidade aparece como "C" (o posto, "P") |
 | H3-1 gargalos | Linha "cidade desligada" (H3-5) | Na aba Travando, "Cidade desligada: motivo", grave, no lugar da cidade; o clique leva a câmera ao marco |
+| H3-2 vizinho | Ficha da vila vizinha redesenhada: chefe com retrato, barra de relação com as faixas e o que cada uma abre, tratado e aliança, queixa, rixa, propostas com "quem leva" (mockups Vizinho-A e Vizinho-B, sem escolha) | PROVISÓRIO (`GameUI.Diplomacy.cs`, chamado no fim da ficha de hoje): seções "Chefe e relação" (chefe · temperamento e o efeito, relação com a faixa e "Abre"), "Em aberto" (tratado, aliança, queixa com o estado, rixa, guerra, orcs a caminho, nosso estandarte guardado lá, enviado), "Propostas" (quem leva com botão que passa ao próximo adulto livre; uma linha por proposta com o que dá ou o motivo da recusa; presente de 30 e de 100 moedas de valor por carroça, com o ganho; mandar socorro), "Moradores conhecidos" (uma linha por morador: ofício, nível, item, amizade, compras). O botão "Assinar tratado" saiu (tratado por emissário). Sem retrato do chefe |
+| H3-2 proposta | Janela da proposta do enviado: o pedido, as respostas e o que cada uma custa e dá (mockup Proposta-A, sem escolha) | PROVISÓRIO: aviso com pausa no diário quando ele chega ao estandarte (clicar leva a ele); as respostas com custo e efeito no quadro do enviado (clicando nele) e na ficha da vila ("Enviado · queixa de terra", o prazo em horas) |
+| H3-2 guerra | Confirmação de guerra e tela de guerra (mockup Guerra-A, sem escolha) | PROVISÓRIO: no quadro de quem é de uma vila rival, "Atacar"; o primeiro clique troca o botão por "Isto é guerra com [vila], e não tem volta. Confirmar"; na ficha da vila inimiga, "Atacar [vila] · lutadores livres". A ordem de ataque marca o alvo (`WarTarget`), mas a gente da vila só luta com os soldados (invasores), não com o guarda à vista |
+| H3-2 comércio | Rosto e nome de quem fez cada item à venda | Nome e ofício embaixo do item na grade do comerciante (sem rosto) |
+| H3-2 mapa | Área de interesse de cada vila e a relação pela cor (mapa da H3-5) | Nada |
+| H3-2 avisos | Enviado chegando; socorro (pausa); queixa; rixa; aliança rompida | Linhas do diário (com pausa: enviado no estandarte, bando de guerra, orcs chegando à vila vizinha); aliança rompida só pela linha do tratado desfeito |
 
 ## Arte aprovada pelo Felipe em 19/12, a ligar no jogo
 
@@ -185,6 +191,11 @@ Tamanho, modelos e pose aprovados nas folhas `Captures/Arte/carrocas.png` e `Cap
 | H3-1 cidade | Estandarte de cidade (maior que o marco, menor que o da capital) | O marco do posto, igual ao de um posto |
 | H3-1 cidade | Cofre de imposto na carroça | Nada à vista (o número na ficha da cidade) |
 | H3-1 cidade | Pose de despacho (sentado à mesa escrevendo) | O prefeito fica de pé, virado para a mesa, sem pose própria |
+| H3-2 vizinhos | Moradores à vista com a roupa do ofício nas cores da vila | Aldeão comum com o rosto do morador e a roupa do ofício de hoje, sem as cores da vila |
+| H3-2 vizinhos | Enviado (roupa própria, bastão ou faixa) | Aldeão comum (rosto do morador), sem roupa própria |
+| H3-2 vizinhos | Chefe (retrato na ficha) | Só o nome |
+| H3-2 guerra | Soldado vizinho (guarda nas cores da vila) | Desenhado como orc (é um invasor do `RaidSystem` com a marca da vila): é o mais provisório da especificação |
+| H3-2 guerra | Ruína de vila arrasada | As casas ficam de pé, vazias |
 
 ## Para olhar com calma
 

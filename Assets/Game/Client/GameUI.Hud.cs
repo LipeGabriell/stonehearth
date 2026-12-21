@@ -2355,6 +2355,7 @@ namespace Hearth.Client
             nameTab.style.marginTop = -22;
             nameTab.style.marginBottom = 4;
             info.Add(nameTab);
+            if (villager.IsTrader && DiplomacyUnitFrame(v, info)) { _unitFrame.Add(info); return; } // H3-2: gente de uma vila vizinha
             if (villager.IsTrader)
             {
                 info.Add(Cozy.Text("Comerciante de passagem", 12f, Cozy.InkSoft));

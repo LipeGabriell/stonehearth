@@ -163,7 +163,7 @@ namespace Hearth.Village
             foreach (Entity e in towns)
             {
                 Town t = em.GetComponentData<Town>(e);
-                if (!t.Known) continue;
+                if (!t.Known || Diplomacy.Enemy(em, e)) continue; // H3-2: inimiga fica em −1
                 t.Relation = math.min(1f, t.Relation + gain);
                 em.SetComponentData(e, t);
                 told++;

@@ -91,7 +91,7 @@ namespace Hearth.Village
             return true;
         }
 
-        internal static Entity Spawn(EntityManager em, Entity town, string name, int3 at, Profession profession, uint look, bool guard, int who = 0)
+        public static Entity Spawn(EntityManager em, Entity town, string name, int3 at, Profession profession, uint look, bool guard, int who = 0)
         {
             Entity v = ColonySetup.SpawnVillager(em, name, at, profession, look, trader: true);
             em.SetComponentData(v, new VillagerNeeds { Food = 1f, Energy = 1f, Mood = 1f, Health = 1f });

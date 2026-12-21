@@ -33,6 +33,8 @@ $Cases = switch ($Grupo) {
     }
     'h2' {
         'TownTests'
+        # H3-2: vizinhos com moradores e diplomacia.
+        'DiplomacyTests'
         'OutpostTests'
         'GameSaveTests'
         'SocietyTests'

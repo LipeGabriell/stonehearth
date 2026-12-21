@@ -21,7 +21,7 @@ namespace Hearth.Voxels.Tests
             Assert.LessOrEqual(Trade.BuyPrice(friends, Item.Log), Trade.BuyPrice(cold, Item.Log));
             Assert.GreaterOrEqual(Trade.SellPrice(friends, Item.Bread), Trade.SellPrice(cold, Item.Bread));
             var foes = cold;
-            foes.Relation = -1f;
+            foes.Relation = -0.4f; // H3-2: abaixo de −0,5 são rivais
             Assert.Greater(Trade.VisitInterval(foes), Trade.VisitInterval(cold));
             Assert.AreEqual("amigos", Trade.Mood(friends));
             Assert.AreEqual("desconfiados", Trade.Mood(foes));

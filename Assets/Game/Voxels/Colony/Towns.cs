@@ -419,7 +419,7 @@ namespace Hearth.Village
                 Diplomacy.Set(em, town, d);
                 if (given > 0)
                 {
-                    int value = (int)math.round(ItemCatalog.Value(giftItem) * given);
+                    int value = Diplomacy.GiftValue(giftItem, given);
                     Diplomacy.Gift(em, town, value);
                     ColonyLog.Post(em, $"{t.Name} recebeu o presente: {ItemCatalog.CountName(giftItem, given)}.", MessageKind.Trade);
                 }
