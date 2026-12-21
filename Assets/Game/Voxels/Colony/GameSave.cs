@@ -160,7 +160,12 @@ namespace Hearth.Village
         [Serializable] public class CampStructureDto { public int kind, slot, level, facing; public V3 cell; public float health, work; public bool burnt; }
         [Serializable] public class ImmigrantDto { public bool active; public string name; public double until; public uint look; public int trait; public string fromTown; public int person; }
         /// <summary>A town's trader who comes back (older saves have none: two are made up on load).</summary>
-        [Serializable] public class TraderDto { public string name; public uint look; public int trait, visits; public float friendship; public bool asked; }
+        [Serializable] public class TraderDto
+        {
+            public string name; public uint look; public int trait, visits; public float friendship; public bool asked;
+            /// <summary>H3-2: o morador conhecido (papel, ofício, item, casa, nível, compras, morto até).</summary>
+            public int role, profession, makes, house, level, bought, boughtVisit; public double levelAt, goneUntil;
+        }
         [Serializable] public class LogDto { public string text; public double time; public int kind; public bool hasAt; public V3 at; public int who; }
         [Serializable] public class OrderDto { public int recipe, mode, amount, made, sequence, settlement; public bool automatic, finished, paused, urgent; }
         [Serializable] public class TownDto
@@ -306,6 +311,8 @@ namespace Hearth.Village
             public Ambushes.AmbushSave ambush = new Ambushes.AmbushSave();
             /// <summary>H3-1: a história de cada posto (idade, entregas, fundadores), as cidades e os lotes.</summary>
             public Cities.CitiesSave cities = new Cities.CitiesSave();
+            /// <summary>H3-2: chefe, guerra, aliança, queixa, rixa, enviados e emissários, bandos, ruínas.</summary>
+            public DiplomacySave diplomacy = new DiplomacySave();
         }
 
         public static string Folder => Path.Combine(Application.persistentDataPath, "aconchego");
@@ -414,6 +421,7 @@ namespace Hearth.Village
             dto.cities = Cities.Capture(em); // H3-1
             dto.postRaids = PostRaids.Capture(em, All(em, typeof(Raider)));
             dto.h26 = H26Save.Capture(em);
+            dto.diplomacy = DiplomacySave.Capture(em, All(em, typeof(Raider))); // H3-2
             using (var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState)))
             {
                 if (!stateQuery.IsEmpty)
@@ -752,11 +760,13 @@ namespace Hearth.Village
                 });
                 if (em.HasBuffer<OutpostRoad>(e))
                     foreach (var step in em.GetBuffer<OutpostRoad>(e)) dto.towns[dto.towns.Count-1].road.Add(step);
-                if (em.HasBuffer<TownTrader>(e))
-                    foreach (TownTrader tr in em.GetBuffer<TownTrader>(e))
+                if (em.HasBuffer<TownResident>(e))
+                    foreach (TownResident tr in em.GetBuffer<TownResident>(e))
                         dto.towns[dto.towns.Count - 1].traders.Add(new TraderDto
                         {
                             name = tr.Name.ToString(), look = tr.Look, trait = (int)tr.Trait, visits = tr.Visits, friendship = tr.Friendship, asked = tr.Asked,
+                            role = (int)tr.Role, profession = (int)tr.Profession, makes = (int)tr.Makes, house = tr.House, level = tr.Level, levelAt = tr.LevelAt,
+                            bought = tr.Bought, boughtVisit = tr.BoughtVisit, goneUntil = tr.GoneUntil,
                         });
             }
             MarketExchange.Ensure(em);
@@ -1393,15 +1403,17 @@ namespace Hearth.Village
                 town.LastTravel = dto.time;
                 town.RoadProgress = math.clamp(t.progress,0,math.max(0,road.Length-1));
                 em.SetComponentData(e,town);
-                DynamicBuffer<TownTrader> traders = em.AddBuffer<TownTrader>(e);
+                DynamicBuffer<TownResident> traders = em.AddBuffer<TownResident>(e);
                 if (t.traders != null)
                     foreach (TraderDto tr in t.traders)
                     {
-                        var person = new TownTrader { Look = tr.look, Trait = (Trait)tr.trait, Visits = tr.visits, Friendship = tr.friendship, Asked = tr.asked };
+                        var person = new TownResident { Look = tr.look, Trait = (Trait)tr.trait, Visits = tr.visits, Friendship = tr.friendship, Asked = tr.asked,
+                            Role = (ResidentRole)tr.role, Profession = (Profession)tr.profession, Makes = (Item)tr.makes, House = tr.house, Level = tr.level, LevelAt = tr.levelAt,
+                            Bought = tr.bought, BoughtVisit = tr.boughtVisit, GoneUntil = tr.goneUntil };
                         person.Name.CopyFromTruncated(tr.name ?? "");
                         traders.Add(person);
                     }
-                TownTrader.Ensure(em, e);
+                TownResident.Ensure(em, e);
             }
             Carts.Restore(em, dto.carts);
             RoadWorks.Restore(em, dto.roadWorks);
@@ -1417,6 +1429,7 @@ namespace Hearth.Village
             Banners.Restore(em, dto.bannerState);
             PostRaids.Restore(em, dto.postRaids, raiders);
             H26Save.Restore(em, dto.h26); // H2-6: depois dos moradores, das peças e dos grupos de viagem
+            DiplomacySave.Restore(em, dto.diplomacy, raiders); // H3-2: depois das vilas, dos moradores e dos grupos
         }
         static List<RaiderDto> RaidersOf(EntityManager em)
         {

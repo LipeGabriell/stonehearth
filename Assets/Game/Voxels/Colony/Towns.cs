@@ -66,60 +66,13 @@ namespace Hearth.Village
         public bool Far;
     }
 
-    /// <summary>
-    /// A trader who works for a town and comes back, visit after visit: kept as data on the town,
-    /// made a villager only while visiting. Deals with them build a friendship of their own; a
-    /// good friend may one day ask to live in the village (once).
-    /// </summary>
-    [InternalBufferCapacity(2)]
-    public struct TownTrader : IBufferElementData
-    {
-        public FixedString32Bytes Name;
-        public uint Look;
-        public Trait Trait;
-        public int Visits;
-        /// <summary>0..1, from the deals made with them.</summary>
-        public float Friendship;
-        /// <summary>Already asked to move to the village.</summary>
-        public bool Asked;
-
-        public const float AskFrom = 0.6f;
-        public const int AskAfterVisits = 3;
-
-        public static TownTrader Roll(ref Random random)
-        {
-            var t = new TownTrader { Look = random.NextUInt(), Trait = (Trait)random.NextInt(1, Traits.Count) };
-            t.Name.CopyFromTruncated(ColonySetup.RandomName(ref random));
-            return t;
-        }
-
-        /// <summary>A trader for a town that has none (a new town, or one from an older save).
-        /// A second one joins after the first has come a few times.</summary>
-        public static void Ensure(EntityManager em, Entity town)
-        {
-            if (!em.HasBuffer<TownTrader>(town)) em.AddBuffer<TownTrader>(town);
-            DynamicBuffer<TownTrader> traders = em.GetBuffer<TownTrader>(town);
-            if (traders.Length > 0) return;
-            var random = new Random(math.max(1u, math.hash(em.GetComponentData<Town>(town).Location)));
-            traders.Add(Roll(ref random));
-        }
-
-        public const int SecondJoinsAfter = 3;
-
-        /// <summary>Who visits next: whoever has come the least.</summary>
-        public static int Next(DynamicBuffer<TownTrader> traders)
-        {
-            int best = 0;
-            for (int i = 1; i < traders.Length; i++) if (traders[i].Visits < traders[best].Visits) best = i;
-            return best;
-        }
-    }
+    // H3-2: o comerciante de uma vila é um dos moradores conhecidos dela (TownResident, Diplomacy.cs).
 
     /// <summary>On a visiting trader: where it came from and when it leaves.</summary>
     public struct TraderVisit : IComponentData
     {
         public Entity Town;
-        /// <summary>Which of the town's traders it is (TownTrader index).</summary>
+        /// <summary>Which of the town's traders it is (TownResident index).</summary>
         public int Person;
         public double LeaveAt;
         public bool Arrived;
@@ -190,10 +143,12 @@ namespace Hearth.Village
         public static float VisitInterval(in Town t) => math.lerp(2.2f, 0.9f, math.saturate((t.Relation + 1f) * 0.5f)) * (t.Treaty ? 0.75f : 1f);
 
         /// <summary>How the neighbours feel about the village, in words.</summary>
-        public static string Mood(in Town t) => t.Relation < -0.2f ? "desconfiados" : t.Relation < 0.35f ? "cordiais" : "amigos";
+        public static string Mood(in Town t) => t.Relation < DiplomacyRules.RivalsBelow ? "rivais" : t.Relation < -0.2f ? "desconfiados" : t.Relation < 0.35f ? "cordiais" : "amigos";
 
         /// <summary>A request that ran out with no answer.</summary>
         public const float UnansweredRequest = 0.08f;
+        /// <summary>Um pedido atendido (a regra de antes).</summary>
+        public const float Answered = 0.15f;
 
         /// <summary>Friendship from which a town will sign a trade treaty.</summary>
         public const float TreatyFrom = 0.6f;
@@ -258,21 +213,62 @@ namespace Hearth.Village
                    && !em.GetComponentData<TraderVisit>(t.Trader).Leaving;
         }
 
+        /// <summary>H3-2: o preço de um item com o desconto do artesão amigo (10% com amizade 0,6).</summary>
+        public static int BuyPrice(EntityManager em, Entity town, in Town t, Item item) =>
+            math.max(1, (int)math.round(BuyPrice(em, t, item) * Residents.PriceFactor(em, town, item)));
+
+        /// <summary>A visita do mercador que está aqui (um número por visita), ou 0.</summary>
+        public static int VisitId(EntityManager em, Entity town)
+        {
+            Town t = em.GetComponentData<Town>(town);
+            if (t.Trader == Entity.Null || !em.Exists(t.Trader) || !em.HasComponent<TraderVisit>(t.Trader) || !em.HasBuffer<TownResident>(town)) return 0;
+            int who = em.GetComponentData<TraderVisit>(t.Trader).Person;
+            DynamicBuffer<TownResident> list = em.GetBuffer<TownResident>(town, true);
+            return who < 0 || who >= list.Length ? 0 : (who + 1) * 1000 + list[who].Visits;
+        }
+
+        /// <summary>
+        /// H3-2: um negócio com o mascate soma +0,02 de relação uma vez por visita; durante uma rixa,
+        /// negociar com uma vila custa −0,05 com a outra, também uma vez por visita.
+        /// </summary>
+        static void Dealt(EntityManager em, Entity town)
+        {
+            int visit = VisitId(em, town);
+            TownDiplomacy d = Diplomacy.Of(em, town);
+            if (visit != 0 && d.TradeVisitCounted == visit) return;
+            d.TradeVisitCounted = visit;
+            Diplomacy.Set(em, town, d);
+            Diplomacy.Change(em, town, DiplomacyRules.TradeVisit);
+            Feuds.Dealt(em, town);
+        }
+
         /// <summary>Buy from a present trader: coins go, the goods are left at the banner for haulers.</summary>
         public static bool Buy(EntityManager em, Entity town, Item item, int count)
         {
             if (!TraderPresent(em, town)) return false;
+            if (Residents.OffTrade(em, town, item)) return false; // H3-2: o artesão dele morreu; o aprendiz ainda não assumiu
             Town t = em.GetComponentData<Town>(town);
             Entity colony = Colony.Ensure(em);
             Treasury money = em.GetComponentData<Treasury>(colony);
-            int cost = BuyPrice(em, t, item) * count;
+            int cost = BuyPrice(em, town, t, item) * count;
             if (money.Coins < cost) return false;
             money.Coins -= cost;
             em.SetComponentData(colony, money);
             StockpileOps.Drop(em, item, count, em.GetComponentData<ColonyBanner>(colony).Cell);
-            t.Relation = math.min(1f, t.Relation + 0.01f * count * TownStances.RelationGain(em));
+            // H3-2: a faixa de qualidade vem do nível de quem fez (móveis).
+            int maker = Residents.ArtisanOf(em, town, item);
+            if (maker >= 0 && Qualities.Applies(item))
+            {
+                TownResident r = em.GetBuffer<TownResident>(town, true)[maker];
+                var roll = new Random(math.max(1u, math.hash(new uint3(r.Look, (uint)r.Bought, (uint)count))));
+                DynamicBuffer<FineGoods> fine = FineStock.Of(em);
+                for (int n = 0; n < count; n++) FineStock.Add(fine, item, Qualities.Roll(Residents.QualityLevel(r), roll.NextFloat()));
+            }
+            t = em.GetComponentData<Town>(town);
             t.Prosperity += 0.02f * count;
             em.SetComponentData(town, t);
+            Residents.Bought(em, town, item, count, VisitId(em, town));
+            Dealt(em, town);
             Befriend(em, town, count);
             return true;
         }
@@ -281,11 +277,11 @@ namespace Hearth.Village
         static void Befriend(EntityManager em, Entity town, int count)
         {
             Town t = em.GetComponentData<Town>(town);
-            if (t.Trader == Entity.Null || !em.Exists(t.Trader) || !em.HasComponent<TraderVisit>(t.Trader) || !em.HasBuffer<TownTrader>(town)) return;
+            if (t.Trader == Entity.Null || !em.Exists(t.Trader) || !em.HasComponent<TraderVisit>(t.Trader) || !em.HasBuffer<TownResident>(town)) return;
             int who = em.GetComponentData<TraderVisit>(t.Trader).Person;
-            DynamicBuffer<TownTrader> traders = em.GetBuffer<TownTrader>(town);
+            DynamicBuffer<TownResident> traders = em.GetBuffer<TownResident>(town);
             if (who < 0 || who >= traders.Length) return;
-            TownTrader trader = traders[who];
+            TownResident trader = traders[who];
             trader.Friendship = math.min(1f, trader.Friendship + 0.02f * count);
             traders[who] = trader;
         }
@@ -307,9 +303,9 @@ namespace Hearth.Village
             }
             money.Coins += coins;
             em.SetComponentData(colony, money);
-            t.Relation = math.min(1f, t.Relation + 0.01f * count * TownStances.RelationGain(em));
             t.Prosperity += 0.02f * count;
             em.SetComponentData(town, t);
+            Dealt(em, town);
             Befriend(em, town, count);
             return true;
         }
@@ -325,22 +321,52 @@ namespace Hearth.Village
         {
             why = null;
             Town t = em.GetComponentData<Town>(town);
+            double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+            if (!t.Known || t.RequestCount <= 0 || t.OnRoad || now > t.RequestUntil) { why = "sem pedido aberto"; return false; }
+            // H3-2: rivais não compram entregas.
+            if (Diplomacy.Closed(em, town, now)) { why = $"{t.Name} não compra de nós"; return false; }
+            return SendCart(em, town, t.RequestItem, t.RequestCount, false, out why);
+        }
+
+        /// <summary>
+        /// H3-2: um presente por carroça (uma entrega marcada como presente, sem pagamento): ao chegar,
+        /// +0,01 de relação a cada 10 moedas de valor, até +0,15 (orgulhoso ×2, ganancioso ×0,5).
+        /// </summary>
+        public static bool SendGift(EntityManager em, Entity town, Item item, int count, out string why)
+        {
+            why = null;
+            Town t = em.GetComponentData<Town>(town);
+            double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+            TownDiplomacy d = Diplomacy.Of(em, town);
+            if (!t.Known || t.OnRoad || count <= 0) { why = t.OnRoad ? "a carroça já está na estrada" : "nada para levar"; return false; }
+            if (d.Enemy || d.Destroyed) { why = $"{t.Name} é inimiga"; return false; }
+            if (!SendCart(em, town, item, count, true, out why)) return false;
+            d = Diplomacy.Of(em, town);
+            d.GiftItem = item;
+            d.GiftCount = count;
+            Diplomacy.Set(em, town, d);
+            return true;
+        }
+
+        static bool SendCart(EntityManager em, Entity town, Item item, int count, bool gift, out string why)
+        {
+            why = null;
+            Town t = em.GetComponentData<Town>(town);
             Entity colony = Colony.Ensure(em);
             double now = em.GetComponentData<WorldTime>(colony).Seconds;
-            if (!t.Known || t.RequestCount <= 0 || t.OnRoad || now > t.RequestUntil) { why = "sem pedido aberto"; return false; }
             int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
             Entity cart = Carts.Free(em, banner);
             if (cart == Entity.Null) { why = "sem carroça livre"; }
-            else if (Outposts.Stacks(t.RequestCount) > Carts.Capacity(em, cart)) why = $"a carroça leva {Carts.Capacity(em, cart)} pilhas";
-            else if (Count(em, t.RequestItem) < t.RequestCount) why = $"faltam {ItemCatalog.Name(t.RequestItem).ToLowerInvariant()}";
+            else if (Outposts.Stacks(count) > Carts.Capacity(em, cart)) why = $"a carroça leva {Carts.Capacity(em, cart)} pilhas";
+            else if (Count(em, item) < count) why = $"faltam {ItemCatalog.Name(item).ToLowerInvariant()}";
             if (why == null) Carts.PickDriver(em, cart, null, out why);
             if (why != null)
             {
                 ColonyLog.Post(em, $"A caravana para {t.Name} não partiu: {why}.", MessageKind.Trade, banner);
                 return false;
             }
-            Take(em, t.RequestItem, t.RequestCount);
-            Carts.Put(em, cart, t.RequestItem, t.RequestCount);
+            Take(em, item, count);
+            Carts.Put(em, cart, item, count);
             Carts.Claim(em, cart, town);
             int3 to = TownGate(em, t);
             if (!Carts.Go(em, cart, to, null, town, TravelErrand.Deliver, t.Name.ToString(), out _, out why))
@@ -361,9 +387,9 @@ namespace Hearth.Village
             t.BlockedSince = 0;
             t.CartCell = em.GetComponentData<Cart>(cart).Cell;
             t.LastTravel = now;
-            if (t.Treaty) t.TreatyDue = math.max(t.TreatyDue, now + WorldTime.DayLength);
+            if (t.Treaty && !gift) t.TreatyDue = math.max(t.TreatyDue, now + WorldTime.DayLength);
             em.SetComponentData(town, t);
-            ColonyLog.Post(em, $"Caravana a caminho de {t.Name} com {ItemCatalog.CountName(t.RequestItem, t.RequestCount)}.", MessageKind.Trade);
+            ColonyLog.Post(em, gift ? $"Presente a caminho de {t.Name}: {ItemCatalog.CountName(item, count)}." : $"Caravana a caminho de {t.Name} com {ItemCatalog.CountName(item, count)}.", MessageKind.Trade);
             return true;
         }
 
@@ -381,21 +407,43 @@ namespace Hearth.Village
         {
             if (!em.Exists(town) || !em.HasComponent<Town>(town)) return;
             Town t = em.GetComponentData<Town>(town);
-            int asked = math.max(1, t.RequestCount);
-            int came = Carts.Take(em, cart, t.RequestItem, t.RequestCount);
             Entity colony = Colony.Ensure(em);
-            if (came > 0)
+            TownDiplomacy d = Diplomacy.Of(em, town);
+            if (d.GiftCount > 0)
             {
-                Treasury money = em.GetComponentData<Treasury>(colony);
-                int paid = t.RequestReward * came / asked;
-                money.Coins += paid;
-                em.SetComponentData(colony, money);
-                t.Relation = math.min(1f, t.Relation + 0.15f * TownStances.RelationGain(em) * came / asked);
-                t.Prosperity += 0.5f;
-                ColonyLog.Post(em, $"Entrega concluída em {t.Name}. +{paid} moedas.", MessageKind.Trade);
-                if (t.Treaty) t.TreatyDue = em.GetComponentData<WorldTime>(colony).Seconds + WorldTime.DayLength * TreatyWeek;
+                // H3-2: um presente: sem pagamento; a relação pelo valor que chegou.
+                int given = Carts.Take(em, cart, d.GiftItem, d.GiftCount);
+                Item giftItem = d.GiftItem;
+                d.GiftCount = 0;
+                d.GiftItem = default;
+                Diplomacy.Set(em, town, d);
+                if (given > 0)
+                {
+                    int value = (int)math.round(ItemCatalog.Value(giftItem) * given);
+                    Diplomacy.Gift(em, town, value);
+                    ColonyLog.Post(em, $"{t.Name} recebeu o presente: {ItemCatalog.CountName(giftItem, given)}.", MessageKind.Trade);
+                }
+                t = em.GetComponentData<Town>(town);
             }
-            t.RequestCount = 0;
+            else
+            {
+                int asked = math.max(1, t.RequestCount);
+                int came = Carts.Take(em, cart, t.RequestItem, t.RequestCount);
+                if (came > 0)
+                {
+                    Treasury money = em.GetComponentData<Treasury>(colony);
+                    int paid = t.RequestReward * came / asked;
+                    money.Coins += paid;
+                    em.SetComponentData(colony, money);
+                    Diplomacy.Change(em, town, Trade.Answered * came / asked);
+                    t = em.GetComponentData<Town>(town);
+                    t.Prosperity += 0.5f;
+                    ColonyLog.Post(em, $"Entrega concluída em {t.Name}. +{paid} moedas.", MessageKind.Trade);
+                    if (t.Treaty) t.TreatyDue = em.GetComponentData<WorldTime>(colony).Seconds + WorldTime.DayLength * TreatyWeek;
+                    Feuds.Dealt(em, town);
+                }
+                t.RequestCount = 0;
+            }
             t.DeliveryAt = 0;
             // A rota de carroça entre as duas vilas existe: a nossa ponta primeiro.
             var cells = new NativeArray<int3>(route.Length, Allocator.Temp);
@@ -448,7 +496,9 @@ namespace Hearth.Village
             Treasury money = em.GetComponentData<Treasury>(colony);
             money.Coins += t.RequestReward;
             em.SetComponentData(colony, money);
-            t.Relation = math.min(1f, t.Relation + 0.15f * TownStances.RelationGain(em));
+            em.SetComponentData(town, t);
+            Diplomacy.Change(em, town, Answered);
+            t = em.GetComponentData<Town>(town);
             t.Prosperity += 0.5f;
             ColonyLog.Post(em, $"Entrega concluída em {t.Name}. +{t.RequestReward} moedas.", MessageKind.Trade);
             t.RequestCount = 0;
@@ -564,7 +614,20 @@ namespace Hearth.Village
                 ColonyLog.Post(em, $"{p.Name} não encontrou entrada. Libere um caminho até o estandarte.", MessageKind.Villager, banner);
                 return false;
             }
-            if (v == Entity.Null) v = ColonySetup.SpawnVillager(em, p.Name.ToString(), start, Profession.Worker, look);
+            if (v == Entity.Null)
+            {
+                v = ColonySetup.SpawnVillager(em, p.Name.ToString(), start, Profession.Worker, look);
+                // H3-2: um morador conhecido chega com o ofício e o nível dele.
+                if (origin != Entity.Null && p.Person >= 0 && em.HasBuffer<TownResident>(origin) && p.Person < em.GetBuffer<TownResident>(origin).Length)
+                {
+                    TownResident r = em.GetBuffer<TownResident>(origin)[p.Person];
+                    Villager moved = em.GetComponentData<Villager>(v);
+                    if (r.Role is ResidentRole.Artisan or ResidentRole.Folk) moved.Profession = r.Profession;
+                    moved.Experience = r.Level >= 2 ? Professions.ExpertAt : r.Level == 1 ? Professions.ExperiencedAt : 0;
+                    em.SetComponentData(v, moved);
+                    em.AddComponentData(v, new MovedFrom { Town = origin });
+                }
+            }
             else
             {
                 var town = em.GetComponentData<Town>(origin);
@@ -588,12 +651,23 @@ namespace Hearth.Village
                 using var towns = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity town in towns)
                 {
-                    if (em.GetComponentData<Town>(town).Name != p.FromTown || !em.HasBuffer<TownTrader>(town)) continue;
-                    DynamicBuffer<TownTrader> traders = em.GetBuffer<TownTrader>(town);
+                    if (em.GetComponentData<Town>(town).Name != p.FromTown || !em.HasBuffer<TownResident>(town)) continue;
+                    DynamicBuffer<TownResident> traders = em.GetBuffer<TownResident>(town);
                     if (p.Person < traders.Length)
                     {
-                        var random = new Random(math.max(1u, look ^ 0xA5A5A5u));
-                        traders[p.Person] = TownTrader.Roll(ref random);
+                        TownResident left = traders[p.Person];
+                        if (left.Role == ResidentRole.Merchant || left.Role == ResidentRole.Folk)
+                        {
+                            // O mercador: a vila acha outro para a estrada, já.
+                            var random = new Random(math.max(1u, look ^ 0xA5A5A5u));
+                            TownResident next = TownResident.Roll(ref random);
+                            next.Role = left.Role;
+                            next.Profession = left.Profession;
+                            next.House = left.House;
+                            traders[p.Person] = next;
+                        }
+                        // H3-2: o artesão: a vila perde o ofício dele até o aprendiz assumir.
+                        else Residents.Died(em, town, p.Person, em.GetComponentData<WorldTime>(colony).Seconds, null);
                     }
                 }
             }
@@ -657,13 +731,22 @@ namespace Hearth.Village
                 if (now >= t.NextDay)
                 {
                     t.NextDay = now + WorldTime.DayLength;
-                    t.Population += t.Prosperity > 1f ? 2 : 1;
+                    TownDiplomacy dip = Diplomacy.Of(em, e);
+                    bool open = !Diplomacy.Closed(em, e, now);
+                    if (!dip.Destroyed && now >= dip.RuinUntil) t.Population += t.Prosperity > 1f ? 2 : 1;
                     t.Prosperity = math.max(0f, t.Prosperity * 0.9f);
-                    t.Relation = math.clamp(t.Relation + 0.01f * TownStances.RelationGain(em), -1f, 1f);
-                    if (t.RequestCount <= 0 && _random.NextFloat() < 0.6f)
+                    // H3-2: a relação não sobe mais sozinha: volta devagar para 0 (inimiga fica em −1).
+                    if (!dip.Enemy) t.Relation = Diplomacy.Drift(t.Relation);
+                    em.SetComponentData(e, t);
+                    Residents.Daily(em, e, now);
+                    t = em.GetComponentData<Town>(e);
+                    if (!open || dip.Enemy) { }
+                    else if (t.RequestCount <= 0 && _random.NextFloat() < 0.6f)
                     {
                         t.RequestItem = _random.NextBool() ? t.Wants1 : t.Wants2;
                         t.RequestCount = _random.NextInt(6, 16);
+                        // H3-2: chefe ganancioso pede 25% a mais.
+                        if (dip.Temper == Temperament.Greedy) t.RequestCount = (int)math.round(t.RequestCount * DiplomacyRules.GreedyAsk);
                         // H4-2: com a alquimia liberada, às vezes o pedido é de poções.
                         if (Alchemy.NeighbourAsks(em, ref _random, out Item potion, out int doses)) { t.RequestItem = potion; t.RequestCount = doses; }
                         t.RequestReward = TownPaths.Reward(t.RequestItem, t.RequestCount, TownPaths.Has(em, TownPath.Commerce));
@@ -674,11 +757,15 @@ namespace Hearth.Village
                     {
                         // Left unanswered: they take it a little to heart.
                         t.RequestCount = 0;
-                        t.Relation = math.clamp(t.Relation - Trade.UnansweredRequest * TownStances.UnansweredFactor(em), -1f, 1f);
+                        em.SetComponentData(e, t);
+                        Diplomacy.Change(em, e, -Trade.UnansweredRequest * TownStances.UnansweredFactor(em));
+                        t = em.GetComponentData<Town>(e);
                         ColonyLog.Post(em, $"{t.Name} ficou sem resposta ao pedido.", MessageKind.Trade);
                     }
                 }
-                if (t.Visitor.Active || ((t.Trader == Entity.Null || !em.Exists(t.Trader)) && now >= t.NextTrader && t.Relation > -0.5f))
+                // H3-2: rivais, inimigos e vilas arrasadas não mandam mascate; depois de um ataque de orcs, 2 dias sem.
+                if (t.Visitor.Active || ((t.Trader == Entity.Null || !em.Exists(t.Trader)) && now >= t.NextTrader
+                    && !Diplomacy.Closed(em, e, now) && now >= Diplomacy.Of(em, e).NoTraderUntil))
                 {
                     if (!t.Visitor.Active && t.RouteReady && em.HasBuffer<OutpostRoad>(e) && NeighbourCaravans.Send(em, e, now))
                     {
@@ -862,7 +949,9 @@ namespace Hearth.Village
             t.Name.CopyFromTruncated(name);
             t.Description.CopyFromTruncated(description);
             em.SetComponentData(e, t);
-            TownTrader.Ensure(em, e);
+            // H3-2: o chefe e o temperamento, sorteados do lugar da vila (não do sorteio de ninguém).
+            em.AddComponentData(e, new TownDiplomacy { Chief = TownDiplomacy.RollChief(location), Temper = TownDiplomacy.RollTemper(location), FeudWith = Entity.Null });
+            TownResident.Ensure(em, e);
         }
 
         /// <summary>A trader walks in from the side of the map facing its town.</summary>
@@ -870,15 +959,30 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             // The town's own trader: the same name and face as last time.
-            TownTrader.Ensure(em, town);
-            DynamicBuffer<TownTrader> traders = em.GetBuffer<TownTrader>(town);
-            if (traders.Length == 1 && traders[0].Visits >= TownTrader.SecondJoinsAfter)
+            TownResident.Ensure(em, town);
+            DynamicBuffer<TownResident> traders = em.GetBuffer<TownResident>(town);
+            if (Residents.Count(traders, ResidentRole.Merchant) == 1 && traders[TownResident.Next(traders)].Visits >= TownResident.SecondJoinsAfter)
             {
-                var roll = new Random(math.max(1u, traders[0].Look * 31u + 7u));
-                traders.Add(TownTrader.Roll(ref roll));
+                // Um segundo mercador: um morador sem ofício fixo passa a vir também (ou um novo, se há lugar).
+                int folk = -1;
+                for (int i = 0; i < traders.Length && folk < 0; i++) if (traders[i].Role == ResidentRole.Folk && !traders[i].Gone) folk = i;
+                if (folk >= 0)
+                {
+                    TownResident second = traders[folk];
+                    second.Role = ResidentRole.Merchant;
+                    second.Profession = Profession.Worker;
+                    traders[folk] = second;
+                }
+                else if (traders.Length < DiplomacyRules.MostResidents)
+                {
+                    var roll = new Random(math.max(1u, traders[0].Look * 31u + 7u));
+                    TownResident second = TownResident.Roll(ref roll);
+                    second.Role = ResidentRole.Merchant;
+                    traders.Add(second);
+                }
             }
-            int who = TownTrader.Next(traders);
-            TownTrader person = traders[who];
+            int who = TownResident.Next(traders);
+            TownResident person = traders[who];
             person.Visits++;
             traders[who] = person;
             Entity trader = ColonySetup.SpawnVillager(em, person.Name.ToString(), start, Profession.Worker, person.Look, trader: true);
@@ -896,13 +1000,18 @@ namespace Hearth.Village
         void MaybeAskToMove(Entity colony, Entity town, in Town t, int who, double now)
         {
             EntityManager em = EntityManager;
-            if (!em.HasBuffer<TownTrader>(town)) return;
-            DynamicBuffer<TownTrader> traders = em.GetBuffer<TownTrader>(town);
+            if (!em.HasBuffer<TownResident>(town)) return;
+            DynamicBuffer<TownResident> traders = em.GetBuffer<TownResident>(town);
             if (who < 0 || who >= traders.Length) return;
-            TownTrader person = traders[who];
-            if (person.Asked || person.Friendship < TownTrader.AskFrom || person.Visits < TownTrader.AskAfterVisits) return;
             if (Banners.Lost(em)) return; // H1-4: not while the banner is out
             if (em.GetComponentData<PendingImmigrant>(colony).Active) return;
+            if (Diplomacy.Closed(em, town, now)) return;
+            // H3-2: a regra vale para qualquer morador conhecido (o mercador que sai primeiro), fora os guardas.
+            if (!Asks(traders[who]))
+                for (int i = 0; i < traders.Length; i++)
+                    if (Asks(traders[i])) { who = i; break; }
+            TownResident person = traders[who];
+            if (!Asks(person)) return;
             person.Asked = true;
             traders[who] = person;
             em.SetComponentData(colony, new PendingImmigrant
@@ -910,8 +1019,11 @@ namespace Hearth.Village
                 Name = person.Name, Look = person.Look, Trait = person.Trait, Active = true, Until = now + WorldTime.DayLength,
                 FromTown = t.Name, Person = who,
             });
-            ColonyLog.Post(em, $"{person.Name}, o comerciante de {t.Name}, gostou tanto da vila que quer morar aqui!", MessageKind.Villager);
+            ColonyLog.Post(em, $"{person.Name}, {(person.Role == ResidentRole.Merchant ? "o comerciante" : "o " + Residents.RoleName(person))} de {t.Name}, gostou tanto da vila que quer morar aqui!", MessageKind.Villager);
         }
+
+        static bool Asks(in TownResident r) =>
+            !r.Asked && !r.Gone && r.Role != ResidentRole.Guard && r.Friendship >= TownResident.AskFrom && r.Visits >= TownResident.AskAfterVisits;
 
         void Immigration(Entity colony, double now)
         {

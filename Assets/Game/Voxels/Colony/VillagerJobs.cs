@@ -38,6 +38,8 @@ namespace Hearth.Village
             if (villager.IsTrader)
             {
                 // H2-3: o mercador e os guardas da caravana vizinha, num encontro na estrada.
+                // H3-2: um morador da vila vizinha à vista (figurante; o guarda luta contra orcs por perto).
+                if (em.HasComponent<TownFigurant>(v) || em.HasComponent<Envoy>(v)) { Begin(v, new VillagerTask { Kind = TaskKind.Visit }, "na vila"); return; }
                 if (em.HasComponent<NeighbourFolk>(v)) { NeighbourFight(v); return; }
                 Visit(v);
                 return;
@@ -49,6 +51,8 @@ namespace Hearth.Village
             if (_anyAssault && Assault(v)) return;
             // Mandado a um posto (H2-4: reforço ou retomada), lá: a luta e o marco, nada mais.
             if (Relief(v)) return;
+            // H3-2: em socorro numa vila vizinha, lá: a luta, nada mais.
+            if (TownRescueWork(v)) return;
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
             Carrying carried = Carried(v);
             ColonyRules rules = _rules;
@@ -5050,6 +5054,8 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             if (em.HasComponent<Traveller>(v)) { DoTravel(v, task); return; }
+            if (em.HasComponent<TownFigurant>(v)) { DoFigurant(v, task); return; } // H3-2
+            if (Envoys.Is(em, v)) { DoEnvoy(v, task); return; } // H3-2: o enviado vizinho no estandarte
             if (!em.HasComponent<TraderVisit>(v)) { Finish(v); return; }
             TraderVisit visit = em.GetComponentData<TraderVisit>(v);
             if (visit.Leaving)

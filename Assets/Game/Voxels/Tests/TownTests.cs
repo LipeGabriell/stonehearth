@@ -512,7 +512,7 @@ namespace Hearth.Voxels.Tests
             // The town's trader is a person who comes back: the next visit is the same name and face.
             Entity first = em.GetComponentData<Town>(town).Trader;
             Villager firstLooks = em.GetComponentData<Villager>(first);
-            TownTrader roster = em.GetBuffer<TownTrader>(town)[0];
+            TownResident roster = em.GetBuffer<TownResident>(town)[0];
             Assert.Greater(roster.Friendship, 0f, "the deals made them a bit of a friend");
             em.DestroyEntity(first);
             t = em.GetComponentData<Town>(town);
@@ -528,13 +528,13 @@ namespace Hearth.Voxels.Tests
             Villager again = em.GetComponentData<Villager>(em.GetComponentData<Town>(town).Trader);
             Assert.AreEqual(firstLooks.Name.ToString(), again.Name.ToString(), "the same name");
             Assert.AreEqual(firstLooks.Look, again.Look, "and the same face");
-            Assert.AreEqual(2, em.GetBuffer<TownTrader>(town)[0].Visits);
+            Assert.AreEqual(2, em.GetBuffer<TownResident>(town)[0].Visits);
 
             // A good friend, as they leave, asks to move to the village and arrives as they were.
-            DynamicBuffer<TownTrader> traders = em.GetBuffer<TownTrader>(town);
-            TownTrader friend = traders[0];
+            DynamicBuffer<TownResident> traders = em.GetBuffer<TownResident>(town);
+            TownResident friend = traders[0];
             friend.Friendship = 0.9f;
-            friend.Visits = TownTrader.AskAfterVisits;
+            friend.Visits = TownResident.AskAfterVisits;
             traders[0] = friend;
             Entity visitor = em.GetComponentData<Town>(town).Trader;
             TraderVisit visit = em.GetComponentData<TraderVisit>(visitor);
@@ -555,7 +555,7 @@ namespace Hearth.Voxels.Tests
                 foreach (Villager v in everyone)
                     joined |= !v.IsTrader && v.Name == firstLooks.Name && v.Look == firstLooks.Look && v.Trait == firstLooks.Trait;
             Assert.IsTrue(joined, "moved in with the looks, attributes and trait they had");
-            Assert.AreNotEqual(firstLooks.Name.ToString(), em.GetBuffer<TownTrader>(town)[0].Name.ToString(), "the town found someone else for the road");
+            Assert.AreNotEqual(firstLooks.Name.ToString(), em.GetBuffer<TownResident>(town)[0].Name.ToString(), "the town found someone else for the road");
         }
     }
 }

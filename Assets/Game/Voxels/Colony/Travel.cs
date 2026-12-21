@@ -25,8 +25,11 @@ namespace Hearth.Village
     /// and a works crew goes to build a ramp, bridge or road (Works), H2-2; an expedition goes out to
     /// explore and comes back (Expedition, H2-6). H2-3: o bando de estrada
     /// vai ficar de tocaia num trecho (Ambush), lutadores vão em ajuda a um encontro (Help), e a
-    /// caravana de uma vila vizinha vem visitar (Visit).</summary>
-    public enum TravelErrand : byte { None, Assault, Raid, Return, Home, Deliver, Works, Expedition, Ambush, Help, Visit }
+    /// caravana de uma vila vizinha vem visitar (Visit).
+    /// H3-2: o enviado vizinho vem ao estandarte (Envoy), o emissário do jogador leva uma proposta (Embassy),
+    /// os guardas aliados vêm ajudar (Ally), o socorro do jogador vai a uma vila vizinha (Rescue) e o bando
+    /// de guerra de uma vila inimiga ataca (WarBand).</summary>
+    public enum TravelErrand : byte { None, Assault, Raid, Return, Home, Deliver, Works, Expedition, Ambush, Help, Visit, Envoy, Embassy, Ally, Rescue, WarBand }
 
     /// <summary>Where a member is: walking (in the world) to where the group joins the road, on
     /// the road (no body in the world), or walking on its own again (arrived, or at a meeting).</summary>
@@ -434,7 +437,8 @@ namespace Hearth.Village
             using var all = q.ToEntityArray(Allocator.Temp);
             // A caravana vizinha (H2-3) é salva à parte, com seus personagens (Ambushes).
             var groups = new List<Entity>();
-            foreach (Entity g in all) if (!em.HasComponent<NeighbourCaravan>(g)) groups.Add(g);
+            // H3-2: os grupos da facção Vizinho (enviado, guardas aliados) também (DiplomacySave).
+            foreach (Entity g in all) if (!em.HasComponent<NeighbourCaravan>(g) && em.GetComponentData<TravelGroup>(g).Faction != TravelFaction.Neighbour) groups.Add(g);
             var index = new Dictionary<Entity, int>();
             for (int i = 0; i < groups.Count; i++) index[groups[i]] = i;
             foreach (Entity g in groups)
@@ -1368,6 +1372,13 @@ namespace Hearth.Village
                     Place(g, t);
                     return;
                 }
+                if (EmissaryThere(g, ref t, now, config))
+                {
+                    // H3-2: o emissário fala com a vila vizinha e volta.
+                    em.SetComponentData(g, t);
+                    Place(g, t);
+                    return;
+                }
                 if (Waits(g, ref t, now))
                 {
                     // O bando de estrada fica de tocaia no fim da rota (H2-3).
@@ -1400,7 +1411,7 @@ namespace Hearth.Village
                         // It runs into the destination's: this is the arrival.
                         t.Arrive = lead;
                         em.SetComponentData(g, t);
-                        if (t.Errand == TravelErrand.Expedition && !t.Homeward) { Place(g, t); return; } // H2-6: explora antes
+                        if (t.Errand is TravelErrand.Expedition or TravelErrand.Embassy && !t.Homeward) { Place(g, t); return; } // H2-6: explora antes; H3-2: o emissário fala lá
                         Arrive(g, t);
                         return;
                     }
@@ -1654,6 +1665,7 @@ namespace Hearth.Village
             for (int i = 0; i < em.GetBuffer<TravelMember>(g).Length; i++)
                 if (em.GetBuffer<TravelMember>(g)[i].Stage == TravelStage.OnRoad) GetOff(g, i, cell, TravelStage.Afoot);
             if (CaravanArrives(g, cell)) return; // H2-3: a caravana vizinha chegou (a visita, como hoje)
+            if (DiplomacyArrives(g, cell)) return; // H3-2: o enviado vizinho; os guardas aliados de volta em casa
             var walkers = new List<Entity>();
             foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) walkers.Add(m.Member);
             if (em.HasComponent<TravelCart>(g)) CartHome(g, t, cell);

@@ -645,11 +645,11 @@ namespace Hearth.Client
             goods.Add(Cozy.ItemIcon(t.Wants2, 18f));
             goods.tooltip = $"Produz {ItemCatalog.Name(t.Produces1).ToLowerInvariant()} e {ItemCatalog.Name(t.Produces2).ToLowerInvariant()}; procura {ItemCatalog.Name(t.Wants1).ToLowerInvariant()} e {ItemCatalog.Name(t.Wants2).ToLowerInvariant()}.";
             about.Add(goods);
-            if (Em.HasBuffer<TownTrader>(e))
+            if (Em.HasBuffer<TownResident>(e))
             {
                 var who = new List<string>();
-                foreach (TownTrader tr in Em.GetBuffer<TownTrader>(e))
-                    who.Add(tr.Visits == 0 ? $"{tr.Name} (ainda não veio)" : $"{tr.Name} ({tr.Visits} {(tr.Visits == 1 ? "visita" : "visitas")}{(tr.Friendship >= TownTrader.AskFrom ? ", amigo" : "")})");
+                foreach (TownResident tr in Em.GetBuffer<TownResident>(e))
+                    who.Add(tr.Visits == 0 ? $"{tr.Name} (ainda não veio)" : $"{tr.Name} ({tr.Visits} {(tr.Visits == 1 ? "visita" : "visitas")}{(tr.Friendship >= TownResident.AskFrom ? ", amigo" : "")})");
                 Label l = Cozy.Txt("Comerciantes: " + string.Join(" · ", who), 10f, Cozy.CremeSuave);
                 l.style.whiteSpace = WhiteSpace.Normal;
                 l.style.marginTop = 4;

@@ -12,6 +12,8 @@ namespace Hearth.Village
         /// <summary>Most houses a town builds: a far town (BASE-4) more.</summary>
         public const int MostHouses = 6, MostHousesFar = 8;
         static int Goal(in Town t) => math.clamp(2 + t.Population / 30, 2, t.Far ? MostHousesFar : MostHouses);
+        /// <summary>H3-2: as casas que a vila quer erguer (a lista de moradores conhecidos tem 2 por casa).</summary>
+        public static int Houses(in Town t) => Goal(t);
         public static bool HasVacancy(in Town t) => math.countbits((uint)t.VillageLots) < Goal(t);
 
         public static void Settle(EntityManager em, Entity stateEntity, in VoxelWorldConfig cfg, ref Town town)

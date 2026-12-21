@@ -8,8 +8,9 @@ using Unity.Mathematics;
 namespace Hearth.Village
 {
     /// <summary>Where the village's banner is (H1-4): in its place, carried off by the orc chief,
-    /// lying on the ground, staked by the totem of the orc camp, or carried home by a villager.</summary>
-    public enum BannerPlace : byte { Home, Chief, Ground, Camp, Villager }
+    /// lying on the ground, staked by the totem of the orc camp, or carried home by a villager.
+    /// H3-2: levado por um soldado de vila inimiga (Chief, com Town), guardado na vila inimiga (Town).</summary>
+    public enum BannerPlace : byte { Home, Chief, Ground, Camp, Villager, Town }
 
     /// <summary>
     /// The village's banner (H1-4), on the colony: the capture meter while it is in its place, and
@@ -27,6 +28,8 @@ namespace Hearth.Village
         public int3 Cell;
         /// <summary>Where whoever carries it was last seen: where it drops if they are gone.</summary>
         public float3 At;
+        /// <summary>H3-2: a vila inimiga que o tomou (o soldado que o leva, ou onde está guardado).</summary>
+        public Entity Town;
         /// <summary>When the village falls with the banner at the camp (0: no time running). Set when it
         /// first reaches the camp; stopped only when it is home again or the camp is destroyed.</summary>
         public double Deadline;
@@ -85,10 +88,14 @@ namespace Hearth.Village
         /// defenders or nobody. The chief near but not at it, alone: held.</summary>
         public static float Rate(bool chiefNear, bool chiefAt, bool defender)
         {
+            // H3-2: "chefe" é quem toma: o chefe orc, ou o bando de guerra vizinho com 4 soldados ou mais junto dele (SoldiersTake).
             if (!chiefNear) return -Combat.CaptureDown;
             if (defender) return 0f;
             return chiefAt ? Combat.CaptureUp : 0f;
         }
+
+        /// <summary>H3-2: o bando de guerra vizinho segura o estandarte só com 4 soldados ou mais a até 4 blocos (BannerSoldiersReach).</summary>
+        public static bool SoldiersTake(int soldiersAt) => soldiersAt >= DiplomacyRules.BannerSoldiers;
 
         /// <summary>Is a spot within the orc camp (as far as its orcs defend it)?</summary>
         public static bool NearCamp(EntityManager em, int3 cell)
@@ -112,6 +119,14 @@ namespace Hearth.Village
             float2 forward = math.normalizesafe((float2)(HomeCell(em).xz - totem.xz), new float2(1, 0));
             int2 xz = totem.xz + (int2)math.round(forward * CampRules.BannerFromTotem);
             return new int3(xz.x, totem.y, xz.y);
+        }
+
+        /// <summary>H3-2: quem leva o estandarte tomado: o soldado vizinho que o arrancou, ou o chefe orc.</summary>
+        public static Entity Taker(EntityManager em)
+        {
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<BannerTaker>()))
+                if (!q.IsEmpty) return q.ToEntityArray(Allocator.Temp)[0];
+            return Chief(em);
         }
 
         /// <summary>The camp's chief (there is never more than one: H1-1), or Null.</summary>
@@ -229,7 +244,15 @@ namespace Hearth.Village
             {
                 case BannerPlace.Home:
                     return s.Capture > 0f ? $"Estandarte sendo tomado: {s.Capture / Combat.BannerCaptureSeconds * 100f:0}%." : null;
-                case BannerPlace.Chief: return "Estandarte: com o chefe orc, a caminho do acampamento.";
+                case BannerPlace.Chief:
+                    return s.Town != Entity.Null && em.Exists(s.Town) ? $"Estandarte: com um soldado de {em.GetComponentData<Town>(s.Town).Name}, a caminho de lá."
+                        : "Estandarte: com o chefe orc, a caminho do acampamento.";
+                case BannerPlace.Town:
+                {
+                    int left = (int)math.ceil(math.max(0.0, s.Deadline - now) / WorldTime.DayLength);
+                    string where = s.Town != Entity.Null && em.Exists(s.Town) ? em.GetComponentData<Town>(s.Town).Name.ToString() : "na vila inimiga";
+                    return $"Estandarte em {where}: {(left == 1 ? "falta 1 dia" : $"faltam {left} dias")}.";
+                }
                 case BannerPlace.Ground: return NearCamp(em, s.Cell) ? "Estandarte: no chão do acampamento orc." : "Estandarte: no chão, esperando quem o busque.";
                 case BannerPlace.Villager:
                     string who = s.Carrier != Entity.Null && em.Exists(s.Carrier) && em.HasComponent<Villager>(s.Carrier) ? em.GetComponentData<Villager>(s.Carrier).Name.ToString() : "um morador";
@@ -252,6 +275,8 @@ namespace Hearth.Village
             public double deadline, groundSince;
             public bool defeated;
             public double defeatAt;
+            /// <summary>H3-2: a vila inimiga (nome) que o tomou.</summary>
+            public string town;
         }
 
         public static BannerSave Capture(EntityManager em)
@@ -265,10 +290,20 @@ namespace Hearth.Village
                 carrierId = s.Carrier != Entity.Null && em.Exists(s.Carrier) && em.HasComponent<Villager>(s.Carrier) ? em.GetComponentData<Villager>(s.Carrier).Id : 0,
                 cx = s.Cell.x, cy = s.Cell.y, cz = s.Cell.z, at = s.At, deadline = s.Deadline, groundSince = s.GroundSince,
                 defeated = defeated, defeatAt = defeated ? em.GetComponentData<ColonyDefeat>(colony).At : 0,
+                town = s.Town != Entity.Null && em.Exists(s.Town) && em.HasComponent<Town>(s.Town) ? em.GetComponentData<Town>(s.Town).Name.ToString() : null,
             };
         }
 
         /// <summary>Back from a save (after the villagers: the carrier is found by id). A defeat stays a defeat, time stopped.</summary>
+        static Entity TownNamed(EntityManager em, string name)
+        {
+            if (string.IsNullOrEmpty(name)) return Entity.Null;
+            using var q = em.CreateEntityQuery(typeof(Town));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in all) if (em.GetComponentData<Town>(e).Name.ToString() == name) return e;
+            return Entity.Null;
+        }
+
         public static void Restore(EntityManager em, BannerSave saved)
         {
             if (saved == null) return;
@@ -276,7 +311,7 @@ namespace Hearth.Village
             {
                 Place = (BannerPlace)saved.place, Capture = saved.capture, Work = saved.work, Raise = saved.raise, Told = saved.told, DaysTold = saved.daysTold,
                 Carrier = ColonyLog.Find(em, saved.carrierId), Cell = new int3(saved.cx, saved.cy, saved.cz), At = saved.at,
-                Deadline = saved.deadline, GroundSince = saved.groundSince,
+                Deadline = saved.deadline, GroundSince = saved.groundSince, Town = TownNamed(em, saved.town),
             });
             if (!saved.defeated) return;
             Entity colony = Colony.Ensure(em);
@@ -310,14 +345,26 @@ namespace Hearth.Village
                     break;
                 case BannerPlace.Chief:
                 {
-                    Entity chief = Banners.Chief(em);
-                    if (chief == Entity.Null)
+                    Entity chief = Banners.Taker(em);
+                    if (chief == Entity.Null && s.Town != Entity.Null && em.Exists(s.Town))
+                    {
+                        // H3-2: o soldado saiu da área com ele: fica guardado na vila inimiga, e os 10 dias correm.
+                        s.Place = BannerPlace.Town;
+                        s.Carrier = Entity.Null;
+                        if (s.Deadline <= 0.0)
+                        {
+                            s.Deadline = now + Combat.BannerDays * WorldTime.DayLength;
+                            s.DaysTold = (int)Combat.BannerDays;
+                        }
+                        ColonyLog.Attack(em, $"O estandarte foi levado para {em.GetComponentData<Town>(s.Town).Name}. A vila tem {Combat.BannerDays:0} dias para buscá-lo lá, ou cai.", Trade.TownGate(em, em.GetComponentData<Town>(s.Town)));
+                    }
+                    else if (chief == Entity.Null)
                     {
                         // Gone off the map's edge with it (no road home): at the camp, if there is one.
                         if (OrcCamps.Has(em, out _, out _)) Banners.Stake(em, ref s, now);
                         else Banners.Drop(em, ref s, (int3)math.floor(s.At + new float3(0f, 0.01f, 0f)), now);
                     }
-                    else if (em.HasComponent<AtCamp>(chief)) Banners.Stake(em, ref s, now);
+                    else if (em.HasComponent<AtCamp>(chief) && !em.HasComponent<NeighbourSoldier>(chief)) Banners.Stake(em, ref s, now);
                     else s.At = em.GetComponentData<Raider>(chief).Position;
                     break;
                 }
@@ -344,6 +391,31 @@ namespace Hearth.Village
                         return;
                     }
                     break;
+                case BannerPlace.Town:
+                {
+                    // H3-2: guardado na vila inimiga: arrasada, volta (War.Raze); passado o prazo, a vila cai.
+                    if (s.Town == Entity.Null || !em.Exists(s.Town) || Diplomacy.Of(em, s.Town).Destroyed)
+                    {
+                        Banners.Raised(em, "O estandarte foi recuperado e voltou ao seu lugar.");
+                        return;
+                    }
+                    string where = em.GetComponentData<Town>(s.Town).Name.ToString();
+                    if (s.Deadline > 0.0 && now >= s.Deadline)
+                    {
+                        Banners.Set(em, s);
+                        Banners.Defeat(em, now, $"Passaram-se {Combat.BannerDays:0} dias com o estandarte em {where}. A vila caiu.");
+                        return;
+                    }
+                    int left = (int)math.ceil((s.Deadline - now) / WorldTime.DayLength);
+                    if (s.Deadline > 0.0 && left >= 1 && left < s.DaysTold)
+                    {
+                        s.DaysTold = left;
+                        string text = $"O estandarte segue em {where}: {(left == 1 ? "falta 1 dia" : $"faltam {left} dias")} para a vila cair.";
+                        if (left == 3 || left == 1) ColonyLog.Attack(em, text, Trade.TownGate(em, em.GetComponentData<Town>(s.Town)));
+                        else ColonyLog.Post(em, text, MessageKind.Danger);
+                    }
+                    break;
+                }
                 case BannerPlace.Camp:
                     if (!OrcCamps.Has(em, out _, out _))
                     {
@@ -392,8 +464,23 @@ namespace Hearth.Village
                     chief = e;
                     d = math.distance(r.Position, banner);
                 }
+            // H3-2: o bando de guerra vizinho toma pelas mesmas regras, com 4 soldados ou mais a até 4 blocos.
+            Entity soldier = Entity.Null;
+            float sd = float.MaxValue;
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<NeighbourSoldier>(), ComponentType.Exclude<Travelling>()))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in all)
+                {
+                    Raider r = em.GetComponentData<Raider>(e);
+                    if (r.Health <= 0f || em.GetComponentData<NeighbourSoldier>(e).AtHome) continue;
+                    float x = math.distance(r.Position, banner);
+                    if (x < sd) { sd = x; soldier = e; }
+                }
+            int soldiersAt = soldier == Entity.Null ? 0 : War.SoldiersNear(em, banner, DiplomacyRules.BannerSoldiersReach);
+            bool takerNear = d <= Combat.CaptureReach || sd <= Combat.CaptureReach;
+            bool takerAt = d <= Combat.ChiefAtBanner || Banners.SoldiersTake(soldiersAt);
             bool defender = false;
-            if (d <= Combat.CaptureReach)
+            if (takerNear)
             {
                 using var vq = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>(),
                     ComponentType.Exclude<KnockedOut>(), ComponentType.Exclude<Captive>(), ComponentType.Exclude<Away>(), ComponentType.Exclude<Travelling>());
@@ -414,7 +501,7 @@ namespace Hearth.Village
             }
             else if ((chief == Entity.Null || d > Combat.ChiefInVillage + 10f) && s.Capture <= 0f) s.Told &= ~BannerTold.ChiefInVillage;
 
-            float rate = Banners.Rate(d <= Combat.CaptureReach, d <= Combat.ChiefAtBanner, defender);
+            float rate = Banners.Rate(takerNear, takerAt, defender);
             float before = s.Capture;
             s.Capture = math.clamp(s.Capture + rate * dt, 0f, Combat.BannerCaptureSeconds);
             float full = Combat.BannerCaptureSeconds;
@@ -441,7 +528,8 @@ namespace Hearth.Village
                 r.CaptureSeconds = rate > 0f ? s.Capture : 0f;
                 em.SetComponentData(chief, r);
             }
-            if (s.Capture < full || chief == Entity.Null) return;
+            bool byChief = chief != Entity.Null && d <= Combat.ChiefAtBanner;
+            if (s.Capture < full || (chief == Entity.Null && soldier == Entity.Null)) return;
 
             if (rules.Difficulty == Difficulty.Challenging)
             {
@@ -449,6 +537,20 @@ namespace Hearth.Village
                 Banners.Defeat(em, now, "O estandarte foi tomado pelos orcs. A vila caiu.");
                 return;
             }
+            if (!byChief && soldier != Entity.Null)
+            {
+                // H3-2: o soldado mais perto arranca o estandarte e foge com ele para a vila dele.
+                Raider st = em.GetComponentData<Raider>(soldier);
+                st.State = RaiderState.Flee;
+                st.HasPath = false;
+                em.SetComponentData(soldier, st);
+                em.AddComponent<BannerTaker>(soldier);
+                Entity enemy = em.GetComponentData<NeighbourSoldier>(soldier).Town;
+                s = new BannerState { Place = BannerPlace.Chief, At = st.Position, Deadline = s.Deadline, Town = enemy };
+                ColonyLog.Attack(em, $"Um soldado de {em.GetComponentData<Town>(enemy).Name} arrancou o estandarte e foge com ele! Derrube-o antes que saia da vila.", st.Feet);
+                return;
+            }
+            if (chief == Entity.Null) return;
             // Normal: the chief pulls it out and walks it home to the camp; the game goes on.
             Raider taker = em.GetComponentData<Raider>(chief);
             taker.CaptureSeconds = 0f;

@@ -14,6 +14,8 @@ namespace Hearth.Village
     {
         public Entity Town;
         [MarshalAs(UnmanagedType.U1)] public bool Guard;
+        /// <summary>H3-2: qual morador conhecido da vila é (índice + 1; 0: ninguém da lista).</summary>
+        public int Who;
     }
 
     /// <summary>Um de fora que morreu na estrada: some no começo do próximo quadro.</summary>
@@ -59,15 +61,27 @@ namespace Hearth.Village
             int3 start = road[road.Length - 1].Cell;
             var members = new List<Entity>();
             // O mercador é o comerciante da vila que vem a seguir (o mesmo rosto que chega para a visita).
-            TownTrader.Ensure(em, town);
-            DynamicBuffer<TownTrader> traders = em.GetBuffer<TownTrader>(town);
-            TownTrader person = traders[TownTrader.Next(traders)];
-            members.Add(Spawn(em, town, person.Name.ToString(), start, Profession.Worker, person.Look, false));
-            var random = new Unity.Mathematics.Random(math.max(1u, math.hash(new int3(t.Location, (int)(now * 7.0)))));
-            int guards = Guards(t.Population);
-            for (int i = 0; i < guards; i++)
-                members.Add(Spawn(em, town, ColonySetup.RandomName(ref random), start, Profession.Guard, random.NextUInt(), true));
+            TownResident.Ensure(em, town);
+            DynamicBuffer<TownResident> traders = em.GetBuffer<TownResident>(town);
+            int merchant = TownResident.Next(traders);
+            TownResident person = traders[merchant];
+            members.Add(Spawn(em, town, person.Name.ToString(), start, Profession.Worker, person.Look, false, merchant + 1));
+            // H3-2: os guardas são os da lista de moradores conhecidos, com nome e rosto.
+            int guards = 0;
+            for (int i = 0; i < em.GetBuffer<TownResident>(town).Length && guards < Guards(t.Population); i++)
+            {
+                TownResident r = em.GetBuffer<TownResident>(town)[i];
+                if (r.Role != ResidentRole.Guard || r.Gone) continue;
+                members.Add(Spawn(em, town, r.Name.ToString(), start, Profession.Guard, r.Look, true, i + 1));
+                guards++;
+            }
             Entity g = travel.SendCaravan(town, members, t.Produces1);
+            if (g != Entity.Null)
+            {
+                NeighbourCaravan load = em.GetComponentData<NeighbourCaravan>(g);
+                load.Stacks = Residents.CaravanStacks(em, town, t.Produces1); // H3-2: o dobro do item de um artesão amigo
+                em.SetComponentData(g, load);
+            }
             if (g == Entity.Null)
             {
                 foreach (Entity m in members) em.DestroyEntity(m);
@@ -77,11 +91,11 @@ namespace Hearth.Village
             return true;
         }
 
-        static Entity Spawn(EntityManager em, Entity town, string name, int3 at, Profession profession, uint look, bool guard)
+        internal static Entity Spawn(EntityManager em, Entity town, string name, int3 at, Profession profession, uint look, bool guard, int who = 0)
         {
             Entity v = ColonySetup.SpawnVillager(em, name, at, profession, look, trader: true);
             em.SetComponentData(v, new VillagerNeeds { Food = 1f, Energy = 1f, Mood = 1f, Health = 1f });
-            em.AddComponentData(v, new NeighbourFolk { Town = town, Guard = guard });
+            em.AddComponentData(v, new NeighbourFolk { Town = town, Guard = guard, Who = who });
             return v;
         }
 
@@ -96,7 +110,9 @@ namespace Hearth.Village
                 t.Visitor.Cell = cell;
                 if (c.Helped)
                 {
-                    t.Relation = math.min(1f, t.Relation + CartRules.HelpRelation);
+                    em.SetComponentData(c.Town, t);
+                    Diplomacy.Change(em, c.Town, DiplomacyRules.CaravanSaved);
+                    t = em.GetComponentData<Town>(c.Town);
                     ColonyLog.Post(em, $"{t.Name} agradece a ajuda na estrada.", MessageKind.Trade, cell);
                 }
                 em.SetComponentData(c.Town, t);
@@ -125,7 +141,12 @@ namespace Hearth.Village
                 Town t = em.GetComponentData<Town>(f.Town);
                 t.Population = math.max(0, t.Population - 1);
                 em.SetComponentData(f.Town, t);
-                ColonyLog.Post(em, $"{name}, {(f.Guard ? "guarda" : "mercador")} de {t.Name}, morreu na estrada.", MessageKind.Danger, at);
+                bool road = em.HasComponent<Travelling>(v) || em.HasComponent<OnJourney>(v);
+                ColonyLog.Post(em, $"{name}, {(f.Guard ? "guarda" : "mercador")} de {t.Name}, morreu{(road ? " na estrada" : "")}.", MessageKind.Danger, at);
+                // H3-2: um morador conhecido morto: o aprendiz assume em 5 dias.
+                double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+                if (f.Who > 0 && em.HasBuffer<TownResident>(f.Town)) Residents.Died(em, f.Town, f.Who - 1, now, null);
+                Diplomacy.NeighbourFell(em, v, f, now);
             }
             // Some no começo do próximo quadro (TravelSystem): outros ainda podem estar olhando para ele neste.
             em.AddComponent<NeighbourDead>(v);
@@ -166,6 +187,7 @@ namespace Hearth.Village
             public string name;
             public uint look;
             public bool guard;
+            public int who;
             public float health, food, energy;
         }
 
@@ -190,7 +212,7 @@ namespace Hearth.Village
                     if (!em.Exists(m.Member) || !em.HasComponent<NeighbourFolk>(m.Member)) continue;
                     Villager v = em.GetComponentData<Villager>(m.Member);
                     VillagerNeeds n = em.GetComponentData<VillagerNeeds>(m.Member);
-                    dto.members.Add(new MemberSave { name = v.Name.ToString(), look = v.Look, guard = em.GetComponentData<NeighbourFolk>(m.Member).Guard, health = n.Health, food = n.Food, energy = n.Energy });
+                    dto.members.Add(new MemberSave { name = v.Name.ToString(), look = v.Look, guard = em.GetComponentData<NeighbourFolk>(m.Member).Guard, who = em.GetComponentData<NeighbourFolk>(m.Member).Who, health = n.Health, food = n.Food, energy = n.Energy });
                 }
                 if (dto.members.Count > 0) list.Add(dto);
             }
@@ -214,7 +236,7 @@ namespace Hearth.Village
                 var members = new List<Entity>();
                 foreach (MemberSave m in dto.members)
                 {
-                    Entity v = Spawn(em, town, m.name, at, m.guard ? Profession.Guard : Profession.Worker, m.look, m.guard);
+                    Entity v = Spawn(em, town, m.name, at, m.guard ? Profession.Guard : Profession.Worker, m.look, m.guard, m.who);
                     em.SetComponentData(v, new VillagerNeeds { Food = m.food, Energy = m.energy, Mood = 1f, Health = math.max(0.11f, m.health) });
                     members.Add(v);
                 }

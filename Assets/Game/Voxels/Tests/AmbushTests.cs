@@ -469,7 +469,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(guards == 2 ? 2 : 3, Band().Count);
             var orcs = Band();
             TownSystem towns = _w.World.CreateSystemManaged<TownSystem>();
-            Entity town = Em.CreateEntity(typeof(Town), typeof(OutpostRoad), typeof(TownTrader));
+            Entity town = Em.CreateEntity(typeof(Town), typeof(OutpostRoad), typeof(TownResident));
             int3 gate = _w.Along(295);
             Em.SetComponentData(town, new Town { Name = "Vau Claro", Known = true, Location = gate.xz, NextTrader = _w.Now, NextDay = 1e9,
                 Population = guards == 2 ? 45 : 20, RouteReady = true, Relation = 0.2f, VillageLots = -1 });
