@@ -129,6 +129,15 @@ namespace Hearth.Village
             return Chief(em);
         }
 
+        /// <summary>H3-2: o soldado vizinho que arrancou o estandarte, ou Null.</summary>
+        public static Entity SoldierTaker(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<BannerTaker>());
+            if (q.IsEmpty) return Entity.Null;
+            using var all = q.ToEntityArray(Allocator.Temp);
+            return all[0];
+        }
+
         /// <summary>The camp's chief (there is never more than one: H1-1), or Null.</summary>
         public static Entity Chief(EntityManager em)
         {
@@ -345,7 +354,8 @@ namespace Hearth.Village
                     break;
                 case BannerPlace.Chief:
                 {
-                    Entity chief = Banners.Taker(em);
+                    // H3-2: levado por um soldado vizinho, quem leva é só ele (não o chefe orc).
+                    Entity chief = s.Town != Entity.Null ? Banners.SoldierTaker(em) : Banners.Taker(em);
                     if (chief == Entity.Null && s.Town != Entity.Null && em.Exists(s.Town))
                     {
                         // H3-2: o soldado saiu da área com ele: fica guardado na vila inimiga, e os 10 dias correm.

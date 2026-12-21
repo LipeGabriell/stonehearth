@@ -1453,7 +1453,8 @@ namespace Hearth.Village
             if (task.Kind != TaskKind.Defend || task.Entity == Entity.Null) return true;
             if (!EnemyPosition(task.Entity, out var enemy) ||
                 ((Defense.AwayFromTheVillage(em, task.Entity) || em.HasComponent<WildAnimal>(task.Entity))
-                 && !_localEnemies.Contains(task.Entity) && !em.HasComponent<Assaulting>(v) && !em.HasComponent<PostRelief>(v)))
+                 && !_localEnemies.Contains(task.Entity) && !em.HasComponent<Assaulting>(v) && !em.HasComponent<PostRelief>(v)
+                 && !em.HasComponent<TownRescue>(v) && !em.HasComponent<NeighbourFolk>(v))) // H3-2: socorro e guardas vizinhos vão atrás dos orcs da vila vizinha
             {
                 em.SetComponentData(v, new PathState());
                 Finish(v);

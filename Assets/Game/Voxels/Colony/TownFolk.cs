@@ -217,7 +217,7 @@ namespace Hearth.Village
             using var q = EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>(), ComponentType.Exclude<AtCamp>());
             if (q.IsEmpty) return false;
             using var all = q.ToComponentDataArray<Raider>(Allocator.Temp);
-            foreach (Raider r in all) if (r.Health > 0f && math.distance(r.Position, at) <= TravelRules.QuietReach * 1.5f) return true;
+            foreach (Raider r in all) if (r.Health > 0f && math.distance(r.Position, at) <= TravelRules.QuietReach * 3f) return true;
             return false;
         }
 
