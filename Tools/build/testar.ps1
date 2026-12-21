@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','desempenho','h2','arte','nevoa','mundo','medidas','tudo')]
+    [ValidateSet('construcao','interface','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','tudo')]
     [string]$Grupo = 'construcao',
     [switch]$Listar
 )
@@ -21,6 +21,13 @@ $Cases = switch ($Grupo) {
         'GameSaveTests'
     }
     'tudo' { '' }
+    # H4-6: só o que a lava, o vulcão, o dragão e o Mago tocam (a rodada curta; o h2 inteiro os inclui).
+    'vulcao' {
+        'WaterSimulationTests'
+        'SeaTests'
+        'LavaTests'
+        'LavaColonyTests'
+    }
     'arte' { 'AnimationClipTests' }
     'medidas' { 'TravelMeasures'; 'CartMeasures' }
     'nevoa' { 'FogCapture' }
