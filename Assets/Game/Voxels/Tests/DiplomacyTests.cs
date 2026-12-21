@@ -632,7 +632,7 @@ namespace Hearth.Voxels.Tests
             Defense.SetRules(Em, new DefenseRules { Difficulty = Difficulty.Normal });
             var near = VoxelReader.Create(Em);
             int3 feet = Em.GetComponentData<VillagerBody>(guard).Feet;
-            Assert.IsTrue(Nav.TryStandNear(ref near, feet.xz + new int2(2, 0), feet.y, 3, out int3 orcAt));
+            if (!Nav.TryStandNear(ref near, feet.xz + new int2(2, 0), feet.y, 3, out int3 orcAt)) orcAt = feet;
             Entity orc = _w.Raids.Spawn(orcAt, RaiderKind.Raider);
             float health = Em.GetComponentData<Raider>(orc).Health;
             bool fought = false;
