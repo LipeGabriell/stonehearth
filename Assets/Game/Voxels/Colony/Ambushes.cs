@@ -267,6 +267,8 @@ namespace Hearth.Village
                 for (int i = 0; i < goods.Length; i++) if (goods[i].Count > 0 && (best < 0 || goods[i].Count > goods[best].Count)) best = i;
                 if (best >= 0)
                 {
+                    Cities.LoseTax(em, owner); // H3-1: o imposto vai junto com a carga saqueada
+                    goods = em.GetBuffer<OutpostCargo>(owner);
                     OutpostCargo g = goods[best];
                     item = g.Item;
                     count = math.min(g.Count, OutpostRules.StackSize);

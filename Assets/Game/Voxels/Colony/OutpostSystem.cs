@@ -364,6 +364,10 @@ namespace Hearth.Village
             p.Phase = OutpostPhase.Founded;
             p.Hungry = false;
             Set(e, p);
+            // H3-1: a idade do posto, as entregas e quem o ergueu (o Fundador, se virar cidade).
+            var founders = new List<Entity>(there);
+            founders.AddRange(coming);
+            Cities.OnPostFounded(em, e, founders);
             FirstPile(p.Site);
             _places.Refresh(em);
             foreach (Entity v in there) Lives.MoveByOrder(em, v, place);
@@ -408,7 +412,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             Outpost p = Get(e);
-            if (p.Place == Entity.Null || !em.Exists(p.Place) || em.GetComponentData<Settlement>(p.Place).Kind != SettlementKind.Outpost) return;
+            if (p.Place == Entity.Null || !em.Exists(p.Place) || !SettlementRules.Lived(em.GetComponentData<Settlement>(p.Place).Kind)) return;
             // H2-4: abandonado durante o ataque, a área fica viva enquanto o bando estiver nela.
             if (PostRaids.OrcsIn(em, p.Place, _places) > 0) return;
             foreach (OutpostTraveller t in em.GetBuffer<OutpostTraveller>(e, true))
@@ -614,6 +618,7 @@ namespace Hearth.Village
                 Day(ref p, now);
                 p.TripsToday++;
             }
+            else Cities.LoadTax(EntityManager, e); // H3-1: o cofre da cidade vai com a carga
             p.Leg = CartLeg.Going;
             p.CartAt = p.CartAt == CartEnd.Village ? CartEnd.Post : CartEnd.Village;
             p.Trip = (byte)(p.CartAt == CartEnd.Post ? 1 : 2);
@@ -763,6 +768,7 @@ namespace Hearth.Village
                 em.RemoveComponent<CartArrived>(cart);
                 if (Near(arrived.Cell, target))
                 {
+                    Cities.OnCartArrived(em, e, p.CartAt == CartEnd.Village, CargoCount(e), now); // H3-1: entrega, ligação, imposto
                     em.GetBuffer<OutpostRoad>(e).Clear();
                     p.RouteBlocked = false;
                     p.BlockedSince = 0;

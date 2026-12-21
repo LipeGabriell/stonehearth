@@ -111,6 +111,8 @@ namespace Hearth.Village
             if (TryManEngine(v, villager)) return;
             if (sleepy && TrySleep(v)) return;
             if (TryShelter(v)) return;
+            // H3-1: o prefeito da cidade vai despachar na hora.
+            if (TryDispatch(v)) return;
             // H1-4: the banner out of its place: whoever carries it takes it home; lying here, someone fetches it.
             if (_bannerOut && TryBanner(v)) return;
             if (TryHelpUp(v)) return;
@@ -1690,6 +1692,7 @@ namespace Hearth.Village
                 case TaskKind.GivePotion: DoGivePotion(v, task); break;
                 case TaskKind.Fertilize: DoFertilize(v, task); break;
                 case TaskKind.Militia: DoMilitia(v, task); break;
+                case TaskKind.Dispatch: DoDispatch(v, task); break;
                 case TaskKind.TreatPatient: DoTreatPatient(v, task); break;
                 case TaskKind.TreatPen: DoTreatPen(v, task); break;
                 case TaskKind.BringFood: DoBringFood(v, task); break;

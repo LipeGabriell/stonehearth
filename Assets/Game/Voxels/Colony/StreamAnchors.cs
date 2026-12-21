@@ -52,6 +52,8 @@ namespace Hearth.Village
         public const int VillagerRadius = 2;
         public const int OrcCampRadius = 2;
         public const int OutpostRadius = 3;
+        /// <summary>H3-1: a cidade, o posto com carta, mantém mais colunas.</summary>
+        public const int CityRadius = 4;
         /// <summary>Outposts in a world, each with its anchor.</summary>
         public const int MaxOutposts = 3;
         /// <summary>A meeting on the road (BASE-2), for as long as it lasts.</summary>
@@ -121,6 +123,19 @@ namespace Hearth.Village
             if (kind == AnchorKind.Outpost && outposts >= StreamRules.MaxOutposts) return false;
             anchors.Add(new StreamAnchor { Column = column, Radius = StreamRules.RadiusOf(kind), Kind = kind, Owner = owner });
             return true;
+        }
+
+        /// <summary>H3-1: muda o raio da âncora de um dono (o posto que vira cidade e volta).</summary>
+        public static void SetRadius(EntityManager em, Entity owner, AnchorKind kind, int radius)
+        {
+            DynamicBuffer<StreamAnchor> anchors = em.GetBuffer<StreamAnchor>(Ensure(em));
+            for (int i = 0; i < anchors.Length; i++)
+            {
+                if (anchors[i].Owner != owner || anchors[i].Kind != kind) continue;
+                StreamAnchor a = anchors[i];
+                a.Radius = radius;
+                anchors[i] = a;
+            }
         }
 
         /// <summary>Take an owner's anchor of a kind away (its columns go, unless another anchor keeps them).</summary>

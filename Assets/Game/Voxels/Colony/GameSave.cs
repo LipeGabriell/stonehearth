@@ -304,6 +304,8 @@ namespace Hearth.Village
             public H26Save h26 = new H26Save();
             /// <summary>H2-3: trechos conhecidos pelos orcs, o bando de estrada, a escolta, a ajuda, as caravanas vizinhas.</summary>
             public Ambushes.AmbushSave ambush = new Ambushes.AmbushSave();
+            /// <summary>H3-1: a história de cada posto (idade, entregas, fundadores), as cidades e os lotes.</summary>
+            public Cities.CitiesSave cities = new Cities.CitiesSave();
         }
 
         public static string Folder => Path.Combine(Application.persistentDataPath, "aconchego");
@@ -409,6 +411,7 @@ namespace Hearth.Village
                 foraged = em.HasComponent<ColonyUnlocks>(colony) ? em.GetComponentData<ColonyUnlocks>(colony).Foraged : 0,
             };
             dto.outposts = Outposts.Capture(em, settlementOrder);
+            dto.cities = Cities.Capture(em); // H3-1
             dto.postRaids = PostRaids.Capture(em, All(em, typeof(Raider)));
             dto.h26 = H26Save.Capture(em);
             using (var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState)))
@@ -1404,6 +1407,7 @@ namespace Hearth.Village
             RoadWorks.Restore(em, dto.roadWorks);
             em.World.GetExistingSystemManaged<TrailSystem>()?.Restore(dto.trails);
             Outposts.Restore(em, dto.outposts, settlements);
+            Cities.Restore(em, dto.cities); // H3-1: depois dos postos e das obras
             RegionalDiscovery.Restore(em, colony, dto.regionalSites);
             Travel.Restore(em, dto.travel, raiders);
             Ambushes.Restore(em, dto.ambush, raiders);

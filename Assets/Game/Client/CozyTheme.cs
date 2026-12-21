@@ -234,6 +234,7 @@ namespace Hearth.Client
                 Hearth.Voxels.Construction.Item.Fertilizer => ("icons/pouch", Hex(0x785A3C)),
                 Hearth.Voxels.Construction.Item.MilitiaSpear => ("uiicons/espadas", Hex(0x967048)),
                 Hearth.Voxels.Construction.Item.WeaponRack => ("icons/lumber", Hex(0x8C6440)),
+                Hearth.Voxels.Construction.Item.MayorDesk => ("itemicons/table", Hex(0x96683E)),
                 Hearth.Voxels.Construction.Item.Snare => ("icons/hand", Hex(0x8A6848)),
                 Hearth.Voxels.Construction.Item.Bow => ("icons/hand", Hex(0x8F6942)),
                 Hearth.Voxels.Construction.Item.Shield => ("icons/hand", Hex(0x788096)),

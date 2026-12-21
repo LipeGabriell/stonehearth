@@ -118,6 +118,8 @@ namespace Hearth.Voxels.Mechanics
         AlchemyBench,
         /// <summary>H2-6: o suporte de armas (um bloco): guarda até 4 armas de milícia.</summary>
         WeaponRack,
+        /// <summary>H3-1: a mesa do prefeito (dois de comprido): a sede da cidade, uma por assentamento.</summary>
+        MayorDesk,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -289,6 +291,7 @@ namespace Hearth.Voxels.Mechanics
             PartKind.SilverBell => "sino de prata",
             PartKind.AlchemyBench => "bancada de alquimia",
             PartKind.WeaponRack => "suporte de armas",
+            PartKind.MayorDesk => "mesa do prefeito",
             _ => "cadeira",
         };
 
@@ -377,6 +380,10 @@ namespace Hearth.Voxels.Mechanics
                     for (int z = 0; z <= 1; z++)
                     for (int x = 0; x <= 1; x++)
                         cells.Add(new int3(x, y, z));
+                    break;
+                case PartKind.MayorDesk: // H3-1: dois de comprido, um de largura
+                    cells.Add(int3.zero);
+                    cells.Add(new int3(1, 0, 0));
                     break;
                 case PartKind.Table: // two by two, its top a block up
                     for (int z = 0; z <= 1; z++)

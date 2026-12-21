@@ -1936,7 +1936,7 @@ namespace Hearth.Client
 
                     if (settlements.TryGetValue(region, out Outpost post))
                     {
-                        bool satellite = post.Satellite;
+                        bool satellite = Cities.IsCityPlace(em, post.Place); // H3-1
                         int3 site = post.Site;
                         cell.RegisterCallback<ClickEvent>(_ =>
                         {
@@ -1953,8 +1953,8 @@ namespace Hearth.Client
                         }
                         else
                         {
-                            cell.Add(Cozy.Text(satellite ? "V" : "P", 13f, Cozy.Creme, bold: true));
-                            markerTip = (markerTip == null ? "" : markerTip + " ") + (satellite ? "Vila satélite." : "Posto avançado.");
+                            cell.Add(Cozy.Text(satellite ? "C" : "P", 13f, Cozy.Creme, bold: true));
+                            markerTip = (markerTip == null ? "" : markerTip + " ") + (satellite ? "Cidade." : "Posto avançado.");
                         }
                     }
                     foreach (PredatorLair den in foundDens)

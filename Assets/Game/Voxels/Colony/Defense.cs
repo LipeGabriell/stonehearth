@@ -170,7 +170,7 @@ namespace Hearth.Village
         public static bool Breakable(PartKind kind) =>
             kind is PartKind.Door or PartKind.Gate or PartKind.Bed or PartKind.Table or PartKind.SideTable or PartKind.Chair
             // H2-6: o suporte de armas (as armas caem no chão) e as máquinas de cerco (só o Engenheiro conserta).
-            or PartKind.WeaponRack or PartKind.Ballista or PartKind.Catapult;
+            or PartKind.WeaponRack or PartKind.Ballista or PartKind.Catapult or PartKind.MayorDesk; // H3-1: a mesa quebrada para o despacho
 
         public static bool Break(EntityManager em, Entity part)
         {
