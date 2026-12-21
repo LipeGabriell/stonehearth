@@ -368,8 +368,11 @@ namespace Hearth.Village
                         break;
                     }
             Entity colony = Colony.Ensure(em);
-            DynamicBuffer<TrollVisitor> visitors = em.HasBuffer<TrollVisitor>(colony) ? em.GetBuffer<TrollVisitor>(colony) : em.AddBuffer<TrollVisitor>(colony);
+            if (!em.HasBuffer<TrollVisitor>(colony)) em.AddBuffer<TrollVisitor>(colony);
+            DynamicBuffer<TrollVisitor> visitors = em.GetBuffer<TrollVisitor>(colony);
             bool offering = Massif.OfferingHolds(s, now);
+            // Os avisos vão ao diário depois do laço (postar pode mexer nas entidades e no buffer).
+            _posts.Clear();
             foreach (Entity v in _people)
             {
                 int id = em.GetComponentData<Villager>(v).Id;
@@ -392,19 +395,26 @@ namespace Hearth.Village
                     // O aviso: ele se levanta e bate no chão (uma vez por pessoa).
                     t.Warned = true;
                     troll.Standing = true;
-                    Alerts.Warn(em, $"{MassifCreatureRules.TrollWarning}: {em.GetComponentData<Villager>(v).Name} entrou no território dele.", s.Table, v);
+                    _posts.Add(($"{MassifCreatureRules.TrollWarning}: {em.GetComponentData<Villager>(v).Name} entrou no território dele.", v, true));
                 }
                 VillagerTask task = em.GetComponentData<VillagerTask>(v);
                 bool mining = task.Kind == TaskKind.Mine && Massif.InTerritory(s, task.Target);
                 if (troll.Target == 0 && (mining || now - t.Since > MassifCreatureRules.TrollPatience))
                 {
                     troll.Target = id;
-                    ColonyLog.Post(em, $"O troll ataca {em.GetComponentData<Villager>(v).Name}{(mining ? ", que minerava no território dele" : "")}.", MessageKind.Danger, (int3)math.floor(troll.Position), v);
+                    _posts.Add(($"O troll ataca {em.GetComponentData<Villager>(v).Name}{(mining ? ", que minerava no território dele" : "")}.", v, false));
                 }
                 visitors[k] = t;
             }
             em.SetComponentData(body, troll);
+            foreach (var (text, who, warn) in _posts)
+            {
+                if (warn) Alerts.Warn(em, text, s.Table, who);
+                else ColonyLog.Post(em, text, MessageKind.Danger, (int3)math.floor(troll.Position), who);
+            }
         }
+
+        readonly List<(string Text, Entity Who, bool Warn)> _posts = new List<(string, Entity, bool)>();
 
         void Troll(EntityManager em, Entity e, ref MassifCreature c, ref MassifState s, ref VoxelReader w, float dt, double now)
         {
