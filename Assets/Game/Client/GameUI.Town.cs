@@ -477,7 +477,7 @@ namespace Hearth.Client
                 {
                     string want = $"{TownRanks.From[i]} pontos" + (TownRanks.NeedsLandmark(i) ? $" · {PartCatalog.Name(TownRanks.Landmark(i)).ToLowerInvariant()}" : "") + $" · +{TownRanks.Reward[i]} moedas"
                         + (i == TownStances.FromRank ? " · postura da vila" : "")
-                        + (i == TownRanks.RegionalCenter ? $" · {TownRanks.RegionalSatellites} cidades satélites · governo regional" : "");
+                        + (i == TownRanks.RegionalCenter ? $" · {TownRanks.RegionalSatellites} cidades ligadas · governo regional" : "");
                     Label w = Cozy.Txt(want, 10f, Cozy.CremeSuave);
                     w.style.whiteSpace = WhiteSpace.Normal;
                     node.Add(w);

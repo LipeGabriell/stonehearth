@@ -48,14 +48,15 @@ namespace Hearth.Voxels.Tests
             Far = OpenLandAway(300);
         }
 
-        /// <summary>Open dry land (no water, no bare rock) about this far from the banner, inside the world.</summary>
-        int2 OpenLandAway(int distance)
+        /// <summary>Open dry land (no water, no bare rock) about this far from the banner, inside the world
+        /// (H3-1: from another angle, for a second place far away).</summary>
+        public int2 OpenLandAway(int distance, float fromDegrees = 90f)
         {
             int2 size = Config.WorldSizeInColumns * Config.SubchunkSize.xz;
             for (int k = 0; k < 72; k++)
             for (int step = 0; step < 4; step++)
             {
-                float angle = (k * 5f + 90f) * math.PI / 180f;
+                float angle = (k * 5f + fromDegrees) * math.PI / 180f;
                 int2 at = Banner.xz + (int2)math.round(new float2(math.cos(angle), math.sin(angle)) * (distance + step * 4));
                 if (math.any(at < 64) || math.any(at >= size - 64)) continue;
                 bool open = true;

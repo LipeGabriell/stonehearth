@@ -34,6 +34,7 @@ namespace Hearth.Client
             var row = Cozy.Row(6);
             row.Add(Cozy.Btn("Postos", () => OpenWindow("postos"), Cozy.BtnKind.Secondary, "icons/flag", small: true));
             panel.Add(row);
+            CapitalLine(panel); // H3-1
             return panel;
         }
 
@@ -99,6 +100,7 @@ namespace Hearth.Client
             SupplyColumn(Column(), post, p);
             CartColumn(Column(), post, p);
             Add(columns);
+            CityStrip(post); // H3-1: a carta, ou a ficha da cidade
         }
 
         /// <summary>A card: name, state, faces, food in days and the cart, the chosen one bracketed.</summary>
@@ -216,7 +218,7 @@ namespace Hearth.Client
             EntityManager em = Em;
             bool founded = p.Phase == OutpostPhase.Founded;
             List<Entity> residents = founded ? Outposts.Residents(em, post) : Founders(post);
-            column.Add(Cozy.SectionHead(founded || p.Phase == OutpostPhase.Taken ? "Moradores" : "Grupo fundador", "icons/people", extra: founded ? $"{Outposts.Headcount(em, post)}/{OutpostRules.MostResidents}" : null));
+            column.Add(Cozy.SectionHead(founded || p.Phase == OutpostPhase.Taken ? "Moradores" : "Grupo fundador", "icons/people", extra: founded ? $"{Outposts.Headcount(em, post)}/{Cities.MostResidents(em, post)}" : null));
             var list = Cozy.Inset();
             for (int i = 0; i < residents.Count; i++)
             {
@@ -269,7 +271,8 @@ namespace Hearth.Client
                 _outpostSending ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, "icons/person");
             send.style.alignSelf = Align.FlexStart;
             send.style.marginTop = 10;
-            if (Outposts.Headcount(em, post) >= OutpostRules.MostResidents) { send.SetEnabled(false); send.style.opacity = 0.5f; send.tooltip = $"No máximo {OutpostRules.MostResidents} moradores"; }
+            int most = Cities.MostResidents(em, post); // H3-1: a cidade, até 12
+            if (Outposts.Headcount(em, post) >= most) { send.SetEnabled(false); send.style.opacity = 0.5f; send.tooltip = $"No máximo {most} moradores"; }
             column.Add(send);
             if (!_outpostSending) return;
             var pick = Cozy.Inset();

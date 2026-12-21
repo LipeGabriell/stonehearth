@@ -95,6 +95,8 @@ $Cases = switch ($Grupo) {
         'MilitiaEngineerExpeditionTests'
         # H2-3: emboscada (bando de estrada, encontro, escolta, ajuda, caravana vizinha, save).
         'AmbushTests'
+        # H3-1: cidade satélite e capital (carta, prefeito, lotes, ligada, imposto, save).
+        'CityTests'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'
@@ -120,6 +122,8 @@ $Cases = switch ($Grupo) {
         'HerdPerformanceTests'
         # H4-1: o sistema das cavernas por quadro.
         'DeepCavePerformanceTests'
+        # H3-1: a capital e duas cidades cheias.
+        'CityLoadTests'
     }
 }
 $Tests = $Cases | ForEach-Object { if ($_) { "Hearth.Voxels.Tests.$_" } else { "Hearth.Voxels.Tests" } }

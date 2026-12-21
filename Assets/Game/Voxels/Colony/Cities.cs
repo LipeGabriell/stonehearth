@@ -529,6 +529,15 @@ namespace Hearth.Village
             if (why != null) return false;
             why = MayorBlocked(em, post, mayor);
             if (why != null) return false;
+            Charter(em, post, mayor);
+            return true;
+        }
+
+        /// <summary>A carta sem conferir os requisitos: só para testes (no jogo, Grant).</summary>
+        public static void CharterForTests(EntityManager em, Entity post, Entity mayor) => Charter(em, post, mayor);
+
+        static void Charter(EntityManager em, Entity post, Entity mayor)
+        {
             Outpost p = em.GetComponentData<Outpost>(post);
             double now = Now(em);
             Settlements.SetCity(em, p.Place, true);
@@ -553,8 +562,10 @@ namespace Hearth.Village
             SyncTags(em);
             ColonyLog.Post(em, $"{Outposts.Name(em, post)} recebeu a carta: agora é uma cidade, com {em.GetComponentData<Villager>(mayor).Name} de prefeito.",
                 MessageKind.Goal, p.Site);
-            return true;
         }
+
+        /// <summary>O que a ficha diz da casa que o prefeito não planejou (null: nada).</summary>
+        public static string LotProblem(EntityManager em, Entity post) => Get(em, post).NoLot ? "sem lote para casa" : null;
 
         /// <summary>A cidade volta a ser posto (pouca gente, ou abandonada): a mesa e os lotes ficam.</summary>
         public static void Revoke(EntityManager em, Entity post, bool tell = true)
