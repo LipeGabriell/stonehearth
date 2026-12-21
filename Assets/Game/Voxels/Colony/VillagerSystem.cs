@@ -378,6 +378,8 @@ namespace Hearth.Village
             if (infirmary) mend *= Colds.InfirmaryMend;
             // A fever only mends with treatment: untreated, it takes its toll each day.
             if (Colds.HasFever(em, v)) mend = 0f;
+            // H4-6: no quente do vulcão sem traje (e com os pés na lava), a vida não se refaz.
+            if (em.HasComponent<HeatFelt>(v) && em.GetComponentData<HeatFelt>(v).Hot && !Heat.Suited(em, v)) mend = 0f;
             needs.Health = suffering
                 ? math.max(0.05f, needs.Health - VillagerRules.HurtPerDay * day)
                 : math.min(1f, needs.Health + mend * day);

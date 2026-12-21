@@ -94,6 +94,12 @@ namespace Hearth.Village
         HomelandAtWar = 61,
         /// <summary>H4-3: "Gelando" (Calor abaixo de 25, e a hipotermia).</summary>
         Freezing = 70,
+        /// <summary>H4-6: "Vencemos o dragão" (+10 para todos por 10 dias, com o crânio).</summary>
+        DragonSlain = 80,
+        /// <summary>H4-6: o dragão queimou o assentamento (o sopro).</summary>
+        DragonFire = 81,
+        /// <summary>H4-6: no quente do vulcão sem traje.</summary>
+        Scorching = 82,
     }
 
     /// <summary>
@@ -155,6 +161,9 @@ namespace Hearth.Village
             ThoughtKind.CozyVillage => "Vive numa vila aconchegante",
             ThoughtKind.ColdOutside => "Com frio",
             ThoughtKind.Freezing => "Gelando",
+            ThoughtKind.DragonSlain => "Vencemos o dragão",
+            ThoughtKind.DragonFire => "O dragão queimou a vila",
+            ThoughtKind.Scorching => "Calor demais",
             ThoughtKind.HasACold => "Está resfriado",
             ThoughtKind.PlayedWithPet => "Brincou com o mascote",
             ThoughtKind.HasAFamily => "Tem uma família",
@@ -260,6 +269,9 @@ namespace Hearth.Village
             ThoughtKind.CozyVillage => 5,
             ThoughtKind.ColdOutside => -5,
             ThoughtKind.Freezing => -10,
+            ThoughtKind.DragonSlain => DragonRules.SlayerThought,
+            ThoughtKind.DragonFire => -10,
+            ThoughtKind.Scorching => -5,
             ThoughtKind.HasACold => -4,
             ThoughtKind.PlayedWithPet => 4,
             ThoughtKind.HasAFamily => 3,
@@ -325,6 +337,8 @@ namespace Hearth.Village
             ThoughtKind.LongVigil => MilitiaRules.LongVigilDays,
             ThoughtKind.DefendedTheVillage => MilitiaRules.DefendedDays,
             ThoughtKind.HomelandAtWar => DiplomacyRules.HomelandDays,
+            ThoughtKind.DragonSlain => DragonRules.SlayerThoughtDays,
+            ThoughtKind.DragonFire => 3f,
             _ => 0f,
         };
 

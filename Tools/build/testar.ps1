@@ -39,6 +39,8 @@ $Cases = switch ($Grupo) {
         'KarstTests'
         # H4-3: o maciço gelado gerado.
         'MassifGenerationTests'
+        # H4-6: o vulcão gerado.
+        'VolcanoGenerationTests'
     }
     'h2' {
         'TownTests'

@@ -333,7 +333,7 @@ namespace Hearth.Voxels
 
             TerrainColumn column = TerrainGenerator.Column(p.x, p.y, ctx);
             bool desert = column.Biome == Biome.Desert;
-            if (column.HasWater || column.Rocky || (desert ? !maybeCactus : !roll.Grows)) return false;
+            if (column.HasWater || column.Rocky || column.Volcano != 0 || (desert ? !maybeCactus : !roll.Grows)) return false; // H4-6: nada no cone nem no anel
             // Flat ground around the trunk: no trees hanging over cliff edges or in river banks.
             for (int d = 0; d < 4; d++)
             {
@@ -414,7 +414,7 @@ namespace Hearth.Voxels
             if (Unit(h) >= 0.15f) return false;
             int2 p = cell * Grid + new int2((int)((h >> 8) % Grid), (int)((h >> 16) % Grid));
             TerrainColumn column = TerrainGenerator.Column(p.x, p.y, ctx);
-            if (column.HasWater || column.Rocky || column.Biome != Biome.Temperate || column.Boulder || column.Beach) return false;
+            if (column.HasWater || column.Rocky || column.Volcano != 0 || column.Biome != Biome.Temperate || column.Boulder || column.Beach) return false;
             // Bushes crowd the riverside and the woods' edge (the shrub belt between wood and meadow);
             // few in the woods' shade, some out in the open.
             float forest = ForestAt(p, ctx);

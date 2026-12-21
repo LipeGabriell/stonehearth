@@ -61,6 +61,11 @@ namespace Hearth.Voxels
         public byte DeepKind;
         public int DeepHall;
 
+        /// <summary>H4-6: o vulcão nesta coluna (VolcanoShape: 0 fora, 1 o anel de cinza, 2 o cone, 3 a
+        /// cratera) e de onde para cima o chão é basalto.</summary>
+        public byte Volcano;
+        public int ConeFrom;
+
         public bool HasDeep => DeepHeight > 0;
         public bool HasDeepWater => HasDeep && DeepWaterTop > DeepFloor;
         public bool InDeep(int y) => y > DeepFloor && y <= DeepFloor + DeepHeight;
@@ -1335,6 +1340,10 @@ namespace Hearth.Voxels
             float2 p = new float2(x, z);
             Shape(p, ctx, out int surface, out int caveFloor, out int caveHeight, out int waterTop, out bool bank, out float shore, out bool beach, out int boulder,
                 out int caveWater, out byte caveKind);
+            // H4-6: o cone do vulcão cobre o terreno (depois da erosão; só no lugar dele).
+            byte volcano = 0;
+            if (ctx.Map.Volcano.Has) VolcanoShape.Column(ctx.Map.Volcano, p + 0.5f, ref surface, ref waterTop, ref caveHeight, ref caveKind, out volcano);
+            if (volcano >= VolcanoShape.Cone) { boulder = 0; beach = false; bank = false; }
 
             // Climate fields vary over hundreds of voxels; a little fine noise breaks up the
             // borders so biomes meet along a ragged edge instead of a smooth curve.
@@ -1361,6 +1370,8 @@ namespace Hearth.Voxels
                 DeepKarst.Carve(p, ctx, surface, ref deepFloor, ref deepHeight, ref deepWater, ref deepKind, ref deepHall);
             return new TerrainColumn
             {
+                Volcano = volcano,
+                ConeFrom = volcano >= VolcanoShape.Cone ? ctx.Map.Volcano.BaseY - 8 : int.MaxValue,
                 DeepFloor = deepFloor,
                 DeepHeight = deepHeight,
                 DeepWaterTop = deepHeight > 0 ? math.min(deepWater, deepFloor + deepHeight - 1) : int.MinValue,
@@ -1430,6 +1441,9 @@ namespace Hearth.Voxels
 
         public static ushort TopBlock(in TerrainColumn column)
         {
+            // H4-6: o cone de basalto com faixas de cinza; o anel de terra de cinza em volta.
+            if (column.Volcano >= VolcanoShape.Cone) return VolcanoShape.ConeBlock(column.Surface);
+            if (column.Volcano == VolcanoShape.Ring && !column.HasWater) return BlockIds.Ash;
             if (column.Boulder)
                 return BlockIds.Stone;
             if (column.HasWater)
@@ -1459,6 +1473,7 @@ namespace Hearth.Voxels
             if (column.HasDeep && column.InDeep(y))
                 return BlockIds.Air;
             if (y == column.Surface) return TopBlock(column);
+            if (column.Volcano >= VolcanoShape.Cone && y >= column.ConeFrom) return VolcanoShape.ConeBlock(y); // H4-6: o corpo do cone
             if (column.Boulder && y > column.Surface - 3) return BlockIds.Stone;
             if (!column.Rocky && y >= column.Surface - SoilDepth)
                 return column.Biome == Biome.Desert ? BlockIds.Sand : column.Clay ? BlockIds.Clay : BlockIds.Dirt;
@@ -1545,6 +1560,8 @@ namespace Hearth.Voxels
                         if (block == BlockIds.Air && v.y == deep.CaveFloor + 1 && !deep.HasCaveWater && TryMushroom(v.x, v.z, deep, ctx.SeedOffset, out _))
                             block = BlockIds.Mushroom;
                     }
+                    // H4-6: o interior do vulcão (o ninho, os túneis, as poças do chão do ninho).
+                    if (column.Volcano >= VolcanoShape.Cone) block = VolcanoShape.Carve(ctx.Map.Volcano, v, block);
                     if (deepProps && ctx.Map.DeepProps.TryGetValue(v, out ushort prop))
                         block = prop;
                     if (block == BlockIds.Air && v.y > column.Surface && !column.HasWater)

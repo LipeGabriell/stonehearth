@@ -229,6 +229,7 @@ namespace Hearth.Village
         {
             int courage = villager.Stats.Courage;
             if (Marks.Has(villager, VillagerMark.Veteran)) courage += MarkRules.VeteranCourage;
+            if (Marks.Has(villager, VillagerMark.DragonSlayer)) courage += (int)DragonRules.SlayerCourage; // H4-6
             if (HasFlag(em, v, LifeFlags.ScarFresh)) courage += MarkRules.FreshScarCourage;
             if (!em.HasComponent<VillagerBody>(v)) return courage;
             float3 at = em.GetComponentData<VillagerBody>(v).Position;

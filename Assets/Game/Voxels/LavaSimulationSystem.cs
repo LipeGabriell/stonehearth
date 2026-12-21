@@ -91,7 +91,7 @@ namespace Hearth.Voxels
             // A lava gerada do vulcão (uma vez; um save a traz pronta).
             if (!lava.Seeded)
             {
-                if (map.Volcano.Has) VolcanoLava.Seed(map.Volcano, _owned.Cells, _owned.Vents, _owned.Active, lava.Now, config.SubchunkSize, _owned.Changed);
+                if (map.Volcano.Has) VolcanoLava.Seed(map.Volcano, TerrainContext.For(config.Seed, map), _owned.Cells, _owned.Vents, _owned.Active, lava.Now, config.SubchunkSize, _owned.Changed);
                 lava.Seeded = true;
             }
 

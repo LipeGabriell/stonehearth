@@ -300,12 +300,16 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void NoPathRunsThroughLava()
         {
-            // Um corredor de 18 a 30 com lava no meio; um desvio só depois.
+            // Um corredor de 18 a 30 com uma poça de lava no meio (uma cova de um bloco, que o caminho
+            // atravessaria descendo e subindo); um desvio só depois.
             Carve(new int3(18, Floor, 24), new int3(30, Floor + 3, 24));
-            Lava.Request(_em, new int3(24, Floor, 24), LavaRules.Max);
-            Tick();
+            Carve(new int3(24, Floor - 1, 24), new int3(24, Floor - 1, 24));
             VoxelReader w = VoxelReader.Create(_em);
-            Assert.IsFalse(Nav.IsWalkable(ref w, new int3(24, Floor, 24)), "a célula de lava não é chão");
+            Assert.IsTrue(Nav.IsWalkable(ref w, new int3(24, Floor - 1, 24)), "sem lava, a cova é chão");
+            Lava.Request(_em, new int3(24, Floor - 1, 24), LavaRules.Max);
+            Tick();
+            w = VoxelReader.Create(_em);
+            Assert.IsFalse(Nav.IsWalkable(ref w, new int3(24, Floor - 1, 24)), "a célula de lava não é chão");
             var path = new List<int3>();
             Assert.IsFalse(Nav.FindPath(ref w, new int3(18, Floor, 24), new List<int3> { new int3(30, Floor, 24) }, path), "sem caminho pela lava");
             Carve(new int3(23, Floor, 25), new int3(25, Floor + 3, 26));
@@ -401,6 +405,12 @@ namespace Hearth.Voxels.Tests
                     VoxelWorldBootstrap.RequestEdit(Em, new int3(x, Floor - 1, z), BlockIds.Stone);
                     for (int y = Floor; y <= 95; y++) VoxelWorldBootstrap.RequestEdit(Em, new int3(x, y, z), BlockIds.Air);
                 }
+                Tick();
+                // A água que havia no alto (um lago, um rio) sairia pelo chão aberto e viraria obsidiana na lava.
+                for (int x = 16; x <= 47; x++)
+                for (int z = 16; z <= 31; z++)
+                for (int y = Floor - 1; y <= 95; y++)
+                    VoxelWorldBootstrap.RequestWater(Em, new int3(x, y, z), 0);
                 Tick();
                 Pile = StockpileOps.Create(Em, new int3(17, Floor, 17), new int2(6, 4));
                 SetDay(4, 12f);

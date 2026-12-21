@@ -214,7 +214,7 @@ namespace Hearth.Voxels
     /// <summary>A lava gerada do vulcão: o lago da cratera (com a boca no fundo), o rio que esfria e as poças do ninho.</summary>
     public static class VolcanoLava
     {
-        public static void Seed(in VolcanoSite s, NativeHashMap<int3, LavaCell> cells, NativeList<LavaVent> vents, NativeParallelHashSet<int3> active,
+        public static void Seed(in VolcanoSite s, in TerrainContext ctx, NativeHashMap<int3, LavaCell> cells, NativeList<LavaVent> vents, NativeParallelHashSet<int3> active,
             double now, int3 subchunkSize, NativeParallelHashSet<int3> changed)
         {
             if (!s.Has) return;
@@ -225,7 +225,7 @@ namespace Hearth.Voxels
             {
                 float2 p = new float2(c.x + x, c.y + z) + 0.5f;
                 if (math.distance(p, s.Centre) >= s.CraterRadius) continue;
-                int floor = VolcanoShape.ConeSurface(s, p);
+                int floor = TerrainGenerator.Column(c.x + x, c.y + z, ctx).Surface;
                 for (int y = floor + 1; y <= s.LakeTop; y++) Put(new int3(c.x + x, y, c.y + z), LavaRules.Max);
             }
             vents.Add(new LavaVent { Voxel = s.Vent, RatePerStep = LavaRules.CraterVentRate, Always = true });
@@ -239,7 +239,7 @@ namespace Hearth.Voxels
             {
                 float2 p = s.Centre + s.Notch * (s.RimRadius + 0.5f + k) + side * w;
                 int2 col = (int2)math.floor(p);
-                int floor = VolcanoShape.ConeSurface(s, (float2)col + 0.5f);
+                int floor = TerrainGenerator.Column(col.x, col.y, ctx).Surface;
                 Put(new int3(col.x, floor + 1, col.y), VolcanoRules.RiverAmount);
             }
             // As poças do chão do ninho.
@@ -256,6 +256,143 @@ namespace Hearth.Voxels
                 cells[v] = new LavaCell { Amount = amount, Fed = now, Moved = now };
                 changed.Add(VoxelMath.WorldToSubchunk(v, subchunkSize));
             }
+        }
+    }
+}
+
+namespace Hearth.Voxels
+{
+    /// <summary>Acha o vulcão da planta e põe os blocos fixos dele (cristais, veios, enxofre) no mapa.</summary>
+    public static class VolcanoGen
+    {
+        public static void Build(ref WorldMap map, float2 seedOffset)
+        {
+            map.Volcano = default;
+            if (!map.HasPlan || !map.DeepProps.IsCreated) return;
+            if (!WorldPlan.TryFind(map.Plan, PlaceKind.Volcano, out PlanPlace place)) return;
+            // Do lugar e da semente, só: não desloca nenhum sorteio do resto do mundo.
+            var random = Random.CreateFromIndex(math.hash(new float3(place.Centre, place.Radius)) ^ math.hash(seedOffset) ^ 0x564F4C43u);
+            var s = new VolcanoSite { Has = true, Centre = place.Centre, BaseRadius = place.Radius, Territory = place.Territory };
+
+            // A base: a altura média do chão no círculo da base.
+            float sum = 0f;
+            for (int i = 0; i < 16; i++)
+            {
+                float a = i * (2f * math.PI / 16f);
+                sum += map.HeightAt(s.Centre + new float2(math.cos(a), math.sin(a)) * s.BaseRadius);
+            }
+            s.BaseY = (int)math.round(math.max(sum / 16f, WorldMap.SeaLevel + 4f));
+            s.PeakY = s.BaseY + random.NextInt(VolcanoRules.HeightMin, VolcanoRules.HeightMax + 1);
+            s.CraterRadius = random.NextFloat(VolcanoRules.CraterMin, VolcanoRules.CraterMax);
+            s.CraterFloor = s.PeakY - VolcanoRules.CraterDepth;
+            s.RimLow = s.PeakY - VolcanoRules.NotchDepth;
+            s.LakeTop = s.RimLow - 1;
+            float notch = random.NextFloat(0f, 2f * math.PI);
+            s.Notch = new float2(math.cos(notch), math.sin(notch));
+            s.Vent = new int3((int)math.floor(s.Centre.x), s.CraterFloor + 1, (int)math.floor(s.Centre.y));
+            s.Nest = new int3((int)math.floor(s.Centre.x), s.BaseY + 2, (int)math.floor(s.Centre.y));
+            s.NestRadius = VolcanoRules.NestRadius;
+            s.NestHeight = VolcanoRules.NestHeight;
+            s.RiverStart = Cell(s.Centre + s.Notch * (s.RimRadius + 0.5f));
+            s.RiverEnd = Cell(s.Centre + s.Notch * (s.RimRadius + 0.5f + VolcanoRules.RiverLength));
+
+            // Os túneis: o primeiro leva ao ninho; os outros descem a um fundo cego sob a cratera.
+            int tunnels = random.NextInt(VolcanoRules.TunnelsMin, VolcanoRules.TunnelsMax + 1);
+            float start = random.NextFloat(0f, 2f * math.PI);
+            for (int t = 0; t < tunnels; t++)
+            {
+                float a = start + t * (2f * math.PI / tunnels);
+                float2 dir = new float2(math.cos(a), math.sin(a));
+                if (math.dot(dir, s.Notch) > 0.85f) { a += 0.6f; dir = new float2(math.cos(a), math.sin(a)); } // longe do rio
+                float2 outside = s.Centre + dir * s.BaseRadius * 0.78f;
+                var A = new float3(outside.x, VolcanoShape.ConeSurface(s, outside) - 1, outside.y);
+                float3 B;
+                if (t == 0) { float2 n = s.Centre + dir * (s.NestRadius - 2f); B = new float3(n.x, s.Nest.y, n.y); }
+                else { float2 n = s.Centre + dir * (s.CraterRadius + 6f); B = new float3(n.x, math.max(s.Nest.y + 4, A.y - 10), n.y); }
+                s.Tunnels.Add(new VolcanoTunnel { A = A, B = B, Radius = VolcanoRules.TunnelRadius, ToNest = t == 0 });
+            }
+
+            // Os cristais ígneos: na parede do ninho e no fundo dos túneis cegos.
+            int crystals = random.NextInt(VolcanoRules.CrystalsMin, VolcanoRules.CrystalsMax + 1);
+            int deepEnds = s.Tunnels.Length - 1;
+            int inNest = crystals - math.min(deepEnds, crystals / 3);
+            float c0 = random.NextFloat(0f, 2f * math.PI);
+            for (int i = 0; i < inNest; i++)
+            {
+                float a = c0 + i * (2f * math.PI / inNest);
+                float2 at = (float2)s.Nest.xz + 0.5f + new float2(math.cos(a), math.sin(a)) * (s.NestRadius + 0.6f);
+                var cell = new int3((int)math.floor(at.x), s.Nest.y, (int)math.floor(at.y));
+                Put(ref map, cell, BlockIds.IgneousCrystal);
+                s.Crystals.Add(cell);
+            }
+            for (int t = 1; t < s.Tunnels.Length && s.Crystals.Length < crystals; t++)
+            {
+                VolcanoTunnel tn = s.Tunnels[t];
+                float2 along = math.normalizesafe(tn.B.xz - tn.A.xz);
+                float2 at = tn.B.xz + along * (tn.Radius + 0.6f);
+                var cell = new int3((int)math.floor(at.x), (int)math.floor(tn.B.y), (int)math.floor(at.y));
+                Put(ref map, cell, BlockIds.IgneousCrystal);
+                s.Crystals.Add(cell);
+            }
+
+            // O ferro negro, nas paredes dos túneis.
+            for (int v = 0; v < VolcanoRules.BlackIronVeins; v++)
+            {
+                VolcanoTunnel tn = s.Tunnels[v % s.Tunnels.Length];
+                float u = random.NextFloat(0.3f, 0.8f);
+                float3 on = math.lerp(tn.A, tn.B, u);
+                float2 side = math.normalizesafe(new float2(-(tn.B.z - tn.A.z), tn.B.x - tn.A.x)) * (random.NextBool() ? 1f : -1f);
+                float2 wall = on.xz + side * (tn.Radius + 0.6f);
+                for (int k = 0; k < VolcanoRules.VeinSize; k++)
+                    Put(ref map, new int3((int)math.floor(wall.x), (int)math.floor(on.y) + 1 + k, (int)math.floor(wall.y)), BlockIds.BlackIron);
+            }
+
+            // A obsidiana, em veios à mostra na encosta; as fumarolas, com o enxofre em volta; as bocas das encostas.
+            for (int v = 0; v < VolcanoRules.ObsidianVeins; v++)
+            {
+                int2 col = SlopePoint(ref random, s, 0.35f, 0.9f);
+                int top = VolcanoShape.ConeSurface(s, (float2)col + 0.5f);
+                for (int k = 0; k < VolcanoRules.VeinSize; k++) Put(ref map, new int3(col.x, top - k, col.y), BlockIds.Obsidian);
+            }
+            int fumaroles = random.NextInt(VolcanoRules.FumarolesMin, VolcanoRules.FumarolesMax + 1);
+            for (int f = 0; f < fumaroles; f++)
+            {
+                int2 col = SlopePoint(ref random, s, 0.3f, 0.85f);
+                int top = VolcanoShape.ConeSurface(s, (float2)col + 0.5f);
+                s.Fumaroles.Add(new int3(col.x, top, col.y));
+                for (int d = 0; d < 4; d++)
+                {
+                    int2 n = col + (d == 0 ? new int2(1, 0) : d == 1 ? new int2(-1, 0) : d == 2 ? new int2(0, 1) : new int2(0, -1));
+                    Put(ref map, new int3(n.x, VolcanoShape.ConeSurface(s, (float2)n + 0.5f), n.y), BlockIds.Sulfur);
+                }
+            }
+            for (int v = 0; v < VolcanoRules.SlopeVents; v++)
+            {
+                int2 col = SlopePoint(ref random, s, 0.45f, 0.6f);
+                s.SlopeVents.Add(new int3(col.x, VolcanoShape.ConeSurface(s, (float2)col + 0.5f) + 1, col.y));
+            }
+            map.Volcano = s;
+        }
+
+        static int3 Cell(float2 p) => new int3((int)math.floor(p.x), 0, (int)math.floor(p.y));
+
+        /// <summary>Um ponto da encosta entre duas frações do raio da base, longe do rio.</summary>
+        static int2 SlopePoint(ref Random random, in VolcanoSite s, float from, float to)
+        {
+            for (int tries = 0; ; tries++)
+            {
+                float a = random.NextFloat(0f, 2f * math.PI);
+                float2 dir = new float2(math.cos(a), math.sin(a));
+                if (tries < 8 && math.dot(dir, s.Notch) > 0.9f) continue;
+                float d = math.lerp(s.RimRadius + 4f, s.BaseRadius, random.NextFloat(from, to));
+                return (int2)math.floor(s.Centre + dir * d);
+            }
+        }
+
+        static void Put(ref WorldMap map, int3 at, ushort block)
+        {
+            map.DeepProps[at] = block;
+            map.DeepPropColumns.Add(at.xz);
         }
     }
 }
