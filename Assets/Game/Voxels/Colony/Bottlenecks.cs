@@ -20,6 +20,8 @@ namespace Hearth.Village
         CartStopped,
         PenNoCouple,
         PastureEnding,
+        /// <summary>H3-1: uma cidade que não está ligada à capital.</summary>
+        CityUnlinked,
     }
 
     /// <summary>One line of the panel: what is stuck, where, and what a click on it goes to.</summary>
@@ -322,6 +324,20 @@ namespace Hearth.Village
                     Kind = BottleneckKind.CartStopped, Place = place, Target = post,
                     Title = "Carroça parada: " + Outposts.CartStatus(p), Detail = Outposts.Name(em, post),
                     Spot = p.CartCell, HasSpot = true, Key = key,
+                });
+            }
+
+            // H3-1: a cidade desligada (sem prefeito, tomada, ou sem carroça há 3 dias).
+            foreach (Entity post in Cities.All(em))
+            {
+                Outpost p = em.GetComponentData<Outpost>(post);
+                if (Cities.Linked(em, post, now, out string why)) continue;
+                Entity place = p.Place != Entity.Null && people.ContainsKey(p.Place) ? p.Place : village;
+                Lines.Add(new Bottleneck
+                {
+                    Kind = BottleneckKind.CityUnlinked, Place = place, Target = post, Grave = true,
+                    Title = "Cidade desligada: " + why, Detail = Outposts.Name(em, post),
+                    Spot = p.Site, HasSpot = true, Key = "cidade:" + post.Index,
                 });
             }
 

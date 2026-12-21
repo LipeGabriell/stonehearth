@@ -803,7 +803,8 @@ namespace Hearth.Client
                         {
                             PlaceError error = MechanicsApi.TryPlace(Em, PlaceKind, feet, Orientation, out _, built: false, style: StyleInHand);
                             placed = error == PlaceError.None;
-                            Message = placed ? $"{PartCatalog.Name(PlaceKind)} planejada: os aldeões trazem o material." : "Não cabe aqui (" + error + ").";
+                            Message = placed ? $"{PartCatalog.Name(PlaceKind)} planejada: os aldeões trazem o material."
+                                : error == PlaceError.OnePerPlace ? "Já há uma mesa do prefeito neste lugar." : "Não cabe aqui (" + error + ").";
                         }
                         Sounds.Ui(placed ? "place" : "error", 0.45f);
                     }

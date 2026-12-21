@@ -500,6 +500,14 @@ namespace Hearth.Village
             return found;
         }
 
+        /// <summary>Já há uma mesa do prefeito no assentamento deste ponto (uma por assentamento)?</summary>
+        public static bool DeskTaken(EntityManager em, int3 at)
+        {
+            var map = new SettlementMap();
+            map.Refresh(em);
+            return Desk(em, map.Of(at), map) != Entity.Null;
+        }
+
         /// <summary>O que falta na sede (null: a mesa está pronta num cômodo com teto que não é casa de ninguém).</summary>
         public static string SeatProblem(EntityManager em, Entity place, SettlementMap map)
         {
