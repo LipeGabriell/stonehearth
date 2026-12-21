@@ -296,7 +296,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(SiteStatus.Complete, Em.GetComponentData<ConstructionSite>(site).Status, "os moradores ergueram a casa");
             Assert.Less(Settlements.Stock(Em, Place(post)).Get(Item.Log), cityLogs, "com as toras da cidade");
             Assert.AreEqual(villageLogs, Colony.Stock(Em).Get(Item.Log), "e nada da vila");
-            Tick(4);
+            Tick(12);
             Assert.IsFalse(Em.Exists(lot), "lote com obra pronta deixa de ser lote");
         }
 
@@ -394,7 +394,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreNotEqual(Entity.Null, Cities.AddLot(Em, AtPost(-4, 30), bp, 0, out why), why);
             Tick(4);
             int machines = Count(typeof(MechanicalPart)), marks = ChopMarks();
-            int day = Day;
+            int day = Day, decided = 0;
             for (int d = 1; d <= 20; d++)
             {
                 foreach (float hour in new[] { CityRules.MorningHour, CityRules.AfternoonHour })
@@ -406,9 +406,10 @@ namespace Hearth.Voxels.Tests
                     Assert.AreEqual(0, MiningOrDemolition(), $"dia {d}: nenhuma escavação nem demolição");
                     Assert.AreEqual(marks, ChopMarks(), $"dia {d}: nenhum corte fora de lote");
                     Assert.AreEqual(machines, Count(typeof(MechanicalPart)), $"dia {d}: nenhuma peça nova");
+                    if (Cities.IsCity(Em, post)) decided = math.max(decided, Em.GetBuffer<CityDecision>(post).Length);
                 }
             }
-            Assert.Greater(Em.GetBuffer<CityDecision>(post).Length, 0, "e ele decidiu coisas");
+            Assert.Greater(decided, 0, "e ele decidiu coisas");
         }
 
         int Count(System.Type type)

@@ -105,6 +105,11 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 | H2-4 posto atacado | Botões "Ir ao local" e "Mandar reforço" dentro do aviso de ataque | O aviso vai ao diário com pausa e com o lugar (clicar leva a câmera); "Mandar reforço" fica na janela Postos |
 | H2-4 posto atacado | Estado do posto em uma palavra no cartão (em paz, descoberto, sob ataque, tomado há N dias) e "esvaziam em N dias" | Chip no cartão da janela Postos e na ficha, com as palavras da especificação (sem mockup próprio) |
 | H2-4 posto atacado | Posto tomado no mapa, com a marca dos orcs e os dias que faltam | Na região do posto, "O" e o número de dias em cor de telha, com a dica "Posto tomado pelos orcs: esvaziam em N dias" |
+| H3-1 cidade | Ficha do posto: requisitos da carta com o que falta e Conceder carta (mockup Carta-A publicado em 20/12, sem escolha) | PROVISÓRIO (`GameUI.City.cs`): embaixo das três colunas da janela Postos, seção "Carta de cidade" com uma linha por requisito (certo/xis, o nome, o que tem "N/M") e "Conceder carta" apagado com o que falta na dica; aceso, abre a lista dos adultos com Mente e decisões, e "Prefeito" concede |
+| H3-1 cidade | Ficha da cidade: prefeito com Mente e Trocar, diretriz com o que faz, produto, lotes livres, cofre, ligada ou o motivo, últimas 5 decisões (mockups Cidade-A e Cidade-B, sem escolha) | PROVISÓRIO: seção "Cidade" no mesmo lugar: chips ligada/desligada com o motivo, cofre (e o que vai na carroça), o motivo de não despachar e "sem lote para casa"; linha do prefeito com retrato, Mente, decisões e Trocar; quatro botões de diretriz (a dica e uma linha embaixo dizem o que cada uma dá); Produto com Mudar (as receitas das oficinas prontas da cidade); Lotes "N livres de M" com Marcar lote (lista de plantas salvas), cada lote com o estado, Ver e Tirar; Decisões com dia e hora. Os pontos que a cidade dá à capital no título da seção |
+| H3-1 lote | Zona Lote: cursor com a planta fantasma e o motivo de recusa (mockup Lote-A, sem escolha) | PROVISÓRIO (`ToolController.HoldLot`): a planta escolhida na ficha da cidade vai para o cursor; o contorno de cada cômodo verde ou vermelho no chão, os lotes que existem em mel, e "Aqui não: motivo" na linha de mensagem; R gira; clique marca. Não há planta fantasma em blocos (só o contorno) |
+| H3-1 capital | Painel da vila com o nome "Capital" e a parcela de pontos de cada cidade (mockup Capital-A, sem escolha) | PROVISÓRIO: no painel "Postos avançados" da janela Cidade, um chip "Capital" e um chip por cidade ligada com os pontos que dá; o título da vila no topo não muda. No mapa, a cidade aparece como "C" (o posto, "P") |
+| H3-1 gargalos | Linha "cidade desligada" (H3-5) | Na aba Travando, "Cidade desligada: motivo", grave, no lugar da cidade; o clique leva a câmera ao marco |
 
 ## Arte aprovada pelo Felipe em 19/12, a ligar no jogo
 
@@ -176,6 +181,10 @@ Tamanho, modelos e pose aprovados nas folhas `Captures/Arte/carrocas.png` e `Cap
 | H2-6 milícia | Suporte de armas vazio e com 1 a 4 armas | Modelo do boneco de treino |
 | H2-6 expedição | Trouxa de viagem nas costas | Nada (a própria spec aceita) |
 | H2-4 posto atacado | Poste dos orcs no lugar do marco (posto tomado) | Estaca de tora com um bloco escuro em cima, ao lado do marco caído (`OutpostRenderSystem.DrawOrcPole`) |
+| H3-1 cidade | Mesa do prefeito (peça 2 × 1) | Modelo da mesa comum (`furniture/table`, que tem 2 × 2: passa um bloco da ocupação); ícone da mesa |
+| H3-1 cidade | Estandarte de cidade (maior que o marco, menor que o da capital) | O marco do posto, igual ao de um posto |
+| H3-1 cidade | Cofre de imposto na carroça | Nada à vista (o número na ficha da cidade) |
+| H3-1 cidade | Pose de despacho (sentado à mesa escrevendo) | O prefeito fica de pé, virado para a mesa, sem pose própria |
 
 ## Para olhar com calma
 
