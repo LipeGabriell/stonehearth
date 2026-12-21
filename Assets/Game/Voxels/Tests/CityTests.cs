@@ -193,7 +193,8 @@ namespace Hearth.Voxels.Tests
             // Duas oficinas com quem é do ofício; lavoura; comida para mais de 5 dias.
             Part(PartKind.Workbench, AtPost(2, 20));
             Part(PartKind.Oven, AtPost(2, 26));
-            Entity field = Zones.CreateField(Em, AtPost(1, 44) - new int3(0, 1, 0), new int2(3, 3), Crop.Wheat);
+            Entity field = Zones.CreateField(Em, AtPost(1, 44), new int2(3, 3), Crop.Wheat);
+            Assert.AreNotEqual(Entity.Null, field, "a lavoura");
             Pile(AtPost(2, 1), new int2(2, 2), (Item.Bread, 200));
             Tick(4);
             Em.SetComponentData(post, new PostRecord { FoundedAt = _w.Now - 16 * WorldTime.DayLength, Deliveries = CityRules.CharterDeliveries });
