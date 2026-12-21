@@ -165,6 +165,7 @@ namespace Hearth.Village
             if (TryTakeProfession(v)) return;
             if (TryUpgradeTool(v, carried, mayMine, mayChop)) return;
             if (TryTakeLantern(v)) return;
+            if (carried.Count == 0 && TryDressForHeat(v)) return; // H4-6: o traje de salamandra, a quem está no quente
             if (carried.Count == 0 && TryDress(v)) return; // H4-3: o casaco ou o colete, a quem sente frio
             // H4-1: a vela acabou no escuro: primeiro ao claro; quem entrou sem vela vai buscar uma.
             if (TryLeaveDark(v)) return;
@@ -1533,8 +1534,10 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
             // H4-3: quem veste o casaco não põe o colete por cima.
-            Item want = !gear.Helmet && Available(v, Item.Helmet, 1) ? Item.Helmet : !gear.Vest && !gear.Coat && Available(v, Item.Vest, 1) ? Item.Vest : default;
-            if (want != Item.Helmet && want != Item.Vest) return false;
+            Item want = !gear.Helmet && Available(v, Item.Helmet, 1) ? Item.Helmet : !gear.Vest && !gear.Coat && !gear.Suit && !gear.Scales && Available(v, Item.Vest, 1) ? Item.Vest : default;
+            // H4-6: a armadura de escamas, a quem luta.
+            if (want == default && !gear.Scales && Professions.Fights(em.GetComponentData<Villager>(v).Profession) && Available(v, Item.ScaleArmor, 1)) want = Item.ScaleArmor;
+            if (want != Item.Helmet && want != Item.Vest && want != Item.ScaleArmor) return false;
             Begin(v, new VillagerTask { Kind = TaskKind.Equip, Item = want, Count = 1 }, "vestindo " + ItemCatalog.Name(want).ToLowerInvariant());
             return true;
         }
@@ -1547,6 +1550,14 @@ namespace Hearth.Village
             if (c.Item == task.Item && c.Count > 0) SetCarried(v, c.Item, c.Count - 1);
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
             if (task.Item == Item.Helmet) gear.Helmet = true;
+            else if (task.Item == Item.SalamanderSuit) PutOnSuit(v, ref gear); // H4-6
+            else if (task.Item == Item.ScaleArmor)
+            {
+                // H4-6: a armadura de escamas no lugar do colete (que volta ao estoque).
+                if (gear.Vest) StockpileOps.Drop(em, Item.Vest, 1, em.GetComponentData<VillagerBody>(v).Feet);
+                gear.Vest = false;
+                gear.Scales = true;
+            }
             else if (task.Item == Item.FurCoat)
             {
                 // H4-3: o casaco no lugar do colete (que volta ao estoque): perde a armadura do colete.
@@ -1559,7 +1570,7 @@ namespace Hearth.Village
                 gear.Coat = true;
                 gear.Vest = false;
             }
-            else if (!gear.Coat) gear.Vest = true;
+            else if (!gear.Coat && !gear.Suit && !gear.Scales) gear.Vest = true;
             if (em.HasComponent<Equipment>(v)) em.SetComponentData(v, gear); else em.AddComponentData(v, gear);
             Finish(v);
         }
@@ -3720,6 +3731,10 @@ namespace Hearth.Village
             BlockIds.Clay => 1,
             BlockIds.Crystal => 1,
             BlockIds.Ice or BlockIds.GlacialCrystal => 1, // H4-3: um bloco, um item
+            // H4-6: basalto como rocha; obsidiana, cristal ígneo e enxofre um a um; ferro negro como minério; cinza por bloco.
+            BlockIds.Basalt or BlockIds.Crust => BuildCredit.RockPerStone,
+            BlockIds.Obsidian or BlockIds.IgneousCrystal or BlockIds.Sulfur or BlockIds.Ash => 1,
+            BlockIds.BlackIron => 4,
             _ => BlockIds.IsOre(block) ? 4 : BuildCredit.BlocksPerResource,
         };
 
@@ -3739,6 +3754,13 @@ namespace Hearth.Village
             BlockIds.MossyBrick => Item.DarkStone,
             BlockIds.Ice => Item.Ice,
             BlockIds.GlacialCrystal => Item.GlacialCrystal,
+            // H4-6.
+            BlockIds.Basalt or BlockIds.Crust => Item.Stone,
+            BlockIds.Obsidian => Item.Obsidian,
+            BlockIds.BlackIron => Item.BlackIronOre,
+            BlockIds.IgneousCrystal => Item.IgneousCrystal,
+            BlockIds.Sulfur => Item.Sulfur,
+            BlockIds.Ash => Item.Ash,
             BlockIds.Log or BlockIds.Planks or BlockIds.RoofTiles or BlockIds.DarkWood => Item.Log,
             _ => null,
         };
@@ -4562,6 +4584,7 @@ namespace Hearth.Village
                 if (em.GetComponentData<ProductionOrder>(job.Order).Paused) continue; // held by the player: keeps its place
                 Entity station = r.Forged ? ForgedAnvil(v) : Station(r.Station, v);
                 if (station == Entity.Null) continue; // paused: keeps its place in the queue
+                r = Heat.AtStation(em, station, r); // H4-6: junto à lava, sem combustível
                 if (r.Station == PartKind.AlchemyBench && !Alchemy.Roofed(em, ref _w, station)) continue; // H4-2: sem teto, para
                 if (!Available(v, r.In1, r.N1) || (r.N2 > 0 && !Available(v, r.In2, r.N2))) continue;
                 int flasks = Recipes.Flasks(r, em.GetComponentData<Villager>(v).Experience);
@@ -4580,7 +4603,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             if (!em.Exists(task.Entity)) { Fail(v, task.Target, "oficina sumiu"); return; }
-            RecipeDef r = Recipes.All[task.Index];
+            RecipeDef r = Heat.AtStation(em, task.Entity, Recipes.All[task.Index]); // H4-6: junto à lava, sem combustível
             CraftBag bag = em.GetComponentData<CraftBag>(v);
             switch (task.Step)
             {
@@ -4790,7 +4813,7 @@ namespace Hearth.Village
                     if (o.Automatic && o.Assigned == 0) em.DestroyEntity(e);
                     continue;
                 }
-                RecipeDef r = Recipes.All[o.Recipe];
+                RecipeDef r = Heat.AnyStation(em, Recipes.All[o.Recipe]); // H4-6: oficina junto à lava, sem combustível
                 // An order is a settlement's: its workers, stations and stock (BASE-3).
                 Entity place = OrderPlace(o);
                 ColonyStock stock = StockOf(place);

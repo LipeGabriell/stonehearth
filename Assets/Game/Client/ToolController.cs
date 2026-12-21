@@ -790,6 +790,7 @@ namespace Hearth.Client
                     PlaceError can = MechanicsApi.CanPlace(Em, PlaceKind, feet, Orientation);
                     ObjectArtRenderSystem.DrawPreview(PlaceKind, feet, Orientation, can == PlaceError.None, StyleInHand);
                     if (can != PlaceError.None) ShowPlacementBounds(feet, false);
+                    if (LavaCursor.Burns(Em, PlaceKind, feet, Orientation)) { LavaCursor.Mark(feet); Message = $"{Capital(PartCatalog.Name(PlaceKind))}: {LavaCursor.WillBurn}"; } // H4-6
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
                         bool placed;
@@ -1684,7 +1685,8 @@ namespace Hearth.Client
                     PlanProblem.NotLoaded => " · fora da área carregada",
                     _ => "",
                 };
-                PreviewText = _previewCost.Describe() + reason;
+                PreviewText = _previewCost.Describe() + reason
+                    + (LavaCursor.Burns(Em, spec.Wall, spec.Corner, spec.Corner + new int3(spec.Size.x, spec.WallHeight, spec.Size.y)) ? " · " + LavaCursor.WillBurn : ""); // H4-6
             }
             int shown = 0;
             foreach (int3 p in _previewProblems)

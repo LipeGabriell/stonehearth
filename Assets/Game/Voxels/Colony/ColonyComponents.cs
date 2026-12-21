@@ -45,12 +45,15 @@ namespace Hearth.Village
         Engineer = 17,
         /// <summary>H4-2: faz poções na bancada de alquimia (só depois da tábua do alambique).</summary>
         Alchemist = 18,
+        /// <summary>H4-6: o Mago de Fogo, feito pelo rito no altar ígneo; não se escolhe na ficha nem se tira.</summary>
+        FireMage = 19,
     }
 
     public static class Professions
     {
-        public const int Count = 19;
-        public static bool Selectable(Profession p) => true;
+        public const int Count = 20;
+        /// <summary>O Mago de Fogo (H4-6) só sai do rito: não se escolhe na ficha.</summary>
+        public static bool Selectable(Profession p) => p != Profession.FireMage;
 
         public static bool Fights(Profession p) => p == Profession.Guard || p == Profession.Archer || p == Profession.Knight;
 
@@ -83,6 +86,7 @@ namespace Hearth.Village
             Profession.Tanner => "Curtidor",
             Profession.Engineer => "Engenheiro",
             Profession.Alchemist => "Alquimista",
+            Profession.FireMage => "Mago de Fogo",
             _ => "Trabalhador",
         };
 
@@ -232,6 +236,7 @@ namespace Hearth.Village
             Profession.Tanner => new UnityEngine.Color32(122, 86, 56, 255),
             Profession.Engineer => new UnityEngine.Color32(112, 100, 90, 255),
             Profession.Alchemist => new UnityEngine.Color32(92, 120, 150, 255),
+            Profession.FireMage => new UnityEngine.Color32(176, 64, 40, 255),
             _ => new UnityEngine.Color32(176, 150, 112, 255),
         };
 

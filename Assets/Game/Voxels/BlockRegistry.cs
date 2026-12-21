@@ -176,6 +176,16 @@ namespace Hearth.Voxels
                 Side = new Color32(206, 222, 244, 255),
                 Bottom = new Color32(150, 178, 140, 255),
             };
+            // H4-6, provisórios até a arte própria: basalto cinza-chumbo, cinza clara e fosca, obsidiana
+            // quase preta com um toque roxo, crosta um tom acima do basalto, ferro negro, cristal
+            // ígneo vermelho-alaranjado (brilha) e enxofre amarelo.
+            blocks[BlockIds.Basalt] = Solid(new Color32(78, 76, 82, 255), new Color32(66, 64, 70, 255), new Color32(56, 54, 60, 255));
+            blocks[BlockIds.Ash] = Solid(new Color32(150, 146, 140, 255), new Color32(132, 128, 122, 255), new Color32(116, 112, 106, 255));
+            blocks[BlockIds.Obsidian] = Solid(new Color32(46, 38, 58, 255), new Color32(36, 30, 48, 255), new Color32(28, 24, 38, 255));
+            blocks[BlockIds.Crust] = Solid(new Color32(96, 86, 84, 255), new Color32(84, 74, 72, 255), new Color32(120, 60, 40, 255));
+            blocks[BlockIds.BlackIron] = Solid(new Color32(52, 56, 64, 255), new Color32(44, 48, 56, 255), new Color32(38, 40, 48, 255));
+            blocks[BlockIds.IgneousCrystal] = Solid(new Color32(255, 140, 70, 255), new Color32(232, 96, 52, 255), new Color32(196, 70, 40, 255));
+            blocks[BlockIds.Sulfur] = Solid(new Color32(232, 210, 72, 255), new Color32(214, 190, 60, 255), new Color32(190, 168, 52, 255));
             blocks[BlockIds.Farmland] = Solid(new Color32(132, 96, 66, 255), new Color32(122, 92, 64, 255), new Color32(122, 92, 64, 255));
             blocks[BlockIds.Ladder] = new BlockDefinition
             {

@@ -71,6 +71,8 @@ namespace Hearth.Voxels
         [ReadOnly] public NativeHashSet<int2> DeepPropColumns;
         /// <summary>H4-3: o maciço gelado (veios de cristal glacial, toca, mesa do troll, flores-da-neve).</summary>
         public MassifSite Massif;
+        /// <summary>H4-6: o vulcão (cone, cratera, túneis, ninho, cristais, fumarolas).</summary>
+        public VolcanoSite Volcano;
         public int2 Size;
         /// <summary>Which world edge is the coast: 0 = -x, 1 = +x, 2 = -z, 3 = +z.</summary>
         public int CoastSide;

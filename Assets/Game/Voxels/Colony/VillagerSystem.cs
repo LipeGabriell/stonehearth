@@ -176,6 +176,7 @@ namespace Hearth.Village
             _snowing = WeatherSystem.KindNow(EntityManager) is WeatherKind.Snow or WeatherKind.Blizzard;
             _raining = WeatherSystem.IsRaining(EntityManager);
             FrostFrame(); // H4-3
+            LavaFrame(); // H4-6
             using (var petQuery = EntityManager.CreateEntityQuery(typeof(Pet))) _anyPets = !petQuery.IsEmpty;
             using (var koQuery = EntityManager.CreateEntityQuery(typeof(KnockedOut))) _anyKnockedOut = !koQuery.IsEmpty;
             using (var awayQuery = EntityManager.CreateEntityQuery(typeof(Away))) _anyAway = !awayQuery.IsEmpty;
@@ -383,6 +384,7 @@ namespace Hearth.Village
             em.SetComponentData(v, needs);
             if (Catch(v, body, day, infirmary)) return; // the fever took them
             UpdateWarmth(v); // H4-3: o Calor, uma vez por hora de jogo
+            UpdateHeat(v); // H4-6: lava nos pés, calor do vulcão sem traje
             needs = em.GetComponentData<VillagerNeeds>(v);
             if (!em.HasBuffer<Thought>(v)) return;
 
@@ -481,7 +483,8 @@ namespace Hearth.Village
             if (caves.InCave(EntityManager, ref _w, EntityManager.GetComponentData<VillagerBody>(v).Feet))
                 dark = caves.InTheDark(EntityManager, ref _w, v) && !Alchemy.SeesInDark(EntityManager, v) ? CaveRules.DarkWork : 1f;
             float potion = Alchemy.WorkFactor(EntityManager, v, _now) // H4-2: vigor e ressaca
-                * Frost.WorkFactor(EntityManager, v); // H4-3: com frio, 10% mais lento; gelando, 30%
+                * Frost.WorkFactor(EntityManager, v) // H4-3: com frio, 10% mais lento; gelando, 30%
+                * Heat.WorkFactor(EntityManager, v); // H4-6: no quente sem traje, 20% mais lento
             float cold = EntityManager.HasComponent<Illness>(v) && EntityManager.GetComponentData<Illness>(v).Kind == IllnessKind.Cold ? Colds.WorkFactor : 1f;
             return (0.8f + 0.4f * mood) * trait * VillagerTraits.WorkFactor(villager, task.Kind) * villager.Stats.ForTask(task.Kind) * weak * dish * elders * iron * dark * cold * potion;
         }

@@ -26,19 +26,25 @@ namespace Hearth.Voxels
             public BlobAssetReference<BlockDefinitionsBlob> Blocks;
             public BufferLookup<VoxelCell> Cells;
             public bool Roads;
+            /// <summary>H4-6: a lava (célula com lava é chão proibido).</summary>
+            public NativeHashMap<int3, LavaCell> Lava;
 
             public VoxelReader Open() => new VoxelReader
             {
                 _config = Config, _loaded = Loaded, _blocks = Blocks, _objects = Objects,
-                _passable = Passable, _barriers = Barriers, Barred = Barred, Roads = Roads, _jobCells = Cells, _inJob = 1
+                _passable = Passable, _barriers = Barriers, Barred = Barred, Roads = Roads, _jobCells = Cells, _inJob = 1, _lava = Lava
             };
         }
 
         public JobView ForJobs(BufferLookup<VoxelCell> cells) => new JobView
         {
             Config = _config, Loaded = _loaded, Blocks = _blocks, Objects = _objects,
-            Passable = _passable, Barriers = _barriers, Barred = Barred, Roads = Roads, Cells = cells
+            Passable = _passable, Barriers = _barriers, Barred = Barred, Roads = Roads, Cells = cells, Lava = _lava
         };
+        NativeHashMap<int3, LavaCell> _lava;
+
+        /// <summary>H4-6: há lava nesta célula (ninguém escolhe caminho por ela).</summary>
+        public bool IsLava(int3 voxel) => _lava.IsCreated && !_lava.IsEmpty && _lava.ContainsKey(voxel);
         VoxelWorldConfig _config;
         NativeHashMap<int3, Entity> _loaded;
         BlobAssetReference<BlockDefinitionsBlob> _blocks;
@@ -79,6 +85,7 @@ namespace Hearth.Voxels
             using var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState));
             using var registryQuery = em.CreateEntityQuery(typeof(BlockRegistry));
             using var objectsQuery = em.CreateEntityQuery(typeof(Mechanics.MechanicsState));
+            using var lavaQuery = em.CreateEntityQuery(typeof(LavaState));
             return new VoxelReader
             {
                 _em = em,
@@ -89,6 +96,7 @@ namespace Hearth.Voxels
                 _passable = objectsQuery.IsEmpty ? default : objectsQuery.GetSingleton<Mechanics.MechanicsState>().Passable,
                 _barriers = objectsQuery.IsEmpty ? default : objectsQuery.GetSingleton<Mechanics.MechanicsState>().Barriers,
                 Roads = RoadIndex.Has(em),
+                _lava = lavaQuery.IsEmpty ? default : lavaQuery.GetSingleton<LavaState>().Cells,
             };
         }
 

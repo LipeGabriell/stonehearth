@@ -582,6 +582,11 @@ namespace Hearth.Client
             PartKind.IceBox => VoxArt.Has("furniture/icebox") ? "furniture/icebox" : "furniture/crate",
             PartKind.ColdChamber => VoxArt.Has("furniture/coldchamber") ? "furniture/coldchamber" : "furniture/chest_stone",
             PartKind.FurRug => VoxArt.Has("furniture/furrug") ? "furniture/furrug" : "furniture/rug",
+            // H4-6, provisórios até a arte própria: o poste de oferenda usa o boneco de treino, o
+            // altar ígneo o baú de pedra, o crânio do dragão o pedestal (ou o baú de pedra).
+            PartKind.OfferingPost => VoxArt.Has("furniture/offeringpost") ? "furniture/offeringpost" : "furniture/dummy",
+            PartKind.IgneousAltar => VoxArt.Has("furniture/igneousaltar") ? "furniture/igneousaltar" : "furniture/chest_stone",
+            PartKind.DragonSkull => VoxArt.Has("furniture/dragonskull") ? "furniture/dragonskull" : VoxArt.Has("furniture/pedestal") ? "furniture/pedestal" : "furniture/chest_stone",
             _ => null,
         };
 

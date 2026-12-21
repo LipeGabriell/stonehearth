@@ -104,6 +104,11 @@ $Cases = switch ($Grupo) {
         # H4-3: montanhas congeladas (frio, Calor, nevasca, tenda, gelo, criaturas, save).
         'FrostTests'
         'MassifTests'
+        # H4-6: lava (o passo comum com a água), vulcão, dragão e Mago de Fogo.
+        'WaterSimulationTests'
+        'SeaTests'
+        'LavaTests'
+        'LavaColonyTests'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'

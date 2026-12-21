@@ -128,6 +128,12 @@ namespace Hearth.Voxels.Mechanics
         ColdChamber,
         /// <summary>H4-3: o tapete de pele de urso-gigante (pisa-se nele).</summary>
         FurRug,
+        /// <summary>H4-6: o poste de oferenda (um bloco, dois de altura): um animal amarrado nele, o dragão o leva.</summary>
+        OfferingPost,
+        /// <summary>H4-6: o altar ígneo (3 × 3), só a até 2 blocos de lava: o rito do Mago de Fogo.</summary>
+        IgneousAltar,
+        /// <summary>H4-6: o crânio do dragão num pedestal (2 × 2): peça de monumento.</summary>
+        DragonSkull,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -304,6 +310,9 @@ namespace Hearth.Voxels.Mechanics
             PartKind.IceBox => "caixa de gelo",
             PartKind.ColdChamber => "câmara fria",
             PartKind.FurRug => "tapete de pele",
+            PartKind.OfferingPost => "poste de oferenda",
+            PartKind.IgneousAltar => "altar ígneo",
+            PartKind.DragonSkull => "crânio do dragão",
             _ => "cadeira",
         };
 
@@ -414,6 +423,7 @@ namespace Hearth.Voxels.Mechanics
                 case PartKind.CrystalLamp: // o poste e o cristal no alto
                 case PartKind.SilverBell: // a armação e o sino
                 case PartKind.WeaponRack: // H2-6: o cavalete e as armas em pé
+                case PartKind.OfferingPost: // H4-6: o poste e a corda
                     cells.Add(int3.zero);
                     cells.Add(new int3(0, 1, 0));
                     break;
@@ -421,6 +431,17 @@ namespace Hearth.Voxels.Mechanics
                     cells.Add(int3.zero);
                     break;
                 case PartKind.ColdChamber: // H4-3: dois por dois, dois de altura: a câmara de pedra
+                    for (int y = 0; y <= 1; y++)
+                    for (int z = 0; z <= 1; z++)
+                    for (int x = 0; x <= 1; x++)
+                        cells.Add(new int3(x, y, z));
+                    break;
+                case PartKind.IgneousAltar: // H4-6: três por três, um de altura
+                    for (int z = 0; z <= 2; z++)
+                    for (int x = 0; x <= 2; x++)
+                        cells.Add(new int3(x, 0, z));
+                    break;
+                case PartKind.DragonSkull: // H4-6: dois por dois, dois de altura: o pedestal e o crânio
                     for (int y = 0; y <= 1; y++)
                     for (int z = 0; z <= 1; z++)
                     for (int x = 0; x <= 1; x++)
@@ -575,6 +596,7 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Vase => 2f,
             PartKind.ClothBanner => 1.5f,
             PartKind.Statue => 4f,
+            PartKind.DragonSkull => 4f,
             _ => 0f,
         };
 
@@ -587,7 +609,7 @@ namespace Hearth.Voxels.Mechanics
         };
 
         /// <summary>The square's monuments: they count for the town's score and cheer passers-by.</summary>
-        public static bool IsMonument(PartKind kind) => kind == PartKind.Statue || kind == PartKind.Fountain;
+        public static bool IsMonument(PartKind kind) => kind == PartKind.Statue || kind == PartKind.Fountain || kind == PartKind.DragonSkull;
 
         /// <summary>The cells of a passable part villagers walk through: a door's middle column
         /// (through its doorway and the rows inside), so they pass clear of its open leaves and of

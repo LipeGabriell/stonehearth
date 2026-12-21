@@ -222,6 +222,10 @@ namespace Hearth.Village
         public bool Vest;
         /// <summary>H4-3: o casaco de pele (no lugar do colete: protege do frio, não é armadura).</summary>
         public bool Coat;
+        /// <summary>H4-6: o traje de salamandra (no lugar do colete ou do casaco): o calor do vulcão não pesa.</summary>
+        public bool Suit;
+        /// <summary>H4-6: a armadura de escamas de dragão (defesa +3; o calor e o sopro pela metade).</summary>
+        public bool Scales;
     }
 
     /// <summary>The numbers of the fights.</summary>
@@ -312,7 +316,8 @@ namespace Hearth.Village
 
         /// <summary>How well someone stands blows: armour and the knight's shield on top of their trade.</summary>
         public static float Defense(Profession p, in Equipment gear) =>
-            (p == Profession.Knight ? 3f : p == Profession.Guard ? 1.5f : 1f) + (gear.Helmet ? 1.5f : 0f) + (gear.Vest ? 0.75f : 0f);
+            (p == Profession.Knight ? 3f : p == Profession.Guard ? 1.5f : 1f) + (gear.Helmet ? 1.5f : 0f) + (gear.Vest ? 0.75f : 0f)
+            + (gear.Scales ? DragonRules.ScaleDefense : 0f); // H4-6
 
         public static float RaiderAttack(RaiderKind k) => k == RaiderKind.Chief ? 3f : k == RaiderKind.Captor ? 1.5f : 2f;
         public static float RaiderDefense(RaiderKind k) => k == RaiderKind.Chief ? 2f : k == RaiderKind.Captor ? 1.5f : 1f;

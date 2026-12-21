@@ -110,6 +110,10 @@ namespace Hearth.Village
         public readonly List<(Entity Part, int3 Anchor, double FireUntil)> Tents = new List<(Entity, int3, double)>();
         public TerrainContext Terrain;
         public bool HasTerrain;
+        /// <summary>H4-6: a lava conta como fogo (a até 3 blocos, e no interior do vulcão); o Mago aquece num raio de 8.</summary>
+        public NativeHashMap<int3, LavaCell> Lava;
+        public VolcanoSite Volcano;
+        public readonly List<float3> Warmers = new List<float3>();
 
         public static FrostWorld Gather(EntityManager em, double now, in WorldTime time, FrostWorld reuse = null)
         {
@@ -126,7 +130,10 @@ namespace Hearth.Village
             {
                 f.HasTerrain = !q.IsEmpty;
                 if (f.HasTerrain) f.Terrain = VoxelWorldBootstrap.TerrainContextOf(em);
+                f.Volcano = f.HasTerrain ? f.Terrain.Map.Volcano : default;
             }
+            f.Lava = Hearth.Voxels.Lava.TryState(em, out LavaState lava) ? lava.Cells : default;
+            FireMages.Warmers(em, f.Warmers);
             return f;
         }
 
@@ -134,6 +141,11 @@ namespace Hearth.Village
         {
             foreach (float3 fire in Fires)
                 if (math.distancesq(fire, at) <= FrostRules.FireReach * FrostRules.FireReach) return true;
+            // H4-6: o calor da lava e do vulcão, e o Mago de Fogo (raio 8).
+            foreach (float3 mage in Warmers)
+                if (math.distancesq(mage.xz, at.xz) <= MageRules.WarmReach * MageRules.WarmReach) return true;
+            if (Lava.IsCreated || Volcano.Has)
+                return Heat.IsHot(Lava, Volcano, (int3)math.floor(at + new float3(0f, 0.01f, 0f)));
             return false;
         }
 
@@ -279,6 +291,8 @@ namespace Hearth.Village
                 NearFire = f.NearFire(at),
             };
             p.Sheltered = (w.IsLoaded(feet) && Nav.IsSheltered(ref w, feet)) || f.InTent(feet);
+            // H4-6: lava a até 6 blocos de uma casa conta como fogo aceso para quem está dentro.
+            if (!p.NearFire && p.Sheltered && f.Lava.IsCreated && Hearth.Voxels.Lava.Near(f.Lava, feet, feet, LavaRules.HouseFireReach)) p.NearFire = true;
             return p;
         }
 

@@ -970,6 +970,10 @@ namespace Hearth.Village
             PartKind.IceBox => Cost(Item.IceBox, 1),
             PartKind.ColdChamber => Cost(Item.ColdChamber, 1),
             PartKind.FurRug => Cost(Item.FurRug, 1),
+            // H4-6: o poste do carpinteiro, o altar do pedreiro, o crânio do dragão: prontos do estoque.
+            PartKind.OfferingPost => Cost(Item.OfferingPost, 1),
+            PartKind.IgneousAltar => Cost(Item.IgneousAltar, 1),
+            PartKind.DragonSkull => Cost(Item.DragonSkull, 1),
             PartKind.Beehive => Cost(Item.Log, 1, Item.Grain, 1),
             PartKind.Well => Cost(Item.Stone, WellCost.Stone, Item.Log, WellCost.Logs), // stone first: the mason builds it
             PartKind.Fence => Cost(Item.Log, 1),

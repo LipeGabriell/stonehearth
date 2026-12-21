@@ -24,6 +24,8 @@ namespace Hearth.Village
         CityUnlinked,
         /// <summary>H4-3: gente gelando (Calor abaixo de 25) num lugar.</summary>
         Freezing,
+        /// <summary>H4-6: "Lava a N blocos de [construção]".</summary>
+        LavaNear,
     }
 
     /// <summary>One line of the panel: what is stuck, where, and what a click on it goes to.</summary>
@@ -69,6 +71,22 @@ namespace Hearth.Village
     /// </summary>
     public sealed class Bottlenecks
     {
+        /// <summary>H4-6: a distância (em blocos, a maior das três) até a lava mais perto, até reach; int.MaxValue sem lava.</summary>
+        public static int LavaDistance(in NativeHashMap<int3, LavaCell> lava, int3 at, int reach)
+        {
+            if (!Lava.Near(lava, at, at, reach)) return int.MaxValue;
+            int best = int.MaxValue;
+            for (int y = -reach; y <= reach; y++)
+            for (int z = -reach; z <= reach; z++)
+            for (int x = -reach; x <= reach; x++)
+            {
+                int d = math.max(math.abs(x), math.max(math.abs(y), math.abs(z)));
+                if (d >= best || !lava.TryGetValue(at + new int3(x, y, z), out LavaCell c) || c.Amount < LavaRules.Present) continue;
+                best = d;
+            }
+            return best;
+        }
+
         public readonly List<Bottleneck> Lines = new List<Bottleneck>();
         readonly Dictionary<string, double> _since = new Dictionary<string, double>();
         readonly Dictionary<string, double> _silenced = new Dictionary<string, double>();
@@ -361,6 +379,48 @@ namespace Hearth.Village
                     Title = $"{n} gelando", Detail = name, Key = Key("gelando", place),
                     Spot = em.GetComponentData<VillagerBody>(first).Feet, HasSpot = true,
                 });
+            }
+
+            // H4-6: "Lava a N blocos de [construção]" (obras e casas, e as peças de madeira).
+            if (Lava.TryState(em, out LavaState lava) && lava.Cells.Count > 0)
+            {
+                using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<ConstructionSite>(), ComponentType.ReadOnly<BuildTask>()))
+                using (var sites = q.ToEntityArray(Allocator.Temp))
+                    foreach (Entity site in sites)
+                    {
+                        ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
+                        if (s.Draft) continue;
+                        DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(site, true);
+                        int best = int.MaxValue;
+                        int3 at = default;
+                        for (int i = 0; i < tasks.Length; i += math.max(1, tasks.Length / 32))
+                        {
+                            int d = LavaDistance(lava.Cells, tasks[i].Voxel, LavaRules.HouseFireReach);
+                            if (d < best) { best = d; at = tasks[i].Voxel; }
+                        }
+                        if (best == int.MaxValue) continue;
+                        Lines.Add(new Bottleneck
+                        {
+                            Kind = BottleneckKind.LavaNear, Place = map.Of(at), Target = site, Grave = best <= LavaRules.BurnReach,
+                            Title = $"Lava a {best} {(best == 1 ? "bloco" : "blocos")} de {SiteName(em, site, s)}", Detail = Settlements.Name(em, map.Of(at)),
+                            Spot = at, HasSpot = true, Key = "lava:" + site.Index + ":" + site.Version,
+                        });
+                    }
+                using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<MechanicalPart>()))
+                using (var parts = q.ToEntityArray(Allocator.Temp))
+                    foreach (Entity e in parts)
+                    {
+                        MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
+                        if (!Fire.Wooden(p.Kind)) continue;
+                        int d = LavaDistance(lava.Cells, p.Anchor, LavaRules.HouseFireReach);
+                        if (d == int.MaxValue) continue;
+                        Lines.Add(new Bottleneck
+                        {
+                            Kind = BottleneckKind.LavaNear, Place = map.Of(p.Anchor), Target = e, Grave = d <= LavaRules.BurnReach,
+                            Title = $"Lava a {d} {(d == 1 ? "bloco" : "blocos")} de {PartCatalog.Name(p.Kind)}", Detail = Settlements.Name(em, map.Of(p.Anchor)),
+                            Spot = p.Anchor, HasSpot = true, Key = "lava:" + e.Index + ":" + e.Version,
+                        });
+                    }
             }
 
             // 8. Pens with no couple, and pasture running out (EXTRA-1).
