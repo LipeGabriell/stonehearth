@@ -1007,6 +1007,8 @@ namespace Hearth.Village
                 float speed = float.MaxValue;
                 foreach (Entity m in members) speed = math.min(speed, TravelRules.SpeedOf(em, m));
                 speed *= Marks.TravelFactor(em, members); // H3-4: someone travelled leads the way
+                // H4-5: o Druida em forma de cervo, viajando sozinho, vai a ×1,8 (fixado na partida).
+                if (members.Count == 1 && !cart && Druids.Form(em, members[0]) == DruidForm.Deer) speed *= ForestRules.DeerWalk;
                 t.Speed = speed;
                 t.Progress = depart;
                 t.Board = depart;
