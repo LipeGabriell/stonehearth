@@ -33,14 +33,15 @@ namespace Hearth.Village
 
         /// <summary>
         /// O ponto único onde a madeira queimada some do mundo (bloco ou peça): o que é árvore, o que
-        /// era da vila. H4-5 (a floresta ancestral, em outro ramo) liga aqui o −20 de Favor por dia
-        /// quando o que queima é árvore da floresta; o resto do jogo só lê o acontecimento.
+        /// era da vila. A floresta ancestral (H4-5) liga aqui o −20 de Favor por dia quando o que
+        /// queima é árvore dentro dela; o resto do jogo só lê o acontecimento.
         /// </summary>
         public static void Burned(EntityManager em, int3 at, ushort block, PartKind part, bool isPart)
         {
             bool tree = !isPart && (block == BlockIds.Log || block == BlockIds.OakLeaves || block == BlockIds.PineLeaves);
             BurnedCount++;
             if (tree) TreesBurned++;
+            if (tree) AncientForests.TreeBurned(em, at); // H4-5: a floresta sente o fogo
             OnBurned?.Invoke(em, at, tree);
         }
 

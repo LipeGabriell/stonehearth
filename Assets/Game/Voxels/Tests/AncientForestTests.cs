@@ -566,6 +566,29 @@ namespace Hearth.Voxels.Tests
 
         // ------------------------------------------------------------------ 8 · lava (gancho de H4-6)
 
+        /// <summary>H4 (H4-5 com H4-6 juntas): o ponto único do fogo (<see cref="Fire.Burned"/>) liga o
+        /// Favor: árvore queimada dentro da floresta, −20 uma vez no dia; fora dela, ou madeira que não é
+        /// árvore, nada.</summary>
+        [Test]
+        public void FireBurningATreeInTheForest_CostsTwentyFavorOnceADay()
+        {
+            using var f = new Forest("FireFavor");
+            EntityManager em = f.Em;
+            f.Favor = 0;
+            var inside = new int3((int)TestForest.x, 10, (int)TestForest.y);
+            Fire.Burned(em, inside, BlockIds.Planks, default, false);
+            Assert.AreEqual(0, f.Favor, "tábua queimada não é árvore");
+            Fire.Burned(em, inside, BlockIds.Log, default, false);
+            Assert.AreEqual(ForestRules.LavaPerDay, f.Favor, "tronco queimado dentro da floresta: −20");
+            Fire.Burned(em, inside + new int3(1, 1, 0), BlockIds.OakLeaves, default, false);
+            Assert.AreEqual(ForestRules.LavaPerDay, f.Favor, "uma vez no dia");
+            f.SetHour(3, 10f);
+            Fire.Burned(em, new int3(10, 10, 10), BlockIds.Log, default, false);
+            Assert.AreEqual(ForestRules.LavaPerDay, f.Favor, "fora da floresta não conta");
+            Fire.Burned(em, inside, BlockIds.PineLeaves, default, false);
+            Assert.AreEqual(2 * ForestRules.LavaPerDay, f.Favor, "outro dia, outro −20");
+        }
+
         [Test]
         public void AncientWood_DoesNotBurn_AndItsDoorsHoldTwiceAsLong()
         {

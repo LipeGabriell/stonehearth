@@ -251,7 +251,7 @@ namespace Hearth.Voxels.Tests
 
         /// <summary>Aceite 4: uma tábua a 1 bloco da lava queima em 10 s; tijolo de pedra não; uma
         /// segunda "casa" de madeira ao lado da primeira não pega fogo (o fogo não se espalha).
-        /// A madeira ancestral (H4-5) não está neste ramo: fica fora de <see cref="Lava.Burns"/>.</summary>
+        /// A madeira ancestral (H4-5) fica fora de <see cref="Lava.Burns"/> (ver o teste seguinte).</summary>
         [Test]
         public void APlankBesideLava_BurnsInTenSeconds_StoneDoesNot_AndTheHouseNextDoorDoesNot()
         {
@@ -275,6 +275,26 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(BlockIds.Planks, Block(new int3(25, Floor + 1, 22)), "a casa vizinha não queima");
             Assert.IsTrue(Lava.Burns(BlockIds.Planks) && Lava.Burns(BlockIds.Log) && Lava.Burns(BlockIds.Thatch) && Lava.Burns(BlockIds.Ladder));
             Assert.IsFalse(Lava.Burns(BlockIds.StoneBrick) || Lava.Burns(BlockIds.Basalt) || Lava.Burns(BlockIds.Obsidian));
+        }
+
+        /// <summary>H4 (H4-5 com H4-6 juntas): a madeira ancestral, de construir ou do tronco, não
+        /// queima na lava; a tábua comum ao lado, sim.</summary>
+        [Test]
+        public void AncientWoodBesideLava_DoesNotBurn_ThePlankBesideItDoes()
+        {
+            var pit = new int3(22, Floor, 22);
+            Carve(pit, pit);
+            VoxelWorldBootstrap.RequestEdit(_em, pit + new int3(0, 1, 0), BlockIds.AncientPlanks); // em cima da lava
+            VoxelWorldBootstrap.RequestEdit(_em, pit + new int3(1, 1, 0), BlockIds.AncientWood);   // de lado, a 1
+            VoxelWorldBootstrap.RequestEdit(_em, pit + new int3(-1, 1, 0), BlockIds.Planks);       // a tábua comum, a 1
+            Tick();
+            Lava.Request(_em, pit, LavaRules.Max);
+            Tick(42);
+            Assert.AreEqual(BlockIds.Air, Block(pit + new int3(-1, 1, 0)), "a tábua comum queimou");
+            Assert.AreEqual(BlockIds.AncientPlanks, Block(pit + new int3(0, 1, 0)), "o bloco de madeira ancestral não queima");
+            Assert.AreEqual(BlockIds.AncientWood, Block(pit + new int3(1, 1, 0)), "o tronco ancestral não queima");
+            Assert.IsFalse(Lava.Burns(BlockIds.AncientPlanks) || Lava.Burns(BlockIds.AncientWood));
+            Assert.IsTrue(AncientForests.Fireproof(BlockIds.AncientPlanks) && AncientForests.Fireproof(BlockIds.AncientWood));
         }
 
         // ------------------------------------------------------------------ 5 · obsidiana

@@ -410,6 +410,16 @@ namespace Hearth.Village
             Change(em, ForestRules.LavaPerDay, "a floresta queimou");
         }
 
+        /// <summary>H4: o gancho do fogo de H4-6 (<see cref="Fire.Burned"/>): árvore que a lava ou o fogo
+        /// queimou dentro da floresta conta como <see cref="Burned"/> (−20, uma vez no dia).</summary>
+        public static void TreeBurned(EntityManager em, int3 at)
+        {
+            if (!Exists(em) || !Inside(em, (float3)at + 0.5f)) return;
+            Entity colony = Colony.Ensure(em);
+            if (!em.HasComponent<WorldTime>(colony)) return;
+            Burned(em, em.GetComponentData<WorldTime>(colony).Day);
+        }
+
         public static void FelledCommon(EntityManager em, float3 at)
         {
             if (Inside(em, at)) Change(em, ForestRules.FellCommon, "árvore derrubada dentro da floresta");
