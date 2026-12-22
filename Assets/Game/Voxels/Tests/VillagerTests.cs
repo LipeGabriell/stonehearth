@@ -674,6 +674,7 @@ namespace Hearth.Voxels.Tests
             var sim = _world.CreateSystemManaged<WildFaunaSystem>();
             for (int round = 0; round < 2; round++)
             {
+                SetClock(now + round * 10.0); // a busca dos corpos roda a cada 4 s do jogo
                 sim.Update();
                 List<Entity> pack = Pack(id);
                 Assert.AreEqual(FaunaRules.PackStart, pack.Count, $"rodada {round}: a matilha ganha corpo na toca carregada");

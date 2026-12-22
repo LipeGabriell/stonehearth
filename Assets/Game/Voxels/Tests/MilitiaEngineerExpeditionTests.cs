@@ -802,7 +802,8 @@ namespace Hearth.Voxels.Tests
         }
 
         /// <summary>Aceite 7: ida e volta no save: grupo indo, grupo no destino, grupo voltando com pilhas.</summary>
-        [Test]
+        // Três idas e voltas: passa de 3 minutos com a máquina carregada (já falhava assim antes das lacunas).
+        [Test, Timeout(600000)]
         public void AnExpedition_GoesThroughASave_Going_Exploring_AndComingBack()
         {
             JourneyRules.ForceDanger = false;

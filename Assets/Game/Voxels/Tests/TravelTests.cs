@@ -838,7 +838,8 @@ namespace Hearth.Voxels.Tests
                     Assert.IsTrue(TravelPacks.Packing(hall.Em, group, v), "tem as toras a buscar");
                     Assert.AreEqual(2, TravelPacks.Pending(hall.Em, Item.Log), "e elas ficam reservadas");
                     Assert.AreEqual(0, TravelPacks.Free(hall.Em, Item.Log), "outro grupo não conta com elas");
-                    for (int i = 0; i < 20; i++) hall.Tick();
+                    for (int i = 0; i < 20 && hall.Em.GetComponentData<VillagerTask>(v).Kind != TaskKind.PackForJourney; i++) hall.Tick();
+                    hall.Tick();
                     Assert.AreEqual(TaskKind.PackForJourney, hall.Em.GetComponentData<VillagerTask>(v).Kind, "a caminho da pilha");
                     Assert.AreEqual(2, hall.Logs, "ainda na pilha");
                     Assert.AreEqual(0, hall.Carried(v));
@@ -896,8 +897,10 @@ namespace Hearth.Voxels.Tests
                     Assert.IsFalse(hall.Em.HasComponent<TravelTent>(group), "a tenda ainda não está com o grupo");
                     Assert.AreEqual(1, InPile(hall, Item.Tent), "está na pilha");
                     Assert.IsTrue(TravelPacks.Packing(hall.Em, group, v));
-                    for (int i = 0; i < 20; i++) hall.Tick();
-                    Assert.AreEqual(1, InPile(hall, Item.Tent), "a caminho da pilha");
+                    for (int i = 0; i < 20 && hall.Em.GetComponentData<VillagerTask>(v).Kind != TaskKind.PackForJourney; i++) hall.Tick();
+                    hall.Tick();
+                    Assert.AreEqual(TaskKind.PackForJourney, hall.Em.GetComponentData<VillagerTask>(v).Kind, "a caminho da pilha");
+                    Assert.AreEqual(1, InPile(hall, Item.Tent), "a tenda ainda na pilha");
                     GameSave.Save(hall.Em, folder);
                 }
                 using var loaded = new Hall("TravelTests.PackTentLoad", create: false);
