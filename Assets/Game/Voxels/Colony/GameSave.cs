@@ -608,14 +608,13 @@ namespace Hearth.Village
                 if (em.HasComponent<Immunity>(e)) vd.immuneUntil = em.GetComponentData<Immunity>(e).Until;
                 if (em.HasComponent<Family>(e)) { Family f = em.GetComponentData<Family>(e); vd.partner = f.PartnerId; vd.happyDays = f.HappyDays; vd.children = f.Children; }
                 vd.childAge = em.HasComponent<Child>(e) ? em.GetComponentData<Child>(e).AgeDays : -1f;
-                if (em.HasComponent<Equipment>(e)) { vd.helmet = em.GetComponentData<Equipment>(e).Helmet; vd.vest = em.GetComponentData<Equipment>(e).Vest; vd.coat = em.GetComponentData<Equipment>(e).Coat; vd.suit = em.GetComponentData<Equipment>(e).Suit; vd.scales = em.GetComponentData<Equipment>(e).Scales; }
+                if (em.HasComponent<Equipment>(e)) { vd.helmet = em.GetComponentData<Equipment>(e).Helmet; vd.vest = em.GetComponentData<Equipment>(e).Vest; vd.coat = em.GetComponentData<Equipment>(e).Coat; vd.suit = em.GetComponentData<Equipment>(e).Suit; vd.scales = em.GetComponentData<Equipment>(e).Scales; vd.longbow = em.GetComponentData<Equipment>(e).Longbow; }
                 if (em.HasComponent<Warmth>(e))
                 {
                     Warmth wm = em.GetComponentData<Warmth>(e);
                     vd.warmth = wm.Value; vd.warmthSince = wm.Since; vd.warmthFelt = wm.Felt; vd.warmthLevel = wm.Level;
                     vd.warmthColdGround = wm.ColdGround; vd.warmthNearFire = wm.NearFire;
                 }
-                if (em.HasComponent<Equipment>(e)) { vd.helmet = em.GetComponentData<Equipment>(e).Helmet; vd.vest = em.GetComponentData<Equipment>(e).Vest; vd.longbow = em.GetComponentData<Equipment>(e).Longbow; }
                 if (em.HasComponent<KnockedOut>(e))
                 {
                     vd.urgent = em.HasComponent<WorkFirst>(e);
@@ -1191,11 +1190,10 @@ namespace Hearth.Village
                 if (v.immuneUntil > 0) em.AddComponentData(e, new Immunity { Until = v.immuneUntil });
                 if (v.partner != 0) em.AddComponentData(e, new Family { PartnerId = v.partner, HappyDays = v.happyDays, Children = v.children });
                 if (v.childAge >= 0f) em.AddComponentData(e, new Child { AgeDays = v.childAge });
-                if (v.helmet || v.vest || v.coat || v.suit || v.scales) em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest, Coat = v.coat, Suit = v.suit, Scales = v.scales });
+                if (v.helmet || v.vest || v.coat || v.suit || v.scales || v.longbow) em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest, Coat = v.coat, Suit = v.suit, Scales = v.scales, Longbow = v.longbow });
                 if (v.warmth >= 0f)
                     em.AddComponentData(e, new Warmth { Value = v.warmth, Since = v.warmthSince, Felt = (sbyte)v.warmthFelt, Level = (sbyte)v.warmthLevel,
                         ColdGround = v.warmthColdGround, NearFire = v.warmthNearFire });
-                if (v.helmet || v.vest || v.longbow) em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest, Longbow = v.longbow });
                 if (v.knockedUntil > 0)
                     em.AddComponentData(e, new KnockedOut { DiesAt = v.knockedUntil, Finishing = v.knockedFinishing });
                 if (v.urgent && v.knockedUntil > 0) em.AddComponent<WorkFirst>(e);

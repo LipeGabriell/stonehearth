@@ -259,26 +259,25 @@ namespace Hearth.Voxels.Construction
         BlackAxe = 163,
         /// <summary>Espada de aço negro: o Guarda ataca a 5,5.</summary>
         BlackSword = 164,
-        // H4-5 · floresta ancestral e o Druida: faixa 150 a 159 (de 134 a 149 ficam para as outras frentes;
-        // os buracos não são itens: ItemCatalog.IsDefined sabe disso).
+        // H4-5 · floresta ancestral e o Druida: 165 a 174 (depois do vulcão).
         /// <summary>Tora ancestral: de árvore ancestral derrubada ou de galho caído na floresta.</summary>
-        AncientLog = 150,
+        AncientLog = 165,
         /// <summary>Seiva de árvore ancestral (sangrada; uma a cada 3 dias por árvore).</summary>
-        Sap = 151,
+        Sap = 166,
         /// <summary>Flor-da-lua, colhida à noite nas clareiras da floresta.</summary>
-        Moonflower = 152,
+        Moonflower = 167,
         /// <summary>Muda ancestral: presente do espírito; plantada na vila, vira árvore em 20 dias.</summary>
-        AncientSapling = 153,
+        AncientSapling = 168,
         /// <summary>Galhada branca de um cervo-branco morto.</summary>
-        WhiteAntler = 154,
+        WhiteAntler = 169,
         /// <summary>O cajado: a ferramenta do Druida (2 toras ancestrais).</summary>
-        DruidStaff = 155,
+        DruidStaff = 170,
         /// <summary>Arco longo do arqueiro: alcance +2 sobre o arco.</summary>
-        Longbow = 156,
-        MoonTea = 157,
-        SapBalm = 158,
+        Longbow = 171,
+        MoonTea = 172,
+        SapBalm = 173,
         /// <summary>A pedra de pé do artesão de pedra (o bosque do druida).</summary>
-        StandingStone = 159,
+        StandingStone = 174,
         Kiln = 99,
         Anvil = 98,
         Forge = 97,
@@ -463,24 +462,11 @@ namespace Hearth.Voxels.Construction
     public static class ItemCatalog
     {
         /// <summary>The last item of the enum: move it when an item is added at the end.</summary>
-        public const Item Last = Item.BlackSword;
         public const Item Last = Item.StandingStone;
         public const int Count = (int)Last + 1;
         // Slot 1 is reserved for planks in legacy saves.
-        // H4-5: a numeração tem buracos (faixas reservadas por frente): só conta o que o enum declara.
-        // A tabela fica numa classe à parte para o ItemCatalog continuar sem estado gerenciado (Burst).
-        static class Declared
-        {
-            internal static readonly bool[] Table = Build();
-            static bool[] Build()
-            {
-                var declared = new bool[Count];
-                foreach (Item i in System.Enum.GetValues(typeof(Item)))
-                    if ((int)i >= 0 && (int)i < Count) declared[(int)i] = true;
-                return declared;
-            }
-        }
-        public static bool IsDefined(Item item) => (int)item >= 0 && (int)item < Count && (int)item != 1 && Declared.Table[(int)item];
+        // A numeração é contígua de 0 a Last (as frentes H4-3, H4-6 e H4-5 juntas: 134 a 174).
+        public static bool IsDefined(Item item) => (int)item < Count && (int)item != 1;
 
         /// <summary>An item a switch has no case for: reported (tests fail on it), never silent.</summary>
         static T Missing<T>(Item item, T fallback, string what)
@@ -1196,8 +1182,8 @@ namespace Hearth.Voxels.Construction
             item == Item.Bed || item == Item.Table || item == Item.Chair || item == Item.Chest || item == Item.Crate || item == Item.Workbench ||
             item is >= Item.Strongbox and <= Item.Smelter || item == Item.CrystalLamp || item == Item.Pedestal || item == Item.SilverBell || item == Item.AlchemyBench || item == Item.WeaponRack || item == Item.MayorDesk
             || item == Item.Tent || item == Item.IceBox || item == Item.ColdChamber || item == Item.FurRug
-            || item == Item.OfferingPost || item == Item.IgneousAltar || item == Item.DragonSkull;
-            item is >= Item.Strongbox and <= Item.Smelter || item == Item.CrystalLamp || item == Item.Pedestal || item == Item.SilverBell || item == Item.AlchemyBench || item == Item.WeaponRack || item == Item.MayorDesk || item == Item.StandingStone;
+            || item == Item.OfferingPost || item == Item.IgneousAltar || item == Item.DragonSkull
+            || item == Item.StandingStone;
 
         /// <summary>Ore dug out of the rock, as it comes from the mine.</summary>
         public static readonly Item[] Ores = { Item.Coal, Item.CopperOre, Item.IronOre, Item.GoldOre, Item.TinOre, Item.SilverOre };
@@ -1349,6 +1335,7 @@ namespace Hearth.Voxels.Construction
                     return true;
                 case BlockIds.Obsidian: // H4-6: a obsidiana é bloco de construção
                     item = Item.Obsidian;
+                    return true;
                 case BlockIds.AncientPlanks: // H4-5
                     item = Item.AncientLog;
                     return true;

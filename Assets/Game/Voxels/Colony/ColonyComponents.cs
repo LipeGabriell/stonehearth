@@ -48,15 +48,14 @@ namespace Hearth.Village
         /// <summary>H4-6: o Mago de Fogo, feito pelo rito no altar ígneo; não se escolhe na ficha nem se tira.</summary>
         FireMage = 19,
         /// <summary>H4-5: o Druida, feito pela floresta ancestral no rito (não se escolhe na ficha e não se tira).</summary>
-        Druid = 19,
+        Druid = 20,
     }
 
     public static class Professions
     {
-        public const int Count = 20;
+        public const int Count = 21;
         /// <summary>O Mago de Fogo (H4-6) só sai do rito: não se escolhe na ficha.</summary>
         public static bool Selectable(Profession p) => p != Profession.FireMage;
-        public static bool Selectable(Profession p) => true;
 
         public static bool Fights(Profession p) => p == Profession.Guard || p == Profession.Archer || p == Profession.Knight;
 

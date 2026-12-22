@@ -40,10 +40,9 @@ namespace Hearth.Client
             if (rabbit) pos.y += 0.24f * Mathf.Abs(step);
             // H4-3, provisório até a arte própria: o urso-gigante é o urso maior (sem o pelo claro ainda);
             // a lebre, a cabra e o lobo-das-neves usam os modelos de coelho, cervo e lobo.
-            float scale = a.Variant == FaunaVariant.Giant ? 1.6f : 1f;
-            var root = Matrix4x4.TRS(pos, Quaternion.Euler(0f, a.Heading * Mathf.Rad2Deg, 0f), Vector3.one * scale);
             // H4-5 (provisório até a arte própria): o javali-de-musgo é o urso menor.
-            var root = Matrix4x4.TRS(pos, Quaternion.Euler(0f, a.Heading * Mathf.Rad2Deg, 0f), Vector3.one * (a.Kind == WildAnimalKind.MossBoar ? 0.7f : 1f));
+            float scale = a.Variant == FaunaVariant.Giant ? 1.6f : a.Kind == WildAnimalKind.MossBoar ? 0.7f : 1f;
+            var root = Matrix4x4.TRS(pos, Quaternion.Euler(0f, a.Heading * Mathf.Rad2Deg, 0f), Vector3.one * scale);
             float graze = a.Moving ? 0f : 0.3f + 0.27f * Mathf.Sin(t * 1.4f);
             if (rabbit) Wildlife.DrawRabbit(root, a.Moving, a.Stride, graze);
             else if (a.Kind == WildAnimalKind.Deer || a.Kind == WildAnimalKind.WhiteDeer) Wildlife.DrawDeer(root, a.Moving, a.Stride, graze); // H4-5: o cervo-branco, provisório com o cervo

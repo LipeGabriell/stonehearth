@@ -8,10 +8,8 @@ using Unity.Mathematics;
 
 namespace Hearth.Village
 {
-    /// <summary>As sete poções da H4-2 e o elixir de calor (H4-3). Salvas pelo número.</summary>
-    public enum Potion : byte { Healing, Fever, Sight, Oil, Vigor, Stoneskin, Fertilizer, Warmth }
-    /// <summary>As sete poções da H4-2 e as duas da floresta ancestral (H4-5). Salvas pelo número.</summary>
-    public enum Potion : byte { Healing, Fever, Sight, Oil, Vigor, Stoneskin, Fertilizer, MoonTea, SapBalm }
+    /// <summary>As sete poções da H4-2, o elixir de calor (H4-3) e as duas da floresta ancestral (H4-5). Salvas pelo número.</summary>
+    public enum Potion : byte { Healing, Fever, Sight, Oil, Vigor, Stoneskin, Fertilizer, Warmth, MoonTea, SapBalm }
 
     /// <summary>
     /// Quando cada poção é usada (H4-2): ninguém bebe por capricho. Cada poção tem as suas regras
@@ -44,8 +42,7 @@ namespace Hearth.Village
     /// <summary>Os números da alquimia (H4-2).</summary>
     public static class AlchemyRules
     {
-        public const int Count = 8;
-        public const int Count = 9;
+        public const int Count = 10;
         /// <summary>Do nível de especialista em diante, cada receita rende 1 dose a mais.</summary>
         public const int BonusDoseLevel = 2;
         public const string NoRoof = "a bancada de alquimia precisa de teto";
@@ -115,8 +112,7 @@ namespace Hearth.Village
 
     public static class Alchemy
     {
-        public static readonly Potion[] All = { Potion.Healing, Potion.Fever, Potion.Sight, Potion.Oil, Potion.Vigor, Potion.Stoneskin, Potion.Fertilizer, Potion.Warmth };
-        public static readonly Potion[] All = { Potion.Healing, Potion.Fever, Potion.Sight, Potion.Oil, Potion.Vigor, Potion.Stoneskin, Potion.Fertilizer, Potion.MoonTea, Potion.SapBalm };
+        public static readonly Potion[] All = { Potion.Healing, Potion.Fever, Potion.Sight, Potion.Oil, Potion.Vigor, Potion.Stoneskin, Potion.Fertilizer, Potion.Warmth, Potion.MoonTea, Potion.SapBalm };
 
         public static Item ItemOf(Potion p) => p switch
         {
@@ -136,10 +132,10 @@ namespace Hearth.Village
         public static bool Of(Item item, out Potion p)
         {
             p = default;
-            // H4-3: o elixir de calor não fica junto das outras (124 a 130): mapeado à parte.
-            if (item == Item.WarmthElixir) { p = Potion.Warmth; return true; }
+            // H4-3 e H4-5: o elixir de calor, o chá da lua e o bálsamo não ficam junto das outras (124 a 130): mapeados à parte.
             switch (item)
             {
+                case Item.WarmthElixir: p = Potion.Warmth; return true;
                 case Item.MoonTea: p = Potion.MoonTea; return true;
                 case Item.SapBalm: p = Potion.SapBalm; return true;
             }
@@ -151,8 +147,7 @@ namespace Hearth.Village
         public static string Name(Potion p) => ItemCatalog.Name(ItemOf(p));
 
         /// <summary>Um efeito que dura (cura e tônico de febre são na hora; o adubo vai ao canteiro).</summary>
-        public static bool Lasting(Potion p) => p is Potion.Sight or Potion.Oil or Potion.Vigor or Potion.Stoneskin or Potion.Warmth;
-        public static bool Lasting(Potion p) => p is Potion.Sight or Potion.Oil or Potion.Vigor or Potion.Stoneskin or Potion.MoonTea or Potion.SapBalm;
+        public static bool Lasting(Potion p) => p is Potion.Sight or Potion.Oil or Potion.Vigor or Potion.Stoneskin or Potion.Warmth or Potion.MoonTea or Potion.SapBalm;
 
         public static bool Drinkable(Potion p) => p != Potion.Fertilizer;
 

@@ -421,7 +421,6 @@ namespace Hearth.Voxels
             int2 p = cell * Grid + new int2((int)((h >> 8) % Grid), (int)((h >> 16) % Grid));
             TerrainColumn column = TerrainGenerator.Column(p.x, p.y, ctx);
             if (column.HasWater || column.Rocky || column.Volcano != 0 || column.Biome != Biome.Temperate || column.Boulder || column.Beach) return false;
-            if (column.HasWater || column.Rocky || column.Biome != Biome.Temperate || column.Boulder || column.Beach) return false;
             if (column.Mossy && (AncientGrove.Clearing(ctx.Map, p, ctx.SeedOffset) || AncientGrove.Crowds(ctx.Map, p, 2f))) return false; // H4-5
             // Bushes crowd the riverside and the woods' edge (the shrub belt between wood and meadow);
             // few in the woods' shade, some out in the open.

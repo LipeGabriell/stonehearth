@@ -1544,12 +1544,10 @@ namespace Hearth.Village
             Item want = !gear.Helmet && Available(v, Item.Helmet, 1) ? Item.Helmet : !gear.Vest && !gear.Coat && !gear.Suit && !gear.Scales && Available(v, Item.Vest, 1) ? Item.Vest : default;
             // H4-6: a armadura de escamas, a quem luta.
             if (want == default && !gear.Scales && Professions.Fights(em.GetComponentData<Villager>(v).Profession) && Available(v, Item.ScaleArmor, 1)) want = Item.ScaleArmor;
-            if (want != Item.Helmet && want != Item.Vest && want != Item.ScaleArmor) return false;
-            Item want = !gear.Helmet && Available(v, Item.Helmet, 1) ? Item.Helmet : !gear.Vest && Available(v, Item.Vest, 1) ? Item.Vest : default;
             // H4-5: o arqueiro sem besta pega o arco longo.
             Villager archer = em.GetComponentData<Villager>(v);
             if (want == default && archer.Profession == Profession.Archer && !archer.IronSword && !gear.Longbow && Available(v, Item.Longbow, 1)) want = Item.Longbow;
-            if (want != Item.Helmet && want != Item.Vest && want != Item.Longbow) return false;
+            if (want != Item.Helmet && want != Item.Vest && want != Item.ScaleArmor && want != Item.Longbow) return false;
             Begin(v, new VillagerTask { Kind = TaskKind.Equip, Item = want, Count = 1 }, "vestindo " + ItemCatalog.Name(want).ToLowerInvariant());
             return true;
         }
@@ -1582,8 +1580,8 @@ namespace Hearth.Village
                 gear.Coat = true;
                 gear.Vest = false;
             }
+            else if (task.Item == Item.Longbow) gear.Longbow = true; // H4-5
             else if (!gear.Coat && !gear.Suit && !gear.Scales) gear.Vest = true;
-            if (task.Item == Item.Helmet) gear.Helmet = true; else if (task.Item == Item.Longbow) gear.Longbow = true; else gear.Vest = true;
             if (em.HasComponent<Equipment>(v)) em.SetComponentData(v, gear); else em.AddComponentData(v, gear);
             Finish(v);
         }
@@ -3935,8 +3933,7 @@ namespace Hearth.Village
                 HarvestOrder o = orders[i];
                 if (o.Kind != kind) continue;
                 ushort block = _w.Block(o.Voxel);
-                bool present = kind == HarvestKind.Bush ? block == BlockIds.BerryBush || block == BlockIds.Mushroom || block == BlockIds.GlowMushroom || block == BlockIds.Snowflower : block == BlockIds.Log;
-                bool present = kind == HarvestKind.Bush ? block == BlockIds.BerryBush || block == BlockIds.Mushroom || block == BlockIds.GlowMushroom
+                bool present = kind == HarvestKind.Bush ? block == BlockIds.BerryBush || block == BlockIds.Mushroom || block == BlockIds.GlowMushroom || block == BlockIds.Snowflower
                     : block == BlockIds.Log || (kind == HarvestKind.Tree && block == BlockIds.AncientWood); // H4-5: a árvore ancestral
                 if (present && kind == HarvestKind.Fruit) present = HasRipeFruit(o.Voxel);
                 if (!present && _w.IsLoaded(o.Voxel))

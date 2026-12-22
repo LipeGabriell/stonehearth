@@ -27,20 +27,17 @@ namespace Hearth.Village
         public float Heading, Stride;
         public bool Moving, Marked, Taming, Tamed;
         [System.NonSerialized] public bool FollowingRoute;
-        public bool Prey => Kind == WildAnimalKind.Deer || Kind == WildAnimalKind.Rabbit;
         /// <summary>H4-3: o bicho do maciço gelado (<see cref="FaunaVariant"/>): lebre-das-neves e
         /// lobo-das-neves (Snow), cabra-montês (Goat, num cervo), urso-gigante (Giant, num urso).</summary>
         public byte Variant;
-        public int Meat => Kind == WildAnimalKind.Bear ? (Variant == FaunaVariant.Giant ? MassifFaunaRules.GiantMeat : 4) : Kind == WildAnimalKind.Rabbit ? 1 : 2;
-        public int Hides => Variant != FaunaVariant.Normal && Kind != WildAnimalKind.Rabbit ? 0 : Kind == WildAnimalKind.Bear ? 2 : Kind == WildAnimalKind.Wolf ? 0 : 1;
         /// <summary>H4-3: a pele grossa da cabra e do lobo-das-neves; a do urso-gigante (uma).</summary>
         public int Pelts => Variant == FaunaVariant.Giant || Variant == FaunaVariant.Goat || (Variant == FaunaVariant.Snow && Kind == WildAnimalKind.Wolf) ? 1 : 0;
         public Item Pelt => Variant == FaunaVariant.Giant ? Item.GiantBearPelt : Item.ThickPelt;
         public bool Prey => Kind == WildAnimalKind.Deer || Kind == WildAnimalKind.Rabbit || Kind == WildAnimalKind.WhiteDeer;
-        public int Meat => Kind == WildAnimalKind.Bear ? 4 : Kind == WildAnimalKind.Rabbit ? 1
+        public int Meat => Kind == WildAnimalKind.Bear ? (Variant == FaunaVariant.Giant ? MassifFaunaRules.GiantMeat : 4) : Kind == WildAnimalKind.Rabbit ? 1
             : Kind == WildAnimalKind.WhiteDeer ? ForestRules.WhiteDeerMeat : Kind == WildAnimalKind.MossBoar ? ForestRules.BoarMeat : 2;
         /// <summary>Peles (o javali-de-musgo deixa couro, ver <see cref="HideItem"/>; o cervo-branco, a galhada).</summary>
-        public int Hides => Kind == WildAnimalKind.Bear ? 2 : Kind == WildAnimalKind.Wolf ? 0 : 1;
+        public int Hides => Variant != FaunaVariant.Normal && Kind != WildAnimalKind.Rabbit ? 0 : Kind == WildAnimalKind.Bear ? 2 : Kind == WildAnimalKind.Wolf ? 0 : 1;
         public Item HideItem => Kind == WildAnimalKind.MossBoar ? Item.Leather : Kind == WildAnimalKind.WhiteDeer ? Item.WhiteAntler : Item.Hide;
         /// <summary>H4-5: um bicho da floresta ancestral (a conta dele é da floresta, não da região).</summary>
         public bool OfTheForest => Kind == WildAnimalKind.WhiteDeer || Kind == WildAnimalKind.MossBoar;
@@ -294,7 +291,6 @@ namespace Hearth.Village
             FaunaContact nearest = default;
             // A bear goes for whoever comes near; a sow with her cub, from further (EXTRA-1 E).
             float aggro = a.Kind == WildAnimalKind.Bear ? (a.Variant == FaunaVariant.Giant ? MassifFaunaRules.GiantReach : a.Cub ? FaunaRules.SowWithCubReach : FaunaRules.BearReach) : 12f;
-            float aggro = a.Kind == WildAnimalKind.Bear ? (a.Cub ? FaunaRules.SowWithCubReach : FaunaRules.BearReach) : 12f;
             // H4-5: o javali-de-musgo ataca quem chega a 4 blocos, ou quem já o feriu (de qualquer distância a que o veja).
             if (a.Kind == WildAnimalKind.MossBoar) aggro = a.Health < a.MaxHealth ? 12f : ForestRules.BoarReach;
             bool calmed = Now < a.CalmUntil;
@@ -736,8 +732,7 @@ namespace Hearth.Village
                 float2 offset = _random.NextFloat2Direction() * _random.NextFloat(8f, radius);
                 var column = new int2((int)math.floor(around.x + offset.x), (int)math.floor(around.z + offset.y));
                 if (!Hearth.Village.Nav.TryStandNear(ref reader, column, (int)around.y, 14, out int3 feet)
-                    || reader.IsSolid(feet) || !(reader.Block(feet - new int3(0, 1, 0)) is BlockIds.Grass or BlockIds.GrassDark or BlockIds.ColdGrass or BlockIds.Snow))
-                    || reader.IsSolid(feet) || !(reader.Block(feet - new int3(0, 1, 0)) is BlockIds.Grass or BlockIds.GrassDark or BlockIds.ColdGrass or BlockIds.Moss))
+                    || reader.IsSolid(feet) || !(reader.Block(feet - new int3(0, 1, 0)) is BlockIds.Grass or BlockIds.GrassDark or BlockIds.ColdGrass or BlockIds.Snow or BlockIds.Moss))
                     continue;
                 float fit = Habitat(kind, feet.xz, ctx);
                 fit += _random.NextFloat(0f, 0.25f); // not always the very best spot
@@ -757,13 +752,10 @@ namespace Hearth.Village
             return math.max(edge, water * 0.9f);                                                              // or the water's margin
         }
 
-        Entity Spawn(EntityManager em, int2 region, WildAnimalKind kind, float3 at, byte variant = FaunaVariant.Normal)
+        public static Entity Spawn(EntityManager em, int2 region, WildAnimalKind kind, float3 at, float heading, byte variant = FaunaVariant.Normal)
         {
-            float hp = MassifFaunaRules.Health(kind, variant);
-        public static Entity Spawn(EntityManager em, int2 region, WildAnimalKind kind, float3 at, float heading)
-        {
-            float hp = kind == WildAnimalKind.Bear ? 24f : kind == WildAnimalKind.Wolf ? FaunaRules.WolfHealth
-                : kind == WildAnimalKind.WhiteDeer ? ForestRules.WhiteDeerHealth : kind == WildAnimalKind.MossBoar ? ForestRules.BoarHealth : 8f;
+            float hp = kind == WildAnimalKind.WhiteDeer ? ForestRules.WhiteDeerHealth : kind == WildAnimalKind.MossBoar ? ForestRules.BoarHealth // H4-5
+                : MassifFaunaRules.Health(kind, variant); // H4-3
             Entity e = em.CreateEntity(typeof(WildAnimal));
             em.SetName(e, kind.ToString());
             em.SetComponentData(e, new WildAnimal
@@ -781,7 +773,7 @@ namespace Hearth.Village
             return e;
         }
 
-        Entity Spawn(EntityManager em, int2 region, WildAnimalKind kind, float3 at) => Spawn(em, region, kind, at, _random.NextFloat(0f, 6.283f));
+        Entity Spawn(EntityManager em, int2 region, WildAnimalKind kind, float3 at, byte variant = FaunaVariant.Normal) => Spawn(em, region, kind, at, _random.NextFloat(0f, 6.283f), variant);
 
         /// <summary>Each animal's den order: a bear held to its territory; a pack roaming its own,
         /// resting at the den at night, or out after its quarry on a hungry night.</summary>
@@ -900,9 +892,8 @@ namespace Hearth.Village
                     else if (!a.Prey || a.OfTheForest || Fauna.Take(em, Colony.Ensure(em), a.HomeRegion, a.Kind == WildAnimalKind.Deer, a.Female))
                     {
                         StockpileOps.Drop(em, Item.Meat, a.Meat, at);
-                        if (a.Hides > 0) StockpileOps.Drop(em, Item.Hide, a.Hides, at);
+                        if (a.Hides > 0) StockpileOps.Drop(em, a.HideItem, a.Hides, at); // H4-5: couro do javali, galhada do cervo-branco
                         if (a.Pelts > 0) StockpileOps.Drop(em, a.Pelt, a.Pelts, at); // H4-3
-                        if (a.Hides > 0) StockpileOps.Drop(em, a.HideItem, a.Hides, at);
                     }
                     if (!a.Tamed) AncientForests.AnimalKilled(em, a.Kind, a.Position); // H4-5: caçar dentro da floresta
                     em.DestroyEntity(e);
@@ -930,19 +921,16 @@ namespace Hearth.Village
                 if (v == Entity.Null || em.HasComponent<KnockedOut>(v)) continue;
                 VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
                 var who = em.GetComponentData<Villager>(v);
-                bool bear = a.Kind == WildAnimalKind.Bear;
-                Defense.WarnVictim(em, v, a.Position, a.Variant == FaunaVariant.Giant ? "o urso-gigante" : bear ? "um urso" : "um lobo", now);
                 bool boar = a.Kind == WildAnimalKind.MossBoar;
                 bool bear = a.Kind == WildAnimalKind.Bear || boar;
-                Defense.WarnVictim(em, v, a.Position, boar ? "um javali-de-musgo" : bear ? "um urso" : "um lobo", now);
+                Defense.WarnVictim(em, v, a.Position, boar ? "um javali-de-musgo" : a.Variant == FaunaVariant.Giant ? "o urso-gigante" : bear ? "um urso" : "um lobo", now);
                 float exposure = bear ? dt : 1.8f;
                 if (!Professions.Fights(who.Profession) && who.Profession != Profession.Trapper && Defense.FacesThreat(em, v))
                 {
                     a.Health -= 0.65f * exposure;
                     em.SetComponentData(e, a);
                 }
-                n.Health = math.max(0.1f, n.Health - Combat.WoundRate(MassifFaunaRules.Attack(a.Kind, a.Variant), 1f, who.Stats.MaxHealth) * exposure * Defense.Exposure(em, v, now));
-                n.Health = math.max(0.1f, n.Health - Combat.WoundRate(boar ? ForestRules.BoarAttack : bear ? 2.5f : 1.5f, 1f, who.Stats.MaxHealth) / Druids.HealthFactor(em, v) * exposure * Defense.Exposure(em, v, now));
+                n.Health = math.max(0.1f, n.Health - Combat.WoundRate(boar ? ForestRules.BoarAttack : MassifFaunaRules.Attack(a.Kind, a.Variant), 1f, who.Stats.MaxHealth) / Druids.HealthFactor(em, v) * exposure * Defense.Exposure(em, v, now));
                 em.SetComponentData(v, n);
                 if (n.Health <= 0.1f) Defense.KnockDown(em, v, now);
             }

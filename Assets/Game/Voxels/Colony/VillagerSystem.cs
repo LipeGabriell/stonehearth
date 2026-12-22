@@ -960,7 +960,7 @@ namespace Hearth.Village
                          * (em.HasComponent<MealBuff>(v) ? MealBuff.Factor(em.GetComponentData<MealBuff>(v), BuffKind.Walk, _now) : 1f)
                          * (em.HasComponent<Illness>(v) ? Colds.WalkFactor : 1f)
                          * Alchemy.WalkFactor(em, v) // H4-2: a pele de pedra pesa
-                         * BlizzardPace(v); // H4-3: a nevasca no frio de base
+                         * BlizzardPace(v) // H4-3: a nevasca no frio de base
                          * Druids.WalkFactor(em, v); // H4-5: lobo e cervo correm, o urso é lento
             return new Walk
             {

@@ -232,8 +232,8 @@ namespace Hearth.Voxels
     public static class TerrainGenerator
     {
         /// <summary>21: the world plan (BASE-4) for the three sizes of 1 536 to 3 072 blocks; test
-        /// worlds (any other width) come out as under 20. 23: a floresta ancestral (H4-5).</summary>
-        public const int CurrentVersion = 23;
+        /// worlds (any other width) come out as under 20. 23: a floresta ancestral (H4-5). 24: o maciço gelado (H4-3), o vulcão (H4-6) e a floresta juntos.</summary>
+        public const int CurrentVersion = 24;
 
         /// <summary>Only the current generator: worlds saved by an older one are not kept (the
         /// game is not out yet; a world is made again).</summary>

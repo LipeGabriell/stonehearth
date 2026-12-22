@@ -137,22 +137,21 @@ namespace Hearth.Voxels
         /// <summary>Crosta amarela de enxofre junto às fumarolas: colhida, renasce em 6 dias.</summary>
         public const ushort Sulfur = 62;
 
-        public const int Count = 63;
-        // H4-5 · floresta ancestral (a partir do 60: os de 53 a 59 ficam para as outras regiões).
+        // H4-5 · floresta ancestral (depois do vulcão: 63 a 68).
         /// <summary>Madeira ancestral: tronco e raízes das árvores ancestrais (só sai derrubando a árvore).</summary>
-        public const ushort AncientWood = 60;
+        public const ushort AncientWood = 63;
         /// <summary>Folha ancestral: as camadas largas da copa.</summary>
-        public const ushort AncientLeaves = 61;
+        public const ushort AncientLeaves = 64;
         /// <summary>Musgo: o chão da floresta ancestral (como a grama).</summary>
-        public const ushort Moss = 62;
+        public const ushort Moss = 65;
         /// <summary>Flor-da-lua: nas clareiras da floresta; colhida só à noite, renasce em 4 dias. Não atrapalha o passo.</summary>
-        public const ushort MoonFlower = 63;
+        public const ushort MoonFlower = 66;
         /// <summary>Pedra de pé do círculo de pedras.</summary>
-        public const ushort RuneStone = 64;
+        public const ushort RuneStone = 67;
         /// <summary>Bloco de madeira ancestral para construir: a lava não o queima (H4-6).</summary>
-        public const ushort AncientPlanks = 65;
+        public const ushort AncientPlanks = 68;
 
-        public const int Count = 66;
+        public const int Count = 69;
 
         public static bool IsOre(ushort block) => block >= Coal && block <= Silver;
 
