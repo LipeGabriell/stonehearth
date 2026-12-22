@@ -1016,5 +1016,40 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(12f, sap.Days, 1e-3f, "a muda no dia 12");
             Assert.AreEqual(AncientSaplings.StageFor(12f), sap.Stage);
         }
+
+        // ------------------------------------------------------------------ arte H4 · o espírito de cada floresta
+
+        [Test]
+        public void TheForestSpirit_IsTheForestsOwn_TheSameWorldAlwaysGivesIt_AllThreeAcrossSeeds_AndTheSaveKeepsIt()
+        {
+            // Os três bichos aparecem ao longo das sementes, num mesmo lugar e em lugares diferentes.
+            var seen = new HashSet<ForestSpiritKind>();
+            for (ulong seed = 1; seed <= 60; seed++) seen.Add(AncientForests.SpiritKindOf(seed, TestForest.xy, TestForest.z));
+            Assert.AreEqual(3, seen.Count, "cervo, urso e lobo ao longo das sementes");
+            seen.Clear();
+            for (int k = 0; k < 60; k++) seen.Add(AncientForests.SpiritKindOf(Seed, new float2(200f + k * 37f, 900f - k * 11f), 150f));
+            Assert.AreEqual(3, seen.Count, "e ao longo dos lugares da floresta");
+
+            ForestSpiritKind first, other;
+            string json;
+            using (var f = new Forest("Espírito"))
+            {
+                first = AncientForests.Of(f.Em).Spirit;
+                Assert.AreEqual(AncientForests.SpiritKindOf(Seed, TestForest.xy, TestForest.z), first, "o da semente e do lugar");
+                Assert.AreEqual(first, AncientForests.SpiritKind(f.Em));
+                // O save guarda o que está no estado (não o recalcula): troca-se antes de salvar.
+                ForestState s = AncientForests.Of(f.Em);
+                other = (ForestSpiritKind)(((int)first + 1) % 3);
+                s.Spirit = other;
+                AncientForests.Set(f.Em, s);
+                json = JsonUtility.ToJson(ForestSave.Capture(f.Em));
+            }
+            using (var again = new Forest("O mesmo mundo"))
+                Assert.AreEqual(first, AncientForests.Of(again.Em).Spirit, "o mesmo mundo, o mesmo espírito");
+            using var after = new Forest("Depois do save");
+            ForestSave.Restore(after.Em, JsonUtility.FromJson<ForestSave>(json));
+            Assert.AreEqual(other, AncientForests.Of(after.Em).Spirit, "o save traz o espírito");
+            Assert.AreEqual(other, AncientForests.SpiritKind(after.Em));
+        }
     }
 }
