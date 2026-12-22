@@ -165,11 +165,14 @@ $Cases = switch ($Grupo) {
         # Interface lote 1: HUD B e o menu de tecido (pranchas hud e oficios-menu).
         'GameDemoCapture.HudB'
         'GameDemoCapture.TradesMenu'
-    }
-    'desempenho' {
         # 0,5×, 1×, 2×, 3× e a pausa, no jogo de verdade.
         'VelocidadeTests'
+    }
+    'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'
+        # A base da otimização: 40 aldeões com tudo ao mesmo tempo, e o teto de 100.
+        'StressTests.FortyVillagers'
+        'StressTests.AHundredVillagers'
         'VillagerMovementTests.EstablishedWalkers_MedianUpdate'
         'VillagerMovementTests.ReachableRoutes_NavFindPathVsNavBatch_Median'
         'StreamLoadTests'

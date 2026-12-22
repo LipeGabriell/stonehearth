@@ -54,6 +54,44 @@ namespace Hearth.Voxels.Tests
             }
         }
 
+        /// <summary>Uma parede erguida na frente de quem já está andando (sozinho, e com gente bastante para o
+        /// passo em paralelo): ninguém atravessa nem para dentro dela; dão a volta e chegam.</summary>
+        [TestCase(1), TestCase(16)]
+        public void AWallBuiltAcrossTheWay_IsWalkedAround_NotThrough(int count)
+        {
+            using var world = new World("ParedeNoCaminho");
+            VillagerSystem villagers = PrepareHall(world);
+            EntityManager em = world.EntityManager;
+            var walkers = new Entity[count];
+            for (int i = 0; i < count; i++)
+            {
+                walkers[i] = SpawnWalker(em, 22 + i % 4, 44);
+                // Uma ordem de ir até lá, para o destino valer depois da volta.
+                em.SetComponentData(walkers[i], new VillagerTask { Kind = TaskKind.MoveOrder, Target = new int3(44, Floor, 22 + i % 4), Timer = 60f });
+            }
+            for (int i = 0; i < 4; i++) villagers.Update();
+            // A parede sobe em x 30, com a passagem mais adiante (z 40 em diante).
+            for (int z = 17; z < 40; z++)
+            for (int y = Floor; y < Floor + CharacterScale.BodyCells + 2; y++)
+                VoxelWorldBootstrap.RequestEdit(em, new int3(30, y, z), BlockIds.Stone);
+            world.Unmanaged.GetExistingUnmanagedSystem<VoxelEditSystem>().Update(world.Unmanaged);
+            foreach (Entity w in walkers) Assert.Less(em.GetComponentData<VillagerBody>(w).Position.x, 30f, "a parede sobe à frente de todos");
+
+            var arrived = new HashSet<Entity>();
+            for (int frame = 0; frame < 200 && arrived.Count < count; frame++)
+            {
+                villagers.Update();
+                VoxelReader reader = VoxelReader.Create(em);
+                foreach (Entity w in walkers)
+                {
+                    int3 feet = em.GetComponentData<VillagerBody>(w).Feet;
+                    Assert.IsFalse(NavCore.WalledUp(ref reader, feet), $"quadro {frame}: dentro da parede em {feet}");
+                    if (feet.x == 44) arrived.Add(w);
+                }
+            }
+            Assert.AreEqual(count, arrived.Count, "todos chegaram, pela passagem");
+        }
+
         [TestCase(1), TestCase(16), TestCase(64), TestCase(128)]
         [Explicit("Measures full VillagerSystem updates on a fixed walking workload.")]
         public void EstablishedWalkers_MedianUpdate(int count)
