@@ -8,7 +8,7 @@ Fecha o que EXTRA-1 deixou de fora ("comprar animais do mascate", LACUNAS M-054)
 
 1. Compra-se por encomenda ao mascate ou mandando buscar com a carroça.
 2. Vendem os pastores (ovelha e gado) e os lavradores (galinha).
-3. **O primeiro casal grátis acaba**: todo animal é comprado.
+3. **O primeiro casal grátis acaba**: todo animal é comprado, e **a criação começa no meio do jogo**, depois do contato com um vizinho que venda.
 4. **O sexo é sorteado**: comprar dois não garante um casal.
 5. O animal pode se perder numa emboscada.
 
@@ -53,19 +53,18 @@ Fecha o que EXTRA-1 deixou de fora ("comprar animais do mascate", LACUNAS M-054)
 
 ### Os primeiros animais
 
-15. **Tocador**: com um cercado pronto, vazio **ou sem casal**, e nenhuma vila que venda aquele animal já conhecida, a vila vendedora mais perto manda um tocador a pé. Ele chega 1 dia depois, com até 4 galinhas **ou** 2 ovelhas, e volta a cada 4 dias enquanto as duas condições durarem. Gado ele não traz: espera a vila conhecida.
-16. O tocador vende na hora, pela tabela, com o mesmo sorteio e a mesma linha da regra 5. Aceita moedas ou **mercadoria do estoque**, pelo preço que o mascate paga. Só vende animal: a vila dele continua por descobrir, sem comércio, pedido nem relação.
-17. **Quanto custa começar**: 1 galinha 15 moedas (cabe em qualquer começo; 23 em mundo sem lavradores, e aí a troca por mercadoria completa), 2 galinhas 30, 2 ovelhas 80. Até sair um casal compram-se 3 animais em média: 45 moedas em galinhas, 120 em ovelhas, 360 em gado.
-18. **Sem travar**: nada da vila depende do rebanho (lavoura, caça, pesca e frutas dão a comida). Uma fêmea sozinha já dá ovo ou leite, e ovelha de qualquer sexo dá lã; o casal só é preciso para criar. Se o primeiro sai galo, o tocador volta em 4 dias, porque o cercado continua sem casal. Não se doma animal de rebanho no mato: não há galinha nem ovelha selvagem, e criá-las pediria fauna e arte novas.
+15. **A criação começa no meio do jogo.** O cercado fica vazio até a vila conhecer um vizinho que venda aquele animal: a expedição do Cartógrafo (que vem do caçador experiente) o encontra, e daí valem o mascate, a caravana e a nossa carroça. Antes disso não há como ter animal, e a ficha do cercado diz "nenhum vizinho conhecido vende [galinhas]".
+16. **Quanto custa começar**: 2 galinhas 30 moedas, 2 ovelhas 80, 2 cabeças de gado 240. Até sair um casal compram-se 3 animais em média: 45 moedas em galinhas, 120 em ovelhas, 360 em gado. Sem moeda, a vila vende mercadoria ao mesmo mascate, como hoje.
+17. **Sem travar**: nada da vila depende do rebanho (lavoura, caça, pesca e frutas dão a comida; couro vem da caça). Uma fêmea sozinha já dá ovo ou leite, e ovelha de qualquer sexo dá lã; o casal só é preciso para criar. Não se doma animal de rebanho no mato.
 
 ### Na estrada
 
-19. **Emboscada** (H2-3): orc sem carga a pegar leva um animal, como leva o boi; vale Suprimento pela tabela. Animal encomendado que o mascate perde: moedas devolvidas, e a encomenda pode ser refeita.
-20. Lobo só ataca animal em viagem dentro de área carregada, pelas regras de rebanho fora de cercado.
+18. **Emboscada** (H2-3): orc sem carga a pegar leva um animal, como leva o boi; vale Suprimento pela tabela. Animal encomendado que o mascate perde: moedas devolvidas, e a encomenda pode ser refeita.
+19. Lobo só ataca animal em viagem dentro de área carregada, pelas regras de rebanho fora de cercado.
 
 ### Com o animal de estimação (EXTRA-3)
 
-21. Mascote não se compra: pela direção recomendada lá, ele é um coelho selvagem que um aldeão adota. Se o Felipe escolher a direção (b) daquela spec (cão e gato úteis), o filhote entra nesta mesma lista de encomenda, sem outra mecânica.
+20. Mascote não se compra: pela direção recomendada lá, ele é um coelho selvagem que um aldeão adota. Se o Felipe escolher a direção (b) daquela spec (cão e gato úteis), o filhote entra nesta mesma lista de encomenda, sem outra mecânica.
 
 ## Números (`HerdRules`, `AnimalTradeRules`; todos de teste)
 
@@ -81,28 +80,26 @@ Fecha o que EXTRA-1 deixou de fora ("comprar animais do mascate", LACUNAS M-054)
 | `LeadSeconds` | 10 s | Pôr e tirar a corda (o `YokeSeconds` do boi) |
 | `RoadGrain` | 1, gado 2 por dia | Sem pasto na parada |
 | `FemaleShare` | 50% | Sorteio do sexo |
-| `DroverDays`, `DroverEvery` | 1 dia, a cada 4 | Tocador: primeira vinda e as seguintes |
-| `DroverHens`, `DroverSheep` | 4 ou 2 | O que o tocador traz |
 | `StolenSupply` | galinha 5, ovelha 10, gado 30 | Suprimento para os orcs |
 
-**Quando pesa.** Early game: um dia depois do primeiro galinheiro, o tocador vende galinhas a uma vila que já tem as 30 a 60 moedas das primeiras metas, ou toras para trocar. O gado espera a primeira expedição e 240 a 360 moedas; é ele que é o que mais muda a vila: leite, boi na carroça e no arado. Depois a compra é conserto: repor o macho morto, encher um pasto novo.
+**Quando pesa.** Early game: não pesa; não há animal à venda antes do contato. Mid game: a primeira expedição que acha lavradores ou pastores abre a criação, começando por galinha ou ovelha; o gado pede 240 a 360 moedas, e é ele que é o que mais muda a vila: leite, boi na carroça e no arado. Depois a compra é conserto: repor o macho morto, encher um pasto novo.
 
 ## O que o jogador vê e faz
 
 - **Janela do vizinho** (`vizinhos-lista`, a grade de comércio): uma faixa **Animais** com ícone, preço, "tem 2", "macho ou fêmea, 50%", a chance de casal, Encomendar e Buscar com a carroça. Motivos no botão apagado: "sem vaga no pasto", "faltam 40 moedas", "sem carroça livre", "volta em 3 dias".
-- **Ficha do cercado** (`Cercado-A`): "a caminho: 1 vaca"; vazio ou sem casal, o botão Comprar leva à vila que vende, ou diz "tocador em 1 dia".
+- **Ficha do cercado** (`Cercado-A`): "a caminho: 1 vaca"; vazio ou sem casal, o botão Comprar leva à vila que vende, ou diz "nenhum vizinho conhecido vende [animal]".
 - **Travando**: "[Pasto] sem casal" ganha o mesmo atalho; "animal amarrado sem pasto".
 - **Mapa** (EXTRA-4): o pino da carroça que volta com gado mostra o animal.
 - Componentes do guia (linha de custo, cartão, seletor). Sem tela nova.
 
 ## Casos de borda
 
-- **Save no meio**: a encomenda paga (vila, tipo, sexo já sorteado), o número da compra, o tocador e quando volta, o animal andando com o mascate ou na carroça, amarrado, sendo levado ao cercado. O `Yoke` do boi não vai no save hoje; o do animal comprado vai.
+- **Save no meio**: a encomenda paga (vila, tipo, sexo já sorteado), o número da compra, o animal andando com o mascate ou na carroça, amarrado, sendo levado ao cercado. O `Yoke` do boi não vai no save hoje; o do animal comprado vai.
 - **Mascate que não vem** (guerra, vila arrasada, rival): a encomenda paga volta em moedas quando a vila deixa de comerciar.
 - **Mascate que vira morador** ou morre com o animal em mãos: o animal fica amarrado onde ele estava.
 - **Condutor caído na volta**: a carroça para (H2-2) e os animais ficam com ela.
 - **Posto e cidade**: "Buscar com a carroça" leva ao assentamento de onde a carroça saiu; o mascate só vem à vila.
-- **Tocador e perigo**: com ataque em curso ele não vem; pego por orcs ou lobos, outro vem em 4 dias. No cercado cheio ou apagado antes de ele chegar, dá meia-volta.
+- **Cercado feito antes do contato**: fica vazio, com o motivo na ficha; não entra no Travando como "sem casal".
 - **Dois do mesmo sexo**: o cercado fica "sem casal" (Travando) e funciona sem cria.
 - **Teto de 40** do assentamento: conta como sem vaga.
 - **Dificuldade**: Pacífico não tem emboscada; nada mais muda.
@@ -127,25 +124,27 @@ Fecha o que EXTRA-1 deixou de fora ("comprar animais do mascate", LACUNAS M-054)
 10. Cercado sem macho com 1 carneiro comprado volta a dar cria pelas regras de EXTRA-1.
 11. Em 400 compras de sementes diferentes, as fêmeas ficam entre 45% e 55%; salvar antes de pagar e carregar dá o mesmo sexo.
 12. A chance de casal na linha bate com o cercado: vazio e 2 animais, 50%; já com 1 macho e 2 animais, 75%.
-13. Vila nova, sem vizinho conhecido, com 15 moedas e um galinheiro vazio: o tocador chega em 1 dia e vende 1 galinha; saindo galo, volta 4 dias depois; sem moeda nenhuma, aceita toras do mesmo valor. A vila dele não fica conhecida.
-14. Conhecida uma vila que vende aquele animal, o tocador não vem mais por ele.
-15. Ida e volta no save em cada estado: tocador a caminho, encomenda paga, animal na estrada, amarrado, sendo levado.
+13. Sem vizinho conhecido que venda, o cercado fica vazio e a ficha diz o motivo; achada a vila por uma expedição, Encomendar e Buscar com a carroça passam a valer.
+14. Ida e volta no save em cada estado: encomenda paga, animal na estrada, amarrado, sendo levado.
 
-Roteiro manual (10 min): abrir um galinheiro e comprar do tocador, uma vez com moedas e outra com toras; encomendar uma vaca; mandar a carroça buscar outra com um boi; ver o pastor levá-los ao pasto.
+Roteiro manual (10 min): abrir um galinheiro vazio e ler o motivo; mandar a expedição, achar os lavradores e encomendar galinhas; encomendar uma vaca; mandar a carroça buscar outra com um boi; ver o pastor levá-los ao pasto.
 
 ## A observar em jogo
 
 - **Azar no sorteio**: 1 em cada 4 vilas ainda não tem casal com 3 animais, 1 em cada 8 com 4. Em gado, 4 animais são 480 moedas. Se irritar, o ajuste mais simples é o preço do gado ou a venda do que sobra.
-- **Moedas do começo**: se 30 a 60 moedas nas galinhas atrasarem as outras compras, ou se a troca por toras sair barata demais.
-- **O tocador** a cada 4 dias: se basta, ou se tira a pressa de explorar.
-- **Gado só depois da expedição**: quando a primeira vaca chega de fato, numa partida normal.
+- **Quando chega o primeiro animal** numa partida normal, e se o jogador faz o galinheiro cedo e estranha vê-lo vazio.
+- **Lã, ovo e leite** só depois do contato: se alguma receita ou ofício (tecelão, cozinheiro, pastor) fica parado tempo demais.
+
+## Ideia guardada, não aprovada
+
+Um tocador a pé, que venderia galinhas ou ovelhas a quem tem cercado vazio antes do contato com os vizinhos. O Felipe decidiu em 22/12: "sem tocador por enquanto". Só volta se o teste mostrar que a criação começa tarde demais.
 
 ## Dependências e ordem
 
 - EXTRA-1, H2-2, H2-3, H3-2: no jogo. Pasto e Galinheiro em Zonas (I-003) de preferência antes. EXTRA-4 dá o pino.
 - Ordem sugerida entre as cinco: **a segunda**, logo depois da EXTRA-4: é a menor e não mexe no ritmo de sobrevivência.
-- Arte (aprovar antes): corda no animal, gaiola de galinha (às costas e na carroça), o tocador com a vara, ícone Animais no comércio. Provisório: o animal andando sem corda e o ícone do cercado. As 25 peças da fauna de criação já aprovadas (lote X) entram com o lote delas.
+- Arte (aprovar antes): corda no animal, gaiola de galinha (às costas e na carroça), ícone Animais no comércio. Provisório: o animal andando sem corda e o ícone do cercado. As 25 peças da fauna de criação já aprovadas (lote X) entram com o lote delas.
 
 ## Custo
 
-**M**: a compra é pequena; o trabalho está no animal que viaja (mascate, tocador e carroça) e no save dele.
+**M**: a compra é pequena; o trabalho está no animal que viaja (mascate e carroça) e no save dele.
