@@ -13,7 +13,7 @@ esperar 4s
 capturar acampamento.png
 velocidade x=3
 enviar assalto objetivo=totem n=4
-esperar 15s
+esperar 30s
 capturar assalto-a-caminho.png
 camera olhar=acampamento distancia=30 giro=220
 esperar 20s

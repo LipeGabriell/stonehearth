@@ -324,7 +324,6 @@ namespace Hearth.Voxels.Tests
         void Frame(EntityManager em)
         {
             if (_dangerPauses || _speed <= 0f || GameUI.Instance == null) return;
-            if (em.GetComponentData<ColonyClock>(Colony.Ensure(em)).TimeScale > 0f) return;
             var root = GameUI.Instance.GetComponent<UnityEngine.UIElements.UIDocument>().rootVisualElement;
             string text = null;
             root.Query<UnityEngine.UIElements.Label>().ForEach(l =>

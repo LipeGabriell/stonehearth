@@ -66,6 +66,8 @@ namespace Hearth.Village
 
         /// <summary>Câmera: foco, giro, inclinação, distância (NaN = manter).</summary>
         public static Action<float3, float, float, float> CameraHook;
+        /// <summary>Seguir um ponto que anda (null: parar de seguir).</summary>
+        public static Action<Func<float3?>> FollowHook;
         /// <summary>Onde a câmera olha agora (o "aqui" do roteiro).</summary>
         public static Func<float3?> CameraFocusHook;
         /// <summary>Depois de mudar o clima ou a hora: o céu e o vento sem transição.</summary>

@@ -38,6 +38,7 @@ namespace Hearth.Client
                 rig.JumpTo(new Vector3(at.x + 0.5f, at.y, at.z + 0.5f));
                 rig.SetView(float.IsNaN(yaw) ? rig.Yaw : yaw, float.IsNaN(pitch) ? rig.Pitch : pitch, float.IsNaN(dist) ? rig.Distance : dist);
             };
+            DebugBench.FollowHook = at => { if (rig != null) rig.Follow = at == null ? null : () => { float3? p = at(); return p.HasValue ? (Vector3?)(Vector3)p.Value : null; }; };
             DebugBench.CameraFocusHook = () => rig != null ? (float3?)(float3)rig.Focus : null;
             DebugBench.AfterSkyHook = () => { DayNight.Snap(); WindSystem.Snap = true; };
             DebugBench.SelectedHook = () => ColonyRenderSystem.Selected;

@@ -15,7 +15,7 @@ namespace Hearth.Village
 
         public static void Register()
         {
-            DebugBench.Register(F, "camera", "[olhar=vila] [distancia=40] [giro=45] [inclinacao=52]", "Leva a câmera a um lugar (aqui, vila, vulcao, cratera, pantano, coracao, cabana, floresta, macico, mesa, caverna[N], vizinha[N], acampamento, posto[N], x,z).", Camera, changes: false);
+            DebugBench.Register(F, "camera", "[olhar=vila] [distancia=40] [giro=45] [inclinacao=52] [seguir=nao]", "Leva a câmera a um lugar (aqui, vila, vulcao, cratera, pantano, coracao, cabana, floresta, macico, mesa, caverna[N], vizinha[N], acampamento, posto[N], x,z).", Camera, changes: false);
             DebugBench.Register(F, "corte", "[em=aqui] [acima=4] [desligar=nao]", "Corta a vista acima do ponto (para ver cavernas), como as teclas de camada; desligar=sim volta à superfície.", Cut, changes: false);
             DebugBench.Register(F, "ver-tudo", "[sim|nao]", "Desenha orcs e predadores mesmo fora da vista dos aldeões (só a tela; o jogo continua igual).", c =>
             {
@@ -36,6 +36,20 @@ namespace Hearth.Village
         {
             int3 at = c.Pos("olhar", c.Positional(0, "vila"));
             if (DebugBench.CameraHook == null) return $"Sem câmera (fora do jogo): o lugar é {at}.";
+            if (c.Bool("seguir", false))
+            {
+                // Só o que anda (dragao, troll, orc, druida, carroca...): relido a cada quadro pela câmera.
+                string what = DebugBench.Normalize(c.Str("olhar"));
+                EntityManager em = c.Em;
+                float3 last = at;
+                DebugBench.CameraHook(at, c.Float("giro", float.NaN), c.Float("inclinacao", float.NaN), c.Float("distancia", float.NaN));
+                DebugBench.FollowHook?.Invoke(() =>
+                {
+                    try { int3? p = new BenchCall(em, new List<string>(), last).Nearest(what); if (p.HasValue) last = p.Value; return p; }
+                    catch (BenchError) { return null; }
+                });
+                return $"Câmera seguindo {what}, em {at}.";
+            }
             DebugBench.CameraHook(at, c.Float("giro", float.NaN), c.Float("inclinacao", float.NaN), c.Float("distancia", float.NaN));
             return $"Câmera em {at}.";
         }

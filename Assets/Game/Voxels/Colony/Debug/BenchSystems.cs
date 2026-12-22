@@ -109,11 +109,16 @@ namespace Hearth.Village
             {
                 case "sinais": break;
                 case "evento":
-                    if (s.Phase == WorldEventPhase.Signs) s.EventAt = now;
-                    break;
                 case "depois":
-                    if (s.Phase == WorldEventPhase.Signs) s.EventAt = now;
-                    s.EventEnds = now;
+                    // O relógio vai até a hora marcada (como nos testes): o que os sinais planejaram para
+                    // essa hora, como as quedas dos meteoros, acontece nela. Trazer EventAt para agora não serve.
+                    if (s.Phase == WorldEventPhase.Signs && s.EventAt > now)
+                    {
+                        em.SetComponentData(c.ColonyEntity, new WorldTime { Seconds = s.EventAt });
+                        now = s.EventAt;
+                        DebugBench.AfterSkyHook?.Invoke();
+                    }
+                    if (phase == "depois") s.EventEnds = now;
                     break;
                 default: throw new BenchError("fase= sinais, evento, depois ou fim.");
             }

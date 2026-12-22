@@ -12,7 +12,8 @@ evento fase=evento
 velocidade x=3
 esperar 20s
 capturar erupcao.png
-camera olhar=vulcao distancia=60 giro=270 inclinacao=40
-esperar 8s
+hora h=12
+camera olhar=cratera distancia=110 giro=270 inclinacao=40
+esperar 5s
 capturar erupcao-perto.png
 despejar estado.txt

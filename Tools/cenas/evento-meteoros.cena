@@ -9,9 +9,11 @@ capturar sinais.png
 evento fase=evento
 velocidade x=4
 esperar ate=meteoros max=90s
+velocidade x=1
 carregar em=meteoro1 raio=3
 esperar carregar
 camera olhar=meteoro1 distancia=40 inclinacao=55
+hora h=12
 esperar 5s
 capturar cratera.png
 despejar estado.txt

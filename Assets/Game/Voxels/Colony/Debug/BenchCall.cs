@@ -313,7 +313,7 @@ namespace Hearth.Village
         static bool Tree(ushort block) => block is BlockIds.Log or BlockIds.OakLeaves or BlockIds.PineLeaves or BlockIds.AncientLeaves or BlockIds.WillowLeaves;
 
         /// <summary>A criatura (ou carroça, druida, peça) mais perto do "aqui": para a câmera achar o que o roteiro criou.</summary>
-        int3? Nearest(string kind)
+        public int3? Nearest(string kind)
         {
             float3 from = Here ?? (float3)Banner;
             float best = float.MaxValue;
@@ -355,6 +355,7 @@ namespace Hearth.Village
                 var p = new int3(xz.x, y, xz.y);
                 if (!reader.IsLoaded(p)) { if (near == int.MinValue) continue; else break; }
                 int3 below = p - new int3(0, 1, 0);
+                if (!reader.IsLoaded(below)) continue; // pedaço não carregado conta como cheio: não é chão
                 if (reader.IsSolid(below) && !reader.IsSolid(p) && !Tree(reader.Block(below))) return p;
             }
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(Em);

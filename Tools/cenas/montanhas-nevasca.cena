@@ -11,7 +11,7 @@ esperar 6s
 capturar macico.png
 clima tipo=nevasca horas=6
 criar tipo=elemental-gelo n=2 em=mesa de=sul dist=8
-camera olhar=elemental-gelo distancia=20 giro=20 inclinacao=42
+camera olhar=elemental-gelo distancia=22 giro=200 inclinacao=40
 esperar 8s
 capturar nevasca.png
 camera olhar=troll distancia=20 giro=200 inclinacao=40

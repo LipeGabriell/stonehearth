@@ -29,12 +29,39 @@ namespace Hearth.Village
             var sb = new StringBuilder();
             sb.AppendLine("== estado").AppendLine(Summary(c));
             sb.AppendLine("== eventos").AppendLine(Events(c));
+            sb.AppendLine("== viagens").AppendLine(Journeys_(c));
+            sb.AppendLine("== diário (últimas 20)").AppendLine(Diary(c));
             sb.AppendLine("== estoque").AppendLine(Stock(c));
             sb.AppendLine("== aldeões").AppendLine(People(c));
             sb.AppendLine("== criaturas (raio 80 da vila)").AppendLine(Creatures(c));
             sb.AppendLine("== criaturas perto do aqui (raio 60)").AppendLine(CreaturesNear(c, c.Pos("em", "aqui"), 60f));
             string path = DebugBench.WriteOut(c.Str("arquivo", c.Positional(0, "estado.txt")), sb.ToString());
             return $"Estado em {path}.";
+        }
+
+        /// <summary>As últimas mensagens da vila: por que algo não saiu costuma estar aqui.</summary>
+        static string Diary(BenchCall c)
+        {
+            if (!c.Em.HasBuffer<ColonyMessage>(c.ColonyEntity)) return "(vazio)";
+            DynamicBuffer<ColonyMessage> log = c.Em.GetBuffer<ColonyMessage>(c.ColonyEntity);
+            var sb = new StringBuilder();
+            for (int i = math.max(0, log.Length - 20); i < log.Length; i++)
+            {
+                var t = new WorldTime { Seconds = log[i].Time };
+                sb.Append($"dia {t.Day} {t.Hour:00.0}h [{log[i].Kind}] {log[i].Text}\n");
+            }
+            return sb.Length == 0 ? "(vazio)" : sb.ToString().TrimEnd();
+        }
+
+        static string Journeys_(BenchCall c)
+        {
+            var sb = new StringBuilder();
+            foreach (Entity e in BenchCall.All<TravelGroup>(c.Em))
+            {
+                TravelGroup g = c.Em.GetComponentData<TravelGroup>(e);
+                sb.Append($"{g.Faction} {g.Errand}: {g.State}, {g.Progress * 100f:0}%{(g.Blocked ? " BLOQUEADA" : "")}{(g.Asleep ? " dormindo" : "")}, de {g.From} a {g.To}\n");
+            }
+            return sb.Length == 0 ? "(nenhuma)" : sb.ToString().TrimEnd();
         }
 
         static string Summary(BenchCall c)

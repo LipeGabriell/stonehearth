@@ -4,6 +4,7 @@ esperar 3s
 console ajuda
 esperar 2s
 capturar console.png
+console
 tela-mundos
 esperar 2s
 capturar tela-de-mundos.png

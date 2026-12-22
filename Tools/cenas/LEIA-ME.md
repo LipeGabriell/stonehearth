@@ -115,7 +115,7 @@ Há 72 comandos em 7 famílias. A ajuda completa sai de `ajuda`.
 
 **mundo** (9):
 
-- `camera [olhar=vila] [distancia=] [giro=] [inclinacao=]`
+- `camera [olhar=vila] [distancia=] [giro=] [inclinacao=] [seguir=nao]`: `seguir=sim` acompanha uma criatura (dragao, troll, orc, druida, carroca...).
 - `corte [em=aqui] [acima=4] [desligar=nao]`: corta a vista acima de um nível, para ver cavernas.
 - `ver-tudo [sim|nao]`: desenha orcs e predadores mesmo fora da vista dos aldeões. Só muda a tela; sem isso, um acampamento ou um posto longe de todos aparece vazio.
 - `revelar [em=aqui]`: as vizinhas ficam conhecidas, os salões profundos achados, e o subterrâneo em volta do ponto visto.
@@ -130,7 +130,7 @@ Há 72 comandos em 7 famílias. A ajuda completa sai de `ajuda`.
 - Atalhos de orcs: `ataque` (= orcs atacar), `emboscada` (= orcs estrada), `posto-atacado` (= orcs posto).
 - `seca [horas=72]`
 - `doenca [n=3] [tipo=]`
-- `evento tipo=erupcao|surto|dragao-errante|migracao|meteoros [fase=sinais|evento|depois|fim]`
+- `evento tipo=erupcao|surto|dragao-errante|migracao|meteoros [fase=sinais|evento|depois|fim]`: `evento` e `depois` adiantam o relógio até a hora marcada pelos sinais.
 - `favor n=` (-100..100)
 - `mancha raio=`
 - `relacao [vila=1] valor=` (-1..1)
@@ -154,7 +154,7 @@ Há 72 comandos em 7 famílias. A ajuda completa sai de `ajuda`.
 - `aldeao [quem=todos]`
 - `criaturas [em=vila] [raio=80]`
 - `eventos`
-- `despejar [arquivo=estado.txt]`: escreve tudo num arquivo na pasta de saída.
+- `despejar [arquivo=estado.txt]`: escreve tudo, mais as viagens e as últimas 20 mensagens do diário, num arquivo na pasta de saída.
 
 **ajuda** (1): `ajuda [comando]`.
 
@@ -176,7 +176,7 @@ Um comando por linha. Linhas em branco e linhas que começam com `#` são ignora
 - `capturar nome.png [ui=nao]`: a cena com a interface, 1600 × 900.
 - `janela <id> [aba=Nome]` / `janela fechar`: o mesmo que clicar no estandarte da barra. Os ids são cidade, moradores, construir, colocar, colher, zonas, oficios, defesa, vizinhos, diario. `aba=` abre a aba da janela da Cidade (Geral, Travando, Estoque, Metas, Diário, Vizinhos, Mapa).
 - `ficha [quem=]`: a ficha de um aldeão.
-- `console [linha]`: abre o console do F10 e roda a linha nele. `tela-mundos`: a tela de mundos com um mundo limpo e um de testes, de mentira.
+- `console [linha]`: abre o console do F10 e roda a linha nele. `console` de novo fecha. `tela-mundos`: a tela de mundos com um mundo limpo e um de testes, de mentira.
 
 - `pausa-de-perigo sim`: deixa o aviso de perigo pausar o jogo, como para o jogador. Sem isso, o corredor anota o aviso no log, tira o cartão e segue na velocidade do roteiro.
 
