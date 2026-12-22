@@ -1,0 +1,131 @@
+using System.Collections.Generic;
+using Hearth.Village;
+using Hearth.Voxels;
+using Hearth.Voxels.Mechanics;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+using UnityEngine;
+
+namespace Hearth.Client
+{
+    /// <summary>
+    /// H4-6, provisório até a arte própria (PENDENCIAS-TELA-E-ARTE): a lava como blocos acesos de
+    /// laranja a amarelo (a altura de cada um pela quantidade), sem transparência; cubinhos de brasa
+    /// subindo dela; a madeira em chamas com o fogo de cubos por 10 s; a peça que arde, idem. Os
+    /// blocos de cada subchunk são refeitos só quando a lava dele muda.
+    /// </summary>
+    [UpdateInGroup(typeof(PresentationSystemGroup))]
+    public partial class LavaRenderSystem : SystemBase
+    {
+        /// <summary>Lava é desenhada a até tanto da câmera.</summary>
+        const float DrawReach = 260f;
+        readonly Dictionary<int3, List<(Matrix4x4 Box, Color Color, Vector3 Top)>> _bySub = new Dictionary<int3, List<(Matrix4x4, Color, Vector3)>>();
+        EntityQuery _burningParts;
+
+        /// <summary>Quatro tons (poucos lotes de desenho): do vermelho da lava rasa ao amarelo da mais quente.</summary>
+        static readonly Color[] Tones =
+        {
+            new Color(1.6f, 0.35f, 0.1f), new Color(2.2f, 0.55f, 0.12f), new Color(2.6f, 0.9f, 0.2f), new Color(3.0f, 1.5f, 0.35f),
+        };
+
+        protected override void OnCreate()
+        {
+            _burningParts = GetEntityQuery(ComponentType.ReadOnly<BurningPart>(), ComponentType.ReadOnly<MechanicalPart>());
+            RequireForUpdate<LavaState>();
+        }
+
+        protected override void OnUpdate()
+        {
+            if (!Lava.TryState(EntityManager, out LavaState lava)) return;
+            float t = UnityEngine.Time.realtimeSinceStartup;
+            // O que mudou: refeito por subchunk.
+            if (!lava.Changed.IsEmpty)
+            {
+                using NativeArray<int3> subs = lava.Changed.ToNativeArray(Allocator.Temp);
+                foreach (int3 s in subs) _bySub.Remove(s);
+                foreach (KVPair<int3, LavaCell> pair in lava.Cells)
+                {
+                    int3 sub = VoxelMath.WorldToSubchunk(pair.Key, new int3(16));
+                    if (!lava.Changed.Contains(sub)) continue;
+                    if (!_bySub.TryGetValue(sub, out var list)) _bySub[sub] = list = new List<(Matrix4x4, Color, Vector3)>();
+                    int3 p = pair.Key;
+                    if (lava.Cells.TryGetValue(p + new int3(0, 1, 0), out LavaCell up) && up.Amount > 0) continue; // coberta por mais lava
+                    float h = math.max(0.12f, pair.Value.Amount / (float)LavaRules.Max);
+                    var box = Matrix4x4.TRS(new Vector3(p.x + 0.5f, p.y + h * 0.5f, p.z + 0.5f), Quaternion.identity, new Vector3(1f, h, 1f));
+                    int tone = pair.Value.Amount <= LavaRules.ThinAmount ? 0 : 1 + (int)(Hash(p.x, p.z) * 2.99f);
+                    list.Add((box, Tones[tone], new Vector3(p.x + 0.5f, p.y + h, p.z + 0.5f)));
+                }
+                foreach (int3 s in subs)
+                    if (_bySub.TryGetValue(s, out var made)) made.Sort((a, b) => a.Color.r.CompareTo(b.Color.r)); // um tom seguido do outro
+                lava.Changed.Clear();
+            }
+            Camera cam = Camera.main;
+            Vector3 eye = cam != null ? cam.transform.position : Vector3.zero;
+            foreach (var pair in _bySub)
+            {
+                int3 sub = pair.Key;
+                var centre = new Vector3(sub.x * 16 + 8, sub.y * 16 + 8, sub.z * 16 + 8);
+                if (cam != null && (centre - eye).sqrMagnitude > DrawReach * DrawReach) continue;
+                int i = 0;
+                foreach (var (box, color, top) in pair.Value)
+                {
+                    // De vez em quando uma brasa que sobe.
+                    CubeFx.Add(box, color, true);
+                    if ((i++ % 23) == 0)
+                    {
+                        float life = (t * 0.6f + Hash((int)top.x, (int)top.z)) % 1f;
+                        CubeFx.Add(top + new Vector3(0f, life * 2.2f, 0f), life < 0.5f ? 0.1f : 0.06f, CubeFx.EmberSteps[Mathf.Min(3, (int)(life * 4f))], true);
+                    }
+                }
+            }
+            // A madeira que arde: o fogo de cubos sobre o bloco, e sobre a peça.
+            foreach (KVPair<int3, LavaBurning> pair in lava.Burning)
+            {
+                int3 p = pair.Key;
+                CubeFx.Fire(new Vector3(p.x + 0.5f, p.y + 0.2f, p.z + 0.5f), 0.7f, t, p.x * 31 + p.z * 17 + p.y);
+            }
+            if (!_burningParts.IsEmpty)
+            {
+                using var parts = _burningParts.ToComponentDataArray<MechanicalPart>(Allocator.Temp);
+                foreach (MechanicalPart part in parts)
+                    CubeFx.Fire(new Vector3(part.Anchor.x + 0.5f, part.Anchor.y, part.Anchor.z + 0.5f), 1f, t, part.Anchor.x * 13 + part.Anchor.z);
+            }
+        }
+
+        static float Hash(int a, int b)
+        {
+            unchecked
+            {
+                uint h = (uint)a * 374761393u + (uint)b * 668265263u + 2246822519u;
+                h = (h ^ (h >> 13)) * 1274126177u;
+                h ^= h >> 16;
+                return (h & 0xFFFFFF) / 16777216f;
+            }
+        }
+    }
+
+    /// <summary>H4-6, provisório: o aviso "vai queimar" no cursor de obra (peça de madeira a até 1 bloco da lava).</summary>
+    public static class LavaCursor
+    {
+        public const string WillBurn = "vai queimar";
+
+        public static bool Burns(EntityManager em, PartKind kind, int3 anchor, byte orientation)
+        {
+            if (!Fire.Wooden(kind) || !Lava.TryState(em, out LavaState lava) || lava.Cells.Count == 0) return false;
+            var part = new MechanicalPart { Kind = kind, Anchor = anchor, Orientation = orientation };
+            using var cells = new NativeList<int3>(16, Allocator.Temp);
+            return Fire.NearLava(lava.Cells, part, cells);
+        }
+
+        /// <summary>Uma casa (ou parede) de madeira com alguma parte a até 1 bloco da lava.</summary>
+        public static bool Burns(EntityManager em, ushort wall, int3 min, int3 max) =>
+            Lava.Burns(wall) && Lava.TryState(em, out LavaState lava) && Lava.Near(lava.Cells, min, max, LavaRules.BurnReach);
+
+        /// <summary>Chamas de aviso sobre o lugar (provisório: cubinhos de fogo pequenos).</summary>
+        public static void Mark(int3 at)
+        {
+            CubeFx.Fire(new Vector3(at.x + 0.5f, at.y + 0.1f, at.z + 0.5f), 0.45f, Time.realtimeSinceStartup, at.x * 7 + at.z, 10, 0);
+        }
+    }
+}

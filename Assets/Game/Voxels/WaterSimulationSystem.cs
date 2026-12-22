@@ -281,12 +281,6 @@ namespace Hearth.Voxels
         /// <summary>The share of their rate the springs give now (the weather's dryness).</summary>
         public float SpringFactor;
 
-        struct BottomUp : System.Collections.Generic.IComparer<int3>
-        {
-            public int Compare(int3 a, int3 b) =>
-                a.y != b.y ? a.y.CompareTo(b.y) : a.z != b.z ? a.z.CompareTo(b.z) : a.x.CompareTo(b.x);
-        }
-
         public void Execute()
         {
             // Springs top up their voxel, never past full. A weakened spring gives the fraction of its
@@ -304,94 +298,29 @@ namespace Hearth.Voxels
                 WaterAccess.Wake(Active, spring.Voxel);
             }
 
-            // Fixed, bottom-up order: deterministic, and a falling column moves one cell per step.
-            NativeArray<int3> cells = Active.ToNativeArray(Allocator.Temp);
-            cells.Sort(new BottomUp());
-            Active.Clear();
-            int count = math.min(cells.Length, MaxCells);
-            for (int i = count; i < cells.Length; i++)
-                Active.Add(cells[i]); // over budget: wait for the next step
-
-            for (int i = 0; i < count; i++)
-                Process(cells[i]);
+            // H4-6: o passo é o comum (FluidStep), com os números da água; a lava usa o mesmo.
+            var cells = new WaterCells { Access = Access, Probes = Probes };
+            FluidStep.Run(ref cells, Active, Step, MaxCells, FluidRules.Water);
         }
+    }
 
-        void Process(int3 p)
+    /// <summary>A água vista pelo passo comum: o mar engole, e o que cai conta nas rodas d'água.</summary>
+    struct WaterCells : IFluidCells
+    {
+        public WaterAccess Access;
+        public NativeParallelHashMap<int3, int> Probes;
+
+        public bool IsOpen(int3 voxel) => Access.IsOpen(voxel);
+        public bool IsSea(int3 voxel) => Access.IsSea(voxel);
+        public byte Get(int3 voxel) => Access.Get(voxel);
+        public void Set(int3 voxel, byte amount) => Access.Set(voxel, amount);
+
+        public void Fell(int3 p, int amount)
         {
-            if (Access.IsSea(p)) return; // the sea stays as it is
-            int a = Access.Get(p);
-            if (a == 0) return;
-            bool moved = false;
-
-            // 1. Fall.
-            int3 below = p + new int3(0, -1, 0);
-            if (Access.IsOpen(below))
-            {
-                if (Access.IsSea(below))
-                {
-                    a = 0; // the sea swallows it
-                    moved = true;
-                }
-                else
-                {
-                    int b = Access.Get(below);
-                    int fall = math.min(a, Water.Max - b);
-                    if (fall > 0)
-                    {
-                        if (Probes.TryGetValue(p, out int counted))
-                            Probes[p] = counted + fall;
-                        Access.Set(below, (byte)(b + fall));
-                        WaterAccess.Wake(Active, below);
-                        a -= fall;
-                        moved = true;
-                    }
-                }
-            }
-
-            // 2. Spread to lateral neighbours holding at least two units less, splitting the
-            // difference with all of them; the order rotates each step to avoid a bias.
-            if (a > 1)
-            {
-                var sides = new FixedList64Bytes<int3>();
-                int start = (int)(Step & 3);
-                for (int k = 0; k < 4; k++)
-                {
-                    int d = (start + k) & 3;
-                    int3 n = p + (d == 0 ? new int3(1, 0, 0) : d == 1 ? new int3(0, 0, 1) : d == 2 ? new int3(-1, 0, 0) : new int3(0, 0, -1));
-                    if (!Access.IsOpen(n) || Access.IsSea(n)) continue; // the sea is full
-                    if (Access.Get(n) <= a - 2) sides.Add(n);
-                }
-                int before = a;
-                int lowest = -1, lowestAmount = int.MaxValue;
-                for (int k = 0; k < sides.Length; k++)
-                {
-                    int3 n = sides[k];
-                    int nb = Access.Get(n);
-                    if (nb < lowestAmount) { lowestAmount = nb; lowest = k; }
-                    int share = (before - nb) / (sides.Length + 1);
-                    if (share <= 0) continue;
-                    Access.Set(n, (byte)(nb + share));
-                    WaterAccess.Wake(Active, n);
-                    a -= share;
-                    moved = true;
-                }
-                // Integer shares can all round to zero across a two-unit step; then the lowest
-                // neighbour still gets one unit, so settled water never keeps a step of two.
-                if (a == before && lowest >= 0)
-                {
-                    int3 n = sides[lowest];
-                    Access.Set(n, (byte)(lowestAmount + 1));
-                    WaterAccess.Wake(Active, n);
-                    a -= 1;
-                    moved = true;
-                }
-            }
-
-            if (moved)
-            {
-                Access.Set(p, (byte)a);
-                WaterAccess.Wake(Active, p);
-            }
+            if (Probes.TryGetValue(p, out int counted))
+                Probes[p] = counted + amount;
         }
+
+        public void IntoSea(int3 p, int amount) { } // o mar engole a água
     }
 }

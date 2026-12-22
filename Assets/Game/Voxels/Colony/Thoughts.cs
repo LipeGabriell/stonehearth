@@ -44,7 +44,7 @@ namespace Hearth.Village
         SatInAFineChair = 29,
         Festival = 30,
         CozyVillage = 31,
-        /// <summary>Out in the snow with nothing over their head (a light thought, never more).</summary>
+        /// <summary>H4-3: "Com frio" (Calor de 25 a 49). Era "frio ao relento", que saiu.</summary>
         ColdOutside = 32,
         HasACold = 33,
         PlayedWithPet = 34,
@@ -92,6 +92,19 @@ namespace Hearth.Village
         DefendedTheVillage = 60,
         /// <summary>H3-2: a vila vizinha de onde veio virou inimiga.</summary>
         HomelandAtWar = 61,
+        /// <summary>H4-3: "Gelando" (Calor abaixo de 25, e a hipotermia).</summary>
+        Freezing = 70,
+        /// <summary>H4-6: "Vencemos o dragão" (+10 para todos por 10 dias, com o crânio).</summary>
+        DragonSlain = 80,
+        /// <summary>H4-6: o dragão queimou o assentamento (o sopro).</summary>
+        DragonFire = 81,
+        // H4-5: faixa 75 a 79 (as outras frentes dos Horizontes usam as de antes).
+        /// <summary>Passou perto da muda ancestral crescida.</summary>
+        ShadeOfOldTree = 75,
+        /// <summary>Viu o cervo-branco (uma vez por aldeão a cada 10 dias).</summary>
+        SawWhiteDeer = 76,
+        /// <summary>Bebeu o chá da lua antes de dormir.</summary>
+        DreamtWell = 77,
         // H3-3 (85 a 89: os números de 62 a 84 estão reservados por outros ramos).
         /// <summary>H3-3: "Tempos incertos" — reforma do governo, ou o Reinado sem herdeiro.</summary>
         UncertainTimes = 85,
@@ -162,7 +175,10 @@ namespace Hearth.Village
             ThoughtKind.SatInAFineChair => "Comeu numa cadeira caprichada",
             ThoughtKind.Festival => "Festa da colheita!",
             ThoughtKind.CozyVillage => "Vive numa vila aconchegante",
-            ThoughtKind.ColdOutside => "Frio ao relento",
+            ThoughtKind.ColdOutside => "Com frio",
+            ThoughtKind.Freezing => "Gelando",
+            ThoughtKind.DragonSlain => "Vencemos o dragão",
+            ThoughtKind.DragonFire => "O dragão queimou a vila",
             ThoughtKind.HasACold => "Está resfriado",
             ThoughtKind.PlayedWithPet => "Brincou com o mascote",
             ThoughtKind.HasAFamily => "Tem uma família",
@@ -192,6 +208,9 @@ namespace Hearth.Village
             ThoughtKind.LongVigil => "Vigília longa",
             ThoughtKind.DefendedTheVillage => "Defendi a vila",
             ThoughtKind.HomelandAtWar => "Minha terra virou inimiga",
+            ThoughtKind.ShadeOfOldTree => "Sombra da árvore antiga",
+            ThoughtKind.SawWhiteDeer => "Vi o cervo-branco",
+            ThoughtKind.DreamtWell => "Sonhou bem",
             ThoughtKind.UncertainTimes => "Tempos incertos",
             ThoughtKind.HardDecree => "Decreto do reino",
             ThoughtKind.RoyalFeast => "Festa do reino",
@@ -233,6 +252,10 @@ namespace Hearth.Village
             ThoughtKind.InTheDark => "Não se enxerga nada lá embaixo.",
             ThoughtKind.SawARelic => "Que coisa antiga aquela do pedestal!",
             ThoughtKind.LostTheBanner => "Sem o estandarte, a vila não parece nossa.",
+            ThoughtKind.ColdOutside or ThoughtKind.Freezing => "Que frio! Preciso de um fogo.",
+            ThoughtKind.ShadeOfOldTree => "Que sombra boa a daquela árvore antiga.",
+            ThoughtKind.SawWhiteDeer => "Vi um cervo todo branco no meio das árvores!",
+            ThoughtKind.DreamtWell => "Dormi como nunca.",
             _ => "Dia tranquilo na vila.",
         };
 
@@ -270,7 +293,10 @@ namespace Hearth.Village
             ThoughtKind.SatInAFineChair => 3,
             ThoughtKind.Festival => 15,
             ThoughtKind.CozyVillage => 5,
-            ThoughtKind.ColdOutside => -3,
+            ThoughtKind.ColdOutside => -5,
+            ThoughtKind.Freezing => -10,
+            ThoughtKind.DragonSlain => DragonRules.SlayerThought,
+            ThoughtKind.DragonFire => -10,
             ThoughtKind.HasACold => -4,
             ThoughtKind.PlayedWithPet => 4,
             ThoughtKind.HasAFamily => 3,
@@ -300,6 +326,9 @@ namespace Hearth.Village
             ThoughtKind.LongVigil => MilitiaRules.LongVigilMood,
             ThoughtKind.DefendedTheVillage => MilitiaRules.DefendedMood,
             ThoughtKind.HomelandAtWar => DiplomacyRules.HomelandMood,
+            ThoughtKind.ShadeOfOldTree => 3,
+            ThoughtKind.SawWhiteDeer => 5,
+            ThoughtKind.DreamtWell => 5,
             ThoughtKind.UncertainTimes => GovernmentRules.UnrestMood,
             ThoughtKind.HardDecree => GovernmentRules.RationingMood,
             ThoughtKind.RoyalFeast => GovernmentRules.FeastMood,
@@ -341,6 +370,10 @@ namespace Hearth.Village
             ThoughtKind.LongVigil => MilitiaRules.LongVigilDays,
             ThoughtKind.DefendedTheVillage => MilitiaRules.DefendedDays,
             ThoughtKind.HomelandAtWar => DiplomacyRules.HomelandDays,
+            ThoughtKind.DragonSlain => DragonRules.SlayerThoughtDays,
+            ThoughtKind.DragonFire => 3f,
+            ThoughtKind.ShadeOfOldTree => 0.5f,
+            ThoughtKind.SawWhiteDeer or ThoughtKind.DreamtWell => 1f,
             ThoughtKind.UncertainTimes => GovernmentRules.ReformUnrestDays,
             ThoughtKind.HardDecree or ThoughtKind.RoyalFeast => GovernmentRules.DecreeDays,
             ThoughtKind.PromiseKept or ThoughtKind.PromiseBroken => GovernmentRules.PromiseMoodDays,

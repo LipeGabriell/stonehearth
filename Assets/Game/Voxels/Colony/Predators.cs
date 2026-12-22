@@ -119,11 +119,13 @@ namespace Hearth.Village
         public int IdleHungryDays;
         /// <summary>Since the last day's meal: it had a quarry in reach; it killed stock (that is the meal).</summary>
         public bool QuarrySeen, AteStock;
+        /// <summary>H4-3: os bichos dela (<see cref="FaunaVariant"/>): a matilha de lobos-das-neves, o urso-gigante.</summary>
+        public byte Variant;
         /// <summary>Not saved: tonight's quarry of a hungry pack, refreshed every few seconds.</summary>
         public bool Raiding;
         public float3 Quarry;
 
-        public float Territory => Kind == WildAnimalKind.Bear ? FaunaRules.BearTerritory : FaunaRules.PackTerritory;
+        public float Territory => Variant == FaunaVariant.Giant ? MassifFaunaRules.GiantChase : Kind == WildAnimalKind.Bear ? FaunaRules.BearTerritory : FaunaRules.PackTerritory;
         public float3 Centre => VillagerBody.Centre(At);
     }
 
@@ -151,6 +153,8 @@ namespace Hearth.Village
         /// <summary>A den with its animals (a bear's count is 1).</summary>
         public static int Add(EntityManager em, Entity colony, WildAnimalKind kind, int3 feet, int count, double now)
         {
+            // H4-6: matilha de lobos não se instala no território do dragão.
+            if (kind == WildAnimalKind.Wolf && Dragon.InTerritory(em, feet)) return -1;
             DynamicBuffer<PredatorLair> all = Of(em, colony);
             int id = 1;
             foreach (PredatorLair l in all) id = math.max(id, l.Id + 1);
@@ -189,6 +193,7 @@ namespace Hearth.Village
                     Add(em, colony, WildAnimalKind.Wolf, at, FaunaRules.PackStart, now);
                     dens.Add(at.xz);
                 }
+            MassifFauna.PlaceLairs(em, colony, now); // H4-3: a toca do urso-gigante e a matilha do maciço
         }
 
         const int PlaceTries = 96;
@@ -294,7 +299,8 @@ namespace Hearth.Village
             {
                 var random = Random.CreateFromIndex((uint)id * 7919u + (uint)(now * 4.0));
                 bool bear = lair.Kind == WildAnimalKind.Bear;
-                float days = bear ? random.NextFloat(FaunaRules.NewBearMinDays, FaunaRules.NewBearMaxDays)
+                float days = lair.Variant == FaunaVariant.Giant ? MassifFaunaRules.GiantReturnDays // H4-3: outro ocupa a toca em 20 dias
+                    : bear ? random.NextFloat(FaunaRules.NewBearMinDays, FaunaRules.NewBearMaxDays)
                                   : random.NextFloat(FaunaRules.NewPackMinDays, FaunaRules.NewPackMaxDays);
                 lair.ReturnAt = now + days * WorldTime.DayLength;
                 lair.Hungry = false;

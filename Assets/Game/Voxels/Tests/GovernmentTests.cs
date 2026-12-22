@@ -917,5 +917,25 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(now + 0.5 * Day, r.GetComponentData<DecreeFatigue>(again).Until, 1e-6, "e o cansaço");
             Assert.AreEqual(GovernmentRules.UnrestMood, ThoughtValue(r, again, ThoughtKind.UncertainTimes), "os tempos incertos no humor");
         }
+
+        /// <summary>H3+H4: a promessa "Roupa e ferramenta" conta o casaco de pele (H4-3): um adulto no frio
+        /// de base sem casaco a deixa por cumprir; vestido o casaco, cumprida.</summary>
+        [Test]
+        public void TheClothesPromise_CountsAdultsInTheColdWithoutACoat()
+        {
+            using var hall = new Hall("PromessaRoupa");
+            EntityManager em = hall.Em;
+            Entity low = hall.Villager(new int3(30, Floor, 24));
+            int coldHere = Governance.WithoutCoat(em);
+            Entity high = hall.Villager(new int3(32, FrostRules.SnowLine, 24)); // acima da neve eterna
+            Assert.AreEqual(coldHere + 1, Governance.WithoutCoat(em), "no frio sem casaco conta");
+            Assert.Greater(Governance.Weight(em, Pledge.Gear), 0, "e pesa na escolha das promessas");
+            ColonyGovernment g = Governance.Of(em);
+            Assert.IsFalse(Governance.Kept(em, Pledge.Gear, g), "não cumprida com alguém no frio sem casaco");
+            foreach (Entity v in new[] { low, high })
+                if (em.HasComponent<Equipment>(v)) em.SetComponentData(v, new Equipment { Coat = true }); else em.AddComponentData(v, new Equipment { Coat = true });
+            Assert.AreEqual(0, Governance.WithoutCoat(em), "de casaco não conta");
+            Assert.IsTrue(Governance.Kept(em, Pledge.Gear, g), "com casaco e sem ofício esperando ferramenta: cumprida");
+        }
     }
 }

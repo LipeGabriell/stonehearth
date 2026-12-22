@@ -222,6 +222,7 @@ namespace Hearth.Village
             Profession.Tanner => Body * 10 + Diligence * 0.3f + Stamina * 0.2f,
             Profession.Engineer => Mind * 10 + Diligence * 0.3f + Courage * 0.2f,
             Profession.Alchemist => Mind * 10 + Curiosity * 0.3f + Diligence * 0.2f,
+            Profession.Druid => 0f, // H4-5: não se escolhe por aptidão
             _ => 0f,
         };
 
@@ -426,6 +427,33 @@ namespace Hearth.Village
         Militia,
         /// <summary>H3-1: o prefeito à mesa do prefeito (Entity a mesa), 20 s de despacho.</summary>
         Dispatch,
+        /// <summary>H4-3: ir se aquecer junto ao fogo (Index 1) ou sob teto (0), voltar para casa na
+        /// hipotermia sem nenhum ao alcance (2), ou levar uma tora ao fogo da tenda (3, Entity a tenda).</summary>
+        WarmUp,
+        /// <summary>H4-3: levar gelo do estoque a uma caixa de gelo (Entity) que tem lugar.</summary>
+        FillIceBox,
+        /// <summary>H4-3: levar 10 de comida (Item) à mesa do troll e deixar como oferenda (Target a mesa).</summary>
+        Offering,
+        /// <summary>H4-6: entrar no ninho e tirar uma peça do tesouro do dragão (Target o tesouro).</summary>
+        StealTreasure,
+        /// <summary>H4-6: levar um animal de rebanho e amarrá-lo no poste de oferenda (Entity o poste).</summary>
+        TieOffering,
+        /// <summary>H4-6: o rito do Mago de Fogo junto ao altar ígneo (Entity o altar), 3 dias.</summary>
+        Rite,
+        /// <summary>H4-6: um poder do Mago de Fogo (Index o poder, Target o alvo).</summary>
+        MagePower,
+        /// <summary>H4-5: ir ao círculo de pedras falar com o espírito (com a oferenda, se houver).</summary>
+        TalkToSpirit,
+        /// <summary>H4-5: sangrar uma árvore ancestral (Index a árvore).</summary>
+        TapSap,
+        /// <summary>H4-5: colher uma flor-da-lua (Target), só à noite.</summary>
+        PickMoonflower,
+        /// <summary>H4-5: o Druida cumpre uma ordem de poder (DruidOrder).</summary>
+        DruidPower,
+        /// <summary>H4-5: plantar a muda ancestral (Target o lugar).</summary>
+        PlantAncient,
+        /// <summary>H4-5: perdido na floresta ou levado para fora: anda até a borda.</summary>
+        LeaveForest,
         /// <summary>H3-3: o governante proclamando no estandarte (Index 0), um adulto na assembleia (1),
         /// o treino da Fortaleza junto ao suporte de armas (2, Entity o suporte).</summary>
         Govern,
@@ -925,7 +953,8 @@ namespace Hearth.Village
         /// finish it, the fine one cloth. A reinforced door takes iron.</summary>
         public static ObjectBuild For(PartKind kind, byte style)
         {
-            if (PartStyles.Reinforced(kind, style)) return Cost(Item.IronBar, 1);
+            if (PartStyles.Reinforced(kind, style)) return PartStyles.IsAncient(kind, style) ? Cost(Item.IronBar, 1, Item.AncientLog, 2) : Cost(Item.IronBar, 1);
+            if (PartStyles.IsAncient(kind, style)) return Cost(Item.AncientLog, 2); // H4-5: a porta e o portão ancestrais
             byte tier = PartStyles.Tier(kind, style);
             ObjectBuild bill = For(kind);
             if (!PartStyles.HasTiers(kind) || tier == PartStyles.Rough) return bill;
@@ -957,10 +986,20 @@ namespace Hearth.Village
             PartKind.CrystalLamp => Cost(Item.CrystalLamp, 1),
             PartKind.Pedestal => Cost(Item.Pedestal, 1),
             PartKind.SilverBell => Cost(Item.SilverBell, 1),
+            PartKind.StandingStone => Cost(Item.StandingStone, 1), // H4-5
             // H4-2: a peça do carpinteiro (3 toras e 1 cristal), montada com 1 vaso.
             PartKind.AlchemyBench => Cost(Item.AlchemyBench, 1, Item.Vase, 1),
             PartKind.WeaponRack => Cost(Item.WeaponRack, 1), // H2-6: a peça do carpinteiro
             PartKind.MayorDesk => Cost(Item.MayorDesk, 1), // H3-1: a peça do carpinteiro
+            // H4-3: a tenda vem armada do estoque; a caixa de gelo, a câmara fria e o tapete de pele, prontos.
+            PartKind.Tent => Cost(Item.Tent, 1),
+            PartKind.IceBox => Cost(Item.IceBox, 1),
+            PartKind.ColdChamber => Cost(Item.ColdChamber, 1),
+            PartKind.FurRug => Cost(Item.FurRug, 1),
+            // H4-6: o poste do carpinteiro, o altar do pedreiro, o crânio do dragão: prontos do estoque.
+            PartKind.OfferingPost => Cost(Item.OfferingPost, 1),
+            PartKind.IgneousAltar => Cost(Item.IgneousAltar, 1),
+            PartKind.DragonSkull => Cost(Item.DragonSkull, 1),
             PartKind.Beehive => Cost(Item.Log, 1, Item.Grain, 1),
             PartKind.Well => Cost(Item.Stone, WellCost.Stone, Item.Log, WellCost.Logs), // stone first: the mason builds it
             PartKind.Fence => Cost(Item.Log, 1),

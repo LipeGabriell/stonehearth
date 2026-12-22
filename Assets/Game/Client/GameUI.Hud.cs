@@ -644,7 +644,7 @@ namespace Hearth.Client
                     AddGroup("Marcos", new[] { PartKind.VillageHearth, PartKind.Shrine });
                     AddGroup("Praça", new[] { PartKind.Statue, PartKind.Fountain });
                     AddGroup("Móveis", new[] { PartKind.Bed, PartKind.Table, PartKind.Chair, PartKind.Chest, PartKind.Crate, PartKind.Strongbox, PartKind.MarketStall });
-                    AddGroup("Enfeites", new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner, PartKind.CrystalLamp, PartKind.Pedestal, PartKind.SilverBell });
+                    AddGroup("Enfeites", new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner, PartKind.CrystalLamp, PartKind.Pedestal, PartKind.SilverBell, PartKind.StandingStone });
                     AddGroup("Engenharia", new[] { PartKind.WaterWheel, PartKind.Windmill, PartKind.Windmill2, PartKind.Windmill3, PartKind.Windmill4, PartKind.Shaft, PartKind.VerticalShaft, PartKind.Gearbox, PartKind.HandCrank, PartKind.ChainSprocket });
                     {
                         // Laying a chain between two sprockets already placed.
@@ -928,7 +928,7 @@ namespace Hearth.Client
             if (tab != "") _windowTab = tab;
             else if (changed) _windowTab = kind switch { "cidade" => "Geral", "oficina" => "Receitas", "moradores" => "Lista", _ => "" };
             _window.style.display = DisplayStyle.Flex;
-            _window.style.width = kind switch { "postos" => 1400, "fundar" => 900, "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "maquina" => 460, "armazem" => 520, "cercado" => 820, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "escada" => 360, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, "acampamento" => 440, _ => 900 };
+            _window.style.width = kind switch { "postos" => 1400, "fundar" => 900, "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "maquina" => 460, "armazem" => 520, "cercado" => 820, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "escada" => 360, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, "acampamento" => 440, "dragao" => 520, _ => 900 };
             // The sheet shows everything at once (no scrolling): it takes the screen's height.
             // The founding window sits on the left: the marker's spot shows beside it in the world.
             _window.style.left = kind == "obra" ? new Length(12) : kind == "fundar" ? new Length(40) : Length.Percent(50);
@@ -1037,6 +1037,7 @@ namespace Hearth.Client
                     break;
                 case "postos": OutpostsWindow(); break;
                 case "acampamento": CampWindow(); break;
+                case "dragao": DragonWindow(); break; // H4-6
                 case "fundar": FoundWindow(); break;
                 case "chao":
                     GroundItemWindow();
@@ -1956,6 +1957,15 @@ namespace Hearth.Client
                             cell.Add(Cozy.Text(satellite ? "C" : "P", 13f, Cozy.Creme, bold: true));
                             markerTip = (markerTip == null ? "" : markerTip + " ") + (satellite ? "Cidade." : "Posto avançado.");
                         }
+                    }
+                    // H4-5 (provisório até o mockup do mapa): o círculo de pedras, achada a floresta, na cor da faixa.
+                    if (AncientForests.Has(em) && AncientForests.Of(em).Found && AncientForests.Exists(em)
+                        && Regions.Of((int2)math.floor(((float3)AncientForests.Map(em).Forest.Spirit).xz)).Equals(region))
+                    {
+                        ForestState fs = AncientForests.Of(em);
+                        ForestMood mood = AncientForests.MoodOf(fs.Favor);
+                        cell.Add(Cozy.Text("F", 13f, !fs.Known ? Cozy.Creme : mood <= ForestMood.Wary ? Cozy.Telha : mood >= ForestMood.Friendly ? Cozy.Broto : Cozy.Mel, bold: true));
+                        markerTip = (markerTip == null ? "" : markerTip + " ") + (fs.Known ? $"Floresta ancestral: {AncientForests.MoodName(mood).ToLowerInvariant()}." : "Floresta ancestral.");
                     }
                     foreach (PredatorLair den in foundDens)
                     {

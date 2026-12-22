@@ -61,6 +61,13 @@ namespace Hearth.Voxels
         public byte DeepKind;
         public int DeepHall;
 
+        /// <summary>H4-6: o vulcão nesta coluna (VolcanoShape: 0 fora, 1 o anel de cinza, 2 o cone, 3 a
+        /// cratera) e de onde para cima o chão é basalto.</summary>
+        public byte Volcano;
+        public int ConeFrom;
+        /// <summary>H4-5: chão de musgo (dentro da floresta ancestral).</summary>
+        public bool Mossy;
+
         public bool HasDeep => DeepHeight > 0;
         public bool HasDeepWater => HasDeep && DeepWaterTop > DeepFloor;
         public bool InDeep(int y) => y > DeepFloor && y <= DeepFloor + DeepHeight;
@@ -225,8 +232,8 @@ namespace Hearth.Voxels
     public static class TerrainGenerator
     {
         /// <summary>21: the world plan (BASE-4) for the three sizes of 1 536 to 3 072 blocks; test
-        /// worlds (any other width) come out as under 20.</summary>
-        public const int CurrentVersion = 22;
+        /// worlds (any other width) come out as under 20. 23: a floresta ancestral (H4-5). 24: o maciço gelado (H4-3), o vulcão (H4-6) e a floresta juntos.</summary>
+        public const int CurrentVersion = 24;
 
         /// <summary>Only the current generator: worlds saved by an older one are not kept (the
         /// game is not out yet; a world is made again).</summary>
@@ -1335,6 +1342,10 @@ namespace Hearth.Voxels
             float2 p = new float2(x, z);
             Shape(p, ctx, out int surface, out int caveFloor, out int caveHeight, out int waterTop, out bool bank, out float shore, out bool beach, out int boulder,
                 out int caveWater, out byte caveKind);
+            // H4-6: o cone do vulcão cobre o terreno (depois da erosão; só no lugar dele).
+            byte volcano = 0;
+            if (ctx.Map.Volcano.Has) VolcanoShape.Column(ctx.Map.Volcano, p + 0.5f, ref surface, ref waterTop, ref caveHeight, ref caveKind, out volcano);
+            if (volcano >= VolcanoShape.Cone) { boulder = 0; beach = false; bank = false; }
 
             // Climate fields vary over hundreds of voxels; a little fine noise breaks up the
             // borders so biomes meet along a ragged edge instead of a smooth curve.
@@ -1361,6 +1372,9 @@ namespace Hearth.Voxels
                 DeepKarst.Carve(p, ctx, surface, ref deepFloor, ref deepHeight, ref deepWater, ref deepKind, ref deepHall);
             return new TerrainColumn
             {
+                Volcano = volcano,
+                ConeFrom = volcano >= VolcanoShape.Cone ? ctx.Map.Volcano.BaseY - 8 : int.MaxValue,
+                Mossy = biome == Biome.Temperate && AncientGrove.Mossy(ctx.Map, p, seedOffset),
                 DeepFloor = deepFloor,
                 DeepHeight = deepHeight,
                 DeepWaterTop = deepHeight > 0 ? math.min(deepWater, deepFloor + deepHeight - 1) : int.MinValue,
@@ -1430,6 +1444,9 @@ namespace Hearth.Voxels
 
         public static ushort TopBlock(in TerrainColumn column)
         {
+            // H4-6: o cone de basalto com faixas de cinza; o anel de terra de cinza em volta.
+            if (column.Volcano >= VolcanoShape.Cone) return VolcanoShape.ConeBlock(column.Surface);
+            if (column.Volcano == VolcanoShape.Ring && !column.HasWater) return BlockIds.Ash;
             if (column.Boulder)
                 return BlockIds.Stone;
             if (column.HasWater)
@@ -1445,8 +1462,8 @@ namespace Hearth.Voxels
                 case Biome.Desert: return column.Patch ? BlockIds.SandDark : BlockIds.Sand;
                 // Snow only on high ground (see Rocky above), so cold lowlands do not look speckled.
                 case Biome.Cold: return BlockIds.ColdGrass;
-                // Lusher by the rivers (generator 17).
-                default: return column.Patch || column.Riparian > 150 ? BlockIds.GrassDark : BlockIds.Grass;
+                // Lusher by the rivers (generator 17); moss in the ancient forest (H4-5).
+                default: return column.Mossy ? BlockIds.Moss : column.Patch || column.Riparian > 150 ? BlockIds.GrassDark : BlockIds.Grass;
             }
         }
 
@@ -1459,6 +1476,7 @@ namespace Hearth.Voxels
             if (column.HasDeep && column.InDeep(y))
                 return BlockIds.Air;
             if (y == column.Surface) return TopBlock(column);
+            if (column.Volcano >= VolcanoShape.Cone && y >= column.ConeFrom) return VolcanoShape.ConeBlock(y); // H4-6: o corpo do cone
             if (column.Boulder && y > column.Surface - 3) return BlockIds.Stone;
             if (!column.Rocky && y >= column.Surface - SoilDepth)
                 return column.Biome == Biome.Desert ? BlockIds.Sand : column.Clay ? BlockIds.Clay : BlockIds.Dirt;
@@ -1498,10 +1516,25 @@ namespace Hearth.Voxels
                 if (trees[t].Base.y > origin.y + size.y - 1 || trees[t].Top < origin.y) trees.RemoveAtSwapBack(t);
             }
 
+            // H4-5: as árvores ancestrais que encostam neste pedaço.
+            var ancient = new NativeList<int>(4, Allocator.Temp);
+            if (ctx.Map.Forest.Exists)
+                AncientGrove.Collect(ctx.Map, origin, origin + size - 1, ancient);
+            bool forest = ctx.Map.Forest.Exists && math.distancesq((float2)(origin.xz + size.xz / 2), ctx.Map.Forest.Centre)
+                          <= (ctx.Map.Forest.Radius + size.x) * (ctx.Map.Forest.Radius + size.x);
+
             // Ore veins, wherever this subchunk holds rock.
             var ore = new NativeArray<ushort>(cells.Length, Allocator.Temp);
             if (origin.y <= highest)
                 Geology.Stamp(ore, origin, size, ctx);
+
+            // H4-3: os paredões de gelo nas encostas frias voltadas ao norte (+z), da neve eterna
+            // para cima: a altura do chão da coluna seguinte ao norte de cada uma.
+            bool iceWalls = highest >= MassifRules.IceWallFrom && origin.y + size.y > MassifRules.IceWallFrom && origin.y <= highest;
+            var northRow = new NativeArray<int>(iceWalls ? size.x : 0, Allocator.Temp);
+            if (iceWalls)
+                for (int x = 0; x < size.x; x++)
+                    northRow[x] = Column(origin.x + x, origin.z + size.z, ctx).Surface;
 
             for (int z = 0; z < size.z; z++)
             for (int x = 0; x < size.x; x++)
@@ -1516,6 +1549,14 @@ namespace Hearth.Voxels
                     ushort block = BlockAt(v.y, column, config.MinY);
                     if (ore[i] != 0 && Geology.IsHostRock(block))
                         block = ore[i];
+                    // H4-3: a rocha à mostra ao norte, no frio e acima da neve eterna, é gelo.
+                    if (iceWalls && v.y >= MassifRules.IceWallFrom && column.Biome == Biome.Cold && Geology.IsHostRock(block)
+                        && v.y > (z + 1 < size.z ? columns[x + (z + 1) * size.x].Surface : northRow[x]))
+                        block = BlockIds.Ice;
+                    // H4-3: lagos e rios do bioma Frio acima de 60 cobertos por 2 de gelo.
+                    if (block == BlockIds.Air && column.Biome == Biome.Cold && column.HasWater && column.WaterTop > MassifRules.IceAbove
+                        && v.y > column.WaterTop - MassifRules.IceThickness && v.y <= column.WaterTop && v.y > column.Surface)
+                        block = BlockIds.Ice;
                     if (block == BlockIds.Air && column.HasCave && v.y > column.CaveFloor && v.y <= column.CaveFloor + column.CaveHeight)
                         block = Speleothem(v, column, ctx.SeedOffset);
                     if (block == BlockIds.Air && column.HasCave && v.y == column.CaveFloor + 1 && !column.HasCaveWater
@@ -1529,8 +1570,12 @@ namespace Hearth.Voxels
                         if (block == BlockIds.Air && v.y == deep.CaveFloor + 1 && !deep.HasCaveWater && TryMushroom(v.x, v.z, deep, ctx.SeedOffset, out _))
                             block = BlockIds.Mushroom;
                     }
+                    // H4-6: o interior do vulcão (o ninho, os túneis, as poças do chão do ninho).
+                    if (column.Volcano >= VolcanoShape.Cone) block = VolcanoShape.Carve(ctx.Map.Volcano, v, block);
                     if (deepProps && ctx.Map.DeepProps.TryGetValue(v, out ushort prop))
                         block = prop;
+                    if (block == BlockIds.Air && forest && v.y > column.TopHeight)
+                        block = AncientGrove.Generated(ctx.Map, ancient, v, column.Surface, column.Mossy && !column.HasWater, ctx.SeedOffset);
                     if (block == BlockIds.Air && v.y > column.Surface && !column.HasWater)
                     {
                         for (int t = 0; t < trees.Length && block == BlockIds.Air; t++)
@@ -1552,8 +1597,10 @@ namespace Hearth.Voxels
             }
             trees.Dispose();
             bushes.Dispose();
+            ancient.Dispose();
             columns.Dispose();
             ore.Dispose();
+            northRow.Dispose();
             return anyWater;
         }
     }

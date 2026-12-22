@@ -19,6 +19,8 @@ namespace Hearth.Voxels.Mechanics
         LinkedPart,
         /// <summary>H3-1: só uma mesa do prefeito por assentamento.</summary>
         OnePerPlace,
+        /// <summary>H4-6: o altar ígneo só a até 2 blocos de lava.</summary>
+        NeedsLava,
     }
 
     /// <summary>
@@ -386,6 +388,8 @@ namespace Hearth.Voxels.Mechanics
             cells.Dispose();
             // H3-1: uma mesa do prefeito por assentamento.
             if (error == PlaceError.None && kind == PartKind.MayorDesk && Hearth.Village.Cities.DeskTaken(em, anchor)) error = PlaceError.OnePerPlace;
+            // H4-6: o altar ígneo, um por mundo, só a até 2 blocos de lava.
+            if (error == PlaceError.None && kind == PartKind.IgneousAltar) error = Hearth.Village.Altar.CanPlace(em, anchor, orientation);
             return error;
         }
 

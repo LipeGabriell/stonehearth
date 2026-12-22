@@ -83,6 +83,9 @@ namespace Hearth.Voxels
             float richness = 0.60f * Richness(centre, ctx);
             float4 chances = Chances(depth) * richness;
             float2 rare = RareChances(depth) * richness;
+            // H4-3: no maciço gelado, a prata está à flor da terra (de 8 blocos, não de 36).
+            if (FrozenMassif.Inside(centre, ctx.Map))
+                rare.y = math.max(rare.y, 0.07f * richness * Band(depth, MassifRules.ShallowSilver - 4f, MassifRules.ShallowSilver, 80f, 110f));
             float total = math.csum(chances) + math.csum(rare);
             if (total > 0.95f) { chances *= 0.95f / total; rare *= 0.95f / total; }
             float u = random.NextFloat();

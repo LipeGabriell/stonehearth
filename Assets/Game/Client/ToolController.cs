@@ -790,6 +790,7 @@ namespace Hearth.Client
                     PlaceError can = MechanicsApi.CanPlace(Em, PlaceKind, feet, Orientation);
                     ObjectArtRenderSystem.DrawPreview(PlaceKind, feet, Orientation, can == PlaceError.None, StyleInHand);
                     if (can != PlaceError.None) ShowPlacementBounds(feet, false);
+                    if (LavaCursor.Burns(Em, PlaceKind, feet, Orientation)) { LavaCursor.Mark(feet); Message = $"{Capital(PartCatalog.Name(PlaceKind))}: {LavaCursor.WillBurn}"; } // H4-6
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
                         bool placed;
@@ -1042,6 +1043,9 @@ namespace Hearth.Client
         void Pick(Vector2 screen)
         {
             Entity best = VillagerAt(screen);
+            // H4-6: o alvo de um poder do Mago; um clique no dragão abre a ficha dele.
+            if (GameUI.Instance != null && _hasHover && GameUI.Instance.TryMageTarget(Em, _hover.Voxel + _hover.Normal, best)) return;
+            if (GameUI.Instance != null && best == Entity.Null && GameUI.IsDragonUnder(Em, _camera.ScreenPointToRay(screen))) { GameUI.Instance.OpenDragon(); return; }
             if (best == Entity.Null && GameUI.Instance != null)
             {
                 if (_hasHover && VoxelReader.Create(Em).Block(_hover.Voxel) == BlockIds.Ladder)
@@ -1194,6 +1198,16 @@ namespace Hearth.Client
             if (!_hasHover) return null;
             VoxelReader reader = VoxelReader.Create(Em);
             ushort block = reader.Block(_hover.Voxel);
+            if (block == BlockIds.AncientWood || block == BlockIds.AncientLeaves)
+            {
+                // H4-5: uma árvore ancestral: a ordem fica no pé do tronco (derrubar custa Favor; o diário avisa).
+                TerrainContext actx = VoxelWorldBootstrap.TerrainContextOf(Em);
+                int ground = TerrainGenerator.Column(_hover.Voxel.x, _hover.Voxel.z, actx).Surface;
+                int tree = AncientGrove.TreeAt(actx.Map, _hover.Voxel, ground);
+                if (tree < 0) return null;
+                int3 foot = AncientGrove.Foot(actx.Map.AncientTrees[tree]);
+                return reader.Block(foot) == BlockIds.AncientWood ? foot : (int3?)null;
+            }
             if (block != BlockIds.Log && block != BlockIds.OakLeaves && block != BlockIds.PineLeaves && block != BlockIds.Fruit) return null;
             if (!_hover.Voxel.Equals(_treeVoxel))
             {
@@ -1216,7 +1230,7 @@ namespace Hearth.Client
             foreach (int3 v in new[] { _hover.Voxel, _hover.Voxel + new int3(0, 1, 0) })
             {
                 ushort b = reader.Block(v);
-                if (b == BlockIds.BerryBush || b == BlockIds.Mushroom) return v;
+                if (b == BlockIds.BerryBush || b == BlockIds.Mushroom || b == BlockIds.Snowflower) return v;
             }
             return null;
         }
@@ -1529,6 +1543,14 @@ namespace Hearth.Client
                         for (int i = 0; i < orders.Length; i++) known |= orders[i].Voxel.Equals(single.Value);
                         if (!known) orders.Add(new HarvestOrder { Kind = trees ? HarvestKind.Tree : HarvestKind.Bush, Voxel = single.Value });
                         Message = known ? "Já estava marcada." : trees ? "Árvore marcada para corte." : "Marcado para colher.";
+                        // H4-5: a árvore ancestral custa Favor; com o pacto da guarda, quebra o pacto.
+                        if (!known && trees && reader.Block(single.Value) == BlockIds.AncientWood)
+                        {
+                            bool pact = AncientForests.Has(em) && AncientForests.Of(em).PactGuard;
+                            Message = pact ? $"Árvore ancestral: {ForestRules.FellAncient} de Favor e quebra o pacto da guarda ({ForestRules.BreakGuardPact})."
+                                : $"Árvore ancestral marcada: {ForestRules.FellAncient} de Favor.";
+                            ColonyLog.Post(em, Message, MessageKind.Danger, single.Value);
+                        }
                         break;
                     }
                     if (trees)
@@ -1560,7 +1582,7 @@ namespace Hearth.Client
                     {
                         var v = new int3(x, y, z);
                         ushort b = reader.Block(v);
-                        bool hit = b == BlockIds.BerryBush || b == BlockIds.Mushroom || b == BlockIds.Fruit;
+                        bool hit = b == BlockIds.BerryBush || b == BlockIds.Mushroom || b == BlockIds.Fruit || b == BlockIds.Snowflower;
                         if (!hit) continue;
                         HarvestKind kind = HarvestKind.Bush;
                         if (b == BlockIds.Fruit)
@@ -1684,7 +1706,8 @@ namespace Hearth.Client
                     PlanProblem.NotLoaded => " · fora da área carregada",
                     _ => "",
                 };
-                PreviewText = _previewCost.Describe() + reason;
+                PreviewText = _previewCost.Describe() + reason
+                    + (LavaCursor.Burns(Em, spec.Wall, spec.Corner, spec.Corner + new int3(spec.Size.x, spec.WallHeight, spec.Size.y)) ? " · " + LavaCursor.WillBurn : ""); // H4-6
             }
             int shown = 0;
             foreach (int3 p in _previewProblems)

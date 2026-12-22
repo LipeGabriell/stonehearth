@@ -195,6 +195,89 @@ namespace Hearth.Voxels.Construction
         WeaponRack = 132,
         /// <summary>H3-1: a mesa do prefeito (peça do carpinteiro, 2 × 1), a sede da cidade.</summary>
         MayorDesk = 133,
+        // H4-3 · montanhas congeladas.
+        /// <summary>Pele grossa (cabra-montês, lobo-das-neves): o casaco de pele.</summary>
+        ThickPelt = 134,
+        /// <summary>Casaco de pele: tira 2 do nível de frio; não é armadura.</summary>
+        FurCoat = 135,
+        /// <summary>Tenda do tecelão: um grupo a leva; armada, é teto (e fogo com uma tora).</summary>
+        Tent = 136,
+        /// <summary>Gelo cortado: derrete em 3 dias fora do bioma Frio; vai à caixa de gelo.</summary>
+        Ice = 137,
+        /// <summary>Cristal glacial (picareta de ferro): câmara fria, alquimia.</summary>
+        GlacialCrystal = 138,
+        /// <summary>Flor-da-neve: o elixir de calor.</summary>
+        Snowflower = 139,
+        /// <summary>Pele do urso-gigante: o tapete de pele.</summary>
+        GiantBearPelt = 140,
+        /// <summary>Caixa de gelo (peça do carpinteiro): com gelo, a comida perto não estraga.</summary>
+        IceBox = 141,
+        /// <summary>Câmara fria (peça do artesão de pedra): o mesmo, sem gastar nada.</summary>
+        ColdChamber = 142,
+        /// <summary>Elixir de calor: tira 2 do nível de frio, somando com a roupa.</summary>
+        WarmthElixir = 143,
+        /// <summary>Tapete de pele de urso-gigante: beleza de móvel fino.</summary>
+        FurRug = 144,
+        // H4-6 · vulcão, dragão e Mago de Fogo.
+        /// <summary>Obsidiana (picareta de ferro): bloco de construção, ponta de flecha, o altar ígneo.</summary>
+        Obsidian = 145,
+        /// <summary>Enxofre das fumarolas (renasce em 6 dias): o pote incendiário.</summary>
+        Sulfur = 146,
+        /// <summary>Cinza do anel do vulcão: adubo (a próxima colheita do canteiro cresce 25% mais rápido).</summary>
+        Ash = 147,
+        /// <summary>Ferro negro dos túneis de lava (picareta de ferro): o aço negro.</summary>
+        BlackIronOre = 148,
+        /// <summary>Aço negro, da fornalha: ferramentas a 1,5 e a espada de aço negro.</summary>
+        BlackSteelBar = 149,
+        /// <summary>Cristal ígneo (ninho e túneis fundos; não renasce): o altar e o catalisador.</summary>
+        IgneousCrystal = 150,
+        /// <summary>Núcleo ígneo (elemental de fogo, tesouro do dragão): o catalisador.</summary>
+        IgneousCore = 151,
+        /// <summary>Couro de salamandra: o traje de salamandra.</summary>
+        SalamanderHide = 152,
+        /// <summary>Escama do dragão vencido: a armadura de escamas.</summary>
+        DragonScale = 153,
+        /// <summary>Traje de salamandra (no lugar do colete ou do casaco): sem ele, o calor do vulcão fere e atrasa.</summary>
+        SalamanderSuit = 154,
+        /// <summary>Armadura de escamas de dragão: defesa +3; o calor e o sopro pela metade.</summary>
+        ScaleArmor = 155,
+        /// <summary>Flecha de obsidiana: o Arqueiro que as tem ataca com +1 (gasta 1 por ataque em que lutou).</summary>
+        ObsidianArrow = 156,
+        /// <summary>Pote incendiário (munição de catapulta): queima a madeira num raio de 2 e fere quem está ali.</summary>
+        FirePot = 157,
+        /// <summary>Catalisador (bancada de alquimia): faz o altar ígneo.</summary>
+        Catalyst = 158,
+        /// <summary>Poste de oferenda (peça do carpinteiro): um animal amarrado nele, o dragão o leva e a Ira cai 20.</summary>
+        OfferingPost = 159,
+        /// <summary>Altar ígneo (3 × 3, junto à lava): o rito do Mago de Fogo.</summary>
+        IgneousAltar = 160,
+        /// <summary>Crânio do dragão: peça de monumento.</summary>
+        DragonSkull = 161,
+        /// <summary>Picareta de aço negro: trabalha a 1,5.</summary>
+        BlackPickaxe = 162,
+        /// <summary>Machado de aço negro: trabalha a 1,5.</summary>
+        BlackAxe = 163,
+        /// <summary>Espada de aço negro: o Guarda ataca a 5,5.</summary>
+        BlackSword = 164,
+        // H4-5 · floresta ancestral e o Druida: 165 a 174 (depois do vulcão).
+        /// <summary>Tora ancestral: de árvore ancestral derrubada ou de galho caído na floresta.</summary>
+        AncientLog = 165,
+        /// <summary>Seiva de árvore ancestral (sangrada; uma a cada 3 dias por árvore).</summary>
+        Sap = 166,
+        /// <summary>Flor-da-lua, colhida à noite nas clareiras da floresta.</summary>
+        Moonflower = 167,
+        /// <summary>Muda ancestral: presente do espírito; plantada na vila, vira árvore em 20 dias.</summary>
+        AncientSapling = 168,
+        /// <summary>Galhada branca de um cervo-branco morto.</summary>
+        WhiteAntler = 169,
+        /// <summary>O cajado: a ferramenta do Druida (2 toras ancestrais).</summary>
+        DruidStaff = 170,
+        /// <summary>Arco longo do arqueiro: alcance +2 sobre o arco.</summary>
+        Longbow = 171,
+        MoonTea = 172,
+        SapBalm = 173,
+        /// <summary>A pedra de pé do artesão de pedra (o bosque do druida).</summary>
+        StandingStone = 174,
         Kiln = 99,
         Anvil = 98,
         Forge = 97,
@@ -379,9 +462,10 @@ namespace Hearth.Voxels.Construction
     public static class ItemCatalog
     {
         /// <summary>The last item of the enum: move it when an item is added at the end.</summary>
-        public const Item Last = Item.MayorDesk;
+        public const Item Last = Item.StandingStone;
         public const int Count = (int)Last + 1;
         // Slot 1 is reserved for planks in legacy saves.
+        // A numeração é contígua de 0 a Last (as frentes H4-3, H4-6 e H4-5 juntas: 134 a 174).
         public static bool IsDefined(Item item) => (int)item < Count && (int)item != 1;
 
         /// <summary>An item a switch has no case for: reported (tests fail on it), never silent.</summary>
@@ -526,6 +610,47 @@ namespace Hearth.Voxels.Construction
             Item.MilitiaSpear => "Lança de milícia",
             Item.WeaponRack => "Suporte de armas",
             Item.MayorDesk => "Mesa do prefeito",
+            Item.ThickPelt => "Pele grossa",
+            Item.FurCoat => "Casaco de pele",
+            Item.Tent => "Tenda",
+            Item.Ice => "Gelo",
+            Item.GlacialCrystal => "Cristal glacial",
+            Item.Snowflower => "Flor-da-neve",
+            Item.GiantBearPelt => "Pele de urso-gigante",
+            Item.IceBox => "Caixa de gelo",
+            Item.ColdChamber => "Câmara fria",
+            Item.WarmthElixir => "Elixir de calor",
+            Item.FurRug => "Tapete de pele",
+            Item.Obsidian => "Obsidiana",
+            Item.Sulfur => "Enxofre",
+            Item.Ash => "Cinza",
+            Item.BlackIronOre => "Minério de ferro negro",
+            Item.BlackSteelBar => "Barra de aço negro",
+            Item.IgneousCrystal => "Cristal ígneo",
+            Item.IgneousCore => "Núcleo ígneo",
+            Item.SalamanderHide => "Couro de salamandra",
+            Item.DragonScale => "Escama de dragão",
+            Item.SalamanderSuit => "Traje de salamandra",
+            Item.ScaleArmor => "Armadura de escamas",
+            Item.ObsidianArrow => "Flecha de obsidiana",
+            Item.FirePot => "Pote incendiário",
+            Item.Catalyst => "Catalisador",
+            Item.OfferingPost => "Poste de oferenda",
+            Item.IgneousAltar => "Altar ígneo",
+            Item.DragonSkull => "Crânio do dragão",
+            Item.BlackPickaxe => "Picareta de aço negro",
+            Item.BlackAxe => "Machado de aço negro",
+            Item.BlackSword => "Espada de aço negro",
+            Item.AncientLog => "Tora ancestral",
+            Item.Sap => "Seiva",
+            Item.Moonflower => "Flor-da-lua",
+            Item.AncientSapling => "Muda ancestral",
+            Item.WhiteAntler => "Galhada branca",
+            Item.DruidStaff => "Cajado de druida",
+            Item.Longbow => "Arco longo",
+            Item.MoonTea => "Chá da lua",
+            Item.SapBalm => "Bálsamo de seiva",
+            Item.StandingStone => "Pedra de pé",
             _ => Missing(item, "?", "nome"),
         };
 
@@ -616,6 +741,46 @@ namespace Hearth.Voxels.Construction
                 Item.WeaponRack => count == 1 ? "suporte de armas" : "suportes de armas",
                 Item.MayorDesk => count == 1 ? "mesa do prefeito" : "mesas do prefeito",
                 Item.AlchemyBench => count == 1 ? "bancada de alquimia" : "bancadas de alquimia",
+                Item.ThickPelt => count == 1 ? "pele grossa" : "peles grossas",
+                Item.FurCoat => count == 1 ? "casaco de pele" : "casacos de pele",
+                Item.Ice => count == 1 ? "bloco de gelo" : "blocos de gelo",
+                Item.GlacialCrystal => count == 1 ? "cristal glacial" : "cristais glaciais",
+                Item.Snowflower => count == 1 ? "flor-da-neve" : "flores-da-neve",
+                Item.GiantBearPelt => count == 1 ? "pele de urso-gigante" : "peles de urso-gigante",
+                Item.IceBox => count == 1 ? "caixa de gelo" : "caixas de gelo",
+                Item.ColdChamber => count == 1 ? "câmara fria" : "câmaras frias",
+                Item.WarmthElixir => count == 1 ? "elixir de calor" : "elixires de calor",
+                Item.FurRug => count == 1 ? "tapete de pele" : "tapetes de pele",
+                Item.Obsidian => count == 1 ? "obsidiana" : "obsidianas",
+                Item.Sulfur => count == 1 ? "porção de enxofre" : "porções de enxofre",
+                Item.Ash => count == 1 ? "saco de cinza" : "sacos de cinza",
+                Item.BlackIronOre => count == 1 ? "minério de ferro negro" : "minérios de ferro negro",
+                Item.BlackSteelBar => count == 1 ? "barra de aço negro" : "barras de aço negro",
+                Item.IgneousCrystal => count == 1 ? "cristal ígneo" : "cristais ígneos",
+                Item.IgneousCore => count == 1 ? "núcleo ígneo" : "núcleos ígneos",
+                Item.SalamanderHide => count == 1 ? "couro de salamandra" : "couros de salamandra",
+                Item.DragonScale => count == 1 ? "escama de dragão" : "escamas de dragão",
+                Item.SalamanderSuit => count == 1 ? "traje de salamandra" : "trajes de salamandra",
+                Item.ScaleArmor => count == 1 ? "armadura de escamas" : "armaduras de escamas",
+                Item.ObsidianArrow => count == 1 ? "flecha de obsidiana" : "flechas de obsidiana",
+                Item.FirePot => count == 1 ? "pote incendiário" : "potes incendiários",
+                Item.Catalyst => count == 1 ? "catalisador" : "catalisadores",
+                Item.OfferingPost => count == 1 ? "poste de oferenda" : "postes de oferenda",
+                Item.IgneousAltar => count == 1 ? "altar ígneo" : "altares ígneos",
+                Item.DragonSkull => count == 1 ? "crânio do dragão" : "crânios do dragão",
+                Item.BlackPickaxe => count == 1 ? "picareta de aço negro" : "picaretas de aço negro",
+                Item.BlackAxe => count == 1 ? "machado de aço negro" : "machados de aço negro",
+                Item.BlackSword => count == 1 ? "espada de aço negro" : "espadas de aço negro",
+                Item.AncientLog => count == 1 ? "tora ancestral" : "toras ancestrais",
+                Item.Sap => count == 1 ? "porção de seiva" : "porções de seiva",
+                Item.Moonflower => count == 1 ? "flor-da-lua" : "flores-da-lua",
+                Item.AncientSapling => count == 1 ? "muda ancestral" : "mudas ancestrais",
+                Item.WhiteAntler => count == 1 ? "galhada branca" : "galhadas brancas",
+                Item.DruidStaff => count == 1 ? "cajado de druida" : "cajados de druida",
+                Item.Longbow => count == 1 ? "arco longo" : "arcos longos",
+                Item.MoonTea => count == 1 ? "chá da lua" : "doses de chá da lua",
+                Item.SapBalm => count == 1 ? "bálsamo de seiva" : "doses de bálsamo de seiva",
+                Item.StandingStone => count == 1 ? "pedra de pé" : "pedras de pé",
                 _ => PluralName(item, count),
             };
             return $"{count} {noun}";
@@ -762,6 +927,47 @@ namespace Hearth.Voxels.Construction
             Item.MilitiaSpear => new UnityEngine.Color32(150, 112, 72, 255),
             Item.WeaponRack => new UnityEngine.Color32(140, 100, 64, 255),
             Item.MayorDesk => new UnityEngine.Color32(150, 104, 62, 255),
+            Item.ThickPelt => new UnityEngine.Color32(214, 206, 190, 255),
+            Item.FurCoat => new UnityEngine.Color32(176, 140, 104, 255),
+            Item.Tent => new UnityEngine.Color32(214, 196, 160, 255),
+            Item.Ice => new UnityEngine.Color32(196, 228, 242, 255),
+            Item.GlacialCrystal => new UnityEngine.Color32(92, 150, 230, 255),
+            Item.Snowflower => new UnityEngine.Color32(236, 240, 252, 255),
+            Item.GiantBearPelt => new UnityEngine.Color32(232, 226, 214, 255),
+            Item.IceBox => new UnityEngine.Color32(150, 104, 66, 255),
+            Item.ColdChamber => new UnityEngine.Color32(150, 156, 163, 255),
+            Item.WarmthElixir => new UnityEngine.Color32(236, 110, 60, 255),
+            Item.FurRug => new UnityEngine.Color32(232, 226, 214, 255),
+            Item.Obsidian => new UnityEngine.Color32(46, 38, 58, 255),
+            Item.Sulfur => new UnityEngine.Color32(232, 210, 72, 255),
+            Item.Ash => new UnityEngine.Color32(150, 146, 140, 255),
+            Item.BlackIronOre => new UnityEngine.Color32(52, 56, 64, 255),
+            Item.BlackSteelBar => new UnityEngine.Color32(70, 74, 86, 255),
+            Item.IgneousCrystal => new UnityEngine.Color32(255, 140, 70, 255),
+            Item.IgneousCore => new UnityEngine.Color32(255, 96, 40, 255),
+            Item.SalamanderHide => new UnityEngine.Color32(196, 92, 52, 255),
+            Item.DragonScale => new UnityEngine.Color32(150, 44, 40, 255),
+            Item.SalamanderSuit => new UnityEngine.Color32(204, 104, 60, 255),
+            Item.ScaleArmor => new UnityEngine.Color32(170, 54, 46, 255),
+            Item.ObsidianArrow => new UnityEngine.Color32(70, 58, 90, 255),
+            Item.FirePot => new UnityEngine.Color32(214, 110, 50, 255),
+            Item.Catalyst => new UnityEngine.Color32(255, 120, 60, 255),
+            Item.OfferingPost => new UnityEngine.Color32(140, 100, 64, 255),
+            Item.IgneousAltar => new UnityEngine.Color32(60, 46, 70, 255),
+            Item.DragonSkull => new UnityEngine.Color32(222, 212, 190, 255),
+            Item.BlackPickaxe => new UnityEngine.Color32(70, 74, 86, 255),
+            Item.BlackAxe => new UnityEngine.Color32(70, 74, 86, 255),
+            Item.BlackSword => new UnityEngine.Color32(70, 74, 86, 255),
+            Item.AncientLog => new UnityEngine.Color32(110, 82, 58, 255),
+            Item.Sap => new UnityEngine.Color32(214, 170, 74, 255),
+            Item.Moonflower => new UnityEngine.Color32(196, 212, 240, 255),
+            Item.AncientSapling => new UnityEngine.Color32(92, 150, 96, 255),
+            Item.WhiteAntler => new UnityEngine.Color32(236, 232, 222, 255),
+            Item.DruidStaff => new UnityEngine.Color32(124, 96, 62, 255),
+            Item.Longbow => new UnityEngine.Color32(150, 112, 70, 255),
+            Item.MoonTea => new UnityEngine.Color32(170, 190, 230, 255),
+            Item.SapBalm => new UnityEngine.Color32(220, 176, 84, 255),
+            Item.StandingStone => new UnityEngine.Color32(132, 134, 140, 255),
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => new UnityEngine.Color32(120, 128, 140, 255),
             _ => Missing(item, new UnityEngine.Color32(255, 0, 255, 255), "cor"),
         };
@@ -891,6 +1097,50 @@ namespace Hearth.Voxels.Construction
             Item.MilitiaSpear => 12,
             Item.WeaponRack => 25,
             Item.MayorDesk => 60,
+            // H4-3.
+            Item.ThickPelt => 8,
+            Item.FurCoat => 30,
+            Item.Tent => 24,
+            Item.Ice => 2,
+            Item.GlacialCrystal => 24,
+            Item.Snowflower => 4,
+            Item.GiantBearPelt => 40,
+            Item.IceBox => 12,
+            Item.ColdChamber => 60,
+            Item.WarmthElixir => 35,
+            Item.FurRug => 60,
+            // H4-6.
+            Item.Obsidian => 8,
+            Item.Sulfur => 4,
+            Item.Ash => 1,
+            Item.BlackIronOre => 14,
+            Item.BlackSteelBar => 40,
+            Item.IgneousCrystal => 60,
+            Item.IgneousCore => 120,
+            Item.SalamanderHide => 12,
+            Item.DragonScale => 150,
+            Item.SalamanderSuit => 45,
+            Item.ScaleArmor => 400,
+            Item.ObsidianArrow => 2,
+            Item.FirePot => 20,
+            Item.Catalyst => 300,
+            Item.OfferingPost => 10,
+            Item.IgneousAltar => 800,
+            Item.DragonSkull => 1000,
+            Item.BlackPickaxe => 90,
+            Item.BlackAxe => 90,
+            Item.BlackSword => 140,
+            // H4-5: a galhada branca vale 100; a madeira ancestral é o melhor material do jogo.
+            Item.AncientLog => 12,
+            Item.Sap => 15,
+            Item.Moonflower => 8,
+            Item.AncientSapling => 60,
+            Item.WhiteAntler => 100,
+            Item.DruidStaff => 40,
+            Item.Longbow => 45,
+            Item.MoonTea => 30,
+            Item.SapBalm => 55,
+            Item.StandingStone => 20,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => 25,
             _ => Missing(item, 1, "valor"),
         };
@@ -930,7 +1180,10 @@ namespace Hearth.Voxels.Construction
         /// <summary>Furniture carried as one piece (two fit in a wheelbarrow).</summary>
         public static bool IsFurniture(Item item) =>
             item == Item.Bed || item == Item.Table || item == Item.Chair || item == Item.Chest || item == Item.Crate || item == Item.Workbench ||
-            item is >= Item.Strongbox and <= Item.Smelter || item == Item.CrystalLamp || item == Item.Pedestal || item == Item.SilverBell || item == Item.AlchemyBench || item == Item.WeaponRack || item == Item.MayorDesk;
+            item is >= Item.Strongbox and <= Item.Smelter || item == Item.CrystalLamp || item == Item.Pedestal || item == Item.SilverBell || item == Item.AlchemyBench || item == Item.WeaponRack || item == Item.MayorDesk
+            || item == Item.Tent || item == Item.IceBox || item == Item.ColdChamber || item == Item.FurRug
+            || item == Item.OfferingPost || item == Item.IgneousAltar || item == Item.DragonSkull
+            || item == Item.StandingStone;
 
         /// <summary>Ore dug out of the rock, as it comes from the mine.</summary>
         public static readonly Item[] Ores = { Item.Coal, Item.CopperOre, Item.IronOre, Item.GoldOre, Item.TinOre, Item.SilverOre };
@@ -966,6 +1219,32 @@ namespace Hearth.Voxels.Construction
             Item.SilverBar or Item.GoldBar => 4,
             Item.Cart or Item.Harness or Item.Mortar or Item.AlchemyBench => 1,
             Item.MilitiaSpear or Item.WeaponRack or Item.MayorDesk => 1,
+            Item.FurCoat or Item.Tent or Item.IceBox or Item.ColdChamber or Item.FurRug or Item.GiantBearPelt => 1,
+            Item.ThickPelt => 4,
+            Item.Ice or Item.GlacialCrystal => 5,
+            // H4-6.
+            Item.Obsidian => 5,
+            Item.Sulfur => 5,
+            Item.Ash => 5,
+            Item.BlackIronOre => 5,
+            Item.BlackSteelBar => 4,
+            Item.IgneousCrystal => 1,
+            Item.IgneousCore => 1,
+            Item.SalamanderHide => 4,
+            Item.DragonScale => 4,
+            Item.SalamanderSuit => 1,
+            Item.ScaleArmor => 1,
+            Item.ObsidianArrow => 20,
+            Item.FirePot => 2,
+            Item.Catalyst => 1,
+            Item.OfferingPost => 1,
+            Item.IgneousAltar => 1,
+            Item.DragonSkull => 1,
+            Item.BlackPickaxe => 1,
+            Item.BlackAxe => 1,
+            Item.BlackSword => 1,
+            Item.AncientLog => 5,
+            Item.DruidStaff or Item.Longbow or Item.StandingStone or Item.AncientSapling or Item.WhiteAntler => 1,
             _ => 10,
         };
     }
@@ -1053,6 +1332,12 @@ namespace Hearth.Voxels.Construction
                     return true;
                 case BlockIds.Plaster:
                     item = Item.Clay;
+                    return true;
+                case BlockIds.Obsidian: // H4-6: a obsidiana é bloco de construção
+                    item = Item.Obsidian;
+                    return true;
+                case BlockIds.AncientPlanks: // H4-5
+                    item = Item.AncientLog;
                     return true;
                 default:
                     item = default;

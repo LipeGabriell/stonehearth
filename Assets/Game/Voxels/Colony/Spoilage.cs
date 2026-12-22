@@ -22,13 +22,15 @@ namespace Hearth.Village
             Item.RoastFish => 0.06f,
             Item.Stew or Item.ApplePie => 0.05f,
             Item.Bread => 0.04f,
-            // Milk goes off in two days wherever it is (only the ice box, H4-3, will keep it).
+            // Milk goes off in two days wherever it is (only the ice box, H4-3, keeps it).
             Item.Milk => HerdRules.MilkSpoilPerDay,
+            // H4-3: o gelo derrete em 3 dias em estoque comum (no bioma Frio, ou perto da caixa ou da câmara, não).
+            Item.Ice => 1f / ColdStoreRules.IceMeltDays,
             _ => 0f,
         };
 
-        /// <summary>Chests, pots and mice change how fast it goes; milk goes in two days whatever.</summary>
-        static bool KeepsAnywhere(Item item) => item != Item.Milk;
+        /// <summary>Chests, pots and mice change how fast it goes; milk goes in two days whatever, and ice melts.</summary>
+        static bool KeepsAnywhere(Item item) => item != Item.Milk && item != Item.Ice;
 
         /// <summary>How fast food spoils with this many pots in the stockpiles (1 none, 0.5 with ten or more).</summary>
         public static float PotFactor(int pots) => Unity.Mathematics.math.max(0.5f, 1f - 0.05f * pots);
@@ -42,6 +44,10 @@ namespace Hearth.Village
         public static void Day(EntityManager em, float days = 1f)
         {
             var lost = new Dictionary<Item, int>();
+            // H4-3: a caixa de gelo (com gelo) e a câmara fria guardam o que está perto.
+            double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+            var keepers = new List<(Unity.Mathematics.float3 At, float Reach)>();
+            ColdStore.Keepers(em, now, keepers);
             using (var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot)))
             using (var piles = q.ToEntityArray(Allocator.Temp))
             {
@@ -52,7 +58,7 @@ namespace Hearth.Village
                 {
                     if (em.GetComponentData<Stockpile>(p).Protected) continue;
                     int food = 0;
-                    foreach (StockpileSlot s in em.GetBuffer<StockpileSlot>(p)) if (s.Count > 0 && PerDay(s.Item) > 0f) food += s.Count;
+                    foreach (StockpileSlot s in em.GetBuffer<StockpileSlot>(p)) if (s.Count > 0 && PerDay(s.Item) > 0f && s.Item != Item.Ice) food += s.Count;
                     if (food > most) { most = food; mice = p; }
                 }
                 // The potter's pots: food keeps longer, a little more for each pot (at most twice as long).
@@ -62,12 +68,24 @@ namespace Hearth.Village
                 foreach (Entity p in piles)
                 {
                     float factor = (em.GetComponentData<Stockpile>(p).Protected ? ProtectedFactor : p == mice ? MiceFactor : 1f) * kept;
+                    Stockpile pile = em.GetComponentData<Stockpile>(p);
+                    int coldPlace = -1; // o bioma Frio, olhado só se houver gelo na pilha
+                    // H4-3: a pilha com algum bloco ao alcance da caixa com gelo ou da câmara fica toda guardada.
+                    bool keptPile = false;
+                    DynamicBuffer<StockpileSlot> look = em.GetBuffer<StockpileSlot>(p);
+                    for (int i = 0; i < look.Length && keepers.Count > 0 && !keptPile; i++) keptPile = ColdStore.Kept(keepers, pile.SlotCell(i));
                     DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(p);
                     for (int i = 0; i < slots.Length; i++)
                     {
                         StockpileSlot s = slots[i];
                         float rate = PerDay(s.Item);
                         if (s.Count <= 0 || rate <= 0f) continue;
+                        if (keptPile) continue;
+                        if (s.Item == Item.Ice)
+                        {
+                            if (coldPlace < 0) coldPlace = ColdStore.ColdPlace(em, pile.Min) ? 1 : 0;
+                            if (coldPlace == 1) continue;
+                        }
                         s.Spoil += rate * (KeepsAnywhere(s.Item) ? factor : 1f) * days;
                         if (s.Spoil >= 1f)
                         {
@@ -87,6 +105,7 @@ namespace Hearth.Village
                     GroundItem g = em.GetComponentData<GroundItem>(e);
                     float rate = PerDay(g.Item);
                     if (rate <= 0f || g.ReservedBy != Entity.Null) continue;
+                    if (keepers.Count > 0 && ColdStore.Kept(keepers, g.Cell)) continue;
                     g.Spoil += rate * days;
                     if (g.Spoil >= 1f)
                     {
@@ -106,7 +125,7 @@ namespace Hearth.Village
                 text.Append(pair.Value).Append(' ').Append(ItemCatalog.Name(pair.Key).ToLowerInvariant());
                 first = false;
             }
-            text.Append(". Baús guardam a comida por mais tempo.");
+            text.Append(lost.Count == 1 && lost.ContainsKey(Item.Ice) ? ". O gelo derrete fora do frio; a caixa de gelo e a câmara fria o guardam." : ". Baús guardam a comida por mais tempo.");
             ColonyLog.Post(em, text.ToString(), MessageKind.Work);
         }
     }

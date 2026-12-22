@@ -390,7 +390,7 @@ namespace Hearth.Client
         static ThoughtKind StrongestNeed(ulong held)
         {
             foreach (ThoughtKind k in new[] { ThoughtKind.Starving, ThoughtKind.Exhausted, ThoughtKind.Hungry, ThoughtKind.Tired,
-                         ThoughtKind.HasACold, ThoughtKind.ColdOutside, ThoughtKind.Mourning })
+                         ThoughtKind.HasACold, ThoughtKind.Freezing, ThoughtKind.ColdOutside, ThoughtKind.Mourning })
                 if ((held & (1UL << (int)k)) != 0) return k;
             return ThoughtKind.None;
         }
@@ -411,6 +411,7 @@ namespace Hearth.Client
                     row.Add(Gap(Thing(Item.Bed)));
                     break;
                 case ThoughtKind.HasACold:
+                case ThoughtKind.Freezing:
                 case ThoughtKind.ColdOutside:
                     row.Add(PixelScript.Element(PixelScript.Snow, new Color(0.45f, 0.62f, 0.85f), Px));
                     if (need == ThoughtKind.HasACold) row.Add(Gap(PixelScript.Element(PixelScript.Down, Cozy.Terracotta, Px)));
@@ -448,7 +449,7 @@ namespace Hearth.Client
             ThoughtKind.HasAMayor => Cozy.Icon("icons/crown", Cozy.Honey, IconSize),
             ThoughtKind.TimeInNature => Thing(Item.Sapling),
             ThoughtKind.EnjoyingSolitude => Cozy.Icon("icons/person", BalloonInk, IconSize),
-            ThoughtKind.ColdOutside or ThoughtKind.HasACold => PixelScript.Element(PixelScript.Snow, new Color(0.45f, 0.62f, 0.85f), Px),
+            ThoughtKind.ColdOutside or ThoughtKind.Freezing or ThoughtKind.HasACold => PixelScript.Element(PixelScript.Snow, new Color(0.45f, 0.62f, 0.85f), Px),
             ThoughtKind.LovelySquare or ThoughtKind.Festival or ThoughtKind.CozyVillage => Cozy.Icon("icons/flag", Cozy.Berry, IconSize),
             ThoughtKind.Weak => Cozy.Icon("icons/person", Cozy.Terracotta, IconSize),
             _ => PixelScript.Element(PixelScript.Heart, kind == ThoughtKind.Mourning ? Cozy.InkSoft : Cozy.Berry, Px),

@@ -21,6 +21,8 @@ namespace Hearth.Village
         Travelled = 1 << 7,
         Parent = 1 << 8,
         Founder = 1 << 9,
+        /// <summary>H4-6: lutou com o dragão que morreu.</summary>
+        DragonSlayer = 1 << 10,
     }
 
     /// <summary>The numbers of the marks.</summary>
@@ -74,6 +76,7 @@ namespace Hearth.Village
         {
             VillagerMark.Veteran, VillagerMark.Scar, VillagerMark.Freed, VillagerMark.Mourner, VillagerMark.Cured,
             VillagerMark.HungerHardened, VillagerMark.Master, VillagerMark.Travelled, VillagerMark.Parent, VillagerMark.Founder,
+            VillagerMark.DragonSlayer,
         };
 
         public static string Name(VillagerMark mark) => mark switch
@@ -88,6 +91,7 @@ namespace Hearth.Village
             VillagerMark.Travelled => "Viajado",
             VillagerMark.Parent => "Pai ou mãe de família",
             VillagerMark.Founder => "Fundador",
+            VillagerMark.DragonSlayer => "Matador de dragão",
             _ => "",
         };
 
@@ -103,6 +107,7 @@ namespace Hearth.Village
             VillagerMark.Travelled => $"Em viagem, o grupo dele anda {Percent(MarkRules.TravelledSpeed - 1f)}% mais rápido.",
             VillagerMark.Parent => $"Humor +{MarkRules.ParentChildNearby} com um filho no mesmo assentamento.",
             VillagerMark.Founder => $"Humor +{MarkRules.FounderAtHome} morando na cidade que fundou.",
+            VillagerMark.DragonSlayer => $"Recua com {DragonRules.SlayerCourage:0} de Coragem a mais, para sempre.",
             _ => "",
         };
 

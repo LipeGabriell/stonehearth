@@ -136,6 +136,15 @@ namespace Hearth.Village
             {
                 Entity v = pair.Key;
                 if (!CanDirect(EntityManager, v)) continue;
+                if (Druids.Form(EntityManager, v) == DruidForm.Owl)
+                {
+                    // H4-5: a coruja voa até lá, sem caminho.
+                    Druid owl = EntityManager.GetComponentData<Druid>(v);
+                    owl.OwlGoal = VillagerBody.Centre(pair.Value.Feet);
+                    owl.OwlGoing = true;
+                    EntityManager.SetComponentData(v, owl);
+                    continue;
+                }
                 var task = EntityManager.GetComponentData<VillagerTask>(v);
                 string name = EntityManager.GetComponentData<Villager>(v).Name.ToString();
                 if (task.Kind is TaskKind.TendStall or TaskKind.Craft or TaskKind.Sleep or TaskKind.Eat or TaskKind.HelpUp)
@@ -174,8 +183,10 @@ namespace Hearth.Village
             GovernFrame(); // H3-3
             _surfaceReveals = 0;
             _storm = WeatherSystem.IsHeavy(EntityManager);
-            _snowing = WeatherSystem.KindNow(EntityManager) == WeatherKind.Snow;
+            _snowing = WeatherSystem.KindNow(EntityManager) is WeatherKind.Snow or WeatherKind.Blizzard;
             _raining = WeatherSystem.IsRaining(EntityManager);
+            FrostFrame(); // H4-3
+            LavaFrame(); // H4-6
             using (var petQuery = EntityManager.CreateEntityQuery(typeof(Pet))) _anyPets = !petQuery.IsEmpty;
             using (var koQuery = EntityManager.CreateEntityQuery(typeof(KnockedOut))) _anyKnockedOut = !koQuery.IsEmpty;
             using (var awayQuery = EntityManager.CreateEntityQuery(typeof(Away))) _anyAway = !awayQuery.IsEmpty;
@@ -185,6 +196,7 @@ namespace Hearth.Village
             _raid = Defense.RaidersAround(EntityManager);
             _defense = Defense.Rules(EntityManager);
             _bannerOut = Banners.Lost(EntityManager);
+            ForestFrame(); // H4-5
             NavIslands.Update(EntityManager);
             CheerBySquare();
             FindLights();
@@ -278,6 +290,8 @@ namespace Hearth.Village
                     SetStatus(v, "ferido(a) no chão, precisa de tratamento");
                     continue;
                 }
+                // H4-5: sem a ferramenta, no rito, em voo de coruja: nada mais neste quadro.
+                if (_anyForestCare && ForestBody(v)) { FlushWalks(); continue; }
                 Unbury(v);
                 Explore(v);
                 if (canBatch)
@@ -366,6 +380,7 @@ namespace Hearth.Village
             // H4-2: as poções passam com o tempo; o vigor tira o sono (a energia não cai).
             Alchemy.Tick(em, v, _now, ref _w);
             if (Alchemy.Wakeful(em, v)) tiring = 0f;
+            if (body.Sleeping && Alchemy.Active(em, v, Potion.MoonTea)) resting *= ForestRules.MoonTeaRest; // H4-5: o chá da lua
             needs.Energy = body.Sleeping
                 ? math.min(1f, needs.Energy + VillagerRules.SleepPerDay * resting * day)
                 : math.max(0f, needs.Energy - VillagerRules.EnergyPerDay * tiring * day);
@@ -377,11 +392,17 @@ namespace Hearth.Village
             if (infirmary) mend *= Colds.InfirmaryMend;
             // A fever only mends with treatment: untreated, it takes its toll each day.
             if (Colds.HasFever(em, v)) mend = 0f;
+            // H4-6: no quente do vulcão sem traje (e com os pés na lava), a vida não se refaz.
+            if (em.HasComponent<HeatFelt>(v) && em.GetComponentData<HeatFelt>(v).Hot && !Heat.Suited(em, v)) mend = 0f;
+            // H4-5: o bálsamo de seiva devolve a vida inteira em uma hora.
+            if (Alchemy.Active(em, v, Potion.SapBalm)) mend = math.max(mend, 24f / ForestRules.BalmHours);
             needs.Health = suffering
                 ? math.max(0.05f, needs.Health - VillagerRules.HurtPerDay * day)
                 : math.min(1f, needs.Health + mend * day);
             em.SetComponentData(v, needs);
             if (Catch(v, body, day, infirmary)) return; // the fever took them
+            UpdateWarmth(v); // H4-3: o Calor, uma vez por hora de jogo
+            UpdateHeat(v); // H4-6: lava nos pés, calor do vulcão sem traje
             needs = em.GetComponentData<VillagerNeeds>(v);
             if (!em.HasBuffer<Thought>(v)) return;
 
@@ -403,7 +424,10 @@ namespace Hearth.Village
             Thoughts.Set(thoughts, ThoughtKind.FounderAtHome, FounderAtHome(v, villager));
             Thoughts.Set(thoughts, ThoughtKind.Festival, _festival);
             Thoughts.Set(thoughts, ThoughtKind.CozyVillage, _cozyPath);
-            Thoughts.Set(thoughts, ThoughtKind.ColdOutside, _snowing && !Nav.IsSheltered(ref _w, em.GetComponentData<VillagerBody>(v).Feet));
+            // H4-3: "Com frio" e "Gelando" vêm do Calor (o "frio ao relento" saiu).
+            WarmthBand band = em.HasComponent<Warmth>(v) ? Frost.Band(em.GetComponentData<Warmth>(v).Value) : WarmthBand.Fine;
+            Thoughts.Set(thoughts, ThoughtKind.ColdOutside, band == WarmthBand.Chilly);
+            Thoughts.Set(thoughts, ThoughtKind.Freezing, band >= WarmthBand.Freezing);
             Thoughts.Set(thoughts, ThoughtKind.HasACold, em.HasComponent<Illness>(v));
             Thoughts.Set(thoughts, ThoughtKind.HasAFamily, em.HasComponent<Family>(v));
             Thoughts.Set(thoughts, ThoughtKind.LostTheBanner, _bannerOut); // H1-4
@@ -476,7 +500,9 @@ namespace Hearth.Village
             DeepLight caves = DeepLight.For(EntityManager);
             if (caves.InCave(EntityManager, ref _w, EntityManager.GetComponentData<VillagerBody>(v).Feet))
                 dark = caves.InTheDark(EntityManager, ref _w, v) && !Alchemy.SeesInDark(EntityManager, v) ? CaveRules.DarkWork : 1f;
-            float potion = Alchemy.WorkFactor(EntityManager, v, _now); // H4-2: vigor e ressaca
+            float potion = Alchemy.WorkFactor(EntityManager, v, _now) // H4-2: vigor e ressaca
+                * Frost.WorkFactor(EntityManager, v) // H4-3: com frio, 10% mais lento; gelando, 30%
+                * Heat.WorkFactor(EntityManager, v); // H4-6: no quente sem traje, 20% mais lento
             float cold = EntityManager.HasComponent<Illness>(v) && EntityManager.GetComponentData<Illness>(v).Kind == IllnessKind.Cold ? Colds.WorkFactor : 1f;
             float decree = Governance.WorkFactor(EntityManager, v, _now); // H3-3: o cansaço depois do Recrutamento
             return (0.8f + 0.4f * mood) * trait * VillagerTraits.WorkFactor(villager, task.Kind) * villager.Stats.ForTask(task.Kind) * weak * dish * elders * iron * dark * cold * potion * decree;
@@ -597,11 +623,14 @@ namespace Hearth.Village
                 }
                 return false;
             }
-            if (!_raining || body.Sleeping) return false;
-            float chance = 1f - math.pow(1f - math.saturate(Colds.ChancePerHour), day * 24f);
+            // H4-3: gelando, a chance é três vezes maior (e conta mesmo sem chuva: leitura assumida).
+            bool freezing = em.HasComponent<Warmth>(v) && Frost.Band(em.GetComponentData<Warmth>(v).Value) >= WarmthBand.Freezing;
+            if ((!_raining && !freezing) || body.Sleeping) return false;
+            float coldPerHour = Colds.ChancePerHour * (freezing ? FrostRules.FreezingColdChance : 1f);
+            float chance = 1f - math.pow(1f - math.saturate(coldPerHour), day * 24f);
             if (_random.NextFloat() >= chance) return false;
             em.AddComponentData(v, Colds.ColdFor(em.GetComponentData<Villager>(v), _now));
-            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} pegou um resfriado na chuva (melhora em ~2 dias; chá de ervas cura).", MessageKind.Villager, null, v);
+            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} pegou um resfriado {(freezing && !_raining ? "no frio" : "na chuva")} (melhora em ~2 dias; chá de ervas cura).", MessageKind.Villager, null, v);
             return false;
         }
 
@@ -932,7 +961,9 @@ namespace Hearth.Village
                          * (em.GetComponentData<VillagerNeeds>(v).Health < VillagerRules.WeakBelow ? 0.75f : 1f)
                          * (em.HasComponent<MealBuff>(v) ? MealBuff.Factor(em.GetComponentData<MealBuff>(v), BuffKind.Walk, _now) : 1f)
                          * (em.HasComponent<Illness>(v) ? Colds.WalkFactor : 1f)
-                         * Alchemy.WalkFactor(em, v); // H4-2: a pele de pedra pesa
+                         * Alchemy.WalkFactor(em, v) // H4-2: a pele de pedra pesa
+                         * BlizzardPace(v) // H4-3: a nevasca no frio de base
+                         * Druids.WalkFactor(em, v); // H4-5: lobo e cervo correm, o urso é lento
             return new Walk
             {
                 Villager = v, State = state, Body = body, Budget = VillagerRules.WalkSpeed * _dt * pace

@@ -847,7 +847,7 @@ namespace Hearth.Voxels.Construction
         {
             ushort block = BlockAt(voxel);
             if (block == BlockIds.Scaffold || block == BlockIds.OakLeaves || block == BlockIds.PineLeaves
-                || block == BlockIds.Log || block == BlockIds.BerryBush || block == BlockIds.Mushroom) return false;
+                || block == BlockIds.Log || block == BlockIds.BerryBush || block == BlockIds.Mushroom || block == BlockIds.Snowflower) return false;
             if (_digging && _plan.IsCreated && _plan.ContainsKey(voxel)) return false; // dug out from under it later
             if (_rejectedBases.ContainsKey(voxel + new int3(0, 1, 0))) return false;
             if (_plan.IsCreated && _plan.TryGetValue(voxel, out BuildStage stage) && stage != BuildStage.Foundation) return false;

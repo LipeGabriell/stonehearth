@@ -64,6 +64,8 @@ namespace Hearth.Client
             Profession.Tanner => Cozy.Hex(0x7A5638),
             Profession.Engineer => Cozy.Hex(0x70645A),
             Profession.Alchemist => Cozy.Hex(0x5C7896),
+            Profession.FireMage => Cozy.Hex(0xB04028), // H4-6, provisório: a roupa do Mago em vermelho-brasa
+            Profession.Druid => Cozy.Hex(0x547850), // H4-5 (provisório: só a cor da roupa)
             _ => Color.clear,
         };
     }
@@ -202,6 +204,8 @@ namespace Hearth.Client
                 Equipment worn = em.GetComponentData<Equipment>(v);
                 if (worn.Helmet) gear.Head = "villager/hat_helmet";
                 if (worn.Vest) gear.Body = "villager/torso_vest";
+                // H4-3, provisório até a arte própria: o casaco de pele usa o torso do colete.
+                if (worn.Coat) gear.Body = VoxArt.Has("villager/torso_furcoat") ? "villager/torso_furcoat" : "villager/torso_vest";
             }
             return gear;
         }
