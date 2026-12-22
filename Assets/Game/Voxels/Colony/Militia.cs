@@ -67,7 +67,7 @@ namespace Hearth.Village
         public const float PickUpSeconds = 2f, ReturnSeconds = 2f;
         /// <summary>Cada nível de Guarda guardado soma ao ataque, até três níveis.</summary>
         public const float AttackPerLevel = 0.25f;
-        public const int MostLevels = 3;
+        public const int MostLevels = 4; // Ofícios (22/12): o Mestre ganha o quarto degrau
         /// <summary>Experiência de Guarda por segundo batendo num inimigo.</summary>
         public const float PracticePerSecond = 1f;
         /// <summary>Horas convocada até a "Vigília longa" (renovada a cada hora).</summary>
@@ -174,7 +174,7 @@ namespace Hearth.Village
         public static float Reach(MilitiaWeapon w) => w == MilitiaWeapon.Sling ? MilitiaRules.SlingReach : MilitiaRules.SpearReach;
         public static bool Ranged(MilitiaWeapon w) => w == MilitiaWeapon.Sling;
 
-        /// <summary>Degraus de Guarda (0 a 3) para o bônus, pelos cinco níveis (TradeLevels).</summary>
+        /// <summary>Degraus de Guarda (0 a 4) para o bônus, pelos cinco níveis (TradeLevels).</summary>
         public static int Rank(int experience) => math.min(MilitiaRules.MostLevels, TradeLevels.Militia(experience));
 
         public static int GuardExperience(EntityManager em, Entity v)

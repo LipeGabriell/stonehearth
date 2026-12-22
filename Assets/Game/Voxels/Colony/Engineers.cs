@@ -27,11 +27,11 @@ namespace Hearth.Village
     {
         /// <summary>Montagem no lugar: balista 40 s, catapulta 60 s.</summary>
         public const float BallistaSeconds = 40f, CatapultSeconds = 60f;
-        /// <summary>Cada nível tira 10% do tempo de montar, até 30%.</summary>
+        /// <summary>Cada nível tira 10% do tempo de montar, até 40% (o Mestre).</summary>
         public const float SpeedPerLevel = 0.1f;
-        /// <summary>Cada nível de quem montou dá +5% de alcance, até +15%.</summary>
+        /// <summary>Cada nível de quem montou dá +5% de alcance, até +20% (o Mestre).</summary>
         public const float ReachPerLevel = 0.05f;
-        public const int MostLevels = 3;
+        public const int MostLevels = 4; // Ofícios (22/12): o Mestre ganha o quarto degrau
         /// <summary>Desmontar leva metade do tempo de montar.</summary>
         public const float DismantleShare = 0.5f;
         /// <summary>LEITURA ASSUMIDA: montar a lente na balista leva 10 s.</summary>
@@ -41,7 +41,7 @@ namespace Hearth.Village
 
         public const string NeedsEngineer = "precisa de um Engenheiro";
 
-        /// <summary>O degrau de 0 a 3 pelos cinco níveis (TradeLevels): Praticante 1, Experiente 2, Especialista e Mestre 3.</summary>
+        /// <summary>O degrau de 0 a 4 pelos cinco níveis (TradeLevels): um por nível.</summary>
         public static int Rank(int experience) => math.min(MostLevels, TradeLevels.Engineer(experience));
 
         public static float BaseSeconds(PartKind kind) => kind == PartKind.Catapult ? CatapultSeconds : BallistaSeconds;

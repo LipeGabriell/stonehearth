@@ -519,7 +519,8 @@ namespace Hearth.Village
                 * Swamps.WorkFactor(EntityManager, v); // H4-4: enjoado (Miasma 50 a 99), 20% mais lento
             float cold = EntityManager.HasComponent<Illness>(v) && EntityManager.GetComponentData<Illness>(v).Kind == IllnessKind.Cold ? Colds.WorkFactor : 1f;
             float decree = Governance.WorkFactor(EntityManager, v, _now); // H3-3: o cansaço depois do Recrutamento
-            decree *= Pieces.ToolFactor(EntityManager, v, task.Kind); // Ofícios: a ferramenta de qualidade
+            decree *= Pieces.ToolFactor(EntityManager, v, task.Kind) // Ofícios: a ferramenta de qualidade
+                * TradeLevels.WorkFactor(villager.Profession, villager.Experience); // Ofícios (22/12): Especialista e Mestre de quem não fabrica
             return (0.8f + 0.4f * mood) * trait * VillagerTraits.WorkFactor(villager, task.Kind) * villager.Stats.ForTask(task.Kind) * weak * dish * elders * iron * dark * cold * potion * decree;
         }
 

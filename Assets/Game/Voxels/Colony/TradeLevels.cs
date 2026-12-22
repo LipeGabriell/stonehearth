@@ -51,25 +51,33 @@ namespace Hearth.Village
         }
 
         // ------------------------------------------------------------------ benefícios por nível
-        // Um valor por nível, de Aprendiz a Mestre. Onde antes havia degraus, eles seguem até o
-        // último que existia e param ali (nenhum benefício novo inventado).
+        // Um valor por nível, de Aprendiz a Mestre. Decisão do Felipe (22/12): para quem não
+        // fabrica, Especialista e Mestre ganham um e dois degraus a mais do bônus que o ofício já
+        // dá por nível, com o mesmo passo (quem fabrica tem a tabela de qualidade).
 
-        /// <summary>Faixa de qualidade dos móveis (Qualities.Roll, regra de antes, intocada até
-        /// conciliar obra-prima e o título Artesão dedicado): 0 iniciante, 1, 2 no máximo.</summary>
+        /// <summary>Faixa de qualidade dos móveis (Qualities.Roll, a regra de antes, separada da
+        /// qualidade nova por decisão do Felipe): 0 iniciante, 1, 2 no máximo.</summary>
         static readonly int[] FurnitureBand = { 0, 1, 2, 2, 2 };
 
-        /// <summary>Degraus do Engenheiro (montagem −10% e alcance +5% por degrau, até 3). Antes o
-        /// terceiro era o "mestre" assumido de 1 200 de experiência; agora é o Especialista.</summary>
-        static readonly int[] EngineerRank = { 0, 1, 2, 3, 3 };
+        /// <summary>Degraus do Engenheiro (montagem −10% e alcance +5% por degrau).</summary>
+        static readonly int[] EngineerRank = { 0, 1, 2, 3, 4 };
 
-        /// <summary>Degraus de Guarda da milícia (+0,25 de ataque por degrau, até 3), pela experiência de Guarda guardada.</summary>
-        static readonly int[] MilitiaRank = { 0, 1, 2, 3, 3 };
+        /// <summary>Degraus de Guarda da milícia (+0,25 de ataque por degrau), pela experiência de Guarda guardada.</summary>
+        static readonly int[] MilitiaRank = { 0, 1, 2, 3, 4 };
 
-        /// <summary>Manejo de máquina de cerco: recarga +15% por degrau (antes, até a faixa 2).</summary>
-        static readonly int[] HandlingRank = { 0, 1, 2, 2, 2 };
+        /// <summary>Manejo de máquina de cerco: recarga +15% por degrau.</summary>
+        static readonly int[] HandlingRank = { 0, 1, 2, 3, 4 };
 
-        /// <summary>Experiência de arqueiro na balista: +1 de alcance por degrau (antes, até a faixa 2).</summary>
-        static readonly int[] ArcheryRank = { 0, 1, 2, 2, 2 };
+        /// <summary>Experiência de arqueiro na balista: +1 de alcance por degrau.</summary>
+        static readonly int[] ArcheryRank = { 0, 1, 2, 3, 4 };
+
+        /// <summary>Ofício que não fabrica e não tinha bônus por nível: degraus do fator de
+        /// trabalho geral (Especialista +1, Mestre +2 sobre o Experiente).</summary>
+        static readonly int[] WorkRank = { 0, 0, 0, 1, 2 };
+
+        /// <summary>O passo de cada degrau do fator de trabalho geral: o mesmo 10% por degrau que a
+        /// montagem do Engenheiro usa. VALOR DE TESTE.</summary>
+        public const float WorkStep = 0.1f;
 
         static int At(int[] table, int level) => table[math.clamp(level, 0, Count - 1)];
 
@@ -78,6 +86,16 @@ namespace Hearth.Village
         public static int Militia(int experience) => At(MilitiaRank, Of(experience));
         public static int Handling(int experience) => At(HandlingRank, Of(experience));
         public static int Archery(int experience) => At(ArcheryRank, Of(experience));
+
+        /// <summary>Ofícios que fabricam com qualidade (a tabela de qualidade é o benefício deles; o artesão de pedra não, e entra no fator geral) ou que já têm tabela própria
+        /// por nível, ou especiais (Mago de Fogo, Druida): sem o fator de trabalho geral.</summary>
+        public static bool HasOwnLevelBonus(Profession p) => p is Profession.Carpenter or Profession.Smith
+            or Profession.Cook or Profession.Weaver or Profession.Tanner or Profession.Alchemist or Profession.Engineer
+            or Profession.FireMage or Profession.Druid;
+
+        /// <summary>O fator de trabalho geral pelo nível no ofício (1 até o Experiente; 1,1 e 1,2 no Especialista e no Mestre).</summary>
+        public static float WorkFactor(Profession p, int experience) =>
+            HasOwnLevelBonus(p) ? 1f : 1f + WorkStep * At(WorkRank, Of(experience));
 
         // Limiares que já existiam, pelo nome do nível em que caem agora.
         /// <summary>Promoção a ofício avançado (cozinheiro, pastor, cartógrafo, curtidor, arqueiro, engenheiro).</summary>

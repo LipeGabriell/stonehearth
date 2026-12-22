@@ -124,8 +124,8 @@ namespace Hearth.Village
         /// <summary>A peça vira registro (com autoria): acima de comum, ou equipamento e ferramenta.</summary>
         public static bool Notable(Item item, CraftQuality q) => q > CraftQuality.Common || IsGear(item);
 
-        /// <summary>LEITURA ASSUMIDA (pendente): a assinatura do mestre vai na peça épica feita por um Mestre.</summary>
-        public static bool Signs(CraftQuality q, int makerLevel) => q == CraftQuality.Epic && makerLevel >= TradeLevels.Master;
+        /// <summary>Decisão do Felipe (22/12): toda peça Épica é assinada por quem a fez, qualquer que seja o nível.</summary>
+        public static bool Signs(CraftQuality q, int makerLevel) => q == CraftQuality.Epic;
     }
 
     /// <summary>
@@ -144,7 +144,7 @@ namespace Hearth.Village
         public CraftQuality Quality;
         /// <summary>O nível (TradeLevels) de quem fez, na hora.</summary>
         public byte MakerLevel;
-        /// <summary>Assinatura do mestre (épica de um Mestre; sem arte ainda).</summary>
+        /// <summary>Assinada por quem fez (toda épica; sem arte ainda).</summary>
         public byte Signed;
         public Profession MakerTrade;
         /// <summary>Villager.Id de quem fez (0: do mundo).</summary>

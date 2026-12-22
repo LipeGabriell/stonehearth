@@ -188,7 +188,7 @@ Deixaram de ser provisórios: a lavoura (terra A do lote 7, seca quando pede ág
 
 | De onde | O quê | Provisório de hoje |
 | --- | --- | --- |
-| Ofícios lote 1 | Assinatura do mestre na peça épica | Só um campo na peça (`Piece.Signed`), sem marca no modelo |
+| Ofícios lote 1 | Assinatura de quem fez na peça épica (toda épica, 22/12) | Só um campo na peça (`Piece.Signed`), sem marca no modelo |
 | H1-5 predadores | Som do uivo | Não há; só a linha no diário |
 | H2-5 doença | Ícone e pensamento de febre | O balão de resfriado serve para as duas |
 | H1-3 ataque | Depósito em chamas e queimado | O depósito vazio com fumaça de cubos |

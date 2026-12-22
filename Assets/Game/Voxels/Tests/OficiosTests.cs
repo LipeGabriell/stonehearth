@@ -163,15 +163,22 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(Professions.BetterWeapon(Profession.Archer, TradeLevels.ExperiencedAt, out _), "a besta do arqueiro Experiente");
 
             // Degraus que já existiam: nunca baixam e o Mestre fica no melhor de antes.
-            int[] engineer = { 0, 1, 2, 3, 3 };
-            int[] militia = { 0, 1, 2, 3, 3 };
-            int[] handling = { 0, 1, 2, 2, 2 };
+            // Decisão de 22/12: Especialista e Mestre um e dois degraus acima do Experiente.
+            int[] engineer = { 0, 1, 2, 3, 4 };
+            int[] militia = { 0, 1, 2, 3, 4 };
+            int[] handling = { 0, 1, 2, 3, 4 };
+            float[] work = { 1f, 1f, 1f, 1f + TradeLevels.WorkStep, 1f + 2f * TradeLevels.WorkStep };
             for (int level = 0; level < TradeLevels.Count; level++)
             {
                 int xp = TradeLevels.XpAt(level);
                 Assert.AreEqual(engineer[level], EngineerRules.Rank(xp), $"engenheiro {TradeLevels.Name(level)}");
                 Assert.AreEqual(militia[level], Militia.Rank(xp), $"milícia {TradeLevels.Name(level)}");
                 Assert.AreEqual(handling[level], TradeLevels.Handling(xp));
+                Assert.AreEqual(handling[level], TradeLevels.Archery(xp), "o alcance do arqueiro na balista");
+                foreach (Profession p in new[] { Profession.Guard, Profession.Archer, Profession.Knight, Profession.Farmer, Profession.Worker, Profession.Trapper, Profession.Shepherd, Profession.Healer, Profession.Mason })
+                    Assert.AreEqual(work[level], TradeLevels.WorkFactor(p, xp), 1e-6f, $"{Professions.Name(p)} {TradeLevels.Name(level)}: o fator de trabalho geral");
+                foreach (Profession p in new[] { Profession.Carpenter, Profession.Smith, Profession.Cook, Profession.Weaver, Profession.Tanner, Profession.Alchemist, Profession.Engineer })
+                    Assert.AreEqual(1f, TradeLevels.WorkFactor(p, xp), "quem fabrica tem a qualidade, e o engenheiro a tabela dele");
                 Assert.AreEqual(math.min(2, level), TradeLevels.Furniture(level), "os móveis seguem a regra de antes");
             }
             // A receita que pedia a faixa 2 pede Experiente; a que pedia a 1, Praticante.
@@ -462,6 +469,12 @@ namespace Hearth.Voxels.Tests
                 Assert.AreEqual("Iara", after.MakerName.ToString());
                 Assert.AreEqual(TradeLevels.Experienced, after.MakerLevel);
                 StringAssert.Contains("feita por Iara, carpinteiro experiente", Pieces.Describe(after));
+            // Toda épica é assinada por quem a fez, mesmo de um aprendiz (decisão de 22/12).
+            var apprentice = new Hearth.Village.Villager { Id = 502, Profession = Profession.Carpenter, Experience = 0 };
+            apprentice.Name = "Tito";
+            Assert.AreEqual(1, Pieces.Made(apprentice, Item.Bow, CraftQuality.Epic).Signed, "épica de um aprendiz: assinada");
+            Assert.AreEqual(0, Pieces.Made(apprentice, Item.Bow, CraftQuality.Rare).Signed, "rara: sem assinatura");
+            StringAssert.Contains("(assinada)", Pieces.Describe(Pieces.Made(apprentice, Item.Bow, CraftQuality.Epic)));
 
                 // Passa de mão: um machado de ferro épico de uma Mestre vai com quem o usa.
                 var smith = new Hearth.Village.Villager { Id = 501, Profession = Profession.Smith, Experience = TradeLevels.MasterAt };
