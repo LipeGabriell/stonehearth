@@ -3769,6 +3769,7 @@ namespace Hearth.Village
             // H4-6: basalto como rocha; obsidiana, cristal ígneo e enxofre um a um; ferro negro como minério; cinza por bloco.
             BlockIds.Basalt or BlockIds.Crust => BuildCredit.RockPerStone,
             BlockIds.Obsidian or BlockIds.IgneousCrystal or BlockIds.Sulfur or BlockIds.Ash => 1,
+            BlockIds.Peat => 1, // H4-4: um bloco de turfa, uma turfa
             BlockIds.BlackIron => 4,
             _ => BlockIds.IsOre(block) ? 4 : BuildCredit.BlocksPerResource,
         };
@@ -3799,6 +3800,9 @@ namespace Hearth.Village
             BlockIds.Log or BlockIds.Planks or BlockIds.RoofTiles or BlockIds.DarkWood => Item.Log,
             BlockIds.AncientPlanks => Item.AncientLog, // H4-5: o bloco construído volta a ser tora ancestral
             BlockIds.RuneStone => Item.Stone,
+            // H4-4: a turfa; a madeira do salgueiro, tora; o passadiço desfeito, tora.
+            BlockIds.Peat => Item.Peat,
+            BlockIds.WillowWood or BlockIds.Boardwalk => Item.Log,
             _ => null,
         };
 

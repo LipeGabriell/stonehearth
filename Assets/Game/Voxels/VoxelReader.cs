@@ -31,11 +31,15 @@ namespace Hearth.Voxels
             [Unity.Collections.LowLevel.Unsafe.NativeDisableContainerSafetyRestriction] public NativeHashMap<int3, LavaCell> Lava;
             /// <summary>H4-6: o muro de chamas (quem é barrado, os orcs, não atravessa).</summary>
             [Unity.Collections.LowLevel.Unsafe.NativeDisableContainerSafetyRestriction] public NativeHashSet<int3> FireWall;
+            /// <summary>H4-4: a água (a poça do pântano atrasa o passo); sem ela, o job lê 0.</summary>
+            [Unity.Collections.LowLevel.Unsafe.NativeDisableContainerSafetyRestriction] public BufferLookup<WaterCell> WaterCells;
+            public byte HasWater;
 
             public VoxelReader Open() => new VoxelReader
             {
                 _config = Config, _loaded = Loaded, _blocks = Blocks, _objects = Objects,
-                _passable = Passable, _barriers = Barriers, Barred = Barred, Roads = Roads, _jobCells = Cells, _inJob = 1, _lava = Lava, _fireWall = FireWall
+                _passable = Passable, _barriers = Barriers, Barred = Barred, Roads = Roads, _jobCells = Cells, _inJob = 1, _lava = Lava, _fireWall = FireWall,
+                _jobWater = WaterCells, _hasJobWater = HasWater,
             };
         }
 
@@ -44,6 +48,17 @@ namespace Hearth.Voxels
             Config = _config, Loaded = _loaded, Blocks = _blocks, Objects = _objects,
             Passable = _passable, Barriers = _barriers, Barred = Barred, Roads = Roads, Cells = cells, Lava = _lava, FireWall = _fireWall
         };
+
+        /// <summary>H4-4: o mesmo, com a água (o passo na poça).</summary>
+        public JobView ForJobs(BufferLookup<VoxelCell> cells, BufferLookup<WaterCell> water)
+        {
+            JobView view = ForJobs(cells);
+            view.WaterCells = water;
+            view.HasWater = 1;
+            return view;
+        }
+        [Unity.Collections.LowLevel.Unsafe.NativeDisableContainerSafetyRestriction] BufferLookup<WaterCell> _jobWater;
+        byte _hasJobWater;
         [Unity.Collections.LowLevel.Unsafe.NativeDisableContainerSafetyRestriction] NativeHashMap<int3, LavaCell> _lava;
         [Unity.Collections.LowLevel.Unsafe.NativeDisableContainerSafetyRestriction] NativeHashSet<int3> _fireWall;
 
@@ -161,6 +176,12 @@ namespace Hearth.Voxels
         /// <summary>How much water stands in a loaded voxel (0 if none, unloaded or the subchunk has no water layer).</summary>
         public byte Water(int3 voxel)
         {
+            if (_inJob != 0)
+            {
+                if (_hasJobWater == 0 || !Locate(voxel, out Entity e, out int i) || !_jobWater.HasBuffer(e)) return 0;
+                DynamicBuffer<WaterCell> w = _jobWater[e];
+                return i < w.Length ? w[i].Amount : (byte)0;
+            }
             if (!Locate(voxel, out Entity entity, out int index) || !_em.Exists(entity) || !_em.HasBuffer<WaterCell>(entity)) return 0;
             DynamicBuffer<WaterCell> water = _em.GetBuffer<WaterCell>(entity, true);
             return index < water.Length ? water[index].Amount : (byte)0;

@@ -46,6 +46,8 @@ $Cases = switch ($Grupo) {
         'MassifGenerationTests'
         # H4-6: o vulcão gerado.
         'VolcanoGenerationTests'
+        # H4-4: o pântano gerado.
+        'SwampGenerationTests'
     }
     'h2' {
         'TownTests'
@@ -129,6 +131,8 @@ $Cases = switch ($Grupo) {
         'AncientForestTests'
         # H3-3: postura, caminhos e governo (tributo, feira, treino, decreto, assembleia, contratos, Conselho, reforma, save).
         'GovernmentTests'
+        # H4-4: pântano corrompido (lama, passadiço, resina, mancha, marcos, Miasma, podridão, criaturas, bruxa, receitas, save).
+        'SwampTests'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'

@@ -72,6 +72,12 @@ namespace Hearth.Village
 
         /// <summary>Estrada para a carroça: os blocos que aceleram aldeão e o tabuleiro de ponte.</summary>
         public static bool IsRoad(ushort floor) => floor == BlockIds.BridgeDeck || NavCore.FloorFactor(floor) <= NavCore.FastestFloor;
+
+        /// <summary>H4-4: o passadiço mais longo marcado de uma vez.</summary>
+        public const int BoardwalkSpan = 64;
+
+        /// <summary>H4-4: chão em que a carroça atola (a lama do pântano, corrompida ou não).</summary>
+        public static bool Bogs(ushort floor) => floor == BlockIds.Mud || floor == BlockIds.CorruptMud;
     }
 
     /// <summary>

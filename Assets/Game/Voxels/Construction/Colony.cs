@@ -278,6 +278,33 @@ namespace Hearth.Voxels.Construction
         SapBalm = 173,
         /// <summary>A pedra de pé do artesão de pedra (o bosque do druida).</summary>
         StandingStone = 174,
+        // H4-4 · pântano corrompido: 175 a 189.
+        /// <summary>Turfa (sob a lama): 2 valem 1 carvão nas receitas.</summary>
+        Peat = 175,
+        /// <summary>Resina de salgueiro-do-brejo sangrado: passadiço, incenso.</summary>
+        Resin = 176,
+        /// <summary>Flor-do-brejo, da beira d'água: o antídoto.</summary>
+        SwampFlower = 177,
+        /// <summary>Fungo tóxico, do chão da mancha: o veneno de lâmina.</summary>
+        ToxicFungus = 178,
+        /// <summary>Erva-de-bruxa, da mancha perto da água: o tônico de sangue.</summary>
+        WitchWeed = 179,
+        /// <summary>Essência de criatura corrompida: tônico de sangue; pagamento à bruxa.</summary>
+        Essence = 180,
+        /// <summary>Couro escamado (lagarto-do-brejo): o colete de escamas.</summary>
+        ScaledHide = 181,
+        /// <summary>Seda de aranha gigante: 2 sedas = 1 pano no tear.</summary>
+        Silk = 182,
+        /// <summary>Máscara de ervas (tecelão): Miasma pela metade; gasta-se em 3 dias na mancha.</summary>
+        HerbMask = 183,
+        /// <summary>Colete de escamas (curtidor): armadura +1,25 e Miasma 25% mais lento.</summary>
+        ScaleVest = 184,
+        /// <summary>Marco de contenção (pedreiro): a mancha não avança a menos de 12 dele.</summary>
+        ContainmentMarker = 185,
+        Antidote = 186,
+        RepellentIncense = 187,
+        BladePoison = 188,
+        BloodTonic = 189,
         Kiln = 99,
         Anvil = 98,
         Forge = 97,
@@ -462,7 +489,7 @@ namespace Hearth.Voxels.Construction
     public static class ItemCatalog
     {
         /// <summary>The last item of the enum: move it when an item is added at the end.</summary>
-        public const Item Last = Item.StandingStone;
+        public const Item Last = Item.BloodTonic;
         public const int Count = (int)Last + 1;
         // Slot 1 is reserved for planks in legacy saves.
         // A numeração é contígua de 0 a Last (as frentes H4-3, H4-6 e H4-5 juntas: 134 a 174).
@@ -651,6 +678,21 @@ namespace Hearth.Voxels.Construction
             Item.MoonTea => "Chá da lua",
             Item.SapBalm => "Bálsamo de seiva",
             Item.StandingStone => "Pedra de pé",
+            Item.Peat => "Turfa",
+            Item.Resin => "Resina",
+            Item.SwampFlower => "Flor-do-brejo",
+            Item.ToxicFungus => "Fungo tóxico",
+            Item.WitchWeed => "Erva-de-bruxa",
+            Item.Essence => "Essência",
+            Item.ScaledHide => "Couro escamado",
+            Item.Silk => "Seda",
+            Item.HerbMask => "Máscara de ervas",
+            Item.ScaleVest => "Colete de escamas",
+            Item.ContainmentMarker => "Marco de contenção",
+            Item.Antidote => "Antídoto",
+            Item.RepellentIncense => "Incenso repelente",
+            Item.BladePoison => "Veneno de lâmina",
+            Item.BloodTonic => "Tônico de sangue",
             _ => Missing(item, "?", "nome"),
         };
 
@@ -781,6 +823,18 @@ namespace Hearth.Voxels.Construction
                 Item.MoonTea => count == 1 ? "chá da lua" : "doses de chá da lua",
                 Item.SapBalm => count == 1 ? "bálsamo de seiva" : "doses de bálsamo de seiva",
                 Item.StandingStone => count == 1 ? "pedra de pé" : "pedras de pé",
+                Item.Peat => count == 1 ? "turfa" : "turfas",
+                Item.SwampFlower => count == 1 ? "flor-do-brejo" : "flores-do-brejo",
+                Item.ToxicFungus => count == 1 ? "fungo tóxico" : "fungos tóxicos",
+                Item.WitchWeed => count == 1 ? "erva-de-bruxa" : "ervas-de-bruxa",
+                Item.ScaledHide => count == 1 ? "couro escamado" : "couros escamados",
+                Item.HerbMask => count == 1 ? "máscara de ervas" : "máscaras de ervas",
+                Item.ScaleVest => count == 1 ? "colete de escamas" : "coletes de escamas",
+                Item.ContainmentMarker => count == 1 ? "marco de contenção" : "marcos de contenção",
+                Item.Antidote => count == 1 ? "antídoto" : "doses de antídoto",
+                Item.RepellentIncense => count == 1 ? "incenso repelente" : "doses de incenso repelente",
+                Item.BladePoison => count == 1 ? "veneno de lâmina" : "doses de veneno de lâmina",
+                Item.BloodTonic => count == 1 ? "tônico de sangue" : "doses de tônico de sangue",
                 _ => PluralName(item, count),
             };
             return $"{count} {noun}";
@@ -968,6 +1022,21 @@ namespace Hearth.Voxels.Construction
             Item.MoonTea => new UnityEngine.Color32(170, 190, 230, 255),
             Item.SapBalm => new UnityEngine.Color32(220, 176, 84, 255),
             Item.StandingStone => new UnityEngine.Color32(132, 134, 140, 255),
+            Item.Peat => new UnityEngine.Color32(70, 52, 38, 255),
+            Item.Resin => new UnityEngine.Color32(196, 140, 60, 255),
+            Item.SwampFlower => new UnityEngine.Color32(238, 214, 116, 255),
+            Item.ToxicFungus => new UnityEngine.Color32(150, 196, 82, 255),
+            Item.WitchWeed => new UnityEngine.Color32(146, 92, 170, 255),
+            Item.Essence => new UnityEngine.Color32(110, 60, 140, 255),
+            Item.ScaledHide => new UnityEngine.Color32(110, 130, 96, 255),
+            Item.Silk => new UnityEngine.Color32(236, 236, 228, 255),
+            Item.HerbMask => new UnityEngine.Color32(130, 160, 110, 255),
+            Item.ScaleVest => new UnityEngine.Color32(96, 120, 88, 255),
+            Item.ContainmentMarker => new UnityEngine.Color32(176, 172, 164, 255),
+            Item.Antidote => new UnityEngine.Color32(200, 220, 120, 255),
+            Item.RepellentIncense => new UnityEngine.Color32(190, 160, 120, 255),
+            Item.BladePoison => new UnityEngine.Color32(120, 170, 70, 255),
+            Item.BloodTonic => new UnityEngine.Color32(170, 50, 60, 255),
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => new UnityEngine.Color32(120, 128, 140, 255),
             _ => Missing(item, new UnityEngine.Color32(255, 0, 255, 255), "cor"),
         };
@@ -1141,6 +1210,21 @@ namespace Hearth.Voxels.Construction
             Item.MoonTea => 30,
             Item.SapBalm => 55,
             Item.StandingStone => 20,
+            Item.Peat => 2,
+            Item.Resin => 6,
+            Item.SwampFlower => 6,
+            Item.ToxicFungus => 10,
+            Item.WitchWeed => 12,
+            Item.Essence => 15,
+            Item.ScaledHide => 6,
+            Item.Silk => 4,
+            Item.HerbMask => 10,
+            Item.ScaleVest => 30,
+            Item.ContainmentMarker => 40,
+            Item.Antidote => 25,
+            Item.RepellentIncense => 15,
+            Item.BladePoison => 20,
+            Item.BloodTonic => 35,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => 25,
             _ => Missing(item, 1, "valor"),
         };
@@ -1183,7 +1267,7 @@ namespace Hearth.Voxels.Construction
             item is >= Item.Strongbox and <= Item.Smelter || item == Item.CrystalLamp || item == Item.Pedestal || item == Item.SilverBell || item == Item.AlchemyBench || item == Item.WeaponRack || item == Item.MayorDesk
             || item == Item.Tent || item == Item.IceBox || item == Item.ColdChamber || item == Item.FurRug
             || item == Item.OfferingPost || item == Item.IgneousAltar || item == Item.DragonSkull
-            || item == Item.StandingStone;
+            || item == Item.StandingStone || item == Item.ContainmentMarker;
 
         /// <summary>Ore dug out of the rock, as it comes from the mine.</summary>
         public static readonly Item[] Ores = { Item.Coal, Item.CopperOre, Item.IronOre, Item.GoldOre, Item.TinOre, Item.SilverOre };
@@ -1245,6 +1329,7 @@ namespace Hearth.Voxels.Construction
             Item.BlackSword => 1,
             Item.AncientLog => 5,
             Item.DruidStaff or Item.Longbow or Item.StandingStone or Item.AncientSapling or Item.WhiteAntler => 1,
+            Item.ContainmentMarker or Item.ScaleVest => 1,
             _ => 10,
         };
     }
@@ -1308,6 +1393,7 @@ namespace Hearth.Voxels.Construction
                 case BlockIds.Ladder:
                 case BlockIds.BridgeDeck:
                 case BlockIds.BridgePile:
+                case BlockIds.Boardwalk: // H4-4: o passadiço (e 1 resina a cada 3 blocos, cobrada à parte)
                     item = Item.Log;
                     return true;
                 case BlockIds.StoneBrick:
@@ -1352,6 +1438,7 @@ namespace Hearth.Voxels.Construction
         {
             BlockIds.BridgeDeck => Hearth.Voxels.Construction.BridgeCost.DeckPerLog,
             BlockIds.BridgePile => Hearth.Voxels.Construction.BridgeCost.PileBlocks,
+            BlockIds.Boardwalk => Hearth.Voxels.Construction.BridgeCost.BoardwalkPerUnit,
             _ => BuildCredit.BlocksPerResource,
         };
     }
@@ -1362,5 +1449,7 @@ namespace Hearth.Voxels.Construction
         public const int DeckPerLog = 2;
         /// <summary>Blocos de estaca que uma tora faz (uma estaca do tabuleiro até o fundo).</summary>
         public const int PileBlocks = 4;
+        /// <summary>H4-4: o passadiço gasta 1 tora e 1 resina a cada tantos blocos.</summary>
+        public const int BoardwalkPerUnit = 3;
     }
 }

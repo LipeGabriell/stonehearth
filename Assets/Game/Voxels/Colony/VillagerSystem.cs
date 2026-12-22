@@ -989,7 +989,8 @@ namespace Hearth.Village
                 float3 delta = target - body.Position;
                 float dist = math.length(delta);
                 // Quicker on a road, slower in sand: the floor under the step being taken.
-                float floor = NavCore.FloorFactor(reader.Block(cell - new int3(0, 1, 0)));
+                ushort ground = reader.Block(cell - new int3(0, 1, 0));
+                float floor = NavCore.FloorFactor(ground) * NavCore.CellFactor(ref reader, cell, ground); // H4-4: água da poça, teia
                 if (dist * floor <= budget)
                 {
                     body.Position = target;
@@ -1039,7 +1040,7 @@ namespace Hearth.Village
             int resumeStep = _stepKind;
             Step(-4);
             VoxelReader.JobView view = count >= MinParallelWalkers
-                ? _w.ForJobs(GetBufferLookup<VoxelCell>(true))
+                ? _w.ForJobs(GetBufferLookup<VoxelCell>(true), GetBufferLookup<WaterCell>(true))
                 : default;
             // A simulation without the mechanics system has no object containers to pass to a job.
             if (view.Objects.IsCreated && view.Passable.IsCreated)

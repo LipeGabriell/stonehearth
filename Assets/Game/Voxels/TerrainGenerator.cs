@@ -67,6 +67,10 @@ namespace Hearth.Voxels
         public int ConeFrom;
         /// <summary>H4-5: chão de musgo (dentro da floresta ancestral).</summary>
         public bool Mossy;
+        /// <summary>H4-4: o pântano nesta coluna (SwampGround: lama, poça ou ilhota), a turfa sob a lama, e a mancha.</summary>
+        public byte Swamp;
+        public byte Peat;
+        public bool Blight;
 
         public bool HasDeep => DeepHeight > 0;
         public bool HasDeepWater => HasDeep && DeepWaterTop > DeepFloor;
@@ -232,8 +236,8 @@ namespace Hearth.Voxels
     public static class TerrainGenerator
     {
         /// <summary>21: the world plan (BASE-4) for the three sizes of 1 536 to 3 072 blocks; test
-        /// worlds (any other width) come out as under 20. 23: a floresta ancestral (H4-5). 24: o maciço gelado (H4-3), o vulcão (H4-6) e a floresta juntos.</summary>
-        public const int CurrentVersion = 24;
+        /// worlds (any other width) come out as under 20. 23: a floresta ancestral (H4-5). 24: o maciço gelado (H4-3), o vulcão (H4-6) e a floresta juntos. 25: o pântano corrompido (H4-4).</summary>
+        public const int CurrentVersion = 25;
 
         /// <summary>Only the current generator: worlds saved by an older one are not kept (the
         /// game is not out yet; a world is made again).</summary>
@@ -1363,6 +1367,17 @@ namespace Hearth.Voxels
                 : humidity < 0.38f && temperature > 0.45f ? Biome.Desert
                 : Biome.Temperate;
 
+            // H4-4: o pântano (lama, poças de 1 de fundo, ilhotas) e a mancha em volta do coração.
+            byte swamp = 0, peat = 0;
+            bool blight = false;
+            if (ctx.Map.Swamp.Exists)
+            {
+                if (volcano == 0 && boulder == 0)
+                    swamp = Swamp.Ground(ctx.Map.Swamp, p, seedOffset, humidity, !ctx.Map.HasPlan, ref surface, ref waterTop, out peat);
+                if (swamp != 0) { beach = false; bank = false; }
+                blight = Swamp.Blighted(ctx.Map.Swamp, p + 0.5f);
+            }
+
             const bool mountains = true;
             int rockyFrom = MountainRockFrom;
             // H4-1: a camada profunda, só no relevo natural.
@@ -1375,6 +1390,9 @@ namespace Hearth.Voxels
                 Volcano = volcano,
                 ConeFrom = volcano >= VolcanoShape.Cone ? ctx.Map.Volcano.BaseY - 8 : int.MaxValue,
                 Mossy = biome == Biome.Temperate && AncientGrove.Mossy(ctx.Map, p, seedOffset),
+                Swamp = swamp,
+                Peat = peat,
+                Blight = blight,
                 DeepFloor = deepFloor,
                 DeepHeight = deepHeight,
                 DeepWaterTop = deepHeight > 0 ? math.min(deepWater, deepFloor + deepHeight - 1) : int.MinValue,
@@ -1447,6 +1465,8 @@ namespace Hearth.Voxels
             // H4-6: o cone de basalto com faixas de cinza; o anel de terra de cinza em volta.
             if (column.Volcano >= VolcanoShape.Cone) return VolcanoShape.ConeBlock(column.Surface);
             if (column.Volcano == VolcanoShape.Ring && !column.HasWater) return BlockIds.Ash;
+            // H4-4: lama, o fundo das poças e as ilhotas do pântano (corrompidos na mancha).
+            if (column.Swamp != SwampGround.None) return Swamp.Top(column);
             if (column.Boulder)
                 return BlockIds.Stone;
             if (column.HasWater)
@@ -1457,14 +1477,17 @@ namespace Hearth.Voxels
                 return BlockIds.Snow; // a mountain's peak, whatever the climate below
             if (column.Rocky)
                 return column.Biome == Biome.Cold ? BlockIds.Snow : Rock(column.Surface, column);
+            ushort top;
             switch (column.Biome)
             {
                 case Biome.Desert: return column.Patch ? BlockIds.SandDark : BlockIds.Sand;
                 // Snow only on high ground (see Rocky above), so cold lowlands do not look speckled.
-                case Biome.Cold: return BlockIds.ColdGrass;
+                case Biome.Cold: top = BlockIds.ColdGrass; break;
                 // Lusher by the rivers (generator 17); moss in the ancient forest (H4-5).
-                default: return column.Mossy ? BlockIds.Moss : column.Patch || column.Riparian > 150 ? BlockIds.GrassDark : BlockIds.Grass;
+                default: top = column.Mossy ? BlockIds.Moss : column.Patch || column.Riparian > 150 ? BlockIds.GrassDark : BlockIds.Grass; break;
             }
+            // H4-4: a mancha mata a grama (relva morta).
+            return column.Blight ? Swamp.Wither(top) : top;
         }
 
         public static ushort BlockAt(int y, in TerrainColumn column, int minY)
@@ -1478,6 +1501,8 @@ namespace Hearth.Voxels
             if (y == column.Surface) return TopBlock(column);
             if (column.Volcano >= VolcanoShape.Cone && y >= column.ConeFrom) return VolcanoShape.ConeBlock(y); // H4-6: o corpo do cone
             if (column.Boulder && y > column.Surface - 3) return BlockIds.Stone;
+            // H4-4: a turfa sob a lama (1 a 3 de espessura).
+            if (column.Swamp != SwampGround.None && column.Swamp != SwampGround.Islet && y >= column.Surface - column.Peat) return BlockIds.Peat;
             if (!column.Rocky && y >= column.Surface - SoilDepth)
                 return column.Biome == Biome.Desert ? BlockIds.Sand : column.Clay ? BlockIds.Clay : BlockIds.Dirt;
             return Rock(y, column);
@@ -1522,6 +1547,13 @@ namespace Hearth.Voxels
                 AncientGrove.Collect(ctx.Map, origin, origin + size - 1, ancient);
             bool forest = ctx.Map.Forest.Exists && math.distancesq((float2)(origin.xz + size.xz / 2), ctx.Map.Forest.Centre)
                           <= (ctx.Map.Forest.Radius + size.x) * (ctx.Map.Forest.Radius + size.x);
+            // H4-4: o pântano perto (salgueiros, coração, raízes, palafita, plantas) e a mancha (folhas que caem).
+            SwampSite swampSite = ctx.Map.Swamp;
+            float swampReach = swampSite.Radius + SwampRules.EdgeWobble + SwampRules.BlightBeyond + size.x;
+            bool swampNear = swampSite.Exists && math.distancesq((float2)(origin.xz + size.xz / 2), swampSite.Centre) <= swampReach * swampReach;
+            var willows = new NativeList<int4>(8, Allocator.Temp);
+            if (swampNear && origin.y + size.y > lowest && origin.y <= highest + 16)
+                Swamp.CollectWillows(swampSite, ctx, origin.xz, origin.xz + size.xz - 1, willows);
 
             // Ore veins, wherever this subchunk holds rock.
             var ore = new NativeArray<ushort>(cells.Length, Allocator.Temp);
@@ -1576,10 +1608,21 @@ namespace Hearth.Voxels
                         block = prop;
                     if (block == BlockIds.Air && forest && v.y > column.TopHeight)
                         block = AncientGrove.Generated(ctx.Map, ancient, v, column.Surface, column.Mossy && !column.HasWater, ctx.SeedOffset);
+                    // H4-4: o coração, as raízes, a palafita, os salgueiros e as plantas do pântano.
+                    if (block == BlockIds.Air && swampNear && v.y > column.TopHeight)
+                    {
+                        block = Swamp.StructureBlock(swampSite, v);
+                        for (int k = 0; k < willows.Length && block == BlockIds.Air; k++)
+                            block = Swamp.WillowBlock(willows[k], v, column.Blight);
+                        if (block == BlockIds.Air && v.y == column.Surface + 1)
+                            block = Swamp.PlantAt(swampSite, column, v.xz, ctx.SeedOffset);
+                    }
                     if (block == BlockIds.Air && v.y > column.Surface && !column.HasWater)
                     {
                         for (int t = 0; t < trees.Length && block == BlockIds.Air; t++)
                             block = Flora.TreeBlock(trees[t], v);
+                        // H4-4: na mancha as árvores perdem as folhas (fica o tronco nu).
+                        if (column.Blight && (block == BlockIds.OakLeaves || block == BlockIds.PineLeaves)) block = BlockIds.Air;
                         for (int b = 0; b < bushes.Length && block == BlockIds.Air; b++)
                             if (bushes[b].Equals(v)) block = BlockIds.BerryBush;
                         if (block == BlockIds.Air && v.y <= column.Surface + rock)
@@ -1598,6 +1641,7 @@ namespace Hearth.Voxels
             trees.Dispose();
             bushes.Dispose();
             ancient.Dispose();
+            willows.Dispose();
             columns.Dispose();
             ore.Dispose();
             northRow.Dispose();

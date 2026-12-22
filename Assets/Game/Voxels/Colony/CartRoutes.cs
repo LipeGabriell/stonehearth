@@ -245,6 +245,8 @@ namespace Hearth.Village
             int h = math.abs(from.y - to.y);
             if (math.csum(math.abs(from.xz - to.xz)) != 1 || h > 2) return CartNone;
             if (!StandableOnFoot(to, toColumn)) return CartNone;
+            // H4-4: a carroça não entra na lama (nem na poça sobre ela); sobre o passadiço, entra.
+            if (CartRules.Bogs(BlockOf(to - new int3(0, 1, 0), toColumn))) return CartNone;
             int3 low = from.y < to.y ? from : to;
             TerrainColumn lowColumn = from.y < to.y ? fromColumn : toColumn;
             for (int k = 0; k < h; k++)

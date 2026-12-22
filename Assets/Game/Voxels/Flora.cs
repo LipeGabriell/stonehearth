@@ -200,6 +200,8 @@ namespace Hearth.Voxels
             // H4-5: nada cresce nas clareiras da floresta ancestral nem encostado numa árvore ancestral.
             if (r.Grows && ancient && (AncientGrove.Clearing(ctx.Map, fp, ctx.SeedOffset) || AncientGrove.Crowds(ctx.Map, fp, 3f)))
                 r.Grows = false;
+            // H4-4: no pântano crescem os salgueiros-do-brejo, não as árvores comuns.
+            if (r.Grows && ctx.Map.Swamp.Exists && Swamp.InSwamp(ctx.Map.Swamp, fp, ctx.SeedOffset)) r.Grows = false;
             return r;
         }
 

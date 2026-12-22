@@ -81,6 +81,8 @@ namespace Hearth.Client
         Bridge,
         /// <summary>H3-1: a zona Lote: a planta escolhida no cursor, numa cidade; R gira.</summary>
         CityLot,
+        /// <summary>H4-4: clique no começo e no fim: um passadiço sobre a lama e as poças do pântano.</summary>
+        Boardwalk,
     }
 
     /// <summary>
@@ -235,6 +237,7 @@ namespace Hearth.Client
             Tool.Road => "Arraste no chão para abrir uma estrada de cascalho (1 pedra por bloco). Anda-se mais rápido nela.",
             Tool.Ramp => "Clique no pé do desnível e depois no topo.",
             Tool.Bridge => "Clique numa margem e depois na outra.",
+            Tool.Boardwalk => "Clique no começo e depois no fim do passadiço.",
             Tool.AimEngine => "Clique no chão, dentro do alcance, para marcar o alvo da catapulta.",
             Tool.PlantTree => "Clique no chão para marcar onde plantar uma muda (um fazendeiro experiente planta).",
             Tool.Blueprint => "Clique no chão para construir a planta. R gira.",
@@ -314,7 +317,7 @@ namespace Hearth.Client
             if ((!typing && k.escapeKey.wasPressedThisFrame) || (m.rightButton.wasReleasedThisFrame && !CameraRig.RightDragEnded && !GameUI.PointerOverUI))
             {
                 // A wall being drawn ends first (the tool stays in hand for the next one).
-                if ((Current == Tool.Wall || Current == Tool.Ramp || Current == Tool.Bridge) && _wallStart.HasValue) _wallStart = null;
+                if ((Current == Tool.Wall || Current == Tool.Ramp || Current == Tool.Bridge || Current == Tool.Boardwalk) && _wallStart.HasValue) _wallStart = null;
                 else if (Current != Tool.Select) SetTool(Tool.Select);
                 else ColonyRenderSystem.Selected = Entity.Null;
             }
@@ -515,6 +518,7 @@ namespace Hearth.Client
                 }
                 case Tool.Ramp:
                 case Tool.Bridge:
+                case Tool.Boardwalk:
                 {
                     if (_hover.Normal.y != 1) return;
                     RoadWorkTool(m, feet, overUi);
@@ -2011,13 +2015,15 @@ namespace Hearth.Client
             if (!_wallStart.HasValue)
             {
                 DrawRect(feet - new int3(0, 1, 0), feet - new int3(0, 1, 0));
-                Message = Current == Tool.Ramp ? "Clique no pé do desnível." : "Clique numa margem.";
+                Message = Current == Tool.Ramp ? "Clique no pé do desnível." : Current == Tool.Boardwalk ? "Clique no começo do passadiço." : "Clique numa margem.";
                 if (m.leftButton.wasPressedThisFrame && !overUi) _wallStart = feet;
                 return;
             }
             int3 a = _wallStart.Value;
-            bool ramp = Current == Tool.Ramp;
-            bool ok = ramp ? travel.PlanRamp(a, feet, _workCells, out string why) : travel.PlanBridge(a, feet, _workCells, out why);
+            bool ramp = Current == Tool.Ramp, boardwalk = Current == Tool.Boardwalk;
+            bool ok = ramp ? travel.PlanRamp(a, feet, _workCells, out string why)
+                : boardwalk ? travel.PlanBoardwalk(a, feet, _workCells, out why) // H4-4
+                : travel.PlanBridge(a, feet, _workCells, out why);
             foreach (PlannedVoxel v in _workCells)
                 Cubes.Draw(Matrix4x4.TRS(new Vector3(v.Voxel.x + 0.5f, v.Voxel.y + 0.5f, v.Voxel.z + 0.5f), Quaternion.identity, Vector3.one * 1.03f),
                     v.Block == BlockIds.Air ? new Color(0.9f, 0.4f, 0.3f, 0.35f) : new Color(0.9f, 0.75f, 0.4f, 0.5f), false);
@@ -2028,9 +2034,9 @@ namespace Hearth.Client
             if (!m.leftButton.wasPressedThisFrame || overUi) return;
             if (!ok) { Sounds.Ui("error", 0.45f); return; }
             History.Begin(Em);
-            bool marked = RoadWorks.Mark(Em, ramp ? RoadWorkKind.Ramp : RoadWorkKind.Bridge, a, feet, _workCells, travel.StandNear(a), out _, out string fail);
+            bool marked = RoadWorks.Mark(Em, ramp ? RoadWorkKind.Ramp : boardwalk ? RoadWorkKind.Boardwalk : RoadWorkKind.Bridge, a, feet, _workCells, travel.StandNear(a), out _, out string fail);
             History.End(Em);
-            Message = marked ? (ramp ? "Rampa marcada." : "Ponte marcada.") : "Não dá: " + fail;
+            Message = marked ? (ramp ? "Rampa marcada." : boardwalk ? "Passadiço marcado." : "Ponte marcada.") : "Não dá: " + fail;
             Sounds.Ui(marked ? "confirm" : "error", 0.45f);
             _wallStart = null;
         }

@@ -389,6 +389,7 @@ namespace Hearth.Client
             Add("estrada", "Estrada", "icons/estrada", Tool.Road, "Arraste: chão de cascalho");
             Add("rampa", "Rampa", "icons/estrada", Tool.Ramp, "Clique no pé e no topo do desnível");
             Add("ponte", "Ponte", "icons/estrada", Tool.Bridge, "Clique numa margem e na outra");
+            Add("passadico", "Passadiço", "icons/estrada", Tool.Boardwalk, "Clique no começo e no fim: tábuas sobre a lama e as poças"); // H4-4
             Add("escada", "Escada de mão", "icons/escada", Tool.Ladder, "Clique na parede ou no barranco", null, KeyBindings.Label(GameAction.Ladder));
             list.Add(null);
             Add("blocos", "Blocos", "icons/bloco", Tool.Blocks, "Cliques marcam blocos; Ctrl+Z desfaz; Enter manda");
