@@ -29,13 +29,23 @@ namespace Hearth.Voxels.Tests
             readonly MechanicsSystem _mechanics;
             readonly LavaFireSystem _fire;
             public readonly DragonSystem Dragon;
+            readonly ConstructionSystem _construction;
+            readonly StockSystem _stock;
+            /// <summary>Com villagers: o VillagerSystem decide (o recuo do intimidado).</summary>
+            public readonly VillagerSystem Villagers;
             public static readonly int3 Nest = new int3(40, Floor, 28);
 
-            public Den(string name, float dt = Dt)
+            public Den(string name, float dt = Dt, bool villagers = false)
             {
                 World = new Unity.Entities.World(name);
                 World.CreateSystem<BlockRegistrySystem>();
                 _streaming = World.CreateSystem<SubchunkStreamingSystem>();
+                if (villagers)
+                {
+                    _construction = World.CreateSystemManaged<ConstructionSystem>();
+                    _stock = World.CreateSystemManaged<StockSystem>();
+                    Villagers = World.CreateSystemManaged<VillagerSystem>();
+                }
                 _edit = World.CreateSystem<VoxelEditSystem>();
                 _water = World.CreateSystem<WaterSimulationSystem>();
                 _lava = World.CreateSystem<LavaSimulationSystem>();
@@ -68,6 +78,7 @@ namespace Hearth.Voxels.Tests
                 for (int y = Floor - 1; y <= 95; y++)
                     VoxelWorldBootstrap.RequestWater(Em, new int3(x, y, z), 0);
                 Tick();
+                if (villagers) StockpileOps.Create(Em, new int3(17, Floor, 17), new int2(4, 3));
                 SetDay(1, 8f);
                 Hearth.Village.Dragon.SetSite(Em, new float2(40f, 28f), 200f, Nest, 3);
                 Em.AddComponentData(colony, new ColonyBanner { Cell = (int3)math.floor(Town) });
@@ -90,6 +101,12 @@ namespace Hearth.Voxels.Tests
                 for (int i = 0; i < times; i++)
                 {
                     _streaming.Update(World.Unmanaged);
+                    if (Villagers != null)
+                    {
+                        _construction.Update();
+                        _stock.Update();
+                        Villagers.Update();
+                    }
                     _edit.Update(World.Unmanaged);
                     _water.Update(World.Unmanaged);
                     _lava.Update(World.Unmanaged);
@@ -486,6 +503,9 @@ namespace Hearth.Voxels.Tests
             den.Tick();
             Entity walled = den.Villager(new int3(34, Floor, 24));
             Entity open = den.Villager(new int3(30, Floor, 20));
+            // Um orc no chão ao alcance: as asas empurram qualquer unidade, pela mesma regra.
+            Entity orc = em.CreateEntity(typeof(Raider));
+            em.SetComponentData(orc, new Raider { Kind = RaiderKind.Raider, State = RaiderState.Approach, Position = VillagerBody.Centre(new int3(26, Floor, 24)), Health = 10f, MaxHealth = 10f });
             den.Furious(DragonState.Grounded, new float3(30.5f, Floor, 24.5f));
             DragonData d = den.D;
             d.GroundedUntil = den.Now;
@@ -500,6 +520,9 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(30, o.x, "empurrado para longe dele");
             Assert.AreEqual(20 - DragonFuryRules.WingPushCells, o.z, "4 passos no aberto");
             Assert.IsTrue(em.HasComponent<DragonShoved>(open), "larga o que fazia");
+            int3 r = (int3)math.floor(em.GetComponentData<Raider>(orc).Position + new float3(0f, 0.01f, 0f));
+            Assert.AreEqual(new int3(26 - DragonFuryRules.WingPushCells, Floor, 24), r, "o orc também, para longe dele");
+            Assert.IsFalse(em.GetComponentData<Raider>(orc).HasPath, "e refaz o caminho");
         }
 
         // ------------------------------------------------------------------ (10) a intimidação
@@ -535,6 +558,49 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(em.HasComponent<DragonDread>(guard), "a intimidação acabou no prazo");
             for (int i = 0; i < 8; i++) { den.Heal(guard); den.Tick(); }
             Assert.Less(den.D.Health, health, "e ele volta a bater");
+        }
+
+        /// <summary>O intimidado, com o VillagerSystem decidindo: larga a luta, se afasta do dragão
+        /// enquanto dura e, passado o prazo, não recua mais e volta a bater nele.</summary>
+        [Test]
+        public void TheFrightenedGuard_BacksAwayFromTheDragon_AndFightsAgainAfterTheDread()
+        {
+            using var den = new Den("Recuo", villagers: true);
+            EntityManager em = den.Em;
+            var lair = new float3(20.5f, Floor, 24.5f);
+            Entity guard = den.Villager(new int3(23, Floor, 24), Profession.Guard);
+            den.Furious(DragonState.Grounded, lair);
+            DragonFury.ForcedPick = DragonSpecial.Roar;
+            den.UntilPreparing(DragonSpecial.Roar);
+            for (int i = 0; i < 40 && !em.HasComponent<DragonDread>(guard); i++) { den.Heal(guard); den.Tick(); }
+            Assert.IsTrue(em.HasComponent<DragonDread>(guard), "intimidado");
+            double until = em.GetComponentData<DragonDread>(guard).Until;
+            float far = 0f;
+            bool backing = false;
+            while (den.Now + Dt < until)
+            {
+                den.Heal(guard);
+                den.Tick();
+                far = math.max(far, math.distance(em.GetComponentData<VillagerBody>(guard).Position.xz, lair.xz));
+                backing |= em.GetComponentData<VillagerStatus>(guard).Text.ToString().Contains("dragão");
+            }
+            Assert.IsTrue(backing, "recua do dragão (o estado diz)");
+            Assert.Greater(far, 10f, $"se afastou dele ({far:0.0} blocos)");
+            // Passado o prazo: não recua mais; posto de novo junto dele (uma ordem), bate.
+            for (int i = 0; i < 4; i++) { den.Heal(guard); den.Tick(); }
+            Assert.IsFalse(em.HasComponent<DragonDread>(guard), "a intimidação acabou");
+            float health = den.D.Health;
+            bool hit = false;
+            for (int i = 0; i < 40 && !hit; i++)
+            {
+                den.Heal(guard);
+                den.Place(guard, new int3(22, Floor, 24));
+                em.SetComponentData(guard, new PathState());
+                den.Tick();
+                hit = den.D.Health < health;
+                Assert.IsFalse(em.GetComponentData<VillagerStatus>(guard).Text.ToString().Contains("recuando do dragão"), "não recua mais");
+            }
+            Assert.IsTrue(hit, "volta a bater no dragão");
         }
 
         // ------------------------------------------------------------------ (11) o sopro mais frequente
@@ -664,6 +730,7 @@ namespace Hearth.Voxels.Tests
             int specials = 0;
             DragonSpecial last = DragonSpecial.None;
             var clock = new System.Diagnostics.Stopwatch();
+            var top = new System.Collections.Generic.List<(double ms, int frame, string what)>();
             for (int f = 0; f < frames; f++)
             {
                 // Ninguém cai (o custo é o da fúria com gente, não o de um campo vazio).
@@ -674,16 +741,25 @@ namespace Hearth.Voxels.Tests
                 den.TickDragon();
                 double ms = clock.Elapsed.TotalMilliseconds;
                 den.Advance(frame);
-                if (f >= 60) { total += ms; worst = math.max(worst, ms); }
                 DragonSpecial s = den.F.Special;
+                if (f >= 60)
+                {
+                    total += ms;
+                    worst = math.max(worst, ms);
+                    top.Add((ms, f, $"{last}->{s}"));
+                }
                 if (s != DragonSpecial.None && s != last) specials++;
                 last = s;
             }
             double average = total / (frames - 60);
-            UnityEngine.Debug.Log($"[Fúria] {people.Count} aldeões, {cells} células de rastro, {specials} especiais em {frames / 60} s: média {average:0.000} ms por quadro, pior quadro {worst:0.00} ms");
+            top.Sort((a, b) => b.ms.CompareTo(a.ms));
+            var worstFrames = new System.Text.StringBuilder();
+            for (int i = 0; i < 5 && i < top.Count; i++) worstFrames.Append($" {top[i].ms:0.00} ms (quadro {top[i].frame}, {top[i].what});");
+            UnityEngine.Debug.Log($"[Fúria] {people.Count} aldeões, {cells} células de rastro, {specials} especiais em {frames / 60} s: média {average:0.000} ms por quadro, pior quadro {worst:0.00} ms. Os piores:{worstFrames}");
             Assert.AreEqual(DragonState.Raiding, den.D.State, "o ataque continuou");
             Assert.Greater(specials, 3, "os especiais se sucederam");
             Assert.Less(average, 0.5, "a fúria não passa de 0,5 ms por quadro em média");
+            Assert.Less(worst, 3.0, "nenhum quadro passa de 3 ms");
         }
     }
 }

@@ -136,6 +136,8 @@ namespace Hearth.Village
             t.Add(new DragonTreasure { Item = Item.IgneousCrystal, Count = DragonRules.TreasureCrystals });
             t.Add(new DragonTreasure { Item = Item.IgneousCore, Count = DragonRules.TreasureCores });
             if (!em.HasBuffer<DragonFighter>(colony)) em.AddBuffer<DragonFighter>(colony);
+            // Um dragão novo no ninho (o errante de H4-7 que fica com ele) começa sem a fúria do outro.
+            DragonFury.Reset(em);
         }
 
         /// <summary>O próximo voo: o meio-dia do próximo quarto dia (com Ira 90 ou mais, o do dia seguinte).</summary>

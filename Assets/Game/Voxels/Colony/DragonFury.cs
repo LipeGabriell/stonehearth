@@ -141,6 +141,14 @@ namespace Hearth.Village
             else em.AddComponentData(colony, f);
         }
 
+        /// <summary>Sem especial, sem recargas, sem áreas marcadas (o rastro aceso apaga no prazo dele).</summary>
+        public static void Reset(EntityManager em)
+        {
+            Entity colony = Colony.Ensure(em);
+            if (em.HasComponent<DragonFuryState>(colony)) em.SetComponentData(colony, default(DragonFuryState));
+            ClearMarks(em);
+        }
+
         public static bool Preparing(EntityManager em) => Get(em).Special != DragonSpecial.None;
 
         public static bool Dreaded(EntityManager em, Entity v, double now) =>
@@ -585,9 +593,60 @@ namespace Hearth.Village
                 if (!em.HasComponent<DragonShoved>(p.Entity)) em.AddComponent<DragonShoved>(p.Entity);
                 moved++;
             }
+            // As outras unidades no chão ao alcance (orcs, bichos selvagens, criaturas do vulcão): a
+            // mesma regra de passos; o caminho delas é refeito.
+            using (var q = em.CreateEntityQuery(typeof(Raider)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in all)
+                {
+                    Raider r = em.GetComponentData<Raider>(e);
+                    if (!Pushed(ref w, r.Position, at, now, ref steps, goals, out float3 to)) continue;
+                    r.Position = to;
+                    r.HasPath = false;
+                    r.Moving = false;
+                    r.RepathAt = 0;
+                    em.SetComponentData(e, r);
+                    moved++;
+                }
+            using (var q = em.CreateEntityQuery(typeof(WildAnimal)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in all)
+                {
+                    WildAnimal a = em.GetComponentData<WildAnimal>(e);
+                    if (!Pushed(ref w, a.Position, at, now, ref steps, goals, out float3 to)) continue;
+                    a.Position = to;
+                    a.Moving = false;
+                    em.SetComponentData(e, a);
+                    moved++;
+                }
+            using (var q = em.CreateEntityQuery(typeof(VolcanoCreature)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in all)
+                {
+                    VolcanoCreature c = em.GetComponentData<VolcanoCreature>(e);
+                    if (!Pushed(ref w, c.Position, at, now, ref steps, goals, out float3 to)) continue;
+                    c.Position = to;
+                    c.Moving = false;
+                    em.SetComponentData(e, c);
+                    moved++;
+                }
             steps.Dispose();
             goals.Dispose();
             return moved;
+        }
+
+        /// <summary>Quem não é aldeão: ao alcance das asas, para onde o empurrão o leva (false se não sai do lugar).</summary>
+        static bool Pushed(ref VoxelReader w, float3 position, float3 at, double now, ref NativeList<NavStep> steps, NativeArray<int3> goals, out float3 to)
+        {
+            to = position;
+            if (!Within(position, at, DragonFuryRules.WingReach, DragonFuryRules.WingHeight)) return false;
+            int3 feet = (int3)math.floor(position + new float3(0f, 0.01f, 0f));
+            float a = (math.hash(new int3(feet.x, feet.z, (int)now)) % 628u) / 100f;
+            float2 dir = math.normalizesafe(position.xz - at.xz, new float2(math.sin(a), math.cos(a)));
+            int3 end = Shove(ref w, feet, dir, DragonFuryRules.WingPushCells, ref steps, goals);
+            if (end.Equals(feet)) return false;
+            to = VillagerBody.Centre(end);
+            return true;
         }
 
         /// <summary>Até tantos passos no sentido do empurrão (só os que andam para a frente, no nível ou descendo).</summary>
