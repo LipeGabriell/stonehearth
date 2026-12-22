@@ -743,8 +743,9 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(2, Pieces.Count(em, orcs, Item.MilitiaSpear));
             Assert.AreEqual(0, Pieces.Reconcile(em), "nada sem unidade");
             // Recuperado: o lutador pega o saque do depósito e as peças voltam com ele, com a autoria.
-            Entity fighter = hall.Villager(new int3(30, Floor, 24), Profession.Guard);
-            Assert.IsTrue(CampAssaults.TakePile(em, fighter));
+            // Cada lutador leva uma carga (a lança vai uma por mão).
+            foreach (int x in new[] { 30, 32 })
+                Assert.IsTrue(CampAssaults.TakePile(em, hall.Villager(new int3(x, Floor, 24), Profession.Guard)));
             Assert.AreEqual(2, Pieces.Count(em, village, Item.MilitiaSpear), "voltaram para a vila");
             Assert.AreEqual(0, Pieces.Count(em, orcs, Item.MilitiaSpear));
             foreach (Piece p in Pieces.Of(em, village)) Assert.AreEqual("Iara", p.MakerName.ToString());
