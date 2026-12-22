@@ -236,6 +236,7 @@ namespace Hearth.Village
             }
             Nav.Expansions = 0;
             if (_moveOrders.Count > 0) ApplyMoveOrders();
+            if (_packOrders.Count > 0) ApplyPackOrders(); // lacunas M-003 a M-005
             FindContagious(villagers);
             CheckWatch(villagers);
             if (_recheck)

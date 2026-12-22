@@ -1,0 +1,246 @@
+using System.Collections.Generic;
+using Hearth.Voxels;
+using Hearth.Voxels.Construction;
+using Unity.Entities;
+using Unity.Mathematics;
+
+namespace Hearth.Village
+{
+    /// <summary>Para onde vai o que um membro busca no estoque antes de partir.</summary>
+    public enum PackInto : byte
+    {
+        /// <summary>Na mão (as toras da escada, BASE-2).</summary>
+        Hands,
+        /// <summary>No farnel (as provisões da expedição, H2-6).</summary>
+        Lunch,
+        /// <summary>A tenda do grupo a pé (H4-3).</summary>
+        Tent,
+        /// <summary>As toras da tenda (o fogo dela, H4-3).</summary>
+        TentLogs,
+    }
+
+    /// <summary>Por que uma busca está parada (0: não está).</summary>
+    public enum PackBlock : byte { None, Missing, NoWay }
+
+    /// <summary>
+    /// Lacunas M-003, M-004 e M-005 ("tudo é físico"): o que um membro de um grupo a pé ainda tem
+    /// de buscar no estoque antes de pegar a estrada. Fica no grupo; quem busca anda até a pilha,
+    /// tira de lá e leva. Enquanto houver, o grupo não sai do lugar de partida. O que está na
+    /// lista conta como reservado: outro grupo não parte contando com ele.
+    /// </summary>
+    [InternalBufferCapacity(0)]
+    public struct TravelPack : IBufferElementData
+    {
+        public Entity Member;
+        public Item Item;
+        public int Count;
+        public PackInto Into;
+        /// <summary>Por que está parada, e desde quando (o grupo desiste depois de PackRules.GiveUpSeconds).</summary>
+        public PackBlock Blocked;
+        public double BlockedSince;
+    }
+
+    /// <summary>Uma busca no save (o membro pelo número de morador).</summary>
+    [System.Serializable]
+    public class PackSave
+    {
+        public int villager, item, count, into, blocked;
+        public double blockedSince;
+    }
+
+    public static class PackRules
+    {
+        /// <summary>Uma busca parada (sem o item no estoque, sem caminho até ele) por tanto tempo de jogo
+        /// faz o grupo desistir de partir, com o motivo no diário: duas horas do jogo.</summary>
+        public const double GiveUpSeconds = WorldTime.DayLength / 12.0;
+    }
+
+    public static class TravelPacks
+    {
+        /// <summary>Quanto de um item as listas de todos os grupos ainda vão buscar (o que está reservado).</summary>
+        public static int Pending(EntityManager em, Item item)
+        {
+            int n = 0;
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<TravelPack>());
+            using var all = q.ToEntityArray(Unity.Collections.Allocator.Temp);
+            foreach (Entity g in all)
+                foreach (TravelPack p in em.GetBuffer<TravelPack>(g, true))
+                    if (p.Item == item) n += p.Count;
+            return n;
+        }
+
+        /// <summary>O que o estoque da vila tem de um item fora do que os grupos já vão buscar.</summary>
+        public static int Free(EntityManager em, Item item) => math.max(0, Trade.Count(em, item) - Pending(em, item));
+
+        public static void Add(EntityManager em, Entity group, Entity member, Item item, int count, PackInto into)
+        {
+            if (count <= 0 || !em.Exists(group)) return;
+            DynamicBuffer<TravelPack> list = em.HasBuffer<TravelPack>(group) ? em.GetBuffer<TravelPack>(group) : em.AddBuffer<TravelPack>(group);
+            list.Add(new TravelPack { Member = member, Item = item, Count = count, Into = into });
+        }
+
+        /// <summary>Ainda tem o que buscar antes de partir.</summary>
+        public static bool Packing(EntityManager em, Entity group, Entity member)
+        {
+            if (!em.Exists(group) || !em.HasBuffer<TravelPack>(group)) return false;
+            foreach (TravelPack p in em.GetBuffer<TravelPack>(group, true)) if (p.Member == member) return true;
+            return false;
+        }
+
+        /// <summary>A próxima busca de um membro: farnel e tenda antes, o que vai na mão por último
+        /// (buscar outra coisa com a mão cheia a largaria).</summary>
+        public static bool Next(EntityManager em, Entity group, Entity member, out int index, out TravelPack pack)
+        {
+            index = -1;
+            pack = default;
+            if (!em.Exists(group) || !em.HasBuffer<TravelPack>(group)) return false;
+            DynamicBuffer<TravelPack> list = em.GetBuffer<TravelPack>(group, true);
+            for (int i = 0; i < list.Length; i++)
+            {
+                if (list[i].Member != member) continue;
+                if (index < 0 || (list[index].Into == PackInto.Hands && list[i].Into != PackInto.Hands)
+                    || (list[index].Into == PackInto.TentLogs && list[i].Into == PackInto.Tent))
+                    index = i;
+            }
+            if (index < 0) return false;
+            pack = list[index];
+            return true;
+        }
+
+        public static void Set(EntityManager em, Entity group, int index, in TravelPack pack)
+        {
+            DynamicBuffer<TravelPack> list = em.GetBuffer<TravelPack>(group);
+            if (index >= 0 && index < list.Length) list[index] = pack;
+        }
+
+        /// <summary>
+        /// Um membro trouxe <paramref name="count"/> do item da busca <paramref name="index"/>: vai para
+        /// onde ela manda (a mão já tem o que veio da pilha; o farnel e a tenda tiram da mão).
+        /// </summary>
+        public static void Took(EntityManager em, Entity group, Entity member, int index, int count)
+        {
+            DynamicBuffer<TravelPack> list = em.GetBuffer<TravelPack>(group);
+            if (index < 0 || index >= list.Length || count <= 0) return;
+            TravelPack p = list[index];
+            switch (p.Into)
+            {
+                case PackInto.Lunch:
+                {
+                    // O farnel é de uma comida só: o que vem depois conta junto, com o nome da primeira.
+                    Lunch had = em.HasComponent<Lunch>(member) ? em.GetComponentData<Lunch>(member) : default;
+                    bool keep = had.Count > 0;
+                    var lunch = new Lunch { Food = keep ? had.Food : p.Item, Count = (byte)math.min(byte.MaxValue, (keep ? had.Count : 0) + count) };
+                    if (em.HasComponent<Lunch>(member)) em.SetComponentData(member, lunch);
+                    else em.AddComponentData(member, lunch);
+                    Empty(em, member, p.Item, count);
+                    break;
+                }
+                case PackInto.Tent:
+                    if (!em.HasComponent<TravelTent>(group)) em.AddComponentData(group, new TravelTent());
+                    Empty(em, member, p.Item, count);
+                    break;
+                case PackInto.TentLogs:
+                {
+                    TravelTent tent = em.HasComponent<TravelTent>(group) ? em.GetComponentData<TravelTent>(group) : default;
+                    tent.Logs += count;
+                    if (em.HasComponent<TravelTent>(group)) em.SetComponentData(group, tent);
+                    else em.AddComponentData(group, tent);
+                    Empty(em, member, p.Item, count);
+                    break;
+                }
+            }
+            list = em.GetBuffer<TravelPack>(group);
+            p.Count -= count;
+            p.Blocked = PackBlock.None;
+            p.BlockedSince = 0;
+            if (p.Count <= 0) list.RemoveAt(index);
+            else list[index] = p;
+        }
+
+        /// <summary>Tira da mão o que foi para o farnel ou para a tenda.</summary>
+        static void Empty(EntityManager em, Entity member, Item item, int count)
+        {
+            Carrying c = em.GetComponentData<Carrying>(member);
+            if (c.Item != item) return;
+            c.Count = math.max(0, c.Count - count);
+            if (c.Count == 0) c = new Carrying();
+            em.SetComponentData(member, c);
+        }
+
+        /// <summary>Tira a busca (o que era opcional e acabou, ou quem saiu do grupo).</summary>
+        public static void Drop(EntityManager em, Entity group, int index)
+        {
+            if (!em.HasBuffer<TravelPack>(group)) return;
+            DynamicBuffer<TravelPack> list = em.GetBuffer<TravelPack>(group);
+            if (index >= 0 && index < list.Length) list.RemoveAt(index);
+        }
+
+        /// <summary>Tira as buscas de quem não está mais de pé no grupo (morto, caído).</summary>
+        public static void Forget(EntityManager em, Entity group)
+        {
+            if (!em.HasBuffer<TravelPack>(group)) return;
+            DynamicBuffer<TravelPack> list = em.GetBuffer<TravelPack>(group);
+            for (int i = list.Length - 1; i >= 0; i--)
+                if (!em.Exists(list[i].Member) || em.HasComponent<KnockedOut>(list[i].Member)) list.RemoveAt(i);
+        }
+
+        /// <summary>A busca parada há mais tempo que PackRules.GiveUpSeconds, e o motivo; null: nenhuma.</summary>
+        public static string GiveUp(EntityManager em, Entity group, double now)
+        {
+            if (!em.HasBuffer<TravelPack>(group)) return null;
+            foreach (TravelPack p in em.GetBuffer<TravelPack>(group, true))
+            {
+                if (p.Blocked == PackBlock.None || now - p.BlockedSince < PackRules.GiveUpSeconds) continue;
+                return Why(p);
+            }
+            return null;
+        }
+
+        /// <summary>O motivo de uma busca parada, como o diário e o balão dizem.</summary>
+        public static string Why(in TravelPack p)
+        {
+            string what = ItemCatalog.CountName(p.Item, p.Count);
+            string why = p.Blocked == PackBlock.NoWay ? $"sem caminho até o estoque para buscar {what}" : $"faltam {what} no estoque";
+            return p.Into switch
+            {
+                PackInto.Hands => why + " para a escada",
+                PackInto.Lunch => why + " para as provisões",
+                _ => why + " para a tenda",
+            };
+        }
+
+        /// <summary>Para o save: as buscas de um grupo (o membro pelo número de morador).</summary>
+        public static List<PackSave> Capture(EntityManager em, Entity group)
+        {
+            var list = new List<PackSave>();
+            if (!em.HasBuffer<TravelPack>(group)) return list;
+            foreach (TravelPack p in em.GetBuffer<TravelPack>(group, true))
+            {
+                if (!em.Exists(p.Member) || !em.HasComponent<Villager>(p.Member)) continue;
+                list.Add(new PackSave
+                {
+                    villager = em.GetComponentData<Villager>(p.Member).Id, item = (int)p.Item, count = p.Count, into = (int)p.Into,
+                    blocked = (int)p.Blocked, blockedSince = p.BlockedSince,
+                });
+            }
+            return list;
+        }
+
+        public static void Restore(EntityManager em, Entity group, List<PackSave> saved)
+        {
+            if (saved == null || saved.Count == 0) return;
+            DynamicBuffer<TravelPack> list = em.HasBuffer<TravelPack>(group) ? em.GetBuffer<TravelPack>(group) : em.AddBuffer<TravelPack>(group);
+            foreach (PackSave s in saved)
+            {
+                Entity member = ColonyLog.Find(em, s.villager);
+                if (member == Entity.Null) continue;
+                list = em.GetBuffer<TravelPack>(group);
+                list.Add(new TravelPack
+                {
+                    Member = member, Item = (Item)s.item, Count = s.count, Into = (PackInto)s.into,
+                    Blocked = (PackBlock)s.blocked, BlockedSince = s.blockedSince,
+                });
+            }
+        }
+    }
+}

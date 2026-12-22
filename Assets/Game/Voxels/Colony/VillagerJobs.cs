@@ -44,6 +44,8 @@ namespace Hearth.Village
                 Visit(v);
                 return;
             }
+            // Lacunas M-003 a M-005: de partida, busca na pilha o que a viagem leva antes de tudo.
+            if (TryPack(v)) return;
             // H2-1: a founder at the outpost's marker raises it (or waits there) before anything else.
             if (TryOutpostFounder(v)) return;
             if (LeavingAPost(v)) return;
@@ -211,6 +213,7 @@ namespace Hearth.Village
             if (TryForage(v)) return;
             if (mayHaul && villager.Profession == Profession.Worker && TryTakeCart(v)) return;
             if (mayHaul && TryStockRack(v)) return; // H2-6: lanças e fundas aos suportes
+            if (carried.Count == 0 && mayHaul && TryHarnessCart(v)) return; // M-012: o arreio à carroça
             if (mayHaul && TryHaul(v)) return;
             if (mayHaul && TryRestock(v)) return;
             if (mayHaul && TryFillIceBox(v)) return; // H4-3
@@ -1804,6 +1807,8 @@ namespace Hearth.Village
                 case TaskKind.Haul: DoHaul(v, task); break;
                 case TaskKind.Restock: DoRestock(v, task); break;
                 case TaskKind.LoadCart: DoLoadCart(v, task); break;
+                case TaskKind.PackForJourney: DoPackForJourney(v, task); break;
+                case TaskKind.HarnessCart: DoHarnessCart(v, task); break;
                 case TaskKind.UnloadCart: DoUnloadCart(v, task); break;
                 case TaskKind.RaiseMarker: DoRaiseMarker(v, task); break;
                 case TaskKind.FetchBanner: DoFetchBanner(v, task); break;

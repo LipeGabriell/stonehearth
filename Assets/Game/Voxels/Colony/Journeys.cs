@@ -173,14 +173,15 @@ namespace Hearth.Village
             int3 destination = to ?? Destination(em, colony, at, ref toward);
             int days = JourneyRules.Days(math.distance(at.xz, destination.xz));
             int need = JourneyRules.Provisions(members.Count, days, hunter);
-            int food = FoodInStock(em);
+            int food = FoodInStock(em); // o que não está reservado por outro grupo (TravelPacks)
             if (food < need) { why = $"faltam {need - food} de comida para as provisões ({need} para {members.Count} em {days} {(days == 1 ? "dia" : "dias")})"; return false; }
 
             if (!Travel.Send(em, members, destination, TravelFaction.Village, "a expedição", TravelErrand.Expedition, out Entity group, out why)) return false;
             if (group == Entity.Null) { why = "o destino é perto demais"; return false; }
 
-            // As provisões: cada um leva a sua no farnel (o que a estrada come).
-            GiveProvisions(em, members, need);
+            // As provisões: cada um leva a sua no farnel (o que a estrada come). Lacuna M-005: cada um
+            // anda até a pilha e as pega antes de ir para a estrada (TravelPacks).
+            GiveProvisions(em, group, members, need);
             // H4-2: cada um leva uma dose de cura, se houver acima da reserva.
             int spare = Colony.Stock(em).Get(Item.HealingPotion) - Alchemy.Reserve(em, Potion.Healing);
             foreach (Entity m in members)
@@ -268,13 +269,26 @@ namespace Hearth.Village
 
         static int FoodInStock(EntityManager em)
         {
-            ColonyStock stock = Colony.Stock(em);
             int n = 0;
-            foreach (Item f in ItemCatalog.Foods) n += stock.Get(f);
+            foreach (Item f in ItemCatalog.Foods) n += TravelPacks.Free(em, f);
             return n;
         }
 
-        static void GiveProvisions(EntityManager em, List<Entity> members, int need)
+        /// <summary>A comida mais farta do estoque fora do que já está reservado (default: nenhuma).</summary>
+        public static Item PlentifulFood(EntityManager em, out int most)
+        {
+            Item best = default;
+            most = 0;
+            foreach (Item f in ItemCatalog.Foods)
+            {
+                int free = TravelPacks.Free(em, f);
+                if (free > most) { most = free; best = f; }
+            }
+            return best;
+        }
+
+        /// <summary>A parte de cada um nas provisões, da comida mais farta, para buscar na pilha antes de partir.</summary>
+        static void GiveProvisions(EntityManager em, Entity group, List<Entity> members, int need)
         {
             int each = (need + members.Count - 1) / members.Count;
             int left = need;
@@ -282,20 +296,11 @@ namespace Hearth.Village
             {
                 int want = math.min(each, left);
                 if (want <= 0) break;
-                // A comida mais farta do estoque.
-                Item best = default;
-                int most = 0;
-                ColonyStock stock = Colony.Stock(em);
-                foreach (Item f in ItemCatalog.Foods)
-                    if (stock.Get(f) > most) { most = stock.Get(f); best = f; }
+                // Um farnel é de uma comida só.
+                Item best = PlentifulFood(em, out int most);
                 if (most <= 0) break;
                 int take = math.min(want, most);
-                if (!Trade.TakeFromStock(em, best, take)) continue;
-                ColonyStock after = Colony.Stock(em);
-                after.Set(best, math.max(0, after.Get(best) - take));
-                em.SetComponentData(Colony.Ensure(em), after);
-                if (em.HasComponent<Lunch>(m)) em.SetComponentData(m, new Lunch { Food = best, Count = (byte)math.min(255, take) });
-                else em.AddComponentData(m, new Lunch { Food = best, Count = (byte)math.min(255, take) });
+                TravelPacks.Add(em, group, m, best, take, PackInto.Lunch);
                 left -= take;
             }
         }

@@ -436,6 +436,8 @@ namespace Hearth.Village
             public int ambushTaken;
             /// <summary>H4-3: a tenda que o grupo leva (-1: nenhuma; senão as toras), armada, e o fogo até quando.</summary>
             public int tentLogs = -1; public bool tentPitched; public double tentFire;
+            /// <summary>Lacunas M-003 a M-005: o que os membros ainda vão buscar no estoque antes de partir.</summary>
+            public List<PackSave> packs = new List<PackSave>();
         }
 
         /// <summary>Every travelling group. Orcs are referred to by their place among the raiders as the save lists them.</summary>
@@ -462,6 +464,7 @@ namespace Hearth.Village
                     destination = t.Destination.ToString(),
                 };
                 foreach (TravelStep s in em.GetBuffer<TravelStep>(g)) dto.route.Add(new GameSave.V3(s.Cell));
+                dto.packs = TravelPacks.Capture(em, g);
                 if (em.HasComponent<TravelTent>(g))
                 {
                     TravelTent tent = em.GetComponentData<TravelTent>(g);
@@ -582,6 +585,7 @@ namespace Hearth.Village
                 }
                 DynamicBuffer<TravelMember> list = em.GetBuffer<TravelMember>(g);
                 foreach (TravelMember m in members) list.Add(m);
+                TravelPacks.Restore(em, g, dto.packs);
             }
             EnsureEdits(em);
             // Meetings: one owner for both groups, its anchor put down again.
@@ -989,7 +993,7 @@ namespace Hearth.Village
                 if (found && t.Faction == TravelFaction.Village && !cart)
                 {
                     LadderBlocks(_plan, 0, out int logs);
-                    if (logs > 0) TakeWood(members, logs, out why);
+                    if (logs > 0) TakeWood(g, members, logs, out why);
                 }
                 if (why != null)
                 {
@@ -1096,28 +1100,26 @@ namespace Hearth.Village
         /// The logs the ladders on the way take, from the stock of the settlement they leave, carried
         /// by the members (a pile each, by those carrying nothing else). Not enough: no journey, and
         /// how many are missing. (With a cart, H2-2, the logs go on the cart instead.)
+        /// Lacuna M-003: nada sai do estoque aqui; cada um anda até a pilha e pega a sua parte antes
+        /// de ir para a estrada (TravelPacks; o que já está reservado por outro grupo não conta).
         /// </summary>
-        bool TakeWood(IReadOnlyList<Entity> members, int logs, out string why)
+        bool TakeWood(Entity g, IReadOnlyList<Entity> members, int logs, out string why)
         {
             why = null;
             EntityManager em = EntityManager;
-            int stock = 0;
-            using (var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot)))
-            using (var piles = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity p in piles) stock += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p), Item.Log);
+            int stock = TravelPacks.Free(em, Item.Log);
             if (stock < logs) { why = $"faltam {logs - stock} toras para a escada"; return false; }
             int hands = 0;
             foreach (Entity m in members)
                 if (em.HasComponent<Carrying>(m) && em.GetComponentData<Carrying>(m).Count == 0) hands += ItemCatalog.CarryLimit(Item.Log);
             if (hands < logs) { why = $"o grupo não leva as {logs} toras da escada (mãos livres para {hands})"; return false; }
-            if (!Trade.TakeFromStock(em, Item.Log, logs)) { why = $"faltam {logs} toras para a escada"; return false; }
             int left = logs;
             foreach (Entity m in members)
             {
                 if (left == 0) break;
                 if (!em.HasComponent<Carrying>(m) || em.GetComponentData<Carrying>(m).Count != 0) continue;
                 int n = math.min(left, ItemCatalog.CarryLimit(Item.Log));
-                em.SetComponentData(m, new Carrying { Item = Item.Log, Count = n });
+                TravelPacks.Add(em, g, m, Item.Log, n, PackInto.Hands);
                 left -= n;
             }
             return true;
@@ -1311,10 +1313,28 @@ namespace Hearth.Village
             foreach (TravelMember m in em.GetBuffer<TravelMember>(g))
                 if (!em.HasComponent<KnockedOut>(m.Member)) carried = true;
             bool waiting = false;
+            // Lacunas M-003 a M-005: quem ainda tem o que buscar no estoque vai à pilha antes da estrada.
+            if (em.HasBuffer<TravelPack>(g))
+            {
+                TravelPacks.Forget(em, g);
+                string giveUp = t.Faction == TravelFaction.Village ? TravelPacks.GiveUp(em, g, now) : null;
+                if (giveUp != null)
+                {
+                    ColonyLog.Post(em, $"O grupo para {t.Destination} não partiu: {giveUp}.", MessageKind.Danger, board);
+                    Dissolve(g);
+                    return;
+                }
+            }
             for (int i = 0; i < em.GetBuffer<TravelMember>(g).Length; i++)
             {
                 TravelMember m = em.GetBuffer<TravelMember>(g)[i];
                 if (m.Stage != TravelStage.ToStart) continue;
+                if (TravelPacks.Packing(em, g, m.Member))
+                {
+                    waiting = true;
+                    if (check) World.GetExistingSystemManaged<VillagerSystem>()?.OrderPack(m.Member);
+                    continue;
+                }
                 // H2-3: os de fora da caravana vizinha não recebem ordem de andar: voltam à estrada direto.
                 if (AtBoard(m.Member, board) || (carried && em.HasComponent<KnockedOut>(m.Member)) || em.HasComponent<NeighbourFolk>(m.Member))
                 {
@@ -1714,6 +1734,14 @@ namespace Hearth.Village
             if (em.HasComponent<TravelCart>(g)) CartStops(g);
             if (em.GetBuffer<TravelStep>(g).Length > 0)
                 Frost.UnpackTent(em, g, em.GetBuffer<TravelStep>(g)[math.clamp((int)em.GetComponentData<TravelGroup>(g).Progress, 0, em.GetBuffer<TravelStep>(g).Length - 1)].Cell); // H4-3
+            else if (em.HasComponent<TravelTent>(g))
+            {
+                // Sem rota ainda (desfeito ao planejar): a tenda já buscada fica aos pés de quem a trouxe.
+                Entity carrier = Entity.Null;
+                foreach (TravelMember m in em.GetBuffer<TravelMember>(g))
+                    if (carrier == Entity.Null && em.Exists(m.Member) && em.HasComponent<VillagerBody>(m.Member)) carrier = m.Member;
+                if (carrier != Entity.Null) Frost.UnpackTent(em, g, em.GetComponentData<VillagerBody>(carrier).Feet);
+            }
             var left = new List<Entity>();
             foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) left.Add(m.Member);
             foreach (Entity m in left)

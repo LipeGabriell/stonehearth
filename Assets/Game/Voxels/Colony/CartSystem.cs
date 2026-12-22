@@ -8,9 +8,9 @@ using Unity.Mathematics;
 namespace Hearth.Village
 {
     /// <summary>
-    /// As carroças da vila (H2-2), uma vez por segundo: a carroça e o arreio feitos na bancada
-    /// saem do estoque e viram carroça estacionada perto do estandarte (o arreio vai na primeira
-    /// sem); a carroça de uma entrega na estrada é seguida (onde está; a emboscada é um encontro
+    /// As carroças da vila (H2-2), uma vez por segundo: a carroça feita na bancada sai do estoque
+    /// e vira carroça estacionada perto do estandarte (o arreio, um carregador leva até a primeira
+    /// sem: VillagerPacks); a carroça de uma entrega na estrada é seguida (onde está; a emboscada é um encontro
     /// na estrada, H2-3); o boi atrelado come na estrada; alguém vai buscar a carroça parada longe
     /// sem condutor; e as obras marcadas fora da vila ganham uma frente de obra quando há
     /// carroça, gente e material.
@@ -53,26 +53,19 @@ namespace Hearth.Village
             }
         }
 
-        /// <summary>Carroças e arreios feitos: do estoque para a vila.</summary>
+        /// <summary>Carroças feitas: do estoque para a vila.</summary>
         void Made()
         {
             EntityManager em = EntityManager;
             ColonyStock stock = Colony.Stock(em);
-            if (stock.Get(Item.Cart) <= 0 && stock.Get(Item.Harness) <= 0) return;
+            if (stock.Get(Item.Cart) <= 0) return;
             while (Trade.TakeFromStock(em, Item.Cart, 1))
             {
                 Entity cart = Carts.Make(em, Carts.ParkingSpot(em));
                 ColonyLog.Post(em, "Uma carroça nova está estacionada perto do estandarte.", MessageKind.Work, em.GetComponentData<Cart>(cart).Cell);
             }
-            foreach (Entity cart in Carts.All(em))
-            {
-                Cart c = em.GetComponentData<Cart>(cart);
-                if (c.Harness) continue;
-                if (!Trade.TakeFromStock(em, Item.Harness, 1)) break;
-                c.Harness = true;
-                em.SetComponentData(cart, c);
-                ColonyLog.Post(em, $"A carroça {c.Id} ganhou um arreio: leva {Carts.Capacity(em, cart)} pilhas.", MessageKind.Work, c.Cell);
-            }
+            // Lacuna M-012: o arreio não entra sozinho; um carregador o leva do estoque à carroça
+            // parada sem arreio e o põe (VillagerSystem.TryHarnessCart).
         }
 
         /// <summary>A entrega na estrada: onde a carroça está (o desenho e a lista da vila vizinha).</summary>

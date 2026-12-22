@@ -468,6 +468,12 @@ namespace Hearth.Village
         PickSwamp,
         /// <summary>Acender incenso repelente numa lamparina, poste ou fogueira (Entity a peça).</summary>
         BurnIncense,
+        // Lacunas (79 e 80).
+        /// <summary>Lacunas M-003 a M-005: antes de pegar a estrada, buscar na pilha o que a viagem leva
+        /// (Entity o grupo; a busca vem da lista dele, TravelPacks).</summary>
+        PackForJourney,
+        /// <summary>Lacuna M-012: levar um arreio do estoque à carroça parada sem arreio e pôr (Entity a carroça).</summary>
+        HarnessCart,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to

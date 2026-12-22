@@ -661,6 +661,21 @@ namespace Hearth.Voxels.Tests
                 return n;
             }
 
+            /// <summary>Lacunas M-003/M-004: ticks until the member has fetched from the pile all the group's
+            /// list asks of him (fed and awake); false if not in time.</summary>
+            public bool Fetched(Entity v, Entity group, int frames = 1200)
+            {
+                for (int i = 0; i < frames && TravelPacks.Packing(Em, group, v); i++)
+                {
+                    VillagerNeeds n = Em.GetComponentData<VillagerNeeds>(v);
+                    n.Food = 1f;
+                    n.Energy = 1f;
+                    Em.SetComponentData(v, n);
+                    Tick();
+                }
+                return !TravelPacks.Packing(Em, group, v);
+            }
+
             /// <summary>Ticks while a villager is on a journey (and keeps them fed and awake).</summary>
             public bool Until(Entity v, int frames = 2400)
             {
@@ -698,6 +713,10 @@ namespace Hearth.Voxels.Tests
 
             StockpileOps.Deposit(hall.Em.GetBuffer<StockpileSlot>(hall.Pile), Item.Log, 5);
             Assert.IsTrue(Travel.Send(hall.Em, party, Above, TravelFaction.Village, "a borda", TravelErrand.None, out Entity group, out why), why);
+            // M-003: nada sai do estoque na partida; ele anda até a pilha e pega as duas.
+            Assert.AreEqual(5, hall.Logs, "the logs are still in the pile when the group sets off");
+            Assert.AreEqual(0, hall.Carried(v));
+            Assert.IsTrue(hall.Fetched(v, group), "he walks to the pile and takes them");
             Assert.AreEqual(3, hall.Logs, "two logs out of the stock");
             Assert.AreEqual(2, hall.Carried(v), "carried along");
             bool built = false;
@@ -787,6 +806,114 @@ namespace Hearth.Voxels.Tests
                 Assert.AreEqual(Above.y, loaded.Em.GetComponentData<VillagerBody>(again).Feet.y);
                 Assert.AreEqual(Hall.Rise + 1, loaded.LaddersIn(HallMin, HallMax), "seven blocks, none twice");
                 Assert.AreEqual(0, loaded.Carried(again), "two logs in all");
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        /// <summary>Quantos de um item há na pilha do salão.</summary>
+        static int InPile(Hall hall, Item item) => StockpileOps.Count(hall.Em.GetBuffer<StockpileSlot>(hall.Pile), item);
+
+        /// <summary>
+        /// Lacuna M-003: as toras da escada não saem do estoque na partida; quem vai anda até a pilha e
+        /// as pega. Salvo a caminho da pilha e carregado, ele termina a busca (as duas toras, nenhuma a
+        /// mais), sobe pela escada e as duas vão nela.
+        /// </summary>
+        [Test]
+        public void TheLadderLogs_AreFetchedFromThePile_AlsoAcrossASaveOnTheWayThere()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aconchego-travel-pack-logs");
+            if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            int villagerId;
+            try
+            {
+                using (var hall = new Hall("TravelTests.PackLogs"))
+                {
+                    Entity v = hall.Villager(Below, 44);
+                    villagerId = hall.Em.GetComponentData<Villager>(v).Id;
+                    StockpileOps.Deposit(hall.Em.GetBuffer<StockpileSlot>(hall.Pile), Item.Log, 2);
+                    Assert.IsTrue(Travel.Send(hall.Em, new List<Entity> { v }, Above, TravelFaction.Village, "a borda", TravelErrand.None, out Entity group, out string why), why);
+                    Assert.IsTrue(TravelPacks.Packing(hall.Em, group, v), "tem as toras a buscar");
+                    Assert.AreEqual(2, TravelPacks.Pending(hall.Em, Item.Log), "e elas ficam reservadas");
+                    Assert.AreEqual(0, TravelPacks.Free(hall.Em, Item.Log), "outro grupo não conta com elas");
+                    for (int i = 0; i < 20; i++) hall.Tick();
+                    Assert.AreEqual(TaskKind.PackForJourney, hall.Em.GetComponentData<VillagerTask>(v).Kind, "a caminho da pilha");
+                    Assert.AreEqual(2, hall.Logs, "ainda na pilha");
+                    Assert.AreEqual(0, hall.Carried(v));
+                    Assert.IsFalse(hall.Em.HasComponent<Travelling>(v), "e não pegou a estrada");
+                    GameSave.Save(hall.Em, folder);
+                }
+                using var loaded = new Hall("TravelTests.PackLogsLoad", create: false);
+                GameSave.ColonyDto dto = GameSave.BeginLoad(loaded.Em, folder);
+                loaded.Load();
+                GameSave.RestoreColony(loaded.Em, dto);
+                loaded.Clock();
+                Entity again = ColonyLog.Find(loaded.Em, villagerId);
+                Entity g = loaded.Em.GetComponentData<OnJourney>(again).Group;
+                Assert.IsTrue(TravelPacks.Packing(loaded.Em, g, again), "a busca voltou com o save");
+                Assert.IsTrue(loaded.Fetched(again, g), "e ele termina a busca");
+                Assert.AreEqual(0, loaded.Logs, "as duas saíram da pilha");
+                Assert.AreEqual(2, loaded.Carried(again), "na mão dele");
+                Assert.IsTrue(loaded.Until(again), "e a viagem acaba lá em cima");
+                Assert.AreEqual(Above.y, loaded.Em.GetComponentData<VillagerBody>(again).Feet.y);
+                Assert.AreEqual(Hall.Rise + 1, loaded.LaddersIn(HallMin, HallMax), "a escada de sete blocos");
+                Assert.AreEqual(0, loaded.Carried(again), "as duas toras foram nela");
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        /// <summary>
+        /// Lacuna M-004: a tenda e as duas toras dela não saem do estoque na partida; o primeiro do grupo
+        /// anda até a pilha e as pega, e só então o grupo tem a tenda. Salvo a caminho e carregado, ele
+        /// termina a busca uma vez só. Sem tenda no estoque, o grupo vai sem e ninguém espera.
+        /// </summary>
+        [Test]
+        public void TheTent_IsFetchedFromThePileBeforeTheRoad_AlsoAcrossASave_AndWithoutOneTheGroupGoesWithout()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aconchego-travel-pack-tent");
+            if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            var far = new int3(30, Hall.Floor, 30);
+            int villagerId;
+            try
+            {
+                using (var hall = new Hall("TravelTests.PackTent"))
+                {
+                    Entity none = hall.Villager(new int3(22, Hall.Floor, 22), 46);
+                    Assert.IsTrue(Travel.Send(hall.Em, new List<Entity> { none }, far, TravelFaction.Village, "o canto", TravelErrand.None, out Entity bare, out string why), why);
+                    Assert.IsFalse(hall.Em.HasBuffer<TravelPack>(bare) && hall.Em.GetBuffer<TravelPack>(bare).Length > 0, "sem tenda no estoque, nada a buscar");
+                    Assert.IsTrue(hall.Until(none), "e vai sem esperar");
+
+                    Entity v = hall.Villager(Below, 45);
+                    villagerId = hall.Em.GetComponentData<Villager>(v).Id;
+                    StockpileOps.Deposit(hall.Em.GetBuffer<StockpileSlot>(hall.Pile), Item.Tent, 1);
+                    StockpileOps.Deposit(hall.Em.GetBuffer<StockpileSlot>(hall.Pile), Item.Log, FrostRules.TravelTentLogs);
+                    Assert.IsTrue(Travel.Send(hall.Em, new List<Entity> { v }, far, TravelFaction.Village, "o canto", TravelErrand.None, out Entity group, out why), why);
+                    Assert.IsFalse(hall.Em.HasComponent<TravelTent>(group), "a tenda ainda não está com o grupo");
+                    Assert.AreEqual(1, InPile(hall, Item.Tent), "está na pilha");
+                    Assert.IsTrue(TravelPacks.Packing(hall.Em, group, v));
+                    for (int i = 0; i < 20; i++) hall.Tick();
+                    Assert.AreEqual(1, InPile(hall, Item.Tent), "a caminho da pilha");
+                    GameSave.Save(hall.Em, folder);
+                }
+                using var loaded = new Hall("TravelTests.PackTentLoad", create: false);
+                GameSave.ColonyDto dto = GameSave.BeginLoad(loaded.Em, folder);
+                loaded.Load();
+                GameSave.RestoreColony(loaded.Em, dto);
+                loaded.Clock();
+                Entity again = ColonyLog.Find(loaded.Em, villagerId);
+                Entity g = loaded.Em.GetComponentData<OnJourney>(again).Group;
+                Assert.IsTrue(loaded.Fetched(again, g), "ele busca a tenda e a lenha");
+                Assert.IsTrue(loaded.Em.HasComponent<TravelTent>(g), "o grupo tem a tenda");
+                Assert.AreEqual(FrostRules.TravelTentLogs, loaded.Em.GetComponentData<TravelTent>(g).Logs, "com as duas toras");
+                Assert.AreEqual(0, InPile(loaded, Item.Tent), "a tenda saiu da pilha");
+                Assert.AreEqual(0, loaded.Logs, "e as toras");
+                Assert.AreEqual(0, loaded.Carried(again), "a tenda e a lenha vão com o grupo, não na mão");
+                Assert.IsTrue(loaded.Until(again), "e o grupo parte e chega");
             }
             finally
             {

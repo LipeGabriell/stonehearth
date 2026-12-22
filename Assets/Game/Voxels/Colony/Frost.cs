@@ -312,15 +312,17 @@ namespace Hearth.Village
 
         // ------------------------------------------------------------------ viagem (BASE-2)
 
-        /// <summary>A tenda e duas toras saem do estoque com um grupo da vila a pé (como as toras da
-        /// escada: a busca no estoque é instantânea, na partida).</summary>
+        /// <summary>A tenda e duas toras vão com um grupo da vila a pé. Lacuna M-004: o primeiro do
+        /// grupo anda até a pilha e as pega antes de ir para a estrada (TravelPacks); o grupo só tem
+        /// a tenda depois disso. Sem tenda livre no estoque, vai sem.</summary>
         public static void PackTent(EntityManager em, Entity group)
         {
-            if (!em.Exists(group) || em.HasComponent<TravelTent>(group)) return;
-            if (!Trade.TakeFromStock(em, Item.Tent, 1)) return;
-            int logs = 0;
-            while (logs < FrostRules.TravelTentLogs && Trade.TakeFromStock(em, Item.Log, 1)) logs++;
-            em.AddComponentData(group, new TravelTent { Logs = logs });
+            if (!em.Exists(group) || em.HasComponent<TravelTent>(group) || !em.HasBuffer<TravelMember>(group)) return;
+            if (em.GetBuffer<TravelMember>(group).Length == 0 || TravelPacks.Free(em, Item.Tent) <= 0) return;
+            Entity carrier = em.GetBuffer<TravelMember>(group)[0].Member;
+            TravelPacks.Add(em, group, carrier, Item.Tent, 1, PackInto.Tent);
+            int logs = math.min(FrostRules.TravelTentLogs, TravelPacks.Free(em, Item.Log));
+            TravelPacks.Add(em, group, carrier, Item.Log, logs, PackInto.TentLogs);
         }
 
         /// <summary>Chegou: a tenda (e a lenha que sobrou) fica aos pés de quem chegou, para o estoque de lá.</summary>

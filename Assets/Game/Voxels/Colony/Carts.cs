@@ -34,6 +34,8 @@ namespace Hearth.Village
         /// <summary>O arreio: o Curtidor, 2 couros.</summary>
         public const int HarnessLeather = 2;
         public const float HarnessCraftSeconds = 12f; // PROVISÓRIO: a spec não dá o tempo
+        /// <summary>Lacuna M-012: o tempo de pôr o arreio na carroça, junto dela. PROVISÓRIO: a spec não dá o tempo.</summary>
+        public const float HarnessSeconds = 5f;
         /// <summary>Pilhas: sem arreio, com arreio (o boi: HerdRules).</summary>
         public const int Load = HerdRules.CartLoadDriver, LoadHarness = HerdRules.CartLoadDriverHarness;
         /// <summary>O condutor é pego entre quem está a até tantos blocos da carroça, no mesmo lugar.</summary>

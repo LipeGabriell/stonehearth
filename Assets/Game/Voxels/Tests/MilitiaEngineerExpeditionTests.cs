@@ -559,6 +559,95 @@ namespace Hearth.Voxels.Tests
             return items.Count;
         }
 
+        /// <summary>Até cada um ter buscado na pilha o que a lista do grupo manda (sem fome nem sono).</summary>
+        static bool Packed(TravelWorld w, List<Entity> members, int most = 3000)
+        {
+            bool Any()
+            {
+                foreach (Entity m in members)
+                    if (w.Em.Exists(m) && w.Em.HasComponent<OnJourney>(m) && TravelPacks.Packing(w.Em, w.Em.GetComponentData<OnJourney>(m).Group, m)) return true;
+                return false;
+            }
+            for (int i = 0; i < most && Any(); i++)
+            {
+                foreach (Entity m in members) if (w.Em.Exists(m)) w.Rested(m);
+                w.Tick();
+            }
+            return !Any();
+        }
+
+        /// <summary>A comida nas pilhas.</summary>
+        static int FoodInPiles(EntityManager em)
+        {
+            int n = 0;
+            using var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+            using var piles = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity p in piles)
+                foreach (Item f in ItemCatalog.Foods) n += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p), f);
+            return n;
+        }
+
+        /// <summary>
+        /// Lacuna M-005: as provisões não saem do estoque na partida; cada um anda até a pilha e põe a
+        /// sua parte no farnel antes de pegar a estrada. Salvo com eles a caminho da pilha e carregado,
+        /// a busca termina com a comida certa, nenhuma a mais.
+        /// </summary>
+        [Test]
+        public void TheProvisions_AreFetchedFromThePile_BeforeTheRoad_AlsoAcrossASave()
+        {
+            JourneyRules.ForceDanger = false;
+            try
+            {
+                GameSave.ColonyDto dto;
+                int cartographerId, before, need = 0;
+                var ids = new List<int>();
+                using (var w = new TravelWorld("Expedição · provisões"))
+                {
+                    w.Village();
+                    Entity c = Cartographer(w);
+                    cartographerId = w.Em.GetComponentData<Villager>(c).Id;
+                    List<Entity> members = Members(w, c, Profession.Worker);
+                    foreach (Entity m in members) ids.Add(w.Em.GetComponentData<Villager>(m).Id);
+                    w.Tick(2);
+                    before = FoodInPiles(w.Em);
+                    Assert.IsTrue(Journeys.Send(w.Em, c, new int2(0, -1), w.FarFeet, out string why), why);
+                    Assert.AreEqual(before, FoodInPiles(w.Em), "nada sai do estoque na partida");
+                    Entity g = w.Em.GetComponentData<OnJourney>(c).Group;
+                    foreach (TravelPack p in w.Em.GetBuffer<TravelPack>(g)) if (p.Into == PackInto.Lunch) need += p.Count;
+                    int days = JourneyRules.Days(math.distance(w.Em.GetComponentData<VillagerBody>(c).Position.xz, (float2)w.FarFeet.xz));
+                    Assert.AreEqual(JourneyRules.Provisions(2, days, hunter: false), need, "a lista leva as provisões de dois");
+                    foreach (Entity m in members)
+                        Assert.IsFalse(w.Em.HasComponent<Lunch>(m) && w.Em.GetComponentData<Lunch>(m).Count > 0, "ninguém tem o farnel ainda");
+                    for (int i = 0; i < 6; i++) { foreach (Entity m in members) w.Rested(m); w.Tick(); }
+                    Assert.IsFalse(w.Em.HasComponent<Travelling>(c), "ninguém pegou a estrada antes da busca");
+                    dto = JsonUtility.FromJson<GameSave.ColonyDto>(JsonUtility.ToJson(GameSave.Capture(w.Em)));
+                }
+                using var r = new TravelWorld("Expedição · provisões · volta");
+                GameSave.RestoreColony(r.Em, dto);
+                Colony.SetClock(r.Em, new ColonyClock { FixedDeltaTime = TravelWorld.Dt, TimeScale = 1f });
+                StreamAnchors.SetCamera(r.Em, r.Column(r.Banner.xz), 4); // o chão da vila, onde eles andam até a pilha
+                var list = new List<Entity>();
+                foreach (int id in ids) list.Add(ColonyLog.Find(r.Em, id));
+                int stock = FoodInPiles(r.Em);
+                int carried = 0;
+                foreach (Entity m in list)
+                {
+                    carried += r.Em.HasComponent<Lunch>(m) ? r.Em.GetComponentData<Lunch>(m).Count : 0;
+                    Carrying hand = r.Em.GetComponentData<Carrying>(m);
+                    if (ItemCatalog.IsFood(hand.Item)) carried += hand.Count; // no meio da busca, na mão
+                }
+                Assert.AreEqual(before, stock + carried, "o save não perde nem dobra comida");
+                Assert.IsTrue(Packed(r, list), "depois de carregar, a busca termina");
+                int food = 0;
+                foreach (Entity m in list) food += r.Em.HasComponent<Lunch>(m) ? r.Em.GetComponentData<Lunch>(m).Count : 0;
+                Assert.AreEqual(need, food, "o farnel com as provisões");
+                Assert.AreEqual(before - need, FoodInPiles(r.Em), "e elas saíram da pilha");
+                RunExpedition(r, list);
+                Assert.AreEqual(Entity.Null, Party(r.Em), "e a expedição segue até o fim");
+            }
+            finally { JourneyRules.ForceDanger = null; }
+        }
+
         /// <summary>Aceite 1: o cartógrafo sozinho anda até o destino (na estrada) e volta andando com a pilha na mão.
         /// Aceite 6: ninguém do grupo é contado na defesa enquanto fora.</summary>
         [Test]
@@ -619,6 +708,7 @@ namespace Hearth.Voxels.Tests
                 Entity c = Cartographer(w);
                 List<Entity> members = Members(w, c, Profession.Worker, Profession.Trapper);
                 Assert.IsTrue(Journeys.Send(w.Em, c, new int2(0, -1), w.FarFeet, out string why), why);
+                Assert.IsTrue(Packed(w, members), "as provisões buscadas na pilha (M-005)");
                 int food = 0;
                 foreach (Entity m in members) food += w.Em.HasComponent<Lunch>(m) ? w.Em.GetComponentData<Lunch>(m).Count : 0;
                 int days = JourneyRules.Days(math.distance(w.Em.GetComponentData<VillagerBody>(c).Position.xz, (float2)w.FarFeet.xz));
