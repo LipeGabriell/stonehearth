@@ -6,11 +6,11 @@ Fontes: `specs/README.md` (o índice), `specs/PENDENCIAS-TELA-E-ARTE.md`, `MECAN
 
 ## Resumo
 
-**Contagem por categoria** (243 abertas: 251 no levantamento, 9 fechadas em 22/12, na seção "Fechadas" no fim, e F-023 acrescentada):
+**Contagem por categoria** (242 abertas: 251 no levantamento, 10 fechadas em 22/12, na seção "Fechadas" no fim, e F-023 acrescentada):
 
 | Categoria | Linhas |
 |---|---|
-| 1. Mecânica que falta | 61 |
+| 1. Mecânica que falta | 60 |
 | 2. Divergências e leituras assumidas | 37 |
 | 3. Sem teste ou não verificado | 32 |
 | 4. Defeitos conhecidos | 4 |
@@ -20,7 +20,7 @@ Fontes: `specs/README.md` (o índice), `specs/PENDENCIAS-TELA-E-ARTE.md`, `MECAN
 | 8. Decisões abertas | 23 |
 | 9. Desempenho | 9 |
 
-Por quem resolve: 96 das abertas são "código, sem decisão".
+Por quem resolve: 95 das abertas são "código, sem decisão".
 
 **As 10 que mais pesam para quem joga agora (começo e meio do jogo):**
 1. **T-001**: a defesa e o combate inteiros nunca foram vistos no jogo (MECANICAS §6). Dos roteiros manuais das specs, nenhum tem registro de ter sido feito (T-032).
@@ -63,7 +63,6 @@ Por quem resolve: 96 das abertas são "código, sem decisão".
 | M-025 | H3-2 | A patrulha rival não é grupo em viagem: a volta acontece por regra, na borda da área de interesse. | M | código, sem decisão | README H3-2 |
 | M-026 | H3-2 | A gente do jogador não luta contra o guarda vizinho à vista. A ordem de ataque declara a guerra e marca o alvo (`WarTarget`), mas só há luta com os soldados invasores. | M | código, sem decisão | README H3-2; PENDENCIAS, H3-2 guerra |
 | M-027 | H3-2 | O bando de guerra vizinho só ataca a vila; não ataca postos nem cidades. | M | código, sem decisão | README H3-2 |
-| M-028 | H3-2 | Na divisão de terra, a coleta sai do estoque sem a caravana viajar até lá. Não fechada no lote 2 (22/12): é maior que P. A parte é de 1 pilha (20) ou mais e quem viria buscar é o mercador de passagem, que leva no máximo uma carga na mão; precisa da caravana com carroça da vila vizinha (H2-3) vir à vila, alguém dela andar até a pilha e voltar carregada, e do que fazer se ela não vier ou for atacada no caminho (a coleta se perde, espera, ou conta como ignorada). Sugestão neutra: a parte fica devida na vila vizinha e a próxima caravana dela a leva. | M | código, sem decisão | README H3-2: "a coleta da divisão pela caravana (sai do estoque sem viagem)" |
 | M-029 | H3-2 | Falta o tratamento dos feridos na hospedagem da aliada. Comer e dormir lá, pagando 1 moeda por pessoa, já existem. | P | código, sem decisão | README H3-2 |
 | M-030 | H3-2 | A aliada não avisa quando vê orcs ("avisam quando veem orcs"). | P | código, sem decisão | README H3-2 |
 | M-031 | H3-4 | A escolha de qual marca sai está pronta na API (`Marks.Replace`; conferido: ninguém a chama), mas hoje a quarta marca simplesmente não entra. | P | lote de interface 2 | README H3-4; PENDENCIAS, H3-4 vivência |
@@ -345,7 +344,7 @@ O plano está em `specs/OTIMIZACAO-pesquisa.md`, que **não está nesta ponta**:
 Só entra o que é "código, sem decisão", em lotes pequenos e independentes, do que pesa no começo do jogo para o fim (o Felipe testa o começo e o meio primeiro). Cada lote fecha com teste de regra e de save, como manda o README.
 
 1. **Textos e botões que enganam** (começo e meio): X-001, X-002, X-003, X-004, X-006. **Fechado em 22/12** (ver "Fechadas").
-2. **Tudo físico: alguém anda até a pilha**: M-003, M-004, M-005, M-012, M-028. **Fechado em 22/12, menos M-028** (ver "Fechadas" e a nota na linha de M-028).
+2. **Tudo físico: alguém anda até a pilha**: M-003, M-004, M-005, M-012, M-028. **Fechado em 22/12** (ver "Fechadas").
 3. **Defesa vista no jogo**: o roteiro da defesa com captura (T-001), o portão arrombado no posto (T-009), o Veterano do miliciano (M-032), o recuo numa luta real (T-023) e o arqueiro sem linha de visão na escolta (T-017).
 4. **Rebanho e fauna** (começo): M-053, M-054, M-055, M-056, M-057, M-021, T-014, T-022.
 5. **Carroça e estrada** (meio): M-010, M-011, M-013, M-018, M-019, M-020, M-023, T-015, T-016.
@@ -378,3 +377,4 @@ Linhas tiradas das seções acima quando fechadas, com o commit e o que passou a
 | M-004 | H4-3 | A tenda e as 2 toras do grupo em viagem saem do estoque na hora, sem ninguém ir até a pilha. | `33f7d274` | O primeiro do grupo anda até a pilha e pega a tenda e as 2 toras dela; só então o grupo tem a tenda. Sem tenda livre, vai sem e ninguém espera. Teste: `TravelTests.TheTent_IsFetchedFromThePileBeforeTheRoad_AlsoAcrossASave_AndWithoutOneTheGroupGoesWithout`. |
 | M-005 | H2-6 | As provisões da expedição saem do estoque sem ninguém andar até a pilha. | `33f7d274` | Cada um anda até a pilha e põe a sua parte das provisões no farnel antes da estrada; acabou aquela comida, troca pela mais farta. Teste: `MilitiaEngineerExpeditionTests.TheProvisions_AreFetchedFromThePile_BeforeTheRoad_AlsoAcrossASave`. |
 | M-012 | H2-2 | O arreio entra na carroça sozinho: ninguém anda até ela para pôr. | `33f7d274` | O arreio não entra sozinho: um carregador o leva do estoque à carroça parada sem arreio e o põe (5 s, provisório: a spec não dá o tempo). Teste: `CartTests.TheHarness_IsCarriedToTheCartBySomeone_AlsoAcrossASave`. |
+| M-028 | H3-2 | Na divisão de terra, a coleta sai do estoque sem a caravana viajar até lá. | `7c30fe3f` | O mercador da vila vizinha viaja com a carroça, para junto do estandarte e vai e volta à pilha com o que leva na mão, até a parte (contada ao chegar) estar na carroça; só então a coleta conta (+0,02). Sem caminho, sem o item, divisão acabada ou caído no caminho: não leva (o que já tinha pegado fica no chão), e a próxima vem em 3 dias. Vai no save. Teste: `DiplomacyTests.TheShare_IsFetchedByTheirCarrier_PileByPile_AlsoAcrossASave`. |
