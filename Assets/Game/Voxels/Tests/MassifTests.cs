@@ -238,20 +238,54 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(0, em.GetComponentData<MassifCreature>(troll).Target, "com a oferenda, deixa minerar");
         }
 
+        /// <summary>A ordem "Deixar oferenda": um aldeão leva 10 de uma comida à mesa. A mesa perto do
+        /// estoque (o caminho dentro do território leva menos que a paciência do troll): quem leva a
+        /// oferenda não tem passe no caminho (F-020, 22/12).</summary>
         [Test]
         public void TheOfferingOrder_TakesTenOfAFoodToTheTable()
         {
             using var peak = new Peak("Oferenda");
             EntityManager em = peak.Em;
-            var table = new int3(44, Floor + 1, 24);
+            var table = new int3(30, Floor + 1, 24);
             global::Hearth.Village.Massif.SetSite(em, new float2(32f, 24f), 120f, table, default);
             peak.Stock(Item.Bread, 12);
             peak.Tick();
-            Entity v = peak.Villager(new int3(30, Floor, 24));
+            Entity v = peak.Villager(new int3(26, Floor, 22));
             Assert.IsTrue(global::Hearth.Village.Massif.OrderOffering(em, v, out string why), why);
             for (int i = 0; i < 1200 && !global::Hearth.Village.Massif.OfferingHolds(global::Hearth.Village.Massif.State(em), peak.Now); i++) { peak.Rest(v); peak.Tick(); }
             Assert.IsTrue(global::Hearth.Village.Massif.OfferingHolds(global::Hearth.Village.Massif.State(em), peak.Now), $"deixou a oferenda (tarefa {em.GetComponentData<VillagerTask>(v).Kind}, passo {em.GetComponentData<VillagerTask>(v).Step}, {em.GetComponentData<VillagerStatus>(v).Text}, caído {em.HasComponent<KnockedOut>(v)})");
             Assert.LessOrEqual(peak.InStock(Item.Bread), 2, "10 pães foram");
+        }
+
+        /// <summary>
+        /// F-020 (22/12): sai a regra acrescentada de que o troll não ataca quem leva a oferenda. Vale
+        /// a spec H4-3: a passagem só existe depois de o troll comer. Quem fica mais de 20 s no
+        /// território levando a oferenda (o aldeão parado com a tarefa) é atacado como qualquer um.
+        /// </summary>
+        [Test]
+        public void WhoeverCarriesTheOffering_IsAttackedAfterTwentySeconds_UntilTheTrollEats()
+        {
+            using var peak = new Peak("Oferenda sem passe");
+            EntityManager em = peak.Em;
+            var table = new int3(44, Floor + 1, 24);
+            global::Hearth.Village.Massif.SetSite(em, new float2(32f, 24f), 120f, table, default);
+            Entity v = peak.Villager(new int3(36, Floor, 24));
+            peak.Massif.LookNow();
+            peak.Tick(2);
+            Entity troll = Troll(em);
+            Assert.AreNotEqual(Entity.Null, troll, "o troll junto à mesa");
+            // Parado com a tarefa de levar a oferenda (os aldeões parados: a tarefa não anda nem acaba).
+            peak.Villagers.Enabled = false;
+            em.SetComponentData(v, new VillagerTask { Kind = TaskKind.Offering, Target = table, Item = Item.Bread, Count = MassifCreatureRules.OfferingFood });
+            int id = em.GetComponentData<Villager>(v).Id;
+            for (int i = 0; i < 200 && em.GetComponentData<MassifCreature>(troll).Target == 0; i++) { peak.Massif.LookNow(); peak.Rest(v); peak.Tick(); }
+            Assert.AreEqual(TaskKind.Offering, em.GetComponentData<VillagerTask>(v).Kind, "ainda levando a oferenda");
+            Assert.AreEqual(id, em.GetComponentData<MassifCreature>(troll).Target, "atacado depois de 20 s, com a oferenda na mão");
+            // O troll comeu: aí sim, passagem.
+            global::Hearth.Village.Massif.Offer(em, peak.Now);
+            peak.Massif.LookNow();
+            peak.Tick(2);
+            Assert.AreEqual(0, em.GetComponentData<MassifCreature>(troll).Target, "depois de comer, deixa passar");
         }
 
         // ------------------------------------------------------------------ 12 · elementais
