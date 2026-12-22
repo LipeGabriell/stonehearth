@@ -279,6 +279,9 @@ namespace Hearth.Voxels
             return true;
         }
 
+        /// <summary>A árvore está em chão firme, seco e quase plano (a conta das garantias).</summary>
+        public static bool Stands(AncientTree t, in TerrainContext ctx) => Ground(ref t, ctx);
+
         // ------------------------------------------------------------------ perguntas (Burst)
 
         public static bool Any(in WorldMap map) => map.Forest.Exists && map.AncientTrees.IsCreated && map.AncientTrees.Length > 0;

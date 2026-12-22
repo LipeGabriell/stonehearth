@@ -176,6 +176,20 @@ namespace Hearth.Voxels
             return false;
         }
 
+        /// <summary>A boca do túnel dá no ar livre: do lado de fora, em algum ponto, o chão da encosta corta o vão dele.</summary>
+        public static bool TunnelOpen(in VolcanoTunnel t, in TerrainContext ctx)
+        {
+            float2 along = math.normalizesafe(t.A.xz - t.B.xz);
+            int floor = (int)math.floor(t.A.y);
+            for (float k = -t.Radius; k <= t.Radius; k += 1f)
+            {
+                int2 p = (int2)math.floor(t.A.xz + along * k);
+                int surface = TerrainGenerator.Column(p.x, p.y, ctx).Surface;
+                if (surface >= floor - CharacterScale.MaxClimb - 1 && surface < floor + CharacterScale.BodyCells) return true;
+            }
+            return false;
+        }
+
         /// <summary>As poças de lava do chão do ninho (um bloco de fundo).</summary>
         public static bool InNestPool(in VolcanoSite s, int3 v, out int pool)
         {
