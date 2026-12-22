@@ -21,6 +21,8 @@ namespace Hearth.Voxels.Mechanics
         OnePerPlace,
         /// <summary>H4-6: o altar ígneo só a até 2 blocos de lava.</summary>
         NeedsLava,
+        /// <summary>F-003: sem os blocos livres acima que a peça pede (PartCatalog.Headroom: o suporte com as lanças).</summary>
+        LowCeiling,
     }
 
     /// <summary>
@@ -385,12 +387,36 @@ namespace Hearth.Voxels.Mechanics
                 if (world.IsSolid(cell)) { error = PlaceError.Blocked; break; }
                 if (state.Occupancy.ContainsKey(cell)) { error = PlaceError.Occupied; break; }
             }
+            if (error == PlaceError.None) error = Headroom(kind, cells, anchor, world, state, Entity.Null);
             cells.Dispose();
             // H3-1: uma mesa do prefeito por assentamento.
             if (error == PlaceError.None && kind == PartKind.MayorDesk && Hearth.Village.Cities.DeskTaken(em, anchor)) error = PlaceError.OnePerPlace;
             // H4-6: o altar ígneo, um por mundo, só a até 2 blocos de lava.
             if (error == PlaceError.None && kind == PartKind.IgneousAltar) error = Hearth.Village.Altar.CanPlace(em, anchor, orientation);
             return error;
+        }
+
+        /// <summary>
+        /// F-003: os blocos acima da ocupação, até PartCatalog.Headroom do chão da peça, livres de
+        /// bloco sólido e de outra peça (o suporte: as lanças em pé passam da ocupação).
+        /// </summary>
+        static PlaceError Headroom(PartKind kind, NativeList<int3> cells, int3 anchor, VoxelReader world, MechanicsState state, Entity self)
+        {
+            int room = PartCatalog.Headroom(kind);
+            if (room <= 0) return PlaceError.None;
+            foreach (int3 cell in cells)
+            {
+                if (cell.y != anchor.y) continue;
+                for (int y = 1; y < room; y++)
+                {
+                    int3 above = cell + new int3(0, y, 0);
+                    if (cells.Contains(above)) continue;
+                    if (!world.IsLoaded(above)) return PlaceError.NotLoaded;
+                    if (world.IsSolid(above)) return PlaceError.LowCeiling;
+                    if (state.Occupancy.TryGetValue(above, out Entity other) && other != self) return PlaceError.LowCeiling;
+                }
+            }
+            return PlaceError.None;
         }
 
         /// <summary>Move an existing object without replacing its entity, so linked stock,
@@ -411,6 +437,8 @@ namespace Hearth.Voxels.Mechanics
                 if (state.Occupancy.TryGetValue(cell, out Entity other) && other != part)
                 { next.Dispose(); return PlaceError.Occupied; }
             }
+            PlaceError ceiling = Headroom(value.Kind, next, anchor, world, state, part);
+            if (ceiling != PlaceError.None) { next.Dispose(); return ceiling; }
 
             var previous = new NativeList<int3>(32, Allocator.Temp);
             PartCatalog.Footprint(value.Kind, value.Anchor, value.Orientation, previous);

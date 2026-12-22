@@ -215,6 +215,9 @@ namespace Hearth.Client
 
         /// <summary>What each tool does (no longer shown under the screen: the game shows no
         /// descriptive lines; kept for tooltips).</summary>
+        /// <summary>F-003 (22/12): por que o suporte de armas não vai sob um teto baixo.</summary>
+        static string LowCeiling => $"Teto baixo: o suporte com as lanças pede {PartCatalog.RackHeadroom} blocos de altura.";
+
         public static string Help(Tool tool) => tool switch
         {
             Tool.Stockpile => "Arraste no chão para marcar um estoque.",
@@ -379,6 +382,7 @@ namespace Hearth.Client
                             PlaceError.Occupied => "O novo local já está ocupado.",
                             PlaceError.NotLoaded => "O novo local ainda não foi carregado.",
                             PlaceError.LinkedPart => "Desconecte a corrente antes de mover esta peça.",
+                            PlaceError.LowCeiling => LowCeiling,
                             _ => "Não foi possível mover o objeto."
                         };
                         if (moved == PlaceError.None) _movingPart = Entity.Null;
@@ -780,7 +784,8 @@ namespace Hearth.Client
                             if (!fits)
                             {
                                 History.End(Em);
-                                Message = "Espaço ocupado. Clique na base de um móvel planejado para removê-lo.";
+                                Message = Em.GetComponentData<BuildingSpec>(planned).Room.WallHeight < PartCatalog.Headroom(PlaceKind) ? LowCeiling
+                                    : "Espaço ocupado. Clique na base de um móvel planejado para removê-lo.";
                                 Sounds.Ui("error", 0.3f);
                                 break;
                             }
@@ -794,6 +799,7 @@ namespace Hearth.Client
                     PlaceError can = MechanicsApi.CanPlace(Em, PlaceKind, feet, Orientation);
                     ObjectArtRenderSystem.DrawPreview(PlaceKind, feet, Orientation, can == PlaceError.None, StyleInHand);
                     if (can != PlaceError.None) ShowPlacementBounds(feet, false);
+                    if (can == PlaceError.LowCeiling) Message = LowCeiling; // F-003: o motivo, já na prévia
                     if (LavaCursor.Burns(Em, PlaceKind, feet, Orientation)) { LavaCursor.Mark(feet); Message = $"{Capital(PartCatalog.Name(PlaceKind))}: {LavaCursor.WillBurn}"; } // H4-6
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
@@ -809,7 +815,8 @@ namespace Hearth.Client
                             PlaceError error = MechanicsApi.TryPlace(Em, PlaceKind, feet, Orientation, out _, built: false, style: StyleInHand);
                             placed = error == PlaceError.None;
                             Message = placed ? $"{PartCatalog.Name(PlaceKind)} planejada: os aldeões trazem o material."
-                                : error == PlaceError.OnePerPlace ? "Já há uma mesa do prefeito neste lugar." : "Não cabe aqui (" + error + ").";
+                                : error == PlaceError.OnePerPlace ? "Já há uma mesa do prefeito neste lugar."
+                                : error == PlaceError.LowCeiling ? LowCeiling : "Não cabe aqui (" + error + ").";
                         }
                         Sounds.Ui(placed ? "place" : "error", 0.45f);
                     }

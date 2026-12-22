@@ -428,10 +428,14 @@ namespace Hearth.Voxels.Mechanics
                 case PartKind.LampPost: // the pole and its lantern
                 case PartKind.CrystalLamp: // o poste e o cristal no alto
                 case PartKind.SilverBell: // a armação e o sino
-                case PartKind.WeaponRack: // H2-6: o cavalete e as armas em pé
                 case PartKind.OfferingPost: // H4-6: o poste e a corda
                     cells.Add(int3.zero);
                     cells.Add(new int3(0, 1, 0));
+                    break;
+                case PartKind.WeaponRack: // F-003 (22/12): três de largura (o modelo tem 2,7), um de fundo, dois de altura
+                    for (int y = 0; y <= 1; y++)
+                    for (int x = -1; x <= 1; x++)
+                        cells.Add(new int3(x, y, 0));
                     break;
                 case PartKind.Trap: // flush with the ground
                     cells.Add(int3.zero);
@@ -574,6 +578,13 @@ namespace Hearth.Voxels.Mechanics
             point = new float3(anchor.x + 0.5f, anchor.y, anchor.z + 0.5f) + math.mul(Directions.Rotation(orientation), u.Local);
             heading = u.Heading - orientation * math.PI / 4f;
         }
+
+        /// <summary>F-003 (22/12): o suporte ocupa 2 de altura, mas as lanças em pé chegam a 4,5
+        /// blocos do chão: ele só vai onde há tantos blocos livres acima do chão (PlaceError.LowCeiling).</summary>
+        public const int RackHeadroom = 5;
+
+        /// <summary>Blocos livres acima do chão que a peça pede além da sua ocupação (0: só a ocupação).</summary>
+        public static int Headroom(PartKind kind) => kind == PartKind.WeaponRack ? RackHeadroom : 0;
 
         /// <summary>Parts villagers walk through although they hold their cells (nothing else can
         /// be put there).</summary>

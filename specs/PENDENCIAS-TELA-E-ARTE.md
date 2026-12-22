@@ -179,7 +179,7 @@ Tamanho, modelos e pose aprovados nas folhas `Captures/Arte/carrocas.png` e `Cap
 
 Deixaram de ser provisórios: a lavoura (terra A do lote 7, seca quando pede água e escura depois de regada, e as sete culturas nas quatro fases: trigo C, milho B, cenoura A, nabo A, abóbora C, linho C, flor de tinta A), a lança da milícia B (na mão, com a estocada de duas mãos, e deitada na pilha), o suporte de armas B (vazio e com 1 a 4 lanças em pé) e o poço 07A de madeira. Gerados por `python Tools/voxart/build.py` (`lavoura.py`, `villager.tool("spear")`, `things.weaponrack`, `things.well`); `python Tools/voxart/confere_astra.py` confere que a geometria é a dos VOX aprovados.
 
-**Ocupação (decidida em 22/12, F-003)**: o poço ocupa 2 × 2 (3 de altura), com o modelo no meio dos quatro blocos.
+**Ocupação (decidida em 22/12, F-003)**: o poço ocupa 2 × 2 (3 de altura), com o modelo no meio dos quatro blocos; o suporte ocupa 3 × 1 × 2 e pede 5 blocos livres acima do chão (as lanças chegam a 4,5: sob teto de 3 atravessariam), com o motivo na mensagem ("Teto baixo").
 
 ## Arte provisória
 

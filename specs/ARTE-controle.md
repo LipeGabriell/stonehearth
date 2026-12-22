@@ -393,6 +393,6 @@ Verificação: folhas `Tools/voxart/conferencia_astra.py` (peça ao lado do alde
 **Decisões abertas para o Felipe**
 
 - ~~Ocupação do poço~~: decidido em 22/12 (F-003): a peça ocupa 2 × 2 (3 de altura) e o modelo fica no meio dos quatro blocos (`ObjectArtRenderSystem.WellShift`); está no `AnimationClipTests` com quem tira água ao lado.
-- Ocupação do suporte: o modelo tem 27 × 9 voxels (2,7 blocos de largura) e, com as lanças, 4,5 blocos de altura; a peça ocupa 1 × 1 × 2. Idem.
+- ~~Ocupação do suporte~~: decidido em 22/12 (F-003): a peça ocupa 3 × 1 × 2; acima dos 2 de altura (o topo do cavalete, 2,2, e as lanças, até 4,5) é só desenho, e a colocação pede 5 blocos livres acima do chão (`PartCatalog.RackHeadroom`, `PlaceError.LowCeiling`: sob um teto de 3 as lanças atravessariam). Está no `AnimationClipTests`, com quem pega a arma ao lado.
 - Fundas no suporte: o estudo só mostra lanças; onde e como pendurar as fundas.
 - A lança tem 4,1 blocos: na estocada a ponta vai a 4 blocos do corpo.

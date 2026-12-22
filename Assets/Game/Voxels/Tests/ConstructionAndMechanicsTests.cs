@@ -1119,5 +1119,37 @@ namespace Hearth.Voxels.Tests
                 UsedFromBeside(well, ground);
             }
         }
+
+        /// <summary>F-003 (22/12): o suporte de armas ocupa 3 × 1 × 2 em todo giro e é usado de fora; as
+        /// lanças em pé chegam a 4,5 blocos, então ele só vai onde há 5 blocos livres acima do chão:
+        /// sob um teto de 3, não (nem posto, nem movido para lá); sob um de 5, sim.</summary>
+        [Test]
+        public void TheWeaponRack_HoldsThreeByOneByTwo_AndNeedsFiveBlocksOfHeadroom()
+        {
+            Entity first = Entity.Null;
+            foreach (byte turn in new byte[] { 0, 2, 4, 6 })
+            {
+                int3 at = new int3(20 + turn * 2, Floor, 18);
+                Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.WeaponRack, at, turn, out Entity rack, built: true), $"giro {turn}");
+                if (first == Entity.Null) first = rack;
+                var ground = GroundCells(PartKind.WeaponRack, at, turn, out int all);
+                Assert.AreEqual(6, all, "3 × 1 × 2");
+                Assert.AreEqual(3, ground.Count, "3 × 1 no chão");
+                UsedFromBeside(rack, ground);
+            }
+            Assert.AreEqual(5, PartCatalog.Headroom(PartKind.WeaponRack));
+            // Um teto a 3 blocos do chão, e outro a 5.
+            for (int x = 33; x <= 39; x++)
+            for (int z = 24; z <= 28; z++)
+            {
+                VoxelWorldBootstrap.RequestEdit(_em, new int3(x, Floor + 3, z), BlockIds.Stone);
+                VoxelWorldBootstrap.RequestEdit(_em, new int3(x + 8, Floor + 5, z), BlockIds.Stone);
+            }
+            Tick();
+            Assert.AreEqual(PlaceError.LowCeiling, MechanicsApi.CanPlace(_em, PartKind.WeaponRack, new int3(36, Floor, 26), 0), "teto de 3: as lanças atravessariam");
+            Assert.AreEqual(PlaceError.LowCeiling, MechanicsApi.TryMove(_em, first, new int3(36, Floor, 26), 0), "nem movido para lá");
+            Assert.AreEqual(PlaceError.None, MechanicsApi.CanPlace(_em, PartKind.WeaponRack, new int3(44, Floor, 26), 0), "teto de 5: cabe");
+            Assert.AreEqual(PlaceError.None, MechanicsApi.CanPlace(_em, PartKind.Chair, new int3(36, Floor, 26), 0), "a cadeira cabe sob o teto de 3");
+        }
     }
 }
