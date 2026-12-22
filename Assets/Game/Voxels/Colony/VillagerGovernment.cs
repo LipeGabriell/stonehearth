@@ -70,7 +70,7 @@ namespace Hearth.Village
         /// <summary>O treino da Fortaleza: uma hora por dia junto ao suporte de armas, de dia.</summary>
         bool TryDrill(Entity v)
         {
-            if (!_drill || _raid || CoolingDown(v, TaskKind.Govern)) return false;
+            if (!_drill || _raid || CoolingDown(v, TaskKind.Train)) return false;
             EntityManager em = EntityManager;
             Villager who = em.GetComponentData<Villager>(v);
             if (!StanceActions.Drills(em, v, who) || Militia.Mustered(em, v)) return false;
@@ -85,11 +85,15 @@ namespace Hearth.Village
                 float d = math.distancesq(at, (float3)em.GetComponentData<MechanicalPart>(r).Anchor);
                 if (d < best) { best = d; rack = r; }
             }
-            if (rack == Entity.Null) return false;
+            if (rack == Entity.Null)
+            {
+                _needCooldown[(v, TaskKind.Train)] = _now + 60.0; // sem suporte: não procura de novo a cada decisão
+                return false;
+            }
             int3 anchor = em.GetComponentData<MechanicalPart>(rack).Anchor;
             if (!WalkToStation(v, rack, anchor))
             {
-                _needCooldown[(v, TaskKind.Govern)] = _now + 60.0;
+                _needCooldown[(v, TaskKind.Train)] = _now + 60.0;
                 return false;
             }
             Begin(v, new VillagerTask { Kind = TaskKind.Govern, Index = 2, Entity = rack, Target = anchor, Step = 1, Timer = GovernmentRules.TrainHours / 24f * WorldTime.DayLength }, "indo treinar no suporte de armas");
