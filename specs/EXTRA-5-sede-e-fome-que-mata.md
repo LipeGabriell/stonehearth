@@ -1,19 +1,17 @@
 # EXTRA-5 · Sede, e fome que mata
 
-O Felipe pediu em 22/12 sede e morrer de fome. Hoje ninguém bebe nada e a fome só deixa fraco. A sede entra como necessidade física (alguém bebe num lugar de verdade, ou leva água), e fome e sede passam a poder matar. Isso muda o ritmo do jogo inteiro, então a spec traz **duas intensidades** com números e recomenda uma, sem escolher por ele. **Spec para ler e aprovar: nada disto está implementado.**
+O Felipe pediu em 22/12 sede e morrer de fome. Hoje ninguém bebe nada e a fome só deixa fraco. A sede entra como necessidade física (alguém bebe num lugar de verdade, ou leva água), e fome e sede passam a poder matar. Isso muda o ritmo do jogo inteiro, então há **duas intensidades**, escolhidas no novo jogo. **Aprovada em 22/12; nada disto está implementado.**
 
 Muda duas decisões do README: H2-5 "Aldeão passa a ter sede? Não" e a regra "Ninguém morre de fome" (MECANICAS, Necessidades).
 
-## Para o Felipe decidir
+## Decidido em 22/12
 
-A spec segue a primeira opção de cada pergunta.
-
-1. **Que intensidade?** (a) **Leve**: dá pressão e histórias; um dia de descuido não mata ninguém, só uma vila sem comida nem água por vários dias perde gente. (b) **Dura**: sobrevivência de verdade; uma estação ruim, uma expedição sem água ou um posto esquecido matam.
-2. **Seletor:** (a) uma opção nova na tela de novo jogo, coluna Vila, **"Rigor da vida: Leve / Dura"**, começando em Leve; vale também para a velhice (EXTRA-6). (b) Amarrado à dificuldade: Pacífico e Normal leve, Desafiador dura. (c) Sem seletor: vale a intensidade escolhida na pergunta 1.
-3. **Onde se bebe na vila:** (a) em qualquer água limpa (margem de rio ou lago, poço) e no **barril de água**, peça nova que os carregadores enchem e que se põe junto das mesas. (b) Só na água do mundo e no poço, sem barril.
-4. **Água contaminada** (mancha do pântano, rio abaixo no surto da H4-7): (a) bebe-se só sem outra água a até 60 blocos, e cada gole dá Miasma +10. (b) Nunca se bebe.
-5. **Quem desfalece de fome ou de sede:** (a) deita onde está e os outros levam comida e água até ele, como já fazem com quem tem febre; morre só se ninguém levar. (b) Morre direto quando a vida chega a zero.
-6. **Crianças:** (a) a mesma regra, com tudo caindo na metade da velocidade. (b) Criança não morre de fome nem de sede.
+1. O jogo começa na intensidade **Leve**.
+2. Um seletor no novo jogo, coluna Vila: **"Rigor da vida: Leve / Dura"**, em Leve de início. É o mesmo da velhice (EXTRA-6), e não muda depois de começar.
+3. Bebe-se na água do mundo, no poço e no barril de água.
+4. Água contaminada só se bebe sem outra a até 60 blocos, com Miasma +10 por gole.
+5. No limite, a pessoa desfalece e pode ser salva por quem levar comida e água.
+6. Criança segue a mesma regra, com tudo à metade da velocidade.
 
 ## O que existe hoje (lido no código em 22/12)
 
@@ -32,7 +30,7 @@ A spec segue a primeira opção de cada pergunta.
 1. Nova necessidade **Sede** (`VillagerNeeds.Drink`, 0 a 1, começa cheia), na mesma conta de `UpdateNeeds`: cai pela tabela, pela metade dormindo. Pensamentos "Com sede" (abaixo de 0,3) e "Sedento" (a 0), como os da fome.
 2. **Beber é ir até a água**: margem de água limpa (célula com meio bloco de água ou mais, que não seja mar, lava, gelo nem contaminada), poço, barril de água. Beber enche a Sede: 4 s na margem, 6 s no poço (12 s na seca), 2 s no barril. Chá e leite, quando alguém os toma, também enchem.
 3. **Quando**: depois de comer, na mesma parada, no ponto de água mais perto de onde comeu; e a qualquer hora abaixo de 0,35 (a linha da regra de comer da vila, a mesma de "Regras dele"). Na ordem de decisão, "beber" entra logo depois de "comer".
-4. **Barril de água** (pergunta 3): peça 1 × 1 do carpinteiro (3 toras), guarda 20 goles. Os carregadores o enchem como a rega busca água: 1 balde = 5 goles, do poço ou da margem mais perto; regra "manter cheio" ligada. Posto junto das mesas, ninguém anda até o rio para beber.
+4. **Barril de água**: peça 1 × 1 do carpinteiro (3 toras), guarda 20 goles. Os carregadores o enchem como a rega busca água: 1 balde = 5 goles, do poço ou da margem mais perto; regra "manter cheio" ligada. Posto junto das mesas, ninguém anda até o rio para beber.
 5. **Cantil** (item novo, carpinteiro: 1 tora → 2, ao alcance desde o começo): leva 4 goles; 1 gole enche metade da Sede, no cantil e no barril. Quem leva lanche para a obra longe leva também um cantil cheio, se houver no estoque; sem cantil, volta para beber como volta para comer.
 6. **Pontos de água por assentamento**: uma lista (margens a cada 2 blocos dentro da área e 16 além, poços, barris) refeita **uma vez por hora de jogo**, em fatias de até 256 células por quadro. Beber escolhe da lista; nenhuma inundação por gole. Margem que secou ou congelou sai da lista na hora seguinte.
 
@@ -49,19 +47,19 @@ A spec segue a primeira opção de cada pergunta.
 12. **Seca** (H2-5): na seca, Sede ×1,25; o poço já leva 12 s; arroio fraco pode secar e sair da lista. A represa e o barril passam a valer como reserva.
 13. **Frio** (H4-3): margem com gelo não serve. Barril a até 5 blocos de fogo aceso aceita gelo: 1 gelo = 5 goles. No frio de base, grupo com a tenda armada e lenha derrete neve: 1 gole por pessoa por hora.
 14. **Calor** (H4-6): no quente do vulcão, Sede ×2 (×1,5 com o traje de salamandra).
-15. **Pântano** (pergunta 4): poça e rio contaminados só entram na lista sem outra água a até 60 blocos; cada gole ali dá Miasma +10 (H4-4).
+15. **Pântano**: poça e rio contaminados só entram na lista sem outra água a até 60 blocos; cada gole ali dá Miasma +10 (H4-4).
 
 ### Fome e sede que matam
 
 16. Com **Comida ou Sede a zero**, a vida cai pela tabela, **até o fim**. A exaustão sozinha continua como hoje (até 0,05, nunca mata).
-17. **Desfalecido** (pergunta 5): com a vida abaixo da linha da tabela, deita onde está (ou na cama a até 10 blocos), larga a carga e não faz nada. O curandeiro, ou qualquer morador livre, leva 1 comida e 1 gole (do barril, do cantil ou um balde) até ele, como na febre (3 s). Comida e Sede acima de zero, a vida volta a subir e ele levanta acima de 0,35. Aviso com pausa: "X desfaleceu de sede".
+17. **Desfalecido**: com a vida abaixo da linha da tabela, deita onde está (ou na cama a até 10 blocos), larga a carga e não faz nada. O curandeiro, ou qualquer morador livre, leva 1 comida e 1 gole (do barril, do cantil ou um balde) até ele, como na febre (3 s). Comida e Sede acima de zero, a vida volta a subir e ele levanta acima de 0,35. Aviso com pausa: "X desfaleceu de sede".
 18. A zero, morre; o diário e o livro da vila dizem "morreu de fome" ou "morreu de sede".
 19. **Na estrada**: o desfalecido é carregado pelo grupo (passo ×0,8); morre no grupo se a água ou a comida não vierem. O corpo é o de EXTRA-6.
-20. **Crianças** (pergunta 6): a mesma regra, com Comida, Sede e a perda de vida caindo na metade da velocidade.
+20. **Crianças**: a mesma regra, com Comida, Sede e a perda de vida caindo na metade da velocidade.
 
 ## Números (`ThirstRules`, `VillagerRules`; todos de teste)
 
-| Nome | Leve (recomendada) | Dura | O que é |
+| Nome | Leve (padrão) | Dura | O que é |
 | --- | --- | --- | --- |
 | `DrinkPerDay` | 1,5 | 2,0 | Quanto a Sede cai por dia acordado (dormindo, metade) |
 | `ThirstyBelow` | 0,35 | 0,35 | Vai beber fora das refeições |
@@ -79,7 +77,7 @@ A spec segue a primeira opção de cada pergunta.
 | `DirtyReach`, `DirtyMiasma` | 60, +10 | 60, +10 | Água contaminada |
 | `PointsRefresh` | 1 h de jogo, 256 células por quadro | igual | Lista de pontos de água |
 
-**O que cada uma faz ao começo do jogo.** Leve: nos primeiros 10 dias a sede é só caminho até o rio (o berço tem rio a até 200 blocos do centro, BASE-4); o barril é conforto, e a fome só mata se a comida acabar por inteiro por quase uma semana. O primeiro teste é o primeiro inverno (dias 19 a 24). Dura: o estandarte longe da água pede barril ou poço na primeira semana; a primeira expedição precisa de cantis; um inverno sem estoque mata no terceiro dia. **Recomendação: Leve, com o seletor (pergunta 2)**: ele joga early e mid game primeiro, e a Dura castiga erro de logística antes de a vila ter carroça e poço.
+**O que cada uma faz ao começo do jogo.** Leve: nos primeiros 10 dias a sede é só caminho até o rio (o berço tem rio a até 200 blocos do centro, BASE-4); o barril é conforto, e a fome só mata se a comida acabar por inteiro por quase uma semana. O primeiro teste é o primeiro inverno (dias 19 a 24). Dura: o estandarte longe da água pede barril ou poço na primeira semana; a primeira expedição precisa de cantis; um inverno sem estoque mata no terceiro dia. A Leve é o padrão porque a Dura castiga erro de logística antes de a vila ter carroça e poço.
 
 ## O que o jogador vê e faz
 
@@ -99,7 +97,7 @@ A spec segue a primeira opção de cada pergunta.
 - **Cidade com prefeito**: a decisão 3 de H3-1 (comida) fica; o prefeito não põe barril (só constrói casas), e a aba Travando avisa.
 - **Lava ou obsidiana onde havia água**: a margem sai da lista na hora seguinte.
 - **Racionamento** (decreto H3-3): continua 25% menos comida por refeição; com fome que mata, o Travando conta os dias de comida.
-- **Dificuldade**: o rigor é independente dela (pergunta 2, a). Pacífico com Dura vale: sem orcs, a fome e a sede ainda matam.
+- **Dificuldade**: o rigor é independente dela. Pacífico com Dura vale: sem orcs, a fome e a sede ainda matam.
 
 ## O que NÃO entra
 

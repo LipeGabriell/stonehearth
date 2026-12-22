@@ -1,19 +1,17 @@
 # EXTRA-8 · Carroça que quebra
 
-O Felipe pediu em 22/12 a carroça que quebra. Ela passa a ter um **estado** que cai com o caminho, pouco na estrada boa e muito no mato, e o Engenheiro a conserta. Quem cuida dela não vê quebra nenhuma; quem a manda gasta vê a conta antes de partir. Quebrada no meio do caminho, a carroça, a carga e o condutor ficam lá de verdade. **Spec para ler e aprovar: nada disto está implementado.**
+O Felipe pediu em 22/12 a carroça que quebra. Ela passa a ter um **estado** que cai com o caminho, pouco na estrada boa e muito no mato, e o Engenheiro a conserta. Quem cuida dela não vê quebra nenhuma; quem a manda gasta vê a conta antes de partir. Quebrada no meio do caminho, a carroça, a carga e o condutor ficam lá de verdade. **Aprovada em 22/12; nada disto está implementado.**
 
 Fecha a lacuna de H2-2 e H2-6 "a carroça quebrada e o conserto pelo Engenheiro" (LACUNAS M-011).
 
-## Para o Felipe decidir
+## Decidido em 22/12
 
-A spec segue a primeira opção de cada pergunta.
-
-1. **Como ela quebra?** (a) Pelo **estado**, de 100 a 0, que se vê e se prevê: só quebra em 0. (b) Por chance a cada trecho ruim, maior quanto mais gasta.
-2. **Quem conserta?** (a) O Engenheiro; na estrada, o condutor pode fazer **um remendo** com as toras de reserva, que dá para mancar até uma ponta. (b) Só o Engenheiro, também na estrada.
-3. **Manutenção:** (a) automática: carroça parada abaixo de um limite que o jogador muda (padrão 60) vai para o Engenheiro sozinha. (b) Só por ordem.
-4. **Carroça que não aguenta a viagem:** (a) as linhas automáticas não partem, com o motivo; o jogador pode mandar assim mesmo. (b) Parte sempre, com aviso.
-5. **Emboscada estraga a carroça?** (a) Sim: −20 quando os orcs chegam a pegar carga. (b) Não: só o caminho desgasta.
-6. **O condutor que ficou na estrada sem remendo:** (a) espera 1 dia com a carga e depois volta a pé, deixando a carroça marcada no mapa. (b) Fica até o socorro chegar.
+1. A carroça tem um estado visível, de 100 a 0; só quebra em 0.
+2. O Engenheiro conserta. O condutor pode fazer **um só remendo, que não se repete até o Engenheiro consertar a carroça de verdade**.
+3. Manutenção automática abaixo de 60.
+4. A linha que não aguenta a viagem não parte; o jogador tem "mandar assim mesmo".
+5. Emboscada em que os orcs pegam carga tira 20 de estado.
+6. O condutor sem remendo espera 1 dia e volta a pé, e a carroça quebrada **fica marcada no mapa e no minimapa**, com a carga que ficou e as ordens.
 
 ## O que existe hoje (lido no código em 22/12)
 
@@ -31,24 +29,24 @@ A spec segue a primeira opção de cada pergunta.
 1. Cada carroça tem um **estado** de 0 a 100; nova, 100. Quem gasta é o caminho: cada passo da rota soma o desgaste do chão dele, multiplicado pela carga. Sem sorteio.
 2. **Desgaste por passo** (tabela): estrada e ponte quase nada, trilha pouco, chão o quíntuplo da estrada, e mais em subida, vau e degrau aberto. Carga cheia desgasta 50% mais que vazia. O boi não muda o desgaste: muda a capacidade.
 3. **Faixas**: até 50, boa; abaixo de 50, **gasta** (passo ×0,9); abaixo de 25, **frágil** (passo ×0,75, aviso no diário e pino em terracota); em 0, **quebrada**.
-4. O que mais tira estado: emboscada em que os orcs pegaram carga, −20 (pergunta 5). Lava e fogo queimam a carroça como madeira (M-051), fora daqui.
+4. O que mais tira estado: emboscada em que os orcs pegaram carga, −20. Lava e fogo queimam a carroça como madeira (M-051), fora daqui.
 
 ### Antes de partir
 
 5. Ao planejar a rota, o jogo soma o desgaste dela (ida e volta) no mesmo passo em que já calcula o tempo. A ficha mostra "gasta 13 · chega com 48".
-6. Se a conta passa do estado, as linhas automáticas (posto, imposto, entrega, frente de obra) **não partem**: "precisa de conserto". O jogador pode mandar assim mesmo, e a ficha mostra em que ponto da rota ela quebra (pergunta 4). Assim, quebra só vem de quem mandou, de emboscada ou de caminho cortado que fez dar a volta.
+6. Se a conta passa do estado, as linhas automáticas (posto, imposto, entrega, frente de obra) **não partem**: "precisa de conserto". O jogador pode mandar assim mesmo, e a ficha mostra em que ponto da rota ela quebra. Assim, quebra só vem de quem mandou, de emboscada ou de caminho cortado que fez dar a volta.
 
 ### Manutenção
 
-7. Carroça estacionada abaixo do limite (pergunta 3) entra no trabalho do Engenheiro do lugar: ele leva o material e conserta ali, até 100. Custa 1 tora e 15 s a cada 25 pontos; começou abaixo de 25, mais 1 barra de ferro (o eixo). Os níveis dele encurtam o tempo, como nas máquinas, e ele ganha a experiência de conserto de hoje.
+7. Carroça estacionada abaixo do limite entra no trabalho do Engenheiro do lugar: ele leva o material e conserta ali, até 100. Custa 1 tora e 15 s a cada 25 pontos; começou abaixo de 25, mais 1 barra de ferro (o eixo). Os níveis dele encurtam o tempo, como nas máquinas, e ele ganha a experiência de conserto de hoje.
 8. Posto e cidade com Engenheiro consertam na ponta de lá; sem, só na vila. Com invasor por perto, espera.
 
 ### Quebrada na estrada
 
 9. Em 0 ela **para onde está**. Carga, boi e condutor ficam lá; a escolta também. Aviso com pausa "A carroça de [condutor] quebrou", e o pino fixo da EXTRA-4. O grupo come da carga e dorme no lugar, como em viagem.
-10. **Remendo** (pergunta 2): toda carroça sai com 2 toras de reserva, fora da carga. O condutor gasta as duas e 60 s, e ela volta a 15: frágil, anda ainda cerca de 650 blocos de chão com meia carga. Um remendo por viagem. Ela segue para a ponta mais perto e ali espera conserto.
-11. Sem remendo, a ficha dá três ordens: **Mandar conserto** (o Engenheiro vai a pé, com 3 toras e 1 barra de ferro, e conserta no lugar até 60, em 40 s), **Buscar a carga** (outra carroça livre vai, passa a carga em 5 s por pilha e segue a entrega), **Largar e voltar** (condutor e escolta voltam a pé, o boi com eles).
-12. Sem ordem, o condutor espera 1 dia e volta a pé (pergunta 6). A carroça largada fica no mapa com a carga, e **não some**: pode ser consertada ou esvaziada quando o jogador quiser.
+10. **Remendo**: toda carroça sai com 2 toras de reserva, fora da carga. O condutor gasta as duas e 60 s, e ela volta a 15: frágil, anda ainda cerca de 650 blocos de chão com meia carga. Ela segue para a ponta mais perto e ali espera conserto. **O remendo não se repete**: a carroça fica marcada "remendada" até um Engenheiro a consertar, na vila ou na estrada, mesmo que faça outras viagens. Quebrou remendada, só o Engenheiro resolve. As 2 toras de reserva voltam a ela no conserto.
+11. Quebrada, a ficha e o pino dão três ordens: **Mandar conserto** (o Engenheiro vai a pé, com 3 toras e 1 barra de ferro, e conserta no lugar até 60, em 40 s), **Buscar a carga** (outra carroça livre vai, passa a carga em 5 s por pilha e segue a entrega), **Largar** (condutor e escolta voltam a pé, o boi com eles; a carga fica).
+12. Sem ordem, o condutor espera 1 dia e volta a pé. A carroça largada fica no lugar com a carga e **não some**. **Pino próprio** no mapa e no minimapa (EXTRA-4), com a roda partida, "quebrada há 3 dias", as pilhas que ficaram e se já foi remendada; dele se mandam as ordens de conserto e de buscar a carga a qualquer tempo. O pino sai quando ela é consertada ou trazida; o que os orcs levarem some da conta quando alguém do jogador vir.
 13. **Perigo**: patrulha orc que vê a carroça parada marca o trecho, como hoje; um bando que chega a ela encontra quem estiver lá e luta pelas regras de H2-3. Sem ninguém, cada orc leva 1 pilha, uma vez.
 
 ## Números (`CartWear`, tabela nova; todos de teste)
@@ -63,7 +61,7 @@ A spec segue a primeira opção de cada pergunta.
 | `AmbushWear` | 20 | Emboscada com carga levada |
 | `KeepAbove` | 60 (muda na ficha) | Manutenção automática |
 | `MendLogs`, `MendSeconds` | 1 tora e 15 s por 25 pontos | Na vila; +1 barra de ferro abaixo de 25 |
-| `PatchLogs`, `PatchSeconds`, `PatchTo` | 2 · 60 s · 15 | Remendo do condutor |
+| `PatchLogs`, `PatchSeconds`, `PatchTo` | 2 · 60 s · 15 | Remendo do condutor, um até o próximo conserto do Engenheiro |
 | `FieldTo`, `FieldSeconds` | 60 · 40 s | Conserto do Engenheiro na estrada |
 | `StrandedDays` | 1 | O condutor espera isso e volta |
 | `PeacefulWear` | ×0,5 | Desgaste no Pacífico |
@@ -84,18 +82,18 @@ Conserto típico: 2 toras e 30 s de Engenheiro a cada 3 ou 4 viagens no mato; a 
 
 - **Ficha da carroça** (`Carroca-A` ou B): barra de estado, "gasta 13 · chega com 48", o limite da manutenção com o seletor, Consertar agora, e as três ordens quando quebrada.
 - **Rota no mapa**: o trecho que mais gasta em terracota; junto dele, o atalho para a obra de estrada ou rampa de H2-2.
-- **Pino** (EXTRA-4): frágil e quebrada em terracota, com o motivo.
+- **Pino** (EXTRA-4): frágil em terracota; quebrada, o pino próprio com a carga e as três ordens.
 - **Travando** (H3-5): "A carroça de [posto] precisa de conserto", "Sem Engenheiro para a carroça".
 - Componentes do guia: barra, linha de custo, faixa de estado, aviso com pausa. Sem tela nova.
 
 ## Casos de borda
 
-- **Save no meio**: estado, limite, se já remendou, quebrada desde quando, quem espera, o Engenheiro a caminho e o que leva, a carga passando de uma para outra. O desgaste da rota refaz-se com o passo (`PaceDirty`).
+- **Save no meio**: estado, limite, se está remendada, quebrada desde quando, quem espera, o Engenheiro a caminho e o que leva, a carga passando de uma para outra. O desgaste da rota refaz-se com o passo (`PaceDirty`).
 - **Sem Engenheiro** na vila: a carroça segue até ficar frágil e a linha para, com "sem Engenheiro". O remendo continua valendo na estrada. Sem Engenheiro também não há carroça nova, como hoje.
 - **Viagem de fundação de um posto**: a mesma conta; se não aguenta, o cartão diz antes de juntar o grupo.
 - **Imposto da cidade**: fica na carga da carroça quebrada e chega quando ela chegar.
 - **Quebrada em vau, ponte ou área viva**: para na última célula seca; quem passa atravessa a célula dela, como hoje com a parada.
-- **Chamar de volta** uma carroça quebrada: é a ordem Largar e voltar.
+- **Chamar de volta** uma carroça quebrada: é a ordem Largar.
 - **Caravana vizinha** e as carroças do clã: não têm estado (são desenho).
 - **Dificuldade**: Pacífico, metade do desgaste; Normal e Desafiador iguais.
 
@@ -112,10 +110,10 @@ Conserto típico: 2 toras e 30 s de Engenheiro a cada 3 ou 4 viagens no mato; a 
 3. Cheia gasta 1,5 vez o que gasta vazia.
 4. Carroça cujo estado não cobre a viagem: a linha do posto não parte e mostra "precisa de conserto"; "mandar assim mesmo" parte, e ela quebra no ponto que a ficha previu.
 5. Estacionada com 55 e limite 60, o Engenheiro a conserta até 100 com 2 toras; com 20, usa 4 toras e 1 barra de ferro.
-6. Quebrada na estrada: a carga e o condutor continuam ali; o remendo a leva a 15 e ela chega à ponta mais perto; não há segundo remendo na mesma viagem.
+6. Quebrada na estrada: a carga e o condutor continuam ali; o remendo a leva a 15 e ela chega à ponta mais perto; na viagem seguinte, sem ter passado pelo Engenheiro, ela quebra de novo e o remendo não aparece; consertada por ele, volta a aparecer.
 7. Mandar conserto: o Engenheiro viaja com o material, conserta até 60 e volta com o grupo.
 8. Buscar a carga: outra carroça recebe as pilhas, uma a uma, e entrega; o pagamento é pelo que chegou.
-9. Sem ordem, o condutor volta depois de 1 dia; 10 dias depois a carroça e a carga continuam lá.
+9. Sem ordem, o condutor volta depois de 1 dia; 10 dias depois a carroça e a carga continuam lá, e o pino, no mapa e no minimapa, mostra as pilhas e dá as ordens.
 10. Emboscada em que os orcs levam 1 pilha tira 20 de estado; emboscada vencida sem perda, nada.
 11. Gasta anda a ×0,9 e frágil a ×0,75.
 12. Sem Engenheiro, a linha para com o motivo.
@@ -128,7 +126,7 @@ Roteiro manual (15 min, com o estado posto em 30 pelo F9): mandar uma entrega lo
 
 - H2-2, H2-3, H2-6: no jogo. EXTRA-4 (o pino e a ficha do grupo): antes. EXTRA-2 (rota por pontos): a conta de desgaste segue a rota escolhida, e um desvio pela estrada passa a valer por dois motivos.
 - Ordem sugerida entre as cinco: **a terceira**, depois de EXTRA-4 e EXTRA-7.
-- Arte (aprovar antes): carroça quebrada (roda caída, inclinada, com e sem carga), pose de conserto ajoelhado com martelo, ícone de estado da carroça. Provisório: a carroça de hoje inclinada, a pose de construir, o ícone do martelo.
+- Arte (aprovar antes): carroça quebrada (roda caída, inclinada, com e sem carga), pose de conserto ajoelhado com martelo, ícone de estado da carroça e o do pino (roda partida). Provisório: a carroça de hoje inclinada, a pose de construir, o ícone do martelo.
 
 ## Custo
 
