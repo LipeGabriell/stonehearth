@@ -1,0 +1,17 @@
+# H3-2: as vilas vizinhas conhecidas, um enviado com proposta de tratado e a vila vizinha 1 de perto.
+mundo semente=12345
+vila aldeoes=8 comida=100
+hora h=9
+revelar
+relacao vila=1 valor=0.45
+enviar enviado vila=1 proposta=tratado
+janela vizinhos
+esperar 2s
+capturar mapa-vizinhos.png
+janela fechar
+carregar em=vizinha1 raio=4
+esperar carregar
+camera olhar=vizinha1 distancia=45 giro=30 inclinacao=50
+esperar 6s
+capturar vila-vizinha.png
+despejar estado.txt

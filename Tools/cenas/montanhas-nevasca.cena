@@ -1,0 +1,18 @@
+# H4-3: o maciço gelado, a mesa do troll, aldeões perto, nevasca e elementais de gelo.
+mundo semente=12345
+vila aldeoes=8 comida=100
+hora h=11
+carregar em=mesa raio=6
+esperar carregar
+aldeoes n=3 em=mesa de=sul dist=14
+camera olhar=mesa distancia=50 giro=20 inclinacao=48
+esperar 6s
+capturar macico.png
+clima tipo=nevasca horas=6
+criar tipo=elemental-gelo n=2 em=mesa de=sul dist=8
+esperar 8s
+capturar nevasca.png
+camera olhar=mesa distancia=24
+esperar 4s
+capturar troll.png
+despejar estado.txt

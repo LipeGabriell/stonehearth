@@ -1,0 +1,20 @@
+# H4-4: o pântano longe da vila (T-008), a mancha crescida, criaturas e a cabana da bruxa.
+mundo semente=12345
+vila aldeoes=8 comida=100
+hora h=11
+carregar em=pantano raio=7
+esperar carregar
+aldeoes n=3 em=pantano
+mancha raio=60
+criar tipo=aranha n=2 em=pantano de=leste dist=6
+criar tipo=lagarto n=2 em=pantano de=oeste dist=6
+criar tipo=sapo n=2 em=pantano de=sul dist=5
+camera olhar=pantano distancia=48 giro=30 inclinacao=50
+esperar 8s
+capturar pantano.png
+carregar em=cabana raio=3
+esperar carregar
+camera olhar=cabana distancia=26 giro=210 inclinacao=42
+esperar 5s
+capturar cabana-da-bruxa.png
+despejar estado.txt

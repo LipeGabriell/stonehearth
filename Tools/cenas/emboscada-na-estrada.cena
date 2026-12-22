@@ -1,0 +1,18 @@
+# H2-3: acampamento perto da estrada para a vila vizinha 1, o trecho conhecido, a carroça passando.
+mundo semente=12345
+vila aldeoes=8 comida=100
+hora h=8
+revelar
+orcs acampamento em=rumo1-30 de=leste dist=45
+carregar em=rumo1-30 raio=6
+esperar carregar
+esperar ate=acampamento max=40s
+orcs estrada em=rumo1-30
+velocidade x=3
+enviar carroca vila=1
+camera olhar=rumo1-30 distancia=55 inclinacao=55
+esperar 20s
+capturar bando-na-espera.png
+esperar 30s
+capturar carroca-no-trecho.png
+despejar estado.txt

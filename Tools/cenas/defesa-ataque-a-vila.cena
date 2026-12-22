@@ -1,0 +1,17 @@
+# T-001: a defesa e o combate na vila, com guardas e arqueiro, contra 6 orcs vindos do norte.
+mundo semente=12345
+vila aldeoes=10 comida=120
+aldeoes n=2 oficio=guarda nivel=2
+aldeoes n=1 oficio=arqueiro nivel=1
+hora h=10
+camera olhar=vila distancia=45 giro=30 inclinacao=50
+esperar 4s
+capturar antes.png
+orcs atacar n=6 de=norte dist=40
+esperar ate=combate max=40s
+camera olhar=vila distancia=34 giro=10 inclinacao=48
+esperar 8s
+capturar combate-1.png
+esperar 15s
+capturar combate-2.png
+despejar estado.txt

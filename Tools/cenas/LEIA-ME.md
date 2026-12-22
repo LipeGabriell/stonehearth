@@ -1,0 +1,202 @@
+# Bancada de depuração e cenas roteirizadas
+
+A bancada monta uma situação no jogo com comandos curtos: cria bichos, orcs e aldeões, mexe no tempo e no clima, força eventos. Ela não muda regra nenhuma, só chama as APIs que o jogo e os testes já usam. Este manual serve para:
+
+- os agentes, que rodam cenas em lote e olham as capturas;
+- o Felipe, que provoca situações enquanto joga.
+
+Os arquivos de código:
+
+- Comandos: `Assets/Game/Voxels/Colony/Debug/`. O registro e as condições estão em `DebugBench.cs`, os parâmetros e lugares em `BenchCall.cs`, e há um arquivo por família.
+- Console: `Assets/Game/Client/GameUI.Bench.cs`.
+- Corredor de cenas: `Assets/Game/Voxels/Tests/PlayMode/SceneScriptRunner.cs`.
+- Roteiros: `Tools/cenas/*.cena`.
+
+## Como ligar
+
+A chave é `DebugBench.Enabled`. Ela vem **desligada**, e desligada nenhum comando roda, o F10 não responde e nada é desenhado. Há três jeitos de ligar:
+
+- **No jogo:** Configurações → Desempenho → **Bancada de testes**. A escolha fica salva nas preferências.
+- **Pela linha de comando:** abra o executável com `-bancada`.
+- **Nos testes:** `DebugBench.Enabled = true`. O corredor de cenas já faz isso.
+
+Com a bancada ligada, **F10** abre o console. Nele:
+
+- Tab completa o nome do comando ou do parâmetro;
+- ↑↓ percorre o histórico;
+- Enter roda o comando;
+- `ajuda <comando>` mostra os parâmetros de um comando.
+
+O "aqui" é o ponto sob o cursor no momento em que o console abriu. Para trocar o "aqui", aperte F10 com o cursor noutro lugar. A paleta de botões roda os comandos mais usados sobre esse ponto.
+
+Todo comando que muda o mundo deixa nele a marca **mundo de testes**. A marca vai no save (`benchWorld` em colony.json, `test` em meta.json) e aparece como uma etiqueta na tela de mundos. Os comandos de leitura, `camera` e `corte` não marcam.
+
+## Formato de um comando
+
+`nome [posicional] chave=valor ...`. O nome tem uma ou duas palavras, como `orcs atacar` ou `enviar carroca`. Os valores não levam acento: `estacao nome=inverno`. Aspas juntam espaços.
+
+**Posições** (`em=`, `olhar=`):
+
+- `aqui`, `vila`;
+- `x,z` (os pés ficam no chão daquela coluna) ou `x,y,z`;
+- `vulcao` (na encosta), `cratera`, `ninho`;
+- `pantano`, `coracao`, `cabana`;
+- `floresta`, `espirito`;
+- `macico`, `mesa` (a mesa do troll), `toca`;
+- `cavernaN`, `entradaN`;
+- `vizinhaN` (1 = a mais perto), `acampamento`, `postoN`;
+- `evento` (onde está o evento mundial), `meteoroN`;
+- `rumoN-PP`: PP% do caminho em linha reta da vila até a vizinha N;
+- `berco`, `plano-perto`, `plano-longe`.
+
+Para deslocar a posição, use `de=norte|sul|leste|oeste|nordeste... dist=40`.
+
+**Aldeões** (`quem=`): `todos`, `adultos`, `sel` (o escolhido na tela), `N` (o N-ésimo pelo Id), um nome ou o começo dele, ou `perto` (o mais perto do aqui). Com `n=`, o comando pega só os primeiros N.
+
+**Itens** (`item=`): o nome do enum (`Bread`, `Log`, `IronBar`) ou o nome do jogo sem acento e com hífen (`pao`, `tora`).
+
+## Comandos
+
+Há 71 comandos em 7 famílias. A ajuda completa sai de `ajuda`.
+
+**tempo** (9):
+
+- `pausar`
+- `velocidade x=1`
+- `pular [horas=N] [dias=N]`: as regras diárias contam uma vez por pulo.
+- `hora h=12`
+- `noite`: 22h.
+- `manha`: 8h do dia seguinte.
+- `estacao nome=inverno`
+- `dia n=N`
+- `clima tipo=limpo|chuva|tempestade|neve|neblina|vento|seca|nevasca [horas=24]`
+
+**vila** (17):
+
+- `vila [aldeoes=12] [comida=200] [tora=] [pedra=]`: completa até N aldeões, enche o estoque e as necessidades.
+- `aldeoes n= [oficio=] [nivel=0..2] [em=vila]`
+- `dar item= [n=20] [qualidade=comum|fina|excelente|obra-prima]`: põe nas pilhas da vila. O que não couber vai para uma pilha nova junto do estandarte.
+- `tirar item= [n=]`
+- `encher [quem=todos]`
+- `adoecer [quem=1] [tipo=resfriado|febre]`
+- `curar [quem=todos]`: também levanta quem está caído.
+- `ferir [quem=1]`: derruba.
+- `matar [quem=1]`
+- `crianca [quem=1] [idade=0]`
+- `idoso [quem=1]`: o jogo não tem idoso, então o aldeão é aposentado.
+- `xp [quem=1] n=200`
+- `milicia [acao=chamar|dispensar] [lancas=4] [n=]`: põe um suporte com lanças, marca os adultos e convoca.
+- `posto [em=aqui] [moradores=2]`
+- `cidade [em=aqui] [moradores=4]`: um posto com carta de cidade, a mesa e o prefeito.
+- `por tipo=<PartKind> [em=aqui] [rot=0] [forcar=nao]`: uma peça pronta, sem obra. Exemplos de tipo: Workbench, Bed, Forge, Well, Ballista.
+- `comodo [em=aqui] [largura=6] [fundo=5]`: paredes, telhado e porta prontos.
+
+**criaturas** (9):
+
+- `criar tipo= [n=1] [em=aqui] [vida=] [corrompido=nao]`. Os tipos:
+  - selvagens: veado, cabra-montes, lobo, lobo-das-neves, urso, urso-gigante, coelho, lebre-das-neves, cervo-branco, javali;
+  - de criação: galinha, ovelha, vaca, cabra (num cercado novo);
+  - orcs: orc, escalador, cavador, chefe, sequestrador;
+  - do maciço: troll, elemental-gelo (só dura com nevasca);
+  - das cavernas: rastejante e sentinela. Entram pela contagem do salão mais perto e ganham corpo com o salão carregado;
+  - do vulcão: escaravelho, salamandra, elemental-fogo;
+  - da floresta: guardiao (entra na lista da floresta), espirito (aparece onde a floresta o põe);
+  - do pântano: lagarto, sapo, aranha, afogado.
+- `orcs atacar [n=6] [em=vila de=norte dist=45]`: um grupo misto (chefe, sequestrador e escalador conforme o tamanho).
+- `orcs acampamento [em=aqui]`
+- `orcs patrulha`
+- `orcs estrada [em=] [alerta=60]`
+- `orcs posto [n=4] [posto=1]`
+- `orcs vizinha [vila=1] [n=4]`
+- `dragao [estado=voando|pousado|dormindo|acordado] [vida=] [ira=] [em=] [segundos=]`
+- `remover [raio=20] [em=aqui] [tipo=todos|orcs|bichos]`: zera a vida, e o jogo conta a morte normalmente.
+
+**mundo** (8):
+
+- `camera [olhar=vila] [distancia=] [giro=] [inclinacao=]`
+- `corte [em=aqui] [acima=4] [desligar=nao]`: corta a vista acima de um nível, para ver cavernas.
+- `revelar [em=aqui]`: as vizinhas ficam conhecidas, os salões profundos achados, e o subterrâneo em volta do ponto visto.
+- `carregar [em=aqui] [raio=7] [camadas=1]`
+- `bloco tipo= [em=] [n=1]`: `ar` tira o bloco. Para os tipos, vale um nome de BlockIds ou pedra, terra, grama...
+- `agua [em=] [n=64]`
+- `lava [em=] [n=64]`
+- `fogo [em=] [raio=2]`
+
+**sistemas** (21):
+
+- Atalhos de orcs: `ataque` (= orcs atacar), `emboscada` (= orcs estrada), `posto-atacado` (= orcs posto).
+- `seca [horas=72]`
+- `doenca [n=3] [tipo=]`
+- `evento tipo=erupcao|surto|dragao-errante|migracao|meteoros [fase=sinais|evento|depois|fim]`
+- `favor n=` (-100..100)
+- `mancha raio=`
+- `relacao [vila=1] valor=` (-1..1)
+- `guerra [vila=1]`
+- `paz [vila=1]`: só tira a marca de inimiga, porque o jogo não tem paz.
+- `nivel n=0..4`
+- `governo tipo=reinado|republica|federacao|conselho`: sobe a vila a Cidade, se precisar.
+- `postura tipo=pacifica|mercante|fortaleza`
+- `caminho tipo=aconchego|oficio|comercio|bastiao|expansao`
+- `druida [quem=] [forma=humano|lobo|urso|cervo|coruja]`
+- `enviar carroca [vila=1]`
+- `enviar enviado [vila=1] [proposta=tratado|alianca|aluguel|partilha|romper|mediar|contrato] [quem=]`
+- `enviar expedicao [quem=] [de=norte]`: precisa de um cartógrafo.
+- `enviar caravana [vila=1]`
+- `enviar assalto [objetivo=cativos|saque|deposito|totem|estandarte] [quem=adultos] [n=6]`
+
+**leitura** (6), nenhum marca o mundo:
+
+- `estado`
+- `estoque`
+- `aldeao [quem=todos]`
+- `criaturas [em=vila] [raio=80]`
+- `eventos`
+- `despejar [arquivo=estado.txt]`: escreve tudo num arquivo na pasta de saída.
+
+**ajuda** (1): `ajuda [comando]`.
+
+## Roteiro (.cena)
+
+Um comando por linha. Linhas em branco e linhas que começam com `#` são ignoradas. Além dos comandos da bancada, o corredor entende estas linhas:
+
+- `mundo [semente=12345] [tamanho=pequeno|medio|grande] [relevo=natural|patamares|platos]`: abre o jogo, com o estandarte onde a busca automática põe. Vem na primeira linha. Sem ela, o corredor usa 12345, médio e natural.
+- `esperar 5s`: tempo real.
+- `esperar 120q`: quadros.
+- `esperar horas=2`: horas do jogo.
+- `esperar carregar`: até os pedaços pedidos chegarem.
+- `esperar ate=<condição> [max=60s]`. As condições:
+  - `combate`, `orcs`, `sem-orcs`, `caido`;
+  - `noite`, `dia`;
+  - `evento`, `evento-depois`;
+  - `dragao-voando`, `nevasca`, `seca`, `chuva`;
+  - `acampamento` (de pé), `meteoros` (há cratera).
+- `capturar nome.png [ui=nao]`: a cena com a interface, 1600 × 900.
+- `janela <id>` / `janela fechar`: abre uma janela do jogo. Os ids são cidade, moradores, defesa, vizinhos, diario...
+- `ficha [quem=]`: a ficha de um aldeão.
+
+O "aqui" de cada linha é onde a câmera olha naquele momento. Um comando recusado não para a cena: a recusa fica anotada no log.
+
+## Rodar uma cena
+
+```
+Tools\build\testar.ps1 -Grupo cena -Cena defesa-ataque-a-vila
+Tools\build\testar.ps1 -Grupo cena -Cena todas
+Tools\build\testar.ps1 -Grupo cena -Cena "C:\algum\lugar\minha.cena,posto-atacado" -Saida D:\capturas
+```
+
+O valor de `-Cena` pode ser um nome de `Tools/cenas` (sem `.cena`), um caminho, uma lista separada por vírgulas ou `todas`. Cada cena abre um jogo novo, e a sessão do Unity é uma só para todas. Conte de 2 a 5 minutos por cena, mais a importação da cópia.
+
+As saídas ficam em `Captures/cenas/<cena>/` na worktree de onde o script foi chamado, ou na pasta dada em `-Saida`. A pasta `Captures` é ignorada pelo Git. Em cada cena:
+
+- os PNG;
+- os despejos;
+- `roteiro.log`: cada linha, o resultado e o tempo;
+- `erros.txt`: os erros e as exceções do log durante a cena.
+
+Na raiz de `Captures/cenas/` ficam `cenas-resumo.txt` e o `unity.log`. Procure "Burst error" nesse log.
+
+Os testes da bancada rodam com `Tools\build\testar.ps1 -Grupo bancada` (EditMode, `DebugBenchTests`). Eles conferem três coisas: todo comando tem ajuda e roda sem exceção num mundo de teste; com a chave desligada nada executa; e a marca de mundo de testes vai para o save e para a lista de mundos.
+
+## Acrescentar um comando
+
+Na família certa, chame `DebugBench.Register(família, nome, uso, ajuda, c => ...)`. Use as APIs do jogo e não escreva regra nova. Um parâmetro ruim deve virar `throw new BenchError("...")`, para chegar a quem chamou como texto e não como exceção. Ponha também uma linha de exemplo em `DebugBenchTests.Samples`.

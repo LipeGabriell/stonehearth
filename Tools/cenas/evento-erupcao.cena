@@ -1,0 +1,18 @@
+# H4-7: a erupção — os sinais no vulcão e o evento (fumaça, lava, basalto).
+mundo semente=12345
+vila aldeoes=8 comida=100
+hora h=12
+evento tipo=erupcao fase=sinais
+carregar em=cratera raio=8 camadas=2
+esperar carregar
+camera olhar=cratera distancia=100 giro=30 inclinacao=40
+esperar 5s
+capturar erupcao-sinais.png
+evento fase=evento
+velocidade x=3
+esperar 20s
+capturar erupcao.png
+camera olhar=evento distancia=60
+esperar 8s
+capturar erupcao-perto.png
+despejar estado.txt

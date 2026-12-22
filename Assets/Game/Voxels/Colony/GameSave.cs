@@ -207,6 +207,8 @@ namespace Hearth.Village
             public double time; public float timeScale, calendarRate; public int coins; public int[] materialCredit; public bool hasHuntingArea; public V3 huntMin, huntMax; public V3 banner; public int milestones;
             /// <summary>The village's name ("" in older saves).</summary>
             public string villageName = "";
+            /// <summary>A bancada de depuração mexeu neste mundo (false nos saves antigos).</summary>
+            public bool benchWorld;
             public bool hasHerbArea; public V3 herbMin, herbMax;
             public bool hasCampfire; public float fireX, fireY, fireZ;
             /// <summary>Hidden trades found and the village's foraging toward them (0 in older saves).</summary>
@@ -448,6 +450,7 @@ namespace Hearth.Village
                 huntMax = new V3(huntingArea.GetValueOrDefault().Max),
                 banner = em.HasComponent<ColonyBanner>(colony) ? new V3(em.GetComponentData<ColonyBanner>(colony).Cell) : default,
                 villageName = VillageName.Of(em),
+                benchWorld = em.HasComponent<BenchWorld>(colony),
                 hasHerbArea = em.HasComponent<HerbArea>(colony),
                 hasCampfire = em.HasComponent<ColonyCampfire>(colony),
                 fireX = em.HasComponent<ColonyCampfire>(colony) ? em.GetComponentData<ColonyCampfire>(colony).At.x : 0f,
@@ -882,6 +885,7 @@ namespace Hearth.Village
             if (!em.HasComponent<ColonyBanner>(colony)) em.AddComponent<ColonyBanner>(colony);
             em.SetComponentData(colony, new ColonyBanner { Cell = dto.banner.I });
             if (!string.IsNullOrEmpty(dto.villageName)) VillageName.Set(em, dto.villageName);
+            if (dto.benchWorld && !em.HasComponent<BenchWorld>(colony)) em.AddComponent<BenchWorld>(colony);
             if (dto.hasHerbArea) em.AddComponentData(colony, new HerbArea { Min = dto.herbMin.I, Max = dto.herbMax.I });
             if (dto.hasCampfire) em.AddComponentData(colony, new ColonyCampfire { At = new float3(dto.fireX, dto.fireY, dto.fireZ) });
             em.SetComponentData(colony, new Treasury { Coins = dto.coins });

@@ -1,0 +1,311 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using Hearth.Client;
+using Hearth.Village;
+using Hearth.Voxels.Construction;
+using NUnit.Framework;
+using Unity.Entities;
+using Unity.Mathematics;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace Hearth.Voxels.Tests
+{
+    /// <summary>
+    /// O corredor de cenas roteirizadas da bancada (Tools/cenas/LEIA-ME.md): lê um ou mais
+    /// arquivos .cena (HEARTH_SCENE, caminhos separados por ';'), abre o jogo como os testes de
+    /// captura (Game, AutoStartSeed), roda as linhas (comandos da bancada, esperas, capturas,
+    /// despejos) e grava tudo em HEARTH_CAPTURE_DIR/&lt;cena&gt;/: os PNG, os despejos, roteiro.log
+    /// (cada linha e o que deu) e erros.txt (erros e exceções do log durante a cena).
+    /// Explícito: rodado por <c>testar.ps1 -Grupo cena</c>.
+    /// </summary>
+    [Explicit("Cenas roteirizadas da bancada, para olhar.")]
+    public class SceneScriptRunner
+    {
+        RenderTexture _scene, _ui;
+        readonly List<string> _errors = new List<string>();
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            yield return Close();
+            DebugBench.Enabled = false;
+            DebugBench.OutputDir = null;
+        }
+
+        IEnumerator Close()
+        {
+            GameBootstrap.AutoStartSeed = null;
+            GameBootstrap.AutoStartSize = null;
+            GameBootstrap.AutoStartStyle = TerrainStyles.Natural;
+            Time.captureFramerate = 0;
+            Time.timeScale = 1f;
+            if (_scene != null) { _scene.Release(); _scene = null; }
+            if (_ui != null) { _ui.Release(); _ui = null; }
+            foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+                UnityEngine.Object.Destroy(root);
+            yield return null;
+            GameBootstrap.ResetWorld();
+            yield return null;
+        }
+
+        [UnityTest, Timeout(14400000)]
+        public IEnumerator RunScenes()
+        {
+            string list = Environment.GetEnvironmentVariable("HEARTH_SCENE");
+            Assert.IsFalse(string.IsNullOrEmpty(list), "HEARTH_SCENE com o caminho do roteiro (.cena)");
+            string outRoot = Environment.GetEnvironmentVariable("HEARTH_CAPTURE_DIR");
+            if (string.IsNullOrEmpty(outRoot)) outRoot = Application.temporaryCachePath;
+            var summary = new StringBuilder();
+            Application.logMessageReceived += OnLog;
+            try
+            {
+                foreach (string raw in list.Split(';'))
+                {
+                    string path = raw.Trim();
+                    if (path.Length == 0) continue;
+                    string name = Path.GetFileNameWithoutExtension(path);
+                    var result = new SceneResult();
+                    yield return RunOne(path, Path.Combine(outRoot, name), result);
+                    summary.AppendLine($"{name}: {result.Lines} linhas, {result.Failed} recusadas, {result.Captures} capturas, {result.Errors} erros no log{(result.Aborted != null ? " — PAROU: " + result.Aborted : "")}");
+                    yield return Close();
+                }
+            }
+            finally { Application.logMessageReceived -= OnLog; }
+            File.WriteAllText(Path.Combine(outRoot, "cenas-resumo.txt"), summary.ToString(), new UTF8Encoding(false));
+            Debug.Log("[Cena] resumo\n" + summary);
+        }
+
+        void OnLog(string condition, string stack, LogType type)
+        {
+            if (type is LogType.Error or LogType.Exception or LogType.Assert)
+                _errors.Add($"[{type}] {condition}\n{(stack ?? "").Trim()}");
+        }
+
+        class SceneResult
+        {
+            public int Lines, Failed, Captures, Errors;
+            public string Aborted;
+        }
+
+        IEnumerator RunOne(string path, string outDir, SceneResult result)
+        {
+            Directory.CreateDirectory(outDir);
+            var log = new StringBuilder();
+            _errors.Clear();
+            DebugBench.Enabled = true;
+            DebugBench.OutputDir = outDir;
+            string[] lines = File.ReadAllLines(path);
+            bool started = false;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            void Note(string s) { log.AppendLine($"[{clock.Elapsed.TotalSeconds,6:0.0}s] {s}"); Debug.Log("[Cena] " + s); }
+            foreach (string rawLine in lines)
+            {
+                string line = rawLine.Trim();
+                if (line.Length == 0 || line.StartsWith("#")) continue;
+                result.Lines++;
+                string[] words = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                string head = DebugBench.Normalize(words[0]);
+                if (head == "mundo")
+                {
+                    if (started) { Note($"{line} → ignorado (o mundo já foi aberto)"); continue; }
+                    yield return OpenWorld(words, Note, result);
+                    if (result.Aborted != null) break;
+                    started = true;
+                    continue;
+                }
+                if (!started)
+                {
+                    yield return OpenWorld(new[] { "mundo" }, Note, result);
+                    if (result.Aborted != null) break;
+                    started = true;
+                }
+                EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+                switch (head)
+                {
+                    case "esperar":
+                        yield return Wait(em, words, Note);
+                        continue;
+                    case "capturar":
+                        {
+                            string file = words.Length > 1 ? words[1] : $"captura-{result.Captures + 1}.png";
+                            if (!file.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) file += ".png";
+                            bool ui = !Array.Exists(words, w => DebugBench.Normalize(w) == "ui=nao");
+                            yield return Capture(Path.Combine(outDir, file), ui);
+                            result.Captures++;
+                            Note($"{line} → {file}");
+                            continue;
+                        }
+                    case "janela":
+                        {
+                            // Abre uma janela do jogo (como a barra): moradores, cidade, defesa, vizinhos, diario...; "fechar" fecha.
+                            string id = words.Length > 1 ? words[1] : "fechar";
+                            if (DebugBench.Normalize(id) == "fechar") GameUI.Instance.CloseWindow();
+                            else GameUI.Instance.OpenWindow(id);
+                            yield return null;
+                            Note($"{line} → ok");
+                            continue;
+                        }
+                    case "ficha":
+                        {
+                            // A ficha de um aldeão: ficha [quem=N|Nome|perto].
+                            var call = new BenchCall(em, new List<string>(words).GetRange(1, words.Length - 1), DebugBench.CameraFocusHook?.Invoke());
+                            string text;
+                            try
+                            {
+                                Entity v = call.Who("1")[0];
+                                GameUI.Instance.OpenSheet(v);
+                                ColonyRenderSystem.Selected = v;
+                                text = em.GetComponentData<Villager>(v).Name.ToString();
+                            }
+                            catch (BenchError e) { text = "RECUSADO: " + e.Message; result.Failed++; }
+                            yield return null;
+                            Note($"{line} → {text}");
+                            continue;
+                        }
+                }
+                float3? here = DebugBench.CameraFocusHook?.Invoke();
+                BenchResult r = DebugBench.Run(em, line, here);
+                if (!r.Ok) result.Failed++;
+                Note($"{line} → {(r.Ok ? "" : "RECUSADO: ")}{r.Text}");
+                if (r.Error != null) Note("  exceção: " + r.Error);
+                yield return null;
+            }
+            result.Errors = _errors.Count;
+            File.WriteAllText(Path.Combine(outDir, "roteiro.log"), log.ToString(), new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(outDir, "erros.txt"), _errors.Count == 0 ? "(nenhum erro no log)\n" : string.Join("\n\n", _errors), new UTF8Encoding(false));
+        }
+
+        static readonly Dictionary<string, WorldSize> Sizes = new Dictionary<string, WorldSize>
+        {
+            { "pequeno", WorldSize.Small }, { "medio", WorldSize.Medium }, { "grande", WorldSize.Large },
+        };
+
+        IEnumerator OpenWorld(string[] words, Action<string> note, SceneResult result)
+        {
+            long seed = 12345;
+            WorldSize size = WorldSize.Medium;
+            byte style = TerrainStyles.Natural;
+            foreach (string w in words)
+            {
+                int eq = w.IndexOf('=');
+                if (eq < 0) continue;
+                string key = DebugBench.Normalize(w.Substring(0, eq)), value = DebugBench.Normalize(w.Substring(eq + 1));
+                if (key == "semente") seed = long.Parse(value, CultureInfo.InvariantCulture);
+                else if (key == "tamanho" && Sizes.TryGetValue(value, out WorldSize s)) size = s;
+                else if (key == "relevo") style = value switch { "patamares" => TerrainStyles.Terraces, "platos" or "planaltos" or "terras-altas" => TerrainStyles.Highlands, _ => TerrainStyles.Natural };
+            }
+            GameBootstrap.AutoStartSeed = seed;
+            GameBootstrap.AutoStartSize = size;
+            GameBootstrap.AutoStartStyle = style;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 20000 && !GameBootstrap.Playing; i++) yield return null;
+            if (!GameBootstrap.Playing) { result.Aborted = "o jogo não começou"; note("mundo → o jogo não começou"); yield break; }
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            for (int i = 0; i < 30; i++) yield return null;
+            note($"mundo semente={seed} tamanho={size} relevo={TerrainStyles.Name(style)} → aberto em {clock.Elapsed.TotalSeconds:0} s");
+        }
+
+        /// <summary>esperar 5s (tempo real) · esperar 120q (quadros) · esperar horas=2 (do jogo) ·
+        /// esperar ate=combate [max=60s] · esperar carregar (até os pedaços pedidos chegarem).</summary>
+        IEnumerator Wait(EntityManager em, string[] words, Action<string> note)
+        {
+            string arg = words.Length > 1 ? DebugBench.Normalize(words[1]) : "1s";
+            float max = 120f;
+            string until = null;
+            double hours = -1;
+            foreach (string w in words)
+            {
+                string n = DebugBench.Normalize(w);
+                if (n.StartsWith("max=")) max = float.Parse(n.Substring(4).TrimEnd('s'), CultureInfo.InvariantCulture);
+                if (n.StartsWith("ate=")) until = n.Substring(4);
+                if (n.StartsWith("horas=")) hours = double.Parse(n.Substring(6), CultureInfo.InvariantCulture);
+            }
+            float start = Time.realtimeSinceStartup;
+            if (until != null)
+            {
+                bool met = false;
+                while (Time.realtimeSinceStartup - start < max)
+                {
+                    bool now;
+                    try { now = DebugBench.Condition(em, until); }
+                    catch (BenchError e) { note($"esperar ate={until} → {e.Message}"); yield break; }
+                    if (now) { met = true; break; }
+                    yield return null;
+                }
+                note($"esperar ate={until} → {(met ? "sim" : "NÃO aconteceu")} em {Time.realtimeSinceStartup - start:0.0} s");
+                yield break;
+            }
+            if (hours > 0)
+            {
+                double from = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+                double to = from + hours * WorldTime.DayLength / 24.0;
+                while (em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds < to && Time.realtimeSinceStartup - start < max) yield return null;
+                note($"esperar horas={hours} → {Time.realtimeSinceStartup - start:0.0} s reais");
+                yield break;
+            }
+            if (arg == "carregar")
+            {
+                for (int i = 0; i < 3000; i++)
+                {
+                    yield return null;
+                    using var q = em.CreateEntityQuery(typeof(VoxelWorldState));
+                    if (i > 30 && em.GetBuffer<SubchunkLoadRequest>(q.GetSingletonEntity()).Length == 0) break;
+                }
+                for (int i = 0; i < 60; i++) yield return null;
+                note($"esperar carregar → {Time.realtimeSinceStartup - start:0.0} s");
+                yield break;
+            }
+            if (arg.EndsWith("q"))
+            {
+                int frames = int.Parse(arg.TrimEnd('q'), CultureInfo.InvariantCulture);
+                for (int i = 0; i < frames; i++) yield return null;
+                note($"esperar {frames} quadros");
+                yield break;
+            }
+            float seconds = float.Parse(arg.TrimEnd('s'), CultureInfo.InvariantCulture);
+            while (Time.realtimeSinceStartup - start < seconds) yield return null;
+            note($"esperar {seconds:0.#}s");
+        }
+
+        IEnumerator Capture(string path, bool withUi)
+        {
+            for (int frame = 0; frame < 4; frame++) yield return null;
+            Texture2D scene = Read(_scene);
+            if (withUi)
+            {
+                Texture2D ui = Read(_ui);
+                Color[] a = scene.GetPixels();
+                Color[] b = ui.GetPixels();
+                for (int i = 0; i < a.Length; i++)
+                    a[i] = Color.Lerp(a[i], new Color(b[i].r, b[i].g, b[i].b, 1f), b[i].a);
+                scene.SetPixels(a);
+                scene.Apply();
+                UnityEngine.Object.Destroy(ui);
+            }
+            File.WriteAllBytes(path, scene.EncodeToPNG());
+            UnityEngine.Object.Destroy(scene);
+        }
+
+        static Texture2D Read(RenderTexture rt)
+        {
+            var previous = RenderTexture.active;
+            RenderTexture.active = rt;
+            var t = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
+            t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            t.Apply();
+            RenderTexture.active = previous;
+            return t;
+        }
+    }
+}

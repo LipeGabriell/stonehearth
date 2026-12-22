@@ -1,0 +1,16 @@
+# H4-7: a chuva de meteoros — os sinais, a queda e as crateras.
+mundo semente=12345
+vila aldeoes=8 comida=100
+hora h=21
+evento tipo=meteoros fase=sinais
+camera olhar=vila distancia=60 inclinacao=30
+esperar 4s
+capturar sinais.png
+evento fase=evento
+velocidade x=4
+esperar ate=meteoros max=45s
+esperar 10s
+camera olhar=meteoro1 distancia=35
+esperar 4s
+capturar cratera.png
+despejar estado.txt
