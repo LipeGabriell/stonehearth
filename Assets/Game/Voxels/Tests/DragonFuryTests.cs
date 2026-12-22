@@ -603,6 +603,32 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(hit, "volta a bater no dragão");
         }
 
+        // ------------------------------------------------------------------ o errante (H4-7) e o ataque sem ninguém
+
+        /// <summary>Sem aldeão ao alcance, na fúria só sobra a passagem de sopro sobre a vila (nenhum
+        /// rugido, mergulho ou magma) e o ataque termina; o dragão novo que fica com o ninho
+        /// (SetSite, como o errante de H4-7) começa sem a fúria do outro.</summary>
+        [Test]
+        public void WithNobodyInReach_OnlyTheBreathPasses_AndANewDragonInTheNestStartsCalm()
+        {
+            using var den = new Den("Vazio");
+            den.Furious(DragonState.Raiding, Town);
+            for (int i = 0; i < 400 && den.D.State == DragonState.Raiding; i++)
+            {
+                den.Tick();
+                Assert.That(den.F.Special, Is.EqualTo(DragonSpecial.None).Or.EqualTo(DragonSpecial.Breath), "sem ninguém, nada mira ninguém");
+            }
+            Assert.AreEqual(DragonState.Sleeping, den.D.State, "o ataque termina (não trava)");
+            den.Villager(new int3(27, Floor, 24));
+            den.Furious(DragonState.Raiding, Town);
+            DragonFury.ForcedPick = DragonSpecial.Magma;
+            den.UntilPreparing(DragonSpecial.Magma);
+            Hearth.Village.Dragon.SetSite(den.Em, new float2(40f, 28f), 200f, Den.Nest, 4);
+            Assert.IsFalse(den.D.Fury, "outro dragão: sem fúria");
+            Assert.AreEqual(DragonSpecial.None, den.F.Special, "nem o especial do antigo");
+            Assert.AreEqual(0, den.Marks(), "nem as áreas marcadas");
+        }
+
         // ------------------------------------------------------------------ (11) o sopro mais frequente
 
         [Test]
@@ -712,40 +738,72 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void AFuriousRaidWithTrailsAndMagma_CostsLittleAFrame()
         {
-            // A primeira vez que cada especial faz efeito o Mono ainda compila o código dele (medido:
-            // 10 a 21 ms nesse quadro, uma vez por sessão). Uma rodada igual antes, sem medir o
-            // limite, tira isso da conta; o pior quadro dela vai no log.
-            Raid("FuriaAquece", out double firstWorst, out double firstAverage, out string firstTop, out _, out _, out _);
-            Raid("FuriaCusto", out double worst, out double average, out string tops, out int specials, out int cells, out DragonState state);
-            UnityEngine.Debug.Log($"[Fúria] 24 aldeões, {cells} células de rastro, {specials} especiais em 40 s: média {average:0.000} ms por quadro, pior quadro {worst:0.00} ms. Os piores:{tops} · na primeira rodada (compilando): média {firstAverage:0.000}, pior {firstWorst:0.00} ms:{firstTop}");
-            Assert.AreEqual(DragonState.Raiding, state, "o ataque continuou");
-            Assert.Greater(specials, 3, "os especiais se sucederam");
+            // A mesma luta (os sorteios são por hash) três vezes: o custo de cada quadro é o menor das
+            // três, para tirar da conta o que não é da fúria (a compilação da primeira vez, a coleta, o
+            // resto da máquina). O pior quadro cru de cada rodada vai no log.
+            var rounds = new Round[3];
+            for (int r = 0; r < rounds.Length; r++) rounds[r] = Raid("FuriaCusto" + r);
+            int frames = rounds[0].Ms.Length, at = 0;
+            double worst = 0, total = 0;
+            for (int f = 60; f < frames; f++)
+            {
+                double ms = double.MaxValue;
+                foreach (Round r in rounds) ms = math.min(ms, r.Ms[f]);
+                total += ms;
+                if (ms > worst) { worst = ms; at = f; }
+            }
+            double average = total / (frames - 60);
+            var raw = new System.Text.StringBuilder();
+            foreach (Round r in rounds) raw.Append(" [").Append(r.Tops).Append(']');
+            UnityEngine.Debug.Log($"[Fúria] 24 aldeões, {Parts} peças de madeira, {rounds[0].Cells} células de rastro, {rounds[0].Specials} especiais em 40 s: média {average:0.000} ms, pior quadro {worst:0.00} ms (quadro {at}). Crus, por rodada:{raw}");
+            foreach (Round r in rounds)
+            {
+                Assert.AreEqual(DragonState.Raiding, r.State, "o ataque continuou");
+                Assert.AreEqual(rounds[0].Specials, r.Specials, "a mesma luta nas três rodadas");
+            }
+            Assert.Greater(rounds[0].Specials, 3, "os especiais se sucederam");
             Assert.Less(average, 0.5, "a fúria não passa de 0,5 ms por quadro em média");
             Assert.Less(worst, 3.0, "nenhum quadro passa de 3 ms");
         }
 
-        static void Raid(string name, out double worst, out double average, out string tops, out int specials, out int cells, out DragonState state)
+        const int Parts = 600;
+
+        sealed class Round
+        {
+            public double[] Ms;
+            public string Tops;
+            public int Specials, Cells;
+            public DragonState State;
+        }
+
+        static Round Raid(string name)
         {
             const float frame = 1f / 60f;
+            const int frames = 60 * 40;
             using var den = new DragonFuryTests.Den(name, frame);
             EntityManager em = den.Em;
+            // Uma vila de madeira: chão de tábuas e muitas peças (acender percorre todas).
+            for (int x = 18; x <= 34; x++)
+                for (int z = 18; z <= 30; z++) VoxelWorldBootstrap.RequestEdit(em, new int3(x, 84, z), BlockIds.Planks);
+            den.Tick();
             var people = new System.Collections.Generic.List<Entity>();
             for (int k = 0; k < 24; k++)
                 people.Add(den.Villager(new int3(18 + (k % 8) * 3, 85, 18 + (k / 8) * 5), k % 3 == 0 ? Profession.Guard : Profession.Worker));
+            for (int k = 0; k < Parts; k++)
+            {
+                Entity part = em.CreateEntity(typeof(MechanicalPart));
+                em.SetComponentData(part, new MechanicalPart { Kind = PartKind.Chair, Anchor = new int3(10 + k % 40, 85, 10 + k / 40) });
+            }
             den.Furious(DragonState.Raiding, new float3(24.5f, 85, 24.5f));
             for (int k = 0; k < 8; k++)
                 DragonFury.DiveStrike(em, new float3(20.5f + k * 3, 85, 17.5f + (k % 4) * 4), math.normalize(new float2(1f, 0.3f * (k - 4))), den.Now);
             // O rastro fica aceso o teste inteiro.
             DynamicBuffer<DragonFireTrail> trail = em.GetBuffer<DragonFireTrail>(Colony.Ensure(em));
             for (int i = 0; i < trail.Length; i++) { DragonFireTrail t = trail[i]; t.Until = den.Now + 10000; trail[i] = t; }
-            cells = trail.Length;
-            const int frames = 60 * 40;
-            double total = 0;
-            worst = 0;
-            specials = 0;
+            var round = new Round { Ms = new double[frames], Cells = trail.Length };
+            var what = new (DragonSpecial was, DragonSpecial now, int gc)[frames];
             DragonSpecial last = DragonSpecial.None;
             var clock = new System.Diagnostics.Stopwatch();
-            var top = new System.Collections.Generic.List<(double ms, int frame, DragonSpecial was, DragonSpecial now)>(frames);
             System.GC.Collect();
             for (int f = 0; f < frames; f++)
             {
@@ -753,26 +811,25 @@ namespace Hearth.Voxels.Tests
                 foreach (Entity v in people) den.Heal(v);
                 DragonData d = den.D;
                 if (d.Passes >= DragonFuryRules.FuryPasses - 1) { d.Passes = 0; den.SetD(d); }
+                int gc = System.GC.CollectionCount(0);
                 clock.Restart();
                 den.TickDragon();
-                double ms = clock.Elapsed.TotalMilliseconds;
+                round.Ms[f] = clock.Elapsed.TotalMilliseconds;
+                gc = System.GC.CollectionCount(0) - gc;
                 den.Advance(frame);
                 DragonSpecial s = den.F.Special;
-                if (f >= 60)
-                {
-                    total += ms;
-                    worst = math.max(worst, ms);
-                    top.Add((ms, f, last, s));
-                }
-                if (s != DragonSpecial.None && s != last) specials++;
+                what[f] = (last, s, gc);
+                if (s != DragonSpecial.None && s != last) round.Specials++;
                 last = s;
             }
-            average = total / (frames - 60);
-            top.Sort((a, b) => b.ms.CompareTo(a.ms));
-            var worstFrames = new System.Text.StringBuilder();
-            for (int i = 0; i < 5 && i < top.Count; i++) worstFrames.Append($" {top[i].ms:0.00} ms (quadro {top[i].frame}, {top[i].was}->{top[i].now});");
-            tops = worstFrames.ToString();
-            state = den.D.State;
+            var order = new int[frames - 60];
+            for (int i = 0; i < order.Length; i++) order[i] = i + 60;
+            System.Array.Sort(order, (a, b) => round.Ms[b].CompareTo(round.Ms[a]));
+            var tops = new System.Text.StringBuilder();
+            for (int i = 0; i < 6; i++) tops.Append($"{round.Ms[order[i]]:0.00} ms q{order[i]} {what[order[i]].was}->{what[order[i]].now}{(what[order[i]].gc > 0 ? " coleta" : "")}; ");
+            round.Tops = tops.ToString();
+            round.State = den.D.State;
+            return round;
         }
     }
 }

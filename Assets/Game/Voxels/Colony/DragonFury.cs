@@ -520,29 +520,10 @@ namespace Hearth.Village
                 float secs = DragonFuryRules.DreadSeconds * (Lives.FightCourage(em, p.Entity, who) >= DragonFuryRules.BraveCourage ? DragonFuryRules.BraveShare : 1f);
                 double until = now + secs;
                 Frighten(em, p.Entity, until);
-                BackAway(em, p.Entity, at);
                 Thoughts.Add(em, p.Entity, ThoughtKind.DragonRoar, now);
                 n++;
             }
             return n;
-        }
-
-        /// <summary>O intimidado recua na hora: a ordem de andar do jogo (como quem foge de um ataque) para
-        /// um ponto longe do dragão; o VillagerSystem o mantém longe até o prazo (TryCower).</summary>
-        static void BackAway(EntityManager em, Entity v, float3 dragon)
-        {
-            VillagerSystem sim = em.World.GetExistingSystemManaged<VillagerSystem>();
-            if (sim == null) return;
-            VillagerBody body = em.GetComponentData<VillagerBody>(v);
-            float2 away = math.normalizesafe(body.Position.xz - dragon.xz, new float2(1f, 0f));
-            float dist = math.distance(body.Position.xz, dragon.xz);
-            VoxelReader w = VoxelReader.Create(em);
-            for (float step = math.max(3f, DragonFuryRules.CowerDistance - dist + 1f); step >= 3f; step -= 2f)
-                if (Nav.TryStandNear(ref w, body.Feet.xz + (int2)math.round(away * step), body.Feet.y, 2, out int3 goal))
-                {
-                    sim.OrderMove(v, goal);
-                    return;
-                }
         }
 
         /// <summary>Tira da vida (a armadura de escamas, metade); a 2% cai.</summary>
