@@ -84,6 +84,98 @@ namespace Hearth.Village
             return false;
         }
 
+        /// <summary>
+        /// F-016: quem foi mandado buscar o que sobrou numa ruína, lá (fora da viagem): carrega a
+        /// carroça com o que está nas pilhas de lá, pilha a pilha, e espera junto dela até ela
+        /// partir de volta (a viagem de volta é com ele). Nada mais antes disso.
+        /// </summary>
+        bool RuinFetch(Entity v)
+        {
+            EntityManager em = EntityManager;
+            if (_places.Single || em.HasComponent<OnJourney>(v) || em.HasComponent<Travelling>(v)) return false;
+            List<Entity> posts = OutpostList();
+            foreach (Entity post in posts)
+            {
+                if (!em.Exists(post)) continue;
+                Outpost p = em.GetComponentData<Outpost>(post);
+                if (p.Fetcher != v || p.Phase != OutpostPhase.Ruin || p.Leftovers != RuinChoice.Fetch || p.CartRetired || p.CartAt != CartEnd.Post) continue;
+                if (p.Place == Entity.Null || _places.Of(em.GetComponentData<VillagerBody>(v).Position) != p.Place) return false;
+                if (p.Leg == CartLeg.Loading)
+                {
+                    foreach (OutpostManifest m in em.GetBuffer<OutpostManifest>(post, true))
+                    {
+                        int left = m.Count - InFlight(post, TaskKind.LoadCart, m.Item);
+                        int count = math.min(left, CarryLimitFor(v, m.Item));
+                        if (count <= 0 || !RuinSlotWith(v, p.Place, m.Item, out _, out _)) continue;
+                        Begin(v, new VillagerTask { Kind = TaskKind.LoadCart, Entity = post, Item = m.Item, Count = count, Target = p.CartCell, Block = RuinLoadTask },
+                            "carregando a carroça na ruína");
+                        return true;
+                    }
+                }
+                Begin(v, new VillagerTask { Kind = TaskKind.Wander, Target = em.GetComponentData<VillagerBody>(v).Feet, Timer = 2f }, "esperando a carroça na ruína");
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>VillagerTask.Block de LoadCart: a carga vem das pilhas da ruína (de ninguém), não do estoque de casa.</summary>
+        const ushort RuinLoadTask = 1;
+
+        /// <summary>F-016: a pilha da ruína mais perto com o item.</summary>
+        bool RuinSlotWith(Entity v, Entity ruin, Item item, out Entity pile, out int slot)
+        {
+            pile = Entity.Null;
+            slot = -1;
+            EntityManager em = EntityManager;
+            float3 at = em.GetComponentData<VillagerBody>(v).Position;
+            float best = float.MaxValue;
+            using NativeArray<Entity> piles = _stockpiles.ToEntityArray(Allocator.Temp);
+            foreach (Entity p in piles)
+            {
+                Stockpile sp = em.GetComponentData<Stockpile>(p);
+                if (_places.Of(sp.Min) != ruin) continue;
+                int s = StockpileOps.SlotWith(em.GetBuffer<StockpileSlot>(p, true), item);
+                if (s < 0) continue;
+                float d = math.distancesq(at, sp.SlotCell(s));
+                if (d >= best || Unreachable(sp.SlotCell(s))) continue;
+                best = d;
+                pile = p;
+                slot = s;
+            }
+            return pile != Entity.Null;
+        }
+
+        /// <summary>F-016: buscar na pilha da ruína (como Fetch, só que nas pilhas de lá).</summary>
+        bool FetchFromRuin(Entity v, ref VillagerTask task, Entity ruin)
+        {
+            EntityManager em = EntityManager;
+            Carrying carried = Carried(v);
+            if (carried.Count > 0 && carried.Item == task.Item && carried.Count >= task.Count) return true;
+            if (task.Step == 0)
+            {
+                if (carried.Count > 0 && carried.Item != task.Item)
+                {
+                    StockpileOps.Drop(em, carried.Item, carried.Count, em.GetComponentData<VillagerBody>(v).Feet);
+                    SetCarried(v, task.Item, 0);
+                }
+                if (!RuinSlotWith(v, ruin, task.Item, out Entity pile, out int slot)) { Finish(v); return false; }
+                int3 cell = em.GetComponentData<Stockpile>(pile).SlotCell(slot);
+                if (!WalkToPile(v, pile, cell)) { MarkUnreachable(cell); Finish(v); return false; }
+                task.Step = 1;
+                task.Extra = cell;
+                SetStatus(v, "buscando " + ItemCatalog.Name(task.Item).ToLowerInvariant() + " na ruína");
+                em.SetComponentData(v, task);
+                return false;
+            }
+            Entity here = PileAt(task.Extra);
+            int have = carried.Item == task.Item ? carried.Count : 0;
+            int got = here == Entity.Null ? 0 : StockpileOps.Withdraw(em.GetBuffer<StockpileSlot>(here), task.Item, task.Count - have);
+            if (have + got <= 0) { task.Step = 0; em.SetComponentData(v, task); return false; }
+            SetCarried(v, task.Item, have + got);
+            task.Count = have + got; // o que deu para pegar: vai assim para a carroça
+            return true;
+        }
+
         /// <summary>The cart of an outpost standing here, being loaded or unloaded: a pile to bring or to take.</summary>
         bool TryCartWork(Entity v)
         {
@@ -145,7 +237,7 @@ namespace Hearth.Village
             if (!CartStill(task, CartLeg.Loading, out Outpost p)) { Finish(v); return; }
             if (task.Step <= 1)
             {
-                if (!Fetch(v, ref task, task.Item, task.Count)) return;
+                if (!(task.Block == RuinLoadTask ? FetchFromRuin(v, ref task, p.Place) : Fetch(v, ref task, task.Item, task.Count))) return;
                 Next(v, ref task, 2);
                 return;
             }

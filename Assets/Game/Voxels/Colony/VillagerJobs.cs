@@ -47,6 +47,8 @@ namespace Hearth.Village
             // H2-1: a founder at the outpost's marker raises it (or waits there) before anything else.
             if (TryOutpostFounder(v)) return;
             if (LeavingAPost(v)) return;
+            // F-016: quem foi buscar o que sobrou numa ruína, lá: carrega a carroça e espera nela.
+            if (RuinFetch(v)) return;
             // At the orc camp with the attack (H1-3): the fight and the objective, nothing else.
             if (_anyAssault && Assault(v)) return;
             // Mandado a um posto (H2-4: reforço ou retomada), lá: a luta e o marco, nada mais.

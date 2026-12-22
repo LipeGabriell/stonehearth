@@ -1989,6 +1989,7 @@ namespace Hearth.Client
             // One banner raised at a time (HUD B), only when the open thing changes.
             AtualizarEstandartes(tools);
             VencerAlertas();
+            RefreshRuinAlerts(); // F-016
             // Windows rebuild less often than the frame, so clicks land on what was drawn.
             _windowAge += 1;
             // (Not while something is typed in it: the box would be made anew and lose the keyboard.)

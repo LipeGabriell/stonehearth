@@ -469,6 +469,8 @@ namespace Hearth.Client
                 }
             }
 
+            if (p.Phase == OutpostPhase.Ruin) RuinLeftovers(column, post, p); // F-016
+
             var actions = Cozy.Row(8);
             actions.style.marginTop = 14;
             int3 site = p.Site;
@@ -514,6 +516,73 @@ namespace Hearth.Client
                 actions.Add(Cozy.Btn("Trazer a carroça", () => { Outposts.CartHome(Em, post); RenderWindow(); }, Cozy.BtnKind.Primary));
             actions.style.flexWrap = Wrap.Wrap;
             column.Add(actions);
+        }
+
+        /// <summary>F-016: o que sobrou nas pilhas da ruína, a viagem de ida e volta, e a escolha: Buscar
+        /// (a carroça vai com um morador da vila) ou Ignorar (fica lá). Muda-se de ideia aqui.</summary>
+        void RuinLeftovers(VisualElement column, Entity post, in Outpost p)
+        {
+            EntityManager em = Em;
+            List<(Item Item, int Count)> left = Outposts.RuinLeft(em, post);
+            if (left.Count == 0) return;
+            int stacks = Outposts.Stacks(left);
+            VisualElement head = Cozy.SectionHead("O que sobrou", "icons/pouch", extra: $"{stacks} {(stacks == 1 ? "pilha" : "pilhas")}");
+            head.style.marginTop = 14;
+            column.Add(head);
+            var load = Cozy.Row(6);
+            load.style.flexWrap = Wrap.Wrap;
+            foreach (var (item, count) in left)
+            {
+                VisualElement icon = Cozy.ItemIcon(item, 16f);
+                icon.tooltip = ItemCatalog.Name(item);
+                load.Add(icon);
+                load.Add(Cozy.Txt(count.ToString(), 13f));
+                load.Add(Cozy.Space(6));
+            }
+            column.Add(load);
+            var choice = Cozy.Row(8);
+            choice.style.marginTop = 8;
+            int chosen = p.Leftovers == RuinChoice.Fetch ? 0 : p.Leftovers == RuinChoice.Ignore ? 1 : -1;
+            string blocked = Outposts.FetchBlocked(em, post);
+            choice.Add(Cozy.Seletor(new[] { "Buscar", "Ignorar" }, chosen, i =>
+            {
+                if (i == 0 && !Outposts.FetchRuin(Em, post, out string why)) _outpostNotice = why;
+                else if (i == 1) Outposts.IgnoreRuin(Em, post);
+                Sounds.Ui("select", 0.3f);
+                RenderWindow();
+            }, new[] { blocked, null }));
+            float hours = Outposts.RuinTripHours(em, post);
+            choice.Add(Cozy.Chip($"ida e volta ~{math.max(1, (int)math.round(hours))} h", Cozy.ChipKind.Info));
+            column.Add(choice);
+        }
+
+        /// <summary>As chaves dos alertas de ruína na pilha.</summary>
+        readonly HashSet<string> _ruinAlerts = new HashSet<string>();
+
+        /// <summary>F-016: uma ruína com carga esperando a decisão fica na pilha de alertas; o clique
+        /// abre os Postos nela. Escolhido (ou nada sobrou), sai.</summary>
+        void RefreshRuinAlerts()
+        {
+            EntityManager em = Em;
+            var keys = new HashSet<string>();
+            foreach (Entity e in Outposts.All(em))
+            {
+                Outpost p = em.GetComponentData<Outpost>(e);
+                if (p.Phase != OutpostPhase.Ruin || p.Leftovers != RuinChoice.Asked) continue;
+                string key = $"ruina-{e.Index}-{e.Version}";
+                keys.Add(key);
+                if (_ruinAlerts.Contains(key)) continue;
+                Entity post = e;
+                Alertar(key, "flag", $"Sobrou carga em {Outposts.Name(em, e)}", false, 0, () =>
+                {
+                    _outpostSelected = post;
+                    _outpostNotice = null;
+                    OpenWindow("postos");
+                });
+            }
+            foreach (string key in _ruinAlerts) if (!keys.Contains(key)) TirarAlerta(key);
+            _ruinAlerts.Clear();
+            _ruinAlerts.UnionWith(keys);
         }
 
         /// <summary>H2-4: Mandar reforço (posto de pé) ou Retomar (posto tomado): vão os lutadores de
