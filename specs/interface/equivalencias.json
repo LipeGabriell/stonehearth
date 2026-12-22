@@ -1,0 +1,307 @@
+[
+  {
+    "prancha": "specs/mockups/Acampamento-A.dc.html",
+    "referencia_visual": "defesa-grupo",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Alquimia-B.dc.html",
+    "referencia_visual": "oficios-auto",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Atacar-A.dc.html",
+    "referencia_visual": "defesa-atacar",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Atacar-Fora-A.dc.html",
+    "referencia_visual": "defesa-grupo",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Avisos-A.dc.html",
+    "referencia_visual": "hud",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Berco-A.dc.html",
+    "referencia_visual": "ficha-agora",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Bruxa-A.dc.html",
+    "referencia_visual": "defesa-grupo",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Caca-A.dc.html",
+    "referencia_visual": "defesa-grupo",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Caminho-A.dc.html",
+    "referencia_visual": "construir-comodo",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Caminho-B.dc.html",
+    "referencia_visual": "construir-comodo",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Caminhos-A.dc.html",
+    "referencia_visual": "cidade-geral",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Capital-A.dc.html",
+    "referencia_visual": "cidade-geral",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Carroca-A.dc.html",
+    "referencia_visual": "defesa-grupo",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Carroca-B.dc.html",
+    "referencia_visual": "cidade-estoque",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Carta-A.dc.html",
+    "referencia_visual": "prefeito",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Cercado-A.dc.html",
+    "referencia_visual": "moradores-familias",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Cidade-A.dc.html",
+    "referencia_visual": "prefeito",
+    "uso": "substituida"
+  },
+  {
+    "prancha": "specs/mockups/Cidade-B.dc.html",
+    "referencia_visual": "prefeito",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Clima-C.dc.html",
+    "referencia_visual": "hud",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Conhecimento-A.dc.html",
+    "referencia_visual": "diario-livro",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Derrota-A.dc.html",
+    "referencia_visual": "defesa-atacar",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Dragao-A.dc.html",
+    "referencia_visual": "defesa-grupo",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Druida-A.dc.html",
+    "referencia_visual": "defesa-grupo",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Emboscada-B.dc.html",
+    "referencia_visual": "defesa-atacar",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Espirito-A.dc.html",
+    "referencia_visual": "defesa-grupo",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Estandarte-Dias-A.dc.html",
+    "referencia_visual": "hud",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Estandarte-Medidor-B.dc.html",
+    "referencia_visual": "hud",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Estoque-A.dc.html",
+    "referencia_visual": "cidade-estoque",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Evento-A.dc.html",
+    "referencia_visual": "diario-dias",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Expedicao-B.dc.html",
+    "referencia_visual": "vizinhos-mapa",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Ficha-Calor-A.dc.html",
+    "referencia_visual": "ficha-agora",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Ficha-Efeitos-A.dc.html",
+    "referencia_visual": "ficha-agora",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Ficha-Vida-C.dc.html",
+    "referencia_visual": "ficha-vida",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/FichaB2.dc.html",
+    "referencia_visual": "ficha-agora",
+    "uso": "substituida"
+  },
+  {
+    "prancha": "specs/mockups/Frente-Obra-A.dc.html",
+    "referencia_visual": "construir-comodo",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Frio-A.dc.html",
+    "referencia_visual": "ficha-agora",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Fundar-A.dc.html",
+    "referencia_visual": "defesa-atacar",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Gargalos-B.dc.html",
+    "referencia_visual": "cidade-travando",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Governo-A.dc.html",
+    "referencia_visual": "cidade-geral",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Guerra-A.dc.html",
+    "referencia_visual": "defesa-atacar",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Livro-Vila-A.dc.html",
+    "referencia_visual": "diario-livro",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Lobo-A.dc.html",
+    "referencia_visual": "defesa-grupo",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Lote-A.dc.html",
+    "referencia_visual": "prefeito",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Luz-A.dc.html",
+    "referencia_visual": "hud",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Mago-A.dc.html",
+    "referencia_visual": "defesa-grupo",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Mapa-Ameacas-A.dc.html",
+    "referencia_visual": "defesa-ordens",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Mapa-Grupos-A.dc.html",
+    "referencia_visual": "vizinhos-mapa",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Maquina-A.dc.html",
+    "referencia_visual": "oficios-auto",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Maquina-B.dc.html",
+    "referencia_visual": "defesa-grupo",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Milicia-B.dc.html",
+    "referencia_visual": "defesa-milicia",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Moradores-Doentes-A.dc.html",
+    "referencia_visual": "moradores-doentes",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Moradores-Familia-A.dc.html",
+    "referencia_visual": "moradores-familias",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Porta-Ruina-A.dc.html",
+    "referencia_visual": "defesa-atacar",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Posto-Atacado-B.dc.html",
+    "referencia_visual": "defesa-atacar",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Posto-B.dc.html",
+    "referencia_visual": "cidade-geral",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Posto-Tomado-A.dc.html",
+    "referencia_visual": "defesa-ordens",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Proposta-A.dc.html",
+    "referencia_visual": "defesa-atacar",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Quarta-Marca-A.dc.html",
+    "referencia_visual": "ficha-vida",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Raiz-A.dc.html",
+    "referencia_visual": "defesa-grupo",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  },
+  {
+    "prancha": "specs/mockups/Vizinho-A.dc.html",
+    "referencia_visual": "vizinhos-tratado",
+    "uso": "substituida"
+  },
+  {
+    "prancha": "specs/mockups/Vizinho-B.dc.html",
+    "referencia_visual": "vizinhos-tratado",
+    "uso": "consultar conteúdo e regras, aplicar estilo da referência"
+  }
+]
