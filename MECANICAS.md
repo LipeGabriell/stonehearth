@@ -2,6 +2,12 @@
 
 Levantamento feito a partir do código (`Assets/Game`). Valores de tempo: 1 dia = 1440 s de jogo (24 min reais a 1×); 4 estações de 6 dias.
 
+## Velocidade do jogo (`Construction/GameSpeed.cs`)
+- Pausa, 0,5×, 1×, 2× e 3× são **exatos** para tudo o que é tempo de jogo: aldeões, obras, calendário, clima, água, lava, animações, partículas e efeitos. A pausa congela tudo.
+- A fonte é uma só, `ColonyClock.TimeScale`; o tempo do quadro do Unity e do ECS deriva dela e já chega multiplicado (`GameSpeedSystem`): nenhum sistema multiplica de novo.
+- Em tempo real, sem acelerar nem parar: câmera, interface, entrada, a busca de árvores para escolher e o salvamento automático (a cada 12 minutos reais, o dia de jogo a 1×; depois da derrota não salva).
+- **Mudança de 22/12:** antes a simulação andava ao quadrado (0,5× era 0,25×, 2× era 4×, 3× era 9×), e a água e a roda d'água também. Tudo o que foi sentido jogando em 2× ou 3× estava acelerado demais; nenhum número de jogo foi mexido por causa disso.
+
 ## 1. Mundo
 
 ### Geração (`Voxels/TerrainGenerator.cs`, versão 26)

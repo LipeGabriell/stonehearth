@@ -19,6 +19,8 @@ $Cases = switch ($Grupo) {
         'VillagerTests.Windows_Go'
         'VillagerTests.AFinishedHouse'
         'GameSaveTests'
+        # A velocidade tem uma fonte só (e ninguém multiplica duas vezes).
+        'VelocidadeRegraTests'
     }
     'tudo' { '' }
     # H4-6: só o que a lava, o vulcão, o dragão e o Mago tocam (a rodada curta; o h2 inteiro os inclui).
@@ -163,6 +165,8 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.TradesMenu'
     }
     'desempenho' {
+        # 0,5×, 1×, 2×, 3× e a pausa, no jogo de verdade.
+        'VelocidadeTests'
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'
         'VillagerMovementTests.EstablishedWalkers_MedianUpdate'
         'VillagerMovementTests.ReachableRoutes_NavFindPathVsNavBatch_Median'

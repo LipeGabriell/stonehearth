@@ -1231,20 +1231,7 @@ namespace Hearth.Client
         {
             if (scale > 0f) _dangerCard?.RemoveFromHierarchy();
             if (scale > 0f && Em.HasComponent<ColonyDefeat>(Colony.Ensure(Em))) return;
-            // Colony systems use ColonyClock; Unity's animation, physics and ambient effects use
-            // scaled frame time. Keep both clocks in step so Pause really freezes the whole scene.
-            Time.timeScale = Mathf.Max(0f, scale);
-            Entity colony = Colony.Ensure(Em);
-            ColonyClock clock = Em.GetComponentData<ColonyClock>(colony);
-            clock.TimeScale = scale;
-            Em.SetComponentData(colony, clock);
-            using var waterQuery = Em.CreateEntityQuery(typeof(Hearth.Voxels.WaterSettings));
-            if (!waterQuery.IsEmpty)
-            {
-                var water = waterQuery.GetSingleton<Hearth.Voxels.WaterSettings>();
-                water.StepsPerSecond = 8f * Mathf.Max(scale, 0f);
-                waterQuery.SetSingleton(water);
-            }
+            GameSpeed.Set(Em, scale); // simulação, água, lava, animações e efeitos: tudo deriva daqui
         }
 
         // ------------------------------------------------------------------ per frame
