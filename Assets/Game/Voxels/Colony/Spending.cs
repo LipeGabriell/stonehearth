@@ -93,10 +93,11 @@ namespace Hearth.Village
             if (em.HasComponent<Festival>(colony)) em.SetComponentData(colony, festival);
             else em.AddComponentData(colony, festival);
             ColonyLog.Post(em, "Festa da colheita! Hoje a vila toda celebra.", MessageKind.Goal);
+            Governance.OnFestival(em, Now(em)); // H3-3: a promessa "Uma festa"
             return true;
         }
 
-        static void TakeFood(EntityManager em, int amount)
+        internal static void TakeFood(EntityManager em, int amount)
         {
             using var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
             using var piles = q.ToEntityArray(Allocator.Temp);

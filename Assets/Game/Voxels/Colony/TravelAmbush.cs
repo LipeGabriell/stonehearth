@@ -90,7 +90,7 @@ namespace Hearth.Village
             {
                 if (!em.Exists(g)) continue;
                 TravelGroup t = em.GetComponentData<TravelGroup>(g);
-                if (t.Faction == TravelFaction.Orcs || !OnTheRoad(g, t)) continue;
+                if (t.Faction == TravelFaction.Orcs || t.Errand == TravelErrand.Tribute || !OnTheRoad(g, t)) continue; // H3-3: o tributo passa
                 int3 lead = Lead(g, t);
                 foreach (Entity m in meetings)
                 {

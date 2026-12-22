@@ -320,7 +320,8 @@ namespace Hearth.Village
             Entity colony = Colony.Ensure(em);
             if (!em.HasComponent<ColonyBanner>(colony)) { why = "finque o estandarte antes"; return false; }
             int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
-            if (moving == Entity.Null && StandingCount(em) >= OutpostRules.MostPosts) { why = $"já há {OutpostRules.MostPosts} postos"; return false; }
+            int most = TownPaths.MostOutposts(em); // H3-3: 4 com Expansão
+            if (moving == Entity.Null && StandingCount(em) >= most) { why = $"já há {most} postos"; return false; }
             if (!Journeys.Known(em, colony, Regions.Of(feet.xz))) { why = "região não mapeada"; return false; }
             if (math.distance((float2)feet.xz, banner.xz) < OutpostRules.MinDistance) { why = "perto demais da vila"; return false; }
             foreach (Entity e in All(em))

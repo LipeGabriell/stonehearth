@@ -631,6 +631,8 @@ namespace Hearth.Village
         /// <summary>Name someone mayor (0 for nobody); there is only ever one.</summary>
         public static void Appoint(EntityManager em, int villagerId)
         {
+            // H3-3: no Reinado o governante é para a vida toda: outro não é nomeado enquanto ele vive.
+            if (villagerId != 0 && Governance.LifeRuler(em, out int ruler) && ruler != villagerId) return;
             Entity colony = Hearth.Voxels.Construction.Colony.Ensure(em);
             if (em.HasComponent<ColonyLeader>(colony)) em.SetComponentData(colony, new ColonyLeader { MayorId = villagerId });
             else em.AddComponentData(colony, new ColonyLeader { MayorId = villagerId });

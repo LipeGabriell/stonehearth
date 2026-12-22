@@ -30,7 +30,7 @@ namespace Hearth.Client
         VisualElement OutpostPanel()
         {
             EntityManager em = Em;
-            var panel = Cozy.Section("Postos avançados", "icons/flag", extra: $"{Outposts.StandingCount(em)}/{OutpostRules.MostPosts}");
+            var panel = Cozy.Section("Postos avançados", "icons/flag", extra: $"{Outposts.StandingCount(em)}/{TownPaths.MostOutposts(em)}");
             var row = Cozy.Row(6);
             row.Add(Cozy.Btn("Postos", () => OpenWindow("postos"), Cozy.BtnKind.Secondary, "icons/flag", small: true));
             panel.Add(row);
@@ -44,7 +44,7 @@ namespace Hearth.Client
         string FoundBlocked(EntityManager em)
         {
             if (!em.HasComponent<ColonyBanner>(Colony.Ensure(em))) return "Finque o estandarte antes.";
-            if (Outposts.StandingCount(em) >= OutpostRules.MostPosts) return $"Limite de {OutpostRules.MostPosts} postos.";
+            if (Outposts.StandingCount(em) >= TownPaths.MostOutposts(em)) return $"Limite de {TownPaths.MostOutposts(em)} postos.";
             return null;
         }
 
@@ -57,8 +57,8 @@ namespace Hearth.Client
             posts.RemoveAll(e => em.GetComponentData<Outpost>(e).CartRetired && em.GetComponentData<Outpost>(e).Phase != OutpostPhase.Ruin);
 
             Label count = Cozy.Count(Outposts.StandingCount(em), honey: false);
-            count.text = $"{Outposts.StandingCount(em)}/{OutpostRules.MostPosts}";
-            count.tooltip = $"Limite de {OutpostRules.MostPosts} postos";
+            count.text = $"{Outposts.StandingCount(em)}/{TownPaths.MostOutposts(em)}";
+            count.tooltip = $"Limite de {TownPaths.MostOutposts(em)} postos";
             _windowExtra.Add(count);
             _windowExtra.Add(Cozy.Space(12));
             string blocked = FoundBlocked(em);

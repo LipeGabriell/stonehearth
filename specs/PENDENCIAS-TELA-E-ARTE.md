@@ -116,6 +116,10 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 | H3-2 comércio | Rosto e nome de quem fez cada item à venda | Nome e ofício embaixo do item na grade do comerciante (sem rosto) |
 | H3-2 mapa | Área de interesse de cada vila e a relação pela cor (mapa da H3-5) | Nada |
 | H3-2 avisos | Enviado chegando; socorro (pausa); queixa; rixa; aliança rompida | Linhas do diário (com pausa: enviado no estandarte, bando de guerra, orcs chegando à vila vizinha); aliança rompida só pela linha do tratado desfeito |
+| H3-3 governo | Painel do governo redesenhado: cada opção com o multiplicador e a ação que abre; em uso, a ação disponível ou em quanto tempo volta, decreto ativo, promessa e prazo, contratos com a próxima entrega, Reforma com o custo (mockup Governo-A, sem escolha) | PROVISÓRIO (`GameUI.Governo.cs`, chamado de `GameUI.Government.cs`, na aba Geral da janela Cidade a partir da Cidade): sem governo, quatro cartões (nome, multiplicador, ação e o que ela abre) com "Escolher"; em uso, linhas Multiplicador, a ação com o detalhe, Governante (com o motivo quando não pode agir), Tempos incertos; Reinado: decreto em vigor e o que falta, "próximo decreto em", esperando a proclamação com "Desistir", um botão por decreto com o que dá e custa (apagado com o motivo); República: próxima assembleia, promessa com o prazo, a última e o resultado, as duas ofertas como botões, reeleição; Federação: cada contrato (item, preço, entregas, próxima) com "Entregar", e "Contrato com [vila]" para cada vila conhecida (quem leva: o mesmo escolhido da diplomacia); Conselho: cada lote das cidades com o botão Casa/Oficina; embaixo, "Reforma → [governo]" para cada um, apagado com "reforma em N dias" |
+| H3-3 caminhos | Os cinco caminhos, os escolhidos e quantas escolhas faltam (mockup Caminhos-A, sem escolha) | PROVISÓRIO (`GameUI.Governo.cs`, `RumoPanel`): seção "Caminhos" com "N de 3 · faltam M" e uma linha por caminho com o efeito e o estado (escolhido, fora, a escolher, livre); o arauto de hoje (cartões no topo da aba Geral) mostra os ainda não escolhidos |
+| H3-3 postura | A ação da postura (tributo, feira, treino) | PROVISÓRIO (`RumoPanel`): seção com o nome da postura e um botão: "Tributo aos orcs" (o que custa e dá; apagado com o motivo: não descoberto, novo tributo em N dias, falta comida), "Marcar feira" com "feira em N dias" e, no dia da feira, uma linha de revenda por par de mascates e item ("5 por X · revende por Y (+Z)"), "Treino ligado/desligado" |
+| H3-3 avisos | Assembleia com as duas promessas; decreto proclamado; promessa cumprida ou quebrada; rei sem herdeiro | Linhas do diário (com pausa: as promessas da assembleia) |
 
 ## Arte aprovada pelo Felipe em 19/12, a ligar no jogo
 
@@ -196,6 +200,7 @@ Tamanho, modelos e pose aprovados nas folhas `Captures/Arte/carrocas.png` e `Cap
 | H3-2 vizinhos | Chefe (retrato na ficha) | Só o nome |
 | H3-2 guerra | Soldado vizinho (guarda nas cores da vila) | Desenhado como orc (é um invasor do `RaidSystem` com a marca da vila): é o mais provisório da especificação |
 | H3-2 guerra | Ruína de vila arrasada | As casas ficam de pé, vazias |
+| H3-3 governo | Proclamação no estandarte, assembleia, treino junto ao suporte (a especificação não lista arte) | O governante e os adultos de pé virados para o estandarte, sem pose própria; o treino com a pose de oficina virada para o suporte |
 
 ## Para olhar com calma
 

@@ -171,6 +171,7 @@ namespace Hearth.Village
             _now = _time.Seconds;
             _mayorId = Mayors.MayorId(EntityManager);
             CityFrame(); // H3-1
+            GovernFrame(); // H3-3
             _surfaceReveals = 0;
             _storm = WeatherSystem.IsHeavy(EntityManager);
             _snowing = WeatherSystem.KindNow(EntityManager) == WeatherKind.Snow;
@@ -477,7 +478,8 @@ namespace Hearth.Village
                 dark = caves.InTheDark(EntityManager, ref _w, v) && !Alchemy.SeesInDark(EntityManager, v) ? CaveRules.DarkWork : 1f;
             float potion = Alchemy.WorkFactor(EntityManager, v, _now); // H4-2: vigor e ressaca
             float cold = EntityManager.HasComponent<Illness>(v) && EntityManager.GetComponentData<Illness>(v).Kind == IllnessKind.Cold ? Colds.WorkFactor : 1f;
-            return (0.8f + 0.4f * mood) * trait * VillagerTraits.WorkFactor(villager, task.Kind) * villager.Stats.ForTask(task.Kind) * weak * dish * elders * iron * dark * cold * potion;
+            float decree = Governance.WorkFactor(EntityManager, v, _now); // H3-3: o cansaço depois do Recrutamento
+            return (0.8f + 0.4f * mood) * trait * VillagerTraits.WorkFactor(villager, task.Kind) * villager.Stats.ForTask(task.Kind) * weak * dish * elders * iron * dark * cold * potion * decree;
         }
 
         // ------------------------------------------------------------------ colds

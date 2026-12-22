@@ -117,6 +117,8 @@ namespace Hearth.Village
             if (TryShelter(v)) return;
             // H3-1: o prefeito da cidade vai despachar na hora.
             if (TryDispatch(v)) return;
+            // H3-3: o governante proclama, os adultos vão à assembleia, a Fortaleza treina.
+            if (TryGovern(v) || TryDrill(v)) return;
             // H1-4: the banner out of its place: whoever carries it takes it home; lying here, someone fetches it.
             if (_bannerOut && TryBanner(v)) return;
             if (TryHelpUp(v)) return;
@@ -168,11 +170,13 @@ namespace Hearth.Village
             if (carried.Count > 0)
             {
                 bool material = carried.Item == Item.Log || carried.Item == Item.Stone;
-                if (mayBuild && material && TryBuild(v)) return;
+                if ((mayBuild || (_workParty && !fighter)) && material && TryBuild(v)) return;
                 if (TryStore(v)) return;
             }
             if (mayTrade && villager.Profession == Profession.Trapper && TryHunt(v)) return;
-            if (mayTrade && TryCraft(v)) return;
+            // H3-3 · Mutirão: todo adulto que não luta ajuda nas obras; as oficinas param.
+            if (_workParty && !fighter && (TryBuildObject(v) || TryBuild(v))) return;
+            if (mayTrade && !_workParty && TryCraft(v)) return;
             if (mayChop && TryChop(v)) return;
             if (mayMine && TryMine(v)) return;
             if (TryShutter(v)) return;
@@ -895,7 +899,7 @@ namespace Hearth.Village
             SetCarried(v, c.Item, c.Count - 1);
             // Eaten there, in bed.
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(task.Entity);
-            needs.Food = math.min(1f, needs.Food + ItemCatalog.FoodValue(task.Item));
+            needs.Food = math.min(1f, needs.Food + ItemCatalog.FoodValue(task.Item) * Governance.MealFactor(_rationing)); // H3-3: Racionamento
             em.SetComponentData(task.Entity, needs);
             if (em.HasBuffer<MealMemory>(task.Entity)) Meals.Remember(em.GetBuffer<MealMemory>(task.Entity), task.Item);
             Finish(v);
@@ -1698,6 +1702,7 @@ namespace Hearth.Village
                 case TaskKind.Fertilize: DoFertilize(v, task); break;
                 case TaskKind.Militia: DoMilitia(v, task); break;
                 case TaskKind.Dispatch: DoDispatch(v, task); break;
+                case TaskKind.Govern: DoGovern(v, task); break;
                 case TaskKind.TreatPatient: DoTreatPatient(v, task); break;
                 case TaskKind.TreatPen: DoTreatPen(v, task); break;
                 case TaskKind.BringFood: DoBringFood(v, task); break;

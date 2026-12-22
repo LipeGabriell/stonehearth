@@ -120,9 +120,17 @@ namespace Hearth.Village
                 }
                 if (anchors[i].Kind == AnchorKind.Outpost) outposts++;
             }
-            if (kind == AnchorKind.Outpost && outposts >= StreamRules.MaxOutposts) return false;
+            if (kind == AnchorKind.Outpost && outposts >= MostOutposts(em)) return false;
             anchors.Add(new StreamAnchor { Column = column, Radius = StreamRules.RadiusOf(kind), Kind = kind, Owner = owner });
             return true;
+        }
+
+        /// <summary>H3-3: os postos com âncora: 3, ou 4 com o caminho Expansão (sem criar a colônia).</summary>
+        static int MostOutposts(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<ColonyPaths>());
+            if (q.CalculateEntityCount() != 1) return StreamRules.MaxOutposts;
+            return (q.GetSingleton<ColonyPaths>().Chosen & (1 << (int)TownPath.Expansion)) != 0 ? GovernmentRules.ExpansionPosts : StreamRules.MaxOutposts;
         }
 
         /// <summary>H3-1: muda o raio da âncora de um dono (o posto que vira cidade e volta).</summary>
