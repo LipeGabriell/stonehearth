@@ -630,7 +630,7 @@ namespace Hearth.Village
                     TownResident r = em.GetBuffer<TownResident>(origin)[p.Person];
                     Villager moved = em.GetComponentData<Villager>(v);
                     if (r.Role is ResidentRole.Artisan or ResidentRole.Folk) moved.Profession = r.Profession;
-                    moved.Experience = r.Level >= 2 ? Professions.ExpertAt : r.Level == 1 ? Professions.ExperiencedAt : 0;
+                    moved.Experience = TradeLevels.XpAt(r.Level);
                     em.SetComponentData(v, moved);
                     em.AddComponentData(v, new MovedFrom { Town = origin });
                 }

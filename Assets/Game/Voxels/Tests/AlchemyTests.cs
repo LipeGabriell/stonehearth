@@ -159,7 +159,7 @@ namespace Hearth.Voxels.Tests
 
             // Especialista: uma dose a mais, um frasco a mais.
             Villager who = em.GetComponentData<Villager>(alchemist);
-            who.Experience = Professions.ExpertAt;
+            who.Experience = TradeLevels.ExperiencedAt;
             em.SetComponentData(alchemist, who);
             ProductionApi.AddOrder(em, RecipeOf(Item.HealingPotion), OrderMode.Once, 1);
             for (int i = 0; i < 1500 && hall.Anywhere(Item.HealingPotion) < 5; i++) { hall.Rest(alchemist); hall.Tick(); }

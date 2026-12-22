@@ -133,6 +133,8 @@ $Cases = switch ($Grupo) {
         'GovernmentTests'
         # H4-4: pântano corrompido (lama, passadiço, resina, mancha, marcos, Miasma, podridão, criaturas, bruxa, receitas, save).
         'SwampTests'
+        # Lote 1 de Ofícios: cinco níveis, qualidade, autoria, pedido Automático ou de um artesão.
+        'OficiosTests'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'

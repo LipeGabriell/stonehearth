@@ -239,7 +239,7 @@ namespace Hearth.Client
             Tool.Bridge => "Clique numa margem e depois na outra.",
             Tool.Boardwalk => "Clique no começo e depois no fim do passadiço.",
             Tool.AimEngine => "Clique no chão, dentro do alcance, para marcar o alvo da catapulta.",
-            Tool.PlantTree => "Clique no chão para marcar onde plantar uma muda (um fazendeiro experiente planta).",
+            Tool.PlantTree => "Clique no chão para marcar onde plantar uma muda (um fazendeiro praticante planta).",
             Tool.Blueprint => "Clique no chão para construir a planta. R gira.",
             Tool.AddOpening => "Clique na parede de uma casa (pronta ou em planta) para pôr uma porta ou janela ali.",
             Tool.CloseOpening => "Clique numa porta ou janela para fechar a parede ali.",
@@ -735,7 +735,7 @@ namespace Hearth.Client
                         if (!Em.HasBuffer<TreePlantOrder>(colony)) Em.AddBuffer<TreePlantOrder>(colony);
                         Em.GetBuffer<TreePlantOrder>(colony).Add(new TreePlantOrder { Spot = feet });
                         int saplings = Colony.Stock(Em).Get(Item.Sapling);
-                        Message = saplings > 0 ? "Cova marcada: um fazendeiro experiente planta a muda." : "Cova marcada (sem mudas no estoque: corte árvores para ter mudas).";
+                        Message = saplings > 0 ? "Cova marcada: um fazendeiro praticante planta a muda." : "Cova marcada (sem mudas no estoque: corte árvores para ter mudas).";
                         Sounds.Ui("confirm", 0.4f);
                     }
                     break;

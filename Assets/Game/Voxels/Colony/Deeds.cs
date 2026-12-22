@@ -234,7 +234,7 @@ namespace Hearth.Village
             {
                 u.Flags |= BeekeeperFlag;
                 em.SetComponentData(colony, u);
-                ColonyLog.Post(em, "De tanto colher frutinhas entre as flores, a vila aprendeu a lidar com as abelhas. Com um fumigador do carpinteiro, o fazendeiro experiente colhe mais mel.", MessageKind.Goal);
+                ColonyLog.Post(em, "De tanto colher frutinhas entre as flores, a vila aprendeu a lidar com as abelhas. Com um fumigador do carpinteiro, o fazendeiro praticante colhe mais mel.", MessageKind.Goal);
             }
         }
     }

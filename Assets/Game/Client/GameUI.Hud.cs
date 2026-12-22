@@ -631,7 +631,7 @@ namespace Hearth.Client
                     AddSubButton("Cortar árvores", "icons/lumber", false, KeyBindings.Label(GameAction.Chop), () => UseTool(Tool.Chop), "Marque árvores para os moradores autorizados a cortar; as toras vão para o estoque.");
                     AddSubButton("Colher frutinhas", "icons/berries", false, "", () => UseTool(Tool.Forage), "Marque arbustos com frutinhas. Os moradores colhem os frutos e levam ao estoque.");
                     AddSubButton("Escavar", "icons/ore", false, KeyBindings.Label(GameAction.Mine), () => UseTool(Tool.Mine), "Marque uma área para os moradores autorizados a minerar escavarem até 3 camadas.");
-                    AddSubButton("Plantar árvore", "icons/sapling", false, "", () => UseTool(Tool.PlantTree), "Clique no chão para marcar o local. Precisa de 1 muda no estoque e de um agricultor experiente para plantar.");
+                    AddSubButton("Plantar árvore", "icons/sapling", false, "", () => UseTool(Tool.PlantTree), "Clique no chão para marcar o local. Precisa de 1 muda no estoque e de um agricultor praticante para plantar.");
                     break;
                 default: // colocar
                     AddGroup("Oficinas", DeepKnowledge.AlchemyUnlocked(Em)

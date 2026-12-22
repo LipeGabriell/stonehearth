@@ -128,7 +128,7 @@ namespace Hearth.Village
 
         public static bool Qualified(in Villager who) =>
             (who.Profession == Profession.Trapper || who.Profession == Profession.Shepherd) &&
-            Professions.Level(who.Experience) >= 2 && !who.IsTrader && !who.Retired;
+            Professions.Level(who.Experience) >= TradeLevels.Experienced && !who.IsTrader && !who.Retired;
 
         public static bool Available(EntityManager em)
         {

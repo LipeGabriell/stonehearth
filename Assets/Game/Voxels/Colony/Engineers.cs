@@ -32,11 +32,6 @@ namespace Hearth.Village
         /// <summary>Cada nível de quem montou dá +5% de alcance, até +15%.</summary>
         public const float ReachPerLevel = 0.05f;
         public const int MostLevels = 3;
-        /// <summary>
-        /// LEITURA ASSUMIDA: o jogo tem três faixas (iniciante, experiente, especialista); a
-        /// especificação conta até o nível 3. O terceiro nível é o "mestre", com esta experiência.
-        /// </summary>
-        public const int MasterAt = 1200;
         /// <summary>Desmontar leva metade do tempo de montar.</summary>
         public const float DismantleShare = 0.5f;
         /// <summary>LEITURA ASSUMIDA: montar a lente na balista leva 10 s.</summary>
@@ -46,9 +41,8 @@ namespace Hearth.Village
 
         public const string NeedsEngineer = "precisa de um Engenheiro";
 
-        /// <summary>O nível de 0 a 3: experiente, especialista e mestre.</summary>
-        public static int Rank(int experience) =>
-            math.min(MostLevels, Professions.Level(experience) + (experience >= MasterAt ? 1 : 0));
+        /// <summary>O degrau de 0 a 3 pelos cinco níveis (TradeLevels): Praticante 1, Experiente 2, Especialista e Mestre 3.</summary>
+        public static int Rank(int experience) => math.min(MostLevels, TradeLevels.Engineer(experience));
 
         public static float BaseSeconds(PartKind kind) => kind == PartKind.Catapult ? CatapultSeconds : BallistaSeconds;
 

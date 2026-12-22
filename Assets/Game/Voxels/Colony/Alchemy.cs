@@ -51,7 +51,7 @@ namespace Hearth.Village
         public const float AntidoteAtMiasma = 80f;
         /// <summary>H4-4: veneno de lâmina e tônico de sangue duram 1 dia; o tônico devolve 2% da vida por minuto de jogo.</summary>
         public const float BladePoisonDays = 1f, BloodTonicDays = 1f, BloodTonicPerMinute = 0.02f;
-        /// <summary>Do nível de especialista em diante, cada receita rende 1 dose a mais.</summary>
+        /// <summary>Do nível Experiente (600) em diante, cada receita rende 1 dose a mais.</summary>
         public const int BonusDoseLevel = 2;
         public const string NoRoof = "a bancada de alquimia precisa de teto";
         public const string NoFlask = "sem frasco";

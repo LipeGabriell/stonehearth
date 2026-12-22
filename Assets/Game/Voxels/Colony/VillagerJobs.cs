@@ -1722,7 +1722,7 @@ namespace Hearth.Village
             {
                 if (o == v) continue;
                 Villager other = em.GetComponentData<Villager>(o);
-                if (other.Profession != p || other.Retired || Professions.Level(other.Experience) < 2) continue;
+                if (other.Profession != p || other.Retired || Professions.Level(other.Experience) < TradeLevels.SeniorLevel) continue;
                 if (em.GetComponentData<VillagerTask>(o).Kind == TaskKind.None || em.GetComponentData<VillagerTask>(o).Kind == TaskKind.Wander) continue;
                 if (math.distance(at, em.GetComponentData<VillagerBody>(o).Position) <= Training.MentorReach) return true;
             }
@@ -4841,7 +4841,7 @@ namespace Hearth.Village
             if (c.Count > 0 && c.Item != r.Out)
                 StockpileOps.Drop(em, c.Item, c.Count, em.GetComponentData<VillagerBody>(v).Feet);
             int oldCount = c.Item == r.Out ? c.Count : 0;
-            // H4-2: o alquimista especialista tira uma dose a mais (e gastou um frasco a mais).
+            // H4-2: o alquimista Experiente tira uma dose a mais (e gastou um frasco a mais).
             int made = r.Alchemy ? math.max(1, math.min(Recipes.Doses(r, em.GetComponentData<Villager>(v).Experience), bag.NC)) : r.OutCount;
             float materialCost = (MarketExchange.Price(em, r.In1) * r.N1 + (r.N2 > 0 ? MarketExchange.Price(em, r.In2) * r.N2 : 0f)) / made;
             float unitCost = oldCount > 0 ? (c.UnitCost * oldCount + materialCost * made) / (oldCount + made) : materialCost;
@@ -4853,7 +4853,7 @@ namespace Hearth.Village
                 DynamicBuffer<FineGoods> fine = FineStock.Of(em);
                 for (int n = 0; n < r.OutCount; n++)
                 {
-                    int band = Professions.Level(maker.Experience) + (_craftPath ? 1 : 0) + VillagerTraits.QualityBands(maker); // the path of Ofício, the title
+                    int band = TradeLevels.Furniture(Professions.Level(maker.Experience)) + (_craftPath ? 1 : 0) + VillagerTraits.QualityBands(maker); // the path of Ofício, the title
                     Quality q = Qualities.Roll(math.min(2, band), _random.NextFloat());
                     if (q == Quality.Common) continue;
                     FineStock.Add(fine, r.Out, q);

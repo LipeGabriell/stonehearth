@@ -64,7 +64,7 @@ namespace Hearth.Village
         public static bool BetterWeapon(Profession p, int experience, out Item weapon)
         {
             weapon = p == Profession.Guard ? Item.Sword : Item.Crossbow;
-            return p == Profession.Guard || (p == Profession.Archer && Level(experience) >= 2);
+            return p == Profession.Guard || (p == Profession.Archer && Level(experience) >= TradeLevels.SeniorLevel);
         }
 
 
@@ -127,11 +127,11 @@ namespace Hearth.Village
             return alt != Profession.Worker;
         }
 
-        /// <summary>The level (Level: 1 experienced, 2 expert) the parent trade must reach first; 0 for none.</summary>
+        /// <summary>O nível (TradeLevels) que o ofício de cima pede antes; 0 para nenhum.</summary>
         public static int ParentLevel(Profession p) => p switch
         {
-            Profession.Knight => 2,
-            _ => Parent(p) == Profession.Worker ? 0 : 1,
+            Profession.Knight => TradeLevels.KnightLevel,
+            _ => Parent(p) == Profession.Worker ? 0 : TradeLevels.PromotionLevel,
         };
 
         /// <summary>The experience a villager has in a trade, the current one or one kept from before.</summary>
@@ -172,7 +172,7 @@ namespace Hearth.Village
                 if (Level(ExperienceIn(parent, v, kept)) < level && (!hasAlt || Level(ExperienceIn(alt, v, kept)) < level))
                 {
                     string who = hasAlt ? $"{Name(parent).ToLowerInvariant()} ou {Name(alt).ToLowerInvariant()}" : Name(parent).ToLowerInvariant();
-                    return $"precisa ser {who} {LevelName(level == 2 ? 600 : 200)} antes";
+                    return $"precisa ser {who} {TradeLevels.Name(level)} antes";
                 }
             }
             return null;
@@ -247,18 +247,10 @@ namespace Hearth.Village
             _ => new UnityEngine.Color32(176, 150, 112, 255),
         };
 
-        /// <summary>Experience bands: beginner, experienced, expert.</summary>
-        // Leveling takes about ten times as much work: XP is earned repeatedly while a job runs,
-        // so the old 20/60 thresholds let a miner master the trade after only a few blocks.
-        public const int ExperiencedAt = 200, ExpertAt = 600;
-        public static int Level(int experience) => experience >= ExpertAt ? 2 : experience >= ExperiencedAt ? 1 : 0;
+        /// <summary>O nível no ofício (0 Aprendiz a 4 Mestre, TradeLevels) pela experiência acumulada.</summary>
+        public static int Level(int experience) => TradeLevels.Of(experience);
 
-        public static string LevelName(int experience) => Level(experience) switch
-        {
-            2 => "especialista",
-            1 => "experiente",
-            _ => "iniciante",
-        };
+        public static string LevelName(int experience) => TradeLevels.Name(TradeLevels.Of(experience));
     }
 
     public enum Season : byte { Spring, Summer, Autumn, Winter }

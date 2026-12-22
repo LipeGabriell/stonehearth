@@ -19,7 +19,8 @@ namespace Hearth.Village
     /// </summary>
     public static class GameSave
     {
-        public const int Version = 2;
+        // 3: lote 1 de Ofícios (cinco níveis, qualidade, autoria, pedido reservado). Save anterior não carrega.
+        public const int Version = 3;
 
         [Serializable] public struct V3 { public int x, y, z; public V3(int3 v) { x = v.x; y = v.y; z = v.z; } public int3 I => new int3(x, y, z); }
 

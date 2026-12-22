@@ -174,8 +174,8 @@ namespace Hearth.Village
         public static float Reach(MilitiaWeapon w) => w == MilitiaWeapon.Sling ? MilitiaRules.SlingReach : MilitiaRules.SpearReach;
         public static bool Ranged(MilitiaWeapon w) => w == MilitiaWeapon.Sling;
 
-        /// <summary>Níveis de Guarda (0 a 3) para o bônus: experiente, especialista e mestre.</summary>
-        public static int Rank(int experience) => math.min(MilitiaRules.MostLevels, EngineerRules.Rank(experience));
+        /// <summary>Degraus de Guarda (0 a 3) para o bônus, pelos cinco níveis (TradeLevels).</summary>
+        public static int Rank(int experience) => math.min(MilitiaRules.MostLevels, TradeLevels.Militia(experience));
 
         public static int GuardExperience(EntityManager em, Entity v)
         {

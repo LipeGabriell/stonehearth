@@ -20,7 +20,7 @@ namespace Hearth.Village
         public Item Out;
         public int OutCount;
         public float Seconds;
-        /// <summary>The experience band the maker needs (0 any, 1 experienced, 2 expert).</summary>
+        /// <summary>O nível (TradeLevels) que o artesão precisa: 0 qualquer, 1 Praticante, 2 Experiente.</summary>
         public int MinLevel;
         /// <summary>A recipe of one origin only (1 + ColonySetup.Origin); 0 for every village.</summary>
         public int Origin;
@@ -29,7 +29,7 @@ namespace Hearth.Village
         public bool Forged;
         /// <summary>H4-1: a tábua de ruína que libera a receita (None: nenhuma).</summary>
         public Knowledge Knowledge;
-        /// <summary>H4-2: uma poção, que gasta 1 frasco por dose (e o especialista tira 1 dose a mais).</summary>
+        /// <summary>H4-2: uma poção, que gasta 1 frasco por dose (e o Experiente tira 1 dose a mais).</summary>
         public bool Alchemy;
         /// <summary>H4-5: a receita que o espírito da floresta ensina (bit em ForestState.Taught; 0: nenhuma).</summary>
         public byte Spirit;
@@ -233,7 +233,7 @@ namespace Hearth.Village
             new RecipeDef { Name = "Barra de aço negro (turfa)", Profession = Profession.Smith, Station = PartKind.Smelter, In1 = Item.BlackIronOre, N1 = 2, In2 = Item.Peat, N2 = SwampRules.PeatPerCoal, Out = Item.BlackSteelBar, OutCount = 1, Seconds = 16f },
         };
 
-        /// <summary>H4-2: as doses que um lote rende a quem o faz (do nível de especialista em diante, uma a mais).</summary>
+        /// <summary>H4-2: as doses que um lote rende a quem o faz (do nível Experiente em diante, uma a mais).</summary>
         public static int Doses(in RecipeDef r, int experience) =>
             r.OutCount + (r.Alchemy && Professions.Level(experience) >= AlchemyRules.BonusDoseLevel ? 1 : 0);
 
@@ -247,10 +247,10 @@ namespace Hearth.Village
             && AncientForests.Taught(em, All[recipe].Spirit) // H4-5: só depois de o espírito ensinar
             && Swamps.Taught(em, All[recipe].Witch); // H4-4: só depois de pagar à bruxa
 
-        static string LevelWord(int level) => level >= 2 ? "especialista" : "experiente";
+        static string LevelWord(int level) => TradeLevels.Name(level);
 
         /// <summary>What stops a recipe being made in the village now, said plainly ("precisa de uma
-        /// bigorna", "precisa de um ferreiro experiente"); null when nothing does.</summary>
+        /// bigorna", "precisa de um ferreiro praticante"); null when nothing does.</summary>
         public static string Missing(EntityManager em, int recipe)
         {
             RecipeDef r = All[recipe];
