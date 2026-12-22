@@ -71,6 +71,8 @@ namespace Hearth.Voxels
         public byte Swamp;
         public byte Peat;
         public bool Blight;
+        /// <summary>H4-7: o surto passou por aqui: as árvores ficaram sem folhas (madeira morta).</summary>
+        public bool Bare;
 
         public bool HasDeep => DeepHeight > 0;
         public bool HasDeepWater => HasDeep && DeepWaterTop > DeepFloor;
@@ -237,7 +239,7 @@ namespace Hearth.Voxels
     {
         /// <summary>21: the world plan (BASE-4) for the three sizes of 1 536 to 3 072 blocks; test
         /// worlds (any other width) come out as under 20. 23: a floresta ancestral (H4-5). 24: o maciço gelado (H4-3), o vulcão (H4-6) e a floresta juntos. 25: o pântano corrompido (H4-4).</summary>
-        public const int CurrentVersion = 25;
+        public const int CurrentVersion = 26; // H4-7: a madeira morta do surto, a semente da corrupção e o coração que nasce dela
 
         /// <summary>Only the current generator: worlds saved by an older one are not kept (the
         /// game is not out yet; a world is made again).</summary>
@@ -1369,13 +1371,14 @@ namespace Hearth.Voxels
 
             // H4-4: o pântano (lama, poças de 1 de fundo, ilhotas) e a mancha em volta do coração.
             byte swamp = 0, peat = 0;
-            bool blight = false;
+            bool blight = false, bare = false;
             if (ctx.Map.Swamp.Exists)
             {
                 if (volcano == 0 && boulder == 0)
                     swamp = Swamp.Ground(ctx.Map.Swamp, p, seedOffset, humidity, !ctx.Map.HasPlan, ref surface, ref waterTop, out peat);
                 if (swamp != 0) { beach = false; bank = false; }
                 blight = Swamp.Blighted(ctx.Map.Swamp, p + 0.5f);
+                bare = Swamp.Bare(ctx.Map.Swamp, p + 0.5f); // H4-7: a madeira morta que o surto deixou
             }
 
             const bool mountains = true;
@@ -1393,6 +1396,7 @@ namespace Hearth.Voxels
                 Swamp = swamp,
                 Peat = peat,
                 Blight = blight,
+                Bare = bare,
                 DeepFloor = deepFloor,
                 DeepHeight = deepHeight,
                 DeepWaterTop = deepHeight > 0 ? math.min(deepWater, deepFloor + deepHeight - 1) : int.MinValue,
@@ -1550,7 +1554,11 @@ namespace Hearth.Voxels
             // H4-4: o pântano perto (salgueiros, coração, raízes, palafita, plantas) e a mancha (folhas que caem).
             SwampSite swampSite = ctx.Map.Swamp;
             float swampReach = swampSite.Radius + SwampRules.EdgeWobble + SwampRules.BlightBeyond + size.x;
-            bool swampNear = swampSite.Exists && math.distancesq((float2)(origin.xz + size.xz / 2), swampSite.Centre) <= swampReach * swampReach;
+            float2 subMid = (float2)(origin.xz + size.xz / 2);
+            bool swampNear = swampSite.Exists && (math.distancesq(subMid, swampSite.Centre) <= swampReach * swampReach
+                // H4-7: o coração nascido da semente e a própria semente, fora do pântano.
+                || (swampSite.HeartMoved && math.distance(subMid, swampSite.HeartCentre) <= Hearth.Village.WorldEventRules.SeedMax + SwampRules.RootDistance + size.x)
+                || (swampSite.SeedBlight > 0f && math.distance(subMid, swampSite.SeedAt) <= swampSite.SeedBlight + size.x));
             var willows = new NativeList<int4>(8, Allocator.Temp);
             if (swampNear && origin.y + size.y > lowest && origin.y <= highest + 16)
                 Swamp.CollectWillows(swampSite, ctx, origin.xz, origin.xz + size.xz - 1, willows);
@@ -1622,7 +1630,7 @@ namespace Hearth.Voxels
                         for (int t = 0; t < trees.Length && block == BlockIds.Air; t++)
                             block = Flora.TreeBlock(trees[t], v);
                         // H4-4: na mancha as árvores perdem as folhas (fica o tronco nu).
-                        if (column.Blight && (block == BlockIds.OakLeaves || block == BlockIds.PineLeaves)) block = BlockIds.Air;
+                        if ((column.Blight || column.Bare) && (block == BlockIds.OakLeaves || block == BlockIds.PineLeaves)) block = BlockIds.Air;
                         for (int b = 0; b < bushes.Length && block == BlockIds.Air; b++)
                             if (bushes[b].Equals(v)) block = BlockIds.BerryBush;
                         if (block == BlockIds.Air && v.y <= column.Surface + rock)

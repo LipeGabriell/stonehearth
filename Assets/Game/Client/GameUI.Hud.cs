@@ -504,7 +504,7 @@ namespace Hearth.Client
                     AddGroup("Marcos", new[] { PartKind.VillageHearth, PartKind.Shrine });
                     AddGroup("Praça", new[] { PartKind.Statue, PartKind.Fountain });
                     AddGroup("Móveis", new[] { PartKind.Bed, PartKind.Table, PartKind.Chair, PartKind.Chest, PartKind.Crate, PartKind.Strongbox, PartKind.MarketStall });
-                    AddGroup("Enfeites", new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner, PartKind.CrystalLamp, PartKind.Pedestal, PartKind.SilverBell, PartKind.StandingStone, PartKind.ContainmentMarker });
+                    AddGroup("Enfeites", new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner, PartKind.CrystalLamp, PartKind.Pedestal, PartKind.SilverBell, PartKind.StandingStone, PartKind.ContainmentMarker, PartKind.Astrolabe });
                     AddGroup("Engenharia", new[] { PartKind.WaterWheel, PartKind.Windmill, PartKind.Windmill2, PartKind.Windmill3, PartKind.Windmill4, PartKind.Shaft, PartKind.VerticalShaft, PartKind.Gearbox, PartKind.HandCrank, PartKind.ChainSprocket });
                     {
                         // Laying a chain between two sprockets already placed.
@@ -2035,6 +2035,7 @@ namespace Hearth.Client
             float scale = em.GetComponentData<ColonyClock>(colony).TimeScale;
             Weather weather = WeatherSystem.Of(em);
             WeatherKind kind = weather.Kind;
+            RefreshWorldEventLine(); // H4-7
             string sky = WeatherIcon(kind, time.IsNight);
             if (_clockGlyphShown != sky)
             {
@@ -2057,12 +2058,14 @@ namespace Hearth.Client
                 _forecastTimer = 1f;
                 WeatherSystem.Forecast(weather, time.Seconds, _forecastDays);
                 int droughtOn = WeatherSystem.ForecastDryness(weather, time.Seconds, _forecastDryness);
-                string days = string.Join("|", _forecastDays);
+                // H4-7: a previsão mostra 1 dia além de hoje; com o astrolábio, 3.
+                int ahead = Mathf.Clamp(WorldEvents.ForecastDays(Em), 1, _forecastDays.Length - 1);
+                string days = ahead + ":" + string.Join("|", _forecastDays);
                 if (_forecastShown != days)
                 {
                     _forecastShown = days;
                     _forecastIcons.Clear();
-                    for (int d = 0; d < _forecastDays.Length; d++)
+                    for (int d = 0; d <= ahead; d++)
                     {
                         VisualElement icon = Cozy.Icon(WeatherIcon(_forecastDays[d]), Cozy.Mel, 20f);
                         if (d > 0) icon.style.marginLeft = 8;
@@ -2071,9 +2074,13 @@ namespace Hearth.Client
                 }
                 _dryness.text = Mathf.RoundToInt(weather.Dryness).ToString();
                 string[] dayNames = { "hoje", "amanhã", "depois", "em 3 dias" };
-                _forecast.tooltip = $"Previsão: hoje {WeatherSystem.Name(_forecastDays[0])}, amanhã {WeatherSystem.Name(_forecastDays[1])}, depois {WeatherSystem.Name(_forecastDays[2])}, em 3 dias {WeatherSystem.Name(_forecastDays[3])}."
-                    + $"\nSecura {Mathf.RoundToInt(weather.Dryness)} → {Mathf.RoundToInt(_forecastDryness[0])}, {Mathf.RoundToInt(_forecastDryness[1])}, {Mathf.RoundToInt(_forecastDryness[2])} (seca a partir de {Mathf.RoundToInt(WeatherRules.DroughtFrom)})."
-                    + (droughtOn >= 0 ? $" Seca prevista {dayNames[droughtOn]}." : "");
+                var forecastText = new System.Text.StringBuilder("Previsão:");
+                for (int d = 0; d <= ahead; d++) forecastText.Append(d == 0 ? " " : ", ").Append(dayNames[d]).Append(' ').Append(WeatherSystem.Name(_forecastDays[d]));
+                var drynessText = new System.Text.StringBuilder();
+                for (int d = 0; d < Mathf.Min(ahead, _forecastDryness.Length); d++) drynessText.Append(d == 0 ? "" : ", ").Append(Mathf.RoundToInt(_forecastDryness[d]));
+                _forecast.tooltip = forecastText + "."
+                    + $"\nSecura {Mathf.RoundToInt(weather.Dryness)} → {drynessText} (seca a partir de {Mathf.RoundToInt(WeatherRules.DroughtFrom)})."
+                    + (droughtOn >= 0 && droughtOn <= ahead ? $" Seca prevista {dayNames[droughtOn]}." : "");
             }
             float[] scales = { 0f, 0.5f, 1f, 2f, 3f };
             for (int i = 0; i < _speedButtons.Count; i++) Cozy.SetActive(_speedButtons[i], Mathf.Approximately(scales[i], scale));

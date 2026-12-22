@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','tudo')]
     [string]$Grupo = 'construcao',
     [switch]$Listar
 )
@@ -41,6 +41,8 @@ $Cases = switch ($Grupo) {
         'DragonTerritoryTests'
         'LavaPerformanceTests'
     }
+    # H4-7: os eventos mundiais (a rodada curta; o h2 inteiro os inclui).
+    'eventos' { 'WorldEventTests'; 'WorldEventPerformanceTests'; 'GameSaveTests' }
     # Arte aprovada: nada atravessa nada, e as capturas do lote integrado (specs/ARTE-controle.md).
     'arte' { 'AnimationClipTests'; 'ArteCapture' }
     'medidas' { 'TravelMeasures'; 'CartMeasures' }
@@ -146,6 +148,8 @@ $Cases = switch ($Grupo) {
         'SwampTests'
         # EXTRA-2: rota por pontos (trechos, ponto inalcançável, linha guardada, volta, corte, mudar na estrada, save).
         'RouteTests'
+        # H4-7: eventos mundiais (erupção, surto e semente, dragão errante, migração, meteoros, astrolábio, save em cada fase).
+        'WorldEventTests'
     }
     # Interface: a rodada curta do HUD B (estandartes, tecido, alertas) e do menu de Ofícios.
     'hud' {
@@ -189,6 +193,8 @@ $Cases = switch ($Grupo) {
         'SwampPerformanceTests'
         # EXTRA-2: planejar 8 trechos de 300 blocos não segura o quadro.
         'RoutePerformanceTests'
+        # H4-7: o segundo dos eventos com a erupção pondo o campo de basalto no chão.
+        'WorldEventPerformanceTests'
     }
 }
 $Tests = $Cases | ForEach-Object { if ($_) { "Hearth.Voxels.Tests.$_" } else { "Hearth.Voxels.Tests" } }

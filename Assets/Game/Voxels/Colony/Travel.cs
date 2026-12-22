@@ -29,7 +29,9 @@ namespace Hearth.Village
     /// H3-2: o enviado vizinho vem ao estandarte (Envoy), o emissário do jogador leva uma proposta (Embassy),
     /// os guardas aliados vêm ajudar (Ally), o socorro do jogador vai a uma vila vizinha (Rescue) e o bando
     /// de guerra de uma vila inimiga ataca (WarBand).</summary>
-    public enum TravelErrand : byte { None, Assault, Raid, Return, Home, Deliver, Works, Expedition, Ambush, Help, Visit, Envoy, Embassy, Ally, Rescue, WarBand, Tribute }
+    public enum TravelErrand : byte { None, Assault, Raid, Return, Home, Deliver, Works, Expedition, Ambush, Help, Visit, Envoy, Embassy, Ally, Rescue, WarBand, Tribute,
+        /// <summary>H4-7: o clã orc que migra de uma borda para o lugar do novo acampamento.</summary>
+        Migration }
 
     /// <summary>Where a member is: walking (in the world) to where the group joins the road, on
     /// the road (no body in the world), or walking on its own again (arrived, or at a meeting).</summary>
@@ -1359,6 +1361,7 @@ namespace Hearth.Village
             if (members.Length == 0) { Dissolve(g); return; }
             TravelGroup t = em.GetComponentData<TravelGroup>(g);
             if (t.State == TravelState.Meeting || t.State == TravelState.Planning) return; // the meeting runs it (Meet); a plan, Plans
+            if (em.HasComponent<GroupHeld>(g)) return; // H4-7: o clã parado na luta de passagem (fora da estrada)
             int last = em.GetBuffer<TravelStep>(g).Length - 1;
             if (last < 0) { Dissolve(g); return; }
 

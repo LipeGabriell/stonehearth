@@ -305,6 +305,17 @@ namespace Hearth.Voxels.Construction
         RepellentIncense = 187,
         BladePoison = 188,
         BloodTonic = 189,
+        // H4-7 · eventos mundiais (190 a 194).
+        /// <summary>Minério de ferro-do-céu: o nódulo do fundo de uma cratera de meteoro (não renasce).</summary>
+        SkyIronOre = 190,
+        /// <summary>Barra de ferro-do-céu (ferreiro, fornalha: 2 minérios e 1 carvão).</summary>
+        SkyIronBar = 191,
+        /// <summary>Estilhaço estelar: achado em 1 de cada 2 crateras; vale por um núcleo ígneo no catalisador.</summary>
+        StarShard = 192,
+        /// <summary>Lâmina estelar (ferreiro, 3 barras): a espada do Guarda, ataque 6,5; não se gasta.</summary>
+        StarBlade = 193,
+        /// <summary>Astrolábio (Engenheiro: 3 barras de ferro-do-céu e 4 tijolos): peça 2 × 2 a céu aberto.</summary>
+        Astrolabe = 194,
         Kiln = 99,
         Anvil = 98,
         Forge = 97,
@@ -489,7 +500,7 @@ namespace Hearth.Voxels.Construction
     public static class ItemCatalog
     {
         /// <summary>The last item of the enum: move it when an item is added at the end.</summary>
-        public const Item Last = Item.BloodTonic;
+        public const Item Last = Item.Astrolabe;
         public const int Count = (int)Last + 1;
         // Slot 1 is reserved for planks in legacy saves.
         // A numeração é contígua de 0 a Last (as frentes H4-3, H4-6 e H4-5 juntas: 134 a 174).
@@ -693,6 +704,11 @@ namespace Hearth.Voxels.Construction
             Item.RepellentIncense => "Incenso repelente",
             Item.BladePoison => "Veneno de lâmina",
             Item.BloodTonic => "Tônico de sangue",
+            Item.SkyIronOre => "Minério de ferro-do-céu",
+            Item.SkyIronBar => "Barra de ferro-do-céu",
+            Item.StarShard => "Estilhaço estelar",
+            Item.StarBlade => "Lâmina estelar",
+            Item.Astrolabe => "Astrolábio",
             _ => Missing(item, "?", "nome"),
         };
 
@@ -835,6 +851,11 @@ namespace Hearth.Voxels.Construction
                 Item.RepellentIncense => count == 1 ? "incenso repelente" : "doses de incenso repelente",
                 Item.BladePoison => count == 1 ? "veneno de lâmina" : "doses de veneno de lâmina",
                 Item.BloodTonic => count == 1 ? "tônico de sangue" : "doses de tônico de sangue",
+                Item.SkyIronOre => count == 1 ? "minério de ferro-do-céu" : "minérios de ferro-do-céu",
+                Item.SkyIronBar => count == 1 ? "barra de ferro-do-céu" : "barras de ferro-do-céu",
+                Item.StarShard => count == 1 ? "estilhaço estelar" : "estilhaços estelares",
+                Item.StarBlade => count == 1 ? "lâmina estelar" : "lâminas estelares",
+                Item.Astrolabe => count == 1 ? "astrolábio" : "astrolábios",
                 _ => PluralName(item, count),
             };
             return $"{count} {noun}";
@@ -1037,6 +1058,11 @@ namespace Hearth.Voxels.Construction
             Item.RepellentIncense => new UnityEngine.Color32(190, 160, 120, 255),
             Item.BladePoison => new UnityEngine.Color32(120, 170, 70, 255),
             Item.BloodTonic => new UnityEngine.Color32(170, 50, 60, 255),
+            Item.SkyIronOre => new UnityEngine.Color32(58, 62, 78, 255),
+            Item.SkyIronBar => new UnityEngine.Color32(96, 104, 132, 255),
+            Item.StarShard => new UnityEngine.Color32(196, 214, 255, 255),
+            Item.StarBlade => new UnityEngine.Color32(170, 190, 236, 255),
+            Item.Astrolabe => new UnityEngine.Color32(184, 152, 88, 255),
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => new UnityEngine.Color32(120, 128, 140, 255),
             _ => Missing(item, new UnityEngine.Color32(255, 0, 255, 255), "cor"),
         };
@@ -1225,6 +1251,12 @@ namespace Hearth.Voxels.Construction
             Item.RepellentIncense => 15,
             Item.BladePoison => 20,
             Item.BloodTonic => 35,
+            // H4-7: o estilhaço vende por 300 (WorldEventRules.ShardCoins).
+            Item.SkyIronOre => 30,
+            Item.SkyIronBar => 70,
+            Item.StarShard => 300,
+            Item.StarBlade => 260,
+            Item.Astrolabe => 300,
             Item.Axe or Item.Pickaxe or Item.Hoe or Item.Saw or Item.Ladle => 25,
             _ => Missing(item, 1, "valor"),
         };
@@ -1267,7 +1299,8 @@ namespace Hearth.Voxels.Construction
             item is >= Item.Strongbox and <= Item.Smelter || item == Item.CrystalLamp || item == Item.Pedestal || item == Item.SilverBell || item == Item.AlchemyBench || item == Item.WeaponRack || item == Item.MayorDesk
             || item == Item.Tent || item == Item.IceBox || item == Item.ColdChamber || item == Item.FurRug
             || item == Item.OfferingPost || item == Item.IgneousAltar || item == Item.DragonSkull
-            || item == Item.StandingStone || item == Item.ContainmentMarker;
+            || item == Item.StandingStone || item == Item.ContainmentMarker
+            || item == Item.Astrolabe; // H4-7
 
         /// <summary>Ore dug out of the rock, as it comes from the mine.</summary>
         public static readonly Item[] Ores = { Item.Coal, Item.CopperOre, Item.IronOre, Item.GoldOre, Item.TinOre, Item.SilverOre };
@@ -1330,6 +1363,10 @@ namespace Hearth.Voxels.Construction
             Item.AncientLog => 5,
             Item.DruidStaff or Item.Longbow or Item.StandingStone or Item.AncientSapling or Item.WhiteAntler => 1,
             Item.ContainmentMarker or Item.ScaleVest => 1,
+            // H4-7.
+            Item.SkyIronOre => 5,
+            Item.SkyIronBar => 4,
+            Item.StarShard or Item.StarBlade or Item.Astrolabe => 1,
             _ => 10,
         };
     }
