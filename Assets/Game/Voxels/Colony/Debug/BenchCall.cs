@@ -187,6 +187,8 @@ namespace Hearth.Village
             string digits = "";
             while (n.Length > 0 && char.IsDigit(n[n.Length - 1])) { digits = n[n.Length - 1] + digits; n = n.Substring(0, n.Length - 1); }
             int index = digits.Length > 0 ? int.Parse(digits, CultureInfo.InvariantCulture) : 1;
+            int3? near = Nearest(n);
+            if (near.HasValue) return near.Value;
             WorldMap map = Map;
             switch (n)
             {
@@ -307,17 +309,53 @@ namespace Hearth.Village
             }
         }
 
+        /// <summary>Copa ou tronco: não é chão (um posto na copa de um pinheiro não serve).</summary>
+        static bool Tree(ushort block) => block is BlockIds.Log or BlockIds.OakLeaves or BlockIds.PineLeaves or BlockIds.AncientLeaves or BlockIds.WillowLeaves;
+
+        /// <summary>A criatura (ou carroça, druida, peça) mais perto do "aqui": para a câmera achar o que o roteiro criou.</summary>
+        int3? Nearest(string kind)
+        {
+            float3 from = Here ?? (float3)Banner;
+            float best = float.MaxValue;
+            int3? found = null;
+            void See(float3 p)
+            {
+                float d = math.distance(p, from);
+                if (d < best) { best = d; found = (int3)math.floor(p); }
+            }
+            void Each<T>(Func<T, bool> wanted, Func<T, float3> at) where T : unmanaged, IComponentData
+            {
+                foreach (Entity e in All<T>(Em)) { T v = Em.GetComponentData<T>(e); if (wanted(v)) See(at(v)); }
+            }
+            switch (kind)
+            {
+                case "orc": Each<Raider>(_ => true, r => r.Position); break;
+                case "troll": Each<MassifCreature>(m => m.Kind == MassifCreatureKind.Troll, m => m.Position); break;
+                case "elemental-gelo": Each<MassifCreature>(m => m.Kind == MassifCreatureKind.IceElemental, m => m.Position); break;
+                case "rastejante": Each<DeepCreature>(m => m.Kind == DeepCreatureKind.Crawler, m => m.Position); break;
+                case "sentinela": Each<DeepCreature>(m => m.Kind == DeepCreatureKind.Sentinel, m => m.Position); break;
+                case "guardiao": Each<ForestCreature>(m => m.Kind == ForestCreatureKind.Guardian, m => m.Position); break;
+                case "carroca": Each<Cart>(_ => true, m => m.Cell); break;
+                case "mesa-prefeito": Each<Hearth.Voxels.Mechanics.MechanicalPart>(m => m.Kind == Hearth.Voxels.Mechanics.PartKind.MayorDesk, m => m.Anchor); break;
+                case "druida": foreach (Entity v in Villagers()) if (Em.GetComponentData<Villager>(v).Profession == Profession.Druid) See(Em.GetComponentData<VillagerBody>(v).Position); break;
+                case "dragao": if (Dragon.State(Em).Set) See(Dragon.State(Em).Position); break;
+                default: return null;
+            }
+            return found ?? throw new BenchError($"Nenhum {kind} no mapa agora.");
+        }
+
         /// <summary>Os pés sobre o chão nesta coluna: lido do mundo carregado (de cima a partir de
         /// <paramref name="near"/>+24), ou a altura do gerador se a coluna não estiver carregada.</summary>
         public int3 Ground(int2 xz, int near = int.MinValue)
         {
             VoxelReader reader = VoxelReader.Create(Em);
             int top = near != int.MinValue ? near + 24 : 400;
-            for (int y = top; y > top - 420 && y > 0; y--)
+            for (int y = top; y > top - 640; y--)
             {
                 var p = new int3(xz.x, y, xz.y);
                 if (!reader.IsLoaded(p)) { if (near == int.MinValue) continue; else break; }
-                if (reader.IsSolid(p - new int3(0, 1, 0)) && !reader.IsSolid(p)) return p;
+                int3 below = p - new int3(0, 1, 0);
+                if (reader.IsSolid(below) && !reader.IsSolid(p) && !Tree(reader.Block(below))) return p;
             }
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(Em);
             return new int3(xz.x, TerrainGenerator.SurfaceHeight(xz.x, xz.y, ctx) + 1, xz.y);

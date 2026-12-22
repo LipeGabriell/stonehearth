@@ -13,8 +13,8 @@ camera olhar=caverna-seca1 distancia=40 giro=30 inclinacao=60
 corte em=caverna-seca1 acima=5
 esperar 10s
 capturar caverna.png
-camera olhar=caverna-seca1 distancia=22
-esperar 4s
+camera olhar=rastejante distancia=16
+esperar 2s
 capturar caverna-perto.png
 corte desligar=sim
 despejar estado.txt

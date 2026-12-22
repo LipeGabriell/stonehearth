@@ -193,6 +193,7 @@ namespace Hearth.Village
                 return new BenchResult(true, text ?? "ok");
             }
             catch (BenchError e) { return new BenchResult(false, e.Message); }
+            catch (FormatException) { return new BenchResult(false, $"{cmd.Name} {cmd.Usage}: um número não foi entendido."); }
             catch (Exception e) { return new BenchResult(false, $"{cmd.Name}: {e.GetType().Name}: {e.Message}", e); }
         }
 

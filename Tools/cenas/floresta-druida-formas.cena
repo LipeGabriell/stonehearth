@@ -13,7 +13,11 @@ capturar floresta.png
 druida quem=perto forma=urso
 criar tipo=guardiao em=ultimo de=leste dist=6
 criar tipo=espirito
-camera olhar=ultimo distancia=30 giro=200 inclinacao=50
-esperar 8s
-capturar druida-e-guardiao.png
+esperar 5s
+camera olhar=druida distancia=18 giro=200 inclinacao=45
+esperar 2s
+capturar druida.png
+camera olhar=guardiao distancia=22 giro=200 inclinacao=45
+esperar 2s
+capturar guardiao.png
 despejar estado.txt

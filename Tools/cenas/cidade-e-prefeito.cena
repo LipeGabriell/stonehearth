@@ -8,6 +8,9 @@ cidade em=vila de=leste dist=80 livre=sim moradores=5
 camera olhar=posto1 distancia=30 giro=30 inclinacao=50
 esperar 8s
 capturar cidade.png
+camera olhar=mesa-prefeito distancia=16
+esperar 2s
+capturar mesa-do-prefeito.png
 janela cidade
 esperar 2s
 capturar janela-cidade.png

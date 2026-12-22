@@ -16,7 +16,7 @@ Os arquivos de código:
 
 A chave é `DebugBench.Enabled`. Ela vem **desligada**, e desligada nenhum comando roda, o F10 não responde e nada é desenhado. Há três jeitos de ligar:
 
-- **No jogo:** Configurações → Desempenho → **Bancada de testes**. A escolha fica salva nas preferências.
+- **No jogo:** Configurações → Imagem → **Bancada de testes**. A escolha fica salva nas preferências.
 - **Pela linha de comando:** abra o executável com `-bancada`.
 - **Nos testes:** `DebugBench.Enabled = true`. O corredor de cenas já faz isso.
 
@@ -48,6 +48,7 @@ Todo comando que muda o mundo deixa nele a marca **mundo de testes**. A marca va
 - `evento` (onde está o evento mundial), `meteoroN` (a N-ésima cratera já caída);
 - `ultimo`: o último lugar que um comando marcou (orcs, posto, cidade, peça, trecho da emboscada, dragão...);
 - `rumoN-PP`: PP% do caminho em linha reta da vila até a vizinha N;
+- o mais perto do aqui: `orc`, `troll`, `elemental-gelo`, `rastejante`, `sentinela`, `guardiao`, `dragao`, `druida`, `carroca`, `mesa-prefeito`;
 - `berco`, `plano-perto`, `plano-longe`.
 
 Para deslocar a posição, use `de=norte|sul|leste|oeste|nordeste... dist=40`. Com `livre=sim [lado=9]`, a bancada procura perto um chão aberto e plano, sem árvore. Ela só enxerga o que está carregado, então rode `carregar` antes.
@@ -175,6 +176,7 @@ Um comando por linha. Linhas em branco e linhas que começam com `#` são ignora
 - `capturar nome.png [ui=nao]`: a cena com a interface, 1600 × 900.
 - `janela <id> [aba=Nome]` / `janela fechar`: o mesmo que clicar no estandarte da barra. Os ids são cidade, moradores, construir, colocar, colher, zonas, oficios, defesa, vizinhos, diario. `aba=` abre a aba da janela da Cidade (Geral, Travando, Estoque, Metas, Diário, Vizinhos, Mapa).
 - `ficha [quem=]`: a ficha de um aldeão.
+- `console [linha]`: abre o console do F10 e roda a linha nele. `tela-mundos`: a tela de mundos com um mundo limpo e um de testes, de mentira.
 
 - `pausa-de-perigo sim`: deixa o aviso de perigo pausar o jogo, como para o jogador. Sem isso, o corredor anota o aviso no log, tira o cartão e segue na velocidade do roteiro.
 

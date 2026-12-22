@@ -11,7 +11,7 @@ orcs atacar n=6 de=norte dist=40
 camera olhar=vila de=norte dist=20 distancia=40 giro=0 inclinacao=50
 esperar 6s
 capturar orcs-chegando.png
-esperar ate=caido max=40s
+esperar 5s
 camera olhar=vila distancia=26 giro=20 inclinacao=48
 esperar 4s
 capturar combate.png

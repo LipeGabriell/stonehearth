@@ -12,8 +12,9 @@ aldeoes n=2 em=vulcao
 criar tipo=salamandra n=2 em=vulcao de=oeste dist=4
 lava em=vulcao de=leste dist=5
 dragao estado=voando ira=60
-camera olhar=vulcao distancia=40
-esperar 10s
+esperar 8s
+camera olhar=dragao distancia=40 inclinacao=35
+esperar 1s
 capturar dragao-voando.png
 dragao estado=pousado em=vulcao de=norte dist=10
 camera olhar=ultimo distancia=35 giro=30 inclinacao=40

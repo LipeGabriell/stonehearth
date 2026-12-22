@@ -172,6 +172,24 @@ namespace Hearth.Voxels.Tests
                             Note($"{line} → ok");
                             continue;
                         }
+                    case "console":
+                        // console [linha]: abre o console do F10 (e roda a linha nele), para a captura.
+                        GameUI.Instance.SendMessage("ToggleBench");
+                        if (words.Length > 1) GameUI.Instance.SendMessage("RunBench", line.Substring(words[0].Length).Trim());
+                        yield return null;
+                        Note($"{line} → ok");
+                        continue;
+                    case "tela-mundos":
+                        // A tela de mundos com um mundo limpo e um de testes de mentira, para ver a etiqueta.
+                        GameUI.Instance.ShowWorlds(new List<GameUI.WorldSlot>
+                        {
+                            new GameUI.WorldSlot { Save = new SaveInfo { Name = "Vila limpa", Village = "Vila limpa", Day = 3, People = 6, Saved = DateTime.UtcNow } },
+                            new GameUI.WorldSlot { Save = new SaveInfo { Name = "Vila testada", Village = "Vila testada", Day = 9, People = 12, Saved = DateTime.UtcNow, Test = true } },
+                            default, default,
+                        }, _ => { }, _ => { }, _ => { }, () => { });
+                        yield return null;
+                        Note($"{line} → ok");
+                        continue;
                     case "ficha":
                         {
                             // A ficha de um aldeão: ficha [quem=N|Nome|perto].

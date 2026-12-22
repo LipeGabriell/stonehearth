@@ -283,12 +283,25 @@ namespace Hearth.Village
             return all.GetRange(0, n);
         }
 
+        /// <summary>Põe os moradores já no lugar (sem a viagem), em volta do marco.</summary>
+        static void Bring(BenchCall c, List<Entity> people, int3 at)
+        {
+            for (int i = 0; i < people.Count; i++)
+            {
+                VillagerBody body = c.Em.GetComponentData<VillagerBody>(people[i]);
+                body.Position = VillagerBody.Centre(c.Ground(at.xz + new int2(2 + i % 4, -2 + i / 4 * 2), at.y));
+                c.Em.SetComponentData(people[i], body);
+                if (c.Em.HasBuffer<PathStep>(people[i])) c.Em.GetBuffer<PathStep>(people[i]).Clear();
+            }
+        }
+
         static string Outpost(BenchCall c)
         {
             int3 at = c.Pos("em", "aqui");
             List<Entity> people = TakeResidents(c, math.clamp(c.Int("moradores", 2), 0, 20));
             Entity post = Outposts.FoundForTests(c.Em, at, people);
             if (post == Entity.Null) throw new BenchError($"O posto não coube em {at}.");
+            Bring(c, people, at);
             DebugBench.LastSpot = at;
             return $"Posto fundado em {at} com {people.Count} morador(es): {c.Names(people)}.";
         }
@@ -310,15 +323,18 @@ namespace Hearth.Village
             foreach (Entity v in people)
             {
                 Settlements.SetHome(c.Em, v, place);
-                VillagerBody body = c.Em.GetComponentData<VillagerBody>(v);
-                body.Position = VillagerBody.Centre(c.Ground(at.xz + new int2(2, 4), at.y));
-                c.Em.SetComponentData(v, body);
             }
-            int3 desk = c.Ground(at.xz + new int2(3, 8), at.y);
-            MechanicsApi.TryPlace(c.Em, PartKind.MayorDesk, desk, 0, out _, built: true, check: false);
+            Bring(c, people, at);
+            int3 desk = c.Ground(at.xz + new int2(3, 5), at.y);
+            bool placed = false;
+            for (int i = 0; i < 40 && !placed; i++)
+            {
+                desk = c.Ground(at.xz + new int2(3 + i % 5, 3 + i / 5), at.y);
+                placed = MechanicsApi.TryPlace(c.Em, PartKind.MayorDesk, desk, 0, out _, built: true) == PlaceError.None;
+            }
             Cities.CharterForTests(c.Em, post, people[0]);
             DebugBench.LastSpot = at;
-            return $"Cidade fundada em {at}: prefeito(a) {c.Em.GetComponentData<Villager>(people[0]).Name}, {people.Count} morador(es).";
+            return $"Cidade fundada em {at}{(placed ? $" (mesa do prefeito em {desk})" : " (a mesa do prefeito não coube)")}: prefeito(a) {c.Em.GetComponentData<Villager>(people[0]).Name}, {people.Count} morador(es).";
         }
 
         static string Put(BenchCall c)

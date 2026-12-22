@@ -13,6 +13,9 @@ camera olhar=ultimo distancia=45 inclinacao=55
 esperar 4s
 capturar bando-na-espera.png
 enviar carroca vila=acampamento
-esperar 30s
-capturar carroca-no-trecho.png
+esperar 20s
+capturar trecho.png
+camera olhar=carroca distancia=30
+esperar 2s
+capturar carroca.png
 despejar estado.txt

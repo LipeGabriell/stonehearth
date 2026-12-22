@@ -12,6 +12,6 @@ capturar posto.png
 orcs posto n=4
 esperar 8s
 capturar posto-orcs-chegando.png
-esperar 20s
+esperar 12s
 capturar posto-atacado.png
 despejar estado.txt
