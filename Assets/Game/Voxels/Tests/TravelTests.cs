@@ -621,6 +621,13 @@ namespace Hearth.Voxels.Tests
                 Tick();
             }
 
+            /// <summary>Depois de carregar: a pilha que veio do save.</summary>
+            public void FindPile()
+            {
+                using var q = Em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+                Pile = q.GetSingletonEntity();
+            }
+
             public void Clock() => Colony.SetClock(Em, new ColonyClock { FixedDeltaTime = TravelWorld.Dt, TimeScale = 1f });
 
             public void Tick(int frames = 1)
@@ -851,6 +858,7 @@ namespace Hearth.Voxels.Tests
                 loaded.Load();
                 GameSave.RestoreColony(loaded.Em, dto);
                 loaded.Clock();
+                loaded.FindPile();
                 Entity again = ColonyLog.Find(loaded.Em, villagerId);
                 Entity g = loaded.Em.GetComponentData<OnJourney>(again).Group;
                 Assert.IsTrue(TravelPacks.Packing(loaded.Em, g, again), "a busca voltou com o save");
@@ -908,6 +916,7 @@ namespace Hearth.Voxels.Tests
                 loaded.Load();
                 GameSave.RestoreColony(loaded.Em, dto);
                 loaded.Clock();
+                loaded.FindPile();
                 Entity again = ColonyLog.Find(loaded.Em, villagerId);
                 Entity g = loaded.Em.GetComponentData<OnJourney>(again).Group;
                 Assert.IsTrue(loaded.Fetched(again, g), "ele busca a tenda e a lenha");

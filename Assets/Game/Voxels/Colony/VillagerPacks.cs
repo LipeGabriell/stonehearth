@@ -159,7 +159,7 @@ namespace Hearth.Village
             foreach (Entity cart in Carts.All(em))
             {
                 Cart c = em.GetComponentData<Cart>(cart);
-                if (c.Harness || !!Carts.InUse(em, cart) || HarnessOnTheWay(cart, v)) continue;
+                if (c.Harness || Carts.InUse(em, cart) || HarnessOnTheWay(cart, v)) continue;
                 if (Unreachable(c.Cell)) continue;
                 Begin(v, new VillagerTask { Kind = TaskKind.HarnessCart, Entity = cart, Item = Item.Harness, Count = 1, Target = c.Cell },
                     "levando o arreio para a carroça");
@@ -187,7 +187,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             Entity cart = task.Entity;
-            if (!em.Exists(cart) || !em.HasComponent<Cart>(cart) || em.GetComponentData<Cart>(cart).Harness || !!Carts.InUse(em, cart))
+            if (!em.Exists(cart) || !em.HasComponent<Cart>(cart) || em.GetComponentData<Cart>(cart).Harness || Carts.InUse(em, cart))
             {
                 Finish(v); // a carroça saiu ou já tem arreio: o arreio na mão vai de volta ao estoque com o carregador
                 return;

@@ -52,7 +52,7 @@ namespace Hearth.Client
                     ComplaintState.Coming => "enviado a caminho",
                     ComplaintState.Open => "esperando resposta",
                     ComplaintState.Rent => $"foro · −{Land.RentOf(d)} moedas por dia",
-                    ComplaintState.Share => $"divisão · coleta em {Days(d.ShareNext - now)}",
+                    ComplaintState.Share => ShareCollectors.Of(em, town) != Entity.Null ? "divisão · buscando a parte" : $"divisão · coleta em {Days(d.ShareNext - now)}",
                     ComplaintState.Ignored => $"ignorada · −{DiplomacyRules.ComplaintIgnoredPerDay:0.00} por dia",
                     _ => $"ultimato · guerra em {Days(d.UltimatumUntil - now)}",
                 };

@@ -88,6 +88,8 @@ namespace Hearth.Village
         public const float ShareEveryDays = 3f;
         public const int ShareOneIn = 4;
         public const float ShareGain = 0.02f;
+        /// <summary>Lacuna M-028: segundos para pegar uma carga na pilha e para pô-la na carroça deles. PROVISÓRIO: a spec não dá o tempo.</summary>
+        public const float ShareLoadSeconds = 1.5f;
 
         // ------------------------------------------------------------------ rixa
         public const float FeudEveryLeast = 20f, FeudEveryMost = 30f, FeudDays = 10f;
@@ -221,7 +223,8 @@ namespace Hearth.Village
         public double IgnoredSince;
         public double UltimatumUntil;
         public double ShareNext;
-        public int ShareStacks;
+        /// <summary>Lacuna M-028: alguém da vila vai sair com a carroça para buscar a parte (sai quando a rota fica pronta).</summary>
+        [MarshalAs(UnmanagedType.U1)] public bool CollectorPending;
 
         // rixa
         public Entity FeudWith;
@@ -668,11 +671,12 @@ namespace Hearth.Village
         {
             if (!em.Exists(f.Town) || !em.HasComponent<Town>(f.Town)) return;
             if (em.HasComponent<AllyGuard>(v)) Change(em, f.Town, -DiplomacyRules.GuardFallenRelation);
-            bool envoy = em.HasComponent<Envoy>(v);
+            // Quem busca a parte da divisão (M-028) é da caravana, não um enviado.
+            bool envoy = em.HasComponent<Envoy>(v) && em.GetComponentData<Envoy>(v).Kind != EnvoyKind.Collect;
             if (!envoy && em.HasComponent<OnJourney>(v))
             {
                 Entity g = em.GetComponentData<OnJourney>(v).Group;
-                envoy = em.Exists(g) && em.HasComponent<EnvoyTrip>(g);
+                envoy = em.Exists(g) && em.HasComponent<EnvoyTrip>(g) && em.GetComponentData<EnvoyTrip>(g).Kind != EnvoyKind.Collect;
             }
             if (!envoy) return;
             float3 at = Travel.PositionOf(em, v);

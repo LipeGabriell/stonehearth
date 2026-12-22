@@ -22,7 +22,7 @@ namespace Hearth.Village
         {
             public string town, chief, feudWith;
             public int temper, complaint, tradeVisit, day, soldiersDown, envoyPending, giftItem, giftCount;
-            public bool alliance, enemy, destroyed, mediated, feudGift, warBandPending;
+            public bool alliance, enemy, destroyed, mediated, feudGift, warBandPending, collectorPending;
             public double treatySince, ruinUntil, noTraderUntil, compassionAt, ignoredSince, ultimatumUntil, shareNext, feudUntil, nextWarBand, soldiersBackAt, nextOrcRaid, doorAt;
             public float doorWork;
             public GameSave.V3 site;
@@ -50,6 +50,10 @@ namespace Hearth.Village
             public int envoyKind;
             public double until;
             public bool envoy, arrived, leaving;
+            /// <summary>Lacuna M-028, quem busca a parte da divisão: o que leva, quanto falta e já pôs na carroça, onde ela está, e o que tem na mão.</summary>
+            public bool collector, standSet;
+            public int shareItem, shareDue, shareLoaded, hand;
+            public GameSave.V3 stand;
         }
 
         [Serializable]
@@ -126,6 +130,15 @@ namespace Hearth.Village
                 dto.arrived = e.Arrived;
                 dto.leaving = e.Leaving;
             }
+            if (em.HasComponent<ShareCollector>(v))
+            {
+                ShareCollector c = em.GetComponentData<ShareCollector>(v);
+                dto.collector = true;
+                dto.shareItem = (int)c.Item; dto.shareDue = c.Due; dto.shareLoaded = c.Loaded;
+                dto.stand = new GameSave.V3(c.Stand); dto.standSet = c.StandSet;
+                Carrying hand = em.GetComponentData<Carrying>(v);
+                dto.hand = hand.Item == c.Item ? hand.Count : 0;
+            }
             return dto;
         }
 
@@ -147,7 +160,7 @@ namespace Hearth.Village
                         ignoredSince = d.IgnoredSince, ultimatumUntil = d.UltimatumUntil, shareNext = d.ShareNext, feudWith = NameOf(em, d.FeudWith),
                         feudUntil = d.FeudUntil, mediated = d.Mediated, feudGift = d.FeudGift, nextWarBand = d.NextWarBand, soldiersDown = d.SoldiersDown,
                         soldiersBackAt = d.SoldiersBackAt, nextOrcRaid = d.NextOrcRaid, warBandPending = d.WarBandPending, doorWork = d.DoorWork, doorAt = d.DoorAt,
-                        envoyPending = (int)d.EnvoyPending, giftItem = (int)d.GiftItem, giftCount = d.GiftCount,
+                        envoyPending = (int)d.EnvoyPending, collectorPending = d.CollectorPending, giftItem = (int)d.GiftItem, giftCount = d.GiftCount,
                     });
                 }
             using (var q = em.CreateEntityQuery(typeof(TownRaid)))
@@ -252,7 +265,7 @@ namespace Hearth.Village
                     ShareNext = t.shareNext, FeudWith = TownNamed(em, t.feudWith), FeudUntil = t.feudUntil, Mediated = t.mediated, FeudGift = t.feudGift,
                     NextWarBand = t.nextWarBand, SoldiersDown = t.soldiersDown, SoldiersBackAt = t.soldiersBackAt, NextOrcRaid = t.nextOrcRaid,
                     WarBandPending = t.warBandPending, DoorWork = t.doorWork, DoorAt = t.doorAt, EnvoyPending = (EnvoyKind)t.envoyPending,
-                    GiftItem = (Item)t.giftItem, GiftCount = t.giftCount,
+                    GiftItem = (Item)t.giftItem, GiftCount = t.giftCount, CollectorPending = t.collectorPending,
                 };
                 d.Chief.CopyFromTruncated(t.chief ?? "");
                 Diplomacy.Set(em, town, d);
@@ -289,6 +302,11 @@ namespace Hearth.Village
                 {
                     em.AddComponentData(v, new Envoy { Town = town, Kind = (EnvoyKind)f.envoyKind, Exit = f.exit.I, Until = f.until, Arrived = f.arrived, Leaving = f.leaving });
                     em.SetComponentData(v, new VillagerTask { Kind = TaskKind.Visit });
+                    if (f.collector)
+                    {
+                        em.AddComponentData(v, new ShareCollector { Item = (Item)f.shareItem, Due = f.shareDue, Loaded = f.shareLoaded, Stand = f.stand.I, StandSet = f.standSet });
+                        if (f.hand > 0) em.SetComponentData(v, new Carrying { Item = (Item)f.shareItem, Count = f.hand, UnitCost = ItemCatalog.Value((Item)f.shareItem) });
+                    }
                 }
             }
             foreach (MarkSave m in save.soldiers)
