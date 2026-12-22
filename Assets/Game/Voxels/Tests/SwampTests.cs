@@ -662,6 +662,7 @@ namespace Hearth.Voxels.Tests
                 SwampState back = Swamps.Of(r);
                 Assert.IsTrue(back.HeartDead, "o coração morto");
                 Assert.AreEqual(30f, back.Radius);
+                Colony.SetClock(r, new ColonyClock { FixedDeltaTime = Dt, TimeScale = 1f }); // o relógio do teste (o save traz o do jogo)
                 int day = after.Day;
                 after.SetHour(day + 2, 10f);
                 after.Tick(2);
