@@ -24,10 +24,10 @@ namespace Hearth.Client
         /// <summary>A wood panel of the HUD: madeira in a 4 px moldura frame, square.</summary>
         static VisualElement HudPanel(VisualElement e, float padX = 14f, float padY = 12f)
         {
-            e.style.backgroundColor = Cozy.Madeira;
-            Cozy.Border(e, Cozy.Moldura, 3f, 8f);
-            e.style.paddingLeft = e.style.paddingRight = padX;
-            e.style.paddingTop = e.style.paddingBottom = padY;
+            // The guide's HUD panel: dark wood, a 4 px contorno and the light line inside it.
+            Cozy.Moldura4(e, Cozy.HudFundo, Cozy.HudContorno, Cozy.HudBrilho);
+            e.style.paddingLeft = e.style.paddingRight = padX + 3f;
+            e.style.paddingTop = e.style.paddingBottom = padY + 3f;
             e.style.marginBottom = 0;
             e.pickingMode = PickingMode.Position;
             return e;

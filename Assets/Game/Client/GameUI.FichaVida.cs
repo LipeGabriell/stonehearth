@@ -48,7 +48,7 @@ namespace Hearth.Client
                 tab.style.paddingLeft = tab.style.paddingRight = 14;
                 tab.style.borderBottomWidth = 2;
                 tab.style.borderBottomColor = on ? Cozy.Mel : Color.clear;
-                tab.style.borderTopLeftRadius = tab.style.borderTopRightRadius = 5;
+                tab.style.borderTopLeftRadius = tab.style.borderTopRightRadius = 0;
                 tab.style.marginRight = 2;
                 tab.style.backgroundColor = on ? Cozy.Madeira : new Color(0, 0, 0, 0);
                 VisualElement i = Cozy.Icon(icon, on ? Cozy.Mel : Cozy.CremeSuave, 17f);

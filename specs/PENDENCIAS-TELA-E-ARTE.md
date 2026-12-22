@@ -159,11 +159,11 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 
 Aprovados: poço, toca de lobos, toca de urso, totem, fogueira (sem chama), depósito, jaula, tenda, marco do posto de pé e caído. **As estacas saíram: o acampamento orc não tem borda** (tirar do jogo o meio anel de estacas que a H1-1 pôs).
 
-Prévia em `Captures/Fronteira/arte-fronteira.png` (gerada por `python Tools/voxart/frontier.py`). Desde 19/12 todos são gerados por `python Tools/voxart/build.py` em `Resources/Vox/frontier`. **Ligados**: totem, fogueira, depósito (vazio, pela metade, cheio), jaula (fechada com cativo, aberta sem), tenda, o marco do posto (de pé, caído na ruína, transparente a caminho e na mão ao fundar) e as tocas de lobos e de urso (desenhadas onde a toca está marcada, a boca virada para a vila; a mancha de terra ou pedra no chão fica, as pedras de bloco saíram). **Gerados e não ligados**: poço (o poço do jogo ocupa 1 bloco e o modelo tem 2 × 2: ligar pede mudar a ocupação da peça, decisão do Felipe). Os bichos da toca ainda podem nascer dentro do modelo (nascem perto do ponto da toca).
+Prévia em `Captures/Fronteira/arte-fronteira.png` (gerada por `python Tools/voxart/frontier.py`). Desde 19/12 todos são gerados por `python Tools/voxart/build.py` em `Resources/Vox/frontier`. **Ligados**: totem, fogueira, depósito (vazio, pela metade, cheio), jaula (fechada com cativo, aberta sem), tenda, o marco do posto (de pé, caído na ruína, transparente a caminho e na mão ao fundar) e as tocas de lobos e de urso (desenhadas onde a toca está marcada, a boca virada para a vila; a mancha de terra ou pedra no chão fica, as pedras de bloco saíram). **Gerado e não ligado**: o poço de pedra de `frontier.py` (substituído em 22/12 pelo poço 07A de madeira, ligado em `furniture/well`; ver `specs/ARTE-controle.md`). Os bichos da toca ainda podem nascer dentro do modelo (nascem perto do ponto da toca).
 
 | Modelo | Substitui |
 | --- | --- |
-| Poço | O baú de pedra usado como poço |
+| Poço | O baú de pedra usado como poço (feito em 22/12 com o 07A de madeira) |
 | Toca de lobos, toca de urso | A mancha de terra ou pedra no chão |
 | Totem, fogueira, depósito (vazio e cheio), jaula (fechada e aberta), tenda | Os blocos de tora e pedra do acampamento orc |
 | Marco do posto (de pé e caído) | O estandarte em escala menor |
@@ -178,13 +178,18 @@ Dito pelo Felipe em 19/12: o marco caído está bom; a fogueira não leva chama 
 
 Tamanho, modelos e pose aprovados nas folhas `Captures/Arte/carrocas.png` e `Captures/Arte/condutor.png`. A segunda é gerada por `python Tools/voxart/preview_cart.py`. Modelos ligados em `OutpostRenderSystem` e `VillagerModel`, sem mudar a simulação nem a ocupação.
 
+## Arte aprovada ligada em 22/12 (Lote A de `specs/ARTE-controle.md`)
+
+Deixaram de ser provisórios: a lavoura (terra A do lote 7, seca quando pede água e escura depois de regada, e as sete culturas nas quatro fases: trigo C, milho B, cenoura A, nabo A, abóbora C, linho C, flor de tinta A), a lança da milícia B (na mão, com a estocada de duas mãos, e deitada na pilha), o suporte de armas B (vazio e com 1 a 4 lanças em pé) e o poço 07A de madeira. Gerados por `python Tools/voxart/build.py` (`lavoura.py`, `villager.tool("spear")`, `things.weaponrack`, `things.well`); `python Tools/voxart/confere_astra.py` confere que a geometria é a dos VOX aprovados.
+
+**Dúvida aberta para o Felipe — ocupação**: o poço aprovado tem 2 × 2 e o suporte 2,7 blocos de largura (4,5 de altura com as lanças), mas as duas peças ainda ocupam 1 bloco (o suporte, 1 × 2 de altura). A regra não mudou: os modelos ficam centrados no bloco e passam para os vizinhos até a decisão.
+
 ## Arte provisória
 
 | De onde | O quê | Provisório de hoje |
 | --- | --- | --- |
 | Ofícios lote 1 | Assinatura do mestre na peça épica | Só um campo na peça (`Piece.Signed`), sem marca no modelo |
 | H1-5 predadores | Som do uivo | Não há; só a linha no diário |
-| H2-5 seca | Poço | Modelo do baú de pedra |
 | H2-5 doença | Ícone e pensamento de febre | O balão de resfriado serve para as duas |
 | H1-3 ataque | Depósito em chamas e queimado | O depósito vazio com fumaça de cubos |
 | H1-3 ataque | Totem caído (ruína) | O modelo do totem deitado |
@@ -222,8 +227,8 @@ Tamanho, modelos e pose aprovados nas folhas `Captures/Arte/carrocas.png` e `Cap
 | H4-2 alquimia | Almofariz, frasco vazio e cheio em sete cores | Silhuetas existentes recoloridas (mão, bolsa, coração) |
 | H4-2 alquimia | Pose de trabalho na bancada, gesto de beber (3 s) | A pose de oficina de sempre; o gesto de comer |
 | H4-2 alquimia | Marca de quem está sob efeito | Dois cubinhos acesos da cor da poção subindo (`Client/AlchemyRenderSystem.cs`) |
-| H2-6 milícia | Lança de milícia (item e na mão), golpe de lança (estocada) | Ícone das espadas recolorido; na mão, a espada do guarda com a pose dele (a funda usa o modelo de antes) |
-| H2-6 milícia | Suporte de armas vazio e com 1 a 4 armas | Modelo do boneco de treino |
+| H2-6 milícia | Ícone da lança de milícia | Ícone das espadas recolorido (a lança B na mão, a estocada e o item no chão entraram em 22/12) |
+| H2-6 milícia | Fundas guardadas no suporte | O suporte B (22/12) mostra só as lanças; as fundas guardadas não aparecem |
 | H2-6 expedição | Trouxa de viagem nas costas | Nada (a própria spec aceita) |
 | H4-5 floresta | Blocos: madeira e folha ancestrais, musgo, pedra de pé, flor-da-lua | Blocos lisos de três tons desenhados pelo terreno (cores em `BlockRegistry`); a flor-da-lua é um bloco claro inteiro, com um cubinho aceso em cima à noite |
 | H4-5 floresta | Árvore ancestral em três portes e a árvore-mãe, com raízes em arco | Gerada em blocos pela regra (`AncientGrove.BlockAt`): tronco, raízes em viga e pé, copa em camadas octogonais; sem modelo de voxel por cima; os três portes são a variação de tronco e altura |

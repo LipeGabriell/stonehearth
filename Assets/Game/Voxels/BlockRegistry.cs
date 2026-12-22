@@ -201,7 +201,8 @@ namespace Hearth.Voxels
             };
             blocks[BlockIds.RuneStone] = Solid(new Color32(112, 146, 104, 255), new Color32(132, 134, 140, 255), new Color32(110, 112, 118, 255));
             blocks[BlockIds.AncientPlanks] = Solid(new Color32(204, 170, 110, 255), new Color32(184, 148, 92, 255), new Color32(158, 126, 78, 255));
-            blocks[BlockIds.Farmland] = Solid(new Color32(132, 96, 66, 255), new Color32(122, 92, 64, 255), new Color32(122, 92, 64, 255));
+            // A terra da lavoura do lote 7 (terra A): o fundo do sulco escuro, a terra funda por baixo.
+            blocks[BlockIds.Farmland] = Solid(new Color32(100, 56, 34, 255), new Color32(120, 78, 52, 255), new Color32(120, 78, 52, 255));
             blocks[BlockIds.Ladder] = new BlockDefinition
             {
                 Flags = BlockDefinition.OpaqueFlag,
