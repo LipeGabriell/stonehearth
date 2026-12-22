@@ -105,6 +105,8 @@ namespace Hearth.Client
 
         /// <summary>Rostos no cartão do lugar (um terço da janela); de quem passa disso, só a conta.</summary>
         const int CardFaces = 8;
+        /// <summary>Linhas de moradores à vista na coluna do lugar; acima disso, a lista rola.</summary>
+        const int ResidentRows = 8;
 
         /// <summary>A card: name, state, faces, food in days and the cart, the chosen one bracketed.</summary>
         VisualElement OutpostCard(Entity e)
@@ -269,7 +271,16 @@ namespace Hearth.Client
                 row.Add(Cozy.Chip(t.ToPost ? "a caminho" : "voltando", Cozy.ChipKind.Info));
                 list.Add(row);
             }
-            if (list.childCount > 0) column.Add(list);
+            if (list.childCount > ResidentRows)
+            {
+                // Uma cidade cheia: a lista rola no lugar dela, sem empurrar a ficha da cidade para longe.
+                var scroll = new ScrollView(ScrollViewMode.Vertical);
+                Cozy.StyleScroll(scroll);
+                scroll.style.maxHeight = ResidentRows * 48f;
+                scroll.Add(list);
+                column.Add(scroll);
+            }
+            else if (list.childCount > 0) column.Add(list);
             if (!founded) return;
 
             var send = Cozy.Btn("Mandar morador", () => { _outpostSending = !_outpostSending; RenderWindow(); },

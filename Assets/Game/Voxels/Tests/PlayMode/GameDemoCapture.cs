@@ -845,8 +845,10 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(ImmigrationCheck.MostPeople, rows.Count, "uma linha por morador");
             var body = (ScrollView)typeof(GameUI).GetField("_windowBody", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(GameUI.Instance);
             yield return Capture("moradores-100-topo.png");
-            body.scrollOffset = new Vector2(0f, float.MaxValue);
+            body.verticalScroller.value = body.verticalScroller.highValue;
             for (int i = 0; i < 5; i++) yield return null;
+            // A janela pode ter sido refeita na captura: as linhas de agora.
+            rows = root.Query<Button>().Where(b => b.tooltip == "Localizar na vila").ToList();
             Rect view = body.contentViewport.worldBound, last = rows[rows.Count - 1].worldBound;
             Assert.IsTrue(last.yMin >= view.yMin && last.yMax <= view.yMax, $"a rolagem chega ao último: linha {last}, janela {view}");
             yield return Capture("moradores-100-fim.png");
@@ -861,6 +863,8 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.OpenWindow("postos");
             for (int i = 0; i < 10; i++) yield return null;
             Assert.IsNotNull(root.Query<Label>().Where(l => l.text == $"{CityRules.MostResidents}/{CityRules.MostResidents}").First(), "a conta da cidade cheia");
+            body.scrollOffset = Vector2.zero;
+            for (int i = 0; i < 5; i++) yield return null;
             yield return Capture("cidade-40.png");
         }
 
