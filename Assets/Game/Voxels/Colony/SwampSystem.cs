@@ -21,6 +21,8 @@ namespace Hearth.Village
             = new List<(Entity, float3, bool, bool, Profession, bool, bool, bool)>();
         readonly Queue<int3> _sync = new Queue<int3>();
         readonly HashSet<int3> _queued = new HashSet<int3>();
+        /// <summary>Pedaços que pedem a geração inteira de qualquer jeito (a palafita mudou de beira).</summary>
+        readonly HashSet<int3> _forceFull = new HashSet<int3>();
         SwampSite _applied;
         bool _appliedSet, _started, _creaturesPlaced;
         ulong _seed;
@@ -57,6 +59,7 @@ namespace Hearth.Village
                 _creaturesPlaced = false;
                 _sync.Clear();
                 _queued.Clear();
+                _forceFull.Clear();
                 _nextSecond = double.MinValue;
                 _lastHour = double.NaN;
                 _night = int.MinValue;
@@ -326,6 +329,7 @@ namespace Hearth.Village
                     float2 o = (float2)(c.xz * size.xz);
                     if (o.x > hi.x || o.y > hi.y || o.x + size.x < lo.x || o.y + size.z < lo.y || _queued.Contains(c)) continue;
                     if (!all && !Differs(before, site, c, size)) continue;
+                    if ((all ? site.WitchAt != 0 : before.WitchAt != site.WitchAt) && NearHut(site, c, size)) _forceFull.Add(c);
                     _queued.Add(c);
                     _sync.Enqueue(c);
                 }
@@ -333,12 +337,22 @@ namespace Hearth.Village
             if (_sync.Count == 0) return;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             int done = 0;
+            int full = 0;
             while (_sync.Count > 0 && done < SwampRules.SyncPerFrame)
             {
-                int3 c = _sync.Dequeue();
+                int3 c = _sync.Peek();
+                if (!world.LoadedSubchunks.TryGetValue(c, out Entity e) || !em.Exists(e)) { _sync.Dequeue(); _queued.Remove(c); continue; }
+                // A mancha que avança: troca só o que ela muda (barato); a que recua pede o pedaço gerado de novo.
+                bool whole = _forceFull.Contains(c);
+                if (Wither(em, world, config, c, e, site) || whole)
+                {
+                    if (full >= SwampRules.FullSyncPerFrame) break;
+                    Patch(em, world, config, c, e);
+                    full++;
+                }
+                _sync.Dequeue();
                 _queued.Remove(c);
-                if (!world.LoadedSubchunks.TryGetValue(c, out Entity e) || !em.Exists(e)) continue;
-                Patch(em, world, config, c, e);
+                _forceFull.Remove(c);
                 done++;
             }
             SyncedSubchunks += done;
@@ -352,6 +366,15 @@ namespace Hearth.Village
             for (int i = 0; i < a.Holds.Length; i++) if (!a.Holds[i].Equals(b.Holds[i])) return false;
             for (int i = 0; i < a.Heals.Length; i++) if (!a.Heals[i].Equals(b.Heals[i])) return false;
             return true;
+        }
+
+        static bool NearHut(in SwampSite s, int3 sub, int3 size)
+        {
+            int2 o = sub.xz * size.xz;
+            int r = SwampRules.HutHalf + 2;
+            foreach (int2 hut in new[] { s.HutA, s.HutB })
+                if (hut.x + r >= o.x && hut.x - r < o.x + size.x && hut.y + r >= o.y && hut.y - r < o.y + size.z) return true;
+            return false;
         }
 
         /// <summary>Alguma coluna do pedaço mudou de lado da mancha (ou a palafita está nele e mudou)?</summary>
@@ -371,6 +394,73 @@ namespace Hearth.Village
                 if (Swamp.Blighted(a, p) != Swamp.Blighted(b, p)) return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// O caminho barato, sem gerar o pedaço: em cada coluna dentro da mancha, o chão vira lama
+        /// corrompida ou relva morta, as folhas e as plantas sãs somem, e nasce o fungo ou a erva-de-bruxa
+        /// que o gerador poria. Células editadas não são tocadas. True quando o pedaço tem terra que
+        /// sarou (fora da mancha, ainda corrompida): essa pede o pedaço gerado de novo (Patch).
+        /// </summary>
+        static bool Wither(EntityManager em, in VoxelWorldState world, in VoxelWorldConfig config, int3 sub, Entity e, in SwampSite site)
+        {
+            int3 size = config.SubchunkSize;
+            int3 origin = VoxelMath.SubchunkOrigin(sub, size);
+            DynamicBuffer<VoxelCell> cells = em.GetBuffer<VoxelCell>(e);
+            bool changed = false, heal = false;
+            TerrainContext ctx = default;
+            bool haveCtx = false;
+            for (int z = 0; z < size.z; z++)
+            for (int x = 0; x < size.x; x++)
+            {
+                float2 p = new float2(origin.x + x + 0.5f, origin.z + z + 0.5f);
+                bool blighted = Swamp.Blighted(site, p);
+                for (int y = size.y - 1; y >= 0; y--)
+                {
+                    int i = VoxelMath.LocalIndex(new int3(x, y, z), size);
+                    ushort b = cells[i].Block;
+                    if (b == BlockIds.Air) continue;
+                    bool edited = world.Deltas.ContainsKey(new VoxelDeltaKey(sub, i));
+                    if (!blighted)
+                    {
+                        if (!edited && (b == BlockIds.CorruptMud || b == BlockIds.DeadGrass || b == BlockIds.ToxicFungus || b == BlockIds.WitchWeed)) heal = true;
+                        if (Exploration.IsNaturalGround(b)) break;
+                        continue;
+                    }
+                    if (edited) { if (Exploration.IsNaturalGround(b)) break; continue; }
+                    ushort to = b switch
+                    {
+                        BlockIds.OakLeaves or BlockIds.PineLeaves or BlockIds.WillowLeaves or BlockIds.Reed or BlockIds.SwampFlower => BlockIds.Air,
+                        BlockIds.Mud => BlockIds.CorruptMud,
+                        _ => Swamp.Wither(b),
+                    };
+                    if (to != b) { cells[i] = new VoxelCell(to); changed = true; }
+                    if (!Exploration.IsNaturalGround(b)) continue;
+                    // O chão: em cima dele, a planta da mancha que o gerador poria.
+                    if (y + 1 < size.y && (b == BlockIds.Mud || b == BlockIds.CorruptMud))
+                    {
+                        int up = VoxelMath.LocalIndex(new int3(x, y + 1, z), size);
+                        if (cells[up].Block == BlockIds.Air && !world.Deltas.ContainsKey(new VoxelDeltaKey(sub, up)))
+                        {
+                            if (!haveCtx) { ctx = VoxelWorldBootstrap.TerrainContextOf(em); haveCtx = true; }
+                            int2 col = new int2(origin.x + x, origin.z + z);
+                            TerrainColumn column = TerrainGenerator.Column(col.x, col.y, ctx);
+                            ushort plant = column.Surface == origin.y + y ? Swamp.PlantAt(site, column, col, ctx.SeedOffset) : BlockIds.Air;
+                            if (plant != BlockIds.Air) { cells[up] = new VoxelCell(plant); changed = true; }
+                        }
+                    }
+                    break;
+                }
+            }
+            if (changed)
+            {
+                SubchunkVersion version = em.GetComponentData<SubchunkVersion>(e);
+                version.EditVersion++;
+                em.SetComponentData(e, version);
+                SubchunkDirty.MarkMesh(em, e);
+                SubchunkDirty.MarkFaceNeighbours(em, world.LoadedSubchunks, sub);
+            }
+            return heal;
         }
 
         /// <summary>Gera o pedaço de novo e troca as células que mudaram e que ninguém editou.</summary>
@@ -415,7 +505,9 @@ namespace Hearth.Village
             {
                 int3 c = _sync.Dequeue();
                 _queued.Remove(c);
-                if (world.LoadedSubchunks.TryGetValue(c, out Entity e) && em.Exists(e)) { Patch(em, world, config, c, e); SyncedSubchunks++; }
+                if (!world.LoadedSubchunks.TryGetValue(c, out Entity e) || !em.Exists(e)) continue;
+                if (Wither(em, world, config, c, e, SystemAPI.GetSingleton<WorldMapData>().Map.Swamp) | _forceFull.Remove(c)) Patch(em, world, config, c, e);
+                SyncedSubchunks++;
             }
         }
 
@@ -533,13 +625,21 @@ namespace Hearth.Village
             foreach (var p in _people) if (p.InBlight && !p.Down) { blighted = p.At; any = true; break; }
             if (!any) return;
             DynamicBuffer<DrownedSlot> slots = SwampCreatures.Slots(em);
+            bool searched = false, found = false;
+            float3 water = default;
             for (int i = 0; i < slots.Length; i++)
             {
                 DrownedSlot d = slots[i];
                 if (d.Down || d.Gone || drowned.Contains(d.Id)) continue;
                 if (!d.HasHome)
                 {
-                    if (!RiseSpot(map, ref w, blighted, 16, incense, out float3 home)) continue;
+                    // Uma busca só por vez (a água contaminada mais perto); cada vaga fica em volta dela.
+                    if (!searched) { searched = true; found = RiseSpot(map, ref w, blighted, 16, incense, out water); }
+                    if (!found) continue;
+                    float a = d.Id * 1.047f;
+                    int2 ring = (int2)math.floor(water.xz + new float2(math.cos(a), math.sin(a)) * 3f);
+                    if (!Nav.TryStandNear(ref w, ring, (int)water.y, 4, out int3 near) || !Swamp.Blighted(map.Swamp, ((float3)near).xz + 0.5f)) near = (int3)math.floor(water);
+                    float3 home = VillagerBody.Centre(near);
                     d.Home = home;
                     d.HasHome = true;
                     slots[i] = d;

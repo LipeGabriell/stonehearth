@@ -16,6 +16,8 @@ namespace Hearth.Voxels
         public const int GrowEveryDays = 2, GrowBlocks = 1, ShrinkPerDay = 2;
         /// <summary>Áreas carregadas postas em dia com a mancha: pedaços por quadro (o resto, nos seguintes).</summary>
         public const int SyncPerFrame = 6;
+        /// <summary>Os que pedem o pedaço gerado de novo (a terra que sara, a palafita que muda): um por quadro.</summary>
+        public const int FullSyncPerFrame = 1;
         /// <summary>O painel de gargalos avisa "a mancha chega a [lugar]" com tantos dias ou menos.</summary>
         public const int WarnDays = 10;
 
