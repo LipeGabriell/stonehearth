@@ -491,7 +491,7 @@ namespace Hearth.Client
             {
                 actions.Add(ReliefButton(post, p));
                 // EXTRA-2: o caminho do reforço ou da retomada.
-                actions.Add(WayButton("posto:" + Outposts.Name(em, post), Outposts.Name(em, post), Defense.RallyPoint(em), p.Site, false, () => OpenWindow("postos")));
+                actions.Add(WayButton("posto:" + Outposts.Name(em, post), Outposts.Name(em, post), Defense.RallyPoint(em), p.Site, false, () => OpenWindow("postos"), label: p.Phase == OutpostPhase.Taken ? "Caminho da retomada" : "Caminho do reforço"));
             }
             if (p.Phase == OutpostPhase.Taken)
             {

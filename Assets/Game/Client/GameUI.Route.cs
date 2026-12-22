@@ -59,7 +59,7 @@ namespace Hearth.Client
         T WithWay<T>(string key, System.Func<T> send) => Routes.With(Em, WayDraft(key), send);
 
         /// <summary>O botão "Traçar caminho" das telas que mandam um grupo; com caminho, quantos pontos e o "Usar o caminho livre".</summary>
-        VisualElement WayButton(string key, string title, int3 from, int3 to, bool cart, System.Action after, Entity line = default, Entity group = default)
+        VisualElement WayButton(string key, string title, int3 from, int3 to, bool cart, System.Action after, Entity line = default, Entity group = default, string label = "Traçar caminho")
         {
             var row = Cozy.Row(4);
             row.style.marginTop = 4;
@@ -68,7 +68,7 @@ namespace Hearth.Client
             else if (group != Entity.Null && Em.Exists(group) && Em.HasBuffer<TravelVia>(group)) saved = Em.GetBuffer<TravelVia>(group).Length;
             else if (WayDraft(key) != null) saved = WayDraft(key).Count;
             var order = new WayOrder { Key = key, Title = title, From = from, To = to, Cart = cart, Line = line, Group = group, After = after };
-            Button b = Cozy.Btn(saved > 0 ? $"Caminho · {saved} {(saved == 1 ? "ponto" : "pontos")}" : "Traçar caminho", () => OpenWay(order),
+            Button b = Cozy.Btn(saved > 0 ? $"Caminho · {saved} {(saved == 1 ? "ponto" : "pontos")}" : label, () => OpenWay(order),
                 Cozy.BtnKind.Secondary, "icons/mapa", small: true);
             b.name = "tracar-caminho";
             row.Add(b);
@@ -209,7 +209,7 @@ namespace Hearth.Client
             var frame = Cozy.Moldura4(Cozy.Column());
             frame.name = "caminho-mapa";
             frame.style.position = Position.Absolute;
-            frame.style.left = 16;
+            frame.style.left = 8;
             frame.style.top = TopoLivre + 4;
             frame.style.bottom = BaseLivre + 2;
             frame.style.right = Cozy.LarguraFichaLateral + 40;
@@ -365,6 +365,28 @@ namespace Hearth.Client
                 p.ClosePath();
                 p.Fill();
             }
+            // O chão carregado agora também se vê (e aceita ponto), mesmo fora das regiões conhecidas.
+            using (var q = Em.CreateEntityQuery(ComponentType.ReadOnly<VoxelWorldState>()))
+            using (var configs = Em.CreateEntityQuery(ComponentType.ReadOnly<VoxelWorldConfig>()))
+                if (!q.IsEmpty && !configs.IsEmpty)
+                {
+                    int2 size = configs.GetSingleton<VoxelWorldConfig>().SubchunkSize.xz;
+                    var drawn = new HashSet<int2>();
+                    p.fillColor = Cozy.Hex(0x4F7440);
+                    foreach (var pair in q.GetSingleton<VoxelWorldState>().LoadedSubchunks)
+                    {
+                        int2 column = pair.Key.xz, region = Regions.Of(column * size);
+                        if (!drawn.Add(column) || region.Equals(home) || Journeys.Known(Em, colony, region)) continue;
+                        Vector2 c0 = WorldToMap(column * size), c1 = WorldToMap(column * size + size);
+                        p.BeginPath();
+                        p.MoveTo(new Vector2(c0.x, c1.y));
+                        p.LineTo(new Vector2(c1.x, c1.y));
+                        p.LineTo(new Vector2(c1.x, c0.y));
+                        p.LineTo(new Vector2(c0.x, c0.y));
+                        p.ClosePath();
+                        p.Fill();
+                    }
+                }
             // A rota livre, pontilhada.
             if (_waySeen.Free.Count > 1 && !_wayWaiting)
             {
@@ -442,6 +464,17 @@ namespace Hearth.Client
         static VisualElement WayChip(string text, bool bad = false, bool honey = false) =>
             Cozy.Chip(text, bad ? Cozy.ChipKind.Alarm : honey ? Cozy.ChipKind.Honey : Cozy.ChipKind.Plain);
 
+        /// <summary>O espaço entre os rótulos e botões de uma fileira (também entre linhas, quando ela quebra).</summary>
+        static void Spread(VisualElement row)
+        {
+            foreach (VisualElement e in row.Children())
+            {
+                e.style.marginLeft = 0;
+                e.style.marginRight = 6;
+                e.style.marginTop = e.style.marginBottom = 3;
+            }
+        }
+
         void BuildWaySheet()
         {
             if (_wayBody == null || _way == null) return;
@@ -456,6 +489,7 @@ namespace Hearth.Client
                 var chips = Cozy.Row(4);
                 chips.style.flexWrap = Wrap.Wrap;
                 chips.style.justifyContent = Justify.FlexEnd;
+                chips.style.flexGrow = 1;
                 bool seen = !_wayWaiting && k < _waySeen.Stretches.Count;
                 if (!seen) chips.Add(WayChip("planejando…"));
                 else
@@ -474,6 +508,7 @@ namespace Hearth.Client
                 }
                 Label number = Cozy.Txt(k < n ? (k + 1).ToString() : "◆", 16f, Cozy.Mel);
                 string name = k < n ? Routes.StretchName(k, n) : n == 0 ? "saída–destino" : Routes.StretchName(k, n);
+                Spread(chips);
                 VisualElement line = table.Linha(number, Cozy.Txt(name, 15f, Cozy.Creme), chips);
                 line.name = $"trecho-{k}";
             }
@@ -486,8 +521,12 @@ namespace Hearth.Client
             if (_wayWaiting) totals.Add(WayChip("planejando…"));
             else
             {
-                totals.Add(WayChip($"{_waySeen.Blocks:0} blocos"));
-                totals.Add(Cozy.Chip(Routes.Hours(_waySeen.Seconds), Cozy.ChipKind.Plain, "icons/hourglass"));
+                if (_waySeen.Failed == 0)
+                {
+                    // Com um trecho sem passagem não há total: a soma seria só de parte do caminho.
+                    totals.Add(WayChip($"{_waySeen.Blocks:0} blocos"));
+                    totals.Add(Cozy.Chip(Routes.Hours(_waySeen.Seconds), Cozy.ChipKind.Plain, "icons/hourglass"));
+                }
                 if (_waySeen.FreeFound && n > 0 && _waySeen.Failed == 0)
                 {
                     float diff = _waySeen.Seconds - _waySeen.FreeSeconds;
@@ -504,6 +543,7 @@ namespace Hearth.Client
                 if (_waySeen.Failed > 0)
                     totals.Add(WayChip($"{_waySeen.Failed} {(_waySeen.Failed == 1 ? "trecho sem passagem" : "trechos sem passagem")}", bad: true));
             }
+            Spread(totals);
             _wayBody.Add(totals);
 
             // De carroça, o trecho sem passagem com o que falta e o Construir (a frente de obra de H2-2).
@@ -547,6 +587,7 @@ namespace Hearth.Client
                 ReplanWay();
             }, Cozy.BtnKind.Secondary, small: true));
             edit.Add(Cozy.Btn("Apagar", () => { _wayPoints.Clear(); _wayMove = -1; BuildWay(); ReplanWay(); }, Cozy.BtnKind.Danger, small: true));
+            Spread(edit);
             _wayBody.Add(edit);
 
             // Concluir (Enter), a rota livre, cancelar (Esc).
@@ -570,9 +611,10 @@ namespace Hearth.Client
             if (!_wayWaiting && _waySeen.FreeKnown) free.tooltip = "passa por trecho conhecido";
             actions.Add(free);
             actions.Add(Cozy.Btn("Cancelar", () => EndWay(false), Cozy.BtnKind.Ghost));
+            Spread(actions);
             _wayBody.Add(actions);
             if (_wayHint != null)
-                _wayHint.text = _wayMove >= 0 ? "Clique no novo lugar do ponto." : "Chão · novo ponto     Enter · concluir     Esc · cancelar";
+                _wayHint.text = _wayMove >= 0 ? "Clique no novo lugar do ponto." : "Chão: novo ponto  |  Enter: concluir  |  Esc: cancelar";
         }
 
         /// <summary>A cada quadro: o plano que chegou, os pinos no mundo, e fecha se outra ferramenta ou janela abriu.</summary>

@@ -414,6 +414,14 @@ namespace Hearth.Voxels.Tests
             Assert.IsNotNull(root.Q("caminho-mapa"), "the map");
             Assert.IsNotNull(root.Q("trecho-3"), "a line for each stretch");
             yield return Capture("caminho-B.png");
+
+            // A pé, pelos mesmos pontos: os trechos com passagem, o total e a diferença para a rota livre.
+            GameUI.Instance.OpenWayForTests("Pedra Funda", Carts.ParkingSpot(em), em.GetComponentData<Outpost>(post).Site, false, Entity.Null, points);
+            clock.Restart();
+            for (int i = 0; i < 6000 && clock.Elapsed.TotalSeconds < 120 && root.Q("caminho-diferenca") == null; i++) yield return null;
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.IsNotNull(root.Q("caminho-diferenca"), "the difference from the free route");
+            yield return Capture("caminho-B-a-pe.png");
         }
 
         /// <summary>H2-5, Tempo C (specs/mockups/Clima-C.png): the clock in one line and, under it,
