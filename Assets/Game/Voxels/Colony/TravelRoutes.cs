@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Hearth.Voxels;
 using Hearth.Voxels.Construction;
 using Unity.Collections;
 using Unity.Entities;
