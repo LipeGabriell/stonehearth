@@ -183,7 +183,11 @@ namespace Hearth.Voxels
         /// <summary>Passadiço (peça de caminho de H2-2): tábuas sobre lama ou água rasa; a carroça passa.</summary>
         public const ushort Boardwalk = 83;
 
-        public const int Count = 84;
+        // H4-7 · eventos mundiais.
+        /// <summary>Ferro-do-céu: o nódulo no fundo de uma cratera de meteoro (escuro, com pontos claros); picareta de ferro.</summary>
+        public const ushort SkyIron = 84;
+
+        public const int Count = 85;
 
         public static bool IsOre(ushort block) => block >= Coal && block <= Silver;
 

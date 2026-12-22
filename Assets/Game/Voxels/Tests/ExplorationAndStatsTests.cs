@@ -111,6 +111,8 @@ namespace Hearth.Voxels.Tests
                 { ThoughtKind.PromiseBroken, -GovernmentRules.PromiseMood },
                 // H4-4: enjoado (Miasma de 50 a 99).
                 { ThoughtKind.Nauseous, SwampRules.NauseousMood },
+                // H4-7: a terra tremeu (sinais da erupção) e a cinza no ar (−3 cada).
+                { ThoughtKind.EarthShook, -3 }, { ThoughtKind.AshInTheAir, -3 },
             };
             foreach (ThoughtKind k in System.Enum.GetValues(typeof(ThoughtKind)))
             {

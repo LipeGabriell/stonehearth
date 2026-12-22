@@ -110,7 +110,8 @@ namespace Hearth.Voxels
             || BlockIds.IsOre(block) || block == BlockIds.Clay || block == BlockIds.Dripstone || block == BlockIds.Crystal || block == BlockIds.GlacialCrystal || block == BlockIds.Ice
             || (block >= BlockIds.Basalt && block <= BlockIds.Sulfur && block != BlockIds.Crust) // H4-6: o vulcão
             || block == BlockIds.Moss // H4-5
-            || (block >= BlockIds.Mud && block <= BlockIds.Peat); // H4-4: lama, lama corrompida, relva morta, turfa
+            || (block >= BlockIds.Mud && block <= BlockIds.Peat) // H4-4: lama, lama corrompida, relva morta, turfa
+            || block == BlockIds.SkyIron; // H4-7: o nódulo de ferro-do-céu
 
         /// <summary>Is there natural ground somewhere above this voxel (loaded data only)?</summary>
         public static bool IsUnderground(ref VoxelReader reader, int3 voxel, int maxUp = 96)

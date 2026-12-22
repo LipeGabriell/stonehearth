@@ -28,6 +28,10 @@ namespace Hearth.Village
         LavaNear,
         /// <summary>H4-4: "A mancha chega a [lugar] em N dias" (10 ou menos, um assentamento ou uma lavoura).</summary>
         BlightNear,
+        /// <summary>H4-7: "Lava a N blocos de [lugar]" (a frente da erupção chegando a um assentamento).</summary>
+        LavaComing,
+        /// <summary>H4-7: "Cinza sobre a lavoura por N dias".</summary>
+        AshOnCrops,
     }
 
     /// <summary>One line of the panel: what is stuck, where, and what a click on it goes to.</summary>
@@ -458,6 +462,46 @@ namespace Hearth.Village
                             Spot = field.Min, HasSpot = true, Key = "mancha:" + f.Index + ":" + f.Version,
                         });
                     }
+            }
+
+            // H4-7: a frente da lava da erupção chegando a um assentamento; a cinza sobre a lavoura.
+            if (WorldEvents.In(em, WorldEventKind.Eruption, WorldEventPhase.Event))
+            {
+                using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Settlement>());
+                using var lavaPlaces = q.ToEntityArray(Allocator.Temp);
+                foreach (Entity place in lavaPlaces)
+                {
+                    int3 c = place == village && em.HasComponent<ColonyBanner>(village) ? em.GetComponentData<ColonyBanner>(village).Cell : em.GetComponentData<Settlement>(place).Centre;
+                    float d = Eruption.LavaDistance(em, new float2(c.x + 0.5f, c.z + 0.5f));
+                    if (d < 0f || d > WorldEventRules.LavaWarnReach) continue;
+                    int n = (int)math.round(d);
+                    string name = Settlements.Name(em, place);
+                    Lines.Add(new Bottleneck
+                    {
+                        Kind = BottleneckKind.LavaComing, Place = place, Grave = d <= WorldEventRules.LavaWarnReach / 2f, Target = place,
+                        Title = $"Lava a {n} {(n == 1 ? "bloco" : "blocos")} de {name}", Detail = name, Spot = c, HasSpot = true, Key = Key("lava-erupcao", place),
+                    });
+                }
+            }
+            if (Eruption.SlowsCrops(em, now, out float2 volcano))
+            {
+                double ends = Eruption.Of(em).AshSlowUntil;
+                int ashDays = WorldEvents.DaysTo(now, ends);
+                using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Field>());
+                using var ashFields = q.ToEntityArray(Allocator.Temp);
+                foreach (Entity f in ashFields)
+                {
+                    Field field = em.GetComponentData<Field>(f);
+                    float2 mid = new float2(field.Min.x + field.Size.x * 0.5f, field.Min.z + field.Size.y * 0.5f);
+                    if (math.distance(mid, volcano) > WorldEventRules.AshRadius) continue;
+                    Entity place = map.Of(field.Min);
+                    Lines.Add(new Bottleneck
+                    {
+                        Kind = BottleneckKind.AshOnCrops, Place = place, Target = f,
+                        Title = $"Cinza sobre a lavoura por {ashDays} {(ashDays == 1 ? "dia" : "dias")}", Detail = Settlements.Name(em, place),
+                        Spot = field.Min, HasSpot = true, Key = "cinza:" + f.Index + ":" + f.Version,
+                    });
+                }
             }
 
             // 8. Pens with no couple, and pasture running out (EXTRA-1).

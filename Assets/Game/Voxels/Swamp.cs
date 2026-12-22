@@ -34,6 +34,16 @@ namespace Hearth.Voxels
         public FixedList512Bytes<float3> Holds;
         /// <summary>Terra curada pelo Druida, ainda sã: (x, z, raio).</summary>
         public FixedList128Bytes<float3> Heals;
+        /// <summary>H4-7: até onde o surto chegou: as árvores ali perderam as folhas para sempre (madeira morta).</summary>
+        public float Withered;
+        /// <summary>H4-7: a semente da corrupção (num lugar do anel do meio): o raio da mancha dela, o
+        /// chão e se o coraçãozinho já está de pé (nos sinais, só a grama escurece).</summary>
+        public float2 SeedAt;
+        public float SeedBlight;
+        public int SeedBase;
+        public bool SeedCore;
+        /// <summary>H4-7: o coração nasceu da semente, fora do pântano (Heart, raízes e chãos vêm do jogo, não da semente).</summary>
+        public bool HeartMoved;
 
         public float2 HeartCentre => (float2)Heart + SwampRules.HeartTrunk * 0.5f;
         public int2 Hut => WitchAt == 0 ? HutA : HutB;
@@ -126,7 +136,10 @@ namespace Hearth.Voxels
         /// além do raio que cada marco de contenção a deixou ter a menos de 12 dele.</summary>
         public static bool Blighted(in SwampSite s, float2 p)
         {
-            if (!s.Exists || s.Blight <= 0f) return false;
+            if (!s.Exists) return false;
+            // H4-7: a mancha da semente da corrupção, à parte da do pântano.
+            if (s.SeedBlight > 0f && math.distancesq(p, s.SeedAt) <= s.SeedBlight * s.SeedBlight) return true;
+            if (s.Blight <= 0f) return false;
             float d = math.distance(p, s.HeartCentre);
             if (d > s.Blight) return false;
             for (int i = 0; i < s.Heals.Length; i++)
@@ -138,6 +151,16 @@ namespace Hearth.Voxels
             }
             return true;
         }
+
+        /// <summary>H4-7: onde o surto passou, a árvore ficou sem folhas para sempre (madeira morta).</summary>
+        public static bool Bare(in SwampSite s, float2 p) =>
+            s.Exists && s.Withered > 0f && math.distancesq(p, s.HeartCentre) <= s.Withered * s.Withered;
+
+        /// <summary>H4-7: a semente da corrupção de pé (o coraçãozinho sem raízes).</summary>
+        public static bool SeedStands(in SwampSite s) => s.Exists && s.SeedCore && s.SeedBlight > 0f;
+
+        /// <summary>H4-7: a coluna da semente (onde se corta).</summary>
+        public static int3 SeedCell(in SwampSite s) => new int3((int)math.floor(s.SeedAt.x), s.SeedBase + 1, (int)math.floor(s.SeedAt.y));
 
         /// <summary>
         /// O pântano numa coluna (o gerador chama depois da forma e do clima): lama, poça (a coluna desce
@@ -204,6 +227,13 @@ namespace Hearth.Voxels
         public static ushort StructureBlock(in SwampSite s, int3 v)
         {
             int2 p = v.xz;
+            // H4-7: a semente da corrupção, um coraçãozinho de 4 com o núcleo embaixo (sem raízes).
+            if (SeedStands(s))
+            {
+                int3 seed = SeedCell(s);
+                if (p.Equals(seed.xz) && v.y >= seed.y && v.y < seed.y + Hearth.Village.WorldEventRules.SeedHeight)
+                    return v.y == seed.y ? BlockIds.HeartCore : BlockIds.HeartWood;
+            }
             // O coração: tronco morto 3 × 3 de 12, dois galhos secos e o núcleo escuro na face.
             if (In(p, s.Heart, SwampRules.HeartTrunk) && v.y > s.HeartBase && v.y <= s.HeartBase + SwampRules.HeartHeight)
             {
@@ -298,6 +328,14 @@ namespace Hearth.Voxels
         /// na beira d'água; na mancha, com o coração vivo, fungo tóxico e erva-de-bruxa (e nada são).</summary>
         public static ushort PlantAt(in SwampSite s, in TerrainColumn c, int2 col, float2 seedOffset)
         {
+            // H4-7: o coração nascido da semente, fora do pântano, tem os ingredientes na mancha dele também
+            // (o fungo no seco, a erva-de-bruxa na beira do rio).
+            if (c.Swamp == SwampGround.None && s.HeartMoved && !s.HeartDead && c.Blight && !c.HasWater && !Structure(s, col))
+            {
+                float r = Unit(Hash(col, seedOffset, 0xF10A));
+                if (c.Riparian > 120 && r < SwampRules.WitchWeedChance) return BlockIds.WitchWeed;
+                return r < SwampRules.FungusChance ? BlockIds.ToxicFungus : BlockIds.Air;
+            }
             if (c.Swamp == SwampGround.None || c.Swamp == SwampGround.Pool || c.HasWater || Structure(s, col)) return BlockIds.Air;
             bool shore = PoolAt(col + new int2(1, 0), seedOffset) || PoolAt(col - new int2(1, 0), seedOffset)
                          || PoolAt(col + new int2(0, 1), seedOffset) || PoolAt(col - new int2(0, 1), seedOffset);
@@ -322,6 +360,7 @@ namespace Hearth.Voxels
             || block == BlockIds.WillowLeaves || block == BlockIds.OakLeaves || block == BlockIds.PineLeaves
             || block == BlockIds.ToxicFungus || block == BlockIds.WitchWeed || block == BlockIds.Reed || block == BlockIds.SwampFlower
             || block == BlockIds.Planks || block == BlockIds.Thatch || block == BlockIds.DarkWood || block == BlockIds.Ladder
+            || block == BlockIds.HeartWood || block == BlockIds.HeartCore || block == BlockIds.RootWood // H4-7: a semente e o coração que se muda
             || block == BlockIds.Air;
     }
 

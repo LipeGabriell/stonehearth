@@ -1151,6 +1151,7 @@ namespace Hearth.Village
                 {
                     int3 water = bank + new int3(d.x, dy, d.y);
                     if (!FishableWater(water)) continue;
+                    if (Surge.Contaminated(em, ((float3)water).xz + 0.5f)) continue; // H4-7: não se pesca na água contaminada
                     if (IsReserved(water, v) || !Reserve(water, v)) continue;
                     Begin(v, new VillagerTask { Kind = TaskKind.Fish, Target = water, Index = s }, "indo pescar");
                     if (!StartWalk(v, bank)) { Finish(v); continue; }
@@ -1557,7 +1558,9 @@ namespace Hearth.Village
             // H4-5: o arqueiro sem besta pega o arco longo.
             Villager archer = em.GetComponentData<Villager>(v);
             if (want == default && archer.Profession == Profession.Archer && !archer.IronSword && !gear.Longbow && Available(v, Item.Longbow, 1)) want = Item.Longbow;
-            if (want != Item.Helmet && want != Item.Vest && want != Item.ScaleArmor && want != Item.Longbow) return false;
+            // H4-7: o Guarda pega a lâmina estelar.
+            if (want == default && archer.Profession == Profession.Guard && !gear.StarBlade && Available(v, Item.StarBlade, 1)) want = Item.StarBlade;
+            if (want != Item.Helmet && want != Item.Vest && want != Item.ScaleArmor && want != Item.Longbow && want != Item.StarBlade) return false;
             Begin(v, new VillagerTask { Kind = TaskKind.Equip, Item = want, Count = 1 }, "vestindo " + ItemCatalog.Name(want).ToLowerInvariant());
             return true;
         }
@@ -1591,6 +1594,7 @@ namespace Hearth.Village
                 gear.Vest = false;
             }
             else if (task.Item == Item.Longbow) gear.Longbow = true; // H4-5
+            else if (task.Item == Item.StarBlade) gear.StarBlade = true; // H4-7
             else if (PutOnSwampGear(em, v, task.Item, ref gear)) { } // H4-4: a máscara de ervas e o colete de escamas
             else if (!gear.Coat && !gear.Suit && !gear.Scales && !gear.ScaleVest) gear.Vest = true;
             if (em.HasComponent<Equipment>(v)) em.SetComponentData(v, gear); else em.AddComponentData(v, gear);
@@ -3761,6 +3765,7 @@ namespace Hearth.Village
                 LakeIce.NoteCut(em, ref _w, task.Target, before); // H4-3: o gelo de lago se refaz no inverno
                 if (before == BlockIds.IgneousCrystal) Dragon.CrystalMined(em); // H4-6: Ira +10
                 if (before == BlockIds.Sulfur) VolcanoLife.SulfurTaken(em, task.Target, _now); // H4-6: renasce em 6 dias
+                if (before == BlockIds.SkyIron) Meteors.OreMined(em, task.Target); // H4-7: o que resta na cratera
                 Deeds.Add(em, v, DeedKind.Mined);
                 GainExperience(v);
             }
@@ -3782,6 +3787,7 @@ namespace Hearth.Village
             BlockIds.Basalt or BlockIds.Crust => BuildCredit.RockPerStone,
             BlockIds.Obsidian or BlockIds.IgneousCrystal or BlockIds.Sulfur or BlockIds.Ash => 1,
             BlockIds.Peat => 1, // H4-4: um bloco de turfa, uma turfa
+            BlockIds.SkyIron => 1, // H4-7: um bloco, um minério de ferro-do-céu
             BlockIds.BlackIron => 4,
             _ => BlockIds.IsOre(block) ? 4 : BuildCredit.BlocksPerResource,
         };
@@ -3815,6 +3821,7 @@ namespace Hearth.Village
             // H4-4: a turfa; a madeira do salgueiro, tora; o passadiço desfeito, tora.
             BlockIds.Peat => Item.Peat,
             BlockIds.WillowWood or BlockIds.Boardwalk => Item.Log,
+            BlockIds.SkyIron => Item.SkyIronOre, // H4-7
             _ => null,
         };
 
@@ -4200,6 +4207,9 @@ namespace Hearth.Village
                 WaterCells = GetBufferLookup<WaterCell>(true),
                 Shade = AncientSaplings.GrownSpots(EntityManager, Allocator.TempJob),
                 Fairies = AncientForests.Has(EntityManager) && AncientForests.Mood(EntityManager) >= ForestMood.Friendly,
+                // H4-7: a cinza da erupção freia a lavoura nos primeiros 5 dias.
+                AshReach = Eruption.SlowsCrops(EntityManager, _now, out float2 ashAt) ? WorldEventRules.AshRadius : 0f,
+                AshAt = ashAt,
             };
             if (_fields.CalculateEntityCount() < 8) grow.Run(_fields);
             else grow.ScheduleParallel(_fields, Dependency).Complete();
@@ -4322,7 +4332,8 @@ namespace Hearth.Village
             if (!Work(v,ref task,task.Target)) return;
             var field = em.GetComponentData<Field>(task.Entity);
             // H4-4: água tirada de dentro da mancha é contaminada (a contaminação é do lugar): o canteiro regado com ela morre.
-            bool tainted = task.Block != 1 && Swamps.InBlight(em, (float3)task.Extra + 0.5f);
+            bool tainted = task.Block != 1 && (Swamps.InBlight(em, (float3)task.Extra + 0.5f)
+                || Surge.Contaminated(em, ((float3)task.Extra).xz + 0.5f)); // H4-7: no surto, a água rio abaixo também
             for (int i=0;i<cells.Length;i++)
             {
                 var cell=cells[i];
@@ -4381,6 +4392,7 @@ namespace Hearth.Village
                         cell.Stage = CropStage.Tilled;
                         cell.Growth = 0f;
                         cell.Fertilized = false; // H4-2: o adubo vale uma colheita
+                        cell.Ashen = false; // H4-7: a cinza vale uma colheita
                     }
                     break;
             }

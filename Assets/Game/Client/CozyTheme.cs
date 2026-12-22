@@ -297,6 +297,12 @@ namespace Hearth.Client
                 Hearth.Voxels.Construction.Item.RepellentIncense => ("icons/campfire", Hex(0xBEA078)),
                 Hearth.Voxels.Construction.Item.BladePoison => ("icons/hand", Hex(0x78AA46)),
                 Hearth.Voxels.Construction.Item.BloodTonic => ("icons/heart", Hex(0xAA323C)),
+                // H4-7 (provisório: os ícones de sempre, recoloridos).
+                Hearth.Voxels.Construction.Item.SkyIronOre => ("icons/ore", Hex(0x3A3E4E)),
+                Hearth.Voxels.Construction.Item.SkyIronBar => ("icons/ore", Hex(0x606884)),
+                Hearth.Voxels.Construction.Item.StarShard => ("icons/award", Hex(0xC4D6FF)),
+                Hearth.Voxels.Construction.Item.StarBlade => ("icons/hand", Hex(0xAABEEC)),
+                Hearth.Voxels.Construction.Item.Astrolabe => ("uiicons/bloco", Hex(0xB89858)),
                 Hearth.Voxels.Construction.Item.Snare => ("icons/hand", Hex(0x8A6848)),
                 Hearth.Voxels.Construction.Item.Bow => ("icons/hand", Hex(0x8F6942)),
                 Hearth.Voxels.Construction.Item.Shield => ("icons/hand", Hex(0x788096)),

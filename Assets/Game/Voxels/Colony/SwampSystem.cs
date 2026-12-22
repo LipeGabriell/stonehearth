@@ -323,12 +323,17 @@ namespace Hearth.Village
                 // A palafita também (a bruxa mudou de beira).
                 lo = math.min(lo, math.min((float2)site.HutA, (float2)site.HutB) - 8f);
                 hi = math.max(hi, math.max((float2)site.HutA, (float2)site.HutB) + 8f);
+                // H4-7: a semente (e a de antes), o coração que se mudou (o lugar velho e o novo), a madeira morta.
+                bool moved = !all && Surge.StructuresChanged(before, site);
+                if (all) Surge.Bounds(site, site, ref lo, ref hi); else Surge.Bounds(before, site, ref lo, ref hi);
                 using var keys = world.LoadedSubchunks.GetKeyArray(Allocator.Temp);
                 foreach (int3 c in keys)
                 {
                     float2 o = (float2)(c.xz * size.xz);
                     if (o.x > hi.x || o.y > hi.y || o.x + size.x < lo.x || o.y + size.z < lo.y || _queued.Contains(c)) continue;
-                    if (!all && !Differs(before, site, c, size)) continue;
+                    bool structure = moved && Surge.NearStructures(before, site, c, size);
+                    if (!all && !structure && !Differs(before, site, c, size)) continue;
+                    if (structure) _forceFull.Add(c);
                     if ((all ? site.WitchAt != 0 : before.WitchAt != site.WitchAt) && NearHut(site, c, size)) _forceFull.Add(c);
                     _queued.Add(c);
                     _sync.Enqueue(c);
@@ -362,6 +367,7 @@ namespace Hearth.Village
         static bool SameDrawing(in SwampSite a, in SwampSite b)
         {
             if (a.Blight != b.Blight || a.HeartDead != b.HeartDead || a.WitchAt != b.WitchAt) return false;
+            if (!Surge.SameDrawing(a, b)) return false; // H4-7
             if (a.Holds.Length != b.Holds.Length || a.Heals.Length != b.Heals.Length) return false;
             for (int i = 0; i < a.Holds.Length; i++) if (!a.Holds[i].Equals(b.Holds[i])) return false;
             for (int i = 0; i < a.Heals.Length; i++) if (!a.Heals[i].Equals(b.Heals[i])) return false;
@@ -527,8 +533,12 @@ namespace Hearth.Village
         int3 _cutAt;
         double _cutUntil, _nextCutDrowned;
 
+        /// <summary>H4-7: até quanto além da borda o afogado anda e caça (0 fora do surto; 60 nele).</summary>
+        static float s_beyond;
+
         void Creatures(EntityManager em, in WorldMap map, ref VoxelReader w, float dt, double now, bool night)
         {
+            s_beyond = Surge.Surging(em) ? WorldEventRules.DrownedBeyond : 0f;
             int nightId = SwampCreatures.Night(now);
             if (night && nightId != _night) { _night = nightId; SwampCreatures.NewNight(em, nightId); }
             using var incense = Incense.Burning(em, now, Allocator.Temp);
@@ -562,7 +572,7 @@ namespace Hearth.Village
                 Spawn(em, map, ref w, now, night, lizards, frogs, spiders, drowned, incense);
             }
             // O afogado do corte: um a cada 15 s enquanto alguém corta.
-            if (now < _cutUntil && now >= _nextCutDrowned && !Swamps.Of(em).HeartDead)
+            if (now < _cutUntil && now >= _nextCutDrowned && (!Swamps.Of(em).HeartDead || Surge.SeedAlive(em))) // H4-7: na semente também
             {
                 _nextCutDrowned = now + SwampRules.DrownedEverySeconds;
                 if (RiseSpot(map, ref w, (float3)_cutAt, 12, incense, out float3 spot))
@@ -588,7 +598,10 @@ namespace Hearth.Village
             SwampState s = Swamps.Of(em);
             var inside = new List<float3>();
             foreach (var p in _people) if (p.InSwamp && !p.Down) inside.Add(p.At);
-            if (inside.Count == 0) return;
+            // H4-7: no surto a mancha passa do pântano: os afogados saem dela mesmo sem ninguém no pântano.
+            if (inside.Count == 0 && !Surge.Surging(em)) return;
+            if (inside.Count > 0)
+            {
             float3 around = inside[_random.NextInt(inside.Count)];
             // Lagartos, em dupla.
             if (lizards + 1 < s.Lizards && Ground(map, ref w, around, 14f, 30f, false, incense, out float3 at))
@@ -617,6 +630,7 @@ namespace Hearth.Village
                     SwampCreatures.Spawn(em, SwampCreatureKind.Spider, VillagerBody.Centre(feet), n.Id, Swamp.Blighted(map.Swamp, ((float3)feet).xz), now);
                 }
                 nests = SwampCreatures.Nests(em);
+            }
             }
             // Afogados: só à noite, só na mancha, da água contaminada perto de quem está nela.
             if (!night || s.HeartDead) return;
@@ -750,7 +764,7 @@ namespace Hearth.Village
                 if (p.Down || Repelled(incense, p.At)) continue;
                 float d = math.distance(p.At, c.Kind == SwampCreatureKind.Spider ? c.Home : c.Position);
                 if (d > reach || d >= best) continue;
-                if (c.Kind == SwampCreatureKind.Drowned && !p.InBlight) continue;
+                if (c.Kind == SwampCreatureKind.Drowned && !p.InBlight && !Surge.MayRoam(map.Swamp, p.At.xz, s_beyond)) continue;
                 if (c.Kind == SwampCreatureKind.Lizard && Company(p.At) >= SwampCreatureRules.LizardGroup) continue;
                 if (c.Kind == SwampCreatureKind.Lizard && Company(p.At) > 1) continue; // só quem passa sozinho
                 best = d;
@@ -843,7 +857,7 @@ namespace Hearth.Village
             float3 next = c.Position + dir * step;
             int y = (int)math.floor(c.Position.y + 0.01f);
             if (!Nav.TryStandNear(ref w, (int2)math.floor(next.xz), y, 1, out int3 ground) || math.abs(ground.y - y) > 1) return;
-            if (c.Kind == SwampCreatureKind.Drowned && !Swamp.Blighted(map.Swamp, next.xz)) return;
+            if (c.Kind == SwampCreatureKind.Drowned && !Surge.MayRoam(map.Swamp, next.xz, s_beyond)) return; // H4-7: no surto, até 60 além da borda
             if (c.Kind == SwampCreatureKind.Frog && math.distance(next.xz, c.Home.xz) > SwampCreatureRules.FrogLeash) return;
             if (Repelled(incense, next)) return;
             next.y = ground.y;

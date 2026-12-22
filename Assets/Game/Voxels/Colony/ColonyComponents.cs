@@ -374,13 +374,16 @@ namespace Hearth.Village
         public ulong Allowed2;
         /// <summary>Itens de 128 a 191 (H4-2: as poções passaram de 127). Os três 0: aceita tudo.</summary>
         public ulong Allowed3;
+        /// <summary>H4-7: itens de 192 a 255 (os eventos mundiais passaram de 191).</summary>
+        public ulong Allowed4;
 
-        public bool TakesAll => Allowed == 0 && Allowed2 == 0 && Allowed3 == 0;
+        public bool TakesAll => Allowed == 0 && Allowed2 == 0 && Allowed3 == 0 && Allowed4 == 0;
 
         public bool Accepts(Item item) => TakesAll
             || ((int)item < 64 ? (Allowed & (1ul << (int)item)) != 0
                 : (int)item < 128 ? (Allowed2 & (1ul << ((int)item - 64))) != 0
-                : (int)item < 192 && (Allowed3 & (1ul << ((int)item - 128))) != 0);
+                : (int)item < 192 ? (Allowed3 & (1ul << ((int)item - 128))) != 0
+                : (Allowed4 & (1ul << ((int)item - 192))) != 0);
 
         public static ulong Bit(Item item) => (int)item < 64 ? 1ul << (int)item : 0ul;
 
@@ -415,11 +418,12 @@ namespace Hearth.Village
     {
         public int Used;
         public int Capacity;
-        public ulong FullFor, FullFor2, FullFor3;
+        public ulong FullFor, FullFor2, FullFor3, FullFor4;
 
         public bool IsFullFor(Item item) => (int)item < 64 ? (FullFor & (1ul << (int)item)) != 0
             : (int)item < 128 ? (FullFor2 & (1ul << ((int)item - 64))) != 0
-            : (int)item < 192 && (FullFor3 & (1ul << ((int)item - 128))) != 0;
+            : (int)item < 192 ? (FullFor3 & (1ul << ((int)item - 128))) != 0
+            : (FullFor4 & (1ul << ((int)item - 192))) != 0; // H4-7: os itens passaram de 191
     }
 
     public struct GroundItem : IComponentData
@@ -601,6 +605,8 @@ namespace Hearth.Village
         public bool NeedsWater;
         /// <summary>H4-2: adubo alquímico; a próxima colheita daqui cresce 50% mais rápido.</summary>
         public bool Fertilized;
+        /// <summary>H4-7: ficou sob a cinza da erupção; a próxima colheita daqui cresce 25% mais rápido.</summary>
+        public bool Ashen;
     }
 
     /// <summary>Farming numbers.</summary>

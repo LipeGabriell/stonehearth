@@ -255,7 +255,7 @@ namespace Hearth.Village
     {
         public ColonyStock Stock;
         public int Capacity, Used;
-        public ulong Room, Room2, Room3;
+        public ulong Room, Room2, Room3, Room4;
 
         public static PileTotals Count(in Stockpile pile, DynamicBuffer<StockpileSlot> slots)
         {
@@ -268,7 +268,7 @@ namespace Hearth.Village
                 result.Capacity += per;
                 if (slot.Count == 0)
                 {
-                    result.Room = result.Room2 = result.Room3 = ulong.MaxValue;
+                    result.Room = result.Room2 = result.Room3 = result.Room4 = ulong.MaxValue;
                     continue;
                 }
                 result.Used += slot.Count;
@@ -277,13 +277,15 @@ namespace Hearth.Village
                 int id = (int)slot.Item;
                 if (id < 64) result.Room |= 1ul << id;
                 else if (id < 128) result.Room2 |= 1ul << (id - 64);
-                else result.Room3 |= 1ul << (id - 128);
+                else if (id < 192) result.Room3 |= 1ul << (id - 128);
+                else result.Room4 |= 1ul << (id - 192);
             }
             if (!pile.TakesAll)
             {
                 result.Room &= pile.Allowed;
                 result.Room2 &= pile.Allowed2;
                 result.Room3 &= pile.Allowed3;
+                result.Room4 &= pile.Allowed4;
             }
             return result;
         }
@@ -414,7 +416,7 @@ namespace Hearth.Village
             }
             using var ground = _ground.ToComponentDataArray<GroundItem>(Allocator.Temp);
             counts.Complete();
-            ulong room = 0, room2 = 0, room3 = 0;
+            ulong room = 0, room2 = 0, room3 = 0, room4 = 0;
             for (int i = 0; i < piles.Length; i++)
             {
                 Entity e = piles[i];
@@ -424,6 +426,7 @@ namespace Hearth.Village
                 room |= sum.Room;
                 room2 |= sum.Room2;
                 room3 |= sum.Room3;
+                room4 |= sum.Room4;
                 int place = _map.Single ? 0 : PlaceOf(em.GetComponentData<Stockpile>(e).Min);
                 if (!_counted[place]) { _counts[place] = sum.Stock; _counted[place] = true; }
                 else if (sum.Used > 0)
@@ -441,10 +444,11 @@ namespace Hearth.Village
                 int id = (int)g.Item;
                 if (id >= ColonyStock.ItemCount || status.IsFullFor(g.Item)) continue;
                 ulong bit = 1ul << (id & 63);
-                if (((id < 64 ? room : id < 128 ? room2 : room3) & bit) != 0) continue;
+                if (((id < 64 ? room : id < 128 ? room2 : id < 192 ? room3 : room4) & bit) != 0) continue;
                 if (id < 64) status.FullFor |= bit;
                 else if (id < 128) status.FullFor2 |= bit;
-                else status.FullFor3 |= bit;
+                else if (id < 192) status.FullFor3 |= bit;
+                else status.FullFor4 |= bit;
                 if (!_warned.TryGetValue(g.Item, out double last) || time.Seconds - last >= WorldTime.DayLength)
                 {
                     _warned[g.Item] = time.Seconds;

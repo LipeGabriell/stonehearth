@@ -289,7 +289,9 @@ namespace Hearth.Village
                 case Proposal.Alliance:
                     if (d.Alliance) return "já são aliados";
                     if (!t.Treaty) return "sem tratado";
-                    if (t.Relation < DiplomacyRules.AllianceFrom) return $"relação abaixo de {DiplomacyRules.AllianceFrom:0.0}";
+                    // H4-7: com o acampamento do clã de pé, a vila que propôs o pacto de defesa aceita com 0,5.
+                    float allianceFrom = Migration.PactOffered(em, town) ? WorldEventRules.PactRelation : DiplomacyRules.AllianceFrom;
+                    if (t.Relation < allianceFrom) return $"relação abaixo de {allianceFrom:0.0}";
                     if (Diplomacy.TreatyDays(d, now) < Diplomacy.AllianceDays(d)) return $"tratado há menos de {Diplomacy.AllianceDays(d):0} dias";
                     if (Defense.Rules(em).Difficulty == Difficulty.Challenging && Diplomacy.Allies(em) > 0) return "uma aliança por vez";
                     return null;

@@ -999,6 +999,7 @@ namespace Hearth.Village
             PartKind.SilverBell => Cost(Item.SilverBell, 1),
             PartKind.StandingStone => Cost(Item.StandingStone, 1), // H4-5
             PartKind.ContainmentMarker => Cost(Item.ContainmentMarker, 1), // H4-4
+            PartKind.Astrolabe => Cost(Item.Astrolabe, 1), // H4-7: a peça do Engenheiro, pronta do estoque
             // H4-2: a peça do carpinteiro (3 toras e 1 cristal), montada com 1 vaso.
             PartKind.AlchemyBench => Cost(Item.AlchemyBench, 1, Item.Vase, 1),
             PartKind.WeaponRack => Cost(Item.WeaponRack, 1), // H2-6: a peça do carpinteiro
