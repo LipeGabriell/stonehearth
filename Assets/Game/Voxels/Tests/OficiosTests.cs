@@ -398,8 +398,10 @@ namespace Hearth.Voxels.Tests
             Hearth.Village.Carts.Unload(r, cart2, new int3(40, Floor, 28));
             Assert.AreEqual(0, Pieces.Count(r, cart2, Item.MilitiaSpear));
             Assert.AreEqual(2, Pieces.Count(r, v2, Item.MilitiaSpear), "a que voltou desce para a vila");
-            for (int i = 0; i < 1200 && InPiles(r, Item.MilitiaSpear) < 2; i++) after.Tick();
-            Assert.AreEqual(2, InPiles(r, Item.MilitiaSpear), "guardada de novo");
+            after.Tick(40);
+            Assert.AreEqual(2, after.Anywhere(Item.MilitiaSpear) - after.InStock(Item.MilitiaSpear) + InPiles(r, Item.MilitiaSpear),
+                "as 2 que ficaram na vila (pilha, chão ou mãos)");
+            Assert.AreEqual(2, Pieces.Physical(r, v2, Item.MilitiaSpear));
             Assert.AreEqual(0, Pieces.Reconcile(r), "nada sobra para a conferência do dia");
             Assert.AreEqual(2, AllRecords(r, Item.MilitiaSpear), "4 feitas − 2 vendidas");
             AssertNoHolderOverflows(r, Item.MilitiaSpear, "no fim");

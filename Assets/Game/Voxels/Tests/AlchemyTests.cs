@@ -168,13 +168,16 @@ namespace Hearth.Voxels.Tests
 
             // O frasco volta ao estoque quando a dose é usada.
             Entity drinker = hall.Villager(new int3(40, Floor, 28));
+            // Ofícios: a dose de qualidade cura mais; aqui o tamanho da cura de base (a melhor peça sai primeiro).
+            CraftQuality best = CraftQuality.Common;
+            foreach (Piece p in Pieces.Of(em, Settlements.Village(em))) if (p.Item == Item.HealingPotion && p.Quality > best) best = p.Quality;
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(drinker);
             n.Health = 0.4f;
             em.SetComponentData(drinker, n);
             Assert.IsTrue(Alchemy.Order(em, drinker, Potion.Healing, out string why), why);
             for (int i = 0; i < 800 && hall.Anywhere(Item.Flask) == 0; i++) { hall.Rest(drinker); hall.Rest(alchemist); hall.Tick(); }
             Assert.AreEqual(1, hall.Anywhere(Item.Flask), "o frasco voltou");
-            Assert.AreEqual(0.9f, em.GetComponentData<VillagerNeeds>(drinker).Health, 0.02f, "+50% de vida");
+            Assert.AreEqual(Mathf.Min(1f, 0.4f + AlchemyRules.HealShare * CraftQualities.Effect(best)), em.GetComponentData<VillagerNeeds>(drinker).Health, 0.02f, "+50% de vida (× a qualidade da dose)");
         }
 
         // ------------------------------------------------------------------ 3 · cura
