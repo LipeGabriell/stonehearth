@@ -157,7 +157,7 @@ namespace Hearth.Voxels.Tests
             Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
             int3 banner = Object.FindAnyObjectByType<GameBootstrap>().Banner;
             int3 o = banner + new int3(0, 10, 26);
-            for (int x = -6; x <= 50; x++)
+            for (int x = -6; x <= 58; x++)
             for (int z = -6; z <= 26; z++)
             {
                 VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, -1, z), BlockIds.Stone);
@@ -168,9 +168,9 @@ namespace Hearth.Voxels.Tests
             {
                 yield return null;
                 reader = VoxelReader.Create(em);
-                if (reader.IsSolid(o + new int3(50, -1, 26)) && reader.Block(o + new int3(-6, 9, -6)) == BlockIds.Air) break;
+                if (reader.IsSolid(o + new int3(58, -1, 26)) && reader.Block(o + new int3(-6, 9, -6)) == BlockIds.Air) break;
             }
-            Assert.IsTrue(reader.IsSolid(o + new int3(50, -1, 26)), "the test floor is in place");
+            Assert.IsTrue(reader.IsSolid(o + new int3(58, -1, 26)), "the test floor is in place");
             Vector3 At(float x, float y, float z) => new Vector3(o.x + x, o.y + y, o.z + z);
 
             var forms = new List<Entity>();
@@ -526,6 +526,7 @@ namespace Hearth.Voxels.Tests
                     bool same = h.OwnerA == h.OwnerB;
                     string passer = doorway.ContainsKey(h.OwnerA) ? h.OwnerA : doorway.ContainsKey(h.OwnerB) ? h.OwnerB : null;
                     if (passer != null && !same) touching[passer] = (touching.TryGetValue(passer, out int sum) ? sum : 0) + h.Voxels;
+                    if (passer != null && !same && doorway[passer].robed && f % 10 == 0) Debug.Log($"[AnimationClip] {Who(passer)}: {h}");
                     if (same && h.Voxels <= Allowed(h.PathA, h.PathB)) continue;
                     if (!same && h.Voxels <= Touch(h)) continue;
                     string key = (string.CompareOrdinal(h.PathA, h.PathB) <= 0

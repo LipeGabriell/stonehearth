@@ -176,7 +176,7 @@ def traje_mago():
 #     altura >= 3);
 #   - sentado na cadeira (variantes _seat): o que passa de z -3 nas costas (o encosto);
 #   - na porta (variantes _door, enquanto passa): o manto só até |x| 5 (4 na altura dos polegares) e a
-#     galhada até |x| 9, com as
+#     galhada até |x| 9 (10,5 do eixo), com as
 #     mãos recolhidas como as de todo aldeão na porta: não atravessa os batentes mais que ele.
 # O resto do encaixe fica com o jogo: confere_traje.py roda as poses do VillagerModel e conta voxel
 # dentro de voxel.
@@ -258,8 +258,9 @@ def modelos_aldeao():
     out.append(cajado(druida, "tool_druidstaff"))
     out.append(cajado(mago, "tool_firestaff"))
     out.append(coroa(druida, "crown_druid", cabelos))
-    porta = coroa(druida, "crown_druid_door", cabelos)        # na porta: a galhada até |x| 9 (a aba do chapéu de palha)
-    porta.v = {p: c for p, c in porta.v.items() if abs(p[0]) <= 9}
+    # Na porta: a galhada até |x| 9 e, contando que a cabeça vira, a até 10,5 do eixo (como o cabelo).
+    porta = coroa(druida, "crown_druid_door", cabelos)
+    porta.v = {p: c for p, c in porta.v.items() if abs(p[0]) <= 9 and p[0] ** 2 + p[2] ** 2 <= 110.25}
     out.append(porta)
     return out
 
