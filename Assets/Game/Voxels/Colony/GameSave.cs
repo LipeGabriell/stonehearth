@@ -19,7 +19,7 @@ namespace Hearth.Village
     /// </summary>
     public static class GameSave
     {
-        // 3: lote 1 de Ofícios (cinco níveis, qualidade, autoria, pedido reservado). Save anterior não carrega.
+        // 3: lote 1 de Ofícios (cinco níveis, qualidade, autoria, pedido reservado) e eventos mundiais (H4-7). Save anterior não carrega.
         public const int Version = 3;
 
         [Serializable] public struct V3 { public int x, y, z; public V3(int3 v) { x = v.x; y = v.y; z = v.z; } public int3 I => new int3(x, y, z); }
@@ -28,14 +28,14 @@ namespace Hearth.Village
         [Serializable] public class MarketDto { public int kind, item, day, margin; public float price; }
         [Serializable] public class StockpileDto
         {
-            public V3 min; public int sx, sz; public long allowed, allowed2, allowed3; public int priority;
+            public V3 min; public int sx, sz; public long allowed, allowed2, allowed3, allowed4; public int priority;
             /// <summary>The storage of a chest or crate at min (linked again to the part on load).</summary>
             public bool container; public int perSlot; public bool protect;
             public List<SlotDto> slots = new List<SlotDto>();
         }
         [Serializable] public class GroundDto { public bool urgent; public int item, count; public V3 cell; public float spoil; }
         [Serializable] public class HarvestDto { public int kind; public V3 voxel; }
-        [Serializable] public class CellDto { public int stage; public float growth, waterDays; public bool fertilized; }
+        [Serializable] public class CellDto { public int stage; public float growth, waterDays; public bool fertilized, ashen; }
         [Serializable] public class FieldDto { public V3 min; public int sx, sz; public int crop; public bool fertilizeMarked; public List<CellDto> cells = new List<CellDto>(); }
         [Serializable] public class ThoughtDto { public int kind, value; public double until; } // until < 0: a state
         [Serializable] public class VillagerDto
@@ -80,6 +80,8 @@ namespace Hearth.Village
             public double riteStart = -1; public float riteHealth;
             public bool lost, lostEscorted; public float lostX, lostY, lostZ; public double disarmedUntil;
             public double sawWhiteDeer = double.MinValue; public bool longbow;
+            /// <summary>H4-7: a lâmina estelar do Guarda.</summary>
+            public bool starBlade;
             /// <summary>H4-4: o Miasma (-1: nunca entrou), a última conta, se estava dentro; a máscara e o que resta; o colete de
             /// escamas; o veneno de aranha (até quando); o puxão do sapo; o trato com a bruxa pendente (-1: nenhum).</summary>
             public float miasma = -1f; public double miasmaSince; public bool miasmaInside, mask, scaleVest; public float maskLeft;
@@ -346,6 +348,8 @@ namespace Hearth.Village
             public GovernmentSave government3 = new GovernmentSave();
             /// <summary>Ofícios (lote 1): as peças notáveis (qualidade e autoria) com quem as guarda.</summary>
             public PiecesSave pieces = new PiecesSave();
+            /// <summary>H4-7: o relógio de eventos e o evento em curso (todas as fases), as crateras, o segundo acampamento.</summary>
+            public WorldEventSave worldEvents = new WorldEventSave();
         }
 
         public static string Folder => Path.Combine(Application.persistentDataPath, "aconchego");
@@ -407,6 +411,7 @@ namespace Hearth.Village
                 volcano = VolcanoSave.Capture(em),
                 forest = ForestSave.Capture(em),
                 swamp = SwampSave.Capture(em),
+                worldEvents = WorldEventSave.Capture(em, All(em, typeof(Raider))), // H4-7
                 settlements = Settlements.Capture(em, out settlementOrder),
                 travel = Travel.Capture(em, All(em, typeof(Raider))),
                 ambush = Ambushes.Capture(em, All(em, typeof(Raider))),
@@ -529,7 +534,7 @@ namespace Hearth.Village
                 Stockpile p = em.GetComponentData<Stockpile>(e);
                 var s = new StockpileDto
                 {
-                    min = new V3(p.Min), sx = p.Size.x, sz = p.Size.y, allowed = (long)p.Allowed, allowed2 = (long)p.Allowed2, allowed3 = (long)p.Allowed3, priority = p.Priority,
+                    min = new V3(p.Min), sx = p.Size.x, sz = p.Size.y, allowed = (long)p.Allowed, allowed2 = (long)p.Allowed2, allowed3 = (long)p.Allowed3, allowed4 = (long)p.Allowed4, priority = p.Priority,
                     container = p.Container != Entity.Null, perSlot = p.SlotLimit, protect = p.Protected,
                 };
                 foreach (StockpileSlot slot in em.GetBuffer<StockpileSlot>(e))
@@ -546,7 +551,7 @@ namespace Hearth.Village
                 Field f = em.GetComponentData<Field>(e);
                 var fd = new FieldDto { min = new V3(f.Min), sx = f.Size.x, sz = f.Size.y, crop = (int)f.Crop, fertilizeMarked = f.FertilizeMarked };
                 foreach (FieldCell c in em.GetBuffer<FieldCell>(e))
-                    fd.cells.Add(new CellDto { stage = (int)c.Stage, growth = c.Growth, waterDays = c.WaterDays, fertilized = c.Fertilized });
+                    fd.cells.Add(new CellDto { stage = (int)c.Stage, growth = c.Growth, waterDays = c.WaterDays, fertilized = c.Fertilized, ashen = c.Ashen });
                 dto.fields.Add(fd);
             }
             foreach (Entity e in All(em, typeof(Villager)))
@@ -623,7 +628,7 @@ namespace Hearth.Village
                 if (em.HasComponent<Family>(e)) { Family f = em.GetComponentData<Family>(e); vd.partner = f.PartnerId; vd.happyDays = f.HappyDays; vd.children = f.Children; }
                 vd.childAge = em.HasComponent<Child>(e) ? em.GetComponentData<Child>(e).AgeDays : -1f;
                 if (em.HasComponent<Equipment>(e)) { vd.helmet = em.GetComponentData<Equipment>(e).Helmet; vd.vest = em.GetComponentData<Equipment>(e).Vest; vd.coat = em.GetComponentData<Equipment>(e).Coat; vd.suit = em.GetComponentData<Equipment>(e).Suit; vd.scales = em.GetComponentData<Equipment>(e).Scales; vd.longbow = em.GetComponentData<Equipment>(e).Longbow;
-                    vd.mask = em.GetComponentData<Equipment>(e).Mask; vd.maskLeft = em.GetComponentData<Equipment>(e).MaskLeft; vd.scaleVest = em.GetComponentData<Equipment>(e).ScaleVest; }
+                    vd.mask = em.GetComponentData<Equipment>(e).Mask; vd.maskLeft = em.GetComponentData<Equipment>(e).MaskLeft; vd.scaleVest = em.GetComponentData<Equipment>(e).ScaleVest; vd.starBlade = em.GetComponentData<Equipment>(e).StarBlade; }
                 // H4-4: o Miasma, o veneno, o puxão e o trato com a bruxa.
                 if (em.HasComponent<Miasma>(e)) { Miasma mi = em.GetComponentData<Miasma>(e); vd.miasma = mi.Value; vd.miasmaSince = mi.Since; vd.miasmaInside = mi.Inside; }
                 if (em.HasComponent<SpiderPoison>(e)) vd.poisonUntil = em.GetComponentData<SpiderPoison>(e).Until;
@@ -1135,6 +1140,7 @@ namespace Hearth.Village
                 settings.Allowed = (ulong)s.allowed;
                 settings.Allowed2 = (ulong)s.allowed2;
                 settings.Allowed3 = (ulong)s.allowed3;
+                settings.Allowed4 = (ulong)s.allowed4; // H4-7
                 settings.Priority = (byte)math.clamp(s.priority, 0, 5);
                 settings.SlotLimit = s.perSlot;
                 settings.Protected = s.protect;
@@ -1156,7 +1162,7 @@ namespace Hearth.Village
                 em.SetName(e, "Field");
                 em.SetComponentData(e, new Field { Min = f.min.I, Size = new int2(f.sx, f.sz), Crop = (Crop)math.clamp(f.crop, 0, Crops.Count - 1), FertilizeMarked = f.fertilizeMarked });
                 DynamicBuffer<FieldCell> cells = em.GetBuffer<FieldCell>(e);
-                foreach (CellDto c in f.cells) cells.Add(new FieldCell { Stage = (CropStage)c.stage, Growth = c.growth, WaterDays = c.waterDays, Fertilized = c.fertilized });
+                foreach (CellDto c in f.cells) cells.Add(new FieldCell { Stage = (CropStage)c.stage, Growth = c.growth, WaterDays = c.waterDays, Fertilized = c.fertilized, Ashen = c.ashen });
             }
             foreach (VillagerDto v in dto.villagers)
             {
@@ -1211,8 +1217,8 @@ namespace Hearth.Village
                 if (v.immuneUntil > 0) em.AddComponentData(e, new Immunity { Until = v.immuneUntil });
                 if (v.partner != 0) em.AddComponentData(e, new Family { PartnerId = v.partner, HappyDays = v.happyDays, Children = v.children });
                 if (v.childAge >= 0f) em.AddComponentData(e, new Child { AgeDays = v.childAge });
-                if (v.helmet || v.vest || v.coat || v.suit || v.scales || v.longbow || v.mask || v.scaleVest)
-                    em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest, Coat = v.coat, Suit = v.suit, Scales = v.scales, Longbow = v.longbow, Mask = v.mask, MaskLeft = v.maskLeft, ScaleVest = v.scaleVest });
+                if (v.helmet || v.vest || v.coat || v.suit || v.scales || v.longbow || v.mask || v.scaleVest || v.starBlade)
+                    em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest, Coat = v.coat, Suit = v.suit, Scales = v.scales, Longbow = v.longbow, Mask = v.mask, MaskLeft = v.maskLeft, ScaleVest = v.scaleVest, StarBlade = v.starBlade });
                 if (v.miasma >= 0f) em.AddComponentData(e, new Miasma { Value = v.miasma, Since = v.miasmaSince, Inside = v.miasmaInside });
                 if (v.poisonUntil > 0) em.AddComponentData(e, new SpiderPoison { Until = v.poisonUntil });
                 if (v.tonguedUntil > 0) em.AddComponentData(e, new Tongued { Until = v.tonguedUntil });
@@ -1529,6 +1535,7 @@ namespace Hearth.Village
             DiplomacySave.Restore(em, dto.diplomacy, raiders); // H3-2: depois das vilas, dos moradores e dos grupos
             GovernmentSave.Restore(em, dto.government3); // H3-3: depois das vilas e dos moradores
             PiecesSave.Restore(em, dto.pieces); // Ofícios: depois dos assentamentos, carroças, postos, moradores e pedidos
+            WorldEventSave.Restore(em, dto.worldEvents, raiders); // H4-7: depois dos grupos em viagem (o clã) e das vilas
         }
         static List<RaiderDto> RaidersOf(EntityManager em)
         {

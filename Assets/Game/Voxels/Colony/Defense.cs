@@ -233,6 +233,8 @@ namespace Hearth.Village
         public float MaskLeft;
         /// <summary>H4-4: o colete de escamas (no lugar do acolchoado): armadura +1,25 e Miasma 25% mais lento.</summary>
         public bool ScaleVest;
+        /// <summary>H4-7: a lâmina estelar do Guarda (ataque 6,5); não se gasta.</summary>
+        public bool StarBlade;
     }
 
     /// <summary>The numbers of the fights.</summary>
@@ -267,7 +269,8 @@ namespace Hearth.Village
             Professions.Fights(p) ? Reach(p, better) : Druids.Fights(em, v) ? MeleeReach : Militia.Reach(Militia.Of(em, v).Weapon);
 
         public static float AttackOf(EntityManager em, Entity v, Profession p, bool better) =>
-            Professions.Fights(p) ? Attack(p, better) : Druids.Fights(em, v) ? Druids.Attack(em, v, p, better) : Militia.Attack(em, v);
+            Professions.Fights(p) ? (p == Profession.Guard && Meteors.HasStarBlade(em, v) ? WorldEventRules.StarBladeAttack : Attack(p, better)) // H4-7: a lâmina estelar
+            : Druids.Fights(em, v) ? Druids.Attack(em, v, p, better) : Militia.Attack(em, v);
 
         /// <summary>The siege engines: how far they reach (the catapult also not too near) and how hard they hit.</summary>
         public static float EngineReach(PartKind kind) => kind == PartKind.Catapult ? 16f : 12f;
@@ -450,6 +453,7 @@ namespace Hearth.Village
                 None = new[] { ComponentType.ReadOnly<OrcPatrol>(), ComponentType.ReadOnly<OnJourney>(), ComponentType.ReadOnly<AtCamp>(),
                     ComponentType.ReadOnly<OrcScout>(), ComponentType.ReadOnly<PostRaider>(), ComponentType.ReadOnly<OrcGarrison>(),
                     ComponentType.ReadOnly<RoadBand>(), // H2-3: nem o bando de estrada
+                    ComponentType.ReadOnly<EventOrc>(), // H4-7: nem os orcs de um evento (cratera, clã)
                     ComponentType.ReadOnly<TownRaider>() }, // H3-2: nem o bando contra uma vila vizinha
             });
             if (q.IsEmpty) return false;
@@ -465,6 +469,7 @@ namespace Hearth.Village
             em.HasComponent<OrcPatrol>(orc) || em.HasComponent<OrcScout>(orc) || em.HasComponent<OnJourney>(orc) || em.HasComponent<AtCamp>(orc)
             || em.HasComponent<PostRaider>(orc) || em.HasComponent<OrcGarrison>(orc)
             || em.HasComponent<RoadBand>(orc) // H2-3: o bando de estrada
+            || em.HasComponent<EventOrc>(orc) // H4-7: os orcs de um evento
             || em.HasComponent<TownRaider>(orc) || (em.HasComponent<NeighbourSoldier>(orc) && em.GetComponentData<NeighbourSoldier>(orc).AtHome); // H3-2
 
         /// <summary>O ponto de reunião de um assentamento: o da vila (o marcado, ou o estandarte); o
@@ -759,6 +764,8 @@ namespace Hearth.Village
             if (!em.HasComponent<OrcCamp>(colony)) return;
             OrcCamp old = em.GetComponentData<OrcCamp>(colony);
             if (!old.Cleared || old.ReturnAt <= 0 || now < old.ReturnAt) return;
+            // H4-7: com o acampamento do clã de pé, nenhum bando se instala (a regra só vale com zero acampamentos).
+            if (Migration.ClanCampStands(em)) { old.ReturnAt = 0; em.SetComponentData(colony, old); return; }
             var cfg = SystemAPI.GetSingleton<VoxelWorldConfig>();
             int2 size = cfg.WorldSizeInColumns * cfg.SubchunkSize.xz;
             var terrain = VoxelWorldBootstrap.TerrainContextOf(em);
@@ -826,7 +833,8 @@ namespace Hearth.Village
                 case BandPhase.None:
                     if (GatherForPost(colony, now)) break; // H2-4: alerta de 50 a 74, a um posto
                     if (camp.Built && now >= camp.RetryAt && camp.Alert >= CampRules.GatherAlert
-                        && camp.Warriors >= CampRules.GatherWarriors && camp.Supply >= CampRules.GatherSupply)
+                        && camp.Warriors >= CampRules.GatherWarriors && camp.Supply >= CampRules.GatherSupply
+                        && !Migration.HoldsMainBand(em, camp.Alert)) // H4-7: com dois acampamentos, ataca o de mais Alerta, nunca os dois juntos
                         Gather(colony, banner, rules, now);
                     break;
                 case BandPhase.Gathering:
@@ -1657,7 +1665,9 @@ namespace Hearth.Village
                     em.SetComponentData(e, r);
                     continue; // held in the fight
                 }
-                if (em.HasComponent<OrcPatrol>(e))
+                if (em.HasComponent<EventOrc>(e))
+                    EventOrcWalk(e, ref r, dt, now, ref world); // H4-7: a cratera, o clã em viagem, o acampamento do clã
+                else if (em.HasComponent<OrcPatrol>(e))
                     PatrolWalk(e, ref r, colony, dt, now, ref world);
                 else if (em.HasComponent<OrcScout>(e))
                     ScoutWalk(e, ref r, dt, now, ref world);
@@ -1938,6 +1948,22 @@ namespace Hearth.Village
                 b.Position = VillagerBody.Centre(at);
                 em.SetComponentData(v, b);
                 Defense.KnockDown(em, v, now);
+            }
+            if (em.HasComponent<EventOrc>(e) && Migration.OfClan(em.GetComponentData<EventOrc>(e).Kind))
+            {
+                // H4-7: um orc do clã (em viagem ou no acampamento dele): o clã perde 1, não o acampamento de H1-1.
+                Migration.ClanOrcFell(em, e, at, now);
+                ColonyLog.Post(em, "Um orc do clã foi morto.", MessageKind.Danger, at);
+                em.DestroyEntity(e);
+                return;
+            }
+            if (em.HasComponent<ClanRaider>(e))
+            {
+                // H4-7: do bando do acampamento do clã: o clã perde 1.
+                Migration.ClanRaiderFell(em, e);
+                ColonyLog.Post(em, r.LootCount > 0 ? "Um orc do clã foi morto e largou o que roubou." : "Um orc do clã foi morto.", MessageKind.Danger, at);
+                em.DestroyEntity(e);
+                return;
             }
             if (em.HasComponent<NeighbourSoldier>(e))
             {

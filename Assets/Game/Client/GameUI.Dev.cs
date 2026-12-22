@@ -80,6 +80,8 @@ namespace Hearth.Client
             VisualElement sky = Row("Céu");
             Small(sky, "raio", DevControls.Strike);
 
+            DevWorldEvents(Row("Evento"), Small); // H4-7: forçar um evento mundial
+
             VisualElement items = Row("Item");
             var names = new List<string>();
             var values = new List<Item>();

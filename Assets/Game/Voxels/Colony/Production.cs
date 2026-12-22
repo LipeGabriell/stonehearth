@@ -35,6 +35,8 @@ namespace Hearth.Village
         public byte Spirit;
         /// <summary>H4-4: a receita do pântano que só a bruxa ensina (bit em SwampState.Taught; 0: nenhuma).</summary>
         public byte Witch;
+        /// <summary>H4-7: só depois da primeira chuva de meteoros (o ferro-do-céu e o que ele abre).</summary>
+        public bool Sky;
     }
 
     public static class Recipes
@@ -231,6 +233,11 @@ namespace Hearth.Village
             new RecipeDef { Name = "Tônico de sangue", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.Essence, N1 = 1, In2 = Item.WitchWeed, N2 = 1, Out = Item.BloodTonic, OutCount = 2, Seconds = 14f, Knowledge = Knowledge.Alembic, Alchemy = true, Witch = Swamps.TonicBit },
             new RecipeDef { Name = "Lanterna (turfa)", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, In2 = Item.Peat, N2 = SwampRules.PeatPerCoal, Out = Item.Lantern, OutCount = 1, Seconds = 8f },
             new RecipeDef { Name = "Barra de aço negro (turfa)", Profession = Profession.Smith, Station = PartKind.Smelter, In1 = Item.BlackIronOre, N1 = 2, In2 = Item.Peat, N2 = SwampRules.PeatPerCoal, Out = Item.BlackSteelBar, OutCount = 1, Seconds = 16f },
+            // H4-7: o ferro-do-céu dos meteoros (só depois da primeira chuva), e o estilhaço no lugar do núcleo ígneo.
+            new RecipeDef { Name = "Barra de ferro-do-céu", Profession = Profession.Smith, Station = PartKind.Smelter, In1 = Item.SkyIronOre, N1 = WorldEventRules.BarOre, In2 = Item.Coal, N2 = WorldEventRules.BarCoal, Out = Item.SkyIronBar, OutCount = 1, Seconds = 16f, Sky = true },
+            new RecipeDef { Name = "Lâmina estelar", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.SkyIronBar, N1 = WorldEventRules.BladeBars, Out = Item.StarBlade, OutCount = 1, Seconds = 24f, Forged = true, Sky = true },
+            new RecipeDef { Name = "Astrolábio", Profession = Profession.Engineer, Station = PartKind.Workbench, In1 = Item.SkyIronBar, N1 = WorldEventRules.AstrolabeBars, In2 = Item.StoneBrick, N2 = WorldEventRules.AstrolabeBricks, Out = Item.Astrolabe, OutCount = 1, Seconds = 30f, Sky = true },
+            new RecipeDef { Name = "Catalisador (estilhaço)", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.StarShard, N1 = MageRules.CatalystCores, In2 = Item.IgneousCrystal, N2 = MageRules.CatalystCrystals, Out = Item.Catalyst, OutCount = 1, Seconds = 30f, Knowledge = Knowledge.Alembic },
         };
 
         /// <summary>H4-2: as doses que um lote rende a quem o faz (do nível Experiente em diante, uma a mais).</summary>
@@ -245,7 +252,8 @@ namespace Hearth.Village
             (All[recipe].Origin == 0 || All[recipe].Origin == 1 + (int)ColonyOrigin.Of(em))
             && DeepKnowledge.Has(em, All[recipe].Knowledge)
             && AncientForests.Taught(em, All[recipe].Spirit) // H4-5: só depois de o espírito ensinar
-            && Swamps.Taught(em, All[recipe].Witch); // H4-4: só depois de pagar à bruxa
+            && Swamps.Taught(em, All[recipe].Witch) // H4-4: só depois de pagar à bruxa
+            && (!All[recipe].Sky || WorldEvents.SkyIronKnown(em)); // H4-7: só depois da primeira chuva de meteoros
 
         static string LevelWord(int level) => TradeLevels.Name(level);
 
@@ -258,6 +266,7 @@ namespace Hearth.Village
                 return $"pede a {DeepKnowledge.Name(All[recipe].Knowledge).ToLowerInvariant()}, de uma ruína";
             if (All[recipe].Spirit != 0 && !AncientForests.Taught(em, All[recipe].Spirit)) return "o espírito da floresta ainda não a ensinou";
             if (All[recipe].Witch != 0 && !Swamps.Taught(em, All[recipe].Witch)) return "só a bruxa do brejo ensina esta receita";
+            if (All[recipe].Sky && !WorldEvents.SkyIronKnown(em)) return "só depois de uma chuva de meteoros";
             if (!ForVillage(em, recipe)) return "é uma receita de outra origem";
             bool any = false, skilled = false;
             using (var q = em.CreateEntityQuery(typeof(Villager)))

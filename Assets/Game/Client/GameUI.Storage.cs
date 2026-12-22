@@ -189,7 +189,7 @@ namespace Hearth.Client
             var tLabel = Cozy.Text("Aceita", 14f, Cozy.Creme, bold: true);
             tLabel.style.width = 110;
             takes.Add(tLabel);
-            takes.Add(Cozy.Button("Tudo", () => SetStorage(pile, (ref Stockpile s2) => { s2.Allowed = 0; s2.Allowed2 = 0; s2.Allowed3 = 0; }), sp.TakesAll ? Cozy.Honey : Cozy.CreamDark, 12f));
+            takes.Add(Cozy.Button("Tudo", () => SetStorage(pile, (ref Stockpile s2) => { s2.Allowed = 0; s2.Allowed2 = 0; s2.Allowed3 = 0; s2.Allowed4 = 0; }), sp.TakesAll ? Cozy.Honey : Cozy.CreamDark, 12f));
             for (int k = 0; k < StorageKinds.Length; k++)
             {
                 int group = k;
@@ -252,7 +252,7 @@ namespace Hearth.Client
         /// <summary>Which items a storage takes, every item: from its two masks (both 0: all).</summary>
         static void SetAccepts(ref Stockpile s, System.Func<Item, bool> takes)
         {
-            ulong a = 0, b = 0, c3 = 0;
+            ulong a = 0, b = 0, c3 = 0, c4 = 0;
             bool every = true;
             foreach (Item item in AllItems())
             {
@@ -263,12 +263,14 @@ namespace Hearth.Client
                 if (i < 64) a |= 1ul << i;
                 else if (i < 128) b |= 1ul << (i - 64);
                 else if (i < 192) c3 |= 1ul << (i - 128);
+                else c4 |= 1ul << (i - 192); // H4-7: itens de 192 em diante
             }
-            if (every) { a = 0; b = 0; c3 = 0; }
-            else if (a == 0 && b == 0 && c3 == 0) c3 = 1ul << 63; // takes nothing: the bit of item 191, which no item is
+            if (every) { a = 0; b = 0; c3 = 0; c4 = 0; }
+            else if (a == 0 && b == 0 && c3 == 0 && c4 == 0) c4 = 1ul << 63; // takes nothing: the bit of item 255, which no item is
             s.Allowed = a;
             s.Allowed2 = b;
             s.Allowed3 = c3;
+            s.Allowed4 = c4;
         }
 
         void ToggleKind(Entity pile, int group)
