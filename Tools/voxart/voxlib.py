@@ -88,6 +88,16 @@ FIXED = [
     # Stones a shade either side of the plain stone, for a wall's odd stones.
     ("STONE_SOFT_LIGHT", "A3A9B1"), ("STONE_SOFT_DARK", "888D94"),
     ("FARM_SOIL", "8E6647"), ("FARM_SOIL_LIGHT", "9C7452"),          # the ridges of a tilled field
+    # Lote 7 (lavoura aprovada, lavoura.py): as cores das culturas que a paleta não tinha perto.
+    ("CROP_LEAF_LIGHT", "ACCB55"),
+    ("CROP_WHEAT_STEM", "C48735"), ("CROP_WHEAT", "F1AB40"), ("CROP_WHEAT_TIP", "FFDA68"),
+    ("CROP_CORN", "FFBA27"),
+    ("CROP_CARROT_DARK", "E56019"), ("CROP_CARROT", "FF8E23"), ("CROP_CARROT_LIGHT", "FFAF36"),
+    ("CROP_TURNIP", "AC5088"), ("CROP_TURNIP_LIGHT", "D67BA0"),
+    ("CROP_PUMPKIN_GREEN", "83AE38"), ("CROP_PUMPKIN_GREEN_LIGHT", "A9C241"),
+    ("CROP_PUMPKIN", "EE8520"), ("CROP_PUMPKIN_LIGHT", "FFB32C"), ("CROP_PUMPKIN_STEM", "925021"),
+    ("CROP_FLAX", "426FDE"), ("CROP_FLAX_LIGHT", "83BBFF"), ("CROP_FLAX_PALE", "D0E8FF"),
+    ("CROP_DYE", "C22A60"), ("CROP_DYE_LIGHT", "F4608F"),
 ]
 
 PIVOT = 255

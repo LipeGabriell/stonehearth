@@ -31,7 +31,8 @@ $Cases = switch ($Grupo) {
         'DragonTerritoryTests'
         'LavaPerformanceTests'
     }
-    'arte' { 'AnimationClipTests' }
+    # Arte aprovada: nada atravessa nada, e as capturas do lote integrado (specs/ARTE-controle.md).
+    'arte' { 'AnimationClipTests'; 'ArteCapture' }
     'medidas' { 'TravelMeasures'; 'CartMeasures' }
     'nevoa' { 'FogCapture' }
     # BASE-4: tamanhos e planta do mundo (lento: 30 sementes de cada tamanho).
