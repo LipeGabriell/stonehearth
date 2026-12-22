@@ -77,15 +77,19 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(Expedition.CanSend(em));
             Assert.IsFalse(TownGovernments.Choose(em, TownGovernment.Federation));
 
+            // H3-1: cidades ligadas (com prefeito, de pé, e a carroça passou nos últimos 3 dias).
             Entity satellite = Entity.Null;
             for (int i = 0; i < TownRanks.RegionalSatellites; i++)
             {
-                satellite = em.CreateEntity(typeof(Outpost));
-                em.SetComponentData(satellite, new Outpost { Satellite = true, RouteBlocked = i == TownRanks.RegionalSatellites - 1 });
+                satellite = em.CreateEntity(typeof(Outpost), typeof(OutpostCargo));
+                em.SetComponentData(satellite, new Outpost { Phase = OutpostPhase.Founded, Site = new Unity.Mathematics.int3(i * 200, 0, 0) });
+                em.AddComponentData(satellite, new City { MayorId = 1 + i, LastLink = i == TownRanks.RegionalSatellites - 1 ? 0 : 1 });
             }
             TownRanks.Update(em);
             Assert.AreEqual(TownRanks.City, TownRanks.Of(em).Rank);
-            em.SetComponentData(satellite, new Outpost { Satellite = true });
+            City linked = em.GetComponentData<City>(satellite);
+            linked.LastLink = 1;
+            em.SetComponentData(satellite, linked);
             TownRanks.Update(em);
             Assert.AreEqual(TownRanks.RegionalCenter, TownRanks.Of(em).Rank);
             em.DestroyEntity(satellite);

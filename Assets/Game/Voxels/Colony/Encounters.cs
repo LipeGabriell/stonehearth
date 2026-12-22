@@ -190,9 +190,7 @@ namespace Hearth.Village
                         Entity town = AnyTown(em);
                         if (town != Entity.Null)
                         {
-                            Town t = em.GetComponentData<Town>(town);
-                            t.Relation = math.min(1f, t.Relation + 0.3f);
-                            em.SetComponentData(town, t);
+                            Diplomacy.Change(em, town, 0.3f); // H3-2: pelo temperamento do chefe
                         }
                         Treasury money = em.GetComponentData<Treasury>(colony);
                         money.Coins += 20;
@@ -243,9 +241,7 @@ namespace Hearth.Village
                 Entity town = AnyTown(em);
                 if (town != Entity.Null)
                 {
-                    Town t = em.GetComponentData<Town>(town);
-                    t.Relation = math.max(-1f, t.Relation - 0.05f);
-                    em.SetComponentData(town, t);
+                    Diplomacy.Change(em, town, -0.05f); // H3-2: pelo temperamento do chefe
                 }
             }
             s.Pending = 0;

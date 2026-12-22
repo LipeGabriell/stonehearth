@@ -8,8 +8,6 @@ Marque em cada linha: **fazer**, **serve assim** ou **depois**.
 
 | O quê | Hoje é | Onde aparece |
 | --- | --- | --- |
-| Carroça: vazia, carregada, com arreio | Cubos, com faixa vermelha no arreio | Posto, entregas, frente de obra |
-| Condutor puxando a carroça | Aldeão comum andando ao lado | Toda viagem de carroça |
 | Vaca, boi (com chifres), bezerro | Ovelha ampliada 1,6× | Cercado de gado |
 | Boi no arado e na carroça (canga) | Boi anda ao lado, sem arado nem canga | Lavoura, carroça |
 | Galo, pinto, carneiro, cordeiro | Galinha e ovelha; filhote é o adulto reduzido | Cercados |
@@ -34,7 +32,7 @@ Marque em cada linha: **fazer**, **serve assim** ou **depois**.
 | Poste dos orcs no posto tomado | Estaca de tora com um bloco escuro |
 | Aldeão carregando um caído | O caído some ao entrar na estrada |
 | Estandarte carregado (pelo chefe e por aldeão), caído, fincado no acampamento; mastro vazio na vila | O estandarte de hoje inclinado, deitado ou sem bandeira |
-| Guarda e mercador das vilas vizinhas; carroça da caravana | Aldeões comuns com cores sorteadas; a carroça de cubos |
+| Guarda e mercador das vilas vizinhas | Aldeões comuns com cores sorteadas |
 
 ## 3. Fauna
 
@@ -74,3 +72,5 @@ Marque em cada linha: **fazer**, **serve assim** ou **depois**.
 ## Já aprovados e ligados (só para constar)
 
 Totem, tendas, depósito em três enchimentos, jaula aberta e fechada, fogueira com fogo em partícula à noite, toca de lobo, toca de urso, marco do posto de pé e caído.
+
+Carroça A da vila e C dos mercadores, com carga e pose do condutor a pé.

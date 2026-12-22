@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Hearth.Voxels;
 using Hearth.Voxels.Construction;
 using Unity.Collections;
@@ -162,7 +163,7 @@ namespace Hearth.Village
             foreach (Entity e in towns)
             {
                 Town t = em.GetComponentData<Town>(e);
-                if (!t.Known) continue;
+                if (!t.Known || Diplomacy.Enemy(em, e)) continue; // H3-2: inimiga fica em −1
                 t.Relation = math.min(1f, t.Relation + gain);
                 em.SetComponentData(e, t);
                 told++;
@@ -273,6 +274,8 @@ namespace Hearth.Village
         /// <summary>H4-1: relíquias expostas em pedestais.</summary>
         public int Relics;
         public float Mood;
+        /// <summary>H3-1: os pontos que vêm das cidades ligadas (metade dos de cada uma).</summary>
+        public int FromCities;
 
         public const int PerPerson = 20, PerHouse = 40, PerGoal = 15, ForMood = 60, StockDivisor = 10, PerMonument = 60;
 
@@ -283,42 +286,106 @@ namespace Hearth.Village
         public int FromMood => (int)math.round(Mood * ForMood);
         public int FromMonuments => Monuments * PerMonument;
         public int FromRelics => Relics * CaveRules.PedestalRank;
-        public int Total => FromPeople + FromHouses + FromStock + FromGoals + FromMood + FromMonuments + FromRelics;
+        public int Total => FromPeople + FromHouses + FromStock + FromGoals + FromMood + FromMonuments + FromRelics + FromCities;
 
+        /// <summary>
+        /// Os pontos da capital: o que é dela (tudo o que não é de uma cidade: a vila e os postos), mais
+        /// metade da pontuação própria de cada cidade ligada (H3-1). A gente de uma cidade não conta
+        /// direto na capital; a de uma cidade desligada não conta em lugar nenhum.
+        /// </summary>
         public static TownScore Compute(EntityManager em)
         {
-            var score = new TownScore();
-            float mood = 0f;
-            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerNeeds)))
-            using (var villagers = q.ToComponentDataArray<Villager>(Allocator.Temp))
-            using (var needs = q.ToComponentDataArray<VillagerNeeds>(Allocator.Temp))
-                for (int i = 0; i < villagers.Length; i++)
-                {
-                    if (villagers[i].IsTrader) continue;
-                    score.People++;
-                    mood += needs[i].Mood;
-                }
-            score.Mood = score.People > 0 ? mood / score.People : 0f;
-            using (var q = em.CreateEntityQuery(typeof(ConstructionSite)))
-            using (var sites = q.ToComponentDataArray<ConstructionSite>(Allocator.Temp))
-                foreach (ConstructionSite s in sites)
-                    if (!s.Mining && s.Status == SiteStatus.Complete && s.Total > 40) score.Houses++;
-            using (var q = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicalPart)))
-            using (var parts = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity e in parts)
-                    if (Hearth.Voxels.Mechanics.PartCatalog.IsMonument(em.GetComponentData<Hearth.Voxels.Mechanics.MechanicalPart>(e).Kind)
-                        && Hearth.Voxels.Mechanics.MechanicsSystem.IsBuilt(em, e)) score.Monuments++;
+            HashSet<Entity> cities = Cities.CityPlaces(em);
+            var map = new SettlementMap();
+            if (cities.Count > 0) map.Refresh(em);
+            TownScore score = Part(em, map, cities, Entity.Null);
             score.Relics = DeepCaveSystem.RelicsShown(em);
             ColonyStock stock = Colony.Stock(em);
-            for (int i = 0; i < ColonyStock.ItemCount; i++)
-                if (ItemCatalog.IsDefined((Item)i)) score.StockValue += stock.Get((Item)i) * ItemCatalog.Value((Item)i);
+            score.StockValue = Worth(stock);
             Entity colony = Colony.Ensure(em);
             if (em.HasComponent<ColonyMilestones>(colony))
             {
                 ColonyMilestones reached = em.GetComponentData<ColonyMilestones>(colony);
                 for (int g = 0; g < Milestones.All.Length; g++) if (reached.Has(g)) score.Goals++;
             }
+            if (cities.Count > 0)
+                foreach (Entity post in Cities.All(em))
+                    score.FromCities += Cities.Share(em, post);
             return score;
+        }
+
+        /// <summary>H3-1: a pontuação própria de uma cidade: casas, estoque, humor, gente e monumentos dela.</summary>
+        public static TownScore OfPlace(EntityManager em, Entity place)
+        {
+            var map = new SettlementMap();
+            map.Refresh(em);
+            TownScore score = Part(em, map, Cities.CityPlaces(em), place);
+            score.StockValue = Worth(Settlements.Stock(em, place));
+            return score;
+        }
+
+        static int Worth(in ColonyStock stock)
+        {
+            int value = 0;
+            for (int i = 0; i < ColonyStock.ItemCount; i++)
+                if (ItemCatalog.IsDefined((Item)i)) value += stock.Get((Item)i) * ItemCatalog.Value((Item)i);
+            return value;
+        }
+
+        /// <summary>Gente, casas e monumentos de um lugar: só a cidade (place), ou, com Null, tudo o que não é de cidade nenhuma.</summary>
+        static TownScore Part(EntityManager em, SettlementMap map, HashSet<Entity> cities, Entity place)
+        {
+            var score = new TownScore();
+            bool split = cities.Count > 0;
+            Entity village = Colony.Ensure(em);
+            bool Counts(Entity owner) => !split ? place == Entity.Null : place == Entity.Null ? !cities.Contains(owner) : owner == place;
+            float mood = 0f;
+            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerNeeds)))
+            using (var people = q.ToEntityArray(Allocator.Temp))
+            using (var villagers = q.ToComponentDataArray<Villager>(Allocator.Temp))
+            using (var needs = q.ToComponentDataArray<VillagerNeeds>(Allocator.Temp))
+                for (int i = 0; i < villagers.Length; i++)
+                {
+                    if (villagers[i].IsTrader) continue;
+                    Entity home = split && em.HasComponent<Home>(people[i]) ? em.GetComponentData<Home>(people[i]).Settlement : village;
+                    if (!Counts(home)) continue;
+                    score.People++;
+                    mood += needs[i].Mood;
+                }
+            score.Mood = score.People > 0 ? mood / score.People : 0f;
+            using (var q = em.CreateEntityQuery(typeof(ConstructionSite)))
+            using (var siteEntities = q.ToEntityArray(Allocator.Temp))
+            using (var sites = q.ToComponentDataArray<ConstructionSite>(Allocator.Temp))
+                for (int i = 0; i < sites.Length; i++)
+                {
+                    ConstructionSite s = sites[i];
+                    if (s.Mining || s.Status != SiteStatus.Complete || s.Total <= 40) continue;
+                    if (split && !Counts(map.Of(SiteSpot(em, siteEntities[i])))) continue;
+                    if (!split && place != Entity.Null) continue;
+                    score.Houses++;
+                }
+            using (var q = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicalPart)))
+            using (var parts = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in parts)
+                {
+                    var part = em.GetComponentData<Hearth.Voxels.Mechanics.MechanicalPart>(e);
+                    if (!Hearth.Voxels.Mechanics.PartCatalog.IsMonument(part.Kind) || !Hearth.Voxels.Mechanics.MechanicsSystem.IsBuilt(em, e)) continue;
+                    if (split ? !Counts(map.Of(part.Anchor)) : place != Entity.Null) continue;
+                    score.Monuments++;
+                }
+            return score;
+        }
+
+        /// <summary>Onde fica uma obra: o canto do cômodo, ou o primeiro bloco.</summary>
+        static int3 SiteSpot(EntityManager em, Entity site)
+        {
+            if (em.HasComponent<BuildingSpec>(site)) return em.GetComponentData<BuildingSpec>(site).Room.Corner;
+            if (em.HasBuffer<BuildTask>(site))
+            {
+                DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(site, true);
+                if (tasks.Length > 0) return tasks[0].Voxel;
+            }
+            return int3.zero;
         }
     }
 
@@ -354,10 +421,11 @@ namespace Hearth.Village
         /// <summary>The highest title the village's landmarks allow.</summary>
         public static int LandmarkLimit(EntityManager em) => Built(em, Landmark(2)) ? Top : 1;
 
+        /// <summary>H3-1: o Centro Regional pede 2 cidades ligadas à capital.</summary>
         public static string RegionalRequirement(EntityManager em)
         {
-            int satellites = Outposts.SatelliteCount(em);
-            return satellites < RegionalSatellites ? $"Cidades satélites ligadas: {satellites}/{RegionalSatellites}." : null;
+            int linked = Cities.LinkedCount(em);
+            return linked < RegionalSatellites ? $"Cidades ligadas: {linked}/{RegionalSatellites}." : null;
         }
 
         public static int RankOf(int points)
@@ -387,14 +455,14 @@ namespace Hearth.Village
             rank.Points = TownScore.Compute(em).Total;
             int byPoints = RankOf(rank.Points);
             int reached = math.min(byPoints, LandmarkLimit(em));
-            int satellites = reached >= RegionalCenter && rank.Rank < RegionalCenter ? Outposts.SatelliteCount(em) : RegionalSatellites;
+            int satellites = reached >= RegionalCenter && rank.Rank < RegionalCenter ? Cities.LinkedCount(em) : RegionalSatellites;
             bool lacksSatellites = satellites < RegionalSatellites;
             if (lacksSatellites) reached = City;
             if (byPoints > rank.Rank && reached <= rank.Rank && rank.ToldLandmarkFor != rank.Rank + 1)
             {
                 // Points enough, but the title wants its landmark first: said once.
                 rank.ToldLandmarkFor = rank.Rank + 1;
-                string missing = lacksSatellites ? $"precisa ligar mais {(RegionalSatellites - satellites == 1 ? "uma cidade satélite" : $"{RegionalSatellites - satellites} cidades satélites")} ao território"
+                string missing = lacksSatellites ? $"precisa de mais {(RegionalSatellites - satellites == 1 ? "uma cidade ligada" : $"{RegionalSatellites - satellites} cidades ligadas")} à capital"
                     : $"falta o marco {Hearth.Voxels.Mechanics.PartCatalog.Name(Landmark(rank.Rank + 1))} (Colocar › Marcos)";
                 ColonyLog.Post(em, $"A vila já tem pontos para ser {Article(rank.Rank + 1)} {Names[rank.Rank + 1]} e {missing}.", MessageKind.Goal);
             }

@@ -170,7 +170,7 @@ namespace Hearth.Village
         public static bool Breakable(PartKind kind) =>
             kind is PartKind.Door or PartKind.Gate or PartKind.Bed or PartKind.Table or PartKind.SideTable or PartKind.Chair
             // H2-6: o suporte de armas (as armas caem no chão) e as máquinas de cerco (só o Engenheiro conserta).
-            or PartKind.WeaponRack or PartKind.Ballista or PartKind.Catapult;
+            or PartKind.WeaponRack or PartKind.Ballista or PartKind.Catapult or PartKind.MayorDesk; // H3-1: a mesa quebrada para o despacho
 
         public static bool Break(EntityManager em, Entity part)
         {
@@ -431,16 +431,23 @@ namespace Hearth.Village
                 All = new[] { ComponentType.ReadOnly<Raider>() },
                 None = new[] { ComponentType.ReadOnly<OrcPatrol>(), ComponentType.ReadOnly<OnJourney>(), ComponentType.ReadOnly<AtCamp>(),
                     ComponentType.ReadOnly<OrcScout>(), ComponentType.ReadOnly<PostRaider>(), ComponentType.ReadOnly<OrcGarrison>(),
-                    ComponentType.ReadOnly<RoadBand>() }, // H2-3: nem o bando de estrada
+                    ComponentType.ReadOnly<RoadBand>(), // H2-3: nem o bando de estrada
+                    ComponentType.ReadOnly<TownRaider>() }, // H3-2: nem o bando contra uma vila vizinha
             });
-            return !q.IsEmpty;
+            if (q.IsEmpty) return false;
+            // H3-2: nem os soldados de guarda na vila inimiga deles.
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in all)
+                if (!em.HasComponent<NeighbourSoldier>(e) || !em.GetComponentData<NeighbourSoldier>(e).AtHome) return true;
+            return false;
         }
 
         /// <summary>An orc that is no raid on the village: a patrol, the scout, one on the road, one at the camp.</summary>
         public static bool AwayFromTheVillage(EntityManager em, Entity orc) =>
             em.HasComponent<OrcPatrol>(orc) || em.HasComponent<OrcScout>(orc) || em.HasComponent<OnJourney>(orc) || em.HasComponent<AtCamp>(orc)
             || em.HasComponent<PostRaider>(orc) || em.HasComponent<OrcGarrison>(orc)
-            || em.HasComponent<RoadBand>(orc); // H2-3: o bando de estrada
+            || em.HasComponent<RoadBand>(orc) // H2-3: o bando de estrada
+            || em.HasComponent<TownRaider>(orc) || (em.HasComponent<NeighbourSoldier>(orc) && em.GetComponentData<NeighbourSoldier>(orc).AtHome); // H3-2
 
         /// <summary>O ponto de reunião de um assentamento: o da vila (o marcado, ou o estandarte); o
         /// de um posto é o marco dele (H2-4, BASE-3).</summary>
@@ -1300,6 +1307,7 @@ namespace Hearth.Village
             // A guarnição de um posto tomado também (H2-4).
             using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcGarrison>())) out_ += q.CalculateEntityCount();
             using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<RoadBand>())) out_ += q.CalculateEntityCount(); // H2-3
+            out_ += TownRaids.OrcsOut(em); // H3-2: o bando contra uma vila vizinha
             int want = math.max(0, camp.Warriors - out_);
             if (home > want && spare != Entity.Null) em.DestroyEntity(spare); // one at a time
             else if (home < want) Settle(camp, RaiderKind.Raider, ref world);
@@ -1563,7 +1571,7 @@ namespace Hearth.Village
                     float d = math.distance(f.at, r.Position);
                     if (!_rangedFighter[fi] && d <= Combat.HoldReach && !presses) engaged = true; // held by the guard coming at it
                     if (_aim[fi] != index) continue;
-                    r.Health -= Combat.Hit(Combat.AttackOf(em, f.v, f.p, _better[fi]) + VillagerTraits.OrcAttack(em.GetComponentData<Villager>(f.v)) + Alchemy.AttackBonus(em, f.v, living: true), Combat.RaiderDefense(r.Kind)) * dt;
+                    r.Health -= Combat.Hit(Combat.AttackOf(em, f.v, f.p, _better[fi]) + VillagerTraits.OrcAttack(em.GetComponentData<Villager>(f.v)) + Alchemy.AttackBonus(em, f.v, living: true), War.RaiderDefense(em, e, r.Kind)) * dt;
                     if (!Professions.Fights(f.p)) Militia.Practise(em, f.v, dt, Settlements.HomeOf(em, f.v)); // H2-6: aprende como guarda
                     r.StruckBy = f.v;
                     hurt = true;
@@ -1576,14 +1584,14 @@ namespace Hearth.Village
                     engaged = true; // a fighter on it in melee: it stands and fights
                     VillagerNeeds n = em.GetComponentData<VillagerNeeds>(f.v);
                     Villager fv = em.GetComponentData<Villager>(f.v);
-                    n.Health -= Combat.WoundRate(Combat.RaiderAttack(r.Kind), Combat.Defense(f.p, f.gear) + VillagerTraits.DefenseBonus(fv) + Alchemy.DefenseBonus(em, f.v), fv.Stats.MaxHealth) * dt;
+                    n.Health -= Combat.WoundRate(War.RaiderAttack(em, e, r.Kind), Combat.Defense(f.p, f.gear) + VillagerTraits.DefenseBonus(fv) + Alchemy.DefenseBonus(em, f.v), fv.Stats.MaxHealth) * dt;
                     if (n.Health <= 0.1f) { n.Health = 0.1f; em.SetComponentData(f.v, n); Defense.KnockDown(em, f.v, now); }
                     else em.SetComponentData(f.v, n);
                 }
                 // What the engines landed on it this moment.
                 if (_engineHit[index] > 0f)
                 {
-                    r.Health -= Combat.Hit(_engineHit[index], Combat.RaiderDefense(r.Kind));
+                    r.Health -= Combat.Hit(_engineHit[index], War.RaiderDefense(em, e, r.Kind));
                     hurt = true;
                 }
                 // No fighter at hand: it hits whoever else stands within reach.
@@ -1637,6 +1645,16 @@ namespace Hearth.Village
                 }
                 else if (em.HasComponent<OrcGarrison>(e))
                     GarrisonWalk(e, ref r, dt, now, ref world); // H2-4: de guarda num posto tomado
+                else if (em.HasComponent<NeighbourSoldier>(e) && SoldierWalk(e, ref r, colony, banner, dt, now, ref world, bannerHome))
+                {
+                    // H3-2: soldado de vila inimiga (de guarda em casa, ou indo ao estandarte).
+                }
+                else if (em.HasComponent<TownRaider>(e))
+                {
+                    // H3-2: o bando que ataca uma vila vizinha; ferido, foge e some.
+                    if (r.State == RaiderState.Flee) r.State = RaiderState.Gone;
+                    else TownRaidWalk(e, ref r, dt, now, ref world);
+                }
                 else if (em.HasComponent<PostRaider>(e) && r.State == RaiderState.Approach && !em.HasComponent<OnJourney>(e))
                 {
                     // H2-4: o bando num posto (os caídos primeiro, como na vila).
@@ -1646,10 +1664,12 @@ namespace Hearth.Village
                 {
                     // On its way home (or in the camp now).
                 }
-                else if (r.Kind == RaiderKind.Chief && r.State == RaiderState.Approach && !em.HasComponent<OnJourney>(e) && bannerHome)
+                else if (r.Kind == RaiderKind.Chief && r.State == RaiderState.Approach && !em.HasComponent<OnJourney>(e) && bannerHome && !em.HasComponent<NeighbourSoldier>(e))
                 {
                     TakeBanner(e, ref r, banner, dt, now, ref world);
                 }
+                else if (em.HasComponent<NeighbourSoldier>(e) && !em.HasComponent<OnJourney>(e))
+                    Walk(e, ref r, colony, banner, dt, now, ref world); // H3-2: o soldado saqueia (não leva cativo)
                 else if (!Hunt(e, ref r, dt, now, ref world, fighters))
                 {
                     // An orc of a travelling group: back to the road, or at the enemy where they met
@@ -1671,7 +1691,7 @@ namespace Hearth.Village
                 if (r.State == RaiderState.Gone)
                 {
                     if (r.LootCount > 0)
-                        ColonyLog.Post(em, $"Um orc fugiu com {r.LootCount} {ItemCatalog.Name(r.Loot).ToLowerInvariant()}.", MessageKind.Danger);
+                        ColonyLog.Post(em, $"{(em.HasComponent<NeighbourSoldier>(e) ? "Um soldado inimigo" : "Um orc")} fugiu com {r.LootCount} {ItemCatalog.Name(r.Loot).ToLowerInvariant()}.", MessageKind.Danger);
                     if (r.Carrying != Entity.Null && em.Exists(r.Carrying)) TakenToTheCamp(r.Carrying, now);
                     em.DestroyEntity(e);
                     continue;
@@ -1890,6 +1910,14 @@ namespace Hearth.Village
                 em.SetComponentData(v, b);
                 Defense.KnockDown(em, v, now);
             }
+            if (em.HasComponent<NeighbourSoldier>(e))
+            {
+                // H3-2: um soldado de vila inimiga (com o estandarte, ele cai ali); a vila dele perde 1.
+                if (em.HasComponent<BannerTaker>(e)) Banners.ChiefFell(em, at, now);
+                War.SoldierFell(em, e, at, now);
+                em.DestroyEntity(e);
+                return;
+            }
             if (r.Kind == RaiderKind.Chief)
             {
                 Banners.ChiefFell(em, at, now); // carrying the village's banner: it drops here (H1-4)
@@ -1958,7 +1986,7 @@ namespace Hearth.Village
                 if (math.distance(r.Position, VillagerBody.Centre(destination)) < 1.8f)
                 {
                     if (pile == Entity.Null) { r.State = RaiderState.Flee; r.HasPath = false; }
-                    else Steal(ref r, pile);
+                    else Steal(ref r, pile, em.HasComponent<NeighbourSoldier>(e));
                 }
                 else if (now >= r.RepathAt)
                 {
@@ -2140,7 +2168,7 @@ namespace Hearth.Village
         }
 
         /// <summary>Take the fullest stack's worth it can carry (up to six) and turn for home.</summary>
-        void Steal(ref Raider r, Entity pile)
+        void Steal(ref Raider r, Entity pile, bool soldier = false)
         {
             EntityManager em = EntityManager;
             DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(pile);
@@ -2150,7 +2178,8 @@ namespace Hearth.Village
             if (best >= 0)
             {
                 Item item = slots[best].Item;
-                int took = StockpileOps.Withdraw(slots, item, r.Kind == RaiderKind.Chief ? 10 : 6);
+                // H3-2: o soldado vizinho leva uma pilha.
+                int took = StockpileOps.Withdraw(slots, item, soldier ? OutpostRules.StackSize : r.Kind == RaiderKind.Chief ? 10 : 6);
                 r.Loot = item;
                 r.LootCount = took; // the stock's total is recounted from the piles
             }

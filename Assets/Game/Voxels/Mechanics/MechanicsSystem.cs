@@ -17,6 +17,8 @@ namespace Hearth.Voxels.Mechanics
         Occupied,
         InvalidPart,
         LinkedPart,
+        /// <summary>H3-1: só uma mesa do prefeito por assentamento.</summary>
+        OnePerPlace,
     }
 
     /// <summary>
@@ -382,6 +384,8 @@ namespace Hearth.Voxels.Mechanics
                 if (state.Occupancy.ContainsKey(cell)) { error = PlaceError.Occupied; break; }
             }
             cells.Dispose();
+            // H3-1: uma mesa do prefeito por assentamento.
+            if (error == PlaceError.None && kind == PartKind.MayorDesk && Hearth.Village.Cities.DeskTaken(em, anchor)) error = PlaceError.OnePerPlace;
             return error;
         }
 

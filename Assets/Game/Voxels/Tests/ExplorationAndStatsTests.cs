@@ -100,6 +100,8 @@ namespace Hearth.Voxels.Tests
                 { ThoughtKind.LostPost, OutpostRules.LostPostMood },
                 // H2-6: mais de 4 horas na milícia convocada.
                 { ThoughtKind.LongVigil, MilitiaRules.LongVigilMood },
+                // H3-2: a vila vizinha de onde veio virou inimiga.
+                { ThoughtKind.HomelandAtWar, DiplomacyRules.HomelandMood },
             };
             foreach (ThoughtKind k in System.Enum.GetValues(typeof(ThoughtKind)))
             {

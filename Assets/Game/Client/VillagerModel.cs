@@ -94,7 +94,7 @@ namespace Hearth.Client
         /// <summary>How far back from a station's edge a villager stands, past the cell's middle.</summary>
         const float StationGap = 0.5f;
 
-        enum Use { None, Push, Lie, Nap, Sit, Eat, Station, Window, Cart, SitGround, Stretch, Chat, Cheer }
+        enum Use { None, Push, Lie, Nap, Sit, Eat, Station, Window, Cart, Pull, SitGround, Stretch, Chat, Cheer }
 
         /// <summary>Who is cheering (better at their trade) and since when (Time.time).</summary>
         static readonly System.Collections.Generic.Dictionary<Entity, float> s_cheers = new System.Collections.Generic.Dictionary<Entity, float>();
@@ -266,6 +266,7 @@ namespace Hearth.Client
             ClipProbe.Owner = $"villager#{v.Index}";
             Hearth.Village.Villager villager = em.GetComponentData<Hearth.Village.Villager>(v);
             VillagerBody body = em.GetComponentData<VillagerBody>(v);
+            bool pulling = OutpostRenderSystem.PlaceTraveller(em, v, ref body);
             Carrying carrying = em.HasComponent<Carrying>(v) ? em.GetComponentData<Carrying>(v) : default;
             bool walking = em.HasComponent<PathState>(v) && em.GetComponentData<PathState>(v).Active;
             uint look = villager.VisualLook;
@@ -308,6 +309,12 @@ namespace Hearth.Client
             // Cheering (a level up): over standing about, chatting or stretching, hands free.
             float cheer = CheerAge(v);
             if (cheer >= 0f && !body.Sleeping && !holding && (use == Use.None || use == Use.Chat || use == Use.Stretch)) use = Use.Cheer;
+            if (pulling)
+            {
+                use = Use.Pull;
+                walking = true;
+                holding = false;
+            }
             if (use != Use.None) working = false; // a pose of its own: no tool swinging
             else if (working && task.Kind == TaskKind.Train)
                 // Practising at the dummy: half a block back from it, so the swing meets it, not the face.
@@ -371,6 +378,11 @@ namespace Hearth.Client
             float nod = working ? Mathf.Lerp(-3f, 3f, strike) : use == Use.Nap ? 3f : use == Use.Chat ? Mathf.Sin(time * 3.3f + seed) * 2f : walking ? Mathf.Sin(w * 2f) * 2f : 0f;
             bool blink = body.Sleeping || Mathf.Repeat(time / 3.7f + seed * 0.21f, 1f) < 0.035f;
 
+            if (use == Use.Pull)
+            {
+                bounce = sway = breathe = nod = 0f;
+            }
+
             // ---- boots: stepping, each lifted as it swings forward; seated, set down in front
             for (int side = -1; side <= 1; side += 2)
             {
@@ -380,6 +392,11 @@ namespace Hearth.Client
                 // edge and its toe out of the ground.
                 float lift = walking ? Mathf.Max(0f, Mathf.Cos(phase)) * 0.8f : 0f;
                 float pitch = walking ? -Mathf.Cos(phase) * 8f : 0f;
+                if (use == Use.Pull)
+                {
+                    forward = -1f + Mathf.Sin(phase) * 3f;
+                    pitch = 0f;
+                }
                 if (use == Use.Lie) continue; // under the covers
                 DrawPart(side > 0 ? "villager/boot" : "villager/boot_left",
                     At(root, side * 3f, BootY + lift, forward, Quaternion.Euler(pitch, 0, 0)), palette);
@@ -502,7 +519,12 @@ namespace Hearth.Client
             }
             Matrix4x4 rightHand = At(torso, right.x, right.y, right.z, rightTurn);
             Matrix4x4 leftHand = At(torso, left.x, left.y, left.z, leftTurn);
-            if (use != Use.Lie) // in bed the hands are under the covers
+            if (use == Use.Pull)
+            {
+                DrawPart("villager/hand_cart", At(root, 7f, 9.5f, -6f, Quaternion.identity), palette);
+                DrawPart("villager/hand_cart_left", At(root, -7f, 9.5f, -6f, Quaternion.identity), palette);
+            }
+            else if (use != Use.Lie) // in bed the hands are under the covers
             {
                 DrawPart("villager/hand", rightHand, palette);
                 DrawPart("villager/hand_left", leftHand, palette);
@@ -537,6 +559,7 @@ namespace Hearth.Client
 
             // ---- head, with hair, beard and hat stacked on the neck (hat off in bed)
             Matrix4x4 head = At(torso, 0, HeadY - TorsoY, 0, Quaternion.Euler(nod, lookYaw, lookTilt));
+            if (use == Use.Pull) head = At(root, 0f, 15.5f, 1f, Quaternion.identity);
             // Cheering: a happy face (its own model when there is one; else the eyes screwed up shut).
             string face = use == Use.Cheer ? (VoxArt.Has("villager/head_happy") ? "villager/head_happy" : "villager/head_closed")
                 : blink ? "villager/head_closed" : "villager/head";

@@ -549,6 +549,7 @@ namespace Hearth.Village
             p.Hungry = false;
             em.SetComponentData(post, p);
             Settlements.SetTaken(em, p.Place, false);
+            Cities.OnRetaken(em, post, now); // H3-1: a idade para a carta volta a contar daqui
             PostThreat t = Threat(em, post);
             t.TakenAt = 0;
             t.EmptySince = 0;

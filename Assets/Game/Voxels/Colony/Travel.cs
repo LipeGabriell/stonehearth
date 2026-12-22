@@ -25,8 +25,11 @@ namespace Hearth.Village
     /// and a works crew goes to build a ramp, bridge or road (Works), H2-2; an expedition goes out to
     /// explore and comes back (Expedition, H2-6). H2-3: o bando de estrada
     /// vai ficar de tocaia num trecho (Ambush), lutadores vão em ajuda a um encontro (Help), e a
-    /// caravana de uma vila vizinha vem visitar (Visit).</summary>
-    public enum TravelErrand : byte { None, Assault, Raid, Return, Home, Deliver, Works, Expedition, Ambush, Help, Visit }
+    /// caravana de uma vila vizinha vem visitar (Visit).
+    /// H3-2: o enviado vizinho vem ao estandarte (Envoy), o emissário do jogador leva uma proposta (Embassy),
+    /// os guardas aliados vêm ajudar (Ally), o socorro do jogador vai a uma vila vizinha (Rescue) e o bando
+    /// de guerra de uma vila inimiga ataca (WarBand).</summary>
+    public enum TravelErrand : byte { None, Assault, Raid, Return, Home, Deliver, Works, Expedition, Ambush, Help, Visit, Envoy, Embassy, Ally, Rescue, WarBand }
 
     /// <summary>Where a member is: walking (in the world) to where the group joins the road, on
     /// the road (no body in the world), or walking on its own again (arrived, or at a meeting).</summary>
@@ -434,7 +437,8 @@ namespace Hearth.Village
             using var all = q.ToEntityArray(Allocator.Temp);
             // A caravana vizinha (H2-3) é salva à parte, com seus personagens (Ambushes).
             var groups = new List<Entity>();
-            foreach (Entity g in all) if (!em.HasComponent<NeighbourCaravan>(g)) groups.Add(g);
+            // H3-2: os grupos da facção Vizinho (enviado, guardas aliados) também (DiplomacySave).
+            foreach (Entity g in all) if (!em.HasComponent<NeighbourCaravan>(g) && !DiplomacySave.FolkGroup(em, g)) groups.Add(g);
             var index = new Dictionary<Entity, int>();
             for (int i = 0; i < groups.Count; i++) index[groups[i]] = i;
             foreach (Entity g in groups)
@@ -1356,6 +1360,13 @@ namespace Hearth.Village
             if (!stopped) t.Progress = cart ? AdvanceCart(g, t.Progress, dt) : Advance(em.GetBuffer<TravelStep>(g), t.Progress, t.Speed * dt);
             int lead = (int)t.Progress;
             if (lead != before && t.Faction == TravelFaction.Village) Tread(g, before, lead); // a trilha pisada (H2-2)
+            if (lead != before && RivalTurnsBack(g, ref t, lead, config))
+            {
+                // H3-2: a patrulha de uma vila rival manda de volta quem entra na área de interesse dela.
+                em.SetComponentData(g, t);
+                Place(g, t);
+                return;
+            }
 
             if (lead >= t.Arrive)
             {
@@ -1364,6 +1375,13 @@ namespace Hearth.Village
                 {
                     // H2-6: a expedição explora meio dia no destino, na estrada, e volta.
                     if (Journeys.Explore(em, g, now)) TurnBack(g, ref t, "a vila", config);
+                    em.SetComponentData(g, t);
+                    Place(g, t);
+                    return;
+                }
+                if (EmissaryThere(g, ref t, now, config))
+                {
+                    // H3-2: o emissário fala com a vila vizinha e volta.
                     em.SetComponentData(g, t);
                     Place(g, t);
                     return;
@@ -1400,7 +1418,7 @@ namespace Hearth.Village
                         // It runs into the destination's: this is the arrival.
                         t.Arrive = lead;
                         em.SetComponentData(g, t);
-                        if (t.Errand == TravelErrand.Expedition && !t.Homeward) { Place(g, t); return; } // H2-6: explora antes
+                        if (t.Errand is TravelErrand.Expedition or TravelErrand.Embassy && !t.Homeward) { Place(g, t); return; } // H2-6: explora antes; H3-2: o emissário fala lá
                         Arrive(g, t);
                         return;
                     }
@@ -1654,6 +1672,7 @@ namespace Hearth.Village
             for (int i = 0; i < em.GetBuffer<TravelMember>(g).Length; i++)
                 if (em.GetBuffer<TravelMember>(g)[i].Stage == TravelStage.OnRoad) GetOff(g, i, cell, TravelStage.Afoot);
             if (CaravanArrives(g, cell)) return; // H2-3: a caravana vizinha chegou (a visita, como hoje)
+            if (DiplomacyArrives(g, cell)) return; // H3-2: o enviado vizinho; os guardas aliados de volta em casa
             var walkers = new List<Entity>();
             foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) walkers.Add(m.Member);
             if (em.HasComponent<TravelCart>(g)) CartHome(g, t, cell);
@@ -1761,6 +1780,8 @@ namespace Hearth.Village
             {
                 t.Asleep = true;
                 t.MealUntil = 0;
+                // H3-2: perto de uma vila amiga, dorme lá, como em cama (1 moeda por pessoa).
+                if (Lodging(g, t, people)) foreach (Entity v in people) if (em.HasBuffer<Thought>(v)) Thoughts.Add(em, v, ThoughtKind.SleptInBed, now);
             }
             foreach (Entity v in people)
             {
@@ -1770,6 +1791,18 @@ namespace Hearth.Village
                 em.SetComponentData(v, body);
             }
             if (t.Asleep || now < t.MealUntil || food >= eat) return;
+            if (Lodging(g, t, people))
+            {
+                // H3-2: perto de uma vila amiga, come lá, sem gastar provisão.
+                foreach (Entity v in people)
+                {
+                    VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
+                    n.Food = 1f;
+                    em.SetComponentData(v, n);
+                }
+                t.MealUntil = now + TravelRules.MealSeconds;
+                return;
+            }
             if (Share(people)) t.MealUntil = now + TravelRules.MealSeconds;
         }
 

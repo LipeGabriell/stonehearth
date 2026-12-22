@@ -424,6 +424,8 @@ namespace Hearth.Village
         /// <summary>H2-6: a milícia no suporte de armas (Entity) ou numa arma no chão: pegar (Index 0),
         /// devolver (1), ou um carregador levar lança ou funda (Item) ao suporte (2).</summary>
         Militia,
+        /// <summary>H3-1: o prefeito à mesa do prefeito (Entity a mesa), 20 s de despacho.</summary>
+        Dispatch,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to
@@ -955,6 +957,7 @@ namespace Hearth.Village
             // H4-2: a peça do carpinteiro (3 toras e 1 cristal), montada com 1 vaso.
             PartKind.AlchemyBench => Cost(Item.AlchemyBench, 1, Item.Vase, 1),
             PartKind.WeaponRack => Cost(Item.WeaponRack, 1), // H2-6: a peça do carpinteiro
+            PartKind.MayorDesk => Cost(Item.MayorDesk, 1), // H3-1: a peça do carpinteiro
             PartKind.Beehive => Cost(Item.Log, 1, Item.Grain, 1),
             PartKind.Well => Cost(Item.Stone, WellCost.Stone, Item.Log, WellCost.Logs), // stone first: the mason builds it
             PartKind.Fence => Cost(Item.Log, 1),

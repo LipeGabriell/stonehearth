@@ -170,6 +170,7 @@ namespace Hearth.Village
             _time = em.GetComponentData<WorldTime>(_colony);
             _now = _time.Seconds;
             _mayorId = Mayors.MayorId(EntityManager);
+            CityFrame(); // H3-1
             _surfaceReveals = 0;
             _storm = WeatherSystem.IsHeavy(EntityManager);
             _snowing = WeatherSystem.KindNow(EntityManager) == WeatherKind.Snow;
@@ -397,7 +398,8 @@ namespace Hearth.Village
             Thoughts.Set(thoughts, ThoughtKind.HasATrade, trade);
             Thoughts.Set(thoughts, ThoughtKind.GoodAtTheirTrade, trade && villager.Stats.BestProfession() == villager.Profession);
             Thoughts.Set(thoughts, ThoughtKind.Cheerful, villager.Trait == Trait.Cheerful);
-            Thoughts.Set(thoughts, ThoughtKind.HasAMayor, _mayorId != 0);
+            Thoughts.Set(thoughts, ThoughtKind.HasAMayor, HasMayor(v)); // H3-1: o prefeito da cidade conta para quem mora nela
+            Thoughts.Set(thoughts, ThoughtKind.FounderAtHome, FounderAtHome(v, villager));
             Thoughts.Set(thoughts, ThoughtKind.Festival, _festival);
             Thoughts.Set(thoughts, ThoughtKind.CozyVillage, _cozyPath);
             Thoughts.Set(thoughts, ThoughtKind.ColdOutside, _snowing && !Nav.IsSheltered(ref _w, em.GetComponentData<VillagerBody>(v).Feet));

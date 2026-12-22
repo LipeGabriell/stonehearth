@@ -21,7 +21,8 @@ namespace Hearth.Village
             if (Professions.Fights(who.Profession))
             {
                 Entity target = Entity.Null;
-                float best = TravelRules.QuietReach * 1.5f;
+                // H3-2: em socorro numa vila vizinha (ou guarda dela), procura os orcs que atacam a vila mais longe.
+                float best = TravelRules.QuietReach * (em.HasComponent<TownRescue>(v) || em.HasComponent<TownFigurant>(v) ? 3f : 1.5f);
                 float3 targetAt = default;
                 using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>(), ComponentType.Exclude<AtCamp>()))
                 using (var orcs = q.ToEntityArray(Allocator.Temp))
@@ -54,6 +55,16 @@ namespace Hearth.Village
                         if (_goals.Count == 0 || !StartWalk(v, _goals)) { Wait(v); return; }
                     }
                     Begin(v, new VillagerTask { Kind = TaskKind.Defend, Entity = target, Target = rf, Extra = (int3)math.floor(at), Timer = 1.5f }, "defendendo a caravana");
+                    return;
+                }
+            }
+            // H3-2: o guarda aliado, sem orc por perto, fica junto do estandarte da vila que veio ajudar.
+            if (em.HasComponent<AllyGuard>(v))
+            {
+                int3 banner = Banners.HomeCell(em);
+                if (math.distance(at, VillagerBody.Centre(banner)) > 10f && Nav.TryStandNear(ref _w, banner.xz + new int2(3, 3), banner.y, 6, out int3 spot) && StartWalk(v, spot))
+                {
+                    Begin(v, new VillagerTask { Kind = TaskKind.Wander, Target = spot, Timer = 1f }, "indo ao estandarte");
                     return;
                 }
             }

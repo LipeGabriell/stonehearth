@@ -38,6 +38,8 @@ namespace Hearth.Village
             if (villager.IsTrader)
             {
                 // H2-3: o mercador e os guardas da caravana vizinha, num encontro na estrada.
+                // H3-2: um morador da vila vizinha à vista (figurante; o guarda luta contra orcs por perto).
+                if (em.HasComponent<TownFigurant>(v) || em.HasComponent<Envoy>(v)) { Begin(v, new VillagerTask { Kind = TaskKind.Visit }, "na vila"); return; }
                 if (em.HasComponent<NeighbourFolk>(v)) { NeighbourFight(v); return; }
                 Visit(v);
                 return;
@@ -49,6 +51,8 @@ namespace Hearth.Village
             if (_anyAssault && Assault(v)) return;
             // Mandado a um posto (H2-4: reforço ou retomada), lá: a luta e o marco, nada mais.
             if (Relief(v)) return;
+            // H3-2: em socorro numa vila vizinha, lá: a luta, nada mais.
+            if (TownRescueWork(v)) return;
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
             Carrying carried = Carried(v);
             ColonyRules rules = _rules;
@@ -111,6 +115,8 @@ namespace Hearth.Village
             if (TryManEngine(v, villager)) return;
             if (sleepy && TrySleep(v)) return;
             if (TryShelter(v)) return;
+            // H3-1: o prefeito da cidade vai despachar na hora.
+            if (TryDispatch(v)) return;
             // H1-4: the banner out of its place: whoever carries it takes it home; lying here, someone fetches it.
             if (_bannerOut && TryBanner(v)) return;
             if (TryHelpUp(v)) return;
@@ -1447,7 +1453,8 @@ namespace Hearth.Village
             if (task.Kind != TaskKind.Defend || task.Entity == Entity.Null) return true;
             if (!EnemyPosition(task.Entity, out var enemy) ||
                 ((Defense.AwayFromTheVillage(em, task.Entity) || em.HasComponent<WildAnimal>(task.Entity))
-                 && !_localEnemies.Contains(task.Entity) && !em.HasComponent<Assaulting>(v) && !em.HasComponent<PostRelief>(v)))
+                 && !_localEnemies.Contains(task.Entity) && !em.HasComponent<Assaulting>(v) && !em.HasComponent<PostRelief>(v)
+                 && !em.HasComponent<TownRescue>(v) && !em.HasComponent<NeighbourFolk>(v))) // H3-2: socorro e guardas vizinhos vão atrás dos orcs da vila vizinha
             {
                 em.SetComponentData(v, new PathState());
                 Finish(v);
@@ -1690,6 +1697,7 @@ namespace Hearth.Village
                 case TaskKind.GivePotion: DoGivePotion(v, task); break;
                 case TaskKind.Fertilize: DoFertilize(v, task); break;
                 case TaskKind.Militia: DoMilitia(v, task); break;
+                case TaskKind.Dispatch: DoDispatch(v, task); break;
                 case TaskKind.TreatPatient: DoTreatPatient(v, task); break;
                 case TaskKind.TreatPen: DoTreatPen(v, task); break;
                 case TaskKind.BringFood: DoBringFood(v, task); break;
@@ -5047,6 +5055,8 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             if (em.HasComponent<Traveller>(v)) { DoTravel(v, task); return; }
+            if (em.HasComponent<TownFigurant>(v)) { DoFigurant(v, task); return; } // H3-2
+            if (Envoys.Is(em, v)) { DoEnvoy(v, task); return; } // H3-2: o enviado vizinho no estandarte
             if (!em.HasComponent<TraderVisit>(v)) { Finish(v); return; }
             TraderVisit visit = em.GetComponentData<TraderVisit>(v);
             if (visit.Leaving)

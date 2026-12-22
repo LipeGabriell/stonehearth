@@ -52,6 +52,8 @@ namespace Hearth.Village
         public const int VillagerRadius = 2;
         public const int OrcCampRadius = 2;
         public const int OutpostRadius = 3;
+        /// <summary>H3-1: a cidade, o posto com carta, mantém mais colunas.</summary>
+        public const int CityRadius = 4;
         /// <summary>Outposts in a world, each with its anchor.</summary>
         public const int MaxOutposts = 3;
         /// <summary>A meeting on the road (BASE-2), for as long as it lasts.</summary>
@@ -123,6 +125,19 @@ namespace Hearth.Village
             return true;
         }
 
+        /// <summary>H3-1: muda o raio da âncora de um dono (o posto que vira cidade e volta).</summary>
+        public static void SetRadius(EntityManager em, Entity owner, AnchorKind kind, int radius)
+        {
+            DynamicBuffer<StreamAnchor> anchors = em.GetBuffer<StreamAnchor>(Ensure(em));
+            for (int i = 0; i < anchors.Length; i++)
+            {
+                if (anchors[i].Owner != owner || anchors[i].Kind != kind) continue;
+                StreamAnchor a = anchors[i];
+                a.Radius = radius;
+                anchors[i] = a;
+            }
+        }
+
         /// <summary>Take an owner's anchor of a kind away (its columns go, unless another anchor keeps them).</summary>
         public static void Remove(EntityManager em, Entity owner, AnchorKind kind)
         {
@@ -179,7 +194,7 @@ namespace Hearth.Village
             _last = new NativeList<StreamAnchor>(64, Allocator.Persistent);
             // Not away, not captive, not on the road (BASE-2: a traveller loads nothing on the way).
             _villagers = GetEntityQuery(ComponentType.ReadOnly<VillagerBody>(), ComponentType.Exclude<Away>(), ComponentType.Exclude<Captive>(),
-                ComponentType.Exclude<Travelling>());
+                ComponentType.Exclude<Travelling>(), ComponentType.Exclude<TownFigurant>()); // H3-2: o figurante não segura a área da vila dele
             _banners = GetEntityQuery(ComponentType.ReadOnly<ColonyBanner>());
             _camps = GetEntityQuery(ComponentType.ReadOnly<OrcCamp>());
             _entity = StreamAnchors.Ensure(EntityManager);

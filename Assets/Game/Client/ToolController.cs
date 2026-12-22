@@ -79,6 +79,8 @@ namespace Hearth.Client
         Ramp,
         /// <summary>H2-2: clique numa margem e na outra: uma ponte de tábuas entre elas.</summary>
         Bridge,
+        /// <summary>H3-1: a zona Lote: a planta escolhida no cursor, numa cidade; R gira.</summary>
+        CityLot,
     }
 
     /// <summary>
@@ -246,6 +248,7 @@ namespace Hearth.Client
             Tool.Chain => "Clique numa roda dentada e depois na outra para ligar os eixos com uma corrente.",
             Tool.MoveBanner => "Clique em chão firme para levar o estandarte para lá.",
             Tool.OutpostMarker => "Clique onde o marco do posto vai ficar.",
+            Tool.CityLot => "Clique para marcar o lote. R gira.",
             Tool.Lookout => "Clique no alto da sua torre para marcar um posto de vigia (o arqueiro sobe por escada). Clique num posto para tirá-lo.",
             _ => "Clique num aldeão para ver seus detalhes.",
         };
@@ -384,6 +387,11 @@ namespace Hearth.Client
             if (Current == Tool.OutpostMarker)
             {
                 HoldMarker(m, overUi);
+                return;
+            }
+            if (Current == Tool.CityLot)
+            {
+                HoldLot(m, overUi); // H3-1
                 return;
             }
             if (Current == Tool.MoveBanner)
@@ -795,7 +803,8 @@ namespace Hearth.Client
                         {
                             PlaceError error = MechanicsApi.TryPlace(Em, PlaceKind, feet, Orientation, out _, built: false, style: StyleInHand);
                             placed = error == PlaceError.None;
-                            Message = placed ? $"{PartCatalog.Name(PlaceKind)} planejada: os aldeões trazem o material." : "Não cabe aqui (" + error + ").";
+                            Message = placed ? $"{PartCatalog.Name(PlaceKind)} planejada: os aldeões trazem o material."
+                                : error == PlaceError.OnePerPlace ? "Já há uma mesa do prefeito neste lugar." : "Não cabe aqui (" + error + ").";
                         }
                         Sounds.Ui(placed ? "place" : "error", 0.45f);
                     }
@@ -974,6 +983,36 @@ namespace Hearth.Client
             }
             SetTool(Tool.Select);
             GameUI.Instance?.FoundAt(feet);
+        }
+
+        // ------------------------------------------------------------------ a zona Lote (H3-1)
+
+        /// <summary>A planta do lote na mão: o cursor mostra onde ela fica e por que não pode.</summary>
+        public void BeginLot(Blueprint blueprint)
+        {
+            ChosenBlueprint = blueprint;
+            SetTool(Tool.CityLot);
+        }
+
+        void HoldLot(Mouse m, bool overUi)
+        {
+            // Os lotes que já existem, em mel.
+            using (var q = Em.CreateEntityQuery(typeof(CityLot)))
+            using (var lots = q.ToComponentDataArray<CityLot>(Allocator.Temp))
+                foreach (CityLot lot in lots)
+                    ZoneMarks.Box(new int3(lot.Min.x, lot.At.y, lot.Min.z), new int3(lot.Max.x, lot.At.y, lot.Max.z), Cozy.Mel, false);
+            if (!_hasHover || overUi || _hover.Normal.y != 1 || ChosenBlueprint == null) return;
+            int3 feet = _hover.Voxel + _hover.Normal;
+            int quarters = Orientation / 2;
+            bool ok = Cities.CanPlaceLot(Em, feet, ChosenBlueprint, quarters, out string why);
+            Color colour = ok ? Cozy.Sage : Cozy.Terracotta;
+            foreach (RoomSpec r in Blueprints.Place(ChosenBlueprint, feet, quarters))
+                ZoneMarks.Box(r.Corner, r.Corner + new int3(r.Size.x - 1, 0, r.Size.y - 1), colour);
+            Message = ok ? $"Lote para “{ChosenBlueprint.name}”." : "Aqui não: " + why;
+            if (!m.leftButton.wasPressedThisFrame) return;
+            if (!ok || Cities.AddLot(Em, feet, ChosenBlueprint, quarters, out why) == Entity.Null) { Message = "Aqui não: " + why; Sounds.Ui("error", 0.45f); return; }
+            Sounds.Ui("place", 0.45f);
+            Message = $"Lote marcado para “{ChosenBlueprint.name}”.";
         }
 
         /// <summary>The villager under the mouse (within 42 pixels of its middle), recomputed every

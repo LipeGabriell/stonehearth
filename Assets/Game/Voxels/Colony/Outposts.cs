@@ -81,8 +81,6 @@ namespace Hearth.Village
         public Entity Cart;
         /// <summary>Someone has lived there: once nobody does, it is abandoned.</summary>
         public bool Peopled;
-        /// <summary>H3-1 (cities): off until then. Only TownRank reads it (SatelliteCount).</summary>
-        public bool Satellite;
     }
 
     /// <summary>What is in the outpost's cart, item by item.</summary>
@@ -203,7 +201,7 @@ namespace Hearth.Village
         public int place;
         public string name;
         public int foodPerResident, tripsDay, tripsToday;
-        public bool bringPickaxe, bringAxe, routeBlocked, hungry, siteBlocked, foundingLoad, cartRetired, satellite, peopled;
+        public bool bringPickaxe, bringAxe, routeBlocked, hungry, siteBlocked, foundingLoad, cartRetired, peopled;
         /// <summary>O número da carroça da linha (H2-2; 0: nenhuma).</summary>
         public int cart;
         public List<int> founders = new List<int>();
@@ -229,17 +227,6 @@ namespace Hearth.Village
 
         public static bool CanCartStep(int3 from, int3 to) =>
             math.csum(math.abs(from.xz - to.xz)) == 1 && math.abs(from.y - to.y) <= 1;
-
-        /// <summary>Satellite cities (H3-1) are off: nothing makes one in the game. Kept for TownRank
-        /// (the Regional Centre needs two) and its tests.</summary>
-        public static int SatelliteCount(EntityManager em)
-        {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Outpost>());
-            using var posts = q.ToComponentDataArray<Outpost>(Allocator.Temp);
-            int n = 0;
-            foreach (Outpost post in posts) if (post.Satellite && !post.RouteBlocked) n++;
-            return n;
-        }
 
         /// <summary>Every outpost entity (with its buffers), founded or not, ruins too.</summary>
         public static List<Entity> All(EntityManager em)
@@ -512,6 +499,7 @@ namespace Hearth.Village
             em.SetComponentData(post, made);
             TakeCart(em, post, cart, gate);
             if (residents != null) foreach (Entity v in residents) Settlements.SetHome(em, v, place);
+            Cities.OnPostFounded(em, post, residents); // H3-1
             return post;
         }
 
@@ -585,7 +573,8 @@ namespace Hearth.Village
         {
             Outpost p = em.GetComponentData<Outpost>(post);
             if (p.Phase != OutpostPhase.Founded) return "o posto ainda não foi fundado";
-            if (Headcount(em, post) >= OutpostRules.MostResidents) return $"o posto já tem {OutpostRules.MostResidents} moradores";
+            int most = Cities.MostResidents(em, post); // H3-1: a cidade, até 12
+            if (Headcount(em, post) >= most) return $"{(most > OutpostRules.MostResidents ? "a cidade" : "o posto")} já tem {most} moradores";
             if (!CanSend(em, v)) return "não pode viajar agora";
             if (Settlements.HomeOf(em, v) != Settlements.Village(em)) return "não mora na vila";
             if (!Marks.MayBeSentTo(em, v, p.Place)) return "passou fome lá e não volta";
@@ -782,7 +771,7 @@ namespace Hearth.Village
                     place = p.Place == Entity.Null || settlementOrder == null ? 0 : math.max(0, settlementOrder.IndexOf(p.Place)),
                     name = p.Name.ToString(), foodPerResident = p.FoodPerResident, tripsDay = p.TripsDay, tripsToday = p.TripsToday,
                     bringPickaxe = p.BringPickaxe, bringAxe = p.BringAxe, routeBlocked = p.RouteBlocked, hungry = p.Hungry,
-                    siteBlocked = p.SiteBlocked, foundingLoad = p.FoundingLoad, cartRetired = p.CartRetired, satellite = p.Satellite, peopled = p.Peopled,
+                    siteBlocked = p.SiteBlocked, foundingLoad = p.FoundingLoad, cartRetired = p.CartRetired, peopled = p.Peopled,
                     cart = Carts.IdOf(em, p.Cart),
                 };
                 foreach (OutpostFounder f in em.GetBuffer<OutpostFounder>(e, true)) if (Id(f.Villager) > 0) dto.founders.Add(Id(f.Villager));
@@ -826,7 +815,7 @@ namespace Hearth.Village
                     Place = settlements != null && dto.place > 0 && dto.place < settlements.Count ? settlements[dto.place] : Entity.Null,
                     FoodPerResident = dto.foodPerResident, TripsDay = dto.tripsDay, TripsToday = dto.tripsToday,
                     BringPickaxe = dto.bringPickaxe, BringAxe = dto.bringAxe, RouteBlocked = dto.routeBlocked, Hungry = dto.hungry,
-                    SiteBlocked = dto.siteBlocked, FoundingLoad = dto.foundingLoad, CartRetired = dto.cartRetired, Satellite = dto.satellite, Peopled = dto.peopled,
+                    SiteBlocked = dto.siteBlocked, FoundingLoad = dto.foundingLoad, CartRetired = dto.cartRetired, Peopled = dto.peopled,
                     Cart = Carts.ById(em, dto.cart),
                 };
                 p.Name.CopyFromTruncated(dto.name ?? "");

@@ -574,6 +574,8 @@ namespace Hearth.Client
             PartKind.AlchemyBench => VoxArt.Has("furniture/alchemybench") ? "furniture/alchemybench" : "furniture/workbench",
             // H2-6, provisório até a arte própria (cavalete com lanças e fundas): o boneco de treino.
             PartKind.WeaponRack => VoxArt.Has("furniture/weaponrack") ? "furniture/weaponrack" : "furniture/dummy",
+            // H3-1, provisório até a arte própria (mesa do prefeito): a mesa comum.
+            PartKind.MayorDesk => VoxArt.Has("furniture/mayordesk") ? "furniture/mayordesk" : "furniture/table",
             _ => null,
         };
 

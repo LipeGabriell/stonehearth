@@ -475,7 +475,7 @@ namespace Hearth.Voxels.Tests
         Entity Town(int3 at)
         {
             _towns ??= _w.World.CreateSystemManaged<TownSystem>();
-            Entity town = Em.CreateEntity(typeof(Town), typeof(OutpostRoad), typeof(TownTrader));
+            Entity town = Em.CreateEntity(typeof(Town), typeof(OutpostRoad), typeof(TownResident));
             Em.SetComponentData(town, new Town { Name = "Vau Claro", Known = true, Location = at.xz, NextTrader = 1e9, NextDay = 1e9,
                 RequestItem = Item.Bread, RequestCount = 4, RequestUntil = 1e9, RequestReward = 20, VillageLots = -1 }); // sem casas novas no caminho
             return town;

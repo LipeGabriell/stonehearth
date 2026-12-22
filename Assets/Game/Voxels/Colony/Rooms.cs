@@ -24,6 +24,8 @@ namespace Hearth.Village
         public int SoleBedOwner;
         /// <summary>Which kinds of objects are in it, one bit per PartKind.</summary>
         public ulong Kinds;
+        /// <summary>H3-1: a célula mais baixa (y, depois z, depois x) do cômodo fechado: o mesmo cômodo dá a mesma chave.</summary>
+        public int3 Key;
 
         /// <summary>0 to 3 stars.</summary>
         public int Stars => Beauty >= 3f ? 3 : Beauty >= 2f ? 2 : Beauty >= 1f ? 1 : 0;
@@ -56,10 +58,12 @@ namespace Hearth.Village
             queue.Enqueue(start);
             bool open = false;
             int builtFloor = 0;
+            int3 key = start;
             while (queue.TryDequeue(out int3 cell))
             {
                 if (seen.Count > MaxCells) { open = true; break; }
                 info.Cells++;
+                if (cell.y < key.y || (cell.y == key.y && (cell.z < key.z || (cell.z == key.z && cell.x < key.x)))) key = cell;
                 int3 below = cell + new int3(0, -1, 0);
                 if (reader.IsLoaded(below) && reader.IsSolid(below))
                 {
@@ -87,6 +91,7 @@ namespace Hearth.Village
             info.Enclosed = !open;
             if (info.Enclosed)
             {
+                info.Key = key;
                 int owner = -1;
                 foreach (Entity p in parts)
                 {

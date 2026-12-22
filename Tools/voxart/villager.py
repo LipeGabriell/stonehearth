@@ -385,6 +385,14 @@ def hand():
     return m
 
 
+def cart_hand():
+    grip = hand()
+    grip.name = "hand_cart"
+    grip.clear(-1, -1, -2, 1, 1, 2)
+    grip.clear(-3, -1, 2, -3, -1, 2)  # canto junto ao avental do cozinheiro
+    return grip
+
+
 def boot():
     """Right boot: chunky, toe forward, a folded leather cuff standing out at the top."""
     m = Model("boot")
@@ -669,7 +677,7 @@ def all_models():
     # With long hair the locks cover the sideburns: a beard cut back to sit beside them.
     models = [the_head, head(closed=True), head(happy=True), _carve(beard(), the_head),
               _carve(beard("beard_long"), the_head, hair(1), hair(1, hatted=True)), hand(), boot(),
-              hand().mirrored("hand_left"), boot().mirrored("boot_left")]
+              hand().mirrored("hand_left"), cart_hand(), cart_hand().mirrored("hand_cart_left"), boot().mirrored("boot_left")]
     hats = [_carve(hat(k), the_head) for k in HATS]
     models += [_carve(hair(s), the_head) for s in range(5)]
     models += [_carve(hair(s, hatted=True), the_head, *hats) for s in range(5)]

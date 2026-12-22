@@ -75,6 +75,73 @@ namespace Hearth.Voxels.Tests
         static string Kind(string owner) => owner.Contains("#") ? owner.Substring(0, owner.IndexOf('#')) : owner;
 
         [UnityTest, Timeout(600000)]
+        public IEnumerator Cart_DriverHandsStayOnShafts()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 start = Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            ClipProbe.Recording = true;
+            foreach (bool visitor in new[] { false, true })
+            {
+                Entity person = ColonySetup.SpawnVillager(em, "Condutor", start, visitor ? Profession.Worker : Profession.Cook, 15u, trader: visitor);
+                Entity group = em.CreateEntity(typeof(TravelGroup), typeof(TravelStep));
+                Entity cart = Entity.Null;
+                em.AddComponentData(person, new Travelling { Group = group });
+                if (visitor)
+                {
+                    em.AddComponentData(group, new NeighbourCaravan());
+                    em.AddComponentData(person, new NeighbourFolk());
+                }
+                else
+                {
+                    cart = em.CreateEntity(typeof(Cart));
+                    em.AddComponentData(group, new TravelCart { Cart = cart, Driver = person });
+                }
+                var road = em.GetBuffer<TravelStep>(group);
+                road.Add(new TravelStep { Cell = start });
+                road.Add(new TravelStep { Cell = start + new int3(1, 0, 0) });
+                for (int frame = 0; frame < 16; frame++)
+                {
+                    float progress = frame / 15f;
+                    em.SetComponentData(group, new TravelGroup { Progress = progress });
+                    var body = em.GetComponentData<VillagerBody>(person);
+                    body.Walk = frame * Mathf.PI / 8f;
+                    em.SetComponentData(person, body);
+                    ClipProbe.Frame.Clear();
+                    Vector3 pos = new Vector3(start.x + 0.5f + progress, start.y, start.z + 0.5f);
+                    OutpostRenderSystem.DrawCart(pos, Quaternion.LookRotation(Vector3.right), visitor, frame >= 8);
+                    VillagerModel.Draw(em, person, 0f, false);
+                    Assert.IsTrue(ClipProbe.Frame.Exists(i => i.Path == (visitor ? "frontier/carroca_viagem" : "frontier/carroca_campo")));
+                    Assert.AreEqual(2, ClipProbe.Frame.FindAll(i => i.Path.StartsWith("frontier/roda_")).Count);
+                    Assert.AreEqual(frame >= 8, ClipProbe.Frame.Exists(i => i.Path == "frontier/carga"));
+                    foreach (int side in new[] { -1, 1 })
+                    {
+                        var hand = ClipProbe.Frame.Find(i => i.Path == (side > 0 ? "villager/hand_cart" : "villager/hand_cart_left"));
+                        Assert.Less(Vector3.Distance(hand.Matrix.GetPosition(), pos + new Vector3(2.9f, 0.95f, -side * 0.7f)), 0.002f);
+                    }
+                    var hits = ClipProbe.Overlaps(ClipProbe.Frame, (a,b) => true);
+                    Assert.IsEmpty(hits, string.Join(", ", hits));
+                }
+                if (visitor)
+                {
+                    em.SetComponentData(person, new NeighbourFolk { Guard = true });
+                    var guard = em.GetComponentData<VillagerBody>(person);
+                    guard.Position = VillagerBody.Centre(start);
+                    Assert.IsFalse(OutpostRenderSystem.PlaceTraveller(em, person, ref guard));
+                    Assert.Greater(math.abs(guard.Position.z - start.z - 0.5f), 3f);
+                }
+                em.DestroyEntity(person);
+                em.DestroyEntity(group);
+                if (cart != Entity.Null) em.DestroyEntity(cart);
+            }
+            ClipProbe.Recording = false;
+            ClipProbe.Frame.Clear();
+        }
+
+        [UnityTest, Timeout(600000)]
         public IEnumerator VoxelArt_DoesNotClipWhileAnimating()
         {
             GameBootstrap.AutoStartSeed = 12345;

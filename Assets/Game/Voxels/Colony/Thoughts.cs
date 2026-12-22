@@ -90,6 +90,8 @@ namespace Hearth.Village
         LongVigil = 59,
         /// <summary>H2-6: a milícia lutou e ninguém do assentamento morreu nem foi levado.</summary>
         DefendedTheVillage = 60,
+        /// <summary>H3-2: a vila vizinha de onde veio virou inimiga.</summary>
+        HomelandAtWar = 61,
     }
 
     /// <summary>
@@ -178,6 +180,7 @@ namespace Hearth.Village
             ThoughtKind.LostPost => "Perdemos o posto",
             ThoughtKind.LongVigil => "Vigília longa",
             ThoughtKind.DefendedTheVillage => "Defendi a vila",
+            ThoughtKind.HomelandAtWar => "Minha terra virou inimiga",
             _ => "",
         };
 
@@ -280,6 +283,7 @@ namespace Hearth.Village
             ThoughtKind.LostPost => OutpostRules.LostPostMood,
             ThoughtKind.LongVigil => MilitiaRules.LongVigilMood,
             ThoughtKind.DefendedTheVillage => MilitiaRules.DefendedMood,
+            ThoughtKind.HomelandAtWar => DiplomacyRules.HomelandMood,
             _ => 0,
         };
 
@@ -315,6 +319,7 @@ namespace Hearth.Village
             ThoughtKind.LostPost => OutpostRules.LostPostDays,
             ThoughtKind.LongVigil => MilitiaRules.LongVigilDays,
             ThoughtKind.DefendedTheVillage => MilitiaRules.DefendedDays,
+            ThoughtKind.HomelandAtWar => DiplomacyRules.HomelandDays,
             _ => 0f,
         };
 

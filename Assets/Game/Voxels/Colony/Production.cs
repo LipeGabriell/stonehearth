@@ -190,6 +190,7 @@ namespace Hearth.Village
             // H2-6: as armas da milícia e o suporte onde ficam (a funda continua do tecelão).
             new RecipeDef { Name = "Lança de milícia", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = MilitiaRules.SpearLogs, Out = Item.MilitiaSpear, OutCount = 1, Seconds = MilitiaRules.SpearSeconds },
             new RecipeDef { Name = "Suporte de armas", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = MilitiaRules.RackLogs, Out = Item.WeaponRack, OutCount = 1, Seconds = MilitiaRules.RackSeconds },
+            new RecipeDef { Name = "Mesa do prefeito", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = CityRules.DeskLogs, In2 = Item.Cloth, N2 = CityRules.DeskCloth, Out = Item.MayorDesk, OutCount = 1, Seconds = CityRules.DeskSeconds },
         };
 
         /// <summary>H4-2: as doses que um lote rende a quem o faz (do nível de especialista em diante, uma a mais).</summary>

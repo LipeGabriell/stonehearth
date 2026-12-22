@@ -16,6 +16,8 @@ namespace Hearth.Village
         Ruin,
         /// <summary>An outpost taken by the orcs (H2-4): nobody's, but still a live area (its anchor stays).</summary>
         Taken,
+        /// <summary>H3-1: um posto com carta, a cidade (raio maior, prefeito, diretriz).</summary>
+        City,
     }
 
     /// <summary>
@@ -42,10 +44,20 @@ namespace Hearth.Village
     {
         public const int VillageRadius = StreamRules.BannerRadius;
         public const int OutpostRadius = StreamRules.OutpostRadius;
+        /// <summary>H3-1: a cidade tem área maior que o posto.</summary>
+        public const int CityRadius = StreamRules.CityRadius;
         /// <summary>Column width used before a world exists (tests without terrain).</summary>
         public const int FallbackColumnSize = 16;
 
-        public static int RadiusOf(SettlementKind kind) => kind == SettlementKind.Village ? VillageRadius : OutpostRadius;
+        public static int RadiusOf(SettlementKind kind) => kind switch
+        {
+            SettlementKind.Village => VillageRadius,
+            SettlementKind.City => CityRadius,
+            _ => OutpostRadius,
+        };
+
+        /// <summary>Um posto ou uma cidade, do jogador (não ruína, não tomado).</summary>
+        public static bool Lived(SettlementKind kind) => kind is SettlementKind.Outpost or SettlementKind.City;
     }
 
     /// <summary>
@@ -221,7 +233,7 @@ namespace Hearth.Village
         {
             if (!em.Exists(settlement) || !em.HasComponent<Settlement>(settlement)) return;
             Settlement s = em.GetComponentData<Settlement>(settlement);
-            if (s.Kind != SettlementKind.Outpost && s.Kind != SettlementKind.Taken) return;
+            if (s.Kind != SettlementKind.Outpost && s.Kind != SettlementKind.Taken && s.Kind != SettlementKind.City) return;
             StreamAnchors.Remove(em, settlement, AnchorKind.Outpost);
             s.Kind = SettlementKind.Ruin;
             em.SetComponentData(settlement, s);
@@ -233,9 +245,24 @@ namespace Hearth.Village
         {
             if (!em.Exists(settlement) || !em.HasComponent<Settlement>(settlement)) return;
             Settlement s = em.GetComponentData<Settlement>(settlement);
-            if (s.Kind != SettlementKind.Outpost && s.Kind != SettlementKind.Taken) return;
-            s.Kind = taken ? SettlementKind.Taken : SettlementKind.Outpost;
+            if (s.Kind != SettlementKind.Outpost && s.Kind != SettlementKind.Taken && s.Kind != SettlementKind.City) return;
+            // H3-1: a cidade tomada e retomada volta a ser cidade (a carta fica no posto).
+            Entity post = Outposts.OfPlace(em, settlement);
+            bool city = post != Entity.Null && em.HasComponent<City>(post);
+            s.Kind = taken ? SettlementKind.Taken : city ? SettlementKind.City : SettlementKind.Outpost;
             em.SetComponentData(settlement, s);
+        }
+
+        /// <summary>H3-1: o posto vira cidade (true) ou volta a ser posto: muda o tipo, o raio da área e o da âncora.</summary>
+        public static void SetCity(EntityManager em, Entity settlement, bool city)
+        {
+            if (!em.Exists(settlement) || !em.HasComponent<Settlement>(settlement)) return;
+            Settlement s = em.GetComponentData<Settlement>(settlement);
+            if (!SettlementRules.Lived(s.Kind)) return;
+            s.Kind = city ? SettlementKind.City : SettlementKind.Outpost;
+            s.Radius = SettlementRules.RadiusOf(s.Kind);
+            em.SetComponentData(settlement, s);
+            StreamAnchors.SetRadius(em, settlement, AnchorKind.Outpost, s.Radius);
         }
 
         /// <summary>A ruin back from a save: its area, no anchor.</summary>
@@ -253,7 +280,7 @@ namespace Hearth.Village
         {
             if (!em.Exists(settlement) || !em.HasComponent<Settlement>(settlement)
                 || em.GetComponentData<Settlement>(settlement).Kind == SettlementKind.Village) return;
-            if (em.GetComponentData<Settlement>(settlement).Kind is SettlementKind.Outpost or SettlementKind.Taken)
+            if (em.GetComponentData<Settlement>(settlement).Kind is SettlementKind.Outpost or SettlementKind.Taken or SettlementKind.City)
                 StreamAnchors.Remove(em, settlement, AnchorKind.Outpost);
             em.DestroyEntity(settlement);
         }
@@ -353,6 +380,7 @@ namespace Hearth.Village
                 order.Add(e);
                 if (e == Entity.Null) continue;
                 if ((SettlementKind)dto.kind == SettlementKind.Taken) SetTaken(em, e, true);
+                if ((SettlementKind)dto.kind == SettlementKind.City) SetCity(em, e, true); // H3-1
                 var stock = new ColonyStock();
                 if (dto.stock != null)
                     for (int i = 0; i < dto.stock.Count && i < ColonyStock.ItemCount; i++)
