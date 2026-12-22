@@ -941,7 +941,7 @@ namespace Hearth.Village
         void Make(string name, string description, int2 location, Item p1, Item p2, Item w1, Item w2, double firstTrader, bool far)
         {
             EntityManager em = EntityManager;
-            Entity e = em.CreateEntity(typeof(Town),typeof(OutpostRoad));
+            Entity e = em.CreateEntity(typeof(Town),typeof(OutpostRoad),typeof(Piece));
             em.SetName(e, name);
             var t = new Town
             {

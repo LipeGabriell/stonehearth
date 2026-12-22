@@ -447,7 +447,7 @@ namespace Hearth.Village
             // H2-2: a linha ocupa uma carroça da vila enquanto durar.
             Entity cart = Carts.Free(em, gate);
             if (cart == Entity.Null) { why = "sem carroça livre"; return false; }
-            post = em.CreateEntity(typeof(Outpost), typeof(OutpostCargo), typeof(OutpostManifest), typeof(OutpostFounder),
+            post = em.CreateEntity(typeof(Outpost), typeof(OutpostCargo), typeof(Piece), typeof(OutpostManifest), typeof(OutpostFounder),
                 typeof(OutpostTraveller), typeof(OutpostRule), typeof(OutpostRoad));
             em.SetName(post, "Outpost");
             em.SetComponentData(post, new Outpost
@@ -485,7 +485,7 @@ namespace Hearth.Village
             Entity place = Settlements.Found(em, site);
             if (place == Entity.Null) return Entity.Null;
             int3 gate = Gate(em, site);
-            Entity post = em.CreateEntity(typeof(Outpost), typeof(OutpostCargo), typeof(OutpostManifest), typeof(OutpostFounder),
+            Entity post = em.CreateEntity(typeof(Outpost), typeof(OutpostCargo), typeof(Piece), typeof(OutpostManifest), typeof(OutpostFounder),
                 typeof(OutpostTraveller), typeof(OutpostRule), typeof(OutpostRoad));
             em.SetName(post, "Outpost");
             em.SetComponentData(post, new Outpost
@@ -804,7 +804,7 @@ namespace Hearth.Village
             foreach (OutpostSave dto in saved)
             {
                 if (dto == null) continue;
-                Entity e = em.CreateEntity(typeof(Outpost), typeof(OutpostCargo), typeof(OutpostManifest), typeof(OutpostFounder),
+                Entity e = em.CreateEntity(typeof(Outpost), typeof(OutpostCargo), typeof(Piece), typeof(OutpostManifest), typeof(OutpostFounder),
                     typeof(OutpostTraveller), typeof(OutpostRule), typeof(OutpostRoad));
                 em.SetName(e, "Outpost");
                 var p = new Outpost

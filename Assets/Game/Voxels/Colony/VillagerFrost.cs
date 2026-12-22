@@ -311,6 +311,7 @@ namespace Hearth.Village
             Carrying c = Carried(v);
             if (c.Item != task.Item || c.Count < task.Count) { Fail(v, task.Target, "sem a comida da oferenda"); return; }
             SetCarried(v, c.Item, c.Count - task.Count);
+            Pieces.Spent(em, v, c.Item); // Ofícios
             Massif.Offer(em, _now);
             Finish(v);
         }

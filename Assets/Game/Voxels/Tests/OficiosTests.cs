@@ -885,28 +885,76 @@ namespace Hearth.Voxels.Tests
             Entity village = Settlements.Village(em);
             Entity carpenter = Carpenter(hall, TradeLevels.MasterAt);
             MakeSpears(hall, carpenter, 3);
-            // Comida de qualidade no farnel e no estoque, uma lança na carroça que volta, outra roubada e recuperada.
+            RaidSystem raids = hall.World.CreateSystemManaged<RaidSystem>();
+            em.AddComponentData(Colony.Ensure(em), new ColonyBanner { Cell = new int3(30, Floor, 24) });
+            OrcCamp camp = OrcCamps.Founded(new int2(44, 30), hall.Now);
+            camp.Built = true;
+            camp.Center = new int3(44, Floor, 30);
+            em.AddComponentData(Colony.Ensure(em), camp);
             hall.Stock(Item.Bread, 3);
-            Pieces.Add(em, village, Pieces.Made(Maker("Lia", Profession.Cook), Item.Bread, CraftQuality.Rare));
-            Pieces.Add(em, village, Pieces.Made(Maker("Lia", Profession.Cook), Item.Bread, CraftQuality.Uncommon));
+            foreach (CraftQuality q in new[] { CraftQuality.Rare, CraftQuality.Uncommon, CraftQuality.Uncommon })
+                Pieces.Add(em, village, Pieces.Made(Maker("Lia", Profession.Cook), Item.Bread, q));
+            // O farnel, comido de verdade.
             Entity eater = hall.Villager(new int3(36, Floor, 26));
             Assert.IsTrue(Trade.TakeFromStock(em, Item.Bread, 1));
             em.SetComponentData(eater, new Lunch { Food = Item.Bread, Count = 1 });
             Pieces.Pack(em, eater, Item.Bread, 1);
+            VillagerNeeds hungry = em.GetComponentData<VillagerNeeds>(eater);
+            hungry.Food = 0.05f;
+            em.SetComponentData(eater, hungry);
+            for (int i = 0; i < 400 && em.GetComponentData<Lunch>(eater).Count > 0; i++) { hall.Rest(carpenter); hall.Tick(); }
+            Assert.AreEqual(0, em.GetComponentData<Lunch>(eater).Count, "comeu o farnel");
+            Assert.Greater(em.GetComponentData<VillagerNeeds>(eater).Food, 0.05f + ItemCatalog.FoodValue(Item.Bread) * 1.15f, "o pão raro sustenta mais");
+            Assert.AreEqual(2, AllRecords(em, Item.Bread));
+            // A carroça vai e volta.
             Entity cart = Hearth.Village.Carts.Make(em, new int3(40, Floor, 28));
             Assert.IsTrue(Trade.TakeFromStock(em, Item.MilitiaSpear, 3));
             Hearth.Village.Carts.Put(em, cart, Item.MilitiaSpear, 3);
-            Hearth.Village.Carts.Unload(em, cart, new int3(40, Floor, 28));
+            Hearth.Village.Carts.Unload(em, cart, new int3(20, Floor, 24));
+            for (int i = 0; i < 1500 && hall.InStock(Item.MilitiaSpear) < 3; i++) { hall.Rest(carpenter); hall.Rest(eater); hall.Tick(); }
+            Assert.AreEqual(3, hall.InStock(Item.MilitiaSpear), "guardadas outra vez");
+            // Um orc rouba da pilha e morre: larga o saque com as peças. Outro rouba e some do mapa com elas.
+            for (int turn = 0; turn < 2; turn++)
+            {
+                Entity orc = raids.Spawn(new int3(20, Floor, 22), RaiderKind.Raider);
+                for (int i = 0; i < 1200 && em.Exists(orc) && em.GetComponentData<Raider>(orc).LootCount == 0; i++) { hall.Rest(carpenter); hall.Rest(eater); hall.Tick(); raids.Update(); }
+                Assert.IsTrue(em.Exists(orc), "roubou antes de sumir");
+                Raider r = em.GetComponentData<Raider>(orc);
+                Assert.Greater(r.LootCount, 0);
+                Assert.Greater(Pieces.CountAll(em, Pieces.Orcs(em)), 0, "a peça foi com o saque");
+                if (turn == 0) r.Health = 0f; else r.State = RaiderState.Gone;
+                em.SetComponentData(orc, r);
+                for (int i = 0; i < 40 && em.Exists(orc); i++) { hall.Tick(); raids.Update(); }
+                Assert.IsFalse(em.Exists(orc));
+                Assert.AreEqual(0, Pieces.CountAll(em, Pieces.Orcs(em)), turn == 0 ? "caiu com o saque" : "sumiu com ele");
+                AssertNoHolderOverflows(em, Item.MilitiaSpear, "depois do roubo");
+                AssertNoHolderOverflows(em, Item.Bread, "depois do roubo");
+            }
+            // A barraca, o estrago e o fogo, no que sobrou e em mais um pouco.
+            Entity store = StallStore(hall, out Entity stall);
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(store), Item.Sling, 2);
+            Pieces.Add(em, village, Pieces.Made(Maker("Iara", Profession.Weaver), Item.Sling, CraftQuality.Rare));
+            Pieces.Add(em, village, Pieces.Made(Maker("Iara", Profession.Weaver), Item.Sling, CraftQuality.Common));
+            Assert.Greater(Travellers.Buy(em, store, out _), 0);
+            Assert.AreEqual(InPiles(em, Item.Sling), Pieces.Count(em, village, Item.Sling));
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(store), Item.Sling, 1);
+            Pieces.Add(em, village, Pieces.Made(Maker("Iara", Profession.Weaver), Item.Sling, CraftQuality.Common));
+            LavaFireSystem.BurnPart(em, stall, em.GetComponentData<MechanicalPart>(stall));
+            Assert.AreEqual(0, Pieces.Count(em, village, Item.Sling), "queimou com a barraca");
+            Spoilage.Day(em, 60f);
+            Assert.AreEqual(InPiles(em, Item.Bread), 0);
+            Assert.AreEqual(0, Pieces.Count(em, village, Item.Bread), "estragou tudo, com os registros");
+            int spears = AllRecords(em, Item.MilitiaSpear);
             int before = Pieces.Reconciled;
             // A virada do dia, com todos de pé.
             WorldTime t = em.GetComponentData<WorldTime>(Colony.Ensure(em));
             t.Seconds = (System.Math.Floor(t.Seconds / WorldTime.DayLength) + 1) * WorldTime.DayLength - 20f;
             em.SetComponentData(Colony.Ensure(em), t);
+            int today = t.Day;
             for (int i = 0; i < 200; i++) { hall.Rest(carpenter); hall.Rest(eater); hall.Tick(); }
-            Assert.Greater(em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day, 3, "passou a virada");
+            Assert.Greater(em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day, today, "passou a virada");
             Assert.AreEqual(before, Pieces.Reconciled, "a conferência do dia não apagou nada: ninguém depende dela");
-            Assert.AreEqual(3, AllRecords(em, Item.MilitiaSpear));
-            Assert.AreEqual(2, AllRecords(em, Item.Bread));
+            Assert.AreEqual(spears, AllRecords(em, Item.MilitiaSpear));
         }
     }
 }

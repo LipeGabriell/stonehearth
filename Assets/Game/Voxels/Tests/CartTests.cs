@@ -475,7 +475,7 @@ namespace Hearth.Voxels.Tests
         Entity Town(int3 at)
         {
             _towns ??= _w.World.CreateSystemManaged<TownSystem>();
-            Entity town = Em.CreateEntity(typeof(Town), typeof(OutpostRoad), typeof(TownResident));
+            Entity town = Em.CreateEntity(typeof(Town), typeof(OutpostRoad), typeof(TownResident), typeof(Piece));
             Em.SetComponentData(town, new Town { Name = "Vau Claro", Known = true, Location = at.xz, NextTrader = 1e9, NextDay = 1e9,
                 RequestItem = Item.Bread, RequestCount = 4, RequestUntil = 1e9, RequestReward = 20, VillageLots = -1 }); // sem casas novas no caminho
             return town;
@@ -555,6 +555,20 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(Trade.FulfilRequest(Em, town, out string why), why);
             Assert.AreEqual(1, Pieces.Count(Em, cart, Item.MilitiaSpear), "a lança rara foi na carroça (o estoque ficou sem lança)");
             Assert.AreEqual(0, Pieces.Count(Em, village, Item.MilitiaSpear));
+            // O farnel de verdade: com fome na estrada, o condutor come o pão épico que leva, e a qualidade vale.
+            for (int i = 0; i < 400 && !Em.HasComponent<Travelling>(driver); i++) { _w.Rested(driver); Tick(); }
+            Assert.IsTrue(Em.HasComponent<Travelling>(driver), "na estrada");
+            Em.SetComponentData(driver, new Lunch { Food = Item.Bread, Count = 1 });
+            Pieces.Add(Em, driver, Pieces.Made(cook, Item.Bread, CraftQuality.Epic));
+            VillagerNeeds hungry = Em.GetComponentData<VillagerNeeds>(driver);
+            hungry.Food = 0.05f;
+            hungry.Energy = 1f;
+            Em.SetComponentData(driver, hungry);
+            for (int i = 0; i < 400 && Em.GetComponentData<Lunch>(driver).Count > 0; i++) Tick();
+            Assert.AreEqual(0, Em.GetComponentData<Lunch>(driver).Count, "comeu na estrada");
+            Assert.AreEqual(math.min(1f, 0.05f + ItemCatalog.FoodValue(Item.Bread) * CraftQualities.Effect(CraftQuality.Epic)),
+                Em.GetComponentData<VillagerNeeds>(driver).Food, 0.03f, "o pão épico sustenta mais");
+            Assert.AreEqual(0, Pieces.Count(Em, driver, Item.Bread));
             for (int i = 0; i < 6000 && Em.GetComponentData<Town>(town).OnRoad; i++) { _w.Rested(driver); Tick(); }
             Assert.IsFalse(Em.GetComponentData<Town>(town).OnRoad, "entregue e de volta");
             Assert.AreEqual(1, Pieces.Count(Em, town, Item.MilitiaSpear), "a peça chegou à vizinha");

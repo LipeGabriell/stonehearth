@@ -193,9 +193,12 @@ namespace Hearth.Village
 
         public static void SetHome(EntityManager em, Entity villager, Entity settlement)
         {
+            Entity from = em.HasComponent<Home>(villager) ? em.GetComponentData<Home>(villager).Settlement : Entity.Null;
+            if (from == Entity.Null || !em.Exists(from)) from = Village(em);
             var home = new Home { Settlement = settlement };
             if (em.HasComponent<Home>(villager)) em.SetComponentData(villager, home);
             else em.AddComponentData(villager, home);
+            Pieces.Moved(em, villager, from); // Ofícios: a peça na mão muda de lugar com ele
         }
 
         public static ColonyStock Stock(EntityManager em, Entity settlement) =>
@@ -219,7 +222,7 @@ namespace Hearth.Village
         /// the world already has <see cref="StreamRules.MaxOutposts"/>.</summary>
         public static Entity Found(EntityManager em, int3 centre)
         {
-            Entity e = em.CreateEntity(typeof(Settlement), typeof(ColonyStock));
+            Entity e = em.CreateEntity(typeof(Settlement), typeof(ColonyStock), typeof(Piece));
             em.SetName(e, "Settlement");
             em.SetComponentData(e, new Settlement { Centre = centre, Radius = SettlementRules.OutpostRadius, Kind = SettlementKind.Outpost });
             if (StreamAnchors.Put(em, e, AnchorKind.Outpost, ColumnOf(centre, ColumnSize(em)))) return e;
@@ -268,7 +271,7 @@ namespace Hearth.Village
         /// <summary>A ruin back from a save: its area, no anchor.</summary>
         static Entity Ruin(EntityManager em, int3 centre, int radius)
         {
-            Entity e = em.CreateEntity(typeof(Settlement), typeof(ColonyStock));
+            Entity e = em.CreateEntity(typeof(Settlement), typeof(ColonyStock), typeof(Piece));
             em.SetName(e, "Ruin");
             em.SetComponentData(e, new Settlement { Centre = centre, Radius = radius, Kind = SettlementKind.Ruin });
             return e;
@@ -282,6 +285,7 @@ namespace Hearth.Village
                 || em.GetComponentData<Settlement>(settlement).Kind == SettlementKind.Village) return;
             if (em.GetComponentData<Settlement>(settlement).Kind is SettlementKind.Outpost or SettlementKind.Taken or SettlementKind.City)
                 StreamAnchors.Remove(em, settlement, AnchorKind.Outpost);
+            foreach (Piece p in Pieces.Of(em, settlement)) Pieces.Add(em, Village(em), p); // Ofícios: a área volta à vila com as peças
             em.DestroyEntity(settlement);
         }
 

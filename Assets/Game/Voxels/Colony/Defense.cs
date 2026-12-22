@@ -1728,6 +1728,7 @@ namespace Hearth.Village
                         ColonyLog.Post(em, $"{(em.HasComponent<NeighbourSoldier>(e) ? "Um soldado inimigo" : "Um orc")} fugiu com {r.LootCount} {ItemCatalog.Name(r.Loot).ToLowerInvariant()}.", MessageKind.Danger);
                     if (r.Carrying != Entity.Null && em.Exists(r.Carrying)) TakenToTheCamp(r.Carrying, now);
                     em.DestroyEntity(e);
+                    if (r.LootCount > 0) Pieces.OrcsGone(em); // Ofícios: a peça some com quem fugiu do mapa
                     continue;
                 }
                 em.SetComponentData(e, r);

@@ -460,7 +460,9 @@ namespace Hearth.Village
                 for (int i = 0; i < slots.Length && took < count; i++)
                 {
                     if (slots[i].Count <= 0 || !ItemCatalog.IsFood(slots[i].Item)) continue;
-                    took += StockpileOps.Withdraw(slots, slots[i].Item, count - took);
+                    Item food = slots[i].Item;
+                    took += StockpileOps.Withdraw(slots, food, count - took);
+                    Pieces.Trim(em, place, food); // Ofícios: comida pela guarnição, as piores antes
                 }
                 if (took >= count) break;
             }

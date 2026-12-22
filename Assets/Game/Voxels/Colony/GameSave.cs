@@ -1485,7 +1485,7 @@ namespace Hearth.Village
             }
             foreach (TownDto t in dto.towns)
             {
-                Entity e = em.CreateEntity(typeof(Town));
+                Entity e = em.CreateEntity(typeof(Town), typeof(Piece));
                 em.SetName(e, t.name);
                 var town = new Town
                 {

@@ -175,7 +175,7 @@ namespace Hearth.Village
         {
             int id = 1;
             foreach (Entity c in All(em)) id = math.max(id, em.GetComponentData<Cart>(c).Id + 1);
-            Entity e = em.CreateEntity(typeof(Cart), typeof(CartLoad));
+            Entity e = em.CreateEntity(typeof(Cart), typeof(CartLoad), typeof(Piece));
             em.SetName(e, "Carroça");
             em.SetComponentData(e, new Cart { Id = id, Cell = cell, Harness = harness });
             return e;
@@ -569,7 +569,7 @@ namespace Hearth.Village
             if (saved == null) return;
             foreach (CartSave dto in saved)
             {
-                Entity e = em.CreateEntity(typeof(Cart), typeof(CartLoad));
+                Entity e = em.CreateEntity(typeof(Cart), typeof(CartLoad), typeof(Piece));
                 em.SetName(e, "Carroça");
                 var c = new Cart
                 {

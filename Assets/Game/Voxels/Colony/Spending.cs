@@ -114,6 +114,10 @@ namespace Hearth.Village
                     amount -= take;
                 }
             }
+            // Ofícios: a comida da festa leva os registros que ficaram sem unidade, os piores antes.
+            foreach (Entity place in Settlements.Ordered(em))
+                foreach (Piece p in Pieces.Of(em, place))
+                    if (ItemCatalog.IsFood(p.Item)) Pieces.Trim(em, place, p.Item);
         }
 
         /// <summary>What a rare order costs: three times the item's worth.</summary>

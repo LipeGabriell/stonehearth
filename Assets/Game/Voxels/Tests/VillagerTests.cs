@@ -1992,6 +1992,26 @@ namespace Hearth.Voxels.Tests
 
             CheckSpeed(TaskKind.Mine, pickaxe, Professions.IronToolSpeed);
             CheckSpeed(TaskKind.Chop, pickaxe, 1f);
+            // Ofícios: a picareta de qualidade acelera a mina, e só ela (VALOR DE TESTE).
+            _em.SetComponentData(v, new VillagerTask { Kind = TaskKind.Mine });
+            float common = _villagers.WorkSpeedNow(v);
+            Pieces.Add(_em, v, Pieces.Made(villager, Item.IronPickaxe, CraftQuality.Epic));
+            Assert.AreEqual(common * CraftQualities.ToolEffect(CraftQuality.Epic), _villagers.WorkSpeedNow(v), 0.001f);
+            _em.SetComponentData(v, new VillagerTask { Kind = TaskKind.Chop });
+            Assert.AreEqual(common / Professions.IronToolSpeed, _villagers.WorkSpeedNow(v) , 0.001f, "cortando, a picareta não conta");
+            _em.GetBuffer<Piece>(v).Clear();
+            if (profession == Profession.Worker)
+            {
+                // Especialista e Mestre de quem não fabrica: +1 e +2 degraus do fator de trabalho.
+                Hearth.Village.Villager who = _em.GetComponentData<Hearth.Village.Villager>(v);
+                int xp = who.Experience;
+                float plain = _villagers.WorkSpeedNow(v);
+                who.Experience = TradeLevels.SpecialistAt; _em.SetComponentData(v, who);
+                Assert.AreEqual(plain * 1.1f, _villagers.WorkSpeedNow(v), 0.001f);
+                who.Experience = TradeLevels.MasterAt; _em.SetComponentData(v, who);
+                Assert.AreEqual(plain * 1.2f, _villagers.WorkSpeedNow(v), 0.001f);
+                who.Experience = xp; _em.SetComponentData(v, who);
+            }
 
             _em.SetComponentData(v, before);
             villager = _em.GetComponentData<Villager>(v);

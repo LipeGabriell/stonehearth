@@ -81,7 +81,7 @@ namespace Hearth.Village
         /// <summary>Equipamento e ferramenta (dura e muda de mão): guarda autoria mesmo comum.</summary>
         public static bool IsGear(Item item) => IsWeapon(item) || IsArmor(item) || IsTool(item);
 
-        public static bool IsWeapon(Item item) => item is Item.Sword or Item.BlackSword or Item.WoodenSword or Item.Bow
+        public static bool IsWeapon(Item item) => item is Item.Sword or Item.BlackSword or Item.StarBlade or Item.WoodenSword or Item.Bow
             or Item.Longbow or Item.Crossbow or Item.MilitiaSpear or Item.Sling or Item.Shield;
 
         public static bool IsArmor(Item item) => item is Item.Helmet or Item.Vest or Item.ScaleArmor or Item.ScaleVest
@@ -163,7 +163,9 @@ namespace Hearth.Village
     /// saem de um guardião para outro (carroça, carga do posto), vão primeiro as comuns: só os
     /// registros que sobram passam junto. Quem usa (come, bebe, veste, vende) pega a melhor.
     /// Uma vez por dia, registros sem unidade que os sustente saem (as piores primeiro).
-    /// Tudo fora de Burst e só em eventos: nada roda por quadro.
+    /// Tudo fora de Burst e só em eventos: nada roda por quadro. Todo guardião nasce com o buffer
+    /// (colônia, assentamento, carroça, posto, aldeão, vila vizinha, orcs): os eventos correm com
+    /// buffers de outros sistemas na mão, e uma mudança estrutural ali os invalidaria.
     /// </summary>
     public static class Pieces
     {
@@ -295,7 +297,7 @@ namespace Hearth.Village
             using (var people = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in people)
                 {
-                    if (Settlements.HomeOf(em, v) != holder) continue;
+                    if (HomeEvenAway(em, v) != holder) continue; // quem viaja leva na mão o que é do lugar dele
                     Carrying c = em.GetComponentData<Carrying>(v);
                     if (c.Item == item) n += c.Count;
                     if (em.HasComponent<CarriedPotion>(v))
@@ -305,6 +307,30 @@ namespace Hearth.Village
                     }
                 }
             return n;
+        }
+
+        /// <summary>O assentamento do aldeão mesmo em viagem (HomeOf é Null na estrada, e o que ele leva na mão sumiria da conta).</summary>
+        static Entity HomeEvenAway(EntityManager em, Entity v)
+        {
+            if (em.HasComponent<Home>(v))
+            {
+                Entity home = em.GetComponentData<Home>(v).Settlement;
+                if (home != Entity.Null && em.Exists(home) && em.HasComponent<Settlement>(home)) return home;
+            }
+            return Settlements.Village(em);
+        }
+
+        /// <summary>Uma unidade na mão foi gasta sem efeito de qualidade (oferenda, rito, adubo): o
+        /// registro que sobra sai com ela.</summary>
+        public static void Spent(EntityManager em, Entity v, Item item) => Trim(em, HomeEvenAway(em, v), item);
+
+        /// <summary>O aldeão mudou de assentamento: o que leva na mão passa a contar no novo.</summary>
+        public static void Moved(EntityManager em, Entity v, Entity from)
+        {
+            Entity to = HomeEvenAway(em, v);
+            if (from == to || !em.HasComponent<Carrying>(v)) return;
+            Carrying c = em.GetComponentData<Carrying>(v);
+            if (c.Count > 0) Pass(em, from, to, c.Item, c.Count);
         }
 
         /// <summary>O que um aldeão usa (arma, armadura, ferramenta do ofício, ferramenta de ferro).</summary>
@@ -323,7 +349,7 @@ namespace Hearth.Village
                 Equipment g = em.GetComponentData<Equipment>(v);
                 if (item == Item.Helmet && g.Helmet || item == Item.Vest && g.Vest || item == Item.ScaleArmor && g.Scales
                     || item == Item.ScaleVest && g.ScaleVest || item == Item.FurCoat && g.Coat || item == Item.SalamanderSuit && g.Suit
-                    || item == Item.Longbow && g.Longbow || item == Item.HerbMask && g.Mask) n++;
+                    || item == Item.Longbow && g.Longbow || item == Item.HerbMask && g.Mask || item == Item.StarBlade && g.StarBlade) n++;
             }
             // O farnel (a refeição levada para o trabalho ou para a viagem).
             if (em.HasComponent<Lunch>(v))
@@ -414,7 +440,7 @@ namespace Hearth.Village
         {
             using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<OrcLootPieces>()))
                 if (!q.IsEmpty) return q.GetSingletonEntity();
-            Entity e = em.CreateEntity(typeof(OrcLootPieces));
+            Entity e = em.CreateEntity(typeof(OrcLootPieces), typeof(Piece));
             em.SetName(e, "Peças com os orcs");
             return e;
         }
@@ -434,6 +460,13 @@ namespace Hearth.Village
 
         /// <summary>Um orc pegou n de um item de uma pilha (ou da carga): a peça vai com o saque.</summary>
         public static void Stolen(EntityManager em, Entity from, Item item, int n) => Pass(em, from, Orcs(em), item, n);
+
+        /// <summary>Orcs sumiram do mapa com o que levavam: as peças sem unidade vão com eles.</summary>
+        public static void OrcsGone(EntityManager em)
+        {
+            Entity orcs = Orcs(em);
+            foreach (Piece p in Of(em, orcs)) Trim(em, orcs, p.Item);
+        }
 
         /// <summary>O saque caiu no chão (orc ferido ou morto) ou foi recuperado (para as mãos de
         /// quem o leva para casa): até n peças voltam ao assentamento daquele lugar.</summary>
