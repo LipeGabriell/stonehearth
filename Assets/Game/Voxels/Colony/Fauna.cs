@@ -219,6 +219,7 @@ namespace Hearth.Village
             Lairs.Day(EntityManager, colony, SystemAPI.GetSingleton<WorldTime>().Seconds);
             Fauna.Day(EntityManager, colony, day);
             GuardWolves.Day(EntityManager, day);
+            Pets.Day(EntityManager, day); // EXTRA-3
         }
     }
 }

@@ -304,7 +304,7 @@ namespace Hearth.Village
             ThoughtKind.DragonSlain => DragonRules.SlayerThought,
             ThoughtKind.DragonFire => -10,
             ThoughtKind.HasACold => -4,
-            ThoughtKind.PlayedWithPet => 4,
+            ThoughtKind.PlayedWithPet => PetRules.PlayMood, // EXTRA-3 (a espécie pode trocar: Pets.Played)
             ThoughtKind.HasAFamily => 3,
             ThoughtKind.Mourning => -12,
             ThoughtKind.LovelySquare => 5,
@@ -407,7 +407,10 @@ namespace Hearth.Village
 
         public static void Add(EntityManager em, Entity v, ThoughtKind kind, double now)
         {
-            if (em.HasBuffer<Thought>(v)) Add(em.GetBuffer<Thought>(v), kind, now);
+            if (!em.HasBuffer<Thought>(v)) return;
+            // EXTRA-3: com o mascote no mesmo assentamento, o luto e o amigo morto duram menos.
+            if (kind == ThoughtKind.FamilyMourning || kind == ThoughtKind.LostAFriend) now -= Pets.MourningCut(em, v) * WorldTime.DayLength;
+            Add(em.GetBuffer<Thought>(v), kind, now);
         }
 
         /// <summary>A state thought on while its condition holds, gone when it does not.</summary>

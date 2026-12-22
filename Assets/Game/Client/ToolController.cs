@@ -1351,7 +1351,7 @@ namespace Hearth.Client
 
         static void Bar(Vector3 centre, Vector3 size) => Cubes.DrawFlat(Matrix4x4.TRS(centre, Quaternion.identity, size), OutlineColor);
 
-        /// <summary>A pen animal or a pet close to the ray (before the ground it hits).</summary>
+        /// <summary>A pen animal close to the ray (before the ground it hits). EXTRA-3: o mascote é bicho da fauna (Wildlife.Hover).</summary>
         Entity AnimalUnder(Ray ray)
         {
             EntityManager em = Em;
@@ -1368,9 +1368,6 @@ namespace Hearth.Client
             using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Animal)))
             using (var all = q.ToEntityArray(Unity.Collections.Allocator.Temp))
                 foreach (Entity a in all) Try(a, em.GetComponentData<Hearth.Village.Animal>(a).Position, 0.35f);
-            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Pet)))
-            using (var all = q.ToEntityArray(Unity.Collections.Allocator.Temp))
-                foreach (Entity a in all) Try(a, em.GetComponentData<Hearth.Village.Pet>(a).Position, 0.25f);
             return found;
         }
 

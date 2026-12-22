@@ -36,7 +36,7 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | Moradores, marcas e livro | Doentes; famílias; quarta marca; livro da vila |
 | Estoque | Aba Estoque por lugar |
 
-Escolhidas em 20/12 (a implementar): Emboscada B com a pilha de avisos, Mapa com grupos, Milícia B, Máquina de cerco, Luz, porta da ruína, zona de caça, lobo de guarda, moradores (doentes e por família), quarta marca, livro da vila, aba Estoque. Expedição: A ou B em aberto. Pranchas novas esperando reação: "Caminho por pontos" (mecânica nova pedida por ele) e "Avisos". Pedido à parte: rever a mecânica de animal de estimação.
+Escolhidas em 20/12 (a implementar): Emboscada B com a pilha de avisos, Mapa com grupos, Milícia B, Máquina de cerco, Luz, porta da ruína, zona de caça, lobo de guarda, moradores (doentes e por família), quarta marca, livro da vila, aba Estoque. Expedição: A ou B em aberto. Pranchas novas esperando reação: "Caminho por pontos" (mecânica nova pedida por ele) e "Avisos". Pedido à parte: rever a mecânica de animal de estimação (feito em 22/12: EXTRA-3).
 
 Também escolhidas em 20/12: Atacar A, Grupo fora A, Estandarte tomado B, Estandarte com os orcs A, Derrota A, Posto atacado (janela B + linha na pilha de avisos; posto tomado), Falta ponte, Frente de obra, Alquimia B. Regra para toda receita: ingrediente que falta em vermelho e parcial como "1/2". Em aberto: Carroça A ou B; Expedição A ou B.
 
@@ -276,6 +276,11 @@ Deixaram de ser provisórios: a lavoura (terra A do lote 7, seca quando pede ág
 | H4-4 criaturas | Fogo-fátuo, lagarto-do-brejo, sapo-boi (língua), aranha gigante (tecer, picar), afogado (levantar-se, afundar) | Cubos (`Client/SwampRenderSystem.cs`): lagarto baixo de quatro patas, sapo largo de olhos acesos, aranha de oito pernas, afogado cinza que sobe da água; um cubinho roxo sobre a criatura corrompida. Fogo-fátuo: um cubinho aceso girando sobre uma em cada quatro flores-do-brejo, à noite. Sem a língua nem a teia sendo tecida |
 | H4-4 bruxa | Retrato e modelo | Cubos na porta da palafita (corpo, cabeça, chapéu); sem retrato |
 | H4-4 efeitos | Miasma, brilho, esporos em cubinhos; fumaça do incenso | Esporos roxos subindo na mancha perto da câmera; fumaça de cubos sobre a luz com incenso; sem nuvem de Miasma |
+| EXTRA-3 espécies esperando arte | Raposa e gato-do-mato como mascote (modelo, andar, deitado, retrato e o bicho selvagem de que vêm: um `WildAnimalKind` novo cada) | As linhas já estão em `PetRules.Species`, desligadas (`On = false`); ligar = o modelo + o tipo selvagem + `On = true` |
+| EXTRA-3 lebre-das-neves | Modelo próprio da lebre-das-neves como mascote | O modelo do coelho (como a lebre selvagem do maciço, H4-3) |
+| EXTRA-3 pose de brincar | Aldeão agachado e o bicho pulando diante dele, sem atravessar | A pose de sentar no chão da fogueira (`Use.SitGround`), a 2 blocos do mascote parado; conferida em `AnimationClipTests` ("Brinca") |
+| EXTRA-3 mascote deitado | Coelho e lobo deitados ao lado da cama | O bicho parado (o pastar de sempre) ao lado do dono na cama |
+| EXTRA-3 ícones | Ícone do mascote na ficha (pixel art, quadrado), um por espécie | O ícone do coelho (`icons/coelho`) para todas, também para o lobo |
 
 ## Para olhar com calma
 

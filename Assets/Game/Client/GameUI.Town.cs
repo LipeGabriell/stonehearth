@@ -309,7 +309,6 @@ namespace Hearth.Client
                 foreach ((string label, CatchPolicy policy, string tip) in new[]
                 {
                     ("Soltar", CatchPolicy.Release, "O bicho é solto: ninguém se machuca."),
-                    ("Mascote", CatchPolicy.Pet, "Traz o coelho para quem ainda não tem mascote."),
                     ("Carne", CatchPolicy.Meat, "O bicho vira carne para a cozinha."),
                 })
                 {

@@ -137,6 +137,8 @@ namespace Hearth.Village
             if (TryTreatFever(v)) return;
             if (TryBringFood(v)) return;
             if (TryDrinkTea(v)) return;
+            // EXTRA-3: a ordem de adotar e a comida do mascote (qualquer adulto, aposentado também).
+            if (!em.HasComponent<Child>(v) && (TryAdoptPet(v) || (carried.Count == 0 && TryFeedPet(v)))) return;
             if (em.HasComponent<Child>(v))
             {
                 // A child eats, sleeps and plays: never work.
@@ -338,7 +340,7 @@ namespace Hearth.Village
             foreach (var e in all)
             {
                 var a = em.GetComponentData<WildAnimal>(e);
-                if (!a.Taming || a.Tamed || a.Health <= 0 || a.Kind != WildAnimalKind.Wolf) continue;
+                if (!a.Taming || a.Tamed || a.Health <= 0 || a.Kind != WildAnimalKind.Wolf || a.AdoptBy != 0) continue; // EXTRA-3: a adoção é de quem foi chamado
                 if (_objectUse.TryGetValue(e, out var owner) && em.Exists(owner) && owner != v) continue;
                 var cell = (int3)math.floor(a.Position);
                 if (Unreachable(cell)) continue;
@@ -351,6 +353,7 @@ namespace Hearth.Village
 
         void DoTame(Entity v, VillagerTask task)
         {
+            if (task.Block == AdoptTask) { DoAdopt(v, task); return; } // EXTRA-3: adotar um mascote (o mesmo caminho de domar)
             var em = EntityManager;
             var who = em.GetComponentData<Villager>(v);
             if (!em.HasComponent<WildAnimal>(task.Entity) || !WolfTraining.Qualified(who) ||
@@ -515,12 +518,14 @@ namespace Hearth.Village
         void DoTendWolf(Entity v, VillagerTask task)
         {
             EntityManager em = EntityManager;
-            if (!em.HasComponent<WildAnimal>(task.Entity) || !GuardWolves.IsGuard(em.GetComponentData<WildAnimal>(task.Entity))) { _objectUse.Remove(task.Entity); Finish(v); return; }
+            // EXTRA-3: a mesma tarefa leva a comida do mascote (Item a comida dele).
+            bool pet = em.HasComponent<WildAnimal>(task.Entity) && Pets.IsPet(em.GetComponentData<WildAnimal>(task.Entity));
+            if (!em.HasComponent<WildAnimal>(task.Entity) || !(pet || GuardWolves.IsGuard(em.GetComponentData<WildAnimal>(task.Entity)))) { _objectUse.Remove(task.Entity); Finish(v); return; }
             WildAnimal a = em.GetComponentData<WildAnimal>(task.Entity);
             if (task.Step < 2)
             {
                 if (!Fetch(v, ref task, task.Item, task.Count)) return;
-                Next(v, ref task, 2, task.Item == Item.Meat ? FaunaRules.GuardFeedSeconds : FaunaRules.GuardTreatSeconds);
+                Next(v, ref task, 2, task.Item != Item.Bandage ? FaunaRules.GuardFeedSeconds : FaunaRules.GuardTreatSeconds);
                 return;
             }
             Carrying held = Carried(v);
@@ -529,15 +534,16 @@ namespace Hearth.Village
             if (math.distancesq(em.GetComponentData<VillagerBody>(v).Position, a.Position) > 9f)
             {
                 if (Nav.Expansions > PathBudget) return;
-                if (++task.Index > 5 || !StartWalk(v, cell)) { _objectUse.Remove(task.Entity); Fail(v, cell, "lobo fora de alcance"); return; }
+                if (++task.Index > 5 || !StartWalk(v, cell)) { _objectUse.Remove(task.Entity); Fail(v, cell, pet ? "mascote fora de alcance" : "lobo fora de alcance"); return; }
                 task.Target = cell;
-                Begin(v, task, task.Item == Item.Meat ? "levando carne ao lobo" : "tratando o lobo");
+                Begin(v, task, pet ? "levando comida ao mascote" : task.Item == Item.Meat ? "levando carne ao lobo" : "tratando o lobo");
                 return;
             }
             if (!Work(v, ref task, cell)) return;
             SetCarried(v, held.Item, held.Count - task.Count);
             int keeper = em.GetComponentData<Villager>(v).Id;
-            if (task.Item == Item.Meat) GuardWolves.Fed(em, task.Entity, keeper, _time.Day);
+            if (pet) Pets.Fed(em, task.Entity, _time.Day);
+            else if (task.Item == Item.Meat) GuardWolves.Fed(em, task.Entity, keeper, _time.Day);
             else GuardWolves.Treated(em, task.Entity, keeper, _time.Day);
             _objectUse.Remove(task.Entity);
             Finish(v);
@@ -633,7 +639,7 @@ namespace Hearth.Village
             }
             if (target == Entity.Null) return false;
             _objectUse[target] = v;
-            Begin(v, new VillagerTask { Kind = TaskKind.Hunt, Entity = target, Timer = 0.8f }, "caçando");
+            Begin(v, new VillagerTask { Kind = TaskKind.Hunt, Entity = target, Timer = PetRules.HuntAimSeconds(Pets.HuntWolves(em, v)) }, "caçando");
             return true;
         }
 
@@ -647,7 +653,8 @@ namespace Hearth.Village
             float3 from = EntityManager.GetComponentData<VillagerBody>(v).Position + new float3(0, 1.5f, 0);
             float3 delta = a.Position + new float3(0, a.Kind == WildAnimalKind.Deer ? 1f : 0.4f, 0) - from;
             float d = math.length(delta);
-            if (d > Combat.BowReach) return false;
+            // EXTRA-3: cada lobo do caçador junto dele (até 3) alcança mais longe.
+            if (d > Combat.BowReach + PetRules.HuntReach(Pets.HuntWolves(EntityManager, v))) return false;
             for (float i = 0.25f; i < d; i += 0.25f)
             {
                 int3 cell = (int3)math.floor(from + delta * (i / d));
@@ -673,7 +680,7 @@ namespace Hearth.Village
                     Fail(v, cell, "presa fora de alcance");
                     return;
                 }
-                task.Timer = 0.8f;
+                task.Timer = PetRules.HuntAimSeconds(Pets.HuntWolves(em, v)); // EXTRA-3: mira mais curta com os lobos
                 task.Target = cell;
                 Begin(v, task, "seguindo a presa");
                 return;
@@ -681,6 +688,7 @@ namespace Hearth.Village
             if (!Work(v, ref task, cell)) return;
             a.Health = 0;
             a.Marked = false;
+            Pets.FedByKill(em, v, ref a, _time.Day); // EXTRA-3: os lobos do caçador comem da presa
             em.SetComponentData(task.Entity, a);
             GainExperience(v);
             Finish(v);
@@ -716,18 +724,8 @@ namespace Hearth.Village
             FaunaPopulation wild = Fauna.Get(em, _colony, region);
             if (wild.Rabbits == 0) return;
             GainExperience(v);
-            float3 at = em.GetComponentData<VillagerBody>(v).Position;
             switch (TrapperRules.Of(em))
             {
-                case CatchPolicy.Pet:
-                    if (Fauna.Take(em, _colony, region, deer: false) && Pets.GiveCaught(em, at) == Entity.Null)
-                    {
-                        // Everyone has a pet already: it goes back to the wild.
-                        FaunaPopulation back = Fauna.Get(em, _colony, region);
-                        back.Rabbits++;
-                        Fauna.Set(em, _colony, back);
-                    }
-                    break;
                 case CatchPolicy.Meat:
                     // Sparing the females, a snared doe is let go (EXTRA-1 E).
                     if (Hunting.Spares(Hunting.Area(em, _colony)) ? Fauna.TakeMale(em, _colony, region, deer: false) : Fauna.Take(em, _colony, region, deer: false))
@@ -1927,6 +1925,7 @@ namespace Hearth.Village
                     }
                 }
             }
+            if (TryPlayWithPet(v)) return true; // EXTRA-3: o dono, ou um filho dele, brinca com o mascote
             float roll = _random.NextFloat();
             if (roll < 0.45f)
             {
@@ -2034,6 +2033,7 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             switch (task.Index)
             {
+                case Leisure.PetPlay: DoPlayWithPet(v, task); return; // EXTRA-3
                 case Leisure.Campfire:
                 {
                     Face(v, task.Target);
@@ -2827,6 +2827,7 @@ namespace Hearth.Village
             if (!_urgentAid.IsEmpty && TryHelpUp(v, true)) return true;
             if (WorkRules.Allowed(who, _rules, WorkKind.Trade) && EntityManager.GetBuffer<QueuedCraft>(v).Length > 0 && TryCraft(v, true)) return true;
             if (WolfTraining.Qualified(who) && WorkRules.Allowed(who, _rules, WorkKind.Trade) && TryTame(v)) return true;
+            if (TryAdoptPet(v)) return true; // EXTRA-3
             if (!_urgentGoods.IsEmpty && WorkRules.Allowed(who, _rules, WorkKind.Haul) && TryHaul(v, true)) return true;
             if (WorkRules.Allowed(who, _rules, WorkKind.Build))
             {

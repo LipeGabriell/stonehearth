@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','mascote','tudo')]
     [string]$Grupo = 'construcao',
     [switch]$Listar
 )
@@ -30,6 +30,15 @@ $Cases = switch ($Grupo) {
         'DragonTests'
         'DragonTerritoryTests'
         'LavaPerformanceTests'
+    }
+    # EXTRA-3: a rodada curta do mascote (e o que ele toca: o lobo de guarda, a caça).
+    'mascote' {
+        'PetTests'
+        'PetPerformanceTests'
+        'HerdTests'
+        'VillagerTests.Wolf'
+        'VillagerTests.HuntNeeds'
+        'VillagerTests.Predators_'
     }
     # Arte aprovada: nada atravessa nada, e as capturas do lote integrado (specs/ARTE-controle.md).
     'arte' { 'AnimationClipTests'; 'ArteCapture' }
@@ -134,6 +143,8 @@ $Cases = switch ($Grupo) {
         'GovernmentTests'
         # H4-4: pântano corrompido (lama, passadiço, resina, mancha, marcos, Miasma, podridão, criaturas, bruxa, receitas, save).
         'SwampTests'
+        # EXTRA-3: o mascote (adotar, seguir, dormir, brincar, comer, perigo, herança, viagem, o lobo do Caçador, save).
+        'PetTests'
     }
     # Interface: a rodada curta do HUD B (estandartes, tecido, alertas) e do menu de Ofícios.
     'hud' {
@@ -173,6 +184,8 @@ $Cases = switch ($Grupo) {
         'LavaPerformanceTests'
         # H4-4: o quadro do pântano (criaturas) e a mancha posta em dia nas áreas carregadas.
         'SwampPerformanceTests'
+        # EXTRA-3: cem mascotes.
+        'PetPerformanceTests'
     }
 }
 $Tests = $Cases | ForEach-Object { if ($_) { "Hearth.Voxels.Tests.$_" } else { "Hearth.Voxels.Tests" } }

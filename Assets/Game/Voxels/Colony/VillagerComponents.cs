@@ -491,7 +491,8 @@ namespace Hearth.Village
     /// <summary>What villagers do with free time, instead of wandering about.</summary>
     public static class Leisure
     {
-        public const int Chat = 0, Campfire = 1, Stretch = 2, GiveFruit = 3, Music = 4;
+        /// <summary>EXTRA-3: PetPlay, brincar com o mascote (Entity o mascote).</summary>
+        public const int Chat = 0, Campfire = 1, Stretch = 2, GiveFruit = 3, Music = 4, PetPlay = 5;
         /// <summary>How near (cells) a villager must be to hear the bard.</summary>
         public const float MusicRadius = 8f;
         /// <summary>How near (cells) another idle villager must be to start a chat.</summary>

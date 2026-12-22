@@ -139,18 +139,20 @@ namespace Hearth.Client
                 return;
             }
             WildAnimal a = Em.GetComponentData<WildAnimal>(target);
+            if (a.Pet != 0 && a.Tamed) { PetWindow(target, a); return; } // EXTRA-3
             string name = a.Kind switch
             {
                 WildAnimalKind.Deer => "Cervo", WildAnimalKind.Rabbit => "Coelho",
                 WildAnimalKind.Bear => "Urso", WildAnimalKind.WhiteDeer => "Cervo-branco", WildAnimalKind.MossBoar => "Javali-de-musgo", _ => "Lobo"
             };
-            string state = a.Tamed ? "Domesticado" : a.Taming ? "Aguardando domesticação" : a.Marked ? "Abate solicitado" : a.State == WildAnimalState.Hunt ? "Caçando" :
+            string state = a.Tamed ? "Domesticado" : a.Taming && a.AdoptBy != 0 ? "Aguardando adoção" : a.Taming ? "Aguardando domesticação" : a.Marked ? "Abate solicitado" : a.State == WildAnimalState.Hunt ? "Caçando" :
                 a.State == WildAnimalState.Flee ? "Fugindo" : a.Moving ? "Andando" : a.Prey ? "Pastando" : "Descansando";
             // H4-5 (provisório): o cervo-branco e o javali-de-musgo usam o retrato do cervo e do urso.
             string portrait = a.Kind == WildAnimalKind.WhiteDeer ? "deer" : a.Kind == WildAnimalKind.MossBoar ? "bear" : a.Kind.ToString().ToLowerInvariant();
             ObjectIdentity(name, AnimalPortrait(portrait), state, !a.Prey && !a.Tamed);
             if (a.Prey) Add(Cozy.Txt(a.Female ? "Fêmea" : "Macho", 13f, Cozy.CremeSuave));
             else if (a.Cub) Add(Cozy.Txt("Ursa com filhote: ataca de mais longe.", 13f, Cozy.Telha));
+            WildAdoptRow(target, a); // EXTRA-3: o Adotar do bicho que pode ser mascote
             if (!a.Prey)
             {
                 Add(Cozy.Text($"Vida  {Mathf.CeilToInt(a.Health)}/{a.MaxHealth:0}", 14f, Cozy.Creme));
@@ -179,9 +181,10 @@ namespace Hearth.Client
                 else if (a.Kind == WildAnimalKind.Wolf)
                 {
                     bool ready = WolfTraining.Available(Em);
-                    var tame = Cozy.Button(a.Taming ? "Cancelar domesticação" : "Domesticar", () =>
+                    var tame = Cozy.Button(a.Taming ? (a.AdoptBy != 0 ? "Cancelar adoção" : "Cancelar domesticação") : "Domesticar", () =>
                     {
-                        WolfTraining.Request(Em, target, !a.Taming);
+                        if (a.AdoptBy != 0) Pets.CancelAdopt(Em, target);
+                        else WolfTraining.Request(Em, target, !a.Taming);
                         RenderWindow();
                     }, Cozy.Honey, 14f);
                     tame.SetEnabled(a.Taming || ready);
