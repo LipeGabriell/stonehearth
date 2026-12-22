@@ -120,3 +120,19 @@ Totais (linhas acima, cada linha pode juntar vários estados do mesmo painel): 6
 - A pilha de alertas recebe hoje só o cartão de perigo (o único aviso com pausa). Os avisos de
   `origin/feat/telas-defesa` (`GameUI.Avisos.cs`, "Avisos A") devem entrar via `Alertar`/`TirarAlerta`.
 - A janela de Ofícios (receitas, pedidos, qualidade) está com a outra frente; aqui só a moldura e as abas.
+
+## Comparação do lote 1 com as pranchas (capturas reais, 22/12)
+
+Bate com `hud` e `oficios-menu`: dez estandartes na ordem e nas cores das famílias, ícones de 72 px
+nítidos (Point), haste, contorno com ponta, orla e faixa do nome; o ativo sobe 10 px, contorno claro e
+faixa mel, um só por vez; resumo da vila à esquerda (bandeira, nome em mel, moradores, ânimo em %,
+moedas); relógio à direita com sol, dia, hora, estação e velocidade; o menu de tecido pendurado na vara,
+orla lateral, bainha clara e a ponta no centro do estandarte (testado: erro &lt; 2 px em 1280, 1600 e 1920);
+grade de ofícios em quatro colunas com "N aldeões" e "Sem profissional" apagado; "x de y disponíveis".
+
+Diverge (de propósito ou por limite): velocidades do jogo (❚❚ ½ 1× 2× 3×, não 4×); o resumo mostra
+também a comida; sob o relógio ficam a previsão, o corte da vista, a pilha de alertas e os itens fixados
+(e o botão "travando" à esquerda dele), que a prancha não tem; fontes Baloo 2 / Nunito no lugar de
+Georgia / Segoe UI; o degradê do tecido em seis faixas (luz em blocos); as bordas diagonais da ponta
+saem suavizadas pelo Painter2D; o FPS (F3) fica em cima ao centro; a ficha do aldeão agora rola dentro da
+janela (ela cabe entre o HUD e a barra, que fica acessível).
