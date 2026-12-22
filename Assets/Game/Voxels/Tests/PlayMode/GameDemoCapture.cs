@@ -744,8 +744,13 @@ namespace Hearth.Voxels.Tests
                 VisualElement tree = Canvas()[0];
                 Vector3 from = tree.resolvedStyle.translate;
                 Vector2 start = default; // on a tile well inside the canvas: the drag must not pick it
-                foreach (VisualElement tile in tree.Children())
-                    if (tile.pickingMode == PickingMode.Position && Canvas().worldBound.center.x - tile.worldBound.center.x is > 60f and < 300f) start = tile.worldBound.center;
+                // Os blocos só têm lugar depois do layout que segue o zoom: com a máquina carregada leva alguns quadros.
+                for (int wait = 0; wait < 30 && start == default; wait++)
+                {
+                    foreach (VisualElement tile in tree.Children())
+                        if (tile.pickingMode == PickingMode.Position && Canvas().worldBound.center.x - tile.worldBound.center.x is > 60f and < 300f) start = tile.worldBound.center;
+                    if (start == default) yield return null;
+                }
                 Pointer<PointerDownEvent>(EventType.MouseDown, start, default);
                 yield return null;
                 Pointer<PointerMoveEvent>(EventType.MouseDrag, start + new Vector2(60f, 0f), new Vector2(60f, 0f));
