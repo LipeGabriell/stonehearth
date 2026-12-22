@@ -282,6 +282,7 @@ namespace Hearth.Voxels.Tests
             f.Load(at, 16);
             int3 cell = f.Feet(at);
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(f.Em, PartKind.ContainmentMarker, cell, 0, out Entity marker, built: true, check: false));
+            f.SetHour(f.Day, 11f); // a regra do segundo roda de novo
             f.Tick(2);
             Assert.IsTrue(f.Em.HasComponent<ContainmentHold>(marker), "o marco guarda o raio de agora");
             Assert.AreEqual(40f, f.Em.GetComponentData<ContainmentHold>(marker).Radius);
@@ -395,6 +396,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 20 && !f.Em.HasComponent<SpiderPoison>(v); i++) f.Tick();
             Assert.IsTrue(f.Em.HasComponent<SpiderPoison>(v), "a picada envenena");
             float before = f.Em.GetComponentData<VillagerNeeds>(v).Health;
+            f.RunVillagers = true; // o veneno corre com o aldeão
             f.Tick(8);
             Assert.Less(f.Em.GetComponentData<VillagerNeeds>(v).Health, before, "perde vida com o veneno");
             Swamps.Antidote(f.Em, v, f.Now);
@@ -491,7 +493,9 @@ namespace Hearth.Voxels.Tests
             // Fungo tóxico não renasce mais: o colhido não volta, e o gerador não põe outro.
             int3 cell = new int3(col.x, top + 1, col.y);
             Swamps.Regrows(em).Add(new SwampRegrow { Cell = cell, Block = BlockIds.ToxicFungus, Back = f.Now });
+            f.SetHour(day + 3, 11f);
             f.Tick(3);
+            Assert.AreEqual(0, Swamps.Regrows(em).Length, "a volta foi olhada");
             Assert.AreNotEqual(BlockIds.ToxicFungus, f.Reader.Block(cell), "o fungo não volta");
             for (int dz = -20; dz <= 20; dz++)
             for (int dx = -20; dx <= 20; dx++)

@@ -162,6 +162,8 @@ $Cases = switch ($Grupo) {
         'CityLoadTests'
         # H4-6: a lava com o lago e o rio ativos.
         'LavaPerformanceTests'
+        # H4-4: o quadro do pântano (criaturas) e a mancha posta em dia nas áreas carregadas.
+        'SwampPerformanceTests'
     }
 }
 $Tests = $Cases | ForEach-Object { if ($_) { "Hearth.Voxels.Tests.$_" } else { "Hearth.Voxels.Tests" } }

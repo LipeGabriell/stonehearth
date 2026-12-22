@@ -415,7 +415,7 @@ namespace Hearth.Village
             {
                 int3 c = _sync.Dequeue();
                 _queued.Remove(c);
-                if (world.LoadedSubchunks.TryGetValue(c, out Entity e) && em.Exists(e)) Patch(em, world, config, c, e);
+                if (world.LoadedSubchunks.TryGetValue(c, out Entity e) && em.Exists(e)) { Patch(em, world, config, c, e); SyncedSubchunks++; }
             }
         }
 
