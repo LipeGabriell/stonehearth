@@ -238,6 +238,12 @@ namespace Hearth.Voxels.Tests
             foreach (var pose in poses)
                 if (em.GetComponentData<Villager>(pose.v).Profession == Profession.Knight)
                     em.AddComponentData(pose.v, new Equipment { Helmet = true, Vest = true });
+            {
+                // Lote 1 de arte: um miliciano com a lança B, em estocada (a lança passa 4 blocos à frente).
+                Entity spearman = ColonySetup.SpawnVillager(em, "Lanca", o, Profession.Worker, 33u);
+                em.SetComponentData(spearman, new Militiaman { Marked = true, Weapon = MilitiaWeapon.Spear });
+                poses.Add((spearman, o + new float3(36.5f, 0, 14.5f), math.PI / 2f, true, false, -1, Entity.Null));
+            }
             poses.Add((ColonySetup.SpawnVillager(em, "Carrega", o, Profession.Worker, 11u), o + new float3(20.5f, 0, 5.5f), 0f, false, false, (int)Item.Log, Entity.Null));
             poses.Add((ColonySetup.SpawnVillager(em, "Carrega2", o, Profession.Cook, 12u), o + new float3(23.5f, 0, 5.5f), 0f, false, false, (int)Item.Grain, Entity.Null));
             poses.Add((ColonySetup.SpawnVillager(em, "Dorme", o, Profession.Farmer, 13u), o + new float3(26.5f, 0, 5.5f), 0f, false, true, -1, Entity.Null));

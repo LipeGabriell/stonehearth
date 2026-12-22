@@ -479,9 +479,38 @@ def _profile(m, rows, colour, x0=0, x1=1):
         m.box(x0, y, z0, x1, y, z1, colour)
 
 
+def spear_study():
+    """A lança da milícia B (lâmina larga), aprovada no lote 1 (`Captures/Arte/lote1-vila.png`,
+    gerador `preview_lote1.spear(1)`), nas coordenadas do estudo: em pé ao longo de y, do pé (0)
+    à ponta (40), a lâmina larga em x -2..1, dois de espessura em z 0..1."""
+    m = Model("lanca")
+    b = m.box
+    b(-1, 0, 0, 0, 30, 1, "WOOD_DARK")                         # a haste
+    b(-1, 0, 0, 0, 1, 1, "IRON_DEEP")                          # a ponteira do pé
+    b(-1, 8, 0, 0, 14, 1, "STRAP_DARK")                        # a empunhadura
+    b(-1, 9, 0, 0, 10, 1, "LEATHER")
+    b(-1, 27, 0, 0, 29, 1, "BRONZE")                           # o anel de bronze
+    b(-1, 30, 0, 0, 33, 1, "IRON_DARK")                        # o alvado
+    b(-2, 30, 0, 1, 31, 1, "IRON_DEEP")
+    b(-2, 32, 0, 1, 37, 1, "IRON")                             # a lâmina larga
+    b(-1, 37, 0, 0, 40, 1, "IRON_LIGHT")                       # a ponta
+    b(-1, 32, 1, -1, 36, 1, "SILVER_ORE")                      # o fio da lâmina
+    return m
+
+
+SPEAR_GRIP = 9   # a altura da empunhadura no estudo (o couro, y 9..10): é onde a mão segura
+
+
 def tool(kind, metal=None):
     """Held at the grip (the pivot, inside the hand), pointing forward (+z)."""
     m = Model("tool_" + kind)
+    if kind == "spear":
+        # A lança do estudo deitada para a frente: a haste 2 x 2 em x 0..1, y 0..1 (o estudo
+        # andado +1 em x), a lâmina em x -1..2, o couro da empunhadura na mão (z 0..1); o pé
+        # fica 9 atrás da mão e a ponta 31 à frente. Golpe próprio: a estocada (VillagerModel).
+        m.v = {(x + 1, z, y - SPEAR_GRIP): c for (x, y, z), c in spear_study().v.items()}
+        m.set_pivot(0, 0, 0)
+        return m
     if kind == "axe":
         light, base, dark = metal or STONE_HEAD
         _handle(m, -3, 12)
@@ -660,7 +689,7 @@ def tool(kind, metal=None):
 
 OUTFITS = ["worker", "farmer", "carpenter", "cook", "miner", "woodcutter", "trader", "vest"]
 HATS = ["farmer", "miner", "woodcutter", "carpenter", "cook", "trader", "mayor"]
-TOOLS = ["axe", "pickaxe", "hoe", "saw", "ladle", "mallet", "rod", "crook", "snare", "sword", "bow", "spindle", "spatula", "smoker", "sling", "lute"]
+TOOLS = ["axe", "pickaxe", "hoe", "saw", "ladle", "mallet", "rod", "crook", "snare", "sword", "bow", "spindle", "spatula", "smoker", "sling", "lute", "spear"]
 
 
 def _carve(model, *solids):

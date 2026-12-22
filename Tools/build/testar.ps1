@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','eventos','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','eventos','tudo')]
     [string]$Grupo = 'construcao',
     [switch]$Listar
 )
@@ -33,7 +33,8 @@ $Cases = switch ($Grupo) {
     }
     # H4-7: os eventos mundiais (a rodada curta; o h2 inteiro os inclui).
     'eventos' { 'WorldEventTests'; 'WorldEventPerformanceTests'; 'GameSaveTests' }
-    'arte' { 'AnimationClipTests' }
+    # Arte aprovada: nada atravessa nada, e as capturas do lote integrado (specs/ARTE-controle.md).
+    'arte' { 'AnimationClipTests'; 'ArteCapture' }
     'medidas' { 'TravelMeasures'; 'CartMeasures' }
     'nevoa' { 'FogCapture' }
     # BASE-4: tamanhos e planta do mundo (lento: 30 sementes de cada tamanho).
@@ -138,6 +139,11 @@ $Cases = switch ($Grupo) {
         # H4-7: eventos mundiais (erupção, surto e semente, dragão errante, migração, meteoros, astrolábio, save em cada fase).
         'WorldEventTests'
     }
+    # Interface: a rodada curta do HUD B (estandartes, tecido, alertas) e do menu de Ofícios.
+    'hud' {
+        'GameDemoCapture.HudB'
+        'GameDemoCapture.TradesMenu'
+    }
     'interface' {
         'GameDemoCapture.BuildMenu'
         'GameDemoCapture.NeighborsMap'
@@ -152,6 +158,9 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.CampSheet'
         'GameDemoCapture.BannerLands'
         'GameDemoCapture.StuckPanel'
+        # Interface lote 1: HUD B e o menu de tecido (pranchas hud e oficios-menu).
+        'GameDemoCapture.HudB'
+        'GameDemoCapture.TradesMenu'
     }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'
@@ -184,7 +193,7 @@ foreach ($Folder in 'Assets','Packages','ProjectSettings') {
     robocopy (Join-Path $Repo $Folder) (Join-Path $Copy $Folder) /E /XJ /NFL /NDL /NJH /NJS /NP /XD _Recovery | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Erro ao copiar $Folder" }
 }
-$Mode = if ($Grupo -in 'interface','arte','nevoa') { 'PlayMode' } else { 'EditMode' }
+$Mode = if ($Grupo -in 'interface','hud','arte','nevoa') { 'PlayMode' } else { 'EditMode' }
 $Video = if ($Mode -eq 'PlayMode') { '-force-d3d11' } else { '-nographics' }
 $Result = Join-Path $Copy 'resultado.xml'
 $Log = Join-Path $Copy 'unity.log'
