@@ -145,26 +145,6 @@ namespace Hearth.Village
             else em.AddComponentData(colony, f);
         }
 
-        static bool s_warm;
-
-        /// <summary>
-        /// Compila de antemão (ao criar o sistema do dragão) o código da fúria e do sopro: sem isso,
-        /// a primeira vez que cada especial faz efeito o quadro leva de 10 a 20 ms a mais (o Mono
-        /// compilando). Uma vez por sessão.
-        /// </summary>
-        public static void Warm()
-        {
-            if (s_warm) return;
-            s_warm = true;
-            foreach (System.Type t in new[] { typeof(DragonFury), typeof(DragonSystem), typeof(Fire), typeof(Thoughts), typeof(Lives) })
-                foreach (System.Reflection.MethodInfo m in t.GetMethods(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
-                {
-                    if (m.IsAbstract || m.ContainsGenericParameters) continue;
-                    try { System.Runtime.CompilerServices.RuntimeHelpers.PrepareMethod(m.MethodHandle); }
-                    catch (System.Exception) { }
-                }
-        }
-
         /// <summary>Sem especial, sem recargas, sem áreas marcadas (o rastro aceso apaga no prazo dele).</summary>
         public static void Reset(EntityManager em)
         {
@@ -482,7 +462,7 @@ namespace Hearth.Village
                     {
                         var landing = em.GetBuffer<DragonMagmaMark>(colony).ToNativeArray(Allocator.Temp);
                         em.GetBuffer<DragonMagmaMark>(colony).Clear();
-                        foreach (DragonMagmaMark m in landing) Explode(em, m.Centre, m.Radius, now);
+                        Explode(em, landing, now);
                         landing.Dispose();
                     }
                     f.NextMagma = now + DragonFuryRules.MagmaCooldown;
@@ -565,22 +545,27 @@ namespace Hearth.Village
                 trail.Add(new DragonFireTrail { Cell = cell, Until = now + DragonFuryRules.TrailSeconds });
             }
             // As peças de madeira na linha.
-            using (var q = em.CreateEntityQuery(typeof(MechanicalPart)))
-            using (var parts = q.ToEntityArray(Allocator.Temp))
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<MechanicalPart>(), ComponentType.Exclude<BurningPart>()))
+            using (var entities = q.ToEntityArray(Allocator.Temp))
+            using (var parts = q.ToComponentDataArray<MechanicalPart>(Allocator.Temp))
             {
                 var cells = new NativeList<int3>(16, Allocator.Temp);
-                foreach (Entity e in parts)
+                var hits = new NativeList<Entity>(32, Allocator.Temp);
+                for (int i = 0; i < parts.Length; i++)
                 {
-                    MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
-                    if (!Fire.Wooden(p.Kind) || em.HasComponent<BurningPart>(e)) continue;
-                    if (math.distance(((float3)p.Anchor).xz, at.xz) > half + 6f) continue;
+                    MechanicalPart p = parts[i];
+                    // Longe da linha (ao longo ou de lado), nem olha as células.
+                    float2 rel = ((float3)p.Anchor).xz + 0.5f - at.xz;
+                    if (math.abs(math.dot(rel, along)) > half + Fire.PartReach * 1.5f || math.abs(math.dot(rel, side)) > Fire.PartReach * 1.5f || !Fire.Wooden(p.Kind)) continue;
                     cells.Clear();
                     PartCatalog.Footprint(p.Kind, p.Anchor, p.Orientation, cells);
                     bool hit = false;
-                    foreach (int3 c in cells)
-                        hit |= columns.Contains(c.xz) && c.y >= y0 - DragonFuryRules.TrailBurnBelow && c.y <= y0 + DragonFuryRules.TrailBurnAbove;
-                    if (hit) em.AddComponentData(e, new BurningPart { Until = now + LavaRules.BurnSeconds });
+                    for (int j = 0; j < cells.Length && !hit; j++)
+                        hit = cells[j].y >= y0 - DragonFuryRules.TrailBurnBelow && cells[j].y <= y0 + DragonFuryRules.TrailBurnAbove && columns.Contains(cells[j].xz);
+                    if (hit) hits.Add(entities[i]);
                 }
+                Fire.Burn(em, hits.AsArray(), now);
+                hits.Dispose();
                 cells.Dispose();
             }
             columns.Dispose();
@@ -596,18 +581,23 @@ namespace Hearth.Village
             }
         }
 
-        /// <summary>Uma explosão de magma: quem está na área ao relento perde 35%; a madeira em volta pega fogo.</summary>
-        public static void Explode(EntityManager em, float3 centre, float radius, double now)
+        /// <summary>As explosões de magma: quem está numa área ao relento perde 35% (em cada uma que o
+        /// pega); a madeira em volta pega fogo, com uma passada só pelas pessoas e pelas peças.</summary>
+        public static void Explode(EntityManager em, NativeArray<DragonMagmaMark> marks, double now)
         {
             VoxelReader w = VoxelReader.Create(em);
             People(em, s_people);
             foreach (Person p in s_people)
             {
-                if (!Within(p.Position, centre, radius, DragonFuryRules.HitHeight)) continue;
-                if (Nav.IsSheltered(ref w, em.GetComponentData<VillagerBody>(p.Entity).Feet)) continue;
-                Burn(em, p.Entity, DragonFuryRules.MagmaHurt, now, thought: true);
+                int hits = 0;
+                foreach (DragonMagmaMark m in marks) if (Within(p.Position, m.Centre, m.Radius, DragonFuryRules.HitHeight)) hits++;
+                if (hits == 0 || Nav.IsSheltered(ref w, em.GetComponentData<VillagerBody>(p.Entity).Feet)) continue;
+                Burn(em, p.Entity, DragonFuryRules.MagmaHurt * hits, now, thought: true);
             }
-            Fire.Ignite(em, (int3)math.floor(centre), DragonFuryRules.MagmaBurnRadius, now);
+            var centres = new NativeArray<int3>(marks.Length, Allocator.Temp);
+            for (int i = 0; i < marks.Length; i++) centres[i] = (int3)math.floor(marks[i].Centre);
+            Fire.Ignite(em, centres, DragonFuryRules.MagmaBurnRadius, now);
+            centres.Dispose();
         }
 
         /// <summary>

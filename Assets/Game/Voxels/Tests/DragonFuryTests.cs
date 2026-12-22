@@ -575,7 +575,8 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 40 && !DragonFury.Dreaded(em, guard, den.Now); i++) { den.Heal(guard); den.Tick(); }
             Assert.IsTrue(DragonFury.Dreaded(em, guard, den.Now), "intimidado");
             double until = DragonFury.DreadUntil(em, guard);
-            float far = 0f;
+            // Onde estava quando o rugido o pegou (ele anda enquanto o prazo dura; com muita Coragem, só 5 s).
+            float start = math.distance(em.GetComponentData<VillagerBody>(guard).Position.xz, lair.xz), far = 0f;
             bool backing = false;
             while (den.Now + Dt < until)
             {
@@ -585,7 +586,7 @@ namespace Hearth.Voxels.Tests
                 backing |= em.GetComponentData<VillagerStatus>(guard).Text.ToString().Contains("dragão");
             }
             Assert.IsTrue(backing, "recua do dragão (o estado diz)");
-            Assert.Greater(far, 10f, $"se afastou dele ({far:0.0} blocos; agora '{em.GetComponentData<VillagerStatus>(guard).Text}', {em.GetComponentData<VillagerTask>(guard).Kind}, em {em.GetComponentData<VillagerBody>(guard).Position}, caminho {em.GetComponentData<PathState>(guard).Active})");
+            Assert.Greater(far, start + 4f, $"se afastou dele (de {start:0.0} a {far:0.0} blocos; agora '{em.GetComponentData<VillagerStatus>(guard).Text}', {em.GetComponentData<VillagerTask>(guard).Kind}, em {em.GetComponentData<VillagerBody>(guard).Position}, caminho {em.GetComponentData<PathState>(guard).Active})");
             // Passado o prazo: não recua mais; posto de novo junto dele (uma ordem), bate.
             for (int i = 0; i < 4; i++) { den.Heal(guard); den.Tick(); }
             Assert.AreEqual(0.0, DragonFury.DreadUntil(em, guard), "a intimidação acabou");

@@ -382,7 +382,6 @@ namespace Hearth.Village
         protected override void OnCreate()
         {
             RequireForUpdate<WorldTime>();
-            DragonFury.Warm(); // a primeira fúria sem o tranco da compilação
         }
 
         protected override void OnUpdate()
@@ -711,17 +710,23 @@ namespace Hearth.Village
                     ignited++;
                 }
             columns.Dispose();
-            using (var q = em.CreateEntityQuery(typeof(MechanicalPart)))
-            using (var parts = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity e in parts)
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<MechanicalPart>(), ComponentType.Exclude<BurningPart>()))
+            using (var entities = q.ToEntityArray(Allocator.Temp))
+            using (var parts = q.ToComponentDataArray<MechanicalPart>(Allocator.Temp))
+            {
+                var hits = new NativeList<Entity>(32, Allocator.Temp);
+                for (int i = 0; i < parts.Length; i++)
                 {
-                    MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
-                    if (!Fire.Wooden(p.Kind) || em.HasComponent<BurningPart>(e) || !InStrip(centre, along, (float3)p.Anchor + 0.5f)) continue;
+                    MechanicalPart p = parts[i];
+                    if (!InStrip(centre, along, (float3)p.Anchor + 0.5f) || !Fire.Wooden(p.Kind)) continue;
                     // Balista sobre pedra, atrás de mureta de pedra, resiste.
                     if (p.Kind == PartKind.Ballista && Sheltered(ref w, p.Anchor)) continue;
-                    em.AddComponentData(e, new BurningPart { Until = now + LavaRules.BurnSeconds });
-                    ignited++;
+                    hits.Add(entities[i]);
                 }
+                Fire.Burn(em, hits.AsArray(), now);
+                ignited += hits.Length;
+                hits.Dispose();
+            }
             using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody)))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
