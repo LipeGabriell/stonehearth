@@ -295,7 +295,7 @@ namespace Hearth.Voxels.Tests
                 float3 feet = VillagerBody.Centre(spots[0]);
                 float3 d = (float3)facing + 0.5f - feet;
                 Entity drawer = ColonySetup.SpawnVillager(em, "Poco", o, Profession.Farmer, 34u);
-                poses.Add((drawer, feet, math.atan2(d.x, d.z), true, false, -1, Entity.Null));
+                poses.Add((drawer, feet, math.atan2(d.x, d.z), false, false, -1, Entity.Null)); // de pé no lugar de uso
                 tasks[drawer] = new VillagerTask { Kind = TaskKind.WaterField, Step = 1, Block = 1, Extra = o + wellAt, Timer = 9999f };
             }
             {
@@ -306,7 +306,7 @@ namespace Hearth.Voxels.Tests
                 float3 feet = VillagerBody.Centre(spots[0]);
                 float3 d = (float3)facing + 0.5f - feet;
                 Entity taker = ColonySetup.SpawnVillager(em, "Suporte", o, Profession.Worker, 35u);
-                poses.Add((taker, feet, math.atan2(d.x, d.z), true, false, -1, Entity.Null));
+                poses.Add((taker, feet, math.atan2(d.x, d.z), false, false, -1, Entity.Null)); // de pé no lugar de uso
                 tasks[taker] = new VillagerTask { Kind = TaskKind.Militia, Entity = rack, Target = em.GetComponentData<MechanicalPart>(rack).Anchor, Timer = 9999f };
             }
             foreach (var (piece, name, task, sleeping) in new[]
