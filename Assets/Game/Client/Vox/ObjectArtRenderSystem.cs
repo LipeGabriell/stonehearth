@@ -89,6 +89,23 @@ namespace Hearth.Client
         const string RackSpear = "furniture/weaponrack_spear";
         static readonly Vector3[] RackSpears = { new Vector3(-7, 4, 1), new Vector3(8, 4, 1), new Vector3(-2, 4, 1), new Vector3(3, 4, 1) };
 
+        /// <summary>
+        /// F-004 (22/12, PROVISÓRIO: arte a rever, PENDENCIAS): a funda guardada, pendurada na
+        /// travessa de cima do suporte, no encaixe de uma arma (os de fora primeiro), entre dois
+        /// ganchos. É o modelo do item (items/sling) virado com o comprimento para baixo e reduzido
+        /// para caber entre os ganchos (3 voxels livres) sem tocar a lança do encaixe ao lado.
+        /// Conferido voxel a voxel contra o suporte e as lanças em todas as combinações.
+        /// </summary>
+        const string RackSling = "items/sling";
+        const float SlingScale = 0.6f;
+        /// <summary>Em voxels do suporte, a partir do pé da lança do encaixe: um voxel para dentro
+        /// (o meio entre os ganchos), o alto a 16 (os ganchos), um à frente da travessa.</summary>
+        static readonly Vector3 SlingHang = new Vector3(-1.6f, 16f, 1f);
+
+        static Matrix4x4 SlingAt(int slot) =>
+            Matrix4x4.Translate((new Vector3(RackSpears[slot].x, 0f, 0f) + SlingHang) * VoxMesher.VoxelSize)
+            * Matrix4x4.Rotate(Quaternion.Euler(90f, 0f, 0f)) * Matrix4x4.Scale(Vector3.one * SlingScale);
+
         /// <summary>F-003 (22/12): o poço 07A é desenhado centrado no pivô; a peça ocupa 2 × 2 a
         /// partir da âncora, e o modelo vai para o meio desses quatro blocos.</summary>
         static readonly Vector3 WellShift = new Vector3(0.5f, 0f, 0.5f);
@@ -748,13 +765,19 @@ namespace Hearth.Client
                     for (int i = 0; i < piles; i++)
                         VoxArt.Draw("furniture/coins", at * Matrix4x4.Translate(new Vector3(-0.1f + (i - (piles - 1) * 0.5f) * 0.22f, 0.9f, -0.1f)));
                 }
-                if (part.Kind == PartKind.WeaponRack && VoxArt.Has(RackSpear))
+                if (part.Kind == PartKind.WeaponRack)
                 {
-                    // As lanças guardadas em pé, nos encaixes do suporte, na ordem do estudo (lote 1).
-                    // As fundas ainda não têm lugar desenhado no suporte.
-                    int spears = Mathf.Min(Hearth.Village.Militia.RackOf(em, e).Spears, RackSpears.Length);
-                    for (int i = 0; i < spears; i++)
-                        VoxArt.Draw(RackSpear, at * Matrix4x4.Translate(RackSpears[i] * VoxMesher.VoxelSize));
+                    // Até 4 armas no total, uma por encaixe (na ordem do estudo, lote 1: os de fora
+                    // primeiro). F-004: as fundas penduradas nos encaixes de fora primeiro; as lanças
+                    // em pé nos que sobram.
+                    Hearth.Village.WeaponRack held = Hearth.Village.Militia.RackOf(em, e);
+                    int slings = Mathf.Min(held.Slings, RackSpears.Length);
+                    int spears = Mathf.Min(held.Spears, RackSpears.Length - slings);
+                    if (VoxArt.Has(RackSling))
+                        for (int i = 0; i < slings; i++) VoxArt.Draw(RackSling, at * SlingAt(i));
+                    if (VoxArt.Has(RackSpear))
+                        for (int i = 0; i < spears; i++)
+                            VoxArt.Draw(RackSpear, at * Matrix4x4.Translate(RackSpears[slings + i] * VoxMesher.VoxelSize));
                 }
                 int seed = part.Anchor.x * 31 + part.Anchor.z * 17 + part.Anchor.y;
                 float top = mesh != null ? mesh.bounds.max.y : 1f;

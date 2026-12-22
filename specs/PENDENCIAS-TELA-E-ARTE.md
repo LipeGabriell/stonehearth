@@ -224,7 +224,7 @@ Deixaram de ser provisórios: a lavoura (terra A do lote 7, seca quando pede ág
 | H4-2 alquimia | Pose de trabalho na bancada, gesto de beber (3 s) | A pose de oficina de sempre; o gesto de comer |
 | H4-2 alquimia | Marca de quem está sob efeito | Dois cubinhos acesos da cor da poção subindo (`Client/AlchemyRenderSystem.cs`) |
 | H2-6 milícia | Ícone da lança de milícia | Ícone das espadas recolorido (a lança B na mão, a estocada e o item no chão entraram em 22/12) |
-| H2-6 milícia | Fundas guardadas no suporte | O suporte B (22/12) mostra só as lanças; as fundas guardadas não aparecem |
+| H2-6 milícia | Fundas guardadas no suporte (F-004, 22/12: penduradas, até 4, no lugar de arma como as lanças) | **Provisório, a rever**: o modelo do item (`items/sling`) virado com o comprimento para baixo, a 60% do tamanho, pendurado na travessa de cima entre dois ganchos, no encaixe de uma arma (os de fora primeiro; as lanças em pé nos que sobram). Sem arte nova; a 60% para caber entre os ganchos sem tocar a lança ao lado (`ObjectArtRenderSystem.SlingAt`) |
 | H2-6 expedição | Trouxa de viagem nas costas | Nada (a própria spec aceita) |
 | H4-5 floresta | Blocos: madeira e folha ancestrais, musgo, pedra de pé, flor-da-lua | Blocos lisos de três tons desenhados pelo terreno (cores em `BlockRegistry`); a flor-da-lua é um bloco claro inteiro, com um cubinho aceso em cima à noite |
 | H4-5 floresta | Árvore ancestral em três portes e a árvore-mãe, com raízes em arco | Gerada em blocos pela regra (`AncientGrove.BlockAt`): tronco, raízes em viga e pé, copa em camadas octogonais; sem modelo de voxel por cima; os três portes são a variação de tronco e altura |

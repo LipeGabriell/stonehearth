@@ -229,9 +229,9 @@ namespace Hearth.Voxels.Tests
             // F-003 (22/12): o poço 07A, que ocupa 2 x 2 (o modelo inteiro dentro dos seus blocos).
             int3 wellAt = new int3(-5, 0, 9);
             Entity well = Put(PartKind.Well, wellAt);
-            // F-003: o suporte de armas, 3 x 1 x 2, com lanças em pé.
+            // F-003: o suporte de armas, 3 x 1 x 2, com lanças em pé e (F-004) fundas penduradas.
             Entity rack = Put(PartKind.WeaponRack, new int3(-4, 0, 16));
-            Militia.SetRack(em, rack, new WeaponRack { Spears = 2 });
+            Militia.SetRack(em, rack, new WeaponRack { Spears = 2, Slings = 2 });
 
             // Villagers: one of each trade at work, two carrying, one asleep on the floor and one in
             // bed, one standing, a trader; one at each station where the game puts them to work (a
