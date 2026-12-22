@@ -107,9 +107,13 @@ namespace Hearth.Village
         public double Until;
     }
 
-    /// <summary>Intimidado pelo rugido até Until: não bate no dragão e se afasta dele.</summary>
-    public struct DragonDread : IComponentData
+    /// <summary>Um intimidado pelo rugido (pelo id do aldeão) até Until: não bate no dragão e se
+    /// afasta dele. Fica num buffer do colono, não no aldeão: pôr e tirar não muda a estrutura de
+    /// ninguém (sem pico no quadro do rugido nem no fim do prazo).</summary>
+    [InternalBufferCapacity(8)]
+    public struct DragonDread : IBufferElementData
     {
+        public int Id;
         public double Until;
     }
 
@@ -151,8 +155,30 @@ namespace Hearth.Village
 
         public static bool Preparing(EntityManager em) => Get(em).Special != DragonSpecial.None;
 
-        public static bool Dreaded(EntityManager em, Entity v, double now) =>
-            em.HasComponent<DragonDread>(v) && em.GetComponentData<DragonDread>(v).Until > now;
+        public static bool Dreaded(EntityManager em, Entity v, double now) => DreadUntil(em, v) > now;
+
+        /// <summary>Até quando está intimidado (0: não está).</summary>
+        public static double DreadUntil(EntityManager em, Entity v)
+        {
+            Entity colony = Colony.Ensure(em);
+            if (!em.HasBuffer<DragonDread>(colony) || !em.Exists(v) || !em.HasComponent<Villager>(v)) return 0;
+            DynamicBuffer<DragonDread> all = em.GetBuffer<DragonDread>(colony);
+            if (all.Length == 0) return 0;
+            int id = em.GetComponentData<Villager>(v).Id;
+            for (int i = 0; i < all.Length; i++) if (all[i].Id == id) return all[i].Until;
+            return 0;
+        }
+
+        /// <summary>Intimida até tal hora (o mais tarde dos dois, se já estava).</summary>
+        public static void Frighten(EntityManager em, Entity v, double until)
+        {
+            Entity colony = Colony.Ensure(em);
+            DynamicBuffer<DragonDread> all = em.HasBuffer<DragonDread>(colony) ? em.GetBuffer<DragonDread>(colony) : em.AddBuffer<DragonDread>(colony);
+            int id = em.GetComponentData<Villager>(v).Id;
+            for (int i = 0; i < all.Length; i++)
+                if (all[i].Id == id) { DragonDread d = all[i]; d.Until = math.max(d.Until, until); all[i] = d; return; }
+            all.Add(new DragonDread { Id = id, Until = until });
+        }
 
         /// <summary>O nome do especial para a ficha.</summary>
         public static string Name(DragonSpecial s) => s switch
@@ -189,13 +215,11 @@ namespace Hearth.Village
         public static void Upkeep(EntityManager em, float dt, double now)
         {
             Entity colony = Colony.Ensure(em);
-            using (var q = em.CreateEntityQuery(typeof(DragonDread)))
-                if (!q.IsEmpty)
-                {
-                    using var all = q.ToEntityArray(Allocator.Temp);
-                    foreach (Entity v in all)
-                        if (em.GetComponentData<DragonDread>(v).Until <= now) em.RemoveComponent<DragonDread>(v);
-                }
+            if (em.HasBuffer<DragonDread>(colony))
+            {
+                DynamicBuffer<DragonDread> dread = em.GetBuffer<DragonDread>(colony);
+                for (int i = dread.Length - 1; i >= 0; i--) if (dread[i].Until <= now) dread.RemoveAt(i);
+            }
             if (!em.HasBuffer<DragonFireTrail>(colony)) return;
             DynamicBuffer<DragonFireTrail> trail = em.GetBuffer<DragonFireTrail>(colony);
             for (int i = trail.Length - 1; i >= 0; i--) if (trail[i].Until <= now) trail.RemoveAt(i);
@@ -309,7 +333,7 @@ namespace Hearth.Village
             }
         }
 
-        static readonly List<Person> s_people = new List<Person>();
+        static readonly List<Person> s_people = new List<Person>(), s_near = new List<Person>();
 
         static bool Within(float3 a, float3 b, float reach, float height) =>
             math.distancesq(a.xz, b.xz) <= reach * reach && math.abs(a.y - b.y) <= height;
@@ -396,7 +420,8 @@ namespace Hearth.Village
             Entity colony = Colony.Ensure(em);
             DynamicBuffer<DragonMagmaMark> marks = em.HasBuffer<DragonMagmaMark>(colony) ? em.GetBuffer<DragonMagmaMark>(colony) : em.AddBuffer<DragonMagmaMark>(colony);
             marks.Clear();
-            var near = new List<Person>();
+            List<Person> near = s_near;
+            near.Clear();
             foreach (Person p in s_people)
                 if (math.distance(p.Position.xz, d.Target.xz) <= DragonFuryRules.MagmaReach) near.Add(p);
             float3 target = d.Target;
@@ -435,10 +460,10 @@ namespace Hearth.Village
                     Entity colony = Colony.Ensure(em);
                     if (em.HasBuffer<DragonMagmaMark>(colony))
                     {
-                        var landing = new List<DragonMagmaMark>();
-                        foreach (DragonMagmaMark m in em.GetBuffer<DragonMagmaMark>(colony)) landing.Add(m);
+                        var landing = em.GetBuffer<DragonMagmaMark>(colony).ToNativeArray(Allocator.Temp);
                         em.GetBuffer<DragonMagmaMark>(colony).Clear();
                         foreach (DragonMagmaMark m in landing) Explode(em, m.Centre, m.Radius, now);
+                        landing.Dispose();
                     }
                     f.NextMagma = now + DragonFuryRules.MagmaCooldown;
                     break;
@@ -474,8 +499,7 @@ namespace Hearth.Village
                 Villager who = em.GetComponentData<Villager>(p.Entity);
                 float secs = DragonFuryRules.DreadSeconds * (Lives.FightCourage(em, p.Entity, who) >= DragonFuryRules.BraveCourage ? DragonFuryRules.BraveShare : 1f);
                 double until = now + secs;
-                if (em.HasComponent<DragonDread>(p.Entity)) em.SetComponentData(p.Entity, new DragonDread { Until = math.max(until, em.GetComponentData<DragonDread>(p.Entity).Until) });
-                else em.AddComponentData(p.Entity, new DragonDread { Until = until });
+                Frighten(em, p.Entity, until);
                 Thoughts.Add(em, p.Entity, ThoughtKind.DragonRoar, now);
                 n++;
             }
@@ -704,10 +728,8 @@ namespace Hearth.Village
             if (em.HasBuffer<DragonFireTrail>(colony))
                 foreach (DragonFireTrail t in em.GetBuffer<DragonFireTrail>(colony))
                     save.trail.Add(new TrailDto { x = t.Cell.x, y = t.Cell.y, z = t.Cell.z, until = t.Until });
-            using (var q = em.CreateEntityQuery(typeof(DragonDread), typeof(Villager)))
-            using (var all = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity v in all)
-                    save.dread.Add(new DreadDto { id = em.GetComponentData<Villager>(v).Id, until = em.GetComponentData<DragonDread>(v).Until });
+            if (em.HasBuffer<DragonDread>(colony))
+                foreach (DragonDread r in em.GetBuffer<DragonDread>(colony)) save.dread.Add(new DreadDto { id = r.Id, until = r.Until });
             return save;
         }
 
@@ -728,13 +750,9 @@ namespace Hearth.Village
             DynamicBuffer<DragonFireTrail> trail = em.HasBuffer<DragonFireTrail>(colony) ? em.GetBuffer<DragonFireTrail>(colony) : em.AddBuffer<DragonFireTrail>(colony);
             trail.Clear();
             foreach (TrailDto t in save.trail) trail.Add(new DragonFireTrail { Cell = new int3(t.x, t.y, t.z), Until = t.until });
-            foreach (DreadDto r in save.dread)
-            {
-                Entity v = ColonyLog.Find(em, r.id);
-                if (v == Entity.Null || !em.Exists(v)) continue;
-                if (em.HasComponent<DragonDread>(v)) em.SetComponentData(v, new DragonDread { Until = r.until });
-                else em.AddComponentData(v, new DragonDread { Until = r.until });
-            }
+            DynamicBuffer<DragonDread> dread = em.HasBuffer<DragonDread>(colony) ? em.GetBuffer<DragonDread>(colony) : em.AddBuffer<DragonDread>(colony);
+            dread.Clear();
+            foreach (DreadDto r in save.dread) dread.Add(new DragonDread { Id = r.id, Until = r.until });
         }
     }
 }

@@ -536,9 +536,9 @@ namespace Hearth.Voxels.Tests
             den.Furious(DragonState.Grounded, new float3(30.5f, Floor, 24.5f));
             DragonFury.ForcedPick = DragonSpecial.Roar;
             DragonFuryState f = den.UntilPreparing(DragonSpecial.Roar);
-            for (int i = 0; i < 40 && !em.HasComponent<DragonDread>(guard); i++) { den.Heal(guard); den.Tick(); }
-            Assert.IsTrue(em.HasComponent<DragonDread>(guard), "intimidado");
-            double until = em.GetComponentData<DragonDread>(guard).Until;
+            for (int i = 0; i < 40 && !DragonFury.Dreaded(em, guard, den.Now); i++) { den.Heal(guard); den.Tick(); }
+            Assert.IsTrue(DragonFury.Dreaded(em, guard, den.Now), "intimidado");
+            double until = DragonFury.DreadUntil(em, guard);
             Villager who = em.GetComponentData<Villager>(guard);
             float expected = DragonFuryRules.DreadSeconds * (Lives.FightCourage(em, guard, who) >= DragonFuryRules.BraveCourage ? DragonFuryRules.BraveShare : 1f);
             Assert.AreEqual(f.Ends + expected, until, Dt + 1e-3, "pelo prazo da intimidação");
@@ -555,7 +555,7 @@ namespace Hearth.Voxels.Tests
             }
             Assert.AreEqual(health, den.D.Health, 1e-3f, "intimidado, não bate no dragão");
             for (int i = 0; i < 3; i++) { den.Heal(guard); den.Tick(); }
-            Assert.IsFalse(em.HasComponent<DragonDread>(guard), "a intimidação acabou no prazo");
+            Assert.AreEqual(0.0, DragonFury.DreadUntil(em, guard), "a intimidação acabou no prazo (saiu da lista)");
             for (int i = 0; i < 8; i++) { den.Heal(guard); den.Tick(); }
             Assert.Less(den.D.Health, health, "e ele volta a bater");
         }
@@ -572,9 +572,9 @@ namespace Hearth.Voxels.Tests
             den.Furious(DragonState.Grounded, lair);
             DragonFury.ForcedPick = DragonSpecial.Roar;
             den.UntilPreparing(DragonSpecial.Roar);
-            for (int i = 0; i < 40 && !em.HasComponent<DragonDread>(guard); i++) { den.Heal(guard); den.Tick(); }
-            Assert.IsTrue(em.HasComponent<DragonDread>(guard), "intimidado");
-            double until = em.GetComponentData<DragonDread>(guard).Until;
+            for (int i = 0; i < 40 && !DragonFury.Dreaded(em, guard, den.Now); i++) { den.Heal(guard); den.Tick(); }
+            Assert.IsTrue(DragonFury.Dreaded(em, guard, den.Now), "intimidado");
+            double until = DragonFury.DreadUntil(em, guard);
             float far = 0f;
             bool backing = false;
             while (den.Now + Dt < until)
@@ -588,7 +588,7 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(far, 10f, $"se afastou dele ({far:0.0} blocos)");
             // Passado o prazo: não recua mais; posto de novo junto dele (uma ordem), bate.
             for (int i = 0; i < 4; i++) { den.Heal(guard); den.Tick(); }
-            Assert.IsFalse(em.HasComponent<DragonDread>(guard), "a intimidação acabou");
+            Assert.AreEqual(0.0, DragonFury.DreadUntil(em, guard), "a intimidação acabou");
             float health = den.D.Health;
             bool hit = false;
             for (int i = 0; i < 40 && !hit; i++)
@@ -648,7 +648,7 @@ namespace Hearth.Voxels.Tests
             den.Furious(DragonState.Raiding, Town);
             // Um rastro aceso e um intimidado.
             DragonFury.DiveStrike(em, new float3(30.5f, Floor, 18.5f), new float2(1f, 0f), den.Now);
-            em.AddComponentData(guard, new DragonDread { Until = den.Now + 7.0 });
+            DragonFury.Frighten(em, guard, den.Now + 7.0);
             DragonFury.ForcedPick = DragonSpecial.Magma;
             den.UntilPreparing(DragonSpecial.Magma);
             den.Tick(4); // no meio do aviso
@@ -684,8 +684,8 @@ namespace Hearth.Voxels.Tests
             marks.Dispose();
             Assert.AreEqual(trail, after.Trail(), "o rastro aceso");
             Entity guard2 = ColonyLog.Find(after.Em, em.GetComponentData<Villager>(guard).Id);
-            Assert.IsTrue(after.Em.HasComponent<DragonDread>(guard2), "o intimidado");
-            Assert.AreEqual(em.GetComponentData<DragonDread>(guard).Until, after.Em.GetComponentData<DragonDread>(guard2).Until, 1e-6);
+            Assert.Greater(DragonFury.DreadUntil(after.Em, guard2), after.Now, "o intimidado");
+            Assert.AreEqual(DragonFury.DreadUntil(em, guard), DragonFury.DreadUntil(after.Em, guard2), 1e-6);
             // Continua de onde parou: o magma cai na hora marcada, em quem ficou.
             Assert.AreEqual(den.Now, after.Now, 1e-6, "o relógio");
             Entity a2 = ColonyLog.Find(after.Em, em.GetComponentData<Villager>(a).Id);
@@ -730,11 +730,12 @@ namespace Hearth.Voxels.Tests
             int specials = 0;
             DragonSpecial last = DragonSpecial.None;
             var clock = new System.Diagnostics.Stopwatch();
-            var top = new System.Collections.Generic.List<(double ms, int frame, string what)>();
+            var top = new System.Collections.Generic.List<(double ms, int frame, DragonSpecial was, DragonSpecial now)>(frames);
+            System.GC.Collect();
             for (int f = 0; f < frames; f++)
             {
                 // Ninguém cai (o custo é o da fúria com gente, não o de um campo vazio).
-                if (f % 30 == 0) foreach (Entity v in people) den.Heal(v);
+                foreach (Entity v in people) den.Heal(v);
                 DragonData d = den.D;
                 if (d.Passes >= DragonFuryRules.FuryPasses - 1) { d.Passes = 0; den.SetD(d); }
                 clock.Restart();
@@ -746,7 +747,7 @@ namespace Hearth.Voxels.Tests
                 {
                     total += ms;
                     worst = math.max(worst, ms);
-                    top.Add((ms, f, $"{last}->{s}"));
+                    top.Add((ms, f, last, s));
                 }
                 if (s != DragonSpecial.None && s != last) specials++;
                 last = s;
@@ -754,7 +755,7 @@ namespace Hearth.Voxels.Tests
             double average = total / (frames - 60);
             top.Sort((a, b) => b.ms.CompareTo(a.ms));
             var worstFrames = new System.Text.StringBuilder();
-            for (int i = 0; i < 5 && i < top.Count; i++) worstFrames.Append($" {top[i].ms:0.00} ms (quadro {top[i].frame}, {top[i].what});");
+            for (int i = 0; i < 5 && i < top.Count; i++) worstFrames.Append($" {top[i].ms:0.00} ms (quadro {top[i].frame}, {top[i].was}->{top[i].now});");
             UnityEngine.Debug.Log($"[Fúria] {people.Count} aldeões, {cells} células de rastro, {specials} especiais em {frames / 60} s: média {average:0.000} ms por quadro, pior quadro {worst:0.00} ms. Os piores:{worstFrames}");
             Assert.AreEqual(DragonState.Raiding, den.D.State, "o ataque continuou");
             Assert.Greater(specials, 3, "os especiais se sucederam");

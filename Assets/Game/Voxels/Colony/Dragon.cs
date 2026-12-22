@@ -696,20 +696,20 @@ namespace Hearth.Village
             float2 side = new float2(-along.y, along.x);
             int ignited = 0;
             int3 c = (int3)math.floor(centre);
-            var cells = new HashSet<int3>();
+            // As colunas da faixa uma vez cada (sem conjunto gerenciado: o quadro do sopro não aloca).
+            var columns = new NativeHashSet<int2>(128, Allocator.Temp);
             for (float u = -DragonRules.BreathLength / 2f; u <= DragonRules.BreathLength / 2f; u += 0.5f)
             for (float s = -DragonRules.BreathWidth / 2f; s <= DragonRules.BreathWidth / 2f; s += 0.5f)
-            {
-                float2 p = centre.xz + along * u + side * s;
-                int2 col = (int2)math.floor(p);
-                for (int y = -4; y <= 12; y++) cells.Add(new int3(col.x, c.y + y, col.y));
-            }
-            foreach (int3 cell in cells)
-            {
-                if (!Lava.Burns(w.Block(cell))) continue;
-                Lava.Request(em, new LavaRequest { Voxel = cell, Kind = LavaRequestKind.Ignite });
-                ignited++;
-            }
+                columns.Add((int2)math.floor(centre.xz + along * u + side * s));
+            foreach (int2 col in columns)
+                for (int y = -4; y <= 12; y++)
+                {
+                    var cell = new int3(col.x, c.y + y, col.y);
+                    if (!Lava.Burns(w.Block(cell))) continue;
+                    Lava.Request(em, new LavaRequest { Voxel = cell, Kind = LavaRequestKind.Ignite });
+                    ignited++;
+                }
+            columns.Dispose();
             using (var q = em.CreateEntityQuery(typeof(MechanicalPart)))
             using (var parts = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in parts)

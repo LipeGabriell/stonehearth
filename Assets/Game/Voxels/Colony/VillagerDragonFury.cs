@@ -13,10 +13,18 @@ namespace Hearth.Village
         void UpdateDragonShove(Entity v)
         {
             EntityManager em = EntityManager;
-            if (!em.HasComponent<DragonShoved>(v)) return;
+            if (em.HasComponent<DragonShoved>(v))
+            {
+                DropTask(v);
+                em.SetComponentData(v, new PathState());
+                em.RemoveComponent<DragonShoved>(v);
+            }
+            // O lutador intimidado larga o que fazia (a luta, o caminho) e decide de novo: recua.
+            if (!DragonFury.Dreaded(em, v, _now) || !Combat.Fighter(em, v)) return;
+            VillagerTask task = em.GetComponentData<VillagerTask>(v);
+            if (task.Kind == TaskKind.Defend && task.Entity == Entity.Null) return; // já recuando
             DropTask(v);
             em.SetComponentData(v, new PathState());
-            em.RemoveComponent<DragonShoved>(v);
         }
 
         /// <summary>Intimidado: vai para longe do dragão (a até 18 dele) e fica lá de guarda.</summary>
