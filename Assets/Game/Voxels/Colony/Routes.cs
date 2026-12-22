@@ -29,6 +29,8 @@ namespace Hearth.Village
         /// <summary>Os pontos da volta de um grupo que chegou (ataque, socorro, ajuda) valem para quem
         /// volta até tantos dias depois da chegada. PROVISÓRIO: a spec não dá o prazo.</summary>
         public const double ReturnKeepDays = 2.0;
+        /// <summary>A viagem é "de volta" quando acaba a até tantos blocos de onde o grupo tinha saído.</summary>
+        public const float ReturnReach = 64f;
     }
 
     /// <summary>Um ponto de passagem de um grupo em viagem (EXTRA-2), na ordem: a célula (já com o chão
@@ -47,12 +49,18 @@ namespace Hearth.Village
         public int3 Cell;
     }
 
-    /// <summary>Os pontos da volta de quem chegou por um caminho (ataque, socorro, ajuda), já na ordem
+    /// <summary>A volta escolhida pelo jogador (Felipe, 22/12): com esta marca no grupo (ou na linha da
+    /// carroça), volta pela rota mais rápida que houver; sem ela, pelos mesmos pontos ao contrário.</summary>
+    public struct RouteFastReturn : IComponentData { }
+
+    /// <summary>Os pontos da volta de quem chegou por um caminho (ataque, socorro, ajuda, reforço), já na ordem
     /// inversa, até quando valem. Quem volta para a vila usa-os.</summary>
     [InternalBufferCapacity(0)]
     public struct TravelReturn : IBufferElementData
     {
         public int3 Cell;
+        /// <summary>De onde o grupo saiu: só uma viagem de volta para perto daqui usa os pontos.</summary>
+        public int3 Home;
         public double Until;
     }
 
@@ -95,11 +103,11 @@ namespace Hearth.Village
         /// (a ordem que o jogador deu: atacar, expedição, carroça, reforço...) passa por eles. Orcs e
         /// vizinhos nunca. Sem pontos, é a rota livre de sempre.
         /// </summary>
-        public static T With<T>(EntityManager em, IReadOnlyList<int3> points, Func<T> send)
+        public static T With<T>(EntityManager em, IReadOnlyList<int3> points, Func<T> send, bool fastReturn = false)
         {
             TravelSystem travel = em.World.GetExistingSystemManaged<TravelSystem>();
             if (travel == null || points == null || points.Count == 0) return send();
-            travel.Arm(points);
+            travel.Arm(points, fastReturn);
             try { return send(); }
             finally { travel.Arm(null); }
         }
@@ -212,13 +220,21 @@ namespace Hearth.Village
         // ------------------------------------------------------------------ linha fixa da carroça
 
         /// <summary>Regra 11: guarda o caminho na linha (um por linha); vale para toda viagem dela até apagar.</summary>
-        public static void Keep(EntityManager em, Entity line, IReadOnlyList<int3> points)
+        public static void Keep(EntityManager em, Entity line, IReadOnlyList<int3> points, bool fastReturn = false)
         {
             if (!em.Exists(line)) return;
+            FastReturn(em, line, fastReturn);
             DynamicBuffer<RouteSaved> saved = em.HasBuffer<RouteSaved>(line) ? em.GetBuffer<RouteSaved>(line) : em.AddBuffer<RouteSaved>(line);
             saved.Clear();
             if (points == null) return;
             for (int i = 0; i < points.Count && i < RouteRules.MaxPoints; i++) saved.Add(new RouteSaved { Cell = points[i] });
+        }
+
+        /// <summary>Marca a volta de um grupo ou de uma linha: a mais rápida (true) ou pelos mesmos pontos.</summary>
+        public static void FastReturn(EntityManager em, Entity e, bool fast)
+        {
+            if (fast && !em.HasComponent<RouteFastReturn>(e)) em.AddComponent<RouteFastReturn>(e);
+            else if (!fast && em.HasComponent<RouteFastReturn>(e)) em.RemoveComponent<RouteFastReturn>(e);
         }
 
         public static void Forget(EntityManager em, Entity line)
@@ -267,6 +283,7 @@ namespace Hearth.Village
             /// <summary>1 vila vizinha, 2 posto (pelo nome), como as carroças.</summary>
             public int kind;
             public string name;
+            public bool fast;
             public List<GameSave.V3> points = new List<GameSave.V3>();
         }
 
@@ -275,6 +292,7 @@ namespace Hearth.Village
         {
             public int villager;
             public double until;
+            public GameSave.V3 home;
             public List<GameSave.V3> points = new List<GameSave.V3>();
         }
 
@@ -296,7 +314,7 @@ namespace Hearth.Village
                     if (saved.Length == 0) continue;
                     TravelSystem.OwnerOf(em, e, out int kind, out string name);
                     if (kind == 0) continue;
-                    var line = new LineSave { kind = kind, name = name };
+                    var line = new LineSave { kind = kind, name = name, fast = em.HasComponent<RouteFastReturn>(e) };
                     foreach (RouteSaved s in saved) line.points.Add(new GameSave.V3(s.Cell));
                     dto.lines.Add(line);
                 }
@@ -306,7 +324,7 @@ namespace Hearth.Village
                 {
                     DynamicBuffer<TravelReturn> back = em.GetBuffer<TravelReturn>(v, true);
                     if (back.Length == 0) continue;
-                    var r = new ReturnSave { villager = em.GetComponentData<Villager>(v).Id, until = back[0].Until };
+                    var r = new ReturnSave { villager = em.GetComponentData<Villager>(v).Id, until = back[0].Until, home = new GameSave.V3(back[0].Home) };
                     foreach (TravelReturn p in back) r.points.Add(new GameSave.V3(p.Cell));
                     dto.returns.Add(r);
                 }
@@ -324,7 +342,7 @@ namespace Hearth.Village
                     if (owner == Entity.Null) continue;
                     var points = new List<int3>();
                     foreach (GameSave.V3 p in line.points) points.Add(p.I);
-                    Keep(em, owner, points);
+                    Keep(em, owner, points, line.fast);
                 }
             if (dto.returns != null)
                 foreach (ReturnSave r in dto.returns)
@@ -333,7 +351,7 @@ namespace Hearth.Village
                     if (v == Entity.Null || !em.Exists(v)) continue;
                     DynamicBuffer<TravelReturn> back = em.HasBuffer<TravelReturn>(v) ? em.GetBuffer<TravelReturn>(v) : em.AddBuffer<TravelReturn>(v);
                     back.Clear();
-                    foreach (GameSave.V3 p in r.points) back.Add(new TravelReturn { Cell = p.I, Until = r.until });
+                    foreach (GameSave.V3 p in r.points) back.Add(new TravelReturn { Cell = p.I, Home = r.home.I, Until = r.until });
                 }
         }
     }

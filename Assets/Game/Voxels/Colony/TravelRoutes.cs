@@ -17,6 +17,7 @@ namespace Hearth.Village
     {
         /// <summary>Os pontos da ordem que o jogador está dando (Routes.With), ou null.</summary>
         List<int3> _armed;
+        bool _armedFast;
         readonly List<int3> _via = new List<int3>();
         readonly List<int3> _rest = new List<int3>();
         /// <summary>O índice da rota onde o caminho foi achado cortado (int.MaxValue: não se sabe; tudo de novo).</summary>
@@ -28,7 +29,11 @@ namespace Hearth.Village
         int _viaFirst, _viaSplice = -1, _viaTarget = -1, _viaFailed, _viaFailedReason, _viaPoints;
 
         /// <summary>Routes.With: os grupos da vila criados até desarmar passam por estes pontos.</summary>
-        internal void Arm(IReadOnlyList<int3> points) => _armed = points == null ? null : new List<int3>(points);
+        internal void Arm(IReadOnlyList<int3> points, bool fastReturn = false)
+        {
+            _armed = points == null ? null : new List<int3>(points);
+            _armedFast = fastReturn;
+        }
 
         /// <summary>Os pontos mudaram (Routes.Change): o plano em curso não vale mais; Plans começa outro.</summary>
         internal void Replan(Entity g) => Drop(g);
@@ -41,27 +46,46 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             _via.Clear();
-            if (_armed != null && _armed.Count > 0) _via.AddRange(_armed);
+            bool fast = false;
+            if (_armed != null && _armed.Count > 0) { _via.AddRange(_armed); fast = _armedFast; }
             else if (owner != Entity.Null)
             {
                 // A linha vai e volta pelo mesmo caminho: na volta, os pontos ao contrário (o primeiro é o mais perto da saída).
                 Routes.Kept(em, owner, _via);
                 TravelGroup t = em.GetComponentData<TravelGroup>(group);
-                if (_via.Count > 1 && math.distancesq((float3)t.From, (float3)_via[_via.Count - 1]) < math.distancesq((float3)t.From, (float3)_via[0])) _via.Reverse();
+                if (_via.Count > 1 && math.distancesq((float3)t.From, (float3)_via[_via.Count - 1]) < math.distancesq((float3)t.From, (float3)_via[0]))
+                {
+                    if (em.HasComponent<RouteFastReturn>(owner)) return; // a volta mais rápida: a rota livre
+                    _via.Reverse();
+                }
+                fast = em.HasComponent<RouteFastReturn>(owner);
+                if (fast && _via.Count == 1)
+                {
+                    // Um ponto só não diz o sentido: é volta quando a viagem se aproxima do estandarte.
+                    Entity colony = Colony.Ensure(em);
+                    if (em.HasComponent<ColonyBanner>(colony))
+                    {
+                        float3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
+                        if (math.distancesq(banner, (float3)t.To) < math.distancesq(banner, (float3)t.From)) return;
+                    }
+                }
             }
-            if (_via.Count == 0 && errand == TravelErrand.Home)
+            if (_via.Count == 0 && owner == Entity.Null && errand is TravelErrand.Home or TravelErrand.None)
             {
                 double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+                int3 to = em.GetComponentData<TravelGroup>(group).To;
                 foreach (Entity m in members)
                 {
                     if (!em.Exists(m) || !em.HasBuffer<TravelReturn>(m)) continue;
                     DynamicBuffer<TravelReturn> back = em.GetBuffer<TravelReturn>(m);
-                    if (_via.Count == 0 && back.Length > 0 && back[0].Until >= now)
+                    if (_via.Count == 0 && back.Length > 0 && back[0].Until >= now
+                        && (errand == TravelErrand.Home || math.distance((float2)back[0].Home.xz, (float2)to.xz) <= RouteRules.ReturnReach))
                         foreach (TravelReturn r in back) _via.Add(r.Cell);
                 }
                 foreach (Entity m in members) if (em.Exists(m) && em.HasBuffer<TravelReturn>(m)) em.GetBuffer<TravelReturn>(m).Clear();
             }
             if (_via.Count == 0) return;
+            Routes.FastReturn(em, group, fast);
             DynamicBuffer<TravelVia> via = em.AddBuffer<TravelVia>(group);
             for (int i = 0; i < _via.Count && i < RouteRules.MaxPoints; i++) via.Add(new TravelVia { Cell = _via[i], Index = -1 });
         }
@@ -169,7 +193,7 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             DynamicBuffer<TravelStep> road = em.GetBuffer<TravelStep>(g);
             tail = math.clamp(tail, 0, road.Length - 1);
-            bool via = em.HasBuffer<TravelVia>(g) && em.GetBuffer<TravelVia>(g).Length > 0;
+            bool via = (em.HasBuffer<TravelVia>(g) && em.GetBuffer<TravelVia>(g).Length > 0) || em.HasComponent<RouteFastReturn>(g);
             int splice = _viaSplice;
             if (splice >= 0 && (splice >= road.Length || !_plan[_plan.Count - 1].Equals(road[splice].Cell)))
             {
@@ -197,6 +221,7 @@ namespace Hearth.Village
         void ViaTurned(Entity g, int lead)
         {
             EntityManager em = EntityManager;
+            Routes.FastReturn(em, g, false);
             if (!em.HasBuffer<TravelVia>(g)) return;
             DynamicBuffer<TravelVia> via = em.GetBuffer<TravelVia>(g);
             var back = new List<TravelVia>();
@@ -206,12 +231,32 @@ namespace Hearth.Village
             foreach (TravelVia v in back) via.Add(v);
         }
 
-        /// <summary>Regra 12: quem chegou por pontos a um ataque, socorro ou ajuda volta pelos mesmos, ao contrário.</summary>
+        /// <summary>
+        /// O recado cumprido no destino: meia-volta, e na volta escolhida como a mais rápida a rota livre
+        /// até em casa é planejada dali (o grupo espera por ela; sem rota livre, volta por onde veio).
+        /// </summary>
+        void TurnHome(Entity g, ref TravelGroup t, string destination, in VoxelWorldConfig config)
+        {
+            bool fast = EntityManager.HasComponent<RouteFastReturn>(g) && EntityManager.HasBuffer<TravelVia>(g);
+            TurnBack(g, ref t, destination, config); // tira a marca: chamado de volta, vem por onde foi
+            if (!fast) return;
+            Routes.FastReturn(EntityManager, g, true);
+            EntityManager.GetBuffer<TravelVia>(g).Clear();
+            t.Replanning = true;
+        }
+
+        /// <summary>Regra 12: quem chegou por pontos a um ataque, socorro, ajuda ou reforço volta pelos mesmos, ao contrário.</summary>
         void KeepReturn(Entity g, in TravelGroup t, List<Entity> walkers)
         {
             EntityManager em = EntityManager;
-            if (t.Homeward || t.Faction != TravelFaction.Village || !(t.Errand is TravelErrand.Assault or TravelErrand.Rescue or TravelErrand.Help)) return;
+            if (t.Homeward || t.Faction != TravelFaction.Village || !(t.Errand is TravelErrand.Assault or TravelErrand.Rescue or TravelErrand.Help or TravelErrand.None)) return;
+            if (em.HasComponent<TravelCart>(g) || em.HasComponent<RouteFastReturn>(g)) return; // a carroça tem a linha; a volta mais rápida é a livre
             if (!em.HasBuffer<TravelVia>(g) || em.GetBuffer<TravelVia>(g).Length == 0) return;
+            // Quem chega em casa não volta mais: nada a guardar.
+            Entity colony = Colony.Ensure(em);
+            if (em.HasComponent<ColonyBanner>(colony)
+                && math.distance((float2)em.GetComponentData<ColonyBanner>(colony).Cell.xz, (float2)t.To.xz) <= RouteRules.ReturnReach
+                && math.distance((float2)t.From.xz, (float2)t.To.xz) > RouteRules.ReturnReach) return;
             _via.Clear();
             foreach (TravelVia v in em.GetBuffer<TravelVia>(g)) _via.Add(v.Cell);
             _via.Reverse();
@@ -221,7 +266,7 @@ namespace Hearth.Village
                 if (!em.Exists(m) || !em.HasComponent<Villager>(m)) continue;
                 DynamicBuffer<TravelReturn> back = em.HasBuffer<TravelReturn>(m) ? em.GetBuffer<TravelReturn>(m) : em.AddBuffer<TravelReturn>(m);
                 back.Clear();
-                foreach (int3 c in _via) back.Add(new TravelReturn { Cell = c, Until = until });
+                foreach (int3 c in _via) back.Add(new TravelReturn { Cell = c, Home = t.From, Until = until });
             }
         }
 

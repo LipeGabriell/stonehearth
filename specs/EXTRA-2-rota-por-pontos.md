@@ -8,7 +8,7 @@ Origem: comentário do Felipe no mockup de 20/12 ("talvez inclusive poder seleci
 
 1. **Quem usa:** todo grupo da vila mandado pelo jogador: carroça, expedição, grupo de ataque, reforço, retomada, ajuda, emissário e enviado, ronda. Orcs e vizinhos nunca.
 2. **Linha fixa da carroça:** o caminho fica guardado na linha.
-3. **Volta:** pelos mesmos pontos, ao contrário.
+3. **Volta:** o jogador **escolhe**, vendo as horas de cada uma: pelos mesmos pontos ao contrário (o padrão) ou pela rota mais rápida que houver (decisão nova de 22/12).
 4. **Mudar na estrada:** pode; a rota é planejada de novo a partir de onde o grupo está.
 5. **Ponto inalcançável:** o grupo não parte e a tela oferece "Usar o caminho livre", com o motivo visível (qual trecho e por quê).
 6. **Milícia:** a milícia convocada entra na ronda de hoje. A ronda longe da vila não entra.
@@ -148,7 +148,8 @@ Diverge ou foi lido assim:
 
 - **Corte (regra 14, aceite 8):** a rota nova vai do último da fila até o **primeiro ponto depois do corte** (passando pelos que faltam antes dele); do ponto em diante tudo fica igual.
 - **Mudar na estrada (aceite 9):** a rota nova sai da célula do último da fila; quem está na frente volta pela própria fila até lá, para ninguém saltar.
-- **Volta (regra 12):** ataque e socorro voltam em grupo novo, que recebe os pontos ao contrário (valem por 2 dias, `ReturnKeepDays`, número provisório). Quem foi em **ajuda** a uma emboscada volta andando como hoje, sem grupo: os pontos só valem se a volta virar viagem.
+- **Volta (regra 12):** ataque, socorro, ajuda e reforço voltam em grupo novo, que recebe os pontos ao contrário (valem por 2 dias, `ReturnKeepDays`, e só para voltar a até 64 blocos de onde saiu, `ReturnReach`: números provisórios).
+- **Volta mais rápida** (escolhida na ficha, guardada na linha e no save): cumprido o recado, o grupo planeja a rota livre dali até em casa e espera por ela; sem rota livre (ou com escada que pede mais tora do que levam), volta por onde veio. As horas da ficha são as da ida (a volta é tratada como igual). "Chamar de volta" continua a meia-volta de sempre.
 - **Toras (regra 8):** contadas no job. Antes a conta corria no quadro, em toda viagem.
 - **Construir:** leva ao lugar e abre a ferramenta de ponte ou rampa; o custo aparece ao marcar, não na ficha.
 - **Partir:** a ficha conclui o caminho e volta à tela que manda o grupo; o botão de partir é o dela, e uma recusa diz o trecho.

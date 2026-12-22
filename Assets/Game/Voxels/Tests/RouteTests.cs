@@ -393,6 +393,35 @@ namespace Hearth.Voxels.Tests
             }
         }
 
+        /// <summary>A escolha da volta (Felipe, 22/12): a entrega de carroça com a volta mais rápida vai pelos
+        /// pontos e volta pela rota livre; sem a escolha, volta pelos mesmos pontos.</summary>
+        [Test]
+        public void TheReturnChosenFastest_ComesHomeByTheFreeRoute([Values(false, true)] bool fast)
+        {
+            using var r = new RouteWorld("Rota · volta");
+            r.W.Village();
+            Entity c = r.W.Villager(r.W.Along(140), Profession.Worker, 71);
+            var points = new List<int3> { r.Detour(170), r.Detour(270) };
+            Entity group = Entity.Null;
+            string why = null;
+            Assert.IsTrue(Routes.With(r.Em, points, () =>
+                Hearth.Village.Travel.Send(r.Em, new List<Entity> { c }, r.W.Along(290), TravelFaction.Village, "a expedição", TravelErrand.Expedition, out group, out why), fast), why);
+            Assert.AreEqual(fast, r.Em.HasComponent<RouteFastReturn>(group));
+            GameSave.ColonyDto dto = JsonUtility.FromJson<GameSave.ColonyDto>(JsonUtility.ToJson(GameSave.Capture(r.Em)));
+            Assert.AreEqual(fast, dto.travel[0].fastReturn, "the choice is saved");
+            for (int i = 0; i < 3000 && r.Em.Exists(group) && !r.Em.GetComponentData<TravelGroup>(group).Homeward; i++) { r.W.Rested(c); r.W.Tick(); }
+            Assert.IsTrue(r.Em.Exists(group) && r.Em.GetComponentData<TravelGroup>(group).Homeward, "turned for home at the destination");
+            float3 at = r.Em.GetComponentData<VillagerBody>(c).Position;
+            for (int i = 0; i < 6; i++) { r.W.Rested(c); r.W.Tick(); }
+            Assert.LessOrEqual(math.distance(at.xz, r.Em.GetComponentData<VillagerBody>(c).Position.xz), 6 * (VillagerRules.WalkSpeed * TravelWorld.Dt) + math.SQRT2, "nobody jumps");
+            TravelGroup t = r.Em.GetComponentData<TravelGroup>(group);
+            Assert.IsFalse(t.Replanning || t.Blocked);
+            List<int3> home = RouteOf(r.Em, group);
+            Assert.AreEqual(r.W.Along(140), t.To, "home, where it left from");
+            Assert.AreEqual(!fast, home.Contains(points[0]) && home.Contains(points[1]), fast ? "not by the points" : "by the same points");
+            if (fast) Assert.Less(home.Count, 200, "the straight road: 150 blocks, not the way round");
+        }
+
         // O aceite 7 (a volta do ataque pelos mesmos pontos) está em RouteAssaultTests (o salão do ataque).
 
         // ------------------------------------------------------------------ 8, 9, 10

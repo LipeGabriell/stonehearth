@@ -447,6 +447,7 @@ namespace Hearth.Village
             /// <summary>EXTRA-2: os pontos de passagem e o índice da rota de cada um (-1: ainda não planejado).</summary>
             public List<GameSave.V3> via = new List<GameSave.V3>();
             public List<int> viaIndex = new List<int>();
+            public bool fastReturn;
         }
 
         /// <summary>Every travelling group. Orcs are referred to by their place among the raiders as the save lists them.</summary>
@@ -475,6 +476,7 @@ namespace Hearth.Village
                 foreach (TravelStep s in em.GetBuffer<TravelStep>(g)) dto.route.Add(new GameSave.V3(s.Cell));
                 if (em.HasBuffer<TravelVia>(g))
                     foreach (TravelVia v in em.GetBuffer<TravelVia>(g)) { dto.via.Add(new GameSave.V3(v.Cell)); dto.viaIndex.Add(v.Index); }
+                dto.fastReturn = em.HasComponent<RouteFastReturn>(g);
                 if (em.HasComponent<TravelTent>(g))
                 {
                     TravelTent tent = em.GetComponentData<TravelTent>(g);
@@ -555,6 +557,7 @@ namespace Hearth.Village
                     for (int i = 0; i < dto.via.Count; i++)
                         via.Add(new TravelVia { Cell = dto.via[i].I, Index = dto.viaIndex != null && i < dto.viaIndex.Count ? dto.viaIndex[i] : -1 });
                 }
+                if (dto.fastReturn) em.AddComponent<RouteFastReturn>(g);
                 if (dto.tentLogs >= 0) em.AddComponentData(g, new TravelTent { Logs = dto.tentLogs, Pitched = dto.tentPitched, FireUntil = dto.tentFire });
                 Entity cart = Carts.ById(em, dto.cart);
                 if (cart != Entity.Null)
@@ -1077,10 +1080,19 @@ namespace Hearth.Village
             t.Replanning = false;
             DynamicBuffer<TravelStep> road = em.GetBuffer<TravelStep>(g);
             int3 from = road[math.clamp(tail, 0, road.Length - 1)].Cell;
+            // EXTRA-2: a volta mais rápida, pedida ao cumprir o recado. Sem rota livre (ou com escada que
+            // pede mais tora do que levam), segue por onde veio, com a rota que já tem.
+            bool home = t.Homeward && em.HasComponent<RouteFastReturn>(g);
+            if (home && (!found || planLogs > WoodCarried(g)))
+            {
+                em.RemoveComponent<RouteFastReturn>(g);
+                return null;
+            }
             if (found && _plan.Count > 0 && _plan[0].Equals(from))
             {
                 // EXTRA-2: num corte com pontos, a rota nova vai só até o próximo ponto e o resto fica.
                 if (!Spliced(g, ref t, tail)) return null;
+                if (home) em.RemoveComponent<RouteFastReturn>(g);
                 road = em.GetBuffer<TravelStep>(g);
                 t.Blocked = false;
                 t.NoWood = false;
@@ -1454,7 +1466,7 @@ namespace Hearth.Village
                 if (t.Errand == TravelErrand.Expedition && !t.Homeward)
                 {
                     // H2-6: a expedição explora meio dia no destino, na estrada, e volta.
-                    if (Journeys.Explore(em, g, now)) TurnBack(g, ref t, "a vila", config);
+                    if (Journeys.Explore(em, g, now)) TurnHome(g, ref t, "a vila", config);
                     em.SetComponentData(g, t);
                     Place(g, t);
                     return;

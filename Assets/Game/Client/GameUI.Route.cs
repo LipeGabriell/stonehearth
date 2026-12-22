@@ -38,6 +38,9 @@ namespace Hearth.Client
 
         /// <summary>Os caminhos concluídos para as ordens ainda não dadas, por chave ("ataque", "ajuda"...).</summary>
         readonly Dictionary<string, List<int3>> _wayDrafts = new Dictionary<string, List<int3>>();
+        /// <summary>As ordens (por chave) com a volta mais rápida escolhida em vez da volta pelos mesmos pontos.</summary>
+        readonly HashSet<string> _wayFast = new HashSet<string>();
+        bool _wayBackFast;
         WayOrder _way;
         readonly List<int3> _wayPoints = new List<int3>();
         VisualElement _wayLayer, _wayMap, _wayLine;
@@ -56,7 +59,7 @@ namespace Hearth.Client
         IReadOnlyList<int3> WayDraft(string key) => _wayDrafts.TryGetValue(key, out List<int3> l) && l.Count > 0 ? l : null;
 
         /// <summary>Dá a ordem com o caminho concluído para ela (sem caminho, a rota livre).</summary>
-        T WithWay<T>(string key, System.Func<T> send) => Routes.With(Em, WayDraft(key), send);
+        T WithWay<T>(string key, System.Func<T> send) => Routes.With(Em, WayDraft(key), send, _wayFast.Contains(key));
 
         /// <summary>O botão "Traçar caminho" das telas que mandam um grupo; com caminho, quantos pontos e o "Usar o caminho livre".</summary>
         VisualElement WayButton(string key, string title, int3 from, int3 to, bool cart, System.Action after, Entity line = default, Entity group = default, string label = "Traçar caminho")
@@ -106,6 +109,8 @@ namespace Hearth.Client
                 foreach (TravelVia v in Em.GetBuffer<TravelVia>(order.Group)) if (v.Index < 0 || v.Index > tail) _wayPoints.Add(v.Cell);
             }
             else if (WayDraft(order.Key) != null) _wayPoints.AddRange(WayDraft(order.Key));
+            Entity marked = order.Line != Entity.Null ? order.Line : order.Group;
+            _wayBackFast = marked != Entity.Null ? Em.Exists(marked) && Em.HasComponent<RouteFastReturn>(marked) : _wayFast.Contains(order.Key);
             _wayMove = -1;
             _wayMoving = false;
             PickTool(Tool.TravelRoute);
@@ -130,12 +135,18 @@ namespace Hearth.Client
             WayOrder order = _way;
             if (keep)
             {
-                if (order.Line != Entity.Null) Routes.Keep(Em, order.Line, _wayPoints);
+                if (order.Line != Entity.Null) Routes.Keep(Em, order.Line, _wayPoints, _wayBackFast && _wayPoints.Count > 0);
                 else if (order.Group != Entity.Null)
                 {
-                    if (!Routes.Change(Em, order.Group, _wayPoints, out string why) && ToolController.Instance != null) ToolController.Instance.Message = "Não deu: " + why + ".";
+                    if (!Routes.Change(Em, order.Group, _wayPoints, out string why)) { if (ToolController.Instance != null) ToolController.Instance.Message = "Não deu: " + why + "."; }
+                    else Routes.FastReturn(Em, order.Group, _wayBackFast && _wayPoints.Count > 0);
                 }
-                else if (_wayPoints.Count > 0) _wayDrafts[order.Key] = new List<int3>(_wayPoints);
+                else if (_wayPoints.Count > 0)
+                {
+                    _wayDrafts[order.Key] = new List<int3>(_wayPoints);
+                    if (_wayBackFast) _wayFast.Add(order.Key);
+                    else _wayFast.Remove(order.Key);
+                }
                 else _wayDrafts.Remove(order.Key);
             }
             _way = null;
@@ -572,6 +583,19 @@ namespace Hearth.Client
                     _wayBody.Add(card);
                     break;
                 }
+
+            // A volta: pelos mesmos pontos ou a mais rápida que houver, com as horas de cada uma.
+            if (!_wayWaiting && n > 0 && _waySeen.Failed == 0 && _waySeen.FreeFound)
+            {
+                Label back = Cozy.RotuloGrupo("Volta");
+                back.style.marginTop = 10;
+                back.style.marginBottom = 4;
+                _wayBody.Add(back);
+                VisualElement choice = Cozy.Seletor(new[] { $"Mesmos pontos · {Routes.Hours(_waySeen.Seconds)}", $"Mais rápida · {Routes.Hours(_waySeen.FreeSeconds)}" },
+                    _wayBackFast ? 1 : 0, i => { _wayBackFast = i == 1; BuildWaySheet(); });
+                choice.name = "caminho-volta";
+                _wayBody.Add(choice);
+            }
 
             // Editar os pontos.
             var edit = Cozy.Row(4);

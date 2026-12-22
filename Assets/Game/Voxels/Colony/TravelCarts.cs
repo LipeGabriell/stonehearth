@@ -321,7 +321,7 @@ namespace Hearth.Village
             if (t.Errand == TravelErrand.Deliver)
             {
                 Trade.Delivered(em, tc.Owner, tc.Cart, em.GetBuffer<TravelStep>(g));
-                TurnBack(g, ref t, "a vila", config);
+                TurnHome(g, ref t, "a vila", config);
                 return true;
             }
             if (t.Errand == TravelErrand.Works)
@@ -333,7 +333,7 @@ namespace Hearth.Village
             {
                 // H3-3: o tributo chega à beira do acampamento: a comida fica, o grupo volta.
                 StanceActions.TributeArrived(em, tc.Cart);
-                TurnBack(g, ref t, "a vila", config);
+                TurnHome(g, ref t, "a vila", config);
                 return true;
             }
             return false;
