@@ -1162,6 +1162,35 @@ namespace Hearth.Voxels.Tests
             Debug.Log($"[Medida2] resumo {size} {seed}: {found} de {places} com rota a pé; busca mais longa {worstSearch:0} ms");
         }
 
+        /// <summary>
+        /// F-001 (22/12): sem escalar, de quantos dos lugares onde o acampamento pode nascer (24 em
+        /// volta do berço, a 74 blocos) o bando chega à vila a pé, chega só perto (WallReach) ou não
+        /// se reúne, nos dois relevos do menu.
+        /// </summary>
+        [Test, Timeout(3600000)]
+        public void Measure_OrcReach([Values(TerrainStyles.Highlands, TerrainStyles.Natural)] byte style, [Values(12345u, 7u, 2024u, 99u)] uint seed)
+        {
+            VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor(seed, WorldSize.Small);
+            config.TerrainStyle = style;
+            using var w = new TravelWorld("TravelMeasures.OrcReach", road: false, config: config);
+            Assert.IsTrue(WorldPlan.TryFind(w.Context.Map.Plan, PlaceKind.Cradle, out PlanPlace cradle), "a cradle");
+            int2 middle = (int2)math.round(cradle.Centre);
+            int3 home = Stand(w, middle, middle + new int2(64, 0));
+            var route = new List<int3>();
+            int whole = 0, near = 0, none = 0, wet = 0;
+            for (int i = 0; i < 24; i++)
+            {
+                float a = i * 2f * math.PI / 24f;
+                int2 at = home.xz + (int2)math.round(new float2(math.cos(a), math.sin(a)) * 74f);
+                if (TerrainGenerator.Column(at.x, at.y, w.Context).HasWater) { wet++; continue; }
+                int3 camp = w.Travel.GroundAt(w.Feet(at), out int3 ground) ? ground : w.Feet(at);
+                if (w.Travel.RouteLater(w.Em.CreateEntity(), camp, home, route) == RouteAnswer.Found) whole++;
+                else if (w.Travel.RouteLater(w.Em.CreateEntity(), camp, home, route, nearWithin: CampRules.WallReach) == RouteAnswer.Found) near++;
+                else none++;
+            }
+            Debug.Log($"[MedidaOrc] {TerrainStyles.Name(style)} semente {seed}: chega {whole}, só perto {near}, não se reúne {none}, água {wet}");
+        }
+
         /// <summary>Ground to stand on at a spot, or the nearest towards another (every 8 blocks).</summary>
         internal static int3 Stand(TravelWorld w, int2 at, int2 towards)
         {

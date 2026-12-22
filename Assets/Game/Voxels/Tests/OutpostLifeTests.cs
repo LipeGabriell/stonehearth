@@ -521,7 +521,6 @@ namespace Hearth.Voxels.Tests
             Outposts.SetTool(Em, post, Item.Axe, false);
             Pile(AtPost(-3, 2), new int2(2, 1), (Item.Stone, 10), (Item.Log, 6));
             Tick(2);
-            int stone = VillageStock.Get(Item.Stone), logs = VillageStock.Get(Item.Log);
             Outposts.Abandon(Em, post);
             for (int i = 0; i < 3000 && !(Get(post).Leftovers == RuinChoice.Asked && Get(post).CartRetired); i++) { FeedAll(); Tick(); }
             Assert.AreEqual(RuinChoice.Asked, Get(post).Leftovers, "a decisão espera: " + State(post, people));
@@ -543,6 +542,10 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(RuinChoice.Ignore, Get(post).Leftovers);
             Assert.IsTrue(Get(post).CartRetired, "ninguém foi");
             Assert.AreEqual(10, Outposts.RuinLeft(Em, post)[0].Count, "tudo lá");
+
+            // O estoque da vila depois de guardado o que estava no chão desde o começo.
+            for (int i = 0; i < 400; i++) { FeedAll(); Tick(); }
+            int stone = VillageStock.Get(Item.Stone), logs = VillageStock.Get(Item.Log);
 
             // Mudou de ideia: Buscar. Um morador da vila leva a carroça.
             Assert.IsNull(Outposts.FetchBlocked(Em, post));

@@ -115,7 +115,7 @@ namespace Hearth.Voxels.Tests
                 if (g != Entity.Null && Em.GetComponentData<RoadAmbush>(g).WaitSince > 0) break;
             }
             Assert.AreNotEqual(Entity.Null, g, "the road band left the camp");
-            Assert.Greater(Em.GetComponentData<RoadAmbush>(g).WaitSince, 0.0, "and waits at the stretch");
+            Assert.Greater(Em.GetComponentData<RoadAmbush>(g).WaitSince, 0.0, "and waits at the stretch: " + Describe());
             return g;
         }
 

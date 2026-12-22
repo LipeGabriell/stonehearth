@@ -264,13 +264,14 @@ namespace Hearth.Village
             // Em que trecho está: o que já foi achado termina na coluna de um dos pontos.
             int leg = 1;
             int3 from = default;
-            if (plan.Length > 0)
+            bool fresh = plan.Length == 0; // lido antes: achar o chão muda entidades e invalida o buffer
+            if (!fresh)
             {
                 from = plan[plan.Length - 1].Cell;
                 for (int i = 1; i < points.Count - 1; i++) if (((int2)math.floor(points[i])).Equals(from.xz)) leg = i + 1;
             }
             bool ground = travel.GroundAt(WorldEvents.Cell(em, points[leg]), out int3 to);
-            if (ground && plan.Length == 0) ground = travel.GroundAt(WorldEvents.Cell(em, points[0]), out from);
+            if (ground && fresh) ground = travel.GroundAt(WorldEvents.Cell(em, points[0]), out from);
             var route = new List<int3>();
             RouteAnswer answer = ground ? travel.RouteLater(m.Planner, from, to, route) : RouteAnswer.None;
             if (answer == RouteAnswer.Waiting) return false;
@@ -283,7 +284,7 @@ namespace Hearth.Village
                 Set(em, m);
                 return m.Tries >= WorldEventRules.ClanMostTries;
             }
-            for (int i = plan.Length == 0 ? 0 : 1; i < route.Count; i++) plan.Add(new ClanPlan { Cell = route[i] });
+            for (int i = fresh ? 0 : 1; i < route.Count; i++) plan.Add(new ClanPlan { Cell = route[i] });
             if (leg < points.Count - 1) return false;
             route.Clear();
             foreach (ClanPlan c in plan) route.Add(c.Cell);

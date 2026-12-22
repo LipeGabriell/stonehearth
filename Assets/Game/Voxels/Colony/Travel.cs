@@ -1557,7 +1557,10 @@ namespace Hearth.Village
         bool AtBoard(Entity member, int3 board)
         {
             float3 at = Travel.PositionOf(EntityManager, member);
-            bool Near(int3 cell) => math.distance(at.xz, VillagerBody.Centre(cell).xz) <= TravelRules.BoardReach
+            // Também pela célula em que está: um orc fora do meio da sua, na diagonal da entrada, já não
+            // tem para onde andar (GoTo chega às células em volta) e o grupo o esperaria para sempre.
+            float2 middle = math.floor(at.xz) + 0.5f;
+            bool Near(int3 cell) => math.min(math.distance(at.xz, VillagerBody.Centre(cell).xz), math.distance(middle, VillagerBody.Centre(cell).xz)) <= TravelRules.BoardReach
                 && math.abs(at.y - cell.y) <= CharacterScale.MaxClimb + 0.5f;
             return Near(board) || (_targets.TryGetValue(member, out var sent) && sent.Board.Equals(board) && Near(sent.Target));
         }
