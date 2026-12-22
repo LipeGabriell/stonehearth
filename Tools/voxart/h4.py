@@ -718,29 +718,34 @@ def guardiao():
 # ---------------------------------------------------------------------------- os modelos do jogo
 
 def _sem_choque(estudo, partes, pivo, angulos, eixo="z"):
-    """As células de `partes` (que o jogo gira em volta de `pivo`, pelos `angulos` em graus, no eixo
-    dado) que nunca caem dentro do resto do estudo: as que cairiam saem do pedaço que gira."""
+    """As células de `partes` (que o jogo gira em volta de `pivo` no eixo dado, entre o menor e o
+    maior dos `angulos`, em graus) que nunca se cruzam com o resto do estudo, nos dois sentidos que o
+    ClipProbe olha: o centro de uma célula que gira dentro de uma do resto, ou o de uma do resto dentro
+    de uma que gira. As que se cruzariam saem do pedaço que gira."""
     from math import radians, sin, cos
+    angulos = list(angulos)
+    passo = [a / 2 for a in range(2 * min(angulos), 2 * max(angulos) + 1)]
     resto = {p for p, q in estudo.parte.items() if q not in partes}
-    fica = set()
-    for p, q in estudo.parte.items():
-        if q not in partes:
-            continue
+    gira = {p for p, q in estudo.parte.items() if q in partes}
+    raio = max(sum((a - b) ** 2 for a, b in zip(p, pivo)) for p in gira) ** 0.5 + 2
+    perto = [p for p in resto if sum((a - b) ** 2 for a, b in zip(p, pivo)) <= raio * raio]
+
+    def roda(p, a):
         x, y, z = (p[0] - pivo[0], p[1] - pivo[1], p[2] - pivo[2])
-        ok = True
-        for a in angulos:
-            c, s = cos(radians(a)), sin(radians(a))
-            if eixo == "z":
-                r = (x * c - y * s, x * s + y * c, z)
-            else:
-                r = (x, y * c - z * s, y * s + z * c)
-            cel = tuple(int(round(v + o)) for v, o in zip(r, pivo))
-            if cel in resto:
-                ok = False
-                break
-        if ok:
-            fica.add(p)
-    return fica
+        c, s = cos(radians(a)), sin(radians(a))
+        r = (x * c - y * s, x * s + y * c, z) if eixo == "z" else (x, y * c - z * s, y * s + z * c)
+        return tuple(int(round(v + o)) for v, o in zip(r, pivo))
+
+    fora = set()
+    for a in passo:
+        for p in gira:
+            if p not in fora and roda(p, a) in resto:
+                fora.add(p)
+        for p in perto:
+            q = roda(p, -a)
+            if q in gira:
+                fora.add(q)
+    return gira - fora
 
 
 def _modelo(estudo, nome, celulas, pivo=(0, 0, 0)):

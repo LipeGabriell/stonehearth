@@ -156,6 +156,8 @@ namespace Hearth.Client
             {
                 if (moving)
                 {
+                    // De asas abertas, 3 voxels acima do chão: as pontas das asas não descem nele na batida.
+                    root = root * Matrix4x4.Translate(new Vector3(0f, OwlHover, 0f));
                     float flap = Mathf.Sin(time * 9f) * 35f;
                     VoxArt.Draw("fauna/druid_owl_flying", root);
                     VoxArt.Draw("fauna/druid_owl_wing_r", root * Matrix4x4.TRS(new Vector3(7f, 11f, 0f) * V, Quaternion.Euler(0f, 0f, -flap), Vector3.one));
@@ -167,7 +169,8 @@ namespace Hearth.Client
             }
             int n = form == DruidForm.Wolf ? 0 : form == DruidForm.Bear ? 1 : 2;
             float step = moving ? Mathf.Sin(body.Walk) : 0f;
-            float lift = moving ? 0.042f * Mathf.Abs(step) : 0.012f * Mathf.Sin(time * 2f);
+            // O corpo sobe com o passo o bastante para a canela que gira não entrar no chão.
+            float lift = moving ? FormLift[n] * V * Mathf.Abs(step) : 0.012f * Mathf.Sin(time * 2f);
             Matrix4x4 trunk = root * Matrix4x4.Translate(new Vector3(0f, lift, 0f));
             string name = "fauna/druid_" + FormNames[n];
             VoxArt.Draw(name, trunk);
@@ -203,6 +206,10 @@ namespace Hearth.Client
         static readonly string[] FormNames = { "wolf", "bear", "deer" };
         /// <summary>O balanço das patas de cada forma (graus), o mesmo dos bichos do jogo.</summary>
         static readonly float[] FormStep = { 30f, 18f, 28f };
+        /// <summary>Quanto o corpo sobe no passo (voxels, no balanço todo): o pé da canela girada fica no chão.</summary>
+        static readonly float[] FormLift = { 1.1f, 1.6f, 0.5f };
+        /// <summary>A coruja de asas abertas paira tanto acima do chão (blocos).</summary>
+        const float OwlHover = 0.3f;
         /// <summary>As canelas: dianteira esquerda e direita, traseira esquerda e direita (a diagonal anda junta).</summary>
         static readonly string[] FormLegs = { "_leg_fl", "_leg_fr", "_leg_bl", "_leg_br" };
         /// <summary>Onde cada canela se prende (voxels do modelo, h4.py): lobo, urso, cervo.</summary>

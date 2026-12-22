@@ -354,11 +354,20 @@ namespace Hearth.Voxels.Tests
             {
                 Texture2D bust = VoxPortrait.Get(Appearance.Make(1, 2, style, beard, 0), job, false);
                 Assert.IsNotNull(bust, "the bust of " + name);
-                var big = new Texture2D(bust.width * 4, bust.height * 4, TextureFormat.RGBA32, false);
-                Color32[] from = bust.GetPixels32(), to = new Color32[big.width * big.height];
-                for (int y = 0; y < big.height; y++)
-                for (int x = 0; x < big.width; x++) to[y * big.width + x] = from[(y / 4) * bust.width + x / 4];
-                big.SetPixels32(to);
+                // O busto não fica legível na CPU: copiado por uma textura de render, 4 vezes maior, ponto a ponto.
+                var rt = RenderTexture.GetTemporary(bust.width * 4, bust.height * 4, 0, RenderTextureFormat.ARGB32);
+                rt.filterMode = FilterMode.Point;
+                FilterMode was = bust.filterMode;
+                bust.filterMode = FilterMode.Point;
+                Graphics.Blit(bust, rt);
+                bust.filterMode = was;
+                var previous = RenderTexture.active;
+                RenderTexture.active = rt;
+                var big = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
+                big.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                big.Apply();
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(rt);
                 File.WriteAllBytes(Path.Combine(busts, $"arte-h4-retrato-{name}.png"), big.EncodeToPNG());
                 UnityEngine.Object.Destroy(big);
             }

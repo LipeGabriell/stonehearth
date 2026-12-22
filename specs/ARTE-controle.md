@@ -421,6 +421,7 @@ Paleta: 67 cores novas no fim de `FIXED` (`H4_<hex>`, índices 172 a 238; 240 a 
 | F12 | Escaravelho C | C | `fauna/beetle` (enrolado: 0,8 do tamanho, como o cubo de antes encolhia) | **integrado** |
 | F13–F15 | Salamandras A, B, C | as três | `fauna/salamander_a/b/c` (variante pela casa de cada uma) | **integrado** |
 | — | Guardião (A/B/C da fauna) e elemental antigo | — | — | rejeitado (o guardião menor segue provisório, a arte dele em revisão) |
+| E-H4 | Dragão errante dos eventos (H4-7) | o mesmo Rubro | `fauna/wanderer_ground/air/wing_r/l`: o modelo do Rubro, nas mesmas poses e escala, em azul-cinza (cada cor do Rubro trocada por ferro e ardósia da paleta) | **integrado** |
 | G1 | Elemental de fogo B3 (`elemental-B3.vox`) | B3 (magma) | `fauna/elemental` + cabeça, ombros e punhos (pivôs nas juntas); labaredas, coluna da base e fagulhas viram partículas de cubinhos (`CubeFx.Fire`), com as chamas girando de antes | **integrado** |
 | G2 | Grande guardião B8 (`guardiao-B8.vox`) | B8, casca espessa, 1,32 | `fauna/guardian` + cabeça, braços e pernas; `ForestRenderSystem.DrawGreatGuardian` monta | **modelo pronto, aguardando a mecânica do grande guardião** (o jogo tem só os guardiões menores, 3 a 5 por floresta, que seguem provisórios) |
 | D1 | Druida, forma de lobo (`lobo-A.vox`) | Bosque A | `fauna/druid_wolf` + quatro canelas | **integrado** |
@@ -436,6 +437,6 @@ Medidas finais (blocos de 10 voxels; largura × comprimento × altura): Rubro em
 
 - Manto do Druida e do Mago: a barra subiu 2 voxels (as botas), as mangas perderam as fileiras de baixo, as mãos foram 2 voxels para fora; com barba, saem o broche e a gola. Está bom assim?
 - Cajado: só aparece trabalhando (como as ferramentas), em estocada; segurar o cajado em pé parado seria pose nova.
-- Porta: o manto tem 13 de largura (ombreiras do Druida até 27) e a porta tem 10: o Druida e o Mago atravessam os batentes ao passar (como o aldeão com o suporte de lanças, o tamanho aprovado não cabe na regra de hoje).
+- Porta: ao passar por uma porta (a mesma regra que já recolhe as mãos de todo aldeão, `ByADoor`), o manto vira a variante `_door`, só até |x| 5 (4 na altura dos polegares), a galhada vai até |x| 9 e as mãos voltam para junto do corpo: o Druida e o Mago ocupam a largura do aldeão comum (torso com os ombros ±5, mãos a 8, cabelo e chapéu até ±9). Saem 709 voxels do manto do Druida (de 2056), 521 do do Mago (de 1838) e 215 da galhada (de 506), só enquanto passam.
 - Rubro: o clique na ficha do dragão continua a 6 blocos do ponto dele (a regra), e o corpo novo vai 9,6 blocos atrás e 7,8 à frente; o sopro no chão (10 blocos) sai da boca nova. O ninho (raio 30) cabe o dragão; colisão com paredes não existe (ele não tem ocupação na grade).
-- Animações a rever: espírito girando devagar no lugar (como antes), cervo-branco sem pastar, coruja pousada no alto das árvores sem bater asas, escaravelho enrolado pela escala, elemental sem golpe próprio, formas do Druida sem a transição.
+- Animações a rever: espírito girando devagar no lugar (como antes), cervo-branco sem pastar, coruja pousada no alto das árvores sem bater asas, escaravelho enrolado pela escala, o golpe do elemental é o punho direito indo 6 voxels à frente e voltando no meio segundo depois de cada pancada, formas do Druida sem a transição.

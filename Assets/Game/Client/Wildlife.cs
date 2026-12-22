@@ -89,7 +89,7 @@ namespace Hearth.Client
         {
             const float V = VoxMesher.VoxelSize;
             float step = moving ? Mathf.Sin(phase) * 28f : 0f;
-            float bob = moving ? Mathf.Abs(Mathf.Sin(phase)) * 0.04f : 0f;
+            float bob = moving ? Mathf.Abs(Mathf.Sin(phase)) * 0.05f : 0f; // o casco girado não entra no chão
             Matrix4x4 deer = root * Matrix4x4.Translate(new Vector3(0, bob, 0));
             VoxArt.Draw("fauna/whitedeer", deer);
             for (int i = 0; i < 4; i++)
