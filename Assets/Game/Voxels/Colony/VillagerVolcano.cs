@@ -161,13 +161,16 @@ namespace Hearth.Village
             MagePower power = (MagePower)task.Index;
             float reach = FireMages.Reach(power);
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
-            if (task.Step <= 1 && math.distance(at, (float3)task.Target) > reach)
+            if (task.Step <= 1)
             {
-                if (!Nav.TryStandNear(ref _w, task.Target.xz, task.Target.y, 6, out int3 spot) || !StartWalk(v, spot))
+                if (math.distance(at, (float3)task.Target) > reach
+                    && (!Nav.TryStandNear(ref _w, task.Target.xz, task.Target.y, 6, out int3 spot) || !StartWalk(v, spot)))
                 { Fail(v, task.Target, "sem caminho até o alvo"); return; }
-                Next(v, ref task, 2);
+                Next(v, ref task, 2, 0.5f);
+                SetStatus(v, "o Mago lança " + FireMages.PowerName(power).ToLowerInvariant());
                 return;
             }
+            if (!Work(v, ref task, task.Target)) return;
             if (!FireMages.Cast(em, v, power, task.Target, task.Entity, _now, out string why))
                 ColonyLog.Post(em, $"{FireMages.PowerName(power)}: {why}.", MessageKind.Work, task.Target, v);
             Finish(v);
