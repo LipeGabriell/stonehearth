@@ -24,12 +24,14 @@ namespace Hearth.Voxels.Tests
     public class ArteCapture
     {
         RenderTexture _scene;
+        GameObject _camera;
 
         [UnityTearDown]
         public IEnumerator TearDown()
         {
             GameBootstrap.AutoStartSeed = null;
             Time.captureFramerate = 0;
+            if (_camera != null) UnityEngine.Object.Destroy(_camera);
             if (_scene != null) _scene.Release();
             foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
                 UnityEngine.Object.Destroy(root);
@@ -141,32 +143,41 @@ namespace Hearth.Voxels.Tests
                 }
             }
 
-            Camera cam = Camera.main;
+            // Uma câmera própria (a do jogo segue o chão do terreno, não o piso de teste no ar),
+            // com as mesmas opções de imagem da principal.
+            Camera main = Camera.main;
             _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _camera = UnityEngine.Object.Instantiate(main.gameObject);
+            foreach (MonoBehaviour mb in _camera.GetComponents<MonoBehaviour>())
+                if (!(mb is UnityEngine.Rendering.Universal.UniversalAdditionalCameraData)) mb.enabled = false;
+            if (_camera.GetComponent<AudioListener>() != null) UnityEngine.Object.Destroy(_camera.GetComponent<AudioListener>());
+            Camera cam = _camera.GetComponent<Camera>();
             cam.targetTexture = _scene;
-            var rig = cam.GetComponent<CameraRig>();
+            cam.fieldOfView = 40f;
+            main.enabled = false;
             Time.captureFramerate = 15;
             IEnumerator Shot(Vector3 focus, float yaw, float pitch, float distance, string file)
             {
-                rig.JumpTo(focus);
-                rig.SetView(yaw, pitch, distance);
+                Quaternion turn = Quaternion.Euler(pitch, yaw, 0f);
+                _camera.transform.SetPositionAndRotation(focus - turn * Vector3.forward * distance, turn);
                 for (int i = 0; i < 20; i++) { Pose(); yield return null; }
+                Debug.Log($"[ArteCapture] {file}: foco {focus}, câmera {_camera.transform.position}");
                 yield return Capture(file);
             }
             Vector3 At(float x, float y, float z) => new Vector3(o.x + x, o.y + y, o.z + z);
 
-            yield return Shot(At(2f, 0.5f, 6.5f), 35f, 40f, 15f, "arte-a-lavoura.png");
+            yield return Shot(At(2f, 0.5f, 6.5f), 30f, 40f, 16f, "arte-a-lavoura.png");
             yield return Shot(At(2f, 0.5f, 1.5f), 20f, 32f, 7f, "arte-a-lavoura-perto-1.png");
             yield return Shot(At(2f, 0.5f, 7.5f), 20f, 32f, 7f, "arte-a-lavoura-perto-2.png");
             yield return Shot(At(2f, 0.5f, 11.5f), 20f, 32f, 7f, "arte-a-lavoura-perto-3.png");
             yield return Shot(At(7.5f, 0.2f, 0.5f), 15f, 45f, 5f, "arte-a-terra-umidade.png");
-            yield return Shot(At(22.5f, 1f, 2.5f), 15f, 30f, 14f, "arte-a-suporte.png");
-            yield return Shot(At(16.5f, 1f, 12.5f), 30f, 30f, 7f, "arte-a-poco.png");
+            yield return Shot(At(22.5f, 1.2f, 2.5f), 195f, 25f, 16f, "arte-a-suporte.png");
+            yield return Shot(At(16.5f, 1.2f, 12.5f), 210f, 25f, 8f, "arte-a-poco.png");
             yield return Shot(At(24.5f, 0.2f, 12.5f), 30f, 45f, 4f, "arte-a-lancas-no-chao.png");
             // A estocada em três momentos (a cada 0,25 s de jogo: o golpe leva 0,77 s).
             for (int k = 0; k < 3; k++)
             {
-                yield return Shot(At(32f, 1f, 6.5f), -20f, 18f, 7f, $"arte-a-estocada-{k + 1}.png");
+                yield return Shot(At(32.5f, 1f, 6.5f), 200f, 15f, 8f, $"arte-a-estocada-{k + 1}.png");
                 for (int i = 0; i < 4; i++) { Pose(); yield return null; }
             }
         }
