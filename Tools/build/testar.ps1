@@ -157,6 +157,8 @@ $Cases = switch ($Grupo) {
         # Interface lote 1: HUD B e o menu de tecido (pranchas hud e oficios-menu).
         'GameDemoCapture.HudB'
         'GameDemoCapture.TradesMenu'
+        # Lacunas (specs/LACUNAS.md): o Reinado na ficha e o F3 fora do HUD.
+        'GameDemoCapture.Lacunas_'
     }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'
