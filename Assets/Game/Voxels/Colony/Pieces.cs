@@ -1,0 +1,413 @@
+using System.Collections.Generic;
+using Hearth.Voxels.Construction;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+
+namespace Hearth.Village
+{
+    /// <summary>
+    /// Qualidade de fabricação (lote 1 de Ofícios), separada do material: uma espada de ferro pode
+    /// ser épica. Vale para equipamentos e ferramentas (ferreiro, carpinteiro no que é equipamento,
+    /// tecelão, curtidor), poções (alquimista) e refeições (cozinheiro). Os móveis seguem com a regra
+    /// de antes (Quality: comum, fina, excelente, obra-prima). Valores salvos.
+    /// </summary>
+    public enum CraftQuality : byte
+    {
+        Common = 0,
+        Uncommon = 1,
+        Rare = 2,
+        Epic = 3,
+        /// <summary>Só vem do mundo: nunca sai do sorteio de fabricação.</summary>
+        Legendary = 4,
+    }
+
+    /// <summary>As tabelas da qualidade de fabricação (números de teste, sem balanceamento final).</summary>
+    public static class CraftQualities
+    {
+        public const int Count = 5;
+
+        /// <summary>Chance (em %) de Comum, Incomum, Rara e Épica por nível (Aprendiz a Mestre), a
+        /// tabela do arquivo de 22/12. Lendária fica de fora.</summary>
+        static readonly int[,] Chances =
+        {
+            { 95, 5, 0, 0 },
+            { 80, 18, 2, 0 },
+            { 60, 30, 9, 1 },
+            { 40, 35, 22, 3 },
+            { 20, 40, 32, 8 },
+        };
+
+        /// <summary>Quanto a peça melhora o que o item já dá: dano da arma, defesa da armadura,
+        /// duração e força da poção, valor da refeição. Comum, Incomum, Rara, Épica, Lendária.</summary>
+        static readonly float[] Effects = { 1f, 1.1f, 1.2f, 1.35f, 1.5f };
+
+        /// <summary>Preço de venda (como os móveis: ×1,5, ×2, ×3; a lendária ×5).</summary>
+        static readonly float[] Prices = { 1f, 1.5f, 2f, 3f, 5f };
+
+        public static float Chance(int level, CraftQuality q) =>
+            q == CraftQuality.Legendary ? 0f : Chances[math.clamp(level, 0, TradeLevels.Count - 1), (int)q] / 100f;
+
+        public static float Effect(CraftQuality q) => Effects[math.clamp((int)q, 0, Count - 1)];
+        public static float Price(CraftQuality q) => Prices[math.clamp((int)q, 0, Count - 1)];
+
+        public static string Name(CraftQuality q) => q switch
+        {
+            CraftQuality.Uncommon => "incomum",
+            CraftQuality.Rare => "rara",
+            CraftQuality.Epic => "épica",
+            CraftQuality.Legendary => "lendária",
+            _ => "comum",
+        };
+
+        /// <summary>A qualidade de uma peça pelo nível de quem a fez e um número em [0, 1). Nunca lendária.</summary>
+        public static CraftQuality Roll(int level, float roll)
+        {
+            int l = math.clamp(level, 0, TradeLevels.Count - 1);
+            float acc = 0f;
+            for (int q = (int)CraftQuality.Epic; q > (int)CraftQuality.Common; q--)
+            {
+                acc += Chances[l, q] / 100f;
+                if (roll < acc) return (CraftQuality)q;
+            }
+            return CraftQuality.Common;
+        }
+
+        /// <summary>O número do sorteio de uma peça, do hash de quem a fez, do dia e da contagem de
+        /// peças dele (não mexe na sequência aleatória de nenhum sistema).</summary>
+        public static float RollOf(int makerId, int day, int piece) =>
+            (math.hash(new int4(makerId, day, piece, 0x0F1C105)) >> 8) / (float)(1 << 24);
+
+        /// <summary>Equipamento e ferramenta (dura e muda de mão): guarda autoria mesmo comum.</summary>
+        public static bool IsGear(Item item) => IsWeapon(item) || IsArmor(item) || IsTool(item);
+
+        public static bool IsWeapon(Item item) => item is Item.Sword or Item.BlackSword or Item.WoodenSword or Item.Bow
+            or Item.Longbow or Item.Crossbow or Item.MilitiaSpear or Item.Sling or Item.Shield;
+
+        public static bool IsArmor(Item item) => item is Item.Helmet or Item.Vest or Item.ScaleArmor or Item.ScaleVest
+            or Item.FurCoat or Item.SalamanderSuit or Item.HerbMask;
+
+        public static bool IsTool(Item item) => item is Item.IronPickaxe or Item.IronAxe or Item.BlackPickaxe or Item.BlackAxe
+            or Item.Pickaxe or Item.Axe or Item.Saw or Item.Chisel or Item.Compass or Item.Crook or Item.EngineerSquare
+            or Item.FishingRod or Item.Hoe or Item.Lute or Item.Spindle or Item.TanningKnife;
+
+        public static bool IsPotion(Item item) => Alchemy.Of(item, out _);
+
+        /// <summary>A receita faz peça com qualidade: equipamento, ferramenta, poção ou refeição dos
+        /// ofícios do arquivo (ferreiro, carpinteiro, tecelão, curtidor, alquimista, cozinheiro).</summary>
+        public static bool Applies(in RecipeDef r) => r.Profession switch
+        {
+            Profession.Smith or Profession.Carpenter or Profession.Weaver or Profession.Tanner => IsGear(r.Out),
+            Profession.Alchemist => IsPotion(r.Out),
+            Profession.Cook => ItemCatalog.IsFood(r.Out),
+            _ => false,
+        };
+
+        /// <summary>Do item (sem a receita): o que pode ter qualidade.</summary>
+        public static bool AppliesTo(Item item) => IsGear(item) || IsPotion(item) || ItemCatalog.IsFood(item);
+
+        /// <summary>A peça vira registro (com autoria): acima de comum, ou equipamento e ferramenta.</summary>
+        public static bool Notable(Item item, CraftQuality q) => q > CraftQuality.Common || IsGear(item);
+
+        /// <summary>LEITURA ASSUMIDA (pendente): a assinatura do mestre vai na peça épica feita por um Mestre.</summary>
+        public static bool Signs(CraftQuality q, int makerLevel) => q == CraftQuality.Epic && makerLevel >= TradeLevels.Master;
+    }
+
+    /// <summary>
+    /// Uma peça notável (ou várias iguais): tipo, qualidade e quem a fez, com o nome e o nível de
+    /// quem fez guardados na própria peça (continuam legíveis depois da morte do artesão).
+    /// Fica num buffer de quem a guarda: o assentamento (no estoque dele), a carroça, a carga do
+    /// posto ou o aldeão que a usa.
+    /// </summary>
+    [InternalBufferCapacity(0)]
+    public struct Piece : IBufferElementData
+    {
+        public Item Item;
+        public CraftQuality Quality;
+        /// <summary>O nível (TradeLevels) de quem fez, na hora.</summary>
+        public byte MakerLevel;
+        /// <summary>Assinatura do mestre (épica de um Mestre; sem arte ainda).</summary>
+        public byte Signed;
+        public Profession MakerTrade;
+        /// <summary>Villager.Id de quem fez (0: do mundo).</summary>
+        public int MakerId;
+        public FixedString32Bytes MakerName;
+        public int Count;
+
+        public bool SameAs(in Piece o) => Item == o.Item && Quality == o.Quality && MakerLevel == o.MakerLevel
+            && Signed == o.Signed && MakerTrade == o.MakerTrade && MakerId == o.MakerId && MakerName.Equals(o.MakerName);
+    }
+
+    /// <summary>
+    /// As peças notáveis e quem as guarda. Itens comuns continuam só contagem (pilhas, carga, mãos);
+    /// a peça notável é um registro preso a um guardião, e cada guardião tem no máximo tantos
+    /// registros de um item quantas unidades dele de fato tem (nada é duplicado). Quando unidades
+    /// saem de um guardião para outro (carroça, carga do posto), vão primeiro as comuns: só os
+    /// registros que sobram passam junto. Quem usa (come, bebe, veste, vende) pega a melhor.
+    /// Uma vez por dia, registros sem unidade que os sustente saem (as piores primeiro).
+    /// Tudo fora de Burst e só em eventos: nada roda por quadro.
+    /// </summary>
+    public static class Pieces
+    {
+        public static bool Has(EntityManager em, Entity holder) =>
+            holder != Entity.Null && em.Exists(holder) && em.HasBuffer<Piece>(holder);
+
+        static DynamicBuffer<Piece> Ensure(EntityManager em, Entity holder)
+        {
+            if (!em.HasBuffer<Piece>(holder)) em.AddBuffer<Piece>(holder);
+            return em.GetBuffer<Piece>(holder);
+        }
+
+        public static void Add(EntityManager em, Entity holder, Piece p)
+        {
+            if (holder == Entity.Null || !em.Exists(holder) || p.Count <= 0) return;
+            DynamicBuffer<Piece> list = Ensure(em, holder);
+            for (int i = 0; i < list.Length; i++)
+            {
+                if (!list[i].SameAs(p)) continue;
+                Piece e = list[i];
+                e.Count += p.Count;
+                list[i] = e;
+                return;
+            }
+            list.Add(p);
+        }
+
+        public static int Count(EntityManager em, Entity holder, Item item)
+        {
+            if (!Has(em, holder)) return 0;
+            int n = 0;
+            foreach (Piece p in em.GetBuffer<Piece>(holder, true)) if (p.Item == item) n += p.Count;
+            return n;
+        }
+
+        public static int CountAll(EntityManager em, Entity holder)
+        {
+            if (!Has(em, holder)) return 0;
+            int n = 0;
+            foreach (Piece p in em.GetBuffer<Piece>(holder, true)) n += p.Count;
+            return n;
+        }
+
+        /// <summary>As peças de um guardião (cópia).</summary>
+        public static List<Piece> Of(EntityManager em, Entity holder)
+        {
+            var list = new List<Piece>();
+            if (!Has(em, holder)) return list;
+            foreach (Piece p in em.GetBuffer<Piece>(holder, true)) list.Add(p);
+            return list;
+        }
+
+        /// <summary>Tira uma unidade de um item: a melhor (best) ou a pior. False se não há registro.</summary>
+        public static bool Take(EntityManager em, Entity holder, Item item, bool best, out Piece one)
+        {
+            one = default;
+            if (!Has(em, holder)) return false;
+            DynamicBuffer<Piece> list = em.GetBuffer<Piece>(holder);
+            int pick = -1;
+            for (int i = 0; i < list.Length; i++)
+            {
+                if (list[i].Item != item || list[i].Count <= 0) continue;
+                if (pick < 0 || (best ? list[i].Quality > list[pick].Quality : list[i].Quality < list[pick].Quality)) pick = i;
+            }
+            if (pick < 0) return false;
+            Piece p = list[pick];
+            one = p;
+            one.Count = 1;
+            p.Count--;
+            if (p.Count <= 0) list.RemoveAt(pick);
+            else list[pick] = p;
+            return true;
+        }
+
+        /// <summary>Passa até n unidades de um item de um guardião a outro; quantas passaram.</summary>
+        public static int Move(EntityManager em, Entity from, Entity to, Item item, int n, bool best)
+        {
+            int moved = 0;
+            if (to == Entity.Null || !em.Exists(to)) return 0;
+            for (; moved < n; moved++)
+            {
+                if (!Take(em, from, item, best, out Piece one)) break;
+                Add(em, to, one);
+            }
+            return moved;
+        }
+
+        // ------------------------------------------------------------------ unidades de fato
+
+        /// <summary>Quantas unidades de um item o guardião tem de fato: um assentamento (pilhas,
+        /// chão e mãos dos moradores na área), uma carroça (a carga), um posto (a carga da linha)
+        /// ou um aldeão (o que usa).</summary>
+        public static int Physical(EntityManager em, Entity holder, Item item)
+        {
+            if (holder == Entity.Null || !em.Exists(holder)) return 0;
+            if (em.HasComponent<Cart>(holder)) return Carts.Count(em, holder, item);
+            if (em.HasComponent<Villager>(holder)) return Worn(em, holder, item);
+            if (em.HasBuffer<OutpostCargo>(holder))
+            {
+                int c = 0;
+                foreach (OutpostCargo g in em.GetBuffer<OutpostCargo>(holder, true)) if (g.Item == item) c += g.Count;
+                return c;
+            }
+            if (!em.HasComponent<Settlement>(holder) && holder != Settlements.Village(em)) return 0;
+            var map = new SettlementMap();
+            map.Refresh(em);
+            int n = 0;
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Stockpile>(), ComponentType.ReadOnly<StockpileSlot>()))
+            using (var piles = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity p in piles)
+                    if (map.Single || map.Of(em.GetComponentData<Stockpile>(p).Min) == holder)
+                        n += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p, true), item);
+            if (item == Item.MilitiaSpear || item == Item.Sling)
+                using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<WeaponRack>(), ComponentType.ReadOnly<Hearth.Voxels.Mechanics.MechanicalPart>()))
+                using (var racks = q.ToEntityArray(Allocator.Temp))
+                    foreach (Entity r in racks)
+                    {
+                        if (!map.Single && map.Of(em.GetComponentData<Hearth.Voxels.Mechanics.MechanicalPart>(r).Anchor) != holder) continue;
+                        WeaponRack rack = em.GetComponentData<WeaponRack>(r);
+                        n += item == Item.MilitiaSpear ? rack.Spears : rack.Slings;
+                    }
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<GroundItem>()))
+            using (var ground = q.ToComponentDataArray<GroundItem>(Allocator.Temp))
+                foreach (GroundItem g in ground)
+                    if (g.Item == item && (map.Single || map.Of(g.Cell) == holder)) n += g.Count;
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<Carrying>()))
+            using (var people = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in people)
+                {
+                    if (Settlements.HomeOf(em, v) != holder) continue;
+                    Carrying c = em.GetComponentData<Carrying>(v);
+                    if (c.Item == item) n += c.Count;
+                    // A arma da milícia na mão conta no assentamento (a peça fica no estoque dele).
+                    MilitiaWeapon w = Militia.Of(em, v).Weapon;
+                    if (w == MilitiaWeapon.Spear && item == Item.MilitiaSpear || w == MilitiaWeapon.Sling && item == Item.Sling) n++;
+                    if (em.HasComponent<CarriedPotion>(v))
+                    {
+                        CarriedPotion dose = em.GetComponentData<CarriedPotion>(v);
+                        if (dose.Count > 0 && Alchemy.ItemOf(dose.Kind) == item) n += dose.Count;
+                    }
+                }
+            return n;
+        }
+
+        /// <summary>O que um aldeão usa (arma, armadura, ferramenta do ofício, ferramenta de ferro).</summary>
+        public static int Worn(EntityManager em, Entity v, Item item)
+        {
+            Villager who = em.GetComponentData<Villager>(v);
+            int n = 0;
+            if (Professions.Tool(who.Profession, out Item tool))
+            {
+                bool better = Professions.BetterWeapon(who.Profession, int.MaxValue, out Item weapon) && who.IronSword;
+                if (better ? weapon == item : tool == item) n++;
+            }
+            if (em.HasComponent<ToolGrade>(v) && em.GetComponentData<ToolGrade>(v).Has(item)) n++;
+            if (em.HasComponent<Equipment>(v))
+            {
+                Equipment g = em.GetComponentData<Equipment>(v);
+                if (item == Item.Helmet && g.Helmet || item == Item.Vest && g.Vest || item == Item.ScaleArmor && g.Scales
+                    || item == Item.ScaleVest && g.ScaleVest || item == Item.FurCoat && g.Coat || item == Item.SalamanderSuit && g.Suit
+                    || item == Item.Longbow && g.Longbow || item == Item.HerbMask && g.Mask) n++;
+            }
+            return n;
+        }
+
+        /// <summary>
+        /// Unidades saíram de "from" para "to" (carroça, carga do posto, descarga): passam junto os
+        /// registros que "from" tem a mais do que as unidades que lhe restam (as piores primeiro),
+        /// sem passar do que "to" de fato recebeu.
+        /// </summary>
+        public static int Settle(EntityManager em, Entity from, Entity to, Item item)
+        {
+            if (!Has(em, from)) return 0;
+            int excess = Count(em, from, item) - Physical(em, from, item);
+            if (excess <= 0) return 0;
+            int room = math.max(0, Physical(em, to, item) - Count(em, to, item));
+            return Move(em, from, to, item, math.min(excess, room), best: false);
+        }
+
+        /// <summary>Tira os registros que passam das unidades de fato (as piores primeiro). Devolve os tirados.</summary>
+        public static List<Piece> Trim(EntityManager em, Entity holder, Item item)
+        {
+            var removed = new List<Piece>();
+            if (!Has(em, holder)) return removed;
+            int excess = Count(em, holder, item) - Physical(em, holder, item);
+            for (int i = 0; i < excess; i++)
+                if (Take(em, holder, item, best: false, out Piece one)) removed.Add(one);
+            return removed;
+        }
+
+        /// <summary>Uma unidade foi usada (comida, bebida, vendida): sai a melhor peça dela, se há.
+        /// Devolve a qualidade (Comum sem registro).</summary>
+        public static CraftQuality Use(EntityManager em, Entity holder, Item item)
+        {
+            if (holder == Entity.Null) holder = Settlements.Village(em);
+            return Take(em, holder, item, best: true, out Piece one) ? one.Quality : CraftQuality.Common;
+        }
+
+        /// <summary>O aldeão passou a usar uma unidade do assentamento: a melhor peça dela vai com ele.</summary>
+        public static void Equip(EntityManager em, Entity villager, Item item)
+        {
+            Entity home = Settlements.HomeOf(em, villager);
+            if (home == Entity.Null || Count(em, villager, item) >= Worn(em, villager, item)) return;
+            Move(em, home, villager, item, 1, best: true);
+        }
+
+        /// <summary>O aldeão largou uma unidade (no estoque ou no chão do assentamento): a peça volta.</summary>
+        public static void Unequip(EntityManager em, Entity villager, Item item)
+        {
+            Entity home = Settlements.HomeOf(em, villager);
+            if (home == Entity.Null) home = Settlements.Of(em, em.GetComponentData<VillagerBody>(villager).Position);
+            int excess = Count(em, villager, item) - Worn(em, villager, item);
+            if (excess > 0) Move(em, villager, home, item, excess, best: true);
+        }
+
+        /// <summary>O fator da melhor arma (ou armadura) que o aldeão usa, sobre o ataque (ou a defesa).</summary>
+        public static float GearFactor(EntityManager em, Entity v, bool weapon)
+        {
+            if (!Has(em, v)) return 1f;
+            CraftQuality best = CraftQuality.Common;
+            foreach (Piece p in em.GetBuffer<Piece>(v, true))
+                if ((weapon ? CraftQualities.IsWeapon(p.Item) : CraftQualities.IsArmor(p.Item)) && p.Quality > best) best = p.Quality;
+            return CraftQualities.Effect(best);
+        }
+
+        /// <summary>Uma vez por dia: em cada guardião, os registros que passam das unidades saem.</summary>
+        public static int Reconcile(EntityManager em)
+        {
+            int removed = 0;
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Piece>());
+            using var holders = q.ToEntityArray(Allocator.Temp);
+            var items = new HashSet<Item>();
+            foreach (Entity h in holders)
+            {
+                items.Clear();
+                foreach (Piece p in em.GetBuffer<Piece>(h, true)) items.Add(p.Item);
+                foreach (Item item in items) removed += Trim(em, h, item).Count;
+            }
+            return removed;
+        }
+
+        /// <summary>A peça feita agora por quem a fez.</summary>
+        public static Piece Made(in Villager maker, Item item, CraftQuality q)
+        {
+            int level = Professions.Level(maker.Experience);
+            var p = new Piece
+            {
+                Item = item, Quality = q, MakerLevel = (byte)level, MakerTrade = maker.Profession, MakerId = maker.Id, Count = 1,
+                Signed = (byte)(CraftQualities.Signs(q, level) ? 1 : 0),
+            };
+            p.MakerName.CopyFromTruncated(maker.Name.ToString());
+            return p;
+        }
+
+        /// <summary>"espada de ferro épica · feita por Brita, ferreira mestre (assinada)".</summary>
+        public static string Describe(in Piece p)
+        {
+            string s = $"{ItemCatalog.Name(p.Item).ToLowerInvariant()} {CraftQualities.Name(p.Quality)}";
+            if (p.MakerId != 0 || p.MakerName.Length > 0)
+                s += $" · feita por {p.MakerName}, {Professions.Name(p.MakerTrade).ToLowerInvariant()} {TradeLevels.Name(p.MakerLevel)}";
+            if (p.Signed != 0) s += " (assinada)";
+            return s;
+        }
+    }
+}

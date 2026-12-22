@@ -324,6 +324,8 @@ namespace Hearth.Village
         public static void Apply(EntityManager em, Entity v, Potion p, double now, int3 flaskAt)
         {
             StockpileOps.Drop(em, Item.Flask, 1, flaskAt);
+            // Ofícios: a dose de qualidade (a melhor do assentamento vai primeiro) cura e dura mais.
+            float made = CraftQualities.Effect(Pieces.Use(em, Settlements.HomeOf(em, v), ItemOf(p)));
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
             switch (p)
             {
@@ -332,9 +334,9 @@ namespace Hearth.Village
                     {
                         Defense.HelpUp(em, v);
                         n = em.GetComponentData<VillagerNeeds>(v);
-                        n.Health = math.max(n.Health, AlchemyRules.HealShare);
+                        n.Health = math.max(n.Health, math.min(1f, AlchemyRules.HealShare * made));
                     }
-                    else n.Health = math.min(1f, n.Health + AlchemyRules.HealShare);
+                    else n.Health = math.min(1f, n.Health + AlchemyRules.HealShare * made);
                     em.SetComponentData(v, n);
                     return;
                 case Potion.Fever:
@@ -353,7 +355,7 @@ namespace Hearth.Village
                     Swamps.Antidote(em, v, now); // H4-4: na hora
                     return;
             }
-            double until = now + p switch
+            double until = now + made * (p switch
             {
                 // H4-5: o chá da lua vale até acordar (um dia no máximo); o bálsamo, a hora em que a vida volta.
                 Potion.MoonTea => WorldTime.DayLength,
@@ -365,7 +367,7 @@ namespace Hearth.Village
                 Potion.BladePoison => AlchemyRules.BladePoisonDays * WorldTime.DayLength,
                 Potion.BloodTonic => AlchemyRules.BloodTonicDays * WorldTime.DayLength,
                 _ => AlchemyRules.StoneskinSeconds,
-            };
+            });
             var effect = new PotionEffect { Kind = p, Until = until };
             if (em.HasComponent<PotionEffect>(v)) em.SetComponentData(v, effect);
             else em.AddComponentData(v, effect);

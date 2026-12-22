@@ -223,5 +223,218 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(TradeLevels.Specialist, Professions.Level(restored.Get(Profession.Guard)));
             Assert.AreEqual(TradeLevels.Practitioner, Professions.Level(restored.Get(Profession.Carpenter)));
         }
+
+        // ------------------------------------------------------------------ B · qualidade
+
+        [Test]
+        public void TheQualityRolled_FollowsTheTableOfEachLevel_AndIsNeverLegendary()
+        {
+            float[,] table = { { .95f, .05f, 0f, 0f }, { .80f, .18f, .02f, 0f }, { .60f, .30f, .09f, .01f }, { .40f, .35f, .22f, .03f }, { .20f, .40f, .32f, .08f } };
+            const int Rolls = 40000;
+            for (int level = 0; level < TradeLevels.Count; level++)
+            {
+                var counts = new int[CraftQualities.Count];
+                var countsHash = new int[CraftQualities.Count];
+                var random = new Unity.Mathematics.Random(0x51A7u + (uint)level);
+                for (int i = 0; i < Rolls; i++)
+                {
+                    counts[(int)CraftQualities.Roll(level, random.NextFloat())]++;
+                    // O sorteio de verdade: hash de quem fez, do dia e da peça.
+                    countsHash[(int)CraftQualities.Roll(level, CraftQualities.RollOf(1 + i % 37, 1 + i / 37 % 50, i))]++;
+                }
+                Assert.AreEqual(0, counts[(int)CraftQuality.Legendary], "lendária não sai da fabricação");
+                Assert.AreEqual(0, countsHash[(int)CraftQuality.Legendary]);
+                for (int q = 0; q < 4; q++)
+                {
+                    Assert.AreEqual(table[level, q], CraftQualities.Chance(level, (CraftQuality)q), 1e-6f, "a tabela");
+                    Assert.AreEqual(table[level, q], counts[q] / (float)Rolls, 0.01f, $"{TradeLevels.Name(level)} · {CraftQualities.Name((CraftQuality)q)}");
+                    Assert.AreEqual(table[level, q], countsHash[q] / (float)Rolls, 0.012f, $"(hash) {TradeLevels.Name(level)} · {CraftQualities.Name((CraftQuality)q)}");
+                }
+            }
+            Assert.AreEqual(0f, CraftQualities.Chance(TradeLevels.Master, CraftQuality.Legendary));
+        }
+
+        [Test]
+        public void QualityIsForGearPotionsAndMeals_NotForMaterialsNorFurniture()
+        {
+            Assert.IsTrue(CraftQualities.Applies(Recipes.All[RecipeOf(Item.Sword)]), "uma espada de ferro pode ser épica");
+            Assert.IsTrue(CraftQualities.Applies(Recipes.All[RecipeOf(Item.MilitiaSpear)]), "o carpinteiro no que é equipamento");
+            Assert.IsTrue(CraftQualities.Applies(Recipes.All[RecipeOf(Item.FurCoat)]), "o curtidor");
+            Assert.IsTrue(CraftQualities.Applies(Recipes.All[RecipeOf(Item.Sling)]), "o tecelão");
+            Assert.IsTrue(CraftQualities.Applies(Recipes.All[RecipeOf(Item.HealingPotion)]), "o alquimista");
+            Assert.IsTrue(CraftQualities.Applies(Recipes.All[RecipeOf(Item.Bread)]), "o cozinheiro");
+            Assert.IsFalse(CraftQualities.Applies(Recipes.All[RecipeOf(Item.IronBar)]), "a barra é material");
+            Assert.IsFalse(CraftQualities.Applies(Recipes.All[RecipeOf(Item.Table)]), "os móveis seguem a regra de antes");
+            Assert.IsFalse(CraftQualities.Applies(Recipes.All[RecipeOf(Item.Cloth)]));
+            Assert.IsTrue(CraftQualities.Notable(Item.Sword, CraftQuality.Common), "equipamento guarda autoria mesmo comum");
+            Assert.IsFalse(CraftQualities.Notable(Item.Bread, CraftQuality.Common), "pão comum é só contagem");
+            Assert.IsTrue(CraftQualities.Notable(Item.Bread, CraftQuality.Uncommon));
+            // O efeito é um multiplicador sobre o que o item já dá, crescente.
+            for (int q = 1; q < CraftQualities.Count; q++)
+            {
+                Assert.Greater(CraftQualities.Effect((CraftQuality)q), CraftQualities.Effect((CraftQuality)(q - 1)));
+                Assert.Greater(CraftQualities.Price((CraftQuality)q), CraftQualities.Price((CraftQuality)(q - 1)));
+            }
+            Assert.AreEqual(1f, CraftQualities.Effect(CraftQuality.Common));
+        }
+
+        /// <summary>Um carpinteiro com bancada faz lanças de milícia: cada uma vira peça com autoria no estoque da vila.</summary>
+        static Entity Carpenter(Hall hall, int xp, string name = "Brita")
+        {
+            EntityManager em = hall.Em;
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, PartKind.Workbench, new int3(30, Floor, 24), 0, out _, built: true, check: false));
+            Entity v = hall.Villager(new int3(26, Floor, 24), Profession.Carpenter, name);
+            hall.SetXp(v, xp);
+            Hearth.Village.Villager who = em.GetComponentData<Hearth.Village.Villager>(v);
+            WorkRules.SetOwn(ref who, WorkKind.Chop, false);
+            WorkRules.SetOwn(ref who, WorkKind.Mine, false);
+            em.SetComponentData(v, who);
+            return v;
+        }
+
+        static void MakeSpears(Hall hall, Entity carpenter, int n, Entity also = default)
+        {
+            EntityManager em = hall.Em;
+            int before = hall.InStock(Item.MilitiaSpear);
+            hall.Stock(Item.Log, n * MilitiaRules.SpearLogs);
+            ProductionApi.AddOrder(em, RecipeOf(Item.MilitiaSpear), OrderMode.Once, n);
+            for (int i = 0; i < 6000 && hall.InStock(Item.MilitiaSpear) < before + n; i++)
+            {
+                hall.Rest(carpenter);
+                if (also != Entity.Null) hall.Rest(also);
+                hall.Tick();
+            }
+            Assert.AreEqual(before + n, hall.InStock(Item.MilitiaSpear), "as lanças no estoque");
+        }
+
+        /// <summary>Em todas as pilhas (depois do save, as pilhas são as do save).</summary>
+        static int InPiles(EntityManager em, Item item)
+        {
+            int n = 0;
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Stockpile>(), ComponentType.ReadOnly<StockpileSlot>());
+            using var piles = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity p in piles) n += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p, true), item);
+            return n;
+        }
+
+        static int AllRecords(EntityManager em, Item item)
+        {
+            int n = 0;
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Piece>());
+            using var holders = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity h in holders) n += Pieces.Count(em, h, item);
+            return n;
+        }
+
+        static void AssertNoHolderOverflows(EntityManager em, Item item, string when)
+        {
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Piece>());
+            using var holders = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity h in holders)
+                Assert.LessOrEqual(Pieces.Count(em, h, item), Pieces.Physical(em, h, item), $"{when}: nenhum guardião com mais peças que unidades");
+        }
+
+        [Test]
+        public void ACraftedPiece_GetsItsQualityAndItsMaker_InTheVillageStock()
+        {
+            using var hall = new Hall("Peças");
+            EntityManager em = hall.Em;
+            Entity carpenter = Carpenter(hall, TradeLevels.MasterAt);
+            MakeSpears(hall, carpenter, 3);
+            Entity village = Settlements.Village(em);
+            Assert.AreEqual(3, Pieces.Count(em, village, Item.MilitiaSpear), "equipamento: toda peça vira registro");
+            int id = em.GetComponentData<Hearth.Village.Villager>(carpenter).Id;
+            foreach (Piece p in Pieces.Of(em, village))
+            {
+                Assert.AreEqual(Item.MilitiaSpear, p.Item);
+                Assert.AreEqual("Brita", p.MakerName.ToString());
+                Assert.AreEqual(id, p.MakerId);
+                Assert.AreEqual(TradeLevels.Master, p.MakerLevel, "o nível de quem fez, na hora");
+                Assert.AreEqual(Profession.Carpenter, p.MakerTrade);
+                Assert.AreNotEqual(CraftQuality.Legendary, p.Quality);
+                Assert.AreEqual(p.Quality == CraftQuality.Epic ? 1 : 0, p.Signed, "a assinatura do mestre só na épica");
+            }
+            AssertNoHolderOverflows(em, Item.MilitiaSpear, "depois de fazer");
+        }
+
+        [Test]
+        public void NoPieceIsDuplicatedNorLost_FromTheBenchToTheCartToTheBuyer_ThroughASave()
+        {
+            string json;
+            int cartId;
+            using (var hall = new Hall("Sem duplicar"))
+            {
+                EntityManager em = hall.Em;
+                Entity carpenter = Carpenter(hall, TradeLevels.SpecialistAt);
+                MakeSpears(hall, carpenter, 4);
+                Entity village = Settlements.Village(em);
+                Assert.AreEqual(4, Pieces.Count(em, village, Item.MilitiaSpear), "produzir → guardar");
+                // Carregar na carroça: 3 saem do estoque da vila (como a entrega a um vizinho).
+                Entity cart = Hearth.Village.Carts.Make(em, new int3(40, Floor, 28));
+                cartId = em.GetComponentData<Cart>(cart).Id;
+                Assert.IsTrue(Trade.TakeFromStock(em, Item.MilitiaSpear, 3));
+                Hearth.Village.Carts.Put(em, cart, Item.MilitiaSpear, 3);
+                Assert.AreEqual(1, Pieces.Count(em, village, Item.MilitiaSpear), "a que ficou");
+                Assert.AreEqual(3, Pieces.Count(em, cart, Item.MilitiaSpear), "as que foram na carroça");
+                Assert.AreEqual(4, AllRecords(em, Item.MilitiaSpear));
+                AssertNoHolderOverflows(em, Item.MilitiaSpear, "na carroça");
+                json = JsonUtility.ToJson(GameSave.Capture(em));
+            }
+            using var after = new Hall("Sem duplicar, depois do save");
+            EntityManager r = after.Em;
+            GameSave.RestoreColony(r, JsonUtility.FromJson<GameSave.ColonyDto>(json));
+            after.Tick();
+            Entity v2 = Settlements.Village(r);
+            Entity cart2 = Entity.Null;
+            foreach (Entity c in Hearth.Village.Carts.All(r)) if (r.GetComponentData<Cart>(c).Id == cartId) cart2 = c;
+            Assert.AreNotEqual(Entity.Null, cart2, "a carroça volta");
+            Assert.AreEqual(1, Pieces.Count(r, v2, Item.MilitiaSpear), "salvar/carregar: a da vila");
+            Assert.AreEqual(3, Pieces.Count(r, cart2, Item.MilitiaSpear), "e as da carroça");
+            foreach (Piece p in Pieces.Of(r, cart2)) Assert.AreEqual("Brita", p.MakerName.ToString(), "com a autoria");
+            // Entregar: o comprador fica com 2 (saem da carga com as peças) e o resto volta à vila.
+            Assert.AreEqual(2, Hearth.Village.Carts.Take(r, cart2, Item.MilitiaSpear, 2));
+            Assert.AreEqual(1, Pieces.Count(r, cart2, Item.MilitiaSpear), "vendidas, as peças vão com elas");
+            Hearth.Village.Carts.Unload(r, cart2, new int3(40, Floor, 28));
+            Assert.AreEqual(0, Pieces.Count(r, cart2, Item.MilitiaSpear));
+            Assert.AreEqual(2, Pieces.Count(r, v2, Item.MilitiaSpear), "a que voltou desce para a vila");
+            for (int i = 0; i < 1200 && InPiles(r, Item.MilitiaSpear) < 2; i++) after.Tick();
+            Assert.AreEqual(2, InPiles(r, Item.MilitiaSpear), "guardada de novo");
+            Assert.AreEqual(0, Pieces.Reconcile(r), "nada sobra para a conferência do dia");
+            Assert.AreEqual(2, AllRecords(r, Item.MilitiaSpear), "4 feitas − 2 vendidas");
+            AssertNoHolderOverflows(r, Item.MilitiaSpear, "no fim");
+        }
+
+        [Test]
+        public void ThePieceInUse_ImprovesWhatTheItemGives()
+        {
+            using var hall = new Hall("Efeito");
+            EntityManager em = hall.Em;
+            Entity village = Settlements.Village(em);
+            var maker = new Hearth.Village.Villager { Id = 77, Profession = Profession.Smith, Experience = TradeLevels.MasterAt };
+            maker.Name = "Brita";
+            // A arma épica de quem luta.
+            Entity guard = hall.Villager(new int3(30, Floor, 24), Profession.Guard);
+            hall.Stock(Item.Sword, 1);
+            Pieces.Add(em, village, Pieces.Made(maker, Item.Sword, CraftQuality.Epic));
+            Hearth.Village.Villager g = em.GetComponentData<Hearth.Village.Villager>(guard);
+            g.IronSword = true;
+            em.SetComponentData(guard, g);
+            Assert.IsTrue(Trade.TakeFromStock(em, Item.Sword, 1));
+            Pieces.Equip(em, guard, Item.Sword);
+            Assert.AreEqual(1, Pieces.Count(em, guard, Item.Sword), "a espada vai com ele");
+            Assert.AreEqual(0, Pieces.Count(em, village, Item.Sword));
+            Assert.AreEqual(CraftQualities.Effect(CraftQuality.Epic), Pieces.GearFactor(em, guard, weapon: true), 1e-6f);
+            Assert.AreEqual(1f, Pieces.GearFactor(em, guard, weapon: false), "sem armadura de qualidade");
+            // A poção rara dura mais.
+            hall.Stock(Item.SightElixir, 1);
+            Pieces.Add(em, village, Pieces.Made(maker, Item.SightElixir, CraftQuality.Rare));
+            double t0 = hall.Now;
+            Alchemy.Apply(em, guard, Potion.Sight, t0, new int3(30, Floor, 24));
+            Assert.AreEqual(t0 + CraftQualities.Effect(CraftQuality.Rare) * AlchemyRules.SightDays * WorldTime.DayLength,
+                em.GetComponentData<PotionEffect>(guard).Until, 1.0, "duração × 1,2");
+            Assert.AreEqual(0, Pieces.Count(em, village, Item.SightElixir), "a dose usada sai");
+            // Vender ao mercador: a peça melhor sai primeiro e vale mais.
+            Assert.Greater(CraftQualities.Price(CraftQuality.Epic), CraftQualities.Price(CraftQuality.Common));
+        }
     }
 }

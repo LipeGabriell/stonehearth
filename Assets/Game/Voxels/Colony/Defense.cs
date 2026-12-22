@@ -1594,7 +1594,7 @@ namespace Hearth.Village
                     float d = math.distance(f.at, r.Position);
                     if (!_rangedFighter[fi] && d <= Combat.HoldReach && !presses) engaged = true; // held by the guard coming at it
                     if (_aim[fi] != index) continue;
-                    r.Health -= Combat.Hit(Combat.AttackOf(em, f.v, f.p, _better[fi]) + VillagerTraits.OrcAttack(em.GetComponentData<Villager>(f.v)) + Alchemy.AttackBonus(em, f.v, living: true), War.RaiderDefense(em, e, r.Kind)) * dt;
+                    r.Health -= Combat.Hit(Combat.AttackOf(em, f.v, f.p, _better[fi]) * Pieces.GearFactor(em, f.v, weapon: true) + VillagerTraits.OrcAttack(em.GetComponentData<Villager>(f.v)) + Alchemy.AttackBonus(em, f.v, living: true), War.RaiderDefense(em, e, r.Kind)) * dt;
                     if (!Professions.Fights(f.p) && Militia.Fights(em, f.v)) Militia.Practise(em, f.v, dt, Settlements.HomeOf(em, f.v)); // H2-6: aprende como guarda
                     r.StruckBy = f.v;
                     hurt = true;
@@ -1607,7 +1607,7 @@ namespace Hearth.Village
                     engaged = true; // a fighter on it in melee: it stands and fights
                     VillagerNeeds n = em.GetComponentData<VillagerNeeds>(f.v);
                     Villager fv = em.GetComponentData<Villager>(f.v);
-                    n.Health -= Combat.WoundRate(War.RaiderAttack(em, e, r.Kind), Druids.DefenseOf(em, f.v, f.p, f.gear) + VillagerTraits.DefenseBonus(fv) + Alchemy.DefenseBonus(em, f.v), fv.Stats.MaxHealth) / Druids.HealthFactor(em, f.v) * dt;
+                    n.Health -= Combat.WoundRate(War.RaiderAttack(em, e, r.Kind), Druids.DefenseOf(em, f.v, f.p, f.gear) * Pieces.GearFactor(em, f.v, weapon: false) + VillagerTraits.DefenseBonus(fv) + Alchemy.DefenseBonus(em, f.v), fv.Stats.MaxHealth) / Druids.HealthFactor(em, f.v) * dt;
                     if (n.Health <= 0.1f) { n.Health = 0.1f; em.SetComponentData(f.v, n); Defense.KnockDown(em, f.v, now); }
                     else em.SetComponentData(f.v, n);
                 }

@@ -298,7 +298,8 @@ namespace Hearth.Village
             for (int n = 0; n < count; n++)
             {
                 // A fine piece sells for more (the best ones go first).
-                float factor = Qualities.Applies(item) ? Qualities.ValueFactor(FineStock.TakeBest(FineStock.Of(em), item)) : 1f;
+                float factor = Qualities.Applies(item) ? Qualities.ValueFactor(FineStock.TakeBest(FineStock.Of(em), item))
+                    : CraftQualities.AppliesTo(item) ? CraftQualities.Price(Pieces.Use(em, Settlements.Village(em), item)) : 1f; // Ofícios
                 coins += (int)System.MathF.Round(SellPrice(em, t, item) * factor);
             }
             money.Coins += coins;

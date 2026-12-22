@@ -263,10 +263,16 @@ namespace Hearth.Village
                 CartLoad l = load[i];
                 l.Count += count;
                 load[i] = l;
+                Settle(em, cart, item);
                 return;
             }
             load.Add(new CartLoad { Item = item, Count = count });
+            Settle(em, cart, item);
         }
+
+        /// <summary>Ofícios: a carga sai do estoque da vila (entrega, presente, tributo, frente de
+        /// obra): as peças notáveis que a vila tem a mais do que lhe sobrou vão junto.</summary>
+        static void Settle(EntityManager em, Entity cart, Item item) => Pieces.Settle(em, Settlements.Village(em), cart, item);
 
         /// <summary>Tira até count de um item da carga; quanto tirou.</summary>
         public static int Take(EntityManager em, Entity cart, Item item, int count)
@@ -284,6 +290,7 @@ namespace Hearth.Village
                 if (l.Count <= 0) load.RemoveAt(i);
                 else load[i] = l;
             }
+            if (taken > 0) Pieces.Trim(em, cart, item); // Ofícios: o que saiu (entregue, comido, gasto) leva as piores peças
             return taken;
         }
 
@@ -295,6 +302,9 @@ namespace Hearth.Village
             foreach (CartLoad l in em.GetBuffer<CartLoad>(cart)) items.Add(l);
             em.GetBuffer<CartLoad>(cart).Clear();
             foreach (CartLoad l in items) if (l.Count > 0) StockpileOps.Drop(em, l.Item, l.Count, at);
+            // Ofícios: as peças descem com a carga, para o assentamento onde ela fica.
+            Entity place = Settlements.Of(em, (float3)at);
+            foreach (CartLoad l in items) Pieces.Move(em, cart, place, l.Item, int.MaxValue, best: true);
         }
 
         /// <summary>Pode conduzir: morador adulto, livre, não de fora, sem estar em viagem.</summary>
