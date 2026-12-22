@@ -682,6 +682,14 @@ namespace Hearth.Village
             bool done = ManifestCount(e) == 0 || now - p.LegSince >= OutpostRules.LoadWait;
             if (!done) return;
             EntityManager.GetBuffer<OutpostManifest>(e).Clear();
+            if (p.CartAt == CartEnd.Post && p.Phase == OutpostPhase.Ruin && p.Leftovers == RuinChoice.Fetch && CargoCount(e) == 0
+                && Outposts.RuinLeft(EntityManager, e).Count > 0)
+            {
+                // F-016: a hora passou sem nada na carroça (ninguém chegou às pilhas): ela volta e a
+                // decisão volta para o jogador, em vez de ir e vir vazia.
+                p.Leftovers = RuinChoice.Asked;
+                ColonyLog.Post(EntityManager, $"Não deu para carregar nada em {Outposts.Name(EntityManager, e)}.", MessageKind.Work, p.Site);
+            }
             if (p.CartAt == CartEnd.Village && CargoCount(e) == 0 && BringBackStacks(e) < OutpostRules.BringBackStacks)
             {
                 // Nothing was put in after all: it stays.
