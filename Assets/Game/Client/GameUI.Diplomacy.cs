@@ -85,10 +85,14 @@ namespace Hearth.Client
                 Entity target = town;
                 Button attack = Cozy.Button($"Atacar {t.Name} · lutadores livres", () =>
                 {
-                    if (!War.SendAssault(Em, target, out string why) && ToolController.Instance != null) ToolController.Instance.Message = why + ".";
+                    string why = null;
+                    string key = "guerra:" + Em.GetComponentData<Town>(target).Name; // EXTRA-2: pelo caminho traçado, se houver
+                    if (WithWay(key, () => War.SendAssault(Em, target, out why))) _wayDrafts.Remove(key);
+                    else if (ToolController.Instance != null) ToolController.Instance.Message = why + ".";
                     RenderWindow();
                 }, Cozy.Terracotta, 11f);
                 war.Add(attack);
+                war.Add(WayButton("guerra:" + t.Name, t.Name.ToString(), Defense.RallyPoint(em), Trade.TownGate(em, t), false, RenderWindow));
                 into.Add(war);
                 return;
             }
@@ -114,7 +118,7 @@ namespace Hearth.Client
                     string why = null;
                     string key = "emissario:" + Em.GetComponentData<Town>(target).Name; // EXTRA-2: pelo caminho traçado, se houver
                     if (!WithWay(key, () => Envoys.Send(Em, target, Carrier(), chosen, out why)) && ToolController.Instance != null) ToolController.Instance.Message = why + ".";
-                    else _wayDrafts.Remove(key);
+                    else if (why == null) _wayDrafts.Remove(key);
                     RenderWindow();
                 }, Cozy.Sage, 11f);
                 send.SetEnabled(no == null && carrier != Entity.Null);

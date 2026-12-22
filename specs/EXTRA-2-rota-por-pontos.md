@@ -139,3 +139,19 @@ Roteiro manual (15 min): mandar a carroça a um posto pela rota livre e ver o "t
 - H3-5: mapa que desenha só o conhecido e camada de ameaças. Sem a camada, o aviso de perigo do trecho fica só no conhecido de H2-3.
 - Telas: `Caminho-B`, `Mapa-Grupos-A`, `Atacar-A`, `Atacar-Fora-A`, `Expedicao-B`, `Emboscada-B`. Com a pergunta 7 em (b), tudo espera a rodada nova.
 - Arte: nenhuma de modelo. Os pontos e a linha são interface. O pino numerado é o da ronda.
+
+## Como ficou (22/12)
+
+Código: `Routes.cs` (números, ordens, cursor, linha, save), `TravelRoutes.cs` (pontos na estrada e prévia da ficha), `TravelPlan.cs` (`WalkPlanJob.Via`), `GameUI.Route.cs`. Testes: `RouteTests` (um por aceite), `RoutePerformanceTests`, `VillagerTests.Assault_ByPoints…` (aceite 7) e `VillagerTests.Patrols_AMusteredMilitiaman…` (aceite 15).
+
+Diverge ou foi lido assim:
+
+- **Corte (regra 14, aceite 8):** a rota nova vai do último da fila até o **primeiro ponto depois do corte** (passando pelos que faltam antes dele); do ponto em diante tudo fica igual.
+- **Mudar na estrada (aceite 9):** a rota nova sai da célula do último da fila; quem está na frente volta pela própria fila até lá, para ninguém saltar.
+- **Volta (regra 12):** ataque e socorro voltam em grupo novo, que recebe os pontos ao contrário (valem por 2 dias, `ReturnKeepDays`, número provisório). Quem foi em **ajuda** a uma emboscada volta andando como hoje, sem grupo: os pontos só valem se a volta virar viagem.
+- **Toras (regra 8):** contadas no job. Antes a conta corria no quadro, em toda viagem.
+- **Construir:** leva ao lugar e abre a ferramenta de ponte ou rampa; o custo aparece ao marcar, não na ficha.
+- **Partir:** a ficha conclui o caminho e volta à tela que manda o grupo; o botão de partir é o dela, e uma recusa diz o trecho.
+- **Mapa:** os trechos são retos de ponto a ponto; só a rota livre é desenhada como é. Não mostra água.
+- **Fica para depois:** o grupo e os pontos passados no mapa (`Mapa-Grupos-A`), e a camada de perigos (dragão, mancha) na ficha.
+- Quem vai buscar uma carroça parada usa sempre a rota livre a pé.
