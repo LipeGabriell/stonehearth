@@ -908,7 +908,10 @@ namespace Hearth.Village
             bool think = now >= _nextPetThink;
             if (think) _nextPetThink = now + PetRules.ThinkEvery;
             VoxelReader petWorld = VoxelReader.Create(em);
-            Pets.Steer(em, entities, animals, now, think, ref petWorld);
+            if (think) Pets.Think(em, entities, animals, now, ref petWorld);
+            em.CompleteDependencyBeforeRO<VillagerBody>();
+            em.CompleteDependencyBeforeRW<PatrolStep>();
+            Pets.Steer(entities, animals, GetComponentLookup<VillagerBody>(true), GetBufferLookup<PatrolStep>());
             GuardWolves.Steer(em, animals);
             using var events = new NativeArray<FaunaContactResult>(animals.Length, Allocator.TempJob);
             var view = VoxelReader.Create(em).ForJobs(GetBufferLookup<VoxelCell>(true));

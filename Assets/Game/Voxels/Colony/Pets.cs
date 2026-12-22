@@ -717,15 +717,16 @@ namespace Hearth.Village
         /// (o que está fazendo, o perigo e as feridas, a lava, o caminho, a viagem) e o que vale no dono
         /// (PetBond). O passo em si é o do WildMovementJob: degrau de 2, nunca salto.
         /// </summary>
-        public static void Steer(EntityManager em, NativeArray<Entity> entities, NativeArray<WildAnimal> animals, double now, bool think, ref VoxelReader world)
+        public static void Think(EntityManager em, NativeArray<Entity> entities, NativeArray<WildAnimal> animals, double now, ref VoxelReader world)
         {
+
             Dictionary<int, Entity> byId = null;
             Dictionary<int, int3> beds = null;
             Dictionary<Entity, PetBond> bonds = null;
             bool lava = false;
             LavaState lavaState = default;
             bool anyPet = false;
-            for (int i = 0; think && i < animals.Length; i++)
+            for (int i = 0; i < animals.Length; i++)
             {
                 WildAnimal a = animals[i];
                 if (a.Pet == 0 || !a.Tamed || a.Health <= 0f) continue;
@@ -767,10 +768,13 @@ namespace Hearth.Village
                 Think(em, entities[i], ref a, s, now, ref world, byId, beds, bonds, lava, lavaState);
                 animals[i] = a;
             }
-            if (think) WriteBonds(em, bonds);
-            // Then, every frame, the goal and the pace (lookups: no structural change from here on).
-            var bodies = em.GetComponentLookup<VillagerBody>(true);
-            var routes = em.GetBufferLookup<PatrolStep>();
+            WriteBonds(em, bonds);
+        }
+
+        /// <summary>Every frame (after <see cref="Think"/> on its second): the goal and the pace. Lookups
+        /// taken after any structural change of the reckoning.</summary>
+        public static void Steer(NativeArray<Entity> entities, NativeArray<WildAnimal> animals, ComponentLookup<VillagerBody> bodies, BufferLookup<PatrolStep> routes)
+        {
             for (int i = 0; i < animals.Length; i++)
             {
                 WildAnimal a = animals[i];

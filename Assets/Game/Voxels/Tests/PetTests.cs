@@ -883,6 +883,7 @@ namespace Hearth.Voxels.Tests
             }
             using var q = em.CreateEntityQuery(typeof(WildAnimal));
             using var entities = q.ToEntityArray(Allocator.TempJob);
+            var sim = world.CreateSystemManaged<WildFaunaSystem>(); // only for its lookups
             var watch = new System.Diagnostics.Stopwatch();
             int frames = 240;
             for (int f = -60; f < frames; f++) // the first second warms up (the JIT), and is not counted
@@ -890,7 +891,8 @@ namespace Hearth.Voxels.Tests
                 using var animals = q.ToComponentDataArray<WildAnimal>(Allocator.TempJob);
                 VoxelReader reader = VoxelReader.Create(em);
                 if (f >= 0) watch.Start();
-                Pets.Steer(em, entities, animals, 400 + f / 60.0, (f + 60) % 60 == 0, ref reader);
+                if ((f + 60) % 60 == 0) Pets.Think(em, entities, animals, 400 + f / 60.0, ref reader);
+                Pets.Steer(entities, animals, sim.GetComponentLookup<VillagerBody>(true), sim.GetBufferLookup<PatrolStep>());
                 watch.Stop();
                 q.CopyFromComponentDataArray(animals);
             }
