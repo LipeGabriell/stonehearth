@@ -82,7 +82,7 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | H3-1 | A cidade fora de vista é simulada por inteiro ou resumida? | Por inteiro: o prefeito existe para ela andar sem o jogador, não para poupar processamento. |
 | H3-1 | O prefeito constrói o que quiser? | Não: só casas, só em lotes que o jogador marcou, só com a planta do lote. |
 | H3-1 | O prefeito cava, derruba ou põe máquinas? | Nunca. |
-| H3-1 | Quantos moradores tem uma cidade? | Até 12 (o posto, até 6). |
+| H3-1 | Quantos moradores tem uma cidade? | Até 12 (o posto, até 6). Desde 22/12, valores de teste: 40 e 12; a vila principal, 100. |
 | H3-1 | O imposto entra direto no tesouro? | Não: vai na carroça e pode ser saqueado. |
 | H3-2 | Como a guerra com um vizinho começa e acaba? | Decidido em 18/12 que existe e não tem volta. Assumido: começa por ataque do jogador a um rival ou por ultimato de terra; só acaba arrasando a vila. |
 | H3-2 | O bando de guerra vizinho leva cativos? | Não. O estandarte ele toma (decidido em 18/12), pelas regras de H1-4, com 4 soldados ou mais. |

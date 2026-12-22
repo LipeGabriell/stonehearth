@@ -172,7 +172,7 @@ namespace Hearth.Client
                 void Need(string label, string value, bool ok) => arrive.Add(Line((ok ? "✓ " : "✗ ") + label, value, ok ? Cozy.Broto : Cozy.Telha));
                 Need("Ânimo médio", $"{Mathf.RoundToInt(check.Mood * 100f)}% / {Mathf.RoundToInt(check.MoodNeeded * 100f)}%", check.MoodOk);
                 Need("Comida", $"{check.Food} / {check.FoodNeeded}", check.FoodOk);
-                Need("Vagas", $"{check.People} / {ImmigrationCheck.MostPeople}", check.RoomOk);
+                Need("Vagas", $"{check.AtHome} / {ImmigrationCheck.MostPeople}", check.RoomOk);
                 if (!check.BannerOk) Need("Estandarte", "fora do lugar", false); // H1-4
                 left.Add(arrive);
 

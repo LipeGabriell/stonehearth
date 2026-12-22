@@ -814,6 +814,56 @@ namespace Hearth.Voxels.Tests
             WorkRules.SetSuspended(em, WorkKind.Build, false);
         }
 
+        /// <summary>Os tetos altos (22/12) na tela: 100 na lista de Moradores, com rolagem até o último, e
+        /// uma cidade cheia na janela dos Postos (no cartão, os primeiros rostos e a conta do resto).</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator CemMoradores_NaLista_EUmaCidadeCheia()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            int people;
+            using (var q = em.CreateEntityQuery(typeof(Villager))) people = q.CalculateEntityCount();
+            var residents = new System.Collections.Generic.List<Entity>();
+            for (int i = people; i < ImmigrationCheck.MostPeople; i++)
+            {
+                Entity v = ColonySetup.SpawnVillager(em, "Morador " + i, banner + new int3(i % 9 - 4, 0, i / 9 % 9 - 4), (Profession)(i % 6), (uint)(100 + i * 7));
+                if (residents.Count < CityRules.MostResidents) residents.Add(v);
+            }
+            GameUI.Instance.OpenWindow("moradores", "Lista");
+            for (int i = 0; i < 10; i++) yield return null;
+            VisualElement root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            var rows = root.Query<Button>().Where(b => b.tooltip == "Localizar na vila").ToList();
+            Assert.AreEqual(ImmigrationCheck.MostPeople, rows.Count, "uma linha por morador");
+            var body = (ScrollView)typeof(GameUI).GetField("_windowBody", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(GameUI.Instance);
+            yield return Capture("moradores-100-topo.png");
+            body.scrollOffset = new Vector2(0f, float.MaxValue);
+            for (int i = 0; i < 5; i++) yield return null;
+            Rect view = body.contentViewport.worldBound, last = rows[rows.Count - 1].worldBound;
+            Assert.IsTrue(last.yMin >= view.yMin && last.yMax <= view.yMax, $"a rolagem chega ao último: linha {last}, janela {view}");
+            yield return Capture("moradores-100-fim.png");
+            GameUI.Instance.OpenWindow("moradores", "Trabalhos");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("trabalhos-100.png");
+
+            Entity post = Outposts.FoundForTests(em, banner + new int3(170, 0, 0), residents);
+            Assert.AreNotEqual(Entity.Null, post);
+            Cities.CharterForTests(em, post, residents[0]);
+            yield return null;
+            GameUI.Instance.OpenWindow("postos");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.IsNotNull(root.Query<Label>().Where(l => l.text == $"{CityRules.MostResidents}/{CityRules.MostResidents}").First(), "a conta da cidade cheia");
+            yield return Capture("cidade-40.png");
+        }
+
         /// <summary>The zones submenu opening upward: the field chosen, its crops above the strip;
         /// then the stockpile's facts.</summary>
         [UnityTest, Timeout(600000)]
