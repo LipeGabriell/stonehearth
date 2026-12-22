@@ -45,13 +45,18 @@ namespace Hearth.Client
             Matrix4x4 torso = Matrix4x4.Translate(new Vector3(0, 5.5f, 0) * V);
             Matrix4x4 head = Matrix4x4.Translate(new Vector3(0, 14.5f, 0) * V) * Matrix4x4.Rotate(Quaternion.Euler(0, 0, -3f));
             string hat = VillagerModel.HatName(job, trader);
-            Add("villager/torso_" + VillagerModel.OutfitName(job, trader), torso);
-            Add("villager/hand", Matrix4x4.Translate(new Vector3(9f, 8.5f, 1f) * V));
-            Add("villager/hand_left", Matrix4x4.Translate(new Vector3(-9f, 8.5f, 1f) * V));
+            // O traje do Druida e do Mago (arte H4): o manto, as mãos por fora dele, o cabelo comprido preso.
+            bool robe = !trader && (job == Profession.Druid || job == Profession.FireMage);
+            float hands = robe ? 9f + VillagerModel.RobeHands : 9f;
+            int style = VillagerModel.HairStyleOf(look, job, trader);
+            Add(VillagerModel.TorsoPath(job, trader, look), torso);
+            Add("villager/hand", Matrix4x4.Translate(new Vector3(hands, 8.5f, 1f) * V));
+            Add("villager/hand_left", Matrix4x4.Translate(new Vector3(-hands, 8.5f, 1f) * V));
             Add("villager/head", head);
-            Add("villager/hair_" + VillagerModel.HairName(VillagerLooks.HairStyle(look)) + (hat != null ? "_hat" : ""), head);
-            if (VillagerLooks.Beard(look)) Add(VillagerLooks.HairStyle(look) == 1 ? "villager/beard_long" : "villager/beard", head);
+            Add("villager/hair_" + VillagerModel.HairName(style) + (hat != null ? "_hat" : ""), head);
+            if (VillagerLooks.Beard(look)) Add(style == 1 ? "villager/beard_long" : "villager/beard", head);
             if (hat != null) Add("villager/hat_" + hat, head);
+            else if (job == Profession.Druid && !trader) Add("villager/crown_druid", head);
             if (parts.Count < 3) return null;
 
             return RasterParts(parts, VillagerModel.PaletteOf(look, job, trader), new Vector3(0, 2.1f, 0), 2.05f, 200f);

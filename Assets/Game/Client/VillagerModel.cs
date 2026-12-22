@@ -64,8 +64,8 @@ namespace Hearth.Client
             Profession.Tanner => Cozy.Hex(0x7A5638),
             Profession.Engineer => Cozy.Hex(0x70645A),
             Profession.Alchemist => Cozy.Hex(0x5C7896),
-            Profession.FireMage => Cozy.Hex(0xB04028), // H4-6, provisório: a roupa do Mago em vermelho-brasa
-            Profession.Druid => Cozy.Hex(0x547850), // H4-5 (provisório: só a cor da roupa)
+            Profession.FireMage => Cozy.Hex(0xB04028), // H4-6: o vermelho do traje do Mago (marfim e cobre)
+            Profession.Druid => Cozy.Hex(0x547850), // H4-5: o verde do traje do Druida
             _ => Color.clear,
         };
     }
@@ -138,6 +138,34 @@ namespace Hearth.Client
             Profession.Mason => "carpenter",
             _ => "worker",
         };
+
+        /// <summary>Druida e Mago de fogo vestem o traje aprovado (arte H4, Tools/voxart/h4.py): o
+        /// manto no lugar do torso, o cajado na mão e, no Druida, a galhada com a coroa de folhas.</summary>
+        static bool Robed(Profession p, bool trader) => !trader && (p == Profession.Druid || p == Profession.FireMage);
+
+        /// <summary>No traje, as mãos ficam tanto (voxels) mais longe do corpo, de cada lado: passam
+        /// por fora do manto e embaixo das mangas e ombreiras, nos mesmos movimentos.</summary>
+        public const float RobeHands = 2f;
+
+        public const string DruidStaff = "villager/tool_druidstaff", FireStaff = "villager/tool_firestaff";
+
+        /// <summary>O torso desenhado: o do traje (com a barba, o peito livre para ela; com o rabo de
+        /// cavalo, a fenda nas costas) ou o da roupa do ofício.</summary>
+        public static string TorsoPath(Profession p, bool trader, uint look)
+        {
+            if (!Robed(p, trader)) return "villager/torso_" + Outfit(p, trader);
+            int style = HairStyleOf(look, p, trader);
+            return "villager/torso_" + (p == Profession.Druid ? "druid" : "firemage")
+                + (VillagerLooks.Beard(look) ? "_beard" : "") + (style == 3 ? "_tail" : "");
+        }
+
+        /// <summary>O cabelo de quem veste o traje: o comprido vai preso em rabo de cavalo (solto, ele
+        /// entraria no manto quando a cabeça vira).</summary>
+        public static int HairStyleOf(uint look, Profession p, bool trader)
+        {
+            int style = VillagerLooks.HairStyle(look);
+            return Robed(p, trader) && style == 1 ? 3 : style;
+        }
 
         static string HatOf(Profession p, bool trader) => trader ? "trader" : p switch
         {
@@ -229,6 +257,8 @@ namespace Hearth.Client
             Profession.Healer => "ladle",
             Profession.Weaver => "spindle",
             Profession.Bard => "lute",
+            Profession.Druid => "druidstaff",
+            Profession.FireMage => "firestaff",
             _ => "mallet",
         };
 
@@ -379,7 +409,8 @@ namespace Hearth.Client
             bool aiming = working && gear.TwoHanded;
             // A lança vai em estocada (lote 1, `lote1-milicia.png`): as duas mãos nela, na altura do
             // peito, ela recua e sai reta para a frente; o corpo acompanha um pouco.
-            bool thrusting = working && gear.MainHand == Spear;
+            // O cajado do Druida e do Mago vai do mesmo jeito: apontado para a frente.
+            bool thrusting = working && (gear.MainHand == Spear || gear.MainHand == DruidStaff || gear.MainHand == FireStaff);
             float lean = use == Use.Cart ? 6f : pushing || use != Use.None ? 0f : aiming ? 2f : thrusting ? Mathf.Lerp(-3f, 6f, strike) : working ? Mathf.Lerp(-5f, 12f, strike) : walking ? 5f : 0f;
 
             // Standing about: look around now and then, blink.
@@ -419,15 +450,19 @@ namespace Hearth.Client
             Matrix4x4 m = root * Matrix4x4.Translate(new Vector3(0, bounce * V, 0));
             float slim = VillagerLooks.Slim(look) ? 0.92f : 1f;
             Matrix4x4 torso = m * Matrix4x4.TRS(new Vector3(0, torsoY, 0) * V, Quaternion.Euler(lean, sway, 0), Vector3.one);
-            DrawPart(gear.Body ?? "villager/torso_" + Outfit(job, trader), torso * Matrix4x4.Scale(new Vector3(slim, 1f + breathe, 1f)), palette);
+            // O traje do Druida e do Mago sai na cama (o manto não cabe debaixo das cobertas).
+            bool robe = Robed(job, trader) && gear.Body == null && use != Use.Lie;
+            string torsoPath = gear.Body ?? (robe ? TorsoPath(job, trader, look) : "villager/torso_" + Outfit(job, trader));
+            DrawPart(torsoPath, torso * Matrix4x4.Scale(new Vector3(slim, 1f + breathe, 1f)), palette);
+            float wide = robe ? RobeHands : 0f;
 
             // ---- hands, floating at the sides (in the torso's frame, from its bottom)
             float handY = HandY - TorsoY;
             // Hands keep their thumbs (3 voxels in from the hand's centre) clear of the torso.
-            float handX = 9f * slim;
+            float handX = 9f * slim + wide;
             // Going through a doorway (or right by one) the hands come in to the body, so the
             // villager passes between the jambs and the leaves folded back by them.
-            if (ByADoor(em, body.Feet)) handX = 8f * slim;
+            if (ByADoor(em, body.Feet)) handX = 8f * slim + wide;
             Vector3 right, left;
             Quaternion rightTurn = Quaternion.identity, leftTurn = Quaternion.identity;
             float busy = Mathf.Sin(time * 4.1f + seed); // small working motions
@@ -450,8 +485,8 @@ namespace Hearth.Client
             {
                 // Arms up and out, above the sideburns and clear of the hat's brim, a slow stretch.
                 float reach = Mathf.Sin(time * 1.6f + seed) * 0.6f;
-                right = new Vector3(12.5f, HeadY - TorsoY + 7f + reach, 0f);   // wide of the hair and sideburns
-                left = new Vector3(-12.5f, HeadY - TorsoY + 7f + reach, 0f);
+                right = new Vector3(12.5f + wide, HeadY - TorsoY + 7f + reach, 0f);   // wide of the hair and sideburns
+                left = new Vector3(-12.5f - wide, HeadY - TorsoY + 7f + reach, 0f);
             }
             else if (use == Use.Cheer)
             {
@@ -459,19 +494,19 @@ namespace Hearth.Client
                 // stretch), then the left comes down and the right pumps its fist.
                 bool both = cheer < 1.15f;
                 float pump = both ? 0f : Mathf.Abs(Mathf.Sin((cheer - 1.15f) * 9f)) * 1.2f;
-                right = new Vector3(12.5f, HeadY - TorsoY + 7f + pump, 0f);
-                left = both ? new Vector3(-12.5f, HeadY - TorsoY + 7f, 0f) : new Vector3(-handX, handY, 1f);
+                right = new Vector3(12.5f + wide, HeadY - TorsoY + 7f + pump, 0f);
+                left = both ? new Vector3(-12.5f - wide, HeadY - TorsoY + 7f, 0f) : new Vector3(-handX, handY, 1f);
             }
             else if (use == Use.Chat)
             {
                 // Talking with the hands, a little in front (behind the beard's line).
-                right = new Vector3(8.5f, handY + 1f + busy * 0.8f, 4f);
-                left = new Vector3(-8.5f, handY + 0.5f - busy * 0.4f, 3f);
+                right = new Vector3(8.5f + wide, handY + 1f + busy * 0.8f, 4f);
+                left = new Vector3(-8.5f - wide, handY + 0.5f - busy * 0.4f, 3f);
             }
             else if (use == Use.Nap || use == Use.SitGround)
             {
-                right = new Vector3(8.5f, 2.5f, 4f);   // beside the knees, clear of the boots in front
-                left = new Vector3(-8.5f, 2.5f, 4f);
+                right = new Vector3(8.5f + wide, 2.5f, 4f);   // beside the knees, clear of the boots in front
+                left = new Vector3(-8.5f - wide, 2.5f, 4f);
             }
             else if (use == Use.Sit || use == Use.Eat)
             {
@@ -479,9 +514,9 @@ namespace Hearth.Client
                 // (keeping its back 11.5 out, past the beard and moustache) and back.
                 float bite = Mathf.SmoothStep(0f, 1f, Mathf.PingPong(time * 0.9f + seed, 1f));
                 right = bite < 0.4f
-                    ? Vector3.Lerp(new Vector3(7.5f, 3f, 8f), new Vector3(7.5f, 6f, 11.5f), bite / 0.4f)
-                    : Vector3.Lerp(new Vector3(7.5f, 6f, 11.5f), new Vector3(3f, 13f, 11.5f), (bite - 0.4f) / 0.6f);
-                left = new Vector3(-7.5f, 3f, 8f);
+                    ? Vector3.Lerp(new Vector3(7.5f + wide, 3f, 8f), new Vector3(7.5f + wide, 6f, 11.5f), bite / 0.4f)
+                    : Vector3.Lerp(new Vector3(7.5f + wide, 6f, 11.5f), new Vector3(3f + wide, 13f, 11.5f), (bite - 0.4f) / 0.6f);
+                left = new Vector3(-7.5f - wide, 3f, 8f);
             }
             else if (use == Use.Window)
             {
@@ -496,14 +531,14 @@ namespace Hearth.Client
             {
                 // Hands at work on the station's front (reaching just to its edge), below the
                 // beard, the tool put away.
-                right = new Vector3(7f, 4.8f + busy * 0.5f, 7f);
-                left = new Vector3(-7f, 4.8f - busy * 0.5f, 7f);
+                right = new Vector3(7f + wide, 4.8f + busy * 0.5f, 7f);
+                left = new Vector3(-7f - wide, 4.8f - busy * 0.5f, 7f);
             }
             else if (holding)
             {
                 // Out in front of the apron, below the beard.
-                right = new Vector3(7.5f, handY - 1.5f, 8f);
-                left = new Vector3(-7.5f, handY - 1.5f, 8f);
+                right = new Vector3(7.5f + wide, handY - 1.5f, 8f);
+                left = new Vector3(-7.5f - wide, handY - 1.5f, 8f);
             }
             else if (aiming)
             {
@@ -517,7 +552,7 @@ namespace Hearth.Client
             {
                 // A mão direita atrás, a esquerda 9 adiante na haste, as duas fora do tronco e abaixo
                 // da barba; a haste entra um pouco para o meio (12°), como na prancha aprovada.
-                right = new Vector3(ThrustX, handY + ThrustUp, Mathf.Lerp(ThrustBack, ThrustOut, strike));
+                right = new Vector3(ThrustX + wide, handY + ThrustUp, Mathf.Lerp(ThrustBack, ThrustOut, strike));
                 rightTurn = Quaternion.Euler(0f, -ThrustYaw, 0f);
                 left = right + rightTurn * new Vector3(0f, 0f, ThrustReach);
             }
@@ -525,9 +560,9 @@ namespace Hearth.Client
             {
                 // Raised beside the head (the tool beyond the hair, x 10 and out), swung down in
                 // front of the body; out wide until the end so the tool clears head and shoulder.
-                right = new Vector3(Mathf.Lerp(11f, 8.5f, strike * strike * strike), Mathf.Lerp(handY + 4f, handY, strike), Mathf.Lerp(-1f, 8.5f, strike));
+                right = new Vector3(Mathf.Lerp(11f, 8.5f, strike * strike * strike) + wide, Mathf.Lerp(handY + 4f, handY, strike), Mathf.Lerp(-1f, 8.5f, strike));
                 rightTurn = Quaternion.Euler(Mathf.Lerp(-130f, 5f, strike), 0, 0);
-                left = new Vector3(-9.5f, handY + 1.5f, 4f);
+                left = new Vector3(-9.5f - wide, handY + 1.5f, 4f);
             }
             else
             {
@@ -587,12 +622,13 @@ namespace Hearth.Client
             DrawPart(face, head, palette);
             string hat = use == Use.Lie ? null : villager.Id == MayorIdNow(em) && !trader ? "mayor" : HatOf(job, trader);
             string helmet = use == Use.Lie ? null : gear.Head; // a helmet hides the hair (off in bed)
-            int style = VillagerLooks.HairStyle(look);
+            int style = robe ? HairStyleOf(look, job, trader) : VillagerLooks.HairStyle(look);
             if (helmet == null)
                 DrawPart("villager/hair_" + HairNames[style] + (hat != null ? "_hat" : ""), head, palette);
             if (VillagerLooks.Beard(look)) DrawPart(style == 1 ? "villager/beard_long" : "villager/beard", head, palette); // long locks cover the sideburns
             if (helmet != null) DrawPart(helmet, head, palette);
             else if (hat != null) DrawPart("villager/hat_" + hat, head, palette);
+            else if (robe && job == Profession.Druid) DrawPart("villager/crown_druid", head, palette);
 
             if (body.Sleeping && GameSettings.Particles > 0)
             {

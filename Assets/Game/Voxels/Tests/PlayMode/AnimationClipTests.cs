@@ -212,6 +212,7 @@ namespace Hearth.Voxels.Tests
             Entity bed = Put(PartKind.Bed, new int3(16, 0, 9), style: PartStyles.Fine);
             Put(PartKind.Table, new int3(8, 0, 14), style: PartStyles.Fine);
             Entity chair = Put(PartKind.Chair, new int3(12, 0, 14), style: PartStyles.Fine);
+            Entity robeChair = Put(PartKind.Chair, new int3(4, 0, 14), style: PartStyles.Fine); // o Druida sentado, no traje
             Entity window = Put(PartKind.Window, new int3(32, 1, 20));
             Entity forge = Put(PartKind.Forge, new int3(6, 0, 20));
             Entity anvil = Put(PartKind.Anvil, new int3(9, 0, 20));
@@ -243,6 +244,23 @@ namespace Hearth.Voxels.Tests
                 Entity spearman = ColonySetup.SpawnVillager(em, "Lanca", o, Profession.Worker, 33u);
                 em.SetComponentData(spearman, new Militiaman { Marked = true, Weapon = MilitiaWeapon.Spear });
                 poses.Add((spearman, o + new float3(36.5f, 0, 14.5f), math.PI / 2f, true, false, -1, Entity.Null));
+            }
+            {
+                // Arte H4: o Druida e o Mago de fogo no traje, nos cinco cabelos (o comprido vai preso em
+                // rabo de cavalo), com e sem barba: trabalhando (o cajado em estocada), parados e carregando.
+                var robes = new (Profession job, int style, bool beard, bool working, int carry)[]
+                {
+                    (Profession.Druid, 0, false, true, -1), (Profession.Druid, 1, true, true, -1), (Profession.Druid, 2, true, false, -1), (Profession.Druid, 3, false, false, (int)Item.Log),
+                    (Profession.FireMage, 4, true, true, -1), (Profession.FireMage, 1, false, true, -1), (Profession.FireMage, 3, true, false, -1), (Profession.FireMage, 0, false, false, (int)Item.Grain),
+                };
+                for (int i = 0; i < robes.Length; i++)
+                {
+                    Entity r = ColonySetup.SpawnVillager(em, $"Traje{i}", o, robes[i].job, (uint)(40 + i));
+                    Villager who = em.GetComponentData<Villager>(r);
+                    who.Face = Appearance.Make(i % 5, i % 10, robes[i].style, robes[i].beard, 0);
+                    em.SetComponentData(r, who);
+                    poses.Add((r, o + new float3(0.5f + i * 2.5f, 0, 17.5f), math.PI / 2f, robes[i].working, false, robes[i].carry, Entity.Null));
+                }
             }
             poses.Add((ColonySetup.SpawnVillager(em, "Carrega", o, Profession.Worker, 11u), o + new float3(20.5f, 0, 5.5f), 0f, false, false, (int)Item.Log, Entity.Null));
             poses.Add((ColonySetup.SpawnVillager(em, "Carrega2", o, Profession.Cook, 12u), o + new float3(23.5f, 0, 5.5f), 0f, false, false, (int)Item.Grain, Entity.Null));
@@ -280,11 +298,12 @@ namespace Hearth.Voxels.Tests
             {
                 (bed, "NaCama", new VillagerTask { Kind = TaskKind.Sleep, Entity = bed, Step = 1, Timer = 9999f }, true),
                 (chair, "Sentado", new VillagerTask { Kind = TaskKind.Eat, Entity = chair, Index = 1, Step = 2, Timer = 9999f }, false),
+                (robeChair, "DruidaSentado", new VillagerTask { Kind = TaskKind.Eat, Entity = robeChair, Index = 1, Step = 2, Timer = 9999f }, false),
             })
             {
                 MechanicalPart part = em.GetComponentData<MechanicalPart>(piece);
                 PartCatalog.UseInWorld(part.Kind, part.Anchor, part.Orientation, out float3 point, out float heading, out _);
-                Entity who = ColonySetup.SpawnVillager(em, name, o, Profession.Farmer, 22u);
+                Entity who = ColonySetup.SpawnVillager(em, name, o, piece == robeChair ? Profession.Druid : Profession.Farmer, 22u);
                 poses.Add((who, point, heading, !sleeping, sleeping, -1, Entity.Null));
                 tasks[who] = task;
             }

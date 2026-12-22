@@ -98,6 +98,24 @@ FIXED = [
     ("CROP_PUMPKIN", "EE8520"), ("CROP_PUMPKIN_LIGHT", "FFB32C"), ("CROP_PUMPKIN_STEM", "925021"),
     ("CROP_FLAX", "426FDE"), ("CROP_FLAX_LIGHT", "83BBFF"), ("CROP_FLAX_PALE", "D0E8FF"),
     ("CROP_DYE", "C22A60"), ("CROP_DYE_LIGHT", "F4608F"),
+    # Adendo H4 (h4.py): Druida A2 e as formas do Bosque A, Mago de fogo C2, dragão Rubro, a fauna da
+    # floresta e do vulcão, o elemental B3 e o grande guardião B8. Cada cor do estudo é ela mesma ou a
+    # vizinha da paleta a até 9 em cada canal (as mais usadas ficam exatas); a paleta chega a 238 (240
+    # a 246 são do editor de referências).
+    ("H4_193E31", "193E31"), ("H4_1A6651", "1A6651"), ("H4_20171A", "20171A"), ("H4_207957", "207957"), ("H4_241E30", "241E30"),
+    ("H4_263833", "263833"), ("H4_312929", "312929"), ("H4_32201C", "32201C"), ("H4_36705A", "36705A"), ("H4_39445A", "39445A"),
+    ("H4_47384A", "47384A"), ("H4_508333", "508333"), ("H4_532420", "532420"), ("H4_535744", "535744"), ("H4_542433", "542433"),
+    ("H4_57EDBD", "57EDBD"), ("H4_5CA451", "5CA451"), ("H4_64402B", "64402B"), ("H4_684A4D", "684A4D"), ("H4_75B5A3", "75B5A3"),
+    ("H4_762D20", "762D20"), ("H4_774533", "774533"), ("H4_7D91AA", "7D91AA"), ("H4_7DFAC4", "7DFAC4"), ("H4_7EDCDC", "7EDCDC"),
+    ("H4_84FFCF", "84FFCF"), ("H4_872534", "872534"), ("H4_948260", "948260"), ("H4_98B745", "98B745"), ("H4_98D979", "98D979"),
+    ("H4_9F5130", "9F5130"), ("H4_A03632", "A03632"), ("H4_A06036", "A06036"), ("H4_A13025", "A13025"), ("H4_A2BBFF", "A2BBFF"),
+    ("H4_A5DF54", "A5DF54"), ("H4_AB572D", "AB572D"), ("H4_B4CABB", "B4CABB"), ("H4_B4E456", "B4E456"), ("H4_B99453", "B99453"),
+    ("H4_BA7844", "BA7844"), ("H4_BA7B32", "BA7B32"), ("H4_BD4428", "BD4428"), ("H4_BE905D", "BE905D"), ("H4_C72D19", "C72D19"),
+    ("H4_C85922", "C85922"), ("H4_D65432", "D65432"), ("H4_E3A744", "E3A744"), ("H4_E8D8B6", "E8D8B6"), ("H4_E8EEF4", "E8EEF4"),
+    ("H4_ECA258", "ECA258"), ("H4_F5C46A", "F5C46A"), ("H4_FF5421", "FF5421"), ("H4_FF6017", "FF6017"), ("H4_FF7726", "FF7726"),
+    ("H4_FF7937", "FF7937"), ("H4_FF8737", "FF8737"), ("H4_FFA623", "FFA623"), ("H4_FFBF49", "FFBF49"), ("H4_FFCB81", "FFCB81"),
+    ("H4_FFD44A", "FFD44A"), ("H4_FFE8BC", "FFE8BC"), ("H4_FFEA72", "FFEA72"), ("H4_FFF1CC", "FFF1CC"), ("H4_FFF5A4", "FFF5A4"),
+    ("H4_FFF5B9", "FFF5B9"), ("H4_FFFFFF", "FFFFFF"),
 ]
 
 PIVOT = 255
