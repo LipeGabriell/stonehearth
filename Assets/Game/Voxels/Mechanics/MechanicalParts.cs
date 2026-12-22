@@ -138,6 +138,8 @@ namespace Hearth.Voxels.Mechanics
         StandingStone,
         /// <summary>H4-4: o marco de contenção (1 × 1): a mancha não avança a menos de 12 blocos dele.</summary>
         ContainmentMarker,
+        /// <summary>H4-7: o astrolábio (2 × 2, a céu aberto): os sinais dos eventos chegam 2 dias antes, previsão de 3 dias.</summary>
+        Astrolabe,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -319,6 +321,7 @@ namespace Hearth.Voxels.Mechanics
             PartKind.DragonSkull => "crânio do dragão",
             PartKind.StandingStone => "pedra de pé",
             PartKind.ContainmentMarker => "marco de contenção",
+            PartKind.Astrolabe => "astrolábio",
             _ => "cadeira",
         };
 
@@ -436,6 +439,7 @@ namespace Hearth.Voxels.Mechanics
                 case PartKind.Trap: // flush with the ground
                     cells.Add(int3.zero);
                     break;
+                case PartKind.Astrolabe: // H4-7: dois por dois, dois de altura: a base de pedra e os anéis
                 case PartKind.ColdChamber: // H4-3: dois por dois, dois de altura: a câmara de pedra
                     for (int y = 0; y <= 1; y++)
                     for (int z = 0; z <= 1; z++)
