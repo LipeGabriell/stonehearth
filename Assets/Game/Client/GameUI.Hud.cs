@@ -673,7 +673,7 @@ namespace Hearth.Client
             _windowFoot.style.paddingTop = _windowFoot.style.paddingBottom = 8;
             _windowFoot.style.borderTopWidth = 2;
             _windowFoot.style.borderTopColor = Cozy.Linha;
-            _windowFoot.style.backgroundColor = Cozy.Cabecalho;
+            _windowFoot.style.backgroundColor = Cozy.CabecalhoFundo;
             _window.Add(_windowFoot);
             _windowOverlay = new VisualElement { pickingMode = PickingMode.Ignore };
             _windowOverlay.style.position = Position.Absolute;

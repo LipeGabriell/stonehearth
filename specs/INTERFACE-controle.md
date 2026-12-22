@@ -15,7 +15,7 @@ Capturas Unity: geradas por `Tools/build/testar.ps1 -Grupo hud` (HudB, TradesMen
 
 | Peça | Onde | Uso |
 |---|---|---|
-| Tokens do guia | `CozyTheme.cs` (valores) e `CozyGuia.cs` (os novos: `Contorno`, `Secao`, `Brilho`, `HudFundo`, `Cabecalho`, `Selecao`, `Rotulo`, `Linha`, `Ganho`, `Falta`…; tamanhos `BordaJanela`, `AlturaCabecalho`, `LarguraFichaLateral`…) | `Cozy.X` em todo lugar; não criar cores soltas |
+| Tokens do guia | `CozyTheme.cs` (valores) e `CozyGuia.cs` (os novos: `Contorno`, `Secao`, `Brilho`, `HudFundo`, `CabecalhoFundo`, `Selecao`, `Rotulo`, `Linha`, `Ganho`, `Falta`…; tamanhos `BordaJanela`, `AlturaCabecalho`, `LarguraFichaLateral`…) | `Cozy.X` em todo lugar; não criar cores soltas |
 | Quadrado em tudo | `Resources/HearthTheme.tss` (`* { border-radius: 0 }`) e `Cozy.Border` | nada a fazer |
 | Ícones do guia | `Resources/Sprites/icones/*.png` (28, Point, sem mipmap, sem compressão) | `Cozy.Icone("hammer", 36 ou 72)`; `Cozy.IconeOu("icones/x" ou "icons/x", tinta, tam)`; `Cozy.IconeFamilia(Cozy.Familia.Oficios)` |
 | Cores de família | `Cozy.Tecido(f)`, `Cozy.Orla(f)` | cabeçalhos e detalhes da família |

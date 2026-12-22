@@ -1415,8 +1415,10 @@ namespace Hearth.Client
                 _fps = new Label();
                 _fps.pickingMode = PickingMode.Ignore;
                 _fps.style.position = Position.Absolute;
-                _fps.style.left = 8;
-                _fps.style.bottom = 6;
+                // Top centre, between the village's summary and the clock (the bar fills the bottom).
+                _fps.style.left = Length.Percent(50);
+                _fps.style.translate = new Translate(Length.Percent(-50), 0);
+                _fps.style.top = 4;
                 _fps.style.fontSize = 13;
                 _fps.style.color = Cozy.Creme;
                 _fps.style.unityFontStyleAndWeight = FontStyle.Bold;

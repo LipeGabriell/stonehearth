@@ -548,7 +548,7 @@ namespace Hearth.Client
             banner.style.paddingLeft = banner.style.paddingRight = 16f;
             banner.style.paddingTop = banner.style.paddingBottom = 6f;
             banner.style.marginBottom = 8f;
-            banner.style.backgroundColor = Cabecalho;
+            banner.style.backgroundColor = CabecalhoFundo;
             banner.style.borderBottomWidth = 3;
             banner.style.borderBottomColor = CabecalhoLinha;
             banner.Add(Title(text, Mathf.Max(size, TituloCabecalho)));

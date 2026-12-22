@@ -27,7 +27,7 @@ namespace Hearth.Client
         public static readonly Color HudContorno = Hex(0x231914);
         public static readonly Color HudBrilho = Hex(0xA97B4C);
         /// <summary>O cabeçalho de uma janela e a linha sob ele.</summary>
-        public static readonly Color Cabecalho = Hex(0x30251F);
+        public static readonly Color CabecalhoFundo = Hex(0x30251F);
         public static readonly Color CabecalhoLinha = Hex(0x211712);
         /// <summary>Botões: contorno e linha clara (o corpo é <see cref="MadeiraClara"/>).</summary>
         public static readonly Color BotaoContorno = Hex(0x291C17);
@@ -210,7 +210,7 @@ namespace Hearth.Client
             head.style.marginBottom = 0;
             head.style.minHeight = AlturaCabecalho;
             head.style.flexShrink = 0;
-            head.style.backgroundColor = Cabecalho;
+            head.style.backgroundColor = CabecalhoFundo;
             head.style.borderBottomWidth = 3;
             head.style.borderBottomColor = CabecalhoLinha;
             head.style.paddingLeft = 15;
