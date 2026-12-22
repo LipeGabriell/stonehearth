@@ -451,6 +451,8 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 40 && den.Trail() == 0; i++) den.Tick();
             Assert.Greater(den.Trail(), 10, "o mergulho deixou o rastro");
             Assert.IsTrue(!em.Exists(chair) || em.HasComponent<BurningPart>(chair), "a cadeira na linha pega fogo");
+            Assert.AreEqual(1f - DragonFuryRules.DiveHurt, den.Health(v), 1e-3f, "quem estava na linha levou o mergulho");
+            den.Place(v, new int3(28, Floor, 29)); // sai do rastro (senão ele a derruba em 12 s)
             DragonFury.ForcedPick = DragonSpecial.Roar; // nada mais do ar (sem lutadores, nada)
             den.Tick((int)(12f / Dt));
             int planks = 0, stone = 0;
@@ -622,6 +624,8 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(den.Now, after.Now, 1e-6, "o relógio");
             Entity a2 = ColonyLog.Find(after.Em, em.GetComponentData<Villager>(a).Id);
             after.Dragon.Enabled = true;
+            // O passo fixo do teste (o save guarda a velocidade, não o passo).
+            Colony.SetClock(after.Em, new ColonyClock { FixedDeltaTime = Dt, TimeScale = 1f });
             DragonFury.ForcedPick = DragonSpecial.Roar;
             for (int i = 0; i < 40 && after.Marks() > 0; i++)
             {
