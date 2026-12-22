@@ -14,15 +14,17 @@ Fontes: `Captures/Arte/Modelos-Astra/LEIA-ME.md` (o contrato), `modelos.json` (1
 
 Contagem (VOX do pacote, antes do Lote A): a integrar 155, depende de outra frente 33 (25 da fauna de criação, 8 partes das portas 2/3/4), já integrado 0, rejeitado 0, em aberto 0. Sprites: 76, todos dependem da interface.
 
+Depois do Lote A (22/12): **integrado 34** (os 3 de `vox/01` e os 31 de `vox/07`), a integrar 121, depende de outra frente 33. Das linhas sem VOX: integrados E1 (estocada) e E2 (suporte com 1 a 4 lanças).
+
 ## 1. Os 188 VOX do pacote
 
 Tamanho em voxels (1 bloco = 10): largura em x × profundidade em z × altura em y, dos limites de `modelos.json`.
 
 | # | Peça | Lote / pasta | Escolha aprovada | Onde entra no jogo · tamanho (x×z×y) | Estado |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Lança da milícia (`lanca-B.vox`) | Lote 1 · vox/01 | B (lâmina larga) + estocada | villager/tool_spear (`villager.tool("spear")`), items/militiaspear, furniture/weaponrack_spear · 4×2×41 voxels | a integrar |
-| 2 | Suporte de armas (`suporte-B.vox`) | Lote 1 · vox/01 | B (ferro e madeira), vazio até 4 armas | furniture/weaponrack (`things.weaponrack`) + lanças por arma guardada · 27×9×22 voxels | a integrar |
-| 3 | Poço (`poco-A-madeira.vox`) | Lote 1 · vox/01 | 07A, formato da v2, telhado de madeira; 2×2 no estudo | furniture/well (`things.well`) · 20×18×30 voxels | a integrar |
+| 1 | Lança da milícia (`lanca-B.vox`) | Lote 1 · vox/01 | B (lâmina larga) + estocada | villager/tool_spear (`villager.tool("spear")`), items/militiaspear, furniture/weaponrack_spear · 4×2×41 voxels | **integrado** (Lote A, 22/12) |
+| 2 | Suporte de armas (`suporte-B.vox`) | Lote 1 · vox/01 | B (ferro e madeira), vazio até 4 armas | furniture/weaponrack (`things.weaponrack`) + lanças por arma guardada · 27×9×22 voxels | **integrado** (Lote A, 22/12) |
+| 3 | Poço (`poco-A-madeira.vox`) | Lote 1 · vox/01 | 07A, formato da v2, telhado de madeira; 2×2 no estudo | furniture/well (`things.well`) · 20×18×30 voxels | **integrado** (Lote A, 22/12) |
 | 4 | Vaca (`vaca-malhada.vox`) | Fauna · vox/fauna | malhada | animals/cattle (hoje ovelha ×1,6) · 21×39×23 voxels | depende de outra frente (mecânica de animais: gado, pelagem e herança) |
 | 5 | Boi (`boi-malhada.vox`) | Fauna · vox/fauna | malhada | animals/cattle (macho) · 29×47×30 voxels | depende de outra frente (mecânica de animais: gado, pelagem e herança) |
 | 6 | Bezerro (`bezerro-malhada.vox`) | Fauna · vox/fauna | malhada | animals/cattle filhote (herança 50/50) · 17×28×16 voxels | depende de outra frente (mecânica de animais: gado, pelagem e herança) |
@@ -48,37 +50,37 @@ Tamanho em voxels (1 bloco = 10): largura em x × profundidade em z × altura em
 | 26 | Pinto (`pinto-c.vox`) | Fauna · vox/fauna | C | animals/chicken filhote · 7×10×8 voxels | depende de outra frente (mecânica de animais: pelagem sorteada, macho e filhote) |
 | 27 | Carneiro (`carneiro-c.vox`) | Fauna · vox/fauna | C | animals/sheep (macho) · 21×25×16 voxels | depende de outra frente (mecânica de animais: pelagem sorteada, macho e filhote) |
 | 28 | Cordeiro (`cordeiro-c.vox`) | Fauna · vox/fauna | C | animals/sheep filhote · 13×17×11 voxels | depende de outra frente (mecânica de animais: pelagem sorteada, macho e filhote) |
-| 29 | Trigo (broto) (`wheat-C-0.vox`) | Lote 7 · vox/07 | C | props/wheat_sprout (`lavoura.crop`) · 10×10×16 voxels | a integrar |
-| 30 | Trigo (jovem) (`wheat-C-1.vox`) | Lote 7 · vox/07 | C | props/wheat_young (`lavoura.crop`) · 10×10×19 voxels | a integrar |
-| 31 | Trigo (desenvolvida) (`wheat-C-2.vox`) | Lote 7 · vox/07 | C | props/wheat_grown (`lavoura.crop`) · 10×10×27 voxels | a integrar |
-| 32 | Trigo (para colher) (`wheat-C-3.vox`) | Lote 7 · vox/07 | C | props/wheat_ripe (`lavoura.crop`) · 10×10×30 voxels | a integrar |
-| 33 | Milho (broto) (`corn-B-0.vox`) | Lote 7 · vox/07 | B | props/corn_sprout (`lavoura.crop`) · 10×10×17 voxels | a integrar |
-| 34 | Milho (jovem) (`corn-B-1.vox`) | Lote 7 · vox/07 | B | props/corn_young (`lavoura.crop`) · 10×10×25 voxels | a integrar |
-| 35 | Milho (desenvolvida) (`corn-B-2.vox`) | Lote 7 · vox/07 | B | props/corn_grown (`lavoura.crop`) · 10×10×37 voxels | a integrar |
-| 36 | Milho (para colher) (`corn-B-3.vox`) | Lote 7 · vox/07 | B | props/corn_ripe (`lavoura.crop`) · 10×10×41 voxels | a integrar |
-| 37 | Cenoura (broto) (`carrot-A-0.vox`) | Lote 7 · vox/07 | A | props/carrot_sprout (`lavoura.crop`) · 10×10×17 voxels | a integrar |
-| 38 | Cenoura (jovem) (`carrot-A-1.vox`) | Lote 7 · vox/07 | A | props/carrot_young (`lavoura.crop`) · 11×10×19 voxels | a integrar |
-| 39 | Cenoura (desenvolvida) (`carrot-A-2.vox`) | Lote 7 · vox/07 | A | props/carrot_grown (`lavoura.crop`) · 11×10×21 voxels | a integrar |
-| 40 | Cenoura (para colher) (`carrot-A-3.vox`) | Lote 7 · vox/07 | A | props/carrot_ripe (`lavoura.crop`) · 11×10×22 voxels | a integrar |
-| 41 | Nabo (broto) (`turnip-A-0.vox`) | Lote 7 · vox/07 | A | props/turnip_sprout (`lavoura.crop`) · 10×10×17 voxels | a integrar |
-| 42 | Nabo (jovem) (`turnip-A-1.vox`) | Lote 7 · vox/07 | A | props/turnip_young (`lavoura.crop`) · 11×10×20 voxels | a integrar |
-| 43 | Nabo (desenvolvida) (`turnip-A-2.vox`) | Lote 7 · vox/07 | A | props/turnip_grown (`lavoura.crop`) · 11×10×21 voxels | a integrar |
-| 44 | Nabo (para colher) (`turnip-A-3.vox`) | Lote 7 · vox/07 | A | props/turnip_ripe (`lavoura.crop`) · 11×10×22 voxels | a integrar |
-| 45 | Abóbora (broto) (`pumpkin-C-0.vox`) | Lote 7 · vox/07 | C | props/pumpkin_sprout (`lavoura.crop`) · 10×10×17 voxels | a integrar |
-| 46 | Abóbora (jovem) (`pumpkin-C-1.vox`) | Lote 7 · vox/07 | C | props/pumpkin_young (`lavoura.crop`) · 11×10×15 voxels | a integrar |
-| 47 | Abóbora (desenvolvida) (`pumpkin-C-2.vox`) | Lote 7 · vox/07 | C | props/pumpkin_grown (`lavoura.crop`) · 11×10×18 voxels | a integrar |
-| 48 | Abóbora (para colher) (`pumpkin-C-3.vox`) | Lote 7 · vox/07 | C | props/pumpkin_ripe (`lavoura.crop`) · 11×10×20 voxels | a integrar |
-| 49 | Linho (broto) (`flax-C-0.vox`) | Lote 7 · vox/07 | C | props/flax_sprout (`lavoura.crop`) · 10×10×17 voxels | a integrar |
-| 50 | Linho (jovem) (`flax-C-1.vox`) | Lote 7 · vox/07 | C | props/flax_young (`lavoura.crop`) · 10×10×19 voxels | a integrar |
-| 51 | Linho (desenvolvida) (`flax-C-2.vox`) | Lote 7 · vox/07 | C | props/flax_grown (`lavoura.crop`) · 10×10×27 voxels | a integrar |
-| 52 | Linho (para colher) (`flax-C-3.vox`) | Lote 7 · vox/07 | C | props/flax_ripe (`lavoura.crop`) · 10×10×29 voxels | a integrar |
-| 53 | Flor de tinta (broto) (`dyeflower-A-0.vox`) | Lote 7 · vox/07 | A | props/dyeflower_sprout (`lavoura.crop`) · 10×10×17 voxels | a integrar |
-| 54 | Flor de tinta (jovem) (`dyeflower-A-1.vox`) | Lote 7 · vox/07 | A | props/dyeflower_young (`lavoura.crop`) · 10×10×19 voxels | a integrar |
-| 55 | Flor de tinta (desenvolvida) (`dyeflower-A-2.vox`) | Lote 7 · vox/07 | A | props/dyeflower_grown (`lavoura.crop`) · 10×10×25 voxels | a integrar |
-| 56 | Flor de tinta (para colher) (`dyeflower-A-3.vox`) | Lote 7 · vox/07 | A | props/dyeflower_ripe (`lavoura.crop`) · 10×10×28 voxels | a integrar |
-| 57 | Terra lavrada (`terra-A-0.vox`) | Lote 7 · vox/07 | A, seca | props/furrow_dry (`lavoura.furrow`) · 10×10×13 voxels | a integrar |
-| 58 | Terra lavrada (`terra-A-1.vox`) | Lote 7 · vox/07 | A, normal | props/furrow (`lavoura.furrow`) · 10×10×13 voxels | a integrar |
-| 59 | Terra lavrada (`terra-A-2.vox`) | Lote 7 · vox/07 | A, regada | props/furrow_wet (`lavoura.furrow`) · 10×10×13 voxels | a integrar |
+| 29 | Trigo (broto) (`wheat-C-0.vox`) | Lote 7 · vox/07 | C | props/wheat_sprout (`lavoura.crop`) · 10×10×16 voxels | **integrado** (Lote A, 22/12) |
+| 30 | Trigo (jovem) (`wheat-C-1.vox`) | Lote 7 · vox/07 | C | props/wheat_young (`lavoura.crop`) · 10×10×19 voxels | **integrado** (Lote A, 22/12) |
+| 31 | Trigo (desenvolvida) (`wheat-C-2.vox`) | Lote 7 · vox/07 | C | props/wheat_grown (`lavoura.crop`) · 10×10×27 voxels | **integrado** (Lote A, 22/12) |
+| 32 | Trigo (para colher) (`wheat-C-3.vox`) | Lote 7 · vox/07 | C | props/wheat_ripe (`lavoura.crop`) · 10×10×30 voxels | **integrado** (Lote A, 22/12) |
+| 33 | Milho (broto) (`corn-B-0.vox`) | Lote 7 · vox/07 | B | props/corn_sprout (`lavoura.crop`) · 10×10×17 voxels | **integrado** (Lote A, 22/12) |
+| 34 | Milho (jovem) (`corn-B-1.vox`) | Lote 7 · vox/07 | B | props/corn_young (`lavoura.crop`) · 10×10×25 voxels | **integrado** (Lote A, 22/12) |
+| 35 | Milho (desenvolvida) (`corn-B-2.vox`) | Lote 7 · vox/07 | B | props/corn_grown (`lavoura.crop`) · 10×10×37 voxels | **integrado** (Lote A, 22/12) |
+| 36 | Milho (para colher) (`corn-B-3.vox`) | Lote 7 · vox/07 | B | props/corn_ripe (`lavoura.crop`) · 10×10×41 voxels | **integrado** (Lote A, 22/12) |
+| 37 | Cenoura (broto) (`carrot-A-0.vox`) | Lote 7 · vox/07 | A | props/carrot_sprout (`lavoura.crop`) · 10×10×17 voxels | **integrado** (Lote A, 22/12) |
+| 38 | Cenoura (jovem) (`carrot-A-1.vox`) | Lote 7 · vox/07 | A | props/carrot_young (`lavoura.crop`) · 11×10×19 voxels | **integrado** (Lote A, 22/12) |
+| 39 | Cenoura (desenvolvida) (`carrot-A-2.vox`) | Lote 7 · vox/07 | A | props/carrot_grown (`lavoura.crop`) · 11×10×21 voxels | **integrado** (Lote A, 22/12) |
+| 40 | Cenoura (para colher) (`carrot-A-3.vox`) | Lote 7 · vox/07 | A | props/carrot_ripe (`lavoura.crop`) · 11×10×22 voxels | **integrado** (Lote A, 22/12) |
+| 41 | Nabo (broto) (`turnip-A-0.vox`) | Lote 7 · vox/07 | A | props/turnip_sprout (`lavoura.crop`) · 10×10×17 voxels | **integrado** (Lote A, 22/12) |
+| 42 | Nabo (jovem) (`turnip-A-1.vox`) | Lote 7 · vox/07 | A | props/turnip_young (`lavoura.crop`) · 11×10×20 voxels | **integrado** (Lote A, 22/12) |
+| 43 | Nabo (desenvolvida) (`turnip-A-2.vox`) | Lote 7 · vox/07 | A | props/turnip_grown (`lavoura.crop`) · 11×10×21 voxels | **integrado** (Lote A, 22/12) |
+| 44 | Nabo (para colher) (`turnip-A-3.vox`) | Lote 7 · vox/07 | A | props/turnip_ripe (`lavoura.crop`) · 11×10×22 voxels | **integrado** (Lote A, 22/12) |
+| 45 | Abóbora (broto) (`pumpkin-C-0.vox`) | Lote 7 · vox/07 | C | props/pumpkin_sprout (`lavoura.crop`) · 10×10×17 voxels | **integrado** (Lote A, 22/12) |
+| 46 | Abóbora (jovem) (`pumpkin-C-1.vox`) | Lote 7 · vox/07 | C | props/pumpkin_young (`lavoura.crop`) · 11×10×15 voxels | **integrado** (Lote A, 22/12) |
+| 47 | Abóbora (desenvolvida) (`pumpkin-C-2.vox`) | Lote 7 · vox/07 | C | props/pumpkin_grown (`lavoura.crop`) · 11×10×18 voxels | **integrado** (Lote A, 22/12) |
+| 48 | Abóbora (para colher) (`pumpkin-C-3.vox`) | Lote 7 · vox/07 | C | props/pumpkin_ripe (`lavoura.crop`) · 11×10×20 voxels | **integrado** (Lote A, 22/12) |
+| 49 | Linho (broto) (`flax-C-0.vox`) | Lote 7 · vox/07 | C | props/flax_sprout (`lavoura.crop`) · 10×10×17 voxels | **integrado** (Lote A, 22/12) |
+| 50 | Linho (jovem) (`flax-C-1.vox`) | Lote 7 · vox/07 | C | props/flax_young (`lavoura.crop`) · 10×10×19 voxels | **integrado** (Lote A, 22/12) |
+| 51 | Linho (desenvolvida) (`flax-C-2.vox`) | Lote 7 · vox/07 | C | props/flax_grown (`lavoura.crop`) · 10×10×27 voxels | **integrado** (Lote A, 22/12) |
+| 52 | Linho (para colher) (`flax-C-3.vox`) | Lote 7 · vox/07 | C | props/flax_ripe (`lavoura.crop`) · 10×10×29 voxels | **integrado** (Lote A, 22/12) |
+| 53 | Flor de tinta (broto) (`dyeflower-A-0.vox`) | Lote 7 · vox/07 | A | props/dyeflower_sprout (`lavoura.crop`) · 10×10×17 voxels | **integrado** (Lote A, 22/12) |
+| 54 | Flor de tinta (jovem) (`dyeflower-A-1.vox`) | Lote 7 · vox/07 | A | props/dyeflower_young (`lavoura.crop`) · 10×10×19 voxels | **integrado** (Lote A, 22/12) |
+| 55 | Flor de tinta (desenvolvida) (`dyeflower-A-2.vox`) | Lote 7 · vox/07 | A | props/dyeflower_grown (`lavoura.crop`) · 10×10×25 voxels | **integrado** (Lote A, 22/12) |
+| 56 | Flor de tinta (para colher) (`dyeflower-A-3.vox`) | Lote 7 · vox/07 | A | props/dyeflower_ripe (`lavoura.crop`) · 10×10×28 voxels | **integrado** (Lote A, 22/12) |
+| 57 | Terra lavrada (`terra-A-0.vox`) | Lote 7 · vox/07 | A, seca | props/furrow_dry (`lavoura.furrow`) · 10×10×13 voxels | **integrado** (Lote A, 22/12) |
+| 58 | Terra lavrada (`terra-A-1.vox`) | Lote 7 · vox/07 | A, normal | props/furrow (`lavoura.furrow`) · 10×10×13 voxels | **integrado** (Lote A, 22/12) |
+| 59 | Terra lavrada (`terra-A-2.vox`) | Lote 7 · vox/07 | A, regada | props/furrow_wet (`lavoura.furrow`) · 10×10×13 voxels | **integrado** (Lote A, 22/12) |
 | 60 | Bancada do carpinteiro (`bancada.vox`) | Lote 10 · vox/10 | B | furniture/workbench (`PartKind.Workbench`) · 20×10×23 voxels | a integrar |
 | 61 | Bancada do aprendiz (`aprendiz.vox`) | Lote 10 · vox/10 | B | furniture/apprenticebench · 10×10×19 voxels | a integrar |
 | 62 | Bancada do artesão de pedra (`pedreiro.vox`) | Lote 10 · vox/10 | A | furniture/masonbench · 20×10×23 voxels | a integrar |
@@ -213,8 +215,8 @@ Tamanho em voxels (1 bloco = 10): largura em x × profundidade em z × altura em
 
 | # | Peça ou movimento | Lote | Escolha aprovada | Onde entra no jogo | Estado |
 | --- | --- | --- | --- | --- | --- |
-| E1 | Estocada da lança | 1 | `lote1-milicia.png` (`preview_lote1.militia(k, True)`) | `VillagerModel` (golpe da lança da milícia) | a integrar |
-| E2 | Suporte com 1 a 4 armas | 1 | `lote1-milicia.png` | `ObjectArtRenderSystem` (lanças em pé por arma guardada) | a integrar |
+| E1 | Estocada da lança | 1 | `lote1-milicia.png` (`preview_lote1.militia(k, True)`) | `VillagerModel` (golpe da lança da milícia) | **integrado** (Lote A, 22/12) |
+| E2 | Suporte com 1 a 4 armas | 1 | `lote1-milicia.png` | `ObjectArtRenderSystem` (lanças em pé por arma guardada) | **integrado** (Lote A, 22/12) |
 | E3 | Pasto rapado (relva) | 1 | 04 A/B/C da v2 | bloco ou cobertura do cercado | depende de outra frente (zonas de pasto) |
 | E4 | Trilha pisada | 1 | 08 A/B (naturais) | bloco de caminho | a integrar |
 | E5 | Trilha por construção | 1 | 08 C | caminho pavimentado | em aberto (pavimentação manual a confirmar) |
@@ -370,3 +372,27 @@ Cada lote é independente dos outros (gerador próprio, sem mexer em regra de jo
 | **H** | Orcs e defesa: saque, batedores, rastros, posto tomado, ruínas queimadas, orcs por função, vizinhos, resgate e estandarte, avisos da carroça, carroças estacionadas e mochila | 0 VOX (E7–E12, E27–E29, E47) | — |
 | **I** | Cavernas e alquimia: criaturas com os movimentos do lote 14, gruta, ruínas, relíquias, bancada, frascos, gesto de beber, lampião de cristal e peças do lote 4 | 0 VOX (E14–E24, E48) | — |
 | depende | Fauna de criação (25 VOX), arado/boi/canga/poses do gado, pasto rapado; portas 2/3/4 (8 VOX); ícones (76 PNG); clãs orcs | 33 VOX + 76 PNG | Com as frentes de mecânica de animais, construção, interface e orcs |
+
+## 5. O que entrou
+
+### Lote A (22/12)
+
+Peça a peça, pelo gerador (portado do pacote para `Tools/voxart`, gravado por `python Tools/voxart/build.py`; `python Tools/voxart/confere_astra.py . <pacote> lavoura` confere geometria e cores contra os VOX aprovados: todas iguais).
+
+| Peça | Gerador no jogo | Modelos | O que muda no jogo |
+| --- | --- | --- | --- |
+| Lança B | `villager.spear_study`, `villager.tool("spear")`, `things.militiaspear_item` | `villager/tool_spear`, `items/militiaspear` (novos) | Na mão do miliciano com lança (antes a espada do guarda), apontando +z, a haste 2 × 2 na mão (x 0..1, y 0..1), a lâmina em x −1..2, pé 9 atrás e ponta 31 à frente. O golpe é a **estocada** (`VillagerModel`, constantes `Thrust*`): as duas mãos na haste, 12° para o meio, recua e sai reta à frente; o tronco inclina −3° a 6°. No chão e na pilha, deitada e reduzida a 1/5 (`ItemArt`), porque tem 41 voxels |
+| Suporte B | `things.weaponrack`, `things.weaponrack_spear`, `RACK_SPEARS` | `furniture/weaponrack`, `furniture/weaponrack_spear` (novos) | O suporte vazio no lugar do boneco de treino; uma lança em pé por lança guardada (até 4), nos encaixes do estudo (`ObjectArtRenderSystem.RackSpears`). As fundas guardadas não aparecem (o estudo aprovado só mostra lanças) |
+| Poço 07A de madeira | `things.well` (o `well(0)` do estudo com a cobertura de madeira de `preview_poco_madeira`) | `furniture/well` (novo; o caminho que o jogo já procurava) | No lugar do baú de pedra. O poço de pedra antigo (`frontier/well`) fica gerado e sem uso |
+| Lavoura | `lavoura.py` (`study_bed` é o `preview_lote7.bed` só com a terra A e as variantes aprovadas) | `props/furrow` (mesmo caminho e `.meta`), `props/furrow_dry`, `props/furrow_wet` (novos), `props/<cultura>_<fase>` (os 28 de antes, mesmos caminhos e `.meta`) | O monte da terra A em três umidades (seca quando pede água, escura com `WaterDays` > 0, como a aba da lavoura conta); a planta já traz a altura do monte (o `FurrowHeight` saiu) e gira só meia volta (o monte corre ao longo de x). O bloco Farmland nos tons da terra A (topo 643822, lados 784E34) |
+
+Paleta: 20 cores novas no fim de `FIXED` (`CROP_*`, índices 152–171); as outras cores do estudo foram para a vizinha da paleta a menos de 18 em RGB (tabela `lavoura.HEX`). Os `.vox` novos ganharam `.meta` no formato dos outros (o `testar.ps1` apaga a cópia de teste, então os GUIDs foram gerados aqui; o Unity os aceita como estão).
+
+Verificação: folhas `Tools/voxart/conferencia_astra.py` (peça ao lado do aldeão) comparadas com `lote1-vila.png`, `lote1-milicia.png`, `poco-a-madeira.png` e `lote7-aprovados.png`; capturas do jogo pelo teste `ArteCapture.LoteA` (grupo arte): lavoura nas quatro fases, terra nas três umidades, suportes de 0 a 4 lanças, poço com aldeão, lanças no chão, estocada. `AnimationClipTests` tem agora um miliciano em estocada.
+
+**Decisões abertas para o Felipe**
+
+- Ocupação do poço: o modelo aprovado tem 2 × 2 e a peça ocupa 1 bloco; o modelo fica centrado e passa meio bloco para cada vizinho.
+- Ocupação do suporte: o modelo tem 27 × 9 voxels (2,7 blocos de largura) e, com as lanças, 4,5 blocos de altura; a peça ocupa 1 × 1 × 2. Idem.
+- Fundas no suporte: o estudo só mostra lanças; onde e como pendurar as fundas.
+- A lança tem 4,1 blocos: na estocada a ponta vai a 4 blocos do corpo.
