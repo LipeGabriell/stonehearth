@@ -75,7 +75,7 @@ namespace Hearth.Voxels.Tests
             TownRanks.Update(em);
             Assert.AreEqual(TownRanks.City, TownRanks.Of(em).Rank);
             Assert.IsTrue(Expedition.CanSend(em));
-            Assert.IsFalse(TownGovernments.Choose(em, TownGovernment.Federation));
+            Assert.IsTrue(TownGovernments.CanChoose(em), "H3-3: o governo é oferecido na Cidade");
 
             // H3-1: cidades ligadas (com prefeito, de pé, e a carroça passou nos últimos 3 dias).
             Entity satellite = Entity.Null;

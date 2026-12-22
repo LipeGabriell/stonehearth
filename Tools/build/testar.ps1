@@ -99,6 +99,8 @@ $Cases = switch ($Grupo) {
         'AmbushTests'
         # H3-1: cidade satélite e capital (carta, prefeito, lotes, ligada, imposto, save).
         'CityTests'
+        # H3-3: postura, caminhos e governo (tributo, feira, treino, decreto, assembleia, contratos, Conselho, reforma, save).
+        'GovernmentTests'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'

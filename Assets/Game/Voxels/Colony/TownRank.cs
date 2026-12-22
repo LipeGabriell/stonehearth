@@ -27,6 +27,10 @@ namespace Hearth.Village
         Craft = 1,
         /// <summary>Commerce: traders come more often, travellers too.</summary>
         Commerce = 2,
+        /// <summary>H3-3 · Bastião: aviso de ataque mais cedo, "Vigília longa" mais tarde, portas mais duras.</summary>
+        Bastion = 3,
+        /// <summary>H3-3 · Expansão: um assentamento a mais, carta de cidade mais cedo, condutor mais rápido nas obras da estrada.</summary>
+        Expansion = 4,
     }
 
     public struct ColonyPaths : IComponentData
@@ -174,12 +178,15 @@ namespace Hearth.Village
 
     public static class TownPaths
     {
-        public const int Count = 3;
+        /// <summary>H3-3: os caminhos que existem (cinco); a vila escolhe GovernmentRules.MostPaths (três).</summary>
+        public const int Count = 5;
 
         public static string Name(TownPath p) => p switch
         {
             TownPath.Cozy => "Aconchego",
             TownPath.Craft => "Ofício",
+            TownPath.Bastion => "Bastião",
+            TownPath.Expansion => "Expansão",
             _ => "Comércio",
         };
 
@@ -187,8 +194,36 @@ namespace Hearth.Village
         {
             TownPath.Cozy => "Mais ânimo, descanso 20% mais rápido e festas pela metade do preço",
             TownPath.Craft => "Produção 20% mais rápida, mais peças finas e juros de 2% ao dia",
+            TownPath.Bastion => $"Aviso de ataque {GovernmentRules.BastionWarnHours:0} horas mais cedo, Vigília longa só depois de {GovernmentRules.BastionVigilHours:0} horas, portas e portões {(GovernmentRules.BastionForceFactor - 1f) * 100f:0}% mais difíceis de arrombar",
+            TownPath.Expansion => $"{GovernmentRules.ExpansionPosts} assentamentos em vez de {OutpostRules.MostPosts}, carta de cidade com {GovernmentRules.ExpansionCharterDays:0} dias de posto, condutor abre degraus e trilha {(GovernmentRules.ExpansionWorkFactor - 1f) * 100f:0}% mais rápido",
             _ => "Visitas mais frequentes e pedidos com bônus de 25%. Um vizinho disponível antecipa a próxima visita",
         };
+
+        /// <summary>Caminhos já escolhidos.</summary>
+        public static int ChosenCount(EntityManager em) => math.countbits(Of(em).Chosen);
+
+        /// <summary>Escolhas que ainda faltam na partida (as pendentes e as dos títulos que virão).</summary>
+        public static int Left(EntityManager em) => GovernmentRules.MostPaths - ChosenCount(em);
+
+        // ------------------------------------------------------------------ H3-3: o que Bastião e Expansão mudam
+
+        /// <summary>Assentamentos além da vila: 3, ou 4 com Expansão.</summary>
+        public static int MostOutposts(EntityManager em) => Has(em, TownPath.Expansion) ? GovernmentRules.ExpansionPosts : OutpostRules.MostPosts;
+
+        /// <summary>Dias de posto que a carta de cidade pede: 15, ou 10 com Expansão.</summary>
+        public static float CharterAgeDays(EntityManager em) => Has(em, TownPath.Expansion) ? GovernmentRules.ExpansionCharterDays : CityRules.CharterAgeDays;
+
+        /// <summary>O condutor abre degraus e trilha mais rápido com Expansão (vezes).</summary>
+        public static float DriverWorkFactor(EntityManager em) => Has(em, TownPath.Expansion) ? GovernmentRules.ExpansionWorkFactor : 1f;
+
+        /// <summary>Horas a mais de aviso de ataque com Bastião.</summary>
+        public static float ExtraWarningHours(EntityManager em) => Has(em, TownPath.Bastion) ? GovernmentRules.BastionWarnHours : 0f;
+
+        /// <summary>Horas convocada até a "Vigília longa": 4, ou 8 com Bastião.</summary>
+        public static float VigilHours(EntityManager em) => Has(em, TownPath.Bastion) ? GovernmentRules.BastionVigilHours : MilitiaRules.VigilHours;
+
+        /// <summary>Vezes o tempo de arrombar porta e portão: 1, ou 1,25 com Bastião.</summary>
+        public static float ForceFactor(EntityManager em) => Has(em, TownPath.Bastion) ? GovernmentRules.BastionForceFactor : 1f;
 
         public static ColonyPaths Of(EntityManager em)
         {
@@ -210,7 +245,8 @@ namespace Hearth.Village
         {
             ColonyPaths paths = Of(em);
             int bit = 1 << (int)p;
-            if (paths.Pending <= 0 || (paths.Chosen & bit) != 0) return false;
+            if ((int)p < 0 || (int)p >= Count || paths.Pending <= 0 || (paths.Chosen & bit) != 0) return false;
+            if (math.countbits(paths.Chosen) >= GovernmentRules.MostPaths) return false; // H3-3: três de cinco
             paths.Chosen |= bit;
             paths.Pending--;
             Set(em, paths);
@@ -471,7 +507,7 @@ namespace Hearth.Village
             {
                 rank.Rank++;
                 ColonyPaths paths = TownPaths.Of(em);
-                bool pathAvailable = math.countbits(paths.Chosen) + paths.Pending < TownPaths.Count;
+                bool pathAvailable = math.countbits(paths.Chosen) + paths.Pending < GovernmentRules.MostPaths; // H3-3: três de cinco
                 if (pathAvailable)
                 {
                     paths.Pending++;
@@ -483,8 +519,8 @@ namespace Hearth.Village
                     money.Coins += Reward[rank.Rank];
                     em.SetComponentData(colony, money);
                 }
-                string next = rank.Rank == RegionalCenter ? " Escolha o governo em Cidade › Geral."
-                    : pathAvailable ? " Um arauto espera a escolha do caminho em Cidade › Geral." : "";
+                string next = (pathAvailable ? " Um arauto espera a escolha do caminho em Cidade › Geral." : "")
+                    + (rank.Rank == City && TownGovernments.Of(em) == TownGovernment.None ? " Escolha o governo em Cidade › Geral." : ""); // H3-3: o governo vem na Cidade
                 ColonyLog.Post(em, $"A vila cresceu e agora é {Article(rank.Rank)} {Names[rank.Rank]}! (+{Reward[rank.Rank]} moedas){next}", MessageKind.Goal);
                 if (rank.Rank == TownStances.FromRank && TownStances.Of(em) == TownStance.None)
                     ColonyLog.Post(em, "Chegou a hora de decidir como a vila trata o mundo: pacífica, mercante ou fortaleza (Cidade › Geral).", MessageKind.Goal);

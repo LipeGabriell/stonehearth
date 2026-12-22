@@ -322,7 +322,8 @@ namespace Hearth.Client
                 right.Add(rules);
             }
             Add(row);
-            if (rank.Rank >= TownRanks.RegionalCenter) Add(GovernmentPanel(em));
+            Add(RumoPanel(em)); // H3-3: a ação da postura e os cinco caminhos
+            if (rank.Rank >= TownRanks.City) Add(GovernmentPanel(em)); // H3-3: o governo vem na Cidade
             Add(OutpostPanel());
         }
 

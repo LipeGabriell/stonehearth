@@ -15,8 +15,8 @@ namespace Hearth.Village
     /// </summary>
     public partial class VillagerSystem
     {
-        EntityQuery _cityQuery;
-        bool _anyCity;
+        EntityQuery _cityQuery, _postDeskQuery;
+        bool _anyCity, _anyPostDesk;
         /// <summary>As cidades (o assentamento) e as que têm prefeito agora, para o "Temos prefeito".</summary>
         readonly HashSet<Entity> _cityPlaces = new HashSet<Entity>(), _cityMayors = new HashSet<Entity>();
 
@@ -24,7 +24,9 @@ namespace Hearth.Village
         void CityFrame()
         {
             if (_cityQuery == default) _cityQuery = GetEntityQuery(ComponentType.ReadOnly<City>(), ComponentType.ReadOnly<Outpost>());
+            if (_postDeskQuery == default) _postDeskQuery = GetEntityQuery(ComponentType.ReadOnly<PostDispatch>(), ComponentType.ReadOnly<Outpost>());
             _anyCity = !_cityQuery.IsEmpty;
+            _anyPostDesk = !_postDeskQuery.IsEmpty; // H3-3: posto que despacha no Conselho
             _cityPlaces.Clear();
             _cityMayors.Clear();
             if (!_anyCity) return;
@@ -57,7 +59,7 @@ namespace Hearth.Village
         bool TryDispatch(Entity v)
         {
             EntityManager em = EntityManager;
-            if (!_anyCity || !em.HasComponent<MayorOf>(v)) return false;
+            if ((!_anyCity && !_anyPostDesk) || !em.HasComponent<MayorOf>(v)) return false;
             Entity post = em.GetComponentData<MayorOf>(v).Post;
             if (Militia.Mustered(em, v) || CoolingDown(v, TaskKind.Dispatch)) return false;
             if (!Cities.DispatchDue(em, post, _time, out Entity desk)) return false;

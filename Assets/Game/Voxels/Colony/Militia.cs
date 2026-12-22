@@ -187,7 +187,8 @@ namespace Hearth.Village
         {
             MilitiaWeapon w = Of(em, v).Weapon;
             float basic = w == MilitiaWeapon.Sling ? MilitiaRules.SlingAttack : w == MilitiaWeapon.Spear ? MilitiaRules.SpearAttack : 0f;
-            return basic + MilitiaRules.AttackPerLevel * Rank(GuardExperience(em, v));
+            float decree = Governance.DecreeOn(em, Decree.Recruitment) && Mustered(em, v) ? GovernmentRules.RecruitAttack : 0f; // H3-3: Recrutamento
+            return basic + MilitiaRules.AttackPerLevel * Rank(GuardExperience(em, v)) + decree;
         }
 
         /// <summary>Lutou: os segundos viram experiência de Guarda guardada; a convocação do assentamento "houve luta".</summary>
@@ -450,10 +451,13 @@ namespace Hearth.Village
             using var calls = q.ToEntityArray(Allocator.Temp);
             if (calls.Length == 0) return;
             double hour = WorldTime.DayLength / 24.0;
+            // H3-3: o decreto Recrutamento tira a Vigília longa; o caminho Bastião a atrasa para 8 horas.
+            if (Governance.DecreeOn(em, Decree.Recruitment)) return;
+            float vigil = TownPaths.VigilHours(em);
             foreach (Entity s in calls)
             {
                 MilitiaCall call = em.GetComponentData<MilitiaCall>(s);
-                if (now - call.Since < MilitiaRules.VigilHours * hour || (call.VigilAt > call.Since && now - call.VigilAt < hour)) continue;
+                if (now - call.Since < vigil * hour || (call.VigilAt > call.Since && now - call.VigilAt < hour)) continue;
                 call.VigilAt = now;
                 em.SetComponentData(s, call);
                 using var vq = em.CreateEntityQuery(typeof(Villager), typeof(Militiaman));

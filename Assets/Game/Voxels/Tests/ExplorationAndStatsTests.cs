@@ -102,6 +102,9 @@ namespace Hearth.Voxels.Tests
                 { ThoughtKind.LongVigil, MilitiaRules.LongVigilMood },
                 // H3-2: a vila vizinha de onde veio virou inimiga.
                 { ThoughtKind.HomelandAtWar, DiplomacyRules.HomelandMood },
+                // H3-3: tempos incertos (reforma, rei sem herdeiro), decreto duro (o valor base; o Mutirão põe −5), promessa quebrada.
+                { ThoughtKind.UncertainTimes, GovernmentRules.UnrestMood }, { ThoughtKind.HardDecree, GovernmentRules.RationingMood },
+                { ThoughtKind.PromiseBroken, -GovernmentRules.PromiseMood },
             };
             foreach (ThoughtKind k in System.Enum.GetValues(typeof(ThoughtKind)))
             {
