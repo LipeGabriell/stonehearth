@@ -21,6 +21,9 @@ namespace Hearth.Village
         /// as fadas cuidam da lavoura dentro da floresta (Amiga em diante).</summary>
         [ReadOnly] public NativeArray<float3> Shade;
         public bool Fairies;
+        /// <summary>H4-7: a cinza da erupção (centro do vulcão e raio; 0 sem cinza que freie a lavoura).</summary>
+        public float2 AshAt;
+        public float AshReach;
 
 
         void Execute(in Field field, DynamicBuffer<FieldCell> cells)
@@ -35,7 +38,9 @@ namespace Hearth.Village
                 bool dry = WeatherFactor < 1f;
                 cell.NeedsWater = dry && cell.WaterDays <= 0f && !(field.Size.x > 0 && Irrigated(field.Ground(i)));
                 float factor = dry && !cell.NeedsWater ? 1f : WeatherFactor;
-                cell.Growth += growth * factor * (cell.Fertilized ? AlchemyRules.FertilizerGrowth : 1f) * (field.Size.x > 0 ? Tended(field.Ground(i)) : 1f);
+                // H4-7: sob a cinza, metade; o canteiro que ficou sob ela, depois, 25% mais rápido.
+                float ash = AshReach > 0f && field.Size.x > 0 && math.distancesq((float2)field.Ground(i).xz, AshAt) <= AshReach * AshReach ? WorldEventRules.AshGrowth : 1f;
+                cell.Growth += growth * factor * ash * (cell.Ashen ? WorldEventRules.AshBonus : 1f) * (cell.Fertilized ? AlchemyRules.FertilizerGrowth : 1f) * (field.Size.x > 0 ? Tended(field.Ground(i)) : 1f);
                 if (cell.Growth >= 1f)
                 {
                     cell.Growth = 1f;

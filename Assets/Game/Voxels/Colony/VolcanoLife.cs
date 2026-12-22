@@ -90,10 +90,11 @@ namespace Hearth.Village
         };
 
         /// <summary>A fumarola solta o jato agora? (um jato de 3 s a cada 20 a 40 s, pela posição; avisa 1 s antes)</summary>
-        public static bool Jet(int3 fumarole, double now, out bool warning)
+        public static bool Jet(int3 fumarole, double now, out bool warning, float faster = 1f)
         {
             uint h = math.hash(fumarole);
             float period = VolcanoCreatureRules.JetEveryMin + (h % 1000u) / 1000f * (VolcanoCreatureRules.JetEveryMax - VolcanoCreatureRules.JetEveryMin);
+            period = math.max(VolcanoCreatureRules.JetSeconds + VolcanoCreatureRules.JetWarnSeconds + 1f, period / math.max(1f, faster)); // H4-7: os sinais da erupção
             double phase = (now + (h % 97u)) % period;
             warning = phase >= period - VolcanoCreatureRules.JetWarnSeconds;
             return phase < VolcanoCreatureRules.JetSeconds;
@@ -200,14 +201,19 @@ namespace Hearth.Village
                     if (!Nav.TryStandNear(ref w, (int2)math.floor(p), site.RimLow, 8, out int3 feet)) continue;
                     Spawn(em, VolcanoCreatureKind.Salamander, VillagerBody.Centre(feet));
                 }
-                if (now >= s.NextElementalAt && elementals + s.Elementals < VolcanoCreatureRules.ElementalsMax)
+                // H4-7: na erupção, até 6 de uma vez, saindo também das bocas novas.
+                if (now >= s.NextElementalAt && elementals + s.Elementals < Eruption.ElementalsMax(em))
                 {
-                    if (Nav.TryStandNear(ref w, (int2)math.floor(site.Centre + site.Notch * (site.CraterRadius + 3f)), site.RimLow, 8, out int3 feet))
+                    bool fromVent = Eruption.ElementalVent(em, elementals + s.Elementals, out int3 vent);
+                    int2 from = fromVent ? vent.xz : (int2)math.floor(site.Centre + site.Notch * (site.CraterRadius + 3f));
+                    if (Nav.TryStandNear(ref w, from, fromVent ? vent.y : site.RimLow, 8, out int3 feet))
                     {
                         Spawn(em, VolcanoCreatureKind.FireElemental, VillagerBody.Centre(feet));
                         ColonyLog.Post(em, "Um elemental de fogo saiu da lava da cratera.", MessageKind.Danger, feet);
                     }
-                    s.NextElementalAt = now + VolcanoCreatureRules.ElementalEveryDays * WorldTime.DayLength;
+                    // H4-7: na erupção eles saem um atrás do outro (de 2 em 2 horas) até o teto de 6.
+                    bool erupting = Eruption.ElementalsMax(em) > VolcanoCreatureRules.ElementalsMax;
+                    s.NextElementalAt = now + (erupting ? 2.0 * WorldTime.DayLength / 24.0 : VolcanoCreatureRules.ElementalEveryDays * WorldTime.DayLength);
                 }
             }
             // Os escaravelhos na encosta, perto de quem está nela.
@@ -417,7 +423,7 @@ namespace Hearth.Village
                 {
                     int3 f = site.Fumaroles[i];
                     if (!f.xz.Equals(feet.xz) || math.abs(feet.y - (f.y + 1)) > 1) continue;
-                    if (!VolcanoLife.Jet(f, now, out _)) continue;
+                    if (!VolcanoLife.Jet(f, now, out _, Eruption.FumaroleFaster(em))) continue;
                     if (_jetHit.TryGetValue(v, out double last) && now - last < VolcanoCreatureRules.JetSeconds + 0.5) continue;
                     _jetHit[v] = now;
                     VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
