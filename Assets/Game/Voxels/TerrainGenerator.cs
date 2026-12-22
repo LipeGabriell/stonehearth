@@ -223,14 +223,20 @@ namespace Hearth.Voxels
     /// Lakes stand on flat ground away from the rivers (WorldMap.Lakes, LakeShape). Bump
     /// <see cref="CurrentVersion"/> whenever output for an existing seed changes.
     /// </summary>
-    /// <summary>How the land is shaped. Terraces: flat levels and cliffs (Stonehearth). Natural
-    /// (under test): the relief's own outline, wide flats, risers climbed in steps of two and
-    /// cliffs only where it is steep; rivers, lakes, woods and animals are the same.</summary>
+    /// <summary>How the land is shaped. Terraces: flat levels and cliffs (Stonehearth). Natural:
+    /// the relief's own outline, wide flats, risers climbed in steps of two and cliffs only where
+    /// it is steep; Highlands ("Platôs amplos", the game's default on the menu, F-021 of 22/12):
+    /// the same with wider plateaus. Rivers, lakes, woods and animals are the same.</summary>
     public static class TerrainStyles
     {
         public const byte Terraces = 0, Natural = 1, Highlands = 2;
         public static bool UsesNaturalLevels(byte style) => style == Natural || style == Highlands;
-        public static string Name(byte style) => style == Natural ? "Natural (teste)" : "Patamares";
+        public static string Name(byte style) => style switch
+        {
+            Natural => "Natural",
+            Highlands => "Platôs amplos",
+            _ => "Patamares",
+        };
     }
 
     public static class TerrainGenerator
