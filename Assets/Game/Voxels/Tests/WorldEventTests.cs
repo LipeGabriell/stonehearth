@@ -360,7 +360,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(target.Reached, "a frente passou");
             Assert.IsFalse(target.Applied, "descarregado: o campo ainda não está no chão");
             land.Load((float2)target.Column, 8);
-            for (int s = 0; s < 4; s++) { land.Advance(1.0); WorldEvents.Second(em, land.Now); }
+            for (int s = 0; s < 10; s++) { land.Advance(1.0); WorldEvents.Second(em, land.Now); }
             land.Tick(2);
             int top = land.Top(target.Column);
             Assert.AreEqual(BlockIds.Basalt, land.Reader.Block(new int3(target.Column.x, top, target.Column.y)), "já tem o campo de basalto");
@@ -952,7 +952,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(WorldEvents.Force(em, WorldEventKind.Eruption, land.Now));
             land.Advance(WorldEvents.Of(em).EventAt - land.Now);
             land.Hours(30f);
-            // Uma área do caminho carregada agora: os pontos alcançados vão ao chão, 16 por segundo.
+            // Uma área do caminho carregada agora: os pontos alcançados vão ao chão, 4 por segundo (e um por quadro entre eles, fora daqui).
             LavaFlowPoint target = default;
             foreach (LavaFlowPoint p in Eruption.Flow(em)) if (p.Reached && math.distance((float2)p.Column, new float2(380f, 380f)) > 100f) { target = p; break; }
             land.Load((float2)target.Column, 48);

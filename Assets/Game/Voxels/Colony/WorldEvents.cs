@@ -38,8 +38,10 @@ namespace Hearth.Village
         /// <summary>O passo da conta simples (blocos) e a largura do campo de basalto (de cada lado do meio).</summary>
         public const float FlowStep = 2f;
         public const int FieldHalf = 1;
-        /// <summary>Pontos do caminho que vão ao chão por segundo numa área carregada (o custo do segundo; 400 pontos em 25 s).</summary>
-        public const int FieldPointsPerSecond = 16;
+        /// <summary>Pontos do caminho que vão ao chão por segundo numa área carregada (o custo do segundo; o resto, um por quadro).</summary>
+        public const int FieldPointsPerSecond = 4;
+        /// <summary>Com ponto carregado esperando, mais um por quadro entre os segundos (o custo espalhado).</summary>
+        public const int FieldPointsPerFrame = 1;
         /// <summary>Cinza num raio de 700 do vulcão por 10 dias; a lavoura cresce pela metade nos 5 primeiros;
         /// o canteiro que ficou sob ela dá a colheita seguinte 25% mais rápido.</summary>
         public const float AshRadius = 700f, AshDays = 10f, AshSlowDays = 5f, AshGrowth = 0.5f, AshBonus = 1.25f;
@@ -640,7 +642,11 @@ namespace Hearth.Village
             float dt = em.GetComponentData<ColonyClock>(colony).DeltaTime(SystemAPI.Time.DeltaTime);
             if (dt <= 0f) return;
             double now = em.GetComponentData<WorldTime>(colony).Seconds;
-            if (now < _next && now > _next - 2.0) return;
+            if (now < _next && now > _next - 2.0)
+            {
+                if (Eruption.LoadedPending) Eruption.Watch(em, now, WorldEventRules.FieldPointsPerFrame);
+                return;
+            }
             _next = now + 1.0;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             WorldEvents.Second(em, now);

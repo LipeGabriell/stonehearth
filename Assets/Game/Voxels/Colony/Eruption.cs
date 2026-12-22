@@ -373,9 +373,13 @@ namespace Hearth.Village
 
         // ------------------------------------------------------------------ o que ficou, todo segundo
 
-        /// <summary>O campo de basalto e os veios, postos no chão quando a área carrega (até WorldEventRules.FieldPointsPerSecond pontos por segundo).</summary>
-        public static void Watch(EntityManager em, double now)
+        /// <summary>Ficou ponto carregado esperando (o orçamento acabou): o sistema põe um por quadro até acabar.</summary>
+        public static bool LoadedPending;
+
+        /// <summary>O campo de basalto e os veios, postos no chão quando a área carrega (até <paramref name="budget"/> pontos por vez).</summary>
+        public static void Watch(EntityManager em, double now, int budget = WorldEventRules.FieldPointsPerSecond)
         {
+            LoadedPending = false;
             Entity colony = Colony.Ensure(em);
             if (!em.HasBuffer<LavaFlowPoint>(colony)) return;
             DynamicBuffer<LavaFlowPoint> flow = Flow(em);
@@ -384,12 +388,13 @@ namespace Hearth.Village
             int done = 0;
             var parts = new List<(Entity e, MechanicalPart p)>();
             bool partsRead = false;
-            for (int i = 0; i < Flow(em).Length && done < WorldEventRules.FieldPointsPerSecond; i++)
+            for (int i = 0; i < flow.Length; i++)
             {
-                LavaFlowPoint p = Flow(em)[i];
+                LavaFlowPoint p = flow[i];
                 if (!p.Reached || p.Applied) continue;
-                if (!p.HasY) { p.Y = Ground(em, p.Column); p.HasY = true; flow = Flow(em); flow[i] = p; }
+                if (!p.HasY) { p.Y = Ground(em, p.Column); p.HasY = true; flow[i] = p; }
                 if (!ColumnLoaded(ref w, p.Column, p.Y)) continue;
+                if (done >= budget) { LoadedPending = true; break; }
                 if (!partsRead) { partsRead = true; ReadParts(em, parts); }
                 LayField(em, ref w, p.Column, p.Y, parts, now);
                 p.Applied = true;
