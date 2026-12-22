@@ -67,7 +67,8 @@ namespace Hearth.Village
 
         /// <summary>Cristal só sai com picareta de ferro.</summary>
         public static bool NeedsIronPickaxe(ushort block) => block == BlockIds.Crystal || block == BlockIds.GlacialCrystal // H4-3: o glacial também
-            || block == BlockIds.Obsidian || block == BlockIds.BlackIron || block == BlockIds.IgneousCrystal; // H4-6: o que o vulcão tem de raro
+            || block == BlockIds.Obsidian || block == BlockIds.BlackIron || block == BlockIds.IgneousCrystal // H4-6: o que o vulcão tem de raro
+            || block == BlockIds.SkyIron; // H4-7: o ferro-do-céu da cratera
     }
 
     /// <summary>A vela na mão de um aldeão: acesa só na caverna, por um dia de jogo.</summary>
