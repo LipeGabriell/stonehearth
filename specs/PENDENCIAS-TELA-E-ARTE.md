@@ -59,6 +59,14 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 | H4-3 frio | Cursor da ordem com "frio 2, sem roupa" | Não existe |
 | H4-3 troll | "Deixar oferenda" | Botão provisório na ficha do aldeão, depois de o troll ser visto (`SheetOffering`) |
 | H4-3 horto | Escolher ervas ou flor-da-neve no horto de altitude | Um segundo botão "Iniciar horto · 2 flores-da-neve" na janela de descobertas (`GameUI.Discovery.cs`) |
+| H4-6 dragão | Ficha do dragão (mockup Dragao-A, sem escolha) | Janela provisória "dragao" (`GameUI.Volcano.cs`) ao clicar a até 6 blocos dele: estado, o que está fazendo, vida, a Ira numa barra com 60 e 90, o que a sobe e a baixa, o próximo voo, o território, o tesouro e "Amarrar um animal no poste" |
+| H4-6 dragão | Avisos com pausa: primeira vista, irado a caminho (com o alvo), caiu, fugiu | `Alerts.Warn` (diário com pausa) em cada um; sem tela própria |
+| H4-6 mapa | Território, ninho e rota do voo de agora (mockup Mapa-Ameacas-A, sem escolha) | Não existe |
+| H4-6 calor | Sobreposição de calor, junto à de frio | Não existe (a de frio também não) |
+| H4-6 Mago | Ficha do Mago (mockup Mago-A, sem escolha): Brasa, onde se refaz, poderes com custo | Faixa provisória na ficha (`SheetVolcano`): "Brasa N de 100", "+N/h aqui" ou "não se refaz aqui", um botão por poder com o custo (escolhe e o próximo clique é o alvo), a regra automática ligar/desligar |
+| H4-6 rito e roubo | Escolher o adulto do rito; mandar tirar uma peça do tesouro | Botões provisórios na ficha de cada aldeão: "Rito no altar ígneo (3 dias, 6 de comida; sem traje, falha)" e "Tirar uma peça do tesouro (Ira +30; 15% de acordá-lo)" |
+| H4-6 obra | Cursor de obra "vai queimar" | A mensagem "[peça]: vai queimar" e chamas pequenas de cubos sobre a peça no cursor; na casa, " · vai queimar" no texto da prévia (`LavaCursor`) |
+| H4-6 gargalos | "Lava a N blocos de [construção]" | Linha na aba Travando (obras e peças de madeira a até 6; grave a 1), sem ícone próprio |
 | H2-5 doença | Filtro "doentes" na lista de moradores | Nada |
 | H2-5 rebanho | Priorizar o tratamento de um cercado | Nada |
 | BASE-2 viagem | Marcador do grupo em viagem no mapa | Nada; na ficha, chip "Em viagem" |
@@ -214,6 +222,16 @@ Tamanho, modelos e pose aprovados nas folhas `Captures/Arte/carrocas.png` e `Cap
 | H4-3 criaturas | Elemental de gelo (vagar, golpe, desfazer-se) | Cinco cubos azuis acesos girando e flutuando |
 | H4-3 efeitos | Nevasca em cubinhos, respiração visível, vista reduzida (a névoa de tempo fechado) só nas áreas frias | Nada no céu: na subida de 21/12 a nevasca deixou de cair como a neve, porque `DayNight.cs` é da frente do céu (a linha pronta é `snowing = kind == WeatherKind.Snow \|\| kind == WeatherKind.Blizzard`); a respiração: um cubinho branco saindo da cabeça de quem está com Calor abaixo de 50 |
 | H4-3 itens | Pele grossa, casaco, tenda, gelo, cristal glacial, flor-da-neve, pele de urso-gigante, caixa de gelo, câmara fria, elixir de calor, tapete de pele | Silhuetas existentes recoloridas (bolsa, bandeira, minério, folha, bloco, coração) |
+| H4-6 blocos | Basalto, cinza, obsidiana, crosta, ferro negro, cristal ígneo, enxofre | Blocos lisos de cor própria (`BlockRegistry`); o cristal ígneo conta como bloco que brilha na caverna |
+| H4-6 lava | Malha própria, brilho, cubinhos de brasa subindo, sem transparência | Cada célula de cima de lava é um bloco aceso (4 tons, a altura pela quantidade) por `CubeFx`, e uma brasa a cada 23 células subindo (`Client/LavaRenderSystem.cs`); sem malha própria nem textura |
+| H4-6 fogo | Chama em blocos sobre o que queima, 10 s, e a peça some | O fogo de cubos (`CubeFx.Fire`) sobre o bloco e sobre a âncora da peça enquanto arde |
+| H4-6 fumarola | Fumarola e jato | Faíscas um segundo antes e fumaça de cubos no jato; a boca é só o bloco da encosta com enxofre em volta |
+| H4-6 vapor | Vapor em cubinhos quando lava encontra água | Não existe |
+| H4-6 peças | Poste de oferenda, altar ígneo, crânio do dragão em pedestal | Poste: o boneco de treino; altar: o baú de pedra; crânio: o pedestal (ou o baú de pedra) |
+| H4-6 itens | Traje de salamandra, armadura de escamas, flecha de obsidiana, pote incendiário e os materiais | Silhuetas existentes recoloridas (bolsa, minério, mão, coração, prêmio); o traje e a armadura não mudam o aldeão |
+| H4-6 criaturas | Abutre (circular), escaravelho (andar, encolher), salamandra (andar, morder), elemental de fogo (sair da lava, vagar, golpe, apagar-se) | Cubos (`Client/VolcanoRenderSystem.cs`): abutre cinza com asas que batem, escaravelho roxo-escuro (menor encolhido), salamandra em três cubos acesos, elemental em seis cubos de chama girando |
+| H4-6 dragão | Modelo grande em blocos com todas as animações (dormir enrolado, acordar, andar, morder, cauda, sopro, levantar voo, voar em círculo, mergulho com sopro, pegar presa, cair, fugir) | Cubos: corpo, ventre, pescoço, cabeça, cauda em 4 blocos, asas que batem em voo; o fogo de cubos à frente no ataque e no chão; o tesouro como blocos dourados acesos com a aura de item raro |
+| H4-6 Mago | Roupa própria, lança de fogo, muro de chamas | A camisa em vermelho-brasa; lança e muro sem efeito visível (o muro aparece só pela madeira que queima) |
 
 ## Para olhar com calma
 

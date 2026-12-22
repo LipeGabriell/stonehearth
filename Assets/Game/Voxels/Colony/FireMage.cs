@@ -260,7 +260,7 @@ namespace Hearth.Village
                 }
                 case MagePower.Calm:
                 {
-                    DragonData d = Dragon.State(em);
+                    DragonData d = em.HasComponent<DragonData>(Colony.Ensure(em)) ? em.GetComponentData<DragonData>(Colony.Ensure(em)) : default;
                     if (!d.Alive) { why = "não há dragão"; return false; }
                     if (now < m.CalmAgainAt) { why = "uma vez a cada 5 dias"; return false; }
                     VolcanoSite site = Heat.VolcanoOf(em);
@@ -311,7 +311,7 @@ namespace Hearth.Village
                     hit = true;
                 }
             }
-            DragonData d = Dragon.State(em);
+            DragonData d = em.HasComponent<DragonData>(Colony.Ensure(em)) ? em.GetComponentData<DragonData>(Colony.Ensure(em)) : default;
             if (d.Alive && math.distance(d.Position, VillagerBody.Centre(target)) <= 3f)
             {
                 Dragon.Hurt(em, MageRules.LanceDamage);

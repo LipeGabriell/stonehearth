@@ -151,7 +151,14 @@ namespace Hearth.Village
         public static bool InTerritory(in DragonData d, float2 xz) => d.Alive && math.distance(xz, d.Volcano) <= d.Territory;
 
         /// <summary>O ponto está no território de um dragão vivo (orcs não entram, lobos não se instalam).</summary>
-        public static bool InTerritory(EntityManager em, float3 at) => InTerritory(State(em), at.xz);
+        public static bool InTerritory(EntityManager em, float3 at)
+        {
+            // Só lê (sem mudança de estrutura: quem pergunta pode estar segurando um buffer).
+            Entity colony = Colony.Ensure(em);
+            if (em.HasComponent<DragonData>(colony)) return InTerritory(em.GetComponentData<DragonData>(colony), at.xz);
+            VolcanoSite site = Heat.VolcanoOf(em);
+            return site.Has && math.distance(at.xz, site.Centre) <= site.Territory;
+        }
 
         public static TreasureCount Treasure(EntityManager em)
         {
@@ -166,6 +173,7 @@ namespace Hearth.Village
 
         public static void AddIre(EntityManager em, float amount, string why)
         {
+            if (!em.HasComponent<DragonData>(Colony.Ensure(em))) return; // sem dragão posto (o sistema dele o põe)
             DragonData d = State(em);
             if (!d.Alive) return;
             d.Ire = math.clamp(d.Ire + amount, 0f, DragonRules.MaxIre);

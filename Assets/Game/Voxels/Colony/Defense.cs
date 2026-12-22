@@ -1495,6 +1495,8 @@ namespace Hearth.Village
                         // the mark, the bolt on the raider nearest where it was aimed.
                         bool stone = part.Kind == PartKind.Catapult;
                         float power = Combat.EngineAttack(part.Kind) * SiegeEngines.BaseReload(part.Kind) * (stone ? SiegeEngines.CatapultSpread : 1f);
+                        // H4-6: com pote incendiário no estoque, a catapulta o atira: queima a madeira num raio de 2.
+                        if (stone && Trade.TakeFromStock(em, Item.FirePot, 1)) Fire.Ignite(em, (int3)math.floor(crew.ShotTo), VolcanoRecipes.PotBurnRadius, now);
                         int struckOne = -1;
                         float nearestOne = stone ? SiegeEngines.AimRadius : EngineCrew.BoltSplash;
                         for (int i = 0; i < spots.Length; i++)
