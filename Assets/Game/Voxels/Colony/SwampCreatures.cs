@@ -41,6 +41,8 @@ namespace Hearth.Village
         public const int DrownedEssenceEvery = 3;
 
         public const float HitEvery = 2.4f;
+        /// <summary>O caçador acerta lagarto e sapo a distância de arco (o ataque dele nos bichos selvagens).</summary>
+        public const float HunterAttack = 1.5f;
         /// <summary>Corpos só perto de alguém (BASE-1: criatura só em área carregada e perto de gente).</summary>
         public const float Near = 45f, SeenReach = 16f;
     }

@@ -4319,15 +4319,19 @@ namespace Hearth.Village
             }
             if (!Work(v,ref task,task.Target)) return;
             var field = em.GetComponentData<Field>(task.Entity);
+            // H4-4: água tirada de dentro da mancha é contaminada (a contaminação é do lugar): o canteiro regado com ela morre.
+            bool tainted = task.Block != 1 && Swamps.InBlight(em, (float3)task.Extra + 0.5f);
             for (int i=0;i<cells.Length;i++)
             {
                 var cell=cells[i];
                 if (cell.Stage!=CropStage.Growing || !cell.NeedsWater ||
                     math.cmax(math.abs(field.Ground(i).xz-task.Target.xz))>1) continue;
+                if (tainted) { cell.Stage = CropStage.Tilled; cell.Growth = 0f; cell.NeedsWater = false; cells[i] = cell; continue; }
                 cell.WaterDays=1f;
                 cell.NeedsWater=false;
                 cells[i]=cell;
             }
+            if (tainted) ColonyLog.Post(em, "O canteiro regado com água da mancha morreu.", MessageKind.Danger, task.Target, v);
             Finish(v);
         }
 

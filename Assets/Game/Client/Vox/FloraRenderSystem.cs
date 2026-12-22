@@ -49,6 +49,7 @@ namespace Hearth.Client
         }
 
         readonly List<int3> _fruit = new List<int3>();
+        static readonly Color BareWood = new Color(0.36f, 0.31f, 0.29f);
 
         /// <summary>The fruit still hanging on a fruit tree (picked ones are gone from the world).</summary>
         void AddFruit(in TreeSite t, ref VoxelReader reader, Vector3 sway, bool all = false)
@@ -171,6 +172,14 @@ namespace Hearth.Client
                     float half = t.Trunk * 0.5f;
                     var middle = new Vector3(t.Base.x + half, t.Base.y, t.Base.z + half);
                     if ((middle - focus).sqrMagnitude > Reach * Reach) continue;
+                    // H4-4: na mancha a árvore perde as folhas: provisório, o tronco nu em cubos (sem o modelo).
+                    if (ctx.Map.Swamp.Exists && Swamp.Blighted(ctx.Map.Swamp, new float2(middle.x, middle.z)))
+                    {
+                        float height = math.max(3f, (t.Top - t.Base.y) * 0.6f);
+                        CubeFx.Add(Matrix4x4.TRS(middle + new Vector3(0f, height * 0.5f, 0f), Quaternion.identity, new Vector3(t.Trunk * 0.8f, height, t.Trunk * 0.8f)), BareWood, false);
+                        CubeFx.Add(Matrix4x4.TRS(middle + new Vector3(0.6f, height * 0.75f, 0f), Quaternion.Euler(0f, 0f, -35f), new Vector3(0.3f, height * 0.4f, 0.3f)), BareWood, false);
+                        continue;
+                    }
                     AddTree(t, ref reader, false);
                 }
 
