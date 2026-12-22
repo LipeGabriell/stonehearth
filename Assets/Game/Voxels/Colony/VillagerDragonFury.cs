@@ -22,7 +22,7 @@ namespace Hearth.Village
             // O lutador intimidado larga o que fazia (a luta, o caminho) e decide de novo: recua.
             if (!DragonFury.Dreaded(em, v, _now) || !Combat.Fighter(em, v)) return;
             VillagerTask task = em.GetComponentData<VillagerTask>(v);
-            if (task.Kind == TaskKind.Defend && task.Entity == Entity.Null) return; // já recuando
+            if ((task.Kind == TaskKind.Defend && task.Entity == Entity.Null) || task.Kind == TaskKind.MoveOrder || task.Kind == TaskKind.None) return; // já recuando
             DropTask(v);
             em.SetComponentData(v, new PathState());
         }

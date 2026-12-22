@@ -585,7 +585,7 @@ namespace Hearth.Voxels.Tests
                 backing |= em.GetComponentData<VillagerStatus>(guard).Text.ToString().Contains("dragão");
             }
             Assert.IsTrue(backing, "recua do dragão (o estado diz)");
-            Assert.Greater(far, 10f, $"se afastou dele ({far:0.0} blocos)");
+            Assert.Greater(far, 10f, $"se afastou dele ({far:0.0} blocos; agora '{em.GetComponentData<VillagerStatus>(guard).Text}', {em.GetComponentData<VillagerTask>(guard).Kind}, em {em.GetComponentData<VillagerBody>(guard).Position}, caminho {em.GetComponentData<PathState>(guard).Active})");
             // Passado o prazo: não recua mais; posto de novo junto dele (uma ordem), bate.
             for (int i = 0; i < 4; i++) { den.Heal(guard); den.Tick(); }
             Assert.AreEqual(0.0, DragonFury.DreadUntil(em, guard), "a intimidação acabou");
@@ -712,8 +712,22 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void AFuriousRaidWithTrailsAndMagma_CostsLittleAFrame()
         {
+            // A primeira vez que cada especial faz efeito o Mono ainda compila o código dele (medido:
+            // 10 a 21 ms nesse quadro, uma vez por sessão). Uma rodada igual antes, sem medir o
+            // limite, tira isso da conta; o pior quadro dela vai no log.
+            Raid("FuriaAquece", out double firstWorst, out double firstAverage, out string firstTop, out _, out _, out _);
+            Raid("FuriaCusto", out double worst, out double average, out string tops, out int specials, out int cells, out DragonState state);
+            UnityEngine.Debug.Log($"[Fúria] 24 aldeões, {cells} células de rastro, {specials} especiais em 40 s: média {average:0.000} ms por quadro, pior quadro {worst:0.00} ms. Os piores:{tops} · na primeira rodada (compilando): média {firstAverage:0.000}, pior {firstWorst:0.00} ms:{firstTop}");
+            Assert.AreEqual(DragonState.Raiding, state, "o ataque continuou");
+            Assert.Greater(specials, 3, "os especiais se sucederam");
+            Assert.Less(average, 0.5, "a fúria não passa de 0,5 ms por quadro em média");
+            Assert.Less(worst, 3.0, "nenhum quadro passa de 3 ms");
+        }
+
+        static void Raid(string name, out double worst, out double average, out string tops, out int specials, out int cells, out DragonState state)
+        {
             const float frame = 1f / 60f;
-            using var den = new DragonFuryTests.Den("FuriaCusto", frame);
+            using var den = new DragonFuryTests.Den(name, frame);
             EntityManager em = den.Em;
             var people = new System.Collections.Generic.List<Entity>();
             for (int k = 0; k < 24; k++)
@@ -724,10 +738,11 @@ namespace Hearth.Voxels.Tests
             // O rastro fica aceso o teste inteiro.
             DynamicBuffer<DragonFireTrail> trail = em.GetBuffer<DragonFireTrail>(Colony.Ensure(em));
             for (int i = 0; i < trail.Length; i++) { DragonFireTrail t = trail[i]; t.Until = den.Now + 10000; trail[i] = t; }
-            int cells = trail.Length;
+            cells = trail.Length;
             const int frames = 60 * 40;
-            double total = 0, worst = 0;
-            int specials = 0;
+            double total = 0;
+            worst = 0;
+            specials = 0;
             DragonSpecial last = DragonSpecial.None;
             var clock = new System.Diagnostics.Stopwatch();
             var top = new System.Collections.Generic.List<(double ms, int frame, DragonSpecial was, DragonSpecial now)>(frames);
@@ -752,15 +767,12 @@ namespace Hearth.Voxels.Tests
                 if (s != DragonSpecial.None && s != last) specials++;
                 last = s;
             }
-            double average = total / (frames - 60);
+            average = total / (frames - 60);
             top.Sort((a, b) => b.ms.CompareTo(a.ms));
             var worstFrames = new System.Text.StringBuilder();
             for (int i = 0; i < 5 && i < top.Count; i++) worstFrames.Append($" {top[i].ms:0.00} ms (quadro {top[i].frame}, {top[i].was}->{top[i].now});");
-            UnityEngine.Debug.Log($"[Fúria] {people.Count} aldeões, {cells} células de rastro, {specials} especiais em {frames / 60} s: média {average:0.000} ms por quadro, pior quadro {worst:0.00} ms. Os piores:{worstFrames}");
-            Assert.AreEqual(DragonState.Raiding, den.D.State, "o ataque continuou");
-            Assert.Greater(specials, 3, "os especiais se sucederam");
-            Assert.Less(average, 0.5, "a fúria não passa de 0,5 ms por quadro em média");
-            Assert.Less(worst, 3.0, "nenhum quadro passa de 3 ms");
+            tops = worstFrames.ToString();
+            state = den.D.State;
         }
     }
 }

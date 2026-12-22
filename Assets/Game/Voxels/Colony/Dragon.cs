@@ -382,6 +382,7 @@ namespace Hearth.Village
         protected override void OnCreate()
         {
             RequireForUpdate<WorldTime>();
+            DragonFury.Warm(); // a primeira fúria sem o tranco da compilação
         }
 
         protected override void OnUpdate()
