@@ -348,7 +348,7 @@ namespace Hearth.Village
             return true;
         }
 
-        static bool SendCart(EntityManager em, Entity town, Item item, int count, bool gift, out string why)
+        internal static bool SendCart(EntityManager em, Entity town, Item item, int count, bool gift, out string why)
         {
             why = null;
             Town t = em.GetComponentData<Town>(town);
@@ -409,7 +409,13 @@ namespace Hearth.Village
             Town t = em.GetComponentData<Town>(town);
             Entity colony = Colony.Ensure(em);
             TownDiplomacy d = Diplomacy.Of(em, town);
-            if (d.GiftCount > 0)
+            if (Contracts.Arriving(em, town))
+            {
+                // H3-3: a entrega de um contrato da Federação, pelo preço travado.
+                Contracts.Arrived(em, town, cart, em.GetComponentData<WorldTime>(colony).Seconds);
+                t = em.GetComponentData<Town>(town);
+            }
+            else if (d.GiftCount > 0)
             {
                 // H3-2: um presente: sem pagamento; a relação pelo valor que chegou.
                 int given = Carts.Take(em, cart, d.GiftItem, d.GiftCount);
@@ -461,6 +467,7 @@ namespace Hearth.Village
         public static void CartBack(EntityManager em, Entity town)
         {
             if (!em.Exists(town) || !em.HasComponent<Town>(town)) return;
+            Contracts.CartBack(em, town); // H3-3: a entrega do contrato que não chegou pode sair de novo
             Town t = em.GetComponentData<Town>(town);
             t.OnRoad = false;
             t.RoadBlocked = false;
@@ -510,7 +517,7 @@ namespace Hearth.Village
         /// <summary>Take items from the stock, all or nothing.</summary>
         public static bool TakeFromStock(EntityManager em, Item item, int count) => Take(em, item, count) >= count;
 
-        static int Count(EntityManager em, Item item)
+        internal static int Count(EntityManager em, Item item)
         {
             using var query = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
             using var all = query.ToEntityArray(Allocator.Temp);
@@ -521,7 +528,7 @@ namespace Hearth.Village
 
         /// <summary>Take items out of the village's stockpiles; returns how many (all or nothing).
         /// What nobody carries (a toll, a cost paid on the spot) comes from the village (BASE-3).</summary>
-        static int Take(EntityManager em, Item item, int count)
+        internal static int Take(EntityManager em, Item item, int count)
         {
             using var query = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
             using var all = query.ToEntityArray(Allocator.Temp);

@@ -593,6 +593,7 @@ namespace Hearth.Village
             }
             if (Mayors.MayorId(em) == me.Id) Mayors.Appoint(em, 0);
             Lives.OnDeath(em, v, how); // H3-4: the book, family mourning, friends
+            if (Governance.OfVillage(em, v)) Governance.OnLoss(em); // H3-3: a promessa Vila segura
             Militia.OnLost(em, v); // H2-6: a milícia convocada perde o "Defendi a vila"
             using (var q = em.CreateEntityQuery(typeof(GroundItem)))
             using (var items = q.ToEntityArray(Allocator.Temp))
@@ -922,7 +923,7 @@ namespace Hearth.Village
 
             for (int i = 0; i < size; i++) Enlist(warriors[i].e, BandKind(i), now);
             if (withChief) Enlist(chief, RaiderKind.Chief, now);
-            double warn = Combat.WarningHours * WatchFactor() * hour;
+            double warn = (Combat.WarningHours * WatchFactor() + TownPaths.ExtraWarningHours(em)) * hour; // H3-3: Bastião avisa 3 horas mais cedo
             camp.Band = BandPhase.Gathering;
             camp.DepartAt = now + warn;
             em.SetComponentData(colony, camp);
@@ -2114,7 +2115,7 @@ namespace Hearth.Village
                 ColonyLog.Attack(em, gate.Kind == PartKind.Gate ? "Os orcs estão arrombando o portão!" : "Os orcs estão arrombando uma porta!", r.Gate);
             FaceAndStrike(ref r, VillagerBody.Centre(r.Gate), now);
             r.ForceTimer += dt;
-            if (r.ForceTimer < PartCatalog.ForceSeconds(gate.Kind, gate.OpeningStyle)) return;
+            if (r.ForceTimer < PartCatalog.ForceSeconds(gate.Kind, gate.OpeningStyle) * TownPaths.ForceFactor(em)) return; // H3-3: Bastião
             Wreckage.Break(em, part);
             Wreckage.SyncBarriers(em);
             r.HasGate = false;

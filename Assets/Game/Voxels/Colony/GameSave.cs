@@ -335,6 +335,8 @@ namespace Hearth.Village
             public VolcanoSave volcano = new VolcanoSave();
             /// <summary>H4-5: a floresta ancestral (Favor, pactos, guardiões, árvores, rito) e as mudas ancestrais.</summary>
             public ForestSave forest = new ForestSave();
+            /// <summary>H3-3: governo, decreto, assembleia e promessa, contratos, tributo, feira e treino.</summary>
+            public GovernmentSave government3 = new GovernmentSave();
         }
 
         public static string Folder => Path.Combine(Application.persistentDataPath, "aconchego");
@@ -450,6 +452,7 @@ namespace Hearth.Village
             dto.postRaids = PostRaids.Capture(em, All(em, typeof(Raider)));
             dto.h26 = H26Save.Capture(em);
             dto.diplomacy = DiplomacySave.Capture(em, All(em, typeof(Raider))); // H3-2
+            dto.government3 = GovernmentSave.Capture(em); // H3-3
             using (var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState)))
             {
                 if (!stateQuery.IsEmpty)
@@ -1497,6 +1500,7 @@ namespace Hearth.Village
             PostRaids.Restore(em, dto.postRaids, raiders);
             H26Save.Restore(em, dto.h26); // H2-6: depois dos moradores, das peças e dos grupos de viagem
             DiplomacySave.Restore(em, dto.diplomacy, raiders); // H3-2: depois das vilas, dos moradores e dos grupos
+            GovernmentSave.Restore(em, dto.government3); // H3-3: depois das vilas e dos moradores
         }
         static List<RaiderDto> RaidersOf(EntityManager em)
         {

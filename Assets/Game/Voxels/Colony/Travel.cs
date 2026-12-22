@@ -29,7 +29,7 @@ namespace Hearth.Village
     /// H3-2: o enviado vizinho vem ao estandarte (Envoy), o emissário do jogador leva uma proposta (Embassy),
     /// os guardas aliados vêm ajudar (Ally), o socorro do jogador vai a uma vila vizinha (Rescue) e o bando
     /// de guerra de uma vila inimiga ataca (WarBand).</summary>
-    public enum TravelErrand : byte { None, Assault, Raid, Return, Home, Deliver, Works, Expedition, Ambush, Help, Visit, Envoy, Embassy, Ally, Rescue, WarBand }
+    public enum TravelErrand : byte { None, Assault, Raid, Return, Home, Deliver, Works, Expedition, Ambush, Help, Visit, Envoy, Embassy, Ally, Rescue, WarBand, Tribute }
 
     /// <summary>Where a member is: walking (in the world) to where the group joins the road, on
     /// the road (no body in the world), or walking on its own again (arrived, or at a meeting).</summary>
@@ -194,7 +194,11 @@ namespace Hearth.Village
         public static bool Enemies(TravelFaction a, TravelFaction b) => (a == TravelFaction.Orcs) != (b == TravelFaction.Orcs);
 
         /// <summary>Errands to the orc camp: the group turns back if the camp is gone on the way.</summary>
-        public static bool ToTheCamp(TravelErrand e) => e == TravelErrand.Assault;
+        public static bool ToTheCamp(TravelErrand e) => e is TravelErrand.Assault or TravelErrand.Tribute;
+
+        /// <summary>Do these two groups fight when they cross? H3-3: the orcs let the tribute's cart by.</summary>
+        public static bool Fight(in TravelGroup a, in TravelGroup b) =>
+            Enemies(a.Faction, b.Faction) && !(a.Errand == TravelErrand.Tribute && a.Faction != TravelFaction.Orcs) && !(b.Errand == TravelErrand.Tribute && b.Faction != TravelFaction.Orcs);
 
         /// <summary>
         /// Orcs plan with the climbing profile (CampRules.ClimbWalkPerBlock, PROVISIONAL), board the
@@ -1937,7 +1941,7 @@ namespace Hearth.Village
                 Entity ga = groups[a], gb = groups[b];
                 if (!em.Exists(ga) || !em.Exists(gb)) continue;
                 TravelGroup ta = em.GetComponentData<TravelGroup>(ga), tb = em.GetComponentData<TravelGroup>(gb);
-                if (!TravelRules.Enemies(ta.Faction, tb.Faction) || !OnTheRoad(ga, ta) || !OnTheRoad(gb, tb)) continue;
+                if (!TravelRules.Fight(ta, tb) || !OnTheRoad(ga, ta) || !OnTheRoad(gb, tb)) continue;
                 int3 la = Lead(ga, ta), lb = Lead(gb, tb);
                 if (math.distance((float3)la, (float3)lb) > TravelRules.MeetReach) continue;
                 if (!MeetingGround((la + lb) / 2, out int3 spot)) continue; // water or cliff all round: they pass

@@ -11,7 +11,7 @@ namespace Hearth.Village
     public enum EnvoyKind : byte { None, Complaint, Ultimatum, HelpCall }
 
     /// <summary>O que o jogador propõe por emissário (H3-2).</summary>
-    public enum Proposal : byte { None, Treaty, Alliance, PayRent, Share, BreakTreaty, Mediate }
+    public enum Proposal : byte { None, Treaty, Alliance, PayRent, Share, BreakTreaty, Mediate, Contract }
 
     /// <summary>A resposta ao enviado.</summary>
     public enum EnvoyAnswer : byte { Ignore, PayRent, Share, Leave, Help }
@@ -67,6 +67,7 @@ namespace Hearth.Village
             Proposal.Share => "Dividir",
             Proposal.BreakTreaty => "Romper tratado",
             Proposal.Mediate => "Mediar a rixa",
+            Proposal.Contract => "Contrato",
             _ => "—",
         };
 
@@ -302,6 +303,8 @@ namespace Hearth.Village
                     if (d.FeudWith == Entity.Null) return "sem rixa";
                     if (d.Mediated) return "já mediada";
                     return d.FeudGift ? null : $"falta um presente de {DiplomacyRules.MediationGift} moedas";
+                case Proposal.Contract:
+                    return Contracts.Refusal(em, town, now); // H3-3: Federação, cordial, até 2
             }
             return "—";
         }
@@ -389,6 +392,9 @@ namespace Hearth.Village
                     break;
                 case Proposal.Mediate:
                     Feuds.Mediated(em, town);
+                    break;
+                case Proposal.Contract:
+                    Contracts.Sign(em, town, now);
                     break;
             }
             return true;

@@ -247,7 +247,7 @@ namespace Hearth.Village
             if (!someone) return;
             tc.Work += dt;
             em.SetComponentData(g, tc);
-            if (tc.Work < CartRules.OpenSeconds) return;
+            if (tc.Work < CartRules.OpenSeconds / TownPaths.DriverWorkFactor(em)) return; // H3-3: Expansão abre 50% mais rápido
             DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
             int i = math.clamp((int)t.Progress, 0, route.Length - 2);
             int3 a = route[i].Cell, b = route[i + 1].Cell;
@@ -299,6 +299,7 @@ namespace Hearth.Village
             int people = 0;
             foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) if (m.Stage == TravelStage.OnRoad && em.HasComponent<Villager>(m.Member)) people++;
             int points = people * CartRules.TrailStep + (em.HasComponent<TravelCart>(g) ? CartRules.TrailCartStep : 0);
+            if (em.HasComponent<TravelCart>(g)) points = (int)math.round(points * TownPaths.DriverWorkFactor(em)); // H3-3: Expansão
             if (points <= 0) return;
             DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
             for (int i = math.max(before + 1, 0); i <= lead && i < route.Length; i++) trails.Step(route[i].Cell, points);
@@ -324,6 +325,13 @@ namespace Hearth.Village
                 Crew(g, ref t, dt, now, config);
                 return true;
             }
+            if (t.Errand == TravelErrand.Tribute)
+            {
+                // H3-3: o tributo chega à beira do acampamento: a comida fica, o grupo volta.
+                StanceActions.TributeArrived(em, tc.Cart);
+                TurnBack(g, ref t, "a vila", config);
+                return true;
+            }
             return false;
         }
 
@@ -339,7 +347,7 @@ namespace Hearth.Village
             c.Cell = cell;
             em.SetComponentData(cart, c);
             UnyokeOx(cart);
-            if (t.Errand is TravelErrand.Deliver or TravelErrand.Works)
+            if (t.Errand is TravelErrand.Deliver or TravelErrand.Works or TravelErrand.Tribute)
             {
                 Carts.Unload(em, cart, cell);
                 if (t.Errand == TravelErrand.Deliver) Trade.CartBack(em, tc.Owner);
@@ -372,10 +380,11 @@ namespace Hearth.Village
                 Carts.Release(em, cart);
                 return;
             }
-            if (t.Errand == TravelErrand.Works && home)
+            if ((t.Errand is TravelErrand.Works or TravelErrand.Tribute) && home)
             {
                 Carts.Unload(em, cart, c.Cell);
                 Carts.Release(em, cart);
+                if (t.Errand == TravelErrand.Tribute) StanceActions.TributeDidNotLeave(em); // H3-3: o tributo que nem saiu não conta
                 return;
             }
             var arrived = new CartArrived { Cell = c.Cell, There = false };

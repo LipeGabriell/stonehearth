@@ -105,6 +105,17 @@ namespace Hearth.Village
         SawWhiteDeer = 76,
         /// <summary>Bebeu o chá da lua antes de dormir.</summary>
         DreamtWell = 77,
+        // H3-3 (85 a 89: os números de 62 a 84 estão reservados por outros ramos).
+        /// <summary>H3-3: "Tempos incertos" — reforma do governo, ou o Reinado sem herdeiro.</summary>
+        UncertainTimes = 85,
+        /// <summary>H3-3: um decreto duro do Reinado (Mutirão −5, Racionamento −8), enquanto dura.</summary>
+        HardDecree = 86,
+        /// <summary>H3-3: o decreto Festa do reino (+10), enquanto dura.</summary>
+        RoyalFeast = 87,
+        /// <summary>H3-3: a promessa da assembleia cumprida (+8 por 5 dias).</summary>
+        PromiseKept = 88,
+        /// <summary>H3-3: a promessa da assembleia quebrada (−8 por 5 dias).</summary>
+        PromiseBroken = 89,
     }
 
     /// <summary>
@@ -200,6 +211,11 @@ namespace Hearth.Village
             ThoughtKind.ShadeOfOldTree => "Sombra da árvore antiga",
             ThoughtKind.SawWhiteDeer => "Vi o cervo-branco",
             ThoughtKind.DreamtWell => "Sonhou bem",
+            ThoughtKind.UncertainTimes => "Tempos incertos",
+            ThoughtKind.HardDecree => "Decreto do reino",
+            ThoughtKind.RoyalFeast => "Festa do reino",
+            ThoughtKind.PromiseKept => "Promessa cumprida",
+            ThoughtKind.PromiseBroken => "Promessa quebrada",
             _ => "",
         };
 
@@ -313,6 +329,11 @@ namespace Hearth.Village
             ThoughtKind.ShadeOfOldTree => 3,
             ThoughtKind.SawWhiteDeer => 5,
             ThoughtKind.DreamtWell => 5,
+            ThoughtKind.UncertainTimes => GovernmentRules.UnrestMood,
+            ThoughtKind.HardDecree => GovernmentRules.RationingMood,
+            ThoughtKind.RoyalFeast => GovernmentRules.FeastMood,
+            ThoughtKind.PromiseKept => GovernmentRules.PromiseMood,
+            ThoughtKind.PromiseBroken => (sbyte)-GovernmentRules.PromiseMood,
             _ => 0,
         };
 
@@ -353,6 +374,9 @@ namespace Hearth.Village
             ThoughtKind.DragonFire => 3f,
             ThoughtKind.ShadeOfOldTree => 0.5f,
             ThoughtKind.SawWhiteDeer or ThoughtKind.DreamtWell => 1f,
+            ThoughtKind.UncertainTimes => GovernmentRules.ReformUnrestDays,
+            ThoughtKind.HardDecree or ThoughtKind.RoyalFeast => GovernmentRules.DecreeDays,
+            ThoughtKind.PromiseKept or ThoughtKind.PromiseBroken => GovernmentRules.PromiseMoodDays,
             _ => 0f,
         };
 
@@ -423,6 +447,31 @@ namespace Hearth.Village
             float sum = 0f;
             for (int i = 0; i < thoughts.Length; i++) sum += thoughts[i].Value < 0 ? thoughts[i].Value * badWeight : thoughts[i].Value;
             return math.clamp(Base + sum / 100f, Floor, 1f);
+        }
+
+        /// <summary>H3-3: uma lembrança com valor e prazo dados (o decreto, os tempos incertos): renovada, não somada.</summary>
+        public static void AddFor(EntityManager em, Entity v, ThoughtKind kind, int value, double until)
+        {
+            if (!em.HasBuffer<Thought>(v)) return;
+            DynamicBuffer<Thought> thoughts = em.GetBuffer<Thought>(v);
+            for (int i = 0; i < thoughts.Length; i++)
+            {
+                if (thoughts[i].Kind != kind) continue;
+                Thought t = thoughts[i];
+                t.Value = (sbyte)value;
+                t.Until = math.max(t.Until, until);
+                thoughts[i] = t;
+                return;
+            }
+            thoughts.Add(new Thought { Kind = kind, Value = (sbyte)value, Until = until });
+        }
+
+        /// <summary>H3-3: tira uma lembrança (o decreto que acabou antes do prazo).</summary>
+        public static void Remove(EntityManager em, Entity v, ThoughtKind kind)
+        {
+            if (!em.HasBuffer<Thought>(v)) return;
+            DynamicBuffer<Thought> thoughts = em.GetBuffer<Thought>(v);
+            for (int i = thoughts.Length - 1; i >= 0; i--) if (thoughts[i].Kind == kind) thoughts.RemoveAt(i);
         }
 
         /// <summary>A state thought whose value varies (friends nearby): on with that value, off at 0.</summary>

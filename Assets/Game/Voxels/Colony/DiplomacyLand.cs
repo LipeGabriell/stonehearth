@@ -248,6 +248,7 @@ namespace Hearth.Village
         {
             TownDiplomacy d = Diplomacy.Of(em, town);
             if (d.FeudWith == Entity.Null || !em.Exists(d.FeudWith) || !em.HasComponent<Town>(d.FeudWith)) return;
+            if (StanceActions.FairDay(em)) return; // H3-3: no dia da feira a rixa não pesa
             Diplomacy.Change(em, d.FeudWith, -DiplomacyRules.FeudTrade);
         }
 

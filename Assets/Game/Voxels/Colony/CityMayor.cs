@@ -17,7 +17,7 @@ namespace Hearth.Village
     public static class CityMayor
     {
         /// <summary>Linhas da tabela que só agem uma vez por despacho (bits em City.RowsUsed).</summary>
-        const byte MilitiaRow = 1, FoodRow = 4, ToolRow = 16, DirectiveRow = 32;
+        const byte MilitiaRow = 1, FoodRow = 4, ToolRow = 16, DirectiveRow = 32, WorkshopRow = 64;
 
         public static void Decide(EntityManager em, Entity post, double now)
         {
@@ -33,11 +33,12 @@ namespace Hearth.Village
             else if (Trade(em, post, place, map, residents)) row = 2;
             else if ((used & FoodRow) == 0 && Food(em, post, place, map)) row = FoodRow;
             else if (House(em, post, place, map, residents, now, spare: false)) row = 8;
+            else if ((used & WorkshopRow) == 0 && Workshop(em, post, place, map, residents, now)) row = WorkshopRow; // H3-3: Conselho de Fronteira
             else if ((used & ToolRow) == 0 && Tool(em, post, place, map, residents)) row = ToolRow;
-            else if ((used & DirectiveRow) == 0 && Directive(em, post, place, map, residents, now)) row = DirectiveRow;
+            else if ((used & DirectiveRow) == 0 && Cities.IsCity(em, post) && Directive(em, post, place, map, residents, now)) row = DirectiveRow; // H3-3: o posto do Conselho, sem diretriz
             c = Cities.Get(em, post);
             c.RowsUsed |= row;
-            em.SetComponentData(post, c);
+            Cities.Put(em, post, c);
         }
 
         static string Name(EntityManager em, Entity v) => em.GetComponentData<Villager>(v).Name.ToString();
@@ -64,7 +65,7 @@ namespace Hearth.Village
                 if (!Militia.Call(em, place, out _)) return false;
                 c = Cities.Get(em, post);
                 c.MilitiaByMayor = true;
-                em.SetComponentData(post, c);
+                Cities.Put(em, post, c);
                 Cities.Note(em, post, "Convocou a milícia");
                 return true;
             }
@@ -73,7 +74,7 @@ namespace Hearth.Village
                 Militia.Dismiss(em, place);
                 c = Cities.Get(em, post);
                 c.MilitiaByMayor = false;
-                em.SetComponentData(post, c);
+                Cities.Put(em, post, c);
                 Cities.Note(em, post, "Dispensou a milícia");
                 return true;
             }
@@ -207,18 +208,52 @@ namespace Hearth.Village
             City c = Cities.Get(em, post);
             foreach (Entity lot in Cities.Lots(em, place))
             {
-                if (!Cities.Free(em, lot, now)) continue;
+                if (!Cities.Free(em, lot, now) || Cities.IsWorkshopLot(em, lot)) continue; // H3-3: o lote de oficina não vira casa
                 if (!Cities.PlanHouse(em, lot, out _)) continue;
                 c = Cities.Get(em, post);
                 c.NoLot = false;
-                em.SetComponentData(post, c);
+                Cities.Put(em, post, c);
                 string bp = em.GetComponentData<CityLot>(lot).Blueprint.ToString();
                 Cities.Note(em, post, spare ? $"Crescer: casa a mais no lote (“{bp}”)" : $"Planejou uma casa no lote (“{bp}”)");
                 return true;
             }
             c = Cities.Get(em, post);
             c.NoLot = true;
-            em.SetComponentData(post, c);
+            Cities.Put(em, post, c);
+            return false;
+        }
+
+        // ------------------------------------------------------------------ 4b · oficina (H3-3, Conselho de Fronteira)
+
+        /// <summary>
+        /// Prefeitos fortes: com um ofício com gente e sem oficina na cidade (nem planejada), o
+        /// prefeito planeja a oficina dele num lote de oficina livre. Com outro governo, nunca.
+        /// </summary>
+        static bool Workshop(EntityManager em, Entity post, Entity place, SettlementMap map, List<Entity> residents, double now)
+        {
+            if (Governance.Kind(em) != TownGovernment.FrontierCouncil) return false;
+            List<PartKind> built = Cities.Stations(em, place, map);
+            List<PartKind> planned = Cities.PlannedStations(em, place);
+            PartKind wanted = default;
+            Profession trade = Profession.Worker;
+            foreach (Entity v in residents)
+            {
+                Villager who = em.GetComponentData<Villager>(v);
+                if (who.Profession == Profession.Worker || who.Retired || !Cities.StationOf(who.Profession, out PartKind station)) continue;
+                if (built.Contains(station) || planned.Contains(station)) continue;
+                wanted = station;
+                trade = who.Profession;
+                break;
+            }
+            if (trade == Profession.Worker) return false;
+            foreach (Entity lot in Cities.Lots(em, place))
+            {
+                if (!Cities.IsWorkshopLot(em, lot) || !Cities.Free(em, lot, now)) continue;
+                if (!Cities.PlanLot(em, lot, wanted, out _)) continue;
+                string bp = em.GetComponentData<CityLot>(lot).Blueprint.ToString();
+                Cities.Note(em, post, $"Planejou a oficina de {Professions.Name(trade)} no lote (“{bp}”)");
+                return true;
+            }
             return false;
         }
 

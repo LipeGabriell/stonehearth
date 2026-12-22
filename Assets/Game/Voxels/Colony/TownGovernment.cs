@@ -2,7 +2,10 @@ using Unity.Entities;
 
 namespace Hearth.Village
 {
-    /// <summary>The permanent form of government chosen by a regional center. Values are saved.</summary>
+    /// <summary>
+    /// The form of government, chosen once the village is a City (H3-3; before, the regional
+    /// centre), and changed only by a reform (<see cref="Governance.Reform"/>). Values are saved.
+    /// </summary>
     public enum TownGovernment : byte { None, Kingdom, Republic, Federation, FrontierCouncil }
 
     public static class TownGovernments
@@ -12,8 +15,9 @@ namespace Hearth.Village
 
         public static TownGovernment Of(EntityManager em) => TownPaths.Of(em).Government;
 
+        /// <summary>H3-3: o governo é oferecido ao chegar a Cidade.</summary>
         public static bool CanChoose(EntityManager em) =>
-            TownRanks.Of(em).Rank >= TownRanks.RegionalCenter && Of(em) == TownGovernment.None;
+            TownRanks.Of(em).Rank >= TownRanks.City && Of(em) == TownGovernment.None;
 
         public static bool Choose(EntityManager em, TownGovernment government)
         {
@@ -21,18 +25,10 @@ namespace Hearth.Village
             ColonyPaths paths = TownPaths.Of(em);
             paths.Government = government;
             TownPaths.Set(em, paths);
-            ColonyLog.Post(em, $"O Centro Regional adotou {Name(government)}. {Effect(government)}", MessageKind.Goal);
+            Governance.OnChosen(em, government, em.GetComponentData<WorldTime>(Hearth.Voxels.Construction.Colony.Ensure(em)).Seconds);
+            ColonyLog.Post(em, $"A vila adotou {Name(government)}. {Effect(government)} Ação de governo: {Action(government)}.", MessageKind.Goal);
             return true;
         }
-
-        public static bool Aligns(TownGovernment government, TownStance stance) => government switch
-        {
-            TownGovernment.Kingdom => stance == TownStance.Stronghold,
-            TownGovernment.Republic => stance == TownStance.Peaceful,
-            TownGovernment.Federation => stance == TownStance.Merchant,
-            TownGovernment.FrontierCouncil => stance is TownStance.Merchant or TownStance.Stronghold,
-            _ => false,
-        };
 
         public static string Name(TownGovernment government) => government switch
         {
@@ -40,15 +36,26 @@ namespace Hearth.Village
             TownGovernment.Republic => "República",
             TownGovernment.Federation => "Federação Comercial",
             TownGovernment.FrontierCouncil => "Conselho de Fronteira",
-            _ => "Sem governo regional",
+            _ => "Sem governo",
         };
 
-        public static string Ambition(TownGovernment government) => government switch
+        /// <summary>H3-3: a ação que só esse governo tem.</summary>
+        public static string Action(TownGovernment government) => government switch
         {
-            TownGovernment.Kingdom => "Bastião",
-            TownGovernment.Republic => "Comunidade",
-            TownGovernment.Federation => "Comércio",
-            TownGovernment.FrontierCouncil => "Expansão",
+            TownGovernment.Kingdom => "Decreto",
+            TownGovernment.Republic => "Assembleia",
+            TownGovernment.Federation => "Contratos",
+            TownGovernment.FrontierCouncil => "Prefeitos fortes",
+            _ => "",
+        };
+
+        /// <summary>H3-3: o que a ação abre, com o custo e o intervalo.</summary>
+        public static string ActionDetail(TownGovernment government) => government switch
+        {
+            TownGovernment.Kingdom => $"um decreto por {GovernmentRules.DecreeDays:0} dias, {GovernmentRules.DecreeGapDays:0} dias entre um e outro; o governante é para a vida toda e o filho herda",
+            TownGovernment.Republic => $"assembleia a cada {GovernmentRules.AssemblyEveryDays:0} dias: promessa de {GovernmentRules.PromiseDays:0} dias, ±{GovernmentRules.PromiseMood} de humor; reeleição a cada {GovernmentRules.ReelectEveryDays:0} dias",
+            TownGovernment.Federation => $"até {GovernmentRules.MostContracts} contratos com vilas cordiais: {GovernmentRules.ContractDeliveries} entregas a cada {GovernmentRules.ContractEveryDays:0} dias, preço +{(GovernmentRules.ContractPremium - 1f) * 100f:0}% travado",
+            TownGovernment.FrontierCouncil => $"+{GovernmentRules.CouncilDecisions} decisão por despacho, oficinas nos lotes, imposto {GovernmentRules.CouncilTaxPerAdultDay} por adulto",
             _ => "",
         };
 

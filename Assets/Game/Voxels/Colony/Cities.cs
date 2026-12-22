@@ -179,6 +179,18 @@ namespace Hearth.Village
         public double NoReplanUntil;
         /// <summary>A planta foi apagada do disco (e o aviso já foi dado).</summary>
         public bool Missing, Warned;
+        /// <summary>H3-3 · Conselho de Fronteira: o lote guarda a planta de uma oficina (não de casa).</summary>
+        public bool Workshop;
+    }
+
+    /// <summary>
+    /// H3-3 · Conselho de Fronteira: o posto (sem carta) com mesa do prefeito também despacha, as
+    /// decisões 1 a 5 de H3-1, sem diretriz. O estado do despacho é o mesmo da cidade, guardado à
+    /// parte para o posto não virar cidade (IsCity olha só o componente City).
+    /// </summary>
+    public struct PostDispatch : IComponentData
+    {
+        public City State;
     }
 
     /// <summary>H3-1: as obras que o prefeito planejou num lote (uma por cômodo da planta).</summary>
@@ -206,9 +218,66 @@ namespace Hearth.Village
 
         public static int MostResidents(EntityManager em, Entity post) => IsCity(em, post) ? CityRules.MostResidents : OutpostRules.MostResidents;
 
-        public static City Get(EntityManager em, Entity post) => IsCity(em, post) ? em.GetComponentData<City>(post) : default;
+        public static City Get(EntityManager em, Entity post) =>
+            IsCity(em, post) ? em.GetComponentData<City>(post) : PostDesk(em, post) ? em.GetComponentData<PostDispatch>(post).State : default;
 
-        static void Set(EntityManager em, Entity post, in City c) { if (IsCity(em, post)) em.SetComponentData(post, c); }
+        static void Set(EntityManager em, Entity post, in City c)
+        {
+            if (IsCity(em, post)) em.SetComponentData(post, c);
+            else if (PostDesk(em, post)) em.SetComponentData(post, new PostDispatch { State = c }); // H3-3
+        }
+
+        /// <summary>O prefeito grava o despacho (cidade, ou posto que despacha no Conselho).</summary>
+        internal static void Put(EntityManager em, Entity post, in City c) => Set(em, post, c);
+
+        /// <summary>H3-3: o posto (sem carta) que despacha no Conselho de Fronteira.</summary>
+        public static bool PostDesk(EntityManager em, Entity post) =>
+            post != Entity.Null && em.Exists(post) && !em.HasComponent<City>(post) && em.HasComponent<PostDispatch>(post);
+
+        /// <summary>Despacha: a cidade, ou (H3-3) o posto com mesa no Conselho.</summary>
+        public static bool Dispatches(EntityManager em, Entity post) => IsCity(em, post) || PostDesk(em, post);
+
+        /// <summary>
+        /// H3-3: no Conselho de Fronteira, todo posto fundado (sem carta) com a mesa do prefeito pronta
+        /// despacha; o prefeito dele é o adulto de maior Mente que mora lá (leitura: a especificação não
+        /// diz quem). Fora do Conselho, ou sem mesa, deixa de despachar.
+        /// </summary>
+        public static void KeepPostDesks(EntityManager em)
+        {
+            bool council = Governance.Kind(em) == TownGovernment.FrontierCouncil;
+            bool changed = false;
+            foreach (Entity post in Outposts.All(em))
+            {
+                if (IsCity(em, post)) continue;
+                Outpost p = em.GetComponentData<Outpost>(post);
+                bool desk = council && p.Phase == OutpostPhase.Founded && DeskUsable(em, Desk(em, p.Place));
+                if (!desk)
+                {
+                    if (em.HasComponent<PostDispatch>(post)) { em.RemoveComponent<PostDispatch>(post); changed = true; }
+                    continue;
+                }
+                City c = em.HasComponent<PostDispatch>(post) ? em.GetComponentData<PostDispatch>(post).State : new City { Directive = CityDirective.Keep, Product = -1 };
+                bool here = false;
+                Entity best = Entity.Null;
+                int bestMind = int.MinValue;
+                foreach (Entity v in Outposts.Residents(em, post))
+                {
+                    if (em.HasComponent<Child>(v) || em.HasComponent<Captive>(v)) continue;
+                    Villager who = em.GetComponentData<Villager>(v);
+                    if (who.Retired || who.IsTrader) continue;
+                    if (who.Id == c.MayorId) here = true;
+                    if (who.Stats.Mind > bestMind || (who.Stats.Mind == bestMind && who.Id < em.GetComponentData<Villager>(best).Id)) { best = v; bestMind = who.Stats.Mind; }
+                }
+                if (!here) c.MayorId = best == Entity.Null ? 0 : em.GetComponentData<Villager>(best).Id;
+                if (!em.HasComponent<PostDispatch>(post)) { em.AddComponentData(post, new PostDispatch { State = c }); changed = true; }
+                else
+                {
+                    changed |= em.GetComponentData<PostDispatch>(post).State.MayorId != c.MayorId;
+                    em.SetComponentData(post, new PostDispatch { State = c });
+                }
+            }
+            if (changed) SyncTags(em);
+        }
 
         public static PostRecord Record(EntityManager em, Entity post) =>
             post != Entity.Null && em.Exists(post) && em.HasComponent<PostRecord>(post) ? em.GetComponentData<PostRecord>(post) : default;
@@ -378,8 +447,9 @@ namespace Hearth.Village
             Add("Humor médio", residents.Count > 0 && mood >= CityRules.CharterMood, $"{mood:0.00}/{CityRules.CharterMood:0.0}");
 
             float age = r.FoundedAt <= 0 && !em.HasComponent<PostRecord>(post) ? 0f : (float)((Now(em) - r.FoundedAt) / WorldTime.DayLength);
-            bool old = p.Phase == OutpostPhase.Founded && age >= CityRules.CharterAgeDays;
-            Add("Idade", old, p.Phase == OutpostPhase.Founded ? $"{math.floor(age):0}/{CityRules.CharterAgeDays:0} dias" : "tomado");
+            float charterDays = TownPaths.CharterAgeDays(em); // H3-3: 10 dias com Expansão
+            bool old = p.Phase == OutpostPhase.Founded && age >= charterDays;
+            Add("Idade", old, p.Phase == OutpostPhase.Founded ? $"{math.floor(age):0}/{charterDays:0} dias" : "tomado");
 
             string seat = SeatProblem(em, place, map);
             Add("Sede", seat == null, seat ?? "mesa do prefeito sob teto");
@@ -641,9 +711,11 @@ namespace Hearth.Village
                 foreach (Entity v in tagged)
                 {
                     Entity post = em.GetComponentData<MayorOf>(v).Post;
-                    if (!IsCity(em, post) || Get(em, post).MayorId != em.GetComponentData<Villager>(v).Id) em.RemoveComponent<MayorOf>(v);
+                    if (!Dispatches(em, post) || Get(em, post).MayorId != em.GetComponentData<Villager>(v).Id) em.RemoveComponent<MayorOf>(v);
                 }
-            foreach (Entity post in All(em))
+            var dispatching = All(em);
+            foreach (Entity post in Outposts.All(em)) if (PostDesk(em, post)) dispatching.Add(post); // H3-3
+            foreach (Entity post in dispatching)
             {
                 Entity mayor = Mayor(em, post);
                 if (mayor == Entity.Null) continue;
@@ -661,12 +733,13 @@ namespace Hearth.Village
             return -1;
         }
 
-        /// <summary>Decisões por despacho: pela Mente do prefeito, mais a do Fundador (H3-4).</summary>
+        /// <summary>Decisões por despacho: pela Mente do prefeito, mais a do Fundador (H3-4), mais a do Conselho de Fronteira (H3-3).</summary>
         public static int MostDecisions(EntityManager em, Entity post, Entity mayor)
         {
             if (mayor == Entity.Null) return 0;
             Villager who = em.GetComponentData<Villager>(mayor);
             int n = who.Stats.Mind >= CityRules.SharpMind ? CityRules.SharpDecisions : CityRules.Decisions;
+            if (Governance.Kind(em) == TownGovernment.FrontierCouncil) n += GovernmentRules.CouncilDecisions;
             if (em.HasBuffer<PostFounderId>(post))
                 foreach (PostFounderId f in em.GetBuffer<PostFounderId>(post, true))
                     if (f.Id == who.Id) return n + Marks.FounderMayorDecisions(who);
@@ -680,7 +753,7 @@ namespace Hearth.Village
         /// <summary>Por que o prefeito não despacha agora (null: despacha, ou é só esperar a hora).</summary>
         public static string DispatchProblem(EntityManager em, Entity post)
         {
-            if (!IsCity(em, post)) return "não é cidade";
+            if (!Dispatches(em, post)) return "não é cidade";
             Outpost p = em.GetComponentData<Outpost>(post);
             if (p.Phase != OutpostPhase.Founded) return "cidade tomada";
             Entity mayor = Mayor(em, post);
@@ -698,7 +771,7 @@ namespace Hearth.Village
         public static bool DispatchDue(EntityManager em, Entity post, in WorldTime t, out Entity desk)
         {
             desk = Entity.Null;
-            if (!IsCity(em, post)) return false;
+            if (!Dispatches(em, post)) return false;
             Outpost p = em.GetComponentData<Outpost>(post);
             if (p.Phase != OutpostPhase.Founded) return false;
             int turn = Turn(t);
@@ -714,7 +787,7 @@ namespace Hearth.Village
         /// </summary>
         public static bool Advance(EntityManager em, Entity post, Entity mayor, float dt, in WorldTime t)
         {
-            if (!IsCity(em, post)) return true;
+            if (!Dispatches(em, post)) return true;
             int turn = Turn(t);
             City c = Get(em, post);
             if (turn < 0 || turn <= c.LastTurn) return true;
@@ -797,7 +870,8 @@ namespace Hearth.Village
         public static void Tax(EntityManager em, Entity post, double now)
         {
             City c = Get(em, post);
-            int coins = Adults(em, post).Count * CityRules.TaxPerAdultDay;
+            int perAdult = Governance.Kind(em) == TownGovernment.FrontierCouncil ? GovernmentRules.CouncilTaxPerAdultDay : CityRules.TaxPerAdultDay; // H3-3
+            int coins = Adults(em, post).Count * perAdult;
             c.Coffer = Linked(em, post, now, out _) ? c.Coffer + coins : math.min(CityRules.MostCoffer, c.Coffer + coins);
             Set(em, post, c);
         }
@@ -905,11 +979,49 @@ namespace Hearth.Village
         public static bool Free(EntityManager em, Entity lot, double now) =>
             em.GetBuffer<CityLotSite>(lot, true).Length == 0 && !em.GetComponentData<CityLot>(lot).Missing && em.GetComponentData<CityLot>(lot).NoReplanUntil <= now;
 
+        /// <summary>H3-3: o lote guarda a planta de uma oficina (o prefeito do Conselho a planeja) ou de uma casa.</summary>
+        public static void SetLotWorkshop(EntityManager em, Entity lot, bool workshop)
+        {
+            if (!em.Exists(lot) || !em.HasComponent<CityLot>(lot)) return;
+            CityLot l = em.GetComponentData<CityLot>(lot);
+            l.Workshop = workshop;
+            em.SetComponentData(lot, l);
+        }
+
+        public static bool IsWorkshopLot(EntityManager em, Entity lot) => em.HasComponent<CityLot>(lot) && em.GetComponentData<CityLot>(lot).Workshop;
+
+        /// <summary>H3-3: a oficina de um ofício (a peça da primeira receita dele); false para quem não tem.</summary>
+        public static bool StationOf(Profession p, out PartKind station)
+        {
+            station = default;
+            foreach (RecipeDef r in Recipes.All)
+                if (r.Profession == p) { station = r.Station; return true; }
+            return false;
+        }
+
+        /// <summary>H3-3: as oficinas já planejadas nos lotes da área (em obra), para não planejar duas.</summary>
+        public static List<PartKind> PlannedStations(EntityManager em, Entity place)
+        {
+            var kinds = new List<PartKind>();
+            foreach (Entity lot in Lots(em, place))
+                foreach (CityLotSite s in em.GetBuffer<CityLotSite>(lot, true))
+                    if (s.Site != Entity.Null && em.Exists(s.Site) && em.HasBuffer<SiteFixture>(s.Site))
+                        foreach (SiteFixture f in em.GetBuffer<SiteFixture>(s.Site, true))
+                            if (Recipes.IsStation(f.Kind) && !kinds.Contains(f.Kind)) kinds.Add(f.Kind);
+            return kinds;
+        }
+
         /// <summary>
         /// O prefeito planeja a casa do lote: a planta, um cômodo por obra, com uma cama em cada
         /// cômodo onde couber. Sem a planta no disco, o lote fica sem planta e avisa.
         /// </summary>
-        public static bool PlanHouse(EntityManager em, Entity lotEntity, out string why)
+        public static bool PlanHouse(EntityManager em, Entity lotEntity, out string why) => PlanLot(em, lotEntity, PartKind.Bed, out why);
+
+        /// <summary>
+        /// O prefeito planeja a planta do lote: um cômodo por obra; em cada cômodo, a peça (a cama da
+        /// casa; H3-3: a oficina, uma só, no primeiro cômodo onde couber).
+        /// </summary>
+        public static bool PlanLot(EntityManager em, Entity lotEntity, PartKind fixture, out string why)
         {
             why = null;
             CityLot lot = em.GetComponentData<CityLot>(lotEntity);
@@ -935,15 +1047,26 @@ namespace Hearth.Village
                     return false;
                 }
                 made.Add((site, room.Corner));
-                AddBed(em, site, room);
+                if (fixture == PartKind.Bed) AddBed(em, site, room);
+                else if (made.Count == 1 || !Placed(em, made, fixture)) AddFixture(em, site, room, fixture);
             }
             DynamicBuffer<CityLotSite> sites = em.GetBuffer<CityLotSite>(lotEntity);
             foreach ((Entity s, int3 corner) in made) sites.Add(new CityLotSite { Site = s, Corner = corner });
             return true;
         }
 
-        /// <summary>Uma cama planejada dentro do cômodo (o primeiro lugar onde cabe).</summary>
-        static void AddBed(EntityManager em, Entity site, in RoomSpec room)
+        static bool Placed(EntityManager em, List<(Entity site, int3 corner)> made, PartKind kind)
+        {
+            foreach ((Entity s, int3 _) in made)
+                if (em.HasBuffer<SiteFixture>(s))
+                    foreach (SiteFixture f in em.GetBuffer<SiteFixture>(s, true)) if (f.Kind == kind) return true;
+            return false;
+        }
+
+        static void AddBed(EntityManager em, Entity site, in RoomSpec room) => AddFixture(em, site, room, PartKind.Bed);
+
+        /// <summary>Uma peça planejada dentro do cômodo (o primeiro lugar onde cabe).</summary>
+        static void AddFixture(EntityManager em, Entity site, in RoomSpec room, PartKind kind)
         {
             int y = room.Corner.y + 1;
             for (int z = room.Corner.z + 1; z < room.Corner.z + room.Size.y - 1; z++)
@@ -951,9 +1074,9 @@ namespace Hearth.Village
             for (byte o = 0; o < 8; o += 2)
             {
                 var anchor = new int3(x, y, z);
-                if (!SiteFixture.Fits(em, site, PartKind.Bed, anchor, o)) continue;
+                if (!SiteFixture.Fits(em, site, kind, anchor, o)) continue;
                 if (!em.HasBuffer<SiteFixture>(site)) em.AddBuffer<SiteFixture>(site);
-                em.GetBuffer<SiteFixture>(site).Add(new SiteFixture { Kind = PartKind.Bed, Anchor = anchor, Orientation = o });
+                em.GetBuffer<SiteFixture>(site).Add(new SiteFixture { Kind = kind, Anchor = anchor, Orientation = o });
                 return;
             }
         }
@@ -1023,6 +1146,8 @@ namespace Hearth.Village
             public double lastLink, mayorLostAt, nextImmigrant;
             public float progress;
             public bool militiaByMayor, warnedUnhappy, noLot;
+            /// <summary>H3-3: posto que despacha no Conselho (os campos do despacho valem para ele).</summary>
+            public bool postDesk;
             public List<Decision> decisions = new List<Decision>();
 
             [Serializable] public sealed class Decision { public int day; public float hour; public string text; }
@@ -1035,7 +1160,7 @@ namespace Hearth.Village
             public int quarters;
             public string blueprint;
             public double noReplanUntil;
-            public bool missing, warned;
+            public bool missing, warned, workshop;
             public List<GameSave.V3> sites = new List<GameSave.V3>();
         }
 
@@ -1051,17 +1176,18 @@ namespace Hearth.Village
             var dto = new CitiesSave();
             foreach (Entity post in Outposts.All(em))
             {
-                if (!em.HasComponent<PostRecord>(post) && !IsCity(em, post)) continue;
+                if (!em.HasComponent<PostRecord>(post) && !Dispatches(em, post)) continue;
                 PostRecord r = Record(em, post);
                 var s = new CitySave
                 {
                     site = new GameSave.V3(em.GetComponentData<Outpost>(post).Site), foundedAt = r.FoundedAt, lastTrip = r.LastTrip, deliveries = r.Deliveries,
                 };
                 if (em.HasBuffer<PostFounderId>(post)) foreach (PostFounderId f in em.GetBuffer<PostFounderId>(post, true)) s.founders.Add(f.Id);
-                if (IsCity(em, post))
+                if (Dispatches(em, post))
                 {
                     City c = Get(em, post);
-                    s.city = true;
+                    s.city = IsCity(em, post);
+                    s.postDesk = !s.city;
                     s.mayorId = c.MayorId; s.directive = (int)c.Directive; s.product = c.Product; s.coffer = c.Coffer; s.taxInCart = c.TaxInCart;
                     s.dayCounted = c.DayCounted; s.lowMoodDays = c.LowMoodDays; s.fewDays = c.FewDays; s.lastTurn = c.LastTurn; s.turn = c.Turn;
                     s.decisionsTaken = c.DecisionsTaken; s.rowsUsed = c.RowsUsed; s.lastLink = c.LastLink; s.mayorLostAt = c.MayorLostAt;
@@ -1081,7 +1207,7 @@ namespace Hearth.Village
                     var s = new LotSave
                     {
                         at = new GameSave.V3(l.At), min = new GameSave.V3(l.Min), max = new GameSave.V3(l.Max), quarters = l.Quarters,
-                        blueprint = l.Blueprint.ToString(), noReplanUntil = l.NoReplanUntil, missing = l.Missing, warned = l.Warned,
+                        blueprint = l.Blueprint.ToString(), noReplanUntil = l.NoReplanUntil, missing = l.Missing, warned = l.Warned, workshop = l.Workshop,
                     };
                     foreach (CityLotSite site in em.GetBuffer<CityLotSite>(e, true)) s.sites.Add(new GameSave.V3(site.Corner));
                     dto.lots.Add(s);
@@ -1106,7 +1232,7 @@ namespace Hearth.Village
                 DynamicBuffer<PostFounderId> ids = em.HasBuffer<PostFounderId>(post) ? em.GetBuffer<PostFounderId>(post) : em.AddBuffer<PostFounderId>(post);
                 ids.Clear();
                 foreach (int id in s.founders) em.GetBuffer<PostFounderId>(post).Add(new PostFounderId { Id = id });
-                if (!s.city) continue;
+                if (!s.city && !s.postDesk) continue;
                 var c = new City
                 {
                     MayorId = s.mayorId, Directive = (CityDirective)s.directive, Product = s.product, Coffer = s.coffer, TaxInCart = s.taxInCart,
@@ -1114,7 +1240,13 @@ namespace Hearth.Village
                     DecisionsTaken = (byte)s.decisionsTaken, RowsUsed = (byte)s.rowsUsed, LastLink = s.lastLink, MayorLostAt = s.mayorLostAt,
                     NextImmigrant = s.nextImmigrant, DispatchProgress = s.progress, MilitiaByMayor = s.militiaByMayor, WarnedUnhappy = s.warnedUnhappy, NoLot = s.noLot,
                 };
-                if (em.HasComponent<City>(post)) em.SetComponentData(post, c);
+                if (s.postDesk)
+                {
+                    // H3-3: o posto que despacha no Conselho.
+                    if (em.HasComponent<PostDispatch>(post)) em.SetComponentData(post, new PostDispatch { State = c });
+                    else em.AddComponentData(post, new PostDispatch { State = c });
+                }
+                else if (em.HasComponent<City>(post)) em.SetComponentData(post, c);
                 else em.AddComponentData(post, c);
                 DynamicBuffer<CityDecision> list = em.HasBuffer<CityDecision>(post) ? em.GetBuffer<CityDecision>(post) : em.AddBuffer<CityDecision>(post);
                 list.Clear();
@@ -1125,7 +1257,7 @@ namespace Hearth.Village
                     em.GetBuffer<CityDecision>(post).Add(row);
                 }
                 Entity place = em.GetComponentData<Outpost>(post).Place;
-                if (place != Entity.Null && em.Exists(place) && em.HasComponent<Settlement>(place) && SettlementRules.Lived(em.GetComponentData<Settlement>(place).Kind))
+                if (!s.postDesk && place != Entity.Null && em.Exists(place) && em.HasComponent<Settlement>(place) && SettlementRules.Lived(em.GetComponentData<Settlement>(place).Kind))
                     Settlements.SetCity(em, place, true);
             }
             var byCorner = new Dictionary<int3, Entity>();
@@ -1137,7 +1269,7 @@ namespace Hearth.Village
                 if (s == null) continue;
                 Entity e = em.CreateEntity(typeof(CityLot), typeof(CityLotSite));
                 em.SetName(e, "CityLot");
-                var lot = new CityLot { At = s.at.I, Min = s.min.I, Max = s.max.I, Quarters = (byte)s.quarters, NoReplanUntil = s.noReplanUntil, Missing = s.missing, Warned = s.warned };
+                var lot = new CityLot { At = s.at.I, Min = s.min.I, Max = s.max.I, Quarters = (byte)s.quarters, NoReplanUntil = s.noReplanUntil, Missing = s.missing, Warned = s.warned, Workshop = s.workshop };
                 lot.Blueprint.CopyFromTruncated(s.blueprint ?? "");
                 em.SetComponentData(e, lot);
                 foreach (GameSave.V3 corner in s.sites)

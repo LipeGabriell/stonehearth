@@ -106,6 +106,9 @@ namespace Hearth.Voxels.Tests
                 { ThoughtKind.ColdOutside, -5 }, { ThoughtKind.Freezing, -10 },
                 // H4-6: o dragão vencido (para todos) e o sopro sobre a vila.
                 { ThoughtKind.DragonSlain, DragonRules.SlayerThought }, { ThoughtKind.DragonFire, -10 },
+                // H3-3: tempos incertos (reforma, rei sem herdeiro), decreto duro (o valor base; o Mutirão põe −5), promessa quebrada.
+                { ThoughtKind.UncertainTimes, GovernmentRules.UnrestMood }, { ThoughtKind.HardDecree, GovernmentRules.RationingMood },
+                { ThoughtKind.PromiseBroken, -GovernmentRules.PromiseMood },
             };
             foreach (ThoughtKind k in System.Enum.GetValues(typeof(ThoughtKind)))
             {

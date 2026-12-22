@@ -454,6 +454,9 @@ namespace Hearth.Village
         PlantAncient,
         /// <summary>H4-5: perdido na floresta ou levado para fora: anda até a borda.</summary>
         LeaveForest,
+        /// <summary>H3-3: o governante proclamando no estandarte (Index 0), um adulto na assembleia (1),
+        /// o treino da Fortaleza junto ao suporte de armas (2, Entity o suporte).</summary>
+        Govern,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to

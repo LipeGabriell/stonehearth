@@ -127,6 +127,8 @@ $Cases = switch ($Grupo) {
         'DragonTerritoryTests'
         # H4-5: floresta ancestral e o Druida (Favor, guardiões, pacto, rito, formas, poderes, save).
         'AncientForestTests'
+        # H3-3: postura, caminhos e governo (tributo, feira, treino, decreto, assembleia, contratos, Conselho, reforma, save).
+        'GovernmentTests'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'

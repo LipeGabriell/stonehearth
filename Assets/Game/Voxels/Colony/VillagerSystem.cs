@@ -180,6 +180,7 @@ namespace Hearth.Village
             _now = _time.Seconds;
             _mayorId = Mayors.MayorId(EntityManager);
             CityFrame(); // H3-1
+            GovernFrame(); // H3-3
             _surfaceReveals = 0;
             _storm = WeatherSystem.IsHeavy(EntityManager);
             _snowing = WeatherSystem.KindNow(EntityManager) is WeatherKind.Snow or WeatherKind.Blizzard;
@@ -503,7 +504,8 @@ namespace Hearth.Village
                 * Frost.WorkFactor(EntityManager, v) // H4-3: com frio, 10% mais lento; gelando, 30%
                 * Heat.WorkFactor(EntityManager, v); // H4-6: no quente sem traje, 20% mais lento
             float cold = EntityManager.HasComponent<Illness>(v) && EntityManager.GetComponentData<Illness>(v).Kind == IllnessKind.Cold ? Colds.WorkFactor : 1f;
-            return (0.8f + 0.4f * mood) * trait * VillagerTraits.WorkFactor(villager, task.Kind) * villager.Stats.ForTask(task.Kind) * weak * dish * elders * iron * dark * cold * potion;
+            float decree = Governance.WorkFactor(EntityManager, v, _now); // H3-3: o cansaço depois do Recrutamento
+            return (0.8f + 0.4f * mood) * trait * VillagerTraits.WorkFactor(villager, task.Kind) * villager.Stats.ForTask(task.Kind) * weak * dish * elders * iron * dark * cold * potion * decree;
         }
 
         // ------------------------------------------------------------------ colds
