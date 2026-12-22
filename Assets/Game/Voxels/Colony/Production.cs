@@ -296,6 +296,11 @@ namespace Hearth.Village
 
         static string Article(PartKind kind) => PartCatalog.Name(kind).Split(' ')[0].EndsWith("a") ? "uma" : "um";
 
+        /// <summary>A receita é da oficina aberta: do ofício e da estação escolhidos (null: qualquer).
+        /// É o filtro da janela da oficina, das receitas e dos pedidos.</summary>
+        public static bool InWorkshop(in RecipeDef r, Profession? trade, PartKind? station) =>
+            (!trade.HasValue || r.Profession == trade.Value) && (!station.HasValue || r.Station == station.Value);
+
         /// <summary>The first recipe that makes an item (for automatic sub-orders), or -1.</summary>
         public static int Making(Item item)
         {

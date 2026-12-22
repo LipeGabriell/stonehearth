@@ -1098,8 +1098,7 @@ namespace Hearth.Client
         Profession? _craftFilter;
         /// <summary>Is the workshop window open on this trade's recipes?</summary>
         public bool CraftListed(Profession job) => WindowOpen && _windowKind == "oficina" && _craftFilter == job;
-        bool InWorkshop(RecipeDef r) => (!_craftFilter.HasValue || r.Profession == _craftFilter.Value)
-            && (!_stationFilter.HasValue || r.Station == _stationFilter.Value);
+        bool InWorkshop(RecipeDef r) => Recipes.InWorkshop(r, _craftFilter, _stationFilter);
         Entity _workshopPart;
         PartKind? _stationFilter;
 

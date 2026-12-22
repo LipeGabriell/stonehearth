@@ -93,10 +93,12 @@ namespace Hearth.Village
                 if (rack == Entity.Null)
                 {
                     // Sem vaga em suporte: larga a arma ali, e um carregador a recolhe.
-                    StockpileOps.Drop(em, Militia.ItemOf(m.Weapon), 1, em.GetComponentData<VillagerBody>(v).Feet);
+                    Item dropped = Militia.ItemOf(m.Weapon);
+                    StockpileOps.Drop(em, dropped, 1, em.GetComponentData<VillagerBody>(v).Feet);
                     m.Weapon = MilitiaWeapon.None;
                     m.Duty = MilitiaDuty.None;
                     em.SetComponentData(v, m);
+                    Pieces.Unequip(em, v, dropped); // Ofícios: a peça volta com a arma
                     return false;
                 }
                 Begin(v, new VillagerTask { Kind = TaskKind.Militia, Index = ReturnIndex, Entity = rack, Target = em.GetComponentData<MechanicalPart>(rack).Anchor },
@@ -186,6 +188,7 @@ namespace Hearth.Village
                     m.Weapon = got;
                     m.Duty = MilitiaDuty.Ready;
                     em.SetComponentData(v, m);
+                    Pieces.Equip(em, v, Militia.ItemOf(got)); // Ofícios: a melhor peça da arma vai na mão dele
                 }
                 Finish(v);
                 _think[v] = 0;
@@ -194,9 +197,11 @@ namespace Hearth.Village
             // Devolver.
             if (rack && Militia.Put(em, task.Entity, m.Weapon))
             {
+                Item back = Militia.ItemOf(m.Weapon);
                 m.Weapon = MilitiaWeapon.None;
                 m.Duty = MilitiaDuty.None;
                 em.SetComponentData(v, m);
+                Pieces.Unequip(em, v, back); // Ofícios: a peça volta ao suporte, a mesma
             }
             Finish(v);
             _think[v] = 0;

@@ -13,12 +13,12 @@ namespace Hearth.Village
     [Serializable]
     public class PiecesSave
     {
-        public const int Settlement = 0, Cart = 1, Villager = 2, Outpost = 3;
+        public const int Settlement = 0, Cart = 1, Villager = 2, Outpost = 3, Orcs = 4, Town = 5;
 
         [Serializable]
         public class PieceDto
         {
-            public int holderKind, holderKey; public GameSave.V3 holderSite;
+            public int holderKind, holderKey; public GameSave.V3 holderSite; public string holderName;
             public int item, quality, makerLevel, makerTrade, makerId, count; public bool signed; public string makerName;
         }
 
@@ -34,14 +34,17 @@ namespace Hearth.Village
                 {
                     int kind, key = 0;
                     var site = default(GameSave.V3);
+                    string townName = null;
                     if (em.HasComponent<Cart>(h)) { kind = Cart; key = em.GetComponentData<Cart>(h).Id; }
                     else if (em.HasComponent<Hearth.Village.Villager>(h)) { kind = Villager; key = em.GetComponentData<Hearth.Village.Villager>(h).Id; }
+                    else if (em.HasComponent<OrcLootPieces>(h)) kind = Orcs;
+                    else if (em.HasComponent<Hearth.Village.Town>(h)) { kind = Town; townName = em.GetComponentData<Hearth.Village.Town>(h).Name.ToString(); }
                     else if (em.HasComponent<Hearth.Village.Outpost>(h)) { kind = Outpost; site = new GameSave.V3(em.GetComponentData<Hearth.Village.Outpost>(h).Site); }
                     else { kind = Settlement; key = settlements.IndexOf(h); if (key < 0) continue; }
                     foreach (Piece p in em.GetBuffer<Piece>(h, true))
                         save.pieces.Add(new PieceDto
                         {
-                            holderKind = kind, holderKey = key, holderSite = site, item = (int)p.Item, quality = (int)p.Quality,
+                            holderKind = kind, holderKey = key, holderSite = site, holderName = townName, item = (int)p.Item, quality = (int)p.Quality,
                             makerLevel = p.MakerLevel, makerTrade = (int)p.MakerTrade, makerId = p.MakerId, count = p.Count,
                             signed = p.Signed != 0, makerName = p.MakerName.ToString(),
                         });
@@ -60,6 +63,10 @@ namespace Hearth.Village
             var carts = new Dictionary<int, Entity>();
             var people = new Dictionary<int, Entity>();
             var posts = new Dictionary<Unity.Mathematics.int3, Entity>();
+            var towns = new Dictionary<string, Entity>();
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Hearth.Village.Town>()))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in all) towns[em.GetComponentData<Hearth.Village.Town>(e).Name.ToString()] = e;
             using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Cart>()))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all) carts[em.GetComponentData<Cart>(e).Id] = e;
@@ -77,6 +84,8 @@ namespace Hearth.Village
                     Cart => carts.TryGetValue(d.holderKey, out Entity c) ? c : Entity.Null,
                     Villager => people.TryGetValue(d.holderKey, out Entity v) ? v : Entity.Null,
                     Outpost => posts.TryGetValue(d.holderSite.I, out Entity o) ? o : Entity.Null,
+                    Orcs => Pieces.Orcs(em),
+                    Town => d.holderName != null && towns.TryGetValue(d.holderName, out Entity t) ? t : Entity.Null,
                     _ => d.holderKey >= 0 && d.holderKey < settlements.Count ? settlements[d.holderKey] : Entity.Null,
                 };
                 if (holder == Entity.Null) continue;

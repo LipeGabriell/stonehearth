@@ -182,7 +182,7 @@ namespace Hearth.Village
             {
                 if (list[i].Town != town) continue;
                 TradeContract c = list[i];
-                int came = Carts.Take(em, cart, c.Item, c.Count);
+                int came = Carts.Take(em, cart, c.Item, c.Count, town);
                 c.OnRoad = false;
                 Entity colony = Colony.Ensure(em);
                 Treasury money = em.GetComponentData<Treasury>(colony);

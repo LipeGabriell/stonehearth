@@ -42,6 +42,7 @@ namespace Hearth.Village
             BurnedCount++;
             if (tree) TreesBurned++;
             if (tree) AncientForests.TreeBurned(em, at); // H4-5: a floresta sente o fogo
+            if (isPart) Pieces.Burned(em, (float3)at); // Ofícios: o que a peça guardava queima com as peças dele
             OnBurned?.Invoke(em, at, tree);
         }
 
@@ -238,6 +239,7 @@ namespace Hearth.Village
                     GroundItem item = em.GetComponentData<GroundItem>(g);
                     if (!lava.Cells.ContainsKey(item.Cell) || Survives(item.Item)) continue;
                     em.DestroyEntity(g);
+                    Pieces.Burned(em, (float3)item.Cell); // Ofícios: a peça no chão queima
                 }
             }
         }

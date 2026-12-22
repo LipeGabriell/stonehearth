@@ -218,10 +218,13 @@ namespace Hearth.Village
         {
             if (!em.HasComponent<Militiaman>(v)) return;
             Militiaman m = em.GetComponentData<Militiaman>(v);
-            if (m.Weapon != MilitiaWeapon.None) StockpileOps.Drop(em, ItemOf(m.Weapon), 1, at);
+            Item weapon = ItemOf(m.Weapon);
+            bool had = m.Weapon != MilitiaWeapon.None;
+            if (had) StockpileOps.Drop(em, weapon, 1, at);
             m.Weapon = MilitiaWeapon.None;
             m.Duty = MilitiaDuty.None;
             em.SetComponentData(v, m);
+            if (had) Pieces.Unequip(em, v, weapon); // Ofícios: a peça fica com a arma no chão
         }
 
         /// <summary>Morreu ou foi levado: a convocação do assentamento dele perde o "Defendi a vila".</summary>

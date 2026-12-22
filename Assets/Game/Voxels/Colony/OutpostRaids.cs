@@ -491,6 +491,7 @@ namespace Hearth.Village
                     {
                         r.Loot = item;
                         r.LootCount = StockpileOps.Withdraw(em.GetBuffer<StockpileSlot>(from), item, OutpostRules.StackSize);
+                        Pieces.Stolen(em, Settlements.Of(em, (float3)em.GetComponentData<Stockpile>(from).Min), item, r.LootCount); // Ofícios
                     }
                 }
                 r.State = RaiderState.Flee;

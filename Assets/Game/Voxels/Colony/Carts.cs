@@ -275,7 +275,11 @@ namespace Hearth.Village
         static void Settle(EntityManager em, Entity cart, Item item) => Pieces.Settle(em, Settlements.Village(em), cart, item);
 
         /// <summary>Tira até count de um item da carga; quanto tirou.</summary>
-        public static int Take(EntityManager em, Entity cart, Item item, int count)
+        public static int Take(EntityManager em, Entity cart, Item item, int count) => Take(em, cart, item, count, Entity.Null);
+
+        /// <summary>Tira até count de um item da carga para quem a recebe (to: a vila vizinha que a
+        /// recebeu; Null: gasta ou comida). Ofícios: as peças que sobram na carroça vão para quem recebe.</summary>
+        public static int Take(EntityManager em, Entity cart, Item item, int count, Entity to)
         {
             if (!em.HasBuffer<CartLoad>(cart)) return 0;
             DynamicBuffer<CartLoad> load = em.GetBuffer<CartLoad>(cart);
@@ -290,7 +294,9 @@ namespace Hearth.Village
                 if (l.Count <= 0) load.RemoveAt(i);
                 else load[i] = l;
             }
-            if (taken > 0) Pieces.Trim(em, cart, item); // Ofícios: o que saiu (entregue, comido, gasto) leva as piores peças
+            // Ofícios: o que saiu leva as piores peças; entregue, elas ficam com quem recebeu.
+            if (taken > 0 && to != Entity.Null) Pieces.Pass(em, cart, to, item, taken);
+            else if (taken > 0) Pieces.Trim(em, cart, item);
             return taken;
         }
 

@@ -93,6 +93,21 @@ namespace Hearth.Village
 
         public static bool IsPotion(Item item) => Alchemy.Of(item, out _);
 
+        /// <summary>VALOR DE TESTE: a velocidade de trabalho da tarefa da ferramenta, por qualidade.</summary>
+        static readonly float[] ToolEffects = { 1f, 1.1f, 1.2f, 1.35f, 1.5f };
+        public static float ToolEffect(CraftQuality q) => ToolEffects[math.clamp((int)q, 0, Count - 1)];
+
+        /// <summary>A ferramenta serve a esta tarefa.</summary>
+        public static bool ToolFor(Item tool, TaskKind task) => task switch
+        {
+            TaskKind.Mine => tool is Item.IronPickaxe or Item.BlackPickaxe or Item.Pickaxe,
+            TaskKind.Chop => tool is Item.IronAxe or Item.BlackAxe or Item.Axe,
+            TaskKind.Till or TaskKind.Plant or TaskKind.Harvest => tool == Item.Hoe,
+            TaskKind.Fish => tool == Item.FishingRod,
+            TaskKind.Craft => tool is Item.Saw or Item.Chisel or Item.Spindle or Item.TanningKnife,
+            _ => false,
+        };
+
         /// <summary>A receita faz peça com qualidade: equipamento, ferramenta, poção ou refeição dos
         /// ofícios do arquivo (ferreiro, carpinteiro, tecelão, curtidor, alquimista, cozinheiro).</summary>
         public static bool Applies(in RecipeDef r) => r.Profession switch
@@ -119,6 +134,9 @@ namespace Hearth.Village
     /// Fica num buffer de quem a guarda: o assentamento (no estoque dele), a carroça, a carga do
     /// posto ou o aldeão que a usa.
     /// </summary>
+    /// <summary>Marca a entidade que guarda as peças levadas pelos orcs.</summary>
+    public struct OrcLootPieces : IComponentData { }
+
     [InternalBufferCapacity(0)]
     public struct Piece : IBufferElementData
     {
@@ -243,6 +261,8 @@ namespace Hearth.Village
             if (holder == Entity.Null || !em.Exists(holder)) return 0;
             if (em.HasComponent<Cart>(holder)) return Carts.Count(em, holder, item);
             if (em.HasComponent<Villager>(holder)) return Worn(em, holder, item);
+            if (em.HasComponent<OrcLootPieces>(holder)) return OrcLoot(em, item);
+            if (em.HasComponent<Town>(holder)) return Count(em, holder, item); // a vila vizinha guarda o que recebeu
             if (em.HasBuffer<OutpostCargo>(holder))
             {
                 int c = 0;
@@ -278,9 +298,6 @@ namespace Hearth.Village
                     if (Settlements.HomeOf(em, v) != holder) continue;
                     Carrying c = em.GetComponentData<Carrying>(v);
                     if (c.Item == item) n += c.Count;
-                    // A arma da milícia na mão conta no assentamento (a peça fica no estoque dele).
-                    MilitiaWeapon w = Militia.Of(em, v).Weapon;
-                    if (w == MilitiaWeapon.Spear && item == Item.MilitiaSpear || w == MilitiaWeapon.Sling && item == Item.Sling) n++;
                     if (em.HasComponent<CarriedPotion>(v))
                     {
                         CarriedPotion dose = em.GetComponentData<CarriedPotion>(v);
@@ -308,6 +325,15 @@ namespace Hearth.Village
                     || item == Item.ScaleVest && g.ScaleVest || item == Item.FurCoat && g.Coat || item == Item.SalamanderSuit && g.Suit
                     || item == Item.Longbow && g.Longbow || item == Item.HerbMask && g.Mask) n++;
             }
+            // O farnel (a refeição levada para o trabalho ou para a viagem).
+            if (em.HasComponent<Lunch>(v))
+            {
+                Lunch lunch = em.GetComponentData<Lunch>(v);
+                if (lunch.Food == item) n += lunch.Count;
+            }
+            // A arma da milícia na mão do miliciano.
+            MilitiaWeapon w = Militia.Of(em, v).Weapon;
+            if (w == MilitiaWeapon.Spear && item == Item.MilitiaSpear || w == MilitiaWeapon.Sling && item == Item.Sling) n++;
             return n;
         }
 
@@ -361,6 +387,72 @@ namespace Hearth.Village
             if (excess > 0) Move(em, villager, home, item, excess, best: true);
         }
 
+        /// <summary>O aldeão levou n de uma comida no farnel: as melhores peças dela vão com ele.</summary>
+        public static void Pack(EntityManager em, Entity villager, Item item, int n)
+        {
+            Entity home = Settlements.HomeOf(em, villager);
+            if (home == Entity.Null) home = Settlements.Village(em);
+            int room = Worn(em, villager, item) - Count(em, villager, item);
+            if (room > 0 && n > 0) Move(em, home, villager, item, math.min(room, n), best: true);
+        }
+
+        /// <summary>
+        /// Unidades saíram de "from" para quem ainda não as contou (o orc que acabou de pegar a pilha):
+        /// os registros que "from" tem a mais vão, os piores primeiro, até "n".
+        /// </summary>
+        public static int Pass(EntityManager em, Entity from, Entity to, Item item, int n)
+        {
+            if (!Has(em, from) || n <= 0) return 0;
+            int excess = Count(em, from, item) - Physical(em, from, item);
+            return excess <= 0 ? 0 : Move(em, from, to, item, math.min(excess, n), best: false);
+        }
+
+        // ------------------------------------------------------------------ o saque dos orcs
+
+        /// <summary>O guardião de tudo o que os orcs levam (nas mãos e no depósito do acampamento).</summary>
+        public static Entity Orcs(EntityManager em)
+        {
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<OrcLootPieces>()))
+                if (!q.IsEmpty) return q.GetSingletonEntity();
+            Entity e = em.CreateEntity(typeof(OrcLootPieces));
+            em.SetName(e, "Peças com os orcs");
+            return e;
+        }
+
+        /// <summary>Quanto de um item os orcs têm: nas mãos de quem leva saque e no depósito.</summary>
+        public static int OrcLoot(EntityManager em, Item item)
+        {
+            int n = 0;
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>()))
+            using (var raiders = q.ToComponentDataArray<Raider>(Allocator.Temp))
+                foreach (Raider r in raiders) if (r.LootCount > 0 && r.Loot == item) n += r.LootCount;
+            Entity colony = Settlements.Village(em);
+            if (em.HasBuffer<CampLoot>(colony))
+                foreach (CampLoot l in em.GetBuffer<CampLoot>(colony, true)) if (l.Item == item) n += l.Count;
+            return n;
+        }
+
+        /// <summary>Um orc pegou n de um item de uma pilha (ou da carga): a peça vai com o saque.</summary>
+        public static void Stolen(EntityManager em, Entity from, Item item, int n) => Pass(em, from, Orcs(em), item, n);
+
+        /// <summary>O saque caiu no chão (orc ferido ou morto) ou foi recuperado (para as mãos de
+        /// quem o leva para casa): até n peças voltam ao assentamento daquele lugar.</summary>
+        public static void Recovered(EntityManager em, Item item, int n, Entity place)
+        {
+            Entity orcs = Orcs(em);
+            if (place == Entity.Null) place = Settlements.Village(em);
+            if (n > 0) Move(em, orcs, place, item, math.min(n, Count(em, orcs, item)), best: true);
+        }
+
+        /// <summary>Queimou (fogo, lava): no assentamento do lugar, as peças sem unidade saem, as piores primeiro.</summary>
+        public static void Burned(EntityManager em, float3 at)
+        {
+            Entity place = Settlements.Of(em, at);
+            var items = new HashSet<Item>();
+            foreach (Piece p in Of(em, place)) items.Add(p.Item);
+            foreach (Item item in items) Trim(em, place, item);
+        }
+
         /// <summary>O fator da melhor arma (ou armadura) que o aldeão usa, sobre o ataque (ou a defesa).</summary>
         public static float GearFactor(EntityManager em, Entity v, bool weapon)
         {
@@ -371,8 +463,35 @@ namespace Hearth.Village
             return CraftQualities.Effect(best);
         }
 
+        /// <summary>
+        /// O fator da ferramenta de qualidade no trabalho da tarefa dela (VALOR DE TESTE, a mesma
+        /// tabela de efeito: ×1 a ×1,5): picareta ao minerar, machado ao cortar, enxada na lavoura,
+        /// vara na pesca, a ferramenta do ofício (serrote, cinzel, fuso, faca) ao fabricar. Lê só o
+        /// buffer pequeno do próprio aldeão (vazio na maioria), sem varredura.
+        /// </summary>
+        public static float ToolFactor(EntityManager em, Entity v, TaskKind task)
+        {
+            if (!em.HasBuffer<Piece>(v)) return 1f;
+            DynamicBuffer<Piece> list = em.GetBuffer<Piece>(v, true);
+            if (list.Length == 0) return 1f;
+            CraftQuality best = CraftQuality.Common;
+            foreach (Piece p in list)
+                if (CraftQualities.ToolFor(p.Item, task) && p.Quality > best) best = p.Quality;
+            return CraftQualities.ToolEffect(best);
+        }
+
         /// <summary>Uma vez por dia: em cada guardião, os registros que passam das unidades saem.</summary>
         public static int Reconcile(EntityManager em)
+        {
+            int removed = 0;
+            try { return removed = ReconcileAll(em); }
+            finally { Reconciled += removed; }
+        }
+
+        /// <summary>Testes: quantos registros a conferência do dia já apagou (rede de segurança; nenhum caminho ligado deveria depender dela).</summary>
+        public static int Reconciled;
+
+        static int ReconcileAll(EntityManager em)
         {
             int removed = 0;
             using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Piece>());

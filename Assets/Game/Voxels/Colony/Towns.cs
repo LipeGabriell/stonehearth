@@ -419,7 +419,7 @@ namespace Hearth.Village
             else if (d.GiftCount > 0)
             {
                 // H3-2: um presente: sem pagamento; a relação pelo valor que chegou.
-                int given = Carts.Take(em, cart, d.GiftItem, d.GiftCount);
+                int given = Carts.Take(em, cart, d.GiftItem, d.GiftCount, town);
                 Item giftItem = d.GiftItem;
                 d.GiftCount = 0;
                 d.GiftItem = default;
@@ -435,7 +435,7 @@ namespace Hearth.Village
             else
             {
                 int asked = math.max(1, t.RequestCount);
-                int came = Carts.Take(em, cart, t.RequestItem, t.RequestCount);
+                int came = Carts.Take(em, cart, t.RequestItem, t.RequestCount, town);
                 if (came > 0)
                 {
                     Treasury money = em.GetComponentData<Treasury>(colony);

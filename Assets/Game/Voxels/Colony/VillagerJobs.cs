@@ -2223,6 +2223,7 @@ namespace Hearth.Village
             Carrying c = Carried(v);
             SetCarried(v, c.Item, c.Count - 1);
             EntityManager.SetComponentData(v, new Lunch { Food = task.Item, Count = 1 });
+            Pieces.Pack(EntityManager, v, task.Item, 1); // Ofícios: a refeição de qualidade vai no farnel
             Finish(v);
         }
 
@@ -2302,7 +2303,7 @@ namespace Hearth.Village
             }
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
             // Ofícios: a refeição de qualidade sustenta mais (a melhor do estoque vai primeiro).
-            needs.Food = math.min(1f, needs.Food + ItemCatalog.FoodValue(task.Item) * CraftQualities.Effect(Pieces.Use(em, HomeOf(v), task.Item)));
+            needs.Food = math.min(1f, needs.Food + ItemCatalog.FoodValue(task.Item) * CraftQualities.Effect(Pieces.Use(em, task.Block == 1 ? v : HomeOf(v), task.Item)));
             em.SetComponentData(v, needs);
             // Tastes: a favourite is a treat; a food they dislike just takes the meal's good thoughts away.
             Tastes tastes = em.GetComponentData<Tastes>(v);

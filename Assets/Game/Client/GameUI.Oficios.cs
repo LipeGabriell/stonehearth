@@ -39,7 +39,7 @@ namespace Hearth.Client
             var inputs = Cozy.Row(6);
             inputs.style.flexWrap = Wrap.Wrap;
             foreach ((Item item, int have, int need) in OrderArtisans.Inputs(em, order))
-                inputs.Add(Cozy.Txt($"{ItemCatalog.Name(item)} {System.Math.Min(have, need)}/{need}", 12f, have < need ? Cozy.Telha : Cozy.CremeSuave));
+                inputs.Add(Cozy.LinhaCusto(item, need, have, 18f, 12f)); // o que falta em terracota, parcial "1/2"
             text.Add(inputs);
 
             List<OrderArtisans.Candidate> able = OrderArtisans.Candidates(em, order);

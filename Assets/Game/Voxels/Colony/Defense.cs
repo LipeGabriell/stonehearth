@@ -1635,6 +1635,7 @@ namespace Hearth.Village
                 {
                     // Too hurt to hold on to what it stole: it drops it and runs.
                     StockpileOps.Drop(em, r.Loot, r.LootCount, r.Feet);
+                    Pieces.Recovered(em, r.Loot, r.LootCount, Settlements.Of(em, (float3)r.Feet)); // Ofícios: a peça cai com o saque
                     r.LootCount = 0;
                 }
 
@@ -1922,7 +1923,11 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             int3 at = r.Feet;
-            if (r.LootCount > 0) StockpileOps.Drop(em, r.Loot, r.LootCount, at);
+            if (r.LootCount > 0)
+            {
+                StockpileOps.Drop(em, r.Loot, r.LootCount, at);
+                Pieces.Recovered(em, r.Loot, r.LootCount, Settlements.Of(em, (float3)at)); // Ofícios: a peça cai com o saque
+            }
             Deeds.Add(em, r.StruckBy, DeedKind.Beaten);
             AncientForests.FoeKilled(em, r.Position); // H4-5: orc morto dentro da floresta, +3
             if (r.Carrying != Entity.Null && em.Exists(r.Carrying))
@@ -2206,6 +2211,7 @@ namespace Hearth.Village
                 int took = StockpileOps.Withdraw(slots, item, soldier ? OutpostRules.StackSize : r.Kind == RaiderKind.Chief ? 10 : 6);
                 r.Loot = item;
                 r.LootCount = took; // the stock's total is recounted from the piles
+                Pieces.Stolen(em, Settlements.Of(em, (float3)em.GetComponentData<Stockpile>(pile).Min), item, took); // Ofícios: a peça vai com o saque
             }
             r.State = RaiderState.Flee;
             r.HasPath = false;

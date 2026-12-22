@@ -532,6 +532,50 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(Em.GetComponentData<Town>(town).Visitor.Active, "a caravan comes by the road");
         }
 
+        /// <summary>Ofícios: um pão raro feito pela Lia vai de carroça de verdade até a vizinha e chega
+        /// lá com a autoria; e o saque no caminho leva a peça para os orcs.</summary>
+        [Test]
+        public void ARarePiece_GoesByCartToTheNeighbour_AndArrivesWithItsMaker_OrGoesWithTheLoot()
+        {
+            _w.Village();
+            Entity town = Town(NaturalAlong(160, 290));
+            Entity pile = StockpileOps.Create(Em, _w.Banner + new int3(-3, 0, 2), new int2(2, 2));
+            StockpileOps.Deposit(Em.GetBuffer<StockpileSlot>(pile), Item.Bread, 4);
+            Entity village = Settlements.Village(Em);
+            var cook = new Hearth.Village.Villager { Id = 901, Profession = Profession.Cook, Experience = TradeLevels.MasterAt };
+            cook.Name = "Lia";
+            Pieces.Add(Em, village, Pieces.Made(cook, Item.Bread, CraftQuality.Rare));
+            Entity cart = Hearth.Village.Carts.Make(Em, Hearth.Village.Carts.ParkingSpot(Em));
+            Entity driver = _w.Villager(_w.Banner + new int3(2, 0, 0), Profession.Worker, 75);
+            Tick(4);
+            Assert.IsTrue(Trade.FulfilRequest(Em, town, out string why), why);
+            Assert.AreEqual(1, Pieces.Count(Em, cart, Item.Bread), "o pão raro foi na carroça (o estoque ficou sem pão)");
+            Assert.AreEqual(0, Pieces.Count(Em, village, Item.Bread));
+            for (int i = 0; i < 6000 && Em.GetComponentData<Town>(town).OnRoad; i++) { _w.Rested(driver); Tick(); }
+            Assert.IsFalse(Em.GetComponentData<Town>(town).OnRoad, "entregue e de volta");
+            Assert.AreEqual(1, Pieces.Count(Em, town, Item.Bread), "a peça chegou à vizinha");
+            Piece there = Pieces.Of(Em, town)[0];
+            Assert.AreEqual(CraftQuality.Rare, there.Quality);
+            Assert.AreEqual("Lia", there.MakerName.ToString(), "com a autoria");
+            Assert.AreEqual(0, Pieces.Count(Em, cart, Item.Bread));
+            Assert.AreEqual(0, Pieces.Reconcile(Em), "nada para a conferência do dia");
+
+            // O saque no caminho (o que o bando de estrada faz ao pegar a pilha da carroça): a peça vai com o orc.
+            StockpileOps.Deposit(Em.GetBuffer<StockpileSlot>(pile), Item.Bread, 2);
+            Tick(2);
+            Pieces.Add(Em, village, Pieces.Made(cook, Item.Bread, CraftQuality.Epic));
+            Assert.IsTrue(Trade.TakeFromStock(Em, Item.Bread, 2));
+            Hearth.Village.Carts.Put(Em, cart, Item.Bread, 2);
+            Assert.AreEqual(1, Pieces.Count(Em, cart, Item.Bread));
+            Assert.IsTrue(Ambushes.TakePile(Em, cart, out Item taken, out int count));
+            Assert.AreEqual(Item.Bread, taken);
+            Entity orc = Em.CreateEntity(typeof(Raider), typeof(RaiderStep));
+            Em.SetComponentData(orc, new Raider { Kind = RaiderKind.Raider, Health = 24f, MaxHealth = 24f, Loot = taken, LootCount = count });
+            Assert.AreEqual(0, Pieces.Count(Em, cart, Item.Bread), "saiu da carroça");
+            Assert.AreEqual(1, Pieces.Count(Em, Pieces.Orcs(Em), Item.Bread), "foi com o saque");
+            Assert.AreEqual(0, Pieces.Reconcile(Em));
+        }
+
         /// <summary>Aceite 10: a carroça cujo condutor caiu no caminho fica parada com a carga, e assim volta do save.</summary>
         [Test]
         public void ACartWithoutItsDriver_StaysOnTheRoadWithItsLoad_ThroughASave()
