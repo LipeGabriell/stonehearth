@@ -229,6 +229,8 @@ namespace Hearth.Voxels
             blocks[BlockIds.HeartCore] = Solid(new Color32(60, 30, 70, 255), new Color32(92, 40, 106, 255), new Color32(50, 24, 58, 255));
             blocks[BlockIds.RootWood] = Solid(new Color32(104, 86, 80, 255), new Color32(80, 66, 64, 255), new Color32(68, 56, 54, 255));
             blocks[BlockIds.Boardwalk] = Solid(new Color32(176, 140, 96, 255), new Color32(150, 116, 78, 255), new Color32(126, 98, 66, 255));
+            // H4-7, provisório até a arte própria: o ferro-do-céu escuro e azulado (os pontos claros pedem textura: pendência).
+            blocks[BlockIds.SkyIron] = Solid(new Color32(70, 76, 98, 255), new Color32(56, 60, 80, 255), new Color32(44, 48, 64, 255));
             blocks[BlockIds.Water] = new BlockDefinition
             {
                 Flags = BlockDefinition.OpaqueFlag, // drawn like a block for now, but not solid ground

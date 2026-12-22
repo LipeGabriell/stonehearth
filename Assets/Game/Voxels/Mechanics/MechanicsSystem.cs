@@ -21,6 +21,8 @@ namespace Hearth.Voxels.Mechanics
         OnePerPlace,
         /// <summary>H4-6: o altar ígneo só a até 2 blocos de lava.</summary>
         NeedsLava,
+        /// <summary>H4-7: o astrolábio só a céu aberto (nada sólido acima dele).</summary>
+        NeedsSky,
     }
 
     /// <summary>
@@ -390,6 +392,8 @@ namespace Hearth.Voxels.Mechanics
             if (error == PlaceError.None && kind == PartKind.MayorDesk && Hearth.Village.Cities.DeskTaken(em, anchor)) error = PlaceError.OnePerPlace;
             // H4-6: o altar ígneo, um por mundo, só a até 2 blocos de lava.
             if (error == PlaceError.None && kind == PartKind.IgneousAltar) error = Hearth.Village.Altar.CanPlace(em, anchor, orientation);
+            // H4-7: o astrolábio, a céu aberto.
+            if (error == PlaceError.None && kind == PartKind.Astrolabe) error = Hearth.Village.WorldEvents.CanPlaceAstrolabe(em, anchor, orientation);
             return error;
         }
 

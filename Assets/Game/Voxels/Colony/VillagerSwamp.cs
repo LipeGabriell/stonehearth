@@ -197,13 +197,14 @@ namespace Hearth.Village
             int index = int.MinValue;
             foreach (SwampRoot r in Swamps.Roots(em)) if (r.Ordered && !r.Cut) { index = r.Index; break; }
             if (index == int.MinValue && s.HeartOrdered && Swamps.HeartOpen(em)) index = -1;
+            if (index == int.MinValue && Surge.SeedOrdered(em)) index = Surge.SeedTask; // H4-7: a semente da corrupção
             if (index == int.MinValue)
                 foreach (SpiderNest n in SwampCreatures.Nests(em)) if (n.Ordered && !n.Destroyed) { index = 100 + n.Id; break; }
             if (index == int.MinValue) return false;
-            int3 target = index >= 100 ? NestAt(index - 100) : index < 0 ? Swamp.Core(Swamps.Site(em)) : Swamp.RootFoot(Swamps.Site(em), index);
+            int3 target = index >= 100 ? NestAt(index - 100) : index == Surge.SeedTask ? Swamp.SeedCell(Swamps.Site(em)) : index < 0 ? Swamp.Core(Swamps.Site(em)) : Swamp.RootFoot(Swamps.Site(em), index);
             if (!_w.IsLoaded(target) || Unreachable(target)) { _needCooldown[(v, TaskKind.CutCorruption)] = _now + 30.0; return false; }
             Begin(v, new VillagerTask { Kind = TaskKind.CutCorruption, Index = index, Target = target },
-                index >= 100 ? "indo destruir o ninho de aranhas" : index < 0 ? "indo abrir o coração da corrupção" : "indo cortar uma raiz da corrupção");
+                index >= 100 ? "indo destruir o ninho de aranhas" : index == Surge.SeedTask ? "indo cortar a semente da corrupção" : index < 0 ? "indo abrir o coração da corrupção" : "indo cortar uma raiz da corrupção");
             return true;
         }
 
@@ -331,6 +332,24 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             int index = task.Index;
             bool nest = index >= 100;
+            if (index == Surge.SeedTask)
+            {
+                // H4-7: a semente da corrupção: 60 s de machado no núcleo (os afogados se levantam se há água perto).
+                if (!Surge.SeedAlive(em)) { Finish(v); return; }
+                if (task.Step == 0)
+                {
+                    if (!WalkToWork(v, task.Target)) { Fail(v, task.Target, "sem caminho até a semente"); return; }
+                    Next(v, ref task, 1, 1f);
+                    return;
+                }
+                Face(v, task.Target);
+                SetStatus(v, "cortando a semente da corrupção");
+                SwampSystem.Cutting(em, task.Target, _now);
+                if (!Surge.WorkSeed(em, _dt * WorkSpeed(v), _now)) return;
+                GainExperience(v);
+                Finish(v);
+                return;
+            }
             if (!nest && (index < 0 ? !Swamps.HeartOpen(em) : Swamps.RootCut(em, index))) { Finish(v); return; }
             if (task.Step == 0)
             {

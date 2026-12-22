@@ -119,6 +119,11 @@ namespace Hearth.Village
         // H4-4 (90 em diante).
         /// <summary>H4-4: "Enjoado" (Miasma de 50 a 99).</summary>
         Nauseous = 90,
+        // H4-7 (91 em diante).
+        /// <summary>H4-7: a terra tremeu (sinais da erupção, a até 400 blocos do vulcão).</summary>
+        EarthShook = 91,
+        /// <summary>H4-7: ao relento sob a cinza da erupção.</summary>
+        AshInTheAir = 92,
     }
 
     /// <summary>
@@ -220,6 +225,8 @@ namespace Hearth.Village
             ThoughtKind.RoyalFeast => "Festa do reino",
             ThoughtKind.PromiseKept => "Promessa cumprida",
             ThoughtKind.PromiseBroken => "Promessa quebrada",
+            ThoughtKind.EarthShook => "A terra tremeu",
+            ThoughtKind.AshInTheAir => "Cinza no ar",
             _ => "",
         };
 
@@ -261,6 +268,8 @@ namespace Hearth.Village
             ThoughtKind.ShadeOfOldTree => "Que sombra boa a daquela árvore antiga.",
             ThoughtKind.SawWhiteDeer => "Vi um cervo todo branco no meio das árvores!",
             ThoughtKind.DreamtWell => "Dormi como nunca.",
+            ThoughtKind.EarthShook => "O chão balançou de novo.",
+            ThoughtKind.AshInTheAir => "Essa cinza não deixa respirar.",
             _ => "Dia tranquilo na vila.",
         };
 
@@ -340,6 +349,8 @@ namespace Hearth.Village
             ThoughtKind.RoyalFeast => GovernmentRules.FeastMood,
             ThoughtKind.PromiseKept => GovernmentRules.PromiseMood,
             ThoughtKind.PromiseBroken => (sbyte)-GovernmentRules.PromiseMood,
+            ThoughtKind.EarthShook => WorldEventRules.QuakeMood,
+            ThoughtKind.AshInTheAir => WorldEventRules.AshMood,
             _ => 0,
         };
 
@@ -383,6 +394,7 @@ namespace Hearth.Village
             ThoughtKind.UncertainTimes => GovernmentRules.ReformUnrestDays,
             ThoughtKind.HardDecree or ThoughtKind.RoyalFeast => GovernmentRules.DecreeDays,
             ThoughtKind.PromiseKept or ThoughtKind.PromiseBroken => GovernmentRules.PromiseMoodDays,
+            ThoughtKind.EarthShook or ThoughtKind.AshInTheAir => WorldEventRules.MoodHours / 24f,
             _ => 0f,
         };
 
