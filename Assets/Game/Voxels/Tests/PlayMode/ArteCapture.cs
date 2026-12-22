@@ -118,7 +118,7 @@ namespace Hearth.Voxels.Tests
                 Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, PartKind.WeaponRack, o + new int3(14 + n * 4, 0, 2), 0, out Entity rack, built: true));
                 Militia.SetRack(em, rack, new WeaponRack { Spears = (byte)n });
             }
-            // O poço, no meio de um espaço livre de 3 x 3 (o modelo tem 2 x 2 e a peça, 1 bloco).
+            // O poço, que ocupa 2 x 2 (F-003, 22/12), num espaço livre.
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, PartKind.Well, o + new int3(16, 0, 12), 0, out _, built: true));
             // Lanças deitadas numa pilha no chão (o item, reduzido).
             StockpileOps.Drop(em, Item.MilitiaSpear, 3, o + new int3(24, 0, 12));

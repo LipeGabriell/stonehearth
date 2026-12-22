@@ -392,7 +392,7 @@ Verificação: folhas `Tools/voxart/conferencia_astra.py` (peça ao lado do alde
 
 **Decisões abertas para o Felipe**
 
-- Ocupação do poço: o modelo aprovado tem 2 × 2 e a peça ocupa 1 bloco; o modelo fica centrado e passa meio bloco para cada vizinho.
+- ~~Ocupação do poço~~: decidido em 22/12 (F-003): a peça ocupa 2 × 2 (3 de altura) e o modelo fica no meio dos quatro blocos (`ObjectArtRenderSystem.WellShift`); está no `AnimationClipTests` com quem tira água ao lado.
 - Ocupação do suporte: o modelo tem 27 × 9 voxels (2,7 blocos de largura) e, com as lanças, 4,5 blocos de altura; a peça ocupa 1 × 1 × 2. Idem.
 - Fundas no suporte: o estudo só mostra lanças; onde e como pendurar as fundas.
 - A lança tem 4,1 blocos: na estocada a ponta vai a 4 blocos do corpo.

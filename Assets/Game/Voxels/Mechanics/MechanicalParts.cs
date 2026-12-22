@@ -478,6 +478,12 @@ namespace Hearth.Voxels.Mechanics
                     for (int x = 0; x <= 6; x++)
                         cells.Add(new int3(x, y, z));
                     break;
+                case PartKind.Well: // F-003 (22/12): o poço 07A, dois por dois e três de altura (o telhado)
+                    for (int y = 0; y < 3; y++)
+                    for (int z = 0; z <= 1; z++)
+                    for (int x = 0; x <= 1; x++)
+                        cells.Add(new int3(x, y, z));
+                    break;
                 case PartKind.VillageHearth: // two by two: a square pit of stone round the fire
                     for (int z = 0; z <= 1; z++)
                     for (int x = 0; x <= 1; x++)

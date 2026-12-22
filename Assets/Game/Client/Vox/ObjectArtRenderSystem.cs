@@ -89,6 +89,13 @@ namespace Hearth.Client
         const string RackSpear = "furniture/weaponrack_spear";
         static readonly Vector3[] RackSpears = { new Vector3(-7, 4, 1), new Vector3(8, 4, 1), new Vector3(-2, 4, 1), new Vector3(3, 4, 1) };
 
+        /// <summary>F-003 (22/12): o poço 07A é desenhado centrado no pivô; a peça ocupa 2 × 2 a
+        /// partir da âncora, e o modelo vai para o meio desses quatro blocos.</summary>
+        static readonly Vector3 WellShift = new Vector3(0.5f, 0f, 0.5f);
+
+        /// <summary>Onde o modelo de uma peça fica em relação à célula da âncora (no giro da peça).</summary>
+        static Vector3 ModelShift(PartKind kind) => kind == PartKind.Well ? WellShift : Vector3.zero;
+
         static string LidOf(PartKind kind) => kind == PartKind.Chest ? "furniture/chest_lid" : kind == PartKind.Strongbox ? "furniture/strongbox_lid" : null;
 
         /// <summary>Captures and tests: show every station as if someone were working at it.</summary>
@@ -506,7 +513,7 @@ namespace Hearth.Client
             if (!VoxArt.Ready) return false;
             Matrix4x4 at = Matrix4x4.TRS(
                 new Vector3(anchor.x + 0.5f, anchor.y + VoxMesher.VoxelSize * 0.5f, anchor.z + 0.5f),
-                (Quaternion)Directions.Rotation(orientation), Vector3.one);
+                (Quaternion)Directions.Rotation(orientation), Vector3.one) * Matrix4x4.Translate(ModelShift(kind));
             if (MachineOf(kind, out Machine machine))
             {
                 if (machine.Fixed != null) VoxArt.DrawGhost(VoxArt.Mesh(machine.Fixed), at, fits);
@@ -681,7 +688,8 @@ namespace Hearth.Client
                 if (part.Kind == PartKind.Fence) model = FenceModel(em, part.Anchor, model, out joined);
                 Matrix4x4 at = Matrix4x4.TRS(
                     new Vector3(part.Anchor.x + 0.5f, part.Anchor.y + VoxMesher.VoxelSize * 0.5f, part.Anchor.z + 0.5f),
-                    rug || joined ? Quaternion.identity : (Quaternion)Directions.Rotation(part.Orientation), Vector3.one);
+                    rug || joined ? Quaternion.identity : (Quaternion)Directions.Rotation(part.Orientation), Vector3.one)
+                    * Matrix4x4.Translate(ModelShift(part.Kind));
                 Mesh mesh = VoxArt.Mesh(model);
                 string lidModel = LidOf(part.Kind);
                 if (!MechanicsSystem.IsBuilt(em, e))

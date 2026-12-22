@@ -221,6 +221,9 @@ namespace Hearth.Voxels.Tests
             Put(PartKind.Door, new int3(30, 0, 25));
             Put(PartKind.Door, new int3(33, 0, 25), style: PartStyles.Door(PartStyles.WorkedSurround, 2));
             Put(PartKind.Door, new int3(38, 0, 25), style: PartStyles.Door(PartStyles.WorkedSurround, PartStyles.ReinforcedLeaf));
+            // F-003 (22/12): o poço 07A, que ocupa 2 x 2 (o modelo inteiro dentro dos seus blocos).
+            int3 wellAt = new int3(-5, 0, 9);
+            Entity well = Put(PartKind.Well, wellAt);
 
             // Villagers: one of each trade at work, two carrying, one asleep on the floor and one in
             // bed, one standing, a trader; one at each station where the game puts them to work (a
@@ -276,6 +279,17 @@ namespace Hearth.Voxels.Tests
             var tasks = new Dictionary<Entity, VillagerTask>();
             foreach (var t in trainees)
                 tasks[t.Key] = new VillagerTask { Kind = TaskKind.Train, Entity = t.Value, Target = em.GetComponentData<MechanicalPart>(t.Value).Anchor, Timer = 9999f };
+            {
+                // Tirando água do poço, de uma célula livre ao lado dele (não dentro), virado para ele.
+                Workplaces.Spots(em, ref reader, well, spots);
+                Assert.Greater(spots.Count, 0, "a free cell beside the well");
+                int3 facing = Workplaces.Facing(em, well, spots[0]);
+                float3 feet = VillagerBody.Centre(spots[0]);
+                float3 d = (float3)facing + 0.5f - feet;
+                Entity drawer = ColonySetup.SpawnVillager(em, "Poco", o, Profession.Farmer, 34u);
+                poses.Add((drawer, feet, math.atan2(d.x, d.z), true, false, -1, Entity.Null));
+                tasks[drawer] = new VillagerTask { Kind = TaskKind.WaterField, Step = 1, Block = 1, Extra = o + wellAt, Timer = 9999f };
+            }
             foreach (var (piece, name, task, sleeping) in new[]
             {
                 (bed, "NaCama", new VillagerTask { Kind = TaskKind.Sleep, Entity = bed, Step = 1, Timer = 9999f }, true),

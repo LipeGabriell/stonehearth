@@ -1071,5 +1071,53 @@ namespace Hearth.Voxels.Tests
             Assert.Less(dry, wet * 0.6f, "a drought's river turns it less");
             Assert.Greater(dry, 0f, "but still turns it");
         }
+
+        /// <summary>Os blocos de chão de uma peça (a camada da âncora), postos em cada giro.</summary>
+        static System.Collections.Generic.HashSet<int3> GroundCells(PartKind kind, int3 at, byte turn, out int all)
+        {
+            var cells = new NativeList<int3>(32, Allocator.Temp);
+            PartCatalog.Footprint(kind, at, turn, cells);
+            all = cells.Length;
+            var ground = new System.Collections.Generic.HashSet<int3>();
+            foreach (int3 c in cells) if (c.y == at.y) ground.Add(c);
+            cells.Dispose();
+            return ground;
+        }
+
+        /// <summary>Nada se põe nos blocos de chão de uma peça, ninguém anda por eles, e quem a usa
+        /// fica numa célula ao lado deles (não dentro).</summary>
+        void UsedFromBeside(Entity part, System.Collections.Generic.HashSet<int3> ground)
+        {
+            foreach (int3 c in ground)
+                Assert.AreEqual(PlaceError.Occupied, MechanicsApi.CanPlace(_em, PartKind.Chair, c, 0), $"nada em {c}");
+            VoxelReader w = VoxelReader.Create(_em);
+            foreach (int3 c in ground) Assert.IsFalse(Hearth.Village.Nav.IsWalkable(ref w, c), $"ninguém atravessa {c}");
+            var spots = new System.Collections.Generic.List<int3>();
+            Hearth.Village.Workplaces.Spots(_em, ref w, part, spots);
+            Assert.Greater(spots.Count, 0, "um lugar para usar");
+            foreach (int3 spot in spots)
+            {
+                Assert.IsFalse(ground.Contains(spot), $"o lugar {spot} fica fora da peça");
+                bool beside = false;
+                foreach (int3 c in ground) beside |= math.csum(math.abs(spot.xz - c.xz)) == 1;
+                Assert.IsTrue(beside, $"o lugar {spot} fica ao lado");
+            }
+        }
+
+        /// <summary>F-003 (22/12): o poço ocupa 2 × 2 e 3 de altura, em todo giro, e quem tira água
+        /// fica ao lado.</summary>
+        [Test]
+        public void TheWell_HoldsTwoByTwo_InEveryTurn_AndIsUsedFromBeside()
+        {
+            foreach (byte turn in new byte[] { 0, 2, 4, 6 })
+            {
+                int3 at = new int3(20 + turn * 2, Floor, 22);
+                Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Well, at, turn, out Entity well, built: true), $"giro {turn}");
+                var ground = GroundCells(PartKind.Well, at, turn, out int all);
+                Assert.AreEqual(12, all, "2 × 2 × 3");
+                Assert.AreEqual(4, ground.Count, "2 × 2 no chão");
+                UsedFromBeside(well, ground);
+            }
+        }
     }
 }
