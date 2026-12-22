@@ -104,6 +104,8 @@ namespace Hearth.Voxels.Tests
                 { ThoughtKind.HomelandAtWar, DiplomacyRules.HomelandMood },
                 // H4-3: o frio ("Com frio" e "Gelando").
                 { ThoughtKind.ColdOutside, -5 }, { ThoughtKind.Freezing, -10 },
+                // H4-6: o dragão vencido (para todos) e o sopro sobre a vila.
+                { ThoughtKind.DragonSlain, DragonRules.SlayerThought }, { ThoughtKind.DragonFire, -10 },
             };
             foreach (ThoughtKind k in System.Enum.GetValues(typeof(ThoughtKind)))
             {
