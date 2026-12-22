@@ -604,6 +604,9 @@ namespace Hearth.Client
             _bulletins = Cozy.Column();
             _bulletins.style.position = Position.Absolute;
             _bulletins.style.top = TopoLivre + 4;
+            // Never down over the bar: what does not fit is cut (the oldest bulletins go first anyway).
+            _bulletins.style.maxHeight = Length.Percent(100f * (900f - TopoLivre - 4f - BaseLivre) / 900f);
+            _bulletins.style.overflow = Overflow.Hidden;
             _bulletins.style.left = 10;
             _bulletins.style.width = 330;
             _bulletins.pickingMode = PickingMode.Ignore;

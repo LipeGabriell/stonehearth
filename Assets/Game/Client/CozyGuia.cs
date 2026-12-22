@@ -710,7 +710,7 @@ namespace Hearth.Client
             col.style.flexShrink = 1;
             col.style.minWidth = 0;
             col.pickingMode = PickingMode.Ignore;
-            Label n = Txt(nome, 16f, escolhida ? Hex(0x422819) : apagada ? Hex(0xBAA995) : Creme);
+            Label n = Txt(nome, 15f, escolhida ? Hex(0x422819) : apagada ? Hex(0xBAA995) : Creme);
             n.style.overflow = Overflow.Hidden;
             n.style.textOverflow = TextOverflow.Ellipsis;
             n.pickingMode = PickingMode.Ignore;

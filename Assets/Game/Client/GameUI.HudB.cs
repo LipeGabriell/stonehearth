@@ -175,7 +175,7 @@ namespace Hearth.Client
                 Profession job = profissoes[i];
                 int n = contagem.TryGetValue(job, out int c) ? c : 0;
                 string estado = n == 0 ? "Sem profissional" : n == 1 ? "1 aldeão" : $"{n} aldeões";
-                VisualElement entrada = Cozy.EntradaTecido(Cozy.ProfessionIcon(job, 48f), Professions.Name(job), estado,
+                VisualElement entrada = Cozy.EntradaTecido(Cozy.ProfessionIcon(job, 44f), Professions.Name(job), estado,
                     janela && _craftFilter == job, n == 0, () =>
                     {
                         _stationFilter = null;
