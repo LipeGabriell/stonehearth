@@ -640,6 +640,20 @@ namespace Hearth.Village
             return q.IsEmpty ? 0 : q.GetSingleton<ColonyLeader>().MayorId;
         }
 
+        /// <summary>H3-3: o motivo do Reinado para a ficha não nomear nem deixar o cargo.</summary>
+        public const string LifeRulerReason = "No Reinado o cargo é vitalício: passa ao herdeiro quando o governante morre";
+
+        /// <summary>
+        /// Por que a ficha não pode nomear este morador (ou, com 0, deixar o cargo vago) agora; null:
+        /// pode. No Reinado, com o governante vivo, nem outro é nomeado nem ele abdica: o cargo só
+        /// muda na morte (o herdeiro, Governance.Heir). A spec não prevê abdicação (decisão aberta).
+        /// </summary>
+        public static string AppointProblem(EntityManager em, int villagerId)
+        {
+            if (!Governance.LifeRuler(em, out int ruler)) return null;
+            return villagerId == ruler ? null : LifeRulerReason;
+        }
+
         /// <summary>Name someone mayor (0 for nobody); there is only ever one.</summary>
         public static void Appoint(EntityManager em, int villagerId)
         {
