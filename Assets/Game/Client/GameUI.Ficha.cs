@@ -307,7 +307,9 @@ namespace Hearth.Client
             if (villager.Profession is Profession.Guard or Profession.Archer && Professions.Tool(villager.Profession, out Item plainWeapon))
             {
                 Professions.BetterWeapon(villager.Profession, int.MaxValue, out Item betterWeapon);
-                chips.Add(Cozy.Txt(ItemCatalog.Name(villager.IronSword ? betterWeapon : plainWeapon), 12f, Cozy.Creme));
+                Label weapon = Cozy.Txt(ItemCatalog.Name(villager.IronSword ? betterWeapon : plainWeapon), 12f, Cozy.Creme);
+                weapon.tooltip = PiecesNote(em, v, villager.IronSword ? betterWeapon : plainWeapon).TrimStart('\n'); // Ofícios
+                chips.Add(weapon);
             }
             who.Add(chips);
             // Experience in the trade, to the next level.

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Hearth.Village;
 using Hearth.Voxels.Construction;
 using Hearth.Voxels.Mechanics;
@@ -435,6 +436,64 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(0, Pieces.Count(em, village, Item.SightElixir), "a dose usada sai");
             // Vender ao mercador: a peça melhor sai primeiro e vale mais.
             Assert.Greater(CraftQualities.Price(CraftQuality.Epic), CraftQualities.Price(CraftQuality.Common));
+        }
+
+        // ------------------------------------------------------------------ C · autoria
+
+        [Test]
+        public void TheAuthorship_StaysReadable_AfterTheMakersDeath_AfterPassingHands_AndAfterASave()
+        {
+            string json;
+            int wearerId;
+            using (var hall = new Hall("Autoria"))
+            {
+                EntityManager em = hall.Em;
+                Entity carpenter = Carpenter(hall, TradeLevels.ExperiencedAt, "Iara");
+                MakeSpears(hall, carpenter, 1);
+                Entity village = Settlements.Village(em);
+                Piece made = Pieces.Of(em, village)[0];
+                Assert.AreEqual(TradeLevels.Experienced, made.MakerLevel);
+                // Quem fez morre: a peça continua dizendo quem a fez e com que nível.
+                Defense.Die(em, carpenter, "de velhice");
+                Assert.IsFalse(em.Exists(carpenter));
+                Piece after = Pieces.Of(em, village)[0];
+                Assert.AreEqual("Iara", after.MakerName.ToString());
+                Assert.AreEqual(TradeLevels.Experienced, after.MakerLevel);
+                StringAssert.Contains("feita por Iara, carpinteiro experiente", Pieces.Describe(after));
+
+                // Passa de mão: um machado de ferro épico de uma Mestre vai com quem o usa.
+                var smith = new Hearth.Village.Villager { Id = 501, Profession = Profession.Smith, Experience = TradeLevels.MasterAt };
+                smith.Name = "Brita";
+                hall.Stock(Item.IronAxe, 1);
+                Pieces.Add(em, village, Pieces.Made(smith, Item.IronAxe, CraftQuality.Epic));
+                Entity wearer = hall.Villager(new int3(36, Floor, 26), Profession.Worker, "Tito");
+                wearerId = em.GetComponentData<Hearth.Village.Villager>(wearer).Id;
+                Assert.IsTrue(Trade.TakeFromStock(em, Item.IronAxe, 1));
+                ToolGrade tools = em.GetComponentData<ToolGrade>(wearer);
+                tools.IronAxe = true;
+                em.SetComponentData(wearer, tools);
+                Pieces.Equip(em, wearer, Item.IronAxe);
+                Assert.AreEqual(1, Pieces.Count(em, wearer, Item.IronAxe));
+                Piece axe = Pieces.Of(em, wearer)[0];
+                Assert.AreEqual(1, axe.Signed, "a épica de um Mestre leva a assinatura");
+                json = JsonUtility.ToJson(GameSave.Capture(em));
+            }
+            using var loaded = new Hall("Autoria, depois do save");
+            EntityManager r = loaded.Em;
+            GameSave.RestoreColony(r, JsonUtility.FromJson<GameSave.ColonyDto>(json));
+            Piece spear = default;
+            foreach (Piece p in Pieces.Of(r, Settlements.Village(r))) if (p.Item == Item.MilitiaSpear) spear = p;
+            Assert.AreEqual("Iara", spear.MakerName.ToString(), "a autoria de quem já morreu volta do save");
+            Assert.AreEqual(TradeLevels.Experienced, spear.MakerLevel);
+            Assert.AreEqual(Profession.Carpenter, spear.MakerTrade);
+            Entity tito = ColonyLog.Find(r, wearerId);
+            Assert.AreNotEqual(Entity.Null, tito);
+            List<Piece> worn = Pieces.Of(r, tito);
+            Assert.AreEqual(1, worn.Count, "o machado continua com quem o usa");
+            Assert.AreEqual(CraftQuality.Epic, worn[0].Quality);
+            Assert.AreEqual("Brita", worn[0].MakerName.ToString());
+            Assert.AreEqual(TradeLevels.Master, worn[0].MakerLevel);
+            Assert.AreEqual(1, worn[0].Signed);
         }
     }
 }
