@@ -43,21 +43,22 @@ Todo comando que muda o mundo deixa nele a marca **mundo de testes**. A marca va
 - `pantano`, `coracao`, `cabana`;
 - `floresta`, `espirito`;
 - `macico`, `mesa` (a mesa do troll), `toca`;
-- `cavernaN`, `entradaN`;
+- `cavernaN`, `caverna-secaN` (o N-ésimo salão sem lago), `entradaN`;
 - `vizinhaN` (1 = a mais perto), `acampamento`, `postoN`;
-- `evento` (onde está o evento mundial), `meteoroN`;
+- `evento` (onde está o evento mundial), `meteoroN` (a N-ésima cratera já caída);
+- `ultimo`: o último lugar que um comando marcou (orcs, posto, cidade, peça, trecho da emboscada, dragão...);
 - `rumoN-PP`: PP% do caminho em linha reta da vila até a vizinha N;
 - `berco`, `plano-perto`, `plano-longe`.
 
-Para deslocar a posição, use `de=norte|sul|leste|oeste|nordeste... dist=40`.
+Para deslocar a posição, use `de=norte|sul|leste|oeste|nordeste... dist=40`. Com `livre=sim [lado=9]`, a bancada procura perto um chão aberto e plano, sem árvore. Ela só enxerga o que está carregado, então rode `carregar` antes.
 
-**Aldeões** (`quem=`): `todos`, `adultos`, `sel` (o escolhido na tela), `N` (o N-ésimo pelo Id), um nome ou o começo dele, ou `perto` (o mais perto do aqui). Com `n=`, o comando pega só os primeiros N.
+**Aldeões** (`quem=`): `todos`, `adultos`, `lutadores` (guardas, arqueiros, cavaleiros), `sel` (o escolhido na tela), `N` (o N-ésimo pelo Id), um nome ou o começo dele, ou `perto` (o mais perto do aqui). Com `n=`, o comando pega só os primeiros N.
 
 **Itens** (`item=`): o nome do enum (`Bread`, `Log`, `IronBar`) ou o nome do jogo sem acento e com hífen (`pao`, `tora`).
 
 ## Comandos
 
-Há 71 comandos em 7 famílias. A ajuda completa sai de `ajuda`.
+Há 72 comandos em 7 famílias. A ajuda completa sai de `ajuda`.
 
 **tempo** (9):
 
@@ -105,16 +106,17 @@ Há 71 comandos em 7 famílias. A ajuda completa sai de `ajuda`.
 - `orcs atacar [n=6] [em=vila de=norte dist=45]`: um grupo misto (chefe, sequestrador e escalador conforme o tamanho).
 - `orcs acampamento [em=aqui]`
 - `orcs patrulha`
-- `orcs estrada [em=] [alerta=60]`
+- `orcs estrada [em=] [alerta=60]`: sem `em=`, o trecho é o ponto da linha até uma vizinha que passa mais perto do acampamento.
 - `orcs posto [n=4] [posto=1]`
 - `orcs vizinha [vila=1] [n=4]`
 - `dragao [estado=voando|pousado|dormindo|acordado] [vida=] [ira=] [em=] [segundos=]`
 - `remover [raio=20] [em=aqui] [tipo=todos|orcs|bichos]`: zera a vida, e o jogo conta a morte normalmente.
 
-**mundo** (8):
+**mundo** (9):
 
 - `camera [olhar=vila] [distancia=] [giro=] [inclinacao=]`
 - `corte [em=aqui] [acima=4] [desligar=nao]`: corta a vista acima de um nível, para ver cavernas.
+- `ver-tudo [sim|nao]`: desenha orcs e predadores mesmo fora da vista dos aldeões. Só muda a tela; sem isso, um acampamento ou um posto longe de todos aparece vazio.
 - `revelar [em=aqui]`: as vizinhas ficam conhecidas, os salões profundos achados, e o subterrâneo em volta do ponto visto.
 - `carregar [em=aqui] [raio=7] [camadas=1]`
 - `bloco tipo= [em=] [n=1]`: `ar` tira o bloco. Para os tipos, vale um nome de BlockIds ou pedra, terra, grama...
@@ -138,11 +140,11 @@ Há 71 comandos em 7 famílias. A ajuda completa sai de `ajuda`.
 - `postura tipo=pacifica|mercante|fortaleza`
 - `caminho tipo=aconchego|oficio|comercio|bastiao|expansao`
 - `druida [quem=] [forma=humano|lobo|urso|cervo|coruja]`
-- `enviar carroca [vila=1]`
+- `enviar carroca [vila=1|acampamento]`: `vila=acampamento` escolhe a vizinha cuja linha passa mais perto do acampamento orc.
 - `enviar enviado [vila=1] [proposta=tratado|alianca|aluguel|partilha|romper|mediar|contrato] [quem=]`
 - `enviar expedicao [quem=] [de=norte]`: precisa de um cartógrafo.
 - `enviar caravana [vila=1]`
-- `enviar assalto [objetivo=cativos|saque|deposito|totem|estandarte] [quem=adultos] [n=6]`
+- `enviar assalto [objetivo=cativos|saque|deposito|totem|estandarte] [quem=lutadores] [n=6]`
 
 **leitura** (6), nenhum marca o mundo:
 
@@ -171,10 +173,12 @@ Um comando por linha. Linhas em branco e linhas que começam com `#` são ignora
   - `dragao-voando`, `nevasca`, `seca`, `chuva`;
   - `acampamento` (de pé), `meteoros` (há cratera).
 - `capturar nome.png [ui=nao]`: a cena com a interface, 1600 × 900.
-- `janela <id>` / `janela fechar`: abre uma janela do jogo. Os ids são cidade, moradores, defesa, vizinhos, diario...
+- `janela <id> [aba=Nome]` / `janela fechar`: o mesmo que clicar no estandarte da barra. Os ids são cidade, moradores, construir, colocar, colher, zonas, oficios, defesa, vizinhos, diario. `aba=` abre a aba da janela da Cidade (Geral, Travando, Estoque, Metas, Diário, Vizinhos, Mapa).
 - `ficha [quem=]`: a ficha de um aldeão.
 
-O "aqui" de cada linha é onde a câmera olha naquele momento. Um comando recusado não para a cena: a recusa fica anotada no log.
+- `pausa-de-perigo sim`: deixa o aviso de perigo pausar o jogo, como para o jogador. Sem isso, o corredor anota o aviso no log, tira o cartão e segue na velocidade do roteiro.
+
+O "aqui" de cada linha é onde a câmera olha naquele momento. Um comando recusado não para a cena: a recusa fica anotada no log. Um erro do próprio jogo no log também não para a cena: ele vai para o `erros.txt` dela.
 
 ## Rodar uma cena
 

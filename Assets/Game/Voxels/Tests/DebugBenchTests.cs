@@ -79,6 +79,7 @@ namespace Hearth.Voxels.Tests
             "favor n=80", "mancha raio=20", "relacao vila=1 valor=0.7", "guerra vila=1", "paz vila=1", "nivel n=3", "governo tipo=reinado",
             "postura tipo=fortaleza", "caminho tipo=bastiao", "druida quem=1 forma=lobo",
             "enviar carroca vila=1", "enviar enviado vila=1 proposta=tratado", "enviar expedicao de=norte", "enviar caravana vila=1", "enviar assalto objetivo=totem",
+            "ver-tudo sim", "ver-tudo nao", "corte em=vila acima=3", "corte desligar=sim", "posto em=vila de=leste dist=30 livre=sim moradores=1", "camera olhar=ultimo", "enviar assalto quem=lutadores n=2", "enviar carroca vila=acampamento",
             "estado", "estoque", "aldeao quem=todos", "criaturas raio=200", "eventos", "despejar arquivo=bancada-teste.txt", "ajuda", "ajuda criar",
             "comando-que-nao-existe", "criar tipo=unicornio", "dar item=nada", "hora h=abc", "camera olhar=marte",
         };
