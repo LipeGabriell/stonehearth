@@ -111,6 +111,8 @@ namespace Hearth.Voxels.Tests
                 { ThoughtKind.PromiseBroken, -GovernmentRules.PromiseMood },
                 // H4-4: enjoado (Miasma de 50 a 99).
                 { ThoughtKind.Nauseous, SwampRules.NauseousMood },
+                // H4-6 Fúria Vulcânica: o rugido do dragão (valor de teste).
+                { ThoughtKind.DragonRoar, -6 },
             };
             foreach (ThoughtKind k in System.Enum.GetValues(typeof(ThoughtKind)))
             {

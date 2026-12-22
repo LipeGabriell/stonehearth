@@ -119,6 +119,9 @@ namespace Hearth.Village
         // H4-4 (90 em diante).
         /// <summary>H4-4: "Enjoado" (Miasma de 50 a 99).</summary>
         Nauseous = 90,
+        // H4-6 Fúria Vulcânica (95 em diante: 91 a 94 estão com outros ramos).
+        /// <summary>H4-6: intimidado pelo rugido do dragão na Fúria Vulcânica.</summary>
+        DragonRoar = 95,
     }
 
     /// <summary>
@@ -183,6 +186,7 @@ namespace Hearth.Village
             ThoughtKind.Nauseous => "Enjoado",
             ThoughtKind.DragonSlain => "Vencemos o dragão",
             ThoughtKind.DragonFire => "O dragão queimou a vila",
+            ThoughtKind.DragonRoar => "O rugido do dragão",
             ThoughtKind.HasACold => "Está resfriado",
             ThoughtKind.PlayedWithPet => "Brincou com o mascote",
             ThoughtKind.HasAFamily => "Tem uma família",
@@ -303,6 +307,7 @@ namespace Hearth.Village
             ThoughtKind.Nauseous => Hearth.Voxels.SwampRules.NauseousMood,
             ThoughtKind.DragonSlain => DragonRules.SlayerThought,
             ThoughtKind.DragonFire => -10,
+            ThoughtKind.DragonRoar => -6,
             ThoughtKind.HasACold => -4,
             ThoughtKind.PlayedWithPet => 4,
             ThoughtKind.HasAFamily => 3,
@@ -378,6 +383,7 @@ namespace Hearth.Village
             ThoughtKind.HomelandAtWar => DiplomacyRules.HomelandDays,
             ThoughtKind.DragonSlain => DragonRules.SlayerThoughtDays,
             ThoughtKind.DragonFire => 3f,
+            ThoughtKind.DragonRoar => 0.5f,
             ThoughtKind.ShadeOfOldTree => 0.5f,
             ThoughtKind.SawWhiteDeer or ThoughtKind.DreamtWell => 1f,
             ThoughtKind.UncertainTimes => GovernmentRules.ReformUnrestDays,

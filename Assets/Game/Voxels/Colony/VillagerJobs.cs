@@ -116,6 +116,8 @@ namespace Hearth.Village
             if (TryVolcanoOrder(v)) return; // H4-6: roubar o tesouro, amarrar a oferenda, o rito, um poder do Mago
             bool fighter = Professions.Fights(villager.Profession) || Militia.Fights(em, v);
             if (fighter && TryArmPotions(v, villager)) return;
+            // H4-6 Fúria: intimidado pelo rugido, recua do dragão antes de qualquer luta.
+            if (fighter && TryCower(v)) return;
             // A raid: fighters defend; with the alert on, everyone else goes under a roof.
             if (fighter && TryDefend(v)) return;
             if (TryMilitiaHold(v)) return; // armada e sem inimigo: no ponto de reunião até a dispensa

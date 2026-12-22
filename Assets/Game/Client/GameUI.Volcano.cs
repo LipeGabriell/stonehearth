@@ -51,6 +51,17 @@ namespace Hearth.Client
             top.Add(Cozy.Chip(Dragon.StateName(d), d.Gone ? Cozy.ChipKind.Good : d.Ire >= DragonRules.AngryAt ? Cozy.ChipKind.Alarm : Cozy.ChipKind.Info));
             if (!d.Doing.IsEmpty) top.Add(Cozy.Chip(d.Doing.ToString(), Cozy.ChipKind.Plain));
             top.Add(Cozy.Chip($"vida {Mathf.RoundToInt(d.Health)} de {DragonRules.Health:0}", Cozy.ChipKind.Plain));
+            // H4-6 Fúria Vulcânica: a fase e o especial em preparação (o que vem e em quanto tempo).
+            if (d.Alive && d.Fury)
+            {
+                top.Add(Cozy.Chip("Fúria Vulcânica", Cozy.ChipKind.Alarm));
+                DragonFuryState fury = DragonFury.Get(em);
+                if (fury.Special != DragonSpecial.None)
+                {
+                    double left = fury.Ends - em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+                    top.Add(Cozy.Chip($"{DragonFury.Name(fury.Special)} em {math.max(0.0, left):0.0} s", Cozy.ChipKind.Alarm));
+                }
+            }
             body.Add(top);
             if (d.Gone) return;
             // A Ira numa barra, com a marca dos 60 (irado) e dos 90 (todo dia).
