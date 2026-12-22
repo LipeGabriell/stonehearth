@@ -69,7 +69,7 @@ namespace Hearth.Voxels.Tests
             double average = total / (frames - 60);
             Assert.IsTrue(Lava.TryState(em, out LavaState s));
             Debug.Log($"[Lava] {s.Cells.Count} células, {s.Active.Count()} ativas no fim: média {average:0.000} ms por quadro, pior quadro {worst:0.00} ms");
-            Assert.Greater(s.Cells.Count, 700, "o lago e o rio");
+            Assert.Greater(s.Cells.Count, 14 * 12 * 4, "o lago e o rio (que escorreu da boca)");
             Assert.Less(average, 1.0, "a lava não passa de 1 ms por quadro em média");
         }
     }

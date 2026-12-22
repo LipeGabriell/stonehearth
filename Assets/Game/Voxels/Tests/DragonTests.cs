@@ -262,8 +262,12 @@ namespace Hearth.Voxels.Tests
             Hearth.Village.Dragon.BallistaHit(lair.Em, 60f);
             Assert.AreEqual(DragonState.Grounded, lair.D.State, "com 120 num voo, cai");
             Assert.AreEqual(DragonRules.Health - 120f, lair.D.Health, 1e-3f);
-            lair.Tick(59 * 4);
-            Assert.AreEqual(DragonState.Grounded, lair.D.State, "60 s no chão");
+            double fell = lair.Now;
+            for (int i = 0; i < 59 * 4; i++)
+            {
+                lair.Tick();
+                Assert.AreEqual(DragonState.Grounded, lair.D.State, $"60 s no chão (caiu em {fell:0.00}, até {lair.D.GroundedUntil:0.00}; agora {lair.Now:0.00}, passo {i}, fazendo {lair.D.Doing})");
+            }
             lair.Tick(2 * 4);
             Assert.AreEqual(DragonState.Flying, lair.D.State, "depois levanta voo");
         }

@@ -28,6 +28,8 @@ namespace Hearth.Village
         void UpdateHeat(Entity v)
         {
             EntityManager em = EntityManager;
+            // O rito corre no relógio, esteja ele onde estiver (comendo, dormindo, a caminho do altar).
+            if (em.HasComponent<RiteState>(v) && Altar.Advance(em, v, _now) && em.GetComponentData<VillagerTask>(v).Kind == TaskKind.Rite) Finish(v);
             if (!_lavaFrame || (_lava.Cells.Count == 0 && !_volcanoSite.Has)) return;
             if (em.HasComponent<Travelling>(v) || em.HasComponent<Away>(v) || em.HasComponent<Captive>(v)) return;
             VillagerBody body = em.GetComponentData<VillagerBody>(v);
