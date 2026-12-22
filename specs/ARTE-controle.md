@@ -1,0 +1,372 @@
+# Arte aprovada: controle da integração
+
+Controle da arte que o Felipe aprovou nas revisões (pacote local `Captures/Arte/Modelos-Astra`, fora do Git, entregue em 22/12) e de como cada peça entra no jogo. Começado em 22/12 a partir de `feat/horizontes-h3` (9fc1cdc).
+
+Fontes: `Captures/Arte/Modelos-Astra/LEIA-ME.md` (o contrato), `modelos.json` (188 VOX), `sprites.json` (76 PNG), `fontes/MODELOS_PARA_REVER.md` (vale a última escolha de cada peça), `fontes/specs/` e as prévias em `Captures/Arte/`.
+
+## Estados
+
+- **já integrado**: o jogo já desenha a peça aprovada. Para os 188 VOX a conferência foi feita por geometria e cor (cada VOX do pacote, normalizado, contra todos os `.vox` de `Assets/Game/Client/Resources/Vox` em 9fc1cdc): **nenhum** coincide, e todos os SHA-256 batem com `modelos.json`.
+- **a integrar**: aprovado, ainda não está no jogo.
+- **rejeitado**: alternativa descartada; não usar.
+- **em aberto**: ainda em avaliação; não promover.
+- **depende de outra frente**: aprovado, mas entra junto de uma mecânica ou tela de outra frente (gado, pelagem e zonas de pasto: lote de mecânica de animais; ícones: interface; clãs orcs: direção ainda não implementada; portas 2/3/4: construção).
+
+Contagem (VOX do pacote, antes do Lote A): a integrar 155, depende de outra frente 33 (25 da fauna de criação, 8 partes das portas 2/3/4), já integrado 0, rejeitado 0, em aberto 0. Sprites: 76, todos dependem da interface.
+
+## 1. Os 188 VOX do pacote
+
+Tamanho em voxels (1 bloco = 10): largura em x × profundidade em z × altura em y, dos limites de `modelos.json`.
+
+| # | Peça | Lote / pasta | Escolha aprovada | Onde entra no jogo · tamanho (x×z×y) | Estado |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Lança da milícia (`lanca-B.vox`) | Lote 1 · vox/01 | B (lâmina larga) + estocada | villager/tool_spear (`villager.tool("spear")`), items/militiaspear, furniture/weaponrack_spear · 4×2×41 voxels | a integrar |
+| 2 | Suporte de armas (`suporte-B.vox`) | Lote 1 · vox/01 | B (ferro e madeira), vazio até 4 armas | furniture/weaponrack (`things.weaponrack`) + lanças por arma guardada · 27×9×22 voxels | a integrar |
+| 3 | Poço (`poco-A-madeira.vox`) | Lote 1 · vox/01 | 07A, formato da v2, telhado de madeira; 2×2 no estudo | furniture/well (`things.well`) · 20×18×30 voxels | a integrar |
+| 4 | Vaca (`vaca-malhada.vox`) | Fauna · vox/fauna | malhada | animals/cattle (hoje ovelha ×1,6) · 21×39×23 voxels | depende de outra frente (mecânica de animais: gado, pelagem e herança) |
+| 5 | Boi (`boi-malhada.vox`) | Fauna · vox/fauna | malhada | animals/cattle (macho) · 29×47×30 voxels | depende de outra frente (mecânica de animais: gado, pelagem e herança) |
+| 6 | Bezerro (`bezerro-malhada.vox`) | Fauna · vox/fauna | malhada | animals/cattle filhote (herança 50/50) · 17×28×16 voxels | depende de outra frente (mecânica de animais: gado, pelagem e herança) |
+| 7 | Vaca (`vaca-castanha.vox`) | Fauna · vox/fauna | castanha | animals/cattle (hoje ovelha ×1,6) · 21×39×23 voxels | depende de outra frente (mecânica de animais: gado, pelagem e herança) |
+| 8 | Boi (`boi-castanha.vox`) | Fauna · vox/fauna | castanha | animals/cattle (macho) · 33×47×29 voxels | depende de outra frente (mecânica de animais: gado, pelagem e herança) |
+| 9 | Bezerro (`bezerro-castanha.vox`) | Fauna · vox/fauna | castanha | animals/cattle filhote (herança 50/50) · 17×28×16 voxels | depende de outra frente (mecânica de animais: gado, pelagem e herança) |
+| 10 | Vaca (`vaca-serra.vox`) | Fauna · vox/fauna | serra | animals/cattle (hoje ovelha ×1,6) · 21×39×23 voxels | depende de outra frente (mecânica de animais: gado, pelagem e herança) |
+| 11 | Boi (`boi-serra.vox`) | Fauna · vox/fauna | serra | animals/cattle (macho) · 37×47×28 voxels | depende de outra frente (mecânica de animais: gado, pelagem e herança) |
+| 12 | Bezerro (`bezerro-serra.vox`) | Fauna · vox/fauna | serra | animals/cattle filhote (herança 50/50) · 17×28×16 voxels | depende de outra frente (mecânica de animais: gado, pelagem e herança) |
+| 13 | Galinha (`galinha-a.vox`) | Fauna · vox/fauna | A | animals/chicken · 9×14×12 voxels | depende de outra frente (mecânica de animais: pelagem sorteada, macho e filhote) |
+| 14 | Ovelha (`ovelha-a.vox`) | Fauna · vox/fauna | A | animals/sheep · 17×22×14 voxels | depende de outra frente (mecânica de animais: pelagem sorteada, macho e filhote) |
+| 15 | Galo (`galo-a.vox`) | Fauna · vox/fauna | A | animals/chicken (macho) · 9×19×15 voxels | depende de outra frente (mecânica de animais: pelagem sorteada, macho e filhote) |
+| 16 | Pinto (`pinto-a.vox`) | Fauna · vox/fauna | A | animals/chicken filhote · 7×10×8 voxels | depende de outra frente (mecânica de animais: pelagem sorteada, macho e filhote) |
+| 17 | Carneiro (`carneiro-a.vox`) | Fauna · vox/fauna | A | animals/sheep (macho) · 19×25×16 voxels | depende de outra frente (mecânica de animais: pelagem sorteada, macho e filhote) |
+| 18 | Cordeiro (`cordeiro-a.vox`) | Fauna · vox/fauna | A | animals/sheep filhote · 13×17×10 voxels | depende de outra frente (mecânica de animais: pelagem sorteada, macho e filhote) |
+| 19 | Galinha (`galinha-b.vox`) | Fauna · vox/fauna | B | animals/chicken · 9×14×12 voxels | depende de outra frente (mecânica de animais: pelagem sorteada, macho e filhote) |
+| 20 | Ovelha (`ovelha-b.vox`) | Fauna · vox/fauna | B | animals/sheep · 17×22×14 voxels | depende de outra frente (mecânica de animais: pelagem sorteada, macho e filhote) |
+| 21 | Galo (`galo-b.vox`) | Fauna · vox/fauna | B | animals/chicken (macho) · 9×17×15 voxels | depende de outra frente (mecânica de animais: pelagem sorteada, macho e filhote) |
+| 22 | Pinto (`pinto-b.vox`) | Fauna · vox/fauna | B | animals/chicken filhote · 7×10×9 voxels | depende de outra frente (mecânica de animais: pelagem sorteada, macho e filhote) |
+| 23 | Galinha (`galinha-c.vox`) | Fauna · vox/fauna | C | animals/chicken · 9×14×12 voxels | depende de outra frente (mecânica de animais: pelagem sorteada, macho e filhote) |
+| 24 | Ovelha (`ovelha-c.vox`) | Fauna · vox/fauna | C | animals/sheep · 17×23×15 voxels | depende de outra frente (mecânica de animais: pelagem sorteada, macho e filhote) |
+| 25 | Galo (`galo-c.vox`) | Fauna · vox/fauna | C | animals/chicken (macho) · 9×19×15 voxels | depende de outra frente (mecânica de animais: pelagem sorteada, macho e filhote) |
+| 26 | Pinto (`pinto-c.vox`) | Fauna · vox/fauna | C | animals/chicken filhote · 7×10×8 voxels | depende de outra frente (mecânica de animais: pelagem sorteada, macho e filhote) |
+| 27 | Carneiro (`carneiro-c.vox`) | Fauna · vox/fauna | C | animals/sheep (macho) · 21×25×16 voxels | depende de outra frente (mecânica de animais: pelagem sorteada, macho e filhote) |
+| 28 | Cordeiro (`cordeiro-c.vox`) | Fauna · vox/fauna | C | animals/sheep filhote · 13×17×11 voxels | depende de outra frente (mecânica de animais: pelagem sorteada, macho e filhote) |
+| 29 | Trigo (broto) (`wheat-C-0.vox`) | Lote 7 · vox/07 | C | props/wheat_sprout (`lavoura.crop`) · 10×10×16 voxels | a integrar |
+| 30 | Trigo (jovem) (`wheat-C-1.vox`) | Lote 7 · vox/07 | C | props/wheat_young (`lavoura.crop`) · 10×10×19 voxels | a integrar |
+| 31 | Trigo (desenvolvida) (`wheat-C-2.vox`) | Lote 7 · vox/07 | C | props/wheat_grown (`lavoura.crop`) · 10×10×27 voxels | a integrar |
+| 32 | Trigo (para colher) (`wheat-C-3.vox`) | Lote 7 · vox/07 | C | props/wheat_ripe (`lavoura.crop`) · 10×10×30 voxels | a integrar |
+| 33 | Milho (broto) (`corn-B-0.vox`) | Lote 7 · vox/07 | B | props/corn_sprout (`lavoura.crop`) · 10×10×17 voxels | a integrar |
+| 34 | Milho (jovem) (`corn-B-1.vox`) | Lote 7 · vox/07 | B | props/corn_young (`lavoura.crop`) · 10×10×25 voxels | a integrar |
+| 35 | Milho (desenvolvida) (`corn-B-2.vox`) | Lote 7 · vox/07 | B | props/corn_grown (`lavoura.crop`) · 10×10×37 voxels | a integrar |
+| 36 | Milho (para colher) (`corn-B-3.vox`) | Lote 7 · vox/07 | B | props/corn_ripe (`lavoura.crop`) · 10×10×41 voxels | a integrar |
+| 37 | Cenoura (broto) (`carrot-A-0.vox`) | Lote 7 · vox/07 | A | props/carrot_sprout (`lavoura.crop`) · 10×10×17 voxels | a integrar |
+| 38 | Cenoura (jovem) (`carrot-A-1.vox`) | Lote 7 · vox/07 | A | props/carrot_young (`lavoura.crop`) · 11×10×19 voxels | a integrar |
+| 39 | Cenoura (desenvolvida) (`carrot-A-2.vox`) | Lote 7 · vox/07 | A | props/carrot_grown (`lavoura.crop`) · 11×10×21 voxels | a integrar |
+| 40 | Cenoura (para colher) (`carrot-A-3.vox`) | Lote 7 · vox/07 | A | props/carrot_ripe (`lavoura.crop`) · 11×10×22 voxels | a integrar |
+| 41 | Nabo (broto) (`turnip-A-0.vox`) | Lote 7 · vox/07 | A | props/turnip_sprout (`lavoura.crop`) · 10×10×17 voxels | a integrar |
+| 42 | Nabo (jovem) (`turnip-A-1.vox`) | Lote 7 · vox/07 | A | props/turnip_young (`lavoura.crop`) · 11×10×20 voxels | a integrar |
+| 43 | Nabo (desenvolvida) (`turnip-A-2.vox`) | Lote 7 · vox/07 | A | props/turnip_grown (`lavoura.crop`) · 11×10×21 voxels | a integrar |
+| 44 | Nabo (para colher) (`turnip-A-3.vox`) | Lote 7 · vox/07 | A | props/turnip_ripe (`lavoura.crop`) · 11×10×22 voxels | a integrar |
+| 45 | Abóbora (broto) (`pumpkin-C-0.vox`) | Lote 7 · vox/07 | C | props/pumpkin_sprout (`lavoura.crop`) · 10×10×17 voxels | a integrar |
+| 46 | Abóbora (jovem) (`pumpkin-C-1.vox`) | Lote 7 · vox/07 | C | props/pumpkin_young (`lavoura.crop`) · 11×10×15 voxels | a integrar |
+| 47 | Abóbora (desenvolvida) (`pumpkin-C-2.vox`) | Lote 7 · vox/07 | C | props/pumpkin_grown (`lavoura.crop`) · 11×10×18 voxels | a integrar |
+| 48 | Abóbora (para colher) (`pumpkin-C-3.vox`) | Lote 7 · vox/07 | C | props/pumpkin_ripe (`lavoura.crop`) · 11×10×20 voxels | a integrar |
+| 49 | Linho (broto) (`flax-C-0.vox`) | Lote 7 · vox/07 | C | props/flax_sprout (`lavoura.crop`) · 10×10×17 voxels | a integrar |
+| 50 | Linho (jovem) (`flax-C-1.vox`) | Lote 7 · vox/07 | C | props/flax_young (`lavoura.crop`) · 10×10×19 voxels | a integrar |
+| 51 | Linho (desenvolvida) (`flax-C-2.vox`) | Lote 7 · vox/07 | C | props/flax_grown (`lavoura.crop`) · 10×10×27 voxels | a integrar |
+| 52 | Linho (para colher) (`flax-C-3.vox`) | Lote 7 · vox/07 | C | props/flax_ripe (`lavoura.crop`) · 10×10×29 voxels | a integrar |
+| 53 | Flor de tinta (broto) (`dyeflower-A-0.vox`) | Lote 7 · vox/07 | A | props/dyeflower_sprout (`lavoura.crop`) · 10×10×17 voxels | a integrar |
+| 54 | Flor de tinta (jovem) (`dyeflower-A-1.vox`) | Lote 7 · vox/07 | A | props/dyeflower_young (`lavoura.crop`) · 10×10×19 voxels | a integrar |
+| 55 | Flor de tinta (desenvolvida) (`dyeflower-A-2.vox`) | Lote 7 · vox/07 | A | props/dyeflower_grown (`lavoura.crop`) · 10×10×25 voxels | a integrar |
+| 56 | Flor de tinta (para colher) (`dyeflower-A-3.vox`) | Lote 7 · vox/07 | A | props/dyeflower_ripe (`lavoura.crop`) · 10×10×28 voxels | a integrar |
+| 57 | Terra lavrada (`terra-A-0.vox`) | Lote 7 · vox/07 | A, seca | props/furrow_dry (`lavoura.furrow`) · 10×10×13 voxels | a integrar |
+| 58 | Terra lavrada (`terra-A-1.vox`) | Lote 7 · vox/07 | A, normal | props/furrow (`lavoura.furrow`) · 10×10×13 voxels | a integrar |
+| 59 | Terra lavrada (`terra-A-2.vox`) | Lote 7 · vox/07 | A, regada | props/furrow_wet (`lavoura.furrow`) · 10×10×13 voxels | a integrar |
+| 60 | Bancada do carpinteiro (`bancada.vox`) | Lote 10 · vox/10 | B | furniture/workbench (`PartKind.Workbench`) · 20×10×23 voxels | a integrar |
+| 61 | Bancada do aprendiz (`aprendiz.vox`) | Lote 10 · vox/10 | B | furniture/apprenticebench · 10×10×19 voxels | a integrar |
+| 62 | Bancada do artesão de pedra (`pedreiro.vox`) | Lote 10 · vox/10 | A | furniture/masonbench · 20×10×23 voxels | a integrar |
+| 63 | Tear (`tear.vox`) | Lote 10 · vox/10 | C (tecido na cor do produto) | furniture/loom + tecido por produção · 21×18×31 voxels | a integrar |
+| 64 | Bigorna (`bigorna.vox`) | Lote 10 · vox/10 | C | furniture/anvil · 15×11×15 voxels | a integrar |
+| 65 | Forja (`forja.vox`) | Lote 10 · vox/10 | B | furniture/forge (3×3) · 27×22×41 voxels | a integrar |
+| 66 | Moinho (mó) (`mo.vox`) | Lote 10 · vox/10 | A, mó aberta, só a manivela lateral | machines/millstone, millstone_runner, mill_crown + mó lateral (`preview_mo_lateral.py`) · 28×26×28 voxels | a integrar |
+| 67 | Forno (`forno.vox`) | Lote 10 · vox/10 | A | furniture/oven + oven_fire · 20×20×27 voxels | a integrar |
+| 68 | Forno de oleiro (`forno-oleiro.vox`) | Lote 10 · vox/10 | B | furniture/kiln · 20×22×30 voxels | a integrar |
+| 69 | Fundição (`fundicao.vox`) | Lote 10 · vox/10 | B | furniture/smelter (hoje usa o kiln) · 20×27×32 voxels | a integrar |
+| 70 | Cama rústica (`cama-rustica-b.vox`) | Lote 11 · vox/11 | B | furniture/bed_1 · 29×19×12 voxels | a integrar |
+| 71 | Cama comum (`cama-a.vox`) | Lote 11 · vox/11 | A | furniture/bed (+ bed_pillow, bed_blanket, bed_cross) · 29×19×16 voxels | a integrar |
+| 72 | Cama fina (`cama-fina-b.vox`) | Lote 11 · vox/11 | B | furniture/bed_3 · 30×19×29 voxels | a integrar |
+| 73 | Cadeira rústica (`cadeira-rustica-c.vox`) | Lote 11 · vox/11 | C (2ª rodada) | furniture/chair_0 · 10×10×16 voxels | a integrar |
+| 74 | Cadeira comum (`cadeira-b.vox`) | Lote 11 · vox/11 | B | furniture/chair · 10×10×20 voxels | a integrar |
+| 75 | Cadeira fina (`cadeira-fina-a.vox`) | Lote 11 · vox/11 | A | furniture/chair_fine · 10×10×21 voxels | a integrar |
+| 76 | Mesa rústica (`mesa-rustica-b.vox`) | Lote 11 · vox/11 | B | furniture/table_1 · 20×20×10 voxels | a integrar |
+| 77 | Mesa comum (`mesa-a.vox`) | Lote 11 · vox/11 | A | furniture/table · 20×20×10 voxels | a integrar |
+| 78 | Mesa fina (`mesa-fina-c.vox`) | Lote 11 · vox/11 | C | furniture/table_3 · 21×21×11 voxels | a integrar |
+| 79 | Mesa lateral rústica (`lateral-rustica-b.vox`) | Lote 11 · vox/11 | B (2ª rodada) | furniture/small_table_1 · 10×10×11 voxels | a integrar |
+| 80 | Mesa lateral comum (`lateral-c.vox`) | Lote 11 · vox/11 | C (2ª rodada) | furniture/small_table_2 · 10×10×12 voxels | a integrar |
+| 81 | Mesa lateral fina (`lateral-fina-c.vox`) | Lote 11 · vox/11 | C (2ª rodada) | furniture/small_table_3 · 10×11×14 voxels | a integrar |
+| 82 | Baú (`bau-a.vox`) | Lote 11 · vox/11 | A | furniture/chest + chest_lid (tampa móvel) + chest_whole · 10×10×11 voxels | a integrar |
+| 83 | Caixote (`caixote-A.vox`) | Lote 11 · vox/11 | A da 3ª rodada (ripas e alças) | furniture/crate · 10×10×11 voxels | a integrar |
+| 84 | Cofre (`cofre-B.vox`) | Lote 11 · vox/11 | B da 3ª rodada (caixa de moedas), decoração; moedas pelo tesouro | furniture/strongbox + strongbox_lid + coins · 10×11×11 voxels | a integrar |
+| 85 | Lampião de ferro azulado (`lampiao-ferro.vox`) | Lote 11 · vox/11 | 02, encaixes corrigidos | furniture/lamp · 9×9×17 voxels | a integrar |
+| 86 | Tapete (`tapete-A.vox`) | Lote 11 · vox/11 | A (Losango de lã) | furniture/rug (hoje 16 juntas; os aprovados são de um bloco) · 10×10×1 voxels | a integrar |
+| 87 | Vaso de flores (`vaso-A.vox`) | Lote 11 · vox/11 | A (Margaridas) | furniture/flowerpot (variante) · 11×9×16 voxels | a integrar |
+| 88 | Folha de porta "Tábuas" (`folha-0-A.vox`) | Lote 12 · vox/12 | A | furniture/door_leaf_* (folhas por estilo, `_styled_doors`) · 26×8×36 voxels | a integrar |
+| 89 | Folha de porta "Almofada" (`folha-1-A.vox`) | Lote 12 · vox/12 | A | furniture/door_leaf_* (folhas por estilo, `_styled_doors`) · 26×8×36 voxels | a integrar |
+| 90 | Folha de porta "Nó" (`folha-2-A.vox`) | Lote 12 · vox/12 | A | furniture/door_leaf_* (folhas por estilo, `_styled_doors`) · 26×8×36 voxels | a integrar |
+| 91 | Folha de porta "Losango" (`folha-3-A.vox`) | Lote 12 · vox/12 | A | furniture/door_leaf_* (folhas por estilo, `_styled_doors`) · 26×8×36 voxels | a integrar |
+| 92 | Folha de porta "Arco" (`folha-4-A.vox`) | Lote 12 · vox/12 | A | furniture/door_leaf_* (folhas por estilo, `_styled_doors`) · 26×8×36 voxels | a integrar |
+| 93 | Folha de porta "Reforçada" (`folha-5-A.vox`) | Lote 12 · vox/12 | A | furniture/door_leaf_* (folhas por estilo, `_styled_doors`) · 26×8×36 voxels | a integrar |
+| 94 | Batente simples (`batente-0-A.vox`) | Lote 12 · vox/12 | A | furniture/door_jamb_*, door_beam_*, door_head_* (contorno por estilo) · 32×15×40 voxels | a integrar |
+| 95 | Batente talhado (`batente-1-A.vox`) | Lote 12 · vox/12 | A | furniture/door_jamb_*, door_beam_*, door_head_* (contorno por estilo) · 32×15×40 voxels | a integrar |
+| 96 | Batente de pedra (`batente-2-A.vox`) | Lote 12 · vox/12 | A | furniture/door_jamb_*, door_beam_*, door_head_* (contorno por estilo) · 32×15×40 voxels | a integrar |
+| 97 | Batente trabalhado (`batente-3-A.vox`) | Lote 12 · vox/12 | A | furniture/door_jamb_*, door_beam_*, door_head_* (contorno por estilo) · 32×17×40 voxels | a integrar |
+| 98 | Janela 1x1 em cruz (fechada) (`janela-1x1-cruz-A-fechada.vox`) | Lote 12 · vox/12 | A | furniture/window_small · 16×11×15 voxels | a integrar |
+| 99 | Janela 2x2 em cruz (fechada) (`janela-2x2-cruz-A-fechada.vox`) | Lote 12 · vox/12 | A | furniture/styled_window / window_frame + window_shutter · 31×16×27 voxels | a integrar |
+| 100 | Janela 1x1 em cruz (aberta) (`janela-1x1-cruz-A-aberta.vox`) | Lote 12 · vox/12 | A | furniture/window_small (folhas abertas) · 16×14×15 voxels | a integrar |
+| 101 | Janela 2x2 em cruz (aberta) (`janela-2x2-cruz-A-aberta.vox`) | Lote 12 · vox/12 | A | furniture/styled_window / window_frame + window_shutter (folhas abertas) · 31×23×27 voxels | a integrar |
+| 102 | Janela 1x1 de treliça (fechada) (`janela-1x1-trelica-A-fechada.vox`) | Lote 12 · vox/12 | A | furniture/window_small · 16×11×15 voxels | a integrar |
+| 103 | Janela 2x2 de treliça (fechada) (`janela-2x2-trelica-A-fechada.vox`) | Lote 12 · vox/12 | A | furniture/styled_window / window_frame + window_shutter · 31×16×27 voxels | a integrar |
+| 104 | Janela 1x1 de treliça (aberta) (`janela-1x1-trelica-A-aberta.vox`) | Lote 12 · vox/12 | A | furniture/window_small (folhas abertas) · 16×14×15 voxels | a integrar |
+| 105 | Janela 2x2 de treliça (aberta) (`janela-2x2-trelica-A-aberta.vox`) | Lote 12 · vox/12 | A | furniture/styled_window / window_frame + window_shutter (folhas abertas) · 31×23×27 voxels | a integrar |
+| 106 | Janela 1x1 de pedra (fechada) (`janela-1x1-pedra-A-fechada.vox`) | Lote 12 · vox/12 | A | furniture/window_small · 16×11×15 voxels | a integrar |
+| 107 | Janela 2x2 de pedra (fechada) (`janela-2x2-pedra-A-fechada.vox`) | Lote 12 · vox/12 | A | furniture/styled_window / window_frame + window_shutter · 31×16×27 voxels | a integrar |
+| 108 | Janela 1x1 de pedra (aberta) (`janela-1x1-pedra-A-aberta.vox`) | Lote 12 · vox/12 | A | furniture/window_small (folhas abertas) · 16×14×15 voxels | a integrar |
+| 109 | Janela 2x2 de pedra (aberta) (`janela-2x2-pedra-A-aberta.vox`) | Lote 12 · vox/12 | A | furniture/styled_window / window_frame + window_shutter (folhas abertas) · 31×23×27 voxels | a integrar |
+| 110 | Portão (`portao-A.vox`) | Lote 12 · vox/12 | A (Pasto) | furniture/gate · 48×7×15 voxels | a integrar |
+| 111 | Cerca (`cerca-A.vox`) | Lote 12 · vox/12 | A (Madeira cruzada) | props/fence_* (estilos e juntas) · 48×4×15 voxels | a integrar |
+| 112 | Estátua (`estatua-A.vox`) | Lote 13 · vox/13 | A | furniture/statue · 22×21×44 voxels | a integrar |
+| 113 | Barraca de venda (`barraca-A.vox`) | Lote 13 · vox/13 | A | furniture/stall (3×3) + stall_shelf · 30×29×37 voxels | a integrar |
+| 114 | Vaso pintado (boca centralizada, 2ª rodada) (`vaso-A.vox`) | Lote 13 · vox/13 | A | furniture/vase_big (`PartKind.Vase`) · 10×10×15 voxels | a integrar |
+| 115 | Poste de luz (`poste-A.vox`) | Lote 13 · vox/13 | A | furniture/lamppost / lamppost_2 · 9×9×51 voxels | a integrar |
+| 116 | Estandarte de tecido (`estandarte-A.vox`) | Lote 13 · vox/13 | A | furniture/clothbanner (+ pole, cloth) · 22×8×33 voxels | a integrar |
+| 117 | Tapete (`tapete-B.vox`) | Lote 11 · vox/11 | B (Faixas e franjas) | furniture/rug (variante) · 10×10×1 voxels | a integrar |
+| 118 | Vaso de flores (`vaso-B.vox`) | Lote 11 · vox/11 | B (Tulipas) | furniture/flowerpot (variante) · 9×9×17 voxels | a integrar |
+| 119 | Folha de porta "Tábuas" (`folha-0-B.vox`) | Lote 12 · vox/12 | B | furniture/door_leaf_* (folhas por estilo, `_styled_doors`) · 26×8×36 voxels | a integrar |
+| 120 | Folha de porta "Almofada" (`folha-1-B.vox`) | Lote 12 · vox/12 | B | furniture/door_leaf_* (folhas por estilo, `_styled_doors`) · 26×8×36 voxels | a integrar |
+| 121 | Folha de porta "Nó" (`folha-2-B.vox`) | Lote 12 · vox/12 | B | furniture/door_leaf_* (folhas por estilo, `_styled_doors`) · 26×8×36 voxels | a integrar |
+| 122 | Folha de porta "Losango" (`folha-3-B.vox`) | Lote 12 · vox/12 | B | furniture/door_leaf_* (folhas por estilo, `_styled_doors`) · 26×8×36 voxels | a integrar |
+| 123 | Folha de porta "Arco" (`folha-4-B.vox`) | Lote 12 · vox/12 | B | furniture/door_leaf_* (folhas por estilo, `_styled_doors`) · 26×8×36 voxels | a integrar |
+| 124 | Folha de porta "Reforçada" (`folha-5-B.vox`) | Lote 12 · vox/12 | B | furniture/door_leaf_* (folhas por estilo, `_styled_doors`) · 26×8×36 voxels | a integrar |
+| 125 | Batente simples (`batente-0-B.vox`) | Lote 12 · vox/12 | B | furniture/door_jamb_*, door_beam_*, door_head_* (contorno por estilo) · 32×16×40 voxels | a integrar |
+| 126 | Batente talhado (`batente-1-B.vox`) | Lote 12 · vox/12 | B | furniture/door_jamb_*, door_beam_*, door_head_* (contorno por estilo) · 32×16×40 voxels | a integrar |
+| 127 | Batente de pedra (`batente-2-B.vox`) | Lote 12 · vox/12 | B | furniture/door_jamb_*, door_beam_*, door_head_* (contorno por estilo) · 32×16×40 voxels | a integrar |
+| 128 | Batente trabalhado (`batente-3-B.vox`) | Lote 12 · vox/12 | B | furniture/door_jamb_*, door_beam_*, door_head_* (contorno por estilo) · 33×18×41 voxels | a integrar |
+| 129 | Janela 1x1 em cruz (fechada) (`janela-1x1-cruz-B-fechada.vox`) | Lote 12 · vox/12 | B | furniture/window_small · 16×13×17 voxels | a integrar |
+| 130 | Janela 2x2 em cruz (fechada) (`janela-2x2-cruz-B-fechada.vox`) | Lote 12 · vox/12 | B | furniture/styled_window / window_frame + window_shutter · 31×21×30 voxels | a integrar |
+| 131 | Janela 1x1 em cruz (aberta) (`janela-1x1-cruz-B-aberta.vox`) | Lote 12 · vox/12 | B | furniture/window_small (folhas abertas) · 16×14×17 voxels | a integrar |
+| 132 | Janela 2x2 em cruz (aberta) (`janela-2x2-cruz-B-aberta.vox`) | Lote 12 · vox/12 | B | furniture/styled_window / window_frame + window_shutter (folhas abertas) · 31×23×30 voxels | a integrar |
+| 133 | Janela 1x1 de treliça (fechada) (`janela-1x1-trelica-B-fechada.vox`) | Lote 12 · vox/12 | B | furniture/window_small · 16×11×16 voxels | a integrar |
+| 134 | Janela 2x2 de treliça (fechada) (`janela-2x2-trelica-B-fechada.vox`) | Lote 12 · vox/12 | B | furniture/styled_window / window_frame + window_shutter · 32×16×28 voxels | a integrar |
+| 135 | Janela 1x1 de treliça (aberta) (`janela-1x1-trelica-B-aberta.vox`) | Lote 12 · vox/12 | B | furniture/window_small (folhas abertas) · 16×14×16 voxels | a integrar |
+| 136 | Janela 2x2 de treliça (aberta) (`janela-2x2-trelica-B-aberta.vox`) | Lote 12 · vox/12 | B | furniture/styled_window / window_frame + window_shutter (folhas abertas) · 32×23×28 voxels | a integrar |
+| 137 | Janela 1x1 de pedra (fechada) (`janela-1x1-pedra-B-fechada.vox`) | Lote 12 · vox/12 | B | furniture/window_small · 16×13×17 voxels | a integrar |
+| 138 | Janela 2x2 de pedra (fechada) (`janela-2x2-pedra-B-fechada.vox`) | Lote 12 · vox/12 | B | furniture/styled_window / window_frame + window_shutter · 31×21×30 voxels | a integrar |
+| 139 | Janela 1x1 de pedra (aberta) (`janela-1x1-pedra-B-aberta.vox`) | Lote 12 · vox/12 | B | furniture/window_small (folhas abertas) · 16×14×17 voxels | a integrar |
+| 140 | Janela 2x2 de pedra (aberta) (`janela-2x2-pedra-B-aberta.vox`) | Lote 12 · vox/12 | B | furniture/styled_window / window_frame + window_shutter (folhas abertas) · 31×23×30 voxels | a integrar |
+| 141 | Portão (`portao-B.vox`) | Lote 12 · vox/12 | B (Jardim) | furniture/gate · 48×8×17 voxels | a integrar |
+| 142 | Cerca (`cerca-B.vox`) | Lote 12 · vox/12 | B (Cerca viva) | props/fence_* (estilos e juntas) · 48×7×15 voxels | a integrar |
+| 143 | Estátua (`estatua-B.vox`) | Lote 13 · vox/13 | B | furniture/statue · 20×20×42 voxels | a integrar |
+| 144 | Barraca de venda (`barraca-B.vox`) | Lote 13 · vox/13 | B | furniture/stall (3×3) + stall_shelf · 30×30×37 voxels | a integrar |
+| 145 | Vaso pintado (boca centralizada, 2ª rodada) (`vaso-B.vox`) | Lote 13 · vox/13 | B | furniture/vase_big (`PartKind.Vase`) · 10×10×17 voxels | a integrar |
+| 146 | Poste de luz (`poste-B.vox`) | Lote 13 · vox/13 | B | furniture/lamppost / lamppost_2 · 18×9×38 voxels | a integrar |
+| 147 | Estandarte de tecido (`estandarte-B.vox`) | Lote 13 · vox/13 | B | furniture/clothbanner (+ pole, cloth) · 22×8×33 voxels | a integrar |
+| 148 | Tapete (`tapete-C.vox`) | Lote 11 · vox/11 | C (Flor de oito pontas) | furniture/rug (variante) · 10×10×1 voxels | a integrar |
+| 149 | Vaso de flores (`vaso-C.vox`) | Lote 11 · vox/11 | C (Flores pendentes) | furniture/flowerpot (variante) · 11×10×15 voxels | a integrar |
+| 150 | Folha de porta "Tábuas" (`folha-0-C.vox`) | Lote 12 · vox/12 | C | furniture/door_leaf_* (folhas por estilo, `_styled_doors`) · 26×8×36 voxels | a integrar |
+| 151 | Folha de porta "Almofada" (`folha-1-C.vox`) | Lote 12 · vox/12 | C | furniture/door_leaf_* (folhas por estilo, `_styled_doors`) · 26×8×36 voxels | a integrar |
+| 152 | Folha de porta "Nó" (`folha-2-C.vox`) | Lote 12 · vox/12 | C | furniture/door_leaf_* (folhas por estilo, `_styled_doors`) · 26×8×36 voxels | a integrar |
+| 153 | Folha de porta "Losango" (`folha-3-C.vox`) | Lote 12 · vox/12 | C | furniture/door_leaf_* (folhas por estilo, `_styled_doors`) · 26×8×36 voxels | a integrar |
+| 154 | Folha de porta "Arco" (`folha-4-C.vox`) | Lote 12 · vox/12 | C | furniture/door_leaf_* (folhas por estilo, `_styled_doors`) · 26×8×36 voxels | a integrar |
+| 155 | Folha de porta "Reforçada" (`folha-5-C.vox`) | Lote 12 · vox/12 | C | furniture/door_leaf_* (folhas por estilo, `_styled_doors`) · 26×8×36 voxels | a integrar |
+| 156 | Batente simples (`batente-0-C.vox`) | Lote 12 · vox/12 | C | furniture/door_jamb_*, door_beam_*, door_head_* (contorno por estilo) · 32×15×40 voxels | a integrar |
+| 157 | Batente talhado (`batente-1-C.vox`) | Lote 12 · vox/12 | C | furniture/door_jamb_*, door_beam_*, door_head_* (contorno por estilo) · 32×16×40 voxels | a integrar |
+| 158 | Batente de pedra (`batente-2-C.vox`) | Lote 12 · vox/12 | C | furniture/door_jamb_*, door_beam_*, door_head_* (contorno por estilo) · 32×17×40 voxels | a integrar |
+| 159 | Batente trabalhado (`batente-3-C.vox`) | Lote 12 · vox/12 | C | furniture/door_jamb_*, door_beam_*, door_head_* (contorno por estilo) · 32×17×42 voxels | a integrar |
+| 160 | Janela 1x1 em cruz (fechada) (`janela-1x1-cruz-C-fechada.vox`) | Lote 12 · vox/12 | C | furniture/window_small · 16×11×16 voxels | a integrar |
+| 161 | Janela 2x2 em cruz (fechada) (`janela-2x2-cruz-C-fechada.vox`) | Lote 12 · vox/12 | C | furniture/styled_window / window_frame + window_shutter · 32×16×28 voxels | a integrar |
+| 162 | Janela 1x1 em cruz (aberta) (`janela-1x1-cruz-C-aberta.vox`) | Lote 12 · vox/12 | C | furniture/window_small (folhas abertas) · 16×14×16 voxels | a integrar |
+| 163 | Janela 2x2 em cruz (aberta) (`janela-2x2-cruz-C-aberta.vox`) | Lote 12 · vox/12 | C | furniture/styled_window / window_frame + window_shutter (folhas abertas) · 32×23×28 voxels | a integrar |
+| 164 | Janela 1x1 de treliça (fechada) (`janela-1x1-trelica-C-fechada.vox`) | Lote 12 · vox/12 | C | furniture/window_small · 16×11×15 voxels | a integrar |
+| 165 | Janela 2x2 de treliça (fechada) (`janela-2x2-trelica-C-fechada.vox`) | Lote 12 · vox/12 | C | furniture/styled_window / window_frame + window_shutter · 31×16×27 voxels | a integrar |
+| 166 | Janela 1x1 de treliça (aberta) (`janela-1x1-trelica-C-aberta.vox`) | Lote 12 · vox/12 | C | furniture/window_small (folhas abertas) · 16×14×15 voxels | a integrar |
+| 167 | Janela 2x2 de treliça (aberta) (`janela-2x2-trelica-C-aberta.vox`) | Lote 12 · vox/12 | C | furniture/styled_window / window_frame + window_shutter (folhas abertas) · 31×23×27 voxels | a integrar |
+| 168 | Janela 1x1 de pedra (fechada) (`janela-1x1-pedra-C-fechada.vox`) | Lote 12 · vox/12 | C | furniture/window_small · 16×11×15 voxels | a integrar |
+| 169 | Janela 2x2 de pedra (fechada) (`janela-2x2-pedra-C-fechada.vox`) | Lote 12 · vox/12 | C | furniture/styled_window / window_frame + window_shutter · 31×16×27 voxels | a integrar |
+| 170 | Janela 1x1 de pedra (aberta) (`janela-1x1-pedra-C-aberta.vox`) | Lote 12 · vox/12 | C | furniture/window_small (folhas abertas) · 16×14×15 voxels | a integrar |
+| 171 | Janela 2x2 de pedra (aberta) (`janela-2x2-pedra-C-aberta.vox`) | Lote 12 · vox/12 | C | furniture/styled_window / window_frame + window_shutter (folhas abertas) · 31×23×27 voxels | a integrar |
+| 172 | Portão (`portao-C.vox`) | Lote 12 · vox/12 | C (Paliçada) | furniture/gate · 48×8×23 voxels | a integrar |
+| 173 | Cerca (`cerca-C.vox`) | Lote 12 · vox/12 | C (Mureta de pedra) | props/fence_* (estilos e juntas) · 50×7×15 voxels | a integrar |
+| 174 | Estátua (`estatua-C.vox`) | Lote 13 · vox/13 | C | furniture/statue · 25×20×48 voxels | a integrar |
+| 175 | Barraca de venda (`barraca-C.vox`) | Lote 13 · vox/13 | C | furniture/stall (3×3) + stall_shelf · 30×29×37 voxels | a integrar |
+| 176 | Vaso pintado (boca centralizada, 2ª rodada) (`vaso-C.vox`) | Lote 13 · vox/13 | C | furniture/vase_big (`PartKind.Vase`) · 12×10×19 voxels | a integrar |
+| 177 | Poste de luz (`poste-C.vox`) | Lote 13 · vox/13 | C | furniture/lamppost / lamppost_2 · 29×9×38 voxels | a integrar |
+| 178 | Estandarte de tecido (`estandarte-C.vox`) | Lote 13 · vox/13 | C | furniture/clothbanner (+ pole, cloth) · 22×8×33 voxels | a integrar |
+| 179 | Porta 2x4 (parte0) (`porta-2x4-parte0.vox`) | Lote 12 · vox/12 | aprovada em 2×4 (uma folha), 3×4 e 4×4 (duas folhas) | furniture/door_* por tamanho · 21×13×40 voxels | depende de outra frente (construção: escolher 2×4, 3×4 ou 4×4 no menu e tirar a união automática) |
+| 180 | Porta 2x4 (parte1) (`porta-2x4-parte1.vox`) | Lote 12 · vox/12 | aprovada em 2×4 (uma folha), 3×4 e 4×4 (duas folhas) | furniture/door_* por tamanho · 14×7×36 voxels | depende de outra frente (construção: escolher 2×4, 3×4 ou 4×4 no menu e tirar a união automática) |
+| 181 | Porta 3x4 (parte0) (`porta-3x4-parte0.vox`) | Lote 12 · vox/12 | aprovada em 2×4 (uma folha), 3×4 e 4×4 (duas folhas) | furniture/door_* por tamanho · 31×13×40 voxels | depende de outra frente (construção: escolher 2×4, 3×4 ou 4×4 no menu e tirar a união automática) |
+| 182 | Porta 3x4 (parte1) (`porta-3x4-parte1.vox`) | Lote 12 · vox/12 | aprovada em 2×4 (uma folha), 3×4 e 4×4 (duas folhas) | furniture/door_* por tamanho · 12×7×36 voxels | depende de outra frente (construção: escolher 2×4, 3×4 ou 4×4 no menu e tirar a união automática) |
+| 183 | Porta 3x4 (parte2) (`porta-3x4-parte2.vox`) | Lote 12 · vox/12 | aprovada em 2×4 (uma folha), 3×4 e 4×4 (duas folhas) | furniture/door_* por tamanho · 12×7×36 voxels | depende de outra frente (construção: escolher 2×4, 3×4 ou 4×4 no menu e tirar a união automática) |
+| 184 | Porta 4x4 (parte0) (`porta-4x4-parte0.vox`) | Lote 12 · vox/12 | aprovada em 2×4 (uma folha), 3×4 e 4×4 (duas folhas) | furniture/door_* por tamanho · 41×13×40 voxels | depende de outra frente (construção: escolher 2×4, 3×4 ou 4×4 no menu e tirar a união automática) |
+| 185 | Porta 4x4 (parte1) (`porta-4x4-parte1.vox`) | Lote 12 · vox/12 | aprovada em 2×4 (uma folha), 3×4 e 4×4 (duas folhas) | furniture/door_* por tamanho · 17×7×36 voxels | depende de outra frente (construção: escolher 2×4, 3×4 ou 4×4 no menu e tirar a união automática) |
+| 186 | Porta 4x4 (parte2) (`porta-4x4-parte2.vox`) | Lote 12 · vox/12 | aprovada em 2×4 (uma folha), 3×4 e 4×4 (duas folhas) | furniture/door_* por tamanho · 17×7×36 voxels | depende de outra frente (construção: escolher 2×4, 3×4 ou 4×4 no menu e tirar a união automática) |
+| 187 | Colmeia (`colmeia-B.vox`) | Lote 13 · vox/13 | B | furniture/beehive · 20×13×25 voxels | a integrar |
+| 188 | Troféu do chefe orc (`trofeu-C.vox`) | Lote 13 · vox/13 | C (chifre de guerra, 2ª rodada) | furniture/trophystand · 15×10×25 voxels | a integrar |
+
+## 2. Aprovados sem VOX isolado (movimentos, variações e o que MODELOS_PARA_REVER cita)
+
+| # | Peça ou movimento | Lote | Escolha aprovada | Onde entra no jogo | Estado |
+| --- | --- | --- | --- | --- | --- |
+| E1 | Estocada da lança | 1 | `lote1-milicia.png` (`preview_lote1.militia(k, True)`) | `VillagerModel` (golpe da lança da milícia) | a integrar |
+| E2 | Suporte com 1 a 4 armas | 1 | `lote1-milicia.png` | `ObjectArtRenderSystem` (lanças em pé por arma guardada) | a integrar |
+| E3 | Pasto rapado (relva) | 1 | 04 A/B/C da v2 | bloco ou cobertura do cercado | depende de outra frente (zonas de pasto) |
+| E4 | Trilha pisada | 1 | 08 A/B (naturais) | bloco de caminho | a integrar |
+| E5 | Trilha por construção | 1 | 08 C | caminho pavimentado | em aberto (pavimentação manual a confirmar) |
+| E6 | Ponte (tabuleiro e estaca) | 1 | construção livre por blocos, sem laterais obrigatórias | blocos de ponte | em aberto |
+| E7 | Orc com o cesto do saque (item e quantidade à vista) | 2 | 01A | orc carregando | a integrar |
+| E8 | Batedor orc sem armadura | 2 | A/B/C da revisão (`orcs-saque-batedor.png`) | batedor | a integrar |
+| E9 | Rastros (sola de bota) | 2 | 03B | rastros no chão | a integrar |
+| E10 | Posto tomado (caveira com chifres) | 2 | 09B | poste dos orcs | a integrar |
+| E11 | Ruínas queimadas: depósito, totem, tendas, jaula, fogueira | 2 | 04 a 08, fogueira revisada (`acampamento-queimado.png`, `fogueira-orc.gif`) | acampamento destruído; fogo só à noite, em partícula | a integrar |
+| E12 | Guardas e mercadores das vilas vizinhas | 2 | 10 A a G, um par por vila (`vilas-sete.png`) | vizinhos | a integrar |
+| E13 | Batedores anteriores | 2 | — | — | rejeitado |
+| E14 | Rastejante (andar, rondar, atacar, fugir, morrer) | 3 | 01 A/B/C como variações | criatura das cavernas | a integrar |
+| E15 | Sentinela de pedra (dormente, levantar, andar, golpe, desabar) | 3 | 02 por tema de ruína | criatura das ruínas | a integrar |
+| E16 | Morcego | 3 | 03 A/B/C | criatura nova | a integrar |
+| E17 | Cristal, cogumelo luminoso, ninho, tijolo antigo com musgo | 3 | 04 a 07 A/B/C como variações | blocos e peças da gruta | a integrar |
+| E18 | Porta de pedra e arca antiga | 3 | 08 e 09 por tema (A gelo, B natureza, C realeza) | ruínas | a integrar |
+| E19 | Lampião de cristal | 3/4 | 10, modelo único da vila, sem tema | furniture/crystallamp (hoje usa o poste) | a integrar |
+| E20 | Relíquias | 4 | máscara solar, ave de jade, ânfora celeste, coroa de rubi, lua de marfim | itens e pedestal | a integrar |
+| E21 | Bancada de alquimia | 4 | 05 B | furniture/alchemybench (hoje a do carpinteiro) | a integrar |
+| E22 | Frasco vazio e cheio, sete fórmulas | 4 | 07 C, 08 C | itens de alquimia | a integrar |
+| E23 | Gesto de beber e efeitos das cinco fórmulas | 4 | 09 C, `lote4-efeitos.gif` | `VillagerModel` | a integrar |
+| E24 | Pedestal, sino de prata, lente na balista, vela na mão, almofariz (pedra cinza, pilão de madeira) | 4 | `lote4-vila.png` | peças e itens | a integrar |
+| E25 | Arado (item e peça), boi na lavoura, canga | 5 | `lote5-objetos.png`, `lote5-campo.gif` | lavoura e carroça | depende de outra frente (gado) |
+| E26 | Poses do gado | 5 | `lote5-campo.gif` | gado | depende de outra frente (gado) |
+| E27 | Avisos "falta rampa" e "falta ponte" | 5 | `lote5-objetos.png` | `CartBarrier` (hoje estaca com placa) | a integrar |
+| E28 | Resgate (aldeão carregando um caído) e estandarte carregado, caído, fincado, mastro vazio | 5 | `lote5-estrada.gif`, `lote5-objetos.png` | `VillagerModel`, estandarte | a integrar |
+| E29 | Orcs por função: chefe (escala 1,46), saqueador, escalador, escavador, capturador | 5 | `lote5-orcs.png`, sem armadura | orcs | a integrar |
+| E30 | Lanceiro, demolidor, arqueiro e porta-escudo orcs | 5 | arte aprovada | orcs | depende de outra frente (mecânica das quatro classes em aberto) |
+| E31 | Ícones do lote 6 (49) e do lote 9 (27) | 6, 9 | estilo A nos itens, C nas marcas e títulos | `Resources/uiicons`, `Cozy.ItemIcon` | depende de outra frente (interface; lista S1–S76 abaixo) |
+| E32 | Carvalho A/B/C, pinheiro A2 (B2 no frio), bétula A/B (C no outono), macieira A/C, laranjeira A/B/C, cacto A/B/C | 8 | portes médios; pequenos e grandes em A; carvalho antigo como quarto porte | `flora.py`, `trees.py` | a integrar |
+| E33 | Mudas, arbustos, grama, brotos, samambaias, flores, cogumelos, vegetação aquática | 8 | todas as variações | `flora.py` | a integrar |
+| E34 | Mó lateral do moinho | 10 | `lote10-mo-lateral.gif` (`preview_mo_lateral.py`): mó aberta, só a manivela lateral | machines/millstone | a integrar |
+| E35 | Tecido do tear pela produção | 10 | `lote10-tecidos.png` (o verde-petróleo é só exemplo) | furniture/loom | a integrar |
+| E36 | Animações de uso das dez oficinas | 10 | `lote10-uso-1.gif` a `-5.gif` (`preview_oficinas_uso.py`) | `VillagerModel` + peças | a integrar |
+| E37 | Tecidos, colchas e estofados personalizados | 11 | ideia aprovada, cores ilustrativas | móveis | em aberto (falta a regra) |
+| E38 | Caixotes e cofres da 2ª rodada; lampião A de `lote11-v2-luz.png` | 11 | — | — | rejeitado (o lampião A só como referência) |
+| E39 | Porta de 5 × 4 | 12 | — | — | rejeitado |
+| E40 | Chafariz: cascata em taças (C) e jatos em arco (A) com o pássaro de bronze (B) no centro | 13 | 5 × 5 e 7 × 7 (`lote13-agua-v2-*.gif`, `lote13-centros.png`) | furniture/fountain (7 × 7 hoje) | a integrar (o 5 × 5 pede ocupação nova: decisão) |
+| E41 | Chafarizes da 1ª e 2ª rodadas, 3 × 3, centro anterior | 13 | — | — | rejeitado |
+| E42 | Fonte de parede (B) | 13 | uma, três e cinco bicas | — | em aberto |
+| E43 | Fogueira da vila | 13 | A, pedras baixas (2ª rodada); fogo em partícula | furniture/villagehearth | a integrar |
+| E44 | Santuário | 13 | remover do jogo | `PartKind.Shrine` | a integrar (remoção) |
+| E45 | Troféus A/B da 1ª rodada | 13 | — | — | rejeitado |
+| E46 | Cervo de outono C (110 %), urso macho C (124 %), filhote de guarda C (110 %, medalhão) | 14 | `lote14-portes.png` | fauna | a integrar |
+| E47 | Carroças estacionadas inclinadas (vila e mercadores) e mochila de couro com manta | 14 | A/A e B (`lote14-apoios.png`, `lote14-trouxas.png`) | carroças, viagem | a integrar |
+| E48 | Movimentos: triturar, destilar, conferir o frasco; ronda, bote, fuga e queda do rastejante; despertar, golpe e desabamento da sentinela; pairar, mergulhar e repousar do morcego | 14 | `preview_movimentos14.py` | com as peças dos lotes 3 e 4 | a integrar |
+| E49 | Javali | 14 | — | — | rejeitado (fora do escopo) |
+| E50 | Cervos v3 A/B/C (corças e filhotes), coelho adulto e passada, lobos A/C, ursos A/B/C com filhotes (meia-lua do urso-negro), lobo ártico A | fauna | `coelho-normal.gif`, `artico-v2.png` | `animals.py` | a integrar |
+| E51 | Nove peixes da v1, filhotes de coelho A/B/C da v3, lobo de guarda (medalhão → coleira → peitoral) | fauna | `peixes-v1.png`, `coelhinhos-v3.png`, `lobo-guarda-opcoes.png` | `animals.py` | a integrar |
+| E52 | Carneiro e cordeiro B | fauna | — | — | rejeitado |
+| E53 | Clãs, patentes do Presa Rubra, berserker A, tamborileiro C, feiticeiro rúnico A, mestre de feras v5 B, senhores da guerra | orcs | `clas-orcs-v1/v2.png`, `orcs-patentes.png`, `orcs-classes-*.png`, `orcs-feiticeiro.png`, `orcs-mestre-feras-v5.png`, `orcs-sete-*.png` | orcs | depende de outra frente (clãs: direção não implementada) |
+| E54 | Porta-escudos (heráldica), recompensas, relíquias equipadas e instaladas | orcs | — | — | em aberto |
+| E55 | Domador A/B/C, xamã A, mestre de feras v4 e B1/B2/B3 | orcs | — | — | rejeitado |
+| E56 | Totem, tendas, depósito (três enchimentos), jaula aberta e fechada, fogueira (fogo em partícula à noite), tocas de lobo e de urso, marco do posto de pé e caído | fronteira | "Já aprovados e ligados" | `frontier.py` | já integrado |
+| E57 | Carroça A da vila e C dos mercadores, com carga e pose do condutor a pé | fronteira | "Já aprovados e ligados" | `things.cart_models` | já integrado |
+
+## 3. Sprites (76 PNG): só inventário
+
+São da frente de interface (coordenar com ela; não entram nos lotes de modelos).
+
+| # | Arquivo | Nome | Tamanho | Estado |
+| --- | --- | --- | --- | --- |
+| S1 | `sprites/06/01.png` | Leite | 120×120 | depende de outra frente (interface) |
+| S2 | `sprites/06/02.png` | Queijo | 120×120 | depende de outra frente (interface) |
+| S3 | `sprites/06/03.png` | Carroça | 120×120 | depende de outra frente (interface) |
+| S4 | `sprites/06/04.png` | Arreio | 120×120 | depende de outra frente (interface) |
+| S5 | `sprites/06/05.png` | Cristal | 120×120 | depende de outra frente (interface) |
+| S6 | `sprites/06/06.png` | Cogumelo luminoso | 120×120 | depende de outra frente (interface) |
+| S7 | `sprites/06/07.png` | Glândula | 120×120 | depende de outra frente (interface) |
+| S8 | `sprites/06/08.png` | Peixe cego | 120×120 | depende de outra frente (interface) |
+| S9 | `sprites/06/09.png` | Coração de pedra | 120×120 | depende de outra frente (interface) |
+| S10 | `sprites/06/10.png` | Relíquia | 120×120 | depende de outra frente (interface) |
+| S11 | `sprites/06/11.png` | Tábua | 120×120 | depende de outra frente (interface) |
+| S12 | `sprites/06/12.png` | Lampião | 120×120 | depende de outra frente (interface) |
+| S13 | `sprites/06/13.png` | Pedestal | 120×120 | depende de outra frente (interface) |
+| S14 | `sprites/06/14.png` | Lente | 120×120 | depende de outra frente (interface) |
+| S15 | `sprites/06/15.png` | Barra de prata | 120×120 | depende de outra frente (interface) |
+| S16 | `sprites/06/16.png` | Barra de ouro | 120×120 | depende de outra frente (interface) |
+| S17 | `sprites/06/17.png` | Sino de prata | 120×120 | depende de outra frente (interface) |
+| S18 | `sprites/06/18.png` | Joia | 120×120 | depende de outra frente (interface) |
+| S19 | `sprites/06/19.png` | Almofariz | 120×120 | depende de outra frente (interface) |
+| S20 | `sprites/06/20.png` | Frasco vazio | 120×120 | depende de outra frente (interface) |
+| S21 | `sprites/06/21.png` | Bancada | 120×120 | depende de outra frente (interface) |
+| S22 | `sprites/06/22.png` | Cura | 120×120 | depende de outra frente (interface) |
+| S23 | `sprites/06/23.png` | Febre | 120×120 | depende de outra frente (interface) |
+| S24 | `sprites/06/24.png` | Visão | 120×120 | depende de outra frente (interface) |
+| S25 | `sprites/06/25.png` | Óleo | 120×120 | depende de outra frente (interface) |
+| S26 | `sprites/06/26.png` | Vigor | 120×120 | depende de outra frente (interface) |
+| S27 | `sprites/06/27.png` | Pele de pedra | 120×120 | depende de outra frente (interface) |
+| S28 | `sprites/06/28.png` | Adubo | 120×120 | depende de outra frente (interface) |
+| S29 | `sprites/06/29.png` | Febre | 48×48 | depende de outra frente (interface) |
+| S30 | `sprites/06/30.png` | Em viagem | 48×48 | depende de outra frente (interface) |
+| S31 | `sprites/06/31.png` | Veterano | 48×48 | depende de outra frente (interface) |
+| S32 | `sprites/06/32.png` | Cicatriz | 48×48 | depende de outra frente (interface) |
+| S33 | `sprites/06/33.png` | Liberto | 48×48 | depende de outra frente (interface) |
+| S34 | `sprites/06/34.png` | Enlutado | 48×48 | depende de outra frente (interface) |
+| S35 | `sprites/06/35.png` | Curado | 48×48 | depende de outra frente (interface) |
+| S36 | `sprites/06/36.png` | Calejado de fome | 48×48 | depende de outra frente (interface) |
+| S37 | `sprites/06/37.png` | Mestre | 48×48 | depende de outra frente (interface) |
+| S38 | `sprites/06/38.png` | Viajado | 48×48 | depende de outra frente (interface) |
+| S39 | `sprites/06/39.png` | Pai ou mãe de família | 48×48 | depende de outra frente (interface) |
+| S40 | `sprites/06/40.png` | Fundador | 48×48 | depende de outra frente (interface) |
+| S41 | `sprites/06/41.png` | Lenhador de mão cheia | 48×48 | depende de outra frente (interface) |
+| S42 | `sprites/06/42.png` | Toupeira da vila | 48×48 | depende de outra frente (interface) |
+| S43 | `sprites/06/43.png` | Mãos de construtor | 48×48 | depende de outra frente (interface) |
+| S44 | `sprites/06/44.png` | Artesão dedicado | 48×48 | depende de outra frente (interface) |
+| S45 | `sprites/06/45.png` | Mão verde | 48×48 | depende de outra frente (interface) |
+| S46 | `sprites/06/46.png` | Catador de frutinhas | 48×48 | depende de outra frente (interface) |
+| S47 | `sprites/06/47.png` | Pescador de histórias | 48×48 | depende de outra frente (interface) |
+| S48 | `sprites/06/48.png` | Terror dos orcs | 48×48 | depende de outra frente (interface) |
+| S49 | `sprites/06/49.png` | Anjo da guarda | 48×48 | depende de outra frente (interface) |
+| S50 | `sprites/09/01.png` | Espada de madeira | 120×120 | depende de outra frente (interface) |
+| S51 | `sprites/09/02.png` | Arado | 120×120 | depende de outra frente (interface) |
+| S52 | `sprites/09/03.png` | Lança da milícia | 120×120 | depende de outra frente (interface) |
+| S53 | `sprites/09/04.png` | Suporte de armas | 120×120 | depende de outra frente (interface) |
+| S54 | `sprites/09/05.png` | Pele | 120×120 | depende de outra frente (interface) |
+| S55 | `sprites/09/06.png` | Couro | 120×120 | depende de outra frente (interface) |
+| S56 | `sprites/09/07.png` | Faca de curtume | 120×120 | depende de outra frente (interface) |
+| S57 | `sprites/09/08.png` | Besta | 120×120 | depende de outra frente (interface) |
+| S58 | `sprites/09/09.png` | Esquadro | 120×120 | depende de outra frente (interface) |
+| S59 | `sprites/09/10.png` | Cofre | 120×120 | depende de outra frente (interface) |
+| S60 | `sprites/09/11.png` | Banca de mercado | 120×120 | depende de outra frente (interface) |
+| S61 | `sprites/09/12.png` | Boneco de treino | 120×120 | depende de outra frente (interface) |
+| S62 | `sprites/09/13.png` | Bancada de aprendiz | 120×120 | depende de outra frente (interface) |
+| S63 | `sprites/09/14.png` | Poste de luz | 120×120 | depende de outra frente (interface) |
+| S64 | `sprites/09/15.png` | Tear | 120×120 | depende de outra frente (interface) |
+| S65 | `sprites/09/16.png` | Bancada de pedreiro | 120×120 | depende de outra frente (interface) |
+| S66 | `sprites/09/17.png` | Tapete | 120×120 | depende de outra frente (interface) |
+| S67 | `sprites/09/18.png` | Vaso | 120×120 | depende de outra frente (interface) |
+| S68 | `sprites/09/19.png` | Luminária | 120×120 | depende de outra frente (interface) |
+| S69 | `sprites/09/20.png` | Bandeira de tecido | 120×120 | depende de outra frente (interface) |
+| S70 | `sprites/09/21.png` | Forno | 120×120 | depende de outra frente (interface) |
+| S71 | `sprites/09/22.png` | Moinho | 120×120 | depende de outra frente (interface) |
+| S72 | `sprites/09/23.png` | Forja | 120×120 | depende de outra frente (interface) |
+| S73 | `sprites/09/24.png` | Bigorna | 120×120 | depende de outra frente (interface) |
+| S74 | `sprites/09/25.png` | Forno de cerâmica | 120×120 | depende de outra frente (interface) |
+| S75 | `sprites/09/26.png` | Fundição | 120×120 | depende de outra frente (interface) |
+| S76 | `sprites/09/27.png` | Bancada de trabalho | 120×120 | depende de outra frente (interface) |
+
+## 4. Divisão em lotes (na ordem em que o jogador vê as coisas)
+
+Cada lote é independente dos outros (gerador próprio, sem mexer em regra de jogo) e é validado em Unity com capturas de repouso e uso.
+
+| Lote | O quê | Peças | Observação |
+| --- | --- | --- | --- |
+| **A** | Lavoura (terra A em três umidades, sete culturas × quatro fases), lança da milícia com a estocada, suporte de armas com as lanças guardadas, poço | 34 VOX + 2 movimentos/estados (E1, E2) | Ocupação do poço (2 × 2) e do suporte (2,7 blocos) contra 1 bloco: dúvida para o Felipe |
+| **B** | Vegetação: árvores nos portes, mudas e plantas menores, trilha pisada A/B | 0 VOX (E32, E33, E4) | Geradores `preview_lote8.py`, `preview_portes8.py`, `preview_pinheiro_v2.py`; árvores aparecem no primeiro minuto |
+| **C** | Móveis da casa: camas, cadeiras, mesas, mesas laterais, baú, caixote, cofre, lampião, tapetes, vasos de flores | 22 VOX | Tapetes que se juntam e as partes móveis (tampas do baú e do cofre) |
+| **D** | Oficinas em repouso e em uso, mó lateral, tecido do tear pela produção | 10 VOX + E34, E35, E36 | Conferir a ocupação da fundição (27 de fundo) e do tear (21 de largura) |
+| **E** | Construção: folhas, batentes, janelas 1 × 1 e 2 × 2 abertas e fechadas, portão e cerca | 72 VOX | Portas 2/3/4 ficam para a frente de construção (8 VOX) |
+| **F** | Praça e vila: estátuas, barracas, vasos pintados, postes, estandartes, colmeia, troféu, fogueira A, chafarizes, retirada do santuário | 17 VOX + E40, E43, E44 | Chafariz 5 × 5 pede decisão de ocupação |
+| **G** | Fauna selvagem: cervos, coelhos, lobos, ursos, ártico, peixes, filhotes, lobo de guarda, portes do lote 14 | 0 VOX (E46, E50, E51) | — |
+| **H** | Orcs e defesa: saque, batedores, rastros, posto tomado, ruínas queimadas, orcs por função, vizinhos, resgate e estandarte, avisos da carroça, carroças estacionadas e mochila | 0 VOX (E7–E12, E27–E29, E47) | — |
+| **I** | Cavernas e alquimia: criaturas com os movimentos do lote 14, gruta, ruínas, relíquias, bancada, frascos, gesto de beber, lampião de cristal e peças do lote 4 | 0 VOX (E14–E24, E48) | — |
+| depende | Fauna de criação (25 VOX), arado/boi/canga/poses do gado, pasto rapado; portas 2/3/4 (8 VOX); ícones (76 PNG); clãs orcs | 33 VOX + 76 PNG | Com as frentes de mecânica de animais, construção, interface e orcs |
