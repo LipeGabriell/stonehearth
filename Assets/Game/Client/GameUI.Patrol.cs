@@ -37,7 +37,7 @@ namespace Hearth.Client
             foreach (var e in people)
             {
                 var v = Em.GetComponentData<Villager>(e);
-                if (v.PatrolGroup == group && Professions.Fights(v.Profession))
+                if (v.PatrolGroup == group && Patrols.Eligible(Em, e)) // EXTRA-2: o miliciano convocado também
                     _duty[e] = v.AlwaysDuty ? 2 : v.NightDuty ? 1 : 0;
             }
             foreach (int duty in _duty.Values) { _shift = duty; break; }
@@ -156,7 +156,7 @@ namespace Hearth.Client
             foreach (var e in people)
             {
                 var v = Em.GetComponentData<Villager>(e);
-                if (!Professions.Fights(v.Profession) || v.IsTrader || v.Retired) continue;
+                if (!Patrols.Eligible(Em, e)) continue; // EXTRA-2: lutador de ofício ou miliciano convocado
                 bool assigned = _duty.TryGetValue(e,out int duty);
                 if (!assigned && v.PatrolGroup != 0 && v.PatrolGroup != _group) continue;
                 var tile = assigned ? Cozy.Column() : Cozy.Row(5);
@@ -171,6 +171,7 @@ namespace Hearth.Client
                 face.pickingMode = PickingMode.Ignore;
                 tile.Add(face);
                 tile.Add(Cozy.Txt(v.Name.ToString(),12,assigned ? ink : Cozy.Creme));
+                if (!Professions.Fights(v.Profession)) tile.Add(Cozy.Txt("Milícia",10,assigned ? ink : Cozy.Mel)); // EXTRA-2
                 if (assigned)
                 {
                     day |= duty != 1;

@@ -2,19 +2,17 @@
 
 O jogador marca pontos no mapa ou no mundo, e o grupo que ele manda passa por eles em ordem, em vez de seguir só a rota que o jogo escolhe. Serve para contornar um trecho de emboscada, escolher o vau, levar a expedição por onde ele quer conhecer, ou fazer a carroça usar a estrada que ele construiu.
 
-Origem: comentário do Felipe no mockup de 20/12 ("talvez inclusive poder selecionar o caminho? tu coloca como se fosse a patrulha…"); prancha `Caminho-B` publicada e ainda sem reação (LACUNAS I-035 e F-007). **Spec para ler e aprovar: nada disto está implementado.**
+Origem: comentário do Felipe no mockup de 20/12 ("talvez inclusive poder selecionar o caminho? tu coloca como se fosse a patrulha…"); prancha `Caminho-B` (LACUNAS I-035 e F-007). **Aprovada pelo Felipe em 22/12 e implementada** (o que diverge está no fim, em "Como ficou").
 
-## Para o Felipe decidir
+## Decidido em 22/12
 
-A spec segue a primeira opção de cada pergunta.
-
-1. **Quem pode receber um caminho por pontos?** (a) Todo grupo da vila mandado pelo jogador: carroça, expedição, ataque ao acampamento, reforço e retomada do posto, ajuda na emboscada, socorro a vizinho, emissário. (b) Só a carroça, como na prancha `Caminho-B`.
-2. **Na linha fixa da carroça (posto, vila vizinha, imposto), o caminho fica guardado?** (a) Sim: "Guardar caminho" vale para todas as viagens da linha até o jogador apagar. (b) Não: vale só para a próxima viagem.
-3. **Por onde o grupo volta?** (a) Pelos mesmos pontos, na ordem inversa. (b) Pela rota que o jogo escolhe.
-4. **O jogador pode mudar os pontos de um grupo que já está na estrada?** (a) Sim: a nova rota sai do último da fila. (b) Não: só antes de partir.
-5. **Um ponto que não se alcança:** (a) o grupo não parte; o cartão mostra o trecho que falha e o motivo, com o botão "Usar o caminho livre". (b) O grupo parte e pula o ponto, como a patrulha orc pula o dela depois de 60 s.
-6. **Patrulha da milícia:** (a) a milícia convocada pode entrar na ronda que já existe (pontos dentro da área da vila). (b) Também uma ronda longe da vila, em laço pela estrada. Isso é maior e pediria outra spec.
-7. **Tela:** (a) a prancha `Caminho-B` vale como modelo, com os componentes do guia. (b) Fazer uma rodada nova de 2 ou 3 versões antes.
+1. **Quem usa:** todo grupo da vila mandado pelo jogador: carroça, expedição, grupo de ataque, reforço, retomada, ajuda, emissário e enviado, ronda. Orcs e vizinhos nunca.
+2. **Linha fixa da carroça:** o caminho fica guardado na linha.
+3. **Volta:** pelos mesmos pontos, ao contrário.
+4. **Mudar na estrada:** pode; a rota é planejada de novo a partir de onde o grupo está.
+5. **Ponto inalcançável:** o grupo não parte e a tela oferece "Usar o caminho livre", com o motivo visível (qual trecho e por quê).
+6. **Milícia:** a milícia convocada entra na ronda de hoje. A ronda longe da vila não entra.
+7. **Tela:** a prancha `Caminho-B`, adaptada ao guia novo (`GUIA-INTERFACE-ASTRA.md`, `INTERFACE-controle.md`), sem nova votação; ficha lateral dos trechos com o total e a diferença para a rota livre, sem texto descritivo.
 
 ## O que existe hoje
 

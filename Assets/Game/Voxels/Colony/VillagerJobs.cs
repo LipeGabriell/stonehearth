@@ -71,7 +71,7 @@ namespace Hearth.Village
             bool hungry = needs.Food < VillagerRules.EatBelow(em, v) || (VillagerRules.MealTime(_time.Hour) && needs.Food < VillagerRules.MealBelow);
             // An early riser also goes to bed early, from the evening.
             bool evening = villager.Trait == Trait.EarlyRiser && _time.Hour >= WorldTime.NightStarts - 2f;
-            bool hasRoute = Patrols.Next(em, villager, out int3 patrolPoint);
+            bool hasRoute = Patrols.Next(em, v, villager, out int3 patrolPoint); // EXTRA-2: o miliciano convocado também
             bool onDuty = hasRoute && Patrols.OnShift(villager,_time.IsNight);
             bool sleepy = (needs.Energy < VillagerRules.SleepBelow(em, v) ||
                 ((hasRoute ? !onDuty : _time.IsNight || evening) && needs.Energy < 0.9f)) && !Alchemy.Wakeful(em, v); // H4-2: o vigor tira o sono
@@ -1338,7 +1338,7 @@ namespace Hearth.Village
                 var task = em.GetComponentData<VillagerTask>(person);
                 if (!alarm)
                 {
-                    bool onDuty = Patrols.OnShift(who,_time.IsNight) && Patrols.Next(em,who,out _);
+                    bool onDuty = Patrols.OnShift(who,_time.IsNight) && Patrols.Next(em,person,who,out _);
                     if (task.Kind == TaskKind.Patrol ? onDuty : !onDuty) continue;
                     if (task.Kind == TaskKind.Sleep && em.GetComponentData<VillagerNeeds>(person).Energy <= 0.5f) continue;
                     if (task.Kind == TaskKind.Equip || Carried(person).Count > 0) continue;
@@ -1394,7 +1394,7 @@ namespace Hearth.Village
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             int3 rally = Defense.RallyPoint(em, HomeOf(v)); // H2-4: o de um posto é o marco
             if (_defense.Stance != Stance.Retreat && Patrols.OnShift(villager,_time.IsNight) &&
-                Patrols.Next(em,villager,out var assignedPoint)) rally = assignedPoint;
+                Patrols.Next(em,v,villager,out var assignedPoint)) rally = assignedPoint;
             float health = em.GetComponentData<VillagerNeeds>(v).Health;
             float retreatBelow = 0.25f + (1f - math.saturate(Lives.FightCourage(em, v, villager) / 100f)) * 0.25f; // H3-4: marks, friends
             byte policy = Patrols.OnShift(villager, _time.IsNight) ? Patrols.Assigned(em,villager).Policy : (byte)0;
@@ -2465,7 +2465,7 @@ namespace Hearth.Village
             bool early = em.GetComponentData<Villager>(v).Trait == Trait.EarlyRiser
                 && _time.Hour >= WorldTime.NightEnds - 1.5f && _time.Hour < 12f && needs.Energy > 0.5f;
             var sleeper = em.GetComponentData<Villager>(v);
-            bool assigned = Patrols.Next(em,sleeper,out _);
+            bool assigned = Patrols.Next(em,v,sleeper,out _);
             bool rested = needs.Energy >= 0.99f || (assigned
                 ? Patrols.OnShift(sleeper,_time.IsNight) && needs.Energy > 0.5f
                 : (!_time.IsNight && needs.Energy > 0.65f) || early);

@@ -31,43 +31,168 @@ namespace Hearth.Village
         /// <summary>De carroça: milissegundos do passo mais rápido do mundo (a estimativa da busca).</summary>
         public int CartStepMs;
         public NativeList<int3> Route;
-        /// <summary>Found (1/0), reason, cells expanded, the nearest cell reached (x, y, z), legs, coarse cells.</summary>
+        /// <summary>Found (1/0), reason, cells expanded, the nearest cell reached (x, y, z), legs, coarse cells,
+        /// and (EXTRA-2) the stretch that failed (its number + 1; 0: none) and the logs the route's new
+        /// ladders take (counted here, off the main thread: read there it held the frame for long routes).</summary>
         public NativeArray<int> Result;
+        /// <summary>EXTRA-2: os pontos de passagem, em ordem (vazio: a rota livre, como sempre). O job procura
+        /// chão de pé perto de cada um (RouteRules.SnapReach) e escreve de volta a célula achada.</summary>
+        public NativeArray<int3> Via;
+        /// <summary>EXTRA-2: um por trecho (Via.Length + 1, ou vazio): onde ele acaba na rota e, com
+        /// <see cref="Stats"/>, o que tem (comprimento, tempo, chão, escada, o que falta).</summary>
+        public NativeArray<RouteStretch> Stretches;
+        /// <summary>EXTRA-2: a ficha do caminho pede os números de cada trecho e todos os trechos, mesmo
+        /// depois de um que falha (o grupo que parte não pede: para no primeiro que falha).</summary>
+        [MarshalAs(UnmanagedType.U1)] public bool Stats;
 
-        public const int Found = 0, Reason = 1, Expanded = 2, NearestX = 3, NearestY = 4, NearestZ = 5, Legs = 6, Coarse = 7, Size = 8;
+        public const int Found = 0, Reason = 1, Expanded = 2, NearestX = 3, NearestY = 4, NearestZ = 5, Legs = 6, Coarse = 7, FailedStretch = 8, Logs = 9, Size = 10;
+        /// <summary>EXTRA-2: o motivo de um ponto sem chão de pé a até RouteRules.SnapReach.</summary>
+        public const int NoGround = 1 << 12;
 
         public void Execute()
+        {
+            Run();
+            if (Result[Found] == 0 || !Ladders || Climb || Cart) return;
+            // As toras das escadas novas da rota inteira (TravelRules.LogsFor por escada, como TravelSystem.LadderBlocks).
+            CartSurface surface = Surface;
+            int logs = 0;
+            for (int i = 0; i + 1 < Route.Length; i++)
+            {
+                int n = surface.LadderBlocks(Route[i], Route[i + 1]);
+                if (n > 0) logs += TravelRules.LogsFor(n);
+            }
+            Result[Logs] = logs;
+        }
+
+        void Run()
         {
             for (int i = 0; i < Size; i++) Result[i] = 0;
             Route.Clear();
             CartSurface surface = Surface;
             using var leg = new NativeList<int3>(512, Allocator.Temp);
-            float straight = math.distance((float2)From.xz, (float2)To.xz);
+            if (Via.Length == 0)
+            {
+                // A rota livre, como sempre (o mesmo resultado, célula por célula).
+                bool found = Plan(ref surface, From, To, leg, Route, out int legs, out int coarse);
+                Result[Found] = found ? 1 : 0;
+                Result[Legs] = legs;
+                if (coarse > 0) Result[Coarse] = coarse;
+                if (Stretches.Length > 0)
+                {
+                    RouteStretch s = Stretch(ref surface, Route, 0, found, From, To);
+                    s.End = found ? Route.Length - 1 : -1;
+                    Stretches[0] = s;
+                }
+                return;
+            }
+            // EXTRA-2: trecho por trecho, da saída ao ponto 1, do 1 ao 2, até o destino, emendados numa rota só.
+            using var part = new NativeList<int3>(1024, Allocator.Temp);
+            int3 here = From;
+            int failed = 0, allLegs = 0;
+            for (int k = 0; k <= Via.Length; k++)
+            {
+                int3 target = To;
+                if (k < Via.Length)
+                {
+                    target = Snap(ref surface, Via[k]);
+                    if (target.y != CartSurface.Blocked) Via[k] = target;
+                }
+                bool ok;
+                int legs = 0;
+                if (target.y == CartSurface.Blocked)
+                {
+                    ok = false;
+                    Result[Reason] = NoGround;
+                    Result[NearestX] = here.x;
+                    Result[NearestY] = here.y;
+                    Result[NearestZ] = here.z;
+                    target = Via[k];
+                    part.Clear();
+                }
+                else ok = Plan(ref surface, here, target, leg, part, out legs, out _);
+                allLegs += legs;
+                int start = math.max(0, Route.Length - 1);
+                if (ok)
+                {
+                    for (int i = Route.Length == 0 ? 0 : 1; i < part.Length; i++) Route.Add(part[i]);
+                }
+                else if (failed == 0) failed = k + 1;
+                if (k < Stretches.Length)
+                {
+                    RouteStretch s = Stats ? Stretch(ref surface, Route, start, ok, here, target) : default;
+                    s.Found = (byte)(ok ? 1 : 0);
+                    s.End = ok ? Route.Length - 1 : -1;
+                    if (!ok)
+                    {
+                        s.Reason = Result[Reason];
+                        s.Nearest = new int3(Result[NearestX], Result[NearestY], Result[NearestZ]);
+                        if (Cart && s.Reason != NoGround) s.Gap = Gap(ref surface, s.Nearest, target);
+                    }
+                    Stretches[k] = s;
+                }
+                if (!ok && !Stats) break;
+                if (!ok)
+                {
+                    // Para a ficha: os trechos seguintes ainda são medidos, do ponto em diante (a rota não vale).
+                    if (Route.Length == 0 || !Route[Route.Length - 1].Equals(target)) { Route.Clear(); Route.Add(target); }
+                }
+                here = target;
+            }
+            if (failed > 0)
+            {
+                if (!Stats) Route.Clear();
+                Result[Found] = 0;
+                Result[FailedStretch] = failed;
+                // A razão e o ponto mais perto ficam os do trecho que falhou (a CartBarrier fica nele).
+                if (failed - 1 < Stretches.Length && Stats)
+                {
+                    RouteStretch f = Stretches[failed - 1];
+                    Result[Reason] = f.Reason;
+                    Result[NearestX] = f.Nearest.x;
+                    Result[NearestY] = f.Nearest.y;
+                    Result[NearestZ] = f.Nearest.z;
+                }
+                if (Stats) Route.Clear();
+            }
+            else Result[Found] = 1;
+            Result[Legs] = allLegs;
+        }
+
+        /// <summary>
+        /// A rota de um ponto a outro, como sempre: até DirectBlocks uma busca só; mais longe, em dois
+        /// níveis. Em <paramref name="into"/> (apagada antes). Falso quando não há.
+        /// </summary>
+        bool Plan(ref CartSurface surface, int3 from, int3 to, NativeList<int3> leg, NativeList<int3> into, out int legs, out int coarse)
+        {
+            into.Clear();
+            legs = 0;
+            coarse = 0;
+            float straight = math.distance((float2)from.xz, (float2)to.xz);
             if (straight <= TravelRules.DirectBlocks)
             {
-                bool direct = Leg(ref surface, From, To, leg);
-                if (direct) Route.AddRange(leg.AsArray());
-                Result[Found] = direct ? 1 : 0;
-                Result[Legs] = 1;
-                return;
+                bool direct = Leg(ref surface, from, to, leg);
+                if (direct) into.AddRange(leg.AsArray());
+                legs = 1;
+                Result[Legs] = legs;
+                return direct;
             }
             using var cells = new NativeList<int2>(256, Allocator.Temp);
             using var heights = new NativeHashMap<int2, int>(4096, Allocator.Temp);
-            if (!CoarseRoute(ref surface, heights, cells))
+            if (!CoarseRoute(ref surface, from, to, heights, cells))
             {
                 // No coarse way (no usable map, or none at all): one search, as before.
-                bool direct = Leg(ref surface, From, To, leg);
-                if (direct) Route.AddRange(leg.AsArray());
-                Result[Found] = direct ? 1 : 0;
-                Result[Legs] = 1;
-                return;
+                bool direct = Leg(ref surface, from, to, leg);
+                if (direct) into.AddRange(leg.AsArray());
+                legs = 1;
+                Result[Legs] = legs;
+                return direct;
             }
-            Result[Coarse] = cells.Length;
+            coarse = cells.Length;
             int step = math.max(2, TravelRules.SegmentBlocks / WorldMap.CellSize);
-            int3 here = From;
-            Route.Add(From);
-            int at = 0, legs = 0;
-            while (!here.Equals(To))
+            int3 here = from;
+            into.Add(from);
+            int at = 0;
+            while (!here.Equals(to))
             {
                 int aim = math.min(at + step, cells.Length - 1);
                 bool done = false;
@@ -77,10 +202,10 @@ namespace Hearth.Village
                     int off = (k + 1) / 2 * ((k & 1) == 0 ? 1 : -1);
                     int c = aim + off;
                     if (c <= at || c >= cells.Length) continue;
-                    int3 target = c == cells.Length - 1 ? To : Spot(ref surface, heights, cells[c]);
+                    int3 target = c == cells.Length - 1 ? to : Spot(ref surface, heights, cells[c]);
                     if (target.y == CartSurface.Blocked) continue;
                     if (!Leg(ref surface, here, target, leg)) continue;
-                    for (int i = 1; i < leg.Length; i++) Route.Add(leg[i]);
+                    for (int i = 1; i < leg.Length; i++) into.Add(leg[i]);
                     here = target;
                     at = c;
                     legs++;
@@ -89,13 +214,100 @@ namespace Hearth.Village
                 if (!done)
                 {
                     Result[Legs] = legs;
-                    Result[Found] = 0;
-                    Route.Clear();
-                    return;
+                    into.Clear();
+                    return false;
                 }
             }
             Result[Legs] = legs;
-            Result[Found] = 1;
+            return true;
+        }
+
+        /// <summary>EXTRA-2: chão de pé num ponto, ou o mais perto dele a até RouteRules.SnapReach (anel a
+        /// anel; em cada coluna, a altura mais perto da do ponto, até RouteRules.SnapHeight acima ou abaixo).
+        /// Blocked quando não há (água funda, penhasco, rocha).</summary>
+        static int3 Snap(ref CartSurface surface, int3 at)
+        {
+            if (surface.StandableOnFoot(at)) return at;
+            for (int r = 0; r <= RouteRules.SnapReach; r++)
+            for (int dz = -r; dz <= r; dz++)
+            for (int dx = -r; dx <= r; dx++)
+            {
+                if (math.max(math.abs(dx), math.abs(dz)) != r) continue;
+                for (int d = 0; d <= RouteRules.SnapHeight; d++)
+                for (int s = 0; s < 2; s++)
+                {
+                    if (d == 0 && s == 1) continue;
+                    int3 c = new int3(at.x + dx, at.y + (s == 0 ? -d : d), at.z + dz);
+                    if (surface.StandableOnFoot(c)) return c;
+                }
+            }
+            return new int3(at.x, CartSurface.Blocked, at.z);
+        }
+
+        /// <summary>EXTRA-2: os números de um trecho da rota (de start ao fim dela): blocos, segundos de
+        /// carroça, passos em estrada, trilha e campo, vaus, degraus a abrir e a escada (blocos e toras).</summary>
+        RouteStretch Stretch(ref CartSurface surface, NativeList<int3> route, int start, bool found, int3 from, int3 to)
+        {
+            var s = new RouteStretch { Found = (byte)(found ? 1 : 0), From = from, To = to };
+            if (!found) return s;
+            int last = route.Length - 1;
+            for (int i = math.max(0, start); i < last; i++)
+            {
+                int3 a = route[i], b = route[i + 1];
+                float length = Travel.StepLength(route[math.max(i - 1, 0)], a, b, route[math.min(i + 2, last)]);
+                s.Blocks += length;
+                ushort floor = surface.BlockOf(b - new int3(0, 1, 0));
+                if (CartRules.IsRoad(floor)) s.Road++;
+                else if (floor == BlockIds.Trail) s.Trail++;
+                else s.Field++;
+                if (Cart)
+                {
+                    int kind = surface.CartStep(a, b);
+                    if (kind == CartSurface.CartOpen) s.Opens++;
+                    if (kind == CartSurface.CartFord) s.Fords++;
+                    if (kind == CartSurface.CartNone) kind = CartSurface.CartLevel;
+                    s.Seconds += length * surface.CartSeconds(a, b, kind);
+                }
+                else
+                {
+                    if (surface.Wet(b)) s.Fords++;
+                    int n = surface.LadderBlocks(a, b);
+                    if (n > 0)
+                    {
+                        s.Ladder += n;
+                        s.Logs += TravelRules.LogsFor(n);
+                    }
+                }
+            }
+            if (!Cart) s.Seconds = s.Blocks / VillagerRules.WalkSpeed;
+            return s;
+        }
+
+        /// <summary>EXTRA-2: um trecho de carroça barrado por água funda: o vão de água a cruzar a partir
+        /// do ponto mais perto, para o lado do fim do trecho (0: não é água, falta rampa).</summary>
+        static int Gap(ref CartSurface surface, int3 nearest, int3 to)
+        {
+            int best = 0;
+            for (int d = 0; d < 4; d++)
+            {
+                int2 dir = d == 0 ? new int2(1, 0) : d == 1 ? new int2(-1, 0) : d == 2 ? new int2(0, 1) : new int2(0, -1);
+                if (math.dot((float2)dir, (float2)(to.xz - nearest.xz)) < 0f) continue;
+                int n = 0;
+                for (int k = 1; k <= CartRules.BridgeSpan + 8; k++)
+                {
+                    int3 at = new int3(nearest.x + dir.x * k, nearest.y, nearest.z + dir.y * k);
+                    bool deep = false;
+                    for (int dy = -2; dy <= 1 && !deep; dy++)
+                    {
+                        int3 feet = at + new int3(0, dy, 0);
+                        deep = surface.Wet(feet) && surface.Wet(feet + new int3(0, 1, 0));
+                    }
+                    if (!deep) break;
+                    n++;
+                }
+                best = math.max(best, n);
+            }
+            return best;
         }
 
         /// <summary>One search between two spots: no new ladder first; then ladders, if they build.</summary>
@@ -174,13 +386,13 @@ namespace Hearth.Village
 
         /// <summary>The coarse route: map cells from From's to To's, 4 ways, cheapest by walking,
         /// climbing and walls (a rise between neighbouring cells past CoarseWall).</summary>
-        bool CoarseRoute(ref CartSurface surface, NativeHashMap<int2, int> heights, NativeList<int2> cells)
+        bool CoarseRoute(ref CartSurface surface, int3 from, int3 to, NativeHashMap<int2, int> heights, NativeList<int2> cells)
         {
             int2 size = surface.Map.Size;
             if (math.any(size <= 0)) return false;
-            int2 start = math.clamp(WorldMap.CellOf(From.xz), 0, size - 1), end = math.clamp(WorldMap.CellOf(To.xz), 0, size - 1);
-            heights.TryAdd(start, From.y);
-            heights.TryAdd(end, To.y);
+            int2 start = math.clamp(WorldMap.CellOf(from.xz), 0, size - 1), end = math.clamp(WorldMap.CellOf(to.xz), 0, size - 1);
+            heights.TryAdd(start, from.y);
+            heights.TryAdd(end, to.y);
             var cost = new NativeHashMap<int2, int>(4096, Allocator.Temp);
             var previous = new NativeHashMap<int2, int2>(4096, Allocator.Temp);
             bool found = Search(ref surface, heights, cells, start, end, size, cost, previous);

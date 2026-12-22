@@ -308,6 +308,8 @@ namespace Hearth.Village
             public List<Settlements.SettlementSave> settlements = new List<Settlements.SettlementSave>();
             /// <summary>Groups travelling on the road (BASE-2): route, progress, members, meetings.</summary>
             public List<Travel.GroupSave> travel = new List<Travel.GroupSave>();
+            /// <summary>EXTRA-2: os caminhos guardados nas linhas de carroça e os pontos da volta de quem chegou por eles.</summary>
+            public Routes.RouteSave routes = new Routes.RouteSave();
             /// <summary>H2-2: as carroças, as obras de caminho marcadas fora da vila e a trilha pisada.</summary>
             public List<Carts.CartSave> carts = new List<Carts.CartSave>();
             public List<RoadWorks.WorkSave> roadWorks = new List<RoadWorks.WorkSave>();
@@ -458,6 +460,7 @@ namespace Hearth.Village
             dto.cities = Cities.Capture(em); // H3-1
             dto.postRaids = PostRaids.Capture(em, All(em, typeof(Raider)));
             dto.h26 = H26Save.Capture(em);
+            dto.routes = Routes.Capture(em); // EXTRA-2
             dto.diplomacy = DiplomacySave.Capture(em, All(em, typeof(Raider))); // H3-2
             dto.government3 = GovernmentSave.Capture(em); // H3-3
             using (var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState)))
@@ -1511,6 +1514,7 @@ namespace Hearth.Village
             Cities.Restore(em, dto.cities); // H3-1: depois dos postos e das obras
             RegionalDiscovery.Restore(em, colony, dto.regionalSites);
             Travel.Restore(em, dto.travel, raiders);
+            Routes.Restore(em, dto.routes); // EXTRA-2: depois das vilas, dos postos e dos moradores
             Ambushes.Restore(em, dto.ambush, raiders);
             VillageRecord.Restore(em, dto.record);
             OrcPatrols.Restore(em, dto.orcPatrol);

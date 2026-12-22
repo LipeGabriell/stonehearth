@@ -245,7 +245,7 @@ Tudo aqui é provisório e espera mockup ou o lote de interface do guia (`specs/
 | I-032 | Eventos | H4-7: aviso, linha e ficha do evento (`Evento-A`, com outra pessoa; os rótulos de fase e de colunas foram reprovados); previsão de 1 ou 3 dias; ícones dos gargalos de lava e de cinza. **(ramo ainda não integrado)** | M | lote de interface 2 | ramo H4-7: PENDENCIAS |
 | I-033 | Início | Barra de progresso ao criar o mundo e a planta do mundo no painel de desenvolvedor. | P | lote de interface 2 | README BASE-4; PENDENCIAS, BASE-4 |
 | I-034 | Ofícios | Os nomes dos cinco níveis nas telas: só o texto foi trocado. Falta cor ou moldura por qualidade. **(ramo ainda não integrado)** | P | lote de interface 2 | ramo ofícios: PENDENCIAS |
-| I-035 | Pranchas | "Caminho por pontos" e "Avisos" foram publicadas e esperam a reação do Felipe. | P | decisão do Felipe | PENDENCIAS, "Escolhidas em 20/12" |
+| I-035 | Pranchas | ~~"Caminho por pontos"~~ (feita em 22/12, EXTRA-2) e "Avisos" foram publicadas e esperam a reação do Felipe. | P | decisão do Felipe | PENDENCIAS, "Escolhidas em 20/12" |
 | I-036 | Ofícios | Regra para toda receita: o ingrediente que falta em vermelho e o parcial como "1/2". O ramo de ofícios fez isso só nos pedidos; falta nas receitas. | P | lote de interface 2 | PENDENCIAS, "Também escolhidas em 20/12"; ramo ofícios |
 
 ## 6. Arte e animações
@@ -313,7 +313,7 @@ Não há som livre no pacote, e nenhum som foi feito.
 | F-004 | H2-6 | Onde e como pendurar as fundas no suporte? | P | decisão do Felipe | ARTE-controle §5 |
 | F-005 | H2-5 | A faixa de aviso da seca no alto da tela (da prancha Tempo C) entra? | P | decisão do Felipe | PENDENCIAS, "Telas já escolhidas" |
 | F-006 | BASE-1 | O zoom máximo fica limitado ao raio da área desenhada, para o olho não ficar dentro da névoa? | P | decisão do Felipe | PENDENCIAS, Para olhar com calma; coordenador |
-| F-007 | Pranchas | A rota por pontos ("Caminho por pontos", mecânica nova pedida pelo Felipe) entra? Antes, ela precisa de spec. | M | decisão do Felipe | PENDENCIAS, "Escolhidas em 20/12"; coordenador |
+| F-007 | Pranchas | ~~A rota por pontos ("Caminho por pontos", mecânica nova pedida pelo Felipe) entra? Antes, ela precisa de spec.~~ **Fechada em 22/12**: spec EXTRA-2 aprovada e feita (tela `Caminho-B` na ficha do caminho). | M | decisão do Felipe | PENDENCIAS, "Escolhidas em 20/12"; coordenador; EXTRA-2 |
 | F-008 | Pets | A mecânica do animal de estimação vai ser revista, como ele pediu? Também precisa de spec. | M | decisão do Felipe | PENDENCIAS, "Pedido à parte"; coordenador |
 | F-009 | Ofícios | Que benefício próprio Especialista e Mestre têm fora da fabricação (militares e ofícios que não fabricam)? **(ramo ainda não integrado)** | M | decisão do Felipe | ramo ofícios: MECANICAS, "Pendente para o Felipe"; coordenador |
 | F-010 | Ofícios | O pedido reservado a um artesão que ficou indisponível de vez (morreu, trocou de ofício, foi embora) fica parado até a troca à mão, como hoje, ou volta a Automático? **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios: MECANICAS, Pedido; coordenador |

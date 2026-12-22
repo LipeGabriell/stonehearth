@@ -110,11 +110,25 @@ namespace Hearth.Village
             return em.HasBuffer<PatrolPoint>(colony) ? em.GetBuffer<PatrolPoint>(colony) : em.AddBuffer<PatrolPoint>(colony);
         }
 
+        /// <summary>Pode andar a ronda: lutador de ofício, ou (EXTRA-2) miliciano convocado.</summary>
+        public static bool Eligible(EntityManager em, Entity e)
+        {
+            if (!em.HasComponent<Villager>(e)) return false;
+            Villager who = em.GetComponentData<Villager>(e);
+            if (who.IsTrader || who.Retired) return false;
+            return Professions.Fights(who.Profession) || Militia.Mustered(em, e);
+        }
+
+        /// <summary>EXTRA-2: miliciano (não lutador de ofício) posto na ronda.</summary>
+        public static bool MilitiaOnPatrol(EntityManager em, Entity e) =>
+            em.HasComponent<Villager>(e) && em.GetComponentData<Villager>(e).PatrolGroup > 0 && !Professions.Fights(em.GetComponentData<Villager>(e).Profession);
+
         public static void Assign(EntityManager em, Entity e, int group, bool night, bool always = false)
         {
             if (!em.HasComponent<Villager>(e)) return;
             var who = em.GetComponentData<Villager>(e);
-            if (!Professions.Fights(who.Profession) || who.IsTrader || who.Retired) return;
+            if (group > 0 && !Eligible(em, e)) return;
+            if (who.IsTrader || who.Retired) return;
             who.PatrolGroup = group;
             who.PatrolNext = 0;
             who.NightDuty = group > 0 && night;
@@ -159,10 +173,25 @@ namespace Hearth.Village
             return first;
         }
 
+        /// <summary>O próximo ponto da ronda de quem pode andá-la (o lutador de ofício; EXTRA-2: o miliciano
+        /// só enquanto convocado, e dispensado ele sai dela).</summary>
+        public static bool Next(EntityManager em, Entity v, in Villager who, out int3 point)
+        {
+            point = default;
+            if (who.PatrolGroup > 0 && !Professions.Fights(who.Profession) && Militia.Mustered(em, v)) return Points(em, who, out point);
+            return Next(em, who, out point);
+        }
+
         public static bool Next(EntityManager em, in Villager who, out int3 point)
         {
             point = default;
             if (who.PatrolGroup <= 0 || !Professions.Fights(who.Profession)) return false;
+            return Points(em, who, out point);
+        }
+
+        static bool Points(EntityManager em, in Villager who, out int3 point)
+        {
+            point = default;
             Entity colony = Colony.Ensure(em);
             if (!em.HasBuffer<PatrolPoint>(colony)) return false;
             var points = em.GetBuffer<PatrolPoint>(colony,true);

@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','tudo')]
     [string]$Grupo = 'construcao',
     [switch]$Listar
 )
@@ -21,6 +21,16 @@ $Cases = switch ($Grupo) {
         'GameSaveTests'
     }
     'tudo' { '' }
+    # EXTRA-2: a rodada curta da rota por pontos (o h2 e o desempenho inteiros as incluem).
+    'rota' {
+        'RouteTests'
+        'RoutePerformanceTests'
+        'VillagerTests.Assault_'
+        'VillagerTests.Patrols'
+        'VillagerTests.PatrolRoute'
+        'TravelTests'
+        'CartHallTests'
+    }
     # H4-6: só o que a lava, o vulcão, o dragão e o Mago tocam (a rodada curta; o h2 inteiro os inclui).
     'vulcao' {
         'WaterSimulationTests'
@@ -134,6 +144,8 @@ $Cases = switch ($Grupo) {
         'GovernmentTests'
         # H4-4: pântano corrompido (lama, passadiço, resina, mancha, marcos, Miasma, podridão, criaturas, bruxa, receitas, save).
         'SwampTests'
+        # EXTRA-2: rota por pontos (trechos, ponto inalcançável, linha guardada, volta, corte, mudar na estrada, save).
+        'RouteTests'
     }
     # Interface: a rodada curta do HUD B (estandartes, tecido, alertas) e do menu de Ofícios.
     'hud' {
@@ -157,6 +169,8 @@ $Cases = switch ($Grupo) {
         # Interface lote 1: HUD B e o menu de tecido (pranchas hud e oficios-menu).
         'GameDemoCapture.HudB'
         'GameDemoCapture.TradesMenu'
+        # EXTRA-2: a ficha do caminho (prancha Caminho-B).
+        'GameDemoCapture.RouteSheet'
     }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'
@@ -173,6 +187,8 @@ $Cases = switch ($Grupo) {
         'LavaPerformanceTests'
         # H4-4: o quadro do pântano (criaturas) e a mancha posta em dia nas áreas carregadas.
         'SwampPerformanceTests'
+        # EXTRA-2: planejar 8 trechos de 300 blocos não segura o quadro.
+        'RoutePerformanceTests'
     }
 }
 $Tests = $Cases | ForEach-Object { if ($_) { "Hearth.Voxels.Tests.$_" } else { "Hearth.Voxels.Tests" } }

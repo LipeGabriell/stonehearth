@@ -67,7 +67,10 @@ namespace Hearth.Village
             EntityManager.CompleteAllTrackedJobs();
             using var cells = new NativeList<int3>(1024, Allocator.TempJob);
             using var result = new NativeArray<int>(WalkPlanJob.Size, Allocator.TempJob);
-            new WalkPlanJob { Surface = Surface(), From = from, To = to, Cart = true, CartStepMs = CartStepMs(), Route = cells, Result = result }.Schedule().Complete();
+            using var none = new NativeArray<int3>(0, Allocator.TempJob);
+            using var stretches = new NativeArray<RouteStretch>(0, Allocator.TempJob);
+            new WalkPlanJob { Surface = Surface(), From = from, To = to, Cart = true, CartStepMs = CartStepMs(), Route = cells, Result = result,
+                Via = none, Stretches = stretches }.Schedule().Complete();
             if (result[WalkPlanJob.Found] == 0) return false;
             for (int i = 0; i < cells.Length; i++) route.Add(cells[i]);
             return true;
@@ -274,6 +277,7 @@ namespace Hearth.Village
             if (_pending.ContainsKey(g)) return;
             t.Replanning = true;
             int tail = Tail(g, t);
+            _cutAt = i + 1; // EXTRA-2: o degrau que não abre é o corte (lido já no Schedule)
             Schedule(g, route[tail].Cell, t.To, t.Faction, tail);
             if (PlanAtOnce) Finish(g, ref t, now);
         }

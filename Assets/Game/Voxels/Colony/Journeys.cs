@@ -232,6 +232,10 @@ namespace Hearth.Village
         }
 
         /// <summary>O destino: o centro da região 5 além da última conhecida no rumo (dentro do mundo).</summary>
+        /// <summary>EXTRA-2: o destino que a expedição de quem está ali teria nesse rumo (para a ficha do caminho).</summary>
+        public static int3 DestinationFor(EntityManager em, Entity v, int2 toward) =>
+            Destination(em, Colony.Ensure(em), em.GetComponentData<VillagerBody>(v).Feet, ref toward);
+
         static int3 Destination(EntityManager em, Entity colony, int3 at, ref int2 toward)
         {
             int2 here = Regions.Of(at.xz);

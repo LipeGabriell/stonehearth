@@ -304,6 +304,13 @@ namespace Hearth.Client
             VisualElement goTo = em.HasComponent<KnockedOut>(v) ? PriorityButton(v, "Priorizar socorro") : move;
             goTo.style.marginRight = 6;
             chips.Add(goTo);
+            // EXTRA-2: mudar o caminho do grupo da vila já na estrada.
+            if (Travel.InGroup(em, v, out Entity journey, out TravelGroup trip) && trip.Faction == TravelFaction.Village && !trip.Homeward
+                && trip.State != TravelState.Planning && em.GetBuffer<TravelStep>(journey).Length > 0)
+            {
+                int3 tail = em.GetBuffer<TravelStep>(journey)[TravelSystem.TailOf(em, journey)].Cell;
+                chips.Add(WayButton("grupo", trip.Destination.ToString(), tail, trip.To, em.HasComponent<TravelCart>(journey), null, group: journey));
+            }
             if (villager.Profession is Profession.Guard or Profession.Archer && Professions.Tool(villager.Profession, out Item plainWeapon))
             {
                 Professions.BetterWeapon(villager.Profession, int.MaxValue, out Item betterWeapon);

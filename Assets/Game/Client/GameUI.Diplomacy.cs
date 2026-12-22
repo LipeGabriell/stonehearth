@@ -111,7 +111,10 @@ namespace Hearth.Client
                 row.style.alignItems = Align.Center;
                 Button send = Cozy.Button(Envoys.ProposalName(p), () =>
                 {
-                    if (!Envoys.Send(Em, target, Carrier(), chosen, out string why) && ToolController.Instance != null) ToolController.Instance.Message = why + ".";
+                    string why = null;
+                    string key = "emissario:" + Em.GetComponentData<Town>(target).Name; // EXTRA-2: pelo caminho traçado, se houver
+                    if (!WithWay(key, () => Envoys.Send(Em, target, Carrier(), chosen, out why)) && ToolController.Instance != null) ToolController.Instance.Message = why + ".";
+                    else _wayDrafts.Remove(key);
                     RenderWindow();
                 }, Cozy.Sage, 11f);
                 send.SetEnabled(no == null && carrier != Entity.Null);
@@ -119,6 +122,9 @@ namespace Hearth.Client
                 row.Add(Cozy.Txt(no ?? ProposalEffect(p, d), 10f, no == null ? Cozy.Creme : Cozy.Telha));
                 deal.Add(row);
             }
+            // EXTRA-2: o caminho do emissário.
+            if (carrier != Entity.Null)
+                deal.Add(WayButton("emissario:" + t.Name, t.Name.ToString(), em.GetComponentData<VillagerBody>(carrier).Feet, Trade.TownGate(em, t), false, RenderWindow));
             // O presente vai por carroça.
             Item gift = GiftItem(t);
             foreach (int value in new[] { DiplomacyRules.MediationGift, 100 })
