@@ -182,6 +182,171 @@ namespace Hearth.Voxels.Tests
             }
         }
 
+        /// <summary>Desenha, a cada quadro antes de a imagem sair, o que não vem do mundo (as criaturas
+        /// postas à mão nas capturas).</summary>
+        sealed class Drawer : MonoBehaviour
+        {
+            public System.Action Draw;
+            void LateUpdate() => Draw?.Invoke();
+        }
+
+        /// <summary>Adendo H4: o Druida (traje A2, as quatro formas do Bosque A) e o Mago de fogo C2,
+        /// parados e com o cajado em estocada, ao lado de um aldeão comum; o dragão Rubro em terra e de
+        /// asas abertas (escala 1,55) ao lado de um aldeão; fadas, corujas, cervo-branco, os três
+        /// espíritos (1,32), abutre, escaravelho (aberto e enrolado), salamandras, o elemental B3 e o
+        /// grande guardião B8 (1,32), cada um com um aldeão para a escala.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator LoteH4()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            {
+                Entity colony = Colony.Ensure(em);
+                WorldTime noon = em.GetComponentData<WorldTime>(colony);
+                noon.Seconds = (noon.Day - 1) * WorldTime.DayLength + WorldTime.DayLength * 12.5 / 24.0;
+                em.SetComponentData(colony, noon);
+            }
+            int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            int3 o = banner + new int3(0, 10, 26);
+            for (int x = -6; x <= 66; x++)
+            for (int z = -6; z <= 40; z++)
+            {
+                VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, -1, z), BlockIds.Grass);
+                for (int y = 0; y <= 9; y++) VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, y, z), BlockIds.Air);
+            }
+            VoxelReader reader = default;
+            for (int i = 0; i < 900; i++)
+            {
+                yield return null;
+                reader = VoxelReader.Create(em);
+                if (reader.IsSolid(o + new int3(66, -1, 40)) && reader.Block(o + new int3(-6, 9, -6)) == BlockIds.Air) break;
+            }
+            Assert.IsTrue(reader.IsSolid(o + new int3(66, -1, 40)), "the floor is in place");
+            Vector3 At(float x, float y, float z) => new Vector3(o.x + x, o.y + y, o.z + z);
+
+            // Aldeões: um comum para a escala; o Druida e o Mago parados (cabelos e barbas diferentes)
+            // e trabalhando; as quatro formas do Druida; um aldeão ao lado de cada criatura.
+            var poses = new List<(Entity v, float3 at, float heading, bool working, bool moving)>();
+            Entity Spawn(string name, Profession job, int style, bool beard, float x, float z, float heading, bool working, bool moving = false)
+            {
+                Entity v = ColonySetup.SpawnVillager(em, name, o, job, (uint)(70 + poses.Count));
+                Villager who = em.GetComponentData<Villager>(v);
+                who.Face = Appearance.Make(1 + poses.Count % 3, 1 + poses.Count % 6, style, beard, 0);
+                em.SetComponentData(v, who);
+                poses.Add((v, o + new float3(x, 0f, z), heading, working, moving));
+                return v;
+            }
+            Spawn("Comum", Profession.Worker, 0, false, 0.5f, 2.5f, 0f, false);
+            Spawn("Druida", Profession.Druid, 0, false, 3f, 2.5f, 0f, false);
+            Spawn("DruidaBarba", Profession.Druid, 1, true, 5.5f, 2.5f, 0f, false);
+            Spawn("Mago", Profession.FireMage, 2, false, 8f, 2.5f, 0f, false);
+            Spawn("MagoBarba", Profession.FireMage, 4, true, 10.5f, 2.5f, 0f, false);
+            Spawn("DruidaTrabalha", Profession.Druid, 3, false, 14.5f, 2.5f, math.PI / 2f, true);
+            Spawn("MagoTrabalha", Profession.FireMage, 0, true, 14.5f, 6.5f, math.PI / 2f, true);
+            var forms = new[] { DruidForm.Wolf, DruidForm.Bear, DruidForm.Deer, DruidForm.Owl, DruidForm.Owl };
+            for (int k = 0; k < forms.Length; k++)
+            {
+                Entity d = Spawn($"Forma{k}", Profession.Druid, 0, false, 2.5f + k * 5f, 14.5f, 0f, false, k == 4);
+                em.AddComponentData(d, new Druid { Form = forms[k] });
+                if (k == 4) em.AddComponentData(d, new PathState { Active = true });
+            }
+            Spawn("EscalaForma", Profession.Worker, 0, false, -1.5f, 14.5f, 0f, false);
+            Spawn("EscalaDragao", Profession.Worker, 0, false, 32.5f, 2.5f, 0f, false);
+            Spawn("EscalaVoo", Profession.Worker, 0, false, 44.5f, 6.5f, 0f, false);
+            Spawn("EscalaFauna", Profession.Worker, 0, false, -1.5f, 28.5f, 0f, false);
+            Spawn("EscalaGrandes", Profession.Worker, 0, false, 30.5f, 28.5f, 0f, false);
+            Spawn("EscalaGuardiao", Profession.Worker, 0, false, 23.5f, 20.5f, 0f, false);
+            void Pose()
+            {
+                foreach (var p in poses)
+                {
+                    VillagerBody b = em.GetComponentData<VillagerBody>(p.v);
+                    b.Position = p.at; b.Heading = p.heading; b.Working = p.working; b.Sleeping = false;
+                    em.SetComponentData(p.v, b);
+                    em.SetComponentData(p.v, new VillagerTask { Kind = TaskKind.Wander, Timer = 9999f });
+                    if (p.moving) em.SetComponentData(p.v, new PathState { Active = true });
+                }
+            }
+
+            // As criaturas, desenhadas à mão a cada quadro.
+            var drawer = new GameObject("ArteH4").AddComponent<Drawer>();
+            drawer.Draw = () =>
+            {
+                float t = Time.time;
+                VolcanoRenderSystem.Dragon(new DragonData { Set = true, Position = At(30f, 0f, 12f), Heading = math.PI / 2f, State = DragonState.Sleeping }, t);
+                VolcanoRenderSystem.Dragon(new DragonData { Set = true, Position = At(54f, 2f, 14f), Heading = 0f, State = DragonState.Flying }, t);
+                for (int k = 0; k < 3; k++)
+                {
+                    Vector3 p = At(1.5f + k * 2f, 1.2f + (k % 2) * 0.4f, 25.5f);
+                    VoxArt.Draw("fauna/fairy_" + (char)('a' + k), Matrix4x4.TRS(p, Quaternion.Euler(0f, 20f, 0f), Vector3.one));
+                }
+                for (int k = 0; k < 3; k++) ForestRenderSystem.DrawOwl(Matrix4x4.TRS(At(8.5f + k * 2.5f, 0f, 28.5f), Quaternion.Euler(0f, 0f, 0f), Vector3.one), k);
+                Wildlife.DrawWhiteDeer(Matrix4x4.TRS(At(18.5f, 0f, 28.5f), Quaternion.Euler(0f, 90f, 0f), Vector3.one), true, t * 4f);
+                for (int k = 0; k < 3; k++)
+                    ForestRenderSystem.Spirit(new ForestCreature { Kind = ForestCreatureKind.Spirit, Position = At(41.5f + k * 7f, 0f, 30.5f) }, (ForestSpiritKind)k, 0f);
+                var vulture = Matrix4x4.TRS(At(26.5f, 0f, 28.5f), Quaternion.Euler(0f, 0f, 0f), Vector3.one);
+                VoxArt.Draw("fauna/vulture", vulture);
+                VoxArt.Draw("fauna/vulture_wing_r", vulture * Matrix4x4.TRS(new Vector3(5f, 15f, -3f) * VoxMesher.VoxelSize, Quaternion.identity, Vector3.one));
+                VoxArt.Draw("fauna/vulture_wing_l", vulture * Matrix4x4.TRS(new Vector3(-5f, 15f, -3f) * VoxMesher.VoxelSize, Quaternion.identity, Vector3.one));
+                VolcanoRenderSystem.Creature(new VolcanoCreature { Kind = VolcanoCreatureKind.Beetle, Position = At(2.5f, 0f, 36.5f) }, t);
+                VolcanoRenderSystem.Creature(new VolcanoCreature { Kind = VolcanoCreatureKind.Beetle, Position = At(5.5f, 0f, 36.5f), CurledUntil = 1e9 }, t);
+                for (int k = 0; k < 3; k++)
+                {
+                    // A casa decide a variante: procura uma que dê A, B e C.
+                    float3 home = default;
+                    for (int h = 0; h < 64; h++) { home = new float3(h, 0, 0); if (math.hash(math.asuint(home)) % 3u == (uint)k) break; }
+                    VolcanoRenderSystem.Creature(new VolcanoCreature { Kind = VolcanoCreatureKind.Salamander, Position = At(9.5f + k * 3f, 0f, 36.5f), Home = home, Heading = math.PI / 2f }, t);
+                }
+                VolcanoRenderSystem.Creature(new VolcanoCreature { Kind = VolcanoCreatureKind.FireElemental, Position = At(22.5f, 0f, 36.5f) }, t);
+                ForestRenderSystem.DrawGreatGuardian(Matrix4x4.TRS(At(30.5f, 0f, 24.5f), Quaternion.Euler(0f, 180f, 0f), Vector3.one));
+            };
+
+            Camera main = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _camera = UnityEngine.Object.Instantiate(main.gameObject);
+            foreach (MonoBehaviour mb in _camera.GetComponents<MonoBehaviour>())
+                if (!(mb is UnityEngine.Rendering.Universal.UniversalAdditionalCameraData)) mb.enabled = false;
+            if (_camera.GetComponent<AudioListener>() != null) UnityEngine.Object.Destroy(_camera.GetComponent<AudioListener>());
+            Camera cam = _camera.GetComponent<Camera>();
+            cam.targetTexture = _scene;
+            cam.fieldOfView = 40f;
+            main.enabled = false;
+            Time.captureFramerate = 15;
+            IEnumerator Shot(Vector3 focus, float yaw, float pitch, float distance, string file)
+            {
+                Quaternion turn = Quaternion.Euler(pitch, yaw, 0f);
+                _camera.transform.SetPositionAndRotation(focus - turn * Vector3.forward * distance, turn);
+                for (int i = 0; i < 20; i++) { Pose(); yield return null; }
+                Debug.Log($"[ArteCapture] {file}: foco {focus}, câmera {_camera.transform.position}");
+                yield return Capture(file);
+            }
+
+            try
+            {
+                yield return Shot(At(5.5f, 1.3f, 2.5f), 180f, 12f, 9f, "arte-h4-druida-mago-frente.png");
+                yield return Shot(At(5.5f, 1.3f, 2.5f), 0f, 14f, 9f, "arte-h4-druida-mago-costas.png");
+                yield return Shot(At(5.5f, 1.3f, 2.5f), 140f, 25f, 6f, "arte-h4-druida-mago-perto.png");
+                for (int k = 0; k < 3; k++)
+                {
+                    yield return Shot(At(15.5f, 1.2f, 4.5f), 200f, 18f, 9f, $"arte-h4-cajado-estocada-{k + 1}.png");
+                    for (int i = 0; i < 4; i++) { Pose(); yield return null; }
+                }
+                yield return Shot(At(10f, 1.5f, 14.5f), 160f, 20f, 18f, "arte-h4-formas-druida.png");
+                yield return Shot(At(28f, 3f, 8f), 145f, 22f, 26f, "arte-h4-dragao-terra.png");
+                yield return Shot(At(50f, 3f, 10f), 160f, 35f, 30f, "arte-h4-dragao-asas.png");
+                yield return Shot(At(10f, 1f, 28.5f), 170f, 20f, 18f, "arte-h4-fauna-floresta.png");
+                yield return Shot(At(48f, 2f, 30.5f), 180f, 20f, 20f, "arte-h4-espiritos.png");
+                yield return Shot(At(28f, 3f, 23f), 200f, 22f, 24f, "arte-h4-guardiao.png");
+                yield return Shot(At(12f, 1.5f, 36.5f), 170f, 20f, 18f, "arte-h4-fauna-vulcao.png");
+                yield return Shot(At(30.5f, 0.5f, 24.5f), 90f, 4f, 16f, "arte-h4-guardiao-raizes.png");
+            }
+            finally { UnityEngine.Object.Destroy(drawer.gameObject); }
+        }
+
         IEnumerator Capture(string fileName)
         {
             for (int frame = 0; frame < 3; frame++) yield return null;

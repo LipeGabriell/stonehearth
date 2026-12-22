@@ -173,15 +173,17 @@ def traje_mago():
 #     costas, z <= -4), >= 11 a até 10,5, >= 12 a até 11;
 #   - com barba: o peito a até 9,5 do eixo, da altura 6 para cima (a barba cobre o broche e a gola);
 #   - com rabo de cavalo (o cabelo comprido vai preso nele): uma fenda nas costas (z <= -8, |x| <= 5,
-#     altura >= 5).
+#     altura >= 3);
+#   - sentado na cadeira (variantes _seat): o que passa de z -3 nas costas (o encosto).
 # O resto do encaixe fica com o jogo: confere_traje.py roda as poses do VillagerModel e conta voxel
 # dentro de voxel.
 
 ROBE_HANDS = 2   # VillagerModel.RobeHands: as mãos 2 voxels mais para fora (cada lado) nesses trajes
 
 
-def torso_traje(estudo, nome, barba=False, rabo=False):
-    """O tronco do traje como torso do jogo (pivô no pé do torso)."""
+def torso_traje(estudo, nome, barba=False, rabo=False, sentado=False):
+    """O tronco do traje como torso do jogo (pivô no pé do torso); `sentado`: sem o que passa de
+    z -3 nas costas (o encosto da cadeira), como o torso de sempre."""
     m = voxlib.Model(nome)
     for (x, y, z), hx in estudo.items():
         if estudo.parte[(x, y, z)] != "tronco":
@@ -200,7 +202,9 @@ def torso_traje(estudo, nome, barba=False, rabo=False):
             continue
         if barba and a >= 6 and r2 <= 90.25 and z >= -3:
             continue
-        if rabo and z <= -8 and abs(x) <= 5 and a >= 5:
+        if rabo and z <= -8 and abs(x) <= 5 and a >= 3:
+            continue
+        if sentado and z <= -4:
             continue
         m.v[(x, a, z)] = cor(hx)
     m.set_pivot(0, 0, 0)
@@ -242,7 +246,9 @@ def modelos_aldeao():
     for est, prof in ((druida, "druid"), (mago, "firemage")):
         for barba in (False, True):
             for rabo in (False, True):
-                out.append(torso_traje(est, "torso_" + prof + ("_beard" if barba else "") + ("_tail" if rabo else ""), barba, rabo))
+                for sentado in (False, True):
+                    nome = "torso_" + prof + ("_beard" if barba else "") + ("_tail" if rabo else "") + ("_seat" if sentado else "")
+                    out.append(torso_traje(est, nome, barba, rabo, sentado))
     out.append(cajado(druida, "tool_druidstaff"))
     out.append(cajado(mago, "tool_firestaff"))
     out.append(coroa(druida, "crown_druid", cabelos))

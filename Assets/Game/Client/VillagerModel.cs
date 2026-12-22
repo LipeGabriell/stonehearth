@@ -150,13 +150,14 @@ namespace Hearth.Client
         public const string DruidStaff = "villager/tool_druidstaff", FireStaff = "villager/tool_firestaff";
 
         /// <summary>O torso desenhado: o do traje (com a barba, o peito livre para ela; com o rabo de
-        /// cavalo, a fenda nas costas) ou o da roupa do ofício.</summary>
-        public static string TorsoPath(Profession p, bool trader, uint look)
+        /// cavalo, a fenda nas costas; na cadeira, sem a capa que passaria pelo encosto) ou o da roupa
+        /// do ofício.</summary>
+        public static string TorsoPath(Profession p, bool trader, uint look, bool seated = false)
         {
             if (!Robed(p, trader)) return "villager/torso_" + Outfit(p, trader);
             int style = HairStyleOf(look, p, trader);
             return "villager/torso_" + (p == Profession.Druid ? "druid" : "firemage")
-                + (VillagerLooks.Beard(look) ? "_beard" : "") + (style == 3 ? "_tail" : "");
+                + (VillagerLooks.Beard(look) ? "_beard" : "") + (style == 3 ? "_tail" : "") + (seated ? "_seat" : "");
         }
 
         /// <summary>O cabelo de quem veste o traje: o comprido vai preso em rabo de cavalo (solto, ele
@@ -452,7 +453,7 @@ namespace Hearth.Client
             Matrix4x4 torso = m * Matrix4x4.TRS(new Vector3(0, torsoY, 0) * V, Quaternion.Euler(lean, sway, 0), Vector3.one);
             // O traje do Druida e do Mago sai na cama (o manto não cabe debaixo das cobertas).
             bool robe = Robed(job, trader) && gear.Body == null && use != Use.Lie;
-            string torsoPath = gear.Body ?? (robe ? TorsoPath(job, trader, look) : "villager/torso_" + Outfit(job, trader));
+            string torsoPath = gear.Body ?? (robe ? TorsoPath(job, trader, look, use == Use.Sit) : "villager/torso_" + Outfit(job, trader));
             DrawPart(torsoPath, torso * Matrix4x4.Scale(new Vector3(slim, 1f + breathe, 1f)), palette);
             float wide = robe ? RobeHands : 0f;
 
