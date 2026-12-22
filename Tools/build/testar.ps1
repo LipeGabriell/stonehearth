@@ -148,6 +148,9 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.CampSheet'
         'GameDemoCapture.BannerLands'
         'GameDemoCapture.StuckPanel'
+        # Interface lote 1: HUD B e o menu de tecido (pranchas hud e oficios-menu).
+        'GameDemoCapture.HudB'
+        'GameDemoCapture.TradesMenu'
     }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'

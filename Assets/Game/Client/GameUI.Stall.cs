@@ -217,8 +217,8 @@ namespace Hearth.Client
             var plot = new VisualElement();
             plot.style.flexGrow = 1;
             plot.style.backgroundColor = Cozy.Fundo;
-            plot.style.borderTopLeftRadius = plot.style.borderTopRightRadius = 4;
-            plot.style.borderBottomLeftRadius = plot.style.borderBottomRightRadius = 4;
+            plot.style.borderTopLeftRadius = plot.style.borderTopRightRadius = 0;
+            plot.style.borderBottomLeftRadius = plot.style.borderBottomRightRadius = 0;
             plot.generateVisualContent += context =>
             {
                 if (values == null || values.Length == 0) return;

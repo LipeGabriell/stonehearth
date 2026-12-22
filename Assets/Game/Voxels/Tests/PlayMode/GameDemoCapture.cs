@@ -951,6 +951,140 @@ namespace Hearth.Voxels.Tests
             yield return Capture("trades-carpenter.png");
         }
 
+        /// <summary>
+        /// Interface lote 1 (specs/GUIA-INTERFACE-ASTRA.md, pranchas hud e oficios-menu): o HUD B com
+        /// os dez estandartes, o resumo da vila, o relógio com a velocidade e a pilha de alertas; o
+        /// menu de Ofícios no tecido com a ponta no estandarte; um destaque só; o clique no mundo
+        /// atrás da barra; um nome longo, um estandarte sem ação e a vila sem ninguém; em 1600 × 900,
+        /// 1280 × 720 e 1920 × 1080.
+        /// </summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator HudB()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            Camera cam = Camera.main;
+            var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            var root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            DevControls.SetHour(9.7f);
+            foreach ((int w, int h) in new[] { (1600, 900), (1280, 720), (1920, 1080) })
+            {
+                if (_scene != null) _scene.Release();
+                if (_ui != null) _ui.Release();
+                _scene = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+                _ui = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32);
+                cam.targetTexture = _scene;
+                GameUI.Instance.RenderTo(_ui);
+                GameUI.Instance.CloseWindow();
+                for (int i = 0; i < 10; i++) yield return null;
+                yield return Capture($"hud-B-{w}.png");
+
+                // The banners: ten, in order, inside the screen, none raised with nothing open.
+                string[] order = { "cidade", "moradores", "construir", "colocar", "colher", "zonas", "oficios", "defesa", "vizinhos", "diario" };
+                float last = -1f;
+                foreach (string id in order)
+                {
+                    Cozy.Estandarte e = GameUI.Instance.EstandarteDe(id);
+                    Assert.IsNotNull(e, id);
+                    Rect r = e.worldBound;
+                    Assert.Greater(r.xMin, last, $"{id} after the one before");
+                    Assert.GreaterOrEqual(r.xMin, 0f, id);
+                    Assert.LessOrEqual(r.yMax, root.layout.height + 0.5f, id);
+                    last = r.xMin;
+                }
+                Assert.IsNull(GameUI.Instance.EstandarteAtivo, "no banner raised with nothing open");
+
+                // Ofícios: the cloth over the bar, the tip at its banner, one banner raised.
+                Button bar = root.Q<Button>("bar-oficios");
+                using (var submit = NavigationSubmitEvent.GetPooled())
+                {
+                    submit.target = bar;
+                    bar.SendEvent(submit);
+                }
+                for (int i = 0; i < 6; i++) yield return null;
+                GameUI.Instance.SendMessage("Update");
+                for (int i = 0; i < 6; i++) yield return null;
+                Cozy.PainelTecido pano = GameUI.Instance.PainelDoMenu;
+                Assert.AreEqual(Visibility.Visible, pano.resolvedStyle.visibility, "the cloth shows");
+                Assert.Less(Mathf.Abs(pano.worldBound.x + pano.PontaX - bar.worldBound.center.x), 2f, "the tip is at the banner's centre");
+                Assert.Less(pano.worldBound.yMax, bar.worldBound.yMin + 12f, "the cloth sits above the bar");
+                Assert.Greater(pano.worldBound.yMin, GameUI.TopoLivre - 1f, "the cloth stays under the top HUD");
+                Assert.AreEqual("oficios", GameUI.Instance.EstandarteAtivo, "one banner raised");
+                int raised = 0;
+                foreach (string id in order) if (GameUI.Instance.EstandarteDe(id).Ativo) raised++;
+                Assert.AreEqual(1, raised, "one highlight");
+                yield return Capture($"hud-B-oficios-{w}.png");
+
+                // A click in the world beside the cloth and between the banners' tips goes through.
+                IPanel panel = root.panel;
+                Rect first = GameUI.Instance.EstandarteDe("cidade").worldBound;
+                VisualElement picked = panel.Pick(new Vector2(first.xMin - 30f, first.center.y));
+                Assert.IsTrue(picked == null || picked.pickingMode == PickingMode.Ignore || picked == root, $"the world left of the bar ({picked?.name})");
+                picked = panel.Pick(new Vector2(first.xMax + 1.5f, first.yMax - 4f));
+                Assert.IsTrue(picked == null || !(picked is Cozy.Estandarte), "between two tips is the world");
+                picked = panel.Pick(first.center);
+                Assert.IsTrue(picked is Cozy.Estandarte, "the banner takes its click");
+                GameUI.Instance.CloseWindow();
+                for (int i = 0; i < 4; i++) yield return null;
+            }
+
+            // Build (wide) and defence menus in the cloth, at 1600 × 900.
+            _scene.Release();
+            _ui.Release();
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            GameUI.Instance.SendMessage("OpenSubmenu", "defesa");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("hud-B-defesa.png");
+            GameUI.Instance.SendMessage("OpenSubmenu", "construir");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("hud-B-construir.png");
+            GameUI.Instance.CloseWindow();
+
+            // A long name, a banner with nothing to do, an alert kept under the clock, a window.
+            string before = VillageName.Of(em);
+            VillageName.Set(em, "Vila Velha de Nossa Senhora dos Campos Altos do Vale");
+            GameUI.Instance.EstandarteDe("diario").Disponivel(false, "Nada no diário ainda.");
+            double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+            GameUI.Instance.Alertar("captura", "aviso", "Orcs avistados perto do moinho do riacho", true, now + 100.0, null);
+            GameUI.Instance.SendMessage("Update");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.Contains("captura", new System.Collections.Generic.List<string>(GameUI.Instance.ChavesAlertas));
+            GameUI.Instance.Alertar("captura", "aviso", "Orcs avistados perto do moinho do riacho", true, now + 100.0, null);
+            Assert.AreEqual(1, new System.Collections.Generic.List<string>(GameUI.Instance.ChavesAlertas).FindAll(k => k == "captura").Count, "no duplicate alert");
+            Rect name = root.Q("resumo-vila").worldBound, clock = root.Q("relogio").worldBound;
+            Assert.Less(name.xMax, clock.xMin, "the long name does not run into the clock");
+            yield return Capture("hud-B-nome-longo.png");
+            GameUI.Instance.SelectTab("Geral");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("hud-B-janela-cidade.png");
+            GameUI.Instance.CloseWindow();
+            GameUI.Instance.TirarAlerta("captura");
+            GameUI.Instance.EstandarteDe("diario").Disponivel(true);
+            VillageName.Set(em, before);
+
+            // The village with no one: the numbers show dashes and zeros, nothing breaks.
+            ColonyRenderSystem.Selected = Entity.Null;
+            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager), typeof(VillagerNeeds)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in all)
+                {
+                    var villager = em.GetComponentData<Hearth.Village.Villager>(v);
+                    villager.IsTrader = true; // out of the count, as the HUD counts
+                    em.SetComponentData(v, villager);
+                }
+            GameUI.Instance.SendMessage("Update");
+            for (int i = 0; i < 30; i++) yield return null;
+            yield return Capture("hud-B-vila-vazia.png");
+            GameUI.Instance.SendMessage("OpenSubmenu", "oficios");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("hud-B-oficios-vazio.png");
+        }
+
         /// <summary>The recipe card makes batch yield, inputs and working time visible together.</summary>
         [UnityTest, Timeout(600000)]
         public IEnumerator WorkshopRecipeMenu()

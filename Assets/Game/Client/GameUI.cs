@@ -915,50 +915,69 @@ namespace Hearth.Client
                 float resume = Em.GetComponentData<ColonyClock>(colony).TimeScale;
                 if (resume <= 0f) resume = 1f;
                 SetSpeed(0f);
-                var card = _dangerCard = Cozy.Panel(new VisualElement(), 14f);
-                card.style.position = Position.Absolute;
-                card.style.top = 76;
-                card.style.left = Length.Percent(50);
-                card.style.translate = new Translate(Length.Percent(-50), 0);
-                card.style.width = 500;
-                card.style.maxWidth = Length.Percent(95);
-                card.style.backgroundColor = (Color)new Color32(123, 39, 35, 255);
-                card.Add(Cozy.Txt("PERIGO   ·   Jogo pausado", 13, Cozy.Mel));
-                card.Add(Cozy.Txt(message.Text.ToString(), 16, Cozy.Creme, wrap: true));
-                var actions = Cozy.Row(0);
-                actions.style.flexWrap = Wrap.Wrap;
-                actions.Add(Cozy.Button("Ver no mapa", () =>
-                {
-                    CloseWindow();
-                    Rig?.MoveTo((float3)message.At + 0.5f);
-                    card.RemoveFromHierarchy();
-                }, Cozy.Honey, 12));
-                if (message.Who > 0)
-                    actions.Add(Cozy.Button("Ver morador", () =>
+                ShowDangerCard(message, resume);
+                // The stack under the clock keeps it (one entry per message): a click opens it again,
+                // without pausing; the pause and the card's choices are the same as before.
+                ColonyMessage kept = message;
+                Alertar($"perigo-{message.Time:0.##}-{message.Who}", "aviso", message.Text.ToString(), true,
+                    message.Time + WorldTime.DayLength / 4.0, () =>
                     {
-                        Entity v = ColonyLog.Find(Em, message.Who);
-                        if (v != Entity.Null) OpenSheet(v);
-                        card.RemoveFromHierarchy();
-                    }, Cozy.CreamDark, 12));
-                var victim = message.Who > 0 ? ColonyLog.Find(Em, message.Who) : Entity.Null;
-                if (victim != Entity.Null && Em.HasComponent<VillagerBody>(victim) &&
-                    !Em.HasComponent<KnockedOut>(victim) && Defense.FacesThreat(Em, victim))
-                {
-                    var guard = Cozy.Button("Defender-se", () =>
-                    {
-                        if (Defense.Guard(Em, victim, Em.GetComponentData<WorldTime>(colony).Seconds))
-                            SetSpeed(resume);
-                        else card.RemoveFromHierarchy();
-                    }, Cozy.Honey, 12);
-                    guard.name = "guard-victim";
-                    guard.tooltip = "Recebe metade do dano por 10 segundos.";
-                    actions.Add(guard);
-                }
-                actions.Add(Cozy.Button("Continuar", () => SetSpeed(resume), Cozy.CreamDark, 12));
-                card.Add(actions);
-                _hud.Add(card);
+                        _dangerCard?.RemoveFromHierarchy();
+                        float now = Em.GetComponentData<ColonyClock>(Colony.Ensure(Em)).TimeScale;
+                        ShowDangerCard(kept, now > 0f ? now : 1f);
+                    });
                 return;
             }
+        }
+
+        /// <summary>The danger card (paused by whoever shows it the first time): what happened and
+        /// the choices — see it, see who, defend, go on.</summary>
+        void ShowDangerCard(ColonyMessage message, float resume)
+        {
+            Entity colony = Colony.Ensure(Em);
+            var card = _dangerCard = Cozy.Panel(new VisualElement(), 14f);
+            card.style.position = Position.Absolute;
+            card.style.top = TopoLivre;
+            card.style.left = Length.Percent(50);
+            card.style.translate = new Translate(Length.Percent(-50), 0);
+            card.style.width = 500;
+            card.style.maxWidth = Length.Percent(95);
+            card.style.backgroundColor = (Color)new Color32(123, 39, 35, 255);
+            bool paused = Em.GetComponentData<ColonyClock>(colony).TimeScale <= 0f;
+            card.Add(Cozy.Txt(paused ? "PERIGO   ·   Jogo pausado" : "PERIGO", 13, Cozy.Mel));
+            card.Add(Cozy.Txt(message.Text.ToString(), 16, Cozy.Creme, wrap: true));
+            var actions = Cozy.Row(0);
+            actions.style.flexWrap = Wrap.Wrap;
+            actions.Add(Cozy.Button("Ver no mapa", () =>
+            {
+                CloseWindow();
+                Rig?.MoveTo((float3)message.At + 0.5f);
+                card.RemoveFromHierarchy();
+            }, Cozy.Honey, 12));
+            if (message.Who > 0)
+                actions.Add(Cozy.Button("Ver morador", () =>
+                {
+                    Entity v = ColonyLog.Find(Em, message.Who);
+                    if (v != Entity.Null) OpenSheet(v);
+                    card.RemoveFromHierarchy();
+                }, Cozy.CreamDark, 12));
+            var victim = message.Who > 0 ? ColonyLog.Find(Em, message.Who) : Entity.Null;
+            if (victim != Entity.Null && Em.HasComponent<VillagerBody>(victim) &&
+                !Em.HasComponent<KnockedOut>(victim) && Defense.FacesThreat(Em, victim))
+            {
+                var guard = Cozy.Button("Defender-se", () =>
+                {
+                    if (Defense.Guard(Em, victim, Em.GetComponentData<WorldTime>(colony).Seconds))
+                        SetSpeed(resume);
+                    else card.RemoveFromHierarchy();
+                }, Cozy.Honey, 12);
+                guard.name = "guard-victim";
+                guard.tooltip = "Recebe metade do dano por 10 segundos.";
+                actions.Add(guard);
+            }
+            actions.Add(Cozy.Button("Continuar", () => SetSpeed(resume), Cozy.CreamDark, 12));
+            card.Add(actions);
+            _hud.Add(card);
         }
 
         void ShowDefeat()
@@ -1305,14 +1324,16 @@ namespace Hearth.Client
         {
             if (_tip == null)
             {
-                _tip = Cozy.Txt("", 12f, Cozy.Creme, wrap: true);
+                _tip = Cozy.Txt("", 14f, Cozy.Creme, wrap: true);
                 _tip.pickingMode = PickingMode.Ignore;
                 _tip.style.position = Position.Absolute;
-                _tip.style.maxWidth = 260;
-                _tip.style.backgroundColor = new Color(Cozy.Moldura.r, Cozy.Moldura.g, Cozy.Moldura.b, 0.96f);
-                Cozy.Border(_tip, Cozy.MadeiraClara, 2f, 4f);
-                _tip.style.paddingLeft = _tip.style.paddingRight = 9;
-                _tip.style.paddingTop = _tip.style.paddingBottom = 5;
+                _tip.style.maxWidth = 300;
+                // The guide's tooltip: the dark card, contorno and its light line.
+                _tip.style.backgroundColor = new Color(Cozy.Fundo.r, Cozy.Fundo.g, Cozy.Fundo.b, 0.97f);
+                Cozy.Border(_tip, Cozy.Contorno, 3f);
+                Cozy.BrilhoInterno(_tip, Cozy.CartaoBrilho, 2f);
+                _tip.style.paddingLeft = _tip.style.paddingRight = 12;
+                _tip.style.paddingTop = _tip.style.paddingBottom = 7;
                 _tip.style.unityTextAlign = TextAnchor.MiddleCenter;
                 _tip.style.display = DisplayStyle.None;
                 _root.Add(_tip);
