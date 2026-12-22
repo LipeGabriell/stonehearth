@@ -413,8 +413,18 @@ namespace Hearth.Voxels.Tests
             poses.Add((ColonySetup.SpawnVillager(em, "Porta", o, Profession.Farmer, 25u), o + new float3(30.5f, 0f, 25.5f), 0f, false, false, -1, Entity.Null));
             poses.Add((ColonySetup.SpawnVillager(em, "Porta2", o, Profession.Cook, 26u), o + new float3(38.5f, 0f, 25.5f), 0f, false, false, -1, Entity.Null));
             // Arte H4: o Druida e o Mago nas mesmas portas (o manto e a galhada recolhidos ao passar).
-            poses.Add((ColonySetup.SpawnVillager(em, "PortaDruida", o, Profession.Druid, 45u), o + new float3(30.5f, 0f, 25.5f), 0f, false, false, -1, Entity.Null));
-            poses.Add((ColonySetup.SpawnVillager(em, "PortaMago", o, Profession.FireMage, 46u), o + new float3(38.5f, 0f, 25.5f), 0f, false, false, -1, Entity.Null));
+            // Em cada porta, um aldeão comum com o mesmo rosto: a medida do quanto se encosta nela hoje.
+            var doorway = new Dictionary<string, (string door, bool robed, int most)>();
+            foreach (var (door, x) in new[] { ("simples", 30.5f), ("reforçada", 38.5f) })
+            foreach (Profession job in new[] { Profession.Worker, Profession.Druid, Profession.FireMage })
+            {
+                Entity passer = ColonySetup.SpawnVillager(em, $"Porta{job}{x:0}", o, job, 45u);
+                Villager who = em.GetComponentData<Villager>(passer);
+                who.Face = Appearance.Make(1, 2, 0, false, 0);
+                em.SetComponentData(passer, who);
+                poses.Add((passer, o + new float3(x, 0f, 25.5f), 0f, false, false, -1, Entity.Null));
+                doorway[$"villager#{passer.Index}"] = (door, job != Profession.Worker, 0);
+            }
             {
                 // E o Druida na assembleia (de pé, virado para o estandarte).
                 Entity gatherer = ColonySetup.SpawnVillager(em, "Assembleia", o, Profession.Druid, 47u);
@@ -510,9 +520,12 @@ namespace Hearth.Voxels.Tests
                     int g = ClipProbe.Outside(inst, c => !ground.IsSolid(new int3(c.x, c.y, c.z)), out Vector3Int gat);
                     if (g > 0) Note(worst, $"{Kind(inst.Owner)} {inst.Path} in the ground", g, $"{inst.Path} {gat}");
                 }
+                var touching = new Dictionary<string, int>();
                 foreach (ClipProbe.Hit h in hits)
                 {
                     bool same = h.OwnerA == h.OwnerB;
+                    string passer = doorway.ContainsKey(h.OwnerA) ? h.OwnerA : doorway.ContainsKey(h.OwnerB) ? h.OwnerB : null;
+                    if (passer != null && !same) touching[passer] = (touching.TryGetValue(passer, out int sum) ? sum : 0) + h.Voxels;
                     if (same && h.Voxels <= Allowed(h.PathA, h.PathB)) continue;
                     if (!same && h.Voxels <= Touch(h)) continue;
                     string key = (string.CompareOrdinal(h.PathA, h.PathB) <= 0
@@ -521,9 +534,22 @@ namespace Hearth.Voxels.Tests
                     worst.TryGetValue(key, out var w);
                     worst[key] = (Mathf.Max(w.voxels, h.Voxels), w.frames + 1, w.where ?? $"{h.WhereModel} {h.Where} ({Who(h.OwnerA)} / {Who(h.OwnerB)})");
                 }
+                foreach (var pair in touching)
+                    if (pair.Value > doorway[pair.Key].most) doorway[pair.Key] = (doorway[pair.Key].door, doorway[pair.Key].robed, pair.Value);
                 ClipProbe.Frame.Clear();
             }
             ClipProbe.Recording = false;
+            // Quem veste o manto não encosta na porta mais que o aldeão comum.
+            foreach (var robed in doorway.Values)
+            {
+                if (!robed.robed) continue;
+                foreach (var plain in doorway.Values)
+                    if (!plain.robed && plain.door == robed.door)
+                    {
+                        Debug.Log($"[AnimationClip] porta {robed.door}: aldeão comum {plain.most} voxels, de manto {robed.most}");
+                        Assert.LessOrEqual(robed.most, plain.most, $"o manto na porta {robed.door}");
+                    }
+            }
 
             var report = new StringBuilder();
             string Who(string owner)
