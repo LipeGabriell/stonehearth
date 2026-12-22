@@ -109,6 +109,8 @@ namespace Hearth.Voxels.Tests
                 // H3-3: tempos incertos (reforma, rei sem herdeiro), decreto duro (o valor base; o Mutirão põe −5), promessa quebrada.
                 { ThoughtKind.UncertainTimes, GovernmentRules.UnrestMood }, { ThoughtKind.HardDecree, GovernmentRules.RationingMood },
                 { ThoughtKind.PromiseBroken, -GovernmentRules.PromiseMood },
+                // H4-4: enjoado (Miasma de 50 a 99).
+                { ThoughtKind.Nauseous, SwampRules.NauseousMood },
             };
             foreach (ThoughtKind k in System.Enum.GetValues(typeof(ThoughtKind)))
             {

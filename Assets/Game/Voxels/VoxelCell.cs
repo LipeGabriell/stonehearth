@@ -151,11 +151,46 @@ namespace Hearth.Voxels
         /// <summary>Bloco de madeira ancestral para construir: a lava não o queima (H4-6).</summary>
         public const ushort AncientPlanks = 68;
 
-        public const int Count = 69;
+        // H4-4 · pântano corrompido (69 a 83).
+        /// <summary>Lama do pântano: passo ×0,6; a carroça não passa.</summary>
+        public const ushort Mud = 69;
+        /// <summary>Lama corrompida: o chão do pântano dentro da mancha.</summary>
+        public const ushort CorruptMud = 70;
+        /// <summary>Relva morta: a grama dentro da mancha.</summary>
+        public const ushort DeadGrass = 71;
+        /// <summary>Turfa, sob a lama (1 a 3 de espessura): pá ou picareta; 2 valem 1 carvão.</summary>
+        public const ushort Peat = 72;
+        /// <summary>Teia da aranha gigante: não sólida; passo ×0,3; cortada em 3 s.</summary>
+        public const ushort Web = 73;
+        /// <summary>Tronco do salgueiro-do-brejo (sangrado dá resina).</summary>
+        public const ushort WillowWood = 74;
+        /// <summary>Folha do salgueiro-do-brejo (cai na mancha).</summary>
+        public const ushort WillowLeaves = 75;
+        /// <summary>Junco na beira d'água: não atrapalha o passo; colhido vale palha.</summary>
+        public const ushort Reed = 76;
+        /// <summary>Flor-do-brejo na beira d'água: colhida, renasce em 4 dias.</summary>
+        public const ushort SwampFlower = 77;
+        /// <summary>Fungo tóxico: no chão da mancha; renasce em 3 dias enquanto o coração viver.</summary>
+        public const ushort ToxicFungus = 78;
+        /// <summary>Erva-de-bruxa: na mancha, perto da água; renasce em 5 dias enquanto o coração viver.</summary>
+        public const ushort WitchWeed = 79;
+        /// <summary>Madeira morta do coração da corrupção (12 de altura).</summary>
+        public const ushort HeartWood = 80;
+        /// <summary>O núcleo escuro do coração (onde se corta, depois das três raízes).</summary>
+        public const ushort HeartCore = 81;
+        /// <summary>Raiz aflorada (tronco grosso, 40 s de machado).</summary>
+        public const ushort RootWood = 82;
+        /// <summary>Passadiço (peça de caminho de H2-2): tábuas sobre lama ou água rasa; a carroça passa.</summary>
+        public const ushort Boardwalk = 83;
+
+        public const int Count = 84;
 
         public static bool IsOre(ushort block) => block >= Coal && block <= Silver;
 
         /// <summary>H4-1: blocos que dão luz (cristal raio 3, cogumelo luminoso raio 2).</summary>
         public static bool Glows(ushort block) => block == Crystal || block == GlowMushroom || block == IgneousCrystal;
+
+        /// <summary>H4-4: as plantas do pântano (colhidas; não atrapalham o passo).</summary>
+        public static bool IsSwampPlant(ushort block) => block == Reed || block == SwampFlower || block == ToxicFungus || block == WitchWeed;
     }
 }

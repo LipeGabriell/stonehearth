@@ -116,6 +116,9 @@ namespace Hearth.Village
         PromiseKept = 88,
         /// <summary>H3-3: a promessa da assembleia quebrada (−8 por 5 dias).</summary>
         PromiseBroken = 89,
+        // H4-4 (90 em diante).
+        /// <summary>H4-4: "Enjoado" (Miasma de 50 a 99).</summary>
+        Nauseous = 90,
     }
 
     /// <summary>
@@ -177,6 +180,7 @@ namespace Hearth.Village
             ThoughtKind.CozyVillage => "Vive numa vila aconchegante",
             ThoughtKind.ColdOutside => "Com frio",
             ThoughtKind.Freezing => "Gelando",
+            ThoughtKind.Nauseous => "Enjoado",
             ThoughtKind.DragonSlain => "Vencemos o dragão",
             ThoughtKind.DragonFire => "O dragão queimou a vila",
             ThoughtKind.HasACold => "Está resfriado",
@@ -253,6 +257,7 @@ namespace Hearth.Village
             ThoughtKind.SawARelic => "Que coisa antiga aquela do pedestal!",
             ThoughtKind.LostTheBanner => "Sem o estandarte, a vila não parece nossa.",
             ThoughtKind.ColdOutside or ThoughtKind.Freezing => "Que frio! Preciso de um fogo.",
+            ThoughtKind.Nauseous => "Aquele ar do pântano me revirou o estômago.",
             ThoughtKind.ShadeOfOldTree => "Que sombra boa a daquela árvore antiga.",
             ThoughtKind.SawWhiteDeer => "Vi um cervo todo branco no meio das árvores!",
             ThoughtKind.DreamtWell => "Dormi como nunca.",
@@ -295,6 +300,7 @@ namespace Hearth.Village
             ThoughtKind.CozyVillage => 5,
             ThoughtKind.ColdOutside => -5,
             ThoughtKind.Freezing => -10,
+            ThoughtKind.Nauseous => Hearth.Voxels.SwampRules.NauseousMood,
             ThoughtKind.DragonSlain => DragonRules.SlayerThought,
             ThoughtKind.DragonFire => -10,
             ThoughtKind.HasACold => -4,

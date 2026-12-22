@@ -93,6 +93,9 @@ namespace Hearth.Voxels
         /// ancestrais, a árvore-mãe primeiro. Vazia num mundo sem floresta.</summary>
         public ForestSite Forest;
         [ReadOnly] public NativeArray<AncientTree> AncientTrees;
+        /// <summary>H4-4: o pântano (coração, raízes, palafitas) e o estado da mancha que o gerador lê
+        /// (SwampSystem o atualiza no jogo). Vazio num mundo sem pântano.</summary>
+        public SwampSite Swamp;
 
         public bool HasPlan => Plan.IsCreated && Plan.Length > 0;
 
@@ -247,6 +250,8 @@ namespace Hearth.Voxels
             // H4-5: a floresta ancestral, no chão já feito.
             clock.Restart();
             AncientGrove.Build(ref map, seedOffset, allocator);
+            // H4-4: o pântano (o coração, as raízes e as palafitas), também no chão já feito.
+            SwampGen.Build(ref map, seedOffset);
             times.Forest = clock.Elapsed.TotalMilliseconds;
             Finish(ref map, ref times, into);
         }

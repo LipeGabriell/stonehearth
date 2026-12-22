@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','tudo')]
     [string]$Grupo = 'construcao',
     [switch]$Listar
 )
@@ -31,7 +31,8 @@ $Cases = switch ($Grupo) {
         'DragonTerritoryTests'
         'LavaPerformanceTests'
     }
-    'arte' { 'AnimationClipTests' }
+    # Arte aprovada: nada atravessa nada, e as capturas do lote integrado (specs/ARTE-controle.md).
+    'arte' { 'AnimationClipTests'; 'ArteCapture' }
     'medidas' { 'TravelMeasures'; 'CartMeasures' }
     'nevoa' { 'FogCapture' }
     # BASE-4: tamanhos e planta do mundo (lento: 30 sementes de cada tamanho).
@@ -46,6 +47,8 @@ $Cases = switch ($Grupo) {
         'MassifGenerationTests'
         # H4-6: o vulcão gerado.
         'VolcanoGenerationTests'
+        # H4-4: o pântano gerado.
+        'SwampGenerationTests'
     }
     'h2' {
         'TownTests'
@@ -129,6 +132,13 @@ $Cases = switch ($Grupo) {
         'AncientForestTests'
         # H3-3: postura, caminhos e governo (tributo, feira, treino, decreto, assembleia, contratos, Conselho, reforma, save).
         'GovernmentTests'
+        # H4-4: pântano corrompido (lama, passadiço, resina, mancha, marcos, Miasma, podridão, criaturas, bruxa, receitas, save).
+        'SwampTests'
+    }
+    # Interface: a rodada curta do HUD B (estandartes, tecido, alertas) e do menu de Ofícios.
+    'hud' {
+        'GameDemoCapture.HudB'
+        'GameDemoCapture.TradesMenu'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'
@@ -144,6 +154,9 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.CampSheet'
         'GameDemoCapture.BannerLands'
         'GameDemoCapture.StuckPanel'
+        # Interface lote 1: HUD B e o menu de tecido (pranchas hud e oficios-menu).
+        'GameDemoCapture.HudB'
+        'GameDemoCapture.TradesMenu'
     }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'
@@ -158,6 +171,8 @@ $Cases = switch ($Grupo) {
         'CityLoadTests'
         # H4-6: a lava com o lago e o rio ativos.
         'LavaPerformanceTests'
+        # H4-4: o quadro do pântano (criaturas) e a mancha posta em dia nas áreas carregadas.
+        'SwampPerformanceTests'
     }
 }
 $Tests = $Cases | ForEach-Object { if ($_) { "Hearth.Voxels.Tests.$_" } else { "Hearth.Voxels.Tests" } }
@@ -172,7 +187,7 @@ foreach ($Folder in 'Assets','Packages','ProjectSettings') {
     robocopy (Join-Path $Repo $Folder) (Join-Path $Copy $Folder) /E /XJ /NFL /NDL /NJH /NJS /NP /XD _Recovery | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Erro ao copiar $Folder" }
 }
-$Mode = if ($Grupo -in 'interface','arte','nevoa') { 'PlayMode' } else { 'EditMode' }
+$Mode = if ($Grupo -in 'interface','hud','arte','nevoa') { 'PlayMode' } else { 'EditMode' }
 $Video = if ($Mode -eq 'PlayMode') { '-force-d3d11' } else { '-nographics' }
 $Result = Join-Path $Copy 'resultado.xml'
 $Log = Join-Path $Copy 'unity.log'

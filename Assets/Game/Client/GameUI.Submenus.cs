@@ -24,10 +24,10 @@ namespace Hearth.Client
         /// <summary>A wood panel of the HUD: madeira in a 4 px moldura frame, square.</summary>
         static VisualElement HudPanel(VisualElement e, float padX = 14f, float padY = 12f)
         {
-            e.style.backgroundColor = Cozy.Madeira;
-            Cozy.Border(e, Cozy.Moldura, 3f, 8f);
-            e.style.paddingLeft = e.style.paddingRight = padX;
-            e.style.paddingTop = e.style.paddingBottom = padY;
+            // The guide's HUD panel: dark wood, a 4 px contorno and the light line inside it.
+            Cozy.Moldura4(e, Cozy.HudFundo, Cozy.HudContorno, Cozy.HudBrilho);
+            e.style.paddingLeft = e.style.paddingRight = padX + 3f;
+            e.style.paddingTop = e.style.paddingBottom = padY + 3f;
             e.style.marginBottom = 0;
             e.pickingMode = PickingMode.Position;
             return e;
@@ -63,7 +63,7 @@ namespace Hearth.Client
             4 => new[] { PartKind.Shrine },
             5 => new[] { PartKind.Statue, PartKind.Fountain },
             6 => new[] { PartKind.Bed, PartKind.Table, PartKind.SideTable, PartKind.Chair, PartKind.Chest, PartKind.Crate, PartKind.Strongbox, PartKind.MarketStall, PartKind.MayorDesk },
-            7 => new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner, PartKind.CrystalLamp, PartKind.Pedestal, PartKind.SilverBell, PartKind.StandingStone },
+            7 => new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner, PartKind.CrystalLamp, PartKind.Pedestal, PartKind.SilverBell, PartKind.StandingStone, PartKind.ContainmentMarker },
             _ => new[] { PartKind.WaterWheel, PartKind.Windmill, PartKind.Windmill2, PartKind.Windmill3, PartKind.Windmill4, PartKind.Shaft, PartKind.VerticalShaft, PartKind.Gearbox, PartKind.HandCrank, PartKind.ChainSprocket },
         };
 
@@ -95,7 +95,7 @@ namespace Hearth.Client
             PartKind.Rug => "uiicons/folha",
             PartKind.FlowerPot => "itemicons/pot",
             PartKind.Lamp or PartKind.LampPost or PartKind.CrystalLamp => "uiicons/vela",
-            PartKind.Pedestal or PartKind.StandingStone => "uiicons/bloco",
+            PartKind.Pedestal or PartKind.StandingStone or PartKind.ContainmentMarker => "uiicons/bloco",
             PartKind.SilverBell => "icons/award",
             PartKind.Vase => "itemicons/vase",
             PartKind.ClothBanner => "icons/flag",
@@ -145,6 +145,7 @@ namespace Hearth.Client
             PartKind.SilverBell => "Sino do vigia.",
             PartKind.MayorDesk => "Uma por cidade, sob teto, fora de casa.",
             PartKind.StandingStone => $"Com {ForestRules.GroveTrees} árvores vivas a {ForestRules.GroveReach:0} blocos, uma a muda ancestral crescida: o Vigor do Druida se refaz aqui.",
+            PartKind.ContainmentMarker => $"A mancha não avança a menos de {SwampRules.HoldReach:0} blocos dele.",
             PartKind.WaterWheel => "Gera energia quando água cai sobre a roda; deixe espaço livre para as pás girarem.",
             PartKind.Windmill or PartKind.Windmill2 or PartKind.Windmill3 or PartKind.Windmill4 => $"Gera energia com o vento. As pás ocupam {PartCatalog.SailRadiusOf(kind) * 2 + 1} × {PartCatalog.SailRadiusOf(kind) * 2 + 1} blocos ao girar.",
             PartKind.Shaft or PartKind.VerticalShaft => "Leva energia entre máquinas alinhadas.",
@@ -389,6 +390,7 @@ namespace Hearth.Client
             Add("estrada", "Estrada", "icons/estrada", Tool.Road, "Arraste: chão de cascalho");
             Add("rampa", "Rampa", "icons/estrada", Tool.Ramp, "Clique no pé e no topo do desnível");
             Add("ponte", "Ponte", "icons/estrada", Tool.Bridge, "Clique numa margem e na outra");
+            Add("passadico", "Passadiço", "icons/estrada", Tool.Boardwalk, "Clique no começo e no fim: tábuas sobre a lama e as poças"); // H4-4
             Add("escada", "Escada de mão", "icons/escada", Tool.Ladder, "Clique na parede ou no barranco", null, KeyBindings.Label(GameAction.Ladder));
             list.Add(null);
             Add("blocos", "Blocos", "icons/bloco", Tool.Blocks, "Cliques marcam blocos; Ctrl+Z desfaz; Enter manda");

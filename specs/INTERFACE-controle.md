@@ -1,0 +1,138 @@
+# Controle da interface (guia do Astra)
+
+Fonte de verdade visual: `specs/GUIA-INTERFACE-ASTRA.md` (cópia do LEIA-ME), `specs/interface/padroes.json`,
+`specs/interface/indice.json` e `specs/interface/equivalencias.json`. As pranchas (PNG/HTML/medidas) ficam
+fora do repositório, em `D:/Projetos/stonehearth/Captures/Arte/Guia-Astra/`.
+
+Estados: **portada** (segue a prancha com os componentes comuns), **só tema** (herda tokens, fonte, bordas
+quadradas, botões, abas e o cabeçalho comum; o conteúdo interno ainda é o antigo), **pendente** (não herda
+ou herda só em parte; precisa de trabalho no lote indicado).
+
+Capturas Unity: geradas por `Tools/build/testar.ps1 -Grupo hud` (HudB, TradesMenu) e `-Grupo interface`
+(as outras), na pasta `Capturas` do relatório da rodada (`%TEMP%\Aconchego-*\Capturas`).
+
+## Como os próximos lotes usam a base (lote 1)
+
+| Peça | Onde | Uso |
+|---|---|---|
+| Tokens do guia | `CozyTheme.cs` (valores) e `CozyGuia.cs` (os novos: `Contorno`, `Secao`, `Brilho`, `HudFundo`, `CabecalhoFundo`, `Selecao`, `Rotulo`, `Linha`, `Ganho`, `Falta`…; tamanhos `BordaJanela`, `AlturaCabecalho`, `LarguraFichaLateral`…) | `Cozy.X` em todo lugar; não criar cores soltas |
+| Quadrado em tudo | `Resources/HearthTheme.tss` (`* { border-radius: 0 }`) e `Cozy.Border` | nada a fazer |
+| Ícones do guia | `Resources/Sprites/icones/*.png` (28, Point, sem mipmap, sem compressão) | `Cozy.Icone("hammer", 36 ou 72)`; `Cozy.IconeOu("icones/x" ou "icons/x", tinta, tam)`; `Cozy.IconeFamilia(Cozy.Familia.Oficios)` |
+| Cores de família | `Cozy.Tecido(f)`, `Cozy.Orla(f)` | cabeçalhos e detalhes da família |
+| Moldura de seção | `Cozy.Moldura4(e)`, `Cozy.Panel(e)`, `Cozy.PainelHud(e)`, `Cozy.BrilhoInterno(e)` | janelas, diálogos, painéis do HUD |
+| Cabeçalho de janela | `Cozy.Cabecalho(titulo, out rotulo, out icone, out extra, fechar, chaveIcone)` | a janela comum (`BuildWindow`) já usa |
+| Aba | `Cozy.Aba(nome, icone, aberta, abrir, contagem)` | `Tabs()` da janela comum já usa |
+| Seletor | `Cozy.Seletor(opcoes, escolhido, escolher, dicas, icones)`; `Cozy.Seg` (antigo, retematizado) | escolhas exclusivas |
+| Cartão | `Cozy.Cartao(padding, escolhido)` | cartões de lista e de escolha |
+| Linha de custo | `Cozy.LinhaCusto(item, precisa, tem)`, `Cozy.TextoCusto` | falta em terracota, parcial "1/2" |
+| Tabela | `new Cozy.Tabela(colunas, larguras)` + `.Linha(celulas…)` | listas com colunas (moradores, pedidos, estoque) |
+| Ficha lateral | `Cozy.FichaLateral(titulo, icone, fechar, out corpo, out rotulo)` | fichas de alvo no mundo (defesa-grupo, animais, oficinas) |
+| Estandarte | `new Cozy.Estandarte(nome, icone, tecido, orla, clique)` (`Ativo`, `Disponivel(bool, motivo)`) | a barra B (`GameUI.HudB.cs`) |
+| Menu de tecido | `Cozy.PainelTecido` (`ApontarPara(estandarte)`), `Cozy.EntradaTecido(...)` | o `_submenu` é um; cada submenu só põe o conteúdo |
+| Pilha de alertas | `GameUI.Alertar(chave, icone, titulo, perigo, ate, abrir)`, `TirarAlerta(chave)` | avisos com decisão (Eventos, Defesa) entram aqui; chave igual não duplica |
+| Faixa livre | `GameUI.TopoLivre` (92) e `GameUI.BaseLivre` (170) | janelas e menus entre o HUD de cima e a barra |
+
+## Inventário (ponto 9fc1cdc + lote 1)
+
+Família = família do guia; Prancha = referência (ou "sem prancha: padrão X").
+
+| Arquivo | Item | Família | Prancha | Estado | Captura |
+|---|---|---|---|---|---|
+| GameUI.HudB.cs | Barra B: dez estandartes na haste (BuildBarraB) | Base | hud | portada | hud-B-1600/1280/1920.png |
+| GameUI.HudB.cs | Destaque único do comando aberto (AtualizarEstandartes) | Base | hud | portada | hud-B-oficios-*.png |
+| GameUI.HudB.cs | Estandarte sem ação (Disponivel=false, motivo no tooltip) | Base | hud | portada | hud-B-nome-longo.png |
+| GameUI.HudB.cs | Resumo da vila em cima à esquerda (nome, moradores, ânimo %, comida, moedas) | Base | hud | portada | hud-B-*.png, hud-B-vila-vazia.png |
+| GameUI.HudB.cs | Relógio + clima + velocidade (❚❚ ½ 1× 2× 3×) | Base | hud | portada | hud-B-*.png |
+| GameUI.HudB.cs | Previsão e Secura sob o relógio (Tempo C) | Base | sem prancha: painel do HUD | só tema | hud-B-*.png, tempo-C.png |
+| GameUI.HudB.cs | Corte da vista (camadas), agora sob o relógio | Base | sem prancha: painel do HUD | só tema | hud-B-*.png |
+| GameUI.HudB.cs | Pilha de alertas reabríveis sob o relógio | Base / Eventos | hud (guia: "pilha de alertas") | portada (só o cartão de perigo entra hoje) | hud-B-nome-longo.png |
+| GameUI.HudB.cs | Itens fixados (rastreador) | Base | sem prancha: painel do HUD | só tema | — |
+| GameUI.HudB.cs | Submenu Ofícios no tecido (profissões, contagem, apagadas) | Ofícios | oficios-menu | portada | hud-B-oficios-*.png, trades-menu.png |
+| GameUI.HudB.cs | Menu de tecido com ponta (todos os submenus) | Base | oficios-menu | portada (moldura) | hud-B-defesa.png, hud-B-construir.png |
+| GameUI.Bottlenecks.cs | Botão "travando" ao lado do relógio | Cidade | cidade-travando | só tema | gargalos-B.png |
+| GameUI.Hud.cs | _hint (mensagem da ferramenta) | Base | sem prancha: faixa | só tema | — |
+| GameUI.Hud.cs | _dock (Colocar à esquerda) | Colocar | colocar-oficinas | só tema | — |
+| GameUI.Hud.cs | Quadro do aldeão selecionado (unit frame) e comerciante | Moradores | sem prancha: ficha-agora (resumo) | só tema (subiu acima da barra) | game-*.png |
+| GameUI.Hud.cs | Tutorial, imigrante, encontro (cartões sob o resumo) | Eventos | sem prancha: diario-dias (cartão) | só tema | — |
+| GameUI.Hud.cs | Boletins que somem | Diário | sem prancha: faixa | só tema | — |
+| GameUI.Hud.cs | Moldura de janela + cabeçalho comum + abas + rodapé | Base | hud/oficios-mestre (cabeçalho) | portada (moldura) | hud-B-janela-cidade.png |
+| GameUI.Hud.cs | kind "vila" (nome, estandarte, fogueira; mover bloqueado com motivo) | Cidade | sem prancha: cidade-geral | só tema | — |
+| GameUI.Hud.cs | kind "expedicao" | Comércio e logística | vizinhos-lista | só tema | — |
+| GameUI.Hud.cs | kind "oficina" abas Receitas / Como fazer / Pedidos (+ vazios) | Ofícios | oficios-auto, oficios-escolha, oficios-mestre, oficios-fila | só tema (conteúdo com a frente de níveis/qualidade/pedidos) | workshop-*.png |
+| GameUI.Hud.cs | AddPotionRule (alquimia no cartão de receita) | Mundo/oficinas | oficios-mestre (Alquimia B) | só tema | — |
+| GameUI.Hud.cs | kind "cidade" aba Diário (+ vazio) | Diário | diario-dias, diario-livro | só tema | game-night.png |
+| GameUI.Hud.cs | kind "cidade" aba Mapa (+ sem cartógrafo) | Vizinhos | vizinhos-mapa | só tema | — |
+| GameUI.Hud.cs | PolicyRow (regras de comer/dormir) | Cidade | sem prancha: tabela | só tema | — |
+| GameUI.Hud.cs | ToggleSubmenu: botões antigos (AddSubButton/AddGroup), inalcançável | — | — | pendente (código morto: apagar num lote) | — |
+| GameUI.Town.cs | aba Geral (faixa da vila, rumo, postura, pontuação, requisitos, escolhas, obras, tesouro, regras) | Cidade | cidade-geral | só tema | game-town.png |
+| GameUI.Town.cs | aba Estoque (+ vazio) | Cidade | cidade-estoque | só tema | — |
+| GameUI.Town.cs | aba Metas | Cidade | cidade-geral (Metas: caminho de títulos) | só tema | game-goals.png |
+| GameUI.Town.cs | aba Vizinhos, TownDetail, comerciante no estandarte (+ vazio) | Vizinhos / Comércio | vizinhos-lista, vizinhos-tratado | só tema | — |
+| GameUI.Bottlenecks.cs | aba Travando (+ "Nada travando em X") | Cidade | cidade-travando | só tema | gargalos-B.png |
+| GameUI.Governo.cs / Government.cs | Rumo, feira, Caminhos, Governo (escolha e em uso) | Cidade | sem prancha: Governo-A/Caminhos-A (lista e detalhes) | só tema | — |
+| GameUI.Outposts.cs | OutpostPanel na aba Geral | Comércio e logística | sem prancha: cartão | só tema | — |
+| GameUI.Outposts.cs | kind "postos" (cartões, colunas, vazio, fundar bloqueado) | Comércio e logística | Postos B (três cartões e ficha) | só tema | outposts-B.png |
+| GameUI.Outposts.cs | kind "fundar" | Comércio e logística | Fundar posto A | só tema | outposts-found-A.png |
+| GameUI.Outposts.cs | Etiqueta do marco do posto | Comércio e logística | sem prancha: etiqueta | só tema | — |
+| GameUI.City.cs | Carta de cidade, prefeito, cidade, produto, planta, lotes, decisões, capital | Cidade | prefeito, Carta-A, Lote-A, Capital-A | só tema | — |
+| GameUI.Diplomacy.cs | Detalhe diplomático, enviado, quadro de vizinho | Vizinhos | vizinhos-tratado | só tema | — |
+| GameUI.Ambush.cs | Escolta, Mandar ajuda, linhas de emboscada | Defesa / Eventos | defesa-ordens | só tema | — |
+| GameUI.Discovery.cs | Diário de exploração (aba Mapa) | Vizinhos | vizinhos-mapa | só tema | — |
+| GameUI.Strips.cs | Submenu Colher | Colher e Zonas | colher | só tema (no tecido) | — |
+| GameUI.Strips.cs | Submenu Zonas (Estoque, Campo, Pasto, Galinheiro, Caça; culturas; caça) | Colher e Zonas | zonas-* | só tema (no tecido; Pasto/Galinheiro do guia ficam para o lote) | zones-*.png |
+| GameUI.Strips.cs | Submenu Defesa (alerta, postura, reunir, vigia, patrulhas, milícia, perigo, ataque) | Defesa | defesa-ordens, defesa-milicia, defesa-atacar | só tema (no tecido) | defense-menu.png, hud-B-defesa.png |
+| GameUI.Submenus.cs | Submenu Colocar (categorias, busca, grade, cartão; vazio) | Colocar | colocar-oficinas, colocar-cercas | só tema (painel do HUD, à esquerda) | — |
+| GameUI.Submenus.cs | Submenu Construir (Decoração, Estrutura, Materiais, ProjectBar) | Construir | construir-comodo, construir-janela | só tema (no tecido) | build-menu.png, hud-B-construir.png |
+| GameUI.Patrol.cs | Traçar ronda (sobreposição, faixa, guardas livres, cartão da rota) | Defesa | defesa-grupo | só tema | patrol-menu.png |
+| GameUI.Citizens.cs | kind "moradores" abas Lista (+ vazio) e Trabalhos | Moradores | moradores-lista, moradores-trabalhos | só tema | game-citizens.png |
+| GameUI.Ficha.cs | kind "ficha": identidade, aba Agora, rodapé, objeto (+ sem aldeão) | Ficha | ficha-agora | só tema | sheet-*.png |
+| GameUI.FichaVida.cs | abas Agora/Vida, aba Vida, faixas de doença/poções/calor/oferenda | Ficha | ficha-vida | só tema | sheet-*.png |
+| GameUI.TradeTree.cs | Árvore de ofícios sobre a ficha | Ficha | profissao-bloqueada, profissao-liberada | só tema | sheet-*.png |
+| GameUI.Forest.cs / Swamp.cs / Volcano.cs | Faixas do Druida, Miasma, Mago na ficha | Ficha | ficha-agora (faixas) | só tema | — |
+| GameUI.Gearbox.cs | kind "cama", "maquina", "caixa" (+ removida) | Mundo/oficinas | sem prancha: defesa-grupo (ficha contextual) | só tema | — |
+| GameUI.Stall.cs | kind "barraca" abas Balcão e Preços (+ sem produtos) | Comércio | cidade-estoque | só tema | — |
+| GameUI.Storage.cs | kind "armazem" (+ item a item) | Comércio e logística | cidade-estoque | só tema | storage-*.png |
+| GameUI.Pen.cs | kind "cercado", rebanho, "animal", "arvore", "moita", "rocha" | Mundo, animais | moradores-familias (cercado), defesa-grupo | só tema | pen-*.png |
+| GameUI.Zones.cs | kind "campo", "selvagem" | Colher e Zonas / Mundo | zonas-campo, defesa-grupo | só tema | wild-*.png |
+| GameUI.Site.cs | kind "escada", "instalar", "obra", "chao" | Construir / Mundo | construir-comodo | só tema | — |
+| GameUI.House.cs | kind "casa" | Construir | construir-comodo | só tema | — |
+| GameUI.Camp.cs | kind "acampamento" (ao lado do campo) | Defesa | defesa-grupo | só tema | acampamento-A.png |
+| GameUI.Volcano.cs | kind "dragao" | Eventos | defesa-grupo | só tema | — |
+| GameUI.RecipeTree.cs | aba Como fazer (materiais, quem faz, onde) | Ofícios | oficios-mestre (wiki de receitas) | só tema | workshop-tree.png |
+| GameUI.Balloons.cs | Balões de fala, pensamento, ânimo, mercado | Mundo | sem prancha: etiqueta | pendente (cores próprias, revisar no lote Mundo) | balloons-*.png |
+| GameUI.TaskMarks.cs | Marcas de tarefa no mundo | Mundo | sem prancha: etiqueta | pendente (revisar no lote Mundo) | — |
+| GameUI.Draft.cs | Setas do projeto | Construir | construir-comodo | pendente | — |
+| GameUI.cs | Etiquetas de nome, medida de arrasto, balão do capturado, etiqueta do campo | Mundo | sem prancha: etiqueta | só tema | — |
+| GameUI.cs | Cartão de perigo (pausa) + entrada na pilha de alertas | Eventos | defesa-ordens (faixa/alerta) | só tema + pilha | — |
+| GameUI.cs | Tooltip do jogo | Base | sem prancha: cartão escuro | portada | sheet-*.png (PinTooltip) |
+| GameUI.cs | FPS (F3) | — | — | só tema | — |
+| GameUI.cs | Pausa, Como jogar, Atalhos, Salvar como, Derrota | Início e configurações | cidade-geral (diálogo) | só tema (título no cabeçalho comum) | game-pause.png |
+| GameUI.cs | Menu principal, Mundos, Criar mundo, Configurações, Escolher aldeões, Carregar, Carregando, Geração, Escolher região | Início e configurações | moradores-familias, cidade-geral, vizinhos-mapa | só tema (sem barra fora da partida) | menu-*.png |
+| GameUI.Banner.cs | Onde fica a vila (escolha do estandarte e etiqueta do local) | Início | vizinhos-mapa | só tema | berco-A.png |
+| GameUI.Dev.cs | Controles de teste (F9) | — | — | só tema | — |
+
+Totais (linhas acima, cada linha pode juntar vários estados do mesmo painel): 66 linhas; **portada 11**,
+**só tema 49**, **pendente 6** (incluindo o código morto do ToggleSubmenu e as etiquetas no mundo).
+
+## Lacunas registradas
+
+- Pasto/Galinheiro com Ovelhas/Gado (zonas-*): mecânica de outro lote; o submenu Zonas só ganhou o tecido.
+- A pilha de alertas recebe hoje só o cartão de perigo (o único aviso com pausa). Os avisos de
+  `origin/feat/telas-defesa` (`GameUI.Avisos.cs`, "Avisos A") devem entrar via `Alertar`/`TirarAlerta`.
+- A janela de Ofícios (receitas, pedidos, qualidade) está com a outra frente; aqui só a moldura e as abas.
+
+## Comparação do lote 1 com as pranchas (capturas reais, 22/12)
+
+Bate com `hud` e `oficios-menu`: dez estandartes na ordem e nas cores das famílias, ícones de 72 px
+nítidos (Point), haste, contorno com ponta, orla e faixa do nome; o ativo sobe 10 px, contorno claro e
+faixa mel, um só por vez; resumo da vila à esquerda (bandeira, nome em mel, moradores, ânimo em %,
+moedas); relógio à direita com sol, dia, hora, estação e velocidade; o menu de tecido pendurado na vara,
+orla lateral, bainha clara e a ponta no centro do estandarte (testado: erro &lt; 2 px em 1280, 1600 e 1920);
+grade de ofícios em quatro colunas com "N aldeões" e "Sem profissional" apagado; "x de y disponíveis".
+
+Diverge (de propósito ou por limite): velocidades do jogo (❚❚ ½ 1× 2× 3×, não 4×); o resumo mostra
+também a comida; sob o relógio ficam a previsão, o corte da vista, a pilha de alertas e os itens fixados
+(e o botão "travando" à esquerda dele), que a prancha não tem; fontes Baloo 2 / Nunito no lugar de
+Georgia / Segoe UI; o degradê do tecido em seis faixas (luz em blocos); as bordas diagonais da ponta
+saem suavizadas pelo Painter2D; o FPS (F3) fica em cima ao centro; a ficha do aldeão agora rola dentro da
+janela (ela cabe entre o HUD e a barra, que fica acessível).

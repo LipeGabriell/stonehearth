@@ -40,6 +40,8 @@ def check(model, steps=60, verbose=False):
 
 if __name__ == "__main__":
     for kind in villager.TOOLS:
+        if kind == "spear":   # a lança não desce de cima: golpeia em estocada (VillagerModel)
+            continue
         (y, p, s), (x, px) = check(villager.tool(kind))
         flag = "  <-- in the ground" if y < 0.3 else ""
         print(f"{kind:8s} lowest {y:6.2f} at {p} s={s}   innermost x {x:5.2f} at {px}{flag}")

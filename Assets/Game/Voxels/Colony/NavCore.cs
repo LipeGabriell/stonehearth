@@ -158,8 +158,21 @@ namespace Hearth.Village
             // Trilha pisada (H2-2): metade do ganho da estrada (CartRules.TrailFloor).
             BlockIds.Trail => (1f + FastestFloor) * 0.5f,
             BlockIds.Sand or BlockIds.SandDark or BlockIds.Farmland => 1.2f,
+            // H4-4: na lama o passo cai a 60% (o passadiço é tábua: como a estrada).
+            BlockIds.Mud or BlockIds.CorruptMud => 1f / Hearth.Voxels.SwampRules.MudWalk,
+            BlockIds.Boardwalk => FastestFloor,
             _ => 1f,
         };
+
+        /// <summary>H4-4: o passo dentro da célula dos pés (o chão já contado): água de 1 bloco sobre a
+        /// lama do pântano, ×0,5; a teia, ×0,3. 1 fora disso.</summary>
+        public static float CellFactor(ref VoxelReader w, int3 feet, ushort floor)
+        {
+            if (w.Block(feet) == BlockIds.Web) return 1f / Hearth.Voxels.SwampRules.WebWalk;
+            if ((floor == BlockIds.Mud || floor == BlockIds.CorruptMud) && w.Water(feet) > 0)
+                return Hearth.Voxels.SwampRules.MudWalk / Hearth.Voxels.SwampRules.WaterWalk;
+            return 1f;
+        }
 
         /// <summary>
         /// The steps out of a feet voxel: the eight columns around (level first, then up or down

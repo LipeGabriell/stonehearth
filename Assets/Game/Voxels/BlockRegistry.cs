@@ -201,7 +201,8 @@ namespace Hearth.Voxels
             };
             blocks[BlockIds.RuneStone] = Solid(new Color32(112, 146, 104, 255), new Color32(132, 134, 140, 255), new Color32(110, 112, 118, 255));
             blocks[BlockIds.AncientPlanks] = Solid(new Color32(204, 170, 110, 255), new Color32(184, 148, 92, 255), new Color32(158, 126, 78, 255));
-            blocks[BlockIds.Farmland] = Solid(new Color32(132, 96, 66, 255), new Color32(122, 92, 64, 255), new Color32(122, 92, 64, 255));
+            // A terra da lavoura do lote 7 (terra A): o fundo do sulco escuro, a terra funda por baixo.
+            blocks[BlockIds.Farmland] = Solid(new Color32(100, 56, 34, 255), new Color32(120, 78, 52, 255), new Color32(120, 78, 52, 255));
             blocks[BlockIds.Ladder] = new BlockDefinition
             {
                 Flags = BlockDefinition.OpaqueFlag,
@@ -209,6 +210,25 @@ namespace Hearth.Voxels
                 Side = new Color32(168, 126, 84, 255),
                 Bottom = new Color32(150, 112, 74, 255),
             };
+            // H4-4, provisórios até a arte própria: lama marrom-esverdeada, lama corrompida quase roxa,
+            // relva morta parda, turfa escura, teia clara (não sólida), salgueiro em casca cinza e folha
+            // verde-oliva, junco, flor-do-brejo, fungo e erva-de-bruxa (blocos que não atrapalham o passo),
+            // o coração em madeira morta e o núcleo escuro, a raiz aflorada e o passadiço.
+            blocks[BlockIds.Mud] = Solid(new Color32(104, 92, 64, 255), new Color32(92, 80, 56, 255), new Color32(80, 70, 50, 255));
+            blocks[BlockIds.CorruptMud] = Solid(new Color32(72, 56, 72, 255), new Color32(62, 48, 62, 255), new Color32(54, 42, 54, 255));
+            blocks[BlockIds.DeadGrass] = Solid(new Color32(128, 116, 82, 255), new Color32(140, 126, 90, 255), dirt);
+            blocks[BlockIds.Peat] = Solid(new Color32(70, 52, 38, 255), new Color32(62, 46, 34, 255), new Color32(54, 40, 30, 255));
+            blocks[BlockIds.Web] = new BlockDefinition { Flags = BlockDefinition.OpaqueFlag, Top = new Color32(226, 226, 220, 255), Side = new Color32(210, 210, 204, 255), Bottom = new Color32(196, 196, 190, 255) };
+            blocks[BlockIds.WillowWood] = Solid(new Color32(150, 140, 120, 255), new Color32(110, 100, 86, 255), new Color32(96, 88, 76, 255));
+            blocks[BlockIds.WillowLeaves] = Solid(new Color32(128, 150, 84, 255), new Color32(110, 132, 74, 255), new Color32(92, 112, 62, 255));
+            blocks[BlockIds.Reed] = new BlockDefinition { Flags = BlockDefinition.OpaqueFlag, Top = new Color32(170, 168, 96, 255), Side = new Color32(132, 146, 76, 255), Bottom = new Color32(104, 92, 64, 255) };
+            blocks[BlockIds.SwampFlower] = new BlockDefinition { Flags = BlockDefinition.OpaqueFlag, Top = new Color32(238, 214, 116, 255), Side = new Color32(120, 150, 90, 255), Bottom = new Color32(104, 92, 64, 255) };
+            blocks[BlockIds.ToxicFungus] = new BlockDefinition { Flags = BlockDefinition.OpaqueFlag, Top = new Color32(150, 196, 82, 255), Side = new Color32(116, 92, 126, 255), Bottom = new Color32(72, 56, 72, 255) };
+            blocks[BlockIds.WitchWeed] = new BlockDefinition { Flags = BlockDefinition.OpaqueFlag, Top = new Color32(146, 92, 170, 255), Side = new Color32(86, 104, 70, 255), Bottom = new Color32(72, 56, 72, 255) };
+            blocks[BlockIds.HeartWood] = Solid(new Color32(90, 80, 78, 255), new Color32(70, 62, 62, 255), new Color32(60, 54, 54, 255));
+            blocks[BlockIds.HeartCore] = Solid(new Color32(60, 30, 70, 255), new Color32(92, 40, 106, 255), new Color32(50, 24, 58, 255));
+            blocks[BlockIds.RootWood] = Solid(new Color32(104, 86, 80, 255), new Color32(80, 66, 64, 255), new Color32(68, 56, 54, 255));
+            blocks[BlockIds.Boardwalk] = Solid(new Color32(176, 140, 96, 255), new Color32(150, 116, 78, 255), new Color32(126, 98, 66, 255));
             blocks[BlockIds.Water] = new BlockDefinition
             {
                 Flags = BlockDefinition.OpaqueFlag, // drawn like a block for now, but not solid ground

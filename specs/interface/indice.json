@@ -1,0 +1,362 @@
+[
+  {
+    "id": "hud",
+    "width": 1440,
+    "height": 880,
+    "elementos": 47,
+    "png": "telas/hud.png",
+    "layout": "medidas/hud.json",
+    "fonte": "html/hud.html"
+  },
+  {
+    "id": "oficios-menu",
+    "width": 1440,
+    "height": 880,
+    "elementos": 85,
+    "png": "telas/oficios-menu.png",
+    "layout": "medidas/oficios-menu.json",
+    "fonte": "html/oficios-menu.html"
+  },
+  {
+    "id": "oficios-auto",
+    "width": 1440,
+    "height": 880,
+    "elementos": 141,
+    "png": "telas/oficios-auto.png",
+    "layout": "medidas/oficios-auto.json",
+    "fonte": "html/oficios-auto.html"
+  },
+  {
+    "id": "oficios-escolha",
+    "width": 1440,
+    "height": 880,
+    "elementos": 157,
+    "png": "telas/oficios-escolha.png",
+    "layout": "medidas/oficios-escolha.json",
+    "fonte": "html/oficios-escolha.html"
+  },
+  {
+    "id": "oficios-mestre",
+    "width": 1440,
+    "height": 880,
+    "elementos": 150,
+    "png": "telas/oficios-mestre.png",
+    "layout": "medidas/oficios-mestre.json",
+    "fonte": "html/oficios-mestre.html"
+  },
+  {
+    "id": "cidade-geral",
+    "width": 1440,
+    "height": 880,
+    "elementos": 138,
+    "png": "telas/cidade-geral.png",
+    "layout": "medidas/cidade-geral.json",
+    "fonte": "html/cidade-geral.html"
+  },
+  {
+    "id": "cidade-travando",
+    "width": 1440,
+    "height": 880,
+    "elementos": 71,
+    "png": "telas/cidade-travando.png",
+    "layout": "medidas/cidade-travando.json",
+    "fonte": "html/cidade-travando.html"
+  },
+  {
+    "id": "cidade-estoque",
+    "width": 1440,
+    "height": 880,
+    "elementos": 141,
+    "png": "telas/cidade-estoque.png",
+    "layout": "medidas/cidade-estoque.json",
+    "fonte": "html/cidade-estoque.html"
+  },
+  {
+    "id": "prefeito",
+    "width": 1440,
+    "height": 880,
+    "elementos": 76,
+    "png": "telas/prefeito.png",
+    "layout": "medidas/prefeito.json",
+    "fonte": "html/prefeito.html"
+  },
+  {
+    "id": "moradores-lista",
+    "width": 1440,
+    "height": 880,
+    "elementos": 137,
+    "png": "telas/moradores-lista.png",
+    "layout": "medidas/moradores-lista.json",
+    "fonte": "html/moradores-lista.html"
+  },
+  {
+    "id": "moradores-trabalhos",
+    "width": 1440,
+    "height": 880,
+    "elementos": 132,
+    "png": "telas/moradores-trabalhos.png",
+    "layout": "medidas/moradores-trabalhos.json",
+    "fonte": "html/moradores-trabalhos.html"
+  },
+  {
+    "id": "moradores-doentes",
+    "width": 1440,
+    "height": 880,
+    "elementos": 71,
+    "png": "telas/moradores-doentes.png",
+    "layout": "medidas/moradores-doentes.json",
+    "fonte": "html/moradores-doentes.html"
+  },
+  {
+    "id": "moradores-familias",
+    "width": 1440,
+    "height": 880,
+    "elementos": 152,
+    "png": "telas/moradores-familias.png",
+    "layout": "medidas/moradores-familias.json",
+    "fonte": "html/moradores-familias.html"
+  },
+  {
+    "id": "ficha-agora",
+    "width": 1366,
+    "height": 820,
+    "elementos": 155,
+    "png": "telas/ficha-agora.png",
+    "layout": "medidas/ficha-agora.json",
+    "fonte": "html/ficha-agora.html"
+  },
+  {
+    "id": "ficha-vida",
+    "width": 1366,
+    "height": 820,
+    "elementos": 92,
+    "png": "telas/ficha-vida.png",
+    "layout": "medidas/ficha-vida.json",
+    "fonte": "html/ficha-vida.html"
+  },
+  {
+    "id": "ficha-equipamentos",
+    "width": 1400,
+    "height": 850,
+    "elementos": 90,
+    "png": "telas/ficha-equipamentos.png",
+    "layout": "medidas/ficha-equipamentos.json",
+    "fonte": "html/ficha-equipamentos.html"
+  },
+  {
+    "id": "ficha-lendaria",
+    "width": 1400,
+    "height": 850,
+    "elementos": 93,
+    "png": "telas/ficha-lendaria.png",
+    "layout": "medidas/ficha-lendaria.json",
+    "fonte": "html/ficha-lendaria.html"
+  },
+  {
+    "id": "oficios-fila",
+    "width": 1440,
+    "height": 880,
+    "elementos": 118,
+    "png": "telas/oficios-fila.png",
+    "layout": "medidas/oficios-fila.json",
+    "fonte": "html/oficios-fila.html"
+  },
+  {
+    "id": "profissao-bloqueada",
+    "width": 1440,
+    "height": 880,
+    "elementos": 74,
+    "png": "telas/profissao-bloqueada.png",
+    "layout": "medidas/profissao-bloqueada.json",
+    "fonte": "html/profissao-bloqueada.html"
+  },
+  {
+    "id": "profissao-liberada",
+    "width": 1440,
+    "height": 880,
+    "elementos": 74,
+    "png": "telas/profissao-liberada.png",
+    "layout": "medidas/profissao-liberada.json",
+    "fonte": "html/profissao-liberada.html"
+  },
+  {
+    "id": "construir-comodo",
+    "width": 1440,
+    "height": 880,
+    "elementos": 98,
+    "png": "telas/construir-comodo.png",
+    "layout": "medidas/construir-comodo.json",
+    "fonte": "html/construir-comodo.html"
+  },
+  {
+    "id": "construir-janela",
+    "width": 1440,
+    "height": 880,
+    "elementos": 89,
+    "png": "telas/construir-janela.png",
+    "layout": "medidas/construir-janela.json",
+    "fonte": "html/construir-janela.html"
+  },
+  {
+    "id": "colocar-oficinas",
+    "width": 1440,
+    "height": 880,
+    "elementos": 126,
+    "png": "telas/colocar-oficinas.png",
+    "layout": "medidas/colocar-oficinas.json",
+    "fonte": "html/colocar-oficinas.html"
+  },
+  {
+    "id": "colocar-cercas",
+    "width": 1440,
+    "height": 880,
+    "elementos": 102,
+    "png": "telas/colocar-cercas.png",
+    "layout": "medidas/colocar-cercas.json",
+    "fonte": "html/colocar-cercas.html"
+  },
+  {
+    "id": "colher",
+    "width": 1440,
+    "height": 880,
+    "elementos": 66,
+    "png": "telas/colher.png",
+    "layout": "medidas/colher.json",
+    "fonte": "html/colher.html"
+  },
+  {
+    "id": "zonas-campo",
+    "width": 1440,
+    "height": 880,
+    "elementos": 94,
+    "png": "telas/zonas-campo.png",
+    "layout": "medidas/zonas-campo.json",
+    "fonte": "html/zonas-campo.html"
+  },
+  {
+    "id": "zonas-estoque",
+    "width": 1440,
+    "height": 880,
+    "elementos": 75,
+    "png": "telas/zonas-estoque.png",
+    "layout": "medidas/zonas-estoque.json",
+    "fonte": "html/zonas-estoque.html"
+  },
+  {
+    "id": "zonas-caca",
+    "width": 1440,
+    "height": 880,
+    "elementos": 72,
+    "png": "telas/zonas-caca.png",
+    "layout": "medidas/zonas-caca.json",
+    "fonte": "html/zonas-caca.html"
+  },
+  {
+    "id": "zonas-ovelhas",
+    "width": 1440,
+    "height": 880,
+    "elementos": 82,
+    "png": "telas/zonas-ovelhas.png",
+    "layout": "medidas/zonas-ovelhas.json",
+    "fonte": "html/zonas-ovelhas.html"
+  },
+  {
+    "id": "zonas-galinheiro",
+    "width": 1440,
+    "height": 880,
+    "elementos": 76,
+    "png": "telas/zonas-galinheiro.png",
+    "layout": "medidas/zonas-galinheiro.json",
+    "fonte": "html/zonas-galinheiro.html"
+  },
+  {
+    "id": "zonas-gado",
+    "width": 1440,
+    "height": 880,
+    "elementos": 84,
+    "png": "telas/zonas-gado.png",
+    "layout": "medidas/zonas-gado.json",
+    "fonte": "html/zonas-gado.html"
+  },
+  {
+    "id": "defesa-ordens",
+    "width": 1440,
+    "height": 880,
+    "elementos": 61,
+    "png": "telas/defesa-ordens.png",
+    "layout": "medidas/defesa-ordens.json",
+    "fonte": "html/defesa-ordens.html"
+  },
+  {
+    "id": "defesa-milicia",
+    "width": 1440,
+    "height": 880,
+    "elementos": 94,
+    "png": "telas/defesa-milicia.png",
+    "layout": "medidas/defesa-milicia.json",
+    "fonte": "html/defesa-milicia.html"
+  },
+  {
+    "id": "defesa-atacar",
+    "width": 1440,
+    "height": 880,
+    "elementos": 110,
+    "png": "telas/defesa-atacar.png",
+    "layout": "medidas/defesa-atacar.json",
+    "fonte": "html/defesa-atacar.html"
+  },
+  {
+    "id": "defesa-grupo",
+    "width": 1440,
+    "height": 880,
+    "elementos": 68,
+    "png": "telas/defesa-grupo.png",
+    "layout": "medidas/defesa-grupo.json",
+    "fonte": "html/defesa-grupo.html"
+  },
+  {
+    "id": "vizinhos-lista",
+    "width": 1440,
+    "height": 880,
+    "elementos": 86,
+    "png": "telas/vizinhos-lista.png",
+    "layout": "medidas/vizinhos-lista.json",
+    "fonte": "html/vizinhos-lista.html"
+  },
+  {
+    "id": "vizinhos-mapa",
+    "width": 1440,
+    "height": 880,
+    "elementos": 88,
+    "png": "telas/vizinhos-mapa.png",
+    "layout": "medidas/vizinhos-mapa.json",
+    "fonte": "html/vizinhos-mapa.html"
+  },
+  {
+    "id": "vizinhos-tratado",
+    "width": 1440,
+    "height": 880,
+    "elementos": 107,
+    "png": "telas/vizinhos-tratado.png",
+    "layout": "medidas/vizinhos-tratado.json",
+    "fonte": "html/vizinhos-tratado.html"
+  },
+  {
+    "id": "diario-dias",
+    "width": 1440,
+    "height": 880,
+    "elementos": 78,
+    "png": "telas/diario-dias.png",
+    "layout": "medidas/diario-dias.json",
+    "fonte": "html/diario-dias.html"
+  },
+  {
+    "id": "diario-livro",
+    "width": 1440,
+    "height": 880,
+    "elementos": 95,
+    "png": "telas/diario-livro.png",
+    "layout": "medidas/diario-livro.json",
+    "fonte": "html/diario-livro.html"
+  }
+]

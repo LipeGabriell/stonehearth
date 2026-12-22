@@ -84,6 +84,11 @@ namespace Hearth.Client
             occupied.TryGetValue(cell, out Entity n) && em.Exists(n) && em.HasComponent<MechanicalPart>(n)
             && em.GetComponentData<MechanicalPart>(n).Kind == PartKind.Rug && MechanicsSystem.IsBuilt(em, n);
 
+        /// <summary>Uma lança em pé no suporte de armas e onde cada uma fica (voxels do modelo,
+        /// things.RACK_SPEARS), pela ordem em que chegam.</summary>
+        const string RackSpear = "furniture/weaponrack_spear";
+        static readonly Vector3[] RackSpears = { new Vector3(-7, 4, 1), new Vector3(8, 4, 1), new Vector3(-2, 4, 1), new Vector3(3, 4, 1) };
+
         static string LidOf(PartKind kind) => kind == PartKind.Chest ? "furniture/chest_lid" : kind == PartKind.Strongbox ? "furniture/strongbox_lid" : null;
 
         /// <summary>Captures and tests: show every station as if someone were working at it.</summary>
@@ -546,7 +551,8 @@ namespace Hearth.Client
             PartKind.Catapult => "furniture/catapult",
             PartKind.Statue => "furniture/statue",
             PartKind.Fountain => "furniture/fountain",
-            // Until its own model is made, the well borrows the stone chest's (a block of stone).
+            // O poço 07A de madeira (lote 1). É 2 x 2 e a peça ainda ocupa um bloco: ele passa meio
+            // bloco de cada lado até o Felipe decidir a ocupação (specs/ARTE-controle.md).
             PartKind.Well => VoxArt.Has("furniture/well") ? "furniture/well" : "furniture/chest_stone",
             PartKind.Loom => "furniture/loom",
             PartKind.Kiln => "furniture/kiln",
@@ -572,7 +578,8 @@ namespace Hearth.Client
             PartKind.SilverBell => VoxArt.Has("furniture/silverbell") ? "furniture/silverbell" : "furniture/chest_stone",
             // H4-2, provisório até a arte própria (alambique de cobre e vidro): a bancada de carpinteiro.
             PartKind.AlchemyBench => VoxArt.Has("furniture/alchemybench") ? "furniture/alchemybench" : "furniture/workbench",
-            // H2-6, provisório até a arte própria (cavalete com lanças e fundas): o boneco de treino.
+            // H2-6: o suporte B do lote 1 (vazio; as lanças guardadas vão à parte). Tem 2,7 blocos de
+            // largura e a peça ocupa um: passa dos lados até o Felipe decidir (specs/ARTE-controle.md).
             PartKind.WeaponRack => VoxArt.Has("furniture/weaponrack") ? "furniture/weaponrack" : "furniture/dummy",
             // H3-1, provisório até a arte própria (mesa do prefeito): a mesa comum.
             PartKind.MayorDesk => VoxArt.Has("furniture/mayordesk") ? "furniture/mayordesk" : "furniture/table",
@@ -589,6 +596,8 @@ namespace Hearth.Client
             PartKind.DragonSkull => VoxArt.Has("furniture/dragonskull") ? "furniture/dragonskull" : VoxArt.Has("furniture/pedestal") ? "furniture/pedestal" : "furniture/chest_stone",
             // H4-5, provisório até a arte própria: a pedra de pé usa o pedestal (ou o baú de pedra).
             PartKind.StandingStone => VoxArt.Has("furniture/standingstone") ? "furniture/standingstone" : VoxArt.Has("furniture/pedestal") ? "furniture/pedestal" : "furniture/chest_stone",
+            // H4-4, provisório até a arte própria: o pedestal de pedra.
+            PartKind.ContainmentMarker => VoxArt.Has("furniture/pedestal") ? "furniture/pedestal" : "furniture/chest_stone",
             _ => null,
         };
 
@@ -730,6 +739,14 @@ namespace Hearth.Client
                     int piles = Hearth.Village.StackLayout.CoinPiles(coins);
                     for (int i = 0; i < piles; i++)
                         VoxArt.Draw("furniture/coins", at * Matrix4x4.Translate(new Vector3(-0.1f + (i - (piles - 1) * 0.5f) * 0.22f, 0.9f, -0.1f)));
+                }
+                if (part.Kind == PartKind.WeaponRack && VoxArt.Has(RackSpear))
+                {
+                    // As lanças guardadas em pé, nos encaixes do suporte, na ordem do estudo (lote 1).
+                    // As fundas ainda não têm lugar desenhado no suporte.
+                    int spears = Mathf.Min(Hearth.Village.Militia.RackOf(em, e).Spears, RackSpears.Length);
+                    for (int i = 0; i < spears; i++)
+                        VoxArt.Draw(RackSpear, at * Matrix4x4.Translate(RackSpears[i] * VoxMesher.VoxelSize));
                 }
                 int seed = part.Anchor.x * 31 + part.Anchor.z * 17 + part.Anchor.y;
                 float top = mesh != null ? mesh.bounds.max.y : 1f;

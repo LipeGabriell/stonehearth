@@ -26,6 +26,8 @@ namespace Hearth.Village
         Freezing,
         /// <summary>H4-6: "Lava a N blocos de [construção]".</summary>
         LavaNear,
+        /// <summary>H4-4: "A mancha chega a [lugar] em N dias" (10 ou menos, um assentamento ou uma lavoura).</summary>
+        BlightNear,
     }
 
     /// <summary>One line of the panel: what is stuck, where, and what a click on it goes to.</summary>
@@ -419,6 +421,41 @@ namespace Hearth.Village
                             Kind = BottleneckKind.LavaNear, Place = map.Of(p.Anchor), Target = e, Grave = d <= LavaRules.BurnReach,
                             Title = $"Lava a {d} {(d == 1 ? "bloco" : "blocos")} de {PartCatalog.Name(p.Kind)}", Detail = Settlements.Name(em, map.Of(p.Anchor)),
                             Spot = p.Anchor, HasSpot = true, Key = "lava:" + e.Index + ":" + e.Version,
+                        });
+                    }
+            }
+
+            // H4-4: "A mancha chega a [lugar] em N dias", com 10 dias ou menos para um assentamento ou uma lavoura.
+            if (Swamps.Has(em) && Swamps.Exists(em) && !Swamps.Of(em).HeartDead)
+            {
+                using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Settlement>()))
+                using (var swampPlaces = q.ToEntityArray(Allocator.Temp))
+                    foreach (Entity place in swampPlaces)
+                    {
+                        int3 c = em.GetComponentData<Settlement>(place).Centre;
+                        int days = Swamps.DaysTo(em, new float2(c.x + 0.5f, c.z + 0.5f));
+                        if (days < 1 || days > SwampRules.WarnDays) continue;
+                        string name = Settlements.Name(em, place);
+                        Lines.Add(new Bottleneck
+                        {
+                            Kind = BottleneckKind.BlightNear, Place = place, Grave = days <= SwampRules.WarnDays / 2, Target = place,
+                            Title = $"A mancha chega a {name} em {days} {(days == 1 ? "dia" : "dias")}", Detail = name, Spot = c, HasSpot = true, Key = Key("mancha", place),
+                        });
+                    }
+                using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Field>()))
+                using (var fields = q.ToEntityArray(Allocator.Temp))
+                    foreach (Entity f in fields)
+                    {
+                        Field field = em.GetComponentData<Field>(f);
+                        float2 mid = new float2(field.Min.x + field.Size.x * 0.5f, field.Min.z + field.Size.y * 0.5f);
+                        int days = Swamps.DaysTo(em, mid);
+                        if (days < 1 || days > SwampRules.WarnDays) continue;
+                        Entity place = map.Of(field.Min);
+                        Lines.Add(new Bottleneck
+                        {
+                            Kind = BottleneckKind.BlightNear, Place = place, Grave = days <= SwampRules.WarnDays / 2, Target = f,
+                            Title = $"A mancha chega à lavoura em {days} {(days == 1 ? "dia" : "dias")}", Detail = Settlements.Name(em, place),
+                            Spot = field.Min, HasSpot = true, Key = "mancha:" + f.Index + ":" + f.Version,
                         });
                     }
             }

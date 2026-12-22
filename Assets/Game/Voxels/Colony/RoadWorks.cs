@@ -9,7 +9,7 @@ using Unity.Mathematics;
 namespace Hearth.Village
 {
     /// <summary>As três obras de caminho (H2-2).</summary>
-    public enum RoadWorkKind : byte { Road, Ramp, Bridge }
+    public enum RoadWorkKind : byte { Road, Ramp, Bridge, Boardwalk }
 
     /// <summary>
     /// Uma obra de caminho marcada fora de qualquer assentamento (H2-2): fica esperando uma frente
@@ -58,6 +58,7 @@ namespace Hearth.Village
         {
             RoadWorkKind.Ramp => "rampa",
             RoadWorkKind.Bridge => "ponte",
+            RoadWorkKind.Boardwalk => "passadiço",
             _ => "estrada",
         };
 
@@ -93,6 +94,8 @@ namespace Hearth.Village
                 Colony.CostOf(pair.Key, out Item item);
                 int per = Colony.BlocksPerUnit(pair.Key);
                 cost.Add(item, (pair.Value + per - 1) / per);
+                // H4-4: o passadiço gasta também 1 resina a cada 3 blocos.
+                if (pair.Key == BlockIds.Boardwalk) cost.Add(Item.Resin, (pair.Value + per - 1) / per);
             }
             return cost;
         }
@@ -300,6 +303,60 @@ namespace Hearth.Village
         /// com estacas até o fundo a cada CartRules.PileEvery blocos. Recusada com vão maior que
         /// CartRules.BridgeSpan ou margens com mais de CartRules.BridgeLevels de diferença.
         /// </summary>
+        /// <summary>
+        /// H4-4 · passadiço de um ponto a outro do pântano, 3 de largura: sobre a lama o bloco do topo
+        /// vira tábua; sobre a poça a tábua fica no nível da lama. Só onde há lama ou poça; até
+        /// CartRules.BoardwalkSpan blocos.
+        /// </summary>
+        public bool PlanBoardwalk(int3 a, int3 b, List<PlannedVoxel> cells, out string why)
+        {
+            cells.Clear();
+            why = null;
+            int2 delta = b.xz - a.xz;
+            if (delta.Equals(int2.zero)) { why = "clique no começo e no fim"; return false; }
+            int2 dir = math.abs(delta.x) >= math.abs(delta.y) ? new int2((int)math.sign(delta.x), 0) : new int2(0, (int)math.sign(delta.y));
+            int length = math.abs(math.csum(delta * dir));
+            if (length > CartRules.BoardwalkSpan) { why = $"mais de {CartRules.BoardwalkSpan} blocos"; return false; }
+            if (!CanPlan) { why = "mapa indisponível"; return false; }
+            int2 side = new int2(-dir.y, dir.x);
+            EntityManager.CompleteAllTrackedJobs();
+            CartSurface surface = Surface();
+            TerrainContext ctx = TerrainContext.For(surface.Config.Seed, surface.Map);
+            for (int k = 0; k <= length; k++)
+            {
+                int2 middle = a.xz + dir * k;
+                for (int w = -(CartRules.BridgeWidth / 2); w <= CartRules.BridgeWidth / 2; w++)
+                {
+                    int2 xz = middle + side * w;
+                    TerrainColumn column = TerrainGenerator.Column(xz.x, xz.y, ctx);
+                    if (column.Swamp == SwampGround.None || column.Swamp == SwampGround.Islet) continue;
+                    int deck = column.Swamp == SwampGround.Pool ? column.Surface + 1 : column.Surface;
+                    int3 at = new int3(xz.x, deck, xz.y);
+                    ushort here = surface.BlockOf(at, column);
+                    if (here == BlockIds.Boardwalk) continue;
+                    if (column.Swamp == SwampGround.Mud && !CartRules.Bogs(here)) continue; // já mexido por alguém
+                    cells.Add(new PlannedVoxel { Voxel = at, Block = BlockIds.Boardwalk, Stage = BuildStage.Foundation });
+                    for (int y = deck + 1; y <= deck + CharacterScale.BodyCells; y++)
+                    {
+                        ushort above = surface.BlockOf(new int3(xz.x, y, xz.y), column);
+                        if (above != BlockIds.Air && above != BlockIds.Water)
+                            cells.Add(new PlannedVoxel { Voxel = new int3(xz.x, y, xz.y), Block = BlockIds.Air, Stage = BuildStage.Foundation });
+                    }
+                }
+            }
+            if (cells.Count == 0) why = "sem lama nem poça aqui (ou o passadiço já está feito)";
+            return cells.Count > 0;
+        }
+
+        /// <summary>Testes (H4-4): a carroça passa de uma célula a outra vizinha (pelo planejador)?</summary>
+        public bool CartCanStep(int3 from, int3 to)
+        {
+            EntityManager.CompleteAllTrackedJobs();
+            CartSurface surface = Surface();
+            TerrainContext ctx = TerrainContext.For(surface.Config.Seed, surface.Map);
+            return surface.CartStep(from, to, TerrainGenerator.Column(from.x, from.z, ctx), TerrainGenerator.Column(to.x, to.z, ctx)) != CartSurface.CartNone;
+        }
+
         public bool PlanBridge(int3 a, int3 b, List<PlannedVoxel> cells, out string why)
         {
             cells.Clear();
@@ -429,13 +486,22 @@ namespace Hearth.Village
                     }
                     w.CreditItem = item;
                     w.Credit = Colony.BlocksPerUnit(cell.Block);
+                    // H4-4: com a tora de cada 3 blocos de passadiço vai 1 resina.
+                    if (cell.Block == BlockIds.Boardwalk && Carts.Take(em, tc.Cart, Item.Resin, 1) == 0)
+                    {
+                        w.Incomplete = true;
+                        w.Missing = Travel.Label64("falta resina");
+                        em.SetComponentData(work, w);
+                        FinishCrew(g, ref t, config, "faltou resina");
+                        return;
+                    }
                 }
                 w.Credit--;
             }
             tc.Work -= CartRules.CrewSecondsPerBlock;
             em.SetComponentData(g, tc);
             VoxelWorldBootstrap.RequestEdit(em, cell.Voxel, cell.Block);
-            if (cell.Block == BlockIds.Road || cell.Block == BlockIds.BridgeDeck) RoadIndex.Mark(em);
+            if (cell.Block == BlockIds.Road || cell.Block == BlockIds.BridgeDeck || cell.Block == BlockIds.Boardwalk) RoadIndex.Mark(em);
             cells = em.GetBuffer<RoadWorkCell>(work);
             cell.Done = true;
             cells[next] = cell;

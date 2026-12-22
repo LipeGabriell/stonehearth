@@ -125,6 +125,13 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 | H4-5 floresta | Seiva e muda ancestral | "Sangrar seiva" (a árvore que dá mais perto, com o custo na dica) e "Plantar a muda ancestral aqui" (no lugar do aldeão) na faixa da floresta |
 | H4-5 floresta | Pacto da guarda num posto: o guardião a caminho do posto | Só a linha do diário ("vai defender o posto") |
 | H4-5 floresta | Porta e portão ancestrais no seletor de desenho da porta | A regra existe (`PartStyles.Ancient`, custo 2 toras ancestrais, o dobro para arrombar); falta escolher no seletor |
+| H4-4 bruxa | Janela da bruxa (mockup `Bruxa-A` aprovado; a tela é de outra pessoa): retrato e nome, o que oferece e o preço, o que o aldeão leva | Faixa provisória na ficha de qualquer adulto, depois de achado o pântano (`GameUI.Swamp.cs`): chip com o nome ("preços dobrados" quando for o caso) e um botão por serviço com o preço no rótulo e o que leva na dica (cada receita em essências e em moedas, cada raiz no mapa, antídoto ×2, vender a essência do estoque; com o coração morto, fungo e erva ×5). Cinza com o motivo quando não dá. A resposta dela vai ao diário. Sem retrato |
+| H4-4 raiz | Confirmação do primeiro corte (mockup `Raiz-A` aprovado): o que se perde para sempre | Na mesma faixa, "Cortar a raiz N" (só as conhecidas) e "Abrir o coração" (com as três cortadas): o primeiro clique mostra o aviso inteiro em texto e o botão vira "Confirmar: …"; o segundo manda. Sem janela própria |
+| H4-4 ficha | Barra de Miasma (mockup `Ficha-Calor-A` aprovado, a mesma faixa do Calor) e a máscara | Chip "Miasma N" (mel; telha de 50 em diante), "máscara · N dias", "colete de escamas", "envenenado"; a podridão com o chip da doença (tratamentos que faltam, ou o antídoto) |
+| H4-4 mapa | Camada de ameaças (mockup `Mapa-Ameacas-A` aprovado): a mancha com o raio de agora e o de daqui a 10 dias, raízes conhecidas, marcos, a palafita | Não existe (a raiz mostrada pela bruxa só aparece como botão de corte e no diário) |
+| H4-4 gargalos | "A mancha chega a [lugar] em N dias" | Linha na aba Travando (assentamento e lavoura a 10 dias ou menos; grave a 5), sem ícone próprio |
+| H4-4 passadiço | Prévia com custo no cursor | A ferramenta "Passadiço" em Construir (dois cliques, como a ponte): a prévia em blocos e o custo (toras e resina) no texto |
+| H4-4 ninho e resina | Ordem sobre o ninho e sobre o salgueiro | Botões "Destruir ninho N" (só os já tecidos) e "Sangrar salgueiro" (o mais perto do aldeão) na faixa |
 | H2-4 posto atacado | Escolha de quem vai no reforço e na retomada (lista dos lutadores com vida, arma e o motivo de quem não pode) | Na ficha do posto (janela Postos): um botão "Mandar reforço" (posto de pé) ou "Retomar" (posto tomado) que manda todos os lutadores de fora do posto em condição; quem não pode aparece com o motivo na dica do botão; a chave "Ficam como moradores" ao lado de Retomar |
 | H2-4 posto atacado | Botões "Ir ao local" e "Mandar reforço" dentro do aviso de ataque | O aviso vai ao diário com pausa e com o lugar (clicar leva a câmera); "Mandar reforço" fica na janela Postos |
 | H2-4 posto atacado | Estado do posto em uma palavra no cartão (em paz, descoberto, sob ataque, tomado há N dias) e "esvaziam em N dias" | Chip no cartão da janela Postos e na ficha, com as palavras da especificação (sem mockup próprio) |
@@ -149,11 +156,11 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 
 Aprovados: poço, toca de lobos, toca de urso, totem, fogueira (sem chama), depósito, jaula, tenda, marco do posto de pé e caído. **As estacas saíram: o acampamento orc não tem borda** (tirar do jogo o meio anel de estacas que a H1-1 pôs).
 
-Prévia em `Captures/Fronteira/arte-fronteira.png` (gerada por `python Tools/voxart/frontier.py`). Desde 19/12 todos são gerados por `python Tools/voxart/build.py` em `Resources/Vox/frontier`. **Ligados**: totem, fogueira, depósito (vazio, pela metade, cheio), jaula (fechada com cativo, aberta sem), tenda, o marco do posto (de pé, caído na ruína, transparente a caminho e na mão ao fundar) e as tocas de lobos e de urso (desenhadas onde a toca está marcada, a boca virada para a vila; a mancha de terra ou pedra no chão fica, as pedras de bloco saíram). **Gerados e não ligados**: poço (o poço do jogo ocupa 1 bloco e o modelo tem 2 × 2: ligar pede mudar a ocupação da peça, decisão do Felipe). Os bichos da toca ainda podem nascer dentro do modelo (nascem perto do ponto da toca).
+Prévia em `Captures/Fronteira/arte-fronteira.png` (gerada por `python Tools/voxart/frontier.py`). Desde 19/12 todos são gerados por `python Tools/voxart/build.py` em `Resources/Vox/frontier`. **Ligados**: totem, fogueira, depósito (vazio, pela metade, cheio), jaula (fechada com cativo, aberta sem), tenda, o marco do posto (de pé, caído na ruína, transparente a caminho e na mão ao fundar) e as tocas de lobos e de urso (desenhadas onde a toca está marcada, a boca virada para a vila; a mancha de terra ou pedra no chão fica, as pedras de bloco saíram). **Gerado e não ligado**: o poço de pedra de `frontier.py` (substituído em 22/12 pelo poço 07A de madeira, ligado em `furniture/well`; ver `specs/ARTE-controle.md`). Os bichos da toca ainda podem nascer dentro do modelo (nascem perto do ponto da toca).
 
 | Modelo | Substitui |
 | --- | --- |
-| Poço | O baú de pedra usado como poço |
+| Poço | O baú de pedra usado como poço (feito em 22/12 com o 07A de madeira) |
 | Toca de lobos, toca de urso | A mancha de terra ou pedra no chão |
 | Totem, fogueira, depósito (vazio e cheio), jaula (fechada e aberta), tenda | Os blocos de tora e pedra do acampamento orc |
 | Marco do posto (de pé e caído) | O estandarte em escala menor |
@@ -168,12 +175,17 @@ Dito pelo Felipe em 19/12: o marco caído está bom; a fogueira não leva chama 
 
 Tamanho, modelos e pose aprovados nas folhas `Captures/Arte/carrocas.png` e `Captures/Arte/condutor.png`. A segunda é gerada por `python Tools/voxart/preview_cart.py`. Modelos ligados em `OutpostRenderSystem` e `VillagerModel`, sem mudar a simulação nem a ocupação.
 
+## Arte aprovada ligada em 22/12 (Lote A de `specs/ARTE-controle.md`)
+
+Deixaram de ser provisórios: a lavoura (terra A do lote 7, seca quando pede água e escura depois de regada, e as sete culturas nas quatro fases: trigo C, milho B, cenoura A, nabo A, abóbora C, linho C, flor de tinta A), a lança da milícia B (na mão, com a estocada de duas mãos, e deitada na pilha), o suporte de armas B (vazio e com 1 a 4 lanças em pé) e o poço 07A de madeira. Gerados por `python Tools/voxart/build.py` (`lavoura.py`, `villager.tool("spear")`, `things.weaponrack`, `things.well`); `python Tools/voxart/confere_astra.py` confere que a geometria é a dos VOX aprovados.
+
+**Dúvida aberta para o Felipe — ocupação**: o poço aprovado tem 2 × 2 e o suporte 2,7 blocos de largura (4,5 de altura com as lanças), mas as duas peças ainda ocupam 1 bloco (o suporte, 1 × 2 de altura). A regra não mudou: os modelos ficam centrados no bloco e passam para os vizinhos até a decisão.
+
 ## Arte provisória
 
 | De onde | O quê | Provisório de hoje |
 | --- | --- | --- |
 | H1-5 predadores | Som do uivo | Não há; só a linha no diário |
-| H2-5 seca | Poço | Modelo do baú de pedra |
 | H2-5 doença | Ícone e pensamento de febre | O balão de resfriado serve para as duas |
 | H1-3 ataque | Depósito em chamas e queimado | O depósito vazio com fumaça de cubos |
 | H1-3 ataque | Totem caído (ruína) | O modelo do totem deitado |
@@ -211,8 +223,8 @@ Tamanho, modelos e pose aprovados nas folhas `Captures/Arte/carrocas.png` e `Cap
 | H4-2 alquimia | Almofariz, frasco vazio e cheio em sete cores | Silhuetas existentes recoloridas (mão, bolsa, coração) |
 | H4-2 alquimia | Pose de trabalho na bancada, gesto de beber (3 s) | A pose de oficina de sempre; o gesto de comer |
 | H4-2 alquimia | Marca de quem está sob efeito | Dois cubinhos acesos da cor da poção subindo (`Client/AlchemyRenderSystem.cs`) |
-| H2-6 milícia | Lança de milícia (item e na mão), golpe de lança (estocada) | Ícone das espadas recolorido; na mão, a espada do guarda com a pose dele (a funda usa o modelo de antes) |
-| H2-6 milícia | Suporte de armas vazio e com 1 a 4 armas | Modelo do boneco de treino |
+| H2-6 milícia | Ícone da lança de milícia | Ícone das espadas recolorido (a lança B na mão, a estocada e o item no chão entraram em 22/12) |
+| H2-6 milícia | Fundas guardadas no suporte | O suporte B (22/12) mostra só as lanças; as fundas guardadas não aparecem |
 | H2-6 expedição | Trouxa de viagem nas costas | Nada (a própria spec aceita) |
 | H4-5 floresta | Blocos: madeira e folha ancestrais, musgo, pedra de pé, flor-da-lua | Blocos lisos de três tons desenhados pelo terreno (cores em `BlockRegistry`); a flor-da-lua é um bloco claro inteiro, com um cubinho aceso em cima à noite |
 | H4-5 floresta | Árvore ancestral em três portes e a árvore-mãe, com raízes em arco | Gerada em blocos pela regra (`AncientGrove.BlockAt`): tronco, raízes em viga e pé, copa em camadas octogonais; sem modelo de voxel por cima; os três portes são a variação de tronco e altura |
@@ -256,6 +268,14 @@ Tamanho, modelos e pose aprovados nas folhas `Captures/Arte/carrocas.png` e `Cap
 | H4-6 dragão | Modelo grande em blocos com todas as animações (dormir enrolado, acordar, andar, morder, cauda, sopro, levantar voo, voar em círculo, mergulho com sopro, pegar presa, cair, fugir) | Cubos: corpo, ventre, pescoço, cabeça, cauda em 4 blocos, asas que batem em voo; o fogo de cubos à frente no ataque e no chão; o tesouro como blocos dourados acesos com a aura de item raro |
 | H4-6 Mago | Roupa própria, lança de fogo, muro de chamas | A camisa em vermelho-brasa; lança e muro sem efeito visível (o muro aparece só pela madeira que queima) |
 | H3-3 governo | Proclamação no estandarte, assembleia, treino junto ao suporte (a especificação não lista arte) | O governante e os adultos de pé virados para o estandarte, sem pose própria; o treino com a pose de oficina virada para o suporte |
+| H4-4 blocos | Lama, lama corrompida, relva morta, turfa, teia | Blocos lisos de cor própria (`BlockRegistry`); a teia é um bloco claro inteiro, não sólido |
+| H4-4 água | Água parada do pântano, a contaminada (cor própria) e a neblina baixa do bioma | A água de sempre (a frente da água e do céu não é minha); sem neblina própria |
+| H4-4 flora | Salgueiro-do-brejo (são e nu, três tons), junco, flor-do-brejo, fungo tóxico, erva-de-bruxa | O salgueiro gerado em blocos pela regra (`Swamp.WillowBlock`: tronco de 3 ou 4, copa larga de um tom só, beira que pende); na mancha fica o tronco. As plantas são blocos inteiros que não atrapalham o passo. As árvores comuns na mancha: um tronco nu em cubos no lugar do modelo |
+| H4-4 estruturas | Coração (árvore morta com núcleo que pulsa), raiz aflorada (viva e cortada), palafita da bruxa, marco de contenção, passadiço | Coração e raízes em blocos de madeira morta (`Swamp.StructureBlock`), o núcleo em dois blocos escuros com um cubo aceso que pulsa; raiz cortada: fica o toco de 1. Palafita em tábua, madeira escura, sapê e escada. O marco usa o modelo do pedestal; o passadiço é um bloco de tábua |
+| H4-4 itens | Máscara de ervas (no rosto), colete de escamas e os 15 itens novos | Silhuetas existentes recoloridas; a máscara e o colete não aparecem no aldeão |
+| H4-4 criaturas | Fogo-fátuo, lagarto-do-brejo, sapo-boi (língua), aranha gigante (tecer, picar), afogado (levantar-se, afundar) | Cubos (`Client/SwampRenderSystem.cs`): lagarto baixo de quatro patas, sapo largo de olhos acesos, aranha de oito pernas, afogado cinza que sobe da água; um cubinho roxo sobre a criatura corrompida. Fogo-fátuo: um cubinho aceso girando sobre uma em cada quatro flores-do-brejo, à noite. Sem a língua nem a teia sendo tecida |
+| H4-4 bruxa | Retrato e modelo | Cubos na porta da palafita (corpo, cabeça, chapéu); sem retrato |
+| H4-4 efeitos | Miasma, brilho, esporos em cubinhos; fumaça do incenso | Esporos roxos subindo na mancha perto da câmera; fumaça de cubos sobre a luz com incenso; sem nuvem de Miasma |
 
 ## Para olhar com calma
 

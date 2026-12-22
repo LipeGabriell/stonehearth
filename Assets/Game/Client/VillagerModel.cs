@@ -119,6 +119,9 @@ namespace Hearth.Client
         /// <summary>How far ahead of the feet a wheelbarrow stands while pushed (its handles in
         /// the hands), in blocks.</summary>
         const float CartAhead = 1.8f;
+        /// <summary>A estocada da lança: a mão de trás (x, acima da mão parada, de onde a onde em z), o
+        /// ângulo da haste para o meio e a distância da outra mão na haste (voxels).</summary>
+        const float ThrustX = 8.5f, ThrustUp = 2f, ThrustBack = 3f, ThrustOut = 8f, ThrustYaw = 12f, ThrustReach = 9f;
 
         static readonly string[] HairNames = { "short", "long", "bun", "ponytail", "cropped" };
 
@@ -182,6 +185,9 @@ namespace Hearth.Client
             public bool TwoHanded;
         }
 
+        /// <summary>A lança da milícia na mão (lote 1, lança B): golpeia em estocada, não de cima.</summary>
+        public const string Spear = "villager/tool_spear";
+
         public static Gear GearOf(EntityManager em, Entity v, Profession job, bool trader)
         {
             var gear = new Gear { MainHand = trader ? null : "villager/tool_" + ToolOf(job) };
@@ -192,11 +198,11 @@ namespace Hearth.Client
                 gear.TwoHanded = true;
                 gear.Back = "villager/back_quiver";
             }
-            // H2-6: a arma de milícia na mão (provisório: a lança usa a espada do guarda).
+            // H2-6: a arma de milícia na mão (a lança B do lote 1, com a estocada; a funda).
             if (!trader && em.HasComponent<Hearth.Village.Militiaman>(v))
             {
                 Hearth.Village.MilitiaWeapon w = em.GetComponentData<Hearth.Village.Militiaman>(v).Weapon;
-                if (w == Hearth.Village.MilitiaWeapon.Spear) gear.MainHand = "villager/tool_sword";
+                if (w == Hearth.Village.MilitiaWeapon.Spear) gear.MainHand = VoxArt.Has(Spear) ? Spear : "villager/tool_sword";
                 else if (w == Hearth.Village.MilitiaWeapon.Sling) gear.MainHand = "villager/tool_sling";
             }
             if (em.HasComponent<Equipment>(v))
@@ -371,7 +377,10 @@ namespace Hearth.Client
                 strike = 1f - strike; // 0 raised .. 1 struck
             }
             bool aiming = working && gear.TwoHanded;
-            float lean = use == Use.Cart ? 6f : pushing || use != Use.None ? 0f : aiming ? 2f : working ? Mathf.Lerp(-5f, 12f, strike) : walking ? 5f : 0f;
+            // A lança vai em estocada (lote 1, `lote1-milicia.png`): as duas mãos nela, na altura do
+            // peito, ela recua e sai reta para a frente; o corpo acompanha um pouco.
+            bool thrusting = working && gear.MainHand == Spear;
+            float lean = use == Use.Cart ? 6f : pushing || use != Use.None ? 0f : aiming ? 2f : thrusting ? Mathf.Lerp(-3f, 6f, strike) : working ? Mathf.Lerp(-5f, 12f, strike) : walking ? 5f : 0f;
 
             // Standing about: look around now and then, blink.
             bool still = !walking && !working && !body.Sleeping && use == Use.None;
@@ -503,6 +512,14 @@ namespace Hearth.Client
                 float draw = (Mathf.Sin(time * 2.4f + seed) * 0.5f + 0.5f) * 0.3f;
                 left = new Vector3(-0.5f, handY + 5f, 14.5f);
                 right = new Vector3(-0.5f, handY + 5f, 9.3f - draw);
+            }
+            else if (thrusting)
+            {
+                // A mão direita atrás, a esquerda 9 adiante na haste, as duas fora do tronco e abaixo
+                // da barba; a haste entra um pouco para o meio (12°), como na prancha aprovada.
+                right = new Vector3(ThrustX, handY + ThrustUp, Mathf.Lerp(ThrustBack, ThrustOut, strike));
+                rightTurn = Quaternion.Euler(0f, -ThrustYaw, 0f);
+                left = right + rightTurn * new Vector3(0f, 0f, ThrustReach);
             }
             else if (working)
             {
@@ -643,6 +660,8 @@ namespace Hearth.Client
                 case Item.Chair: path = "furniture/chair"; pose = Matrix4x4.Scale(Vector3.one * 0.45f); break;
                 case Item.Chest: path = "furniture/chest_whole"; pose = Matrix4x4.Scale(Vector3.one * 0.55f); break;
                 case Item.Crate: path = "furniture/crate"; pose = Matrix4x4.Scale(Vector3.one * 0.5f); break;
+                // A lança B (lote 1) tem 4 blocos: deitada e reduzida, cabe na pilha e na mão.
+                case Item.MilitiaSpear: path = "items/militiaspear"; pose = Matrix4x4.Scale(Vector3.one * 0.2f); break;
                 default: path = "items/" + item.ToString().ToLowerInvariant(); break;
             }
             Mesh mesh = Resources.Load<Mesh>("Vox/" + path);

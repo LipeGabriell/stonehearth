@@ -82,90 +82,6 @@ namespace Hearth.Client
             _hud.Add(_pause);
         }
 
-        /// <summary>
-        /// The game's own screen, as Stonehearth's: top left a short bar (the village's name, a
-        /// click opens it, and four numbers); top right the sun or moon with the time, the weather
-        /// under it; the speed with the layers at the bottom right; pinned items under the clock.
-        /// </summary>
-        void BuildClock()
-        {
-            var bar = HudPanel(Cozy.Row(0), 10f, 5f);
-            bar.style.position = Position.Absolute;
-            bar.style.top = 10;
-            bar.style.left = 10;
-            bar.style.alignItems = Align.Center;
-            bar.Add(Cozy.Icon("icons/flag", Cozy.Terracotta, 20f));
-            _villageName = Cozy.Heading("", 17f);
-            _villageName.style.marginLeft = 6;
-            _villageName.style.marginRight = 10;
-            _villageName.pickingMode = PickingMode.Position;
-            _villageName.tooltip = "Ver estandarte e fogueira";
-            _villageName.RegisterCallback<ClickEvent>(_ => OpenVillage());
-            bar.Add(_villageName);
-            _people = StatSlot(bar, "icons/people", Cozy.Wood, "Moradores");
-            _mood = StatSlot(bar, MoodIcon(MoodLevel.Content), Cozy.Berry, "Ânimo médio");
-            _food = StatSlot(bar, "icons/apple", Cozy.Terracotta, "Comida no estoque");
-            _coins = StatSlot(bar, "icons/coins", Cozy.Honey, "Moedas");
-            _hud.Add(bar);
-
-            // Top right: what is stuck (H3-5, Gargalos B), then the clock and what hangs under it.
-            var topRight = Cozy.Row(0);
-            topRight.style.position = Position.Absolute;
-            topRight.style.top = 10;
-            topRight.style.right = 10;
-            topRight.style.alignItems = Align.FlexStart;
-            topRight.pickingMode = PickingMode.Ignore;
-            VisualElement stuck = BuildStuckButton();
-            stuck.style.marginRight = 90;
-            topRight.Add(stuck);
-            var column = Cozy.Column();
-            column.style.alignItems = Align.FlexEnd;
-            topRight.Add(column);
-            // The clock in one line: the sky now, the hour, the season and the day.
-            var clock = HudPanel(Cozy.Row(0), 12f, 6f);
-            clock.style.alignItems = Align.Center;
-            clock.tooltip = "Clique para o menu (Esc)";
-            clock.RegisterCallback<ClickEvent>(_ => TogglePause());
-            _clockGlyph = new VisualElement { pickingMode = PickingMode.Ignore };
-            clock.Add(_clockGlyph);
-            _clock = Cozy.Heading("", 18f, Cozy.Creme);
-            _clock.style.marginLeft = 10;
-            _clock.pickingMode = PickingMode.Ignore;
-            clock.Add(_clock);
-            _clockDay = Cozy.Txt("", 12f, Cozy.CremeSuave);
-            _clockDay.style.marginLeft = 10;
-            _clockDay.pickingMode = PickingMode.Ignore;
-            clock.Add(_clockDay);
-            column.Add(clock);
-            // Under it (H2-5, Tempo C chosen on 19/12): the next three days in icons and the Secura.
-            _forecast = HudPanel(Cozy.Row(0), 10f, 6f);
-            _forecast.style.marginTop = 6;
-            _forecast.style.alignItems = Align.Center;
-            _forecastIcons = Cozy.Row(0);
-            _forecastIcons.style.marginBottom = 0;
-            _forecastIcons.pickingMode = PickingMode.Ignore;
-            _forecast.Add(_forecastIcons);
-            var split = new VisualElement { pickingMode = PickingMode.Ignore };
-            split.style.width = 2;
-            split.style.height = 20;
-            split.style.marginLeft = split.style.marginRight = 8;
-            split.style.backgroundColor = Cozy.Moldura;
-            _forecast.Add(split);
-            _forecast.Add(Cozy.Icon("icons/gota", Cozy.Ceu, 20f));
-            _dryness = Cozy.Txt("", 14f, Cozy.Mel);
-            _dryness.style.marginLeft = 6;
-            _dryness.pickingMode = PickingMode.Ignore;
-            _forecast.Add(_dryness);
-            column.Add(_forecast);
-            _tracker = HudPanel(Cozy.Column(), 8f, 6f);
-            _tracker.style.marginTop = 6;
-            _tracker.style.minWidth = 150;
-            column.Add(_tracker);
-            _pins = ItemPins.Parse(PlayerPrefs.GetString(PinsKey, ""));
-            RebuildTracker();
-            _hud.Add(topRight);
-        }
-
         VisualElement _clockGlyph, _forecastIcons;
         Label _clockDay, _dryness;
         string _clockGlyphShown, _forecastShown;
@@ -302,7 +218,7 @@ namespace Hearth.Client
         {
             var bottom = Cozy.Column();
             bottom.style.position = Position.Absolute;
-            bottom.style.bottom = 10;
+            bottom.style.bottom = 12;
             bottom.style.left = 0;
             bottom.style.right = 0;
             bottom.style.alignItems = Align.Center;
@@ -322,49 +238,20 @@ namespace Hearth.Client
             _hint.pickingMode = PickingMode.Ignore;
             bottom.Add(_hint);
 
-            // The submenus grow upward from the bar: each kind lays out its own wood panels here.
-            _submenu = Cozy.Column();
-            _submenu.style.display = DisplayStyle.None;
-            _submenu.style.alignItems = Align.Center;
-            _submenu.style.marginBottom = 6;
-            _submenu.pickingMode = PickingMode.Ignore;
+            // The submenus grow upward from the bar, on one cloth pointing at their banner (GameUI.HudB.cs).
+            _submenu = BuildPano();
             bottom.Add(_submenu);
 
-            var bar = HudPanel(Cozy.Row(0), 4f, 4f);
-            bar.style.backgroundColor = Cozy.Barra;
-            foreach (Command c in Commands)
-            {
-                Command command = c;
-                var button = new Button(() => OnCommand(command.Id)) { text = "" };
-                Cozy.StyleBarButton(button);
-                button.style.marginLeft = button.style.marginRight = 2;
-                VisualElement icon = Cozy.Icon(command.Icon, command.ItemIcon ? Color.white : Cozy.Mel, 28f);
-                icon.style.marginRight = 0;
-                icon.pickingMode = PickingMode.Ignore;
-                button.Add(icon);
-                Label caption = Cozy.Txt(command.Label, 11f);
-                caption.style.unityTextAlign = TextAnchor.MiddleCenter;
-                caption.style.marginTop = 2;
-                caption.style.whiteSpace = WhiteSpace.NoWrap;
-                caption.pickingMode = PickingMode.Ignore;
-                button.Add(caption);
-                GameAction shortcut = command.Key;
-                string label = command.Label;
-                button.tooltip = $"{label} ({KeyBindings.Label(shortcut)})";
-                button.RegisterCallback<MouseEnterEvent>(_ => button.tooltip = $"{label} ({KeyBindings.Label(shortcut)})");
-                button.name = "bar-" + command.Id;
-                _barButtons[command.Id] = button;
-                bar.Add(button);
-            }
-            bottom.Add(bar);
+            // HUD B: the ten banners on their pole (GameUI.HudB.cs).
+            bottom.Add(BuildBarraB());
             _hud.Add(bottom);
 
             // The big menus (building, placing) dock down the left of the screen, as Stonehearth's.
             _dock = Cozy.Column();
             _dock.style.position = Position.Absolute;
             _dock.style.left = 10;
-            _dock.style.top = 56;
-            _dock.style.bottom = 96;
+            _dock.style.top = TopoLivre;
+            _dock.style.bottom = BaseLivre;
             _dock.style.display = DisplayStyle.None;
             _dock.pickingMode = PickingMode.Ignore;
             _hud.Add(_dock);
@@ -411,7 +298,7 @@ namespace Hearth.Client
             ToggleSubmenu(kind);
         }
 
-        void ToggleSubmenu(string kind)
+        void ToggleSubmenuConteudo(string kind)
         {
             if (_submenuKind == kind && _submenu.style.display == DisplayStyle.Flex)
             {
@@ -436,34 +323,7 @@ namespace Hearth.Client
                 case "construir": BuildMenu(); return;
                 case "colocar": PlaceMenu(); return;
                 case "defesa": DefenseMenu(); return;
-                case "oficios":
-                {
-                    var panel = StripPanel(800f);
-                    panel.Add(Cozy.SectionHead("Escolha um ofício"));
-                    var strip = Cozy.Row(4);
-                    strip.style.flexWrap = Wrap.Wrap;
-                    var shown = new HashSet<Profession>();
-                    foreach (var recipe in Recipes.All)
-                    {
-                        var job = recipe.Profession;
-                        if (!shown.Add(job)) continue;
-                        VisualElement tile = StripTool(Professions.Name(job), Cozy.ProfessionIcon(job, 24f), false, () =>
-                        {
-                            _stationFilter = null;
-                            _craftFilter = job;
-                            _ordersTrade = null;
-                            _ordersBlocked = false;
-                            _recipeSearch = "";
-                            OpenWindow("oficina", "Receitas");
-                        }, Professions.Name(job));
-                        tile.name = "trade-pick-" + job;
-                        tile.style.width = 104; // "Artesão de pedra" whole
-                        strip.Add(tile);
-                    }
-                    panel.Add(strip);
-                    _submenu.Add(panel);
-                    return;
-                }
+                case "oficios": OficiosMenu(); return; // the oficios-menu cloth (GameUI.HudB.cs)
                 case "colher": HarvestMenu(); return;
             }
             // The kinds not redrawn yet: their buttons in one wood panel.
@@ -644,7 +504,7 @@ namespace Hearth.Client
                     AddGroup("Marcos", new[] { PartKind.VillageHearth, PartKind.Shrine });
                     AddGroup("Praça", new[] { PartKind.Statue, PartKind.Fountain });
                     AddGroup("Móveis", new[] { PartKind.Bed, PartKind.Table, PartKind.Chair, PartKind.Chest, PartKind.Crate, PartKind.Strongbox, PartKind.MarketStall });
-                    AddGroup("Enfeites", new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner, PartKind.CrystalLamp, PartKind.Pedestal, PartKind.SilverBell, PartKind.StandingStone });
+                    AddGroup("Enfeites", new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner, PartKind.CrystalLamp, PartKind.Pedestal, PartKind.SilverBell, PartKind.StandingStone, PartKind.ContainmentMarker });
                     AddGroup("Engenharia", new[] { PartKind.WaterWheel, PartKind.Windmill, PartKind.Windmill2, PartKind.Windmill3, PartKind.Windmill4, PartKind.Shaft, PartKind.VerticalShaft, PartKind.Gearbox, PartKind.HandCrank, PartKind.ChainSprocket });
                     {
                         // Laying a chain between two sprockets already placed.
@@ -730,57 +590,12 @@ namespace Hearth.Client
             _unitFrame = Cozy.Panel(Cozy.Row(0), 8f);
             _unitFrame.style.paddingTop = 22;
             _unitFrame.style.position = Position.Absolute;
-            _unitFrame.style.left = 10;
-            _unitFrame.style.bottom = 10;
+            _unitFrame.style.left = 24;
+            _unitFrame.style.bottom = BaseLivre;
             _unitFrame.style.width = 340;
             _unitFrame.style.alignItems = Align.FlexStart;
             _unitFrame.style.display = DisplayStyle.None;
             _hud.Add(_unitFrame);
-        }
-
-        /// <summary>Bottom right: the cut level (to look underground) and the game speed.</summary>
-        void BuildViewControls()
-        {
-            var column = Cozy.Column();
-            column.style.position = Position.Absolute;
-            column.style.bottom = 10;
-            column.style.right = 10;
-            column.style.alignItems = Align.FlexEnd;
-
-            var layers = HudPanel(Cozy.Row(2), 6f, 4f);
-            layers.style.alignItems = Align.Center;
-            layers.Add(Cozy.Icon("icons/layers", Cozy.Mel, 18f));
-            Button down = Cozy.Button("▼", () => Rig?.StepLayer(-1), null, 12f);
-            _layerLabel = Cozy.Txt("Superfície", 12f, Cozy.Creme);
-            _layerLabel.style.width = 112;
-            _layerLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
-            Button up = Cozy.Button("▲", () => Rig?.StepLayer(+1), null, 12f);
-            Button surface = Cozy.Button("Voltar", () => Rig?.ToSurface(), Cozy.CreamDark, 11f);
-            down.tooltip = "Descer uma camada e ver o subterrâneo ([, Page Down ou Ctrl + roda)";
-            up.tooltip = "Subir uma camada (], Page Up ou Ctrl + roda)";
-            surface.tooltip = "Voltar à superfície (Home)";
-            layers.tooltip = "Corte da vista: o que ninguém explorou aparece como rocha escura.";
-            layers.Add(down);
-            layers.Add(_layerLabel);
-            layers.Add(up);
-            layers.Add(surface);
-            column.Add(layers);
-
-            var speed = HudPanel(Cozy.Row(2), 6f, 4f);
-            speed.style.marginTop = 6;
-            string[] labels = { "❚❚", "½", "▶", "▶▶", "▶▶▶" };
-            string[] names = { "Pausa", "0,5×", "1×", "2×", "3×" };
-            float[] scales = { 0f, 0.5f, 1f, 2f, 3f };
-            for (int i = 0; i < labels.Length; i++)
-            {
-                float s = scales[i];
-                Button b = Cozy.Button(labels[i], () => SetSpeed(s), null, 11f);
-                b.tooltip = $"Velocidade: {names[i]} ({i + 1})";
-                _speedButtons.Add(b);
-                speed.Add(b);
-            }
-            column.Add(speed);
-            _hud.Add(column);
         }
 
         /// <summary>Top left, under the title: bulletins (news that fade) and the newcomer's request.</summary>
@@ -788,7 +603,10 @@ namespace Hearth.Client
         {
             _bulletins = Cozy.Column();
             _bulletins.style.position = Position.Absolute;
-            _bulletins.style.top = 58;
+            _bulletins.style.top = TopoLivre + 4;
+            // Never down over the bar: what does not fit is cut (the oldest bulletins go first anyway).
+            _bulletins.style.maxHeight = Length.Percent(100f * (900f - TopoLivre - 4f - BaseLivre) / 900f);
+            _bulletins.style.overflow = Overflow.Hidden;
             _bulletins.style.left = 10;
             _bulletins.style.width = 330;
             _bulletins.pickingMode = PickingMode.Ignore;
@@ -825,47 +643,21 @@ namespace Hearth.Client
             _window.style.translate = new Translate(Length.Percent(-50), 0);
             _window.style.maxHeight = 720;
             _window.style.maxWidth = Length.Percent(97);
-            _window.style.backgroundColor = Cozy.Madeira;
-            Cozy.Border(_window, Cozy.Moldura, 4f, 10f);
+            // The guide's window (specs/GUIA-INTERFACE-ASTRA.md): a 4 px contorno, the light line
+            // inside it, the common header (icon, title in mel, close) on its dark strip.
+            Cozy.Moldura4(_window);
+            _window.style.paddingLeft = _window.style.paddingRight = _window.style.paddingTop = _window.style.paddingBottom = 3;
             _window.style.overflow = Overflow.Hidden;
             _window.style.display = DisplayStyle.None;
 
-            var header = Cozy.Row(0);
-            header.style.marginBottom = 0;
-            header.style.minHeight = 48;
-            header.style.flexShrink = 0;
-            header.style.backgroundColor = Cozy.Musgo;
-            header.style.borderTopColor = Cozy.MusgoClaro;
-            header.style.borderTopWidth = 3;
-            header.style.borderBottomColor = Cozy.Moldura;
-            header.style.borderBottomWidth = 4;
-            header.style.paddingLeft = 14;
-            header.style.paddingRight = 8;
-            header.style.paddingTop = header.style.paddingBottom = 4;
-            _windowIcon = new VisualElement { pickingMode = PickingMode.Ignore };
-            _windowIcon.style.marginRight = 8;
-            header.Add(_windowIcon);
-            _windowTitle = Cozy.Title("", 23f);
-            _windowTitle.style.paddingTop = _windowTitle.style.paddingBottom = 0;
-            _windowTitle.style.flexGrow = 1;
-            header.Add(_windowTitle);
-            _windowExtra = Cozy.Row(0);
-            _windowExtra.style.alignItems = Align.Center;
-            _windowExtra.style.marginRight = 10;
-            header.Add(_windowExtra);
-            Button close = Cozy.Btn("", () => CloseWindow(), Cozy.BtnKind.Secondary, "icons/x", iconTint: Cozy.Creme);
-            close.style.width = close.style.height = 34;
-            close.style.backgroundColor = Cozy.Moldura;
-            close.tooltip = "Fechar (Esc)";
-            header.Add(close);
+            VisualElement header = Cozy.Cabecalho("", out _windowTitle, out _windowIcon, out _windowExtra, () => CloseWindow());
             _window.Add(header);
             _windowTabs = Cozy.Row(0);
             _windowTabs.style.marginBottom = 0;
             _windowTabs.style.flexShrink = 0;
             _windowTabs.style.alignItems = Align.FlexEnd;
-            _windowTabs.style.backgroundColor = Cozy.Moldura;
-            _windowTabs.style.paddingLeft = 12;
-            _windowTabs.style.paddingTop = 6;
+            _windowTabs.style.paddingLeft = _windowTabs.style.paddingRight = 13;
+            _windowTabs.style.paddingTop = 12;
             _windowTabs.style.flexWrap = Wrap.Wrap;
             _window.Add(_windowTabs);
             _windowBody = new ScrollView(ScrollViewMode.Vertical);
@@ -883,8 +675,8 @@ namespace Hearth.Client
             _windowFoot.style.paddingLeft = _windowFoot.style.paddingRight = 16;
             _windowFoot.style.paddingTop = _windowFoot.style.paddingBottom = 8;
             _windowFoot.style.borderTopWidth = 2;
-            _windowFoot.style.borderTopColor = Cozy.Moldura;
-            _windowFoot.style.backgroundColor = new Color(0.14f, 0.11f, 0.09f, 0.35f);
+            _windowFoot.style.borderTopColor = Cozy.Linha;
+            _windowFoot.style.backgroundColor = Cozy.CabecalhoFundo;
             _window.Add(_windowFoot);
             _windowOverlay = new VisualElement { pickingMode = PickingMode.Ignore };
             _windowOverlay.style.position = Position.Absolute;
@@ -900,7 +692,7 @@ namespace Hearth.Client
         {
             _windowIcon.Clear();
             _windowIcon.style.display = icon == null ? DisplayStyle.None : DisplayStyle.Flex;
-            if (icon != null) _windowIcon.Add(Cozy.Icon(icon, tint ?? Cozy.Mel, 22f));
+            if (icon != null) _windowIcon.Add(Cozy.IconeOu(icon, tint ?? Cozy.Mel, 36f));
         }
 
         void Foot(VisualElement e) => _windowFoot.Add(e);
@@ -934,8 +726,9 @@ namespace Hearth.Client
             _window.style.left = kind == "obra" ? new Length(12) : kind == "fundar" ? new Length(40) : Length.Percent(50);
             // The orc camp's sheet stands beside the camp (UpdateCampSheet moves it there).
             _window.style.translate = new Translate(Length.Percent(kind is "obra" or "fundar" or "acampamento" ? 0 : -50), 0);
-            _window.style.top = kind == "ficha" ? 10 : 40;
-            _window.style.maxHeight = kind == "ficha" ? 792 : Length.Percent(86);
+            // Between the HUD above and the bar (the bar stays reachable under any window).
+            _window.style.top = TopoLivre;
+            _window.style.maxHeight = Length.Percent(100f * (900f - TopoLivre - BaseLivre) / 900f);
             if (changed) Sounds.Ui("open", 0.35f);
             if (changed) _stuckFresh = false;
             RenderWindow();
@@ -976,10 +769,15 @@ namespace Hearth.Client
             _windowTitle.parent?.Q(TitleChips)?.RemoveFromHierarchy(); // the pen's chips (EXTRA-1)
             WindowIcon(_windowKind switch
             {
-                "moradores" => "icons/people",
-                "ficha" => "icons/ficha",
-                "oficina" => "icons/hammer",
-                "cidade" => "icons/flag",
+                // The bar's families keep their banner's icon (the guide's keys).
+                "moradores" => "icones/people",
+                "ficha" => "icones/people",
+                "oficina" => "icones/hammer",
+                "cidade" => _windowTab == "Vizinhos" ? "icones/church" : _windowTab == "Diário" ? "icones/book" : "icones/flag",
+                "acampamento" => "icones/sword",
+                "postos" or "fundar" => "icones/tower",
+                "vila" => "icones/flag",
+                "casa" => "icones/house",
                 "armazem" => "icons/pouch",
                 "cama" => "items/bed",
                 "caixa" => "icons/engrenagem",
@@ -1087,16 +885,16 @@ namespace Hearth.Client
         /// <summary>The icon of a window tab, by its name.</summary>
         static string TabIcon(string key) => key switch
         {
-            "Lista" => "icons/person",
-            "Trabalhos" => "icons/hammer",
-            "Receitas" => "icons/book",
-            "Pedidos" => "icons/ficha",
-            "Geral" => "icons/flag",
-            "Travando" => "icons/aviso",
+            "Lista" => "icones/people",
+            "Trabalhos" => "icones/hammer",
+            "Receitas" => "icones/book",
+            "Pedidos" => "icones/notepad",
+            "Geral" => "icones/flag",
+            "Travando" => "icones/aviso",
             "Estoque" => "icons/pouch",
-            "Metas" => "icons/estrela",
-            "Diário" => "icons/book",
-            "Vizinhos" => "icons/church",
+            "Metas" => "icones/award",
+            "Diário" => "icones/book",
+            "Vizinhos" => "icones/church",
             "Mapa" => "icons/mapa",
             _ => null,
         };
@@ -1113,37 +911,8 @@ namespace Hearth.Client
                 if (name.Contains(" (") && name.EndsWith(")"))
                     int.TryParse(name.Substring(name.IndexOf(" (") + 2, name.Length - name.IndexOf(" (") - 3), out count);
                 bool on = _windowTab == key;
-                var tab = Cozy.Row(0);
-                tab.style.marginBottom = 0;
-                tab.style.height = 38;
-                tab.style.paddingLeft = tab.style.paddingRight = 14;
-                tab.style.borderBottomWidth = 2;
-                tab.style.borderBottomColor = on ? Cozy.Mel : Color.clear;
-                tab.style.borderTopLeftRadius = tab.style.borderTopRightRadius = 5;
-                tab.style.marginRight = 2;
-                tab.style.backgroundColor = on ? Cozy.Madeira : new Color(0, 0, 0, 0);
-                string icon = TabIcon(key);
-                if (icon != null)
-                {
-                    VisualElement i = Cozy.Icon(icon, on ? Cozy.Mel : Cozy.CremeSuave, 17f);
-                    i.style.marginRight = 6;
-                    tab.Add(i);
-                }
-                Label l = Cozy.Txt(key, 13f, on ? Cozy.Mel : Cozy.CremeSuave);
-                l.pickingMode = PickingMode.Ignore;
-                tab.Add(l);
-                if (count >= 0)
-                {
-                    Label c = Cozy.Count(count, honey: true);
-                    c.style.marginLeft = 6;
-                    tab.Add(c);
-                }
-                if (!on)
-                {
-                    tab.RegisterCallback<PointerEnterEvent>(_ => { tab.style.backgroundColor = new Color(Cozy.MadeiraClara.r, Cozy.MadeiraClara.g, Cozy.MadeiraClara.b, 0.45f); l.style.color = Cozy.Creme; });
-                    tab.RegisterCallback<PointerLeaveEvent>(_ => { tab.style.backgroundColor = new Color(0, 0, 0, 0); l.style.color = Cozy.CremeSuave; });
-                    tab.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("click", 0.3f); _windowTab = key; RenderWindow(); });
-                }
+                // The guide's tab (Cozy.Aba): the open one in light honey.
+                VisualElement tab = Cozy.Aba(key, TabIcon(key), on, () => { _windowTab = key; RenderWindow(); }, count);
                 _windowTabs.Add(tab);
             }
         }
@@ -2217,24 +1986,9 @@ namespace Hearth.Client
                 _hint.text = tools.Message;
                 _hint.style.display = string.IsNullOrEmpty(tools.Message) ? DisplayStyle.None : DisplayStyle.Flex;
             }
-            foreach (var pair in _barButtons)
-            {
-                bool active = pair.Key switch
-                {
-                    "cidade" => WindowOpen && _windowKind == "cidade" && _windowTab != "Vizinhos" && _windowTab != "Diário",
-                    "vizinhos" => WindowOpen && _windowKind == "cidade" && _windowTab == "Vizinhos",
-                    "diario" => WindowOpen && _windowKind == "cidade" && _windowTab == "Diário",
-                    "moradores" => WindowOpen && (_windowKind == "moradores" || _windowKind == "ficha"),
-                    "oficios" => _submenuKind == "oficios" || WindowOpen && _windowKind == "oficina",
-                    "construir" => _submenuKind == "construir" || tools != null && (tools.Current == Tool.House || tools.Current == Tool.Ladder),
-                    "colocar" => _submenuKind == "colocar" || tools != null && tools.Current == Tool.Place,
-                    "colher" => _submenuKind == "colher" || tools != null && (tools.Current == Tool.Chop || tools.Current == Tool.Forage || tools.Current == Tool.Mine),
-                    "zonas" => _submenuKind == "zonas" || tools != null && (tools.Current == Tool.Stockpile || tools.Current == Tool.Field || tools.Current == Tool.Pasture || tools.Current == Tool.Coop),
-                    "defesa" => _submenuKind == "defesa" || WindowOpen && _windowKind == "acampamento" || tools != null && (tools.Current == Tool.Rally || tools.Current == Tool.Lookout),
-                    _ => false,
-                };
-                Cozy.SetBarActive(pair.Value, active);
-            }
+            // One banner raised at a time (HUD B), only when the open thing changes.
+            AtualizarEstandartes(tools);
+            VencerAlertas();
             // Windows rebuild less often than the frame, so clicks land on what was drawn.
             _windowAge += 1;
             // (Not while something is typed in it: the box would be made anew and lose the keyboard.)
@@ -2279,14 +2033,14 @@ namespace Hearth.Client
             {
                 _clockGlyphShown = sky;
                 _clockGlyph.Clear();
-                _clockGlyph.Add(Cozy.Icon(sky, Cozy.Mel, 24f));
+                _clockGlyph.Add(sky == "icons/sol" ? Cozy.Icone("sol", 36f) : Cozy.Icon(sky, Cozy.Mel, 32f));
             }
             {
                 float h = time.Hour;
                 int hh = (int)h, mm = (int)((h - hh) * 60f) / 10 * 10;
-                _clock.text = $"{hh:00}:{mm:00}";
+                _clock.text = $"Dia {time.Day}   {hh:00}:{mm:00}";
             }
-            _clockDay.text = $"{WorldTime.SeasonName(time.Season)} · dia {time.Day}";
+            _clockDay.text = WorldTime.SeasonName(time.Season);
             _clock.tooltip = $"{WorldTime.SeasonName(time.Season)}, dia {time.DayOfSeason} de {WorldTime.DaysPerSeason}; agora: {WeatherSystem.Name(kind)}."
                              + (time.Season == Season.Winter ? " No inverno nada cresce nem se planta." : "")
                              + (weather.Drought ? $" Seca: lavoura sem água a {Mathf.RoundToInt(WeatherSystem.DroughtGrowth * 100f)}%, rios a {Mathf.RoundToInt(WeatherRules.SpringFactor(weather.Dryness) * 100f)}%." : "");
@@ -2319,14 +2073,14 @@ namespace Hearth.Client
             CountPeople(out int people, out float mood);
             _people.text = people.ToString();
             MoodLevel townLevel = MoodLevels.Of(mood);
-            _mood.text = people > 0 ? MoodLevels.Name(townLevel) : "–";
+            _mood.text = people > 0 ? $"{Mathf.RoundToInt(mood * 100f)}%" : "–";
             if (_mood.parent != null && _mood.parent.childCount > 0 && (_moodShown != townLevel || !_moodKnown))
             {
                 // The face for the town's mood (a new icon when the level changes, not every frame).
                 _moodShown = townLevel;
                 _moodKnown = true;
                 _mood.parent.RemoveAt(0);
-                _mood.parent.Insert(0, Cozy.Icon(MoodIcon(townLevel), MoodColor(townLevel), 20f));
+                _mood.parent.Insert(0, Cozy.Icon(MoodIcon(townLevel), MoodColor(townLevel), 26f));
             }
             _mood.parent.tooltip = $"Ânimo médio: {MoodLevels.Name(townLevel)} ({Mathf.RoundToInt(mood * 100f)}%)";
             _food.text = stock.Food.ToString();

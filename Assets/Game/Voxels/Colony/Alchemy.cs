@@ -9,7 +9,7 @@ using Unity.Mathematics;
 namespace Hearth.Village
 {
     /// <summary>As sete poções da H4-2, o elixir de calor (H4-3) e as duas da floresta ancestral (H4-5). Salvas pelo número.</summary>
-    public enum Potion : byte { Healing, Fever, Sight, Oil, Vigor, Stoneskin, Fertilizer, Warmth, MoonTea, SapBalm }
+    public enum Potion : byte { Healing, Fever, Sight, Oil, Vigor, Stoneskin, Fertilizer, Warmth, MoonTea, SapBalm, Antidote, Incense, BladePoison, BloodTonic }
 
     /// <summary>
     /// Quando cada poção é usada (H4-2): ninguém bebe por capricho. Cada poção tem as suas regras
@@ -37,12 +37,20 @@ namespace Hearth.Village
         WhenFreezing,
         /// <summary>H4-5, chá da lua: quem vai dormir bebe antes.</summary>
         BeforeSleep,
+        /// <summary>H4-4, antídoto: quem entra na mancha leva 1 dose e bebe com Miasma 80.</summary>
+        EnterBlight,
+        /// <summary>H4-4, incenso: o carregador acende uma dose em cada lamparina, poste e fogueira do pântano (a até 60 dele) sem incenso.</summary>
+        AtLights,
     }
 
     /// <summary>Os números da alquimia (H4-2).</summary>
     public static class AlchemyRules
     {
-        public const int Count = 10;
+        public const int Count = 14;
+        /// <summary>H4-4: o antídoto que quem entra na mancha leva é bebido com o Miasma a tanto.</summary>
+        public const float AntidoteAtMiasma = 80f;
+        /// <summary>H4-4: veneno de lâmina e tônico de sangue duram 1 dia; o tônico devolve 2% da vida por minuto de jogo.</summary>
+        public const float BladePoisonDays = 1f, BloodTonicDays = 1f, BloodTonicPerMinute = 0.02f;
         /// <summary>Do nível de especialista em diante, cada receita rende 1 dose a mais.</summary>
         public const int BonusDoseLevel = 2;
         public const string NoRoof = "a bancada de alquimia precisa de teto";
@@ -112,7 +120,8 @@ namespace Hearth.Village
 
     public static class Alchemy
     {
-        public static readonly Potion[] All = { Potion.Healing, Potion.Fever, Potion.Sight, Potion.Oil, Potion.Vigor, Potion.Stoneskin, Potion.Fertilizer, Potion.Warmth, Potion.MoonTea, Potion.SapBalm };
+        public static readonly Potion[] All = { Potion.Healing, Potion.Fever, Potion.Sight, Potion.Oil, Potion.Vigor, Potion.Stoneskin, Potion.Fertilizer, Potion.Warmth, Potion.MoonTea, Potion.SapBalm,
+            Potion.Antidote, Potion.Incense, Potion.BladePoison, Potion.BloodTonic };
 
         public static Item ItemOf(Potion p) => p switch
         {
@@ -125,6 +134,10 @@ namespace Hearth.Village
             Potion.Warmth => Item.WarmthElixir,
             Potion.MoonTea => Item.MoonTea,
             Potion.SapBalm => Item.SapBalm,
+            Potion.Antidote => Item.Antidote,
+            Potion.Incense => Item.RepellentIncense,
+            Potion.BladePoison => Item.BladePoison,
+            Potion.BloodTonic => Item.BloodTonic,
             _ => Item.Fertilizer,
         };
 
@@ -138,6 +151,11 @@ namespace Hearth.Village
                 case Item.WarmthElixir: p = Potion.Warmth; return true;
                 case Item.MoonTea: p = Potion.MoonTea; return true;
                 case Item.SapBalm: p = Potion.SapBalm; return true;
+                // H4-4: as quatro do pântano (175 a 189, mapeadas à parte).
+                case Item.Antidote: p = Potion.Antidote; return true;
+                case Item.RepellentIncense: p = Potion.Incense; return true;
+                case Item.BladePoison: p = Potion.BladePoison; return true;
+                case Item.BloodTonic: p = Potion.BloodTonic; return true;
             }
             if (item < Item.HealingPotion || item > Item.Fertilizer) return false;
             p = (Potion)(item - Item.HealingPotion);
@@ -147,9 +165,11 @@ namespace Hearth.Village
         public static string Name(Potion p) => ItemCatalog.Name(ItemOf(p));
 
         /// <summary>Um efeito que dura (cura e tônico de febre são na hora; o adubo vai ao canteiro).</summary>
-        public static bool Lasting(Potion p) => p is Potion.Sight or Potion.Oil or Potion.Vigor or Potion.Stoneskin or Potion.Warmth or Potion.MoonTea or Potion.SapBalm;
+        public static bool Lasting(Potion p) => p is Potion.Sight or Potion.Oil or Potion.Vigor or Potion.Stoneskin or Potion.Warmth or Potion.MoonTea or Potion.SapBalm
+            or Potion.BladePoison or Potion.BloodTonic;
 
-        public static bool Drinkable(Potion p) => p != Potion.Fertilizer;
+        /// <summary>O adubo vai ao canteiro; o incenso (H4-4) se queima numa lamparina, poste ou fogueira.</summary>
+        public static bool Drinkable(Potion p) => p != Potion.Fertilizer && p != Potion.Incense;
 
         /// <summary>O efeito, numa linha (o que a poção dá).</summary>
         public static string Effect(Potion p) => p switch
@@ -163,6 +183,10 @@ namespace Hearth.Village
             Potion.Warmth => $"frio −{AlchemyRules.WarmthLevels}, somado à roupa · {AlchemyRules.WarmthDays:0} dia",
             Potion.MoonTea => $"bebido antes de dormir: descansa em metade do tempo e acorda com \"Sonhou bem\" (+5)",
             Potion.SapBalm => $"a vida volta inteira em {ForestRules.BalmHours:0} hora; cura a podridão",
+            Potion.Antidote => "Miasma a zero; cura a podridão e o veneno de aranha",
+            Potion.Incense => $"numa lamparina, poste ou fogueira: criaturas do pântano e lobos a {SwampRules.IncenseReach:0} blocos; sem febre do brejo · {SwampRules.IncenseDays:0} dia",
+            Potion.BladePoison => $"na arma: o alvo vivo perde {SwampRules.BladePoisonPerSecond:0} de vida por segundo · {AlchemyRules.BladePoisonDays:0} dia",
+            Potion.BloodTonic => $"+{AlchemyRules.BloodTonicPerMinute * 100f:0}% de vida por minuto · {AlchemyRules.BloodTonicDays:0} dia",
             _ => $"próxima colheita +{(AlchemyRules.FertilizerGrowth - 1f) * 100f:0}% · {AlchemyRules.FertilizerCells} blocos",
         };
 
@@ -179,6 +203,9 @@ namespace Hearth.Village
             Potion.Warmth => new[] { PotionRule.Keep, PotionRule.WhenFreezing },
             Potion.MoonTea => new[] { PotionRule.Keep, PotionRule.BeforeSleep },
             Potion.SapBalm => new[] { PotionRule.Healer, PotionRule.Keep },
+            Potion.Antidote => new[] { PotionRule.Healer, PotionRule.EnterBlight, PotionRule.Keep },
+            Potion.Incense => new[] { PotionRule.Keep, PotionRule.AtLights },
+            Potion.BladePoison => new[] { PotionRule.Keep, PotionRule.FightersOil },
             _ => new[] { PotionRule.Keep },
         };
 
@@ -193,6 +220,8 @@ namespace Hearth.Village
             PotionRule.FarmerFields => "lavrador, canteiros marcados",
             PotionRule.WhenFreezing => "bebe ao ficar com frio",
             PotionRule.BeforeSleep => "antes de dormir",
+            PotionRule.EnterBlight => $"quem entra na mancha leva 1; bebe com Miasma {AlchemyRules.AntidoteAtMiasma:0}",
+            PotionRule.AtLights => "acender nas luzes do pântano",
             _ => "guardar",
         };
 
@@ -284,6 +313,7 @@ namespace Hearth.Village
             if ((p == Potion.Healing || p == Potion.SapBalm) && !em.HasComponent<KnockedOut>(v) && em.GetComponentData<VillagerNeeds>(v).Health >= 0.999f)
                 return $"{name} está com a vida cheia";
             if (p == Potion.Fever && !Colds.IsSick(em, v)) return $"{name} não está doente";
+            if (p == Potion.Antidote && Swamps.MiasmaOf(em, v) <= 0f && !Swamps.NeedsAntidote(em, v)) return $"{name} não tem Miasma, podridão nem veneno";
             if (Lasting(p) && em.HasComponent<PotionEffect>(v))
                 return $"{name} ainda está sob {Name(em.GetComponentData<PotionEffect>(v).Kind).ToLowerInvariant()}";
             return null;
@@ -308,7 +338,7 @@ namespace Hearth.Village
                     em.SetComponentData(v, n);
                     return;
                 case Potion.Fever:
-                    if (Colds.IsSick(em, v))
+                    if (Colds.IsSick(em, v) && !Colds.HasRot(em, v)) // H4-4: a podridão só sai com o antídoto ou com tratamento
                     {
                         string who = em.GetComponentData<Villager>(v).Name.ToString();
                         bool fever = Colds.HasFever(em, v);
@@ -317,6 +347,10 @@ namespace Hearth.Village
                     }
                     return;
                 case Potion.Fertilizer:
+                case Potion.Incense:
+                    return;
+                case Potion.Antidote:
+                    Swamps.Antidote(em, v, now); // H4-4: na hora
                     return;
             }
             double until = now + p switch
@@ -328,6 +362,8 @@ namespace Hearth.Village
                 Potion.Oil => AlchemyRules.OilDays * WorldTime.DayLength,
                 Potion.Vigor => AlchemyRules.VigorDays * WorldTime.DayLength,
                 Potion.Warmth => AlchemyRules.WarmthDays * WorldTime.DayLength,
+                Potion.BladePoison => AlchemyRules.BladePoisonDays * WorldTime.DayLength,
+                Potion.BloodTonic => AlchemyRules.BloodTonicDays * WorldTime.DayLength,
                 _ => AlchemyRules.StoneskinSeconds,
             };
             var effect = new PotionEffect { Kind = p, Until = until };

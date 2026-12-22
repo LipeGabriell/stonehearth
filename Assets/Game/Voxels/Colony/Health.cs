@@ -4,8 +4,9 @@ using Unity.Mathematics;
 
 namespace Hearth.Village
 {
-    /// <summary>A cold slows; a fever puts to bed. Saved as its number.</summary>
-    public enum IllnessKind : byte { Cold, Fever }
+    /// <summary>A cold slows; a fever puts to bed. Saved as its number. H4-4: a podridão (Miasma 100)
+    /// segue as regras da febre (de cama, tratamentos), mas perde 8% por dia e não passa a ninguém.</summary>
+    public enum IllnessKind : byte { Cold, Fever, Rot }
 
     /// <summary>
     /// A villager's illness. A cold (caught in the rain, or from someone near under the same roof)
@@ -91,7 +92,11 @@ namespace Hearth.Village
 
         public static bool IsSick(EntityManager em, Entity v) => em.HasComponent<Illness>(v);
 
-        public static bool HasFever(EntityManager em, Entity v) => em.HasComponent<Illness>(v) && em.GetComponentData<Illness>(v).Kind == IllnessKind.Fever;
+        /// <summary>De cama pela febre (ou pela podridão, H4-4, que segue as mesmas regras).</summary>
+        public static bool HasFever(EntityManager em, Entity v) => em.HasComponent<Illness>(v) && em.GetComponentData<Illness>(v).Kind is IllnessKind.Fever or IllnessKind.Rot;
+
+        /// <summary>H4-4: a podridão (não a febre).</summary>
+        public static bool HasRot(EntityManager em, Entity v) => em.HasComponent<Illness>(v) && em.GetComponentData<Illness>(v).Kind == IllnessKind.Rot;
 
         public static bool IsImmune(EntityManager em, Entity v, double now) => em.HasComponent<Immunity>(v) && now < em.GetComponentData<Immunity>(v).Until;
 
@@ -120,8 +125,15 @@ namespace Hearth.Village
         public static void Recover(EntityManager em, Entity v, double now)
         {
             if (!em.HasComponent<Illness>(v)) return;
-            bool fever = em.GetComponentData<Illness>(v).Kind == IllnessKind.Fever;
+            IllnessKind kind = em.GetComponentData<Illness>(v).Kind;
+            bool fever = kind == IllnessKind.Fever;
             em.RemoveComponent<Illness>(v);
+            // H4-4: curada a podridão, o Miasma volta a zero (sem imunidade nem a marca de quem venceu a febre).
+            if (kind == IllnessKind.Rot)
+            {
+                if (em.HasComponent<Miasma>(v)) { Miasma m = em.GetComponentData<Miasma>(v); m.Value = 0f; em.SetComponentData(v, m); }
+                return;
+            }
             var immune = new Immunity { Until = now + (fever ? IllnessRules.FeverImmunityDays : IllnessRules.ColdImmunityDays) * WorldTime.DayLength };
             if (em.HasComponent<Immunity>(v)) em.SetComponentData(v, immune);
             else em.AddComponentData(v, immune);

@@ -1,0 +1,7 @@
+{
+ "base":[1440,880],"unidade":"px de referência, adaptar ao painel",
+ "cores":{"fundo":"#342922","madeira":"#543b2d","contorno":"#241912","texto":"#ffefce","secundario":"#d9bea0","titulo":"#ffd279","selecao":"#ffcb61","ganho":"#b7db8d","falta":"#ffa283"},
+ "barra":{"ancora":"centro inferior","larguraItem":113,"alturaItem":141,"espaco":3,"margemInferior":12,"elevacaoAtivo":10,"icone":72,"ordem":["Cidade","Moradores","Construir","Colocar","Colher","Zonas","Ofícios","Defesa","Vizinhos","Diário"],"icones":["flag","people","house","chair","harvest","farm","hammer","sword","church","book"],"tecidos":["#297878","#297878","#a74c2b","#a74c2b","#527139","#527139","#a36d26","#9e3940","#48578c","#48578c"]},
+ "componentes":{"janela":{"borda":4,"espaco":12,"padding":16},"cabecalho":{"altura":63,"titulo":27},"fichaLateral":{"ancora":"direita","largura":510},"texto":{"corpo":18,"botao":16,"auxiliar":15},"icones":{"grade":36,"filtro":"Point","alpha":true}},
+ "regra":"Usar os valores de cada tela quando mais específicos. Cores do estandarte identificam famílias."
+}

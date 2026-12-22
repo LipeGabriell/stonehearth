@@ -19,11 +19,12 @@ namespace Hearth.Client
     {
         static readonly System.Globalization.CultureInfo PtBr = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
 
-        /// <summary>The wood panel of a strip menu.</summary>
+        /// <summary>The body of a strip menu: the cloth round it (Cozy.PainelTecido) is its frame.</summary>
         VisualElement StripPanel(float width)
         {
-            VisualElement panel = HudPanel(Cozy.Column(), 10f, 10f);
+            VisualElement panel = Cozy.Column();
             panel.style.width = width;
+            panel.pickingMode = PickingMode.Position;
             return panel;
         }
 

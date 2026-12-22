@@ -5,29 +5,31 @@ namespace Hearth.Client
 {
     /// <summary>The palette of the Aconchego design system (madeira por fora, pergaminho por dentro,
     /// mel nos títulos) and small helpers to style UI Toolkit elements from code.</summary>
-    public static class Cozy
+    public static partial class Cozy
     {
-        // The design system's tokens (tokens.json), by name.
-        public static readonly Color Barra = Hex(0x241C17);
-        public static readonly Color Moldura = Hex(0x3A2A22);
-        public static readonly Color Madeira = Hex(0x5A4334);
-        public static readonly Color MadeiraClara = Hex(0x7A5A42);
+        // Os tokens, com os valores do guia do Astra (specs/interface/padroes.json, 22/12): contorno,
+        // madeira, fundo, texto, secundário, título, seleção, ganho e falta. Os outros do guia
+        // (linha clara, cabeçalho, botão, rótulo) estão em CozyGuia.cs.
+        public static readonly Color Barra = Hex(0x241912);
+        public static readonly Color Moldura = Hex(0x241912);
+        public static readonly Color Madeira = Hex(0x543B2D);
+        public static readonly Color MadeiraClara = Hex(0x724F36);
         public static readonly Color Musgo = Hex(0x5F6B45);
         public static readonly Color MusgoClaro = Hex(0x7E8A5C);
-        public static readonly Color Fundo = Hex(0x2A2622);
+        public static readonly Color Fundo = Hex(0x342922);
         public static readonly Color Pergaminho = Hex(0xCDB98E);
         public static readonly Color Papel = Hex(0xE8DCC0);
-        public static readonly Color Tinta = Hex(0x3B2A1E);
+        public static readonly Color Tinta = Hex(0x3E291E);
         public static readonly Color TintaSuave = Hex(0x5A4533);
-        public static readonly Color Creme = Hex(0xF3E9D2);
-        public static readonly Color CremeSuave = Hex(0xC9B99C);
-        public static readonly Color Mel = Hex(0xF0C24F);
-        public static readonly Color Ambar = Hex(0xF5A623);
-        public static readonly Color Broto = Hex(0x7BC96F);
-        public static readonly Color Telha = Hex(0xE2735A);
+        public static readonly Color Creme = Hex(0xFFEFCE);
+        public static readonly Color CremeSuave = Hex(0xD9BEA0);
+        public static readonly Color Mel = Hex(0xFFD279);
+        public static readonly Color Ambar = Hex(0xFFCB61);
+        public static readonly Color Broto = Hex(0xB7DB8D);
+        public static readonly Color Telha = Hex(0xFFA283);
         public static readonly Color TelhaEscura = Hex(0x7E2A1E);
         public static readonly Color Ceu = Hex(0x7FB2C9);
-        public static readonly Color Botao = Hex(0x2E2925);
+        public static readonly Color Botao = Hex(0x5C402F);
 
         // The older names, now meaning their place on the dark wood (the whole HUD follows).
         /// <summary>A panel's body.</summary>
@@ -97,11 +99,10 @@ namespace Hearth.Client
 
         public static T Panel<T>(T e, float padding = 10f) where T : VisualElement
         {
-            // The design system's panel: wood body in a thick dark frame.
-            e.style.backgroundColor = Madeira;
-            Border(e, Moldura, 3f, 14f);
-            e.style.paddingLeft = e.style.paddingRight = padding + 6f;
-            e.style.paddingTop = e.style.paddingBottom = padding * 0.8f + 6f;
+            // A seção do guia: madeira, contorno de 4 px e a linha clara de 3 px por dentro.
+            Moldura4(e);
+            e.style.paddingLeft = e.style.paddingRight = padding + 9f;
+            e.style.paddingTop = e.style.paddingBottom = padding * 0.8f + 9f;
             return e;
         }
 
@@ -116,7 +117,8 @@ namespace Hearth.Client
             icon.style.flexShrink = 0;
             Texture2D t = Sprite(path);
             string name = path.Substring(path.LastIndexOf('/') + 1);
-            Texture2D own = path.StartsWith("uiicons/") || path.StartsWith("itemicons/") ? null : Sprite("uiicons/" + name);
+            if (path.StartsWith("icones/")) tint = Color.white; // os do guia vão como são
+            Texture2D own = path.StartsWith("uiicons/") || path.StartsWith("itemicons/") || path.StartsWith("icones/") ? null : Sprite("uiicons/" + name);
             if (own != null)
             {
                 t = own;
@@ -279,6 +281,22 @@ namespace Hearth.Client
                 Hearth.Voxels.Construction.Item.MoonTea => ("icons/heart", Hex(0xAABEE6)),
                 Hearth.Voxels.Construction.Item.SapBalm => ("icons/heart", Hex(0xDCB054)),
                 Hearth.Voxels.Construction.Item.StandingStone => ("uiicons/bloco", Hex(0x84868C)),
+                // H4-4 (provisório: silhuetas tingidas até a arte própria).
+                Hearth.Voxels.Construction.Item.Peat => ("icons/ore", Hex(0x463426)),
+                Hearth.Voxels.Construction.Item.Resin => ("icons/pouch", Hex(0xC48C3C)),
+                Hearth.Voxels.Construction.Item.SwampFlower => ("uiicons/folha", Hex(0xEED674)),
+                Hearth.Voxels.Construction.Item.ToxicFungus => ("icons/apple", Hex(0x96C452)),
+                Hearth.Voxels.Construction.Item.WitchWeed => ("uiicons/folha", Hex(0x925CAA)),
+                Hearth.Voxels.Construction.Item.Essence => ("icons/heart", Hex(0x6E3C8C)),
+                Hearth.Voxels.Construction.Item.ScaledHide => ("icons/pouch", Hex(0x6E8260)),
+                Hearth.Voxels.Construction.Item.Silk => ("icons/pouch", Hex(0xECECE4)),
+                Hearth.Voxels.Construction.Item.HerbMask => ("icons/hand", Hex(0x82A06E)),
+                Hearth.Voxels.Construction.Item.ScaleVest => ("icons/pouch", Hex(0x607858)),
+                Hearth.Voxels.Construction.Item.ContainmentMarker => ("uiicons/bloco", Hex(0xB0ACA4)),
+                Hearth.Voxels.Construction.Item.Antidote => ("icons/heart", Hex(0xC8DC78)),
+                Hearth.Voxels.Construction.Item.RepellentIncense => ("icons/campfire", Hex(0xBEA078)),
+                Hearth.Voxels.Construction.Item.BladePoison => ("icons/hand", Hex(0x78AA46)),
+                Hearth.Voxels.Construction.Item.BloodTonic => ("icons/heart", Hex(0xAA323C)),
                 Hearth.Voxels.Construction.Item.Snare => ("icons/hand", Hex(0x8A6848)),
                 Hearth.Voxels.Construction.Item.Bow => ("icons/hand", Hex(0x8F6942)),
                 Hearth.Voxels.Construction.Item.Shield => ("icons/hand", Hex(0x788096)),
@@ -380,7 +398,9 @@ namespace Hearth.Client
             button.style.borderLeftWidth = button.style.borderRightWidth = button.style.borderTopWidth = button.style.borderBottomWidth = 0;
             Color tint = ButtonTint(fill);
             button.style.backgroundColor = fill;
-            Border(button, Moldura, 2f, 4f);
+            // O botão do guia: contorno de 3 px e a linha clara, que segue o fundo.
+            Border(button, BotaoContorno, 3f);
+            BrilhoInterno(button);
             button.userData = tint;
             button.RegisterCallback<ClickEvent>(_ => Sounds.Ui("click", 0.3f));
             button.RegisterCallback<PointerEnterEvent>(_ => Paint(button, Color.Lerp(button.userData is Color c ? c : tint, Color.white, 0.35f)));
@@ -452,7 +472,7 @@ namespace Hearth.Client
                 {
                     dragger.style.backgroundColor = MadeiraClara;
                     dragger.style.borderLeftWidth = dragger.style.borderRightWidth = dragger.style.borderTopWidth = dragger.style.borderBottomWidth = 0;
-                    dragger.style.borderTopLeftRadius = dragger.style.borderTopRightRadius = dragger.style.borderBottomLeftRadius = dragger.style.borderBottomRightRadius = 3;
+                    dragger.style.borderTopLeftRadius = dragger.style.borderTopRightRadius = dragger.style.borderBottomLeftRadius = dragger.style.borderBottomRightRadius = 0;
                 }
             }
         }
@@ -520,14 +540,18 @@ namespace Hearth.Client
         /// <summary>A title on the red hanging banner.</summary>
         public static VisualElement Banner(string text, float size = 22f)
         {
+            // O título de um diálogo no cabeçalho do guia: mel sobre o fundo escuro, com a linha.
             var banner = new VisualElement();
             banner.style.alignItems = Align.Center;
             banner.style.justifyContent = Justify.Center;
-            banner.style.paddingLeft = banner.style.paddingRight = 34f;
-            banner.style.paddingTop = 6f;
-            banner.style.paddingBottom = 10f;
-            if (!SliceBackground(banner, "ui/banner", 40)) banner.style.backgroundColor = Terracotta;
-            banner.Add(Text(text, size, Paper, bold: true));
+            banner.style.alignSelf = Align.Stretch;
+            banner.style.paddingLeft = banner.style.paddingRight = 16f;
+            banner.style.paddingTop = banner.style.paddingBottom = 6f;
+            banner.style.marginBottom = 8f;
+            banner.style.backgroundColor = CabecalhoFundo;
+            banner.style.borderBottomWidth = 3;
+            banner.style.borderBottomColor = CabecalhoLinha;
+            banner.Add(Title(text, Mathf.Max(size, TituloCabecalho)));
             return banner;
         }
 
@@ -766,7 +790,8 @@ namespace Hearth.Client
             Color fill = BtnFill(kind);
             Color ink = kind == BtnKind.Primary ? Tinta : Creme;
             b.style.backgroundColor = fill;
-            Border(b, kind == BtnKind.Ghost ? MadeiraClara : Moldura, 2f);
+            Border(b, kind == BtnKind.Ghost ? MadeiraClara : BotaoContorno, small ? 2f : 3f);
+            if (kind != BtnKind.Ghost) BrilhoInterno(b);
             if (icon != null)
             {
                 VisualElement i = Icon(icon, iconTint ?? (kind == BtnKind.Primary ? Tinta : Mel), small ? 16f : 18f);
@@ -799,8 +824,9 @@ namespace Hearth.Client
             b.style.justifyContent = Justify.Center;
             b.style.alignItems = Align.Center;
             b.style.backgroundColor = Mel;
-            Border(b, Moldura, 2f);
+            Border(b, BotaoContorno, 3f);
             b.style.borderBottomWidth = 6;
+            BrilhoInterno(b);
             Label l = Heading(text, 18f, Tinta);
             l.pickingMode = PickingMode.Ignore;
             b.Add(l);
@@ -837,8 +863,9 @@ namespace Hearth.Client
                 b.style.marginRight = b.style.marginTop = b.style.marginBottom = 0;
                 b.style.borderLeftWidth = b.style.borderRightWidth = b.style.borderTopWidth = b.style.borderBottomWidth = 0;
                 b.style.borderTopLeftRadius = b.style.borderTopRightRadius = b.style.borderBottomLeftRadius = b.style.borderBottomRightRadius = 0;
-                b.style.backgroundColor = on ? Mel : Clear;
-                Color ink = on ? Tinta : CremeSuave;
+                b.style.backgroundColor = on ? Selecao : Clear;
+                if (on) BrilhoInterno(b, SelecaoBrilho, 2f);
+                Color ink = on ? SelecaoTinta : CremeSuave;
                 if (icons != null && i < icons.Length && icons[i] != null)
                 {
                     VisualElement ic = Icon(icons[i], on ? Tinta : Mel, small ? 14f : 16f);
@@ -919,11 +946,12 @@ namespace Hearth.Client
             tile.style.justifyContent = Justify.Center;
             tile.style.paddingLeft = tile.style.paddingRight = 4;
             tile.style.paddingTop = tile.style.paddingBottom = 6;
-            Color body = fill ?? (chosen ? Madeira : Botao);
+            // A célula do guia: a escolhida com a moldura mel e a linha clara (não mais os colchetes).
+            Color body = fill ?? (chosen ? CelulaEscolhida : Botao);
             tile.style.backgroundColor = body;
-            Border(tile, chosen ? MadeiraClara : Moldura, 2f, 5f);
+            Border(tile, chosen ? Selecao : BotaoContorno, chosen ? 3f : 2f);
+            BrilhoInterno(tile, chosen ? CelulaBrilho : BrilhoDe(body), 2f);
             if (off) tile.style.opacity = 0.7f;
-            if (chosen) Brackets(tile);
             if (onClick != null)
             {
                 tile.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("select", 0.3f); onClick(); });
