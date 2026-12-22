@@ -1,6 +1,6 @@
 # EXTRA-9 · Conquistas
 
-O Felipe disse em 22/12: "algo que precisa ter são conquistas, sinto falta no jogo". Esta spec cria o registro permanente dos feitos do jogador, que sobrevive ao mundo onde aconteceram, com uma lista de 88 conquistas, 39 delas liberando um enfeite. (New Game+ ficou de fora, por decisão dele na mesma conversa.) **Spec para ler e aprovar: nada disto está implementado.**
+O Felipe disse em 22/12: "algo que precisa ter são conquistas, sinto falta no jogo". Esta spec cria o registro permanente dos feitos do jogador, que sobrevive ao mundo onde aconteceram, com uma lista de 88 conquistas, 39 delas liberando um enfeite. (New Game+ ficou de fora, por decisão dele na mesma conversa.) **Aprovada em 22/12; nada disto está implementado.**
 
 ## Decidido em 22/12
 
@@ -8,15 +8,10 @@ O Felipe disse em 22/12: "algo que precisa ter são conquistas, sinto falta no j
 2. **A recompensa é cosmética.** Nenhum bônus de poder.
 3. **A tela abre nos dois lugares**: numa aba do Diário e no menu principal, fora da partida.
 4. **Honestidade**: mundo em que a bancada de depuração foi usada não ganha conquistas; no Pacífico, as de combate não contam.
-
-## Para o Felipe decidir
-
-A spec segue a primeira opção de cada pergunta.
-
-1. **O tamanho da lista?** (a) As 88 abaixo; risque as de que não gostar. (b) Só as 25 da primeira fatia por enquanto, e o resto você escolhe depois de jogar.
-2. **As secretas aparecem na tela?** (a) Como "???", com a contagem delas. (b) Não aparecem até serem ganhas.
-3. **Trocar a cor ou o brasão do estandarte?** (a) Alguém vai até ele com 1 tecido e 1 tinta e troca o pano. (b) Muda na hora, de graça, pela tela.
-4. **Os ícones?** (a) Um por tema (17) e um próprio para cada lendária (6). (b) Um próprio para cada conquista (88).
+5. **As 88 conquistas da lista ficam.**
+6. **As secretas aparecem como "???"**, com a contagem delas.
+7. **Trocar a cor ou o brasão do estandarte é físico**: alguém leva 1 tecido e 1 tinta até ele e troca o pano.
+8. **Ícones**: um por tema (17) e um próprio para cada lendária (6).
 
 ## Objetivo
 
@@ -294,7 +289,7 @@ Dependem de specs que ainda não existem (`CLAS-ORCS-direcao.md`): vencer cada u
 2. **Valem em todo mundo** depois de ganhos: no mesmo mundo na hora, nos outros desde o começo, inclusive no Pacífico e em mundo de testes. Ficam no perfil; o mundo guarda no save só o que está em uso.
 3. **Nenhum dá vantagem.** A peça de praça tem o custo (150 moedas mais os materiais), a beleza e os pontos da estátua de hoje: é outra cara para a mesma peça. Cor, brasão, epíteto e moldura não têm número nenhum.
 4. **Nada já aprovado fica trancado.** As três estátuas, os estandartes de tecido e o resto da arte aprovada continuam livres para todos. Só o que for feito para esta spec se ganha.
-5. **Trocar o pano é físico** (pergunta 3): escolhida a cor ou o brasão, um morador livre leva 1 tecido e 1 tinta ao estandarte e troca o pano em 10 s. Com o estandarte fora do lugar, não se troca. O pano novo vale no estandarte da vila e nos estandartes de tecido colocados, e vai junto quando os orcs o levam.
+5. **Trocar o pano é físico**: escolhida a cor ou o brasão, um morador livre leva 1 tecido e 1 tinta ao estandarte e troca o pano em 10 s. Com o estandarte fora do lugar, não se troca. O pano novo vale no estandarte da vila e nos estandartes de tecido colocados, e vai junto quando os orcs o levam.
 6. **A peça de praça** aparece em Colocar › Praça, ao lado da estátua, e se faz e se ergue como ela.
 7. **O epíteto** vem depois do nome da vila ("Vila do Rio, a Teimosa") no cabeçalho da Cidade, no cartão do mundo no menu e no registro das conquistas. Um por vez, ou nenhum. Escolhe-se onde se muda o nome.
 8. **A moldura** vale nas páginas do Livro da vila. Uma por vez.
@@ -430,14 +425,14 @@ No perfil: dias sob cada governo, eventos vividos.
 5. **Onde abre**: aba **Conquistas** na janela do Diário, ao lado de Dias e Livro da vila; e botão **Conquistas** no menu principal, com a mesma tela fora da partida.
 6. **O que mostra**: o total ("31 de 88"); a lista por tema; em cada cartão, ícone, nome, condição, dificuldade e o enfeite que ela dá, se der. Ganha: vila, dia e quem fez. Por ganhar, com contador: "37/50", do mundo aberto (fora da partida, só as do perfil têm contador). Bloqueada neste mundo: o motivo em uma ou duas palavras ("mundo de testes", "Pacífico", "posto já fundado").
 7. **Filtros**: tema; Todas, Ganhas, Por ganhar; e, na partida, "Neste mundo".
-8. **Secretas**: cartão "???" com o ícone do cadeado. Ganha, abre como as outras.
+8. **Secretas**: cartão "???" com o ícone do cadeado, e a contagem ("secretas: 2 de 8"). Ganha, abre como as outras.
 9. **Escolher o enfeite**: na janela da vila, onde hoje se mudam nome, estandarte e fogueira. Só os ganhos, com amostra; os que faltam se veem na tela de conquistas. Quando o pano espera material ou alguém livre, a janela diz ("falta 1 tinta").
 10. **Componentes comuns** (`INTERFACE-controle.md`): `Cozy.Cabecalho`, `Cozy.Aba`, `Cozy.Seletor` para os filtros e para o enfeite, `Cozy.Cartao` para cada conquista, `Cozy.LinhaCusto` para o pano, `Cozy.Icone`, os tokens `Ganho` e `Rotulo`, e a pilha `Alertar`. Modelos do guia: `diario-livro` para a aba, `moradores-familias` para a grade, `cidade-geral` fora da partida. Família Diário (azul). Nenhum componente novo além da faixa da regra 3.
 
 ### Ícones
 
 - Pixel art 36 × 36, no estilo dos 28 de `Resources/Sprites/icones`, desenhados a 36 ou 72.
-- **Opção (a): 17 temas e 6 lendárias.** Doze temas aproveitam ícone que existe: Começo `campfire`, Vila `house`, Ofícios `hammer`, Comida `bread`, Defesa `sword`, Cidade `flag`, Vizinhos `church`, Família `heart`, Profundo `vela`, Floresta `arvore`, Desafios `award`, Secretas `cadeado`. **Novos: 5 de tema** (Postos, Montanhas, Pântano, Vulcão, Eventos) **e 6 de lendária: 11 ao todo.**
+- **17 temas e 6 lendárias.** Doze temas aproveitam ícone que existe: Começo `campfire`, Vila `house`, Ofícios `hammer`, Comida `bread`, Defesa `sword`, Cidade `flag`, Vizinhos `church`, Família `heart`, Profundo `vela`, Floresta `arvore`, Desafios `award`, Secretas `cadeado`. **Novos: 5 de tema** (Postos, Montanhas, Pântano, Vulcão, Eventos) **e 6 de lendária: 11 ao todo.**
 - **Provisório até você aprovar a arte**: o ícone do tema em todas; nos cinco temas sem ícone, `tower`, `stone`, `harvest`, `campfire` e `sol`.
 - A dificuldade aparece pela moldura quadrada do ícone (madeira, cobre, prata, ouro), sem arte nova, e pela palavra escrita.
 
@@ -445,7 +440,7 @@ No perfil: dias sob cada governo, eventos vividos.
 
 1. **Mundo de testes não ganha conquista.** A bancada de depuração (F10, em ramo próprio) já marca o mundo (`BenchWorld`, salvo) quando um comando o muda. `Report` olha essa marca primeiro e sai. O **painel F9 não marca nada**, nem hoje nem naquele ramo: passa a chamar a mesma marca. Mundo de largura fora dos três tamanhos também não conta.
 2. A marca vale dali em diante. O que o mundo já tinha dado fica; um save anterior à marca continua limpo. Mundo marcado não soma nos contadores do perfil.
-3. **Pacífico**: não valem as que têm "não" na coluna. São as de combate, contra orcs ou criaturas; as que dependem de eventos que lá não acontecem (só há meteoros); "Casca grossa", que pede o Desafiador; e a "Livro em branco", porque o que ela pede é atravessar o perigo sem perder ninguém. A dificuldade já não muda depois de criar o mundo.
+3. **Pacífico**: não valem as que têm "não" na coluna. São as de combate, contra orcs ou criaturas; as que dependem de eventos que lá não acontecem (só há meteoros); "Casca grossa", que pede o Desafiador; e a "Livro em branco", porque o que ela pede é atravessar o perigo sem perder ninguém (**leitura a confirmar** com o Felipe). A dificuldade já não muda depois de criar o mundo.
 4. **Conquista de "nunca"**: a marca de "já fez" mora no save. Carregar um save anterior ao erro volta também a marca, e a conquista fica possível de novo: naquela história, não aconteceu. O jogo não tenta impedir quem recarrega.
 5. **Mundo criado antes deste sistema**: os fatos valem dali em diante; as de "nunca" ficam bloqueadas nele, porque ninguém contou desde o primeiro dia.
 6. **Conquista ganha não volta atrás**, nem o enfeite dela, mesmo que o jogador carregue um save de antes.
@@ -516,7 +511,7 @@ Roteiro manual (15 min): abrir a tela pelo menu com o perfil vazio; começar um 
 | Enfeites sem arte: cores, epítetos, troca do pano | P |
 | Avisos da primeira fatia (25) | P |
 | Avisos do resto que não depende de nada (54) | M |
-| Arte: brasões, molduras, peças de praça e ícones | M na opção (a) da pergunta 4; G na (b) |
+| Arte: brasões, molduras, peças de praça e ícones | M |
 
 **Primeira fatia**: o sistema inteiro, a tela, as cores e os epítetos, e estas 25, todas sobre o que já está no jogo:
 
