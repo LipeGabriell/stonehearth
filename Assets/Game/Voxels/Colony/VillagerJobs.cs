@@ -4723,6 +4723,9 @@ namespace Hearth.Village
                 if (em.GetComponentData<Villager>(v).Profession != r.Profession) { queue.RemoveAt(i); i--; CraftReleased(job.Order); continue; }
                 if (!CanUseStation(r.Station, em.GetComponentData<Villager>(v).Id))
                 { queue.RemoveAt(i--); CraftReleased(job.Order); continue; }
+                // Ofícios: o pedido reservado a outro artesão não é deste.
+                int reservedTo = em.GetComponentData<ProductionOrder>(job.Order).ArtisanId;
+                if (reservedTo != 0 && reservedTo != em.GetComponentData<Villager>(v).Id) { queue.RemoveAt(i--); CraftReleased(job.Order); continue; }
                 if (urgentOnly && !em.GetComponentData<ProductionOrder>(job.Order).Urgent) continue;
                 if (em.GetComponentData<ProductionOrder>(job.Order).Paused) continue; // held by the player: keeps its place
                 Entity station = r.Forged ? ForgedAnvil(v) : Station(r.Station, v);
@@ -4999,6 +5002,21 @@ namespace Hearth.Village
                     em.SetComponentData(e, o);
                     continue;
                 }
+                // Ofícios: o pedido reservado espera o escolhido; se ele não pode mais, para com o motivo.
+                string unavailable = OrderArtisans.Unavailable(em, o, place, _places.Single);
+                if (unavailable != null)
+                {
+                    if (!o.ArtisanWarned)
+                    {
+                        o.ArtisanWarned = true;
+                        ColonyLog.Post(em, $"Pedido de {r.Name.ToLowerInvariant()} parado: {unavailable}.", MessageKind.Work);
+                    }
+                    o.Blocked = default;
+                    o.Blocked.CopyFromTruncated(unavailable);
+                    em.SetComponentData(e, o);
+                    continue;
+                }
+                o.ArtisanWarned = false;
                 string blocked = "";
                 Entity worker = Entity.Null;
                 int shortest = int.MaxValue;
@@ -5006,6 +5024,7 @@ namespace Hearth.Village
                 foreach (Entity v in villagers)
                 {
                     Villager villager = em.GetComponentData<Villager>(v);
+                    if (o.ArtisanId != 0 && villager.Id != o.ArtisanId) continue; // reservado: só ele
                     if (villager.IsTrader || villager.Retired || villager.Profession != r.Profession) continue;
                     if (!_places.Single && HomeOf(v) != place) continue;
                     if (Professions.Level(villager.Experience) < r.MinLevel) continue; // not skilled enough yet

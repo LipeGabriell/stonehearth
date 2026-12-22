@@ -337,6 +337,12 @@ namespace Hearth.Village
         public FixedString64Bytes Blocked;
         /// <summary>The settlement whose workers, stations and stock it uses (BASE-3); null: the village.</summary>
         public Entity Settlement;
+        /// <summary>Ofícios: o artesão a quem o pedido está reservado (Villager.Id; 0: Automático) e o
+        /// nome dele, para dizer o motivo mesmo depois que ele se for (OrderArtisans).</summary>
+        public int ArtisanId;
+        public FixedString32Bytes ArtisanName;
+        /// <summary>O aviso de "parado: o escolhido não pode" já foi ao diário.</summary>
+        public bool ArtisanWarned;
 
         public bool Wants(in ColonyStock stock)
         {

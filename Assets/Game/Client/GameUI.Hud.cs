@@ -1669,6 +1669,7 @@ namespace Hearth.Client
                     + (workers.Length > 0 ? $" · {workers}" : ""), 12f, o.Blocked.Length > 0 && !o.Finished ? Cozy.Telha : Cozy.CremeSuave, wrap: true));
                 row.Add(text);
                 Entity order = e;
+                OrderCraftLine(text, row, e, o); // Ofícios: insumos, artesão e chances
                 if (!o.Finished)
                 {
                     row.Add(Cozy.Button("▲", () => { ProductionApi.Move(Em, order, -1); RenderWindow(); }, Cozy.CreamDark, 11f));

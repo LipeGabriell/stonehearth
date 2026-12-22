@@ -495,5 +495,148 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(TradeLevels.Master, worn[0].MakerLevel);
             Assert.AreEqual(1, worn[0].Signed);
         }
+
+        // ------------------------------------------------------------------ D · pedido Automático ou de um artesão
+
+        static bool Logged(EntityManager em, string text)
+        {
+            foreach (ColonyMessage m in em.GetBuffer<ColonyMessage>(Colony.Ensure(em))) if (m.Text.ToString().Contains(text)) return true;
+            return false;
+        }
+
+        /// <summary>Duas bancadas e dois carpinteiros: Ana, aprendiz; Brita, mestre.</summary>
+        static (Entity ana, Entity brita) TwoCarpenters(Hall hall)
+        {
+            EntityManager em = hall.Em;
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, PartKind.Workbench, new int3(30, Floor, 24), 0, out _, built: true, check: false));
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, PartKind.Workbench, new int3(30, Floor, 19), 0, out _, built: true, check: false));
+            Entity ana = hall.Villager(new int3(26, Floor, 24), Profession.Carpenter, "Ana");
+            Entity brita = hall.Villager(new int3(26, Floor, 20), Profession.Carpenter, "Brita");
+            hall.SetXp(brita, TradeLevels.MasterAt);
+            foreach (Entity v in new[] { ana, brita })
+            {
+                Hearth.Village.Villager who = em.GetComponentData<Hearth.Village.Villager>(v);
+                WorkRules.SetOwn(ref who, WorkKind.Chop, false);
+                WorkRules.SetOwn(ref who, WorkKind.Mine, false);
+                em.SetComponentData(v, who);
+            }
+            return (ana, brita);
+        }
+
+        static int MadeBy(EntityManager em, string name, Item item)
+        {
+            int n = 0;
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Piece>());
+            using var holders = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity h in holders)
+                foreach (Piece p in em.GetBuffer<Piece>(h, true)) if (p.Item == item && p.MakerName.ToString() == name) n += p.Count;
+            return n;
+        }
+
+        [Test]
+        public void AReservedOrder_IsMadeOnlyByTheChosen_AndAnAutomaticOneByWhoeverIsAble()
+        {
+            using var hall = new Hall("Pedido reservado");
+            EntityManager em = hall.Em;
+            (Entity ana, Entity brita) = TwoCarpenters(hall);
+            hall.Stock(Item.Log, 8);
+            Entity order = ProductionApi.AddOrder(em, RecipeOf(Item.MilitiaSpear), OrderMode.Once, 3);
+            OrderArtisans.Reserve(em, order, em.GetComponentData<Hearth.Village.Villager>(ana).Id);
+            Assert.AreEqual("Ana", em.GetComponentData<ProductionOrder>(order).ArtisanName.ToString());
+            for (int i = 0; i < 6000 && !em.GetComponentData<ProductionOrder>(order).Finished; i++) { hall.Rest(ana); hall.Rest(brita); hall.Tick(); }
+            Assert.IsTrue(em.GetComponentData<ProductionOrder>(order).Finished, em.GetComponentData<ProductionOrder>(order).Blocked.ToString());
+            Assert.AreEqual(3, MadeBy(em, "Ana", Item.MilitiaSpear), "só a escolhida fez (mesmo com a mestre livre ao lado)");
+            Assert.AreEqual(0, MadeBy(em, "Brita", Item.MilitiaSpear), "a outra não pegou o pedido reservado");
+            // Automático: quem estiver disponível e apto.
+            Entity auto = ProductionApi.AddOrder(em, RecipeOf(Item.MilitiaSpear), OrderMode.Once, 4);
+            for (int i = 0; i < 8000 && !em.GetComponentData<ProductionOrder>(auto).Finished; i++) { hall.Rest(ana); hall.Rest(brita); hall.Tick(); }
+            Assert.IsTrue(em.GetComponentData<ProductionOrder>(auto).Finished);
+            Assert.AreEqual(7, MadeBy(em, "Ana", Item.MilitiaSpear) + MadeBy(em, "Brita", Item.MilitiaSpear));
+        }
+
+        [Test]
+        public void WhenTheChosenCanNoLonger_TheOrderStops_WithTheReasonAndAWarning_AndNobodyTakesItOver()
+        {
+            using var hall = new Hall("Escolhido indisponível");
+            EntityManager em = hall.Em;
+            (Entity ana, Entity brita) = TwoCarpenters(hall);
+            hall.Stock(Item.Log, 4);
+            Entity order = ProductionApi.AddOrder(em, RecipeOf(Item.MilitiaSpear), OrderMode.Once, 2);
+            OrderArtisans.Reserve(em, order, em.GetComponentData<Hearth.Village.Villager>(ana).Id);
+            // Ana troca de ofício: o pedido para, com o motivo e o aviso, e a Brita não o pega.
+            Hearth.Village.Villager a = em.GetComponentData<Hearth.Village.Villager>(ana);
+            a.Profession = Profession.Worker;
+            em.SetComponentData(ana, a);
+            for (int i = 0; i < 1200; i++) { hall.Rest(ana); hall.Rest(brita); hall.Tick(); }
+            ProductionOrder o = em.GetComponentData<ProductionOrder>(order);
+            Assert.AreEqual(0, o.Made, "ninguém o substitui em silêncio");
+            StringAssert.Contains("Ana não é mais carpinteiro", o.Blocked.ToString());
+            Assert.IsTrue(Logged(em, "parado: Ana não é mais carpinteiro"), "o aviso no diário");
+            // Ana morre: o motivo muda, o nome continua.
+            Defense.Die(em, ana, "num acidente");
+            for (int i = 0; i < 20; i++) { hall.Rest(brita); hall.Tick(); }
+            StringAssert.Contains("Ana não está mais na vila", em.GetComponentData<ProductionOrder>(order).Blocked.ToString());
+            Assert.AreEqual(0, em.GetComponentData<ProductionOrder>(order).Made);
+            // O jogador troca à mão: agora sai.
+            OrderArtisans.Reserve(em, order, em.GetComponentData<Hearth.Village.Villager>(brita).Id);
+            for (int i = 0; i < 6000 && !em.GetComponentData<ProductionOrder>(order).Finished; i++) { hall.Rest(brita); hall.Tick(); }
+            Assert.IsTrue(em.GetComponentData<ProductionOrder>(order).Finished);
+            Assert.AreEqual(2, MadeBy(em, "Brita", Item.MilitiaSpear));
+        }
+
+        [Test]
+        public void EachOrder_ShowsTheChancesOfEachAbleArtisan_TheMissingInputs_AndThePartials()
+        {
+            using var hall = new Hall("Chances");
+            EntityManager em = hall.Em;
+            (Entity ana, Entity brita) = TwoCarpenters(hall);
+            Entity order = ProductionApi.AddOrder(em, RecipeOf(Item.MilitiaSpear), OrderMode.Once, 2);
+            var able = OrderArtisans.Candidates(em, order);
+            Assert.AreEqual(2, able.Count);
+            Assert.AreEqual("Brita", able[0].Name, "do maior nível para o menor");
+            Assert.AreEqual(TradeLevels.Master, able[0].Level);
+            Assert.AreEqual(0.08f, able[0].Chances[(int)CraftQuality.Epic], 1e-6f);
+            Assert.AreEqual(0.95f, able[1].Chances[(int)CraftQuality.Common], 1e-6f);
+            // Uma receita sem qualidade (o suporte de armas): sem chances; dois insumos de 2, com 1 no estoque: "1/2".
+            Entity rack = ProductionApi.AddOrder(em, RecipeOf(Item.WeaponRack), OrderMode.Once, 1);
+            Assert.AreEqual(0, OrderArtisans.Candidates(em, rack)[0].Chances.Length);
+            hall.Stock(Item.Log, 1);
+            hall.Tick();
+            var inputs = OrderArtisans.Inputs(em, rack);
+            Assert.AreEqual(Item.Log, inputs[0].item);
+            Assert.AreEqual(1, inputs[0].have);
+            Assert.AreEqual(MilitiaRules.RackLogs, inputs[0].need, "1/2: falta, em vermelho na tela");
+        }
+
+        [Test]
+        public void AReservedOrder_StaysReserved_AfterASave_WithItsOtherSettings()
+        {
+            string json;
+            int anaId;
+            using (var hall = new Hall("Reserva no save"))
+            {
+                EntityManager em = hall.Em;
+                (Entity ana, Entity _) = TwoCarpenters(hall);
+                anaId = em.GetComponentData<Hearth.Village.Villager>(ana).Id;
+                Entity order = ProductionApi.AddOrder(em, RecipeOf(Item.MilitiaSpear), OrderMode.KeepStock, 5);
+                OrderArtisans.Reserve(em, order, anaId);
+                ProductionApi.SetUrgent(em, order, true);
+                ProductionApi.SetPaused(em, order, true);
+                json = JsonUtility.ToJson(GameSave.Capture(em));
+            }
+            using var after = new Hall("Reserva depois do save");
+            EntityManager r = after.Em;
+            GameSave.RestoreColony(r, JsonUtility.FromJson<GameSave.ColonyDto>(json));
+            using var q = r.CreateEntityQuery(typeof(ProductionOrder));
+            using var orders = q.ToComponentDataArray<ProductionOrder>(Allocator.Temp);
+            Assert.AreEqual(1, orders.Length);
+            ProductionOrder o = orders[0];
+            Assert.AreEqual(anaId, o.ArtisanId, "continua reservado");
+            Assert.AreEqual("Ana", o.ArtisanName.ToString());
+            Assert.AreEqual(Profession.Carpenter, Recipes.All[o.Recipe].Profession, "na oficina do carpinteiro");
+            Assert.AreEqual(OrderMode.KeepStock, o.Mode);
+            Assert.AreEqual(5, o.Amount);
+            Assert.IsTrue(o.Urgent && o.Paused);
+        }
     }
 }

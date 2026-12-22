@@ -151,6 +151,9 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 | H3-3 caminhos | Os cinco caminhos, os escolhidos e quantas escolhas faltam (mockup Caminhos-A, sem escolha) | PROVISÓRIO (`GameUI.Governo.cs`, `RumoPanel`): seção "Caminhos" com "N de 3 · faltam M" e uma linha por caminho com o efeito e o estado (escolhido, fora, a escolher, livre); o arauto de hoje (cartões no topo da aba Geral) mostra os ainda não escolhidos |
 | H3-3 postura | A ação da postura (tributo, feira, treino) | PROVISÓRIO (`RumoPanel`): seção com o nome da postura e um botão: "Tributo aos orcs" (o que custa e dá; apagado com o motivo: não descoberto, novo tributo em N dias, falta comida), "Marcar feira" com "feira em N dias" e, no dia da feira, uma linha de revenda por par de mascates e item ("5 por X · revende por Y (+Z)"), "Treino ligado/desligado" |
 | H3-3 avisos | Assembleia com as duas promessas; decreto proclamado; promessa cumprida ou quebrada; rei sem herdeiro | Linhas do diário (com pausa: as promessas da assembleia) |
+| Ofícios lote 1 | Tela nova de Ofícios (barra → Ofícios → oficina; receitas à esquerda, pedido no centro, fila à direita), feita por outra pessoa | PROVISÓRIO (`GameUI.Oficios.cs`, uma chamada em `GameUI.Hud.cs` na aba de pedidos): em cada pedido, os insumos do lote ("Tora 1/2", o que falta em vermelho) e um botão com quem faz — "Automático" ou o nome do escolhido; cada clique passa ao próximo artesão apto (do maior nível ao menor) e volta a Automático; a dica do botão lista cada apto com o nível e a chance de comum, incomum, rara e épica. O pedido parado mostra o motivo no estado ("Ana não é mais carpinteiro"), como os outros motivos |
+| Ofícios lote 1 | Qualidade e autor da peça | PROVISÓRIO: só em dicas — a da pilha (as peças daquele item no lugar, "espada de ferro épica · feita por Brita, ferreiro mestre (assinada)") e a da arma na ficha do lutador. Sem cor nem moldura por qualidade, sem ficha de equipamento (fora deste lote) |
+| Ofícios lote 1 | Nomes dos cinco níveis nas telas (ficha, árvore de ofícios, receitas) | Só o texto trocado: "aprendiz", "praticante", "experiente", "especialista", "mestre"; a barra de experiência vai até o próximo nível (3 500 no Mestre) |
 
 ## Arte aprovada pelo Felipe em 19/12, a ligar no jogo
 
@@ -179,6 +182,7 @@ Tamanho, modelos e pose aprovados nas folhas `Captures/Arte/carrocas.png` e `Cap
 
 | De onde | O quê | Provisório de hoje |
 | --- | --- | --- |
+| Ofícios lote 1 | Assinatura do mestre na peça épica | Só um campo na peça (`Piece.Signed`), sem marca no modelo |
 | H1-5 predadores | Som do uivo | Não há; só a linha no diário |
 | H2-5 seca | Poço | Modelo do baú de pedra |
 | H2-5 doença | Ícone e pensamento de febre | O balão de resfriado serve para as duas |

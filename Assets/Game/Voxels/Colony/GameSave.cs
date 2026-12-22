@@ -183,7 +183,7 @@ namespace Hearth.Village
             public int role, profession, makes, house, level, bought, boughtVisit; public double levelAt, goneUntil;
         }
         [Serializable] public class LogDto { public string text; public double time; public int kind; public bool hasAt; public V3 at; public int who; }
-        [Serializable] public class OrderDto { public int recipe, mode, amount, made, sequence, settlement; public bool automatic, finished, paused, urgent; }
+        [Serializable] public class OrderDto { public int recipe, mode, amount, made, sequence, settlement; public bool automatic, finished, paused, urgent; public int artisanId; public string artisanName; public bool artisanWarned; }
         [Serializable] public class TownDto
         {
             public VisitingCart visitor;
@@ -811,7 +811,8 @@ namespace Hearth.Village
                 ProductionOrder o = em.GetComponentData<ProductionOrder>(e);
                 if (o.Finished && o.Automatic) continue;
                 dto.orders.Add(new OrderDto { recipe = o.Recipe, mode = (int)o.Mode, amount = o.Amount, made = o.Made, automatic = o.Automatic, finished = o.Finished, paused = o.Paused, urgent = o.Urgent, sequence = o.Sequence,
-                    settlement = o.Settlement == Entity.Null ? 0 : math.max(0, settlementOrder.IndexOf(o.Settlement)) });
+                    settlement = o.Settlement == Entity.Null ? 0 : math.max(0, settlementOrder.IndexOf(o.Settlement)),
+                    artisanId = o.ArtisanId, artisanName = o.ArtisanName.ToString(), artisanWarned = o.ArtisanWarned }); // Ofícios
             }
             foreach (Entity e in All(em, typeof(Town)))
             {
@@ -1471,6 +1472,9 @@ namespace Hearth.Village
                 order.Urgent = o.urgent;
                 if (o.sequence != 0) order.Sequence = o.sequence;
                 if (o.settlement > 0 && o.settlement < settlements.Count) order.Settlement = settlements[o.settlement];
+                order.ArtisanId = o.artisanId; // Ofícios: o pedido reservado continua reservado
+                order.ArtisanName.CopyFromTruncated(o.artisanName ?? "");
+                order.ArtisanWarned = o.artisanWarned;
                 em.SetComponentData(e, order);
             }
             foreach (TownDto t in dto.towns)
