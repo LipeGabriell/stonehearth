@@ -89,20 +89,25 @@ namespace Hearth.Client
 
         /// <summary>O Rubro: o mesmo dragão em duas poses, trocadas pelo estado (no ar: de asas abertas,
         /// batendo; no chão: pousado, as asas dobradas).</summary>
-        public static void Dragon(in DragonData d, float t)
+        public static void Dragon(in DragonData d, float t) =>
+            DrawDragon("fauna/dragon_", d.Position, d.Heading, d.InAir,
+                d.State == DragonState.Raiding || d.State == DragonState.Grounded || d.State == DragonState.Awake, t, 77);
+
+        /// <summary>O modelo do Rubro (`prefix`: "fauna/dragon_" ou, o errante dos eventos, "fauna/wanderer_"),
+        /// em terra ou de asas abertas batendo, e o fogo da boca.</summary>
+        public static void DrawDragon(string prefix, Vector3 position, float heading, bool inAir, bool fire, float t, int seed)
         {
-            Quaternion turn = Quaternion.Euler(0f, d.Heading * Mathf.Rad2Deg, 0f);
-            Matrix4x4 root = Matrix4x4.TRS(d.Position, turn, Vector3.one * DragonScale);
-            if (d.InAir)
+            Quaternion turn = Quaternion.Euler(0f, heading * Mathf.Rad2Deg, 0f);
+            Matrix4x4 root = Matrix4x4.TRS(position, turn, Vector3.one * DragonScale);
+            if (inAir)
             {
                 float flap = Mathf.Sin(t * 3f) * 25f;
-                VoxArt.Draw("fauna/dragon_air", root);
-                VoxArt.Draw("fauna/dragon_wing_r", root * Matrix4x4.TRS(WingRoot * V, Quaternion.Euler(0f, 0f, -flap), Vector3.one));
-                VoxArt.Draw("fauna/dragon_wing_l", root * Matrix4x4.TRS(new Vector3(-WingRoot.x, WingRoot.y, WingRoot.z) * V, Quaternion.Euler(0f, 0f, flap), Vector3.one));
+                VoxArt.Draw(prefix + "air", root);
+                VoxArt.Draw(prefix + "wing_r", root * Matrix4x4.TRS(WingRoot * V, Quaternion.Euler(0f, 0f, -flap), Vector3.one));
+                VoxArt.Draw(prefix + "wing_l", root * Matrix4x4.TRS(new Vector3(-WingRoot.x, WingRoot.y, WingRoot.z) * V, Quaternion.Euler(0f, 0f, flap), Vector3.one));
             }
-            else VoxArt.Draw("fauna/dragon_ground", root);
-            if (d.State == DragonState.Raiding || d.State == DragonState.Grounded || d.State == DragonState.Awake)
-                CubeFx.Fire(root.MultiplyPoint3x4(Mouth * V), 1.2f, t, 77, 18, 6);
+            else VoxArt.Draw(prefix + "ground", root);
+            if (fire) CubeFx.Fire(root.MultiplyPoint3x4(Mouth * V), 1.2f, t, seed, 18, 6);
         }
 
         static void Treasure(int3 nest, float t)
@@ -121,6 +126,9 @@ namespace Hearth.Client
             ("fauna/elemental_shoulder_r", new Vector3(8f, 22f, 2f)), ("fauna/elemental_shoulder_l", new Vector3(-8f, 22f, 2f)),
             ("fauna/elemental_fist_r", new Vector3(20f, 14f, 5f)), ("fauna/elemental_fist_l", new Vector3(-20f, 14f, 5f)),
         };
+
+        /// <summary>Quanto o punho do elemental avança no golpe (voxels do modelo).</summary>
+        public const float ElementalPunch = 6f;
 
         /// <summary>Onde o fogo do elemental sai (voxels do modelo): a base, os ombros e a cabeça.</summary>
         static readonly Vector3[] ElementalFlames = { new Vector3(0f, 1f, 1f), new Vector3(14f, 33f, 0f), new Vector3(-14f, 33f, 0f), new Vector3(0f, 38f, 2f) };
@@ -148,7 +156,12 @@ namespace Hearth.Client
                 default:
                 {
                     Matrix4x4 root = Matrix4x4.TRS(feet, turn, Vector3.one);
-                    foreach (var (path, at) in ElementalParts) VoxArt.Draw(path, root * Matrix4x4.Translate(at * V));
+                    // O golpe: no meio segundo depois de cada pancada (a cada 1,5 s, VolcanoLife) o punho
+                    // direito vai à frente e volta.
+                    float since = (float)(t - (c.NextBlow - 1.5));
+                    float punch = since >= 0f && since < 0.5f ? Mathf.Sin(since / 0.5f * Mathf.PI) * ElementalPunch : 0f;
+                    foreach (var (path, at) in ElementalParts)
+                        VoxArt.Draw(path, root * Matrix4x4.Translate((path == "fauna/elemental_fist_r" ? at + Vector3.forward * punch : at) * V));
                     // O fogo dele: as chamas de antes subindo em volta do corpo, e as labaredas da base, dos ombros e da cabeça.
                     for (int k = 0; k < 6; k++)
                     {
@@ -163,6 +176,14 @@ namespace Hearth.Client
             }
         }
 
+        /// <summary>O abutre B, as asas abertas em `flap` graus (presas no ombro).</summary>
+        public static void DrawVulture(Matrix4x4 root, float flap)
+        {
+            VoxArt.Draw("fauna/vulture", root);
+            VoxArt.Draw("fauna/vulture_wing_r", root * Matrix4x4.TRS(new Vector3(5f, 15f, -3f) * V, Quaternion.Euler(0f, 0f, -flap), Vector3.one));
+            VoxArt.Draw("fauna/vulture_wing_l", root * Matrix4x4.TRS(new Vector3(-5f, 15f, -3f) * V, Quaternion.Euler(0f, 0f, flap), Vector3.one));
+        }
+
         /// <summary>O abutre-de-cinza: figurante, circula sobre a encosta.</summary>
         static void Vultures(in VolcanoSite site, float t)
         {
@@ -172,11 +193,7 @@ namespace Hearth.Client
                 float r = site.BaseRadius * (0.45f + 0.12f * k);
                 var at = new Vector3(site.Centre.x + Mathf.Cos(a) * r, site.PeakY + 12f + k * 3f, site.Centre.y + Mathf.Sin(a) * r);
                 Quaternion turn = Quaternion.Euler(0f, -a * Mathf.Rad2Deg, 0f);
-                Matrix4x4 root = Matrix4x4.TRS(at, turn, Vector3.one);
-                float flap = Mathf.Sin(t * 2f + k) * 15f;
-                VoxArt.Draw("fauna/vulture", root);
-                VoxArt.Draw("fauna/vulture_wing_r", root * Matrix4x4.TRS(new Vector3(5f, 15f, -3f) * V, Quaternion.Euler(0f, 0f, -flap), Vector3.one));
-                VoxArt.Draw("fauna/vulture_wing_l", root * Matrix4x4.TRS(new Vector3(-5f, 15f, -3f) * V, Quaternion.Euler(0f, 0f, flap), Vector3.one));
+                DrawVulture(Matrix4x4.TRS(at, turn, Vector3.one), Mathf.Sin(t * 2f + k) * 15f);
             }
         }
     }

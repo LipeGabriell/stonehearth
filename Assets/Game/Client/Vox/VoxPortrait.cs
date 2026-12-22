@@ -59,7 +59,9 @@ namespace Hearth.Client
             else if (job == Profession.Druid && !trader) Add("villager/crown_druid", head);
             if (parts.Count < 3) return null;
 
-            return RasterParts(parts, VillagerModel.PaletteOf(look, job, trader), new Vector3(0, 2.1f, 0), 2.05f, 200f);
+            // A galhada do Druida passa da cabeça para cima e para os lados: o busto dele recua um pouco.
+            bool antlers = job == Profession.Druid && !trader;
+            return RasterParts(parts, VillagerModel.PaletteOf(look, job, trader), new Vector3(0, antlers ? 2.45f : 2.1f, 0), antlers ? 2.75f : 2.05f, 200f);
         }
 
         public static Texture2D Animal(string model)

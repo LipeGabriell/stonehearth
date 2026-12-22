@@ -345,6 +345,23 @@ namespace Hearth.Voxels.Tests
                 yield return Shot(At(30.5f, 0.5f, 24.5f), 90f, 4f, 16f, "arte-h4-guardiao-raizes.png");
             }
             finally { UnityEngine.Object.Destroy(drawer.gameObject); }
+
+            // Os retratos (o busto das fichas) do Druida e do Mago, com e sem barba, e de um aldeão comum.
+            string busts = Environment.GetEnvironmentVariable("HEARTH_CAPTURE_DIR");
+            if (string.IsNullOrEmpty(busts)) busts = Application.temporaryCachePath;
+            foreach (var (name, job, style, beard) in new[] { ("comum", Profession.Worker, 0, false), ("druida", Profession.Druid, 0, false),
+                ("druida-barba", Profession.Druid, 1, true), ("mago", Profession.FireMage, 2, false), ("mago-barba", Profession.FireMage, 4, true) })
+            {
+                Texture2D bust = VoxPortrait.Get(Appearance.Make(1, 2, style, beard, 0), job, false);
+                Assert.IsNotNull(bust, "the bust of " + name);
+                var big = new Texture2D(bust.width * 4, bust.height * 4, TextureFormat.RGBA32, false);
+                Color32[] from = bust.GetPixels32(), to = new Color32[big.width * big.height];
+                for (int y = 0; y < big.height; y++)
+                for (int x = 0; x < big.width; x++) to[y * big.width + x] = from[(y / 4) * bust.width + x / 4];
+                big.SetPixels32(to);
+                File.WriteAllBytes(Path.Combine(busts, $"arte-h4-retrato-{name}.png"), big.EncodeToPNG());
+                UnityEngine.Object.Destroy(big);
+            }
         }
 
         IEnumerator Capture(string fileName)

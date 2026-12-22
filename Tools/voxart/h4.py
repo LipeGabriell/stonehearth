@@ -174,16 +174,20 @@ def traje_mago():
 #   - com barba: o peito a até 9,5 do eixo, da altura 6 para cima (a barba cobre o broche e a gola);
 #   - com rabo de cavalo (o cabelo comprido vai preso nele): uma fenda nas costas (z <= -8, |x| <= 5,
 #     altura >= 3);
-#   - sentado na cadeira (variantes _seat): o que passa de z -3 nas costas (o encosto).
+#   - sentado na cadeira (variantes _seat): o que passa de z -3 nas costas (o encosto);
+#   - na porta (variantes _door, enquanto passa): o manto só até |x| 5 (4 na altura dos polegares) e a
+#     galhada até |x| 9, com as
+#     mãos recolhidas como as de todo aldeão na porta: não atravessa os batentes mais que ele.
 # O resto do encaixe fica com o jogo: confere_traje.py roda as poses do VillagerModel e conta voxel
 # dentro de voxel.
 
 ROBE_HANDS = 2   # VillagerModel.RobeHands: as mãos 2 voxels mais para fora (cada lado) nesses trajes
 
 
-def torso_traje(estudo, nome, barba=False, rabo=False, sentado=False):
+def torso_traje(estudo, nome, barba=False, rabo=False, sentado=False, porta=False):
     """O tronco do traje como torso do jogo (pivô no pé do torso); `sentado`: sem o que passa de
-    z -3 nas costas (o encosto da cadeira), como o torso de sempre."""
+    z -3 nas costas (o encosto da cadeira), como o torso de sempre; `porta`: só até |x| 5 (a largura
+    do torso de sempre com os ombros), para passar entre os batentes como qualquer aldeão."""
     m = voxlib.Model(nome)
     for (x, y, z), hx in estudo.items():
         if estudo.parte[(x, y, z)] != "tronco":
@@ -205,6 +209,8 @@ def torso_traje(estudo, nome, barba=False, rabo=False, sentado=False):
         if rabo and z <= -8 and abs(x) <= 5 and a >= 3:
             continue
         if sentado and z <= -4:
+            continue
+        if porta and (abs(x) >= 6 or (abs(x) == 5 and a <= 5)):
             continue
         m.v[(x, a, z)] = cor(hx)
     m.set_pivot(0, 0, 0)
@@ -246,12 +252,15 @@ def modelos_aldeao():
     for est, prof in ((druida, "druid"), (mago, "firemage")):
         for barba in (False, True):
             for rabo in (False, True):
-                for sentado in (False, True):
-                    nome = "torso_" + prof + ("_beard" if barba else "") + ("_tail" if rabo else "") + ("_seat" if sentado else "")
-                    out.append(torso_traje(est, nome, barba, rabo, sentado))
+                for jeito in ("", "_seat", "_door"):
+                    nome = "torso_" + prof + ("_beard" if barba else "") + ("_tail" if rabo else "") + jeito
+                    out.append(torso_traje(est, nome, barba, rabo, jeito == "_seat", jeito == "_door"))
     out.append(cajado(druida, "tool_druidstaff"))
     out.append(cajado(mago, "tool_firestaff"))
     out.append(coroa(druida, "crown_druid", cabelos))
+    porta = coroa(druida, "crown_druid_door", cabelos)        # na porta: a galhada até |x| 9 (a aba do chapéu de palha)
+    porta.v = {p: c for p, c in porta.v.items() if abs(p[0]) <= 9}
+    out.append(porta)
     return out
 
 
@@ -758,10 +767,18 @@ ELEMENTAL = {"cabeca": (0, 29, 2), "ombro_d": (8, 22, 2), "ombro_e": (-8, 22, 2)
 GUARDIAN = {"cabeca": (0, 24, 18), "braco_d": (31, 19, 10), "braco_e": (-31, 19, 10), "perna_d": (13, 15, -22), "perna_e": (-13, 15, -22)}
 
 
+# A tinta do dragão errante: cada cor do Rubro trocada por um tom de ferro e ardósia da paleta
+# (os olhos, os chifres e as pontas acesas ficam).
+_ERRANTE_HEX = {"542433": "SLATE_DARK", "a03632": "SLATE", "d65432": "IRON_DARK", "eca258": "STONE_LIGHT",
+                "872534": "IRON_DEEP", "312929": "CHARCOAL"}
+_ERRANTE = {}
+
+
 def modelos_fauna():
     """O dragão nas duas poses, a fauna aprovada, o elemental B3 e o grande guardião B8 (grupo
     fauna). Escalas do pacote (1,55 do dragão, 1,32 dos espíritos e do guardião): só no jogo."""
     out = []
+    _ERRANTE.update({cor(h.upper()): voxlib.INDEX[n] for h, n in _ERRANTE_HEX.items()})
     terra, ar = dragao(False), dragao(True)
     out.append(_modelo(terra, "dragon_ground", list(terra)))
     out.append(_modelo(ar, "dragon_air", _de(ar, "corpo")))
@@ -769,6 +786,12 @@ def modelos_fauna():
         piv = (DRAGON_WING[0] * s, DRAGON_WING[1], DRAGON_WING[2])
         fica = _sem_choque(ar, {lado}, piv, range(-DRAGON_FLAP, DRAGON_FLAP + 1, 5))
         out.append(_modelo(ar, "dragon_wing_" + ("r" if s > 0 else "l"), fica, piv))
+    # O dragão errante dos eventos (H4-7): o mesmo Rubro nas mesmas poses, em azul-cinza.
+    for m in list(out[:4]):
+        w = voxlib.Model(m.name.replace("dragon_", "wanderer_"))
+        w.v = {p: _ERRANTE.get(c, c) for p, c in m.v.items()}
+        w.pivot = m.pivot
+        out.append(w)
     for (n, j), nome in FAUNA.items():
         est = fauna(n, j)
         if n == 0:

@@ -152,12 +152,12 @@ namespace Hearth.Client
         /// <summary>O torso desenhado: o do traje (com a barba, o peito livre para ela; com o rabo de
         /// cavalo, a fenda nas costas; na cadeira, sem a capa que passaria pelo encosto) ou o da roupa
         /// do ofício.</summary>
-        public static string TorsoPath(Profession p, bool trader, uint look, bool seated = false)
+        public static string TorsoPath(Profession p, bool trader, uint look, bool seated = false, bool door = false)
         {
             if (!Robed(p, trader)) return "villager/torso_" + Outfit(p, trader);
             int style = HairStyleOf(look, p, trader);
             return "villager/torso_" + (p == Profession.Druid ? "druid" : "firemage")
-                + (VillagerLooks.Beard(look) ? "_beard" : "") + (style == 3 ? "_tail" : "") + (seated ? "_seat" : "");
+                + (VillagerLooks.Beard(look) ? "_beard" : "") + (style == 3 ? "_tail" : "") + (seated ? "_seat" : door ? "_door" : "");
         }
 
         /// <summary>O cabelo de quem veste o traje: o comprido vai preso em rabo de cavalo (solto, ele
@@ -453,9 +453,12 @@ namespace Hearth.Client
             Matrix4x4 torso = m * Matrix4x4.TRS(new Vector3(0, torsoY, 0) * V, Quaternion.Euler(lean, sway, 0), Vector3.one);
             // O traje do Druida e do Mago sai na cama (o manto não cabe debaixo das cobertas).
             bool robe = Robed(job, trader) && gear.Body == null && use != Use.Lie;
-            string torsoPath = gear.Body ?? (robe ? TorsoPath(job, trader, look, use == Use.Sit) : "villager/torso_" + Outfit(job, trader));
+            // Na porta o manto se recolhe (só a largura do torso de sempre) e as mãos vêm para junto do
+            // corpo como as de todo aldeão: ninguém de manto atravessa os batentes mais que os outros.
+            bool atDoor = ByADoor(em, body.Feet);
+            string torsoPath = gear.Body ?? (robe ? TorsoPath(job, trader, look, use == Use.Sit, atDoor) : "villager/torso_" + Outfit(job, trader));
             DrawPart(torsoPath, torso * Matrix4x4.Scale(new Vector3(slim, 1f + breathe, 1f)), palette);
-            float wide = robe ? RobeHands : 0f;
+            float wide = robe && !atDoor ? RobeHands : 0f;
 
             // ---- hands, floating at the sides (in the torso's frame, from its bottom)
             float handY = HandY - TorsoY;
@@ -463,7 +466,7 @@ namespace Hearth.Client
             float handX = 9f * slim + wide;
             // Going through a doorway (or right by one) the hands come in to the body, so the
             // villager passes between the jambs and the leaves folded back by them.
-            if (ByADoor(em, body.Feet)) handX = 8f * slim + wide;
+            if (atDoor) handX = 8f * slim;
             Vector3 right, left;
             Quaternion rightTurn = Quaternion.identity, leftTurn = Quaternion.identity;
             float busy = Mathf.Sin(time * 4.1f + seed); // small working motions
@@ -629,7 +632,7 @@ namespace Hearth.Client
             if (VillagerLooks.Beard(look)) DrawPart(style == 1 ? "villager/beard_long" : "villager/beard", head, palette); // long locks cover the sideburns
             if (helmet != null) DrawPart(helmet, head, palette);
             else if (hat != null) DrawPart("villager/hat_" + hat, head, palette);
-            else if (robe && job == Profession.Druid) DrawPart("villager/crown_druid", head, palette);
+            else if (robe && job == Profession.Druid) DrawPart(atDoor ? "villager/crown_druid_door" : "villager/crown_druid", head, palette);
 
             if (body.Sleeping && GameSettings.Particles > 0)
             {

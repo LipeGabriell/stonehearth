@@ -141,6 +141,97 @@ namespace Hearth.Voxels.Tests
             ClipProbe.Frame.Clear();
         }
 
+        /// <summary>Arte H4: as criaturas com partes que se mexem, em vários momentos do movimento que
+        /// o jogo dá a cada uma: o Rubro em terra e de asas batendo (e o errante dos eventos), o
+        /// cervo-branco andando, as quatro formas do Druida andando (a coruja de asas abertas), o
+        /// abutre batendo as asas e o elemental no golpe. Nenhuma parte dentro de outra da mesma
+        /// criatura, e nada dentro do chão.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator H4Creatures_DoNotClipWhileMoving()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            int3 banner = Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            int3 o = banner + new int3(0, 10, 26);
+            for (int x = -6; x <= 50; x++)
+            for (int z = -6; z <= 26; z++)
+            {
+                VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, -1, z), BlockIds.Stone);
+                for (int y = 0; y <= 9; y++) VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, y, z), BlockIds.Air);
+            }
+            VoxelReader reader = default;
+            for (int i = 0; i < 600; i++)
+            {
+                yield return null;
+                reader = VoxelReader.Create(em);
+                if (reader.IsSolid(o + new int3(50, -1, 26)) && reader.Block(o + new int3(-6, 9, -6)) == BlockIds.Air) break;
+            }
+            Assert.IsTrue(reader.IsSolid(o + new int3(50, -1, 26)), "the test floor is in place");
+            Vector3 At(float x, float y, float z) => new Vector3(o.x + x, o.y + y, o.z + z);
+
+            var forms = new List<Entity>();
+            var shapes = new[] { DruidForm.Wolf, DruidForm.Bear, DruidForm.Deer, DruidForm.Owl };
+            for (int k = 0; k < shapes.Length; k++)
+            {
+                Entity d = ColonySetup.SpawnVillager(em, $"Forma{k}", o, Profession.Druid, (uint)(60 + k));
+                em.AddComponentData(d, new Druid { Form = shapes[k] });
+                if (em.HasComponent<PathState>(d)) em.SetComponentData(d, new PathState { Active = true });
+                else em.AddComponentData(d, new PathState { Active = true });
+                forms.Add(d);
+            }
+
+            const int frames = 48;
+            var worst = new Dictionary<string, (int voxels, int frames, string where)>();
+            ClipProbe.Recording = true;
+            for (int f = 0; f < frames; f++)
+            {
+                float t = f * 0.11f;
+                ClipProbe.Frame.Clear();
+                ClipProbe.Owner = "rubro-terra";
+                VolcanoRenderSystem.DrawDragon("fauna/dragon_", At(8f, 0f, 12f), 0f, false, false, t, 1);
+                ClipProbe.Owner = "rubro-ar";
+                VolcanoRenderSystem.DrawDragon("fauna/dragon_", At(8f, 14f, 12f), 0f, true, false, t, 1);
+                ClipProbe.Owner = "errante";
+                VolcanoRenderSystem.DrawDragon("fauna/wanderer_", At(34f, 14f, 12f), 0f, true, false, t, 1);
+                ClipProbe.Owner = "cervo-branco";
+                Wildlife.DrawWhiteDeer(Matrix4x4.Translate(At(22.5f, 0f, 2.5f)), true, f * Mathf.PI / 12f);
+                ClipProbe.Owner = "abutre";
+                VolcanoRenderSystem.DrawVulture(Matrix4x4.Translate(At(26.5f, 0f, 2.5f)), Mathf.Sin(t * 2f) * 15f);
+                ClipProbe.Owner = "elemental";
+                VolcanoRenderSystem.Creature(new VolcanoCreature { Kind = VolcanoCreatureKind.FireElemental, Position = At(32.5f, 0f, 2.5f), NextBlow = t + 1.5 - (f % 8) * 0.07 }, t);
+                for (int k = 0; k < forms.Count; k++)
+                {
+                    VillagerBody b = em.GetComponentData<VillagerBody>(forms[k]);
+                    b.Position = (float3)At(38.5f + k * 4f, 0f, 2.5f);
+                    b.Walk = f * Mathf.PI / 12f;
+                    em.SetComponentData(forms[k], b);
+                    ClipProbe.Owner = $"forma#{k}";
+                    Assert.IsTrue(ForestRenderSystem.DrawDruidForm(em, forms[k], t));
+                }
+                List<ClipProbe.Hit> hits = ClipProbe.Overlaps(ClipProbe.Frame, (a, b) => a.Owner == b.Owner);
+                foreach (ClipProbe.Hit h in hits)
+                    Note(worst, $"{h.OwnerA}: {h.PathA} x {h.PathB}", h.Voxels, $"{h.WhereModel} {h.Where}");
+                foreach (ClipProbe.Instance inst in ClipProbe.Frame)
+                {
+                    VoxelReader ground = reader;
+                    int g = ClipProbe.Outside(inst, c => !ground.IsSolid(new int3(c.x, c.y, c.z)), out Vector3Int gat);
+                    if (g > 0) Note(worst, $"{inst.Owner} {inst.Path} in the ground", g, $"{inst.Path} {gat}");
+                }
+                Assert.IsTrue(ClipProbe.Frame.Exists(i => i.Path == "fauna/dragon_wing_r") && ClipProbe.Frame.Exists(i => i.Path == "fauna/druid_owl_wing_l"));
+            }
+            ClipProbe.Recording = false;
+            ClipProbe.Frame.Clear();
+            var report = new StringBuilder();
+            foreach (var pair in worst)
+                report.AppendLine($"{pair.Key}: up to {pair.Value.voxels} voxels, in {pair.Value.frames} of {frames} frames, e.g. {pair.Value.where}");
+            Debug.Log("[AnimationClip H4]\n" + report);
+            Assert.AreEqual(0, worst.Count, "creature art clipping:\n" + report);
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator VoxelArt_DoesNotClipWhileAnimating()
         {
@@ -213,6 +304,7 @@ namespace Hearth.Voxels.Tests
             Put(PartKind.Table, new int3(8, 0, 14), style: PartStyles.Fine);
             Entity chair = Put(PartKind.Chair, new int3(12, 0, 14), style: PartStyles.Fine);
             Entity robeChair = Put(PartKind.Chair, new int3(4, 0, 14), style: PartStyles.Fine); // o Druida sentado, no traje
+            Entity robeBed = Put(PartKind.Bed, new int3(1, 0, 9), style: PartStyles.Fine);      // o Mago deitado (o manto sai na cama)
             Entity window = Put(PartKind.Window, new int3(32, 1, 20));
             Entity forge = Put(PartKind.Forge, new int3(6, 0, 20));
             Entity anvil = Put(PartKind.Anvil, new int3(9, 0, 20));
@@ -299,11 +391,12 @@ namespace Hearth.Voxels.Tests
                 (bed, "NaCama", new VillagerTask { Kind = TaskKind.Sleep, Entity = bed, Step = 1, Timer = 9999f }, true),
                 (chair, "Sentado", new VillagerTask { Kind = TaskKind.Eat, Entity = chair, Index = 1, Step = 2, Timer = 9999f }, false),
                 (robeChair, "DruidaSentado", new VillagerTask { Kind = TaskKind.Eat, Entity = robeChair, Index = 1, Step = 2, Timer = 9999f }, false),
+                (robeBed, "MagoNaCama", new VillagerTask { Kind = TaskKind.Sleep, Entity = robeBed, Step = 1, Timer = 9999f }, true),
             })
             {
                 MechanicalPart part = em.GetComponentData<MechanicalPart>(piece);
                 PartCatalog.UseInWorld(part.Kind, part.Anchor, part.Orientation, out float3 point, out float heading, out _);
-                Entity who = ColonySetup.SpawnVillager(em, name, o, piece == robeChair ? Profession.Druid : Profession.Farmer, 22u);
+                Entity who = ColonySetup.SpawnVillager(em, name, o, piece == robeChair ? Profession.Druid : piece == robeBed ? Profession.FireMage : Profession.Farmer, 22u);
                 poses.Add((who, point, heading, !sleeping, sleeping, -1, Entity.Null));
                 tasks[who] = task;
             }
@@ -319,6 +412,15 @@ namespace Hearth.Voxels.Tests
             // paths take): one half of the wide door, and the lone door.
             poses.Add((ColonySetup.SpawnVillager(em, "Porta", o, Profession.Farmer, 25u), o + new float3(30.5f, 0f, 25.5f), 0f, false, false, -1, Entity.Null));
             poses.Add((ColonySetup.SpawnVillager(em, "Porta2", o, Profession.Cook, 26u), o + new float3(38.5f, 0f, 25.5f), 0f, false, false, -1, Entity.Null));
+            // Arte H4: o Druida e o Mago nas mesmas portas (o manto e a galhada recolhidos ao passar).
+            poses.Add((ColonySetup.SpawnVillager(em, "PortaDruida", o, Profession.Druid, 45u), o + new float3(30.5f, 0f, 25.5f), 0f, false, false, -1, Entity.Null));
+            poses.Add((ColonySetup.SpawnVillager(em, "PortaMago", o, Profession.FireMage, 46u), o + new float3(38.5f, 0f, 25.5f), 0f, false, false, -1, Entity.Null));
+            {
+                // E o Druida na assembleia (de pé, virado para o estandarte).
+                Entity gatherer = ColonySetup.SpawnVillager(em, "Assembleia", o, Profession.Druid, 47u);
+                poses.Add((gatherer, o + new float3(21.5f, 0f, 8.5f), 0f, false, false, -1, Entity.Null));
+                tasks[gatherer] = new VillagerTask { Kind = TaskKind.Govern, Index = 1, Step = 1, Timer = 9999f };
+            }
             {
                 Entity eater = ColonySetup.SpawnVillager(em, "ComeEmPe", o, Profession.Worker, 23u);
                 poses.Add((eater, o + new float3(35.5f, 0, 5.5f), 0f, true, false, -1, Entity.Null));
