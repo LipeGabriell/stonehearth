@@ -1,6 +1,7 @@
 # H4-1: um salão profundo seco, revelado, com rastejantes, a sentinela e a vista cortada.
 mundo semente=12345
 vila aldeoes=8 comida=100
+ver-tudo sim
 hora h=12
 carregar em=caverna-seca1 raio=3 camadas=8
 esperar carregar

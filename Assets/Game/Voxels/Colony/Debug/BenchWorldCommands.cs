@@ -17,6 +17,13 @@ namespace Hearth.Village
         {
             DebugBench.Register(F, "camera", "[olhar=vila] [distancia=40] [giro=45] [inclinacao=52]", "Leva a câmera a um lugar (aqui, vila, vulcao, cratera, pantano, coracao, cabana, floresta, macico, mesa, caverna[N], vizinha[N], acampamento, posto[N], x,z).", Camera, changes: false);
             DebugBench.Register(F, "corte", "[em=aqui] [acima=4] [desligar=nao]", "Corta a vista acima do ponto (para ver cavernas), como as teclas de camada; desligar=sim volta à superfície.", Cut, changes: false);
+            DebugBench.Register(F, "ver-tudo", "[sim|nao]", "Desenha orcs e predadores mesmo fora da vista dos aldeões (só a tela; o jogo continua igual).", c =>
+            {
+                bool on = DebugBench.Normalize(c.Positional(0, "sim")) != "nao";
+                if (DebugBench.SeeAllHook == null) return "Sem tela (fora do jogo).";
+                DebugBench.SeeAllHook(on);
+                return on ? "Vendo tudo." : "Só o que os aldeões veem.";
+            }, changes: false);
             DebugBench.Register(F, "revelar", "[em=aqui]", "Revela: as vilas vizinhas ficam conhecidas, as cavernas profundas achadas e o subterrâneo visto em volta do ponto.", Reveal);
             DebugBench.Register(F, "carregar", "[em=aqui] [raio=7] [camadas=1]", "Carrega o terreno em volta do ponto (raio em colunas de 16), como os testes de captura fazem longe da vila.", Load);
             DebugBench.Register(F, "bloco", "tipo=pedra [em=aqui] [n=1]", "Põe um bloco (ar tira). n= empilha. Tipos: nome de BlockIds ou ar, pedra, terra, grama, areia, neve, gelo, tabuas, tora, basalto, obsidiana, estrada.", Block);

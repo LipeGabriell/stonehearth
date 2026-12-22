@@ -1,6 +1,7 @@
 # H4-5: a floresta ancestral, Favor alto, o Druida em forma de urso, um guardião e o espírito.
 mundo semente=12345
 vila aldeoes=8 comida=100
+ver-tudo sim
 hora h=10
 carregar em=floresta raio=6
 esperar carregar

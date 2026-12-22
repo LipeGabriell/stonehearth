@@ -1,6 +1,7 @@
 # H2-3: o trecho da estrada mais perto do acampamento conhecido dos orcs, Alerta 60, a carroça passando.
 mundo semente=12345
 vila aldeoes=8 comida=100
+ver-tudo sim
 hora h=8
 revelar
 orcs estrada

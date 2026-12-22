@@ -1,6 +1,7 @@
 # H4-6: o vulcão de longe, a lava, salamandras e o dragão voando e depois pousado.
 mundo semente=12345
 vila aldeoes=8 comida=100
+ver-tudo sim
 hora h=12
 carregar em=cratera raio=8 camadas=2
 esperar carregar

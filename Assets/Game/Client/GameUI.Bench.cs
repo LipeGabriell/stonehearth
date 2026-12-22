@@ -41,6 +41,7 @@ namespace Hearth.Client
             DebugBench.CameraFocusHook = () => rig != null ? (float3?)(float3)rig.Focus : null;
             DebugBench.AfterSkyHook = () => { DayNight.Snap(); WindSystem.Snap = true; };
             DebugBench.SelectedHook = () => ColonyRenderSystem.Selected;
+            DebugBench.SeeAllHook = on => Sight.SeeAll = on;
         }
 
         /// <summary>F10: abre (com o "aqui" sob o cursor) ou fecha o console.</summary>

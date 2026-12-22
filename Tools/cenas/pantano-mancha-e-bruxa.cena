@@ -1,6 +1,7 @@
 # H4-4: o pântano longe da vila (T-008), a mancha crescida, criaturas e a cabana da bruxa.
 mundo semente=12345
 vila aldeoes=8 comida=100
+ver-tudo sim
 hora h=11
 carregar em=pantano raio=7
 esperar carregar

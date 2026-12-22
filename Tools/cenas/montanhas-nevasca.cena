@@ -1,6 +1,7 @@
 # H4-3: o maciço gelado, a mesa do troll, aldeões perto, nevasca e elementais de gelo.
 mundo semente=12345
 vila aldeoes=8 comida=100
+ver-tudo sim
 hora h=11
 carregar em=mesa raio=6
 esperar carregar

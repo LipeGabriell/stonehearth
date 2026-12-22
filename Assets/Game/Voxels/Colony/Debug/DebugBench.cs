@@ -70,6 +70,8 @@ namespace Hearth.Village
         public static Func<float3?> CameraFocusHook;
         /// <summary>Depois de mudar o clima ou a hora: o céu e o vento sem transição.</summary>
         public static Action AfterSkyHook;
+        /// <summary>Ver tudo: orcs e predadores desenhados fora da vista dos aldeões (só a tela).</summary>
+        public static Action<bool> SeeAllHook;
         /// <summary>O aldeão escolhido na tela (para quem=sel).</summary>
         public static Func<Entity> SelectedHook;
         /// <summary>O último lugar que um comando criou ou mexeu (o lugar "ultimo"): orcs, posto, peça, trecho...</summary>

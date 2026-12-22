@@ -417,9 +417,9 @@ namespace Hearth.Village
             if (n == "todos") list.AddRange(all);
             else if (n == "lutadores")
             {
-                // Guardas, arqueiros e cavaleiros primeiro; depois os outros adultos.
+                // Só quem luta: guardas, arqueiros e cavaleiros.
                 list.AddRange(all.FindAll(v => !Em.HasComponent<Child>(v) && Em.GetComponentData<Villager>(v).Profession is Profession.Guard or Profession.Archer or Profession.Knight));
-                list.AddRange(all.FindAll(v => !Em.HasComponent<Child>(v) && !list.Contains(v)));
+                if (list.Count == 0) throw new BenchError("Não há lutadores (aldeoes n=4 oficio=guarda nivel=2).");
             }
             else if (n == "adultos") list.AddRange(all.FindAll(v => !Em.HasComponent<Child>(v)));
             else if (n == "sel")

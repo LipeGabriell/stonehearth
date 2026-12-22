@@ -49,6 +49,7 @@ namespace Hearth.Voxels.Tests
             GameBootstrap.AutoStartSeed = null;
             GameBootstrap.AutoStartSize = null;
             GameBootstrap.AutoStartStyle = TerrainStyles.Natural;
+            Sight.SeeAll = false;
             Time.captureFramerate = 0;
             Time.timeScale = 1f;
             if (_scene != null) { _scene.Release(); _scene = null; }
@@ -68,6 +69,8 @@ namespace Hearth.Voxels.Tests
             string outRoot = Environment.GetEnvironmentVariable("HEARTH_CAPTURE_DIR");
             if (string.IsNullOrEmpty(outRoot)) outRoot = Application.temporaryCachePath;
             var summary = new StringBuilder();
+            // Um erro do jogo no log não para as cenas: vai para o erros.txt de cada uma.
+            LogAssert.ignoreFailingMessages = true;
             Application.logMessageReceived += OnLog;
             try
             {
