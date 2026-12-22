@@ -136,6 +136,8 @@ namespace Hearth.Voxels.Mechanics
         DragonSkull,
         /// <summary>H4-5: a pedra de pé (o bosque do druida, com 6 árvores vivas a 10 blocos, uma a muda ancestral crescida).</summary>
         StandingStone,
+        /// <summary>H4-4: o marco de contenção (1 × 1): a mancha não avança a menos de 12 blocos dele.</summary>
+        ContainmentMarker,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -316,6 +318,7 @@ namespace Hearth.Voxels.Mechanics
             PartKind.IgneousAltar => "altar ígneo",
             PartKind.DragonSkull => "crânio do dragão",
             PartKind.StandingStone => "pedra de pé",
+            PartKind.ContainmentMarker => "marco de contenção",
             _ => "cadeira",
         };
 

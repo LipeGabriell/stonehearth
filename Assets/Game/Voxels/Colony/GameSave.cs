@@ -79,6 +79,10 @@ namespace Hearth.Village
             public double riteStart = -1; public float riteHealth;
             public bool lost, lostEscorted; public float lostX, lostY, lostZ; public double disarmedUntil;
             public double sawWhiteDeer = double.MinValue; public bool longbow;
+            /// <summary>H4-4: o Miasma (-1: nunca entrou), a última conta, se estava dentro; a máscara e o que resta; o colete de
+            /// escamas; o veneno de aranha (até quando); o puxão do sapo; o trato com a bruxa pendente (-1: nenhum).</summary>
+            public float miasma = -1f; public double miasmaSince; public bool miasmaInside, mask, scaleVest; public float maskLeft;
+            public double poisonUntil, tonguedUntil; public int witchService = -1, witchPay, witchArg;
             public bool ironPickaxe, ironAxe;
             public float illness; public double illUntil;
             /// <summary>The illness: kind, treatments (in halves), last treated and last reckoned day, bed and tea this cold; immune until.</summary>
@@ -335,6 +339,8 @@ namespace Hearth.Village
             public VolcanoSave volcano = new VolcanoSave();
             /// <summary>H4-5: a floresta ancestral (Favor, pactos, guardiões, árvores, rito) e as mudas ancestrais.</summary>
             public ForestSave forest = new ForestSave();
+            /// <summary>H4-4: o pântano (mancha, raízes, coração, bruxa, populações, ninhos, sangrias, marcos, incenso).</summary>
+            public SwampSave swamp = new SwampSave();
             /// <summary>H3-3: governo, decreto, assembleia e promessa, contratos, tributo, feira e treino.</summary>
             public GovernmentSave government3 = new GovernmentSave();
         }
@@ -397,6 +403,7 @@ namespace Hearth.Village
                 massif = MassifSave.Capture(em),
                 volcano = VolcanoSave.Capture(em),
                 forest = ForestSave.Capture(em),
+                swamp = SwampSave.Capture(em),
                 settlements = Settlements.Capture(em, out settlementOrder),
                 travel = Travel.Capture(em, All(em, typeof(Raider))),
                 ambush = Ambushes.Capture(em, All(em, typeof(Raider))),
@@ -611,7 +618,13 @@ namespace Hearth.Village
                 if (em.HasComponent<Immunity>(e)) vd.immuneUntil = em.GetComponentData<Immunity>(e).Until;
                 if (em.HasComponent<Family>(e)) { Family f = em.GetComponentData<Family>(e); vd.partner = f.PartnerId; vd.happyDays = f.HappyDays; vd.children = f.Children; }
                 vd.childAge = em.HasComponent<Child>(e) ? em.GetComponentData<Child>(e).AgeDays : -1f;
-                if (em.HasComponent<Equipment>(e)) { vd.helmet = em.GetComponentData<Equipment>(e).Helmet; vd.vest = em.GetComponentData<Equipment>(e).Vest; vd.coat = em.GetComponentData<Equipment>(e).Coat; vd.suit = em.GetComponentData<Equipment>(e).Suit; vd.scales = em.GetComponentData<Equipment>(e).Scales; vd.longbow = em.GetComponentData<Equipment>(e).Longbow; }
+                if (em.HasComponent<Equipment>(e)) { vd.helmet = em.GetComponentData<Equipment>(e).Helmet; vd.vest = em.GetComponentData<Equipment>(e).Vest; vd.coat = em.GetComponentData<Equipment>(e).Coat; vd.suit = em.GetComponentData<Equipment>(e).Suit; vd.scales = em.GetComponentData<Equipment>(e).Scales; vd.longbow = em.GetComponentData<Equipment>(e).Longbow;
+                    vd.mask = em.GetComponentData<Equipment>(e).Mask; vd.maskLeft = em.GetComponentData<Equipment>(e).MaskLeft; vd.scaleVest = em.GetComponentData<Equipment>(e).ScaleVest; }
+                // H4-4: o Miasma, o veneno, o puxão e o trato com a bruxa.
+                if (em.HasComponent<Miasma>(e)) { Miasma mi = em.GetComponentData<Miasma>(e); vd.miasma = mi.Value; vd.miasmaSince = mi.Since; vd.miasmaInside = mi.Inside; }
+                if (em.HasComponent<SpiderPoison>(e)) vd.poisonUntil = em.GetComponentData<SpiderPoison>(e).Until;
+                if (em.HasComponent<Tongued>(e)) vd.tonguedUntil = em.GetComponentData<Tongued>(e).Until;
+                if (em.HasComponent<WitchOrder>(e)) { WitchOrder wo = em.GetComponentData<WitchOrder>(e); vd.witchService = (int)wo.Service; vd.witchPay = (int)wo.Pay; vd.witchArg = wo.Arg; }
                 if (em.HasComponent<Warmth>(e))
                 {
                     Warmth wm = em.GetComponentData<Warmth>(e);
@@ -1193,7 +1206,12 @@ namespace Hearth.Village
                 if (v.immuneUntil > 0) em.AddComponentData(e, new Immunity { Until = v.immuneUntil });
                 if (v.partner != 0) em.AddComponentData(e, new Family { PartnerId = v.partner, HappyDays = v.happyDays, Children = v.children });
                 if (v.childAge >= 0f) em.AddComponentData(e, new Child { AgeDays = v.childAge });
-                if (v.helmet || v.vest || v.coat || v.suit || v.scales || v.longbow) em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest, Coat = v.coat, Suit = v.suit, Scales = v.scales, Longbow = v.longbow });
+                if (v.helmet || v.vest || v.coat || v.suit || v.scales || v.longbow || v.mask || v.scaleVest)
+                    em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest, Coat = v.coat, Suit = v.suit, Scales = v.scales, Longbow = v.longbow, Mask = v.mask, MaskLeft = v.maskLeft, ScaleVest = v.scaleVest });
+                if (v.miasma >= 0f) em.AddComponentData(e, new Miasma { Value = v.miasma, Since = v.miasmaSince, Inside = v.miasmaInside });
+                if (v.poisonUntil > 0) em.AddComponentData(e, new SpiderPoison { Until = v.poisonUntil });
+                if (v.tonguedUntil > 0) em.AddComponentData(e, new Tongued { Until = v.tonguedUntil });
+                if (v.witchService >= 0) em.AddComponentData(e, new WitchOrder { Service = (WitchService)v.witchService, Pay = (WitchPay)v.witchPay, Arg = v.witchArg });
                 if (v.warmth >= 0f)
                     em.AddComponentData(e, new Warmth { Value = v.warmth, Since = v.warmthSince, Felt = (sbyte)v.warmthFelt, Level = (sbyte)v.warmthLevel,
                         ColdGround = v.warmthColdGround, NearFire = v.warmthNearFire });
@@ -1394,6 +1412,7 @@ namespace Hearth.Village
             ColdStoreSave.Restore(em, dto.coldStore); // H4-3: o gelo das caixas
             MassifSave.Restore(em, dto.massif); // H4-3: o maciço e as criaturas
             VolcanoSave.Restore(em, dto.volcano); // H4-6: a lava, o que arde, o dragão, o Mago
+            SwampSave.Restore(em, dto.swamp); // H4-4: depois das peças (os marcos e o incenso pela posição)
             // Beds go back to their owners.
             // Beds set aside for travellers (the parts are back by now).
             if (em.HasComponent<ColonyOrigin>(colony)) em.SetComponentData(colony, new ColonyOrigin { Origin = (ColonySetup.Origin)dto.origin });

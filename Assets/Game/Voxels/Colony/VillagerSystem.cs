@@ -292,6 +292,7 @@ namespace Hearth.Village
                 }
                 // H4-5: sem a ferramenta, no rito, em voo de coruja: nada mais neste quadro.
                 if (_anyForestCare && ForestBody(v)) { FlushWalks(); continue; }
+                if (SwampBody(v)) { FlushWalks(); continue; } // H4-4: puxado pelo sapo-boi
                 Unbury(v);
                 Explore(v);
                 if (canBatch)
@@ -396,6 +397,8 @@ namespace Hearth.Village
             if (em.HasComponent<HeatFelt>(v) && em.GetComponentData<HeatFelt>(v).Hot && !Heat.Suited(em, v)) mend = 0f;
             // H4-5: o bálsamo de seiva devolve a vida inteira em uma hora.
             if (Alchemy.Active(em, v, Potion.SapBalm)) mend = math.max(mend, 24f / ForestRules.BalmHours);
+            // H4-4: o tônico de sangue, 2% da vida por minuto de jogo.
+            if (Alchemy.Active(em, v, Potion.BloodTonic)) mend = math.max(mend, AlchemyRules.BloodTonicPerMinute * 24f * 60f);
             needs.Health = suffering
                 ? math.max(0.05f, needs.Health - VillagerRules.HurtPerDay * day)
                 : math.min(1f, needs.Health + mend * day);
@@ -403,6 +406,7 @@ namespace Hearth.Village
             if (Catch(v, body, day, infirmary)) return; // the fever took them
             UpdateWarmth(v); // H4-3: o Calor, uma vez por hora de jogo
             UpdateHeat(v); // H4-6: lava nos pés, calor do vulcão sem traje
+            UpdateMiasma(v); // H4-4: o Miasma, uma vez por hora; o veneno de aranha
             needs = em.GetComponentData<VillagerNeeds>(v);
             if (!em.HasBuffer<Thought>(v)) return;
 
@@ -428,6 +432,7 @@ namespace Hearth.Village
             WarmthBand band = em.HasComponent<Warmth>(v) ? Frost.Band(em.GetComponentData<Warmth>(v).Value) : WarmthBand.Fine;
             Thoughts.Set(thoughts, ThoughtKind.ColdOutside, band == WarmthBand.Chilly);
             Thoughts.Set(thoughts, ThoughtKind.Freezing, band >= WarmthBand.Freezing);
+            Thoughts.Set(thoughts, ThoughtKind.Nauseous, Swamps.Nauseous(Swamps.MiasmaOf(em, v))); // H4-4
             Thoughts.Set(thoughts, ThoughtKind.HasACold, em.HasComponent<Illness>(v));
             Thoughts.Set(thoughts, ThoughtKind.HasAFamily, em.HasComponent<Family>(v));
             Thoughts.Set(thoughts, ThoughtKind.LostTheBanner, _bannerOut); // H1-4
@@ -502,7 +507,8 @@ namespace Hearth.Village
                 dark = caves.InTheDark(EntityManager, ref _w, v) && !Alchemy.SeesInDark(EntityManager, v) ? CaveRules.DarkWork : 1f;
             float potion = Alchemy.WorkFactor(EntityManager, v, _now) // H4-2: vigor e ressaca
                 * Frost.WorkFactor(EntityManager, v) // H4-3: com frio, 10% mais lento; gelando, 30%
-                * Heat.WorkFactor(EntityManager, v); // H4-6: no quente sem traje, 20% mais lento
+                * Heat.WorkFactor(EntityManager, v) // H4-6: no quente sem traje, 20% mais lento
+                * Swamps.WorkFactor(EntityManager, v); // H4-4: enjoado (Miasma 50 a 99), 20% mais lento
             float cold = EntityManager.HasComponent<Illness>(v) && EntityManager.GetComponentData<Illness>(v).Kind == IllnessKind.Cold ? Colds.WorkFactor : 1f;
             float decree = Governance.WorkFactor(EntityManager, v, _now); // H3-3: o cansaço depois do Recrutamento
             return (0.8f + 0.4f * mood) * trait * VillagerTraits.WorkFactor(villager, task.Kind) * villager.Stats.ForTask(task.Kind) * weak * dish * elders * iron * dark * cold * potion * decree;
@@ -537,13 +543,14 @@ namespace Hearth.Village
                 if (!child) adults++;
                 if (!em.HasComponent<Illness>(v)) continue;
                 Illness ill = em.GetComponentData<Illness>(v);
-                if (ill.Kind == IllnessKind.Fever) _anyFever = true;
-                if (ill.Kind == IllnessKind.Fever && !child)
+                if (ill.Kind is IllnessKind.Fever or IllnessKind.Rot) _anyFever = true;
+                if ((ill.Kind is IllnessKind.Fever or IllnessKind.Rot) && !child)
                 {
                     fevered++;
                     float health = em.GetComponentData<VillagerNeeds>(v).Health;
                     if (health > best) { best = health; _feverHelper = v; }
                 }
+                if (ill.Kind == IllnessKind.Rot) continue; // H4-4: a podridão não passa a ninguém
                 VillagerBody body = em.GetComponentData<VillagerBody>(v);
                 if (body.Sleeping && _sleepingIn.TryGetValue(v, out Entity bed) && em.Exists(bed) && Colds.IsInfirmary(em, bed)) continue;
                 if (!Nav.IsSheltered(ref _w, body.Feet)) continue;
@@ -568,7 +575,7 @@ namespace Hearth.Village
             {
                 Illness ill = em.GetComponentData<Illness>(v);
                 string name = em.GetComponentData<Villager>(v).Name.ToString();
-                if (ill.Kind == IllnessKind.Fever)
+                if (ill.Kind == IllnessKind.Fever || ill.Kind == IllnessKind.Rot)
                 {
                     if (_time.Day == ill.CountedDay) return false;
                     // A new day: the one before cost them, unless someone treated them in it.
@@ -577,10 +584,11 @@ namespace Hearth.Village
                     em.SetComponentData(v, ill);
                     if (treated) return false;
                     VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
-                    needs.Health -= IllnessRules.UntreatedLossPerDay;
+                    bool rot = ill.Kind == IllnessKind.Rot; // H4-4: a podridão perde 8% por dia
+                    needs.Health -= rot ? Hearth.Voxels.SwampRules.RotLossPerDay : IllnessRules.UntreatedLossPerDay;
                     em.SetComponentData(v, needs);
                     if (needs.Health > 1e-4f) return false;
-                    Defense.Die(em, v, "de febre, sem tratamento");
+                    Defense.Die(em, v, rot ? "de podridão, sem tratamento" : "de febre, sem tratamento");
                     return true;
                 }
                 if (body.Sleeping && em.GetComponentData<VillagerTask>(v).Kind == TaskKind.Sleep && em.GetComponentData<VillagerTask>(v).Entity != Entity.Null)

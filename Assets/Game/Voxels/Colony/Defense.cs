@@ -228,6 +228,11 @@ namespace Hearth.Village
         public bool Scales;
         /// <summary>H4-5: o arco longo do arqueiro (alcance +2 sobre o arco, sem a besta).</summary>
         public bool Longbow;
+        /// <summary>H4-4: a máscara de ervas (Miasma pela metade na mancha) e os dias de uso que restam.</summary>
+        public bool Mask;
+        public float MaskLeft;
+        /// <summary>H4-4: o colete de escamas (no lugar do acolchoado): armadura +1,25 e Miasma 25% mais lento.</summary>
+        public bool ScaleVest;
     }
 
     /// <summary>The numbers of the fights.</summary>
@@ -322,7 +327,8 @@ namespace Hearth.Village
         /// <summary>How well someone stands blows: armour and the knight's shield on top of their trade.</summary>
         public static float Defense(Profession p, in Equipment gear) =>
             (p == Profession.Knight ? 3f : p == Profession.Guard ? 1.5f : 1f) + (gear.Helmet ? 1.5f : 0f) + (gear.Vest ? 0.75f : 0f)
-            + (gear.Scales ? DragonRules.ScaleDefense : 0f); // H4-6
+            + (gear.Scales ? DragonRules.ScaleDefense : 0f) // H4-6
+            + (gear.ScaleVest ? Hearth.Voxels.SwampRules.ScaleVestDefense : 0f); // H4-4
 
         public static float RaiderAttack(RaiderKind k) => k == RaiderKind.Chief ? 3f : k == RaiderKind.Captor ? 1.5f : 2f;
         public static float RaiderDefense(RaiderKind k) => k == RaiderKind.Chief ? 2f : k == RaiderKind.Captor ? 1.5f : 1f;

@@ -348,6 +348,15 @@ namespace Hearth.Village
             return cells.Count > 0;
         }
 
+        /// <summary>Testes (H4-4): a carroça passa de uma célula a outra vizinha (pelo planejador)?</summary>
+        public bool CartCanStep(int3 from, int3 to)
+        {
+            EntityManager.CompleteAllTrackedJobs();
+            CartSurface surface = Surface();
+            TerrainContext ctx = TerrainContext.For(surface.Config.Seed, surface.Map);
+            return surface.CartStep(from, to, TerrainGenerator.Column(from.x, from.z, ctx), TerrainGenerator.Column(to.x, to.z, ctx)) != CartSurface.CartNone;
+        }
+
         public bool PlanBridge(int3 a, int3 b, List<PlannedVoxel> cells, out string why)
         {
             cells.Clear();

@@ -42,7 +42,7 @@ namespace Hearth.Voxels
     }
 
     /// <summary>Os números do pântano gerado (H4-4, Parte A) e da mancha que o gerador desenha.</summary>
-    public static class SwampRules
+    public static partial class SwampRules
     {
         /// <summary>Umidade e altura do bioma: acima de 0,72, até 4 blocos acima do mar.</summary>
         public const float Humidity = 0.72f;

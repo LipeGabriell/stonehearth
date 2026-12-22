@@ -268,6 +268,8 @@ namespace Hearth.Village
         [ReadOnly] public NativeParallelMultiHashMap<int2, FaunaContact> Flock;
         [ReadOnly] public NativeArray<Entity> Ids;
         [ReadOnly] public NativeArray<PredatorOrder> Orders;
+        /// <summary>H4-4: o incenso aceso (lobos não chegam a menos de 10 blocos dele).</summary>
+        [ReadOnly] public NativeArray<float3> Incense;
         public float3 PackCenter;
         public int Wolves;
         public NativeArray<WildAnimal> Animals;
@@ -422,6 +424,24 @@ namespace Hearth.Village
                     origin = PackCenter;
                 a.WanderTarget = origin + new float3(math.cos(ang), 0, math.sin(ang)) * random.NextFloat(near, far);
             }
+            // H4-4: o incenso repelente: o lobo não chega a menos de 10 blocos dele (nem morde quem está lá).
+            if (a.Kind == WildAnimalKind.Wolf && !a.Tamed)
+                for (int k = 0; k < Incense.Length; k++)
+                {
+                    float3 burn = Incense[k];
+                    float reach = Hearth.Voxels.SwampRules.IncenseReach + 0.5f;
+                    if (math.distancesq(a.Position.xz, burn.xz) < reach * reach)
+                    {
+                        float2 out_ = math.normalizesafe(a.Position.xz - burn.xz, new float2(1, 0));
+                        a.WanderTarget = new float3(burn.x + out_.x * (reach + 1f), a.Position.y, burn.z + out_.y * (reach + 1f));
+                        result.Hurt = Entity.Null;
+                    }
+                    else if (math.distancesq(a.WanderTarget.xz, burn.xz) < reach * reach)
+                    {
+                        float2 out_ = math.normalizesafe(a.WanderTarget.xz - burn.xz, math.normalizesafe(a.Position.xz - burn.xz, new float2(1, 0)));
+                        a.WanderTarget.xz = burn.xz + out_ * reach;
+                    }
+                }
             if (order.Mode == PredatorOrder.Leash)
             {
                 // A bear never leaves its territory, whatever it is after.
@@ -870,10 +890,11 @@ namespace Hearth.Village
             JobHandle indexed = new IndexVillagersJob { Grid = grid.AsParallelWriter(), Effects = GetComponentLookup<PotionEffect>(true) }.ScheduleParallel(Dependency);
             JobHandle livestock = stock.IsEmpty ? Dependency :
                 new IndexLivestockJob { Grid = flock.AsParallelWriter() }.ScheduleParallel(Dependency);
+            using var incense = Hearth.Village.Incense.Burning(em, now, Allocator.TempJob); // H4-4
             new WildMovementJob
             {
                 Ids = entities, Orders = orders, Grid = grid, Animals = animals, Flock = flock, Wolves = wolves, PackCenter = center / math.max(1, wolves), Events = events,
-                Terrain = view, Dt = dt, Now = now, Seed = _random.NextUInt()
+                Terrain = view, Dt = dt, Now = now, Seed = _random.NextUInt(), Incense = incense,
             }.Schedule(animals.Length, 4, JobHandle.CombineDependencies(indexed, livestock)).Complete();
             // The guard wolves' fights, and the oxen that butt the wolves at them (EXTRA-1 C and D).
             GuardWolves.Fight(em, animals, dt);

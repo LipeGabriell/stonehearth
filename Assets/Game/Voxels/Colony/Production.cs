@@ -1,3 +1,4 @@
+using Hearth.Voxels;
 using Hearth.Voxels.Construction;
 using Hearth.Voxels.Mechanics;
 using Unity.Collections;
@@ -32,6 +33,8 @@ namespace Hearth.Village
         public bool Alchemy;
         /// <summary>H4-5: a receita que o espírito da floresta ensina (bit em ForestState.Taught; 0: nenhuma).</summary>
         public byte Spirit;
+        /// <summary>H4-4: a receita do pântano que só a bruxa ensina (bit em SwampState.Taught; 0: nenhuma).</summary>
+        public byte Witch;
     }
 
     public static class Recipes
@@ -217,6 +220,17 @@ namespace Hearth.Village
             new RecipeDef { Name = "Bálsamo de seiva", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.Sap, N1 = 2, In2 = Item.Herbs, N2 = 1, Out = Item.SapBalm, OutCount = 2, Seconds = 14f, Knowledge = Knowledge.Alembic, Alchemy = true, Spirit = 2 },
             new RecipeDef { Name = "Arco longo", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.AncientLog, N1 = 3, In2 = Item.Flax, N2 = 1, Out = Item.Longbow, OutCount = 1, Seconds = 18f },
             new RecipeDef { Name = "Pedra de pé", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 6, Out = Item.StandingStone, OutCount = 1, Seconds = 16f },
+            // H4-4: o pântano. As quatro poções só depois de pagas à bruxa; a turfa no lugar do carvão (2 por 1).
+            new RecipeDef { Name = "Máscara de ervas", Profession = Profession.Weaver, Station = PartKind.Loom, In1 = Item.Cloth, N1 = SwampRules.MaskCloth, In2 = Item.Herbs, N2 = SwampRules.MaskHerbs, Out = Item.HerbMask, OutCount = 1, Seconds = 10f },
+            new RecipeDef { Name = "Colete de escamas", Profession = Profession.Tanner, Station = PartKind.Workbench, In1 = Item.ScaledHide, N1 = SwampRules.ScaleVestHides, Out = Item.ScaleVest, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Marco de contenção", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.StoneBrick, N1 = SwampRules.MarkerBricks, In2 = Item.Crystal, N2 = SwampRules.MarkerCrystals, Out = Item.ContainmentMarker, OutCount = 1, Seconds = 16f },
+            new RecipeDef { Name = "Tecido de seda", Profession = Profession.Weaver, Station = PartKind.Loom, In1 = Item.Silk, N1 = 2, Out = Item.Cloth, OutCount = 1, Seconds = 10f },
+            new RecipeDef { Name = "Antídoto", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.SwampFlower, N1 = 1, In2 = Item.Herbs, N2 = 2, Out = Item.Antidote, OutCount = 2, Seconds = 12f, Knowledge = Knowledge.Alembic, Alchemy = true, Witch = Swamps.AntidoteBit },
+            new RecipeDef { Name = "Incenso repelente", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.Resin, N1 = 1, In2 = Item.Herbs, N2 = 1, Out = Item.RepellentIncense, OutCount = 2, Seconds = 10f, Knowledge = Knowledge.Alembic, Alchemy = true, Witch = Swamps.IncenseBit },
+            new RecipeDef { Name = "Veneno de lâmina", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.ToxicFungus, N1 = 1, In2 = Item.Resin, N2 = 1, Out = Item.BladePoison, OutCount = 3, Seconds = 12f, Knowledge = Knowledge.Alembic, Alchemy = true, Witch = Swamps.PoisonBit },
+            new RecipeDef { Name = "Tônico de sangue", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.Essence, N1 = 1, In2 = Item.WitchWeed, N2 = 1, Out = Item.BloodTonic, OutCount = 2, Seconds = 14f, Knowledge = Knowledge.Alembic, Alchemy = true, Witch = Swamps.TonicBit },
+            new RecipeDef { Name = "Lanterna (turfa)", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = 1, In2 = Item.Peat, N2 = SwampRules.PeatPerCoal, Out = Item.Lantern, OutCount = 1, Seconds = 8f },
+            new RecipeDef { Name = "Barra de aço negro (turfa)", Profession = Profession.Smith, Station = PartKind.Smelter, In1 = Item.BlackIronOre, N1 = 2, In2 = Item.Peat, N2 = SwampRules.PeatPerCoal, Out = Item.BlackSteelBar, OutCount = 1, Seconds = 16f },
         };
 
         /// <summary>H4-2: as doses que um lote rende a quem o faz (do nível de especialista em diante, uma a mais).</summary>
@@ -230,7 +244,8 @@ namespace Hearth.Village
         public static bool ForVillage(EntityManager em, int recipe) =>
             (All[recipe].Origin == 0 || All[recipe].Origin == 1 + (int)ColonyOrigin.Of(em))
             && DeepKnowledge.Has(em, All[recipe].Knowledge)
-            && AncientForests.Taught(em, All[recipe].Spirit); // H4-5: só depois de o espírito ensinar
+            && AncientForests.Taught(em, All[recipe].Spirit) // H4-5: só depois de o espírito ensinar
+            && Swamps.Taught(em, All[recipe].Witch); // H4-4: só depois de pagar à bruxa
 
         static string LevelWord(int level) => level >= 2 ? "especialista" : "experiente";
 
@@ -242,6 +257,7 @@ namespace Hearth.Village
             if (All[recipe].Knowledge != Knowledge.None && !DeepKnowledge.Has(em, All[recipe].Knowledge))
                 return $"pede a {DeepKnowledge.Name(All[recipe].Knowledge).ToLowerInvariant()}, de uma ruína";
             if (All[recipe].Spirit != 0 && !AncientForests.Taught(em, All[recipe].Spirit)) return "o espírito da floresta ainda não a ensinou";
+            if (All[recipe].Witch != 0 && !Swamps.Taught(em, All[recipe].Witch)) return "só a bruxa do brejo ensina esta receita";
             if (!ForVillage(em, recipe)) return "é uma receita de outra origem";
             bool any = false, skilled = false;
             using (var q = em.CreateEntityQuery(typeof(Villager)))

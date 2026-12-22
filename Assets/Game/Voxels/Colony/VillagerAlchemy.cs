@@ -109,6 +109,12 @@ namespace Hearth.Village
                 BeginDrink(v, Potion.Oil, 0, "passando óleo na arma");
                 return true;
             }
+            // H4-4: o veneno de lâmina ocupa o lugar do óleo (um preparo por arma).
+            if (warned && !lasting && Alchemy.Rule(em, Potion.BladePoison) == PotionRule.FightersOil && Spare(v, Potion.BladePoison))
+            {
+                BeginDrink(v, Potion.BladePoison, 0, "passando veneno na lâmina");
+                return true;
+            }
             if (!lasting && Alchemy.Rule(em, Potion.Stoneskin) == PotionRule.MeleeNear && !Combat.Ranged(villager.Profession)
                 && Spare(v, Potion.Stoneskin) && EnemyWithin(v, AlchemyRules.StoneskinEnemyReach))
             {

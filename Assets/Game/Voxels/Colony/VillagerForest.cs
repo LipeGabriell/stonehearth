@@ -494,6 +494,16 @@ namespace Hearth.Village
                     druid.Vigor -= ForestRules.GrowCost;
                     ColonyLog.Post(em, sapling ? $"{name} fez a muda virar árvore." : $"{name} fez a lavoura avançar ({grown} blocos).", MessageKind.Work, (int3)math.floor(target), v);
                     break;
+                case DruidPower.HealLand:
+                {
+                    // H4-4: um círculo de raio 6 da mancha volta a ser são por 5 dias (não mata o coração).
+                    if (!Swamps.InBlight(em, target)) { ColonyLog.Post(em, "Curar a terra: ali não há mancha.", MessageKind.Work, null, v); break; }
+                    druid.Vigor -= ForestRules.HealLandCost;
+                    Swamps.Heal(em, target.xz, _now);
+                    if (AncientForests.Inside(em, target)) AncientForests.Change(em, ForestRules.HealLand, "o Druida curou a terra");
+                    ColonyLog.Post(em, $"{name} curou a terra corrompida (raio {ForestRules.HealLandRadius:0}, {ForestRules.HealLandDays:0} dias).", MessageKind.Work, (int3)math.floor(target), v);
+                    break;
+                }
                 case DruidPower.Calm:
                     if (Druids.CalmTarget(em, task.Entity) != null) break;
                     druid.Vigor -= ForestRules.CalmCost;

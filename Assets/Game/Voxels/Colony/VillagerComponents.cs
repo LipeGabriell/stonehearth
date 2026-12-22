@@ -457,6 +457,17 @@ namespace Hearth.Village
         /// <summary>H3-3: o governante proclamando no estandarte (Index 0), um adulto na assembleia (1),
         /// o treino da Fortaleza junto ao suporte de armas (2, Entity o suporte).</summary>
         Govern,
+        // H4-4 · pântano corrompido (74 a 78).
+        /// <summary>Ir à palafita negociar com a bruxa (Index o serviço, Count a essência levada, Extra.x o argumento, Extra.y o pagamento).</summary>
+        VisitWitch,
+        /// <summary>Cortar a corrupção: uma raiz (Index 0..2), o núcleo do coração (−1) ou um ninho de aranhas (100 + ninho).</summary>
+        CutCorruption,
+        /// <summary>Sangrar um salgueiro-do-brejo (Target o pé do tronco).</summary>
+        TapWillow,
+        /// <summary>Colher uma planta do pântano (Target): junco, flor-do-brejo, fungo tóxico, erva-de-bruxa.</summary>
+        PickSwamp,
+        /// <summary>Acender incenso repelente numa lamparina, poste ou fogueira (Entity a peça).</summary>
+        BurnIncense,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to
@@ -987,6 +998,7 @@ namespace Hearth.Village
             PartKind.Pedestal => Cost(Item.Pedestal, 1),
             PartKind.SilverBell => Cost(Item.SilverBell, 1),
             PartKind.StandingStone => Cost(Item.StandingStone, 1), // H4-5
+            PartKind.ContainmentMarker => Cost(Item.ContainmentMarker, 1), // H4-4
             // H4-2: a peça do carpinteiro (3 toras e 1 cristal), montada com 1 vaso.
             PartKind.AlchemyBench => Cost(Item.AlchemyBench, 1, Item.Vase, 1),
             PartKind.WeaponRack => Cost(Item.WeaponRack, 1), // H2-6: a peça do carpinteiro

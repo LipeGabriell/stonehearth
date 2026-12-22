@@ -106,6 +106,8 @@ namespace Hearth.Village
             if (TryHelpUpFriend(v)) return;
             // H4-5: perdido na floresta, o Druida, falar com o espírito, plantar a muda ancestral.
             if (_anyForestCare && ForestDecide(v, villager)) return;
+            // H4-4: visitar a bruxa; o antídoto levado; o curandeiro com o antídoto.
+            if (SwampDecide(v, villager)) return;
             // H4-2: a dose que leva, abaixo de 30%; a ordem direta; o que os lutadores pegam no aviso.
             if (TryDrinkCarried(v) || TryOrderedPotion(v)) return;
             // H2-6: a milícia convocada vai pegar a arma; dispensada, devolve.
@@ -173,6 +175,7 @@ namespace Hearth.Village
             if (TryTakeLantern(v)) return;
             if (carried.Count == 0 && TryDressForHeat(v)) return; // H4-6: o traje de salamandra, a quem está no quente
             if (carried.Count == 0 && TryDress(v)) return; // H4-3: o casaco ou o colete, a quem sente frio
+            if (carried.Count == 0 && TryDressForBlight(v)) return; // H4-4: máscara, colete de escamas, antídoto
             // H4-1: a vela acabou no escuro: primeiro ao claro; quem entrou sem vela vai buscar uma.
             if (TryLeaveDark(v)) return;
             if (carried.Count == 0 && TryTakeCandle(v)) return;
@@ -185,6 +188,7 @@ namespace Hearth.Village
                 if (TryStore(v)) return;
             }
             if (TryForestWork(v, villager)) return; // H4-5: seiva e flor-da-lua
+            if (TrySwampWork(v, villager, mayChop, mayHaul)) return; // H4-4: cortar a corrupção, resina, incenso, plantas
             if (mayTrade && villager.Profession == Profession.Trapper && TryHunt(v)) return;
             // H3-3 · Mutirão: todo adulto que não luta ajuda nas obras; as oficinas param.
             if (_workParty && !fighter && (TryBuildObject(v) || TryBuild(v))) return;
@@ -1545,7 +1549,7 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
             // H4-3: quem veste o casaco não põe o colete por cima.
-            Item want = !gear.Helmet && Available(v, Item.Helmet, 1) ? Item.Helmet : !gear.Vest && !gear.Coat && !gear.Suit && !gear.Scales && Available(v, Item.Vest, 1) ? Item.Vest : default;
+            Item want = !gear.Helmet && Available(v, Item.Helmet, 1) ? Item.Helmet : !gear.Vest && !gear.Coat && !gear.Suit && !gear.Scales && !gear.ScaleVest && Available(v, Item.Vest, 1) ? Item.Vest : default;
             // H4-6: a armadura de escamas, a quem luta.
             if (want == default && !gear.Scales && Professions.Fights(em.GetComponentData<Villager>(v).Profession) && Available(v, Item.ScaleArmor, 1)) want = Item.ScaleArmor;
             // H4-5: o arqueiro sem besta pega o arco longo.
@@ -1585,7 +1589,8 @@ namespace Hearth.Village
                 gear.Vest = false;
             }
             else if (task.Item == Item.Longbow) gear.Longbow = true; // H4-5
-            else if (!gear.Coat && !gear.Suit && !gear.Scales) gear.Vest = true;
+            else if (PutOnSwampGear(em, v, task.Item, ref gear)) { } // H4-4: a máscara de ervas e o colete de escamas
+            else if (!gear.Coat && !gear.Suit && !gear.Scales && !gear.ScaleVest) gear.Vest = true;
             if (em.HasComponent<Equipment>(v)) em.SetComponentData(v, gear); else em.AddComponentData(v, gear);
             Finish(v);
         }
@@ -1771,6 +1776,11 @@ namespace Hearth.Village
                 case TaskKind.PlantAncient: DoPlantAncient(v, task); break;
                 case TaskKind.LeaveForest: DoLeaveForest(v, task); break;
                 case TaskKind.Govern: DoGovern(v, task); break;
+                case TaskKind.VisitWitch: DoVisitWitch(v, task); break; // H4-4
+                case TaskKind.CutCorruption: DoCutCorruption(v, task); break;
+                case TaskKind.TapWillow: DoTapWillow(v, task); break;
+                case TaskKind.PickSwamp: DoPickSwamp(v, task); break;
+                case TaskKind.BurnIncense: DoBurnIncense(v, task); break;
                 case TaskKind.TreatPatient: DoTreatPatient(v, task); break;
                 case TaskKind.TreatPen: DoTreatPen(v, task); break;
                 case TaskKind.BringFood: DoBringFood(v, task); break;
