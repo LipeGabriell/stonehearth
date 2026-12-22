@@ -591,6 +591,8 @@ namespace Hearth.Client
             PartKind.StandingStone => VoxArt.Has("furniture/standingstone") ? "furniture/standingstone" : VoxArt.Has("furniture/pedestal") ? "furniture/pedestal" : "furniture/chest_stone",
             // H4-4, provisório até a arte própria: o pedestal de pedra.
             PartKind.ContainmentMarker => VoxArt.Has("furniture/pedestal") ? "furniture/pedestal" : "furniture/chest_stone",
+            // H4-7, provisório até a arte própria: o astrolábio usa o baú de pedra.
+            PartKind.Astrolabe => "furniture/chest_stone",
             _ => null,
         };
 

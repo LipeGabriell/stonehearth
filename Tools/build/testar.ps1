@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','tudo')]
+    [ValidateSet('construcao','interface','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','eventos','tudo')]
     [string]$Grupo = 'construcao',
     [switch]$Listar
 )
@@ -31,6 +31,8 @@ $Cases = switch ($Grupo) {
         'DragonTerritoryTests'
         'LavaPerformanceTests'
     }
+    # H4-7: os eventos mundiais (a rodada curta; o h2 inteiro os inclui).
+    'eventos' { 'WorldEventTests'; 'WorldEventPerformanceTests'; 'GameSaveTests' }
     'arte' { 'AnimationClipTests' }
     'medidas' { 'TravelMeasures'; 'CartMeasures' }
     'nevoa' { 'FogCapture' }
@@ -133,6 +135,8 @@ $Cases = switch ($Grupo) {
         'GovernmentTests'
         # H4-4: pântano corrompido (lama, passadiço, resina, mancha, marcos, Miasma, podridão, criaturas, bruxa, receitas, save).
         'SwampTests'
+        # H4-7: eventos mundiais (erupção, surto e semente, dragão errante, migração, meteoros, astrolábio, save em cada fase).
+        'WorldEventTests'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'
@@ -164,6 +168,8 @@ $Cases = switch ($Grupo) {
         'LavaPerformanceTests'
         # H4-4: o quadro do pântano (criaturas) e a mancha posta em dia nas áreas carregadas.
         'SwampPerformanceTests'
+        # H4-7: o segundo dos eventos com a erupção pondo o campo de basalto no chão.
+        'WorldEventPerformanceTests'
     }
 }
 $Tests = $Cases | ForEach-Object { if ($_) { "Hearth.Voxels.Tests.$_" } else { "Hearth.Voxels.Tests" } }

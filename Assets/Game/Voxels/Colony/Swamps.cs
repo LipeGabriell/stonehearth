@@ -281,7 +281,8 @@ namespace Hearth.Village
 
         /// <summary>O raio que a mancha não passa sozinha: 30 blocos além da borda do pântano.</summary>
         public static float Cap(in SwampSite site) =>
-            site.Radius + SwampRules.BlightBeyond - math.distance(site.HeartCentre, site.Centre);
+            site.HeartMoved ? WorldEventRules.MovedHeartCap // H4-7: o coração nascido da semente, fora do pântano
+            : site.Radius + SwampRules.BlightBeyond - math.distance(site.HeartCentre, site.Centre);
 
         /// <summary>Copia o estado da mancha para o mapa que o gerador lê (raio, coração, marcos de pé,
         /// terra curada, a palafita de pé). True se algo mudou.</summary>
@@ -309,6 +310,7 @@ namespace Hearth.Village
             site.Heals.Clear();
             foreach (SwampHeal h in Heals(em))
                 if (site.Heals.Length < site.Heals.Capacity) site.Heals.Add(new float3(h.At, ForestRules.HealLandRadius));
+            Surge.ApplyTo(em, ref site); // H4-7: a madeira morta do surto, a semente, o coração que nasceu dela
             if (Same(before, site)) return false;
             data.Map.Swamp = site;
             em.SetComponentData(e, data);
@@ -318,6 +320,7 @@ namespace Hearth.Village
         static bool Same(in SwampSite a, in SwampSite b)
         {
             if (a.Blight != b.Blight || a.HeartDead != b.HeartDead || a.WitchAt != b.WitchAt) return false;
+            if (!Surge.SameDrawing(a, b)) return false; // H4-7
             if (a.Holds.Length != b.Holds.Length || a.Heals.Length != b.Heals.Length) return false;
             for (int i = 0; i < a.Holds.Length; i++) if (!a.Holds[i].Equals(b.Holds[i])) return false;
             for (int i = 0; i < a.Heals.Length; i++) if (!a.Heals[i].Equals(b.Heals[i])) return false;
@@ -352,10 +355,12 @@ namespace Hearth.Village
             if (!site.Exists || s.HeartDead) return -1;
             float d = math.distance(p, site.HeartCentre);
             if (d <= s.Radius) return 0;
-            if (d > Cap(site)) return -1;
+            bool surging = Surge.Surging(em); // H4-7: o surto cresce 4 por dia até 150 além
+            if (d > (surging ? Cap(site) + WorldEventRules.SurgeBeyond : Cap(site))) return -1;
             foreach (float3 h in site.Holds)
                 if (math.distance(p, h.xy) < SwampRules.HoldReach) return -1;
             int blocks = (int)math.ceil(d - s.Radius);
+            if (surging) return (int)math.ceil(blocks / WorldEventRules.SurgeGrowth);
             return blocks * SwampRules.GrowEveryDays - (s.GrowDays % SwampRules.GrowEveryDays);
         }
 
@@ -367,6 +372,8 @@ namespace Hearth.Village
         {
             SwampState s = Of(em);
             SwampSite site = Site(em);
+            // H4-7: o surto (4 por dia, até 150 além do pântano) e a volta dele (2 por dia até o teto).
+            if (Surge.DayOfSurge(em, ref s, site)) { Set(em, s); return; }
             if (!s.HeartDead)
             {
                 s.GrowDays++;
@@ -455,6 +462,7 @@ namespace Hearth.Village
                 if (done) { r.Cut = true; r.Ordered = false; r.CutAt = now; r.RegrowAt = now + SwampRules.RootRegrowDays * WorldTime.DayLength; r.Work = 0f; }
                 roots[i] = r;
                 if (done) CutBlocks(em, root, true);
+                if (done) Surge.RootCut(em, now); // H4-7: cortar uma raiz durante o surto o encerra na hora
                 return done;
             }
             return false;
