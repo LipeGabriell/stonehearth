@@ -102,7 +102,37 @@ namespace Hearth.Village
                 int2 xz = p.xz + (int2)math.round(dir * dist);
                 p = Ground(xz);
             }
+            if (Bool("livre", false)) p = OpenSpot(p, Int("lado", 9));
             return p;
+        }
+
+        /// <summary>Um chão aberto e plano perto do ponto (sem árvore nem bloco acima, desnível até 1
+        /// num quadrado de lado N), procurado em espiral até 40 blocos; o próprio ponto se nada servir.
+        /// Só enxerga o que está carregado.</summary>
+        public int3 OpenSpot(int3 near, int side)
+        {
+            VoxelReader reader = VoxelReader.Create(Em);
+            int half = math.max(1, side / 2);
+            for (int ring = 0; ring <= 40; ring += 3)
+            for (int dx = -ring; dx <= ring; dx += 3)
+            for (int dz = -ring; dz <= ring; dz += 3)
+            {
+                if (math.max(math.abs(dx), math.abs(dz)) != ring) continue;
+                int3 c = Ground(near.xz + new int2(dx, dz), near.y);
+                bool ok = reader.IsLoaded(c);
+                for (int x = -half; x <= half && ok; x++)
+                for (int z = -half; z <= half && ok; z++)
+                {
+                    int3 g = Ground(c.xz + new int2(x, z), c.y);
+                    if (math.abs(g.y - c.y) > 1 || !reader.IsLoaded(g)) { ok = false; break; }
+                    for (int y = 0; y < 7 && ok; y++)
+                        if (reader.IsSolid(g + new int3(0, y, 0))) ok = false;
+                    ushort below = reader.Block(g - new int3(0, 1, 0));
+                    if (below == BlockIds.Water || below == BlockIds.Log) ok = false;
+                }
+                if (ok) return c;
+            }
+            return near;
         }
 
         public static float2 Direction(string s)
@@ -167,6 +197,9 @@ namespace Hearth.Village
                 case "vila":
                 case "estandarte":
                     return Banner;
+                case "ultimo":
+                    if (!DebugBench.LastSpot.HasValue) throw new BenchError("Nenhum comando marcou um lugar ainda.");
+                    return DebugBench.LastSpot.Value;
                 case "vulcao":
                     if (!map.Volcano.Has) throw new BenchError("Este mundo não tem vulcão.");
                     return Ground((int2)math.round(map.Volcano.Centre + new float2(map.Volcano.BaseRadius + 6f, 0f)));
@@ -201,6 +234,15 @@ namespace Hearth.Village
                 case "toca":
                     if (!map.Massif.Has) throw new BenchError("Este mundo não tem maciço gelado.");
                     return map.Massif.DenMouth;
+                case "caverna-seca":
+                    if (!map.DeepHalls.IsCreated || map.DeepHalls.Length == 0) throw new BenchError("Este mundo não tem cavernas profundas.");
+                    for (int i = 0, seen = 0; i < map.DeepHalls.Length; i++)
+                    {
+                        DeepHall h = map.DeepHalls[i];
+                        if (h.Wet || ++seen < index) continue;
+                        return new int3((int)math.round(h.Centre.x), h.Floor + 1, (int)math.round(h.Centre.y));
+                    }
+                    throw new BenchError("Não há salão seco.");
                 case "caverna":
                     if (!map.DeepHalls.IsCreated || map.DeepHalls.Length == 0) throw new BenchError("Este mundo não tem cavernas profundas.");
                     {
@@ -228,6 +270,9 @@ namespace Hearth.Village
                     {
                         DynamicBuffer<MeteorCrater> craters = Meteors.Craters(Em);
                         if (craters.Length == 0) throw new BenchError("Nenhuma cratera de meteoro.");
+                        // As que já caíram primeiro (meteoroN = a N-ésima caída; sem nenhuma caída, a N-ésima marcada).
+                        for (int i = 0, seen = 0; i < craters.Length; i++)
+                            if (craters[i].Fallen && ++seen == index) return Ground(craters[i].Column);
                         return Ground(craters[math.clamp(index - 1, 0, craters.Length - 1)].Column);
                     }
             }
@@ -298,6 +343,29 @@ namespace Hearth.Village
             return towns[index - 1];
         }
 
+        /// <summary>A vila vizinha cuja linha reta desde a nossa passa mais perto do acampamento orc,
+        /// e o ponto dessa linha mais perto dele (para a emboscada na estrada).</summary>
+        public Entity TownPastCamp(out int3 spot)
+        {
+            if (!OrcCamps.Has(Em, out _, out OrcCamp camp)) throw new BenchError("Não há acampamento orc.");
+            float2 a = Banner.xz, c = camp.Location;
+            Entity best = Entity.Null;
+            float bestD = float.MaxValue;
+            float2 bestP = default;
+            foreach (Entity t in All<Town>(Em))
+            {
+                float2 b = Em.GetComponentData<Town>(t).Location;
+                float2 ab = b - a;
+                float k = math.saturate(math.dot(c - a, ab) / math.max(1f, math.lengthsq(ab)));
+                float2 p = a + ab * k;
+                float d = math.distance(p, c);
+                if (d < bestD) { bestD = d; best = t; bestP = p; }
+            }
+            if (best == Entity.Null) throw new BenchError("Não há vilas vizinhas.");
+            spot = Ground((int2)math.round(bestP));
+            return best;
+        }
+
         float DistanceToVillage(Entity town)
         {
             int2 at = Em.GetComponentData<Town>(town).Location;
@@ -310,6 +378,7 @@ namespace Hearth.Village
         public Entity Town(string key = "vila")
         {
             string s = Str(key, Positional(0, "1"));
+            if (DebugBench.Normalize(s) == "acampamento") return TownPastCamp(out _);
             if (int.TryParse(DebugBench.Normalize(s).Replace("vizinha", ""), out int n)) return TownAt(n);
             foreach (Entity t in All<Town>(Em))
                 if (DebugBench.Normalize(Em.GetComponentData<Town>(t).Name.ToString()) == DebugBench.Normalize(s)) return t;
@@ -346,6 +415,12 @@ namespace Hearth.Village
             string n = DebugBench.Normalize(s);
             var list = new List<Entity>();
             if (n == "todos") list.AddRange(all);
+            else if (n == "lutadores")
+            {
+                // Guardas, arqueiros e cavaleiros primeiro; depois os outros adultos.
+                list.AddRange(all.FindAll(v => !Em.HasComponent<Child>(v) && Em.GetComponentData<Villager>(v).Profession is Profession.Guard or Profession.Archer or Profession.Knight));
+                list.AddRange(all.FindAll(v => !Em.HasComponent<Child>(v) && !list.Contains(v)));
+            }
             else if (n == "adultos") list.AddRange(all.FindAll(v => !Em.HasComponent<Child>(v)));
             else if (n == "sel")
             {

@@ -72,6 +72,8 @@ namespace Hearth.Village
         public static Action AfterSkyHook;
         /// <summary>O aldeão escolhido na tela (para quem=sel).</summary>
         public static Func<Entity> SelectedHook;
+        /// <summary>O último lugar que um comando criou ou mexeu (o lugar "ultimo"): orcs, posto, peça, trecho...</summary>
+        public static int3? LastSpot;
         /// <summary>Pasta onde despejar/arquivos saem (o corredor de cenas põe a dele).</summary>
         public static string OutputDir;
 
@@ -261,7 +263,12 @@ namespace Hearth.Village
                 case "sem-orcs": return Count<Raider>(em) == 0 || !AnyRaiderNear(em, 80f);
                 case "caido": return Count<KnockedOut>(em) > 0;
                 case "acampamento": return OrcCamps.Has(em, out _, out OrcCamp camp) && camp.Built;
-                case "meteoros": return Meteors.Craters(em).Length > 0;
+                case "meteoros":
+                    {
+                        DynamicBuffer<MeteorCrater> craters = Meteors.Craters(em);
+                        for (int i = 0; i < craters.Length; i++) if (craters[i].Fallen) return true;
+                        return false;
+                    }
                 case "noite": return time.IsNight;
                 case "dia": return !time.IsNight;
                 case "evento": return WorldEvents.Of(em).Phase == WorldEventPhase.Event;

@@ -5,14 +5,15 @@ hora h=11
 carregar em=mesa raio=6
 esperar carregar
 aldeoes n=3 em=mesa de=sul dist=14
-camera olhar=mesa distancia=50 giro=20 inclinacao=48
+camera olhar=mesa distancia=60 giro=20 inclinacao=45
 esperar 6s
 capturar macico.png
 clima tipo=nevasca horas=6
 criar tipo=elemental-gelo n=2 em=mesa de=sul dist=8
+camera olhar=ultimo distancia=28 giro=20 inclinacao=42
 esperar 8s
 capturar nevasca.png
-camera olhar=mesa distancia=24
+camera olhar=mesa distancia=26 giro=200 inclinacao=40
 esperar 4s
 capturar troll.png
 despejar estado.txt

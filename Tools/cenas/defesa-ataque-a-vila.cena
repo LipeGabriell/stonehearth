@@ -8,10 +8,13 @@ camera olhar=vila distancia=45 giro=30 inclinacao=50
 esperar 4s
 capturar antes.png
 orcs atacar n=6 de=norte dist=40
-esperar ate=combate max=40s
-camera olhar=vila de=norte dist=15 distancia=50 giro=0 inclinacao=55
-esperar 8s
-capturar combate-1.png
-esperar 15s
-capturar combate-2.png
+camera olhar=vila de=norte dist=20 distancia=40 giro=0 inclinacao=50
+esperar 6s
+capturar orcs-chegando.png
+esperar ate=caido max=40s
+camera olhar=vila distancia=26 giro=20 inclinacao=48
+esperar 4s
+capturar combate.png
+esperar 20s
+capturar depois.png
 despejar estado.txt

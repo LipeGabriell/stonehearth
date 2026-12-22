@@ -1,16 +1,16 @@
-# H2-4: um posto avançado a 90 blocos e um bando de 4 orcs chegando ao marco.
+# H2-4: um posto avançado num chão aberto a ~90 blocos e um bando de 4 orcs chegando ao marco.
 mundo semente=12345
 vila aldeoes=10 comida=120
 hora h=10
-posto em=vila de=leste dist=90 moradores=3
-orcs acampamento em=vila de=norte dist=150
-carregar em=posto1 raio=4
+carregar em=vila de=leste dist=90 raio=3
 esperar carregar
-camera olhar=posto1 distancia=40 giro=30 inclinacao=50
-esperar 6s
+posto em=vila de=leste dist=90 livre=sim moradores=3
+camera olhar=posto1 distancia=34 giro=30 inclinacao=50
+esperar 8s
 capturar posto.png
 orcs posto n=4
-esperar ate=combate max=30s
-esperar 12s
+esperar 8s
+capturar posto-orcs-chegando.png
+esperar 20s
 capturar posto-atacado.png
 despejar estado.txt

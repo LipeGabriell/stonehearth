@@ -83,6 +83,7 @@ namespace Hearth.Village
                 c.Em.SetComponentData(v, who);
                 made.Add(v);
             }
+            DebugBench.LastSpot = at;
             return $"{n} aldeão(ões) ({Professions.Name(p)}, nível {level}): {c.Names(made)}.";
         }
 
@@ -249,9 +250,17 @@ namespace Hearth.Village
             string action = DebugBench.Normalize(c.Str("acao", c.Positional(0, "chamar")));
             if (action == "dispensar") { Militia.Dismiss(c.Em, colony); return "Milícia dispensada."; }
             int spears = math.clamp(c.Int("lancas", 4), 1, 8);
-            int3 rackAt = c.Ground(c.Banner.xz + new int2(3, -3), c.Banner.y);
-            if (MechanicsApi.TryPlace(c.Em, PartKind.WeaponRack, rackAt, 0, out Entity rack, built: true, check: false) == PlaceError.None)
-                Militia.SetRack(c.Em, rack, new WeaponRack { Spears = (byte)spears });
+            // O suporte num lugar livre perto do estandarte (a conferência normal de peça: fora de pilha e de obra).
+            int3 rackAt = default;
+            Entity rack = Entity.Null;
+            for (int i = 0; i < 40 && rack == Entity.Null; i++)
+            {
+                int2 off = new int2(3 + i % 5 * 2, -3 - i / 5 * 2) * (i % 2 == 0 ? 1 : -1);
+                rackAt = c.Ground(c.Banner.xz + off, c.Banner.y);
+                if (MechanicsApi.TryPlace(c.Em, PartKind.WeaponRack, rackAt, 0, out Entity placed, built: true) == PlaceError.None) rack = placed;
+            }
+            if (rack == Entity.Null) throw new BenchError("Não achei lugar livre para o suporte de armas perto do estandarte.");
+            Militia.SetRack(c.Em, rack, new WeaponRack { Spears = (byte)spears });
             List<Entity> adults = c.Villagers().FindAll(v => !c.Em.HasComponent<Child>(v));
             int max = c.Int("n", adults.Count);
             int marked = 0;
@@ -280,6 +289,7 @@ namespace Hearth.Village
             List<Entity> people = TakeResidents(c, math.clamp(c.Int("moradores", 2), 0, 20));
             Entity post = Outposts.FoundForTests(c.Em, at, people);
             if (post == Entity.Null) throw new BenchError($"O posto não coube em {at}.");
+            DebugBench.LastSpot = at;
             return $"Posto fundado em {at} com {people.Count} morador(es): {c.Names(people)}.";
         }
 
@@ -307,6 +317,7 @@ namespace Hearth.Village
             int3 desk = c.Ground(at.xz + new int2(3, 8), at.y);
             MechanicsApi.TryPlace(c.Em, PartKind.MayorDesk, desk, 0, out _, built: true, check: false);
             Cities.CharterForTests(c.Em, post, people[0]);
+            DebugBench.LastSpot = at;
             return $"Cidade fundada em {at}: prefeito(a) {c.Em.GetComponentData<Villager>(people[0]).Name}, {people.Count} morador(es).";
         }
 
@@ -319,6 +330,7 @@ namespace Hearth.Village
             byte rot = (byte)math.clamp(c.Int("rot", 0), 0, 3);
             PlaceError error = MechanicsApi.TryPlace(c.Em, kind, at, rot, out Entity part, built: true, check: !c.Bool("forcar", false));
             if (error != PlaceError.None) throw new BenchError($"{kind} não coube em {at}: {error} (forcar=sim para pôr assim mesmo).");
+            DebugBench.LastSpot = at;
             return $"{kind} pronto em {at}.";
         }
 
@@ -337,6 +349,7 @@ namespace Hearth.Village
                 VoxelWorldBootstrap.RequestEdit(c.Em, at + new int3(x, y, z), BlockIds.Air);
             foreach (PlannedVoxel v in plan) VoxelWorldBootstrap.RequestEdit(c.Em, v.Voxel, v.Block);
             int count = plan.Length;
+            DebugBench.LastSpot = at;
             plan.Dispose();
             return $"Cômodo {spec.Size.x}×{spec.Size.y} pronto em {at} ({count} blocos).";
         }

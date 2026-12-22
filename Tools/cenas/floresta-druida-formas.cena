@@ -4,15 +4,15 @@ vila aldeoes=8 comida=100
 hora h=10
 carregar em=floresta raio=6
 esperar carregar
-aldeoes n=2 em=floresta
+aldeoes n=2 em=floresta de=sul dist=20 livre=sim
 favor n=80
-camera olhar=floresta distancia=50 giro=30 inclinacao=50
+camera olhar=floresta distancia=90 giro=30 inclinacao=55
 esperar 5s
 capturar floresta.png
 druida quem=perto forma=urso
-criar tipo=guardiao em=floresta de=leste dist=8
+criar tipo=guardiao em=ultimo de=leste dist=6
 criar tipo=espirito
-camera olhar=floresta distancia=24
+camera olhar=ultimo distancia=30 giro=200 inclinacao=50
 esperar 8s
 capturar druida-e-guardiao.png
 despejar estado.txt

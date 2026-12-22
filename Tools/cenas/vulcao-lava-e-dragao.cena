@@ -1,10 +1,10 @@
-# H4-6: o vulcão, a lava, salamandras e o dragão voando e depois pousado.
+# H4-6: o vulcão de longe, a lava, salamandras e o dragão voando e depois pousado.
 mundo semente=12345
 vila aldeoes=8 comida=100
 hora h=12
 carregar em=cratera raio=8 camadas=2
 esperar carregar
-camera olhar=cratera distancia=90 giro=30 inclinacao=45
+camera olhar=vulcao de=leste dist=60 distancia=170 giro=270 inclinacao=30
 esperar 5s
 capturar vulcao.png
 aldeoes n=2 em=vulcao
@@ -15,6 +15,7 @@ camera olhar=vulcao distancia=40
 esperar 10s
 capturar dragao-voando.png
 dragao estado=pousado em=vulcao de=norte dist=10
+camera olhar=ultimo distancia=35 giro=30 inclinacao=40
 esperar 6s
 capturar dragao-pousado.png
 despejar estado.txt

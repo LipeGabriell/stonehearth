@@ -164,6 +164,7 @@ namespace Hearth.Village
                     }
                     break;
             }
+            DebugBench.LastSpot = at;
             return $"{made} {name} em {at}.";
         }
 
@@ -220,6 +221,7 @@ namespace Hearth.Village
             while (kinds.Count < n) kinds.Add(RaiderKind.Raider);
             foreach (RaiderKind kind in kinds)
                 raids.Spawn(c.Ground(centre.xz + new int2(random.NextInt(-4, 5), random.NextInt(-4, 5)), centre.y), kind);
+            DebugBench.LastSpot = centre;
             return $"{n} orcs em {centre}, a {math.distance((float2)centre.xz, c.Banner.xz):0} blocos do estandarte.";
         }
 
@@ -230,6 +232,7 @@ namespace Hearth.Village
                 return $"Já há acampamento em {existing.Location} ({(existing.Built ? "de pé" : "a erguer")}, {existing.Warriors} guerreiros, Alerta {existing.Alert:0}).";
             int3 at = c.Pos("em", "aqui");
             c.Em.AddComponentData(colony, OrcCamps.Founded(at.xz, c.Now));
+            DebugBench.LastSpot = at;
             return $"Acampamento fundado em {at.xz} (ergue-se quando o chão carregar: carregar em={at.x},{at.z}).";
         }
 
@@ -252,11 +255,15 @@ namespace Hearth.Village
         public static string RoadBand(BenchCall c)
         {
             OrcCamp camp = NeedCamp(c);
-            int3 spot = c.Has("em") ? c.Pos("em") : c.Ground((int2)math.round(math.lerp((float2)camp.Center.xz, (float2)c.Banner.xz, 0.35f)));
+            int3 spot;
+            string by = "";
+            if (c.Has("em")) spot = c.Pos("em");
+            else { Entity town = c.TownPastCamp(out spot); by = $" (na linha para {c.Em.GetComponentData<Town>(town).Name}: enviar carroca vila=acampamento)"; }
             Ambushes.Know(c.Em, spot, c.Now);
+            DebugBench.LastSpot = spot;
             camp.Alert = c.Float("alerta", 60f);
             c.Em.SetComponentData(c.ColonyEntity, camp);
-            return $"Trecho {spot} conhecido dos orcs; Alerta {camp.Alert:0} (o bando sai se houver {CampRules.RoadBandWarriors}+ guerreiros e espera quem passar).";
+            return $"Trecho {spot}{by} conhecido dos orcs, a {math.distance((float2)spot.xz, (float2)camp.Location):0} blocos do acampamento; Alerta {camp.Alert:0} (o bando sai se houver {CampRules.RoadBandWarriors}+ guerreiros e o trecho estiver perto, e espera quem passar).";
         }
 
         public static string PostBand(BenchCall c)
@@ -281,6 +288,7 @@ namespace Hearth.Village
             else c.Em.AddComponentData(colony, new PostBand { Site = site });
             camp.Band = BandPhase.Out;
             c.Em.SetComponentData(colony, camp);
+            DebugBench.LastSpot = site;
             return $"{n} orcs a 30 blocos do posto em {site}, indo ao marco.";
         }
 
@@ -320,6 +328,7 @@ namespace Hearth.Village
             if (c.Has("ira")) d.Ire = math.clamp(c.Float("ira", d.Ire), 0f, 100f);
             if (c.Has("em")) { int3 p = c.Pos("em"); d.Position = VillagerBody.Centre(p) + (d.InAir ? new float3(0, 20, 0) : float3.zero); }
             Dragon.Save(em, d);
+            DebugBench.LastSpot = (int3)math.floor(d.Position);
             return $"Dragão {d.Name}: {Dragon.StateName(d)}, vida {d.Health:0}, Ira {d.Ire:0}, em {d.Position}.";
         }
 

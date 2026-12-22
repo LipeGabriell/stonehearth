@@ -66,7 +66,7 @@ namespace Hearth.Village
             DebugBench.Register(F, "enviar enviado", "[vila=1] [proposta=tratado] [quem=]", "Manda um enviado com uma proposta: tratado, alianca, aluguel, partilha, romper, mediar, contrato.", SendEnvoy);
             DebugBench.Register(F, "enviar expedicao", "[quem=] [de=norte]", "Manda o cartógrafo explorar nessa direção.", SendJourney);
             DebugBench.Register(F, "enviar caravana", "[vila=1]", "A vila vizinha N manda a caravana dela agora.", c => { Entity t = c.Town("vila"); return NeighbourCaravans.Send(c.Em, t, c.Now) ? "Caravana a caminho." : throw new BenchError("A caravana não saiu (estrada da vila sem pontos?)."); });
-            DebugBench.Register(F, "enviar assalto", "[objetivo=totem] [quem=adultos] [n=6]", "Manda o ataque ao acampamento orc: cativos, saque, deposito, totem, estandarte.", SendAssault);
+            DebugBench.Register(F, "enviar assalto", "[objetivo=totem] [quem=lutadores] [n=6]", "Manda o ataque ao acampamento orc: cativos, saque, deposito, totem, estandarte.", SendAssault);
         }
 
         static string Sick(BenchCall c)
@@ -245,7 +245,7 @@ namespace Hearth.Village
         static string SendAssault(BenchCall c)
         {
             CampObjective o = c.Pick("objetivo", c.Str("objetivo", "totem"), Objectives);
-            List<Entity> who = c.Who("adultos");
+            List<Entity> who = c.Who("lutadores");
             who.RemoveAll(v => c.Em.HasComponent<KnockedOut>(v) || c.Em.HasComponent<Child>(v));
             int n = math.min(c.Int("n", 6), who.Count);
             who = who.GetRange(0, n);

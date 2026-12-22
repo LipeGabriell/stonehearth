@@ -1,18 +1,18 @@
-# H4-1: a primeira caverna profunda, revelada, com rastejantes, a sentinela e a vista cortada.
+# H4-1: um salão profundo seco, revelado, com rastejantes, a sentinela e a vista cortada.
 mundo semente=12345
 vila aldeoes=8 comida=100
 hora h=12
-carregar em=caverna1 raio=3 camadas=8
+carregar em=caverna-seca1 raio=3 camadas=8
 esperar carregar
-revelar em=caverna1
-aldeoes n=2 em=caverna1
-criar tipo=rastejante n=3 em=caverna1
-criar tipo=sentinela em=caverna1
-camera olhar=caverna1 distancia=40 giro=30 inclinacao=60
-corte em=caverna1 acima=5
-esperar 8s
+revelar em=caverna-seca1
+aldeoes n=2 em=caverna-seca1
+criar tipo=rastejante n=3 em=caverna-seca1
+criar tipo=sentinela em=caverna-seca1
+camera olhar=caverna-seca1 distancia=40 giro=30 inclinacao=60
+corte em=caverna-seca1 acima=5
+esperar 10s
 capturar caverna.png
-camera olhar=caverna1 distancia=22
+camera olhar=caverna-seca1 distancia=22
 esperar 4s
 capturar caverna-perto.png
 corte desligar=sim

@@ -1,13 +1,14 @@
-# H2-6: a milícia convocada (suporte com lanças junto do estandarte) e depois três orcs.
+# H2-6: a milícia convocada (suporte com lanças num lugar livre junto do estandarte) e depois três orcs.
 mundo semente=12345
 vila aldeoes=8 comida=100
 hora h=11
 milicia acao=chamar lancas=6
-camera olhar=vila distancia=30 giro=200 inclinacao=48
+camera olhar=vila distancia=26 giro=200 inclinacao=48
 esperar 10s
 capturar milicia-reunida.png
-orcs atacar n=3 de=leste dist=35
-esperar ate=combate max=40s
-esperar 10s
+orcs atacar n=3 de=leste dist=30
+esperar ate=caido max=30s
+camera olhar=vila distancia=30 giro=240 inclinacao=48
+esperar 8s
 capturar milicia-luta.png
 despejar estado.txt

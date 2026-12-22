@@ -108,6 +108,7 @@ namespace Hearth.Voxels.Tests
             DebugBench.OutputDir = outDir;
             _speed = 1f;
             _dangerPauses = false;
+            DebugBench.LastSpot = null;
             string[] lines = File.ReadAllLines(path);
             bool started = false;
             var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -157,10 +158,14 @@ namespace Hearth.Voxels.Tests
                     case "janela":
                         {
                             // Abre uma janela do jogo (como a barra): moradores, cidade, defesa, vizinhos, diario...; "fechar" fecha.
-                            string id = words.Length > 1 ? words[1] : "fechar";
-                            if (DebugBench.Normalize(id) == "fechar") GameUI.Instance.CloseWindow();
-                            else GameUI.Instance.OpenWindow(id);
+                            // janela <id> [aba=Nome]: o mesmo que o estandarte da barra (cidade, moradores, construir,
+                            // colocar, colher, zonas, oficios, defesa, vizinhos, diario); "fechar" fecha.
+                            string id = words.Length > 1 ? DebugBench.Normalize(words[1]) : "fechar";
+                            if (id == "fechar") GameUI.Instance.CloseWindow();
+                            else GameUI.Instance.SendMessage("OnCommand", id);
                             yield return null;
+                            string tab = Array.Find(words, w => w.StartsWith("aba=", StringComparison.OrdinalIgnoreCase));
+                            if (tab != null) { GameUI.Instance.SelectTab(tab.Substring(4).Replace('_', ' ')); yield return null; }
                             Note($"{line} → ok");
                             continue;
                         }
@@ -319,7 +324,8 @@ namespace Hearth.Voxels.Tests
 
         IEnumerator Capture(string path, bool withUi)
         {
-            for (int frame = 0; frame < 4; frame++) yield return null;
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            for (int frame = 0; frame < 4; frame++) { Frame(em); yield return null; }
             Texture2D scene = Read(_scene);
             if (withUi)
             {
