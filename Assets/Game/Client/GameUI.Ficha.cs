@@ -77,6 +77,8 @@ namespace Hearth.Client
             if (warmth != null) Add(warmth);
             VisualElement offering = SheetOffering(em, v); // H4-3
             if (offering != null) Add(offering);
+            VisualElement volcano = SheetVolcano(em, v); // H4-6
+            if (volcano != null) Add(volcano);
 
             var columns = Cozy.Row(0);
             columns.style.alignItems = Align.FlexStart;

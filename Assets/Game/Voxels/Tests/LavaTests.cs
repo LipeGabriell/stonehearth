@@ -441,6 +441,8 @@ namespace Hearth.Voxels.Tests
             /// <summary>Uma poça de lava cheia, cavada um bloco no chão (pedra em volta).</summary>
             public void Pool(int3 at)
             {
+                // Uma cova fechada: pedra embaixo (o terreno natural sob o chão pode ser vão, e a lava cairia).
+                VoxelWorldBootstrap.RequestEdit(Em, at - new int3(0, 1, 0), BlockIds.Stone);
                 VoxelWorldBootstrap.RequestEdit(Em, at, BlockIds.Air);
                 Tick();
                 Lava.Request(Em, at, LavaRules.Max);

@@ -153,6 +153,8 @@ namespace Hearth.Village
         /// <summary>A den with its animals (a bear's count is 1).</summary>
         public static int Add(EntityManager em, Entity colony, WildAnimalKind kind, int3 feet, int count, double now)
         {
+            // H4-6: matilha de lobos não se instala no território do dragão.
+            if (kind == WildAnimalKind.Wolf && Dragon.InTerritory(em, feet)) return -1;
             DynamicBuffer<PredatorLair> all = Of(em, colony);
             int id = 1;
             foreach (PredatorLair l in all) id = math.max(id, l.Id + 1);

@@ -1043,6 +1043,9 @@ namespace Hearth.Client
         void Pick(Vector2 screen)
         {
             Entity best = VillagerAt(screen);
+            // H4-6: o alvo de um poder do Mago; um clique no dragão abre a ficha dele.
+            if (GameUI.Instance != null && _hasHover && GameUI.Instance.TryMageTarget(Em, _hover.Voxel + _hover.Normal, best)) return;
+            if (GameUI.Instance != null && best == Entity.Null && GameUI.IsDragonUnder(Em, _camera.ScreenPointToRay(screen))) { GameUI.Instance.OpenDragon(); return; }
             if (best == Entity.Null && GameUI.Instance != null)
             {
                 if (_hasHover && VoxelReader.Create(Em).Block(_hover.Voxel) == BlockIds.Ladder)

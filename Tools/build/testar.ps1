@@ -27,6 +27,9 @@ $Cases = switch ($Grupo) {
         'SeaTests'
         'LavaTests'
         'LavaColonyTests'
+        'DragonTests'
+        'DragonTerritoryTests'
+        'LavaPerformanceTests'
     }
     'arte' { 'AnimationClipTests' }
     'medidas' { 'TravelMeasures'; 'CartMeasures' }
@@ -118,6 +121,8 @@ $Cases = switch ($Grupo) {
         'SeaTests'
         'LavaTests'
         'LavaColonyTests'
+        'DragonTests'
+        'DragonTerritoryTests'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'
@@ -145,6 +150,8 @@ $Cases = switch ($Grupo) {
         'DeepCavePerformanceTests'
         # H3-1: a capital e duas cidades cheias.
         'CityLoadTests'
+        # H4-6: a lava com o lago e o rio ativos.
+        'LavaPerformanceTests'
     }
 }
 $Tests = $Cases | ForEach-Object { if ($_) { "Hearth.Voxels.Tests.$_" } else { "Hearth.Voxels.Tests" } }

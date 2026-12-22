@@ -433,6 +433,14 @@ namespace Hearth.Village
         FillIceBox,
         /// <summary>H4-3: levar 10 de comida (Item) à mesa do troll e deixar como oferenda (Target a mesa).</summary>
         Offering,
+        /// <summary>H4-6: entrar no ninho e tirar uma peça do tesouro do dragão (Target o tesouro).</summary>
+        StealTreasure,
+        /// <summary>H4-6: levar um animal de rebanho e amarrá-lo no poste de oferenda (Entity o poste).</summary>
+        TieOffering,
+        /// <summary>H4-6: o rito do Mago de Fogo junto ao altar ígneo (Entity o altar), 3 dias.</summary>
+        Rite,
+        /// <summary>H4-6: um poder do Mago de Fogo (Index o poder, Target o alvo).</summary>
+        MagePower,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to

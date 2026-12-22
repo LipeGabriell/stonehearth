@@ -39,8 +39,7 @@ namespace Hearth.Village
             HeatFelt felt = had ? em.GetComponentData<HeatFelt>(v) : default;
             felt.Hot = hot;
             felt.InLava = inLava;
-            bool mage = FireMage.Is(em, v);
-            if (hot && !mage)
+            if (hot)
             {
                 VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
                 float hurt = 0f;

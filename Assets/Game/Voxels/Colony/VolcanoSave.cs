@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Hearth.Voxels;
+using Hearth.Voxels.Construction;
 using Hearth.Voxels.Mechanics;
 using Unity.Collections;
 using Unity.Entities;
@@ -159,19 +160,197 @@ namespace Hearth.Village
 
 namespace Hearth.Village
 {
-    /// <summary>O dragão e as criaturas do vulcão no save (Parte C).</summary>
+    /// <summary>O dragão (nome, estado e hora da rotina, vida, Ira, caído, vencido), o tesouro peça por
+    /// peça, quem lutou, os postes com animal amarrado, e por vulcão as populações e as criaturas com corpo.</summary>
     [System.Serializable]
     public class DragonSave
     {
-        public static DragonSave Capture(EntityManager em) => new DragonSave();
-        public static void Restore(EntityManager em, DragonSave save) { }
+        public bool set, looked, seen, trapped, wounded, fed;
+        public string name = "";
+        public float vx, vz, territory, health, ire, flightDamage, heading, px, py, pz, tx, ty, tz;
+        public int nx, ny, nz, state, laps, passes;
+        public double since, nextFlight, flightEnds, groundedUntil, nextRoutine, nextBreath, nextBite;
+        public string lastReason = "", doing = "";
+        public List<int> treasure = new List<int>();
+        public List<int> fighters = new List<int>();
+        [System.Serializable] public class TieDto { public int x, y, z, kind, name, keeper; }
+        public List<TieDto> ties = new List<TieDto>();
+        public bool lifeSet; public int salamanders, beetles, elementals; public double nextElemental;
+        [System.Serializable] public class CreatureDto { public int kind; public float x, y, z, hx, hy, hz, health, maxHealth; public double curled; }
+        public List<CreatureDto> creatures = new List<CreatureDto>();
+        public List<int> sulfur = new List<int>();
+        public List<double> sulfurAt = new List<double>();
+
+        public static DragonSave Capture(EntityManager em)
+        {
+            var save = new DragonSave();
+            Entity colony = Colony.Ensure(em);
+            if (em.HasComponent<DragonData>(colony))
+            {
+                DragonData d = em.GetComponentData<DragonData>(colony);
+                save.set = d.Set; save.looked = d.Looked; save.seen = d.Seen; save.trapped = d.Trapped; save.wounded = d.WoundedThisFight; save.fed = d.Fed;
+                save.name = d.Name.ToString(); save.vx = d.Volcano.x; save.vz = d.Volcano.y; save.territory = d.Territory;
+                save.nx = d.Nest.x; save.ny = d.Nest.y; save.nz = d.Nest.z; save.state = (int)d.State;
+                save.since = d.Since; save.nextFlight = d.NextFlight; save.flightEnds = d.FlightEnds; save.groundedUntil = d.GroundedUntil;
+                save.nextRoutine = d.NextRoutine; save.nextBreath = d.NextBreath; save.nextBite = d.NextBite;
+                save.health = d.Health; save.ire = d.Ire; save.laps = d.Laps; save.passes = d.Passes; save.flightDamage = d.FlightDamage;
+                save.tx = d.Target.x; save.ty = d.Target.y; save.tz = d.Target.z; save.px = d.Position.x; save.py = d.Position.y; save.pz = d.Position.z;
+                save.heading = d.Heading; save.lastReason = d.LastReason.ToString(); save.doing = d.Doing.ToString();
+            }
+            if (em.HasBuffer<DragonTreasure>(colony))
+                foreach (DragonTreasure t in em.GetBuffer<DragonTreasure>(colony)) { save.treasure.Add((int)t.Item); save.treasure.Add(t.Count); }
+            if (em.HasBuffer<DragonFighter>(colony))
+                foreach (DragonFighter f in em.GetBuffer<DragonFighter>(colony)) save.fighters.Add(f.Id);
+            using (var q = em.CreateEntityQuery(typeof(OfferingTie), typeof(MechanicalPart)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in all)
+                {
+                    int3 a = em.GetComponentData<MechanicalPart>(e).Anchor;
+                    OfferingTie t = em.GetComponentData<OfferingTie>(e);
+                    save.ties.Add(new TieDto { x = a.x, y = a.y, z = a.z, kind = (int)t.Kind, name = t.Name, keeper = t.KeeperId });
+                }
+            if (em.HasComponent<VolcanoLifeState>(colony))
+            {
+                VolcanoLifeState l = em.GetComponentData<VolcanoLifeState>(colony);
+                save.lifeSet = l.Set; save.salamanders = l.Salamanders; save.beetles = l.Beetles; save.elementals = l.Elementals; save.nextElemental = l.NextElementalAt;
+            }
+            using (var q = em.CreateEntityQuery(typeof(VolcanoCreature)))
+            using (var all = q.ToComponentDataArray<VolcanoCreature>(Allocator.Temp))
+                foreach (VolcanoCreature c in all)
+                    save.creatures.Add(new CreatureDto
+                    {
+                        kind = (int)c.Kind, x = c.Position.x, y = c.Position.y, z = c.Position.z, hx = c.Home.x, hy = c.Home.y, hz = c.Home.z,
+                        health = c.Health, maxHealth = c.MaxHealth, curled = c.CurledUntil,
+                    });
+            if (em.HasBuffer<SulfurRegrow>(colony))
+                foreach (SulfurRegrow r in em.GetBuffer<SulfurRegrow>(colony))
+                {
+                    save.sulfur.Add(r.Cell.x); save.sulfur.Add(r.Cell.y); save.sulfur.Add(r.Cell.z);
+                    save.sulfurAt.Add(r.At);
+                }
+            return save;
+        }
+
+        public static void Restore(EntityManager em, DragonSave save)
+        {
+            if (save == null) return;
+            Entity colony = Colony.Ensure(em);
+            if (save.set || save.looked)
+                Dragon.Save(em, new DragonData
+                {
+                    Set = save.set, Looked = save.looked, Seen = save.seen, Trapped = save.trapped, WoundedThisFight = save.wounded, Fed = save.fed,
+                    Name = save.name ?? "", Volcano = new float2(save.vx, save.vz), Territory = save.territory, Nest = new int3(save.nx, save.ny, save.nz),
+                    State = (DragonState)save.state, Since = save.since, NextFlight = save.nextFlight, FlightEnds = save.flightEnds,
+                    GroundedUntil = save.groundedUntil, NextRoutine = save.nextRoutine, NextBreath = save.nextBreath, NextBite = save.nextBite,
+                    Health = save.health, Ire = save.ire, Laps = save.laps, Passes = save.passes, FlightDamage = save.flightDamage,
+                    Target = new float3(save.tx, save.ty, save.tz), Position = new float3(save.px, save.py, save.pz), Heading = save.heading,
+                    LastReason = save.lastReason ?? "", Doing = save.doing ?? "",
+                });
+            DynamicBuffer<DragonTreasure> t = em.HasBuffer<DragonTreasure>(colony) ? em.GetBuffer<DragonTreasure>(colony) : em.AddBuffer<DragonTreasure>(colony);
+            t.Clear();
+            for (int i = 0; i + 1 < save.treasure.Count; i += 2) t.Add(new DragonTreasure { Item = (Item)save.treasure[i], Count = save.treasure[i + 1] });
+            DynamicBuffer<DragonFighter> f = em.HasBuffer<DragonFighter>(colony) ? em.GetBuffer<DragonFighter>(colony) : em.AddBuffer<DragonFighter>(colony);
+            f.Clear();
+            foreach (int id in save.fighters) f.Add(new DragonFighter { Id = id });
+            using (var q = em.CreateEntityQuery(typeof(MechanicalPart)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (TieDto tie in save.ties)
+                    foreach (Entity e in all)
+                    {
+                        MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
+                        if (p.Kind != PartKind.OfferingPost || !p.Anchor.Equals(new int3(tie.x, tie.y, tie.z))) continue;
+                        var value = new OfferingTie { Kind = (AnimalKind)tie.kind, Name = (byte)tie.name, KeeperId = tie.keeper };
+                        if (em.HasComponent<OfferingTie>(e)) em.SetComponentData(e, value); else em.AddComponentData(e, value);
+                    }
+            if (save.lifeSet)
+                VolcanoLife.Save(em, new VolcanoLifeState { Set = true, Salamanders = save.salamanders, Beetles = save.beetles, Elementals = save.elementals, NextElementalAt = save.nextElemental });
+            foreach (CreatureDto c in save.creatures)
+            {
+                Entity e = em.CreateEntity(typeof(VolcanoCreature));
+                em.SetName(e, ((VolcanoCreatureKind)c.kind).ToString());
+                em.SetComponentData(e, new VolcanoCreature
+                {
+                    Kind = (VolcanoCreatureKind)c.kind, Position = new float3(c.x, c.y, c.z), Home = new float3(c.hx, c.hy, c.hz),
+                    Health = c.health, MaxHealth = c.maxHealth, CurledUntil = c.curled,
+                });
+            }
+            DynamicBuffer<SulfurRegrow> sb = em.HasBuffer<SulfurRegrow>(colony) ? em.GetBuffer<SulfurRegrow>(colony) : em.AddBuffer<SulfurRegrow>(colony);
+            sb.Clear();
+            for (int i = 0; i < save.sulfurAt.Count && 3 * i + 2 < save.sulfur.Count; i++)
+                sb.Add(new SulfurRegrow { Cell = new int3(save.sulfur[3 * i], save.sulfur[3 * i + 1], save.sulfur[3 * i + 2]), At = save.sulfurAt[i] });
+        }
     }
 
-    /// <summary>O altar, o rito e o Mago no save (Parte D).</summary>
+    /// <summary>O Mago (a Brasa, a regra automática, quando acalma de novo), o rito em curso, o altar
+    /// usado e o muro de chamas aceso. O Mago vem pelo id do aldeão (o ofício já está no aldeão).</summary>
     [System.Serializable]
     public class MageSave
     {
-        public static MageSave Capture(EntityManager em) => new MageSave();
-        public static void Restore(EntityManager em, MageSave save) { }
+        [System.Serializable] public class MageDto { public int id; public float brasa; public bool auto; public double calmAgain, nextLance; }
+        [System.Serializable] public class RiteDto { public int id; public double since; public int x, y, z; public bool suited; }
+        [System.Serializable] public class WallDto { public int x, y, z; public double until; }
+        public List<MageDto> mages = new List<MageDto>();
+        public List<RiteDto> rites = new List<RiteDto>();
+        public List<WallDto> wall = new List<WallDto>();
+        public bool altarUsed; public int ax, ay, az;
+
+        public static MageSave Capture(EntityManager em)
+        {
+            var save = new MageSave();
+            using (var q = em.CreateEntityQuery(typeof(FireMage), typeof(Villager)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in all)
+                {
+                    FireMage m = em.GetComponentData<FireMage>(v);
+                    save.mages.Add(new MageDto { id = em.GetComponentData<Villager>(v).Id, brasa = m.Brasa, auto = m.AutoLance, calmAgain = m.CalmAgainAt, nextLance = m.NextLance });
+                }
+            using (var q = em.CreateEntityQuery(typeof(RiteState), typeof(Villager)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in all)
+                {
+                    RiteState r = em.GetComponentData<RiteState>(v);
+                    save.rites.Add(new RiteDto { id = em.GetComponentData<Villager>(v).Id, since = r.Since, x = r.Altar.x, y = r.Altar.y, z = r.Altar.z, suited = r.Suited });
+                }
+            Entity colony = Colony.Ensure(em);
+            if (em.HasBuffer<FireWallCell>(colony))
+                foreach (FireWallCell c in em.GetBuffer<FireWallCell>(colony)) save.wall.Add(new WallDto { x = c.Cell.x, y = c.Cell.y, z = c.Cell.z, until = c.Until });
+            using (var q = em.CreateEntityQuery(typeof(AltarUsed), typeof(MechanicalPart)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity a in all)
+                {
+                    int3 p = em.GetComponentData<MechanicalPart>(a).Anchor;
+                    save.altarUsed = true; save.ax = p.x; save.ay = p.y; save.az = p.z;
+                }
+            return save;
+        }
+
+        /// <summary>Depois dos aldeões e das peças.</summary>
+        public static void Restore(EntityManager em, MageSave save)
+        {
+            if (save == null) return;
+            foreach (MageDto m in save.mages)
+            {
+                Entity v = ColonyLog.Find(em, m.id);
+                if (v == Entity.Null || !em.Exists(v)) continue;
+                var value = new FireMage { Brasa = m.brasa, AutoLance = m.auto, CalmAgainAt = m.calmAgain, NextLance = m.nextLance };
+                if (em.HasComponent<FireMage>(v)) em.SetComponentData(v, value); else em.AddComponentData(v, value);
+            }
+            foreach (RiteDto r in save.rites)
+            {
+                Entity v = ColonyLog.Find(em, r.id);
+                if (v == Entity.Null || !em.Exists(v)) continue;
+                var value = new RiteState { Since = r.since, Altar = new int3(r.x, r.y, r.z), Suited = r.suited };
+                if (em.HasComponent<RiteState>(v)) em.SetComponentData(v, value); else em.AddComponentData(v, value);
+            }
+            Entity colony = Colony.Ensure(em);
+            DynamicBuffer<FireWallCell> wall = em.HasBuffer<FireWallCell>(colony) ? em.GetBuffer<FireWallCell>(colony) : em.AddBuffer<FireWallCell>(colony);
+            wall.Clear();
+            foreach (WallDto c in save.wall) wall.Add(new FireWallCell { Cell = new int3(c.x, c.y, c.z), Until = c.until });
+            if (save.altarUsed)
+            {
+                Entity altar = MechanicsApi.PartAt(em, new int3(save.ax, save.ay, save.az));
+                if (altar != Entity.Null && !em.HasComponent<AltarUsed>(altar)) em.AddComponent<AltarUsed>(altar);
+            }
+        }
     }
 }

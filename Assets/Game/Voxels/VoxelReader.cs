@@ -28,20 +28,26 @@ namespace Hearth.Voxels
             public bool Roads;
             /// <summary>H4-6: a lava (célula com lava é chão proibido).</summary>
             public NativeHashMap<int3, LavaCell> Lava;
+            /// <summary>H4-6: o muro de chamas (quem é barrado, os orcs, não atravessa).</summary>
+            public NativeHashSet<int3> FireWall;
 
             public VoxelReader Open() => new VoxelReader
             {
                 _config = Config, _loaded = Loaded, _blocks = Blocks, _objects = Objects,
-                _passable = Passable, _barriers = Barriers, Barred = Barred, Roads = Roads, _jobCells = Cells, _inJob = 1, _lava = Lava
+                _passable = Passable, _barriers = Barriers, Barred = Barred, Roads = Roads, _jobCells = Cells, _inJob = 1, _lava = Lava, _fireWall = FireWall
             };
         }
 
         public JobView ForJobs(BufferLookup<VoxelCell> cells) => new JobView
         {
             Config = _config, Loaded = _loaded, Blocks = _blocks, Objects = _objects,
-            Passable = _passable, Barriers = _barriers, Barred = Barred, Roads = Roads, Cells = cells, Lava = _lava
+            Passable = _passable, Barriers = _barriers, Barred = Barred, Roads = Roads, Cells = cells, Lava = _lava, FireWall = _fireWall
         };
         NativeHashMap<int3, LavaCell> _lava;
+        NativeHashSet<int3> _fireWall;
+
+        /// <summary>H4-6: o muro de chamas aceso, para quem é barrado (os orcs).</summary>
+        public bool IsFireWall(int3 voxel) => Barred && _fireWall.IsCreated && !_fireWall.IsEmpty && _fireWall.Contains(voxel);
 
         /// <summary>H4-6: há lava nesta célula (ninguém escolhe caminho por ela).</summary>
         public bool IsLava(int3 voxel) => _lava.IsCreated && !_lava.IsEmpty && _lava.ContainsKey(voxel);
@@ -86,6 +92,7 @@ namespace Hearth.Voxels
             using var registryQuery = em.CreateEntityQuery(typeof(BlockRegistry));
             using var objectsQuery = em.CreateEntityQuery(typeof(Mechanics.MechanicsState));
             using var lavaQuery = em.CreateEntityQuery(typeof(LavaState));
+            using var wallQuery = em.CreateEntityQuery(typeof(Hearth.Village.FireWallState));
             return new VoxelReader
             {
                 _em = em,
@@ -97,6 +104,7 @@ namespace Hearth.Voxels
                 _barriers = objectsQuery.IsEmpty ? default : objectsQuery.GetSingleton<Mechanics.MechanicsState>().Barriers,
                 Roads = RoadIndex.Has(em),
                 _lava = lavaQuery.IsEmpty ? default : lavaQuery.GetSingleton<LavaState>().Cells,
+                _fireWall = wallQuery.IsEmpty ? default : wallQuery.GetSingleton<Hearth.Village.FireWallState>().Cells,
             };
         }
 

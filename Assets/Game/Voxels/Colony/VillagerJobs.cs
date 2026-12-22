@@ -109,6 +109,7 @@ namespace Hearth.Village
             // H2-6: a milícia convocada vai pegar a arma; dispensada, devolve.
             if (TryMilitiaDuty(v)) return;
             if (TryOffering(v)) return; // H4-3: a ordem "Deixar oferenda" ao troll
+            if (TryVolcanoOrder(v)) return; // H4-6: roubar o tesouro, amarrar a oferenda, o rito, um poder do Mago
             bool fighter = Professions.Fights(villager.Profession) || Militia.Fights(em, v);
             if (fighter && TryArmPotions(v, villager)) return;
             // A raid: fighters defend; with the alert on, everyone else goes under a roof.
@@ -1735,6 +1736,10 @@ namespace Hearth.Village
                 case TaskKind.WarmUp: DoWarmUp(v, task); break;
                 case TaskKind.FillIceBox: DoFillIceBox(v, task); break;
                 case TaskKind.Offering: DoOffering(v, task); break;
+                case TaskKind.StealTreasure: DoSteal(v, task); break; // H4-6
+                case TaskKind.TieOffering: DoTieOffering(v, task); break;
+                case TaskKind.Rite: DoRite(v, task); break;
+                case TaskKind.MagePower: DoMagePower(v, task); break;
                 case TaskKind.PlantTree: DoPlantTree(v, task); break;
                 case TaskKind.WaterField: WaterField(v,task); break;
                 case TaskKind.Fish: DoFish(v, task); break;
@@ -3714,6 +3719,8 @@ namespace Hearth.Village
                 }
                 if (drop.HasValue && count > 0) StockpileOps.Drop(em, drop.Value, count, em.GetComponentData<VillagerBody>(v).Feet);
                 LakeIce.NoteCut(em, ref _w, task.Target, before); // H4-3: o gelo de lago se refaz no inverno
+                if (before == BlockIds.IgneousCrystal) Dragon.CrystalMined(em); // H4-6: Ira +10
+                if (before == BlockIds.Sulfur) VolcanoLife.SulfurTaken(em, task.Target, _now); // H4-6: renasce em 6 dias
                 Deeds.Add(em, v, DeedKind.Mined);
                 GainExperience(v);
             }
