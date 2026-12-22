@@ -373,7 +373,7 @@ namespace Hearth.Village
 
         // ------------------------------------------------------------------ o que ficou, todo segundo
 
-        /// <summary>O campo de basalto e os veios, postos no chão quando a área carrega (até 64 pontos por segundo).</summary>
+        /// <summary>O campo de basalto e os veios, postos no chão quando a área carrega (até WorldEventRules.FieldPointsPerSecond pontos por segundo).</summary>
         public static void Watch(EntityManager em, double now)
         {
             Entity colony = Colony.Ensure(em);
@@ -384,7 +384,7 @@ namespace Hearth.Village
             int done = 0;
             var parts = new List<(Entity e, MechanicalPart p)>();
             bool partsRead = false;
-            for (int i = 0; i < Flow(em).Length && done < 64; i++)
+            for (int i = 0; i < Flow(em).Length && done < WorldEventRules.FieldPointsPerSecond; i++)
             {
                 LavaFlowPoint p = Flow(em)[i];
                 if (!p.Reached || p.Applied) continue;
