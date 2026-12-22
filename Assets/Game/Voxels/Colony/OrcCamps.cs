@@ -66,6 +66,8 @@ namespace Hearth.Village
 
         /// <summary>The centre is the free spot nearest the camp's place, at most this far.</summary>
         public const int CenterSearch = 12;
+        /// <summary>Chão editado (cavado, aterrado): o centro é o chão mais alto de pé na coluna, a até tantos blocos da altura gerada.</summary>
+        public const int EditedGroundSearch = 48;
         /// <summary>One tent for every two warriors, up to four.</summary>
         public const int WarriorsPerTent = 2, MostTents = 4;
         /// <summary>How far round the totem the camp reaches (no border marks it: decided 19/12).</summary>

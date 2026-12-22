@@ -238,19 +238,21 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(0, em.GetComponentData<MassifCreature>(troll).Target, "com a oferenda, deixa minerar");
         }
 
-        /// <summary>A ordem "Deixar oferenda": um aldeão leva 10 de uma comida à mesa. A mesa perto do
-        /// estoque (o caminho dentro do território leva menos que a paciência do troll): quem leva a
-        /// oferenda não tem passe no caminho (F-020, 22/12).</summary>
+        /// <summary>A ordem "Deixar oferenda": um aldeão leva 10 de uma comida à mesa. Só a ordem: o
+        /// troll fica de fora (o sistema do maciço parado). Quem leva a oferenda não tem passe no
+        /// caminho (F-020, 22/12: WhoeverCarriesTheOffering_...), e neste salão o estoque fica dentro
+        /// do território, a mais de 20 s de caminho da mesa.</summary>
         [Test]
         public void TheOfferingOrder_TakesTenOfAFoodToTheTable()
         {
             using var peak = new Peak("Oferenda");
             EntityManager em = peak.Em;
-            var table = new int3(30, Floor + 1, 24);
+            peak.Massif.Enabled = false;
+            var table = new int3(44, Floor + 1, 24);
             global::Hearth.Village.Massif.SetSite(em, new float2(32f, 24f), 120f, table, default);
             peak.Stock(Item.Bread, 12);
             peak.Tick();
-            Entity v = peak.Villager(new int3(26, Floor, 22));
+            Entity v = peak.Villager(new int3(30, Floor, 24));
             Assert.IsTrue(global::Hearth.Village.Massif.OrderOffering(em, v, out string why), why);
             for (int i = 0; i < 1200 && !global::Hearth.Village.Massif.OfferingHolds(global::Hearth.Village.Massif.State(em), peak.Now); i++) { peak.Rest(v); peak.Tick(); }
             Assert.IsTrue(global::Hearth.Village.Massif.OfferingHolds(global::Hearth.Village.Massif.State(em), peak.Now), $"deixou a oferenda (tarefa {em.GetComponentData<VillagerTask>(v).Kind}, passo {em.GetComponentData<VillagerTask>(v).Step}, {em.GetComponentData<VillagerStatus>(v).Text}, caído {em.HasComponent<KnockedOut>(v)})");

@@ -1167,7 +1167,13 @@ namespace Hearth.Village
             {
                 var ctx = VoxelWorldBootstrap.TerrainContextOf(em);
                 int y = TerrainGenerator.SurfaceHeight(camp.Location.x, camp.Location.y, ctx) + 1;
-                if (!Nav.TryStandNear(ref world, camp.Location, y, CampRules.CenterSearch, out int3 center))
+                // O chão de lá pode ter sido cavado ou aterrado longe da altura gerada: com a área
+                // carregada, vale o chão mais alto onde se fica de pé na coluna.
+                if (!Nav.TryStandNear(ref world, camp.Location, y, CampRules.CenterSearch, out int3 center)
+                    && world.IsLoaded(new int3(camp.Location.x, y, camp.Location.y)))
+                    for (int h = y + CampRules.EditedGroundSearch; h >= y - CampRules.EditedGroundSearch && center.Equals(default(int3)); h--)
+                        if (Nav.IsWalkable(ref world, new int3(camp.Location.x, h, camp.Location.y))) center = new int3(camp.Location.x, h, camp.Location.y);
+                if (center.Equals(default(int3)))
                 {
                     // The camp's ground is kept loaded by its stream anchor (StreamAnchorSystem); only a
                     // world without anchors (bare test worlds) asks for it here, once.
