@@ -177,6 +177,9 @@ namespace Hearth.Voxels
             r.P = cell * Grid + new int2((int)(r.H % Grid), (int)((r.H >> 8) % Grid));
             float2 fp = r.P;
             r.Forest = ForestAt(fp, ctx);
+            // H4-5: a floresta ancestral é mata fechada entre as árvores ancestrais.
+            bool ancient = ctx.Map.Forest.Exists && AncientGrove.InForest(ctx.Map, fp);
+            if (ancient) r.Forest = math.max(r.Forest, 0.45f);
             float glade = noise.snoise(fp * 0.05f + ctx.SeedOffset * 1.7f - 33.1f);
             float chance = r.Forest > 0.3f ? 0.75f : r.Forest > 0f ? 0.2f : 0.025f;
             // Generator 17: woods line the rivers (the riparian strip), thick near the water.
@@ -194,6 +197,9 @@ namespace Hearth.Voxels
                 : roll < 0.62f + 0.1f * deep - 0.12f * edge ? TreeSize.Medium : TreeSize.Small;
             r.Rank = ((uint)r.Size << 30) | (math.hash(new int2((int)r.H, 0x2A4C)) >> 2);
             r.Grows = Unit(r.H >> 4) < chance;
+            // H4-5: nada cresce nas clareiras da floresta ancestral nem encostado numa árvore ancestral.
+            if (r.Grows && ancient && (AncientGrove.Clearing(ctx.Map, fp, ctx.SeedOffset) || AncientGrove.Crowds(ctx.Map, fp, 3f)))
+                r.Grows = false;
             return r;
         }
 
@@ -333,7 +339,7 @@ namespace Hearth.Voxels
 
             TerrainColumn column = TerrainGenerator.Column(p.x, p.y, ctx);
             bool desert = column.Biome == Biome.Desert;
-            if (column.HasWater || column.Rocky || (desert ? !maybeCactus : !roll.Grows)) return false;
+            if (column.HasWater || column.Rocky || column.Volcano != 0 || (desert ? !maybeCactus : !roll.Grows)) return false; // H4-6: nada no cone nem no anel
             // Flat ground around the trunk: no trees hanging over cliff edges or in river banks.
             for (int d = 0; d < 4; d++)
             {
@@ -414,7 +420,8 @@ namespace Hearth.Voxels
             if (Unit(h) >= 0.15f) return false;
             int2 p = cell * Grid + new int2((int)((h >> 8) % Grid), (int)((h >> 16) % Grid));
             TerrainColumn column = TerrainGenerator.Column(p.x, p.y, ctx);
-            if (column.HasWater || column.Rocky || column.Biome != Biome.Temperate || column.Boulder || column.Beach) return false;
+            if (column.HasWater || column.Rocky || column.Volcano != 0 || column.Biome != Biome.Temperate || column.Boulder || column.Beach) return false;
+            if (column.Mossy && (AncientGrove.Clearing(ctx.Map, p, ctx.SeedOffset) || AncientGrove.Crowds(ctx.Map, p, 2f))) return false; // H4-5
             // Bushes crowd the riverside and the woods' edge (the shrub belt between wood and meadow);
             // few in the woods' shade, some out in the open.
             float forest = ForestAt(p, ctx);

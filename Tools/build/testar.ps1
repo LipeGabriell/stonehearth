@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','desempenho','h2','arte','nevoa','mundo','medidas','tudo')]
+    [ValidateSet('construcao','interface','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','tudo')]
     [string]$Grupo = 'construcao',
     [switch]$Listar
 )
@@ -21,6 +21,16 @@ $Cases = switch ($Grupo) {
         'GameSaveTests'
     }
     'tudo' { '' }
+    # H4-6: só o que a lava, o vulcão, o dragão e o Mago tocam (a rodada curta; o h2 inteiro os inclui).
+    'vulcao' {
+        'WaterSimulationTests'
+        'SeaTests'
+        'LavaTests'
+        'LavaColonyTests'
+        'DragonTests'
+        'DragonTerritoryTests'
+        'LavaPerformanceTests'
+    }
     'arte' { 'AnimationClipTests' }
     'medidas' { 'TravelMeasures'; 'CartMeasures' }
     'nevoa' { 'FogCapture' }
@@ -29,7 +39,13 @@ $Cases = switch ($Grupo) {
         'WorldPlanTests'
         # H4-1: a camada profunda gerada.
         'DeepCaveGenerationTests'
+        # H4-5: a floresta ancestral gerada.
+        'AncientForestGenerationTests'
         'KarstTests'
+        # H4-3: o maciço gelado gerado.
+        'MassifGenerationTests'
+        # H4-6: o vulcão gerado.
+        'VolcanoGenerationTests'
     }
     'h2' {
         'TownTests'
@@ -99,6 +115,18 @@ $Cases = switch ($Grupo) {
         'AmbushTests'
         # H3-1: cidade satélite e capital (carta, prefeito, lotes, ligada, imposto, save).
         'CityTests'
+        # H4-3: montanhas congeladas (frio, Calor, nevasca, tenda, gelo, criaturas, save).
+        'FrostTests'
+        'MassifTests'
+        # H4-6: lava (o passo comum com a água), vulcão, dragão e Mago de Fogo.
+        'WaterSimulationTests'
+        'SeaTests'
+        'LavaTests'
+        'LavaColonyTests'
+        'DragonTests'
+        'DragonTerritoryTests'
+        # H4-5: floresta ancestral e o Druida (Favor, guardiões, pacto, rito, formas, poderes, save).
+        'AncientForestTests'
         # H3-3: postura, caminhos e governo (tributo, feira, treino, decreto, assembleia, contratos, Conselho, reforma, save).
         'GovernmentTests'
     }
@@ -128,6 +156,8 @@ $Cases = switch ($Grupo) {
         'DeepCavePerformanceTests'
         # H3-1: a capital e duas cidades cheias.
         'CityLoadTests'
+        # H4-6: a lava com o lago e o rio ativos.
+        'LavaPerformanceTests'
     }
 }
 $Tests = $Cases | ForEach-Object { if ($_) { "Hearth.Voxels.Tests.$_" } else { "Hearth.Voxels.Tests" } }

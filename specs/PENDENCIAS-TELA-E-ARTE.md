@@ -51,6 +51,22 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 | --- | --- | --- |
 | H1-5 predadores | Ícone de toca no mapa e legenda | Letra "L" ou "U" na região de uma toca achada |
 | H2-5 seca | Dia em que a seca começa, à vista na previsão (a faixa de aviso da prancha Tempo C espera confirmação) | O número da Secura sob o relógio; o dia só na dica |
+| H4-3 frio | Barra de Calor na ficha (ao lado de fome e sono, com a roupa e o que protege) | Faixa provisória na ficha (`SheetWarmth`): "Calor N · Com frio · trabalho −10%", "frio N · sente N" e a roupa com o que tira; só aparece com frio |
+| H4-3 frio | Sobreposição de frio (como a de luz) | Não existe |
+| H4-3 frio | Nevasca na previsão, com o dia | O ícone ❄❄ e o nome "nevasca" na previsão; aviso no diário até 24 h antes |
+| H4-3 frio | Janela do grupo em viagem: roupa de cada um, tenda, aviso de rota mais fria que a roupa | Só o status "parado pela nevasca" / "na tenda, esperando a nevasca passar" |
+| H4-3 frio | Gargalo "[N] gelando em [lugar]" (H3-5) | Linha "N gelando · [lugar]" na aba Travando (21/12), com o ícone do casaco como provisório; e o aviso no diário quando alguém começa a gelar e na hipotermia |
+| H4-3 frio | Cursor da ordem com "frio 2, sem roupa" | Não existe |
+| H4-3 troll | "Deixar oferenda" | Botão provisório na ficha do aldeão, depois de o troll ser visto (`SheetOffering`) |
+| H4-3 horto | Escolher ervas ou flor-da-neve no horto de altitude | Um segundo botão "Iniciar horto · 2 flores-da-neve" na janela de descobertas (`GameUI.Discovery.cs`) |
+| H4-6 dragão | Ficha do dragão (mockup Dragao-A, sem escolha) | Janela provisória "dragao" (`GameUI.Volcano.cs`) ao clicar a até 6 blocos dele: estado, o que está fazendo, vida, a Ira numa barra com 60 e 90, o que a sobe e a baixa, o próximo voo, o território, o tesouro e "Amarrar um animal no poste" |
+| H4-6 dragão | Avisos com pausa: primeira vista, irado a caminho (com o alvo), caiu, fugiu | `Alerts.Warn` (diário com pausa) em cada um; sem tela própria |
+| H4-6 mapa | Território, ninho e rota do voo de agora (mockup Mapa-Ameacas-A, sem escolha) | Não existe |
+| H4-6 calor | Sobreposição de calor, junto à de frio | Não existe (a de frio também não) |
+| H4-6 Mago | Ficha do Mago (mockup Mago-A, sem escolha): Brasa, onde se refaz, poderes com custo | Faixa provisória na ficha (`SheetVolcano`): "Brasa N de 100", "+N/h aqui" ou "não se refaz aqui", um botão por poder com o custo (escolhe e o próximo clique é o alvo), a regra automática ligar/desligar |
+| H4-6 rito e roubo | Escolher o adulto do rito; mandar tirar uma peça do tesouro | Botões provisórios na ficha de cada aldeão: "Rito no altar ígneo (3 dias, 6 de comida; sem traje, falha)" e "Tirar uma peça do tesouro (Ira +30; 15% de acordá-lo)" |
+| H4-6 obra | Cursor de obra "vai queimar" | A mensagem "[peça]: vai queimar" e chamas pequenas de cubos sobre a peça no cursor; na casa, " · vai queimar" no texto da prévia (`LavaCursor`) |
+| H4-6 gargalos | "Lava a N blocos de [construção]" | Linha na aba Travando (obras e peças de madeira a até 6; grave a 1), sem ícone próprio |
 | H2-5 doença | Filtro "doentes" na lista de moradores | Nada |
 | H2-5 rebanho | Priorizar o tratamento de um cercado | Nada |
 | BASE-2 viagem | Marcador do grupo em viagem no mapa | Nada; na ficha, chip "Em viagem" |
@@ -101,6 +117,14 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 | H2-6 milícia | Suporte: o que guarda | Nada: a ficha da peça é a genérica (o número aparece só na linha da Defesa) |
 | H2-6 engenheiro | Motivo de bloqueio no contorno da peça ("precisa de um Engenheiro") | Só na ficha da máquina (estado no topo) |
 | H2-6 expedição | Janela de expedição: as 8 direções com o que se conhece, lista de moradores com o que cada ofício traz, provisões × estoque, dia de retorno, Partir apagado com o motivo | O compasso do Mapa (Cidade › Mapa) manda o cartógrafo; "Ir na expedição" na ficha marca os acompanhantes (dica com o que o ofício traz); "Partir em expedição (+N)" na ficha do cartógrafo; o motivo de não partir (comida que falta) sai na mensagem |
+| H4-5 floresta | Janela do espírito (mockup `Espirito-A` publicado, sem escolha): a forma dele, o Favor numa barra com as faixas e o que cada uma abre, o que pode ser feito agora, o que o aldeão leva | Uma faixa na aba Agora da ficha de qualquer adulto (depois de achada a floresta): chip com a faixa e o Favor (dica: o que a faixa vale), os pactos, e um botão por pedido ("Saber o Favor", "Deixar oferenda", "Aprender receita", "Pedir a muda", "Pacto da guarda", "Pacto dos galhos", "Pedir o Druida"; a dica diz o que dá ou custa); a oferenda escolhida sozinha (mel, a comida mais farta, uma poção). A resposta do espírito vai ao diário |
+| H4-5 floresta | Ficha do Druida (mockup `Druida-A` publicado, sem escolha): Vigor, forma atual, os poderes com custo, onde o Vigor se refaz, as duas regras | Outra faixa na ficha: Vigor, a forma e o gasto por hora, calado e por quê, "+10 por hora aqui" ou "não se refaz aqui", um botão por poder com o custo (cinza com o motivo na dica quando não dá), e as duas regras como botões sim/não. Alvo provisório: fazer crescer no canteiro mais perto, acalmar o bicho mais perto (o que ataca primeiro); a coruja vai para onde a ordem de mover mandar |
+| H4-5 floresta | Cursor de corte numa árvore ancestral com "−15 de Favor" e a confirmação na primeira vez; com o pacto da guarda, a confirmação que diz que quebra o pacto | A ferramenta de corte marca a árvore inteira pelo pé do tronco; a mensagem da ferramenta e uma linha de perigo no diário dizem o custo (e o pacto); não pede confirmação |
+| H4-5 floresta | Mapa: a floresta, o círculo, e a cor do estado | Na região do círculo, "F" na cor da faixa (telha em Arisca e Hostil, mel em Indiferente, broto em Amiga e Guardiã), com a dica |
+| H4-5 floresta | Aviso quando o Favor muda de faixa | Uma linha no diário com a faixa nova, o Favor e o que ela vale (de perigo nas ruins) |
+| H4-5 floresta | Seiva e muda ancestral | "Sangrar seiva" (a árvore que dá mais perto, com o custo na dica) e "Plantar a muda ancestral aqui" (no lugar do aldeão) na faixa da floresta |
+| H4-5 floresta | Pacto da guarda num posto: o guardião a caminho do posto | Só a linha do diário ("vai defender o posto") |
+| H4-5 floresta | Porta e portão ancestrais no seletor de desenho da porta | A regra existe (`PartStyles.Ancient`, custo 2 toras ancestrais, o dobro para arrombar); falta escolher no seletor |
 | H2-4 posto atacado | Escolha de quem vai no reforço e na retomada (lista dos lutadores com vida, arma e o motivo de quem não pode) | Na ficha do posto (janela Postos): um botão "Mandar reforço" (posto de pé) ou "Retomar" (posto tomado) que manda todos os lutadores de fora do posto em condição; quem não pode aparece com o motivo na dica do botão; a chave "Ficam como moradores" ao lado de Retomar |
 | H2-4 posto atacado | Botões "Ir ao local" e "Mandar reforço" dentro do aviso de ataque | O aviso vai ao diário com pausa e com o lugar (clicar leva a câmera); "Mandar reforço" fica na janela Postos |
 | H2-4 posto atacado | Estado do posto em uma palavra no cartão (em paz, descoberto, sob ataque, tomado há N dias) e "esvaziam em N dias" | Chip no cartão da janela Postos e na ficha, com as palavras da especificação (sem mockup próprio) |
@@ -190,6 +214,17 @@ Tamanho, modelos e pose aprovados nas folhas `Captures/Arte/carrocas.png` e `Cap
 | H2-6 milícia | Lança de milícia (item e na mão), golpe de lança (estocada) | Ícone das espadas recolorido; na mão, a espada do guarda com a pose dele (a funda usa o modelo de antes) |
 | H2-6 milícia | Suporte de armas vazio e com 1 a 4 armas | Modelo do boneco de treino |
 | H2-6 expedição | Trouxa de viagem nas costas | Nada (a própria spec aceita) |
+| H4-5 floresta | Blocos: madeira e folha ancestrais, musgo, pedra de pé, flor-da-lua | Blocos lisos de três tons desenhados pelo terreno (cores em `BlockRegistry`); a flor-da-lua é um bloco claro inteiro, com um cubinho aceso em cima à noite |
+| H4-5 floresta | Árvore ancestral em três portes e a árvore-mãe, com raízes em arco | Gerada em blocos pela regra (`AncientGrove.BlockAt`): tronco, raízes em viga e pé, copa em camadas octogonais; sem modelo de voxel por cima; os três portes são a variação de tronco e altura |
+| H4-5 floresta | Flor-da-lua fechada de dia e aberta à noite; muda ancestral em quatro estágios | A flor é o mesmo bloco de dia e de noite; a muda são blocos de madeira e folha ancestrais em quatro tamanhos |
+| H4-5 floresta | Estruturas: círculo de pedras, pedra de pé (peça) | O círculo são os blocos de pedra de pé; a peça usa o modelo do pedestal (ou o baú de pedra) |
+| H4-5 floresta | Itens: tora ancestral, seiva, galhada, cajado, arco longo, chá da lua, bálsamo | Silhuetas existentes recoloridas (tora, bolsa, folha, prêmio, mão, coração, bloco) |
+| H4-5 criaturas | Fada (cubinhos de luz) | Dois cubinhos acesos girando em volta de cada flor-da-lua à noite, perto da câmera |
+| H4-5 criaturas | Coruja (figurante) | Cubos pardos com olhos acesos no alto de uma em cada quatro árvores ancestrais, à noite |
+| H4-5 criaturas | Cervo-branco; javali-de-musgo (andar, fuçar, investir) | O cervo de hoje; o urso de hoje a 70%; retratos do cervo e do urso |
+| H4-5 criaturas | Guardião (parado como árvore, erguer-se, andar, golpe, derrubar ferramenta, cair) | Cubos: duas raízes de pernas, tronco, dois galhos de braços, copa em três tons; parado, afundado no chão; acordado, olhos acesos e braços balançando |
+| H4-5 criaturas | O espírito (surgir, ouvir, sumir) | Um bicho de folhas em cubos acesos, girando devagar, com cubinhos de luz subindo, enquanto alguém fala com ele |
+| H4-5 Druida | Roupa própria; as quatro formas com passagem em cubinhos; a coruja nova, com voo | A roupa só na cor (verde-musgo); lobo, urso e cervo com os modelos de hoje e um cubinho verde aceso em cima; a coruja em cubos batendo as asas; sem passagem de forma |
 | H2-4 posto atacado | Poste dos orcs no lugar do marco (posto tomado) | Estaca de tora com um bloco escuro em cima, ao lado do marco caído (`OutpostRenderSystem.DrawOrcPole`) |
 | H3-1 cidade | Mesa do prefeito (peça 2 × 1) | Modelo da mesa comum (`furniture/table`, que tem 2 × 2: passa um bloco da ocupação); ícone da mesa |
 | H3-1 cidade | Estandarte de cidade (maior que o marco, menor que o da capital) | O marco do posto, igual ao de um posto |
@@ -200,6 +235,26 @@ Tamanho, modelos e pose aprovados nas folhas `Captures/Arte/carrocas.png` e `Cap
 | H3-2 vizinhos | Chefe (retrato na ficha) | Só o nome |
 | H3-2 guerra | Soldado vizinho (guarda nas cores da vila) | Desenhado como orc (é um invasor do `RaidSystem` com a marca da vila): é o mais provisório da especificação |
 | H3-2 guerra | Ruína de vila arrasada | As casas ficam de pé, vazias |
+| H4-3 blocos | Gelo translúcido, cristal glacial, neve funda | Blocos lisos: gelo azul-claro opaco, cristal glacial azul forte (distinto do de caverna); neve funda não existe |
+| H4-3 planta | Flor-da-neve | Bloco branco atravessável (como o cogumelo luminoso) |
+| H4-3 peças | Tenda (armada e enrolada), caixa de gelo, câmara fria, tapete de pele, mesa do troll | Tenda: o estandarte de tecido; caixa de gelo: o caixote; câmara fria: o baú de pedra; tapete de pele: o tapete; a mesa é uma laje de tijolo escuro 3 × 3 |
+| H4-3 roupa | Casaco de pele no aldeão | O torso do colete |
+| H4-3 criaturas | Lebre, cabra-montês, lobo-das-neves | Os modelos de coelho, cervo e lobo, sem recolorir |
+| H4-3 criaturas | Urso-gigante (pelo claro, dormir e levantar) | O urso em escala 1,6, sem pelo claro |
+| H4-3 criaturas | Troll (sentado, avisar, andar, atirar pedra, golpe, comer, cair) | Blocos de pedra cinza (tronco, cabeça, braços), mais baixo sentado e alto de pé (`Client/MassifRenderSystem.cs`) |
+| H4-3 criaturas | Elemental de gelo (vagar, golpe, desfazer-se) | Cinco cubos azuis acesos girando e flutuando |
+| H4-3 efeitos | Nevasca em cubinhos, respiração visível, vista reduzida (a névoa de tempo fechado) só nas áreas frias | Nada no céu: na subida de 21/12 a nevasca deixou de cair como a neve, porque `DayNight.cs` é da frente do céu (a linha pronta é `snowing = kind == WeatherKind.Snow \|\| kind == WeatherKind.Blizzard`); a respiração: um cubinho branco saindo da cabeça de quem está com Calor abaixo de 50 |
+| H4-3 itens | Pele grossa, casaco, tenda, gelo, cristal glacial, flor-da-neve, pele de urso-gigante, caixa de gelo, câmara fria, elixir de calor, tapete de pele | Silhuetas existentes recoloridas (bolsa, bandeira, minério, folha, bloco, coração) |
+| H4-6 blocos | Basalto, cinza, obsidiana, crosta, ferro negro, cristal ígneo, enxofre | Blocos lisos de cor própria (`BlockRegistry`); o cristal ígneo conta como bloco que brilha na caverna |
+| H4-6 lava | Malha própria, brilho, cubinhos de brasa subindo, sem transparência | Cada célula de cima de lava é um bloco aceso (4 tons, a altura pela quantidade) por `CubeFx`, e uma brasa a cada 23 células subindo (`Client/LavaRenderSystem.cs`); sem malha própria nem textura |
+| H4-6 fogo | Chama em blocos sobre o que queima, 10 s, e a peça some | O fogo de cubos (`CubeFx.Fire`) sobre o bloco e sobre a âncora da peça enquanto arde |
+| H4-6 fumarola | Fumarola e jato | Faíscas um segundo antes e fumaça de cubos no jato; a boca é só o bloco da encosta com enxofre em volta |
+| H4-6 vapor | Vapor em cubinhos quando lava encontra água | Não existe |
+| H4-6 peças | Poste de oferenda, altar ígneo, crânio do dragão em pedestal | Poste: o boneco de treino; altar: o baú de pedra; crânio: o pedestal (ou o baú de pedra) |
+| H4-6 itens | Traje de salamandra, armadura de escamas, flecha de obsidiana, pote incendiário e os materiais | Silhuetas existentes recoloridas (bolsa, minério, mão, coração, prêmio); o traje e a armadura não mudam o aldeão |
+| H4-6 criaturas | Abutre (circular), escaravelho (andar, encolher), salamandra (andar, morder), elemental de fogo (sair da lava, vagar, golpe, apagar-se) | Cubos (`Client/VolcanoRenderSystem.cs`): abutre cinza com asas que batem, escaravelho roxo-escuro (menor encolhido), salamandra em três cubos acesos, elemental em seis cubos de chama girando |
+| H4-6 dragão | Modelo grande em blocos com todas as animações (dormir enrolado, acordar, andar, morder, cauda, sopro, levantar voo, voar em círculo, mergulho com sopro, pegar presa, cair, fugir) | Cubos: corpo, ventre, pescoço, cabeça, cauda em 4 blocos, asas que batem em voo; o fogo de cubos à frente no ataque e no chão; o tesouro como blocos dourados acesos com a aura de item raro |
+| H4-6 Mago | Roupa própria, lança de fogo, muro de chamas | A camisa em vermelho-brasa; lança e muro sem efeito visível (o muro aparece só pela madeira que queima) |
 | H3-3 governo | Proclamação no estandarte, assembleia, treino junto ao suporte (a especificação não lista arte) | O governante e os adultos de pé virados para o estandarte, sem pose própria; o treino com a pose de oficina virada para o suporte |
 
 ## Para olhar com calma

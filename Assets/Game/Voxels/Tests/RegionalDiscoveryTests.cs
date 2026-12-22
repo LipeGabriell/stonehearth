@@ -39,7 +39,7 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void TheFirstHighlandVisit_RecordsAColdSlopeAndExposesAnUnprotectedScout()
+        public void TheFirstHighlandVisit_RecordsAColdSlope_TheColdIsTheGeneralRuleNow()
         {
             using var world = new World("Highland discovery");
             EntityManager em = world.EntityManager;
@@ -55,15 +55,15 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(RegionalDiscovery.VisitHighland(em, colony, scout, target + new int3(0, 5, 0)),
                 "a view of the place does not count as a visit");
             Assert.IsTrue(RegionalDiscovery.VisitHighland(em, colony, scout, target));
-            Assert.IsTrue(em.HasComponent<Illness>(scout));
+            // H4-3: o resfriado do horto de altitude saiu; o frio de lá é a regra geral (Frost).
+            Assert.IsFalse(em.HasComponent<Illness>(scout));
             Assert.IsFalse(RegionalDiscovery.VisitHighland(em, colony, scout, target), "recorded once");
             RegionalDiscovery.SiteDto[] saved = RegionalDiscovery.Capture(em, colony);
             RegionalDiscovery.Restore(em, colony, saved);
             Assert.IsTrue(em.GetBuffer<RegionalSite>(colony)[1].Highland);
 
-            // A second campaign with a stocked vest reaches the same site without the cold.
+            // A second campaign with a stocked vest reaches the same site.
             RegionalDiscovery.Restore(em, colony, new[] { saved[0] });
-            em.RemoveComponent<Illness>(scout);
             Assert.IsFalse(RegionalDiscovery.EquipVest(em, scout, out _));
             Entity pile = StockpileOps.Create(em, target, new int2(1));
             StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Vest, 1);

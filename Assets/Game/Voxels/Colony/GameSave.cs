@@ -72,12 +72,21 @@ namespace Hearth.Village
             /// <summary>H4-2: o efeito que dura (-1: nenhum) e quando acaba; a ressaca; a dose levada (-1: nenhuma); a ordem direta (-1).</summary>
             public int potion = -1; public double potionUntil; public double hangoverFrom, hangoverUntil;
             public int carriedPotion = -1, carriedPotionCount; public int potionOrder = -1;
+            /// <summary>H4-5: o Druida (Vigor -1: não é), a forma, calado, as regras, a coruja; o rito; perdido na
+            /// floresta; sem a ferramenta; quando viu o cervo-branco; o arco longo.</summary>
+            public float druidVigor = -1f; public int druidForm; public bool druidSilenced, druidAutoFight, druidAutoGrow, druidOwlGoing, druidGroveLost;
+            public float owlX, owlY, owlZ;
+            public double riteStart = -1; public float riteHealth;
+            public bool lost, lostEscorted; public float lostX, lostY, lostZ; public double disarmedUntil;
+            public double sawWhiteDeer = double.MinValue; public bool longbow;
             public bool ironPickaxe, ironAxe;
             public float illness; public double illUntil;
             /// <summary>The illness: kind, treatments (in halves), last treated and last reckoned day, bed and tea this cold; immune until.</summary>
             public int illKind, illHalfTreatments, illTreatedDay, illCountedDay; public bool illSleptInBed, illHadTea; public double immuneUntil;
             public int partner, happyDays, children; public float childAge = -1f;
             public bool helmet, vest; public double knockedUntil; public float knockedFinishing;
+            /// <summary>H4-3: o casaco de pele; o Calor (-1: ainda sem conta), a última conta, o nível sentido e o do lugar.</summary>
+            public bool coat; public bool suit, scales; public float warmth = -1f; public double warmthSince; public int warmthFelt, warmthLevel; public bool warmthColdGround, warmthNearFire;
             public double awayUntil; public int awayX, awayZ; public V3 awayGate; public int towardX, towardZ;
             /// <summary>Deadline at the camp (also used by older saves). Captives in transit are
             /// linked to their carrier after the villagers and raiders have been restored.</summary>
@@ -140,6 +149,8 @@ namespace Hearth.Village
         {
             public int id, kind, count, daysUnfed, howlNight, idleHungryDays; public V3 at;
             public bool hungry, marked, found, quarrySeen, ateStock; public double nextGrowth, returnAt;
+            /// <summary>H4-3: lobos-das-neves, urso-gigante.</summary>
+            public int variant;
         }
         [Serializable] public class RaiderDto
         {
@@ -196,6 +207,8 @@ namespace Hearth.Village
             public int unlockFlags, foraged;
             public bool raining; public double weatherUntil; public uint weatherSeed;
             public bool stormy; public double lastRainEnd; public int weatherKind;
+            /// <summary>H4-3: a frente cuja nevasca seguinte já foi anunciada.</summary>
+            public double blizzardTold;
             /// <summary>The world's dryness and drought, and the wettest weather of the day being counted.</summary>
             public float dryness; public bool drought; public int wetToday, dayCounted;
             /// <summary>Caves already announced, as x,z pairs of their feature cells.</summary>
@@ -313,6 +326,15 @@ namespace Hearth.Village
             public Cities.CitiesSave cities = new Cities.CitiesSave();
             /// <summary>H3-2: chefe, guerra, aliança, queixa, rixa, enviados e emissários, bandos, ruínas.</summary>
             public DiplomacySave diplomacy = new DiplomacySave();
+            /// <summary>H4-3: o fogo das tendas armadas.</summary>
+            public FrostSave frost = new FrostSave();
+            /// <summary>H4-3: o gelo das caixas de gelo; o maciço (urso, troll, elementais, populações).</summary>
+            public ColdStoreSave coldStore = new ColdStoreSave();
+            public MassifSave massif = new MassifSave();
+            /// <summary>H4-6: a lava, o que arde, o dragão, as criaturas do vulcão, o altar e o Mago.</summary>
+            public VolcanoSave volcano = new VolcanoSave();
+            /// <summary>H4-5: a floresta ancestral (Favor, pactos, guardiões, árvores, rito) e as mudas ancestrais.</summary>
+            public ForestSave forest = new ForestSave();
             /// <summary>H3-3: governo, decreto, assembleia e promessa, contratos, tributo, feira e treino.</summary>
             public GovernmentSave government3 = new GovernmentSave();
         }
@@ -357,6 +379,7 @@ namespace Hearth.Village
                 stormy = em.HasComponent<Weather>(colony) && em.GetComponentData<Weather>(colony).Heavy,
                 lastRainEnd = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony).LastRainEnd : 0,
                 weatherKind = em.HasComponent<Weather>(colony) ? (int)em.GetComponentData<Weather>(colony).Kind : 0,
+                blizzardTold = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony).BlizzardTold : 0,
                 dryness = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony).Dryness : 0f,
                 drought = em.HasComponent<Weather>(colony) && em.GetComponentData<Weather>(colony).Drought,
                 wetToday = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony).WetToday : 0,
@@ -369,6 +392,11 @@ namespace Hearth.Village
                 lairsPlaced = em.HasBuffer<PredatorLair>(colony), lairs = LairsOf(em, colony),
                 deep = DeepCaveSave.Capture(em),
                 alchemy = AlchemySave.Capture(em),
+                frost = FrostSave.Capture(em),
+                coldStore = ColdStoreSave.Capture(em),
+                massif = MassifSave.Capture(em),
+                volcano = VolcanoSave.Capture(em),
+                forest = ForestSave.Capture(em),
                 settlements = Settlements.Capture(em, out settlementOrder),
                 travel = Travel.Capture(em, All(em, typeof(Raider))),
                 ambush = Ambushes.Capture(em, All(em, typeof(Raider))),
@@ -558,6 +586,20 @@ namespace Hearth.Village
                 if (em.HasComponent<Hangover>(e)) { vd.hangoverFrom = em.GetComponentData<Hangover>(e).From; vd.hangoverUntil = em.GetComponentData<Hangover>(e).Until; }
                 if (em.HasComponent<CarriedPotion>(e)) { vd.carriedPotion = (int)em.GetComponentData<CarriedPotion>(e).Kind; vd.carriedPotionCount = em.GetComponentData<CarriedPotion>(e).Count; }
                 if (em.HasComponent<PotionOrder>(e)) vd.potionOrder = (int)em.GetComponentData<PotionOrder>(e).Kind;
+                if (em.HasComponent<Druid>(e))
+                {
+                    Druid d = em.GetComponentData<Druid>(e);
+                    vd.druidVigor = d.Vigor; vd.druidForm = (int)d.Form; vd.druidSilenced = d.Silenced; vd.druidAutoFight = d.AutoFight; vd.druidAutoGrow = d.AutoGrow;
+                    vd.druidOwlGoing = d.OwlGoing; vd.owlX = d.OwlGoal.x; vd.owlY = d.OwlGoal.y; vd.owlZ = d.OwlGoal.z; vd.druidGroveLost = d.GroveLost;
+                }
+                if (em.HasComponent<InRite>(e)) { vd.riteStart = em.GetComponentData<InRite>(e).Start; vd.riteHealth = em.GetComponentData<InRite>(e).HealthAtStart; }
+                if (em.HasComponent<LostInForest>(e))
+                {
+                    LostInForest lost = em.GetComponentData<LostInForest>(e);
+                    vd.lost = true; vd.lostEscorted = lost.Escorted; vd.lostX = lost.Exit.x; vd.lostY = lost.Exit.y; vd.lostZ = lost.Exit.z;
+                }
+                if (em.HasComponent<Disarmed>(e)) vd.disarmedUntil = em.GetComponentData<Disarmed>(e).Until;
+                if (em.HasComponent<SawWhiteDeer>(e)) vd.sawWhiteDeer = em.GetComponentData<SawWhiteDeer>(e).Last;
                 vd.ironSword = v.IronSword;
                 if (em.HasComponent<Illness>(e))
                 {
@@ -569,7 +611,13 @@ namespace Hearth.Village
                 if (em.HasComponent<Immunity>(e)) vd.immuneUntil = em.GetComponentData<Immunity>(e).Until;
                 if (em.HasComponent<Family>(e)) { Family f = em.GetComponentData<Family>(e); vd.partner = f.PartnerId; vd.happyDays = f.HappyDays; vd.children = f.Children; }
                 vd.childAge = em.HasComponent<Child>(e) ? em.GetComponentData<Child>(e).AgeDays : -1f;
-                if (em.HasComponent<Equipment>(e)) { vd.helmet = em.GetComponentData<Equipment>(e).Helmet; vd.vest = em.GetComponentData<Equipment>(e).Vest; }
+                if (em.HasComponent<Equipment>(e)) { vd.helmet = em.GetComponentData<Equipment>(e).Helmet; vd.vest = em.GetComponentData<Equipment>(e).Vest; vd.coat = em.GetComponentData<Equipment>(e).Coat; vd.suit = em.GetComponentData<Equipment>(e).Suit; vd.scales = em.GetComponentData<Equipment>(e).Scales; vd.longbow = em.GetComponentData<Equipment>(e).Longbow; }
+                if (em.HasComponent<Warmth>(e))
+                {
+                    Warmth wm = em.GetComponentData<Warmth>(e);
+                    vd.warmth = wm.Value; vd.warmthSince = wm.Since; vd.warmthFelt = wm.Felt; vd.warmthLevel = wm.Level;
+                    vd.warmthColdGround = wm.ColdGround; vd.warmthNearFire = wm.NearFire;
+                }
                 if (em.HasComponent<KnockedOut>(e))
                 {
                     vd.urgent = em.HasComponent<WorkFirst>(e);
@@ -926,6 +974,7 @@ namespace Hearth.Village
                 }
             DeepCaveSave.Restore(em, dto.deep);
             AlchemySave.Restore(em, dto.alchemy);
+            ForestSave.Restore(em, dto.forest);
             if (dto.lairsPlaced)
             {
                 DynamicBuffer<PredatorLair> dens = Lairs.Of(em, colony);
@@ -934,7 +983,7 @@ namespace Hearth.Village
                     {
                         Id = l.id, Kind = (WildAnimalKind)l.kind, At = l.at.I, Count = l.count, Hungry = l.hungry, DaysUnfed = l.daysUnfed,
                         NextGrowth = l.nextGrowth, ReturnAt = l.returnAt, Marked = l.marked, Found = l.found, HowlNight = l.howlNight,
-                        IdleHungryDays = l.idleHungryDays, QuarrySeen = l.quarrySeen, AteStock = l.ateStock,
+                        IdleHungryDays = l.idleHungryDays, QuarrySeen = l.quarrySeen, AteStock = l.ateStock, Variant = (byte)l.variant,
                     });
             }
             if (dto.fauna != null && dto.fauna.Count >= 6)
@@ -967,6 +1016,7 @@ namespace Hearth.Village
                     Raining = dto.raining, Heavy = dto.stormy, LastRainEnd = dto.lastRainEnd, Until = dto.weatherUntil, Seed = dto.weatherSeed,
                     Kind = dto.weatherKind != 0 ? (WeatherKind)dto.weatherKind : dto.stormy ? WeatherKind.Storm : dto.raining ? WeatherKind.Rain : WeatherKind.Clear,
                     Dryness = dto.dryness, Drought = dto.drought, WetToday = (byte)dto.wetToday, DayCounted = dto.dayCounted,
+                    BlizzardTold = dto.blizzardTold,
                 });
                 WeatherRules.ApplyToSprings(em, dto.dryness);
             }
@@ -1118,6 +1168,16 @@ namespace Hearth.Village
                 if (v.hangoverUntil > 0) em.AddComponentData(e, new Hangover { From = v.hangoverFrom, Until = v.hangoverUntil });
                 if (v.carriedPotion >= 0 && v.carriedPotionCount > 0) em.AddComponentData(e, new CarriedPotion { Kind = (Potion)v.carriedPotion, Count = v.carriedPotionCount });
                 if (v.potionOrder >= 0) em.AddComponentData(e, new PotionOrder { Kind = (Potion)v.potionOrder });
+                if (v.druidVigor >= 0f)
+                    em.AddComponentData(e, new Druid
+                    {
+                        Vigor = v.druidVigor, Form = (DruidForm)v.druidForm, Silenced = v.druidSilenced, AutoFight = v.druidAutoFight, AutoGrow = v.druidAutoGrow,
+                        OwlGoing = v.druidOwlGoing, OwlGoal = new float3(v.owlX, v.owlY, v.owlZ), GroveLost = v.druidGroveLost,
+                    });
+                if (v.riteStart >= 0) em.AddComponentData(e, new InRite { Start = v.riteStart, HealthAtStart = v.riteHealth });
+                if (v.lost) em.AddComponentData(e, new LostInForest { Exit = new float3(v.lostX, v.lostY, v.lostZ), Escorted = v.lostEscorted });
+                if (v.disarmedUntil > 0) em.AddComponentData(e, new Disarmed { Until = v.disarmedUntil });
+                if (v.sawWhiteDeer > double.MinValue) em.AddComponentData(e, new SawWhiteDeer { Last = v.sawWhiteDeer });
                 villager.IronSword = v.ironSword && Professions.BetterWeapon(savedProfession, v.experience, out _);
                 villager.Titles = (ushort)v.titles;
                 villager.Marks = (VillagerMark)v.marks;
@@ -1133,7 +1193,10 @@ namespace Hearth.Village
                 if (v.immuneUntil > 0) em.AddComponentData(e, new Immunity { Until = v.immuneUntil });
                 if (v.partner != 0) em.AddComponentData(e, new Family { PartnerId = v.partner, HappyDays = v.happyDays, Children = v.children });
                 if (v.childAge >= 0f) em.AddComponentData(e, new Child { AgeDays = v.childAge });
-                if (v.helmet || v.vest) em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest });
+                if (v.helmet || v.vest || v.coat || v.suit || v.scales || v.longbow) em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest, Coat = v.coat, Suit = v.suit, Scales = v.scales, Longbow = v.longbow });
+                if (v.warmth >= 0f)
+                    em.AddComponentData(e, new Warmth { Value = v.warmth, Since = v.warmthSince, Felt = (sbyte)v.warmthFelt, Level = (sbyte)v.warmthLevel,
+                        ColdGround = v.warmthColdGround, NearFire = v.warmthNearFire });
                 if (v.knockedUntil > 0)
                     em.AddComponentData(e, new KnockedOut { DiesAt = v.knockedUntil, Finishing = v.knockedFinishing });
                 if (v.urgent && v.knockedUntil > 0) em.AddComponent<WorkFirst>(e);
@@ -1327,6 +1390,10 @@ namespace Hearth.Village
                     if (occupied.TryGetValue(dto.chainA[i].I, out Entity a) && occupied.TryGetValue(dto.chainB[i].I, out Entity b))
                         Chains.Link(em, a, b, takeChain: false);
             }
+            FrostSave.Restore(em, dto.frost); // H4-3: o fogo das tendas (as peças já voltaram)
+            ColdStoreSave.Restore(em, dto.coldStore); // H4-3: o gelo das caixas
+            MassifSave.Restore(em, dto.massif); // H4-3: o maciço e as criaturas
+            VolcanoSave.Restore(em, dto.volcano); // H4-6: a lava, o que arde, o dragão, o Mago
             // Beds go back to their owners.
             // Beds set aside for travellers (the parts are back by now).
             if (em.HasComponent<ColonyOrigin>(colony)) em.SetComponentData(colony, new ColonyOrigin { Origin = (ColonySetup.Origin)dto.origin });
@@ -1709,7 +1776,7 @@ namespace Hearth.Village
                 {
                     id = l.Id, kind = (int)l.Kind, at = new V3(l.At), count = l.Count, hungry = l.Hungry, daysUnfed = l.DaysUnfed,
                     nextGrowth = l.NextGrowth, returnAt = l.ReturnAt, marked = l.Marked, found = l.Found, howlNight = l.HowlNight,
-                    idleHungryDays = l.IdleHungryDays, quarrySeen = l.QuarrySeen, ateStock = l.AteStock,
+                    idleHungryDays = l.IdleHungryDays, quarrySeen = l.QuarrySeen, ateStock = l.AteStock, variant = l.Variant,
                 });
             return list;
         }

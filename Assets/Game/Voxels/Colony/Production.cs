@@ -30,6 +30,8 @@ namespace Hearth.Village
         public Knowledge Knowledge;
         /// <summary>H4-2: uma poção, que gasta 1 frasco por dose (e o especialista tira 1 dose a mais).</summary>
         public bool Alchemy;
+        /// <summary>H4-5: a receita que o espírito da floresta ensina (bit em ForestState.Taught; 0: nenhuma).</summary>
+        public byte Spirit;
     }
 
     public static class Recipes
@@ -191,6 +193,30 @@ namespace Hearth.Village
             new RecipeDef { Name = "Lança de milícia", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = MilitiaRules.SpearLogs, Out = Item.MilitiaSpear, OutCount = 1, Seconds = MilitiaRules.SpearSeconds },
             new RecipeDef { Name = "Suporte de armas", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = MilitiaRules.RackLogs, Out = Item.WeaponRack, OutCount = 1, Seconds = MilitiaRules.RackSeconds },
             new RecipeDef { Name = "Mesa do prefeito", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = CityRules.DeskLogs, In2 = Item.Cloth, N2 = CityRules.DeskCloth, Out = Item.MayorDesk, OutCount = 1, Seconds = CityRules.DeskSeconds },
+            // H4-3: o que o frio pede e o que a montanha dá.
+            new RecipeDef { Name = "Casaco de pele", Profession = Profession.Tanner, Station = PartKind.Workbench, In1 = Item.ThickPelt, N1 = FrostRules.CoatPelts, In2 = Item.Wool, N2 = FrostRules.CoatWool, Out = Item.FurCoat, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Tenda", Profession = Profession.Weaver, Station = PartKind.Loom, In1 = Item.Cloth, N1 = FrostRules.TentCloth, In2 = Item.Log, N2 = FrostRules.TentLogs, Out = Item.Tent, OutCount = 1, Seconds = 14f },
+            new RecipeDef { Name = "Caixa de gelo", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = ColdStoreRules.IceBoxLogs, Out = Item.IceBox, OutCount = 1, Seconds = 12f },
+            new RecipeDef { Name = "Câmara fria", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.StoneBrick, N1 = ColdStoreRules.ChamberBricks, In2 = Item.GlacialCrystal, N2 = ColdStoreRules.ChamberCrystals, Out = Item.ColdChamber, OutCount = 1, Seconds = 20f },
+            new RecipeDef { Name = "Elixir de calor", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.Snowflower, N1 = 2, In2 = Item.Honey, N2 = 1, Out = Item.WarmthElixir, OutCount = 2, Seconds = 12f, Knowledge = Knowledge.Alembic, Alchemy = true },
+            new RecipeDef { Name = "Tapete de pele", Profession = Profession.Tanner, Station = PartKind.Workbench, In1 = Item.GiantBearPelt, N1 = 1, Out = Item.FurRug, OutCount = 1, Seconds = 12f },
+            // H4-6: o vulcão, o dragão e o Mago de Fogo.
+            new RecipeDef { Name = "Traje de salamandra", Profession = Profession.Tanner, Station = PartKind.Workbench, In1 = Item.SalamanderHide, N1 = VolcanoRecipes.SuitHides, Out = Item.SalamanderSuit, OutCount = 1, Seconds = 16f },
+            new RecipeDef { Name = "Flechas de obsidiana", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Obsidian, N1 = 1, In2 = Item.Log, N2 = 1, Out = Item.ObsidianArrow, OutCount = VolcanoRecipes.Arrows, Seconds = 12f },
+            new RecipeDef { Name = "Barra de aço negro", Profession = Profession.Smith, Station = PartKind.Smelter, In1 = Item.BlackIronOre, N1 = 2, In2 = Item.Coal, N2 = 1, Out = Item.BlackSteelBar, OutCount = 1, Seconds = 16f },
+            new RecipeDef { Name = "Pote incendiário", Profession = Profession.Engineer, Station = PartKind.Workbench, In1 = Item.Sulfur, N1 = 1, In2 = Item.Wax, N2 = 1, Out = Item.FirePot, OutCount = VolcanoRecipes.Pots, Seconds = 12f },
+            new RecipeDef { Name = "Armadura de escamas", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.DragonScale, N1 = DragonRules.ArmorScales, In2 = Item.BlackSteelBar, N2 = DragonRules.ArmorBars, Out = Item.ScaleArmor, OutCount = 1, Seconds = 30f, MinLevel = 2, Forged = true },
+            new RecipeDef { Name = "Poste de oferenda", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.Log, N1 = VolcanoRecipes.PostLogs, Out = Item.OfferingPost, OutCount = 1, Seconds = 12f },
+            new RecipeDef { Name = "Picareta de aço negro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.BlackSteelBar, N1 = 2, In2 = Item.Log, N2 = 1, Out = Item.BlackPickaxe, OutCount = 1, Seconds = 20f, MinLevel = 2, Forged = true },
+            new RecipeDef { Name = "Machado de aço negro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.BlackSteelBar, N1 = 2, In2 = Item.Log, N2 = 1, Out = Item.BlackAxe, OutCount = 1, Seconds = 20f, MinLevel = 2, Forged = true },
+            new RecipeDef { Name = "Espada de aço negro", Profession = Profession.Smith, Station = PartKind.Anvil, In1 = Item.BlackSteelBar, N1 = 3, In2 = Item.Log, N2 = 1, Out = Item.BlackSword, OutCount = 1, Seconds = 24f, MinLevel = 2, Forged = true },
+            new RecipeDef { Name = "Catalisador", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.IgneousCore, N1 = MageRules.CatalystCores, In2 = Item.IgneousCrystal, N2 = MageRules.CatalystCrystals, Out = Item.Catalyst, OutCount = 1, Seconds = 30f, Knowledge = Knowledge.Alembic },
+            new RecipeDef { Name = "Altar ígneo", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Obsidian, N1 = MageRules.AltarObsidian, In2 = Item.Catalyst, N2 = MageRules.AltarCatalyst, Out = Item.IgneousAltar, OutCount = 1, Seconds = 40f },
+            // H4-5: as duas receitas que o espírito ensina, o arco longo e a pedra de pé do bosque do druida.
+            new RecipeDef { Name = "Chá da lua", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.Moonflower, N1 = 2, In2 = Item.Honey, N2 = 1, Out = Item.MoonTea, OutCount = 2, Seconds = 12f, Knowledge = Knowledge.Alembic, Alchemy = true, Spirit = 1 },
+            new RecipeDef { Name = "Bálsamo de seiva", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.Sap, N1 = 2, In2 = Item.Herbs, N2 = 1, Out = Item.SapBalm, OutCount = 2, Seconds = 14f, Knowledge = Knowledge.Alembic, Alchemy = true, Spirit = 2 },
+            new RecipeDef { Name = "Arco longo", Profession = Profession.Carpenter, Station = PartKind.Workbench, In1 = Item.AncientLog, N1 = 3, In2 = Item.Flax, N2 = 1, Out = Item.Longbow, OutCount = 1, Seconds = 18f },
+            new RecipeDef { Name = "Pedra de pé", Profession = Profession.Mason, Station = PartKind.MasonBench, In1 = Item.Stone, N1 = 6, Out = Item.StandingStone, OutCount = 1, Seconds = 16f },
         };
 
         /// <summary>H4-2: as doses que um lote rende a quem o faz (do nível de especialista em diante, uma a mais).</summary>
@@ -203,7 +229,8 @@ namespace Hearth.Village
         /// <summary>Is a recipe made in this village (an origin's own recipe only in that origin's)?</summary>
         public static bool ForVillage(EntityManager em, int recipe) =>
             (All[recipe].Origin == 0 || All[recipe].Origin == 1 + (int)ColonyOrigin.Of(em))
-            && DeepKnowledge.Has(em, All[recipe].Knowledge);
+            && DeepKnowledge.Has(em, All[recipe].Knowledge)
+            && AncientForests.Taught(em, All[recipe].Spirit); // H4-5: só depois de o espírito ensinar
 
         static string LevelWord(int level) => level >= 2 ? "especialista" : "experiente";
 
@@ -214,6 +241,7 @@ namespace Hearth.Village
             RecipeDef r = All[recipe];
             if (All[recipe].Knowledge != Knowledge.None && !DeepKnowledge.Has(em, All[recipe].Knowledge))
                 return $"pede a {DeepKnowledge.Name(All[recipe].Knowledge).ToLowerInvariant()}, de uma ruína";
+            if (All[recipe].Spirit != 0 && !AncientForests.Taught(em, All[recipe].Spirit)) return "o espírito da floresta ainda não a ensinou";
             if (!ForVillage(em, recipe)) return "é uma receita de outra origem";
             bool any = false, skilled = false;
             using (var q = em.CreateEntityQuery(typeof(Villager)))

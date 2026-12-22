@@ -134,6 +134,7 @@ namespace Hearth.Client
                 BottleneckKind.Idle => Cozy.Icon("icons/people", Cozy.Ceu, 28f),
                 BottleneckKind.CartStopped => Cozy.Icon("icons/pouch", Cozy.Mel, 28f),
                 BottleneckKind.PenNoCouple => Cozy.Icon(KindIcon(b.Target != Entity.Null && Em.Exists(b.Target) && Em.HasComponent<Pen>(b.Target) ? Em.GetComponentData<Pen>(b.Target).Kind : AnimalKind.Sheep), Cozy.Creme, 28f),
+                BottleneckKind.Freezing => Cozy.ItemIcon(Item.FurCoat, 28f), // H4-3 (provisório: o ícone do casaco)
                 _ => Cozy.Icon("icons/folha", Cozy.Broto, 28f),
             };
             icon.style.marginRight = 12;

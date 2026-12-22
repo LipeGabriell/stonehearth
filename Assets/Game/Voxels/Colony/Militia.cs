@@ -110,6 +110,7 @@ namespace Hearth.Village
             if (em.HasComponent<Child>(v)) return "é criança";
             if (Professions.Fights(who.Profession)) return "já luta pelo ofício";
             if (who.Profession == Profession.Healer) return "o curandeiro cuida dos feridos";
+            if (who.Profession == Profession.Druid) return "o Druida luta nas formas"; // H4-5
             if (SiegeEngines.EngineOf(em, who.Id, out _) != Entity.Null) return "está na equipe de uma máquina";
             return null;
         }

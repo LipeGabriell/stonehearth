@@ -189,7 +189,9 @@ namespace Hearth.Village
 
         /// <summary>H4-2: o alquimista só aparece depois da tábua do alambique.</summary>
         public static bool Known(EntityManager em, Profession p) =>
-            p != Profession.Alchemist || DeepKnowledge.AlchemyUnlocked(em);
+            p != Profession.FireMage // H4-6: o Mago sai do rito
+            && (p != Profession.Alchemist || DeepKnowledge.AlchemyUnlocked(em))
+            && (p != Profession.Druid || (AncientForests.Has(em) && AncientForests.Of(em).Known)); // H4-5: depois de falar com o espírito
 
         /// <summary>New titles and hidden trades: each told once in the diary.</summary>
         public static void Check(EntityManager em)

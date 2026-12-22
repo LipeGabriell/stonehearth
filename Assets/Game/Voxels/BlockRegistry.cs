@@ -165,6 +165,42 @@ namespace Hearth.Voxels
             blocks[BlockIds.MossyBrick] = Solid(new Color32(104, 128, 92, 255), new Color32(110, 116, 112, 255), new Color32(96, 96, 104, 255));
             blocks[BlockIds.RuinDoor] = Solid(new Color32(96, 92, 100, 255), new Color32(84, 80, 92, 255), new Color32(72, 70, 80, 255));
             blocks[BlockIds.AncientChest] = Solid(new Color32(150, 124, 76, 255), new Color32(120, 96, 60, 255), new Color32(96, 78, 50, 255));
+            // H4-3: gelo azul-claro (provisório: liso, sem transparência), cristal glacial azul forte
+            // (distinto do cristal de caverna) e a flor-da-neve como bloco branco (provisório até o modelo).
+            blocks[BlockIds.Ice] = Solid(new Color32(206, 232, 246, 255), new Color32(176, 214, 236, 255), new Color32(150, 194, 224, 255));
+            blocks[BlockIds.GlacialCrystal] = Solid(new Color32(120, 176, 246, 255), new Color32(84, 140, 226, 255), new Color32(64, 110, 200, 255));
+            blocks[BlockIds.Snowflower] = new BlockDefinition
+            {
+                Flags = BlockDefinition.OpaqueFlag, // desenhado como bloco; não atrapalha o passo
+                Top = new Color32(246, 248, 255, 255),
+                Side = new Color32(206, 222, 244, 255),
+                Bottom = new Color32(150, 178, 140, 255),
+            };
+            // H4-6, provisórios até a arte própria: basalto cinza-chumbo, cinza clara e fosca, obsidiana
+            // quase preta com um toque roxo, crosta um tom acima do basalto, ferro negro, cristal
+            // ígneo vermelho-alaranjado (brilha) e enxofre amarelo.
+            blocks[BlockIds.Basalt] = Solid(new Color32(78, 76, 82, 255), new Color32(66, 64, 70, 255), new Color32(56, 54, 60, 255));
+            blocks[BlockIds.Ash] = Solid(new Color32(150, 146, 140, 255), new Color32(132, 128, 122, 255), new Color32(116, 112, 106, 255));
+            blocks[BlockIds.Obsidian] = Solid(new Color32(46, 38, 58, 255), new Color32(36, 30, 48, 255), new Color32(28, 24, 38, 255));
+            blocks[BlockIds.Crust] = Solid(new Color32(96, 86, 84, 255), new Color32(84, 74, 72, 255), new Color32(120, 60, 40, 255));
+            blocks[BlockIds.BlackIron] = Solid(new Color32(52, 56, 64, 255), new Color32(44, 48, 56, 255), new Color32(38, 40, 48, 255));
+            blocks[BlockIds.IgneousCrystal] = Solid(new Color32(255, 140, 70, 255), new Color32(232, 96, 52, 255), new Color32(196, 70, 40, 255));
+            blocks[BlockIds.Sulfur] = Solid(new Color32(232, 210, 72, 255), new Color32(214, 190, 60, 255), new Color32(190, 168, 52, 255));
+            // H4-5: madeira ancestral (casca escura, anel claro no topo), folha ancestral em verde
+            // fundo, musgo verde-azulado, flor-da-lua clara (bloco que não atrapalha o passo), pedra de
+            // pé cinza com musgo no topo, e o bloco de construção de madeira ancestral, dourado.
+            blocks[BlockIds.AncientWood] = Solid(new Color32(170, 138, 96, 255), new Color32(96, 72, 54, 255), new Color32(80, 60, 46, 255));
+            blocks[BlockIds.AncientLeaves] = Solid(new Color32(92, 150, 96, 255), new Color32(70, 124, 82, 255), new Color32(54, 98, 68, 255));
+            blocks[BlockIds.Moss] = Solid(new Color32(96, 150, 104, 255), new Color32(116, 164, 116, 255), dirt);
+            blocks[BlockIds.MoonFlower] = new BlockDefinition
+            {
+                Flags = BlockDefinition.OpaqueFlag,
+                Top = new Color32(214, 226, 244, 255),
+                Side = new Color32(168, 190, 226, 255),
+                Bottom = new Color32(96, 140, 100, 255),
+            };
+            blocks[BlockIds.RuneStone] = Solid(new Color32(112, 146, 104, 255), new Color32(132, 134, 140, 255), new Color32(110, 112, 118, 255));
+            blocks[BlockIds.AncientPlanks] = Solid(new Color32(204, 170, 110, 255), new Color32(184, 148, 92, 255), new Color32(158, 126, 78, 255));
             blocks[BlockIds.Farmland] = Solid(new Color32(132, 96, 66, 255), new Color32(122, 92, 64, 255), new Color32(122, 92, 64, 255));
             blocks[BlockIds.Ladder] = new BlockDefinition
             {

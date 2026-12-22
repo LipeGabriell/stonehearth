@@ -491,7 +491,7 @@ namespace Hearth.Village
             Pledge.Safety => "ninguém morto nem levado",
             Pledge.Party => "uma festa feita",
             Pledge.Pride => "um monumento ou santuário pronto",
-            Pledge.Gear => "nenhum ofício sem ferramenta",
+            Pledge.Gear => "nenhum ofício sem ferramenta e ninguém no frio sem casaco",
             _ => "",
         };
 
@@ -539,7 +539,26 @@ namespace Hearth.Village
             return n;
         }
 
-        /// <summary>Ofícios pedidos sem a ferramenta no estoque (o morador espera por ela). Roupa não existe no jogo.</summary>
+        /// <summary>H3+H4: a roupa da promessa é o casaco de pele (H4-3): adultos no frio de base (bioma
+        /// Frio ou acima da neve eterna) sem casaco.</summary>
+        public static int WithoutCoat(EntityManager em)
+        {
+            bool terrain;
+            using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData))) terrain = !q.IsEmpty;
+            TerrainContext ctx = terrain ? VoxelWorldBootstrap.TerrainContextOf(em) : default;
+            int n = 0;
+            foreach (Entity v in Folk(em, adultsOnly: true))
+            {
+                if (em.HasComponent<Captive>(v) || !em.HasComponent<VillagerBody>(v)) continue;
+                if (em.HasComponent<Equipment>(v) && em.GetComponentData<Equipment>(v).Coat) continue;
+                int3 feet = em.GetComponentData<VillagerBody>(v).Feet;
+                bool cold = feet.y >= FrostRules.SnowLine || (terrain && TerrainGenerator.Column(feet.x, feet.z, ctx).Biome == Biome.Cold);
+                if (cold) n++;
+            }
+            return n;
+        }
+
+        /// <summary>Ofícios pedidos sem a ferramenta no estoque (o morador espera por ela).</summary>
         static int WithoutTool(EntityManager em)
         {
             ColonyStock stock = Settlements.Stock(em, Settlements.Village(em));
@@ -567,7 +586,7 @@ namespace Hearth.Village
                 case Pledge.Safety: return false;
                 case Pledge.Party: return g.Promise == Pledge.Party ? g.FestivalAt > g.PromiseFrom : Spending.FestivalOn(em);
                 case Pledge.Pride: return g.Promise == Pledge.Pride && Monuments(em) > g.PromiseBase;
-                case Pledge.Gear: return WithoutTool(em) == 0;
+                case Pledge.Gear: return WithoutTool(em) == 0 && WithoutCoat(em) == 0;
             }
             return false;
         }
@@ -590,7 +609,7 @@ namespace Hearth.Village
             switch (p)
             {
                 case Pledge.Beds: return WithoutBed(em) * Thoughts.Value(ThoughtKind.SleptInBed);
-                case Pledge.Gear: return WithoutTool(em) * Thoughts.Value(ThoughtKind.HasATrade);
+                case Pledge.Gear: return WithoutTool(em) * Thoughts.Value(ThoughtKind.HasATrade) - WithoutCoat(em) * Thoughts.Value(ThoughtKind.ColdOutside); // H3+H4: o frio pesa como o "Com frio"
                 case Pledge.Table:
                     foreach (Entity v in adults)
                     {

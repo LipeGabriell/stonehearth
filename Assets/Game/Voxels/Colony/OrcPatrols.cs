@@ -555,6 +555,7 @@ namespace Hearth.Village
                     int2 xz = camp.Center.xz + (int2)math.round(new float2(math.cos(a), math.sin(a)) * d);
                     VoxelReader world = VoxelReader.Create(EntityManager);
                     if (!PointAt(ref world, new int3(xz.x, camp.Center.y, xz.y), from, out int3 cell)) continue;
+                    if (Dragon.InTerritory(EntityManager, cell)) continue; // H4-6: nenhuma patrulha entra no território do dragão
                     _points.Add((off, cell));
                     break;
                 }

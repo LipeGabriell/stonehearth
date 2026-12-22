@@ -145,11 +145,22 @@ namespace Hearth.Village
             return true;
         }
 
-        /// <summary>O curandeiro, pela regra da cura: leva a poção a um ferido abaixo de 30% (de pé).</summary>
+        /// <summary>H4-5: o chá da lua, pela regra, antes de dormir (se não está sob outro efeito).</summary>
+        bool TryMoonTea(Entity v)
+        {
+            EntityManager em = EntityManager;
+            if (Alchemy.Rule(em, Potion.MoonTea) != PotionRule.BeforeSleep || em.HasComponent<PotionEffect>(v) || !Spare(v, Potion.MoonTea)) return false;
+            BeginDrink(v, Potion.MoonTea, 0, "tomando o chá da lua antes de dormir");
+            return true;
+        }
+
+        /// <summary>O curandeiro, pela regra da cura: leva a poção a um ferido abaixo de 30% (de pé).
+        /// H4-5: com o bálsamo de seiva pela regra, leva o bálsamo (a vida volta inteira em uma hora).</summary>
         bool TryGiveCure(Entity v)
         {
             EntityManager em = EntityManager;
-            if (!IsHealerAble(v) || !HealerUsesPotion(v, Potion.Healing)) return false;
+            Potion cure = HealerUsesPotion(v, Potion.SapBalm) ? Potion.SapBalm : Potion.Healing;
+            if (!IsHealerAble(v) || !HealerUsesPotion(v, cure)) return false;
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             using NativeArray<Entity> all = _villagers.ToEntityArray(Allocator.Temp);
             Entity best = Entity.Null;
@@ -166,7 +177,8 @@ namespace Hearth.Village
             if (best == Entity.Null) return false;
             int3 mark = em.GetComponentData<VillagerBody>(best).Feet + new int3(0, 1, 0);
             if (!Reserve(mark, v)) return false;
-            Begin(v, new VillagerTask { Kind = TaskKind.GivePotion, Entity = best, Target = mark, Item = Item.HealingPotion, Count = 1 }, "levando a poção de cura a um ferido");
+            Begin(v, new VillagerTask { Kind = TaskKind.GivePotion, Entity = best, Target = mark, Item = Alchemy.ItemOf(cure), Count = 1 },
+                cure == Potion.SapBalm ? "levando o bálsamo de seiva a um ferido" : "levando a poção de cura a um ferido");
             return true;
         }
 

@@ -220,6 +220,14 @@ namespace Hearth.Village
     {
         public bool Helmet;
         public bool Vest;
+        /// <summary>H4-3: o casaco de pele (no lugar do colete: protege do frio, não é armadura).</summary>
+        public bool Coat;
+        /// <summary>H4-6: o traje de salamandra (no lugar do colete ou do casaco): o calor do vulcão não pesa.</summary>
+        public bool Suit;
+        /// <summary>H4-6: a armadura de escamas de dragão (defesa +3; o calor e o sopro pela metade).</summary>
+        public bool Scales;
+        /// <summary>H4-5: o arco longo do arqueiro (alcance +2 sobre o arco, sem a besta).</summary>
+        public bool Longbow;
     }
 
     /// <summary>The numbers of the fights.</summary>
@@ -229,6 +237,8 @@ namespace Hearth.Village
         /// <summary>An orc with a guard (not an archer) this close stops to fight instead of walking on.</summary>
         public const float HoldReach = 2.6f;
         public const float BowReach = 7f;
+        /// <summary>H4-5: o arco longo alcança tanto a mais que o arco.</summary>
+        public const float LongbowBonus = 2f;
 
         /// <summary>Fights from a distance (the bow) rather than in melee. The sling is the militia's (H2-6, MilitiaRules).</summary>
         public static bool Ranged(Profession p) => p == Profession.Archer;
@@ -241,17 +251,18 @@ namespace Hearth.Village
 
         /// <summary>H2-6: luta (de ofício, ou miliciano armado e convocado).</summary>
         public static bool Fighter(EntityManager em, Entity v) =>
-            Professions.Fights(em.GetComponentData<Villager>(v).Profession) || Militia.Fights(em, v);
+            Professions.Fights(em.GetComponentData<Villager>(v).Profession) || Militia.Fights(em, v) || Druids.Fights(em, v);
 
         /// <summary>H2-6: à distância, alcance e ataque de um lutador: os do ofício, ou os da arma de milícia.</summary>
+        // H4-5: o Druida em forma de lobo ou urso luta de perto, com o ataque da forma (Druids).
         public static bool RangedOf(EntityManager em, Entity v, Profession p) =>
-            Professions.Fights(p) ? Ranged(p) : Militia.Ranged(Militia.Of(em, v).Weapon);
+            Professions.Fights(p) ? Ranged(p) : !Druids.Fights(em, v) && Militia.Ranged(Militia.Of(em, v).Weapon);
 
         public static float ReachOf(EntityManager em, Entity v, Profession p, bool better) =>
-            Professions.Fights(p) ? Reach(p, better) : Militia.Reach(Militia.Of(em, v).Weapon);
+            Professions.Fights(p) ? Reach(p, better) : Druids.Fights(em, v) ? MeleeReach : Militia.Reach(Militia.Of(em, v).Weapon);
 
         public static float AttackOf(EntityManager em, Entity v, Profession p, bool better) =>
-            Professions.Fights(p) ? Attack(p, better) : Militia.Attack(em, v);
+            Professions.Fights(p) ? Attack(p, better) : Druids.Fights(em, v) ? Druids.Attack(em, v, p, better) : Militia.Attack(em, v);
 
         /// <summary>The siege engines: how far they reach (the catapult also not too near) and how hard they hit.</summary>
         public static float EngineReach(PartKind kind) => kind == PartKind.Catapult ? 16f : 12f;
@@ -310,7 +321,8 @@ namespace Hearth.Village
 
         /// <summary>How well someone stands blows: armour and the knight's shield on top of their trade.</summary>
         public static float Defense(Profession p, in Equipment gear) =>
-            (p == Profession.Knight ? 3f : p == Profession.Guard ? 1.5f : 1f) + (gear.Helmet ? 1.5f : 0f) + (gear.Vest ? 0.75f : 0f);
+            (p == Profession.Knight ? 3f : p == Profession.Guard ? 1.5f : 1f) + (gear.Helmet ? 1.5f : 0f) + (gear.Vest ? 0.75f : 0f)
+            + (gear.Scales ? DragonRules.ScaleDefense : 0f); // H4-6
 
         public static float RaiderAttack(RaiderKind k) => k == RaiderKind.Chief ? 3f : k == RaiderKind.Captor ? 1.5f : 2f;
         public static float RaiderDefense(RaiderKind k) => k == RaiderKind.Chief ? 2f : k == RaiderKind.Captor ? 1.5f : 1f;
@@ -515,7 +527,7 @@ namespace Hearth.Village
         /// <summary>Can this villager treat a wounded one? The healer always; anyone else with a
         /// bandage in the stockpiles.</summary>
         public static bool CanTreat(EntityManager em, Entity helper) =>
-            em.GetComponentData<Villager>(helper).Profession == Profession.Healer || InPiles(em, Item.Bandage) > 0;
+            em.GetComponentData<Villager>(helper).Profession == Profession.Healer || Druids.Heals(em, helper) || InPiles(em, Item.Bandage) > 0;
 
         static int InPiles(EntityManager em, Item item)
         {
@@ -531,7 +543,7 @@ namespace Hearth.Village
         public static bool Treat(EntityManager em, Entity v, Entity helper)
         {
             if (!em.HasComponent<KnockedOut>(v)) return true;
-            bool healer = helper != Entity.Null && em.Exists(helper) && em.GetComponentData<Villager>(helper).Profession == Profession.Healer;
+            bool healer = helper != Entity.Null && em.Exists(helper) && (em.GetComponentData<Villager>(helper).Profession == Profession.Healer || Druids.Heals(em, helper)); // H4-5: o Druida cura como um curandeiro
             if (!healer && !Trade.TakeFromStock(em, Item.Bandage, 1)) return false;
             HelpUp(em, v);
             Lives.OnRaisedUp(em, v, helper); // H3-4: the scar, and a tie with who helped
@@ -1439,7 +1451,8 @@ namespace Hearth.Village
                     float3 at = em.GetComponentData<VillagerBody>(v).Position;
                     if (em.HasComponent<KnockedOut>(v)) { _fallen.Add((v, at)); continue; }
                     _standing.Add((v, at));
-                    if (Professions.Fights(villager.Profession) || Militia.Fights(em, v)) // H2-6: e a milícia armada
+                    // H2-6: e a milícia armada; H4-5: e o Druida em forma de lobo ou urso.
+                    if (Professions.Fights(villager.Profession) || Militia.Fights(em, v) || Druids.Fights(em, v))
                         fighters.Add((v, at, villager.Profession, em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default));
                 }
             _watchReach.Clear();
@@ -1458,7 +1471,8 @@ namespace Hearth.Village
             foreach (var f in fighters)
             {
                 bool better = em.GetComponentData<Villager>(f.v).IronSword;
-                float reach = Combat.ReachOf(em, f.v, f.p, better) + (_watchReach.TryGetValue(f.v, out float up) ? up : 0f);
+                float reach = Combat.ReachOf(em, f.v, f.p, better) + (_watchReach.TryGetValue(f.v, out float up) ? up : 0f)
+                    + (f.p == Profession.Archer && !better && f.gear.Longbow ? Combat.LongbowBonus : 0f); // H4-5
                 int aim = -1;
                 float nearest = reach;
                 bool ranged = Combat.RangedOf(em, f.v, f.p);
@@ -1489,6 +1503,8 @@ namespace Hearth.Village
                         // the mark, the bolt on the raider nearest where it was aimed.
                         bool stone = part.Kind == PartKind.Catapult;
                         float power = Combat.EngineAttack(part.Kind) * SiegeEngines.BaseReload(part.Kind) * (stone ? SiegeEngines.CatapultSpread : 1f);
+                        // H4-6: com pote incendiário no estoque, a catapulta o atira: queima a madeira num raio de 2.
+                        if (stone && Trade.TakeFromStock(em, Item.FirePot, 1)) Fire.Ignite(em, (int3)math.floor(crew.ShotTo), VolcanoRecipes.PotBurnRadius, now);
                         int struckOne = -1;
                         float nearestOne = stone ? SiegeEngines.AimRadius : EngineCrew.BoltSplash;
                         for (int i = 0; i < spots.Length; i++)
@@ -1573,7 +1589,7 @@ namespace Hearth.Village
                     if (!_rangedFighter[fi] && d <= Combat.HoldReach && !presses) engaged = true; // held by the guard coming at it
                     if (_aim[fi] != index) continue;
                     r.Health -= Combat.Hit(Combat.AttackOf(em, f.v, f.p, _better[fi]) + VillagerTraits.OrcAttack(em.GetComponentData<Villager>(f.v)) + Alchemy.AttackBonus(em, f.v, living: true), War.RaiderDefense(em, e, r.Kind)) * dt;
-                    if (!Professions.Fights(f.p)) Militia.Practise(em, f.v, dt, Settlements.HomeOf(em, f.v)); // H2-6: aprende como guarda
+                    if (!Professions.Fights(f.p) && Militia.Fights(em, f.v)) Militia.Practise(em, f.v, dt, Settlements.HomeOf(em, f.v)); // H2-6: aprende como guarda
                     r.StruckBy = f.v;
                     hurt = true;
                     if (d <= facingAt && em.Exists(f.v) && !em.HasComponent<KnockedOut>(f.v)) { facingAt = d; facing = fi; }
@@ -1585,7 +1601,7 @@ namespace Hearth.Village
                     engaged = true; // a fighter on it in melee: it stands and fights
                     VillagerNeeds n = em.GetComponentData<VillagerNeeds>(f.v);
                     Villager fv = em.GetComponentData<Villager>(f.v);
-                    n.Health -= Combat.WoundRate(War.RaiderAttack(em, e, r.Kind), Combat.Defense(f.p, f.gear) + VillagerTraits.DefenseBonus(fv) + Alchemy.DefenseBonus(em, f.v), fv.Stats.MaxHealth) * dt;
+                    n.Health -= Combat.WoundRate(War.RaiderAttack(em, e, r.Kind), Druids.DefenseOf(em, f.v, f.p, f.gear) + VillagerTraits.DefenseBonus(fv) + Alchemy.DefenseBonus(em, f.v), fv.Stats.MaxHealth) / Druids.HealthFactor(em, f.v) * dt;
                     if (n.Health <= 0.1f) { n.Health = 0.1f; em.SetComponentData(f.v, n); Defense.KnockDown(em, f.v, now); }
                     else em.SetComponentData(f.v, n);
                 }
@@ -1902,6 +1918,7 @@ namespace Hearth.Village
             int3 at = r.Feet;
             if (r.LootCount > 0) StockpileOps.Drop(em, r.Loot, r.LootCount, at);
             Deeds.Add(em, r.StruckBy, DeedKind.Beaten);
+            AncientForests.FoeKilled(em, r.Position); // H4-5: orc morto dentro da floresta, +3
             if (r.Carrying != Entity.Null && em.Exists(r.Carrying))
             {
                 Entity v = r.Carrying;

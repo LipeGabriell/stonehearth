@@ -18,6 +18,8 @@ namespace Hearth.Village
         public bool Highland;
         public bool Cultivated;
         public bool Flooded;
+        /// <summary>H4-3: o horto de altitude cultiva flor-da-neve em vez de ervas.</summary>
+        public bool Snowflower;
     }
 
     public static partial class RegionalDiscovery
@@ -35,7 +37,7 @@ namespace Hearth.Village
             public int entranceX, entranceY, entranceZ;
             public int bedX, bedY, bedZ;
             public double readyAt;
-            public bool highland, cultivated, flooded;
+            public bool highland, cultivated, flooded, snowflower;
         }
 
         internal static void RecordCave(EntityManager em, Entity colony, int2 chamber, int3 entrance)
@@ -59,7 +61,7 @@ namespace Hearth.Village
                     chamberX = site.Chamber.x, chamberZ = site.Chamber.y,
                     entranceX = site.Entrance.x, entranceY = site.Entrance.y, entranceZ = site.Entrance.z,
                     bedX = site.Bed.x, bedY = site.Bed.y, bedZ = site.Bed.z,
-                    readyAt = site.ReadyAt, highland = site.Highland, cultivated = site.Cultivated, flooded = site.Flooded,
+                    readyAt = site.ReadyAt, highland = site.Highland, cultivated = site.Cultivated, flooded = site.Flooded, snowflower = site.Snowflower,
                 };
             }
             return result;
@@ -83,7 +85,7 @@ namespace Hearth.Village
                     Chamber = new int2(dto.chamberX, dto.chamberZ),
                     Entrance = new int3(dto.entranceX, dto.entranceY, dto.entranceZ),
                     Bed = new int3(dto.bedX, dto.bedY, dto.bedZ),
-                    ReadyAt = dto.readyAt, Highland = dto.highland, Cultivated = dto.cultivated, Flooded = dto.flooded,
+                    ReadyAt = dto.readyAt, Highland = dto.highland, Cultivated = dto.cultivated, Flooded = dto.flooded, Snowflower = dto.snowflower,
                 });
             }
         }
@@ -272,7 +274,11 @@ namespace Hearth.Village
             return added;
         }
 
-        public static bool Plant(EntityManager em, Entity colony, int2 chamber, out string why, bool highland = false)
+        /// <summary>O bloco que o cultivo dá: cogumelo na caverna; ervas, ou flor-da-neve (H4-3), no horto de altitude.</summary>
+        public static ushort CropOf(in RegionalSite site) =>
+            !site.Highland ? BlockIds.Mushroom : site.Snowflower ? BlockIds.Snowflower : BlockIds.BerryBush;
+
+        public static bool Plant(EntityManager em, Entity colony, int2 chamber, out string why, bool highland = false, bool snowflower = false)
         {
             why = null;
             if (!TrySite(em, colony, chamber, out int index, out RegionalSite site, highland) || site.Cultivated)
@@ -291,12 +297,15 @@ namespace Hearth.Village
             { why = highland ? "Falta chão frio, seco e livre perto do ponto explorado."
                 : "Falta chão seco, livre e abrigado perto do ponto explorado."; return false; }
 
-            if (!Trade.TakeFromStock(em, highland ? Item.Herbs : Item.Mushroom, PlantCost))
-            { why = highland ? $"Guarde {PlantCost} ervas no estoque para iniciar o horto."
+            snowflower &= highland;
+            if (!Trade.TakeFromStock(em, snowflower ? Item.Snowflower : highland ? Item.Herbs : Item.Mushroom, PlantCost))
+            { why = snowflower ? $"Guarde {PlantCost} flores-da-neve no estoque para iniciar o horto."
+                : highland ? $"Guarde {PlantCost} ervas no estoque para iniciar o horto."
                 : $"Guarde {PlantCost} cogumelos no estoque para iniciar o cultivo."; return false; }
 
             site.Bed = bed;
             site.Cultivated = true;
+            site.Snowflower = snowflower;
             site.ReadyAt = em.GetComponentData<WorldTime>(colony).Seconds + (highland ? AlpineGrowTime : GrowTime);
             sites[index] = site;
             ColonyLog.Post(em, highland ? "Horto de altitude iniciado. As ervas crescem mesmo no inverno."
@@ -356,7 +365,7 @@ namespace Hearth.Village
             {
                 RegionalSite site = sites[i];
                 if (!site.Cultivated || !world.IsLoaded(site.Bed)) continue;
-                ushort crop = site.Highland ? BlockIds.BerryBush : BlockIds.Mushroom;
+                ushort crop = CropOf(site);
                 double grow = site.Highland ? AlpineGrowTime : GrowTime;
                 bool flooded = world.Water(site.Bed) != 0 || world.Block(site.Bed) == BlockIds.Water;
                 if (flooded != site.Flooded)
@@ -393,7 +402,7 @@ namespace Hearth.Village
                     if (edit.Voxel.Equals(site.Bed)) { changing = true; break; }
                 if (changing) continue;
                 edits.Add(new VoxelEditRequest { Voxel = site.Bed, Block = crop });
-                ColonyLog.Post(em, site.Highland ? "As ervas do horto estão prontas para colher."
+                ColonyLog.Post(em, site.Highland ? (site.Snowflower ? "As flores-da-neve do horto estão prontas para colher." : "As ervas do horto estão prontas para colher.")
                     : "Os cogumelos da caverna estão prontos para colher.", MessageKind.Work, site.Bed);
             }
         }
@@ -402,7 +411,7 @@ namespace Hearth.Village
         {
             if (!TrySite(em, colony, chamber, out _, out RegionalSite site, highland) || !site.Cultivated || site.Flooded) return false;
             VoxelReader world = VoxelReader.Create(em);
-            if (world.Block(site.Bed) != (highland ? BlockIds.BerryBush : BlockIds.Mushroom) || world.Water(site.Bed) != 0) return false;
+            if (world.Block(site.Bed) != CropOf(site) || world.Water(site.Bed) != 0) return false;
             DynamicBuffer<HarvestOrder> orders = em.GetBuffer<HarvestOrder>(colony);
             foreach (HarvestOrder order in orders)
                 if (order.Kind == HarvestKind.Bush && order.Voxel.Equals(site.Bed)) return true;

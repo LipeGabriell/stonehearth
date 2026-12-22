@@ -113,11 +113,49 @@ namespace Hearth.Voxels
         /// <summary>Estaca de ponte (H2-2): tora fincada do tabuleiro até o fundo.</summary>
         public const ushort BridgePile = 52;
 
-        public const int Count = 53;
+        // H4-3 · montanhas congeladas.
+        /// <summary>Gelo: sobre os lagos frios e nos paredões ao norte; a picareta o corta em um item.</summary>
+        public const ushort Ice = 53;
+        /// <summary>Cristal glacial: veios na rocha exposta do maciço; só a picareta de ferro o tira.</summary>
+        public const ushort GlacialCrystal = 54;
+        /// <summary>Flor-da-neve: na encosta gelada; não atrapalha o passo; colhida.</summary>
+        public const ushort Snowflower = 55;
+
+        // H4-6 · vulcão.
+        /// <summary>Basalto: o cone do vulcão, e a lava que esfriou.</summary>
+        public const ushort Basalt = 56;
+        /// <summary>Cinza: faixas do cone e o anel em volta (solta como areia); a pá a tira.</summary>
+        public const ushort Ash = 57;
+        /// <summary>Obsidiana: veios na encosta, e onde lava encontra água; só a picareta de ferro a tira.</summary>
+        public const ushort Obsidian = 58;
+        /// <summary>Crosta de basalto sobre lava parada: anda-se nela; por baixo continua lava.</summary>
+        public const ushort Crust = 59;
+        /// <summary>Ferro negro: veios dentro dos túneis de lava (picareta de ferro).</summary>
+        public const ushort BlackIron = 60;
+        /// <summary>Cristal ígneo: no ninho e nos túneis mais fundos; não renasce (picareta de ferro).</summary>
+        public const ushort IgneousCrystal = 61;
+        /// <summary>Crosta amarela de enxofre junto às fumarolas: colhida, renasce em 6 dias.</summary>
+        public const ushort Sulfur = 62;
+
+        // H4-5 · floresta ancestral (depois do vulcão: 63 a 68).
+        /// <summary>Madeira ancestral: tronco e raízes das árvores ancestrais (só sai derrubando a árvore).</summary>
+        public const ushort AncientWood = 63;
+        /// <summary>Folha ancestral: as camadas largas da copa.</summary>
+        public const ushort AncientLeaves = 64;
+        /// <summary>Musgo: o chão da floresta ancestral (como a grama).</summary>
+        public const ushort Moss = 65;
+        /// <summary>Flor-da-lua: nas clareiras da floresta; colhida só à noite, renasce em 4 dias. Não atrapalha o passo.</summary>
+        public const ushort MoonFlower = 66;
+        /// <summary>Pedra de pé do círculo de pedras.</summary>
+        public const ushort RuneStone = 67;
+        /// <summary>Bloco de madeira ancestral para construir: a lava não o queima (H4-6).</summary>
+        public const ushort AncientPlanks = 68;
+
+        public const int Count = 69;
 
         public static bool IsOre(ushort block) => block >= Coal && block <= Silver;
 
         /// <summary>H4-1: blocos que dão luz (cristal raio 3, cogumelo luminoso raio 2).</summary>
-        public static bool Glows(ushort block) => block == Crystal || block == GlowMushroom;
+        public static bool Glows(ushort block) => block == Crystal || block == GlowMushroom || block == IgneousCrystal;
     }
 }

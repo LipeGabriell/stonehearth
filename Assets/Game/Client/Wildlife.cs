@@ -29,7 +29,7 @@ namespace Hearth.Client
                 Vector3 size = a.Kind switch
                 {
                     WildAnimalKind.Rabbit => new Vector3(0.85f, 1f, 1f),
-                    WildAnimalKind.Deer => new Vector3(1f, 2.4f, 1.9f),
+                    WildAnimalKind.Deer or WildAnimalKind.WhiteDeer => new Vector3(1f, 2.4f, 1.9f),
                     WildAnimalKind.Wolf => new Vector3(1f, 2f, 2.8f),
                     _ => new Vector3(1.5f, 2.3f, 3.2f),
                 };

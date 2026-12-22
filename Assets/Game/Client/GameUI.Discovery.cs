@@ -89,6 +89,14 @@ namespace Hearth.Client
                             ? "Cultivo iniciado. Mantenha o caminho aberto para a colheita." : why;
                         RenderWindow();
                     }, Cozy.Sage, 11f));
+                    // H4-3: o horto de altitude também cultiva flor-da-neve (provisório até a tela própria).
+                    if (highland)
+                        card.Add(Cozy.Button($"Iniciar horto · {RegionalDiscovery.PlantCost} flores-da-neve", () =>
+                        {
+                            _discoveryMessage = RegionalDiscovery.Plant(Em, Colony.Ensure(Em), chamber, out string why, true, snowflower: true)
+                                ? "Cultivo iniciado. Mantenha o caminho aberto para a colheita." : why;
+                            RenderWindow();
+                        }, Cozy.Sage, 11f));
                 }
                 else
                 {
@@ -118,7 +126,7 @@ namespace Hearth.Client
                             double now = live.GetComponentData<WorldTime>(colony).Seconds;
                             bool loaded = world.IsLoaded(current.Bed);
                             bool ready = loaded && !current.Flooded &&
-                                world.Block(current.Bed) == (highland ? BlockIds.BerryBush : BlockIds.Mushroom) && world.Water(current.Bed) == 0;
+                                world.Block(current.Bed) == RegionalDiscovery.CropOf(current) && world.Water(current.Bed) == 0;
                             status.text = !loaded ? "Cultivo fora da área ativa."
                                 : current.Flooded ? "Cultivo inundado. Drene o piso para recuperar a safra."
                                 : ready ? "Safra pronta."

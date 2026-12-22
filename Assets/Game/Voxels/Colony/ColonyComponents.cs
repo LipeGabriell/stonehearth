@@ -45,12 +45,17 @@ namespace Hearth.Village
         Engineer = 17,
         /// <summary>H4-2: faz poções na bancada de alquimia (só depois da tábua do alambique).</summary>
         Alchemist = 18,
+        /// <summary>H4-6: o Mago de Fogo, feito pelo rito no altar ígneo; não se escolhe na ficha nem se tira.</summary>
+        FireMage = 19,
+        /// <summary>H4-5: o Druida, feito pela floresta ancestral no rito (não se escolhe na ficha e não se tira).</summary>
+        Druid = 20,
     }
 
     public static class Professions
     {
-        public const int Count = 19;
-        public static bool Selectable(Profession p) => true;
+        public const int Count = 21;
+        /// <summary>O Mago de Fogo (H4-6) só sai do rito: não se escolhe na ficha.</summary>
+        public static bool Selectable(Profession p) => p != Profession.FireMage;
 
         public static bool Fights(Profession p) => p == Profession.Guard || p == Profession.Archer || p == Profession.Knight;
 
@@ -83,6 +88,8 @@ namespace Hearth.Village
             Profession.Tanner => "Curtidor",
             Profession.Engineer => "Engenheiro",
             Profession.Alchemist => "Alquimista",
+            Profession.FireMage => "Mago de Fogo",
+            Profession.Druid => "Druida",
             _ => "Trabalhador",
         };
 
@@ -154,6 +161,8 @@ namespace Hearth.Village
         /// <summary>Why a villager cannot take up a trade now (null when they can).</summary>
         public static string Requirement(Profession p, in Villager v, in TradeExperience kept)
         {
+            // H4-5: o Druida sai do rito no círculo de pedras, nunca da ficha.
+            if (p == Profession.Druid) return v.Profession == Profession.Druid ? null : $"só o espírito da floresta faz um Druida (Favor {ForestRules.DruidFrom} e o rito)";
             if (ExperienceIn(p, v, kept) > 0) return null; // done it before: they can go back to it
             int level = ParentLevel(p);
             if (level > 0)
@@ -207,9 +216,10 @@ namespace Hearth.Village
                 Profession.Tanner => Item.TanningKnife,
                 Profession.Engineer => Item.EngineerSquare,
                 Profession.Alchemist => Item.Mortar,
+                Profession.Druid => Item.DruidStaff,
                 _ => default,
             };
-            return p != Profession.Worker && Selectable(p);
+            return p != Profession.Worker && p != Profession.Druid && Selectable(p);
         }
 
         public static UnityEngine.Color32 Shirt(Profession p) => p switch
@@ -232,6 +242,8 @@ namespace Hearth.Village
             Profession.Tanner => new UnityEngine.Color32(122, 86, 56, 255),
             Profession.Engineer => new UnityEngine.Color32(112, 100, 90, 255),
             Profession.Alchemist => new UnityEngine.Color32(92, 120, 150, 255),
+            Profession.FireMage => new UnityEngine.Color32(176, 64, 40, 255),
+            Profession.Druid => new UnityEngine.Color32(84, 120, 80, 255),
             _ => new UnityEngine.Color32(176, 150, 112, 255),
         };
 

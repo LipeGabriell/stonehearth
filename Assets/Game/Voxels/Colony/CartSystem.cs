@@ -119,7 +119,7 @@ namespace Hearth.Village
                 if (day <= c.OxDay) continue;
                 c.OxDay = day;
                 TravelSystem travel = World.GetExistingSystemManaged<TravelSystem>();
-                bool grass = travel != null && travel.BlockAt(c.Cell - new int3(0, 1, 0)) is BlockIds.Grass or BlockIds.GrassDark or BlockIds.ColdGrass;
+                bool grass = travel != null && travel.BlockAt(c.Cell - new int3(0, 1, 0)) is BlockIds.Grass or BlockIds.GrassDark or BlockIds.ColdGrass or BlockIds.Moss;
                 if (grass || Carts.Take(em, cart, Item.Grain, HerdRules.OxRoadGrain) == HerdRules.OxRoadGrain) c.OxHungry = 0f;
                 else c.OxHungry += 1f;
                 em.SetComponentData(cart, c);

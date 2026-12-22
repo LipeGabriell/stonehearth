@@ -124,7 +124,7 @@ namespace Hearth.Voxels
         {
             if (!reader.IsLoaded(cell)) return false;
             ushort ground = reader.Block(cell - new int3(0, 1, 0));
-            return (ground == BlockIds.Grass || ground == BlockIds.GrassDark || ground == BlockIds.ColdGrass)
+            return (ground == BlockIds.Grass || ground == BlockIds.GrassDark || ground == BlockIds.ColdGrass || ground == BlockIds.Moss)
                 && reader.Block(cell) == BlockIds.Air;
         }
     }

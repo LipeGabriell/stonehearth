@@ -95,6 +95,8 @@ namespace Hearth.Village
                 BedRest(v);
                 return;
             }
+            // H4-3: a 0 de Calor, larga tudo e vai ao fogo ou ao teto.
+            if (TryWarmUp(v, urgent: true)) return;
             if (hungry)
             {
                 if (TryEat(v)) { SetNoFood(v, false); return; }
@@ -102,10 +104,14 @@ namespace Hearth.Village
             else SetNoFood(v, false);
             // A friend fallen in sight: helped up before anything else, unless fighting (H3-4).
             if (TryHelpUpFriend(v)) return;
+            // H4-5: perdido na floresta, o Druida, falar com o espírito, plantar a muda ancestral.
+            if (_anyForestCare && ForestDecide(v, villager)) return;
             // H4-2: a dose que leva, abaixo de 30%; a ordem direta; o que os lutadores pegam no aviso.
             if (TryDrinkCarried(v) || TryOrderedPotion(v)) return;
             // H2-6: a milícia convocada vai pegar a arma; dispensada, devolve.
             if (TryMilitiaDuty(v)) return;
+            if (TryOffering(v)) return; // H4-3: a ordem "Deixar oferenda" ao troll
+            if (TryVolcanoOrder(v)) return; // H4-6: roubar o tesouro, amarrar a oferenda, o rito, um poder do Mago
             bool fighter = Professions.Fights(villager.Profession) || Militia.Fights(em, v);
             if (fighter && TryArmPotions(v, villager)) return;
             // A raid: fighters defend; with the alert on, everyone else goes under a roof.
@@ -113,10 +119,13 @@ namespace Hearth.Village
             if (TryMilitiaHold(v)) return; // armada e sem inimigo: no ponto de reunião até a dispensa
             // Whoever is on an engine's crew goes to it, fighter or not.
             if (TryManEngine(v, villager)) return;
+            if (sleepy && TryMoonTea(v)) return; // H4-5: o chá da lua antes de dormir
             if (sleepy && TrySleep(v)) return;
             if (TryShelter(v)) return;
             // H3-1: o prefeito da cidade vai despachar na hora.
             if (TryDispatch(v)) return;
+            // H4-3: com frio e sentindo frio, aquecer-se antes do trabalho.
+            if (TryWarmUp(v, urgent: false)) return;
             // H3-3: o governante proclama, os adultos vão à assembleia, a Fortaleza treina.
             if (TryGovern(v) || TryDrill(v)) return;
             // H1-4: the banner out of its place: whoever carries it takes it home; lying here, someone fetches it.
@@ -162,6 +171,8 @@ namespace Hearth.Village
             if (TryTakeProfession(v)) return;
             if (TryUpgradeTool(v, carried, mayMine, mayChop)) return;
             if (TryTakeLantern(v)) return;
+            if (carried.Count == 0 && TryDressForHeat(v)) return; // H4-6: o traje de salamandra, a quem está no quente
+            if (carried.Count == 0 && TryDress(v)) return; // H4-3: o casaco ou o colete, a quem sente frio
             // H4-1: a vela acabou no escuro: primeiro ao claro; quem entrou sem vela vai buscar uma.
             if (TryLeaveDark(v)) return;
             if (carried.Count == 0 && TryTakeCandle(v)) return;
@@ -173,6 +184,7 @@ namespace Hearth.Village
                 if ((mayBuild || (_workParty && !fighter)) && material && TryBuild(v)) return;
                 if (TryStore(v)) return;
             }
+            if (TryForestWork(v, villager)) return; // H4-5: seiva e flor-da-lua
             if (mayTrade && villager.Profession == Profession.Trapper && TryHunt(v)) return;
             // H3-3 · Mutirão: todo adulto que não luta ajuda nas obras; as oficinas param.
             if (_workParty && !fighter && (TryBuildObject(v) || TryBuild(v))) return;
@@ -197,6 +209,7 @@ namespace Hearth.Village
             if (mayHaul && TryStockRack(v)) return; // H2-6: lanças e fundas aos suportes
             if (mayHaul && TryHaul(v)) return;
             if (mayHaul && TryRestock(v)) return;
+            if (mayHaul && TryFillIceBox(v)) return; // H4-3
             if (TryTendStall(v)) return;
             if (TryGetDown(v)) return;
             if (TryDrill(v, villager)) return;
@@ -343,7 +356,8 @@ namespace Hearth.Village
             if (task.Step < 2)
             {
                 if (!Fetch(v, ref task, Item.Meat, 1)) return;
-                Next(v, ref task, 2, math.clamp(6f - who.Stats.Compassion * 0.05f, 2f, 6f));
+                // H4-5: um lobo que o Druida acalmou se doma na hora.
+                Next(v, ref task, 2, Druids.Calmed(a, _now) ? 0f : math.clamp(6f - who.Stats.Compassion * 0.05f, 2f, 6f));
                 return;
             }
             var food = Carried(v);
@@ -1204,6 +1218,7 @@ namespace Hearth.Village
             if (c.Item != Item.Sapling || c.Count <= 0) { Next(v, ref task, 0); return; }
             SetCarried(v, c.Item, c.Count - 1);
             Saplings.Plant(em, _colony, task.Target);
+            AncientForests.Planted(em, task.Target, _time.Day); // H4-5: +1 dentro da floresta, até +3 por dia
             DynamicBuffer<TreePlantOrder> orders = em.GetBuffer<TreePlantOrder>(_colony);
             for (int i = orders.Length - 1; i >= 0; i--)
                 if (orders[i].Spot.Equals(task.Target)) orders.RemoveAt(i);
@@ -1305,6 +1320,11 @@ namespace Hearth.Village
                 var a = em.GetComponentData<WildAnimal>(animal);
                 if (!a.Prey && !a.Tamed && !a.Taming && a.Health > 0 && Near(a.Position, 6)) _localEnemies.Add(animal);
             }
+            // H4-3: o troll que ataca e os elementais de gelo, como os bichos: por quem está perto.
+            using (var massif = em.CreateEntityQuery(ComponentType.ReadOnly<MassifCreature>()))
+            using (var creatures = massif.ToEntityArray(Allocator.Temp))
+                foreach (var c in creatures)
+                    if (EnemyPosition(c, out float3 where) && Near(where, ProtectRadius)) _localEnemies.Add(c);
             foreach (var person in people)
             {
                 var who = em.GetComponentData<Villager>(person);
@@ -1346,6 +1366,13 @@ namespace Hearth.Village
                 var r = em.GetComponentData<Raider>(e);
                 position = r.Position;
                 return r.Health > 0;
+            }
+            if (em.HasComponent<MassifCreature>(e))
+            {
+                // H4-3: o troll (quando ataca) e os elementais de gelo.
+                MassifCreature c = em.GetComponentData<MassifCreature>(e);
+                position = c.Position;
+                return c.Health > 0 && (c.Kind == MassifCreatureKind.IceElemental || c.Target != 0);
             }
             if (!em.HasComponent<WildAnimal>(e)) return false;
             var a = em.GetComponentData<WildAnimal>(e);
@@ -1517,8 +1544,14 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
-            Item want = !gear.Helmet && Available(v, Item.Helmet, 1) ? Item.Helmet : !gear.Vest && Available(v, Item.Vest, 1) ? Item.Vest : default;
-            if (want != Item.Helmet && want != Item.Vest) return false;
+            // H4-3: quem veste o casaco não põe o colete por cima.
+            Item want = !gear.Helmet && Available(v, Item.Helmet, 1) ? Item.Helmet : !gear.Vest && !gear.Coat && !gear.Suit && !gear.Scales && Available(v, Item.Vest, 1) ? Item.Vest : default;
+            // H4-6: a armadura de escamas, a quem luta.
+            if (want == default && !gear.Scales && Professions.Fights(em.GetComponentData<Villager>(v).Profession) && Available(v, Item.ScaleArmor, 1)) want = Item.ScaleArmor;
+            // H4-5: o arqueiro sem besta pega o arco longo.
+            Villager archer = em.GetComponentData<Villager>(v);
+            if (want == default && archer.Profession == Profession.Archer && !archer.IronSword && !gear.Longbow && Available(v, Item.Longbow, 1)) want = Item.Longbow;
+            if (want != Item.Helmet && want != Item.Vest && want != Item.ScaleArmor && want != Item.Longbow) return false;
             Begin(v, new VillagerTask { Kind = TaskKind.Equip, Item = want, Count = 1 }, "vestindo " + ItemCatalog.Name(want).ToLowerInvariant());
             return true;
         }
@@ -1530,7 +1563,29 @@ namespace Hearth.Village
             Carrying c = Carried(v);
             if (c.Item == task.Item && c.Count > 0) SetCarried(v, c.Item, c.Count - 1);
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
-            if (task.Item == Item.Helmet) gear.Helmet = true; else gear.Vest = true;
+            if (task.Item == Item.Helmet) gear.Helmet = true;
+            else if (task.Item == Item.SalamanderSuit) PutOnSuit(v, ref gear); // H4-6
+            else if (task.Item == Item.ScaleArmor)
+            {
+                // H4-6: a armadura de escamas no lugar do colete (que volta ao estoque).
+                if (gear.Vest) StockpileOps.Drop(em, Item.Vest, 1, em.GetComponentData<VillagerBody>(v).Feet);
+                gear.Vest = false;
+                gear.Scales = true;
+            }
+            else if (task.Item == Item.FurCoat)
+            {
+                // H4-3: o casaco no lugar do colete (que volta ao estoque): perde a armadura do colete.
+                if (gear.Vest)
+                {
+                    StockpileOps.Drop(em, Item.Vest, 1, em.GetComponentData<VillagerBody>(v).Feet);
+                    if (Professions.Fights(em.GetComponentData<Villager>(v).Profession))
+                        ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} trocou o colete pelo casaco de pele: sem a armadura do colete (defesa −0,75).", MessageKind.Villager, null, v);
+                }
+                gear.Coat = true;
+                gear.Vest = false;
+            }
+            else if (task.Item == Item.Longbow) gear.Longbow = true; // H4-5
+            else if (!gear.Coat && !gear.Suit && !gear.Scales) gear.Vest = true;
             if (em.HasComponent<Equipment>(v)) em.SetComponentData(v, gear); else em.AddComponentData(v, gear);
             Finish(v);
         }
@@ -1692,6 +1747,13 @@ namespace Hearth.Village
                 case TaskKind.Leisure: DoLeisure(v, task); break;
                 case TaskKind.Train: DoTrain(v, task); break;
                 case TaskKind.Shelter: DoShelter(v, task); break;
+                case TaskKind.WarmUp: DoWarmUp(v, task); break;
+                case TaskKind.FillIceBox: DoFillIceBox(v, task); break;
+                case TaskKind.Offering: DoOffering(v, task); break;
+                case TaskKind.StealTreasure: DoSteal(v, task); break; // H4-6
+                case TaskKind.TieOffering: DoTieOffering(v, task); break;
+                case TaskKind.Rite: DoRite(v, task); break;
+                case TaskKind.MagePower: DoMagePower(v, task); break;
                 case TaskKind.PlantTree: DoPlantTree(v, task); break;
                 case TaskKind.WaterField: WaterField(v,task); break;
                 case TaskKind.Fish: DoFish(v, task); break;
@@ -1702,6 +1764,12 @@ namespace Hearth.Village
                 case TaskKind.Fertilize: DoFertilize(v, task); break;
                 case TaskKind.Militia: DoMilitia(v, task); break;
                 case TaskKind.Dispatch: DoDispatch(v, task); break;
+                case TaskKind.TalkToSpirit: DoTalkToSpirit(v, task); break;
+                case TaskKind.TapSap: DoTapSap(v, task); break;
+                case TaskKind.PickMoonflower: DoPickMoonflower(v, task); break;
+                case TaskKind.DruidPower: DoDruidPower(v, task); break;
+                case TaskKind.PlantAncient: DoPlantAncient(v, task); break;
+                case TaskKind.LeaveForest: DoLeaveForest(v, task); break;
                 case TaskKind.Govern: DoGovern(v, task); break;
                 case TaskKind.TreatPatient: DoTreatPatient(v, task); break;
                 case TaskKind.TreatPen: DoTreatPen(v, task); break;
@@ -2409,6 +2477,12 @@ namespace Hearth.Village
                 NoticeFavourite(v, room);
             }
             em.SetComponentData(v, new MealBuff()); // a dish's lift lasts until they wake
+            if (Alchemy.Active(em, v, Potion.MoonTea))
+            {
+                // H4-5: o chá da lua vale até acordar.
+                em.RemoveComponent<PotionEffect>(v);
+                Thoughts.Add(em, v, ThoughtKind.DreamtWell, _now);
+            }
             body.Sleeping = false;
             body.Position = VillagerBody.Centre(body.Feet);
             em.SetComponentData(v, body);
@@ -2471,6 +2545,7 @@ namespace Hearth.Village
             }
             string cannot = Professions.Requirement(request.Wanted, villager,
                 em.HasComponent<TradeExperience>(v) ? em.GetComponentData<TradeExperience>(v) : default);
+            if (villager.Profession == Profession.Druid) cannot = "o Druida não deixa de ser Druida"; // H4-5
             if (cannot == null && !Deeds.Known(em, request.Wanted)) cannot = "esse ofício ainda não foi descoberto";
             if (cannot != null)
             {
@@ -3671,6 +3746,9 @@ namespace Hearth.Village
                     BuildCredit.Save(em, dug);
                 }
                 if (drop.HasValue && count > 0) StockpileOps.Drop(em, drop.Value, count, em.GetComponentData<VillagerBody>(v).Feet);
+                LakeIce.NoteCut(em, ref _w, task.Target, before); // H4-3: o gelo de lago se refaz no inverno
+                if (before == BlockIds.IgneousCrystal) Dragon.CrystalMined(em); // H4-6: Ira +10
+                if (before == BlockIds.Sulfur) VolcanoLife.SulfurTaken(em, task.Target, _now); // H4-6: renasce em 6 dias
                 Deeds.Add(em, v, DeedKind.Mined);
                 GainExperience(v);
             }
@@ -3687,6 +3765,11 @@ namespace Hearth.Village
             BlockIds.LooseStone => BuildCredit.LoosePerStone,
             BlockIds.Clay => 1,
             BlockIds.Crystal => 1,
+            BlockIds.Ice or BlockIds.GlacialCrystal => 1, // H4-3: um bloco, um item
+            // H4-6: basalto como rocha; obsidiana, cristal ígneo e enxofre um a um; ferro negro como minério; cinza por bloco.
+            BlockIds.Basalt or BlockIds.Crust => BuildCredit.RockPerStone,
+            BlockIds.Obsidian or BlockIds.IgneousCrystal or BlockIds.Sulfur or BlockIds.Ash => 1,
+            BlockIds.BlackIron => 4,
             _ => BlockIds.IsOre(block) ? 4 : BuildCredit.BlocksPerResource,
         };
 
@@ -3704,7 +3787,18 @@ namespace Hearth.Village
             // H4-1: um bloco de cristal dá um cristal; o tijolo antigo, pedra escura.
             BlockIds.Crystal => Item.Crystal,
             BlockIds.MossyBrick => Item.DarkStone,
+            BlockIds.Ice => Item.Ice,
+            BlockIds.GlacialCrystal => Item.GlacialCrystal,
+            // H4-6.
+            BlockIds.Basalt or BlockIds.Crust => Item.Stone,
+            BlockIds.Obsidian => Item.Obsidian,
+            BlockIds.BlackIron => Item.BlackIronOre,
+            BlockIds.IgneousCrystal => Item.IgneousCrystal,
+            BlockIds.Sulfur => Item.Sulfur,
+            BlockIds.Ash => Item.Ash,
             BlockIds.Log or BlockIds.Planks or BlockIds.RoofTiles or BlockIds.DarkWood => Item.Log,
+            BlockIds.AncientPlanks => Item.AncientLog, // H4-5: o bloco construído volta a ser tora ancestral
+            BlockIds.RuneStone => Item.Stone,
             _ => null,
         };
 
@@ -3844,7 +3938,8 @@ namespace Hearth.Village
                 HarvestOrder o = orders[i];
                 if (o.Kind != kind) continue;
                 ushort block = _w.Block(o.Voxel);
-                bool present = kind == HarvestKind.Bush ? block == BlockIds.BerryBush || block == BlockIds.Mushroom || block == BlockIds.GlowMushroom : block == BlockIds.Log;
+                bool present = kind == HarvestKind.Bush ? block == BlockIds.BerryBush || block == BlockIds.Mushroom || block == BlockIds.GlowMushroom || block == BlockIds.Snowflower
+                    : block == BlockIds.Log || (kind == HarvestKind.Tree && block == BlockIds.AncientWood); // H4-5: a árvore ancestral
                 if (present && kind == HarvestKind.Fruit) present = HasRipeFruit(o.Voxel);
                 if (!present && _w.IsLoaded(o.Voxel))
                 {
@@ -3873,7 +3968,9 @@ namespace Hearth.Village
             if (task.Step == 0)
             {
                 if (!WalkToWork(v, task.Target)) { Fail(v, task.Target, "sem caminho até a árvore"); return; }
-                Next(v, ref task, 1, task.Kind == TaskKind.Chop ? 6f : 2f);
+                // H4-5: a árvore ancestral leva 10 vezes o tempo de uma comum.
+                bool ancient = task.Kind == TaskKind.Chop && _w.Block(task.Target) == BlockIds.AncientWood;
+                Next(v, ref task, 1, task.Kind == TaskKind.Chop ? 6f * (ancient ? ForestRules.FellTimes : 1f) : 2f);
                 return;
             }
             if (!Work(v, ref task, task.Target)) return;
@@ -3896,6 +3993,12 @@ namespace Hearth.Village
                     edits.Add(new VoxelEditRequest { Voxel = task.Target, Block = BlockIds.Air });
                     StockpileOps.Drop(em, Item.Mushroom, 1, feet);
                 }
+                else if (_w.Block(task.Target) == BlockIds.Snowflower)
+                {
+                    // H4-3: a flor-da-neve, ingrediente do elixir de calor.
+                    edits.Add(new VoxelEditRequest { Voxel = task.Target, Block = BlockIds.Air });
+                    StockpileOps.Drop(em, Item.Snowflower, 1, feet);
+                }
                 else if (_w.Block(task.Target) == BlockIds.GlowMushroom)
                 {
                     // H4-1: colhido como o comum; não é comida, é ingrediente.
@@ -3908,10 +4011,26 @@ namespace Hearth.Village
                     if (picked > 0) StockpileOps.Drop(em, fruit, picked, feet);
                 }
             }
+            else if (_w.Block(task.Target) == BlockIds.AncientWood)
+            {
+                // H4-5: árvore ancestral (ou a muda ancestral crescida): toras ancestrais e Favor.
+                int ancientLogs = FellAncient(task.Target, edits);
+                if (ancientLogs > 0) StockpileOps.Drop(em, Item.AncientLog, ancientLogs, feet);
+                Deeds.Add(em, v, DeedKind.Felled);
+                GainExperience(v);
+            }
             else
             {
                 int logs = Fell(task.Target, edits);
                 StockpileOps.Drop(em, Item.Log, math.max(1, logs), feet);
+                // H4-5: dentro da floresta ancestral, −2, e o toco vira muda sozinho em 2 dias.
+                if (AncientForests.Exists(em) && AncientForests.Inside(em, task.Target))
+                {
+                    AncientForests.FelledCommon(em, task.Target);
+                    DynamicBuffer<ForestStump> stumps = em.HasBuffer<ForestStump>(_colony) ? em.GetBuffer<ForestStump>(_colony) : em.AddBuffer<ForestStump>(_colony);
+                    stumps.Add(new ForestStump { Foot = task.Target, At = _now + ForestRules.StumpDays * WorldTime.DayLength });
+                    edits = em.GetBuffer<VoxelEditRequest>(SystemAPI.GetSingletonEntity<VoxelWorldState>());
+                }
                 // Now and then a felled tree leaves a sapling to plant again.
                 if ((math.hash(task.Target) & 0xFFFF) < Saplings.SaplingChance * 0x10000)
                     StockpileOps.Drop(em, Item.Sapling, 1, feet);
@@ -3989,6 +4108,55 @@ namespace Hearth.Village
             return logs;
         }
 
+        /// <summary>H4-5: derruba a árvore ancestral (ou a muda ancestral) cujo pé é este voxel: todos os
+        /// blocos dela saem; de 40 a 80 toras pelo tamanho; −15 de Favor (ou −30 a muda crescida).</summary>
+        int FellAncient(int3 foot, DynamicBuffer<VoxelEditRequest> edits)
+        {
+            EntityManager em = EntityManager;
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            int sapling = AncientSaplings.At(em, foot);
+            if (sapling >= 0)
+            {
+                DynamicBuffer<AncientSapling> all = em.GetBuffer<AncientSapling>(_colony);
+                AncientSapling a = all[sapling];
+                all.RemoveAt(sapling);
+                var cells = new List<int3>();
+                var blocks = new List<ushort>();
+                AncientSaplings.Cells(a.Spot, math.max(0, a.Stage), cells, blocks);
+                for (int i = 0; i < cells.Count; i++)
+                    if (_w.Block(cells[i]) == blocks[i]) edits.Add(new VoxelEditRequest { Voxel = cells[i], Block = BlockIds.Air });
+                if (a.Stage >= AncientSaplings.Grown) AncientSaplings.Felled(em);
+                return a.Stage >= AncientSaplings.Grown ? ForestRules.SaplingLogs : 1;
+            }
+            int index = AncientGrove.TreeWithFoot(ctx.Map, foot);
+            if (index < 0) return 0;
+            AncientTree t = ctx.Map.AncientTrees[index];
+            AncientGrove.Bounds(t, out int3 lo, out int3 hi);
+            for (int z = lo.z; z <= hi.z; z++)
+            for (int x = lo.x; x <= hi.x; x++)
+            {
+                int ground = TerrainGenerator.Column(x, z, ctx).Surface;
+                for (int y = math.max(lo.y, ground + 1); y <= hi.y; y++)
+                {
+                    var p = new int3(x, y, z);
+                    ushort b = AncientGrove.BlockAt(t, p, ground);
+                    // O que não está carregado sai como edição guardada (a copa alta, longe do chão carregado).
+                    if (b != BlockIds.Air && (!_w.IsLoaded(p) || _w.Block(p) == b)) edits.Add(new VoxelEditRequest { Voxel = p, Block = BlockIds.Air });
+                }
+            }
+            AncientForests.FelledAncient(em, index);
+            return AncientLogs(t);
+        }
+
+        /// <summary>As toras de uma árvore ancestral, de 40 a 80 pelo tamanho (tronco e altura); a árvore-mãe dá o máximo.</summary>
+        public static int AncientLogs(in AncientTree t)
+        {
+            if (t.Mother) return ForestRules.AncientLogsMax;
+            float size = 0.5f * math.saturate((t.Trunk - AncientGroveRules.TrunkMin) / (float)(AncientGroveRules.TrunkMax - AncientGroveRules.TrunkMin))
+                       + 0.5f * math.saturate((t.Height - AncientGroveRules.HeightMin) / (float)(AncientGroveRules.HeightMax - AncientGroveRules.HeightMin));
+            return ForestRules.AncientLogsMin + (int)math.round(size * (ForestRules.AncientLogsMax - ForestRules.AncientLogsMin));
+        }
+
         void RemoveHarvestOrder(int3 voxel)
         {
             DynamicBuffer<HarvestOrder> orders = EntityManager.GetBuffer<HarvestOrder>(_colony);
@@ -4014,9 +4182,12 @@ namespace Hearth.Village
                 Edits = world.Deltas,
                 Map = SystemAPI.GetSingleton<WorldMapData>().Map,
                 WaterCells = GetBufferLookup<WaterCell>(true),
+                Shade = AncientSaplings.GrownSpots(EntityManager, Allocator.TempJob),
+                Fairies = AncientForests.Has(EntityManager) && AncientForests.Mood(EntityManager) >= ForestMood.Friendly,
             };
             if (_fields.CalculateEntityCount() < 8) grow.Run(_fields);
             else grow.ScheduleParallel(_fields, Dependency).Complete();
+            grow.Shade.Dispose();
         }
 
         bool TryFarm(Entity v)
@@ -4167,7 +4338,7 @@ namespace Hearth.Village
                 {
                     ushort ground = _w.Block(task.Target);
                     bool soil = ground == BlockIds.Grass || ground == BlockIds.GrassDark || ground == BlockIds.Dirt
-                                || ground == BlockIds.ColdGrass || ground == BlockIds.Farmland || ground == BlockIds.Sand || ground == BlockIds.SandDark;
+                                || ground == BlockIds.ColdGrass || ground == BlockIds.Moss || ground == BlockIds.Farmland || ground == BlockIds.Sand || ground == BlockIds.SandDark;
                     if (!soil) { Fail(v, task.Target, "chão que não dá para arar"); return; }
                     em.GetBuffer<VoxelEditRequest>(SystemAPI.GetSingletonEntity<VoxelWorldState>())
                         .Add(new VoxelEditRequest { Voxel = task.Target, Block = BlockIds.Farmland });
@@ -4521,6 +4692,7 @@ namespace Hearth.Village
                 if (em.GetComponentData<ProductionOrder>(job.Order).Paused) continue; // held by the player: keeps its place
                 Entity station = r.Forged ? ForgedAnvil(v) : Station(r.Station, v);
                 if (station == Entity.Null) continue; // paused: keeps its place in the queue
+                r = Heat.AtStation(em, station, r); // H4-6: junto à lava, sem combustível
                 if (r.Station == PartKind.AlchemyBench && !Alchemy.Roofed(em, ref _w, station)) continue; // H4-2: sem teto, para
                 if (!Available(v, r.In1, r.N1) || (r.N2 > 0 && !Available(v, r.In2, r.N2))) continue;
                 int flasks = Recipes.Flasks(r, em.GetComponentData<Villager>(v).Experience);
@@ -4539,7 +4711,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             if (!em.Exists(task.Entity)) { Fail(v, task.Target, "oficina sumiu"); return; }
-            RecipeDef r = Recipes.All[task.Index];
+            RecipeDef r = Heat.AtStation(em, task.Entity, Recipes.All[task.Index]); // H4-6: junto à lava, sem combustível
             CraftBag bag = em.GetComponentData<CraftBag>(v);
             switch (task.Step)
             {
@@ -4749,7 +4921,7 @@ namespace Hearth.Village
                     if (o.Automatic && o.Assigned == 0) em.DestroyEntity(e);
                     continue;
                 }
-                RecipeDef r = Recipes.All[o.Recipe];
+                RecipeDef r = Heat.AnyStation(em, Recipes.All[o.Recipe]); // H4-6: oficina junto à lava, sem combustível
                 // An order is a settlement's: its workers, stations and stock (BASE-3).
                 Entity place = OrderPlace(o);
                 ColonyStock stock = StockOf(place);

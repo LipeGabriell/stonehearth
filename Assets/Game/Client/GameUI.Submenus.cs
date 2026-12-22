@@ -63,7 +63,7 @@ namespace Hearth.Client
             4 => new[] { PartKind.Shrine },
             5 => new[] { PartKind.Statue, PartKind.Fountain },
             6 => new[] { PartKind.Bed, PartKind.Table, PartKind.SideTable, PartKind.Chair, PartKind.Chest, PartKind.Crate, PartKind.Strongbox, PartKind.MarketStall, PartKind.MayorDesk },
-            7 => new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner, PartKind.CrystalLamp, PartKind.Pedestal, PartKind.SilverBell },
+            7 => new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner, PartKind.CrystalLamp, PartKind.Pedestal, PartKind.SilverBell, PartKind.StandingStone },
             _ => new[] { PartKind.WaterWheel, PartKind.Windmill, PartKind.Windmill2, PartKind.Windmill3, PartKind.Windmill4, PartKind.Shaft, PartKind.VerticalShaft, PartKind.Gearbox, PartKind.HandCrank, PartKind.ChainSprocket },
         };
 
@@ -95,7 +95,7 @@ namespace Hearth.Client
             PartKind.Rug => "uiicons/folha",
             PartKind.FlowerPot => "itemicons/pot",
             PartKind.Lamp or PartKind.LampPost or PartKind.CrystalLamp => "uiicons/vela",
-            PartKind.Pedestal => "uiicons/bloco",
+            PartKind.Pedestal or PartKind.StandingStone => "uiicons/bloco",
             PartKind.SilverBell => "icons/award",
             PartKind.Vase => "itemicons/vase",
             PartKind.ClothBanner => "icons/flag",
@@ -144,6 +144,7 @@ namespace Hearth.Client
             PartKind.Pedestal => $"Com uma relíquia: +{CaveRules.PedestalRank} no rank da vila.",
             PartKind.SilverBell => "Sino do vigia.",
             PartKind.MayorDesk => "Uma por cidade, sob teto, fora de casa.",
+            PartKind.StandingStone => $"Com {ForestRules.GroveTrees} árvores vivas a {ForestRules.GroveReach:0} blocos, uma a muda ancestral crescida: o Vigor do Druida se refaz aqui.",
             PartKind.WaterWheel => "Gera energia quando água cai sobre a roda; deixe espaço livre para as pás girarem.",
             PartKind.Windmill or PartKind.Windmill2 or PartKind.Windmill3 or PartKind.Windmill4 => $"Gera energia com o vento. As pás ocupam {PartCatalog.SailRadiusOf(kind) * 2 + 1} × {PartCatalog.SailRadiusOf(kind) * 2 + 1} blocos ao girar.",
             PartKind.Shaft or PartKind.VerticalShaft => "Leva energia entre máquinas alinhadas.",

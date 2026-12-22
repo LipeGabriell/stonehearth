@@ -576,6 +576,19 @@ namespace Hearth.Client
             PartKind.WeaponRack => VoxArt.Has("furniture/weaponrack") ? "furniture/weaponrack" : "furniture/dummy",
             // H3-1, provisório até a arte própria (mesa do prefeito): a mesa comum.
             PartKind.MayorDesk => VoxArt.Has("furniture/mayordesk") ? "furniture/mayordesk" : "furniture/table",
+            // H4-3, provisórios até a arte própria: a tenda usa o estandarte de tecido, a caixa de
+            // gelo o caixote, a câmara fria o baú de pedra, o tapete de pele o tapete.
+            PartKind.Tent => VoxArt.Has("furniture/tent") ? "furniture/tent" : "furniture/clothbanner",
+            PartKind.IceBox => VoxArt.Has("furniture/icebox") ? "furniture/icebox" : "furniture/crate",
+            PartKind.ColdChamber => VoxArt.Has("furniture/coldchamber") ? "furniture/coldchamber" : "furniture/chest_stone",
+            PartKind.FurRug => VoxArt.Has("furniture/furrug") ? "furniture/furrug" : "furniture/rug",
+            // H4-6, provisórios até a arte própria: o poste de oferenda usa o boneco de treino, o
+            // altar ígneo o baú de pedra, o crânio do dragão o pedestal (ou o baú de pedra).
+            PartKind.OfferingPost => VoxArt.Has("furniture/offeringpost") ? "furniture/offeringpost" : "furniture/dummy",
+            PartKind.IgneousAltar => VoxArt.Has("furniture/igneousaltar") ? "furniture/igneousaltar" : "furniture/chest_stone",
+            PartKind.DragonSkull => VoxArt.Has("furniture/dragonskull") ? "furniture/dragonskull" : VoxArt.Has("furniture/pedestal") ? "furniture/pedestal" : "furniture/chest_stone",
+            // H4-5, provisório até a arte própria: a pedra de pé usa o pedestal (ou o baú de pedra).
+            PartKind.StandingStone => VoxArt.Has("furniture/standingstone") ? "furniture/standingstone" : VoxArt.Has("furniture/pedestal") ? "furniture/pedestal" : "furniture/chest_stone",
             _ => null,
         };
 

@@ -73,6 +73,16 @@ namespace Hearth.Client
             if (em.HasComponent<Illness>(v)) Add(SheetIllness(em, v, em.GetComponentData<Illness>(v)));
             VisualElement potions = SheetPotions(em, v);
             if (potions != null) Add(potions);
+            VisualElement warmth = SheetWarmth(em, v); // H4-3
+            if (warmth != null) Add(warmth);
+            VisualElement offering = SheetOffering(em, v); // H4-3
+            if (offering != null) Add(offering);
+            VisualElement volcano = SheetVolcano(em, v); // H4-6
+            if (volcano != null) Add(volcano);
+            VisualElement forest = SheetForest(em, v); // H4-5 (provisório até o mockup)
+            if (forest != null) Add(forest);
+            VisualElement druid = SheetDruid(em, v);
+            if (druid != null) Add(druid);
 
             var columns = Cozy.Row(0);
             columns.style.alignItems = Align.FlexStart;

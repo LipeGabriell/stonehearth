@@ -120,6 +120,22 @@ namespace Hearth.Voxels.Mechanics
         WeaponRack,
         /// <summary>H3-1: a mesa do prefeito (dois de comprido): a sede da cidade, uma por assentamento.</summary>
         MayorDesk,
+        /// <summary>H4-3: a tenda armada (o mastro no meio); cobre 3 × 3 como teto e, com lenha, aquece.</summary>
+        Tent,
+        /// <summary>H4-3: a caixa de gelo (um bloco); com gelo dentro, a comida a até 3 blocos não estraga.</summary>
+        IceBox,
+        /// <summary>H4-3: a câmara fria (2 × 2); a comida a até 5 blocos não estraga, sem gastar nada.</summary>
+        ColdChamber,
+        /// <summary>H4-3: o tapete de pele de urso-gigante (pisa-se nele).</summary>
+        FurRug,
+        /// <summary>H4-6: o poste de oferenda (um bloco, dois de altura): um animal amarrado nele, o dragão o leva.</summary>
+        OfferingPost,
+        /// <summary>H4-6: o altar ígneo (3 × 3), só a até 2 blocos de lava: o rito do Mago de Fogo.</summary>
+        IgneousAltar,
+        /// <summary>H4-6: o crânio do dragão num pedestal (2 × 2): peça de monumento.</summary>
+        DragonSkull,
+        /// <summary>H4-5: a pedra de pé (o bosque do druida, com 6 árvores vivas a 10 blocos, uma a muda ancestral crescida).</summary>
+        StandingStone,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -292,6 +308,14 @@ namespace Hearth.Voxels.Mechanics
             PartKind.AlchemyBench => "bancada de alquimia",
             PartKind.WeaponRack => "suporte de armas",
             PartKind.MayorDesk => "mesa do prefeito",
+            PartKind.Tent => "tenda",
+            PartKind.IceBox => "caixa de gelo",
+            PartKind.ColdChamber => "câmara fria",
+            PartKind.FurRug => "tapete de pele",
+            PartKind.OfferingPost => "poste de oferenda",
+            PartKind.IgneousAltar => "altar ígneo",
+            PartKind.DragonSkull => "crânio do dragão",
+            PartKind.StandingStone => "pedra de pé",
             _ => "cadeira",
         };
 
@@ -402,11 +426,33 @@ namespace Hearth.Voxels.Mechanics
                 case PartKind.CrystalLamp: // o poste e o cristal no alto
                 case PartKind.SilverBell: // a armação e o sino
                 case PartKind.WeaponRack: // H2-6: o cavalete e as armas em pé
+                case PartKind.OfferingPost: // H4-6: o poste e a corda
                     cells.Add(int3.zero);
                     cells.Add(new int3(0, 1, 0));
                     break;
                 case PartKind.Trap: // flush with the ground
                     cells.Add(int3.zero);
+                    break;
+                case PartKind.ColdChamber: // H4-3: dois por dois, dois de altura: a câmara de pedra
+                    for (int y = 0; y <= 1; y++)
+                    for (int z = 0; z <= 1; z++)
+                    for (int x = 0; x <= 1; x++)
+                        cells.Add(new int3(x, y, z));
+                    break;
+                case PartKind.IgneousAltar: // H4-6: três por três, um de altura
+                    for (int z = 0; z <= 2; z++)
+                    for (int x = 0; x <= 2; x++)
+                        cells.Add(new int3(x, 0, z));
+                    break;
+                case PartKind.DragonSkull: // H4-6: dois por dois, dois de altura: o pedestal e o crânio
+                    for (int y = 0; y <= 1; y++)
+                    for (int z = 0; z <= 1; z++)
+                    for (int x = 0; x <= 1; x++)
+                        cells.Add(new int3(x, y, z));
+                    break;
+                case PartKind.Tent: // H4-3: o mastro do meio (a lona cobre 3 × 3 em volta, sem ocupar)
+                    cells.Add(int3.zero);
+                    cells.Add(new int3(0, 1, 0));
                     break;
                 case PartKind.Smelter: // two by two, three tall: the furnace and its chimney
                 case PartKind.Oven: // two by two, nearly three tall: its base, ledge and great block of stone
@@ -522,7 +568,7 @@ namespace Hearth.Voxels.Mechanics
 
         /// <summary>Parts villagers walk through although they hold their cells (nothing else can
         /// be put there).</summary>
-        public static bool Passable(PartKind kind) => kind == PartKind.Door || kind == PartKind.Rug || kind == PartKind.Gate || kind == PartKind.Trap;
+        public static bool Passable(PartKind kind) => kind == PartKind.Door || kind == PartKind.Rug || kind == PartKind.Gate || kind == PartKind.Trap || kind == PartKind.FurRug;
 
         /// <summary>Parts the village walks through and raiders do not, until they force them.</summary>
         public static bool Bars(PartKind kind) => kind == PartKind.Door || kind == PartKind.Gate;
@@ -531,7 +577,8 @@ namespace Hearth.Voxels.Mechanics
         public static float ForceSeconds(PartKind kind) => kind == PartKind.Gate ? 20f : 12f;
 
         /// <summary>The same for a piece of a given design: a reinforced door holds twice as long.</summary>
-        public static float ForceSeconds(PartKind kind, byte style) => ForceSeconds(kind) * (PartStyles.Reinforced(kind, style) ? 2f : 1f);
+        public static float ForceSeconds(PartKind kind, byte style) => ForceSeconds(kind) * (PartStyles.Reinforced(kind, style) ? 2f : 1f)
+            * (PartStyles.IsAncient(kind, style) ? 2f : 1f); // H4-5: a madeira ancestral, acumulando com a reforçada
 
         /// <summary>Beauty of a piece of a given design: a rough one half, a fine one double.</summary>
         public static float Beauty(PartKind kind, byte style) =>
@@ -543,14 +590,18 @@ namespace Hearth.Voxels.Mechanics
             PartKind.Bed or PartKind.Table or PartKind.SideTable or PartKind.Window => 1f,
             PartKind.Chair or PartKind.Chest or PartKind.MarketStall => 0.5f,
             PartKind.Rug or PartKind.FlowerPot or PartKind.Lamp => 1.5f,
+            // H4-3: o tapete de pele vale um móvel fino (o tapete comum, em dobro).
+            PartKind.FurRug => 3f,
             PartKind.LampPost => 0.5f,
             PartKind.CrystalLamp => 1f,
             PartKind.Pedestal => 1f,
+            PartKind.StandingStone => 1f,
             PartKind.VillageHearth or PartKind.Shrine or PartKind.TrophyStand => 2f,
             PartKind.Fountain => 3f,
             PartKind.Vase => 2f,
             PartKind.ClothBanner => 1.5f,
             PartKind.Statue => 4f,
+            PartKind.DragonSkull => 4f,
             _ => 0f,
         };
 
@@ -563,14 +614,14 @@ namespace Hearth.Voxels.Mechanics
         };
 
         /// <summary>The square's monuments: they count for the town's score and cheer passers-by.</summary>
-        public static bool IsMonument(PartKind kind) => kind == PartKind.Statue || kind == PartKind.Fountain;
+        public static bool IsMonument(PartKind kind) => kind == PartKind.Statue || kind == PartKind.Fountain || kind == PartKind.DragonSkull;
 
         /// <summary>The cells of a passable part villagers walk through: a door's middle column
         /// (through its doorway and the rows inside), so they pass clear of its open leaves and of
         /// the wall beside it.</summary>
         public static void PassableCells(PartKind kind, int3 anchor, byte orientation, NativeList<int3> cells)
         {
-            if (kind == PartKind.Rug || kind == PartKind.Gate || kind == PartKind.Trap) { cells.Add(anchor); return; }
+            if (kind == PartKind.Rug || kind == PartKind.FurRug || kind == PartKind.Gate || kind == PartKind.Trap) { cells.Add(anchor); return; }
             if (kind != PartKind.Door) return;
             for (int y = 0; y <= 3; y++)
             for (int z = -2; z <= 0; z++)
@@ -635,7 +686,11 @@ namespace Hearth.Voxels.Mechanics
         public static bool HasTiers(PartKind kind) => kind is PartKind.Bed or PartKind.Table or PartKind.SideTable or PartKind.Chair;
         public static byte Tier(PartKind kind, byte style) => HasTiers(kind) && style <= Fine ? style : Common;
         public static int Surround(byte style) => math.min(style & 7, Surrounds - 1);
-        public static int Leaf(byte style) => math.min(style >> 3, Leaves - 1);
+        public static int Leaf(byte style) => math.min((style >> 3) & 7, Leaves - 1);
+        /// <summary>H4-5: porta ou portão de madeira ancestral (o bit alto do estilo).</summary>
+        public const byte AncientBit = 0x40;
+        public static byte Ancient(byte style) => (byte)(style | AncientBit);
+        public static bool IsAncient(PartKind kind, byte style) => (kind == PartKind.Door || kind == PartKind.Gate) && (style & AncientBit) != 0;
         public static byte Door(int surround, int leaf) => (byte)(surround | leaf << 3);
         public static bool Reinforced(PartKind kind, byte style) => kind == PartKind.Door && Leaf(style) == ReinforcedLeaf;
     }

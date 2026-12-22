@@ -265,7 +265,7 @@ namespace Hearth.Village
 
         /// <summary>Terra, areia ou cascalho: o que a pá do condutor corta.</summary>
         public static bool Soft(ushort block) => block == BlockIds.Dirt || block == BlockIds.Grass || block == BlockIds.GrassDark
-            || block == BlockIds.ColdGrass || block == BlockIds.Sand || block == BlockIds.SandDark || block == BlockIds.Trail || block == BlockIds.Snow;
+            || block == BlockIds.ColdGrass || block == BlockIds.Moss || block == BlockIds.Sand || block == BlockIds.SandDark || block == BlockIds.Trail || block == BlockIds.Snow;
 
         public bool IsSolid(int3 at) => Solid(at, TerrainGenerator.Column(at.x, at.z, TerrainContext.For(Config.Seed, Map)));
 
