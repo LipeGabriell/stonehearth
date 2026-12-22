@@ -438,7 +438,7 @@ namespace Hearth.Village
             // A caravana vizinha (H2-3) é salva à parte, com seus personagens (Ambushes).
             var groups = new List<Entity>();
             // H3-2: os grupos da facção Vizinho (enviado, guardas aliados) também (DiplomacySave).
-            foreach (Entity g in all) if (!em.HasComponent<NeighbourCaravan>(g) && em.GetComponentData<TravelGroup>(g).Faction != TravelFaction.Neighbour) groups.Add(g);
+            foreach (Entity g in all) if (!em.HasComponent<NeighbourCaravan>(g) && !DiplomacySave.FolkGroup(em, g)) groups.Add(g);
             var index = new Dictionary<Entity, int>();
             for (int i = 0; i < groups.Count; i++) index[groups[i]] = i;
             foreach (Entity g in groups)

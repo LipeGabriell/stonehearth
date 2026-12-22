@@ -85,6 +85,15 @@ namespace Hearth.Village
         public List<MarkSave> allyCalls = new List<MarkSave>();
         public double nextFeud;
 
+        /// <summary>Um grupo da facção Vizinho com gente de fora (enviado, guardas aliados): salvo aqui, não pela viagem.</summary>
+        public static bool FolkGroup(EntityManager em, Entity g)
+        {
+            if (em.HasComponent<NeighbourCaravan>(g) || em.GetComponentData<TravelGroup>(g).Faction != TravelFaction.Neighbour) return false;
+            foreach (TravelMember m in em.GetBuffer<TravelMember>(g, true))
+                if (em.Exists(m.Member) && em.HasComponent<NeighbourFolk>(m.Member)) return true;
+            return false;
+        }
+
         static string NameOf(EntityManager em, Entity town) =>
             town != Entity.Null && em.Exists(town) && em.HasComponent<Town>(town) ? em.GetComponentData<Town>(town).Name.ToString() : null;
 
@@ -151,7 +160,7 @@ namespace Hearth.Village
                 foreach (Entity g in all)
                 {
                     TravelGroup t = em.GetComponentData<TravelGroup>(g);
-                    if (t.Faction != TravelFaction.Neighbour || em.HasComponent<NeighbourCaravan>(g)) continue;
+                    if (!FolkGroup(em, g)) continue;
                     var dto = new GroupSave { errand = (int)t.Errand, progress = t.Progress, homeward = t.Homeward, home = em.HasComponent<NeighbourHome>(g) };
                     if (em.HasComponent<EnvoyTrip>(g))
                     {
