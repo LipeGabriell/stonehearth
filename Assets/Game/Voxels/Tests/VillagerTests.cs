@@ -660,6 +660,34 @@ namespace Hearth.Voxels.Tests
             return n;
         }
 
+        /// <summary>X-006: os bichos da toca nascem diante da boca, fora do modelo dela; e de novo
+        /// fora quando o corpo é refeito (como depois de carregar um save, que não guarda os corpos).</summary>
+        [Test]
+        public void Predators_TheDensAnimals_AreBornOutsideItsModel_AlsoAfterALoad()
+        {
+            RaidWorld(new int3(17, Floor, 17));
+            Entity colony = Colony.Ensure(_em);
+            double now = At(1, 10f);
+            SetClock(now);
+            var den = new int3(40, Floor, 24);
+            int id = Lairs.Add(_em, colony, WildAnimalKind.Wolf, den, FaunaRules.PackStart, now);
+            var sim = _world.CreateSystemManaged<WildFaunaSystem>();
+            for (int round = 0; round < 2; round++)
+            {
+                sim.Update();
+                List<Entity> pack = Pack(id);
+                Assert.AreEqual(FaunaRules.PackStart, pack.Count, $"rodada {round}: a matilha ganha corpo na toca carregada");
+                int3 at = Den(id).At;
+                foreach (Entity wolf in pack)
+                {
+                    int3 cell = (int3)math.floor(_em.GetComponentData<WildAnimal>(wolf).Position);
+                    Assert.IsFalse(Lairs.InsideModel(at, cell), $"rodada {round}: o lobo em {cell} nasceu dentro da toca em {at}");
+                }
+                // Os corpos somem (o save não os guarda); a toca os conta e dá corpo de novo.
+                foreach (Entity wolf in pack) _em.DestroyEntity(wolf);
+            }
+        }
+
         [Test]
         public void Predators_APackKilledToTheLast_LeavesItsDenEmptyForTenDaysOrMore()
         {

@@ -642,13 +642,24 @@ namespace Hearth.Village
                 if (bodies >= lair.Count) continue;
                 bool place = false;
                 int3 from = default;
-                if (loaded && Nav.TryStandNear(ref world, lair.At.xz, lair.At.y, 8, out from)) place = true;
+                // X-006: na toca, nascem diante da boca (para o lado da vila), fora do modelo dela.
+                bool atDen = false;
+                if (loaded && Nav.TryStandNear(ref world, lair.At.xz + Lairs.MouthDirection(lair.At, banner.xz) * Lairs.MouthCells, lair.At.y, 8, out from)) place = atDen = true;
                 else if (lair.Raiding) place = EdgeToward(ref world, lair, out from);
                 if (!place) continue;
                 for (int n = bodies; n < lair.Count; n++)
                 {
-                    int2 offset = new int2(_random.NextInt(-2, 3), _random.NextInt(-2, 3));
-                    if (!Nav.TryStandNear(ref world, from.xz + offset, from.y, 3, out int3 spot)) spot = from;
+                    int3 spot = from;
+                    bool found = !atDen || !Lairs.InsideModel(lair.At, from);
+                    for (int tries = 0; tries < Lairs.SpawnTries; tries++)
+                    {
+                        int2 offset = new int2(_random.NextInt(-2, 3), _random.NextInt(-2, 3));
+                        if (!Nav.TryStandNear(ref world, from.xz + offset, from.y, 3, out int3 near) || (atDen && Lairs.InsideModel(lair.At, near))) continue;
+                        spot = near;
+                        found = true;
+                        break;
+                    }
+                    if (!found) break; // só lugar dentro da toca agora: tentam no próximo passo
                     Entity body = Spawn(em, Regions.Of(spot.xz), lair.Kind, VillagerBody.Centre(spot), lair.Variant);
                     WildAnimal a = em.GetComponentData<WildAnimal>(body);
                     a.Lair = lair.Id;

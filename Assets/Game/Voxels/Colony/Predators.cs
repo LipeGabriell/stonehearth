@@ -131,6 +131,29 @@ namespace Hearth.Village
 
     public static class Lairs
     {
+        /// <summary>X-006: até quantas células (na maior das duas direções) da célula da toca o modelo
+        /// dela chega: o de lobos e o de urso vão a 1,4 bloco do centro (frontier.py).</summary>
+        public const int ModelCells = 1;
+        /// <summary>X-006: a altura (células) acima e abaixo da toca em que o modelo conta.</summary>
+        public const int ModelHeight = 2;
+        /// <summary>X-006: a quantas células da toca, para o lado da vila (a boca), os bichos nascem.</summary>
+        public const int MouthCells = ModelCells + 2;
+        /// <summary>X-006: quantos lugares em volta da boca se tentam por bicho antes de desistir neste passo.</summary>
+        public const int SpawnTries = 6;
+
+        /// <summary>X-006: uma célula dentro do modelo da toca (ninguém nasce ali).</summary>
+        public static bool InsideModel(int3 den, int3 cell) =>
+            math.cmax(math.abs(cell.xz - den.xz)) <= ModelCells && math.abs(cell.y - den.y) <= ModelHeight;
+
+        /// <summary>X-006: o lado da boca: para onde o modelo se vira (o da vila, como em DenArt).</summary>
+        public static int2 MouthDirection(int3 den, float2 village) => OrcCamps.Facing(den, village) switch
+        {
+            1 => new int2(1, 0),
+            2 => new int2(0, -1),
+            3 => new int2(-1, 0),
+            _ => new int2(0, 1),
+        };
+
         public static DynamicBuffer<PredatorLair> Of(EntityManager em, Entity colony) =>
             em.HasBuffer<PredatorLair>(colony) ? em.GetBuffer<PredatorLair>(colony) : em.AddBuffer<PredatorLair>(colony);
 
