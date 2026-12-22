@@ -32,6 +32,8 @@ namespace Hearth.Client
             public Entity Group;
             /// <summary>Reabre a tela que pediu o caminho.</summary>
             public System.Action After;
+            /// <summary>A janela que estava aberta quando a ficha abriu, para voltar a ela.</summary>
+            public System.Action Back;
         }
 
         /// <summary>Os caminhos concluídos para as ordens ainda não dadas, por chave ("ataque", "ajuda"...).</summary>
@@ -88,10 +90,13 @@ namespace Hearth.Client
 
         void OpenWay(WayOrder order)
         {
+            string kind = _windowKind, tab = _windowTab;
+            bool window = WindowOpen;
             CloseSubmenu();
-            if (WindowOpen) CloseWindow();
-            if (_way != null) { _way.After = null; EndWay(false); } // outra ficha aberta: fecha sem reabrir a tela dela
+            if (window) CloseWindow();
+            if (_way != null) { _way.After = _way.Back = null; EndWay(false); } // outra ficha aberta: fecha sem reabrir a tela dela
             _way = order;
+            order.Back = window ? () => OpenWindow(kind, tab) : (System.Action)null;
             _wayPoints.Clear();
             if (order.Line != Entity.Null) Routes.Kept(Em, order.Line, _wayPoints);
             else if (order.Group != Entity.Null && Em.Exists(order.Group) && Em.HasBuffer<TravelVia>(order.Group))
@@ -138,6 +143,7 @@ namespace Hearth.Client
             _wayLayer?.RemoveFromHierarchy();
             _wayLayer = null;
             if (ToolController.Instance != null && ToolController.Instance.Current == Tool.TravelRoute) PickTool(Tool.Select);
+            order.Back?.Invoke();
             order.After?.Invoke();
         }
 
@@ -518,6 +524,7 @@ namespace Hearth.Client
                     int3 at = s.Nearest;
                     card.Add(Cozy.Btn("Construir", () =>
                     {
+                        _way.After = _way.Back = null; // vai ao lugar da obra, sem reabrir a tela
                         EndWay(true);
                         Rig?.JumpTo(new Vector3(at.x + 0.5f, at.y, at.z + 0.5f));
                         PickTool(bridge ? Tool.Bridge : Tool.Ramp);
@@ -572,7 +579,13 @@ namespace Hearth.Client
         void UpdateWay()
         {
             if (_wayLayer == null || _way == null) return;
-            if (ToolController.Instance == null || ToolController.Instance.Current != Tool.TravelRoute || WindowOpen) { EndWay(false); return; }
+            if (ToolController.Instance == null || ToolController.Instance.Current != Tool.TravelRoute || WindowOpen)
+            {
+                // Outra ferramenta ou janela: a ficha sai sem reabrir a tela de antes por cima.
+                _way.After = _way.Back = null;
+                EndWay(false);
+                return;
+            }
             if (_wayWaiting)
             {
                 TravelSystem travel = TravelSys();

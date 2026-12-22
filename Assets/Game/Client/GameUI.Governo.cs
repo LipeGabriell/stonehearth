@@ -56,7 +56,15 @@ namespace Hearth.Client
                     case TownStance.Peaceful:
                         act.Add(ActionRow("Tributo aos orcs",
                             $"{GovernmentRules.TributeFood} de comida de carroça · Alerta −{GovernmentRules.TributeAlert:0} · a cada {GovernmentRules.TributeEveryDays:0} dias",
-                            StanceActions.CannotTribute(em), () => { if (!StanceActions.SendTribute(Em, Carrier(), out string why)) Say(why); }));
+                            StanceActions.CannotTribute(em), () =>
+                            {
+                                // EXTRA-2: pelo caminho traçado, se houver.
+                                string why = null;
+                                if (WithWay("tributo", () => StanceActions.SendTribute(Em, Carrier(), out why))) _wayDrafts.Remove("tributo");
+                                else Say(why);
+                            }));
+                        if (OrcCamps.Has(em, out _, out OrcCamp camp) && camp.Built)
+                            act.Add(WayButton("tributo", "acampamento orc", Carts.ParkingSpot(em), CampAssaults.Approach(em, camp), true, RenderWindow));
                         break;
                     case TownStance.Merchant:
                     {

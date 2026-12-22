@@ -713,6 +713,8 @@ namespace Hearth.Client
                 send.tooltip = "Pagamento na chegada. O prazo do pedido vale para a saída.";
                 send.SetEnabled(stock.Get(t.RequestItem) >= t.RequestCount && Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Seconds <= t.RequestUntil);
                 req.Add(send);
+                // EXTRA-2: o caminho guardado da linha de carroça com esta vila.
+                deals.Add(WayButton("vila:" + t.Name, t.Name.ToString(), Carts.ParkingSpot(Em), Trade.TownGate(Em, t), true, RenderWindow, line: town));
                 deals.Add(req);
                 // H2-3: a escolta da carroça que vai levar (a livre mais perto do estandarte).
                 Entity colonyE = Colony.Ensure(Em);
