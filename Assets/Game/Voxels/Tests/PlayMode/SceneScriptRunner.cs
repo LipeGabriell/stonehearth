@@ -13,6 +13,7 @@ using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 
 namespace Hearth.Voxels.Tests
 {
@@ -29,6 +30,11 @@ namespace Hearth.Voxels.Tests
     {
         RenderTexture _scene, _ui;
         readonly List<string> _errors = new List<string>();
+        /// <summary>A velocidade que o roteiro quer (a última que ele pôs; 1 no começo).</summary>
+        float _speed = 1f;
+        /// <summary>"pausa-de-perigo sim": deixa o cartão de perigo pausar o jogo, como para o jogador.</summary>
+        bool _dangerPauses;
+        Action<string> _note;
 
         [UnityTearDown]
         public IEnumerator TearDown()
@@ -100,10 +106,13 @@ namespace Hearth.Voxels.Tests
             _errors.Clear();
             DebugBench.Enabled = true;
             DebugBench.OutputDir = outDir;
+            _speed = 1f;
+            _dangerPauses = false;
             string[] lines = File.ReadAllLines(path);
             bool started = false;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             void Note(string s) { log.AppendLine($"[{clock.Elapsed.TotalSeconds,6:0.0}s] {s}"); Debug.Log("[Cena] " + s); }
+            _note = Note;
             foreach (string rawLine in lines)
             {
                 string line = rawLine.Trim();
@@ -141,6 +150,10 @@ namespace Hearth.Voxels.Tests
                             Note($"{line} → {file}");
                             continue;
                         }
+                    case "pausa-de-perigo":
+                        _dangerPauses = words.Length > 1 && DebugBench.Normalize(words[1]) == "sim";
+                        Note($"{line} → ok");
+                        continue;
                     case "janela":
                         {
                             // Abre uma janela do jogo (como a barra): moradores, cidade, defesa, vizinhos, diario...; "fechar" fecha.
@@ -174,6 +187,7 @@ namespace Hearth.Voxels.Tests
                 if (!r.Ok) result.Failed++;
                 Note($"{line} → {(r.Ok ? "" : "RECUSADO: ")}{r.Text}");
                 if (r.Error != null) Note("  exceção: " + r.Error);
+                if (r.Ok && (head == "velocidade" || head == "pausar")) _speed = em.GetComponentData<ColonyClock>(Colony.Ensure(em)).TimeScale;
                 yield return null;
             }
             result.Errors = _errors.Count;
@@ -241,6 +255,7 @@ namespace Hearth.Voxels.Tests
                     try { now = DebugBench.Condition(em, until); }
                     catch (BenchError e) { note($"esperar ate={until} → {e.Message}"); yield break; }
                     if (now) { met = true; break; }
+                    Frame(em);
                     yield return null;
                 }
                 note($"esperar ate={until} → {(met ? "sim" : "NÃO aconteceu")} em {Time.realtimeSinceStartup - start:0.0} s");
@@ -250,7 +265,7 @@ namespace Hearth.Voxels.Tests
             {
                 double from = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
                 double to = from + hours * WorldTime.DayLength / 24.0;
-                while (em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds < to && Time.realtimeSinceStartup - start < max) yield return null;
+                while (em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds < to && Time.realtimeSinceStartup - start < max) { Frame(em); yield return null; }
                 note($"esperar horas={hours} → {Time.realtimeSinceStartup - start:0.0} s reais");
                 yield break;
             }
@@ -269,13 +284,37 @@ namespace Hearth.Voxels.Tests
             if (arg.EndsWith("q"))
             {
                 int frames = int.Parse(arg.TrimEnd('q'), CultureInfo.InvariantCulture);
-                for (int i = 0; i < frames; i++) yield return null;
+                for (int i = 0; i < frames; i++) { Frame(em); yield return null; }
                 note($"esperar {frames} quadros");
                 yield break;
             }
             float seconds = float.Parse(arg.TrimEnd('s'), CultureInfo.InvariantCulture);
-            while (Time.realtimeSinceStartup - start < seconds) yield return null;
+            while (Time.realtimeSinceStartup - start < seconds) { Frame(em); yield return null; }
             note($"esperar {seconds:0.#}s");
+        }
+
+        /// <summary>Um quadro de espera: se um aviso de perigo pausou o jogo (e o roteiro não pediu
+        /// essa pausa), anota o aviso, tira o cartão e volta à velocidade do roteiro.</summary>
+        void Frame(EntityManager em)
+        {
+            if (_dangerPauses || _speed <= 0f || GameUI.Instance == null) return;
+            if (em.GetComponentData<ColonyClock>(Colony.Ensure(em)).TimeScale > 0f) return;
+            var root = GameUI.Instance.GetComponent<UnityEngine.UIElements.UIDocument>().rootVisualElement;
+            string text = null;
+            root.Query<UnityEngine.UIElements.Label>().ForEach(l =>
+            {
+                if (text == null && l.text != null && l.text.StartsWith("PERIGO") && l.parent != null)
+                {
+                    var card = l.parent;
+                    foreach (var child in card.Children())
+                        if (child is UnityEngine.UIElements.Label t && t != l) { text = t.text; break; }
+                    text ??= l.text;
+                    card.RemoveFromHierarchy();
+                }
+            });
+            if (text == null) return; // pausado por outra coisa (janela de pausa): não mexe
+            GameUI.Instance.SendMessage("SetSpeed", _speed);
+            _note?.Invoke($"  perigo (o jogo pausou; o corredor continuou): {text}");
         }
 
         IEnumerator Capture(string path, bool withUi)
