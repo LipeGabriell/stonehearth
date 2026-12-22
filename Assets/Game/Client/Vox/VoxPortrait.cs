@@ -61,7 +61,7 @@ namespace Hearth.Client
 
             // A galhada do Druida passa da cabeça para cima e para os lados: o busto dele recua um pouco.
             bool antlers = job == Profession.Druid && !trader;
-            return RasterParts(parts, VillagerModel.PaletteOf(look, job, trader), new Vector3(0, antlers ? 2.15f : 2.1f, 0), antlers ? 3.3f : 2.05f, 200f);
+            return RasterParts(parts, VillagerModel.PaletteOf(look, job, trader), new Vector3(0, antlers ? 2.2f : 2.1f, 0), antlers ? 3.5f : 2.05f, 200f);
         }
 
         public static Texture2D Animal(string model)
