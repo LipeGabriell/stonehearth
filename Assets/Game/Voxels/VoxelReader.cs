@@ -27,9 +27,10 @@ namespace Hearth.Voxels
             public BufferLookup<VoxelCell> Cells;
             public bool Roads;
             /// <summary>H4-6: a lava (célula com lava é chão proibido).</summary>
-            public NativeHashMap<int3, LavaCell> Lava;
+            // Sem lava no mundo, fica vazio: fora da conferência de segurança (o job não reclama do vazio; só se lê com IsCreated).
+            [Unity.Collections.LowLevel.Unsafe.NativeDisableContainerSafetyRestriction] public NativeHashMap<int3, LavaCell> Lava;
             /// <summary>H4-6: o muro de chamas (quem é barrado, os orcs, não atravessa).</summary>
-            public NativeHashSet<int3> FireWall;
+            [Unity.Collections.LowLevel.Unsafe.NativeDisableContainerSafetyRestriction] public NativeHashSet<int3> FireWall;
 
             public VoxelReader Open() => new VoxelReader
             {
@@ -43,8 +44,8 @@ namespace Hearth.Voxels
             Config = _config, Loaded = _loaded, Blocks = _blocks, Objects = _objects,
             Passable = _passable, Barriers = _barriers, Barred = Barred, Roads = Roads, Cells = cells, Lava = _lava, FireWall = _fireWall
         };
-        NativeHashMap<int3, LavaCell> _lava;
-        NativeHashSet<int3> _fireWall;
+        [Unity.Collections.LowLevel.Unsafe.NativeDisableContainerSafetyRestriction] NativeHashMap<int3, LavaCell> _lava;
+        [Unity.Collections.LowLevel.Unsafe.NativeDisableContainerSafetyRestriction] NativeHashSet<int3> _fireWall;
 
         /// <summary>H4-6: o muro de chamas aceso, para quem é barrado (os orcs).</summary>
         public bool IsFireWall(int3 voxel) => Barred && _fireWall.IsCreated && !_fireWall.IsEmpty && _fireWall.Contains(voxel);
