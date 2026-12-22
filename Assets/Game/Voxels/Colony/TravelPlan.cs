@@ -15,15 +15,19 @@ namespace Hearth.Village
     /// legs of about TravelRules.SegmentBlocks, each its own search from where the last ended,
     /// so a route has no limit of length. Each leg looks first for a way with no new ladder,
     /// then (when the walkers build) for one with ladders, both within LadderDetour times the
-    /// leg. A leg that fails tries the coarse cells either side of its end.
+    /// leg. A leg that fails tries the coarse cells either side of its end. Nobody climbs a wall
+    /// (F-001, 22/12: the orcs climb MaxClimb like anyone). With NearWithin, a route that cannot
+    /// reach To ends instead as near it as the walk gets, when that is within NearWithin of it
+    /// (an orc band at a village walled all round: it breaks in from there, in the world).
     /// </summary>
     [BurstCompile(CompileSynchronously = true)]
     struct WalkPlanJob : IJob
     {
         public CartSurface Surface;
         public int3 From, To;
-        /// <summary>Orcs: up and down walls (no ladders).</summary>
-        [MarshalAs(UnmanagedType.U1)] public bool Climb;
+        /// <summary>Sem caminho até To: a rota até onde a caminhada chega mais perto, se for a até
+        /// tantos blocos de To (0: não). O bando orc diante da muralha (F-001).</summary>
+        public float NearWithin;
         /// <summary>Those who put up ladders (the village, neighbours).</summary>
         [MarshalAs(UnmanagedType.U1)] public bool Ladders;
         /// <summary>Uma carroça (H2-2): o perfil de carroça, custo em tempo, paredão sem passagem.</summary>
@@ -31,10 +35,11 @@ namespace Hearth.Village
         /// <summary>De carroça: milissegundos do passo mais rápido do mundo (a estimativa da busca).</summary>
         public int CartStepMs;
         public NativeList<int3> Route;
-        /// <summary>Found (1/0), reason, cells expanded, the nearest cell reached (x, y, z), legs, coarse cells.</summary>
+        /// <summary>Found (1/0), reason, cells expanded, the nearest cell reached (x, y, z), legs, coarse
+        /// cells, and whether the route stops short of To (NearWithin).</summary>
         public NativeArray<int> Result;
 
-        public const int Found = 0, Reason = 1, Expanded = 2, NearestX = 3, NearestY = 4, NearestZ = 5, Legs = 6, Coarse = 7, Size = 8;
+        public const int Found = 0, Reason = 1, Expanded = 2, NearestX = 3, NearestY = 4, NearestZ = 5, Legs = 6, Coarse = 7, Short = 8, Size = 9;
 
         public void Execute()
         {
@@ -45,7 +50,7 @@ namespace Hearth.Village
             float straight = math.distance((float2)From.xz, (float2)To.xz);
             if (straight <= TravelRules.DirectBlocks)
             {
-                bool direct = Leg(ref surface, From, To, leg);
+                bool direct = Leg(ref surface, From, To, leg) || Closest(ref surface, From, leg);
                 if (direct) Route.AddRange(leg.AsArray());
                 Result[Found] = direct ? 1 : 0;
                 Result[Legs] = 1;
@@ -56,7 +61,7 @@ namespace Hearth.Village
             if (!CoarseRoute(ref surface, heights, cells))
             {
                 // No coarse way (no usable map, or none at all): one search, as before.
-                bool direct = Leg(ref surface, From, To, leg);
+                bool direct = Leg(ref surface, From, To, leg) || Closest(ref surface, From, leg);
                 if (direct) Route.AddRange(leg.AsArray());
                 Result[Found] = direct ? 1 : 0;
                 Result[Legs] = 1;
@@ -86,6 +91,14 @@ namespace Hearth.Village
                     legs++;
                     done = true;
                 }
+                if (!done && Closest(ref surface, here, leg))
+                {
+                    // Sem caminho até o fim: a rota para onde a caminhada chega mais perto dele.
+                    for (int i = 1; i < leg.Length; i++) Route.Add(leg[i]);
+                    Result[Legs] = legs + 1;
+                    Result[Found] = 1;
+                    return;
+                }
                 if (!done)
                 {
                     Result[Legs] = legs;
@@ -102,15 +115,36 @@ namespace Hearth.Village
         bool Leg(ref CartSurface surface, int3 from, int3 to, NativeList<int3> path)
         {
             int most = (int)math.ceil(TravelRules.LadderDetour * math.distance((float2)from.xz, (float2)to.xz)) + TravelRules.LegSlack;
-            var req = new CartRouteRequest { Start = from, End = to, Walk = !Cart, Cart = Cart, CartStepMs = math.max(1, CartStepMs), Climb = Climb && !Cart,
+            var req = new CartRouteRequest { Start = from, End = to, Walk = !Cart, Cart = Cart, CartStepMs = math.max(1, CartStepMs),
                 MostSteps = most, Budget = TravelRules.WalkSearchBudget };
             if (CartRouteJob.Search(ref surface, req, path, out int expanded, out int reason, out int3 nearest)) { Count(expanded, 0, nearest); return true; }
             Count(expanded, reason, nearest);
-            if (!Ladders || Climb || Cart) return false;
+            if (!Ladders || Cart) return false;
             req.Ladders = true;
             if (CartRouteJob.Search(ref surface, req, path, out expanded, out reason, out nearest)) { Count(expanded, 0, nearest); return true; }
             Count(expanded, reason, nearest);
             return false;
+        }
+
+        /// <summary>
+        /// No way to To from a spot: the way (on foot, no new ladder) to the cell nearest To that the
+        /// walk reaches, when that cell is within NearWithin of To. The spot itself, when it is
+        /// already that near and nothing nearer is reached.
+        /// </summary>
+        bool Closest(ref CartSurface surface, int3 from, NativeList<int3> path)
+        {
+            if (NearWithin <= 0f || Cart) return false;
+            int most = (int)math.ceil(TravelRules.LadderDetour * math.distance((float2)from.xz, (float2)To.xz)) + TravelRules.LegSlack;
+            var req = new CartRouteRequest { Start = from, End = To, Walk = true, Nearest = true, MostSteps = most, Budget = TravelRules.WalkSearchBudget };
+            if (!CartRouteJob.Search(ref surface, req, path, out int expanded, out _, out _) || path.Length == 0)
+            {
+                path.Clear();
+                path.Add(from);
+            }
+            Result[Expanded] += expanded;
+            if (math.distance((float3)path[path.Length - 1], (float3)To) > NearWithin) { path.Clear(); return false; }
+            Result[Short] = 1;
+            return true;
         }
 
         void Count(int expanded, int reason, int3 nearest)
@@ -197,7 +231,7 @@ namespace Hearth.Village
             previous.Add(start, start);
             Push(open, new Open { Cell = start, Score = Estimate(start, end) });
             // A carroça não sobe paredão: ele pesa muito, e o trecho que cai nele não acha rota (falta rampa).
-            int wall = Cart ? 1000 : Climb ? (int)(10 * CampRules.ClimbWalkPerBlock) : 10 * TravelRules.LadderBlockWeight;
+            int wall = Cart ? 1000 : 10 * TravelRules.LadderBlockWeight;
             while (open.Length > 0)
             {
                 Open current = Pop(open);

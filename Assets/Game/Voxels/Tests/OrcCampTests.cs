@@ -35,7 +35,7 @@ namespace Hearth.Voxels.Tests
         /// <summary>
         /// Where the camp goes: on the natural ground beside the road's far end (the road is cut
         /// level through the hills, so its floor can be far from the ground's height the camp
-        /// looks round), clear of water. Its way to the village may climb down into the cut.
+        /// looks round), clear of water, in a yard level with the road (TravelWorld.Yard, F-001).
         /// </summary>
         int2 CampSpot()
         {
@@ -43,7 +43,7 @@ namespace Hearth.Voxels.Tests
             foreach (int2 offset in new[] { new int2(side, 0), new int2(-side, 0), new int2(side, 6), new int2(-side, 6), new int2(side + 4, 0), new int2(-side - 4, 0) })
             {
                 int2 at = _w.Far + offset;
-                if (!TerrainGenerator.Column(at.x, at.y, _w.Context).HasWater) return at;
+                if (!TerrainGenerator.Column(at.x, at.y, _w.Context).HasWater) return _w.Yard(at); // F-001: ligado à estrada sem escalar
             }
             Assert.Fail("no dry ground beside the road's end");
             return default;

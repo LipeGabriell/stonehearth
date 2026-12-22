@@ -53,12 +53,14 @@ namespace Hearth.Village
         public const float EnterCampReach = 4f;
 
         /// <summary>
-        /// PROVISIONAL (a rule for the orcs only, until the owner decides how far a walk reaches on
-        /// natural relief): an orc band plans its way with a profile that climbs walls of any height,
-        /// like the climber; each block climbed above a normal step takes as long as walking this
-        /// many blocks.
+        /// F-001 (22/12): os orcs sobem só 2 blocos, como os aldeões, e não escalam paredão. Sem
+        /// caminho até a vila (muralha sem abertura), o bando vai até onde a caminhada chega mais
+        /// perto, se for a até tantos blocos do chão junto ao estandarte (dentro da área viva da
+        /// vila, StreamRules.BannerRadius), e de lá entra a pé: força portão e porta, derruba a
+        /// muralha, o escalador põe escada (RaidSystem.BreakIn). Mais longe que isso (um paredão
+        /// natural, ou a muralha longe demais), o bando não se reúne e o log de desenvolvimento diz.
         /// </summary>
-        public const float ClimbWalkPerBlock = 3f;
+        public const float WallReach = 48f;
 
         // ------------------------------------------------------------------ the ground
 

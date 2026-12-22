@@ -56,7 +56,7 @@ namespace Hearth.Voxels.Tests
             foreach (int2 offset in new[] { new int2(side, 0), new int2(-side, 0), new int2(side, 6), new int2(-side, 6), new int2(side + 4, 0), new int2(-side - 4, 0) })
             {
                 int2 at = _w.Far + new int2(0, along) + offset;
-                if (!TerrainGenerator.Column(at.x, at.y, _w.Context).HasWater) return at;
+                if (!TerrainGenerator.Column(at.x, at.y, _w.Context).HasWater) return _w.Yard(at); // F-001: ligado à estrada sem escalar
             }
             Assert.Fail("sem chão seco ao lado da estrada");
             return default;

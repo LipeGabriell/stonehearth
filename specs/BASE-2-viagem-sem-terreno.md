@@ -55,7 +55,7 @@ Decidido pelo Felipe em 18/12, depois de a implementação mostrar que, no relev
 - **Sem madeira que chegue:** o grupo não parte, e o motivo diz quanto falta ("faltam 3 toras para a escada"). Se a madeira acaba no caminho (rota refeita, carga roubada), o grupo para ali, avisa, e volta depois de meio dia, como em caminho cortado.
 - **Área não carregada:** a escada é gravada como edição do mundo (o mesmo caminho das edições em área descarregada) e aparece quando alguém olha.
 - **Carroça não sobe escada.** Para ela continuam valendo os degraus de terra, a rampa e a ponte de H2-2. Um grupo com carroça planeja pela rota da carroça; a regra da escada é para quem vai a pé.
-- **Orcs** não constroem: escalam (regra provisória de H1-1), gastando tempo por bloco.
+- **Orcs** não constroem nem escalam: sobem 2 blocos, como os aldeões (F-001, decisão de 22/12). Diante da muralha sem abertura, o bando vai até onde chega mais perto (`CampRules.WallReach`) e entra a pé no mundo (H1-1).
 - **Vizinhos** (mercador, guardas, enviado, bando de guerra): usam as escadas que existem e, na falta, constroem pela mesma regra, sem custo visível para o jogador.
 - **Água funda** continua sem passagem a pé: pede ponte, passadiço ou vau.
 

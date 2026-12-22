@@ -879,7 +879,8 @@ namespace Hearth.Village
         /// <summary>
         /// The band gathers at the totem: the warriors nearest it (as many as the camp's strength,
         /// leaving two on guard), the chief every third time; the village is warned now. With no way
-        /// to the village (even climbing), nothing gathers and the developers' log says so.
+        /// into the village the route goes as near as the walk gets (CampRules.WallReach, F-001); with
+        /// not even that, nothing gathers and the developers' log says so.
         /// </summary>
         void Gather(Entity colony, int3 banner, DefenseRules rules, double now)
         {
@@ -904,16 +905,17 @@ namespace Hearth.Village
 
             TravelSystem travel = World.GetExistingSystemManaged<TravelSystem>();
             int3 from = em.GetComponentData<Raider>(warriors[0].e).Feet;
-            // A checagem da rota (com escalada) corre em segundo plano: o bando só se reúne quando ela volta.
+            // A checagem da rota corre em segundo plano: o bando só se reúne quando ela volta. Sem
+            // escalar (F-001); diante da muralha sem abertura, até onde chega mais perto (WallReach).
             RouteAnswer answer = RouteAnswer.None;
             if (VillageGoal(banner, out int3 goal) && travel != null)
             {
-                answer = travel.RouteLater(colony, from, goal, _route, climb: true);
+                answer = travel.RouteLater(colony, from, goal, _route, nearWithin: CampRules.WallReach);
                 if (answer == RouteAnswer.Waiting) return;
             }
             if (answer != RouteAnswer.Found)
             {
-                UnityEngine.Debug.LogWarning($"[Orcs] no way on foot (climbing) from the camp at {camp.Center} to the village at {banner}: no band gathers");
+                UnityEngine.Debug.LogWarning($"[Orcs] no way on foot from the camp at {camp.Center} to within {CampRules.WallReach:0} blocks of the village at {banner}: no band gathers");
                 camp.RetryAt = now + CampRules.NoRouteRetryHours * hour;
                 em.SetComponentData(colony, camp);
                 return;
@@ -1057,8 +1059,8 @@ namespace Hearth.Village
 
         /// <summary>
         /// An orc of the band that runs (hurt, done stealing, with a captive): home to the camp on
-        /// the road. By the totem, it is in the camp (OrcCamps.Enter). With no way home even
-        /// climbing, it stays where it is and tries again now and then (nothing teleports).
+        /// the road. By the totem, it is in the camp (OrcCamps.Enter). With no way home on foot,
+        /// it stays where it is and tries again now and then (nothing teleports).
         /// True while this is what it does.
         /// </summary>
         bool GoHome(Entity e, ref Raider r, double now)

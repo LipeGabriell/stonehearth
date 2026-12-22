@@ -95,6 +95,27 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(Travel.RouteOnFoot(Banner, new int3(Far.x, level, Far.y), Path), "a road on foot along the strip");
         }
 
+        /// <summary>
+        /// F-001 (22/12): os orcs sobem só 2 blocos. O acampamento dos testes fica num pátio no nível
+        /// da estrada, encostado nela: o corte da estrada pelos morros deixa dos lados paredões que só
+        /// a escalada (que saiu) vencia. O pátio vai do lugar do acampamento (com folga em volta do
+        /// raio dele) até o meio da estrada.
+        /// </summary>
+        public int2 Yard(int2 centre)
+        {
+            int r = CampRules.CampRadius + 2, level = Banner.y;
+            int x0 = math.min(centre.x - r, Banner.x), x1 = math.max(centre.x + r, Banner.x);
+            for (int x = x0; x <= x1; x++)
+            for (int z = centre.y - r; z <= centre.y + r; z++)
+            {
+                int surface = TerrainGenerator.SurfaceHeight(x, z, Context);
+                for (int y = level; y <= math.max(surface, level) + 12; y++) VoxelWorldBootstrap.RequestEdit(Em, new int3(x, y, z), BlockIds.Air);
+                for (int y = surface + 1; y < level; y++) VoxelWorldBootstrap.RequestEdit(Em, new int3(x, y, z), BlockIds.Stone);
+            }
+            _edit.Update(World.Unmanaged);
+            return centre;
+        }
+
         public void Tick(int frames = 1)
         {
             for (int i = 0; i < frames; i++)
@@ -745,6 +766,35 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(0, hall.Carried(v), "nothing to build: no logs taken");
         }
 
+        /// <summary>
+        /// F-001 (22/12): os orcs sobem só 2 blocos, como os aldeões, e não põem escada. O paredão de
+        /// 6 sem volta barra o caminho deles (o aldeão passaria pondo escada); o bando diante dele vai
+        /// até onde a caminhada chega mais perto (CampRules.WallReach) e para ao pé do paredão.
+        /// </summary>
+        [Test]
+        public void AnOrcBand_DoesNotClimbAWallSixHigh_AndGoesOnlyAsNearAsItWalks()
+        {
+            using var hall = new Hall("TravelTests.OrcWall");
+            Assert.IsFalse(TravelRules.BuildsLadders(TravelFaction.Orcs), "orc não põe escada");
+            Assert.IsTrue(TravelRules.BuildsLadders(TravelFaction.Village));
+            var route = new List<int3>();
+            Entity asker = hall.Em.CreateEntity();
+            Assert.AreEqual(RouteAnswer.None, hall.Travel.RouteLater(asker, Below, Above, route), "sem escalar e sem escada: nenhum caminho");
+            Assert.IsTrue(hall.Travel.RouteOnFoot(Below, Above, route, ladders: true), "quem põe escada passa");
+
+            Entity band = hall.Em.CreateEntity();
+            Assert.AreEqual(RouteAnswer.Found, hall.Travel.RouteLater(band, Below, Above, route, nearWithin: CampRules.WallReach), "até onde chega mais perto");
+            for (int i = 0; i + 1 < route.Count; i++)
+                Assert.LessOrEqual(math.abs(route[i + 1].y - route[i].y), CharacterScale.MaxClimb, "nenhum passo de mais de 2");
+            int3 end = route[route.Count - 1];
+            Assert.AreEqual(Hall.Floor, end.y, "fica embaixo");
+            Assert.AreEqual(Hall.LedgeX - 1, end.x, "ao pé do paredão");
+            Assert.LessOrEqual(math.distance((float3)end, (float3)Above), CampRules.WallReach);
+
+            Entity far = hall.Em.CreateEntity();
+            Assert.AreEqual(RouteAnswer.None, hall.Travel.RouteLater(far, Below, Above, route, nearWithin: 4f), "longe demais do alvo: nada");
+        }
+
         /// <summary>BASE-2, walls (c): saved half way up the ladder, loaded, and finished with no block
         /// or log twice.</summary>
         [Test]
@@ -1060,7 +1110,7 @@ namespace Hearth.Voxels.Tests
         /// <summary>
         /// Two levels (19/12): planned worlds of the three sizes and three seeds, from the cradle's
         /// middle to the near edge of every other place: found or not, cells, ladder blocks and
-        /// logs (walkers), the orcs' climbing road, the whole search's time, and the worst frame
+        /// logs (walkers), the orcs' road (no ladders, F-001), the whole search's time, and the worst frame
         /// the travel system takes with the plan in the background.
         /// </summary>
         [Test, Timeout(7200000)]
@@ -1091,7 +1141,7 @@ namespace Hearth.Voxels.Tests
                 float length = Hearth.Village.Travel.Length(route);
                 if (walk) blocks = w.Travel.LadderBlocks(route, 0, out logs);
                 clock.Restart();
-                bool climb = w.Travel.RouteOnFoot(start, end, route, climb: true);
+                bool climb = w.Travel.RouteOnFoot(start, end, route);
                 double climbMs = clock.Elapsed.TotalMilliseconds;
                 // The same road planned in the background, as the game plans it: the worst frame.
                 w.Travel.PlanAtOnce = false;

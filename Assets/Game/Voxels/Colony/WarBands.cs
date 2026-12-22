@@ -89,7 +89,7 @@ namespace Hearth.Village
         {
             Town t = em.GetComponentData<Town>(town);
             int3 banner = Banners.HomeCell(em);
-            RouteAnswer answer = travel.RouteLater(town, Trade.TownGate(em, t), banner, scratch, climb: true);
+            RouteAnswer answer = travel.RouteLater(town, Trade.TownGate(em, t), banner, scratch, nearWithin: CampRules.WallReach); // F-001: sem escalar
             if (answer == RouteAnswer.Waiting) return;
             TownDiplomacy d = Diplomacy.Of(em, town);
             d.WarBandPending = false;
