@@ -21,6 +21,8 @@ $Cases = switch ($Grupo) {
         'VillagerTests.Windows_Go'
         'VillagerTests.AFinishedHouse'
         'GameSaveTests'
+        # A velocidade tem uma fonte só (e ninguém multiplica duas vezes).
+        'VelocidadeRegraTests'
     }
     'tudo' { '' }
     # H4-6: só o que a lava, o vulcão, o dragão e o Mago tocam (a rodada curta; o h2 inteiro os inclui).
@@ -165,12 +167,19 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.CampSheet'
         'GameDemoCapture.BannerLands'
         'GameDemoCapture.StuckPanel'
+        # Tetos altos: 100 na lista de Moradores e uma cidade de 40.
+        'GameDemoCapture.CemMoradores'
         # Interface lote 1: HUD B e o menu de tecido (pranchas hud e oficios-menu).
         'GameDemoCapture.HudB'
         'GameDemoCapture.TradesMenu'
+        # 0,5×, 1×, 2×, 3× e a pausa, no jogo de verdade.
+        'VelocidadeTests'
     }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'
+        # A base da otimização: 40 aldeões com tudo ao mesmo tempo, e o teto de 100.
+        'StressTests.FortyVillagers'
+        'StressTests.AHundredVillagers'
         'VillagerMovementTests.EstablishedWalkers_MedianUpdate'
         'VillagerMovementTests.ReachableRoutes_NavFindPathVsNavBatch_Median'
         'StreamLoadTests'

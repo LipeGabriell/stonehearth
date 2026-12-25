@@ -311,6 +311,36 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(ImmigrationCheck.Of(em).All, "with 10 food, the village is ready");
         }
 
+        /// <summary>22/12: o teto da vila principal (de teste) é 100, só de quem mora nela: gente de posto e de
+        /// cidade não ocupa vaga. A regra de comida e humor segue contando todos.</summary>
+        [Test]
+        public void OTetoDaVila_EDe100_ENaoContaQuemMoraEmPosto()
+        {
+            using var world = new Unity.Entities.World("TetoDaVila");
+            EntityManager em = world.EntityManager;
+            Colony.Ensure(em);
+            Entity New()
+            {
+                Entity v = em.CreateEntity(typeof(Hearth.Village.Villager), typeof(VillagerNeeds));
+                em.SetComponentData(v, new VillagerNeeds { Mood = 0.8f });
+                return v;
+            }
+            for (int i = 0; i < ImmigrationCheck.MostPeople - 1; i++) New();
+            Entity place = em.CreateEntity(typeof(Settlement));
+            for (int i = 0; i < 30; i++) em.AddComponentData(New(), new Home { Settlement = place });
+            ColonyStock stock = Colony.Stock(em);
+            stock.Add(Item.Bread, 1000);
+            Colony.SetStock(em, stock);
+            ImmigrationCheck c = ImmigrationCheck.Of(em);
+            Assert.AreEqual(100, ImmigrationCheck.MostPeople);
+            Assert.AreEqual(99, c.AtHome);
+            Assert.AreEqual(129, c.People);
+            Assert.AreEqual(258, c.FoodNeeded, "a comida pedida é a de sempre: 2 por pessoa");
+            Assert.IsTrue(c.All, "com 99 na vila ainda chega gente, tendo comida e humor");
+            New();
+            Assert.IsFalse(ImmigrationCheck.Of(em).RoomOk, "com 100, a vila está cheia");
+        }
+
         [Test]
         public void ATreaty_OnlyWithFriends_BetterTerms_AndLapsesWithoutIllWill()
         {

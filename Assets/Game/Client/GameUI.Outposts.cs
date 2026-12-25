@@ -103,6 +103,11 @@ namespace Hearth.Client
             CityStrip(post); // H3-1: a carta, ou a ficha da cidade
         }
 
+        /// <summary>Rostos no cartão do lugar (um terço da janela); de quem passa disso, só a conta.</summary>
+        const int CardFaces = 8;
+        /// <summary>Linhas de moradores à vista na coluna do lugar; acima disso, a lista rola.</summary>
+        const int ResidentRows = 8;
+
         /// <summary>A card: name, state, faces, food in days and the cart, the chosen one bracketed.</summary>
         VisualElement OutpostCard(Entity e)
         {
@@ -152,13 +157,15 @@ namespace Hearth.Client
             var people = Cozy.Row(6);
             people.style.marginTop = 8;
             List<Entity> faces = p.Phase == OutpostPhase.Founded ? Outposts.Residents(em, e) : Founders(e);
-            foreach (Entity v in faces)
+            for (int i = 0; i < faces.Count && i < CardFaces; i++)
             {
+                Entity v = faces[i];
                 Villager villager = em.GetComponentData<Villager>(v);
                 VisualElement face = Portraits.Element(villager.VisualLook, villager.Profession, 26f);
                 face.tooltip = $"{villager.Name} · {Professions.Name(villager.Profession)}";
                 people.Add(face);
             }
+            if (faces.Count > CardFaces) people.Add(Cozy.Txt($"+{faces.Count - CardFaces}", 13f, Cozy.CremeSuave));
             people.Add(Cozy.Grow());
             if (p.Phase == OutpostPhase.Founded)
             {
@@ -264,14 +271,23 @@ namespace Hearth.Client
                 row.Add(Cozy.Chip(t.ToPost ? "a caminho" : "voltando", Cozy.ChipKind.Info));
                 list.Add(row);
             }
-            if (list.childCount > 0) column.Add(list);
+            if (list.childCount > ResidentRows)
+            {
+                // Uma cidade cheia: a lista rola no lugar dela, sem empurrar a ficha da cidade para longe.
+                var scroll = new ScrollView(ScrollViewMode.Vertical);
+                Cozy.StyleScroll(scroll);
+                scroll.style.maxHeight = ResidentRows * 48f;
+                scroll.Add(list);
+                column.Add(scroll);
+            }
+            else if (list.childCount > 0) column.Add(list);
             if (!founded) return;
 
             var send = Cozy.Btn("Mandar morador", () => { _outpostSending = !_outpostSending; RenderWindow(); },
                 _outpostSending ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, "icons/person");
             send.style.alignSelf = Align.FlexStart;
             send.style.marginTop = 10;
-            int most = Cities.MostResidents(em, post); // H3-1: a cidade, até 12
+            int most = Cities.MostResidents(em, post); // H3-1: a cidade tem o teto dela
             if (Outposts.Headcount(em, post) >= most) { send.SetEnabled(false); send.style.opacity = 0.5f; send.tooltip = $"No máximo {most} moradores"; }
             column.Add(send);
             if (!_outpostSending) return;

@@ -102,11 +102,14 @@ namespace Hearth.Village
         public int People;
         public float Mood, MoodNeeded;
         public int Food, FoodNeeded;
-        public const int MostPeople = 20;
+        /// <summary>Teto de moradores da vila principal. VALOR DE TESTE (22/12; era 20): para jogar com uma cidade enorme.</summary>
+        public const int MostPeople = 100;
+        /// <summary>Quem mora na vila principal: só eles ocupam vaga (postos e cidades têm os tetos deles).</summary>
+        public int AtHome;
 
         public bool MoodOk => People > 0 && Mood >= MoodNeeded;
         public bool FoodOk => Food >= FoodNeeded;
-        public bool RoomOk => People < MostPeople;
+        public bool RoomOk => AtHome < MostPeople;
         /// <summary>H1-4: nobody comes to a village whose banner is out of its place.</summary>
         public bool BannerOk;
         public bool All => MoodOk && FoodOk && RoomOk && BannerOk;
@@ -116,14 +119,21 @@ namespace Hearth.Village
             var c = new ImmigrationCheck();
             float mood = 0f;
             using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerNeeds)))
+            using (var entities = q.ToEntityArray(Allocator.Temp))
             using (var villagers = q.ToComponentDataArray<Villager>(Allocator.Temp))
             using (var needs = q.ToComponentDataArray<VillagerNeeds>(Allocator.Temp))
+            {
+                Entity village = Settlements.Village(em);
                 for (int i = 0; i < villagers.Length; i++)
                 {
                     if (villagers[i].IsTrader) continue;
                     mood += needs[i].Mood;
                     c.People++;
+                    // A casa, não onde está: quem viaja segue ocupando a vaga dele.
+                    Entity home = em.HasComponent<Home>(entities[i]) ? em.GetComponentData<Home>(entities[i]).Settlement : village;
+                    if (home == village || !em.Exists(home)) c.AtHome++;
                 }
+            }
             c.Mood = c.People > 0 ? mood / c.People : 0f;
             c.MoodNeeded = Mayors.MayorId(em) != 0 ? Mayors.ImmigrationMoodWithMayor : Mayors.ImmigrationMood;
             c.Food = Colony.Stock(em).Food;

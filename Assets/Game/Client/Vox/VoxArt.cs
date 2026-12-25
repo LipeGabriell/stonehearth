@@ -148,7 +148,7 @@ namespace Hearth.Client
         /// <summary>A palette's slot in the atlas is this many texel rows: the four shading rows and
         /// a copy of the first and last on either side (smooth shading never reaches the next slot).
         /// Matches PALETTE_SLOT_ROWS and PALETTE_SLOTS in BlockLitForwardPass.hlsl.</summary>
-        const int SlotRows = 6, Slots = 128;
+        const int SlotRows = 6, Slots = 512; // 22/12: 100 na vila mais as cidades, cada troca de ofício uma paleta (era 128)
         static Texture2D s_atlas;
         static Material s_atlasMaterial;
         static MaterialPropertyBlock s_atlasProps;

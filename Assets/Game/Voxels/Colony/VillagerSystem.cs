@@ -988,7 +988,8 @@ namespace Hearth.Village
             {
                 int3 cell = steps[state.Next].Cell;
                 // Replanning can alter the buffer and search cache, so it happens on the main thread.
-                if (state.Next < steps.Length - 1 && NavCore.InObject(ref reader, cell))
+                // Um bloco posto no caminho depois da busca (a parede de uma obra) também: ninguém entra na pedra.
+                if (NavCore.WalledUp(ref reader, cell) || state.Next < steps.Length - 1 && NavCore.InObject(ref reader, cell))
                 {
                     walk.Blocked = true;
                     walk.Destination = steps[steps.Length - 1].Cell;
