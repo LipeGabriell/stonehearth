@@ -392,11 +392,12 @@ namespace Hearth.Voxels.Tests
             using (var q = em.CreateEntityQuery(typeof(Villager)))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all) people.Add(v);
-            Entity post = Outposts.FoundForTests(em, banner + new int3(170, 0, 0), people.GetRange(0, Mathf.Min(3, people.Count)));
-            Assert.AreNotEqual(Entity.Null, post);
-            Outposts.Rename(em, post, "Pedra Funda");
             TerrainContext context = VoxelWorldBootstrap.TerrainContextOf(em);
             int3 Ground(int dx, int dz) => new int3(banner.x + dx, TerrainGenerator.SurfaceHeight(banner.x + dx, banner.z + dz, context) + 1, banner.z + dz);
+            // No chão de lá: na altura do estandarte o marco ficava no ar (ou na rocha) e nada chegava a ele.
+            Entity post = Outposts.FoundForTests(em, Ground(170, 0), people.GetRange(0, Mathf.Min(3, people.Count)));
+            Assert.AreNotEqual(Entity.Null, post);
+            Outposts.Rename(em, post, "Pedra Funda");
             Ambushes.Known(em).Add(new OrcRoadKnown { Cell = Ground(85, 0), At = 0 });
             var points = new System.Collections.Generic.List<int3> { Ground(40, 30), Ground(95, 40), Ground(140, 20) };
             yield return null;
@@ -420,8 +421,10 @@ namespace Hearth.Voxels.Tests
             clock.Restart();
             for (int i = 0; i < 6000 && clock.Elapsed.TotalSeconds < 120 && root.Q("caminho-diferenca") == null; i++) yield return null;
             for (int i = 0; i < 10; i++) yield return null;
-            Assert.IsNotNull(root.Q("caminho-diferenca"), "the difference from the free route");
             yield return Capture("caminho-B-a-pe.png");
+            var said = new System.Collections.Generic.List<string>();
+            root.Q("caminho-ficha").Query<Label>().ForEach(l => said.Add(l.text));
+            Assert.IsNotNull(root.Q("caminho-diferenca"), $"the difference from the free route, after {clock.Elapsed.TotalSeconds:0} s: {string.Join(" | ", said)}");
         }
 
         /// <summary>H2-5, Tempo C (specs/mockups/Clima-C.png): the clock in one line and, under it,

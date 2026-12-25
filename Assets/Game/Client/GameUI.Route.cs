@@ -584,14 +584,15 @@ namespace Hearth.Client
                     break;
                 }
 
-            // A volta: pelos mesmos pontos ou a mais rápida que houver, com as horas de cada uma.
+            // A volta: pelos mesmos pontos ou pela rota livre, com as horas de cada uma. A livre foge de
+            // escada nova, então pode ser a mais lenta: só se chama "Mais rápida" quando é.
             if (!_wayWaiting && n > 0 && _waySeen.Failed == 0 && _waySeen.FreeFound)
             {
                 Label back = Cozy.RotuloGrupo("Volta");
                 back.style.marginTop = 10;
                 back.style.marginBottom = 4;
                 _wayBody.Add(back);
-                VisualElement choice = Cozy.Seletor(new[] { $"Mesmos pontos · {Routes.Hours(_waySeen.Seconds)}", $"Mais rápida · {Routes.Hours(_waySeen.FreeSeconds)}" },
+                VisualElement choice = Cozy.Seletor(new[] { $"Mesmos pontos · {Routes.Hours(_waySeen.Seconds)}", $"{(_waySeen.FreeSeconds < _waySeen.Seconds ? "Mais rápida" : "Caminho livre")} · {Routes.Hours(_waySeen.FreeSeconds)}" },
                     _wayBackFast ? 1 : 0, i => { _wayBackFast = i == 1; BuildWaySheet(); });
                 choice.name = "caminho-volta";
                 _wayBody.Add(choice);
@@ -624,13 +625,8 @@ namespace Hearth.Client
             if (_wayWaiting) { keep.SetEnabled(false); keep.tooltip = "planejando…"; }
             else if (_waySeen.Failed > 0) { keep.SetEnabled(false); keep.tooltip = $"{_waySeen.Failed} {(_waySeen.Failed == 1 ? "trecho sem passagem" : "trechos sem passagem")}"; }
             actions.Add(keep);
-            string freeText = "Usar o caminho livre";
-            if (!_wayWaiting && _waySeen.FreeFound && n > 0 && _waySeen.Failed == 0)
-            {
-                float diff = _waySeen.FreeSeconds - _waySeen.Seconds;
-                freeText += $" · {(diff >= 0f ? "+" : "−")}{Routes.Hours(math.abs(diff))}";
-            }
-            Button free = Cozy.Btn(freeText, () => { _wayPoints.Clear(); EndWay(true); }, Cozy.BtnKind.Secondary);
+            // A diferença em horas já está no rótulo do total.
+            Button free = Cozy.Btn("Usar o caminho livre", () => { _wayPoints.Clear(); EndWay(true); }, Cozy.BtnKind.Secondary);
             free.name = "caminho-livre";
             if (!_wayWaiting && _waySeen.FreeKnown) free.tooltip = "passa por trecho conhecido";
             actions.Add(free);
