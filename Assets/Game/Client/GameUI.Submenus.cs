@@ -47,25 +47,11 @@ namespace Hearth.Client
         /// <summary>The category the place menu shows; -1 for all.</summary>
         int _placeCat = -1;
 
-        static readonly string[] PlaceCats = { "Oficinas", "Treino", "Criação", "Defesa", "Marcos", "Praça", "Móveis", "Enfeites", "Engenharia" };
+        static string[] PlaceCats => PlaceCatalog.Categories;
         static readonly string[] PlaceCatIcons = { "items/hammer", "icons/people", "uiicons/cerca", "uiicons/espadas", "icons/church", "uiicons/estrela", "items/chair", "uiicons/folha", "uiicons/engrenagem" };
 
-        /// <summary>H4-2: a bancada de alquimia só aparece depois da tábua do alambique.</summary>
-        static PartKind[] PlaceKinds(int category) =>
-            DeepKnowledge.AlchemyUnlocked(Em) ? PlaceKindsAll(category) : System.Array.FindAll(PlaceKindsAll(category), k => k != PartKind.AlchemyBench);
-
-        static PartKind[] PlaceKindsAll(int category) => category switch
-        {
-            0 => new[] { PartKind.Workbench, PartKind.Oven, PartKind.Millstone, PartKind.Smelter, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench, PartKind.Loom, PartKind.Kiln, PartKind.AlchemyBench },
-            1 => new[] { PartKind.TrainingDummy, PartKind.ApprenticeBench },
-            2 => new[] { PartKind.Fence, PartKind.Gate, PartKind.Beehive, PartKind.Well },
-            3 => new[] { PartKind.Trap, PartKind.Ballista, PartKind.Catapult, PartKind.TrophyStand, PartKind.WeaponRack },
-            4 => new[] { PartKind.Shrine },
-            5 => new[] { PartKind.Statue, PartKind.Fountain },
-            6 => new[] { PartKind.Bed, PartKind.Table, PartKind.SideTable, PartKind.Chair, PartKind.Chest, PartKind.Crate, PartKind.Strongbox, PartKind.MarketStall, PartKind.MayorDesk },
-            7 => new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner, PartKind.CrystalLamp, PartKind.Pedestal, PartKind.SilverBell, PartKind.StandingStone, PartKind.ContainmentMarker, PartKind.Astrolabe },
-            _ => new[] { PartKind.WaterWheel, PartKind.Windmill, PartKind.Windmill2, PartKind.Windmill3, PartKind.Windmill4, PartKind.Shaft, PartKind.VerticalShaft, PartKind.Gearbox, PartKind.HandCrank, PartKind.ChainSprocket },
-        };
+        /// <summary>Os grupos vêm de PlaceCatalog (a varredura dos testes confere que nada com custo fica de fora).</summary>
+        static PartKind[] PlaceKinds(int category) => PlaceCatalog.Shown(Em, category);
 
         static string PlaceIcon(PartKind kind) => kind switch
         {
@@ -98,7 +84,14 @@ namespace Hearth.Client
             PartKind.Pedestal or PartKind.StandingStone or PartKind.ContainmentMarker or PartKind.Astrolabe => "uiicons/bloco",
             PartKind.SilverBell => "icons/award",
             PartKind.Vase => "itemicons/vase",
-            PartKind.ClothBanner => "icons/flag",
+            PartKind.ClothBanner or PartKind.Tent => "icons/flag",
+            // H4-3 e H4-6, provisórios até o ícone próprio.
+            PartKind.IceBox => "itemicons/crate",
+            PartKind.ColdChamber => "itemicons/chest",
+            PartKind.FurRug => "uiicons/folha",
+            PartKind.OfferingPost => "uiicons/cerca",
+            PartKind.IgneousAltar => "icons/campfire",
+            PartKind.DragonSkull => "icons/award",
             _ => "uiicons/engrenagem",
         };
 
@@ -137,7 +130,13 @@ namespace Hearth.Client
             PartKind.Crate => "Um pequeno espaço fechado para guardar itens.",
             PartKind.Strongbox => "Mostra as moedas do tesouro da vila; não guarda itens.",
             PartKind.MarketStall => "Itens colocados à venda aqui podem ser comprados por viajantes.",
-            PartKind.Rug or PartKind.FlowerPot or PartKind.Vase or PartKind.ClothBanner => "Enfeite que deixa o cômodo mais bonito.",
+            PartKind.Tent => $"Teto de {FrostRules.TentReach * 2 + 1} × {FrostRules.TentReach * 2 + 1}. Com 1 tora, fogo por meio dia.",
+            PartKind.IceBox => $"Com gelo, a comida a até {ColdStoreRules.IceBoxReach:0} blocos não estraga. Gasta 1 gelo a cada {ColdStoreRules.IceDays:0} dias.",
+            PartKind.ColdChamber => $"A comida a até {ColdStoreRules.ChamberReach:0} blocos não estraga.",
+            PartKind.OfferingPost => $"No território do dragão: um animal amarrado aqui tira {DragonRules.IreOffering:0} de Ira no próximo voo.",
+            PartKind.IgneousAltar => $"A até {MageRules.AltarLavaReach} blocos de lava, um por mundo. O rito de {MageRules.RiteDays:0} dias faz o Mago de Fogo.",
+            PartKind.DragonSkull => $"+{DragonRules.SkullRank} no rank da vila.",
+            PartKind.Rug or PartKind.FurRug or PartKind.FlowerPot or PartKind.Vase or PartKind.ClothBanner => "Enfeite que deixa o cômodo mais bonito.",
             PartKind.Lamp => "Ilumina um cômodo depois que escurece.",
             PartKind.LampPost => "Ilumina o lado de fora à noite; quem trabalha perto mantém o ritmo do dia.",
             PartKind.CrystalLamp => $"Luz de {CaveRules.CrystalLampRadius:0} blocos.",
@@ -276,7 +275,8 @@ namespace Hearth.Client
             {
                 ObjectBuild cost = ObjectCosts.For(kind);
                 int coinCost = PartCatalog.CoinCost(kind);
-                bool can = stock.Get(cost.Cost1) >= cost.Need1 && (cost.Need2 == 0 || stock.Get(cost.Cost2) >= cost.Need2) && coins >= coinCost;
+                string blocked = PlaceCatalog.Blocked(Em, kind);
+                bool can = blocked == null && stock.Get(cost.Cost1) >= cost.Need1 && (cost.Need2 == 0 || stock.Get(cost.Cost2) >= cost.Need2) && coins >= coinCost;
                 PartKind chosen = kind;
                 VisualElement tile = Cozy.Tile(76f, 74f, () =>
                 {
@@ -284,6 +284,7 @@ namespace Hearth.Client
                     ToolController.Instance.Orientation = 0;
                     UseTool(Tool.Place);
                 }, chosen: inHand == kind, off: !can);
+                tile.name = "place-" + kind;
                 tile.style.marginRight = 5;
                 tile.style.marginBottom = 5;
                 tile.style.paddingTop = 6;
@@ -298,7 +299,7 @@ namespace Hearth.Client
                 tile.Add(name);
                 string prices = ItemCatalog.CountName(cost.Cost1, cost.Need1) + (cost.Need2 > 0 ? $" e {ItemCatalog.CountName(cost.Cost2, cost.Need2)}" : "") + (coinCost > 0 ? $" e {coinCost} moedas" : "");
                 int recipe = Recipes.Making(cost.Cost1);
-                string supply = can ? "Disponível" : kind == PartKind.Workbench ? "Um carpinteiro pode montar com uma tora."
+                string supply = can ? "Disponível" : blocked != null ? Capital(blocked) : kind == PartKind.Workbench ? "Um carpinteiro pode montar com uma tora."
                     : recipe >= 0 ? "Encomendar de " + Professions.Name(Recipes.All[recipe].Profession).ToLowerInvariant()
                     : "Aguardando materiais";
                 tile.tooltip = $"{PlaceDescription(kind)}\n{prices} · {supply}";
@@ -327,6 +328,8 @@ namespace Hearth.Client
             Label about = Cozy.Txt(PlaceDescription(k2), 11f, Cozy.CremeSuave);
             about.style.whiteSpace = WhiteSpace.Normal;
             card.Add(about);
+            string no = PlaceCatalog.Blocked(Em, k2);
+            if (no != null) card.Add(Cozy.Txt(Capital(no) + ".", 11f, Cozy.Telha, wrap: true));
         }
 
         static void MaterialCost(VisualElement tile, Item item, int need, int have)
@@ -417,6 +420,12 @@ namespace Hearth.Client
             OpenSubmenu("construir");
         }
 
+        /// <summary>Captures: the building menu with one of its tools in hand.</summary>
+        void ShowBuildTool(string key)
+        {
+            foreach (BuildTool? tool in BuildStrip()) if (tool.HasValue && tool.Value.Key == key) { UseBuildTool(tool.Value); return; }
+        }
+
         int _decorTab;
         void BuildMenu()
         {
@@ -495,6 +504,8 @@ namespace Hearth.Client
             {
                 palette.Add(Cozy.Txt(Capital(PartCatalog.Name(tools.PlaceKind)), 14f, Cozy.Mel));
                 palette.Add(Cozy.Txt(PlaceDescription(tools.PlaceKind), 12f, Cozy.CremeSuave, wrap: true));
+                string no = PlaceCatalog.Blocked(Em, tools.PlaceKind);
+                if (no != null) palette.Add(Cozy.Txt(Capital(no) + ".", 11f, Cozy.Telha, wrap: true));
                 if (PartStyles.HasTiers(tools.PlaceKind))
                 {
                     // Shown rough, common, fine; stored as PartStyles (0 is the common piece).
@@ -626,6 +637,7 @@ namespace Hearth.Client
                 bool remove = allowRemoval && block == BlockIds.Air;
                 bool on = chosen == block;
                 VisualElement tile = Cozy.Tile(38f, 38f, () => pick(b), chosen: on, fill: Cozy.Fundo);
+                tile.name = "material-" + block;
                 tile.style.marginRight = 4;
                 tile.style.marginBottom = 2;
                 VisualElement pic = remove ? Cozy.Icon("icons/lixeira", Color.white, 22f) : Cozy.ItemIcon(picture, 24f);
@@ -640,19 +652,6 @@ namespace Hearth.Client
             }
             return row;
         }
-
-        static readonly (string name, ushort block, Item picture)[] WallMaterials =
-        {
-            ("Madeira", 0, Item.Log), ("Tijolo de pedra", BlockIds.StoneBrick, Item.StoneBrick), ("Pedra escura", BlockIds.StoneBrickDark, Item.DarkStone),
-            ("Arenito", BlockIds.SandstoneBrick, Item.Sandstone), ("Tijolo de barro", BlockIds.ClayBrick, Item.ClayBrick),
-            ("Enxaimel", BlockIds.Plaster, Item.Clay), ("Sapê", BlockIds.Thatch, Item.Grain),
-        };
-
-        static readonly (string name, ushort block, Item picture)[] FloorMaterials =
-        {
-            ("Tijolo de pedra", BlockIds.StoneBrick, Item.StoneBrick), ("Tábuas", BlockIds.Planks, Item.Log), ("Pedra escura", BlockIds.StoneBrickDark, Item.DarkStone),
-            ("Arenito", BlockIds.SandstoneBrick, Item.Sandstone), ("Tijolo de barro", BlockIds.ClayBrick, Item.ClayBrick),
-        };
 
         /// <summary>The chosen tool's palette: only what that tool uses, each on one short line.</summary>
         VisualElement BuildPalette(BuildTool tool, ToolController tools, ColonyStock stock)
@@ -684,11 +683,10 @@ namespace Hearth.Client
             }
             void RoofCover()
             {
-                (string, ushort, Item)[] covers = { ("Telhas de madeira", BlockIds.RoofTiles, Item.Log), ("Sapê (trigo)", BlockIds.Thatch, Item.Grain) };
-                box.Add(PaletteRow("Cobertura", Swatches(covers, tools.HouseRoofBlock, stock, b => { ToolController.Instance.HouseRoofBlock = b; OpenSubmenu("construir"); })));
+                box.Add(PaletteRow("Cobertura", Swatches(PlaceCatalog.Covers, tools.HouseRoofBlock, stock, b => { ToolController.Instance.HouseRoofBlock = b; OpenSubmenu("construir"); })));
             }
-            void Walls() => box.Add(PaletteRow("Paredes", Swatches(WallMaterials, tools.HouseWall, stock, b => { ToolController.Instance.HouseWall = b; OpenSubmenu("construir"); })));
-            void Floors() => box.Add(PaletteRow("Piso", Swatches(FloorMaterials, tools.FloorMaterial, stock, b => { ToolController.Instance.FloorMaterial = b; OpenSubmenu("construir"); })));
+            void Walls() => box.Add(PaletteRow("Paredes", Swatches(PlaceCatalog.Walls, tools.HouseWall, stock, b => { ToolController.Instance.HouseWall = b; OpenSubmenu("construir"); })));
+            void Floors() => box.Add(PaletteRow("Piso", Swatches(PlaceCatalog.Floors, tools.FloorMaterial, stock, b => { ToolController.Instance.FloorMaterial = b; OpenSubmenu("construir"); })));
             void Note(string text) => box.Add(Cozy.Txt(text, 11f, Cozy.CremeSuave, wrap: true));
 
             switch (tool.Key)
@@ -730,14 +728,8 @@ namespace Hearth.Client
                     break;
                 case "blocos":
                 {
-                    (string, ushort, Item)[] blocks =
-                    {
-                        ("Tijolo de pedra", BlockIds.StoneBrick, Item.StoneBrick), ("Pedra escura", BlockIds.StoneBrickDark, Item.DarkStone), ("Arenito", BlockIds.SandstoneBrick, Item.Sandstone),
-                        ("Tijolo de barro", BlockIds.ClayBrick, Item.ClayBrick), ("Madeira", BlockIds.Planks, Item.Log), ("Reboco", BlockIds.Plaster, Item.Clay),
-                        ("Sapê", BlockIds.Thatch, Item.Grain), ("Tirar", BlockIds.Air, Item.Log),
-                    };
                     ushort chosen = tools.Current == Tool.Blocks ? tools.BlockMaterial : (ushort)0xFFFF;
-                    box.Add(PaletteRow("Bloco", Swatches(blocks, chosen, stock, b => { ToolController.Instance.BlockMaterial = b; PickTool(Tool.Blocks); OpenSubmenu("construir"); }, allowRemoval: true)));
+                    box.Add(PaletteRow("Bloco", Swatches(PlaceCatalog.Blocks, chosen, stock, b => { ToolController.Instance.BlockMaterial = b; PickTool(Tool.Blocks); OpenSubmenu("construir"); }, allowRemoval: true)));
                     break;
                 }
                 case "desmontar":

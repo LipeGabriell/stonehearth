@@ -1380,7 +1380,19 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.RenderTo(_ui);
             GameUI.Instance.SendMessage("OpenSubmenu", "colocar");
             for (int i = 0; i < 10; i++) yield return null;
+            // Um botão por peça do catálogo, de verdade na tela (a varredura de PlaceCatalogTests cobre o resto).
+            VisualElement root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            for (int c = 0; c < PlaceCatalog.Categories.Length; c++)
+                foreach (PartKind kind in PlaceCatalog.Shown(em, c)) Assert.IsNotNull(root.Q("place-" + kind), $"{kind} no menu Colocar");
+            StringAssert.Contains("Só depois de matar o dragão", root.Q("place-" + PartKind.DragonSkull).tooltip);
             yield return Capture("place-menu.png");
+            ToolController.Instance.PlaceKind = PartKind.DragonSkull;
+            ToolController.Instance.SetTool(Tool.Place);
+            GameUI.Instance.SendMessage("OpenSubmenu", "colocar");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("place-menu-cranio.png");
+            ToolController.Instance.SetTool(Tool.Select);
         }
 
         /// <summary>The map keeps unknown towns hidden until a cartographer makes contact.</summary>

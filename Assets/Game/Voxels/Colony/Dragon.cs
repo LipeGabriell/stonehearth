@@ -338,6 +338,7 @@ namespace Hearth.Village
         {
             why = null;
             if (!em.Exists(post) || em.GetComponentData<MechanicalPart>(post).Kind != PartKind.OfferingPost) { why = "não é um poste de oferenda"; return false; }
+            if (!MechanicsSystem.IsBuilt(em, post)) { why = "o poste ainda não está pronto"; return false; }
             if (em.HasComponent<OfferingTie>(post)) { why = "já há um animal amarrado"; return false; }
             int3 at = em.GetComponentData<MechanicalPart>(post).Anchor;
             using var q = em.CreateEntityQuery(typeof(Animal));

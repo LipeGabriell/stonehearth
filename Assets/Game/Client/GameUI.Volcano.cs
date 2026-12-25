@@ -76,7 +76,7 @@ namespace Hearth.Client
             using var parts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity post in parts)
             {
-                if (em.GetComponentData<MechanicalPart>(post).Kind != PartKind.OfferingPost || em.HasComponent<OfferingTie>(post)) continue;
+                if (em.GetComponentData<MechanicalPart>(post).Kind != PartKind.OfferingPost || em.HasComponent<OfferingTie>(post) || !MechanicsSystem.IsBuilt(em, post)) continue;
                 Entity post1 = post;
                 body.Add(Cozy.Btn($"Amarrar um animal no poste (Ira −{DragonRules.IreOffering:0} no próximo voo)", () =>
                 {
@@ -156,7 +156,7 @@ namespace Hearth.Client
                 if (altar != Entity.Null && Altar.CanStartRite(em, altar, out _))
                 {
                     any = true;
-                    bool suit = em.HasComponent<Equipment>(v) && em.GetComponentData<Equipment>(v).Suit;
+                    bool suit = Heat.Suited(em, v) || Colony.Stock(em).Get(Item.SalamanderSuit) > 0; // ele o veste antes de ir
                     strip.Add(Cozy.Btn($"Rito no altar ígneo ({MageRules.RiteDays:0} dias, {MageRules.RiteFood} de comida" + (suit ? ")" : "; sem traje, falha)"), () =>
                     {
                         if (!Altar.Order(Em, v, out string why)) ColonyLog.Post(Em, $"Rito recusado: {why}.", MessageKind.Work, null, v);

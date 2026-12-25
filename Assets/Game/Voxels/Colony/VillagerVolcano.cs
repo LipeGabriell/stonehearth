@@ -70,6 +70,13 @@ namespace Hearth.Village
             if (em.HasComponent<RiteOrder>(v))
             {
                 Entity altar = em.GetComponentData<RiteOrder>(v).Altar;
+                // Antes de ir, veste o traje de salamandra que houver no estoque (sem ele o rito falha).
+                if (!Heat.Suited(em, v) && Available(v, Item.SalamanderSuit, 1))
+                {
+                    if (CoolingDown(v, TaskKind.Equip)) return false;
+                    Begin(v, new VillagerTask { Kind = TaskKind.Equip, Item = Item.SalamanderSuit, Count = 1 }, "vestindo o traje de salamandra");
+                    return true;
+                }
                 em.RemoveComponent<RiteOrder>(v);
                 if (!em.Exists(altar)) return false;
                 Begin(v, new VillagerTask { Kind = TaskKind.Rite, Entity = altar, Target = em.GetComponentData<MechanicalPart>(altar).Anchor }, "indo ao altar ígneo");

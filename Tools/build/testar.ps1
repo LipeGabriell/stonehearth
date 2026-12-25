@@ -12,6 +12,8 @@ $Editor = Join-Path $env:ProgramFiles "Unity\Hub\Editor\$Version\Editor\Unity.ex
 $Cases = switch ($Grupo) {
     'construcao' {
         'ConstructionAndMechanicsTests'
+        # Acesso: nada com custo fica sem botão.
+        'PlaceCatalogTests'
         'VillagerTests.ManualHouse'
         'VillagerTests.StartingGrain'
         'VillagerTests.Villagers_BuildAHouse'
@@ -23,6 +25,7 @@ $Cases = switch ($Grupo) {
     'tudo' { '' }
     # H4-6: só o que a lava, o vulcão, o dragão e o Mago tocam (a rodada curta; o h2 inteiro os inclui).
     'vulcao' {
+        'PlaceCatalogTests'
         'WaterSimulationTests'
         'SeaTests'
         'LavaTests'
@@ -138,6 +141,8 @@ $Cases = switch ($Grupo) {
         'SwampTests'
         # H4-7: eventos mundiais (erupção, surto e semente, dragão errante, migração, meteoros, astrolábio, save em cada fase).
         'WorldEventTests'
+        # Acesso: toda peça e todo bloco com custo num menu; aço negro, flecha, cinza e madeira ancestral com efeito.
+        'PlaceCatalogTests'
     }
     # Interface: a rodada curta do HUD B (estandartes, tecido, alertas) e do menu de Ofícios.
     'hud' {
@@ -146,6 +151,7 @@ $Cases = switch ($Grupo) {
     }
     'interface' {
         'GameDemoCapture.BuildMenu'
+        'GameDemoCapture.PlaceMenu'
         'GameDemoCapture.NeighborsMap'
         'GameDemoCapture.DefenseMenu'
         'GameDemoCapture.MainMenu_AndChoosingTheSettlers'

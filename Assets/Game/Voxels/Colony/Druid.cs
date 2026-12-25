@@ -416,6 +416,8 @@ namespace Hearth.Village
         public static void Make(EntityManager em, Entity v)
         {
             Villager who = em.GetComponentData<Villager>(v);
+            // A ferramenta do ofício que ele deixa fica para outro.
+            if (Professions.Tool(who.Profession, out Hearth.Voxels.Construction.Item tool) && em.HasComponent<VillagerBody>(v)) StockpileOps.Drop(em, tool, 1, em.GetComponentData<VillagerBody>(v).Feet);
             who.Profession = Profession.Druid;
             who.Experience = 0;
             em.SetComponentData(v, who);

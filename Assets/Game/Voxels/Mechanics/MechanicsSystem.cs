@@ -388,14 +388,21 @@ namespace Hearth.Voxels.Mechanics
                 if (state.Occupancy.ContainsKey(cell)) { error = PlaceError.Occupied; break; }
             }
             cells.Dispose();
-            // H3-1: uma mesa do prefeito por assentamento.
-            if (error == PlaceError.None && kind == PartKind.MayorDesk && Hearth.Village.Cities.DeskTaken(em, anchor)) error = PlaceError.OnePerPlace;
-            // H4-6: o altar ígneo, um por mundo, só a até 2 blocos de lava.
-            if (error == PlaceError.None && kind == PartKind.IgneousAltar) error = Hearth.Village.Altar.CanPlace(em, anchor, orientation);
-            // H4-7: o astrolábio, a céu aberto.
-            if (error == PlaceError.None && kind == PartKind.Astrolabe) error = Hearth.Village.WorldEvents.CanPlaceAstrolabe(em, anchor, orientation);
-            return error;
+            return error == PlaceError.None ? Rule(em, kind, anchor, orientation) : error;
         }
+
+        /// <summary>A regra própria da peça naquele lugar (o espaço à parte): também vale para a peça
+        /// desenhada na planta de uma casa.</summary>
+        public static PlaceError Rule(EntityManager em, PartKind kind, int3 anchor, byte orientation) => kind switch
+        {
+            // H3-1: uma mesa do prefeito por assentamento.
+            PartKind.MayorDesk => Hearth.Village.Cities.DeskTaken(em, anchor) ? PlaceError.OnePerPlace : PlaceError.None,
+            // H4-6: o altar ígneo, um por mundo, só a até 2 blocos de lava.
+            PartKind.IgneousAltar => Hearth.Village.Altar.CanPlace(em, anchor, orientation),
+            // H4-7: o astrolábio, a céu aberto.
+            PartKind.Astrolabe => Hearth.Village.WorldEvents.CanPlaceAstrolabe(em, anchor, orientation),
+            _ => PlaceError.None,
+        };
 
         /// <summary>Move an existing object without replacing its entity, so linked stock,
         /// ownership and machine state stay attached to it.</summary>
@@ -415,6 +422,8 @@ namespace Hearth.Voxels.Mechanics
                 if (state.Occupancy.TryGetValue(cell, out Entity other) && other != part)
                 { next.Dispose(); return PlaceError.Occupied; }
             }
+            // H4-6: o altar não se muda para longe da lava.
+            if (value.Kind == PartKind.IgneousAltar && !Hearth.Village.Altar.NearLava(em, anchor, orientation)) { next.Dispose(); return PlaceError.NeedsLava; }
 
             var previous = new NativeList<int3>(32, Allocator.Temp);
             PartCatalog.Footprint(value.Kind, value.Anchor, value.Orientation, previous);
