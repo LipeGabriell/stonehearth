@@ -15,6 +15,9 @@ namespace Hearth.Voxels.Tests
     [Category("Stress"), Category("Slow")]
     public class CityLoadTests
     {
+        /// <summary>Moradores por cidade nesta medida: fixo, para a série não mudar com o teto (de teste) da cidade.</summary>
+        const int PorCidade = 12;
+
         [Test]
         public void ACapitalAndTwoFullCities_StayWithinTheFrameBudget()
         {
@@ -53,7 +56,7 @@ namespace Hearth.Voxels.Tests
                 reader = VoxelReader.Create(em);
                 Entity mayor = Entity.Null;
                 int placed = 0;
-                for (int i = 0; i < 40 && placed < CityRules.MostResidents; i++)
+                for (int i = 0; i < 40 && placed < PorCidade; i++)
                 {
                     if (!Nav.TryStandNear(ref reader, places[c] + new int2(-5 + i % 6 * 2, 3 + i / 6 * 2), y, 6, out int3 feet)) continue;
                     Entity v = ColonySetup.SpawnVillager(em, "Cidade", feet, Profession.Worker, (uint)(40 + c * 20 + i));
@@ -61,7 +64,7 @@ namespace Hearth.Voxels.Tests
                     if (mayor == Entity.Null) mayor = v;
                     placed++;
                 }
-                Assert.AreEqual(CityRules.MostResidents, placed, "uma cidade cheia");
+                Assert.AreEqual(PorCidade, placed, "a gente da cidade");
                 if (Nav.TryStandNear(ref reader, places[c] + new int2(6, -4), y, 6, out int3 deskAt))
                     MechanicsApi.TryPlace(em, PartKind.MayorDesk, deskAt, 0, out _, built: true, check: false);
                 Cities.CharterForTests(em, post, mayor);
@@ -73,17 +76,19 @@ namespace Hearth.Voxels.Tests
 
             for (int i = 0; i < 90; i++) { w.Tick(); posts.Update(); cities.Update(); }
             var watch = new System.Diagnostics.Stopwatch();
-            double worst = 0;
+            double worst = 0, cpu = 0;
             int slow = 0;
             const int frames = 1800;
             for (int i = 0; i < frames; i++)
             {
                 long before = watch.ElapsedTicks;
+                double cpuBefore = MedidaDeTempo.ProcessadorMs();
                 watch.Start();
                 w.Tick();
                 posts.Update();
                 cities.Update();
                 watch.Stop();
+                cpu += MedidaDeTempo.ProcessadorMs() - cpuBefore;
                 double ms = (watch.ElapsedTicks - before) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
                 worst = System.Math.Max(worst, ms);
                 if (ms > 16.0) slow++;
@@ -92,8 +97,7 @@ namespace Hearth.Voxels.Tests
             Debug.Log($"[Stress] a capital de 24 e duas cidades de 12 a 300 blocos: {average:0.00} ms a frame on average, worst {worst:0.0} ms, {slow} frames over 16 ms; "
                       + $"cidades ligadas {Cities.LinkedCount(em)}");
             foreach (Entity post in made) Assert.IsTrue(Cities.IsCity(em, post), "as duas seguem cidades");
-            Assert.Less(average, 10.0, "três lugares vivos custam o que quarenta aldeões podem");
-            Assert.LessOrEqual(slow, 8, "só tropeços raros");
+            MedidaDeTempo.Conferir("a capital de 24 e duas cidades", average, cpu / frames, 10.0, slow, 8, frames);
         }
     }
 }

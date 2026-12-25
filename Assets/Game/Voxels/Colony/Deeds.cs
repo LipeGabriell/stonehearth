@@ -52,14 +52,14 @@ namespace Hearth.Village
         public static readonly Title[] Titles =
         {
             new Title { Kind = DeedKind.Felled, Count = 50, Name = "Lenhador de mão cheia", Effect = "Corta árvores 15% mais rápido." },
-            new Title { Kind = DeedKind.Mined, Count = 120, Name = "Toupeira da vila", Effect = "Cava 15% mais rápido." },
+            new Title { Kind = DeedKind.Mined, Count = 120, Name = "Braço de mineiro", Effect = "Cava 15% mais rápido." },
             new Title { Kind = DeedKind.Built, Count = 250, Name = "Mãos de construtor", Effect = "Constrói 15% mais rápido." },
             new Title { Kind = DeedKind.Crafted, Count = 60, Name = "Artesão dedicado", Effect = "+1 faixa de qualidade no que faz." },
             new Title { Kind = DeedKind.Harvested, Count = 60, Name = "Mão verde", Effect = "10% de chance de colher 1 a mais." },
-            new Title { Kind = DeedKind.Foraged, Count = 40, Name = "Catador de frutinhas", Effect = "Colhe arbusto em metade do tempo." },
-            new Title { Kind = DeedKind.Fished, Count = 30, Name = "Pescador de histórias", Effect = "Pesca 20% mais rápido." },
+            new Title { Kind = DeedKind.Foraged, Count = 40, Name = "Conhecedor da mata", Effect = "Colhe arbustos na metade do tempo." },
+            new Title { Kind = DeedKind.Fished, Count = 30, Name = "Mão boa para a pesca", Effect = "Pesca 20% mais rápido." },
             new Title { Kind = DeedKind.Beaten, Count = 5, Name = "Terror dos orcs", Effect = "Ataque +0,5 contra orcs." },
-            new Title { Kind = DeedKind.Treated, Count = 5, Name = "Anjo da guarda", Effect = "Trata e levanta caído 25% mais rápido." },
+            new Title { Kind = DeedKind.Treated, Count = 5, Name = "Anjo da guarda", Effect = "Trata e levanta feridos 25% mais rápido." },
         };
 
         /// <summary>The title of a kind of deed, and how many it takes (-1: none).</summary>
@@ -221,7 +221,7 @@ namespace Hearth.Village
                         int bit = 1 << (int)t.Kind;
                         if ((told.Announced & bit) != 0 || Count(em, v, t.Kind) < t.Count) continue;
                         told.Announced |= bit;
-                        ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} agora é conhecido(a) como \"{t.Name}\" ({t.Count} feitos).", MessageKind.Goal, null, v);
+                        ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} ganhou o apelido de \"{t.Name}\" ({t.Count} feitos).", MessageKind.Goal, null, v);
                     }
                     if (told.Announced == before) continue;
                     if (em.HasComponent<VillagerTitles>(v)) em.SetComponentData(v, told);
@@ -234,7 +234,7 @@ namespace Hearth.Village
             {
                 u.Flags |= BeekeeperFlag;
                 em.SetComponentData(colony, u);
-                ColonyLog.Post(em, "De tanto colher frutinhas entre as flores, a vila aprendeu a lidar com as abelhas. Com um fumigador do carpinteiro, o fazendeiro experiente colhe mais mel.", MessageKind.Goal);
+                ColonyLog.Post(em, "A vila aprendeu a lidar com abelhas. Com o fumigador do carpinteiro, um fazendeiro experiente colhe mais mel.", MessageKind.Goal);
             }
         }
     }

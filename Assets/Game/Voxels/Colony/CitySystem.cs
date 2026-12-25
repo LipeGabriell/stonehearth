@@ -132,7 +132,7 @@ namespace Hearth.Village
 
         /// <summary>
         /// Imigrantes pela regra da vila, com o humor médio da cidade: a cada 1,5 dia, com humor e
-        /// comida, até 12 moradores; não com humor baixo. Quem chega já mora na cidade e entra
+        /// comida, até o teto da cidade (CityRules.MostResidents); não com humor baixo. Quem chega já mora na cidade e entra
         /// andando pela borda da área.
         /// </summary>
         void Immigration(Entity post, double now)

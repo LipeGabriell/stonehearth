@@ -38,7 +38,7 @@ namespace Hearth.Client
         protected override void OnUpdate()
         {
             if (!Lava.TryState(EntityManager, out LavaState lava)) return;
-            float t = UnityEngine.Time.realtimeSinceStartup;
+            float t = UnityEngine.Time.time; // tempo de jogo: a pausa para as faíscas
             // O que mudou: refeito por subchunk.
             if (!lava.Changed.IsEmpty)
             {
@@ -125,7 +125,7 @@ namespace Hearth.Client
         /// <summary>Chamas de aviso sobre o lugar (provisório: cubinhos de fogo pequenos).</summary>
         public static void Mark(int3 at)
         {
-            CubeFx.Fire(new Vector3(at.x + 0.5f, at.y + 0.1f, at.z + 0.5f), 0.45f, Time.realtimeSinceStartup, at.x * 7 + at.z, 10, 0);
+            CubeFx.Fire(new Vector3(at.x + 0.5f, at.y + 0.1f, at.z + 0.5f), 0.45f, Time.time, at.x * 7 + at.z, 10, 0);
         }
     }
 }

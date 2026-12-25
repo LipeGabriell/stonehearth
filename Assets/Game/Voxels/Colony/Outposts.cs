@@ -139,7 +139,9 @@ namespace Hearth.Village
         /// <summary>Blocks (across) a marker keeps from the banner and from another marker.</summary>
         public const float MinDistance = 150f;
         public const int FewestFounders = 2, MostFounders = 6;
-        public const int MostResidents = 6, FewestResidents = 1;
+        /// <summary>Teto de moradores do posto. VALOR DE TESTE (22/12; era 6): até onde ele cresce depois de fundado.</summary>
+        public const int MostResidents = 12;
+        public const int FewestResidents = 1;
         public const int FoundingLogs = 12, FoundingFoodPerPerson = 5;
         /// <summary>The cart holds this many stacks ("pilhas")...</summary>
         public const int CartStacks = 24;
@@ -161,7 +163,7 @@ namespace Hearth.Village
         public const int VillageFoodReserve = 4;
         /// <summary>Hungrier than this, with nothing to eat at the post: the resident walks home.</summary>
         public const float LeaveHunger = 0.15f;
-        /// <summary>"Passei fome no posto". PROVISIONAL value: the spec gives no number.</summary>
+        /// <summary>"Passou fome no posto". PROVISIONAL value: the spec gives no number.</summary>
         public const sbyte StarvedAtPostMood = -10;
         public const float StarvedAtPostDays = 3f;
         /// <summary>A lookout on watch at the post sees orc bands on the road this near the marker (blocks).</summary>
@@ -574,7 +576,7 @@ namespace Hearth.Village
         {
             Outpost p = em.GetComponentData<Outpost>(post);
             if (p.Phase != OutpostPhase.Founded) return "o posto ainda não foi fundado";
-            int most = Cities.MostResidents(em, post); // H3-1: a cidade, até 12
+            int most = Cities.MostResidents(em, post); // H3-1: a cidade tem o teto dela
             if (Headcount(em, post) >= most) return $"{(most > OutpostRules.MostResidents ? "a cidade" : "o posto")} já tem {most} moradores";
             if (!CanSend(em, v)) return "não pode viajar agora";
             if (Settlements.HomeOf(em, v) != Settlements.Village(em)) return "não mora na vila";
