@@ -41,6 +41,10 @@ namespace Hearth.Voxels
         /// <summary>A mesa do troll: uma laje 3 × 3 de um bloco, a até tantos blocos do maior veio.</summary>
         public const int TableSide = 3, TableReach = 14;
         public const int Samples = 900;
+        /// <summary>Garantias (22/12): o que o sorteio não achou é procurado coluna a coluna, uma a cada tantas.</summary>
+        public const int SearchStep = 3;
+        /// <summary>Tentativas a mais da mesa do troll, cada vez um pouco mais longe do veio.</summary>
+        public const int TableSearch = 100;
     }
 
     public static class FrozenMassif
@@ -89,57 +93,34 @@ namespace Hearth.Voxels
             for (int i = 0; i < high.Length * 2 && site.Veins.Length < veins; i++)
             {
                 int2 p = high[random.NextInt(high.Length)];
-                TerrainColumn c = TerrainGenerator.Column(p.x, p.y, ctx);
-                if (c.Surface < MassifRules.CrystalFrom || c.HasWater) continue;
-                if (!FaceDirection(p, c.Surface, 1, ctx, out _, out _)) continue;
-                bool near = false;
-                for (int k = 0; k < site.Veins.Length; k++) near |= math.distance((float2)site.Veins[k].xz, (float2)p) < 12f;
-                if (near) continue;
-                int size = random.NextInt(MassifRules.CrystalVeinMin, MassifRules.CrystalVeinMax + 1);
-                int3 top = new int3(p.x, c.Surface - 1, p.y);
-                for (int k = 0; k < size; k++) Put(ref map, top - new int3(0, k, 0), BlockIds.GlacialCrystal);
-                // O maior primeiro (a mesa do troll fica junto dele).
-                if (site.Veins.Length > 0 && size > site.VeinSizes[0])
-                {
-                    site.Veins.Add(site.Veins[0]);
-                    site.VeinSizes.Add(site.VeinSizes[0]);
-                    site.Veins[0] = top;
-                    site.VeinSizes[0] = (byte)size;
-                }
-                else
-                {
-                    site.Veins.Add(top);
-                    site.VeinSizes.Add((byte)size);
-                }
+                if (VeinFits(p, site, true, ctx, out int surface)) AddVein(ref map, ref site, new int3(p.x, surface - 1, p.y), random.NextInt(MassifRules.CrystalVeinMin, MassifRules.CrystalVeinMax + 1));
+            }
+            // Garantias (22/12): faltando, coluna a coluna; por fim, sem face nenhuma, à mostra no chão do alto.
+            if (site.Veins.Length < MassifRules.VeinsMin)
+            {
+                using NativeList<int2> all = Search(map, place, MassifRules.CrystalFrom, float.MaxValue);
+                for (int pass = 0; pass < 2; pass++)
+                for (int i = 0; i < all.Length && site.Veins.Length < MassifRules.VeinsMin; i++)
+                    if (VeinFits(all[i], site, pass == 0, ctx, out int surface))
+                        AddVein(ref map, ref site, new int3(all[i].x, pass == 0 ? surface - 1 : surface, all[i].y), MassifRules.CrystalVeinMax);
             }
 
             // A toca de gelo: um vão raso cavado numa face na neve eterna, com o chão de gelo.
             for (int i = 0; i < high.Length * 2 && site.Den.Equals(default(int3)); i++)
+                TryDen(ref map, ref site, high[random.NextInt(high.Length)], ctx);
+            if (site.Den.Equals(default(int3)))
             {
-                int2 p = high[random.NextInt(high.Length)];
-                TerrainColumn c = TerrainGenerator.Column(p.x, p.y, ctx);
-                if (c.Surface < MassifRules.DenFrom || c.HasWater) continue;
-                if (!FaceDirection(p, c.Surface, 2, ctx, out int2 outward, out int floor)) continue;
-                if (c.Surface - floor < 6) continue;
-                // Da boca (na face) para dentro: três de largura, três de altura, DenDepth de fundo.
-                int2 side = new int2(-outward.y, outward.x);
-                for (int k = 0; k < MassifRules.DenDepth; k++)
-                for (int w = -1; w <= 1; w++)
-                {
-                    int2 col = p - outward * (k - 1) + side * w;
-                    for (int y = floor + 1; y <= floor + 3; y++) Put(ref map, new int3(col.x, y, col.y), BlockIds.Air);
-                    Put(ref map, new int3(col.x, floor, col.y), BlockIds.Ice);
-                }
-                site.DenMouth = new int3(p.x + outward.x, floor + 1, p.y + outward.y);
-                site.Den = new int3(p.x - outward.x * (MassifRules.DenDepth - 2), floor + 1, p.y - outward.y * (MassifRules.DenDepth - 2));
-                break;
+                using NativeList<int2> all = Search(map, place, MassifRules.DenFrom - TerrainGenerator.MountainStep, float.MaxValue);
+                for (int i = 0; i < all.Length && site.Den.Equals(default(int3)); i++) TryDen(ref map, ref site, all[i], ctx);
             }
 
             // A mesa do troll: uma laje plana perto do maior veio (ou, sem veio, no ponto mais alto achado).
             int2 anchor = site.Veins.Length > 0 ? site.Veins[0].xz : high.Length > 0 ? high[0] : (int2)place.Centre;
-            for (int tries = 0; tries < 80 && site.Table.Equals(default(int3)); tries++)
+            for (int tries = 0; tries < 80 + 2 * MassifRules.TableSearch && site.Table.Equals(default(int3)); tries++)
             {
-                int2 p = anchor + random.NextInt2(-MassifRules.TableReach, MassifRules.TableReach + 1);
+                // Garantias (22/12): sem laje plana ali, mais longe um pouco a cada tentativa.
+                int reach = MassifRules.TableReach + math.max(0, tries - 80) / 8;
+                int2 p = anchor + random.NextInt2(-reach, reach + 1);
                 if (math.distancesq((float2)p, (float2)anchor) < 16f) continue;
                 if (!Flat(p, ctx, out int surface)) continue;
                 for (int z = 0; z < MassifRules.TableSide; z++)
@@ -150,19 +131,98 @@ namespace Hearth.Voxels
 
             // As flores-da-neve, na encosta gelada (bioma Frio, sobre neve ou grama fria, sem água).
             int flowers = random.NextInt(MassifRules.FlowersMin, MassifRules.FlowersMax + 1);
-            for (int i = 0; i < slopes.Length * 2 && site.Flowers < flowers; i++)
+            for (int i = 0; i < slopes.Length * 2 && site.Flowers < flowers; i++) TryFlower(ref map, ref site, slopes[random.NextInt(slopes.Length)], ctx);
+            if (site.Flowers < MassifRules.FlowersMin)
             {
-                int2 p = slopes[random.NextInt(slopes.Length)];
-                TerrainColumn c = TerrainGenerator.Column(p.x, p.y, ctx);
-                if (c.Biome != Biome.Cold || c.HasWater || c.Boulder) continue;
-                var at = new int3(p.x, c.Surface + 1, p.y);
-                if (map.DeepProps.ContainsKey(at)) continue;
-                Put(ref map, at, BlockIds.Snowflower);
-                site.Flowers++;
+                using NativeList<int2> all = Search(map, place, TerrainGenerator.MountainBase, float.MaxValue);
+                for (int i = 0; i < all.Length && site.Flowers < MassifRules.FlowersMin; i++) TryFlower(ref map, ref site, all[i], ctx);
             }
             high.Dispose();
             slopes.Dispose();
             map.Massif = site;
+        }
+
+        /// <summary>As colunas do maciço (uma a cada SearchStep) com a altura grossa numa faixa, sempre na
+        /// mesma ordem espalhada: para achar o que o sorteio não achou.</summary>
+        static NativeList<int2> Search(in WorldMap map, in PlanPlace place, float from, float to)
+        {
+            var found = new NativeList<int2>(1024, Allocator.Temp);
+            int r = (int)place.Radius, step = MassifRules.SearchStep;
+            int2 extent = map.Size * WorldMap.CellSize;
+            for (int z = -r; z <= r; z += step)
+            for (int x = -r; x <= r; x += step)
+            {
+                if (x * x + z * z > r * r) continue;
+                int2 p = (int2)math.floor(place.Centre) + new int2(x, z);
+                if (math.any(p < 8) || math.any(p >= extent - 8)) continue;
+                float h = map.HeightAt(new float2(p));
+                if (h >= from && h <= to) found.Add(p);
+            }
+            // Espalhadas (senão tudo cairia num canto do maciço).
+            var random = Random.CreateFromIndex(math.hash(new float3(place.Centre, from)));
+            for (int i = found.Length - 1; i > 0; i--)
+            {
+                int j = random.NextInt(0, i + 1);
+                (found[i], found[j]) = (found[j], found[i]);
+            }
+            return found;
+        }
+
+        static bool VeinFits(int2 p, in MassifSite site, bool face, in TerrainContext ctx, out int surface)
+        {
+            TerrainColumn c = TerrainGenerator.Column(p.x, p.y, ctx);
+            surface = c.Surface;
+            if (c.Surface < MassifRules.CrystalFrom || c.HasWater) return false;
+            if (face && !FaceDirection(p, c.Surface, 1, ctx, out _, out _)) return false;
+            for (int k = 0; k < site.Veins.Length; k++) if (math.distance((float2)site.Veins[k].xz, (float2)p) < 12f) return false;
+            return true;
+        }
+
+        /// <summary>Um veio de tantos blocos para baixo; o maior primeiro (a mesa do troll fica junto dele).</summary>
+        static void AddVein(ref WorldMap map, ref MassifSite site, int3 top, int size)
+        {
+            for (int k = 0; k < size; k++) Put(ref map, top - new int3(0, k, 0), BlockIds.GlacialCrystal);
+            if (site.Veins.Length > 0 && size > site.VeinSizes[0])
+            {
+                site.Veins.Add(site.Veins[0]);
+                site.VeinSizes.Add(site.VeinSizes[0]);
+                site.Veins[0] = top;
+                site.VeinSizes[0] = (byte)size;
+            }
+            else
+            {
+                site.Veins.Add(top);
+                site.VeinSizes.Add((byte)size);
+            }
+        }
+
+        static void TryDen(ref WorldMap map, ref MassifSite site, int2 p, in TerrainContext ctx)
+        {
+            TerrainColumn c = TerrainGenerator.Column(p.x, p.y, ctx);
+            if (c.Surface < MassifRules.DenFrom || c.HasWater) return;
+            if (!FaceDirection(p, c.Surface, 2, ctx, out int2 outward, out int floor)) return;
+            if (c.Surface - floor < 6) return;
+            // Da boca (na face) para dentro: três de largura, três de altura, DenDepth de fundo.
+            int2 side = new int2(-outward.y, outward.x);
+            for (int k = 0; k < MassifRules.DenDepth; k++)
+            for (int w = -1; w <= 1; w++)
+            {
+                int2 col = p - outward * (k - 1) + side * w;
+                for (int y = floor + 1; y <= floor + 3; y++) Put(ref map, new int3(col.x, y, col.y), BlockIds.Air);
+                Put(ref map, new int3(col.x, floor, col.y), BlockIds.Ice);
+            }
+            site.DenMouth = new int3(p.x + outward.x, floor + 1, p.y + outward.y);
+            site.Den = new int3(p.x - outward.x * (MassifRules.DenDepth - 2), floor + 1, p.y - outward.y * (MassifRules.DenDepth - 2));
+        }
+
+        static void TryFlower(ref WorldMap map, ref MassifSite site, int2 p, in TerrainContext ctx)
+        {
+            TerrainColumn c = TerrainGenerator.Column(p.x, p.y, ctx);
+            if (c.Biome != Biome.Cold || c.HasWater || c.Boulder) return;
+            var at = new int3(p.x, c.Surface + 1, p.y);
+            if (map.DeepProps.ContainsKey(at)) return;
+            Put(ref map, at, BlockIds.Snowflower);
+            site.Flowers++;
         }
 
         static void Put(ref WorldMap map, int3 at, ushort block)

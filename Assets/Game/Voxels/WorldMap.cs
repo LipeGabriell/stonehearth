@@ -88,6 +88,8 @@ namespace Hearth.Voxels
         /// checks the kept one failed (WorldPlan.Fail*; 0 when it passed) and where its first
         /// sector starts (radians).</summary>
         public int PlanAttempts, PlanFailures;
+        /// <summary>Every try failed, and the best one was mended (WorldPlanRules.MaxAttempts).</summary>
+        public bool PlanMended;
         public float PlanSectorAngle;
         /// <summary>H4-5: a floresta ancestral (AncientGrove): o lugar, o círculo de pedras e as árvores
         /// ancestrais, a árvore-mãe primeiro. Vazia num mundo sem floresta.</summary>
@@ -187,87 +189,113 @@ namespace Hearth.Voxels
             };
             float2 seedOffset = TerrainGenerator.SeedOffset(seed);
 
-            // The plan (the three world sizes only), laid again with a sub-seed while its check
-            // fails; if every try fails, the one that failed least is kept.
+            // The plan (the three world sizes only), laid again with a sub-seed while its check fails.
+            // The finished world is then counted against the table of guarantees (WorldGuarantees):
+            // anything missing is a failed try too. When every try fails, the best one is made once
+            // more and mended (Mend): a world is never handed over with a place or a goal missing.
             WorldSize planned = WorldSizes.OfVoxels(worldSizeInVoxels);
+            bool counted = planned != WorldSize.Test && !reliefOnly && TerrainStyles.UsesNaturalLevels(style);
             int tries = planned == WorldSize.Test ? 1 : WorldPlanRules.MaxAttempts;
-            int bestAttempt = 0, bestFailures = int.MaxValue;
+            int best = 0, bestScore = int.MaxValue;
             yield return Stages[0];
-            for (int attempt = 0; attempt < tries; attempt++)
+            for (int attempt = 0; ; attempt++)
             {
+                bool mend = attempt == tries;
                 yield return Stages[1];
-                int failures = Relief(ref map, seed, seedOffset, planned, attempt, allocator, ref times);
+                int failures = Relief(ref map, seed, seedOffset, planned, mend ? best : attempt, mend, allocator, ref times);
                 map.PlanAttempts = attempt + 1;
-                if (failures == 0) { bestFailures = 0; break; }
-                if (math.countbits(failures) < math.countbits(bestFailures == int.MaxValue ? -1 : bestFailures)) { bestAttempt = attempt; bestFailures = failures; }
-                if (attempt == tries - 1 && bestAttempt != attempt)
-                    Relief(ref map, seed, seedOffset, planned, bestAttempt, allocator, ref times);
+                map.PlanMended = mend;
+                int missing = 0;
+                bool made = !reliefOnly && (failures == 0 || mend || planned == WorldSize.Test);
+                if (made)
+                {
+                    yield return Stages[2];
+                    Rivers(ref map, seedOffset, allocator, ref times);
+                    yield return Stages[3];
+                    Contents(ref map, seedOffset, allocator, ref times);
+                    if (counted)
+                    {
+                        var clock = System.Diagnostics.Stopwatch.StartNew();
+                        missing = WorldGuarantees.Missing(WorldGuarantees.Measure(map, seedOffset), planned).Count;
+                        times.Guarantees += clock.Elapsed.TotalMilliseconds;
+                        if (missing > 0) failures |= WorldPlan.FailGuarantee;
+                    }
+                }
+                if (planned != WorldSize.Test && !mend && attempt < WorldPlanTest.FailTries) failures |= WorldPlan.FailLayout;
+                map.PlanFailures = planned == WorldSize.Test ? 0 : failures;
+                if (map.PlanFailures == 0 || mend || planned == WorldSize.Test) break;
+                // The best try: first one that got as far as being counted, then the fewest failures.
+                int score = (made ? 0 : 1000) + math.countbits(failures) * 100 + missing;
+                if (score < bestScore) { bestScore = score; best = attempt; }
+                if (made) map.DisposeContents();
             }
-            map.PlanFailures = planned == WorldSize.Test ? 0 : bestFailures;
-            if (reliefOnly)
-            {
-                Finish(ref map, ref times, into);
-                yield break;
-            }
+            Finish(ref map, ref times, into);
+        }
 
-            yield return Stages[2];
+        /// <summary>The levels the rivers run at and the lakes, on the finished relief.</summary>
+        static void Rivers(ref WorldMap map, float2 seedOffset, Allocator allocator, ref WorldMapTimes times)
+        {
             var clock = System.Diagnostics.Stopwatch.StartNew();
             new BuildRiverLevelsJob
             {
                 Height = map.Height,
                 Flow = map.Flow,
                 Downstream = map.Downstream,
-                Size = size,
+                Size = map.Size,
                 CoastSide = map.CoastSide,
                 SeedOffset = seedOffset,
-                Version = version,
-                Style = style,
+                Version = map.Version,
+                Style = map.Style,
                 MinRiverFlow = map.MinRiverFlow,
                 In = map.RiverIn,
                 Out = map.RiverOut,
                 Drop = map.RiverDrop,
                 Near = map.RiverNear,
             }.Schedule().Complete();
-            times.Rivers = clock.Elapsed.TotalMilliseconds;
+            times.Rivers += clock.Elapsed.TotalMilliseconds;
             clock.Restart();
             // The lakes, on the finished map (they keep away from its rivers).
             var lakes = new NativeList<Lake>(16, Allocator.TempJob);
-            map.LakeAt = new NativeArray<short>(n, allocator);
+            map.LakeAt = new NativeArray<short>(map.Height.Length, allocator);
             new PlaceLakesJob
             {
                 Height = map.Height, Flow = map.Flow, Downstream = map.Downstream, RiverNear = map.RiverNear,
                 RiverIn = map.RiverIn, RiverOut = map.RiverOut, RiverDrop = map.RiverDrop,
-                Size = size, CoastSide = map.CoastSide, SeedOffset = seedOffset, Version = version, Style = style, MinRiverFlow = map.MinRiverFlow,
+                Size = map.Size, CoastSide = map.CoastSide, SeedOffset = seedOffset, Version = map.Version, Style = map.Style, MinRiverFlow = map.MinRiverFlow,
                 Lakes = lakes, LakeAt = map.LakeAt,
             }.Schedule().Complete();
             map.Lakes = new NativeArray<Lake>(lakes.AsArray(), allocator);
             lakes.Dispose();
-            times.Lakes = clock.Elapsed.TotalMilliseconds;
-            yield return Stages[3];
-            clock.Restart();
+            times.Lakes += clock.Elapsed.TotalMilliseconds;
+        }
+
+        /// <summary>The caves and what the special places hold, on the finished ground.</summary>
+        static void Contents(ref WorldMap map, float2 seedOffset, Allocator allocator, ref WorldMapTimes times)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             Karst.Build(ref map, seedOffset, allocator);
-            times.Caves = clock.Elapsed.TotalMilliseconds;
+            times.Caves += clock.Elapsed.TotalMilliseconds;
             // H4-5: a floresta ancestral, no chão já feito.
             clock.Restart();
             AncientGrove.Build(ref map, seedOffset, allocator);
             // H4-4: o pântano (o coração, as raízes e as palafitas), também no chão já feito.
             SwampGen.Build(ref map, seedOffset);
-            times.Forest = clock.Elapsed.TotalMilliseconds;
-            Finish(ref map, ref times, into);
+            times.Forest += clock.Elapsed.TotalMilliseconds;
         }
 
         static void Finish(ref WorldMap map, ref WorldMapTimes times, WorldMap[] into)
         {
-            times.Total = times.Plan + times.Erosion + times.Check + times.Rivers + times.Lakes + times.Caves + times.Forest;
+            times.Total = times.Plan + times.Erosion + times.Check + times.Rivers + times.Lakes + times.Caves + times.Forest + times.Guarantees;
             times.Attempts = map.PlanAttempts;
             WorldMapTimes.Last = times;
             into[0] = map;
         }
 
         /// <summary>One try of the relief: the plan of this attempt (none in a test world), the
-        /// eroded height and drainage pushed by it, and the plan's check. Returns the checks that
-        /// failed (0: it passed, or there is no plan).</summary>
-        static int Relief(ref WorldMap map, ulong seed, float2 seedOffset, WorldSize planned, int attempt, Allocator allocator, ref WorldMapTimes times)
+        /// eroded height and drainage pushed by it, and the plan's check. With `mend`, whatever the
+        /// erosion left out of place is put right after it. Returns the checks that failed (0: it
+        /// passed, or there is no plan).</summary>
+        static int Relief(ref WorldMap map, ulong seed, float2 seedOffset, WorldSize planned, int attempt, bool mend, Allocator allocator, ref WorldMapTimes times)
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
             if (map.Plan.IsCreated) map.Plan.Dispose();
@@ -276,7 +304,10 @@ namespace Hearth.Voxels
                 map.Plan = new NativeArray<PlanPlace>(0, allocator);
             else
             {
-                WorldPlan.Layout layout = WorldPlan.Lay(seed, planned, attempt, map.CoastSide, map.Size * CellSize);
+                // Só a planta, que é barata: outra subsemente enquanto algum lugar não couber.
+                WorldPlan.Layout layout = null;
+                for (int sub = 0; sub < WorldPlanRules.LayTries && (layout == null || !layout.Fitted); sub++)
+                    layout = WorldPlan.Lay(seed, planned, attempt + sub * (WorldPlanRules.MaxAttempts + 1), map.CoastSide, map.Size * CellSize);
                 map.Plan = new NativeArray<PlanPlace>(layout.Places, allocator);
                 map.PlanSectorAngle = layout.SectorAngle;
                 if (!layout.Fitted) failures |= WorldPlan.FailLayout;
@@ -288,9 +319,10 @@ namespace Hearth.Voxels
             {
                 Size = map.Size,
                 SeedOffset = seedOffset,
-                Mountains = true,
                 CoastSide = map.CoastSide,
                 Plan = map.Plan,
+                Mend = mend,
+                NoPush = planned != WorldSize.Test && WorldPlanTest.NoPush,
                 Height = map.Height,
                 Flow = map.Flow,
                 Downstream = map.Downstream,
@@ -307,6 +339,7 @@ namespace Hearth.Voxels
                     MinRiverFlow = map.MinRiverFlow,
                 }.Schedule(built);
             }
+            if (mend) built = new MendRiverJob { Height = map.Height, Flow = map.Flow, Downstream = map.Downstream, Plan = map.Plan, Size = map.Size, MinRiverFlow = map.MinRiverFlow }.Schedule(built);
             built.Complete();
             times.Erosion += clock.Elapsed.TotalMilliseconds - mark;
             if (planned == WorldSize.Test) return 0;
@@ -364,6 +397,7 @@ namespace Hearth.Voxels
 
         public void Dispose()
         {
+            DisposeContents();
             if (Height.IsCreated) Height.Dispose();
             if (Flow.IsCreated) Flow.Dispose();
             if (Downstream.IsCreated) Downstream.Dispose();
@@ -371,6 +405,13 @@ namespace Hearth.Voxels
             if (RiverOut.IsCreated) RiverOut.Dispose();
             if (RiverDrop.IsCreated) RiverDrop.Dispose();
             if (RiverNear.IsCreated) RiverNear.Dispose();
+            if (Plan.IsCreated) Plan.Dispose();
+        }
+
+        /// <summary>Throw away what Rivers and Contents made (a try that failed its count), so
+        /// another can be made on the same map.</summary>
+        void DisposeContents()
+        {
             if (Lakes.IsCreated) Lakes.Dispose();
             if (LakeAt.IsCreated) LakeAt.Dispose();
             if (Caverns.IsCreated) Caverns.Dispose();
@@ -382,8 +423,23 @@ namespace Hearth.Voxels
             if (DeepAt.IsCreated) DeepAt.Dispose();
             if (DeepProps.IsCreated) DeepProps.Dispose();
             if (DeepPropColumns.IsCreated) DeepPropColumns.Dispose();
-            if (Plan.IsCreated) Plan.Dispose();
             if (AncientTrees.IsCreated) AncientTrees.Dispose();
+            Lakes = default;
+            LakeAt = default;
+            Caverns = default;
+            Tunnels = default;
+            Sinks = default;
+            KarstAt = default;
+            DeepHalls = default;
+            DeepTunnels = default;
+            DeepAt = default;
+            DeepProps = default;
+            DeepPropColumns = default;
+            AncientTrees = default;
+            Massif = default;
+            Volcano = default;
+            Forest = default;
+            Swamp = default;
         }
     }
 
@@ -391,13 +447,13 @@ namespace Hearth.Voxels
     /// times its plan was laid: what the creation's progress and the timing tests read.</summary>
     public struct WorldMapTimes
     {
-        public double Plan, Erosion, Check, Rivers, Lakes, Caves, Forest, Total;
+        public double Plan, Erosion, Check, Rivers, Lakes, Caves, Forest, Guarantees, Total;
         public int Attempts;
 
         public static WorldMapTimes Last;
 
         public override string ToString() =>
-            $"total {Total:F0} ms: plan {Plan:F0}, relief and erosion {Erosion:F0}, check {Check:F0}, rivers {Rivers:F0}, lakes {Lakes:F0}, caves {Caves:F0}, forest {Forest:F0}; {Attempts} attempt(s)";
+            $"total {Total:F0} ms: plan {Plan:F0}, relief and erosion {Erosion:F0}, check {Check:F0}, rivers {Rivers:F0}, lakes {Lakes:F0}, caves {Caves:F0}, forest {Forest:F0}, guarantees {Guarantees:F0}; {Attempts} attempt(s)";
     }
 
     /// <summary>
@@ -589,16 +645,64 @@ namespace Hearth.Voxels
         }
     }
 
+    /// <summary>
+    /// Garantias (22/12), só no conserto: sem rio a RiverReach do meio do berço, o maior caminho de água
+    /// ali por perto (cada célula escorre até o mar) passa a ser um riacho, da nascente até o rio ou o
+    /// mar em que deságua.
+    /// </summary>
+    [BurstCompile]
+    struct MendRiverJob : IJob
+    {
+        [ReadOnly] public NativeArray<float> Height;
+        [ReadOnly] public NativeArray<int> Downstream;
+        [ReadOnly] public NativeArray<PlanPlace> Plan;
+        public NativeArray<float> Flow;
+        public int2 Size;
+        public float MinRiverFlow;
+
+        bool Land(int i) => Height[i] >= WorldMap.SeaLevel;
+
+        public void Execute()
+        {
+            int cradle = -1;
+            for (int k = 0; k < Plan.Length; k++) if (Plan[k].Kind == PlaceKind.Cradle) cradle = k;
+            if (cradle < 0) return;
+            float2 middle = Plan[cradle].Centre;
+            int2 lo = math.max(WorldMap.CellOf(middle - WorldPlanRules.RiverReach), 0), hi = math.min(WorldMap.CellOf(middle + WorldPlanRules.RiverReach), Size - 1);
+            int start = -1, longest = 0;
+            for (int z = lo.y; z <= hi.y; z++)
+            for (int x = lo.x; x <= hi.x; x++)
+            {
+                int i = x + z * Size.x;
+                if (!Near(i, middle) || !Land(i) || Downstream[i] < 0) continue;
+                if (Flow[i] >= MinRiverFlow) return; // já há rio
+                int steps = 0;
+                for (int j = i; j >= 0 && Land(j) && Near(j, middle) && Flow[j] < MinRiverFlow; j = Downstream[j]) steps++;
+                if (steps > longest) { longest = steps; start = i; }
+            }
+            float flow = MinRiverFlow;
+            for (int j = start; j >= 0 && Land(j) && Flow[j] < MinRiverFlow; j = Downstream[j])
+            {
+                Flow[j] = flow;
+                flow += WorldPlanRules.MendRiverGrowth;
+            }
+        }
+
+        bool Near(int i, float2 middle) => math.distance(WorldMap.CellCentre(new int2(i % Size.x, i / Size.x)), middle) <= WorldPlanRules.RiverReach;
+    }
+
     [BurstCompile]
     struct BuildWorldMapJob : IJob
     {
         public int2 Size;
         public float2 SeedOffset;
         public int CoastSide;
-        /// <summary>Generator 17: mountain ranges rise from the land (TerrainGenerator.MountainHeight).</summary>
-        public bool Mountains;
         /// <summary>BASE-4: the plan whose places push the relief (empty: none).</summary>
         [ReadOnly] public NativeArray<PlanPlace> Plan;
+        /// <summary>Garantias (22/12): depois da erosão, conserta o que a planta pede e não saiu.</summary>
+        public bool Mend;
+        /// <summary>Testes: sem o empurrão da planta antes da erosão (só o conserto pode salvar o mundo).</summary>
+        public bool NoPush;
         public NativeArray<float> Height;
         public NativeArray<float> Flow;
         public NativeArray<int> Downstream;
@@ -630,20 +734,21 @@ namespace Hearth.Voxels
 
             // 1. Macro height, lowered toward the coast; then the plan's pushes (BASE-4), which
             // erosion then shapes like the rest.
-            float cradleAnchor = 0f, forestAnchor = 0f;
+            float cradleAnchor = 0f, forestAnchor = 0f, massifCrest = 1f;
             for (int k = 0; k < Plan.Length; k++)
             {
                 if (Plan[k].Kind == PlaceKind.Cradle)
                     cradleAnchor = math.clamp(RawHeight(Plan[k].Centre, extent), WorldPlanRules.CradleLowest, WorldPlanRules.CradleHighest);
                 if (Plan[k].Kind == PlaceKind.AncientForest)
                     forestAnchor = math.clamp(RawHeight(Plan[k].Centre, extent), WorldPlanRules.ForestLowest, WorldPlanRules.ForestHighest);
+                if (Plan[k].Kind == PlaceKind.FrozenMassif) massifCrest = PlanPush.MassifCrest(Plan[k], SeedOffset);
             }
             for (int i = 0; i < n; i++)
             {
                 int2 cell = new int2(i % Size.x, i / Size.x);
                 float2 p = WorldMap.CellCentre(cell);
                 float h = RawHeight(p, extent);
-                if (Plan.Length > 0) h = PlanPush.PushRelief(p, h, Plan, SeedOffset, cradleAnchor, forestAnchor);
+                if (Plan.Length > 0 && !NoPush) h = PlanPush.PushRelief(p, h, Plan, SeedOffset, cradleAnchor, forestAnchor, massifCrest);
                 Height[i] = h;
             }
 
@@ -672,6 +777,64 @@ namespace Hearth.Voxels
                 StreamPowerErosion(order);
                 HillslopeDiffusion(scratch);
             }
+
+            // As garantias: o relevo consertado, e a água de novo por cima dele (o enchimento das bacias
+            // pode subir o que se baixou: umas poucas vezes, até assentar).
+            for (int pass = 0; Mend && pass < WorldPlanRules.MendPasses; pass++)
+            {
+                MendRelief(cradleAnchor, forestAnchor, massifCrest);
+                KeepSeaOnTheCoast(order, closed);
+                if (swamp >= 0) DrainSwamp(swamp, unfilled, path, heap, order, closed);
+                PriorityFlood(heap, order, closed);
+                Accumulate(order);
+            }
+        }
+
+        /// <summary>
+        /// O conserto do relevo, sem sorteio: o empurrão de cada lugar outra vez, agora sobre o chão já
+        /// erodido; a terra que falta no disco de um lugar sobe acima do mar; o maciço ganha um pico; e
+        /// quem ficou separado do berço pelo mar ganha uma língua de terra até ele.
+        /// </summary>
+        void MendRelief(float cradleAnchor, float forestAnchor, float massifCrest)
+        {
+            for (int i = 0; i < Height.Length; i++)
+            {
+                float2 p = WorldMap.CellCentre(new int2(i % Size.x, i / Size.x));
+                float h = PlanPush.PushRelief(p, Height[i], Plan, SeedOffset, cradleAnchor, forestAnchor, massifCrest);
+                for (int k = 0; k < Plan.Length; k++)
+                {
+                    float d = math.distance(p, Plan[k].Centre);
+                    if (d > Plan[k].Radius) continue;
+                    if (h < WorldMap.SeaLevel + WorldPlanRules.MendLand && Plan[k].Kind != PlaceKind.Swamp) h = WorldMap.SeaLevel + WorldPlanRules.MendLand;
+                    else if (h < WorldMap.SeaLevel) h = WorldMap.SeaLevel + 0.5f;
+                    if (Plan[k].Kind == PlaceKind.FrozenMassif)
+                        h = math.max(h, WorldPlanRules.MendPeak - d * WorldPlanRules.MendPeakSlope
+                                        + noise.snoise(p * 0.02f + SeedOffset * 1.1f + 17.3f) * WorldPlanRules.MendPeakRough);
+                }
+                Height[i] = h;
+            }
+            int cradle = -1;
+            for (int k = 0; k < Plan.Length; k++) if (Plan[k].Kind == PlaceKind.Cradle) cradle = k;
+            if (cradle < 0) return;
+            var reached = new NativeArray<byte>(Height.Length, Allocator.Temp);
+            ReachJob.Flood(Height, Size, Plan[cradle].Centre, reached);
+            for (int k = 0; k < Plan.Length; k++)
+            {
+                if (reached[Index(math.clamp(WorldMap.CellOf(Plan[k].Centre), 0, Size - 1))] != 0) continue;
+                float2 from = Plan[k].Centre, to = Plan[cradle].Centre;
+                int steps = (int)(math.distance(from, to) / (WorldMap.CellSize * 0.5f)) + 1;
+                for (int s = 0; s <= steps; s++)
+                {
+                    int2 c = WorldMap.CellOf(math.lerp(from, to, s / (float)steps));
+                    for (int dz = -1; dz <= 1; dz++)
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int i = Index(math.clamp(c + new int2(dx, dz), 0, Size - 1));
+                        Height[i] = math.max(Height[i], WorldMap.SeaLevel + WorldPlanRules.MendLand);
+                    }
+                }
+            }
+            reached.Dispose();
         }
 
         int Index(int2 cell) => cell.x + cell.y * Size.x;
@@ -714,23 +877,25 @@ namespace Hearth.Voxels
 
         /// <summary>The macro height at a point before erosion: noise, mountain ranges, lowered
         /// toward the coast.</summary>
-        float RawHeight(float2 p, float2 extent)
+        float RawHeight(float2 p, float2 extent) => MacroHeight(p, extent, CoastSide, SeedOffset);
+
+        public static float MacroHeight(float2 p, float2 extent, int coastSide, float2 seedOffset)
         {
-            float h = TerrainGenerator.SmoothHeight(p, SeedOffset) + BaseLift;
-            float along = CoastSide < 2 ? p.y : p.x;
-            float across = CoastSide switch
+            float h = TerrainGenerator.SmoothHeight(p, seedOffset) + BaseLift;
+            float along = coastSide < 2 ? p.y : p.x;
+            float across = coastSide switch
             {
                 0 => p.x,
                 1 => extent.x - p.x,
                 2 => p.y,
                 _ => extent.y - p.y,
             };
-            float span = CoastSide < 2 ? extent.x : extent.y;
+            float span = coastSide < 2 ? extent.x : extent.y;
             // A wobbly shoreline instead of a straight one.
-            float distance = across + noise.snoise(new float2(along * 0.004f, 7.7f) + SeedOffset * 0.9f) * WorldMap.ShoreWobble;
+            float distance = across + noise.snoise(new float2(along * 0.004f, 7.7f) + seedOffset * 0.9f) * WorldMap.ShoreWobble;
             float band = WorldMap.CoastBand(span);
             // Generator 17: mountain ranges, rising inland, away from the coast.
-            if (Mountains) h += TerrainGenerator.MountainHeight(p, SeedOffset, math.saturate(distance / span));
+            h += TerrainGenerator.MountainHeight(p, seedOffset, math.saturate(distance / span));
             float toSea = math.saturate(1f - distance / band);
             h -= toSea * toSea * 90f;                              // the coastal strip sinks into the sea
             h -= (1f - math.saturate(distance / span)) * 20f;      // the land tilts gently toward the coast

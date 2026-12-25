@@ -90,10 +90,79 @@ namespace Hearth.Voxels
 
             // H4-1: a camada profunda, ligada a estes salões pelas fendas.
             DeepKarst.Build(ref map, seedOffset, allocator);
+            // Garantias (22/12): a pé, da superfície até ruínas para todas as tábuas.
+            if (map.HasPlan) OpenTheWay(ref map, seedOffset);
             // H4-3: os lugares do maciço gelado, como blocos fixos.
             FrozenMassif.Build(ref map, seedOffset);
             // H4-6: o vulcão (o cone na coluna; cristais, veios e enxofre como blocos fixos).
             VolcanoGen.Build(ref map, seedOffset);
+        }
+
+        /// <summary>A claraboia aberta por garantia: o raio, a folga até água, e as outras tentativas dentro do salão.</summary>
+        const float WayRadius = 5.5f, WayClear = 12f;
+        const int WaySpots = 9;
+
+        /// <summary>
+        /// Garantias (22/12): enquanto menos ruínas que tábuas têm descida a pé desde a superfície (claraboia ou
+        /// boca, túneis, fenda), o teto de um salão de cima fechado que leva a uma delas cai: vira claraboia,
+        /// longe de rio e lago, fora do vulcão, do pântano, do círculo da floresta e das vilas.
+        /// </summary>
+        static void OpenTheWay(ref WorldMap map, float2 seedOffset)
+        {
+            var skip = new System.Collections.Generic.HashSet<int>();
+            while (true)
+            {
+                var open = new NativeArray<bool>(map.Caverns.Length, Allocator.Temp);
+                var way = new NativeArray<bool>(map.DeepHalls.Length, Allocator.Temp);
+                CaveWays.OpenCaverns(map, open);
+                CaveWays.OpenHalls(map, open, way);
+                int ready = 0, pick = -1;
+                for (int i = 0; i < way.Length; i++)
+                    if (map.DeepHalls[i].HasRuin && way[i]) ready++;
+                // O salão de cima de uma ruína fechada; sem um que sirva, o de um profundo ligado a ela por túnel.
+                for (int pass = 0; pass < 2 && pick < 0; pass++)
+                for (int i = 0; i < way.Length && pick < 0; i++)
+                {
+                    DeepHall h = map.DeepHalls[i];
+                    if (way[i] || h.Upper < 0 || skip.Contains(h.Upper) || (pass == 0 && !h.HasRuin)) continue;
+                    pick = h.Upper;
+                }
+                open.Dispose();
+                way.Dispose();
+                if (ready >= Hearth.Village.CaveRules.Tablets || pick < 0) return;
+                skip.Add(pick);
+                Cavern cv = map.Caverns[pick];
+                if (!SkylightSpot(map, cv, out float2 at)) continue;
+                cv.Skylight = at;
+                cv.SkyRadius = WayRadius;
+                map.Caverns[pick] = cv;
+            }
+        }
+
+        static bool SkylightSpot(in WorldMap map, in Cavern cv, out float2 at)
+        {
+            at = cv.Centre;
+            for (int i = 0; i < map.Plan.Length; i++)
+            {
+                PlanPlace q = map.Plan[i];
+                if (q.Kind != PlaceKind.Cradle && q.Kind != PlaceKind.Desert && q.Kind != PlaceKind.FrozenMassif
+                    && math.distance(q.Centre, cv.Centre) < q.Radius + math.cmax(cv.Radii)) return false;
+            }
+            for (int k = 0; k < WaySpots; k++)
+            {
+                float a = k * 2f * math.PI / (WaySpots - 1);
+                at = k == 0 ? cv.Centre : cv.Centre + new float2(math.cos(a), math.sin(a)) * math.cmin(cv.Radii) * 0.45f;
+                int2 lo = math.max(WorldMap.CellOf(at - WayClear), 0), hi = math.min(WorldMap.CellOf(at + WayClear), map.Size - 1);
+                bool dry = true;
+                for (int z = lo.y; z <= hi.y && dry; z++)
+                for (int x = lo.x; x <= hi.x && dry; x++)
+                {
+                    int c = map.Index(new int2(x, z));
+                    dry = map.LakeAt[c] < 0 && !map.IsRiver(c) && !map.IsSea(c);
+                }
+                if (dry) return true;
+            }
+            return false;
         }
 
         static void Mark(ref WorldMap map, float2 lo, float2 hi, int id)

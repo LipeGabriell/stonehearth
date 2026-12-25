@@ -146,6 +146,15 @@ namespace Hearth.Voxels
             return missing;
         }
 
+        /// <summary>O que falta a um mapa, numa linha (o motivo de recusar uma semente).</summary>
+        public static string Describe(in WorldMap map, float2 seedOffset)
+        {
+            var names = new List<string>();
+            if (TerrainStyles.UsesNaturalLevels(map.Style) && map.HasPlan)
+                foreach (Line line in Missing(Measure(map, seedOffset), WorldSizes.OfVoxels(map.Size * WorldMap.CellSize))) names.Add(line.Name);
+            return names.Count > 0 ? "falta " + string.Join(", ", names) : "a planta do mundo não coube";
+        }
+
         /// <summary>A conta de um mapa inteiro (relevo natural, mundo com planta), por WorldNeed.</summary>
         public static int[] Measure(in WorldMap map, float2 seedOffset)
         {
