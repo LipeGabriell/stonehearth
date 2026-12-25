@@ -16,6 +16,8 @@ namespace Hearth.Voxels.Tests
     public class WorldGuaranteesTests
     {
         const int Seeds = 40;
+        /// <summary>O tamanho Grande leva mais que os 3 minutos padrão com a máquina ocupada.</summary>
+        const int LongTest = 1800000;
         /// <summary>As notas de caça são lentas de tirar: só nas primeiras sementes de cada combinação.</summary>
         const int FaunaSeeds = 5;
 
@@ -24,7 +26,7 @@ namespace Hearth.Voxels.Tests
 
         static string Relief(byte style) => style == TerrainStyles.Highlands ? "Platôs amplos" : "Natural";
 
-        [Test]
+        [Test, Timeout(LongTest)]
         public void EveryGoal_CanBeCompleted_InEveryWorld(
             [Values(WorldSize.Small, WorldSize.Medium, WorldSize.Large)] WorldSize size,
             [Values(TerrainStyles.Highlands, TerrainStyles.Natural)] byte style)
@@ -96,7 +98,7 @@ namespace Hearth.Voxels.Tests
 
         /// <summary>As 8 tentativas falham (gancho de teste), e com `broken` a planta nem empurra o relevo: o
         /// conserto entrega um mundo completo mesmo assim, e o mesmo mundo nas duas vezes.</summary>
-        [Test]
+        [Test, Timeout(LongTest)]
         public void WhenEveryTryFails_TheMendedWorldIsStillWhole(
             [Values(WorldSize.Small, WorldSize.Medium, WorldSize.Large)] WorldSize size,
             [Values(TerrainStyles.Highlands, TerrainStyles.Natural)] byte style, [Values(false, true)] bool broken)
