@@ -623,7 +623,7 @@ namespace Hearth.Voxels.Tests
             Hearth.Village.Villager titled = em.GetComponentData<Hearth.Village.Villager>(laura);
             titled.Titles |= (ushort)(1 << (int)DeedKind.Felled);
             em.SetComponentData(laura, titled);
-            ColonyLog.Post(em, $"{Name(laura)} agora é conhecido(a) como \"Lenhador de mão cheia\" (50 feitos).", MessageKind.Goal, null, laura);
+            ColonyLog.Post(em, $"{Name(laura)} ganhou o apelido de \"Lenhador de mão cheia\" (50 feitos).", MessageKind.Goal, null, laura);
             At(7);
             Pair(laura, partner);
             Pair(partner, laura);

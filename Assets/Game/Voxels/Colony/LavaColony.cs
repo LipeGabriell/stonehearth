@@ -259,7 +259,7 @@ namespace Hearth.Village
             PartKind kind = p.Kind;
             MechanicsApi.Remove(em, part);
             Fire.Burned(em, at, 0, kind, true);
-            ColonyLog.Post(em, $"A {PartCatalog.Name(kind)} queimou.", MessageKind.Danger, at);
+            ColonyLog.Post(em, $"A lava queimou: {PartCatalog.Name(kind)}.", MessageKind.Danger, at);
         }
     }
 }

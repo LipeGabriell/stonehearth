@@ -390,7 +390,7 @@ namespace Hearth.Voxels.Tests
                 Assert.IsTrue(Em.HasComponent<OnJourney>(v) || Settlements.HomeOf(Em, v) == Settlements.Village(Em), "o morador volta a ser da vila");
                 bool lost = false;
                 foreach (Thought th in Em.GetBuffer<Thought>(v)) lost |= th.Kind == ThoughtKind.LostPost;
-                Assert.IsTrue(lost, "Perdemos o posto");
+                Assert.IsTrue(lost, "A vila perdeu o posto");
             }
             Assert.IsTrue(Logged("tomaram", out _));
         }

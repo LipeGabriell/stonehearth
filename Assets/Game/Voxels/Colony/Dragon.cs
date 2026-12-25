@@ -280,7 +280,7 @@ namespace Hearth.Village
         }
 
         /// <summary>
-        /// Vencido: morto (8 escamas e o crânio, "Vencemos o dragão" a todos, a marca a quem lutou)
+        /// Vencido: morto (8 escamas e o crânio, "A vila venceu o dragão" a todos, a marca a quem lutou)
         /// ou posto para fugir (2 escamas, sem crânio). O território acaba; o tesouro fica no ninho.
         /// </summary>
         public static void Vanquish(EntityManager em, ref DragonData d, bool died)
