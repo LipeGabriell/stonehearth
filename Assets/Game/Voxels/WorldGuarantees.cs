@@ -216,6 +216,19 @@ namespace Hearth.Voxels
                 if (Plan[k].Kind == PlaceKind.Cradle) { Flood(Height, Size, Plan[k].Centre, Reached); return; }
         }
 
+        /// <summary>O ponto, ou uma célula vizinha dele, é terra alcançada.</summary>
+        public static bool At(in WorldMap map, NativeArray<byte> reached, float2 p)
+        {
+            int2 c = WorldMap.CellOf(p);
+            for (int dz = -1; dz <= 1; dz++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                int2 n = c + new int2(dx, dz);
+                if (map.InBounds(n) && reached[map.Index(n)] != 0) return true;
+            }
+            return false;
+        }
+
         public static void Flood(NativeArray<float> height, int2 size, float2 from, NativeArray<byte> reached)
         {
             var queue = new NativeList<int>(height.Length / 4, Allocator.Temp);
@@ -258,17 +271,7 @@ namespace Hearth.Voxels
 
         void Set(WorldNeed need, int value) => Found[(int)need] = value;
 
-        bool Reach(float2 p)
-        {
-            int2 c = WorldMap.CellOf(p);
-            for (int dz = -1; dz <= 1; dz++)
-            for (int dx = -1; dx <= 1; dx++)
-            {
-                int2 n = c + new int2(dx, dz);
-                if (Ctx.Map.InBounds(n) && Reached[Ctx.Map.Index(n)] != 0) return true;
-            }
-            return false;
-        }
+        bool Reach(float2 p) => ReachJob.At(Ctx.Map, Reached, p);
 
         TerrainColumn Col(int2 p) => TerrainGenerator.Column(p.x, p.y, Ctx);
 
@@ -698,10 +701,10 @@ namespace Hearth.Voxels
         void CavesPart()
         {
             var open = new NativeArray<bool>(Ctx.Map.Caverns.Length, Allocator.Temp);
-            CaveWays.OpenCaverns(Ctx.Map, open);
+            CaveWays.OpenCaverns(Ctx.Map, Reached, open);
             int caverns = 0;
             for (int i = 0; i < open.Length; i++)
-                if (open[i] && Reach(Ctx.Map.Caverns[i].Centre)) caverns++;
+                if (open[i]) caverns++;
             Set(WorldNeed.Caverns, caverns);
             var way = new NativeArray<bool>(Ctx.Map.DeepHalls.Length, Allocator.Temp);
             CaveWays.OpenHalls(Ctx.Map, open, way);
@@ -709,8 +712,8 @@ namespace Hearth.Voxels
             for (int i = 0; i < way.Length; i++)
             {
                 DeepHall h = Ctx.Map.DeepHalls[i];
-                if (!Reach(h.Centre)) continue;
                 if (h.HasRuin) { ruins++; if (way[i]) openRuins++; }
+                if (!way[i]) continue;
                 if (h.HasNest) nests++;
                 if (h.Wet) lakes++;
             }
@@ -749,8 +752,20 @@ namespace Hearth.Voxels
             return -1;
         }
 
-        /// <summary>Os salões de cima a que se chega da superfície sem cavar.</summary>
-        public static void OpenCaverns(in WorldMap map, NativeArray<bool> open)
+        /// <summary>Os salões de cima abertos e os profundos com caminho a pé desde a superfície, num mundo pronto.</summary>
+        public static void FromTheSurface(in WorldMap map, NativeArray<bool> open, NativeArray<bool> way)
+        {
+            var reached = new NativeArray<byte>(map.Height.Length, Allocator.Temp);
+            for (int k = 0; k < map.Plan.Length; k++)
+                if (map.Plan[k].Kind == PlaceKind.Cradle) ReachJob.Flood(map.Height, map.Size, map.Plan[k].Centre, reached);
+            OpenCaverns(map, reached, open);
+            OpenHalls(map, open, way);
+            reached.Dispose();
+        }
+
+        /// <summary>Os salões de cima a que se chega da superfície sem cavar: por uma claraboia ou boca em terra
+        /// alcançada desde o berço, ou por túnel de um desses (debaixo da terra não importa o que há em cima).</summary>
+        public static void OpenCaverns(in WorldMap map, NativeArray<byte> reached, NativeArray<bool> open)
         {
             var a = new NativeArray<int>(map.Tunnels.Length, Allocator.Temp);
             var b = new NativeArray<int>(map.Tunnels.Length, Allocator.Temp);
@@ -759,10 +774,10 @@ namespace Hearth.Voxels
                 CaveTunnel k = map.Tunnels[t];
                 a[t] = CavernAt(map, k.A);
                 b[t] = CavernAt(map, k.B);
-                if (a[t] >= 0 && b[t] < 0 && !Buried(map, k.A) && !Buried(map, k.B)) open[a[t]] = true; // a boca na encosta
+                if (a[t] >= 0 && b[t] < 0 && !Buried(map, k.A) && !Buried(map, k.B) && ReachJob.At(map, reached, k.B)) open[a[t]] = true; // a boca na encosta
             }
             for (int i = 0; i < open.Length; i++)
-                if (map.Caverns[i].SkyRadius > 0f && !Buried(map, map.Caverns[i].Centre)) open[i] = true;
+                if (map.Caverns[i].SkyRadius > 0f && !Buried(map, map.Caverns[i].Centre) && ReachJob.At(map, reached, map.Caverns[i].Skylight)) open[i] = true;
             for (int pass = 0; pass < open.Length; pass++)
             {
                 bool changed = false;

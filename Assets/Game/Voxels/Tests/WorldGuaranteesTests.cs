@@ -190,8 +190,7 @@ namespace Hearth.Voxels.Tests
             }
             var open = new NativeArray<bool>(map.Caverns.Length, Allocator.Temp);
             var way = new NativeArray<bool>(map.DeepHalls.Length, Allocator.Temp);
-            CaveWays.OpenCaverns(map, open);
-            CaveWays.OpenHalls(map, open, way);
+            CaveWays.FromTheSurface(map, open, way);
             for (int i = 0; i < open.Length; i++) if (open[i]) Dot(map.Caverns[i].Centre, 1, new Color32(0, 0, 0, 255));
             for (int i = 0; i < way.Length; i++) if (map.DeepHalls[i].HasRuin) Dot(map.DeepHalls[i].Centre, 3, way[i] ? new Color32(255, 0, 255, 255) : new Color32(90, 0, 90, 255));
             open.Dispose();
